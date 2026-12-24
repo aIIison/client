@@ -9,11 +9,11 @@
 // aims beside a portal it would take down, and a use names our entity for the run's.
 namespace p2sr::recorded_partner {
 	namespace {
-		constexpr std::uint32_t shot_buttons{ button_attack | button_attack2 };
+		constexpr std::uint32_t shot_buttons{ sdk::IN_ATTACK | sdk::IN_ATTACK2 };
 
 		// the button that shoots a portal of the pair, 1 or 2.
 		constexpr std::uint32_t button_of( std::int32_t portal ) noexcept {
-			return portal == 1 ? button_attack : button_attack2;
+			return portal == 1 ? sdk::IN_ATTACK : sdk::IN_ATTACK2;
 		}
 
 		// the run has this portal of the pair (1, 2) land in the turn of a shot made at a tick.
@@ -76,7 +76,7 @@ namespace p2sr::recorded_partner {
 		if( m_exact || !both_placed || ( buttons & shot_buttons ) == 0 )
 			return -1;
 
-		const std::int32_t moved = ( buttons & button_attack ) != 0 ? 0 : 1;
+		const std::int32_t moved = ( buttons & sdk::IN_ATTACK ) != 0 ? 0 : 1;
 
 		// going into the portal it moves, it would take that from under them: until they are through, and no
 		// longer than the player's own next step through it allows.

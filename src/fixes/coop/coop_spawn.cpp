@@ -33,9 +33,9 @@ namespace p2sr {
 
 			const found_signature_t code = sdk::GetBaseLocalClient.signature( ).find( );
 			return sdk::engine( ).contains( code.m_address ) &&
-			       code.mark( 1 ).value< std::int32_t >( ) == state_t::command_ack_offset &&
-			       code.mark( 2 ).value< std::int32_t >( ) == state_t::last_command_ack_offset &&
-			       code.mark( 3 ).value< std::int32_t >( ) == state_t::server_tick_offset;
+			       code.mark( 1 ).value< std::uint32_t >( ) == offsetof( state_t, command_ack ) &&
+			       code.mark( 2 ).value< std::uint32_t >( ) == offsetof( state_t, last_command_ack ) &&
+			       code.mark( 3 ).value< std::uint32_t >( ) == offsetof( state_t, m_nServerTick );
 		}
 	}
 
@@ -129,8 +129,8 @@ namespace p2sr {
 	}
 
 	std::int32_t CoopSpawn::waiting_commands( sdk::CBasePlayer& player ) const noexcept {
-		const CUtlVector< sdk::CCommandContext >& contexts = player.m_CommandContext( );
-		std::int32_t                              waiting{ };
+		const sdk::CUtlVector< sdk::CCommandContext >& contexts = player.m_CommandContext( );
+		std::int32_t                                   waiting{ };
 
 		// as PhysicsSimulate collects them: the commands of each context, and the lost packets it replays.
 		for( std::int32_t index = 0; contexts.m_pMemory && index < contexts.m_Size; ++index ) {
@@ -261,7 +261,7 @@ namespace p2sr {
 		m_PlayerRunCommand.original( player, command, move_helper );
 
 		// did it land the drop?
-		const bool grounded = ( player->m_fFlags( ) & sdk::entity_flag_on_ground ) != 0;
+		const bool grounded = ( player->m_fFlags( ) & sdk::FL_ONGROUND ) != 0;
 		if( self->m_pacer.ran( self->m_globals->tickcount, command->command_number, grounded, tick_base ) )
 			console_detail( "[p2sr] coop_spawn_fix: orange landed %d server ticks after its respawn\n",
 			                self->m_pacer.drop_ticks( ) );
@@ -276,17 +276,17 @@ namespace p2sr {
 			return;
 
 		// a schedule ends by itself.
-		const std::int32_t server_tick = state->m_nServerTick( );
+		const std::int32_t server_tick = state->m_nServerTick;
 		if( schedule_over( m_schedule, server_tick ) ) {
 			m_following = false;
 			return;
 		}
 
 		// lower what the engine keeps to what the host ran.
-		std::int32_t&      ack = state->command_ack( );
+		std::int32_t&      ack = state->command_ack;
 		const std::int32_t was = ack;
 
-		if( !correct_acknowledged( m_schedule, server_tick, state->last_command_ack( ), ack ) )
+		if( !correct_acknowledged( m_schedule, server_tick, state->last_command_ack, ack ) )
 			return;
 
 		// the prediction then runs the commands the host held once more, from the snapshot.
@@ -395,7 +395,7 @@ namespace p2sr {
 			return;
 
 		const bool  waiting = handler->m_nForceWaitForTick > 0;
-		const float latency = channel->GetAvgLatency( sdk::INetChannelInfo::flow_outgoing );
+		const float latency = channel->GetAvgLatency( sdk::INetChannelInfo::FLOW_OUTGOING );
 		const bool  paused  = m_engine_server->IsPaused( );
 
 		// one step of the hold.

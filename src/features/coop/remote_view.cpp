@@ -105,8 +105,8 @@ namespace p2sr::coop {
 			return;
 		}
 
-		const int player  = ( player_buttons & button_remote_view ) ? 1 : 0;
-		const int partner = ( partner_buttons & button_remote_view ) ? 1 : 0;
+		const int player  = ( player_buttons & sdk::IN_REMOTE_VIEW ) ? 1 : 0;
+		const int partner = ( partner_buttons & sdk::IN_REMOTE_VIEW ) ? 1 : 0;
 
 		std::snprintf( out, size, "%s, %s; remote view in the players' commands: %d %d", wanted( ) ? "on" : "off",
 		               m_held ? "held" : "not held", player, partner );

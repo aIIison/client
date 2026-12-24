@@ -176,17 +176,17 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 
 ### The fps_max check's call, and the times CEngine keeps
 
-- **Declared in:** `src/fixes/latency/frame_limiter.cpp` (`frame_ready_call`); `sdk::CEngine` in
-  `src/source_sdk/engine/engine.h`; `sdk::Plat_FloatTime` in `src/source_sdk/tier0/platform.h`.
+- **Declared in:** `sdk::CEngine` (`frame_ready_call`) in `src/source_sdk/engine/engine.h`;
+  `sdk::Plat_FloatTime` in `src/source_sdk/tier0/platform.h`.
 - **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` (#1171).
 - **Function:** `CEngine::Frame` (`0x101fa230`): the call to the fps_max check `0x101fa140` at
   `0x101fa2a5`; `fst double [esi+10h]` at `0x101fa26a`, `fsub double [esi+20h]` at `0x101fa272`
   and `fstp double [esi+20h]` at `0x101fa282`: the time of the call, in `Plat_FloatTime`'s clock.
 - **Used by:** `src/fixes/latency/frame_limiter.cpp: FrameLimiter::install, FrameReady, frame_ready`.
 - **Signature (Windows):**
-  `D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 E8 ? ? ? ? 84 C0 75 ? 8B 0D` (`fld [ebp-8]; lea eax,
+  `24 E8 ? ? ? ? 84 C0 75` (`fld [ebp-8]; lea eax,
   [ebp-8]; push eax; push ecx; mov ecx, esi; fstp [esp]; call <check>; test al, al; jnz; mov ecx,
-  [sleep_when_meeting_framerate]`), with the `E8` at 13. The time of the last call is at `0x20`
+  [sleep_when_meeting_framerate]`), with the `E8` at 1. The time of the last call is at `0x20`
   (`CEngine::m_previous_time`), this one's at `0x10` (`m_current_time`); `Plat_FloatTime` is a C
   export of tier0, the engine's import at `[0x103446f4]`.
 - **Function (Linux):** `CEngine::Frame` (`engine.so` `0x578eb0`, the function the frame

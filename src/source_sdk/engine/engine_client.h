@@ -16,7 +16,7 @@ namespace p2sr::sdk {
 
 		// the engine's ButtonCode_t count: Key_BindingForKey answers null for a code at or past it
 		// (docs/re/engine_events.md).
-		static constexpr int button_code_count{ 0x2a3 };
+		static constexpr int BUTTON_CODE_COUNT{ 0x2a3 };
 
 		// the whole of GetMouseDelta, up to its jump into the launcher (docs/re/raw_mouse.md).
 		static constexpr const char* get_mouse_delta_code{

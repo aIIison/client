@@ -160,8 +160,8 @@ namespace p2sr::tests {
 				++show_calls;
 			}
 
-			static inline ConCommand open_command{ "leaderboard_open", "", &open };
-			static inline ConCommand show_command{ "+leaderboard", "", &show };
+			static inline sdk::ConCommand open_command{ "leaderboard_open", "", &open };
+			static inline sdk::ConCommand show_command{ "+leaderboard", "", &show };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				if( std::strcmp( name, "leaderboard_open" ) == 0 )
@@ -207,8 +207,8 @@ namespace p2sr::tests {
 				return false;
 
 			// with the row on, opening is dropped and closing goes through.
-			ConCommand& open = popup_cvar_t::open_command;
-			ConCommand& show = popup_cvar_t::show_command;
+			sdk::ConCommand& open = popup_cvar_t::open_command;
+			sdk::ConCommand& show = popup_cvar_t::show_command;
 			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "1", "0" }.command( ) );
 			show.m_fnCommandCallback( fake_command_t{ "+leaderboard", "4" }.command( ) );
 			const bool dropped = popup_cvar_t::open_calls == 0 && popup_cvar_t::show_calls == 0;
@@ -239,8 +239,8 @@ namespace p2sr::tests {
 			popup_cvar_t cvar{ table };
 			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
 
-			ConCommand& show         = popup_cvar_t::show_command;
-			show.m_fnCommandCallback = reinterpret_cast< ConCommand::FnCommandCallback_t >(
+			sdk::ConCommand& show    = popup_cvar_t::show_command;
+			show.m_fnCommandCallback = reinterpret_cast< sdk::ConCommand::FnCommandCallback_t >(
 			    reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
 			Events      events;
 			std::string why;
@@ -325,7 +325,7 @@ namespace p2sr::tests {
                 ++calls;
 			}
 
-			static inline ConCommand command{ "map", "", &map };
+			static inline sdk::ConCommand command{ "map", "", &map };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				return std::strcmp( name, "map" ) == 0 ? &command : nullptr;
@@ -398,7 +398,7 @@ namespace p2sr::tests {
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
-			ConCommand& map = map_cvar_t::command;
+			sdk::ConCommand& map = map_cvar_t::command;
 			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro4" }.command( ) );
 			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
 			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;
@@ -426,7 +426,7 @@ namespace p2sr::tests {
 				++calls;
 			}
 
-			static inline ConCommand command{ "playdemo", "", &playdemo };
+			static inline sdk::ConCommand command{ "playdemo", "", &playdemo };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				return std::strcmp( name, "playdemo" ) == 0 ? &command : nullptr;
@@ -459,7 +459,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the map is left, and nothing more while it is there.
-			ConCommand&         playdemo = playdemo_cvar_t::command;
+			sdk::ConCommand&    playdemo = playdemo_cvar_t::command;
 			const frame_event_t frame{ 0, 0.0f, &engine.m_state };
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "my runs/a.dem" }.command( ) );
 			events.dispatch( frame );
@@ -498,7 +498,7 @@ namespace p2sr::tests {
                 ++calls;
 			}
 
-			static inline ConCommand command{ "noclip", "", &noclip };
+			static inline sdk::ConCommand command{ "noclip", "", &noclip };
 
 			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
 				return std::strcmp( name, "noclip" ) == 0 ? &command : nullptr;
@@ -525,7 +525,7 @@ namespace p2sr::tests {
 			if( !guard.install( sources ) || !guard.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
-			ConCommand& noclip = noclip_cvar_t::command;
+			sdk::ConCommand& noclip = noclip_cvar_t::command;
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip" }.command( ) );
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip", "1" }.command( ) );
 			const bool refused = noclip_cvar_t::calls == 0;

@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · Everything of the game's is in `src/source_sdk`, with the shortest signatures
+**Decision:** what was still outside moves to `src/source_sdk/` too: containers, ConVars, KeyValues, Direct3D's methods,
+Vulkan's types and the places in the middle of a function that a patch changes. An offset stands in the function that
+uses it, not in a constant of its own. Flags, enums and constants have the SDK's names. Every signature is as short as it
+can be.
+**Means:** overrides what issues 1780 and 1795 left beside its use. A signature has the fewest bytes, five or more, that
+fit in one place; the few whose bytes also verify an offset stay whole. `scripts/shorten_signatures.py` cuts them. The
+Linux ones follow in an issue of their own.
+
 ### 2026-12-24 · maintainer · The player's name opens their page on the boards
 **Decision:** a click on the player's picture and name, on the main menu's card or in the top bar's profile box, opens
 their profile on the boards' website in the browser.

@@ -3,7 +3,7 @@
 #include "console_commands.h"
 #include "engine/engine_client.h"
 #include "load_screen_delays.h"
-#include "sdk.h"
+#include "tier1/convar.h"
 
 #include <cstddef>
 
@@ -82,7 +82,7 @@ namespace p2sr {
 		void set_fps_max( const char* value ) noexcept;
 
 		sdk::IVEngineClient* m_engine_client{ };
-		ConVar*              m_fps_max{ };
+		sdk::ConVar*         m_fps_max{ };
 		LoadUncapValue       m_value;
 		unsigned             m_lifts{ };
 		bool                 m_enabled{ };

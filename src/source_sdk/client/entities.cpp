@@ -102,17 +102,17 @@ namespace p2sr::sdk {
 
 	void C_BaseEntity::find_fields( const ClientClass* classes ) noexcept {
 		const RecvTable* table = table_of( find_client_class( classes, "CBaseEntity" ) );
-		m_fields.m_iTeamNum    = recv_prop_offset( table, "m_iTeamNum", SendPropType::integer );
+		m_fields.m_iTeamNum    = recv_prop_offset( table, "m_iTeamNum", DPT_Int );
 	}
 
 	void C_BaseAnimating::find_fields( const ClientClass* classes ) noexcept {
 		m_class                = find_client_class( classes, "CBaseAnimating" );
 		const RecvTable* table = table_of( m_class );
 
-		m_fields.m_nSkin           = recv_prop_offset( table, "m_nSkin", SendPropType::integer );
-		m_fields.m_nModelIndex     = recv_prop_offset( table, "m_nModelIndex", SendPropType::integer );
-		m_fields.m_clrRender       = recv_prop_offset( table, "m_clrRender", SendPropType::integer );
-		m_fields.m_flPoseParameter = recv_prop_offset( table, "m_flPoseParameter", SendPropType::data_table );
+		m_fields.m_nSkin           = recv_prop_offset( table, "m_nSkin", DPT_Int );
+		m_fields.m_nModelIndex     = recv_prop_offset( table, "m_nModelIndex", DPT_Int );
+		m_fields.m_clrRender       = recv_prop_offset( table, "m_clrRender", DPT_Int );
+		m_fields.m_flPoseParameter = recv_prop_offset( table, "m_flPoseParameter", DPT_DataTable );
 	}
 
 	void C_Portal_Player::find_fields( const ClientClass* classes ) noexcept {
@@ -120,37 +120,35 @@ namespace p2sr::sdk {
 
 		// a vector may be networked in parts: its first two numbers and the third, or each alone. the first part is
 		// where it starts.
-		m_fields.fNumSecondsTaken  = recv_prop_offset( table, "m_StatsThisLevel.fNumSecondsTaken", SendPropType::real );
-		m_fields.iNumPortalsPlaced = recv_prop_offset( table, "m_StatsThisLevel.iNumPortalsPlaced",
-		                                               SendPropType::integer );
-		m_fields.local_vecOrigin   = recv_prop_offset( table, "portallocaldata.m_vecOrigin", SendPropType::vector_xy );
-		m_fields.nonlocal_vecOrigin = recv_prop_offset( table, "portalnonlocaldata.m_vecOrigin",
-		                                                SendPropType::vector_xy );
-		m_fields.m_vecVelocity      = recv_prop_offset( table, "m_vecVelocity[0]", SendPropType::real );
-		m_fields.m_vecViewOffset    = recv_prop_offset( table, "m_vecViewOffset[0]", SendPropType::real );
-		m_fields.m_fFlags           = recv_prop_offset( table, "m_fFlags", SendPropType::integer );
-		m_fields.m_hActiveWeapon    = recv_prop_offset( table, "m_hActiveWeapon", SendPropType::integer );
-		m_fields.eye_pitch          = recv_prop_offset( table, "m_angEyeAngles[0]", SendPropType::real );
-		m_fields.eye_yaw            = recv_prop_offset( table, "m_angEyeAngles[1]", SendPropType::real );
+		m_fields.fNumSecondsTaken   = recv_prop_offset( table, "m_StatsThisLevel.fNumSecondsTaken", DPT_Float );
+		m_fields.iNumPortalsPlaced  = recv_prop_offset( table, "m_StatsThisLevel.iNumPortalsPlaced", DPT_Int );
+		m_fields.local_vecOrigin    = recv_prop_offset( table, "portallocaldata.m_vecOrigin", DPT_VectorXY );
+		m_fields.nonlocal_vecOrigin = recv_prop_offset( table, "portalnonlocaldata.m_vecOrigin", DPT_VectorXY );
+		m_fields.m_vecVelocity      = recv_prop_offset( table, "m_vecVelocity[0]", DPT_Float );
+		m_fields.m_vecViewOffset    = recv_prop_offset( table, "m_vecViewOffset[0]", DPT_Float );
+		m_fields.m_fFlags           = recv_prop_offset( table, "m_fFlags", DPT_Int );
+		m_fields.m_hActiveWeapon    = recv_prop_offset( table, "m_hActiveWeapon", DPT_Int );
+		m_fields.eye_pitch          = recv_prop_offset( table, "m_angEyeAngles[0]", DPT_Float );
+		m_fields.eye_yaw            = recv_prop_offset( table, "m_angEyeAngles[1]", DPT_Float );
 	}
 
 	void C_WeaponPortalgun::find_fields( const ClientClass* classes ) noexcept {
 		m_class                = find_client_class( classes, "CWeaponPortalgun" );
 		const RecvTable* table = table_of( m_class );
 
-		m_fields.m_bCanFirePortal1    = recv_prop_offset( table, "m_bCanFirePortal1", SendPropType::integer );
-		m_fields.m_bCanFirePortal2    = recv_prop_offset( table, "m_bCanFirePortal2", SendPropType::integer );
-		m_fields.m_vecBluePortalPos   = recv_prop_offset( table, "m_vecBluePortalPos", SendPropType::vector );
-		m_fields.m_vecOrangePortalPos = recv_prop_offset( table, "m_vecOrangePortalPos", SendPropType::vector );
+		m_fields.m_bCanFirePortal1    = recv_prop_offset( table, "m_bCanFirePortal1", DPT_Int );
+		m_fields.m_bCanFirePortal2    = recv_prop_offset( table, "m_bCanFirePortal2", DPT_Int );
+		m_fields.m_vecBluePortalPos   = recv_prop_offset( table, "m_vecBluePortalPos", DPT_Vector );
+		m_fields.m_vecOrangePortalPos = recv_prop_offset( table, "m_vecOrangePortalPos", DPT_Vector );
 	}
 
 	void C_Prop_Portal::find_fields( const ClientClass* classes ) noexcept {
 		m_class                = find_client_class( classes, "CProp_Portal" );
 		const RecvTable* table = table_of( m_class );
 
-		m_fields.m_ptOrigin       = recv_prop_offset( table, "m_ptOrigin", SendPropType::vector );
-		m_fields.m_bIsPortal2     = recv_prop_offset( table, "m_bIsPortal2", SendPropType::integer );
-		m_fields.m_bActivated     = recv_prop_offset( table, "m_bActivated", SendPropType::integer );
-		m_fields.m_hFiredByPlayer = recv_prop_offset( table, "m_hFiredByPlayer", SendPropType::integer );
+		m_fields.m_ptOrigin       = recv_prop_offset( table, "m_ptOrigin", DPT_Vector );
+		m_fields.m_bIsPortal2     = recv_prop_offset( table, "m_bIsPortal2", DPT_Int );
+		m_fields.m_bActivated     = recv_prop_offset( table, "m_bActivated", DPT_Int );
+		m_fields.m_hFiredByPlayer = recv_prop_offset( table, "m_hFiredByPlayer", DPT_Int );
 	}
 }

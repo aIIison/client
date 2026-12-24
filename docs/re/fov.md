@@ -74,7 +74,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Function:** the copy of the layout update for an added split-screen user, `0x101cd330`
   (RVA `0x1cd330`), from its first byte.
 - **Used by:** `src/fixes/visuals/hold_fov.cpp: HoldFov::install` (#210).
-- **Signature (Windows):** `55 8B EC 83 EC 2C 53 56 57 33 FF 8D 45 D4 50 89 7D D4 89 7D D8 89 7D DC 89 7D E0 89 7D E4 E8 ? ? ? ? 8B 0D ? ? ? ? 89 3D`.
+- **Signature (Windows):** `55 8B EC 83 EC 2C 53 56 57 33`.
   The wildcards are the call to `0x101cc840` and two global operands.
 - **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58 C7 45 D4 00 00 00 00 56 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 C7 45 E4 00 00 00 00 E8 ? ? ? ? A1`
   (#232), the function `0xd7f840` from its first byte; 1 match in `client.so`. GCC doesn't
@@ -97,7 +97,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Function:** the copy for a removed split-screen user, `0x101cd9d0` (RVA `0x1cd9d0`), from its
   first byte. Its first loop looks the removed slot up among the two split-screen slots.
 - **Used by:** `HoldFov::install` (#210).
-- **Signature (Windows):** `55 8B EC 8B 4D 08 83 EC 2C 57 33 FF 33 C0 8B FF 39 0C 85 ? ? ? ? 74 0B 40 83 F8 02 75 F1`.
+- **Signature (Windows):** `55 8B EC 8B 4D 08 83 EC 2C`.
   The wildcard is the slot table's address.
 - **Signature (Linux):** none: the update is one function there (above).
 - **Matches:** 1 in `client.dll`.

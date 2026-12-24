@@ -71,11 +71,11 @@ namespace p2sr {
 		// the server's updates go out of the host's channel and into the guest's.
 		using channel_t     = sdk::INetChannelInfo;
 		const bool server   = role == coop_role_t::host && !splitscreen;
-		const int  updates  = server ? channel_t::flow_outgoing : channel_t::flow_incoming;
+		const int  updates  = server ? channel_t::FLOW_OUTGOING : channel_t::FLOW_INCOMING;
 		const auto infinity = ( std::numeric_limits< float >::max )( );
 
-		return { link, channel_value( channel->GetAvgLatency( channel_t::flow_outgoing ), infinity ),
-		         channel_value( channel->GetAvgLoss( channel_t::flow_incoming ), 1.0f ),
+		return { link, channel_value( channel->GetAvgLatency( channel_t::FLOW_OUTGOING ), infinity ),
+		         channel_value( channel->GetAvgLoss( channel_t::FLOW_INCOMING ), 1.0f ),
 		         channel_value( channel->GetAvgChoke( updates ), 1.0f ) };
 	}
 

@@ -51,32 +51,32 @@ namespace p2sr {
 		out[ 0 ] = '\0';
 
 		switch( value.fieldType ) {
-		case sdk::fieldtype_t::string_type:
+		case sdk::FIELD_STRING:
 			std::snprintf( out, size, "%s", value.iszVal ? value.iszVal : "" );
 			break;
-		case sdk::fieldtype_t::float_type:
-		case sdk::fieldtype_t::time_type:
+		case sdk::FIELD_FLOAT:
+		case sdk::FIELD_TIME:
 			std::snprintf( out, size, "%g", static_cast< double >( value.flVal ) );
 			break;
-		case sdk::fieldtype_t::integer_type:
-		case sdk::fieldtype_t::tick_type:
+		case sdk::FIELD_INTEGER:
+		case sdk::FIELD_TICK:
 			std::snprintf( out, size, "%d", static_cast< int >( value.iVal ) );
 			break;
-		case sdk::fieldtype_t::short_type:
+		case sdk::FIELD_SHORT:
 			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int16_t >( value.iVal ) ) );
 			break;
-		case sdk::fieldtype_t::character_type:
+		case sdk::FIELD_CHARACTER:
 			std::snprintf( out, size, "%d", static_cast< int >( static_cast< std::int8_t >( value.iVal ) ) );
 			break;
-		case sdk::fieldtype_t::boolean_type:
+		case sdk::FIELD_BOOLEAN:
 			std::snprintf( out, size, "%d", value.bVal ? 1 : 0 );
 			break;
-		case sdk::fieldtype_t::vector_type:
-		case sdk::fieldtype_t::position_type:
+		case sdk::FIELD_VECTOR:
+		case sdk::FIELD_POSITION_VECTOR:
 			std::snprintf( out, size, "%g %g %g", static_cast< double >( value.vecVal[ 0 ] ),
 			               static_cast< double >( value.vecVal[ 1 ] ), static_cast< double >( value.vecVal[ 2 ] ) );
 			break;
-		case sdk::fieldtype_t::color32_type:
+		case sdk::FIELD_COLOR32:
 			std::snprintf( out, size, "%u %u %u %u", value.rgbaVal[ 0 ], value.rgbaVal[ 1 ], value.rgbaVal[ 2 ],
 			               value.rgbaVal[ 3 ] );
 			break;
@@ -373,8 +373,8 @@ namespace p2sr {
 		const std::uint32_t flags = config.Flags( );
 		width                     = config.Width( );
 		height                    = config.Height( );
-		windowed                  = ( flags & sdk::MaterialSystem_Config_t::flag_windowed ) != 0;
-		borderless                = windowed && ( flags & sdk::MaterialSystem_Config_t::flag_no_window_border ) != 0;
+		windowed                  = ( flags & sdk::MATSYS_VIDCFG_FLAGS_WINDOWED ) != 0;
+		borderless                = windowed && ( flags & sdk::MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER ) != 0;
 
 		return true;
 	}
@@ -393,17 +393,16 @@ namespace p2sr {
 				type   = slot.m_type;
 				offset = slot.m_offset;
 
-				return type != sdk::fieldtype_t::void_type;
+				return type != sdk::FIELD_VOID;
 			}
 		}
 
 		// field_offset matches the name and the type together, so each type
 		// read is asked for in turn; a field has one, so at most one answers.
-		constexpr sdk::fieldtype_t readable[]{ sdk::fieldtype_t::integer_type, sdk::fieldtype_t::boolean_type,
-		                                       sdk::fieldtype_t::short_type,   sdk::fieldtype_t::character_type,
-		                                       sdk::fieldtype_t::float_type,   sdk::fieldtype_t::ehandle_type,
-		                                       sdk::fieldtype_t::tick_type };
-		type   = sdk::fieldtype_t::void_type;
+		constexpr sdk::fieldtype_t readable[]{ sdk::FIELD_INTEGER,   sdk::FIELD_BOOLEAN, sdk::FIELD_SHORT,
+		                                       sdk::FIELD_CHARACTER, sdk::FIELD_FLOAT,   sdk::FIELD_EHANDLE,
+		                                       sdk::FIELD_TICK };
+		type   = sdk::FIELD_VOID;
 		offset = -1;
 
 		for( const sdk::fieldtype_t candidate : readable ) {
@@ -423,7 +422,7 @@ namespace p2sr {
 			slot.m_offset = offset;
 		}
 
-		return type != sdk::fieldtype_t::void_type;
+		return type != sdk::FIELD_VOID;
 	}
 
 	bool entity_field_value( const void* entity, sdk::fieldtype_t type, std::ptrdiff_t offset,
@@ -434,37 +433,37 @@ namespace p2sr {
 		const std::uint8_t* at = static_cast< const std::uint8_t* >( entity ) + offset;
 
 		switch( type ) {
-		case sdk::fieldtype_t::integer_type:
-		case sdk::fieldtype_t::tick_type: {
+		case sdk::FIELD_INTEGER:
+		case sdk::FIELD_TICK: {
 			std::int32_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read;
 
 			return true;
 		}
-		case sdk::fieldtype_t::short_type: {
+		case sdk::FIELD_SHORT: {
 			std::int16_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read;
 
 			return true;
 		}
-		case sdk::fieldtype_t::boolean_type:
+		case sdk::FIELD_BOOLEAN:
 			value = *at != 0 ? 1 : 0;
 
 			return true;
-		case sdk::fieldtype_t::character_type:
+		case sdk::FIELD_CHARACTER:
 			value = *at;
 
 			return true;
-		case sdk::fieldtype_t::float_type: {
+		case sdk::FIELD_FLOAT: {
 			float read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = static_cast< std::int64_t >( std::llround( read ) );
 
 			return true;
 		}
-		case sdk::fieldtype_t::ehandle_type: {
+		case sdk::FIELD_EHANDLE: {
 			std::uint32_t read;
 			std::memcpy( &read, at, sizeof( read ) );
 			value = read == 0xffffffffu ? -1 : handle_index( read );
@@ -502,6 +501,6 @@ namespace p2sr {
 	}
 
 	sdk::TraceType_t SweepFilter::GetTraceType( ) const {
-		return m_only || m_count > 0 ? sdk::TraceType_t::TRACE_ENTITIES_ONLY : sdk::TraceType_t::TRACE_EVERYTHING;
+		return m_only || m_count > 0 ? sdk::TRACE_ENTITIES_ONLY : sdk::TRACE_EVERYTHING;
 	}
 }

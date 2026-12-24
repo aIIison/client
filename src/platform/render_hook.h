@@ -1,5 +1,6 @@
 #pragma once
 
+#include "d3d9/d3d9_methods.h"
 #include "abi.h"
 #include "render/d3d9_api.h"
 #include "display_adjustments.h"
@@ -118,9 +119,8 @@ namespace p2sr {
 		}
 
 	private:
-		using present_fn_t = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, const RECT* source,
-		                                               const RECT* destination, HWND window, const RGNDATA* dirty );
-		using reset_fn_t   = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
+		using present_fn_t = decltype( sdk::d3d9::Present )::function_fn_t;
+		using reset_fn_t   = decltype( sdk::d3d9::Reset )::function_fn_t;
 
 		static RenderHook*                 m_instance;
 		static std::atomic< present_fn_t > m_original_present;

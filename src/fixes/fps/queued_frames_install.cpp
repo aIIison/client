@@ -118,7 +118,6 @@ namespace p2sr {
 		const Address in_main_thread = os::linux_build ? end_frame::in_main_thread.called( code )
 		                                               : end_frame::in_main_thread.imported( code );
 		const Address thread_pool    = end_frame::thread_pool.imported( code );
-		const Address vprof          = end_frame::vprof.imported( code );
 		if( !modules.m_tier0.contains( in_main_thread ) || !thread_pool )
 			return false;
 
@@ -127,10 +126,10 @@ namespace p2sr {
 
 		m_in_main_thread = in_main_thread.as< decltype( m_in_main_thread ) >( );
 		m_thread_pool    = thread_pool.as< sdk::IThreadPool** >( );
-		m_vprof_enabled  = vprof.add( end_frame::vprof_enabled_offset ).as< const int* >( );
+		m_vprof_enabled  = end_frame::vprof_enabled( code );
 
 		// the material system's own globals.
-		m_queue_mode_cvar = end_frame::queue_mode.value( code ).as< ConVar** >( );
+		m_queue_mode_cvar = end_frame::queue_mode.value( code ).as< sdk::ConVar** >( );
 		m_shader_api      = end_frame::shader_api.value( code ).as< sdk::CShaderAPI** >( );
 
 		// the functions EndFrame calls.
@@ -197,7 +196,7 @@ namespace p2sr {
 			m_begin_marker  = end_frame::begin_marker.value< void* >( code );
 			m_queue_functor = end_frame::queue_functor.called( code ).as< decltype( m_queue_functor ) >( );
 			m_job_construct = end_frame::job_construct.called( code ).as< decltype( m_job_construct ) >( );
-			m_priority_cvar = end_frame::priority.value( code ).as< ConVar** >( );
+			m_priority_cvar = end_frame::priority.value( code ).as< sdk::ConVar** >( );
 			m_context_init  = end_frame::context_init.called( code ).as< decltype( m_context_init ) >( );
 
 			targets.insert( targets.end( ), { m_job_finished, m_job_wait, m_end_marker, m_begin_marker, m_queue_functor,

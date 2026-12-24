@@ -478,7 +478,7 @@ namespace p2sr::tests {
 			for( std::int32_t tick = 0; tick <= 60; ++tick ) {
 				demos::demo_usercmd_t command{ };
 				command.m_tick              = tick;
-				command.m_command.m_buttons = tick < 45 ? 0u : button_duck;
+				command.m_command.m_buttons = tick < 45 ? 0u : sdk::IN_DUCK;
 				run.m_demo.m_commands.push_back( command );
 				run.m_partner.m_moments.push_back(
 				    { tick, run.m_demo.m_moments[ static_cast< std::size_t >( tick ) ].m_position, { }, tick > 51 } );

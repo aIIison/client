@@ -3,8 +3,8 @@
 #include "function.h"
 #include "game_modules.h"
 #include "interface.h"
-#include "material_buckets.h"
-#include "tier1.h"
+#include "engine/material_buckets.h"
+#include "tier1/utl_containers.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -48,6 +48,31 @@ namespace p2sr::sdk {
 		    "00 56 57 0F B7 C0 8D 34 40 C1 E6 08 FF 84 31 8C 02 00 00 8D BC 31 40 02 00 00 8D 4F 30 [1: E8 ? ? ? ?] 8B "
 		    "CF [2: E8 ? ? ? ?] 8B 8B 90 41 01 00 0F B7 84 31 F2 02 00 00 BA FF FF 00 00 66 3B C2 75 C2 5F 5E 5B C3",
 		    on_linux( nullptr ) };
+
+		// Linux has ClearAllFlashlightMaterialBuckets only inside two others, at their ends, with the shadow manager in
+		// ebx. this is the first of the two copies, with its calls of RemoveAll for the elements and for the sort ids.
+		static constexpr Signature first_clear_copy{
+		    engine, nullptr,
+		    on_linux(
+		        "75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 08 "
+		        "01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 [1: E8 ? ? ? ?] 89 3C 24 [2: E8 ? ? "
+		        "? ?]" ) };
+
+		// the other copy of the function on Linux.
+		static constexpr Signature second_clear_copy{
+		    engine, nullptr,
+		    on_linux( "80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D "
+		              "34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C "
+		              "24 E8 ? ? ? ?" ) };
+
+		// where each copy ends.
+		static Address end_of_first( Address copy ) noexcept {
+			return copy.add( 0x5a );
+		}
+
+		static Address end_of_second( Address copy ) noexcept {
+			return copy.add( 0x5e );
+		}
 
 		std::uint8_t   m_unknown_00000[ 0x14190 ];
 		CUtlLinkedList m_FlashlightStates;  // of FlashlightInfo_t

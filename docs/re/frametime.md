@@ -37,9 +37,9 @@ floor under `host_frametime`; the fix leaves it alone.
 
 ### The frame time's floor and ceiling
 
-- **Declared in:** `src/fixes/fps/frametime_uncap.h`, `frametime_clamp`.
+- **Declared in:** `src/source_sdk/engine/host.h`, `frametime_clamp`.
 - **Module:** `bin/engine.dll` (Windows); `bin/linux32/engine.so` (Linux, #581).
-- **Function:** `Host_AccumulateTime( float dt )`, `0x101957f0` (RVA `0x1957f0`). The match is the
+- **Function:** `Host_AccumulateTime( float dt )`, `0x101957f0` (RVA `0x1957f0`). The match is in the
   1x timescale clamp at `0x10195ad1`: the store of the unclamped frame time (`movss [0x1068b59c],
   xmm0`), the ceiling (`fld qword [0x10348888]` = 0.1; `fcomi`; keep the smaller), the floor at
   `0x10195ae3` (`fld qword [0x1034a8e0]` = 0.001; `fxch`; `fcomi`; keep the larger), then
@@ -47,15 +47,14 @@ floor under `host_frametime`; the fix leaves it alone.
   The `-tools` branch (ceiling 2.0) jumps straight to the floor at `0x10195ae3`, so both ceilings
   go through it.
 - **Used by:** `src/fixes/fps/frametime_uncap.cpp: FrametimeUncap::install` and `frame`, #579.
-- **Signature (Windows):** `F3 0F 11 05 ? ? ? ? DB F1 76 04 DD D8 EB 02 DD D9 DD 05 ? ? ? ? D9 C9
-  DB F1 76 04 DD D9 EB 02 DD D8 D9 15 ? ? ? ? D9 1D ? ? ? ? E8`.
-  At 18 is the floor's `fld` (`DD 05`), and at 20 its operand, the address of the double 0.001,
+- **Signature (Windows):** `02 DD D9 DD 05 ? ? ? ?`.
+  At 3 is the floor's `fld` (`DD 05`), and at 5 its operand, the address of the double 0.001,
   which install reads and checks is exactly 0.001. The patch is `EB 10`, a `jmp short` from
-  offset 20 to offset 36, the `fst` of the frame time. The x87 stack then holds the value the ceiling left, as the floor would have left
-  it whenever it was 1 ms or more. Only the two fixed bytes `DD 05` are written; the operand
-  after them is never reached.
+  offset 5 to offset 21, the `fst` of the frame time. The x87 stack then holds the value the
+  ceiling left, as the floor would have left it whenever it was 1 ms or more. Only the two fixed
+  bytes `DD 05` are written; the operand after them is never reached.
 - **Signature (Linux):** see "Linux" below (#581).
-- **Matches:** 1 in the copied `engine.dll` (file offset `0x194ed1`, `0x10195ad1`). The shorter
+- **Matches:** 1 in the copied `engine.dll` (file offset `0x194ee0`, `0x10195ae0`). The shorter
   floor-only run `DD 05 ? ? ? ? D9 C9 DB F1 76 04 DD D9 EB 02 DD D8 D9 15` also matches once; the
   scaled path's floor (`0x10195a47`) differs after the `fcomi` (`76 0D`).
 - **How found:** the string `host_framerate` (`0x10388398`) to its ConVar's constructor

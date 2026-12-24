@@ -113,8 +113,8 @@ namespace p2sr::demos {
 			runner_state_t state{ };
 			state.m_tick     = reading.m_tick;
 			state.m_seconds  = reading.m_seconds;
-			state.m_ducked   = reading.m_ducked || ( reading.m_flags & sdk::entity_flag_ducking ) != 0;
-			state.m_grounded = ( reading.m_flags & sdk::entity_flag_on_ground ) != 0;
+			state.m_ducked   = reading.m_ducked || ( reading.m_flags & sdk::FL_DUCKING ) != 0;
+			state.m_grounded = ( reading.m_flags & sdk::FL_ONGROUND ) != 0;
 			state.m_jumped   = reading.m_jumped;
 			state.m_velocity = reading.m_velocity;
 

@@ -117,7 +117,7 @@ namespace p2sr {
 		std::uint64_t                 m_epoch{ };
 
 		// what the hooks read and call in the game.
-		ConVar* const*          m_flashlight_models_parent{ };
+		sdk::ConVar* const*     m_flashlight_models_parent{ };
 		sdk::IShadowMgr* const* m_shadow_manager{ };
 		bool                    m_depth_capacity_known{ };
 

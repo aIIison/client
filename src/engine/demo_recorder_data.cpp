@@ -21,14 +21,11 @@ namespace p2sr {
 		// writes its new custom data table only at the full update.
 		constexpr int signon_state_new{ 3 };
 
-		// FCVAR_DONTRECORD: a variable that demos leave out, and so does the record of them.
-		constexpr int cvar_flag_dont_record{ 1 << 17 };
-
-		bool recorded( const ConVar& variable ) noexcept {
-			return variable.m_pszName && ( variable.m_nFlags & cvar_flag_dont_record ) == 0;
+		bool recorded( const sdk::ConVar& variable ) noexcept {
+			return variable.m_pszName && ( variable.m_nFlags & sdk::FCVAR_DONTRECORD ) == 0;
 		}
 
-		bool at_default( const ConVar& variable ) noexcept {
+		bool at_default( const sdk::ConVar& variable ) noexcept {
 			return variable.m_pszDefaultValue && std::strcmp( variable.GetString( ), variable.m_pszDefaultValue ) == 0;
 		}
 
@@ -40,7 +37,7 @@ namespace p2sr {
 
 			void add( const char* name, const char*, int ) const {
 				// FindVar gives null for a command.
-				const auto* variable = static_cast< const ConVar* >( m_cvar->FindVar( name ) );
+				const auto* variable = static_cast< const sdk::ConVar* >( m_cvar->FindVar( name ) );
 				if( variable && recorded( *variable ) && !at_default( *variable ) )
 					m_visit( m_context, variable->m_pszName, variable->GetString( ) );
 			}
@@ -117,7 +114,7 @@ namespace p2sr {
 			return;
 		}
 
-		if( state != sdk::signon_state_full )
+		if( state != sdk::SIGNONSTATE_FULL )
 			return;
 
 		// in the level, a recording has its next file open and takes writes.
@@ -276,7 +273,7 @@ namespace p2sr {
 		if( os::current_thread_id( ) != recorder->m_game_thread )
 			return;
 
-		const ConVar* changed = ConVar::of( variable );
+		const sdk::ConVar* changed = sdk::ConVar::of( variable );
 		if( !recorded( *changed ) )
 			return;
 

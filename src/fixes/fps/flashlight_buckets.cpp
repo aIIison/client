@@ -9,20 +9,11 @@ namespace p2sr {
 	FlashlightBuckets* FlashlightBuckets::m_instance{ };
 
 	namespace {
-		// the other copy of the function on Linux, and how far each one's end is from its start.
-		constexpr Signature second_clear_copy{
-		    sdk::engine, nullptr,
-		    on_linux( "80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D "
-		              "34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C "
-		              "24 E8 ? ? ? ?" ) };
-		constexpr std::ptrdiff_t first_copy_end{ 0x5a };
-		constexpr std::ptrdiff_t second_copy_end{ 0x5e };
-
 		// writes push ebx; call clear; add esp, 4; jmp <the copy's end> over a copy's start: ours does the check of the
 		// single-pass flag and the loop, and the function returns as it did after them.
-		bool call_instead( BytePatch& patch, Address copy, std::ptrdiff_t end, void* clear ) {
+		bool call_instead( BytePatch& patch, Address copy, Address end, void* clear ) {
 			const std::vector< std::uint8_t > call = x86::relative_call( copy.add( 1 ), Address{ clear } );
-			const std::vector< std::uint8_t > jump = x86::relative_jump( copy.add( 9 ), copy.add( end ) );
+			const std::vector< std::uint8_t > jump = x86::relative_jump( copy.add( 9 ), end );
 			if( call.size( ) != x86::branch_size || jump.size( ) != x86::branch_size )
 				return false;
 
@@ -40,28 +31,28 @@ namespace p2sr {
 		}
 	}
 
-	bool release_used_surface_elements( CMaterialsBuckets& buckets ) noexcept {
+	bool release_used_surface_elements( sdk::CMaterialsBuckets& buckets ) noexcept {
 		// the buckets and every sort id start with a flush count of -1, so before the first flush AddElement links
 		// surfaces without recording their sort id. only the stock full scan can find those.
 		if( buckets.m_flush_count == 0 )
 			return false;
 
-		CUtlLinkedList& used     = buckets.m_UsedSortIDs;
-		CUtlLinkedList& elements = buckets.m_elements;
-		auto*           sort_ids = reinterpret_cast< sort_id_node_t* >( used.m_pMemory );
-		auto*           surfaces = reinterpret_cast< surface_node_t* >( elements.m_pMemory );
+		sdk::CUtlLinkedList& used     = buckets.m_UsedSortIDs;
+		sdk::CUtlLinkedList& elements = buckets.m_elements;
+		auto*                sort_ids = reinterpret_cast< sdk::sort_id_node_t* >( used.m_pMemory );
+		auto*                surfaces = reinterpret_cast< sdk::surface_node_t* >( elements.m_pMemory );
 
 		// follow the chain of every sort id that was used.
 		std::uint16_t used_index = used.m_Head;
 
-		while( used_index != invalid_list_index ) {
+		while( used_index != sdk::invalid_list_index ) {
 			const std::uint16_t sort_id = sort_ids[ used_index ].m_Element;
 			std::uint16_t       element = buckets.m_sort_info[ sort_id ].m_head;
 
 			// a free node points at itself and chains through m_Next, exactly as the stock RemoveAll leaves it.
-			while( element != invalid_list_index ) {
-				surface_node_t&     node = surfaces[ element ];
-				const std::uint16_t next = node.m_Next;
+			while( element != sdk::invalid_list_index ) {
+				sdk::surface_node_t& node = surfaces[ element ];
+				const std::uint16_t  next = node.m_Next;
 
 				node.m_Previous      = element;
 				node.m_Next          = elements.m_FirstFree;
@@ -74,8 +65,8 @@ namespace p2sr {
 		}
 
 		// the list itself is empty now.
-		elements.m_Head         = invalid_list_index;
-		elements.m_Tail         = invalid_list_index;
+		elements.m_Head         = sdk::invalid_list_index;
+		elements.m_Tail         = sdk::invalid_list_index;
 		elements.m_ElementCount = 0;
 
 		return true;
@@ -115,14 +106,14 @@ namespace p2sr {
 
 	bool FlashlightBuckets::install_patches( ) {
 		// the second is only looked for: the same two functions are called there.
-		const found_signature_t first  = first_clear_copy.find( );
-		const found_signature_t second = second_clear_copy.find( );
+		const found_signature_t first  = sdk::CShadowMgr::first_clear_copy.find( );
+		const found_signature_t second = sdk::CShadowMgr::second_clear_copy.find( );
 		if( !second || !take_remove_all( first ) )
 			return false;
 
 		void* const clear = reinterpret_cast< void* >( &ClearAllFlashlightMaterialBuckets );
-		if( call_instead( m_first_copy, first.m_address, first_copy_end, clear ) &&
-		    call_instead( m_second_copy, second.m_address, second_copy_end, clear ) )
+		if( call_instead( m_first_copy, first.m_address, sdk::CShadowMgr::end_of_first( first.m_address ), clear ) &&
+		    call_instead( m_second_copy, second.m_address, sdk::CShadowMgr::end_of_second( second.m_address ), clear ) )
 			return true;
 
 		m_first_copy.remove( );
@@ -156,8 +147,8 @@ namespace p2sr {
 		// flush every flashlight's buckets, as CMaterialsBuckets::Flush does.
 		std::uint16_t flashlight = manager->m_FlashlightStates.m_Head;
 
-		while( flashlight != invalid_list_index ) {
-			CMaterialsBuckets& buckets = states[ flashlight ].m_Element.m_MaterialBuckets;
+		while( flashlight != sdk::invalid_list_index ) {
+			sdk::CMaterialsBuckets& buckets = states[ flashlight ].m_Element.m_MaterialBuckets;
 			++buckets.m_flush_count;
 
 			// the stock scan, unless the used elements alone were enough.

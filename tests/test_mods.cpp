@@ -87,12 +87,12 @@ namespace p2sr::tests {
 		static_assert( P2SR_TOAST_ERROR == static_cast< int >( toast_t::error ) );
 
 		static_assert( P2SR_MAX_MAP_NAME == max_map_name );
-		static_assert( P2SR_BUTTON_ATTACK == button_attack && P2SR_BUTTON_JUMP == button_jump &&
-		               P2SR_BUTTON_DUCK == button_duck );
-		static_assert( P2SR_BUTTON_FORWARD == button_forward && P2SR_BUTTON_BACK == button_back &&
-		               P2SR_BUTTON_USE == button_use );
-		static_assert( P2SR_BUTTON_MOVE_LEFT == button_move_left && P2SR_BUTTON_MOVE_RIGHT == button_move_right );
-		static_assert( P2SR_BUTTON_ATTACK2 == button_attack2 );
+		static_assert( P2SR_BUTTON_ATTACK == sdk::IN_ATTACK && P2SR_BUTTON_JUMP == sdk::IN_JUMP &&
+		               P2SR_BUTTON_DUCK == sdk::IN_DUCK );
+		static_assert( P2SR_BUTTON_FORWARD == sdk::IN_FORWARD && P2SR_BUTTON_BACK == sdk::IN_BACK &&
+		               P2SR_BUTTON_USE == sdk::IN_USE );
+		static_assert( P2SR_BUTTON_MOVE_LEFT == sdk::IN_MOVELEFT && P2SR_BUTTON_MOVE_RIGHT == sdk::IN_MOVERIGHT );
+		static_assert( P2SR_BUTTON_ATTACK2 == sdk::IN_ATTACK2 );
 
 		// the layout mods are compiled against. these sizes are the 32-bit ABI
 		// every mod is built for; any change to them is a breaking change.
@@ -180,7 +180,7 @@ namespace p2sr::tests {
 			constexpr char map[]{ "sp_a2_bts1" };
 			game_state_t   state{ };
 			std::memcpy( state.m_map, map, sizeof( map ) );
-			state.m_player.m_buttons = button_jump | button_duck;
+			state.m_player.m_buttons = sdk::IN_JUMP | sdk::IN_DUCK;
 
 			p2sr_game_state_t mirror{ };
 			mirror.m_size = sizeof( mirror );

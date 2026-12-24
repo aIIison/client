@@ -516,22 +516,16 @@ The client does what the purge does, per changed sound (`src/engine/assets/sound
 The functions and the globals they name are declared in `src/source_sdk/engine/sound.h`. Everything is
 unique in `engine.dll`:
 
-- `S_StopAllSounds`: `55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 85 C9
-  0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 68 ? ? ? ? 6A 01 C7 05 ? ? ? ? 40 00 00
-  00 FF 15 ? ? ? ? A1 ? ? ? ? 83 C4 08 89 85 78 FE FF FF 85 C0 74 17 03 C0 50 8D 8D 7C FE FF FF
-  68 ? ? ? ? 51 E8 ? ? ? ? 83 C4 0C 80 4D FC 1F 57 33 FF 39 BD 78 FE FF FF 7E 63 53 56 0F BF B4
-  7D 7C FE FF FF 69 F6 4C 01 00 00 81 C6 ? ? ? ? 8B 4E 08`: the mutex at `+0x0a`, the active
+- `S_StopAllSounds`: `55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B`: the mutex at `+0x0a`, the active
   count at `+0x49`, the active list at `+0x64`, the channel array at `+0x92`.
-- The purge (`0x10017c40`): `55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2
-  C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8`: the sound table at `+0x1d`.
+- The purge (`0x10017c40`): `E8 03 24 01 B9 ? ? ? ?`: the sound table at `+0x05`.
 - The purge's tail (at `0x10017d6a`, one match):
-  `5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3`. It is `mov ecx, [0x1043185c]`,
+  `? ? ? ? 8B 01 8B 50 48 6A 01`. It is `mov ecx, [0x1043185c]`,
   the pointer to the `CAsyncWavDataCache` (object `0x104e0198`, constructor `0x1003beb0`), then
-  its slot 18 with 1. The pointer's address is at `+0x03`. Slot 18 (`0x1003ca20`) runs, once the
+  its slot 18 with 1. The pointer's address is at `+0x00`. Slot 18 (`0x1003ca20`) runs, once the
   cache is up (`+0x88`), the same flush of every unlocked entry as `snd_async_flush`'s callback
   (`0x1003cbd0`: `0x1003c790`, then `0x1003b840( 0 )`).
-- The sound system's start: `68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4
-  0C C1 EA 02 52 FF D0 C3`: the `audiosourcecache` pointer at `+0x0c`.
+- The sound system's start: `0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00`: the `audiosourcecache` pointer at `+0x01`.
 
 **Linux (#471)**, `engine.so` (`3bdd4bf7…`, the copy in the Binaries table). It has no names for
 these functions, so each one was found by the same strings as on Windows, with IDA (idalib):
@@ -653,8 +647,8 @@ engine has nothing to save. The file name handles come from the file system's
 `FindOrAddFileName` (slot 39, `0x100433a0` calls it for the entries' own keys).
 
 The master cache's offset in `audiosourcecache` is read from `GetInfo` (`0x10043f50`), which picks
-the map's cache or the master one: `8B 46 48 83 C4 10 85 C0 74 04 8B F0 EB 03 8B 76 44` (one match,
-`0x10043fa0`), the offset's byte at `+0x10`. The version and the check type have to be what is said
+the map's cache or the master one: `EB 03 8B 76 44` (one match,
+`0x10043fac`), the offset's byte at `+0x04`. The version and the check type have to be what is said
 above, else the sound reload does nothing.
 
 **Linux** (`engine.so` of 2026-12-07, SHA-256 `1825b391…`; IDA, as REA's Windows build doesn't

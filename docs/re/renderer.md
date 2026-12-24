@@ -120,8 +120,8 @@ by the address, then each was checked in REA.
 - **Function:** shader device init (`FUN_10023260`, `0x10023260`, RVA `0x23260`), right after
   the device is created.
 - **Used by:** `src/engine/portal2_context.cpp: find_dxvk_device`, seeded from p2boost in PR #30.
-- **Signature (Windows):** `53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08`,
-  the global's address at 17. At `0x10023348` it reads:
+- **Signature (Windows):** `8B CE 89 1D ? ? ? ? E8`,
+  the global's address at 4. At `0x10023348` it reads:
   ```
   53                push ebx              ; the new device
   8B CE             mov  ecx, esi

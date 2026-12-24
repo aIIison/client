@@ -112,7 +112,7 @@ namespace p2sr::recorded_partner {
 			std::uint32_t before{ };
 
 			for( const demos::demo_usercmd_t& one : demo.m_commands ) {
-				const bool pressed = ( one.m_command.m_buttons & ~before & button_use ) != 0;
+				const bool pressed = ( one.m_command.m_buttons & ~before & sdk::IN_USE ) != 0;
 				before             = one.m_command.m_buttons;
 
 				// a guest's must have run by the packet that shows the change, whatever its own tick.

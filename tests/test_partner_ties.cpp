@@ -145,7 +145,7 @@ namespace p2sr::tests {
 			const vector_t& from = run == spare_run_t::ducked ? spare_low : spare_eye;
 
 			for( std::size_t index = 50; index < 53; ++index ) {
-				demo.m_commands[ index ].m_command.m_buttons |= button_attack;
+				demo.m_commands[ index ].m_command.m_buttons |= sdk::IN_ATTACK;
 				demo.m_commands[ index ].m_command.m_angles = facing( from, spare_place );
 			}
 
@@ -169,7 +169,8 @@ namespace p2sr::tests {
 				rig.follow( tick, tick );
 				player_command_t command{ };
 
-				if( !rig.m_source( rig.m_source_context, tick, command ) || ( command.m_buttons & button_attack ) == 0 )
+				if( !rig.m_source( rig.m_source_context, tick, command ) ||
+				    ( command.m_buttons & sdk::IN_ATTACK ) == 0 )
 					continue;
 
 				if( made.m_buttons == 0 )

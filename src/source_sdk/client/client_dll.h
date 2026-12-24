@@ -12,12 +12,14 @@ namespace p2sr::sdk {
 	// ScoreboardTempUpdate's type: its place in the game's RegisterUserMessages, which server and client share.
 	inline constexpr int scoreboard_message{ 60 };
 
-	// the stages of a frame that FrameStageNotify tells of, each as it begins (the public SDK's ClientFrameStage_t).
-	inline constexpr int frame_start{ 0 };
-	inline constexpr int frame_net_update_start{ 1 };
-	inline constexpr int frame_net_update_end{ 4 };
-	inline constexpr int frame_render_start{ 5 };
-	inline constexpr int frame_render_end{ 6 };
+	// the stages of a frame that FrameStageNotify tells of, each as it begins (the public SDK's cdll_int.h).
+	enum ClientFrameStage_t : int {
+		FRAME_START            = 0,
+		FRAME_NET_UPDATE_START = 1,
+		FRAME_NET_UPDATE_END   = 4,
+		FRAME_RENDER_START     = 5,
+		FRAME_RENDER_END       = 6,
+	};
 
 	// VClient016: what the engine tells the client, on a host and on a guest: its entities' stages, its levels
 	// and the messages the server sends.
@@ -53,7 +55,7 @@ namespace p2sr::sdk {
 
 		// HudUpdate's code, which reads the client's global variables: 1 is the pointer to them.
 		static constexpr Signature hud_update_globals{
-		    client, "55 8B EC 83 EC 24 A1 [1: ? ? ? ?] F3 0F 10 40 10 53 56",
+		    client, "55 8B EC 83 EC 24 A1 [1: ? ? ? ?] F3",
 		    on_linux( "55 89 E5 57 56 53 83 EC 3C A1 [1: ? ? ? ?] 0F B6 7D 0C F3 0F 10 48 10" ) };
 	};
 	static_assert( sizeof( IBaseClientDLL ) == 1, "nothing may stand before a Virtual" );

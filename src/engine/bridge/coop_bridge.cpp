@@ -38,15 +38,15 @@ namespace p2sr {
 		// the guest's half of the channel: commands a remote server may run, silently (FCVAR_SERVER_CAN_EXECUTE).
 		const bool hello = m_commands.add( coop_hello_command,
 		                                   "Coop: the P2SR host says it runs P2SR (the host sends it).",
-		                                   &CoopHelloCommand, nullptr, cvar_flag_server_can_execute );
+		                                   &CoopHelloCommand, nullptr, sdk::FCVAR_SERVER_CAN_EXECUTE );
 		const bool sync  = m_commands.add( coop_sync_command,
 		                                   "Coop: a timer line from the P2SR host (the host sends it).",
-		                                   &CoopSyncCommand, nullptr, cvar_flag_server_can_execute );
+		                                   &CoopSyncCommand, nullptr, sdk::FCVAR_SERVER_CAN_EXECUTE );
 
 		// the host's half of the guest's requests: the server runs a
 		// guest's p2sr_coop_ask itself, as it does its own game's commands.
 		if( !m_commands.add( coop_ask_command, "Coop: a request from the P2SR guest (the guest sends it).",
-		                     &CoopAskCommand, nullptr, cvar_flag_game_dll ) )
+		                     &CoopAskCommand, nullptr, sdk::FCVAR_GAMEDLL ) )
 			add_problem(
 			    "coop: the guest's request command couldn't be added; a P2SR guest's bookmarks don't load here" );
 
@@ -125,8 +125,8 @@ namespace p2sr {
 		                                                    &TransitionFadeoutCommand );
 
 		// the resume needs the fadeout and the variable it changes; the video alone is enough for the transition.
-		m_primary_fullscreen = cvar ? static_cast< const ConVar* >( cvar->FindVar( coop_primary_fullscreen_variable ) )
-		                            : nullptr;
+		m_primary_fullscreen =
+		    cvar ? static_cast< const sdk::ConVar* >( cvar->FindVar( coop_primary_fullscreen_variable ) ) : nullptr;
 		if( fadeout && m_primary_fullscreen ) {
 			cvar->InstallGlobalChangeCallback( &ConVarChanged );
 			m_change_callback = true;
@@ -172,8 +172,6 @@ namespace p2sr {
 	// the player joins (it joins as "split"). while renamed it leaves the game's config, so a
 	// runner's name is never saved there; GameConfig writes the player's own (docs/re/coop.md).
 	bool EngineBridge::name_second_player( const char* name ) {
-		constexpr int archive{ 1 << 7 };
-
 		if( m_hooks_removed || !m_second_name ) {
 			m_second_named = false;
 			return false;
@@ -201,7 +199,7 @@ namespace p2sr {
 			m_second_named      = true;
 			m_second_name_saved = m_second_name->GetString( );
 			m_second_name_flags = m_second_name->m_nFlags;
-			m_second_name->m_nFlags &= ~archive;
+			m_second_name->m_nFlags &= ~sdk::FCVAR_ARCHIVE;
 		}
 
 		// already its name; or name2 already holds it (a player that joined
@@ -296,7 +294,7 @@ namespace p2sr {
 		if( bridge->m_hooks_removed || !video )
 			return;
 
-		if( const ConCommand* const stop = code_command( bridge->m_interfaces.cvar( ), "stopvideos" ) ) {
+		if( const sdk::ConCommand* const stop = code_command( bridge->m_interfaces.cvar( ), "stopvideos" ) ) {
 			stop->m_fnCommandCallback( command );
 			console_detail( "[p2sr] coop: stopped the intro video %s\n", command.Arg( 1 ) );
 		}
@@ -306,7 +304,7 @@ namespace p2sr {
 	// which the local player sets to 0 once the transition fade is over.
 	void EngineBridge::ConVarChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = active( );
-		if( !bridge || !bridge->m_primary_fullscreen || ConVar::of( variable ) != bridge->m_primary_fullscreen )
+		if( !bridge || !bridge->m_primary_fullscreen || sdk::ConVar::of( variable ) != bridge->m_primary_fullscreen )
 			return;
 
 		if( bridge->m_coop_level.fullscreen( bridge->m_primary_fullscreen->GetInt( ), bridge->coop_level_timed( ) ) )
@@ -411,7 +409,7 @@ namespace p2sr {
 
 	// setinfo, only when the value changes: each change goes to the server.
 	bool EngineBridge::set_user_setting( const char* name, const char* value ) {
-		const ConVar* current = m_commands.find_variable( name );
+		const sdk::ConVar* current = m_commands.find_variable( name );
 		if( current && std::strcmp( current->GetString( ), value ) == 0 )
 			return true;
 

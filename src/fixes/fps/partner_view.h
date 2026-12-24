@@ -83,7 +83,7 @@ namespace p2sr {
 		bool                  m_reuse_supported{ };
 
 		// in_forceuser: which local player the input goes to.
-		ConVar* m_force_user{ };
+		sdk::ConVar* m_force_user{ };
 
 		// the client's split-screen state: a bit per slot with a local player, and each slot's remote player.
 		const std::uint32_t* m_local_slot_mask{ };

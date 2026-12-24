@@ -3,7 +3,7 @@
 #include "address.h"
 #include "callback.h"
 #include "client/split_screen.h"
-#include "functor.h"
+#include "tier1/functor.h"
 
 #include <algorithm>
 #include <chrono>

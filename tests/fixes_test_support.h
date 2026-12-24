@@ -15,28 +15,25 @@
 
 // what the test files split from test_fixes.cpp share.
 namespace p2sr::tests {
-	// whether a signature matches the bytes one build recorded, at their start.
-	inline bool matches_recorded( const char* signature, const std::uint8_t* bytes, std::size_t size ) {
-		return signature &&
-		       pattern::find( Address( bytes ), size, pattern::parse( signature ) ).as< const std::uint8_t* >( ) ==
-		           bytes;
+	// whether a pattern matches the bytes one build recorded, at their start.
+	inline bool matches_recorded( const char* bytes, const std::uint8_t* recorded, std::size_t size ) {
+		return bytes && pattern::find( Address( recorded ), size, pattern::parse( bytes ) ) == Address( recorded );
 	}
 
-	// what a declaration's signature finds in them; null when it doesn't match.
+	// what a declaration's signature finds in the bytes one build recorded; null when it isn't in them.
 	template < std::size_t size >
 	found_signature_t find_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ] ) {
 		const marked_signature_t marked = parse_marks( signature.text( ) );
-		if( !matches_recorded( marked.m_bytes.c_str( ), bytes, size ) )
-			return { };
+		const Address place = pattern::find( Address( bytes ), size, pattern::parse( marked.m_bytes.c_str( ) ) );
 
-		return read_marks( marked, Address( bytes ) );
+		return place ? read_marks( marked, place ) : found_signature_t{ };
 	}
 
-	// whether it matches them. prologue is how many bytes a hook moves.
+	// whether it matches a function's bytes, at their start. prologue is how many bytes a hook moves.
 	template < std::size_t size >
 	bool fits_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ], std::size_t prologue = 0 ) {
 		const found_signature_t found = find_recorded( signature, bytes );
-		return found && found.m_prologue == prologue;
+		return found.m_address == Address( bytes ) && found.m_prologue == prologue;
 	}
 
 	// a DisplayHooks that keeps its Reset listeners as DisplayAdjustments

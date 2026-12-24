@@ -45,7 +45,7 @@ signature they belong to matched, so a Linux build never reads them.
 - `sdk::view_shadow_depth_texture` (`7`, `source_sdk/client/globals.h`): view_id_t VIEW_SHADOW_DEPTH_TEXTURE,
   set by CShadowDepthView::Draw. Public SDK value. Status: unverified in the
   client (p2boost).
-- `engine/material_buckets.h`: CMaterialsBuckets and CUtlLinkedList node
+- `source_sdk/engine/material_buckets.h`: CMaterialsBuckets and CUtlLinkedList node
   layouts, `static_assert`ed (`m_elements` at 0x30, `m_flush_count` at 0x4c).
   The flush algorithm over them is unit-tested against a transcription of the
   public tier1 list behavior (`tests/test_fixes.cpp`).
@@ -109,13 +109,13 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 
 ### The end of CEngine::Frame
 
-- **Declared in:** `src/fixes/latency/frame_limiter.cpp`, `frame_tail`.
+- **Declared in:** `src/source_sdk/engine/engine.h`, `CEngine::frame_tail`.
 - **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` `0x5790eb`, in CEngine::Frame (`0x578eb0`, the function that enters the `CEngine::Frame` VProf scope): the clear `mov dword [ebx+18h], 0` at the end of its run branch, then its epilogue.
 - **Function:** the tail of CEngine::Frame that zeroes the frame limiter's accumulated interval after a frame (`xorps xmm0, xmm0; movss [esi+18h], xmm0`); p2boost puts the reset at engine RVA `0x1fa043`.
 - **Used by:** `src/fixes/latency/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
-- **Signature (Windows):** `84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? 0F 57 C0 F3 0F 11 46 18 5E 8B E5 5D C3`
+- **Signature (Windows):** `0F 57 C0 F3 0F 11 46 18`
 - **Signature (Linux):** `C7 43 18 00 00 00 00 8D 65 F4 5B 5E 5F 5D C3` (#212; found with IDA, see "Linux" above; matches once).
-- **What it leads to:** the reset of the accumulated interval, 8 bytes at 17 on Windows (`0F 57 C0 F3 0F 11 46 18`) and the first 7 on Linux. The patch checks them before writing.
+- **What it leads to:** the reset of the accumulated interval, all 8 bytes of the signature on Windows and the first 7 on Linux. The patch checks them before writing.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -139,7 +139,7 @@ projected light: `p2sr_status` should then show a non-zero `rendered` count for
 
 ### CEngine::Frame's target interval
 
-- **Declared in:** `src/fixes/latency/frame_limiter.cpp`, `target_local`.
+- **Declared in:** `src/source_sdk/engine/engine.h`, `CEngine::target_interval( )`.
 - **Module:** `bin/engine.dll`; Linux: the out-parameter local `[ebp-1Ch]` that the limiter check (`0x578d80`, called with this, the accumulated interval and that address) fills.
 - **Function:** the fps_max target interval, a local float at ebp-8 in CEngine::Frame.
 - **Used by:** `src/fixes/latency/frame_limiter.cpp: FrameLimiter::install, FrameCompleteDispatch` (#21).
@@ -167,11 +167,11 @@ running state calls `0x101a72f0`, then `0x101986f0`, which calls `0x10197a50`, t
 game simulates: what the frame limiter leaves in it at the tail is simulated a second time on
 the next frame.
 
-- **Declared in:** `src/fixes/latency/frame_limiter.cpp`, `host_frame_call`.
+- **Declared in:** `src/source_sdk/engine/engine.h`, `CEngine::host_frame_call`.
 - **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` (#594).
 - **Function:** the `call 0x101a7540` at `0x101fa008` in `CEngine::Frame`, after `fld [esi+18h]; push ecx; fstp [esp]`.
 - **Used by:** `src/fixes/latency/frame_limiter.cpp: FrameLimiter::install, HostFrame` (#580).
-- **Signature (Windows):** `8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 E8 ? ? ? ? 83 C4 04 8B 46 0C 3B 46 08`; the call is at 16. Install reads the call's target and checks it lies in `engine.dll`; the call-site patch checks the five call bytes before writing.
+- **Signature (Windows):** `46 18 51 D9 1C 24 E8 ? ? ? ?`; the call is at 6. Install reads the call's target and checks it lies in `engine.dll`; the call-site patch checks the five call bytes before writing.
 - **Signature (Linux):** `83 EC 0C FF 73 18 E8 ? ? ? ? 8B 53 08 83 C4 10 E9`; the call is at 6 (#594).
   - In `CEngine::Frame` (`0x578eb0`, which enters the `CEngine::Frame` VProf scope), the state check `mov edx, [ebx+8]; lea eax, [edx-1]; cmp eax, 2; jbe` at `0x5790b8` jumps to `0x579210`: `sub esp, 0Ch; push dword [ebx+18h]; call 0x49b330`.
   - GCC pushes the accumulated float as one dword, so the host frame is a cdecl `void (float)` with its argument on the stack, as on Windows, and the same `HostFrame` replaces it.
@@ -196,7 +196,7 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0x95a96d`: a call that passes the CClientShadowMgr singleton `0x193b9c0` (the object the static initializer `0x6dbdf0` constructs with `0x967fb0`, whose vtable is `0x121b548`, typeinfo `16CClientShadowMgr`).
 - **Function:** a call site that loads Portal 2's private CClientShadowMgr singleton into ecx (`mov ecx, imm32`).
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
-- **Signature (Windows):** `50 57 53 B9 ? ? ? ? E8 ? ? ? ? 5F 5B 5E 5D C3`
+- **Signature (Windows):** `50 57 53 B9 ? ? ? ? E8`
 - **Signature (Linux):** `89 F8 0F B6 F8 89 F0 0F B6 F0 57 56 68 ? ? ? ? E8 ? ? ? ? 83 C4 10 5B 5E` (#213; found with IDA, see "Linux" above; matches once).
 - **What it leads to:** the object's address, at 4 on Windows and 13 on Linux (the `push`'s).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -238,7 +238,7 @@ the next frame.
 
 ### UpdateProjectedTexture's call that takes a shadow off the dirty lists
 
-- **Declared in:** `src/source_sdk/client/shadow_manager.h`, `remove_shadow_from_dirty_list_call`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`, `CClientShadowMgr::RemoveShadowFromDirtyList( )`.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x96991e` in UpdateProjectedTexture, its second direct call (to `0x969760`, this and the handle).
 - **Function:** offset inside UpdateProjectedTexture of its second direct call, which removes the handle from both dirty trees (client `0x100f5640`); a cache hit still makes it.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -257,9 +257,9 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x966da0`: `mov eax, [r_flashlightmodels.m_pParent]` (`0x193c05c`; the ConVar object `0x193c040` from the static initializer), then the value at `+0x30` and the target entity at `+0xa0`.
 - **Function:** the code that reads the private `r_flashlightmodels` ConVar in UpdateProjectedTexture's path.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
-- **Signature (Windows):** `6A 00 68 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 83 79 30 00 8D 86 A0 00 00 00`
+- **Signature (Windows):** `? ? ? ? 83 79 30 00 8D 86`
 - **Signature (Linux):** `A1 ? ? ? ? 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83 A0 00 00 00 83 F8 FF` (#213; found with IDA, see "Linux" above; matches once).
-- **What it leads to:** the address of the pointer to the ConVar its value is read from, at 15 on Windows and 1 on Linux.
+- **What it leads to:** the address of the pointer to the ConVar its value is read from, at 0 on Windows and 1 on Linux.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -283,13 +283,13 @@ the next frame.
 
 ### ComputeShadowDepthTextures' call of BuildActiveShadowDepthList
 
-- **Declared in:** `src/fixes/fps/projected_shadow_cache.cpp`, `build_active_call`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`, `CClientShadowMgr::build_active_call`.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x963f73` in ComputeShadowDepthTextures (`0x963f00`, its VProf scope): the call at `+14` to the builder with this, the view, `0x400`, the list and the high-priority count.
 - **Function:** ComputeShadowDepthTextures' call to the active depth-list builder (the stock light selection).
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
-- **Signature (Windows):** `8D 4D EC 51 8D 95 88 F6 FF FF 52 68 00 04 00 00 50 8B CE C7 45 EC 00 00 00 00 E8 ? ? ? ? 8B 15`
+- **Signature (Windows):** `EC 00 00 00 00 E8 ? ? ? ? 8B 15`
 - **Signature (Linux):** `8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 E8 ? ? ? ? 8B 95 ? ? ? ? 83 C4 20` (#213; found with IDA, see "Linux" above; matches once).
-- **What it leads to:** the `E8` call, at 26 on Windows and 14 on Linux; the patch replaces its 5 bytes.
+- **What it leads to:** the `E8` call, at 5 on Windows and 14 on Linux; the patch replaces its 5 bytes.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -303,7 +303,7 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: the builder `0x9619d0` (cdecl, the same five arguments).
 - **Function:** the depth-list builder itself (client `0x100f1650` per p2boost); install checks the call above targets exactly this function. For every light it leaves out, the stock one passes (handle, null, 0) to `IShadowMgr::SetFlashlightDepthTexture` (vtable slot 19; `GetFlashlightState` is slot 20), so such a light never samples a depth slot reused in the same frame. A replacement has to do the same.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
-- **Signature (Windows):** `53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11 00 00`
+- **Signature (Windows):** `53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11`
 - **Signature (Linux):** `55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00` (#213; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -330,13 +330,13 @@ the next frame.
 
 ### The number of depth slots
 
-- **Declared in:** `src/fixes/fps/projected_shadow_cache.cpp`, `depth_slot_search`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`, `CClientShadowMgr::depth_slot_search`.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x964040`: the depth-slot count at `+0x16c` and the slot flags at `+0x174`, as on Windows.
 - **Function:** ComputeShadowDepthTextures' slot search, a `cmp` against the depth-slot count.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
-- **Signature (Windows):** `23 75 D8 8B 81 ? ? 00 00 3B F0 7D 21 8B 91 ? ? 00 00 80 3C 32 00 75 10 8B 91 ? ? 00 00`
+- **Signature (Windows):** `75 D8 8B 81 ? ? 00 00`
 - **Signature (Linux):** `8B 83 ? ? 00 00 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? 8B 93 ? ? 00 00` (#213; found with IDA, see "Linux" above; matches once).
-- **What it leads to:** the count's offset in the shadow manager, at 5 on Windows and 2 on Linux. A value outside 1..0x1000 only turns the stable depth order off.
+- **What it leads to:** the count's offset in the shadow manager, at 4 on Windows and 2 on Linux. A value outside 1..0x1000 only turns the stable depth order off.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -374,7 +374,7 @@ the next frame.
 
 ### CShadowMgr::ClearAllFlashlightMaterialBuckets
 
-- **Declared in:** `src/source_sdk/engine/shadow_manager.h`; Linux: `src/fixes/fps/flashlight_buckets.h` (`first_clear_copy`) and `.cpp` (`second_clear_copy`).
+- **Declared in:** `src/source_sdk/engine/shadow_manager.h`; Linux: `first_clear_copy` and `second_clear_copy` there.
 - **Module:** `bin/engine.dll`; Linux: the clear has no callers as a function on Linux (a stray copy at `0x531740` is unreferenced); it is inlined at the end of two CShadowMgr functions, `0x5317c0` (a vtable entry, also called from `0x531860`) and `0x531660`. Both sites are rewritten to `push ebx; call ClearAll; add esp, 4; jmp <epilogue>`: the first at `0x5317fb` (after its function's own reset of `+0x1418c`), epilogue `0x5a` on, and the second at `0x5316d7`, epilogue `0x5e` on.
 - **Function:** CShadowMgr::ClearAllFlashlightMaterialBuckets, matched in full (engine `0x101222c0`), so every offset it uses is pinned by its own bytes; its first ten bytes, three whole instructions, are moved for the hook.
 - **Used by:** `src/fixes/fps/flashlight_buckets.cpp: FlashlightBuckets` (#21).
@@ -461,7 +461,7 @@ the next frame.
 ### FlashlightInfo_t::m_MaterialBuckets
 
 - **Module:** `bin/engine.dll`; Linux: the same offset (`lea edi, [eax+240h]`; the flush count at `+0x28c`, the elements at `+0x270`, as on Windows).
-- **Function:** the node's CMaterialsBuckets (`lea edi, [ecx+esi+240h]`); its layout is `engine/material_buckets.h`.
+- **Function:** the node's CMaterialsBuckets (`lea edi, [ecx+esi+240h]`); its layout is `source_sdk/engine/material_buckets.h`.
 - **Used by:** `src/fixes/fps/flashlight_buckets.cpp: FlashlightBuckets` (#21).
 - **Signature (Windows):** n/a, a field offset: `FlashlightInfo_t::m_MaterialBuckets` = 0x240.
 - **Signature (Linux):** `FlashlightInfo_t::m_MaterialBuckets` = 0x240 (#214; found with IDA, see "Linux" above; each matches once).
@@ -478,9 +478,9 @@ the next frame.
 - **Module:** `bin/inputsystem.dll`; Linux: none yet.
 - **Function:** PollXDevices' indirect `call [XInputGetState]` for each slot (inputsystem `0x10006eb4`).
 - **Used by:** `src/fixes/fps/xinput_throttle.cpp: XInputThrottle::install` (#21).
-- **Signature (Windows):** `8B 47 2C 03 C0 8D 4C C7 0C 51 53 FF 15 ? ? ? ? 85 C0 0F 84`
+- **Signature (Windows):** `0C 51 53 FF 15 ? ? ? ?`
 - **Signature (Linux):** none yet, task 3.9.
-- **What it leads to:** the address of the stored pointer (`0x100275f8`), at 13; the input system fills it from XInput1_3.dll at startup.
+- **What it leads to:** the address of the stored pointer (`0x100275f8`), at 5; the input system fills it from XInput1_3.dll at startup.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -535,13 +535,13 @@ the next frame.
 
 ### BuildRenderablesList's call of ExtractOccludedRenderables
 
-- **Declared in:** `src/fixes/fps/occlusion_skip.h`, `extract_occluded_call`.
+- **Declared in:** `src/source_sdk/client/leaf_system.h`, `CClientLeafSystem::extract_occluded_call`.
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0x953a21`: the only caller of ExtractOccludedRenderables (cdecl, `this` pushed last).
 - **Function:** the only call to ExtractOccludedRenderables, inside CClientLeafSystem::BuildRenderablesList (client `0x100e66ba`).
 - **Used by:** `src/fixes/fps/occlusion_skip.cpp: OcclusionSkip` (#21).
-- **Signature (Windows):** `8B 55 FC 52 56 50 8B CF E8 ? ? ? ? 8B 8D ? ? ? ? 8B 95`
+- **Signature (Windows):** `FC 52 56 50 8B CF E8 ? ? ? ?`
 - **Signature (Linux):** `8B BD ? ? ? ? 57 56 50 53 E8 ? ? ? ? 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50` (#100; found with IDA, see "Linux" above; matches once).
-- **What it leads to:** the `E8` call, at 8 on Windows and 10 on Linux; the patch replaces its 5 bytes.
+- **What it leads to:** the `E8` call, at 6 on Windows and 10 on Linux; the patch replaces its 5 bytes.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -555,7 +555,7 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: client.so `0x9516c0`, ExtractOccludedRenderables: the only function referencing `r_occlusion` (a static ConVarRef behind `__cxa_guard_acquire`); the same 28-byte record loop and flag byte at +27 as Windows.
 - **Function:** ExtractOccludedRenderables itself (client `0x100e21c0`); install checks the call targets exactly this function.
 - **Used by:** `src/fixes/fps/occlusion_skip.cpp: OcclusionSkip` (#21).
-- **Signature (Windows):** `55 8B EC 83 EC 08 F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 33 C0 39 41 30 75 09 8B 45 08 8B E5 5D C2 0C 00`
+- **Signature (Windows):** `55 8B EC 83 EC 08 F6 05`
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 8B 7D 0C 8B 40 30 85 C0 0F 84` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -570,7 +570,7 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: client.so `0xa5cfe0`: the non-virtual thunk (`sub [esp+4], 4; jmp`) to C_VGuiScreen::DrawModel (`0xa5ce40`). It is slot 9 of C_VGuiScreen's IClientRenderable vtable (offset-to-top -4, at `0x1254f88`, found through the typeinfo for `12C_VGuiScreen`), the same slot as on Windows. The pattern runs into the next function to make it unique; the thunk is in that one slot only.
 - **Function:** C_VGuiScreen::DrawModel, renderable vtable slot 9, found through its one vtable entry (`Module::unique_slot`, through `MethodTable`).
 - **Used by:** `src/fixes/fps/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
-- **Signature (Windows):** `55 8B EC 51 53 56 8B F1 8D 8E ? ? 00 00 E8 ? ? ? ? 8B D8 85 DB 75 0A 5E 33 C0 5B 8B E5 5D C2 08 00 8A 8E ? ? 00 00 8B 03 8B 40 6C`
+- **Signature (Windows):** `55 8B EC 51 53 56 8B F1 8D 8E`
 - **Signature (Linux):** `83 6C 24 04 04 E9 ? ? ? ? 8D B6 00 00 00 00 8B 44 24 04 8B 0D ? ? ? ? 8B 80 FC 0A 00 00` (#100; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -585,9 +585,9 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: client.so `0xd9a450`: the byte getter before CurrentViewID( ), whose `mov eax, [g_CurrentViewID]` reads `0x018b5174`. The getters sit in the same order as on Windows (six vector getters, a byte setter, a byte getter, then CurrentViewID at client.dll `0x101e5620`, which reads `0x10937f40`, the address the Windows signature's code writes).
 - **Function:** SetupCurrentView storing its view id into g_CurrentViewID (`89 3D imm32`).
 - **Used by:** `src/fixes/fps/vgui_screen_shadow_skip.cpp: VguiScreenShadowSkip::install` (#21).
-- **Signature (Windows):** `8B 40 68 8D 55 0C 52 89 3D ? ? ? ? FF D0 8B 0D ? ? ? ?`
+- **Signature (Windows):** `55 0C 52 89 3D ? ? ? ?`
 - **Signature (Linux):** `0F B6 05 ? ? ? ? C3 8D B4 26 00 00 00 00 90 A1 ? ? ? ? C3` (#100; found with IDA, see "Linux" above; matches once).
-- **What it leads to:** the global's address, at 9 on Windows and 17 on Linux (the second getter's `A1`). VIEW_SHADOW_DEPTH_TEXTURE is 7 (`sdk::view_shadow_depth_texture`).
+- **What it leads to:** the global's address, at 5 on Windows and 17 on Linux (the second getter's `A1`). VIEW_SHADOW_DEPTH_TEXTURE is 7 (`sdk::view_shadow_depth_texture`).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -601,7 +601,7 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0xd8c570`, CViewRender::Render (it enters the `CViewRender::Render` VProf scope), in slot 5 of the only vtable that refers to the typeinfo `11CViewRender` (`0x142c5a0`).
 - **Function:** CViewRender::Render, whose address is the CViewRender vtable's slot 5 (found through `Module::unique_slot`). Linux too: the vtable has no virtual destructor before it.
 - **Used by:** `src/fixes/fps/partner_view.cpp` and `shadow_depth_reuse.cpp`, for the vtable (#21).
-- **Signature (Windows):** `55 8B EC 81 EC 70 01 00 00 53 56 57 8B F9 8B 0D ? ? ? ? 89 7D F4 FF 15 ? ? ? ? 33 F6 88 45 FB 84 C0 74 1A 8B 0D ? ? ? ? 6A 04 56 68 ? ? ? ? 56 68`
+- **Signature (Windows):** `55 8B EC 81 EC 70 01 00 00 53`
 - **Signature (Linux):** `55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C FE FF FF 00 00 00 00 8B 45 08` (#215; found with IDA, see "Linux" above; matches once).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -646,9 +646,9 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: client.so `0xda39e1`, in the per-view function that calls SetupCurrentView (`0xd9def0`) with the view's origin (`+0x70`) and angles (`+0x7c`): it stores `gpGlobals->framecount - 1` (gpGlobals `0x18ab550`).
 - **Function:** CViewRender's per-view prologue reading gpGlobals->framecount.
 - **Used by:** `src/fixes/fps/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).
-- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 56 57 8B F9 8B 48 04 49 89 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11`
+- **Signature (Windows):** `A1 ? ? ? ? 53 56 57 8B F9 8B`
 - **Signature (Linux):** `A1 ? ? ? ? 83 EC 0C 8B 40 04 83 E8 01 A3 ? ? ? ? A1 ? ? ? ? 8B 10 50 FF 52 38` (#215; found with IDA, see "Linux" above; matches once).
-- **What it leads to:** the address of the pointer, at 5 on Windows and 1 on Linux.
+- **What it leads to:** the address of the pointer, at 1 on both.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -984,7 +984,8 @@ the next frame.
 - **Module:** `portal2/bin/client.dll`; Linux: client.so `0xd7ea70` (#541).
 - **Function:** GetSplitScreenViewPlayer( slot ): the local-slot bitmask test, else the remote (+remote_view) player assigned to the slot.
 - **Used by:** `src/fixes/fps/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** `55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B 50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ? 5D C3`
+- **Signature (Windows):** `55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B
+  50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ?`
 - **Signature (Linux):** `8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ? C3` (#541), the whole function at `0xd7ea70`: `mov ecx, [esp+4]` (the slot), `1 << cl` tested against `mask[slot >> 5]` (`and eax, [edx*4+0x198fbe4]`); set, it tail-jumps to the local player getter `0x9c4190`, otherwise it returns `remote[slot]` (`mov eax, [ecx*4+0x198fbd8]`). Found from `C_PortalGhostRenderable::GetToolRecordingState` (the VProf string at `0x12d0420`, function `0xb9d8d0`), which calls it with `GetActiveSplitScreenPlayerSlot( )` as the Windows copy (`0x10281d60`) calls `0x101cc8e0`; 16 calls in all. One match in IDA's search and in a byte scan of the whole file.
 - **What it leads to:** the address of the local slots' bitmask, at 26 on Windows and 19 on Linux (`0x198fbe4` in the analysed file), and the one of the remote players' table, at 46 and 28 (`0x198fbd8`, 12 bytes before the mask).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
@@ -1000,7 +1001,7 @@ the next frame.
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x4bba0`.
 - **Function:** CMaterialSystem::EndFrame; the ring reads every operand it needs from the body (`sdk::end_frame`, each checked against its opcode byte) and hooks the live vtable entry that holds this address.
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
-- **Signature (Windows):** `55 8B EC 83 EC 0C 56 8B F1 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 90 00 02 00 00 8B CE FF D2 84 C0 0F 84`
+- **Signature (Windows):** `55 8B EC 83 EC 0C 56 8B F1 FF`
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 2C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match in IDA's byte search; the call and the `cmp eax, imm` are relocated, so wildcards).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1015,7 +1016,7 @@ the next frame.
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x45b10`.
 - **Function:** CMaterialSystem::BeginFrame, which flips the render-data stacks (`1 - index`); hooked the same way.
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
-- **Signature (Windows):** `55 8B EC 83 EC 0C 57 8B F9 FF 15 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 07 8B 90 00 02 00 00 8B CF FF D2 84 C0 0F 85`
+- **Signature (Windows):** `55 8B EC 83 EC 0C 57`
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? 0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0` (#216; one match; it differs from EndFrame's in its frame size).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1030,7 +1031,7 @@ the next frame.
 - **Module:** `bin/materialsystem.dll`; Linux: none: GCC inlines the constructor (into the `CMaterialSystem` constructor `0x490f0` and `CreateRenderContext` `0x47070`).
 - **Function:** CMatQueuedRenderContext's constructor, run on the ring's private third context.
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
-- **Signature (Windows):** `56 57 8B F1 E8 ? ? ? ? 8D 8E F0 01 00 00 C7 06 ? ? ? ? C7 46 04 ? ? ? ? E8 ? ? ? ? 0F 57 C0 33 FF F3 0F 11 86 50 02 00 00`
+- **Signature (Windows):** `56 57 8B F1 E8 ? ? ? ? 8D`
 - **Signature (Linux):** none (#216): the ring calls `IMaterialSystem::CreateRenderContext` instead, vtable slot 118 (`0x1199e0` in the vtable at `0x119808`), which builds, initialises and begins a queued context with the engine's allocator.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1061,9 +1062,9 @@ the next frame.
 - **Module:** `bin/materialsystem.dll`; Linux: `bin/linux32/materialsystem.so` `0x7c7c0`, the render-data allocator (the function that warns "MaterialSystem: Out of memory in render data!").
 - **Function:** CMatRenderContextBase::LockRenderData, which names the render-data stack index and the two static CMemoryStacks.
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
-- **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 56 8D 34 80 8B 04 F5 ? ? ? ? 89 4D FC 8B 4D 08 8D 34 F5 ? ? ? ? 3B C8 0F 46 C8`
+- **Signature (Windows):** `? ? ? ? 53 56 8D 34 80 8B 04 F5 ? ? ? ? 89 4D FC 8B 4D 08 8D 34 F5 ? ? ? ?`
 - **Signature (Linux):** `55 57 56 53 83 EC 0C 8B 35 ? ? ? ? 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 ? ? ? ? 8B B8 ? ? ? ? 8B 59 1C` (#216; one match).
-- **What it leads to:** the address of the index of the stack in use, at 5 on Windows and 9 on Linux (`mov esi, [0x188ec4]`), and the one of the first stack, at 30 and 28 (`lea ecx, [eax + 0x188ee0]`). A stack has 0x28 bytes, on Linux 0x20.
+- **What it leads to:** the address of the index of the stack in use, at 0 on Windows and 9 on Linux (`mov esi, [0x188ec4]`), and the one of the first stack, at 25 and 28 (`lea ecx, [eax + 0x188ee0]`). A stack has 0x28 bytes, on Linux 0x20.
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
@@ -1077,7 +1078,7 @@ the next frame.
 - **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: `bin/linux32/materialsystem.so` `0xb52c0`.
 - **Function:** CMemoryStack::Init, for the ring's third stack.
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
-- **Signature (Windows):** `55 8B EC 8B 45 0C 83 EC 24 53 56 8B F1 8B 4D 18 83 C1 03 57 8B 7D 08 83 E1 FC C6 46 11 00 89 46 18 89 4E 1C`
+- **Signature (Windows):** `55 8B EC 8B 45 0C 83 EC`
 - **Signature (Linux):** `55 57 56 53 83 EC 14 8B 74 24 28 8B 5C 24 3C 8B 44 24 30 C6 46 11 00 89 46 18 8D 43 03 83 E0 FC 89 46 1C` (#216; one match; called with the names "CMatRenderContextBase::sm_RenderData[0]" and "[1]" at `0x7d60e` / `0x7d62a`).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1092,7 +1093,7 @@ the next frame.
 - **Module:** `bin/materialsystem.dll` (tier0's CMemoryStack, linked statically); Linux: `bin/linux32/materialsystem.so` `0xb5180`.
 - **Function:** CMemoryStack::Term, to release it.
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` (#21).
-- **Signature (Windows):** `53 56 8B F1 8B 4E 0C 33 DB 3B CB 74 ? 3B 4E 04 73 ? 8B 56 1C 4A 8B C2 F7 D0 23 C2 03 C1 3B C1 72 ? 3B 06 77 ? 89 06 38 5E 11`
+- **Signature (Windows):** `53 56 8B F1 8B 4E`
 - **Signature (Linux):** `53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00` (#216; one match; the context shutdown `0x6f460` calls it on both render-data stacks once the last context goes).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
@@ -1113,7 +1114,7 @@ the next frame.
   (+0x2aa8) to 0 and `m_bForceSingleThreaded` (+0x2bb4). The frame-queue ring detours it to drain first
   (#201).
 - **Used by:** `src/fixes/fps/queued_frames_install.cpp: QueuedFrames::install` / `QueuedFrames::ForceSingleThreaded` (#201).
-- **Signature (Windows):** `57 8B F9 FF 15 ? ? ? ? 84 C0 75 0E 68 ? ? ? ? FF 15 ? ? ? ? 83 C4 04 8B 07 8B 50 38 8B CF FF D2 85 C0 0F 84 ? ? ? ? 8B 8F BC 2B 00 00`;
+- **Signature (Windows):** `57 8B F9 FF 15 ? ? ? ? 84 C0 75`;
   the hook moves its first 9 bytes, `push edi; mov edi, ecx; call [ThreadInMainThread]`,
   three whole instructions with no relative operand, so the detour can move them.
 - **Signature (Linux):** `57 56 53 83 EC 10 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00` (#216; one match); the bytes moved are `push edi; push esi; push ebx; sub esp, 10h`, 6 bytes, none relative.

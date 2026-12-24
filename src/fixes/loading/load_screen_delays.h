@@ -2,7 +2,7 @@
 
 #include "console_commands.h"
 #include "engine/engine_client.h"
-#include "sdk.h"
+#include "tier1/convar.h"
 
 #include <cstddef>
 

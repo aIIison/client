@@ -63,7 +63,7 @@ namespace p2sr::sdk {
 		std::int32_t find_symbol( const key_symbols_t& symbols, const char* name, std::size_t length ) noexcept {
 			char segment[ 64 ];
 			if( !symbols.m_symbol || length == 0 || length >= sizeof( segment ) )
-				return key_symbols_t::invalid_symbol;
+				return INVALID_KEY_SYMBOL;
 
 			std::memcpy( segment, name, length );
 			segment[ length ] = '\0';
@@ -110,7 +110,7 @@ namespace p2sr::sdk {
 				end = path + std::strlen( path );
 
 			const std::int32_t symbol = find_symbol( symbols, path, static_cast< std::size_t >( end - path ) );
-			if( symbol == key_symbols_t::invalid_symbol )
+			if( symbol == INVALID_KEY_SYMBOL )
 				return nullptr;
 
 			// the child of that name is where the rest of the path goes on.
@@ -128,7 +128,7 @@ namespace p2sr::sdk {
 	const char* key_text( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                      const char* fallback ) noexcept {
 		const KeyValues* key = find_key( symbols, node, path );
-		if( !key || key->m_iDataType != KeyValues::type_string )
+		if( !key || key->m_iDataType != KeyValues::TYPE_STRING )
 			return fallback;
 
 		return key->m_sValue ? key->m_sValue : fallback;
@@ -141,19 +141,19 @@ namespace p2sr::sdk {
 			return fallback;
 
 		switch( key->m_iDataType ) {
-		case KeyValues::type_int:
+		case KeyValues::TYPE_INT:
 			return key->m_iValue;
 		// a float's bits are in the integer's place.
-		case KeyValues::type_float: {
+		case KeyValues::TYPE_FLOAT: {
 			float value{ };
 			std::memcpy( &value, &key->m_iValue, sizeof( value ) );
 
 			return static_cast< std::int32_t >( value );
 		}
-		case KeyValues::type_uint64:
+		case KeyValues::TYPE_UINT64:
 			return static_cast< std::int32_t >(
 			    key_uint64( symbols, key, "", static_cast< std::uint64_t >( fallback ) ) );
-		case KeyValues::type_string:
+		case KeyValues::TYPE_STRING:
 			return key->m_sValue ? static_cast< std::int32_t >( std::strtol( key->m_sValue, nullptr, 10 ) ) : fallback;
 		default:
 			return fallback;
@@ -168,7 +168,7 @@ namespace p2sr::sdk {
 
 		switch( key->m_iDataType ) {
 		// eight bytes behind the string's pointer.
-		case KeyValues::type_uint64: {
+		case KeyValues::TYPE_UINT64: {
 			if( !key->m_sValue )
 				return fallback;
 
@@ -177,9 +177,9 @@ namespace p2sr::sdk {
 
 			return value;
 		}
-		case KeyValues::type_int:
+		case KeyValues::TYPE_INT:
 			return static_cast< std::uint64_t >( static_cast< std::uint32_t >( key->m_iValue ) );
-		case KeyValues::type_string:
+		case KeyValues::TYPE_STRING:
 			return key->m_sValue ? std::strtoull( key->m_sValue, nullptr, 10 ) : fallback;
 		default:
 			return fallback;
@@ -206,7 +206,7 @@ namespace p2sr::sdk {
 		// both symbols, as the KeyValues constructor stores them.
 		std::int32_t       case_sensitive{ };
 		const std::int32_t symbol = symbols.m_symbol( symbols.m_context, kept, true, case_sensitive );
-		if( symbol == key_symbols_t::invalid_symbol || case_sensitive == key_symbols_t::invalid_symbol )
+		if( symbol == INVALID_KEY_SYMBOL || case_sensitive == INVALID_KEY_SYMBOL )
 			return nullptr;
 
 		const std::uint32_t any_case = static_cast< std::uint32_t >( symbol ) & symbol_mask;
@@ -263,7 +263,7 @@ namespace p2sr::sdk {
 				continue;
 			}
 
-			key->m_iDataType = KeyValues::type_string;
+			key->m_iDataType = KeyValues::TYPE_STRING;
 			key->m_sValue    = keep( value.m_text, value.m_length );
 			if( !key->m_sValue )
 				return nullptr;

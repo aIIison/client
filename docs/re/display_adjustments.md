@@ -20,7 +20,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 
 ### `viewport_commit_skip`
 
-- **Declared in:** `src/platform/display_adjustments.h`, beside its patch.
+- **Declared in:** `src/source_sdk/shaderapi/shader_device.h`.
 - **Module:** `shaderapivk.dll` (Windows), `shaderapivk.so` (Linux).
 - **Function:** the shader API's viewport commit (`FUN_10012780`, `0x10012780`, RVA `0x12780`):
   when the new viewport differs from the current one it checks the width (`[esi+8]`) and the
@@ -33,8 +33,8 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   10-11, `74 33` and `74 2D`) only while `mat_viewportscale` is below 1 and puts them back when it
   returns to 1, so a zero-size viewport reaches the device, where the SetViewport hook clamps it
   to one pixel, only at a scale below 1 (#1014). At 1 the code is the game's own. #497.
-- **Signature (Windows):** `83 7E 08 00 74 ?? 83 7E 0C 00 74 ?? A1 ?? ?? ?? ?? 8B 08 8B 91 BC 00 00 00`
-  (p2boost's), no offset. At `0x100127b7`:
+- **Signature (Windows):** `83 7E 08 00 74 ? 83 7E 0C 00 74 ?`
+  (the start of p2boost's), no offset. At `0x100127b7`:
   ```
   83 7E 08 00        cmp  dword [esi+8], 0     ; width
   74 33              je   0x100127f0           ; skip the device call
@@ -93,7 +93,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   vtable.
 - **Function:** `IDirect3DDevice9::SetViewport`, the 48th method in `d3d9.h`'s order
   (`IUnknown`'s 3, then the device's), slot 47.
-- **Used by:** `DisplayAdjustments::attach` (`set_viewport_slot`) hooks it with a `VmtHook`,
+- **Used by:** `DisplayAdjustments::attach` (`sdk::d3d9::SetViewport`) hooks it with a `VmtHook`,
   as p2boost does. #497.
 - **Signature:** n/a, a vtable slot of a public interface. Windows: the game's own commit
   above calls it through `+0xbc` = 47 × 4. Linux: the slot order is the same as Present (17)
@@ -153,7 +153,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 - **Function:** the ConVar's registration pushes the flags `0x4000` (`FCVAR_CHEAT`, the
   public SDK's value) with the name `mat_viewportscale`; `mat_viewportupscale` likewise.
   Neither has `FCVAR_ARCHIVE`, so the game doesn't keep them across restarts.
-- **Used by:** `DisplayAdjustments::install` removes `cvar_flag_cheat` from
+- **Used by:** `DisplayAdjustments::install` removes `FCVAR_CHEAT` from
   `mat_viewportscale` (restored on remove), so the Video page's Render scale sets it without
   `sv_cheats`; `game_options::remembered_render_scale` keeps it across restarts. The client
   always expands a scaled view, so it never reads `mat_viewportupscale`. #497.

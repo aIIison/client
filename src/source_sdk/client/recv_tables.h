@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dt_common.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -9,17 +11,6 @@ namespace p2sr::sdk {
 	// 2's constructors write them (docs/re/coop.md, "Client entities"). plain data with no virtuals, so the same on
 	// both compilers.
 	struct RecvTable;
-
-	// what a networked variable is sent as. a flag, a handle and a colour are integers.
-	enum class SendPropType : std::int32_t {
-		integer    = 0,
-		real       = 1,
-		vector     = 2,
-		vector_xy  = 3,
-		string     = 4,
-		array      = 5,
-		data_table = 6,
-	};
 
 	struct RecvProp {
 		const char*  m_pVarName;

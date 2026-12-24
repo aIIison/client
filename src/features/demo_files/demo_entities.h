@@ -2,6 +2,7 @@
 
 #include "demo_messages.h"
 #include "demo_reader.h"
+#include "dt_common.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,20 +16,9 @@
 namespace p2sr::demos {
 	// -- the server's send tables --
 
-	enum send_prop_type_t : std::uint32_t {
-		prop_int        = 0,
-		prop_float      = 1,
-		prop_vector     = 2,
-		prop_vector_xy  = 3,
-		prop_string     = 4,
-		prop_array      = 5,
-		prop_data_table = 6,
-		prop_int64      = 7,
-	};
-
 	struct send_prop_t {
-		std::uint32_t m_type;
-		std::uint32_t m_flags;
+		std::uint32_t m_type;   // a SendPropType
+		std::uint32_t m_flags;  // SPROP_* bits
 		std::uint32_t m_priority;
 		std::string   m_name;
 		std::string   m_table;  // a data table's, or an excluded prop's

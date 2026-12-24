@@ -339,7 +339,7 @@ namespace p2sr {
 
 		command.m_angles  = bridge->m_server_players[ drive.m_player ].m_angles;
 		command.m_forward = 175.0f;
-		command.m_buttons = button_forward;
+		command.m_buttons = sdk::IN_FORWARD;
 
 		return true;
 	}
@@ -475,7 +475,7 @@ namespace p2sr {
 
 		int bound = 0;
 
-		for( std::int32_t code = 0; code < sdk::IVEngineClient::button_code_count; ++code ) {
+		for( std::int32_t code = 0; code < sdk::IVEngineClient::BUTTON_CODE_COUNT; ++code ) {
 			const char* binding = bridge->key_binding( code );
 			if( !binding || !binding[ 0 ] )
 				continue;

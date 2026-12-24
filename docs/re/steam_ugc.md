@@ -144,7 +144,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
   above.
 - **Used by:** `src/fixes/stability/ugc_download_guard.cpp: UgcDownloadGuard::install, Update` (#382): a
   `Detour` on its first 10 bytes.
-- **Signature (Windows):** `56 8B F1 80 BE 44 01 00 00 00 75 0B 8D 8E 10 01 00 00 E8 ? ? ? ? 8D 4E 70 5E E9`:
+- **Signature (Windows):** `56 8B F1 80 BE 44 01 00 00 00`:
   the whole function up to the tail jump's displacement: the test of the byte at `+0x144`, the
   call of the request manager's update on `+0x110` and the query queue on `+0x70`. The call's
   displacement is wildcarded. The detour moves 10 bytes: `push esi; mov esi, ecx;
@@ -189,7 +189,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
   failure flag, `ret 8`. Described in "What happened" above.
 - **Used by:** `UgcDownloadGuard::install, Steam_OnUGCDownload` (#193, #382): a `Detour` on its first 9
   bytes, installed only when the update isn't found (the fallback).
-- **Signature (Windows):** `55 8B EC 81 EC 20 02 00 00 80 7D 0C 00 56 57 8B 7D 08 8B F1 0F 85 ? ? ? ? 83 3F 01 0F 85 ? ? ? ? A1 ? ? ? ? 53 33 DB C7 45 0C FF FF FF FF 89 5D EC 89 5D F0 3B C3 74 08 8B 48 28 89 4D FC EB 05 89 5D FC 8B CB 8B 01 8B 40 68`:
+- **Signature (Windows):** `55 8B EC 81 EC 20 02 00 00 80`:
   the frame setup, the test of the I/O failure flag (`[ebp+0xc]`), the result code check
   (`cmp [edi], 1`), the remote storage interface load and the `GetUGCDetails` slot. The branch
   displacements and the global are wildcarded. The detour moves 9 bytes: `push ebp;

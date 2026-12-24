@@ -117,7 +117,7 @@ namespace p2sr {
 	void ChatTakeover::StartMessageMode( sdk::CHudChat* chat, int mode ) {
 		ChatTakeover* takeover = m_instance;
 		if( takeover && takeover->m_sources.m_open &&
-		    takeover->m_sources.m_open( takeover->m_sources.m_context, mode == sdk::CHudChat::mode_say_team ) )
+		    takeover->m_sources.m_open( takeover->m_sources.m_context, mode == sdk::CHudChat::MM_SAY_TEAM ) )
 			return;
 
 		if( takeover )

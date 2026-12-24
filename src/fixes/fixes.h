@@ -8,7 +8,7 @@
 #include "load_hooks.h"
 #include "portal2_context.h"
 #include "raw_mouse.h"
-#include "sdk.h"
+#include "tier1/convar.h"
 
 #include "coop/coop_spawn.h"
 #include "coop/hide_coop_score.h"
@@ -392,10 +392,10 @@ namespace p2sr {
 		bool             m_performance_off{ };
 
 		// the forced mat_queue_mode: the last one seen, and the game's own to put back.
-		ConVar* m_queue_mode{ };
-		int     m_last_queue_mode{ -1 };
-		int     m_original_queue_mode{ -1 };
-		bool    m_queue_mode_forced{ };
+		sdk::ConVar* m_queue_mode{ };
+		int          m_last_queue_mode{ -1 };
+		int          m_original_queue_mode{ -1 };
+		bool         m_queue_mode_forced{ };
 	};
 
 }

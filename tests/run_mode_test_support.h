@@ -32,7 +32,7 @@ namespace p2sr::tests {
 	}
 
 	// a fake engine cvar the badge reads like the game's.
-	inline ConVar variable( const char* name, const char* value, float number ) {
+	inline sdk::ConVar variable( const char* name, const char* value, float number ) {
 		return { { name, "", 0 }, nullptr, nullptr, value, nullptr, 0, number, static_cast< int >( number ) };
 	}
 

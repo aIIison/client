@@ -21,7 +21,7 @@ namespace p2sr::sdk {
 
 		// its constructor stores it. GCC has the constructors of its bases in there too.
 		static inline MethodTable< CPortal_Player > table{
-		    server, "55 8B EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 [? ? ? ?] C7 86",
+		    server, "51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 [? ? ? ?]",
 		    on_linux(
 		        "8B 45 08 83 EC 0C C7 00 [? ? ? ?] 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? "
 		        "? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94" ) };

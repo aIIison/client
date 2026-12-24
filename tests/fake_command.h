@@ -1,6 +1,6 @@
 #pragma once
 
-#include "sdk.h"
+#include "tier1/convar.h"
 
 #include <cstddef>
 #include <cstdint>

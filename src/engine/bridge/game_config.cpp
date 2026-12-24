@@ -9,13 +9,12 @@
 
 namespace p2sr {
 	namespace {
-		constexpr int cvar_flag_archive{ 1 << 7 };  // FCVAR_ARCHIVE: the config has it
 
 		// no list is longer; a damaged one ends here.
 		constexpr std::size_t max_commands{ 65536 };
 
 		// where a variable's value is.
-		ConVar* value_of( ConVar* variable ) noexcept {
+		sdk::ConVar* value_of( sdk::ConVar* variable ) noexcept {
 			return variable && variable->m_pParent ? variable->m_pParent : variable;
 		}
 
@@ -27,7 +26,8 @@ namespace p2sr {
 				m_swapped.reserve( held.size( ) );
 
 				for( player_cvar_t& each : held ) {
-					ConVar* variable = value_of( static_cast< ConVar* >( cvar->FindVar( each.m_name.c_str( ) ) ) );
+					sdk::ConVar* variable =
+					    value_of( static_cast< sdk::ConVar* >( cvar->FindVar( each.m_name.c_str( ) ) ) );
 
 					if( !variable || !variable->m_pszString )
 						continue;
@@ -36,7 +36,7 @@ namespace p2sr {
 					variable->m_pszString = each.m_text.data( );
 
 					if( each.m_unarchived )
-						variable->m_nFlags |= cvar_flag_archive;
+						variable->m_nFlags |= sdk::FCVAR_ARCHIVE;
 				}
 			}
 
@@ -53,9 +53,9 @@ namespace p2sr {
 
 		private:
 			struct swapped_t {
-				ConVar* m_variable;
-				char*   m_text;
-				int     m_flags;
+				sdk::ConVar* m_variable;
+				char*        m_text;
+				int          m_flags;
 			};
 
 			std::vector< swapped_t > m_swapped;
@@ -103,13 +103,13 @@ namespace p2sr {
 		m_instance     = this;
 
 		// the archived variables; a command has no such flag.
-		const ConCommandBase* command = cvar->m_pConCommandList( );
+		const sdk::ConCommandBase* command = cvar->m_pConCommandList( );
 
 		for( std::size_t count = 0; command && count < max_commands; ++count, command = command->m_pNext ) {
-			if( !( command->m_nFlags & cvar_flag_archive ) || !command->m_pszName )
+			if( !( command->m_nFlags & sdk::FCVAR_ARCHIVE ) || !command->m_pszName )
 				continue;
 
-			if( auto* variable = static_cast< ConVar* >( cvar->FindVar( command->m_pszName ) ) )
+			if( auto* variable = static_cast< sdk::ConVar* >( cvar->FindVar( command->m_pszName ) ) )
 				m_variables.push_back( variable );
 		}
 
@@ -139,7 +139,7 @@ namespace p2sr {
 
 	void GameConfig::read( values_t& values ) const {
 		values.m_cvars.resize( m_variables.size( ) );
-		values.m_binds.resize( sdk::IVEngineClient::button_code_count );
+		values.m_binds.resize( sdk::IVEngineClient::BUTTON_CODE_COUNT );
 
 		for( std::size_t index = 0; index < m_variables.size( ); ++index )
 			values.m_cvars[ index ] = m_variables[ index ]->GetString( );
@@ -220,7 +220,7 @@ namespace p2sr {
 		m_kept_cvars.clear( );
 
 		for( const char* name : names ) {
-			if( const auto* variable = static_cast< const ConVar* >( m_cvar->FindVar( name ) ) )
+			if( const auto* variable = static_cast< const sdk::ConVar* >( m_cvar->FindVar( name ) ) )
 				m_kept_cvars.push_back( { name, variable->GetString( ) } );
 		}
 	}
@@ -242,7 +242,7 @@ namespace p2sr {
 
 		// at once: a frame with the savestate's sensitivity would turn the view.
 		for( const player_cvar_t& kept : m_kept_cvars ) {
-			const auto* variable = static_cast< const ConVar* >( m_cvar->FindVar( kept.m_name.c_str( ) ) );
+			const auto* variable = static_cast< const sdk::ConVar* >( m_cvar->FindVar( kept.m_name.c_str( ) ) );
 
 			if( variable && kept.m_text != variable->GetString( ) && quotable( kept.m_text ) )
 				m_engine->ExecuteClientCmd( ( kept.m_name + quoted( kept.m_text ) ).c_str( ) );

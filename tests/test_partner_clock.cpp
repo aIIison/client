@@ -167,7 +167,7 @@ namespace p2sr::tests {
 			demo.m_flights.push_back( { 650, 680, 0, 0 } );
 
 			for( demos::demo_usercmd_t& command : demo.m_commands )
-				command.m_command.m_buttons = command.m_tick == 655 ? button_attack : 0u;
+				command.m_command.m_buttons = command.m_tick == 655 ? sdk::IN_ATTACK : 0u;
 
 			return demo;
 		}
@@ -208,7 +208,7 @@ namespace p2sr::tests {
 				const player_command_t made = rig->command( tick + 1 );
 				falls = falls && replay.fell( ) == body_reason_t::bridge && replay.stand( ) == body_reason_t::bridge &&
 				        replay.track( ) == 660.0 && rig->m_placements == placed && made.m_forward == 0.0f &&
-				        made.m_buttons == button_duck && made.m_angles.m_y == 60.0f;
+				        made.m_buttons == sdk::IN_DUCK && made.m_angles.m_y == 60.0f;
 			}
 
 			if( !falls )
@@ -436,7 +436,7 @@ namespace p2sr::tests {
 			rig->follow( 1081, 1090 );
 
 			const bool loaded = rig->m_replay.fell( ) == body_reason_t::bridge &&
-			                    rig->m_replay.stand( ) == body_reason_t::bridge && made.m_buttons == button_duck &&
+			                    rig->m_replay.stand( ) == body_reason_t::bridge && made.m_buttons == sdk::IN_DUCK &&
 			                    made.m_angles.m_y == 60.0f;
 			if( !( plays && loaded ) )
 				std::printf( "    clock fell savestate: plays %d loaded %d\n", plays, loaded );
@@ -985,7 +985,7 @@ namespace p2sr::tests {
 		}
 
 		bool fires( hold_rig_t& rig, std::int32_t tick ) {
-			return ( rig.command( tick ).m_buttons & button_attack ) != 0;
+			return ( rig.command( tick ).m_buttons & sdk::IN_ATTACK ) != 0;
 		}
 
 		// the frame's steps from 1055 given, and the last one asked for twice.
@@ -1005,7 +1005,7 @@ namespace p2sr::tests {
 			const std::int32_t shot = 654 + frame;  // the last step of the frame
 
 			for( demos::demo_usercmd_t& command : demo.m_commands )
-				command.m_command.m_buttons = command.m_tick == shot ? button_attack : 0u;
+				command.m_command.m_buttons = command.m_tick == shot ? sdk::IN_ATTACK : 0u;
 
 			body_item_t floor{ };
 			floor.m_kind  = body_item_kind_t::floor;

@@ -93,8 +93,7 @@ driver, as in [menu_sounds.md](menu_sounds.md).
 cdecl: the channel list (an int count, then int16 channel indices at +4), the end time as two
 32-bit halves, the list's kind (0 to 2), the sample rate and its divisor.
 
-- Windows `0x100313c0`: `55 8B EC 83 EC 10 B8 44 AC 00 00 99 F7 7D 1C 8B 4D 0C 2B 0D ? ? ? ? 56 8B 75
-  10 1B 35 ? ? ? ? 99 52 50 56 51 E8` (the prologue, `0xAC44 / divisor` and the 64-bit time
+- Windows `0x100313c0`: `55 8B EC 83 EC 10 B8 44` (the prologue, `0xAC44 / divisor` and the 64-bit time
   difference). Detour prologue 6: `push ebp; mov ebp, esp; sub esp, 10h`.
 - Linux `0x2fd100`: `55 89 E5 57 56 53 83 EC 2C A1 ? ? ? ? F3 0F 7E 45 0C 89 45 CC 85 C0 0F 85 ? ? ?
   ? F3 0F 7E 0D ? ? ? ? B8 44 AC 00 00 99 F7 7D 1C` (prologue, the VProf check, the same division).
@@ -109,7 +108,7 @@ cdecl: the channel list (an int count, then int16 channel indices at +4), the en
 
 cdecl, no arguments.
 
-- Windows `0x100333c0`: `55 8B EC A1 ? ? ? ? 81 EC 98 01 00 00 83 78 30 00 0F 85`; the moved bytes are
+- Windows `0x100333c0`: `55 8B EC A1 ? ? ? ? 81 EC 98`; the moved bytes are
   `push ebp; mov ebp, esp; mov eax, [snd_disable_mixer_duck's parent]` (8; absolute address).
 - Linux `0x300a20`: `A1 ? ? ? ? 8B 40 30 85 C0 0F 85 ? ? ? ? 55 57 56 53 81 EC B8 01 00 00`; prologue
   8: `mov eax, [parent]; mov eax, [eax+30h]`.
@@ -121,8 +120,7 @@ cdecl, no arguments.
 
 ### The mix group lookup
 
-- Windows `0x10033be0` (S_GetMixGroupIndex): `55 8B EC 56 8B 75 08 56 E8 ? ? ? ? 83 C4 04 83 F8 7F 76
-  ? 56 68`, the call at `+0x08` to 0x10032a00.
+- Windows `0x10033be0` (S_GetMixGroupIndex): `08 56 E8 ? ? ? ? 83 C4 04 83`, the call at `+0x02` to 0x10032a00.
 - Linux `0x301ba0`: `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 83 F8 7F 77 ? 83 C4 08 5B C3`, the
   call at `+0x09` to 0x301b30.
 - Found from its only string, "Error: MixGroup %s cannot be resolved!". The callee (cdecl, the name)

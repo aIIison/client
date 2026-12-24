@@ -126,7 +126,7 @@ namespace p2sr {
 		// queued one.
 		function_pointer_t< sdk::end_frame::in_main_thread_t > m_in_main_thread{ };
 		const int*                                             m_vprof_enabled{ };
-		ConVar**                                               m_queue_mode_cvar{ };
+		sdk::ConVar**                                          m_queue_mode_cvar{ };
 		sdk::CShaderAPI**                                      m_shader_api{ };
 
 		// the slot that holds each thread's render context: MSVC's index, GCC's index entry.
@@ -153,7 +153,7 @@ namespace p2sr {
 		function_pointer_t< sdk::end_frame::job_wait_t >      m_job_wait{ };
 		function_pointer_t< sdk::end_frame::queue_functor_t > m_queue_functor{ };
 		decltype( &sdk::WaitForSingleObject )                 m_wait_for_object{ };
-		ConVar**                                              m_priority_cvar{ };
+		sdk::ConVar**                                         m_priority_cvar{ };
 		void*                                                 m_begin_marker{ };
 		void*                                                 m_end_marker{ };
 

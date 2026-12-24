@@ -74,7 +74,7 @@ namespace p2sr {
 	inline constexpr const char* coop_sync_command{ "p2sr_coop_sync" };
 
 	// the guest's requests to a P2SR host of protocol 4 or later: a command the guest sends with cmd, which
-	// the host's server runs itself (cvar_flag_game_dll). a reliable string command, so there is no cap per
+	// the host's server runs itself (FCVAR_GAMEDLL). a reliable string command, so there is no cap per
 	// connection, only the server's limit of sv_quota_stringcmdspersecond (40) string commands a second.
 	inline constexpr const char* coop_ask_command{ "p2sr_coop_ask" };
 
@@ -267,11 +267,9 @@ namespace p2sr {
 	};
 
 	inline constexpr client_button_t client_buttons[ client_button_count ]{
-	    { "attack", button_attack },      { "jump", button_jump },
-	    { "duck", button_duck },          { "forward", button_forward },
-	    { "back", button_back },          { "use", button_use },
-	    { "moveleft", button_move_left }, { "moveright", button_move_right },
-	    { "attack2", button_attack2 },
+	    { "attack", sdk::IN_ATTACK },     { "jump", sdk::IN_JUMP },           { "duck", sdk::IN_DUCK },
+	    { "forward", sdk::IN_FORWARD },   { "back", sdk::IN_BACK },           { "use", sdk::IN_USE },
+	    { "moveleft", sdk::IN_MOVELEFT }, { "moveright", sdk::IN_MOVERIGHT }, { "attack2", sdk::IN_ATTACK2 },
 	};
 
 	// split screen: the slot whose view the engine draws now, from its active slot,

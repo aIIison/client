@@ -490,7 +490,7 @@ namespace p2sr::tests {
 		template < std::size_t size, std::size_t store_size >
 		bool floor_skipped( const std::uint8_t ( &bytes )[ size ], std::uintptr_t floor,
 		                    const std::uint8_t ( &store )[ store_size ] ) {
-			const found_signature_t clamp = find_recorded( frametime_clamp, bytes );
+			const found_signature_t clamp = find_recorded( sdk::frametime_clamp, bytes );
 			const marked_code_t&    load  = clamp.mark( 1 );
 			if( !clamp || load.m_size != sizeof( frametime_floor_skip ) || frametime_floor_skip[ 0 ] != 0xeb ||
 			    clamp.mark( 2 ).lead( ) != Address{ floor } )

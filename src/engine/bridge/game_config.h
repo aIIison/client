@@ -4,7 +4,7 @@
 #include "engine/engine_client.h"
 #include "inputsystem/input_system.h"
 #include "player_cvar.h"
-#include "sdk.h"
+#include "tier1/convar.h"
 #include "typed_hook.h"
 
 #include <cstddef>
@@ -77,11 +77,11 @@ namespace p2sr {
 
 		static GameConfig* m_instance;
 
-		sdk::ICvar*            m_cvar{ };
-		sdk::IVEngineClient*   m_engine{ };
-		sdk::IInputSystem*     m_input_system{ };
-		ConCommand*            m_write{ };   // host_writeconfig
-		std::vector< ConVar* > m_variables;  // the archived ones
+		sdk::ICvar*                 m_cvar{ };
+		sdk::IVEngineClient*        m_engine{ };
+		sdk::IInputSystem*          m_input_system{ };
+		sdk::ConCommand*            m_write{ };   // host_writeconfig
+		std::vector< sdk::ConVar* > m_variables;  // the archived ones
 
 		bool m_writing{ };  // the player's own values are in the cvars already
 

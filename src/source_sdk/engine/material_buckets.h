@@ -1,11 +1,11 @@
 #pragma once
 
-#include "tier1.h"
+#include "tier1/utl_containers.h"
 
 #include <cstddef>
 #include <cstdint>
 
-namespace p2sr {
+namespace p2sr::sdk {
 
 	// engine CMaterialsBuckets< SurfaceHandle_t >::MaterialSortInfo_t.
 	struct MaterialSortInfo_t {

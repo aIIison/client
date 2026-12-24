@@ -18,7 +18,7 @@
 #include "server/global_vars.h"
 #include "server/variant.h"
 #include "client/client_dll.h"
-#include "tier1.h"
+#include "tier1/utl_containers.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -145,11 +145,13 @@ namespace p2sr::tests {
 			// button commands are told apart from other text.
 			std::size_t jump{ }, forward{ };
 			bool        down{ }, up{ true };
-			const bool  names =
-			    parse_button_command( "+jump", jump, down ) && down &&
-			    parse_button_command( "-forward", forward, up ) && !up && client_buttons[ jump ].m_bit == button_jump &&
-			    client_buttons[ forward ].m_bit == button_forward && !parse_button_command( "+jumpy", jump, down ) &&
-			    !parse_button_command( "jump", jump, down ) && !parse_button_command( nullptr, jump, down );
+			const bool  names = parse_button_command( "+jump", jump, down ) && down &&
+			                   parse_button_command( "-forward", forward, up ) && !up &&
+			                   client_buttons[ jump ].m_bit == sdk::IN_JUMP &&
+			                   client_buttons[ forward ].m_bit == sdk::IN_FORWARD &&
+			                   !parse_button_command( "+jumpy", jump, down ) &&
+			                   !parse_button_command( "jump", jump, down ) &&
+			                   !parse_button_command( nullptr, jump, down );
 
 			ClientButtons buttons;
 
@@ -157,20 +159,20 @@ namespace p2sr::tests {
 			buttons.command( 0, forward, true, "87" );
 			buttons.command( 0, forward, true, "88" );
 			buttons.command( 0, forward, false, "87" );
-			const bool two_keys = buttons.held( 0 ) == button_forward;
+			const bool two_keys = buttons.held( 0 ) == sdk::IN_FORWARD;
 			buttons.command( 0, forward, false, "88" );
-			const bool released = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == button_forward &&
+			const bool released = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == sdk::IN_FORWARD &&
 			                      buttons.take_seen( 0 ) == 0;
 
 			// a scroll-wheel jump: down and up between two frames.
 			buttons.command( 0, jump, true, "112" );
 			buttons.command( 0, jump, false, "112" );
-			const bool scroll = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == button_jump &&
+			const bool scroll = buttons.held( 0 ) == 0 && buttons.take_seen( 0 ) == sdk::IN_JUMP &&
 			                    buttons.take_seen( 0 ) == 0;
 
 			// typed: "+jump" then "-jump" with no key; a typed release lets go of a key too.
 			buttons.command( 0, jump, true, nullptr );
-			const bool typed = buttons.held( 0 ) == button_jump;
+			const bool typed = buttons.held( 0 ) == sdk::IN_JUMP;
 			buttons.command( 0, forward, true, "87" );
 			buttons.command( 0, forward, false, "" );
 			buttons.command( 0, jump, false, "" );
@@ -181,13 +183,13 @@ namespace p2sr::tests {
 			buttons.command( 1, jump, true, "5" );
 			buttons.command( 2, jump, true, "5" );
 			buttons.command( 0, client_button_count, true, "5" );
-			const bool slots = buttons.held( 1 ) == button_jump && buttons.held( 0 ) == 0 &&
-			                   buttons.take_seen( 0 ) == 0 && buttons.take_seen( 1 ) == button_jump;
+			const bool slots = buttons.held( 1 ) == sdk::IN_JUMP && buttons.held( 0 ) == 0 &&
+			                   buttons.take_seen( 0 ) == 0 && buttons.take_seen( 1 ) == sdk::IN_JUMP;
 
 			// opposite buttons give a move of one way, the other or none.
-			const bool move = button_move( button_forward, button_forward, button_back ) == 1.0f &&
-			                  button_move( button_back, button_forward, button_back ) == -1.0f &&
-			                  button_move( button_forward | button_back, button_forward, button_back ) == 0.0f;
+			const bool move = button_move( sdk::IN_FORWARD, sdk::IN_FORWARD, sdk::IN_BACK ) == 1.0f &&
+			                  button_move( sdk::IN_BACK, sdk::IN_FORWARD, sdk::IN_BACK ) == -1.0f &&
+			                  button_move( sdk::IN_FORWARD | sdk::IN_BACK, sdk::IN_FORWARD, sdk::IN_BACK ) == 0.0f;
 			if( !( names && two_keys && released && scroll && typed && unstuck && slots && move ) )
 				std::printf( "  names=%d two_keys=%d released=%d scroll=%d typed=%d unstuck=%d slots=%d move=%d\n",
 				             names, two_keys, released, scroll, typed, unstuck, slots, move );
@@ -527,19 +529,19 @@ namespace p2sr::tests {
 		bool test_batch_buttons( ) {
 			// four commands, one button each.
 			sdk::CUserCmd       commands[ 4 ]{ };
-			const std::uint32_t buttons[]{ button_jump, button_duck, button_attack, button_use };
+			const std::uint32_t buttons[]{ sdk::IN_JUMP, sdk::IN_DUCK, sdk::IN_ATTACK, sdk::IN_USE };
 
 			for( std::size_t index = 0; index < 4; ++index )
 				commands[ index ].buttons = buttons[ index ];
 
 			// the new and dropped commands count, never more than the batch holds.
-			return batch_buttons( commands, 1, 4, 0, false ) == button_jump &&
-			       batch_buttons( commands, 2, 4, 0, false ) == ( button_jump | button_duck ) &&
-			       batch_buttons( commands, 2, 4, 1, false ) == ( button_jump | button_duck | button_attack ) &&
+			return batch_buttons( commands, 1, 4, 0, false ) == sdk::IN_JUMP &&
+			       batch_buttons( commands, 2, 4, 0, false ) == ( sdk::IN_JUMP | sdk::IN_DUCK ) &&
+			       batch_buttons( commands, 2, 4, 1, false ) == ( sdk::IN_JUMP | sdk::IN_DUCK | sdk::IN_ATTACK ) &&
 			       batch_buttons( commands, 2, 4, 9, false ) ==
-			           ( button_jump | button_duck | button_attack | button_use ) &&
+			           ( sdk::IN_JUMP | sdk::IN_DUCK | sdk::IN_ATTACK | sdk::IN_USE ) &&
 			       batch_buttons( commands, 6, 4, 0, false ) ==
-			           ( button_jump | button_duck | button_attack | button_use ) &&
+			           ( sdk::IN_JUMP | sdk::IN_DUCK | sdk::IN_ATTACK | sdk::IN_USE ) &&
 			       batch_buttons( commands, 2, 4, 0, true ) == 0 && batch_buttons( commands, 0, 4, 0, false ) == 0 &&
 			       batch_buttons( nullptr, 2, 4, 0, false ) == 0;
 		}
@@ -561,7 +563,7 @@ namespace p2sr::tests {
 			command.m_angles  = { 10.0f, static_cast< float >( tick ), 0.0f };
 			command.m_forward = 175.0f;
 			command.m_side    = -175.0f;
-			command.m_buttons = button_jump;
+			command.m_buttons = sdk::IN_JUMP;
 			command.m_impulse = 101;
 			command.m_mouse_x = -4;
 
@@ -584,7 +586,7 @@ namespace p2sr::tests {
 				commands[ index ].tick_count     = 50 - index;
 				commands[ index ].random_seed    = 7;
 				commands[ index ].forwardmove    = -1.0f;
-				commands[ index ].buttons        = button_duck;
+				commands[ index ].buttons        = sdk::IN_DUCK;
 				commands[ index ].weaponselect   = 3;
 				commands[ index ].m_used         = 7;
 			}
@@ -598,13 +600,13 @@ namespace p2sr::tests {
 			const sdk::CUserCmd& newest   = commands[ 0 ];
 			const bool           replaced = newest.viewangles.x == 10.0f && newest.viewangles.y == 50.0f &&
 			                      newest.forwardmove == 175.0f && newest.sidemove == -175.0f && newest.upmove == 0.0f &&
-			                      newest.buttons == button_jump && newest.impulse == 101 && newest.mousedx == -4 &&
+			                      newest.buttons == sdk::IN_JUMP && newest.impulse == 101 && newest.mousedx == -4 &&
 			                      newest.mousedy == 0 && commands[ 2 ].viewangles.y == 48.0f &&
 			                      commands[ 2 ].forwardmove == 175.0f && newest.m_used == 1001 &&
 			                      newest.m_used_through == 124 && commands[ 2 ].m_used == 0;
 			const bool kept = newest.command_number == 100 && newest.tick_count == 50 && newest.random_seed == 7 &&
 			                  newest.weaponselect == 3 && commands[ 1 ].forwardmove == -1.0f &&
-			                  commands[ 1 ].buttons == button_duck && commands[ 1 ].m_used == 7;
+			                  commands[ 1 ].buttons == sdk::IN_DUCK && commands[ 1 ].m_used == 7;
 			const bool asked_each = asked.m_count == 3 && asked.m_ticks[ 0 ] == 50 && asked.m_ticks[ 1 ] == 49 &&
 			                        asked.m_ticks[ 2 ] == 48;
 

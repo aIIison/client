@@ -74,7 +74,7 @@ namespace p2sr::tests {
 				const bool pressed = std::find( one.m_pressed.begin( ), one.m_pressed.end( ), command.m_tick ) !=
 				                     one.m_pressed.end( );
 				command.m_command.m_number  = command.m_tick;
-				command.m_command.m_buttons = pressed ? button_jump : 0u;
+				command.m_command.m_buttons = pressed ? sdk::IN_JUMP : 0u;
 			}
 
 			for( const path_place_t& place : one.m_places ) {
@@ -105,7 +105,7 @@ namespace p2sr::tests {
 			ticks_t down;
 
 			for( const demos::demo_usercmd_t& command : demo.m_commands ) {
-				if( ( command.m_command.m_buttons & button_jump ) != 0 &&
+				if( ( command.m_command.m_buttons & sdk::IN_JUMP ) != 0 &&
 				    demos::usercmd_at( demo.m_commands, command.m_tick ) == &command )
 					down.push_back( command.m_tick );
 			}
@@ -188,7 +188,7 @@ namespace p2sr::tests {
 		// orange's commands numbered as their ticks with these keys down, the
 		// packets, and its portals 2 that the given demo saw come up.
 		replay_demo_t press_run( std::initializer_list< keys_t > keys, std::vector< demos::server_tick_t > packets,
-		                         std::initializer_list< std::int32_t > portals, std::uint32_t button = button_attack2,
+		                         std::initializer_list< std::int32_t > portals, std::uint32_t button = sdk::IN_ATTACK2,
 		                         std::uint8_t seen = demos::seen_by_blue ) {
 			replay_demo_t demo = walking_run( );
 			demo.m_robot       = robot_t::orange;
@@ -286,7 +286,7 @@ namespace p2sr::tests {
 			// without its portal in the host's demo no later than its packet shows.
 			check_ticks( good, "untold",
 			             timed_ticks( press_run( { { 650, 651 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { 648 },
-			                                     button_attack2, demos::seen_by_orange ) ),
+			                                     sdk::IN_ATTACK2, demos::seen_by_orange ) ),
 			             { 648 } );
 		}
 
@@ -351,7 +351,7 @@ namespace p2sr::tests {
 		void check_named_uses( bool& good ) {
 			const std::vector< demos::server_tick_t > late{ { 0, 648, 646 }, { 0, 656, 650 } };
 			const std::vector< demos::server_tick_t > steady{ { 0, 641, 640 }, { 0, 662, 660 } };
-			replay_demo_t                             use = press_run( { { 650, 652 } }, late, { }, button_use );
+			replay_demo_t                             use = press_run( { { 650, 652 } }, late, { }, sdk::IN_USE );
 			use.m_commands[ 52 ].m_command.m_used         = 20;
 
 			use.m_packets = steady;
@@ -385,7 +385,7 @@ namespace p2sr::tests {
 			partner_outcome_t                         pressed = used_outcome( );
 
 			// pressed again right after what the first press uses came.
-			replay_demo_t again = press_run( { { 650, 652 }, { 654, 655 } }, steady, { }, button_use );
+			replay_demo_t again = press_run( { { 650, 652 }, { 654, 655 } }, steady, { }, sdk::IN_USE );
 			again.m_commands[ 52 ].m_command.m_used = 20;
 			take_presses( again, { button } );
 			again.m_host_presses[ 0 ].m_tick = pressed.m_tick = 655;
@@ -393,7 +393,7 @@ namespace p2sr::tests {
 			check_use( good, "use, then a press", again, { 651, 652, 653, 654, 656 }, 654 );
 
 			// a button that no command names, in the packets of one that is named.
-			replay_demo_t other = press_run( { { 649, 649 }, { 652, 652 } }, steady, { }, button_use );
+			replay_demo_t other = press_run( { { 649, 649 }, { 652, 652 } }, steady, { }, sdk::IN_USE );
 			other.m_commands[ 49 ].m_command.m_used = 20;
 			demos::press_change_t unnamed           = button;
 			unnamed.m_tick                          = 655;
@@ -407,7 +407,7 @@ namespace p2sr::tests {
 			check_use( good, "use of two", other, { 650, 654 }, 650 );
 
 			// a lever.
-			replay_demo_t lever                     = press_run( { { 650, 650 } }, steady, { }, button_use );
+			replay_demo_t lever                     = press_run( { { 650, 650 } }, steady, { }, sdk::IN_USE );
 			lever.m_commands[ 50 ].m_command.m_used = 20;
 			gate_t moved{ };
 			moved.m_kind   = gate_kind_t::mover;
@@ -423,7 +423,7 @@ namespace p2sr::tests {
 			const std::vector< demos::server_tick_t > steady{ { 0, 641, 640 }, { 0, 662, 660 } };
 
 			// a cube picked up and dropped, which no command names.
-			replay_demo_t  cube = press_run( { { 648, 649 }, { 656, 656 } }, steady, { }, button_use );
+			replay_demo_t  cube = press_run( { { 648, 649 }, { 656, 656 } }, steady, { }, sdk::IN_USE );
 			demos::taken_t taken{ };
 			taken.m_entity    = 20;
 			taken.m_tick      = 648;
@@ -432,7 +432,7 @@ namespace p2sr::tests {
 			check_use( good, "cube", cube, { 647, 648, 659 }, -1 );
 
 			// picked up without a press just before the press that drops it (Industrial Fan's orange at 1469).
-			replay_demo_t drop                     = press_run( { { 656, 656 } }, steady, { }, button_use );
+			replay_demo_t drop                     = press_run( { { 656, 656 } }, steady, { }, sdk::IN_USE );
 			drop.m_commands[ 56 ].m_command.m_used = 20;
 			drop.m_host_taken                      = { taken };
 			drop.m_host_taken[ 0 ].m_tick          = 652;
@@ -440,7 +440,7 @@ namespace p2sr::tests {
 			check_use( good, "drop", drop, { 657 }, 657 );
 
 			// a guest's use on a tick of its own after the packet that already had it.
-			replay_demo_t ahead = press_run( { { 650, 650 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { }, button_use );
+			replay_demo_t ahead = press_run( { { 650, 650 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { }, sdk::IN_USE );
 			ahead.m_presses     = { used_button( ) };
 			ahead.m_presses[ 0 ].m_tick     = 648;
 			ahead.m_presses[ 0 ].m_position = { 50.0f, 0.0f, eye_height };

@@ -259,7 +259,7 @@ namespace p2sr::tests {
 
 			// the status line.
 			char line[ 120 ];
-			rig.m_view.status( coop::button_remote_view, 0, line, sizeof( line ) );
+			rig.m_view.status( sdk::IN_REMOTE_VIEW, 0, line, sizeof( line ) );
 			const bool status = text_is( line, "off, not held; remote view in the players' commands: 1 0" );
 
 			return single && level && demo && off && stays_off && status;

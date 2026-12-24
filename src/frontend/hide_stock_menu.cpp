@@ -58,7 +58,7 @@ namespace p2sr {
 
 	bool HideStockMenu::find_panels( ) noexcept {
 		// from vgui's root down.
-		const sdk::VPANEL root = m_engine_vgui->GetPanel( sdk::IEngineVGui::panel_root );
+		const sdk::VPANEL root = m_engine_vgui->GetPanel( sdk::IEngineVGui::PANEL_ROOT );
 		if( !root )
 			return false;
 

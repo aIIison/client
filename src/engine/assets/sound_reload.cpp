@@ -168,9 +168,9 @@ namespace p2sr {
 		std::size_t   depth{ };
 		char          name[ max_name ];
 
-		while( nodes && ( at != invalid_list_index || depth > 0 ) ) {
+		while( nodes && ( at != sdk::invalid_list_index || depth > 0 ) ) {
 			// down to the leftmost node; one deeper than a tree can be is not a tree.
-			if( at != invalid_list_index ) {
+			if( at != sdk::invalid_list_index ) {
 				if( depth == max_depth )
 					return false;
 

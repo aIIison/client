@@ -52,7 +52,7 @@ namespace p2sr {
 
 		// a depth-only pass can't use the painted panel: report nothing drawn, exactly as the stock method does for an
 		// inactive screen.
-		if( acts && skip->m_current_view_id && *skip->m_current_view_id == sdk::view_shadow_depth_texture ) {
+		if( acts && skip->m_current_view_id && *skip->m_current_view_id == sdk::VIEW_SHADOW_DEPTH_TEXTURE ) {
 			skip->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return 0;
 		}

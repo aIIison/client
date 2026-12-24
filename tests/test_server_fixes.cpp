@@ -202,15 +202,15 @@ namespace p2sr::tests {
 
 			// only the listed classes, and only fully networked ones.
 			for( const char* name : heavy_entity_classes ) {
-				if( !heavy_entity( sdk::edict_full_flag, name ) ||
-				    !heavy_entity( sdk::edict_full_flag | 0x20u, name ) || heavy_entity( 0x20u, name ) )
+				if( !heavy_entity( sdk::FL_EDICT_FULL, name ) || !heavy_entity( sdk::FL_EDICT_FULL | 0x20u, name ) ||
+				    heavy_entity( 0x20u, name ) )
 					return false;
 			}
 
-			return !heavy_entity( sdk::edict_full_flag, "prop_physics" ) &&
-			       !heavy_entity( sdk::edict_full_flag, "prop_dynamic_override" ) &&
-			       !heavy_entity( sdk::edict_full_flag, "player" ) && !heavy_entity( sdk::edict_full_flag, "" ) &&
-			       !heavy_entity( sdk::edict_full_flag, nullptr );
+			return !heavy_entity( sdk::FL_EDICT_FULL, "prop_physics" ) &&
+			       !heavy_entity( sdk::FL_EDICT_FULL, "prop_dynamic_override" ) &&
+			       !heavy_entity( sdk::FL_EDICT_FULL, "player" ) && !heavy_entity( sdk::FL_EDICT_FULL, "" ) &&
+			       !heavy_entity( sdk::FL_EDICT_FULL, nullptr );
 		}
 
 		// what the slot keeps for each setting.
@@ -378,7 +378,8 @@ namespace p2sr::tests {
 		template < std::size_t call_size, std::size_t load_size >
 		bool load_call_holds( const std::uint8_t ( &call )[ call_size ], const std::uint8_t ( &load )[ load_size ],
 		                      std::ptrdiff_t distance ) {
-			return find_recorded( load_plugin_call, call ).mark( 1 ).lead( ) == Address( call ).add( distance ) &&
+			return find_recorded( sdk::CServerPlugin::load_plugin_call, call ).mark( 1 ).lead( ) ==
+			           Address( call ).add( distance ) &&
 			       fits_recorded( sdk::CServerPlugin::LoadPlugin.signature( ), load );
 		}
 

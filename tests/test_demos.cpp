@@ -438,8 +438,8 @@ namespace p2sr::tests {
 			// forward and jump, a step, a portal, then a fall.
 			std::vector< std::uint8_t > demo = demo_bytes( "sp_a1_intro2", 100 );
 			add_packet( demo, 2, 2, { 0.0f, 0.0f, 0.0f }, 0 );
-			add_button_command( demo, 2, button_forward | button_jump );
-			add_button_command( demo, 3, button_forward );
+			add_button_command( demo, 2, sdk::IN_FORWARD | sdk::IN_JUMP );
+			add_button_command( demo, 3, sdk::IN_FORWARD );
 			add_packet( demo, 2, 4, { 6.0f, 0.0f, 0.0f }, 0 );
 			add_packet( demo, 2, 6, { 900.0f, 0.0f, 0.0f }, 0 );  // through a portal
 			add_button_command( demo, 6, 0 );
@@ -458,8 +458,8 @@ namespace p2sr::tests {
 			const player_state_t portal  = values.at( 6 );
 			const player_state_t falling = values.at( 500 );
 			const bool           right   = walking.m_known && walking.m_velocity.m_x == 180.0f &&
-			                   walking.m_buttons == button_forward &&
-			                   walking.m_buttons_seen == ( button_forward | button_jump ) &&
+			                   walking.m_buttons == sdk::IN_FORWARD &&
+			                   walking.m_buttons_seen == ( sdk::IN_FORWARD | sdk::IN_JUMP ) &&
 			                   portal.m_velocity.m_x == 180.0f && portal.m_position.m_x == 900.0f &&
 			                   falling.m_velocity.m_z == -90.0f && falling.m_buttons == 0;
 
@@ -527,7 +527,7 @@ namespace p2sr::tests {
 			                   command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
 			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f &&
 			                   command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
-			                   command.m_buttons == ( button_forward | button_jump ) && command.m_impulse == 201 &&
+			                   command.m_buttons == ( sdk::IN_FORWARD | sdk::IN_JUMP ) && command.m_impulse == 201 &&
 			                   command.m_weapon == 5 && command.m_weapon_subtype == 3 && command.m_mouse_x == -12 &&
 			                   command.m_mouse_y == 34 && command.m_used == 0 && command.m_used_through == -300 &&
 			                   command.m_unknown_42 == 1 && command.m_unknown_44 == 9;
@@ -563,7 +563,7 @@ namespace p2sr::tests {
 			for( int field = 0; field < 4; ++field )
 				mixed.field_float( false, 0.0f );
 
-			mixed.field( true, button_use, 32 );
+			mixed.field( true, sdk::IN_USE, 32 );
 			mixed.field( false, 0, 8 );
 			mixed.field( true, 2047, 11 );
 			mixed.field( false, 0, 6 );
@@ -575,7 +575,7 @@ namespace p2sr::tests {
 
 			const bool some = demos::decode_usercmd( mixed.m_bytes.data( ), mixed.m_bytes.size( ), command ) &&
 			                  command.m_number == 40 && command.m_tick == 0 && command.m_angles.m_y == 45.0f &&
-			                  command.m_buttons == button_use && command.m_weapon == 2047 &&
+			                  command.m_buttons == sdk::IN_USE && command.m_weapon == 2047 &&
 			                  command.m_weapon_subtype == 0 && command.m_mouse_x == 0 && command.m_mouse_y == -1;
 
 			if( !( none && some ) )
@@ -589,9 +589,9 @@ namespace p2sr::tests {
 			// a demo's commands in order, two slots on one tick.
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 100 );
 			add_command( demo, -1, 0, full_command( 1, 1, 0 ) );  // before the sync tick: left out
-			add_command( demo, 2, 0, full_command( 2, 2, button_forward ) );
-			add_command( demo, 3, 0, full_command( 3, 3, button_jump ) );
-			add_command( demo, 3, 1, full_command( 4, 3, button_use ) );
+			add_command( demo, 2, 0, full_command( 2, 2, sdk::IN_FORWARD ) );
+			add_command( demo, 3, 0, full_command( 3, 3, sdk::IN_JUMP ) );
+			add_command( demo, 3, 1, full_command( 4, 3, sdk::IN_USE ) );
 			add_packet( demo, 2, 4, { 1.0f, 1.0f, 1.0f }, 0 );
 			add_command( demo, 6, 0, full_command( 5, 6, 0 ) );
 			add_frame( demo, 7, 7 );
@@ -640,7 +640,7 @@ namespace p2sr::tests {
 
 		// user commands decode field by field, and a demo's are read by tick.
 		bool test_usercmds( ) {
-			const std::vector< std::uint8_t > full = full_command( 7, 99, button_forward | button_jump );
+			const std::vector< std::uint8_t > full = full_command( 7, 99, sdk::IN_FORWARD | sdk::IN_JUMP );
 
 			return decodes_every_field( full ) && decodes_missing_fields( ) && reads_demo_commands( ) &&
 			       refuses_cut_commands( full );

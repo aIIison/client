@@ -34,8 +34,8 @@ namespace p2sr {
 			return false;
 
 		// the arc cosine's call, which only the Windows game has.
-		if( apply_mouse_acos.ported( ) ) {
-			const marked_code_t call = apply_mouse_acos.find( ).mark( 1 );
+		if( sdk::C_Paint_Input::apply_mouse_acos.ported( ) ) {
+			const marked_code_t call = sdk::C_Paint_Input::apply_mouse_acos.find( ).mark( 1 );
 			if( !call.lead( ) || !build_thunk( ) )
 				return false;
 

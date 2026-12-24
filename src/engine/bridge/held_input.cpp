@@ -33,7 +33,7 @@ namespace p2sr {
 
 		// a command's button call, from code of the module that owns it.
 		bool command_call( const Module& client, sdk::ICvar* cvar, const char* name, button_call_t& out ) {
-			const ConCommand* const command = code_command( cvar, name );
+			const sdk::ConCommand* const command = code_command( cvar, name );
 			const Address code = command ? Address{ reinterpret_cast< const void* >( command->m_fnCommandCallback ) }
 			                             : Address{ };
 
@@ -114,8 +114,8 @@ namespace p2sr {
 			return false;
 		}
 
-		auto* const bits = reinterpret_cast< std::uint8_t* >( input_system ) + bits_t::offset;
-		add( savestates::kept_span_t{ bits, bits_t::size, bits_t::state_size, bits_t::states } );
+		add( savestates::kept_span_t{ input_system->held_button_bits( ), bits_t::size, bits_t::state_size,
+		                              bits_t::states } );
 
 		// the engine's key table: each key's flags byte.
 		std::uint8_t* const   flags      = &sdk::first_key_flags;

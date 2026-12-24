@@ -11,7 +11,7 @@ namespace p2sr {
 	HeavyEntities* HeavyEntities::m_instance{ };
 
 	bool heavy_entity( std::uint32_t edict_flags, const char* class_name ) noexcept {
-		if( !( edict_flags & sdk::edict_full_flag ) || !class_name )
+		if( !( edict_flags & sdk::FL_EDICT_FULL ) || !class_name )
 			return false;
 
 		for( const char* heavy : heavy_entity_classes ) {
@@ -56,7 +56,7 @@ namespace p2sr {
 	bool HeavyEntities::heavy( const sdk::CServerNetworkProperty& property ) const noexcept {
 		// only a whole entity has a server entity behind its edict.
 		const sdk::edict_t* edict = property.m_pPev;
-		if( !edict || !( edict->m_fStateFlags & sdk::edict_full_flag ) || !edict->m_pUnk )
+		if( !edict || !( edict->m_fStateFlags & sdk::FL_EDICT_FULL ) || !edict->m_pUnk )
 			return false;
 
 		sdk::CBaseEntity* entity = edict->m_pUnk->GetBaseEntity( );

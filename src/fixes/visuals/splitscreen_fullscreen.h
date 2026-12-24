@@ -96,8 +96,8 @@ namespace p2sr {
 		// the game: the two slots' viewports, a bit for each slot that is a local player, and two cvars.
 		splitscreen_rect_t*  m_rects{ };
 		const std::uint32_t* m_local_slot_mask{ };
-		const ConVar*        m_force_user{ };
-		const ConVar*        m_pipsplit{ };
+		const sdk::ConVar*   m_force_user{ };
+		const sdk::ConVar*   m_pipsplit{ };
 
 		bool            m_local_split{ };  // the last layout had two local players
 		pipsplit_hold_t m_hold{ };

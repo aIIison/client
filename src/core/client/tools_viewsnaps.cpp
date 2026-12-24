@@ -123,10 +123,7 @@ namespace p2sr {
 	}
 
 	bool ToolsPart::zoom_held( ) const {
-		// IN_ZOOM in the public SDK's in_buttons.h.
-		constexpr std::uint32_t zoom_button = 1u << 19;
-
-		return ( m_client->game_state( ).m_player.m_buttons & zoom_button ) != 0;
+		return ( m_client->game_state( ).m_player.m_buttons & sdk::IN_ZOOM ) != 0;
 	}
 
 	void ToolsPart::viewsnap_toast( const char* text, bool warning ) {

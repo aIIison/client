@@ -316,7 +316,7 @@ namespace p2sr::tests {
 		// at needed.
 		replay_demo_t shot_run( std::int32_t landing, std::int32_t needed ) {
 			replay_demo_t demo = walking_run( );
-			demo.m_commands[ 50 ].m_command.m_buttons |= button_attack2;
+			demo.m_commands[ 50 ].m_command.m_buttons |= sdk::IN_ATTACK2;
 
 			if( landing >= 0 ) {
 				partner_outcome_t portal{ };
@@ -367,7 +367,7 @@ namespace p2sr::tests {
 				// a batch's older command again
 				const player_command_t again = rig.command( tick );
 
-				if( ( made.m_buttons & button_attack2 ) != 0 && ( again.m_buttons & button_attack2 ) != 0 &&
+				if( ( made.m_buttons & sdk::IN_ATTACK2 ) != 0 && ( again.m_buttons & sdk::IN_ATTACK2 ) != 0 &&
 				    made.m_angles.m_y == 50.0f )
 					fired.push_back( tick );
 			}
@@ -589,7 +589,7 @@ namespace p2sr::tests {
 
 			for( demos::demo_usercmd_t& command : demo.m_commands ) {
 				if( command.m_tick == 640 )
-					command.m_command.m_buttons |= button_use;
+					command.m_command.m_buttons |= sdk::IN_USE;
 			}
 
 			gate_t own     = named( "lever_a-knob", gate_kind_t::mover );
@@ -711,7 +711,7 @@ namespace p2sr::tests {
 			replay_demo_t unpressed = demo;
 
 			for( demos::demo_usercmd_t& recorded : unpressed.m_commands )
-				recorded.m_command.m_buttons &= ~button_use;
+				recorded.m_command.m_buttons &= ~sdk::IN_USE;
 
 			lever_world_t watched;
 			play_levers( unpressed, { 650, true, true }, watched );

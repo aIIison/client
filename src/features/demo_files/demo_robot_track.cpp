@@ -109,7 +109,7 @@ namespace p2sr::demos {
 				return false;
 
 			if( prop.m_name == "m_vecOrigin" )
-				player.m_split_xy = prop.m_type == prop_vector_xy;
+				player.m_split_xy = prop.m_type == sdk::DPT_VectorXY;
 
 			return true;
 		}
@@ -242,7 +242,7 @@ namespace p2sr::demos {
 			moment.m_tick     = tick;
 			moment.m_position = position;
 			moment.m_angles   = { player.m_pitch, player.m_yaw, 0.0f };
-			moment.m_ducked   = player.m_ducked || ( player.m_flags & sdk::entity_flag_ducking ) != 0;
+			moment.m_ducked   = player.m_ducked || ( player.m_flags & sdk::FL_DUCKING ) != 0;
 
 			// a player's height is sent apart.
 			if( player.m_split_xy )

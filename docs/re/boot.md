@@ -21,7 +21,7 @@ start-up stages" below (#1233).
 `src/frontend/startup_stages.cpp`; the function is declared in `src/source_sdk/tier0/timestamped_log.h`.
 
 - **Windows:** export `COM_TimestampedLog` of `tier0.dll` (0x10004b10 in this build), found by
-  `55 8B EC 81 EC ? ? 00 00 0F B6 05`, which matches there and nowhere else in the module. The
+  `55 8B EC 81 EC ? ? 00 00 0F`, which matches there and nowhere else in the module. The
   detour copies the first 9 bytes (`push ebp; mov ebp, esp; sub esp, 0x41c`), which are position
   independent.
 - **Linux (#1233):** export `COM_TimestampedLog` of `bin/linux32/libtier0.so` (SHA-256

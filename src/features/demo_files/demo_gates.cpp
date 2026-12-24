@@ -72,7 +72,7 @@ namespace p2sr::demos {
 
 		// a prop's value as a gate keeps it: a float's rounded to a whole number.
 		std::int64_t whole_value( const send_prop_t& prop, const prop_value_t& value ) noexcept {
-			if( prop.m_type == prop_float )
+			if( prop.m_type == sdk::DPT_Float )
 				return static_cast< std::int64_t >( std::lround( value.m_float ) );
 
 			return value.m_integer;

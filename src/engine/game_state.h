@@ -1,5 +1,7 @@
 #pragma once
 
+#include "in_buttons.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -13,23 +15,12 @@ namespace p2sr {
 		float m_z;
 	};
 
-	// held buttons, using the public Source SDK's IN_* bit values (in_buttons.h).
-	inline constexpr std::uint32_t button_attack{ 1u << 0 };
-	inline constexpr std::uint32_t button_jump{ 1u << 1 };
-	inline constexpr std::uint32_t button_duck{ 1u << 2 };
-	inline constexpr std::uint32_t button_forward{ 1u << 3 };
-	inline constexpr std::uint32_t button_back{ 1u << 4 };
-	inline constexpr std::uint32_t button_use{ 1u << 5 };
-	inline constexpr std::uint32_t button_move_left{ 1u << 9 };
-	inline constexpr std::uint32_t button_move_right{ 1u << 10 };
-	inline constexpr std::uint32_t button_attack2{ 1u << 11 };
-
 	// one player as seen this tick.
 	struct player_state_t {
 		vector_t      m_position;
 		vector_t      m_velocity;
 		vector_t      m_angles;
-		std::uint32_t m_buttons;       // button_* bits held this tick
+		std::uint32_t m_buttons;       // IN_* bits held this tick
 		float         m_forward_move;  // analog movement, -1 to 1
 		float         m_side_move;     // analog movement, -1 to 1
 		bool          m_grounded;
@@ -38,7 +29,7 @@ namespace p2sr {
 		// false when the client can't see this player, such as a partner whose position a stock host never sends.
 		bool m_known;
 
-		// button_* bits held in any user command since the last snapshot, m_buttons included.
+		// IN_* bits held in any user command since the last snapshot, m_buttons included.
 		std::uint32_t m_buttons_seen;
 	};
 

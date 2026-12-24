@@ -118,7 +118,7 @@ namespace p2sr {
 			return false;
 
 		// a handle outlives its entity, and the entity's index may be another's by now.
-		if( type == sdk::fieldtype_t::ehandle_type && value >= 0 ) {
+		if( type == sdk::FIELD_EHANDLE && value >= 0 ) {
 			const auto* const   bytes  = reinterpret_cast< const std::uint8_t* >( entity );
 			const std::uint32_t handle = *reinterpret_cast< const std::uint32_t* >( bytes + offset );
 
@@ -196,7 +196,7 @@ namespace p2sr {
 
 		SweepFilter  filter{ only, count, skip };
 		sdk::trace_t met{ };
-		trace->TraceRay( sweep_ray( from, to, mins, maxs ), sdk::mask_player_solid, &filter, met );
+		trace->TraceRay( sweep_ray( from, to, mins, maxs ), sdk::MASK_PLAYERSOLID, &filter, met );
 		out = { met.DidHit( ), met.startsolid, met.fraction,
 		        met.m_pEnt ? handle_index( met.m_pEnt->GetRefEHandle( ) ) : -1 };
 

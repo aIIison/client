@@ -6,11 +6,10 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace p2sr {
-	struct ConCommandBase;
-}
-
 namespace p2sr::sdk {
+
+	struct ConCommandBase;
+	struct ConVar;
 
 	// gets every line printed to the console, once an object of ours is installed (docs/re/console.md).
 	class IConsoleDisplayFunc {
@@ -37,14 +36,14 @@ namespace p2sr::sdk {
 		using change_callback_fn_t = void ( * )( void* variable, const char* old_text, float old_value );
 
 		union {
-			Virtual< void( void* command ), 9 >  RegisterConCommand;
-			Virtual< void( void* command ), 10 > UnregisterConCommand;
+			Virtual< void( ConCommandBase* command ), 9 >  RegisterConCommand;
+			Virtual< void( ConCommandBase* command ), 10 > UnregisterConCommand;
 
 			// the command or the variable of that name.
-			Virtual< void*( const char* name ), 13 > FindCommandBase;
+			Virtual< ConCommandBase*( const char* name ), 13 > FindCommandBase;
 
 			// the variable; null for a command or an unknown name.
-			Virtual< void*( const char* name ), 15 > FindVar;
+			Virtual< ConVar*( const char* name ), 15 > FindVar;
 
 			// a callback gets every change of any variable (docs/re/coop.md, "Coop level timing").
 			Virtual< void( change_callback_fn_t callback ), 19 > InstallGlobalChangeCallback;
@@ -54,11 +53,9 @@ namespace p2sr::sdk {
 			Virtual< void( IConsoleDisplayFunc* display ), 23 > RemoveConsoleDisplayFunc;
 		};
 
-		// how far into it the first of every registered command and variable is.
-		static constexpr std::ptrdiff_t command_list_offset{ 0x30 };
-
+		// the first of every registered command and variable.
 		const ConCommandBase* m_pConCommandList( ) noexcept {
-			return field< const ConCommandBase* >( command_list_offset );
+			return field< const ConCommandBase* >( 0x30 );
 		}
 	};
 	static_assert( sizeof( ICvar ) == 1, "nothing may stand before a Virtual" );

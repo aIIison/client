@@ -291,7 +291,7 @@ namespace p2sr {
 		if( sdk::CSfxTable* const entry = sdk::FindOrPrecacheSound( file ) )
 			entry->mark_ui_sound( );
 
-		sound->EmitAmbientSound( file, volume, sdk::IEngineSound::pitch_normal, 0, 0.0f );
+		sound->EmitAmbientSound( file, volume, sdk::IEngineSound::PITCH_NORM, 0, 0.0f );
 		return true;
 	}
 
@@ -334,7 +334,7 @@ namespace p2sr {
 
 	bool EngineBridge::add_old_command( const char* name, const char* help,
 	                                    ConsoleCommandRegistry::callback_fn_t callback ) {
-		return add_command( name, help, callback, nullptr, cvar_flag_hidden );
+		return add_command( name, help, callback, nullptr, sdk::FCVAR_HIDDEN );
 	}
 
 	int EngineBridge::CompleteWords( const char* line, CompletionLines::lines_t lines ) {
@@ -343,7 +343,7 @@ namespace p2sr {
 		return bridge ? bridge->m_commands.complete_words( line, lines ) : 0;
 	}
 
-	const ConVar* EngineBridge::find_variable( const char* name ) const {
+	const sdk::ConVar* EngineBridge::find_variable( const char* name ) const {
 		return m_hooks_removed ? nullptr : m_commands.find_variable( name );
 	}
 
@@ -375,7 +375,7 @@ namespace p2sr {
 		if( os::current_thread_id( ) != bridge->m_variable_thread )
 			return;
 
-		bridge->m_variable_listener( bridge->m_variable_context, ConVar::of( variable ) );
+		bridge->m_variable_listener( bridge->m_variable_context, sdk::ConVar::of( variable ) );
 	}
 
 	bool EngineBridge::clear_cheats_flagged( ) {
@@ -396,7 +396,7 @@ namespace p2sr {
 			return nullptr;
 
 		// FindVar answers null for a command, whose fields aren't a value.
-		const auto* variable = static_cast< const ConVar* >( cvar->FindVar( name ) );
+		const auto* variable = static_cast< const sdk::ConVar* >( cvar->FindVar( name ) );
 		return variable ? variable->GetString( ) : nullptr;
 	}
 
@@ -794,13 +794,13 @@ namespace p2sr {
 	}
 
 	void EngineBridge::on_stage( int stage ) {
-		if( stage == sdk::frame_start && hooked( event_t::frame ) )
+		if( stage == sdk::FRAME_START && hooked( event_t::frame ) )
 			on_frame( );
 
 		// the frame trace's render stages: one relaxed load while it isn't recording.
-		if( stage == sdk::frame_render_start && m_metrics )
+		if( stage == sdk::FRAME_RENDER_START && m_metrics )
 			m_metrics->record_render_start( );
-		else if( stage == sdk::frame_render_end && m_metrics )
+		else if( stage == sdk::FRAME_RENDER_END && m_metrics )
 			m_metrics->record_render_end( );
 	}
 
@@ -916,7 +916,7 @@ namespace p2sr {
 	}
 
 	const char* EngineBridge::key_binding( std::int32_t code ) const noexcept {
-		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::IVEngineClient::button_code_count )
+		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::IVEngineClient::BUTTON_CODE_COUNT )
 			return nullptr;
 
 		return m_engine_client->Key_BindingForKey( code );

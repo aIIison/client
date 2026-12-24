@@ -1,7 +1,7 @@
 #pragma once
 
 #include "latency_vendor.h"
-#include "vulkan_api.h"
+#include "vulkan/vulkan_api.h"
 
 #include <array>
 #include <atomic>

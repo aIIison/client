@@ -71,7 +71,7 @@ def installed_game():
 
         for library in libraries:
             game = library / 'steamapps/common/Portal 2'
-            if game.is_dir():
+            if (game / 'bin').is_dir():
                 return game
 
     sys.exit('Portal 2 was not found in the Steam libraries; pass --game or set P2SR_GAME_ROOT.')

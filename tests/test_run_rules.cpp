@@ -280,8 +280,8 @@ namespace p2sr::tests {
 
 		// fake variables for every rule, each at a value it allows.
 		struct rule_fakes_t {
-			std::vector< ConVar >                   m_fakes;
-			std::array< const ConVar*, rule_count > m_watched{ };
+			std::vector< sdk::ConVar >                   m_fakes;
+			std::array< const sdk::ConVar*, rule_count > m_watched{ };
 
 			rule_fakes_t( ) {
 				m_fakes.reserve( rule_count );
@@ -294,14 +294,14 @@ namespace p2sr::tests {
 
 			// sets one and tells the run mode, as the console's change callback does.
 			void set( RunMode& run_mode, const char* name, float value ) {
-				ConVar& fake  = m_fakes[ rule_index( name ) ];
-				fake.m_fValue = value;
+				sdk::ConVar& fake = m_fakes[ rule_index( name ) ];
+				fake.m_fValue     = value;
 				run_mode.variable_changed( &fake );
 			}
 		};
 
 		// handed in and when told of a change the setting is read, not by the frames.
-		bool fps_read_when_told( run_rig_t& rig, rule_fakes_t& fakes, ConVar& cheats ) {
+		bool fps_read_when_told( run_rig_t& rig, rule_fakes_t& fakes, sdk::ConVar& cheats ) {
 			// handed in with fps_max outside.
 			const std::size_t fps         = rule_index( "fps_max" );
 			fakes.m_fakes[ fps ].m_fValue = 1000.0f;
@@ -361,8 +361,8 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
-			ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
 			rule_fakes_t fakes;
 

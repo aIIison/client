@@ -218,12 +218,10 @@ goes back to its earlier value. The demo's own console commands are held while t
   - `src/features/demos/demo_start.cpp` (the fix's steps) and `engine_demo_player.cpp` (its
     engine side).
 - **Signature (Windows):**
-  - the player's pointer at 74 in `stop_demos`; what it points at must have type data of the engine's.
+  - the player's pointer at 0 in `stop_demos`; what it points at must have type data of the engine's.
   - slots 9 (`IsSkipping`) and 14 (`SkipToTick`).
-  - `CDemoPlayer::read_console_command_call` = `68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D`,
-    which matches once (`0x10080df3`); the call is the E8 at 21. A shorter
-    pattern also matched `0x1008119a`, a different read (`0x100c9b10`, a 96000-byte buffer), so the
-    longer pattern is kept.
+  - `CDemoPlayer::read_console_command_call` = `90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ?`,
+    which matches once (`0x10080dff`); the call is the E8 at 9.
 - **Signature (Linux, #553):** read in `engine.so` with IDA 9 (headless), each pattern also
   counted with a byte scan of the whole file.
   - the player's pointer at 80 in `stop_demos`: in the Linux one
@@ -731,8 +729,8 @@ of `CDemoPlayer::ReadPacket`.
   - `CDemoPlayer::StopPlayback` (`0x100804a0`, vtable slot 16): prints `Demo playback
     finished`, closes the file and runs `quit` under `demo_quitafterplayback`; reached from
     every stop, so it can't tell them apart.
-- **Signature (Windows):** `CDemoPlayer::end_call` = `56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8 ? ? ? ?`,
-  one match (`0x10081170`); at 19 is the `E8` of the client-state getter
+- **Signature (Windows):** `CDemoPlayer::end_call` = `8D 4D A0 E8 ? ? ? ? E8 ? ? ? ?`,
+  one match (`0x1008117b`); at 8 is the `E8` of the client-state getter
   (`0x10081183`). The patched call counts the end and calls the getter.
 - **Signature (Linux):** `CDemoPlayer::end_call` = `68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ?
   8B 10`, one match (`0x39c071`) in `engine.so` (SHA-256 `1825b391…`); at 19 is the

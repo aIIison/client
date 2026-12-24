@@ -49,7 +49,7 @@ namespace p2sr {
 					// an output, or a structure that may have some inside.
 					if( field.pSaveRestoreOps == outputs )
 						add_actions( *reinterpret_cast< const sdk::CBaseEntityOutput* >( at ), entities );
-					else if( field.fieldType == sdk::fieldtype_t::embedded_type )
+					else if( field.fieldType == sdk::FIELD_EMBEDDED )
 						add_outputs( at, field.td, outputs, entities, depth + 1 );
 				}
 			}

@@ -85,7 +85,7 @@ namespace p2sr::tests {
 
 			// one frame at 60 fps; jump in this frame's commands only.
 			bool frame( bool jump ) {
-				m_state.m_player.m_buttons_seen = jump ? button_jump : 0u;
+				m_state.m_player.m_buttons_seen = jump ? sdk::IN_JUMP : 0u;
 				m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 
 				return m_hud.key( hud::Hud::key_jump );
@@ -211,7 +211,7 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			rig.m_state.m_player.m_buttons = button_forward | button_duck;
+			rig.m_state.m_player.m_buttons = sdk::IN_FORWARD | sdk::IN_DUCK;
 			rig.frame( false );
 			const bool held = rig.m_hud.key( 0 ) && rig.m_hud.key( 5 ) && !rig.m_hud.key( 1 ) &&
 			                  !rig.m_hud.key( hud::Hud::key_jump );
@@ -612,7 +612,7 @@ namespace p2sr::tests {
 			hud::hud_sources_t sources{ };
 			recorded.m_known              = true;
 			recorded.m_velocity           = { 300.0f, 0.0f, 0.0f };
-			recorded.m_buttons            = button_jump;
+			recorded.m_buttons            = sdk::IN_JUMP;
 			sources.m_ui                  = &ui;
 			sources.m_events              = &events;
 			sources.m_demo_player_context = &recorded;
@@ -626,7 +626,7 @@ namespace p2sr::tests {
 			state.m_demo_playback     = true;
 			state.m_player.m_known    = true;
 			state.m_player.m_velocity = { 10.0f, 0.0f, 0.0f };
-			state.m_player.m_buttons  = button_forward;
+			state.m_player.m_buttons  = sdk::IN_FORWARD;
 			const auto frame          = [ & ] { events.dispatch( frame_event_t{ 0, 1.0f, &state } ); };
 			frame( );
 			const bool shown = hud.speed( ) == 300 && lit_keys( hud ) == 1;

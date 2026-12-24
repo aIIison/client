@@ -41,7 +41,7 @@ namespace p2sr::tests {
 			void text( std::int32_t entity, const char* class_name, const char* name, const char* text,
 			           bool baseline = false ) {
 				demos::send_prop_t prop{ };
-				prop.m_type = demos::prop_string;
+				prop.m_type = sdk::DPT_String;
 				prop.m_name = name;
 				demos::prop_value_t value{ };
 				copy_text( value.m_text, text );
@@ -51,7 +51,7 @@ namespace p2sr::tests {
 			void origin( std::int32_t entity, const char* class_name, const vector_t& at,
 			             const char* name = "m_vecOrigin" ) {
 				demos::send_prop_t prop{ };
-				prop.m_type = demos::prop_vector;
+				prop.m_type = sdk::DPT_Vector;
 				prop.m_name = name;
 				demos::prop_value_t value{ };
 				value.m_vector = at;
@@ -84,24 +84,24 @@ namespace p2sr::tests {
 
 			// a door's first values, its class's baseline before them.
 			feed.text( 30, door, "m_iName", "", true );
-			feed.prop( 30, door, "m_nSequence", demos::prop_int, 2, 0.0f, true );
+			feed.prop( 30, door, "m_nSequence", sdk::DPT_Int, 2, 0.0f, true );
 			feed.text( 30, door, "m_iName", "airlock_1-door1-upper_panel_1" );
-			feed.prop( 30, door, "m_nSequence", demos::prop_int, 3 );
-			feed.prop( 30, door, "m_flPlaybackRate", demos::prop_float, 0, 0.0f );
+			feed.prop( 30, door, "m_nSequence", sdk::DPT_Int, 3 );
+			feed.prop( 30, door, "m_flPlaybackRate", sdk::DPT_Float, 0, 0.0f );
 			feed.origin( 30, door, { -704.0f, 32.0f, -448.0f } );
 			feed.packet( 100 );
 			const bool first = feed.m_changes.empty( );
 
 			// its sequence changes, it comes back into view, the value is sent again
 			// and its playback rate changes.
-			feed.prop( 30, door, "m_nSequence", demos::prop_int, 1 );
+			feed.prop( 30, door, "m_nSequence", sdk::DPT_Int, 1 );
 			feed.packet( 110 );
 			feed.text( 30, door, "m_iName", "", true );
-			feed.prop( 30, door, "m_nSequence", demos::prop_int, 2, 0.0f, true );
+			feed.prop( 30, door, "m_nSequence", sdk::DPT_Int, 2, 0.0f, true );
 			feed.packet( 150 );
-			feed.prop( 30, door, "m_nSequence", demos::prop_int, 1 );
+			feed.prop( 30, door, "m_nSequence", sdk::DPT_Int, 1 );
 			feed.packet( 160 );
-			feed.prop( 30, door, "m_flPlaybackRate", demos::prop_float, 0, 0.9f );
+			feed.prop( 30, door, "m_flPlaybackRate", sdk::DPT_Float, 0, 0.9f );
 			feed.packet( 170 );
 
 			// only the sequence and the rate are changes.
@@ -116,7 +116,7 @@ namespace p2sr::tests {
 
 			// another class in the same index starts afresh: its first value is no change.
 			feed.text( 30, "CBaseAnimating", "m_iName", "team_door-door" );
-			feed.prop( 30, "CBaseAnimating", "m_nSequence", demos::prop_int, 4 );
+			feed.prop( 30, "CBaseAnimating", "m_nSequence", sdk::DPT_Int, 4 );
 			feed.packet( 180 );
 
 			const bool fresh = feed.m_changes.size( ) == 2;
@@ -136,23 +136,23 @@ namespace p2sr::tests {
 
 			// two fizzlers, one named only by its baseline, and a mover.
 			feed.text( 40, fizzler, "m_iName", "crusher_1_fizzler", true );
-			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 1, 0.0f, true );
+			feed.prop( 40, fizzler, "m_bDisabled", sdk::DPT_Int, 1, 0.0f, true );
 			feed.text( 40, fizzler, "m_iName", "" );
-			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.prop( 40, fizzler, "m_bDisabled", sdk::DPT_Int, 0 );
 			feed.text( 41, fizzler, "m_iName", "fizzler_2" );
-			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 0 );
+			feed.prop( 41, fizzler, "m_bDisabled", sdk::DPT_Int, 0 );
 			feed.text( 42, "CFuncMoveLinear", "m_iName", "move_stairs1" );
-			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 0 );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", sdk::DPT_Int, 0 );
 			feed.packet( 200 );
 
 			// off, one on again, and the mover starts and stops.
-			feed.prop( 40, fizzler, "m_bDisabled", demos::prop_int, 1 );
-			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 1 );
+			feed.prop( 40, fizzler, "m_bDisabled", sdk::DPT_Int, 1 );
+			feed.prop( 41, fizzler, "m_bDisabled", sdk::DPT_Int, 1 );
 			feed.packet( 210 );
-			feed.prop( 41, fizzler, "m_bDisabled", demos::prop_int, 0 );
-			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 1 );
+			feed.prop( 41, fizzler, "m_bDisabled", sdk::DPT_Int, 0 );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", sdk::DPT_Int, 1 );
 			feed.packet( 220 );
-			feed.prop( 42, "CFuncMoveLinear", "m_movementType", demos::prop_int, 0 );
+			feed.prop( 42, "CFuncMoveLinear", "m_movementType", sdk::DPT_Int, 0 );
 			feed.packet( 250 );
 
 			// only the named fizzler and the mover are gates.
@@ -179,22 +179,21 @@ namespace p2sr::tests {
 			const auto  handle = []( std::int64_t index ) { return index | ( std::int64_t{ 5 } << 11 ); };
 
 			// a portal not up yet.
-			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
-			feed.prop( 50, portal, "m_bIsPortal2", demos::prop_int, 1 );
-			feed.prop( 50, portal, "m_hFiredByPlayer", demos::prop_int,
-			           static_cast< std::int64_t >( demos::no_handle ) );
+			feed.prop( 50, portal, "m_bActivated", sdk::DPT_Int, 0 );
+			feed.prop( 50, portal, "m_bIsPortal2", sdk::DPT_Int, 1 );
+			feed.prop( 50, portal, "m_hFiredByPlayer", sdk::DPT_Int, static_cast< std::int64_t >( demos::no_handle ) );
 			feed.packet( 300 );
 
 			// placed, nudged, placed elsewhere and gone.
-			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 1 );
-			feed.prop( 50, portal, "m_hFiredByPlayer", demos::prop_int, handle( 2 ) );
+			feed.prop( 50, portal, "m_bActivated", sdk::DPT_Int, 1 );
+			feed.prop( 50, portal, "m_hFiredByPlayer", sdk::DPT_Int, handle( 2 ) );
 			feed.origin( 50, portal, { 10.0f, 20.0f, 30.0f } );
 			feed.packet( 310 );
 			feed.origin( 50, portal, { 10.5f, 20.0f, 30.0f } );  // not moved: within a unit
 			feed.packet( 320 );
 			feed.origin( 50, portal, { 400.0f, 20.0f, 30.0f } );
 			feed.packet( 330 );
-			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
+			feed.prop( 50, portal, "m_bActivated", sdk::DPT_Int, 0 );
 			feed.packet( 340 );
 
 			// two placements are two gates.
@@ -221,9 +220,9 @@ namespace p2sr::tests {
 			const vector_t place{ -1661.0f, 384.0f, 355.0f };
 
 			// placed on a panel, then its origin from the panel changes.
-			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 0 );
+			feed.prop( 50, portal, "m_bActivated", sdk::DPT_Int, 0 );
 			feed.packet( 300 );
-			feed.prop( 50, portal, "m_bActivated", demos::prop_int, 1 );
+			feed.prop( 50, portal, "m_bActivated", sdk::DPT_Int, 1 );
 			feed.origin( 50, portal, { -0.5f, 0.0f, 3.0f } );
 			feed.origin( 50, portal, place, "m_ptOrigin" );
 			feed.origin( 50, portal, { 0.0f, -90.0f, 0.0f }, "m_qAbsAngle" );
@@ -249,10 +248,10 @@ namespace p2sr::tests {
 		                     std::int64_t attachment ) {
 			const char* fizzler = "CTriggerPortalCleanser";
 			feed.text( entity, fizzler, "m_iName", name );
-			feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 1 );
+			feed.prop( entity, fizzler, "m_bDisabled", sdk::DPT_Int, 1 );
 			feed.origin( entity, fizzler, { 192.0f, 0.0f, -4.0f } );
-			feed.prop( entity, fizzler, "moveparent", demos::prop_int, parent );
-			feed.prop( entity, fizzler, "m_iParentAttachment", demos::prop_int, attachment );
+			feed.prop( entity, fizzler, "moveparent", sdk::DPT_Int, parent );
+			feed.prop( entity, fizzler, "m_iParentAttachment", sdk::DPT_Int, attachment );
 		}
 
 		// the three children off and on again, so each has a change at tick.
@@ -260,12 +259,12 @@ namespace p2sr::tests {
 			const char* fizzler = "CTriggerPortalCleanser";
 
 			for( const std::int32_t entity : { 9, 10, 11 } )
-				feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 0 );
+				feed.prop( entity, fizzler, "m_bDisabled", sdk::DPT_Int, 0 );
 
 			feed.packet( tick - 5 );
 
 			for( const std::int32_t entity : { 9, 10, 11 } )
-				feed.prop( entity, fizzler, "m_bDisabled", demos::prop_int, 1 );
+				feed.prop( entity, fizzler, "m_bDisabled", sdk::DPT_Int, 1 );
 
 			feed.packet( tick );
 		}
@@ -299,10 +298,10 @@ namespace p2sr::tests {
 			add_child_gate( feed, 11, "on_arm", 98, 1 );
 			feed.origin( 98, mover, { 576.0f, 640.0f, 384.0f } );
 			feed.origin( 98, mover, { 0.0f, 90.0f, 0.0f }, "m_angRotation" );
-			feed.prop( 98, mover, "moveparent", demos::prop_int, demos::no_handle );
+			feed.prop( 98, mover, "moveparent", sdk::DPT_Int, demos::no_handle );
 			feed.origin( 99, mover, { 0.0f, 10.0f, 0.0f } );
 			feed.origin( 99, mover, { 0.0f, 90.0f, 0.0f }, "m_angRotation" );
-			feed.prop( 99, mover, "moveparent", demos::prop_int, 98 );
+			feed.prop( 99, mover, "moveparent", sdk::DPT_Int, 98 );
 			feed.packet( 100 );
 
 			// they change, the first parent moves down, and they change again.

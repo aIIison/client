@@ -174,7 +174,7 @@ namespace p2sr {
 		std::size_t release_buttons( );
 
 		// a console command of a feature, gone with the bridge's own at the game's shutdown. completion gives the lines
-		// both consoles offer after its name (CompletionLines); flags are cvar_flag_*. game thread, from the first
+		// both consoles offer after its name (CompletionLines); flags are FCVAR_*. game thread, from the first
 		// frame event on; false before that or when the console is out of reach.
 		bool add_command( const char* name, const char* help, ConsoleCommandRegistry::callback_fn_t callback,
 		                  ConsoleCommandRegistry::completion_fn_t completion = nullptr, int flags = 0 );
@@ -189,11 +189,11 @@ namespace p2sr {
 
 		// an engine console variable to read; null when the console or the
 		// variable isn't there. game thread, from the first frame event on.
-		const ConVar* find_variable( const char* name ) const;
+		const sdk::ConVar* find_variable( const char* name ) const;
 
 		// one listener for every console variable set on the game thread from now on (the run badge's rules), through
 		// the console's global change callback; null stops. game thread, from the first frame event on.
-		using variable_fn_t = void ( * )( void* context, const ConVar* variable );
+		using variable_fn_t = void ( * )( void* context, const sdk::ConVar* variable );
 		void set_variable_listener( variable_fn_t listener, void* context );
 
 		// the p2sr_debug_* commands: what they ask before they act, and what they left on.
@@ -857,15 +857,15 @@ namespace p2sr {
 		sdk::IMaterialSystem*  m_material_system{ };
 		sdk::CGlobalVars*      m_server_globals{ };
 		sdk::CGlobalVarsBase** m_client_globals{ };
-		ConVar*                m_bonus_challenge{ };
-		ConVar*                m_cheats{ };   // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		ConVar*   m_player_avoidance{ };      // portal_use_player_avoidance: on, the robots pass through each other
-		ConVar*   m_cheats_flagged{ };        // sv_cheats_flagged: the session's cheat mark follows it
-		bool      m_starts_single_player{ };  // the front end's start of a map was found
-		bool      m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
-		MenuStart m_challenge_start;          // a chamber that starts once the game is at its menu
-		ConVar*   m_forward_speed{ };
-		ConVar*   m_side_speed{ };
+		sdk::ConVar*           m_bonus_challenge{ };
+		sdk::ConVar*           m_cheats{ };      // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		sdk::ConVar* m_player_avoidance{ };      // portal_use_player_avoidance: on, the robots pass through each other
+		sdk::ConVar* m_cheats_flagged{ };        // sv_cheats_flagged: the session's cheat mark follows it
+		bool         m_starts_single_player{ };  // the front end's start of a map was found
+		bool         m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
+		MenuStart    m_challenge_start;          // a chamber that starts once the game is at its menu
+		sdk::ConVar* m_forward_speed{ };
+		sdk::ConVar* m_side_speed{ };
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
@@ -932,8 +932,8 @@ namespace p2sr {
 
 		// paint_at's texels: the engine grows it, and it is kept so a query
 		// allocates only when an area has more texels than any before.
-		mutable CUtlVector< std::uint8_t > m_paint_colors{ };
-		player_flags_t                     m_flags_touched{ };
+		mutable sdk::CUtlVector< std::uint8_t > m_paint_colors{ };
+		player_flags_t                          m_flags_touched{ };
 		std::uint32_t    m_buttons_seen[ 2 ]{ };     // every command's buttons since the last snapshot, per player
 		command_source_t m_command_sources[ 2 ]{ };  // set_command_source's, per player
 		char             m_demo_name[ 260 ]{ };
@@ -955,22 +955,22 @@ namespace p2sr {
 		std::int32_t                          m_scoreboard_centiseconds{ -1 };
 
 		// coop level timing (coop_bridge.cpp).
-		CoopLevelTracker m_coop_level;
-		CommandWrap      m_transition_video;    // playvideo_end_level_transition
-		CommandWrap      m_transition_fadeout;  // stop_transition_videos_fadeout
-		CommandWrap      m_intro_video;         // playvideo_exitcommand_nointerrupt
-		const ConVar*    m_primary_fullscreen{ };
-		ConVar*          m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
-		bool             m_change_callback{ };  // ConVarChanged is installed
+		CoopLevelTracker   m_coop_level;
+		CommandWrap        m_transition_video;    // playvideo_end_level_transition
+		CommandWrap        m_transition_fadeout;  // stop_transition_videos_fadeout
+		CommandWrap        m_intro_video;         // playvideo_exitcommand_nointerrupt
+		const sdk::ConVar* m_primary_fullscreen{ };
+		sdk::ConVar*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
+		bool               m_change_callback{ };  // ConVarChanged is installed
 
 		GameConfig                 m_game_config;
 		std::vector< const char* > m_kept_variables;
 
 		// name2, the second splitscreen player's name, and what it had before name_second_player renamed it.
-		ConVar*     m_second_name{ };
-		std::string m_second_name_saved;
-		int         m_second_name_flags{ };
-		bool        m_second_named{ };
+		sdk::ConVar* m_second_name{ };
+		std::string  m_second_name_saved;
+		int          m_second_name_flags{ };
+		bool         m_second_named{ };
 	};
 
 }

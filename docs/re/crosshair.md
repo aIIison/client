@@ -86,7 +86,7 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
   the dots' colour and alpha. It draws the four dots and nothing else: returning at once leaves
   the brackets as they are.
 - **Signatures** (`CHUDQuickInfo::DrawDots`, a name of ours, in the same file):
-  - Windows `55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99 2B C2 8B F0 D1 FE E8 ? ? ? ? 8B 0D ? ? ? ? F3 0F 10 45 0C`.
+  - Windows `55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99`.
     The detour moves `push ebp; mov ebp, esp; sub esp, 8` (6 bytes).
   - Linux `55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8`.
     The detour moves `push ebp; push edi; push esi; push ebx; sub esp, 1Ch` (7 bytes).
@@ -151,7 +151,7 @@ own robot's answer (#1412). Outside split screen there is one answer, as before.
      2 (in eye), or it observes nobody, or itself;
   7. `CHudElement::ShouldDraw` (the HUD's hide bits: dead, cutscenes, the `HIDEHUD` inputs);
   8. the engine isn't drawing the loading picture (engine client virtual `+0x6c`).
-- **Signature (Windows):** `57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? ? 8B 10 8B C8 8B 42 70 FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8`,
+- **Signature (Windows):** `57 8B F9 83 BF ? ? ? ? 00 74 ? 83`,
   from the start, unique in the module (checked on the file); the bridge also requires exactly one
   vtable slot, which it replaces with a call-through that keeps the answer.
 - **Linux** (#968): `portal2/bin/linux32/client.so`, SHA-256

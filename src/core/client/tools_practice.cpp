@@ -90,7 +90,7 @@ namespace p2sr {
 		if( !m_client->game( ).m_engine.server_entity_field( first_player, "m_MoveType", move_type ) )
 			return false;
 
-		on = move_type == sdk::move_type_noclip;
+		on = move_type == sdk::MOVETYPE_NOCLIP;
 		return true;
 	}
 

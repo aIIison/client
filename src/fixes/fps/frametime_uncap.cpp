@@ -20,7 +20,7 @@ namespace p2sr {
 		remove( );
 
 		// where does the load read its floor from?
-		const found_signature_t clamp = frametime_clamp.find( );
+		const found_signature_t clamp = sdk::frametime_clamp.find( );
 		const marked_code_t&    load  = clamp.mark( 1 );
 		const Address           floor = clamp.mark( 2 ).lead( );
 

@@ -7,16 +7,6 @@
 #include <cstring>
 
 namespace p2sr {
-	ConCommandBase::ConCommandBase( const char* command_name, const char* command_help, int command_flags )
-	    : m_pszName{ command_name }, m_pszHelpString{ command_help }, m_nFlags{ command_flags } {
-	}
-
-	ConCommand::ConCommand( const char* command_name, const char* command_help, FnCommandCallback_t command_callback,
-	                        int command_flags )
-	    : ConCommandBase{ command_name, command_help, command_flags }, m_fnCommandCallback{ command_callback },
-	      m_callback_flags{ new_callback } {
-	}
-
 	// -- completion --
 
 	CompletionLines::CompletionLines( const char* line, lines_t lines ) : m_lines{ lines } {
@@ -35,7 +25,7 @@ namespace p2sr {
 	}
 
 	void CompletionLines::offer( const std::string& word ) {
-		if( word.empty( ) || m_count >= ConCommand::completion_max_items )
+		if( word.empty( ) || m_count >= sdk::COMMAND_COMPLETION_MAXITEMS )
 			return;
 
 		// does it start with what is typed?
@@ -44,7 +34,7 @@ namespace p2sr {
 
 		// a line cut short would name something else.
 		const std::string line = m_command + " " + word;
-		if( line.size( ) >= ConCommand::completion_item_length )
+		if( line.size( ) >= sdk::COMMAND_COMPLETION_ITEM_LENGTH )
 			return;
 
 		copy_text( m_lines[ m_count++ ], line );
@@ -95,7 +85,7 @@ namespace p2sr {
 			return false;
 
 		m_cvar        = cvar;
-		m_command_vmt = static_cast< ConCommandBase* >( reference )->m_vmt;
+		m_command_vmt = static_cast< sdk::ConCommandBase* >( reference )->m_vmt;
 		return m_command_vmt != nullptr;
 	}
 
@@ -104,12 +94,12 @@ namespace p2sr {
 		if( !m_cvar || !m_command_vmt || !callback )
 			return false;
 
-		auto command   = std::make_unique< ConCommand >( name, help, callback, flags );
+		auto command   = std::make_unique< sdk::ConCommand >( name, help, callback, flags );
 		command->m_vmt = m_command_vmt;
 
 		if( completion ) {
-			command->m_fnCompletionCallback = completion;
-			command->m_callback_flags |= ConCommand::has_completion;
+			command->m_fnCompletionCallback   = completion;
+			command->m_bHasCompletionCallback = true;
 		}
 
 		// the engine keeps the pointer, so the command lives in the list until it is unregistered.
@@ -147,7 +137,7 @@ namespace p2sr {
 			return false;
 
 		for( auto it = m_commands.begin( ); it != m_commands.end( ); ++it ) {
-			ConCommand* const command = it->get( );
+			sdk::ConCommand* const command = it->get( );
 			if( std::strcmp( command->m_pszName, name ) != 0 )
 				continue;
 
@@ -167,7 +157,7 @@ namespace p2sr {
 			return false;
 
 		// commands and variables both start with a ConCommandBase.
-		auto* command = static_cast< ConCommandBase* >( m_cvar->FindCommandBase( name ) );
+		auto* command = static_cast< sdk::ConCommandBase* >( m_cvar->FindCommandBase( name ) );
 		if( !command )
 			return false;
 
@@ -209,8 +199,8 @@ namespace p2sr {
 		m_cvar        = nullptr;
 	}
 
-	bool callback_is_code( const ConCommand& command ) noexcept {
-		if( ( command.m_callback_flags & ConCommand::callback_interface ) || !command.m_fnCommandCallback )
+	bool callback_is_code( const sdk::ConCommand& command ) noexcept {
+		if( command.m_bUsingCommandCallbackInterface || !command.m_fnCommandCallback )
 			return false;
 
 		os::region_t region{ };
@@ -219,9 +209,9 @@ namespace p2sr {
 		return os::query( code, region ) && os::executable( region.m_protection );
 	}
 
-	ConCommand* code_command( sdk::ICvar* cvar, const char* name ) noexcept {
-		auto* command = cvar && name ? static_cast< ConCommand* >( cvar->FindCommandBase( name ) ) : nullptr;
-		if( !command || !( command->m_callback_flags & ConCommand::new_callback ) )
+	sdk::ConCommand* code_command( sdk::ICvar* cvar, const char* name ) noexcept {
+		auto* command = cvar && name ? static_cast< sdk::ConCommand* >( cvar->FindCommandBase( name ) ) : nullptr;
+		if( !command || !command->m_bUsingNewCommandCallback )
 			return nullptr;
 
 		return callback_is_code( *command ) ? command : nullptr;
@@ -230,7 +220,7 @@ namespace p2sr {
 	bool CommandWrap::install( sdk::ICvar* cvar, const char* name, callback_fn_t callback ) noexcept {
 		remove( );
 
-		ConCommand* const command = callback ? code_command( cvar, name ) : nullptr;
+		sdk::ConCommand* const command = callback ? code_command( cvar, name ) : nullptr;
 		if( !command )
 			return false;
 

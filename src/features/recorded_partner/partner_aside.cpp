@@ -63,7 +63,7 @@ namespace p2sr::recorded_partner {
 			const demos::demo_usercmd_t* before = demos::usercmd_at( demo.m_commands, tick - 1 );
 
 			return now && ( now->m_command.m_buttons & ~( before ? before->m_command.m_buttons : 0u ) &
-			                ( button_attack | button_attack2 ) ) != 0;
+			                ( sdk::IN_ATTACK | sdk::IN_ATTACK2 ) ) != 0;
 		}
 
 		// what the partner walks on beside its path at a tick, the first of world.m_aside.

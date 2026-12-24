@@ -67,7 +67,7 @@ namespace p2sr::tests {
 		player_command_t played_use( std::int16_t used, std::int16_t through, bool ours, bool swap ) {
 			// the run: a use at its 650, its portal 124, and its cube 32 carried.
 			replay_demo_t demo = walking_run( );
-			demo.m_commands[ 50 ].m_command.m_buttons |= button_use;
+			demo.m_commands[ 50 ].m_command.m_buttons |= sdk::IN_USE;
 			demo.m_commands[ 50 ].m_command.m_used         = used;
 			demo.m_commands[ 50 ].m_command.m_used_through = through;
 
@@ -99,7 +99,7 @@ namespace p2sr::tests {
 
 		// does the command press use on this entity, through this portal?
 		bool uses_entity( const player_command_t& command, std::int32_t used, std::int32_t through ) {
-			return ( command.m_buttons & button_use ) != 0 && command.m_used == used &&
+			return ( command.m_buttons & sdk::IN_USE ) != 0 && command.m_used == used &&
 			       command.m_used_through == through;
 		}
 

@@ -151,10 +151,10 @@ namespace p2sr {
 	                                    sdk::CBaseHandle handle ) {
 		// the common case, with no request and prevent off, costs one load for each.
 		EntitySerials* self   = m_instance;
-		const auto     slot   = static_cast< std::int32_t >( handle.m_Index & sdk::entity_handle_slot_mask );
+		const auto     slot   = static_cast< std::int32_t >( handle.m_Index & sdk::ENT_ENTRY_MASK );
 		const bool     wanted = self && ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) );
 
-		if( wanted && slot < sdk::entity_slot_count )
+		if( wanted && slot < sdk::NUM_ENT_ENTRIES )
 			self->removing( *list, slot );
 
 		m_OnRemoveEntity.original( list, entity, handle );
@@ -165,7 +165,7 @@ namespace p2sr {
 		std::int32_t serial{ };
 
 		// both numbers, and nothing else.
-		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), sdk::entity_slot_count - 1, slot ) ||
+		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), sdk::NUM_ENT_ENTRIES - 1, slot ) ||
 		    !parse_bounded( command.Arg( 2 ), entity_serial_mask, serial ) ) {
 			console_print( "[p2sr] usage: p2sr_slot_serial <slot 0-8191> <serial 0-32767>\n" );
 			return;

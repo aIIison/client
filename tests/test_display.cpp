@@ -269,7 +269,7 @@ namespace p2sr::tests {
 		// NOPs exactly the two je at width and height.
 		bool viewport_commit_matches( const std::uint8_t* code, std::size_t size, std::size_t width,
 		                              std::size_t height ) {
-			const marked_signature_t signature = parse_marks( viewport_commit_skip.text( ) );
+			const marked_signature_t signature = parse_marks( sdk::viewport_commit_skip.text( ) );
 			const Address match = pattern::find( Address( code ), size, pattern::parse( signature.m_bytes ) );
 			if( !match || match.as< const std::uint8_t* >( ) != code )
 				return false;

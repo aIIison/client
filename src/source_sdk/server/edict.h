@@ -31,8 +31,8 @@ namespace p2sr::sdk {
 
 	// m_fStateFlags bits (edict.h): the edict is free, or it belongs to a whole server entity and not only a
 	// networkable.
-	inline constexpr std::uint32_t edict_free_flag{ 1u << 1 };
-	inline constexpr std::uint32_t edict_full_flag{ 1u << 2 };
+	inline constexpr std::uint32_t FL_EDICT_FREE{ 1u << 1 };
+	inline constexpr std::uint32_t FL_EDICT_FULL{ 1u << 2 };
 
 	// the entity in one edict: null for an index out of range, a free edict or one without an entity. only
 	// while the server runs.
@@ -41,7 +41,7 @@ namespace p2sr::sdk {
 			return nullptr;
 
 		const edict_t& edict = globals.pEdicts[ index ];
-		if( edict.m_fStateFlags & edict_free_flag || !edict.m_pUnk )
+		if( edict.m_fStateFlags & FL_EDICT_FREE || !edict.m_pUnk )
 			return nullptr;
 
 		CBaseEntity* const entity = edict.m_pUnk->GetBaseEntity( );

@@ -66,28 +66,25 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( IMatRenderContext ) == 1, "nothing may stand before a Virtual" );
 
+	// what a video config's flags say.
+	inline constexpr std::uint32_t MATSYS_VIDCFG_FLAGS_WINDOWED{ 1u << 0 };
+	inline constexpr std::uint32_t MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER{ 1u << 17 };
+
 	// the material system's current video config: only the video mode's size and the flags are read. the
 	// engine's mat_setvideomode sets the windowed and no-border flags, and OverrideConfig copies the whole
 	// config into the material system's own (docs/re/engine_events.md).
 	class MaterialSystem_Config_t final {
 	public:
-		static constexpr std::size_t width_offset{ 0x0 };
-		static constexpr std::size_t height_offset{ 0x4 };
-		static constexpr std::size_t flags_offset{ 0x34 };
-
-		static constexpr std::uint32_t flag_windowed{ 1u << 0 };
-		static constexpr std::uint32_t flag_no_window_border{ 1u << 17 };
-
 		int Width( ) const noexcept {
-			return read< int >( width_offset );
+			return read< int >( 0x0 );
 		}
 
 		int Height( ) const noexcept {
-			return read< int >( height_offset );
+			return read< int >( 0x4 );
 		}
 
 		std::uint32_t Flags( ) const noexcept {
-			return read< std::uint32_t >( flags_offset );
+			return read< std::uint32_t >( 0x34 );
 		}
 
 	private:
@@ -103,13 +100,16 @@ namespace p2sr::sdk {
 	// a material's place in the material system's list.
 	using MaterialHandle_t = std::uint16_t;
 
+	// what CreateRenderContext makes.
+	enum MaterialContextType_t : int {
+		MATERIAL_HARDWARE_CONTEXT = 0,
+		MATERIAL_QUEUED_CONTEXT   = 1,
+	};
+
 	// VMaterialSystem080: the game's materials and textures, its render contexts and the video config.
 	class IMaterialSystem : public Interface {
 	public:
 		static constexpr const char* version{ "VMaterialSystem080" };
-
-		// MaterialContextType_t's MATERIAL_QUEUED_CONTEXT, for CreateRenderContext.
-		static constexpr int queued_context_type{ 1 };
 
 		union {
 			// what EndFrame calls once a frame, with 0: it applies a changed config. the name is ours.

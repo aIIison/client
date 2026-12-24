@@ -15,11 +15,11 @@ namespace p2sr::recorded_partner {
 	namespace {
 		// its portal buttons exchanged.
 		std::uint32_t swapped_shots( std::uint32_t buttons ) noexcept {
-			const std::uint32_t shots = buttons & ( button_attack | button_attack2 );
+			const std::uint32_t shots = buttons & ( sdk::IN_ATTACK | sdk::IN_ATTACK2 );
 
-			return ( buttons & ~( button_attack | button_attack2 ) ) |
-			       ( ( shots & button_attack ) ? button_attack2 : 0u ) |
-			       ( ( shots & button_attack2 ) ? button_attack : 0u );
+			return ( buttons & ~( sdk::IN_ATTACK | sdk::IN_ATTACK2 ) ) |
+			       ( ( shots & sdk::IN_ATTACK ) ? sdk::IN_ATTACK2 : 0u ) |
+			       ( ( shots & sdk::IN_ATTACK2 ) ? sdk::IN_ATTACK : 0u );
 		}
 	}
 
@@ -675,7 +675,7 @@ namespace p2sr::recorded_partner {
 		if( m_fell != body_reason_t::none ) {
 			command           = { };
 			command.m_angles  = m_idle_now;
-			command.m_buttons = button_duck;
+			command.m_buttons = sdk::IN_DUCK;
 			return true;
 		}
 
@@ -738,7 +738,7 @@ namespace p2sr::recorded_partner {
 
 		command           = { };
 		command.m_angles  = idle_view( there->m_command.m_angles );
-		command.m_buttons = there->m_command.m_buttons & button_duck;
+		command.m_buttons = there->m_command.m_buttons & sdk::IN_DUCK;
 		m_command_tick    = std::max( m_command_tick, track_tick );
 
 		return true;

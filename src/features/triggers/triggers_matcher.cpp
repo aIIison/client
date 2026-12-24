@@ -388,7 +388,7 @@ namespace p2sr::triggers {
 				continue;
 
 			// a jump: the jump button goes down while standing on the ground.
-			const bool held       = ( seen.m_buttons & button_jump ) != 0;
+			const bool held       = ( seen.m_buttons & sdk::IN_JUMP ) != 0;
 			const bool jumped     = held && !m_jump_held[ player ] && seen.m_grounded;
 			m_jump_held[ player ] = held;
 

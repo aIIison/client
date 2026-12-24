@@ -452,7 +452,7 @@ namespace p2sr::recorded_partner {
 				if( sent[ press ].m_command.m_number <= ( to - 1 )->m_acknowledged )
 					continue;
 
-				if( !down( sent[ press ], button_jump ) || down( sent[ press - 1 ], button_jump ) )
+				if( !down( sent[ press ], sdk::IN_JUMP ) || down( sent[ press - 1 ], sdk::IN_JUMP ) )
 					continue;
 
 				return sent[ press ].m_command.m_number > to->m_acknowledged ? sent.size( ) : press;
@@ -531,14 +531,14 @@ namespace p2sr::recorded_partner {
 				const std::int32_t from    = std::max( std::min( pressed, made - 1 ), jumped + 1 );
 				std::size_t        at      = command_on( demo.m_commands, made );
 
-				demo.m_commands[ at ].m_command.m_buttons |= button_jump;
+				demo.m_commands[ at ].m_command.m_buttons |= sdk::IN_JUMP;
 
 				for( std::size_t held = at + 1;
 				     held < demo.m_commands.size( ) && demo.m_commands[ held ].m_tick <= pressed; ++held )
-					demo.m_commands[ held ].m_command.m_buttons |= button_jump;
+					demo.m_commands[ held ].m_command.m_buttons |= sdk::IN_JUMP;
 
 				while( at-- > 0 && demo.m_commands[ at ].m_tick >= from )
-					demo.m_commands[ at ].m_command.m_buttons &= ~static_cast< std::uint32_t >( button_jump );
+					demo.m_commands[ at ].m_command.m_buttons &= ~static_cast< std::uint32_t >( sdk::IN_JUMP );
 
 				jumped = made;
 			}
@@ -584,11 +584,11 @@ namespace p2sr::recorded_partner {
 		time_jumps( demo, sent, partner );
 
 		// a shot's view goes over that of a use on the same tick.
-		for( const std::uint32_t key : { button_use, button_attack, button_attack2 } ) {
+		for( const std::uint32_t key : { sdk::IN_USE, sdk::IN_ATTACK, sdk::IN_ATTACK2 } ) {
 			std::vector< press_t > presses = presses_of( demo, sent, key );
 
-			if( key != button_use ) {
-				by_portals( demo, sent, key == button_attack ? 1 : 2, presses );
+			if( key != sdk::IN_USE ) {
+				by_portals( demo, sent, key == sdk::IN_ATTACK ? 1 : 2, presses );
 				play( commands, sent, key, presses );
 				continue;
 			}
