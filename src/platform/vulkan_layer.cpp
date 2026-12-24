@@ -276,7 +276,7 @@ namespace p2sr {
 		return slot && g_lookup.install( slot, reinterpret_cast< void* >( &FindFunction ) );
 	}
 
-	void* P2SR_STDCALL VulkanLayer::FindFunction( void* module, const char* name ) {
+	void* __stdcall VulkanLayer::FindFunction( void* module, const char* name ) {
 		// the lookup itself goes through the client's own import: under Control Flow Guard a
 		// call through a pointer to kernel32's GetProcAddress ends the process.
 		void* const found = os::module_export( reinterpret_cast< std::uintptr_t >( module ), name );
@@ -304,7 +304,7 @@ namespace p2sr {
 		return VK_SUCCESS;
 	}
 
-	PFN_vkVoidFunction P2SR_STDCALL VulkanLayer::GetInstanceProcAddr( VkInstance instance, const char* name ) {
+	PFN_vkVoidFunction __stdcall VulkanLayer::GetInstanceProcAddr( VkInstance instance, const char* name ) {
 		if( !name )
 			return nullptr;
 
@@ -329,7 +329,7 @@ namespace p2sr {
 		return !instance && loader ? loader( nullptr, name ) : nullptr;
 	}
 
-	PFN_vkVoidFunction P2SR_STDCALL VulkanLayer::GetDeviceProcAddr( VkDevice device, const char* name ) {
+	PFN_vkVoidFunction __stdcall VulkanLayer::GetDeviceProcAddr( VkDevice device, const char* name ) {
 		const layer_device_t* own = find_slot( g_devices, device );
 		if( !own || !name )
 			return nullptr;
@@ -352,8 +352,8 @@ namespace p2sr {
 		return own->m_next( device, name );
 	}
 
-	VkResult P2SR_STDCALL VulkanLayer::CreateInstance( const void* create_info, const void* allocator,
-	                                                   VkInstance* instance ) {
+	VkResult __stdcall VulkanLayer::CreateInstance( const void* create_info, const void* allocator,
+	                                                VkInstance* instance ) {
 		const void* const chain = create_info ? static_cast< const VkBaseInStructure* >( create_info )->pNext : nullptr;
 		constexpr auto    type  = VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO;
 		auto* const       info  = find_link< VkLayerInstanceCreateInfo >( chain, type );
@@ -396,7 +396,7 @@ namespace p2sr {
 		return VK_SUCCESS;
 	}
 
-	void P2SR_STDCALL VulkanLayer::DestroyInstance( VkInstance instance, const void* allocator ) {
+	void __stdcall VulkanLayer::DestroyInstance( VkInstance instance, const void* allocator ) {
 		layer_instance_t* own = find_slot( g_instances, instance );
 		if( !own )
 			return;
@@ -411,8 +411,8 @@ namespace p2sr {
 			destroy( instance, allocator );
 	}
 
-	VkResult P2SR_STDCALL VulkanLayer::CreateDevice( VkPhysicalDevice physical, const VkDeviceCreateInfo* create_info,
-	                                                 const void* allocator, VkDevice* device ) {
+	VkResult __stdcall VulkanLayer::CreateDevice( VkPhysicalDevice physical, const VkDeviceCreateInfo* create_info,
+	                                              const void* allocator, VkDevice* device ) {
 		if( !create_info )
 			return VK_ERROR_INITIALIZATION_FAILED;
 
@@ -481,7 +481,7 @@ namespace p2sr {
 		return VK_SUCCESS;
 	}
 
-	void P2SR_STDCALL VulkanLayer::DestroyDevice( VkDevice device, const void* allocator ) {
+	void __stdcall VulkanLayer::DestroyDevice( VkDevice device, const void* allocator ) {
 		layer_device_t* own = find_slot( g_devices, device );
 		if( !own )
 			return;
@@ -508,8 +508,8 @@ namespace p2sr {
 			destroy( device, allocator );
 	}
 
-	VkResult P2SR_STDCALL VulkanLayer::CreateSwapchainKHR( VkDevice device, const void* create_info,
-	                                                       const void* allocator, VkSwapchainKHR* swapchain ) {
+	VkResult __stdcall VulkanLayer::CreateSwapchainKHR( VkDevice device, const void* create_info,
+	                                                    const void* allocator, VkSwapchainKHR* swapchain ) {
 		layer_device_t* own = find_slot( g_devices, device );
 		if( !own || !own->m_create_swapchain )
 			return VK_ERROR_INITIALIZATION_FAILED;
@@ -548,8 +548,8 @@ namespace p2sr {
 		return result;
 	}
 
-	void P2SR_STDCALL VulkanLayer::DestroySwapchainKHR( VkDevice device, VkSwapchainKHR swapchain,
-	                                                    const void* allocator ) {
+	void __stdcall VulkanLayer::DestroySwapchainKHR( VkDevice device, VkSwapchainKHR swapchain,
+	                                                 const void* allocator ) {
 		layer_device_t* own = find_slot( g_devices, device );
 		if( !own || !own->m_destroy_swapchain )
 			return;
@@ -562,7 +562,7 @@ namespace p2sr {
 		own->m_destroy_swapchain( device, swapchain, allocator );
 	}
 
-	VkResult P2SR_STDCALL VulkanLayer::QueuePresentKHR( VkQueue queue, const VkPresentInfoKHR* present ) {
+	VkResult __stdcall VulkanLayer::QueuePresentKHR( VkQueue queue, const VkPresentInfoKHR* present ) {
 		layer_device_t* own = find_slot( g_devices, queue );
 		if( !own || !own->m_present )
 			return VK_ERROR_INITIALIZATION_FAILED;
@@ -595,8 +595,8 @@ namespace p2sr {
 		return result;
 	}
 
-	VkResult P2SR_STDCALL VulkanLayer::WaitForPresentKHR( VkDevice device, VkSwapchainKHR swapchain,
-	                                                      std::uint64_t present_id, std::uint64_t timeout ) {
+	VkResult __stdcall VulkanLayer::WaitForPresentKHR( VkDevice device, VkSwapchainKHR swapchain,
+	                                                   std::uint64_t present_id, std::uint64_t timeout ) {
 		layer_device_t* own = find_slot( g_devices, device );
 		if( !own || !own->m_wait_for_present )
 			return VK_ERROR_INITIALIZATION_FAILED;

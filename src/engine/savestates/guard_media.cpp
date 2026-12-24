@@ -113,8 +113,8 @@ namespace p2sr::savestates::guards {
 		namespace {
 
 			// Bink's exports, __stdcall on Windows: HBINK BinkOpen( name, flags ), void BinkClose( HBINK ).
-			using open_fn_t  = void*(P2SR_STDCALL*)( const char* name, std::uint32_t flags );
-			using close_fn_t = void( P2SR_STDCALL* )( void* video );
+			using open_fn_t  = void*(__stdcall*)( const char* name, std::uint32_t flags );
+			using close_fn_t = void( __stdcall* )( void* video );
 
 			constexpr const char* open_export{ os::linux_build ? "BinkOpen" : "_BinkOpen@8" };
 			constexpr const char* close_export{ os::linux_build ? "BinkClose" : "_BinkClose@4" };
@@ -128,7 +128,7 @@ namespace p2sr::savestates::guards {
 				reinterpret_cast< close_fn_t >( g_close.trampoline( ) )( video );
 			}
 
-			void* P2SR_STDCALL open( const char* name, std::uint32_t flags ) {
+			void* __stdcall open( const char* name, std::uint32_t flags ) {
 				void* video = reinterpret_cast< open_fn_t >( g_open.trampoline( ) )( name, flags );
 				if( video )
 					g_videos->created( video );
@@ -136,7 +136,7 @@ namespace p2sr::savestates::guards {
 				return video;
 			}
 
-			void P2SR_STDCALL closing( void* video ) {
+			void __stdcall closing( void* video ) {
 				if( video && g_videos->destroyed( video ) )
 					close( video );
 			}

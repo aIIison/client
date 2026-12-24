@@ -101,7 +101,8 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   `D3D9DeviceEx` vtable: at `0x34c1ec` + `0xbc` of `libdxvk_d3d9.so` it holds `0x469d0`, which
   compares its six-value argument with the viewport the device keeps and stores it when it
   differs, or hands it to a state block that records (read in IDA). The calling convention is
-  cdecl with `this` first, as for every D3D9 method there; `P2SR_STDCALL` covers both.
+  cdecl with `this` first, as for every D3D9 method there. `__stdcall` is nothing in the Linux
+  build, so one declaration fits both systems.
 - **Matches:** n/a.
 - **How found:** the commit function above.
 - **Evidence:** `procedure_assembly` `ev_bb52269d7cfb`.

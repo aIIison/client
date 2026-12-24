@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the rules of docs/style.md, "Readable code", that a machine can judge; scripts/format.ps1 -Check runs it.
+"""Checks the rules of docs/style.md that a machine can judge; scripts/format.ps1 -Check runs it.
 
     python scripts/check_style.py [file ...]     checks these files, or the whole repository
     python scripts/check_style.py --self-test    checks this script
@@ -46,6 +46,10 @@ BOOL_QUERY = re.compile(r'\bbool\s+(?:\w+::)*((?:is|has)_\w+)\s*\(')
 # a rank in quotes ("#12") isn't one.
 ISSUE_NUMBER = re.compile(r'(?<![\w&#"])#\d{2,}\b')
 LAMBDA = re.compile(r'(?<![\w\])])\[[^\[\]]*\]\s*(?:\([^{};]*\)[^{};()]*)?\{')
+FORCED_INLINE = re.compile(r'__forceinline|always_inline')
+CONSTEXPR = re.compile(r'\b((?:(?:static|inline)\s+)*)constexpr\b((?:\s+(?:static|inline)\b)*)(?!\s*\()')
+# the code before a brace that only opens a namespace, or extern "C".
+NAMESPACE = re.compile(r'(?:\bnamespace\b[\w\s:]*|\bextern\s+"")\s*$')
 FUNCTION = re.compile(
     r'^\t*(?!(?:namespace|struct|class|enum|union|if|for|while|switch|else|do|case|catch|return)\b)[^=;\[]*\)[^=;\[]*\{$')
 
@@ -91,6 +95,45 @@ def nested_conditions(code):
             if any(active):
                 yield match.start()
             active[-1] = True
+
+
+def names_function(code, start):
+    """Is what is declared here, from its type on, a function? Then its parameters come first, outside any < >."""
+    depth = 0
+    # ( * starts a pointer to a function, which is a variable.
+    for match in re.compile(r'\boperator\b|\(\s*\*|[<>({\[=;]').finditer(code, start):
+        sign = match[0]
+        if sign in '<>':
+            depth += 1 if sign == '<' else -1
+        elif depth == 0:
+            return sign in ('(', 'operator')
+    return False
+
+
+def at_namespace_scope(code, at):
+    """Is this place outside every class and function?"""
+    outer = []
+    for match in re.finditer(r'[{}]', code[:at]):
+        if match[0] == '{':
+            outer.append(bool(NAMESPACE.search(code, max(0, match.start() - 200), match.start())))
+        elif outer:
+            outer.pop()
+    return all(outer)
+
+
+def wrong_constants(code, header):
+    """Where a constexpr says inline too often, or a header's constant says it too little."""
+    for match in CONSTEXPR.finditer(code):
+        words = (match[1] + match[2]).split()
+        if names_function(code, match.end()):
+            if 'inline' in words:
+                yield match.start(), 'inline constexpr on a function: constexpr says inline already'
+            continue
+
+        if 'static' in words and 'inline' in words:
+            yield match.start(), 'static inline constexpr: a constant is static constexpr in a class, inline constexpr in a header'
+        elif header and 'inline' not in words and at_namespace_scope(code, match.start()):
+            yield match.start(), 'constexpr in a header: a constant there is inline constexpr'
 
 
 def long_comments(lines):
@@ -168,6 +211,12 @@ def check(text, name=''):
     for offset in nested_conditions(code):
         found.append((line_of(offset), '?: inside another ?: : use if and return, or name the inner result'))
 
+    for match in FORCED_INLINE.finditer(code):
+        found.append((line_of(match.start()), f'{match[0]}: nothing is force-inlined, write inline only where a header needs it'))
+
+    for offset, message in wrong_constants(code, name.endswith('.h')):
+        found.append((line_of(offset), message))
+
     for match in LAMBDA.finditer(code):
         body = code[match.end():matching_brace(code, match.end() - 1)]
         if body.count(';') > 1:
@@ -188,6 +237,11 @@ def self_test():
         'ConVar': 'con_var_t* value;\n',
         '?: inside': 'x = a ? b\n : f( c ? d : e );\n',
         'lambda': 'run( [ & ]( int a ) {\n\tstep( a );\n\tstep( a );\n} );\n',
+        '__forceinline': '__forceinline int f( );\n',
+        'always_inline': '__attribute__( ( always_inline ) ) int f( );\n',
+        'on a function': 'inline constexpr list_t< int( ) > f( int a ) {\n\treturn { a };\n}\n',
+        'static inline constexpr': 'struct a_t {\n\tstatic inline constexpr list_t< int( ) > b{ };\n};\n',
+        'constexpr in a header': 'namespace a::b {\n\tstruct c_t {\n\t};\n\tconstexpr list_t< int( ) > d{ };\n}\n',
     }
     right = (
         '// clang-format off\n// a table\n// b\n// c\n// d\n// clang-format on\n',
@@ -197,14 +251,17 @@ def self_test():
         '\tvoid f( ) {\n' + body * 100 + '\t}\n',
         'f( a ? b : c, d ? e : f );\nx = a ? b : c;\ny = a ? b : c;\n',
         'sort( list, [ ]( int a, int b ) {\n\treturn a < b;\n} );\n',
+        'namespace a {\n\tinline constexpr int b{ };\n\ttemplate < typename t >\n\tinline constexpr int c = 1;\n\tinline constexpr bool ( *d[] )( ){ e };\n}\n',
+        'constexpr int f( ) {\n\tconstexpr int a[]{ 1 };\n\treturn a[ 0 ];\n}\nstruct b_t {\n\tstatic constexpr int c = 1;\n};\n',
         'int list[ 2 ]{ 1, 2 };\ncase_t cases[]{ { a, []( ) { b( ); } }, { c, []( ) { d( ); } } };\nbool history{ };\n',
     )
 
     for expected, text in wrong.items():
-        found = check(text)
+        found = check(text, 'a.h')
         assert len(found) == 1 and expected in found[0][1], (expected, found)
     for text in right:
-        assert not check(text), (text, check(text))
+        assert not check(text, 'a.h'), (text, check(text, 'a.h'))
+    assert not check('constexpr int only_here{ };\n', 'a.cpp')
     assert check('int a;\n/* two\nlines */ con_var_t b;\n')[0][0] == 3
 
 
@@ -229,7 +286,7 @@ def main():
             count += 1
 
     if count:
-        print(f'{count} places break docs/style.md, "Readable code"')
+        print(f'{count} places break docs/style.md')
     return 1 if count else 0
 
 

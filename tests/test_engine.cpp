@@ -431,15 +431,15 @@ namespace p2sr::tests {
 			static inline sdk::ConCommandBase                 listdemo{ "listdemo", "", 0 };
 			static inline void*                               fake_vmt[ 1 ]{ };
 
-			static void P2SR_THISCALL_HOOK Register( void* P2SR_EDX, void* command ) {
+			static void __fastcall Register( void*, __edx, void* command ) {
 				registered.push_back( static_cast< sdk::ConCommandBase* >( command ) );
 			}
 
-			static void P2SR_THISCALL_HOOK Unregister( void* P2SR_EDX, void* command ) {
+			static void __fastcall Unregister( void*, __edx, void* command ) {
 				registered.erase( std::remove( registered.begin( ), registered.end( ), command ), registered.end( ) );
 			}
 
-			static void* P2SR_THISCALL_HOOK Find( void* P2SR_EDX, const char* name ) {
+			static void* __fastcall Find( void*, __edx, const char* name ) {
 				if( std::strcmp( name, "listdemo" ) == 0 )
 					return &listdemo;
 

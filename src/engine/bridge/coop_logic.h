@@ -151,7 +151,7 @@ namespace p2sr {
 
 	// an entity handle's entity index: its low 16 bits (docs/re/coop.md,
 	// "Client entities").
-	inline constexpr std::int32_t handle_index( std::uint32_t handle ) noexcept {
+	constexpr std::int32_t handle_index( std::uint32_t handle ) noexcept {
 		return static_cast< std::int32_t >( handle & 0xffffu );
 	}
 

@@ -96,9 +96,9 @@ namespace p2sr::savestates::allocator_hook {
 			return code[ -7 ] == x86::push_imm8 && code[ -6 ] == 1 && code[ -5 ] == x86::call_rel32;
 		}
 
-		// was the allocation asked for by a CRT, for a thread's data? then one
-		// return address on the stack lies right below the call's arguments.
-		P2SR_NOINLINE bool crt_thread_data( std::size_t size ) noexcept {
+		// was the allocation asked for by a CRT, for a thread's data? then one return address on the stack lies right
+		// below the call's arguments. never inlined, so that the search starts right below the callers' frames.
+		__noinline bool crt_thread_data( std::size_t size ) noexcept {
 			if( size != thread_data_size )
 				return false;
 

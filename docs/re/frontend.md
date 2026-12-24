@@ -497,7 +497,7 @@ files on this host.
   `0xc445e7`).
 - **The delayed call (Linux, #273):** `CBaseModPanel::delayed_activation` =
   `85 F6 75 1A 89 D8 E8 ? ? ? ?` at `0xc426f2` (1 match), the call at 6.
-  It goes to the body the detoured function jumps to. The takeover replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
+  It goes to the body the detoured function jumps to. The takeover replaces the call with a register thunk (`__register_thunk`, `CallSitePatch`) that
   takes the panel from `eax` and runs the same decision as the detour: the client's menu, or
   the original function, which with the delay at 0 jumps straight to the body. If the site isn't
   found, the detour comes out again and `pause_menu` is unavailable with

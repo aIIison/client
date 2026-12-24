@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "address.h"
 #include "opcodes.h"
 
@@ -17,8 +16,8 @@ namespace p2sr::x86 {
 
 	// a direct call or jump from instruction to target, with nops after it up to size bytes. empty when either
 	// address is null or size is too small.
-	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_branch( Address instruction, Address target, opcode_t opcode,
-	                                                              size_t size = branch_size ) {
+	inline std::vector< std::uint8_t > relative_branch( Address instruction, Address target, opcode_t opcode,
+	                                                    size_t size = branch_size ) {
 		if( !instruction || !target || size < branch_size )
 			return { };
 
@@ -39,13 +38,13 @@ namespace p2sr::x86 {
 		return bytes;
 	}
 
-	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_call( Address instruction, Address target,
-	                                                            size_t size = branch_size ) {
+	inline std::vector< std::uint8_t > relative_call( Address instruction, Address target,
+	                                                  size_t size = branch_size ) {
 		return relative_branch( instruction, target, call_rel32, size );
 	}
 
-	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_jump( Address instruction, Address target,
-	                                                            size_t size = branch_size ) {
+	inline std::vector< std::uint8_t > relative_jump( Address instruction, Address target,
+	                                                  size_t size = branch_size ) {
 		return relative_branch( instruction, target, jmp_rel32, size );
 	}
 

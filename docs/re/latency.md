@@ -198,7 +198,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   to `+0x20`); the current time is at `+0x10` on both. The fps_max check is `0x578d80`, a cdecl
   `bool (CEngine*, float accumulated, float* target)` (its pseudocode has the "fps_max is being
   limited to a minimum of 30" warning and the `1.0 / fps_max` target, as `0x101fa140` on Windows),
-  called at `0x578f2e` with every argument on the stack: `P2SR_THISCALL` on Linux.
+  called at `0x578f2e` with every argument on the stack.
 - **Signature (Linux):**
   `8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 E8 ? ? ? ?` (`lea eax, [ebp-1Ch]; sub
   esp, 4; push eax; sub esp, 4; movss [esp], xmm0; push ebx; call <check>`),

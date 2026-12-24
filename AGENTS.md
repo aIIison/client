@@ -89,7 +89,7 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.
   Open an issue labelled `contract` describing the change and wait for approval.
 - **Windows and Linux.** No `#ifdef _WIN32` outside `src/os/`. No MSVC-only constructs outside
-  `src/os/`. Calling conventions come from `os/abi.h`. Signatures are added for both OSes, or
+  `src/os/`. Calling conventions have MSVC's names on both (`os/abi.h`). Signatures are added for both OSes, or
   for one OS with a linked port issue labelled for the other.
 - **Performance.** Nothing on the per-frame path allocates, locks, touches disk or formats
   strings that aren't shown. Disabled features cost nothing. PRs labelled `performance` include

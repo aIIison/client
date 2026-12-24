@@ -7,13 +7,20 @@
 // a stand-in for one of the game's C++ objects, for tests of the declarations
 // in source_sdk/.
 namespace p2sr::tests {
+	// the same table, read back so that the compiler can't know which functions are in it. GCC could inline a known
+	// one, and as our call has no __edx, every argument after the object would land one parameter too early.
+	inline void** hidden_table( void** table ) {
+		void** volatile pointer = table;
+		return pointer;
+	}
+
 	// its first word points at its vtable, as the game's do. A slot a test uses holds a note stub, which records the
 	// slot and first argument and answers with that slot's result. Each stub names the arguments its slot takes: a
 	// thiscall callee pops its own, so a wrong count unbalances the stack.
 	struct fake_object_t {
 		static constexpr std::size_t slot_count{ 64 };
 
-		void** m_vtable{ m_table };
+		void** m_vtable{ hidden_table( m_table ) };
 		void*  m_table[ slot_count ]{ };
 		void*  m_results[ slot_count ]{ };
 		int    m_slot{ -1 };
@@ -38,22 +45,22 @@ namespace p2sr::tests {
 	}
 
 	template < std::size_t slot >
-	void* P2SR_THISCALL_HOOK note0( void* self P2SR_EDX ) {
+	void* __fastcall note0( void* self, __edx ) {
 		return note_call( self, slot, nullptr );
 	}
 
 	template < std::size_t slot >
-	void* P2SR_THISCALL_HOOK note1( void* self P2SR_EDX, void* first ) {
+	void* __fastcall note1( void* self, __edx, void* first ) {
 		return note_call( self, slot, first );
 	}
 
 	template < std::size_t slot >
-	void* P2SR_THISCALL_HOOK note2( void* self P2SR_EDX, void* first, void* ) {
+	void* __fastcall note2( void* self, __edx, void* first, void* ) {
 		return note_call( self, slot, first );
 	}
 
 	template < std::size_t slot >
-	void* P2SR_THISCALL_HOOK note3( void* self P2SR_EDX, void* first, void*, void* ) {
+	void* __fastcall note3( void* self, __edx, void* first, void*, void* ) {
 		return note_call( self, slot, first );
 	}
 

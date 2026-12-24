@@ -18,7 +18,7 @@ namespace p2sr::sdk {
 
 		// Linux only: where RunFrame calls that function's body itself, for a delayed activation, with the panel in
 		// eax. 1 is the call. the name is ours.
-		static inline constexpr Signature delayed_activation{
+		static constexpr Signature delayed_activation{
 		    client,
 		    nullptr,
 		    "85 F6 75 1A 89 D8 [1: E8 ? ? ? ?]",

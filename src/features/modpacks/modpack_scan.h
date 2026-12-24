@@ -73,7 +73,7 @@ namespace p2sr::modpacks {
 		return pack.m_enabled && !run_allowed( pack );
 	}
 
-	constexpr const char* run_warning = "Not approved for runs. Runs using this pack may be banned.";
+	inline constexpr const char* run_warning = "Not approved for runs. Runs using this pack may be banned.";
 
 	// what a scan asks for.
 	struct scan_job_t {

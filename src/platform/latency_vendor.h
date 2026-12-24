@@ -18,9 +18,9 @@ namespace p2sr {
 	const char* latency_path_name( latency_path_t path ) noexcept;
 
 	// the PCI vendor ids Vulkan reports.
-	constexpr std::uint32_t vendor_nvidia{ 0x10de };
-	constexpr std::uint32_t vendor_amd{ 0x1002 };
-	constexpr std::uint32_t vendor_intel{ 0x8086 };
+	inline constexpr std::uint32_t vendor_nvidia{ 0x10de };
+	inline constexpr std::uint32_t vendor_amd{ 0x1002 };
+	inline constexpr std::uint32_t vendor_intel{ 0x8086 };
 
 	// what the game's Vulkan device can do, read in the layer at vkCreateDevice.
 	struct latency_device_t {
@@ -46,7 +46,7 @@ namespace p2sr {
 	// the present id a Present carries (VkPresentIdKHR), strictly above the last one as Vulkan
 	// requires: a frame's own, a stride apart, or for a Present without a frame (a load's), and
 	// a frame whose id was passed already, the next free one.
-	constexpr std::uint64_t frame_id_stride{ 1024 };
+	inline constexpr std::uint64_t frame_id_stride{ 1024 };
 
 	constexpr std::uint64_t frame_present_id( std::uint64_t frame ) noexcept {
 		return frame * frame_id_stride;

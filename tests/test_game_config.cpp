@@ -42,7 +42,7 @@ namespace p2sr::tests {
 				}
 			}
 
-			static void* P2SR_THISCALL_HOOK find( void* P2SR_EDX, const char* name ) {
+			static void* __fastcall find( void*, __edx, const char* name ) {
 				if( std::strcmp( name, "host_writeconfig" ) == 0 )
 					return writer;
 
@@ -54,12 +54,12 @@ namespace p2sr::tests {
 				return nullptr;
 			}
 
-			static const char* P2SR_THISCALL_HOOK binding( void* P2SR_EDX, int code ) {
+			static const char* __fastcall binding( void*, __edx, int code ) {
 				return code >= 1 && code < 4 ? binds[ code ].c_str( ) : nullptr;
 			}
 
 			// name "value", bind "key" "command" or unbind "key".
-			static void P2SR_THISCALL_HOOK execute( void* P2SR_EDX, const char* line ) {
+			static void __fastcall execute( void*, __edx, const char* line ) {
 				std::vector< std::string > words;
 				std::string                rest = line;
 
@@ -82,16 +82,16 @@ namespace p2sr::tests {
 			}
 
 			// key 3 is the second controller's, whose name is key 1's.
-			static const char* P2SR_THISCALL_HOOK key_name( void* P2SR_EDX, int code ) {
+			static const char* __fastcall key_name( void*, __edx, int code ) {
 				static constexpr const char* names[]{ nullptr, "k1", "k2", "k1" };
 				return code >= 0 && code < 4 ? names[ code ] : nullptr;
 			}
 
-			static int P2SR_THISCALL_HOOK key_code( void* P2SR_EDX, const char* name ) {
+			static int __fastcall key_code( void*, __edx, const char* name ) {
 				return name[ 1 ] - '0';
 			}
 
-			static const char* P2SR_THISCALL_HOOK game_folder( void* P2SR_EDX ) {
+			static const char* __fastcall game_folder( void*, __edx ) {
 				return folder.c_str( );
 			}
 

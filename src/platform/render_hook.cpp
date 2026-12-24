@@ -237,8 +237,8 @@ namespace p2sr {
 		}
 	}
 
-	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
-	                                          HWND window, const RGNDATA* dirty ) {
+	HRESULT __stdcall RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
+	                                       HWND window, const RGNDATA* dirty ) {
 		RenderHook*        instance = m_instance;
 		const present_fn_t original = m_original_present.load( std::memory_order_acquire );
 
@@ -391,7 +391,7 @@ namespace p2sr {
 		return true;
 	}
 
-	HRESULT P2SR_STDCALL RenderHook::Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
+	HRESULT __stdcall RenderHook::Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
 		RenderHook*      instance = m_instance;
 		const reset_fn_t original = m_original_reset.load( std::memory_order_acquire );
 		if( !instance || device != instance->m_device.load( std::memory_order_acquire ) )

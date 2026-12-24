@@ -158,8 +158,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t m_fields;
-		inline static bool     m_looked{ };
+		static inline fields_t m_fields;
+		static inline bool     m_looked{ };
 	};
 	static_assert( sizeof( CBaseEntity ) == 1, "nothing may stand before a Virtual" );
 
@@ -196,8 +196,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t m_fields;
-		inline static bool     m_looked{ };
+		static inline fields_t m_fields;
+		static inline bool     m_looked{ };
 	};
 
 	// the funnel a player is in: the count of the player's beams follows its handle (docs/re/map_triggers.md).
@@ -288,8 +288,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t m_fields;
-		inline static bool     m_looked{ };
+		static inline fields_t m_fields;
+		static inline bool     m_looked{ };
 	};
 
 	class CProp_Portal final : public CBaseEntity {
@@ -347,8 +347,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t m_fields;
-		inline static bool     m_looked{ };
+		static inline fields_t m_fields;
+		static inline bool     m_looked{ };
 	};
 
 }

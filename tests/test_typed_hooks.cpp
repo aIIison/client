@@ -463,9 +463,9 @@ namespace p2sr::tests {
 			return reinterpret_cast< IPanel* >( hidden );
 		}
 
-		// the game's own call of it, which can't know which function that will be.
-		P2SR_NOINLINE int game_calls_mix( game_panel_t* volatile panel, int value, const int* pointer,
-		                                  int& reference ) {
+		// the game's own call of it. never inlined, as the game can't know which function that will be.
+		__noinline int game_calls_mix( game_panel_t* volatile panel, int value, const int* pointer,
+		                               int& reference ) {
 			return panel->mix( value, pointer, reference );
 		}
 
@@ -614,7 +614,8 @@ namespace p2sr::tests {
 			return g_total_hook.original( panel, 1, 5 ) + 100;
 		}
 
-		P2SR_NOINLINE int game_calls_total( game_panel_t* volatile panel ) {
+		// the game's own call of it, never inlined either.
+		__noinline int game_calls_total( game_panel_t* volatile panel ) {
 			return panel->total( 2, 3, 4 );
 		}
 
@@ -660,7 +661,7 @@ namespace p2sr::tests {
 				return false;
 
 			counter_t  counter{ 5 };
-			const auto called = reinterpret_cast< int( P2SR_THISCALL* )( counter_t*, int ) >( *entry );
+			const auto called = reinterpret_cast< int( __thiscall* )( counter_t*, int ) >( *entry );
 			return called( &counter, 2 ) == 107 && g_table_hook.remove( ) && *entry == function;
 		}
 
@@ -702,7 +703,7 @@ namespace p2sr::tests {
 		using api_function_t = WinApi< std::uint32_t( std::uint32_t slot, void* state ) >;
 		Hook< api_function_t > g_api_hook;
 
-		std::uint32_t P2SR_STDCALL api_function( std::uint32_t slot, void* ) {
+		std::uint32_t __stdcall api_function( std::uint32_t slot, void* ) {
 			return slot * 2;
 		}
 

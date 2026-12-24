@@ -1,9 +1,8 @@
 #pragma once
 
-// the address the current function returns to: who called a hook.
+// _ReturnAddress( ): the address the current function returns to, so who called a hook. MSVC has it.
 #if defined( _MSC_VER )
 #include <intrin.h>
-#define P2SR_RETURN_ADDRESS( ) _ReturnAddress( )
 #else
-#define P2SR_RETURN_ADDRESS( ) __builtin_return_address( 0 )
+#define _ReturnAddress( ) __builtin_return_address( 0 )
 #endif

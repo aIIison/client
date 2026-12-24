@@ -307,8 +307,8 @@ There is one device global, `0x11aff8` (in `.data`).
   parameters and ends with `retn`. The slot numbers match Windows (Present 17, Reset 16).
 
 So on Linux the hooks are `HRESULT Present( IDirect3DDevice9*, const RECT*, const RECT*, HWND,
-const RGNDATA* )` with no calling-convention attribute, which is what `P2SR_STDCALL` already
-expands to on Linux in `os/abi.h`. The inference in #18 from the vendored DXVK-native headers
+const RGNDATA* )` with no calling-convention attribute, which is what `__stdcall` already
+means in the Linux build. The inference in #18 from the vendored DXVK-native headers
 holds for the game's own, older (v2.0) build.
 
 - **Confidence:** observed. **Status:** verified (static, Linux binaries).
@@ -341,8 +341,8 @@ holds for the game's own, older (v2.0) build.
 
 ### What this means for #7 and #19
 
-- One D3D9 render backend serves both OSes; only the hook prototypes differ, and `os/abi.h`
-  already covers that.
+- One D3D9 render backend serves both OSes; only the calling convention of the hooks differs, and
+  `__stdcall` covers both, as it is nothing in the Linux build.
 - The Windows plan to catch the device at creation (patch the `Direct3DCreate9` import when
   shaderapivk loads) has a Linux equivalent: `shaderapivk.so` reaches `Direct3DCreate9` through
   its GOT, bound to `libdxvk_d3d9.so`, so a preloaded library can either define
@@ -381,8 +381,8 @@ Costs to plan for in #7:
 - The Present hook may run on the render thread (see above); UI data must be handed over without
   locks on the frame path, for example double-buffered.
 - The Linux calling convention is cdecl (verified in #36, see
-  [above](#calling-convention-of-the-d3d9-methods)): only the hook prototypes differ, through
-  `os/abi.h`; the backend stays the same.
+  [above](#calling-convention-of-the-d3d9-methods)): only the hook prototypes differ, as
+  `__stdcall` is nothing in the Linux build; the backend stays the same.
 
 This recommendation is a design choice built on the facts above, not a measured result. No game
 was run for this task.

@@ -34,7 +34,7 @@ namespace p2sr {
 	//     call_virtual< void, int&, int& >( engine, slot, width, height );
 	template < typename return_t, typename... args_t, typename slot_t >
 	return_t call_virtual( void* object, slot_t slot, args_t... arguments ) {
-		using function_t          = return_t( P2SR_THISCALL* )( void*, args_t... );
+		using function_t          = return_t( __thiscall* )( void*, args_t... );
 		const function_t function = vfunc< function_t >( object, static_cast< std::ptrdiff_t >( slot ) );
 
 		return function( object, arguments... );

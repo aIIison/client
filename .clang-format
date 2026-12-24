@@ -1,6 +1,8 @@
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: c++17
+# a macro that is a whole line without a semicolon (src/os/abi.h).
+StatementMacros: [ __register_thunk ]
 # no limit: the breaks in the code stay as they are (docs/style.md, "Line breaks").
 ColumnLimit: 0
 IndentWidth: 4

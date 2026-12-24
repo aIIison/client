@@ -31,8 +31,8 @@
 namespace p2sr::tests {
 
 	// the register thunk's dispatch has C linkage, so it lives outside the
-	// anonymous namespace below; P2SR_REGISTER_THUNK declares it.
-	P2SR_REGISTER_THUNK( os_test_register_thunk, os_test_register_dispatch )
+	// anonymous namespace below; __register_thunk declares it.
+	__register_thunk( os_test_register_thunk, os_test_register_dispatch )
 
 	namespace {
 		std::uintptr_t g_thunk_esp{ };
@@ -221,12 +221,12 @@ namespace p2sr::tests {
 			return id != 0 && id == os::current_thread_id( );
 		}
 
-		using add_fn_t = int( P2SR_THISCALL* )( void*, int );
+		using add_fn_t = int( __thiscall* )( void*, int );
 
 		VmtHook  g_add_hook;
 		adder_t* g_add_self{ };
 
-		int P2SR_THISCALL_HOOK add_hook( void* self P2SR_EDX, int value ) {
+		int __fastcall add_hook( void* self, __edx, int value ) {
 			g_add_self = static_cast< adder_t* >( self );
 			return g_add_hook.previous< add_fn_t >( )( self, value ) + 100;
 		}

@@ -20,16 +20,16 @@ namespace p2sr::sar_import {
 	using custom_actions::value_kind_t;
 
 	// the client rows' names the import sets.
-	constexpr const char* fullbright_row{ "fullbright" };
-	constexpr const char* brightness_row{ "fullbright_brightness" };
-	constexpr const char* slow_walk_row{ "slow_walk" };
-	constexpr const char* slow_speed_row{ "slow_walk_speed" };
-	constexpr const char* funnel_row{ "feature_funnel_into_portals" };
-	constexpr const char* dialogue_row{ "feature_dialogue_mute" };
-	constexpr const char* split_screen_row{ "feature_ss_fullscreen_active" };
-	constexpr const char* notify_row{ "console_notify_lines" };
-	constexpr const char* timescale_row{ "practice_timescale" };
-	constexpr double      normal_speed{ 175.0 };
+	inline constexpr const char* fullbright_row{ "fullbright" };
+	inline constexpr const char* brightness_row{ "fullbright_brightness" };
+	inline constexpr const char* slow_walk_row{ "slow_walk" };
+	inline constexpr const char* slow_speed_row{ "slow_walk_speed" };
+	inline constexpr const char* funnel_row{ "feature_funnel_into_portals" };
+	inline constexpr const char* dialogue_row{ "feature_dialogue_mute" };
+	inline constexpr const char* split_screen_row{ "feature_ss_fullscreen_active" };
+	inline constexpr const char* notify_row{ "console_notify_lines" };
+	inline constexpr const char* timescale_row{ "practice_timescale" };
+	inline constexpr double      normal_speed{ 175.0 };
 
 	// a row a step sets, and whether it only goes with the bind's (the
 	// brightness that goes with Fullbright) as a plain setting.

@@ -20,12 +20,14 @@
 
 namespace p2sr::tests {
 	namespace {
-		volatile int       hook_marker = 0;
-		P2SR_NOINLINE void original( ) {
+		volatile int hook_marker = 0;
+
+		// the game's method and our hook. never inlined: the test is about where they are.
+		__noinline void original( ) {
 			hook_marker = 1;
 		}
 
-		P2SR_NOINLINE void replacement( ) {
+		__noinline void replacement( ) {
 			hook_marker = 2;
 		}
 

@@ -190,7 +190,7 @@ Every `src/` subfolder is an include directory, so includes are bare filenames
 ```
 src/
   os/          the only OS-specific layer: module enumeration, memory protection, threads,
-               paths, dynamic loading, window and input, calling-convention aliases, asm thunks per compiler
+               paths, dynamic loading, window and input, compiler words, asm thunks per compiler
   boot/        p2sr.exe (Windows) and p2sr wrapper (Linux)
   util/        general helpers that don't know the client: text, files, SHA-256, BLAKE3, Ed25519, JSON,
                the job queue, SPSC ring, callbacks, clocks and tick conversions; depends only on os/
@@ -240,7 +240,7 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 - **`data/store.h`**: attempts, PBs, splits, sessions. Pure C++ API, SQLite hidden behind it.
 - **`core/config.h`**: typed settings with defaults, one value each in every game mode, change events.
 - **`os/os.h`** and **`os/abi.h`**: everything platform-specific the rest of the code needs,
-  behind one API, plus calling-convention aliases. Written by task 0.6, frozen when it lands.
+  behind one API, plus the calling conventions and a few compiler words. Written by task 0.6, frozen when it lands.
 
 - **`sdk/p2sr_mod.h`**: the public mod API (section 4). Unlike the internal contracts above, this
   one is a promise to people outside the project: versioned, append-only, never broken within

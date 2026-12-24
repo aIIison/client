@@ -94,7 +94,7 @@ namespace p2sr {
 				}
 			}
 
-			inline static const Rml::Property zero_opacity{ 0.0f, Rml::Unit::NUMBER };
+			static inline const Rml::Property zero_opacity{ 0.0f, Rml::Unit::NUMBER };
 
 			Rml::String   m_text;
 			Rml::Element* m_label{ };

@@ -3,3 +3,6 @@
 
 # clang-format over the whole tree, 120 columns
 dde9c049ce65fda553764ca7c690533360cb82aa
+
+# no line length limit: long declarations on one line
+fa64c2cfc2ed464f3a9be79e063d8c7f9748801b

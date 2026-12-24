@@ -13,7 +13,7 @@ namespace p2sr {
 
 	// RunFrame's delayed call passes the panel in eax, which no calling convention covers, so a thunk hands
 	// it over (os/abi.h).
-	P2SR_REGISTER_THUNK( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
+	__register_thunk( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
 
 	extern "C" void p2sr_pause_delayed_activation_dispatch( os::registers_t* registers ) {
 		const auto panel = static_cast< std::uintptr_t >( registers->m_eax );

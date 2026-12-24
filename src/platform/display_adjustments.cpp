@@ -513,7 +513,7 @@ namespace p2sr {
 			expand_scaled_view( device );
 	}
 
-	HRESULT P2SR_STDCALL DisplayAdjustments::SetViewport( IDirect3DDevice9* device, const D3DVIEWPORT9* viewport ) {
+	HRESULT __stdcall DisplayAdjustments::SetViewport( IDirect3DDevice9* device, const D3DVIEWPORT9* viewport ) {
 		DisplayAdjustments* instance = m_instance;
 		const auto          next     = m_original_set_viewport.load( std::memory_order_acquire );
 		const bool          ours     = instance && instance->available( ) && device == instance->m_device;
