@@ -1,6 +1,7 @@
 # Performance fixes: signatures, offsets and slots
 
-Every value in `src/fixes/fixes_signatures.h` (task 2.7, #21). **They are
+Every value in `src/fixes/fixes_signatures.h` (task 2.7, #21), and of the
+fixes that have theirs in `src/source_sdk/` already, as their notes say. **They are
 carried over from p2boost unchanged**: the strings and numbers are p2boost's
 `src/engine/game_profile.h` fields on its `dev` branch, and the facts below
 come from p2boost's own comments, `technical.md` (ported as `docs/performance.md`) and tests. p2boost
@@ -77,7 +78,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`flashlight_bucket_flush` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | installs (#215), with `shadow_cache` (#213); not yet seen rendering a depth map | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
 | `frame_queue_depth` | runs (#216) | GCC's layout (`gcc_layout`) and the ELF TLS slot; see "frame_queue_depth on Linux (#216)" |
-| `partner_view_fps` | runs (#541) | `split_view_player`, its two operands and `CViewRender::m_UserView` / `sizeof( CViewSetup )` below; the display hooks it needs are handed over on every OS (#511) |
+| `partner_view_fps` | runs (#541) | `GetSplitScreenViewPlayer`, the two addresses in it and `CViewRender::m_UserView` / `sizeof( CViewSetup )` below; the display hooks it needs are handed over on every OS (#511) |
 | `no_focus_sleep` (not a performance row, #563) | runs (#565) | `sleep_until_input_slot` below: slot 33, as on Windows |
 | `no_small_angle_decay` (not a performance row, #1285) | runs (#1289) | [angle_decay.md](angle_decay.md), "Linux" |
 | `no_minor_angle_decay` (not a performance row, #1285) | doesn't apply | the game calls `acosf` in float itself; `p2sr_status`: "not applicable here: this OS's game computes the pitch in float already" |
@@ -1138,42 +1139,16 @@ the next frame.
 - **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
 - **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
 
-### split_view_player
+### GetSplitScreenViewPlayer
 
+- **Declared in:** `src/source_sdk/client/split_screen.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: client.so `0xd7ea70` (#541).
 - **Function:** GetSplitScreenViewPlayer( slot ): the local-slot bitmask test, else the remote (+remote_view) player assigned to the slot.
 - **Used by:** `src/fixes/fps/partner_view.cpp: PartnerView` (#21).
 - **Signature (Windows):** `55 8B EC 8B 45 08 8B C8 83 E1 1F BA 01 00 00 00 D3 E2 8B C8 C1 F9 05 85 14 8D ? ? ? ? 74 0B 50 E8 ? ? ? ? 83 C4 04 5D C3 8B 04 85 ? ? ? ? 5D C3`
 - **Signature (Linux):** `8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ? C3` (#541), the whole function at `0xd7ea70`: `mov ecx, [esp+4]` (the slot), `1 << cl` tested against `mask[slot >> 5]` (`and eax, [edx*4+0x198fbe4]`); set, it tail-jumps to the local player getter `0x9c4190`, otherwise it returns `remote[slot]` (`mov eax, [ecx*4+0x198fbd8]`). Found from `C_PortalGhostRenderable::GetToolRecordingState` (the VProf string at `0x12d0420`, function `0xb9d8d0`), which calls it with `GetActiveSplitScreenPlayerSlot( )` as the Windows copy (`0x10281d60`) calls `0x101cc8e0`; 16 calls in all. One match in IDA's search and in a byte scan of the whole file.
+- **What it leads to:** the address of the local slots' bitmask, at 26 on Windows and 19 on Linux (`0x198fbe4` in the analysed file), and the one of the remote players' table, at 46 and 28 (`0x198fbd8`, 12 bytes before the mask).
 - **Matches:** exactly one per p2boost; enforced at runtime by `Module::find` (a second match fails closed). Not re-counted in the client.
-- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
-- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
-- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
-- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
-
-### xref_split_view_local_mask
-
-- **Module:** `portal2/bin/client.dll`; Linux: client.so (#541).
-- **Function:** the local-slot bitmask's address operand.
-- **Used by:** `src/fixes/fps/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, an offset into `split_view_player`: `xref_split_view_local_mask` = 26.
-- **Signature (Linux):** `xref_split_view_local_mask` = 19 (#541): the `and eax, [edx*4+disp32]` operand, `0x198fbe4` in the analysed file.
-- **Matches:** n/a (read only after `split_view_player` matched once).
-- **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
-- **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
-- **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).
-- **Status:** `unverified: carried over from p2boost, not re-checked with REA in the client`.
-- **Risks:** a game update moves it; the fix that needs it then fails closed and is listed in `p2sr_status`.
-
-### xref_split_view_remote_players
-
-- **Module:** `portal2/bin/client.dll`; Linux: client.so (#541).
-- **Function:** the remote-player table's address operand.
-- **Used by:** `src/fixes/fps/partner_view.cpp: PartnerView` (#21).
-- **Signature (Windows):** n/a, an offset into `split_view_player`: `xref_split_view_remote_players` = 46.
-- **Signature (Linux):** `xref_split_view_remote_players` = 28 (#541): the `mov eax, [ecx*4+disp32]` operand, `0x198fbd8` in the analysed file, 12 bytes before the mask.
-- **Matches:** n/a (read only after `split_view_player` matched once).
 - **How found:** carried over from p2boost (`game_profile.h` and the comments above each use); p2boost found it with Ghidra on the hashed binaries above (its `research/` notes).
 - **Evidence:** p2boost's `technical.md` (ported as `docs/performance.md`) and code comments; no REA evidence in the client yet.
 - **Confidence:** `inferred` (p2boost verified it on the same binaries; not checked here).

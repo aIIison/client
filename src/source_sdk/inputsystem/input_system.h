@@ -42,28 +42,39 @@ namespace p2sr::sdk {
 			// the first one's (docs/re/savestates.md, "The player's options and binds").
 			Virtual< const char*( int code ), 29 > ButtonCodeToString;
 			Virtual< int( const char* name ), 31 > StringToButtonCode;
-		};
 
-		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks raw_mouse_accumulators_slot, and checks the code of
-		// the other three before it reads InputSystemMouse.
-		static constexpr std::size_t attached_window_slot{ 41 };    // the window the input system is attached to
-		static constexpr std::size_t set_cursor_icon_slot{ 44 };    // the cursor it shows; null hides it
-		static constexpr std::size_t set_mouse_capture_slot{ 46 };  // the window that holds the mouse; null frees it
-		static constexpr std::size_t raw_mouse_accumulators_slot{ 50 };  // hands out the raw mouse sums and zeroes them
+			// waits for input, at most that long (docs/re/fixes.md). on Linux the launcher's SDL manager does.
+			Virtual< void( int max_sleep_ms ), 33 > SleepUntilInput;
+
+			// Windows only (docs/re/raw_mouse.md): the window it is attached to, the cursor it shows (null hides it),
+			// the window that holds the mouse (null frees it), and the raw mouse sums, which it hands out and zeroes.
+			Virtual< void*( ), 41, windows_only >               GetAttachedWindow;
+			Virtual< void( void* cursor ), 44, windows_only >   SetCursorIcon;
+			Virtual< void( void* window ), 46, windows_only >   SetMouseCapture;
+			Virtual< void( int* x, int* y ), 50, windows_only > GetRawMouseAccumulators;
+		};
 	};
 	static_assert( sizeof( IInputSystem ) == 1, "nothing may stand before a Virtual" );
 
 	// the mouse's state in CInputSystem on Windows (inputsystem.dll 1f7315aa…, docs/re/raw_mouse.md). the Linux
 	// object is laid out differently, and nothing reads this there.
 	struct InputSystemMouse {
+		// how the four methods for the mouse start: with the offsets of the fields below, so they are checked before
+		// anything reads those.
+		static constexpr const char* get_attached_window_code{ "8B 81 90 09 00 00 C3" };
+		static constexpr const char* set_cursor_icon_code{ "55 8B EC 8B 45 08 50 89 81 60 3E 00 00 FF 15" };
+		static constexpr const char* set_mouse_capture_code{ "55 8B EC 56 8B 75 08 57 8B F9 39 B7 C4 3D 00 00" };
+		static constexpr const char* get_raw_mouse_accumulators_code{
+		    "55 8B EC 8B 81 BC 3D 00 00 8B 55 08 89 02 8B 81 C0 3D 00 00" };
+
 		std::uint8_t m_pad0[ 0x990 ];
-		void*        m_hAttachedWnd;  // the game's window, which slot 41 returns
+		void*        m_hAttachedWnd;  // the game's window
 		std::uint8_t m_pad1[ 0x3dbc - 0x994 ];
 		int          m_nRawMouseX;  // the sums, to which the WM_INPUT handler adds each report
 		int          m_nRawMouseY;
-		void*        m_hCaptureWnd;  // the window holding the mouse, null while it is free; slot 46 stores it
+		void*        m_hCaptureWnd;  // the window holding the mouse, null while it is free
 		std::uint8_t m_pad2[ 0x3e60 - 0x3dc8 ];
-		void*        m_hCursor;  // the cursor shown, null while it is hidden; slot 44 stores it
+		void*        m_hCursor;  // the cursor shown, null while it is hidden
 	};
 	static_assert( offsetof( InputSystemMouse, m_hAttachedWnd ) == 0x990 );
 	static_assert( offsetof( InputSystemMouse, m_nRawMouseX ) == 0x3dbc );

@@ -2,11 +2,13 @@
 #include "address.h"
 #include "config.h"
 #include "detour.h"
+#include "engine/engine_client.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
+#include "inputsystem/input_system.h"
+#include "launcher/sdl_manager.h"
 #include "x86.h"
-#include "platform_signatures.h"
 #include "raw_mouse.h"
 #include "settings/feature_settings.h"
 #include "fixes_test_support.h"
@@ -334,8 +336,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the four virtuals at their starts (docs/re/raw_mouse.md); Windows has no GetMouseDelta signature.
-		bool raw_mouse_on_windows( const game::platform_signatures_t& ported ) {
+		// the four virtuals on Windows at their starts (docs/re/raw_mouse.md).
+		bool mouse_methods_on_windows( ) {
 			static constexpr std::uint8_t attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
 			static constexpr std::uint8_t set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89,
 			                                                 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
@@ -343,15 +345,16 @@ namespace p2sr::tests {
 			                                                   0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
 			static constexpr std::uint8_t accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b,
 			                                              0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
-			return !ported.mouse_delta_code && !ported.mouse_sums_code &&
-			       matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
-			       matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
-			       matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
-			       matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
+			using mouse_t = sdk::InputSystemMouse;
+			return matches_recorded( mouse_t::get_attached_window_code, attached_window, sizeof( attached_window ) ) &&
+			       matches_recorded( mouse_t::set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
+			       matches_recorded( mouse_t::set_mouse_capture_code, set_mouse_capture,
+			                         sizeof( set_mouse_capture ) ) &&
+			       matches_recorded( mouse_t::get_raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
 		}
 
-		// Linux has GetMouseDelta whole, in the engine and in the launcher, and none of the input system's checks.
-		bool raw_mouse_on_linux( const game::platform_signatures_t& ported ) {
+		// Linux has GetMouseDelta whole, in the engine and in the launcher.
+		bool mouse_methods_on_linux( ) {
 			static constexpr std::uint8_t mouse_delta[]{ 0xa1, 0xf4, 0x6f, 0xc3, 0x00, 0x0f, 0xb6, 0x4c,
 			                                             0x24, 0x10, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04,
 			                                             0x89, 0x4c, 0x24, 0x10, 0xff, 0x62, 0x54 };
@@ -361,10 +364,8 @@ namespace p2sr::tests {
 			    0x0f, 0xef, 0xc0, 0x89, 0x0a, 0x8b, 0x54, 0x24, 0x0c, 0xf3, 0x0f, 0x2a, 0x40, 0x28, 0xf3,
 			    0x0f, 0x59, 0x80, 0xd4, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x2c, 0xc8, 0x89, 0x0a, 0xc7, 0x40,
 			    0x28, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x40, 0x24, 0x00, 0x00, 0x00, 0x00, 0xc3 };
-			return matches_recorded( ported.mouse_delta_code, mouse_delta, sizeof( mouse_delta ) ) &&
-			       matches_recorded( ported.mouse_sums_code, mouse_sums, sizeof( mouse_sums ) ) &&
-			       !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code &&
-			       !ported.raw_mouse_accumulators_code;
+			return matches_recorded( sdk::IVEngineClient::get_mouse_delta_code, mouse_delta, sizeof( mouse_delta ) ) &&
+			       matches_recorded( sdk::CSDLMgr::get_mouse_delta_code, mouse_sums, sizeof( mouse_sums ) );
 		}
 
 		// the thread takes Windows' legacy mouse messages only while the game holds the mouse for mouse look: captured,
@@ -387,13 +388,8 @@ namespace p2sr::tests {
 
 			mouse.set_enabled( false );
 
-			const game::platform_signatures_t& ported = game::portal2_platform_signatures( );
-
-			// exactly one OS's bytes match.
-			const bool on_windows = raw_mouse_on_windows( ported );
-			const bool on_linux   = raw_mouse_on_linux( ported );
-
-			return on_windows != on_linux;
+			// the code that shows where the game's fields are is the recorded one.
+			return mouse_methods_on_windows( ) && mouse_methods_on_linux( );
 		}
 
 		// what the raw mouse row told the client.
@@ -488,8 +484,25 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the functions ApplyMouse calls: C_BasePlayer::GetLocalPlayer and GetPortalPlayerLocalData.
+		struct player_calls_t {
+			std::uintptr_t m_local_player;
+			std::uintptr_t m_local_data;
+		};
+
+		// its first instructions can move, and its calls, when it is at base, go to those functions.
+		template < std::size_t size >
+		bool apply_mouse_holds( const std::uint8_t ( &bytes )[ size ], std::uintptr_t base, player_calls_t calls ) {
+			const found_signature_t found    = find_recorded( sdk::C_Paint_Input::ApplyMouse.signature( ), bytes );
+			const Address           recorded = Address( bytes ).sub( static_cast< std::ptrdiff_t >( base ) );
+			return found &&
+			       found.m_prologue == x86::movable_prologue( bytes, Detour::min_prologue, Detour::max_prologue ) &&
+			       found.mark( 1 ).lead( ) == recorded.add( static_cast< std::ptrdiff_t >( calls.m_local_player ) ) &&
+			       found.mark( 2 ).lead( ) == recorded.add( static_cast< std::ptrdiff_t >( calls.m_local_data ) );
+		}
+
 		// ApplyMouse and its arc cosine call in client.dll.
-		bool apply_mouse_on_windows( const game::fixes_signatures_t& game ) {
+		bool apply_mouse_on_windows( ) {
 			// C_Paint_Input::ApplyMouse, 0x10389100, through its up vector read,
 			// and its arc cosine call's surroundings from 0x103894d9.
 			static constexpr std::uint8_t apply[]{ 0x55, 0x8b, 0xec, 0x81, 0xec, 0x98, 0x00, 0x00, 0x00, 0x56, 0x6a,
@@ -510,23 +523,15 @@ namespace p2sr::tests {
 			    0xcc, 0xcc, 0x8b, 0x0d, 0xec, 0xe7, 0x93, 0x10, 0x8b, 0x01, 0x8b, 0x50, 0x70, 0xff, 0xe2 };
 
 			// the call at 0x103894e1 goes to _CIacos at 0x106b6680.
-			return matches_recorded( game.apply_mouse, apply, sizeof( apply ) ) &&
-			       matches_recorded( game.apply_mouse_acos, acos_site, sizeof( acos_site ) ) &&
-			       x86::movable_prologue( apply, Detour::min_prologue, Detour::max_prologue ) ==
-			           game.apply_mouse_prologue &&
-			       apply[ game.apply_mouse_local_player_call ] == 0xe8 &&
-			       apply[ game.apply_mouse_portal_local_call ] == 0xe8 &&
-			       Address( apply ).at< std::int32_t >( game.apply_mouse_portal_local_call + 9 ) ==
-			           game.portal_local_up &&
-			       Address( acos_site ).add( game.xref_apply_mouse_acos ).call_target( ) ==
+			return apply_mouse_holds( apply, 0x10389100, { 0x1008dd00, 0x102a8470 } ) &&
+			       find_recorded( apply_mouse_acos, acos_site ).mark( 1 ).lead( ) ==
 			           Address( acos_site ).add( 0x106b6680 - 0x103894d9 ) &&
-			       matches_recorded( game.client_input, forwarders, sizeof( forwarders ) ) &&
-			       Address( forwarders ).at< std::uint32_t >( game.xref_client_input ) == 0x1093e7ecu &&
-			       game.apply_mouse_slot == 56;
+			       find_recorded( sdk::input.signature( ), forwarders ).m_address == Address{ 0x1093e7ecu } &&
+			       small_angle_decay_min_pitch == 15.0f;
 		}
 
 		// ApplyMouse in client.so.
-		bool apply_mouse_on_linux( const game::fixes_signatures_t& game ) {
+		bool apply_mouse_on_linux( ) {
 			// Linux: ApplyMouse, client.so 0xbe6740, through its up vector
 			// read, and CHLClient's forwarders, 0x9372a0, reading the
 			// IInput* at 0x18af028. no arc cosine to replace.
@@ -540,16 +545,9 @@ namespace p2sr::tests {
 			    0xa1, 0x28, 0xf0, 0x8a, 0x01, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0xff, 0x62, 0x6c, 0x66, 0x90,
 			    0xa1, 0x28, 0xf0, 0x8a, 0x01, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04, 0xff, 0x62, 0x70 };
 
-			return matches_recorded( game.apply_mouse, linux_apply, sizeof( linux_apply ) ) &&
-			       x86::movable_prologue( linux_apply, Detour::min_prologue, Detour::max_prologue ) ==
-			           game.apply_mouse_prologue &&
-			       linux_apply[ game.apply_mouse_local_player_call ] == 0xe8 &&
-			       linux_apply[ game.apply_mouse_portal_local_call ] == 0xe8 &&
-			       Address( linux_apply ).at< std::int32_t >( game.apply_mouse_portal_local_call + 7 ) ==
-			           game.portal_local_up &&
-			       matches_recorded( game.client_input, linux_forwarders, sizeof( linux_forwarders ) ) &&
-			       Address( linux_forwarders ).at< std::uint32_t >( game.xref_client_input ) == 0x018af028u &&
-			       game.small_angle_decay_min_pitch == 0.0f && game.apply_mouse_slot == 56;
+			return apply_mouse_holds( linux_apply, 0xbe6740, { 0x9c41a0, 0x883700 } ) && !apply_mouse_acos.ported( ) &&
+			       find_recorded( sdk::input.signature( ), linux_forwarders ).m_address == Address{ 0x018af028u } &&
+			       small_angle_decay_min_pitch == 0.0f;
 		}
 
 		// the small fix's rule, the rows, and each OS's signatures against its client's bytes (docs/re/angle_decay.md).
@@ -558,10 +556,7 @@ namespace p2sr::tests {
 			if( !unmoved_angles_held( ) || !angle_decay_rows_hold( ) )
 				return false;
 
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			// Linux has no arc cosine to replace.
-			return game.apply_mouse_acos ? apply_mouse_on_windows( game ) : apply_mouse_on_linux( game );
+			return os::linux_build ? apply_mouse_on_linux( ) : apply_mouse_on_windows( );
 		}
 
 		constexpr test_t tests[]{

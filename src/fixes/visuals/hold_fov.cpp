@@ -1,17 +1,36 @@
 #include "hold_fov.h"
 
+#include "client/split_screen.h"
 #include "pattern.h"
 #include "signature_patch.h"
 
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace p2sr {
 
 	namespace {
+		// Windows. the two copies test for the second ref's first use in different ways, so only the end they share is
+		// matched, which is there for every cvar. the thiscall pops its float itself, so pop eax; nop does.
+		constexpr cvar_write_t windows_fov{
+		    "cl_fov", "F6 05 ? ? ? ? 01 75 16 83 0D ? ? ? ? 01 68 [1: ? ? ? ?] B9 [2: ? ? ? ?] E8",
+		    "8B 0D [1: ? ? ? ?] 8B 11 F3 0F 10 45 F8 8B 42 08 83 C4 14 F3 0F 11 04 24 [2: FF D0]", "58 90", 0x400 };
+		constexpr cvar_write_t windows_viewmodel_fov{
+		    "cl_viewmodelfov", "68 [1: ? ? ? ?] B9 [2: ? ? ? ?] E8",
+		    "8B 0D [1: ? ? ? ?] 8B 11 F3 0F 10 45 F4 8B 42 08 51 F3 0F 11 04 24 [2: FF D0]", "58 90", 0x400 };
+
+		// Linux, where the caller pops the arguments: three nops.
+		constexpr const char*  linux_cvar_ref{ "83 EC 08 68 [1: ? ? ? ?] 68 [2: ? ? ? ?] E8" };
+		constexpr cvar_write_t linux_fov{
+		    "cl_fov", linux_cvar_ref, "A1 [1: ? ? ? ?] 83 C4 18 8B 10 FF 75 BC 50 [2: FF 52 04]", "90 90 90", 0x500 };
+		constexpr cvar_write_t linux_viewmodel_fov{ "cl_viewmodelfov", linux_cvar_ref,
+		                                            "A1 [1: ? ? ? ?] 59 5B 8B 10 FF 75 C0 50 [2: FF 52 04]", "90 90 90",
+		                                            0x500 };
+
 		// the one match of signature in [start, start + length), or null for none or more than one.
-		Address find_once( Address start, std::size_t length, const char* signature ) {
-			const pattern::bytes_t bytes = pattern::parse( signature ? signature : "" );
+		Address find_once( Address start, std::size_t length, const std::string& signature ) {
+			const pattern::bytes_t bytes = pattern::parse( signature );
 			const Address          first = pattern::find( start, length, bytes );
 			if( !first )
 				return { };
@@ -26,25 +45,31 @@ namespace p2sr {
 			       size <= end.as< std::uintptr_t >( ) - address;
 		}
 
-		// whether the ConVarRef built at match is for the write's cvar. its name is a string of the same module.
-		bool named( Address match, const cvar_write_t& write, Address image_begin, Address image_end ) noexcept {
-			const std::size_t size = std::strlen( write.m_name ) + 1;
-			const auto        name = match.operand< std::uintptr_t >( write.m_xref_name );
-			if( !inside( name, size, image_begin, image_end ) )
+		// the address that stands in marked bytes of the code at match.
+		std::uintptr_t address_in( Address match, const marked_bytes_t& mark ) noexcept {
+			return match.operand< std::uintptr_t >( static_cast< std::ptrdiff_t >( mark.m_offset ) );
+		}
+
+		// whether a cvar's name is at that address: a string of the same module.
+		bool named( std::uintptr_t address, const char* name, Address image_begin, Address image_end ) noexcept {
+			const std::size_t size = std::strlen( name ) + 1;
+			if( !inside( address, size, image_begin, image_end ) )
 				return false;
 
-			return std::memcmp( reinterpret_cast< const void* >( name ), write.m_name, size ) == 0;
+			return std::memcmp( reinterpret_cast< const void* >( address ), name, size ) == 0;
 		}
 
 		// where the copy builds the ConVarRef for the write's cvar, or null for nowhere or more than once.
-		Address find_construction( Address function, std::size_t length, Address image_begin, Address image_end,
-		                           const cvar_write_t& write ) {
-			const pattern::bytes_t bytes = pattern::parse( write.m_cvar_ref );
+		Address find_construction( Address function, Address image_begin, Address image_end, const cvar_write_t& write,
+		                           const marked_signature_t& cvar_ref ) {
+			const pattern::bytes_t bytes  = pattern::parse( cvar_ref.m_bytes );
+			const std::size_t      length = write.m_search_length;
 			Address                construct{ };
 
 			for( Address match = pattern::find( function, length, bytes ); match; ) {
 				// is it the cvar's, and the only one?
-				if( named( match, write, image_begin, image_end ) ) {
+				const std::uintptr_t name = address_in( match, cvar_ref.m_numbered[ 0 ] );
+				if( named( name, write.m_name, image_begin, image_end ) ) {
 					if( construct )
 						return { };
 
@@ -60,74 +85,40 @@ namespace p2sr {
 		}
 	}
 
-	cvar_write_t held_write( const game::fixes_signatures_t& signatures, held_cvar_t cvar ) noexcept {
-		cvar_write_t write{ };
+	cvar_write_t held_write( held_cvar_t cvar, bool linux_client ) noexcept {
+		if( cvar == held_cvar_t::viewmodel_fov )
+			return linux_client ? linux_viewmodel_fov : windows_viewmodel_fov;
 
-		// the portal gun's.
-		if( cvar == held_cvar_t::viewmodel_fov ) {
-			write.m_name           = "cl_viewmodelfov";
-			write.m_cvar_ref       = signatures.viewmodel_fov_cvar_ref;
-			write.m_xref_name      = signatures.xref_viewmodel_fov_cvar_name;
-			write.m_xref_ref       = signatures.xref_viewmodel_fov_cvar_ref;
-			write.m_write          = signatures.viewmodel_fov_write;
-			write.m_xref_write_ref = signatures.xref_viewmodel_fov_write_ref;
-			write.m_call           = signatures.viewmodel_fov_write_call;
-			write.m_skip           = signatures.viewmodel_fov_write_skip;
-
-			return write;
-		}
-
-		// the game's.
-		write.m_name           = "cl_fov";
-		write.m_cvar_ref       = signatures.fov_cvar_ref;
-		write.m_xref_name      = signatures.xref_fov_cvar_name;
-		write.m_xref_ref       = signatures.xref_fov_cvar_ref;
-		write.m_write          = signatures.fov_write;
-		write.m_xref_write_ref = signatures.xref_fov_write_ref;
-		write.m_call           = signatures.fov_write_call;
-		write.m_skip           = signatures.fov_write_skip;
-
-		return write;
+		return linux_client ? linux_fov : windows_fov;
 	}
 
 	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original,
 	                       std::vector< std::uint8_t >& skip ) {
-		original.clear( );
-		skip.clear( );
-
-		if( write.m_call < 0 )
-			return false;
-
-		const auto call = static_cast< std::size_t >( write.m_call );
-		if( !signature_patch( write.m_write, call, write.m_skip, original, skip ) )
-			return false;
-
-		// the call lasts to the signature's end, and all of it has to go.
-		return skip.size( ) == pattern::parse( write.m_write ).size( ) - call;
+		// all of the call has to go.
+		const marked_bytes_t call = parse_marks( write.m_write ).m_numbered[ 1 ];
+		return signature_patch( write.m_write, call.m_offset, write.m_skip, original, skip ) &&
+		       skip.size( ) == call.m_size;
 	}
 
-	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length,
+	Address cvar_write_call( Address function, Address image_begin, Address image_end,
 	                         const cvar_write_t& write ) noexcept {
-		if( !function || search_length <= 0 )
-			return { };
-
-		if( !write.m_name || !write.m_cvar_ref || !write.m_write )
-			return { };
-
 		// the copy has to lie in the module.
-		const auto length = static_cast< std::size_t >( search_length );
-		if( !inside( function.as< std::uintptr_t >( ), length, image_begin, image_end ) )
+		if( !function || !inside( function.as< std::uintptr_t >( ), write.m_search_length, image_begin, image_end ) )
 			return { };
 
 		// the cvar's ConVarRef, the write, and the bytes the write's call should have.
+		marked_signature_t          cvar_ref;
+		marked_signature_t          set_value;
 		Address                     construct{ };
 		Address                     call_site{ };
 		std::vector< std::uint8_t > original;
 		std::vector< std::uint8_t > skip;
 
 		try {
-			construct = find_construction( function, length, image_begin, image_end, write );
-			call_site = find_once( function, length, write.m_write );
+			cvar_ref  = parse_marks( write.m_cvar_ref );
+			set_value = parse_marks( write.m_write );
+			construct = find_construction( function, image_begin, image_end, write, cvar_ref );
+			call_site = find_once( function, write.m_search_length, set_value.m_bytes );
 
 			if( !construct || !call_site || !cvar_write_patch( write, original, skip ) )
 				return { };
@@ -136,13 +127,13 @@ namespace p2sr {
 		}
 
 		// the write goes through that same ConVarRef.
-		const auto reference = construct.operand< std::uintptr_t >( write.m_xref_ref );
+		const std::uintptr_t reference = address_in( construct, cvar_ref.m_numbered[ 1 ] );
 		if( !inside( reference, sizeof( void* ), image_begin, image_end ) ||
-		    call_site.operand< std::uintptr_t >( write.m_xref_write_ref ) != reference )
+		    address_in( call_site, set_value.m_numbered[ 0 ] ) != reference )
 			return { };
 
 		// and the call is as expected.
-		const Address call = call_site.add( write.m_call );
+		const Address call = call_site.add( static_cast< std::ptrdiff_t >( set_value.m_numbered[ 1 ].m_offset ) );
 		if( !inside( call.as< std::uintptr_t >( ), original.size( ), image_begin, image_end ) ||
 		    std::memcmp( call.as< const void* >( ), original.data( ), original.size( ) ) != 0 )
 			return { };
@@ -157,29 +148,25 @@ namespace p2sr {
 	bool HoldFov::install( const portal2_modules_t& modules, held_cvar_t cvar ) {
 		remove( );
 
-		const game::fixes_signatures_t* game   = game::fixes( );
-		const Module&                   client = modules.m_client;
-		if( !game || !client || !game->fov_layout_add )
-			return false;
-
 		// the bytes to skip, the same in every copy.
-		const cvar_write_t write = held_write( *game, cvar );
+		const cvar_write_t write = held_write( cvar );
 		if( !cvar_write_patch( write, m_original, m_skip ) )
 			return false;
 
-		// each copy of the layout update has its own entry, and the same bytes at the call, so each is
-		// searched by itself.
-		const char* const                 layouts[ copy_count ]{ game->fov_layout_add, game->fov_layout_remove };
+		// each copy of the layout update has its own entry, and the same bytes at the call, so each is searched by
+		// itself. GCC made only one.
+		const Module&          client = modules.m_client;
+		const Signature* const layouts[ copy_count ]{ &sdk::VGui_OnSplitScreenStateChanged.signature( ),
+		                                              &sdk::RemoveRemoteSplitScreenViewPlayer.signature( ) };
+
 		std::array< Address, copy_count > sites{ };
 		std::size_t                       count = 0;
 
-		for( const char* layout : layouts ) {
-			if( !layout )
+		for( const Signature* layout : layouts ) {
+			if( !layout->ported( ) )
 				continue;
 
-			const Address site = cvar_write_call( client.find( layout ), client.base( ), client.end( ),
-			                                      game->fov_search_length, write );
-
+			const Address site = cvar_write_call( layout->find( ).m_address, client.base( ), client.end( ), write );
 			if( !site )
 				return false;
 

@@ -1,7 +1,6 @@
 #include "hide_sar_chat.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
 
 #include <cstring>
 
@@ -177,28 +176,19 @@ namespace p2sr {
 		if( m_instance || installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_client || !game || !game->chat_say_text2 )
-			return false;
-
-		// the handler is in one vtable slot only, CHudChat's (docs/re/coop_hud.md).
-		void** slot = modules.m_client.unique_slot( modules.m_client.find( game->chat_say_text2 ) );
-		if( !slot )
-			return false;
-
 		// the hook finds this object through m_instance, so that comes first.
 		m_instance = this;
 
-		if( !m_say_text2.install( slot, reinterpret_cast< void* >( &SayText2 ) ) ) {
+		// the handler is in one method table only, CHudChat's (docs/re/coop_hud.md).
+		if( !m_MsgFunc_SayText2.install_in_table< &MsgFunc_SayText2 >( &sdk::CHudChat::MsgFunc_SayText2,
+		                                                               modules.m_client ) )
 			m_instance = nullptr;
-			return false;
-		}
 
-		return true;
+		return installed( );
 	}
 
 	void HideSarChat::remove( ) {
-		m_say_text2.remove( );
+		m_MsgFunc_SayText2.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -217,15 +207,12 @@ namespace p2sr {
 		return say_text2_text( reader, text, sizeof( text ) ) && sar_chat_line( text );
 	}
 
-	void P2SR_THISCALL_HOOK HideSarChat::SayText2( void* self P2SR_EDX, sdk::bf_read* message ) {
-		HideSarChat* hide     = m_instance;
-		const auto   original = hide ? hide->m_say_text2.previous< say_text2_fn_t >( ) : nullptr;
-		if( !original )
-			return;
-
+	void HideSarChat::MsgFunc_SayText2( sdk::CHudChat* chat, sdk::bf_read* message ) {
 		// everything that isn't SAR's goes on to the chat.
-		if( !hide->m_enabled.load( std::memory_order_relaxed ) || !message || !hide->hides( *message ) ) {
-			original( self, message );
+		HideSarChat* const hide    = m_instance;
+		const bool         enabled = hide && hide->m_enabled.load( std::memory_order_relaxed );
+		if( !enabled || !message || !hide->hides( *message ) ) {
+			m_MsgFunc_SayText2.original( chat, message );
 			return;
 		}
 

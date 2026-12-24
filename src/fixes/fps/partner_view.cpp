@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "callback.h"
+#include "client/split_screen.h"
 #include "fixes_signatures.h"
 #include "functor.h"
 #include "view_render.h"
@@ -87,7 +88,7 @@ namespace p2sr {
 			return false;
 
 		const game::fixes_signatures_t* game = game::fixes( );
-		if( !game || !game->split_view_player )
+		if( !game )
 			return false;
 
 		// where CViewRender draws one slot's view.
@@ -96,9 +97,9 @@ namespace p2sr {
 			return false;
 
 		// find the client's split-screen state.
-		const Address split_player = modules.m_client.find( game->split_view_player );
-		const Address local_mask   = split_player.operand( game->xref_split_view_local_mask );
-		const Address remote       = split_player.operand( game->xref_split_view_remote_players );
+		const auto    split_player = &sdk::GetSplitScreenViewPlayer;
+		const Address local_mask   = split_player.mark( 1 ).lead( );
+		const Address remote       = split_player.mark( 2 ).lead( );
 
 		if( !modules.m_client.contains( local_mask, sizeof( std::uint32_t ) ) ||
 		    !modules.m_client.contains( remote, 2 * sizeof( std::uint32_t ) ) )

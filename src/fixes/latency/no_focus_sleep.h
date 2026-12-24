@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "inputsystem/input_system.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -24,8 +24,7 @@ namespace p2sr {
 		NoFocusSleep( const NoFocusSleep& )            = delete;
 		NoFocusSleep& operator=( const NoFocusSleep& ) = delete;
 
-		// replaces SleepUntilInput's slot in the input system's vtable, once; false, changing nothing, when this OS has
-		// no slot or the interface isn't there.
+		// false, changing nothing, when the input system isn't there or its function isn't its own.
 		bool install( const portal2_modules_t& modules );
 		void remove( );
 
@@ -34,7 +33,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_sleep.installed( );
+			return m_SleepUntilInput.installed( );
 		}
 
 		// waits that were asked for and dropped so far.
@@ -43,13 +42,12 @@ namespace p2sr {
 		}
 
 	private:
-		using sleep_fn_t = void( P2SR_THISCALL* )( void*, int );
-
-		static void P2SR_THISCALL_HOOK SleepUntilInput( void* self P2SR_EDX, int max_sleep_ms );
+		static void SleepUntilInput( sdk::IInputSystem* input, int max_sleep_ms );
 
 		static NoFocusSleep* m_instance;
 
-		VmtHook                      m_sleep;
+		static inline Hook< void( sdk::IInputSystem* input, int max_sleep_ms ) > m_SleepUntilInput;
+
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint64_t > m_skipped{ };
 	};

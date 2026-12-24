@@ -48,7 +48,7 @@ binaries.
   every scheme reload and screen size change (vgui reapplies schemes). The client's
   `hud_reloadscheme` command reloads the HUD's scheme, which runs it for every HUD panel.
 - **The vtable slot:** each copy of the function is in exactly one vtable slot of its module.
-- **Signatures:**
+- **Signatures** (`CHUDQuickInfo::ApplySchemeSettings` in `src/source_sdk/client/hud.h`):
   - Windows: `55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86`.
     The displacements are at `+0x20` (dot gap), `+0x36` (x), `+0x26` (y) and `+0x42` (scale).
   - Linux: `53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 00 00 80 3F`.
@@ -85,7 +85,7 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
   `lea ecx, [esi-38h]`), Linux `0xbc5d00` (`cdecl`, the object first). Its other arguments are
   the dots' colour and alpha. It draws the four dots and nothing else: returning at once leaves
   the brackets as they are.
-- **Signatures:**
+- **Signatures** (`CHUDQuickInfo::DrawDots`, a name of ours, in the same file):
   - Windows `55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99 2B C2 8B F0 D1 FE E8 ? ? ? ? 8B 0D ? ? ? ? F3 0F 10 45 0C`.
     The detour moves `push ebp; mov ebp, esp; sub esp, 8` (6 bytes).
   - Linux `55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8`.

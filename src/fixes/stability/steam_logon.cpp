@@ -24,7 +24,7 @@ namespace p2sr {
 
 		// the host's side, then the guest's.
 		if( m_server_deny.install< &on_drop_denied >( &sdk::CSteam3Server::DropDenied ) &&
-		    m_client_deny.install< &on_client_deny >( &sdk::CSteam3ClientDenyCallback::table->Run, sdk::engine( ) ) )
+		    m_Run.install< &Run >( &sdk::CSteam3ClientDenyCallback::table->Run, sdk::engine( ) ) )
 			return true;
 
 		remove( );
@@ -35,7 +35,7 @@ namespace p2sr {
 		if( m_instance != this )
 			return;
 
-		m_client_deny.remove( );
+		m_Run.remove( );
 		m_server_deny.remove( );
 		m_instance = nullptr;
 	}
@@ -57,9 +57,9 @@ namespace p2sr {
 			m_server_deny.original( server, client, reason, text );
 	}
 
-	void SteamLogon::on_client_deny( sdk::CSteam3ClientDenyCallback* callback, sdk::ClientGameServerDeny_t* deny ) {
+	void SteamLogon::Run( sdk::CSteam3ClientDenyCallback* callback, sdk::ClientGameServerDeny_t* deny ) {
 		if( !m_instance || !deny || !m_instance->keep( deny->m_uReason, "this game" ) )
-			m_client_deny.original( callback, deny );
+			m_Run.original( callback, deny );
 	}
 
 }

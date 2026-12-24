@@ -406,14 +406,6 @@ namespace p2sr::tests {
 		// CInputSystem::SleepUntilInput (docs/re/fixes.md), the wait it passes on, and the row "Full speed in
 		// the background": off by default, allowed in runs, a fix outside the performance group.
 		bool test_no_focus_sleep( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			// the interface and slot of the game's wait.
-			if( !game.input_system_interface ||
-			    std::strcmp( game.input_system_interface, "InputSystemVersion001" ) != 0 ||
-			    game.sleep_until_input_slot != 33 )
-				return false;
-
 			// the wait passed on: none while skipping, the caller's otherwise.
 			if( no_focus_sleep_time( false, 5 ) != 5 || no_focus_sleep_time( false, 0 ) != 0 ||
 			    no_focus_sleep_time( false, -1 ) != -1 || no_focus_sleep_time( true, 5 ) != 0 ||

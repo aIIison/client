@@ -19,7 +19,7 @@ a string, as on Windows.
 
 ---
 
-### `coop_score_should_draw`
+### `CHudMultiplayerBasicInfo::ShouldDraw` (`src/source_sdk/client/hud.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the coop score panel's draw test, `CHudMultiplayerBasicInfo::ShouldDraw`, at
@@ -73,7 +73,7 @@ a string, as on Windows.
   then the signature or `unique_slot` fails, the row stays unavailable and `p2sr_status` says the
   panel shows in coop.
 
-### `chat_say_text2`
+### `CHudChat::MsgFunc_SayText2` (`src/source_sdk/client/hud.h`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** `CHudChat`'s handler of the `SayText2` user message, a player's chat line, at

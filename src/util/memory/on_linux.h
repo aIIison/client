@@ -16,4 +16,9 @@ namespace p2sr {
 		return slot;
 	}
 
+	// in place of the slot of an OS that doesn't have the function: Virtual< void( ), 50, windows_only >, and
+	// Virtual< void( ), linux_only, on_linux( 21 ) >.
+	inline constexpr int windows_only{ -1 };
+	inline constexpr int linux_only{ -1 };
+
 }

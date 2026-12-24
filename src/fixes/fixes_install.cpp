@@ -1,10 +1,14 @@
 #include "fixes.h"
 
 #include "callback.h"
+#include "client/split_screen.h"
+#include "client/view_model.h"
 #include "dialogue_mute.h"
+#include "engine/steam3.h"
 #include "engine_signatures.h"
 #include "fixes_signatures.h"
 #include "game_profile.h"
+#include "server/network_property.h"
 
 // puts every fix into the running game, hands them the display adjustments, and takes them out again.
 
@@ -132,8 +136,6 @@ namespace p2sr {
 	// what stays on the screen: the fields of view, the console's help text, the
 	// coop HUD and the challenge mode timer panel.
 	void Fixes::install_hud_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// the fields of view the game resets on every load.
 		require( m_hold_fov.install( m_modules, held_cvar_t::fov ),
 		         "hold_fov: the client's cl_fov reset wasn't found on this build; cl_fov still works, but the game "
@@ -156,7 +158,7 @@ namespace p2sr {
 
 		// the challenge mode timer panel's draw test.
 		require( m_stock_cm_timer.install( m_modules ),
-		         why( names.cm_stats_should_draw,
+		         why( sdk::CHUDChallengeStats::ShouldDraw.signature( ).ported( ),
 		              "stock_cm_timer: the challenge mode timer panel's draw test wasn't found on this build; the "
 		              "panel shows as the game has it",
 		              "stock_cm_timer: not ported to this OS yet; the game's challenge mode timer panel shows as the "
@@ -165,38 +167,32 @@ namespace p2sr {
 
 	// the portal gun's sway, its shadows and its missing view model.
 	void Fixes::install_viewmodel_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// the sway.
-		require( m_viewmodel_sway.install( m_modules ),
-		         why( names.view_model_lag,
+		require( m_viewmodel_sway.install( ),
+		         why( sdk::C_BaseViewModel::CalcViewModelLag.signature( ).ported( ),
 		              "no_weapon_sway: the view model's lag function wasn't found on this build; the portal gun sways "
 		              "as the game has it",
 		              "no_weapon_sway: not ported to this OS yet; the portal gun sways as the game has it" ) );
 		require(
-		    m_viewmodel_shadow.install( m_modules, m_interfaces ),
-		    why( names.shadow_add_to_receiver,
+		    m_viewmodel_shadow.install( m_interfaces ),
+		    why( sdk::CClientShadowMgr::AddShadowToReceiver.signature( ).ported( ),
 		         "no_viewmodel_shadow: the shadow manager's AddShadowToReceiver or the model names weren't found on "
 		         "this build; the portal gun takes shadows as the game has it",
 		         "no_viewmodel_shadow: not ported to this OS yet; the portal gun takes shadows as the game has it" ) );
 
 		// the missing view model, which the server makes again.
 		require( m_viewmodel_restore.install( m_modules ),
-		         why( names.player_create_view_model,
+		         why( sdk::CBasePlayer::CreateViewModel.signature( ).ported( ),
 		              "fix_viewmodel: the server's CreateViewModel or its globals weren't found on this build; a "
 		              "missing portal gun stays missing",
 		              "fix_viewmodel: not ported to this OS yet; a missing portal gun stays missing" ) );
 	}
 
 	void Fixes::install_input_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// the wait for input while the game isn't focused.
 		require( m_no_focus_sleep.install( m_modules ),
-		         why( names.sleep_until_input_slot,
-		              "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an "
-		              "unfocused game still slows down",
-		              "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" ) );
+		         "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an "
+		         "unfocused game still slows down" );
 
 		// the mouse, read on a thread of its own. on Linux the game's read of the mouse comes first: the viewsnaps'
 		// count divider works there without the thread too, and the client says so when it isn't there
@@ -207,12 +203,12 @@ namespace p2sr {
 		    "raw_mouse_thread: the game's mouse code wasn't found on this build; the game reads the mouse itself" );
 
 		// the view's drift while the mouse is still.
-		require( m_angle_decay.install( m_modules, m_interfaces.entity_list( ) ),
+		require( m_angle_decay.install( m_interfaces.entity_list( ) ),
 		         "no_small_angle_decay: the client's ApplyMouse wasn't found on this build; the view drifts as the "
 		         "game has it" );
 		require(
 		    m_angle_decay.minor_available( ),
-		    why( names.apply_mouse_acos,
+		    why( apply_mouse_acos.ported( ),
 		         "no_minor_angle_decay: the client's ApplyMouse or its arc cosine call wasn't found on this build; "
 		         "the view drifts as the game has it",
 		         "no_minor_angle_decay: not applicable here: this OS's game computes the pitch in float already" ) );
@@ -242,7 +238,7 @@ namespace p2sr {
 		         "frametime_uncap: not ported to this OS yet; above 1000 fps game time runs ahead of real time" ) );
 
 		// workshop maps don't download. p2sr_status says which of its two ways it found.
-		require( m_ugc_download_guard.install( m_modules ),
+		require( m_ugc_download_guard.install( ),
 		         "ugc_download_guard: neither the game's workshop update nor its download-finished handler was found "
 		         "on this build; workshop maps download and a big one can stop the game" );
 	}
@@ -253,13 +249,18 @@ namespace p2sr {
 		// heavy entities, sent all the time.
 		require(
 		    m_heavy_entities.install( ),
-		    "send_heavy_entities: the server's PVS test wasn't found on this build; heavy entities are sent as the "
-		    "game has it" );
+		    why(
+		        sdk::CServerNetworkProperty::IsInPVS.signature( ).ported( ),
+		        "send_heavy_entities: the server's PVS test wasn't found on this build; heavy entities are sent as the "
+		        "game has it",
+		        "send_heavy_entities: not ported to this OS yet" ) );
 
 		// Steam's failed logon checks.
 		require( m_steam_logon.install( ),
-		         "keep_steam_logon: the engine's Steam deny handlers weren't found on this build; a failed Steam logon "
-		         "check drops the player as the game has it" );
+		         why( sdk::CSteam3Server::DropDenied.signature( ).ported( ),
+		              "keep_steam_logon: the engine's Steam deny handlers weren't found on this build; a failed Steam "
+		              "logon check drops the player as the game has it",
+		              "keep_steam_logon: not ported to this OS yet" ) );
 
 		// entity slots' serials, which two rows use.
 		const bool serials = m_entity_serials.install( m_modules, m_commands );
@@ -292,8 +293,8 @@ namespace p2sr {
 		         "stock size" );
 
 		// the stock dots under a custom crosshair.
-		require( m_stock_dots.install( m_modules ), "custom_crosshair: the stock crosshair's dots weren't found on "
-		                                            "this build; they show under a custom crosshair" );
+		require( m_stock_dots.install( ), "custom_crosshair: the stock crosshair's dots weren't found on "
+		                                  "this build; they show under a custom crosshair" );
 	}
 
 	void Fixes::install_frame_limiter( ) {
@@ -386,7 +387,7 @@ namespace p2sr {
 		if( m_partner_view.reuse_available( ) )
 			return nullptr;
 
-		if( !game::portal2_fixes_signatures( ).split_view_player )
+		if( !sdk::GetSplitScreenViewPlayer.signature( ).ported( ) )
 			return "partner_view_fps: not ported to this OS yet";
 
 		return display ? "partner_view_fps: optional partner-view hooks unavailable"

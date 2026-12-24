@@ -2,7 +2,6 @@
 
 #include "address.h"
 #include "hook.h"
-#include "portal2_context.h"
 
 #include <cstdint>
 #include <vector>
@@ -21,7 +20,7 @@ namespace p2sr {
 
 		// finds the function, but patches nothing until set_enabled( true ). false when the signature isn't
 		// on this OS or doesn't match.
-		bool install( const portal2_modules_t& modules );
+		bool install( );
 		void remove( );
 
 		// on writes a return over the function's start, off puts the game's bytes back.

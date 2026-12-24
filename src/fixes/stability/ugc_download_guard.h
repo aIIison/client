@@ -1,8 +1,7 @@
 #pragma once
 
-#include "abi.h"
-#include "detour.h"
-#include "portal2_context.h"
+#include "client/workshop.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstddef>
@@ -39,9 +38,9 @@ namespace p2sr {
 		UgcDownloadGuard( const UgcDownloadGuard& )            = delete;
 		UgcDownloadGuard& operator=( const UgcDownloadGuard& ) = delete;
 
-		// detours the manager's update, or the finished handler when that isn't found. false, changing
-		// nothing, when neither is on this OS or build.
-		bool install( const portal2_modules_t& modules );
+		// hooks the manager's update, or the finished handler when that isn't found. false, changing nothing, when
+		// neither is on this OS or build.
+		bool install( );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -53,7 +52,7 @@ namespace p2sr {
 		}
 
 		ugc_guard_mode_t mode( ) const noexcept {
-			return ugc_guard_mode( m_update.installed( ), m_finished.installed( ) );
+			return ugc_guard_mode( m_Update.installed( ), m_Steam_OnUGCDownload.installed( ) );
 		}
 
 		// finished downloads dropped so far (the fallback).
@@ -62,25 +61,14 @@ namespace p2sr {
 		}
 
 	private:
-		// the workshop manager's per-frame update.
-		using update_fn_t = void( P2SR_THISCALL* )( void* manager );
-
-		// a file request's handler of a finished download, given Steam's result and whether Steam's I/O
-		// failed.
-		using finished_fn_t = void( P2SR_THISCALL* )( void* request, const void* result, bool io_failure );
-
-		static void P2SR_THISCALL_HOOK Update( void* manager P2SR_EDX );
-		static void P2SR_THISCALL_HOOK Finished( void* request P2SR_EDX, const void* result, bool io_failure );
+		static void Update( sdk::CWorkshopManager* manager );
+		static void Steam_OnUGCDownload( sdk::CUGCFileRequest* request, const void* result, bool io_failure );
 
 		static UgcDownloadGuard* m_instance;
 
-		// static: when another tool patched over ours, remove( ) leaves the detour in, and it still needs
-		// the original.
-		static std::atomic< update_fn_t >   m_update_original;
-		static std::atomic< finished_fn_t > m_finished_original;
+		static inline Hook< void( sdk::CWorkshopManager* ) >                   m_Update;
+		static inline Hook< void( sdk::CUGCFileRequest*, const void*, bool ) > m_Steam_OnUGCDownload;
 
-		Detour                       m_update;
-		Detour                       m_finished;
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint32_t > m_dropped{ };
 

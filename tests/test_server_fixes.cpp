@@ -1,5 +1,6 @@
 #include "tests.h"
 #include "address.h"
+#include "client/workshop.h"
 #include "config.h"
 #include "stability/entity_serials.h"
 #include "feature_table.h"
@@ -20,12 +21,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <string>
 
 namespace p2sr::tests {
 	namespace {
 		// the Windows client's two signatures and prologues.
-		bool ugc_on_windows( const game::fixes_signatures_t& game ) {
+		bool ugc_on_windows( ) {
 			// the workshop manager's update at 0x10416e60, whole.
 			static constexpr std::uint8_t update[]{ 0x56, 0x8b, 0xf1, 0x80, 0xbe, 0x44, 0x01, 0x00, 0x00, 0x00,
 			                                        0x75, 0x0b, 0x8d, 0x8e, 0x10, 0x01, 0x00, 0x00, 0xe8, 0x49,
@@ -38,14 +38,13 @@ namespace p2sr::tests {
 			    0x02, 0x00, 0x00, 0xa1, 0xc0, 0xb0, 0x92, 0x10, 0x53, 0x33, 0xdb, 0xc7, 0x45, 0x0c, 0xff, 0xff,
 			    0xff, 0xff, 0x89, 0x5d, 0xec, 0x89, 0x5d, 0xf0, 0x3b, 0xc3, 0x74, 0x08, 0x8b, 0x48, 0x28, 0x89,
 			    0x4d, 0xfc, 0xeb, 0x05, 0x89, 0x5d, 0xfc, 0x8b, 0xcb, 0x8b, 0x01, 0x8b, 0x40, 0x68 };
-			return matches_recorded( game.ugc_workshop_update, update, sizeof( update ) ) &&
-			       game.ugc_workshop_update_prologue == 10 &&
-			       matches_recorded( game.ugc_download_finished, finished, sizeof( finished ) ) &&
-			       game.ugc_download_finished_prologue == 9;
+
+			return fits_recorded( sdk::CWorkshopManager::Update.signature( ), update, 10 ) &&
+			       fits_recorded( sdk::CUGCFileRequest::Steam_OnUGCDownload.signature( ), finished, 9 );
 		}
 
 		// the same in client.so.
-		bool ugc_on_linux( const game::fixes_signatures_t& game ) {
+		bool ugc_on_linux( ) {
 			// client.so: the update at 0x8f6e70, whole, and the finished
 			// handler at 0x8f6540, up to its GetUGCDetails call.
 			static constexpr std::uint8_t linux_update[]{
@@ -62,21 +61,14 @@ namespace p2sr::tests {
 			    0x8d, 0x4c, 0x24, 0x18, 0x51, 0x8d, 0x4c, 0x24, 0x18, 0x51, 0x8d, 0x4c, 0x24, 0x18, 0x51, 0xff,
 			    0xb3, 0x90, 0x03, 0x00, 0x00, 0xff, 0xb3, 0x8c, 0x03, 0x00, 0x00, 0x56, 0xff, 0x50, 0x68 };
 
-			return matches_recorded( game.ugc_workshop_update, linux_update, sizeof( linux_update ) ) &&
-			       game.ugc_workshop_update_prologue == 8 &&
-			       matches_recorded( game.ugc_download_finished, linux_finished, sizeof( linux_finished ) ) &&
-			       game.ugc_download_finished_prologue == 10;
+			return fits_recorded( sdk::CWorkshopManager::Update.signature( ), linux_update, 8 ) &&
+			       fits_recorded( sdk::CUGCFileRequest::Steam_OnUGCDownload.signature( ), linux_finished, 10 );
 		}
 
 		// the two signatures against both clients (docs/re/steam_ugc.md); the row is on by default, allowed in runs and
 		// served by Fixes.
 		bool test_ugc_download_signatures( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			// exactly one OS's bytes and prologues match.
-			const bool on_windows = ugc_on_windows( game );
-			const bool on_linux   = ugc_on_linux( game );
-			if( on_windows == on_linux )
+			if( !( os::linux_build ? ugc_on_linux( ) : ugc_on_windows( ) ) )
 				return false;
 
 			// the row.
@@ -120,20 +112,6 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
-		// whether a declaration's signature fits the start of these recorded bytes, and a hook moves that many of them.
-		template < std::size_t size >
-		bool fits_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ], std::size_t prologue ) {
-			const marked_signature_t marked = parse_marks( signature.text( ) );
-			return matches_recorded( marked.m_bytes.c_str( ), bytes, size ) && marked.m_prologue == prologue;
-		}
-
-		// whether it leads to the address that stands there in them.
-		bool leads_to_recorded( const Signature& signature, const std::uint8_t* bytes, std::uint32_t address ) {
-			const marked_signature_t marked = parse_marks( signature.text( ) );
-			return marked.m_lead_size == sizeof( address ) &&
-			       Address( bytes ).at< std::uint32_t >( marked.m_lead ) == address;
-		}
-
 		// server.dll and engine.dll.
 		bool server_fixes_on_windows( const game::fixes_signatures_t& game ) {
 			// CServerNetworkProperty::IsInPVS, 0x102453f0.
@@ -161,8 +139,7 @@ namespace p2sr::tests {
 			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), in_pvs, 5 ) &&
 			       matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
 			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), server_deny, 6 ) &&
-			       fits_recorded( deny_table, client_deny, 0 ) &&
-			       leads_to_recorded( deny_table, client_deny, 0x10363194u );
+			       find_recorded( deny_table, client_deny ).m_address == Address{ 0x10363194u };
 		}
 
 		// server.so: IsInPVS at 0xa84690, OnRemoveEntity at 0x7ac6f0. engine.so: the deny helper at 0x56f5d0,
@@ -190,8 +167,7 @@ namespace p2sr::tests {
 			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs, 6 ) &&
 			       matches_recorded( game.entity_list_on_remove, linux_on_remove, sizeof( linux_on_remove ) ) &&
 			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), linux_server_deny, 7 ) &&
-			       fits_recorded( deny_table, linux_client_deny, 0 ) &&
-			       leads_to_recorded( deny_table, linux_client_deny, 0x777bc8u );
+			       find_recorded( deny_table, linux_client_deny ).m_address == Address{ 0x777bc8u };
 		}
 
 		// the four signatures against the server and engine modules of both builds (docs/re/server_fixes.md).

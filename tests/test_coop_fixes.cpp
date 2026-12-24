@@ -124,7 +124,7 @@ namespace p2sr::tests {
 		}
 
 		// the Windows client's two functions.
-		bool coop_hud_on_windows( const game::fixes_signatures_t& game ) {
+		bool coop_hud_on_windows( ) {
 			// CHudMultiplayerBasicInfo::ShouldDraw, 0x103b2d00.
 			static constexpr std::uint8_t should_draw[]{
 			    0x8b, 0x0d, 0xcc, 0x9c, 0x9a, 0x10, 0x85, 0xc9, 0x74, 0x28, 0x8b, 0x01, 0x8b, 0x90,
@@ -137,12 +137,12 @@ namespace p2sr::tests {
 			                                           0x53, 0x56, 0x8b, 0x75, 0x08, 0x89, 0x4d, 0xfc, 0x8b,
 			                                           0x4e, 0x14, 0x57, 0x83, 0xf9, 0x08, 0x7c, 0x60 };
 
-			return matches_recorded( game.coop_score_should_draw, should_draw, sizeof( should_draw ) ) &&
-			       matches_recorded( game.chat_say_text2, say_text2, sizeof( say_text2 ) );
+			return fits_recorded( sdk::CHudMultiplayerBasicInfo::ShouldDraw.signature( ), should_draw ) &&
+			       fits_recorded( sdk::CHudChat::MsgFunc_SayText2.signature( ), say_text2 );
 		}
 
 		// the same two in client.so.
-		bool coop_hud_on_linux( const game::fixes_signatures_t& game ) {
+		bool coop_hud_on_linux( ) {
 			// client.so: the ShouldDraw copy at 0xd29eb0 and the 13 bytes after
 			// it, and MsgFunc_SayText2 at 0xb294f0.
 			static constexpr std::uint8_t linux_should_draw[]{
@@ -155,19 +155,15 @@ namespace p2sr::tests {
 			    0x55, 0x57, 0x56, 0x53, 0x81, 0xec, 0x1c, 0x1b, 0x00, 0x00, 0x8b, 0x9c, 0x24, 0x34,
 			    0x1b, 0x00, 0x00, 0x8b, 0x43, 0x14, 0x8b, 0x53, 0x10, 0x83, 0xf8, 0x07, 0x89, 0x54,
 			    0x24, 0x04, 0x0f, 0x8f, 0x6c, 0x01, 0x00, 0x00, 0x8b, 0x73, 0x1c, 0x8b, 0x4b, 0x18 };
-			return matches_recorded( game.coop_score_should_draw, linux_should_draw, sizeof( linux_should_draw ) ) &&
-			       matches_recorded( game.chat_say_text2, linux_say_text2, sizeof( linux_say_text2 ) );
+
+			return fits_recorded( sdk::CHudMultiplayerBasicInfo::ShouldDraw.signature( ), linux_should_draw ) &&
+			       fits_recorded( sdk::CHudChat::MsgFunc_SayText2.signature( ), linux_say_text2 );
 		}
 
 		// the coop score and chat signatures against both clients (docs/re/coop_hud.md); both rows are on by default,
 		// allowed in runs and served by Fixes.
 		bool test_coop_hud( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			// exactly one OS's bytes match.
-			const bool on_windows = coop_hud_on_windows( game );
-			const bool on_linux   = coop_hud_on_linux( game );
-			if( on_windows == on_linux )
+			if( !( os::linux_build ? coop_hud_on_linux( ) : coop_hud_on_windows( ) ) )
 				return false;
 
 			// the two rows.

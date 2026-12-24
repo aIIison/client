@@ -139,13 +139,12 @@ namespace p2sr::tests {
 			    &game_t::cvars[ 0 ].m_variable;
 
 			std::vector< void* > engine_table( 256 );
-			engine_table[ sdk::IVEngineClient::key_binding_for_key_slot ] =
-			    reinterpret_cast< void* >( &game_t::binding );
-			engine_table[ sdk::IVEngineClient::execute_client_cmd_slot ] =
-			    reinterpret_cast< void* >( &game_t::execute );
-			engine_table[ sdk::IVEngineClient::get_game_directory_slot ] =
-			    reinterpret_cast< void* >( &game_t::game_folder );
-			void** engine_object = engine_table.data( );
+			void**               engine_object = engine_table.data( );
+			auto* const          engine_client = reinterpret_cast< sdk::IVEngineClient* >( &engine_object );
+
+			*( &engine_client->Key_BindingForKey ).m_slot = reinterpret_cast< void* >( &game_t::binding );
+			*( &engine_client->ExecuteClientCmd ).m_slot  = reinterpret_cast< void* >( &game_t::execute );
+			*( &engine_client->GetGameDirectory ).m_slot  = reinterpret_cast< void* >( &game_t::game_folder );
 
 			void*       input_table[ 32 ]{ };
 			void**      input_object = input_table;
@@ -163,8 +162,7 @@ namespace p2sr::tests {
 			expect( write_file( file.u8string( ), "unbindall" ) );
 
 			GameConfig config;
-			expect( config.install( reinterpret_cast< sdk::ICvar* >( cvar_object ),
-			                        reinterpret_cast< sdk::IVEngineClient* >( &engine_object ), input ) );
+			expect( config.install( reinterpret_cast< sdk::ICvar* >( cvar_object ), engine_client, input ) );
 
 			// nothing changed: no write. a change: once it stood still for a look, and once only.
 			expect( !config.write_changes( false ) );

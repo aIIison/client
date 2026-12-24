@@ -62,18 +62,12 @@ namespace p2sr::tests {
 			    !signature_holds( game.current_view_id_store, game.xref_current_view_id ) ||
 			    !signature_holds( game.view_render, 0 ) ||
 			    !signature_holds( game.globals_frame, game.xref_globals_pointer ) ||
-			    !signature_holds( game.split_view_player, game.xref_split_view_local_mask ) ||
-			    !signature_holds( game.split_view_player, game.xref_split_view_remote_players ) ||
 			    !signature_holds( game.materials_end_frame, 0 ) || !signature_holds( game.materials_begin_frame, 0 ) ||
 			    !signature_holds( game.materials_queued_context_ctor, 0 ) ||
 			    !signature_holds( game.materials_lock_render_data, 0 ) ||
 			    !signature_holds( game.materials_memory_stack_init, 0 ) ||
 			    !signature_holds( game.materials_memory_stack_term, 0 ) ||
-			    !signature_holds( game.materials_force_single_threaded, 0 ) ||
-			    !signature_holds( game.fov_layout_add, 0 ) || !signature_holds( game.fov_layout_remove, 0 ) ||
-			    !signature_holds( game.fov_cvar_ref, game.xref_fov_cvar_ref ) ||
-			    !signature_holds( game.fov_cvar_ref, game.xref_fov_cvar_name ) ||
-			    !signature_holds( game.fov_write, game.xref_fov_write_ref ) )
+			    !signature_holds( game.materials_force_single_threaded, 0 ) )
 				return false;
 
 			return true;
@@ -100,38 +94,6 @@ namespace p2sr::tests {
 				    call[ at ].m_value != 0xe8 )
 					return false;
 			}
-
-			return true;
-		}
-
-		// hold_fov's and hold_viewmodel_fov's entries come as whole sets and make a patch.
-		bool fov_entries_hold( const game::fixes_signatures_t& game ) {
-			// hold_fov's fields come as one set (the second copy only where
-			// the update is inlined twice), and the call it swaps is the end
-			// of fov_write, as many fixed bytes as the replacement.
-			const bool fov = game.fov_layout_add && game.fov_cvar_ref && game.fov_write && game.fov_write_skip &&
-			                 game.fov_search_length > 0;
-			if( ( game.fov_layout_add || game.fov_layout_remove || game.fov_write ) && !fov )
-				return false;
-
-			std::vector< std::uint8_t > original, skip;
-
-			if( game.fov_write && !cvar_write_patch( held_write( game, held_cvar_t::fov ), original, skip ) )
-				return false;
-
-			// hold_viewmodel_fov's come as one set too, only with hold_fov's
-			// layout entries, and swap a fixed call as well.
-			const bool viewmodel = game.viewmodel_fov_cvar_ref && game.viewmodel_fov_write &&
-			                       game.viewmodel_fov_write_skip;
-			if( ( game.viewmodel_fov_cvar_ref || game.viewmodel_fov_write ) && ( !viewmodel || !fov ) )
-				return false;
-
-			if( game.viewmodel_fov_write &&
-			    ( !cvar_write_patch( held_write( game, held_cvar_t::viewmodel_fov ), original, skip ) ||
-			      !signature_holds( game.viewmodel_fov_cvar_ref, game.xref_viewmodel_fov_cvar_ref ) ||
-			      !signature_holds( game.viewmodel_fov_cvar_ref, game.xref_viewmodel_fov_cvar_name ) ||
-			      !signature_holds( game.viewmodel_fov_write, game.xref_viewmodel_fov_write_ref ) ) )
-				return false;
 
 			return true;
 		}
@@ -177,8 +139,7 @@ namespace p2sr::tests {
 			// a null signature is unavailable on this OS; a filled one must hold up.
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
 
-			return operands_hold( game ) && limiter_sites_hold( game ) && fov_entries_hold( game ) &&
-			       queued_frames_hold( game );
+			return operands_hold( game ) && limiter_sites_hold( game ) && queued_frames_hold( game );
 		}
 
 		// the fixes report nothing available before they installed, the way a
@@ -291,8 +252,6 @@ namespace p2sr::tests {
 		// the signature against both clients (docs/re/cm_hud.md). the row is off by default, under Timer; switching it
 		// reaches the client, and the hooked test keeps the game's yes only while it is on.
 		bool test_stock_cm_timer( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
 			// CHUDChallengeStats::ShouldDraw, 0x103b1b40, whole.
 			static constexpr std::uint8_t should_draw[]{ 0x56, 0x8b, 0xf1, 0xe8, 0x68, 0xfe, 0xff, 0xff,
 			                                             0x84, 0xc0, 0x74, 0x08, 0x8b, 0xce, 0x5e, 0xe9,
@@ -305,9 +264,9 @@ namespace p2sr::tests {
 			    0x84, 0xc0, 0x75, 0x0b, 0x83, 0xc4, 0x08, 0x31, 0xc0, 0x5b, 0xc3, 0x8d, 0x74, 0x26, 0x00, 0x89, 0x5c,
 			    0x24, 0x10, 0x83, 0xc4, 0x08, 0x5b, 0xe9, 0xd3, 0x3e, 0xdf, 0xff, 0x66, 0x90, 0x90, 0xb8 };
 
-			// exactly one OS's bytes match.
-			if( matches_recorded( game.cm_stats_should_draw, should_draw, sizeof( should_draw ) ) ==
-			    matches_recorded( game.cm_stats_should_draw, linux_should_draw, sizeof( linux_should_draw ) ) )
+			const Signature& signature = sdk::CHUDChallengeStats::ShouldDraw.signature( );
+			if( !( os::linux_build ? fits_recorded( signature, linux_should_draw )
+			                       : fits_recorded( signature, should_draw ) ) )
 				return false;
 
 			// the row: off by default, a fix.
@@ -328,15 +287,13 @@ namespace p2sr::tests {
 		// the help format's patch, on a copy of the game's text: a long description prints whole, a short one as
 		// before, and the bytes come back.
 		bool test_help_text( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			static constexpr char           stock[]{ "%-80s - %.80s\n" };
-			char                            format[ sizeof( stock ) ];
+			static constexpr char stock[]{ "%-80s - %.80s\n" };
+			char                  format[ sizeof( stock ) ];
 			std::memcpy( format, stock, sizeof( stock ) );
 			std::vector< std::uint8_t > original, patched;
 
-			if( !matches_recorded( game.help_format, reinterpret_cast< const std::uint8_t* >( format ),
-			                       sizeof( format ) ) ||
-			    !signature_patch( game.help_format, game.help_format_text, game.help_format_full, original, patched ) )
+			if( !matches_recorded( help_format, reinterpret_cast< const std::uint8_t* >( format ), sizeof( format ) ) ||
+			    !signature_patch( help_format, help_format_text, help_format_full, original, patched ) )
 				return false;
 
 			// patched: a short line prints as before, a long one whole.
@@ -345,7 +302,7 @@ namespace p2sr::tests {
 			std::snprintf( before, sizeof( before ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );
 			BytePatch patch;
 
-			if( !patch.install( format + game.help_format_text, original, patched ) )
+			if( !patch.install( format + help_format_text, original, patched ) )
 				return false;
 
 			std::snprintf( after, sizeof( after ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );

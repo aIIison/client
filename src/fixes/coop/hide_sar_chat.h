@@ -1,9 +1,9 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "client/hud.h"
 #include "interfaces/client.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstddef>
@@ -53,7 +53,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_say_text2.installed( );
+			return m_MsgFunc_SayText2.installed( );
 		}
 
 	private:
@@ -61,16 +61,15 @@ namespace p2sr {
 		// bytes.
 		static constexpr std::size_t max_text{ 256 };
 
-		using say_text2_fn_t = void( P2SR_THISCALL* )( void*, sdk::bf_read* );
-
-		static void P2SR_THISCALL_HOOK SayText2( void* self P2SR_EDX, sdk::bf_read* message );
+		static void MsgFunc_SayText2( sdk::CHudChat* chat, sdk::bf_read* message );
 
 		static HideSarChat* m_instance;
+
+		static inline Hook< void( sdk::CHudChat*, sdk::bf_read* ) > m_MsgFunc_SayText2;
 
 		// whether this message is SAR's. one that can't be read isn't, so it shows as the game would show it.
 		bool hides( const sdk::bf_read& message ) const noexcept;
 
-		VmtHook                      m_say_text2;
 		std::atomic_bool             m_enabled{ };
 		std::atomic< std::uint64_t > m_hidden{ };  // lines dropped; the first is logged
 	};

@@ -1,11 +1,12 @@
 #pragma once
 
 #include "abi.h"
-#include "detour.h"
+#include "client/input.h"
 #include "hook.h"
-#include "portal2_context.h"
+#include "interfaces/client_entities.h"
+#include "linux_build.h"
+#include "typed_hook.h"
 
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +31,17 @@ namespace p2sr {
 			after[ 0 ] = before[ 0 ];
 	}
 
+	// how far up or down the pitch has to be for the small fix.
+	inline constexpr float small_angle_decay_min_pitch{ os::linux_build ? 0.0f : 15.0f };
+
+	// the pitch's arc cosine in ApplyMouse, which the minor fix replaces: fld; call _CIacos (1); fmul 57.29578. the
+	// Linux game computes it in float itself.
+	inline const Signature apply_mouse_acos{
+	    sdk::client,
+	    "F3 0F 11 45 0C D9 45 0C [1: E8 ? ? ? ?] D8 0D ? ? ? ? 8B 0D ? ? ? ? 8B 11 D8 2D ? ? ? ? 8B 42 4C D9 5D 0C "
+	    "FF D0 D8 4D 18",
+	    on_linux( nullptr ) };
+
 	// the view p2sr_angle_decay_test holds still: at the pitch clamp.
 	inline constexpr float angle_decay_test_pitch{ 89.0f };
 	inline constexpr float angle_decay_test_yaw{ 30.0f };
@@ -48,17 +60,16 @@ namespace p2sr {
 		AngleDecay( const AngleDecay& )            = delete;
 		AngleDecay& operator=( const AngleDecay& ) = delete;
 
-		// finds ApplyMouse and, on Windows, its arc cosine call, but patches nothing until a set_*_enabled.
-		// entities is where the small rule finds the player. false when the signatures aren't on this OS or
-		// don't match.
-		bool install( const portal2_modules_t& modules, sdk::IClientEntityList* entities );
+		// finds ApplyMouse and, on Windows, its arc cosine call, but patches nothing until a set_*_enabled. entities is
+		// where the small rule finds the player. false when something isn't found.
+		bool install( sdk::IClientEntityList* entities );
 		void remove( );
 
 		void set_minor_enabled( bool enabled );
 		void set_small_enabled( bool enabled );
 
 		bool installed( ) const noexcept {
-			return m_function != nullptr;
+			return static_cast< bool >( m_function );
 		}
 
 		// whether the game has an arc cosine for the minor fix to replace.
@@ -71,7 +82,7 @@ namespace p2sr {
 		}
 
 		bool small_enabled( ) const noexcept {
-			return m_apply_mouse.installed( );
+			return m_ApplyMouse.installed( );
 		}
 
 		// p2sr_angle_decay_test: runs the game's ApplyMouse passes times on angles with the mouse still, as
@@ -80,24 +91,14 @@ namespace p2sr {
 		bool hold_still( int passes, float mouse_y, float ( &angles )[ 3 ] ) const;
 
 	private:
-		// ApplyMouse( slot, view angles, user command, mouse x, mouse y ).
-		using apply_mouse_fn_t = void( P2SR_THISCALL* )( void* input, int slot, float* angles, void* command,
-		                                                 float mouse_x, float mouse_y );
+		using apply_mouse_hook_t = Hook< void( sdk::C_Paint_Input*, int, float*, void*, float, float ) >;
 
-		// C_BasePlayer::GetLocalPlayer( split-screen slot, -1 the active one ).
-		using local_player_fn_t = void*(P2SR_CDECL*)( int slot );
-
-		// the player's portal-local data, which holds its up vector.
-		using portal_local_fn_t = std::uint8_t*(P2SR_THISCALL*)( void* player );
-
-		static void P2SR_THISCALL_HOOK ApplyMouse( void* input P2SR_EDX, int slot, float* angles, void* command,
-		                                           float mouse_x, float mouse_y );
+		static void ApplyMouse( sdk::C_Paint_Input* input, int slot, float* angles, void* command, float mouse_x,
+		                        float mouse_y );
 
 		static AngleDecay* m_instance;
 
-		// static: when another tool patched over ours, remove( ) leaves the detour in, and it still needs
-		// the original.
-		static std::atomic< apply_mouse_fn_t > m_original;
+		static inline apply_mouse_hook_t m_ApplyMouse;
 
 		// whether the player's up vector is the world's. as in SAR's small patch, the player is entity slot
 		// + 1, from ApplyMouse's split-screen slot, not the active one.
@@ -106,10 +107,7 @@ namespace p2sr {
 		// writes the code the arc cosine's call goes to. false when it can't.
 		bool build_thunk( );
 
-		// ApplyMouse, and the small fix's detour of it.
-		void*       m_function{ };
-		std::size_t m_prologue{ };
-		Detour      m_apply_mouse;
+		apply_mouse_hook_t::address_t m_function;
 
 		// the minor fix: the call it replaces, and the page of code it goes to.
 		std::uint8_t* m_acos_call{ };
@@ -118,16 +116,8 @@ namespace p2sr {
 		std::size_t   m_thunk_size{ };
 		CallSitePatch m_acos_patch;
 
-		// what the small fix's rule needs to know of the player.
-		local_player_fn_t       m_local_player{ };
-		portal_local_fn_t       m_portal_local{ };
 		sdk::IClientEntityList* m_entities{ };
-		std::ptrdiff_t          m_up_offset{ };
-		float                   m_min_pitch{ };
-
-		// the test's input object, and ApplyMouse's slot in its vtable.
-		void**      m_input{ };
-		std::size_t m_apply_mouse_slot{ };
+		sdk::CInput* const*     m_input{ };  // for the test
 	};
 
 }

@@ -175,7 +175,6 @@ bool MenusPart::watch_pb( const char* map ) {
 | Methods and free functions | snake_case | `install`, `remove`, `set_enabled`, `find_unique` |
 | Bool functions | no `is_` / `has_` prefix | `installed( )`, `enabled( )`, `running( )` |
 | Setters | `set_x` | `set_mode`, `set_enabled` |
-| Hook entry points | PascalCase, named after the engine function | `UiLayer::Present`, `UiLayer::Reset` |
 | Console command handlers | `<name>_command` | `status_command`, `restart_command` |
 | Members (also statics and struct fields) | `m_` + snake_case | `m_attempts`, `static Client* m_instance;` |
 | Game-owned fields (typed in `src/engine/`) | the SDK's spelling; a plain name where the SDK has no prefix | `m_vecOrigin`, `m_fFlags`, `tickcount` |
@@ -246,17 +245,17 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   asks for an event or a getter.
 - **Game objects** in engine, fixes and frontend code are read the way features read them: typed fields and named methods, never `at< T >( offset )` or a literal offset. Each offset is pinned with a `static_assert` where its struct is declared, in `src/engine/interfaces/`.
 
-### The game's functions in one place (trial, #1780)
-Three features are written this way: `heavy_entities`, `key_releases` and `steam_logon`. Until the maintainer has
-decided on the rest, everything else stays as described above.
-
-What the game has is declared once, in `src/source_sdk/`, in the file of its class, with the values of both systems:
+### The game's functions in one place
+What the game has is declared once, in `src/source_sdk/`, in the file of its class, with the values of both systems.
+An interface or game object that is already a struct in `src/engine/interfaces/` has its functions there.
 
 ```cpp
-// found by its signature. the bytes before | are the ones a hook moves; [ ] is around what a signature leads to:
-// [E8 ? ? ? ?] is the function that call goes to, [? ? ? ?] the address stored there.
-static inline Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08",
-	                                                               on_linux( "55 57 56 53 31 DB | 83 EC 0C" ) };
+class CPlayer {
+public:
+	// found by its signature. the bytes before | are the ones a hook moves.
+	static inline Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08",
+	                                                                   on_linux( "55 57 56 53 31 DB | 83 EC 0C" ) };
+};
 
 // virtual functions, by their slots. nothing goes before the union.
 class IPanel {
@@ -269,19 +268,37 @@ public:
 static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
 ```
 
-Both are called like any function, and `&` gives where they are. A `Hook` takes that and a plain function:
+A function that isn't on a system says so: `on_linux( nullptr )` for a signature, `windows_only` or `linux_only` for a slot. A plain
+function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`.
+
+Brackets are around what a signature leads to: `[E8 ? ? ? ?]` is the function that call goes to, `[? ? ? ?]` the
+address stored there. What else a feature reads out of the code gets a number, and the comment says what each is:
 
 ```cpp
-static bool on_holds( CPlayer* player, int slot );
-static inline Hook< bool( CPlayer* player, int slot ) > m_holds;
+// 1 is the offset of the view models' handles in the player, 2 the entity list.
+const auto create   = &sdk::CBasePlayer::CreateViewModel;
+const int  handles  = create.mark( 1 ).value< std::int32_t >( );
+const auto entities = create.mark( 2 ).lead( ).as< const CBaseEntityList* const* >( );
+```
 
-m_holds.install< &on_holds >( &CPlayer::Holds );                // false when it isn't found
-m_visible.install< &on_visible >( &panel->Visible, module );    // or when the slot isn't in that module
-m_holds.original( player, slot );                               // the game's own, or an earlier hook
+Both kinds are called like any function, and `&` gives where they are. A `Hook` takes that and a plain function. The
+two are named as the SDK names the game's function:
+
+```cpp
+static bool Holds( CPlayer* player, int slot );
+static inline Hook< bool( CPlayer* player, int slot ) > m_Holds;
+
+m_Holds.install< &Holds >( &sdk::CPlayer::Holds );              // false when it isn't found
+m_Visible.install< &Visible >( &panel->Visible, module );       // or when the slot isn't in that module
+m_Holds.original( player, slot );                               // the game's own, or an earlier hook
 ```
 
 A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes
-through the whole module each time.
+through the whole module each time. A place in the middle of a function that a patch changes stays beside its patch, as
+a `Signature`.
+
+Not everything is written this way yet (#1795). Code that isn't keeps its values in the per-OS signature files and
+its slots as `*_slot` constants, as described above and below. Don't add to those.
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with

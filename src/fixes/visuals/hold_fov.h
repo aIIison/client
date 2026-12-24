@@ -1,8 +1,8 @@
 #pragma once
 
 #include "address.h"
-#include "fixes_signatures.h"
 #include "hook.h"
+#include "linux_build.h"
 #include "portal2_context.h"
 
 #include <array>
@@ -19,27 +19,26 @@ namespace p2sr {
 		viewmodel_fov,  // cl_viewmodelfov, the portal gun's
 	};
 
-	// one of those writes, as the signatures describe it. all null when the OS has none.
+	// one of those writes, as the client's code has it.
 	struct cvar_write_t {
 		const char* m_name;
 
-		// where each copy of the update builds a ConVarRef for the cvar, and where that code has the cvar's name and
-		// the ref. other cvars' refs match too, so the name has to be right.
-		const char*    m_cvar_ref;
-		std::ptrdiff_t m_xref_name;
-		std::ptrdiff_t m_xref_ref;
+		// where each copy of the update builds a ConVarRef for the cvar, on first use: 1 is the cvar's name, 2 the ref.
+		// other cvars' refs match too, so the name has to be right.
+		const char* m_cvar_ref;
 
-		// the SetValue( float ) through that ref: where the ref is, and the call, which lasts to the signature's end.
-		const char*    m_write;
-		std::ptrdiff_t m_xref_write_ref;
-		std::ptrdiff_t m_call;
+		// the SetValue( float ) through that ref: 1 is the ref, 2 the call.
+		const char* m_write;
 
-		// what replaces the call.
+		// what replaces the call. it is as long, and leaves the stack as the call would.
 		const char* m_skip;
+
+		// how far into each copy all of it is.
+		std::size_t m_search_length;
 	};
 
-	// the write of one cvar, from the signatures.
-	cvar_write_t held_write( const game::fixes_signatures_t& signatures, held_cvar_t cvar ) noexcept;
+	// the write of one cvar in the client of this OS, or of the other one for the tests.
+	cvar_write_t held_write( held_cvar_t cvar, bool linux_client = os::linux_build ) noexcept;
 
 	// the bytes of the call a HoldFov skips, and what replaces them, as many. false when they don't fit or
 	// one of them is open.
@@ -47,9 +46,9 @@ namespace p2sr {
 	                       std::vector< std::uint8_t >& skip );
 
 	// the call to skip in one copy of the layout update, which starts at function: m_write, found exactly once in the
-	// copy's first search_length bytes, through the one ConVarRef built there with the name m_name. null when any of
+	// copy's first m_search_length bytes, through the one ConVarRef built there with the name m_name. null when any of
 	// it doesn't hold. the copy and the name must lie in the module, [image_begin, image_end).
-	Address cvar_write_call( Address function, Address image_begin, Address image_end, std::ptrdiff_t search_length,
+	Address cvar_write_call( Address function, Address image_begin, Address image_end,
 	                         const cvar_write_t& write ) noexcept;
 
 	// hold_fov and hold_viewmodel_fov: the field of view the player sets, for the game or the portal gun, holds through

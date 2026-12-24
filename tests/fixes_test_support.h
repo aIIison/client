@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "json.h"
 #include "pattern.h"
+#include "signature.h"
 #include "settings/feature_settings.h"
 
 #include <algorithm>
@@ -18,6 +19,23 @@ namespace p2sr::tests {
 		return signature &&
 		       pattern::find( Address( bytes ), size, pattern::parse( signature ) ).as< const std::uint8_t* >( ) ==
 		           bytes;
+	}
+
+	// what a declaration's signature finds in them; null when it doesn't match.
+	template < std::size_t size >
+	found_signature_t find_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ] ) {
+		const marked_signature_t marked = parse_marks( signature.text( ) );
+		if( !matches_recorded( marked.m_bytes.c_str( ), bytes, size ) )
+			return { };
+
+		return read_marks( marked, Address( bytes ) );
+	}
+
+	// whether it matches them. prologue is how many bytes a hook moves.
+	template < std::size_t size >
+	bool fits_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ], std::size_t prologue = 0 ) {
+		const found_signature_t found = find_recorded( signature, bytes );
+		return found && found.m_prologue == prologue;
 	}
 
 	// a DisplayHooks that keeps its Reset listeners as DisplayAdjustments

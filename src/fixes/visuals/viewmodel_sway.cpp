@@ -1,27 +1,30 @@
 #include "viewmodel_sway.h"
 
+#include "client/view_model.h"
 #include "console.h"
-#include "fixes_signatures.h"
+#include "linux_build.h"
 #include "signature_patch.h"
 
 namespace p2sr {
+
+	namespace {
+		// a return, which on Windows also takes the three arguments off the stack.
+		constexpr const char* return_code = os::linux_build ? "C3" : "C2 0C 00";
+	}
 
 	ViewmodelSway::~ViewmodelSway( ) {
 		remove( );
 	}
 
-	bool ViewmodelSway::install( const portal2_modules_t& modules ) {
+	bool ViewmodelSway::install( ) {
 		remove( );
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !game || !modules.m_client || !game->view_model_lag )
+		// the return covers whole instructions, and nothing jumps into them (docs/re/viewmodel.md).
+		const Signature& lag = sdk::C_BaseViewModel::CalcViewModelLag.signature( );
+		if( !signature_patch( lag.text( ), 0, return_code, m_original, m_return ) )
 			return false;
 
-		// the replacement covers whole instructions, and nothing jumps into them (docs/re/viewmodel.md).
-		if( !signature_patch( game->view_model_lag, 0, game->view_model_lag_return, m_original, m_return ) )
-			return false;
-
-		m_function = modules.m_client.find( game->view_model_lag );
+		m_function = lag.find( ).m_address;
 		return installed( );
 	}
 

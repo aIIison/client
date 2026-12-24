@@ -1,7 +1,9 @@
 #pragma once
 
 #include "client.h"
+#include "client/input.h"
 #include "entity_field.h"
+#include "function.h"
 #include "game_state.h"
 
 #include <array>
@@ -94,8 +96,26 @@ namespace p2sr::sdk {
 		inline static const ClientClass* m_class{ };
 	};
 
-	class C_Portal_Player final : public C_BaseAnimating {
+	class C_BasePlayer : public C_BaseAnimating {
 	public:
+		// of a split-screen slot, or of the active one for -1.
+		static inline Function< Free< C_BasePlayer*( int slot ) > > GetLocalPlayer{
+		    C_Paint_Input::ApplyMouse.signature( ).mark( 1 ) };
+	};
+
+	// what the client knows of its own Portal 2 player alone.
+	struct C_PortalPlayerLocalData {
+		std::uint8_t m_unknown_00[ 0xc4 ];
+		vector_t     m_Up;  // away from the surface the player stands on
+	};
+
+	static_assert( offsetof( C_PortalPlayerLocalData, m_Up ) == 0xc4, "C_PortalPlayerLocalData ABI changed" );
+
+	class C_Portal_Player final : public C_BasePlayer {
+	public:
+		static inline Function< const C_PortalPlayerLocalData*( C_Portal_Player* player ) > GetPortalPlayerLocalData{
+		    C_Paint_Input::ApplyMouse.signature( ).mark( 2 ) };
+
 		struct fields_t {
 			entity_field_t< float >         fNumSecondsTaken;    // m_StatsThisLevel.fNumSecondsTaken
 			entity_field_t< std::int32_t >  iNumPortalsPlaced;   // m_StatsThisLevel.iNumPortalsPlaced
