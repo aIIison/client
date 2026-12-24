@@ -81,6 +81,12 @@ namespace p2sr {
 			const char* text = m_pParent ? m_pParent->m_pszString : m_pszString;
 			return text ? text : "";
 		}
+
+		// the value it starts with, as text; never null.
+		const char* GetDefault( ) const noexcept {
+			const char* text = m_pParent ? m_pParent->m_pszDefaultValue : m_pszDefaultValue;
+			return text ? text : "";
+		}
 	};
 
 	// writes the lines of a command's completion callback: the command's name with each word offered that starts with

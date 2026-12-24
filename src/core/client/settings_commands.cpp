@@ -63,6 +63,16 @@ namespace p2sr {
 			return offered.count( );
 		}
 
+		// the player's custom actions by number; the client's console shows their names beside it.
+		int complete_actions( const char* line, CompletionLines::lines_t lines ) {
+			CompletionLines offered{ line, lines };
+
+			for( const custom_actions::action_t& action : g_client.settings( ).m_custom_actions.actions( ) )
+				offered.offer( std::to_string( action.m_id ) );
+
+			return offered.count( );
+		}
+
 		// -- features and options --
 
 		void feature_command( const sdk::CCommand& command ) {
@@ -425,7 +435,7 @@ namespace p2sr {
 		// a custom action's key.
 		engine.add_command( custom_actions::press_command,
 		                    "Run a custom action, as its key on Keys & mouse does: +p2sr_action <id>.",
-		                    &custom_action_command );
+		                    &custom_action_command, &complete_actions );
 
 		engine.add_command( custom_actions::release_command,
 		                    "Let go of +p2sr_action: a held action puts its values back.", &custom_action_command );

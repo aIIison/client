@@ -31,6 +31,13 @@ signature while it runs.
 **Means:** issue 1778. `scripts/check_signatures.py`, with what to do in `docs/re/README.md`, "After a game update".
 `docs/re/signatures.json` holds the last good build and is only written by the script.
 
+### 2026-12-24 · maintainer · The console completes values, variables and custom actions
+**Decision:** after a variable the client's console lists its value now and its default. The game's commands that take
+a variable list the variables, and `+p2sr_action` lists the player's custom actions by number with their names beside
+them. A list the game has of its own wins.
+**Means:** issue 1777. The game completes `exec` itself, so the client adds nothing there, and `p2sr_segment` is gone
+with the segment loops (#1788). Completion is in `src/features/console/console_completion.*`.
+
 ### 2026-12-24 · maintainer · The Practice screen's keys are in the bar at the bottom
 **Decision:** a row on the Practice screen doesn't name its key beside its label; the bar at the bottom names all of
 them, as on the other screens. A key shows there only while it does something, and Enter stays on its button.
