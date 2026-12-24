@@ -691,6 +691,8 @@ namespace p2sr {
 		void find_player_placement( );
 		void find_global_states( );
 		void check_entity_fields( );
+		void check_found_fields( ) noexcept;
+		void turn_off( event_t event, const char* problem ) noexcept;
 		void install_world( );
 		void install_savestates( sdk::IInputSystem* input_system, const char* held_problem );
 		void remove_hooks( );
@@ -762,7 +764,8 @@ namespace p2sr {
 		// server entities; only valid inside a server call (GameFrame, an input, a touch), while the server runs.
 		sdk::CBasePlayer* player_entity( std::int32_t number ) const noexcept;
 
-		void find_view_offset( sdk::CBasePlayer& player ) noexcept;
+		// the player's portals placed statistic of this level; 0 when it can't be read.
+		std::int32_t portals_placed( std::int32_t number ) const noexcept;
 
 		// whether this process runs the server and its entities may be used.
 		bool server_here( ) const noexcept;
@@ -925,28 +928,21 @@ namespace p2sr {
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		float                                 m_frame_time{ };     // the last frame's length, in seconds
 		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
-		bool             m_server_seen{ };  // GameFrame ran since the client connected: the role is host
-		coop_role_t      m_role{ coop_role_t::none };
-		player_state_t   m_server_players[ 2 ]{ };
-		bool             m_alive[ 2 ]{ };
-		CrouchFlyTracker m_crouch_fly[ 2 ]{ };
-		sdk::entity_field_t< tractor_beam_t >
-		    m_tractor_beam;  // the player's m_PortalLocal.m_hTractorBeam; unknown until looked for
-		sdk::entity_field_t< vector_t > m_view_offset;  // the player's m_vecViewOffset; unknown until looked for
-		bool                            m_view_offset_looked{ };  // looked for once, with the first player asked about
-		set_vector_fn_t                 m_set_abs_origin{ };      // CBaseEntity::SetAbsOrigin; null when not found
-		set_vector_fn_t                 m_set_abs_velocity{ };    // CBaseEntity::SetAbsVelocity; null when not found
-		global_index_fn_t               m_global_index{ };        // GlobalEntity_GetIndex; null when not found
-		global_counter_fn_t             m_global_counter{ };      // GlobalEntity_SetCounter; null when not found
+		bool                m_server_seen{ };  // GameFrame ran since the client connected: the role is host
+		coop_role_t         m_role{ coop_role_t::none };
+		player_state_t      m_server_players[ 2 ]{ };
+		bool                m_alive[ 2 ]{ };
+		CrouchFlyTracker    m_crouch_fly[ 2 ]{ };
+		bool                m_fields_checked{ };    // check_found_fields ran
+		set_vector_fn_t     m_set_abs_origin{ };    // CBaseEntity::SetAbsOrigin; null when not found
+		set_vector_fn_t     m_set_abs_velocity{ };  // CBaseEntity::SetAbsVelocity; null when not found
+		global_index_fn_t   m_global_index{ };      // GlobalEntity_GetIndex; null when not found
+		global_counter_fn_t m_global_counter{ };    // GlobalEntity_SetCounter; null when not found
 
 		// what portal_fields reads of each class. weapon_of: -1 without a weapon.
 		std::int32_t weapon_of( sdk::CBasePlayer* player ) const noexcept;
-		void         read_portal( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
-		void         read_portal_gun( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
 
 		void                         portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept;
-		mutable portal_fields_t      m_portal_fields;
-		mutable gun_fields_t         m_gun_fields;
 		mutable entity_field_cache_t m_entity_fields;  // server_entity_field's
 
 		// the gel with the most texels in m_paint_colors, as the player's movement picks it; no_gel

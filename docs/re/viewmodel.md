@@ -157,10 +157,10 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   fix is off.
 - **Risks:** a game update: the signature misses and the fix reports it in `p2sr_status`.
 
-### `player_active_weapon`, `weapon_set_view_model_slot` (`fix_viewmodel`)
+### `m_hActiveWeapon`, `weapon_set_view_model_slot` (`fix_viewmodel`)
 
 - **Module:** `server.dll` (Windows), `server.so` (Linux).
-- **Facts:** `m_hActiveWeapon` is `0x85c` into the player: both places that name it (the string
+- **Facts:** `m_hActiveWeapon` is found by name ([entity_fields.md](entity_fields.md)). It is `0x85c` into the player: both places that name it (the string
   at `0x105b7bd8`, referenced at `0x100cec95`, a `push 0x85c` right before it, and `0x100d1907`,
   a table entry written with `0x85c` right after it) give that offset. `CBaseCombatWeapon::SetViewModel()` is `0x100d81d0`
   (RVA `0xd81d0`), slot 255 (`0x3fc`) of the weapons' vtables: in `CBaseCombatWeapon`'s
@@ -175,8 +175,8 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   for a view model that has none (`server.dll + 0xd646b`, the minidump's faulting read of address
   0). The stock spawn never meets this, since a weapon's deploy calls `SetViewModel` before any
   animation. `fix_viewmodel` does the same right after `CreateViewModel` made a new one.
-- **Signature (Windows):** n/a: an offset and a slot. The unit test checks the operand bytes they
-  sit next to in the recorded `CreateViewModel`.
+- **Signature (Windows):** n/a: a slot. At a level's start the player's `m_hViewModel`, found by
+  name, has to be where the recorded operand of `CreateViewModel` reads it; else the fix is off.
 - **Linux (#552):** `m_hActiveWeapon` is `0x874`: `DT_BaseCombatCharacter`'s table
   (`0x732800`) registers it with `push 0x874` before the name (`0xd5a677`). Like the view model
   handles (`0xe04` to `0xe1c`), it sits `0x18` later than on Windows. `SetViewModel()` is

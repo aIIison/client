@@ -86,10 +86,8 @@ The Linux offsets are for reference only; the client doesn't use them (see below
 `m_vecBluePortalPos`/`m_vecOrangePortalPos` and `m_nStartingTeamNum`, and no handle of its
 portals: the linkage group is the only tie.
 
-The client reads them by **name and type** from the entity's datamap at run time
-(`field_offset`, as `m_takedamage` and `m_hTractorBeam`), once per class, on both OSes: no
-signature or fixed offset. `GetDataDescMap`'s vtable slot is already known for both OSes
-(`base_entity_get_data_desc_map_slot`). A field not found leaves `m_linkage` at -1, and the
+The client reads them by **name and type** from the entity's datamap at run time, once per class,
+on both OSes ([entity_fields.md](entity_fields.md)): no signature or fixed offset. A field not found leaves `m_linkage` at -1, and the
 partner falls back to where our game last placed the portal.
 
 ### On Linux (#1029)

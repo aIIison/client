@@ -8,6 +8,28 @@
 // the server's entities for the features: reads, places, traces.
 
 namespace p2sr {
+	namespace {
+		constexpr const char* fields_unknown{ "the server's entity fields aren't known on this build" };
+
+		// a portal's pair and number, and whether it is placed (docs/re/portal_placement.md).
+		void read_portal( sdk::CProp_Portal& portal, server_entity_t& found ) noexcept {
+			portal.find_fields( );
+			if( !sdk::CProp_Portal::fields( ).pair_known( ) )
+				return;
+
+			found.m_linkage = portal.m_iLinkageGroupID( );
+			found.m_second  = portal.m_bIsPortal2( );
+			found.m_placed  = portal.m_bActivated( );
+		}
+
+		// the pair a portal gun fires.
+		void read_portal_gun( sdk::CWeaponPortalgun& gun, server_entity_t& found ) noexcept {
+			gun.find_fields( );
+			if( sdk::CWeaponPortalgun::fields( ).m_iPortalLinkageGroupID.known( ) )
+				found.m_linkage = gun.m_iPortalLinkageGroupID( );
+		}
+	}
+
 	bool EngineBridge::server_here( ) const noexcept {
 		// a coop guest's partner owns the server.
 		return !m_hooks_removed && m_server_active && m_game_state->m_coop_role != coop_role_t::guest;
@@ -66,7 +88,8 @@ namespace p2sr {
 			return false;
 
 		sdk::CBaseEntity* found = sdk::edict_entity( *globals, index );
-		if( !found )
+		const auto&       known = sdk::CBaseEntity::fields( );
+		if( !found || !known.names_known( ) || !known.place_known( ) )
 			return false;
 
 		entity            = { };
@@ -195,49 +218,17 @@ namespace p2sr {
 	}
 
 	std::int32_t EngineBridge::weapon_of( sdk::CBasePlayer* player ) const noexcept {
+		if( !sdk::CBasePlayer::fields( ).m_hActiveWeapon.known( ) )
+			return -1;
+
 		const std::int32_t weapon = handle_index( player->m_hActiveWeapon( ) );
 		const bool         exists = m_server_globals && sdk::edict_entity( *m_server_globals, weapon );
 
 		return exists ? weapon : -1;
 	}
 
-	void EngineBridge::read_portal( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
-		portal_fields_t& fields = m_portal_fields;
-		if( !fields.m_looked ) {
-			fields.m_looked           = true;
-			const sdk::datamap_t* map = entity->GetDataDescMap( );
-			fields.m_linkage          = field_offset( map, "m_iLinkageGroupID", sdk::fieldtype_t::character_type );
-			fields.m_second           = field_offset( map, "m_bIsPortal2", sdk::fieldtype_t::boolean_type );
-			fields.m_placed           = field_offset( map, "m_bActivated", sdk::fieldtype_t::boolean_type );
-		}
-
-		if( !fields.m_linkage.known( ) || !fields.m_second.known( ) || !fields.m_placed.known( ) )
-			return;
-
-		found.m_linkage = fields.m_linkage.of( entity );
-		found.m_second  = fields.m_second.of( entity ) != 0;
-		found.m_placed  = fields.m_placed.of( entity ) != 0;
-	}
-
-	void EngineBridge::read_portal_gun( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
-		gun_fields_t& fields = m_gun_fields;
-		if( !fields.m_looked ) {
-			fields.m_looked  = true;
-			fields.m_linkage = field_offset( entity->GetDataDescMap( ), "m_iPortalLinkageGroupID",
-			                                 sdk::fieldtype_t::character_type );
-		}
-
-		if( fields.m_linkage.known( ) )
-			found.m_linkage = fields.m_linkage.of( entity );
-	}
-
-	// a portal's pair and number, a portal gun's pair and a player's weapon
-	// (docs/re/portal_placement.md): the fields are found by name in
-	// the class's data map, once, on both OSes.
+	// a player's weapon, or what a portal or a portal gun has of its pair.
 	void EngineBridge::portal_fields( sdk::CBaseEntity* entity, server_entity_t& found ) const noexcept {
-		if( !entity_fields_known( ) )
-			return;
-
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			if( player_entity( number ) == entity ) {
 				found.m_weapon = weapon_of( static_cast< sdk::CBasePlayer* >( entity ) );
@@ -246,9 +237,9 @@ namespace p2sr {
 		}
 
 		if( std::strcmp( found.m_class, "prop_portal" ) == 0 )
-			read_portal( entity, found );
+			read_portal( *static_cast< sdk::CProp_Portal* >( entity ), found );
 		else if( std::strcmp( found.m_class, "weapon_portalgun" ) == 0 )
-			read_portal_gun( entity, found );
+			read_portal_gun( *static_cast< sdk::CWeaponPortalgun* >( entity ), found );
 	}
 
 	bool EngineBridge::move_entity( std::int32_t index, const vector_t* position, const vector_t* angles,
@@ -271,7 +262,7 @@ namespace p2sr {
 		reason = "";
 
 		if( !entity_fields_known( ) ) {
-			reason = "the server's entity fields aren't known on this build";
+			reason = fields_unknown;
 			return false;
 		}
 
@@ -292,6 +283,13 @@ namespace p2sr {
 			if( !entity )
 				continue;
 
+			// the first entity shows where the fields are.
+			const auto& known = sdk::CBaseEntity::fields( );
+			if( !known.names_known( ) || !known.place_known( ) || !known.box_known( ) ) {
+				reason = fields_unknown;
+				return false;
+			}
+
 			const sdk::datamap_t* map = entity->GetDataDescMap( );
 
 			if( !outputs )
@@ -304,26 +302,17 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::set_player_damage( std::int32_t player, std::uint8_t mode ) {
-		if( !server_here( ) || !entity_fields_known( ) )
+		sdk::CBasePlayer* entity = server_here( ) ? player_entity( player ) : nullptr;
+		if( !entity || !sdk::CBaseEntity::fields( ).m_takedamage.known( ) )
 			return false;
 
-		sdk::CBasePlayer* entity = player_entity( player );
-		if( !entity )
-			return false;
-
-		const sdk::entity_field_t< std::uint8_t > damage{
-		    field_offset( entity->GetDataDescMap( ), "m_takedamage", sdk::fieldtype_t::character_type ) };
-
-		if( !damage.known( ) )
-			return false;
-
-		damage.of( entity ) = mode;
+		entity->m_takedamage( ) = mode;
 		return true;
 	}
 
 	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
 		if( !entity_fields_known( ) ) {
-			why = "the server's entity fields aren't known on this build";
+			why = fields_unknown;
 			return false;
 		}
 
@@ -333,17 +322,14 @@ namespace p2sr {
 			return false;
 		}
 
-		const sdk::entity_field_t< float > gravity{
-		    field_offset( player->GetDataDescMap( ), "m_flGravity", sdk::fieldtype_t::float_type ) };
-
-		const bool no_gravity = fly && !gravity.known( );
+		const bool no_gravity = fly && !sdk::CBaseEntity::fields( ).m_flGravity.known( );
 		if( no_gravity || ( betsrighter && !set_player_damage( 0, 0 ) ) ) {
 			why = "the player's m_takedamage or m_flGravity wasn't found";
 			return false;
 		}
 
 		if( fly )
-			gravity.of( player ) = std::numeric_limits< float >::min( );
+			player->m_flGravity( ) = std::numeric_limits< float >::min( );
 
 		return true;
 	}

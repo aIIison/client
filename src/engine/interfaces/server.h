@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine_signatures.h"
+#include "entity_field.h"
 #include "game_state.h"
 #include "interface.h"
 #include "math_types.h"
@@ -102,54 +103,114 @@ namespace p2sr::sdk {
 	static_assert( offsetof( CCommandContext, dropped_packets ) == 0x1c, "CCommandContext ABI changed" );
 	static_assert( sizeof( CCommandContext ) == 0x24, "CCommandContext ABI changed" );
 
-	// a server entity. GCC lays the class out differently, so every field and slot is in engine_signatures_t.
-	// the accessors have the fields' names.
+	// a server entity. GCC lays the class out differently and an update moves its fields, so each is looked up once, by
+	// name, in the data map the server keeps for saving (docs/re/entity_fields.md). the accessors have the fields'
+	// names, add only the offset, and may be used only for a field that was found.
 	class CBaseEntity : public Interface {
 	public:
-		const char* m_iClassname( ) noexcept {
-			return field< const char* >( game::portal2_engine_signatures( ).entity_class_name );
+		struct fields_t {
+			entity_field_t< const char* >   m_iClassname;
+			entity_field_t< const char* >   m_iName;
+			entity_field_t< vector_t >      m_vecAbsOrigin;
+			entity_field_t< vector_t >      m_vecAbsVelocity;
+			entity_field_t< vector_t >      m_angAbsRotation;
+			entity_field_t< vector_t >      m_vecMins;
+			entity_field_t< vector_t >      m_vecMaxs;
+			entity_field_t< vector_t >      m_vecViewOffset;
+			entity_field_t< std::uint32_t > m_fFlags;
+			entity_field_t< std::uint8_t >  m_lifeState;
+			entity_field_t< std::uint8_t >  m_takedamage;
+			entity_field_t< float >         m_flGravity;
+			entity_field_t< std::int32_t >  m_nNextThinkTick;
+
+			bool names_known( ) const noexcept {
+				return m_iClassname.known( ) && m_iName.known( );
+			}
+
+			bool place_known( ) const noexcept {
+				return m_vecAbsOrigin.known( ) && m_vecAbsVelocity.known( ) && m_angAbsRotation.known( );
+			}
+
+			bool box_known( ) const noexcept {
+				return m_vecMins.known( ) && m_vecMaxs.known( );
+			}
+
+			// what a player's movement is read from.
+			bool movement_known( ) const noexcept {
+				return place_known( ) && m_fFlags.known( ) && m_lifeState.known( );
+			}
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
 		}
 
-		std::uint32_t m_fFlags( ) noexcept {
-			return field< std::uint32_t >( game::portal2_engine_signatures( ).entity_flags );
+		// edict_entity does this for every entity it gives.
+		void find_fields( ) noexcept {
+			if( !m_looked )
+				find_fields( GetDataDescMap( ) );
 		}
 
-		std::uint8_t m_lifeState( ) noexcept {
-			return field< std::uint8_t >( game::portal2_engine_signatures( ).player_life_state );
+		// map is any entity's.
+		static void find_fields( const datamap_t* map ) noexcept;
+
+		const char* m_iClassname( ) const noexcept {
+			return m_fields.m_iClassname.of( this );
 		}
 
-		const char* m_iName( ) noexcept {
-			return field< const char* >( game::portal2_engine_signatures( ).entity_target_name );
+		const char* m_iName( ) const noexcept {
+			return m_fields.m_iName.of( this );
 		}
 
-		const vector_t& m_vecAbsOrigin( ) noexcept {
-			return field< vector_t >( game::portal2_engine_signatures( ).entity_abs_origin );
+		const vector_t& m_vecAbsOrigin( ) const noexcept {
+			return m_fields.m_vecAbsOrigin.of( this );
 		}
 
-		const vector_t& m_vecAbsVelocity( ) noexcept {
-			return field< vector_t >( game::portal2_engine_signatures( ).entity_abs_velocity );
+		const vector_t& m_vecAbsVelocity( ) const noexcept {
+			return m_fields.m_vecAbsVelocity.of( this );
 		}
 
-		const vector_t& m_angAbsRotation( ) noexcept {
-			return field< vector_t >( game::portal2_engine_signatures( ).entity_abs_angles );
+		const vector_t& m_angAbsRotation( ) const noexcept {
+			return m_fields.m_angAbsRotation.of( this );
 		}
 
-		// the collision box, in the entity's own axes.
-		const vector_t& m_vecMins( ) noexcept {
-			return field< vector_t >( game::portal2_engine_signatures( ).entity_collision_mins );
+		// the collision box (m_Collision), in the entity's own axes.
+		const vector_t& m_vecMins( ) const noexcept {
+			return m_fields.m_vecMins.of( this );
 		}
 
-		const vector_t& m_vecMaxs( ) noexcept {
-			return field< vector_t >( game::portal2_engine_signatures( ).entity_collision_maxs );
+		const vector_t& m_vecMaxs( ) const noexcept {
+			return m_fields.m_vecMaxs.of( this );
+		}
+
+		const vector_t& m_vecViewOffset( ) const noexcept {
+			return m_fields.m_vecViewOffset.of( this );
+		}
+
+		std::uint32_t m_fFlags( ) const noexcept {
+			return m_fields.m_fFlags.of( this );
+		}
+
+		std::uint8_t m_lifeState( ) const noexcept {
+			return m_fields.m_lifeState.of( this );
+		}
+
+		std::uint8_t& m_takedamage( ) noexcept {
+			return m_fields.m_takedamage.of( this );
+		}
+
+		float& m_flGravity( ) noexcept {
+			return m_fields.m_flGravity.of( this );
 		}
 
 		std::int32_t& m_nNextThinkTick( ) noexcept {
-			return field< std::int32_t >( game::portal2_engine_signatures( ).entity_next_think );
+			return m_fields.m_nNextThinkTick.of( this );
 		}
 
+		// null when its slot isn't known on this OS.
 		const datamap_t* GetDataDescMap( ) {
-			return call_virtual< const datamap_t* >(
-			    this, game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot );
+			const std::size_t slot = game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot;
+			return slot ? call_virtual< const datamap_t* >( this, slot ) : nullptr;
 		}
 
 		// a null pointer leaves that part as it is.
@@ -163,9 +224,13 @@ namespace p2sr::sdk {
 		void Think( ) {
 			call_virtual< void >( this, game::portal2_engine_signatures( ).base_entity_think_slot );
 		}
+
+	private:
+		inline static fields_t m_fields;
+		inline static bool     m_looked{ };
 	};
 
-	class CBaseCombatWeapon final : public CBaseEntity {
+	class CBaseCombatWeapon : public CBaseEntity {
 	public:
 		// gives the owner's view model this weapon's model.
 		void SetViewModel( ) {
@@ -173,24 +238,82 @@ namespace p2sr::sdk {
 		}
 	};
 
+	class CWeaponPortalgun final : public CBaseCombatWeapon {
+	public:
+		struct fields_t {
+			entity_field_t< std::uint8_t > m_iPortalLinkageGroupID;
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		void find_fields( ) noexcept {
+			if( !m_looked )
+				find_fields( GetDataDescMap( ) );
+		}
+
+		static void find_fields( const datamap_t* map ) noexcept;
+
+		// the pair of the portals it fires.
+		std::uint8_t m_iPortalLinkageGroupID( ) const noexcept {
+			return m_fields.m_iPortalLinkageGroupID.of( this );
+		}
+
+	private:
+		inline static fields_t m_fields;
+		inline static bool     m_looked{ };
+	};
+
+	// the funnel a player is in: the count of the player's beams follows its handle (docs/re/map_triggers.md).
+	struct tractor_beam_t {
+		std::uint32_t m_handle;
+		std::int32_t  m_count;
+	};
+
 	class CBasePlayer final : public CBaseEntity {
 	public:
-		const CUserCmd& m_LastCmd( ) noexcept {
-			return field< CUserCmd >( game::portal2_engine_signatures( ).player_last_command );
+		struct fields_t {
+			entity_field_t< std::uint32_t >  m_hActiveWeapon;
+			entity_field_t< std::uint32_t >  m_hViewModel;
+			entity_field_t< std::int32_t >   iNumPortalsPlaced;
+			entity_field_t< tractor_beam_t > m_hTractorBeam;
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
 		}
 
-		// the portals placed statistic.
-		std::int32_t iNumPortalsPlaced( ) noexcept {
-			return field< std::int32_t >( game::portal2_engine_signatures( ).player_portals_placed );
+		// edict_player does this for every player it gives.
+		void find_fields( ) noexcept {
+			if( !m_looked )
+				find_fields( GetDataDescMap( ) );
 		}
 
-		std::uint32_t m_hActiveWeapon( ) noexcept {
-			return field< std::uint32_t >( game::portal2_engine_signatures( ).player_active_weapon );
+		static void find_fields( const datamap_t* map ) noexcept;
+
+		std::uint32_t m_hActiveWeapon( ) const noexcept {
+			return m_fields.m_hActiveWeapon.of( this );
 		}
 
 		// the first view model's handle.
-		std::uint32_t m_hViewModel( ) noexcept {
-			return field< std::uint32_t >( game::portal2_engine_signatures( ).player_view_model );
+		std::uint32_t m_hViewModel( ) const noexcept {
+			return m_fields.m_hViewModel.of( this );
+		}
+
+		// the portals placed statistic of this level (m_StatsThisLevel).
+		std::int32_t iNumPortalsPlaced( ) const noexcept {
+			return m_fields.iNumPortalsPlaced.of( this );
+		}
+
+		const tractor_beam_t& m_hTractorBeam( ) const noexcept {
+			return m_fields.m_hTractorBeam.of( this );
+		}
+
+		// the data map doesn't have the rest, so their offsets are in engine_signatures_t.
+
+		const CUserCmd& m_LastCmd( ) noexcept {
+			return field< CUserCmd >( game::portal2_engine_signatures( ).player_last_command );
 		}
 
 		std::int32_t& m_nTickBase( ) noexcept {
@@ -204,19 +327,61 @@ namespace p2sr::sdk {
 		const CUtlVector< CCommandContext >& m_CommandContext( ) noexcept {
 			return field< CUtlVector< CCommandContext > >( game::portal2_engine_signatures( ).player_command_context );
 		}
+
+	private:
+		inline static fields_t m_fields;
+		inline static bool     m_looked{ };
 	};
 
 	class CProp_Portal final : public CBaseEntity {
 	public:
+		struct fields_t {
+			entity_field_t< std::uint8_t > m_iLinkageGroupID;
+			entity_field_t< std::uint8_t > m_bIsPortal2;
+			entity_field_t< std::uint8_t > m_bActivated;
+			entity_field_t< vector_t >     m_vDelayedPosition;
+
+			bool pair_known( ) const noexcept {
+				return m_iLinkageGroupID.known( ) && m_bIsPortal2.known( ) && m_bActivated.known( );
+			}
+
+			bool placement_known( ) const noexcept {
+				return m_bIsPortal2.known( ) && m_vDelayedPosition.known( );
+			}
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		void find_fields( ) noexcept {
+			if( !m_looked )
+				find_fields( GetDataDescMap( ) );
+		}
+
+		static void find_fields( const datamap_t* map ) noexcept;
+
+		std::uint8_t m_iLinkageGroupID( ) const noexcept {
+			return m_fields.m_iLinkageGroupID.of( this );
+		}
+
 		// the second portal of a pair.
-		bool m_bIsPortal2( ) noexcept {
-			return field< std::uint8_t >( game::portal2_engine_signatures( ).portal_is_secondary ) != 0;
+		bool m_bIsPortal2( ) const noexcept {
+			return m_fields.m_bIsPortal2.of( this ) != 0;
+		}
+
+		bool m_bActivated( ) const noexcept {
+			return m_fields.m_bActivated.of( this ) != 0;
 		}
 
 		// where the placement put the portal.
-		const vector_t& placed_position( ) noexcept {
-			return field< vector_t >( game::portal2_engine_signatures( ).portal_placed_position );
+		const vector_t& m_vDelayedPosition( ) const noexcept {
+			return m_fields.m_vDelayedPosition.of( this );
 		}
+
+	private:
+		inline static fields_t m_fields;
+		inline static bool     m_looked{ };
 	};
 
 	class IServerUnknown final : public Interface {
@@ -253,7 +418,20 @@ namespace p2sr::sdk {
 		if( edict.m_fStateFlags & edict_free_flag || !edict.m_pUnk )
 			return nullptr;
 
-		return edict.m_pUnk->GetBaseEntity( );
+		CBaseEntity* const entity = edict.m_pUnk->GetBaseEntity( );
+		if( entity )
+			entity->find_fields( );
+
+		return entity;
+	}
+
+	// the same for an edict that is a player's.
+	inline CBasePlayer* edict_player( const CGlobalVars& globals, std::int32_t index ) noexcept {
+		auto* const player = static_cast< CBasePlayer* >( edict_entity( globals, index ) );
+		if( player )
+			player->find_fields( );
+
+		return player;
 	}
 
 	// what the server networks of an entity; only its edict (m_pPev).

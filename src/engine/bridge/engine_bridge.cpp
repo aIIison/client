@@ -481,7 +481,7 @@ namespace p2sr {
 		if( !globals || number < 0 || number > 1 || number + 1 > globals->maxClients )
 			return nullptr;
 
-		return static_cast< sdk::CBasePlayer* >( sdk::edict_entity( *globals, number + 1 ) );
+		return sdk::edict_player( *globals, number + 1 );
 	}
 
 	std::int32_t EngineBridge::player_number( const void* entity ) const noexcept {

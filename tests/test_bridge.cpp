@@ -167,11 +167,8 @@ namespace p2sr::tests {
 			if( !engine.accept_input )
 				return true;
 
-			const std::ptrdiff_t offsets[]{ engine.entity_class_name,   engine.entity_flags,
-			                                engine.entity_target_name,  engine.entity_abs_velocity,
-			                                engine.entity_abs_origin,   engine.player_life_state,
-			                                engine.player_last_command, engine.player_portals_placed,
-			                                engine.portal_is_secondary, engine.portal_placed_position };
+			const std::ptrdiff_t offsets[]{ engine.player_last_command, engine.player_tick_base,
+			                                engine.player_game_paused, engine.player_command_context };
 
 			for( const std::ptrdiff_t offset : offsets ) {
 				if( offset <= 0 )

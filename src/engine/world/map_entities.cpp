@@ -13,16 +13,8 @@ namespace p2sr {
 		constexpr float min_box_size{ 0.5f };
 		constexpr float max_box_size{ 32768.0f };
 
-		// how deep embedded fields and base maps are followed, and how many targets one output may have, so a damaged
-		// map can't loop.
-		constexpr std::size_t max_depth{ 32 };
+		// how many targets one output may have, so a damaged one can't loop.
 		constexpr std::size_t max_actions{ 64 };
-
-		// how many fields map has; 0 when that isn't believable, as a data map has a few hundred at most.
-		std::int32_t field_count( const sdk::datamap_t* map ) noexcept {
-			const bool believable = map->dataDesc && map->dataNumFields > 0 && map->dataNumFields < 4096;
-			return believable ? map->dataNumFields : 0;
-		}
 
 		bool filled( const char* text ) noexcept {
 			return text && text[ 0 ];
@@ -47,8 +39,8 @@ namespace p2sr {
 		// every output field of map and its base maps, at base (the entity, or an embedded field inside it).
 		void add_outputs( const std::uint8_t* base, const sdk::datamap_t* map, const void* outputs,
 		                  map_entities_t& entities, std::size_t depth ) {
-			for( ; map && depth < max_depth; map = map->baseMap, ++depth ) {
-				const std::int32_t count = field_count( map );
+			for( ; map && depth < sdk::max_map_depth; map = map->baseMap, ++depth ) {
+				const std::int32_t count = sdk::field_count( map );
 
 				for( std::int32_t index = 0; index < count; ++index ) {
 					const sdk::typedescription_t& field = map->dataDesc[ index ];
@@ -61,23 +53,6 @@ namespace p2sr {
 						add_outputs( at, field.td, outputs, entities, depth + 1 );
 				}
 			}
-		}
-
-		// the field called name, length characters long, in map or its base maps, when it has that type.
-		const sdk::typedescription_t* find_field( const sdk::datamap_t* map, const char* name, std::size_t length,
-		                                          sdk::fieldtype_t type ) noexcept {
-			for( std::size_t depth = 0; map && depth < max_depth; map = map->baseMap, ++depth ) {
-				const std::int32_t count = field_count( map );
-
-				for( std::int32_t index = 0; index < count; ++index ) {
-					const sdk::typedescription_t& field = map->dataDesc[ index ];
-					if( field.fieldName && std::strncmp( field.fieldName, name, length ) == 0 &&
-					    field.fieldName[ length ] == '\0' )
-						return field.fieldType == type ? &field : nullptr;
-				}
-			}
-
-			return nullptr;
 		}
 
 		bool sensible( float size ) noexcept {
@@ -113,14 +88,11 @@ namespace p2sr {
 	}
 
 	const void* output_operations( const sdk::datamap_t* map ) noexcept {
-		// the root of the chain is CBaseEntity's map.
-		for( std::size_t depth = 0; map && map->baseMap && depth < max_depth; ++depth )
-			map = map->baseMap;
-
-		if( !map || map->baseMap )
+		map = sdk::root_map( map );
+		if( !map )
 			return nullptr;
 
-		const std::int32_t count = field_count( map );
+		const std::int32_t count = sdk::field_count( map );
 
 		for( std::int32_t index = 0; index < count; ++index ) {
 			const sdk::typedescription_t& field = map->dataDesc[ index ];
@@ -129,28 +101,6 @@ namespace p2sr {
 		}
 
 		return nullptr;
-	}
-
-	std::ptrdiff_t field_offset( const sdk::datamap_t* map, const char* name, sdk::fieldtype_t type ) noexcept {
-		if( !name )
-			return -1;
-
-		// each part before a dot is a structure embedded in the one before it.
-		std::ptrdiff_t start = 0;
-
-		while( const char* dot = std::strchr( name, '.' ) ) {
-			const sdk::typedescription_t* embedded = find_field( map, name, static_cast< std::size_t >( dot - name ),
-			                                                     sdk::fieldtype_t::embedded_type );
-			if( !embedded )
-				return -1;
-
-			start += embedded->fieldOffset;
-			map  = embedded->td;
-			name = dot + 1;
-		}
-
-		const sdk::typedescription_t* field = find_field( map, name, std::strlen( name ), type );
-		return field ? start + field->fieldOffset : -1;
 	}
 
 	void read_map_entity( sdk::CBaseEntity* entity, const sdk::datamap_t* map, const void* outputs,

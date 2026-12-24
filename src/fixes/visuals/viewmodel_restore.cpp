@@ -30,13 +30,12 @@ namespace p2sr {
 		if( !player_info || !create )
 			return false;
 
-		// CreateViewModel's own code says where the entity list is, and has to agree on where the player's
-		// handles are.
-		m_globals          = player_info->GetGlobalVars( );
-		m_entity_list      = create.operand< const sdk::CBaseEntityList* const* >( game->xref_server_entity_list );
-		const auto handles = create.operand< std::int32_t >( game->xref_player_view_models );
+		// CreateViewModel's own code says where the entity list and the player's handles are.
+		m_globals     = player_info->GetGlobalVars( );
+		m_entity_list = create.operand< const sdk::CBaseEntityList* const* >( game->xref_server_entity_list );
+		m_handles     = create.operand< std::int32_t >( game->xref_player_view_models );
 
-		if( !m_globals || !m_entity_list || handles != game::portal2_engine_signatures( ).player_view_model )
+		if( !m_globals || !m_entity_list )
 			return false;
 
 		m_create = create.as< create_fn_t >( );
@@ -49,25 +48,33 @@ namespace p2sr {
 		m_entity_list = nullptr;
 	}
 
-	void ViewmodelRestore::level_start( const game_state_t* state ) {
+	bool ViewmodelRestore::level_start( const game_state_t* state ) {
 		const sdk::CGlobalVars* globals = m_globals;
 		if( !installed( ) || !globals || !state )
-			return;
+			return true;
 
 		const bool enabled = m_enabled.load( std::memory_order_relaxed );
 		if( !restores_view_model( enabled, globals->maxClients, state->m_demo_playback ) )
-			return;
+			return true;
 
-		// the player is edict 1. CreateViewModel does nothing while their handle names a live entity.
-		auto* player = static_cast< sdk::CBasePlayer* >( sdk::edict_entity( *globals, 1 ) );
+		// the player is edict 1.
+		sdk::CBasePlayer* const player = sdk::edict_player( *globals, 1 );
 		if( !player )
-			return;
+			return true;
 
+		// the data map has to agree with CreateViewModel on where the handles are.
+		const auto& fields = sdk::CBasePlayer::fields( );
+		if( fields.m_hViewModel.offset( ) != m_handles || !fields.m_hActiveWeapon.known( ) ) {
+			remove( );
+			return false;
+		}
+
+		// CreateViewModel does nothing while the player's handle names a live entity.
 		const std::uint32_t before = player->m_hViewModel( );
 		m_create( player, 0 );
 
 		if( player->m_hViewModel( ) == before )
-			return;
+			return true;
 
 		// the held weapon gives the new view model its model. without one, the first weapon picked up does,
 		// as after a spawn.
@@ -78,6 +85,7 @@ namespace p2sr {
 
 		console_detail(
 		    "[p2sr] fix_viewmodel: the player had no view model when the level started; the game made it again\n" );
+		return true;
 	}
 
 }

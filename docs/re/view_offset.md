@@ -16,15 +16,13 @@ on both OSes and survives a layout change.
 ### `m_vecViewOffset` (server)
 
 - **Module:** `server.dll` (Windows), `server.so` (Linux).
-- **Function:** n/a, a field. Found in the player's data description
-  (`CBaseEntity::GetDataDescMap`, `base_entity_get_data_desc_map_slot`, docs/re/map_triggers.md)
-  by `field_offset( map, "m_vecViewOffset", FIELD_VECTOR )` (`src/engine/world/map_entities.cpp`), which
-  walks the base maps: the field is `CBaseEntity`'s (`DEFINE_FIELD( m_vecViewOffset,
-  FIELD_VECTOR )` in the public SDK's data description).
+- **Function:** n/a, a field. Found by name with `CBaseEntity`'s other fields
+  ([entity_fields.md](entity_fields.md)): `DEFINE_FIELD( m_vecViewOffset, FIELD_VECTOR )` in the
+  public SDK's data description.
 - **Used by:** `src/engine/bridge/bridge_views.cpp` (`player_view_offset`, for a player the server in
-  this process runs: single player, a coop host, split screen's player in control), #1405. Looked
-  up once, with the first player asked about; not found, the HUD's eye shows an em dash and
-  `p2sr_status` lists "the player's view offset field wasn't found".
+  this process runs: single player, a coop host, split screen's player in control), #1405. Not
+  found, the HUD's eye shows an em dash and `p2sr_status` lists "the player's view offset field
+  wasn't found".
 - **Signature (Windows / Linux):** n/a, a lookup by name.
 - **How found:** the name is the public SDK's; `strings` on the `server.dll` above holds
   `m_vecViewOffset` once (the data description's and the send table's name share it).

@@ -180,29 +180,11 @@ namespace p2sr {
 
 		const std::int32_t slot   = state.m_splitscreen ? controlled_slot( ) : 0;
 		sdk::CBasePlayer*  entity = m_server_active ? player_entity( slot ) : nullptr;
-		if( !entity )
+		if( !entity || !sdk::CBaseEntity::fields( ).m_vecViewOffset.known( ) )
 			return false;
 
-		// every player is the same class: its data description names the field.
-		if( !m_view_offset_looked )
-			find_view_offset( *entity );
-
-		if( !m_view_offset.known( ) )
-			return false;
-
-		offset = m_view_offset.of( entity );
+		offset = entity->m_vecViewOffset( );
 		return true;
-	}
-
-	void EngineBridge::find_view_offset( sdk::CBasePlayer& player ) noexcept {
-		m_view_offset_looked = true;
-
-		if( game::portal2_engine_signatures( ).base_entity_get_data_desc_map_slot )
-			m_view_offset = field_offset( player.GetDataDescMap( ), "m_vecViewOffset", sdk::fieldtype_t::vector_type );
-
-		if( !m_view_offset.known( ) )
-			add_problem(
-			    "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );
 	}
 
 	bool EngineBridge::crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept {

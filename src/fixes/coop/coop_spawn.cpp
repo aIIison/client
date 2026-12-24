@@ -151,7 +151,11 @@ namespace p2sr {
 		if( !m_follows || !m_globals )
 			return nullptr;
 
-		return static_cast< sdk::CBasePlayer* >( sdk::edict_entity( *m_globals, partner_index ) );
+		// the fix leaves a partner alone whose fields it can't read.
+		sdk::CBasePlayer* const player = sdk::edict_player( *m_globals, partner_index );
+		const auto&             fields = sdk::CBaseEntity::fields( );
+
+		return fields.movement_known( ) && fields.m_nNextThinkTick.known( ) ? player : nullptr;
 	}
 
 	std::int32_t CoopSpawn::waiting_commands( sdk::CBasePlayer& player ) const noexcept {

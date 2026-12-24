@@ -96,7 +96,8 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Function:** the property's `CBaseEdict*` member, at `+0xc` (`CServerNetworkProperty::m_pPev = 0xc`) on both.
 - **Used by:** `heavy_entities.cpp`: reads the edict's flags (`FL_EDICT_FULL`) and its
   `m_pUnk` (`sdk::edict_t::m_pUnk`), then the base entity and class name through the
-  engine's existing `server_unknown_get_base_entity_slot` and `entity_class_name`.
+  engine's existing `server_unknown_get_base_entity_slot` and `m_iClassname`
+  ([entity_fields.md](entity_fields.md)).
 - **Signature:** n/a, an offset.
 - **How found:** the transmit check sets ECX to the edict's networkable and IsInPVS's caller
   reads the edict back through `+0xc`; `NetworkParent` (`0x10245610`) reads the same layout.

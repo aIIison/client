@@ -169,30 +169,15 @@ namespace p2sr::game {
 			signatures.renderable_draw_model_slot         = 9;
 			signatures.renderable_model_renderable_slot   = 44;
 
-			signatures.entity_class_name      = 0x68;
-			signatures.entity_flags           = 0xd4;
-			signatures.entity_target_name     = 0xd8;
-			signatures.entity_abs_velocity    = 0x174;
-			signatures.entity_abs_origin      = 0x1d4;
-			signatures.player_life_state      = 0x23d;
 			signatures.player_last_command    = 0xe24;
-			signatures.entity_next_think      = 0xac;
-			signatures.player_active_weapon   = 0x874;
-			signatures.player_view_model      = 0xe1c;
 			signatures.player_tick_base       = 0xee8;
 			signatures.player_game_paused     = 0xeec;
 			signatures.player_command_context = 0xc58;
-			signatures.player_portals_placed  = 0x165c;
-			signatures.portal_is_secondary    = 0x51c;
-			signatures.portal_placed_position = 0x548;
 
 			// the trigger view's map triggers (docs/re/map_triggers.md): GetDataDescMap one slot later (two
 			// destructors), the entity fields 8 bytes later, and typedescription_t 4 bytes longer (inputfunc_t
 			// is a member function pointer, 8 bytes on GCC).
 			signatures.base_entity_get_data_desc_map_slot = 12;
-			signatures.entity_abs_angles                  = 0x1e0;
-			signatures.entity_collision_mins              = 0xf0 + 0x8;
-			signatures.entity_collision_maxs              = 0xf0 + 0x14;
 
 			// docs/re/paint.md: IVEngineServer has no destructor, so the slot is Windows'.
 			signatures.engine_server_sphere_trace_paint_surface_slot = 131;

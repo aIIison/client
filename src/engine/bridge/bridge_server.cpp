@@ -64,7 +64,10 @@ namespace p2sr {
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			player_state_t&   player = m_server_players[ number ];
 			sdk::CBasePlayer* entity = player_entity( number );
-			if( !entity ) {
+			if( entity )
+				check_found_fields( );
+
+			if( !entity || !sdk::CBaseEntity::fields( ).movement_known( ) ) {
 				player                   = player_state_t{ };
 				m_alive[ number ]        = false;
 				m_buttons_seen[ number ] = 0;
@@ -107,20 +110,7 @@ namespace p2sr {
 		if( !hooked( event_t::crouch_fly ) )
 			return;
 
-		// every player is the same class: found once, with the first one.
-		if( !m_tractor_beam.known( ) ) {
-			m_tractor_beam = field_offset( player->GetDataDescMap( ), "m_PortalLocal.m_hTractorBeam",
-			                               sdk::fieldtype_t::ehandle_type );
-			if( !m_tractor_beam.known( ) ) {
-				m_hooked[ static_cast< std::size_t >( event_t::crouch_fly ) ] = false;
-				m_events->set_available( event_t::crouch_fly, false );
-				add_problem( "engine bridge: the player's funnel fields weren't found; crouch_fly is off" );
-
-				return;
-			}
-		}
-
-		const tractor_beam_t& beam = m_tractor_beam.of( player );
+		const sdk::tractor_beam_t& beam = player->m_hTractorBeam( );
 		if( m_crouch_fly[ number ].sample( beam.m_count, beam.m_handle ) )
 			m_events->dispatch( crouch_fly_event_t{ number, tick } );
 	}
@@ -187,6 +177,10 @@ namespace p2sr {
 		if( !bridge || !bridge->m_events->listener_count( event_t::entity_input ) )
 			return;
 
+		self->find_fields( );
+		if( !sdk::CBaseEntity::fields( ).names_known( ) )
+			return;
+
 		const char* target_name = self->m_iName( );
 		const char* class_name  = self->m_iClassname( );
 		char        parameter[ 256 ];
@@ -205,7 +199,11 @@ namespace p2sr {
 	// nine chambers have no end flags, so their run ends at the level's exit (docs/re/engine_events.md).
 	void EngineBridge::finish_at_exit( sdk::CBaseEntity* self, const char* input ) {
 		EngineBridge* bridge = active( );
-		if( !bridge || !ends_level( self->m_iClassname( ), input ) )
+		if( !bridge )
+			return;
+
+		self->find_fields( );
+		if( !sdk::CBaseEntity::fields( ).names_known( ) || !ends_level( self->m_iClassname( ), input ) )
 			return;
 
 		// in coop only the flags end a run.
@@ -272,19 +270,23 @@ namespace p2sr {
 		m_original_coop_start.load( std::memory_order_acquire )( self );
 	}
 
+	std::int32_t EngineBridge::portals_placed( std::int32_t number ) const noexcept {
+		sdk::CBasePlayer* player = player_entity( number );
+		return player && sdk::CBasePlayer::fields( ).iNumPortalsPlaced.known( ) ? player->iNumPortalsPlaced( ) : 0;
+	}
+
 	// the placement step credits the owner's portals placed statistic only
 	// when the portal really moved, so a change in a player's count is a
 	// placement by that player.
 	void P2SR_THISCALL_HOOK EngineBridge::PortalPlacement( sdk::CProp_Portal* self P2SR_EDX ) {
 		EngineBridge* bridge = active( );
-		const bool    watch  = bridge && bridge->m_events->listener_count( event_t::portal_placed );
-		std::int32_t  before[ 2 ]{ };
+		const bool    watch  = bridge && bridge->hooked( event_t::portal_placed ) &&
+		                   bridge->m_events->listener_count( event_t::portal_placed );
+		std::int32_t before[ 2 ]{ };
 
 		if( watch ) {
-			for( std::int32_t number = 0; number < 2; ++number ) {
-				sdk::CBasePlayer* player = bridge->player_entity( number );
-				before[ number ]         = player ? player->iNumPortalsPlaced( ) : 0;
-			}
+			for( std::int32_t number = 0; number < 2; ++number )
+				before[ number ] = bridge->portals_placed( number );
 		}
 
 		m_original_portal_placement.load( std::memory_order_acquire )( self );
@@ -292,14 +294,21 @@ namespace p2sr {
 		if( !watch || m_instance != bridge )
 			return;
 
+		// the first portal shows where its fields are.
+		self->find_fields( );
+		if( !sdk::CProp_Portal::fields( ).placement_known( ) ) {
+			bridge->turn_off( event_t::portal_placed,
+			                  "engine bridge: the portal's fields weren't found; portal_placed is off" );
+			return;
+		}
+
 		for( std::int32_t number = 0; number < 2; ++number ) {
-			sdk::CBasePlayer* player = bridge->player_entity( number );
-			if( !player || player->iNumPortalsPlaced( ) <= before[ number ] )
+			if( bridge->portals_placed( number ) <= before[ number ] )
 				continue;
 
 			const std::int32_t portal = self->m_bIsPortal2( ) ? 1 : 0;
 			bridge->m_events->dispatch(
-			    portal_placed_event_t{ number, portal, self->placed_position( ), bridge->current_tick( ) } );
+			    portal_placed_event_t{ number, portal, self->m_vDelayedPosition( ), bridge->current_tick( ) } );
 		}
 	}
 

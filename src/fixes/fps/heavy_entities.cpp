@@ -73,7 +73,12 @@ namespace p2sr {
 			return false;
 
 		sdk::CBaseEntity* entity = edict->m_pUnk->GetBaseEntity( );
-		return entity && heavy_entity( edict->m_fStateFlags, entity->m_iClassname( ) );
+		if( !entity )
+			return false;
+
+		entity->find_fields( );
+		return sdk::CBaseEntity::fields( ).m_iClassname.known( ) &&
+		       heavy_entity( edict->m_fStateFlags, entity->m_iClassname( ) );
 	}
 
 	bool P2SR_THISCALL_HOOK HeavyEntities::IsInPVS( sdk::CServerNetworkProperty* property P2SR_EDX, const void* info ) {
