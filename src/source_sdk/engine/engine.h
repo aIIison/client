@@ -27,12 +27,12 @@ namespace p2sr::sdk {
 		                                       "[1: C7 43 18 00 00 00 00] 8D 65 F4 5B 5E 5F 5D C3" };
 
 		// Frame's call of the host frame, given that time as the frame's.
-		static constexpr Signature host_frame_call{ engine, "46 18 51 D9 1C 24 [1: E8 ? ? ? ?]",
+		static constexpr Signature host_frame_call{ engine, "24 [1: E8 ? ? ? ?] 83 C4 04 8B 46",
 		                                            "83 EC 0C FF 73 18 [1: E8 ? ? ? ?] 8B 53 08 83 C4 10 E9" };
 
 		// Frame's call of the fps_max check (docs/re/latency.md).
 		static constexpr Signature frame_ready_call{
-		    engine, "24 [1: E8 ? ? ? ?] 84 C0 75",
+		    engine, "8B CE D9 1C 24 [1: E8 ? ? ? ?] 84",
 		    "8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 [1: E8 ? ? ? ?] 83 C4 10" };
 
 		// the interval that call fills in, a local of the frame it is in.

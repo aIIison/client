@@ -225,7 +225,7 @@ namespace p2sr::sdk {
 		// adds each frame's time to the seconds the level has taken so far, a float: 1 is its offset in the player
 		// (docs/re/engine_events.md).
 		static constexpr Signature UpdateSecondsTaken{
-		    server, "F1 F3 0F 10 8E [1: ? ? ? ?] F3 0F 5C",
+		    server, "0C 56 8B F1 F3 0F 10 8E [1: ? ? ? ?] F3",
 		    "55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B [1: ? ? ? ?] 0F "
 		    "28 C2 F3 0F 58 C1 F3 0F 5C 83" };
 
