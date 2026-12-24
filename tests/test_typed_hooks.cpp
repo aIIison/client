@@ -507,27 +507,6 @@ namespace p2sr::tests {
 			       declared->ScaleOnLinux.ported( ) == os::linux_build;
 		}
 
-		// the entry's function starts with code we know, in the module we expect.
-		bool test_virtual_starts_with( ) {
-			FakeModule module;
-			void*      methods[]{ module.at( FakeModule::add_at ) };
-			module.write( FakeModule::store_at, methods, sizeof( methods ) );
-
-			void*         object   = module.at( FakeModule::store_at );
-			IPanel* const declared = reinterpret_cast< IPanel* >( &object );
-			const auto    entry    = &declared->Mix;
-			const Module  self     = FakeModule::get( );
-
-			// a table outside the module isn't its own, and neither is an entry this OS doesn't have.
-			void*         outside = methods;
-			IPanel* const foreign = reinterpret_cast< IPanel* >( &outside );
-
-			return entry.starts_with( "55 8B EC 8B", self ) && !entry.starts_with( "55 8B EC 90", self ) &&
-			       !entry.starts_with( "55 8B EC 8B", Module{ } ) &&
-			       !( &foreign->Mix ).starts_with( "55 8B EC 8B", self ) &&
-			       !slot_address_t< void( ) >{ }.starts_with( "55 8B EC 8B", self );
-		}
-
 		using mix_hook_t = Hook< int( IPanel* panel, int value, const int* pointer, int& reference ) >;
 		mix_hook_t g_mix_hook;
 
@@ -870,7 +849,6 @@ namespace p2sr::tests {
 		    { "open_arguments", test_open_arguments },
 		    { "virtual", test_virtual },
 		    { "virtual_on_one_os", test_virtual_on_one_os },
-		    { "virtual_starts_with", test_virtual_starts_with },
 		    { "virtual_hook", test_virtual_hook },
 		    { "virtual_hook_on_top", test_virtual_hook_on_top },
 		    { "virtual_hook_caller", test_virtual_hook_caller },

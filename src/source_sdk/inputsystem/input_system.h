@@ -54,11 +54,7 @@ namespace p2sr::sdk {
 			// waits for input, at most that long (docs/re/fixes.md). on Linux the launcher's SDL manager does.
 			Virtual< void( int max_sleep_ms ), 33 > SleepUntilInput;
 
-			// Windows only (docs/re/raw_mouse.md): the window it is attached to, the cursor it shows (null hides it),
-			// the window that holds the mouse (null frees it), and the raw mouse sums, which it hands out and zeroes.
-			Virtual< void*( ), 41, windows_only >               GetAttachedWindow;
-			Virtual< void( void* cursor ), 44, windows_only >   SetCursorIcon;
-			Virtual< void( void* window ), 46, windows_only >   SetMouseCapture;
+			// hands out the raw mouse sums and zeroes them. Windows only (docs/re/raw_mouse.md).
 			Virtual< void( int* x, int* y ), 50, windows_only > GetRawMouseAccumulators;
 		};
 
@@ -91,14 +87,6 @@ namespace p2sr::sdk {
 	// the mouse's state in CInputSystem on Windows (inputsystem.dll 1f7315aa…, docs/re/raw_mouse.md). the Linux
 	// object is laid out differently, and nothing reads this there.
 	struct InputSystemMouse {
-		// how the four methods for the mouse start: with the offsets of the fields below, so they are checked before
-		// anything reads those.
-		static constexpr const char* get_attached_window_code{ "8B 81 90 09 00 00 C3" };
-		static constexpr const char* set_cursor_icon_code{ "55 8B EC 8B 45 08 50 89 81 60 3E 00 00 FF 15" };
-		static constexpr const char* set_mouse_capture_code{ "55 8B EC 56 8B 75 08 57 8B F9 39 B7 C4 3D 00 00" };
-		static constexpr const char* get_raw_mouse_accumulators_code{
-		    "55 8B EC 8B 81 BC 3D 00 00 8B 55 08 89 02 8B 81 C0 3D 00 00" };
-
 		std::uint8_t m_pad0[ 0x990 ];
 		void*        m_hAttachedWnd;  // the game's window
 		std::uint8_t m_pad1[ 0x3dbc - 0x994 ];

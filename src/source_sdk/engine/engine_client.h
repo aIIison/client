@@ -18,10 +18,6 @@ namespace p2sr::sdk {
 		// (docs/re/engine_events.md).
 		static constexpr int BUTTON_CODE_COUNT{ 0x2a3 };
 
-		// the whole of GetMouseDelta, up to its jump into the launcher (docs/re/raw_mouse.md).
-		static constexpr const char* get_mouse_delta_code{
-		    "A1 ? ? ? ? 0F B6 4C 24 10 8B 10 89 44 24 04 89 4C 24 10 FF 62 54" };
-
 		union {
 			Virtual< void( int& width, int& height ), 5 > GetScreenSize;
 

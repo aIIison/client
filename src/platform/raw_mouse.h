@@ -18,6 +18,10 @@ namespace p2sr {
 		struct ConVar;
 	}
 
+	// Linux: where the engine keeps its pointer to the launcher, which the first instruction of its GetMouseDelta loads
+	// (docs/re/raw_mouse.md). null when that isn't one of the engine's variables.
+	sdk::CSDLMgr** launcher_place( Address get_mouse_delta, const Module& engine ) noexcept;
+
 	// Windows: whether the game holds the mouse for mouse look: captured, the cursor hidden (a level
 	// with no menu, console or client screen open) and m_rawinput 1. only then may the thread
 	// take Windows' legacy mouse messages away.
@@ -161,11 +165,11 @@ namespace p2sr {
 
 		// Linux, before install: hooks the engine client's mouse read, which is all the count
 		// divider needs; false, changing nothing, on Windows, whose client doesn't read the
-		// mouse there, and when the code differs.
+		// mouse there, and when that read doesn't lead to the launcher.
 		bool install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client );
 
-		// what the thread needs: the input system's read, and the place its counts go to, once
-		// their code matches the fields it uses; false, changing nothing, when it differs.
+		// what the thread needs: the input system's read, and the place its counts go to; false,
+		// changing nothing, when one of them isn't there.
 		bool install( const portal2_modules_t& modules, sdk::ICvar* cvar );
 		void remove( );
 
@@ -237,7 +241,6 @@ namespace p2sr {
 
 		bool install_poll( const portal2_modules_t& modules, sdk::IInputSystem* input );
 		bool install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar, sdk::IInputSystem* input );
-		bool find_launcher( );
 
 		void  start( void* window );
 		void  stop( );
