@@ -1,18 +1,73 @@
-# A server entity's data map field by name (#1495)
+# A server entity's fields by name
+
+## The classes' fields (#1774)
+
+`src/engine/interfaces/server.h` has the server's entity classes with an accessor for each field
+the client uses. Each class looks all of its fields up once, by name and type, in the data map
+of the first entity it meets (`find_fields`, `src/engine/interfaces/server.cpp`); an accessor
+only adds the offset. The client has no offset of these written down, so an update that moves a
+field changes nothing, and one that renames it turns off only what reads that field
+(`EngineBridge::check_found_fields`, and a line in `p2sr_status`).
+
+- **Used by:** `edict_entity` and `edict_player`, which every entity the client asks for by index
+  comes from, and the hooks that get an entity from the game (`AcceptInput`, `PortalPlacement`,
+  `send_heavy_entities`).
+- **`CBaseEntity`'s** fields are read from the last map in the chain of base maps, its own, so a
+  field of the same name in a class made from it is never taken for one of them.
+
+The offsets, last seen in the December 2026 build. They are here to find a field in a
+disassembly; nothing reads them.
+
+| Class | Field | Type | Windows | Linux |
+|---|---|---|---|---|
+| `CBaseEntity` | `m_iClassname` | string (2) | `0x60` | `0x68` |
+| `CBaseEntity` | `m_nNextThinkTick` | tick (17) | `0xa4` | `0xac` |
+| `CBaseEntity` | `m_fFlags` (1 on ground, 2 ducking) | integer (5) | `0xcc` | `0xd4` |
+| `CBaseEntity` | `m_iName` | string (2) | `0xd0` | `0xd8` |
+| `CBaseEntity` | `m_Collision.m_vecMins` | vector (3) | `0xf0` | `0xf8` |
+| `CBaseEntity` | `m_Collision.m_vecMaxs` | vector (3) | `0xfc` | `0x104` |
+| `CBaseEntity` | `m_vecAbsVelocity` | vector (3) | `0x16c` | `0x174` |
+| `CBaseEntity` | `m_vecAbsOrigin` | position (15) | `0x1cc` | `0x1d4` |
+| `CBaseEntity` | `m_angAbsRotation` | vector (3) | `0x1d8` | `0x1e0` |
+| `CBaseEntity` | `m_lifeState` | character (8) | `0x229` | `0x23d` |
+| `CBaseEntity` | `m_takedamage` | character (8) | `0x22a` | `0x23e` |
+| `CBaseEntity` | `m_vecViewOffset` | vector (3) | `0x2d8` | `0x2ec` |
+| `CBaseEntity` | `m_flGravity` | float (1) | `0x304` | `0x318` |
+| `CBasePlayer` | `m_hActiveWeapon` | handle (13) | `0x85c` | `0x874` |
+| `CBasePlayer` | `m_hViewModel` (two) | handle (13) | `0xe04` | `0xe1c` |
+| `CBasePlayer` | `m_PortalLocal.m_hTractorBeam` | handle (13) | `0x154c` | `0x1564` |
+| `CBasePlayer` | `m_StatsThisLevel.iNumPortalsPlaced` | integer (5) | `0x1644` | `0x165c` |
+| `CProp_Portal` | `m_bIsPortal2` | boolean (6) | `0x504` | `0x51c` |
+| `CProp_Portal` | `m_vDelayedPosition` | vector (3) | `0x530` | `0x548` |
+| `CProp_Portal` | `m_bActivated` | boolean (6) | `0x2b0c` | `0x2b24` |
+| `CProp_Portal` | `m_iLinkageGroupID` | character (8) | `0x2b44` | `0x2b5c` |
+| `CWeaponPortalgun` | `m_iPortalLinkageGroupID` | character (8) | `0x604` | `0x61c` |
+
+**Not in the data map**, so their offsets stay in `engine_signatures_t`: `m_LastCmd`
+([engine_events.md](engine_events.md#player-and-entity-offsets)), `m_nTickBase`, `m_bGamePaused`
+and `m_CommandContext` ([coop_spawn.md](coop_spawn.md)). The names `m_nTickBase` and
+`m_bGamePaused` are in the send tables only.
+
+- **How found:** the data maps' entries in `server.so` (name, type and offset stand in the file)
+  and, on both OSes, the lookup itself: every offset it gave in a map was compared with the one
+  written down before, and all were the same.
+- **Confidence:** observed. **Status:** VERIFIED.
+
+## Any field by name (#1495)
 
 The recorded partner (docs/recorded_partner.md, "Links") checks a gate by reading its own state, not by listening for input names.
 `EngineBridge::server_entity_field( index, field, value )` reads one named field of a server
 entity. It adds no hook and no signature. Like the portal fields (#1026, docs/re/portal_placement.md),
 the field is found by name in the entity's data map, which the server keeps for saving.
 
-## How it finds a field
+### How it finds a field
 
 - **Module:** `server.dll` (Windows), `server.so` (Linux). The code walks only the data maps,
   with no code address, so nothing here is OS-specific and there is no port issue.
 - **Path:** `CBaseEntity::GetDataDescMap` (the vtable slot
   `base_entity_get_data_desc_map_slot`, docs/re/portal_placement.md) gives the entity's
   `datamap_t`. The `typedescription_t` array of that map and of each base map in turn is searched
-  for the name (`field_offset`, `src/engine/world/map_entities.cpp`, #402). A dotted name goes
+  for the name (`field_offset`, `src/engine/interfaces/datamap.cpp`, #402). A dotted name goes
   through embedded structures (#1548): `m_PortalLocal.m_hTractorBeam` is the field
   `m_hTractorBeam` of the map the embedded field `m_PortalLocal` points to, at both offsets
   together.
@@ -28,7 +83,7 @@ the field is found by name in the entity's data map, which the server keeps for 
 - **Refused:** a coop guest (its server runs on the host), no server, an index with no entity, and
   hooks already removed.
 
-## The fields used
+### The fields used
 
 The classes come from the public Source SDK 2013 data descriptions (`CBaseAnimating`,
 `CBaseTrigger`). The game run below confirms that each name resolves through the base maps of the
@@ -59,7 +114,7 @@ reads 0 at rest, 1 after `ent_fire @exit_door open`, and -1 after `close`. A doo
 player 1 read -1 on the ground and 1031 in the funnel, the index of its `trigger_tractorbeam`; the
 player outside it read -1 (`tests/game/traces.cfg`).
 
-## Evidence
+### Evidence
 
 - Unit test `embedded_field`: dotted names, one and two structures deep and from a base map, and
   the ones that must be refused.

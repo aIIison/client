@@ -524,7 +524,7 @@ minute each. "Verified in game" below means the run printed the event or state d
   - removing while another tool has patched on top: the patch stays and the trampoline is
     kept, never freed under a caller.
 
-### `portal_placement`, `portal_placement_prologue`, `portal_is_secondary`, `portal_placed_position`
+### `portal_placement`, `portal_placement_prologue`
 
 - **Module:** `server.dll`.
 - **Function:** the portal's placement step, `0x10390ea0`, RVA `0x390ea0`. It is virtual
@@ -537,10 +537,10 @@ minute each. "Verified in game" below means the run printed the event or state d
   `portal_placed( player, portal, position )`.
 - **Signature (Windows):** `55 8B EC 83 EC 0C 53 56 57 8B F1 8D 45 F4 50 8D 9E 3C 05 00 00 53 E8 ? ? ? ? 8B 86 48 05 00 00 83 C4 08 83 F8 04`.
   `portal_placement_prologue = 7`: `push ebp / mov ebp, esp / sub esp, 0xc / push ebx`.
-- **Offsets:**
-  - `portal_is_secondary = 0x504`: the byte the function pushes as `IncrementPortalsPlaced`'s
+- **Fields:** found by name ([entity_fields.md](entity_fields.md)):
+  - `m_bIsPortal2` (`0x504`): the byte the function pushes as `IncrementPortalsPlaced`'s
     argument (`movzx ecx, byte [esi+0x504]`).
-  - `portal_placed_position = 0x530`: the vector it passes to the virtual at vtable `+0x3b4`
+  - `m_vDelayedPosition` (`0x530`): the vector it passes to the virtual at vtable `+0x3b4`
     straight after a successful placement.
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA).
@@ -559,14 +559,13 @@ minute each. "Verified in game" below means the run printed the event or state d
   but `portal_placed` itself was never seen: the test runs couldn't aim and fire without
   input injection. Check by hand: `p2sr_debug_events 1`, place portals in any chamber, and
   compare `pos=` with `getpos` aimed at the wall.
-- **Risks:** as for `accept_input`. A wrong `0x530` would give a wrong position, but the
-  player and portal fields would still be right.
+- **Risks:** as for `accept_input`.
 
-### `player_portals_placed` (0x1644) and `update_seconds_taken`, `xref_update_seconds_taken_seconds` (0x164c)
+### `update_seconds_taken`, `xref_update_seconds_taken_seconds` (0x164c)
 
 - **Module:** `server.dll`.
-- **Function:** the player's statistics. `0x1644` is the portals-placed count. `0x164c` is the
-  seconds taken, a float. The statistics update at `0x1035e570`, RVA `0x35e570`, adds
+- **Function:** the player's statistics, `m_StatsThisLevel`. `0x1644` is the portals-placed count
+  (`iNumPortalsPlaced`, found by name: [entity_fields.md](entity_fields.md)). `0x164c` is the seconds taken, a float. The statistics update at `0x1035e570`, RVA `0x35e570`, adds
   `curtime - last` to the float on every player think and never freezes it.
 - **Used by:** `PortalPlacement` (count) and the CM timer (`seconds_taken`,
   `CmTimerTracker`).
@@ -648,20 +647,10 @@ minute each. "Verified in game" below means the run printed the event or state d
 
 ### Player and entity offsets
 
-All of these are byte offsets into the server entity. They were read from `CPortal_Player`'s
-data description table, a name and offset per field, walked by script over the copied
-`server.dll`, and cross-checked in REA where a function uses them.
-
-| Field | Offset | Name in the data map | REA cross-check | Status |
-|---|---|---|---|---|
-| `entity_class_name` | `0x60` | `m_iClassname` | AcceptInput's message (`ev_963c3dc4ad7b`) | verified in game (`class=` in `entity_input`) |
-| `entity_flags` | `0xcc` | `m_fFlags` (1 on ground, 2 ducking) | none | verified in game (`ground=1` while standing) |
-| `entity_target_name` | `0xd0` | `m_iName` | AcceptInput's message (`ev_963c3dc4ad7b`) | verified in game (`target=`) |
-| `entity_abs_velocity` | `0x16c` | `m_vecAbsVelocity` | none | verified in game only at rest (`vel=0`); needs a moving check |
-| `entity_abs_origin` | `0x1cc` | `m_vecAbsOrigin` | AcceptInput's debug overlay uses `this+0x1cc` (`ev_963c3dc4ad7b`) | verified in game (spawn point) |
-| `player_life_state` | `0x229` | `m_lifeState` | `IsDead` compares it with 2 (`ev_e7dd7d1c0f02`) | verified in game (`player_spawn` once per load) |
-| `player_last_command` | `0xe0c` | `m_LastCmd` | `CPlayerInfo::GetLastUserCommand` copies from it (`ev_cb9647e2728b`) | verified in game (`buttons=0x0` at rest); buttons pressed not seen |
-| `player_portals_placed` | `0x1644` | n/a (statistics) | `ev_a3f164f8a54c`, `ev_ead4ce5cfe94` | static only |
+The fields the data map has are found by name ([entity_fields.md](entity_fields.md)). `m_LastCmd` isn't in it:
+`player_last_command` is its byte offset in the player, `0xe0c`, which
+`CPlayerInfo::GetLastUserCommand` copies from (`ev_cb9647e2728b`). In the game it gave
+`buttons=0x0` at rest.
 
 `CUserCmd` inside `m_LastCmd`: `viewangles` 0x0c, `forwardmove` 0x18, `sidemove` 0x1c,
 `buttons` 0x24, the public SDK layout. `GetLastUserCommand` copies exactly these fields
@@ -1015,8 +1004,8 @@ values:
   `"CPortal_Base2D::TestRestingSurfaceThink"` think.
 - **Signature (Linux):** `55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01`.
   `portal_placement_prologue = 7`. 1 match.
-- `portal_is_secondary = 0x51c`: the byte pushed to `IncrementPortalsPlaced`.
-  `portal_placed_position = 0x548`: the vector passed to the virtual at `+0x3b8` right after
+- `m_bIsPortal2` (`0x51c`) is the byte pushed to `IncrementPortalsPlaced`, and
+  `m_vDelayedPosition` (`0x548`) the vector passed to the virtual at `+0x3b8` right after
   (Windows `+0x3b4`, the destructor shift).
 
 ### `cm_end_touch` (Linux)
@@ -1027,35 +1016,24 @@ values:
 - **Signature (Linux):** `56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ? 00`.
   `xref_cm_end_touch_sad_horn = 35`. 1 match.
 
-### `update_seconds_taken` and `player_portals_placed` (Linux)
+### `update_seconds_taken` (Linux)
 
 - The stats HUD string `"Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d"` (`0x9a7550`)
   reads `player+0x165c`, `+0x1660` and `+0x1664`: portals, steps, seconds.
 - `UpdateSecondsTaken`, `0x99fe10`, is the one function that stores `+0x1664`.
 - **Signature (Linux):** `55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B ? ? ? ? 0F 28 C2 F3 0F 58 C1 F3 0F 5C 83`.
-  `xref_update_seconds_taken_seconds = 28`. 1 match. `player_portals_placed = 0x165c`.
+  `xref_update_seconds_taken_seconds = 28`. 1 match.
 
 ### Entity and player offsets (Linux)
 
-From `server.so`'s data maps. Each entry is the field type, the name pointer, then the offset
-(`get_bytes` at the name pointer's xref):
-
-| Field | Linux | Windows | Data map entry | Cross-check |
-|---|---|---|---|---|
-| `entity_class_name` | `0x68` | `0x60` | `0x11a5720` | `GetDebugName` (`0x7470a0`) falls back to `+0x68` |
-| `entity_flags` | `0xd4` | `0xcc` | `0x11a6d60` | |
-| `entity_target_name` | `0xd8` | `0xd0` | `0x11a6260` | `GetDebugName` reads `+0xd8`; `AcceptInput`'s message reads `caller+0xd8` |
-| `entity_abs_velocity` | `0x174` | `0x16c` | `0x11a6760` | |
-| `entity_abs_origin` | `0x1d4` | `0x1cc` | `0x11a6a20` | |
-| `player_life_state` | `0x23d` | `0x229` | `0x11a5ee0` | |
-| `player_last_command` | `0xe24` | `0xe0c` | none | `GetLastUserCommand` |
+The fields in `server.so`'s data maps are in [entity_fields.md](entity_fields.md).
 
 `player_last_command`: `CPlayerInfo` (vtable `0xdd1708`, stored at `player+0x1008`) answers
 `GetLastUserCommand` in `0x921660` (reached through the thunk `0x921790`). It copies
 `command_number` from `+0xe28`, `viewangles` from `+0xe30`, `forwardmove` from `+0xe3c` and
 `buttons` from `+0xe48`, so `m_LastCmd` starts at `0xe24`. The `CUserCmd` layout is the same.
 
-- **Confidence:** observed (static) for every value above. **Status:** in the game, see the PR.
+- **Confidence:** observed (static). **Status:** in the game, see the PR.
 
 ### `start_single_player` on Linux (#107)
 
@@ -1141,8 +1119,7 @@ From `server.so`'s data maps. Each entry is the field type, the name pointer, th
   `ent_teleport`. The debug command `p2sr_debug_teleport <x> <y> <z>` needs `sv_cheats 1`, as
   `setpos` does. `EngineBridge::move_entity( index, ... )` (#914) calls the same slot on any
   server entity, by its edict, with `server_entity( index, ... )` reading its class name, origin,
-  angles and velocity from the fields already noted (`entity_class_name`, `entity_abs_origin`,
-  `entity_abs_angles`, `entity_abs_velocity`), and its target name from `entity_target_name` (#1032:
+  angles, velocity and target name from its fields ([entity_fields.md](entity_fields.md), #1032:
   the partner finds Bridge Testing's `ball_fake` by name to put it on the run's flight): the
   recorded partner moves what it drops. No new signature or offset. The slot
   is `CBaseEntity`'s, so a physics prop (`prop_weighted_cube`) answers through it too, as

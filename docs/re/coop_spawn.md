@@ -120,28 +120,24 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
   `[vtable + 0xd0]` (slot 52), or `0x43bb80`'s body inline when the slot holds it.
 - **Confidence:** observed. **Status:** verified.
 
-### entity_next_think, player_tick_base, player_game_paused, player_command_context
+### player_tick_base, player_game_paused, player_command_context
 
 - **Module:** `server.dll`. Offsets in the player.
-- **Values (Windows):** `m_nNextThinkTick` `0xa4` (datamap FIELD_TICK, and the field
-  SetNextThink writes); `m_nTickBase` `0xed0` (send table); `m_bGamePaused` `0xed4`
+- **Values (Windows):** `m_nTickBase` `0xed0` (send table); `m_bGamePaused` `0xed4`
   (ProcessUsercmds writes it at `0x101f9d5f`, and RunCommand zeroes the frame time while it is
   set, at `0x101fae9a`); `m_CommandContext` `0xc40`, a CUtlVector (elements `+0`, count `+0xc`).
   A context is `0x24` bytes: its commands' CUtlVector `m_Size` at `+0xc` (non-zero means it has
   commands), `numcmds` `+0x14`, `dropped_packets` `+0x1c`. PhysicsSimulate counts
   `numcmds + dropped` for each context with commands, and counts dropped only below 24.
-- `m_lifeState` and `m_fFlags` are the engine's existing `player_life_state` (`0x229`) and
-  `entity_flags` (`0xcc`).
+- `m_nNextThinkTick` (the field SetNextThink writes), `m_lifeState` and `m_fFlags` are found by
+  name ([entity_fields.md](entity_fields.md)).
 - **How found:** PhysicsSimulate's context loop, and ProcessUsercmds' and RunCommand's field
   accesses.
-- **Values (Linux):** `m_nNextThinkTick` `0xac`, from its datamap entry (FIELD_TICK) and its
-  send table registration (`0x93dd5c`). It is 8 further than on Windows: GCC's member function
-  pointers are 8 bytes. `m_nTickBase` `0xee8`, from the send table registration at `0x93dd38`.
+- **Values (Linux):** `m_nTickBase` `0xee8`, from the send table registration at `0x93dd38`.
   `m_bGamePaused` `0xeec`, set by ProcessUsercmds (`0x93a080`, slot 453) at `0x93a17f` just
   before it calls PhysicsSimulate. `m_CommandContext` `0xc58`, count at `+0xc` (`0xc64`).
   A context is `0x24` bytes, with the same fields as on Windows. PhysicsSimulate's loop tests
-  `+0xc`, adds `+0x14` and `+0x1c`, and counts dropped only up to 23. The engine's Linux
-  `player_life_state` (`0x23d`) and `entity_flags` (`0xd4`) already exist.
+  `+0xc`, adds `+0x14` and `+0x1c`, and counts dropped only up to 23.
 - **Confidence:** observed. **Status:** verified.
 
 ### IVEngineServer::get_player_net_info_slot, IVEngineServer::is_paused_slot, IVEngineServer::server_pause_slot
