@@ -130,12 +130,15 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   the user data folder (plan section 2, "The game install is never modified"). The one exception:
   when the player's own `record` writes a demo into the game folder, the client appends that
   demo's signature to the file once the engine has closed it. Nothing else there is touched.
-- **Player docs live on the wiki.** The player guide is the repository's GitHub wiki
-  (https://github.com/aIIison/client/wiki), not a folder here. When a PR adds or renames a screen, a Settings row, a bind
-  or anything else a player sees, update the wiki page that names it: clone
-  `https://github.com/aIIison/client.wiki.git`, edit the page (`<Page-name>.md`; pictures in
-  `images/`, from `ui_sandbox`, never from a player's screen), push to its default branch, and
-  say in the PR which pages changed. Link a page as `<Page-name>`, not as a file path.
+- **The wiki only says what the screen can't.** The player guide is the repository's GitHub wiki
+  (https://github.com/aIIison/client/wiki), not a folder here. The client explains itself: what a switch or a button does
+  stands in its own text. A PR touches the wiki only when a player couldn't work the change out from the screen
+  (it surprises, needs a decision or has an order), or when a page is wrong now.
+  - **Limits:** 600 words and two pictures a page, 4,500 words in all (`wc -w *.md`). Short sentences, "you", the result
+    first, no history, nothing about how it works inside.
+  - **To edit it:** clone `https://github.com/aIIison/client.wiki.git`, change the page (`<Page-name>.md`; pictures in
+    `images/`, from `ui_sandbox`, never from a player's screen), push to its default branch, and say in the PR which
+    pages changed. Link a page as `<Page-name>`, not as a file path. Delete a picture that no page uses any more.
 - **Write down what your human says.** Any instruction, preference or decision your human gives
   you about the project goes into `docs/decisions.md` in your PR, as a full entry under "New
   entries": date, who, a neutral summary in your own words (never their exact wording) and what

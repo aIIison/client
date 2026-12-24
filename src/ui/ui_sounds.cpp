@@ -9,9 +9,8 @@
 namespace p2sr {
 
 	namespace {
-		// the stock menus' own sounds where they have one (the main menu's
-		// focus, accept, back and invalid), the rest from the game's other
-		// UI sounds; the wiki's Settings page lists them.
+		// the stock menus' own sounds where they have one (the main menu's focus, accept, back and invalid), the rest
+		// from the game's other UI sounds.
 		constexpr const char* sound_files[ ui_sound_count ]{
 		    "ui/menu_invalid.wav",               // error
 		    "ui/beepclear.wav",                  // success

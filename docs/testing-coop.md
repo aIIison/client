@@ -87,7 +87,8 @@ has both players save and load, and compares the timers and splits both games pr
   `coop host swap: idle; not offered: the coop session isn't the game's own online session`. A real
   swap needs two Steam accounts that are friends: two computers, or this computer plus a second
   account signed in to the Linux Steam in WSL (that copy would be the guest). The swap's handshake
-  and session steps are unit-tested over a fake link and session (`tests/test_coop.cpp`).
+  and session steps are unit-tested over a fake link and session (`tests/test_coop.cpp`). The steps by
+  hand are below.
 - **Anything else that goes through Steam matchmaking**: lobby invites, the coop lobby's partner
   card, quickmatch.
 
@@ -100,3 +101,18 @@ event (`Application Error`, faulting module `nvoglv32.dll`). The fault is inside
 the two copies sets it off isn't known. The script treats a game that ends without its script's result as a crash
 and starts the whole run over, up to `-Attempts` times, saying so. A test that still fails on a
 crash after the last attempt reports `the host's game ended before its script did`.
+
+## The host swap by hand
+
+With two computers, both on the client, each with its own Steam account, and the accounts friends:
+
+1. Host a coop chamber from the coop lobby, invite the other player and start it.
+2. As the host, press Esc and pick **Swap host**. It turns into **Cancel host swap**. Pick that: the press is taken
+   back on both sides.
+3. Press **Swap host** again. The other player gets a message, and their pause menu says that you pressed it. Wait a
+   minute: the swap lapses, and the chamber goes on with its host.
+4. Press **Swap host** on both sides. Both games leave the chamber. The other player's coop lobby opens with them as
+   the host and you joining. Start the chamber from there.
+5. The lobby card says **You host** on the new host's side and **You joined** on the other, and the new host is Atlas.
+6. Do it again with the guest pressing first, with both pressing at about the same time, with a key bound to
+   `p2sr_coop_swap_host`, and once in a campaign session from the Fullgame screen.

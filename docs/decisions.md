@@ -258,6 +258,14 @@ flood a server that isn't ours.
 a request that comes too early waits there. A feature with a button that asks the boards for something calls
 `Leaderboard::forget_tries` first.
 
+### 2026-12-24 · maintainer · The wiki only says what the screen can't
+**Decision:** the player guide shrinks to nine short pages. A page leaves out what a player sees on the screen, and keeps
+what surprises, needs a decision or has an order. It has at most 600 words and two pictures; the whole wiki at most
+4,500 words. A PR changes the wiki only for something the screen can't say, or when a page is wrong.
+**Means:** issue 1826. The pages for settings, controls, menus, the HUD, custom actions, the timer, full game runs, demos
+and challenge mode are gone; older entries that name them are history. AGENTS.md and the PR template have the rule. The
+details for verifiers are in docs/verification.md.
+
 ### 2026-12-24 · maintainer · What the client does on Windows it does on Linux too
 **Decision:** what the client does on Windows it does on Linux too, and PortalRex does the Linux side. It doesn't apply
 where Linux has no such problem (`xinput_throttle`, `no_minor_angle_decay`). "No in-game check on a Linux GPU"
