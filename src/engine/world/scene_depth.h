@@ -1,10 +1,10 @@
 #pragma once
 
-#include "abi.h"
 #include "functor.h"
-#include "hook.h"
-#include "portal2_context.h"
+#include "interfaces/view.h"
+#include "module.h"
 #include "screen_lines.h"
+#include "typed_hook.h"
 
 #include <array>
 #include <atomic>
@@ -12,8 +12,8 @@
 
 namespace p2sr {
 
-	namespace game {
-		struct engine_signatures_t;
+	namespace sdk {
+		class IMaterialSystem;
 	}
 
 	// draws the world overlay against the scene's depth (docs/re/world_overlay.md), at the DrawViewModels call, which
@@ -47,14 +47,13 @@ namespace p2sr {
 			m_draw_context = context;
 		}
 
-		// patches the call in client's RenderView, on the game thread. false, with problem set, without that call, the
-		// material system's call queue or a drawer: the overlay is drawn whole then.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-		              const sources_t& sources, const char*& problem );
+		// hooks the call in the client's RenderView, on the game thread. false, with problem set, without that call,
+		// the material system's call queue or a drawer: the overlay is drawn whole then.
+		bool install( const Module& material_system, const sources_t& sources, const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {
-			return m_call.installed( );
+			return m_DrawViewModels.installed( );
 		}
 
 		// the views the patched call saw. while they stop coming (a load, the menu) the bridge projects at the frame
@@ -74,8 +73,6 @@ namespace p2sr {
 		}
 
 	private:
-		using draw_view_models_fn_t = void( P2SR_THISCALL* )( void* self, const void* view, bool draw );
-
 		// one per frame of ScreenLines, queued again for every view that uses that frame; never deleted.
 		class FrameCall final : public sdk::Functor< FrameCall > {
 		public:
@@ -90,15 +87,15 @@ namespace p2sr {
 			std::atomic< screen_frame_t* > m_frame{ };
 		};
 
-		static void P2SR_THISCALL_HOOK DrawViewModels( void* self P2SR_EDX, const void* view, bool draw );
+		static void DrawViewModels( sdk::CViewRender* view_render, const sdk::CViewSetup* view, bool draw );
+
+		static inline Hook< void( sdk::CViewRender*, const sdk::CViewSetup* view, bool draw ) > m_DrawViewModels;
 
 		// the game thread, in a view: project, then queue the draw.
-		void view( const void* setup );
+		void view( const sdk::CViewSetup* setup );
 
 		static SceneDepth* m_instance;
 
-		CallSitePatch                                     m_call;
-		draw_view_models_fn_t                             m_original{ };
 		sdk::IMaterialSystem*                             m_materials{ };
 		ScreenLines*                                      m_lines{ };
 		project_fn_t                                      m_project{ };

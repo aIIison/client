@@ -1,13 +1,9 @@
 #pragma once
 
-#include "abi.h"
+#include "function.h"
 #include "module.h"
 
 namespace p2sr {
-
-	namespace game {
-		struct engine_signatures_t;
-	}
 
 	namespace sdk {
 		class ICvar;
@@ -18,12 +14,9 @@ namespace p2sr {
 	// hooked: the command's own callback is found by name and called. game thread only, never per frame.
 	class ModelReload {
 	public:
-		// the command for it is known on this OS.
-		static bool supported( const game::engine_signatures_t& signatures ) noexcept;
-
 		// false, with nothing kept, when the command is missing or isn't the engine command without arguments it should
 		// be.
-		bool install( sdk::ICvar* cvar, const game::engine_signatures_t& signatures );
+		bool install( sdk::ICvar* cvar );
 		void remove( ) noexcept;
 
 		bool installed( ) const noexcept {
@@ -34,7 +27,7 @@ namespace p2sr {
 		bool reload( );
 
 	private:
-		using reload_fn_t = void( P2SR_CDECL* )( );
+		using reload_fn_t = function_pointer_t< Free< void( ) > >;
 
 		reload_fn_t m_reload{ };
 		ModuleWatch m_owner;

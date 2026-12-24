@@ -2,16 +2,16 @@
 // Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "allocator_hook.h"
 
-#include "abi.h"
 #include "arena.h"
-#include "engine_signatures.h"
 #include "module.h"
-#include "patches.h"
-#include "rtti.h"
 #include "snapshot_memory.h"
+#include "tier0/memory.h"
+#include "typed_hook.h"
+#include "vstdlib/key_values_system.h"
 #include "x86.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -20,41 +20,59 @@ namespace p2sr::savestates::allocator_hook {
 
 	namespace {
 
-		using alloc_fn_t         = void*(P2SR_THISCALL*)( void* self, std::size_t size );
-		using alloc_debug_fn_t   = void*(P2SR_THISCALL*)( void* self, std::size_t size, const char* file, int line );
-		using realloc_fn_t       = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
-		using realloc_debug_fn_t = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file,
-		                                                  int line );
-		using free_fn_t          = void( P2SR_THISCALL* )( void* self, void* pointer );
-		using free_debug_fn_t    = void( P2SR_THISCALL* )( void* self, void* pointer, const char* file, int line );
-		using expand_fn_t        = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size );
-		using expand_debug_fn_t  = void*(P2SR_THISCALL*)( void* self, void* pointer, std::size_t size, const char* file,
-                                                         int line );
-		using get_size_fn_t      = std::size_t( P2SR_THISCALL* )( void* self, void* pointer );
-		using region_alloc_fn_t  = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size );
-		using region_alloc_debug_fn_t = void*(P2SR_THISCALL*)( void* self, int region, std::size_t size,
-		                                                       const char* file, int line );
-		using key_values_alloc_fn_t   = void*(P2SR_THISCALL*)( void* self, int size );
-		using key_values_free_fn_t    = void( P2SR_THISCALL* )( void* self, void* pointer );
+		using sdk::IKeyValuesSystem;
+		using sdk::IMemAlloc;
 
-		alloc_fn_t              g_alloc{ };
-		alloc_debug_fn_t        g_alloc_debug{ };
-		realloc_fn_t            g_realloc{ };
-		realloc_debug_fn_t      g_realloc_debug{ };
-		free_fn_t               g_free{ };
-		free_debug_fn_t         g_free_debug{ };
-		expand_fn_t             g_expand{ };
-		expand_debug_fn_t       g_expand_debug{ };
-		get_size_fn_t           g_get_size{ };
-		region_alloc_fn_t       g_region_alloc{ };
-		region_alloc_debug_fn_t g_region_alloc_debug{ };
-		key_values_alloc_fn_t   g_key_values_alloc{ };
-		key_values_free_fn_t    g_key_values_free{ };
+		// what replaces the functions of tier0's allocator and of KeyValues' pool, and the way to the game's own. all
+		// of it stays in until the process ends (patches.h).
+		struct hooks_t {
+			static void* Alloc( IMemAlloc* allocator, std::size_t size );
+			static void* AllocDebug( IMemAlloc* allocator, std::size_t size, const char* file, int line );
+			static void* Realloc( IMemAlloc* allocator, void* memory, std::size_t size );
+			static void* ReallocDebug( IMemAlloc* allocator, void* memory, std::size_t size, const char* file,
+			                           int line );
+			static void  Free( IMemAlloc* allocator, void* memory );
+			static void  FreeDebug( IMemAlloc* allocator, void* memory, const char* file, int line );
+			static void* Expand( IMemAlloc* allocator, void* memory, std::size_t size );
+			static void* ExpandDebug( IMemAlloc* allocator, void* memory, std::size_t size, const char* file,
+			                          int line );
+			static void* RegionAlloc( IMemAlloc* allocator, int region, std::size_t size );
+			static void* RegionAllocDebug( IMemAlloc* allocator, int region, std::size_t size, const char* file,
+			                               int line );
+
+			static std::size_t GetSize( IMemAlloc* allocator, void* memory );
+
+			static void* AllocKeyValuesMemory( IKeyValuesSystem* system, int size );
+			static void  FreeKeyValuesMemory( IKeyValuesSystem* system, void* memory );
+
+			static inline Hook< void*( IMemAlloc*, std::size_t size ) >                             m_Alloc;
+			static inline Hook< void*( IMemAlloc*, std::size_t size, const char* file, int line ) > m_AllocDebug;
+
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) > m_Realloc;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) >
+			    m_ReallocDebug;
+
+			static inline Hook< void( IMemAlloc*, void* memory ) >                             m_Free;
+			static inline Hook< void( IMemAlloc*, void* memory, const char* file, int line ) > m_FreeDebug;
+
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) > m_Expand;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) >
+			    m_ExpandDebug;
+
+			static inline Hook< void*( IMemAlloc*, int region, std::size_t size ) > m_RegionAlloc;
+			static inline Hook< void*( IMemAlloc*, int region, std::size_t size, const char* file, int line ) >
+			    m_RegionAllocDebug;
+
+			static inline Hook< std::size_t( IMemAlloc*, void* memory ) > m_GetSize;
+
+			static inline Hook< void*( IKeyValuesSystem*, int size ) >    m_AllocKeyValuesMemory;
+			static inline Hook< void( IKeyValuesSystem*, void* memory ) > m_FreeKeyValuesMemory;
+		};
 
 		bool             g_installed{ };
 		bool             g_key_values_installed{ };
 		std::atomic_bool g_overflow{ };
-		std::atomic_bool g_routing{ };  // set before the patch: the very first call goes to the arena
+		std::atomic_bool g_routing{ };  // set once every hook is in: from then on blocks come from the arena
 
 		// the CRTs' per-thread data stays on tier0's heap: only the thread's own slot refers to it, outside any
 		// savestate, so a restore would revert or free it under the CRT (docs/re/savestates.md).
@@ -113,40 +131,40 @@ namespace p2sr::savestates::allocator_hook {
 			return block;
 		}
 
-		void* move_to_tier0( void* self, void* pointer, std::size_t size ) noexcept {
-			void* moved = g_alloc( self, size );
+		void* move_to_tier0( IMemAlloc* allocator, void* memory, std::size_t size ) noexcept {
+			void* moved = hooks_t::m_Alloc.original( allocator, size );
 			if( moved ) {
-				std::memcpy( moved, pointer, std::min( arena::usable_size( pointer ), size ) );
-				arena::free( pointer );
+				std::memcpy( moved, memory, std::min( arena::usable_size( memory ), size ) );
+				arena::free( memory );
 			}
 
 			return moved;
 		}
 
-		void* reallocate_in_arena( void* self, void* pointer, std::size_t size ) noexcept {
+		void* reallocate_in_arena( IMemAlloc* allocator, void* memory, std::size_t size ) noexcept {
 			if( !size ) {
-				arena::free( pointer );
+				arena::free( memory );
 				return nullptr;
 			}
 
-			if( void* const moved = arena::reallocate( pointer, size ) )
+			if( void* const moved = arena::reallocate( memory, size ) )
 				return moved;
 
 			// the arena is full.
 			g_overflow.store( true, std::memory_order_relaxed );
-			return move_to_tier0( self, pointer, size );
+			return move_to_tier0( allocator, memory, size );
 		}
 
 		// what both Realloc overloads do before tier0's own: true with the block
 		// in result when tier0 has nothing left to do.
-		bool reallocate( void* self, void* pointer, std::size_t size, void*& result ) noexcept {
-			if( arena::contains( pointer ) ) {
-				result = reallocate_in_arena( self, pointer, size );
+		bool reallocate( IMemAlloc* allocator, void* memory, std::size_t size, void*& result ) noexcept {
+			if( arena::contains( memory ) ) {
+				result = reallocate_in_arena( allocator, memory, size );
 				return true;
 			}
 
 			// tier0 frees its own block.
-			if( pointer && !size )
+			if( memory && !size )
 				return false;
 
 			result = arena_allocate( size );
@@ -154,103 +172,134 @@ namespace p2sr::savestates::allocator_hook {
 				return false;
 
 			// a tier0 block (one from before the hook, or a CRT's) moves into the arena.
-			if( pointer ) {
-				std::memcpy( result, pointer, std::min( g_get_size( self, pointer ), size ) );
-				g_free( self, pointer );
+			if( memory ) {
+				std::memcpy( result, memory, std::min( hooks_t::m_GetSize.original( allocator, memory ), size ) );
+				hooks_t::m_Free.original( allocator, memory );
 			}
 
 			return true;
 		}
 
-		struct hooks_t {
-			static void* P2SR_THISCALL_HOOK Alloc( void* self P2SR_EDX, std::size_t size ) {
-				void* block = arena_allocate( size );
-				return block ? block : g_alloc( self, size );
-			}
+		void* hooks_t::Alloc( IMemAlloc* allocator, std::size_t size ) {
+			void* const block = arena_allocate( size );
+			return block ? block : m_Alloc.original( allocator, size );
+		}
 
-			static void* P2SR_THISCALL_HOOK AllocDebug( void* self P2SR_EDX, std::size_t size, const char* file,
-			                                            int line ) {
-				void* block = arena_allocate( size );
-				return block ? block : g_alloc_debug( self, size, file, line );
-			}
+		void* hooks_t::AllocDebug( IMemAlloc* allocator, std::size_t size, const char* file, int line ) {
+			void* const block = arena_allocate( size );
+			return block ? block : m_AllocDebug.original( allocator, size, file, line );
+		}
 
-			static void* P2SR_THISCALL_HOOK RegionAlloc( void* self P2SR_EDX, int region, std::size_t size ) {
-				void* block = arena_allocate( size );
-				return block ? block : g_region_alloc( self, region, size );
-			}
+		void* hooks_t::RegionAlloc( IMemAlloc* allocator, int region, std::size_t size ) {
+			void* const block = arena_allocate( size );
+			return block ? block : m_RegionAlloc.original( allocator, region, size );
+		}
 
-			static void* P2SR_THISCALL_HOOK RegionAllocDebug( void* self P2SR_EDX, int region, std::size_t size,
-			                                                  const char* file, int line ) {
-				void* block = arena_allocate( size );
-				return block ? block : g_region_alloc_debug( self, region, size, file, line );
-			}
+		void* hooks_t::RegionAllocDebug( IMemAlloc* allocator, int region, std::size_t size, const char* file,
+		                                 int line ) {
+			void* const block = arena_allocate( size );
+			return block ? block : m_RegionAllocDebug.original( allocator, region, size, file, line );
+		}
 
-			static void* P2SR_THISCALL_HOOK Realloc( void* self P2SR_EDX, void* pointer, std::size_t size ) {
-				void* block{ };
-				if( reallocate( self, pointer, size, block ) )
-					return block;
+		void* hooks_t::Realloc( IMemAlloc* allocator, void* memory, std::size_t size ) {
+			void* block{ };
+			if( reallocate( allocator, memory, size, block ) )
+				return block;
 
-				return pointer ? g_realloc( self, pointer, size ) : g_alloc( self, size );
-			}
+			return memory ? m_Realloc.original( allocator, memory, size ) : m_Alloc.original( allocator, size );
+		}
 
-			static void* P2SR_THISCALL_HOOK ReallocDebug( void* self P2SR_EDX, void* pointer, std::size_t size,
-			                                              const char* file, int line ) {
-				void* block{ };
-				if( reallocate( self, pointer, size, block ) )
-					return block;
+		void* hooks_t::ReallocDebug( IMemAlloc* allocator, void* memory, std::size_t size, const char* file,
+		                             int line ) {
+			void* block{ };
+			if( reallocate( allocator, memory, size, block ) )
+				return block;
 
-				return pointer ? g_realloc_debug( self, pointer, size, file, line )
-				               : g_alloc_debug( self, size, file, line );
-			}
+			return memory ? m_ReallocDebug.original( allocator, memory, size, file, line )
+			              : m_AllocDebug.original( allocator, size, file, line );
+		}
 
-			static void P2SR_THISCALL_HOOK Free( void* self P2SR_EDX, void* pointer ) {
-				if( arena::contains( pointer ) )
-					arena::free( pointer );
-				else if( pointer )
-					g_free( self, pointer );
-			}
+		void hooks_t::Free( IMemAlloc* allocator, void* memory ) {
+			if( arena::contains( memory ) )
+				arena::free( memory );
+			else if( memory )
+				m_Free.original( allocator, memory );
+		}
 
-			static void P2SR_THISCALL_HOOK FreeDebug( void* self P2SR_EDX, void* pointer, const char* file, int line ) {
-				if( arena::contains( pointer ) )
-					arena::free( pointer );
-				else if( pointer )
-					g_free_debug( self, pointer, file, line );
-			}
+		void hooks_t::FreeDebug( IMemAlloc* allocator, void* memory, const char* file, int line ) {
+			if( arena::contains( memory ) )
+				arena::free( memory );
+			else if( memory )
+				m_FreeDebug.original( allocator, memory, file, line );
+		}
 
-			// an arena block never grows in place for tier0's Expand.
-			static void* P2SR_THISCALL_HOOK Expand( void* self P2SR_EDX, void* pointer, std::size_t size ) {
-				return arena::contains( pointer ) ? nullptr : g_expand( self, pointer, size );
-			}
+		// an arena block never grows in place for tier0's Expand.
+		void* hooks_t::Expand( IMemAlloc* allocator, void* memory, std::size_t size ) {
+			return arena::contains( memory ) ? nullptr : m_Expand.original( allocator, memory, size );
+		}
 
-			static void* P2SR_THISCALL_HOOK ExpandDebug( void* self P2SR_EDX, void* pointer, std::size_t size,
-			                                             const char* file, int line ) {
-				return arena::contains( pointer ) ? nullptr : g_expand_debug( self, pointer, size, file, line );
-			}
+		void* hooks_t::ExpandDebug( IMemAlloc* allocator, void* memory, std::size_t size, const char* file, int line ) {
+			return arena::contains( memory ) ? nullptr : m_ExpandDebug.original( allocator, memory, size, file, line );
+		}
 
-			static std::size_t P2SR_THISCALL_HOOK GetSize( void* self P2SR_EDX, void* pointer ) {
-				return pointer && arena::contains( pointer ) ? arena::usable_size( pointer )
-				                                             : g_get_size( self, pointer );
-			}
+		std::size_t hooks_t::GetSize( IMemAlloc* allocator, void* memory ) {
+			return memory && arena::contains( memory ) ? arena::usable_size( memory )
+			                                           : m_GetSize.original( allocator, memory );
+		}
 
-			static void* P2SR_THISCALL_HOOK KeyValuesAlloc( void* self P2SR_EDX, int size ) {
-				void* block = arena_allocate( static_cast< std::size_t >( size ) );
-				return block ? block : g_key_values_alloc( self, size );
-			}
+		void* hooks_t::AllocKeyValuesMemory( IKeyValuesSystem* system, int size ) {
+			void* const block = arena_allocate( static_cast< std::size_t >( size ) );
+			return block ? block : m_AllocKeyValuesMemory.original( system, size );
+		}
 
-			static void P2SR_THISCALL_HOOK KeyValuesFree( void* self P2SR_EDX, void* pointer ) {
-				if( pointer && arena::contains( pointer ) )
-					arena::free( pointer );
-				else
-					g_key_values_free( self, pointer );
-			}
+		void hooks_t::FreeKeyValuesMemory( IKeyValuesSystem* system, void* memory ) {
+			if( memory && arena::contains( memory ) )
+				arena::free( memory );
+			else
+				m_FreeKeyValuesMemory.original( system, memory );
+		}
+
+		// a function of tier0's allocator that is hooked.
+		struct method_t {
+			const char* m_name;
+			void**      m_entry;
+			int         m_popped;  // the bytes of arguments it pops; -1: not checked
 		};
 
-		struct slot_t {
-			std::size_t m_slot;
-			int         m_popped;  // the bytes of arguments its function pops
-			void*       m_replacement;
-			void**      m_original;
-		};
+		// Expand has no fixed check: its debug overload just returns null.
+		std::array< method_t, 11 > hooked_methods( const IMemAlloc* allocator ) {
+			return { {
+			    { "GetSize", ( &allocator->GetSize ).m_slot, 4 },
+			    { "Free", ( &allocator->Free ).m_slot, 4 },
+			    { "Free (debug)", ( &allocator->FreeDebug ).m_slot, 0xc },
+			    { "Alloc", ( &allocator->Alloc ).m_slot, 4 },
+			    { "Alloc (debug)", ( &allocator->AllocDebug ).m_slot, 0xc },
+			    { "Realloc", ( &allocator->Realloc ).m_slot, 8 },
+			    { "Realloc (debug)", ( &allocator->ReallocDebug ).m_slot, 0x10 },
+			    { "Expand", ( &allocator->Expand ).m_slot, -1 },
+			    { "Expand (debug)", ( &allocator->ExpandDebug ).m_slot, -1 },
+			    { "RegionAlloc", ( &allocator->RegionAlloc ).m_slot, 8 },
+			    { "RegionAlloc (debug)", ( &allocator->RegionAllocDebug ).m_slot, 0x10 },
+			} };
+		}
+
+		// a callback that calls another hook's original goes in after that hook.
+		bool hook_methods( const IMemAlloc* allocator, const Module& tier0 ) {
+			using hooks = hooks_t;
+
+			return hooks::m_GetSize.install_on_top< &hooks::GetSize >( &allocator->GetSize, tier0 ) &&
+			       hooks::m_Free.install_on_top< &hooks::Free >( &allocator->Free, tier0 ) &&
+			       hooks::m_FreeDebug.install_on_top< &hooks::FreeDebug >( &allocator->FreeDebug, tier0 ) &&
+			       hooks::m_Alloc.install_on_top< &hooks::Alloc >( &allocator->Alloc, tier0 ) &&
+			       hooks::m_AllocDebug.install_on_top< &hooks::AllocDebug >( &allocator->AllocDebug, tier0 ) &&
+			       hooks::m_Realloc.install_on_top< &hooks::Realloc >( &allocator->Realloc, tier0 ) &&
+			       hooks::m_ReallocDebug.install_on_top< &hooks::ReallocDebug >( &allocator->ReallocDebug, tier0 ) &&
+			       hooks::m_Expand.install_on_top< &hooks::Expand >( &allocator->Expand, tier0 ) &&
+			       hooks::m_ExpandDebug.install_on_top< &hooks::ExpandDebug >( &allocator->ExpandDebug, tier0 ) &&
+			       hooks::m_RegionAlloc.install_on_top< &hooks::RegionAlloc >( &allocator->RegionAlloc, tier0 ) &&
+			       hooks::m_RegionAllocDebug.install_on_top< &hooks::RegionAllocDebug >( &allocator->RegionAllocDebug,
+			                                                                             tier0 );
+		}
 
 	}
 
@@ -258,47 +307,19 @@ namespace p2sr::savestates::allocator_hook {
 		if( g_installed )
 			return true;
 
-		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		void** const vtable = rtti::find_msvc_vtable( Module{ Address{ tier0 } }, signatures.mem_alloc_type );
-		if( !vtable ) {
+		const Module           module{ Address{ tier0 } };
+		const IMemAlloc* const allocator = sdk::CStdMemAlloc.find( module );
+		const auto             methods   = hooked_methods( allocator );
+		if( !methods.front( ).m_entry ) {
 			std::snprintf( error, size, "tier0's allocator wasn't found" );
 			return false;
 		}
 
-		// the functions that take arena blocks are patched before the ones that hand them out. the debug and plain
-		// overloads pop different numbers of bytes, which catches a changed layout before anything is written.
-		const slot_t slots[]{
-		    { signatures.mem_alloc_get_size_slot, 4, reinterpret_cast< void* >( &hooks_t::GetSize ),
-		      reinterpret_cast< void** >( &g_get_size ) },
-		    { signatures.mem_alloc_free_slot, 4, reinterpret_cast< void* >( &hooks_t::Free ),
-		      reinterpret_cast< void** >( &g_free ) },
-		    { signatures.mem_alloc_free_debug_slot, 0xc, reinterpret_cast< void* >( &hooks_t::FreeDebug ),
-		      reinterpret_cast< void** >( &g_free_debug ) },
-		    { signatures.mem_alloc_realloc_slot, 8, reinterpret_cast< void* >( &hooks_t::Realloc ),
-		      reinterpret_cast< void** >( &g_realloc ) },
-		    { signatures.mem_alloc_realloc_debug_slot, 0x10, reinterpret_cast< void* >( &hooks_t::ReallocDebug ),
-		      reinterpret_cast< void** >( &g_realloc_debug ) },
-		    { signatures.mem_alloc_expand_slot, -2, reinterpret_cast< void* >( &hooks_t::Expand ),
-		      reinterpret_cast< void** >( &g_expand ) },
-		    { signatures.mem_alloc_expand_debug_slot, -2, reinterpret_cast< void* >( &hooks_t::ExpandDebug ),
-		      reinterpret_cast< void** >( &g_expand_debug ) },
-		    { signatures.mem_alloc_alloc_slot, 4, reinterpret_cast< void* >( &hooks_t::Alloc ),
-		      reinterpret_cast< void** >( &g_alloc ) },
-		    { signatures.mem_alloc_alloc_debug_slot, 0xc, reinterpret_cast< void* >( &hooks_t::AllocDebug ),
-		      reinterpret_cast< void** >( &g_alloc_debug ) },
-		    { signatures.mem_alloc_region_alloc_slot, 8, reinterpret_cast< void* >( &hooks_t::RegionAlloc ),
-		      reinterpret_cast< void** >( &g_region_alloc ) },
-		    { signatures.mem_alloc_region_alloc_debug_slot, 0x10,
-		      reinterpret_cast< void* >( &hooks_t::RegionAllocDebug ),
-		      reinterpret_cast< void** >( &g_region_alloc_debug ) },
-		};
-
-		for( const slot_t& slot : slots ) {
-			// Expand has no fixed check: its debug overload just returns null.
-			if( slot.m_popped >= 0 && x86::popped_bytes( vtable[ slot.m_slot ] ) != slot.m_popped ) {
-				std::snprintf( error, size, "tier0's allocator slot %u isn't the expected function",
-				               static_cast< unsigned >( slot.m_slot ) );
-
+		// the debug and plain overloads pop different numbers of bytes, which catches a changed layout before anything
+		// is written.
+		for( const method_t& method : methods ) {
+			if( method.m_popped >= 0 && x86::popped_bytes( *method.m_entry ) != method.m_popped ) {
+				std::snprintf( error, size, "%s of tier0's allocator isn't the expected function", method.m_name );
 				return false;
 			}
 		}
@@ -308,25 +329,15 @@ namespace p2sr::savestates::allocator_hook {
 			return false;
 		}
 
-		// the hooks call the originals, so they are known first.
-		for( const slot_t& slot : slots )
-			*slot.m_original = vtable[ slot.m_slot ];
-
-		g_routing.store( true );
-
-		for( const slot_t& slot : slots ) {
-			// a slot patched halfway leaves the rest on tier0, which still
-			// takes and frees its own blocks: the arena just isn't complete.
-			if( !patch_slot( &vtable[ slot.m_slot ], slot.m_replacement, nullptr ) ) {
-				g_overflow.store( true );
-				std::snprintf( error, size, "tier0's allocator slot %u couldn't be patched",
-				               static_cast< unsigned >( slot.m_slot ) );
-
-				return false;
-			}
+		// until all of them are in, each only calls on to tier0's own.
+		if( !hook_methods( allocator, module ) ) {
+			std::snprintf( error, size, "tier0's allocator couldn't be hooked" );
+			return false;
 		}
 
+		g_routing.store( true );
 		g_installed = true;
+
 		return true;
 	}
 
@@ -335,22 +346,14 @@ namespace p2sr::savestates::allocator_hook {
 		if( !tier0 )
 			return false;
 
-		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		const Module                     module{ Address{ tier0 } };
-
-		void** const vtable = rtti::find_msvc_vtable( module, signatures.mem_alloc_type );
-		if( !vtable )
+		const Module module{ Address{ tier0 } };
+		const auto   methods = hooked_methods( sdk::CStdMemAlloc.find( module ) );
+		if( !methods.front( ).m_entry )
 			return false;
 
-		// every slot install_early patches.
-		for( const std::size_t slot :
-		     { signatures.mem_alloc_get_size_slot, signatures.mem_alloc_free_slot, signatures.mem_alloc_free_debug_slot,
-		       signatures.mem_alloc_realloc_slot, signatures.mem_alloc_realloc_debug_slot,
-		       signatures.mem_alloc_expand_slot, signatures.mem_alloc_expand_debug_slot,
-		       signatures.mem_alloc_alloc_slot, signatures.mem_alloc_alloc_debug_slot,
-		       signatures.mem_alloc_region_alloc_slot, signatures.mem_alloc_region_alloc_debug_slot } ) {
-			++checked;
-			if( !module.contains( Address{ vtable[ slot ] } ) )
+		checked = methods.size( );
+		for( const method_t& method : methods ) {
+			if( !module.contains( Address{ *method.m_entry } ) )
 				++foreign;
 		}
 
@@ -361,37 +364,27 @@ namespace p2sr::savestates::allocator_hook {
 		if( g_key_values_installed || !g_installed || !vstdlib )
 			return g_key_values_installed;
 
-		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		using key_values_system_fn_t                = void*(P2SR_CDECL*)( );
-		const auto system                           = reinterpret_cast< key_values_system_fn_t >(
-            os::module_export( vstdlib, signatures.key_values_system_export ) );
-
-		void* object = system ? system( ) : nullptr;
-		if( !object )
+		const Module            module{ Address{ vstdlib } };
+		const auto              get_system = sdk::KeyValuesSystem.in( module );
+		IKeyValuesSystem* const system     = get_system ? get_system( ) : nullptr;
+		if( !system )
 			return false;
 
-		// a static object of vstdlib: until vstdlib's initialisation ran, its
-		// vtable pointer isn't set, so both slots must point into vstdlib.
-		const Module module{ Address{ vstdlib } };
-		void** const vtable = *static_cast< void*** >( object );
-		if( !module.contains( Address{ vtable } ) ||
-		    !module.contains( Address{ vtable[ signatures.key_values_alloc_slot ] } ) ||
-		    !module.contains( Address{ vtable[ signatures.key_values_free_slot ] } ) )
+		// a static object of vstdlib: until vstdlib's initialisation ran, it has no method table yet.
+		const auto alloc = &system->AllocKeyValuesMemory;
+		const auto free  = &system->FreeKeyValuesMemory;
+		if( !alloc || !module.contains( alloc.function( ) ) || !module.contains( free.function( ) ) )
 			return false;
 
-		// tried once: a slot patched already must never be patched again,
-		// which would take the hook for the original.
+		// tried once: an entry hooked already must never be hooked again, which would take the hook for the original.
 		static bool tried{ };
 		if( tried )
 			return false;
 
-		tried              = true;
-		g_key_values_alloc = reinterpret_cast< key_values_alloc_fn_t >( vtable[ signatures.key_values_alloc_slot ] );
-		g_key_values_free  = reinterpret_cast< key_values_free_fn_t >( vtable[ signatures.key_values_free_slot ] );
-		g_key_values_installed = patch_slot( &vtable[ signatures.key_values_free_slot ],
-		                                     reinterpret_cast< void* >( &hooks_t::KeyValuesFree ), nullptr ) &&
-		                         patch_slot( &vtable[ signatures.key_values_alloc_slot ],
-		                                     reinterpret_cast< void* >( &hooks_t::KeyValuesAlloc ), nullptr );
+		tried = true;
+		g_key_values_installed =
+		    hooks_t::m_FreeKeyValuesMemory.install< &hooks_t::FreeKeyValuesMemory >( free, module ) &&
+		    hooks_t::m_AllocKeyValuesMemory.install< &hooks_t::AllocKeyValuesMemory >( alloc, module );
 
 		return g_key_values_installed;
 	}

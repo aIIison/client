@@ -139,6 +139,12 @@ namespace p2sr {
 			       replace_entry( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
+		// the same when that plugin may have put a function of its own in it: ours calls on to theirs.
+		template < callback_fn_t callback >
+		bool install_on_top_in_object( entry_t entry ) {
+			return entry && replace_entry( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
+		}
+
 		// the same with a callback that also gets where the game's call of it returns to.
 		template < callback_from_fn_t callback >
 		bool install_with_caller( entry_t entry, const Module& module ) {

@@ -987,8 +987,9 @@ Linux, 2 on Windows.
 - **Risks:** a wrong slot reads the wrong entity; the guest's events are checked by the human
   test in #103.
 
-### `model_info_get_model_index_slot` (`VModelInfoClient004`)
+### `IVModelInfoClient::GetModelIndex` (`VModelInfoClient004`)
 
+- **Declared in:** `src/engine/interfaces/engine.h`.
 - **Module:** `engine.dll`.
 - **Function:** the client model info: string `0x1038cc5c`, factory `0x101b5da0`, object
   `0x10441580`, vtable `0x1038caac`. Slot 0 is the destructor (`0x101b4fd0`), slot 1
@@ -1001,8 +1002,8 @@ Linux, 2 on Windows.
   networks as a plain `CBaseAnimating` (its `GetServerClass`, slot 9 `0x100bfeb0`, returns the
   `ServerClass` `0x107b9834` named `CBaseAnimating`), so the guest finds it by class and model
   index, then reads its `m_nSkin` ([coop flags](#the-coop-cm-flags-challenge_mode_end_node)).
-- **Signature (Windows):** `model_info_get_model_index_slot = 2`.
-- **Signature (Linux):** `model_info_get_model_index_slot = 3` (#165). `engine.so` registers
+- **Signature (Windows):** slot 2.
+- **Signature (Linux):** slot 3 (#165). `engine.so` registers
   `VModelInfoClient004` at `0x261436` with the object whose vtable is `0x7a46a4`: slots 0 and 1
   are the destructor pair, 2 `GetModel`, 3 `GetModelIndex( name )` (`0x4bfb70`, → `0x38ff50`:
   the client state's model precache table at `+0x4ef8`, its `FindStringIndex` at vtable `+0x34`,

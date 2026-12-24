@@ -1,7 +1,6 @@
 #include "console_capture.h"
 
 #include "console_commands.h"
-#include "engine_signatures.h"
 
 #include <new>
 
@@ -104,9 +103,6 @@ namespace p2sr {
 
 	bool visit_console_commands( sdk::ICvar* cvar, console_command_visit_fn_t visit, void* context ) {
 		if( !cvar || !cvar->valid( ) || !visit )
-			return false;
-
-		if( game::portal2_engine_signatures( ).cvar_command_list <= 0 )
 			return false;
 
 		// the list is linked. max_commands ends it if it is damaged.

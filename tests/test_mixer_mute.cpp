@@ -3,26 +3,28 @@
 #include "bridge/rush.h"
 #include "console_commands.h"
 #include "demo_player.h"
-#include "engine_signatures.h"
-#include "pattern.h"
+#include "engine/sound.h"
+#include "linux_build.h"
+#include "fixes_test_support.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <iterator>
 
 // what the client silences at the engine's mixer: dialogue_mute's groups, and everything while it rushes the game.
 namespace p2sr::tests {
 	namespace {
-		// the mixer signatures match the functions
-		// they name in each OS's build (docs/re/dialogue_mute.md), and their
-		// detours move whole, position-free instructions.
-		bool test_mixer_mute_signatures( ) {
-			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-			const auto matches = []( const char* signature, const std::uint8_t* bytes, std::size_t size ) {
-				return signature && pattern::find( Address( bytes ), size, pattern::parse( signature ) )
-				                            .as< const std::uint8_t* >( ) == bytes;
-			};
+		// where the lookup by name is that S_GetMixGroupIndex calls, in bytes recorded at an address.
+		template < std::size_t size >
+		bool calls_lookup( const std::uint8_t ( &index )[ size ], std::size_t call ) {
+			const Address target = Address{ index + call }.call_target( );
+			return find_recorded( sdk::FindMixGroup.signature( ), index ).m_address == target;
+		}
 
+		// the mixer's declarations match the functions they name in each OS's build (docs/re/dialogue_mute.md), and
+		// their hooks move whole, position-free instructions.
+		bool test_mixer_mute_signatures( ) {
 			// engine.dll: MIX_PaintChannels' list paint 0x100313c0, the duck
 			// update 0x100333c0 and S_GetMixGroupIndex 0x10033be0.
 			static constexpr std::uint8_t windows_mix[]{ 0x55, 0x8b, 0xec, 0x83, 0xec, 0x10, 0xb8, 0x44, 0xac, 0x00,
@@ -47,25 +49,15 @@ namespace p2sr::tests {
 			                                             0xe8, 0x82, 0xff, 0xff, 0xff, 0x83, 0xc4, 0x10, 0x83,
 			                                             0xf8, 0x7f, 0x77, 0x05, 0x83, 0xc4, 0x08, 0x5b, 0xc3 };
 
-			// every signature finds its own build's bytes, with its prologue length and the call the xref points at.
-			const bool on_windows = matches( engine.sound_mix_channels, windows_mix, sizeof( windows_mix ) ) &&
-			                        engine.sound_mix_channels_prologue == 6 &&
-			                        matches( engine.sound_duck_update, windows_duck, sizeof( windows_duck ) ) &&
-			                        engine.sound_duck_update_prologue == 8 &&
-			                        matches( engine.sound_mixgroup_index, windows_index, sizeof( windows_index ) ) &&
-			                        windows_index[ engine.xref_sound_mixgroup_index_find ] == 0xe8;
-			const bool on_linux = matches( engine.sound_mix_channels, linux_mix, sizeof( linux_mix ) ) &&
-			                      engine.sound_mix_channels_prologue == 9 &&
-			                      matches( engine.sound_duck_update, linux_duck, sizeof( linux_duck ) ) &&
-			                      engine.sound_duck_update_prologue == 8 &&
-			                      matches( engine.sound_mixgroup_index, linux_index, sizeof( linux_index ) ) &&
-			                      linux_index[ engine.xref_sound_mixgroup_index_find ] == 0xe8;
+			const Signature& paint = sdk::PaintChannelList.signature( );
+			const Signature& duck  = sdk::UpdateDucking.signature( );
 
-			// the channel layout is the same on both: 24 volumes at 0x18, 8
-			// mix group ids at 0xbc, the summed volume at 0xe0.
-			return on_windows != on_linux && engine.channel_volumes == 0x18 &&
-			       engine.channel_volume_count == LoweredChannels::max_values && engine.channel_mixgroups == 0xbc &&
-			       engine.channel_mixgroup_count == 8 && engine.channel_duck_volume == 0xe0;
+			if( os::linux_build )
+				return fits_recorded( paint, linux_mix, 9 ) && fits_recorded( duck, linux_duck, 8 ) &&
+				       calls_lookup( linux_index, 9 );
+
+			return fits_recorded( paint, windows_mix, 6 ) && fits_recorded( duck, windows_duck, 8 ) &&
+			       calls_lookup( windows_index, 8 );
 		}
 
 		// the set of mix group ids: only 0 to 127, and empty again when cleared.
@@ -99,142 +91,145 @@ namespace p2sr::tests {
 			return set.empty( ) && !set.contains( 0 );
 		}
 
-		// one of a channel's volumes.
-		float channel_volume( const std::uint8_t* channel, const channel_layout_t& layout, std::size_t which ) {
-			float value;
-			std::memcpy( &value, channel + layout.m_volumes + which * sizeof( float ), sizeof( value ) );
-
-			return value;
-		}
-
-		// four channels in two group slots each, the second one its own index; the first volume tells them apart.
-		void fill_channels( std::uint8_t* channels, const channel_layout_t& layout, const int* sounds,
-		                    std::size_t count ) {
-			for( std::size_t index = 0; index < count; ++index ) {
-				std::uint8_t* const channel = channels + index * layout.m_size;
-				const void*         sfx     = &sounds[ index ];
-				const std::int32_t  groups[]{ -1, static_cast< std::int32_t >( index ) };
-				const float         volumes[]{ 1.0f + index, 2.0f, 3.0f };
-
-				std::memcpy( channel + layout.m_sfx, &sfx, sizeof( sfx ) );
-				std::memcpy( channel + layout.m_mixgroups, groups, sizeof( groups ) );
-				std::memcpy( channel + layout.m_volumes, volumes, sizeof( volumes ) );
-			}
-		}
-
-		constexpr std::size_t channel_size{ 0x40 };
 		constexpr std::size_t channel_count{ 4 };
 
-		// four small channels: three volumes, two mix group ids.
-		channel_layout_t small_channel_layout( ) {
-			channel_layout_t layout{ };
-			layout.m_size           = channel_size;
-			layout.m_sfx            = 0x0;
-			layout.m_volumes        = 0x10;
-			layout.m_volume_count   = 3;
-			layout.m_mixgroups      = 0x20;
-			layout.m_mixgroup_count = 2;
-			layout.m_duck_volume    = 0x30;
-			layout.m_ui_sound       = 2;
+		// a sound of the game: only its flags are read.
+		class fake_sound_t {
+		public:
+			sdk::CSfxTable* entry( ) noexcept {
+				return reinterpret_cast< sdk::CSfxTable* >( m_bytes );
+			}
 
-			return layout;
+		private:
+			alignas( void* ) std::uint8_t m_bytes[ 0x10 ]{ };
+		};
+
+		// four playing channels, each in the group of its own index; the first volume tells them apart.
+		struct channels_t {
+			fake_sound_t   m_sounds[ channel_count ];
+			sdk::channel_t m_channels[ channel_count ]{ };
+
+			channels_t( ) {
+				for( std::size_t index = 0; index < channel_count; ++index ) {
+					sdk::channel_t& channel = m_channels[ index ];
+					channel.sfx             = m_sounds[ index ].entry( );
+
+					std::fill( std::begin( channel.m_mixgroups ), std::end( channel.m_mixgroups ), -1 );
+					channel.m_mixgroups[ 1 ] = static_cast< std::int32_t >( index );
+
+					std::fill( std::begin( channel.m_volumes ), std::end( channel.m_volumes ), 3.0f );
+					channel.m_volumes[ 0 ] = 1.0f + index;
+					channel.m_final_volume = 5.0f;
+				}
+			}
+		};
+
+		// how many of its volumes are zero.
+		std::size_t zeroes( const sdk::channel_t& channel ) {
+			return std::count( std::begin( channel.m_volumes ), std::end( channel.m_volumes ), 0.0f );
 		}
 
 		// a muted group's channels are zeroed for one call and then restored; others, free and out of range ones are
 		// left alone.
 		bool test_silenced_channels( ) {
-			const channel_layout_t layout = small_channel_layout( );
-
-			alignas( 8 ) std::uint8_t channels[ channel_size * channel_count ]{ };
-			int                       sounds[ channel_count ]{ };
-			fill_channels( channels, layout, sounds, channel_count );
-
-			std::uint8_t* const first  = channels;
-			std::uint8_t* const second = channels + channel_size;
-			std::uint8_t* const third  = channels + 2 * channel_size;
-			std::uint8_t* const fourth = channels + 3 * channel_size;
+			channels_t      channels;
+			sdk::channel_t& first  = channels.m_channels[ 0 ];
+			sdk::channel_t& second = channels.m_channels[ 1 ];
+			sdk::channel_t& third  = channels.m_channels[ 2 ];
 
 			// channel 3 is free (no sound) though in a muted group.
-			const void* none = nullptr;
-			std::memcpy( fourth + layout.m_sfx, &none, sizeof( none ) );
+			channels.m_channels[ 3 ].sfx = nullptr;
 
 			// groups 1 and 3 are muted: only channel 1 of the first three is in one.
 			heard_t heard;
 			heard.m_silent.add( 1 );
 			heard.m_silent.add( 3 );
 
-			if( !channel_in_groups( second, layout, heard.m_silent ) ||
-			    channel_in_groups( first, layout, heard.m_silent ) ||
-			    channel_in_groups( third, layout, heard.m_silent ) )
+			if( !channel_in_groups( second, heard.m_silent ) || channel_in_groups( first, heard.m_silent ) ||
+			    channel_in_groups( third, heard.m_silent ) )
 				return false;
 
 			// silence a list with an empty and an out of range entry in it: only channel 1 counts.
 			const std::int16_t   indices[]{ 0, 1, 2, 3, -1, 9 };
-			const channel_list_t list{ channels, channel_count, indices, 6 };
+			const channel_list_t list{ channels.m_channels, channel_count, indices, 6 };
 			LoweredChannels      lowered;
 
-			if( lowered.lower( list, layout, heard, layout.m_volumes, layout.m_volume_count ) != 1 )
+			if( lowered.lower( list, heard, volumes_t::painted ) != 1 )
 				return false;
 
 			// all its volumes are zero, the others keep theirs.
-			if( channel_volume( second, layout, 0 ) != 0.0f || channel_volume( second, layout, 1 ) != 0.0f ||
-			    channel_volume( second, layout, 2 ) != 0.0f || channel_volume( first, layout, 0 ) != 1.0f ||
-			    channel_volume( third, layout, 0 ) != 3.0f )
+			if( zeroes( second ) != sdk::channel_t::volume_count || zeroes( first ) != 0 || zeroes( third ) != 0 )
 				return false;
 
 			// restoring brings them back.
-			lowered.restore( layout );
+			lowered.restore( );
 
-			if( channel_volume( second, layout, 0 ) != 2.0f || channel_volume( second, layout, 1 ) != 2.0f ||
-			    channel_volume( second, layout, 2 ) != 3.0f )
+			if( second.m_volumes[ 0 ] != 2.0f || second.m_volumes[ 1 ] != 3.0f || zeroes( second ) != 0 )
 				return false;
 
 			// the engine frees channel 1 during the call: its zeroes stay.
-			if( lowered.lower( list, layout, heard, layout.m_volumes, layout.m_volume_count ) != 1 )
+			if( lowered.lower( list, heard, volumes_t::painted ) != 1 )
 				return false;
 
-			std::memcpy( second + layout.m_sfx, &none, sizeof( none ) );
-			lowered.restore( layout );
+			second.sfx = nullptr;
+			lowered.restore( );
 
-			if( channel_volume( second, layout, 0 ) != 0.0f )
+			if( second.m_volumes[ 0 ] != 0.0f )
 				return false;
 
 			// nothing muted, or no list: nothing silenced.
-			const channel_list_t unlisted{ channels, channel_count, nullptr, 6 };
+			const channel_list_t unlisted{ channels.m_channels, channel_count, nullptr, 6 };
 
-			return lowered.lower( list, layout, heard_t{ }, layout.m_volumes, layout.m_volume_count ) == 0 &&
-			       lowered.lower( unlisted, layout, heard, layout.m_volumes, layout.m_volume_count ) == 0;
+			return lowered.lower( list, heard_t{ }, volumes_t::painted ) == 0 &&
+			       lowered.lower( unlisted, heard, volumes_t::painted ) == 0;
 		}
 
-		// channel 0 is in no group, channel 1 a voice line and channel 2 a menu's sound.
+		// for the duck update only the volume it sums is zeroed, and then restored.
+		bool test_silenced_ducking( ) {
+			channels_t      channels;
+			sdk::channel_t& second = channels.m_channels[ 1 ];
+
+			heard_t heard;
+			heard.m_silent.add( 1 );
+
+			const std::int16_t indices[]{ 0, 1 };
+			LoweredChannels    lowered;
+			lowered.lower( { channels.m_channels, channel_count, indices, 2 }, heard, volumes_t::summed );
+
+			const bool silent      = second.m_final_volume == 0.0f && zeroes( second ) == 0;
+			const bool heard_first = channels.m_channels[ 0 ].m_final_volume == 5.0f;
+			lowered.restore( );
+
+			return silent && heard_first && second.m_final_volume == 5.0f;
+		}
+
+		// channel 0 is in no muted group, channel 1 a voice line and channel 2 a menu's sound.
 		struct mixer_t {
-			alignas( 8 ) std::uint8_t m_channels[ channel_size * channel_count ]{ };
-			int              m_sounds[ channel_count ]{ 0, 0, 2, 0 };
-			std::int16_t     m_indices[ 3 ]{ 0, 1, 2 };
-			channel_layout_t m_layout{ small_channel_layout( ) };
-			heard_t          m_heard;
-			RushFade         m_fade;
-			std::int64_t     m_sample{ };
+			channels_t   m_channels;
+			std::int16_t m_indices[ 3 ]{ 0, 1, 2 };
+			heard_t      m_heard;
+			RushFade     m_fade;
+			std::int64_t m_sample{ };
 
 			mixer_t( ) {
-				fill_channels( m_channels, m_layout, m_sounds, channel_count );
+				m_channels.m_sounds[ 2 ].entry( )->mark_ui_sound( );
 			}
 
 			// one piece the mixer paints: how loud the channel is in it, next to its own volume.
 			float paint( std::size_t channel ) {
-				const channel_list_t list{ m_channels, channel_count, m_indices, 3 };
+				const channel_list_t list{ m_channels.m_channels, channel_count, m_indices, 3 };
 				m_sample += 1024;
 				m_heard.m_rest = m_fade.advance( m_sample );
 
-				std::uint8_t* const painted = m_channels + channel * channel_size;
-				const float         before  = channel_volume( painted, m_layout, 0 );
+				const float& volume = m_channels.m_channels[ channel ].m_volumes[ 0 ];
+				const float  before = volume;
 
 				LoweredChannels lowered;
-				lowered.lower( list, m_layout, m_heard, m_layout.m_volumes, m_layout.m_volume_count );
-				const float heard = channel_volume( painted, m_layout, 0 ) / before;
-				lowered.restore( m_layout );
+				lowered.lower( list, m_heard, volumes_t::painted );
+				const float heard = volume / before;
+				lowered.restore( );
 
-				return channel_volume( painted, m_layout, 0 ) == before ? heard : -1.0f;
+				return volume == before ? heard : -1.0f;
 			}
 
 			void paint_all( ) {
@@ -422,6 +417,7 @@ namespace p2sr::tests {
 		    { "mixer_mute_signatures", test_mixer_mute_signatures },
 		    { "mixgroup_set", test_mixgroup_set },
 		    { "silenced_channels", test_silenced_channels },
+		    { "silenced_ducking", test_silenced_ducking },
 		    { "rush_fade", test_rush_fade },
 		    { "short_rush", test_short_rush },
 		    { "both_mutes", test_both_mutes },

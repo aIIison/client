@@ -1,7 +1,6 @@
 #pragma once
 
-#include "abi.h"
-#include "interfaces/sound.h"
+#include "engine/sound.h"
 #include "module.h"
 #include "sound_mixer.h"
 
@@ -11,10 +10,6 @@
 #include <vector>
 
 namespace p2sr {
-
-	namespace game {
-		struct engine_signatures_t;
-	}
 
 	namespace sdk {
 		class IFileSystem;
@@ -32,11 +27,8 @@ namespace p2sr {
 			std::size_t m_playing{ };   // changed sounds a channel was playing: left as they were
 		};
 
-		// everything it needs is known on this OS.
-		static bool supported( const game::engine_signatures_t& signatures ) noexcept;
-
-		// false, with nothing kept, when a signature isn't found once in engine or tier0 lacks the mutex's exports.
-		bool install( const Module& engine, const game::engine_signatures_t& signatures );
+		// false, with nothing kept, when something of the engine it needs isn't found.
+		bool install( );
 
 		// call it before the engine's sound shutdown, which writes a changed header cache back into the game's folder:
 		// this marks the cache unchanged.
@@ -77,12 +69,12 @@ namespace p2sr {
 
 		sound_mixer_t                   m_mixer{ };
 		const sdk::sfx_table_map_t*     m_sounds{ };
-		sdk::CAudioSourceCache* const*  m_cache{ };   // audiosourcecache
+		sdk::CAudioSourceCache* const*  m_cache{ };
 		std::ptrdiff_t                  m_master{ };  // its master cache's offset
 		bool                            m_reads_files{ };
 		std::uint8_t                    m_never_checked{ };  // the cache's own flag while m_reads_files
 		bool                            m_changed_headers{ };
-		sdk::CAsyncWavDataCache* const* m_wave_cache{ };  // the async wave data cache
+		sdk::CAsyncWavDataCache* const* m_wave_cache{ };
 		ModuleWatch                     m_owner;
 	};
 

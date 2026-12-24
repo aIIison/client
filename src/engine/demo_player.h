@@ -1,20 +1,15 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
-#include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
-#include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
 
-	namespace game {
-		struct engine_signatures_t;
-	}
-
 	namespace sdk {
+		class CClientState;
+		class CDemoFile;
 		class CDemoPlayer;
 		class IVEngineClient;
 	}
@@ -29,10 +24,9 @@ namespace p2sr {
 		DemoPlayer( const DemoPlayer& )            = delete;
 		DemoPlayer& operator=( const DemoPlayer& ) = delete;
 
-		// finds the demo player and patches the call that reads a demo's console commands. false, with problem
-		// set, when a piece isn't known on this OS or isn't found; nothing stays patched then.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-		              sdk::IVEngineClient* engine_client, const char*& problem );
+		// finds the demo player and hooks the call that reads a demo's console commands. false, with problem set, when
+		// one of them isn't found; nothing stays hooked then. problem can also name a piece it does without.
+		bool install( sdk::IVEngineClient* engine_client, const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {
@@ -54,7 +48,7 @@ namespace p2sr {
 		}
 
 		// how many demos played to their stop frame: the engine's own end, never stopdemo, a disconnect, a map or quit.
-		// stays 0 where that isn't known.
+		// stays 0 when that wasn't found.
 		std::uint32_t ends( ) const noexcept {
 			return m_ends.load( std::memory_order_relaxed );
 		}
@@ -74,42 +68,34 @@ namespace p2sr {
 		}
 
 	private:
-		using read_command_fn_t = const char*(P2SR_THISCALL*)( void* self );
+		// at the demo player's call: "" while blocked, else the command as the filter leaves it.
+		static const char* ReadConsoleCommand( sdk::CDemoFile* file );
 
-		// CDemoFile::ReadConsoleCommand at the demo player's call: "" while blocked, else the command as the filter
-		// leaves it.
-		static const char* P2SR_THISCALL_HOOK ReadConsoleCommand( void* self P2SR_EDX );
+		// at its call where the demo ends: counts the end.
+		static sdk::CClientState* GetBaseLocalClient( );
 
-		// the call at the dem_stop case that gets the slot's client state: counts the end, then gets it.
-		using stop_client_fn_t = void*(P2SR_CDECL*)( );
-		static void* P2SR_CDECL ReachedStop( );
+		// tells the listener.
+		static void SkipToTick( sdk::CDemoPlayer* player, int tick, bool relative, bool pause );
 
-		// CDemoPlayer::SkipToTick, which every demo_gototick ends in: tells the listener.
-		using skip_to_tick_fn_t = void( P2SR_THISCALL* )( void* self, int tick, bool relative, bool pause );
-		static void P2SR_THISCALL_HOOK SkipToTick( void* self P2SR_EDX, int tick, bool relative, bool pause );
+		static inline Hook< const char*( sdk::CDemoFile* ) >                                 m_ReadConsoleCommand;
+		static inline Hook< Free< sdk::CClientState*( ) > >                                  m_GetBaseLocalClient;
+		static inline Hook< void( sdk::CDemoPlayer*, int tick, bool relative, bool pause ) > m_SkipToTick;
 
-		// null when the call was patched, else what went wrong.
-		const char* patch_read_command( const Module& engine, const game::engine_signatures_t& signatures );
-		void        patch_stop( const Module& engine, const game::engine_signatures_t& signatures );
+		// the steps of install( ). the first is null when the call was hooked, else what went wrong.
+		const char* hook_console_commands( );
+		bool        hook_end( );
 
 		static DemoPlayer* m_instance;
 
-		// it outlives remove( ): a later patch on top of ours keeps calling it.
-		static std::atomic< read_command_fn_t > m_original;
-		static std::atomic_bool                 m_blocked;
-		static command_filter_fn_t              m_filter;
-		static std::atomic< stop_client_fn_t >  m_stop_original;
-		static std::atomic< std::uint32_t >     m_ends;
-		static void*                            m_filter_context;
-		static std::atomic< skip_to_tick_fn_t > m_skip_original;
-		static skip_fn_t                        m_skip_listener;
-		static void*                            m_skip_context;
+		static std::atomic_bool             m_blocked;
+		static command_filter_fn_t          m_filter;
+		static void*                        m_filter_context;
+		static std::atomic< std::uint32_t > m_ends;
+		static skip_fn_t                    m_skip_listener;
+		static void*                        m_skip_context;
 
 		sdk::IVEngineClient* m_engine_client{ };
 		sdk::CDemoPlayer*    m_player{ };
-		CallSitePatch        m_read_command;
-		CallSitePatch        m_stop;
-		VmtHook              m_skip;
 		bool                 m_installed{ };
 	};
 

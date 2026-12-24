@@ -15,6 +15,10 @@ namespace p2sr {
 		    : m_signature{ module, signature, linux_signature } {
 		}
 
+		// one that a function uses besides others, as in player{ Disconnect.mark( 1 ) }.
+		constexpr explicit Global( const Signature& signature ) noexcept : m_signature{ signature } {
+		}
+
 		// where it is; null when it isn't found or isn't in its module. it looks each time, so only an install asks.
 		value_t* operator&( ) const {
 			const Address found = m_signature.find( ).m_address;

@@ -300,11 +300,11 @@ for its jobs forever.
 | What | Windows, client.dll | Linux, client.so |
 |---|---|---|
 | the pool, the number of renderers | `0x10a2eac0`, `0x10a2eac4` | `0x1a0f064`, `0x1a0f060` |
-| the renderer's constructor, where it makes the pool (`paint_pool_made`) | `0x10422a50`, `0x10422c3e` | `0x1043d60`, `0x1044080` |
+| the renderer's constructor, where it makes the pool (`blob_pool_made`, `src/source_sdk/client/blobulator.h`) | `0x10422a50`, `0x10422c3e` | `0x1043d60`, `0x1044080` |
 | its destructor | `0x104240e0` | `0x1043690` |
 | `IThreadPool` slots: start with a name, stop | 3, 5 | 23, 5 |
 
-- **Binaries:** client.dll `643505815f0d6da5…` and client.so of the December 2026 build. `paint_pool_made` matches
+- **Binaries:** client.dll `643505815f0d6da5…` and client.so of the December 2026 build. `blob_pool_made` matches
   once in each.
 - **How found:** the hung thread's stack read twice in hidden runs, REA on `client.dll` (`ev_82a958f27719`,
   `ev_4794eb6dcc02`), then the "BlobulatorJobs" string's one use and the xrefs of both globals (IDA, both binaries).
@@ -351,20 +351,23 @@ Yes, as far as two normal starts agree with each other.
   in the binaries listed above. The allocator's slots are also checked at runtime by the bytes of
   arguments each function pops, before anything is patched.
 
-| Field | Where | What is there |
+Declared in `src/source_sdk/` (`tier0/memory.h`, `vstdlib/`, `engine/sound.h`, `vaudio/vaudio.h`) and
+`src/engine/interfaces/engine.h`; Bink's exports are in `guard_media.cpp`.
+
+| What | Where | What is there |
 |---|---|---|
-| `mem_alloc_type` | tier0, `CStdMemAlloc` vtable `0x10030324` | `IMemAlloc`, which every module allocates through |
-| `mem_alloc_*_slot` | slots 0 to 8 | alloc, realloc, free and expand, each with a debug form, then get size: `0x1000a5a0`, `0x1000a270`, `0x1000a710`, `0x1000a3e0`, `0x1000a800`, `0x1000a4d0`, `0x10008280`, `0x100082b0`, `0x100096c0`. They pop 12, 4, 16, 8, 12, 4, 16, 8 and 4 bytes |
-| `mem_alloc_region_*_slot` | slots 37 and 38 | region alloc: `0x1000aa40` (pops 16) and `0x1000a8d0` (pops 8) |
-| `key_values_*_slot` | vstdlib, `KeyValuesSystem` export, vtable `0x100240d4` | slots 1 and 2 forward to `IMemAlloc` alloc and free |
-| `thread_pool_*_slot` | vstdlib, `g_pThreadPool` export, `CThreadPool` vtable `0x10023c14` | slot 3 starts it with a name, slot 5 stops it, slots 7 and 8 read the thread and idle counts, 9 and 10 suspend and resume |
+| `IMemAlloc` | tier0, `CStdMemAlloc` vtable `0x10030324` | what every module allocates through |
+| its functions | slots 0 to 8 | alloc, realloc, free and expand, each with a debug form, then get size: `0x1000a5a0`, `0x1000a270`, `0x1000a710`, `0x1000a3e0`, `0x1000a800`, `0x1000a4d0`, `0x10008280`, `0x100082b0`, `0x100096c0`. They pop 12, 4, 16, 8, 12, 4, 16, 8 and 4 bytes |
+| `RegionAlloc` | slots 37 and 38 | region alloc: `0x1000aa40` (pops 16) and `0x1000a8d0` (pops 8) |
+| `AllocKeyValuesMemory`, `FreeKeyValuesMemory` | vstdlib, `KeyValuesSystem` export, vtable `0x100240d4` | slots 1 and 2 forward to `IMemAlloc` alloc and free |
+| `IThreadPool` | vstdlib, `g_pThreadPool` export, `CThreadPool` vtable `0x10023c14` | slot 3 starts it with a name, slot 5 stops it, slots 7 and 8 read the thread and idle counts, 9 and 10 suspend and resume |
 | `IFileSystem::AsyncSuspend`, `AsyncResume` | filesystem_stdio, vtable `0x10047424` | slots 47 and 48 suspend and resume the async reads' pool |
 | `IBaseClientDLL::IN_ClearStates` | client, `CHLClient` vtable `0x10768d74` | slot 18 (`0x100d17d0`) tail-calls the input object's slot 28 (`CInput` vtable `0x10779e2c`, `0x1015a470`), which only resets the mouse's accumulated movement while the mouse is active; it lets go of no button |
 | `IInputSystem::ResetInputState` | inputsystem, `CInputSystem` vtable `0x10018394` | slot 28 (`0x10003420`) calls `0x100022f0( 0, 673 )`, which clears each held button's bit and posts its release event, then zeroes the analog state |
-| `engine_sound_stop_all_slot` | engine, `CEngineSoundClient` vtable `0x1034611c` | slot 9 passes its bool to `0x10017880`, which stops every sound |
-| `engine_frame_timing` | engine, `CEngine` vtable `0x10394d54` | the frame clock at `+0x10`: slot 7 returns the double there, slot 6 the frame time at `+0x18` |
-| `audio_*_slot` | vaudio_miles, `CVAudio` vtable `0x1000c374` | slot 1 makes a 64 byte MP3 decoder, slot 2 deletes one |
-| `bink_*_export` | binkw32 | `_BinkOpen@8`, `_BinkClose@4` |
+| `IEngineSound::StopAllSounds` | engine, `CEngineSoundClient` vtable `0x1034611c` | slot 9 passes its bool to `0x10017880`, which stops every sound |
+| the frame clock | engine, `CEngine` vtable `0x10394d54` | the frame clock at `+0x10`: slot 7 returns the double there, slot 6 the frame time at `+0x18` |
+| `IVAudio`'s decoders | vaudio_miles, `CVAudio` vtable `0x1000c374` | slot 1 makes a 64 byte MP3 decoder, slot 2 deletes one |
+| Bink | binkw32 | `_BinkOpen@8`, `_BinkClose@4` |
 
 - **Status:** verified in game on Windows (`tests/game/cm_savestates.ps1`).
 - **Risks:** a game update that changes `IMemAlloc` leaves the feature off: the check of the popped
@@ -479,17 +482,17 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
 Found with the class names GCC keeps: the name, the type_info that points at it and the vtable
 after that. Slots were matched to the Windows ones above by their bodies.
 
-| Field | Where | What is there |
+| What | Where | What is there |
 |---|---|---|
-| `thread_pool_*_slot` | libvstdlib, `g_pThreadPool` | slots 7 to 10 and 5, as on Windows; the start with a name is slot 23 |
+| `IThreadPool` | libvstdlib, `g_pThreadPool` | slots 7 to 10 and 5, as on Windows; the start with a name is slot 23 |
 | `IFileSystem::AsyncSuspend`, `AsyncResume` | filesystem_stdio | slots 47 and 48 |
 | `IBaseClientDLL::IN_ClearStates` | client | slot 18 |
 | `IInputSystem::ResetInputState` | inputsystem, `12CInputSystem` vtable `0x37630` | slot 28 (`0x11ed0`), the same release loop over 674 buttons as on Windows |
-| `engine_sound_stop_all_slot` | engine | slot 9 |
-| `engine_frame_timing` | engine, `7CEngine` vtable `0x7b9e84` | the frame clock at `+0x10` |
-| `audio_*_slot` | vaudio_miles, `7CVAudio` vtable `0x2533c` | slots 2 and 3, after GCC's two destructors: `0x89a0` makes a 64 byte MP3 decoder, `0x8940` deletes one |
-| `audio_decoder_popped_bytes` | none | Windows only: it checks that both slots pop their own arguments, as MSVC's member functions do. In GCC's convention the caller pops them, so there is nothing to compare |
-| `bink_*_export` | valve_avi, which has Bink built in | `BinkOpen` `0x442b0`, `BinkClose` `0x44bc0`. `engine.so` has a copy too, which plays no video in a level |
+| `IEngineSound::StopAllSounds` | engine | slot 9 |
+| the frame clock | engine, `7CEngine` vtable `0x7b9e84` | the frame clock at `+0x10` |
+| `IVAudio`'s decoders | vaudio_miles, `7CVAudio` vtable `0x2533c` | slots 2 and 3, after GCC's two destructors: `0x89a0` makes a 64 byte MP3 decoder, `0x8940` deletes one |
+| the check of the popped bytes | none | Windows only: it checks that both slots pop their own arguments, as MSVC's member functions do. In GCC's convention the caller pops them, so there is nothing to compare |
+| Bink | valve_avi, which has Bink built in | `BinkOpen` `0x442b0`, `BinkClose` `0x44bc0`. `engine.so` has a copy too, which plays no video in a level |
 
 - **Status:** verified in game (`tests/game/cm_savestates.cfg`, with and without sound, and in
   sp_a2_laser_intro with its elevator video playing). Loads take 0.24 to 0.4 s under WSL's software

@@ -1,12 +1,9 @@
 #include "scene_depth.h"
 
-#include "address.h"
-#include "engine_signatures.h"
-#include "interfaces/view.h"
+#include "materialsystem/material_system.h"
 
 #include <chrono>
 #include <thread>
-#include <vector>
 
 namespace p2sr {
 
@@ -39,59 +36,42 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool SceneDepth::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-	                          const sources_t& sources, const char*& problem ) {
+	bool SceneDepth::install( const Module& material_system, const sources_t& sources, const char*& problem ) {
 		problem = nullptr;
 
-		if( m_instance || m_call.installed( ) )
+		if( m_instance || installed( ) )
 			return false;
-
-		if( !signatures.view_models_call ) {
-			problem = "world overlay: the end of the 3D view isn't known on this OS; what a wall hides is drawn like "
-			          "the rest";
-
-			return false;
-		}
 
 		const bool can_draw = m_draw && sources.m_lines && sources.m_project;
-		if( !can_draw || !sources.m_materials || !modules.m_client ) {
+		if( !can_draw || !sources.m_materials ) {
 			problem = "world overlay: no UI or material system; what a wall hides is drawn like the rest";
 			return false;
 		}
 
-		if( !call_queue_known( sources.m_materials, modules.m_material_system ) ) {
+		if( !call_queue_known( sources.m_materials, material_system ) ) {
 			problem = "world overlay: the material system's call queue wasn't recognised; what a wall hides is drawn "
 			          "like the rest";
 
 			return false;
 		}
 
-		// the call to DrawViewModels in RenderView.
-		const Address site = modules.m_client.find( signatures.view_models_call );
-		const Address call = site.add( signatures.xref_view_models_call );
-
-		const Address target = call.call_target( );
-		if( !site || !modules.m_client.contains( target ) ) {
+		const marked_code_t call = sdk::CViewRender::draw_view_models_call.find( ).mark( 1 );
+		if( !sdk::client( ).contains( call.lead( ) ) ) {
 			problem = "world overlay: the end of the 3D view (DrawViewModels) wasn't found; what a wall hides is drawn "
 			          "like the rest";
 
 			return false;
 		}
 
-		m_original        = target.as< draw_view_models_fn_t >( );
 		m_materials       = sources.m_materials;
 		m_lines           = sources.m_lines;
 		m_project         = sources.m_project;
 		m_project_context = sources.m_project_context;
 		m_instance        = this;
 
-		// the patch goes in only over the five bytes just read.
-		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
-		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
-
-		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &DrawViewModels ) ) ) {
+		if( !m_DrawViewModels.install_at_call< &DrawViewModels >( call ) ) {
 			problem =
-			    "world overlay: the end of the 3D view couldn't be patched; what a wall hides is drawn like the rest";
+			    "world overlay: the end of the 3D view couldn't be hooked; what a wall hides is drawn like the rest";
 			remove( );
 
 			return false;
@@ -101,13 +81,12 @@ namespace p2sr {
 	}
 
 	void SceneDepth::remove( ) {
-		m_call.remove( );
+		m_DrawViewModels.remove( );
 
 		// queued calls run on the render thread; let each one finish before its code and the frames go away.
 		for( int waited = 0; m_pending.load( std::memory_order_acquire ) > 0 && waited < 1000; ++waited )
 			std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
 
-		m_original        = nullptr;
 		m_materials       = nullptr;
 		m_project         = nullptr;
 		m_project_context = nullptr;
@@ -116,21 +95,18 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK SceneDepth::DrawViewModels( void* self P2SR_EDX, const void* view, bool draw ) {
-		SceneDepth* instance = m_instance;
-		if( !instance || !instance->m_original )
-			return;
-
+	void SceneDepth::DrawViewModels( sdk::CViewRender* view_render, const sdk::CViewSetup* view, bool draw ) {
 		// the world and its entities are in the depth; the view model is next.
-		instance->view( view );
-		instance->m_original( self, view, draw );
+		if( m_instance )
+			m_instance->view( view );
+
+		m_DrawViewModels.original( view_render, view, draw );
 	}
 
-	void SceneDepth::view( const void* setup ) {
+	void SceneDepth::view( const sdk::CViewSetup* setup ) {
 		m_views.fetch_add( 1, std::memory_order_relaxed );
 
-		screen_frame_t* frame = m_project( m_project_context,
-		                                   view_area( static_cast< const sdk::CViewSetup* >( setup ) ) );
+		screen_frame_t* frame = m_project( m_project_context, view_area( setup ) );
 		if( !frame )
 			return;
 

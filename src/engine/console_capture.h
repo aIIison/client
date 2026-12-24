@@ -57,9 +57,8 @@ namespace p2sr {
 		std::unique_ptr< ConsoleLog > m_log;
 	};
 
-	// visits every console command and variable the engine has registered, through vstdlib's command list
-	// (engine_signatures_t::cvar_command_list). it walks a few thousand entries, so it is for when the console opens.
-	// false when the list's offset isn't known on this OS.
+	// visits every console command and variable the engine has registered, through vstdlib's command list. it walks a
+	// few thousand entries, so it is for when the console opens. false when there is no list.
 	using console_command_visit_fn_t = void ( * )( void* context, const char* name, const char* help, int flags );
 	bool visit_console_commands( sdk::ICvar* cvar, console_command_visit_fn_t visit, void* context );
 

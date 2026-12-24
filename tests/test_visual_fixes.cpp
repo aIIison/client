@@ -379,10 +379,7 @@ namespace p2sr::tests {
 			if( !( os::linux_build ? view_model_on_linux( ) : view_model_on_windows( ) ) )
 				return false;
 
-			// the model name lookup is the slot after the index one.
-			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-			return engine.weapon_set_view_model_slot == ( os::linux_build ? 256 : 255 ) &&
-			       engine.model_info_get_model_name_slot == engine.model_info_get_model_index_slot + 1;
+			return game::portal2_engine_signatures( ).weapon_set_view_model_slot == ( os::linux_build ? 256 : 255 );
 		}
 
 		// what the two viewmodel rows told the client.

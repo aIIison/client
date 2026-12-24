@@ -1,16 +1,10 @@
 #include "mixer_mute.h"
 
-#include "interfaces/sound.h"
-
 #include <algorithm>
-#include <cstring>
 
 namespace p2sr {
 
 	namespace {
-		// the mixer's channel list (MIX_PaintChannels' own): an int count, then int16 channel indices.
-		constexpr std::ptrdiff_t mix_list_indices{ 4 };
-
 		// how many calls pass between two lookups while no group was found.
 		constexpr std::uint32_t retry_interval{ 512 };
 
@@ -22,12 +16,17 @@ namespace p2sr {
 		constexpr float        back_seconds{ 0.3f };
 		constexpr std::int64_t piece_samples{ 1024 };
 
-		template < typename t >
-		t read( const std::uint8_t* at ) noexcept {
-			t value;
-			std::memcpy( &value, at, sizeof( value ) );
+		// where a channel keeps the volumes to lower, and how many they are.
+		struct volume_range_t {
+			float*      m_first;
+			std::size_t m_count;
+		};
 
-			return value;
+		volume_range_t volumes_of( sdk::channel_t& channel, volumes_t volumes ) noexcept {
+			if( volumes == volumes_t::summed )
+				return { &channel.m_final_volume, 1 };
+
+			return { channel.m_volumes, sdk::channel_t::volume_count };
 		}
 	}
 
@@ -47,12 +46,8 @@ namespace p2sr {
 		return std::all_of( m_bits.begin( ), m_bits.end( ), []( std::uint32_t bits ) { return bits == 0; } );
 	}
 
-	bool channel_in_groups( const std::uint8_t* channel, const channel_layout_t& layout,
-	                        const MixgroupSet& set ) noexcept {
-		const std::uint8_t* groups = channel + layout.m_mixgroups;
-
-		for( std::size_t index = 0; index < layout.m_mixgroup_count; ++index ) {
-			const auto group = read< std::int32_t >( groups + index * sizeof( std::int32_t ) );
+	bool channel_in_groups( const sdk::channel_t& channel, const MixgroupSet& set ) noexcept {
+		for( const int group : channel.m_mixgroups ) {
 			if( set.contains( group ) )
 				return true;
 		}
@@ -60,53 +55,48 @@ namespace p2sr {
 		return false;
 	}
 
-	float heard_share( const std::uint8_t* channel, const channel_layout_t& layout, const heard_t& heard ) noexcept {
-		if( !heard.m_silent.empty( ) && channel_in_groups( channel, layout, heard.m_silent ) )
+	float heard_share( const sdk::channel_t& channel, const heard_t& heard ) noexcept {
+		if( !heard.m_silent.empty( ) && channel_in_groups( channel, heard.m_silent ) )
 			return 0.0f;
 
 		if( heard.m_rest >= 1.0f )
 			return 1.0f;
 
-		const auto* sfx = read< const std::uint8_t* >( channel + layout.m_sfx );
-		return ( sfx[ layout.m_sfx_flags ] & layout.m_ui_sound ) != 0 ? 1.0f : heard.m_rest;
+		return channel.sfx->ui_sound( ) ? 1.0f : heard.m_rest;
 	}
 
-	std::size_t LoweredChannels::lower( const channel_list_t& list, const channel_layout_t& layout,
-	                                    const heard_t& heard, std::ptrdiff_t offset, std::size_t count ) noexcept {
-		m_count  = 0;
-		m_offset = offset;
-		m_values = std::min( count, max_values );
+	std::size_t LoweredChannels::lower( const channel_list_t& list, const heard_t& heard, volumes_t volumes ) noexcept {
+		m_count   = 0;
+		m_lowered = volumes;
 
 		if( !list.m_channels || !list.m_indices )
 			return 0;
 
 		std::size_t silenced = 0;
-		for( int position = 0; position < list.m_index_count && m_count < max_channels; ++position ) {
+		for( int position = 0; position < list.m_index_count && m_count < m_entries.size( ); ++position ) {
 			const int index = list.m_indices[ position ];
 			if( index < 0 || static_cast< std::size_t >( index ) >= list.m_channel_count )
 				continue;
 
 			// a free channel has no sound.
-			std::uint8_t* channel = list.m_channels + static_cast< std::size_t >( index ) * layout.m_size;
-			const void*   sfx     = read< const void* >( channel + layout.m_sfx );
-			if( !sfx )
+			sdk::channel_t& channel = list.m_channels[ index ];
+			if( !channel.sfx )
 				continue;
 
-			const float share = heard_share( channel, layout, heard );
+			const float share = heard_share( channel, heard );
 			if( share >= 1.0f )
 				continue;
 
-			// its floats are kept, then lowered.
+			// its volumes are kept, then lowered.
 			entry_t& entry  = m_entries[ m_count++ ];
-			entry.m_channel = channel;
-			entry.m_sfx     = sfx;
-			std::memcpy( entry.m_values.data( ), channel + offset, m_values * sizeof( float ) );
+			entry.m_channel = &channel;
+			entry.m_sfx     = channel.sfx;
 
-			std::array< float, max_values > lowered;
-			for( std::size_t value = 0; value < m_values; ++value )
-				lowered[ value ] = entry.m_values[ value ] * share;
-
-			std::memcpy( channel + offset, lowered.data( ), m_values * sizeof( float ) );
+			const volume_range_t range = volumes_of( channel, volumes );
+			for( std::size_t which = 0; which < range.m_count; ++which ) {
+				entry.m_volumes[ which ] = range.m_first[ which ];
+				range.m_first[ which ] *= share;
+			}
 
 			if( share <= 0.0f )
 				++silenced;
@@ -115,11 +105,14 @@ namespace p2sr {
 		return silenced;
 	}
 
-	void LoweredChannels::restore( const channel_layout_t& layout ) noexcept {
+	void LoweredChannels::restore( ) noexcept {
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			const entry_t& entry = m_entries[ index ];
-			if( read< const void* >( entry.m_channel + layout.m_sfx ) == entry.m_sfx )
-				std::memcpy( entry.m_channel + m_offset, entry.m_values.data( ), m_values * sizeof( float ) );
+			if( entry.m_channel->sfx != entry.m_sfx )
+				continue;
+
+			const volume_range_t range = volumes_of( *entry.m_channel, m_lowered );
+			std::copy_n( entry.m_volumes.begin( ), range.m_count, range.m_first );
 		}
 
 		m_count = 0;
@@ -159,56 +152,24 @@ namespace p2sr {
 		return m_share;
 	}
 
-	MixerMute*                          MixerMute::m_instance{ };
-	std::atomic< MixerMute::mix_fn_t >  MixerMute::m_mix_original{ };
-	std::atomic< MixerMute::duck_fn_t > MixerMute::m_duck_original{ };
+	MixerMute* MixerMute::m_instance{ };
 
 	MixerMute::~MixerMute( ) {
 		remove( );
 	}
 
-	bool MixerMute::install( const Module& engine, const game::engine_signatures_t& signatures ) {
+	bool MixerMute::install( ) {
 		remove( );
 
-		// is everything known on this OS, and does a channel's volumes fit what lower( ) keeps?
-		const bool functions_known = signatures.sound_mix_channels && signatures.sound_duck_update &&
-		                             signatures.sound_mixgroup_index;
-		const bool volumes_fit = signatures.channel_volume_count &&
-		                         signatures.channel_volume_count <= LoweredChannels::max_values;
-		if( !functions_known || !volumes_fit || !signatures.channel_mixgroup_count )
+		// the two functions, and the lookup of a group by name.
+		const auto paint = &sdk::PaintChannelList;
+		const auto duck  = &sdk::UpdateDucking;
+		const auto group = &sdk::FindMixGroup;
+		if( !paint || !duck || !group || !m_mixer.find( ) )
 			return false;
 
-		sound_mixer_t mixer;
-		if( !mixer.find( engine, signatures ) )
-			return false;
-
-		// the two functions, and the lookup by name that S_GetMixGroupIndex calls.
-		const Address mix   = engine.find( signatures.sound_mix_channels );
-		const Address duck  = engine.find( signatures.sound_duck_update );
-		const Address index = engine.find( signatures.sound_mixgroup_index );
-		if( !mix || !duck || !index )
-			return false;
-
-		const Address find = index.add( signatures.xref_sound_mixgroup_index_find ).call_target( );
-		if( !engine.contains( find ) )
-			return false;
-
-		m_layout.m_size           = sizeof( sdk::channel_t );
-		m_layout.m_sfx            = offsetof( sdk::channel_t, sfx );
-		m_layout.m_volumes        = signatures.channel_volumes;
-		m_layout.m_volume_count   = signatures.channel_volume_count;
-		m_layout.m_mixgroups      = signatures.channel_mixgroups;
-		m_layout.m_mixgroup_count = signatures.channel_mixgroup_count;
-		m_layout.m_duck_volume    = signatures.channel_duck_volume;
-		m_layout.m_sfx_flags      = signatures.sfx_flags;
-		m_layout.m_ui_sound       = signatures.sfx_ui_sound;
-
-		m_mixer         = mixer;
-		m_find_group    = find.as< find_group_fn_t >( );
-		m_mix_prologue  = signatures.sound_mix_channels_prologue;
-		m_duck_prologue = signatures.sound_duck_update_prologue;
-		m_duck_function = duck;
-		m_mix_function  = mix;
+		m_duck_function  = duck;
+		m_paint_function = paint;
 
 		return true;
 	}
@@ -227,8 +188,8 @@ namespace p2sr {
 		follow( );
 		m_mixer.unlock( );
 
-		m_mix_function  = { };
-		m_duck_function = { };
+		m_paint_function = { };
+		m_duck_function  = { };
 	}
 
 	void MixerMute::set_groups( const char* const* names, std::size_t count ) noexcept {
@@ -265,8 +226,8 @@ namespace p2sr {
 
 		follow( );
 
-		// the detours didn't go in: the rush is heard.
-		m_rush_fades = m_rush_fades && m_mix.installed( );
+		// the hooks didn't go in: the rush is heard.
+		m_rush_fades = m_rush_fades && m_PaintChannelList.installed( );
 		m_mixer.unlock( );
 	}
 
@@ -286,7 +247,7 @@ namespace p2sr {
 		m_heard.m_silent.clear( );
 
 		for( std::size_t index = 0; m_groups_muted && index < m_name_count; ++index )
-			m_heard.m_silent.add( m_find_group( m_names[ index ] ) );
+			m_heard.m_silent.add( sdk::FindMixGroup( m_names[ index ] ) );
 	}
 
 	void MixerMute::retry_groups( ) noexcept {
@@ -296,66 +257,55 @@ namespace p2sr {
 
 	void MixerMute::follow( ) {
 		const bool muted = m_groups_muted || m_rush_fades;
-		if( muted == m_mix.installed( ) )
+		if( muted == m_PaintChannelList.installed( ) )
 			return;
 
 		if( !muted )
-			remove_detours( );
+			remove_hooks( );
 		else if( !m_instance || m_instance == this ) {
-			// only one object can have the detours.
+			// only one object can have the hooks.
 			m_instance = this;
-			install_detours( );
+			install_hooks( );
 		}
 	}
 
-	void MixerMute::remove_detours( ) {
-		// a detour another tool hooked over stays, and so does the original it may still call through.
-		if( m_mix.installed( ) && m_mix.remove( ) )
-			m_mix_original.store( nullptr, std::memory_order_release );
+	void MixerMute::remove_hooks( ) {
+		// one that another tool hooked over stays, and then ours is still called.
+		const bool paints_ended = m_PaintChannelList.remove( );
+		const bool ducks_ended  = m_UpdateDucking.remove( );
 
-		if( m_duck.installed( ) && m_duck.remove( ) )
-			m_duck_original.store( nullptr, std::memory_order_release );
-
-		if( !m_mix.installed( ) && !m_duck.installed( ) && m_instance == this )
+		if( paints_ended && ducks_ended && m_instance == this )
 			m_instance = nullptr;
 	}
 
-	void MixerMute::install_detours( ) {
-		void* const mix_replacement  = reinterpret_cast< void* >( &MixChannels );
-		void* const duck_replacement = reinterpret_cast< void* >( &DuckUpdate );
-
-		if( m_mix.install( m_mix_function.as< void* >( ), m_mix_prologue, mix_replacement ) )
-			m_mix_original.store( reinterpret_cast< mix_fn_t >( m_mix.trampoline( ) ), std::memory_order_release );
-
-		if( m_duck.install( m_duck_function.as< void* >( ), m_duck_prologue, duck_replacement ) )
-			m_duck_original.store( reinterpret_cast< duck_fn_t >( m_duck.trampoline( ) ), std::memory_order_release );
+	void MixerMute::install_hooks( ) {
+		m_PaintChannelList.install< &PaintChannelList >( m_paint_function );
+		m_UpdateDucking.install< &UpdateDucking >( m_duck_function );
 
 		// both or neither: a half mute would duck under silent voices.
-		if( !m_mix.installed( ) || !m_duck.installed( ) )
-			remove_detours( );
+		if( !m_PaintChannelList.installed( ) || !m_UpdateDucking.installed( ) )
+			remove_hooks( );
 	}
 
 	channel_list_t MixerMute::channels( ) const noexcept {
 		channel_list_t all{ };
-		all.m_channels      = reinterpret_cast< std::uint8_t* >( m_mixer.m_channels );
-		all.m_channel_count = m_mixer.m_max_channels;
+		all.m_channels      = m_mixer.m_channels;
+		all.m_channel_count = sdk::max_channels;
 
 		return all;
 	}
 
-	std::size_t MixerMute::lower_painted( const void* list, std::int64_t end ) noexcept {
+	std::size_t MixerMute::lower_painted( const sdk::channel_indices_t& list, std::int64_t end ) noexcept {
 		retry_groups( );
 
 		m_heard.m_rest = m_fade.advance( end );
 		m_back.store( m_fade.over( ), std::memory_order_relaxed );
 
-		// the list: how many, then their indices.
-		const auto*    bytes   = static_cast< const std::uint8_t* >( list );
 		channel_list_t painted = channels( );
-		painted.m_indices      = reinterpret_cast< const std::int16_t* >( bytes + mix_list_indices );
-		painted.m_index_count  = read< int >( bytes );
+		painted.m_indices      = list.m_indices;
+		painted.m_index_count  = list.m_count;
 
-		return m_mix_volumes.lower( painted, m_layout, m_heard, m_layout.m_volumes, m_layout.m_volume_count );
+		return m_mix_volumes.lower( painted, m_heard, volumes_t::painted );
 	}
 
 	void MixerMute::lower_summed( ) noexcept {
@@ -364,43 +314,33 @@ namespace p2sr {
 		active.m_indices      = m_mixer.m_active_list;
 		active.m_index_count  = *m_mixer.m_active_count;
 
-		m_duck_volumes.lower( active, m_layout, m_heard, m_layout.m_duck_volume, 1 );
+		m_duck_volumes.lower( active, m_heard, volumes_t::summed );
 	}
 
-	void P2SR_CDECL MixerMute::MixChannels( void* list, std::uint32_t end_low, std::int32_t end_high, int kind,
-	                                        int rate, int divisor ) {
-		const mix_fn_t original = m_mix_original.load( std::memory_order_acquire );
-		if( !original )
-			return;
-
-		MixerMute* const   mute = list ? m_instance : nullptr;
-		const std::int64_t end  = static_cast< std::int64_t >( end_high ) * ( std::int64_t{ 1 } << 32 ) + end_low;
-
-		const std::size_t silenced = mute ? mute->lower_painted( list, end ) : 0;
+	void P2SR_CDECL MixerMute::PaintChannelList( const sdk::channel_indices_t* list, std::int64_t end, int kind,
+	                                             int rate, int divisor ) {
+		MixerMute* const  mute     = list ? m_instance : nullptr;
+		const std::size_t silenced = mute ? mute->lower_painted( *list, end ) : 0;
 
 		// the engine paints, and the channels get their volumes back.
-		original( list, end_low, end_high, kind, rate, divisor );
+		m_PaintChannelList.original( list, end, kind, rate, divisor );
 
 		if( mute ) {
-			mute->m_mix_volumes.restore( mute->m_layout );
+			mute->m_mix_volumes.restore( );
 			mute->m_silenced.fetch_add( silenced, std::memory_order_relaxed );
 		}
 	}
 
-	void P2SR_CDECL MixerMute::DuckUpdate( ) {
-		const duck_fn_t original = m_duck_original.load( std::memory_order_acquire );
-		if( !original )
-			return;
-
+	void P2SR_CDECL MixerMute::UpdateDucking( ) {
 		MixerMute* const mute = m_instance;
 		if( mute )
 			mute->lower_summed( );
 
 		// the engine updates its triggers, and the channels get that volume back.
-		original( );
+		m_UpdateDucking.original( );
 
 		if( mute )
-			mute->m_duck_volumes.restore( mute->m_layout );
+			mute->m_duck_volumes.restore( );
 	}
 
 }

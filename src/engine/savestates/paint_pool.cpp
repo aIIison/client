@@ -1,21 +1,19 @@
 #include "paint_pool.h"
 
-#include "engine_signatures.h"
-#include "module.h"
+#include "client/blobulator.h"
 #include "vstdlib/job_thread.h"
 
 namespace p2sr::savestates::paint_pool {
 
 	namespace {
 
-		using create_fn_t  = sdk::IThreadPool*(P2SR_CDECL*)( );
-		using destroy_fn_t = void( P2SR_CDECL* )( sdk::IThreadPool* pool );
-
 		// the client's own two globals: the pool, and how many blob renderers use it. the last one destroys it.
 		sdk::IThreadPool** g_pool{ };
 		int*               g_users{ };
-		create_fn_t        g_create{ };
-		destroy_fn_t       g_destroy{ };
+
+		// vstdlib's.
+		function_pointer_t< Free< sdk::IThreadPool*( ) > >           g_create{ };
+		function_pointer_t< Free< void( sdk::IThreadPool* pool ) > > g_destroy{ };
 
 		// one of the users is us.
 		bool g_held{ };
@@ -41,22 +39,16 @@ namespace p2sr::savestates::paint_pool {
 	}
 
 	bool find( ) {
-		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		const Module                     client{ signatures.client_module };
-		const Module                     vstdlib{ signatures.vstdlib_module };
+		const found_signature_t made  = sdk::blob_pool_made.find( );
+		const Address           pool  = made.mark( 1 ).lead( );
+		const Address           users = made.mark( 2 ).lead( );
 
-		// the renderer's constructor, where it makes the pool.
-		const Address site = client.find( signatures.paint_pool_made );
-		if( !site )
-			return false;
-
-		const Address pool  = site.operand< Address >( signatures.xref_paint_pool );
-		const Address users = site.operand< Address >( signatures.xref_paint_pool_users );
+		const Module client = sdk::client( );
 		if( !client.writable( pool, sizeof( *g_pool ) ) || !client.writable( users, sizeof( *g_users ) ) )
 			return false;
 
-		g_create  = vstdlib.export_function< create_fn_t >( "CreateNewThreadPool" );
-		g_destroy = vstdlib.export_function< destroy_fn_t >( "DestroyThreadPool" );
+		g_create  = &sdk::CreateNewThreadPool;
+		g_destroy = &sdk::DestroyThreadPool;
 		if( !g_create || !g_destroy )
 			return false;
 

@@ -130,13 +130,13 @@ namespace p2sr::tests {
 			game_t::writes = 0;
 
 			// the engine's two interfaces.
-			void* cvar_table[ 16 ]{ };
-			cvar_table[ sdk::ICvar::find_command_base_slot ] = reinterpret_cast< void* >( &game_t::find );
-			cvar_table[ sdk::ICvar::find_var_slot ]          = reinterpret_cast< void* >( &game_t::find );
+			void*       cvar_table[ 16 ]{ };
+			void*       cvar_object[ 32 ]{ cvar_table };
+			auto* const cvar = reinterpret_cast< sdk::ICvar* >( &cvar_object );
 
-			void* cvar_object[ 32 ]{ cvar_table };
-			cvar_object[ game::portal2_engine_signatures( ).cvar_command_list / sizeof( void* ) ] =
-			    &game_t::cvars[ 0 ].m_variable;
+			*( &cvar->FindCommandBase ).m_slot = reinterpret_cast< void* >( &game_t::find );
+			*( &cvar->FindVar ).m_slot         = reinterpret_cast< void* >( &game_t::find );
+			cvar_object[ sdk::ICvar::command_list_offset / sizeof( void* ) ] = &game_t::cvars[ 0 ].m_variable;
 
 			std::vector< void* > engine_table( 256 );
 			void**               engine_object = engine_table.data( );

@@ -331,6 +331,11 @@ namespace p2sr::tests {
 			if( found != variable.as< const std::int32_t* >( ) || *found != value )
 				return false;
 
+			// the same by a numbered mark.
+			const Signature code{ &FakeModule::get, "A1 [2: ? ? ? ?] C3" };
+			if( &number_t{ code.mark( 2 ) } != found || &number_t{ code.mark( 1 ) } )
+				return false;
+
 			// one that starts in the module and ends after it.
 			const Address last = Address{ module.at( os::page_size( ) - 2 ) };
 			module.write( FakeModule::store_at + 1, &last, sizeof( last ) );
@@ -591,9 +596,17 @@ namespace p2sr::tests {
 
 			const bool above = g_mix_above_hook.install_on_top< &on_mix_above >( entry, self ) &&
 			                   game_calls_mix( &panel, 2, &five, sum ) == 5017;
+			if( !g_mix_above_hook.remove( ) || *entry.m_slot != module.at( FakeModule::free_at ) )
+				return false;
+
+			// the same in a table that the object got from them, which is in no module of the game's.
+			const bool in_object = !g_mix_above_hook.install_in_object< &on_mix_above >( entry, self ) &&
+			                       !g_mix_above_hook.install_on_top_in_object< &on_mix_above >( { } ) &&
+			                       g_mix_above_hook.install_on_top_in_object< &on_mix_above >( entry ) &&
+			                       game_calls_mix( &panel, 2, &five, sum ) == 5017;
 
 			return g_mix_above_hook.remove( ) && *entry.m_slot == module.at( FakeModule::free_at ) &&
-			       theirs.remove( ) && *entry.m_slot == game && above;
+			       theirs.remove( ) && *entry.m_slot == game && above && in_object;
 		}
 
 		Hook< float( IPanel* panel, float factor ) > g_scale_hook;

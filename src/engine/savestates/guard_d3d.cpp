@@ -3,7 +3,7 @@
 #include "guards.h"
 
 #include "abi.h"
-#include "engine_signatures.h"
+#include "game_modules.h"
 #include "module.h"
 #include "os.h"
 #include "page_array.h"
@@ -540,7 +540,7 @@ namespace p2sr::savestates::guards::graphics {
 		// Direct3DCreate9 and CreateDevice, so those calls come from GameOverlayRenderer.dll on its behalf.
 		bool shader_api_on_stack( ) {
 			if( !g_api_low ) {
-				const Module api{ game::portal2_engine_signatures( ).shader_api_module };
+				const Module api{ sdk::module_files::shader_api };
 				if( !api )
 					return false;
 

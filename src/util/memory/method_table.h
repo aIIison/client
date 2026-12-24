@@ -41,8 +41,19 @@ namespace p2sr {
 
 		// an object that is nothing but its table. looks for the table each time, so only an install asks.
 		const class_t* find( ) {
-			m_methods = methods( );
+			return find( m_signature.module( ) );
+		}
+
+		// the same before the game is known: then only the caller has the module.
+		const class_t* find( const Module& module ) {
+			m_methods = methods( module );
 			return reinterpret_cast< const class_t* >( &m_methods );
+		}
+
+		// the class's object among the module's variables; null when there is none.
+		class_t* global_object( ) const {
+			const Module module = m_signature.module( );
+			return static_cast< class_t* >( rtti::find_global_object( module, methods( module ) ) );
 		}
 
 		const class_t* operator->( ) {
@@ -55,15 +66,15 @@ namespace p2sr {
 
 	private:
 		// null when it isn't found.
-		void** methods( ) const {
+		void** methods( const Module& module ) const {
 			if( m_class_name )
-				return rtti::find_vtable( m_signature.module( ), m_class_name );
+				return rtti::find_vtable( module, m_class_name );
 
-			const Address found = m_signature.find( ).m_address;
+			const Address found = m_signature.find( module ).m_address;
 			if( m_slot < 0 )
 				return found.as< void** >( );
 
-			void** const entry = m_signature.module( ).unique_slot( found );
+			void** const entry = module.unique_slot( found );
 			return entry ? entry - m_slot : nullptr;
 		}
 

@@ -1,7 +1,6 @@
 #include "render_hook.h"
 
 #include "d3d9_util.h"
-#include "engine_signatures.h"
 #include "frame_metrics.h"
 #include "linux_build.h"
 #include "portal2_context.h"
@@ -155,13 +154,6 @@ namespace p2sr {
 	void RenderHook::watch( ) {
 		using namespace std::chrono;
 
-		// without the renderer's module names for this OS there is nothing to
-		// wait for (docs/re/renderer.md).
-		if( !game::portal2_engine_signatures( ).shader_api_module ) {
-			set_state( render_state_t::no_device );
-			return;
-		}
-
 		const steady_clock::time_point give_up = steady_clock::now( ) + milliseconds{ give_up_after_ms };
 		portal2_modules_t              modules;
 		while( !m_stop.load( std::memory_order_relaxed ) ) {
@@ -193,9 +185,6 @@ namespace p2sr {
 
 			set_state( renderer );
 		}
-
-		if( !game::portal2_engine_signatures( ).dxvk_device )
-			return render_state_t::no_device;
 
 		// it is there as soon as the shader device initialises, long before
 		// client.dll identifies the game, so the boot screen draws from the start.

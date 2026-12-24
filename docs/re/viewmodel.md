@@ -100,12 +100,13 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Risks:** as above; a detour is only installed while the row is on, and is taken out again
   when it goes off (a hook another tool put over it stays, and so does the trampoline).
 
-### `model_info_get_model_name_slot` (`engine_signatures.h`)
+### `IVModelInfoClient::GetModelName`
 
+- **Declared in:** `src/engine/interfaces/engine.h`.
 - **Module:** `engine.dll` (Windows), `engine.so` (Linux).
-- **Function:** `IVModelInfoClient::GetModelName( const model_t* )`, the slot after
+- **Function:** `GetModelName( const model_t* )`, the slot after
   `GetModelIndex` in the client model info's vtable: 3 on Windows, 4 on Linux (the Linux vtable has
-  one more slot before it, as for `model_info_get_model_index_slot`, 2 and 3).
+  one more slot before it, as for `GetModelIndex`, 2 and 3).
 - **Used by:** `src/fixes/visuals/viewmodel_shadow.cpp` (the receiver's model name), #546.
 - **Signature:** n/a, a slot index.
 - **How found:** the client model info's vtable (`0x10355530` on Windows) read slot by slot; the

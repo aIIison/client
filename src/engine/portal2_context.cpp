@@ -1,24 +1,22 @@
 #include "portal2_context.h"
 
-#include "engine_signatures.h"
-#include "game_profile.h"
+#include "game_modules.h"
 #include "interface_factory.h"
+#include "shaderapi/shader_device.h"
 
 namespace p2sr {
 
 	void portal2_modules_t::refresh( ) noexcept {
-		// the file names differ per OS; they come from the signature files.
-		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-		m_engine                               = Module{ names.engine_module };
-		m_input_system                         = Module{ names.input_system_module };
-		m_client                               = Module{ names.client_module };
-		m_server                               = Module{ names.server_module };
-		m_material_system                      = Module{ names.material_system_module };
-		m_shader_api                           = Module{ names.shader_api_module };
-		m_dxvk_d3d9                            = Module{ names.dxvk_d3d9_module };
-		m_vulkan                               = Module{ names.vulkan_module };
-		m_vstdlib                              = Module{ names.vstdlib_module };
-		m_tier0                                = Module{ names.tier0_module };
+		m_engine          = Module{ sdk::module_files::engine };
+		m_input_system    = Module{ sdk::module_files::input_system };
+		m_client          = Module{ sdk::module_files::client };
+		m_server          = Module{ sdk::module_files::server };
+		m_material_system = Module{ sdk::module_files::material_system };
+		m_shader_api      = Module{ sdk::module_files::shader_api };
+		m_dxvk_d3d9       = Module{ sdk::module_files::dxvk };
+		m_vulkan          = Module{ sdk::module_files::vulkan };
+		m_vstdlib         = Module{ sdk::module_files::vstdlib };
+		m_tier0           = Module{ sdk::module_files::tier0 };
 
 		// the client's own module.
 		m_core = Module::containing( reinterpret_cast< const void* >( &find_dxvk_device ) );
@@ -67,21 +65,10 @@ namespace p2sr {
 	}
 
 	IDirect3DDevice9* find_dxvk_device( const portal2_modules_t& modules ) noexcept {
-		// the device is there long before the client module that identifies the game: until then Portal 2's own values
-		// are the ones.
-		const game::profile_t*           profile = game::active( );
-		const game::engine_signatures_t& engine  = profile ? *profile->engine : game::portal2_engine_signatures( );
-		if( !engine.dxvk_device )
-			return nullptr;
-
-		const Address device_xref = modules.m_shader_api.find( engine.dxvk_device );
-		if( !device_xref )
-			return nullptr;
-
-		// the instruction's operand is the address of the device global, and that global holds the device: two
-		// dereferences, never one.
-		const Address device_global = device_xref.operand( engine.xref_dxvk_device_global );
-		return device_global.to< IDirect3DDevice9* >( );
+		// the device is there long before the client module that identifies the game, so this gives the module itself.
+		// the global holds the device.
+		const found_signature_t global = sdk::d3d_device.signature( ).find( modules.m_shader_api );
+		return global ? global.m_address.to< IDirect3DDevice9* >( ) : nullptr;
 	}
 
 }

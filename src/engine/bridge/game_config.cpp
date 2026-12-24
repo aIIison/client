@@ -88,7 +88,7 @@ namespace p2sr {
 	bool GameConfig::install( sdk::ICvar* cvar, sdk::IVEngineClient* engine, sdk::IInputSystem* input_system ) {
 		remove( );
 
-		if( !cvar || !engine || game::portal2_engine_signatures( ).cvar_command_list <= 0 )
+		if( !cvar || !engine )
 			return false;
 
 		m_write = code_command( cvar, "host_writeconfig" );

@@ -17,7 +17,8 @@ Found with IDA and REA in these binaries:
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` |
 | Linux | `portal2/bin/linux32/client.so` | `9dd3792c3a12eeb9bfa6b6befe6340da20820287c9ac06189755515555fa8143` |
 
-### `temp_models`, `temp_models_spawn_slot`
+### `tempents` and `CTempEnts::SpawnTempModel`
+- **Declared in:** `src/source_sdk/client/temp_models.h`, like what follows.
 - **Function:** the client effect that throws a crossbow bolt. It names `models/crossbow_bolt.mdl`
   and spawns it through the global pointer to the temporary models. Windows `0x103f4f00`, Linux
   `0xa34ee0`. The signature ends at the load of that pointer: `mov ecx, [imm32]` on Windows
@@ -32,20 +33,21 @@ Found with IDA and REA in these binaries:
   level change (`0x104021b0`), which deletes every entity. The client looks its own up there before
   touching it.
 
-### `temp_model_die`
+### `C_LocalTempEntity::die`
 The time of death as a float: `0xdd0` on Windows, `0xdb8` on Linux. Both SpawnTempModel functions
 write `curtime + life` there last.
 
-### `client_unknown_alpha_property_slot`
-`IClientUnknown::GetClientAlphaProperty`, as in the public Alien Swarm SDK: 9 on Windows
+### `IClientUnknown::GetClientAlphaProperty`
+As in the public Alien Swarm SDK: 9 on Windows
 (`0x1006d420`, returns +0x48c), 10 on Linux (`0x993680`, returns +0x478). Those are the pointers that
 SetRenderMode (Windows `0x100703b0`, Linux `0x99cf10`) calls. The normal render mode ignores alpha, so the model gets mode 2.
 
-### `pose_entity`
+### The functions that pose a model
 - **Function:** the player's ragdoll copy: it takes the player's place and starts the animation
   `ragdoll`. Windows `0x102793c0`, Linux `0xba6a10`. Both are found through that string; on Linux
   it is the end of `prop_ragdoll`.
-- Its direct calls, in order, as offsets into the signature:
+- Its direct calls, in order, as offsets into the signature. The functions are declared by them, in
+  `src/engine/interfaces/client_entities.h`:
 
 | Call | Windows | Linux |
 |---|---|---|
@@ -86,13 +88,13 @@ keeps the game's. Two slots change in the copy:
 The copy keeps the type data in front of the vtable. The game's vtable is put back before the model
 is let go, so the game never frees a model that points into the client.
 
-| Field | Windows `client.dll` | Linux `client.so` |
+| What | Windows `client.dll` | Linux `client.so` |
 |---|---|---|
-| `temp_model_renderable`: the `IClientRenderable` part | +4: `??_7C_LocalTempEntity@@6B@` is at +0, its second vtable (`0x1083c1e4`) at +4 | +4: the second vtable of `_ZTV17C_LocalTempEntity` (`0x1250f84`) starts at `0x1251414`, after offset-to-top -4 and the type info |
-| `renderable_slots` | 45: up to the main vtable's locator at `0x1083c298` | 45: up to the next part's offset-to-top -8 |
-| `renderable_vtable_prefix` | 1: the RTTI locator | 2: offset-to-top and type info |
-| `renderable_draw_model_slot` | 9: `0x103fe4f0`, which works on `this - 4` | 9: thunk `0xa4c620` (`this - 4`) to `0xa4c320` |
-| `renderable_model_renderable_slot` | 44: `0x1005b790`, returns `this + 12` or null | 44: thunk `0x97cd60` to `0x97ccd0`, returns `this + 16` or null |
+| the `IClientRenderable` part | +4: `??_7C_LocalTempEntity@@6B@` is at +0, its second vtable (`0x1083c1e4`) at +4 | +4: the second vtable of `_ZTV17C_LocalTempEntity` (`0x1250f84`) starts at `0x1251414`, after offset-to-top -4 and the type info |
+| its slots | 45: up to the main vtable's locator at `0x1083c298` | 45: up to the next part's offset-to-top -8 |
+| what is in front of its vtable | 1: the RTTI locator | 2: offset-to-top and type info |
+| `DrawModel`'s slot | 9: `0x103fe4f0`, which works on `this - 4` | 9: thunk `0xa4c620` (`this - 4`) to `0xa4c320` |
+| `GetClientModelRenderable`'s slot | 44: `0x1005b790`, returns `this + 12` or null | 44: thunk `0x97cd60` to `0x97ccd0`, returns `this + 16` or null |
 
 - **DrawModel** on both OSes: gets the model, draws a sprite (model type 2) or a studio model
   (type 3) and nothing else; Linux fades a sprite by the view first. Slot 9 matches the public

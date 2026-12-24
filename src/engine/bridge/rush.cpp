@@ -15,8 +15,8 @@ namespace p2sr {
 		}
 	}
 
-	bool Rush::install( const Module& engine, const game::engine_signatures_t& signatures ) {
-		return m_mute.install( engine, signatures );
+	bool Rush::install( ) {
+		return m_mute.install( );
 	}
 
 	void Rush::connect( ConVar* timescale, ConVar* cheats ) noexcept {

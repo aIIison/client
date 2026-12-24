@@ -31,7 +31,7 @@ namespace p2sr {
 		static constexpr float speed{ 10.0f };
 
 		// false when the game's sound can't be muted: then a rush is heard.
-		bool install( const Module& engine, const game::engine_signatures_t& signatures );
+		bool install( );
 
 		// host_timescale and sv_cheats; without either only demos are rushed.
 		void connect( ConVar* timescale, ConVar* cheats ) noexcept;

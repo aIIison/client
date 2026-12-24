@@ -1,10 +1,9 @@
 #pragma once
 
 #include "abi.h"
-#include "hook.h"
+#include "typed_hook.h"
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -12,6 +11,7 @@
 namespace p2sr {
 
 	namespace sdk {
+		class CDemoRecorder;
 		class ICvar;
 	}
 
@@ -63,9 +63,9 @@ namespace p2sr {
 		DemoRecorderData( const DemoRecorderData& )            = delete;
 		DemoRecorderData& operator=( const DemoRecorderData& ) = delete;
 
-		// hooks the recorder's RecordCustomData slot, to keep the radial menu's last cursor, which every write leads
-		// with. false when the slot isn't known on this OS (0) or can't be hooked.
-		bool install( void* recorder, std::size_t record_custom_data_slot, sdk::ICvar* cvar );
+		// hooks the recorder's RecordCustomData, to keep the radial menu's last cursor, which every write leads with.
+		// false when it can't be hooked.
+		bool install( sdk::CDemoRecorder* recorder, sdk::ICvar* cvar );
 		void remove( );
 
 		bool installed( ) const noexcept {
@@ -117,23 +117,20 @@ namespace p2sr {
 		void set_variable_listener( variable_fn_t listener, void* context );
 
 	private:
-		using record_custom_data_fn_t = void( P2SR_THISCALL* )( void* self, int callback, const void* data,
-		                                                        unsigned long size );
+		static void RecordCustomData( sdk::CDemoRecorder* recorder, int callback, const void* data,
+		                              unsigned long size );
 
-		static void P2SR_THISCALL_HOOK RecordCustomData( void* self P2SR_EDX, int callback, const void* data,
-		                                                 unsigned long size );
-		static void P2SR_CDECL         VariableChanged( void* variable, const char* old_text, float old_value );
+		static inline Hook< void( sdk::CDemoRecorder*, int callback, const void* data, unsigned long size ) >
+		    m_RecordCustomData;
+
+		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
 
 		static DemoRecorderData* m_instance;
 
-		// it outlives remove( ): a later hook on top of ours keeps calling it.
-		static std::atomic< record_custom_data_fn_t > m_original;
-
 		void close_file( bool continues );
 
-		void*                                    m_recorder{ };
+		sdk::CDemoRecorder*                      m_recorder{ };
 		sdk::ICvar*                              m_cvar{ };
-		VmtHook                                  m_hook;
 		const char*                              m_game_directory{ };
 		file_listener_t                          m_file_listener{ };
 		recording_t                              m_recording{ };

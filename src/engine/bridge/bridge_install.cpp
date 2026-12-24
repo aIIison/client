@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "engine_signatures.h"
+#include "game_modules.h"
 #include "game_profile.h"
 #include "inputsystem/input_system.h"
 #include "interface_factory.h"
@@ -89,7 +90,7 @@ namespace p2sr {
 		install_ui_sound( );
 
 		// the signed-in Steam account, for the boards from the main menu on.
-		if( !m_steam_user.connect( m_signatures ? m_signatures->steam_api_module : nullptr ) )
+		if( !m_steam_user.connect( sdk::module_files::steam_api ) )
 			add_problem(
 			    "engine bridge: the Steam API's user exports weren't found; your Steam ID is known once a map loads" );
 
@@ -209,21 +210,22 @@ namespace p2sr {
 		// the demo start fix's view of the demo player. installed, it may
 		// still name a piece it does without.
 		const char* problem{ };
-		m_demo_player.install( m_modules, *m_signatures, m_engine_client, problem );
+		m_demo_player.install( m_engine_client, problem );
 
 		if( problem )
 			add_problem( problem );
 
 		// what the client rushes is silent, a demo's skip too.
-		if( !m_rush.install( m_modules.m_engine, *m_signatures ) )
+		if( !m_rush.install( ) )
 			add_problem( "engine bridge: the game's sound mixer isn't known on this build; what the client rushes is "
 			             "heard: the wait for a run's start, the way to a takeover's point and a demo's skips" );
 
 		m_demo_player.set_skip_listener(
 		    []( void* rush ) { static_cast< Rush* >( rush )->set( rush_t::demo_skip, true ); }, &m_rush );
 
-		if( !m_aliases.install( m_modules, *m_signatures, problem ) && problem )
-			add_problem( problem );
+		if( !m_aliases.install( ) )
+			add_problem( "aliases: the game's alias list wasn't found; a key bound to an alias records no Action "
+			             "commands in a run's demo" );
 
 		const char*   writer   = m_signatures->write_configuration;
 		const Address function = writer ? m_modules.m_engine.find( writer ) : Address{ };
@@ -243,13 +245,13 @@ namespace p2sr {
 			sources.m_model_render    = m_interfaces.model_render( );
 			sources.m_material_system = m_material_system;
 
-			if( !m_player_model.install( m_modules, *m_signatures, sources, problem ) && problem )
+			if( !m_player_model.install( sources, problem ) && problem )
 				add_problem( problem );
 		}
 
 		// the world overlay against the scene's depth; without it the
 		// UI draws the overlay whole over the picture.
-		if( m_screen_lines && m_signatures ) {
+		if( m_screen_lines ) {
 			const char* problem{ };
 
 			SceneDepth::sources_t sources{ };
@@ -258,7 +260,7 @@ namespace p2sr {
 			sources.m_project         = &SceneFrame;
 			sources.m_project_context = this;
 
-			if( !m_scene_depth.install( m_modules, *m_signatures, sources, problem ) && problem )
+			if( !m_scene_depth.install( m_modules.m_material_system, sources, problem ) && problem )
 				add_problem( problem );
 		}
 	}
@@ -374,20 +376,13 @@ namespace p2sr {
 	}
 
 	void EngineBridge::install_ui_sound( ) {
-		sdk::IEngineSound* sound = m_interfaces.engine_sound( );
-		if( !sound || !m_signatures )
+		if( !m_interfaces.engine_sound( ) )
 			return;
 
-		// the signature must match the EmitAmbientSound the interface's
-		// vtable points to, and its call must land in the engine.
-		const Address ambient = sound->EmitAmbientSoundAddress( );
+		const auto find   = &sdk::FindOrPrecacheSound;
+		m_marks_ui_sounds = static_cast< bool >( find );
 
-		const Address find = m_modules.m_engine.matches( ambient, m_signatures->emit_ambient_sound )
-		                         ? ambient.add( m_signatures->xref_emit_ambient_sound_find ).call_target( )
-		                         : Address{ };
-		if( m_modules.m_engine.contains( find ) )
-			m_find_sound = find.as< find_sound_fn_t >( );
-		else
+		if( !m_marks_ui_sounds )
 			add_problem( "engine bridge: the engine's UI sound mark wasn't found; a menu sound in the pause menu plays "
 			             "when the game resumes" );
 	}
@@ -659,10 +654,10 @@ namespace p2sr {
 		m_level_init.remove( );
 		// then the engine's, and what the client draws and loads.
 		m_demo_recorder_data.remove( );
-		m_set_signon_state.remove( );
+		m_SetSignonState.remove( );
 		m_online_guest.remove( );
-		m_stop_recording.remove( );
-		m_start_recording.remove( );
+		m_StopRecording.remove( );
+		m_StartRecording.remove( );
 		m_demo_player.remove( );
 		m_key_releases.remove( );
 		m_player_model.remove( );

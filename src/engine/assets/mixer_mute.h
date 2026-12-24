@@ -1,11 +1,8 @@
 #pragma once
 
-#include "abi.h"
-#include "address.h"
-#include "detour.h"
-#include "engine_signatures.h"
-#include "module.h"
+#include "engine/sound.h"
 #include "sound_mixer.h"
+#include "typed_hook.h"
 
 #include <array>
 #include <atomic>
@@ -32,27 +29,12 @@ namespace p2sr {
 		std::array< std::uint32_t, capacity / 32 > m_bits{ };
 	};
 
-	// where a channel_t and its CSfxTable keep what the mute reads and writes (the signatures' channel_* and sfx_*
-	// fields, docs/re/dialogue_mute.md).
-	struct channel_layout_t {
-		std::size_t    m_size{ };     // one channel_t
-		std::ptrdiff_t m_sfx{ };      // its CSfxTable*, null while free
-		std::ptrdiff_t m_volumes{ };  // the floats the mixer paints with
-		std::size_t    m_volume_count{ };
-		std::ptrdiff_t m_mixgroups{ };  // its mix group ids, -1 for none
-		std::size_t    m_mixgroup_count{ };
-		std::ptrdiff_t m_duck_volume{ };  // the float the duck update sums
-		std::ptrdiff_t m_sfx_flags{ };    // of its CSfxTable
-		std::uint8_t   m_ui_sound{ };     // the flag of a menu's sound
-	};
-
 	// whether one of the channel's mix groups is in set.
-	bool channel_in_groups( const std::uint8_t* channel, const channel_layout_t& layout,
-	                        const MixgroupSet& set ) noexcept;
+	bool channel_in_groups( const sdk::channel_t& channel, const MixgroupSet& set ) noexcept;
 
 	// some of the mixer's channels: those that m_indices name, out of all of them.
 	struct channel_list_t {
-		std::uint8_t*       m_channels{ };
+		sdk::channel_t*     m_channels{ };
 		std::size_t         m_channel_count{ };
 		const std::int16_t* m_indices{ };
 		int                 m_index_count{ };
@@ -65,35 +47,36 @@ namespace p2sr {
 	};
 
 	// the share of its volume that a playing channel keeps, 0 to 1.
-	float heard_share( const std::uint8_t* channel, const channel_layout_t& layout, const heard_t& heard ) noexcept;
+	float heard_share( const sdk::channel_t& channel, const heard_t& heard ) noexcept;
 
-	// the floats a mute lowered in some channels for one engine call, to put back right after it. it has room for every
-	// channel, so it allocates nothing.
+	// which of a channel's volumes are lowered.
+	enum class volumes_t : std::uint8_t {
+		painted,  // the ones the mixer paints with
+		summed,   // the one the duck update sums
+	};
+
+	// the volumes a mute lowered in some channels for one engine call, to put back right after it. it has room for
+	// every channel, so it allocates nothing.
 	class LoweredChannels {
 	public:
-		static constexpr std::size_t max_channels{ 128 };
-		static constexpr std::size_t max_values{ 24 };
+		// for each channel of list that plays and isn't heard in full: keeps those volumes, then lowers them. returns
+		// how many channels it silenced. an index out of range is skipped.
+		std::size_t lower( const channel_list_t& list, const heard_t& heard, volumes_t volumes ) noexcept;
 
-		// for each channel of list that plays and isn't heard in full: keeps the count floats at offset, then lowers
-		// them. returns how many channels it silenced. an index out of range is skipped.
-		std::size_t lower( const channel_list_t& list, const channel_layout_t& layout, const heard_t& heard,
-		                   std::ptrdiff_t offset, std::size_t count ) noexcept;
-
-		// puts the floats back into every channel that still plays the sound it played at lower( ). a channel the
+		// puts the volumes back into every channel that still plays the sound it played at lower( ). a channel the
 		// engine freed meanwhile is left as the engine left it.
-		void restore( const channel_layout_t& layout ) noexcept;
+		void restore( ) noexcept;
 
 	private:
 		struct entry_t {
-			std::uint8_t*                   m_channel;
-			const void*                     m_sfx;
-			std::array< float, max_values > m_values;
+			sdk::channel_t*                                   m_channel;
+			const sdk::CSfxTable*                             m_sfx;
+			std::array< float, sdk::channel_t::volume_count > m_volumes;
 		};
 
-		std::array< entry_t, max_channels > m_entries{ };
-		std::size_t                         m_count{ };
-		std::ptrdiff_t                      m_offset{ };
-		std::size_t                         m_values{ };
+		std::array< entry_t, sdk::max_channels > m_entries{ };
+		std::size_t                              m_count{ };
+		volumes_t                                m_lowered{ };
 	};
 
 	// what is heard of the game while the client rushes it: soon nothing, and a little slower everything again. it goes
@@ -126,7 +109,7 @@ namespace p2sr {
 
 	// mutes the game at the engine's mixer (docs/re/dialogue_mute.md): chosen mix groups (dialogue_mute), and all but
 	// the menus' sounds while the client rushes the game (Rush). neither ends the other. while one is on, two engine
-	// functions are detoured, both called with the mixer's mutex held; otherwise nothing of it runs.
+	// functions are hooked, both called with the mixer's mutex held; otherwise nothing of it runs.
 	class MixerMute {
 	public:
 		MixerMute( ) = default;
@@ -134,9 +117,8 @@ namespace p2sr {
 		MixerMute( const MixerMute& )            = delete;
 		MixerMute& operator=( const MixerMute& ) = delete;
 
-		// finds the functions, the channels and the mutex, and detours nothing yet. false when a signature isn't on
-		// this OS or doesn't match.
-		bool install( const Module& engine, const game::engine_signatures_t& signatures );
+		// finds the functions, the channels and the mutex, and hooks nothing yet. false when one of them isn't found.
+		bool install( );
 		void remove( );
 
 		// the groups to mute, by name; the names must outlive this object. they are looked up when their mute goes on,
@@ -151,11 +133,11 @@ namespace p2sr {
 		bool sound_came_back( );
 
 		bool installed( ) const noexcept {
-			return static_cast< bool >( m_mix_function );
+			return static_cast< bool >( m_paint_function );
 		}
 
 		bool groups_muted( ) const noexcept {
-			return m_groups_muted && m_mix.installed( );
+			return m_groups_muted && m_PaintChannelList.installed( );
 		}
 
 		// channel paints silenced since install.
@@ -164,20 +146,21 @@ namespace p2sr {
 		}
 
 	private:
-		using mix_fn_t        = void( P2SR_CDECL* )( void* list, std::uint32_t end_low, std::int32_t end_high, int kind,
-                                              int rate, int divisor );
-		using duck_fn_t       = void( P2SR_CDECL* )( );
-		using find_group_fn_t = int( P2SR_CDECL* )( const char* name );
+		using paint_t =
+		    Free< void( const sdk::channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) >;
 
 		// the paint of one channel list. a listed channel has its volumes lowered for the call and put back after it,
 		// so its sound plays on in silence and is where it would be when the mute goes off. everything else that reads
 		// the channel sees the volumes the engine computed.
-		static void P2SR_CDECL MixChannels( void* list, std::uint32_t end_low, std::int32_t end_high, int kind,
-		                                    int rate, int divisor );
+		static void P2SR_CDECL PaintChannelList( const sdk::channel_indices_t* list, std::int64_t end, int kind,
+		                                         int rate, int divisor );
 
 		// the update of the duck and layer triggers. the same channels' summed volume is lowered for the call, so what
 		// isn't heard ducks nothing and triggers no mix layer; other channels' triggers work as before.
-		static void P2SR_CDECL DuckUpdate( );
+		static void P2SR_CDECL UpdateDucking( );
+
+		static inline Hook< paint_t >         m_PaintChannelList;
+		static inline Hook< Free< void( ) > > m_UpdateDucking;
 
 		// these run with the mixer's mutex held.
 
@@ -192,25 +175,20 @@ namespace p2sr {
 
 		// lower the volumes of a paint's channels, up to that sample, and the one the duck update sums. the first says
 		// how many channels it silenced.
-		std::size_t lower_painted( const void* list, std::int64_t end ) noexcept;
+		std::size_t lower_painted( const sdk::channel_indices_t& list, std::int64_t end ) noexcept;
 		void        lower_summed( ) noexcept;
 
-		// puts the detours in while something is muted, and takes them out otherwise.
+		// puts the hooks in while something is muted, and takes them out otherwise.
 		void follow( );
-		void install_detours( );
-		void remove_detours( );
+		void install_hooks( );
+		void remove_hooks( );
 
-		static MixerMute*               m_instance;
-		static std::atomic< mix_fn_t >  m_mix_original;
-		static std::atomic< duck_fn_t > m_duck_original;
+		static MixerMute* m_instance;
 
-		Address            m_mix_function;
-		Address            m_duck_function;
-		std::size_t        m_mix_prologue{ };
-		std::size_t        m_duck_prologue{ };
-		find_group_fn_t    m_find_group{ };
+		function_address_t< paint_t >         m_paint_function;
+		function_address_t< Free< void( ) > > m_duck_function;
+
 		sound_mixer_t      m_mixer{ };
-		channel_layout_t   m_layout{ };
 		const char* const* m_names{ };
 		std::size_t        m_name_count{ };
 		std::uint32_t      m_retry{ };
@@ -224,8 +202,6 @@ namespace p2sr {
 		LoweredChannels m_mix_volumes;
 		LoweredChannels m_duck_volumes;
 
-		Detour                       m_mix;
-		Detour                       m_duck;
 		std::atomic< std::uint64_t > m_silenced{ };
 		std::atomic_bool             m_back{ };  // the paint got to the end of m_fade
 	};

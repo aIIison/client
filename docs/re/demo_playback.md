@@ -177,11 +177,12 @@ a couple of ticks in, the demo goes back to tick 1; once that skip is done and t
 has the parity of the demo's first packet tick, `sv_alternateticks` is 0 for one tick and then
 goes back to its earlier value. The demo's own console commands are held while this runs.
 
+- **Declared in:** `src/source_sdk/engine/demo.h`.
 - **Module:** `engine.dll` (SHA-256 `49ac3268…f6df`); `engine.so` (SHA-256 `3bdd4bf7…a199`, #553).
 - **Functions:**
   - the `demoplayer` pointer global (`0x10500cc0`, which points at the static CDemoPlayer
     `0x10500530`, vtable `0x10356c4c`). It is read inside `CClientState::Disconnect`
-    (`0x101e6a80`, the existing `client_state_disconnect` signature): `8B 0D <demoplayer>` at
+    (`0x101e6a80`, `stop_demos`): `8B 0D <demoplayer>` at
     +74, followed by `call [eax+0x40]` (StopPlayback, slot 16).
   - `CDemoPlayer::IsSkipping`, slot 9 (`0x1007cbe0`): `cmp byte [ecx+0x598], 0` (skip active),
     then `cmp [ecx+0x5a4], -1` (skip-to tick). Slot 3 (`0x1007cdb0`) is the playback tick,
@@ -207,34 +208,33 @@ goes back to its earlier value. The demo's own console commands are held while t
   - `src/features/demos/demo_start.cpp` (the fix's steps) and `engine_demo_player.cpp` (its
     engine side).
 - **Signature (Windows):**
-  - `xref_client_state_disconnect_demo_player = 74`, checked for `8B 0D`/`A1`, and the pointer
-    must land in the engine image with the CDemoPlayer RTTI locator.
-  - `demo_player_is_skipping_slot = 9`, `demo_player_skip_to_tick_slot = 14`.
-  - `demo_console_command = 68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D`,
-    which matches once (`0x10080df3`), with `xref_demo_console_command = 21` (the E8). A shorter
+  - the player's pointer at 74 in `stop_demos`; what it points at must have type data of the engine's.
+  - slots 9 (`IsSkipping`) and 14 (`SkipToTick`).
+  - `CDemoPlayer::read_console_command_call` = `68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D`,
+    which matches once (`0x10080df3`); the call is the E8 at 21. A shorter
     pattern also matched `0x1008119a`, a different read (`0x100c9b10`, a 96000-byte buffer), so the
     longer pattern is kept.
 - **Signature (Linux, #553):** read in `engine.so` with IDA 9 (headless), each pattern also
   counted with a byte scan of the whole file.
-  - `xref_client_state_disconnect_demo_player = 80`: in the Linux `client_state_disconnect`
+  - the player's pointer at 80 in `stop_demos`: in the Linux one
     (one match, `0x528800`), `A1 <0xa8b5e8>` at +79, then `mov edx, [eax]; mov [esp], eax;
     call [edx+0x44]` (StopPlayback, slot 17: Windows' 16 plus GCC's destructor pair). The
     global `0xa8b5e8` is the `demoplayer` pointer: the `CEngineClient` thunks `0x38a4a0` to
     `0x38a550` load it and jump through the player's vtable.
-  - `demo_player_is_skipping_slot = 10`: `CDemoPlayer`'s vtable (typeinfo name `11CDemoPlayer`,
+  - `IsSkipping` in slot 10: `CDemoPlayer`'s vtable (typeinfo name `11CDemoPlayer`,
     `0x751244`; offset to top 0, entries from `0x7512cc`) holds two destructors at 0 and 1, so
     every Windows slot is one later. Slot 10 (`0x395950`) is IsSkipping: `movzx eax, byte
     [edx+0x594]` (skip active), then `cmp dword [edx+0x5a0], -1` (skip-to tick), cdecl with
     `this` on the stack. Slot 3 (`0x3959d0`) returns the start tick `[eax+0x53c]` and slot 4
     (`0x3959e0`) the playback tick, `host_tickcount - [edx+0x53c]`.
-  - `demo_player_skip_to_tick_slot = 15` (`0x3969d0`, vtable entries from `0x7513a4` in the build
+  - `SkipToTick` in slot 15 (`0x3969d0`, vtable entries from `0x7513a4` in the build
     with SHA-256 `1825b391…79f8`, #1782).
   - `IVEngineClient::GetDemoPlaybackTick` stays slot 82: `CEngineClient`'s vtable
     (`13CEngineClient`, entries from `0x74e464`) holds the thunk `0x38a520` (`jmp [edx+0x10]`,
     player slot 4) at `0x74e5ac`, slot 82, and the start tick's thunk `0x38a530` (slot 3) at
     slot 83. IVEngineClient has no virtual destructor, so the slots match Windows'.
-  - `demo_console_command = 68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1`,
-    `xref_demo_console_command = 23`: one match, `0x39c18c`, in `CDemoPlayer::ReadPacket`
+  - `CDemoPlayer::read_console_command_call` = `68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1`,
+    the call at 23: one match, `0x39c18c`, in `CDemoPlayer::ReadPacket`
     (`0x39bdf0`, the only function that references `"%d dem_consolecmd [%s]\n"`, `0x750471`).
     It pushes `0x4fe` and the path `/data/src/engine/./cl_demo.cpp` (`0x750a00`), then the
     CDemoFile (`[ebp-0x16c]`) and calls `CDemoFile::ReadConsoleCommand` (`0x416ea0`)
@@ -643,7 +643,7 @@ The client blocks them the way SourceAutoRecord's `sar_demo_blacklist` does (stu
   start fix holds the commands, and otherwise passes the text through the filter set with
   `DemoPlayer::set_command_filter`; `src/features/demos/demo_commands.cpp: CommandBlock::filter`
   is that filter. No second patch: one call site, one filter.
-- **Signature (Windows / Linux):** none new; it rides on `demo_console_command`.
+- **Signature (Windows / Linux):** none new; it rides on `read_console_command_call`.
 - **How found:** no new analysis; the case's pseudocode from "Starting a demo aligned" (evidence
   `ev_a110d51e582d`, `ev_239fc4da43ff`, `ev_73bbbdca6844`, `ev_335c51140aeb`).
 - **Behaviour in game (Windows):** `tests/game/demo_commands.cfg` records a challenge mode attempt
@@ -721,24 +721,24 @@ of `CDemoPlayer::ReadPacket`.
   - `CDemoPlayer::StopPlayback` (`0x100804a0`, vtable slot 16): prints `Demo playback
     finished`, closes the file and runs `quit` under `demo_quitafterplayback`; reached from
     every stop, so it can't tell them apart.
-- **Signature (Windows):** `demo_stop = 56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8`,
-  one match (`0x10081170`); `xref_demo_stop = 19` is the `E8` of the client-state getter
+- **Signature (Windows):** `CDemoPlayer::end_call` = `56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8 ? ? ? ?`,
+  one match (`0x10081170`); at 19 is the `E8` of the client-state getter
   (`0x10081183`). The patched call counts the end and calls the getter.
-- **Signature (Linux):** `demo_stop = 68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ?
-  8B 10`, one match (`0x39c071`) in `engine.so` (SHA-256 `1825b391…`); `xref_demo_stop = 19` is the
+- **Signature (Linux):** `CDemoPlayer::end_call` = `68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ?
+  8B 10`, one match (`0x39c071`) in `engine.so` (SHA-256 `1825b391…`); at 19 is the
   `E8` of the client-state getter (`0x39c084`, to `0x3c5960`, no arguments). Found with IDA
   (#1483): the string `"%d dem_stop\n"` (`0x75053c`) has one xref, in `CDemoPlayer::ReadPacket`
   (`0x39bf70`). Its case 7 loops over the split-screen slots as on Windows: the slot guard
   (`0x363cf0`, line `0x4f6`), the getter, then `call [edx+0x94]` with 1, `Disconnect( true )`.
 - **Without a signature** the count stays 0, so a run's list stops after its first demo (fails
   closed).
-- **Used by:** `src/engine/demo_player.cpp: DemoPlayer::ReachedStop` / `ends`,
+- **Used by:** `src/engine/demo_player.cpp: DemoPlayer::GetBaseLocalClient` / `ends`,
   `EngineBridge::demo_ends`; `boards::DemoWatch` (a list goes on only when the count moved while
   its demo played) and `boards::PlaybackControls` (a demo that reached its end fills the bar).
 - **How found:** REA (Ghidra) on `engine.dll`: the `Demo playback finished` string led to
   StopPlayback (`ev_7cffabeb5274`); its xrefs (`ev_a27fe1bfbafb`) are the vtable and the
   destructor only, so ReadPacket calls it through Disconnect. The existing
-  `demo_console_command` pattern (`ev_5d975dd7d2dd`) found ReadPacket's switch; the jump table
+  `read_console_command_call` pattern (`ev_5d975dd7d2dd`) found ReadPacket's switch; the jump table
   read gives the `dem_stop` case; the pattern's uniqueness is `ev_7a556f0e60d9`.
 - **Paused end (observed, #1480):** a coop level's demo runs `setpause nomsg` at its transition
   (AMC WR run's first demo: 5024, stop frame 5211; packets after it carry no `net_Tick`). In

@@ -51,7 +51,7 @@ are the first 12 hex digits of REA's `ev_...` ids.
   bumps, so before the game initialised Steam it returns the empty slot: **null**, never a crash.
   Plain `cdecl`, no arguments, the pointer in `eax`.
 - **Used by:** `SteamUser::connect` / `SteamUser::steam_id` (`src/engine/steam_user.cpp`), via
-  `EngineBridge::install_game_thread` and `engine_signatures_t::steam_api_module`; #495.
+  `EngineBridge::connect_game`; #495.
 - **Signature (Windows):** n/a (export `SteamAPI_SteamUser_v021`).
 - **Signature (Linux):** n/a (the same export name, once in `libsteam_api.so`, at `0x1c880`). The
   public Steamworks headers declare this accessor for both OSes

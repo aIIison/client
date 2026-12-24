@@ -1,6 +1,5 @@
 #include "asset_mounts.h"
 
-#include "engine_signatures.h"
 #include "filesystem/file_system.h"
 #include "materialsystem/material_system.h"
 
@@ -39,8 +38,8 @@ namespace p2sr {
 		return true;
 	}
 
-	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
-	                           const Module& engine, const game::engine_signatures_t& signatures ) {
+	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system,
+	                           sdk::ICvar* cvar ) {
 		if( installed( ) )
 			return true;
 
@@ -51,8 +50,8 @@ namespace p2sr {
 		m_file_system     = file_system;
 
 		// it works without either of these.
-		m_models.install( cvar, signatures );
-		m_sounds.install( engine, signatures );
+		m_models.install( cvar );
+		m_sounds.install( );
 
 		return true;
 	}

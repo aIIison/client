@@ -1,32 +1,19 @@
 #pragma once
 
-#include "portal2_context.h"
+#include "engine/cmd.h"
 
-#include <cstddef>
 #include <string_view>
 
 namespace p2sr {
 
-	namespace game {
-		struct engine_signatures_t;
-	}
-
-	// one alias of the console's list (cmd.cpp's cmdalias_t). the list is singly linked, newest first.
-	struct cmdalias_t {
-		cmdalias_t* next;
-		char        name[ 32 ];
-		char*       value;  // ends in a newline
-	};
-
 	// the game's aliases (docs/re/console.md, "Aliases"), read where the engine keeps them. game thread only.
 	class Aliases {
 	public:
-		// false, with the reason in problem, when the list isn't known on this OS or wasn't found.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-		              const char*& problem ) noexcept;
+		// false when the list wasn't found.
+		bool install( );
 
 		// for the tests: the address of a list's head.
-		void attach( cmdalias_t* const* head ) noexcept {
+		void attach( sdk::cmdalias_t* const* head ) noexcept {
 			m_head = head;
 		}
 
@@ -38,7 +25,7 @@ namespace p2sr {
 		const char* value( std::string_view name ) const noexcept;
 
 	private:
-		cmdalias_t* const* m_head{ };
+		sdk::cmdalias_t* const* m_head{ };
 	};
 
 	// how deep expand_aliases follows aliases inside each other. the game itself has no limit, and an alias that runs

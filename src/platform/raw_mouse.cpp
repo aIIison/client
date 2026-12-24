@@ -4,8 +4,8 @@
 #include "engine/engine_client.h"
 #include "game_modules.h"
 #include "interface_factory.h"
-#include "interfaces/cvar.h"
 #include "launcher/sdl_manager.h"
+#include "vstdlib/cvar.h"
 
 namespace p2sr {
 	namespace {

@@ -45,15 +45,9 @@ namespace p2sr::tests {
 			static_assert( sdk::INetChannelInfo::get_avg_loss_slot == 11 );
 			static_assert( sdk::INetChannelInfo::get_avg_choke_slot == 12 );
 
-			// ScoreboardTempUpdate is the 61st user message on both sides; the
-			// model lookup sits after the destructor (one slot on MSVC, two on
-			// GCC) or is unavailable.
+			// ScoreboardTempUpdate is the 61st user message on both sides.
 			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
 			if( signatures.scoreboard_message_type != 60 )
-				return false;
-
-			const std::size_t model_index = signatures.model_info_get_model_index_slot;
-			if( model_index != 0 && model_index != 2 && model_index != 3 )
 				return false;
 
 			// MSVC: after IHandleEntity's three slots and GetCollideable and
@@ -83,48 +77,6 @@ namespace p2sr::tests {
 				return false;
 
 			return covered <= bytes.size( );
-		}
-
-		// the ghost's renderable vtable copy: DrawModel and
-		// GetClientModelRenderable inside it, and the copy (type data in
-		// front) within what the model keeps.
-		bool renderable_slots_fit( const game::engine_signatures_t& engine ) {
-			return !( engine.temp_model_renderable &&
-			          ( engine.renderable_draw_model_slot >= engine.renderable_slots ||
-			            engine.renderable_model_renderable_slot >= engine.renderable_slots ||
-			            engine.renderable_model_renderable_slot == engine.renderable_draw_model_slot ||
-			            engine.renderable_vtable_prefix < 1 || engine.renderable_vtable_prefix > 2 ||
-			            engine.renderable_vtable_prefix + engine.renderable_slots > 64 ) );
-		}
-
-		// the recorder's load right before the operand: `mov ecx, [imm32]`
-		// (8B 0D, MSVC) or `mov eax, [imm32]` (A1, GCC); and its four slots differ.
-		bool demo_recorder_holds( const game::engine_signatures_t& engine ) {
-			if( !engine.client_state_disconnect )
-				return true;
-
-			const pattern::bytes_t bytes = pattern::parse( engine.client_state_disconnect );
-			const auto operand = static_cast< std::size_t >( engine.xref_client_state_disconnect_demo_recorder );
-			const bool mov_ecx = operand >= 2 && !bytes[ operand - 2 ].m_wildcard &&
-			                     bytes[ operand - 2 ].m_value == 0x8b && bytes[ operand - 1 ].m_value == 0x0d;
-
-			const bool mov_eax = operand >= 1 && !bytes[ operand - 1 ].m_wildcard &&
-			                     bytes[ operand - 1 ].m_value == 0xa1;
-			if( !mov_ecx && !mov_eax )
-				return false;
-
-			const std::size_t slots[]{
-			    engine.demo_recorder_get_recording_tick_slot, engine.demo_recorder_start_recording_slot,
-			    engine.demo_recorder_is_recording_slot, engine.demo_recorder_stop_recording_slot };
-
-			for( std::size_t first = 0; first < 4; ++first ) {
-				for( std::size_t second = first + 1; second < 4; ++second ) {
-					if( slots[ first ] == slots[ second ] )
-						return false;
-				}
-			}
-
-			return true;
 		}
 
 		// a detour moves whole bytes the signature fixes, and enough for a jump.
@@ -164,13 +116,9 @@ namespace p2sr::tests {
 		bool test_bridge_signatures( ) {
 			// every signature parses and holds the bytes read or moved inside it.
 			const game::engine_signatures_t& engine = *game::portal2( ).engine;
-			if( !signature_holds( engine.client_state_disconnect, engine.xref_client_state_disconnect_demo_recorder,
-			                      0 ) ||
-			    !signature_holds( engine.client_hud_update, engine.xref_client_hud_update_globals, 0 ) ||
+			if( !signature_holds( engine.client_hud_update, engine.xref_client_hud_update_globals, 0 ) ||
 			    !signature_holds( engine.cm_end_touch, engine.xref_cm_end_touch_sad_horn, 0 ) ||
 			    !signature_holds( engine.update_seconds_taken, engine.xref_update_seconds_taken_seconds, 0 ) ||
-			    !signature_holds( engine.temp_models, engine.xref_temp_models_global, 0 ) ||
-			    !signature_holds( engine.pose_entity, engine.xref_pose_entity_set_cycle + 1, 0 ) ||
 			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
 			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) ||
 			    !signature_holds( engine.coop_start, 0, 0 ) ||
@@ -180,11 +128,7 @@ namespace p2sr::tests {
 				return false;
 
 			// then what goes with them.
-			if( !renderable_slots_fit( engine ) || !demo_recorder_holds( engine ) || !prologues_fit( engine ) ||
-			    !entity_offsets_filled( engine ) )
-				return false;
-
-			return !engine.accept_input || ( engine.server_module && engine.server_module[ 0 ] );
+			return prologues_fit( engine ) && entity_offsets_filled( engine );
 		}
 
 		bool test_ticks_from_seconds( ) {

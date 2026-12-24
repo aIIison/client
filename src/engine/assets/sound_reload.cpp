@@ -1,8 +1,6 @@
 #include "sound_reload.h"
 
-#include "engine_signatures.h"
 #include "filesystem/file_system.h"
-#include "interfaces/sound.h"
 #include "text.h"
 
 #include <algorithm>
@@ -59,48 +57,27 @@ namespace p2sr {
 		return 0;
 	}
 
-	bool SoundReload::supported( const game::engine_signatures_t& signatures ) noexcept {
-		const bool sounds_known = signatures.sound_purge && signatures.sound_wave_cache_flush;
-		const bool cache_known  = signatures.sound_cache_init && signatures.sound_header_cache;
-
-		if( !sound_mixer_t::known( signatures ) )
-			return false;
-
-		return sounds_known && cache_known && signatures.audio_source_cache_unload_slot;
-	}
-
-	bool SoundReload::install( const Module& engine, const game::engine_signatures_t& signatures ) {
+	bool SoundReload::install( ) {
 		if( installed( ) )
 			return true;
 
 		sound_mixer_t mixer;
-		if( !supported( signatures ) || !mixer.find( engine, signatures ) )
+		if( !mixer.find( ) )
 			return false;
 
-		const Address purge   = engine.find( signatures.sound_purge );
-		const Address init    = engine.find( signatures.sound_cache_init );
-		const Address headers = engine.find( signatures.sound_header_cache );
-		const Address flush   = engine.find( signatures.sound_wave_cache_flush );
-
-		if( !purge || !flush )
-			return false;
-
-		if( !init || !headers )
-			return false;
-
-		// the globals are operands in those functions, and all of them are in the engine's own image.
-		const Address sounds = purge.operand( signatures.xref_sound_purge_sfx_table );
-		const Address cache  = init.operand( signatures.xref_sound_cache_init_cache );
-		const Address waves  = flush.operand( signatures.xref_sound_wave_cache_flush_cache );
-		if( !engine.contains( sounds, sizeof( sdk::sfx_table_map_t ) ) || !engine.contains( cache, sizeof( void* ) ) ||
-		    !engine.contains( waves, sizeof( void* ) ) )
+		// the sounds, their headers and their data.
+		const auto* const sounds  = &sdk::g_SfxTables;
+		const auto* const cache   = &sdk::audiosourcecache;
+		const auto        headers = sdk::CAudioSourceCache::PickCache.find( );
+		const auto* const waves   = &sdk::g_WaveDataCache;
+		if( !sounds || !cache || !headers || !waves )
 			return false;
 
 		m_mixer      = mixer;
-		m_cache      = cache.as< sdk::CAudioSourceCache* const* >( );
-		m_master     = headers.operand< std::uint8_t >( signatures.xref_sound_header_cache_master );
-		m_wave_cache = waves.as< sdk::CAsyncWavDataCache* const* >( );
-		m_sounds     = sounds.as< const sdk::sfx_table_map_t* >( );
+		m_cache      = cache;
+		m_master     = headers.mark( 1 ).value< std::uint8_t >( );
+		m_wave_cache = waves;
+		m_sounds     = sounds;
 		m_owner      = ModuleWatch{ m_sounds };
 
 		return true;
@@ -227,8 +204,8 @@ namespace p2sr {
 		m_mixer.lock( );
 
 		// which of the changed sounds does a channel play?
-		const int max_channels = static_cast< int >( m_mixer.m_max_channels );
-		const int count        = std::clamp( *m_mixer.m_active_count, 0, max_channels );
+		constexpr int max_channels{ sdk::max_channels };
+		const int     count = std::clamp( *m_mixer.m_active_count, 0, max_channels );
 
 		for( int index = 0; index < count; ++index ) {
 			const int channel = m_mixer.m_active_list[ index ];
@@ -251,7 +228,7 @@ namespace p2sr {
 
 			if( source ) {
 				source->CacheUnload( );
-				source->destroy( );
+				source->destroy( 1 );
 				source = nullptr;
 			}
 		}
@@ -278,7 +255,7 @@ namespace p2sr {
 			dropped = dropped || ( target.m_loaded && !target.m_playing );
 
 		if( dropped )
-			( *m_wave_cache )->Flush( );
+			( *m_wave_cache )->Flush( 1 );
 
 		// the header cache reads each one's header again from the file the file system finds now. that goes for a sound
 		// without a source too: the cache's own check runs only the first time it is asked for a sound.

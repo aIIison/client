@@ -1,19 +1,14 @@
 #pragma once
 
-#include "abi.h"
+#include "client/temp_models.h"
 #include "game_state.h"
-#include "interfaces/temp_models.h"
-#include "portal2_context.h"
 #include "robot.h"
+#include "typed_hook.h"
 
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
-
-	namespace game {
-		struct engine_signatures_t;
-	}
 
 	namespace sdk {
 		class IMaterial;
@@ -50,16 +45,15 @@ namespace p2sr {
 	// allocates nothing per frame. the engine bridge owns it; game thread only.
 	class PlayerModel {
 	public:
-		// what the client gives it, besides its own modules and signatures.
+		// what the engine gives it.
 		struct sources_t {
 			sdk::IVModelInfoClient* m_model_info{ };
 			sdk::IVModelRender*     m_model_render{ };
 			sdk::IMaterialSystem*   m_material_system{ };
 		};
 
-		// false, with problem set, when a piece isn't known on this OS or isn't found.
-		bool install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-		              const sources_t& sources, const char*& problem );
+		// false, with problem set, when a piece isn't found.
+		bool install( const sources_t& sources, const char*& problem );
 		void remove( );
 
 		bool installed( ) const noexcept {
@@ -77,17 +71,17 @@ namespace p2sr {
 		}
 
 	private:
-		using set_vector_fn_t      = void( P2SR_THISCALL* )( void* self, const vector_t& value );
-		using lookup_sequence_fn_t = int( P2SR_THISCALL* )( void* self, const char* name );
-		using set_sequence_fn_t    = void( P2SR_THISCALL* )( void* self, int sequence );
-		using set_cycle_fn_t       = void( P2SR_THISCALL* )( void* self, float cycle );
+		// a renderable's method table with the type data in front of it.
+		static constexpr std::size_t type_words{ sdk::IClientRenderable::words_before_table };
+		static constexpr std::size_t renderable_words{ type_words + sdk::IClientRenderable::slot_count };
 
-		// the most renderable slots copied; the game's has 45.
-		static constexpr std::size_t max_renderable_words{ 64 };
+		// in our copy of that table: the game's own, with every material the model has replaced by ours, and no object
+		// that would let the game draw the model in a batch.
+		static int   DrawModel( sdk::IClientRenderable* renderable, int flags, const void* instance );
+		static void* GetClientModelRenderable( sdk::IClientRenderable* renderable );
 
-		// the steps of install( ): false when a piece isn't there.
-		bool find_calls( const Module& client, Address pose_entity, const game::engine_signatures_t& signatures );
-		bool find_renderable( const game::engine_signatures_t& signatures ) noexcept;
+		static inline Hook< int( sdk::IClientRenderable*, int flags, const void* instance ) > m_DrawModel;
+		static inline Hook< void*( sdk::IClientRenderable* ) > m_GetClientModelRenderable;
 
 		// the game still has our model: a level change takes them all away.
 		bool        alive( ) const noexcept;
@@ -98,29 +92,19 @@ namespace p2sr {
 		void find_sequences( );
 		void tint( std::uint32_t colour );
 
-		// gives m_entity our copy of its renderable vtable, or the game's own back. the first is false when its
-		// vtable isn't the one copied.
+		// gives m_entity our copy of its renderable's method table, or the game's own back. the first is false when it
+		// has another table than the one copied, or our copy can't be changed.
 		bool    make_untextured( );
 		void    make_textured( );
-		void**& renderable_vtable( ) const noexcept;
+		bool    copy_table( );
+		void**& renderable_table( ) const noexcept;
 
 		sdk::IVModelInfoClient* m_model_info{ };
 		sdk::CTempEnts**        m_temp_models{ };  // the game's pointer to them
 
-		set_vector_fn_t      m_set_origin{ };
-		set_vector_fn_t      m_set_angles{ };
-		lookup_sequence_fn_t m_lookup_sequence{ };
-		set_sequence_fn_t    m_set_sequence{ };
-		set_cycle_fn_t       m_set_cycle{ };
-
-		sdk::IMaterial* m_material{ };  // what it is drawn in, referenced
-		std::ptrdiff_t  m_renderable{ };
-		std::size_t     m_renderable_slots{ };
-		std::size_t     m_renderable_prefix{ };
-		std::size_t     m_draw_model_slot{ };
-		std::size_t     m_model_renderable_slot{ };
-		void**          m_game_renderable{ };  // the game's vtable, as copied
-		void*           m_renderable_copy[ max_renderable_words ]{ };
+		sdk::IMaterial* m_material{ };    // what it is drawn in, referenced
+		void**          m_game_table{ };  // the table copied
+		void*           m_table_copy[ renderable_words ]{ };
 
 		sdk::C_LocalTempEntity* m_entity{ };
 		const void*             m_model{ };  // what m_entity shows

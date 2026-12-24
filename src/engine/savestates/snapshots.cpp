@@ -6,18 +6,19 @@
 #include "allocator_hook.h"
 #include "arena.h"
 #include "copy_pool.h"
-#include "engine_signatures.h"
+#include "engine/sound.h"
 #include "filesystem/file_system.h"
+#include "game_modules.h"
 #include "guards.h"
 #include "inputsystem/input_system.h"
 #include "interfaces/client.h"
-#include "interfaces/sound.h"
+#include "interfaces/engine.h"
 #include "kept_memory.h"
 #include "module.h"
 #include "os.h"
 #include "page_array.h"
 #include "paint_pool.h"
-#include "rtti.h"
+#include "saved_modules.h"
 #include "segments.h"
 #include "snapshot_memory.h"
 #include "store_copy.h"
@@ -62,10 +63,6 @@ namespace p2sr::savestates {
 		bool                 g_pool_suspended{ };
 		bool                 g_files_suspended{ };
 
-		const game::engine_signatures_t& signatures( ) noexcept {
-			return game::portal2_engine_signatures( );
-		}
-
 		// finish and pause the job pools and the async reads, so no job runs
 		// while memory is copied.
 		void quiesce( ) {
@@ -97,12 +94,8 @@ namespace p2sr::savestates {
 		}
 
 		// vstdlib's job pool; null when it isn't there.
-		sdk::IThreadPool* find_thread_pool( std::uintptr_t vstdlib ) {
-			const char* const name = signatures( ).thread_pool_export;
-			if( !vstdlib || !name )
-				return nullptr;
-
-			auto* const exported = static_cast< sdk::IThreadPool** >( os::module_export( vstdlib, name ) );
+		sdk::IThreadPool* find_thread_pool( ) {
+			sdk::IThreadPool** const exported = &sdk::g_pThreadPool;
 			if( !exported || !*exported )
 				return nullptr;
 
@@ -119,19 +112,16 @@ namespace p2sr::savestates {
 		// CEngine's frame clock keeps its value across a restore, or the next
 		// frame would see a huge or negative frame time.
 		bool keep_frame_clock( ) {
-			const game::engine_signatures_t& game = signatures( );
-			const Module                     engine_module{ game.engine_module };
-			void** const                     vtable = rtti::find_vtable( engine_module, game.engine_type );
-			if( !vtable )
+			sdk::CEngine* const engine = sdk::CEngine::table.global_object( );
+			if( !engine )
 				return false;
 
-			auto* const object = static_cast< std::uint8_t* >( rtti::find_global_object( engine_module, vtable ) );
-			if( !object )
-				return false;
+			// from its first field to its last.
+			const auto* const end = reinterpret_cast< const std::uint8_t* >( &engine->m_unknown_time + 1 );
 
 			kept_span_t clock{ };
-			clock.m_start = object + game.engine_frame_timing;
-			clock.m_size  = game.engine_frame_timing_size;
+			clock.m_start = reinterpret_cast< std::uint8_t* >( &engine->m_current_time );
+			clock.m_size  = static_cast< std::size_t >( end - clock.m_start );
 			clock.m_count = 1;
 
 			g_kept.clear( );
@@ -548,12 +538,11 @@ namespace p2sr::savestates {
 			guards::modules_ready( );
 
 			// KeyValues once more, in case no module loaded after vstdlib's start.
-			const char* const    name    = signatures( ).vstdlib_module;
-			const std::uintptr_t vstdlib = name ? os::find_module( name ) : 0;
+			const std::uintptr_t vstdlib = os::find_module( sdk::module_files::vstdlib );
 			if( !allocator_hook::key_values_installed( ) && !allocator_hook::install_key_values( vstdlib ) )
 				return "the engine's KeyValues pool couldn't be taken over";
 
-			g_thread_pool = find_thread_pool( vstdlib );
+			g_thread_pool = find_thread_pool( );
 			if( !g_thread_pool )
 				return "the engine's job pool wasn't found";
 
@@ -584,7 +573,7 @@ namespace p2sr::savestates {
 		g_input_system = engine.m_input_system;
 		g_sound        = engine.m_engine_sound;
 
-		segments::find_module_sections( signatures( ).game_modules );
+		segments::find_module_sections( saved_modules );
 		start_copy_workers( );
 		g_attached         = true;
 		g_unavailable[ 0 ] = '\0';
@@ -631,7 +620,7 @@ namespace p2sr::savestates {
 
 		// 1) prepare, with the other threads running.
 		quiesce( );
-		segments::find_module_sections( signatures( ).game_modules );
+		segments::find_module_sections( saved_modules );
 		std::size_t arena_room = 0;
 		char        reason[ 128 ];
 		if( const char* const problem = prepare( slot, arena_room, reason, sizeof( reason ) ) ) {
@@ -760,7 +749,7 @@ namespace p2sr::savestates {
 				release( slot, false );
 
 		if( g_attached )
-			segments::find_module_sections( signatures( ).game_modules );
+			segments::find_module_sections( saved_modules );
 	}
 
 }

@@ -170,10 +170,8 @@ The engine's struct is **not** frozen: its own tasks change its fields. A null s
 means unavailable on that OS, so whatever needs it stays off and says why. Every signature has a
 `docs/re/` note. `game::detect( modules )`, `game::active( )` and `game::portal2( )` are as in
 p2boost. Only Portal 2 ships (decisions log, 2026-11-27); another game would be one more
-`profile_t` with values of its own. The engine's struct holds the client module
-path, the file names of the modules it looks up, tier0's mangled `ConColorMsg` export,
-p2boost's `dxvk_device` signature and the engine bridge's signatures, with values for both
-OSes in its `signatures_windows.cpp` and `signatures_linux.cpp`.
+`profile_t` with values of its own. The engine's struct holds the engine bridge's
+signatures, with values for both OSes in its `signatures_windows.cpp` and `signatures_linux.cpp`.
 
 ## `core/config.h`
 

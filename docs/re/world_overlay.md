@@ -48,8 +48,9 @@ to DrawViewModels, and that call is where the overlay is drawn.
   depth, and the captures of `tests/game/world_overlay.cfg` show zones behind walls dimmed and
   dashed while the parts in view stay whole.
 
-### view_models_call
+### `CViewRender::draw_view_models_call`
 
+- **Declared in:** `src/engine/interfaces/view.h`.
 - **Module:** `client.dll` (Windows), `client.so` (Linux)
 - **Function:** the call from RenderView to DrawViewModels: `DrawViewModels( view, draw )` is
   a `__thiscall` on the view renderer with the view setup and a bool (whether the view model
@@ -59,12 +60,12 @@ to DrawViewModels, and that call is where the overlay is drawn.
   run the overlay's projection and queue its draw first, then calls the original (#408).
 - **Signature (Windows):**
   `8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8`
-  with `xref_view_models_call = 31`: the `E8` of the call to DrawViewModels. Before it: the
+  with the `E8` of the call to DrawViewModels at 31. Before it: the
   virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
   the flags; after it, the call to post-processing.
 - **Signature (Linux):** `client.so` (#446):
   `8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8`
-  with `xref_view_models_call = 68`. One match, at `0xda6948`; the call is at `0xda698c` and its
+  with the call at 68. One match, at `0xda6948`; the call is at `0xda698c` and its
   target is `0xda2090`.
   - RenderView is `0xda6230`, slot 6 of `CViewRender`'s vtable (docs/re/fixes.md,
     `CViewRender::RenderView`). It opens the `CViewRender::RenderView` VProf scope and, further on,

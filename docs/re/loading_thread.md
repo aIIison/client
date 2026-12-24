@@ -57,7 +57,7 @@ present already covered.
 ## The device is not multithreaded
 
 - **Module:** `shaderapivk.dll` (Windows).
-- **Function:** device init (`0x10023260`, see `dxvk_device` in [renderer.md](renderer.md)) picks
+- **Function:** device init (`0x10023260`, see `d3d_device` in [renderer.md](renderer.md)) picks
   the behaviour flags and passes them to the create helper (`0x10023150`), which calls
   `IDirect3D9::CreateDevice` (slot 16) with them:
   `D3DCREATE_HARDWARE_VERTEXPROCESSING` (`0x40`), with `D3DCREATE_PUREDEVICE` (`0x10`) when the
@@ -70,7 +70,7 @@ present already covered.
   `UpdateTexture`, ...), is synchronised. Two threads calling into the game's device at the same
   time race inside DXVK.
 - **Signature:** n/a, no signature; the flags are read from the two functions above.
-- **How found:** from `dxvk_device` (renderer.md) to device init, decompiled; its `CreateDevice`
+- **How found:** from `d3d_device` (renderer.md) to device init, decompiled; its `CreateDevice`
   helper decompiled.
 - **Evidence:** REA `procedure_pseudo_code` of `0x10023260` `ev_0b6b52a40923` and of `0x10023150`
   `ev_96d26cb6ea6a`.

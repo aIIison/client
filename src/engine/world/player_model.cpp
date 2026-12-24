@@ -1,7 +1,5 @@
 #include "player_model.h"
 
-#include "address.h"
-#include "engine_signatures.h"
 #include "interfaces/engine.h"
 #include "materialsystem/material_system.h"
 
@@ -40,37 +38,19 @@ namespace p2sr {
 		constexpr const char* ghost_material{ "debug/debugtranslucentsinglecolor" };
 		constexpr const char* model_textures{ "Model textures" };
 
-		using draw_model_fn_t = int( P2SR_THISCALL* )( void* self, int flags, const void* instance );
-
-		// what our copy of the renderable vtable draws with. one player model is drawn at a time, on the game thread.
+		// what our copy of a renderable's table draws with. one player model is drawn at a time, on the game thread.
 		struct untextured_draw_t {
-			draw_model_fn_t     m_original{ };
 			sdk::IVModelRender* m_model_render{ };
 			sdk::IMaterial*     m_material{ };
 		};
 
 		untextured_draw_t untextured_draw;
 
-		// IClientRenderable::DrawModel in our copy: the game's own, with every material the model has replaced by ours.
-		int P2SR_THISCALL_HOOK DrawUntextured( void* self P2SR_EDX, int flags, const void* instance ) {
-			const untextured_draw_t& draw = untextured_draw;
-			draw.m_model_render->ForcedMaterialOverride( draw.m_material, 0 );
-			const int drawn = draw.m_original( self, flags, instance );
-			draw.m_model_render->ForcedMaterialOverride( nullptr, 0 );
-
-			return drawn;
-		}
-
-		// IClientRenderable::GetClientModelRenderable in our copy. without one the game draws the model alone through
-		// DrawModel, never in a batch of models (docs/re/ghost.md).
-		void* P2SR_THISCALL_HOOK NoModelRenderable( void* P2SR_EDX ) {
-			return nullptr;
-		}
-
-		// a direct call's target inside the module; null for anything else.
-		Address call_in( const Module& module, Address call ) {
-			const Address target = call.call_target( );
-			return module.contains( target ) ? target : Address{ };
+		// everything the model is posed with.
+		bool poses_found( ) {
+			return &sdk::C_BaseEntity::SetAbsOrigin && &sdk::C_BaseEntity::SetAbsAngles &&
+			       &sdk::C_BaseAnimating::LookupSequence && &sdk::C_BaseAnimating::SetSequence &&
+			       &sdk::C_BaseAnimating::SetCycle;
 		}
 	}
 
@@ -87,70 +67,24 @@ namespace p2sr {
 
 	// -- install --
 
-	bool PlayerModel::find_calls( const Module& client, Address pose_entity,
-	                              const game::engine_signatures_t& signatures ) {
-		// the functions the pose is set with: the targets of the calls in pose_entity.
-		const Address set_origin      = call_in( client, pose_entity.add( signatures.xref_pose_entity_set_origin ) );
-		const Address set_angles      = call_in( client, pose_entity.add( signatures.xref_pose_entity_set_angles ) );
-		const Address lookup_sequence = call_in( client,
-		                                         pose_entity.add( signatures.xref_pose_entity_lookup_sequence ) );
-		const Address set_sequence    = call_in( client, pose_entity.add( signatures.xref_pose_entity_set_sequence ) );
-		const Address set_cycle       = call_in( client, pose_entity.add( signatures.xref_pose_entity_set_cycle ) );
-
-		m_set_origin      = set_origin.as< set_vector_fn_t >( );
-		m_set_angles      = set_angles.as< set_vector_fn_t >( );
-		m_lookup_sequence = lookup_sequence.as< lookup_sequence_fn_t >( );
-		m_set_sequence    = set_sequence.as< set_sequence_fn_t >( );
-		m_set_cycle       = set_cycle.as< set_cycle_fn_t >( );
-
-		// every one of them, or the model can't be posed.
-		return m_set_origin && m_set_angles && m_lookup_sequence && m_set_sequence && m_set_cycle;
-	}
-
-	bool PlayerModel::find_renderable( const game::engine_signatures_t& signatures ) noexcept {
-		const std::size_t slots = signatures.renderable_slots;
-		if( !signatures.temp_model_renderable || !slots || !signatures.renderable_model_renderable_slot )
-			return false;
-
-		// the vtable, with what is in front of it, has to fit the copy, and both slots replaced have to be in it.
-		if( signatures.renderable_vtable_prefix + slots > max_renderable_words )
-			return false;
-
-		if( signatures.renderable_draw_model_slot >= slots || signatures.renderable_model_renderable_slot >= slots )
-			return false;
-
-		m_renderable            = signatures.temp_model_renderable;
-		m_renderable_slots      = slots;
-		m_renderable_prefix     = signatures.renderable_vtable_prefix;
-		m_draw_model_slot       = signatures.renderable_draw_model_slot;
-		m_model_renderable_slot = signatures.renderable_model_renderable_slot;
-		m_game_renderable       = nullptr;
-
-		return true;
-	}
-
-	bool PlayerModel::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-	                           const sources_t& sources, const char*& problem ) {
+	bool PlayerModel::install( const sources_t& sources, const char*& problem ) {
 		problem = nullptr;
 
 		if( installed( ) )
 			return false;
 
-		if( !sources.m_model_info || !signatures.model_info_get_model_index_slot || !signatures.temp_models ||
-		    !signatures.pose_entity ) {
-			problem = "ghost: the player model isn't known on this OS; the ghost is drawn as a plain figure";
+		if( !sources.m_model_info || !sources.m_model_render || !sources.m_material_system ) {
+			problem = "ghost: the engine's models or materials weren't found; the ghost is drawn as a plain figure";
 			return false;
 		}
 
-		// the game's temporary models, and the function that poses an entity, whose calls are the ones used here.
-		const Address temp_models = modules.m_client.find( signatures.temp_models );
-		const Address pose_entity = modules.m_client.find( signatures.pose_entity );
-		if( !temp_models || !pose_entity ) {
+		sdk::CTempEnts** const temp_models = &sdk::tempents;
+		if( !temp_models ) {
 			problem = "ghost: the game's temporary models weren't found; the ghost is drawn as a plain figure";
 			return false;
 		}
 
-		if( !find_calls( modules.m_client, pose_entity, signatures ) ) {
+		if( !poses_found( ) ) {
 			problem = "ghost: the game's animation calls weren't found; the ghost is drawn as a plain figure";
 			return false;
 		}
@@ -161,13 +95,6 @@ namespace p2sr {
 		}
 
 		// drawn untextured, or not at all.
-		if( !sources.m_model_render || !sources.m_material_system || !find_renderable( signatures ) ) {
-			problem = "ghost: drawing the player model untextured isn't known on this OS; the ghost is drawn as a "
-			          "plain figure";
-
-			return false;
-		}
-
 		sdk::IMaterial* material = sources.m_material_system->FindMaterial( ghost_material, model_textures, false,
 		                                                                    nullptr );
 		if( !material ) {
@@ -177,11 +104,11 @@ namespace p2sr {
 
 		material->IncrementReferenceCount( );
 		m_material      = material;
-		untextured_draw = { nullptr, sources.m_model_render, material };
+		untextured_draw = { sources.m_model_render, material };
 
 		// setting this last makes it installed.
 		m_model_info  = sources.m_model_info;
-		m_temp_models = temp_models.operand< sdk::CTempEnts** >( signatures.xref_temp_models_global );
+		m_temp_models = temp_models;
 
 		return true;
 	}
@@ -190,6 +117,10 @@ namespace p2sr {
 		hide( );
 		m_temp_models = nullptr;
 
+		m_DrawModel.remove( );
+		m_GetClientModelRenderable.remove( );
+		m_game_table = nullptr;
+
 		if( m_material )
 			m_material->DecrementReferenceCount( );
 
@@ -197,44 +128,61 @@ namespace p2sr {
 		untextured_draw = { };
 	}
 
-	// -- the renderable vtable --
+	// -- drawing it untextured --
 
-	void**& PlayerModel::renderable_vtable( ) const noexcept {
-		return *reinterpret_cast< void*** >( reinterpret_cast< std::uint8_t* >( m_entity ) + m_renderable );
+	int PlayerModel::DrawModel( sdk::IClientRenderable* renderable, int flags, const void* instance ) {
+		const untextured_draw_t& draw = untextured_draw;
+
+		draw.m_model_render->ForcedMaterialOverride( draw.m_material, 0 );
+		const int drawn = m_DrawModel.original( renderable, flags, instance );
+		draw.m_model_render->ForcedMaterialOverride( nullptr, 0 );
+
+		return drawn;
+	}
+
+	void* PlayerModel::GetClientModelRenderable( sdk::IClientRenderable* ) {
+		return nullptr;
+	}
+
+	void**& PlayerModel::renderable_table( ) const noexcept {
+		return *reinterpret_cast< void*** >( &m_entity->renderable( ) );
+	}
+
+	// every temporary model shares the game's table, so one copy does for all we make. the entity has it from here on.
+	bool PlayerModel::copy_table( ) {
+		void**& table = renderable_table( );
+		m_game_table  = table;
+
+		std::copy_n( table - type_words, renderable_words, m_table_copy );
+		table = m_table_copy + type_words;
+
+		const sdk::IClientRenderable& renderable = m_entity->renderable( );
+		const Module                  client     = sdk::client( );
+
+		return m_DrawModel.install_in_object< &DrawModel >( &renderable.DrawModel, client ) &&
+		       m_GetClientModelRenderable.install_in_object< &GetClientModelRenderable >(
+		           &renderable.GetClientModelRenderable, client );
 	}
 
 	bool PlayerModel::make_untextured( ) {
-		void**& vtable = renderable_vtable( );
-
-		// every temporary model shares the game's vtable, so it is copied once, with the type data in front of it. only
-		// DrawModel and GetClientModelRenderable change.
-		if( !m_game_renderable ) {
-			void** const words = vtable - m_renderable_prefix;
-
-			for( std::size_t word = 0; word < m_renderable_prefix + m_renderable_slots; ++word )
-				m_renderable_copy[ word ] = words[ word ];
-
-			m_game_renderable          = vtable;
-			untextured_draw.m_original = reinterpret_cast< draw_model_fn_t >( vtable[ m_draw_model_slot ] );
-
-			void** const copy               = m_renderable_copy + m_renderable_prefix;
-			copy[ m_draw_model_slot ]       = reinterpret_cast< void* >( &DrawUntextured );
-			copy[ m_model_renderable_slot ] = reinterpret_cast< void* >( &NoModelRenderable );
-		}
-
-		// another vtable than the one copied is left alone.
-		if( vtable != m_game_renderable )
+		if( !m_game_table && !copy_table( ) )
 			return false;
 
-		vtable = m_renderable_copy + m_renderable_prefix;
+		// another table than the one copied is left alone.
+		void**&      table = renderable_table( );
+		void** const ours  = m_table_copy + type_words;
+		if( table != m_game_table && table != ours )
+			return false;
+
+		table = ours;
 		return true;
 	}
 
 	// done before the game frees the model or the client goes.
 	void PlayerModel::make_textured( ) {
-		void**& vtable = renderable_vtable( );
-		if( vtable == m_renderable_copy + m_renderable_prefix )
-			vtable = m_game_renderable;
+		void**& table = renderable_table( );
+		if( table == m_table_copy + type_words )
+			table = m_game_table;
 	}
 
 	// -- showing it --
@@ -277,9 +225,9 @@ namespace p2sr {
 			const auto& names = animation_names[ animation ];
 			int&        found = m_sequences[ animation ];
 
-			found = m_lookup_sequence( m_entity, names[ 0 ] );
+			found = sdk::C_BaseAnimating::LookupSequence( m_entity, names[ 0 ] );
 			if( found < 0 && names[ 1 ] )
-				found = m_lookup_sequence( m_entity, names[ 1 ] );
+				found = sdk::C_BaseAnimating::LookupSequence( m_entity, names[ 1 ] );
 
 			// a model without it stands.
 			if( found < 0 )
@@ -346,10 +294,10 @@ namespace p2sr {
 		}
 
 		// where it stands and what it does.
-		m_set_origin( m_entity, pose.m_position );
-		m_set_angles( m_entity, angles );
-		m_set_sequence( m_entity, m_sequences[ static_cast< std::size_t >( pose.m_animation ) ] );
-		m_set_cycle( m_entity, pose.m_cycle );
+		sdk::C_BaseEntity::SetAbsOrigin( m_entity, pose.m_position );
+		sdk::C_BaseEntity::SetAbsAngles( m_entity, angles );
+		sdk::C_BaseAnimating::SetSequence( m_entity, m_sequences[ static_cast< std::size_t >( pose.m_animation ) ] );
+		sdk::C_BaseAnimating::SetCycle( m_entity, pose.m_cycle );
 
 		auto& parameters               = m_entity->m_flPoseParameter( );
 		parameters[ move_x_parameter ] = pose.m_move_x * 0.5f + 0.5f;

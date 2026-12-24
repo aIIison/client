@@ -1,23 +1,14 @@
 #include "model_reload.h"
 
 #include "console_commands.h"
-#include "engine_signatures.h"
-#include "interfaces/cvar.h"
 
 namespace p2sr {
 
-	bool ModelReload::supported( const game::engine_signatures_t& signatures ) noexcept {
-		return signatures.model_reload_command != nullptr;
-	}
-
-	bool ModelReload::install( sdk::ICvar* cvar, const game::engine_signatures_t& signatures ) {
+	bool ModelReload::install( sdk::ICvar* cvar ) {
 		if( installed( ) )
 			return true;
 
-		if( !cvar || !supported( signatures ) )
-			return false;
-
-		auto* command = static_cast< ConCommand* >( cvar->FindCommandBase( signatures.model_reload_command ) );
+		auto* command = cvar ? static_cast< ConCommand* >( cvar->FindCommandBase( "r_flushlod" ) ) : nullptr;
 		if( !command )
 			return false;
 

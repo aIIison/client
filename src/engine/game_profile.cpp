@@ -1,6 +1,7 @@
 #include "game_profile.h"
 
 #include "engine_signatures.h"
+#include "linux_build.h"
 #include "portal2_context.h"
 #include "text.h"
 
@@ -8,6 +9,10 @@
 
 namespace p2sr::game {
 	namespace {
+
+		// the client module's path in the game's folder, with '/' on both OSes.
+		constexpr const char* portal2_client{ os::linux_build ? "portal2/bin/linux32/client.so"
+		                                                      : "portal2/bin/client.dll" };
 
 		const profile_t* g_active{ };
 
@@ -30,7 +35,7 @@ namespace p2sr::game {
 		}
 
 		bool path_ends_with( const std::string& path, const char* suffix ) {
-			return suffix && suffix[ 0 ] && ends_with( path, normalised( suffix ).c_str( ) );
+			return ends_with( path, normalised( suffix ).c_str( ) );
 		}
 
 	}
@@ -49,7 +54,7 @@ namespace p2sr::game {
 		// the client module sits in each game's own bin folder, so its path says which game runs. another game would
 		// add its own profile_t and one check below.
 		const std::string client_path = normalised( modules.m_client.path( ) );
-		if( path_ends_with( client_path, portal2( ).engine->client_path ) )
+		if( path_ends_with( client_path, portal2_client ) )
 			g_active = &portal2( );
 
 		return g_active;

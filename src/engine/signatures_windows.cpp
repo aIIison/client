@@ -10,50 +10,7 @@ namespace p2sr::game {
 
 			// clang-format off: a byte pattern stays one line.
 
-			signatures.engine_module           = "engine.dll";
-			signatures.input_system_module     = "inputsystem.dll";
-			signatures.client_module           = "client.dll";
-			signatures.material_system_module  = "materialsystem.dll";
-			signatures.vgui_module             = "vgui2.dll";
-			signatures.shader_api_module       = "shaderapivk.dll";
-			signatures.dxvk_d3d9_module        = "dxvk_d3d9.dll";
-			signatures.vulkan_module           = "vulkan-1.dll";
-			signatures.vstdlib_module          = "vstdlib.dll";
-			signatures.tier0_module            = "tier0.dll";
-			signatures.file_system_module      = "filesystem_stdio.dll";
-			signatures.steam_api_module        = "steam_api.dll";
-			signatures.con_color_msg_export    = "?ConColorMsg@@YAXABVColor@@PBDZZ";
-			signatures.client_path             = "portal2/bin/client.dll";
-			signatures.dxvk_device             = "53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08";
-			signatures.xref_dxvk_device_global = 17;
-
 			// the engine bridge; every value has a note in docs/re/engine_events.md.
-			signatures.server_module = "server.dll";
-
-			signatures.client_state_disconnect                    = "55 8B EC 53 8B 5D 08 56 53 8B F1 E8 ? ? ? ? 80 7E 14 00 0F 85 ? ? ? ? F6 05 ? ? ? ? 01 75 ? 83 0D ? ? ? ? 01 68 ? ? ? ? B9 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 01 8B 50 04 6A 00 FF D2 8B 0D ? ? ? ? 8B 01 8B 50 40 FF D2 8B 0D ? ? ? ? 8B 01 8B 50 1C FF D2";
-			signatures.xref_client_state_disconnect_demo_recorder = 87;
-			signatures.demo_recorder_get_recording_tick_slot      = 1;
-			signatures.demo_recorder_start_recording_slot         = 2;
-			signatures.demo_recorder_set_signon_state_slot        = 3;
-			signatures.demo_recorder_is_recording_slot            = 4;
-			signatures.demo_recorder_stop_recording_slot          = 7;
-			signatures.demo_recorder_record_custom_data_slot      = 14;
-
-			// the demo player: docs/re/demo_playback.md, "Starting a demo aligned".
-			signatures.xref_client_state_disconnect_demo_player = 74;
-			signatures.demo_player_is_skipping_slot             = 9;
-			signatures.demo_player_skip_to_tick_slot            = 14;
-			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D";
-			signatures.xref_demo_console_command                = 21;
-
-			// "A demo's own end": the slot's client state, in the loop that disconnects each split-screen slot
-			// at dem_stop.
-			signatures.demo_stop      = "56 68 F6 04 00 00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8";
-			signatures.xref_demo_stop = 19;
-
-			// the alias list: docs/re/console.md, "Aliases".
-			signatures.alias_command   = "55 8B EC 81 EC 04 04 00 00 53 8B 5D 08 56 57 8B 3B 83 FF 01 75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35";
-			signatures.xref_alias_list = 37;
 
 			// the config writer: docs/re/loads.md, "The config writer".
 			signatures.write_configuration          = "55 8B EC 81 EC 4C 01 00 00 56 8B 75 0C 85 F6 75 05 BE";
@@ -129,27 +86,7 @@ namespace p2sr::game {
 			signatures.player_process_usercmds_prologue = 6;
 
 			// a coop guest: docs/re/coop.md.
-			signatures.model_info_get_model_index_slot = 2;
-			signatures.model_info_get_model_name_slot  = 3;
-			signatures.scoreboard_message_type         = 60;
-
-			// the ghost's player model: docs/re/ghost.md, "The player model".
-			signatures.temp_models                        = "83 79 14 01 8B 0D ? ? ? ? F3 0F 59 CB F3 0F 59 D3 7E 6A";
-			signatures.xref_temp_models_global            = 6;
-			signatures.temp_models_spawn_slot             = 11;
-			signatures.temp_model_die                     = 0xdd0;
-			signatures.client_unknown_alpha_property_slot = 9;
-			signatures.pose_entity                        = "8B CE E8 ? ? ? ? 8B 07 8B 50 08 8B CF FF D2 50 8B CE E8 ? ? ? ? 8D 86 ? ? ? ? 50 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE E8 ? ? ? ? 83 F8 FF 75 02 33 C0 50 8B CE E8 ? ? ? ? 0F 57 C0 51 8B CE F3 0F 11 04 24 E8 ? ? ? ?";
-			signatures.xref_pose_entity_set_origin        = 2;
-			signatures.xref_pose_entity_set_angles        = 19;
-			signatures.xref_pose_entity_lookup_sequence   = 45;
-			signatures.xref_pose_entity_set_sequence      = 60;
-			signatures.xref_pose_entity_set_cycle         = 76;
-			signatures.temp_model_renderable              = 4;
-			signatures.renderable_slots                   = 45;
-			signatures.renderable_vtable_prefix           = 1;
-			signatures.renderable_draw_model_slot         = 9;
-			signatures.renderable_model_renderable_slot   = 44;
+			signatures.scoreboard_message_type = 60;
 
 			signatures.player_last_command    = 0xe0c;
 			signatures.player_tick_base       = 0xed0;
@@ -175,89 +112,8 @@ namespace p2sr::game {
 			signatures.global_entity_set_counter = "55 8B EC 80 3D ? ? ? ? 00 75 1F 8B 45 08 85 C0 78 18 3B 05 ? ? ? ? 7D 10 8B 4D 0C 8B 15 ? ? ? ? 8D 04 40 89 4C 82 08 5D C3";
 
 			// the list of commands and variables: docs/re/console.md.
-			signatures.cvar_command_list = 0x30;
-
-			// the model reload, docs/re/modpacks.md "Models".
-			signatures.model_reload_command = "r_flushlod";
-
-			// the sound reload, docs/re/modpacks.md "Sounds".
-			signatures.sound_stop_all =
-			    "55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 85 C9 0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 68 ? ? ? ? 6A 01 C7 05 ? ? ? ? 40 00 "
-			    "00 00 FF 15 ? ? ? ? A1 ? ? ? ? 83 C4 08 89 85 78 FE FF FF 85 C0 74 17 03 C0 50 8D 8D 7C FE FF FF 68 ? ? ? ? 51 E8 ? ? ? ? 83 C4 0C 80 4D FC 1F 57 33 FF "
-			    "39 BD 78 FE FF FF 7E 63 53 56 0F BF B4 7D 7C FE FF FF 69 F6 4C 01 00 00 81 C6 ? ? ? ? 8B 4E 08";
-			signatures.xref_sound_stop_all_mutex         = 0x0a;
-			signatures.xref_sound_stop_all_active_count  = 0x49;
-			signatures.xref_sound_stop_all_active_list   = 0x64;
-			signatures.xref_sound_stop_all_channels      = 0x92;
-			signatures.sound_max_channels                = 128;
-			signatures.sound_purge                       = "55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2 C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8";
-			signatures.xref_sound_purge_sfx_table        = 0x1d;
-			signatures.sound_cache_init                  = "68 ? ? ? ? E8 ? ? ? ? 8B 0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83 C4 0C C1 EA 02 52 FF D0 C3";
-			signatures.xref_sound_cache_init_cache       = 0x0c;
-			signatures.sound_header_cache                = "8B 46 48 83 C4 10 85 C0 74 04 8B F0 EB 03 8B 76 44";
-			signatures.xref_sound_header_cache_master    = 0x10;
-			signatures.sound_wave_cache_flush            = "5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3";
-			signatures.xref_sound_wave_cache_flush_cache = 0x03;
-			signatures.sound_mutex_module                = "tier0.dll";
-			signatures.thread_mutex_lock_export          = "?Lock@CThreadMutex@@QAEXXZ";
-			signatures.thread_mutex_unlock_export        = "?Unlock@CThreadMutex@@QAEXXZ";
-			signatures.audio_source_cache_unload_slot    = 17;
-			signatures.audio_source_delete_slot          = 0;
-
-			// the menus' sounds while paused, docs/re/menu_sounds.md.
-			signatures.emit_ambient_sound           = "55 8B EC 83 EC 68 0F 57 C0 F3 0F 10 4D 18 0F 2E C8 9F F3 0F 11 45 FC F6 C4 44 7B 17 E8 ? ? ? ? F3 0F 10 45 18 F3 0F 5C 80 ? ? ? ? F3 0F 11 45 FC 8B 45 08 56 50 E8";
-			signatures.xref_emit_ambient_sound_find = 0x38;
-			signatures.sfx_flags                    = 0xc;
-			signatures.sfx_ui_sound                 = 0x2;
-
-			// dialogue_mute: MIX_PaintChannels' paint of one channel list, the mix groups' duck and layer
-			// trigger update and S_GetMixGroupIndex (docs/re/dialogue_mute.md).
-			signatures.sound_mix_channels             = "55 8B EC 83 EC 10 B8 44 AC 00 00 99 F7 7D 1C 8B 4D 0C 2B 0D ? ? ? ? 56 8B 75 10 1B 35 ? ? ? ? 99 52 50 56 51 E8";
-			signatures.sound_mix_channels_prologue    = 6;
-			signatures.sound_duck_update              = "55 8B EC A1 ? ? ? ? 81 EC 98 01 00 00 83 78 30 00 0F 85";
-			signatures.sound_duck_update_prologue     = 8;
-			signatures.sound_mixgroup_index           = "55 8B EC 56 8B 75 08 56 E8 ? ? ? ? 83 C4 04 83 F8 7F 76 ? 56 68";
-			signatures.xref_sound_mixgroup_index_find = 0x08;
-			signatures.channel_volumes                = 0x18;
-			signatures.channel_volume_count           = 24;
-			signatures.channel_mixgroups              = 0xbc;
-			signatures.channel_mixgroup_count         = 8;
-			signatures.channel_duck_volume            = 0xe0;
-
-			// the world overlay: docs/re/world_overlay.md. the screen-space effects, then the DrawViewModels
-			// call at 31, then the post-processing.
-			signatures.view_models_call      = "8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE E8 ? ? ? ? 8B CE E8 ? ? ? ? E8";
-			signatures.xref_view_models_call = 31;
 
 			// instant savestates, docs/re/savestates.md.
-			signatures.game_modules =
-			    " engine.dll client.dll server.dll matchmaking.dll vstdlib.dll materialsystem.dll shaderapivk.dll datacache.dll "
-			    "studiorender.dll stdshader_dx9.dll vphysics.dll vscript.dll vgui2.dll vguimatsurface.dll inputsystem.dll soundsystem.dll "
-			    "soundemittersystem.dll scenefilecache.dll filesystem_stdio.dll localize.dll mdllib.dll vaudio_miles.dll vaudio_speex.dll valve_avi.dll launcher.dll ";
-			signatures.mem_alloc_type                    = ".?AVCStdMemAlloc@@";
-			signatures.mem_alloc_alloc_debug_slot        = 0;
-			signatures.mem_alloc_alloc_slot              = 1;
-			signatures.mem_alloc_realloc_debug_slot      = 2;
-			signatures.mem_alloc_realloc_slot            = 3;
-			signatures.mem_alloc_free_debug_slot         = 4;
-			signatures.mem_alloc_free_slot               = 5;
-			signatures.mem_alloc_expand_debug_slot       = 6;
-			signatures.mem_alloc_expand_slot             = 7;
-			signatures.mem_alloc_get_size_slot           = 8;
-			signatures.mem_alloc_region_alloc_debug_slot = 37;
-			signatures.mem_alloc_region_alloc_slot       = 38;
-			signatures.key_values_system_export          = "KeyValuesSystem";
-			signatures.key_values_alloc_slot             = 1;
-			signatures.key_values_free_slot              = 2;
-			signatures.thread_pool_export                = "g_pThreadPool";
-			signatures.paint_pool_made                   = "83 3D ? ? ? ? 00 75 ? FF 15 ? ? ? ? 8A 4D F8 80 E1 F8 A3 ? ? ? ? 88 4D F8 F6 C1 02 74 ? B9 40 00 00 00 33 F6 8D BD ? ? ? ? F3 A5 BE 01 00 00 00 "
-			                                               "C7 85 ? ? ? ? 03 00 00 00 C7 85 ? ? ? ? 00 00 00 00 C7 85 ? ? ? ? 00 80 00 00 89 B5 ? ? ? ? 8B 10 8B 52 0C 68";
-			signatures.xref_paint_pool                   = 22;
-			signatures.xref_paint_pool_users             = 2;
-			signatures.engine_sound_stop_all_slot        = 9;
-			signatures.engine_type                       = ".?AVCEngine@@";
-			signatures.engine_frame_timing               = 0x10;
-			signatures.engine_frame_timing_size          = 0x1c;
 			signatures.input_state_check                 = "0F B6 93 9A 09 00 00 8B 8B 64 36 00 00 69 D2 60 16 00 00 8D 84 1A 9C 09 00 00";
 			signatures.input_state_buttons               = 0x99c;
 			signatures.input_state_stride                = 0x1660;
@@ -268,14 +124,6 @@ namespace p2sr::game {
 			signatures.key_state_stride                  = 8;
 			signatures.key_state_count                   = 674;
 			signatures.kbutton_size                      = 24;
-			signatures.audio_module                      = "vaudio_miles.dll";
-			signatures.audio_type                        = ".?AVCVAudio@@";
-			signatures.audio_create_decoder_slot         = 1;
-			signatures.audio_destroy_decoder_slot        = 2;
-			signatures.audio_decoder_popped_bytes        = 4;
-			signatures.bink_module                       = "binkw32.dll";
-			signatures.bink_open_export                  = "_BinkOpen@8";
-			signatures.bink_close_export                 = "_BinkClose@4";
 
 			// clang-format on
 
