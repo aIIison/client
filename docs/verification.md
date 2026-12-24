@@ -479,7 +479,7 @@ simulated it again, and game time ran ahead by the overshoot. That happens on ev
 reaches the cap, so the effect grows with how often the game hits `fps_max`. The fix keeps the
 carry for the deadline (each frame is due one interval after the previous one was due, and a frame
 more than 10% late restarts the schedule, so no catch-up frames) and passes the host frame the
-real time since the previous frame, as the stock engine does ([re/fixes.md](re/fixes.md#frame_host_call)).
+real time since the previous frame, as the stock engine does ([re/fixes.md](re/fixes.md#the-host-frames-call)).
 `tests/test_fixes.cpp` (`fixes_frame_limiter_game_time`) simulates 10 s at 300 fps and checks
 game time against real time within 1 ms.
 
@@ -625,7 +625,7 @@ time plus it (`tests/game/demo_pause_records.ps1`).
 
 None of the measurements above was taken on Linux. The frame limiter's host call has had a Linux signature since #594;
 its hidden run (software rendering, `fps_max 10`) kept game time within 0.01% of wall time with
-the row off and on (docs/re/fixes.md, `frame_host_call`). The other rows' Linux state is
+the row off and on (docs/re/fixes.md, "The host frame's call"). The other rows' Linux state is
 unchanged by this pass.
 
 No Linux run on a real GPU is planned (maintainer, 2026-12-03). The Linux rows share the

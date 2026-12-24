@@ -109,8 +109,9 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Status:** verified (static).
 - **Risks:** a layout change; the class name test then fails and nothing is skipped.
 
-### entity_list_on_remove, CBaseEntityList::m_EntPtrArray, sizeof( CEntInfo ), CEntInfo::m_SerialNumber
+### CGlobalEntityList::OnRemoveEntity, CBaseEntityList::m_EntPtrArray, sizeof( CEntInfo ), CEntInfo::m_SerialNumber
 
+- **Declared in:** `src/engine/interfaces/server.h`.
 - **Module:** `server.dll`, `server.so` (Linux)
 - **Function:** `CGlobalEntityList::OnRemoveEntity(entity, handle)`, thiscall, `ret 8`,
   `0x1013c1b0` (RVA `0x13c1b0`). It is slot 1 of `CGlobalEntityList`'s vtable (`0x105d35ec`),

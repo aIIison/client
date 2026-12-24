@@ -32,7 +32,7 @@ every slot and offset: the functions in slots 51, 108 and 453 of `CPortal_Player
 `0x10670b3c`; `0x1004eb90`, `0x101f9c90`, `0x1035e290`), 21, 81 and 121 of `CVEngineServer`
 (`0x10379814`), 10 and 50 of `CNetChan` (`0x1038da6c`) and 4 of `CPrediction` (`0x10780654`) are the
 same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662a0`, still
-`+0x208`). Only `client_state_acks` had to change, see there.
+`+0x208`). Only `GetBaseLocalClient`'s signature had to change, see there.
 
 ---
 
@@ -72,16 +72,17 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 
 ---
 
-### portal_player_constructor
+### CPortal_Player's vtable
 
+- **Declared in:** `src/source_sdk/server/portal_player.h`, `CPortal_Player::table`.
 - **Module:** `server.dll` (Windows), `server.so` (Linux).
 - **Function:** `CPortal_Player::CPortal_Player()` at `0x10367ab0`. It stores the vtable
   `0x10670b2c` (RTTI `.?AVCPortal_Player@@`, as in [input_hud.md](input_hud.md)) at `+0x1a`.
 - **Used by:** `coop_spawn.cpp` install: the vtable whose slots are hooked.
 - **Signature (Windows):** `55 8B EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ? C7 86`,
-  `xref_portal_player_vtable = 0x1a`.
+  the vtable's address at `0x1a`.
 - **Signature (Linux):** `8B 45 08 83 EC 0C C7 00 ? ? ? ? 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? ? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94`,
-  `xref_portal_player_vtable = 8`. The constructor is `0x9a7e90`. GCC inlines the base
+  the vtable's address at 8. The constructor is `0x9a7e90`. GCC inlines the base
   constructors, so the vtable `0xde3b10` (`_ZTV14CPortal_Player + 8`) is stored at `0x9a7fc0`, in
   the middle. The match starts 6 bytes before that store and runs through the next three base
   vtable stores.
@@ -95,8 +96,9 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Confidence:** observed. **Status:** verified (static and the game test below).
 - **Risks:** an update moves it. The fix then fails closed and coop plays as stock.
 
-### player_physics_simulate_slot, player_run_command_slot, base_entity_think_slot
+### PhysicsSimulate, PlayerRunCommand, Think
 
+- **Declared in:** `src/source_sdk/server/portal_player.h` (the first two), `src/engine/interfaces/server.h`.
 - **Module:** `server.dll`. Slots of the `CPortal_Player` vtable.
 - **Values (Windows):** 108 `CBasePlayer::PhysicsSimulate` (`0x101f97f0`, VPROF name
   "CBasePlayer::PhysicsSimulate"); 453 `CPortal_Player::PlayerRunCommand` (`0x1035e020`,
@@ -177,8 +179,9 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Confidence:** observed. **Status:** verified (static).
 - **Risks:** a wrong force-wait offset would only mean no hold. The hold is also capped at 10 s.
 
-### client_state_acks
+### GetBaseLocalClient, and the acknowledged commands
 
+- **Declared in:** `src/engine/interfaces/engine.h`: `sdk::GetBaseLocalClient`, `sdk::CClientState`.
 - **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its second
   `GetBaseLocalClient` call (`0x100928e7`).
 - **Signature (Windows):** `E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B ? ? ? ? ? 8B ? 57 E8`.
@@ -191,7 +194,7 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
   (`8B 0D ...; 8B 19`). The signature had those two register bytes fixed, so it matched nothing and
   the fix stayed off. They are open now; the opcodes around them, the `push edi` and the call after
   them still have to match, and install still compares the three operands with
-  `engine_signatures_t`. The operands are unchanged: `0x4a0c`, `0x4a04` and `0xc4`.
+  `sdk::CClientState`'s offsets. The operands are unchanged: `0x4a0c`, `0x4a04` and `0xc4`.
   `GetBaseLocalClient` is `0x1009e9b0`, the same three instructions. REA evidence:
   `research/rea/coop_spawn-1634-engine.evidence.json`, containing procedure `ev_5f976518396d…`,
   assembly `ev_5199b100a5e1…`, `GetBaseLocalClient` `ev_7c08bbc7fbff…`.
@@ -210,13 +213,14 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Matches:** 1 on each OS.
 - **Confidence:** observed. **Status:** verified (static).
 
-### prediction_packet_slot
+### IPrediction::PreEntityPacketReceived
 
+- **Declared in:** `src/source_sdk/client/prediction.h`.
 - **Module:** `client.dll`. `CPrediction` (`VClientPrediction001`), vtable `0x10781634`.
-- **Value:** 4 `PreEntityPacketReceived(int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed)`
+- **Slot:** 4 `PreEntityPacketReceived(int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed)`
   `0x10196cb0`, `ret 0xc`.
 - **Evidence (client bundle):** slot `ev_0fde9225…`, assembly `ev_5ad34d24…`.
-- **Value (Linux):** 5, one past Windows (GCC's two destructor slots). In `_ZTV11CPrediction`,
+- **Slot (Linux):** 5, one past Windows (GCC's two destructor slots). In `_ZTV11CPrediction`,
   slot 5 is `0xd604c0` (VPROF "CPrediction::PreEntityPacketReceived"), cdecl with `this` and the
   three ints.
 - **Confidence:** observed. **Status:** verified (static).

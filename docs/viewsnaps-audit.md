@@ -333,7 +333,7 @@ divider to 1/1. It is called:
 
 **Minor.**
 
-| | SAR (`Client.cpp:681-696`, `:1132-1135`; offset `ApplyMouse_Mid 0x3E1`) | Ours (`src/fixes/visuals/angle_decay.cpp`; `signatures_windows.cpp`) |
+| | SAR (`Client.cpp:681-696`, `:1132-1135`; offset `ApplyMouse_Mid 0x3E1`) | Ours (`src/fixes/visuals/angle_decay.cpp` and `.h`) |
 |---|---|---|
 | Site | `ApplyMouse + 0x3E1` = `0x103894E1`, `E8 rel32` → `_CIacos` (`0x106b6680`), Windows only | Same address: signature at `0x103894d9`, +8, Windows only |
 | Bytes written | MinHook `E9 rel32` (5 bytes) → mid-hook: `fstp [input]; result = acosf(input); fld [result]; jmp site+5` | `E8 rel32` → own thunk `83 EC 04  D9 1C 24  E8 <precise_acos>  83 C4 04  C3` |

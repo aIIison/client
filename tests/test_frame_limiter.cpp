@@ -62,7 +62,7 @@ namespace p2sr::tests {
 			return limiter_run_t{ last_frame, simulated, frames };
 		}
 
-		// CEngine::Frame's accumulator and fps_max check (docs/re/fixes.md, frame_host_call). with the leftover
+		// CEngine::Frame's accumulator and fps_max check (docs/re/fixes.md, "The host frame's call"). with the leftover
 		// carried, frames keep fps_max's schedule; with it taken back out at the host call, the host simulates exactly
 		// the real time.
 		bool test_frame_limiter_game_time( ) {

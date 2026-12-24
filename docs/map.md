@@ -80,7 +80,7 @@ src/
   leaderboard/         downloading and caching the online boards
   mods/                loading mods and giving them the public API
   source_sdk/          Valve's own classes: their slots, fields and signatures for both systems, a folder per game
-                       module (a trial with three features; the rest is still in engine/interfaces/)
+                       module (what the fixes use; the rest is still in engine/interfaces/, #1795)
   os/                  the only place with Windows or Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
@@ -292,9 +292,9 @@ Example: `xinput_throttle`, which stops the game from looking for missing contro
 1. The class, in the folder of its kind: `src/fixes/fps/xinput_throttle.h` and
    `src/fixes/fps/xinput_throttle.cpp`. `install( )` finds the place in the game and hooks it, and
    returns false without changing anything if it isn't there.
-2. The place in the game: a field in `src/fixes/fixes_signatures.h`, its value in
-   `src/fixes/signatures_windows.cpp` and `src/fixes/signatures_linux.cpp`, and a note on how it was
-   found, here in `docs/re/fixes.md`.
+2. The place in the game: `XInputGetState` in `src/source_sdk/inputsystem/input_system.h`, with the
+   signature for each system ([style.md](style.md), "The game's functions in one place"), and a note on
+   how it was found, here in `docs/re/fixes.md`.
 3. The row: append it to `src/core/feature_table.h`, with a label in
    `src/features/settings/feature_settings.cpp` if players may switch it.
 4. The owner: a member in `src/fixes/fixes.h`, then `install_fixes( )` and `remove_hooks( )` in
