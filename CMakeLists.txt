@@ -213,6 +213,7 @@ add_executable(p2sr_tests
   tests/test_os.cpp
   tests/test_memory.cpp
   tests/test_engine.cpp
+  tests/test_mixer_mute.cpp
   tests/test_bridge.cpp
   tests/test_coop_bridge.cpp
   tests/test_game_config.cpp

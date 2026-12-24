@@ -134,7 +134,7 @@ namespace p2sr {
 	void EngineBridge::connect_variables( ) {
 		m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
 		m_cheats          = m_commands.find_variable( "sv_cheats" );
-		m_timescale       = m_commands.find_variable( "host_timescale" );
+		m_rush.connect( m_commands.find_variable( "host_timescale" ), m_cheats );
 
 		m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
 		if( !m_player_avoidance )
@@ -213,6 +213,14 @@ namespace p2sr {
 
 		if( problem )
 			add_problem( problem );
+
+		// what the client rushes is silent, a demo's skip too.
+		if( !m_rush.install( m_modules.m_engine, *m_signatures ) )
+			add_problem( "engine bridge: the game's sound mixer isn't known on this build; what the client rushes is "
+			             "heard: the wait for a run's start, the way to a takeover's point and a demo's skips" );
+
+		m_demo_player.set_skip_listener(
+		    []( void* rush ) { static_cast< Rush* >( rush )->set( rush_t::demo_skip, true ); }, &m_rush );
 
 		if( !m_aliases.install( m_modules, *m_signatures, problem ) && problem )
 			add_problem( problem );
@@ -643,7 +651,7 @@ namespace p2sr {
 		m_process_usercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_coop_start.remove( );
-		hurry( false );
+		m_rush.remove( );
 		m_portal_placement.remove( );
 		m_accept_input.remove( );
 		m_game_frame.remove( );

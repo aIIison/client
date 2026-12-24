@@ -54,8 +54,8 @@ namespace p2sr::takeover {
 		bool ( *m_run_start_waits )( void* context );
 		void ( *m_set_run_start )( void* context, std::int32_t tick );
 
-		// an engine console variable as a number; false when it isn't there.
-		bool ( *m_cvar )( void* context, const char* name, float& value );
+		// the game goes ten times as fast, without its sound, until the hurry ends (rush_t::takeover).
+		void ( *m_rush )( void* context, bool rushes );
 
 		// what a hurry needs: sv_cheats on, which leaving Practice puts back, and a HUD that shows the cover.
 		bool ( *m_cheats_on )( void* context );
@@ -289,9 +289,8 @@ namespace p2sr::takeover {
 		bool         m_alive{ };   // the robots it plays were alive in this run
 		char         m_point_name[ max_store_split_name ]{ };
 
-		float m_timescale{ 1.0f };  // the game's speed before the hurry
-		bool  m_fast{ };            // and it was changed
-		bool  m_covered{ };
+		bool m_fast{ };  // the game is rushed
+		bool m_covered{ };
 
 		// the savestate at the lead-in, the point and lead-in it is for, and the run's clocks in it.
 		savestate_t                    m_savestate{ savestate_t::none };

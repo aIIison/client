@@ -9,6 +9,7 @@ namespace p2sr::tests {
 		    os_tests,
 		    memory_tests,
 		    engine_tests,
+		    mixer_mute_tests,
 		    bridge_tests,
 		    coop_bridge_tests,
 		    game_config_tests,

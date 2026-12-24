@@ -555,7 +555,7 @@ namespace p2sr::run_mode {
 		const bool cheats_on = m_cheats && m_cheats->GetInt( ) != 0;
 		const bool cheats    = cheats_on && !( m_cheats_allowed && m_cheats_allowed( m_cheats_context ) );
 
-		// the wait for a run's start isn't part of it (EngineBridge::hurry).
+		// the wait for a run's start isn't part of it (rush_t::run_start).
 		const bool timescale_on = m_timescale && m_timescale->GetFloat( ) != 1.0f;
 		const bool timescale    = timescale_on && !( m_sources.m_engine && m_sources.m_engine->run_start_waits( ) );
 

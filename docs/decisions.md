@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · The game is silent while the client rushes it
+**Decision:** what the client itself runs faster has no sound: an instant restart's wait for the level's start, a
+takeover on the way to its point and a demo's skips. A speed the player picked keeps its sound. It has no Settings row.
+**Means:** issue 1782: `engine/bridge/rush` knows why the game is rushed, `engine/assets/mixer_mute` (was
+`mixgroup_mute`) silences it beside `dialogue_mute`. The client's menu sounds are still heard.
+
 ### 2026-12-24 · maintainer · The performance overlay shows rates above 999
 **Decision:** FPS, 1% low and min / max show the measured rate, however high. They no longer stop at 999 (#1206).
 **Means:** only the numbers shown: the frame cap the client offers and the rules for runs stay at 30 to 999.

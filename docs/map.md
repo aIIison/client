@@ -33,7 +33,7 @@ src/
   engine/              the game's interfaces, signatures and console; most of the code below uses it
     bridge/            reads the running game and turns it into events and the snapshot, coop included
     world/             drawing in the game's world, and what is read to draw it
-    assets/            mounting files into the game and making it load models and sounds again
+    assets/            mounting files into the game, making it load models and sounds again, and muting its mixer
     interfaces/        the game's own classes, described so C++ can call them
     savestates/        instant savestates
   platform/            the graphics side: the hook on each picture shown, display settings, raw mouse, Vulkan layer

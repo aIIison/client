@@ -2275,7 +2275,7 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
   1 s ahead (`0x45eb50`), then clears every player's level statistics (`0xa07a90`).
 - **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00`, one
   match. `coop_start_prologue = 7`: the four pushes and `sub esp, 0x1c`.
-- **The wait** goes by at ten times the speed until 30 ticks before the start: `EngineBridge::hurry` writes
+- **The wait** goes by at ten times the speed until 30 ticks before the start: `Rush` writes
   `host_timescale`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op. In game 192 ticks
   took 1.0 s instead of 3.2.
 - **Confidence:** observed. **Status:** in game on both systems: Catapult Catch's run starts at server tick

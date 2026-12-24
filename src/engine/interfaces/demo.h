@@ -45,6 +45,10 @@ namespace p2sr::sdk {
 		bool IsSkipping( ) {
 			return call_virtual< bool >( this, game::portal2_engine_signatures( ).demo_player_is_skipping_slot );
 		}
+
+		void** SkipToTickSlot( ) noexcept {
+			return method_slot( game::portal2_engine_signatures( ).demo_player_skip_to_tick_slot );
+		}
 	};
 
 }

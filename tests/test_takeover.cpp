@@ -78,6 +78,7 @@ namespace p2sr::tests {
 			takeover::robots_t m_robots{ };
 			std::string        m_other_demo;
 			bool               m_waits{ };
+			bool               m_rushes{ };
 
 			std::int32_t m_hurried_ticks{ 2 };  // the ticks of a frame at ten times the speed
 
@@ -167,11 +168,6 @@ namespace p2sr::tests {
 				return state;
 			}
 
-			static bool cvar( void*, const char*, float& value ) {
-				value = 0.5f;
-				return true;
-			}
-
 			static demo_state_t run_demo( void* context, const char*, const takeover::robots_t&,
 			                              recorded_partner::run_files_t& files ) {
 				files.m_path  = of( context ).m_demo;
@@ -254,7 +250,7 @@ namespace p2sr::tests {
 				sources.m_timer_ticks     = []( void* ) { return -1; };
 				sources.m_run_start_waits = []( void* context ) { return of( context ).m_waits; };
 				sources.m_set_run_start = []( void* context, std::int32_t tick ) { of( context ).m_run_start = tick; };
-				sources.m_cvar          = &cvar;
+				sources.m_rush          = []( void* context, bool rushes ) { of( context ).m_rushes = rushes; };
 				sources.m_cheats_on     = &cheats_on;
 				sources.m_can_cover     = &can_cover;
 
@@ -299,7 +295,7 @@ namespace p2sr::tests {
 						make_savestate( );
 				}
 
-				m_state.m_tick += ran( "host_timescale 10" ) ? m_hurried_ticks : 2;
+				m_state.m_tick += m_rushes && !m_waits ? m_hurried_ticks : 2;
 				m_events.dispatch( frame_event_t{ 0, 2.0f / ticks_per_second, &m_state } );
 			}
 
@@ -415,17 +411,17 @@ namespace p2sr::tests {
 			// it hurries, covered.
 			game.start_level( chamber );
 
-			if( !game.m_driven || !game.m_shown.m_covered || game.m_shown.m_line || !game.ran( "host_timescale 10" ) ||
+			if( !game.m_driven || !game.m_shown.m_covered || game.m_shown.m_line || !game.m_rushes ||
 			    !game.m_takeover.plays( ) )
 				return false;
 
-			// then the lead-in, at the speed from before.
+			// then the lead-in, at the game's own speed.
 			while( game.m_driven && game.m_shown.m_covered )
 				game.frame( );
 
 			const std::int32_t left = game.m_shown.m_ticks;
 
-			if( !game.ran( "host_timescale 0.5" ) || !game.m_shown.m_line || left < 60 || left > 63 ||
+			if( game.m_rushes || !game.m_shown.m_line || left < 60 || left > 63 ||
 			    std::strcmp( game.m_shown.m_name, "Exit" ) != 0 )
 				return false;
 
@@ -529,7 +525,7 @@ namespace p2sr::tests {
 				return false;
 
 			return !game.m_takeover.on( ) && !game.m_driven && !game.m_shown.m_covered && !game.m_compares &&
-			       game.ran( "host_timescale 0.5" );
+			       !game.m_rushes;
 		}
 
 		bool test_ends( ) {
@@ -598,14 +594,14 @@ namespace p2sr::tests {
 
 			game.start_level( chamber );
 
-			if( !game.m_driven || !game.m_shown.m_line || !game.m_commands.empty( ) )
+			if( !game.m_driven || !game.m_shown.m_line || game.m_rushes )
 				return false;
 
 			game.m_hud    = true;
 			game.m_cheats = false;
 			game.start_level( chamber );
 
-			if( !game.m_shown.m_line || !game.m_commands.empty( ) )
+			if( !game.m_shown.m_line || game.m_rushes )
 				return false;
 
 			game.m_cheats = true;
@@ -617,8 +613,7 @@ namespace p2sr::tests {
 			game.m_hud = false;
 			game.frame( );
 
-			return game.m_shown.m_line && !game.m_shown.m_covered && game.ran( "host_timescale 0.5" ) &&
-			       game.play_to_handover( );
+			return game.m_shown.m_line && !game.m_shown.m_covered && !game.m_rushes && game.play_to_handover( );
 		}
 
 		// a chamber that can't restart ends it, and says so.
@@ -709,7 +704,7 @@ namespace p2sr::tests {
 				game.frame( );
 			}
 
-			return game.m_shown.m_line && game.ran( "host_timescale 0.5" );
+			return game.m_shown.m_line && !game.m_rushes;
 		}
 
 		// on a slow computer, whose hurried frame would run past the point, the player still gets the lead-in.
@@ -949,7 +944,7 @@ namespace p2sr::tests {
 			game.m_life = 2;
 			game.frame( );
 
-			if( !game.m_shown.m_covered || !game.m_commands.empty( ) )
+			if( !game.m_shown.m_covered || !game.m_rushes )
 				return false;
 
 			// the run starts, and our timer with it.
@@ -961,7 +956,7 @@ namespace p2sr::tests {
 			game.m_life = 0;
 			game.frame( );
 
-			if( !game.ran( "host_timescale 10" ) || !game.play_to_handover( ) || !near( game.m_player, 200.0f ) )
+			if( !game.m_rushes || !game.play_to_handover( ) || !near( game.m_player, 200.0f ) )
 				return false;
 
 			// a retry back to before the drop doesn't take them for dead either.

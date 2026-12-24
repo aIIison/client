@@ -223,8 +223,11 @@ namespace p2sr {
 		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
 
 		// the voice lines' mix groups, silenced where the engine mixes sound.
-		m_dialogue_mute.set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
-		require( m_dialogue_mute.install( m_modules.m_engine, game::portal2_engine_signatures( ) ),
+		MixerMute* const mute = m_host.m_mixer_mute;
+		if( mute )
+			mute->set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
+
+		require( mute && mute->installed( ),
 		         why( game::portal2_engine_signatures( ).sound_mix_channels,
 		              "dialogue_mute: the mixer's channel paint, its duck update or its mix group lookup wasn't found "
 		              "on this build; voice lines play as the game has them",
@@ -436,7 +439,7 @@ namespace p2sr {
 		m_angle_decay.remove( );
 
 		// the engine's and the server's, and the workshop's.
-		m_dialogue_mute.remove( );
+		set_dialogue_mute( false );
 		m_frametime_uncap.remove( );
 		m_ugc_download_guard.remove( );
 		m_heavy_entities.remove( );
