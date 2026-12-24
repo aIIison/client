@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <string_view>
 
 // the leaderboards behind the menus, the main menu, and what every menu asks of the game.
@@ -110,6 +111,9 @@ namespace p2sr {
 		sources.m_events  = &m_client->events( );
 		sources.m_actions = menu_actions( );
 
+		// the player's standing on the boards and speedrun.com.
+		sources.m_card = player_card_sources( );
+
 		// a friend's coop invite, kept by the coop lobby.
 		sources.m_invite_card = &m_client->coop( ).m_coop_lobby.invite_card( );
 
@@ -134,6 +138,35 @@ namespace p2sr {
 		actions.m_board_pending  = menus_callback< &MenusPart::world_record_pending >;
 
 		return actions;
+	}
+
+	menu::player_card_sources_t MenusPart::player_card_sources( ) const {
+		menu::player_card_sources_t sources{ };
+		sources.m_context   = m_client;
+		sources.m_user_data = m_client->user_data( ).c_str( );
+
+		// what the boards and Steam know of the player.
+		sources.m_standing         = boards_callback< &boards::Boards::standing >;
+		sources.m_standing_pending = boards_callback< &boards::Boards::standing_pending >;
+		sources.m_steam_id         = menus_callback< &MenusPart::player_steam_id >;
+		sources.m_avatar           = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::avatar >;
+
+		// its rows and its button.
+		sources.m_open_category = menus_callback< &MenusPart::open_fullgame_board >;
+		sources.m_open_setting  = menus_callback< &MenusPart::open_setting >;
+
+		return sources;
+	}
+
+	// the account "you" is on the boards, remembered from the last start.
+	std::uint64_t MenusPart::player_steam_id( ) const {
+		return std::strtoull( m_boards.profile( ), nullptr, 10 );
+	}
+
+	bool MenusPart::open_fullgame_board( const char* category ) {
+		return_to_browser( );
+
+		return m_fullgame_menu.open_board( category );
 	}
 
 	bool MenusPart::open_screen( const char* screen ) {

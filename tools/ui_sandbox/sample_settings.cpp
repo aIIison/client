@@ -222,6 +222,8 @@ namespace p2sr::sandbox {
 			          "Names or starts of names, with commas between.", "m_,sensitivity,fov" ),
 
 			    // leaderboards.
+			    text( "speedrun_name", "Leaderboards", "Your speedrun.com name",
+			          "Shows your fullgame times and places on the main menu.", "" ),
 			    toggle( "leaderboard_old_fallback", "client", "Leaderboards", "Use the old boards when offline",
 			            "For single player times and demos.", true ),
 			    number( "leaderboard_demo_cache_mb", "Leaderboards", "Demo cache size (MB)",

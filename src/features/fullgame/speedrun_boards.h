@@ -15,8 +15,9 @@
 
 namespace p2sr::speedrun {
 	enum class request_t : std::uint8_t {
-		board,  // a fullgame category's board
-		run,    // one run by id
+		board,           // a fullgame category's board
+		run,             // one run by id
+		personal_bests,  // a player's best run of each category
 	};
 
 	// how an answer came about. never an error dialog: the UI shows a quiet "offline" or "cached" note from
@@ -25,6 +26,7 @@ namespace p2sr::speedrun {
 		ok,            // fresh from speedrun.com, or from a cache still fresh
 		stale,         // speedrun.com couldn't be asked; this is the last cached answer
 		offline,       // it couldn't be asked and nothing is cached
+		not_found,     // it doesn't know the run or the player
 		bad_response,  // it answered something that isn't a board or a run
 		cancelled,     // the client was removed first
 	};
@@ -42,6 +44,8 @@ namespace p2sr::speedrun {
 		std::int64_t         m_fetched_at{ };  // unix seconds of the answer used; 0 for none
 		std::vector< run_t > m_runs;           // board: by place
 		run_t                m_run;            // run
+
+		std::vector< personal_best_t > m_bests;  // personal_bests
 	};
 
 	// reads speedrun.com's fullgame boards for the client's fullgame categories. one worker thread does every
@@ -83,9 +87,10 @@ namespace p2sr::speedrun {
 		}
 
 		// queue a request; invalid_request when not installed, for a category with no speedrun.com board
-		// (board_key) or for a bad run id. a board's top places, each depth cached on its own.
+		// (board_key), a bad run id or a bad name. a board's top places, each depth cached on its own.
 		request_id_t board( const char* client_category, std::int32_t top = board_top );
 		request_id_t run( const char* run_id );
+		request_id_t personal_bests( const char* user_name );
 
 		// the next finished request, oldest first. game thread; never waits: false when nothing is ready, or
 		// the worker happens to hold the queue.
@@ -117,6 +122,8 @@ namespace p2sr::speedrun {
 		// -- the worker --
 
 		void work( );
+
+		static std::string request_url( const job_t& job );
 
 		// answers a job from the cache while it is fresh, else from speedrun.com.
 		result_t process( const job_t& job );

@@ -1,0 +1,72 @@
+#include "rank_label.h"
+
+#include "rank_colour.h"
+
+#include <RmlUi/Core/Element.h>
+#include <RmlUi/Core/ElementInstancer.h>
+#include <RmlUi/Core/Factory.h>
+#include <RmlUi/Core/Property.h>
+#include <RmlUi/Core/StringUtilities.h>
+
+#include <cstdlib>
+
+namespace p2sr {
+	namespace {
+		const Rml::String rank_attribute{ "rank" };
+
+		// as every screen names the theme's files, from its own folder.
+		const Rml::String trophy{ "<img src=\"../../theme/icons/trophy.tga\"/>" };
+
+		// the place in "#12"; 0 for any other text.
+		int place_in( const Rml::String& text ) {
+			return !text.empty( ) && text[ 0 ] == '#' ? std::atoi( text.c_str( ) + 1 ) : 0;
+		}
+
+		class RankLabel final : public Rml::Element {
+		public:
+			explicit RankLabel( const Rml::String& tag ) : Rml::Element( tag ) {
+			}
+
+		protected:
+			void OnAttributeChange( const Rml::ElementAttributes& changed ) override {
+				Rml::Element::OnAttributeChange( changed );
+
+				if( changed.count( rank_attribute ) == 0 )
+					return;
+
+				const Rml::String text = GetAttribute< Rml::String >( rank_attribute, "" );
+				if( text != m_text )
+					show( text );
+			}
+
+		private:
+			void show( const Rml::String& text ) {
+				m_text = text;
+
+				const int place = place_in( text );
+				SetInnerRML( place == 1 ? trophy : Rml::StringUtilities::EncodeRml( text ) );
+
+				if( place <= 0 ) {
+					RemoveProperty( Rml::PropertyId::Color );
+					return;
+				}
+
+				// the text's colour, or the trophy's.
+				const rgba_t        colour = rank_colour( place );
+				const Rml::Property tint{ Rml::Colourb( colour.m_r, colour.m_g, colour.m_b ), Rml::Unit::COLOUR };
+				SetProperty( Rml::PropertyId::Color, tint );
+
+				if( place == 1 )
+					GetFirstChild( )->SetProperty( Rml::PropertyId::ImageColor, tint );
+			}
+
+			Rml::String m_text;
+		};
+	}
+
+	void register_rank_label_element( ) {
+		// never destroyed: the UI shuts down after this file's statics are gone.
+		static auto* const instancer = new Rml::ElementInstancerGeneric< RankLabel >;
+		Rml::Factory::RegisterElementInstancer( "rank-label", instancer );
+	}
+}

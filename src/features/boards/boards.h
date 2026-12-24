@@ -117,6 +117,11 @@ namespace p2sr::boards {
 		// are in. offline, the cached answers stand in.
 		bool lookup( const char* map, cm::board_entry_t& entry );
 
+		// the player's points and places (the main menu's player card); null while nothing is known. asks for them
+		// when they are too old, and revision( ) moves once the answer is in.
+		const leaderboard::standing_t* standing( );
+		bool                           standing_pending( ) const;  // its first answer is still out
+
 		// the player's board PBs of a chamber, newest first, for its PB history: their changelog on the map (asked for
 		// like lookup, once per Leaderboard::profile_ttl) and their current time. returns the record count.
 		std::size_t history( const char* map, cm::pb_record_t* records, std::size_t capacity );
@@ -323,6 +328,7 @@ namespace p2sr::boards {
 		void show_progress( Leaderboard& source );
 		void take( board_result_t& result );
 		void take_scores( board_result_t& result );
+		void take_standing( const board_result_t& result );
 		void take_changes( board_result_t& result );
 
 		// the import: started once per player, its answers routed
@@ -407,6 +413,12 @@ namespace p2sr::boards {
 		board_request_id_t m_scores_request{ invalid_board_request };
 		std::int64_t       m_scores_first_ask{ };
 		bool               m_scores_known{ };
+
+		// boards_standing.cpp: the player's points and places, the same way.
+		leaderboard::standing_t m_standing{ };
+		std::int64_t            m_standing_asked_at{ };
+		board_request_id_t      m_standing_request{ invalid_board_request };
+		bool                    m_standing_known{ };
 
 		// the one demo download: its request, the map and the run's title,
 		// what it last reported, and why the last one failed.

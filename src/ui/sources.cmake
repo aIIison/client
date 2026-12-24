@@ -37,6 +37,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/elements/fold_row.cpp
   src/ui/elements/number_slider.cpp
   src/ui/elements/label_tween.cpp
+  src/ui/elements/rank_label.cpp
+  src/ui/rank_colour.cpp
   src/ui/elements/fit_table.cpp
   src/ui/elements/page_turn.cpp
   src/ui/elements/row_window.cpp

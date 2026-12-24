@@ -54,6 +54,18 @@ namespace p2sr::display {
 			std::snprintf( buffer, size, "#%d", static_cast< int >( rank ) );
 	}
 
+	void format_points( float points, char* buffer, std::size_t size ) noexcept {
+		if( !buffer || size == 0 )
+			return;
+
+		const long whole = std::lround( points );
+
+		if( whole < 1000 )
+			std::snprintf( buffer, size, "%ld", whole );
+		else
+			std::snprintf( buffer, size, "%ld,%03ld", whole / 1000, whole % 1000 );
+	}
+
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept {
 		if( buffer && size > 0 )
 			std::snprintf( buffer, size, "%u / %u", static_cast< unsigned >( part ), static_cast< unsigned >( whole ) );

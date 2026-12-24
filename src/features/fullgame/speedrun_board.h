@@ -45,6 +45,13 @@ namespace p2sr::speedrun {
 		const char* m_value;
 	};
 
+	// a player's best run of one of the client's categories.
+	struct personal_best_t {
+		const board_key_t* m_board;
+		std::int32_t       m_place;
+		std::int64_t       m_time_ms;
+	};
+
 	// the board of a client category; null for one speedrun.com has no fullgame board for (chapters and courses
 	// are level boards).
 	const board_key_t* board_key( const char* client_category ) noexcept;
@@ -52,12 +59,20 @@ namespace p2sr::speedrun {
 	// whether text can be a speedrun.com id: 1 to 16 letters and digits.
 	bool valid_id( const char* text ) noexcept;
 
+	// whether text can be a player's name there: up to 32 letters, digits, '_', '-' and '.'.
+	bool valid_user_name( const char* text ) noexcept;
+
 	// the request URLs; empty for an unknown category or a bad id. top is the places asked for, from the first.
 	std::string board_url( const char* client_category, std::int32_t top = board_top );
 	std::string run_url( const char* run_id );
+	std::string personal_bests_url( const char* user_name );
 
 	// a board answer (/leaderboards/...?embed=players) and a run answer (/runs/<id>?embed=players). false when
 	// the body isn't one.
 	bool parse_board( const char* text, std::size_t size, std::vector< run_t >& runs );
 	bool parse_run( const char* text, std::size_t size, run_t& run );
+
+	// a player's personal bests (/users/<name>/personal-bests): the fastest in each of the client's categories, in the
+	// order of the client's list. runs of anything else are left out.
+	bool parse_personal_bests( const char* text, std::size_t size, std::vector< personal_best_t >& bests );
 }

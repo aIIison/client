@@ -12,7 +12,10 @@
 		confirm_quit asks for a second press. The first start's import
 		offer shows while offer_shown, offer('sar'), offer('livesplit')
 		and offer('close') answer it. recent(index) opens a row's
-		chamber, status(index) a status item's setting. Behind it the chamber
+		chamber, status(index) a status item's setting. The player card
+		(features/menus/player_card.h) stands beside Continue: the player's
+		points in their role's colour, their places, and speedrun.com's runs,
+		whose rows open their boards. Behind it all the chamber
 		pictures drift and crossfade, the Continue card's chamber first, its
 		name in the bottom right corner, labelled as the background (backdrop).
 	-->
@@ -49,11 +52,144 @@
 			flex-shrink: 0;
 		}
 
+		/* Continue and the player card: two cards of one height. */
+		.cards {
+			gap: 24dp;
+			align-items: stretch;
+			min-width: 0dp;
+		}
+
 		.summary {
 			flex: 0 1 620dp;
 			min-width: 0dp;
+			justify-content: space-between;
 			gap: 18dp;
 			padding: 24dp;
+		}
+
+		.player {
+			flex: 0 0 400dp;
+			box-sizing: border-box;
+			gap: 12dp;
+			padding: 24dp;
+		}
+
+		.player > * {
+			flex-shrink: 0;
+		}
+
+		.player-head {
+			gap: 14dp;
+			align-items: center;
+		}
+
+		.player-avatar {
+			width: 48dp;
+			height: 48dp;
+			flex-shrink: 0;
+			border-radius: 6dp;
+			background-color: #FFFFFF0D;
+		}
+
+		.player-avatar img {
+			width: 48dp;
+			height: 48dp;
+			border-radius: 6dp;
+		}
+
+		.player-name {
+			font-size: 20dp;
+			font-weight: 600;
+		}
+
+		/* the player's best number leads, as the PB does beside it. */
+		.standing {
+			gap: 6dp;
+			tab-index: none;
+		}
+
+		.standing:hover {
+			background-color: #FFFFFF0D;
+		}
+
+		.standing-lead {
+			align-items: flex-end;
+			margin-top: 4dp;
+		}
+
+		.standing-lead .stat {
+			flex: 0 0 auto;
+		}
+
+		.overall-points {
+			gap: 4dp;
+			text-align: right;
+		}
+
+		.overall-points .stat-value {
+			font-size: 24dp;
+			line-height: 40dp;
+		}
+
+		.player-row {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			height: 26dp;
+			white-space: nowrap;
+			font-size: 15dp;
+			color: #ECEDEF;
+		}
+
+		.player-row .row-name {
+			flex: 1 1 0dp;
+		}
+
+		.player-row .row-value {
+			flex: 0 0 104dp;
+			text-align: right;
+			font-family: "JetBrains Mono";
+			font-size: 14dp;
+			font-weight: 500;
+			color: #C9CDD3;
+		}
+
+		.player-row .row-rank {
+			flex: 0 0 56dp;
+			text-align: right;
+			font-family: "JetBrains Mono";
+			font-weight: 600;
+		}
+
+		/* a run's row opens its board. */
+		.player-row.link {
+			margin: 0dp -12dp;
+			padding: 0dp 12dp;
+			border-radius: 6dp;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.player-row.link:hover {
+			background-color: #FFFFFF0D;
+		}
+
+		.player-counts {
+			gap: 16dp;
+			white-space: nowrap;
+		}
+
+		.player-counts .stat-line {
+			gap: 8dp;
+			justify-content: flex-start;
+		}
+
+		/* the colour of first place, as <rank-label> has it. */
+		.player-counts .first-places {
+			color: #D980FF;
+		}
+
+		.player .button {
+			align-self: flex-start;
 		}
 
 		/* only the chamber takes Resume focus (the theme's .focus-area). The
@@ -144,6 +280,14 @@
 
 			.destinations {
 				width: 300dp;
+			}
+
+			.cards {
+				gap: 16dp;
+			}
+
+			.player {
+				flex-basis: 360dp;
 			}
 
 			.times,
@@ -256,6 +400,7 @@
 			<div class="menu-link" data-class-focused="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">Quit to desktop<span class="menu-tag ask swap" data-class-hidden="!confirm_quit">Press again</span></div>
 		</div>
 
+		<div class="row cards">
 		<div class="card summary">
 			<div class="column continue-card focus-area swap" data-class-focused="focus == 6" data-class-hidden="!has_continue" data-event-mouseover="focus(6)">
 				<div class="row spread continue-head">
@@ -302,6 +447,45 @@
 				<div class="stat-line"><span>New PBs</span><span class="stat-line-value" data-class-ahead="session_pbs &gt; 0">{{ session_pbs }}</span></div>
 				<div class="stat-line"><span>Play time</span><span class="stat-line-value">{{ play_time }}</span></div>
 			</div>
+		</div>
+
+		<div class="card player">
+			<div class="row player-head" data-class-waiting="standing_waiting">
+				<div class="player-avatar"><img class="reveal" data-class-hidden="player_avatar == ''" data-attr-src="player_avatar"/></div>
+				<div class="column" style="gap: 2dp;">
+					<span class="player-name late">{{ player_name }}</span>
+					<span class="body-s swap" data-class-hidden="player_role == ''" data-style-color="player_role_colour">{{ player_role }}</span>
+				</div>
+			</div>
+
+			<div class="divider"/>
+			<div class="column standing focus-area" data-class-waiting="standing_waiting" data-event-click="select(0)">
+				<span class="eyebrow">Challenge mode</span>
+				<div class="column swap" style="gap: 6dp;" data-class-hidden="!standing_known &amp;&amp; !standing_waiting">
+					<div class="row spread standing-lead">
+						<div class="stat large"><div class="stat-label">Overall</div><div class="stat-value"><rank-label class="late" data-attr-rank="overall_rank"/></div></div>
+						<div class="stat overall-points"><div class="stat-label">Points</div><div class="stat-value late" data-style-color="overall_colour">{{ overall_points }}</div></div>
+					</div>
+					<div class="column" style="gap: 2dp;">
+						<div class="player-row" data-for="board : standing_boards"><span class="row-name">{{ board.name }}</span><span class="row-value late" data-style-color="board.colour">{{ board.points }}</span><rank-label class="row-rank late" data-attr-rank="board.rank"/></div>
+					</div>
+					<div class="row player-counts">
+						<div class="stat-line"><span>WRs</span><span class="stat-line-value first-places late">{{ world_records }}</span></div>
+						<div class="stat-line"><span>Top 10</span><span class="stat-line-value late">{{ top_ten }}</span></div>
+						<div class="stat-line"><span>Chambers</span><span class="stat-line-value late">{{ maps_ranked }}</span></div>
+					</div>
+				</div>
+				<span class="body-s text-3 swap" data-class-hidden="standing_known || standing_waiting">Your points and places show here once the boards answer.</span>
+			</div>
+
+			<div class="divider"/>
+			<div class="column" style="gap: 2dp;">
+				<span class="eyebrow">Fullgame</span>
+				<div class="player-row link appear" data-for="run : fullgame_runs" data-event-click="fullgame_run(run.index)"><span class="row-name">{{ run.name }}</span><span class="row-value">{{ run.time }}</span><rank-label class="row-rank" data-attr-rank="run.rank"/></div>
+				<div class="body-s text-3 swap" data-class-hidden="!fullgame_noted">{{ fullgame_note }}</div>
+			</div>
+			<div class="button small swap" data-class-hidden="!fullgame_buttoned" data-event-click="speedrun_name()">{{ fullgame_button }}</div>
+		</div>
 		</div>
 	</div>
 

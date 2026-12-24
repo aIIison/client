@@ -105,6 +105,7 @@ namespace p2sr::boards {
 			}
 
 			source->cancel( m_scores_request );
+			source->cancel( m_standing_request );
 		}
 
 		cancel_runs( );
@@ -123,6 +124,7 @@ namespace p2sr::boards {
 
 		m_partner_download = invalid_board_request;
 		m_scores_request   = invalid_board_request;
+		m_standing_request = invalid_board_request;
 		m_hold             = false;
 		m_held.clear( );
 		forget_player( );
@@ -345,9 +347,11 @@ namespace p2sr::boards {
 	// another player (or none): the last one's times and changelogs go, and
 	// answers still out for them are dropped when they arrive.
 	void Boards::forget_player( ) {
-		m_scores_asked_at  = 0;
-		m_scores_first_ask = 0;
-		m_scores_known     = false;
+		m_scores_asked_at   = 0;
+		m_scores_first_ask  = 0;
+		m_scores_known      = false;
+		m_standing_asked_at = 0;
+		m_standing_known    = false;
 
 		for( map_board_t& board : m_boards ) {
 			board.m_changes.clear( );
@@ -714,6 +718,11 @@ namespace p2sr::boards {
 		case board_request_t::scores:
 			if( result.m_id == m_scores_request )
 				take_scores( result );
+
+			break;
+		case board_request_t::standing:
+			if( result.m_id == m_standing_request )
+				take_standing( result );
 
 			break;
 		case board_request_t::changelog:

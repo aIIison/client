@@ -23,6 +23,7 @@ namespace p2sr {
 		coop_board,
 		demo,
 		scores,     // the player's PB on every map
+		standing,   // the player's points and places
 		changelog,  // the player's runs on one map
 		segments,   // a run's mtrigger segments
 	};
@@ -52,6 +53,7 @@ namespace p2sr {
 		std::vector< leaderboard::board_entry_t > m_entries;
 		std::string                               m_demo_path;  // demo: the cached .dem, UTF-8
 		std::vector< leaderboard::score_t >       m_scores;
+		leaderboard::standing_t                   m_standing{ };
 		std::vector< leaderboard::change_t >      m_changes;
 		std::vector< leaderboard::segment_t >     m_segments;
 	};
@@ -106,8 +108,10 @@ namespace p2sr {
 		// time before anyone asked for the boards (the main menu at start-up).
 		board_request_id_t request_cached_board( const char* map, bool coop );
 
-		// the player's PB on every map, and their runs on one map; both stay fresh for profile_ttl.
+		// the player's PB on every map, their points and places, and their runs on one map; all stay fresh for
+		// profile_ttl.
 		board_request_id_t request_scores( const char* profile );
+		board_request_id_t request_standing( const char* profile );
 		board_request_id_t request_changelog( const char* profile, const char* map );
 
 		// a run's mtrigger segments, by its changelog id on the new boards; fresh for segments_ttl. an empty

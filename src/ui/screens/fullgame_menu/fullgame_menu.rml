@@ -216,7 +216,7 @@
 						<row-window data-attr-rows="win.total" data-attr-first="win.first" data-attr-capacity="win.capacity" data-attr-index="win.jump" data-attr-serial="win.serial" data-event-windowchange="scroll_board(ev.first)" pitch="34"/>
 						<div class="board-rows">
 						<div data-for="entry : board_rows" class="board-row" p2sr-layout-boundary="1" data-style-top="(entry.run * 34) + 'dp'" data-class-coop="entry.coop">
-							<span class="mono board-rank">{{ entry.rank }}</span>
+							<rank-label class="mono board-rank" data-attr-rank="entry.rank"/>
 							<div class="board-player solo swap" data-class-hidden="entry.coop"><span class="board-name">{{ entry.name }}</span></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
 								<div class="board-player"><span class="board-name">{{ entry.runner }}</span></div>

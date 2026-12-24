@@ -191,6 +191,34 @@ namespace p2sr::leaderboard {
 			return true;
 		}
 
+		// one board of a player's profile: {id, points: {points, user_name}, place}. chapters have boards too, which
+		// aren't the client's.
+		void read_points( const json::value_t& board, standing_t& standing ) {
+			board_points_t* to{ };
+
+			switch( json::integer( board, "id" ) ) {
+			case -1:
+				to = &standing.m_single_player;
+				break;
+			case -2:
+				to = &standing.m_coop;
+				break;
+			case -3:
+				to = &standing.m_overall;
+				break;
+			default:
+				return;
+			}
+
+			const json::value_t* points = json::member( board, "points" );
+			if( !points )
+				return;
+
+			to->m_points = static_cast< float >( json::number( *points, "points" ) );
+			to->m_place  = whole( board, "place" );
+			copy_text( standing.m_name, json::text( *points, "user_name" ) );
+		}
+
 		// "YYYY-MM-DDTHH:MM:SS", or with a space for the T: digits everywhere but the separators.
 		bool timestamp_shape( const char* text ) noexcept {
 			constexpr const char* shape = "0000-00-00T00:00:00";
@@ -242,6 +270,13 @@ namespace p2sr::leaderboard {
 			return { };
 
 		return joined( base, "/api/v1/demos/" + std::to_string( demo_id ) + "/file" );
+	}
+
+	std::string standing_url( const char* base, const char* profile ) {
+		if( !digits_only( profile ) )
+			return { };
+
+		return joined( base, std::string{ "/api/v1/profile/" } + profile );
 	}
 
 	std::string scores_url( const char* base, const char* profile ) {
@@ -368,6 +403,35 @@ namespace p2sr::leaderboard {
 			score.m_coop = json::boolean( item, "is_multiplayer" );
 			copy_text( score.m_timestamp, json::text( item, "timestamp" ) );
 			out.push_back( score );
+		}
+
+		return true;
+	}
+
+	bool parse_standing( const char* body, std::size_t size, standing_t& out ) {
+		out = { };
+		json::value_t root;
+
+		if( !json::parse( body, size, root ) )
+			return false;
+
+		// the points on each board, and the places on the maps.
+		const json::value_t* boards = json::member( root, "points" );
+		const json::value_t* places = json::member( root, "ranks" );
+		if( !boards || boards->m_type != json::type_t::array || !places || places->m_type != json::type_t::object )
+			return false;
+
+		for( const json::value_t& board : boards->m_items )
+			read_points( board, out );
+
+		for( const json::value_t& place : places->m_items ) {
+			const auto rank = static_cast< std::int32_t >( place.m_integer );
+			if( place.m_type != json::type_t::number || rank <= 0 )
+				continue;
+
+			++out.m_maps;
+			out.m_world_records += rank == 1 ? 1 : 0;
+			out.m_top_ten += rank <= 10 ? 1 : 0;
 		}
 
 		return true;

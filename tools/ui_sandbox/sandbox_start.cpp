@@ -174,6 +174,7 @@ namespace p2sr::sandbox {
 
 	void Sandbox::start_menu( ) {
 		add_sample_settings( m_config );
+		m_menu.set_player( m_options.m_player );
 
 		if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite, m_options.m_import_offer ) )
 			std::printf( "the main menu couldn't start\n" );

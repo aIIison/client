@@ -24,6 +24,7 @@ namespace p2sr::speedrun {
 
 		// how long an id is at most.
 		constexpr std::size_t max_id{ 16 };
+		constexpr std::size_t max_user_name{ 32 };
 
 		// a guest is known by name, a user by id.
 		bool guest( const json::value_t& player ) {
@@ -119,6 +120,28 @@ namespace p2sr::speedrun {
 			}
 		}
 
+		// the time a run is ranked by, in milliseconds; negative without one.
+		std::int64_t primary_time( const json::value_t& run ) {
+			const json::value_t* times   = json::member( run, "times" );
+			const double         seconds = times ? json::number( *times, "primary_t", -1.0 ) : -1.0;
+
+			return seconds >= 0.0 ? static_cast< std::int64_t >( std::llround( seconds * 1000.0 ) ) : -1;
+		}
+
+		// whether a run is on a board: its category's, and its subcategory's.
+		bool on_board( const json::value_t& run, const board_key_t& board ) {
+			// a level run is on another board.
+			if( json::text( run, "category" ) != board.m_category || !json::text( run, "level" ).empty( ) )
+				return false;
+
+			if( !board.m_variable )
+				return true;
+
+			const json::value_t* values = json::member( run, "values" );
+
+			return values && json::text( *values, board.m_variable ) == board.m_value;
+		}
+
 		bool read_run( const json::value_t& value, const json::value_t* embedded, run_t& run ) {
 			if( value.m_type != json::type_t::object )
 				return false;
@@ -133,15 +156,9 @@ namespace p2sr::speedrun {
 			run.m_comment = json::text( value, "comment" );
 
 			// a run without a time isn't one.
-			const json::value_t* times = json::member( value, "times" );
-			if( !times )
+			run.m_time_ms = primary_time( value );
+			if( run.m_time_ms < 0 )
 				return false;
-
-			const double seconds = json::number( *times, "primary_t", -1.0 );
-			if( !( seconds >= 0.0 ) )
-				return false;
-
-			run.m_time_ms = static_cast< std::int64_t >( std::llround( seconds * 1000.0 ) );
 
 			read_videos( value, run.m_videos );
 
@@ -178,6 +195,21 @@ namespace p2sr::speedrun {
 		return size > 0;
 	}
 
+	bool valid_user_name( const char* text ) noexcept {
+		if( !text )
+			return false;
+
+		std::size_t size = 0;
+
+		for( ; text[ size ]; ++size ) {
+			const bool mark = text[ size ] == '_' || text[ size ] == '-' || text[ size ] == '.';
+			if( size >= max_user_name || !( mark || letter_or_digit( text[ size ] ) ) )
+				return false;
+		}
+
+		return size > 0;
+	}
+
 	std::string board_url( const char* client_category, std::int32_t top ) {
 		const board_key_t* key = board_key( client_category );
 		if( !key || top <= 0 )
@@ -198,6 +230,13 @@ namespace p2sr::speedrun {
 			return { };
 
 		return std::string{ api_base } + "/runs/" + run_id + "?embed=players";
+	}
+
+	std::string personal_bests_url( const char* user_name ) {
+		if( !valid_user_name( user_name ) )
+			return { };
+
+		return std::string{ api_base } + "/users/" + user_name + "/personal-bests?game=" + game_id;
 	}
 
 	bool parse_board( const char* text, std::size_t size, std::vector< run_t >& runs ) {
@@ -244,5 +283,40 @@ namespace p2sr::speedrun {
 		const json::value_t* data = json::member( document, "data" );
 
 		return data && read_run( *data, nullptr, run );
+	}
+
+	bool parse_personal_bests( const char* text, std::size_t size, std::vector< personal_best_t >& bests ) {
+		bests.clear( );
+		json::value_t document;
+
+		if( !json::parse( text, size, document ) )
+			return false;
+
+		const json::value_t* data = json::member( document, "data" );
+		if( !data || data->m_type != json::type_t::array )
+			return false;
+
+		for( const board_key_t& board : board_keys ) {
+			// a player can have several on a board, one with each partner.
+			personal_best_t best{ &board, 0, -1 };
+
+			for( const json::value_t& item : data->m_items ) {
+				const json::value_t* run = json::member( item, "run" );
+				if( !run || !on_board( *run, board ) )
+					continue;
+
+				const std::int64_t time = primary_time( *run );
+				if( time < 0 || ( best.m_time_ms >= 0 && time >= best.m_time_ms ) )
+					continue;
+
+				best.m_place   = static_cast< std::int32_t >( json::integer( item, "place" ) );
+				best.m_time_ms = time;
+			}
+
+			if( best.m_time_ms >= 0 )
+				bests.push_back( best );
+		}
+
+		return true;
 	}
 }

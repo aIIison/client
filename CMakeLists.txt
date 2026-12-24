@@ -278,6 +278,7 @@ add_executable(p2sr_tests
   tests/test_settings_search.cpp
   tests/test_colour_picker.cpp
   tests/test_menu_screen.cpp
+  tests/test_player_card.cpp
   tests/test_display.cpp
   tests/test_mods.cpp
   tests/test_mods_screen.cpp

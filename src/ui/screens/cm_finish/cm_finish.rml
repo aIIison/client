@@ -204,7 +204,7 @@
 				<div class="column records">
 					<div class="stat-line"><span>{{ pb_label }}</span><span class="stat-line-value">{{ pb }}</span></div>
 					<div class="stat-line"><span>World record</span><span class="stat-line-value" data-class-empty="!board_known">{{ world_record }}</span></div>
-					<div class="stat-line"><span>Board rank</span><span class="stat-line-value" data-class-empty="!board_known">{{ rank }}</span></div>
+					<div class="stat-line"><span>Board rank</span><span class="stat-line-value" data-class-empty="!board_known"><rank-label data-attr-rank="rank"/></span></div>
 				</div>
 			</div>
 		</div>
@@ -255,7 +255,7 @@
 						<row-window data-attr-rows="board_total" data-attr-first="board_first" data-attr-capacity="board_capacity" data-attr-index="board_cursor" data-attr-serial="board_serial" data-attrif-nearest="nearest" data-event-windowchange="scroll_board(ev.first)" pitch="48"/>
 						<div class="board-rows">
 						<div class="board-row table-row" data-for="entry : board_rows" p2sr-layout-boundary="1" data-style-top="(entry.place * 48) + 'dp'" data-class-selected="column == 2 &amp;&amp; board_cursor == entry.place" data-class-picked="entry.you" data-event-click="pick_board(entry.place)">
-							<span class="board-rank col-num">{{ entry.rank }}</span>
+							<rank-label class="board-rank col-num" data-attr-rank="entry.rank"/>
 							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
 							<div class="icon-slot swap" data-class-hidden="entry.coop || !board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch demo"><img src="../../theme/icons/demo.tga"/></icon-button></div>

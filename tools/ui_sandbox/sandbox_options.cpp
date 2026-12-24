@@ -29,6 +29,7 @@ namespace p2sr::sandbox {
 		    "  --settings [section] [n]    Settings (--scaling smooth|point, --colour NAME, --by-place [state], "
 		    "--sar-import [state])\n"
 		    "  --menu, --in-map, --invite, --import-offer [nosar], --available, --dropdown\n"
+		    "  --player noname|unknown|offline|loading\n"
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
 		    "[state]\n"
@@ -426,7 +427,7 @@ namespace p2sr::sandbox {
 		    { "--record", &options_t::m_record },         { "--timeline", &options_t::m_timeline },
 		    { "--screenshot", &options_t::m_screenshot }, { "--game", &options_t::m_game },
 		    { "--badge", &options_t::m_badge },           { "--compare", &options_t::m_compare },
-		    { "--stylesheet", &options_t::m_stylesheet },
+		    { "--stylesheet", &options_t::m_stylesheet }, { "--player", &options_t::m_player },
 		};
 
 		constexpr number_t numbers[]{
