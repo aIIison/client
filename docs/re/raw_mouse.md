@@ -3,8 +3,9 @@
 The raw mouse thread (`raw_mouse_thread`, `src/platform/raw_mouse.{h,cpp}` and
 `src/os/raw_input*.{h,cpp}`) takes the mouse's raw input away from the game's window and hands the
 deltas back where the game reads them: through the input system's own getter on Windows, in the
-launcher's own sums on Linux ("Linux: the thread" below). This note has every slot, offset and byte
-check it depends on. Format: [README](README.md). The research it builds on is #1158, sections 2
+launcher's own sums on Linux ("Linux: the thread" below). This note has every slot and offset it
+depends on. The client doesn't check the code that shows an offset, so after a game update compare it
+with the one given here. Format: [README](README.md). The research it builds on is #1158, sections 2
 and 4, and [latency.md](latency.md).
 
 ## Binaries
@@ -18,7 +19,7 @@ Build 27196539 (see [latency.md](latency.md), "The build check").
 | Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | the window class |
 
 All analysis with REA 7.1 (Ghidra 12.2) on copies in `research/rea/bin/raw-input-1162/`. The
-signature checks below were rerun for this note and exported to
+searches below were rerun for this note and exported to
 `research/rea/raw_mouse_1162.json`.
 
 ## The stock path, in short
@@ -74,35 +75,36 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 
 ### IInputSystem::GetAttachedWindow (slot 41)
 
-- **Declared in:** `src/source_sdk/inputsystem/input_system.h`.
+- **Declared in:** `src/source_sdk/inputsystem/input_system.h` has the field,
+  `InputSystemMouse::m_hAttachedWnd` (`+0x990`). The function isn't declared: nothing calls it.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `GetAttachedWindow`, `0x10001360` (RVA `0x1360`): `mov eax, [ecx+0x990] ; ret`.
-- **Used by:** `RawMouse::install` checks this code before `InputSystemMouse::m_hAttachedWnd`
-  (`+0x990`) is read; the thread posts the legacy messages
+- **Used by:** `RawMouse::game_window` reads the field; the thread posts the legacy messages
   to that window and checks it for the foreground.
-- **Signature (Windows):** `8B 81 90 09 00 00 C3` at the slot's target.
+- **Signature (Windows):** n/a, a vtable slot. Its whole code: `8B 81 90 09 00 00 C3`.
 - **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
-- **Matches:** 1 in the whole image (`0x10001360`, `search_bytes`, `ev_0c3a044ce792`); the client
-  only compares it at the slot's target.
+- **Matches:** 1 in the whole image (`0x10001360`, `search_bytes`, `ev_0c3a044ce792`).
 - **How found:** `AttachToWindow` (`0x10003390`, found from its `SetWindowLongW` and
   `RegisterRawInputDevices` imports) stores the window at `+0x990`; slot 41's two instructions
   return it.
 - **Evidence:** `ev_0a96df759129` (the slot), `ev_0c3a044ce792` (the match).
 - **Confidence:** observed.
 - **Status:** verified.
-- **Risks:** a game update that moves the field changes the code: the check fails, the row is
-  unavailable and `p2sr_status` says why.
+- **Risks:** a game update that moves the field: the client would read something else there. It
+  shows in this code.
 
-### set_cursor_icon_code (slot 44)
+### IInputSystem::SetCursorIcon (slot 44)
 
+- **Declared in:** `src/source_sdk/inputsystem/input_system.h` has the field,
+  `InputSystemMouse::m_hCursor` (`+0x3e60`), and not the function.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `SetCursorIcon(HCURSOR)`, `0x100019f0` (RVA `0x19f0`): stores the cursor at
   `+0x3e60` and calls `SetCursor`. The input stack (`0x100010b0`) calls it with 0 when the cursor
   is hidden.
-- **Used by:** `RawMouse::PollInputState` reads `m_hCursor` (`+0x3e60`): null means no cursor,
+- **Used by:** `RawMouse::PollInputState` reads `m_hCursor`: null means no cursor,
   so no menu, console or client screen that shows one.
-- **Signature (Windows):** `55 8B EC 8B 45 08 50 89 81 60 3E 00 00 FF 15`
-  (`set_cursor_icon_code`).
+- **Signature (Windows):** n/a, a vtable slot. It starts with
+  `55 8B EC 8B 45 08 50 89 81 60 3E 00 00 FF 15`.
 - **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 (`0x100019f0`, `ev_0a9f8efd8b75`).
 - **How found:** the input stack's recompute (`0x100010b0`, see [frontend.md](frontend.md)) calls
@@ -110,18 +112,20 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Evidence:** `ev_0a96df759129`, `ev_0a9f8efd8b75`.
 - **Confidence:** observed.
 - **Status:** verified.
-- **Risks:** as above; fails closed.
+- **Risks:** as above.
 
-### set_mouse_capture_code (slot 46)
+### IInputSystem::SetMouseCapture (slot 46)
 
+- **Declared in:** `src/source_sdk/inputsystem/input_system.h` has the field,
+  `InputSystemMouse::m_hCaptureWnd` (`+0x3dc4`), and not the function.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `SetMouseCapture(HWND)`, `0x10001a30` (RVA `0x1a30`): compares and stores the
   window at `+0x3dc4`; `SetCapture` only when the game's window is in the foreground,
   `ReleaseCapture` otherwise. Slot 47 (`0x10001ab0`) calls it with 0.
-- **Used by:** `RawMouse::PollInputState` reads `m_hCaptureWnd` (`+0x3dc4`): non-null while the
+- **Used by:** `RawMouse::PollInputState` reads `m_hCaptureWnd`: non-null while the
   game holds the mouse.
-- **Signature (Windows):** `55 8B EC 56 8B 75 08 57 8B F9 39 B7 C4 3D 00 00`
-  (`set_mouse_capture_code`).
+- **Signature (Windows):** n/a, a vtable slot. It starts with
+  `55 8B EC 56 8B 75 08 57 8B F9 39 B7 C4 3D 00 00`.
 - **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 (`0x10001a30`, `ev_9a8011de8de3`).
 - **How found:** the input stack's recompute calls slot 46 with `GetAttachedWindow` when the
@@ -129,10 +133,11 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Evidence:** `ev_0a96df759129`, `ev_9a8011de8de3`.
 - **Confidence:** observed.
 - **Status:** verified.
-- **Risks:** as above; fails closed.
+- **Risks:** as above.
 
-### IInputSystem::GetRawMouseAccumulators (50) and its code
+### IInputSystem::GetRawMouseAccumulators (slot 50)
 
+- **Declared in:** `src/source_sdk/inputsystem/input_system.h`.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `GetRawMouseAccumulators(int& x, int& y)`, `0x10001a80` (RVA `0x1a80`): copies
   `+0x3dbc` and `+0x3dc0` out, zeroes them, `ret 8`.
@@ -140,8 +145,8 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
   sums, non-zero only for reports its window got before the thread took the mouse or after the
   game registered it again), plus the latched thread sums. A non-zero original while the thread
   runs asks it to take the registration back (at most once every 100 reads).
-- **Signature (Windows):** `55 8B EC 8B 81 BC 3D 00 00 8B 55 08 89 02 8B 81 C0 3D 00 00`
-  (`raw_mouse_accumulators_code`).
+- **Signature (Windows):** n/a, a vtable slot; `install` checks the slot and its target lie in
+  the module. It starts with `55 8B EC 8B 81 BC 3D 00 00 8B 55 08 89 02 8B 81 C0 3D 00 00`.
 - **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 (`0x10001a80`, `ev_94ce2b574006`).
 - **How found:** the `WM_INPUT` branch of the window procedure (`0x10002640`) adds to
@@ -161,8 +166,8 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Confidence:** observed.
 - **Status:** verified; seen in game only as far as `p2sr_status` shows the row installed and the
   thread running (a hidden run has no mouse).
-- **Risks:** as above; fails closed. A second caller of slot 50 would also get the thread's sums,
-  as it would get the stock ones.
+- **Risks:** an update that moves the slot. A second caller of slot 50 would also get the thread's
+  sums, as it would get the stock ones.
 
 ### mouse_taken, mouse_cleared
 
@@ -239,18 +244,23 @@ Read in IDA 9 (idalib), statically.
   `0xb58590`, the call at `0xb585eb`) passes 1 and drops the counts: it empties the sums when the
   game takes the mouse.
 
-### IVEngineClient::GetMouseDelta (161) and its code
+### IVEngineClient::GetMouseDelta (slot 161)
 
+- **Declared in:** `src/source_sdk/engine/engine_client.h`.
 - **Module:** `engine.so` (Linux). `IVEngineClient`, `VEngineClient015`.
 - **Function:** `GetMouseDelta(int& x, int& y, bool ignore_next)`, `0x38a240`.
 - **Used by:** `RawMouse::GetMouseDelta` hooks the slot: the original, then the count divider. A
   read with `ignore_next` set is passed on as it is and isn't counted: its counts never turn the view.
-- **Signature (Linux):** `A1 ? ? ? ? 0F B6 4C 24 10 8B 10 89 44 24 04 89 4C 24 10 FF 62 54`, the
-  whole function; its last byte is the launcher's slot 21 (`+0x54`). Checked at the slot's target.
+- **Signature (Linux):** n/a, a vtable slot. The whole function:
+  `A1 ? ? ? ? 0F B6 4C 24 10 8B 10 89 44 24 04 89 4C 24 10 FF 62 54`; its last byte is the launcher's
+  slot 21 (`+0x54`).
 - **Signature (Windows):** none, the divider acts on slot 50 above.
+- **What it leads to:** its first instruction loads the engine's pointer to the launcher's object, 1
+  byte in (`launcher_place`).
 - **Matches:** 1.
-- **Risks:** an update that moves the slot fails the check, and `viewsnaps` is unavailable with
-  its reason in `p2sr_status`.
+- **Risks:** an update that moves the slot. When the function there isn't the engine's, or its bytes 1
+  to 4 aren't the address of one of the engine's variables, nothing is hooked, and `viewsnaps` and the
+  thread are unavailable with their reasons in `p2sr_status`.
 
 ## Linux: the thread (#1165)
 
@@ -288,16 +298,19 @@ What the client does (`src/os/raw_input_linux.cpp`):
 - The libraries are the ones SDL has loaded. Their few structs are declared in the file, so a build
   needs no X headers.
 
-### CSDLMgr::GetMouseDelta (21) and its code
+### CSDLMgr::GetMouseDelta (slot 21)
 
+- **Declared in:** `src/source_sdk/launcher/sdl_manager.h` has the two sums, `m_nMouseX` and
+  `m_nMouseY`, and not the function: nothing of the client calls it.
 - **Module:** `launcher.so` (Linux).
 - **Function:** `CSDLMgr::GetMouseDelta`, `0x36800`: hands out the sums at `+0x24` and `+0x28` times the window's
   scale (`+0xd0`, `+0xd4`), and zeroes them.
-- **Used by:** `RawMouse::find_launcher` checks it before it uses `sdk::CSDLMgr`'s two sums. The object
-  itself comes from the first instruction of `IVEngineClient::GetMouseDelta` above, which loads the engine's
-  pointer to it.
-- **Signature (Linux):** the whole function, `8B 44 24 04 66 0F EF C0 … C7 40 28 00 00 00 00 C7 40 24 00 00 00 00 C3`
-  (`src/source_sdk/launcher/sdl_manager.h`), checked at the slot's target.
+- **Used by:** `RawMouse::latch` adds the thread's counts to the two sums. The object itself comes from the
+  first instruction of `IVEngineClient::GetMouseDelta` above.
+- **Signature (Linux):** n/a, a vtable slot. The whole function:
+  `8B 44 24 04 66 0F EF C0 8B 54 24 08 F3 0F 2A 40 24 F3 0F 59 80 D0 00 00 00 F3 0F 2C C8 66 0F EF C0 89 0A
+  8B 54 24 0C F3 0F 2A 40 28 F3 0F 59 80 D4 00 00 00 F3 0F 2C C8 89 0A C7 40 28 00 00 00 00 C7 40 24 00 00
+  00 00 C3`.
 - **Signature (Windows):** none, the counts go through slot 50 above.
 - **Matches:** 1.
 - **How found:** `CEngineClient`'s slot 161 jumps to it (`+0x54` of the launcher's vtable).
@@ -305,8 +318,8 @@ What the client does (`src/os/raw_input_linux.cpp`):
   the same ones back through it.
 - **Confidence:** observed.
 - **Status:** verified in game.
-- **Risks:** an update that moves the sums changes the code: the check fails, the row is unavailable
-  with its reason in `p2sr_status`, and the game reads the mouse itself.
+- **Risks:** an update that moves the sums: the client would add the counts somewhere else in the object. It
+  shows in this code.
 
 ## Linux: what a fast mouse costs (#1165)
 

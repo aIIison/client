@@ -1,7 +1,6 @@
 #pragma once
 
 #include "interface.h"
-#include "on_linux.h"
 #include "virtual.h"
 
 #include <cstdint>
@@ -18,11 +17,11 @@ namespace p2sr::sdk {
 		static constexpr const char* version{ "VGUI_Panel009" };
 
 		union {
-			Virtual< void( VPANEL panel, bool visible ), 14, on_linux( 15 ) > SetVisible;
-			Virtual< bool( VPANEL panel ), 15, on_linux( 16 ) >               IsVisible;
-			Virtual< int( VPANEL panel ), 17, on_linux( 18 ) >                GetChildCount;
-			Virtual< VPANEL( VPANEL panel, int index ), 18, on_linux( 19 ) >  GetChild;
-			Virtual< const char*( VPANEL panel ), 36, on_linux( 37 ) >        GetName;
+			Virtual< void( VPANEL panel, bool visible ), 14, 15 > SetVisible;
+			Virtual< bool( VPANEL panel ), 15, 16 >               IsVisible;
+			Virtual< int( VPANEL panel ), 17, 18 >                GetChildCount;
+			Virtual< VPANEL( VPANEL panel, int index ), 18, 19 >  GetChild;
+			Virtual< const char*( VPANEL panel ), 36, 37 >        GetName;
 		};
 	};
 	static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );

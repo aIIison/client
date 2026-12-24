@@ -189,7 +189,7 @@ namespace p2sr::tests {
 		// a function that is there once can be called, and & gives where it is. it is this OS's signature that fits.
 		bool test_function_found( ) {
 			FakeModule     module;
-			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			add_function_t add{ &FakeModule::get, add_signature, linux_add_signature };
 
 			counter_t counter{ 5 };
 			if( add( &counter, 2 ) != 7 )
@@ -209,19 +209,18 @@ namespace p2sr::tests {
 			};
 
 			// no module at all.
-			if( !absent( { &FakeModule::get, add_signature, on_linux( linux_add_signature ) } ) )
+			if( !absent( { &FakeModule::get, add_signature, linux_add_signature } ) )
 				return false;
 
 			// bytes the module doesn't have, and an OS without a signature.
 			FakeModule module;
 			if( !absent( { &FakeModule::get, "DE AD BE EF | 90" } ) ||
-			    !absent( { &FakeModule::get, os::linux_build ? add_signature : nullptr, on_linux( nullptr ) } ) )
+			    !absent( { &FakeModule::get, os::linux_build ? add_signature : nullptr, nullptr } ) )
 				return false;
 
 			// the same function twice.
 			module.write_add( FakeModule::second_add_at );
-			return absent( { &FakeModule::get, add_signature, on_linux( linux_add_signature ) } ) &&
-			       module.add_untouched( );
+			return absent( { &FakeModule::get, add_signature, linux_add_signature } ) && module.add_untouched( );
 		}
 
 		// [ ] around a call or a jump leads to the function it goes to, around an address to what is there. the same
@@ -347,7 +346,7 @@ namespace p2sr::tests {
 		// function is as it was.
 		bool test_function_hook( ) {
 			FakeModule     module;
-			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			add_function_t add{ &FakeModule::get, add_signature, linux_add_signature };
 			counter_t      counter{ 5 };
 
 			if( !g_add_hook.install< &on_add >( &add ) || !g_add_hook.installed( ) || add( &counter, 2 ) != 107 )
@@ -425,7 +424,7 @@ namespace p2sr::tests {
 			};
 
 			FakeModule     module;
-			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			add_function_t add{ &FakeModule::get, add_signature, linux_add_signature };
 			counter_t      counter{ 5 };
 			if( !hook.install< &callback_t::on_add >( &add ) )
 				return false;
@@ -447,9 +446,9 @@ namespace p2sr::tests {
 			union {
 				Virtual< int( int value, const int* pointer, int& reference ), 0 > Mix;
 				Virtual< float( float factor ), 1 >                                Scale;
-				Virtual< void( ), 1, on_linux( 0 ) >                               Differs;
+				Virtual< void( ), 1, 0 >                                           Differs;
 				Virtual< float( float factor ), 1, windows_only >                  ScaleOnWindows;
-				Virtual< float( float factor ), linux_only, on_linux( 1 ) >        ScaleOnLinux;
+				Virtual< float( float factor ), linux_only, 1 >                    ScaleOnLinux;
 				Virtual< int( int count, ... ), 2 >                                Total;
 			};
 		};
@@ -506,27 +505,6 @@ namespace p2sr::tests {
 
 			return declared->Mix.ported( ) && declared->ScaleOnWindows.ported( ) != os::linux_build &&
 			       declared->ScaleOnLinux.ported( ) == os::linux_build;
-		}
-
-		// the entry's function starts with code we know, in the module we expect.
-		bool test_virtual_starts_with( ) {
-			FakeModule module;
-			void*      methods[]{ module.at( FakeModule::add_at ) };
-			module.write( FakeModule::store_at, methods, sizeof( methods ) );
-
-			void*         object   = module.at( FakeModule::store_at );
-			IPanel* const declared = reinterpret_cast< IPanel* >( &object );
-			const auto    entry    = &declared->Mix;
-			const Module  self     = FakeModule::get( );
-
-			// a table outside the module isn't its own, and neither is an entry this OS doesn't have.
-			void*         outside = methods;
-			IPanel* const foreign = reinterpret_cast< IPanel* >( &outside );
-
-			return entry.starts_with( "55 8B EC 8B", self ) && !entry.starts_with( "55 8B EC 90", self ) &&
-			       !entry.starts_with( "55 8B EC 8B", Module{ } ) &&
-			       !( &foreign->Mix ).starts_with( "55 8B EC 8B", self ) &&
-			       !slot_address_t< void( ) >{ }.starts_with( "55 8B EC 8B", self );
 		}
 
 		using mix_hook_t = Hook< int( IPanel* panel, int value, const int* pointer, int& reference ) >;
@@ -663,7 +641,7 @@ namespace p2sr::tests {
 		// none, it isn't.
 		bool test_hook_in_table( ) {
 			FakeModule     module;
-			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			add_function_t add{ &FakeModule::get, add_signature, linux_add_signature };
 			void* const    function = module.at( FakeModule::add_at );
 			if( g_table_hook.install_in_table< &on_table_add >( { }, FakeModule::get( ) ) ||
 			    g_table_hook.install_in_table< &on_table_add >( &add, FakeModule::get( ) ) )
@@ -697,7 +675,7 @@ namespace p2sr::tests {
 		// only the one call reaches the callback, and the original through it. code that calls nothing isn't changed.
 		bool test_hook_at_call( ) {
 			FakeModule     module;
-			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			add_function_t add{ &FakeModule::get, add_signature, linux_add_signature };
 			counter_t      counter{ 5 };
 
 			// a function that is nothing but a jump to add: with the jump's e9 as an e8 it would be a call.
@@ -769,7 +747,7 @@ namespace p2sr::tests {
 		bool test_method_table_by_function( ) {
 			FakeModule            module;
 			void* const           function = module.at( FakeModule::add_at );
-			MethodTable< IPanel > table{ &FakeModule::get, add_signature, on_linux( linux_add_signature ), 1 };
+			MethodTable< IPanel > table{ &FakeModule::get, add_signature, linux_add_signature, 1 };
 			if( &table->Mix )
 				return false;
 
@@ -816,8 +794,8 @@ namespace p2sr::tests {
 			constexpr const char* gcc_name{ "6IPanel" };
 
 			FakeModule            module;
-			MethodTable< IPanel > msvc{ &FakeModule::get, class_name( msvc_name ), on_linux( msvc_name ) };
-			MethodTable< IPanel > gcc{ &FakeModule::get, class_name( gcc_name ), on_linux( gcc_name ) };
+			MethodTable< IPanel > msvc{ &FakeModule::get, class_name( msvc_name ), msvc_name };
+			MethodTable< IPanel > gcc{ &FakeModule::get, class_name( gcc_name ), gcc_name };
 			if( &msvc->Mix || &gcc->Mix )
 				return false;
 
@@ -871,7 +849,6 @@ namespace p2sr::tests {
 		    { "open_arguments", test_open_arguments },
 		    { "virtual", test_virtual },
 		    { "virtual_on_one_os", test_virtual_on_one_os },
-		    { "virtual_starts_with", test_virtual_starts_with },
 		    { "virtual_hook", test_virtual_hook },
 		    { "virtual_hook_on_top", test_virtual_hook_on_top },
 		    { "virtual_hook_caller", test_virtual_hook_caller },

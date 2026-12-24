@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · Plain second values, and no checks of a virtual function's first bytes
+**Decision:** in a declaration of the game's, the second value is always Linux's, without a word around it. A value that
+holds on both systems is written once. And the client no longer compares the code a virtual function starts with before
+it uses the slot or the fields that code shows.
+**Means:** issue 1822. `on_linux( )` and `slot_address_t::starts_with` are gone; docs/style.md, "The game's functions in
+one place", has the form. After a game update the slots and offsets are compared with the notes, as for every other
+class. Where the client follows an address out of a function's code, it has to lie in the right module.
+
 ### 2026-12-24 · maintainer · Everything of the game's is in `src/source_sdk`, with the shortest signatures
 **Decision:** what was still outside moves to `src/source_sdk/` too: containers, ConVars, KeyValues, Direct3D's methods,
 Vulkan's types and the places in the middle of a function that a patch changes. An offset stands in the function that

@@ -2,11 +2,10 @@
 #include "address.h"
 #include "config.h"
 #include "detour.h"
-#include "engine/engine_client.h"
+#include "fake_image.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "inputsystem/input_system.h"
-#include "launcher/sdl_manager.h"
+#include "module.h"
 #include "x86.h"
 #include "raw_mouse.h"
 #include "settings/feature_settings.h"
@@ -15,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -335,36 +335,36 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the four virtuals on Windows at their starts (docs/re/raw_mouse.md).
-		bool mouse_methods_on_windows( ) {
-			static constexpr std::uint8_t attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
-			static constexpr std::uint8_t set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89,
-			                                                 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
-			static constexpr std::uint8_t set_mouse_capture[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x57,
-			                                                   0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
-			static constexpr std::uint8_t accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b,
-			                                              0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
-			using mouse_t = sdk::InputSystemMouse;
-			return matches_recorded( mouse_t::get_attached_window_code, attached_window, sizeof( attached_window ) ) &&
-			       matches_recorded( mouse_t::set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
-			       matches_recorded( mouse_t::set_mouse_capture_code, set_mouse_capture,
-			                         sizeof( set_mouse_capture ) ) &&
-			       matches_recorded( mouse_t::get_raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
+		// mov eax, [variable], which the engine's GetMouseDelta starts with.
+		void write_load( std::uint8_t* code, Address variable ) {
+			code[ 0 ] = 0xa1;
+			std::memcpy( code + 1, &variable, sizeof( variable ) );
 		}
 
-		// Linux has GetMouseDelta whole, in the engine and in the launcher.
-		bool mouse_methods_on_linux( ) {
-			static constexpr std::uint8_t mouse_delta[]{ 0xa1, 0xf4, 0x6f, 0xc3, 0x00, 0x0f, 0xb6, 0x4c,
-			                                             0x24, 0x10, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04,
-			                                             0x89, 0x4c, 0x24, 0x10, 0xff, 0x62, 0x54 };
-			static constexpr std::uint8_t mouse_sums[]{
-			    0x8b, 0x44, 0x24, 0x04, 0x66, 0x0f, 0xef, 0xc0, 0x8b, 0x54, 0x24, 0x08, 0xf3, 0x0f, 0x2a,
-			    0x40, 0x24, 0xf3, 0x0f, 0x59, 0x80, 0xd0, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x2c, 0xc8, 0x66,
-			    0x0f, 0xef, 0xc0, 0x89, 0x0a, 0x8b, 0x54, 0x24, 0x0c, 0xf3, 0x0f, 0x2a, 0x40, 0x28, 0xf3,
-			    0x0f, 0x59, 0x80, 0xd4, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x2c, 0xc8, 0x89, 0x0a, 0xc7, 0x40,
-			    0x28, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x40, 0x24, 0x00, 0x00, 0x00, 0x00, 0xc3 };
-			return matches_recorded( sdk::IVEngineClient::get_mouse_delta_code, mouse_delta, sizeof( mouse_delta ) ) &&
-			       matches_recorded( sdk::CSDLMgr::get_mouse_delta_code, mouse_sums, sizeof( mouse_sums ) );
+		// the launcher is only looked for in the engine's own variables, wherever GetMouseDelta's first bytes lead.
+		bool test_launcher_place( ) {
+			// an engine with its code and its variables in one section.
+			std::vector< std::uint8_t > image = make_pe_image( 0x400, 0x300, image::pe_section_write );
+			const Module                engine{ Address{ image.data( ) } };
+			std::uint8_t* const         code     = image.data( ) + 0x200;
+			std::uint8_t* const         variable = image.data( ) + 0x300;
+
+			write_load( code, variable );
+			if( launcher_place( code, engine ) != reinterpret_cast< sdk::CSDLMgr** >( variable ) )
+				return false;
+
+			// outside the engine, in its headers, or half behind its end.
+			for( const Address elsewhere : { Address{ &image }, engine.base( ), engine.end( ).sub( 2 ) } ) {
+				write_load( code, elsewhere );
+				if( launcher_place( code, engine ) )
+					return false;
+			}
+
+			// another plugin's function in the slot, no slot at all, and no engine.
+			std::uint8_t foreign[ 8 ]{ };
+			write_load( foreign, variable );
+			write_load( code, variable );
+			return !launcher_place( foreign, engine ) && !launcher_place( { }, engine ) && !launcher_place( code, { } );
 		}
 
 		// the thread takes Windows' legacy mouse messages only while the game holds the mouse for mouse look: captured,
@@ -380,15 +380,9 @@ namespace p2sr::tests {
 			RawMouse mouse;
 			mouse.set_enabled( true );
 
-			if( mouse.install( portal2_modules_t{ }, nullptr ) ||
-			    mouse.install_mouse_delta( portal2_modules_t{ }, nullptr ) || mouse.installed( ) ||
-			    mouse.divider_installed( ) || mouse.running( ) || mouse.reads( ) != 0 )
-				return false;
-
-			mouse.set_enabled( false );
-
-			// the code that shows where the game's fields are is the recorded one.
-			return mouse_methods_on_windows( ) && mouse_methods_on_linux( );
+			return !mouse.install( portal2_modules_t{ }, nullptr ) &&
+			       !mouse.install_mouse_delta( portal2_modules_t{ }, nullptr ) && !mouse.installed( ) &&
+			       !mouse.divider_installed( ) && !mouse.running( ) && mouse.reads( ) == 0;
 		}
 
 		// what the raw mouse row told the client.
@@ -563,6 +557,7 @@ namespace p2sr::tests {
 		    { "fixes_angle_decay", test_angle_decay },
 		    { "fixes_raw_mouse_equality", test_raw_mouse_equality },
 		    { "fixes_raw_mouse_capture", test_raw_mouse_capture },
+		    { "fixes_launcher_place", test_launcher_place },
 		    { "fixes_dropped_mouse_read", test_dropped_mouse_read },
 		    { "fixes_count_divider", test_count_divider },
 		    { "fixes_raw_mouse_row", test_raw_mouse_row },

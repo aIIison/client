@@ -16,7 +16,7 @@ COMMENT = re.compile(rf'({STRING})|//[^\n]*|/\*.*?\*/', re.S)
 SCOPE = re.compile(rf'{STRING}|\b(?:class|struct)\s+(\w+)(?:\s+final)?(?:\s*:[^;{{}}()]*)?\s*\{{|\{{|\}}')
 MODULE_FILE = re.compile(r'(\w+)\{\s*os::linux_build\s*\?\s*"([^"]+)"\s*:\s*"([^"]+)"')
 MODULE_FUNCTION = re.compile(r'inline Module (\w+)\( \) \{\s*return known\( module_files::(\w+) \)')
-PATTERN_LIKE = re.compile(r'(?:[0-9A-F]{2}|\?|\||\]|\[(?:[1-4]:)?|\s)+')
+PATTERN_LIKE = re.compile(r'(?:(?:[0-9A-F]{2}|\?{1,2})(?![0-9A-F?])|\||\]|\[(?:[1-4]:)?|\s)+')
 LIST = re.compile(r'(\w+)(?:\[\w*\])?\{\s*\{')
 MARK = re.compile(r'\|\s*|\[(?:([1-4]):)?|\]|[^\s|\[\]]+')
 
@@ -60,8 +60,8 @@ def without_comments(text):
 
 
 def joined(strings):
-    """The text of string literals side by side; None for nullptr."""
-    return None if strings is None else ''.join(part[1:-1] for part in re.findall(STRING, strings))
+    """The text of string literals side by side; empty for nullptr."""
+    return ''.join(part[1:-1] for part in re.findall(STRING, strings or ''))
 
 
 def read_modules(source):
@@ -99,7 +99,7 @@ def read_file(path, source, modules, system):
     declaration = re.compile(
         rf'(?:\b(\w+)\s*(?:\[\s*\w*\s*\]\s*)?)?\{{\s*(?:sdk::)?({"|".join(modules)})\s*,\s*'
         rf'(?:nullptr|(class_name\(\s*)?({STRINGS})(?:\s*\))?)'
-        rf'(?:\s*,\s*on_linux\(\s*(?:nullptr|({STRINGS}))\s*\))?')
+        rf'(?:\s*,\s*(nullptr|{STRINGS}))?')
 
     # an entry of a list goes by the list's name and its number there.
     lists = [(match.start(), match[1]) for match in LIST.finditer(text)]
@@ -108,9 +108,8 @@ def read_file(path, source, modules, system):
     found, covered = [], []
     for match in declaration.finditer(text):
         covered.append(match.span())
-        windows, linux = joined(match[4]), joined(match[5])
-        one_for_both = 'on_linux(' not in match[0]
-        value = windows if system == 'windows' or one_for_both else linux
+        one_for_both = match[5] is None
+        value = joined(match[4] if system == 'windows' or one_for_both else match[5])
 
         name = match[1]
         if not name:

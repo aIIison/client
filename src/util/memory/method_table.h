@@ -24,19 +24,20 @@ namespace p2sr {
 		    : m_signature{ module, signature } {
 		}
 
-		constexpr MethodTable( find_module_fn_t module, const char* signature,
-		                       linux_signature_t linux_signature ) noexcept
-		    : m_signature{ module, signature, linux_signature } {
+		constexpr MethodTable( find_module_fn_t module, const char* signature_on_windows,
+		                       const char* signature_on_linux ) noexcept
+		    : m_signature{ module, signature_on_windows, signature_on_linux } {
 		}
 
 		// a signature that finds the function in this slot, for a function that no other class's table has.
-		constexpr MethodTable( find_module_fn_t module, const char* signature, linux_signature_t linux_signature,
-		                       int slot ) noexcept
-		    : m_signature{ module, signature, linux_signature }, m_slot{ slot } {
+		constexpr MethodTable( find_module_fn_t module, const char* signature_on_windows,
+		                       const char* signature_on_linux, int slot ) noexcept
+		    : m_signature{ module, signature_on_windows, signature_on_linux }, m_slot{ slot } {
 		}
 
-		constexpr MethodTable( find_module_fn_t module, class_name_t name, linux_signature_t linux_name ) noexcept
-		    : m_signature{ module, nullptr }, m_class_name{ os::linux_build ? linux_name.m_text : name.m_text } {
+		constexpr MethodTable( find_module_fn_t module, class_name_t name_on_windows,
+		                       const char* name_on_linux ) noexcept
+		    : m_signature{ module, nullptr }, m_class_name{ os::linux_build ? name_on_linux : name_on_windows.m_text } {
 		}
 
 		// an object that is nothing but its table. looks for the table each time, so only an install asks.

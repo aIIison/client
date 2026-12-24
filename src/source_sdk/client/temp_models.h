@@ -29,7 +29,7 @@ namespace p2sr::sdk {
 	class C_LocalTempEntity final : public C_BaseAnimating {
 	public:
 		union {
-			Virtual< IClientAlphaProperty*( ), 9, on_linux( 10 ) > GetClientAlphaProperty;
+			Virtual< IClientAlphaProperty*( ), 9, 10 > GetClientAlphaProperty;
 		};
 
 		// the part the client draws it through.
@@ -50,7 +50,7 @@ namespace p2sr::sdk {
 		union {
 			Virtual< C_LocalTempEntity*( const void* model, const vector_t& origin, const vector_t& angles,
 			                             const vector_t& velocity, float life, int flags ),
-			         11, on_linux( 12 ) >
+			         11, 12 >
 			    SpawnTempModel;
 		};
 
@@ -63,6 +63,6 @@ namespace p2sr::sdk {
 
 	// the client's effect of a crossbow bolt names it.
 	inline constexpr Global< CTempEnts* > tempents{ client, "79 14 01 8B 0D [? ? ? ?]",
-	                                                on_linux( "83 78 14 01 F3 0F 59 D8 A1 [? ? ? ?] F3 0F 10 4B 08" ) };
+	                                                "83 78 14 01 F3 0F 59 D8 A1 [? ? ? ?] F3 0F 10 4B 08" };
 
 }

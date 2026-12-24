@@ -3,7 +3,6 @@
 #include "address.h"
 #include "linux_build.h"
 #include "module.h"
-#include "on_linux.h"
 #include "x86.h"
 
 #include <array>
@@ -141,14 +140,15 @@ namespace p2sr {
 		return out;
 	}
 
-	// one signature, for both OSes, in one of the game's modules.
+	// one signature in one of the game's modules: the same on both OSes, or one for each. nullptr stands for the one of
+	// an OS that doesn't have the code.
 	class Signature {
 	public:
 		constexpr Signature( find_module_fn_t module, const char* text ) noexcept : m_module{ module }, m_text{ text } {
 		}
 
-		constexpr Signature( find_module_fn_t module, const char* text, linux_signature_t linux_signature ) noexcept
-		    : m_module{ module }, m_text{ os::linux_build ? linux_signature.m_text : text } {
+		constexpr Signature( find_module_fn_t module, const char* text_on_windows, const char* text_on_linux ) noexcept
+		    : m_module{ module }, m_text{ os::linux_build ? text_on_linux : text_on_windows } {
 		}
 
 		// the same place in the code, for what [1: ] and on leads to instead of [ ].

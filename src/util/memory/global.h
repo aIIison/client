@@ -11,8 +11,9 @@ namespace p2sr {
 		constexpr Global( find_module_fn_t module, const char* signature ) noexcept : m_signature{ module, signature } {
 		}
 
-		constexpr Global( find_module_fn_t module, const char* signature, linux_signature_t linux_signature ) noexcept
-		    : m_signature{ module, signature, linux_signature } {
+		constexpr Global( find_module_fn_t module, const char* signature_on_windows,
+		                  const char* signature_on_linux ) noexcept
+		    : m_signature{ module, signature_on_windows, signature_on_linux } {
 		}
 
 		// one that a function uses besides others, as in player{ Disconnect.mark( 1 ) }.

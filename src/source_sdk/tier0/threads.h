@@ -12,7 +12,7 @@ namespace p2sr::sdk {
 	class CThreadSyncObject {
 	public:
 		static constexpr Exported< bool( void* event, std::uint32_t timeout_ms ) > Wait{
-		    tier0, nullptr, on_linux( "_ZN17CThreadSyncObject4WaitEj" ) };
+		    tier0, nullptr, "_ZN17CThreadSyncObject4WaitEj" };
 	};
 
 	// what has the functions of a CThreadMutex. on Linux it starts with a pthread_mutex_t, which the engine locks
@@ -24,9 +24,9 @@ namespace p2sr::sdk {
 	class CThreadMutex {
 	public:
 		static constexpr Exported< void( CThreadMutex* mutex ) > Lock{ mutex_functions, "?Lock@CThreadMutex@@QAEXXZ",
-		                                                               on_linux( "pthread_mutex_lock" ) };
+		                                                               "pthread_mutex_lock" };
 		static constexpr Exported< void( CThreadMutex* mutex ) > Unlock{
-		    mutex_functions, "?Unlock@CThreadMutex@@QAEXXZ", on_linux( "pthread_mutex_unlock" ) };
+		    mutex_functions, "?Unlock@CThreadMutex@@QAEXXZ", "pthread_mutex_unlock" };
 	};
 
 	// the systems' own modules: each is empty on the other one.

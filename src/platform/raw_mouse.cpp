@@ -8,6 +8,8 @@
 #include "launcher/sdl_manager.h"
 #include "vstdlib/cvar.h"
 
+#include <cstddef>
+
 namespace p2sr {
 	namespace {
 		// the reads before a reclaim may be asked for again: the game's own sums stay non-zero
@@ -16,16 +18,16 @@ namespace p2sr {
 
 		// the reads between two lookups of m_rawinput while it isn't there.
 		constexpr std::uint32_t lookup_interval{ 1000 };
+	}
 
-		// whether InputSystemMouse's fields are the ones this build's code reads and writes (docs/re/raw_mouse.md).
-		bool mouse_fields_match( const sdk::IInputSystem& input, const Module& module ) {
-			using mouse_t = sdk::InputSystemMouse;
+	sdk::CSDLMgr** launcher_place( Address get_mouse_delta, const Module& engine ) noexcept {
+		// mov eax, [launcher].
+		constexpr std::size_t load_size{ 5 };
+		if( !engine.contains( get_mouse_delta, load_size ) )
+			return nullptr;
 
-			return ( &input.GetAttachedWindow ).starts_with( mouse_t::get_attached_window_code, module ) &&
-			       ( &input.SetCursorIcon ).starts_with( mouse_t::set_cursor_icon_code, module ) &&
-			       ( &input.SetMouseCapture ).starts_with( mouse_t::set_mouse_capture_code, module ) &&
-			       ( &input.GetRawMouseAccumulators ).starts_with( mouse_t::get_raw_mouse_accumulators_code, module );
-		}
+		const Address place = get_mouse_delta.operand( 1 );
+		return engine.writable( place, sizeof( sdk::CSDLMgr* ) ) ? place.as< sdk::CSDLMgr** >( ) : nullptr;
 	}
 
 	RawMouse* RawMouse::m_instance{ };
@@ -39,13 +41,11 @@ namespace p2sr {
 			return false;
 
 		const auto entry = &engine_client->GetMouseDelta;
-		if( !entry.starts_with( sdk::IVEngineClient::get_mouse_delta_code, modules.m_engine ) )
+		m_launcher_place = launcher_place( entry.function( ), modules.m_engine );
+		if( !m_launcher_place )
 			return false;
 
-		// its first instruction loads the launcher's object, whose sums it hands out.
-		m_launcher_place = Address{ *entry.m_slot }.operand< sdk::CSDLMgr** >( 1 );
-		m_instance       = this;
-
+		m_instance = this;
 		if( m_GetMouseDelta.install< &GetMouseDelta >( entry, modules.m_engine ) )
 			return true;
 
@@ -63,8 +63,10 @@ namespace p2sr {
 			return false;
 
 		// the counts go to the engine client's read (Linux) or to the input system's (Windows).
-		if( m_GetMouseDelta.installed( ) )
-			return find_launcher( ) && install_poll( modules, input );
+		if( m_GetMouseDelta.installed( ) ) {
+			m_launcher = *m_launcher_place;
+			return m_launcher && install_poll( modules, input );
+		}
 
 		m_instance = this;
 		if( install_accumulators( modules, cvar, input ) && install_poll( modules, input ) )
@@ -79,26 +81,8 @@ namespace p2sr {
 		return m_PollInputState.install_on_top< &PollInputState >( &input->PollInputState, modules.m_input_system );
 	}
 
-	bool RawMouse::find_launcher( ) {
-		sdk::CSDLMgr* const launcher = m_launcher_place ? *m_launcher_place : nullptr;
-		if( !launcher )
-			return false;
-
-		// the sums are where the launcher's own code has them.
-		const auto   entry  = &launcher->GetMouseDelta;
-		const Module module = Module::containing( entry.m_slot );
-		if( !entry.starts_with( sdk::CSDLMgr::get_mouse_delta_code, module ) )
-			return false;
-
-		m_launcher = launcher;
-		return true;
-	}
-
 	bool RawMouse::install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar,
 	                                     sdk::IInputSystem* input ) {
-		if( !mouse_fields_match( *input, modules.m_input_system ) )
-			return false;
-
 		// m_rawinput is the client's, registered when client.dll starts: it
 		// may come after this, so it is looked up again until it is there.
 		m_cvar      = cvar;

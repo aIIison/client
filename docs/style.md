@@ -262,23 +262,26 @@ class CPlayer {
 public:
 	// found by its signature. the bytes before | are the ones a hook moves.
 	static inline Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08",
-	                                                                   on_linux( "55 57 56 53 31 DB | 83 EC 0C" ) };
+	                                                                   "55 57 56 53 31 DB | 83 EC 0C" };
 };
 
 // virtual functions, by their slots. nothing goes before the union.
 class IPanel {
 public:
 	union {
-		Virtual< void( bool visible ), 14 >  SetVisible;
-		Virtual< bool( ), 15, on_linux( 16 ) > Visible;
+		Virtual< void( bool visible ), 14 > SetVisible;
+		Virtual< bool( ), 15, 16 >          Visible;
 	};
 };
 static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
 ```
 
-A function that isn't on a system says so: `on_linux( nullptr )` for a signature, `windows_only` or `linux_only` for a slot. A plain
-function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`. One that a module exports is
-found by its name: `Exported< function_t >` and `ExportedGlobal< value_t >`.
+Where the systems differ, the first value is Windows' and the second Linux's: signatures, slots, exported names and class
+names. A value that holds on both is written once. For a system without the function, `nullptr` stands in place of its
+signature or name, `windows_only` or `linux_only` in place of its slot: `Virtual< void( ), linux_only, 21 >`.
+
+A plain function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`. One that a module
+exports is found by its name: `Exported< function_t >` and `ExportedGlobal< value_t >`.
 
 Brackets are around what a signature leads to: `[E8 ? ? ? ?]` is the function that call goes to, `[? ? ? ?]` the
 address stored there. What else a feature reads out of the code gets a number, and the comment says what each is:

@@ -2,8 +2,7 @@
 
 #include "address.h"
 #include "linux_build.h"
-#include "module.h"
-#include "on_linux.h"
+#include "one_system_only.h"
 #include "vmt.h"
 
 namespace p2sr {
@@ -21,11 +20,6 @@ namespace p2sr {
 		// the function in the entry now, which may be a hook's.
 		Address function( ) const noexcept {
 			return Address{ m_slot ? *m_slot : nullptr };
-		}
-
-		// whether the entry and the function in it are the module's own, and the function starts with this code.
-		bool starts_with( const char* code, const Module& module ) const {
-			return module.contains( Address{ m_slot }, sizeof( void* ) ) && module.matches( Address{ *m_slot }, code );
 		}
 	};
 

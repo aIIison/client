@@ -1,7 +1,6 @@
 #pragma once
 
 #include "interface.h"
-#include "on_linux.h"
 #include "virtual.h"
 
 namespace p2sr::sdk {
@@ -16,8 +15,8 @@ namespace p2sr::sdk {
 	class IBaseFileSystem final : public Interface {
 	public:
 		union {
-			Virtual< unsigned( const char* name, const char* path_id ), 6, on_linux( 7 ) > Size;
-			Virtual< bool( const char* name, const char* path_id ), 10 >                   FileExists;
+			Virtual< unsigned( const char* name, const char* path_id ), 6, 7 > Size;
+			Virtual< bool( const char* name, const char* path_id ), 10 >       FileExists;
 		};
 	};
 	static_assert( sizeof( IBaseFileSystem ) == 1, "nothing may stand before a Virtual" );

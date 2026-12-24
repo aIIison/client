@@ -139,7 +139,7 @@ def check(signature, game):
         return Result(signature, [place] if place >= 0 else [], '' if place >= 0 else 'no class has this name')
 
     if not signature.pattern:
-        return Result(signature, [], '' if signature.text in image.exports else 'not exported')
+        return Result(signature, [], '' if signature.text in image.exports else 'neither a signature nor exported')
 
     places = image.find(signature.pattern)
     if not places:
@@ -357,13 +357,14 @@ TEST_MODULES = '''
 TEST_SOURCE = '''
 class CPlayer final : public Interface { // not this one: { engine, "11 22" }
     static inline Function< bool( CPlayer* player ) > Holds{ engine, "55 8B | EC "
-                                                                     "[E8 ? ? ? ?]", on_linux( "53 [1: ? ?] 5B" ) };
-    struct Hand { Signature grip{ sdk::server, "AA BB", on_linux( nullptr ) }; };
+                                                                     "[E8 ? ? ? ?]", "53 [1: ? ?] " "5B" };
+    struct Hand { Signature grip{ sdk::server, "AA BB", nullptr }; };
     static constexpr const char* code{ "8B 81 90 09 00 00 C3" };
 };
 Signature both{ engine, "90 90" };
-Signature checks[]{ { engine, nullptr, on_linux( "CC" ) }, { server, "DD" } };
-MethodTable< CPlayer > table{ server, class_name( ".?AVCPlayer@@" ), on_linux( "7CPlayer" ) };
+Signature checks[]{ { engine, nullptr, "CC" }, { server, "DD" } };
+MethodTable< CPlayer > table{ server, class_name( ".?AVCPlayer@@" ), "7CPlayer" };
+MethodTable< CPlayer > by_slot{ server, "EE 11", "EE 22", 5 };
 '''
 
 
@@ -400,6 +401,7 @@ def test_source(folder):
         'both': ('engine', '90 90'),
         'checks[1]': ('server', 'DD'),
         'table': ('server', '.?AVCPlayer@@'),
+        'by_slot': ('server', 'EE 11'),
     }, texts
     assert declared[0].marks == {0: (3, 5)} and str(declared[0].pattern) == '55 8B EC E8 ? ? ? ?'
     assert [signature.text for signature in loose] == ['8B 81 90 09 00 00 C3']
@@ -413,16 +415,18 @@ def test_source(folder):
         'checks[0]': 'CC',
         'checks[1]': 'DD',
         'table': '7CPlayer',
+        'by_slot': 'EE 22',
     }, texts
 
 
 def test_search(folder):
     """What fits in both formats, and where its brackets lead."""
     call = b'\xe8' + struct.pack('<i', -8)
-    for name, build in (('engine.dll', made_up_pe), ('engine.so', made_up_elf)):
+    for system, name, build in (('windows', 'engine.dll', made_up_pe), ('linux', 'engine.so', made_up_elf)):
         code = b'\x55\x8b\xec' + call + b'\x11\x22\x11\x11\x22\x33' + b'\xe8' + struct.pack('<i', 0x7000)
         (folder / name).write_bytes(build(code))
-        image = Image(folder / name)
+        game = Game(folder, system, {'engine': {system: name}})
+        image = game.image('engine')
         base = 0x1000
 
         def places(text):
@@ -440,6 +444,10 @@ def test_search(folder):
         good = Signature('good', 'engine', '55 8B EC [E8 ? ? ? ?]', '', 0)
         bad = Signature('bad', 'engine', '22 33 [E8 ? ? ? ?]', '', 0)
         assert check_marks(good, image, base) == '' and 'leads to nothing' in check_marks(bad, image, base + 12)
+
+        # without the comma between them, two signatures are one text that fits nowhere.
+        for text in ('55 8B EC11 22', '55 8B EC [E8 ? ? ? ?]11 22 33'):
+            assert check(Signature('forgotten', 'engine', text, '', 0), game).problem, text
 
 
 def test_suggestion(folder):

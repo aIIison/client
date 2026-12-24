@@ -63,9 +63,9 @@ namespace p2sr {
 		    : m_signature{ module, signature } {
 		}
 
-		constexpr FoundFunction( find_module_fn_t module, const char* signature,
-		                         linux_signature_t linux_signature ) noexcept
-		    : m_signature{ module, signature, linux_signature } {
+		constexpr FoundFunction( find_module_fn_t module, const char* signature_on_windows,
+		                         const char* signature_on_linux ) noexcept
+		    : m_signature{ module, signature_on_windows, signature_on_linux } {
 		}
 
 		// a function that another one calls, as in GetPlayer{ Draw.signature( ).mark( 1 ) }.
