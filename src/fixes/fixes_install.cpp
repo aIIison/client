@@ -264,8 +264,9 @@ namespace p2sr {
 		                       "prevent_ehm: the server's entity removal wasn't found on this build; entity "
 		                       "serials count as the game has them",
 		                       "prevent_ehm: not ported to this OS yet" ) );
-		require( serials, why( names.entity_list_on_remove, "custom_ehm: the server's entity removal wasn't found on this build",
-		                       "custom_ehm: not ported to this OS yet" ) );
+		require( serials,
+		         why( names.entity_list_on_remove, "custom_ehm: the server's entity removal wasn't found on this build",
+		              "custom_ehm: not ported to this OS yet" ) );
 
 		// the coop partner's respawn and drop.
 		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),

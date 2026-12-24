@@ -160,7 +160,8 @@ namespace p2sr::tests {
 
 			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), in_pvs, sizeof( in_pvs ), 5 ) &&
 			       matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
-			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), server_deny, sizeof( server_deny ), 6 ) &&
+			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), server_deny, sizeof( server_deny ),
+			                      6 ) &&
 			       fits_recorded( deny_table, client_deny, sizeof( client_deny ), 0 ) &&
 			       leads_to_recorded( deny_table, client_deny, 0x10363194u );
 		}
@@ -187,8 +188,8 @@ namespace p2sr::tests {
 
 			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
 
-			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs, sizeof( linux_in_pvs ),
-			                      6 ) &&
+			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs,
+			                      sizeof( linux_in_pvs ), 6 ) &&
 			       matches_recorded( game.entity_list_on_remove, linux_on_remove, sizeof( linux_on_remove ) ) &&
 			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), linux_server_deny,
 			                      sizeof( linux_server_deny ), 7 ) &&

@@ -164,8 +164,7 @@ namespace p2sr::tests {
 
 			GameConfig config;
 			expect( config.install( reinterpret_cast< sdk::ICvar* >( cvar_object ),
-			                        reinterpret_cast< sdk::IVEngineClient* >( &engine_object ),
-			                        input ) );
+			                        reinterpret_cast< sdk::IVEngineClient* >( &engine_object ), input ) );
 
 			// nothing changed: no write. a change: once it stood still for a look, and once only.
 			expect( !config.write_changes( false ) );
