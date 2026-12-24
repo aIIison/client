@@ -31,18 +31,21 @@
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="viewsnaps" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
-		<div class="settings-nav">
+		<div class="settings-nav" shared-part="">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div data-for="page : pages">
 					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
-					<div class="nav-page" data-class-selected="page.id == 'viewsnaps'" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections" data-if="page.id == 'viewsnaps'">
-						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Viewsnaps</div>
-						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Mouse</div>
-						<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">Routes</div>
-						<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="subsection(3)">Your routes</div>
-						<div class="nav-section" data-class-selected="subsection == 4 &amp;&amp; !searching" data-event-click="subsection(4)">Community routes</div>
+					<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'viewsnaps'">
+						<div data-if="page.id == 'viewsnaps'">
+							<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="subsection(0)">Viewsnaps</div>
+							<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="subsection(1)">Mouse</div>
+							<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="subsection(2)">Routes</div>
+							<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="subsection(3)">Your routes</div>
+							<div class="nav-section" data-class-selected="subsection == 4 &amp;&amp; !searching" data-event-click="subsection(4)">Community routes</div>
+						</div>
+						<div data-if="page.id != 'viewsnaps'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 					</div>
 				</div>
 			</div>

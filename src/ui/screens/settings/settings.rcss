@@ -91,11 +91,6 @@ body {
 	border-left-color: #5B9DFF;
 }
 
-/* on their way out they hold the next page's names already: only their space is seen to close. */
-.nav-sections.swap.hidden {
-	transition: none;
-}
-
 .nav-section {
 	margin-left: 15dp;
 	padding: 0dp 14dp;
@@ -103,6 +98,18 @@ body {
 	border-left: 2dp #FFFFFF14;
 	font-size: 14dp;
 	color: #9BA1AB;
+}
+
+/* the sub-sections of a page this document has no names for (another document's, or the page the list just left): only
+   their space is seen to open and close. */
+.nav-sections.unnamed {
+	opacity: 0;
+	transition: none;
+}
+
+.nav-blank {
+	tab-index: none;
+	pointer-events: none;
 }
 
 .nav-section:hover {

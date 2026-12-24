@@ -1,6 +1,22 @@
 /* the key map on Keys & mouse (key_map.rml): the picture of the keyboard and the mouse, the chosen key's panel and
    everything a key can do. the picture fits the screen, not the Interface scale: its boxes are in percent, and a key's
    text follows the screen's width. */
+.settings-views {
+	position: relative;
+	flex: 1 1 0dp;
+	min-height: 0dp;
+}
+
+.settings-views > .key-map-page,
+.settings-views > .settings-list {
+	position: absolute;
+	top: 0dp;
+	left: 0dp;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+}
+
 .key-map-page,
 .key-map {
 	display: flex;
@@ -239,6 +255,13 @@
 
 .map-key.chosen .key-ring {
 	opacity: 1;
+}
+
+/* what has an opacity of its own doesn't take the page's: it goes with it. */
+.key-map-page.hidden .map-key .key-edge,
+.key-map-page.hidden .map-key .key-tag,
+.key-map-page.hidden .map-key .key-ring {
+	opacity: 0;
 }
 
 .left-button .key-ring {

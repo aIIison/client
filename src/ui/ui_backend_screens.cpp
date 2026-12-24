@@ -208,6 +208,9 @@ namespace p2sr {
 		screen.m_open = false;
 		m_sounds.request( ui_sound_t::close, ui_clock( ) );
 		screen.m_document->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Visible ) );
+
+		// visible from now, not from the next update: what a crossing page's shared part does is seen (FoldMotion).
+		screen.m_document->UpdateDocument( );
 		route_pointer( );
 		start_fade( screen, 0.0f );
 	}

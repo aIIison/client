@@ -16,6 +16,7 @@ namespace p2sr::settings {
 		    { "id", ui_value_t::text, offsetof( page_t, m_id ), sizeof( page_t::m_id ) },
 		    { "label", ui_value_t::text, offsetof( page_t, m_label ), sizeof( page_t::m_label ) },
 		    { "group", ui_value_t::text, offsetof( page_t, m_group ), sizeof( page_t::m_group ) },
+		    { "list", ui_value_t::toggle, offsetof( page_t, m_list ), 0 },
 		};
 
 		// the caption of a group goes over the first of its pages that is there.
@@ -51,6 +52,7 @@ namespace p2sr::settings {
 			copy_text( page.m_id, m_model.pages( )[ index ].m_id );
 			copy_text( page.m_label, m_model.pages( )[ index ].m_label );
 			copy_text( page.m_screen, screen_id );
+			page.m_list        = true;
 			targets[ count++ ] = { true, index };
 		}
 
@@ -91,14 +93,31 @@ namespace p2sr::settings {
 		}
 	}
 
-	std::int32_t SettingsScreen::nav_place( std::int32_t list_page ) const noexcept {
+	std::int32_t SettingsScreen::nav_place( bool list, std::int32_t page ) const noexcept {
 		for( std::size_t place = 0; place < m_nav_count; ++place ) {
 			const nav_target_t& target = m_nav_targets[ place ];
-			if( target.m_list && static_cast< std::int32_t >( target.m_index ) == list_page )
+			if( target.m_list == list && static_cast< std::int32_t >( target.m_index ) == page )
 				return static_cast< std::int32_t >( place );
 		}
 
 		return -1;
+	}
+
+	void SettingsScreen::unfold_in_navigation( std::int32_t place, std::size_t sections ) {
+		const std::size_t blanks = std::min( sections, m_nav_count );
+		if( place == m_nav_open && blanks == m_nav_blanks )
+			return;
+
+		m_nav_open   = place;
+		m_nav_blanks = blanks;
+
+		for( const navigation_t& slot : m_navigation ) {
+			if( slot.m_model == invalid_model )
+				continue;
+
+			m_ui.dirty( slot.m_model, "nav_open" );
+			m_ui.dirty( slot.m_model, "nav_blanks" );
+		}
 	}
 
 	SettingsScreen::navigation_t* SettingsScreen::slot_of( ui_model_t model ) noexcept {
@@ -172,6 +191,10 @@ namespace p2sr::settings {
 		// the pages.
 		model_binder_t bind{ m_ui, model, this };
 		bind.list( "pages", page_fields, m_nav.data( ), m_nav_count );
+		bind.value( "nav_open", m_nav_open );
+
+		// only their number counts: a document names its own page's sub-sections, and keeps the room of another's.
+		bind.list( "nav_blanks", page_fields, m_nav.data( ), m_nav_blanks );
 		bind.value( "subsection", slot->m_subsection );
 		bind.value( "turned", slot->m_turned );
 		bind.event< &SettingsScreen::show_list >( "settings" );
@@ -432,6 +455,7 @@ namespace p2sr::settings {
 		// the navigation beside it lists the pages as they are now.
 		refresh( );
 		publish_navigation( );
+		unfold_in_navigation( nav_place( false, page ), static_cast< std::size_t >( added->m_sections ) );
 
 		return m_ui.open( added->m_screen );
 	}

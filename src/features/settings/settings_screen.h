@@ -29,6 +29,7 @@ namespace p2sr::settings {
 		char         m_screen[ 48 ];
 		char         m_group[ 32 ];  // the caption over it, on the first page of a group; empty for the others
 		std::int32_t m_sections;     // an added page's sub-sections; 0 for unknown
+		bool         m_list;         // one of the list's, not an added one
 	};
 
 	// where a page's list scrolls (its <scroll-spy>, ui/elements/scroll_spy.h): to a
@@ -553,8 +554,12 @@ namespace p2sr::settings {
 		void         show_list( );
 		void         open_nav_page( std::int32_t place );
 		bool         turn_to( std::int32_t place, std::int32_t direction );
-		std::int32_t nav_place( std::int32_t list_page ) const noexcept;  // a list page's; -1 for none
-		page_t*      added_page( const char* id ) noexcept;               // null for none
+		std::int32_t nav_place( bool list, std::int32_t page ) const noexcept;  // a list or added page's; -1 for none
+
+		// unfolds a page in every model's navigation at once, so the document that opens and the one that closes under
+		// it move together.
+		void    unfold_in_navigation( std::int32_t place, std::size_t sections );
+		page_t* added_page( const char* id ) noexcept;  // null for none
 
 		// a page's list scrolls to its sub-section (and row).
 		void jump( navigation_t& slot, std::int32_t subsection, std::int32_t row, bool instant );
@@ -633,6 +638,8 @@ namespace p2sr::settings {
 		std::array< page_t, layout_page_count + max_pages >       m_nav{ };
 		std::array< nav_target_t, layout_page_count + max_pages > m_nav_targets{ };
 		std::size_t                                               m_nav_count{ };
+		std::int32_t                                              m_nav_open{ };    // the place of the page unfolded
+		std::size_t                                               m_nav_blanks{ };  // and how many sub-sections it has
 		std::array< navigation_t, max_pages + 1 >                 m_navigation{ };
 	};
 }
