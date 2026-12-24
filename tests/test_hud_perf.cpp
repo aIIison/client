@@ -430,9 +430,8 @@ namespace p2sr::tests {
 			return idle && delay && render && stopped && graph && quiet;
 		}
 
-		// a rate past what fps_max allows reads as 999, so the overlay's rates
-		// are three digits at most.
-		bool test_perf_rate_cap( ) {
+		// a rate past 999 reads as it is.
+		bool test_perf_high_rate( ) {
 			hud::Performance performance;
 			hud::perf_view_t view{ };
 			view.m_low     = true;
@@ -441,23 +440,23 @@ namespace p2sr::tests {
 			for( int frame = 0; frame < 4000; ++frame )
 				performance.frame( 0.0004f, view, false );
 
-			bool capped = true;
+			bool whole = true;
 
 			for( const hud::perf_value_t value :
 			     { hud::perf_value_t::fps, hud::perf_value_t::low, hud::perf_value_t::min, hud::perf_value_t::max } )
-				capped = capped && std::strcmp( performance.text( value ), "999" ) == 0;
+				whole = whole && std::strcmp( performance.text( value ), "2500" ) == 0;
 
-			if( !capped )
+			if( !whole )
 				std::printf( "fps=%s low=%s\n", performance.text( hud::perf_value_t::fps ),
 				             performance.text( hud::perf_value_t::low ) );
 
-			return capped;
+			return whole;
 		}
 
 		constexpr test_t tests[]{
 		    { "perf_stats", test_perf_stats },     { "perf_graph", test_perf_graph },
 		    { "perf_options", test_perf_options }, { "perf_cost", test_perf_cost },
-		    { "perf_preview", test_perf_preview }, { "perf_rate_cap", test_perf_rate_cap },
+		    { "perf_preview", test_perf_preview }, { "perf_high_rate", test_perf_high_rate },
 		    { "perf_latency", test_perf_latency }, { "perf_latency_source", test_perf_latency_source },
 		    { "fit hold", test_fit_hold },
 		};
