@@ -1,13 +1,15 @@
 #include "occlusion_skip.h"
 
-#include "address.h"
-#include "fixes_signatures.h"
-
-#include <vector>
-
 namespace p2sr {
 
 	OcclusionSkip* OcclusionSkip::m_instance{ };
+
+	namespace {
+		// the only call of ExtractOccludedRenderables, inside BuildRenderablesList.
+		constexpr Signature extract_call{
+		    sdk::client, "8B 55 FC 52 56 50 8B CF [1: E8 ? ? ? ?] 8B 8D ? ? ? ? 8B 95",
+		    on_linux( "8B BD ? ? ? ? 57 56 50 53 [1: E8 ? ? ? ?] 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50" ) };
+	}
 
 	bool occlusion_pass_redundant( const sdk::worldbrushdata_t* world_brush ) noexcept {
 		// without a loaded world, defer to the stock pass.
@@ -18,42 +20,23 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool OcclusionSkip::install( const portal2_modules_t& modules ) {
-		if( m_instance || m_call.installed( ) )
+	bool OcclusionSkip::install( ) {
+		if( m_instance || installed( ) )
 			return false;
 
-		if( !modules.m_engine || !modules.m_client )
+		// does that call go to the function we know?
+		const marked_code_t call = extract_call.find( ).mark( 1 );
+		if( !sdk::CClientLeafSystem::ExtractOccludedRenderables.signature( ).fits( call.lead( ) ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !game || !game->world_occluder_count )
-			return false;
-
-		// the only call to ExtractOccludedRenderables, inside BuildRenderablesList.
-		const Address site   = modules.m_client.find( game->occluded_renderables_call );
-		const Address call   = site.add( game->xref_occluded_renderables_call );
-		const Address target = call.call_target( );
-		if( !site || !modules.m_client.matches( target, game->occluded_renderables ) )
-			return false;
-
-		// RecomputeOccluderEdgeList reads host_state.worldbrush and walks its occluders; the signature also pins the
-		// numoccluders offset.
-		const Address world = modules.m_engine.find( game->world_occluder_count );
-
-		m_world_brush = world.operand< sdk::worldbrushdata_t* const* >( game->xref_world_brush_pointer );
+		m_world_brush = &sdk::host_state_worldbrush;
 		if( !m_world_brush )
 			return false;
 
-		// the call as the signature matched it.
-		const std::uint8_t*               bytes = call.as< const std::uint8_t* >( );
-		const std::vector< std::uint8_t > expected( bytes, bytes + 5 );
-
-		m_original = target.as< extract_fn_t >( );
 		m_instance = this;
 
-		if( !m_call.install( call.as< void* >( ), expected, reinterpret_cast< void* >( &ExtractOccluded ) ) ) {
+		if( !m_ExtractOccludedRenderables.install_at_call< &ExtractOccludedRenderables >( call ) ) {
 			m_instance    = nullptr;
-			m_original    = nullptr;
 			m_world_brush = nullptr;
 
 			return false;
@@ -63,29 +46,25 @@ namespace p2sr {
 	}
 
 	void OcclusionSkip::remove( ) {
-		m_call.remove( );
+		m_ExtractOccludedRenderables.remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
-		m_original    = nullptr;
 		m_world_brush = nullptr;
 
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
-	int P2SR_THISCALL_HOOK OcclusionSkip::ExtractOccluded( void* leaf_system P2SR_EDX, int count, void* renderables,
-	                                                       void* infos ) {
-		OcclusionSkip* instance = m_instance;
-		if( !instance || !instance->m_original )
-			return count;
-
+	int OcclusionSkip::ExtractOccludedRenderables( sdk::CClientLeafSystem* leaf_system, int count, void* renderables,
+	                                               void* infos ) {
 		// with no occluders every candidate survives in place, so the input count is exactly what the stock pass
 		// would return.
-		if( instance->enabled( ) && occlusion_pass_redundant( *instance->m_world_brush ) ) {
+		OcclusionSkip* instance = m_instance;
+		if( instance && instance->enabled( ) && occlusion_pass_redundant( *instance->m_world_brush ) ) {
 			instance->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return count;
 		}
 
-		return instance->m_original( leaf_system, count, renderables, infos );
+		return m_ExtractOccludedRenderables.original( leaf_system, count, renderables, infos );
 	}
 
 }

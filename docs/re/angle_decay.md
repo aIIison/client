@@ -83,7 +83,7 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   C_Paint_Input object (`0x10a03e68`; its static initializer at `0x106fcb10` writes vtable
   `0x107b5bd4`). CHLClient forwards three calls to it back to back at `0x100d12f0`: `mov ecx,
   [input]; mov eax, [ecx]; mov edx, [eax + 0x68 / 0x6c / 0x70]; jmp edx` (IInput slots 26 to 28;
-  the last is the one `client_clear_input_slot`, CHLClient slot 18, reaches).
+  the last is the one `CHLClient::IN_ClearStates`, slot 18, reaches).
 - **Signature:** `8B 0D ? ? ? ? 8B 01 8B 50 68 FF E2 CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 6C FF E2
   CC CC CC 8B 0D ? ? ? ? 8B 01 8B 50 70 FF E2`, once in the module (search ev_38002a50); the
   global's address is 2 bytes in. ApplyMouse is slot 56: the object's vtable entry the test checks

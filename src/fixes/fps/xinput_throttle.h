@@ -1,8 +1,7 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
-#include "portal2_context.h"
+#include "inputsystem/input_system.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -27,7 +26,7 @@ namespace p2sr {
 	public:
 		~XInputThrottle( );
 
-		bool install( const portal2_modules_t& modules );
+		bool install( );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -39,7 +38,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_get_state.installed( );
+			return m_XInputGetState.installed( );
 		}
 
 		std::uint64_t skipped_count( ) const noexcept {
@@ -47,16 +46,13 @@ namespace p2sr {
 		}
 
 	private:
-		using get_state_fn_t = std::uint32_t( P2SR_STDCALL* )( std::uint32_t, void* );
-
-		static std::uint32_t P2SR_STDCALL GetState( std::uint32_t user_index, void* state );
+		static std::uint32_t XInputGetState( std::uint32_t slot, void* state );
 
 		static XInputThrottle* m_instance;
 
-		static constexpr std::uint32_t slot_count{ 4 };
+		static inline Hook< sdk::XInputGetState_t > m_XInputGetState;
 
-		// inputsystem's stored XInputGetState pointer.
-		VmtHook m_get_state;
+		static constexpr std::uint32_t slot_count{ 4 };
 
 		// each controller slot: whether it was empty, and when to ask again (now_ms).
 		bool          m_absent[ slot_count ]{ };

@@ -162,7 +162,7 @@ isn't found, a load does what #801 did: the input system lets go of every
 button (`IInputSystem` slot 28, which posts a release event for each, so the engine's binds run
 their `-` side) and the bridge runs `-name` for each of the player's key buttons
 (`held_buttons.h`), as after a demo. A button whose kbutton_t wasn't found is let go of that way
-too. The client's `IN_ClearStates` (`client_clear_input_slot`) runs either way; it only resets the
+too. The client's `IN_ClearStates` (slot 18) runs either way; it only resets the
 mouse. **Evidence (#801):** IDA (idalib) on copies of `bin/inputsystem.dll` (`8ee9c170…`),
 `bin/linux32/inputsystem.so` and `portal2/bin/client.dll` (`1b22a500…`): the press handler
 `0x10002100` posts only when the bit is clear, the release `0x100021b0` only when it is set.
@@ -359,7 +359,7 @@ Yes, as far as two normal starts agree with each other.
 | `key_values_*_slot` | vstdlib, `KeyValuesSystem` export, vtable `0x100240d4` | slots 1 and 2 forward to `IMemAlloc` alloc and free |
 | `thread_pool_*_slot` | vstdlib, `g_pThreadPool` export, `CThreadPool` vtable `0x10023c14` | slot 3 starts it with a name, slot 5 stops it, slots 7 and 8 read the thread and idle counts, 9 and 10 suspend and resume |
 | `file_system_async_*_slot` | filesystem_stdio, vtable `0x10047424` | slots 47 and 48 suspend and resume the async reads' pool |
-| `client_clear_input_slot` | client, `CHLClient` vtable `0x10768d74` | slot 18 (`0x100d17d0`) tail-calls the input object's slot 28 (`CInput` vtable `0x10779e2c`, `0x1015a470`), which only resets the mouse's accumulated movement while the mouse is active; it lets go of no button |
+| `IBaseClientDLL::IN_ClearStates` | client, `CHLClient` vtable `0x10768d74` | slot 18 (`0x100d17d0`) tail-calls the input object's slot 28 (`CInput` vtable `0x10779e2c`, `0x1015a470`), which only resets the mouse's accumulated movement while the mouse is active; it lets go of no button |
 | `IInputSystem::ResetInputState` | inputsystem, `CInputSystem` vtable `0x10018394` | slot 28 (`0x10003420`) calls `0x100022f0( 0, 673 )`, which clears each held button's bit and posts its release event, then zeroes the analog state |
 | `engine_sound_stop_all_slot` | engine, `CEngineSoundClient` vtable `0x1034611c` | slot 9 passes its bool to `0x10017880`, which stops every sound |
 | `engine_frame_timing` | engine, `CEngine` vtable `0x10394d54` | the frame clock at `+0x10`: slot 7 returns the double there, slot 6 the frame time at `+0x18` |
@@ -483,7 +483,7 @@ after that. Slots were matched to the Windows ones above by their bodies.
 |---|---|---|
 | `thread_pool_*_slot` | libvstdlib, `g_pThreadPool` | slots 7 to 10 and 5, as on Windows; the start with a name is slot 23 |
 | `file_system_async_*_slot` | filesystem_stdio | slots 47 and 48 |
-| `client_clear_input_slot` | client | slot 18 |
+| `IBaseClientDLL::IN_ClearStates` | client | slot 18 |
 | `IInputSystem::ResetInputState` | inputsystem, `12CInputSystem` vtable `0x37630` | slot 28 (`0x11ed0`), the same release loop over 674 buttons as on Windows |
 | `engine_sound_stop_all_slot` | engine | slot 9 |
 | `engine_frame_timing` | engine, `7CEngine` vtable `0x7b9e84` | the frame clock at `+0x10` |

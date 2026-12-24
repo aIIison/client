@@ -76,7 +76,7 @@ namespace p2sr {
 		if( !base_client || m_signatures->scoreboard_message_type < 0 )
 			return false;
 
-		void** slot = base_client->DispatchUserMessageSlot( );
+		void** slot = ( &base_client->DispatchUserMessage ).m_slot;
 		m_original_dispatch_user_message.store( reinterpret_cast< dispatch_user_message_fn_t >( *slot ),
 		                                        std::memory_order_release );
 

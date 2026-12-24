@@ -1,5 +1,8 @@
 #pragma once
 
+#include "function.h"
+#include "game_modules.h"
+#include "global.h"
 #include "interface.h"
 #include "virtual.h"
 
@@ -55,6 +58,12 @@ namespace p2sr::sdk {
 		};
 	};
 	static_assert( sizeof( IInputSystem ) == 1, "nothing may stand before a Virtual" );
+
+	// XInputGetState, which answers 0 for a controller that is there. the input system looks it up once, in
+	// XInput1_3.dll, and keeps this pointer to it (docs/re/fixes.md). Windows only.
+	using XInputGetState_t = WinApi< std::uint32_t( std::uint32_t slot, void* state ) >;
+	inline Global< function_pointer_t< XInputGetState_t > > XInputGetState{
+	    input_system, "8B 47 2C 03 C0 8D 4C C7 0C 51 53 FF 15 [? ? ? ?] 85 C0 0F 84", on_linux( nullptr ) };
 
 	// the mouse's state in CInputSystem on Windows (inputsystem.dll 1f7315aa…, docs/re/raw_mouse.md). the Linux
 	// object is laid out differently, and nothing reads this there.

@@ -6,6 +6,7 @@
 #include "interfaces/vgui.h"
 #include "game_state.h"
 #include "tier1.h"
+#include "virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -85,6 +86,7 @@ namespace p2sr::sdk {
 		}
 	};
 
+	class IClientRenderable;
 	class IMaterial;
 
 	// VEngineModel016: passes a model's instance on when a ragdoll takes its place, and sets the material every
@@ -92,23 +94,17 @@ namespace p2sr::sdk {
 	class IVModelRender final : public Interface {
 	public:
 		static constexpr const char* version{ "VEngineModel016" };
-		static constexpr std::size_t forced_material_override_slot{ 1 };
-		static constexpr std::size_t change_instance_slot{ 7 };
 
-		// every model is drawn in material, whatever its own are, until this is called again with null. type 0
-		// is the plain override. it hands both to the studio renderer (docs/re/ghost.md).
-		void ForcedMaterialOverride( IMaterial* material, int type ) {
-			call_virtual< void, IMaterial*, int >( this, forced_material_override_slot, material, type );
-		}
+		union {
+			// every model is drawn in material, whatever its own are, until this is called again with null. type 0 is
+			// the plain override. it hands both to the studio renderer (docs/re/ghost.md).
+			Virtual< void( IMaterial* material, int type ), 1 > ForcedMaterialOverride;
 
-		Address ChangeInstanceAddress( ) const noexcept {
-			return method( change_instance_slot );
-		}
-
-		void** ChangeInstanceSlot( ) noexcept {
-			return method_slot( change_instance_slot );
-		}
+			// gives a model's instance to another renderable. false when it couldn't.
+			Virtual< bool( std::uint16_t handle, IClientRenderable* renderable ), 7 > ChangeInstance;
+		};
 	};
+	static_assert( sizeof( IVModelRender ) == 1, "nothing may stand before a Virtual" );
 
 	// VEngineVGui001: the last UI paint of a frame, which SAR hooks too, the GameUI (the stock menus) and the
 	// loading screen. GCC gives its virtual destructor two slots, so the slots below are in engine_signatures_t

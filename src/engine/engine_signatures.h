@@ -474,9 +474,7 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_paint_pool{ };
 		std::ptrdiff_t xref_paint_pool_users{ };
 
-		// IBaseClientDLL::IN_ClearStates, which lets go of held buttons after a restore, and
-		// IEngineSound::StopAllSounds( bool ), called before it.
-		std::size_t client_clear_input_slot{ };
+		// IEngineSound::StopAllSounds( bool ), called before a restore.
 		std::size_t engine_sound_stop_all_slot{ };
 
 		// CEngine's frame clock, which keeps its value across a restore.

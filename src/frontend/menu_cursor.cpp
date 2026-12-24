@@ -73,10 +73,8 @@ namespace p2sr {
 		m_input_stack->SetMouseCapture( m_input_context, false );
 		m_input_stack->EnableInputContext( m_input_context, false );
 
-		// the client's IN_ClearStates, which enable( ) calls when the game has it.
-		m_client = engine.client_clear_input_slot
-		               ? frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module )
-		               : nullptr;
+		// for its IN_ClearStates, which enable( ) calls.
+		m_client = frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module );
 
 		return true;
 	}

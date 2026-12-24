@@ -1,13 +1,12 @@
 #pragma once
 
-#include "abi.h"
 #include "display_hooks.h"
-#include "hook.h"
 #include "interfaces/server.h"
 #include "interfaces/view.h"
 #include "math_types.h"
 #include "portal2_context.h"
 #include "qpc.h"
+#include "typed_hook.h"
 
 #include <array>
 #include <atomic>
@@ -38,7 +37,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_update_depth.installed( );
+			return m_UpdateShadowDepthTexture.installed( );
 		}
 
 		std::uint64_t rendered_count( ) const noexcept {
@@ -92,14 +91,15 @@ namespace p2sr {
 		bool shareable( const sdk::CViewSetup& light, const entry_t& entry ) const noexcept;
 		void repeat_draw_state( ) const noexcept;
 
-		using update_depth_fn_t = bool( P2SR_THISCALL* )( void*, void*, void*, const sdk::CViewSetup* );
-
-		static bool P2SR_THISCALL_HOOK UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth,
-		                                                         const sdk::CViewSetup* view );
+		static bool UpdateShadowDepthTexture( sdk::CViewRender* render, void* color, void* depth,
+		                                      const sdk::CViewSetup* view );
 
 		static ShadowDepthReuse* m_instance;
 
-		VmtHook                      m_update_depth;
+		static inline Hook< bool( sdk::CViewRender*, void*, void*, const sdk::CViewSetup* ) >
+		    m_UpdateShadowDepthTexture;
+
+		// gpGlobals: a map is only reused within one frame.
 		sdk::CGlobalVarsBase* const* m_globals{ };
 		sdk::IMaterialSystem*        m_materials{ };
 		DisplayHooks*                m_display{ };

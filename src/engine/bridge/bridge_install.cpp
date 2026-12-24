@@ -289,7 +289,7 @@ namespace p2sr {
 		// the client's own globals give the tick on a coop guest. the
 		// signature must be the HudUpdate the client's vtable points to.
 		const Address hud_update = m_modules.m_client.find( m_signatures->client_hud_update );
-		if( hud_update && hud_update == m_interfaces.base_client( )->HudUpdateAddress( ) )
+		if( hud_update && hud_update == ( &m_interfaces.base_client( )->HudUpdate ).function( ) )
 			m_client_globals =
 			    hud_update.operand< sdk::CGlobalVarsBase** >( m_signatures->xref_client_hud_update_globals );
 		else
@@ -318,28 +318,29 @@ namespace p2sr {
 	// level_end its level shutdown, and the client's shutdown fires client_shutdown,
 	// then takes every hook out while the game's modules are still loaded.
 	void EngineBridge::hook_levels( ) {
-		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
-		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->ShutdownSlot( ) ),
+		sdk::IBaseClientDLL* base_client   = m_interfaces.base_client( );
+		void** const         shutdown_slot = ( &base_client->Shutdown ).m_slot;
+		m_original_client_shutdown.store( reinterpret_cast< client_void_fn_t >( *shutdown_slot ),
 		                                  std::memory_order_release );
 
 		// at quit the hooks come out.
-		if( m_client_shutdown.install( base_client->ShutdownSlot( ), reinterpret_cast< void* >( &ClientShutdown ) ) )
+		if( m_client_shutdown.install( shutdown_slot, reinterpret_cast< void* >( &ClientShutdown ) ) )
 			set_hooked( event_t::client_shutdown );
 		else
 			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit and "
 			             "client_shutdown is off" );
 
 		// a level needs both of its hooks: one without the other goes again.
-		m_original_level_init_post_entity.store(
-		    reinterpret_cast< client_void_fn_t >( *base_client->LevelInitPostEntitySlot( ) ),
-		    std::memory_order_release );
-		m_original_level_shutdown.store( reinterpret_cast< client_void_fn_t >( *base_client->LevelShutdownSlot( ) ),
+		void** const level_init_slot = ( &base_client->LevelInitPostEntity ).m_slot;
+		void** const level_end_slot  = ( &base_client->LevelShutdown ).m_slot;
+		m_original_level_init_post_entity.store( reinterpret_cast< client_void_fn_t >( *level_init_slot ),
+		                                         std::memory_order_release );
+		m_original_level_shutdown.store( reinterpret_cast< client_void_fn_t >( *level_end_slot ),
 		                                 std::memory_order_release );
-		const bool level_init = m_level_init_post_entity.install( base_client->LevelInitPostEntitySlot( ),
-		                                                          reinterpret_cast< void* >( &LevelInitPostEntity ) );
 
-		const bool level_end = m_level_shutdown.install( base_client->LevelShutdownSlot( ),
-		                                                 reinterpret_cast< void* >( &LevelShutdown ) );
+		const bool level_init = m_level_init_post_entity.install( level_init_slot,
+		                                                          reinterpret_cast< void* >( &LevelInitPostEntity ) );
+		const bool level_end  = m_level_shutdown.install( level_end_slot, reinterpret_cast< void* >( &LevelShutdown ) );
 		if( level_init && level_end ) {
 			for( const event_t event :
 			     { event_t::map_loaded, event_t::level_start, event_t::level_end, event_t::restart } )

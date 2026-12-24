@@ -3,11 +3,10 @@
 #include "console_commands.h"
 #include "d3d9_util.h"
 #include "display_hooks.h"
-#include "abi.h"
-#include "hook.h"
 #include "interfaces/view.h"
 #include "portal2_context.h"
 #include "qpc.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -30,7 +29,7 @@ namespace p2sr {
 		void remove( );
 
 		bool available( ) const noexcept {
-			return m_render_view.installed( );
+			return m_RenderView.installed( );
 		}
 
 		// picture reuse also needs the call queue and the device copy path.
@@ -58,14 +57,11 @@ namespace p2sr {
 		void run_device_call( bool save, const RECT& rect );
 
 	private:
-		using render_view_fn_t = void( P2SR_THISCALL* )( sdk::CViewRender*, const sdk::CViewSetup*, const void*, int,
-		                                                 int );
-
-		static void P2SR_THISCALL_HOOK RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view,
-		                                           const void* hud_view, int clear_flags, int what_to_draw );
+		static void RenderView( sdk::CViewRender* render, const sdk::CViewSetup* view, const void* hud_view,
+		                        int clear_flags, int what_to_draw );
 
 		// which split-screen slot this view is, whether a remote player fills a slot, and the partner's slot; -1: none.
-		int  view_slot( const sdk::CViewRender* self, const sdk::CViewSetup* view ) const noexcept;
+		int  view_slot( const sdk::CViewRender* render, const sdk::CViewSetup* view ) const noexcept;
 		bool slot_is_remote( int slot ) const noexcept;
 		int  partner_slot( ) const noexcept;
 
@@ -79,7 +75,8 @@ namespace p2sr {
 
 		static PartnerView* m_instance;
 
-		VmtHook               m_render_view;
+		static inline Hook< void( sdk::CViewRender*, const sdk::CViewSetup*, const void*, int, int ) > m_RenderView;
+
 		IDirect3DDevice9*     m_device{ };
 		DisplayHooks*         m_display{ };
 		sdk::IMaterialSystem* m_material_system{ };

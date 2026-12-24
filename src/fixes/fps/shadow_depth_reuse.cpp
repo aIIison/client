@@ -1,10 +1,8 @@
 #include "shadow_depth_reuse.h"
 
-#include "address.h"
 #include "callback.h"
-#include "fixes_signatures.h"
+#include "client/globals.h"
 #include "projected_frustum.h"
-#include "view_render.h"
 
 #include <algorithm>
 #include <cstring>
@@ -68,31 +66,20 @@ namespace p2sr {
 	}
 
 	bool ShadowDepthReuse::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces ) {
-		if( m_instance || m_update_depth.installed( ) )
+		if( m_instance || installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_client || !game || !game->globals_frame )
+		m_globals = &sdk::gpGlobals;
+		if( !m_globals )
 			return false;
 
-		// where CViewRender draws one light's depth map.
-		void** const update_slot = view_render_slot( modules.m_client, game->vmt_update_shadow_depth );
-		if( !update_slot )
-			return false;
-
-		// gpGlobals separates frames: a map is only reused within one frame.
-		const Address frame   = modules.m_client.find( game->globals_frame );
-		const Address globals = frame.operand( game->xref_globals_pointer );
-		if( !modules.m_client.contains( globals, sizeof( void* ) ) )
-			return false;
-
-		// take UpdateShadowDepthTexture's slot.
-		m_globals   = globals.as< sdk::CGlobalVarsBase* const* >( );
 		m_materials = interfaces.material_system( );
 		m_entries   = { };
 		m_instance  = this;
 
-		if( !m_update_depth.install( update_slot, reinterpret_cast< void* >( &UpdateShadowDepthTexture ) ) ) {
+		// where the client draws one light's depth map.
+		if( !m_UpdateShadowDepthTexture.install< &UpdateShadowDepthTexture >(
+		        &sdk::CViewRender::table->UpdateShadowDepthTexture, modules.m_client ) ) {
 			m_instance = nullptr;
 			m_globals  = nullptr;
 
@@ -104,7 +91,7 @@ namespace p2sr {
 
 	void ShadowDepthReuse::remove( ) {
 		detach_display( );
-		m_update_depth.remove( );
+		m_UpdateShadowDepthTexture.remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
 		m_globals   = nullptr;
 		m_materials = nullptr;
@@ -176,17 +163,16 @@ namespace p2sr {
 			context->ClearColor3ub( 255, 255, 255 );
 	}
 
-	bool P2SR_THISCALL_HOOK ShadowDepthReuse::UpdateShadowDepthTexture( void* self P2SR_EDX, void* color, void* depth,
-	                                                                    const sdk::CViewSetup* view ) {
-		ShadowDepthReuse* reuse    = m_instance;
-		const auto        original = reuse ? reuse->m_update_depth.previous< update_depth_fn_t >( ) : nullptr;
-		if( !original )
-			return false;
+	bool ShadowDepthReuse::UpdateShadowDepthTexture( sdk::CViewRender* render, void* color, void* depth,
+	                                                 const sdk::CViewSetup* view ) {
+		ShadowDepthReuse* reuse = m_instance;
+		if( !reuse )
+			return m_UpdateShadowDepthTexture.original( render, color, depth, view );
 
 		const sdk::CGlobalVarsBase* globals = reuse->m_globals ? *reuse->m_globals : nullptr;
 		if( !depth || !view || !globals ) {
 			reuse->m_rendered.fetch_add( 1, std::memory_order_relaxed );
-			return original( self, color, depth, view );
+			return m_UpdateShadowDepthTexture.original( render, color, depth, view );
 		}
 
 		// drop the maps invalidate( ) gave up. this is the main thread, inside ComputeShadowDepthTextures; the queued
@@ -213,7 +199,7 @@ namespace p2sr {
 			return true;
 		}
 
-		const bool rendered = original( self, color, depth, view );
+		const bool rendered = m_UpdateShadowDepthTexture.original( render, color, depth, view );
 		reuse->m_rendered.fetch_add( 1, std::memory_order_relaxed );
 
 		// track every render, even while disabled, so the texture's contents are known when reuse is switched on

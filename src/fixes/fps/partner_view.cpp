@@ -3,9 +3,7 @@
 #include "address.h"
 #include "callback.h"
 #include "client/split_screen.h"
-#include "fixes_signatures.h"
 #include "functor.h"
-#include "view_render.h"
 
 #include <algorithm>
 #include <chrono>
@@ -84,16 +82,7 @@ namespace p2sr {
 	bool PartnerView::install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
 	                           const ConsoleCommandRegistry& commands, IDirect3DDevice9* device,
 	                           DisplayHooks* display ) {
-		if( m_instance || !modules.m_client )
-			return false;
-
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !game )
-			return false;
-
-		// where CViewRender draws one slot's view.
-		void** const render_view_slot = view_render_slot( modules.m_client, game->vmt_render_view );
-		if( !render_view_slot )
+		if( m_instance || available( ) )
 			return false;
 
 		// find the client's split-screen state.
@@ -127,7 +116,8 @@ namespace p2sr {
 
 		m_instance = this;
 
-		if( !m_render_view.install( render_view_slot, reinterpret_cast< void* >( &RenderView ) ) ) {
+		// where the client draws one slot's view.
+		if( !m_RenderView.install< &RenderView >( &sdk::CViewRender::table->RenderView, modules.m_client ) ) {
 			remove( );
 			return false;
 		}
@@ -136,7 +126,7 @@ namespace p2sr {
 	}
 
 	void PartnerView::remove( ) {
-		m_render_view.remove( );
+		m_RenderView.remove( );
 		m_max_fps.store( 0, std::memory_order_relaxed );
 
 		// queued calls execute on the render thread; let every pending one finish, for up to a second, before its code
@@ -168,12 +158,12 @@ namespace p2sr {
 		invalidate( );
 	}
 
-	int PartnerView::view_slot( const sdk::CViewRender* self, const sdk::CViewSetup* view ) const noexcept {
-		if( !self || !view )
+	int PartnerView::view_slot( const sdk::CViewRender* render, const sdk::CViewSetup* view ) const noexcept {
+		if( !render || !view )
 			return -1;
 
 		for( int slot = 0; slot < 2; ++slot )
-			if( view == &self->m_UserView[ slot ] )
+			if( view == &render->m_UserView[ slot ] )
 				return slot;
 
 		return -1;
@@ -225,18 +215,15 @@ namespace p2sr {
 		return true;
 	}
 
-	void P2SR_THISCALL_HOOK PartnerView::RenderView( sdk::CViewRender* self P2SR_EDX, const sdk::CViewSetup* view,
-	                                                 const void* hud_view, int clear_flags, int what_to_draw ) {
+	void PartnerView::RenderView( sdk::CViewRender* render, const sdk::CViewSetup* view, const void* hud_view,
+	                              int clear_flags, int what_to_draw ) {
 		PartnerView* instance = m_instance;
-		const auto   original = instance ? instance->m_render_view.previous< render_view_fn_t >( ) : nullptr;
-		if( !original )
-			return;
+		const int    slot     = instance ? instance->view_slot( render, view ) : -1;
+		const int    fps      = instance ? instance->m_max_fps.load( std::memory_order_relaxed ) : 0;
 
 		// only the partner's slot is ever capped; the controlled view renders.
-		const int slot = instance->view_slot( self, view );
-		const int fps  = instance->m_max_fps.load( std::memory_order_relaxed );
 		if( fps <= 0 || slot < 0 || slot != instance->partner_slot( ) ) {
-			original( self, view, hud_view, clear_flags, what_to_draw );
+			m_RenderView.original( render, view, hud_view, clear_flags, what_to_draw );
 			return;
 		}
 
@@ -257,7 +244,7 @@ namespace p2sr {
 		}
 
 		// render it for real.
-		original( self, view, hud_view, clear_flags, what_to_draw );
+		m_RenderView.original( render, view, hud_view, clear_flags, what_to_draw );
 		instance->m_rendered.fetch_add( 1, std::memory_order_relaxed );
 
 		// and keep the picture for the next frames.

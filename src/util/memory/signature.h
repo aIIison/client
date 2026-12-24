@@ -173,6 +173,11 @@ namespace p2sr {
 			return m_text != nullptr;
 		}
 
+		// whether the code at an address is the module's and fits.
+		bool fits( Address start ) const {
+			return ported( ) && module( ).matches( start, parse_marks( m_text ).m_bytes.c_str( ) );
+		}
+
 		// goes through the whole module each time.
 		found_signature_t find( ) const {
 			if( !ported( ) )

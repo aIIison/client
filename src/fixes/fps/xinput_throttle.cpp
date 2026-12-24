@@ -1,8 +1,5 @@
 #include "xinput_throttle.h"
 
-#include "address.h"
-#include "fixes_signatures.h"
-
 #include <chrono>
 
 namespace p2sr {
@@ -27,19 +24,8 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool XInputThrottle::install( const portal2_modules_t& modules ) {
-		if( m_instance || m_get_state.installed( ) )
-			return false;
-
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_input_system || !game || !game->xinput_get_state_call )
-			return false;
-
-		// the operand of PollXDevices' indirect call is inputsystem's stored XInputGetState pointer, filled once from
-		// XInput1_3.dll at startup.
-		const Address call = modules.m_input_system.find( game->xinput_get_state_call );
-		auto*         slot = call.operand< void** >( game->xref_xinput_get_state_pointer );
-		if( !slot || !modules.m_input_system.contains( Address{ slot }, sizeof( void* ) ) || !*slot )
+	bool XInputThrottle::install( ) {
+		if( m_instance || installed( ) )
 			return false;
 
 		// ask every slot the first time.
@@ -50,7 +36,7 @@ namespace p2sr {
 
 		m_instance = this;
 
-		if( !m_get_state.install( slot, reinterpret_cast< void* >( &GetState ) ) ) {
+		if( !m_XInputGetState.install< &XInputGetState >( &sdk::XInputGetState, sdk::input_system( ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
@@ -59,35 +45,34 @@ namespace p2sr {
 	}
 
 	void XInputThrottle::remove( ) {
-		m_get_state.remove( );
+		m_XInputGetState.remove( );
 		m_enabled.store( false, std::memory_order_relaxed );
 
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
-	std::uint32_t P2SR_STDCALL XInputThrottle::GetState( std::uint32_t user_index, void* state ) {
+	std::uint32_t XInputThrottle::XInputGetState( std::uint32_t slot, void* state ) {
 		XInputThrottle* instance = m_instance;
-		auto            original = instance ? instance->m_get_state.previous< get_state_fn_t >( ) : nullptr;
-		if( !original )
+		if( !instance )
 			return xinput_device_not_connected;
 
 		const std::uint64_t now = now_ms( );
 
 		// still empty a moment ago? PollXDevices acts on a not-connected result only for a slot it still considers
 		// connected, so repeating it for an absent slot changes nothing.
-		if( user_index < slot_count && instance->enabled( ) &&
-		    xinput_probe_skippable( instance->m_absent[ user_index ], now, instance->m_next_probe[ user_index ] ) ) {
+		if( slot < slot_count && instance->enabled( ) &&
+		    xinput_probe_skippable( instance->m_absent[ slot ], now, instance->m_next_probe[ slot ] ) ) {
 			instance->m_skipped.fetch_add( 1, std::memory_order_relaxed );
 			return xinput_device_not_connected;
 		}
 
-		const std::uint32_t result = original( user_index, state );
+		const std::uint32_t result = m_XInputGetState.original( slot, state );
 
 		// remember whether the slot was empty, and when to ask again.
-		if( user_index < slot_count ) {
-			instance->m_absent[ user_index ]     = result == xinput_device_not_connected;
-			instance->m_next_probe[ user_index ] = now + xinput_absent_probe_interval_ms;
+		if( slot < slot_count ) {
+			instance->m_absent[ slot ]     = result == xinput_device_not_connected;
+			instance->m_next_probe[ slot ] = now + xinput_absent_probe_interval_ms;
 		}
 
 		return result;

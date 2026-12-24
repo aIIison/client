@@ -305,7 +305,6 @@ namespace p2sr::game {
 			                                            "C7 85 ? ? ? ? 00 00 00 00 C6 45 ? 00 8B 10 68 ? ? ? ? 51 50 FF 52 5C A1 ? ? ? ? 83 C4 10 E9";
 			signatures.xref_paint_pool                = 1;
 			signatures.xref_paint_pool_users          = 71;
-			signatures.client_clear_input_slot        = 18;
 			signatures.engine_sound_stop_all_slot     = 9;
 			signatures.engine_type                    = "7CEngine";
 			signatures.engine_frame_timing            = 0x10;

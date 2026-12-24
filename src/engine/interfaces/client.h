@@ -2,6 +2,7 @@
 
 #include "engine_signatures.h"
 #include "interface.h"
+#include "virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -139,70 +140,32 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "VClient016" };
 
-		// Portal 2 has one slot more than the Alien Swarm SDK after Connect, and another before
-		// FrameStageNotify (docs/re/engine_events.md).
-		static constexpr std::size_t shutdown_slot{ 4 };
-		static constexpr std::size_t level_init_post_entity_slot{ 6 };
-		static constexpr std::size_t level_shutdown_slot{ 7 };
-		static constexpr std::size_t get_all_classes_slot{ 8 };
-		static constexpr std::size_t hud_update_slot{ 11 };
-		static constexpr std::size_t frame_stage_notify_slot{ 35 };
+		// Portal 2 has one slot more than the Alien Swarm SDK after Connect, and another before FrameStageNotify
+		// (docs/re/engine_events.md).
+		union {
+			Virtual< void( ), 4 > Shutdown;
+			Virtual< void( ), 6 > LevelInitPostEntity;
+			Virtual< void( ), 7 > LevelShutdown;
 
-		// DispatchUserMessage( type, bf_read& ): every user message the server sends reaches the client here
-		// (docs/re/coop.md).
-		static constexpr std::size_t dispatch_user_message_slot{ 36 };
+			// the head of the client's list of networked classes.
+			Virtual< ClientClass*( ), 8 > GetAllClasses;
 
-		// what the engine's record command asks the client first (docs/re/engine_events.md, "Recording a demo
-		// to a path").
-		static constexpr std::size_t can_record_demo_slot{ 50 };
-		static constexpr std::size_t on_demo_record_start_slot{ 51 };
+			Virtual< void( bool active ), 11 > HudUpdate;
 
-		// lets go of every held button.
-		void IN_ClearStates( ) {
-			call_virtual< void >( this, game::portal2_engine_signatures( ).client_clear_input_slot );
-		}
+			// lets go of every held button, and the mouse starts afresh (docs/re/savestates.md).
+			Virtual< void( ), 18 > IN_ClearStates;
 
-		void** ShutdownSlot( ) noexcept {
-			return method_slot( shutdown_slot );
-		}
+			Virtual< void( int stage ), 35 > FrameStageNotify;
 
-		void** LevelInitPostEntitySlot( ) noexcept {
-			return method_slot( level_init_post_entity_slot );
-		}
+			// every user message the server sends reaches the client here (docs/re/coop.md). data is a bf_read.
+			Virtual< bool( int type, void* data ), 36 > DispatchUserMessage;
 
-		void** LevelShutdownSlot( ) noexcept {
-			return method_slot( level_shutdown_slot );
-		}
-
-		Address HudUpdateAddress( ) const noexcept {
-			return method( hud_update_slot );
-		}
-
-		Address FrameStageNotifyAddress( ) const noexcept {
-			return method( frame_stage_notify_slot );
-		}
-
-		void** FrameStageNotifySlot( ) noexcept {
-			return method_slot( frame_stage_notify_slot );
-		}
-
-		void** DispatchUserMessageSlot( ) noexcept {
-			return method_slot( dispatch_user_message_slot );
-		}
-
-		// the head of the client's list of networked classes.
-		ClientClass* GetAllClasses( ) {
-			return call_virtual< ClientClass* >( this, get_all_classes_slot );
-		}
-
-		// false, with the reason in error, when the client won't record now.
-		bool CanRecordDemo( char* error, int size ) {
-			return call_virtual< bool, char*, int >( this, can_record_demo_slot, error, size );
-		}
-
-		void OnDemoRecordStart( const char* name ) {
-			call_virtual< void, const char* >( this, on_demo_record_start_slot, name );
-		}
+			// what the engine's record command asks the client first (docs/re/engine_events.md, "Recording a demo to a
+			// path"). false, with the reason in error, when the client won't record now.
+			Virtual< bool( char* error, int size ), 50 > CanRecordDemo;
+			Virtual< void( const char* name ), 51 >      OnDemoRecordStart;
+		};
 	};
+	static_assert( sizeof( IBaseClientDLL ) == 1, "nothing may stand before a Virtual" );
 
 }

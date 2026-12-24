@@ -1,6 +1,9 @@
 #pragma once
 
+#include "game_modules.h"
 #include "math_types.h"
+#include "method_table.h"
+#include "virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -61,18 +64,29 @@ namespace p2sr::sdk {
 
 	// the client's CViewRender: one view per split-screen slot.
 	struct CViewRender {
-		void*      m_vmt;
+		union {
+			void* m_vmt;
+
+			// draws one slot's view.
+			Virtual< void( const CViewSetup* view, const void* hud_view, int clear_flags, int what_to_draw ), 6 >
+			    RenderView;
+
+			// draws the depth map of one light into a texture. false when it didn't.
+			Virtual< bool( void* color, void* depth, const CViewSetup* view ), 29 > UpdateShadowDepthTexture;
+		};
+
 		CViewSetup m_UserView[ 2 ];
+
+		// its table, by its Render, which is in slot 5 (docs/re/fixes.md).
+		static inline MethodTable< CViewRender > table{
+		    client,
+		    "55 8B EC 81 EC 70 01 00 00 53 56 57 8B F9 8B 0D ? ? ? ? 89 7D F4 FF 15 ? ? ? ? 33 F6 88 45 FB 84 C0 74 1A "
+		    "8B 0D ? ? ? ? 6A 04 56 68 ? ? ? ? 56 68",
+		    on_linux( "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C "
+		              "FE FF FF 00 00 00 00 8B 45 08" ),
+		    5 };
 	};
 
 	static_assert( offsetof( CViewRender, m_UserView ) == 0x04, "CViewRender ABI changed" );
-
-	// the loaded map's worldbrushdata_t; only its count of func_occluders.
-	struct worldbrushdata_t {
-		std::uint8_t m_unknown_00[ 0x28 ];
-		int          numoccluders;
-	};
-
-	static_assert( offsetof( worldbrushdata_t, numoccluders ) == 0x28, "worldbrushdata_t ABI changed" );
 
 }

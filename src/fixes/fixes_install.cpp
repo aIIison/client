@@ -324,30 +324,23 @@ namespace p2sr {
 
 		// work that is done too often.
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
-		         why( names.shadow_manager, "shadow_cache: projected-shadow signature mismatch",
-		              "shadow_cache: not ported to this OS yet" ) );
-		require( m_flashlight_buckets.install( m_modules ),
-		         why( names.flashlight_bucket_flush, "flashlight_flush: flashlight-bucket signature mismatch",
-		              "flashlight_flush: not ported to this OS yet" ) );
-		require( m_xinput_throttle.install( m_modules ),
-		         why( names.xinput_get_state_call, "xinput_throttle: inputsystem XInput signature mismatch",
-		              "xinput_throttle: not applicable here: this OS has no XInput" ) );
-		require( m_occlusion_skip.install( m_modules ),
-		         why( names.world_occluder_count, "occlusion_skip: occlusion-pass signature mismatch",
-		              "occlusion_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
+		         "shadow_cache: projected-shadow signature mismatch" );
+		require( m_flashlight_buckets.install( ), "flashlight_flush: flashlight-bucket signature mismatch" );
+		require( m_xinput_throttle.install( ), why( sdk::XInputGetState.signature( ).ported( ),
+		                                            "xinput_throttle: inputsystem XInput signature mismatch",
+		                                            "xinput_throttle: not applicable here: this OS has no XInput" ) );
+		require( m_occlusion_skip.install( ), "occlusion_skip: occlusion-pass signature mismatch" );
 		require( m_vgui_screen_shadow_skip.install( m_modules ),
-		         why( names.current_view_id_store, "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch",
-		              "vgui_shadow_skip: not ported to this OS yet (docs/re/fixes.md)" ) );
+		         "vgui_shadow_skip: vgui-screen shadow-skip signature mismatch" );
 
 		// the depth reuse goes in only with the shadow cache, which tells it whose view each depth map is
 		// for. without that every view would count as the same viewer, which is wrong in split screen.
-		if( names.globals_frame && !m_shadow_cache.installed( ) )
+		if( !m_shadow_cache.installed( ) )
 			require( false, "shadow_depth_reuse: needs shadow_cache (it tells reuse whose view a depth map is for), "
 			                "which isn't installed" );
 		else
 			require( m_shadow_depth_reuse.install( m_modules, m_interfaces ),
-			         why( names.globals_frame, "shadow_depth_reuse: optional shadow-depth reuse unavailable",
-			              "shadow_depth_reuse: not ported to this OS yet" ) );
+			         "shadow_depth_reuse: optional shadow-depth reuse unavailable" );
 
 		// this comes before the frame queue, whose detour changes the bytes ForceSingleThreaded is found
 		// by.
