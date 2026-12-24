@@ -6,7 +6,6 @@
 #include "files.h"
 #include "folder_watch.h"
 #include "hook.h"
-#include "opcodes.h"
 #include "os.h"
 #include "raw_input.h"
 #include "shell.h"
@@ -101,7 +100,10 @@ namespace p2sr::tests {
 			if( !memory )
 				return false;
 
-			memory[ 0 ] = x86::ret;
+			// this byte has to be there at the end too.
+			constexpr std::uint8_t kept{ 42 };
+			memory[ 0 ] = kept;
+
 			os::protection_t old_protection{ };
 			os::protection_t restored{ };
 			os::region_t     region{ };
@@ -111,7 +113,7 @@ namespace p2sr::tests {
 			                region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
 			                os::protect( memory, page, old_protection, &restored ) &&
 			                restored == os::protection_t::read && os::query( memory + page - 1, region ) &&
-			                region.m_protection == os::protection_t::read_write && memory[ 0 ] == x86::ret;
+			                region.m_protection == os::protection_t::read_write && memory[ 0 ] == kept;
 
 			os::flush_instruction_cache( memory, page );
 			os::free_pages( memory, page );

@@ -39,7 +39,7 @@ the client. Start with [docs/modding.md](docs/modding.md).
 
 ## Pull requests
 - One issue per PR, and stay inside the issue's declared scope.
-- CI must be green: format check, build and tests.
+- The format check, build and tests pass. CI runs only for changes that need it ([AGENTS.md](AGENTS.md), step 5).
 - Describe how you verified each acceptance criterion. If you couldn't test in-game, say so.
 - Commit messages follow [docs/style.md](docs/style.md#commits): short imperative sentence, no
   trailing period, no type prefixes.
