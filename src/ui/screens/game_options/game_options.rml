@@ -99,17 +99,20 @@
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page" data-class-map-shown="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching">
-		<div class="settings-nav">
+		<div class="settings-nav" shared-part="">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div data-for="page : pages">
 					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
-					<div class="nav-page" data-class-selected="page.id == 'controls'" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections" data-if="page.id == 'controls'">
-						<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="section(0)">Key map</div>
-						<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="section(1)">Mouse</div>
-						<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="section(2)">Movement</div>
-						<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="section(3)">Custom actions</div>
+					<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.id != 'controls'">
+						<div data-if="page.id == 'controls'">
+							<div class="nav-section" data-class-selected="subsection == 0 &amp;&amp; !searching" data-event-click="section(0)">Key map</div>
+							<div class="nav-section" data-class-selected="subsection == 1 &amp;&amp; !searching" data-event-click="section(1)">Mouse</div>
+							<div class="nav-section" data-class-selected="subsection == 2 &amp;&amp; !searching" data-event-click="section(2)">Movement</div>
+							<div class="nav-section" data-class-selected="subsection == 3 &amp;&amp; !searching" data-event-click="section(3)">Custom actions</div>
+						</div>
+						<div data-if="page.id != 'controls'"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
 					</div>
 				</div>
 			</div>
@@ -133,10 +136,11 @@
 				</div>
 			</div>
 
-			<!-- the key map's picture -->
-			<div class="key-map-page swap" data-class-hidden="!map_view || subsection != 0 || searching"><div class="key-map" data-model="key_map"><template src="p2sr-key-map"/></div></div>
+			<!-- the key map's picture, and the list over the same place: they fade across -->
+			<div class="settings-views">
+			<div class="key-map-page reveal" data-class-hidden="!map_view || subsection != 0 || searching"><div class="key-map" data-model="key_map"><template src="p2sr-key-map"/></div></div>
 
-			<div class="settings-list page-turn swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-turned="turned" data-class-searching="searching">
+			<div class="settings-list page-turn reveal" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-turned="turned" data-class-searching="searching">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
 
@@ -151,6 +155,7 @@
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 
 				<div class="swap" spy-section="3" data-class-hidden="searching"><div data-model="custom_actions"><template src="p2sr-custom-actions"/></div></div>
+			</div>
 			</div>
 
 			<!-- the keys -->

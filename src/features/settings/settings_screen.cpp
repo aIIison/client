@@ -161,7 +161,7 @@ namespace p2sr::settings {
 		// the navigation first: the list page's place is one in it.
 		publish_navigation( );
 		m_section      = m_search.searching( ) ? -1 : m_model.selected( );
-		m_list_page    = nav_place( m_model.page( ) );
+		m_list_page    = nav_place( true, m_model.page( ) );
 		m_jump_section = m_model.jump_section( );
 		m_jump_row     = m_model.jump_row( );
 		m_jump_serial  = m_model.jump_serial( );
@@ -175,6 +175,10 @@ namespace p2sr::settings {
 		};
 		for( const char* name : names )
 			m_ui.dirty( m_handle, name );
+
+		// not while an added page shows.
+		if( m_ui.showing( screen_id ) )
+			unfold_in_navigation( m_list_page, *m_model.section_count( ) );
 
 		publish_bars( );
 		publish_page_rows( );
@@ -361,7 +365,7 @@ namespace p2sr::settings {
 
 	// the next page in the navigation from its first section, or the previous from its last.
 	bool SettingsScreen::turn_past( std::int32_t direction ) {
-		const std::int32_t place = nav_place( m_model.page( ) ) + direction;
+		const std::int32_t place = nav_place( true, m_model.page( ) ) + direction;
 		if( place < 0 || place >= static_cast< std::int32_t >( m_nav_count ) )
 			return false;
 
@@ -718,6 +722,7 @@ namespace p2sr::settings {
 		m_stale = true;
 		refresh( );
 		publish( );
+		unfold_in_navigation( m_list_page, *m_model.section_count( ) );
 
 		return m_ui.open( screen_id );
 	}

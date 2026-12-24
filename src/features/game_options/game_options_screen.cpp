@@ -443,7 +443,9 @@ namespace p2sr::game_options {
 		// the keyboard goes on from the section's first row.
 		focus_section( section );
 		m_focus_shown = false;
-		m_settings->set_subsection( m_handle, section );
+
+		// coming from the key map's picture the list fades in where it should be, without scrolling there.
+		m_settings->set_subsection( m_handle, section, -1, map_shown( ) );
 		publish( );
 
 		return true;

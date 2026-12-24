@@ -21,7 +21,7 @@
 		(features/settings/settings_screen.h).
 
 		The navigation lists the pages by group (page.group is the caption over
-		a group's first page); the page shown (list_page) has its sections
+		a group's first page); the page shown (nav_open, the list's own: list_page) has its sections
 		under it. The pages with a document of their own (Keys & mouse,
 		Viewsnaps, Split triggers, Mods & modpacks) share this screen group, so
 		going between pages switches in place, without a fade.
@@ -35,14 +35,15 @@
 </head>
 <body template="p2sr-screen" screen-group="settings" data-model="settings" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
-		<div class="settings-nav">
+		<div class="settings-nav" shared-part="">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div data-for="page : pages">
 					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
-					<div class="nav-page" data-class-selected="page.index == list_page" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections swap" data-class-hidden="page.index != list_page">
-						<div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)"><keep-in-view data-attrif-on="entry.index == section"/>{{ entry.label }}</div>
+					<div class="nav-page" data-class-selected="page.index == nav_open" data-event-click="page(page.index)">{{ page.label }}</div>
+					<div class="nav-sections swap" data-class-hidden="page.index != nav_open" data-class-unnamed="page.index != list_page">
+						<div data-if="!page.list"><div class="nav-section nav-blank" data-for="blank : nav_blanks">&nbsp;</div></div>
+						<div data-if="page.list"><div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)"><keep-in-view data-attrif-on="entry.index == section"/>{{ entry.label }}</div></div>
 					</div>
 				</div>
 			</div>

@@ -16,6 +16,9 @@ namespace p2sr {
 		// laid out alone (third_party/rmlui/P2SR_PATCHES.md): the rows of the long boards.
 		const Rml::String scrolled_row_attribute{ "p2sr-layout-boundary" };
 
+		// a part that every page of one screen-group has in the same place: it moves on while they cross over.
+		const Rml::String shared_part_attribute{ "shared-part" };
+
 		using display_t = Rml::Style::Display;
 
 		bool flex_box( const Rml::Element& element ) {
@@ -52,6 +55,15 @@ namespace p2sr {
 		bool lies_in( const Rml::Element& element, const Rml::Element& box ) {
 			for( const Rml::Element* parent = element.GetParentNode( ); parent; parent = parent->GetParentNode( ) ) {
 				if( parent == &box )
+					return true;
+			}
+
+			return false;
+		}
+
+		bool in_shared_part( const Rml::Element& element ) {
+			for( const Rml::Element* part = &element; part; part = part->GetParentNode( ) ) {
+				if( part->HasAttribute( shared_part_attribute ) )
 					return true;
 			}
 
@@ -136,7 +148,9 @@ namespace p2sr {
 		const Rml::Element* const         parent   = element.GetParentNode( );
 		const Rml::ElementDocument* const document = element.GetOwnerDocument( );
 
-		if( !parent || !document || !parent->IsVisible( true ) || !m_steady( m_context, document ) )
+		if( !parent || !document || !parent->IsVisible( true ) )
+			return false;
+		if( !m_steady( m_context, document ) && !in_shared_part( *parent ) )
 			return false;
 
 		// a row that scrolls shows another entry then, and nothing around it moves.
