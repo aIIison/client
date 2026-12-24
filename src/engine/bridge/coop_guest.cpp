@@ -18,6 +18,25 @@ namespace p2sr {
 		// a placement whose portal never shows moving is dropped after this.
 		constexpr std::uint32_t portal_wait_frames{ 120 };
 
+		// what the end flags are read from: the end node's looks and the player's team.
+		bool end_node_known( ) noexcept {
+			const auto& node = sdk::C_BaseAnimating::fields( );
+			return node.m_nSkin.known( ) && node.m_nModelIndex.known( ) &&
+			       sdk::C_BaseEntity::fields( ).m_iTeamNum.known( );
+		}
+
+		// what the portals placed are read from.
+		bool portals_known( ) noexcept {
+			return sdk::C_Portal_Player::fields( ).iNumPortalsPlaced.known( ) &&
+			       sdk::C_Prop_Portal::fields( ).all_known( );
+		}
+
+		// what the held portal gun is read from.
+		bool gun_known( ) noexcept {
+			return sdk::C_Portal_Player::fields( ).m_hActiveWeapon.known( ) &&
+			       sdk::C_WeaponPortalgun::fields( ).portals_known( );
+		}
+
 		// a portal not on a wall is at the game's invalid vector, every component FLT_MAX (docs/re/crosshair.md).
 		bool on_wall( const vector_t& at ) noexcept {
 			return at.m_x != FLT_MAX || at.m_y != FLT_MAX || at.m_z != FLT_MAX;
@@ -25,28 +44,6 @@ namespace p2sr {
 	}
 
 	CoopGuest* CoopGuest::m_instance{ };
-
-	bool client_fields_t::own_player_known( ) const noexcept {
-		return m_local_origin.known( ) && m_velocity.known( ) && m_flags.known( );
-	}
-
-	bool client_fields_t::gun_known( ) const noexcept {
-		const bool portals = m_blue_portal.known( ) && m_orange_portal.known( );
-		const bool fires   = m_can_fire_blue.known( ) && m_can_fire_orange.known( );
-
-		return m_portalgun && m_active_weapon.known( ) && portals && fires;
-	}
-
-	bool client_fields_t::portals_known( ) const noexcept {
-		if( !m_portal || !m_portals_placed.known( ) || !m_portal_origin.known( ) )
-			return false;
-
-		return m_portal_secondary.known( ) && m_portal_activated.known( ) && m_portal_fired_by.known( );
-	}
-
-	bool client_fields_t::end_node_known( ) const noexcept {
-		return m_base_animating && m_skin.known( ) && m_model_index.known( ) && m_team.known( );
-	}
 
 	CoopGuest::~CoopGuest( ) {
 		disconnect( );
@@ -59,7 +56,6 @@ namespace p2sr {
 		m_sources  = sources;
 		m_instance = this;
 
-		find_fields( );
 		report_missing_fields( problem, context );
 		find_events( problem, context );
 		wrap_buttons( problem, context );
@@ -75,69 +71,24 @@ namespace p2sr {
 		m_sources = sources_t{ };
 	}
 
-	// the networked fields, from the client's own tables.
-	void CoopGuest::find_fields( ) {
-		client_fields_t&        fields  = m_fields;
-		const sdk::ClientClass* classes = m_sources.m_base_client ? m_sources.m_base_client->GetAllClasses( ) : nullptr;
-		fields                          = client_fields_t{ };
-
-		// a player: the numbers of the level, where they are and where they look.
-		if( const sdk::ClientClass* player = find_client_class( classes, "CPortal_Player" ) ) {
-			fields.m_seconds_taken  = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.fNumSecondsTaken" );
-			fields.m_portals_placed = recv_prop_offset( player->m_pRecvTable, "m_StatsThisLevel.iNumPortalsPlaced" );
-			fields.m_team           = recv_prop_offset( player->m_pRecvTable, "m_iTeamNum" );
-			fields.m_local_origin   = recv_prop_offset( player->m_pRecvTable, "portallocaldata.m_vecOrigin" );
-			fields.m_other_origin   = recv_prop_offset( player->m_pRecvTable, "portalnonlocaldata.m_vecOrigin" );
-			fields.m_velocity       = recv_prop_offset( player->m_pRecvTable, "m_vecVelocity[0]" );
-			fields.m_flags          = recv_prop_offset( player->m_pRecvTable, "m_fFlags" );
-			fields.m_active_weapon  = recv_prop_offset( player->m_pRecvTable, "m_hActiveWeapon" );
-			fields.m_eye_pitch      = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[0]" );
-			fields.m_eye_yaw        = recv_prop_offset( player->m_pRecvTable, "m_angEyeAngles[1]" );
-			fields.m_view_offset    = recv_prop_offset( player->m_pRecvTable, "m_vecViewOffset[0]" );
-		}
-
-		// their gun: what it can fire and where its portals are.
-		fields.m_portalgun = find_client_class( classes, "CWeaponPortalgun" );
-		if( fields.m_portalgun ) {
-			fields.m_can_fire_blue   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_bCanFirePortal1" );
-			fields.m_can_fire_orange = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_bCanFirePortal2" );
-			fields.m_blue_portal     = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_vecBluePortalPos" );
-			fields.m_orange_portal   = recv_prop_offset( fields.m_portalgun->m_pRecvTable, "m_vecOrangePortalPos" );
-		}
-
-		// a prop's looks.
-		fields.m_base_animating = find_client_class( classes, "CBaseAnimating" );
-		if( fields.m_base_animating ) {
-			fields.m_skin        = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nSkin" );
-			fields.m_model_index = recv_prop_offset( fields.m_base_animating->m_pRecvTable, "m_nModelIndex" );
-		}
-
-		// a portal itself.
-		fields.m_portal = find_client_class( classes, "CProp_Portal" );
-		if( fields.m_portal ) {
-			fields.m_portal_origin    = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_ptOrigin" );
-			fields.m_portal_secondary = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bIsPortal2" );
-			fields.m_portal_activated = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_bActivated" );
-			fields.m_portal_fired_by  = recv_prop_offset( fields.m_portal->m_pRecvTable, "m_hFiredByPlayer" );
-		}
-	}
-
 	void CoopGuest::report_missing_fields( problem_fn_t problem, void* context ) const {
-		if( !m_fields.gun_known( ) )
+		const auto& player = sdk::C_Portal_Player::fields( );
+
+		if( !gun_known( ) )
 			problem(
 			    context,
 			    "custom_quickhud: the client's portal gun fields weren't found; the custom quickhud shows no portals" );
 
-		if( !m_fields.own_player_known( ) )
+		if( !player.movement_known( ) )
 			problem( context, "coop guest: the client's player position fields weren't found; the HUD's speed and zone "
 			                  "splits stay empty as a guest" );
 
-		if( !m_fields.m_other_origin.known( ) )
+		if( !player.nonlocal_vecOrigin.known( ) )
 			problem( context,
 			         "coop guest: the client's partner position field wasn't found; the partner's zone rules are "
 			         "off as a guest" );
 
-		if( !m_fields.m_view_offset.known( ) )
+		if( !player.m_vecViewOffset.known( ) )
 			problem( context,
 			         "coop guest: the client's view offset field wasn't found; the HUD's position shows no eye as "
 			         "a guest or in a demo" );
@@ -148,7 +99,8 @@ namespace p2sr {
 		const bool entities = m_sources.m_entities && m_sources.m_engine;
 
 		// the challenge mode timer.
-		const bool timer = entities && m_fields.m_seconds_taken.known( ) && m_sources.m_challenges;
+		const bool timer = entities && sdk::C_Portal_Player::fields( ).fNumSecondsTaken.known( ) &&
+		                   m_sources.m_challenges;
 		set_fires( event_t::cm_timer_start, timer );
 		set_fires( event_t::cm_timer_stop, timer && m_sources.m_scoreboard );
 
@@ -158,14 +110,14 @@ namespace p2sr {
 			         "are off as a guest" );
 
 		// its portals.
-		const bool portals = entities && m_fields.portals_known( );
+		const bool portals = entities && portals_known( );
 		set_fires( event_t::portal_placed, portals );
 
 		if( !portals )
 			problem( context, "coop guest: the client's portal fields weren't found; portal_placed is off as a guest" );
 
 		// the end flags.
-		const bool node = entities && m_fields.end_node_known( );
+		const bool node = entities && end_node_known( );
 		set_fires( event_t::cm_flags, node && m_sources.m_models );
 
 		if( !node )
@@ -227,9 +179,10 @@ namespace p2sr {
 	}
 
 	void CoopGuest::players( player_state_t& player, player_state_t& partner ) {
+		const auto&        fields = sdk::C_Portal_Player::fields( );
+		const std::int32_t number = read_player( );
 		player                    = player_state_t{ };
 		partner                   = player_state_t{ };
-		const std::int32_t number = read_player( );
 
 		// the buttons are the guest's own even before its player is there.
 		if( m_buttons_wrapped ) {
@@ -240,11 +193,11 @@ namespace p2sr {
 			player.m_side_move     = button_move( player.m_buttons, button_move_right, button_move_left );
 		}
 
-		const void* own = m_fields.own_player_known( ) ? entity( number ) : nullptr;
+		const sdk::C_Portal_Player* own = fields.movement_known( ) ? player_entity( number ) : nullptr;
 		if( own ) {
-			const std::uint32_t flags = m_fields.m_flags.of( own );
-			player.m_position         = m_fields.m_local_origin.of( own );
-			player.m_velocity         = m_fields.m_velocity.of( own );
+			const std::uint32_t flags = own->m_fFlags( );
+			player.m_position         = own->local_vecOrigin( );
+			player.m_velocity         = own->m_vecVelocity( );
 			player.m_grounded         = ( flags & sdk::entity_flag_on_ground ) != 0;
 			player.m_ducked           = ( flags & sdk::entity_flag_ducking ) != 0;
 			player.m_known            = true;
@@ -252,32 +205,32 @@ namespace p2sr {
 		}
 
 		// the partner: its position only, a snapshot late; its velocity and buttons never reach this client.
-		const bool  coop  = m_fields.m_other_origin.known( ) && ( number == 1 || number == 2 );
-		const void* other = coop ? entity( 3 - number ) : nullptr;
+		const bool                  coop  = fields.nonlocal_vecOrigin.known( ) && ( number == 1 || number == 2 );
+		const sdk::C_Portal_Player* other = coop ? player_entity( 3 - number ) : nullptr;
 		if( other ) {
-			partner.m_position = m_fields.m_other_origin.of( other );
+			partner.m_position = other->nonlocal_vecOrigin( );
 			partner.m_known    = true;
 		}
 	}
 
 	bool CoopGuest::view_offset( vector_t& offset ) const noexcept {
-		const void* player = m_fields.m_view_offset.known( ) ? entity( read_player( ) ) : nullptr;
-		if( !player )
+		const bool                  known = sdk::C_Portal_Player::fields( ).m_vecViewOffset.known( );
+		const sdk::C_Portal_Player* read  = known ? player_entity( read_player( ) ) : nullptr;
+		if( !read )
 			return false;
 
-		offset = m_fields.m_view_offset.of( player );
+		offset = read->m_vecViewOffset( );
 		return true;
 	}
 
 	bool CoopGuest::sent_angles( vector_t& angles ) const noexcept {
-		const bool  known  = m_fields.m_eye_pitch.known( ) && m_fields.m_eye_yaw.known( );
-		const void* player = known ? own_player( ) : nullptr;
-		if( !player )
+		const bool                  known = sdk::C_Portal_Player::fields( ).eye_angles_known( );
+		const sdk::C_Portal_Player* own   = known ? own_player( ) : nullptr;
+		if( !own )
 			return false;
 
 		// sent as 0 to 360; a view's pitch is -90 to 90.
-		angles = { std::remainder( m_fields.m_eye_pitch.of( player ), 360.0f ),
-		           std::remainder( m_fields.m_eye_yaw.of( player ), 360.0f ), 0.0f };
+		angles = { std::remainder( own->eye_pitch( ), 360.0f ), std::remainder( own->eye_yaw( ), 360.0f ), 0.0f };
 
 		return true;
 	}
@@ -296,43 +249,38 @@ namespace p2sr {
 		m_end_node_search = 0;
 	}
 
-	bool CoopGuest::portal_gun( std::int32_t player, portal_gun_t& out ) const noexcept {
-		if( !m_sources.m_entities || !m_fields.gun_known( ) )
+	bool CoopGuest::portal_gun( std::int32_t number, portal_gun_t& out ) const noexcept {
+		if( !m_sources.m_entities || !gun_known( ) )
 			return false;
 
 		// no gun, unless one is found.
-		out                = { };
-		const void* holder = entity( player );
+		out                                = { };
+		const sdk::C_Portal_Player* holder = player_entity( number );
 		if( !holder )
 			return true;
 
 		// no weapon is the invalid handle, whose index is past every entity: the entity list doesn't check it.
-		const std::int32_t index  = handle_index( m_fields.m_active_weapon.of( holder ) );
+		const std::int32_t index  = handle_index( holder->m_hActiveWeapon( ) );
 		const bool         exists = index > 0 && index <= m_sources.m_entities->GetHighestEntityIndex( );
-		const void*        weapon = exists ? entity_of_class( index, m_fields.m_portalgun ) : nullptr;
+		const auto*        weapon = exists ? entity_of_class< sdk::C_WeaponPortalgun >( index ) : nullptr;
 		if( !weapon )
 			return true;
 
 		out.m_held          = true;
-		out.m_can_fire[ 0 ] = m_fields.m_can_fire_blue.of( weapon ) != 0;
-		out.m_can_fire[ 1 ] = m_fields.m_can_fire_orange.of( weapon ) != 0;
-		out.m_placed[ 0 ]   = on_wall( m_fields.m_blue_portal.of( weapon ) );
-		out.m_placed[ 1 ]   = on_wall( m_fields.m_orange_portal.of( weapon ) );
+		out.m_can_fire[ 0 ] = weapon->m_bCanFirePortal1( );
+		out.m_can_fire[ 1 ] = weapon->m_bCanFirePortal2( );
+		out.m_placed[ 0 ]   = on_wall( weapon->m_vecBluePortalPos( ) );
+		out.m_placed[ 1 ]   = on_wall( weapon->m_vecOrangePortalPos( ) );
 
 		return true;
 	}
 
-	void* CoopGuest::entity( std::int32_t index ) const noexcept {
+	sdk::C_BaseEntity* CoopGuest::entity( std::int32_t index ) const noexcept {
 		return m_sources.m_entities && index > 0 ? m_sources.m_entities->GetClientEntity( index ) : nullptr;
 	}
 
-	const void* CoopGuest::entity_of_class( std::int32_t index, const sdk::ClientClass* wanted ) const {
-		sdk::IClientNetworkable* networkable = m_sources.m_entities->GetClientNetworkable( index );
-		return networkable && networkable->GetClientClass( ) == wanted ? entity( index ) : nullptr;
-	}
-
-	const void* CoopGuest::own_player( ) const noexcept {
-		return m_sources.m_engine ? entity( m_sources.m_engine->GetLocalPlayer( ) ) : nullptr;
+	const sdk::C_Portal_Player* CoopGuest::own_player( ) const noexcept {
+		return m_sources.m_engine ? player_entity( m_sources.m_engine->GetLocalPlayer( ) ) : nullptr;
 	}
 
 	bool CoopGuest::count_portals( std::int32_t placed ) {
@@ -377,27 +325,26 @@ namespace p2sr {
 
 	// the portals placed statistic goes up when one of the player's portals moved; which one, and where, comes from the
 	// portal entities the player fired. the entity list is walked only on those frames.
-	void CoopGuest::report_portals( const void* player, std::int32_t tick ) {
+	void CoopGuest::report_portals( const sdk::C_Portal_Player* player, std::int32_t tick ) {
 		// at the start, what is there is where the player's portals already were.
-		const bool only_note = count_portals( m_fields.m_portals_placed.of( player ) );
+		const bool only_note = count_portals( player->iNumPortalsPlaced( ) );
 		if( !only_note && !m_pending_portals )
 			return;
 
 		const int local   = m_sources.m_engine->GetLocalPlayer( );
 		const int highest = m_sources.m_entities->GetHighestEntityIndex( );
 		for( int index = 1; index <= highest; ++index ) {
-			const void* portal = entity_of_class( index, m_fields.m_portal );
-			if( !portal || handle_index( m_fields.m_portal_fired_by.of( portal ) ) != local ||
-			    !m_fields.m_portal_activated.of( portal ) )
+			const auto* portal = entity_of_class< sdk::C_Prop_Portal >( index );
+			if( !portal || handle_index( portal->m_hFiredByPlayer( ) ) != local || !portal->m_bActivated( ) )
 				continue;
 
-			const vector_t origin = m_fields.m_portal_origin.of( portal );
+			const vector_t origin = portal->m_ptOrigin( );
 			const bool     moved  = portal_moved( index, origin );
 			if( only_note || !moved || m_pending_portals <= 0 )
 				continue;
 
 			--m_pending_portals;
-			const std::int32_t number = m_fields.m_portal_secondary.of( portal ) ? 1 : 0;
+			const std::int32_t number = portal->m_bIsPortal2( ) ? 1 : 0;
 			m_sources.m_events->dispatch( portal_placed_event_t{ 0, number, origin, tick } );
 		}
 
@@ -426,8 +373,8 @@ namespace p2sr {
 
 		const int highest = m_sources.m_entities->GetHighestEntityIndex( );
 		for( int index = 1; index <= highest; ++index ) {
-			const void* node = entity_of_class( index, m_fields.m_base_animating );
-			if( node && m_fields.m_model_index.of( node ) == model ) {
+			const auto* node = entity_of_class< sdk::C_BaseAnimating >( index );
+			if( node && node->m_nModelIndex( ) == model ) {
 				m_end_node_index = index;
 				m_end_node       = node;
 
@@ -443,19 +390,18 @@ namespace p2sr {
 	}
 
 	void CoopGuest::print_end_node( ) const {
-		const bool known = m_end_node && m_fields.m_skin.known( );
+		const bool known = m_end_node && sdk::C_BaseAnimating::fields( ).m_nSkin.known( );
 		console_print( "[p2sr] coop end node model %d entity %d skin %d\n", end_node_model( ),
-		               m_end_node ? m_end_node_index : -1,
-		               known ? static_cast< int >( m_fields.m_skin.of( m_end_node ) ) : -1 );
+		               m_end_node ? m_end_node_index : -1, known ? static_cast< int >( m_end_node->m_nSkin( ) ) : -1 );
 	}
 
 	// the end node's skin says which team's flag is in.
-	bool CoopGuest::report_flags( const void* player, std::int32_t tick, player_flags_t& touched ) {
+	bool CoopGuest::report_flags( const sdk::C_Portal_Player* player, std::int32_t tick, player_flags_t& touched ) {
 		cm_end_flags_t flags{ };
-		if( !find_end_node( ) || !cm_end_flags_from_skin( m_fields.m_skin.of( m_end_node ), flags ) )
+		if( !find_end_node( ) || !cm_end_flags_from_skin( m_end_node->m_nSkin( ), flags ) )
 			return false;
 
-		const std::int32_t team = m_fields.m_team.of( player );
+		const std::int32_t team = player->m_iTeamNum( );
 		if( team != coop_team_first && team != coop_team_second )
 			return false;
 

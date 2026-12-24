@@ -6,51 +6,12 @@
 #include "coop_logic.h"
 #include "events.h"
 #include "game_state.h"
-#include "interfaces/entity_field.h"
+#include "interfaces/client_entities.h"
 
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
-
-	// the networked fields the client's own entities are read by, as offsets into the entity; -1 where the
-	// client has none (docs/re/coop.md).
-	struct client_fields_t {
-		const sdk::ClientClass*              m_base_animating{ };
-		const sdk::ClientClass*              m_portal{ };
-		sdk::entity_field_t< float >         m_seconds_taken;   // CPortal_Player m_StatsThisLevel.fNumSecondsTaken
-		sdk::entity_field_t< std::int32_t >  m_portals_placed;  // CPortal_Player m_StatsThisLevel.iNumPortalsPlaced
-		sdk::entity_field_t< std::int32_t >  m_team;            // CPortal_Player m_iTeamNum
-		sdk::entity_field_t< std::uint8_t >  m_skin;            // CBaseAnimating m_nSkin
-		sdk::entity_field_t< std::int16_t >  m_model_index;     // CBaseAnimating m_nModelIndex
-		sdk::entity_field_t< vector_t >      m_local_origin;    // CPortal_Player portallocaldata.m_vecOrigin
-		sdk::entity_field_t< vector_t >      m_other_origin;    // CPortal_Player portalnonlocaldata.m_vecOrigin
-		sdk::entity_field_t< vector_t >      m_velocity;        // CPortal_Player m_vecVelocity[0], the local player's
-		sdk::entity_field_t< std::uint32_t > m_flags;           // CPortal_Player m_fFlags
-		sdk::entity_field_t< float >         m_eye_pitch;       // CPortal_Player m_angEyeAngles[0]
-		sdk::entity_field_t< float >         m_eye_yaw;         // CPortal_Player m_angEyeAngles[1]
-		sdk::entity_field_t< vector_t >      m_view_offset;     // CPortal_Player m_vecViewOffset[0], the local player's
-
-		// a portal. its m_ptOrigin is its place in the world: m_vecOrigin is from a panel it stands on.
-		sdk::entity_field_t< vector_t >      m_portal_origin;     // CProp_Portal m_ptOrigin
-		sdk::entity_field_t< std::uint8_t >  m_portal_secondary;  // CProp_Portal m_bIsPortal2
-		sdk::entity_field_t< std::uint8_t >  m_portal_activated;  // CProp_Portal m_bActivated
-		sdk::entity_field_t< std::uint32_t > m_portal_fired_by;   // CProp_Portal m_hFiredByPlayer
-
-		// the portal gun the player holds (docs/re/crosshair.md).
-		const sdk::ClientClass*              m_portalgun{ };     // CWeaponPortalgun
-		sdk::entity_field_t< std::uint32_t > m_active_weapon;    // CPortal_Player m_hActiveWeapon
-		sdk::entity_field_t< std::uint8_t >  m_can_fire_blue;    // CWeaponPortalgun m_bCanFirePortal1
-		sdk::entity_field_t< std::uint8_t >  m_can_fire_orange;  // CWeaponPortalgun m_bCanFirePortal2
-		sdk::entity_field_t< vector_t >      m_blue_portal;      // CWeaponPortalgun m_vecBluePortalPos
-		sdk::entity_field_t< vector_t >      m_orange_portal;    // CWeaponPortalgun m_vecOrangePortalPos
-
-		// whether every field that part reads was found.
-		bool own_player_known( ) const noexcept;
-		bool gun_known( ) const noexcept;
-		bool portals_known( ) const noexcept;
-		bool end_node_known( ) const noexcept;
-	};
 
 	// a portal gun as the stock crosshair's portal indicators read it.
 	struct portal_gun_t {
@@ -67,7 +28,6 @@ namespace p2sr {
 		struct sources_t {
 			Events*                 m_events;
 			sdk::ICvar*             m_cvar;
-			sdk::IBaseClientDLL*    m_base_client;
 			sdk::IVEngineClient*    m_engine;
 			sdk::IClientEntityList* m_entities;
 			sdk::IVModelInfoClient* m_models;      // null where its lookup by name isn't known either
@@ -95,32 +55,32 @@ namespace p2sr {
 		}
 
 		// a client entity by its index; null for none.
-		void* entity( std::int32_t index ) const noexcept;
+		sdk::C_BaseEntity* entity( std::int32_t index ) const noexcept;
+
+		// a player's entity: online the host is number 1 and the guest 2, in split screen a slot's number is one more.
+		sdk::C_Portal_Player* player_entity( std::int32_t number ) const noexcept {
+			return static_cast< sdk::C_Portal_Player* >( entity( number ) );
+		}
 
 		// the local player's entity; null outside a level.
-		const void* own_player( ) const noexcept;
+		const sdk::C_Portal_Player* own_player( ) const noexcept;
 
 		// both players as the client sees them: its own with its buttons, the other at its networked position.
 		void players( player_state_t& player, player_state_t& partner );
-
-		// the seconds the game's challenge mode timer has counted for the player.
-		float seconds_taken( const void* player ) const noexcept {
-			return m_fields.m_seconds_taken.of( player );
-		}
 
 		// the player's view: its eye less its origin, and the angles the server sent. false when not known.
 		bool view_offset( vector_t& offset ) const noexcept;
 		bool sent_angles( vector_t& angles ) const noexcept;
 
-		// the portal gun of the player with that entity index. false, out untouched, when the fields aren't known.
-		bool portal_gun( std::int32_t player, portal_gun_t& out ) const noexcept;
+		// the portal gun of the player with that number. false, out untouched, when the fields aren't known.
+		bool portal_gun( std::int32_t number, portal_gun_t& out ) const noexcept;
 
 		// the portals the player placed since the last frame, as events.
-		void report_portals( const void* player, std::int32_t tick );
+		void report_portals( const sdk::C_Portal_Player* player, std::int32_t tick );
 
 		// the end flags newly touched, as events. touched is what is known of them, the player's own first.
 		// true when both are in with this: the game ended the run.
-		bool report_flags( const void* player, std::int32_t tick, player_flags_t& touched );
+		bool report_flags( const sdk::C_Portal_Player* player, std::int32_t tick, player_flags_t& touched );
 
 		// p2sr_debug_client_player: a split-screen slot read the way a guest reads its own player; -1 for none.
 		std::int32_t view_slot( ) const noexcept {
@@ -132,10 +92,6 @@ namespace p2sr {
 		}
 
 		// for the development commands.
-		const client_fields_t& fields( ) const noexcept {
-			return m_fields;
-		}
-
 		bool buttons_wrapped( ) const noexcept {
 			return m_buttons_wrapped;
 		}
@@ -151,7 +107,6 @@ namespace p2sr {
 
 		static void P2SR_CDECL ButtonCommand( const sdk::CCommand& command );
 
-		void find_fields( );
 		void report_missing_fields( problem_fn_t problem, void* context ) const;
 		void find_events( problem_fn_t problem, void* context );
 		void wrap_buttons( problem_fn_t problem, void* context );
@@ -161,8 +116,15 @@ namespace p2sr {
 			m_fires[ static_cast< std::size_t >( event ) ] = fires;
 		}
 
-		// the entity at index when it is of that class, else null.
-		const void* entity_of_class( std::int32_t index, const sdk::ClientClass* wanted ) const;
+		// the entity at index when it is exactly of that class, else null.
+		template < typename entity_t >
+		const entity_t* entity_of_class( std::int32_t index ) const {
+			sdk::IClientNetworkable* networkable = m_sources.m_entities->GetClientNetworkable( index );
+			if( !networkable || networkable->GetClientClass( ) != entity_t::client_class( ) )
+				return nullptr;
+
+			return static_cast< const entity_t* >( entity( index ) );
+		}
 
 		// the entity index of the player that is read: the local one, or p2sr_debug_client_player's slot's.
 		std::int32_t read_player( ) const noexcept;
@@ -178,10 +140,9 @@ namespace p2sr {
 
 		static CoopGuest* m_instance;
 
-		sources_t       m_sources{ };
-		client_fields_t m_fields;
-		bool            m_fires[ event_count ]{ };
-		std::int32_t    m_view_slot{ -1 };
+		sources_t    m_sources{ };
+		bool         m_fires[ event_count ]{ };
+		std::int32_t m_view_slot{ -1 };
 
 		// its buttons, from the client's commands: '+' then '-' for each.
 		ClientButtons m_buttons;
@@ -196,9 +157,9 @@ namespace p2sr {
 		seen_portal_t m_seen_portals[ 4 ]{ };
 
 		// the end node.
-		std::int32_t  m_end_node_index{ -1 };
-		const void*   m_end_node{ };
-		std::uint32_t m_end_node_search{ };  // frames until the next search
+		std::int32_t                m_end_node_index{ -1 };
+		const sdk::C_BaseAnimating* m_end_node{ };
+		std::uint32_t               m_end_node_search{ };  // frames until the next search
 	};
 
 }

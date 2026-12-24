@@ -934,9 +934,10 @@ Linux, 2 on Windows.
   - `RecvProp` (`0x3c` bytes): name `+0x00`, type `+0x04`, nested table `+0x28`, offset `+0x2c`.
   These are the public SDK's `client_class.h` / `dt_recv.h` layouts; the `RecvProp` and
   `RecvTable` constructors (`0x1010c520`, `0x1010c4f0`) write the same offsets.
-- **Used by:** `install_coop` finds, through `find_client_class` and `recv_prop_offset`:
-  `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
-  `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`) and `m_iTeamNum`; `CBaseAnimating`
+- **Used by:** the client's entity classes (`src/engine/interfaces/client_entities.cpp`,
+  [entity_fields.md](entity_fields.md#the-clients-classes)) find, through `find_client_class` and
+  `recv_prop_offset`: `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
+  `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`); `CBaseEntity` `m_iTeamNum`; `CBaseAnimating`
   `m_nSkin` and `m_nModelIndex`; `CProp_Portal` `m_ptOrigin` (`0x1014`), `m_bIsPortal2` (`0x1050`),
   `m_bActivated` (`0x34f0`) and `m_hFiredByPlayer` (`0x351c`). Offsets are read at run time, so
   nothing per OS is stored; a missing field turns off only the guest event that needs it, with

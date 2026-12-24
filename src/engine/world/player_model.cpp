@@ -1,11 +1,9 @@
 #include "player_model.h"
 
 #include "address.h"
-#include "bridge/coop_logic.h"
 #include "engine_signatures.h"
 #include "interfaces/engine.h"
 #include "interfaces/materials.h"
-#include "interfaces/temp_models.h"
 
 #include <algorithm>
 #include <limits>
@@ -109,17 +107,6 @@ namespace p2sr {
 		return m_set_origin && m_set_angles && m_lookup_sequence && m_set_sequence && m_set_cycle;
 	}
 
-	bool PlayerModel::find_fields( const sdk::ClientClass* classes ) {
-		const sdk::ClientClass* animating = find_client_class( classes, "CBaseAnimating" );
-		const sdk::RecvTable*   table     = animating ? animating->m_pRecvTable : nullptr;
-
-		m_model_index     = recv_prop_offset( table, "m_nModelIndex" );
-		m_render_colour   = recv_prop_offset( table, "m_clrRender" );
-		m_pose_parameters = recv_prop_offset( table, "m_flPoseParameter" );
-
-		return m_model_index.known( ) && m_render_colour.known( ) && m_pose_parameters.known( );
-	}
-
 	bool PlayerModel::find_renderable( const game::engine_signatures_t& signatures ) noexcept {
 		const std::size_t slots = signatures.renderable_slots;
 		if( !signatures.temp_model_renderable || !slots || !signatures.renderable_model_renderable_slot )
@@ -168,7 +155,7 @@ namespace p2sr {
 			return false;
 		}
 
-		if( !find_fields( sources.m_classes ) ) {
+		if( !sdk::C_BaseAnimating::fields( ).model_known( ) ) {
 			problem = "ghost: the client's model fields weren't found; the ghost is drawn as a plain figure";
 			return false;
 		}
@@ -269,9 +256,9 @@ namespace p2sr {
 		return false;
 	}
 
-	const void* PlayerModel::model_for( const void* player, robot_t robot ) {
+	const void* PlayerModel::model_for( const sdk::C_BaseAnimating* player, robot_t robot ) {
 		// the player's own.
-		const int   index = player ? m_model_index.of( player ) : 0;
+		const int   index = player ? player->m_nModelIndex( ) : 0;
 		const void* model = index > 0 ? m_model_info->GetModel( index ) : nullptr;
 
 		m_default = !model;
@@ -324,7 +311,7 @@ namespace p2sr {
 	}
 
 	void PlayerModel::tint( std::uint32_t colour ) {
-		colour_t& channels = m_render_colour.of( m_entity );
+		sdk::C_BaseAnimating::colour_t& channels = m_entity->m_clrRender( );
 
 		for( int channel = 0; channel < 3; ++channel )
 			channels[ channel ] = static_cast< std::uint8_t >( colour >> ( 16 - channel * 8 ) );
@@ -338,7 +325,7 @@ namespace p2sr {
 			alpha->SetAlphaModulation( static_cast< std::uint8_t >( doubled ) );
 	}
 
-	bool PlayerModel::show( const player_pose_t& pose, const void* player, robot_t robot ) {
+	bool PlayerModel::show( const player_pose_t& pose, const sdk::C_BaseAnimating* player, robot_t robot ) {
 		if( !installed( ) || !*m_temp_models )
 			return false;
 
@@ -364,7 +351,7 @@ namespace p2sr {
 		m_set_sequence( m_entity, m_sequences[ static_cast< std::size_t >( pose.m_animation ) ] );
 		m_set_cycle( m_entity, pose.m_cycle );
 
-		pose_parameters_t& parameters  = m_pose_parameters.of( m_entity );
+		auto& parameters               = m_entity->m_flPoseParameter( );
 		parameters[ move_x_parameter ] = pose.m_move_x * 0.5f + 0.5f;
 		parameters[ move_y_parameter ] = pose.m_move_y * 0.5f + 0.5f;
 

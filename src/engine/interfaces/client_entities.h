@@ -1,0 +1,272 @@
+#pragma once
+
+#include "client.h"
+#include "entity_field.h"
+#include "game_state.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace p2sr::sdk {
+
+	// the client's entities, under the SDK's names. as on the server (server.h), each class looks its fields up once,
+	// by name, here in the networked variables the client receives (docs/re/entity_fields.md). an accessor adds only
+	// the offset, and may be used only for a field that was found.
+
+	// a networked class by its network name in the client's list of them; null when it isn't there.
+	const ClientClass* find_client_class( const ClientClass* classes, const char* name ) noexcept;
+
+	// the offset of the networked field called path in table, when it has that type; -1 when there is none. "a.b" is a
+	// field of an embedded table. a table's own fields come before those of the tables in it.
+	std::ptrdiff_t recv_prop_offset( const RecvTable* table, const char* path, SendPropType type ) noexcept;
+
+	// looks up every class's fields. classes is the client's list; without one no field is known.
+	void find_client_fields( const ClientClass* classes ) noexcept;
+
+	class C_BaseEntity : public Interface {
+	public:
+		struct fields_t {
+			entity_field_t< std::int32_t > m_iTeamNum;
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		static void find_fields( const ClientClass* classes ) noexcept;
+
+		std::int32_t m_iTeamNum( ) const noexcept {
+			return m_fields.m_iTeamNum.of( this );
+		}
+
+	private:
+		inline static fields_t m_fields;
+	};
+
+	class C_BaseAnimating : public C_BaseEntity {
+	public:
+		using colour_t          = std::array< std::uint8_t, 4 >;
+		using pose_parameters_t = std::array< float, 24 >;
+
+		struct fields_t {
+			entity_field_t< std::uint8_t >      m_nSkin;
+			entity_field_t< std::int16_t >      m_nModelIndex;
+			entity_field_t< colour_t >          m_clrRender;
+			entity_field_t< pose_parameters_t > m_flPoseParameter;
+
+			// what a model is chosen, tinted and posed by.
+			bool model_known( ) const noexcept {
+				return m_nModelIndex.known( ) && m_clrRender.known( ) && m_flPoseParameter.known( );
+			}
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		// the class as the server names it: an entity of exactly this class has it. null when the client has none.
+		static const ClientClass* client_class( ) noexcept {
+			return m_class;
+		}
+
+		static void find_fields( const ClientClass* classes ) noexcept;
+
+		std::uint8_t m_nSkin( ) const noexcept {
+			return m_fields.m_nSkin.of( this );
+		}
+
+		std::int16_t m_nModelIndex( ) const noexcept {
+			return m_fields.m_nModelIndex.of( this );
+		}
+
+		colour_t& m_clrRender( ) noexcept {
+			return m_fields.m_clrRender.of( this );
+		}
+
+		// each 0 to 1 over its range.
+		pose_parameters_t& m_flPoseParameter( ) noexcept {
+			return m_fields.m_flPoseParameter.of( this );
+		}
+
+	private:
+		inline static fields_t           m_fields;
+		inline static const ClientClass* m_class{ };
+	};
+
+	class C_Portal_Player final : public C_BaseAnimating {
+	public:
+		struct fields_t {
+			entity_field_t< float >         fNumSecondsTaken;    // m_StatsThisLevel.fNumSecondsTaken
+			entity_field_t< std::int32_t >  iNumPortalsPlaced;   // m_StatsThisLevel.iNumPortalsPlaced
+			entity_field_t< vector_t >      local_vecOrigin;     // portallocaldata.m_vecOrigin
+			entity_field_t< vector_t >      nonlocal_vecOrigin;  // portalnonlocaldata.m_vecOrigin
+			entity_field_t< vector_t >      m_vecVelocity;
+			entity_field_t< vector_t >      m_vecViewOffset;
+			entity_field_t< std::uint32_t > m_fFlags;
+			entity_field_t< std::uint32_t > m_hActiveWeapon;
+			entity_field_t< float >         eye_pitch;  // m_angEyeAngles[0]
+			entity_field_t< float >         eye_yaw;    // m_angEyeAngles[1]
+
+			// what the local player's movement is read from.
+			bool movement_known( ) const noexcept {
+				return local_vecOrigin.known( ) && m_vecVelocity.known( ) && m_fFlags.known( );
+			}
+
+			bool eye_angles_known( ) const noexcept {
+				return eye_pitch.known( ) && eye_yaw.known( );
+			}
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		static void find_fields( const ClientClass* classes ) noexcept;
+
+		// this level's statistics.
+		float fNumSecondsTaken( ) const noexcept {
+			return m_fields.fNumSecondsTaken.of( this );
+		}
+
+		std::int32_t iNumPortalsPlaced( ) const noexcept {
+			return m_fields.iNumPortalsPlaced.of( this );
+		}
+
+		// the server sends a player's own place to its client, and to every other client in another field.
+		const vector_t& local_vecOrigin( ) const noexcept {
+			return m_fields.local_vecOrigin.of( this );
+		}
+
+		const vector_t& nonlocal_vecOrigin( ) const noexcept {
+			return m_fields.nonlocal_vecOrigin.of( this );
+		}
+
+		// the local player's only.
+		const vector_t& m_vecVelocity( ) const noexcept {
+			return m_fields.m_vecVelocity.of( this );
+		}
+
+		// the local player's only.
+		const vector_t& m_vecViewOffset( ) const noexcept {
+			return m_fields.m_vecViewOffset.of( this );
+		}
+
+		std::uint32_t m_fFlags( ) const noexcept {
+			return m_fields.m_fFlags.of( this );
+		}
+
+		std::uint32_t m_hActiveWeapon( ) const noexcept {
+			return m_fields.m_hActiveWeapon.of( this );
+		}
+
+		// m_angEyeAngles, from 0 to 360 degrees.
+		float eye_pitch( ) const noexcept {
+			return m_fields.eye_pitch.of( this );
+		}
+
+		float eye_yaw( ) const noexcept {
+			return m_fields.eye_yaw.of( this );
+		}
+
+	private:
+		inline static fields_t m_fields;
+	};
+
+	class C_WeaponPortalgun final : public C_BaseAnimating {
+	public:
+		struct fields_t {
+			entity_field_t< std::uint8_t > m_bCanFirePortal1;
+			entity_field_t< std::uint8_t > m_bCanFirePortal2;
+			entity_field_t< vector_t >     m_vecBluePortalPos;
+			entity_field_t< vector_t >     m_vecOrangePortalPos;
+
+			bool portals_known( ) const noexcept {
+				const bool fires  = m_bCanFirePortal1.known( ) && m_bCanFirePortal2.known( );
+				const bool places = m_vecBluePortalPos.known( ) && m_vecOrangePortalPos.known( );
+
+				return fires && places;
+			}
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		static const ClientClass* client_class( ) noexcept {
+			return m_class;
+		}
+
+		static void find_fields( const ClientClass* classes ) noexcept;
+
+		// whether it fires the first (blue) and the second (orange) portal.
+		bool m_bCanFirePortal1( ) const noexcept {
+			return m_fields.m_bCanFirePortal1.of( this ) != 0;
+		}
+
+		bool m_bCanFirePortal2( ) const noexcept {
+			return m_fields.m_bCanFirePortal2.of( this ) != 0;
+		}
+
+		// where its portals are (docs/re/crosshair.md).
+		const vector_t& m_vecBluePortalPos( ) const noexcept {
+			return m_fields.m_vecBluePortalPos.of( this );
+		}
+
+		const vector_t& m_vecOrangePortalPos( ) const noexcept {
+			return m_fields.m_vecOrangePortalPos.of( this );
+		}
+
+	private:
+		inline static fields_t           m_fields;
+		inline static const ClientClass* m_class{ };
+	};
+
+	class C_Prop_Portal final : public C_BaseEntity {
+	public:
+		struct fields_t {
+			entity_field_t< vector_t >      m_ptOrigin;
+			entity_field_t< std::uint8_t >  m_bIsPortal2;
+			entity_field_t< std::uint8_t >  m_bActivated;
+			entity_field_t< std::uint32_t > m_hFiredByPlayer;
+
+			bool all_known( ) const noexcept {
+				const bool state = m_bIsPortal2.known( ) && m_bActivated.known( );
+				return m_ptOrigin.known( ) && state && m_hFiredByPlayer.known( );
+			}
+		};
+
+		static const fields_t& fields( ) noexcept {
+			return m_fields;
+		}
+
+		static const ClientClass* client_class( ) noexcept {
+			return m_class;
+		}
+
+		static void find_fields( const ClientClass* classes ) noexcept;
+
+		// its place in the world: m_vecOrigin is from a panel it stands on.
+		const vector_t& m_ptOrigin( ) const noexcept {
+			return m_fields.m_ptOrigin.of( this );
+		}
+
+		// the second portal of a pair.
+		bool m_bIsPortal2( ) const noexcept {
+			return m_fields.m_bIsPortal2.of( this ) != 0;
+		}
+
+		bool m_bActivated( ) const noexcept {
+			return m_fields.m_bActivated.of( this ) != 0;
+		}
+
+		std::uint32_t m_hFiredByPlayer( ) const noexcept {
+			return m_fields.m_hFiredByPlayer.of( this );
+		}
+
+	private:
+		inline static fields_t           m_fields;
+		inline static const ClientClass* m_class{ };
+	};
+
+}

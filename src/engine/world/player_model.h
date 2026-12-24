@@ -2,11 +2,10 @@
 
 #include "abi.h"
 #include "game_state.h"
-#include "interfaces/entity_field.h"
+#include "interfaces/temp_models.h"
 #include "portal2_context.h"
 #include "robot.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -17,9 +16,6 @@ namespace p2sr {
 	}
 
 	namespace sdk {
-		struct ClientClass;
-		class C_LocalTempEntity;
-		class CTempEnts;
 		class IMaterial;
 		class IMaterialSystem;
 		class IVModelInfoClient;
@@ -56,7 +52,6 @@ namespace p2sr {
 	public:
 		// what the client gives it, besides its own modules and signatures.
 		struct sources_t {
-			const sdk::ClientClass* m_classes{ };
 			sdk::IVModelInfoClient* m_model_info{ };
 			sdk::IVModelRender*     m_model_render{ };
 			sdk::IMaterialSystem*   m_material_system{ };
@@ -73,7 +68,7 @@ namespace p2sr {
 
 		// draws the model of a player entity, so a modded player keeps its look, or the robot's own when there is none
 		// to read. false when no model is there to draw.
-		bool show( const player_pose_t& pose, const void* player, robot_t robot );
+		bool show( const player_pose_t& pose, const sdk::C_BaseAnimating* player, robot_t robot );
 		void hide( );
 
 		// the model shown is the robot's own, not read from a player.
@@ -82,8 +77,6 @@ namespace p2sr {
 		}
 
 	private:
-		using colour_t             = std::array< std::uint8_t, 4 >;
-		using pose_parameters_t    = std::array< float, 24 >;
 		using set_vector_fn_t      = void( P2SR_THISCALL* )( void* self, const vector_t& value );
 		using lookup_sequence_fn_t = int( P2SR_THISCALL* )( void* self, const char* name );
 		using set_sequence_fn_t    = void( P2SR_THISCALL* )( void* self, int sequence );
@@ -94,12 +87,11 @@ namespace p2sr {
 
 		// the steps of install( ): false when a piece isn't there.
 		bool find_calls( const Module& client, Address pose_entity, const game::engine_signatures_t& signatures );
-		bool find_fields( const sdk::ClientClass* classes );
 		bool find_renderable( const game::engine_signatures_t& signatures ) noexcept;
 
 		// the game still has our model: a level change takes them all away.
 		bool        alive( ) const noexcept;
-		const void* model_for( const void* player, robot_t robot );
+		const void* model_for( const sdk::C_BaseAnimating* player, robot_t robot );
 
 		// the steps of show( ).
 		bool spawn( const void* model, const vector_t& position, const vector_t& angles );
@@ -112,11 +104,8 @@ namespace p2sr {
 		void    make_textured( );
 		void**& renderable_vtable( ) const noexcept;
 
-		sdk::IVModelInfoClient*                  m_model_info{ };
-		sdk::CTempEnts**                         m_temp_models{ };  // the game's pointer to them
-		sdk::entity_field_t< std::int16_t >      m_model_index;
-		sdk::entity_field_t< colour_t >          m_render_colour;
-		sdk::entity_field_t< pose_parameters_t > m_pose_parameters;
+		sdk::IVModelInfoClient* m_model_info{ };
+		sdk::CTempEnts**        m_temp_models{ };  // the game's pointer to them
 
 		set_vector_fn_t      m_set_origin{ };
 		set_vector_fn_t      m_set_angles{ };

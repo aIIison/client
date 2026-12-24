@@ -1,7 +1,7 @@
 #include "tests.h"
 #include "abi.h"
 #include "bridge/bridge_logic.h"
-#include "bridge/coop_logic.h"
+#include "interfaces/client_entities.h"
 #include "interfaces/server.h"
 #include "savestates/arena.h"
 #include "world/map_entities.h"
@@ -13,47 +13,61 @@
 
 namespace p2sr::tests {
 	namespace {
-		// networked fields from synthetic receive tables: own fields first,
-		// nested offsets add up, a path walks into an embedded table.
+		sdk::RecvProp networked( const char* name, sdk::SendPropType type, std::int32_t offset,
+		                         sdk::RecvTable* embedded = nullptr ) {
+			sdk::RecvProp prop{ };
+			prop.m_pVarName   = name;
+			prop.m_RecvType   = type;
+			prop.m_Offset     = offset;
+			prop.m_pDataTable = embedded;
+
+			return prop;
+		}
+
+		// a networked field found by name in a class's table or its base's, only with the type asked for: own fields
+		// first, nested offsets add up, a path walks into an embedded table.
 		bool test_recv_prop_offset( ) {
+			using type_t = sdk::SendPropType;
+			using sdk::recv_prop_offset;
+
 			// three tables: statistics and a base, both reached from the player's.
-			sdk::RecvProp stats_props[ 2 ]{ };
-			stats_props[ 0 ].m_pVarName = "iNumPortalsPlaced";
-			stats_props[ 0 ].m_Offset   = 4;
-			stats_props[ 1 ].m_pVarName = "fNumSecondsTaken";
-			stats_props[ 1 ].m_Offset   = 0xc;
+			sdk::RecvProp  stats_props[]{ networked( "iNumPortalsPlaced", type_t::integer, 4 ),
+			                              networked( "fNumSecondsTaken", type_t::real, 0xc ) };
 			sdk::RecvTable stats{ stats_props, 2, nullptr, "DT_PortalPlayerStatistics", false, false };
 
-			sdk::RecvProp base_props[ 2 ]{ };
-			base_props[ 0 ].m_pVarName = "m_iTeamNum";
-			base_props[ 0 ].m_Offset   = 0xf0;
-			base_props[ 1 ].m_pVarName = "m_nSkin";
-			base_props[ 1 ].m_Offset   = 0x200;
+			sdk::RecvProp  base_props[]{ networked( "m_iTeamNum", type_t::integer, 0xf0 ),
+			                             networked( "m_nSkin", type_t::integer, 0x200 ) };
 			sdk::RecvTable base{ base_props, 2, nullptr, "DT_BaseEntity", false, false };
 
-			sdk::RecvProp player_props[ 3 ]{ };
-			player_props[ 0 ].m_pVarName   = "baseclass";
-			player_props[ 0 ].m_pDataTable = &base;
-			player_props[ 1 ].m_pVarName   = "m_StatsThisLevel";
-			player_props[ 1 ].m_pDataTable = &stats;
-			player_props[ 1 ].m_Offset     = 0x23c8;
-			player_props[ 2 ].m_pVarName   = "m_nSkin";
-			player_props[ 2 ].m_Offset     = 0x300;
+			sdk::RecvProp  player_props[]{ networked( "baseclass", type_t::data_table, 0, &base ),
+			                               networked( "m_StatsThisLevel", type_t::data_table, 0x23c8, &stats ),
+			                               networked( "m_nSkin", type_t::integer, 0x300 ) };
 			sdk::RecvTable player{ player_props, 3, nullptr, "DT_Portal_Player", false, false };
 
-			// each path gives its summed offset, anything else -1.
-			return recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken" ) == 0x23c8 + 0xc &&
-			       recv_prop_offset( &player, "m_StatsThisLevel.iNumPortalsPlaced" ) == 0x23c8 + 4 &&
-			       recv_prop_offset( &player, "m_iTeamNum" ) == 0xf0 &&
-			       recv_prop_offset( &player, "m_nSkin" ) == 0x300 &&
-			       recv_prop_offset( &player, "m_StatsThisLevel" ) == 0x23c8 &&
-			       recv_prop_offset( &player, "m_StatsThisLevel.m_iTeamNum" ) == -1 &&
-			       recv_prop_offset( &player, "m_nSkin.x" ) == -1 && recv_prop_offset( &player, "m_iTeam" ) == -1 &&
-			       recv_prop_offset( &player, ".m_nSkin" ) == -1 && recv_prop_offset( &player, "" ) == -1 &&
-			       recv_prop_offset( nullptr, "m_nSkin" ) == -1;
+			// each path gives its summed offset.
+			const bool found =
+			    recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken", type_t::real ) == 0x23c8 + 0xc &&
+			    recv_prop_offset( &player, "m_StatsThisLevel.iNumPortalsPlaced", type_t::integer ) == 0x23c8 + 4 &&
+			    recv_prop_offset( &player, "m_iTeamNum", type_t::integer ) == 0xf0 &&
+			    recv_prop_offset( &player, "m_nSkin", type_t::integer ) == 0x300 &&
+			    recv_prop_offset( &player, "m_StatsThisLevel", type_t::data_table ) == 0x23c8;
+
+			// another type, a name that isn't there, half a path or no table gives -1.
+			const bool typed = recv_prop_offset( &player, "m_nSkin", type_t::real ) == -1 &&
+			                   recv_prop_offset( &player, "m_StatsThisLevel.fNumSecondsTaken", type_t::integer ) == -1;
+			const bool missing = recv_prop_offset( &player, "m_StatsThisLevel.m_iTeamNum", type_t::integer ) == -1 &&
+			                     recv_prop_offset( &player, "m_nSkin.x", type_t::integer ) == -1 &&
+			                     recv_prop_offset( &player, "m_iTeam", type_t::integer ) == -1 &&
+			                     recv_prop_offset( &player, ".m_nSkin", type_t::integer ) == -1 &&
+			                     recv_prop_offset( &player, "", type_t::integer ) == -1 &&
+			                     recv_prop_offset( nullptr, "m_nSkin", type_t::integer ) == -1;
+
+			return found && typed && missing;
 		}
 
 		bool test_find_client_class( ) {
+			using sdk::find_client_class;
+
 			// three classes in a list.
 			sdk::ClientClass portal{ nullptr, nullptr, "CProp_Portal", nullptr, nullptr, 2 };
 			sdk::ClientClass animating{ nullptr, nullptr, "CBaseAnimating", nullptr, &portal, 1 };
@@ -192,6 +206,60 @@ namespace p2sr::tests {
 			sdk::CBasePlayer::find_fields( nullptr );
 			sdk::CProp_Portal::find_fields( nullptr );
 			return read && pair && refused;
+		}
+
+		// the client's classes find their fields in their networked variables and read them through their accessors.
+		bool test_client_class_fields( ) {
+			using type_t = sdk::SendPropType;
+
+			// a model's fields are its base's but one; the portal's owner has the wrong type; no portal gun is there.
+			sdk::RecvProp  base_props[]{ networked( "m_nModelIndex", type_t::integer, 0x10 ),
+			                             networked( "m_clrRender", type_t::integer, 0x14 ),
+			                             networked( "m_iTeamNum", type_t::integer, 0x18 ) };
+			sdk::RecvTable base{ base_props, 3, nullptr, "DT_BaseEntity", false, false };
+			sdk::RecvProp  model_props[]{ networked( "baseclass", type_t::data_table, 0, &base ),
+			                              networked( "m_nSkin", type_t::integer, 0x12 ) };
+			sdk::RecvTable model{ model_props, 2, nullptr, "DT_BaseAnimating", false, false };
+			sdk::RecvProp  portal_props[]{ networked( "m_ptOrigin", type_t::vector, 0x20 ),
+			                               networked( "m_bIsPortal2", type_t::integer, 0x2c ),
+			                               networked( "m_bActivated", type_t::integer, 0x2d ),
+			                               networked( "m_hFiredByPlayer", type_t::real, 0x30 ) };
+			sdk::RecvTable portal{ portal_props, 4, nullptr, "DT_Prop_Portal", false, false };
+
+			sdk::ClientClass entities{ nullptr, nullptr, "CBaseEntity", &base, nullptr, 0 };
+			sdk::ClientClass models{ nullptr, nullptr, "CBaseAnimating", &model, &entities, 1 };
+			sdk::ClientClass portals{ nullptr, nullptr, "CProp_Portal", &portal, &models, 2 };
+
+			alignas( 4 ) std::uint8_t bytes[ 0x40 ]{ };
+			put( bytes, 0x10, std::int16_t{ 298 } );
+			put( bytes, 0x12, std::uint8_t{ 2 } );
+			put( bytes, 0x14, std::uint32_t{ 0x04030201 } );
+			put( bytes, 0x18, std::int32_t{ 3 } );
+			put( bytes, 0x20, vector_t{ 1.0f, 2.0f, 3.0f } );
+			put( bytes, 0x2d, std::uint8_t{ 1 } );
+
+			// a model, with the fields of its own table and the base's.
+			sdk::find_client_fields( &portals );
+			auto*      animating = reinterpret_cast< sdk::C_BaseAnimating* >( bytes );
+			const bool read      = animating->m_nModelIndex( ) == 298 && animating->m_nSkin( ) == 2 &&
+			                  animating->m_clrRender( )[ 2 ] == 3 && animating->m_iTeamNum( ) == 3 &&
+			                  !sdk::C_BaseAnimating::fields( ).model_known( ) &&
+			                  sdk::C_BaseAnimating::client_class( ) == &models;
+
+			// a portal, without the field of another type.
+			const auto* placed = reinterpret_cast< const sdk::C_Prop_Portal* >( bytes );
+			const bool  known  = placed->m_ptOrigin( ).m_y == 2.0f && placed->m_bActivated( ) &&
+			                   !placed->m_bIsPortal2( ) && !sdk::C_Prop_Portal::fields( ).m_hFiredByPlayer.known( ) &&
+			                   !sdk::C_Prop_Portal::fields( ).all_known( );
+
+			// a class the client doesn't have knows nothing, and without the list none does.
+			const bool absent = !sdk::C_WeaponPortalgun::client_class( ) &&
+			                    !sdk::C_WeaponPortalgun::fields( ).portals_known( ) &&
+			                    !sdk::C_Portal_Player::fields( ).movement_known( );
+			sdk::find_client_fields( nullptr );
+
+			return read && known && absent && !sdk::C_BaseEntity::fields( ).m_iTeamNum.known( ) &&
+			       !sdk::C_Prop_Portal::fields( ).m_ptOrigin.known( ) && !sdk::C_Prop_Portal::client_class( );
 		}
 
 		// finds a field by name and reads it from the entity.
@@ -423,6 +491,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "recv_prop_offset", test_recv_prop_offset },
 		    { "find_client_class", test_find_client_class },
+		    { "client_class_fields", test_client_class_fields },
 		    { "map_entities", test_map_entities },
 		    { "field_offset", test_field_offset },
 		    { "entity_field", test_entity_field },
