@@ -47,7 +47,9 @@ $turn = '{ "kind": "turn", "lock": "both", "from_pitch": 0, "from_yaw": 0, "to_p
 $job = 'viewsnaps-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $started = Start-BackgroundGame -GameRoot $Game -Boot (
     Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
-) -Job $job `
+) -Job $job -Environment @{
+    P2SR_INSTANT_ANSWER = 'without'
+} `
     -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
 try {
     $deadline = (Get-Date).AddSeconds(300)

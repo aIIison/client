@@ -33,12 +33,11 @@ main still covers both OSes. Anything with a hook, a signature, OS code or gamep
 ### 2026-12-24 · maintainer · Takeover, instant savestates and restarts have one place each; no segment loops
 **Decision:** a takeover is set up on the Practice screen only. Session settings show its point and lead-in while it is
 on, under Savestates and restarts, where Wait after a restart is otherwise; nothing there starts it. Instant
-savestates have no row and no question at the next start: only Restart with instant savestates, at the top right of
-the menus, turns them on, for that one game. The segment loops are removed, since they didn't work well. A retry plays
+savestates have no row in the menus: Restart with instant savestates, at the top right, turns them on, and the start
+after a game with them still asks whether to keep them (#1218). The segment loops are removed, since they didn't work well. A retry plays
 the lead-in exactly as long as chosen, also 0.
 **Means:** issues 1787 and 1788. `feature_t::segment_loops`, `p2sr_loop`, `p2sr_retry`, `p2sr_segment`, their three keys,
-rows and settings, the boot step's question and `src/os/dialog.h` are gone; replaces the question of 2026-12-16
-(#1218). Hidden tests ask for instant savestates with `P2SR_TEST_INSTANT_SAVESTATES`.
+rows and settings are gone.
 
 ### 2026-12-23 · maintainer · The console completes a whole bind, and the client's commands are short
 **Decision:** the client's console completes every part of a bind: the key with what it does now, the command, that

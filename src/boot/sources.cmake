@@ -2,6 +2,7 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_BOOT_SOURCES
   src/boot/boot_launch.cpp
+  src/boot/boot_instant.cpp
   src/boot/boot_update.cpp
   src/boot/boot_hooks_windows.cpp
   src/boot/boot_log_windows.cpp
@@ -20,6 +21,10 @@ list(APPEND P2SR_BOOT_SOURCES
   src/os/relaunch_windows.cpp
   src/os/restart_cover_windows.cpp
   src/os/relaunch_linux.cpp
+  src/os/dialog_windows.cpp
+  src/os/dialog_linux.cpp
+  src/os/desktop_linux.cpp
+  src/features/loading/instant_launch.cpp
 )
 
 # the boot step's portable logic (command line, Steam library files, a
