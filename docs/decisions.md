@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · The Practice screen's keys are in the bar at the bottom
+**Decision:** a row on the Practice screen doesn't name its key beside its label; the bar at the bottom names all of
+them, as on the other screens. A key shows there only while it does something, and Enter stays on its button.
+**Means:** `practice.rml`.
+
 ### 2026-12-24 · maintainer · The game is silent while the client rushes it
 **Decision:** what the client itself runs faster has no sound: an instant restart's wait for the level's start, a
 takeover on the way to its point and a demo's skips. A speed the player picked keeps its sound. It has no Settings row.

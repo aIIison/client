@@ -113,11 +113,6 @@
 		.partner-demo.trouble {
 			color: #FF9A4D;
 		}
-
-		/* a control's key, beside its label. */
-		.setting-label .kbd {
-			margin-left: 8dp;
-		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="practice" data-event-keydown="key(ev.key_identifier)">
@@ -173,7 +168,7 @@
 				</div>
 				<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don’t count as runs.</span>
 				<div class="setting" data-event-click="toggle_challenge()">
-					<div class="setting-text"><span class="setting-label">Challenge mode<span class="kbd">C</span></span><span class="setting-description">The chamber timer and splits</span></div>
+					<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">The chamber timer and splits</span></div>
 					<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 				</div>
 
@@ -189,14 +184,14 @@
 					</div>
 					<div class="column partner swap" data-class-hidden="!challenge">
 						<div class="setting">
-							<div class="setting-text"><span class="setting-label">You play<span class="kbd">P</span></span><span class="setting-description">The partner plays the other robot</span></div>
+							<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
 							<div class="segmented">
 								<div class="segment" data-class-selected="!player_orange" data-event-click="robot(0)">Blue</div>
 								<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
 							</div>
 						</div>
 						<div class="setting swap" data-class-hidden="!partner_timing_offered">
-							<div class="setting-text"><span class="setting-label">Partner timing<span class="kbd">E</span></span><span class="setting-description">Adaptive: it waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.</span></div>
+							<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Adaptive: it waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.</span></div>
 							<div class="segmented">
 								<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adaptive</div>
 								<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact</div>
@@ -209,7 +204,6 @@
 								<span>Demo</span>
 								<div class="row partner-status">
 									<span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
-									<span class="kbd swap" data-class-hidden="partner_state != 4">D</span>
 									<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
 								</div>
 							</div>
@@ -223,7 +217,7 @@
 				<div class="column partner swap" data-class-hidden="!takeover">
 					<span class="eyebrow">Takeover</span>
 					<div class="setting">
-						<div class="setting-text"><span class="setting-label">Start<span class="kbd">T</span></span><span class="setting-description">The WR plays up to a point, then you go on</span></div>
+						<div class="setting-text"><span class="setting-label">Start</span><span class="setting-description">The WR plays up to a point, then you go on</span></div>
 						<div class="segmented">
 							<div class="segment" data-class-selected="!take_over" data-event-click="start_at(0)">From the beginning</div>
 							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge" data-event-click="start_at(1)">Take over</div>
@@ -231,11 +225,11 @@
 					</div>
 					<div class="column partner swap" data-class-hidden="!take_over">
 						<div class="setting">
-							<div class="setting-text"><span class="setting-label">Take over at<span class="kbd">PgUp</span><span class="kbd">PgDn</span></span><span class="setting-description">Your point: when you press the Take over key</span></div>
+							<div class="setting-text"><span class="setting-label">Take over at</span><span class="setting-description">Your point: when you press the Take over key</span></div>
 							<div data-for="row : takeover_points" data-class-disabled="!takeover_ready"><template src="p2sr-dropdown"/></div>
 						</div>
 						<div class="setting">
-							<div class="setting-text"><span class="setting-label">Lead-in<span class="kbd">L</span></span><span class="setting-description">Seconds before the point</span></div>
+							<div class="setting-text"><span class="setting-label">Lead-in</span><span class="setting-description">Seconds before the point</span></div>
 							<div data-for="row : takeover_lead_ins"><template src="p2sr-number-field"/></div>
 						</div>
 						<div class="stat-line"><span>Runner</span><span class="partner-value" data-class-empty="!takeover_known">{{ takeover_runners }}</span></div>
@@ -244,7 +238,6 @@
 							<span>Demo</span>
 							<div class="row partner-status">
 								<span class="partner-value partner-demo" data-class-ready="takeover_ready" data-class-trouble="takeover_state &gt;= 3">{{ takeover_demo }}</span>
-								<span class="kbd swap" data-class-hidden="takeover_state != 4">D</span>
 								<div class="button compact swap" data-class-hidden="takeover_state != 4" data-event-click="takeover_retry()">Retry download</div>
 							</div>
 						</div>
@@ -272,8 +265,14 @@
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
-			<span class="hint swap" data-class-hidden="partner == 0 || !challenge"><span class="kbd">Tab</span>Alone or with partner</span>
-			<span class="hint"><span class="kbd">Enter</span>Start</span>
+			<span class="hint"><span class="kbd">C</span>Challenge mode</span>
+			<span class="hint swap" data-class-hidden="partner == 0 || !challenge"><span class="kbd">Tab</span>Partner</span>
+			<span class="hint swap" data-class-hidden="partner == 0 || !challenge"><span class="kbd">P</span>Robot</span>
+			<span class="hint swap" data-class-hidden="partner == 0 || !challenge || !partner_timing_offered"><span class="kbd">E</span>Partner timing</span>
+			<span class="hint swap" data-class-hidden="!takeover || !challenge"><span class="kbd">T</span>Takeover</span>
+			<span class="hint swap" data-class-hidden="!take_over"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Point</span>
+			<span class="hint swap" data-class-hidden="!take_over"><span class="kbd">L</span>Lead-in</span>
+			<span class="hint swap" data-class-hidden="take_over ? takeover_state != 4 : partner_state != 4"><span class="kbd">D</span>Retry download</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>
