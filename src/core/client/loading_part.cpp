@@ -267,8 +267,8 @@ namespace p2sr {
 	// -- instant savestates --
 
 	// the engine's memory has to be in the arena from its first allocation, so the hooks go in before the game is
-	// loaded, or not at all. only in a start that asked for them (Practice mode's restart): a session with them is never
-	// legal.
+	// loaded, or not at all. only in a start that asked for them (Practice mode's restart): a session with them is
+	// never legal.
 	void LoadingPart::install_instant_savestates( ) {
 		// the tests' clients run in a process that never loads the game.
 		if( m_client != &g_client ) {
