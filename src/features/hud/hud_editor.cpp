@@ -79,16 +79,13 @@ namespace p2sr::hud {
 			return same_element && same_place && same_size && same_state;
 		}
 
-		// a frame's width or height after the UI's measure: a new measure tweens from the size shown, or only puts the
-		// end right when the frame goes within half a pixel of it already (resize( ) started it). the same measure
-		// again changes nothing, so an old one never undoes what resize( ) started.
-		void follow( screen_fade_t& size, float& seen, float measured, double now ) noexcept {
-			if( measured == seen )
-				return;
-
-			seen = measured;
-
-			if( std::fabs( measured - size.m_to ) > 0.5f )
+		// a frame's width or height after the UI measured another one. rescaled: the element's size option changed. the
+		// UI tweens that, so the frame does too, or goes on as resize( ) sent it. what is in it changes its size
+		// frame by frame, and the frame follows at once.
+		void follow( screen_fade_t& size, float measured, bool rescaled, double now ) noexcept {
+			if( !rescaled && size.done( now ) )
+				size.settle( measured, now );
+			else if( std::fabs( measured - size.m_to ) > 0.5f )
 				size.tween( measured, now );
 			else
 				size.m_to = measured;
@@ -582,11 +579,21 @@ namespace p2sr::hud {
 			size.m_height.settle( height, now );
 			size.m_measured_width  = width;
 			size.m_measured_height = height;
+			size.m_rescaled        = false;
 		}
 
-		// any other tweens to it.
-		follow( size.m_width, size.m_measured_width, width, now );
-		follow( size.m_height, size.m_measured_height, height, now );
+		const float scale = scale_of( registry( ).values( index ) );
+		size.m_rescaled   = size.m_rescaled || scale != size.m_scale;
+		size.m_scale      = scale;
+
+		// the same measure again says nothing new: the UI hasn't drawn what resize( ) started yet.
+		if( width != size.m_measured_width || height != size.m_measured_height ) {
+			follow( size.m_width, width, size.m_rescaled, now );
+			follow( size.m_height, height, size.m_rescaled, now );
+			size.m_measured_width  = width;
+			size.m_measured_height = height;
+			size.m_rescaled        = false;
+		}
 
 		// the frame around it, where the element sits.
 		const layout_t place = live ? m_live : registry( ).layout( index );

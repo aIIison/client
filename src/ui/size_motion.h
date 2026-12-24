@@ -1,6 +1,8 @@
 #pragma once
 
+#include "fold_motion.h"
 #include "held_style.h"
+#include "length_motion.h"
 
 #include <RmlUi/Core/ObserverPtr.h>
 #include <RmlUi/Core/Plugin.h>
@@ -12,8 +14,6 @@
 // text got longer, a settings row whose note wraps. what opens or closes in it (fold_motion.h) carries it along.
 // in a document that is hidden or still fading in it takes its size at once.
 namespace p2sr {
-	class FoldMotion;
-
 	class SizeMotion final : public Rml::Plugin {
 	public:
 		// whether what changes in a document is seen.
@@ -40,25 +40,16 @@ namespace p2sr {
 		}
 
 	private:
-		// a box's width or its height.
-		struct length_t {
-			float  m_shown{ };    // as it is drawn
-			float  m_from{ };     // where it set out from
-			float  m_natural{ };  // its own, where it goes
-			double m_started{ };
-			bool   m_moving{ };
-		};
-
 		struct glide_t {
 			Rml::ObserverPtr< Rml::Element > m_element;
 
-			length_t  m_width;
-			length_t  m_height;
-			bool      m_known{ };  // it was seen before
-			HeldStyle m_held;
+			LengthMotion m_width;
+			LengthMotion m_height;
+			bool         m_known{ };  // it was seen before
+			HeldStyle    m_held;
 
 			bool moving( ) const noexcept {
-				return m_width.m_moving || m_height.m_moving;
+				return m_width.moving( ) || m_height.moving( );
 			}
 		};
 
@@ -66,10 +57,9 @@ namespace p2sr {
 		void OnShutdown( ) override;
 		void OnElementCreate( Rml::Element* element ) override;
 
-		void follow( glide_t& glide, double now );
+		void follow( glide_t& glide );
 
-		// carried: something in the box opens or closes, and moves it along.
-		static void go( length_t& length, float natural, bool carried, double now );
+		static void go( LengthMotion& length, float natural, const FoldMotion::moved_t& folds );
 
 		const FoldMotion&      m_folds;
 		steady_fn_t            m_steady{ };

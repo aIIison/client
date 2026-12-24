@@ -547,6 +547,7 @@ namespace p2sr {
 		if( m_fading > 0 || m_hud_fading > 0 )
 			update_fades( );
 
+		m_folds.advance( );
 		m_glides.release( );
 		update_contexts( );
 
@@ -569,7 +570,7 @@ namespace p2sr {
 
 		// until then nothing moves on its own.
 		m_update_due = now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
-		if( m_glides.moving( ) )
+		if( m_folds.moving( ) || m_glides.moving( ) || ( toasts && m_toast_bottom.moving( ) ) )
 			m_update_due = now;
 	}
 

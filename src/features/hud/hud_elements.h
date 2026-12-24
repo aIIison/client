@@ -54,12 +54,18 @@ namespace p2sr::hud {
 		return { id, label, option_type_t::toggle, 0, 0, 1, 0, nullptr, 0, nullptr, nullptr };
 	}
 
+	// an option that says how the element looks, next to the common ones.
+	constexpr option_t in_look( option_t option ) noexcept {
+		option.m_group = look_group;
+		return option;
+	}
+
 	// how an element of numbers shows: its title, their labels, and a column or one line.
 	inline constexpr setting_choice_t readout_layout_choices[]{ { "column", "Column" }, { "row", "Row" } };
-	inline constexpr option_t         readout_title{ on( "title", "Title" ) };
-	inline constexpr option_t         readout_labels{ on( "labels", "Axis labels" ) };
+	inline constexpr option_t         readout_title{ in_look( on( "title", "Title" ) ) };
+	inline constexpr option_t         readout_labels{ in_look( on( "labels", "Axis labels" ) ) };
 	inline constexpr option_t         readout_layout{
-        "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr, nullptr };
+        "layout", "Layout", option_type_t::choice, 0, 0, 0, 0, readout_layout_choices, 2, nullptr, look_group };
 
 	// a list row's fields for a number at offset in the row (a readout_axis_t):
 	// its text, and its width in characters.

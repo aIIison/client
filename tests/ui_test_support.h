@@ -51,8 +51,8 @@ namespace p2sr::tests {
 		              0.0, 0.0, nullptr } );
 		config.add( { "timer_digits", "client", "Challenge mode timer", "Decimal places", "Digits after the point.",
 		              setting_type_t::integer, 3.0, 0.0, 3.0, nullptr } );
-		config.add( { "hud_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0, 0.5,
-		              2.0, nullptr } );
+		config.add( { "sample_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0,
+		              0.5, 2.0, nullptr } );
 		config.add(
 		    { "demo_name", "client", "", "Demo name", "Names demos.", setting_type_t::text, 0.0, 0.0, 0.0, "run" } );
 		config.add(
