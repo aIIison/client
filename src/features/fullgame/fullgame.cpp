@@ -642,7 +642,7 @@ namespace p2sr::fullgame {
 
 		// what the run is doing.
 		const char* const states[]{ "idle", "running", "finished" };
-		const char* state = m_watching ? "watching a run's demos" : states[ static_cast< std::size_t >( m_state ) ];
+		const char*       state = m_watching ? "watching a run's demos" : states[ static_cast< std::size_t >( m_state ) ];
 
 		char time[ 16 ];
 		timer::format_time( m_ticks, time, sizeof( time ), m_interval );

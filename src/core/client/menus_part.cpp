@@ -59,7 +59,7 @@ namespace p2sr {
 		sources.m_user_data   = m_client->user_data( ).c_str( );
 
 		// a run's demo plays through the browser's watch flow, a video in the web browser.
-		sources.m_actions.m_play = member_callback< &Client::demos, &DemosPart::m_cm_watch, &boards::DemoWatch::play >;
+		sources.m_actions.m_play          = member_callback< &Client::demos, &DemosPart::m_cm_watch, &boards::DemoWatch::play >;
 		sources.m_actions.m_switch        = member_callback< &Client::demos, &DemosPart::switch_demo >;
 		sources.m_actions.m_open_url      = []( void*, const char* url ) { return os::open_url( url ); };
 		sources.m_actions.m_play_local_pb = member_callback< &Client::demos, &DemosPart::play_local_pb >;

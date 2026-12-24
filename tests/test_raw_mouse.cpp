@@ -436,6 +436,7 @@ namespace p2sr::tests {
 
 			Config                    config;
 			settings::FeatureSettings rows;
+
 			const bool held = rows.install( config, sources ) && raw_mouse_switches( config, rows, client );
 
 			rows.remove( );

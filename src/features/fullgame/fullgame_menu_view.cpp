@@ -160,6 +160,7 @@ namespace p2sr::fullgame {
 			const char*                             map = category.m_first_map;
 			std::array< split_t, max_store_splits > golds{ };
 			std::array< split_t, max_store_splits > route{ };
+
 			const std::size_t gold_count  = store.gold_splits( map, key, golds.data( ), golds.size( ) );
 			const std::size_t route_count = store.pb_splits( map, key, route.data( ), route.size( ) );
 

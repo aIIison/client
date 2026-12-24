@@ -188,7 +188,7 @@ namespace p2sr::tests {
 			// names with spaces are kept; a restart begins them again, other timers
 			// and messages and a malformed entry are left out.
 			stamp::report_t report;
-			const auto entry = [ & ]( stamp::message_t type, const char* text ) { add_entry( report, type, text ); };
+			const auto      entry = [ & ]( stamp::message_t type, const char* text ) { add_entry( report, type, text ); };
 
 			entry( stamp::message_timer, "start 2026-12-14 10:00:00.000 UTC cm 100 cm sp_a1_intro3" );
 			entry( stamp::message_timer, "split 2026-12-14 10:00:01.000 UTC cm 0 50 50 Old" );
@@ -532,9 +532,9 @@ namespace p2sr::tests {
 				return false;
 
 			// the watcher asks the board about the single player run first.
-			board_run_t  run{ solo_path, 40, { { "Board - Door", 21 }, { "Board - Exit", 10 }, { "Board - End", 9 } } };
-			Events       events;
-			timer::Timer timer;
+			board_run_t       run{ solo_path, 40, { { "Board - Door", 21 }, { "Board - Exit", 10 }, { "Board - End", 9 } } };
+			Events            events;
+			timer::Timer      timer;
 			demos::WatchedRun watched;
 
 			if( !timer.install( { &events, &store, nullptr } ) ||

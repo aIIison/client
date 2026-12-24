@@ -9,7 +9,11 @@ namespace p2sr::hud {
 	namespace {
 		// the coop connection: its numbers, then how they show.
 		constexpr option_t connection_table[]{
-		    on( "ping", "Ping" ), on( "loss", "Packet loss" ), on( "choke", "Choke" ), readout_title, readout_labels,
+		    on( "ping", "Ping" ),
+		    on( "loss", "Packet loss" ),
+		    on( "choke", "Choke" ),
+		    readout_title,
+		    readout_labels,
 		    readout_layout,
 		};
 
@@ -68,9 +72,10 @@ namespace p2sr::hud {
 		// numbers only from a channel to the partner; the em dash without one.
 		const bool                 online  = connection.m_link == coop_link_t::online;
 		const connection_reading_t reading = read_connection( connection );
-		bool                       changed = read_number( m_view.m_ping, reading.m_ping, online, now, force );
-		changed = read_number( m_view.m_loss, reading.m_loss, online, now, force ) || changed;
-		changed = read_number( m_view.m_choke, reading.m_choke, online, now, force ) || changed;
+
+		bool changed = read_number( m_view.m_ping, reading.m_ping, online, now, force );
+		changed      = read_number( m_view.m_loss, reading.m_loss, online, now, force ) || changed;
+		changed      = read_number( m_view.m_choke, reading.m_choke, online, now, force ) || changed;
 
 		// is one of them bad? then it warns, and for a while after.
 		const bool ping  = online && reading.m_ping >= ping_warning_ms;

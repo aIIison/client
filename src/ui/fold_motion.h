@@ -56,8 +56,8 @@ namespace p2sr {
 			float           m_moved{ };   // how far it went in this frame
 			bool            m_closing{ };
 			bool            m_measured{ };  // m_open and m_closed are known
-			bool            m_carried{ };  // it only stays in sight while what it is in closes, or while its text fades
-			bool            m_text{ };     // in a line of text
+			bool            m_carried{ };   // it only stays in sight while what it is in closes, or while its text fades
+			bool            m_text{ };      // in a line of text
 
 			HeldStyle m_held;
 		};

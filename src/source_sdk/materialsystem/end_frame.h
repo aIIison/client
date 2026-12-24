@@ -79,9 +79,9 @@ namespace p2sr::sdk::end_frame {
 	inline constexpr operand_t thread_pool = operand( { 0x247, x86::edx_absolute }, { 0xb10, x86::mov_eax_moffs } );
 
 	// a queued context's BeginQueue, which takes over the state of the one recorded before it, EndQueue and Shutdown.
-	using begin_queue_t      = void( CMatQueuedRenderContext* context, CMatQueuedRenderContext* recorded );
-	using end_queue_t        = void( CMatQueuedRenderContext* context, bool replay );
-	using context_shutdown_t = void( CMatQueuedRenderContext* context );
+	using begin_queue_t                         = void( CMatQueuedRenderContext* context, CMatQueuedRenderContext* recorded );
+	using end_queue_t                           = void( CMatQueuedRenderContext* context, bool replay );
+	using context_shutdown_t                    = void( CMatQueuedRenderContext* context );
 	inline constexpr operand_t begin_queue      = operand( { 0x1a9, x86::call_rel32 }, { 0x56b, x86::call_rel32 } );
 	inline constexpr operand_t end_queue        = operand( { 0x3ba, x86::call_rel32 }, { 0x1d0, x86::call_rel32 } );
 	inline constexpr operand_t context_shutdown = operand( { 0x536, x86::call_rel32 }, { 0x83a, x86::call_rel32 } );

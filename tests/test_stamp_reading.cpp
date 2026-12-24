@@ -456,6 +456,7 @@ namespace p2sr::tests {
 			stamp::report_t report;
 			stamp::read( demo.data( ), demo.size( ), report, test_keys( ) );
 			const std::vector< stamp::missing_hash_t > missing = stamp::missing_hashes( report );
+
 			const bool read = stamp::valid( report ) && report.m_signed == stamp::signed_t::release &&
 			                  missing.size( ) == 2 && missing[ 0 ].m_entry.m_file == "bin/engine.dll" &&
 			                  missing[ 0 ].m_reason == "the file couldn't be read" &&
@@ -503,6 +504,7 @@ namespace p2sr::tests {
 			signature::public_key_t rfc_public{ };
 			signature::signature_t  rfc_signature{ };
 			const std::uint8_t      rfc_message = 0x72;
+
 			const bool rfc = parse_hex( "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", 64,
 			                            rfc_seed.data( ), 32 ) &&
 			                 parse_hex( "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", 64,
@@ -545,6 +547,7 @@ namespace p2sr::tests {
 			                     write_file( folder.file( "bin/b.nut" ), "x" ) &&
 			                     write_file( folder.file( "portal2/readme.txt" ), "x" );
 			const std::vector< std::string > files = demos::run_files( folder.path( ) );
+
 			const bool found = written && files.size( ) == 2 && files[ 0 ] == "portal2/pak01_dir.vpk" &&
 			                   files[ 1 ] == "portal2/scripts/vscripts/a.nut";
 

@@ -284,6 +284,7 @@ namespace p2sr::game_options {
 		const char* m_command;
 	};
 
+	// clang-format off
 	inline constexpr default_bind_t default_binds[]{
 	    { "w", "+forward" },       { "s", "+back" },        { "a", "+moveleft" },    { "d", "+moveright" },
 	    { "SPACE", "+jump" },      { "CTRL", "+duck" },     { "MOUSE1", "+attack" }, { "MOUSE2", "+attack2" },
@@ -291,6 +292,7 @@ namespace p2sr::game_options {
 	    { "TAB", "+remote_view" }, { "c", "+voicerecord" }, { "t", "say" },          { "F6", "save quick" },
 	    { "F7", "load quick" },    { "PAUSE", "pause" },    { "F5", "jpeg" },        { "`", "toggleconsole" },
 	};
+	// clang-format on
 
 	inline bool bound_by_default( const char* command ) noexcept {
 		for( const default_bind_t& bind : default_binds ) {

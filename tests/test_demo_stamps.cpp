@@ -132,6 +132,7 @@ namespace p2sr::tests {
 			const bool practice = g_stamp_mode == run_mode_t::practice;
 			state.m_mode        = g_stamp_mode;
 			state.m_run_status  = practice ? run_status_t::practice_only : run_status_t::allowed;
+
 			state.m_badge = { practice ? run_mode::badge_level_t::practice : run_mode::badge_level_t::legal, "Run",
 			                  practice ? 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice ) : 0u };
 
@@ -173,7 +174,7 @@ namespace p2sr::tests {
 			sources.m_timed_pause_ticks = []( void* ) { return g_stamp_timed_pauses; };
 			g_stamp_test_mode           = true;
 			g_stamp_timed_pauses        = 100;
-			const bool installed = stamps.install( sources ) && sink.m_files.m_ready && !g_stamp_mod_library.empty( );
+			const bool installed        = stamps.install( sources ) && sink.m_files.m_ready && !g_stamp_mod_library.empty( );
 			stamps.flush_hashes( );
 
 			// names: one per library, never SAR's or the client's, in any case.
@@ -396,6 +397,7 @@ namespace p2sr::tests {
 			stamp::report_t    first_report, second_report;
 			const std::string& first  = run.m_first;
 			const std::string& second = run.m_second;
+
 			const bool read = stamp::read_file( first, first_report ) && stamp::read_file( second, second_report ) &&
 			                  stamp::valid( first_report ) && stamp::valid( second_report );
 			blake3_digest_t exe_hash{ };
@@ -808,8 +810,8 @@ namespace p2sr::tests {
 			FakeSink                sink;
 			demos::DemoStamps       stamps;
 			demos::stamps_sources_t sources = stamp_sources( events, sink );
-			sources.m_modpacks   = []( void*, std::vector< stamp::modpack_t >& packs ) { packs = g_mounted; };
-			const bool installed = stamps.install( sources );
+			sources.m_modpacks              = []( void*, std::vector< stamp::modpack_t >& packs ) { packs = g_mounted; };
+			const bool installed            = stamps.install( sources );
 
 			// record the changes.
 			const std::string path = folder.file( "demo.dem" );
@@ -906,6 +908,7 @@ namespace p2sr::tests {
 			const bool        read = stamp::read_file( path, report ) && stamp::valid( report );
 			const std::string mods = values_of( report, stamp::message_content_mods );
 			const std::string hud  = values_of( report, stamp::message_content_hud );
+
 			const bool same = mods == "theme approved " + blake3_hex( hash ) + "; broken not approved unreadable\n" &&
 			                  hud == "theme_timer top_left at 0.4200 0.0300\n"
 			                         "10: theme_timer top_right at 0.9000 0.0300\n20: none\n";

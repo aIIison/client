@@ -129,7 +129,7 @@ namespace p2sr::game_options {
 		m_shown_place = -1;
 
 		const std::size_t chosen_index = board_index( chosen_code );
-		m_chosen = chosen_index < m_board.size( ) ? static_cast< std::int32_t >( chosen_index ) : -1;
+		m_chosen                       = chosen_index < m_board.size( ) ? static_cast< std::int32_t >( chosen_index ) : -1;
 	}
 
 	void KeyMapScreen::make_rows( ) {

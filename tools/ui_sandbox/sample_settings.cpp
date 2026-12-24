@@ -14,8 +14,8 @@ namespace p2sr::sandbox {
 	namespace {
 		setting_info_t toggle( const char* name, const char* owner, const char* section, const char* label,
 		                       const char* description, bool on ) {
-			return { name,           owner, section, label,  description, setting_type_t::toggle,
-			         on ? 1.0 : 0.0, 0.0,   0.0,     nullptr };
+			return { name, owner, section, label, description, setting_type_t::toggle,
+			         on ? 1.0 : 0.0, 0.0, 0.0, nullptr };
 		}
 
 		setting_info_t number( const char* name, const char* section, const char* label, const char* description,
@@ -56,7 +56,7 @@ namespace p2sr::sandbox {
 		setting_info_t choice( const char* name, const char* section, const char* label, const char* description,
 		                       const char* value, const setting_choice_t* choices, std::size_t count ) {
 			return { name, "client", section, label, description, setting_type_t::choice,
-			         0.0,  0.0,      0.0,     value, choices,     count };
+			         0.0, 0.0, 0.0, value, choices, count };
 		}
 
 		setting_info_t text( const char* name, const char* section, const char* label, const char* description,

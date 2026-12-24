@@ -277,6 +277,7 @@ namespace p2sr::game_options {
 
 	void GameOptionsModel::read_bound_keys( ) {
 		const std::vector< custom_actions::action_t > none;
+
 		const auto& actions = m_sources.m_actions ? m_sources.m_actions->actions( ) : none;
 
 		m_bound_keys = bound_keys( m_binds, actions, member_callback< &GameOptionsModel::key_text >, this );

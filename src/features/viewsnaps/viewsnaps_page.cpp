@@ -298,8 +298,8 @@ namespace p2sr::viewsnaps {
 		const std::vector< route_file_t > yours     = read_route_files( m_sources.m_user_folder, false );
 		const std::vector< route_file_t > community = read_route_files( m_sources.m_base_folder, true );
 		const setting_id_t                picks_id  = m_sources.m_viewsnaps->picks_id( );
-		const std::string picks = picks_id != invalid_setting ? m_sources.m_config->text( picks_id ) : "";
-		const char*       map   = m_sources.m_state ? m_sources.m_state->m_map : "";
+		const std::string                 picks     = picks_id != invalid_setting ? m_sources.m_config->text( picks_id ) : "";
+		const char*                       map       = m_sources.m_state ? m_sources.m_state->m_map : "";
 
 		// which route is a question open on?
 		page_row_t asked{ };

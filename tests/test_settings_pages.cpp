@@ -330,7 +330,7 @@ namespace p2sr::tests {
 		// a percent row shows its %, and takes a number typed with or without it.
 		bool test_percent_row( ) {
 			const setting_info_t scale{ "hud_scale", "client", "HUD", "HUD scale", "", setting_type_t::integer,
-			                            100.0,       50.0,     200.0, nullptr };
+			                            100.0, 50.0, 200.0, nullptr };
 			setting_info_t       lines = scale;
 			lines.m_name               = "console_notify_lines";
 

@@ -54,8 +54,11 @@ namespace p2sr::settings {
 		// -- Audio --
 
 		constexpr layout_row_t volume_rows[]{
-		    { "volume", slider },        { "snd_musicvolume", slider }, { "voice_scale", slider },
-		    { "feature_dialogue_mute" }, { "snd_mute_losefocus" },
+		    { "volume", slider },
+		    { "snd_musicvolume", slider },
+		    { "voice_scale", slider },
+		    { "feature_dialogue_mute" },
+		    { "snd_mute_losefocus" },
 		};
 
 		constexpr layout_row_t menu_sound_rows[]{
@@ -467,7 +470,7 @@ namespace p2sr::settings {
 			++rank;
 
 		const std::size_t order = page << 16 | rank;
-		place = { layout_pages[ page ].m_id, section_label( section ), static_cast< std::uint32_t >( order ) };
+		place                   = { layout_pages[ page ].m_id, section_label( section ), static_cast< std::uint32_t >( order ) };
 
 		return true;
 	}

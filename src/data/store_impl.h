@@ -74,7 +74,7 @@ namespace p2sr {
 			attempt_t                               m_attempt;
 			std::array< split_t, max_store_splits > m_splits;
 			std::size_t                             m_split_count;
-			split_t m_finish;  // the segment to the finish, its name empty without one (record_attempt)
+			split_t                                 m_finish;  // the segment to the finish, its name empty without one (record_attempt)
 
 			demo_t m_demo;  // forget_demo uses m_file only
 

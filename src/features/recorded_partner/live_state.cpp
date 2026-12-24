@@ -598,6 +598,7 @@ namespace p2sr::recorded_partner {
 
 	bool Replay::carrier_serves( const demos::carrier_use_t& use ) {
 		const std::vector< demos::gate_t >& gates = m_demo.m_gates;
+
 		const demos::gate_t* projector = gate_of( gates, demos::gate_kind_t::projector, use.m_projector, use.m_tick );
 
 		// is its projector on?

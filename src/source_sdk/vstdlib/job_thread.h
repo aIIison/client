@@ -104,7 +104,7 @@ namespace p2sr::sdk {
 	// the engine's own one.
 	inline constexpr ExportedGlobal< IThreadPool* > g_pThreadPool{ vstdlib, "g_pThreadPool" };
 
-	inline constexpr Exported< Free< IThreadPool*( ) > > CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
+	inline constexpr Exported< Free< IThreadPool*( ) > >           CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
 	inline constexpr Exported< Free< void( IThreadPool* pool ) > > DestroyThreadPool{ vstdlib, "DestroyThreadPool" };
 
 }

@@ -704,6 +704,7 @@ namespace p2sr::tests {
 			// one file per map; a map with no routes left loses its file.
 			TempFolder        root{ "viewsnaps_files" };
 			const std::string folder = root.file( "user" );
+
 			routes = { *find_route( routes, "sp_a1_intro4" ), *find_route( routes, "sp_a3_crazy_box", "easy" ),
 			           *find_route( routes, "sp_a3_crazy_box", "hard" ) };
 			if( !( write_route_folder( folder, routes ) && read_route_folder( folder, false ).size( ) == 3 ) )

@@ -17,8 +17,7 @@ namespace p2sr {
 		constexpr float default_event_seconds{ 60.0f };
 
 		// what p2sr_expect_state can check.
-		constexpr const char* state_fields[]{ "map",           "challenge_mode", "loading",
-		                                      "demo_playback", "coop_role",      "partner" };
+		constexpr const char* state_fields[]{ "map", "challenge_mode", "loading", "demo_playback", "coop_role", "partner" };
 
 		float seconds_between( steady_clock_t::time_point from, steady_clock_t::time_point to ) {
 			return std::chrono::duration< float >( to - from ).count( );

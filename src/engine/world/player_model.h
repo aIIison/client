@@ -81,7 +81,7 @@ namespace p2sr {
 		static void* GetClientModelRenderable( sdk::IClientRenderable* renderable );
 
 		static inline Hook< int( sdk::IClientRenderable*, int flags, const void* instance ) > m_DrawModel;
-		static inline Hook< void*( sdk::IClientRenderable* ) > m_GetClientModelRenderable;
+		static inline Hook< void*( sdk::IClientRenderable* ) >                                m_GetClientModelRenderable;
 
 		// the game still has our model: a level change takes them all away.
 		bool        alive( ) const noexcept;

@@ -64,7 +64,7 @@ namespace p2sr {
 		static void StartMessageMode( sdk::CHudChat* chat, int mode );
 
 		static inline Hook< void( sdk::CHudChat* chat, int player, int filter, const char* format, ... ) > m_ChatPrintf;
-		static inline Hook< void( sdk::CHudChat* chat, int mode ) > m_StartMessageMode;
+		static inline Hook< void( sdk::CHudChat* chat, int mode ) >                                        m_StartMessageMode;
 
 		void on_frame( const frame_event_t& event );
 

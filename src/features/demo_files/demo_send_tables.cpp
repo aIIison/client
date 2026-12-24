@@ -182,8 +182,8 @@ namespace p2sr::demos {
 
 			for( const std::uint32_t priority : priorities ) {
 				for( std::size_t current = start; current < flat.size( ); ++current ) {
-					const send_prop_t& prop = *flat[ current ];
-					const bool often        = priority == often_priority && ( prop.m_flags & sdk::SPROP_CHANGES_OFTEN );
+					const send_prop_t& prop  = *flat[ current ];
+					const bool         often = priority == often_priority && ( prop.m_flags & sdk::SPROP_CHANGES_OFTEN );
 
 					if( prop.m_priority != priority && !often )
 						continue;

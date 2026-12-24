@@ -182,6 +182,7 @@ namespace p2sr::tests {
 			const fs::path first = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
 			demos.flush( );
 			const std::string watched = demos.finished_demo( );
+
 			const bool at_stop = !demos.recording( ) && recorder.m_stops == 1 && fs::u8path( watched ) == first &&
 			                     fs::exists( first );
 
@@ -677,6 +678,7 @@ namespace p2sr::tests {
 			ok = ok && !demos.in_run( ) && recorder.m_stops == 1;
 			demos.flush( );
 			const fs::path run = root / "demos" / "fullgame" / "sp" / "20231114-221320_reset";
+
 			ok = ok && run_holds( run, { "01_sp_a1_intro1.dem", "02_sp_a1_intro1.dem", "03_sp_a1_intro2.dem" } );
 
 			demos.remove( );
@@ -702,8 +704,8 @@ namespace p2sr::tests {
 			FakeRecorder recorder( root / "game" );
 			demos::Demos demos;
 			g_run_clock = 1700000000;
-			bool ok = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0,
-			                                                          []( ) { return g_run_clock; } } );
+			bool ok     = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0,
+			                                                              []( ) { return g_run_clock; } } );
 
 			// the chapter before, then chapter 2 from its first map's load to
 			// its last map's end, which the timer sees when the next map loads.
@@ -725,6 +727,7 @@ namespace p2sr::tests {
 			demos.flush( );
 
 			const fs::path chapter = root / "demos" / "fullgame" / "sp_ch2" / "20231114-221322_16-66";
+
 			ok = ok && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem" } ) &&
 			     fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) &&
 			     fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
@@ -778,6 +781,7 @@ namespace p2sr::tests {
 			// the default list never blocks input, nor does "all" or a list
 			// that names it.
 			const std::vector< std::string > named = demos::parse_command_list( "+jump, -jump +forward" );
+
 			bool input = named.empty( ) && demos::input_command( "+forward" ) && demos::input_command( " -jump 32" ) &&
 			             !demos::input_command( "-" ) && !demos::input_command( "forward" );
 
@@ -906,7 +910,7 @@ namespace p2sr::tests {
 
 			// a client started again finds its settings and their values.
 			demos::CommandBlock again;
-			const bool kept = again.install( settings.m_config ) && again.mode( ) == demos::command_block_t::off;
+			const bool          kept = again.install( settings.m_config ) && again.mode( ) == demos::command_block_t::off;
 
 			return kept;
 		}

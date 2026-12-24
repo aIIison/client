@@ -380,7 +380,8 @@ namespace p2sr::tests {
 
 			// the fixed list, with the current size sorted in.
 			const std::size_t resolution = option_of( model, "Resolution" );
-			const bool        fallback = model.resolution_count( ) == 14 && model.resolutions( )[ 0 ].m_width == 1280 &&
+
+			const bool fallback = model.resolution_count( ) == 14 && model.resolutions( )[ 0 ].m_width == 1280 &&
 			                      model.resolutions( )[ 13 ].m_width == 3840 &&
 			                      model.choice_count( resolution ) == 14 && model.current_choice( resolution ) == 5;
 
@@ -388,8 +389,7 @@ namespace p2sr::tests {
 			// rate is its own mode), as os::display_sizes would hand them over.
 			os::display_size_t sizes[ os::max_display_sizes ];
 			std::size_t        count{ };
-			const std::int32_t modes[][ 2 ]{ { 1920, 1080 }, { 800, 600 },  { 1920, 1080 }, { 2560, 1440 },
-			                                 { 1280, 720 },  { 1024, 768 }, { 1280, 720 } };
+			const std::int32_t modes[][ 2 ]{ { 1920, 1080 }, { 800, 600 }, { 1920, 1080 }, { 2560, 1440 }, { 1280, 720 }, { 1024, 768 }, { 1280, 720 } };
 
 			// collect the display's sizes.
 			for( const auto& mode : modes )
@@ -427,8 +427,9 @@ namespace p2sr::tests {
 
 			// Anti-aliasing holds 4x MSAA (2): the next is 8x MSAA (3).
 			const std::size_t antialias = stepped.find( "mat_antialias" );
-			const bool        list = chosen.choice_count( antialias ) == 4 && chosen.current_choice( antialias ) == 2;
-			const bool        same = stepped.step( antialias, 1 ) && chosen.choose( antialias, 3 ) &&
+			const bool        list      = chosen.choice_count( antialias ) == 4 && chosen.current_choice( antialias ) == 2;
+
+			const bool same = stepped.step( antialias, 1 ) && chosen.choose( antialias, 3 ) &&
 			                  stepped_game.m_log == chosen_game.m_log &&
 			                  chosen_game.m_log == "mat_antialias 8;mat_savechanges;" &&
 			                  value_is( chosen, "Anti-aliasing", "8x MSAA" ) && !chosen.choose( antialias, 4 );
@@ -503,9 +504,10 @@ namespace p2sr::tests {
 			settings.show_list_page( settings::video_page );
 
 			// the dropdown of a choice row.
-			const GameOptionsModel& model    = screen.model( );
-			Dropdown&               dropdown = settings.dropdown( );
-			const auto antialias = static_cast< std::int32_t >( game_row_id( model.find( "mat_antialias" ) ) );
+			const GameOptionsModel& model     = screen.model( );
+			Dropdown&               dropdown  = settings.dropdown( );
+			const auto              antialias = static_cast< std::int32_t >( game_row_id( model.find( "mat_antialias" ) ) );
+
 			const bool listed = dropdown.open( antialias ) && dropdown.count( ) == 4 && dropdown.highlighted( ) == 2 &&
 			                    std::strcmp( dropdown.label( 3 ), "8x MSAA" ) == 0;
 			dropdown.captured( ui_key::down, -1, 0 );
@@ -722,7 +724,8 @@ namespace p2sr::tests {
 			const std::size_t resolution = option_of( model, "Resolution" );
 			const std::size_t display    = option_of( model, "Display mode" );
 			const bool        none       = !model.video_trial( ) && !model.revert_video( ) && !model.keep_video( );
-			const bool        trial = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) &&
+
+			const bool trial = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) &&
 			                   model.trial_serial( ) == 2;
 
 			// reverting goes back to the first mode.

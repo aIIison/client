@@ -57,6 +57,7 @@ namespace p2sr {
 		static LeaderboardGuard* m_instance;
 
 		static void UpdateLeaderboardData( sdk::PlayerLocal* player, sdk::KeyValues* finish );
+
 		static inline Hook< void( sdk::PlayerLocal* player, sdk::KeyValues* finish ) > m_UpdateLeaderboardData;
 
 		void on_frame( const frame_event_t& event );

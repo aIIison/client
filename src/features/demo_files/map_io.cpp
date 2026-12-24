@@ -42,7 +42,7 @@ namespace p2sr::demos {
 
 			for( float& axis : axes ) {
 				const std::size_t at = text.find( ' ', from );
-				axis = decimal( text.substr( from, at == std::string::npos ? std::string::npos : at - from ) );
+				axis                 = decimal( text.substr( from, at == std::string::npos ? std::string::npos : at - from ) );
 
 				if( at == std::string::npos )
 					break;

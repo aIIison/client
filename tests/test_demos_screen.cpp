@@ -61,6 +61,7 @@ namespace p2sr::tests {
 
 			// all of them, as the rows write them.
 			const std::size_t all = demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 4 );
+
 			bool ok = all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 &&
 			          rows[ 0 ].m_pb && !rows[ 0 ].m_missing && rows[ 1 ].m_missing &&
 			          text_is( rows[ 0 ].m_map, "Portal Carousel" ) && text_is( rows[ 0 ].m_time, "9.41" ) &&
@@ -163,8 +164,8 @@ namespace p2sr::tests {
 			     demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" );
 
 			// names no file may have.
-			const char* refused[]{ "",   "   ",   ".dem", ".hidden", "a/b",        "a\b",   "C:x",       "what?",
-			                       "a*", "\"q\"", "<a>",  "a|b",     "tab	here", "ends.", "ends. .dem" };
+			const char* refused[]{ "", "   ", ".dem", ".hidden", "a/b", "a\b", "C:x", "what?",
+			                       "a*", "\"q\"", "<a>", "a|b", "tab	here", "ends.", "ends. .dem" };
 
 			for( const char* bad : refused )
 				ok = ok && !demos::rename_target( "a.dem", bad, target, sizeof( target ) );
@@ -334,6 +335,7 @@ namespace p2sr::tests {
 
 			// play the newest.
 			const std::string newest = rig.m_demos[ 3 ].m_file;
+
 			const bool played = screen.play( ) && rig.m_log.m_log == "play:" + newest + ";" && !screen.showing( ) &&
 			                    screen.waiting( ) && rig.listeners( ) == 1;
 

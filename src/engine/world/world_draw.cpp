@@ -658,7 +658,7 @@ namespace p2sr {
 		                                              from_depth + ( to_depth - from_depth ) * part.m_last );
 
 		// where along it it gets whole, if it does.
-		const float whole = from_depth == to_depth ? 0.0f : ( ribbon_whole - from_depth ) / ( to_depth - from_depth );
+		const float     whole = from_depth == to_depth ? 0.0f : ( ribbon_whole - from_depth ) / ( to_depth - from_depth );
 		screen_circle_t middle{ };
 		const float     half = ( shape.m_size_a + ( shape.m_size_b - shape.m_size_a ) * whole ) * 0.5f;
 		if( whole <= part.m_first || whole >= part.m_last ||

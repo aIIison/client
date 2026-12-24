@@ -321,9 +321,9 @@ namespace p2sr::settings {
 			return note_unavailable( which, note, size );
 
 		// does the mode allow it?
-		const run_status_t status = feature_info( which ).m_run_status;
-		const run_mode_t   mode   = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::run;
-		const bool run_allowed    = m_sources.m_run_allowed && m_sources.m_run_allowed( m_sources.m_context, which );
+		const run_status_t status      = feature_info( which ).m_run_status;
+		const run_mode_t   mode        = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::run;
+		const bool         run_allowed = m_sources.m_run_allowed && m_sources.m_run_allowed( m_sources.m_context, which );
 
 		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
 			// locked; the Session settings panel says why once. the funnel is a run option, so its row says it

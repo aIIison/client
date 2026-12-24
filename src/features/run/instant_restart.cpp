@@ -191,8 +191,8 @@ namespace p2sr::instant_restart {
 	void InstantRestart::print_landing( std::int32_t tick ) const {
 		using milliseconds_t = std::chrono::duration< double, std::milli >;
 
-		const milliseconds_t took = std::chrono::steady_clock::now( ) - m_asked;
-		const float seconds       = static_cast< float >( m_go_tick - tick ) * m_sources.m_state->m_interval_per_tick;
+		const milliseconds_t took    = std::chrono::steady_clock::now( ) - m_asked;
+		const float          seconds = static_cast< float >( m_go_tick - tick ) * m_sources.m_state->m_interval_per_tick;
 
 		console_detail( "[p2sr] instant restart: at the start after %.0f ms, %.2f s before you can go\n", took.count( ),
 		                static_cast< double >( seconds ) );

@@ -42,8 +42,7 @@ namespace p2sr {
 		}
 
 	private:
-		using add_shadow_hook_t =
-		    Hook< void( sdk::CClientShadowMgr*, std::uint16_t, sdk::IClientRenderable*, sdk::ShadowReceiver_t ) >;
+		using add_shadow_hook_t = Hook< void( sdk::CClientShadowMgr*, std::uint16_t, sdk::IClientRenderable*, sdk::ShadowReceiver_t ) >;
 
 		static void AddShadowToReceiver( sdk::CClientShadowMgr* manager, std::uint16_t handle,
 		                                 sdk::IClientRenderable* renderable, sdk::ShadowReceiver_t type );

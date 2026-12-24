@@ -112,10 +112,11 @@ namespace p2sr::tests {
 
 			// broken SAR cfgs.
 			std::vector< trigger_set_t > sets;
+
 			const char* unknown_option = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" "
 			                             "zone center=0,0,0 size=1,1,1 angle=0 colour=red\nsar_speedrun_cc_finish\n";
-			const char* other_map = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load "
-			                        "map=n\nsar_speedrun_cc_finish\n";
+			const char* other_map      = "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load "
+			                             "map=n\nsar_speedrun_cc_finish\n";
 			const char* unfinished =
 			    "sar_speedrun_cc_start \"x\" map=m action=split\nsar_speedrun_cc_rule \"a\" load\n";
 
@@ -363,6 +364,7 @@ namespace p2sr::tests {
 			// one rule of each kind.
 			add_rule( set, "Begin", rule_kind_t::entity, action_t::start ).m_class_name = "logic_auto";
 			set.m_rules.back( ).m_input_name                                            = "OnMapSpawn";
+
 			rule_t& door        = add_rule( set, "Door", rule_kind_t::entity );
 			door.m_target_name  = "door_*";
 			door.m_input_name   = "Open";
@@ -373,6 +375,7 @@ namespace p2sr::tests {
 			jump.m_zone         = { { 500.0f, 0.0f, 0.0f }, { 100.0f, 100.0f, 100.0f }, 0.0f };
 			rule_t& cycle       = add_rule( set, "Cycle", rule_kind_t::flags );
 			cycle.m_cycle_every = 4;
+
 			add_rule( set, "Fly", rule_kind_t::crouch_fly ).m_player             = 1;
 			add_rule( set, "Hold", rule_kind_t::portal, action_t::pause ).m_zone = {
 			    { 0.0f, 0.0f, 0.0f }, { 10.0f, 10.0f, 10.0f }, 0.0f };

@@ -33,7 +33,7 @@ namespace p2sr::tests {
 			view.fov             = 90.0f;
 			view.m_flAspectRatio = 1.0f;
 			const frustum::camera_view_t camera_view{ view.origin, view.angles, view.zNear,
-			                                          view.zFar,   view.fov,    view.m_flAspectRatio };
+			                                          view.zFar, view.fov, view.m_flAspectRatio };
 
 			frustum::frustum_t camera{ };
 			if( !frustum::camera_frustum( camera_view, camera ) || !frustum::frusta_intersect( camera, camera ) )
@@ -105,7 +105,7 @@ namespace p2sr::tests {
 				std::uint16_t element;
 
 				if( list.m_FirstFree == invalid ) {
-					element = list.m_LastAlloc == invalid ? 0 : static_cast< std::uint16_t >( list.m_LastAlloc + 1 );
+					element          = list.m_LastAlloc == invalid ? 0 : static_cast< std::uint16_t >( list.m_LastAlloc + 1 );
 					list.m_LastAlloc = element;
 					++list.m_NumAlloced;
 				}

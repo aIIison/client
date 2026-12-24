@@ -274,8 +274,8 @@ namespace p2sr::mods {
 
 			for( const json::value_t& platform : platforms->m_items ) {
 				const bool windows = platform.m_text == "windows";
-				const bool known = platform.m_type == json::type_t::string && ( windows || platform.m_text == "linux" );
-				bool&      flag  = windows ? manifest.m_windows : manifest.m_linux;
+				const bool known   = platform.m_type == json::type_t::string && ( windows || platform.m_text == "linux" );
+				bool&      flag    = windows ? manifest.m_windows : manifest.m_linux;
 				if( !known || flag ) {
 					error = "\"platforms\" must list \"windows\" and/or \"linux\", each once";
 					return false;
@@ -348,8 +348,8 @@ namespace p2sr::mods {
 		}
 
 		const std::initializer_list< const char* > keys{
-		    "$schema",     "id",        "name",       "version", "author",  "description",  "license",     "homepage",
-		    "api_version", "platforms", "run_status", "native",  "screens", "hud_elements", "stylesheets", "fonts" };
+		    "$schema", "id", "name", "version", "author", "description", "license", "homepage",
+		    "api_version", "platforms", "run_status", "native", "screens", "hud_elements", "stylesheets", "fonts" };
 		if( !only_keys( root, keys, "mod.json", error ) )
 			return false;
 

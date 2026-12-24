@@ -87,8 +87,8 @@ namespace p2sr::tests {
 				m_state.m_challenge_mode    = true;
 				copy_text( m_state.m_map, "sp_a1_intro3" );
 
-				restart_sources_t sources{ &m_events,       &m_config, &m_timer, &m_state,
-				                           collect_command, this,      nullptr,  nullptr };
+				restart_sources_t sources{ &m_events, &m_config, &m_timer, &m_state,
+				                           collect_command, this, nullptr, nullptr };
 				sources.m_toast           = collect_toast;
 				sources.m_toast_context   = this;
 				sources.m_instant         = instant;
@@ -485,8 +485,8 @@ namespace p2sr::tests {
 				m_state.m_interval_per_tick = default_interval_per_tick;
 
 				// everything restart does to the game is collected by the functions above.
-				restart_sources_t sources{ &m_events,       &m_config, &m_timer, &m_state,
-				                           collect_command, this,      nullptr,  nullptr };
+				restart_sources_t sources{ &m_events, &m_config, &m_timer, &m_state,
+				                           collect_command, this, nullptr, nullptr };
 				sources.m_fullgame          = &m_fullgame;
 				sources.m_reset             = { load_save, start_map, this, { collect_command, set_global, this } };
 				sources.m_reset.m_coop_wait = { coop_progress, nullptr, nullptr, this };
@@ -856,7 +856,7 @@ namespace p2sr::tests {
 
 			const game_restart::launch_choice_t with    = choose( folder, false, "", game_restart::answer_t::with );
 			const game_restart::launch_choice_t without = choose( folder, false, "", game_restart::answer_t::without );
-			const game_restart::launch_choice_t none = choose( folder, false, "", game_restart::answer_t::unavailable );
+			const game_restart::launch_choice_t none    = choose( folder, false, "", game_restart::answer_t::unavailable );
 
 			return with.m_instant && with.m_asked && !without.m_instant && without.m_asked && !none.m_instant &&
 			       none.m_asked && asked == 3 && game_restart::ran_with_instant( folder );

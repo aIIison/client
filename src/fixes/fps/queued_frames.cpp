@@ -151,9 +151,9 @@ namespace p2sr {
 		constexpr auto     size     = sdk::CMemoryStack::size;
 
 		// the third stack has no slot of its own, so it is parked in the one that needs it.
-		void* const third  = ring->render_data_stack( 2 );
-		void* const parked = flip.m_parked >= 0 ? ring->render_data_stack( static_cast< std::size_t >( flip.m_parked ) )
-		                                        : nullptr;
+		void* const  third  = ring->render_data_stack( 2 );
+		void* const  parked = flip.m_parked >= 0 ? ring->render_data_stack( static_cast< std::size_t >( flip.m_parked ) )
+		                                         : nullptr;
 		std::uint8_t engine_stack[ size ];
 
 		if( parked ) {

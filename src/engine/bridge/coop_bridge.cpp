@@ -119,8 +119,8 @@ namespace p2sr {
 	// through CommandWrap, the variable through the console's global change callback. all three
 	// are client.dll's, and a guest runs them as the host does, so both events need no server.
 	void EngineBridge::install_coop_level_timing( ) {
-		sdk::ICvar* cvar  = m_interfaces.cvar( );
-		const bool  video = m_transition_video.install( cvar, coop_transition_video_command, &TransitionVideoCommand );
+		sdk::ICvar* cvar    = m_interfaces.cvar( );
+		const bool  video   = m_transition_video.install( cvar, coop_transition_video_command, &TransitionVideoCommand );
 		const bool  fadeout = m_transition_fadeout.install( cvar, coop_transition_fadeout_command,
 		                                                    &TransitionFadeoutCommand );
 

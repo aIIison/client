@@ -215,9 +215,9 @@ namespace p2sr {
 	void UiBackend::create_model( const ui_command_t& command ) {
 		// in both contexts, so a HUD element and a screen can share it (the chat feed and the chat box, a
 		// mod's element and screen).
-		model_t& model = m_models[ command.m_model - 1 ];
-		auto screens   = std::make_unique< Rml::DataModelConstructor >( m_context->CreateDataModel( command.m_name ) );
-		auto hud = std::make_unique< Rml::DataModelConstructor >( m_hud_context->CreateDataModel( command.m_name ) );
+		model_t& model   = m_models[ command.m_model - 1 ];
+		auto     screens = std::make_unique< Rml::DataModelConstructor >( m_context->CreateDataModel( command.m_name ) );
+		auto     hud     = std::make_unique< Rml::DataModelConstructor >( m_hud_context->CreateDataModel( command.m_name ) );
 
 		// both or neither: a name that is taken fails.
 		if( !*screens || !*hud ) {

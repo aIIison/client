@@ -48,20 +48,17 @@ namespace p2sr::savestates::allocator_hook {
 			static inline Hook< void*( IMemAlloc*, std::size_t size ) >                             m_Alloc;
 			static inline Hook< void*( IMemAlloc*, std::size_t size, const char* file, int line ) > m_AllocDebug;
 
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) > m_Realloc;
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) >
-			    m_ReallocDebug;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) >                             m_Realloc;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) > m_ReallocDebug;
 
 			static inline Hook< void( IMemAlloc*, void* memory ) >                             m_Free;
 			static inline Hook< void( IMemAlloc*, void* memory, const char* file, int line ) > m_FreeDebug;
 
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) > m_Expand;
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) >
-			    m_ExpandDebug;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) >                             m_Expand;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) > m_ExpandDebug;
 
-			static inline Hook< void*( IMemAlloc*, int region, std::size_t size ) > m_RegionAlloc;
-			static inline Hook< void*( IMemAlloc*, int region, std::size_t size, const char* file, int line ) >
-			    m_RegionAllocDebug;
+			static inline Hook< void*( IMemAlloc*, int region, std::size_t size ) >                             m_RegionAlloc;
+			static inline Hook< void*( IMemAlloc*, int region, std::size_t size, const char* file, int line ) > m_RegionAllocDebug;
 
 			static inline Hook< std::size_t( IMemAlloc*, void* memory ) > m_GetSize;
 

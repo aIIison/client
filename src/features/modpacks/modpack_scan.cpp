@@ -387,6 +387,7 @@ namespace p2sr::modpacks {
 		// error set and nothing left behind, when a file can't be copied.
 		bool copy_pack_vpk( scan_t& scan, const pack_vpk_t& vpk, mount_t& mount, std::string& error ) {
 			const std::vector< mount_t >& mounted = scan.m_job.m_mounted;
+
 			const auto same = [ &mount ]( const mount_t& other ) { return same_copy( other, mount ); };
 
 			const auto copied = std::find_if( mounted.begin( ), mounted.end( ), same );

@@ -15,13 +15,17 @@ namespace p2sr::sdk {
 		// GCC's build ends before m_commitSize.
 		static constexpr std::size_t size{ os::linux_build ? 0x20 : 0x28 };
 
-		static inline Function< bool( CMemoryStack* stack, const char* name, std::uint32_t max_size,
-		                              std::uint32_t commit_size, std::uint32_t initial_commit,
-		                              std::uint32_t alignment ) >
-		    Init{ material_system, "55 8B EC 8B 45 0C 83 EC", "55 57 56 53 83 EC 14 8B 74 24 28 8B 5C" };
+		static inline Function< bool( CMemoryStack* stack, const char* name, std::uint32_t max_size, std::uint32_t commit_size, std::uint32_t initial_commit, std::uint32_t alignment ) > Init{
+		    material_system,
+		    "55 8B EC 8B 45 0C 83 EC",
+		    "55 57 56 53 83 EC 14 8B 74 24 28 8B 5C",
+		};
 
-		static inline Function< void( CMemoryStack* stack ) > Term{ material_system, "53 56 8B F1 8B 4E",
-		                                                            "53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B" };
+		static inline Function< void( CMemoryStack* stack ) > Term{
+		    material_system,
+		    "53 56 8B F1 8B 4E",
+		    "53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B",
+		};
 
 		std::uint8_t  m_unknown_00[ 0x18 ];
 		std::uint32_t m_maxSize;

@@ -155,8 +155,8 @@ namespace p2sr::hud {
 		const std::size_t other_count = other_boxes( frame, others );
 		const float       margin      = free ? 0.0f : safe_margin_share * m_screen_height;
 		const float       distance    = free ? 0.0f : snap_distance_share * m_screen_height;
-		const snap_t      snap = snap_box( moved, others.data( ), other_count, m_screen_width, m_screen_height, margin,
-		                                   distance );
+		const snap_t      snap        = snap_box( moved, others.data( ), other_count, m_screen_width, m_screen_height, margin,
+		                                          distance );
 
 		// shown there at once, saved on release.
 		m_live = place_of( snap.m_box );
@@ -211,8 +211,8 @@ namespace p2sr::hud {
 		const std::size_t other_count = other_boxes( frame, others );
 		const float       margin      = free ? 0.0f : safe_margin_share * m_screen_height;
 		const float       distance    = free ? 0.0f : snap_distance_share * m_screen_height;
-		const snap_t      snap = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ),
-		                                      other_count, m_screen_width, m_screen_height, margin, distance );
+		const snap_t      snap        = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ),
+		                                             other_count, m_screen_width, m_screen_height, margin, distance );
 
 		// on the option's whole percents.
 		const float        resized = m_resize_size * snap.m_box.m_width / m_resize_from.m_width;
@@ -274,9 +274,9 @@ namespace p2sr::hud {
 		size.m_height.tween( size.m_height.m_to * grow, now );
 
 		// does it still fit where it is?
-		const layout_t place = registry( ).layout( index );
-		const box_t box = layout_box( place, size.m_width.m_to, size.m_height.m_to, m_screen_width, m_screen_height );
-		const box_t inside = clamp_box( box, m_screen_width, m_screen_height );
+		const layout_t place  = registry( ).layout( index );
+		const box_t    box    = layout_box( place, size.m_width.m_to, size.m_height.m_to, m_screen_width, m_screen_height );
+		const box_t    inside = clamp_box( box, m_screen_width, m_screen_height );
 		if( inside.m_x == box.m_x && inside.m_y == box.m_y )
 			return;
 

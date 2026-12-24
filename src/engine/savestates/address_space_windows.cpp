@@ -19,7 +19,7 @@ namespace p2sr::savestates::address_space {
 		// type, protection ) and ( process, base*, size*, type ).
 		using allocate_fn_t = long( P2SR_STDCALL* )( void* process, void** base, std::uintptr_t zero_bits,
 		                                             std::size_t* size, unsigned long type, unsigned long protection );
-		using free_fn_t = long( P2SR_STDCALL* )( void* process, void** base, std::size_t* size, unsigned long type );
+		using free_fn_t     = long( P2SR_STDCALL* )( void* process, void** base, std::size_t* size, unsigned long type );
 
 		constexpr unsigned long mem_reserve{ 0x2000 };
 		constexpr unsigned long mem_release{ 0x8000 };

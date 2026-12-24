@@ -402,7 +402,7 @@ namespace p2sr::os {
 			std::size_t index = 0;
 			for( ; index + 1 < size && name[ index ]; ++index ) {
 				const char character = name[ index ];
-				out[ index ] = character >= 'A' && character <= 'Z' ? static_cast< char >( character + 32 ) : character;
+				out[ index ]         = character >= 'A' && character <= 'Z' ? static_cast< char >( character + 32 ) : character;
 			}
 
 			out[ index ] = '\0';

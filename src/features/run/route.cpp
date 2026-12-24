@@ -60,7 +60,7 @@ namespace p2sr::route_line {
 				if( index > 0 ) {
 					const ghost::sample_t& last    = samples[ index - 1 ];
 					const std::int32_t     elapsed = sample.m_tick - last.m_tick;
-					const float            slow = standing_speed / ticks_per_second * static_cast< float >( elapsed );
+					const float            slow    = standing_speed / ticks_per_second * static_cast< float >( elapsed );
 
 					if( apart( last.m_position, sample.m_position ) > slow )
 						ticks += elapsed;

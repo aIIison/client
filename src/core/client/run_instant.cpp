@@ -31,8 +31,8 @@ namespace p2sr {
 		sources.m_works = run_callback< &RunPart::restarts_instantly >;
 		sources.m_kept  = run_callback< &RunPart::start_kept >;
 		sources.m_drop  = []( void* ) { savestates::drop( savestates::level_start_slot ); };
-		sources.m_save = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( false ); };
-		sources.m_load = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( true ); };
+		sources.m_save  = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( false ); };
+		sources.m_load  = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( true ); };
 
 		// the level while it is made, and the player in it.
 		sources.m_hold         = engine_callback< &EngineBridge::start_hold, &StartHold::hold >;

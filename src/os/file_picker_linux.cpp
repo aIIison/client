@@ -87,8 +87,8 @@ namespace p2sr::os {
 			std::vector< std::string > zenity{ "zenity", "--file-selection", "--title=" + request.m_title,
 			                                   "--filename=" + start,
 			                                   "--file-filter=" + request.m_label + " (" + pattern + ") | " + pattern };
-			std::vector< std::string > kdialog{ "kdialog",           "--title", request.m_title,
-			                                    "--getopenfilename", start,     pattern + "|" + request.m_label };
+			std::vector< std::string > kdialog{ "kdialog", "--title", request.m_title,
+			                                    "--getopenfilename", start, pattern + "|" + request.m_label };
 
 			if( request.m_multiple ) {
 				zenity.insert( zenity.end( ), { "--multiple", "--separator=\n" } );

@@ -366,8 +366,8 @@ namespace p2sr::boards {
 		void                fetch_run( const run_key_t& key, run_fetch_t& fetch );
 		void                request_run( const run_key_t& key, bool segments, run_fetch_t& fetch );
 		void                fill_run( const picked_run_t& picked, timer::board_run_t& run, run_fetch_t& fetch );
-		bool find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own,
-		               run_fetch_t& compared );
+		bool                find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own,
+		                              run_fetch_t& compared );
 
 		// the slot a request belongs to; null for none.
 		run_fetch_t* run_fetch( board_request_id_t request ) noexcept;

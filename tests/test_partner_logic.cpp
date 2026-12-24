@@ -471,10 +471,7 @@ namespace p2sr::tests {
 			    240,
 			    -1,
 			    { dropped_at( 200, 60.0f, 18.0f ), dropped_at( 230, 90.0f, 30.0f ), dropped_at( 233, 90.0f, 28.0f ) } };
-			carried[ 2 ] = { 67,  "CPropWeightedCube",
-			                 300, 400,
-			                 -1,  400,
-			                 -1,  { dropped_at( 300, 0.0f, 0.0f ), dropped_at( 400, 9.0f, 0.0f ) } };
+			carried[ 2 ] = { 67, "CPropWeightedCube", 300, 400, -1, 400, -1, { dropped_at( 300, 0.0f, 0.0f ), dropped_at( 400, 9.0f, 0.0f ) } };
 			std::vector< partner_drop_t > drops;
 			drops_from( carried, drops );
 

@@ -129,6 +129,7 @@ namespace p2sr::tests {
 			// the recorded board is short: every place shows, whatever first asks.
 			std::array< boards::board_row_t, boards::max_window_rows > rows{ };
 			std::int32_t                                               first = 5;
+
 			const std::size_t top = boards::build_window( entries.data( ), entries.size( ), "76561198254956991", first,
 			                                              rows.data( ), rows.size( ) );
 			const bool        own = top == 8 && first == 0 && rows[ 3 ].m_you && !rows[ 0 ].m_you &&
@@ -942,6 +943,7 @@ namespace p2sr::tests {
 			boards::cached_run_t&   run = cache.take( first );
 			run.m_status                = boards::run_status_t::ready;
 			run.m_count                 = 1;
+
 			const bool kept = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready &&
 			                  !cache.find( other_map ) && cache.take( first ).m_count == 1;
 

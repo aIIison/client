@@ -178,6 +178,7 @@ namespace p2sr::tests {
 			const TempFolder  folder{ "sha256" };
 			const std::string path = std::string( folder.path( ) ) + "/abc.bin";
 			std::string       hex;
+
 			const bool file = write_file( path, "abc" ) && file_sha256( path, hex ) && hex == sha256_hex( "abc", 3 ) &&
 			                  !file_sha256( path + ".gone", hex ) && hex.empty( );
 
@@ -663,7 +664,8 @@ namespace p2sr::tests {
 
 			// only the first frame has a latency.
 			const frame_summary_t summary = metrics->summary( );
-			bool                  ok = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
+
+			bool ok = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
 			          summary.m_latency_p50_ms >= 1.0 && summary.m_display_frames == 1 &&
 			          summary.m_display_p50_ms >= summary.m_latency_p50_ms + 1.0 && summary.m_mouse_frames == 2 &&
 			          summary.m_mouse_max == 2 && std::fabs( summary.m_mouse_average - 1.0 ) < 1e-9;

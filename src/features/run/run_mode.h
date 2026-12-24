@@ -68,7 +68,8 @@ namespace p2sr::run_mode {
 		bool m_restart_possible{ };    // the client can restart the game by itself on this OS
 		bool m_development{ };         // a development command was refused, or was on when Run mode began
 		bool m_content_mods{ };        // a content mod that isn't approved is loaded
-		std::uint32_t m_rules{ };      // one bit per entry of rules[] whose value is outside it
+
+		std::uint32_t m_rules{ };  // one bit per entry of rules[] whose value is outside it
 
 		// one bit per entry of rules[] that was outside it at some point while
 		// a map was played in the attempt or run going on.
@@ -184,6 +185,7 @@ namespace p2sr::run_mode {
 		struct sources_t {
 			Events*       m_events;  // null: no game settings, no p2sr_mode
 			EngineBridge* m_engine;  // null: the same; the console and plugins come from it
+
 			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
 			void ( *m_badge )( void* context, const badge_t& badge );  // the badge changed
 			void* m_context;

@@ -77,8 +77,8 @@ namespace p2sr::sandbox {
 		constexpr const char* sample_profile = "76561198000000042";
 
 		// made-up runners below the WR; none is a real player.
-		constexpr const char* runner_names[]{ "Aster",  "Bramble", "Cobalt", "Dune",    "Ember",   "Fennel",
-		                                      "Garnet", "Hollow",  "Indigo", "Juniper", "Kestrel", "Lumen" };
+		constexpr const char* runner_names[]{ "Aster", "Bramble", "Cobalt", "Dune", "Ember", "Fennel",
+		                                      "Garnet", "Hollow", "Indigo", "Juniper", "Kestrel", "Lumen" };
 
 		// the 16 finished attempts the chart draws; the 12th is the PB.
 		constexpr std::size_t finished_count = 16;

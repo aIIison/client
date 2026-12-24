@@ -18,6 +18,7 @@ namespace p2sr {
 		vk::PFN_vkGetInstanceProcAddr m_next{ };
 		vk::PFN_vkGetDeviceProcAddr   m_next_device{ };  // the loader's, when the layer sits under the renderer
 		vk::PFN_vkDestroyInstance     m_destroy{ };
+
 		vk::PFN_vkEnumerateDeviceExtensionProperties m_extensions{ };
 		vk::PFN_vkGetPhysicalDeviceProperties        m_properties{ };
 		vk::PFN_vkGetPhysicalDeviceFeatures2         m_features{ };

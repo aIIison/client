@@ -95,11 +95,11 @@ namespace p2sr::tests {
 		// runs and in the performance group.
 		bool test_performance_rows( ) {
 			const feature_t rows[]{
-			    feature_t::frame_limiter,    feature_t::shadow_cache,       feature_t::multicore,
-			    feature_t::flashlight_flush, feature_t::xinput_throttle,    feature_t::occlusion_skip,
+			    feature_t::frame_limiter, feature_t::shadow_cache, feature_t::multicore,
+			    feature_t::flashlight_flush, feature_t::xinput_throttle, feature_t::occlusion_skip,
 			    feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse, feature_t::partner_view_fps,
-			    feature_t::shadow_depth_fps, feature_t::frame_queue_depth,  feature_t::load_screen_delays,
-			    feature_t::load_uncap,       feature_t::low_latency,        feature_t::raw_mouse_thread };
+			    feature_t::shadow_depth_fps, feature_t::frame_queue_depth, feature_t::load_screen_delays,
+			    feature_t::load_uncap, feature_t::low_latency, feature_t::raw_mouse_thread };
 
 			// no other row is in the group, and the old eleven stay in their places.
 			std::size_t count = 0;
@@ -163,6 +163,7 @@ namespace p2sr::tests {
 
 			Config                    config;
 			settings::FeatureSettings rows;
+
 			const bool held = rows.install( config, sources ) && stock_timer_switches( config, rows, client );
 
 			rows.remove( );

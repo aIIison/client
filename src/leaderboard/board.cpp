@@ -138,8 +138,8 @@ namespace p2sr::leaderboard {
 
 		// a segment that groups several splits lists them; their ticks add up to its own.
 		bool add_segments( const json::value_t& item, std::vector< segment_t >& out ) {
-			const json::value_t* splits = json::member( item, "splits" );
-			const bool grouped = splits && splits->m_type == json::type_t::array && splits->m_items.size( ) > 1;
+			const json::value_t* splits  = json::member( item, "splits" );
+			const bool           grouped = splits && splits->m_type == json::type_t::array && splits->m_items.size( ) > 1;
 			if( !grouped )
 				return add_segment( item, out );
 

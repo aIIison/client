@@ -67,9 +67,11 @@ namespace p2sr::sdk {
 	// the server's list itself.
 	struct CGlobalEntityList : CBaseEntityList {
 		// the list calls it just before a removal adds one to the slot's serial. it is in no other class's table.
-		static inline Function< void( CGlobalEntityList* list, IHandleEntity* entity, CBaseHandle handle ) >
-		    OnRemoveEntity{ server, "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14",
-		                    "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18" };
+		static inline Function< void( CGlobalEntityList* list, IHandleEntity* entity, CBaseHandle handle ) > OnRemoveEntity{
+		    server,
+		    "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14",
+		    "53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18",
+		};
 	};
 
 }

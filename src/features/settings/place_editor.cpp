@@ -32,11 +32,13 @@ namespace p2sr::settings {
 		};
 
 		// every value the model binds.
+		// clang-format off
 		constexpr const char* bound_names[]{
 		    "place_shown",   "place_owner",    "place_own",       "place_type",  "place_lines",
 		    "place_full",    "place_players",  "place_colours",   "place_modes", "place_map_text",
 		    "place_any_map", "place_choosing", "place_map_query", "place_maps",  "place_note",
 		};
+		// clang-format on
 
 		// a value's control: a switch, a whole number's or a decimal's.
 		std::int32_t control_of( setting_type_t type ) noexcept {

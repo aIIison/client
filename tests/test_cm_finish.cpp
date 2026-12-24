@@ -86,6 +86,7 @@ namespace p2sr::tests {
 			cm::build_finish( input, view );
 			const cm::finish_split_t& ground = view.m_splits[ 0 ];
 			const cm::finish_split_t& button = view.m_splits[ 2 ];
+
 			const bool pills = text_is( ground.m_name, "Ground" ) && ground.m_blue.m_shown && ground.m_blue.m_reached &&
 			                   ground.m_blue.m_gold && text_is( ground.m_blue.m_text, "-0.05" ) &&
 			                   ground.m_orange.m_reached && !ground.m_orange.m_gold &&
@@ -124,6 +125,7 @@ namespace p2sr::tests {
 			input.m_board       = { 500, 142 };
 			cm::build_finish( input, view );
 			const std::int32_t intro3 = cm::map_index( "sp_a1_intro3" );
+
 			const bool pb = view.m_index == intro3 && text_is( view.m_eyebrow, "Chamber 03 \xC2\xB7 Chapter 1" ) &&
 			                text_is( view.m_name, "Portal Gun" ) && text_is( view.m_time, "9.41" ) &&
 			                view.m_has_delta && !view.m_behind && text_is( view.m_delta, "-0.59" ) && view.m_new_pb &&
@@ -205,7 +207,7 @@ namespace p2sr::tests {
 			input.m_ticks       = 500;
 			input.m_split_count = 1;
 			input.m_saved       = false;
-			input.m_check = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
+			input.m_check       = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
 			cm::build_finish( input, view );
 			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind &&
 			                     text_is( view.m_pb_label, "PB" ) &&

@@ -82,9 +82,9 @@ namespace p2sr::hud {
 	// second, rounded, and the meter's fill in percent of full (the speed
 	// element's "Meter full at", meter_speed by default).
 	inline constexpr float meter_speed{ 500.0f };
-	void speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical,
-	                   std::int32_t& fill, float full = meter_speed ) noexcept;
-	std::int32_t meter_fill( double speed, float full ) noexcept;
+	void                   speed_values( const vector_t& velocity, std::int32_t& total, std::int32_t& horizontal, std::int32_t& vertical,
+	                                     std::int32_t& fill, float full = meter_speed ) noexcept;
+	std::int32_t           meter_fill( double speed, float full ) noexcept;
 
 	// a time or delta as the timer formats it ("1:02.37", "-0.04") cut to
 	// decimals places ("1:02.3", "-0.0"); text without a '.' stays as it is.
@@ -414,8 +414,8 @@ namespace p2sr::hud {
 		void        show_time( );
 		std::size_t reached_count( ) const noexcept;
 		void        update_splits( );
-		void add_split_row( const char* name, std::size_t live_index, const split_t* reference, bool compare_timed );
-		void name_split_row( const char* name, split_row_t& out ) const;
+		void        add_split_row( const char* name, std::size_t live_index, const split_t* reference, bool compare_timed );
+		void        name_split_row( const char* name, split_row_t& out ) const;
 		std::size_t decimals( ) const noexcept;
 		void        trim_into( char* shown, std::size_t size, const char* full ) const noexcept;
 		void        show_splits( );
@@ -591,6 +591,7 @@ namespace p2sr::hud {
 		std::array< readout_t, readout_count > m_readouts{ };
 		std::array< vector_t, readout_count >  m_readings{ };
 		bool                                   m_reading_known{ };
+
 		vector_t m_view_offset{ };  // the position's eye less its origin, read only while it shows the eye
 		bool     m_eye_known{ };
 

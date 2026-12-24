@@ -410,6 +410,7 @@ namespace p2sr::tests {
 			taken.m_replay.start( 1000 );
 			taken.follow( 1000, 1080 );
 			const bool stood = taken.m_replay.track( ) == 650.0 && taken.m_replay.stand( ) == body_reason_t::keep;
+
 			taken.m_entities[ 23 ].m_placed = false;
 			taken.follow( 1081, 1090 );
 

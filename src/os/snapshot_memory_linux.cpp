@@ -479,8 +479,8 @@ namespace p2sr::os {
 			static constexpr std::uint8_t endbr[]{ 0xf3, 0x0f, 0x1e, 0xfb };
 			const bool                    marked = std::memcmp( code, endbr, sizeof( endbr ) ) == 0;
 
-			const std::uint8_t* const body = code + ( marked ? sizeof( endbr ) : 0 );
-			const bool returns = body[ 0 ] == x86::ret || ( body[ 0 ] == x86::rep_prefix && body[ 1 ] == x86::ret );
+			const std::uint8_t* const body    = code + ( marked ? sizeof( endbr ) : 0 );
+			const bool                returns = body[ 0 ] == x86::ret || ( body[ 0 ] == x86::rep_prefix && body[ 1 ] == x86::ret );
 			if( !returns )
 				return false;
 

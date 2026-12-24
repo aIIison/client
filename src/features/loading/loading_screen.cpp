@@ -21,18 +21,22 @@ namespace p2sr::loading {
 
 		// engine.dll 0x10443c30: the server in this process (single player,
 		// a coop host).
+		// clang-format off
 		constexpr stage_step_t local_steps[]{
 		    { 0, 0 },   { 2, 5 },   { 3, 8 },   { 6, 12 },  { 7, 15 },  { 8, 16 },   { 9, 20 },  { 11, 50 },
 		    { 13, 51 }, { 14, 55 }, { 15, 56 }, { 16, 58 }, { 17, 60 }, { 18, 63 },  { 19, 80 }, { 20, 81 },
 		    { 21, 83 }, { 22, 85 }, { 23, 86 }, { 24, 87 }, { 25, 95 }, { 26, 100 },
 		};
+		// clang-format on
 
 		// engine.dll 0x10443d90: a client joining another server (a coop
 		// guest). connecting (stage 3) comes after the stages before it.
+		// clang-format off
 		constexpr stage_step_t remote_steps[]{
 		    { 0, 0 },   { 1, 1 },   { 12, 5 },  { 13, 10 }, { 15, 11 }, { 16, 12 }, { 17, 15 }, { 3, 20 },   { 18, 30 },
 		    { 19, 60 }, { 20, 64 }, { 21, 65 }, { 22, 85 }, { 23, 86 }, { 24, 87 }, { 25, 95 }, { 26, 100 },
 		};
+		// clang-format on
 
 		template < std::size_t count >
 		std::int32_t find_next( const stage_step_t ( &steps )[ count ], std::int32_t percent ) noexcept {

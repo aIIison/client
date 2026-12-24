@@ -366,7 +366,7 @@ namespace p2sr::custom_actions {
 		view.m_missing        = !row;
 		if( !row ) {
 			const bool action = step.m_kind == step_kind_t::game_action;
-			view.m_kind = static_cast< std::int32_t >( action ? value_kind_t::game_action : value_kind_t::number );
+			view.m_kind       = static_cast< std::int32_t >( action ? value_kind_t::game_action : value_kind_t::number );
 			copy_text( view.m_label, step.m_row );
 			copy_text( view.m_where, "Not here now: this step does nothing" );
 			copy_text( view.m_value, step.m_value );

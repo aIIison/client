@@ -38,8 +38,7 @@ namespace p2sr::sar_import {
 		};
 
 		// the lists' names in the document, by section.
-		constexpr const char* list_names[ section_count ]{ "files",    "binds",  "settings", "actions",
-		                                                   "triggers", "places", "skipped" };
+		constexpr const char* list_names[ section_count ]{ "files", "binds", "settings", "actions", "triggers", "places", "skipped" };
 
 		void escape_rml( std::string& out, const std::string& text, std::size_t from, std::size_t to ) {
 			for( std::size_t at = from; at < to; ++at ) {
@@ -576,7 +575,7 @@ namespace p2sr::sar_import {
 
 		// step from there, staying in the list.
 		const std::int32_t last = static_cast< std::int32_t >( all.size( ) ) - 1;
-		m_cursor = all[ static_cast< std::size_t >( std::clamp( ( at < 0 ? 0 : at ) + step, 0, last ) ) ];
+		m_cursor                = all[ static_cast< std::size_t >( std::clamp( ( at < 0 ? 0 : at ) + step, 0, last ) ) ];
 		publish( );
 	}
 

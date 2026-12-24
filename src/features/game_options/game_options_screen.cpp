@@ -396,9 +396,7 @@ namespace p2sr::game_options {
 			return;
 
 		prepare( );
-		constexpr const char* names[]{
-		    "capturing", "highlight", "focus", "focus_shown", "undo_shown", "undo_flip", "undo_text", "map_view",
-		};
+		constexpr const char* names[]{ "capturing", "highlight", "focus", "focus_shown", "undo_shown", "undo_flip", "undo_text", "map_view" };
 		for( const char* name : names )
 			m_ui->dirty( m_handle, name );
 

@@ -112,7 +112,7 @@ namespace p2sr {
 		std::string               m_viewsnap_base;   // viewsnap_base( ), once chosen
 		viewsnaps::ViewsnapsPanel m_viewsnaps_panel;
 		viewsnaps::ViewsnapsPage  m_viewsnaps_page;
-		bool m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
+		bool                      m_viewsnaps_ready{ };  // installed; available once the raw mouse read is hooked too (fixes_installed)
 	};
 
 	// a callback that calls the tools: tools_part_callback< &ToolsPart::open_trigger_editor >.

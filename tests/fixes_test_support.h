@@ -24,7 +24,7 @@ namespace p2sr::tests {
 	template < std::size_t size >
 	found_signature_t find_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ] ) {
 		const marked_signature_t marked = parse_marks( signature.text( ) );
-		const Address place = pattern::find( Address( bytes ), size, pattern::parse( marked.m_bytes.c_str( ) ) );
+		const Address            place  = pattern::find( Address( bytes ), size, pattern::parse( marked.m_bytes.c_str( ) ) );
 
 		return place ? read_marks( marked, place ) : found_signature_t{ };
 	}

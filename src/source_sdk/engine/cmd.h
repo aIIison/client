@@ -19,7 +19,9 @@ namespace p2sr::sdk {
 
 	// the first. the alias command lists them all when it gets no name.
 	inline constexpr Global< cmdalias_t* > cmd_alias{
-	    engine, "75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35 [? ? ? ?]",
-	    "[? ? ? ?] 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24" };
+	    engine,
+	    "75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35 [? ? ? ?]",
+	    "[? ? ? ?] 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24",
+	};
 
 }

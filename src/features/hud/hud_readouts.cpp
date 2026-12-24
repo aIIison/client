@@ -29,12 +29,12 @@ namespace p2sr::hud {
             "point", "Point", option_type_t::choice, 0, 0, 0, 0, position_point_choices, 2, nullptr, nullptr };
 
 		constexpr option_t position_table[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals,
-		                                     position_point, readout_title,  readout_labels, readout_layout };
+		                                     position_point, readout_title, readout_labels, readout_layout };
 		constexpr option_t angles_table[]{ on( "pitch", "Pitch" ), on( "yaw", "Yaw" ), off( "roll", "Roll" ),
-		                                   readout_decimals,       readout_title,      readout_labels,
+		                                   readout_decimals, readout_title, readout_labels,
 		                                   readout_layout };
 		constexpr option_t velocity_table[]{ on( "x", "X" ), on( "y", "Y" ), on( "z", "Z" ), readout_decimals,
-		                                     readout_title,  readout_labels, readout_layout };
+		                                     readout_title, readout_labels, readout_layout };
 
 		// the values' indexes of the options the HUD itself reads.
 		constexpr std::size_t readout_axis_option{ common_option_count };  // the first axis; the others follow

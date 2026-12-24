@@ -519,6 +519,7 @@ namespace p2sr::tests {
 			// the guest ignores a line and times alone.
 			guest.start( 103 );
 			const bool ignored = !pair.deliver_text( "start 7 1 100 -1" ) && guest.m_link.lines( ) == 0;
+
 			const bool local = guest.m_timer.split( "a", 205 ) && guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 102 &&
 			                   !guest.m_timer.following( );
 			guest.stop( 305, 200, true );

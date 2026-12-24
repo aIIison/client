@@ -151,7 +151,7 @@ namespace p2sr::restart {
 			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: not available" };
 
 		const fullgame::Timer* fullgame = m_sources.m_fullgame;
-		const bool practice = m_sources.m_mode && m_sources.m_mode( m_sources.m_mode_context ) == run_mode_t::practice;
+		const bool             practice = m_sources.m_mode && m_sources.m_mode( m_sources.m_mode_context ) == run_mode_t::practice;
 
 		return plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr,
 		                   fullgame ? &fullgame->start_choice( ) : nullptr, practice );
@@ -371,7 +371,7 @@ namespace p2sr::restart {
 		// past the PB's time, or at a new split too late?
 		bool behind = timer.ticks( ) > m_deadline;
 		if( !behind && timer.split_count( ) != m_seen_splits ) {
-			behind = behind_pace( timer.ticks( ), timer.pb_ticks( ), timer.splits( ), timer.split_count( ), m_margin );
+			behind        = behind_pace( timer.ticks( ), timer.pb_ticks( ), timer.splits( ), timer.split_count( ), m_margin );
 			m_seen_splits = timer.split_count( );
 		}
 

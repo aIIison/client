@@ -278,6 +278,7 @@ namespace p2sr::tests {
 			add_message_frame( broken, 2, 350, { }, unknown );
 			add_frame( broken, 7, 400 );
 			const bool refused = !demos::read_signals( broken.data( ), broken.size( ), signals ) && signals.empty( );
+
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
 			add_frame( single, 7, 10 );
 			const bool alone = !demos::read_signals( single.data( ), single.size( ), signals ) && signals.empty( );
@@ -309,6 +310,7 @@ namespace p2sr::tests {
 
 			// the three signals of the recording player.
 			std::vector< demos::demo_signal_t > signals;
+
 			const bool read = demos::read_signals( demo.data( ), demo.size( ), signals ) && signals.size( ) == 3;
 			const bool ping = read && signals[ 0 ].m_kind == demos::signal_kind_t::ping &&
 			                  signals[ 0 ].m_tick == 1110 && std::strcmp( signals[ 0 ].m_name, "countdown" ) == 0 &&
@@ -670,6 +672,7 @@ namespace p2sr::tests {
 
 			std::vector< demos::carried_t >      carried;
 			std::vector< demos::object_place_t > objects;
+
 			const bool read = demos::read_carried( demo.data( ), demo.size( ), carried, nullptr, &objects ) &&
 			                  carried.size( ) == 2;
 
@@ -737,6 +740,7 @@ namespace p2sr::tests {
 			add_frame( other, 7, 200 );
 			std::vector< demos::carried_t > carried;
 			std::vector< demos::taken_t >   taken;
+
 			const bool others = demos::read_carried( other.data( ), other.size( ), carried, &taken ) &&
 			                    carried.empty( ) && taken.size( ) == 2 && taken[ 0 ].m_entity == 5 &&
 			                    taken[ 0 ].m_tick == 1110 &&

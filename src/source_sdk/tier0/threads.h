@@ -11,8 +11,7 @@ namespace p2sr::sdk {
 	// what CThreadEvent is. MSVC's build waits for the event's handle instead.
 	class CThreadSyncObject {
 	public:
-		static constexpr Exported< bool( void* event, std::uint32_t timeout_ms ) > Wait{
-		    tier0, nullptr, "_ZN17CThreadSyncObject4WaitEj" };
+		static constexpr Exported< bool( void* event, std::uint32_t timeout_ms ) > Wait{ tier0, nullptr, "_ZN17CThreadSyncObject4WaitEj" };
 	};
 
 	// what has the functions of a CThreadMutex. on Linux it starts with a pthread_mutex_t, which the engine locks
@@ -23,10 +22,8 @@ namespace p2sr::sdk {
 
 	class CThreadMutex {
 	public:
-		static constexpr Exported< void( CThreadMutex* mutex ) > Lock{ mutex_functions, "?Lock@CThreadMutex@@QAEXXZ",
-		                                                               "pthread_mutex_lock" };
-		static constexpr Exported< void( CThreadMutex* mutex ) > Unlock{
-		    mutex_functions, "?Unlock@CThreadMutex@@QAEXXZ", "pthread_mutex_unlock" };
+		static constexpr Exported< void( CThreadMutex* mutex ) > Lock{ mutex_functions, "?Lock@CThreadMutex@@QAEXXZ", "pthread_mutex_lock" };
+		static constexpr Exported< void( CThreadMutex* mutex ) > Unlock{ mutex_functions, "?Unlock@CThreadMutex@@QAEXXZ", "pthread_mutex_unlock" };
 	};
 
 	// the systems' own modules: each is empty on the other one.
@@ -39,11 +36,9 @@ namespace p2sr::sdk {
 	}
 
 	// Windows: a thread's value by its index, and the wait for a handle.
-	inline constexpr Exported< WinApi< void*( std::uint32_t index ) > > TlsGetValue{ kernel32, "TlsGetValue" };
-	inline constexpr Exported< WinApi< int( std::uint32_t index, void* value ) > > TlsSetValue{ kernel32,
-	                                                                                            "TlsSetValue" };
-	inline constexpr Exported< WinApi< std::uint32_t( void* handle, std::uint32_t timeout_ms ) > > WaitForSingleObject{
-	    kernel32, "WaitForSingleObject" };
+	inline constexpr Exported< WinApi< void*( std::uint32_t index ) > >                            TlsGetValue{ kernel32, "TlsGetValue" };
+	inline constexpr Exported< WinApi< int( std::uint32_t index, void* value ) > >                 TlsSetValue{ kernel32, "TlsSetValue" };
+	inline constexpr Exported< WinApi< std::uint32_t( void* handle, std::uint32_t timeout_ms ) > > WaitForSingleObject{ kernel32, "WaitForSingleObject" };
 
 	// Linux: where this thread keeps the value of an index entry, which is a module and an offset.
 	inline constexpr Exported< Free< void**( void* index_entry ) > > tls_get_addr{ dynamic_linker, "__tls_get_addr" };

@@ -59,8 +59,8 @@ namespace p2sr::viewsnaps {
 		bind.value( "has_note", m_has_note );
 
 		// the bottom left corner, as far in as the status chips; a player who moved it keeps their place.
-		hud::hud_element_t element{ element_id,     document, "Viewsnap hint",           hud::margin_x,
-		                            -hud::margin_y, true,     hud::anchor_t::bottom_left };
+		hud::hud_element_t element{ element_id, document, "Viewsnap hint", hud::margin_x,
+		                            -hud::margin_y, true, hud::anchor_t::bottom_left };
 		element.m_show_sample    = member_callback< &ViewsnapHud::show_sample >;
 		element.m_sample_context = this;
 

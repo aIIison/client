@@ -23,17 +23,25 @@ namespace p2sr::sdk {
 		static inline MethodTable< CEngine > table{ engine, class_name( ".?AVCEngine@@" ), "7CEngine" };
 
 		// the end of CEngine::Frame once a frame has run. [1: ] is where it clears the time it had added up.
-		static constexpr Signature frame_tail{ engine, "[1: 0F 57 C0 F3 0F 11 46 18]",
-		                                       "[1: C7 43 18 00 00 00 00] 8D 65" };
+		static constexpr Signature frame_tail{
+		    engine,
+		    "[1: 0F 57 C0 F3 0F 11 46 18]",
+		    "[1: C7 43 18 00 00 00 00] 8D 65",
+		};
 
 		// Frame's call of the host frame, given that time as the frame's.
-		static constexpr Signature host_frame_call{ engine, "24 [1: E8 ? ? ? ?] 83 C4 04 8B 46",
-		                                            "83 EC 0C FF 73 18 [1: E8 ? ? ? ?]" };
+		static constexpr Signature host_frame_call{
+		    engine,
+		    "24 [1: E8 ? ? ? ?] 83 C4 04 8B 46",
+		    "83 EC 0C FF 73 18 [1: E8 ? ? ? ?]",
+		};
 
 		// Frame's call of the fps_max check (docs/re/latency.md).
 		static constexpr Signature frame_ready_call{
-		    engine, "8B CE D9 1C 24 [1: E8 ? ? ? ?] 84",
-		    "8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 [1: E8 ? ? ? ?]" };
+		    engine,
+		    "8B CE D9 1C 24 [1: E8 ? ? ? ?] 84",
+		    "8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 [1: E8 ? ? ? ?]",
+		};
 
 		// the interval that call fills in, a local of the frame it is in.
 		static float target_interval( const Stack& frame ) noexcept {

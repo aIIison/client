@@ -401,6 +401,7 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
 				const auto layout  = static_cast< layout_id_t >( index );
 				const bool chamber = layout != layout_id_t::fullgame;
+
 				ok = ok && placed_at( registry, "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
 				     placed_at( registry, "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
 				     placed_at( registry, "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
@@ -460,12 +461,12 @@ namespace p2sr::tests {
 			                  snap.m_guides[ 0 ].m_source == guide_source_t::screen_edge;
 
 			// centre 6 px right of the screen's centre: centred.
-			snap = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
+			snap              = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
 			const bool centre = near( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 &&
 			                    snap.m_guides[ 0 ].m_source == guide_source_t::screen_center;
 
 			// bottom edge 3 px past the safe margin: onto it, horizontal guide at 860.
-			snap = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
+			snap              = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
 			const bool safety = near( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 &&
 			                    !snap.m_guides[ 0 ].m_vertical && near( snap.m_guides[ 0 ].m_position, 860.0f ) &&
 			                    snap.m_guides[ 0 ].m_source == guide_source_t::safe_margin;
@@ -481,7 +482,7 @@ namespace p2sr::tests {
 			const bool element = near( snap.m_box.m_x, 520.0f ) && near( snap.m_box.m_y, 200.0f ) && both_guides;
 
 			// out of reach of everything: stays, no guides.
-			snap = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, other, 1, width, height, margin, distance );
+			snap             = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, other, 1, width, height, margin, distance );
 			const bool stays = near( snap.m_box.m_x, 250.0f ) && near( snap.m_box.m_y, 333.0f ) &&
 			                   snap.m_guide_count == 0;
 

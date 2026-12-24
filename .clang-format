@@ -1,9 +1,8 @@
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: c++17
-ColumnLimit: 120
-PenaltyBreakAssignment: 25
-PenaltyBreakOpenParenthesis: 20
+# no limit: the breaks in the code stay as they are (docs/style.md, "Line breaks").
+ColumnLimit: 0
 IndentWidth: 4
 ContinuationIndentWidth: 4
 TabWidth: 4
@@ -15,7 +14,8 @@ BraceWrapping:
   BeforeElse: true
 BreakTemplateDeclarations: Yes
 AllowShortBlocksOnASingleLine: Never
-AllowShortFunctionsOnASingleLine: None
+# without a limit this joins nothing. any other value breaks every constructor before its initializers.
+AllowShortFunctionsOnASingleLine: All
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 AllowShortEnumsOnASingleLine: false

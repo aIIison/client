@@ -61,6 +61,7 @@ namespace p2sr::tests {
 			    { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "volume", 0.5f } };
 			std::map< std::int32_t, std::string > binds;
 			std::string                           commands;  // the game actions sent, ';' after each
+
 			int                   remap_changes{ };  // how often the key hook was told a remap came on or went off
 			bool                  remapping{ };
 			settings::here_t      here{ };
@@ -265,6 +266,7 @@ namespace p2sr::tests {
 			// two actions; a blank name is refused.
 			const std::uint32_t zoom = list.add( "FOV \"zoom\"" );
 			const std::uint32_t duck = list.add( list.free_name( "New action" ).c_str( ) );
+
 			ok = ok && zoom == 1 && duck == 2 && list.free_name( "New action" ) == "New action 2" &&
 			     list.add( "   " ) == 0;
 
@@ -443,6 +445,7 @@ namespace p2sr::tests {
 			// the step picker lists the game's actions, and none of the client's commands.
 			const std::vector< step_row_t > rows = step_rows( bench->config, bench->options );
 			const step_row_t*               duck = find_row( rows, step_kind_t::game_action, "+duck" );
+
 			ok = ok && duck && duck->m_label == "Duck" && !find_row( rows, step_kind_t::game_action, "p2sr_restart" ) &&
 			     find_row( rows, step_kind_t::option, "cl_fov" ) &&
 			     find_row( rows, step_kind_t::setting, "test_size" ) &&
@@ -474,6 +477,7 @@ namespace p2sr::tests {
 
 			// practice_only: funnel's row refuses in Run mode, and nothing is put back.
 			const std::uint32_t funnel = list.add( "Funnel" );
+
 			ok = ok && feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
 			     list.set_mode( funnel, mode_t::toggle ) &&
 			     list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } );
@@ -485,6 +489,7 @@ namespace p2sr::tests {
 
 			// in Practice mode the same step sets it, and the toggle puts it back.
 			bench.mode = run_mode_t::practice;
+
 			ok = ok && list.press( funnel, true ) == pressed_t::applied && !bench.on( "feature_funnel_into_portals" ) &&
 			     list.press( funnel, true ) == pressed_t::restored &&
 			     bench.on( "feature_funnel_into_portals" ) == funnel_before;
@@ -524,14 +529,15 @@ namespace p2sr::tests {
 			     list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
 			     list.press( coop, true ) == pressed_t::elsewhere && bench.variables[ "cl_fov" ] == 90.0f;
 			bench.possible = settings::only_in::coop | settings::only_in::blue | settings::only_in::practice;
-			ok = ok && list.press( coop, true ) == pressed_t::applied && bench.variables[ "cl_fov" ] == 60.0f;
+			ok             = ok && list.press( coop, true ) == pressed_t::applied && bench.variables[ "cl_fov" ] == 60.0f;
 
 			// a hold that came on in coop still ends after the condition stops holding.
 			bench.variables[ "cl_fov" ] = 90.0f;
+
 			ok = ok && list.set_mode( coop, mode_t::hold ) && list.press( coop, true ) == pressed_t::applied &&
 			     bench.variables[ "cl_fov" ] == 60.0f;
 			bench.possible = settings::only_in::single_player;
-			ok = ok && list.press( coop, false ) == pressed_t::restored && bench.variables[ "cl_fov" ] == 90.0f;
+			ok             = ok && list.press( coop, false ) == pressed_t::restored && bench.variables[ "cl_fov" ] == 90.0f;
 
 			return ok;
 		}

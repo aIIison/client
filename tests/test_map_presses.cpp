@@ -334,6 +334,7 @@ namespace p2sr::tests {
 			// parse it with the model's box.
 			const std::vector< demos::map_model_t > models{ { { }, {} }, { { -184, -224, -64 }, { 184, 224, 64 } } };
 			demos::map_io_t                         io;
+
 			const bool parsed = demos::parse_map_io( turned_lump, sizeof( turned_lump ) - 1, models, io ) &&
 			                    io.m_entities.size( ) == 2;
 

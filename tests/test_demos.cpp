@@ -208,6 +208,7 @@ namespace p2sr::tests {
 			add_packet( bytes, 2, 3, { 7.0f, 7.0f, 7.0f }, 0 );  // after the stop: never read
 
 			std::vector< demos::demo_position_t > positions;
+
 			const bool read = demos::read_positions( bytes.data( ), bytes.size( ), positions ) &&
 			                  positions.size( ) == 2 && positions[ 0 ].m_tick == 0 &&
 			                  positions[ 0 ].m_origin.m_y == 2.0f && positions[ 0 ].m_origin.m_z == 64.0f &&
@@ -523,6 +524,7 @@ namespace p2sr::tests {
 		// does a command with every field decode to them?
 		bool decodes_every_field( const std::vector< std::uint8_t >& full ) {
 			demos::usercmd_t command{ };
+
 			const bool every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 &&
 			                   command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
 			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f &&
@@ -596,6 +598,7 @@ namespace p2sr::tests {
 			add_command( demo, 6, 0, full_command( 5, 6, 0 ) );
 			add_frame( demo, 7, 7 );
 			std::vector< demos::demo_usercmd_t > commands;
+
 			const bool read = demos::read_usercmds( demo.data( ), demo.size( ), commands ) && commands.size( ) == 4 &&
 			                  commands[ 0 ].m_tick == 2 && commands[ 2 ].m_slot == 1 &&
 			                  commands[ 3 ].m_command.m_number == 5;
@@ -620,6 +623,7 @@ namespace p2sr::tests {
 
 			// cut short inside the tick: the number is kept, false.
 			const std::vector< std::uint8_t > short_body( full.begin( ), full.begin( ) + 6 );
+
 			const bool cut = !demos::decode_usercmd( short_body.data( ), short_body.size( ), command ) &&
 			                 command.m_number == 7 && command.m_tick == 0 &&
 			                 !demos::decode_usercmd( nullptr, 0, command );
@@ -647,10 +651,14 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "demos usercmds", test_usercmds },   { "demos values", test_demo_values },
-		    { "demos header", test_header },       { "demos playback ticks", test_playback_ticks },
-		    { "demos names", test_names },         { "demos positions", test_positions },
-		    { "demos prune", test_prune },         { "demos even playback", test_even_playback },
+		    { "demos usercmds", test_usercmds },
+		    { "demos values", test_demo_values },
+		    { "demos header", test_header },
+		    { "demos playback ticks", test_playback_ticks },
+		    { "demos names", test_names },
+		    { "demos positions", test_positions },
+		    { "demos prune", test_prune },
+		    { "demos even playback", test_even_playback },
 		    { "demos even demo", test_even_demo },
 		};
 	}

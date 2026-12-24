@@ -69,9 +69,10 @@ namespace p2sr::sdk {
 	// keys"). the code reads them at exactly these offsets, so it is checked before anything uses them.
 	struct held_button_bits_t {
 		static constexpr Signature code{
-		    input_system, "0F B6 93 9A 09 00 00 8B 8B 64 36 00 00 69 D2 60 16 00 00 8D 84 1A 9C 09 00 00",
-		    "0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2 02 00 00 74 ? 69 54 "
-		    "24 0C 60 16 00 00 89 D8 89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00 00" };
+		    input_system,
+		    "0F B6 93 9A 09 00 00 8B 8B 64 36 00 00 69 D2 60 16 00 00 8D 84 1A 9C 09 00 00",
+		    "0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2 02 00 00 74 ? 69 54 24 0C 60 16 00 00 89 D8 89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00 00",
+		};
 
 		static constexpr std::size_t size{ 0x58 };
 		static constexpr std::size_t state_size{ 0x1660 };  // from one state's to the other's
@@ -81,8 +82,11 @@ namespace p2sr::sdk {
 	// XInputGetState, which answers 0 for a controller that is there. the input system looks it up once, in
 	// XInput1_3.dll, and keeps this pointer to it (docs/re/fixes.md). Windows only.
 	using XInputGetState_t = WinApi< std::uint32_t( std::uint32_t slot, void* state ) >;
-	inline Global< function_pointer_t< XInputGetState_t > > XInputGetState{ input_system, "0C 51 53 FF 15 [? ? ? ?]",
-	                                                                        nullptr };
+	inline Global< function_pointer_t< XInputGetState_t > > XInputGetState{
+	    input_system,
+	    "0C 51 53 FF 15 [? ? ? ?]",
+	    nullptr,
+	};
 
 	// the mouse's state in CInputSystem on Windows (inputsystem.dll 1f7315aa…, docs/re/raw_mouse.md). the Linux
 	// object is laid out differently, and nothing reads this there.

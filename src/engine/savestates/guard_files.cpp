@@ -57,7 +57,7 @@ namespace p2sr::savestates::guards::files {
 		std::size_t             g_live{ };
 		std::size_t             g_used{ };
 		entry_t*                g_retired[ retired_tables ]{ };  // oldest first
-		std::uintptr_t          g_kept_file{ };  // the last written file closed since closing_next( ) that is kept open
+		std::uintptr_t          g_kept_file{ };                  // the last written file closed since closing_next( ) that is kept open
 
 		std::size_t home( std::uintptr_t handle ) noexcept {
 			return static_cast< std::size_t >( ( ( handle >> 2 ) * 2654435761u ) & ( capacity - 1 ) );

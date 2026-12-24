@@ -62,9 +62,14 @@ namespace p2sr::tests {
 			// whether a screen is open on each frame, and the step expected.
 			constexpr bool               wanted[]{ false, true, true, true, false, false, true, false };
 			constexpr menu_cursor_step_t expected[]{
-			    menu_cursor_step_t::keep, menu_cursor_step_t::show,    menu_cursor_step_t::keep,
-			    menu_cursor_step_t::keep, menu_cursor_step_t::release, menu_cursor_step_t::keep,
-			    menu_cursor_step_t::show, menu_cursor_step_t::release,
+			    menu_cursor_step_t::keep,
+			    menu_cursor_step_t::show,
+			    menu_cursor_step_t::keep,
+			    menu_cursor_step_t::keep,
+			    menu_cursor_step_t::release,
+			    menu_cursor_step_t::keep,
+			    menu_cursor_step_t::show,
+			    menu_cursor_step_t::release,
 			};
 
 			// step through the frames.
@@ -594,8 +599,11 @@ namespace p2sr::tests {
 
 			// they arrived in order.
 			const input_stack_call_t expected[]{
-			    { 8, nullptr, false },  { 11, context, true }, { 13, context, false },
-			    { 10, context, false }, { 10, context, true },
+			    { 8, nullptr, false },
+			    { 11, context, true },
+			    { 13, context, false },
+			    { 10, context, false },
+			    { 10, context, true },
 			};
 
 			const std::vector< input_stack_call_t >& calls = input_stack_fake_t::calls;

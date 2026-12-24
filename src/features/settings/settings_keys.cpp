@@ -154,6 +154,7 @@ namespace p2sr::settings {
 			const char*  m_name;
 		};
 
+		// clang-format off
 		constexpr display_t display_names[]{
 		    { 37, "Numpad 0" },    { 38, "Numpad 1" },    { 39, "Numpad 2" },     { 40, "Numpad 3" },
 		    { 41, "Numpad 4" },    { 42, "Numpad 5" },    { 43, "Numpad 6" },     { 44, "Numpad 7" },
@@ -170,6 +171,7 @@ namespace p2sr::settings {
 		    { 107, "Mouse 1" },    { 108, "Mouse 2" },    { 109, "Mouse 3" },     { 110, "Mouse 4" },
 		    { 111, "Mouse 5" },    { 112, "Wheel Up" },   { 113, "Wheel Down" },
 		};
+		// clang-format on
 
 		// the digits and letters come first. the first byte of a Latin letter's UTF-8 is below 0xCC.
 		constexpr std::int32_t last_letter{ 36 };
@@ -192,6 +194,7 @@ namespace p2sr::settings {
 			std::int32_t m_code;
 		};
 
+		// clang-format off
 		constexpr ui_key_t ui_keys[]{
 		    { 1, 65 },  // space
 		    { 38, 55 },  { 39, 63 },  { 40, 58 },  { 41, 62 },  { 42, 59 },  { 43, 60 },
@@ -204,6 +207,7 @@ namespace p2sr::settings {
 		    { 131, 69 }, { 132, 71 }, { 138, 79 }, { 139, 80 }, { 140, 83 }, { 141, 84 },
 		    { 142, 81 }, { 143, 82 },  // locks, modifiers
 		};
+		// clang-format on
 	}
 
 	// -- codes and names --

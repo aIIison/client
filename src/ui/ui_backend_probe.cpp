@@ -138,7 +138,7 @@ namespace p2sr {
 
 		bool matches( const Rml::Element* element, const wanted_t& wanted ) {
 			const std::string found = without_spaces( element->GetAttribute< Rml::String >( wanted.m_attribute, "" ) );
-			const bool same = wanted.m_prefix ? found.rfind( wanted.m_action, 0 ) == 0 : found == wanted.m_action;
+			const bool        same  = wanted.m_prefix ? found.rfind( wanted.m_action, 0 ) == 0 : found == wanted.m_action;
 			if( !same )
 				return false;
 

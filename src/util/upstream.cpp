@@ -293,7 +293,7 @@ namespace p2sr::upstream {
 		bool replaced = convert( options, latest, staging.u8string( ), fresh.u8string( ), result.m_problem );
 		if( replaced ) {
 			const fs::path old = root / "base.old";
-			replaced = replace_folder( base.u8string( ), fresh.u8string( ), old.u8string( ), result.m_problem );
+			replaced           = replace_folder( base.u8string( ), fresh.u8string( ), old.u8string( ), result.m_problem );
 		}
 
 		// whatever happened, leave nothing half-done.

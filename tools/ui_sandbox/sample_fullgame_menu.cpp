@@ -49,7 +49,7 @@ namespace p2sr::sandbox {
 		// board: guests with made-up names, every third run with demos on Drive.
 		std::string long_board_answer( std::int32_t top ) {
 			static const char* const names[]{ "moonlit", "tachyon", "brightlane", "kestrel", "quietfox",
-			                                  "ember",   "lumen",   "orbit",      "sable",   "wren" };
+			                                  "ember", "lumen", "orbit", "sable", "wren" };
 			std::string              runs;
 
 			// one run object per place, as speedrun.com answers.
@@ -203,12 +203,14 @@ namespace p2sr::sandbox {
 		// break no map stands for, segments without a gold and a start the
 		// setting doesn't give. The review and the imported screen show it.
 		std::string sample_lss( ) {
+			// clang-format off
 			constexpr const char* names[]{ "-Container Ride", "-Portal Carousel", "-Portal Gun",
 			                               "-Smooth Jazz",    "-Cube Momentum",   "-Future Starter",
 			                               "-Secret Panel",   "-Wakeup",          "{Chapter 1}Incinerator",
 			                               "-Laser Intro",    "-Laser Stairs",    "-Dual Lasers",
 			                               "-Laser over Goo", "-Coffee break",    "-Catapult Intro",
 			                               "-Trust Fling",    "-Pit Flings",      "{The Cold Boot}Fizzler Intro" };
+			// clang-format on
 			std::vector< std::pair< const char*, double > > segments;
 
 			// made-up segment times.
@@ -221,8 +223,9 @@ namespace p2sr::sandbox {
 
 		// a second file for the review's tabs: chapter 3 by map, with betsrighter.
 		std::string sample_chapter_lss( ) {
-			constexpr const char* names[]{ "Tube Ride",       "Long Fall", "Underground", "Cave Johnson",
-			                               "Repulsion Intro", "Bomb",      "Jump" };
+			constexpr const char* names[]{ "Tube Ride", "Long Fall", "Underground", "Cave Johnson",
+			                               "Repulsion Intro", "Bomb", "Jump" };
+
 			std::vector< std::pair< const char*, double > > segments;
 
 			for( std::size_t index = 0; index < std::size( names ); ++index )

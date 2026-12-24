@@ -62,11 +62,11 @@ namespace p2sr::tests {
 			sources.m_loading       = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_loading; };
 			sources.m_solo_category = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_solo; };
 			sources.m_mode          = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_mode; };
-			sources.m_controlled = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_controlled; };
-			sources.m_own        = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_own; };
-			sources.m_run_plays  = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_run_plays; };
-			sources.m_cheats     = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_cheats; };
-			sources.m_release    = []( void* context ) {
+			sources.m_controlled    = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_controlled; };
+			sources.m_own           = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_own; };
+			sources.m_run_plays     = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_run_plays; };
+			sources.m_cheats        = []( void* context ) { return static_cast< robot_rig_t* >( context )->m_cheats; };
+			sources.m_release       = []( void* context ) {
                 static_cast< robot_rig_t* >( context )->m_log.emplace_back( "release" );
 			};
 

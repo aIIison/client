@@ -151,7 +151,7 @@ namespace p2sr::tests {
 		bool test_boot_direct_start( ) {
 			// started with no arguments.
 			const std::string executable = R"(D:\P 2\portal2.exe)";
-			boot::launch_t launch = boot::parse_launch( R"("C:\Users\a\AppData\Local\Programs\P2SR Client\p2sr.exe")" );
+			boot::launch_t    launch     = boot::parse_launch( R"("C:\Users\a\AppData\Local\Programs\P2SR Client\p2sr.exe")" );
 			if( !launch.m_game_executable.empty( ) || !launch.m_game_arguments.empty( ) )
 				return false;
 

@@ -203,10 +203,10 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok   = rows.install( config, client.sources( ) );
-			const auto timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "",
-			                                     setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-			const auto noclip    = config.add(
+			bool            ok        = rows.install( config, client.sources( ) );
+			const auto      timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "",
+			                                          setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+			const auto      noclip    = config.add(
                 { "tool_noclip", "client", "Practice", "Noclip", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const auto wait  = config.add( { "recorded_partner_timing", "client", "Practice", "Partner timing", "",
 			                                 setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
@@ -389,6 +389,7 @@ namespace p2sr::tests {
 
 			// let go: Wakeup's size comes and the first map's scale goes.
 			const auto released = rows.release_section_places( );
+
 			ok = ok && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 &&
 			     client.value( feature_t::crosshair_pixels ) == 21 && rows.release_section_places( ).empty( );
 			rows.lock_section( nullptr, nullptr );

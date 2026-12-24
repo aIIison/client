@@ -76,9 +76,8 @@ namespace p2sr::tests {
 			const bool                       variable = cap && std::strcmp( cap->m_label, "FPS cap" ) == 0;
 
 			settings.set_query( "portal visibility optimization" );
-			const settings::search_result_t* renamed = settings.search( ).first_match( );
-			const bool old_name = renamed && renamed->m_item == static_cast< std::int32_t >( option_row(
-			                                                        screen, "r_portal_use_pvs_optimization" ) );
+			const settings::search_result_t* renamed  = settings.search( ).first_match( );
+			const bool                       old_name = renamed && renamed->m_item == static_cast< std::int32_t >( option_row( screen, "r_portal_use_pvs_optimization" ) );
 
 			screen.model( ).bind( settings::key_named( "SPACE" ), "+jump" );
 			screen.fill( );
@@ -107,6 +106,7 @@ namespace p2sr::tests {
 
 			settings.set_query( "screenshots with saves" );
 			const settings::search_result_t* match = settings.search( ).first_match( );
+
 			const bool opened = match && settings.open_result( static_cast< std::size_t >( match->m_index ) );
 
 			const settings::row_t* shown = row_for( settings.model( ), screenshot );
@@ -221,7 +221,8 @@ namespace p2sr::tests {
 
 			settings.key( ui_key::page_down );
 			const std::int32_t serial = model.jump_serial( );
-			const bool         paged = model.selected( ) == 1 && model.jump_section( ) == 1 && !model.jump_instant( ) &&
+
+			const bool paged = model.selected( ) == 1 && model.jump_section( ) == 1 && !model.jump_instant( ) &&
 			                   model.focused( ) == option_row( screen, "fps_max" );
 			settings.key( ui_key::page_up );
 			const bool up = model.selected( ) == 0 && model.jump_serial( ) == serial + 1;
@@ -328,6 +329,7 @@ namespace p2sr::tests {
 			game_options::KeyMapScreen& map   = screen.key_map( );
 			const std::int32_t          code  = settings::key_named( "k" );
 			auto&                       binds = pages.m_game.m_binds;
+
 			const auto shown = [ &map ]( ) { return std::string{ map.keys( )[ map.chosen( ) ].m_job }; };
 
 			map.select_key( code );
@@ -525,12 +527,14 @@ namespace p2sr::tests {
 		// the file's rows loaded, and they sit on Video among the game's own.
 		bool client_rows_on_video( client_page_t& page ) {
 			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+
 			const settings::SettingsModel& model = settings.model( );
 
 			const settings::row_t* sway_row   = row_for( model, sway );
 			const settings::row_t* shadow_row = row_for( model, shadow );
-			const std::string bind = settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" );
-			const bool        loaded = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on &&
+			const std::string      bind       = settings::setting_bind( settings::bind_kind_t::toggle, "feature_no_weapon_sway" );
+
+			const bool loaded = sway_row && sway_row->m_on && shadow_row && !shadow_row->m_on &&
 			                    std::strcmp( shadow_row->m_tag, "Coop: On" ) == 0 &&
 			                    rows.places( shadow ).size( ) == 1 &&
 			                    screen.model( ).find( bind.c_str( ) ) >= GameOptionsModel::setting_bind_base;
@@ -549,6 +553,7 @@ namespace p2sr::tests {
 		// the keyboard goes from the game's rows on to them and changes them.
 		bool keys_change_client_rows( client_page_t& page ) {
 			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+
 			const settings::SettingsModel& model = settings.model( );
 
 			settings.press_row( option_row( screen, "cl_viewmodelfov" ), 0 );
@@ -582,7 +587,7 @@ namespace p2sr::tests {
 			// once it names somewhere; Escape closes it. Bind hands over to the page that takes the key.
 			settings.key( ui_key::enter, true );
 			settings::RowMenu& row_menu = settings.menu( );
-			const bool         opened = row_menu.showing( ) && row_menu.owner( ) == static_cast< std::int32_t >( sway );
+			const bool         opened   = row_menu.showing( ) && row_menu.owner( ) == static_cast< std::int32_t >( sway );
 			row_menu.pick( menu_item( row_menu, "Add a place\xE2\x80\xA6" ) );
 			settings.places( ).flip( 1 );
 			const bool limited = settings.places( ).showing( ) && rows.places( sway ).size( ) == 1 &&

@@ -65,8 +65,8 @@ namespace p2sr::tests {
 			                     !parse_version( "latest", parsed );
 
 			// semver's own precedence example, oldest first.
-			const char* ladder[]{ "1.0.0-alpha",  "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
-			                      "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1",       "1.0.0" };
+			const char* ladder[]{ "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+			                      "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0" };
 			bool        ordered = true;
 
 			for( std::size_t index = 0; index + 1 < sizeof( ladder ) / sizeof( ladder[ 0 ] ); ++index )
@@ -176,6 +176,7 @@ namespace p2sr::tests {
 
 			// a still newer release toasts again.
 			releases.m_body = release_body( "v0.3.0-rc.1" );
+
 			ok = ok && check( folder.path( ), options( releases, "0.1.0", 100002 ), result ) && result.m_checked &&
 			     result.m_notify && result.m_latest == "0.3.0-rc.1" && releases.m_requests == 3;
 
@@ -250,6 +251,7 @@ namespace p2sr::tests {
 			ok              = ok && check( folder.path( ), options( releases, "0.1.0", 3000 ), result ) &&
 			     result.m_state == update_state_t::newer && result.m_notify;
 			releases.m_offline = true;
+
 			ok = ok && check( folder.path( ), options( releases, "0.1.0", 4000 ), result ) && result.m_checked &&
 			     result.m_state == update_state_t::newer && !result.m_notify && result.m_latest == "0.2.0" &&
 			     !result.m_page.empty( ) && result.m_problem == "network error";
@@ -262,6 +264,7 @@ namespace p2sr::tests {
 			// a damaged cache is a first check.
 			write_file( folder.file( "cache/update_check.json" ), "{ broken" );
 			releases.m_offline = false;
+
 			ok = ok && check( folder.path( ), options( releases, "0.1.0", 6000 ), result ) && result.m_checked &&
 			     result.m_notify;
 

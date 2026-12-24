@@ -47,7 +47,7 @@ namespace p2sr {
 		boards::PlaybackControls::sources_t playback_sources( );
 		void                                return_from_demo( );
 		void                                open_chamber_list( cm::chamber_list_t list, const char* map );
-		std::size_t fullgame_run_demos( boards::list_demo_t* list, std::size_t capacity, std::size_t& current );
+		std::size_t                         fullgame_run_demos( boards::list_demo_t* list, std::size_t capacity, std::size_t& current );
 
 		// demos_stamps.cpp: what a demo is stamped with.
 		demos::stamps_sources_t    stamp_sources( );

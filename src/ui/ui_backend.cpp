@@ -625,8 +625,8 @@ namespace p2sr {
 	// the picture a test run asked for, once it is due.
 	void UiBackend::save_captures( std::chrono::steady_clock::time_point frame_started ) {
 		const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
-		const auto             now = std::chrono::steady_clock::now( );
-		const auto cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - frame_started ).count( );
+		const auto             now     = std::chrono::steady_clock::now( );
+		const auto             cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - frame_started ).count( );
 
 		if( !lock.owns_lock( ) || m_captures.empty( ) )
 			return;

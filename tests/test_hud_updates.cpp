@@ -407,6 +407,7 @@ namespace p2sr::tests {
 			const split_t     splits[]{ { "Entry", 118 }, { "Button", 301 } };
 			hud::reset_row_t  rows[ 4 ]{ };
 			const std::size_t count = hud::reset_rows( counts, splits, 2, rows, 4 );
+
 			const bool named = count == 3 && std::strcmp( rows[ 0 ].m_name, "Entry" ) == 0 && rows[ 0 ].m_count == 1 &&
 			                   std::strcmp( rows[ 1 ].m_name, "End" ) == 0 && rows[ 1 ].m_count == 3 &&
 			                   std::strcmp( rows[ 2 ].m_name, "Segment 5" ) == 0 &&
@@ -516,10 +517,14 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "hud speed", test_hud_speed },     { "hud registry", test_hud_registry },
-		    { "hud updates", test_hud_updates }, { "hud comparison", test_hud_comparison },
-		    { "hud gold", test_hud_gold },       { "hud reset rows", test_hud_reset_rows },
-		    { "hud session", test_hud_session }, { "hud cost", test_hud_cost },
+		    { "hud speed", test_hud_speed },
+		    { "hud registry", test_hud_registry },
+		    { "hud updates", test_hud_updates },
+		    { "hud comparison", test_hud_comparison },
+		    { "hud gold", test_hud_gold },
+		    { "hud reset rows", test_hud_reset_rows },
+		    { "hud session", test_hud_session },
+		    { "hud cost", test_hud_cost },
 		};
 	}
 

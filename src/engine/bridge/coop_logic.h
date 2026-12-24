@@ -267,9 +267,15 @@ namespace p2sr {
 	};
 
 	inline constexpr client_button_t client_buttons[ client_button_count ]{
-	    { "attack", sdk::IN_ATTACK },     { "jump", sdk::IN_JUMP },           { "duck", sdk::IN_DUCK },
-	    { "forward", sdk::IN_FORWARD },   { "back", sdk::IN_BACK },           { "use", sdk::IN_USE },
-	    { "moveleft", sdk::IN_MOVELEFT }, { "moveright", sdk::IN_MOVERIGHT }, { "attack2", sdk::IN_ATTACK2 },
+	    { "attack", sdk::IN_ATTACK },
+	    { "jump", sdk::IN_JUMP },
+	    { "duck", sdk::IN_DUCK },
+	    { "forward", sdk::IN_FORWARD },
+	    { "back", sdk::IN_BACK },
+	    { "use", sdk::IN_USE },
+	    { "moveleft", sdk::IN_MOVELEFT },
+	    { "moveright", sdk::IN_MOVERIGHT },
+	    { "attack2", sdk::IN_ATTACK2 },
 	};
 
 	// split screen: the slot whose view the engine draws now, from its active slot,

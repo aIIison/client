@@ -57,14 +57,14 @@ namespace p2sr {
 		// the game passes the argument in st0 and wants the result there, and precise_acos is a cdecl function. its
 		// float comes back in st0 already, so the code is: sub esp, 4; fstp dword [esp]; call precise_acos; add esp,
 		// 4; ret. nothing in ApplyMouse keeps a caller-saved register across the call (docs/re/angle_decay.md).
-		const std::size_t size = os::page_size( );
-		auto* const thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
+		const std::size_t size  = os::page_size( );
+		auto* const       thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
 		if( !thunk )
 			return false;
 
 		// put the code together: up to the call, the call, and the rest.
-		std::vector< std::uint8_t > code{ x86::arithmetic_rm_imm8, x86::sub_esp,  4,
-		                                  x86::float_group,        x86::fstp_sib, x86::at_esp };
+		std::vector< std::uint8_t > code{ x86::arithmetic_rm_imm8, x86::sub_esp, 4,
+		                                  x86::float_group, x86::fstp_sib, x86::at_esp };
 		const auto                  call = x86::relative_call( Address{ thunk + code.size( ) },
 		                                                       Address{ reinterpret_cast< void* >( &precise_acos ) } );
 		code.insert( code.end( ), call.begin( ), call.end( ) );

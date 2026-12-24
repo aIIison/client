@@ -112,14 +112,13 @@ namespace p2sr::mods {
 		bool         m_practice_only;              // off in Run mode
 		bool         m_enabled;                    // the switch now: what the next start does
 		bool         m_enabled_at_start;           // the switch when this start read it
-		bool m_first_party;    // native: its library's hash is on the build's list; content: in the client's folder
-		std::string m_sha256;  // a native mod's library hash, as hex; empty for content or an unreadable library
+		bool         m_first_party;                // native: its library's hash is on the build's list; content: in the client's folder
+		std::string  m_sha256;                     // a native mod's library hash, as hex; empty for content or an unreadable library
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
 
-		bool m_approved{ };  // content: its files' hash is on the approved list
-		std::string
-		    m_content_hash;  // a content mod's hash of all its files, as hex; empty for native or an unreadable one
+		bool        m_approved{ };   // content: its files' hash is on the approved list
+		std::string m_content_hash;  // a content mod's hash of all its files, as hex; empty for native or an unreadable one
 	};
 
 	// nobody vouches for it: a native mod that isn't first-party, or a content mod that isn't approved, whatever its

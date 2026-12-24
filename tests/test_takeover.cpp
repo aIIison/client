@@ -37,7 +37,7 @@ namespace p2sr::tests {
 
 			for( std::int32_t tick = 0; tick <= run_ticks; ++tick ) {
 				const bool  nowhere = broken && tick == 150;
-				const float x = nowhere ? std::numeric_limits< float >::quiet_NaN( ) : static_cast< float >( tick );
+				const float x       = nowhere ? std::numeric_limits< float >::quiet_NaN( ) : static_cast< float >( tick );
 
 				if( tick % 2 == 0 )
 					add_server_packet( bytes, tick, static_cast< std::uint32_t >( 500 + tick ), { x, 0.0f, 0.0f } );
@@ -168,8 +168,7 @@ namespace p2sr::tests {
 				return state;
 			}
 
-			static demo_state_t run_demo( void* context, const char*, const takeover::robots_t&,
-			                              recorded_partner::run_files_t& files ) {
+			static demo_state_t run_demo( void* context, const char*, const takeover::robots_t&, recorded_partner::run_files_t& files ) {
 				files.m_path  = of( context ).m_demo;
 				files.m_other = of( context ).m_other_demo;
 				files.m_ticks = run_ticks;
@@ -249,10 +248,10 @@ namespace p2sr::tests {
 				sources.m_player          = &player;
 				sources.m_timer_ticks     = []( void* ) { return -1; };
 				sources.m_run_start_waits = []( void* context ) { return of( context ).m_waits; };
-				sources.m_set_run_start = []( void* context, std::int32_t tick ) { of( context ).m_run_start = tick; };
-				sources.m_rush          = []( void* context, bool rushes ) { of( context ).m_rushes = rushes; };
-				sources.m_cheats_on     = &cheats_on;
-				sources.m_can_cover     = &can_cover;
+				sources.m_set_run_start   = []( void* context, std::int32_t tick ) { of( context ).m_run_start = tick; };
+				sources.m_rush            = []( void* context, bool rushes ) { of( context ).m_rushes = rushes; };
+				sources.m_cheats_on       = &cheats_on;
+				sources.m_can_cover       = &can_cover;
 
 				sources.m_robots       = []( void* context ) { return of( context ).m_robots; };
 				sources.m_run_demo     = &run_demo;

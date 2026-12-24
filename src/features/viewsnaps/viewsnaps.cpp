@@ -79,8 +79,7 @@ namespace p2sr::viewsnaps {
 
 	bool Viewsnaps::add_settings( ) {
 		// in the order of rows( ).
-		setting_id_t* const ids[]{ &m_auto_divider, &m_divider,        &m_auto_arm,
-		                           &m_show_hint,    &m_routes_setting, &m_picks_setting };
+		setting_id_t* const ids[]{ &m_auto_divider, &m_divider, &m_auto_arm, &m_show_hint, &m_routes_setting, &m_picks_setting };
 		static_assert( std::size( ids ) == row_count, "one id for each row" );
 
 		const setting_info_t* infos     = rows( );

@@ -62,9 +62,12 @@ namespace p2sr::game_options {
 	};
 
 	inline constexpr kept_option_t kept_options[]{
-	    { &remembered_fov, feature_t::hold_fov },          { &remembered_viewmodel_fov, feature_t::hold_viewmodel_fov },
-	    { &remembered_fps_max, feature_t::count },         { &remembered_render_scale, feature_t::count },
-	    { &remembered_intensity, feature_t::count },       { &remembered_portal_pvs, feature_t::count },
+	    { &remembered_fov, feature_t::hold_fov },
+	    { &remembered_viewmodel_fov, feature_t::hold_viewmodel_fov },
+	    { &remembered_fps_max, feature_t::count },
+	    { &remembered_render_scale, feature_t::count },
+	    { &remembered_intensity, feature_t::count },
+	    { &remembered_portal_pvs, feature_t::count },
 	    { &remembered_save_screenshot, feature_t::count },
 	};
 	inline constexpr std::size_t kept_option_count{ std::size( kept_options ) };

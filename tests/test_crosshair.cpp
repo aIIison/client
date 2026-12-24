@@ -108,7 +108,7 @@ namespace p2sr::tests {
 			ok                = ok && rects.m_count == 4 && rects.m_rects[ 0 ].m_height == 0.4f;
 			options.m_scaling = scaling_t::point;
 			crosshair_rects( options, 0.4f, rects );
-			ok = ok && rects.m_count == 4 && rects.m_rects[ 0 ].m_height == 1.0f && rects.m_rects[ 0 ].m_width == 2.0f;
+			ok                = ok && rects.m_count == 4 && rects.m_rects[ 0 ].m_height == 1.0f && rects.m_rects[ 0 ].m_width == 2.0f;
 			options.m_scaling = scaling_t::smooth;
 
 			return ok;
@@ -233,6 +233,7 @@ namespace p2sr::tests {
 		bool test_colours( ) {
 			// six digits, with or without the hash.
 			std::uint32_t colour = 7;
+
 			bool ok = parse_colour( "#40a0FF", colour ) && colour == 0xFF40A0FFu && parse_colour( "00ff00", colour ) &&
 			          colour == 0xFF00FF00u;
 
@@ -307,6 +308,7 @@ namespace p2sr::tests {
 			// both sets of options follow.
 			const crosshair_options_t options = crosshair_options( config );
 			const quickhud_options_t  hud     = quickhud_options( config );
+
 			ok = ok && options.m_style == crosshair_style_t::t_shape && options.m_colour == 0x8000FF00u &&
 			     options.m_centre_dot && hud.m_style == quickhud_style_t::squares && hud.m_blue == 0xFF40A0FFu &&
 			     hud.m_orange == 0xFFFFA020u && options.m_thickness == 0.5f && options.m_scaling == scaling_t::point &&
@@ -324,6 +326,7 @@ namespace p2sr::tests {
 			// the hidden choice reads just Hidden; the thickness starts at a step.
 			const setting_info_t* indicator = config.info( config.find( quickhud_style_setting ) );
 			const setting_info_t* thickness = config.info( config.find( thickness_setting ) );
+
 			ok = ok && indicator && std::strcmp( indicator->m_choices[ 3 ].m_id, hidden_choice ) == 0 &&
 			     std::strcmp( indicator->m_choices[ 3 ].m_label, "Hidden" ) == 0 && thickness &&
 			     thickness->m_minimum == 0.5;
@@ -372,6 +375,7 @@ namespace p2sr::tests {
 
 			// a fresh install gives these defaults.
 			crosshair_options_t options = crosshair_options( config );
+
 			ok = ok && options.m_style == crosshair_style_t::classic && options.m_size == 6 && options.m_gap == 3 &&
 			     options.m_thickness == 2 && options.m_outline == 1 && options.m_colour == 0xFFFFFFFFu &&
 			     !options.m_centre_dot;
@@ -401,8 +405,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		constexpr setting_choice_t old_styles[]{ { "classic", "" }, { "classic_dot", "" }, { "t", "" },
-		                                         { "t_dot", "" },   { "dot", "" },         { "picture:ring", "" } };
+		constexpr setting_choice_t old_styles[]{ { "classic", "" }, { "classic_dot", "" }, { "t", "" }, { "t_dot", "" }, { "dot", "" }, { "picture:ring", "" } };
 		constexpr setting_choice_t old_indicators[]{
 		    { "brackets", "" }, { "bars", "" }, { "squares", "" }, { "hidden", "" }, { "pictures:pads", "" } };
 
@@ -485,6 +488,7 @@ namespace p2sr::tests {
 		bool migrates_resolution_mode( ) {
 			Config               scaled;
 			const old_settings_t mode = add_old_settings( scaled );
+
 			bool ok = scaled.set_text( mode.mode, "resolution" ) && scaled.set_text( mode.picture, "ring" ) &&
 			          migrate_settings( scaled, old_picture_width, nullptr ) && scaled.toggle( mode.resolution ) &&
 			          std::strcmp( scaled.text( mode.style ), "picture:ring" ) == 0 &&
@@ -620,6 +624,7 @@ namespace p2sr::tests {
 
 			// another style makes a new preview and more shapes.
 			const std::string before = rig->m_preview;
+
 			ok = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" ) &&
 			     rig->m_previews == previews + 1 && rig->m_preview != before;
 			rig->frame( );
@@ -677,6 +682,7 @@ namespace p2sr::tests {
 
 			// a change the game would show waits too.
 			rig->m_gun.m_placed[ 0 ] = true;
+
 			ok = ok && rig->m_config.set_text( rig->m_config.find( style_setting ), "classic_dot" );
 			rig->frame( );
 			ok = ok && rig->m_draw->count( ) == 0;
@@ -759,7 +765,7 @@ namespace p2sr::tests {
 
 			const std::size_t first = draw_sides( *rig, *frame, 0, now, blue, orange );
 			ok                      = ok && first > 8 && blue && !orange;
-			ok = ok && draw_sides( *rig, *frame, 1, now, blue, orange ) == first && !blue && orange;
+			ok                      = ok && draw_sides( *rig, *frame, 1, now, blue, orange ) == first && !blue && orange;
 
 			// one player: only the local player's gun, its side in any view.
 			rig->m_state.m_splitscreen = false;
@@ -860,6 +866,7 @@ namespace p2sr::tests {
 			// hidden is one of the portal indicator style's choices.
 			const setting_id_t hidden = config.find( quickhud_style_setting );
 			const auto*        info   = config.info( hidden );
+
 			ok = ok && info && info->m_type == setting_type_t::choice && std::strcmp( info->m_section, section ) == 0;
 
 			// on, it draws and hides the stock brackets.

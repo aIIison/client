@@ -26,9 +26,11 @@ namespace p2sr::sdk {
 	class CSteam3Server {
 	public:
 		// drops a client Steam denied or kicked, with Steam's text for a kick. the name is ours.
-		static inline Function< void( CSteam3Server* server, void* client, std::int32_t reason, const char* text ) >
-		    DropDenied{ engine, "55 8B EC 83 EC 08 | 53 56 57 8B F1 E8 ? ? ? ? 8B",
-		                "55 57 56 53 83 EC 2C | 8B 7C 24 40 8B 74 24 44 8B" };
+		static inline Function< void( CSteam3Server* server, void* client, std::int32_t reason, const char* text ) > DropDenied{
+		    engine,
+		    "55 8B EC 83 EC 08 | 53 56 57 8B F1 E8 ? ? ? ? 8B",
+		    "55 57 56 53 83 EC 2C | 8B 7C 24 40 8B 74 24 44 8B",
+		};
 	};
 
 	// the guest's side: CCallback< CSteam3Client, ClientGameServerDeny_t >. no other callback shares its table.
@@ -41,8 +43,10 @@ namespace p2sr::sdk {
 
 		// CSteam3Client's constructor stores it, just before it registers the callback, which is number 113.
 		static inline MethodTable< CSteam3ClientDenyCallback > table{
-		    engine, "[? ? ? ?] 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A",
-		    "5C [? ? ? ?] C7 43 68 00 00 00 00 C7 43" };
+		    engine,
+		    "[? ? ? ?] 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A",
+		    "5C [? ? ? ?] C7 43 68 00 00 00 00 C7 43",
+		};
 	};
 	static_assert( sizeof( CSteam3ClientDenyCallback ) == 1, "nothing may stand before a Virtual" );
 

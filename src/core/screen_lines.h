@@ -66,8 +66,9 @@ namespace p2sr {
 		std::size_t                                         m_triangles{ };
 		std::array< screen_label_t, label_capacity >        m_labels{ };
 		std::size_t                                         m_label_count{ };
-		screen_view_t                                       m_area{ };  // the view it was projected for
-		std::uint8_t m_view{ };  // split screen: 1 + the view's index in its frame; 0 for the only view
+
+		screen_view_t m_area{ };  // the view it was projected for
+		std::uint8_t  m_view{ };  // split screen: 1 + the view's index in its frame; 0 for the only view
 	};
 
 	// the world drawing's frames, from the game thread to the render thread that draws them. a few frames of fixed
@@ -253,6 +254,7 @@ namespace p2sr {
 
 		std::array< screen_frame_t, frame_count >              m_frames{ };
 		std::array< std::atomic< std::uint8_t >, frame_count > m_states{ };
+
 		std::atomic< std::uint32_t > m_latest{ none };  // the newest published frame, not yet taken
 
 		// the render thread's.

@@ -372,6 +372,7 @@ namespace p2sr::cm {
 
 			for( std::size_t bar = 0; bar < graph.m_count; ++bar ) {
 				const attempts::graph_bar_t& from = graph.m_bars[ bar ];
+
 				const auto scaled = static_cast< std::int32_t >( std::lround( from.m_height * bar_range ) );
 
 				detail.m_bars[ bar ].m_pb     = from.m_pb;
@@ -399,6 +400,7 @@ namespace p2sr::cm {
 			               best );
 
 			std::array< split_t, max_store_splits > splits{ };
+
 			const std::size_t split_count = store.pb_splits( map, timer::cm_category, splits.data( ), splits.size( ) );
 			detail.m_reset_count          = hud::reset_rows( chamber.m_counts, splits.data( ), split_count,
 			                                                 detail.m_resets.data( ), detail.m_resets.size( ) );

@@ -146,8 +146,7 @@ namespace p2sr {
 		}
 
 	private:
-		using paint_t =
-		    Free< void( const sdk::channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) >;
+		using paint_t = Free< void( const sdk::channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) >;
 
 		// the paint of one channel list. a listed channel has its volumes lowered for the call and put back after it,
 		// so its sound plays on in silence and is where it would be when the mute goes off. everything else that reads

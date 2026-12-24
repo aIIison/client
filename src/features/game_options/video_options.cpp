@@ -10,11 +10,13 @@
 namespace p2sr::game_options {
 	namespace {
 		// the resolutions offered when the display's can't be read; the current one always joins them.
+		// clang-format off
 		constexpr os::display_size_t fallback_resolutions[]{
 		    { 1280, 720 },  { 1280, 800 },  { 1366, 768 },  { 1440, 900 },  { 1600, 900 },
 		    { 1680, 1050 }, { 1920, 1080 }, { 1920, 1200 }, { 2560, 1080 }, { 2560, 1440 },
 		    { 2560, 1600 }, { 3440, 1440 }, { 3840, 2160 },
 		};
+		// clang-format on
 
 		// the usual aspect ratios, and how far a size may be from one (1366 x 768 is 16:9, 3440 x 1440 and
 		// 2560 x 1080 are 21:9).
@@ -25,8 +27,13 @@ namespace p2sr::game_options {
 
 		constexpr double   aspect_tolerance = 0.03;
 		constexpr aspect_t aspects[]{
-		    { "4:3", 4.0 / 3.0 },   { "5:4", 5.0 / 4.0 },   { "3:2", 3.0 / 2.0 },   { "16:10", 16.0 / 10.0 },
-		    { "16:9", 16.0 / 9.0 }, { "21:9", 21.0 / 9.0 }, { "32:9", 32.0 / 9.0 },
+		    { "4:3", 4.0 / 3.0 },
+		    { "5:4", 5.0 / 4.0 },
+		    { "3:2", 3.0 / 2.0 },
+		    { "16:10", 16.0 / 10.0 },
+		    { "16:9", 16.0 / 9.0 },
+		    { "21:9", 21.0 / 9.0 },
+		    { "32:9", 32.0 / 9.0 },
 		};
 
 		std::int32_t greatest_divisor( std::int32_t left, std::int32_t right ) noexcept {
@@ -152,7 +159,7 @@ namespace p2sr::game_options {
 		// a mode the engine couldn't name can't come back: no trial from it.
 		const video_mode_t& from    = m_trial_from;
 		const bool          resized = mode.m_width != from.m_width || mode.m_height != from.m_height;
-		m_trial = from.m_display != display_mode_t::unknown && ( resized || mode.m_display != from.m_display );
+		m_trial                     = from.m_display != display_mode_t::unknown && ( resized || mode.m_display != from.m_display );
 		if( m_trial )
 			++m_trial_serial;
 

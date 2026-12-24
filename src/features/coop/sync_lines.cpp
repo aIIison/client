@@ -513,9 +513,9 @@ namespace p2sr::coop {
 	}
 
 	bool parse_teleport_answer( const char* text, coop_teleport_answer_t& answer ) noexcept {
-		constexpr coop_teleport_answer_t answers[]{ coop_teleport_answer_t::done,     coop_teleport_answer_t::refused,
+		constexpr coop_teleport_answer_t answers[]{ coop_teleport_answer_t::done, coop_teleport_answer_t::refused,
 		                                            coop_teleport_answer_t::run_mode, coop_teleport_answer_t::off,
-		                                            coop_teleport_answer_t::busy,     coop_teleport_answer_t::failed };
+		                                            coop_teleport_answer_t::busy, coop_teleport_answer_t::failed };
 		for( const coop_teleport_answer_t candidate : answers ) {
 			if( text && std::strcmp( text, teleport_answer_name( candidate ) ) == 0 ) {
 				answer = candidate;

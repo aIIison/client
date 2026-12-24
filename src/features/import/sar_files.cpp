@@ -51,9 +51,9 @@ namespace p2sr::sar_import {
 	}
 
 	bool game_file( const std::string& name ) noexcept {
-		constexpr const char* names[]{ "config.cfg",       "config_default.cfg", "joystick.cfg",
-		                               "listenserver.cfg", "server.cfg",         "game.cfg",
-		                               "skill.cfg",        "skill_manifest.cfg", "valve.rc" };
+		constexpr const char* names[]{ "config.cfg", "config_default.cfg", "joystick.cfg",
+		                               "listenserver.cfg", "server.cfg", "game.cfg",
+		                               "skill.cfg", "skill_manifest.cfg", "valve.rc" };
 
 		for( const char* game : names ) {
 			if( equal_without_case( name, game ) )

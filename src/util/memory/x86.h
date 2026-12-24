@@ -127,8 +127,8 @@ namespace p2sr::x86 {
 				return 5;
 
 			// arithmetic, test, mov and lea between a register and an operand.
-			constexpr std::uint8_t register_forms[]{ add_rm_r,  add_r_rm, or_rm_r,  or_r_rm,  and_rm_r, and_r_rm,
-			                                         sub_rm_r,  sub_r_rm, xor_rm_r, xor_r_rm, cmp_rm_r, cmp_r_rm,
+			constexpr std::uint8_t register_forms[]{ add_rm_r, add_r_rm, or_rm_r, or_r_rm, and_rm_r, and_r_rm,
+			                                         sub_rm_r, sub_r_rm, xor_rm_r, xor_r_rm, cmp_rm_r, cmp_r_rm,
 			                                         test_rm_r, mov_rm_r, mov_r_rm, lea_r_m };
 
 			for( const std::uint8_t form : register_forms )

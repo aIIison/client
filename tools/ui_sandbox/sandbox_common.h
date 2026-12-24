@@ -100,9 +100,8 @@ namespace p2sr::sandbox {
 
 		// --scaling smooth|point: the crosshair preview's Scaling in --settings.
 		std::string  m_scaling;
-		bool         m_in_map{ };  // --in-map: --settings as while a map is loaded, the Crosshair section locked
-		std::int32_t m_switch_page{
-		    -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot
+		bool         m_in_map{ };          // --in-map: --settings as while a map is loaded, the Crosshair section locked
+		std::int32_t m_switch_page{ -2 };  // --switch <page>: --settings opens that page (-1 the list) right before --screenshot
 
 		// --probe <screen> <action>: the UI probe on a screen a few frames
 		// apart, one per option, each report printed (UiBackend::request_probe).
@@ -120,7 +119,7 @@ namespace p2sr::sandbox {
 		std::string m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|keys]
 		bool        m_viewsnaps{ };
 		std::string m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
-		std::string m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place
+		std::string m_by_place;         // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place
 		bool        m_fullgame{ };
 		bool        m_cm{ };
 		bool        m_cm_imported{ };  // --cm imported: the store holds only the first start's import
@@ -143,14 +142,13 @@ namespace p2sr::sandbox {
 		std::string m_gpu_value;  // and the shown row's value
 
 		// --available: every feature row installed, none shown as Unavailable (pictures for the player guide)
-		bool m_all_available{ };
-		bool m_triggers{ };
-		std::string
-		     m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
-		bool m_pause{ };
-		bool m_preflight{ };         // --preflight: the pause menu with the pre-run check over it
-		bool m_session{ };           // --session: the Session settings panel
-		bool m_session_practice{ };  // --session practice: in Practice mode
+		bool        m_all_available{ };
+		bool        m_triggers{ };
+		std::string m_triggers_screen;  // --triggers [page|revert|make|editor|share|import|removed|stop|left|collapsed|inputs]
+		bool        m_pause{ };
+		bool        m_preflight{ };         // --preflight: the pause menu with the pre-run check over it
+		bool        m_session{ };           // --session: the Session settings panel
+		bool        m_session_practice{ };  // --session practice: in Practice mode
 
 		// --session [practice] [cm|partner|story|host|fullgame|viewsnaps|takeover]: where the player is
 		std::string m_session_place;
@@ -178,9 +176,8 @@ namespace p2sr::sandbox {
 		// [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|
 		// browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
 		std::string m_cm_finish_state;
-		std::string m_mid;  // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
-		std::string
-		    m_toasts;  // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
+		std::string m_mid;     // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
+		std::string m_toasts;  // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 
 		// --record <folder>: --frames pictures at --fps in one run, each frame a fixed step on from the last (the UI's
 		// clock too), saved as <folder>/00000.bmp on, after --warmup frames that aren't saved; --timeline <file> plays
@@ -199,12 +196,12 @@ namespace p2sr::sandbox {
 			return m_jumps || !m_record.empty( );
 		}
 
-		bool m_frame_times{ };       // --frame-times: with --record, each frame's cost (events, update and draw) in ms
-		std::string  m_mid_section;  // --mid section NAME: the Settings section it opens
-		std::string  m_mid_keys;     // --mid keys down,down,delete: the keys it presses
-		std::string  m_mid_menu;     // --mid menu NAME: the setting whose row it right-clicks, opening its menu
-		std::string  m_mid_row;      // --mid row NAME: the Session settings row it scrolls to and focuses
-		std::int32_t m_mid_x{ };     // --mid hover X Y: where the mouse moves, in pixels
+		bool         m_frame_times{ };  // --frame-times: with --record, each frame's cost (events, update and draw) in ms
+		std::string  m_mid_section;     // --mid section NAME: the Settings section it opens
+		std::string  m_mid_keys;        // --mid keys down,down,delete: the keys it presses
+		std::string  m_mid_menu;        // --mid menu NAME: the setting whose row it right-clicks, opening its menu
+		std::string  m_mid_row;         // --mid row NAME: the Session settings row it scrolls to and focuses
+		std::int32_t m_mid_x{ };        // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};
 
@@ -371,11 +368,11 @@ namespace p2sr::sandbox {
 
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
-		Ui           m_ui;
-		ui_model_t   m_model{ invalid_model };
-		char         m_time[ 16 ]{ "0.00" };
-		std::int32_t m_frames{ };
-		row_t m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
+		Ui                m_ui;
+		ui_model_t        m_model{ invalid_model };
+		char              m_time[ 16 ]{ "0.00" };
+		std::int32_t      m_frames{ };
+		row_t             m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
 		const std::size_t m_row_count{ 3 };
 
 		// --mid: when its change was made, for the picture's report.

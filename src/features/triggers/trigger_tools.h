@@ -363,7 +363,7 @@ namespace p2sr::triggers {
 		bool                      m_level_running{ };       // between level_start and level_end
 		bool                      m_waiting{ };             // the frame listener is in until the server runs the level
 		std::vector< map_pick_t > m_picks;
-		std::int32_t m_clicked{ -1 };  // the entity of the map trigger clicked last, when no rule is tied to it
+		std::int32_t              m_clicked{ -1 };  // the entity of the map trigger clicked last, when no rule is tied to it
 
 		// the "every map trigger" setting.
 		setting_id_t m_every_setting{ invalid_setting };
@@ -378,6 +378,7 @@ namespace p2sr::triggers {
 		std::vector< editor_input_row_t > m_input_rows;
 		std::size_t                       m_input_count{ };
 		std::int32_t                      m_input_total{ };  // how many are logged, on the Inputs button
+
 		bool m_inputs_open{ };  // the inputs' panel, for the session; its rows are filled only then
 
 		// the set, and what the last action said.

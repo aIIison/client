@@ -87,8 +87,8 @@ namespace p2sr::settings {
 		if( !entry.m_label || ( m_by_place && !placed ) )
 			return false;
 
-		const char* const texts[]{ entry.m_label,    entry.m_description, entry.m_section,
-		                           entry.m_keywords, m_page->m_label,     entry.m_places };
+		const char* const texts[]{ entry.m_label, entry.m_description, entry.m_section,
+		                           entry.m_keywords, m_page->m_label, entry.m_places };
 		return matches( m_query, texts, std::size( texts ) );
 	}
 

@@ -18,9 +18,8 @@ namespace p2sr::sdk {
 			Virtual< void*( std::size_t size, const char* file, int line ), 0, windows_only > AllocDebug;
 			Virtual< void*( std::size_t size ), 1, windows_only >                             Alloc;
 
-			Virtual< void*( void* memory, std::size_t size, const char* file, int line ), 2, windows_only >
-			                                                                    ReallocDebug;
-			Virtual< void*( void* memory, std::size_t size ), 3, windows_only > Realloc;
+			Virtual< void*( void* memory, std::size_t size, const char* file, int line ), 2, windows_only > ReallocDebug;
+			Virtual< void*( void* memory, std::size_t size ), 3, windows_only >                             Realloc;
 
 			Virtual< void( void* memory, const char* file, int line ), 4, windows_only > FreeDebug;
 			Virtual< void( void* memory ), 5, 2 >                                        Free;
@@ -30,9 +29,8 @@ namespace p2sr::sdk {
 
 			Virtual< std::size_t( void* memory ), 8, windows_only > GetSize;
 
-			Virtual< void*( int region, std::size_t size, const char* file, int line ), 37, windows_only >
-			                                                                   RegionAllocDebug;
-			Virtual< void*( int region, std::size_t size ), 38, windows_only > RegionAlloc;
+			Virtual< void*( int region, std::size_t size, const char* file, int line ), 37, windows_only > RegionAllocDebug;
+			Virtual< void*( int region, std::size_t size ), 38, windows_only >                             RegionAlloc;
 		};
 	};
 	static_assert( sizeof( IMemAlloc ) == 1, "nothing may stand before a Virtual" );

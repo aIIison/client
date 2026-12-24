@@ -44,8 +44,8 @@ namespace p2sr::game_options {
 		if( job.m_source != key_source_t::action || !m_model.custom_actions( ) )
 			return nullptr;
 
-		const custom_actions::action_t* const action = m_model.custom_actions( )->find( job.m_action );
-		const bool made_here                         = !action || single_command( *action ) || does_nothing( *action );
+		const custom_actions::action_t* const action    = m_model.custom_actions( )->find( job.m_action );
+		const bool                            made_here = !action || single_command( *action ) || does_nothing( *action );
 
 		return made_here ? nullptr : action;
 	}

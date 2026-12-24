@@ -590,7 +590,7 @@ namespace p2sr::crosshair {
 
 		// none known: the controlled robot's, at the screen's centre.
 		if( !shown[ 0 ] && !shown[ 1 ] ) {
-			const bool second = m_sources.m_controlled_slot && m_sources.m_controlled_slot( m_sources.m_context ) == 1;
+			const bool second       = m_sources.m_controlled_slot && m_sources.m_controlled_slot( m_sources.m_context ) == 1;
 			shown[ second ? 1 : 0 ] = true;
 		}
 

@@ -12,9 +12,11 @@ namespace p2sr {
 
 		// the arrow's outline with its tip at 0, 0, y down, in units of
 		// height / 600 pixels: 44 pixels tall on a 1440 pixel high picture.
+		// clang-format off
 		constexpr point_t arrow[]{ { 0.0f, 0.0f },  { 0.0f, 16.0f }, { 3.8f, 12.4f }, { 6.4f, 18.4f },
 		                           { 8.9f, 17.4f }, { 6.4f, 11.6f }, { 11.3f, 11.6f } };
 		constexpr int     arrow_points = sizeof( arrow ) / sizeof( arrow[ 0 ] );
+		// clang-format on
 
 		// the distance from x, y to the outline scaled by scale, negative inside.
 		float signed_distance( float x, float y, float scale ) noexcept {
@@ -38,7 +40,7 @@ namespace p2sr {
 				const float share      = std::clamp( along, 0.0f, 1.0f );
 				const float distance_x = x - ( from_x + edge_x * share );
 				const float distance_y = y - ( from_y + edge_y * share );
-				nearest = std::min( nearest, std::sqrt( distance_x * distance_x + distance_y * distance_y ) );
+				nearest                = std::min( nearest, std::sqrt( distance_x * distance_x + distance_y * distance_y ) );
 
 				// a line from x, y to the right crosses the outline an odd number of times when it starts inside.
 				const bool level = ( from_y > y ) != ( to_y > y );
@@ -69,8 +71,8 @@ namespace p2sr {
 
 			// a soft shadow, below and to the right.
 			const float shadow_distance = signed_distance( x - size.m_offset_x, y - size.m_offset_y, size.m_scale );
-			const float fall  = std::clamp( 1.0f - std::max( shadow_distance, 0.0f ) / size.m_shadow, 0.0f, 1.0f );
-			float       alpha = 0.35f * fall * fall;
+			const float fall            = std::clamp( 1.0f - std::max( shadow_distance, 0.0f ) / size.m_shadow, 0.0f, 1.0f );
+			float       alpha           = 0.35f * fall * fall;
 
 			// the dark rim over it.
 			const float dark = coverage( distance - size.m_rim );
@@ -141,9 +143,9 @@ namespace p2sr {
 
 		// paint it, pixel by pixel.
 		for( UINT row = 0; row < side; ++row ) {
-			auto* bytes   = static_cast< std::uint8_t* >( locked.pBits ) + row * static_cast< UINT >( locked.Pitch );
-			auto* pixels  = reinterpret_cast< std::uint32_t* >( bytes );
-			const float y = static_cast< float >( row ) + 0.5f - m_origin;
+			auto*       bytes  = static_cast< std::uint8_t* >( locked.pBits ) + row * static_cast< UINT >( locked.Pitch );
+			auto*       pixels = reinterpret_cast< std::uint32_t* >( bytes );
+			const float y      = static_cast< float >( row ) + 0.5f - m_origin;
 
 			for( UINT column = 0; column < side; ++column ) {
 				const float x    = static_cast< float >( column ) + 0.5f - m_origin;
