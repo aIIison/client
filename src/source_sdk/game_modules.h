@@ -27,4 +27,9 @@ namespace p2sr::sdk {
 		return Module{ game ? game->engine->input_system_module : nullptr };
 	}
 
+	inline Module tier0( ) {
+		const game::profile_t* game = game::active( );
+		return Module{ game ? game->engine->tier0_module : nullptr };
+	}
+
 }

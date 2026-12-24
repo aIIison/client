@@ -5,7 +5,6 @@
 #include "engine/engine_client.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "fixes_signatures.h"
 #include "inputsystem/input_system.h"
 #include "launcher/sdl_manager.h"
 #include "x86.h"

@@ -4,9 +4,9 @@
 #include "engine_signatures.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "fixes_signatures.h"
 #include "coop/hide_sar_chat.h"
 #include "json.h"
+#include "server/portal_player.h"
 #include "fixes_test_support.h"
 
 #include <cstddef>
@@ -506,8 +506,19 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// CL_PreprocessEntities reads the client state's fields where we do.
+		template < std::size_t size >
+		bool client_state_holds( const std::uint8_t ( &acks )[ size ] ) {
+			using state_t                = sdk::CClientState;
+			const found_signature_t code = find_recorded( sdk::GetBaseLocalClient.signature( ), acks );
+
+			return code.mark( 1 ).value< std::int32_t >( ) == state_t::command_ack_offset &&
+			       code.mark( 2 ).value< std::int32_t >( ) == state_t::last_command_ack_offset &&
+			       code.mark( 3 ).value< std::int32_t >( ) == state_t::server_tick_offset;
+		}
+
 		// server.dll and engine.dll.
-		bool coop_spawn_on_windows( const game::fixes_signatures_t& game, const game::engine_signatures_t& engine ) {
+		bool coop_spawn_on_windows( ) {
 			// server.dll deb9fc30: CPortal_Player's constructor up to its
 			// vtable (0x10670b2c) and next field store.
 			static constexpr std::uint8_t constructor[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x56, 0x57, 0x8b, 0xf1, 0xe8,
@@ -529,19 +540,13 @@ namespace p2sr::tests {
 			    0x00, 0x8b, 0x36, 0x2b, 0xb0, 0x04, 0x4a, 0x00, 0x00, 0xe8, 0xa1, 0xc2, 0x00, 0x00, 0x8b,
 			    0xb8, 0xc4, 0x00, 0x00, 0x00, 0xe8, 0x96, 0xc2, 0x00, 0x00, 0x2b, 0xb8, 0x08, 0x4a, 0x00,
 			    0x00, 0x8b, 0x15, 0xdc, 0x01, 0x50, 0x10, 0x8b, 0x1a, 0x57, 0xe8, 0x82, 0xc2, 0x00, 0x00 };
-			return matches_recorded( game.portal_player_constructor, constructor, sizeof( constructor ) ) &&
-			       Address( constructor ).at< std::uint32_t >( game.xref_portal_player_vtable ) == 0x10670b2cu &&
-			       matches_recorded( game.client_state_acks, acks, sizeof( acks ) ) &&
-			       matches_recorded( game.client_state_acks, new_acks, sizeof( new_acks ) ) &&
-			       Address( acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x4a0c &&
-			       Address( acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x4a04 &&
-			       Address( acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xc4 &&
-			       game.player_physics_simulate_slot == 108 && game.player_run_command_slot == 453 &&
-			       engine.base_entity_think_slot == 51 && game.prediction_packet_slot == 4;
+			return find_recorded( sdk::CPortal_Player::table.signature( ), constructor ).m_address ==
+			           Address{ 0x10670b2cu } &&
+			       client_state_holds( acks ) && client_state_holds( new_acks );
 		}
 
 		// server.so and engine.so.
-		bool coop_spawn_on_linux( const game::fixes_signatures_t& game, const game::engine_signatures_t& engine ) {
+		bool coop_spawn_on_linux( ) {
 			// server.so cf5326a7: CPortal_Player's constructor storing its
 			// vtable (0xde3b10) and three base vtables.
 			static constexpr std::uint8_t linux_constructor[]{
@@ -555,26 +560,19 @@ namespace p2sr::tests {
 			    0x01, 0x00, 0x2b, 0x98, 0xe8, 0x49, 0x00, 0x00, 0xe8, 0x5b, 0x09, 0x01, 0x00, 0x8b,
 			    0xb0, 0xb8, 0x00, 0x00, 0x00, 0xe8, 0x50, 0x09, 0x01, 0x00, 0x8b, 0x3d, 0xf4, 0xa8,
 			    0xa8, 0x00, 0x2b, 0xb0, 0xec, 0x49, 0x00, 0x00, 0x8b, 0x07, 0x8b, 0x68, 0x14 };
-			return matches_recorded( game.portal_player_constructor, linux_constructor, sizeof( linux_constructor ) ) &&
-			       Address( linux_constructor ).at< std::uint32_t >( game.xref_portal_player_vtable ) == 0xde3b10u &&
-			       matches_recorded( game.client_state_acks, linux_acks, sizeof( linux_acks ) ) &&
-			       Address( linux_acks ).at< std::int32_t >( game.xref_client_state_command_ack ) == 0x49f0 &&
-			       Address( linux_acks ).at< std::int32_t >( game.xref_client_state_last_command_ack ) == 0x49e8 &&
-			       Address( linux_acks ).at< std::int32_t >( game.xref_client_state_server_tick ) == 0xb8 &&
-			       game.player_physics_simulate_slot == 109 && game.player_run_command_slot == 454 &&
-			       engine.base_entity_think_slot == 52 && game.prediction_packet_slot == 5;
+			return find_recorded( sdk::CPortal_Player::table.signature( ), linux_constructor ).m_address ==
+			           Address{ 0xde3b10u } &&
+			       client_state_holds( linux_acks );
 		}
 
-		// outside the game it installs nothing and takes no line; the
-		// signatures match the recorded bytes of the OS's binaries.
+		// outside the game it installs nothing and takes no line; the signatures match the recorded bytes of the OS's
+		// binaries, and the respawn's Think is in the slot recorded for it.
 		bool test_coop_spawn_install( ) {
-			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-			const game::fixes_signatures_t&  game   = game::portal2_fixes_signatures( );
-			if( !coop_spawn_stays_out( ) )
+			const std::size_t think_slot = game::portal2_engine_signatures( ).base_entity_think_slot;
+			if( !coop_spawn_stays_out( ) || think_slot != ( os::linux_build ? 52 : 51 ) )
 				return false;
 
-			// one OS's bytes, offsets and slots all hold.
-			return coop_spawn_on_windows( game, engine ) || coop_spawn_on_linux( game, engine );
+			return os::linux_build ? coop_spawn_on_linux( ) : coop_spawn_on_windows( );
 		}
 
 		constexpr test_t tests[]{

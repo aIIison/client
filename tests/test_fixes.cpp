@@ -31,71 +31,19 @@
 // from the game's builds (docs/re/fixes.md). a null signature is unavailable here, so only filled ones are checked.
 namespace p2sr::tests {
 	namespace {
-		// a signature parses, and every byte the code reads at an offset into it
-		// lies inside it.
-		bool signature_holds( const char* signature, std::ptrdiff_t operand ) {
-			if( !signature )
-				return true;
-
-			const pattern::bytes_t bytes = pattern::parse( signature );
-			if( bytes.empty( ) )
-				return false;
-
-			return !operand || ( operand > 0 && static_cast< std::size_t >( operand ) + 4 <= bytes.size( ) );
+		// a signature parses, or this OS has none.
+		bool signature_holds( const char* signature ) {
+			return !signature || !pattern::parse( signature ).empty( );
 		}
 
-		// every signature parses and holds the operands read from it.
-		bool operands_hold( const game::fixes_signatures_t& game ) {
-			if( !signature_holds( game.frame_complete, 0 ) ||
-			    !signature_holds( game.shadow_manager, game.xref_shadow_manager_object ) ||
-			    !signature_holds( game.flashlight_models, game.xref_flashlight_models_global ) ||
-			    !signature_holds( game.active_shadow_depth_call, 0 ) ||
-			    !signature_holds( game.active_shadow_depth_list, 0 ) ||
-			    !signature_holds( game.active_shadow_manager, game.xref_active_shadow_manager_global ) ||
-			    !signature_holds( game.depth_slot_capacity, game.xref_depth_slot_capacity ) ||
-			    !signature_holds( game.flashlight_bucket_flush, game.xref_flashlight_sort_ids_remove_all ) ||
-			    !signature_holds( game.xinput_get_state_call, game.xref_xinput_get_state_pointer ) ||
-			    !signature_holds( game.world_occluder_count, game.xref_world_brush_pointer ) ||
-			    !signature_holds( game.occluded_renderables_call, game.xref_occluded_renderables_call + 1 ) ||
-			    !signature_holds( game.occluded_renderables, 0 ) ||
-			    !signature_holds( game.vgui_screen_draw_model, 0 ) ||
-			    !signature_holds( game.current_view_id_store, game.xref_current_view_id ) ||
-			    !signature_holds( game.view_render, 0 ) ||
-			    !signature_holds( game.globals_frame, game.xref_globals_pointer ) ||
-			    !signature_holds( game.materials_end_frame, 0 ) || !signature_holds( game.materials_begin_frame, 0 ) ||
-			    !signature_holds( game.materials_queued_context_ctor, 0 ) ||
-			    !signature_holds( game.materials_lock_render_data, 0 ) ||
-			    !signature_holds( game.materials_memory_stack_init, 0 ) ||
-			    !signature_holds( game.materials_memory_stack_term, 0 ) ||
-			    !signature_holds( game.materials_force_single_threaded, 0 ) )
-				return false;
-
-			return true;
-		}
-
-		// the frame limiter's two call sites have room for what replaces them.
-		bool limiter_sites_hold( const game::fixes_signatures_t& game ) {
-			// the frame-limiter call site is the whole clear it replaces (at
-			// least the 5-byte call), and the host register is one of the eight.
-			if( game.frame_complete &&
-			    ( game.frame_complete_length < 5 ||
-			      pattern::parse( game.frame_complete ).size( ) <
-			          static_cast< std::size_t >( game.xref_frame_complete + game.frame_complete_length ) ||
-			      game.frame_host_register % 4 != 0 ||
-			      game.frame_host_register >= static_cast< std::ptrdiff_t >( sizeof( os::registers_t ) ) ) )
-				return false;
-
-			// the host frame call is a direct call (E8 rel32) inside its
-			// signature, never wildcarded at the opcode.
-			if( game.frame_host_call ) {
-				const pattern::bytes_t call = pattern::parse( game.frame_host_call );
-				const auto             at   = static_cast< std::size_t >( game.xref_frame_host_call );
-				if( game.xref_frame_host_call < 0 || call.size( ) < at + 5 || call[ at ].m_wildcard ||
-				    call[ at ].m_value != 0xe8 )
-					return false;
-			}
-
-			return true;
+		// the queued frames' signatures parse.
+		bool queued_frames_parse( const game::fixes_signatures_t& game ) {
+			return signature_holds( game.materials_end_frame ) && signature_holds( game.materials_begin_frame ) &&
+			       signature_holds( game.materials_queued_context_ctor ) &&
+			       signature_holds( game.materials_lock_render_data ) &&
+			       signature_holds( game.materials_memory_stack_init ) &&
+			       signature_holds( game.materials_memory_stack_term ) &&
+			       signature_holds( game.materials_force_single_threaded );
 		}
 
 		// what the queued frames need comes as one set.
@@ -132,14 +80,9 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the shape of every fix signature: a null one is unavailable on this
-		// OS, a filled one must parse and hold the operands read from it, and
-		// a whole OS without any (Linux) reports the fixes unsupported.
 		bool test_fix_signatures( ) {
-			// a null signature is unavailable on this OS; a filled one must hold up.
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			return operands_hold( game ) && limiter_sites_hold( game ) && queued_frames_hold( game );
+			return queued_frames_parse( game ) && queued_frames_hold( game );
 		}
 
 		// the fixes report nothing available before they installed, the way a

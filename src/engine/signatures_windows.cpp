@@ -82,9 +82,6 @@ namespace p2sr::game {
 			signatures.base_entity_think_slot              = 51;
 			signatures.weapon_set_view_model_slot          = 255;
 			signatures.net_channel_get_msg_handler_slot    = 50;
-			signatures.client_state_command_ack            = 0x4a0c;
-			signatures.client_state_last_command_ack       = 0x4a04;
-			signatures.client_state_server_tick            = 0xc4;
 
 			// an online guest: docs/re/savestates_online.md, "The offsets and their checks".
 			signatures.online_guest.m_counters                = 0x8;

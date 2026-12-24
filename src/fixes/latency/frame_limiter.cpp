@@ -1,9 +1,10 @@
 #include "frame_limiter.h"
 
-#include "address.h"
-#include "fixes_signatures.h"
+#include "abi.h"
 #include "interfaces/engine.h"
+#include "linux_build.h"
 #include "stack.h"
+#include "tier0/platform.h"
 
 #include <algorithm>
 #include <chrono>
@@ -18,16 +19,34 @@ namespace p2sr {
 	P2SR_REGISTER_THUNK( FrameCompleteHook, p2sr_frame_complete_dispatch )
 
 	extern "C" void P2SR_CDECL p2sr_frame_complete_dispatch( os::registers_t* registers ) {
-		// the host state is in a different register per compiler (fixes_signatures.h).
-		const std::uint32_t host = Address{ registers }.at< std::uint32_t >( game::fixes( )->frame_host_register );
+		// each compiler has the CEngine in another register there.
+		const std::uint32_t engine = os::linux_build ? registers->m_ebx : registers->m_esi;
 
-		FrameCompleteDispatch( reinterpret_cast< void* >( static_cast< std::uintptr_t >( host ) ),
+		FrameCompleteDispatch( reinterpret_cast< void* >( static_cast< std::uintptr_t >( engine ) ),
 		                       reinterpret_cast< void* >( static_cast< std::uintptr_t >( registers->m_ebp ) ) );
 	}
 
 	FrameLimiter* FrameLimiter::m_instance{ };
 
 	namespace {
+		// the end of CEngine::Frame once a frame has run. [1: ] is where it clears the time it had added up.
+		constexpr Signature frame_tail{
+		    sdk::engine, "84 DB 5B 74 0C 8B 0D ? ? ? ? FF 15 ? ? ? ? [1: 0F 57 C0 F3 0F 11 46 18] 5E 8B E5 5D C3",
+		    on_linux( "[1: C7 43 18 00 00 00 00] 8D 65 F4 5B 5E 5F 5D C3" ) };
+
+		// how far below ebp its target interval is, which the fps_max check fills in.
+		constexpr std::size_t target_local{ os::linux_build ? 0x1c : 0x08 };
+
+		// its call of the host frame, given that time as the frame's.
+		constexpr Signature host_frame_call{
+		    sdk::engine, "8B 46 08 48 83 F8 02 77 0F D9 46 18 51 D9 1C 24 [1: E8 ? ? ? ?] 83 C4 04 8B 46 0C 3B 46 08",
+		    on_linux( "83 EC 0C FF 73 18 [1: E8 ? ? ? ?] 8B 53 08 83 C4 10 E9" ) };
+
+		// its call of the fps_max check (docs/re/latency.md).
+		constexpr Signature frame_ready_call{
+		    sdk::engine, "D9 45 F8 8D 45 F8 50 51 8B CE D9 1C 24 [1: E8 ? ? ? ?] 84 C0 75 ? 8B 0D",
+		    on_linux( "8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 [1: E8 ? ? ? ?] 83 C4 10" ) };
+
 		// never hold a frame longer than this: fps_max's lowest is 30 (33 ms) and the pacing stops at 100 ms, so a
 		// longer wait is a clock problem.
 		constexpr double max_wait{ 0.25 };
@@ -36,9 +55,6 @@ namespace p2sr {
 
 		// Presents further apart than this leave the pacing.
 		constexpr auto stale_ns = static_cast< std::int64_t >( LatencyPacer::stale_after * nanoseconds_per_second );
-
-		// a call is this long: its opcode and the distance to its target.
-		constexpr std::size_t call_length{ 5 };
 
 		std::int64_t steady_ns( ) noexcept {
 			const auto since = os::wait_clock_t::now( ).time_since_epoch( );
@@ -53,12 +69,6 @@ namespace p2sr {
 
 			return false;
 		}
-
-		// the code at a call or patch site now, as its signature matched it.
-		std::vector< std::uint8_t > bytes_at( Address site, std::size_t length ) {
-			const auto* bytes = site.as< const std::uint8_t* >( );
-			return { bytes, bytes + length };
-		}
 	}
 
 	FrameLimiter::~FrameLimiter( ) {
@@ -67,91 +77,58 @@ namespace p2sr {
 
 	// -- set-up --
 
-	bool FrameLimiter::install( const portal2_modules_t& modules ) {
+	bool FrameLimiter::install( ) {
 		if( m_instance || m_frame_complete.installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_engine || !game || !game->frame_complete )
+		// a carry goes through the call of the host frame too: it would otherwise be simulated twice, and game time
+		// would run ahead of real time by the overshoot, about 2% at fps_max 300.
+		const marked_code_t clear      = frame_tail.find( ).mark( 1 );
+		const marked_code_t host_frame = host_frame_call.find( ).mark( 1 );
+		if( !clear.m_start || !sdk::engine( ).contains( host_frame.lead( ) ) )
 			return false;
 
-		// the one CEngine::Frame tail that clears the limiter's accumulated interval.
-		const Address frame_tail     = modules.m_engine.find( game->frame_complete );
-		const Address frame_complete = frame_tail.add( game->xref_frame_complete );
-		const auto    length         = static_cast< std::size_t >( game->frame_complete_length );
-		if( !frame_complete || length < call_length )
-			return false;
-
-		// does the thunk keep the register the host state is in?
-		const auto host_register = static_cast< std::size_t >( game->frame_host_register );
-		if( host_register % 4 != 0 || host_register >= sizeof( os::registers_t ) )
-			return false;
-
-		// the call that passes the accumulated interval to the host frame. the carry would otherwise be simulated
-		// twice: game time would run ahead of real time by the overshoot, about 2% at fps_max 300.
-		const Address host_site = game->frame_host_call ? modules.m_engine.find( game->frame_host_call ) : Address{ };
-		const Address host_call = host_site.add( game->xref_frame_host_call );
-		const Address host      = host_call.call_target( );
-		if( !modules.m_engine.contains( host, 1 ) )
-			return false;
+		const auto*                       bytes = clear.m_start.as< const std::uint8_t* >( );
+		const std::vector< std::uint8_t > clears( bytes, bytes + clear.m_size );
 
 		// nothing is carried yet.
-		m_instance   = this;
-		m_host_frame = host.as< host_frame_fn_t >( );
-		m_carried    = 0.0f;
+		m_instance = this;
+		m_carried  = 0.0f;
 
 		// the host call first: a carry must never reach a frame time unchecked.
-		if( !m_host_call.install( host_call.as< void* >( ), bytes_at( host_call, call_length ),
-		                          reinterpret_cast< void* >( &HostFrame ) ) ||
-		    !m_frame_complete.install( frame_complete.as< void* >( ), bytes_at( frame_complete, length ),
+		if( !m_HostFrame.install_at_call< &HostFrame >( host_frame ) ||
+		    !m_frame_complete.install( clear.m_start.as< void* >( ), clears,
 		                               reinterpret_cast< void* >( &FrameCompleteHook ) ) ) {
 			remove( );
 			return false;
 		}
 
-		install_wait( modules, *game );
+		install_wait( );
 		return true;
 	}
 
-	// the precise wait and the pacing, where this OS has the fps_max check's call, the call's time in CEngine and
-	// tier0's clock. optional: without them the engine's own wait holds the cap.
-	void FrameLimiter::install_wait( const portal2_modules_t& modules, const game::fixes_signatures_t& game ) {
-		if( !game.frame_ready_call || !game.float_time_export || !modules.m_tier0 )
+	// the precise wait and the pacing. optional: without the fps_max check and tier0's clock the engine's own wait
+	// holds the cap.
+	void FrameLimiter::install_wait( ) {
+		const marked_code_t ready      = frame_ready_call.find( ).mark( 1 );
+		const auto          float_time = &sdk::Plat_FloatTime;
+		if( !sdk::engine( ).contains( ready.lead( ) ) || !float_time )
 			return;
 
-		if( game.frame_start_time <= 0 || game.frame_current_time <= 0 )
-			return;
-
-		// find the check and the clock.
-		const Address ready_site = modules.m_engine.find( game.frame_ready_call );
-		const Address ready_call = ready_site.add( game.xref_frame_ready_call );
-		const Address ready      = ready_call.call_target( );
-		const auto    float_time = modules.m_tier0.export_function< float_time_fn_t >( game.float_time_export );
-		if( !modules.m_engine.contains( ready, 1 ) || !float_time )
-			return;
-
-		// send the check through the limiter.
-		m_frame_ready  = ready.as< frame_ready_fn_t >( );
-		m_float_time   = float_time;
-		m_start_time   = game.frame_start_time;
-		m_current_time = game.frame_current_time;
+		// the check uses both from its first call on.
+		m_float_time = float_time;
 		m_wait.open( );
 
-		// without the hook nothing may think the wait is there.
-		if( !m_ready_call.install( ready_call.as< void* >( ), bytes_at( ready_call, call_length ),
-		                           reinterpret_cast< void* >( &FrameReady ) ) ) {
-			m_frame_ready = nullptr;
-			m_float_time  = nullptr;
-			m_start_time  = 0;
-		}
+		if( !m_FrameReady.install_at_call< &FrameReady >( ready ) )
+			m_float_time = nullptr;
 	}
 
 	void FrameLimiter::remove( ) {
-		m_ready_call.remove( );
+		m_FrameReady.remove( );
 
 		// the tail first, so no carry is left for a host call without the fix.
 		m_frame_complete.remove( );
-		m_host_call.remove( );
+		m_HostFrame.remove( );
 		m_carried = 0.0f;
 
 		// nothing asks for anything any more.
@@ -160,11 +137,8 @@ namespace p2sr {
 		m_timing.m_enabled.store( false, std::memory_order_relaxed );
 		m_timing.m_raise_priority.store( false, std::memory_order_relaxed );
 
-		// forget the engine's functions and what the last frames left.
-		m_frame_ready  = nullptr;
+		// forget the clock and what the last frames left.
 		m_float_time   = nullptr;
-		m_start_time   = 0;
-		m_current_time = 0;
 		m_last_start   = 0.0;
 		m_returned_at  = 0.0;
 		m_call_gap     = call_gap_t{ };
@@ -180,15 +154,13 @@ namespace p2sr {
 	// -- the frame's end and its host call --
 
 	void FrameCompleteDispatch( void* host_state, void* caller_frame ) {
-		// installed only with an active game, which never goes away again.
-		FrameLimiter*                   limiter = FrameLimiter::m_instance;
-		const game::fixes_signatures_t* game    = game::fixes( );
-		auto*                           engine  = static_cast< sdk::CEngine* >( host_state );
-		const Stack                     caller{ caller_frame };
+		FrameLimiter* limiter = FrameLimiter::m_instance;
+		auto*         engine  = static_cast< sdk::CEngine* >( host_state );
+		const Stack   caller{ caller_frame };
 
 		// carry only where the fps_max check is hooked: it holds the next frame until enough new time has passed. the
 		// engine's own check would start that frame early.
-		const float target  = caller.local( static_cast< std::size_t >( game->frame_target_local ) ).to< float >( );
+		const float target  = caller.local( target_local ).to< float >( );
 		const bool  carries = limiter && limiter->enabled( ) && limiter->wait_available( );
 
 		engine->m_accumulated_time = carry_frame_overshoot( engine->m_accumulated_time, target, carries );
@@ -206,34 +178,36 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_CDECL FrameLimiter::HostFrame( float accumulated ) {
+	void FrameLimiter::HostFrame( float accumulated ) {
 		FrameLimiter* limiter = m_instance;
-		if( !limiter || !limiter->m_host_frame )
+		if( !limiter ) {
+			m_HostFrame.original( accumulated );
 			return;
+		}
 
 		const float carried = limiter->m_carried;
 		limiter->m_carried  = 0.0f;
-		limiter->m_host_frame( host_frame_time( accumulated, carried ) );
+		m_HostFrame.original( host_frame_time( accumulated, carried ) );
 	}
 
 	// -- the fps_max check --
 
-	bool P2SR_THISCALL_HOOK FrameLimiter::FrameReady( sdk::CEngine* engine P2SR_EDX, float accumulated,
-	                                                  float* target ) {
+	bool FrameLimiter::FrameReady( sdk::CEngine* engine, float accumulated, float* target ) {
 		FrameLimiter* limiter = m_instance;
-		return limiter && limiter->m_frame_ready ? limiter->frame_ready( engine, accumulated, target ) : true;
+		return limiter ? limiter->frame_ready( engine, accumulated, target )
+		               : m_FrameReady.original( engine, accumulated, target );
 	}
 
 	bool FrameLimiter::frame_ready( sdk::CEngine* engine, float accumulated, float* target ) noexcept {
 		// the engine's own answer, and what the rows ask for.
-		const bool ready       = m_frame_ready( engine, accumulated, target );
+		const bool ready       = m_FrameReady.original( engine, accumulated, target );
 		const bool precise     = enabled( );
 		const bool low_latency = m_low_latency.load( std::memory_order_relaxed );
 		bool       marked{ };
 		const bool vendor = follow_latency_rows( low_latency, marked );
 
 		// this call's time: CEngine::Frame stored it just before the check.
-		const double now = Address{ engine }.at< double >( m_start_time );
+		const double now = engine->m_previous_time;
 
 		// after a "not yet" of ours, the time since it is the outer loop's (messages, input) before this call: learn
 		// it.
@@ -298,12 +272,12 @@ namespace p2sr {
 		const double later = m_float_time( );
 		const float  total = accumulate_time( engine->m_accumulated_time, now, later );
 
-		*Address{ engine }.add( m_current_time ).as< double* >( ) = later;
-		*Address{ engine }.add( m_start_time ).as< double* >( )   = later;
-		engine->m_accumulated_time                                = total;
+		engine->m_current_time     = later;
+		engine->m_previous_time    = later;
+		engine->m_accumulated_time = total;
 
 		// check again.
-		if( m_frame_ready( engine, total, target ) ) {
+		if( m_FrameReady.original( engine, total, target ) ) {
 			timing.m_now         = later;
 			timing.m_accumulated = total;
 			timing.m_target      = target ? *target : 0.0f;

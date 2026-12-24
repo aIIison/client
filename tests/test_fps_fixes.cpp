@@ -1,7 +1,7 @@
 #include "fps/vgui_screen_shadow_skip.h"
 #include "tests.h"
 #include "address.h"
-#include "fixes_signatures.h"
+#include "client/globals.h"
 #include "fps/flashlight_buckets.h"
 #include "json.h"
 #include "material_buckets.h"
@@ -268,166 +268,82 @@ namespace p2sr::tests {
 		    0xf0, 0x83, 0x80, 0x8c, 0x02, 0x00, 0x00, 0x01, 0x8d, 0xb8, 0x40, 0x02, 0x00, 0x00, 0x05, 0x70, 0x02,
 		    0x00, 0x00, 0x50, 0xe8, 0xda, 0x70, 0x00, 0x00, 0x89, 0x3c, 0x24, 0xe8, 0x62, 0x71, 0x00, 0x00 };
 
-		// one build's clear and where its calls go.
-		struct flashlight_build_t {
-			const std::uint8_t* m_bytes;
-			std::size_t         m_size;
-			std::uintptr_t      m_address;
-			std::uintptr_t      m_elements;
-			std::uintptr_t      m_sort_ids;
+		// where a recorded clear is, and the two RemoveAll that its calls go to.
+		struct clear_place_t {
+			std::uintptr_t m_base;
+			std::uintptr_t m_elements;
+			std::uintptr_t m_sort_ids;
 		};
 
-		// both call operands of a match, rebased onto its build, reach that build's RemoveAll.
-		bool reaches_remove_all( const game::fixes_signatures_t& game, const flashlight_build_t& build,
-		                         const Address match ) {
-			const std::uintptr_t base = reinterpret_cast< std::uintptr_t >( build.m_bytes );
-			const std::uintptr_t elements =
-			    match.rel32( game.xref_flashlight_elements_remove_all ).as< std::uintptr_t >( ) - base +
-			    build.m_address;
-
-			const std::uintptr_t sort_ids =
-			    match.rel32( game.xref_flashlight_sort_ids_remove_all ).as< std::uintptr_t >( ) - base +
-			    build.m_address;
-
-			return !( elements != build.m_elements || sort_ids != build.m_sort_ids );
-		}
-
-		// an inlined clear comes with its second site, the push of the register it is in, and room for the 14-byte
-		// rewrite at both.
-		bool inlined_clear_complete( const game::fixes_signatures_t& game ) {
-			return !game.flashlight_bucket_flush_second ||
-			       ( game.flashlight_bucket_flush_push >= 0x50 && game.flashlight_bucket_flush_push <= 0x57 &&
-			         game.flashlight_bucket_flush_epilogue >= 14 &&
-			         game.flashlight_bucket_flush_second_epilogue >= 14 &&
-			         pattern::parse( game.flashlight_bucket_flush_second ).size( ) >= 14 );
+		// the signature fits the recorded clear, and its calls go there.
+		template < std::size_t size >
+		bool clear_holds( const Signature&     signature, const std::uint8_t ( &bytes )[ size ],
+		                  const clear_place_t& place ) {
+			const found_signature_t found    = find_recorded( signature, bytes );
+			const Address           recorded = Address( bytes ).sub( static_cast< std::ptrdiff_t >( place.m_base ) );
+			return found &&
+			       found.mark( 1 ).lead( ) == recorded.add( static_cast< std::ptrdiff_t >( place.m_elements ) ) &&
+			       found.mark( 2 ).lead( ) == recorded.add( static_cast< std::ptrdiff_t >( place.m_sort_ids ) );
 		}
 
 		bool test_flashlight_bucket_signature( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			if( !game.flashlight_bucket_flush )
-				return true;
+			if( os::linux_build )
+				return clear_holds( first_clear_copy, recorded_linux_clear, { 0x005317fb, 0x00538910, 0x005389a0 } );
 
-			const flashlight_build_t builds[]{
-			    { recorded_windows_clear, sizeof( recorded_windows_clear ), 0x101222c0u, 0x10120bd0u, 0x10094e30u },
-			    { recorded_linux_clear, sizeof( recorded_linux_clear ), 0x005317fbu, 0x00538910u, 0x005389a0u },
-			};
-
-			// the running OS's signature matches exactly one build's bytes, and its calls reach that build's RemoveAll.
-			std::size_t matched = 0;
-
-			for( const flashlight_build_t& build : builds ) {
-				const auto signature = pattern::parse( game.flashlight_bucket_flush );
-				if( signature.size( ) != build.m_size )
-					continue;
-
-				const Address match = pattern::find( Address( build.m_bytes ), build.m_size, signature );
-				if( match.as< const std::uint8_t* >( ) != build.m_bytes )
-					continue;
-
-				if( !reaches_remove_all( game, build, match ) )
-					return false;
-
-				++matched;
-			}
-
-			return matched == 1 && inlined_clear_complete( game );
+			return clear_holds( sdk::CShadowMgr::ClearAllFlashlightMaterialBuckets.signature( ), recorded_windows_clear,
+			                    { 0x101222c0, 0x10120bd0, 0x10094e30 } );
 		}
 
 		bool test_xinput_throttle( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			// the signature finds the call, and its operand is the stored pointer's address.
-			if( game.xinput_get_state_call ) {
-				// inputsystem.dll PollXDevices at 0x10006eb4 in build 23973718: the
-				// per-slot call through the stored XInputGetState pointer 0x100275f8.
-				constexpr std::uint8_t poll_bytes[]{ 0x8b, 0x47, 0x2c, 0x03, 0xc0, 0x8d, 0x4c, 0xc7, 0x0c,
-				                                     0x51, 0x53, 0xff, 0x15, 0xf8, 0x75, 0x02, 0x10, 0x85,
-				                                     0xc0, 0x0f, 0x84, 0x8d, 0x00, 0x00, 0x00 };
-
-				const auto    signature = pattern::parse( game.xinput_get_state_call );
-				const Address match     = pattern::find( Address( poll_bytes ), sizeof( poll_bytes ), signature );
-				if( match.as< const std::uint8_t* >( ) != poll_bytes ||
-				    match.at< std::uintptr_t >( game.xref_xinput_get_state_pointer ) != 0x100275f8u )
-					return false;
-			}
+			// inputsystem.dll PollXDevices at 0x10006eb4 in build 23973718: the per-slot call through the stored
+			// XInputGetState pointer 0x100275f8.
+			static constexpr std::uint8_t poll[]{ 0x8b, 0x47, 0x2c, 0x03, 0xc0, 0x8d, 0x4c, 0xc7, 0x0c,
+			                                      0x51, 0x53, 0xff, 0x15, 0xf8, 0x75, 0x02, 0x10, 0x85,
+			                                      0xc0, 0x0f, 0x84, 0x8d, 0x00, 0x00, 0x00 };
+			const Signature&              pointer = sdk::XInputGetState.signature( );
+			if( pointer.ported( ) && find_recorded( pointer, poll ).m_address != Address{ 0x100275f8u } )
+				return false;
 
 			// only a slot already known absent may skip, and only until its next probe.
 			return !xinput_probe_skippable( false, 100, 200 ) && xinput_probe_skippable( true, 100, 200 ) &&
 			       !xinput_probe_skippable( true, 200, 200 ) && !xinput_probe_skippable( true, 300, 200 );
 		}
 
-		// one build's recorded bytes for the occlusion skip: RecomputeOccluderEdgeList's
-		// worldbrush load and the client's call to ExtractOccludedRenderables.
-		struct occlusion_build_t {
-			const std::uint8_t* m_world;
-			std::size_t         m_world_size;
-			std::uintptr_t      m_world_brush;  // the global the load reads
-			const std::uint8_t* m_call;
-			std::size_t         m_call_size;
-			std::uintptr_t      m_call_address;  // where the call bytes are in the module
-			std::uintptr_t      m_callee;        // ExtractOccludedRenderables
-		};
+		// RecomputeOccluderEdgeList's load of the loaded map, engine.dll 0x10105b2b, and the client's call of
+		// ExtractOccludedRenderables (0x100e21c0), client.dll 0x100e66ba, in build 23973718.
+		bool occlusion_on_windows( ) {
+			static constexpr std::uint8_t world[]{ 0xa1, 0x2c, 0xf0, 0x43, 0x10, 0x8b, 0x50, 0x24, 0x8b, 0x58, 0x2c,
+			                                       0x89, 0x55, 0xd8, 0x8b, 0x50, 0x3c, 0x8b, 0x40, 0x28, 0x48 };
+			static constexpr std::uint8_t call[]{ 0x8b, 0x55, 0xfc, 0x52, 0x56, 0x50, 0x8b, 0xcf, 0xe8, 0xf9, 0xba,
+			                                      0xff, 0xff, 0x8b, 0x8d, 0xbc, 0x5f, 0xff, 0xff, 0x8b, 0x95 };
 
-		// the running OS's two signatures match exactly one build's recorded bytes, and their operands give its
-		// addresses.
-		bool occlusion_signatures_hold( const game::fixes_signatures_t& game ) {
-			// Windows: engine.dll 0x10105b2b and client.dll 0x100e66ba in build 23973718.
-			static constexpr std::uint8_t windows_world[]{ 0xa1, 0x2c, 0xf0, 0x43, 0x10, 0x8b, 0x50,
-			                                               0x24, 0x8b, 0x58, 0x2c, 0x89, 0x55, 0xd8,
-			                                               0x8b, 0x50, 0x3c, 0x8b, 0x40, 0x28, 0x48 };
-			static constexpr std::uint8_t windows_call[]{ 0x8b, 0x55, 0xfc, 0x52, 0x56, 0x50, 0x8b,
-			                                              0xcf, 0xe8, 0xf9, 0xba, 0xff, 0xff, 0x8b,
-			                                              0x8d, 0xbc, 0x5f, 0xff, 0xff, 0x8b, 0x95 };
+			return find_recorded( sdk::host_state_worldbrush.signature( ), world ).m_address ==
+			           Address{ 0x1043f02cu } &&
+			       find_recorded( extract_occluded_call, call ).mark( 1 ).lead( ) ==
+			           Address( call ).add( 0x100e21c0 - 0x100e66ba );
+		}
 
-			// Linux: engine.so 0x4fd9d8 and client.so 0x953a21 (docs/re/fixes.md).
-			static constexpr std::uint8_t linux_world[]{
+		// the same on Linux: engine.so 0x4fd9d8, client.so 0x953a21 and 0x9516c0 (docs/re/fixes.md).
+		bool occlusion_on_linux( ) {
+			static constexpr std::uint8_t world[]{
 			    0xa1, 0x5c, 0x3e, 0xbb, 0x00, 0xc7, 0x87, 0xcc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x87,
 			    0xfc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x87, 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 			    0x00, 0xc7, 0x87, 0x70, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x87, 0x84, 0x01, 0x00, 0x00,
 			    0x00, 0x00, 0x00, 0x00, 0xc7, 0x87, 0x84, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x87, 0x98,
 			    0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x87, 0xac, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 			    0x8b, 0x58, 0x24, 0x8b, 0x50, 0x2c, 0x89, 0x5d, 0x94, 0x8b, 0x58, 0x3c, 0x8b, 0x40, 0x28 };
-			static constexpr std::uint8_t linux_call[]{ 0x8b, 0xbd, 0xa4, 0x5f, 0xff, 0xff, 0x57, 0x56, 0x50, 0x53,
-			                                            0xe8, 0x90, 0xdc, 0xff, 0xff, 0x83, 0xc4, 0x0c, 0xff, 0xb5,
-			                                            0xd0, 0x7f, 0xff, 0xff, 0xff, 0x75, 0xe0, 0x57, 0x56, 0x50 };
-			const occlusion_build_t       builds[]{
-                { windows_world, sizeof( windows_world ), 0x1043f02cu, windows_call, sizeof( windows_call ),
-			            0x100e66bau, 0x100e21c0u },
-                { linux_world, sizeof( linux_world ), 0x00bb3e5cu, linux_call, sizeof( linux_call ), 0x00953a21u,
-			            0x009516c0u },
-            };
+			static constexpr std::uint8_t call[]{ 0x8b, 0xbd, 0xa4, 0x5f, 0xff, 0xff, 0x57, 0x56, 0x50, 0x53,
+			                                      0xe8, 0x90, 0xdc, 0xff, 0xff, 0x83, 0xc4, 0x0c, 0xff, 0xb5,
+			                                      0xd0, 0x7f, 0xff, 0xff, 0xff, 0x75, 0xe0, 0x57, 0x56, 0x50 };
 
-			// does a build match, and do the operands give its addresses?
-			std::size_t matched = 0;
-
-			for( const occlusion_build_t& build : builds ) {
-				if( !matches_recorded( game.world_occluder_count, build.m_world, build.m_world_size ) )
-					continue;
-
-				if( !matches_recorded( game.occluded_renderables_call, build.m_call, build.m_call_size ) )
-					return false;
-
-				const Address        world = Address( build.m_world );
-				const Address        call  = Address( build.m_call );
-				const std::uintptr_t base  = reinterpret_cast< std::uintptr_t >( build.m_call );
-
-				const std::uintptr_t target =
-				    call.add( game.xref_occluded_renderables_call ).rel32( 1 ).as< std::uintptr_t >( ) - base +
-				    build.m_call_address;
-
-				if( world.at< std::uintptr_t >( game.xref_world_brush_pointer ) != build.m_world_brush ||
-				    target != build.m_callee )
-					return false;
-
-				++matched;
-			}
-
-			return matched == 1;
+			return find_recorded( sdk::host_state_worldbrush.signature( ), world ).m_address ==
+			           Address{ 0x00bb3e5cu } &&
+			       find_recorded( extract_occluded_call, call ).mark( 1 ).lead( ) ==
+			           Address( call ).add( 0x009516c0 - 0x00953a21 );
 		}
 
 		bool test_occlusion_skip( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			if( game.world_occluder_count && !occlusion_signatures_hold( game ) )
+			if( !( os::linux_build ? occlusion_on_linux( ) : occlusion_on_windows( ) ) )
 				return false;
 
 			// only a loaded world with zero occluders makes the pass redundant.
@@ -439,42 +355,35 @@ namespace p2sr::tests {
 			return !occlusion_pass_redundant( &brush );
 		}
 
-		// the vgui screen shadow skip's two signatures against each build's
-		// bytes: C_VGuiScreen's DrawModel slot target and the g_CurrentViewID load.
-		bool test_vgui_shadow_skip_signatures( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			if( !game.vgui_screen_draw_model )
-				return true;
-
-			// Windows client.dll: DrawModel 0x100cdc80 and SetupCurrentView's
-			// store 0x101e7d20 into 0x10937f40, build 23973718.
-			static constexpr std::uint8_t windows_draw[]{
+		// the vgui screen shadow skip on Windows, build 23973718: client.dll's DrawModel 0x100cdc80, and
+		// SetupCurrentView's store 0x101e7d20 into g_CurrentViewID, 0x10937f40.
+		bool vgui_shadow_skip_on_windows( ) {
+			static constexpr std::uint8_t draw[]{
 			    0x55, 0x8b, 0xec, 0x51, 0x53, 0x56, 0x8b, 0xf1, 0x8d, 0x8e, 0x08, 0x0b, 0x00, 0x00, 0xe8, 0x9d,
 			    0xdc, 0x09, 0x00, 0x8b, 0xd8, 0x85, 0xdb, 0x75, 0x0a, 0x5e, 0x33, 0xc0, 0x5b, 0x8b, 0xe5, 0x5d,
 			    0xc2, 0x08, 0x00, 0x8a, 0x8e, 0xb0, 0x0a, 0x00, 0x00, 0x8b, 0x03, 0x8b, 0x40, 0x6c };
-			static constexpr std::uint8_t windows_view[]{ 0x8b, 0x40, 0x68, 0x8d, 0x55, 0x0c, 0x52,
-			                                              0x89, 0x3d, 0x40, 0x7f, 0x93, 0x10, 0xff,
-			                                              0xd0, 0x8b, 0x0d, 0x48, 0xa2, 0x9a, 0x10 };
+			static constexpr std::uint8_t view[]{ 0x8b, 0x40, 0x68, 0x8d, 0x55, 0x0c, 0x52, 0x89, 0x3d, 0x40, 0x7f,
+			                                      0x93, 0x10, 0xff, 0xd0, 0x8b, 0x0d, 0x48, 0xa2, 0x9a, 0x10 };
 
-			// Linux client.so: the DrawModel thunk 0xa5cfe0 and the CurrentViewID( )
-			// getter at 0xd9a450 reading 0x018b5174 (docs/re/fixes.md).
-			static constexpr std::uint8_t linux_draw[]{
-			    0x83, 0x6c, 0x24, 0x04, 0x04, 0xe9, 0x56, 0xfe, 0xff, 0xff, 0x8d, 0xb6, 0x00, 0x00, 0x00, 0x00,
-			    0x8b, 0x44, 0x24, 0x04, 0x8b, 0x0d, 0x94, 0xb5, 0x8a, 0x01, 0x8b, 0x80, 0xfc, 0x0a, 0x00, 0x00 };
-			static constexpr std::uint8_t linux_view[]{ 0x0f, 0xb6, 0x05, 0x98, 0x3f, 0x99, 0x01, 0xc3,
-			                                            0x8d, 0xb4, 0x26, 0x00, 0x00, 0x00, 0x00, 0x90,
-			                                            0xa1, 0x74, 0x51, 0x8b, 0x01, 0xc3 };
+			return fits_recorded( sdk::C_VGuiScreen::DrawModel.signature( ), draw ) &&
+			       find_recorded( sdk::g_CurrentViewID.signature( ), view ).m_address == Address{ 0x10937f40u };
+		}
 
-			const bool on_windows =
-			    matches_recorded( game.vgui_screen_draw_model, windows_draw, sizeof( windows_draw ) ) &&
-			    matches_recorded( game.current_view_id_store, windows_view, sizeof( windows_view ) ) &&
-			    Address( windows_view ).at< std::uintptr_t >( game.xref_current_view_id ) == 0x10937f40u;
-			const bool on_linux = matches_recorded( game.vgui_screen_draw_model, linux_draw, sizeof( linux_draw ) ) &&
-			                      matches_recorded( game.current_view_id_store, linux_view, sizeof( linux_view ) ) &&
-			                      Address( linux_view ).at< std::uintptr_t >( game.xref_current_view_id ) ==
-			                          0x018b5174u;
+		// on Linux, client.so: the DrawModel thunk 0xa5cfe0, and the CurrentViewID( ) getter 0xd9a450, which reads
+		// 0x018b5174 (docs/re/fixes.md).
+		bool vgui_shadow_skip_on_linux( ) {
+			static constexpr std::uint8_t draw[]{ 0x83, 0x6c, 0x24, 0x04, 0x04, 0xe9, 0x56, 0xfe, 0xff, 0xff, 0x8d,
+			                                      0xb6, 0x00, 0x00, 0x00, 0x00, 0x8b, 0x44, 0x24, 0x04, 0x8b, 0x0d,
+			                                      0x94, 0xb5, 0x8a, 0x01, 0x8b, 0x80, 0xfc, 0x0a, 0x00, 0x00 };
+			static constexpr std::uint8_t view[]{ 0x0f, 0xb6, 0x05, 0x98, 0x3f, 0x99, 0x01, 0xc3, 0x8d, 0xb4, 0x26,
+			                                      0x00, 0x00, 0x00, 0x00, 0x90, 0xa1, 0x74, 0x51, 0x8b, 0x01, 0xc3 };
 
-			return on_windows != on_linux;
+			return fits_recorded( sdk::C_VGuiScreen::DrawModel.signature( ), draw ) &&
+			       find_recorded( sdk::g_CurrentViewID.signature( ), view ).m_address == Address{ 0x018b5174u };
+		}
+
+		bool test_vgui_shadow_skip_signatures( ) {
+			return os::linux_build ? vgui_shadow_skip_on_linux( ) : vgui_shadow_skip_on_windows( );
 		}
 
 		// one step of a small xorshift generator, below range.

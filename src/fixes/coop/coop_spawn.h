@@ -1,11 +1,11 @@
 #pragma once
 
-#include "abi.h"
+#include "client/prediction.h"
 #include "console_commands.h"
 #include "game_state.h"
-#include "hook.h"
 #include "interfaces/server.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstddef>
@@ -218,14 +218,13 @@ namespace p2sr {
 		CoopSpawn& operator=( const CoopSpawn& ) = delete;
 
 		// hooks the server's player (PhysicsSimulate, PlayerRunCommand) and the client's prediction
-		// (PreEntityPacketReceived). false, changing nothing, when a signature isn't on this OS or doesn't
-		// match.
+		// (PreEntityPacketReceived). false, changing nothing, when a signature doesn't match.
 		bool install( const portal2_modules_t& modules, const Portal2Interfaces& interfaces,
 		              ConsoleCommandRegistry& commands );
 		void remove( );
 
 		bool installed( ) const noexcept {
-			return m_simulate.installed( );
+			return m_PhysicsSimulate.installed( );
 		}
 
 		void set_enabled( bool enabled ) noexcept {
@@ -260,22 +259,16 @@ namespace p2sr {
 		}
 
 	private:
-		using simulate_fn_t = void( P2SR_THISCALL* )( sdk::CBasePlayer* player );
-		using command_fn_t  = void( P2SR_THISCALL* )( sdk::CBasePlayer* player, sdk::CUserCmd* command,
-                                                     void* move_helper );
-		using packet_fn_t   = void( P2SR_THISCALL* )( void* prediction, int acknowledged, int world_update,
-                                                    int ticks_elapsed );
+		static void PhysicsSimulate( sdk::CBasePlayer* player );
+		static void PlayerRunCommand( sdk::CBasePlayer* player, sdk::CUserCmd* command, void* move_helper );
+		static void PreEntityPacketReceived( sdk::IPrediction* prediction, int acknowledged, int world_update,
+		                                     int ticks_elapsed );
 
-		static void P2SR_THISCALL_HOOK PhysicsSimulate( sdk::CBasePlayer* player P2SR_EDX );
-		static void P2SR_THISCALL_HOOK PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command,
-		                                                 void* move_helper );
-		static void P2SR_THISCALL_HOOK PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged,
-		                                                        int world_update, int ticks_elapsed );
+		static CoopSpawn* m_instance;
 
-		static CoopSpawn*                   m_instance;
-		static std::atomic< simulate_fn_t > m_original_simulate;
-		static std::atomic< command_fn_t >  m_original_command;
-		static std::atomic< packet_fn_t >   m_original_packet;
+		static inline Hook< void( sdk::CBasePlayer* ) >                        m_PhysicsSimulate;
+		static inline Hook< void( sdk::CBasePlayer*, sdk::CUserCmd*, void* ) > m_PlayerRunCommand;
+		static inline Hook< void( sdk::IPrediction*, int, int, int ) >         m_PreEntityPacketReceived;
 
 		// the partner's player while they follow, else null.
 		sdk::CBasePlayer* partner( ) const noexcept;
@@ -313,9 +306,6 @@ namespace p2sr {
 		// this client's role in words, for describe( ).
 		const char* role_text( ) const noexcept;
 
-		VmtHook          m_simulate;
-		VmtHook          m_command;
-		VmtHook          m_packet;
 		std::atomic_bool m_enabled{ };
 		bool             m_test{ };
 
@@ -323,8 +313,7 @@ namespace p2sr {
 		sdk::CGlobalVars*    m_globals{ };
 		sdk::IVEngineServer* m_engine_server{ };
 		sdk::IVEngineClient* m_engine_client{ };
-		ConVar*              m_paused_image{ };        // cl_showpausedimage
-		sdk::CClientState* ( *m_client_state )( ){ };  // the engine's GetBaseLocalClient
+		ConVar*              m_paused_image{ };  // cl_showpausedimage
 
 		coop_spawn_link_t m_link{ };
 

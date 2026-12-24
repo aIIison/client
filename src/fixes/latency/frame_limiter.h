@@ -1,21 +1,16 @@
 #pragma once
 
-#include "abi.h"
 #include "hook.h"
 #include "latency_pacer.h"
-#include "portal2_context.h"
 #include "precise_wait.h"
 #include "present_timing.h"
+#include "typed_hook.h"
 #include "vulkan_layer.h"
 
 #include <atomic>
 #include <cstdint>
 
 namespace p2sr {
-
-	namespace game {
-		struct fixes_signatures_t;
-	}
 
 	namespace sdk {
 		struct CEngine;
@@ -97,7 +92,7 @@ namespace p2sr {
 	public:
 		~FrameLimiter( );
 
-		bool install( const portal2_modules_t& modules );
+		bool install( );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -109,13 +104,12 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_frame_complete.installed( ) && m_host_call.installed( );
+			return m_frame_complete.installed( ) && m_HostFrame.installed( );
 		}
 
-		// the precise wait and the pacing need tier0's clock and the frame's start; false where they aren't known.
+		// the precise wait and the pacing need the fps_max check and tier0's clock; false where they weren't found.
 		bool wait_available( ) const noexcept {
-			const bool timed = m_float_time && m_start_time;
-			return installed( ) && m_ready_call.installed( ) && timed;
+			return installed( ) && m_FrameReady.installed( );
 		}
 
 		// Low latency: the pacing and the raised priorities.
@@ -173,12 +167,12 @@ namespace p2sr {
 		friend void FrameCompleteDispatch( void*, void* );
 
 		// the call to the host frame: takes the carry back out of its frame time.
-		static void P2SR_CDECL HostFrame( float accumulated );
+		static void HostFrame( float accumulated );
 
 		// CEngine::Frame's fps_max check: whether a frame may run in this call.
-		static bool P2SR_THISCALL_HOOK FrameReady( sdk::CEngine* engine P2SR_EDX, float accumulated, float* target );
+		static bool FrameReady( sdk::CEngine* engine, float accumulated, float* target );
 
-		void install_wait( const portal2_modules_t& modules, const game::fixes_signatures_t& game );
+		void install_wait( );
 
 		// the check's steps, in their order.
 		bool   frame_ready( sdk::CEngine* engine, float accumulated, float* target ) noexcept;
@@ -190,27 +184,21 @@ namespace p2sr {
 		void   wait_for( double seconds ) noexcept;
 		void   start_frame( double at, bool marked ) noexcept;
 
-		using host_frame_fn_t  = void( P2SR_CDECL* )( float );
-		using float_time_fn_t  = double( P2SR_CDECL* )( );
-		using frame_ready_fn_t = bool( P2SR_THISCALL* )( sdk::CEngine* engine, float accumulated, float* target );
-
 		static FrameLimiter* m_instance;
+
+		// the names are ours.
+		static inline Hook< Free< void( float accumulated ) > >                              m_HostFrame;
+		static inline Hook< bool( sdk::CEngine* engine, float accumulated, float* target ) > m_FrameReady;
 
 		// everything below is the engine thread's only, except the atomics and what present_timing( ) hands out.
 		CallSitePatch    m_frame_complete;
-		CallSitePatch    m_host_call;
-		host_frame_fn_t  m_host_frame{ };
 		std::atomic_bool m_enabled{ };
 
 		// what the last frame's tail left in the accumulator; read and cleared by the next host call.
 		float m_carried{ };
 
-		// the fps_max check, tier0's clock, and where CEngine keeps a call's time.
-		CallSitePatch    m_ready_call;
-		frame_ready_fn_t m_frame_ready{ };
-		float_time_fn_t  m_float_time{ };
-		std::ptrdiff_t   m_start_time{ };
-		std::ptrdiff_t   m_current_time{ };
+		// tier0's clock; null without the wait.
+		function_pointer_t< Free< double( ) > > m_float_time{ };
 
 		// the wait. m_last_start: when the last frame ran; m_returned_at: when the check last said "not yet" after a
 		// wait, 0 if it didn't.

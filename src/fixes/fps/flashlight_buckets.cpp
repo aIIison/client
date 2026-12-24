@@ -9,14 +9,8 @@ namespace p2sr {
 	FlashlightBuckets* FlashlightBuckets::m_instance{ };
 
 	namespace {
-		// Linux has the function only inside two others, at their ends, with the shadow manager in ebx. each copy of
-		// it, with its calls of RemoveAll for the elements and for the sort ids, and how far its end is from its start.
-		constexpr Signature first_copy{
-		    sdk::engine, nullptr,
-		    on_linux( "75 58 0F B7 93 9C 41 01 00 66 83 FA FF 74 4B 8B 83 90 41 01 00 0F B7 D2 83 EC 0C 8D 34 52 C1 E6 "
-		              "08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 [1: E8 ? ? ? ?] 89 3C 24 [2: "
-		              "E8 ? ? ? ?]" ) };
-		constexpr Signature second_copy{
+		// the other copy of the function on Linux, and how far each one's end is from its start.
+		constexpr Signature second_clear_copy{
 		    sdk::engine, nullptr,
 		    on_linux( "80 BB B8 41 01 00 00 75 55 0F B7 93 9C 41 01 00 66 83 FA FF 74 48 8D 76 00 0F B7 D2 83 EC 0C 8D "
 		              "34 52 C1 E6 08 01 F0 83 80 8C 02 00 00 01 8D B8 40 02 00 00 05 70 02 00 00 50 E8 ? ? ? ? 89 3C "
@@ -121,8 +115,8 @@ namespace p2sr {
 
 	bool FlashlightBuckets::install_patches( ) {
 		// the second is only looked for: the same two functions are called there.
-		const found_signature_t first  = first_copy.find( );
-		const found_signature_t second = second_copy.find( );
+		const found_signature_t first  = first_clear_copy.find( );
+		const found_signature_t second = second_clear_copy.find( );
 		if( !second || !take_remove_all( first ) )
 			return false;
 

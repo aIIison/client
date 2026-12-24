@@ -3,7 +3,6 @@
 #include "config.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "fixes_signatures.h"
 #include "latency/frame_limiter.h"
 #include "fps/frametime_uncap.h"
 #include "latency/no_focus_sleep.h"
@@ -432,7 +431,7 @@ namespace p2sr::tests {
 
 		// movss host_frametime_unbounded; the ceiling; fld 0.001 (at
 		// 0x1034a8e0) and the floor; fst host_frametime; fstp; call.
-		constexpr std::uint8_t frametime_clamp[]{
+		constexpr std::uint8_t windows_frametime_clamp[]{
 		    0xf3, 0x0f, 0x11, 0x05, 0x9c, 0xb5, 0x68, 0x10, 0xdb, 0xf1, 0x76, 0x04, 0xdd, 0xd8, 0xeb, 0x02, 0xdd, 0xd9,
 		    0xdd, 0x05, 0xe0, 0xa8, 0x34, 0x10, 0xd9, 0xc9, 0xdb, 0xf1, 0x76, 0x04, 0xdd, 0xd9, 0xeb, 0x02, 0xdd, 0xd8,
 		    0xd9, 0x15, 0x98, 0xb5, 0x68, 0x10, 0xd9, 0x1d, 0xa4, 0xb5, 0x68, 0x10, 0xe8, 0xea, 0x8f, 0xf0, 0xff };
@@ -466,7 +465,7 @@ namespace p2sr::tests {
 			fix.set_enabled( true );
 			fix.frame( false );
 
-			if( fix.install( portal2_modules_t{ } ) || fix.installed( ) || fix.uncapped( ) )
+			if( fix.install( ) || fix.installed( ) || fix.uncapped( ) )
 				return false;
 
 			return true;
@@ -486,45 +485,38 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the skip replaces movss's first two bytes with jmp short; it lands on movss host_frametime, past the floor.
-		// the checked operand is the comparison's double 0.001 (at 0x733e80).
-		bool linux_floor_skipped( const game::fixes_signatures_t& game, const std::size_t load ) {
-			std::vector< std::uint8_t > original, patched;
-
-			if( !signature_patch( game.frametime_floor, load, game.frametime_floor_skip, original, patched ) ||
-			    original != std::vector< std::uint8_t >{ 0xf3, 0x0f } || patched.size( ) != 2 || patched[ 0 ] != 0xeb )
+		// the skip replaces the first two bytes of the floor's load and lands on store, which writes the frame time
+		// past the floor. the double it is compared with is at floor.
+		template < std::size_t size, std::size_t store_size >
+		bool floor_skipped( const std::uint8_t ( &bytes )[ size ], std::uintptr_t floor,
+		                    const std::uint8_t ( &store )[ store_size ] ) {
+			const found_signature_t clamp = find_recorded( frametime_clamp, bytes );
+			const marked_code_t&    load  = clamp.mark( 1 );
+			if( !clamp || load.m_size != sizeof( frametime_floor_skip ) || frametime_floor_skip[ 0 ] != 0xeb ||
+			    clamp.mark( 2 ).lead( ) != Address{ floor } )
 				return false;
 
-			const std::size_t landing = load + 2 + patched[ 1 ];
-			return landing + 3 < sizeof( linux_frametime_clamp ) && linux_frametime_clamp[ landing ] == 0xf3 &&
-			       linux_frametime_clamp[ landing + 1 ] == 0x0f && linux_frametime_clamp[ landing + 2 ] == 0x11 &&
-			       linux_frametime_clamp[ landing + 3 ] == 0x05 &&
-			       Address( linux_frametime_clamp ).at< std::uint32_t >( landing + 4 ) == 0xbb3c14u &&
-			       Address( linux_frametime_clamp ).at< std::uint32_t >( game.xref_frametime_floor ) == 0x733e80u &&
-			       linux_frametime_clamp[ game.xref_frametime_floor - 1 ] == 0x0d &&
-			       linux_frametime_clamp[ game.xref_frametime_floor - 2 ] == 0x2f;
+			// a short jump counts from its own end.
+			const auto*       code    = load.m_start.as< const std::uint8_t* >( );
+			const std::size_t landing = static_cast< std::size_t >( code - bytes ) + load.m_size +
+			                            frametime_floor_skip[ 1 ];
+			return landing + store_size <= size && std::memcmp( bytes + landing, store, store_size ) == 0;
 		}
 
-		// the skip replaces fld's first two bytes with jmp short; it lands on fst host_frametime, past the floor.
-		bool windows_floor_skipped( const game::fixes_signatures_t& game, const std::size_t load ) {
-			std::vector< std::uint8_t > original, patched;
-
-			if( !matches_recorded( game.frametime_floor, frametime_clamp, sizeof( frametime_clamp ) ) ||
-			    !signature_patch( game.frametime_floor, load, game.frametime_floor_skip, original, patched ) ||
-			    original != std::vector< std::uint8_t >{ 0xdd, 0x05 } || patched.size( ) != 2 || patched[ 0 ] != 0xeb )
-				return false;
-
-			const std::size_t target = load + 2 + patched[ 1 ];
-			return target + 1 < sizeof( frametime_clamp ) && frametime_clamp[ target ] == 0xd9 &&
-			       frametime_clamp[ target + 1 ] == 0x15 &&
-			       Address( frametime_clamp ).at< std::uint32_t >( game.xref_frametime_floor ) == 0x1034a8e0u &&
-			       game.xref_frametime_floor == static_cast< std::ptrdiff_t >( load ) + 2;
+		// movss host_frametime, xmm0 (0xbb3c14), and the 0.001 at 0x733e80.
+		bool linux_floor_skipped( ) {
+			static constexpr std::uint8_t store[]{ 0xf3, 0x0f, 0x11, 0x05, 0x14, 0x3c, 0xbb, 0x00 };
+			return floor_skipped( linux_frametime_clamp, 0x733e80u, store );
 		}
 
-		// Host_AccumulateTime's clamp in both engines, the skip over its floor, when the floor is skipped, and the row.
+		// fst host_frametime, and the 0.001 at 0x1034a8e0.
+		bool windows_floor_skipped( ) {
+			static constexpr std::uint8_t store[]{ 0xd9, 0x15 };
+			return floor_skipped( windows_frametime_clamp, 0x1034a8e0u, store );
+		}
+
+		// Host_AccumulateTime's clamp, the skip over its floor, when the floor is skipped, and the row.
 		bool test_frametime_uncap( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
 			// skipped only when wanted and not in a run.
 			if( uncaps_frametime( false, false ) || !uncaps_frametime( true, false ) ||
 			    uncaps_frametime( true, true ) || uncaps_frametime( false, true ) )
@@ -534,13 +526,7 @@ namespace p2sr::tests {
 			if( !offset_patch_holds( ) || !frametime_stays_out( ) || !frametime_row_holds( ) )
 				return false;
 
-			// the running OS's clamp, and the skip over its floor.
-			const std::size_t load = game.frametime_floor_load;
-
-			if( matches_recorded( game.frametime_floor, linux_frametime_clamp, sizeof( linux_frametime_clamp ) ) )
-				return linux_floor_skipped( game, load );
-
-			return windows_floor_skipped( game, load );
+			return os::linux_build ? linux_floor_skipped( ) : windows_floor_skipped( );
 		}
 
 		constexpr test_t tests[]{

@@ -4,13 +4,6 @@ namespace p2sr {
 
 	OcclusionSkip* OcclusionSkip::m_instance{ };
 
-	namespace {
-		// the only call of ExtractOccludedRenderables, inside BuildRenderablesList.
-		constexpr Signature extract_call{
-		    sdk::client, "8B 55 FC 52 56 50 8B CF [1: E8 ? ? ? ?] 8B 8D ? ? ? ? 8B 95",
-		    on_linux( "8B BD ? ? ? ? 57 56 50 53 [1: E8 ? ? ? ?] 83 C4 0C FF B5 ? ? ? ? FF 75 ? 57 56 50" ) };
-	}
-
 	bool occlusion_pass_redundant( const sdk::worldbrushdata_t* world_brush ) noexcept {
 		// without a loaded world, defer to the stock pass.
 		return world_brush && world_brush->numoccluders <= 0;
@@ -25,7 +18,7 @@ namespace p2sr {
 			return false;
 
 		// does that call go to the function we know?
-		const marked_code_t call = extract_call.find( ).mark( 1 );
+		const marked_code_t call = extract_occluded_call.find( ).mark( 1 );
 		if( !sdk::CClientLeafSystem::ExtractOccludedRenderables.signature( ).fits( call.lead( ) ) )
 			return false;
 

@@ -1,12 +1,11 @@
 #include "coop_spawn.h"
 
 #include "console.h"
-#include "engine_signatures.h"
-#include "fixes_signatures.h"
 #include "interface_factory.h"
+#include "interfaces/engine.h"
 #include "loading/load_screen_delays.h"
+#include "server/portal_player.h"
 #include "text.h"
-#include "vmt.h"
 
 #include <cstdio>
 #include <cstring>
@@ -21,12 +20,20 @@ namespace p2sr {
 
 		// PhysicsSimulate replays the packets a context lost, but only when there are fewer than this.
 		constexpr std::int32_t replay_limit{ 24 };
+
+		// whether GetBaseLocalClient is there, and the engine's own code agrees on where the client state's fields are.
+		bool find_client_state( ) {
+			using state_t = sdk::CClientState;
+
+			const found_signature_t code = sdk::GetBaseLocalClient.signature( ).find( );
+			return sdk::engine( ).contains( code.m_address ) &&
+			       code.mark( 1 ).value< std::int32_t >( ) == state_t::command_ack_offset &&
+			       code.mark( 2 ).value< std::int32_t >( ) == state_t::last_command_ack_offset &&
+			       code.mark( 3 ).value< std::int32_t >( ) == state_t::server_tick_offset;
+		}
 	}
 
-	CoopSpawn*                              CoopSpawn::m_instance{ };
-	std::atomic< CoopSpawn::simulate_fn_t > CoopSpawn::m_original_simulate{ };
-	std::atomic< CoopSpawn::command_fn_t >  CoopSpawn::m_original_command{ };
-	std::atomic< CoopSpawn::packet_fn_t >   CoopSpawn::m_original_packet{ };
+	CoopSpawn* CoopSpawn::m_instance{ };
 
 	CoopSpawn::~CoopSpawn( ) {
 		remove( );
@@ -37,35 +44,15 @@ namespace p2sr {
 		if( m_instance || installed( ) )
 			return false;
 
-		if( !modules.m_server || !modules.m_engine || !modules.m_client )
+		if( !interfaces.engine_server( ) || !interfaces.engine_client( ) || !find_client_state( ) )
 			return false;
-
-		if( !interfaces.engine_server( ) || !interfaces.engine_client( ) )
-			return false;
-
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !game || !game->portal_player_constructor || !game->client_state_acks )
-			return false;
-
-		// the server's player class, and the engine's function that returns the client state.
-		const Address constructor = modules.m_server.find( game->portal_player_constructor );
-		const Address acks        = modules.m_engine.find( game->client_state_acks );
-		auto**        vtable = constructor ? constructor.operand< void** >( game->xref_portal_player_vtable ) : nullptr;
-		const Address client = acks.call_target( );
 
 		// the server's clock, the client's prediction and the pause image.
 		const sdk::InterfaceFactory server_factory{ modules.m_server };
 		const sdk::InterfaceFactory client_factory{ modules.m_client };
-		auto* player_info = server_factory ? server_factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
-		void* prediction  = client_factory ? client_factory.get( game::client_prediction_interface ) : nullptr;
-		m_paused_image    = commands.find_variable( paused_image_cvar );
-
-		// is everything there?
-		if( !vtable || !modules.m_server.contains( Address{ vtable } ) )
-			return false;
-
-		if( !client || !modules.m_engine.contains( client ) )
-			return false;
+		auto* const                 player_info = server_factory.get< sdk::IPlayerInfoManager >( );
+		auto* const                 prediction  = client_factory.get< sdk::IPrediction >( );
+		m_paused_image                          = commands.find_variable( paused_image_cvar );
 
 		if( !player_info || !prediction || !m_paused_image )
 			return false;
@@ -78,38 +65,16 @@ namespace p2sr {
 		// keep what the fix calls.
 		m_engine_server = interfaces.engine_server( );
 		m_engine_client = interfaces.engine_client( );
-		m_client_state  = client.as< sdk::CClientState* (*)( ) >( );
 
-		// the engine's own code has to agree on where the client state's fields are.
-		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-		const auto command_ack                  = acks.operand< std::int32_t >( game->xref_client_state_command_ack );
-		const auto last_command_ack = acks.operand< std::int32_t >( game->xref_client_state_last_command_ack );
-		const auto server_tick      = acks.operand< std::int32_t >( game->xref_client_state_server_tick );
-
-		if( command_ack != engine.client_state_command_ack ||
-		    last_command_ack != engine.client_state_last_command_ack ||
-		    server_tick != engine.client_state_server_tick ) {
-			remove( );
-			return false;
-		}
-
-		// the hooks find this object and the originals here, so these come first.
+		// the hooks find this object here, so it comes first. all three or none.
 		m_instance = this;
-		m_original_simulate.store( reinterpret_cast< simulate_fn_t >( vtable[ game->player_physics_simulate_slot ] ),
-		                           std::memory_order_release );
-		m_original_command.store( reinterpret_cast< command_fn_t >( vtable[ game->player_run_command_slot ] ),
-		                          std::memory_order_release );
-		m_original_packet.store(
-		    vfunc< packet_fn_t >( prediction, static_cast< std::ptrdiff_t >( game->prediction_packet_slot ) ),
-		    std::memory_order_release );
 
-		// all three hooks or none.
-		if( !m_command.install( vtable + game->player_run_command_slot,
-		                        reinterpret_cast< void* >( &PlayerRunCommand ) ) ||
-		    !m_packet.install( vmt_slot( prediction, game->prediction_packet_slot ),
-		                       reinterpret_cast< void* >( &PreEntityPacketReceived ) ) ||
-		    !m_simulate.install( vtable + game->player_physics_simulate_slot,
-		                         reinterpret_cast< void* >( &PhysicsSimulate ) ) ) {
+		if( !m_PlayerRunCommand.install< &PlayerRunCommand >( &sdk::CPortal_Player::table->PlayerRunCommand,
+		                                                      modules.m_server ) ||
+		    !m_PreEntityPacketReceived.install< &PreEntityPacketReceived >( &prediction->PreEntityPacketReceived,
+		                                                                    modules.m_client ) ||
+		    !m_PhysicsSimulate.install< &PhysicsSimulate >( &sdk::CPortal_Player::table->PhysicsSimulate,
+		                                                    modules.m_server ) ) {
 			remove( );
 			return false;
 		}
@@ -129,9 +94,9 @@ namespace p2sr {
 		}
 
 		// then the hooks come out.
-		m_simulate.remove( );
-		m_command.remove( );
-		m_packet.remove( );
+		m_PhysicsSimulate.remove( );
+		m_PlayerRunCommand.remove( );
+		m_PreEntityPacketReceived.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -140,7 +105,6 @@ namespace p2sr {
 		m_globals       = nullptr;
 		m_engine_server = nullptr;
 		m_engine_client = nullptr;
-		m_client_state  = nullptr;
 		m_paused_image  = nullptr;
 		m_follows       = false;
 		m_following     = false;
@@ -243,17 +207,15 @@ namespace p2sr {
 			++m_schedules;
 	}
 
-	void P2SR_THISCALL_HOOK CoopSpawn::PhysicsSimulate( sdk::CBasePlayer* player P2SR_EDX ) {
-		const simulate_fn_t original = m_original_simulate.load( std::memory_order_acquire );
-		CoopSpawn*          self     = m_instance;
-
+	void CoopSpawn::PhysicsSimulate( sdk::CBasePlayer* player ) {
+		CoopSpawn*             self = m_instance;
 		const spawn_simulate_t step = self ? self->simulate( player ) : spawn_simulate_t{ };
-		if( step.m_hold || !original )
+		if( step.m_hold )
 			return;
 
 		// all of them, as the game would.
 		if( !step.m_sim_ticks ) {
-			original( player );
+			m_PhysicsSimulate.original( player );
 			return;
 		}
 
@@ -262,21 +224,15 @@ namespace p2sr {
 		const std::int32_t saved     = sim_ticks;
 		sim_ticks                    = step.m_sim_ticks;
 
-		original( player );
+		m_PhysicsSimulate.original( player );
 		sim_ticks = saved;
 	}
 
-	void P2SR_THISCALL_HOOK CoopSpawn::PlayerRunCommand( sdk::CBasePlayer* player P2SR_EDX, sdk::CUserCmd* command,
-	                                                     void* move_helper ) {
-		const command_fn_t original = m_original_command.load( std::memory_order_acquire );
-		CoopSpawn*         self     = m_instance;
-
-		if( !original )
-			return;
-
+	void CoopSpawn::PlayerRunCommand( sdk::CBasePlayer* player, sdk::CUserCmd* command, void* move_helper ) {
 		// only the host paces.
+		CoopSpawn* self = m_instance;
 		if( !self || !self->m_enabled.load( std::memory_order_relaxed ) || self->m_role != coop_role_t::host ) {
-			original( player, command, move_helper );
+			m_PlayerRunCommand.original( player, command, move_helper );
 			return;
 		}
 
@@ -287,7 +243,7 @@ namespace p2sr {
 			return;
 
 		if( player != self->partner( ) ) {
-			original( player, command, move_helper );
+			m_PlayerRunCommand.original( player, command, move_helper );
 			return;
 		}
 
@@ -296,7 +252,7 @@ namespace p2sr {
 		if( !self->m_pacer.command( simulating, tick_base, player->m_bGamePaused( ) ) )
 			return;
 
-		original( player, command, move_helper );
+		m_PlayerRunCommand.original( player, command, move_helper );
 
 		// did it land the drop?
 		const bool grounded = ( player->m_fFlags( ) & sdk::entity_flag_on_ground ) != 0;
@@ -306,10 +262,10 @@ namespace p2sr {
 	}
 
 	void CoopSpawn::correct( int& acknowledged ) {
-		if( !m_following || !m_client_state )
+		if( !m_following )
 			return;
 
-		sdk::CClientState* state = m_client_state( );
+		sdk::CClientState* state = sdk::GetBaseLocalClient( );
 		if( !state )
 			return;
 
@@ -332,15 +288,12 @@ namespace p2sr {
 		++m_corrections;
 	}
 
-	void P2SR_THISCALL_HOOK CoopSpawn::PreEntityPacketReceived( void* prediction P2SR_EDX, int acknowledged,
-	                                                            int world_update, int ticks_elapsed ) {
-		const packet_fn_t original = m_original_packet.load( std::memory_order_acquire );
-
+	void CoopSpawn::PreEntityPacketReceived( sdk::IPrediction* prediction, int acknowledged, int world_update,
+	                                         int ticks_elapsed ) {
 		if( CoopSpawn* self = m_instance; self && self->m_enabled.load( std::memory_order_relaxed ) )
 			self->correct( acknowledged );
 
-		if( original )
-			original( prediction, acknowledged, world_update, ticks_elapsed );
+		m_PreEntityPacketReceived.original( prediction, acknowledged, world_update, ticks_elapsed );
 	}
 
 	// -- the session --

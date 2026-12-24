@@ -1,7 +1,6 @@
 #include "entity_serials.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
 
 #include <cstring>
 
@@ -45,17 +44,8 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool EntitySerials::install( const portal2_modules_t& modules, ConsoleCommandRegistry& commands ) {
+	bool EntitySerials::install( ConsoleCommandRegistry& commands ) {
 		if( m_instance || installed( ) )
-			return false;
-
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_server || !game || !game->entity_list_on_remove )
-			return false;
-
-		// OnRemoveEntity is in one vtable slot only, CGlobalEntityList's (docs/re/server_fixes.md).
-		void** slot = modules.m_server.unique_slot( modules.m_server.find( game->entity_list_on_remove ) );
-		if( !slot )
 			return false;
 
 		m_request_count = 0;
@@ -63,7 +53,8 @@ namespace p2sr {
 		m_customized    = 0;
 		m_instance      = this;
 
-		if( !m_on_remove.install( slot, reinterpret_cast< void* >( &OnRemoveEntity ) ) ) {
+		if( !m_OnRemoveEntity.install_in_table< &OnRemoveEntity >( &sdk::CGlobalEntityList::OnRemoveEntity,
+		                                                           sdk::server( ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}
@@ -82,7 +73,7 @@ namespace p2sr {
 	}
 
 	void EntitySerials::remove( ) {
-		m_on_remove.remove( );
+		m_OnRemoveEntity.remove( );
 		m_request_count = 0;
 
 		if( m_instance == this )
@@ -156,21 +147,17 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_THISCALL_HOOK EntitySerials::OnRemoveEntity( sdk::CBaseEntityList* list P2SR_EDX, void* entity,
-	                                                       CBaseHandle handle ) {
-		EntitySerials* self     = m_instance;
-		const auto     original = self ? self->m_on_remove.previous< on_remove_fn_t >( ) : nullptr;
-		if( !original )
-			return;
-
+	void EntitySerials::OnRemoveEntity( sdk::CGlobalEntityList* list, sdk::IHandleEntity* entity,
+	                                    sdk::CBaseHandle handle ) {
 		// the common case, with no request and prevent off, costs one load for each.
-		const auto slot   = static_cast< std::int32_t >( handle.m_Index & sdk::entity_handle_slot_mask );
-		const bool wanted = self->m_request_count || self->m_prevent.load( std::memory_order_relaxed );
+		EntitySerials* self   = m_instance;
+		const auto     slot   = static_cast< std::int32_t >( handle.m_Index & sdk::entity_handle_slot_mask );
+		const bool     wanted = self && ( self->m_request_count || self->m_prevent.load( std::memory_order_relaxed ) );
 
 		if( wanted && slot < sdk::entity_slot_count )
 			self->removing( *list, slot );
 
-		original( list, entity, handle );
+		m_OnRemoveEntity.original( list, entity, handle );
 	}
 
 	void EntitySerials::slot_serial_command( const sdk::CCommand& command ) {

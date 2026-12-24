@@ -92,9 +92,6 @@ namespace p2sr::game {
 			signatures.base_entity_think_slot              = 52;
 			signatures.weapon_set_view_model_slot          = 256;
 			signatures.net_channel_get_msg_handler_slot    = 51;
-			signatures.client_state_command_ack            = 0x49f0;
-			signatures.client_state_last_command_ack       = 0x49e8;
-			signatures.client_state_server_tick            = 0xb8;
 
 			// an online guest: docs/re/savestates_online.md, "Linux". the lists and the sub-channels sit four
 			// bytes earlier than on Windows.

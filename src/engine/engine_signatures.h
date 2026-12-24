@@ -190,12 +190,8 @@ namespace p2sr::game {
 		std::size_t base_entity_think_slot{ };
 		std::size_t weapon_set_view_model_slot{ };
 
-		// INetChannel::GetMsgHandler, after a destructor pair on GCC, and the engine's CClientState fields
-		// (docs/re/coop_spawn.md).
-		std::size_t    net_channel_get_msg_handler_slot{ };
-		std::ptrdiff_t client_state_command_ack{ };       // int command_ack
-		std::ptrdiff_t client_state_last_command_ack{ };  // int last_command_ack
-		std::ptrdiff_t client_state_server_tick{ };       // int m_nServerTick of its clock drift
+		// INetChannel::GetMsgHandler, after a destructor pair on GCC (docs/re/coop_spawn.md).
+		std::size_t net_channel_get_msg_handler_slot{ };
 
 		// an online guest during a savestate (docs/re/savestates_online.md): where the server keeps its
 		// connection, and the engine code that shows each of those offsets. every check must be found.

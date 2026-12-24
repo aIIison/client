@@ -216,8 +216,6 @@ namespace p2sr {
 
 	// the mixer, the frame clock and the workshop downloads.
 	void Fixes::install_engine_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// the voice lines' mix groups, silenced where the engine mixes sound.
 		MixerMute* const mute = m_host.m_mixer_mute;
 		if( mute )
@@ -230,12 +228,9 @@ namespace p2sr {
 		              "dialogue_mute: not ported to this OS yet; voice lines play as the game has them" ) );
 
 		// the shortest frame time, which counts above 1000 fps.
-		require(
-		    m_frametime_uncap.install( m_modules ),
-		    why( names.frametime_floor,
-		         "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 "
-		         "fps game time runs ahead of real time",
-		         "frametime_uncap: not ported to this OS yet; above 1000 fps game time runs ahead of real time" ) );
+		require( m_frametime_uncap.install( ),
+		         "frametime_uncap: Host_AccumulateTime's frame time floor wasn't found on this build; above 1000 fps "
+		         "game time runs ahead of real time" );
 
 		// workshop maps don't download. p2sr_status says which of its two ways it found.
 		require( m_ugc_download_guard.install( ),
@@ -244,8 +239,6 @@ namespace p2sr {
 	}
 
 	void Fixes::install_server_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// heavy entities, sent all the time.
 		require(
 		    m_heavy_entities.install( ),
@@ -263,21 +256,15 @@ namespace p2sr {
 		              "keep_steam_logon: not ported to this OS yet" ) );
 
 		// entity slots' serials, which two rows use.
-		const bool serials = m_entity_serials.install( m_modules, m_commands );
-		require( serials, why( names.entity_list_on_remove,
-		                       "prevent_ehm: the server's entity removal wasn't found on this build; entity "
-		                       "serials count as the game has them",
-		                       "prevent_ehm: not ported to this OS yet" ) );
-		require( serials,
-		         why( names.entity_list_on_remove, "custom_ehm: the server's entity removal wasn't found on this build",
-		              "custom_ehm: not ported to this OS yet" ) );
+		const bool serials = m_entity_serials.install( m_commands );
+		require( serials, "prevent_ehm: the server's entity removal wasn't found on this build; entity serials count "
+		                  "as the game has them" );
+		require( serials, "custom_ehm: the server's entity removal wasn't found on this build" );
 
 		// the coop partner's respawn and drop.
 		require( m_coop_spawn.install( m_modules, m_interfaces, m_commands ),
-		         why( names.portal_player_constructor,
-		              "coop_spawn_fix: the server's player, the engine's client state or the client's prediction "
-		              "wasn't found on this build; coop plays as stock",
-		              "coop_spawn_fix: not ported to this OS yet; coop plays as stock" ) );
+		         "coop_spawn_fix: the server's player, the engine's client state or the client's prediction wasn't "
+		         "found on this build; coop plays as stock" );
 	}
 
 	// the split-screen layout and the crosshair.
@@ -298,24 +285,15 @@ namespace p2sr {
 	}
 
 	void Fixes::install_frame_limiter( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// the limiter itself.
-		require( m_frame_limiter.install( m_modules ),
-		         why( names.frame_host_call, "frame_limiter: frame-limiter signature mismatch",
-		              "frame_limiter: not ported to this OS yet" ) );
+		require( m_frame_limiter.install( ), "frame_limiter: frame-limiter signature mismatch" );
 
-		// the precise wait and Low latency's pacing need two more signatures.
-		require(
-		    !m_frame_limiter.installed( ) || m_frame_limiter.wait_available( ),
-		    why( names.frame_ready_call,
+		// the precise wait and Low latency's pacing need the fps_max check and a clock.
+		require( !m_frame_limiter.installed( ) || m_frame_limiter.wait_available( ),
 		         "frame_limiter: the fps_max check or tier0's Plat_FloatTime wasn't found on this build; the engine's "
-		         "own wait holds the cap",
-		         "frame_limiter: the precise wait isn't ported to this OS yet; the engine's own wait holds the cap" ) );
+		         "own wait holds the cap" );
 		require( m_frame_limiter.wait_available( ),
-		         why( names.frame_ready_call,
-		              "low_latency: needs the frame limiter's wait, which isn't available on this build",
-		              "low_latency: not ported to this OS yet" ) );
+		         "low_latency: needs the frame limiter's wait, which isn't available on this build" );
 	}
 
 	// what the renderer does each frame.
