@@ -62,7 +62,7 @@ namespace p2sr::tests {
 			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
 			std::vector< board_row_t >           rows( board_window_rows, unbound( ) );
 
-			if( runs.size( ) != 5 || fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 5 )
+			if( runs.size( ) != 5 || fill_board_window( runs, 0, "", rows.data( ), rows.size( ) ) != 5 )
 				return false;
 
 			// the record: rank, both runners, time, date and demos.
@@ -94,7 +94,7 @@ namespace p2sr::tests {
 			const std::vector< speedrun::run_t > runs = board( "board_sp.json" );
 			std::vector< board_row_t >           rows( board_window_rows, unbound( ) );
 
-			if( fill_board_window( runs, 0, rows.data( ), rows.size( ) ) != 3 )
+			if( fill_board_window( runs, 0, "", rows.data( ), rows.size( ) ) != 3 )
 				return false;
 
 			// one runner, so the name is theirs.
@@ -138,6 +138,26 @@ namespace p2sr::tests {
 			return hundred && same( head, "No runs on this board yet" );
 		}
 
+		// the player's own runs are marked, in any case of letters; a name changed while the board is held moves
+		// the mark, and a guest's name or an empty one marks nothing.
+		bool test_own_runs( ) {
+			const std::vector< speedrun::run_t > runs = board( "board_coop_amc.json" );
+			std::vector< board_row_t >           rows( board_window_rows, unbound( ) );
+
+			fill_board_window( runs, 0, "rattlery", rows.data( ), rows.size( ) );
+			if( !rows[ 0 ].m_you || rows[ 1 ].m_you )
+				return false;
+
+			fill_board_window( runs, 0, "", rows.data( ), rows.size( ) );
+			if( rows[ 0 ].m_you )
+				return false;
+
+			speedrun::run_t guest{ };
+			guest.m_runners.push_back( { "someone", "", "", true } );
+
+			return !fullgame::player_ran( guest, "someone" );
+		}
+
 		// a window smaller than the board binds each run in its slot; a
 		// slot whose run stays isn't formatted again as the window slides,
 		// and a window past the end is kept within the board.
@@ -146,19 +166,19 @@ namespace p2sr::tests {
 			board_row_t                          two[ 2 ]{ unbound( ), unbound( ) };
 
 			// two slots from the top.
-			if( fill_board_window( runs, 0, two, 2 ) != 2 || two[ 0 ].m_run != 0 || !same( two[ 1 ].m_rank, "#2" ) )
+			if( fill_board_window( runs, 0, "", two, 2 ) != 2 || two[ 0 ].m_run != 0 || !same( two[ 1 ].m_rank, "#2" ) )
 				return false;
 
 			// slide by one: the slot whose run stays keeps its text.
 			copy_text( two[ 1 ].m_name, "kept" );
 
-			if( fill_board_window( runs, 1, two, 2 ) != 2 || two[ 0 ].m_run != 2 || two[ 1 ].m_run != 1 ||
+			if( fill_board_window( runs, 1, "", two, 2 ) != 2 || two[ 0 ].m_run != 2 || two[ 1 ].m_run != 1 ||
 			    !same( two[ 1 ].m_name, "kept" ) )
 				return false;
 
 			// past the end, and an empty board.
-			return fill_board_window( runs, 9, two, 2 ) == 2 && two[ 1 ].m_run == 3 && two[ 0 ].m_run == 4 &&
-			       fill_board_window( { }, 0, two, 2 ) == 0;
+			return fill_board_window( runs, 9, "", two, 2 ) == 2 && two[ 1 ].m_run == 3 && two[ 0 ].m_run == 4 &&
+			       fill_board_window( { }, 0, "", two, 2 ) == 0;
 		}
 
 		// runs at these places, as speedrun.com lists a board's top.
@@ -453,6 +473,7 @@ namespace p2sr::tests {
 		    { "fullgame board coop rows", test_coop_rows },
 		    { "fullgame board sp rows", test_sp_rows },
 		    { "fullgame board links and limits", test_links_and_limits },
+		    { "fullgame board own runs", test_own_runs },
 		    { "fullgame board window", test_board_window },
 		    { "fullgame board pages", test_board_pages },
 		    { "fullgame board watch paths", test_watch_paths },

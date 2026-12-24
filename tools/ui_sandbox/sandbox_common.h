@@ -23,6 +23,7 @@
 #include "sample_triggers.h"
 #include "sample_cm_finish.h"
 #include "sample_pause.h"
+#include "sample_player.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
 #include "jump_check.h"
@@ -281,6 +282,7 @@ namespace p2sr::sandbox {
 
 		// one per screen the options can ask for.
 		void start_hud( );
+		void start_player( );
 		void start_menu( );
 		void start_mods( );
 		void start_cm( );
@@ -399,6 +401,9 @@ namespace p2sr::sandbox {
 		// the menu sounds' settings: the sandbox logs each sound
 		// the UI plays instead of playing it.
 		settings::MenuSounds m_menu_sounds;
+
+		// who plays: the main menu's player card, and the profile box in the other screens' top bars.
+		SamplePlayer m_player;
 
 		// --menu: the main menu over a sample store; F1 opens the settings screen.
 		SampleMenu m_menu;

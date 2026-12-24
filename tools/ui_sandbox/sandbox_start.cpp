@@ -101,6 +101,11 @@ namespace p2sr::sandbox {
 
 	// the first of the options that names a screen wins.
 	void Sandbox::start_screen( ) {
+		// the screens with the profile box in their top bar.
+		if( m_options.m_cm || m_options.m_fullgame_menu || m_options.m_practice || m_options.m_demos ||
+		    m_options.m_pause || m_options.m_coop_lobby )
+			start_player( );
+
 		// one screen: the first the options ask for, else the document.
 		if( m_options.m_hud )
 			start_hud( );
@@ -172,11 +177,18 @@ namespace p2sr::sandbox {
 			std::printf( "the HUD layout editor couldn't start\n" );
 	}
 
+	void Sandbox::start_player( ) {
+		if( !m_player.start( m_options.m_player ) )
+			std::printf( "the player card couldn't start\n" );
+	}
+
 	void Sandbox::start_menu( ) {
 		add_sample_settings( m_config );
-		m_menu.set_player( m_options.m_player );
+		start_player( );
 
-		if( !m_settings.install( ) || !m_menu.start( m_options.m_badge, m_options.m_invite, m_options.m_import_offer ) )
+		const bool started = m_settings.install( ) && m_menu.start( m_options.m_badge, m_player.card( ),
+		                                                            m_options.m_invite, m_options.m_import_offer );
+		if( !started )
 			std::printf( "the main menu couldn't start\n" );
 	}
 

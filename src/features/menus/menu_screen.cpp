@@ -59,8 +59,6 @@ namespace p2sr::menu {
 		if( m_sources.m_config )
 			add_settings( *m_sources.m_config );
 
-		m_card.install( m_sources.m_card, m_sources.m_config );
-
 		// it opens and closes with the game's own menu.
 		if( Events* events = m_sources.m_events ) {
 			events->add_listener< map_loaded_event_t >( member_callback< &MenuScreen::map_loaded >, this );
@@ -110,8 +108,6 @@ namespace p2sr::menu {
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( m_backdrop.bind( ui, m_model ) );
 		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
-
-		bind.also( m_card.bind( ui, m_model ) );
 
 		// the import offer.
 		bind.value( "offer_shown", m_offer_shown );
@@ -169,7 +165,6 @@ namespace p2sr::menu {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
-		m_card.remove( );
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
@@ -200,7 +195,9 @@ namespace p2sr::menu {
 		else
 			m_view = { };
 
-		m_card.refresh( m_sources.m_unix_time( ) );
+		if( m_sources.m_player_card )
+			m_sources.m_player_card->refresh( m_sources.m_unix_time( ) );
+
 		publish( );
 	}
 
@@ -512,10 +509,6 @@ namespace p2sr::menu {
 
 		// the next picture, every ChamberBackdrop::slide_seconds.
 		if( m_open && m_backdrop.tick( event.m_frame_time ) )
-			publish( );
-
-		// the player's picture, and their runs from speedrun.com.
-		if( m_open && m_card.tick( event.m_frame_time ) )
 			publish( );
 	}
 }

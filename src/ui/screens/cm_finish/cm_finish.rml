@@ -258,29 +258,29 @@
 							<rank-label class="board-rank col-num" data-attr-rank="entry.rank"/>
 							<div class="portrait swap" data-class-hidden="entry.coop"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.is_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 							<span class="board-name col-name swap" data-class-hidden="entry.coop">{{ entry.name }}</span>
-							<div class="icon-slot swap" data-class-hidden="entry.coop || !board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch demo"><img src="../../theme/icons/demo.tga"/></icon-button></div>
+							<div class="icon-slot swap" data-class-hidden="entry.coop || !board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
 								<div class="board-player" data-class-atlas="entry.roles">
 									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.runner_avatar == ''" data-attr-src="entry.runner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 									<span class="board-name">{{ entry.runner }}</span>
 									<div class="icon-slots">
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
+										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 0)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 									</div>
 								</div>
 								<div class="board-player" data-class-pbody="entry.roles">
 									<div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.partner_avatar == ''" data-attr-src="entry.partner_avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.partner_friend"><img src="../../theme/icons/friend.tga"/></div></div>
 									<span class="board-name">{{ entry.partner }}</span>
 									<div class="icon-slots">
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch"><img src="../../theme/icons/demo.tga"/></icon-button></div>
-										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 1)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
+										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_demo" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="watch_board(entry.place, 1)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+										<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.partner_has_video" data-class-is-hover="column == 2 &amp;&amp; board_cursor == entry.place" data-event-click="video_board(entry.place, 1)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 									</div>
 								</div>
 							</div>
 							<span class="col-time lead">{{ entry.time }}</span>
 							<span class="col-count">{{ entry.gap }}</span>
-							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch demo"><img src="../../theme/icons/demo.tga"/></icon-button></div>
-							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
+							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 						</div>
 						</div>
 					</div>
@@ -325,7 +325,7 @@
 				<div class="button" data-class-primary="!picking || coop_guest" data-event-click="select(0)"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd" data-class-on-accent="!picking || coop_guest">R</span></div>
 				<div class="button swap" data-class-hidden="picking &amp;&amp; !coop_guest" data-class-disabled="!can_next" data-event-click="select(1)"><img src="../../theme/icons/chevron-right.tga"/>{{ next_label }}<span class="kbd">N</span></div>
 				<div class="button primary swap" data-class-hidden="!picking || coop_guest" data-event-click="play_selected()"><img src="../../theme/icons/play.tga"/>Play {{ picked }}<span class="kbd on-accent swap" data-class-hidden="column != 0">Enter</span></div>
-				<div class="button" data-class-disabled="!can_watch" data-event-click="select(3)"><img src="../../theme/icons/demo.tga"/>Watch demo<span class="kbd">W</span></div>
+				<div class="button" data-class-disabled="!can_watch" data-event-click="select(3)"><img src="../../theme/icons/play.tga"/>Watch demo<span class="kbd">W</span></div>
 			</div>
 			<div class="button menu" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Main menu<span class="kbd">M</span></div>
 		</div>

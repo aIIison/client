@@ -1,0 +1,211 @@
+/* The player card (player_card.rml), beside Continue on the main menu and
+   under the profile box (profile_box.rml) in the other screens' top bars. */
+
+.player-card {
+	box-sizing: border-box;
+	gap: 12dp;
+	padding: 24dp;
+}
+
+.player-card > * {
+	flex-shrink: 0;
+}
+
+.player-head {
+	gap: 14dp;
+	align-items: center;
+}
+
+.player-avatar {
+	width: 48dp;
+	height: 48dp;
+	flex-shrink: 0;
+	border-radius: 6dp;
+	background-color: #FFFFFF0D;
+}
+
+.player-avatar img {
+	width: 48dp;
+	height: 48dp;
+	border-radius: 6dp;
+}
+
+.player-title {
+	font-size: 20dp;
+	font-weight: 600;
+}
+
+/* the player's best number leads, as the PB does beside it. */
+.standing {
+	gap: 6dp;
+	tab-index: none;
+}
+
+.standing:hover {
+	background-color: #FFFFFF0D;
+}
+
+.standing-lead {
+	align-items: flex-end;
+	margin-top: 4dp;
+}
+
+.standing-lead .stat {
+	flex: 0 0 auto;
+}
+
+.overall-points {
+	gap: 4dp;
+	text-align: right;
+}
+
+.overall-points .stat-value {
+	font-size: 24dp;
+	line-height: 40dp;
+}
+
+.player-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 26dp;
+	white-space: nowrap;
+	font-size: 15dp;
+	color: #ECEDEF;
+}
+
+.player-row .row-name {
+	flex: 1 1 0dp;
+}
+
+.player-row .row-value {
+	flex: 0 0 104dp;
+	text-align: right;
+	font-family: "JetBrains Mono";
+	font-size: 14dp;
+	font-weight: 500;
+	color: #C9CDD3;
+}
+
+.player-row .row-rank {
+	flex: 0 0 56dp;
+	text-align: right;
+	font-family: "JetBrains Mono";
+	font-weight: 600;
+}
+
+/* a run's row opens its board. */
+.player-row.link {
+	margin: 0dp -12dp;
+	padding: 0dp 12dp;
+	border-radius: 6dp;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.player-row.link:hover {
+	background-color: #FFFFFF0D;
+}
+
+.player-counts {
+	gap: 16dp;
+	white-space: nowrap;
+}
+
+.player-counts .stat-line {
+	gap: 8dp;
+	justify-content: flex-start;
+}
+
+/* the colour of first place, as <rank-label> has it. */
+.player-counts .first-places {
+	color: #D980FF;
+}
+
+.player-card .button {
+	align-self: flex-start;
+}
+
+/* ---------------------------------------------------------------------
+   Profile box: who plays, in the box of the top bar's other controls.
+   <div class="profile-box" data-model="player"><template src="p2sr-profile-box"/></div>
+   --------------------------------------------------------------------- */
+.profile-box {
+	position: relative;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 10dp;
+	box-sizing: border-box;
+	height: 36dp;
+	padding: 0dp 12dp 0dp 4dp;
+	border: 1dp #FFFFFF14;
+	border-radius: 6dp;
+	background-color: #15171BEB;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.profile-box:hover {
+	background-color: #1D2026F2;
+}
+
+.profile-box > .player-avatar,
+.profile-box > .player-avatar img {
+	width: 26dp;
+	height: 26dp;
+	border-radius: 4dp;
+}
+
+.profile-text {
+	display: flex;
+	flex-direction: column;
+	white-space: nowrap;
+}
+
+.profile-name {
+	line-height: 16dp;
+	font-size: 13dp;
+	font-weight: 600;
+	color: #ECEDEF;
+}
+
+.profile-role {
+	line-height: 13dp;
+	font-size: 11dp;
+}
+
+/* only looked at: what is under it still takes the mouse. */
+.profile-card {
+	position: absolute;
+	z-index: 50;
+	top: 100%;
+	right: 0dp;
+	display: none;
+	flex-direction: column;
+	width: 400dp;
+	margin-top: 8dp;
+	border: 1dp #FFFFFF1F;
+	border-radius: 8dp;
+	background-color: #15171B;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity display 0.12s quadratic-out;
+}
+
+.profile-box:hover .profile-card {
+	display: flex;
+	opacity: 1;
+}
+
+/* it fades as one: a part with a fade of its own would trail behind. */
+.profile-card .late,
+.profile-card .swap,
+.profile-card .reveal,
+.profile-card .appear {
+	animation: none;
+	transition: none;
+}
+
+.profile-card .button {
+	display: none;
+}

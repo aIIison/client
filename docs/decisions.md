@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · A profile box in the top bar, and small changes to the lists
+**Decision:** every screen with a top bar except the main menu shows a box with the player's picture, name and role; the
+player card opens under it on hover. The main menu stays as it was. On all boards the triangle watches a run in the
+game (tooltip "Watch in-game") and the screen icon opens its video. The speedrun.com board has no button to the run's
+page, and marks the player's own runs like the challenge mode board does. Sorting the demos keeps the list's place:
+the selection stays on its row.
+**Means:** the card has its own data model (`src/features/menus/player_card.h`), shared through
+`src/ui/theme/profile_box.rml`. The selection no longer follows a demo through a sort. Wiki: The menus, Challenge
+mode, Fullgame, Settings.
+
 ### 2026-12-24 · maintainer · The player card keeps Legends and shows #1 as a number
 **Decision:** on the main menu's player card a first place by points (overall, single player, coop) is the number, not
 the trophy, which stays for first places on a board of runs. A player who once reached the Legends role keeps it there

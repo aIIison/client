@@ -151,7 +151,6 @@ namespace p2sr::speedrun {
 				return false;
 
 			// what the board shows of it.
-			run.m_weblink = json::text( value, "weblink" );
 			run.m_date    = json::text( value, "date" );
 			run.m_comment = json::text( value, "comment" );
 

@@ -228,17 +228,18 @@ namespace p2sr::tests {
 			std::atomic_int requests{ };
 
 			menu::player_card_sources_t sources{ };
+			sources.m_config    = &config;
 			sources.m_context   = &requests;
 			sources.m_user_data = folder.path( );
 			sources.m_transport = &known_player;
 
 			menu::PlayerCard card;
-			card.install( sources, &config );
+			card.install( sources );
 			card.refresh( 1000 );
 			const bool invited = std::strstr( card.runs_note( ), "Add your speedrun.com name" ) && !card.tick( 5.0f );
 
 			// half typed, then whole.
-			const setting_id_t name = config.find( menu::PlayerCard::name_setting );
+			const setting_id_t name = config.find( speedrun::name_setting );
 			config.set_text( name, "Run" );
 			card.tick( 0.0f );
 			const bool half = card.tick( 0.6f );

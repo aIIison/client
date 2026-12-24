@@ -76,8 +76,11 @@ namespace p2sr {
 		bool open_chamber( const char* map );
 		bool open_setting( const char* label );
 
+		// the player card, on every screen's model "player" (features/menus/player_card.h).
+		void                        install_player_card( );
 		menu::player_card_sources_t player_card_sources( ) const;
 		std::uint64_t               player_steam_id( ) const;
+		bool                        open_browser( );
 		bool                        open_fullgame_board( const char* category );
 		bool                        continue_chamber( const char* map );
 		bool                        world_record( const char* map, std::int32_t& ticks );
@@ -196,6 +199,7 @@ namespace p2sr {
 		Client* m_client{ };
 
 		menu::MenuScreen         m_menu;
+		menu::PlayerCard         m_player_card;    // beside Continue, and in the other screens' top bars
 		cm::CmScreen             m_cm;             // the challenge mode browser the menu opens
 		cm::CmFinishScreen       m_cm_finish;      // the run-finished panel
 		fullgame::FullgameScreen m_fullgame_menu;  // the Fullgame screen the menu opens

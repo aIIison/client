@@ -27,23 +27,6 @@ namespace p2sr::sandbox {
 
 			return out;
 		}
-
-		// speedrun.com's answer: a run in five categories, two of them in Coop AMC with different partners.
-		constexpr const char* sample_bests =
-		    R"({"data":[{"place":5,"run":{"category":"jzd33ndn","times":{"primary_t":3353.717},"values":{"9l7x7xzn":"z196dyy1"}}},)"
-		    R"({"place":1,"run":{"category":"jzd33ndn","times":{"primary_t":2186.2},"values":{"9l7x7xzn":"p12r4mdl"}}},)"
-		    R"({"place":14,"run":{"category":"l9kv40kg","times":{"primary_t":1585.433},"values":{"38dj54e8":"mln3x8nq"}}},)"
-		    R"({"place":25,"run":{"category":"l9kv40kg","times":{"primary_t":1634.733},"values":{"38dj54e8":"mln3x8nq"}}},)"
-		    R"({"place":4,"run":{"category":"l9kv40kg","times":{"primary_t":1207.36},"values":{"38dj54e8":"81074vpl"}}},)"
-		    R"({"place":5,"run":{"category":"prkl4wdn","times":{"primary_t":2097.117},"values":{}}}]})";
-
-		constexpr leaderboard::standing_t sample_standing{
-		    "RunnerName", { 15828.0f, 19 }, { 7597.5f, 29 }, { 8230.6f, 13 }, 16, 47, 108 };
-
-		avatar_status_t player_avatar( void*, std::uint64_t id, avatar_t& out ) {
-			draw_avatar( id, out );
-			return avatar_status_t::ready;
-		}
 	}
 
 	// a chamber played until a new PB of pb ticks: resets part of the way
@@ -89,12 +72,13 @@ namespace p2sr::sandbox {
 		}
 	}
 
-	bool SampleMenu::start( const std::string& badge, bool invite, int import_offer ) {
+	bool SampleMenu::start( const std::string& badge, menu::PlayerCard& player_card, bool invite, int import_offer ) {
 		if( !open_store( ) )
 			return false;
 
 		fill_store( );
-		m_badge = badge;
+		m_badge       = badge;
+		m_player_card = &player_card;
 
 		if( invite )
 			sample_invite( m_invite );
@@ -176,58 +160,10 @@ namespace p2sr::sandbox {
 		sources.m_actions.m_open_chamber = member_callback< &SampleMenu::open_chamber >;
 		sources.m_actions.m_open_setting = member_callback< &SampleMenu::open_setting >;
 		sources.m_invite_card            = &m_invite;
-		sources.m_card                   = player_card( );
+		sources.m_player_card            = m_player_card;
 
 		// then install it.
 		return m_menu.install( sources );
-	}
-
-	menu::player_card_sources_t SampleMenu::player_card( ) {
-		menu::player_card_sources_t sources{ };
-		sources.m_context          = this;
-		sources.m_user_data        = m_folder.c_str( );
-		sources.m_standing         = member_callback< &SampleMenu::standing >;
-		sources.m_standing_pending = member_callback< &SampleMenu::standing_pending >;
-		sources.m_steam_id         = []( void* ) { return std::uint64_t{ 76561190000000007 }; };
-		sources.m_avatar           = &player_avatar;
-		sources.m_open_category    = member_callback< &SampleMenu::open_category >;
-		sources.m_open_setting     = member_callback< &SampleMenu::open_setting >;
-		sources.m_transport        = member_callback< &SampleMenu::personal_bests >;
-
-		// the name they gave in Settings.
-		if( m_player != "noname" )
-			m_config.set_text( m_config.find( menu::PlayerCard::name_setting ), "RunnerName" );
-
-		return sources;
-	}
-
-	const leaderboard::standing_t* SampleMenu::standing( ) {
-		return m_player == "offline" || m_player == "loading" ? nullptr : &sample_standing;
-	}
-
-	bool SampleMenu::standing_pending( ) const {
-		return m_player == "loading";
-	}
-
-	os::http_response_t SampleMenu::personal_bests( const os::http_request_t& request ) {
-		os::http_response_t response;
-
-		if( m_player == "offline" ) {
-			response.m_status = os::http_status_t::network_error;
-			return response;
-		}
-
-		if( m_player == "unknown" ) {
-			response.m_status = os::http_status_t::http_error;
-			response.m_code   = 404;
-			return response;
-		}
-
-		request.m_sink( request.m_sink_context, sample_bests, std::strlen( sample_bests ) );
-		response.m_status = os::http_status_t::ok;
-		response.m_code   = 200;
-
-		return response;
 	}
 
 	// the client's status items: each is a Settings row's label.
@@ -277,10 +213,6 @@ namespace p2sr::sandbox {
 
 	bool SampleMenu::open_setting( const char* label ) {
 		return say( "Settings would open at %s", label );
-	}
-
-	bool SampleMenu::open_category( const char* category ) {
-		return say( "The Fullgame screen would open the board of %s", category );
 	}
 
 	bool SampleMenu::open( const char* screen ) {

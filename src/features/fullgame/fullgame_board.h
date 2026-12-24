@@ -34,6 +34,7 @@ namespace p2sr::fullgame {
 		char m_name[ 100 ];         // "i spider", "a & b" for coop
 		char m_runners[ 2 ][ 48 ];  // coop: the two apart
 		bool m_coop;                // two runners
+		bool m_you;                 // the player is one of them
 
 		char m_time[ 24 ];  // the shared format: "1:02:03.45"
 		char m_date[ 16 ];  // "2024-05-01"; empty without one
@@ -50,11 +51,14 @@ namespace p2sr::fullgame {
 	// one run as a row; index is its place in the board's runs.
 	board_row_t board_row( const speedrun::run_t& run, std::int32_t index );
 
-	// the rows of a window of capacity runs from first on, each in its row_window_slot. a slot that holds its
-	// run already isn't formatted again; a new board starts with every slot's m_run at -1. returns the rows
-	// bound.
-	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows,
-	                               std::size_t capacity );
+	// did the player with this speedrun.com name run it? a guest's name is nobody's, and no name is no player.
+	bool player_ran( const speedrun::run_t& run, const char* player ) noexcept;
+
+	// the rows of a window of capacity runs from first on, each in its row_window_slot, with player's own marked. a
+	// slot that holds its run already isn't formatted again; a new board starts with every slot's m_run at -1.
+	// returns the rows bound.
+	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, const char* player,
+	                               board_row_t* rows, std::size_t capacity );
 
 	// the line above the rows: "100 runs from speedrun.com", "No runs on this board yet".
 	void format_board_head( std::size_t count, char* buffer, std::size_t size ) noexcept;

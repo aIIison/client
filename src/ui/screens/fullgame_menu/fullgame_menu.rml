@@ -2,6 +2,9 @@
 <head>
 	<title>Full game</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/player_card.rml"/>
+	<link type="text/template" href="../../theme/profile_box.rml"/>
+	<link type="text/rcss" href="../../theme/player_card.rcss"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../attempt_stats/attempt_stats.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
@@ -29,9 +32,9 @@
 		the challenge mode board's rows (theme/board.rcss), through a row
 		window (ui/elements/row_window.h, board_window): board_rows are the runs from
 		the window's first on (place, runners, time, date; entry.run is the
-		run's row), each with Watch while its demos can be downloaded
-		(row.demos 2), else why not (row.demos_note), its video and its
-		speedrun.com page; a coop category adds the recorded partner's two
+		run's row, entry.you marks the player's own), each with Watch while its demos can be downloaded
+		(row.demos 2), else why not (row.demos_note), and its video;
+		a coop category adds the recorded partner's two
 		actions when the client offers them. As the list nears its end the
 		next page loads: board_more shows a quiet row at
 		board_more_row under the runs, with Retry while board_more_failed.
@@ -154,7 +157,10 @@
 				<span class="screen-subtitle">Timed full game, chapter and course runs</span>
 			</div>
 		</div>
-		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+		<div class="screen-actions">
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="profile-box" data-model="player"><template src="p2sr-profile-box"/></div>
+		</div>
 	</div>
 
 	<div class="row grow main screen-body">
@@ -215,7 +221,7 @@
 					<div class="board-list" data-for="win : board_window">
 						<row-window data-attr-rows="win.total" data-attr-first="win.first" data-attr-capacity="win.capacity" data-attr-index="win.jump" data-attr-serial="win.serial" data-event-windowchange="scroll_board(ev.first)" pitch="34"/>
 						<div class="board-rows">
-						<div data-for="entry : board_rows" class="board-row" p2sr-layout-boundary="1" data-style-top="(entry.run * 34) + 'dp'" data-class-coop="entry.coop">
+						<div data-for="entry : board_rows" class="board-row" p2sr-layout-boundary="1" data-style-top="(entry.run * 34) + 'dp'" data-class-coop="entry.coop" data-class-you="entry.you">
 							<rank-label class="mono board-rank" data-attr-rank="entry.rank"/>
 							<div class="board-player solo swap" data-class-hidden="entry.coop"><span class="board-name">{{ entry.name }}</span></div>
 							<div class="board-players swap" data-class-hidden="!entry.coop">
@@ -226,10 +232,9 @@
 							<span class="board-date">{{ entry.date }}</span>
 							<span class="mono list-time">{{ entry.time }}</span>
 							<div class="board-buttons icon-slots">
-								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="watch_run(entry.run)" tip="Watch the run's demos"><img src="../../theme/icons/demo.tga"/></icon-button></div>
-								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_video" data-event-click="watch_video(entry.run)" tip="Video"><img src="../../theme/icons/play.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="watch_run(entry.run)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_video" data-event-click="watch_video(entry.run)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 								<div class="icon-slot swap" data-class-hidden="!can_practise_run"><icon-button class="button small icon-button ghost reveal" data-class-hidden="entry.demos != 2" data-event-click="practise_run(entry.run)" tip="Practise with this run"><img src="../../theme/icons/target.tga"/></icon-button></div>
-								<div class="icon-slot"><icon-button class="button small icon-button ghost reveal" data-event-click="open_run(entry.run)" tip="The run on speedrun.com"><img src="../../theme/icons/export.tga"/></icon-button></div>
 							</div>
 						</div>
 						<div class="board-more reveal" p2sr-layout-boundary="1" data-class-hidden="!board_more" data-style-top="(board_more_row * 34) + 'dp'">

@@ -507,7 +507,12 @@ namespace p2sr::demos {
 			m_descending = sorts_descending( column );
 		}
 
+		// the list keeps its place: the selection stays on its row and takes the demo now in it.
+		const std::size_t row = selected_row( );
 		build( );
+
+		if( row < m_row_count )
+			select( m_rows[ row ].m_index );
 	}
 
 	void DemosScreen::sort_column( std::int32_t column ) {

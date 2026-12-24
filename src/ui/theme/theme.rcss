@@ -151,8 +151,10 @@ input {
    scrollbar element whenever content overflows; unstyled, it has no width
    and swallows the whole box, so every document needs these rules. It lies
    over the right end of its box and takes no width, so nothing moves when
-   it comes or goes: what scrolls leaves 10dp there (padding-right). */
+   it comes or goes: what scrolls leaves 10dp there (padding-right). Over
+   placed content too (a board's rows), which would take the mouse from it. */
 scrollbarvertical {
+	z-index: 1;
 	width: 10dp;
 	margin-left: -10dp;
 	scrollbar-margin: 0dp;

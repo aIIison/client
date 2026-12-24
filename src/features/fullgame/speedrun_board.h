@@ -16,6 +16,9 @@ namespace p2sr::speedrun {
 	// board asked again this much deeper.
 	inline constexpr std::int32_t board_top{ 100 };
 
+	// the setting with the player's name on speedrun.com; empty until they fill it in.
+	inline constexpr const char* name_setting{ "speedrun_name" };
+
 	// one runner: a speedrun.com user, or a guest known only by name.
 	struct runner_t {
 		std::string m_name;
@@ -27,7 +30,6 @@ namespace p2sr::speedrun {
 	// one run: a coop run is one run with both runners.
 	struct run_t {
 		std::string                m_id;
-		std::string                m_weblink;
 		std::string                m_date;  // YYYY-MM-DD; empty when the run has none
 		std::string                m_comment;
 		std::int32_t               m_place{ };    // on its board; 0 when read on its own
