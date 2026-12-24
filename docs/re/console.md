@@ -407,8 +407,8 @@ moving.
   `max_alias_depth` (8) aliases deep. `SettingsPart::stamp_key` counts a bind's commands through it.
 - **Declared in:** `src/source_sdk/engine/cmd.h` (`cmd_alias`).
 - **Signature (Windows):**
-  `3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35 ? ? ? ?`,
-  one match (`0x10158607`); the list's address is at 14, the operand of `mov esi, [0x10674524]`.
+  `75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35 ? ? ? ?`,
+  one match (`0x10158604`); the list's address is at 17, the operand of `mov esi, [0x10674524]`.
 - **Signature (Linux, #1365):**
   `83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 8B 1D ? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24 50 68`,
   one match (`0x3da020`), the listing branch of the callback (`0x3d9eb0`): `push "Current alias

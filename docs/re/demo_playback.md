@@ -729,8 +729,8 @@ of `CDemoPlayer::ReadPacket`.
   - `CDemoPlayer::StopPlayback` (`0x100804a0`, vtable slot 16): prints `Demo playback
     finished`, closes the file and runs `quit` under `demo_quitafterplayback`; reached from
     every stop, so it can't tell them apart.
-- **Signature (Windows):** `CDemoPlayer::end_call` = `8D 4D A0 E8 ? ? ? ? E8 ? ? ? ?`,
-  one match (`0x1008117b`); at 8 is the `E8` of the client-state getter
+- **Signature (Windows):** `CDemoPlayer::end_call` = `00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8 ? ? ? ?`,
+  one match (`0x10081175`); at 14 is the `E8` of the client-state getter
   (`0x10081183`). The patched call counts the end and calls the getter.
 - **Signature (Linux):** `CDemoPlayer::end_call` = `68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ?
   8B 10`, one match (`0x39c071`) in `engine.so` (SHA-256 `1825b391…`); at 19 is the

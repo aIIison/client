@@ -79,8 +79,8 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Function:** `CPortal_Player::CPortal_Player()` at `0x10367ab0`. It stores the vtable
   `0x10670b2c` (RTTI `.?AVCPortal_Player@@`, as in [input_hud.md](input_hud.md)) at `+0x1a`.
 - **Used by:** `coop_spawn.cpp` install: the vtable whose slots are hooked.
-- **Signature (Windows):** `51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ?`,
-  the vtable's address at `0x17`.
+- **Signature (Windows):** `EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ?`,
+  the vtable's address at `0x18`.
 - **Signature (Linux):** `8B 45 08 83 EC 0C C7 00 ? ? ? ? 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? ? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94`,
   the vtable's address at 8. The constructor is `0x9a7e90`. GCC inlines the base
   constructors, so the vtable `0xde3b10` (`_ZTV14CPortal_Player + 8`) is stored at `0x9a7fc0`, in

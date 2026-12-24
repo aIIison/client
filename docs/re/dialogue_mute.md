@@ -120,7 +120,8 @@ cdecl, no arguments.
 
 ### The mix group lookup
 
-- Windows `0x10033be0` (S_GetMixGroupIndex): `08 56 E8 ? ? ? ? 83 C4 04 83`, the call at `+0x02` to 0x10032a00.
+- Windows `0x10033be0` (S_GetMixGroupIndex): `75 08 56 E8 ? ? ? ? 83 C4 04 83`, the call at `+0x03`
+  to 0x10032a00.
 - Linux `0x301ba0`: `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 83 F8 7F 77 ? 83 C4 08 5B C3`, the
   call at `+0x09` to 0x301b30.
 - Found from its only string, "Error: MixGroup %s cannot be resolved!". The callee (cdecl, the name)

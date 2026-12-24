@@ -120,19 +120,19 @@ by the address, then each was checked in REA.
 - **Function:** shader device init (`FUN_10023260`, `0x10023260`, RVA `0x23260`), right after
   the device is created.
 - **Used by:** `src/engine/portal2_context.cpp: find_dxvk_device`, seeded from p2boost in PR #30.
-- **Signature (Windows):** `8B CE 89 1D ? ? ? ? E8`,
-  the global's address at 4. At `0x10023348` it reads:
+- **Signature (Windows):** `1D ? ? ? ? E8 ? ? ? ? 8B 55 08`,
+  the global's address at 1. It matches at `0x10023358`; from `0x10023348` the code reads:
   ```
   53                push ebx              ; the new device
   8B CE             mov  ecx, esi
   E8 A0 FD FF FF    call 0x100230f0       ; takes the device (post-create setup)
   68 E1 0D 74 5E    push 0x5e740de1       ; a marker passed to FUN_10021190
   8B CE             mov  ecx, esi
-  89 1D D8 A5 0D 10 mov  [0x100da5d8], ebx ; <- offset 15; the operand at 17 is the global's address
+  89 1D D8 A5 0D 10 mov  [0x100da5d8], ebx ; the match starts at its `1D`
   E8 2E DE FF FF    call FUN_10021190
   8B 55 08          mov  edx, [ebp+8]
   ```
-  Offset 17 holds `0x100da5d8` (relocated at load). `find_dxvk_device` reads that pointer, then
+  The operand is `0x100da5d8` (relocated at load). `find_dxvk_device` reads that pointer, then
   reads the device from it: two dereferences, as its comment says.
 - **Signature (Linux):** see [`d3d_device` on Linux](#d3d_device-on-linux).
 - **Matches:** exactly 1 in the analysed `shaderapivk.dll` (whole file, every section). Counted

@@ -389,8 +389,8 @@ all three as they are (`engine/bridge/held_input.cpp`), or none of them:
   loop `0x100022f0` that `ResetInputState` calls (1 match in inputsystem.dll). It reads the
   input state index (`+0x99a`), the poll tick (`+0x3664`), the state size (`0x1660`) and the bits
   (`+0x99c`) at exactly the offsets kept, so a build that moves them doesn't match. `first_key_flags` =
-  `8A 04 F5 ? ? ? ? 8A D0` in `Key_Event` (`0x101a8530`, at `0x101a85cc`,
-  1 match in engine.dll); the flags byte of key 0 is the operand at +3. The table has 674 entries:
+  `04 F5 ? ? ? ? 8A D0 C0 EA` in `Key_Event` (`0x101a8530`, at `0x101a85cd`,
+  1 match in engine.dll); the flags byte of key 0 is the operand at +2. The table has 674 entries:
   `0x101a7dc0` counts the bound keys from `0x1068ece8` to `0x10690200`. The kbutton_t needs no
   signature: `find_button_call` reads the first `push imm32` followed by a `call` in each
   command's callback (the command found through `ICvar`); `+forward` and `-forward` give `KeyDown`
