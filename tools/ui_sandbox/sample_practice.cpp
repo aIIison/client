@@ -91,7 +91,7 @@ namespace p2sr::sandbox {
 		}
 
 		// as instant restarts add it.
-		m_config.add( { instant_restart::lead_setting, "client", "Practice", "Time before the start", "",
+		m_config.add( { instant_restart::lead_setting, "client", "Practice", "Wait after a restart", "",
 		                setting_type_t::decimal, 3.0, 0.0, 15.0, nullptr } );
 
 		return m_screen.install( sources );

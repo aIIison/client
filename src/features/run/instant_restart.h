@@ -105,6 +105,7 @@ namespace p2sr::instant_restart {
 		void on_level_end( const level_end_event_t& event );
 		void on_frame( const frame_event_t& event );
 		void on_input( const entity_input_event_t& event );
+		void on_run_start( const cm_timer_start_event_t& event );
 		void on_spawn( const player_spawn_event_t& event );
 
 		bool         works( ) const;

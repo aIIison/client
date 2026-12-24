@@ -129,8 +129,9 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 
 ### As built
 
-- **Time before the start** is a number, 1 to 15 s, 3 by default. More than the level has gives its whole start, so
-  there is no choice of its own for that.
+- **Wait after a restart** is a number, 0 to 15 s, 3 by default. More than the level has gives its whole start, so
+  there is no choice of its own for that. Coop has none: the start is kept where the timer starts for the second time,
+  as the run begins, 1.2 s before the drop.
 - **The moment to go** comes from the entity inputs in `docs/re/savestates.md`, "When the player can go"
   (`src/features/run/start_moment.cpp`), and from the player walking off. Before it was seen once, restarts are real.
   A teleport or noclip while a start is watched tells nothing. The moment and the landing both count from the server
@@ -139,7 +140,7 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   loading, and `restart`, `level_start`, `player_spawn` and `cm_timer_start` come once it is kept, as after each load.
 - **A changed setting doesn't make the state old:** the player's options and binds are put back after every load
   (`put_options_back`), after an instant restart `sv_cheats` and `host_timescale` too, as a real one keeps them. Another
-  time before the start or modpack does.
+  wait or modpack does.
 - **Every load of a level drops the state,** also one of the same map, and its memory is free at once, as when the row
   goes off or Run mode comes on. It could be kept: a savestate works after its level ended (`docs/re/savestates.md`,
   "The paint blobs' threads").
@@ -155,7 +156,7 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 - **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 61 to 80 ms, 68 on
   average, instead of 850 with a load; the partner starts its run on the run's own tick in 20 of 20. With a partner a
   real restart reaches the drop after 2.9 s, as it hurries through the wait, and one that lands 3 s before it after
-  3.1: a shorter time before the start is what saves time there. Without a partner it is 1.35 s instead of 2.3.
+  3.1: a shorter wait is what saves time there. Without a partner it is 1.35 s instead of 2.3.
 - **Two hidden slots** after the nine, one of them a takeover's lead-in. A takeover keeps no level start, so at most one
   is in use.
 

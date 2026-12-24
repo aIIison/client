@@ -184,14 +184,15 @@ Only bytes patched in the middle of a function stay beside their patch.
 **Means:** the trial in issue 1780 makes the files its three features need. The rest of `engine/interfaces/` and the
 signature files follow only if the maintainer agrees to the trial.
 
-### 2026-12-24 · maintainer · Small settings changes, a takeover plays the WR, coop restarts begin at the drop
+### 2026-12-24 · maintainer · Small settings changes, a takeover plays the WR, coop restarts begin with the run
 **Decision:** your own crosshair's sizes step by half a pixel. Video's Picture settings are part of Display. The time
-before the start and the takeover's lead-in go down to 0, in tenths below a second. A takeover always plays the world
-record and its splits compare with it, for now without a choice. The SAR import turns every bind that restarts the
-level into Restart, and does the same for other binds the client has a command for. In coop an instant restart begins
-when both robots are respawned, not before.
+before the start, now called "Wait after a restart", and the takeover's lead-in go down to 0, in tenths below a
+second; the Practice screen shows one or the other, in the same place. A takeover always plays the world record and
+its splits compare with it, for now without a choice. The SAR import turns every bind that restarts the level into
+Restart, and does the same for other binds the client has a command for. In coop an instant restart begins where the
+game's timer starts for the second time, with the run, shortly before both robots drop.
 **Means:** the Compare against choice stays where a chamber's page and Session settings have it, and doesn't change
-during a takeover. The time before the start doesn't apply in coop. This replaces the wait before the coop drop in
+during a takeover. The wait doesn't apply in coop or in a takeover. This replaces the wait before the coop drop in
 "Instant restarts, takeover and the route line".
 
 ### 2026-12-23 · maintainer · Instant restarts, takeover and the route line

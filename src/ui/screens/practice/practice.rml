@@ -176,11 +176,6 @@
 					<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 				</div>
 
-				<div class="setting swap" data-class-hidden="coop">
-					<div class="setting-text"><span class="setting-label">Time before the start</span><span class="setting-description">Seconds, after a restart</span></div>
-					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
-				</div>
-
 				<!-- the recorded partner, for coop chambers -->
 				<div class="column partner swap" data-class-hidden="!partner">
 					<span class="eyebrow">Recorded partner</span>
@@ -254,6 +249,12 @@
 						</div>
 					</div>
 					<span class="note swap" data-class-hidden="challenge">A takeover needs challenge mode.</span>
+				</div>
+
+				<!-- an instant restart's wait. a takeover's restarts go to its lead-in instead, and coop's to the run's start -->
+				<div class="setting swap" data-class-hidden="coop || take_over">
+					<div class="setting-text"><span class="setting-label">Wait after a restart</span><span class="setting-description">Seconds until the door opens and you can go</span></div>
+					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
 				</div>
 			</div>
 

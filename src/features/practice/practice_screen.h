@@ -293,7 +293,7 @@ namespace p2sr::practice {
 
 		// how long before the start its restarts put the player.
 		NumberRow m_restart_lead;
-		bool      m_coop{ };  // the selected map's robots drop in: a restart has no time before the start
+		bool      m_coop{ };  // the selected map is coop's, whose restarts have no wait to choose
 
 		// its recorded partner.
 		std::int32_t  m_partner{ };  // 1: the selected map offers one
