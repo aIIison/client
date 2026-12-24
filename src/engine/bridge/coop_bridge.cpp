@@ -107,14 +107,13 @@ namespace p2sr {
 	// what a guest reads from its own client.
 	void EngineBridge::connect_guest( bool scoreboard ) {
 		CoopGuest::sources_t sources{ };
-		sources.m_events      = m_events;
-		sources.m_cvar        = m_interfaces.cvar( );
-		sources.m_base_client = m_interfaces.base_client( );
-		sources.m_engine      = m_engine_client;
-		sources.m_entities    = m_interfaces.entity_list( );
-		sources.m_models      = m_signatures->model_info_get_model_index_slot ? m_model_info : nullptr;
-		sources.m_challenges  = m_bonus_challenge != nullptr;
-		sources.m_scoreboard  = scoreboard;
+		sources.m_events     = m_events;
+		sources.m_cvar       = m_interfaces.cvar( );
+		sources.m_engine     = m_engine_client;
+		sources.m_entities   = m_interfaces.entity_list( );
+		sources.m_models     = m_signatures->model_info_get_model_index_slot ? m_model_info : nullptr;
+		sources.m_challenges = m_bonus_challenge != nullptr;
+		sources.m_scoreboard = scoreboard;
 
 		m_guest.connect(
 		    sources,
@@ -248,7 +247,7 @@ namespace p2sr {
 		const std::int32_t index = slot_player( m_game_state->m_splitscreen, controlled_slot( ),
 		                                        m_engine_client->GetLocalPlayer( ) );
 
-		return m_player_model.show( *pose, m_guest.entity( index ), robot( ) );
+		return m_player_model.show( *pose, m_guest.player_entity( index ), robot( ) );
 	}
 
 	// the rules time coop levels this way only in a coop session out of
@@ -336,7 +335,7 @@ namespace p2sr {
 	// a guest's events from its own client entities. the server sends the local player its statistics (the
 	// seconds taken as the exact float it holds) and every client the end node's skin, a snapshot late.
 	void EngineBridge::guest_frame( ) {
-		const void* player = m_guest.own_player( );
+		const sdk::C_Portal_Player* player = m_guest.own_player( );
 		if( !player )
 			return;
 
@@ -347,7 +346,7 @@ namespace p2sr {
 		// the client's tick follows the server tick of the snapshots it gets, so the tick the count
 		// began is this one less the count.
 		if( timed )
-			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), m_guest.seconds_taken( player ), tick, interval ) );
+			apply_cm_timer( m_cm_timer.sample( challenge_mode( ), player->fNumSecondsTaken( ), tick, interval ) );
 
 		if( m_guest.fires( event_t::portal_placed ) )
 			m_guest.report_portals( player, tick );
@@ -359,7 +358,7 @@ namespace p2sr {
 		// never come.
 		const bool ended = m_guest.report_flags( player, tick, m_flags_touched );
 		if( ended && timed && challenge_mode( ) )
-			apply_cm_timer( m_cm_timer.finish( m_guest.seconds_taken( player ), tick, interval ) );
+			apply_cm_timer( m_cm_timer.finish( player->fNumSecondsTaken( ), tick, interval ) );
 	}
 
 	bool EngineBridge::portal_gun( std::int32_t slot, portal_gun_t& out ) const noexcept {

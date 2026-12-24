@@ -57,6 +57,11 @@ namespace p2sr {
 		        : nullptr;
 		const char* held_problem{ };
 		m_held_input.find( m_modules, *m_signatures, cvar( ), input_system, held_problem );
+
+		// where the client's entities have their fields, for a coop guest and the ghost's model.
+		sdk::IBaseClientDLL* const base_client = m_interfaces.base_client( );
+		sdk::find_client_fields( base_client ? base_client->GetAllClasses( ) : nullptr );
+
 		install_coop( );
 
 		install_world( );
@@ -222,11 +227,10 @@ namespace p2sr {
 
 	// what the client draws in the world: the ghost's model and the overlay.
 	void EngineBridge::install_world( ) {
-		if( sdk::IBaseClientDLL* base_client = m_interfaces.base_client( ) ) {
+		if( m_interfaces.base_client( ) ) {
 			const char* problem{ };
 
 			PlayerModel::sources_t sources{ };
-			sources.m_classes         = base_client->GetAllClasses( );
 			sources.m_model_info      = m_model_info;
 			sources.m_model_render    = m_interfaces.model_render( );
 			sources.m_material_system = m_material_system;

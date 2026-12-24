@@ -13,9 +13,20 @@ namespace p2sr::sdk {
 	// both compilers.
 	struct RecvTable;
 
+	// what a networked variable is sent as. a flag, a handle and a colour are integers.
+	enum class SendPropType : std::int32_t {
+		integer    = 0,
+		real       = 1,
+		vector     = 2,
+		vector_xy  = 3,
+		string     = 4,
+		array      = 5,
+		data_table = 6,
+	};
+
 	struct RecvProp {
 		const char*  m_pVarName;
-		std::int32_t m_RecvType;
+		SendPropType m_RecvType;
 		std::int32_t m_Flags;
 		std::int32_t m_StringBufferSize;
 		bool         m_bInsideArray;
@@ -76,6 +87,8 @@ namespace p2sr::sdk {
 	static_assert( offsetof( bf_read, m_pBufferEnd ) == 0x1c, "bf_read ABI changed" );
 	static_assert( offsetof( bf_read, m_pData ) == 0x20, "bf_read ABI changed" );
 
+	class C_BaseEntity;
+
 	class IClientNetworkable final : public Interface {
 	public:
 		static constexpr std::size_t get_client_class_slot{ 2 };
@@ -99,9 +112,9 @@ namespace p2sr::sdk {
 			return call_virtual< IClientNetworkable*, int >( this, get_client_networkable_slot, index );
 		}
 
-		// the entity itself (its C_BaseEntity, where the networked fields are).
-		void* GetClientEntity( int index ) {
-			return call_virtual< void*, int >( this, get_client_entity_slot, index );
+		// the entity itself, where the networked fields are.
+		C_BaseEntity* GetClientEntity( int index ) {
+			return call_virtual< C_BaseEntity*, int >( this, get_client_entity_slot, index );
 		}
 
 		int GetHighestEntityIndex( ) {

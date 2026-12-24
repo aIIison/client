@@ -739,21 +739,24 @@ namespace p2sr {
 		               coop_role_name( m_bridge.m_role ), coop_partner_name( m_bridge.m_coop.partner( ) ),
 		               m_bridge.m_coop.protocol( ), m_bridge.m_game_state->m_splitscreen ? 1 : 0 );
 
-		const client_fields_t& fields = m_bridge.m_guest.fields( );
+		const auto& fields = sdk::C_Portal_Player::fields( );
+		const auto& team   = sdk::C_BaseEntity::fields( ).m_iTeamNum;
+		const auto& looks  = sdk::C_BaseAnimating::fields( );
+		const auto& portal = sdk::C_Prop_Portal::fields( );
 		console_print( "[p2sr] coop fields seconds %d portals %d team %d skin %d model %d portal origin %d secondary "
 		               "%d activated %d fired_by %d\n",
-		               fields.m_seconds_taken.offset( ), fields.m_portals_placed.offset( ), fields.m_team.offset( ),
-		               fields.m_skin.offset( ), fields.m_model_index.offset( ), fields.m_portal_origin.offset( ),
-		               fields.m_portal_secondary.offset( ), fields.m_portal_activated.offset( ),
-		               fields.m_portal_fired_by.offset( ) );
+		               fields.fNumSecondsTaken.offset( ), fields.iNumPortalsPlaced.offset( ), team.offset( ),
+		               looks.m_nSkin.offset( ), looks.m_nModelIndex.offset( ), portal.m_ptOrigin.offset( ),
+		               portal.m_bIsPortal2.offset( ), portal.m_bActivated.offset( ),
+		               portal.m_hFiredByPlayer.offset( ) );
 
-		const void* player = m_bridge.m_guest.own_player( );
-		const bool  known  = fields.m_seconds_taken.known( ) && fields.m_portals_placed.known( );
-		if( player && known && fields.m_team.known( ) )
+		const sdk::C_Portal_Player* player = m_bridge.m_guest.own_player( );
+		const bool                  known  = fields.fNumSecondsTaken.known( ) && fields.iNumPortalsPlaced.known( );
+		if( player && known && team.known( ) )
 			console_print( "[p2sr] coop client player %d seconds %.4f portals %d team %d tick %d\n",
 			               m_bridge.m_engine_client->GetLocalPlayer( ),
-			               static_cast< double >( fields.m_seconds_taken.of( player ) ),
-			               fields.m_portals_placed.of( player ), fields.m_team.of( player ), m_bridge.current_tick( ) );
+			               static_cast< double >( player->fNumSecondsTaken( ) ), player->iNumPortalsPlaced( ),
+			               player->m_iTeamNum( ), m_bridge.current_tick( ) );
 
 		if( m_bridge.m_server_active )
 			console_print( "[p2sr] coop server seconds %.4f tick %d\n",
@@ -809,12 +812,12 @@ namespace p2sr {
 	}
 
 	void DebugCommands::print_client_player( ) const {
-		const client_fields_t& fields  = m_bridge.m_guest.fields( );
-		const player_state_t&  player  = m_bridge.m_game_state->m_player;
-		const player_state_t&  partner = m_bridge.m_game_state->m_partner;
+		const auto&           fields  = sdk::C_Portal_Player::fields( );
+		const player_state_t& player  = m_bridge.m_game_state->m_player;
+		const player_state_t& partner = m_bridge.m_game_state->m_partner;
 		console_print( "[p2sr] client player: slot %d, fields origin %d other %d velocity %d flags %d, buttons %s; ",
-		               m_bridge.m_guest.view_slot( ), fields.m_local_origin.offset( ), fields.m_other_origin.offset( ),
-		               fields.m_velocity.offset( ), fields.m_flags.offset( ),
+		               m_bridge.m_guest.view_slot( ), fields.local_vecOrigin.offset( ),
+		               fields.nonlocal_vecOrigin.offset( ), fields.m_vecVelocity.offset( ), fields.m_fFlags.offset( ),
 		               m_bridge.m_guest.buttons_wrapped( ) ? "wrapped" : "not wrapped" );
 
 		char place[ 64 ];

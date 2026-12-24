@@ -1,5 +1,6 @@
 #pragma once
 
+#include "client_entities.h"
 #include "engine_signatures.h"
 #include "game_state.h"
 #include "interface.h"
@@ -27,7 +28,7 @@ namespace p2sr::sdk {
 	};
 
 	// one of the client's temporary models (docs/re/ghost.md).
-	class C_LocalTempEntity final : public Interface {
+	class C_LocalTempEntity final : public C_BaseAnimating {
 	public:
 		IClientAlphaProperty* GetClientAlphaProperty( ) {
 			return call_virtual< IClientAlphaProperty* >(
