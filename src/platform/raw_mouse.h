@@ -5,7 +5,6 @@
 #include "raw_input.h"
 #include "typed_hook.h"
 
-#include <atomic>
 #include <cstdint>
 
 namespace p2sr {

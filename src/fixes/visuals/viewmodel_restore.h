@@ -5,7 +5,6 @@
 #include "portal2_context.h"
 
 #include <atomic>
-#include <cstddef>
 #include <cstdint>
 
 namespace p2sr {

@@ -5,7 +5,6 @@
 #include "typed_hook.h"
 
 #include <atomic>
-#include <cstddef>
 #include <cstdint>
 
 namespace p2sr {

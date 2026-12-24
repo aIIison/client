@@ -3,8 +3,6 @@
 #include "function.h"
 #include "game_modules.h"
 
-#include <cstdint>
-
 // the client's split screen (docs/re/splitscreen.md).
 namespace p2sr::sdk {
 
