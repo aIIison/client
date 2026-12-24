@@ -1,8 +1,8 @@
 #include "paint_pool.h"
 
 #include "engine_signatures.h"
-#include "vstdlib/job_thread.h"
 #include "module.h"
+#include "vstdlib/job_thread.h"
 
 namespace p2sr::savestates::paint_pool {
 

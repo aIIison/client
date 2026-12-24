@@ -8,11 +8,10 @@
 #include "copy_pool.h"
 #include "engine_signatures.h"
 #include "guards.h"
+#include "inputsystem/input_system.h"
 #include "interfaces/client.h"
 #include "interfaces/filesystem.h"
-#include "inputsystem/input_system.h"
 #include "interfaces/sound.h"
-#include "vstdlib/job_thread.h"
 #include "kept_memory.h"
 #include "module.h"
 #include "os.h"
@@ -22,6 +21,7 @@
 #include "segments.h"
 #include "snapshot_memory.h"
 #include "store_copy.h"
+#include "vstdlib/job_thread.h"
 #include "waits.h"
 
 #include <algorithm>
