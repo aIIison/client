@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · A script checks the signatures after a game update
+**Decision:** after a Portal 2 update a development script finds which signatures broke in the game's files, without
+starting the game, and suggests where the code is now. It never changes the source, and the client never repairs a
+signature while it runs.
+**Means:** issue 1778. `scripts/check_signatures.py`, with what to do in `docs/re/README.md`, "After a game update".
+`docs/re/signatures.json` holds the last good build and is only written by the script.
+
 ### 2026-12-24 · maintainer · The Practice screen's keys are in the bar at the bottom
 **Decision:** a row on the Practice screen doesn't name its key beside its label; the bar at the bottom names all of
 them, as on the other screens. A key shows there only while it does something, and Enter stays on its button.
