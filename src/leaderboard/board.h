@@ -132,6 +132,9 @@ namespace p2sr::leaderboard {
 	std::string scores_url( const char* base, const char* profile );
 	std::string changelog_url( const char* base, const char* profile, const char* map );
 
+	// the player's page on the boards' website.
+	std::string profile_page_url( const char* base, const char* profile );
+
 	// a run's segments by its changelog id (the new boards only).
 	std::string segments_url( const char* base, std::int64_t changelog_id );
 

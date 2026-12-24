@@ -80,6 +80,7 @@ namespace p2sr {
 		void                        install_player_card( );
 		menu::player_card_sources_t player_card_sources( ) const;
 		std::uint64_t               player_steam_id( ) const;
+		bool                        open_profile( );
 		bool                        open_browser( );
 		bool                        open_fullgame_board( const char* category );
 		bool                        continue_chamber( const char* map );

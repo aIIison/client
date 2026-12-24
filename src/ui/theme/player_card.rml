@@ -1,6 +1,7 @@
 <!--
-	Template for the player card's content (p2sr-player-card): the player's
-	points in their role's colour, their places, and speedrun.com's runs,
+	Template for the player card's content (p2sr-player-card): who they
+	are, which opens their page on the boards' website, their points in
+	their role's colour, their places, and speedrun.com's runs,
 	whose rows open their boards. Inject it with an inline template element
 	whose src is p2sr-player-card inside a .player-card element that has
 	the 'player' data model (features/menus/player_card.h), in a document
@@ -12,7 +13,7 @@
 <head>
 </head>
 <body>
-	<div class="row player-head" data-class-waiting="standing_waiting">
+	<div class="row player-head focus-area" data-class-waiting="standing_waiting" data-event-click="profile()">
 		<div class="player-avatar"><img class="reveal" data-class-hidden="player_avatar == ''" data-attr-src="player_avatar"/></div>
 		<div class="column" style="gap: 2dp;">
 			<span class="player-title late">{{ player_name }}</span>

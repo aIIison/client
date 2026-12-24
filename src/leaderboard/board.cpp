@@ -299,6 +299,13 @@ namespace p2sr::leaderboard {
 		return joined( base, std::string{ "/api/v1/profile/scores/" } + profile );
 	}
 
+	std::string profile_page_url( const char* base, const char* profile ) {
+		if( !digits_only( profile ) )
+			return { };
+
+		return joined( base, std::string{ "/profile/" } + profile );
+	}
+
 	std::string changelog_url( const char* base, const char* profile, const char* map ) {
 		if( !digits_only( profile ) || !digits_only( map ) )
 			return { };

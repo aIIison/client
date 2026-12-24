@@ -385,6 +385,11 @@ namespace p2sr::tests {
 			        "changelog?profile_number=76561198795823814&chamber=47756&limit=64" )
 				return false;
 
+			if( leaderboard::profile_page_url( base, "76561198795823814" ) !=
+			        "https://preview.portal2.sr/profile/76561198795823814" ||
+			    !leaderboard::profile_page_url( base, "" ).empty( ) )
+				return false;
+
 			// bad ids give no address.
 			if( !leaderboard::changelog_url( base, "7656&x=1", "47756" ).empty( ) ||
 			    !leaderboard::changelog_url( base, "76561198795823814", "" ).empty( ) ||
