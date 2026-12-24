@@ -450,7 +450,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a savestate of the player's own from after the drop loads: that is no drop.
-			rig.m_restart.player_loads( );
+			rig.m_restart.player_placed( );
 			rig.m_events.dispatch( player_spawn_event_t{ 0, drop_tick } );
 			if( rig.m_restart.restart( ) )
 				return false;
@@ -548,6 +548,38 @@ namespace p2sr::tests {
 			rig.frame( spawn_tick + 2 );
 
 			return !rig.m_kept;
+		}
+
+		// put back halfway down the elevator after a restart of the game, the player walks off early. the next attempt
+		// from the start still finds the door.
+		bool test_placed( ) {
+			const TempFolder folder{ "instant_restart_placed" };
+			instant_rig_t    rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			rig.load_map( elevator_map );
+			rig.start_level( );
+			rig.m_restart.player_placed( );
+			for( int step = 1; step <= 4; ++step ) {
+				rig.m_state.m_player.m_position.m_x = 20.0f * static_cast< float >( step );
+				rig.frame( spawn_tick + step );
+			}
+
+			// nothing is known yet, so this restart loads the level and keeps no start.
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			rig.m_state.m_player.m_position = { };
+			rig.first_attempt( elevator_map );
+			if( !rig.m_calls.empty( ) || rig.m_restart.restart( ) )
+				return false;
+
+			// the one after it is kept, the chosen time before the door.
+			rig.load_map( elevator_map );
+			rig.frame( spawn_tick );
+
+			return rig.m_until == door_tick - 180;
 		}
 
 		// who flies away wasn't free to go.
@@ -661,6 +693,7 @@ namespace p2sr::tests {
 		    { "instant restart challenge mode", test_challenge_mode },
 		    { "instant restart left", test_left },
 		    { "instant restart switched off", test_switched_off },
+		    { "instant restart placed", test_placed },
 		    { "instant restart noclip", test_noclip },
 		    { "instant restart no memory", test_no_memory },
 		    { "instant restart failed load", test_failed_load },

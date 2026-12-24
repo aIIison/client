@@ -327,7 +327,24 @@ namespace p2sr::tests {
 			return found.m_said && !expected.empty( ) && found.m_names == expected;
 		}
 
+		// a percent row shows its %, and takes a number typed with or without it.
+		bool test_percent_row( ) {
+			const setting_info_t scale{ "hud_scale", "client", "HUD", "HUD scale", "", setting_type_t::integer,
+			                            100.0,       50.0,     200.0, nullptr };
+			setting_info_t       lines = scale;
+			lines.m_name               = "console_notify_lines";
+
+			double     with{ };
+			double     without{ };
+			const bool typed = SettingsModel::typed( scale, "120%", with ) &&
+			                   SettingsModel::typed( scale, "85", without ) && with == 120.0 && without == 85.0;
+
+			return typed && SettingsModel::value_text( scale, 105.0 ) == "105%" &&
+			       SettingsModel::value_text( lines, 105.0 ) == "105";
+		}
+
 		constexpr test_t tests[]{
+		    { "settings percent row", test_percent_row },
 		    { "settings every row on one page", test_every_row_once },
 		    { "settings layout is whole", test_layout_is_whole },
 		    { "settings panel rows in order", test_panel_rows },

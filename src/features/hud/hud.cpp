@@ -14,17 +14,16 @@
 namespace p2sr::hud {
 	namespace {
 		// each element's own size comes on top (option_size).
-		constexpr setting_info_t scale_setting{
-		    "hud_scale",
-		    "client",
-		    "HUD",
-		    "HUD scale",
-		    "The size of the whole HUD in percent, on top of each element's own size.",
-		    setting_type_t::integer,
-		    100.0,
-		    50.0,
-		    200.0,
-		    nullptr };
+		constexpr setting_info_t scale_setting{ "hud_scale",
+		                                        "client",
+		                                        "HUD",
+		                                        "HUD scale",
+		                                        "The size of the whole HUD, on top of each element's own size.",
+		                                        setting_type_t::integer,
+		                                        100.0,
+		                                        50.0,
+		                                        200.0,
+		                                        nullptr };
 	}
 
 	Hud::~Hud( ) {

@@ -279,7 +279,7 @@ namespace p2sr::settings {
 		char text[ 32 ]{ };
 		format_number( text, value, info.m_type == setting_type_t::integer );
 
-		return text;
+		return percent_row( info.m_name ) ? std::string{ text } + "%" : text;
 	}
 
 	double SettingsModel::stepped( const setting_info_t& info, double value, double steps ) noexcept {
@@ -292,8 +292,9 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::typed( const setting_info_t& info, const char* text, double& value ) {
+		// a percent row may keep the % it shows.
 		double number{ };
-		if( !text || !parse_decimal( text, number ) )
+		if( !text || !parse_decimal( trim( text, " \t%" ), number ) )
 			return false;
 
 		value = decimal_in_range( number, info );

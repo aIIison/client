@@ -24,4 +24,7 @@ namespace p2sr::settings {
 
 	// the row's policy; automatic for any row not named, or null.
 	step_policy_t row_steps( const char* row ) noexcept;
+
+	// whether a Settings row's number is a percent, which it shows with a %.
+	bool percent_row( const char* row ) noexcept;
 }
