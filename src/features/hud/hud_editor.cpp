@@ -80,7 +80,7 @@ namespace p2sr::hud {
 		}
 
 		// a frame's width or height after the UI measured another one. rescaled: the element's size option changed. the
-		// UI tweens that, so the frame does too, or goes on as resize( ) sent it. what is in the element changes its size
+		// UI tweens that, so the frame does too, or goes on as resize( ) sent it. what is in it changes its size
 		// frame by frame, and the frame follows at once.
 		void follow( screen_fade_t& size, float measured, bool rescaled, double now ) noexcept {
 			if( !rescaled && size.done( now ) )
