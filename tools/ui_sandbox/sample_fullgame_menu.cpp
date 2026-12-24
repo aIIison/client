@@ -366,6 +366,8 @@ namespace p2sr::sandbox {
 		                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 		m_config.add( { fullgame::start_setting, "client", "Fullgame", "Single player start", "", setting_type_t::text,
 		                0.0, 0.0, 0.0, "container_ride" } );
+		m_config.add( { speedrun::name_setting, "client", "Leaderboards", "Your speedrun.com name", "",
+		                setting_type_t::text, 0.0, 0.0, 0.0, "interloper" } );
 	}
 
 	// the screen over that store. no coop lobby here: a coop category's Play says it isn't available.

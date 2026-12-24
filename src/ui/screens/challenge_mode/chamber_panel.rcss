@@ -352,6 +352,8 @@
 .board-list {
 	flex: 1 1 0dp;
 	min-height: 170dp;
+	margin-right: -14dp;
+	padding-right: 14dp;
 	overflow-y: auto;
 }
 

@@ -106,8 +106,8 @@ namespace p2sr::menu {
 			// a friend's coop invite, with Accept; null: none shows.
 			coop_lobby::InviteCard* m_invite_card{ };
 
-			// the player's standing beside Continue.
-			player_card_sources_t m_card{ };
+			// the player's standing beside Continue, asked for again when the menu opens; null: it stays as it is.
+			PlayerCard* m_player_card{ };
 		};
 
 		MenuScreen( ) = default;
@@ -161,10 +161,6 @@ namespace p2sr::menu {
 
 		const menu_view_t& view( ) const noexcept {
 			return m_view;
-		}
-
-		PlayerCard& player_card( ) noexcept {
-			return m_card;
 		}
 
 		// the chamber pictures behind the menu.
@@ -247,6 +243,5 @@ namespace p2sr::menu {
 		bool                                   m_offer_livesplit{ };
 		char                                   m_offer_text[ 256 ]{ };
 		ChamberBackdrop                        m_backdrop;
-		PlayerCard                             m_card;
 	};
 }

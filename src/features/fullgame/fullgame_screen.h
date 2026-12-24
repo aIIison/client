@@ -226,11 +226,10 @@ namespace p2sr::fullgame {
 		void retry_board( );
 
 		// a row's run (a row is its index in the board's runs): Watch downloads its demos and plays them in
-		// order, then the screen comes back; Video and the run's page open in the browser; the practise actions
-		// as fullgame_actions_t says. false, with a notice, when it can't.
+		// order, then the screen comes back; Video opens in the browser; the practise actions as
+		// fullgame_actions_t says. false, with a notice, when it can't.
 		bool watch_run( std::int32_t row );
 		bool watch_video( std::int32_t row );
-		bool open_run( std::int32_t row );
 		bool practise_run( std::int32_t row );
 		bool practise_partner( );
 

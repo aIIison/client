@@ -20,6 +20,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `shapes/` | The toggle's track and knob, white with soft edges at 2 px a dp, made by `scripts/toggle_shapes.py` (#1404) |
 | `browser.rcss` | Shared filters and list layout for the mode and demo browsers, the coop lobby and the pause menu's chamber list: the list beside the fixed-width detail panel |
 | `board.rcss` | The board's rows (`.board-row`), shared by the chamber panel's Board tab and the CM finish screen |
+| `player_card.rcss` | The player card and the profile box: `player_card.rml` is the card's content, `profile_box.rml` the box in a screen's top bar that shows the card on hover |
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 

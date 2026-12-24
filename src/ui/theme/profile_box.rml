@@ -1,0 +1,23 @@
+<!--
+	Template for the profile box (p2sr-profile-box): the player's picture,
+	name and role in a screen's top bar, and the main menu's player card
+	under it while the pointer is on it. Inject it with an inline template
+	element whose src is p2sr-profile-box inside an element of the
+	profile-box class that has the 'player' data model
+	(features/menus/player_card.h), in a document that links this file and
+	player_card.rml with template links and player_card.rcss as a style
+	sheet. Keep markup out of this comment: RmlUi finds the template's head
+	and body by searching for their tags.
+-->
+<template name="p2sr-profile-box">
+<head>
+</head>
+<body>
+	<div class="player-avatar"><img class="reveal" data-class-hidden="player_avatar == ''" data-attr-src="player_avatar"/></div>
+	<div class="profile-text" data-class-waiting="standing_waiting">
+		<span class="profile-name late">{{ player_name }}</span>
+		<span class="profile-role swap" data-class-hidden="player_role == ''" data-style-color="player_role_colour">{{ player_role }}</span>
+	</div>
+	<div class="player-card profile-card"><template src="p2sr-player-card"/></div>
+</body>
+</template>

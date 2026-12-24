@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "events.h"
 #include "fullgame/speedrun_boards.h"
 #include "player_card_view.h"
 #include "render/avatar_cache.h"
@@ -10,18 +11,29 @@
 #include <cstdint>
 #include <string>
 
-// the main menu's player card, beside Continue: who the player is on the challenge mode boards and on speedrun.com.
-// speedrun.com doesn't know Steam accounts, so the player gives their name there once. game thread only.
+// the player card: who the player is on the challenge mode boards and on speedrun.com, whose name they give once. its
+// own data model, "player", feeds the main menu's card (theme/player_card.rml) and the profile box in the other
+// screens' top bars (theme/profile_box.rml). game thread only.
 namespace p2sr::menu {
 	// where the card's numbers come from and what its clicks do. any may be null.
 	struct player_card_sources_t {
+		Ui*     m_ui{ };
+		Config* m_config{ };
+		Events* m_events{ };
+
 		// the player's points and places, null while they aren't known, and whether the first answer is still out.
 		const leaderboard::standing_t* ( *m_standing )(void* context){ };
 		bool ( *m_standing_pending )( void* context ){ };
 
+		// moves when the boards' answers changed, so the card is built again.
+		std::uint32_t ( *m_board_revision )( void* context ){ };
+
 		// the player's Steam account, 0 until it is known, and its picture.
 		std::uint64_t ( *m_steam_id )( void* context ){ };
 		AvatarCache::load_fn_t m_avatar{ };
+
+		// the challenge mode half opens the browser.
+		bool ( *m_open_browser )( void* context ){ };
 
 		// a fullgame row opens its category's board; false for one that isn't offered.
 		bool ( *m_open_category )( void* context, const char* category ){ };
@@ -38,24 +50,29 @@ namespace p2sr::menu {
 
 	class PlayerCard {
 	public:
-		// the player's name on speedrun.com, and the label its Settings row is found by.
-		static constexpr const char* name_setting{ "speedrun_name" };
+		// the label the speedrun.com name's Settings row is found by.
 		static constexpr const char* name_label{ "Your speedrun.com name" };
 
 		// how long the name has to rest before it is looked up: Settings changes it letter by letter.
 		static constexpr float settle_seconds{ 1.0f };
 
-		void install( const player_card_sources_t& sources, Config* config );
-		void remove( );
-		bool bind( Ui& ui, ui_model_t model );
+		PlayerCard( ) = default;
+		~PlayerCard( );
+		PlayerCard( const PlayerCard& )            = delete;
+		PlayerCard& operator=( const PlayerCard& ) = delete;
 
-		// builds the card again, and asks for what is too old. the menu does so when it opens and when the boards
-		// answered.
+		// before the screens that show it, whose documents look for its model.
+		bool install( const player_card_sources_t& sources );
+		void remove( );
+
+		// builds the card again, and asks for what is too old. the main menu does so when it opens, and the card itself
+		// when the boards answered.
 		void refresh( std::int64_t now );
 
-		// while the menu shows; true when the card changed.
+		// the player's picture, a new name and speedrun.com's answers; true when the card changed.
 		bool tick( float seconds );
 
+		bool open_browser( );
 		bool open_run( std::int32_t index );
 		bool open_name( );
 
@@ -69,6 +86,10 @@ namespace p2sr::menu {
 		}
 
 	private:
+		bool bind( );
+		void frame( const frame_event_t& event );
+		void publish( );
+
 		const char* speedrun_name( ) const;
 		void        ask_runs( );
 		void        take_runs( const speedrun::result_t& result );
@@ -76,7 +97,8 @@ namespace p2sr::menu {
 		void        say_nothing( );
 
 		player_card_sources_t m_sources{ };
-		Config*               m_config{ };
+		ui_model_t            m_model{ invalid_model };
+		std::uint32_t         m_board_revision{ };
 		setting_id_t          m_name_setting{ invalid_setting };
 		AvatarCache           m_avatars;
 

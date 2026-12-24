@@ -32,6 +32,7 @@ namespace p2sr::fullgame {
 		    { "partner", ui_value_t::text, offsetof( board_row_t, m_runners ) + sizeof( board_row_t::m_runners[ 0 ] ),
 		      sizeof( board_row_t::m_runners[ 1 ] ) },
 		    { "coop", ui_value_t::toggle, offsetof( board_row_t, m_coop ), 0 },
+		    { "you", ui_value_t::toggle, offsetof( board_row_t, m_you ), 0 },
 		    { "time", ui_value_t::text, offsetof( board_row_t, m_time ), sizeof( board_row_t::m_time ) },
 		    { "date", ui_value_t::text, offsetof( board_row_t, m_date ), sizeof( board_row_t::m_date ) },
 		    { "demos", ui_value_t::integer, offsetof( board_row_t, m_demos ), 0 },
@@ -196,7 +197,6 @@ namespace p2sr::fullgame {
 		bind.event< &FullgameScreen::pick_tab >( "board" );
 		bind.event< &FullgameScreen::watch_run >( "watch_run" );
 		bind.event< &FullgameScreen::watch_video >( "watch_video" );
-		bind.event< &FullgameScreen::open_run >( "open_run" );
 		bind.event< &FullgameScreen::practise_run >( "practise_run" );
 		bind.event< &FullgameScreen::scroll_board >( "scroll_board" );
 		bind.event< &FullgameScreen::retry_board >( "retry_board" );
@@ -333,8 +333,10 @@ namespace p2sr::fullgame {
 		if( !m_board.m_offered )
 			m_board_shown = false;
 
-		if( m_board_shown )
+		if( m_board_shown ) {
 			request_board( );
+			fill_rows( );
+		}
 
 		publish( );
 	}

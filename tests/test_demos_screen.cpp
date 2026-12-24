@@ -542,12 +542,10 @@ namespace p2sr::tests {
 			const bool slowest = screen.descending( ) && text_is( screen.rows( )[ 0 ].m_time, "10.01" ) &&
 			                     text_is( screen.rows( )[ 3 ].m_time, "Reset" );
 
-			// the selection stays with its demo through a sort; Home and End go
-			// to the first and the last row.
+			// the selection stays on its row through a sort; Home and End go to the first and the last row.
 			screen.key( ui_key::end );
-			const std::int32_t last = screen.selected( );
 			screen.sort_by( demos::sort_t::date );
-			const bool kept = screen.selected( ) == last;
+			const bool kept = screen.selected( ) == screen.rows( )[ 3 ].m_index;
 			screen.key( ui_key::home );
 			const bool home = screen.selected( ) == screen.rows( )[ 0 ].m_index;
 

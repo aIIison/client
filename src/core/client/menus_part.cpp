@@ -97,6 +97,8 @@ namespace p2sr {
 
 	// it shows whenever the game is at its own menu, which hide_stock_menu keeps from drawing.
 	void MenusPart::install_menu( ) {
+		install_player_card( );
+
 		m_client->require_ui( feature_t::main_menu, menu::MenuScreen::document,
 		                      []( Client& client ) { return client.menus( ).start_menu( ); } );
 	}
@@ -112,7 +114,7 @@ namespace p2sr {
 		sources.m_actions = menu_actions( );
 
 		// the player's standing on the boards and speedrun.com.
-		sources.m_card = player_card_sources( );
+		sources.m_player_card = &m_player_card;
 
 		// a friend's coop invite, kept by the coop lobby.
 		sources.m_invite_card = &m_client->coop( ).m_coop_lobby.invite_card( );
@@ -140,18 +142,28 @@ namespace p2sr {
 		return actions;
 	}
 
+	void MenusPart::install_player_card( ) {
+		m_client->require( m_player_card.install( player_card_sources( ) ),
+		                   "player card unavailable: the UI refused its data" );
+	}
+
 	menu::player_card_sources_t MenusPart::player_card_sources( ) const {
 		menu::player_card_sources_t sources{ };
+		sources.m_ui        = &m_client->ui( );
+		sources.m_config    = &m_client->config( );
+		sources.m_events    = &m_client->events( );
 		sources.m_context   = m_client;
 		sources.m_user_data = m_client->user_data( ).c_str( );
 
 		// what the boards and Steam know of the player.
 		sources.m_standing         = boards_callback< &boards::Boards::standing >;
 		sources.m_standing_pending = boards_callback< &boards::Boards::standing_pending >;
+		sources.m_board_revision   = boards_callback< &boards::Boards::revision >;
 		sources.m_steam_id         = menus_callback< &MenusPart::player_steam_id >;
 		sources.m_avatar           = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::medium_avatar >;
 
 		// its rows and its button.
+		sources.m_open_browser  = menus_callback< &MenusPart::open_browser >;
 		sources.m_open_category = menus_callback< &MenusPart::open_fullgame_board >;
 		sources.m_open_setting  = menus_callback< &MenusPart::open_setting >;
 
@@ -161,6 +173,10 @@ namespace p2sr {
 	// the account "you" is on the boards, remembered from the last start.
 	std::uint64_t MenusPart::player_steam_id( ) const {
 		return std::strtoull( m_boards.profile( ), nullptr, 10 );
+	}
+
+	bool MenusPart::open_browser( ) {
+		return open_screen( cm::CmScreen::screen_id );
 	}
 
 	bool MenusPart::open_fullgame_board( const char* category ) {

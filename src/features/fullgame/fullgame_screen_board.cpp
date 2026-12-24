@@ -188,7 +188,11 @@ namespace p2sr::fullgame {
 	// -- scrolling --
 
 	void FullgameScreen::fill_rows( ) {
-		m_board.m_count = fill_board_window( m_runs, m_window.m_first, m_board.m_rows.data( ), m_board.m_rows.size( ) );
+		const setting_id_t name   = setting( speedrun::name_setting );
+		const char*        player = name != invalid_setting ? m_sources.m_config->text( name ) : "";
+
+		m_board.m_count = fill_board_window( m_runs, m_window.m_first, player, m_board.m_rows.data( ),
+		                                     m_board.m_rows.size( ) );
 	}
 
 	void FullgameScreen::scroll_board( std::int32_t first ) {
@@ -263,16 +267,6 @@ namespace p2sr::fullgame {
 		const fullgame_actions_t& actions = m_sources.m_actions;
 
 		return actions.m_open_url( actions.m_context, run->m_videos.front( ).c_str( ) );
-	}
-
-	bool FullgameScreen::open_run( std::int32_t row ) {
-		const speedrun::run_t* run = row_run( row );
-		if( !run || run->m_weblink.empty( ) || !m_sources.m_actions.m_open_url )
-			return false;
-
-		const fullgame_actions_t& actions = m_sources.m_actions;
-
-		return actions.m_open_url( actions.m_context, run->m_weblink.c_str( ) );
 	}
 
 	bool FullgameScreen::practise_run( std::int32_t row ) {

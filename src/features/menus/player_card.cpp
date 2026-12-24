@@ -1,5 +1,7 @@
 #include "player_card.h"
 
+#include "callback.h"
+#include "clock.h"
 #include "find_or_add.h"
 #include "text.h"
 #include "ui_bind.h"
@@ -27,20 +29,36 @@ namespace p2sr::menu {
 		constexpr const char* change_name{ "Change name" };
 	}
 
-	void PlayerCard::install( const player_card_sources_t& sources, Config* config ) {
+	PlayerCard::~PlayerCard( ) {
+		remove( );
+	}
+
+	bool PlayerCard::install( const player_card_sources_t& sources ) {
+		remove( );
 		m_sources = sources;
-		m_config  = config;
 		m_avatars.set_source( sources.m_avatar, sources.m_context );
 
-		if( !config )
-			return;
+		if( sources.m_config )
+			m_name_setting = find_or_add( *sources.m_config,
+			                              { speedrun::name_setting, "client", "Leaderboards", name_label,
+			                                "Shows your fullgame times and places on the main menu, "
+			                                "and marks your runs on the speedrun.com boards.",
+			                                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 
-		m_name_setting = find_or_add( *config, { name_setting, "client", "Leaderboards", name_label,
-		                                         "Shows your fullgame times and places on the main menu.",
-		                                         setting_type_t::text, 0.0, 0.0, 0.0, "" } );
+		if( sources.m_events )
+			sources.m_events->add_listener< frame_event_t >( member_callback< &PlayerCard::frame >, this );
+
+		return !sources.m_ui || bind( );
 	}
 
 	void PlayerCard::remove( ) {
+		if( m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+
+		if( m_model != invalid_model )
+			m_sources.m_ui->destroy_model( m_model );
+
+		m_model       = invalid_model;
 		m_avatar[ 0 ] = '\0';
 		m_avatars.release( );
 		m_speedrun.remove( );
@@ -53,11 +71,14 @@ namespace p2sr::menu {
 		m_known    = false;
 		m_waiting  = false;
 		m_sources  = { };
-		m_config   = nullptr;
 	}
 
-	bool PlayerCard::bind( Ui& ui, ui_model_t model ) {
-		model_binder_t bind{ ui, model, this };
+	bool PlayerCard::bind( ) {
+		m_model = m_sources.m_ui->create_model( "player" );
+		if( m_model == invalid_model )
+			return false;
+
+		model_binder_t bind{ *m_sources.m_ui, m_model, this };
 
 		// who.
 		bind.value( "player_name", m_view.m_name );
@@ -75,6 +96,7 @@ namespace p2sr::menu {
 		bind.value( "world_records", m_view.m_world_records );
 		bind.value( "top_ten", m_view.m_top_ten );
 		bind.value( "maps_ranked", m_view.m_maps );
+		bind.event< &PlayerCard::open_browser >( "challenge_mode" );
 
 		// fullgame.
 		bind.list( "fullgame_runs", run_fields, m_view.m_runs.data( ), m_view.m_run_count );
@@ -88,8 +110,27 @@ namespace p2sr::menu {
 		return bind.m_bound;
 	}
 
+	// behind a running map nothing shows it.
+	void PlayerCard::frame( const frame_event_t& event ) {
+		const game_state_t& state = *event.m_state;
+		if( state.m_map[ 0 ] && !state.m_paused )
+			return;
+
+		if( m_sources.m_board_revision && m_sources.m_board_revision( m_sources.m_context ) != m_board_revision )
+			refresh( unix_time( ) );
+
+		if( tick( event.m_frame_time ) )
+			publish( );
+	}
+
+	void PlayerCard::publish( ) {
+		if( m_model != invalid_model )
+			m_sources.m_ui->dirty_all( m_model );
+	}
+
 	void PlayerCard::refresh( std::int64_t now ) {
-		m_now = now;
+		m_now            = now;
+		m_board_revision = m_sources.m_board_revision ? m_sources.m_board_revision( m_sources.m_context ) : 0;
 
 		// the boards' half.
 		const leaderboard::standing_t* standing = m_sources.m_standing ? m_sources.m_standing( m_sources.m_context )
@@ -108,6 +149,8 @@ namespace p2sr::menu {
 		const bool fresh = m_asked_at != 0 && now - m_asked_at < speedrun::Boards::ttl;
 		if( !fresh || m_asked_name != speedrun_name( ) )
 			ask_runs( );
+
+		publish( );
 	}
 
 	bool PlayerCard::tick( float seconds ) {
@@ -147,7 +190,9 @@ namespace p2sr::menu {
 	// -- speedrun.com --
 
 	const char* PlayerCard::speedrun_name( ) const {
-		return m_config && m_name_setting != invalid_setting ? m_config->text( m_name_setting ) : "";
+		const Config* config = m_sources.m_config;
+
+		return config && m_name_setting != invalid_setting ? config->text( m_name_setting ) : "";
 	}
 
 	void PlayerCard::say( const char* note, const char* button ) {
@@ -227,6 +272,10 @@ namespace p2sr::menu {
 	}
 
 	// -- clicks --
+
+	bool PlayerCard::open_browser( ) {
+		return m_sources.m_open_browser && m_sources.m_open_browser( m_sources.m_context );
+	}
 
 	bool PlayerCard::open_run( std::int32_t index ) {
 		if( index < 0 || static_cast< std::size_t >( index ) >= m_view.m_run_count || !m_sources.m_open_category )

@@ -1,0 +1,51 @@
+<!--
+	Template for the player card's content (p2sr-player-card): the player's
+	points in their role's colour, their places, and speedrun.com's runs,
+	whose rows open their boards. Inject it with an inline template element
+	whose src is p2sr-player-card inside a .player-card element that has
+	the 'player' data model (features/menus/player_card.h), in a document
+	that links this file with a template link and player_card.rcss as a style
+	sheet. Keep markup out of this comment: RmlUi finds the template's head
+	and body by searching for their tags.
+-->
+<template name="p2sr-player-card">
+<head>
+</head>
+<body>
+	<div class="row player-head" data-class-waiting="standing_waiting">
+		<div class="player-avatar"><img class="reveal" data-class-hidden="player_avatar == ''" data-attr-src="player_avatar"/></div>
+		<div class="column" style="gap: 2dp;">
+			<span class="player-title late">{{ player_name }}</span>
+			<span class="body-s swap" data-class-hidden="player_role == ''" data-style-color="player_role_colour">{{ player_role }}</span>
+		</div>
+	</div>
+
+	<div class="divider"/>
+	<div class="column standing focus-area" data-class-waiting="standing_waiting" data-event-click="challenge_mode()">
+		<span class="eyebrow">Challenge mode</span>
+		<div class="column swap" style="gap: 6dp;" data-class-hidden="!standing_known &amp;&amp; !standing_waiting">
+			<div class="row spread standing-lead">
+				<div class="stat large"><div class="stat-label">Overall</div><div class="stat-value"><rank-label class="late" trophy="none" data-attr-rank="overall_rank"/></div></div>
+				<div class="stat overall-points"><div class="stat-label">Points</div><div class="stat-value late" data-style-color="overall_colour">{{ overall_points }}</div></div>
+			</div>
+			<div class="column" style="gap: 2dp;">
+				<div class="player-row" data-for="board : standing_boards"><span class="row-name">{{ board.name }}</span><span class="row-value late" data-style-color="board.colour">{{ board.points }}</span><rank-label class="row-rank late" trophy="none" data-attr-rank="board.rank"/></div>
+			</div>
+			<div class="row player-counts">
+				<div class="stat-line"><span>WRs</span><span class="stat-line-value first-places late">{{ world_records }}</span></div>
+				<div class="stat-line"><span>Top 10</span><span class="stat-line-value late">{{ top_ten }}</span></div>
+				<div class="stat-line"><span>Chambers</span><span class="stat-line-value late">{{ maps_ranked }}</span></div>
+			</div>
+		</div>
+		<span class="body-s text-3 swap" data-class-hidden="standing_known || standing_waiting">Your points and places show here once the boards answer.</span>
+	</div>
+
+	<div class="divider"/>
+	<div class="column" style="gap: 2dp;">
+		<span class="eyebrow">Fullgame</span>
+		<div class="player-row link appear" data-for="run : fullgame_runs" data-event-click="fullgame_run(run.index)"><span class="row-name">{{ run.name }}</span><span class="row-value">{{ run.time }}</span><rank-label class="row-rank" data-attr-rank="run.rank"/></div>
+		<div class="body-s text-3 swap" data-class-hidden="!fullgame_noted">{{ fullgame_note }}</div>
+	</div>
+	<div class="button small swap" data-class-hidden="!fullgame_buttoned" data-event-click="speedrun_name()">{{ fullgame_button }}</div>
+</body>
+</template>

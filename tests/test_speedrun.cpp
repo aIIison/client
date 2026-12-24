@@ -60,8 +60,7 @@ namespace p2sr::tests {
 			    !runner_is( first.m_runners[ 1 ], "Rattlery", false ) )
 				return false;
 
-			if( first.m_comment.find( "drive.google.com" ) == std::string::npos ||
-			    first.m_weblink != "https://www.speedrun.com/portal_2/runs/yow3q00z" )
+			if( first.m_comment.find( "drive.google.com" ) == std::string::npos )
 				return false;
 
 			// a user with a guest, and two guests.

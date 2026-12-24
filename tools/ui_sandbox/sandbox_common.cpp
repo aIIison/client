@@ -35,7 +35,7 @@ namespace p2sr::sandbox {
 	}
 
 	Sandbox::Sandbox( const options_t& options )
-	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ),
+	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_player( m_ui, m_config ),
 	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config ),
 	      m_mods( m_ui, m_config, m_settings, m_modpacks.page( ) ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ),
 	      m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ),
@@ -380,6 +380,7 @@ namespace p2sr::sandbox {
 		if( m_options.m_menu )
 			m_menu.frame( static_cast< float >( seconds - m_last_frame ) );
 
+		m_player.frame( static_cast< float >( seconds - m_last_frame ) );
 		m_last_frame = seconds;
 	}
 

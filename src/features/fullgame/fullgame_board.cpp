@@ -317,8 +317,20 @@ namespace p2sr::fullgame {
 		return row;
 	}
 
-	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, board_row_t* rows,
-	                               std::size_t capacity ) {
+	bool player_ran( const speedrun::run_t& run, const char* player ) noexcept {
+		if( player[ 0 ] == '\0' )
+			return false;
+
+		for( const speedrun::runner_t& runner : run.m_runners ) {
+			if( !runner.m_guest && equal_without_case( runner.m_name, player ) )
+				return true;
+		}
+
+		return false;
+	}
+
+	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, const char* player,
+	                               board_row_t* rows, std::size_t capacity ) {
 		const std::size_t  count = std::min( runs.size( ), capacity );
 		const std::int32_t shown = static_cast< std::int32_t >( count );
 		const std::int32_t last  = static_cast< std::int32_t >( runs.size( ) ) - shown;
@@ -327,10 +339,15 @@ namespace p2sr::fullgame {
 		first = std::clamp( first, 0, last );
 
 		for( std::int32_t run = first; run < first + shown; ++run ) {
+			const speedrun::run_t& shown_run = runs[ static_cast< std::size_t >( run ) ];
+
 			// a run keeps its slot while the window scrolls.
 			board_row_t& row = rows[ row_window_slot( run, static_cast< std::int32_t >( capacity ) ) ];
 			if( row.m_run != run )
-				row = board_row( runs[ static_cast< std::size_t >( run ) ], run );
+				row = board_row( shown_run, run );
+
+			// the name can change while the board is held.
+			row.m_you = player_ran( shown_run, player );
 		}
 
 		return count;

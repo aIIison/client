@@ -2,6 +2,9 @@
 <head>
 	<title>Demos</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/player_card.rml"/>
+	<link type="text/template" href="../../theme/profile_box.rml"/>
+	<link type="text/rcss" href="../../theme/player_card.rcss"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
@@ -194,7 +197,10 @@
 				<span class="screen-subtitle">{{ subtitle }}</span>
 			</div>
 		</div>
-		<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+		<div class="screen-actions">
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="profile-box" data-model="player"><template src="p2sr-profile-box"/></div>
+		</div>
 	</div>
 
 	<div class="row spread browser-tools screen-body">

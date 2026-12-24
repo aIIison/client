@@ -189,6 +189,7 @@ namespace p2sr {
 		// Demos' worker.
 		demos( ).m_demos_screen.remove( );
 		menus( ).m_menu.remove( );
+		menus( ).m_player_card.remove( );
 
 		// the boards after the screens that ask them; the leaderboard's worker stops before the store its cache
 		// writes into.
