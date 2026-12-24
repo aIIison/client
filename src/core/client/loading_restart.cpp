@@ -507,6 +507,8 @@ namespace p2sr {
 
 	// with the engine's teleport that bookmarks use; false when the server didn't take one.
 	bool LoadingPart::place_players( ) {
+		m_client->run( ).m_instant_restart.player_placed( );
+
 		for( std::size_t index = 0; index < m_resume.m_player_count; ++index ) {
 			const game_restart::player_t& player = m_resume.m_players[ index ];
 

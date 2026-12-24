@@ -175,8 +175,8 @@ namespace p2sr::sandbox {
 		void add_crosshair_settings( Config& config ) {
 			const setting_info_t samples[]{
 			    number( "hud_scale", "HUD", "HUD scale",
-			            "The size of the whole HUD in percent, on top of each element's own size.",
-			            setting_type_t::integer, 100.0, 50.0, 200.0 ),
+			            "The size of the whole HUD, on top of each element's own size.", setting_type_t::integer, 100.0,
+			            50.0, 200.0 ),
 
 			    // the style and its measures.
 			    choice( "crosshair_style", "Crosshair", "Style", "", "classic", styles, std::size( styles ) ),
@@ -236,8 +236,8 @@ namespace p2sr::sandbox {
 
 			    // the core adds it before the Console feature adds its rows.
 			    console::details_setting_info( ),
-			    number( "console_height", "Console", "Console height",
-			            "How far down the screen it reaches, in percent.", setting_type_t::integer, 40.0, 20.0, 90.0 ),
+			    number( "console_height", "Console", "Console height", "How far down the screen it reaches.",
+			            setting_type_t::integer, 40.0, 20.0, 90.0 ),
 			    number( "console_notify_lines", "Console", "Lines at the top left",
 			            "How many recent lines show while you play.", setting_type_t::integer, 0.0, 0.0, 32.0 ),
 			    number( "console_notify_time", "Console", "Seconds they stay", "", setting_type_t::integer, 8.0, 1.0,

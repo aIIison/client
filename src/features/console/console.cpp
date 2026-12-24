@@ -142,8 +142,8 @@ namespace p2sr::console {
 
 	void Console::add_settings( Config& config ) {
 		const setting_info_t height = number_setting( height_setting, "Console height",
-		                                              "How far down the screen it reaches, in percent.", default_height,
-		                                              min_height, max_height );
+		                                              "How far down the screen it reaches.", default_height, min_height,
+		                                              max_height );
 		m_height_setting            = find_or_add( config, height );
 
 		// the game's notify area at the top left, by its defaults 8 lines for 8 seconds.

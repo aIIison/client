@@ -85,8 +85,9 @@ namespace p2sr::instant_restart {
 		void saved( bool worked, const char* why );
 		void loaded( bool worked, const char* why );
 
-		// a savestate of the player's own is about to load: a drop in it says nothing about the level's start.
-		void player_loads( );
+		// the player is put somewhere else (a savestate of their own, a bookmark, or their place from before the game
+		// restarted): what comes after says nothing about the level's start.
+		void player_placed( );
 
 		// the level went before the savestate was made or loaded: the next one is no restart's.
 		void left( );

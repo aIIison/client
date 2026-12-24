@@ -78,6 +78,8 @@ namespace p2sr {
 
 	// the local player is the server's player 0, a guest its player 1.
 	bool ToolsPart::teleport_player( const vector_t* position, const vector_t* angles, const vector_t* velocity ) {
+		m_client->run( ).m_instant_restart.player_placed( );
+
 		return m_client->game( ).m_engine.teleport( 0, position, angles, velocity );
 	}
 
@@ -132,7 +134,7 @@ namespace p2sr {
 			return false;
 
 		if( load )
-			m_client->run( ).m_instant_restart.player_loads( );
+			m_client->run( ).m_instant_restart.player_placed( );
 
 		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );
