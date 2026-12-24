@@ -507,6 +507,27 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		bool moves( std::uint8_t mask, const double* values, std::int32_t x, std::int32_t y ) {
+			const std::uint8_t     bits[ 2 ]{ mask, 0 };
+			const os::raw_motion_t moved = os::read_raw_motion( bits, sizeof( bits ), values );
+
+			return moved.m_x == x && moved.m_y == y;
+		}
+
+		// XInput 2's reports hold a value only for the axes in their mask, in order; the first two are the mouse's
+		// movement, whole counts as SDL reads them, and the others are the wheel's.
+		bool test_raw_motion( ) {
+			const double both[]{ 3.0, -4.0 };
+			const double one[]{ -7.0 };
+			const double parts[]{ 2.9, -2.9 };
+			const double wheel[]{ 120.0, 15.0 };
+			const double all[]{ 5.0, 6.0, 120.0 };
+
+			return moves( 0b0011, both, 3, -4 ) && moves( 0b0001, one, -7, 0 ) && moves( 0b0010, one, 0, -7 ) &&
+			       moves( 0b0011, parts, 2, -2 ) && moves( 0b1100, wheel, 0, 0 ) && moves( 0b0111, all, 5, 6 ) &&
+			       moves( 0, nullptr, 0, 0 ) && os::read_raw_motion( nullptr, 0, nullptr ).m_x == 0;
+		}
+
 		void add_deltas( os::RawMouseDeltas& deltas, int times ) {
 			for( int index = 0; index < times; ++index )
 				deltas.add( 3, -2 );
@@ -727,8 +748,8 @@ namespace p2sr::tests {
 			       wraps.press( raw::left_down, 0x10u ) == legacy::left_double;
 		}
 
-		// the thread that owns the mouse refuses without a window and, on
-		// Linux, always; it reports nothing while stopped.
+		// the thread that owns the mouse refuses without a window, and
+		// reports nothing while stopped.
 		bool test_raw_input_thread_refusals( ) {
 			os::RawInputThread thread;
 			os::RawMouseDeltas deltas;
@@ -827,6 +848,7 @@ namespace p2sr::tests {
 		    { "display_sizes", test_display_sizes },
 		    { "folder_watch", test_folder_watch },
 		    { "raw_input_records", test_raw_input_records },
+		    { "raw_motion", test_raw_motion },
 		    { "raw_mouse_deltas", test_raw_mouse_deltas },
 		    { "legacy_mouse_messages", test_legacy_mouse_messages },
 		    { "legacy_mouse_double_clicks", test_legacy_mouse_double_clicks },

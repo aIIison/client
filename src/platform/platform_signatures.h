@@ -30,6 +30,9 @@ namespace p2sr::game {
 		// the count divider on Linux: the engine client's GetMouseDelta (slot 161), where the
 		// client reads the mouse. it is told when the game drops a read.
 		const char* mouse_delta_code{ };
+
+		// Linux: the launcher's function behind it (CSDLMgr, slot 21), whose sums the raw mouse thread adds to.
+		const char* mouse_sums_code{ };
 	};
 
 	// Portal 2's values for the running OS.

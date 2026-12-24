@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <cstdio>
 #include <iterator>
 #include <thread>
 
@@ -534,19 +535,24 @@ namespace p2sr::os {
 		return m_impl ? m_impl->m_batches.load( std::memory_order_relaxed ) : 0;
 	}
 
-	std::uint64_t RawInputThread::reclaims( ) const noexcept {
-		return m_impl ? m_impl->m_reclaims.load( std::memory_order_relaxed ) : 0;
-	}
-
 	const char* RawInputThread::problem( ) const noexcept {
 		return m_impl ? m_impl->m_problem : nullptr;
 	}
 
-	bool RawInputThread::game_registered( ) const noexcept {
-		return m_impl && m_impl->m_game_registered;
+	// the last two: what the game had registered for the mouse when the thread started, and how often the thread
+	// found the mouse registered to the game again (it had attached its window anew) and took it back.
+	void RawInputThread::describe( char* out, std::size_t size ) const noexcept {
+		const bool          registered = m_impl && m_impl->m_game_registered;
+		const unsigned      flags      = registered ? m_impl->m_game_device.dwFlags : 0;
+		const std::uint64_t reclaims   = m_impl ? m_impl->m_reclaims.load( std::memory_order_relaxed ) : 0;
+
+		std::snprintf( out, size, "legacy %s, game had 0x%x%s, %llu reclaims", legacy_off( ) ? "off" : "on", flags,
+		               registered ? "" : " (none)", static_cast< unsigned long long >( reclaims ) );
 	}
 
-	std::uint32_t RawInputThread::game_flags( ) const noexcept {
-		return m_impl ? m_impl->m_game_device.dwFlags : 0;
+	void* focused_sdl_window( bool& holds_mouse ) noexcept {
+		holds_mouse = false;
+
+		return nullptr;
 	}
 }

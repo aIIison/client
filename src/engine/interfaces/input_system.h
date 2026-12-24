@@ -33,8 +33,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t button_code_to_string_slot{ 29 };
 		static constexpr std::size_t string_to_button_code_slot{ 31 };
 
-		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks poll_input_state_slot and
-		// raw_mouse_accumulators_slot, and checks the code of the other three before it reads InputSystemMouse.
+		// Windows only (docs/re/raw_mouse.md). raw_mouse hooks raw_mouse_accumulators_slot, and checks the code of
+		// the other three before it reads InputSystemMouse.
 		static constexpr std::size_t attached_window_slot{ 41 };    // the window the input system is attached to
 		static constexpr std::size_t set_cursor_icon_slot{ 44 };    // the cursor it shows; null hides it
 		static constexpr std::size_t set_mouse_capture_slot{ 46 };  // the window that holds the mouse; null frees it

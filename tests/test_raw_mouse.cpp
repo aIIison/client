@@ -31,6 +31,7 @@ namespace p2sr::tests {
 		struct mouse_stream_t {
 			mouse_random_t m_random;
 			bool           m_late_batches{ };  // some batches end only after the poll
+			bool           m_at_poll{ };       // Linux: the counts join the game's sums at the poll, not at the read
 
 			// stock: the input system's sums, and the reports waiting for the pump.
 			std::int32_t  m_stock_x{ 7 };
@@ -86,6 +87,9 @@ namespace p2sr::tests {
 					m_late_x += m_batch_x != 0;
 
 				m_latch.latch( m_pending );
+
+				if( m_at_poll )
+					m_latch.read( m_game_x, m_game_y );
 			}
 
 			// the getter: both paths give the same, unless a batch may be late.
@@ -107,8 +111,8 @@ namespace p2sr::tests {
 			bool drains( ) {
 				end_batch( );
 				m_latch.latch( m_pending );
-				int x{ };
-				int y{ };
+				int x{ m_game_x };
+				int y{ m_game_y };
 				m_latch.read( x, y );
 				m_read_x += static_cast< std::uint32_t >( x );
 
@@ -123,7 +127,7 @@ namespace p2sr::tests {
 		// whole: nothing is lost or counted twice.
 		bool test_raw_mouse_equality( ) {
 			for( std::uint32_t seed = 1; seed <= 64; ++seed ) {
-				mouse_stream_t stream{ { seed }, seed % 2 == 0 };
+				mouse_stream_t stream{ { seed }, seed % 2 == 0, seed % 4 < 2 };
 
 				for( int step = 0; step < 4000; ++step ) {
 					const std::uint32_t what = stream.m_random.next( 10 );
@@ -339,19 +343,26 @@ namespace p2sr::tests {
 			                                                   0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
 			static constexpr std::uint8_t accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b,
 			                                              0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
-			return !ported.mouse_delta_code &&
+			return !ported.mouse_delta_code && !ported.mouse_sums_code &&
 			       matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
 			       matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
 			       matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
 			       matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
 		}
 
-		// Linux has GetMouseDelta whole and none of the checks.
+		// Linux has GetMouseDelta whole, in the engine and in the launcher, and none of the input system's checks.
 		bool raw_mouse_on_linux( const game::platform_signatures_t& ported ) {
 			static constexpr std::uint8_t mouse_delta[]{ 0xa1, 0xf4, 0x6f, 0xc3, 0x00, 0x0f, 0xb6, 0x4c,
 			                                             0x24, 0x10, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04,
 			                                             0x89, 0x4c, 0x24, 0x10, 0xff, 0x62, 0x54 };
+			static constexpr std::uint8_t mouse_sums[]{
+			    0x8b, 0x44, 0x24, 0x04, 0x66, 0x0f, 0xef, 0xc0, 0x8b, 0x54, 0x24, 0x08, 0xf3, 0x0f, 0x2a,
+			    0x40, 0x24, 0xf3, 0x0f, 0x59, 0x80, 0xd0, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x2c, 0xc8, 0x66,
+			    0x0f, 0xef, 0xc0, 0x89, 0x0a, 0x8b, 0x54, 0x24, 0x0c, 0xf3, 0x0f, 0x2a, 0x40, 0x28, 0xf3,
+			    0x0f, 0x59, 0x80, 0xd4, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x2c, 0xc8, 0x89, 0x0a, 0xc7, 0x40,
+			    0x28, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x40, 0x24, 0x00, 0x00, 0x00, 0x00, 0xc3 };
 			return matches_recorded( ported.mouse_delta_code, mouse_delta, sizeof( mouse_delta ) ) &&
+			       matches_recorded( ported.mouse_sums_code, mouse_sums, sizeof( mouse_sums ) ) &&
 			       !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code &&
 			       !ported.raw_mouse_accumulators_code;
 		}
