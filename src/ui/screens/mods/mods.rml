@@ -182,7 +182,7 @@
 					</div>
 					<div class="empty-state swap" data-class-hidden="mods.size != 0">No mods yet. To add one, put its folder in {{ folder }}.</div>
 					<div data-for="mod : mods">
-						<div class="setting" data-class-focused="mod.focused &amp;&amp; focus_shown" data-event-mousedown="point(mod.index, 0)">
+						<div class="setting glide" data-class-focused="mod.focused &amp;&amp; focus_shown" data-event-mousedown="point(mod.index, 0)">
 							<div class="setting-text">
 								<div class="mod-title">
 									<keep-in-view data-attrif-on="mod.focused &amp;&amp; focus_shown"/>
@@ -194,7 +194,7 @@
 								</div>
 								<div class="setting-description" data-if="mod.author != ''">by {{ mod.author }}</div>
 								<div class="mod-detail" data-if="mod.detail != ''" data-class-error="mod.state == 3">{{ mod.detail }}</div>
-								<div class="mod-note reveal" data-class-hidden="!mod.pending">{{ mod.note }}</div>
+								<div class="mod-note swap" data-class-hidden="!mod.pending">{{ mod.note }}</div>
 							</div>
 							<div class="setting-controls">
 								<span class="status mod-state" data-class-error="mod.state == 3"><span class="dot" data-class-waiting="mod.state == 1" data-class-off="mod.state == 2" data-class-recording="mod.state == 3"/>{{ mod.state_name }}</span>
@@ -215,7 +215,7 @@
 						</div>
 					</div>
 					<div class="settings-notice"><span><span class="status">{{ status }}</span>{{ notice }}</span></div>
-					<div class="setting" data-class-focused="focus == 0 &amp;&amp; focus_shown" data-event-mousedown="point(0, 0)">
+					<div class="setting glide" data-class-focused="focus == 0 &amp;&amp; focus_shown" data-event-mousedown="point(0, 0)">
 						<div class="setting-text">
 							<div class="setting-label"><keep-in-view data-attrif-on="focus == 0 &amp;&amp; focus_shown"/>Apply changes on their own</div>
 							<div class="setting-description">Reloads a modpack a moment after a file in its folder changes.</div>
@@ -231,8 +231,8 @@
 							<div class="setting-text">
 								<div class="setting-label"><keep-in-view data-attrif-on="focus == pack.index + 1 &amp;&amp; focus_shown"/>{{ pack.name }}</div>
 								<div class="setting-description">{{ pack.detail }}</div>
-								<div class="mod-detail error reveal" data-class-hidden="pack.error == ''">{{ pack.error }}</div>
-								<div class="modpack-warning reveal" data-class-hidden="pack.warning == ''">{{ pack.warning }}</div>
+								<div class="mod-detail error swap" data-class-hidden="pack.error == ''">{{ pack.error }}</div>
+								<div class="modpack-warning swap" data-class-hidden="pack.warning == ''">{{ pack.warning }}</div>
 							</div>
 							<div class="setting-controls">
 								<icon-button class="button small icon-button ghost" data-class-disabled="pack.first" data-event-click="up(pack.index)" tip="Move up (Shift+Up)"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
@@ -252,7 +252,7 @@
 						<div class="mod-view-name">{{ view_name }}<span class="map-name" data-if="view_version != ''">{{ view_version }}</span></div>
 						<div class="button small" data-model="settings" data-event-click="restore()">Restore defaults</div>
 					</div>
-					<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 0 || row.kind == 3" data-attr-spy-row="row.id + 1048576"><template src="p2sr-settings-row"/></div>
+					<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 0 || row.kind == 3" data-attr-spy-row="row.id + 1048576"><template src="p2sr-settings-row"/></div>
 					<div data-model="settings"><template src="p2sr-place-editor"/></div>
 				</div>
 			</div>

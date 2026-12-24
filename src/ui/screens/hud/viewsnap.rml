@@ -19,11 +19,13 @@
 
 		.viewsnap-value {
 			max-width: 300dp;
+			white-space: normal;
 			text-align: right;
 		}
 
 		.viewsnap-note {
 			max-width: 380dp;
+			white-space: normal;
 			line-height: 1.4;
 			font-size: 13dp;
 			color: #FF9A4D;
@@ -31,7 +33,7 @@
 	</style>
 </head>
 <body data-model="viewsnap">
-	<div id="hud-content" class="hud-panel compact">
+	<div id="hud-content" class="hud-panel compact glide">
 		<div class="row spread" style="gap: 24dp;"><span class="strong text-strong">{{ title }}</span><span class="mono strong swap" data-class-hidden="!has_count">{{ count }}</span></div>
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!has_move"><span class="text-3">{{ label }}</span><span class="strong viewsnap-value">{{ move }}</span></div>
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!has_aim"><span class="text-3">Aim</span><span class="strong viewsnap-value">{{ aim }}</span></div>

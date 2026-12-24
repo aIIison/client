@@ -2,6 +2,7 @@
 
 #include "elements/commit_field.h"
 #include "elements/fit_table.h"
+#include "elements/page_turn.h"
 #include "elements/fold_row.h"
 #include "elements/graph_element.h"
 #include "elements/icon_button.h"
@@ -270,6 +271,7 @@ namespace p2sr {
 
 		// our own elements.
 		register_fit_table_element( );
+		register_page_turn_element( );
 		register_graph_element( );
 		register_icon_button_element( );
 		register_keep_in_view_element( );
@@ -295,6 +297,8 @@ namespace p2sr {
 
 		m_rml_started = true;
 		m_sounds.listen( m_context );
+		m_folds.start( member_callback< &UiBackend::steady >, this );
+		m_glides.start( member_callback< &UiBackend::steady >, this );
 		load_toasts( );
 
 		return true;
@@ -533,13 +537,26 @@ namespace p2sr {
 		return world;
 	}
 
+	void UiBackend::update_contexts( ) {
+		m_hud_context->Update( );
+		m_context->Update( );
+	}
+
 	void UiBackend::update_documents( bool toasts, double now ) {
 		// the fades first: they decide what is still shown.
 		if( m_fading > 0 || m_hud_fading > 0 )
 			update_fades( );
 
-		m_hud_context->Update( );
-		m_context->Update( );
+		m_glides.release( );
+		update_contexts( );
+
+		// what came or went is measured now, and laid out again from where it starts.
+		if( m_folds.update( ) )
+			update_contexts( );
+
+		// a box that changed size with it goes there from the size it had.
+		if( m_glides.update( ) )
+			update_contexts( );
 
 		// an anchored element that changed size moved: laid out again
 		// before drawing, so it never shows a frame out of place.
@@ -552,6 +569,8 @@ namespace p2sr {
 
 		// until then nothing moves on its own.
 		m_update_due = now + std::min( m_context->GetNextUpdateDelay( ), m_hud_context->GetNextUpdateDelay( ) );
+		if( m_glides.moving( ) )
+			m_update_due = now;
 	}
 
 	// the game's picture fades in from the shade over it.

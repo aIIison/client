@@ -41,7 +41,7 @@
 				<div data-for="page : pages">
 					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
 					<div class="nav-page" data-class-selected="page.index == list_page" data-event-click="page(page.index)">{{ page.label }}</div>
-					<div class="nav-sections appear" data-if="page.index == list_page">
+					<div class="nav-sections swap" data-class-hidden="page.index != list_page">
 						<div class="nav-section" data-for="entry : sections" data-class-selected="entry.index == section" data-event-click="section(entry.index)"><keep-in-view data-attrif-on="entry.index == section"/>{{ entry.label }}</div>
 					</div>
 				</div>
@@ -54,7 +54,7 @@
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
+				<div class="list-row" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
 				<template src="p2sr-place-editor"/>
 			</div>
 

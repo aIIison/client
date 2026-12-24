@@ -324,6 +324,7 @@ namespace p2sr::hud {
 		refresh_performance( );
 		push_movement( true, true );
 		preview_connection( );
+		m_registry.show_samples( true );
 		m_sources.m_ui->set_hud_visible( true );
 	}
 
@@ -338,6 +339,7 @@ namespace p2sr::hud {
 		m_first           = true;
 		refresh_attempts( );
 		end_connection_preview( );
+		m_registry.show_samples( false );
 
 		// the movement stats' own jumps again, or none: they start afresh when next shown.
 		if( m_movement_live )

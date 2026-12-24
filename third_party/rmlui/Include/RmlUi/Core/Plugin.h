@@ -22,6 +22,7 @@ public:
 		EVT_DOCUMENT = (1 << 1),   // DocumentOpen, DocumentLoad, DocumentUnload
 		EVT_ELEMENT = (1 << 2),    // ElementCreate, ElementDestroy
 		EVT_DATA_MODEL = (1 << 3), // DataModelCreate, DataModelDestroy
+		EVT_CLASS = (1 << 4),      // p2sr patch: ElementClass, not part of EVT_ALL
 
 		EVT_ALL = EVT_BASIC | EVT_DOCUMENT | EVT_ELEMENT | EVT_DATA_MODEL
 	};
@@ -52,6 +53,8 @@ public:
 	virtual void OnElementCreate(Element* element);
 	/// Called when an element is destroyed.
 	virtual void OnElementDestroy(Element* element);
+	/// p2sr patch (#1793, third_party/rmlui/P2SR_PATCHES.md): called when a class was set on or removed from an element.
+	virtual void OnElementClass(Element* element, const String& class_name, bool set);
 
 	/// Called when a new data model is created on a context.
 	virtual void OnDataModelCreate(Context* context, const String& name);

@@ -27,6 +27,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/elements/colour_picker.cpp
   src/ui/elements/text_hit.cpp
   src/ui/mouse_events.cpp
+  src/ui/fold_motion.cpp
+  src/ui/held_style.cpp
+  src/ui/size_motion.cpp
   src/ui/elements/graph_element.cpp
   src/ui/elements/icon_button.cpp
   src/ui/elements/keep_in_view.cpp
@@ -35,6 +38,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/elements/number_slider.cpp
   src/ui/elements/label_tween.cpp
   src/ui/elements/fit_table.cpp
+  src/ui/elements/page_turn.cpp
   src/ui/elements/row_window.cpp
   src/ui/elements/scroll_spy.cpp
   src/ui/elements/commit_field.cpp

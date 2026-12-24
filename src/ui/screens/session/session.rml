@@ -71,19 +71,12 @@
 		}
 
 		/* the line and the rows share one scroll, so the list itself doesn't
-		   scroll here. Its scrollbar always keeps its place, so the rows
-		   don't narrow when Switch to Practice makes them overflow; in Run
-		   mode, which fits, the thumb is clear, and it fades in with the
-		   practice rows. */
+		   scroll here. */
 		.session-scroll {
 			flex: 1 1 0dp;
 			min-height: 0dp;
-			overflow-y: scroll;
+			overflow-y: auto;
 			padding-right: 12dp;
-		}
-
-		.session-scroll.fits scrollbarvertical sliderbar {
-			background-color: transparent;
 		}
 
 		/* a change of where (Switch to Practice): the rows wait a frame
@@ -153,13 +146,13 @@
 			<div class="settings-bar" data-model="settings">
 				<template src="p2sr-value-bind"/>
 			</div>
-			<div class="session-scroll" data-class-fits="run_locked">
+			<div class="session-scroll">
 				<div class="session-mode swap" data-class-hidden="!run_locked">
 					<span class="text">The practice tools are in Practice mode.</span>
 					<div class="button small" data-event-click="practice()">Switch to Practice</div>
 				</div>
 				<div class="settings-list" data-model="settings">
-					<div class="swap page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling"><template src="p2sr-settings-row"/></div>
+					<div class="list-row page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling"><template src="p2sr-settings-row"/></div>
 					<template src="p2sr-place-editor"/>
 				</div>
 			</div>

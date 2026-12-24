@@ -228,5 +228,5 @@ int main( int count, char** arguments ) {
 	sdl.m_destroy_window( window );
 	sdl.m_quit( );
 
-	return 0;
+	return sandbox.jumps( ) == 0 ? 0 : 1;
 }

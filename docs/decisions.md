@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · The game's functions, signatures and hooks are written in one place, everywhere
+**Decision:** after the trial (issue 1780), the whole codebase describes the game's code this way, frozen contracts
+included: each function, signature, slot and field once, with its class, in `src/source_sdk/`, and one kind of hook.
+`sdk/p2sr_mod.h` stays as it is, since mods are built against it.
+**Means:** issue 1795, one PR for each area. Until its last step both ways stand side by side, and the docs that name
+the per-OS signature files change with the step that makes it true.
+
+### 2026-12-24 · maintainer · Nothing in the menus or on the HUD changes size or place at once
+**Decision:** what appears, goes or changes its size opens, closes or glides in 0.2 s: rows under a switch, notes,
+tags, cards, HUD panels. The numbers on the HUD still change at once, and so do search results and long boards while
+they scroll. A HUD element with nothing to show shows an example in the HUD editor.
+**Means:** issue 1793. `.swap`, `.glide` and `<page-turn>` do it (docs/style.md, Motion), and
+`scripts/check_jumps.py` finds what jumps.
+
 ### 2026-12-24 · maintainer · A trial of the game's functions and hooks written in one place
 **Decision:** three features try a shorter way to write engine functions, signatures, slots and hooks: each is declared
 once, with the values of both systems in the declaration. What describes Valve's code goes to `src/source_sdk/`, a
