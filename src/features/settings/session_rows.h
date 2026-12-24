@@ -22,7 +22,7 @@ namespace p2sr::settings {
 		                                             << 2 };  // a coop challenge mode chamber, for the recorded partner
 		inline constexpr std::uint32_t hosting{ 1u << 3 };    // hosting an online coop session
 		inline constexpr std::uint32_t takeover{ 1u << 4 };   // a takeover is on, so a restart goes to its point
-		inline constexpr std::uint32_t own_start{ 1u << 5 };  // none is, so a restart goes to the level's start
+		inline constexpr std::uint32_t own_start{ 1u << 5 };  // it goes to the level's start: no takeover, no coop
 	}
 
 	// where the player is, as the panel sees it.
@@ -45,7 +45,7 @@ namespace p2sr::settings {
 		const bool hosting      = !( when & session_when::hosting ) || where.m_hosting;
 
 		const bool takeover  = !( when & session_when::takeover ) || where.m_takeover;
-		const bool own_start = !( when & session_when::own_start ) || !where.m_takeover;
+		const bool own_start = !( when & session_when::own_start ) || !( where.m_takeover || where.m_coop );
 
 		return practice && coop && coop_chamber && hosting && takeover && own_start;
 	}

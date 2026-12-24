@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · Small changes get small checks; no wait after a restart in coop
+**Decision:** a small change (a row, a text, a condition) gets one local build with the unit tests. No hidden game runs
+and no CI run. Session settings don't show Wait after a restart in coop, where it has no effect.
+**Means:** such a PR has `[skip ci]` in its last commit's message and merges without waiting; the nightly build on
+main still covers both OSes. Anything with a hook, a signature, OS code or gameplay keeps the full checks.
+
 ### 2026-12-24 · maintainer · Takeover, instant savestates and restarts have one place each; no segment loops
 **Decision:** a takeover is set up on the Practice screen only. Session settings show its point and lead-in while it is
 on, under Savestates and restarts, where Wait after a restart is otherwise; nothing there starts it. Instant

@@ -38,8 +38,7 @@ namespace p2sr::instant_restart {
 		lead.m_owner       = "client";
 		lead.m_section     = "Practice";
 		lead.m_label       = "Wait after a restart";
-		lead.m_description = "How many seconds before the door or elevator lets you go an instant restart puts you. "
-		                     "In coop you start where the run does, just before the drop.";
+		lead.m_description = "How many seconds before the door or elevator lets you go an instant restart puts you.";
 		lead.m_type        = setting_type_t::decimal;
 		lead.m_default     = 3.0;
 		lead.m_minimum     = 0.0;

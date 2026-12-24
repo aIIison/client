@@ -260,19 +260,22 @@ namespace p2sr::tests {
 			const std::string practice = panel_shows( config, panel, { true, false, false, false, false } );
 			const std::string hosting  = panel_shows( config, panel, { true, true, true, true, false } );
 			const std::string takeover = panel_shows( config, panel, { true, false, false, false, true } );
-			const bool        contexts =
-			    run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
-			    run_solo.find( "|Entity handles (EHM):" ) != std::string::npos &&
-			    run_solo.find( "ehm_slot" ) == std::string::npos &&
-			    practice.find( "Savestates and restarts:bookmark_slot,instant_restart_lead,|" ) == 0 &&
+			const bool contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
+			                      run_solo.find( "|Entity handles (EHM):" ) != std::string::npos &&
+			                      run_solo.find( "ehm_slot" ) == std::string::npos &&
+			                      practice.find( "Savestates and restarts:bookmark_slot,instant_restart_lead,|" ) ==
+			                          0 &&
 
-			    // a takeover's rows take the place of the wait after a restart.
-			    takeover.find( "Savestates and restarts:bookmark_slot,takeover_point,"
-			                   "takeover_lead_in,|" ) == 0 &&
-			    practice.find( "guest_" ) == std::string::npos &&
-			    hosting.find( "instant_restart_lead,guest_bookmarks,guest_savestates," ) != std::string::npos &&
-			    practice.find( "|Run:" ) != std::string::npos &&
-			    practice.find( "|Entity handles (EHM):" ) != std::string::npos;
+			                      // a takeover's rows take the place of the wait after a restart.
+			                      takeover.find( "Savestates and restarts:bookmark_slot,takeover_point,"
+			                                     "takeover_lead_in,|" ) == 0 &&
+			                      practice.find( "guest_" ) == std::string::npos &&
+			                      hosting.find( "guest_bookmarks,guest_savestates," ) != std::string::npos &&
+
+			                      // in coop a restart goes to the run's start, so there is no wait.
+			                      hosting.find( "instant_restart_lead" ) == std::string::npos &&
+			                      practice.find( "|Run:" ) != std::string::npos &&
+			                      practice.find( "|Entity handles (EHM):" ) != std::string::npos;
 
 			if( !contexts )
 				std::printf( "\n  run: %s\n  practice: %s\n  hosting: %s\n  takeover: %s\n", run_solo.c_str( ),
