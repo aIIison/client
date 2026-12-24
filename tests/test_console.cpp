@@ -1,6 +1,7 @@
 #include "config.h"
 #include "console.h"
 #include "console/console.h"
+#include "console/console_completion.h"
 #include "console/console_logic.h"
 #include "console_capture.h"
 #include "console_log.h"
@@ -23,6 +24,7 @@
 #include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -454,6 +456,8 @@ namespace p2sr::tests {
 			    { "BIND mw", completes_t::key, "MWHEELUP", "BIND MWHEELUP " },
 			    { "bind \"mw", completes_t::key, "MWHEELUP", "bind MWHEELUP " },
 			    { "noclip; unbind ", completes_t::bound_key, "f", "noclip; unbind f " },
+			    { "BindToggle ", completes_t::key, "f", "BindToggle f " },
+			    { "bind f \"bindtoggle mw", completes_t::key, "MWHEELUP", "bind f \"bindtoggle MWHEELUP " },
 
 			    // what it runs: in quotes once it is more than one word, unless one is open.
 			    { "bind f ", completes_t::command, "noclip", "bind f noclip " },
@@ -479,6 +483,91 @@ namespace p2sr::tests {
 			const bool closed = console::completing( "bind f \"noclip\"" ).m_kind == completes_t::arguments;
 
 			return nothing && bound && !bound[ 0 ] && closed;
+		}
+
+		// the values of a game's few variables, sv_gravity and name changed from their defaults. everything else is a
+		// command.
+		const char* fake_value( void*, const char* name ) {
+			if( equal_without_case( name, "sv_cheats" ) )
+				return "0";
+			if( equal_without_case( name, "sv_gravity" ) )
+				return "800";
+			if( equal_without_case( name, "name" ) )
+				return "Chell Doe";
+
+			return equal_without_case( name, "con_logfile" ) ? "" : nullptr;
+		}
+
+		const char* fake_default( void*, const char* name ) {
+			if( equal_without_case( name, "sv_gravity" ) )
+				return "600";
+
+			return equal_without_case( name, "name" ) ? "unnamed" : fake_value( nullptr, name );
+		}
+
+		// what is listed for the end of a line, "<the line after the pick> (<what stands beside it>)" each.
+		std::string listed( const char* typed ) {
+			const console::completing_t part = console::completing( typed );
+			if( part.m_kind != console::completes_t::arguments )
+				return "no arguments";
+
+			const console::Completions              names = sample_completions( );
+			const console::variables_t              variables{ &names, &fake_value, &fake_default, nullptr };
+			std::vector< console::command_entry_t > found;
+			console::list_arguments( typed + part.m_start, part.m_bind, variables, found );
+
+			std::string lines;
+			for( const console::command_entry_t& entry : found )
+				lines += console::completed_line( typed, entry.m_name ) + " (" + entry.m_help + ")|";
+
+			return lines;
+		}
+
+		// after a variable: its value now and its default, where they start with what is typed.
+		bool test_listed_values( ) {
+			const bool both = listed( "sv_gravity " ) == "sv_gravity 800 (Its value now)|sv_gravity 600 (Its default)|";
+			const bool typed = listed( "noclip; SV_GRAVITY 6" ) == "noclip; SV_GRAVITY 600 (Its default)|" &&
+			                   listed( "sv_gravity 7" ).empty( );
+			const bool same = listed( "sv_cheats " ) == "sv_cheats 0 (Its value now, the default)|";
+
+			// in a bind: the quotes it needs, unless they are open.
+			const bool bound =
+			    listed( "bind f sv_cheats " ) == "bind f \"sv_cheats 0\" (Its value now, the default)|" &&
+			    listed( "bind f \"noclip; sv_gravity 8" ) == "bind f \"noclip; sv_gravity 800 (Its value now)|";
+
+			// a value of two words, or of none, has quotes of its own, which a bind has no room for.
+			const bool quoted = listed( "name \"ch" ) == "name \"Chell Doe\" (Its value now)|" &&
+			                    listed( "con_logfile " ) == "con_logfile \"\" (Its value now, the default)|" &&
+			                    listed( "bind f name " ) == "bind f \"name unnamed\" (Its default)|";
+
+			// a command has none.
+			return both && typed && same && bound && quoted && listed( "noclip " ).empty( );
+		}
+
+		// the commands that take a variable list the variables, and no command.
+		bool test_listed_variables( ) {
+			const std::string cheats  = "sv_cheats (Allow cheats on server)|";
+			const std::string gravity = "sv_gravity (World gravity.)|";
+
+			const bool all = listed( "toggle " ) == "toggle " + cheats + "toggle " + gravity &&
+			                 listed( "incrementvar " ) == "incrementvar " + cheats + "incrementvar " + gravity &&
+			                 listed( "MULTVAR " ) == "MULTVAR " + cheats + "MULTVAR " + gravity;
+
+			// the names that start with what is typed, and those that contain it; a command that does isn't one.
+			const bool typed = listed( "toggle sv_g" ) == "toggle " + gravity &&
+			                   listed( "toggle cheat" ) == "toggle " + cheats && listed( "toggle noc" ).empty( );
+
+			// BindToggle's key comes first.
+			const bool key = listed( "BindToggle f" ) == "no arguments" &&
+			                 listed( "BindToggle f sv_g" ) == "BindToggle f " + gravity;
+
+			// in a bind, and after a ';'.
+			const bool bound = listed( "bind f toggle sv_g" ) == "bind f \"toggle sv_gravity\" (World gravity.)|" &&
+			                   listed( "bind f \"noclip; toggle sv_g" ) == "bind f \"noclip; toggle " + gravity &&
+			                   listed( "bind f \"BindToggle g sv_g" ) == "bind f \"BindToggle g " + gravity;
+
+			// nothing more once the variable is typed: what follows stays as it is.
+			return all && typed && key && bound && listed( "toggle sv_cheats 1" ).empty( );
 		}
 
 		// Tab goes through every match, not only the ones shown; the
@@ -1143,6 +1232,8 @@ namespace p2sr::tests {
 		    { "console history", &test_history },
 		    { "console completions", &test_completions },
 		    { "console completed lines", &test_completed_lines },
+		    { "console listed values", &test_listed_values },
+		    { "console listed variables", &test_listed_variables },
 		    { "console completion cycling", &test_completion_cycling },
 		    { "console engine settings", &test_engine_settings },
 		    { "console filter setting", &test_filter_setting },
