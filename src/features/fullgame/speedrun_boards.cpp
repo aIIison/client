@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "files.h"
 #include "http_body.h"
+#include "text.h"
 #include "version.h"
 
 #include <cstdlib>
@@ -19,6 +20,7 @@ namespace p2sr::speedrun {
 
 		// speedrun.com's answer when a client asks too often.
 		constexpr std::int32_t too_many_requests{ 420 };
+		constexpr std::int32_t unknown_page{ 404 };
 
 		os::http_response_t system_transport( void*, const os::http_request_t& request ) {
 			return os::http_get( request );
@@ -141,6 +143,13 @@ namespace p2sr::speedrun {
 		return queue( request_t::run, run_id, 0 );
 	}
 
+	request_id_t Boards::personal_bests( const char* user_name ) {
+		if( !valid_user_name( user_name ) )
+			return invalid_request;
+
+		return queue( request_t::personal_bests, user_name, 0 );
+	}
+
 	request_id_t Boards::queue( request_t request, const char* key, std::int32_t top ) {
 		if( !m_installed )
 			return invalid_request;
@@ -235,6 +244,9 @@ namespace p2sr::speedrun {
 		if( job.m_request == request_t::run )
 			return m_cache_folder + "/run_" + job.m_key + ".json";
 
+		if( job.m_request == request_t::personal_bests )
+			return m_cache_folder + "/bests_" + lowercase( job.m_key ) + ".json";
+
 		// each depth is cached on its own; the first page keeps the name it always had.
 		std::string name = "/board_" + job.m_key;
 		if( job.m_top != board_top )
@@ -279,9 +291,21 @@ namespace p2sr::speedrun {
 		return result;
 	}
 
+	std::string Boards::request_url( const job_t& job ) {
+		const char* key = job.m_key.c_str( );
+
+		switch( job.m_request ) {
+		case request_t::board:
+			return board_url( key, job.m_top );
+		case request_t::run:
+			return run_url( key );
+		default:
+			return personal_bests_url( key );
+		}
+	}
+
 	void Boards::ask( const job_t& job, const cached_t& cached, result_t& result ) {
-		const char*       key = job.m_key.c_str( );
-		const std::string url = job.m_request == request_t::board ? board_url( key, job.m_top ) : run_url( key );
+		const std::string url = request_url( job );
 
 		// the request.
 		http_body_t        received{ max_body };
@@ -314,7 +338,13 @@ namespace p2sr::speedrun {
 			return;
 		}
 
-		// a 404 for a run that is gone is an answer, not an outage; a 420 is speedrun.com not answering for now.
+		// a run that is gone or a player nobody knows is an answer, not an outage.
+		if( response.m_code == unknown_page ) {
+			fall_back( cached, status_t::not_found, result );
+			return;
+		}
+
+		// a 420 is speedrun.com not answering for now.
 		const bool slow_down = response.m_code == too_many_requests;
 		if( slow_down )
 			m_quiet_until = answered_at + backoff;
@@ -336,6 +366,9 @@ namespace p2sr::speedrun {
 		if( request == request_t::board )
 			return parse_board( body.data( ), body.size( ), result.m_runs );
 
-		return parse_run( body.data( ), body.size( ), result.m_run );
+		if( request == request_t::run )
+			return parse_run( body.data( ), body.size( ), result.m_run );
+
+		return parse_personal_bests( body.data( ), body.size( ), result.m_bests );
 	}
 }

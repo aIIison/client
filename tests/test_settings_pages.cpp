@@ -87,6 +87,7 @@ namespace p2sr::tests {
 		    "demo_commands_block",
 		    "demo_commands_blocked",
 		    "cm_finish_board_start",
+		    "speedrun_name",
 		    "leaderboard_old_fallback",
 		    "leaderboard_demo_cache_mb",
 		    "tool_sar_import",

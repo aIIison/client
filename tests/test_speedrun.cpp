@@ -314,7 +314,7 @@ namespace p2sr::tests {
 
 			// a run speedrun.com doesn't know is an answer, not an outage.
 			if( boards.run( "zzzzzzzz" ) == invalid_request || !wait_result( boards, result ) ||
-			    result.m_status != status_t::bad_response )
+			    result.m_status != status_t::not_found )
 				return false;
 
 			return true;

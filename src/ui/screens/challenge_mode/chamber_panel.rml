@@ -66,7 +66,7 @@
 				<div class="row pb-board">
 					<div class="stat small"><div class="stat-label">World record</div><div class="stat-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></div></div>
 					<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value pending" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap"><span class="late">{{ gap }}</span><span class="pending-text">—</span></div></div>
-					<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value pending"><span class="late">{{ rank }}</span><span class="pending-text">—</span></div></div>
+					<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value pending"><rank-label class="late" data-attr-rank="rank"/><span class="pending-text">—</span></div></div>
 				</div>
 			</div>
 			<span class="caption text-5 pb-note late">{{ pb_note }}</span>
@@ -77,7 +77,7 @@
 			<span class="compact-stat"><span class="compact-label">PB</span><span class="mono compact-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text">—</span></span></span>
 			<span class="compact-stat"><span class="compact-label">WR</span><span class="mono compact-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></span></span>
 			<span class="compact-stat"><span class="compact-label">Gap</span><span class="mono compact-value pending" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap"><span class="late">{{ gap }}</span><span class="pending-text">—</span></span></span>
-			<span class="compact-stat"><span class="compact-label">Rank</span><span class="mono compact-value pending"><span class="late">{{ rank }}</span><span class="pending-text">—</span></span></span>
+			<span class="compact-stat"><span class="compact-label">Rank</span><span class="mono compact-value pending"><rank-label class="late" data-attr-rank="rank"/><span class="pending-text">—</span></span></span>
 		</div>
 
 		<!-- a demo download, on either tab -->
@@ -112,7 +112,7 @@
 
 				<!-- one place: rank, the player or the coop pair, buttons and time -->
 				<div data-for="entry : board_rows" class="board-row" p2sr-layout-boundary="1" data-style-top="(entry.row * 34) + 'dp'" data-class-coop="entry.coop" data-class-you="entry.you" data-class-compared="entry.compared" data-class-focused="panel_focus == 4 + entry.row">
-					<span class="mono board-rank">{{ entry.rank }}</span>
+					<rank-label class="mono board-rank" data-attr-rank="entry.rank"/>
 					<div class="board-player solo swap" data-class-hidden="entry.coop"><div class="board-avatar"><div class="avatar-pic"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div><div class="friend-badge swap" title="Steam friend" data-class-hidden="!entry.runner_friend"><img src="../../theme/icons/friend.tga"/></div></div><span class="board-name">{{ entry.name }}</span></div>
 					<div class="board-players swap" data-class-hidden="!entry.coop">
 						<div class="board-player" data-class-atlas="entry.roles">

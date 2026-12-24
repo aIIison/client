@@ -85,6 +85,7 @@ namespace p2sr::tests {
 	test_table_t settings_pages_tests( ) noexcept;
 	test_table_t colour_picker_tests( ) noexcept;
 	test_table_t menu_screen_tests( ) noexcept;
+	test_table_t player_card_tests( ) noexcept;
 	test_table_t display_tests( ) noexcept;
 	test_table_t mods_tests( ) noexcept;
 	test_table_t mods_screen_tests( ) noexcept;

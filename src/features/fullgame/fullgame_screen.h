@@ -170,6 +170,9 @@ namespace p2sr::fullgame {
 		// the category and the start are the fullgame timer's settings, so the timer follows them.
 		void select_category( std::int32_t index );
 
+		// opens the screen on a category's board; false, saying why, for one that isn't offered.
+		bool open_board( const char* category );
+
 		// a start choice the client can start from; else it says why not.
 		bool select_start( std::int32_t index );
 

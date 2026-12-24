@@ -71,6 +71,7 @@ namespace p2sr::tests {
 		    settings_pages_tests,
 		    colour_picker_tests,
 		    menu_screen_tests,
+		    player_card_tests,
 		    display_tests,
 		    mods_tests,
 		    mods_screen_tests,

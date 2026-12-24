@@ -34,6 +34,22 @@ namespace p2sr::fullgame {
 		refresh( );
 	}
 
+	bool FullgameScreen::open_board( const char* category ) {
+		const category_t* wanted = find_category( category, experimental( ) );
+		if( !wanted ) {
+			notice( "Turn on Experimental categories in Settings to open this one" );
+			return false;
+		}
+
+		if( !open( ) )
+			return false;
+
+		select_category( static_cast< std::int32_t >( wanted - categories ) );
+		show_board( true );
+
+		return true;
+	}
+
 	void FullgameScreen::pick_tab( std::int32_t board ) {
 		show_board( board != 0 );
 	}

@@ -1,0 +1,106 @@
+#pragma once
+
+#include "config.h"
+#include "fullgame/speedrun_boards.h"
+#include "player_card_view.h"
+#include "render/avatar_cache.h"
+#include "ui.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+// the main menu's player card, beside Continue: who the player is on the challenge mode boards and on speedrun.com.
+// speedrun.com doesn't know Steam accounts, so the player gives their name there once. game thread only.
+namespace p2sr::menu {
+	// where the card's numbers come from and what its clicks do. any may be null.
+	struct player_card_sources_t {
+		// the player's points and places, null while they aren't known, and whether the first answer is still out.
+		const leaderboard::standing_t* ( *m_standing )(void* context){ };
+		bool ( *m_standing_pending )( void* context ){ };
+
+		// the player's Steam account, 0 until it is known, and its picture.
+		std::uint64_t ( *m_steam_id )( void* context ){ };
+		AvatarCache::load_fn_t m_avatar{ };
+
+		// a fullgame row opens its category's board; false for one that isn't offered.
+		bool ( *m_open_category )( void* context, const char* category ){ };
+
+		// Settings at the row with that label.
+		bool ( *m_open_setting )( void* context, const char* label ){ };
+		void* m_context{ };
+
+		const char* m_user_data{ };  // null: speedrun.com is never asked
+
+		// tests and ui_sandbox answer for speedrun.com; null asks it.
+		speedrun::Boards::transport_fn_t m_transport{ };
+	};
+
+	class PlayerCard {
+	public:
+		// the player's name on speedrun.com, and the label its Settings row is found by.
+		static constexpr const char* name_setting{ "speedrun_name" };
+		static constexpr const char* name_label{ "Your speedrun.com name" };
+
+		// how long the name has to rest before it is looked up: Settings changes it letter by letter.
+		static constexpr float settle_seconds{ 1.0f };
+
+		void install( const player_card_sources_t& sources, Config* config );
+		void remove( );
+		bool bind( Ui& ui, ui_model_t model );
+
+		// builds the card again, and asks for what is too old. the menu does so when it opens and when the boards
+		// answered.
+		void refresh( std::int64_t now );
+
+		// while the menu shows; true when the card changed.
+		bool tick( float seconds );
+
+		bool open_run( std::int32_t index );
+		bool open_name( );
+
+		const player_card_view_t& view( ) const noexcept {
+			return m_view;
+		}
+
+		// what stands in for the runs; empty while they show.
+		const char* runs_note( ) const noexcept {
+			return m_noted ? m_runs_note : "";
+		}
+
+	private:
+		const char* speedrun_name( ) const;
+		void        ask_runs( );
+		void        take_runs( const speedrun::result_t& result );
+		void        say( const char* note, const char* button = nullptr );
+		void        say_nothing( );
+
+		player_card_sources_t m_sources{ };
+		Config*               m_config{ };
+		setting_id_t          m_name_setting{ invalid_setting };
+		AvatarCache           m_avatars;
+
+		// speedrun.com: the name last asked for, when, and the request out.
+		speedrun::Boards       m_speedrun;
+		std::string            m_asked_name;
+		std::int64_t           m_asked_at{ };
+		speedrun::request_id_t m_request{ speedrun::invalid_request };
+		std::int64_t           m_now{ };
+
+		// the name as Settings has it now, and how long it has been that.
+		std::string m_typed_name;
+		float       m_name_age{ };
+
+		// bound values.
+		player_card_view_t m_view{ };
+		char               m_avatar[ 48 ]{ };
+		bool               m_known{ };    // the boards answered
+		bool               m_waiting{ };  // their first answer is still out
+
+		// what stands in for the runs, and a button under it. their texts stay while they fade out.
+		bool m_noted{ };
+		bool m_buttoned{ };
+		char m_runs_note[ 96 ]{ };
+		char m_button[ 32 ]{ };
+	};
+}

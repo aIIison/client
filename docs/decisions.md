@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · A player card on the main menu, and ranks in the website's colours
+**Decision:** the main menu has a card beside Continue with the player's challenge mode points and places (overall,
+single player, coop) and their fullgame times and places from speedrun.com. Points have the colour of the role they
+earn on the boards. Every board place the client shows has the boards website's colour for it, without extra
+saturation, and first place is a trophy instead of a number.
+**Means:** issue 1811. speedrun.com doesn't know Steam accounts, so the player gives their name there once, in
+Settings > Demos & boards > Boards. Places go through `<rank-label>` (`src/ui/elements/rank_label.h`), the colours are
+in `src/ui/rank_colour.cpp` and the roles in `src/features/boards/roles.cpp`.
+
 ### 2026-12-24 · maintainer · A script checks the signatures after a game update
 **Decision:** after a Portal 2 update a development script finds which signatures broke in the game's files, without
 starting the game, and suggests where the code is now. It never changes the source, and the client never repairs a

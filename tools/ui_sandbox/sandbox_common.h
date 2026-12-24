@@ -75,6 +75,9 @@ namespace p2sr::sandbox {
 		bool         m_hud{ };
 		bool         m_invite{ };  // --invite: --menu and --pause show a friend's coop invite
 
+		// --player STATE: --menu's player card: noname, unknown, offline or loading; else everything is known
+		std::string m_player;
+
 		// --import-offer [nosar]: --menu shows the first start's import offer; 1 with a SAR setup, 2 without
 		int         m_import_offer{ };
 		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list

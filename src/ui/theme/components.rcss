@@ -486,6 +486,15 @@ fit-table.turned {
 	background-color: #5B9DFF0F;
 }
 
+/* Rank label: a board place in the colour the boards give it, first place as a
+   trophy (ui/elements/rank_label.h):
+   <rank-label data-attr-rank="entry.rank"/> */
+rank-label img {
+	width: 1.2em;
+	height: 1.2em;
+	vertical-align: -0.24em;
+}
+
 /* Floating controls above a game or editor viewport. */
 .tool-panel {
 	box-sizing: border-box;

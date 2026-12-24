@@ -8,6 +8,7 @@
 #include "elements/icon_button.h"
 #include "elements/keep_in_view.h"
 #include "elements/label_tween.h"
+#include "elements/rank_label.h"
 #include "elements/number_slider.h"
 #include "elements/place_slot.h"
 #include "elements/row_window.h"
@@ -279,6 +280,7 @@ namespace p2sr {
 		register_fold_row_element( );
 		register_number_slider_element( );
 		register_label_tween_element( );
+		register_rank_label_element( );
 		register_row_window_element( );
 		register_scroll_spy_element( );
 		register_focus_field_element( );

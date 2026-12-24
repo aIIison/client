@@ -222,6 +222,7 @@ namespace p2sr::settings {
 		constexpr layout_row_t board_rows[]{
 		    { "feature_leaderboards" },
 		    { "cm_finish_board_start", { }, "Leaderboard starting position" },
+		    { "speedrun_name" },
 		    { "leaderboard_old_fallback" },
 		    { "leaderboard_demo_cache_mb", advanced },
 		};

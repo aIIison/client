@@ -75,9 +75,13 @@ namespace p2sr {
 		bool open_elsewhere( const char* section );
 		bool open_chamber( const char* map );
 		bool open_setting( const char* label );
-		bool continue_chamber( const char* map );
-		bool world_record( const char* map, std::int32_t& ticks );
-		bool world_record_pending( const char* map ) const;
+
+		menu::player_card_sources_t player_card_sources( ) const;
+		std::uint64_t               player_steam_id( ) const;
+		bool                        open_fullgame_board( const char* category );
+		bool                        continue_chamber( const char* map );
+		bool                        world_record( const char* map, std::int32_t& ticks );
+		bool                        world_record_pending( const char* map ) const;
 
 		// -- the challenge mode browser (menus_browser.cpp) --
 
