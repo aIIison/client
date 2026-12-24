@@ -463,11 +463,11 @@
 				<span class="eyebrow">Challenge mode</span>
 				<div class="column swap" style="gap: 6dp;" data-class-hidden="!standing_known &amp;&amp; !standing_waiting">
 					<div class="row spread standing-lead">
-						<div class="stat large"><div class="stat-label">Overall</div><div class="stat-value"><rank-label class="late" data-attr-rank="overall_rank"/></div></div>
+						<div class="stat large"><div class="stat-label">Overall</div><div class="stat-value"><rank-label class="late" trophy="none" data-attr-rank="overall_rank"/></div></div>
 						<div class="stat overall-points"><div class="stat-label">Points</div><div class="stat-value late" data-style-color="overall_colour">{{ overall_points }}</div></div>
 					</div>
 					<div class="column" style="gap: 2dp;">
-						<div class="player-row" data-for="board : standing_boards"><span class="row-name">{{ board.name }}</span><span class="row-value late" data-style-color="board.colour">{{ board.points }}</span><rank-label class="row-rank late" data-attr-rank="board.rank"/></div>
+						<div class="player-row" data-for="board : standing_boards"><span class="row-name">{{ board.name }}</span><span class="row-value late" data-style-color="board.colour">{{ board.points }}</span><rank-label class="row-rank late" trophy="none" data-attr-rank="board.rank"/></div>
 					</div>
 					<div class="row player-counts">
 						<div class="stat-line"><span>WRs</span><span class="stat-line-value first-places late">{{ world_records }}</span></div>

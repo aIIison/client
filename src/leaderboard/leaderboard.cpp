@@ -199,6 +199,13 @@ namespace p2sr {
 		return queue( board_request_t::standing, profile );
 	}
 
+	board_request_id_t Leaderboard::request_peak( const char* profile ) {
+		if( leaderboard::peak_points_url( any_base, profile ).empty( ) )
+			return invalid_board_request;
+
+		return queue( board_request_t::peak, profile );
+	}
+
 	// the key carries both ids as "<profile>/<map>"; both are digits only.
 	board_request_id_t Leaderboard::request_changelog( const char* profile, const char* map ) {
 		if( leaderboard::changelog_url( any_base, profile, map ).empty( ) )
@@ -434,6 +441,11 @@ namespace p2sr {
 			query.m_url       = leaderboard::standing_url( base, key );
 			query.m_ttl       = profile_ttl;
 			break;
+		case board_request_t::peak:
+			query.m_cache_key = "peak/" + job.m_key;
+			query.m_url       = leaderboard::peak_points_url( base, key );
+			query.m_ttl       = profile_ttl;
+			break;
 		case board_request_t::changelog: {
 			// request_changelog's "<profile>/<map>".
 			const std::size_t slash   = job.m_key.find( '/' );
@@ -595,6 +607,8 @@ namespace p2sr {
 			return leaderboard::parse_scores( data, size, result.m_scores );
 		case board_request_t::standing:
 			return leaderboard::parse_standing( data, size, result.m_standing );
+		case board_request_t::peak:
+			return leaderboard::parse_peak_points( data, size, result.m_standing.m_peak );
 		case board_request_t::changelog:
 			return leaderboard::parse_changelog( data, size, result.m_changes );
 		case board_request_t::segments:

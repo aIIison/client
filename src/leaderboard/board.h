@@ -76,6 +76,13 @@ namespace p2sr::leaderboard {
 		std::int32_t m_place;  // 0 without one
 	};
 
+	// the most points the player ever had on each board; 0 where that isn't known.
+	struct peak_points_t {
+		float m_overall;
+		float m_single_player;
+		float m_coop;
+	};
+
 	// where the player stands on the boards, from their profile there.
 	struct standing_t {
 		char           m_name[ max_name ];  // empty for a player without a time
@@ -87,6 +94,8 @@ namespace p2sr::leaderboard {
 		std::int32_t m_world_records;
 		std::int32_t m_top_ten;
 		std::int32_t m_maps;  // the maps they have a time on
+
+		peak_points_t m_peak;  // an answer of its own: parse_peak_points
 	};
 
 	// one of the player's runs from the changelog: every time they improved on a map, as the board accepted it.
@@ -116,8 +125,10 @@ namespace p2sr::leaderboard {
 	std::string coop_board_url( const char* base, const char* map );
 	std::string demo_url( const char* base, std::int64_t demo_id );
 
-	// the player's standing, their PB on every map, and their changelog on one map (the newest max_changes).
+	// the player's standing and their peak points, their PB on every map, and their changelog on one map (the newest
+	// max_changes).
 	std::string standing_url( const char* base, const char* profile );
+	std::string peak_points_url( const char* base, const char* profile );
 	std::string scores_url( const char* base, const char* profile );
 	std::string changelog_url( const char* base, const char* profile, const char* map );
 
@@ -140,6 +151,7 @@ namespace p2sr::leaderboard {
 
 	// a player the board doesn't know is an answer too: true, with nothing in it.
 	bool parse_standing( const char* body, std::size_t size, standing_t& out );
+	bool parse_peak_points( const char* body, std::size_t size, peak_points_t& out );
 
 	// newest first, as the board sends it; banned and unverified runs are left out, so they never count as a
 	// PB.

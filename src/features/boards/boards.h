@@ -329,6 +329,7 @@ namespace p2sr::boards {
 		void take( board_result_t& result );
 		void take_scores( board_result_t& result );
 		void take_standing( const board_result_t& result );
+		void take_peak( const board_result_t& result );
 		void take_changes( board_result_t& result );
 
 		// the import: started once per player, its answers routed
@@ -418,6 +419,7 @@ namespace p2sr::boards {
 		leaderboard::standing_t m_standing{ };
 		std::int64_t            m_standing_asked_at{ };
 		board_request_id_t      m_standing_request{ invalid_board_request };
+		board_request_id_t      m_peak_request{ invalid_board_request };
 		bool                    m_standing_known{ };
 
 		// the one demo download: its request, the map and the run's title,

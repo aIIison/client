@@ -1,5 +1,7 @@
 #include "roles.h"
 
+#include <iterator>
+
 namespace p2sr::boards {
 	namespace {
 		// lowest first. overall points only give the four highest.
@@ -28,6 +30,10 @@ namespace p2sr::boards {
 		}
 
 		return reached;
+	}
+
+	const role_t* kept_role( ) noexcept {
+		return std::end( roles ) - 1;
 	}
 
 	const role_t* higher_role( const role_t* first, const role_t* second ) noexcept {

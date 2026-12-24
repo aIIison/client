@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · The player card keeps Legends and shows #1 as a number
+**Decision:** on the main menu's player card a first place by points (overall, single player, coop) is the number, not
+the trophy, which stays for first places on a board of runs. A player who once reached the Legends role keeps it there
+when their points drop, as on the boards' website.
+**Means:** issue 1813, refines 1811. The card asks the boards for the player's peak points too. The points themselves
+keep the colour of the role they give now.
+
 ### 2026-12-24 · maintainer · A player card on the main menu, and ranks in the website's colours
 **Decision:** the main menu has a card beside Continue with the player's challenge mode points and places (overall,
 single player, coop) and their fullgame times and places from speedrun.com. Points have the colour of the role they
