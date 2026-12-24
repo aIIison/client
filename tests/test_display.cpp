@@ -2,6 +2,7 @@
 #include "display_adjustments.h"
 #include "present_path.h"
 #include "game_profile.h"
+#include "opcodes.h"
 #include "pattern.h"
 
 #include "tests.h"
@@ -283,11 +284,11 @@ namespace p2sr::tests {
 
 			for( std::size_t i = 0; i < patched.size( ); ++i ) {
 				const bool branch = i == width || i == width + 1 || i == height || i == height + 1;
-				if( patched[ i ] != ( branch ? 0x90 : code[ i ] ) )
+				if( patched[ i ] != ( branch ? x86::nop : code[ i ] ) )
 					return false;
 			}
 
-			return code[ width ] == 0x74 && code[ height ] == 0x74;
+			return code[ width ] == x86::je_rel8 && code[ height ] == x86::je_rel8;
 		}
 
 		bool test_viewport_commit_signature( ) {

@@ -5,6 +5,7 @@
 #include "engine/keys.h"
 #include "game_modules.h"
 #include "inputsystem/input_system.h"
+#include "opcodes.h"
 
 #include <cstdio>
 #include <cstdint>
@@ -12,10 +13,10 @@
 namespace p2sr {
 
 	bool find_button_call( Address code, std::size_t length, button_call_t& out ) noexcept {
-		constexpr std::size_t push_call{ 10 };  // push imm32 (68), call rel32 (E8)
+		constexpr std::size_t push_call{ 10 };  // push imm32, call rel32
 		for( std::size_t offset = 0; code && offset + push_call <= length; ++offset ) {
 			const Address push = code.add( static_cast< std::ptrdiff_t >( offset ) );
-			if( push.at< std::uint8_t >( ) != 0x68 )
+			if( push.at< std::uint8_t >( ) != x86::push_imm32 )
 				continue;
 
 			const Address function = push.add( 5 ).call_target( );

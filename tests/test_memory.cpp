@@ -65,7 +65,7 @@ namespace p2sr::tests {
 			const Address call( instruction );
 
 			const auto encoded = x86::relative_call( call, call.add( 0x105 ) );
-			if( encoded.size( ) != 5 || encoded[ 0 ] != 0xe8 )
+			if( encoded.size( ) != 5 || encoded[ 0 ] != x86::call_rel32 )
 				return false;
 
 			std::int32_t displacement = 0;
@@ -88,7 +88,7 @@ namespace p2sr::tests {
 				return false;
 
 			// any other instruction at the site yields no target.
-			instruction[ 0 ] = 0xe9;
+			instruction[ 0 ] = x86::jmp_rel32;
 			return !call.call_target( );
 		}
 
@@ -281,11 +281,11 @@ namespace p2sr::tests {
 			if( !memory )
 				return false;
 
-			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
+			const std::vector< std::uint8_t > expected{ x86::operand_group, x86::call_absolute, 1, 2, 3, 4 };
 			std::memcpy( memory, expected.data( ), expected.size( ) );
 			CallSitePatch patch;
 			const bool    installed = patch.install( memory, expected, reinterpret_cast< void* >( &replacement ) );
-			const bool    encoded   = installed && memory[ 0 ] == 0xe8 && memory[ 5 ] == 0x90;
+			const bool    encoded   = installed && memory[ 0 ] == x86::call_rel32 && memory[ 5 ] == x86::nop;
 			const bool    removed   = patch.remove( ) && std::memcmp( memory, expected.data( ), expected.size( ) ) == 0;
 			os::free_pages( memory, 64 );
 
@@ -298,8 +298,8 @@ namespace p2sr::tests {
 			if( !memory )
 				return false;
 
-			const std::vector< std::uint8_t > expected{ 0xff, 0x15, 1, 2, 3, 4 };
-			const std::uint8_t                later_owner[]{ 0xe9, 5, 6, 7, 8, 0x90 };
+			const std::vector< std::uint8_t > expected{ x86::operand_group, x86::call_absolute, 1, 2, 3, 4 };
+			const std::uint8_t                later_owner[]{ x86::jmp_rel32, 5, 6, 7, 8, x86::nop };
 			std::memcpy( memory, expected.data( ), expected.size( ) );
 			CallSitePatch patch;
 			const bool    installed = patch.install( memory, expected, reinterpret_cast< void* >( &replacement ) );
@@ -319,8 +319,8 @@ namespace p2sr::tests {
 			if( !memory )
 				return false;
 
-			const std::vector< std::uint8_t > expected{ 0x74, 0x10 };
-			const std::vector< std::uint8_t > patched{ 0xeb, 0x10 };
+			const std::vector< std::uint8_t > expected{ x86::je_rel8, 16 };
+			const std::vector< std::uint8_t > patched{ x86::jmp_rel8, 16 };
 			std::memcpy( memory, expected.data( ), expected.size( ) );
 
 			os::protection_t old_protection{ };
@@ -329,9 +329,9 @@ namespace p2sr::tests {
 			          old_protection == os::protection_t::read_write;
 
 			BytePatch patch;
-			ok = ok && patch.install( memory, expected, patched ) && memory[ 0 ] == 0xeb &&
+			ok = ok && patch.install( memory, expected, patched ) && memory[ 0 ] == x86::jmp_rel8 &&
 			     os::query( memory, region ) && region.m_protection == os::protection_t::read_execute;
-			ok = ok && patch.remove( ) && memory[ 0 ] == 0x74 && os::query( memory, region ) &&
+			ok = ok && patch.remove( ) && memory[ 0 ] == x86::je_rel8 && os::query( memory, region ) &&
 			     region.m_protection == os::protection_t::read_execute;
 
 			os::free_pages( memory, page );

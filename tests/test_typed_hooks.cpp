@@ -118,7 +118,7 @@ namespace p2sr::tests {
 
 			// a jump from one place to another.
 			void write_jump( std::size_t offset, Address target ) {
-				std::uint8_t       jump[ x86::branch_size ]{ 0xe9 };
+				std::uint8_t       jump[ x86::branch_size ]{ x86::jmp_rel32 };
 				const std::int32_t distance = static_cast< std::int32_t >(
 				    target.as< std::uintptr_t >( ) - Address{ at( offset + sizeof( jump ) ) }.as< std::uintptr_t >( ) );
 

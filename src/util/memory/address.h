@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abi.h"
+#include "opcodes.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -97,15 +98,15 @@ namespace p2sr {
 			return displacement.add( sizeof( std::int32_t ) ).add( displacement.at< std::int32_t >( ) );
 		}
 
-		// the target of the direct call (E8 rel32) at this address, or null when the instruction here is anything
-		// else, so a changed game build never sends a hook through an unrelated displacement.
+		// the target of the direct call at this address, or null when the instruction here is anything else, so a
+		// changed game build never sends a hook through an unrelated displacement.
 		P2SR_FORCEINLINE Address call_target( ) const noexcept {
-			return at< std::uint8_t >( ) == 0xe8 ? rel32( 1 ) : Address{ };
+			return at< std::uint8_t >( ) == x86::call_rel32 ? rel32( 1 ) : Address{ };
 		}
 
-		// the same for a direct jump (E9 rel32).
+		// the same for a direct jump.
 		P2SR_FORCEINLINE Address jump_target( ) const noexcept {
-			return at< std::uint8_t >( ) == 0xe9 ? rel32( 1 ) : Address{ };
+			return at< std::uint8_t >( ) == x86::jmp_rel32 ? rel32( 1 ) : Address{ };
 		}
 
 	protected:

@@ -1,5 +1,7 @@
 #include "snapshot_memory.h"
 
+#include "opcodes.h"
+
 #include <dirent.h>
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -477,8 +479,8 @@ namespace p2sr::os {
 			static constexpr std::uint8_t endbr[]{ 0xf3, 0x0f, 0x1e, 0xfb };
 			const bool                    marked = std::memcmp( code, endbr, sizeof( endbr ) ) == 0;
 
-			const std::uint8_t* const body    = code + ( marked ? sizeof( endbr ) : 0 );
-			const bool                returns = body[ 0 ] == 0xc3 || ( body[ 0 ] == 0xf3 && body[ 1 ] == 0xc3 );
+			const std::uint8_t* const body = code + ( marked ? sizeof( endbr ) : 0 );
+			const bool returns = body[ 0 ] == x86::ret || ( body[ 0 ] == x86::rep_prefix && body[ 1 ] == x86::ret );
 			if( !returns )
 				return false;
 
@@ -490,7 +492,7 @@ namespace p2sr::os {
 			const auto         from     = reinterpret_cast< std::uintptr_t >( code );
 			const auto         to       = reinterpret_cast< std::uintptr_t >( &on_modules_changed );
 			const std::int32_t relative = static_cast< std::int32_t >( to - from - 5 );
-			code[ 0 ]                   = 0xe9;
+			code[ 0 ]                   = x86::jmp_rel32;
 			std::memcpy( code + 1, &relative, sizeof( relative ) );
 			mprotect( reinterpret_cast< void* >( page ), page_size * 2, PROT_READ | PROT_EXEC );
 

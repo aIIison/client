@@ -5,6 +5,7 @@
 #include "fixes.h"
 #include "latency/frame_limiter.h"
 #include "fps/frametime_uncap.h"
+#include "opcodes.h"
 #include "latency/no_focus_sleep.h"
 #include "precise_wait.h"
 #include "qpc.h"
@@ -492,7 +493,7 @@ namespace p2sr::tests {
 		                    const std::uint8_t ( &store )[ store_size ] ) {
 			const found_signature_t clamp = find_recorded( sdk::frametime_clamp, bytes );
 			const marked_code_t&    load  = clamp.mark( 1 );
-			if( !clamp || load.m_size != sizeof( frametime_floor_skip ) || frametime_floor_skip[ 0 ] != 0xeb ||
+			if( !clamp || load.m_size != sizeof( frametime_floor_skip ) || frametime_floor_skip[ 0 ] != x86::jmp_rel8 ||
 			    clamp.mark( 2 ).lead( ) != Address{ floor } )
 				return false;
 

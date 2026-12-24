@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · Instruction bytes have names
+**Decision:** the x86 instructions the client writes or looks for are an enum, and code uses its names instead of
+plain hex values.
+**Means:** `src/util/memory/opcodes.h` holds them, with the ModRM and SIB bytes that follow; docs/style.md, "Hooks and
+memory", has the rule. Signatures and copies of the game's code in tests stay as bytes.
+
 ### 2026-12-24 · maintainer · Plain second values, and no checks of a virtual function's first bytes
 **Decision:** in a declaration of the game's, the second value is always Linux's, without a word around it. A value that
 holds on both systems is written once. And the client no longer compares the code a virtual function starts with before
