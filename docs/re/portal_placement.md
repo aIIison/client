@@ -33,7 +33,7 @@ signature.
   `Portal.open_blue` or `Portal.open_red`. It checks no surface: the portal goes exactly where
   it is told.
 - **The same step as a shot.** The shot's placement (docs/re/engine_events.md,
-  `portal_placement`) calls the same virtual `+0x3b4` with its placed origin (`+0x530`)
+  `CProp_Portal::PlaceAfterShot`) calls the same virtual `+0x3b4` with its placed origin (`+0x530`)
   after `IncrementPortalsPlaced` and the `OnPrimaryPortalPlaced` or `OnSecondaryPortalPlaced`
   output. `NewLocation` is that last step alone: the portal opens and links as after a shot,
   but the owner's portals-placed statistic doesn't go up, its outputs don't fire, and the

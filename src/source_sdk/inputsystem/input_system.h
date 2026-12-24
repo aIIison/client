@@ -4,6 +4,8 @@
 #include "game_modules.h"
 #include "global.h"
 #include "interface.h"
+#include "linux_build.h"
+#include "signature.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -58,6 +60,20 @@ namespace p2sr::sdk {
 		};
 	};
 	static_assert( sizeof( IInputSystem ) == 1, "nothing may stand before a Virtual" );
+
+	// which buttons CInputSystem holds down, a bit for each, in both of its input states (docs/re/savestates.md, "Held
+	// keys"). the code reads them at exactly these offsets, so it is checked before anything uses them.
+	struct held_button_bits_t {
+		static constexpr Signature code{
+		    input_system, "0F B6 93 9A 09 00 00 8B 8B 64 36 00 00 69 D2 60 16 00 00 8D 84 1A 9C 09 00 00",
+		    on_linux( "0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2 02 00 00 74 ? 69 54 "
+		              "24 0C 60 16 00 00 89 D8 89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00 00" ) };
+
+		static constexpr std::size_t offset{ os::linux_build ? 0x9a0 : 0x99c };
+		static constexpr std::size_t size{ 0x58 };
+		static constexpr std::size_t state_size{ 0x1660 };  // from one state's to the other's
+		static constexpr std::size_t states{ 2 };
+	};
 
 	// XInputGetState, which answers 0 for a controller that is there. the input system looks it up once, in
 	// XInput1_3.dll, and keeps this pointer to it (docs/re/fixes.md). Windows only.

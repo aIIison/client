@@ -1,8 +1,8 @@
 #pragma once
 
-#include "engine_signatures.h"
+#include "game_state.h"
 #include "interface.h"
-#include "math_types.h"
+#include "virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -37,11 +37,11 @@ namespace p2sr::sdk {
 	// what every entity and static prop is to a trace.
 	class IHandleEntity final : public Interface {
 	public:
-		const std::uint32_t& GetRefEHandle( ) {
-			return *call_virtual< const std::uint32_t* >(
-			    this, game::portal2_engine_signatures( ).handle_entity_get_ref_ehandle_slot );
-		}
+		union {
+			Virtual< const std::uint32_t&( ), 2, on_linux( 3 ) > GetRefEHandle;
+		};
 	};
+	static_assert( sizeof( IHandleEntity ) == 1, "nothing may stand before a Virtual" );
 
 	struct trace_t {
 		vector_t       startpos;
@@ -95,10 +95,10 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "EngineTraceServer004" };
 
-		void TraceRay( const Ray_t& ray, std::uint32_t mask, ITraceFilter* filter, trace_t& trace ) {
-			call_virtual< void, const Ray_t&, std::uint32_t, ITraceFilter*, trace_t& >(
-			    this, game::portal2_engine_signatures( ).engine_trace_trace_ray_slot, ray, mask, filter, trace );
-		}
+		union {
+			Virtual< void( const Ray_t& ray, std::uint32_t mask, ITraceFilter* filter, trace_t& trace ), 5 > TraceRay;
+		};
 	};
+	static_assert( sizeof( IEngineTrace ) == 1, "nothing may stand before a Virtual" );
 
 }

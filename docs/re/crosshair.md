@@ -105,7 +105,7 @@ The dots don't use the scale. Checked in `tests/game/custom_quickhud.cfg`.
 ### The portal gun's state
 
 Paint reads the held `CWeaponPortalgun`'s networked fields, which the client finds by name in the
-client classes (`C_WeaponPortalgun` in `src/engine/interfaces/client_entities.h`, no signature):
+client classes (`C_WeaponPortalgun` in `src/source_sdk/client/entities.h`, no signature):
 
 | Prop | What it is |
 |---|---|

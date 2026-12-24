@@ -1,6 +1,8 @@
 #pragma once
 
-#include "interfaces/shadow.h"
+#include "client/renderable.h"
+#include "client/shadow_manager.h"
+#include "engine/models.h"
 #include "portal2_context.h"
 #include "typed_hook.h"
 

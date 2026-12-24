@@ -36,7 +36,7 @@ Windows, `CLOCK_MONOTONIC` on Linux) and does nothing but one relaxed load while
 ### Frame start: `FrameStageNotify` stage 0 (used, not added)
 
 - **Module:** `client.dll`, `VClient016` slot 35 ([engine_events.md](engine_events.md),
-  `client_frame_stage_notify_slot`).
+  `IBaseClientDLL::FrameStageNotify`).
 - **Used by:** `EngineBridge::FrameStageNotify` → `FrameMetrics::record_frame`. Unchanged: a
   sample is one frame from one `FRAME_START` to the next.
 
@@ -177,7 +177,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 ### The fps_max check's call, and the times CEngine keeps
 
 - **Declared in:** `src/fixes/latency/frame_limiter.cpp` (`frame_ready_call`); `sdk::CEngine` in
-  `src/engine/interfaces/engine.h`; `sdk::Plat_FloatTime` in `src/source_sdk/tier0/platform.h`.
+  `src/source_sdk/engine/engine.h`; `sdk::Plat_FloatTime` in `src/source_sdk/tier0/platform.h`.
 - **Module:** `bin/engine.dll`; Linux: `bin/linux32/engine.so` (#1171).
 - **Function:** `CEngine::Frame` (`0x101fa230`): the call to the fps_max check `0x101fa140` at
   `0x101fa2a5`; `fst double [esi+10h]` at `0x101fa26a`, `fsub double [esi+20h]` at `0x101fa272`

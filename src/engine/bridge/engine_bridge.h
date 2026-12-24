@@ -1,43 +1,50 @@
 #pragma once
 
 #include "abi.h"
+#include "aliases.h"
 #include "assets/asset_mounts.h"
 #include "bridge_logic.h"
 #include "bridge_types.h"
 #include "callback.h"
+#include "client/client_dll.h"
 #include "console_capture.h"
 #include "console_commands.h"
 #include "coop_guest.h"
 #include "coop_logic.h"
 #include "debug_commands.h"
 #include "demo_player.h"
-#include "world/player_model.h"
 #include "demo_recorder_data.h"
-#include "detour.h"
+#include "engine/engine_server.h"
+#include "engine/models.h"
+#include "engine/net_channel.h"
+#include "entity_field.h"
 #include "events.h"
 #include "frame_metrics.h"
 #include "game_config.h"
 #include "game_state.h"
-#include "robot.h"
 #include "held_buttons.h"
 #include "held_input.h"
-#include "aliases.h"
 #include "key_releases.h"
-#include "world/map_entities.h"
 #include "mod_console.h"
 #include "online_guest.h"
-#include "world/world_draw.h"
-#include "world/world_view.h"
-#include "hook.h"
-#include "interfaces/entity_field.h"
 #include "portal2_context.h"
-#include "save_redirect.h"
+#include "robot.h"
 #include "rush.h"
+#include "save_redirect.h"
 #include "savestate_service.h"
+#include "server/entities.h"
+#include "server/global_vars.h"
+#include "server/server_dll.h"
+#include "server/user_command.h"
+#include "server/variant.h"
 #include "start_hold.h"
-#include "world/scene_depth.h"
 #include "steam_user.h"
 #include "typed_hook.h"
+#include "world/map_entities.h"
+#include "world/player_model.h"
+#include "world/scene_depth.h"
+#include "world/world_draw.h"
+#include "world/world_view.h"
 
 #include <array>
 #include <atomic>
@@ -51,12 +58,11 @@
 
 namespace p2sr {
 
-	namespace game {
-		struct engine_signatures_t;
-	}
-
 	namespace sdk {
+		class CChallengeModeEndNode;
 		class CDemoRecorder;
+		class CHUDQuickInfo;
+		class CPortalMPGameRules;
 	}
 
 	// the engine bridge: fires every event in core/events.h at the engine moment it describes,
@@ -467,7 +473,7 @@ namespace p2sr {
 
 		// start_challenge_mode can run.
 		bool can_start_challenge_mode( ) const noexcept {
-			return m_start_single_player && !m_hooks_removed;
+			return m_starts_single_player && !m_hooks_removed;
 		}
 
 		// the robot the player controls in coop (docs/re/coop.md); none otherwise.
@@ -586,31 +592,51 @@ namespace p2sr {
 
 		static EngineBridge* m_instance;
 
-		// the hooked functions' originals. they outlive remove( ): when another tool hooked on top of ours, our
-		// function stays in its chain and must keep forwarding.
-		static std::atomic< frame_stage_notify_fn_t >    m_original_frame_stage_notify;
-		static std::atomic< client_void_fn_t >           m_original_client_shutdown;
-		static std::atomic< client_void_fn_t >           m_original_level_init_post_entity;
-		static std::atomic< client_void_fn_t >           m_original_level_shutdown;
-		static std::atomic< game_frame_fn_t >            m_original_game_frame;
-		static std::atomic< level_init_fn_t >            m_original_level_init;
-		static std::atomic< accept_input_fn_t >          m_original_accept_input;
-		static std::atomic< accept_input_pointer_fn_t >  m_original_accept_input_pointer;
-		static std::atomic< coop_start_fn_t >            m_original_coop_start;
-		static std::atomic< portal_placement_fn_t >      m_original_portal_placement;
-		static std::atomic< end_touch_fn_t >             m_original_end_touch;
-		static std::atomic< process_usercmds_fn_t >      m_original_process_usercmds;
-		static std::atomic< dispatch_user_message_fn_t > m_original_dispatch_user_message;
-		static std::atomic< should_draw_fn_t >           m_original_crosshair_should_draw;
+		// the client's.
+		static void FrameStageNotify( sdk::IBaseClientDLL* client, int stage );
+		static void Shutdown( sdk::IBaseClientDLL* client );
+		static void LevelInitPostEntity( sdk::IBaseClientDLL* client );
+		static void LevelShutdown( sdk::IBaseClientDLL* client );
+		static bool DispatchUserMessage( sdk::IBaseClientDLL* client, int type, void* data );
+		static bool ShouldDraw( sdk::CHUDQuickInfo* panel );
 
-		static void P2SR_THISCALL_HOOK FrameStageNotify( void* self P2SR_EDX, int stage );
-		static void P2SR_THISCALL_HOOK ClientShutdown( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK LevelInitPostEntity( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK LevelShutdown( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK GameFrame( void* self P2SR_EDX, bool simulating );
-		static bool P2SR_THISCALL_HOOK LevelInit( void* self P2SR_EDX, const char* map, const char* entities,
-		                                          const char* old_level, const char* landmark, bool load_game,
-		                                          bool background );
+		static inline Hook< void( sdk::IBaseClientDLL*, int stage ) >            m_FrameStageNotify;
+		static inline Hook< void( sdk::IBaseClientDLL* ) >                       m_Shutdown;
+		static inline Hook< void( sdk::IBaseClientDLL* ) >                       m_LevelInitPostEntity;
+		static inline Hook< void( sdk::IBaseClientDLL* ) >                       m_LevelShutdown;
+		static inline Hook< bool( sdk::IBaseClientDLL*, int type, void* data ) > m_DispatchUserMessage;
+		static inline Hook< bool( sdk::CHUDQuickInfo* ) >                        m_ShouldDraw;
+
+		// the server's.
+		static void GameFrame( sdk::IServerGameDLL* server, bool simulating );
+		static bool LevelInit( sdk::IServerGameDLL* server, const char* map, const char* entities,
+		                       const char* old_level, const char* landmark, bool load_game, bool background );
+		static bool AcceptInput( sdk::CBaseEntity* entity, const char* input, sdk::CBaseEntity* activator,
+		                         sdk::CBaseEntity* caller, sdk::variant_t value, int output );
+		static void ProcessUsercmds( sdk::CBasePlayer* player, sdk::CUserCmd* commands, int count, int total,
+		                             int dropped, bool paused );
+		static void PlaceAfterShot( sdk::CProp_Portal* portal );
+		static void StartRun( sdk::CPortalMPGameRules* rules );
+		static void Touch( sdk::CChallengeModeEndNode* node, sdk::CBaseEntity* other );
+
+		static inline Hook< void( sdk::IServerGameDLL*, bool simulating ) > m_GameFrame;
+		static inline Hook< bool( sdk::IServerGameDLL*, const char* map, const char* entities, const char* old_level,
+		                          const char* landmark, bool load_game, bool background ) >
+		    m_LevelInit;
+		static inline Hook< bool( sdk::CBaseEntity*, const char* input, sdk::CBaseEntity* activator,
+		                          sdk::CBaseEntity* caller, sdk::variant_t value, int output ) >
+		    m_AcceptInput;
+		static inline Hook< void( sdk::CBasePlayer*, sdk::CUserCmd* commands, int count, int total, int dropped,
+		                          bool paused ) >
+		                                                                                   m_ProcessUsercmds;
+		static inline Hook< void( sdk::CProp_Portal* ) >                                   m_PlaceAfterShot;
+		static inline Hook< void( sdk::CPortalMPGameRules* ) >                             m_StartRun;
+		static inline Hook< void( sdk::CChallengeModeEndNode*, sdk::CBaseEntity* other ) > m_Touch;
+
+		// what AcceptInput tells first: the event, and the end of a run that a level's exit ends.
+		static void report_input( sdk::CBaseEntity* entity, const char* input, const sdk::variant_t& value );
+		static void finish_at_exit( sdk::CBaseEntity* entity, const char* input );
+
 		// the demo recorder's.
 		static int  StartRecording( sdk::CDemoRecorder* recorder, const char* name, bool continuously );
 		static void StopRecording( sdk::CDemoRecorder* recorder );
@@ -619,23 +645,6 @@ namespace p2sr {
 		static inline Hook< int( sdk::CDemoRecorder*, const char* name, bool continuously ) > m_StartRecording;
 		static inline Hook< void( sdk::CDemoRecorder* ) >                                     m_StopRecording;
 		static inline Hook< void( sdk::CDemoRecorder*, int state ) >                          m_SetSignonState;
-
-		static bool P2SR_THISCALL_HOOK AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator,
-		                                            void* caller, sdk::variant_t value, int output );
-
-		// the same, for a game that passes variant_t by a hidden pointer (GCC).
-		static bool P2SR_THISCALL_HOOK AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input,
-		                                                   void* activator, void* caller, const sdk::variant_t* value,
-		                                                   int output );
-		static void report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value );
-		static void finish_at_exit( sdk::CBaseEntity* self, const char* input );
-		static void P2SR_THISCALL_HOOK CoopStart( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK PortalPlacement( sdk::CProp_Portal* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK EndNodeTouch( void* self P2SR_EDX, void* other );
-		static void P2SR_THISCALL_HOOK ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count,
-		                                                int total, int dropped, bool paused );
-		static bool P2SR_THISCALL_HOOK DispatchUserMessage( void* self P2SR_EDX, int type, void* data );
-		static bool P2SR_THISCALL_HOOK CrosshairShouldDraw( void* self P2SR_EDX );
 
 		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
 
@@ -686,13 +695,12 @@ namespace p2sr {
 		void hook_level_init( sdk::IServerGameDLL& game_dll );
 		void hook_entity_inputs( );
 		void hook_portal_placement( );
-		void hook_coop_start( );
+		void hook_run_start( );
 		void hook_usercmds( );
 		void hook_challenge_mode_end( );
 		void find_seconds_taken( );
 		void find_player_placement( );
 		void find_global_states( );
-		void check_entity_fields( );
 		void check_found_fields( ) noexcept;
 		void turn_off( event_t event, const char* problem ) noexcept;
 		void install_world( );
@@ -773,9 +781,6 @@ namespace p2sr {
 		// the server's globals for reading entities; null when not server_here( ).
 		const sdk::CGlobalVars* readable_server( ) const noexcept;
 
-		// whether an entity's fields can be found by name on this build.
-		bool entity_fields_known( ) const noexcept;
-
 		std::int32_t player_number( const void* entity ) const noexcept;
 		float        seconds_taken( ) const noexcept;
 
@@ -808,9 +813,6 @@ namespace p2sr {
 		void on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
 		void print_coop_status( print_fn_t print, void* context ) const;
 		bool set_user_setting( const char* name, const char* value );
-
-		// the values in the signature file, for the running OS.
-		const game::engine_signatures_t* m_signatures{ };
 
 		Events*       m_events{ };
 		game_state_t* m_game_state{ };
@@ -856,15 +858,14 @@ namespace p2sr {
 		sdk::CGlobalVars*      m_server_globals{ };
 		sdk::CGlobalVarsBase** m_client_globals{ };
 		ConVar*                m_bonus_challenge{ };
-		ConVar*                m_cheats{ };       // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		ConVar*           m_player_avoidance{ };  // portal_use_player_avoidance: on, the robots pass through each other
-		ConVar*           m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
-		ui_game_data_fn_t m_ui_game_data{ };      // CUIGameData::Get
-		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
-		bool                                m_marks_ui_sounds{ };      // the engine's entry of a sound can be found
-		ChallengeStart                      m_challenge_start;  // a chamber that starts once the game is at its menu
-		ConVar*                             m_forward_speed{ };
-		ConVar*                             m_side_speed{ };
+		ConVar*                m_cheats{ };    // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		ConVar*        m_player_avoidance{ };  // portal_use_player_avoidance: on, the robots pass through each other
+		ConVar*        m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
+		bool           m_starts_single_player{ };  // the front end's start of a map was found
+		bool           m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
+		ChallengeStart m_challenge_start;          // a chamber that starts once the game is at its menu
+		ConVar*        m_forward_speed{ };
+		ConVar*        m_side_speed{ };
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
@@ -879,21 +880,8 @@ namespace p2sr {
 		sdk::entity_field_t< float >        m_seconds_taken;
 		sdk::entity_field_t< std::uint8_t > m_sad_horn;
 
-		VmtHook m_frame_stage_notify;
-		VmtHook m_client_shutdown;
-		VmtHook m_level_init_post_entity;
-		VmtHook m_level_shutdown;
-		VmtHook m_game_frame;
-		VmtHook m_level_init;
-		char    m_challenge_map[ 64 ]{ };  // challenge_at_level_init's map
-		bool    m_challenge_at_init{ };    // and its value
-		VmtHook m_end_touch;
-		Detour  m_accept_input;
-		Detour  m_coop_start;
-		Detour  m_portal_placement;
-		Detour  m_process_usercmds;
-		VmtHook m_dispatch_user_message;
-		VmtHook m_crosshair_should_draw;
+		char m_challenge_map[ 64 ]{ };  // challenge_at_level_init's map
+		bool m_challenge_at_init{ };    // and its value
 
 		// what the stock crosshair's ShouldDraw last answered, for each
 		// split-screen slot (only the first outside it): -1 not yet, 0 or 1.
@@ -923,16 +911,14 @@ namespace p2sr {
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		float                                 m_frame_time{ };     // the last frame's length, in seconds
 		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
-		bool                m_server_seen{ };  // GameFrame ran since the client connected: the role is host
-		coop_role_t         m_role{ coop_role_t::none };
-		player_state_t      m_server_players[ 2 ]{ };
-		bool                m_alive[ 2 ]{ };
-		CrouchFlyTracker    m_crouch_fly[ 2 ]{ };
-		bool                m_fields_checked{ };    // check_found_fields ran
-		set_vector_fn_t     m_set_abs_origin{ };    // CBaseEntity::SetAbsOrigin; null when not found
-		set_vector_fn_t     m_set_abs_velocity{ };  // CBaseEntity::SetAbsVelocity; null when not found
-		global_index_fn_t   m_global_index{ };      // GlobalEntity_GetIndex; null when not found
-		global_counter_fn_t m_global_counter{ };    // GlobalEntity_SetCounter; null when not found
+		bool             m_server_seen{ };  // GameFrame ran since the client connected: the role is host
+		coop_role_t      m_role{ coop_role_t::none };
+		player_state_t   m_server_players[ 2 ]{ };
+		bool             m_alive[ 2 ]{ };
+		CrouchFlyTracker m_crouch_fly[ 2 ]{ };
+		bool             m_fields_checked{ };      // check_found_fields ran
+		bool             m_places_players{ };      // SetAbsOrigin and SetAbsVelocity were found
+		bool             m_sets_global_states{ };  // and the functions of the server's global states
 
 		// what portal_fields reads of each class. weapon_of: -1 without a weapon.
 		std::int32_t weapon_of( sdk::CBasePlayer* player ) const noexcept;

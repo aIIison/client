@@ -1,9 +1,13 @@
-#include "tests.h"
 #include "abi.h"
 #include "bridge/bridge_logic.h"
-#include "interfaces/client_entities.h"
-#include "interfaces/server.h"
+#include "client/entities.h"
+#include "client/recv_tables.h"
+#include "engine/trace.h"
 #include "savestates/arena.h"
+#include "server/datamap.h"
+#include "server/entities.h"
+#include "server/variant.h"
+#include "tests.h"
 #include "world/map_entities.h"
 
 #include <cmath>

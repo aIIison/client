@@ -1,9 +1,9 @@
 #pragma once
 
+#include "client/view.h"
 #include "console_commands.h"
 #include "d3d9_util.h"
 #include "display_hooks.h"
-#include "interfaces/view.h"
 #include "portal2_context.h"
 #include "qpc.h"
 #include "typed_hook.h"

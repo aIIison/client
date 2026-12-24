@@ -72,6 +72,14 @@ namespace p2sr::sdk {
 	// the crosshair and its portal indicator (docs/re/crosshair.md).
 	class CHUDQuickInfo {
 	public:
+		// the HUD asks it every frame ("When the game draws its crosshair").
+		static inline Function< bool( CHUDQuickInfo* panel ) > ShouldDraw{
+		    client,
+		    "57 8B F9 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? 83 BF ? ? ? ? 00 74 ? E8 ? ? ? "
+		    "? 8B 10 8B C8 8B 42 70 FF D0 84 C0 75 04 32 C0 5F C3 56 6A FF E8",
+		    on_linux( "57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? "
+		              "8B 83 ? ? ? ? 85 C0 74 ? E8 ? ? ? ? 83 EC 0C 8B 10 50 FF 52 74 83 C4 10 84 C0 75" ) };
+
 		// it stores the crosshair's sizes: 1 is the offset of the dots' distance from the centre, 2 and 3 of the
 		// brackets' width and height, 4 of their scale.
 		static inline Function< void( CHUDQuickInfo* panel, void* scheme ) > ApplySchemeSettings{

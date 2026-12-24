@@ -2,7 +2,7 @@
 
 #include "game_modules.h"
 #include "global.h"
-#include "interfaces/server.h"
+#include "server/global_vars.h"
 
 // what the client's code keeps in global variables (docs/re/fixes.md).
 namespace p2sr::sdk {

@@ -361,7 +361,7 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   - before #843 the timer stopped only at the level's end, with `finished=0`.
 - **What the client does:** it finishes the coop CM timer from the flags:
   - the host, in the end node's touch call that puts the second player's flag in
-    (`EngineBridge::EndNodeTouch`);
+    (`EngineBridge::Touch`);
   - a guest, when the node's skin shows both (`guest_flags`), with its own copy of the
     statistic.
 
@@ -477,7 +477,7 @@ yes|no` for the current session.
   (`finish_input_t::m_cheat_session`).
 
 - **Signature (Windows / Linux):** none. A ConVar by name, `IVEngineClient` slot 104 and
-  `IMatchSession` slot 2, all already in `src/engine/interfaces/`.
+  `IMatchSession` slot 2, all already in `src/source_sdk/`.
 - **Seen in game** (Windows, 2026-12-08, `scripts/coop_test.ps1` with
   `tests/game/coop_cheat_mark_host.cfg` and `_guest.cfg`, two copies over loopback). The host
   makes the game's own session with `p2sr_coop_lobby open mp_coop_doors` and loads the map with
@@ -899,7 +899,7 @@ Linux, 2 on Windows.
 - **Used by:** `EngineBridge::DispatchUserMessage` (a vtable hook): for `ScoreboardTempUpdate`
   with exactly 8 bytes it copies portals and centiseconds before calling the game, then
   finishes the coop CM timer (`on_scoreboard`). It never changes the message.
-- **Signature (Windows):** none; interface slot. `scoreboard_message_type = 60`: the client's
+- **Signature (Windows):** none; interface slot. `sdk::scoreboard_message` is 60: the client's
   user message registrations (`0x101c3e10`, 63 call sites from `0x102b4dcd`) register
   `ScoreboardTempUpdate` 61st (`0x102b5205`, name `0x107c6a6c`), in the same order as the
   server's `RegisterUserMessages` (`0x10375550`, 61st entry `0x10375990`, size 8). The type
@@ -934,7 +934,7 @@ Linux, 2 on Windows.
   - `RecvProp` (`0x3c` bytes): name `+0x00`, type `+0x04`, nested table `+0x28`, offset `+0x2c`.
   These are the public SDK's `client_class.h` / `dt_recv.h` layouts; the `RecvProp` and
   `RecvTable` constructors (`0x1010c520`, `0x1010c4f0`) write the same offsets.
-- **Used by:** the client's entity classes (`src/engine/interfaces/client_entities.cpp`,
+- **Used by:** the client's entity classes (`src/source_sdk/client/entities.cpp`,
   [entity_fields.md](entity_fields.md#the-clients-classes)) find, through `find_client_class` and
   `recv_prop_offset`: `CPortal_Player` `m_StatsThisLevel.fNumSecondsTaken` (client `0x23c8 + 0xc`),
   `m_StatsThisLevel.iNumPortalsPlaced` (`0x23c8 + 4`); `CBaseEntity` `m_iTeamNum`; `CBaseAnimating`
@@ -955,7 +955,7 @@ Linux, 2 on Windows.
   the offset `+0x2c`, and clears the nested table at `+0x28`. The same layouts as on Windows.
 - **Confidence:** observed (static, script; Linux in IDA). **Status:** verified (static, Windows
   and Linux); the values on a real guest unverified.
-- **Risks:** the static asserts in `interfaces/client.h` pin the layout; a game update that
+- **Risks:** the static asserts in `src/source_sdk/client/recv_tables.h` pin the layout; a game update that
   renames a field turns the event off rather than reading a wrong offset.
 
 ### `VClientEntityList003` slots 0, 3, 6 and `GetClientClass` (slot 2)
@@ -989,7 +989,7 @@ Linux, 2 on Windows.
 
 ### `IVModelInfoClient::GetModelIndex` (`VModelInfoClient004`)
 
-- **Declared in:** `src/engine/interfaces/engine.h`.
+- **Declared in:** `src/source_sdk/engine/models.h`.
 - **Module:** `engine.dll`.
 - **Function:** the client model info: string `0x1038cc5c`, factory `0x101b5da0`, object
   `0x10441580`, vtable `0x1038caac`. Slot 0 is the destructor (`0x101b4fd0`), slot 1
@@ -1594,7 +1594,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `CallGlobalChangeCallbacks`) calls each one as cdecl with the variable's `IConVar` (ConVar
   `+0x18`), the old string and the old float (`add esp, 0xc` after the call).
 - **Used by:** `sdk::ICvar::InstallGlobalChangeCallback` / `RemoveGlobalChangeCallback`
-  (`src/engine/interfaces/cvar.h`), `change_callback_fn_t`, `ConVar::of` (24 bytes, `sizeof( ConCommandBase )`).
+  (`src/source_sdk/vstdlib/cvar.h`), `change_callback_fn_t`, `ConVar::of` (24 bytes, `sizeof( ConCommandBase )`).
 - **Evidence:** `ev_036d7fe5` (slot 19), `ev_6ec9b41f` (slot 20), `ev_682d4af7` (remove
   helper), `ev_58928c62` and `ev_12b2de5a` (slot 21 pseudocode and assembly), `ev_db1e75de`
   (vtable bytes).
@@ -2240,15 +2240,16 @@ can put what it drops where the run's went. Nothing here is a signature or an of
 - **Used by:** `demos::read_carried`, `recorded_partner::drops_from` (the path from the last
   packet in hand to the sleep, or 10 s at most, or the other player taking it), and
   `RecordedPartner::place`, which moves our entity through `EngineBridge::move_entity`
-  (`CBaseEntity::Teleport`, [engine_events.md](engine_events.md#base_entity_teleport_slot-91)).
+  (`CBaseEntity::Teleport`, [engine_events.md](engine_events.md#cbaseentityteleport-91)).
 - **Confidence:** observed (one guest demo, both drops). **Status:** Windows, in game on Lasers.
   Linux: the demo format is the same file on both.
 
-## The run's start (`coop_start`)
+## The run's start (`CPortalMPGameRules::StartRun`)
 
 What starts a coop chamber's run, and what a recorded partner's run needs it held for
 ([../recorded_partner.md](../recorded_partner.md), The timeline).
 
+- **Declared in:** `src/source_sdk/server/game_rules.h`. The name is ours.
 - **Module:** `server.dll` (sha256 `012cfbc8...`).
 - **Function:** the coop game rules' start, `0x10351a20`, RVA `0x351a20`: thiscall on the rules, no
   arguments, returns nothing. Its only caller is the handler of the client's KeyValues commands
@@ -2258,7 +2259,7 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
   sets a think 1 s ahead (player vtable slot 518) that ends the video and lets the robots out of their
   spawn tubes. Until then the spawn code (`0x1035f1f0`) has that think 100 s ahead
   (`mp_wait_for_other_player_timeout`): nobody moves, so nothing of a run is lost while it is held.
-- **Used by:** `EngineBridge::CoopStart`. With a tick from `set_run_start` still ahead it keeps the rules
+- **Used by:** `EngineBridge::StartRun`. With a tick from `set_run_start` still ahead it keeps the rules
   and returns, and `on_game_frame` calls the original at that tick (`RunStartHold`). The timer isn't
   sampled before it: the statistic already counts from the first player on.
 - **Why:** both players of Solo Co-op send `read_stats` right after the load, so its runs start at server
@@ -2268,14 +2269,14 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
   `catapult_catch`, `2paints_1bridge`, `paint_conversion`, `paint_rat_maze`) something after the start came
   on the same server tick in the record and in our game, so 131 to 489 ticks late in our run.
 - **Signature (Windows):** `55 8B EC 51 A1 ? ? ? ? 53 BB 01 00 00 00 89 4D FC 39 58 14 0F 8C`, one match.
-  `coop_start_prologue = 9`: `push ebp / mov ebp, esp / push ecx / mov eax, [imm32]`.
+  A hook moves 9 bytes: `push ebp / mov ebp, esp / push ecx / mov eax, [imm32]`.
 - **Linux:** `server.so` (sha256 `ff9c09b4...`), `0x561b50`: the same function, cdecl with the rules on the
   stack. Found through the `read_stats` string (`0xd1b04b`) to the KeyValues handler `0x561c80`, which sets
   the team's flag (`+0x1c7d`, `+0x1c7e`) and, with both set, sends `MPMapCompletedData` (`0x560f70`) and calls
   this at `0x561f2f`, its only caller. For every player it sets a think (`0x45ed80`, player vtable `+0x840`)
   1 s ahead (`0x45eb50`), then clears every player's level statistics (`0xa07a90`).
 - **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00`, one
-  match. `coop_start_prologue = 7`: the four pushes and `sub esp, 0x1c`.
+  match. A hook moves 7 bytes: the four pushes and `sub esp, 0x1c`.
 - **The wait** goes by at ten times the speed until 30 ticks before the start: `Rush` writes
   `host_timescale`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op. In game 192 ticks
   took 1.0 s instead of 3.2.

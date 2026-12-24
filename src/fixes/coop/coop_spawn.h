@@ -2,9 +2,12 @@
 
 #include "client/prediction.h"
 #include "console_commands.h"
+#include "engine/engine_server.h"
 #include "game_state.h"
-#include "interfaces/server.h"
 #include "portal2_context.h"
+#include "server/entities.h"
+#include "server/global_vars.h"
+#include "server/user_command.h"
 #include "typed_hook.h"
 
 #include <atomic>

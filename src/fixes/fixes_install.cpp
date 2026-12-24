@@ -30,8 +30,7 @@ namespace p2sr {
 		m_modules.refresh( );
 
 		// a game nobody knows gets no fixes.
-		const game::profile_t* profile = game::active( ) ? game::active( ) : game::detect( m_modules );
-		if( !profile ) {
+		if( !game::active( ) && !game::detect( m_modules ) ) {
 			require( false, "performance fixes: the running game wasn't recognized; every fix is off" );
 
 			// the host still hears that this is over.

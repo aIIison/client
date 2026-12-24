@@ -98,7 +98,7 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 
 ### PhysicsSimulate, PlayerRunCommand, Think
 
-- **Declared in:** `src/source_sdk/server/portal_player.h` (the first two), `src/engine/interfaces/server.h`.
+- **Declared in:** `src/source_sdk/server/portal_player.h` (the first two), `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll`. Slots of the `CPortal_Player` vtable.
 - **Values (Windows):** 108 `CBasePlayer::PhysicsSimulate` (`0x101f97f0`, VPROF name
   "CBasePlayer::PhysicsSimulate"); 453 `CPortal_Player::PlayerRunCommand` (`0x1035e020`,
@@ -122,8 +122,9 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
   `[vtable + 0xd0]` (slot 52), or `0x43bb80`'s body inline when the slot holds it.
 - **Confidence:** observed. **Status:** verified.
 
-### player_tick_base, player_game_paused, player_command_context
+### CBasePlayer::m_nTickBase, m_bGamePaused, m_CommandContext
 
+- **Declared in:** `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll`. Offsets in the player.
 - **Values (Windows):** `m_nTickBase` `0xed0` (send table); `m_bGamePaused` `0xed4`
   (ProcessUsercmds writes it at `0x101f9d5f`, and RunCommand zeroes the frame time while it is
@@ -142,8 +143,9 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
   `+0xc`, adds `+0x14` and `+0x1c`, and counts dropped only up to 23.
 - **Confidence:** observed. **Status:** verified.
 
-### IVEngineServer::get_player_net_info_slot, IVEngineServer::is_paused_slot, IVEngineServer::server_pause_slot
+### IVEngineServer::GetPlayerNetInfo, IsPaused, ServerPause
 
+- **Declared in:** `src/source_sdk/engine/engine_server.h`.
 - **Module:** `engine.dll`. The `CVEngineServer` vtable `0x10379904` (`VEngineServer022`).
 - **Values:** 21 `GetPlayerNetInfo(int)` `0x10140900` (for a 1-based index up to maxclients, it
   returns the client's net channel, `client + 0xe0`); 81 `IsPaused` `0x101401b0`
@@ -158,8 +160,9 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
   `sv_pausable` and calls the server's SetPaused.
 - **Confidence:** observed. **Status:** verified.
 
-### INetChannelInfo::get_avg_latency_slot, net_channel_get_msg_handler_slot, CBaseClient::m_nForceWaitForTick
+### INetChannelInfo::GetAvgLatency, GetMsgHandler, CBaseClient::m_nForceWaitForTick
 
+- **Declared in:** `src/source_sdk/engine/net_channel.h`.
 - **Module:** `engine.dll`. The `CNetChan` vtable `0x1038d95c`.
 - **Values:** 10 `GetAvgLatency(int flow)` `0x101b73d0` (`fld [this + 0x564 + flow * 0x1e2c]`);
   50 `GetMsgHandler()` `0x101b70a0`, which returns `[this + 0x4210]`, the handler whose slot 4
@@ -181,7 +184,7 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 
 ### GetBaseLocalClient, and the acknowledged commands
 
-- **Declared in:** `src/engine/interfaces/engine.h`: `sdk::GetBaseLocalClient`, `sdk::CClientState`.
+- **Declared in:** `src/source_sdk/engine/client_state.h`: `sdk::GetBaseLocalClient`, `sdk::CClientState`.
 - **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its second
   `GetBaseLocalClient` call (`0x100928e7`).
 - **Signature (Windows):** `E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ? E8 ? ? ? ? 2B B8 ? ? ? ? 8B ? ? ? ? ? 8B ? 57 E8`.

@@ -29,7 +29,7 @@ Rules that hold for every contract:
 | `core/feature_table.h` | feature rows, run status, run mode | 0.3 (#3) | `Client`, run/practice mode (3.5), settings (#15), fixes (#21), trims (#16), mod loader (#23) |
 | `core/events.h` | typed game events and the listener table | 0.3 (#3); fired by the engine bridge (#8) | timer (#12), demos (#13), HUD (#14), triggers (#28), coop (#27, 3.12), mod API (#20, #23) |
 | `engine/game_state.h` | the per-tick snapshot | engine bridge (#8) | timer (#12), HUD (#14), triggers (#28), ghost (3.4), mod API (#20) |
-| `engine/game_profile.h` | `game::profile_t`: the running game's name and the engine's signatures | 0.3 (#3); the engine fills its struct | engine (#8), `source_sdk/` |
+| `engine/game_profile.h` | whether the running game is Portal 2 | 0.3 (#3), in `engine/game_profile.cpp` | the fixes' install, `source_sdk/` |
 | `core/config.h` | typed settings, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
 | `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
@@ -161,17 +161,13 @@ it through `Client::game_state( )` or the `frame` event.
 
 ## `engine/game_profile.h`
 
-`game::profile_t` is the game's name and a pointer to what isn't converted yet (#1795): the engine's
-struct, `engine/engine_signatures.h`, with its values in `engine/signatures_windows.cpp` and
-`engine/signatures_linux.cpp`. All other signatures are declared with the game classes in `source_sdk/` and
-`engine/interfaces/`, or beside their patch.
+`game::detect( modules )` tells the running game from its loaded client module, and `game::active( )` says
+whether that was Portal 2. Until it was, nothing of the game is looked up. Only Portal 2 ships (decisions log,
+2026-11-27).
 
-The engine's struct is **not** frozen: its own tasks change its fields. A null signature
-means unavailable on that OS, so whatever needs it stays off and says why. Every signature has a
-`docs/re/` note. `game::detect( modules )`, `game::active( )` and `game::portal2( )` are as in
-p2boost. Only Portal 2 ships (decisions log, 2026-11-27); another game would be one more
-`profile_t` with values of its own. The engine's struct holds the engine bridge's
-signatures, with values for both OSes in its `signatures_windows.cpp` and `signatures_linux.cpp`.
+The header holds no signatures (#1795): they are declared with the game's classes in `source_sdk/`, or beside
+their patch, and aren't frozen. One that a system doesn't have makes whatever needs it stay off and say why.
+Every signature has a `docs/re/` note.
 
 ## `core/config.h`
 

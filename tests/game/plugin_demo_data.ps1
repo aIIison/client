@@ -148,7 +148,7 @@ foreach ($demo in $demos) {
     Test-Check "$name passes the validator" $passed $detail
     Test-Check "$name lists the client, the engine and test_mod as TestMod" (
         @($report -match '^  library: registered P2SR ').Count -eq 1 -and
-            @($report -match '^  library: first-party bin/engine\.(dll|so) ').Count -eq 1 -and
+            @($report -match '^  library: first-party bin/(linux32/)?engine\.(dll|so) ').Count -eq 1 -and
             @($report -match '^  library: registered TestMod test_mod\.(dll|so) ').Count -eq 1
     ) $detail
     Test-Check "$name carries test_mod's own data" (@($report -match 'data from TestMod').Count -eq 1) $detail

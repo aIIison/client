@@ -142,7 +142,7 @@ bool MenusPart::watch_pb( const char* map ) {
 
 - `snake_case.h` / `.cpp`. Never `.hpp`.
 - `#pragma once` in every header. No include guards.
-- Each area folder under `src/` (`core`, `engine`, `features`, ...) is an include directory, so a header is included by its path from its area folder: `#include "hook.h"` for `src/util/memory/hook.h`, `#include "interfaces/cvar.h"` for `src/engine/interfaces/cvar.h`. Never include from `src/`: `#include "memory/hook.h"` is wrong. A topic folder below an area is part of the path:
+- Each area folder under `src/` (`core`, `engine`, `features`, ...) is an include directory, so a header is included by its path from its area folder: `#include "hook.h"` for `src/util/memory/hook.h`, `#include "vstdlib/cvar.h"` for `src/source_sdk/vstdlib/cvar.h`. Never include from `src/`: `#include "memory/hook.h"` is wrong. A topic folder below an area is part of the path:
   `#include "run/timer.h"` for `src/features/run/timer.h`.
 - `util/` holds the general helpers (text, files, hashes, JSON, the memory helpers in `util/memory/`) and depends only on `os/` and the standard library, never on `core/`, `engine/` or a feature. A helper that is not about the client goes there, not into `core/` or a feature folder.
 - **Include order** (manual, with a blank line between groups):
@@ -177,14 +177,14 @@ bool MenusPart::watch_pb( const char* map ) {
 | Setters | `set_x` | `set_mode`, `set_enabled` |
 | Console command handlers | `<name>_command` | `status_command`, `restart_command` |
 | Members (also statics and struct fields) | `m_` + snake_case | `m_attempts`, `static Client* m_instance;` |
-| Game-owned fields (typed in `src/engine/`) | the SDK's spelling; a plain name where the SDK has no prefix | `m_vecOrigin`, `m_fFlags`, `tickcount` |
+| Game-owned fields (typed in `src/source_sdk/`) | the SDK's spelling; a plain name where the SDK has no prefix | `m_vecOrigin`, `m_fFlags`, `tickcount` |
 | Globals | `g_` + snake_case | `g_client` |
 | Constants | snake_case `constexpr`, no `k` prefix, no caps | `max_splits`, `present_slot` |
 | Enums | `enum class`, snake_case values | `mode_t::practice` |
 | Template parameters | snake_case `_t` | `template < typename function_t >` |
 | Macros | avoid them; build defines are `P2SR_` upper snake | `P2SR_VERSION` |
 | Console commands and cvars | `p2sr_` + snake_case | `p2sr_status`, `p2sr_restart` |
-| Signature fields | descriptive snake_case; relative offsets `xref_` | `cm_timer_start`, `xref_cm_timer_start` |
+| Declarations of the game's functions and globals | the SDK's name, in the class it belongs to; a descriptive one where the SDK has none, with a comment that says so | `CBaseEntity::AcceptInput`, `CPortalMPGameRules::StartRun` |
 | Parameters and locals | full words, no Hungarian notation, no abbreviations | `old_protection`, `engine_client` |
 
 ---
@@ -211,7 +211,7 @@ bool MenusPart::watch_pb( const char* map ) {
 ### Shared constants
 - A constant that means the same in two places is defined once, in the lowest header both can use:
   maths in `util/maths.h` (`pi`, `radians_per_degree`), ticks in `util/ticks.h`, an engine value beside its
-  type in `src/engine/interfaces/`. Two constants that only happen to have the same value stay apart.
+  type in `src/source_sdk/`. Two constants that only happen to have the same value stay apart.
 - No bare number that needs explaining: give it a name, or a comment where it is used once.
 
 ### Shared helpers
@@ -242,11 +242,10 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - `Address` propagates null, so chains don't need a check at every step.
 - **Features never scan or hook directly.** That belongs to `engine/` or `platform/`. A feature
   asks for an event or a getter.
-- **Game objects** in engine, fixes and frontend code are read the way features read them: typed fields and named methods, never `at< T >( offset )` or a literal offset. Each offset is pinned with a `static_assert` where its struct is declared, in `src/engine/interfaces/`.
+- **Game objects** in engine, fixes and frontend code are read the way features read them: typed fields and named methods, never `at< T >( offset )` or a literal offset. Each offset is pinned with a `static_assert` where its struct is declared, in `src/source_sdk/`.
 
 ### The game's functions in one place
 What the game has is declared once, in `src/source_sdk/`, in the file of its class, with the values of both systems.
-An interface or game object that is already a struct in `src/engine/interfaces/` has its functions there.
 
 ```cpp
 class CPlayer {
@@ -308,13 +307,9 @@ A signature that fits nowhere or twice gives null, and so does `&`. Look a funct
 through the whole module each time. A place in the middle of a function that a patch changes stays beside its patch, as
 a `Signature`.
 
-`src/engine/` isn't all written this way yet (#1795). What isn't keeps its values in the engine's two signature files
-and its slots as `*_slot` constants, as described below. Don't add to those.
-
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
-  `static constexpr const char* version` and `*_slot` constants. A method calls
-  `call_virtual< return_t, args_t... >( this, slot, ... )` with its slot constant (see the cross-platform rules).
+  `static constexpr const char* version` and its methods in a union of `Virtual`s (above).
 - Fetch interfaces once at startup through `InterfaceFactory`, and hand features non-owning pointers.
 
 ### Console
@@ -377,24 +372,20 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   header and implementations in `<name>_windows.cpp` / `<name>_linux.cpp`. The build picks the
   file; there is no `#ifdef _WIN32` anywhere else. If another area needs something OS-specific,
   it goes into `os/` through an issue. The only other per-OS files are the program entry
-  points (`boot/main_<os>.cpp`, `core/library_entry_<os>.cpp`), the engine's signature
-  files (`engine/signatures_<os>.cpp`) and, as a documented exception, the boot files that
-  run before the client exists: `boot/boot_hooks_windows.cpp` (patches kernelbase) and
+  points (`boot/main_<os>.cpp`, `core/library_entry_<os>.cpp`) and, as a documented
+  exception, the boot files that run before the client exists: `boot/boot_hooks_windows.cpp` (patches kernelbase) and
   `boot/boot_log_<os>.cpp`.
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
 - **Calling conventions** come from `os/abi.h` (`P2SR_THISCALL`, `P2SR_STDCALL`, `P2SR_CDECL`),
   the one place macros are allowed besides build defines. Never write `__thiscall` directly.
   On Linux, member functions use the cdecl-with-`this` ABI, so `P2SR_THISCALL` expands to nothing there.
-- **Virtual calls on engine objects** are written only inside the interface classes in `src/engine/interfaces/`, with `call_virtual< return_t, args_t... >( object, slot, arguments... )`
-  from `util/memory/vmt.h`. Other code calls that class's named methods: no per-file `fn_t` alias, and no `vfunc` or raw slot at a call site. Only a hook that
-  needs the raw slot pointer (a detour's original) keeps its own alias.
+- **Virtual calls on game objects** go through the `Virtual`s of the class in `src/source_sdk/`: no per-file `fn_t`
+  alias, and no `vfunc` or raw slot at a call site.
 - **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
   SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling
   (`P2SR_FORCEINLINE`).
-- **Signatures are per OS.** A declaration has both (above), or says that one OS doesn't have it. Until #1795 is
-  through, `engine/` also keeps some in `signatures_windows.cpp` and `signatures_linux.cpp`, which `game::profile_t`
-  leads to.
+- **Signatures are per OS.** A declaration has both (above), or says that one OS doesn't have it.
 - **Paths and text.** Use `/` in code; `os/` converts. Strings are UTF-8 internally; the
   Windows layer converts to and from UTF-16 at the API boundary.
 - **Both CIs must pass.** Warnings are errors on MSVC, Clang and GCC alike.

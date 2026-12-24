@@ -1,6 +1,8 @@
 #include "engine_bridge.h"
 
-#include "engine_signatures.h"
+#include "engine/trace.h"
+#include "server/edict.h"
+#include "server/global_state.h"
 
 #include <cstring>
 #include <limits>
@@ -39,16 +41,9 @@ namespace p2sr {
 		return server_here( ) ? m_server_globals : nullptr;
 	}
 
-	bool EngineBridge::entity_fields_known( ) const noexcept {
-		return m_signatures && m_signatures->base_entity_get_data_desc_map_slot != 0;
-	}
-
 	bool EngineBridge::teleport( std::int32_t player, const vector_t* position, const vector_t* angles,
 	                             const vector_t* velocity ) {
-		if( !server_here( ) || !m_signatures->base_entity_teleport_slot )
-			return false;
-
-		sdk::CBasePlayer* entity = player_entity( player );
+		sdk::CBasePlayer* entity = server_here( ) ? player_entity( player ) : nullptr;
 		if( !entity )
 			return false;
 
@@ -57,28 +52,28 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::place_player( std::int32_t player, const vector_t& position, const vector_t& velocity ) {
-		if( !server_here( ) || !m_set_abs_origin || !m_set_abs_velocity )
+		if( !server_here( ) || !m_places_players )
 			return false;
 
-		void* entity = player_entity( player );
+		sdk::CBasePlayer* entity = player_entity( player );
 		if( !entity )
 			return false;
 
-		m_set_abs_origin( entity, position );
-		m_set_abs_velocity( entity, velocity );
+		sdk::CBaseEntity::SetAbsOrigin( entity, position );
+		sdk::CBaseEntity::SetAbsVelocity( entity, velocity );
 
 		return true;
 	}
 
 	bool EngineBridge::set_server_global( const char* name, std::int32_t counter ) {
-		if( !server_here( ) || !m_global_index || !m_global_counter )
+		if( !server_here( ) || !m_sets_global_states )
 			return false;
 
-		const std::int32_t index = m_global_index( name );
+		const std::int32_t index = sdk::GlobalEntity_GetIndex( name );
 		if( index < 0 )
 			return false;
 
-		m_global_counter( index, counter );
+		sdk::GlobalEntity_SetCounter( index, counter );
 		return true;
 	}
 
@@ -109,7 +104,7 @@ namespace p2sr {
 	bool EngineBridge::server_entity_field( std::int32_t index, const char* field,
 	                                        std::int64_t& value ) const noexcept {
 		const sdk::CGlobalVars* globals = readable_server( );
-		if( !globals || !field || !entity_fields_known( ) )
+		if( !globals || !field )
 			return false;
 
 		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
@@ -123,8 +118,7 @@ namespace p2sr {
 			return false;
 
 		// a handle outlives its entity, and the entity's index may be another's by now.
-		const bool names_entity = type == sdk::fieldtype_t::ehandle_type && value >= 0;
-		if( names_entity && m_signatures->handle_entity_get_ref_ehandle_slot != 0 ) {
+		if( type == sdk::fieldtype_t::ehandle_type && value >= 0 ) {
 			const auto* const   bytes  = reinterpret_cast< const std::uint8_t* >( entity );
 			const std::uint32_t handle = *reinterpret_cast< const std::uint32_t* >( bytes + offset );
 
@@ -164,9 +158,7 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::paint_at( const vector_t& place, std::int32_t& power ) const noexcept {
-		const bool traces = m_signatures && m_signatures->engine_server_sphere_trace_paint_surface_slot != 0;
-		const bool ready  = m_engine_server && m_model_info;
-		if( !server_here( ) || !traces || !ready )
+		if( !server_here( ) || !m_engine_server || !m_model_info )
 			return false;
 
 		// the world's model is the first the map precaches.
@@ -198,10 +190,8 @@ namespace p2sr {
 	bool EngineBridge::sweep( const vector_t& from, const vector_t& to, const vector_t& mins, const vector_t& maxs,
 	                          const std::int32_t* only, std::size_t count, std::int32_t skip,
 	                          sweep_t& out ) const noexcept {
-		const bool known = m_signatures && m_signatures->engine_trace_trace_ray_slot != 0 &&
-		                   m_signatures->handle_entity_get_ref_ehandle_slot != 0;
 		sdk::IEngineTrace* trace = m_interfaces.engine_trace( );
-		if( !server_here( ) || !known || !trace )
+		if( !server_here( ) || !trace )
 			return false;
 
 		SweepFilter  filter{ only, count, skip };
@@ -245,7 +235,7 @@ namespace p2sr {
 	bool EngineBridge::move_entity( std::int32_t index, const vector_t* position, const vector_t* angles,
 	                                const vector_t* velocity ) {
 		const sdk::CGlobalVars* globals = readable_server( );
-		if( !globals || !m_signatures->base_entity_teleport_slot )
+		if( !globals )
 			return false;
 
 		sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
@@ -260,11 +250,6 @@ namespace p2sr {
 		entities.m_entities.clear( );
 		entities.m_outputs.clear( );
 		reason = "";
-
-		if( !entity_fields_known( ) ) {
-			reason = fields_unknown;
-			return false;
-		}
 
 		const sdk::CGlobalVars* globals = m_server_globals;
 		const bool              edicts  = globals && globals->pEdicts && globals->maxEntities > 0;
@@ -311,11 +296,6 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::give_chapter_setup( bool betsrighter, bool fly, const char*& why ) {
-		if( !entity_fields_known( ) ) {
-			why = fields_unknown;
-			return false;
-		}
-
 		sdk::CBasePlayer* player = m_server_active ? player_entity( 0 ) : nullptr;
 		if( !player ) {
 			why = "no player on this game's server";

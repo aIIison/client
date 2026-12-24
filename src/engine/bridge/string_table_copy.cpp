@@ -1,7 +1,7 @@
 #include "string_table_copy.h"
 
 #include "console.h"
-#include "interfaces/string_tables.h"
+#include "engine/string_tables.h"
 
 namespace p2sr {
 

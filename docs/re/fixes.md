@@ -39,7 +39,7 @@ don't.
 These are compile-time and Windows-only; they are used only after the
 signature they belong to matched, so a Linux build never reads them.
 
-- `sizeof( ClientShadow_t )` (`0x114`, `engine/interfaces/shadow.h`): the
+- `sizeof( ClientShadow_t )` (`0x114`, `source_sdk/client/shadow_manager.h`): the
   ClientShadow_t stride, verified by the `69 FF 14 01 00 00` imul inside
   `shadowmgr`'s signature. Status: unverified in the client (p2boost).
 - `sdk::view_shadow_depth_texture` (`7`, `source_sdk/client/globals.h`): view_id_t VIEW_SHADOW_DEPTH_TEXTURE,
@@ -192,7 +192,7 @@ the next frame.
 
 ### s_ClientShadowMgr
 
-- **Declared in:** `src/engine/interfaces/shadow.h`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0x95a96d`: a call that passes the CClientShadowMgr singleton `0x193b9c0` (the object the static initializer `0x6dbdf0` constructs with `0x967fb0`, whose vtable is `0x121b548`, typeinfo `16CClientShadowMgr`).
 - **Function:** a call site that loads Portal 2's private CClientShadowMgr singleton into ecx (`mov ecx, imm32`).
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -208,7 +208,7 @@ the next frame.
 
 ### CClientShadowMgr::UpdateProjectedTexture
 
-- **Declared in:** `src/engine/interfaces/shadow.h`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: slot 25, `0x9698d0` (the `CClientShadowMgr::UpdateProjectedTexture` VProf scope): one later than Windows, GCC's destructor pair.
 - **Function:** CClientShadowMgr vtable slot of UpdateProjectedTexture.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -223,7 +223,7 @@ the next frame.
 
 ### CClientShadowMgr::DestroyShadow
 
-- **Declared in:** `src/engine/interfaces/shadow.h`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: slot 18, `0x969bb0`: defers on the same flag (`+218`) or tail-calls the destroy at `0x969a90` (276-byte entries).
 - **Function:** CClientShadowMgr vtable slot of DestroyShadow, the only path that frees a client shadow (the deferred destroy queue drains back through it).
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -238,7 +238,7 @@ the next frame.
 
 ### UpdateProjectedTexture's call that takes a shadow off the dirty lists
 
-- **Declared in:** `src/engine/interfaces/shadow.h`, `remove_shadow_from_dirty_list_call`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`, `remove_shadow_from_dirty_list_call`.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x96991e` in UpdateProjectedTexture, its second direct call (to `0x969760`, this and the handle).
 - **Function:** offset inside UpdateProjectedTexture of its second direct call, which removes the handle from both dirty trees (client `0x100f5640`); a cache hit still makes it.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -253,7 +253,7 @@ the next frame.
 
 ### r_flashlightmodels
 
-- **Declared in:** `src/engine/interfaces/shadow.h`, `r_flashlightmodels_parent`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`, `r_flashlightmodels_parent`.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x966da0`: `mov eax, [r_flashlightmodels.m_pParent]` (`0x193c05c`; the ConVar object `0x193c040` from the static initializer), then the value at `+0x30` and the target entity at `+0xa0`.
 - **Function:** the code that reads the private `r_flashlightmodels` ConVar in UpdateProjectedTexture's path.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -299,7 +299,7 @@ the next frame.
 
 ### CClientShadowMgr::BuildActiveShadowDepthList
 
-- **Declared in:** `src/engine/interfaces/shadow.h`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: the builder `0x9619d0` (cdecl, the same five arguments).
 - **Function:** the depth-list builder itself (client `0x100f1650` per p2boost); install checks the call above targets exactly this function. For every light it leaves out, the stock one passes (handle, null, 0) to `IShadowMgr::SetFlashlightDepthTexture` (vtable slot 19; `GetFlashlightState` is slot 20), so such a light never samples a depth slot reused in the same frame. A replacement has to do the same.
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -314,7 +314,7 @@ the next frame.
 
 ### shadowmgr
 
-- **Declared in:** `src/engine/interfaces/shadow.h`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: `0x964009`: `imul eax, 114h; add eax, [ebx+2Ch]`, then the load of the engine IShadowMgr global `0x1905c8c`.
 - **Function:** code that loads the engine IShadowMgr global and indexes ClientShadow_t entries (`imul edi, edi, 114h`, which also verifies `sizeof( ClientShadow_t )`).
 - **Used by:** `src/fixes/fps/projected_shadow_cache.cpp: ProjectedShadowCache` (#21).
@@ -374,7 +374,7 @@ the next frame.
 
 ### CShadowMgr::ClearAllFlashlightMaterialBuckets
 
-- **Declared in:** `src/engine/interfaces/shadow.h`; Linux: `src/fixes/fps/flashlight_buckets.h` (`first_clear_copy`) and `.cpp` (`second_clear_copy`).
+- **Declared in:** `src/source_sdk/engine/shadow_manager.h`; Linux: `src/fixes/fps/flashlight_buckets.h` (`first_clear_copy`) and `.cpp` (`second_clear_copy`).
 - **Module:** `bin/engine.dll`; Linux: the clear has no callers as a function on Linux (a stray copy at `0x531740` is unreferenced); it is inlined at the end of two CShadowMgr functions, `0x5317c0` (a vtable entry, also called from `0x531860`) and `0x531660`. Both sites are rewritten to `push ebx; call ClearAll; add esp, 4; jmp <epilogue>`: the first at `0x5317fb` (after its function's own reset of `+0x1418c`), epilogue `0x5a` on, and the second at `0x5316d7`, epilogue `0x5e` on.
 - **Function:** CShadowMgr::ClearAllFlashlightMaterialBuckets, matched in full (engine `0x101222c0`), so every offset it uses is pinned by its own bytes; its first ten bytes, three whole instructions, are moved for the hook.
 - **Used by:** `src/fixes/fps/flashlight_buckets.cpp: FlashlightBuckets` (#21).
@@ -597,7 +597,7 @@ the next frame.
 
 ### CViewRender::Render
 
-- **Declared in:** `src/engine/interfaces/view.h`, `CViewRender::table`.
+- **Declared in:** `src/source_sdk/client/view.h`, `CViewRender::table`.
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0xd8c570`, CViewRender::Render (it enters the `CViewRender::Render` VProf scope), in slot 5 of the only vtable that refers to the typeinfo `11CViewRender` (`0x142c5a0`).
 - **Function:** CViewRender::Render, whose address is the CViewRender vtable's slot 5 (found through `Module::unique_slot`). Linux too: the vtable has no virtual destructor before it.
 - **Used by:** `src/fixes/fps/partner_view.cpp` and `shadow_depth_reuse.cpp`, for the vtable (#21).
@@ -612,7 +612,7 @@ the next frame.
 
 ### CViewRender::RenderView
 
-- **Declared in:** `src/engine/interfaces/view.h`.
+- **Declared in:** `src/source_sdk/client/view.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: slot 6, `0xda6230` (the `CViewRender::RenderView` VProf scope).
 - **Function:** CViewRender::RenderView's vtable slot (partner view).
 - **Used by:** `src/fixes/fps/partner_view.cpp: PartnerView` (#21).
@@ -627,7 +627,7 @@ the next frame.
 
 ### CViewRender::UpdateShadowDepthTexture
 
-- **Declared in:** `src/engine/interfaces/view.h`.
+- **Declared in:** `src/source_sdk/client/view.h`.
 - **Module:** `portal2/bin/client.dll`; Linux: slot 29, `0xda2f90` (it counts "shadow depth textures rendered" and takes this, color, depth and the view).
 - **Function:** CViewRender::UpdateShadowDepthTexture's vtable slot (depth reuse).
 - **Used by:** `src/fixes/fps/shadow_depth_reuse.cpp: ShadowDepthReuse` (#21).

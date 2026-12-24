@@ -1,7 +1,7 @@
 #include "frame_limiter.h"
 
 #include "abi.h"
-#include "interfaces/engine.h"
+#include "engine/engine.h"
 #include "linux_build.h"
 #include "stack.h"
 #include "tier0/platform.h"

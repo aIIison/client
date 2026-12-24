@@ -2,7 +2,6 @@
 #include "config.h"
 #include "detour.h"
 #include "dialogue_mute.h"
-#include "engine_signatures.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "visuals/help_text.h"

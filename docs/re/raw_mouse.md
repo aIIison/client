@@ -131,7 +131,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Status:** verified.
 - **Risks:** as above; fails closed.
 
-### raw_mouse_accumulators_slot (50), raw_mouse_accumulators_code
+### IInputSystem::GetRawMouseAccumulators (50) and its code
 
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `GetRawMouseAccumulators(int& x, int& y)`, `0x10001a80` (RVA `0x1a80`): copies
@@ -239,7 +239,7 @@ Read in IDA 9 (idalib), statically.
   `0xb58590`, the call at `0xb585eb`) passes 1 and drops the counts: it empties the sums when the
   game takes the mouse.
 
-### get_mouse_delta_slot (161), mouse_delta_code
+### IVEngineClient::GetMouseDelta (161) and its code
 
 - **Module:** `engine.so` (Linux). `IVEngineClient`, `VEngineClient015`.
 - **Function:** `GetMouseDelta(int& x, int& y, bool ignore_next)`, `0x38a240`.
@@ -288,16 +288,16 @@ What the client does (`src/os/raw_input_linux.cpp`):
 - The libraries are the ones SDL has loaded. Their few structs are declared in the file, so a build
   needs no X headers.
 
-### mouse_sums_code (CSDLMgr slot 21)
+### CSDLMgr::GetMouseDelta (21) and its code
 
 - **Module:** `launcher.so` (Linux).
 - **Function:** `CSDLMgr::GetMouseDelta`, `0x36800`: hands out the sums at `+0x24` and `+0x28` times the window's
   scale (`+0xd0`, `+0xd4`), and zeroes them.
 - **Used by:** `RawMouse::find_launcher` checks it before it uses `sdk::CSDLMgr`'s two sums. The object
-  itself comes from the first instruction of `mouse_delta_code` above, which loads the engine's
+  itself comes from the first instruction of `IVEngineClient::GetMouseDelta` above, which loads the engine's
   pointer to it.
 - **Signature (Linux):** the whole function, `8B 44 24 04 66 0F EF C0 … C7 40 28 00 00 00 00 C7 40 24 00 00 00 00 C3`
-  (`signatures_linux.cpp`), checked at the slot's target.
+  (`src/source_sdk/launcher/sdl_manager.h`), checked at the slot's target.
 - **Signature (Windows):** none, the counts go through slot 50 above.
 - **Matches:** 1.
 - **How found:** `CEngineClient`'s slot 161 jumps to it (`+0x54` of the launcher's vtable).

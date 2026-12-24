@@ -1,10 +1,11 @@
 #pragma once
 
 #include "console_commands.h"
-#include "detour.h"
+#include "engine/engine_client.h"
 #include "inputsystem/input_system.h"
 #include "player_cvar.h"
 #include "sdk.h"
+#include "typed_hook.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,7 +37,7 @@ namespace p2sr {
 
 		// the engine's writer, which the quit calls itself. without it a held value gets into the config the game
 		// writes as it quits. false when it can't be hooked.
-		bool hook_writer( void* function, std::size_t prologue );
+		bool hook_writer( );
 
 		void set_held( held_fn_t held, void* context ) noexcept {
 			m_held         = held;
@@ -64,10 +65,10 @@ namespace p2sr {
 			}
 		};
 
-		// Host_WriteConfiguration: a splitscreen player's slot, -1 for the config of the whole game, and the file's
-		// name under cfg/.
-		using write_fn_t = void( P2SR_CDECL* )( int player, const char* file );
-		static void P2SR_CDECL WriteConfiguration( int player, const char* file );
+		// what host_writeconfig runs, and the quit.
+		static void P2SR_CDECL Host_WriteConfiguration( int player, const char* file );
+
+		static inline Hook< Free< void( int player, const char* file ) > > m_Host_WriteConfiguration;
 
 		const char*    key_name( int code ) const;
 		bool           writable( ) const;
@@ -76,14 +77,10 @@ namespace p2sr {
 
 		static GameConfig* m_instance;
 
-		// stays after remove: another tool's hook over ours may still call it.
-		static write_fn_t m_original;
-
 		sdk::ICvar*            m_cvar{ };
 		sdk::IVEngineClient*   m_engine{ };
 		sdk::IInputSystem*     m_input_system{ };
 		ConCommand*            m_write{ };   // host_writeconfig
-		Detour                 m_writer;     // what it runs, and the quit
 		std::vector< ConVar* > m_variables;  // the archived ones
 
 		bool m_writing{ };  // the player's own values are in the cvars already

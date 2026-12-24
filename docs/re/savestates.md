@@ -266,7 +266,7 @@ the arrival elevator lets the player walk 20 units, the old one 38.
 
 - **Arrival elevator:** `arrival_elevator-elevator_1` (`func_tracktrain`) triggers the relay 0.5 s after it arrives, and the
   relay opens the door. The player gets out 20 ticks later.
-- **Coop:** `player_spawn` comes 72 ticks after the rules start the run (`coop_start`, [coop.md](coop.md)). The droppers'
+- **Coop:** `player_spawn` comes 72 ticks after the rules start the run (`StartRun`, [coop.md](coop.md)). The droppers'
   `relay_tube_open` isn't the moment: a robot waiting in its tube already triggers it before `level_start`.
 - **Not every map lets the player far at once:** sp_a1_wakeup and sp_a2_laser_relays have a closed door a few steps ahead,
   and in sp_a1_intro1 and sp_a2_intro a view plays while the player already moves. They count from the spawn.
@@ -351,8 +351,8 @@ Yes, as far as two normal starts agree with each other.
   in the binaries listed above. The allocator's slots are also checked at runtime by the bytes of
   arguments each function pops, before anything is patched.
 
-Declared in `src/source_sdk/` (`tier0/memory.h`, `vstdlib/`, `engine/sound.h`, `vaudio/vaudio.h`) and
-`src/engine/interfaces/engine.h`; Bink's exports are in `guard_media.cpp`.
+Declared in `src/source_sdk/` (`tier0/memory.h`, `vstdlib/`, `engine/sound.h`, `vaudio/vaudio.h`, `engine/engine_client.h`);
+Bink's exports are in `guard_media.cpp`.
 
 | What | Where | What is there |
 |---|---|---|
@@ -378,17 +378,17 @@ Declared in `src/source_sdk/` (`tier0/memory.h`, `vstdlib/`, `engine/sound.h`, `
 Issue #1402: a load keeps the keys held at that moment. Three layers hold a key, and a load keeps
 all three as they are (`engine/bridge/held_input.cpp`), or none of them:
 
-| Field | Module | What is there |
+| Declaration (`src/source_sdk/`) | Module | What is there |
 |---|---|---|
-| `input_state_check`, `input_state_*` | inputsystem | `CInputSystem` has two input states, `0x1660` apart from `+0x99c`; the byte at `+0x99a` picks the one events go to (1 while slot 12, `PollInputState` `0x10003540`, pumps messages, then 0). Each starts with `0x58` bytes of held-button bits (674 buttons), then the press and release ticks, the analog values and the event list (a heap vector, so not kept). Only the bits are kept |
-| `key_states`, `xref_key_states`, `key_state_*` | engine | the key table at `0x1068ece8`: 674 entries of 8 bytes, the bind string and then the flags byte (`0x1068ecec + key * 8`) whose bit 3 says the key is down and low three bits name the handler that took its press (docs/re/console.md, "Key releases"). Only the flags bytes are kept; the binds come back with the savestate and are set again after it ("Options and binds after a load") |
-| `kbutton_size` | client | each `+name` / `-name` command's callback pushes its `kbutton_t` and calls `KeyDown` (`0x10155710`) or `KeyUp` (`0x101557a0`). `KeyDown` indexes the button by the active split screen slot times 12 (`down[ 2 ]`, `state`), so a `kbutton_t` is 24 bytes; the buttons sit 24 bytes apart (`in_forward` `0x109e6ba8`) |
+| `held_button_bits_t` (`inputsystem/input_system.h`) | inputsystem | `CInputSystem` has two input states, `0x1660` apart from `+0x99c`; the byte at `+0x99a` picks the one events go to (1 while slot 12, `PollInputState` `0x10003540`, pumps messages, then 0). Each starts with `0x58` bytes of held-button bits (674 buttons), then the press and release ticks, the analog values and the event list (a heap vector, so not kept). Only the bits are kept |
+| `first_key_flags`, `key_count`, `KeyInfo_t` (`engine/keys.h`) | engine | the key table at `0x1068ece8`: 674 entries of 8 bytes, the bind string and then the flags byte (`0x1068ecec + key * 8`) whose bit 3 says the key is down and low three bits name the handler that took its press (docs/re/console.md, "Key releases"). Only the flags bytes are kept; the binds come back with the savestate and are set again after it ("Options and binds after a load") |
+| `kbutton_t` (`client/input.h`) | client | each `+name` / `-name` command's callback pushes its `kbutton_t` and calls `KeyDown` (`0x10155710`) or `KeyUp` (`0x101557a0`). `KeyDown` indexes the button by the active split screen slot times 12 (`down[ 2 ]`, `state`), so a `kbutton_t` is 24 bytes; the buttons sit 24 bytes apart (`in_forward` `0x109e6ba8`) |
 
-- **Signature (Windows):** `input_state_check` =
+- **Signature (Windows):** `held_button_bits_t::code` =
   `0F B6 93 9A 09 00 00 8B 8B 64 36 00 00 69 D2 60 16 00 00 8D 84 1A 9C 09 00 00`, in the release
   loop `0x100022f0` that `ResetInputState` calls (1 match in inputsystem.dll). It reads the
   input state index (`+0x99a`), the poll tick (`+0x3664`), the state size (`0x1660`) and the bits
-  (`+0x99c`) at exactly the offsets kept, so a build that moves them doesn't match. `key_states` =
+  (`+0x99c`) at exactly the offsets kept, so a build that moves them doesn't match. `first_key_flags` =
   `8A 04 F5 ? ? ? ? 8A D0 C0 EA 03 80 E2 01 3A D1` in `Key_Event` (`0x101a8530`, at `0x101a85cc`,
   1 match in engine.dll); the flags byte of key 0 is the operand at +3. The table has 674 entries:
   `0x101a7dc0` counts the bound keys from `0x1068ece8` to `0x10690200`. The kbutton_t needs no
@@ -402,18 +402,18 @@ all three as they are (`engine/bridge/held_input.cpp`), or none of them:
   2026 build (inputsystem.so `68637105028c5444`, engine.so `1825b391ab3ac1c9`, client.so
   `4fac338d52f587c0`, first 16 of the SHA-256). All three modules are stripped, and engine.so and
   client.so are built without PIC (absolute addresses, fixed by text relocations at load).
-  - `input_state_check` = `0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2
+  - `held_button_bits_t::code` = `0F B6 BE 9E 09 00 00 89 7C 24 0C EB ? 8D B6 00 00 00 00 83 C3 01 81 FB A2
     02 00 00 74 ? 69 54 24 0C 60 16 00 00 89 D8 89 D9 C1 F8 05 BF 01 00 00 00 D3 E7 8D 84 82 A0 09 00
     00`, the start of `ResetInputState` (slot 28, `0x11ed0`; 1 match). It reads the state index at
     `+0x99e`, counts 674 buttons (`0x2a2`), steps `0x1660` per state and reads the bits at `+0x9a0`:
     two bytes later than on Windows, the same stride, size and count. The poll tick is at `+0x3668`.
-  - `key_states` = `0F B6 04 F5 ? ? ? ? 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1` in `Key_Event`
+  - `first_key_flags` = `0F B6 04 F5 ? ? ? ? 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1` in `Key_Event`
     (`0x49cd90`, at `0x49ce47`; 1 match), the flags byte of key 0 as the operand at +4 (`0xbb7f04`).
     The table is at `0xbb7f00`, found through `bind` (`0x49c520`, the `"\"%s\" is not bound"`
     string), which reads the bind string at `0xbb7f00 + key * 8` and takes keys `0x72` to `0x2a1` as
     joystick keys, as on Windows. It has 674 entries: the next variable starts at `0xbb9410` =
     `0xbb7f00 + 674 * 8`.
-  - `kbutton_size` = 24. `KeyDown` (`0xb54e60`, the `"Three keys down"` message) indexes by the split
+  - `kbutton_t` is 24 bytes. `KeyDown` (`0xb54e60`, the `"Three keys down"` message) indexes by the split
     screen slot times 12. The `+forward` callback (`0xb55080`, from its `ConCommand` constructor
     call at `0x6ebef9`) is `push in_forward (0x196d950); call KeyDown`, and `-forward` (`0xb55900`)
     the same with `KeyUp` (`0xb556d0`). That is the shape `find_button_call` already reads, so

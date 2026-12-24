@@ -5,7 +5,10 @@
 #include "global.h"
 #include "virtual.h"
 
-// how the client turns the view with the mouse (docs/re/angle_decay.md).
+#include <cstdint>
+
+// what the client does with the player's input: turning the view with the mouse (docs/re/angle_decay.md), and the
+// buttons it holds.
 namespace p2sr::sdk {
 
 	class CInput {
@@ -30,6 +33,19 @@ namespace p2sr::sdk {
 		        on_linux( "55 57 56 53 81 EC B8 00 00 00 | 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF [1: E8 ? ? "
 		                  "? ?] 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 [2: E8 ? ? ? ?] 8B 90 C4 00 00 00" ) };
 	};
+
+	// a button of the client's, such as +forward's: for each split screen slot the two keys that hold it down, and its
+	// state (docs/re/savestates.md, "Held keys").
+	struct kbutton_t {
+		struct split_t {
+			std::int32_t down[ 2 ];
+			std::int32_t state;
+		};
+
+		split_t m_split[ 2 ];
+	};
+
+	static_assert( sizeof( kbutton_t ) == 24, "kbutton_t ABI changed" );
 
 	// the client's one input object, from three functions of CHLClient that pass on to it.
 	inline Global< CInput* > input{ client,

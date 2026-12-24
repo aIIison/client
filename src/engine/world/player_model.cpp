@@ -1,6 +1,8 @@
 #include "player_model.h"
 
-#include "interfaces/engine.h"
+#include "client/entities.h"
+#include "client/renderable.h"
+#include "engine/models.h"
 #include "materialsystem/material_system.h"
 
 #include <algorithm>

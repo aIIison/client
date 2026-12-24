@@ -1,8 +1,9 @@
 #pragma once
 
 #include "game_state.h"
-#include "interfaces/server.h"
 #include "portal2_context.h"
+#include "server/entity_list.h"
+#include "server/global_vars.h"
 
 #include <atomic>
 #include <cstdint>

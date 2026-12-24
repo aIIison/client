@@ -745,7 +745,7 @@ No signature and no new hook: only console commands and the pause takeover's exi
 - **Evidence (REA, Ghidra 12.1.2):** `procedure_pseudo_code` of the `leaderboard_open` callback
   (`ev_b7e1e3e98180`), of `0x102df440` (`ev_6d1da54a5a46`) and of `0x102df540`
   (`ev_be1a41413146`: the `gameui_activate` string passed to `+0x1a0`). The slot is
-  `sdk::IVEngineClient::execute_client_cmd_slot`.
+  `sdk::IVEngineClient::ExecuteClientCmd`.
 - **Linux:** not opened; no Linux binaries on the host. Nothing here is OS-specific: the commands
   are the same on both OSes, and the takeover's detour exists for Linux (#160, #273).
 - **Confidence:** observed (static) on Windows; in the game, see `tests/game/cm_finish.ps1`

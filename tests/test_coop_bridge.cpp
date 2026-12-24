@@ -1,7 +1,6 @@
 #include "tests.h"
 #include "abi.h"
 #include "bridge/coop_logic.h"
-#include "engine_signatures.h"
 #include "bridge/online_guest.h"
 #include "bridge/string_table_copy.h"
 
@@ -386,7 +385,7 @@ namespace p2sr::tests {
 			};
 
 			// the channel's fields laid out as the engine's.
-			game::online_guest_layout_t layout{ };
+			sdk::online_guest_layout_t layout{ };
 			layout.m_stream_bits       = offsetof( channel_t, m_stream );
 			layout.m_waiting_messages  = offsetof( channel_t, m_waiting );
 			layout.m_waiting_files     = layout.m_waiting_messages + 4;

@@ -1,6 +1,7 @@
-#include "server.h"
+#include "server/entities.h"
 
-#include "datamap.h"
+#include "server/datamap.h"
+#include "server/variant.h"
 
 // each class's fields by the names the game's data maps have. a missing one, or one of another type, stays unknown.
 

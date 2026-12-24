@@ -1,9 +1,9 @@
 #pragma once
 
 #include "abi.h"
-#include "interfaces.h"
 #include "module.h"
 #include "sdk.h"
+#include "vstdlib/cvar.h"
 
 #include <cstdint>
 #include <memory>

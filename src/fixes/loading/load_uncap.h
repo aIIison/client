@@ -1,6 +1,7 @@
 #pragma once
 
 #include "console_commands.h"
+#include "engine/engine_client.h"
 #include "load_screen_delays.h"
 #include "sdk.h"
 

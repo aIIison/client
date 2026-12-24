@@ -5,13 +5,19 @@
 #include "bridge/coop_logic.h"
 #include "ticks.h"
 #include "detour.h"
-#include "engine_signatures.h"
+#include "engine/host.h"
 #include "bridge/held_buttons.h"
 #include "bridge/held_input.h"
 #include "savestates/arena.h"
 #include "savestates/kept_memory.h"
-#include "game_profile.h"
 #include "pattern.h"
+#include "server/challenge_mode.h"
+#include "server/entities.h"
+#include "server/game_rules.h"
+#include "server/global_state.h"
+#include "server/global_vars.h"
+#include "server/variant.h"
+#include "client/client_dll.h"
 #include "tier1.h"
 
 #include <algorithm>
@@ -25,37 +31,8 @@
 
 namespace p2sr::tests {
 	namespace {
-		// the engine bridge's interface slots (docs/re/engine_events.md).
-		bool test_bridge_slots( ) {
-			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
-			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
-
-			// the coop guest's (docs/re/coop.md): no destructor in these
-			// interfaces, so the same on both compilers.
-			static_assert( sdk::IClientEntityList::get_client_networkable_slot == 0 );
-			static_assert( sdk::IClientEntityList::get_client_entity_slot == 3 );
-			static_assert( sdk::IClientEntityList::get_highest_entity_index_slot == 6 );
-			static_assert( sdk::IClientNetworkable::get_client_class_slot == 2 );
-			static_assert( sdk::IVEngineServer::client_command_slot == 39 );
-			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
-
-			// the coop connection's (docs/re/coop.md "Connection quality").
-			static_assert( sdk::IVEngineServer::get_player_net_info_slot == 21 );
-			static_assert( sdk::INetChannelInfo::get_avg_latency_slot == 10 );
-			static_assert( sdk::INetChannelInfo::get_avg_loss_slot == 11 );
-			static_assert( sdk::INetChannelInfo::get_avg_choke_slot == 12 );
-
-			// ScoreboardTempUpdate is the 61st user message on both sides.
-			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-			if( signatures.scoreboard_message_type != 60 )
-				return false;
-
-			// MSVC: after IHandleEntity's three slots and GetCollideable and
-			// GetNetworkable; GCC adds a destructor pair in front.
-			const std::size_t base_entity = game::portal2_engine_signatures( ).server_unknown_get_base_entity_slot;
-			if( base_entity != 5 && base_entity != 6 )
-				return false;
-
+		// what the bridge reads in the game's own objects (docs/re/engine_events.md).
+		bool test_bridge_layouts( ) {
 			static_assert( sizeof( sdk::variant_t ) == 20 );
 			static_assert( offsetof( sdk::variant_t, fieldType ) == 16 );
 			static_assert( offsetof( sdk::CGlobalVars, interval_per_tick ) == 0x1c );
@@ -63,72 +40,40 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a signature parses, and every byte the code reads at an offset into it lies inside it: operands are 4 bytes,
-		// and a detour moves only covered bytes, which may be wildcards (relocated addresses are copied as they are).
-		bool signature_holds( const char* signature, std::ptrdiff_t operand, std::size_t covered ) {
-			if( !signature )
-				return true;
-
-			const pattern::bytes_t bytes = pattern::parse( signature );
-			if( bytes.empty( ) )
-				return false;
-
-			if( operand && ( operand < 0 || static_cast< std::size_t >( operand ) + 4 > bytes.size( ) ) )
-				return false;
-
-			return covered <= bytes.size( );
+		// whether this OS has a signature and it parses.
+		bool holds( const Signature& signature ) {
+			return signature.ported( ) && !pattern::parse( parse_marks( signature.text( ) ).m_bytes.c_str( ) ).empty( );
 		}
 
-		// a detour moves whole bytes the signature fixes, and enough for a jump.
-		bool prologues_fit( const game::engine_signatures_t& engine ) {
-			const std::size_t prologues[]{
-			    engine.accept_input ? engine.accept_input_prologue : Detour::min_prologue,
-			    engine.portal_placement ? engine.portal_placement_prologue : Detour::min_prologue,
-			    engine.coop_start ? engine.coop_start_prologue : Detour::min_prologue,
-			    engine.player_process_usercmds ? engine.player_process_usercmds_prologue : Detour::min_prologue };
-
-			for( const std::size_t prologue : prologues ) {
-				if( prologue < Detour::min_prologue || prologue > Detour::max_prologue )
-					return false;
-			}
-
-			return true;
+		// one whose function is detoured: enough of its first bytes move for a jump, and not too many.
+		bool detour_fits( const Signature& signature ) {
+			const std::size_t prologue = parse_marks( signature.text( ) ).m_prologue;
+			return holds( signature ) && prologue >= Detour::min_prologue && prologue <= Detour::max_prologue;
 		}
 
-		// the entity offsets go with the server signatures.
-		bool entity_offsets_filled( const game::engine_signatures_t& engine ) {
-			if( !engine.accept_input )
-				return true;
-
-			const std::ptrdiff_t offsets[]{ engine.player_last_command, engine.player_tick_base,
-			                                engine.player_game_paused, engine.player_command_context };
-
-			for( const std::ptrdiff_t offset : offsets ) {
-				if( offset <= 0 )
-					return false;
-			}
-
-			return true;
+		// one that names a 4-byte value inside it.
+		bool value_marked( const Signature& signature ) {
+			return holds( signature ) && parse_marks( signature.text( ) ).m_numbered[ 0 ].m_size == 4;
 		}
 
-		// the shape of every bridge signature: a null one is unavailable on
-		// this OS, and a filled one must be usable.
+		// what the bridge finds by signature, on this OS.
 		bool test_bridge_signatures( ) {
-			// every signature parses and holds the bytes read or moved inside it.
-			const game::engine_signatures_t& engine = *game::portal2( ).engine;
-			if( !signature_holds( engine.client_hud_update, engine.xref_client_hud_update_globals, 0 ) ||
-			    !signature_holds( engine.cm_end_touch, engine.xref_cm_end_touch_sad_horn, 0 ) ||
-			    !signature_holds( engine.update_seconds_taken, engine.xref_update_seconds_taken_seconds, 0 ) ||
-			    !signature_holds( engine.accept_input, 0, engine.accept_input_prologue ) ||
-			    !signature_holds( engine.portal_placement, 0, engine.portal_placement_prologue ) ||
-			    !signature_holds( engine.coop_start, 0, 0 ) ||
-			    !signature_holds( engine.player_process_usercmds, 0, engine.player_process_usercmds_prologue ) ||
-			    !signature_holds( engine.base_entity_set_abs_origin, 0, 0 ) ||
-			    !signature_holds( engine.base_entity_set_abs_velocity, 0, 0 ) )
-				return false;
+			const bool detours = detour_fits( sdk::CBaseEntity::AcceptInput.signature( ) ) &&
+			                     detour_fits( sdk::CProp_Portal::PlaceAfterShot.signature( ) ) &&
+			                     detour_fits( sdk::CPortalMPGameRules::StartRun.signature( ) ) &&
+			                     detour_fits( sdk::CBasePlayer::ProcessUsercmds.signature( ) ) &&
+			                     detour_fits( sdk::Host_WriteConfiguration.signature( ) );
 
-			// then what goes with them.
-			return prologues_fit( engine ) && entity_offsets_filled( engine );
+			const bool values = value_marked( sdk::IBaseClientDLL::hud_update_globals ) &&
+			                    value_marked( sdk::CChallengeModeEndNode::Touch.signature( ) ) &&
+			                    value_marked( sdk::CBasePlayer::UpdateSecondsTaken );
+
+			const bool calls = holds( sdk::CBaseEntity::SetAbsOrigin.signature( ) ) &&
+			                   holds( sdk::CBaseEntity::SetAbsVelocity.signature( ) ) &&
+			                   holds( sdk::GlobalEntity_GetIndex.signature( ) ) &&
+			                   holds( sdk::GlobalEntity_SetCounter.signature( ) );
+
+			return detours && values && calls;
 		}
 
 		bool test_ticks_from_seconds( ) {
@@ -866,7 +811,7 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "bridge_slots", test_bridge_slots },
+		    { "bridge_layouts", test_bridge_layouts },
 		    { "bridge_signatures", test_bridge_signatures },
 		    { "ticks_from_seconds", test_ticks_from_seconds },
 		    { "ticks_from_centiseconds", test_ticks_from_centiseconds },

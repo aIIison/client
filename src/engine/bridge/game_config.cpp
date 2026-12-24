@@ -1,5 +1,7 @@
 #include "game_config.h"
 
+#include "engine/host.h"
+
 #include <cstddef>
 #include <filesystem>
 #include <system_error>
@@ -76,8 +78,7 @@ namespace p2sr {
 		return names;
 	}
 
-	GameConfig*            GameConfig::m_instance{ };
-	GameConfig::write_fn_t GameConfig::m_original{ };
+	GameConfig* GameConfig::m_instance{ };
 
 	GameConfig::~GameConfig( ) {
 		remove( );
@@ -118,17 +119,12 @@ namespace p2sr {
 		return true;
 	}
 
-	bool GameConfig::hook_writer( void* function, std::size_t prologue ) {
-		if( !m_cvar || !function ||
-		    !m_writer.install( function, prologue, reinterpret_cast< void* >( &WriteConfiguration ) ) )
-			return false;
-
-		m_original = reinterpret_cast< write_fn_t >( m_writer.trampoline( ) );
-		return true;
+	bool GameConfig::hook_writer( ) {
+		return m_cvar && m_Host_WriteConfiguration.install< &Host_WriteConfiguration >( &sdk::Host_WriteConfiguration );
 	}
 
 	void GameConfig::remove( ) {
-		m_writer.remove( );
+		m_Host_WriteConfiguration.remove( );
 		m_variables.clear( );
 		m_kept_cvars.clear( );
 
@@ -200,18 +196,18 @@ namespace p2sr {
 		return true;
 	}
 
-	void P2SR_CDECL GameConfig::WriteConfiguration( int player, const char* file ) {
+	void P2SR_CDECL GameConfig::Host_WriteConfiguration( int player, const char* file ) {
 		const GameConfig* config = m_instance;
 
 		if( !config || config->m_writing ) {
-			m_original( player, file );
+			m_Host_WriteConfiguration.original( player, file );
 			return;
 		}
 
 		player_cvars_t  held_now = config->held( );
 		const OwnValues own{ config->m_cvar, held_now };
 
-		m_original( player, file );
+		m_Host_WriteConfiguration.original( player, file );
 	}
 
 	// -- through a savestate's load --

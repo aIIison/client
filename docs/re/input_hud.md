@@ -35,8 +35,9 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
 
 ---
 
-### `player_process_usercmds`, `player_process_usercmds_prologue`
+### `CBasePlayer::ProcessUsercmds`
 
+- **Declared in:** `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll`.
 - **Function:** `CBasePlayer::ProcessUsercmds( commands, count, total, dropped, paused )`, at
   `0x101f9bf0`, RVA `0x1f9bf0`. It is thiscall with `ret 0x14`, so it takes 5 stack
@@ -49,12 +50,12 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   `m_buttons_seen[ ]` before the original runs, #145.
 - **Signature (Windows):** `55 8B EC 83 EC 10 53 56 8B D9 8B 83 ? ? ? ? 57 50 8D 8B ? ? ? ? E8 ? ? ? ? 8B 93 ? ? ? ? 8D 0C C0 8B 45 10 8D 34 8A 8D 48 FF`.
   The command context field offsets (`0xc4c`, `0xc40`) and the call are wildcards.
-  `player_process_usercmds_prologue = 6`: `push ebp / mov ebp, esp / sub esp, 0x10`. These are
+  The hook moves 6 bytes: `push ebp / mov ebp, esp / sub esp, 0x10`. These are
   three whole instructions with no relative operand.
 - **Signature (Linux):** `55 57 56 53 83 EC 38 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? ? ? ? 8B 6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED 01 57 83 C7 60`
-  (#152), at `0x93a080` in `server.so`. GCC cdecl with `this` as the first stack argument,
-  which `P2SR_THISCALL_HOOK` covers. The call and the short `js` distance are wildcards.
-  `player_process_usercmds_prologue = 7`: `push ebp / push edi / push esi / push ebx /
+  (#152), at `0x93a080` in `server.so`. GCC cdecl with `this` as the first stack argument.
+  The call and the short `js` distance are wildcards.
+  The hook moves 7 bytes: `push ebp / push edi / push esi / push ebx /
   sub esp, 0x38`, five whole instructions with no relative operand. 1 match in `server.so`.
 - **Matches:** 1 in `server.dll` (a byte scan of the copy; the hit is the function opened in
   REA). The function's address appears 5 times in `server.dll`'s data: the player classes
@@ -78,7 +79,7 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   (the reading loop and the stored counts). Which commands the simulation then runs is
   inferred from the public SDK's `CBasePlayer::PhysicsSimulate`, whose behaviour this code
   matches.
-- **`CUserCmd` stride:** `sizeof( sdk::CUserCmd ) == 0x60` (`src/engine/interfaces/server.h`),
+- **`CUserCmd` stride:** `sizeof( sdk::CUserCmd ) == 0x60` (`src/source_sdk/server/user_command.h`),
   from both functions' `0x60` steps. `buttons` is at `+0x24`, as in `m_LastCmd`
   ([engine_events.md](engine_events.md)).
 - **How found (Linux, #152):** IDA 9 (idalib) on `server.so`; REA's Ghidra provider reads only
@@ -131,7 +132,7 @@ on the batch before the original copies it into the player's command context. No
     64 commands with a constructor that clears the same widths at the same offsets (bytes at
     `+0x28`, `+0x3c`, `+0x44`; 16 bits at `+0x38`, `+0x3a`, `+0x3e`, `+0x40`, `+0x42`; 32 bits
     elsewhere) and reads each with `sub_5FAD20`. The layout is also what both compilers give the
-    same members on x86, so `sdk::CUserCmd` (`src/engine/interfaces/server.h`) is one struct.
+    same members on x86, so `sdk::CUserCmd` (`src/source_sdk/server/user_command.h`) is one struct.
 - **What is replaced:** view angles, the three moves, buttons, impulse, the mouse and what the
   command uses (`+0x3e`, `+0x40`, below). Kept: the number, tick and random seed (so the server
   still orders the commands, drops repeats and seeds its randomness as before), the weapon (an

@@ -11,7 +11,7 @@ sound files it plays. No signature and no hook: one interface fetched by name an
 
 REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
 
-### `IEngineSound::emit_ambient_sound_slot` (`EmitAmbientSound`)
+### `IEngineSound::EmitAmbientSound`
 
 - **Module:** `engine.dll` (Windows), `engine.so` (Linux).
 - **Function:** the client sound interface's ambient play: it takes a sample name under `sound/`,
@@ -19,7 +19,7 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
   and starts it on the local player, not placed in the world. A local sound: it goes to no server
   and into no demo, and the engine's master volume applies. `0x10001350` (RVA `0x1350`), slot 12
   of the `IEngineSoundClient003` object's vtable at `0x1034611c`.
-- **Used by:** `src/engine/interfaces/sound.h` (`sdk::IEngineSound::EmitAmbientSound`), fetched in
+- **Used by:** `src/source_sdk/engine/sound.h` (`sdk::IEngineSound::EmitAmbientSound`), fetched in
   `src/engine/portal2_context.cpp` and called by `EngineBridge::play_ui_sound` for the menus'
   sounds, #584.
 - **Signature (Windows):** none; interface `IEngineSoundClient003` from `engine.dll`'s

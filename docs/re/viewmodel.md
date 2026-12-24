@@ -69,23 +69,23 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Risks:** a game update moves the function: the signature misses, the row stays unavailable
   and says why. The patch is a verified `BytePatch`: if other bytes are there, nothing is written.
 
-### `CClientShadowMgr::AddShadowToReceiver`, `IClientRenderable::get_model_slot` (`no_viewmodel_shadow`)
+### `CClientShadowMgr::AddShadowToReceiver`, `IClientRenderable::GetModel` (`no_viewmodel_shadow`)
 
 - **Module:** `client.dll` (Windows), `client.so` (Linux).
 - **Function:** the client shadow manager's add-a-shadow-to-a-receiver: arguments the shadow's
   16-bit handle, the receiving renderable and its receiver type (2 is a studio model, as in the
   public SDK's `ShadowReceiver_t`). It finds the shadow's entry (`0x114` bytes each, the array at
   `this + 0x2c`) and hands the receiver to the shadow's projection. `0x100f1230` (RVA `0xf1230`).
-- **Declared in:** `src/engine/interfaces/shadow.h`.
+- **Declared in:** `src/source_sdk/client/shadow_manager.h`.
 - **Used by:** `src/fixes/visuals/viewmodel_shadow.cpp` (`ViewmodelShadow`), #546.
 - **Signature (Windows):** `55 8B EC 51 53 56 57 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C`.
-  The detour moves 7 bytes (`push ebp; mov ebp, esp; push ecx; push ebx; push esi; push edi`). `IClientRenderable::get_model_slot = 8`: the receiver's
+  The detour moves 7 bytes (`push ebp; mov ebp, esp; push ecx; push ebx; push esi; push edi`). `IClientRenderable::GetModel` is slot 8: the receiver's
   `GetModel` in its `IClientRenderable` vtable.
 - **Signature (Linux):** `55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8
   0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00` (#552), `client.so` `0x962420`: the frame setup,
   the arguments, and the same lookup (the 16-bit handle times `0x114`, the array at `+0x2c`).
   The detour moves 6 bytes (`push ebp; mov ebp, esp; push edi; push esi; push ebx`, whole and
-  position-independent). `IClientRenderable::get_model_slot = 8`: the brush-model branch (type
+  position-independent). `IClientRenderable::GetModel` is slot 8: the brush-model branch (type
   0) calls the receiver's `+0x20`. Its one reference is the shadow manager's vtable (`0x121b5b8`).
 - **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA); 1 in `client.so`.
 - **How found:** from the shadow manager's receiver code: the function that indexes the shadow
@@ -102,7 +102,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 
 ### `IVModelInfoClient::GetModelName`
 
-- **Declared in:** `src/engine/interfaces/engine.h`.
+- **Declared in:** `src/source_sdk/engine/models.h`.
 - **Module:** `engine.dll` (Windows), `engine.so` (Linux).
 - **Function:** `GetModelName( const model_t* )`, the slot after
   `GetModelIndex` in the client model info's vtable: 3 on Windows, 4 on Linux (the Linux vtable has
@@ -128,7 +128,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   player's view model handle in that slot (`m_hViewModel`, at `this + 0xe04 + index * 4`) doesn't
   name a live entity, it creates a `viewmodel` entity, sets it up for the player and the index,
   spawns it and stores its handle in the slot. It sets no model. `0x101eae70` (RVA `0x1eae70`).
-- **Declared in:** `src/engine/interfaces/server.h`.
+- **Declared in:** `src/source_sdk/server/entities.h`.
 - **Used by:** `src/fixes/visuals/viewmodel_restore.cpp` (`ViewmodelRestore`), #546.
 - **Signature (Windows):** `55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ?
   8B C8 81 E1 FF FF 00 00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? 56 6A 01 6A FF
@@ -160,7 +160,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   fix is off.
 - **Risks:** a game update: the signature misses and the fix reports it in `p2sr_status`.
 
-### `m_hActiveWeapon`, `weapon_set_view_model_slot` (`fix_viewmodel`)
+### `m_hActiveWeapon`, `CBaseCombatWeapon::SetViewModel` (`fix_viewmodel`)
 
 - **Module:** `server.dll` (Windows), `server.so` (Linux).
 - **Facts:** `m_hActiveWeapon` is found by name ([entity_fields.md](entity_fields.md)). It is `0x85c` into the player: both places that name it (the string

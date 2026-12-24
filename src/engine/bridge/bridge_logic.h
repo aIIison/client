@@ -1,9 +1,11 @@
 #pragma once
 
+#include "engine/trace.h"
 #include "game_state.h"
-#include "interfaces/server.h"
-#include "interfaces/trace.h"
 #include "materialsystem/material_system.h"
+#include "server/datamap.h"
+#include "server/user_command.h"
+#include "server/variant.h"
 
 #include <algorithm>
 #include <cstddef>

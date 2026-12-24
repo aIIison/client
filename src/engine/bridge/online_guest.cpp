@@ -1,9 +1,9 @@
 #include "online_guest.h"
 
+#include "engine/net_channel.h"
+#include "engine/string_tables.h"
+#include "game_modules.h"
 #include "interface_factory.h"
-#include "interfaces/engine.h"
-#include "interfaces/string_tables.h"
-#include "module.h"
 
 #include <cstring>
 
@@ -27,7 +27,7 @@ namespace p2sr {
 
 	OnlineGuest* OnlineGuest::m_instance{ };
 
-	bool nothing_reliable_waits( const void* channel, const game::online_guest_layout_t& layout ) noexcept {
+	bool nothing_reliable_waits( const void* channel, const sdk::online_guest_layout_t& layout ) noexcept {
 		for( const std::ptrdiff_t count : { layout.m_stream_bits, layout.m_waiting_messages, layout.m_waiting_files,
 		                                    layout.m_received_messages, layout.m_received_files } )
 			if( read< std::int32_t >( channel, count ) != 0 )
@@ -45,21 +45,17 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool OnlineGuest::install( const Module& engine, const game::engine_signatures_t& signatures ) {
-		if( !signatures.acknowledged_framecount )
-			return false;
-
-		for( const char* const check : signatures.online_guest_checks )
-			if( !engine.find( check ) )
+	bool OnlineGuest::install( ) {
+		for( const Signature& check : sdk::online_guest_checks )
+			if( check.ported( ) && !check.find( ) )
 				return false;
 
-		const Address acknowledged = engine.find( signatures.acknowledged_framecount );
-		auto* const   tables       = sdk::InterfaceFactory{ engine }.get< sdk::INetworkStringTableContainer >( );
+		const auto  acknowledged = &sdk::CGameClient::own_UpdateAcknowledgedFramecount;
+		auto* const tables       = sdk::InterfaceFactory{ sdk::engine( ) }.get< sdk::INetworkStringTableContainer >( );
 		if( !acknowledged || !tables )
 			return false;
 
-		m_signatures   = &signatures;
-		m_acknowledged = acknowledged.as< void* >( );
+		m_acknowledged = acknowledged.m_address;
 		m_tables       = tables;
 		m_unavailable  = nullptr;
 		m_instance     = this;
@@ -68,7 +64,7 @@ namespace p2sr {
 	}
 
 	void OnlineGuest::remove( ) {
-		m_acknowledged_hook.remove( );
+		m_UpdateAcknowledgedFramecount.remove( );
 		m_ticks.stop( );
 		m_loaded_client = nullptr;
 
@@ -82,14 +78,14 @@ namespace p2sr {
 		if( !handler )
 			return nullptr;
 
-		std::uint8_t* const client = handler - m_signatures->online_guest.m_client_handler;
-		return read< const void* >( client, m_signatures->online_guest.m_client_channel ) == channel ? client : nullptr;
+		std::uint8_t* const client = handler - sdk::online_guest_layout.m_client_handler;
+		return read< const void* >( client, sdk::online_guest_layout.m_client_channel ) == channel ? client : nullptr;
 	}
 
 	OnlineGuest::connection_t OnlineGuest::connection( bool online, sdk::INetChannelInfo* channel ) const noexcept {
-		return channel ? connection_t{ online, channel,
-		                               read< double >( channel, m_signatures->online_guest.m_connect_time ) }
-		               : connection_t{ online, nullptr, 0.0 };
+		return channel
+		           ? connection_t{ online, channel, read< double >( channel, sdk::online_guest_layout.m_connect_time ) }
+		           : connection_t{ online, nullptr, 0.0 };
 	}
 
 	const char* OnlineGuest::refuses( bool online, sdk::INetChannelInfo* channel, bool load, std::size_t slot ) {
@@ -114,10 +110,10 @@ namespace p2sr {
 		if( !guest )
 			return "your partner's connection wasn't found";
 
-		if( !m_acknowledged_hook.installed( ) ) {
-			void** const slot_of = *reinterpret_cast< void*** >( guest ) + m_signatures->acknowledged_framecount_slot;
-			if( *slot_of != m_acknowledged ||
-			    !m_acknowledged_hook.install( slot_of, reinterpret_cast< void* >( &UpdateAcknowledgedFramecount ) ) )
+		if( !m_UpdateAcknowledgedFramecount.installed( ) ) {
+			const auto entry = &reinterpret_cast< sdk::CGameClient* >( guest )->UpdateAcknowledgedFramecount;
+			if( entry.function( ) != m_acknowledged ||
+			    !m_UpdateAcknowledgedFramecount.install_on_top_in_object< &UpdateAcknowledgedFramecount >( entry ) )
 				return "your partner's connection couldn't be followed";
 		}
 
@@ -125,8 +121,8 @@ namespace p2sr {
 	}
 
 	savestates::kept_span_t OnlineGuest::kept( sdk::INetChannelInfo* channel ) const noexcept {
-		return { reinterpret_cast< std::uint8_t* >( channel ) + m_signatures->online_guest.m_counters,
-		         m_signatures->online_guest.m_counter_bytes, 0, 1 };
+		return { reinterpret_cast< std::uint8_t* >( channel ) + sdk::online_guest_layout.m_counters,
+		         sdk::online_guest_layout.m_counter_bytes, 0, 1 };
 	}
 
 	void OnlineGuest::saved( bool online, sdk::INetChannelInfo* channel, std::size_t slot ) noexcept {
@@ -149,12 +145,12 @@ namespace p2sr {
 		// no tick confirmed and none waited for: the next snapshot is a full
 		// update. the ones the restored server has are from the save, and the
 		// guest dropped those frames long ago.
-		write( guest, m_signatures->online_guest.m_client_confirmed_tick, -1 );
-		write( guest, m_signatures->online_guest.m_client_full_update_tick, -1 );
+		write( guest, sdk::online_guest_layout.m_client_confirmed_tick, -1 );
+		write( guest, sdk::online_guest_layout.m_client_full_update_tick, -1 );
 
 		// the tables' entries put back carry the save's own tick, which the
 		// guest may have confirmed already: one less, and they are sent.
-		const std::ptrdiff_t tables_tick = m_signatures->online_guest.m_client_tables_tick;
+		const std::ptrdiff_t tables_tick = sdk::online_guest_layout.m_client_tables_tick;
 		write( guest, tables_tick, read< std::int32_t >( guest, tables_tick ) - 1 );
 		m_loaded_client = guest;
 		m_ticks.start( );
@@ -169,18 +165,18 @@ namespace p2sr {
 				connection.m_since = -1.0;
 	}
 
-	bool P2SR_THISCALL_HOOK OnlineGuest::UpdateAcknowledgedFramecount( void* client P2SR_EDX, int tick ) {
+	bool OnlineGuest::UpdateAcknowledgedFramecount( sdk::CGameClient* client, int tick ) {
 		OnlineGuest* const guest = m_instance;
 		if( client == guest->m_loaded_client ) {
-			const game::online_guest_layout_t& layout  = guest->m_signatures->online_guest;
-			const void* const                  channel = read< const void* >( client, layout.m_client_channel );
+			constexpr sdk::online_guest_layout_t layout  = sdk::online_guest_layout;
+			const void* const                    channel = read< const void* >( client, layout.m_client_channel );
 
 			if( !guest->m_ticks.accepts( tick, read< std::int32_t >( client, layout.m_client_full_update_tick ),
 			                             channel && nothing_reliable_waits( channel, layout ) ) )
 				return true;
 		}
 
-		return guest->m_acknowledged_hook.previous< acknowledged_fn_t >( )( client, tick );
+		return m_UpdateAcknowledgedFramecount.original( client, tick );
 	}
 
 }

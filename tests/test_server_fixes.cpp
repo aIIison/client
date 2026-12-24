@@ -9,6 +9,7 @@
 #include "engine/steam3.h"
 #include "json.h"
 #include "linux_build.h"
+#include "server/edict.h"
 #include "server/network_property.h"
 #include "stability/plugin_block.h"
 #include "settings/feature_settings.h"

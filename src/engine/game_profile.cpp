@@ -1,6 +1,5 @@
 #include "game_profile.h"
 
-#include "engine_signatures.h"
 #include "linux_build.h"
 #include "portal2_context.h"
 #include "text.h"
@@ -14,7 +13,7 @@ namespace p2sr::game {
 		constexpr const char* portal2_client{ os::linux_build ? "portal2/bin/linux32/client.so"
 		                                                      : "portal2/bin/client.dll" };
 
-		const profile_t* g_active{ };
+		bool g_active{ };
 
 		// a path in lowercase with every run of '/' made one: Linux Portal 2 loads its client module as
 		// ".../portal2/bin//linux32/client.so". paths are UTF-8, and only ASCII letters are lowered, which covers the
@@ -40,27 +39,13 @@ namespace p2sr::game {
 
 	}
 
-	const profile_t& portal2( ) noexcept {
-		static const profile_t instance{ "Portal 2", &portal2_engine_signatures( ) };
-		return instance;
-	}
-
-	const profile_t* detect( const portal2_modules_t& modules ) noexcept {
-		g_active = nullptr;
-
-		if( !modules.m_client )
-			return nullptr;
-
-		// the client module sits in each game's own bin folder, so its path says which game runs. another game would
-		// add its own profile_t and one check below.
-		const std::string client_path = normalised( modules.m_client.path( ) );
-		if( path_ends_with( client_path, portal2_client ) )
-			g_active = &portal2( );
-
+	bool detect( const portal2_modules_t& modules ) noexcept {
+		// the client module sits in the game's own bin folder, so its path says which game runs.
+		g_active = modules.m_client && path_ends_with( normalised( modules.m_client.path( ) ), portal2_client );
 		return g_active;
 	}
 
-	const profile_t* active( ) noexcept {
+	bool active( ) noexcept {
 		return g_active;
 	}
 
