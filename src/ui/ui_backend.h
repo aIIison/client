@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fold_motion.h"
 #include "render/frame_recorder.h"
 #include "pointer_cursor.h"
 #include "render/present_trace.h"
@@ -608,6 +609,9 @@ namespace p2sr {
 		void scale_hud( hud_t& element ) const;
 		void place_hud( hud_t& element ) const;
 		bool measure_hud( );
+
+		// a document that isn't fading in: what changes in it is seen (FoldMotion).
+		bool steady( const Rml::ElementDocument* document ) const;
 		void publish_sizes( );
 
 		// ui_backend_toasts.cpp
@@ -640,6 +644,7 @@ namespace p2sr {
 		StaleKeys                                     m_stale_keys;
 		SpscRing< ui_event_t, event_capacity >        m_events;  // the frame to the game thread
 		UiSounds                                      m_sounds;
+		FoldMotion                                    m_folds;
 
 		std::array< model_t, max_models > m_models;
 

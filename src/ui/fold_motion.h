@@ -1,0 +1,68 @@
+#pragma once
+
+#include <RmlUi/Core/ObserverPtr.h>
+#include <RmlUi/Core/Plugin.h>
+#include <RmlUi/Core/Property.h>
+
+#include <optional>
+#include <vector>
+
+// what comes and goes in a screen or on the HUD opens and closes the space it takes, instead of moving everything
+// around it at once. every element with the theme's .swap class does, whenever its .hidden class changes: a margin
+// after it tweens between none and minus its own size, so what follows slides, and the theme fades it.
+// it changes at once in a document that is hidden or still fading in.
+namespace p2sr {
+	class FoldMotion final : public Rml::Plugin {
+	public:
+		// whether what changes in a document is seen.
+		using steady_fn_t = bool ( * )( void* context, const Rml::ElementDocument* document );
+
+		FoldMotion( )                              = default;
+		FoldMotion( const FoldMotion& )            = delete;
+		FoldMotion& operator=( const FoldMotion& ) = delete;
+
+		// once, after Rml::Initialise; Rml::Shutdown ends it.
+		void start( steady_fn_t steady, void* context );
+
+		// after the contexts' update, which laid out what changed: true when they have to be updated again before
+		// anything is drawn. costs nothing while nothing moves.
+		bool update( );
+
+		bool moving( ) const noexcept {
+			return !m_folds.empty( );
+		}
+
+	private:
+		struct fold_t {
+			Rml::ObserverPtr< Rml::Element > m_element;
+
+			Rml::PropertyId m_margin{ };  // the margin that tweens: below it, or to its right in a row
+			float           m_open{ };    // that margin while the element is there
+			float           m_closed{ };  // and once it takes no space
+			bool            m_closing{ };
+			bool            m_measured{ };  // m_open and m_closed are known
+
+			// the margin the document itself gave it, put back at the end.
+			std::optional< Rml::Property > m_own_margin;
+		};
+
+		int  GetEventClasses( ) override;
+		void OnShutdown( ) override;
+		void OnElementClass( Rml::Element* element, const Rml::String& name, bool set ) override;
+
+		void open( Rml::Element& element );
+		void close( Rml::Element& element );
+
+		fold_t* find( const Rml::Element& element ) noexcept;
+		bool    seen( Rml::Element& element ) const;
+
+		static void measure( fold_t& fold );
+		static void tween( const fold_t& fold );
+		static bool arrived( const fold_t& fold );
+		static void finish( const fold_t& fold );
+
+		steady_fn_t           m_steady{ };
+		void*                 m_context{ };
+		std::vector< fold_t > m_folds;
+	};
+}

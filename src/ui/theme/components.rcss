@@ -35,9 +35,10 @@
    element can fade (data-if switches display at once).
    .reveal   fades in and out: popups, prompts, menus, banners.
              <div class="dropdown-list reveal" data-class-hidden="!open">
-   .swap     fades in and leaves at once: content that replaces other
-             content in place (tabs, sub-sections, empty states), so
-             the two never take space together.
+   .swap     content that comes and goes among other content (a row, a
+             note, a tag, a tab's content): the space it takes opens or
+             closes in 0.2s, so what follows slides, and it fades in it
+             (src/ui/fold_motion.h). nothing else to set up.
    .appear   fades in when created: rows of a list that come and go.
    .late     inside a .waiting element: keeps its place unseen, then fades
              in. numbers that are still on their way, so all of them show
@@ -79,13 +80,22 @@
 	transition: opacity display 0.12s quadratic-out;
 }
 
+/* it fades in once most of its space is open, and out before that closes. */
 .swap {
-	transition: opacity 0.12s quadratic-out;
+	transition: opacity 0.12s 0.08s quadratic-out;
+}
+
+.swap.hidden {
+	transition: opacity 0.1s quadratic-out;
 }
 
 /* a button keeps its own colour transitions while it fades. */
 .button.swap {
-	transition: opacity background-color border-color color 0.12s quadratic-out;
+	transition: background-color border-color color 0.12s quadratic-out, opacity 0.12s 0.08s quadratic-out;
+}
+
+.button.swap.hidden {
+	transition: background-color border-color color 0.12s quadratic-out, opacity 0.1s quadratic-out;
 }
 
 .reveal.hidden,

@@ -1,0 +1,205 @@
+#include "fold_motion.h"
+
+#include "test_support.h"
+#include "tests.h"
+#include "ui_test_support.h"
+
+#include <cmath>
+#include <cstdio>
+
+// what comes and goes on a screen opens and closes its space (src/ui/fold_motion.h).
+namespace p2sr::tests {
+	namespace {
+		struct moving_clock_t final : Rml::SystemInterface {
+			double m_time{ };
+
+			double GetElapsedTime( ) override {
+				return m_time;
+			}
+
+			bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
+				return true;
+			}
+		};
+
+		constexpr const char* page_rml{
+		    "<rml><head><style>"
+		    "body { width: 600px; height: 400px; }"
+		    "div, p { display: block; }"
+		    ".swap.hidden { display: none; }"
+		    ".column { display: flex; flex-direction: column; gap: 10px; width: 200px; }"
+		    ".row { display: flex; gap: 10px; position: absolute; top: 200px; }"
+		    ".part { width: 40px; height: 30px; }"
+		    ".pad { padding: 5px; margin-bottom: 4px; }"
+		    "</style></head><body>"
+		    "<div id=\"column\" class=\"column\"><div class=\"part\"/>"
+		    "<div id=\"in_column\" class=\"part swap hidden\"/><div class=\"part\"/></div>"
+		    "<div id=\"block\"><div class=\"part\"/>"
+		    "<div id=\"in_block\" class=\"part pad swap hidden\"/><div class=\"part\"/></div>"
+		    "<div id=\"row\" class=\"row\"><div class=\"part\"/>"
+		    "<div id=\"in_row\" class=\"part swap hidden\"/></div>"
+		    "</body></rml>" };
+
+		// the page above with a clock the test moves. a document counts as steady once m_steady says so.
+		class FoldPage {
+		public:
+			FoldPage( ) {
+				Rml::SetSystemInterface( &m_clock );
+				Rml::SetRenderInterface( &m_render );
+				Rml::Initialise( );
+				m_folds.start( &FoldPage::is_steady, this );
+
+				m_context  = Rml::CreateContext( "folds", { 600, 400 } );
+				m_document = m_context->LoadDocumentFromMemory( page_rml );
+				m_document->Show( );
+				frame( 0.0 );
+			}
+
+			~FoldPage( ) {
+				Rml::Shutdown( );
+			}
+
+			void frame( double seconds ) {
+				m_clock.m_time += seconds;
+				m_context->Update( );
+
+				if( m_folds.update( ) )
+					m_context->Update( );
+			}
+
+			void show( const char* id, bool shown ) {
+				m_document->GetElementById( id )->SetClass( "hidden", !shown );
+			}
+
+			// how long the box around the part is, the way it opens.
+			float length( const char* id ) {
+				const Rml::Vector2f size = m_document->GetElementById( id )->GetBox( ).GetSize( );
+				return std::string{ id } == "row" ? size.x : size.y;
+			}
+
+			Rml::ElementDocument* document( ) const noexcept {
+				return m_document;
+			}
+
+			bool m_steady{ true };
+
+			const FoldMotion& folds( ) const noexcept {
+				return m_folds;
+			}
+
+		private:
+			static bool is_steady( void* context, const Rml::ElementDocument* ) {
+				return static_cast< FoldPage* >( context )->m_steady;
+			}
+
+			moving_clock_t        m_clock;
+			list_render_t         m_render;
+			FoldMotion            m_folds;
+			Rml::Context*         m_context{ };
+			Rml::ElementDocument* m_document{ };
+		};
+
+		bool near( float a, float b ) {
+			return std::fabs( a - b ) < 0.6f;
+		}
+
+		// opens and closes one part, and says whether the box around it went between the two lengths step by step.
+		bool folds_smoothly( FoldPage& page, const char* box, const char* part, float closed, float open ) {
+			bool smooth = near( page.length( box ), closed );
+
+			for( const bool shown : { true, false } ) {
+				const float from = shown ? closed : open;
+				const float to   = shown ? open : closed;
+
+				page.show( part, shown );
+				page.frame( 0.0 );
+				smooth = smooth && near( page.length( box ), from );
+
+				// ten steps of 0.02 s and one to end on, always further and never by a jump.
+				float last = page.length( box );
+
+				for( int step = 0; step < 11; ++step ) {
+					page.frame( 0.02 );
+					const float now   = page.length( box );
+					const float moved = shown ? now - last : last - now;
+
+					smooth = smooth && moved > -0.6f && moved < ( open - closed ) * 0.25f;
+					last   = now;
+				}
+
+				smooth = smooth && near( last, to ) && !page.folds( ).moving( );
+
+				if( !smooth )
+					std::printf( "\n  %s %s: from %.1f to %.1f, ends at %.1f", box, shown ? "opens" : "closes",
+					             static_cast< double >( from ), static_cast< double >( to ),
+					             static_cast< double >( last ) );
+			}
+
+			return smooth;
+		}
+
+		bool test_folds_open_and_close( ) {
+			FoldPage page;
+
+			const bool column = folds_smoothly( page, "column", "in_column", 70.0f, 110.0f );
+			const bool block  = folds_smoothly( page, "block", "in_block", 60.0f, 104.0f );
+			const bool row    = folds_smoothly( page, "row", "in_row", 40.0f, 90.0f );
+
+			return column && block && row;
+		}
+
+		bool test_fold_turns_around( ) {
+			FoldPage page;
+			page.show( "in_column", true );
+			page.frame( 0.0 );
+			page.frame( 0.06 );
+			const float halfway = page.length( "column" );
+
+			page.show( "in_column", false );
+			page.frame( 0.0 );
+			const float turned = page.length( "column" );
+
+			for( int step = 0; step < 11; ++step )
+				page.frame( 0.02 );
+
+			const float closed = page.length( "column" );
+
+			const bool turns = halfway > 75.0f && halfway < 109.0f && near( halfway, turned ) && near( closed, 70.0f );
+			if( !turns )
+				std::printf( "\n  halfway %.1f, turned %.1f, closed %.1f", static_cast< double >( halfway ),
+				             static_cast< double >( turned ), static_cast< double >( closed ) );
+
+			return turns;
+		}
+
+		// in a document that fades in or is hidden nothing is seen to move, so nothing does.
+		bool test_folds_at_once_unseen( ) {
+			FoldPage page;
+			page.m_steady = false;
+			page.show( "in_column", true );
+			page.frame( 0.0 );
+			const bool fading = near( page.length( "column" ), 110.0f ) && !page.folds( ).moving( );
+
+			// hidden halfway through closing, and shown again.
+			page.m_steady = true;
+			page.show( "in_column", false );
+			page.frame( 0.05 );
+			page.document( )->Hide( );
+			page.frame( 0.01 );
+			page.document( )->Show( );
+			page.frame( 0.01 );
+
+			return fading && near( page.length( "column" ), 70.0f ) && !page.folds( ).moving( );
+		}
+
+		constexpr test_t tests[]{
+		    { "folds open and close", test_folds_open_and_close },
+		    { "fold turns around", test_fold_turns_around },
+		    { "folds at once unseen", test_folds_at_once_unseen },
+		};
+	}
+
+	test_table_t fold_motion_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

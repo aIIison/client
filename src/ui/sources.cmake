@@ -27,6 +27,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/elements/colour_picker.cpp
   src/ui/elements/text_hit.cpp
   src/ui/mouse_events.cpp
+  src/ui/fold_motion.cpp
   src/ui/elements/graph_element.cpp
   src/ui/elements/icon_button.cpp
   src/ui/elements/keep_in_view.cpp

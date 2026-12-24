@@ -108,3 +108,13 @@ fraction of a millisecond. The shared icon button tip (ui/icon_button.h) is one 
 
 Only a box whose size doesn't depend on what is in it may be a boundary: fixed width and height
 (or set by its absolute place), so laying it out alone gives what a full layout would.
+
+## Plugins hear class changes (#1793)
+
+`Include/RmlUi/Core/Plugin.h`, `Source/Core/Plugin.cpp`, `Source/Core/PluginRegistry.h`,
+`Source/Core/PluginRegistry.cpp` and `Source/Core/Element.cpp`, `Element::SetClass`: a plugin that
+asks for `EVT_CLASS` is called with every class set on or removed from an element.
+
+Why: every part of a screen that comes and goes is shown and hidden by one class, and
+`src/ui/fold_motion.h` opens and closes the space it takes. Without the call each of them would
+need an element of its own.

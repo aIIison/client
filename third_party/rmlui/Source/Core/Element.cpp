@@ -273,7 +273,10 @@ ElementPtr Element::Clone() const
 void Element::SetClass(const String& class_name, bool activate)
 {
 	if (meta->style.SetClass(class_name, activate))
+	{
 		DirtyDefinition(DirtyNodes::SelfAndSiblings);
+		PluginRegistry::NotifyElementClass(this, class_name, activate);
+	}
 }
 
 bool Element::IsClassSet(const String& class_name) const

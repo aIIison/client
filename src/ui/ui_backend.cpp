@@ -295,6 +295,7 @@ namespace p2sr {
 
 		m_rml_started = true;
 		m_sounds.listen( m_context );
+		m_folds.start( member_callback< &UiBackend::steady >, this );
 		load_toasts( );
 
 		return true;
@@ -540,6 +541,12 @@ namespace p2sr {
 
 		m_hud_context->Update( );
 		m_context->Update( );
+
+		// what came or went is measured now, and laid out again from where it starts.
+		if( m_folds.update( ) ) {
+			m_hud_context->Update( );
+			m_context->Update( );
+		}
 
 		// an anchored element that changed size moved: laid out again
 		// before drawing, so it never shows a frame out of place.

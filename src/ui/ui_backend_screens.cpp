@@ -330,6 +330,20 @@ namespace p2sr {
 		}
 	}
 
+	bool UiBackend::steady( const Rml::ElementDocument* document ) const {
+		for( const screen_t& screen : m_screens ) {
+			if( screen.m_document == document )
+				return !screen.m_fading;
+		}
+
+		for( const hud_t& element : m_hud ) {
+			if( element.m_document == document )
+				return element.m_visible && element.m_fade.done( m_fade_now );
+		}
+
+		return true;
+	}
+
 	float UiBackend::fade_opacity( const void* document ) const noexcept {
 		for( const screen_t& screen : m_screens ) {
 			if( screen.m_document == document )
