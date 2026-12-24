@@ -162,13 +162,14 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Used by:** `EngineBridge::install_demo_recorder`. The bridge hooks the recorder's
   vtable to fire `demo_start` and `demo_stop`. It catches every recording that goes through
   the engine's recorder, whoever started it (`record`, the game's own auto-record, SAR).
-- **Signature (Windows):** p2boost's signature of that function (`stop_demos`). Bytes 85-86 are
-  `8B 0D` (`mov ecx, [imm32]`), and 87 is the recorder pointer's address. The next bytes, `8B 01 8B 50 1C FF D2`, call slot 7 (`0x1c / 4`).
+- **Signature (Windows):** a part of p2boost's signature of that function (`stop_demos`). Bytes
+  11-12 are `8B 0D` (`mov ecx, [imm32]`), and 13 is the recorder pointer's address, where it ends.
+  The code after it, `8B 01 8B 50 1C FF D2`, calls slot 7 (`0x1c / 4`).
 - **Recorder slots:** 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
   7 `StopRecording`. The order follows the public SDK `IDemoRecorder`
   (`GetDemoFile` 0 and so on). 7 is confirmed by the call above.
 - **Signature (Linux):** see [Linux](#linux) (#61).
-- **Matches:** 1 in `engine.dll` (byte scan of the copy). The same signature is used by p2boost.
+- **Matches:** 1 in `engine.dll` (byte scan of the copy).
 - **How found:** reused from p2boost (copying it is allowed by AGENTS.md). Before use, the
   bridge checks that the recorder's vtable `methods[-1]` (its RTTI locator) is inside
   `engine.dll`.

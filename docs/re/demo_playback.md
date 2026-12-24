@@ -192,8 +192,8 @@ goes back to its earlier value. The demo's own console commands are held while t
 - **Functions:**
   - the `demoplayer` pointer global (`0x10500cc0`, which points at the static CDemoPlayer
     `0x10500530`, vtable `0x10356c4c`). It is read inside `CClientState::Disconnect`
-    (`0x101e6a80`, `stop_demos`): `8B 0D <demoplayer>` at
-    +74, followed by `call [eax+0x40]` (StopPlayback, slot 16).
+    (`0x101e6a80`): `8B 0D <demoplayer>` at +72, followed by `call [eax+0x40]` (StopPlayback,
+    slot 16). `stop_demos` starts at the pointer's address in that `mov` (`0x101e6aca`).
   - `CDemoPlayer::IsSkipping`, slot 9 (`0x1007cbe0`): `cmp byte [ecx+0x598], 0` (skip active),
     then `cmp [ecx+0x5a4], -1` (skip-to tick). Slot 3 (`0x1007cdb0`) is the playback tick,
     `host_tickcount - [ecx+0x53c]`; slot 2 returns the start tick `[ecx+0x53c]`.

@@ -75,7 +75,6 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   (RVA `0x1cd330`), from its first byte.
 - **Used by:** `src/fixes/visuals/hold_fov.cpp: HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 83 EC 2C 53 56 57 33`.
-  The wildcards are the call to `0x101cc840` and two global operands.
 - **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58`
   (#232), the function `0xd7f840` from its first byte; 1 match in `client.so`. GCC doesn't
   inline the update: the one string reference (`Setting cl_fov to %f and cl_viewmodelfov to
@@ -98,7 +97,6 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   first byte. Its first loop looks the removed slot up among the two split-screen slots.
 - **Used by:** `HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 8B 4D 08 83 EC 2C`.
-  The wildcard is the slot table's address.
 - **Signature (Linux):** none: the update is one function there (above).
 - **Matches:** 1 in `client.dll`.
 - **How found:** the second xref of the `cl_fov` ConVarRef (`0x109f5374`) → containing function

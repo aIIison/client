@@ -519,7 +519,7 @@ unique in `engine.dll`:
 - `S_StopAllSounds`: `55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B`: the mutex at `+0x0a`, the active
   count at `+0x49`, the active list at `+0x64`, the channel array at `+0x92`.
 - The purge (`0x10017c40`): `E8 03 24 01 B9 ? ? ? ?`: the sound table at `+0x05`.
-- The purge's tail (at `0x10017d6a`, one match):
+- The purge's tail (at `0x10017d6d`, one match):
   `? ? ? ? 8B 01 8B 50 48 6A 01`. It is `mov ecx, [0x1043185c]`,
   the pointer to the `CAsyncWavDataCache` (object `0x104e0198`, constructor `0x1003beb0`), then
   its slot 18 with 1. The pointer's address is at `+0x00`. Slot 18 (`0x1003ca20`) runs, once the

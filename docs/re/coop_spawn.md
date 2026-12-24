@@ -194,9 +194,9 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Build 27196539 (#1634):** the function (`0x10092690`) has one more test at its start, and the
   compiler now loads the prediction through `edx` (`8B 15 ...; 8B 1A`) where it used `ecx`
   (`8B 0D ...; 8B 19`). The signature had those two register bytes fixed, so it matched nothing and
-  the fix stayed off. They are open now; the opcodes around them, the `push edi` and the call after
-  them still have to match, and install still compares the three operands with
-  `sdk::CClientState`'s offsets. The operands are unchanged: `0x4a0c`, `0x4a04` and `0xc4`.
+  the fix stayed off. The signature ends before them now, and install still compares the three
+  operands with `sdk::CClientState`'s offsets. The operands are unchanged: `0x4a0c`, `0x4a04` and
+  `0xc4`.
   `GetBaseLocalClient` is `0x1009e9b0`, the same three instructions. REA evidence:
   `research/rea/coop_spawn-1634-engine.evidence.json`, containing procedure `ev_5f976518396d…`,
   assembly `ev_5199b100a5e1…`, `GetBaseLocalClient` `ev_7c08bbc7fbff…`.

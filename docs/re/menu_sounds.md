@@ -130,9 +130,9 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
   mark, as the stock path does, then plays it at the menu sound volume. Only when a menu sound
   plays, never per frame. The sound stays local: no server, no demo.
 - **Signature (Windows):**
-  `55 8B EC 83 EC 68 0F 57 C0 F3 0F 10 4D 18 0F 2E C8 9F F3 0F 11 45 FC F6 C4 44 7B 17 E8 ? ? ? ? F3 0F 10 45 18 F3 0F 5C 80 ? ? ? ? F3 0F 11 45 FC 8B 45 08 56 50 E8`,
-  the start of `EmitAmbientSound`, slot 12 of the `IEngineSoundClient003` vtable; the direct call at
-  `0x38` goes to it. The mark is `0x02` in the byte at `0xc`.
+  `FC 8B 45 08 56 50 E8 ? ? ? ?`,
+  at `0x10001382` in `EmitAmbientSound`, slot 12 of the `IEngineSoundClient003` vtable; the direct
+  call at `0x06` goes to it. The mark is `0x02` in the byte at `0xc`.
 - **Signature (Linux):**
   `0C FF B4 24 90 00 00 00 E8 ? ? ? ?`,
   the call at `0x08`, the mark the same byte and bit (#601).

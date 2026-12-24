@@ -461,7 +461,7 @@ the next frame.
 
 - **Declared in:** `src/source_sdk/inputsystem/input_system.h`.
 - **Module:** `bin/inputsystem.dll`; Linux: none yet.
-- **Function:** PollXDevices' indirect `call [XInputGetState]` for each slot (inputsystem `0x10006eb4`).
+- **Function:** PollXDevices' indirect `call [XInputGetState]` for each slot (inputsystem `0x10006ebf`).
 - **Used by:** `src/fixes/fps/xinput_throttle.cpp: XInputThrottle::install` (#21).
 - **Signature (Windows):** `0C 51 53 FF 15 ? ? ? ?`
 - **Signature (Linux):** none yet, task 3.9.
@@ -522,7 +522,7 @@ the next frame.
 
 - **Declared in:** `src/source_sdk/client/leaf_system.h`, `CClientLeafSystem::extract_occluded_call`.
 - **Module:** `portal2/bin/client.dll`; Linux: `portal2/bin/linux32/client.so` `0x953a27`: the only caller of ExtractOccludedRenderables (cdecl, `this` pushed last).
-- **Function:** the only call to ExtractOccludedRenderables, inside CClientLeafSystem::BuildRenderablesList (client `0x100e66ba`).
+- **Function:** the only call to ExtractOccludedRenderables, inside CClientLeafSystem::BuildRenderablesList (client `0x100e66c2`).
 - **Used by:** `src/fixes/fps/occlusion_skip.cpp: OcclusionSkip` (#21).
 - **Signature (Windows):** `FC 52 56 50 8B CF E8 ? ? ? ?`
 - **Signature (Linux):** `57 56 50 53 E8 ? ? ? ? 83 C4 0C FF B5` (#100; found with IDA, see "Linux" above; matches once).
@@ -1089,8 +1089,8 @@ the next frame.
   the hook moves its first 9 bytes, `push edi; mov edi, ecx; call [ThreadInMainThread]`,
   three whole instructions with no relative operand, so the detour can move them.
 - **Signature (Linux):** `57 56 53 83 EC 10 8B 74 24 20 E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 8B 06 8B 40 38 3D ? ? ? ? 0F 85 ? ? ? ? 8B 86 74 2A 00 00` (#216; one match); the bytes moved are `push edi; push esi; push ebx; sub esp, 10h`, 6 bytes, none relative.
-- **Matches:** exactly one in the module (counted over the whole mapped image of the hash above; the
-  prefix without the `8B 8F BC 2B 00 00` tail is unique too). `Module::find` enforces it at runtime.
+- **Matches:** exactly one in the module (counted over the whole mapped image of the hash above).
+  `Module::find` enforces it at runtime.
 - **Callers:** direct calls only, from CMaterialSystem vtable slots 19 (the per-frame config update
   EndFrame calls, through slot 20's config override when a change needs it), 20, 30, 79, 80 and 135
   (the function with the "Allow Threading" / "Disallow Threading" strings). A test build that printed

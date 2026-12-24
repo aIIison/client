@@ -126,7 +126,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   spawns it and stores its handle in the slot. It sets no model. `0x101eae70` (RVA `0x1eae70`).
 - **Declared in:** `src/source_sdk/server/entities.h`.
 - **Used by:** `src/fixes/visuals/viewmodel_restore.cpp` (`ViewmodelRestore`), #546.
-- **Signature (Windows):** `55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ?` (up to the entity's class name). At 13 is the `0xe04` displacement of
+- **Signature (Windows):** `55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 ? ? ? ?`. At 13 is the `0xe04` displacement of
   `mov eax, [edi + ebx*4 + 0xe04]`. At 24 is the address in `mov edx,
   [0x107339f8]`, the server's entity list (`CBaseEntityList*`). The handle check after it shows the
   list's layout: a vtable, then 24-byte entries whose first field is the entity and whose second is

@@ -184,9 +184,10 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   and `fstp double [esi+20h]` at `0x101fa282`: the time of the call, in `Plat_FloatTime`'s clock.
 - **Used by:** `src/fixes/latency/frame_limiter.cpp: FrameLimiter::install, FrameReady, frame_ready`.
 - **Signature (Windows):**
-  `8B CE D9 1C 24 E8 ? ? ? ? 84` (from the `mov ecx, esi` on in `fld [ebp-8]; lea eax,
-  [ebp-8]; push eax; push ecx; mov ecx, esi; fstp [esp]; call <check>; test al, al; jnz; mov ecx,
-  [sleep_when_meeting_framerate]`), with the `E8` at 5. The time of the last call is at `0x20`
+  `8B CE D9 1C 24 E8 ? ? ? ? 84` (from the `mov ecx, esi` to the start of the `test al, al` in
+  `fld [ebp-8]; lea eax, [ebp-8]; push eax; push ecx; mov ecx, esi; fstp [esp]; call <check>;
+  test al, al; jnz; mov ecx, [sleep_when_meeting_framerate]`), with the `E8` at 5. The time of the
+  last call is at `0x20`
   (`CEngine::m_previous_time`), this one's at `0x10` (`m_current_time`); `Plat_FloatTime` is a C
   export of tier0, the engine's import at `[0x103446f4]`.
 - **Function (Linux):** `CEngine::Frame` (`engine.so` `0x578eb0`, the function the frame

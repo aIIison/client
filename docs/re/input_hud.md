@@ -49,7 +49,6 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   batch's buttons (`batch_buttons`, `src/engine/bridge/bridge_logic.cpp`) into the player's
   `m_buttons_seen[ ]` before the original runs, #145.
 - **Signature (Windows):** `55 8B EC 83 EC 10 53 56 8B D9 8B 83`.
-  The command context field offsets (`0xc4c`, `0xc40`) and the call are wildcards.
   The hook moves 6 bytes: `push ebp / mov ebp, esp / sub esp, 0x10`. These are
   three whole instructions with no relative operand.
 - **Signature (Linux):** `55 57 56 53 83 EC 38 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? ? ? ? 8B 6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED 01 57 83 C7 60`
@@ -106,7 +105,7 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   the commands that run and for the thread.
 - **Status:** verified (static, Windows). In the game: see the PR for `tests/game/input_hud.cfg`.
 - **Risks:**
-  - an update that changes the function's first bytes or its context offsets: the signature
+  - an update that changes the function's first bytes: the signature
     then misses, the detour isn't installed, `p2sr_status` says so and the HUD falls back to
     one command per tick;
   - another tool detouring the same prologue: our bytes don't match, so we stay out.

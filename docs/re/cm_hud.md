@@ -41,8 +41,7 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
   function's one vtable slot (`Module::unique_slot`), calls the original and keeps its yes only
   while the row is on.
 - **Signature (Windows):** `56 8B F1 E8 ? ? ? ? 84 C0 74 08`, the
-  whole function (24 bytes); the wildcards are the call to the challenge mode test and the tail
-  jump's displacement.
+  function's first 12 bytes; the wildcards are the call to the challenge mode test.
 - **Signature (Linux):** `client.so` `0xd26100` (#514):
   `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66`
   (one match).
