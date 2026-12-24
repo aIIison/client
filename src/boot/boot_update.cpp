@@ -31,10 +31,10 @@ namespace p2sr::boot {
 			return update_folder( client_folder ) + "/backup";
 		}
 
-		// folders whose items are replaced one by one, so the player's own
-		// files in them stay (scripts/install.ps1 does the same).
+		// folders whose items are replaced one by one, so the player's own files in them stay, as in
+		// scripts/install.ps1. on Linux the client's folder is the user data folder too.
 		bool merged_folder( const std::string& name ) {
-			return name == "mods" || name == "triggers";
+			return name == "mods" || name == "triggers" || name == "viewsnaps";
 		}
 
 		// what the package carries for a first install only: the client

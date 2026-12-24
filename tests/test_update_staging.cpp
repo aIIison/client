@@ -445,13 +445,18 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the boot's swap: the new files in, the player's own files in mods/
-		// kept, the old ones gone with the backup, the outcome for the core.
+		// the boot's swap: the new files in, the player's own files in mods/ and viewsnaps/ kept, the old ones gone
+		// with the backup, the outcome for the core.
 		bool test_apply( ) {
-			// an old client with 0.2.0 beside it.
-			TempFolder        client{ "update_apply" };
-			const std::string folder{ client.path( ) };
-			install_old( folder, client_files( "0.2.0" ) );
+			// an old client with 0.2.0 beside it, and routes of the player's own.
+			TempFolder              client{ "update_apply" };
+			const std::string       folder{ client.path( ) };
+			std::vector< packed_t > staged = client_files( "0.2.0" );
+			staged.push_back( { "viewsnaps/base/sp.json", "routes 0.2.0", false } );
+			install_old( folder, staged );
+			put_file( folder + "/viewsnaps/base/sp.json", "routes 0.1.0" );
+			put_file( folder + "/viewsnaps/base/old.json", "gone in 0.2.0" );
+			put_file( folder + "/viewsnaps/user/sp.json", "a player's routes" );
 
 			std::string version, problem;
 
@@ -471,6 +476,9 @@ namespace p2sr::tests {
 			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" && !exists( folder + "/ui/old.rml" ) &&
 			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
 			     text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
+			     text_of( folder + "/viewsnaps/base/sp.json" ) == "routes 0.2.0" &&
+			     !exists( folder + "/viewsnaps/base/old.json" ) &&
+			     text_of( folder + "/viewsnaps/user/sp.json" ) == "a player's routes" &&
 			     text_of( folder + "/Uninstall.cmd" ) == "uninstall" && !exists( folder + "/Install.cmd" ) &&
 			     !boot::staged_version( folder, version ) && !exists( boot::update_folder( folder ) + "/backup" ) &&
 			     !exists( boot::update_folder( folder ) + "/applying.txt" );

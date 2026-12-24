@@ -78,8 +78,9 @@ default):
    says so too. Closing the game mid-download makes the next start try again.
 4. **Installing.** At the next start the boot binary (`boot/boot_update.h`) swaps the staged
    files in before it loads anything: each top-level item of the package replaces the client
-   folder's item of that name (a whole folder at once), except `mods/` and `triggers/`, where each
-   item inside replaces its namesake so the player's own files there stay. Old items move to
+   folder's item of that name (a whole folder at once), except `mods/`, `triggers/` and
+   `viewsnaps/`, where each item inside replaces its namesake so the player's own files there stay
+   (on Linux the client folder is also the user data folder). Old items move to
    `update/backup/` first, under a journal (`update/applying.txt`); any failure moves everything
    back, and a start after a crash mid-swap puts the old files back first. The boot binary then
    starts the new `p2sr` with the same command line (Windows: a child process it waits for,
