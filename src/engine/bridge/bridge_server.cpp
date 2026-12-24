@@ -13,9 +13,6 @@ namespace p2sr {
 		// cvars can't be read.
 		constexpr float default_move_speed{ 175.0f };
 
-		// host_timescale while a wait goes by faster.
-		constexpr float hurried_speed{ 10.0f };
-
 		float normalised_move( float move, const ConVar* speed ) noexcept {
 			const float maximum = speed && speed->GetFloat( ) > 0.0f ? speed->GetFloat( ) : default_move_speed;
 			return std::clamp( move / maximum, -1.0f, 1.0f );
@@ -46,8 +43,10 @@ namespace p2sr {
 			m_original_coop_start.load( std::memory_order_acquire )( rules );
 
 		// the savestate of a level's start comes before the run's.
-		const std::int32_t frame = hurried_frame_ticks( );
-		hurry( m_start_hold.held( ) ? m_start_hold.hurries( tick, frame ) : m_run_start.hurries( tick, frame ) );
+		const std::int32_t frame  = hurried_frame_ticks( );
+		const bool         rushes = m_start_hold.held( ) ? m_start_hold.hurries( tick, frame )
+		                                                 : m_run_start.hurries( tick, frame );
+		m_rush.wait_for_run( { m_start_hold.held( ), m_run_start.waits( ), rushes } );
 		sample_players( tick );
 
 		if( !m_start_hold.held( ) )
@@ -244,34 +243,9 @@ namespace p2sr {
 		constexpr std::int32_t at_least{ 12 };
 
 		const float interval = m_server_globals ? m_server_globals->interval_per_tick : default_interval_per_tick;
-		const float ticks    = m_frame_time * hurried_speed * some_longer / interval;
+		const float ticks    = m_frame_time * Rush::speed * some_longer / interval;
 
 		return ( std::max )( at_least, static_cast< std::int32_t >( ticks ) );
-	}
-
-	// the values alone, as sv_bonus_challenge's in LevelInit: nothing is said about them, and they are back before
-	// the run. the engine heeds the speed only with sv_cheats, which a challenge mode start has off.
-	void EngineBridge::hurry( bool on ) noexcept {
-		if( on == m_hurries || !m_timescale || !m_cheats )
-			return;
-
-		ConVar* value  = m_timescale->m_pParent ? m_timescale->m_pParent : m_timescale;
-		ConVar* cheats = m_cheats->m_pParent ? m_cheats->m_pParent : m_cheats;
-
-		if( on )
-			m_unhurried_speed = value->m_fValue;
-
-		// its text stays what it was last set to, also meanwhile.
-		cheats->m_nValue = on ? 1 : std::atoi( cheats->GetString( ) );
-		cheats->m_fValue = static_cast< float >( cheats->m_nValue );
-
-		// one set meanwhile stays.
-		if( on || value->m_fValue == hurried_speed ) {
-			value->m_fValue = on ? hurried_speed : m_unhurried_speed;
-			value->m_nValue = static_cast< int >( value->m_fValue );
-		}
-
-		m_hurries = on;
 	}
 
 	void P2SR_THISCALL_HOOK EngineBridge::CoopStart( void* self P2SR_EDX ) {

@@ -60,6 +60,9 @@ namespace p2sr {
 	void*                                        DemoPlayer::m_filter_context{ };
 	std::atomic< DemoPlayer::stop_client_fn_t >  DemoPlayer::m_stop_original{ };
 	std::atomic< std::uint32_t >                 DemoPlayer::m_ends{ };
+	std::atomic< DemoPlayer::skip_to_tick_fn_t > DemoPlayer::m_skip_original{ };
+	DemoPlayer::skip_fn_t                        DemoPlayer::m_skip_listener{ };
+	void*                                        DemoPlayer::m_skip_context{ };
 
 	DemoPlayer::~DemoPlayer( ) {
 		remove( );
@@ -104,7 +107,8 @@ namespace p2sr {
 		// is the demo player known on this OS?
 		const bool player_known = signatures.client_state_disconnect &&
 		                          signatures.xref_client_state_disconnect_demo_player;
-		const bool calls_known = signatures.demo_player_is_skipping_slot && signatures.demo_console_command;
+		const bool calls_known = signatures.demo_player_is_skipping_slot && signatures.demo_player_skip_to_tick_slot &&
+		                         signatures.demo_console_command;
 		if( !engine_client || !player_known || !calls_known ) {
 			problem = "demo start: the demo player isn't known on this OS; single-player demos start as they are, not "
 			          "aligned to their tick pairs, and demo commands aren't blocked";
@@ -135,10 +139,16 @@ namespace p2sr {
 			problem =
 			    "demo player: a demo's own end isn't known on this OS; a run's demo list stops after its first demo";
 
+		// the original first: the game may call ours right away.
+		void** const skip = m_player->SkipToTickSlot( );
+		m_skip_original.store( reinterpret_cast< skip_to_tick_fn_t >( *skip ), std::memory_order_release );
+		m_skip.install( skip, reinterpret_cast< void* >( &SkipToTick ) );
+
 		return true;
 	}
 
 	void DemoPlayer::remove( ) {
+		m_skip.remove( );
 		m_stop.remove( );
 		m_read_command.remove( );
 		m_blocked.store( false, std::memory_order_relaxed );
@@ -157,6 +167,14 @@ namespace p2sr {
 
 	bool DemoPlayer::skipping( ) const {
 		return m_player && m_player->IsSkipping( );
+	}
+
+	void P2SR_THISCALL_HOOK DemoPlayer::SkipToTick( void* self P2SR_EDX, int tick, bool relative, bool pause ) {
+		m_skip_original.load( std::memory_order_acquire )( self, tick, relative, pause );
+
+		// not for a tick it refused.
+		if( m_instance && m_skip_listener && m_instance->skipping( ) )
+			m_skip_listener( m_skip_context );
 	}
 
 	void* P2SR_CDECL DemoPlayer::ReachedStop( ) {

@@ -24,7 +24,13 @@ namespace p2sr::sandbox {
 		// an element shown or gone at more than this opacity pops.
 		constexpr float seen_opacity{ 0.5f };
 
+		// every motion has ended this long after the last press.
+		constexpr double settle_seconds{ 0.5 };
+
 		constexpr std::size_t printed_per_press{ 6 };
+
+		// what a motion sets on an element while it runs and takes back at its end (fold_motion.h).
+		constexpr Rml::PropertyId motion_properties[]{ Rml::PropertyId::MarginRight, Rml::PropertyId::MarginBottom };
 
 		// what a player flips on a screen without leaving it.
 		constexpr const char* switch_classes[]{ "toggle",     "segment",    "setting",     "fold-arrow", "finish-tab",
@@ -47,6 +53,12 @@ namespace p2sr::sandbox {
 		bool fades_as_a_whole( Rml::Element& element ) {
 			return element.GetProperty( Rml::PropertyId::Filter ) != nullptr &&
 			       element.GetComputedValues( ).has_filter( );
+		}
+
+		// margins its screen gives it, not a motion. RmlUi sets a document's.
+		bool sets_margins( Rml::Element& element ) {
+			return element.GetOwnerDocument( ) == &element ||
+			       element.GetAttribute< Rml::String >( "style", "" ).find( "margin" ) != Rml::String::npos;
 		}
 
 		// from one frame to the next by far more than in the frames around it: no tween does that.
@@ -102,7 +114,45 @@ namespace p2sr::sandbox {
 			return true;
 
 		compare( );
-		return !clicks || m_frames % press_frames != 0 || press_next( );
+
+		if( m_pressed_all )
+			return !settled( );
+
+		if( clicks && m_frames % press_frames == 0 )
+			m_pressed_all = !press_next( );
+
+		return true;
+	}
+
+	// long enough after the last press, it also looks for what the motions left behind.
+	bool JumpCheck::settled( ) {
+		const double now = Rml::GetSystemInterface( )->GetElapsedTime( );
+		if( now - m_pressed_at < settle_seconds )
+			return false;
+
+		for( int index = 0; index < Rml::GetNumContexts( ); ++index )
+			find_leftovers( *Rml::GetContext( index )->GetRootElement( ) );
+
+		return true;
+	}
+
+	void JumpCheck::find_leftovers( Rml::Element& element ) {
+		const Rml::PropertyMap& styled = element.GetLocalStyleProperties( );
+		const bool              own    = sets_margins( element );
+
+		for( const Rml::PropertyId property : motion_properties ) {
+			const auto left = styled.find( property );
+			if( left == styled.end( ) || own )
+				continue;
+
+			++m_jumps;
+			std::printf( "    %s: its motion left %s: %s\n", element.GetAddress( false, false ).c_str( ),
+			             Rml::StyleSheetSpecification::GetPropertyName( property ).c_str( ),
+			             left->second.ToString( ).c_str( ) );
+		}
+
+		for( int index = 0; index < element.GetNumChildren( ); ++index )
+			find_leftovers( *element.GetChild( index ) );
 	}
 
 	// presses the next switch, then the same one again; false after the last.
@@ -118,7 +168,8 @@ namespace p2sr::sandbox {
 		Rml::Element& pressed = *switches[ m_next ];
 		m_pressed             = pressed.GetAddress( false, false ) + " " +
 		            pressed.GetAttribute< Rml::String >( "data-event-click", "" ) + " #" + std::to_string( m_next );
-		m_reported = 0;
+		m_reported   = 0;
+		m_pressed_at = Rml::GetSystemInterface( )->GetElapsedTime( );
 		pressed.Click( );
 
 		// a segment stays where it is when pressed again.

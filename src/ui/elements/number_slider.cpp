@@ -1,12 +1,14 @@
 #include "number_slider.h"
 
+#include "length_motion.h"
+
 #include <RmlUi/Core/ComputedValues.h>
+#include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Event.h>
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/Property.h>
-#include <RmlUi/Core/Tween.h>
 
 #include <algorithm>
 
@@ -16,8 +18,7 @@ namespace p2sr {
 		const Rml::String knob_class{ "slider-knob" };
 
 		// as long as a toggle's knob takes.
-		constexpr float  glide_seconds{ 0.12f };
-		const Rml::Tween glide_tween{ Rml::Tween::Quadratic, Rml::Tween::Out };
+		constexpr double glide_seconds{ 0.12 };
 
 		class NumberSlider final : public Rml::Element {
 		public:
@@ -34,11 +35,10 @@ namespace p2sr {
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
 
-				if( !m_changed )
-					return;
-
-				m_changed = false;
-				show( std::clamp( GetAttribute< float >( "place", 0.0f ), 0.0f, 1.0f ) );
+				if( m_changed )
+					move( std::clamp( GetAttribute< float >( "place", 0.0f ), 0.0f, 1.0f ) );
+				else if( m_at.moving( ) )
+					show( );
 			}
 
 			void ProcessDefaultAction( Rml::Event& event ) override {
@@ -79,32 +79,39 @@ namespace p2sr {
 				DispatchEvent( "slide", { { "place", Rml::Variant( std::clamp( along / width, 0.0f, 1.0f ) ) } } );
 			}
 
-			void show( float at ) {
+			// a slider that just showed is where it belongs at once, and one that is dragged stays under the mouse.
+			void move( float at ) {
+				m_changed = false;
+
+				if( m_dragging || !m_placed || !IsVisible( true ) )
+					m_at.stay( at );
+				else
+					m_at.go( at );
+
+				m_placed = true;
+				show( );
+			}
+
+			void show( ) {
+				const Rml::Property at( m_at.advance( ) * 100.0f, Rml::Unit::PERCENT );
+
 				for( int index = 0; index < GetNumChildren( ); ++index ) {
 					Rml::Element& part = *GetChild( index );
 
 					if( part.IsClassSet( fill_class ) )
-						move( part, Rml::PropertyId::Width, at );
+						part.SetProperty( Rml::PropertyId::Width, at );
 					else if( part.IsClassSet( knob_class ) )
-						move( part, Rml::PropertyId::Left, at );
+						part.SetProperty( Rml::PropertyId::Left, at );
 				}
+
+				if( m_at.moving( ) )
+					GetContext( )->RequestNextUpdate( 0.0 );
 			}
 
-			// a slider that just showed is where it belongs at once.
-			void move( Rml::Element& part, Rml::PropertyId id, float at ) {
-				const Rml::Property place( at * 100.0f, Rml::Unit::PERCENT );
-
-				if( m_dragging || !m_placed || !IsVisible( true ) )
-					part.SetProperty( id, place );
-				else
-					part.Animate( id, place, glide_seconds, glide_tween );
-
-				m_placed = m_placed || part.IsClassSet( knob_class );
-			}
-
-			bool m_changed{ };
-			bool m_dragging{ };
-			bool m_placed{ };  // the knob had a place before
+			LengthMotion m_at{ glide_seconds };  // the knob's place, 0 to 1
+			bool         m_changed{ };
+			bool         m_dragging{ };
+			bool         m_placed{ };  // it was shown before
 		};
 	}
 

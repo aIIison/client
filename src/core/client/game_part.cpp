@@ -117,6 +117,7 @@ namespace p2sr {
 		};
 
 		host.m_metrics        = m_frame_metrics.get( );
+		host.m_mixer_mute     = &m_engine.rush( ).mixer_mute( );
 		host.m_load_hooks     = &m_client->loading( ).m_load_hooks;
 		host.m_display_handed = &display_handed;
 

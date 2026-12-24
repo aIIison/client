@@ -46,6 +46,13 @@ namespace p2sr {
 		// a demo_gototick is skipping ahead (CDemoPlayer::IsSkipping).
 		bool skipping( ) const;
 
+		// called on the game thread when a skip starts, which can be over within the same frame.
+		using skip_fn_t = void ( * )( void* context );
+		static void set_skip_listener( skip_fn_t listener, void* context ) noexcept {
+			m_skip_listener = listener;
+			m_skip_context  = context;
+		}
+
 		// how many demos played to their stop frame: the engine's own end, never stopdemo, a disconnect, a map or quit.
 		// stays 0 where that isn't known.
 		std::uint32_t ends( ) const noexcept {
@@ -77,6 +84,10 @@ namespace p2sr {
 		using stop_client_fn_t = void*(P2SR_CDECL*)( );
 		static void* P2SR_CDECL ReachedStop( );
 
+		// CDemoPlayer::SkipToTick, which every demo_gototick ends in: tells the listener.
+		using skip_to_tick_fn_t = void( P2SR_THISCALL* )( void* self, int tick, bool relative, bool pause );
+		static void P2SR_THISCALL_HOOK SkipToTick( void* self P2SR_EDX, int tick, bool relative, bool pause );
+
 		// null when the call was patched, else what went wrong.
 		const char* patch_read_command( const Module& engine, const game::engine_signatures_t& signatures );
 		void        patch_stop( const Module& engine, const game::engine_signatures_t& signatures );
@@ -90,11 +101,15 @@ namespace p2sr {
 		static std::atomic< stop_client_fn_t >  m_stop_original;
 		static std::atomic< std::uint32_t >     m_ends;
 		static void*                            m_filter_context;
+		static std::atomic< skip_to_tick_fn_t > m_skip_original;
+		static skip_fn_t                        m_skip_listener;
+		static void*                            m_skip_context;
 
 		sdk::IVEngineClient* m_engine_client{ };
 		sdk::CDemoPlayer*    m_player{ };
 		CallSitePatch        m_read_command;
 		CallSitePatch        m_stop;
+		VmtHook              m_skip;
 		bool                 m_installed{ };
 	};
 

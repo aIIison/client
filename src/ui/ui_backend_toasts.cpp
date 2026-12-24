@@ -226,16 +226,13 @@ namespace p2sr {
 				clear_marked( screen.m_document, place );
 		}
 
-		// is it there already?
-		if( !jump && std::abs( place.m_bottom - m_toast_bottom ) < 0.5f )
-			return;
-
-		m_toast_bottom = place.m_bottom;
-		const Rml::Property target( m_toast_bottom, Rml::Unit::PX );
-
 		if( jump )
-			container->SetProperty( Rml::PropertyId::Bottom, target );
-		else
-			container->Animate( Rml::PropertyId::Bottom, target, toast_stack::move_seconds, toast_tween, 1, false );
+			m_toast_bottom.stay( place.m_bottom );
+		else if( std::abs( place.m_bottom - m_toast_bottom.to( ) ) >= 0.5f )
+			m_toast_bottom.go( place.m_bottom );
+
+		if( jump || m_toast_bottom.moving( ) )
+			container->SetProperty( Rml::PropertyId::Bottom,
+			                        Rml::Property( m_toast_bottom.advance( ), Rml::Unit::PX ) );
 	}
 }

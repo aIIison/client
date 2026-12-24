@@ -15,8 +15,7 @@ namespace p2sr::takeover {
 	using recorded_partner::follow_t;
 
 	namespace {
-		// the run plays this many times as fast up to the lead-in, when there is at least this much of it, in ticks.
-		constexpr const char*  hurry_command{ "host_timescale 10" };
+		// the run hurries up to the lead-in when there is at least this much of it, in ticks.
 		constexpr std::int32_t worth_hurrying{ static_cast< std::int32_t >( ticks_per_second ) };
 
 		// the run is back at the game's own speed this long before the lead-in, so its savestate is made on time.
@@ -507,9 +506,7 @@ namespace p2sr::takeover {
 
 	void Takeover::speed_up( ) {
 		void* context = m_sources.m_replay.m_context;
-
-		// the wait for a coop run's start hurries by itself, and gives the speed back at its end.
-		if( m_fast || m_sources.m_run_start_waits( context ) )
+		if( m_fast )
 			return;
 
 		// the game's speed is a cheat.
@@ -519,20 +516,13 @@ namespace p2sr::takeover {
 			return;
 		}
 
-		if( !m_sources.m_cvar( context, "host_timescale", m_timescale ) )
-			m_timescale = 1.0f;
-
-		run( hurry_command );
+		m_sources.m_rush( context, true );
 		m_fast = true;
 	}
 
 	void Takeover::end_hurry( ) {
-		if( !std::exchange( m_fast, false ) )
-			return;
-
-		char command[ 48 ];
-		std::snprintf( command, sizeof( command ), "host_timescale %g", static_cast< double >( m_timescale ) );
-		run( command );
+		if( std::exchange( m_fast, false ) )
+			m_sources.m_rush( m_sources.m_replay.m_context, false );
 	}
 
 	void Takeover::show_run( ) {

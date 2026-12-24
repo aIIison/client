@@ -529,11 +529,11 @@ namespace p2sr::tests {
 			// each row as the editor fills it: its heading, label and only
 			// its own control, with its choices.
 			for( std::size_t index = 0; index < table.count( ); ++index ) {
-				const hud::option_t& option = *table.at( index );
+				const hud::option_t& option = *table.at( hud::option_in_row( table, index ) );
 				Rml::ElementList     parts;
 				slots[ index ]->GetElementsByClassName( parts, "panel-option-heading" );
 
-				const char* heading = hud::option_heading( table, index );
+				const char* heading = hud::row_heading( table, index );
 				if( heading[ 0 ] )
 					parts[ 0 ]->SetInnerRML( heading );
 				else

@@ -65,7 +65,7 @@ namespace p2sr::hud {
 	struct editor_option_t {
 		std::int32_t m_index;  // in the element's values (hud_options.h)
 
-		// "Look" over the common options, the group's (option_t::m_group) or "Content" over the element's; else ""
+		// over the first row of a group (row_heading); else ""
 		char         m_heading[ 16 ];
 		char         m_label[ 32 ];
 		std::int32_t m_type;         // option_type_t
@@ -514,6 +514,8 @@ namespace p2sr::hud {
 			screen_fade_t m_height;
 			float         m_measured_width;
 			float         m_measured_height;
+			float         m_scale;     // the element's own, last time
+			bool          m_rescaled;  // it changed, and the UI hasn't measured it since
 		};
 
 		// m_sizes and m_items hold max_items from install( ) on, so the list

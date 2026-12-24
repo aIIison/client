@@ -31,7 +31,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/key_releases.cpp
   src/engine/key_values.cpp
   src/engine/world/map_entities.cpp
-  src/engine/assets/mixgroup_mute.cpp
+  src/engine/assets/mixer_mute.cpp
   src/engine/mod_console.cpp
   src/engine/assets/model_reload.cpp
   src/engine/bridge/online_guest.cpp
@@ -43,6 +43,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/world/world_shapes.cpp
   src/engine/world/world_view.cpp
   src/engine/portal2_context.cpp
+  src/engine/bridge/rush.cpp
   src/engine/bridge/save_redirect.cpp
   src/engine/bridge/savestate_service.cpp
   src/engine/world/scene_depth.cpp

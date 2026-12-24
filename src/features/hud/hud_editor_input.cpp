@@ -227,8 +227,8 @@ namespace p2sr::hud {
 		const char*           id     = registry( ).element( index )->m_id.c_str( );
 		m_live                       = place_of( box );
 		registry( ).show( index, m_live, true );
-		m_sources.m_ui->set_hud_element_style( id, static_cast< float >( size ) / 100.0f, opacity_of( values ),
-		                                       panel_of( values ) );
+		m_sources.m_ui->set_hud_element_style( id, registry( ).scale( ) * static_cast< float >( size ) / 100.0f,
+		                                       opacity_of( values ), panel_of( values ) );
 
 		// the frame with it, without a tween.
 		const double now = m_sources.m_hud->clock( );

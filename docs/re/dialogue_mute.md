@@ -1,13 +1,14 @@
-# Dialogue mute: the mixer's channel paint, ducking and mix groups
+# Dialogue mute and silent rushes: the mixer's channel paint, ducking and mix groups
 
 The `dialogue_mute` row (#1060) silences the voice lines' mix groups at the engine's mixer. Values:
 `src/engine/engine_signatures.h` (`sound_mix_channels`, `sound_duck_update`, `sound_mixgroup_index`,
 `channel_*`), set in `src/engine/signatures_windows.cpp` and `signatures_linux.cpp`; the code is
-`src/engine/assets/mixgroup_mute.cpp`, the group names `src/fixes/dialogue_mute.h`.
+`src/engine/assets/mixer_mute.cpp`, the group names `src/fixes/dialogue_mute.h`. The same detours silence
+everything while the client rushes the game (`src/engine/bridge/rush.h`, #1782).
 
 Found with IDA (idalib) on copies of the installed binaries, with the p2decompiled Ghidra export of
 engine.dll for names. Every signature was checked to match exactly once in its module
-(`find_bytes`); `tests/test_engine.cpp` (`mixgroup_mute_signatures`) holds the recorded bytes of
+(`find_bytes`); `tests/test_mixer_mute.cpp` (`mixer_mute_signatures`) holds the recorded bytes of
 each match.
 
 | OS | File | SHA-256 |
@@ -50,8 +51,8 @@ each match.
 
 ## What the mute does
 
-While the row is on, both functions are detoured, installed and removed with the mixer's mutex
-held:
+While the row is on or the client rushes the game, both functions are detoured, installed and
+removed with the mixer's mutex held. For the row:
 
 - **Paint:** every listed channel in a muted group (a playing channel whose mix group ids include
   one of the resolved ids) has its 24 volumes copied out and zeroed, the original paint runs, and
@@ -67,6 +68,26 @@ held:
 - **Groups:** the names in `dialogue_mute.h` are looked up with the function S_GetMixGroupIndex
   calls (the warning-free lookup; -1 when a name isn't a group), when the row goes on, and again
   every 512 paints while none was found.
+
+While the client rushes the game (`Rush`), every other channel's volumes are lowered in the same
+way, so its sound plays on underneath too:
+
+- **What is still heard:** a menu's sound. Its CSfxTable has `sfx_ui_sound` set in the byte at
+  `sfx_flags`, by the engine's VGUI sound path and by the client for its own menu sounds.
+- **The fade** goes by the end time the paint is given, a count of samples at 44100 Hz: out within
+  0.04 s, back within 0.3 s. A rush can be over before the mixer paints at all (a demo's skip ahead
+  takes one frame), and what started in it plays from then on. So a rush always fades all the way
+  out before it fades back.
+- **At the end** the detours stay in until the paint has got back to the full volume, and come out in
+  the next frame. The dialogue mute keeps them in if it is on.
+- **Three reasons**, which can overlap: the wait for a run's start (`EngineBridge::on_game_frame`), a
+  takeover's way to its point, and a demo's skip (`CDemoPlayer::SkipToTick`,
+  [demo_playback.md](demo_playback.md)). Each is told by the code that rushes, never read from
+  `host_timescale`.
+
+`tests/game/rush_mute.ps1` counts the silenced paints of each. On Linux the test game runs with
+`-nosound`, so its mixer never paints: take that out of the launch line and keep SDL's dummy audio
+driver, as in [menu_sounds.md](menu_sounds.md).
 
 ## Signatures
 

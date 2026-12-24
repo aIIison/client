@@ -31,6 +31,11 @@ namespace p2sr::hud {
 			return option.m_choices && option.m_choice_count > 0 && option.m_choice_count <= max_option_choices;
 		}
 
+		// one of the element's own that goes under the common options.
+		bool says_look( const option_t& option ) noexcept {
+			return option.m_group && std::strcmp( option.m_group, look_group ) == 0;
+		}
+
 		// an "id=value" word into the values; one the table doesn't have or take is skipped.
 		void read_word( const option_table_t& table, const std::string& word, option_values_t& values ) {
 			const std::size_t equals = word.find( '=' );
@@ -135,20 +140,39 @@ namespace p2sr::hud {
 		return true;
 	}
 
-	const char* option_heading( const option_table_t& table, std::size_t index ) noexcept {
-		const option_t* option = table.at( index );
+	std::size_t option_in_row( const option_table_t& table, std::size_t row ) noexcept {
+		if( row < common_option_count )
+			return row;
+
+		std::size_t next{ common_option_count };
+
+		for( const bool look : { true, false } ) {
+			for( std::size_t index = common_option_count; index < table.count( ); ++index ) {
+				if( says_look( *table.at( index ) ) == look && next++ == row )
+					return index;
+			}
+		}
+
+		return table.count( );
+	}
+
+	const char* row_heading( const option_table_t& table, std::size_t row ) noexcept {
+		const option_t* const option = table.at( option_in_row( table, row ) );
 		if( !option )
 			return "";
 
-		// the common options come first, under one heading.
-		if( index == 0 )
-			return "Look";
+		if( row == 0 )
+			return look_group;
+
+		if( row < common_option_count || says_look( *option ) )
+			return "";
 
 		if( option->m_group )
 			return option->m_group;
 
-		// the element's first option, when it starts no group of its own.
-		return index == common_option_count ? "Content" : "";
+		// the first of the rest, when it starts no group of its own.
+		const std::size_t before = option_in_row( table, row - 1 );
+		return before < common_option_count || says_look( *table.at( before ) ) ? "Content" : "";
 	}
 
 	option_values_t default_values( const option_table_t& table ) noexcept {

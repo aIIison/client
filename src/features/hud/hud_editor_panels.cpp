@@ -237,14 +237,15 @@ namespace p2sr::hud {
 		const option_table_t  table  = registry( ).options( index );
 		const option_values_t values = registry( ).values( index );
 
-		// one row for each option, the common ones first.
+		// one row for each option.
 		m_option_count = std::min( table.count( ), m_options.size( ) );
-		for( std::size_t option = 0; option < m_option_count; ++option ) {
-			editor_option_t& row = m_options[ option ];
-			row                  = { };
-			row.m_index          = static_cast< std::int32_t >( option );
-			row.m_focused        = row.m_index == m_focused_option;
-			copy_text( row.m_heading, option_heading( table, option ) );
+		for( std::size_t at = 0; at < m_option_count; ++at ) {
+			const std::size_t option = option_in_row( table, at );
+			editor_option_t&  row    = m_options[ at ];
+			row                      = { };
+			row.m_index              = static_cast< std::int32_t >( option );
+			row.m_focused            = row.m_index == m_focused_option;
+			copy_text( row.m_heading, row_heading( table, at ) );
 			fill_row( *table.at( option ), values[ option ], row );
 		}
 	}

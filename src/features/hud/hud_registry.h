@@ -173,6 +173,13 @@ namespace p2sr::hud {
 		bool set_value( std::size_t index, std::size_t option, std::int32_t value );
 		bool set_values( std::size_t index, layout_id_t layout, const option_values_t& values );
 
+		// every element's scale, on top of its own size option: 1 as they are.
+		void set_scale( float scale );
+
+		float scale( ) const noexcept {
+			return m_scale;
+		}
+
 		// the element's place, visibility and options in the selected layout,
 		// or in any, back to that layout's defaults.
 		void reset( std::size_t index );
@@ -261,6 +268,7 @@ namespace p2sr::hud {
 		void        apply( entry_t& entry );
 		void        step_lift( double now );
 		void        style( entry_t& entry );
+		void        style_in_ui( const entry_t& entry ) const;
 		bool        shown( const entry_t& entry, layout_id_t layout ) const noexcept;
 		static bool allowed( const entry_t& entry, layout_id_t layout ) noexcept;
 		bool        migrate( entry_t& entry, const layout_t* old_default );
@@ -293,6 +301,7 @@ namespace p2sr::hud {
 		bool                        m_holding{ };
 
 		layout_id_t            m_layout{ layout_id_t::challenge_mode };
+		float                  m_scale{ 1.0f };
 		bool                   m_switching{ };
 		bool                   m_away{ };
 		bool                   m_lifted{ };

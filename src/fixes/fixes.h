@@ -1,7 +1,7 @@
 #pragma once
 
 #include "abi.h"
-#include "assets/mixgroup_mute.h"
+#include "assets/mixer_mute.h"
 #include "console_commands.h"
 #include "events.h"
 #include "feature_table.h"
@@ -119,6 +119,9 @@ namespace p2sr {
 
 			// the client's frame trace (p2sr_trace), which the shadow cache adds its work to. may be null.
 			FrameMetrics* m_metrics;
+
+			// the bridge's mute of the engine's mixer, for dialogue_mute.
+			MixerMute* m_mixer_mute;
 
 			// says whether a load runs. may be null.
 			LoadHooks* m_load_hooks;
@@ -352,7 +355,6 @@ namespace p2sr {
 		AngleDecay m_angle_decay;
 
 		// the voice lines' mix groups, silenced at the mixer.
-		MixgroupMute m_dialogue_mute;
 
 		// the engine's 1 ms frame time floor, skipped while a level runs.
 		FrametimeUncap m_frametime_uncap;

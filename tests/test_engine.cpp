@@ -9,7 +9,6 @@
 #include "fake_command.h"
 #include "functor.h"
 #include "savestates/arena.h"
-#include "assets/mixgroup_mute.h"
 #include "mod_console.h"
 #include "bridge/save_redirect.h"
 #include "steam_user.h"
@@ -691,92 +690,6 @@ namespace p2sr::tests {
 			       engine.file_system_module;
 		}
 
-		// dialogue_mute: the mixer signatures match the functions
-		// they name in each OS's build (docs/re/dialogue_mute.md), and their
-		// detours move whole, position-free instructions.
-		bool test_mixgroup_mute_signatures( ) {
-			const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-			const auto matches = []( const char* signature, const std::uint8_t* bytes, std::size_t size ) {
-				return signature && pattern::find( Address( bytes ), size, pattern::parse( signature ) )
-				                            .as< const std::uint8_t* >( ) == bytes;
-			};
-
-			// engine.dll: MIX_PaintChannels' list paint 0x100313c0, the duck
-			// update 0x100333c0 and S_GetMixGroupIndex 0x10033be0.
-			static constexpr std::uint8_t windows_mix[]{ 0x55, 0x8b, 0xec, 0x83, 0xec, 0x10, 0xb8, 0x44, 0xac, 0x00,
-			                                             0x00, 0x99, 0xf7, 0x7d, 0x1c, 0x8b, 0x4d, 0x0c, 0x2b, 0x0d,
-			                                             0xe8, 0xf1, 0x44, 0x10, 0x56, 0x8b, 0x75, 0x10, 0x1b, 0x35,
-			                                             0xec, 0xf1, 0x44, 0x10, 0x99, 0x52, 0x50, 0x56, 0x51, 0xe8 };
-			static constexpr std::uint8_t windows_duck[]{ 0x55, 0x8b, 0xec, 0xa1, 0x4c, 0xd8, 0x4c, 0x10, 0x81, 0xec,
-			                                              0x98, 0x01, 0x00, 0x00, 0x83, 0x78, 0x30, 0x00, 0x0f, 0x85 };
-			static constexpr std::uint8_t windows_index[]{ 0x55, 0x8b, 0xec, 0x56, 0x8b, 0x75, 0x08, 0x56,
-			                                               0xe8, 0x13, 0xee, 0xff, 0xff, 0x83, 0xc4, 0x04,
-			                                               0x83, 0xf8, 0x7f, 0x76, 0x12, 0x56, 0x68 };
-
-			// engine.so: 0x2fd100, 0x300a20 and 0x301ba0.
-			static constexpr std::uint8_t linux_mix[]{
-			    0x55, 0x89, 0xe5, 0x57, 0x56, 0x53, 0x83, 0xec, 0x2c, 0xa1, 0xb8, 0x91, 0xc7, 0x00, 0xf3, 0x0f,
-			    0x7e, 0x45, 0x0c, 0x89, 0x45, 0xcc, 0x85, 0xc0, 0x0f, 0x85, 0x9a, 0x03, 0x00, 0x00, 0xf3, 0x0f,
-			    0x7e, 0x0d, 0x10, 0x0a, 0x9f, 0x00, 0xb8, 0x44, 0xac, 0x00, 0x00, 0x99, 0xf7, 0x7d, 0x1c };
-			static constexpr std::uint8_t linux_duck[]{ 0xa1, 0xbc, 0x84, 0xa3, 0x00, 0x8b, 0x40, 0x30, 0x85,
-			                                            0xc0, 0x0f, 0x85, 0x56, 0x03, 0x00, 0x00, 0x55, 0x57,
-			                                            0x56, 0x53, 0x81, 0xec, 0xb8, 0x01, 0x00, 0x00 };
-			static constexpr std::uint8_t linux_index[]{ 0x53, 0x83, 0xec, 0x14, 0x8b, 0x5c, 0x24, 0x1c, 0x53,
-			                                             0xe8, 0x82, 0xff, 0xff, 0xff, 0x83, 0xc4, 0x10, 0x83,
-			                                             0xf8, 0x7f, 0x77, 0x05, 0x83, 0xc4, 0x08, 0x5b, 0xc3 };
-
-			// every signature finds its own build's bytes, with its prologue length and the call the xref points at.
-			const bool on_windows = matches( engine.sound_mix_channels, windows_mix, sizeof( windows_mix ) ) &&
-			                        engine.sound_mix_channels_prologue == 6 &&
-			                        matches( engine.sound_duck_update, windows_duck, sizeof( windows_duck ) ) &&
-			                        engine.sound_duck_update_prologue == 8 &&
-			                        matches( engine.sound_mixgroup_index, windows_index, sizeof( windows_index ) ) &&
-			                        windows_index[ engine.xref_sound_mixgroup_index_find ] == 0xe8;
-			const bool on_linux = matches( engine.sound_mix_channels, linux_mix, sizeof( linux_mix ) ) &&
-			                      engine.sound_mix_channels_prologue == 9 &&
-			                      matches( engine.sound_duck_update, linux_duck, sizeof( linux_duck ) ) &&
-			                      engine.sound_duck_update_prologue == 8 &&
-			                      matches( engine.sound_mixgroup_index, linux_index, sizeof( linux_index ) ) &&
-			                      linux_index[ engine.xref_sound_mixgroup_index_find ] == 0xe8;
-
-			// the channel layout is the same on both: 24 volumes at 0x18, 8
-			// mix group ids at 0xbc, the summed volume at 0xe0.
-			return on_windows != on_linux && engine.channel_volumes == 0x18 &&
-			       engine.channel_volume_count == SilencedChannels::max_values && engine.channel_mixgroups == 0xbc &&
-			       engine.channel_mixgroup_count == 8 && engine.channel_duck_volume == 0xe0;
-		}
-
-		// the set of mix group ids: only 0 to 127, and empty again when cleared.
-		bool test_mixgroup_set( ) {
-			MixgroupSet set;
-
-			// a new set is empty, and ids outside 0 to 127 stay out.
-			if( !set.empty( ) )
-				return false;
-
-			set.add( -1 );
-			set.add( 128 );
-
-			if( !set.empty( ) )
-				return false;
-
-			// ids at the ends and across the 32-bit words.
-			set.add( 0 );
-			set.add( 31 );
-			set.add( 32 );
-			set.add( 127 );
-
-			// only those are in it.
-			if( set.empty( ) || !set.contains( 0 ) || !set.contains( 31 ) || !set.contains( 32 ) ||
-			    !set.contains( 127 ) || set.contains( 1 ) || set.contains( 33 ) || set.contains( -1 ) ||
-			    set.contains( 128 ) )
-				return false;
-
-			// cleared, it is empty again.
-			set.clear( );
-			return set.empty( ) && !set.contains( 0 );
-		}
-
 		// the alias's value, for expand_aliases.
 		const char* alias_value( void* context, std::string_view name ) {
 			return static_cast< const Aliases* >( context )->value( name );
@@ -832,111 +745,6 @@ namespace p2sr::tests {
 			return none && found && expanded && !aliases.value( "outer" );
 		}
 
-		// one of a channel's volumes.
-		float channel_volume( const std::uint8_t* channel, const channel_layout_t& layout, std::size_t which ) {
-			float value;
-			std::memcpy( &value, channel + layout.m_volumes + which * sizeof( float ), sizeof( value ) );
-
-			return value;
-		}
-
-		// four channels in two group slots each, the second one its own index; the first volume tells them apart.
-		void fill_channels( std::uint8_t* channels, const channel_layout_t& layout, const int* sounds,
-		                    std::size_t count ) {
-			for( std::size_t index = 0; index < count; ++index ) {
-				std::uint8_t* const channel = channels + index * layout.m_size;
-				const void*         sfx     = &sounds[ index ];
-				const std::int32_t  groups[]{ -1, static_cast< std::int32_t >( index ) };
-				const float         volumes[]{ 1.0f + index, 2.0f, 3.0f };
-
-				std::memcpy( channel + layout.m_sfx, &sfx, sizeof( sfx ) );
-				std::memcpy( channel + layout.m_mixgroups, groups, sizeof( groups ) );
-				std::memcpy( channel + layout.m_volumes, volumes, sizeof( volumes ) );
-			}
-		}
-
-		constexpr std::size_t channel_size{ 0x40 };
-		constexpr std::size_t channel_count{ 4 };
-
-		// four small channels: three volumes, two mix group ids.
-		channel_layout_t small_channel_layout( ) {
-			channel_layout_t layout{ };
-			layout.m_size           = channel_size;
-			layout.m_sfx            = 0x0;
-			layout.m_volumes        = 0x10;
-			layout.m_volume_count   = 3;
-			layout.m_mixgroups      = 0x20;
-			layout.m_mixgroup_count = 2;
-			layout.m_duck_volume    = 0x30;
-
-			return layout;
-		}
-
-		// a muted group's channels are zeroed for one call and then restored; others, free and out of range ones are
-		// left alone.
-		bool test_silenced_channels( ) {
-			const channel_layout_t layout = small_channel_layout( );
-
-			alignas( 8 ) std::uint8_t channels[ channel_size * channel_count ]{ };
-			int                       sounds[ channel_count ]{ };
-			fill_channels( channels, layout, sounds, channel_count );
-
-			std::uint8_t* const first  = channels;
-			std::uint8_t* const second = channels + channel_size;
-			std::uint8_t* const third  = channels + 2 * channel_size;
-			std::uint8_t* const fourth = channels + 3 * channel_size;
-
-			// channel 3 is free (no sound) though in a muted group.
-			const void* none = nullptr;
-			std::memcpy( fourth + layout.m_sfx, &none, sizeof( none ) );
-
-			// groups 1 and 3 are muted: only channel 1 of the first three is in one.
-			MixgroupSet muted;
-			muted.add( 1 );
-			muted.add( 3 );
-
-			if( !channel_in_groups( second, layout, muted ) || channel_in_groups( first, layout, muted ) ||
-			    channel_in_groups( third, layout, muted ) )
-				return false;
-
-			// silence a list with an empty and an out of range entry in it: only channel 1 counts.
-			const std::int16_t   indices[]{ 0, 1, 2, 3, -1, 9 };
-			const channel_list_t list{ channels, channel_count, indices, 6 };
-			SilencedChannels     silenced;
-
-			if( silenced.silence( list, layout, muted, layout.m_volumes, layout.m_volume_count ) != 1 )
-				return false;
-
-			// all its volumes are zero, the others keep theirs.
-			if( channel_volume( second, layout, 0 ) != 0.0f || channel_volume( second, layout, 1 ) != 0.0f ||
-			    channel_volume( second, layout, 2 ) != 0.0f || channel_volume( first, layout, 0 ) != 1.0f ||
-			    channel_volume( third, layout, 0 ) != 3.0f )
-				return false;
-
-			// restoring brings them back.
-			silenced.restore( layout );
-
-			if( channel_volume( second, layout, 0 ) != 2.0f || channel_volume( second, layout, 1 ) != 2.0f ||
-			    channel_volume( second, layout, 2 ) != 3.0f )
-				return false;
-
-			// the engine frees channel 1 during the call: its zeroes stay.
-			if( silenced.silence( list, layout, muted, layout.m_volumes, layout.m_volume_count ) != 1 )
-				return false;
-
-			std::memcpy( second + layout.m_sfx, &none, sizeof( none ) );
-			silenced.restore( layout );
-
-			if( channel_volume( second, layout, 0 ) != 0.0f )
-				return false;
-
-			// nothing muted, or no list: nothing silenced.
-			const channel_list_t unlisted{ channels, channel_count, nullptr, 6 };
-
-			return silenced.silence( list, layout, MixgroupSet{ }, layout.m_volumes, layout.m_volume_count ) == 0 &&
-			       silenced.silence( unlisted, layout, muted, layout.m_volumes, layout.m_volume_count ) == 0;
-		}
-
 		// a command's completion: the first word of each of its choices that starts with what is typed.
 		bool test_completion_lines( ) {
 			constexpr const char* words{ "edit|zone [name]|pick <n>|<n>|view <0|1>|energy" };
@@ -978,9 +786,6 @@ namespace p2sr::tests {
 		    { "command_wrap_missing", test_command_wrap_missing },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "arena_big_blocks", test_arena_big_blocks },
-		    { "mixgroup_mute_signatures", test_mixgroup_mute_signatures },
-		    { "mixgroup_set", test_mixgroup_set },
-		    { "silenced_channels", test_silenced_channels },
 		    { "aliases", test_aliases },
 		};
 	}

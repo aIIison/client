@@ -12,7 +12,7 @@ namespace Rml {
 
 // ui_sandbox --jumps: finds what moves, resizes, appears or goes in a single frame, where everything should tween
 // (docs/style.md, Motion). it clicks each switch of the screen in turn (or plays the --timeline given) and prints
-// every element that jumped, with the click that did it.
+// every element that jumped, with the click that did it. at the end it prints what a motion left behind on an element.
 namespace p2sr::sandbox {
 	class JumpCheck {
 	public:
@@ -68,14 +68,18 @@ namespace p2sr::sandbox {
 		bool place_jumped( Rml::Element* element ) const;
 		void report( const place_t& before, const place_t& now, const char* what );
 		bool press_next( );
+		bool settled( );
+		void find_leftovers( Rml::Element& element );
 
 		// the last four frames, the newest last: a jump is seen once the frame after it is known.
 		std::array< places_t, 4 > m_places;
 
 		int         m_frames{ };
-		std::size_t m_next{ };      // the switch pressed next
-		bool        m_again{ };     // it is pressed a second time, back to where it was
-		std::string m_pressed;      // the last one pressed
+		std::size_t m_next{ };   // the switch pressed next
+		bool        m_again{ };  // it is pressed a second time, back to where it was
+		bool        m_pressed_all{ };
+		std::string m_pressed;  // the last one pressed
+		double      m_pressed_at{ };
 		std::size_t m_reported{ };  // jumps printed since
 		std::size_t m_jumps{ };
 	};
