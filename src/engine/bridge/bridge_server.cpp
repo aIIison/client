@@ -60,8 +60,8 @@ namespace p2sr {
 			    m_cm_timer.sample( challenge_mode( ), seconds_taken( ), tick, m_server_globals->interval_per_tick ) );
 	}
 
-	// after a held start the player and the timer are there already: read at once, as the first tick after a load counts
-	// late. alone the player is there before the timer starts, and a coop run starts before its robots drop.
+	// after a held start the player and the timer are there already: read at once, as the first tick after a load
+	// counts late. alone the player is there before the timer starts, and a coop run starts before its robots drop.
 	void EngineBridge::read_late_start( std::int32_t tick ) {
 		if( m_role == coop_role_t::none ) {
 			sample_players( tick );
