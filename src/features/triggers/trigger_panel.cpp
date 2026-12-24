@@ -478,17 +478,14 @@ namespace p2sr::triggers {
 			m_title[ 0 ] = '\0';
 
 		// where the set came from.
-		switch( m_editor.origin( ) ) {
-		case set_origin_t::user:
+		if( m_editor.previewing( ) )
+			copy_text( m_origin, "An import, shown until you import or cancel it" );
+		else if( m_editor.origin( ) == set_origin_t::user )
 			copy_text( m_origin, "Your own set" );
-			break;
-		case set_origin_t::base:
+		else if( m_editor.origin( ) == set_origin_t::base )
 			copy_text( m_origin, "The community set: saving makes it your own" );
-			break;
-		default:
+		else
 			copy_text( m_origin, "A new set: drop a zone or pick an input" );
-			break;
-		}
 
 		publish_selection( );
 
@@ -601,41 +598,40 @@ namespace p2sr::triggers {
 			return false;
 		}
 
-		// show it, and keep what Cancel in the panel puts back.
+		// show it.
 		quiet( );
-		m_before       = m_editor.set( );
-		m_before_dirty = m_editor.dirty( );
-		m_editor.replace( set, true );
+		m_editor.preview_import( set );
 		redraw( );
 		publish( );
 
-		// say what it holds.
+		// say what it holds, and what Import does with it.
 		std::size_t splits{ };
 		for( const rule_t& rule : set.m_rules )
 			splits += action_of( set, rule ) == action_t::split ? 1 : 0;
 
+		const bool  replaces = m_editor.origin( ) == set_origin_t::user;
+		const char* outcome  = replaces ? "Import replaces your own set for this map."
+		                                : "Import saves it as your own set for this map.";
+
 		name    = set.m_name;
 		summary = counted( set.m_rules.size( ), " rule", " rules" ) + " for " + map + ", " +
-		          counted( splits, " split", " splits" ) + ". Import saves it as your own set for this map.";
+		          counted( splits, " split", " splits" ) + ". " + outcome;
 
 		return true;
 	}
 
 	bool TriggerTools::share_keep( const std::string& name, std::string& error ) {
-		if( !allowed( ) || !m_editor.set_name( name.c_str( ) ) || !save( ) ) {
+		if( !allowed( ) || !m_editor.set_name( name.c_str( ) ) || !save_set( ) ) {
 			error = m_message;
 			return false;
 		}
 
-		m_before = { };
 		return true;
 	}
 
 	void TriggerTools::share_drop( ) {
-		if( m_editor.editing( ) )
-			m_editor.replace( m_before, m_before_dirty );
-
-		m_before = { };
+		quiet( );
+		m_editor.drop_import( );
 		redraw( );
 		publish( );
 	}
