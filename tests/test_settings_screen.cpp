@@ -364,6 +364,7 @@ namespace p2sr::tests {
 			          config.find( "feature_pause_menu" ) == invalid_setting &&
 			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 27;
 			const setting_info_t* rate_info = config.info( rate );
+
 			ok = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
 			     std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
 			     std::strcmp( config.info( ghost )->m_description, "Races the run you compare against." ) == 0;
@@ -392,6 +393,7 @@ namespace p2sr::tests {
 			// the two fixes the speedrun moderators want switchable.
 			for( const char* fix : { "feature_keep_steam_logon", "feature_frametime_uncap" } ) {
 				const setting_info_t* info = config.info( config.find( fix ) );
+
 				ok = ok && info && info->m_type == setting_type_t::toggle && info->m_default == 1.0 &&
 				     std::strcmp( info->m_section, "Fixes" ) == 0;
 			}
@@ -480,6 +482,7 @@ namespace p2sr::tests {
 			const auto         rate_at = static_cast< std::size_t >( feature_t::partner_view_fps );
 			model.reveal( all );
 			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
+
 			ok = ok && all != invalid_setting && all_row && !all_row->m_locked && !all_row->m_note[ 0 ] &&
 			     config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
 			     client.m_values[ rate_at ] == 0 && config.integer( rate ) == 0 &&
@@ -491,6 +494,7 @@ namespace p2sr::tests {
 			// a rate up to 1000 walks the frame rates and takes a typed value.
 			model.reveal( rate );
 			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
+
 			ok = ok && rate_row && model.step( rate, 1 ) && config.integer( rate ) == 144 &&
 			     model.set_value( rate, "130" ) && config.integer( rate ) == 130 && model.step( rate, -1 ) &&
 			     config.integer( rate ) == 120 && client.m_values[ rate_at ] == 120;
@@ -611,6 +615,7 @@ namespace p2sr::tests {
 			const setting_id_t    row  = config.find( "feature_frame_queue_depth" );
 			const setting_id_t    all  = config.find( settings::FeatureSettings::performance_setting );
 			const setting_info_t* info = config.info( row );
+
 			ok = ok && info && info->m_minimum == 1.0 && info->m_maximum == 2.0 && config.integer( row ) == 1 &&
 			     client.m_values[ at ] == 1;
 

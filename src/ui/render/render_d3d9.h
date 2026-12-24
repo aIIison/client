@@ -137,6 +137,7 @@ namespace p2sr {
 		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,
 		                                            Rml::TextureHandle texture ) override;
 		void                        ReleaseGeometry( Rml::CompiledGeometryHandle geometry ) override;
+
 		Rml::TextureHandle LoadTexture( Rml::Vector2i& texture_dimensions, const Rml::String& source ) override;
 		Rml::TextureHandle GenerateTexture( Rml::Span< const Rml::byte > source,
 		                                    Rml::Vector2i                source_dimensions ) override;

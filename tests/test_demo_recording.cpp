@@ -778,6 +778,7 @@ namespace p2sr::tests {
 			// the default list never blocks input, nor does "all" or a list
 			// that names it.
 			const std::vector< std::string > named = demos::parse_command_list( "+jump, -jump +forward" );
+
 			bool input = named.empty( ) && demos::input_command( "+forward" ) && demos::input_command( " -jump 32" ) &&
 			             !demos::input_command( "-" ) && !demos::input_command( "forward" );
 

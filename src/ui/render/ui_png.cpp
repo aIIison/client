@@ -57,6 +57,7 @@ namespace p2sr {
 				bits.code( 0xC0 + symbol - 280, 8 );
 		}
 
+		// clang-format off
 		constexpr std::uint16_t length_base[]{ 3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
 		                                       31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
 		constexpr std::uint8_t  length_extra[]{ 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
@@ -66,6 +67,7 @@ namespace p2sr {
 		                                         1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
 		constexpr std::uint8_t  distance_extra[]{ 0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
 		                                          6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
+		// clang-format on
 
 		// an earlier place's bytes again: length of them, from distance back.
 		void put_match( bit_writer_t& bits, std::uint32_t length, std::uint32_t distance ) {

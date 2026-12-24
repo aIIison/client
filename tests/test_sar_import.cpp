@@ -1383,8 +1383,7 @@ namespace p2sr::tests {
 		}
 
 		// lines switched off leave what Apply gets; the key that starts a custom action leaves with it.
-		bool lines_leave_apply( review_t& review, const plan_t& plan, std::int32_t f, std::int32_t ehm,
-		                        std::int32_t started ) {
+		bool lines_leave_apply( review_t& review, const plan_t& plan, std::int32_t f, std::int32_t ehm, std::int32_t started ) {
 			// F and the setting out: the footer counts follow.
 			review.screen.toggle_line( section_t::binds, f );
 			review.screen.toggle_line( section_t::settings, ehm );
@@ -1429,6 +1428,7 @@ namespace p2sr::tests {
 			const std::map< std::int32_t, std::string > binds_before  = bench->binds;
 			const std::map< std::string, float >        vars_before   = bench->variables;
 			const std::string                           config_before = settings_text( *bench );
+
 			const double ehm_before = bench->config.saved( bench->config.find( "feature_prevent_ehm" ) );
 			review_t     review;
 			ok = ok && review.start( bench.get( ), "handmade" );

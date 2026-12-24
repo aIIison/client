@@ -751,6 +751,7 @@ namespace p2sr::tests {
 		// what the runner did in (from, to], by its own demo's outcomes and its track.
 		std::string acts( const side_t& side, const replay_demo_t& runner, std::int32_t from, std::int32_t to ) {
 			std::vector< std::pair< std::int32_t, std::string > > found;
+
 			const auto in = [ & ]( std::int32_t tick ) { return tick > from && tick <= to; };
 
 			// its presses and shots.

@@ -125,6 +125,7 @@ namespace p2sr::tests {
 			// watched splits.
 			const std::string                         coop = fixture( "map_coop_47825.json" );
 			std::vector< leaderboard::board_entry_t > runs;
+
 			const bool parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
 			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards,
 			                        g_board_now );

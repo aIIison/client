@@ -332,6 +332,7 @@ namespace p2sr {
 		void forget_free_slots( std::size_t index ) noexcept;
 
 		std::array< std::array< listener_t, max_listeners >, event_count > m_listeners{ };
+
 		std::array< std::size_t, event_count > m_used{ };  // slots in use, removed ones included
 		std::array< bool, event_count >        m_available{ };
 	};

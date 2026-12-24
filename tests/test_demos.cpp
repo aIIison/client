@@ -208,6 +208,7 @@ namespace p2sr::tests {
 			add_packet( bytes, 2, 3, { 7.0f, 7.0f, 7.0f }, 0 );  // after the stop: never read
 
 			std::vector< demos::demo_position_t > positions;
+
 			const bool read = demos::read_positions( bytes.data( ), bytes.size( ), positions ) &&
 			                  positions.size( ) == 2 && positions[ 0 ].m_tick == 0 &&
 			                  positions[ 0 ].m_origin.m_y == 2.0f && positions[ 0 ].m_origin.m_z == 64.0f &&
@@ -596,6 +597,7 @@ namespace p2sr::tests {
 			add_command( demo, 6, 0, full_command( 5, 6, 0 ) );
 			add_frame( demo, 7, 7 );
 			std::vector< demos::demo_usercmd_t > commands;
+
 			const bool read = demos::read_usercmds( demo.data( ), demo.size( ), commands ) && commands.size( ) == 4 &&
 			                  commands[ 0 ].m_tick == 2 && commands[ 2 ].m_slot == 1 &&
 			                  commands[ 3 ].m_command.m_number == 5;

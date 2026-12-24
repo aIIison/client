@@ -399,6 +399,7 @@ namespace p2sr::cm {
 			               best );
 
 			std::array< split_t, max_store_splits > splits{ };
+
 			const std::size_t split_count = store.pb_splits( map, timer::cm_category, splits.data( ), splits.size( ) );
 			detail.m_reset_count          = hud::reset_rows( chamber.m_counts, splits.data( ), split_count,
 			                                                 detail.m_resets.data( ), detail.m_resets.size( ) );

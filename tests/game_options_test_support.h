@@ -40,6 +40,7 @@ namespace p2sr::tests {
 		std::map< std::string, float >        m_variables;
 		std::map< std::int32_t, std::string > m_binds;
 		std::string                           m_log;
+
 		bool                       m_waits{ };  // the console runs what it is sent only when run_waiting says
 		std::vector< std::string > m_waiting;
 		std::string                m_changed;  // "<variable> <value>;" per row the page set

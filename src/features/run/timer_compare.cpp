@@ -73,6 +73,7 @@ namespace p2sr::timer {
 
 		// the splits' segments.
 		std::array< split_t, max_store_splits > checkpoints{ };
+
 		const std::size_t folded = fold_checkpoints( run, count, checkpoints.data( ), checkpoints.size( ) );
 		m_gold_count = fold_golds( checkpoints.data( ), folded, m_golds.data( ), m_gold_count, m_golds.size( ),
 		                           route.data( ), route_count );
@@ -158,6 +159,7 @@ namespace p2sr::timer {
 
 		for( std::size_t index = 0; index < pb_count; ++index ) {
 			const split_t* at = find_split( m_route.data( ), set_count, pb[ index ].m_name );
+
 			m_route[ static_cast< std::size_t >( at - m_route.data( ) ) ].m_ticks = pb[ index ].m_ticks;
 		}
 	}

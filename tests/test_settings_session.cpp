@@ -184,6 +184,7 @@ namespace p2sr::tests {
 			bool               ok      = true;
 			const setting_id_t compare = config.find( "timer_compare" );
 			const setting_id_t ghost   = config.find( "feature_pb_ghost" );
+
 			ok = ok && session.kept( ghost ) && !session.session( ghost ) && session.kept( compare ) &&
 			     !session.session( compare );
 

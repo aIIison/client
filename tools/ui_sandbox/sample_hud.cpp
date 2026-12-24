@@ -21,7 +21,7 @@ namespace p2sr::sandbox {
 		constexpr split_t doors_record[]{ { "Ground Blue", 141 },      { "Ground Orange", 149 },
 		                                  { "Portal", 241 },           { "Portal Entry", 262 },
 		                                  { "End Trigger Blue", 293 }, { "End Trigger Orange", 312 },
-		                                  { "Flags Orange", 371 },     { "Flags Blue", 374 } };
+		                                  { "Flags Orange", 371 },     { "Flags Blue", 374 }, };
 
 		// the boards' WR here is the real one, 23.63 (1418 ticks).
 		bool board_run( void*, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
@@ -208,7 +208,7 @@ namespace p2sr::sandbox {
 		const split_t coop_splits[]{
 		    { "Ground Blue", 141 },   { "Ground Orange", 149 },      { "Portal", 241 },
 		    { "Button Orange", 290 }, { "End Trigger Orange", 312 }, { "End Trigger Blue", 330 },
-		    { "Flags Orange", 371 },  { "Flags Blue", 374 } };
+		    { "Flags Orange", 371 },  { "Flags Blue", 374 }, };
 		record_pb( "mp_coop_doors", "cm", 380, coop_splits, std::size( coop_splits ) );
 
 		// --hud coop-long: a Polarity PB of 16.33 with long split
@@ -437,7 +437,7 @@ namespace p2sr::sandbox {
 		// the live splits, then how far the run has got.
 		const split_t live[]{ { "Ground Blue", 138 },   { "Ground Orange", 152 },      { "Portal", 236 },
 		                      { "Button Orange", 296 }, { "End Trigger Orange", 309 }, { "End Trigger Blue", 333 },
-		                      { "Flags Orange", 368 },  { "Flags Blue", 377 } };
+		                      { "Flags Orange", 368 },  { "Flags Blue", 377 }, };
 
 		for( std::size_t index = 0; index < ( done ? 8u : 5u ); ++index )
 			m_timer.split( live[ index ].m_name, 1000 + live[ index ].m_ticks );

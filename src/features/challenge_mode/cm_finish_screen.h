@@ -401,9 +401,11 @@ namespace p2sr::cm {
 		std::int32_t                 m_pb{ no_time };
 		std::int32_t                 m_board_tab{ };
 		std::int32_t                 m_board_cursor{ };
+
 		std::array< finish_board_row_t, max_finish_board_rows > m_board_rows{ };
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
+
 		char         m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
 		bool         m_has_board{ };
 		std::int32_t m_run_rank{ };

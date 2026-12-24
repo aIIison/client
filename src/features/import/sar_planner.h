@@ -251,6 +251,7 @@ namespace p2sr::sar_import {
 
 		// every step of an outcome, then the game action it presses.
 		static std::vector< step_t > action_steps( const outcome_t& outcome );
+
 		part_t press_part( const std::string& name, const outcome_t& outcome, bool sar, const std::string& from ) const;
 		part_t toggle_part( const std::string& name, const outcome_t& on, const outcome_t& off, bool sar,
 		                    const std::string& from ) const;

@@ -192,10 +192,12 @@ namespace p2sr::tests {
 			// the text: written, read back the same; junk and empty places are dropped, 8 at most.
 			std::vector< row_places_t > rows = with_places( { }, "feature_hud", list );
 			rows = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
+
 			const std::string text = places_text( rows );
-			ok = ok && text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@"
-			                                   "sp_a1_intro3:4;console_height=coop+orange:60" );
+			ok = ok && text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" );
+
 			const std::vector< row_places_t > read = parse_places( text.c_str( ) );
+
 			ok = ok && read.size( ) == 2 && places_text( read ) == text && find_places( read, "console_height" ) &&
 			     !find_places( read, "feature_pb_ghost" );
 			ok = ok && parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) &&

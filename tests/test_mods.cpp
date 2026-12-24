@@ -1055,6 +1055,7 @@ namespace p2sr::tests {
 			const mods::mod_status_t*               shared  = find_party( all, "shared", true );
 			const mods::mod_status_t*               clash   = find_party( all, "shared", false );
 			const mods::mod_status_t*               own     = find_party( all, "own", false );
+
 			const bool loaded = all.size( ) == 4 && builtin && builtin->m_loaded && shared && shared->m_loaded && own &&
 			                    own->m_loaded;
 			const bool refused = clash && !clash->m_loaded && mods::mod_state( *clash ) == mods::mod_state_t::failed &&
@@ -1268,6 +1269,7 @@ namespace p2sr::tests {
 
 			// where its manifest puts it.
 			const std::vector< mods::content_element_t > first = loader.content_elements( );
+
 			const bool shown = told == 1 && first.size( ) == 1 && first[ 0 ].m_id == "hud_theme_big_timer" &&
 			                   first[ 0 ].m_anchor == hud::anchor_t::top_left && first[ 0 ].m_x == 0.42f &&
 			                   first[ 0 ].m_y == 0.03f;
@@ -1277,6 +1279,7 @@ namespace p2sr::tests {
 			registry.set_layout( 0, corner );
 			registry.set_layout( 0, corner );
 			const std::vector< mods::content_element_t > second = loader.content_elements( );
+
 			const bool moved = told == 2 && second.size( ) == 1 && second[ 0 ].m_anchor == corner.m_anchor &&
 			                   second[ 0 ].m_x == 0.75f && second[ 0 ].m_y == 0.5f;
 

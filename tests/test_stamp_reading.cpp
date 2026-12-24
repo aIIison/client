@@ -456,6 +456,7 @@ namespace p2sr::tests {
 			stamp::report_t report;
 			stamp::read( demo.data( ), demo.size( ), report, test_keys( ) );
 			const std::vector< stamp::missing_hash_t > missing = stamp::missing_hashes( report );
+
 			const bool read = stamp::valid( report ) && report.m_signed == stamp::signed_t::release &&
 			                  missing.size( ) == 2 && missing[ 0 ].m_entry.m_file == "bin/engine.dll" &&
 			                  missing[ 0 ].m_reason == "the file couldn't be read" &&

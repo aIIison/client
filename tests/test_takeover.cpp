@@ -168,8 +168,7 @@ namespace p2sr::tests {
 				return state;
 			}
 
-			static demo_state_t run_demo( void* context, const char*, const takeover::robots_t&,
-			                              recorded_partner::run_files_t& files ) {
+			static demo_state_t run_demo( void* context, const char*, const takeover::robots_t&, recorded_partner::run_files_t& files ) {
 				files.m_path  = of( context ).m_demo;
 				files.m_other = of( context ).m_other_demo;
 				files.m_ticks = run_ticks;

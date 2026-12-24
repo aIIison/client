@@ -626,6 +626,7 @@ namespace p2sr::tests {
 
 			for( std::size_t slot = 0; slot < board.m_count; ++slot ) {
 				const fullgame::board_row_t& row = board.m_rows[ slot ];
+
 				placed = placed && row.m_run >= 126 && row.m_run < 150 && row_window_slot( row.m_run, 24 ) == slot &&
 				         text_is( row.m_rank, ( "#" + std::to_string( row.m_run + 1 ) ).c_str( ) );
 			}

@@ -307,6 +307,7 @@ namespace p2sr::tests {
 			// both sets of options follow.
 			const crosshair_options_t options = crosshair_options( config );
 			const quickhud_options_t  hud     = quickhud_options( config );
+
 			ok = ok && options.m_style == crosshair_style_t::t_shape && options.m_colour == 0x8000FF00u &&
 			     options.m_centre_dot && hud.m_style == quickhud_style_t::squares && hud.m_blue == 0xFF40A0FFu &&
 			     hud.m_orange == 0xFFFFA020u && options.m_thickness == 0.5f && options.m_scaling == scaling_t::point &&
@@ -324,6 +325,7 @@ namespace p2sr::tests {
 			// the hidden choice reads just Hidden; the thickness starts at a step.
 			const setting_info_t* indicator = config.info( config.find( quickhud_style_setting ) );
 			const setting_info_t* thickness = config.info( config.find( thickness_setting ) );
+
 			ok = ok && indicator && std::strcmp( indicator->m_choices[ 3 ].m_id, hidden_choice ) == 0 &&
 			     std::strcmp( indicator->m_choices[ 3 ].m_label, "Hidden" ) == 0 && thickness &&
 			     thickness->m_minimum == 0.5;
@@ -372,6 +374,7 @@ namespace p2sr::tests {
 
 			// a fresh install gives these defaults.
 			crosshair_options_t options = crosshair_options( config );
+
 			ok = ok && options.m_style == crosshair_style_t::classic && options.m_size == 6 && options.m_gap == 3 &&
 			     options.m_thickness == 2 && options.m_outline == 1 && options.m_colour == 0xFFFFFFFFu &&
 			     !options.m_centre_dot;

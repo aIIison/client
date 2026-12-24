@@ -120,7 +120,7 @@ namespace p2sr::tests {
 			// pressed at 632 while its path still lands: on 634, where it took off.
 			const std::initializer_list< path_place_t > landing{ { -186.4f, -91.0f }, { -188.9f, -32.0f },
 			                                                     { -191.5f, 27.0f },  { -192.0f, 86.0f },
-			                                                     { -188.5f, 131.0f }, { -182.8f, 175.0f } };
+			                                                     { -188.5f, 131.0f }, { -182.8f, 175.0f }, };
 			const ticks_t late = jump_ticks_of( { 635, landing, { 632, 633, 635 }, true, 631, 635 } );
 			const ticks_t fell = jump_ticks_of( { 635, landing, { 632, 633, 635 }, false, 631, 635 } );
 

@@ -532,6 +532,7 @@ namespace p2sr::hud {
 		bool                                       m_options_shown{ };
 		bool                                       m_options_left{ };
 		std::int32_t                               m_options_serial{ };
+
 		std::int32_t m_focused_option{ -1 };  // in the selected element's values; -1 for none
 		bool         m_has_selection{ };
 		bool         m_bar_bottom{ };

@@ -237,6 +237,7 @@ namespace p2sr::tests {
 
 			// a missing folder leaves the list; a new one is last and off.
 			const std::vector< pack_order_t > merged = merge_order( order, { "a", "c", "d" } );
+
 			const bool kept = merged.size( ) == 3 && merged[ 0 ].m_name == "a" && merged[ 1 ].m_name == "d" &&
 			                  merged[ 1 ].m_enabled && merged[ 2 ].m_name == "c" && !merged[ 2 ].m_enabled;
 
@@ -349,6 +350,7 @@ namespace p2sr::tests {
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
+
 			ok = ok && second.m_mounts.size( ) == 2 && same_mount( second.m_mounts[ 0 ], built ) &&
 			     same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == 2;
 
@@ -372,6 +374,7 @@ namespace p2sr::tests {
 			job.m_generation           = third.m_generation;
 			job.m_order                = parse_order( "beta:1,alpha:1" );
 			const scan_result_t fourth = scan( job );
+
 			ok = ok && fourth.m_mounts.size( ) == 3 && fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
 			     fourth.m_mounts[ 0 ].m_source ==
 			         fs::u8path( folder.file( "modpacks/beta/pak01_dir.vpk" ) ).generic_u8string( ) &&
@@ -503,6 +506,7 @@ namespace p2sr::tests {
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
+
 			ok = ok && second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
 			     same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
 			     same_mount( second.m_mounts[ 2 ], first.m_mounts[ 2 ] ) && second.m_generation == first.m_generation;
@@ -552,6 +556,7 @@ namespace p2sr::tests {
 			const TempFolder                folder{ "modpacks_top_vpks" };
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
 			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
+
 			bool ok = write_in( folder, "modpacks/Hats.VPK", write_vpk_directory( one ) + "one" ) &&
 			          write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( two ) ) &&
 			          write_in( folder, "modpacks/pack_000.vpk", "twooo" ) &&

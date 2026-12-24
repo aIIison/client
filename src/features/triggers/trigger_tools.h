@@ -378,6 +378,7 @@ namespace p2sr::triggers {
 		std::vector< editor_input_row_t > m_input_rows;
 		std::size_t                       m_input_count{ };
 		std::int32_t                      m_input_total{ };  // how many are logged, on the Inputs button
+
 		bool m_inputs_open{ };  // the inputs' panel, for the session; its rows are filled only then
 
 		// the set, and what the last action said.

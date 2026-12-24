@@ -708,6 +708,7 @@ namespace p2sr::tests {
 				const outline_point_t& point  = outline[ index ];
 				const float            cx     = point.m_on_b ? 200.0f : 100.0f;
 				const float            radius = point.m_on_b ? 20.0f : 10.0f;
+
 				hugs = hugs && std::fabs( std::hypot( point.m_x - cx, point.m_y - 100.0f ) - radius ) < 0.01f &&
 				       ( point.m_x - cx ) * point.m_nx + ( point.m_y - 100.0f ) * point.m_ny > 0;
 				on_b += point.m_on_b ? 1 : 0;

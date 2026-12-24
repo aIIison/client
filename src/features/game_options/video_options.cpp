@@ -10,11 +10,13 @@
 namespace p2sr::game_options {
 	namespace {
 		// the resolutions offered when the display's can't be read; the current one always joins them.
+		// clang-format off
 		constexpr os::display_size_t fallback_resolutions[]{
 		    { 1280, 720 },  { 1280, 800 },  { 1366, 768 },  { 1440, 900 },  { 1600, 900 },
 		    { 1680, 1050 }, { 1920, 1080 }, { 1920, 1200 }, { 2560, 1080 }, { 2560, 1440 },
 		    { 2560, 1600 }, { 3440, 1440 }, { 3840, 2160 },
 		};
+		// clang-format on
 
 		// the usual aspect ratios, and how far a size may be from one (1366 x 768 is 16:9, 3440 x 1440 and
 		// 2560 x 1080 are 21:9).

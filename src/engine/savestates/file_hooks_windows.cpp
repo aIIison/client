@@ -17,14 +17,11 @@ namespace p2sr::savestates::guards::files {
 		                                           void* allocation, unsigned long file_attributes, unsigned long share,
 		                                           unsigned long disposition, unsigned long options, void* ea,
 		                                           unsigned long ea_length );
-		using open_fn_t   = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status,
-                                                 unsigned long share, unsigned long options );
-		using create_event_fn_t = long( P2SR_STDCALL* )( void** event, unsigned long access, void* attributes, int type,
-		                                                 unsigned char signaled );
-		using create_semaphore_fn_t = long( P2SR_STDCALL* )( void** semaphore, unsigned long access, void* attributes,
-		                                                     long count, long most );
-		using create_mutex_fn_t     = long( P2SR_STDCALL* )( void** mutex, unsigned long access, void* attributes,
-                                                         unsigned char owned );
+		using open_fn_t   = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status, unsigned long share, unsigned long options );
+
+		using create_event_fn_t     = long( P2SR_STDCALL* )( void** event, unsigned long access, void* attributes, int type, unsigned char signaled );
+		using create_semaphore_fn_t = long( P2SR_STDCALL* )( void** semaphore, unsigned long access, void* attributes, long count, long most );
+		using create_mutex_fn_t     = long( P2SR_STDCALL* )( void** mutex, unsigned long access, void* attributes, unsigned char owned );
 		using close_fn_t            = long( P2SR_STDCALL* )( void* handle );
 
 		// FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_ALL, GENERIC_WRITE.

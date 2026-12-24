@@ -626,8 +626,7 @@ namespace p2sr::coop {
 		if( !print )
 			return;
 
-		static constexpr const char* phases[]{ "idle",         "asking",  "asked",  "agreed",
-		                                       "handing over", "hosting", "joining" };
+		static constexpr const char* phases[]{ "idle", "asking", "asked", "agreed", "handing over", "hosting", "joining" };
 		const char*                  why = unavailable( );
 		char                         line[ 320 ];
 

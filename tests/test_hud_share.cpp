@@ -155,6 +155,7 @@ namespace p2sr::tests {
 			const std::vector< share::file_t > hud = share::list_files( root.path( ), share::kind_t::hud_layout, 6 );
 			const std::vector< share::file_t > triggers = share::list_files( root.path( ), share::kind_t::trigger_set,
 			                                                                 6 );
+
 			const bool listed = hud.size( ) == 2 && hud[ 0 ].m_name == "Run 2" && hud[ 1 ].m_name == "Run" &&
 			                    triggers.size( ) == 1 && triggers[ 0 ].m_name == "Doors" &&
 			                    share::list_files( root.path( ), share::kind_t::hud_layout, 1 ).size( ) == 1 &&

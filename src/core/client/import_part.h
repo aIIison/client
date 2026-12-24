@@ -64,6 +64,7 @@ namespace p2sr {
 		bool store_step( const custom_actions::step_t& step, const char* value );
 
 		std::vector< settings::exception_t > places( const char* setting ) const;
+
 		bool set_places( const char* setting, const std::vector< settings::exception_t >& exceptions );
 
 		Client* m_client{ };

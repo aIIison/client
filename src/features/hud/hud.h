@@ -591,6 +591,7 @@ namespace p2sr::hud {
 		std::array< readout_t, readout_count > m_readouts{ };
 		std::array< vector_t, readout_count >  m_readings{ };
 		bool                                   m_reading_known{ };
+
 		vector_t m_view_offset{ };  // the position's eye less its origin, read only while it shows the eye
 		bool     m_eye_known{ };
 

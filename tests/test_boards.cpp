@@ -129,6 +129,7 @@ namespace p2sr::tests {
 			// the recorded board is short: every place shows, whatever first asks.
 			std::array< boards::board_row_t, boards::max_window_rows > rows{ };
 			std::int32_t                                               first = 5;
+
 			const std::size_t top = boards::build_window( entries.data( ), entries.size( ), "76561198254956991", first,
 			                                              rows.data( ), rows.size( ) );
 			const bool        own = top == 8 && first == 0 && rows[ 3 ].m_you && !rows[ 0 ].m_you &&

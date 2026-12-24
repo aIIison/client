@@ -363,6 +363,7 @@ namespace p2sr::cm {
 		bool                                                              m_has_board{ };    // the Board tab shows
 		bool                                                              m_can_compare{ };  // its rows have Compare
 		std::int32_t                                                      m_tab{ };          // a panel_tab_t
+
 		setting_id_t                 m_tab_setting{ invalid_setting };                       // board_tab_setting
 		std::int32_t                 m_focus{ -1 };                                          // a panel_focus_t
 		std::int32_t                 m_board_button{ };  // a board_button_t, on a focused row

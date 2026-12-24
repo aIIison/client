@@ -490,6 +490,7 @@ namespace p2sr::tests {
 			Events           events;
 			cm_actions_log_t log;
 			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
+
 			const setting_id_t last = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
 			                                        "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 			config.set_text( last, "sp_a1_intro3" );
@@ -554,6 +555,7 @@ namespace p2sr::tests {
 			campaign.m_challenge_mode = false;
 			game_state_t demo         = single;
 			demo.m_demo_playback      = true;
+
 			const auto clears = []( const game_state_t& state, const char* map, run_mode_t mode = run_mode_t::run,
 			                        std::int32_t cheats = 0 ) {
 				return cm::clears_cheat_mark( mode, state, map, cheats );

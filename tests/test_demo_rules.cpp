@@ -245,6 +245,7 @@ namespace p2sr::tests {
 			                                                { { 900, 900, 0 }, { 964, 964, 64 } },
 			                                                { { 150, -64, 0 }, { 250, 64, 64 } } };
 			demos::map_io_t                         map;
+
 			const bool parsed = demos::parse_map_io( rules_map, sizeof( rules_map ) - 1, models, map ) &&
 			                    map.m_entities.size( ) == 14 && map.m_entities[ 1 ].m_box &&
 			                    map.m_entities[ 1 ].m_maxs.m_x == 64.0f && map.m_outputs.size( ) == 9 &&

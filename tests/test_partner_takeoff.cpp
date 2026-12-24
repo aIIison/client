@@ -152,6 +152,7 @@ namespace p2sr::tests {
 		bool test_step_onto_later( ) {
 			body_game_t none;
 			none.m_floor = none.m_pair = none.m_carrier = false;
+
 			const auto at = [ & ]( const body_run_t& run, std::int32_t tick, float away, std::int32_t behind,
 			                       bool trusts = true ) {
 				return step_behind( run, none, tick, away, behind, trusts );

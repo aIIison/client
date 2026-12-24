@@ -550,6 +550,7 @@ namespace p2sr {
 				continue;
 
 			const std::string map = field( pb.m_map );
+
 			const auto known = std::find_if( times.begin( ), times.end( ), [ & ]( const impl_t::board_time_t& time ) {
 				return time.m_category == category && time.m_map == map;
 			} );

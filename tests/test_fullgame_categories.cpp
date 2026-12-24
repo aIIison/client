@@ -349,14 +349,10 @@ namespace p2sr::tests {
 			const fullgame::start_choice_t& vault    = *fullgame::find_start_choice( "vault" );
 			const fullgame::start_choice_t& new_game = *fullgame::find_start_choice( "New_Game" );
 			const fullgame::start_plan_t saved = fullgame::start_plan( *fullgame::find_category( "sp", false ), vault );
-			const fullgame::start_plan_t fresh = fullgame::start_plan( *fullgame::find_category( "sp_ch1", false ),
-			                                                           new_game );
-			const fullgame::start_plan_t chapter = fullgame::start_plan( *fullgame::find_category( "sp_ch3", false ),
-			                                                             vault );
-			const fullgame::start_plan_t course  = fullgame::start_plan( *fullgame::find_category( "coop_c3", false ),
-			                                                             vault );
-			const fullgame::start_plan_t solo    = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ),
-			                                                             new_game );
+			const fullgame::start_plan_t fresh = fullgame::start_plan( *fullgame::find_category( "sp_ch1", false ), new_game );
+			const fullgame::start_plan_t chapter = fullgame::start_plan( *fullgame::find_category( "sp_ch3", false ), vault );
+			const fullgame::start_plan_t course  = fullgame::start_plan( *fullgame::find_category( "coop_c3", false ), vault );
+			const fullgame::start_plan_t solo    = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ), new_game );
 
 			// a save or a map to load, and the session to do it in.
 			const bool plans =

@@ -184,6 +184,7 @@ namespace p2sr::timer {
 			stats = { no_time, 0, 0, 0, 0, no_time, no_time, no_time };
 
 		std::array< split_t, max_store_splits > splits{ };
+
 		const std::size_t split_count = store.pb_splits( map, cm_category, splits.data( ), splits.size( ) );
 		char              pb[ 16 ];
 		format_time( stats.m_local_pb_ticks, pb, sizeof( pb ), interval_per_tick );

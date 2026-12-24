@@ -179,7 +179,7 @@ namespace p2sr::sandbox {
 		const char* base_maps[][ 2 ]{ { "sp_a1_intro1", "Container Ride" },   { "sp_a1_intro2", "Portal Carousel" },
 		                              { "sp_a1_intro3", "Portal Gun" },       { "sp_a1_intro4", "Smooth Jazz" },
 		                              { "sp_a2_laser_intro", "Laser Intro" }, { "mp_coop_doors", "Doors" },
-		                              { "mp_coop_race_2", "Buttons" } };
+		                              { "mp_coop_race_2", "Buttons" }, };
 
 		for( const auto& map : base_maps )
 			write_file( triggers::base_path( m_folder.c_str( ), map[ 0 ] ),

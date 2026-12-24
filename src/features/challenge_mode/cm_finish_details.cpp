@@ -33,6 +33,7 @@ namespace p2sr::cm {
 
 		// merge them, leaving room in front.
 		std::array< pb_record_t, max_pb_bars + 1 > merged{ };
+
 		std::size_t records = merge_history( local.data( ), local_count, from_board.data( ), board_count,
 		                                     merged.data( ) + 1, merged.size( ) - 1 );
 

@@ -241,6 +241,7 @@ namespace p2sr::tests {
 				element.m_apply        = []( void*, const char*, const hud::option_values_t& ) {};
 				registry.add( element );
 				const hud::option_values_t practice = registry.values( 0, layout_id_t::practice );
+
 				back = practice[ registry.options( 0 ).find( "count" ) ] == 8 && practice[ hud::option_opacity ] == 60;
 
 				registry.select( layout_id_t::practice, 0.0, false );

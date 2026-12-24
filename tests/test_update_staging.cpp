@@ -209,6 +209,7 @@ namespace p2sr::tests {
 			// without the test key only the release key counts; the
 			// development key's seed is public, so its signature never does.
 			const std::string development = sign_sums( sums, demos::signature::development_seed( ) );
+
 			ok = ok && !sums_signed( sums, good, nullptr ) && !sums_signed( sums, development, nullptr ) &&
 			     !sums_signed( sums, development, key.data( ) );
 

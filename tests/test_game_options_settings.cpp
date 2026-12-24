@@ -77,8 +77,7 @@ namespace p2sr::tests {
 
 			settings.set_query( "portal visibility optimization" );
 			const settings::search_result_t* renamed = settings.search( ).first_match( );
-			const bool old_name = renamed && renamed->m_item == static_cast< std::int32_t >( option_row(
-			                                                        screen, "r_portal_use_pvs_optimization" ) );
+			const bool old_name = renamed && renamed->m_item == static_cast< std::int32_t >( option_row( screen, "r_portal_use_pvs_optimization" ) );
 
 			screen.model( ).bind( settings::key_named( "SPACE" ), "+jump" );
 			screen.fill( );
@@ -525,6 +524,7 @@ namespace p2sr::tests {
 		// the file's rows loaded, and they sit on Video among the game's own.
 		bool client_rows_on_video( client_page_t& page ) {
 			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+
 			const settings::SettingsModel& model = settings.model( );
 
 			const settings::row_t* sway_row   = row_for( model, sway );
@@ -549,6 +549,7 @@ namespace p2sr::tests {
 		// the keyboard goes from the game's rows on to them and changes them.
 		bool keys_change_client_rows( client_page_t& page ) {
 			auto& [ ui, config, rows, settings, screen, game, amount, sway, shadow, bound_row, kind ] = page;
+
 			const settings::SettingsModel& model = settings.model( );
 
 			settings.press_row( option_row( screen, "cl_viewmodelfov" ), 0 );

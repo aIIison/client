@@ -668,6 +668,7 @@ namespace p2sr::tests {
 
 			// and the funnel off.
 			values[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = 0;
+
 			const run_mode::badge_t badge = run_mode::make_badge( run_mode_t::run, values, available, false, false,
 			                                                      run_mode::game_setup_t{ } );
 			const bool              legal = badge.m_level == run_mode::badge_level_t::legal;

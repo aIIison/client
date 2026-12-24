@@ -620,6 +620,7 @@ namespace p2sr {
 		static void Touch( sdk::CChallengeModeEndNode* node, sdk::CBaseEntity* other );
 
 		static inline Hook< void( sdk::IServerGameDLL*, bool simulating ) > m_GameFrame;
+
 		static inline Hook< bool( sdk::IServerGameDLL*, const char* map, const char* entities, const char* old_level,
 		                          const char* landmark, bool load_game, bool background ) >
 		    m_LevelInit;
@@ -629,6 +630,7 @@ namespace p2sr {
 		static inline Hook< void( sdk::CBasePlayer*, sdk::CUserCmd* commands, int count, int total, int dropped,
 		                          bool paused ) >
 		                                                                                   m_ProcessUsercmds;
+
 		static inline Hook< void( sdk::CProp_Portal* ) >                                   m_PlaceAfterShot;
 		static inline Hook< void( sdk::CPortalMPGameRules* ) >                             m_StartRun;
 		static inline Hook< void( sdk::CChallengeModeEndNode*, sdk::CBaseEntity* other ) > m_Touch;
@@ -866,6 +868,7 @@ namespace p2sr {
 		MenuStart    m_challenge_start;          // a chamber that starts once the game is at its menu
 		sdk::ConVar* m_forward_speed{ };
 		sdk::ConVar* m_side_speed{ };
+
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
@@ -911,6 +914,7 @@ namespace p2sr {
 		std::chrono::steady_clock::time_point m_last_frame{ };
 		float                                 m_frame_time{ };     // the last frame's length, in seconds
 		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
+
 		bool             m_server_seen{ };  // GameFrame ran since the client connected: the role is host
 		coop_role_t      m_role{ coop_role_t::none };
 		player_state_t   m_server_players[ 2 ]{ };
@@ -934,6 +938,7 @@ namespace p2sr {
 		// allocates only when an area has more texels than any before.
 		mutable sdk::CUtlVector< std::uint8_t > m_paint_colors{ };
 		player_flags_t                          m_flags_touched{ };
+
 		std::uint32_t    m_buttons_seen[ 2 ]{ };     // every command's buttons since the last snapshot, per player
 		command_source_t m_command_sources[ 2 ]{ };  // set_command_source's, per player
 		char             m_demo_name[ 260 ]{ };

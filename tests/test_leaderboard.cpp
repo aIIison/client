@@ -255,6 +255,7 @@ namespace p2sr::tests {
 			// the coop answer.
 			const std::string                    coop_body = fixture( "changelog_coop_52740.json" );
 			std::vector< leaderboard::change_t > coop;
+
 			const bool coop_read = leaderboard::parse_changelog( coop_body.data( ), coop_body.size( ), coop ) &&
 			                       coop.size( ) == 3 && coop[ 0 ].m_score == 3753 && coop[ 0 ].m_id == 131881;
 
@@ -263,6 +264,7 @@ namespace p2sr::tests {
 			    R"([{"id":1,"map_id":"47756","score":900,"timestamp":"2026-01-01T00:00:00","banned":false,"verified":false},)"
 			    R"({"id":2,"map_id":"47756","score":950,"timestamp":"2026-01-01T00:00:00","banned":false,"verified":null}])" };
 			std::vector< leaderboard::change_t > pending;
+
 			const bool skipped = leaderboard::parse_changelog( unverified, sizeof( unverified ) - 1, pending ) &&
 			                     pending.size( ) == 1 && pending[ 0 ].m_id == 2;
 
@@ -297,12 +299,14 @@ namespace p2sr::tests {
 			const char grouped[]{
 			    R"([{"name":"A - One","ticks":30,"splits":[{"name":"A - One","ticks":10},{"name":"A - Two","ticks":20}]},{"name":"A - Flags","ticks":5,"splits":[]}])" };
 			std::vector< leaderboard::segment_t > split_up;
+
 			const bool inner = leaderboard::parse_segments( grouped, sizeof( grouped ) - 1, split_up ) &&
 			                   split_up.size( ) == 3 && std::strcmp( split_up[ 1 ].m_name, "A - Two" ) == 0 &&
 			                   split_up[ 1 ].m_ticks == 20 && split_up[ 2 ].m_ticks == 5;
 
 			// no segments, and answers that are none.
 			std::vector< leaderboard::segment_t > none{ { "x", 1 } };
+
 			const bool empty = leaderboard::parse_segments( "null", 4, none ) && none.empty( );
 			const char broken[]{ R"([{"name":"A - One","ticks":30},{"name":"A - Two"}])" };
 			const bool refused = !leaderboard::parse_segments( broken, sizeof( broken ) - 1, none ) && none.empty( ) &&
@@ -758,6 +762,7 @@ namespace p2sr::tests {
 
 			const os::http_response_t                 response = os::http_get( request );
 			std::vector< leaderboard::board_entry_t > entries;
+
 			const bool parsed = leaderboard::parse_sp_board( body.data( ), body.size( ), entries );
 			std::printf( "live: board %s %d, %zu bytes, %zu entries\n", os::http_status_name( response.m_status ),
 			             response.m_code, body.size( ), entries.size( ) );

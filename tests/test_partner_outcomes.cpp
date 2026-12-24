@@ -333,7 +333,7 @@ namespace p2sr::tests {
 			    { "Lasers", "67591", "67590" },           { "Laser Crusher", "156179", "156180" },
 			    { "Flings", "131850", "131849" },         { "Infinifling", "160257", "160256" },
 			    { "Vertical Flings", "95164", "95163" },  { "Fling Crushers", "124194", "124195" },
-			    { "Bridge Testing", "129453", "129454" }, { "Wall Repulsion", "85067", "85066" } };
+			    { "Bridge Testing", "129453", "129454" }, { "Wall Repulsion", "85067", "85066" }, };
 			bool all = true;
 
 			for( const pair_t& pair : pairs ) {

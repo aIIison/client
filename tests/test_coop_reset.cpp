@@ -193,6 +193,7 @@ namespace p2sr::tests {
 			                                                  { "MP.complete.mp_coop_doors", 1, 9, 17 },
 			                                                  { "MP.taunt", 1, 9, 9 },
 			                                                  {} };
+
 			const bool none = MatchLobby::maps_complete( fields, local ) == 0 && player.m_slot == 5 &&
 			                  player.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 1 ) );
 			block[ 1 ]       = 0x02;

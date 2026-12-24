@@ -309,6 +309,7 @@ namespace p2sr::tests {
 
 			// the three signals of the recording player.
 			std::vector< demos::demo_signal_t > signals;
+
 			const bool read = demos::read_signals( demo.data( ), demo.size( ), signals ) && signals.size( ) == 3;
 			const bool ping = read && signals[ 0 ].m_kind == demos::signal_kind_t::ping &&
 			                  signals[ 0 ].m_tick == 1110 && std::strcmp( signals[ 0 ].m_name, "countdown" ) == 0 &&
@@ -670,6 +671,7 @@ namespace p2sr::tests {
 
 			std::vector< demos::carried_t >      carried;
 			std::vector< demos::object_place_t > objects;
+
 			const bool read = demos::read_carried( demo.data( ), demo.size( ), carried, nullptr, &objects ) &&
 			                  carried.size( ) == 2;
 

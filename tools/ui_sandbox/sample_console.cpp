@@ -43,12 +43,14 @@ namespace p2sr::sandbox {
 		};
 
 		// what the commands with words of their own complete to.
+		// clang-format off
 		constexpr const char* argument_lines[]{
 		    "p2sr_snap next",   "p2sr_snap prev",   "p2sr_snap reset",  "p2sr_snap record",
 		    "p2sr_snap edit",   "p2sr_save 1",      "p2sr_save 2",      "p2sr_save 3",
 		    "p2sr_load 1",      "p2sr_load 2",      "p2sr_load 3",      "p2sr_mode run",
 		    "map sp_a1_intro1", "map sp_a1_intro2", "map sp_a1_intro3", "p2sr_mode practice",
 		};
+		// clang-format on
 
 		bool list_arguments( void*, const char* line, console_argument_visit_fn_t visit, void* visit_context ) {
 			for( const char* argument_line : argument_lines ) {

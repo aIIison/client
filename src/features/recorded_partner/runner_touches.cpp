@@ -510,6 +510,7 @@ namespace p2sr::recorded_partner {
 		// is bigger than a bridge not square to the world, on any axis.
 		bool hit( const demos::robot_track_t& runner, std::size_t index, const box_t& thing ) noexcept {
 			const std::vector< demos::track_moment_t >& moments = runner.m_moments;
+
 			const box_t  own = box_at( moments[ index ].m_position, moments[ index ].m_ducked );
 			const side_t sides[ 3 ]{ side_on( &vector_t::m_x, own, thing ), side_on( &vector_t::m_y, own, thing ),
 			                         side_on( &vector_t::m_z, own, thing ) };

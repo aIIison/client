@@ -249,6 +249,7 @@ namespace p2sr::tests {
 			                                                   { "Doors - End Trigger Blue", 12 },
 			                                                   { "Doors - Flags 1", 50 },
 			                                                   { "Doors - Flags 2", 4 } };
+
 			const std::size_t count = boards::match_segments( set, older.data( ), older.size( ), splits, 16 );
 			const auto        at    = [ & ]( const char* name ) { return split_ticks( splits, count, name ); };
 			const bool        alias = count == 5 && at( "Ground Orange" ) == 130 && at( "Ground Blue" ) == 136 &&
@@ -509,7 +510,7 @@ namespace p2sr::tests {
 			const std::vector< leaderboard::segment_t > other{
 			    { "Ricochet - Door Trigger", 370 },    { "Ricochet - Portal Enter", 100 },
 			    { "Ricochet - Door Trigger", 1 },      { "Ricochet - Catapult Trigger", 280 },
-			    { "Old Ricochet - Ending Area", 160 }, { "Flags", 70 } };
+			    { "Old Ricochet - Ending Area", 160 }, { "Flags", 70 }, };
 			std::size_t count  = boards::match_segments( set, other.data( ), other.size( ), splits, 8 );
 			const bool  routed = count == 3 && text_is( splits[ 0 ].m_name, "Door Trigger" ) &&
 			                    splits[ 0 ].m_ticks == 370 && text_is( splits[ 1 ].m_name, "Catapult Trigger" ) &&
@@ -553,6 +554,7 @@ namespace p2sr::tests {
 			const std::vector< leaderboard::segment_t > board{ { "Propulsion Intro - Long Shot", 358 },
 			                                                   { "Propulsion Intro - Ending Portal Entry", 198 },
 			                                                   { "Propulsion Intro - Flags", 117 } };
+
 			const bool own_zones = triggers::replayable( zones ) && !triggers::replayable( set ) &&
 			                       boards::match_segments( zones, board.data( ), board.size( ), splits, 8 ) == 0;
 
@@ -609,7 +611,7 @@ namespace p2sr::tests {
 			    { "Bridge Intro - Door Trigger", 404 }, { "Bridge Intro - asd", 268 },
 			    { "Bridge Intro - Near Button", 44 },   { "Bridge Intro - Button Press", 50 },
 			    { "Bridge Intro - End Wall", 252 },     { "Bridge Intro - Dialogue", 10 },
-			    { "Bridge Intro - Flags", 83 } };
+			    { "Bridge Intro - Flags", 83 }, };
 			std::vector< board_gold_t > golds;
 			boards::import_golds( split_set( "Bridge Intro",
 			                                 { "Door Trigger", "Button Press", "Cube Portal Passthrough", "End Wall" },

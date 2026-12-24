@@ -108,6 +108,7 @@ namespace p2sr::tests {
 			const badge_t    practice = make_badge( run_mode_t::practice, values, available, true, false, clean );
 			feature_values_t dxvk_only{ };
 			dxvk_only[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+
 			const badge_t dxvk = make_badge( run_mode_t::run, dxvk_only, available, false, false, clean );
 
 			// legal, with mods and in practice.

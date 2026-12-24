@@ -674,6 +674,7 @@ namespace p2sr::tests {
 			// a door's sequence values while open, a fizzler's disabled 1, and
 			// every gate's entity.
 			std::vector< demos::gate_change_t > changes;
+
 			const auto change = [ & ]( std::int32_t tick, std::int32_t entity, gate_kind_t kind,
 			                           demos::gate_prop_t prop, std::int64_t value, const char* name ) {
 				changes.push_back( gate_change( tick, entity, kind, prop, value, name ) );

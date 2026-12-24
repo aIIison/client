@@ -25,9 +25,7 @@ namespace p2sr {
 		    "ui/menu_focus.wav",                 // hover
 		};
 
-		constexpr const char* sound_names[ ui_sound_count ]{
-		    "error", "success", "back", "toggle_on", "toggle_off", "click", "step", "open", "close", "hover",
-		};
+		constexpr const char* sound_names[ ui_sound_count ]{ "error", "success", "back", "toggle_on", "toggle_off", "click", "step", "open", "close", "hover" };
 
 		// the click actions that leave or cancel.
 		constexpr const char* back_actions[]{ "back", "close", "cancel", "cancel_reset", "cancel_download", "leave" };

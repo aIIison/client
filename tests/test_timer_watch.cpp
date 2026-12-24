@@ -403,7 +403,7 @@ namespace p2sr::tests {
 		bool test_player_comparison( ) {
 			// every player's hits and the checkpoints of the PB, a board run and the golds.
 			const split_t pb_hits[]{ { "Ground Blue", 141 },   { "Ground Orange", 149 }, { "Portal", 241 },
-			                         { "Button Orange", 290 }, { "Flags Orange", 371 },  { "Flags Blue", 374 } };
+			                         { "Button Orange", 290 }, { "Flags Orange", 371 },  { "Flags Blue", 374 }, };
 			const split_t pb[]{ { "Ground", 149 }, { "Portal", 241 }, { "Button Orange", 290 }, { "Flags", 374 } };
 
 			// the board run lacks Blue's flags split, as one read with an older category.
@@ -416,7 +416,7 @@ namespace p2sr::tests {
 			    { "Ground", 136 }, { "Portal", 230 }, { "Button Orange", 280 }, { "Flags Orange", 360 } };
 			const split_t              golds[]{ { "Ground", 140 },    { "Portal", 90 },       { "Button Orange", 45 },
 			                                    { "Flags", 80 },      { "Ground Blue", 132 }, { "Ground Orange", 128 },
-			                                    { "Flags Blue", 75 }, { "Flags Orange", 70 } };
+			                                    { "Flags Blue", 75 }, { "Flags Orange", 70 }, };
 			timer::comparison_source_t source{ pb, 4, 380, golds, 8, 365, board, 4, pb, 4, no_time };
 			source.m_pb_hits             = pb_hits;
 			source.m_pb_hit_count        = 6;

@@ -132,6 +132,7 @@ namespace p2sr::tests {
 			const bool practice = g_stamp_mode == run_mode_t::practice;
 			state.m_mode        = g_stamp_mode;
 			state.m_run_status  = practice ? run_status_t::practice_only : run_status_t::allowed;
+
 			state.m_badge = { practice ? run_mode::badge_level_t::practice : run_mode::badge_level_t::legal, "Run",
 			                  practice ? 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice ) : 0u };
 

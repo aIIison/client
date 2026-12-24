@@ -96,6 +96,7 @@ namespace p2sr::run_mode {
 	// the Action commands (R-script), of which the rules allow at most one per key press and one per release: the
 	// command list's Action rows at 3cb8816, and +jump, +moveup, +speed and +walk, which only the rules' definition
 	// covers ("all player movement commands").
+	// clang-format off
 	inline constexpr const char* action_commands[]{
 	    "+forward",  "-forward",  "+back",       "-back",      "+moveleft",   "-moveleft", "+moveright", "-moveright",
 	    "+left",     "-left",     "+right",      "-right",     "+duck",       "-duck",     "+jump",      "-jump",
@@ -106,6 +107,7 @@ namespace p2sr::run_mode {
 	    // not here: +remote_view (Non-functional), +zoom and +mouse_menu (Functional), and stopvideos, an Action
 	    // only in a cutscene video, which a key's bind can't tell.
 	};
+	// clang-format on
 
 	// whether a command (its name, then its arguments) is an Action command;
 	// names match without case, as the console's do.

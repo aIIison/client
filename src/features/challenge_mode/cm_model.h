@@ -133,6 +133,7 @@ namespace p2sr::cm {
 		bool         m_has_gap;
 		bool         m_gap_behind;
 		char         m_median[ 64 ];  // "Median 10.58 · highlighted bar is your PB"; empty without history
+
 		std::array< bar_t, attempts::max_graph_bars > m_bars;
 		std::size_t                                   m_bar_count;
 		char m_session[ 64 ];  // "This session 7/12 · 58% · best 9.80"; empty for a chamber never finished

@@ -40,6 +40,7 @@ namespace p2sr::boards {
 	struct board_panel_t {
 		std::array< board_row_t, max_window_rows > m_rows;   // the board's places from m_first on
 		std::size_t                                m_count;  // of m_rows
+
 		std::int32_t m_first;       // the caller asks for a window from here; kept, clamped to the board
 		std::int32_t m_total;       // the places on the board
 		std::int32_t m_own;         // the player's place (into the entries); -1 for none

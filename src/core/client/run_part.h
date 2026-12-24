@@ -141,6 +141,7 @@ namespace p2sr {
 		ghost::demo_state_t          takeover_demo( const char* map, const takeover::robots_t& robots,
 		                                            recorded_partner::run_files_t& files );
 		ghost::demo_state_t          record_demo( const char* map, recorded_partner::run_files_t& files );
+
 		ghost::demo_state_t both_demos( const char* map, std::int32_t slot, recorded_partner::run_files_t& files );
 		std::uint32_t       takeover_revision( ) const;
 		void                start_run_at( std::int32_t tick );
