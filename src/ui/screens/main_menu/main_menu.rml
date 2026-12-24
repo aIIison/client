@@ -257,7 +257,7 @@
 			</div>
 			<div class="menu-item large" data-class-selected="focus == 1" data-event-mouseover="focus(1)" data-event-click="select(1)">
 				<div class="menu-icon"><img src="../../theme/icons/flag.tga"/></div>
-				<div class="menu-text"><div class="menu-title">Fullgame</div></div>
+				<div class="menu-text"><div class="menu-title">Full game</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
 			<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
@@ -351,7 +351,7 @@
 		<span class="eyebrow">Welcome</span>
 		<span class="title-s text">{{ offer_sar ? 'Coming from SAR?' : 'Coming from LiveSplit?' }}</span>
 		<span class="body-s text-2">{{ offer_text }}</span>
-		<span class="caption text-4">You see every change first, and each can be undone. Both stay in Settings&nbsp;&gt;&nbsp;General&nbsp;&gt;&nbsp;Import.</span>
+		<span class="caption text-4">You see every change first, and each can be undone. You can also import later, in Settings&nbsp;&gt;&nbsp;Import.</span>
 		<div class="import-offer-actions">
 			<div class="button small primary swap" data-class-hidden="!offer_sar" data-event-click="offer('sar')">Import SAR setup</div>
 			<div class="button small swap" data-class-primary="!offer_sar" data-class-hidden="!offer_livesplit" data-event-click="offer('livesplit')">Import LiveSplit splits</div>

@@ -309,7 +309,7 @@ namespace p2sr::livesplit_import {
 		set_imported( 0 );
 
 		if( m_sources.m_ui )
-			m_sources.m_ui->toast( "The LiveSplit import was taken out. Your own runs stay." );
+			m_sources.m_ui->toast( "Every LiveSplit import was taken out. Your own runs stay." );
 	}
 
 	void LivesplitImport::on_frame( void* context, const frame_event_t& ) {

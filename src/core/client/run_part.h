@@ -187,7 +187,7 @@ namespace p2sr {
 		run_mode::RunMode m_run_mode;
 
 		fullgame::Timer m_fullgame;      // the autosplitter and load_removal rows
-		std::string     m_saves_folder;  // the game's save folder, which the Fullgame screen reads
+		std::string     m_saves_folder;  // the game's save folder, which the Full game screen reads
 
 		char m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool m_start_challenge{ };             // and whether it is in challenge mode

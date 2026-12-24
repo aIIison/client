@@ -63,7 +63,6 @@ namespace p2sr::game_options {
 
 		copy_text( m_key_name, short_key_name( chosen_code( ) ) );
 		copy_text( m_title, title );
-		copy_text( m_help, help_text( ) );
 
 		m_lines.clear( );
 		publish_jobs( );
@@ -84,8 +83,12 @@ namespace p2sr::game_options {
 			enter_panel( );
 	}
 
-	// what to do next, and what a place's tab changes.
+	// what the picked action does, or else what to do next and what a place's tab changes.
 	std::string KeyMapScreen::help_text( ) const {
+		const char* const action = action_text( );
+		if( action[ 0 ] )
+			return action;
+
 		if( chosen_code( ) == settings::key_none )
 			return "Click a key or press it, then click what it should do. Or click an action first, then press its "
 			       "key.";

@@ -22,8 +22,8 @@ namespace p2sr::cm {
 
 		constexpr toggle_info_t toggles[]{
 		    { feature_t::pb_ghost, "Ghost" },
-		    { feature_t::auto_restart, "Auto-restart" },
-		    { feature_t::auto_demos, "Record demo" },
+		    { feature_t::auto_restart, "Restart when behind your PB" },
+		    { feature_t::auto_demos, "Record every attempt" },
 		};
 		static_assert( sizeof( toggles ) / sizeof( toggles[ 0 ] ) == static_cast< std::size_t >( toggle_t::count ),
 		               "one row per toggle" );

@@ -571,7 +571,7 @@
 			<div class="bar-part">
 				<div class="segmented compact">
 					<div class="segment" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
-					<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Fullgame<span class="in-use" data-class-on="active_layout == 1"/></div>
+					<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Full game<span class="in-use" data-class-on="active_layout == 1"/></div>
 					<div class="segment" data-class-selected="layout == 2" data-class-affected="all_layouts &amp;&amp; layout != 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
 				</div>
 				<div class="button small compact" data-class-all-on="all_layouts" data-event-click="toggle_all_layouts()">Edit all layouts</div>

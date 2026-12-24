@@ -285,6 +285,55 @@ namespace p2sr::tests {
 			return searching && opened && typed && waited && paged && cleared && left && fresh;
 		}
 
+		// where the first match of a query is, by its description.
+		std::string found_at( settings::SettingsScreen& screen, const char* query ) {
+			screen.set_query( query );
+
+			for( std::size_t index = 0; index < screen.search( ).rows( ); ++index ) {
+				const settings::search_result_t& result = screen.search( ).results( )[ index ];
+				if( result.m_kind == static_cast< std::int32_t >( settings::result_kind_t::match ) )
+					return result.m_description;
+			}
+
+			return "";
+		}
+
+		// a row only Session settings has: the search finds it and says where, and when it shows there.
+		bool test_settings_search_session( ) {
+			Ui     ui;
+			Config config;
+
+			for( const char* name : { "savestate_slot", "bookmark_slot", "guest_bookmarks", "guest_savestates",
+			                          "feature_load_delay", "feature_prevent_ehm", "ehm_slot", "ehm_serial",
+			                          "trigger_view_every_trigger" } )
+				config.add( { name, "client", "Practice", name, "What it does.", setting_type_t::integer, 1.0, 0.0, 9.0,
+				              nullptr } );
+
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			// each of its rows.
+			const std::string practice = "In Session settings, from the pause menu in Practice mode";
+			const std::string hosting  = "In Session settings, from the pause menu while you host Practice mode in coop";
+			const bool        slots    = found_at( screen, "savestate_slot" ) == practice &&
+			                   found_at( screen, "bookmark_slot" ) == practice;
+			const bool guests = found_at( screen, "guest_bookmarks" ) == hosting &&
+			                    found_at( screen, "guest_savestates" ) == hosting;
+			const bool delay =
+			    found_at( screen, "feature_load_delay" ) == "In Session settings, from the pause menu in coop";
+
+			// EHM: the prevention shows in every mode, the slot and its serial in Practice only.
+			const bool ehm = found_at( screen, "feature_prevent_ehm" ) == "In Session settings, from the pause menu" &&
+			                 found_at( screen, "ehm_slot" ) == practice && found_at( screen, "ehm_serial" ) == practice;
+
+			// every map trigger: its row shows while Show triggers is on, and the search says so.
+			const bool triggers =
+			    found_at( screen, "trigger_view_every_trigger" ) == practice + ", while Show triggers is on";
+
+			return slots && guests && delay && ehm && triggers;
+		}
+
 		// a choice row shows its label; step wraps around, set takes an id,
 		// and only offered ids are taken. the dropdown's list is the offered
 		// entries, and picking one does what stepping to it does.
@@ -540,6 +589,7 @@ namespace p2sr::tests {
 		    { "settings search keeps its rows", test_settings_search_rows },
 		    { "settings closed changes", test_settings_closed_changes },
 		    { "settings search screen", test_settings_search_screen },
+		    { "settings search session rows", test_settings_search_session },
 		    { "settings choice", test_settings_choice },
 		    { "dropdown", test_dropdown },
 		    { "settings dropdown", test_settings_dropdown },

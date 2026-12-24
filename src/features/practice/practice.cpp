@@ -246,7 +246,7 @@ namespace p2sr::practice {
 		case coop_teleport_answer_t::done:
 			break;
 		case coop_teleport_answer_t::refused:
-			why = "your host refuses guest bookmarks (its Guest bookmarks setting, under Practice)";
+			why = "your host refuses guest bookmarks (Guest bookmarks in its Session settings)";
 			break;
 		case coop_teleport_answer_t::run_mode:
 			why = "your host isn't in Practice mode";

@@ -487,6 +487,8 @@ namespace p2sr::game_options {
 			found.m_name    = name_of( found.m_command );
 			found.m_keys    = keys_doing( found.m_command, place );
 
+			found.m_description = row.m_description;
+
 			const bool wanted = filter == map_filter_t::all ||
 			                    ( filter == map_filter_t::no_key && found.m_keys.empty( ) ) ||
 			                    ( filter == map_filter_t::used_twice && found.m_keys.size( ) > 1 );

@@ -326,10 +326,15 @@ namespace p2sr::tests {
 			screen.key( ui_key::right );
 			const bool worked = !config.toggle( shown ) && settings.page_model( ).focused( ) == size &&
 			                    config.decimal( size ) > 1.0f && ui.showing( mods::ModsScreen::screen_id );
+
+			// Restore defaults, then Esc: the bar with Undo shows over the list too, so Ctrl+Z works there.
+			const bool restored = settings.restore_page_rows( ) && config.toggle( shown );
 			screen.key( ui_key::escape );
 			const bool left = screen.viewing( ) == -1 && ui.showing( mods::ModsScreen::screen_id );
+			screen.key( ui_key::z, false, true );
+			const bool undone = !config.toggle( shown ) && config.decimal( size ) > 1.0f;
 
-			return keyed && worked && left;
+			return keyed && worked && restored && left && undone;
 		}
 
 		bool search_opens_mod_settings( mods_page_t& page, const jumps_settings_t& ids ) {

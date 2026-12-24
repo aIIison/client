@@ -24,6 +24,25 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · No row switches a timer off
+**Decision:** the rows *Challenge mode > Timer* and *Full game > Autosplitter* go. While one was off, nothing was saved,
+and a challenge mode time didn't go to the boards. Whoever doesn't want to see a timer hides it in the HUD editor.
+**Means:** issue 1848, from question 4 of issue 1847; it closes issue 1849. `settings::always_on` names the two features:
+no row, command, custom action or older settings file switches them off, and `p2sr_feature cm_timer 0` says why. A player
+who had one off has it on again.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The SAR import brings over viewsnap_enable_on_load
+**Decision:** a setup that sets srconfigs' `viewsnap_enable_on_load` itself sets *Arm when the map loads*, which is a
+row again since #1396.
+**Means:** issue 1848. It replaces the import part of "Viewsnaps work like srconfigs" (2026-12-18, #1314), which skipped
+the value with a reason.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Restart when behind your PB
+**Decision:** the row is called "Restart when behind your PB", in Session settings and on the chamber's page. Its margin,
+in Session settings, is called "Seconds behind your PB".
+**Means:** issue 1848, from question 7 of issue 1847. The settings keep their names, and the search still finds the old
+labels.
+
 ### 2026-12-24 · maintainer · Compiler words with MSVC's names, and one way to use inline
 **Decision:** the compiler words in the code have MSVC's names. What MSVC has itself (`__thiscall`, `__stdcall`,
 `__fastcall`, `_ReturnAddress`) is written as it is, and only the Linux build defines it. What it doesn't have (`__edx`,

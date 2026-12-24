@@ -53,7 +53,7 @@ namespace p2sr::settings {
 
 		static constexpr std::size_t max_pages{ 12 };
 
-		// Settings > General > Interface scale: Auto or a percent,
+		// Settings > General > Menus > Interface scale: Auto or a percent,
 		// which ui_scale.h's dp ratio follows. The screen adds it on install.
 		static constexpr const char* interface_scale_setting = "interface_scale";
 

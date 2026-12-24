@@ -113,7 +113,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
-| `menus( )` | main menu, challenge mode browser, leaderboards; Fullgame and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
+| `menus( )` | main menu, challenge mode browser, leaderboards; Full game and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
 | `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
 | `imports( )` | SAR and LiveSplit imports | `import_part` |
@@ -234,7 +234,7 @@ about. How the code should look is in [style.md](style.md#readable-code).
 
 ### A setting
 
-Example: "How far behind", `auto_restart_margin`.
+Example: "Seconds behind your PB", `auto_restart_margin`.
 
 1. In the feature's `install( )`, fill a `setting_info_t` (name, section, label, description, type,
    default, limits) and pass it to `Config::add( )`: `Restart::install( )` in
@@ -336,9 +336,12 @@ the line that failed.
 | `p2sr.log` | the start: boot program, core, everything before the console exists |
 | `p2sr.previous.log` | the same from the run before, for a crash |
 | `ui.log` | whether the hook on the picture found the graphics device |
+| `portal2_d3d9.log`, on Linux `portal2_linux_d3d9.log` | DXVK's own log: its version, the GPU and what it refused |
 | `test.log` | the result of a scripted game test |
 
-Messages while playing go to the console. *Show client details* in Settings adds more of them.
+Messages while playing go to the console. *Client details* (Settings > General > Console > Advanced)
+adds more of them. The client writes no crash dumps: Steam keeps them in its `dumps` folder, and Windows
+in `%LOCALAPPDATA%\CrashDumps` if its local dumps are switched on (they are off by default).
 
 **Which test covers what:**
 

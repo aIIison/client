@@ -49,7 +49,7 @@ namespace p2sr::fullgame {
 		hud::hud_element_t element{ };
 		element.m_id       = element_id;
 		element.m_document = document;
-		element.m_label    = "Fullgame timer";
+		element.m_label    = "Full game timer";
 		element.m_x        = 0.025f;
 		element.m_y        = 0.044f;
 		element.m_visible  = true;

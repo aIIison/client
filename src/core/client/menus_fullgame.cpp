@@ -52,7 +52,7 @@ namespace p2sr {
 
 		const bool installed = m_fullgame_menu.install( sources );
 
-		m_client->require( installed, "the Fullgame screen couldn't start: the UI refused its document or data" );
+		m_client->require( installed, "the Full game screen couldn't start: the UI refused its document or data" );
 	}
 
 	fullgame::fullgame_actions_t MenusPart::fullgame_actions( ) const {

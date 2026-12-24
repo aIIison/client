@@ -66,7 +66,7 @@ namespace p2sr::game_options {
 	    { option_kind_t::choice, special_t::resolution, nullptr, "Resolution", "The game's size in pixels.",
 	      "resolution", 0, 0, false, 0, true, nullptr, 0 },
 	    { option_kind_t::choice, special_t::display, nullptr, "Display mode",
-	      "Borderless keeps the desktop's resolution.", "display_mode", 0, 0, false, 0, true, display_choices,
+	      "Borderless keeps the desktop's resolution and alt-tabs at once. Both fullscreen modes are equally fast.", "display_mode", 0, 0, false, 0, true, display_choices,
 	      std::size( display_choices ) },
 	    // the client draws Render scale's upscale and, in a window, Brightness and Intensity itself
 	    // (platform/display_adjustments.h).
@@ -97,7 +97,7 @@ namespace p2sr::game_options {
 	    { option_kind_t::toggle, special_t::none, nullptr, "Motion blur", "Blurs the view while it turns fast.",
 	      "mat_motion_blur_enabled", 0, 1, false, 0, true, nullptr, 0 },
 	    { option_kind_t::toggle, special_t::none, nullptr, "Portal visibility",
-	      "Draws through a portal only what the map says can be seen there.", "r_portal_use_pvs_optimization", 0, 1,
+	      "Skips a portal the map says you can't see from where you stand.", "r_portal_use_pvs_optimization", 0, 1,
 	      false, 0, false, nullptr, 0 },
 	    { option_kind_t::toggle, special_t::none, nullptr, "Screenshots with saves",
 	      "Takes a picture with every save, which makes saving slower.", "save_screenshot", 0, 1, false, 0, false,
@@ -143,7 +143,7 @@ namespace p2sr::game_options {
 	    // the client's Slow walk: a hold of its row (cvar_rows.h) through the Settings rows' bind, with the
 	    // speed row after it.
 	    { option_kind_t::key, special_t::none, "Movement", "Slow walk",
-	      "Walks at the Slow walk speed while you hold it.", "+p2sr_hold slow_walk", 0, 0, false, 0, false, nullptr,
+	      "Walks at the Slow walk speed while you hold it. Allowed in runs.", "+p2sr_hold slow_walk", 0, 0, false, 0, false, nullptr,
 	      0 },
 	    { option_kind_t::key, special_t::none, "Portal gun", "Fire blue portal", "", "+attack", 0, 0, false, 0, false,
 	      nullptr, 0 },
@@ -155,20 +155,19 @@ namespace p2sr::game_options {
 	    // the client's own actions: console commands bound like any other, so the game's input runs them
 	    // and its config keeps them.
 	    { option_kind_t::key, special_t::none, "Run", "Restart",
-	      "Restart the challenge mode chamber the way the game's own Restart does. Out of challenge mode, reset "
-	      "the fullgame or chapter run and start the category again.",
+	      "Restarts the level in challenge mode and Practice, and your whole run in a full game run.",
 	      "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Run", "Switch robot",
 	      "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
 	      "p2sr_switch_robot", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Reload level",
-	      "Load the level again from its start, where the Restart key would only go back to it (Instant restarts).",
+	      "As Restart, but in Practice too the level loads again instead of going back at once.",
 	      "p2sr_restart full", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Save bookmark",
-	      "Practice mode: save your position to the bookmark slot set in Settings.", "p2sr_mark", 0, 0, false, 0, false,
+	      "Practice mode: save your position to the bookmark slot set in Session settings.", "p2sr_mark", 0, 0, false, 0, false,
 	      nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Load bookmark",
-	      "Practice mode: go back to the bookmark slot set in Settings.", "p2sr_goto", 0, 0, false, 0, false, nullptr,
+	      "Practice mode: go back to the bookmark slot set in Session settings.", "p2sr_goto", 0, 0, false, 0, false, nullptr,
 	      0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Save savestate",
 	      "In Practice mode, with instant savestates on: to the savestate slot in use.", "p2sr_save", 0, 0, false, 0,
@@ -179,15 +178,15 @@ namespace p2sr::game_options {
 	    { option_kind_t::key, special_t::none, "Practice", "Noclip", "Practice mode: fly through walls, or stop.",
 	      "noclip", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Timescale",
-	      "Practice mode: switch between normal speed and the practice timescale set in Settings.", "p2sr_timescale", 0,
+	      "Practice mode: switch between normal speed and the practice timescale set in Session settings.", "p2sr_timescale", 0,
 	      0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Take over",
-	      "Practice mode: play the WR up to the point picked in Session settings, then you play on. "
+	      "Practice mode: play the WR up to the point picked on the Practice screen, then you play on. "
 	      "While the run plays, take the controls at once.",
 	      "p2sr_takeover", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Set slot serial",
-	      "Practice mode: give the entity slot set in Settings the EHM serial set there, the next time its entity "
-	      "is removed (custom EHM).",
+	      "Practice mode: give the entity slot set in Session settings the EHM serial set there, the next time its "
+	      "entity is removed (custom EHM).",
 	      "p2sr_practice slot_serial", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Viewsnaps", "Arm next snap",
 	      "Sets your mouse for this map's next viewsnap: then one count up and one right lands the shot. Past the "
@@ -199,8 +198,7 @@ namespace p2sr::game_options {
 	      "Puts back your sensitivity and the rest of your mouse settings from before the first snap.",
 	      "p2sr_snap reset", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Viewsnaps", "Record snap from this view",
-	      "The first press keeps your view as a snap's start, the second adds the snap from there to your view now "
-	      "to the route open in the route editor, else to your route for this map.",
+	      "First press: a snap's start. Second: the snap from there to your view joins your route.",
 	      "p2sr_snap record", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Viewsnaps", "Route editor",
 	      "Opens the viewsnap route editor over the game, or hides it.", "p2sr_snap edit", 0, 0, false, 0, false,
@@ -212,10 +210,10 @@ namespace p2sr::game_options {
 	      "While a demo plays: hide only the playback bar and keep the HUD, or show the bar again.",
 	      "p2sr_playback bar", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Demos", "Previous demo",
-	      "While a fullgame run's demos play: go back to the run's demo before this one.", "p2sr_playback previous", 0,
+	      "While a full game run's demos play: go back to the run's demo before this one.", "p2sr_playback previous", 0,
 	      0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Demos", "Next demo",
-	      "While a fullgame run's demos play: skip to the run's next demo.", "p2sr_playback next", 0, 0, false, 0,
+	      "While a full game run's demos play: skip to the run's next demo.", "p2sr_playback next", 0, 0, false, 0,
 	      false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Triggers", "Trigger editor",
 	      "Practice mode: open the split trigger editor on this map.", "p2sr_trigger edit", 0, 0, false, 0, false,

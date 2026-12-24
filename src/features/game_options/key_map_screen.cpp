@@ -252,6 +252,9 @@ namespace p2sr::game_options {
 		publish_actions( );
 		publish_board( );
 
+		// it may be about an action of the list.
+		copy_text( m_help, help_text( ) );
+
 		m_ui->dirty_all( m_handle );
 	}
 

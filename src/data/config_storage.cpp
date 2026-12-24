@@ -23,6 +23,8 @@ namespace p2sr {
 		    "split_loop_end",
 		    "recorded_partner_pings",  // the partner always pings and taunts where its runner did
 		    "viewsnaps.saved",         // held_values has them
+		    "feature_cm_timer",        // the two timers are always on
+		    "feature_autosplitter",
 		};
 
 		// legacy lines that no setting claims are written under this heading.

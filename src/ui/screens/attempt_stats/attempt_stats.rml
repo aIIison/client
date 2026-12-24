@@ -5,7 +5,7 @@
 	reset attempts ended by split (only on a route of more than one
 	segment). Inject it with an inline template element
 	whose src is p2sr-attempt-stats; the CM chamber panel's runs tab and the
-	Fullgame screen's stats card do. The document (or a template it uses,
+	Full game screen's stats card do. The document (or a template it uses,
 	as the chamber panel does) links this file as a template and
 	attempt_stats.rcss as a style sheet, and the document binds an
 	attempts::StatsView (features/run/attempt_stats.h) into its model:

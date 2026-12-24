@@ -78,7 +78,7 @@ namespace p2sr::console {
 		bool m_selected;
 	};
 
-	// Console > Show client details: the client's status lines and traces in the console. the core adds
+	// Console > Client details: the client's status lines and traces in the console. the core adds
 	// it before any feature prints, as it gates engine/console.h's console_detail.
 	setting_info_t details_setting_info( ) noexcept;
 

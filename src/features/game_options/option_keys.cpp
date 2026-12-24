@@ -96,6 +96,8 @@ namespace p2sr::game_options {
 			found.m_command = key_command( option );
 			found.m_label   = key_label_of( option );
 			found.m_group   = valid( option ) ? options[ option ].m_group : "";
+
+			found.m_description = valid( option ) ? options[ option ].m_description : "";
 			commands.push_back( found );
 		}
 

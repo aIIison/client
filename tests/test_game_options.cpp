@@ -3,6 +3,7 @@
 #include "elements/dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/option_table.h"
 #include "game_options_test_support.h"
 #include "screen_input.h"
 #include "settings/row_conditions.h"
@@ -32,6 +33,23 @@ namespace p2sr::tests {
 			       settings::bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" &&
 			       settings::bind_without( "+jump", "+jump" ).empty( ) &&
 			       settings::bind_without( "a;+jump; b", "+jump" ) == "a; b";
+		}
+
+		// a row shows its sentence whole. many have none: their name says it.
+		bool test_descriptions( ) {
+			bool fit = true;
+
+			for( const game_options::option_t& option : game_options::options ) {
+				const std::size_t length = option.m_description ? std::strlen( option.m_description ) : 0;
+				const bool        fits   = length < sizeof( option_row_t::m_description );
+
+				if( !fits )
+					std::printf( "\n  %s: %u characters\n", option.m_label, static_cast< unsigned >( length ) );
+
+				fit = fit && fits;
+			}
+
+			return fit;
 		}
 
 		// every value shows what the game holds; an edit sends the stock
@@ -755,6 +773,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "game options video trial", test_video_trial },
 		    { "game options bind parts", test_bind_parts },
+		    { "game options descriptions", test_descriptions },
 		    { "game options values", test_values },
 		    { "game options typed numbers clamped", test_typed_clamped },
 		    { "game options video mode", test_video_mode },

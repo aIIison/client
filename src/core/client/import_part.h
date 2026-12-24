@@ -11,7 +11,7 @@
 
 namespace p2sr {
 
-	// Settings > General > Import: the SAR setup and LiveSplit imports.
+	// Settings > Import: the SAR setup and LiveSplit imports.
 	struct ImportPart {
 		explicit ImportPart( Client* client ) : m_client( client ) {
 		}

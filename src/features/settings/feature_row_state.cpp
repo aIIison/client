@@ -40,7 +40,7 @@ namespace p2sr::settings {
 
 		// the funnel row in a fullgame run, which keeps the game's.
 		constexpr const char funnel_note[]{
-		    "A fullgame run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
+		    "A full game run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
 
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
 

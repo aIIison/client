@@ -304,17 +304,6 @@ namespace p2sr::sar_import {
 				continue;
 			}
 
-			// some have nothing to set here; say so when the player set one.
-			if( !known.m_row ) {
-				if( !given.empty( ) )
-					skip( std::string{ "srconfigs' " } + known.m_svar,
-					      "Nothing to set: with Viewsnaps on, a challenge mode load always arms the first "
-					      "snap, and nothing else arms at a load.",
-					      "" );
-
-				continue;
-			}
-
 			const step_row_t* found = any_row( known.m_row );
 			double            number{ };
 

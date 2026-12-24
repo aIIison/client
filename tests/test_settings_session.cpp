@@ -37,7 +37,7 @@ namespace p2sr::tests {
 			ok = ok && !config.toggle( view ) && client.value( feature_t::trigger_view ) == 0 &&
 			     config.integer( slot ) == 1 && !config.toggle( every );
 			ok = ok && session.session( view ) && session.session( slot ) && !session.session( timescale ) &&
-			     session.kept( timescale ) && !session.session( config.find( "feature_cm_timer" ) );
+			     session.kept( timescale ) && !session.session( config.find( "feature_stock_cm_timer" ) );
 
 			// an edit is read by the features at once, and the saved value stays.
 			ok = ok && model.toggle( view ) && config.toggle( view ) && client.value( feature_t::trigger_view ) == 1 &&

@@ -407,7 +407,7 @@ namespace p2sr {
 		engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.",
 		                    &cm_play_command );
 
-		engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Fullgame screen.",
+		engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Full game screen.",
 		                    &fullgame_new_command );
 
 		engine.add_command( "p2sr_practice_start",

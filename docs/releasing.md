@@ -24,8 +24,8 @@ crashing.
 
 | File | What |
 |---|---|
-| `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `dxvk/` (DXVK 3.0.2's `d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
-| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), without `dxvk/` (#389), with `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
+| `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `viewsnaps/`, `dxvk/` (DXVK 3.0.2's `dxvk_d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
+| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), with DXVK-native's `libdxvk_d3d9.so` in `dxvk/` (#389) and `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
 | `p2sr-sdk-<version>.zip` | `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
 | `SHA256SUMS.txt` | every file's SHA-256, for `sha256sum -c SHA256SUMS.txt` |
 | `SHA256SUMS.txt.sig` | the release key's signature of `SHA256SUMS.txt` (tag builds only), which automatic updates check |
@@ -47,7 +47,7 @@ The client updates itself (#385, #1028, `features/update_check/`). At every star
 leaderboard's network worker, it reads `update_check::releases_url` (GitHub's list of this
 repository's releases), sending only the `P2SR-Client/<version>` User-Agent, and takes the newest
 release by semver precedence that isn't a draft. Pre-releases count while *Settings > General >
-Updates > Include pre-releases* is on, which it is by default until there is a full release. The
+Updates > Test versions too* is on, which it is by default until there is a full release. The
 answer is kept in `<user data>/cache/update_check.json`, so the About line still shows offline, and
 the list itself in `cache/update_releases.json`: the next start asks with its ETag, and GitHub's
 "not modified" doesn't count against the 60 unauthenticated requests an hour a network gets (a
@@ -56,7 +56,7 @@ request that fails (offline, or the 404 GitHub answers while the repository is p
 last answer and shows no toast. A development build (`0.0.0-dev…`) never asks, downloads or
 installs, and *Check for updates* turns all of it off.
 
-When the newest release is newer than the client and *Install updates automatically* is on (the
+When the newest release is newer than the client and *Install by itself* is on (the
 default):
 
 1. **Download.** The same worker fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
@@ -90,7 +90,7 @@ default):
    next start). The game is never restarted for the player, and the Portal 2 folder is never
    touched.
 
-With *Install updates automatically* off, a newer release shows one quiet toast per version and a
+With *Install by itself* off, a newer release shows one quiet toast per version and a
 line in *Settings > General* with a button that opens the release's `html_url` in the browser, as
 before #1028. When releases move to a public endpoint, change `releases_url`; each release needs
 `tag_name`, `html_url`, `draft`, `prerelease` and `assets` (`name`, `browser_download_url`).

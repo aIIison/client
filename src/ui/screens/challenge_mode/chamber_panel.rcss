@@ -185,6 +185,7 @@
 .run-toggles {
 	display: flex;
 	flex-direction: row;
+	flex-wrap: wrap;
 	gap: 4dp;
 }
 

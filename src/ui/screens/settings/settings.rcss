@@ -331,6 +331,12 @@ keep-in-view.whole-row {
 	overflow: hidden;
 }
 
+/* its buttons' keys follow the words. */
+.timed-bar .button.compact .kbd {
+	margin-left: 6dp;
+	margin-right: 0dp;
+}
+
 .countdown {
 	position: absolute;
 	left: 0dp;

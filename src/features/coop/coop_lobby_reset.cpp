@@ -51,7 +51,7 @@ namespace p2sr::coop_lobby {
 	// whether the lobby can reset outside a map; says why when it can't.
 	bool CoopLobbyScreen::lobby_can_reset( ) {
 		if( !m_view.m_campaign ) {
-			notice( "Progress resets before a campaign run: open the lobby from the Fullgame screen" );
+			notice( "Progress resets before a campaign run: open the lobby from the Full game screen" );
 			return false;
 		}
 

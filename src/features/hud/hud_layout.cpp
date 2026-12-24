@@ -26,7 +26,7 @@ namespace p2sr::hud {
 		// in layout_id_t's order.
 		constexpr setting_choice_t layouts[]{
 		    { "cm", "Challenge mode" },
-		    { "fullgame", "Fullgame" },
+		    { "fullgame", "Full game" },
 		    { "practice", "Practice" },
 		};
 		static_assert( sizeof( layouts ) / sizeof( layouts[ 0 ] ) == layout_count, "one name per layout" );

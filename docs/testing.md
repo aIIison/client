@@ -79,7 +79,7 @@ package the way a tester would.
      `Start-BackgroundGame`), so a test copy never asks Windows Firewall for access. Each build
      folder's `p2sr.exe` would otherwise be a new program and prompt the player again.
      `Start-BackgroundGame` also adds `-p2sr_no_focus_sleep`, which turns the client's
-     *Don't sleep when unfocused* row on in that run's data folder (#563): a game that never has
+     *Full speed in the background* row on in that run's data folder (#563): a game that never has
      focus would otherwise run at about 20 fps. A test that measures the stock unfocused rate
      turns it off with `p2sr_feature no_focus_sleep 0`.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
@@ -168,7 +168,7 @@ too: a script that needs a log after it turns it on again.
 `p2sr_ui_probe` clicks, types and scrolls only in a test launch; elsewhere it just reports.
 
 The client's status lines and traces (a feature's "the panel was kept hidden", the loading
-lines, the recorded partner's waits) print only while Settings > General > Show client details
+lines, the recorded partner's waits) print only while Settings > General > Client details
 is on (#1036). A script that reads them starts with `+p2sr_hold console_details`, which
 holds the row on for the run without saving it; errors and command answers always print.
 

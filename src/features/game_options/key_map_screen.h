@@ -127,6 +127,11 @@ namespace p2sr::game_options {
 			return m_jobs;
 		}
 
+		// the sentence under what the key does.
+		const char* help( ) const noexcept {
+			return m_help;
+		}
+
 	private:
 		// where the keyboard is.
 		enum class zone_t {
@@ -198,6 +203,7 @@ namespace p2sr::game_options {
 		void        publish_actions( );
 		std::string list_title( ) const;
 		std::string help_text( ) const;
+		const char* action_text( ) const noexcept;
 		void        start_adding( );
 		void        put_on_key( const map_action_t& action );
 		void        put_on_key( const std::string& command );

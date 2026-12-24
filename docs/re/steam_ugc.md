@@ -14,8 +14,8 @@ and the two signatures the `ugc_download_guard` row uses
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | build 23973718, image base `0x10000000`; a copy in `research/rea/bin/` opened in REA (Ghidra) |
 | Windows | `bin/tier0.dll` | `f25b597e21b99a42c5c308a1c993085e97525d5b0ea381cd3aecfa4cf6999ec9` | image base `0x10000000`; a copy opened in REA (Ghidra) |
 
-Linux: no `client.so` was at hand; the port is #364, and until then the row is unavailable on
-Linux and says so in `p2sr_status`.
+Linux: `portal2/bin/linux32/client.so`, the copy whose hash is in [coop.md](coop.md)'s table
+(`9dd3792c…`), ported with #364.
 
 REA evidence: `research/rea/steam_ugc-193.json` (the handler's assembly `ev_23183f76190c`, the
 buffer grow `ev_1c6b844c90c3`, the request's start `ev_98c652094e52`, the request manager's update

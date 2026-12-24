@@ -129,7 +129,7 @@
 			<div class="g-cell"><div class="title-xl">Portal Carousel</div><div class="g-caption">title-xl 30</div></div>
 			<div class="g-cell"><div class="title-l">Portal Carousel</div><div class="g-caption">title-l 24</div></div>
 			<div class="g-cell"><div class="title-m">Challenge mode</div><div class="g-caption">title-m 20</div></div>
-			<div class="g-cell"><div class="title-s">Fullgame</div><div class="g-caption">title-s 18</div></div>
+			<div class="g-cell"><div class="title-s">Full game</div><div class="g-caption">title-s 18</div></div>
 			<div class="g-cell"><div class="body-l">Container Ride</div><div class="g-caption">body-l 16</div></div>
 			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 14</div></div>
 			<div class="g-cell"><div class="eyebrow">This session</div><div class="g-caption">eyebrow 12</div></div>
@@ -155,7 +155,7 @@
 				<div class="g-caption">normal</div>
 				<div class="menu-item">
 					<div class="menu-icon"><img src="icons/flag.tga"/></div>
-					<div class="menu-text"><div class="menu-title">Fullgame</div></div>
+					<div class="menu-text"><div class="menu-title">Full game</div></div>
 					<img class="menu-chevron" src="icons/chevron-right.tga"/>
 				</div>
 				<div class="g-caption">hover</div>
@@ -247,11 +247,11 @@
 					<div class="toggle on"><div class="toggle-knob"/></div>
 				</div>
 				<div class="setting">
-					<div class="setting-text"><div class="setting-label">Auto-restart when behind</div><div class="setting-description">Resets once you fall 0.50 behind PB pace</div></div>
+					<div class="setting-text"><div class="setting-label">Restart when behind your PB</div><div class="setting-description">Restarts the chamber once you fall behind it</div></div>
 					<div class="toggle"><div class="toggle-knob"/></div>
 				</div>
 				<div class="setting is-hover">
-					<div class="setting-text"><div class="setting-label">Record demo</div><div class="setting-description">Saves every attempt, keeps PBs forever</div></div>
+					<div class="setting-text"><div class="setting-label">Record every attempt</div><div class="setting-description">PB demos are kept forever</div></div>
 					<div class="toggle on"><div class="toggle-knob"/></div>
 				</div>
 				<div class="setting disabled">

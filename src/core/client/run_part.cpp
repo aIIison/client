@@ -343,7 +343,7 @@ namespace p2sr {
 		const bool timed = m_client->feature_available( feature_t::autosplitter );
 
 		m_client->require( feature_t::load_removal, timed,
-		                   "load_removal unavailable: the fullgame timer couldn't start" );
+		                   "load_removal unavailable: the full game timer couldn't start" );
 	}
 
 	// what a chapter run starts with goes to the server's player.

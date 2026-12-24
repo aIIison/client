@@ -138,7 +138,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SamplePlayer::open_category( const char* category ) {
-		const std::string text = std::string{ "The Fullgame screen would open the board of " } + category;
+		const std::string text = std::string{ "The Full game screen would open the board of " } + category;
 		m_ui.toast( text.c_str( ), toast_t::success );
 
 		return true;

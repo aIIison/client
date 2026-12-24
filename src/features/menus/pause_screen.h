@@ -241,7 +241,7 @@ namespace p2sr::pause {
 			return m_confirm_switch;
 		}
 
-		// Settings > General > Interface: leaving a going run for
+		// Settings > General > Menus: leaving a going run for
 		// Practice asks first. On by default; added on install.
 		static constexpr const char* confirm_setting{ "confirm_mode_switch" };
 

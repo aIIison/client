@@ -80,7 +80,7 @@ namespace p2sr::viewsnaps {
 			    { "coop_cm", "coop CM" },
 			    { "solocoop", "Solo Co-op" },
 			    { "amc", "coop" },
-			    { "fullgame", "fullgame" },
+			    { "fullgame", "full game" },
 			};
 
 			for( const auto& name : names ) {

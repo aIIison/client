@@ -611,7 +611,7 @@ namespace p2sr::sar_import {
 		}
 
 		if( starts_with( name, "ghost_" ) ) {
-			skip( join_cfg_words( words ), "Ghost servers are SAR's; the client races your own runs instead.", frame );
+			skip( join_cfg_words( words ), "Ghost servers are SAR's; the client's Ghost races the run you compare against.", frame );
 			return;
 		}
 

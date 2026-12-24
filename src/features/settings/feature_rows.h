@@ -9,7 +9,7 @@
 // which features have a row in the settings, and what it says.
 namespace p2sr::settings {
 	// a feature's section and label, and what it says instead of the feature table's help. settings_layout.h says where
-	// it shows. what isn't here has no row: fixes with nothing to lose, and tools that a bind or a button starts.
+	// it shows. what isn't here has no row: the timers, fixes with nothing to lose, and tools that a bind or a button starts.
 	struct row_label_t {
 		feature_t   m_feature;
 		const char* m_section;
@@ -18,14 +18,12 @@ namespace p2sr::settings {
 	};
 
 	inline constexpr row_label_t row_labels[]{
-	    { feature_t::cm_timer, "Timer", "Timer", "Times your run, with splits." },
 	    { feature_t::stock_cm_timer, "Timer", "Game's own timer", "Also shows the game's Portals and Time panel." },
-	    { feature_t::auto_restart, "Challenge mode", "Restart when behind",
-	      "Restarts the chamber once you fall behind your PB." },
+	    { feature_t::auto_restart, "Challenge mode", "Restart when behind your PB",
+	      "Restarts the chamber once you fall behind it, whatever you compare against." },
 	    { feature_t::pb_ghost, "Challenge mode", "Ghost", "Races the run you compare against." },
 	    { feature_t::coop_link, "Challenge mode", "Share timer and splits",
 	      "With a partner who also uses the client." },
-	    { feature_t::autosplitter, "Fullgame", "Autosplitter", "Splits by itself on every map change." },
 	    { feature_t::load_removal, "Fullgame", "Load removal", "Pauses the timer while the game loads." },
 	    { feature_t::ss_fullscreen_active, "Fullgame", "Only your robot's view",
 	      "The robot you control fills the screen." },
