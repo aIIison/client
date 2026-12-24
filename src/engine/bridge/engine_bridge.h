@@ -25,6 +25,7 @@
 #include "held_buttons.h"
 #include "held_input.h"
 #include "key_releases.h"
+#include "menu_start.h"
 #include "mod_console.h"
 #include "online_guest.h"
 #include "portal2_context.h"
@@ -858,14 +859,14 @@ namespace p2sr {
 		sdk::CGlobalVars*      m_server_globals{ };
 		sdk::CGlobalVarsBase** m_client_globals{ };
 		ConVar*                m_bonus_challenge{ };
-		ConVar*                m_cheats{ };    // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		ConVar*        m_player_avoidance{ };  // portal_use_player_avoidance: on, the robots pass through each other
-		ConVar*        m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
-		bool           m_starts_single_player{ };  // the front end's start of a map was found
-		bool           m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
-		ChallengeStart m_challenge_start;          // a chamber that starts once the game is at its menu
-		ConVar*        m_forward_speed{ };
-		ConVar*        m_side_speed{ };
+		ConVar*                m_cheats{ };   // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		ConVar*   m_player_avoidance{ };      // portal_use_player_avoidance: on, the robots pass through each other
+		ConVar*   m_cheats_flagged{ };        // sv_cheats_flagged: the session's cheat mark follows it
+		bool      m_starts_single_player{ };  // the front end's start of a map was found
+		bool      m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
+		MenuStart m_challenge_start;          // a chamber that starts once the game is at its menu
+		ConVar*   m_forward_speed{ };
+		ConVar*   m_side_speed{ };
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;

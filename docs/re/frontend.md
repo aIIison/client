@@ -847,12 +847,12 @@ No signature or slot: the bridge's own `start_challenge_mode` (docs/re/engine_ev
   leaves it.
 - **What the bridge does:** while the engine is connected (a map runs or loads, or a demo
   plays), `start_challenge_mode` runs `disconnect` and keeps the chamber
-  (`ChallengeStart`, `engine/bridge/bridge_logic.h`); on the second frame in a row with the engine
+  (`MenuStart`, `engine/menu_start.h`); on the second frame in a row with the engine
   neither connected nor drawing a loading screen it calls `InitiateSinglePlayerPlay` as from
   the menu, as the run-finished panel's Next chamber does. If the menu doesn't come within
   600 frames the start is dropped and the console says so. At the menu it starts at once,
   as before.
-- **Status:** unit tested (`challenge_start`), and verified in the game on Windows
+- **Status:** unit tested (`menu_start`), and verified in the game on Windows
   (`tests/game/cm_session_in_map.cfg`): `sp_a1_intro4` started inside `sp_a1_intro3` loaded
   in challenge mode with one session created after the old one was destroyed, no
   `NO GAME SESSION`, and its finish logged
@@ -884,3 +884,17 @@ No signature or slot. The engine's own `map` command is wrapped through `VEngine
   with the client before this change, `map sp_a1_intro4` after a challenge mode restart never
   reached `level_start` (180 s); with it, the wrapper left the chamber and the map loaded out of
   challenge mode.
+
+### A `playdemo` from a map (`demo_from_map`, #1798)
+
+No signature or slot. The engine's own `playdemo` command is wrapped through `VEngineCvar007` (`CommandWrap`), as `map`
+is above.
+
+- **What happens without it:** on any map the demo stops at once, or the game ends with exit code 100
+  ([demo_playback.md](demo_playback.md), "Playing a demo while a map runs").
+- **What the wrapper does:** a `playdemo` with one name, while there is a map and no demo plays, runs `disconnect`
+  instead. The demo plays on the second frame in a row at the menu (`MenuStart`, as for a chamber asked for in a
+  session above). Every other call goes through unchanged: from the menu, over another demo, without a name.
+- **Status:** unit tested (`demo from map`). `tests/game/demo_from_map.cfg` plays a demo from a normal map and from a
+  challenge mode chamber. Without the wrapper the game ended or the demo stopped (Windows); with it both play, on
+  Windows with instant savestates too, and on Linux.
