@@ -14,10 +14,8 @@ param(
 )
 
 # The three starts, which share one user data folder:
-#   1. a default start: no instant
-#      savestate hook, tier0's allocator untouched (p2sr_status), a
-#      savestate only says what it needs; then Restart with instant
-#      savestates on sp_a1_intro3 in Practice mode;
+#   1. a default start: no instant savestate hook, tier0's allocator untouched (p2sr_status), a savestate only
+#      says what it needs; then Restart with instant savestates on sp_a1_intro3 in Practice mode;
 #   2. the start p2sr.exe makes once the first has closed: back on sp_a1_intro3 in Practice mode with instant savestates,
 #      the badge not legal, a savestate saves and loads; then the game quits;
 #   3. a new launch after the game with them: without them, untouched again.

@@ -146,9 +146,10 @@ namespace p2sr::sandbox {
 		bool m_preflight{ };         // --preflight: the pause menu with the pre-run check over it
 		bool m_session{ };           // --session: the Session settings panel
 		bool m_session_practice{ };  // --session practice: in Practice mode
-		std::string
-		    m_session_place;  // --session [practice] [cm|partner|story|host|fullgame|viewsnaps|takeover]: where the player is
-		bool m_hud_editor{ };
+
+		// --session [practice] [cm|partner|story|host|fullgame|viewsnaps|takeover]: where the player is
+		std::string m_session_place;
+		bool        m_hud_editor{ };
 
 		// --hud-editor
 		// [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
