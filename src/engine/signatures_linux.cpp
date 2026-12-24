@@ -53,6 +53,7 @@ namespace p2sr::game {
 			// destructor pair); the console command read is cdecl, with the CDemoFile pushed.
 			signatures.xref_client_state_disconnect_demo_player = 80;
 			signatures.demo_player_is_skipping_slot             = 10;
+			signatures.demo_player_skip_to_tick_slot            = 15;
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1";
 			signatures.xref_demo_console_command                = 23;
 

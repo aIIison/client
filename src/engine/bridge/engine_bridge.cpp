@@ -539,6 +539,7 @@ namespace p2sr {
 		m_last_frame   = now;
 
 		m_cm_timer.time_passed( m_frame_time );
+		m_rush.frame( m_demo_player );
 
 		// what other threads printed since the last frame.
 		console_flush( );
@@ -657,7 +658,7 @@ namespace p2sr {
 
 		// a savestate never has the wait's speed.
 		if( !m_start_hold.hurries( current_tick( ), hurried_frame_ticks( ) ) )
-			hurry( false );
+			m_rush.wait_for_run( { m_start_hold.held( ), m_run_start.waits( ), false } );
 
 		// an instant restart: the level ends a few frames before the load, so its demo is closed by then.
 		if( m_restarts && in_map && m_level.loaded( ) ) {
@@ -929,7 +930,7 @@ namespace p2sr {
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
 			bridge->m_coop_level.level_end( );
 			bridge->m_run_start.level_end( );
-			bridge->hurry( false );
+			bridge->m_rush.wait_for_run( { } );
 		}
 
 		m_original_level_shutdown.load( std::memory_order_acquire )( self );

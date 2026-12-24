@@ -186,6 +186,11 @@ goes back to its earlier value. The demo's own console commands are held while t
   - `CDemoPlayer::IsSkipping`, slot 9 (`0x1007cbe0`): `cmp byte [ecx+0x598], 0` (skip active),
     then `cmp [ecx+0x5a4], -1` (skip-to tick). Slot 3 (`0x1007cdb0`) is the playback tick,
     `host_tickcount - [ecx+0x53c]`; slot 2 returns the start tick `[ecx+0x53c]`.
+  - `CDemoPlayer::SkipToTick( int tick, bool relative, bool pause )`, slot 14 (`0x1007ca20` in the
+    build with SHA-256 `a9c3aa41…713f`, #1782): every `demo_gototick` ends in it. Going back, it
+    loads the demo again; then it stores the skip-to tick. A skip ahead is over within one frame, so
+    IsSkipping read once a frame never sees it. The skip ends when that tick is reached, or with the
+    demo.
   - `IVEngineClient::GetDemoPlaybackTick`, slot 82 (`0x1007aac0`, entry `0x10355540`), a thunk
     to player slot 3. Its neighbours: slot 81 GetDemoRecordingTick, 83
     GetDemoPlaybackStartTick, 84 GetDemoPlaybackTimeScale, 85 GetDemoPlaybackTotalTicks, 86
@@ -198,13 +203,13 @@ goes back to its earlier value. The demo's own console commands are held while t
 - **Used by:**
   - `src/engine/demo_player.cpp`: the player pointer, IsSkipping, the playback tick, and a
     call-site patch on that call. It returns an empty command while the fix holds the demo's
-    commands.
+    commands. The entry of SkipToTick is hooked, to mute the game while it skips.
   - `src/features/demos/demo_start.cpp` (the fix's steps) and `engine_demo_player.cpp` (its
     engine side).
 - **Signature (Windows):**
   - `xref_client_state_disconnect_demo_player = 74`, checked for `8B 0D`/`A1`, and the pointer
     must land in the engine image with the CDemoPlayer RTTI locator.
-  - `demo_player_is_skipping_slot = 9`.
+  - `demo_player_is_skipping_slot = 9`, `demo_player_skip_to_tick_slot = 14`.
   - `demo_console_command = 68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D`,
     which matches once (`0x10080df3`), with `xref_demo_console_command = 21` (the E8). A shorter
     pattern also matched `0x1008119a`, a different read (`0x100c9b10`, a 96000-byte buffer), so the
@@ -222,6 +227,8 @@ goes back to its earlier value. The demo's own console commands are held while t
     [edx+0x594]` (skip active), then `cmp dword [edx+0x5a0], -1` (skip-to tick), cdecl with
     `this` on the stack. Slot 3 (`0x3959d0`) returns the start tick `[eax+0x53c]` and slot 4
     (`0x3959e0`) the playback tick, `host_tickcount - [edx+0x53c]`.
+  - `demo_player_skip_to_tick_slot = 15` (`0x3969d0`, vtable entries from `0x7513a4` in the build
+    with SHA-256 `1825b391…79f8`, #1782).
   - `IVEngineClient::GetDemoPlaybackTick` stays slot 82: `CEngineClient`'s vtable
     (`13CEngineClient`, entries from `0x74e464`) holds the thunk `0x38a520` (`jmp [edx+0x10]`,
     player slot 4) at `0x74e5ac`, slot 82, and the start tick's thunk `0x38a530` (slot 3) at

@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · The game is silent while the client rushes it
+**Decision:** what the client itself runs faster has no sound: an instant restart's wait for the level's start, a
+takeover on the way to its point and a demo's skips. A speed the player picked keeps its sound. It has no Settings row.
+**Means:** issue 1782: `engine/bridge/rush` knows why the game is rushed, `engine/assets/mixer_mute` (was
+`mixgroup_mute`) silences it beside `dialogue_mute`. The client's menu sounds are still heard.
+
 ### 2026-12-24 · maintainer · A hook keeps the game's name for its function
 **Decision:** the callback of a hook, and the `Hook` object, are named as the SDK names the function (`IsInPVS`), not
 with an `on_` name of our own. A function whose SDK name isn't known gets a descriptive name in our style.

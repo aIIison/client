@@ -117,6 +117,7 @@ namespace p2sr::game {
 		// its pointer.
 		std::ptrdiff_t xref_client_state_disconnect_demo_player{ };
 		std::size_t    demo_player_is_skipping_slot{ };
+		std::size_t    demo_player_skip_to_tick_slot{ };
 
 		// its packet reader's dem_consolecmd case, and in it the call of CDemoFile::ReadConsoleCommand.
 		const char*    demo_console_command{ };

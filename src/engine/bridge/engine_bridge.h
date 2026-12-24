@@ -32,6 +32,7 @@
 #include "interfaces/entity_field.h"
 #include "portal2_context.h"
 #include "save_redirect.h"
+#include "rush.h"
 #include "savestate_service.h"
 #include "start_hold.h"
 #include "world/scene_depth.h"
@@ -281,6 +282,11 @@ namespace p2sr {
 		// isn't known on this OS (p2sr_status says why).
 		DemoPlayer* demo_player( ) noexcept {
 			return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
+		}
+
+		// why the client rushes the game now, and the mute of the engine's mixer.
+		Rush& rush( ) noexcept {
+			return m_rush;
 		}
 
 		// how many demos played to their own end (DemoPlayer::ends).
@@ -752,8 +758,6 @@ namespace p2sr {
 		bool run_ended( std::int32_t player ) const noexcept;
 		void finish_cm_timer( );
 
-		// the wait for a run's start goes by at ten times the speed.
-		void         hurry( bool on ) noexcept;
 		std::int32_t hurried_frame_ticks( ) const noexcept;
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
@@ -856,7 +860,6 @@ namespace p2sr {
 		sdk::CGlobalVars*      m_server_globals{ };
 		sdk::CGlobalVarsBase** m_client_globals{ };
 		ConVar*                m_bonus_challenge{ };
-		ConVar*                m_timescale{ };    // host_timescale: hurry( )
 		ConVar*                m_cheats{ };       // sv_cheats: p2sr_debug_teleport needs it, as setpos does
 		ConVar*           m_player_avoidance{ };  // portal_use_player_avoidance: on, the robots pass through each other
 		ConVar*           m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
@@ -914,8 +917,7 @@ namespace p2sr {
 		CmTimerTracker m_cm_timer;
 		RunStartHold   m_run_start;
 		StartHold      m_start_hold;
-		float          m_unhurried_speed{ 1.0f };  // the game's speed before hurry( true )
-		bool           m_hurries{ };
+		Rush           m_rush;
 
 		// instant savestates, and the trackers as each one saw them.
 		SavestateService                      m_savestates;

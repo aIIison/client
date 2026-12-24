@@ -39,9 +39,11 @@ namespace p2sr {
 		sources.m_timer_ticks     = engine_callback< &EngineBridge::cm_timer_ticks >;
 		sources.m_run_start_waits = engine_callback< &EngineBridge::run_start_waits >;
 		sources.m_set_run_start   = run_callback< &RunPart::start_run_at >;
-		sources.m_cvar            = member_callback< &Client::game, &GamePart::variable_value >;
 
-		// what lets it hurry.
+		// its hurry, and what lets it.
+		sources.m_rush = []( void* client, bool rushes ) {
+			static_cast< Client* >( client )->game( ).m_engine.rush( ).set( rush_t::takeover, rushes );
+		};
 		sources.m_cheats_on = run_callback< &RunPart::cheats_for_takeover >;
 		sources.m_can_cover = run_callback< &RunPart::can_cover_takeover >;
 

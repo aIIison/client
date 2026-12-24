@@ -44,6 +44,7 @@ namespace p2sr::game {
 			// the demo player: docs/re/demo_playback.md, "Starting a demo aligned".
 			signatures.xref_client_state_disconnect_demo_player = 74;
 			signatures.demo_player_is_skipping_slot             = 9;
+			signatures.demo_player_skip_to_tick_slot            = 14;
 			signatures.demo_console_command                     = "68 FE 04 00 00 68 ? ? ? ? 8D 4D 90 E8 ? ? ? ? 8D 4F 04 E8 ? ? ? ? 8B 0D";
 			signatures.xref_demo_console_command                = 21;
 

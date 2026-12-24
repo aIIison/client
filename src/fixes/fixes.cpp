@@ -147,7 +147,7 @@ namespace p2sr {
 		case feature_t::no_small_angle_decay:
 			return m_angle_decay.installed( );
 		case feature_t::dialogue_mute:
-			return m_dialogue_mute.installed( );
+			return m_host.m_mixer_mute && m_host.m_mixer_mute->installed( );
 		case feature_t::frametime_uncap:
 			return m_frametime_uncap.installed( );
 		case feature_t::coop_spawn_fix:
@@ -233,14 +233,18 @@ namespace p2sr {
 	}
 
 	void Fixes::set_dialogue_mute( bool enabled ) {
-		const bool before = m_dialogue_mute.enabled( );
-		m_dialogue_mute.set_enabled( enabled );
+		if( !m_host.m_mixer_mute )
+			return;
 
-		if( m_dialogue_mute.enabled( ) == before )
+		MixerMute& mute   = *m_host.m_mixer_mute;
+		const bool before = mute.groups_muted( );
+		mute.mute_groups( enabled );
+
+		if( mute.groups_muted( ) == before )
 			return;
 
 		console_detail( "[p2sr] dialogue_mute %s, %llu channel paints silenced so far\n",
-		                m_dialogue_mute.enabled( ) ? "on" : "off", printed( m_dialogue_mute.silenced_count( ) ) );
+		                mute.groups_muted( ) ? "on" : "off", printed( mute.silenced_count( ) ) );
 	}
 
 	// shadows already on the portal gun come off when they are next built, which the cache would skip while
