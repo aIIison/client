@@ -58,10 +58,10 @@ namespace p2sr::tests {
 			model.refresh( );
 
 			// the client's commands.
-			const char* const client[]{ "p2sr_restart",      "p2sr_mark",
-			                            "p2sr_goto",         "p2sr_save",
-			                            "p2sr_load",         "noclip",
-			                            "p2sr_timescale",    "p2sr_practice slot_serial",
+			const char* const client[]{ "p2sr_restart", "p2sr_mark",
+			                            "p2sr_goto", "p2sr_save",
+			                            "p2sr_load", "noclip",
+			                            "p2sr_timescale", "p2sr_practice slot_serial",
 			                            "p2sr_trigger edit", "p2sr_trigger zone",
 			                            "toggleconsole" };
 			bool              all = true;
@@ -835,8 +835,8 @@ namespace p2sr::tests {
 			model.refresh( );
 
 			// clear and reset key rows.
-			const std::size_t jump = model.find( "+jump" );
-			const bool cleared = model.clear_key( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
+			const std::size_t jump    = model.find( "+jump" );
+			const bool        cleared = model.clear_key( jump ) && game.m_binds[ settings::key_named( "SPACE" ) ].empty( ) &&
 			                     model.can_undo( ) &&
 			                     std::strcmp( model.undo_text( ), "Cleared the keys of Jump" ) == 0;
 			const std::uint32_t serial = model.undo_serial( );

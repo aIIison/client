@@ -414,8 +414,7 @@ namespace p2sr::tests {
 
 		// stores a board gold for each split of Lasers, the finish's ("End") among them.
 		bool import_set_golds( Store& store, const char* folder ) {
-			const split_t segments[]{ { "Ground", 135 },     { "Mid Room", 418 }, { "Stairs", 400 },
-			                          { "End Trigger", 54 }, { "Flags", 70 },     { "End", 1 } };
+			const split_t segments[]{ { "Ground", 135 }, { "Mid Room", 418 }, { "Stairs", 400 }, { "End Trigger", 54 }, { "Flags", 70 }, { "End", 1 } };
 
 			// a board gold per segment.
 			std::vector< board_gold_t > golds;

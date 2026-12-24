@@ -28,8 +28,7 @@ namespace p2sr::sdk {
 			// plays a file under sound/ ("ui/menu_focus.wav") on the local player, not placed in the world, as the
 			// stock menus do. it is never sent to a server or written into a demo, and follows the game's master
 			// volume.
-			Virtual< void( const char* sample, float volume, int pitch, int flags, float sound_time ), 12 >
-			    EmitAmbientSound;
+			Virtual< void( const char* sample, float volume, int pitch, int flags, float sound_time ), 12 > EmitAmbientSound;
 		};
 	};
 	static_assert( sizeof( IEngineSound ) == 1, "nothing may stand before a Virtual" );
@@ -80,15 +79,21 @@ namespace p2sr::sdk {
 	// finds a sound by its name, or precaches it: null while the sound system is off. it is what EmitAmbientSound calls
 	// first. the name is ours.
 	inline Function< Free< CSfxTable*( const char* name ) > > FindOrPrecacheSound{
-	    engine, "FC 8B 45 08 56 50 [E8 ? ? ? ?]", "0C FF B4 24 90 00 00 00 [E8 ? ? ? ?]" };
+	    engine,
+	    "FC 8B 45 08 56 50 [E8 ? ? ? ?]",
+	    "0C FF B4 24 90 00 00 00 [E8 ? ? ? ?]",
+	};
 
 	// -- the loaded sounds --
 
 	// every sound by its file name handle. the code is the map load's purge of the sounds the new map doesn't use. the
 	// name is ours.
 	using sfx_table_map_t = CUtlMap< void*, CSfxTable* >;
-	inline constexpr Global< sfx_table_map_t > g_SfxTables{ engine, "E8 03 24 01 B9 [? ? ? ?]",
-	                                                        "FF 52 50 C7 04 24 [? ? ? ?] 83" };
+	inline constexpr Global< sfx_table_map_t > g_SfxTables{
+	    engine,
+	    "E8 03 24 01 B9 [? ? ? ?]",
+	    "FF 52 50 C7 04 24 [? ? ? ?] 83",
+	};
 
 	// one sound file's place in a header cache.
 	struct sound_header_entry_t {
@@ -127,7 +132,11 @@ namespace p2sr::sdk {
 	public:
 		// GetInfo, where it picks the map's cache or the game's own one, _master.cache. 1 is where the object has the
 		// latter.
-		static constexpr Signature PickCache{ engine, "F0 EB 03 8B 76 [1: 44]", "73 [1: 44] 85 F6 75 A4" };
+		static constexpr Signature PickCache{
+		    engine,
+		    "F0 EB 03 8B 76 [1: 44]",
+		    "73 [1: 44] 85 F6 75 A4",
+		};
 
 		union {
 			// reads the header again. it goes into the map's cache while a map is loaded.
@@ -143,8 +152,10 @@ namespace p2sr::sdk {
 
 	// where the sound system starts it.
 	inline constexpr Global< CAudioSourceCache* > audiosourcecache{
-	    engine, "0D [? ? ? ?] 8B 15 ? ? ? ? 8B 01 8B 00 83",
-	    "C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 [? ? ? ?]" };
+	    engine,
+	    "0D [? ? ? ?] 8B 15 ? ? ? ? 8B 01 8B 00 83",
+	    "C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 [? ? ? ?]",
+	};
 
 	// the sounds' data.
 	class CAsyncWavDataCache final : public Interface {
@@ -157,8 +168,11 @@ namespace p2sr::sdk {
 	static_assert( sizeof( CAsyncWavDataCache ) == 1, "nothing may stand before a Virtual" );
 
 	// the end of the map load's purge, which flushes it. the name is ours.
-	inline constexpr Global< CAsyncWavDataCache* > g_WaveDataCache{ engine, "[? ? ? ?] 8B 01 8B 50 48 6A 01",
-	                                                                "[? ? ? ?] 83 EC 08 8B 10 6A 01 50 FF 52 48" };
+	inline constexpr Global< CAsyncWavDataCache* > g_WaveDataCache{
+	    engine,
+	    "[? ? ? ?] 8B 01 8B 50 48 6A 01",
+	    "[? ? ? ?] 83 EC 08 8B 10 6A 01 50 FF 52 48",
+	};
 
 	// -- the mixer --
 
@@ -193,8 +207,11 @@ namespace p2sr::sdk {
 	};
 
 	// its code names the mixer's globals.
-	inline constexpr Signature S_StopAllSounds{ engine, "55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B",
-	                                            "55 89 E5 57 56 53 81 EC B8 02" };
+	inline constexpr Signature S_StopAllSounds{
+	    engine,
+	    "55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B",
+	    "55 89 E5 57 56 53 81 EC B8 02",
+	};
 
 	// where it names them, from its start. two are too far into GCC's for the signature's marks.
 	struct mixer_globals_t {
@@ -209,16 +226,25 @@ namespace p2sr::sdk {
 
 	// both are called with the mixer's mutex held, and the names are ours. MIX_PaintChannels calls the first for each
 	// kind and rate of channel, up to that sample.
-	inline Function< Free< void( const channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) > >
-	    PaintChannelList{ engine, "55 8B EC 83 EC 10 | B8 44", "55 89 E5 57 56 53 83 EC 2C | A1 ? ? ? ? F3" };
+	inline Function< Free< void( const channel_indices_t* list, std::int64_t end, int kind, int rate, int divisor ) > > PaintChannelList{
+	    engine,
+	    "55 8B EC 83 EC 10 | B8 44",
+	    "55 89 E5 57 56 53 83 EC 2C | A1 ? ? ? ? F3",
+	};
 
 	// what the mix groups' ducking and layers follow: it sums each group's channels.
-	inline Function< Free< void( ) > > UpdateDucking{ engine, "55 8B EC A1 ? ? ? ? | 81 EC 98",
-	                                                  "A1 ? ? ? ? 8B 40 30 | 85 C0 0F 85 ? ? ? ? 55" };
+	inline Function< Free< void( ) > > UpdateDucking{
+	    engine,
+	    "55 8B EC A1 ? ? ? ? | 81 EC 98",
+	    "A1 ? ? ? ? 8B 40 30 | 85 C0 0F 85 ? ? ? ? 55",
+	};
 
 	// a mix group's id by its name, -1 when there is none. it is what S_GetMixGroupIndex calls, without its warning.
 	// the name is ours.
-	inline Function< Free< int( const char* name ) > > FindMixGroup{ engine, "75 08 56 [E8 ? ? ? ?] 83 C4 04 83",
-	                                                                 "1C 53 [E8 ? ? ? ?] 83 C4 10 83 F8 7F" };
+	inline Function< Free< int( const char* name ) > > FindMixGroup{
+	    engine,
+	    "75 08 56 [E8 ? ? ? ?] 83 C4 04 83",
+	    "1C 53 [E8 ? ? ? ?] 83 C4 10 83 F8 7F",
+	};
 
 }

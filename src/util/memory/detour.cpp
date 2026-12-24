@@ -22,8 +22,8 @@ namespace p2sr {
 			return false;
 
 		// a page for the trampoline.
-		const std::size_t size = os::page_size( );
-		auto* trampoline = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
+		const std::size_t size       = os::page_size( );
+		auto*             trampoline = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
 		if( !trampoline )
 			return false;
 
@@ -50,7 +50,7 @@ namespace p2sr {
 		// the function's own bytes are patched only while they still are the ones copied above; the spare bytes
 		// after the jump become nops.
 		const std::vector< std::uint8_t > expected( code, code + prologue );
-		const auto jump = x86::relative_jump( Address{ function }, Address{ replacement }, prologue );
+		const auto                        jump = x86::relative_jump( Address{ function }, Address{ replacement }, prologue );
 
 		if( !m_patch.install( function, expected, jump ) ) {
 			m_trampoline      = nullptr;

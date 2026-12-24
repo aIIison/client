@@ -512,7 +512,7 @@ namespace p2sr::recorded_partner {
 
 				if( press.m_tick <= pressed ) {
 					const std::int32_t off = released( runner.m_presses, index );
-					counts = off < 0 || off > pressed || pressed - press.m_tick <= seconds_ticks( of_group->m_lasts );
+					counts                 = off < 0 || off > pressed || pressed - press.m_tick <= seconds_ticks( of_group->m_lasts );
 				}
 				else if( !chosen ) {
 					counts = lasts > 0 ? press.m_tick - pressed <= lasts : up < 0 || press.m_tick < up;

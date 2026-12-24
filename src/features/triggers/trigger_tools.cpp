@@ -555,7 +555,7 @@ namespace p2sr::triggers {
 
 			const map_entity_t& entity = m_entities.m_entities[ pick.m_entity ];
 			const zone_t        box{ entity.m_center, entity.m_size, entity.m_yaw };
-			const bool tied = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
+			const bool          tied = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
 
 			if( tied ) {
 				const rule_t& rule = set.m_rules[ static_cast< std::size_t >( pick.m_rule ) ];

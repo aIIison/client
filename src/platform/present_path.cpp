@@ -112,7 +112,7 @@ namespace p2sr {
 		}
 
 		constexpr const char* names[]{ "IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED" };
-		const char* name = mode < static_cast< std::int32_t >( std::size( names ) ) ? names[ mode ] : "another mode";
+		const char*           name = mode < static_cast< std::int32_t >( std::size( names ) ) ? names[ mode ] : "another mode";
 
 		if( window_vsync && mode == 2 )
 			std::snprintf( text, size, "presented in %s (mat_vsync in a window, through the client's Vulkan layer)",

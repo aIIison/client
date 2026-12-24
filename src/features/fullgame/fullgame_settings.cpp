@@ -105,8 +105,8 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_setting( setting_id_t setting ) {
-		const setting_id_t own[]{ m_category_setting, m_chapters_setting,    m_experimental_setting,
-		                          m_start_setting,    m_betsrighter_setting, m_fly_setting };
+		const setting_id_t own[]{ m_category_setting, m_chapters_setting, m_experimental_setting,
+		                          m_start_setting, m_betsrighter_setting, m_fly_setting };
 
 		if( std::find( std::begin( own ), std::end( own ), setting ) != std::end( own ) )
 			read_settings( );

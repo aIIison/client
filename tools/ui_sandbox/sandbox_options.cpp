@@ -106,7 +106,7 @@ namespace p2sr::sandbox {
 
 			// is it a layout, or one of the sample's states?
 			hud::layout_id_t layout{ };
-			bool named = hud::layout_named( variant.c_str( ), layout ) || variant.rfind( "partner-", 0 ) == 0;
+			bool             named = hud::layout_named( variant.c_str( ), layout ) || variant.rfind( "partner-", 0 ) == 0;
 
 			for( const char* state :
 			     { "demo", "nobar", "clean", "leave", "leave-clean", "maps", "present", "coop-splits", "coop-done",
@@ -423,16 +423,23 @@ namespace p2sr::sandbox {
 		};
 
 		constexpr text_t texts[]{
-		    { "--scaling", &options_t::m_scaling },       { "--colour", &options_t::m_colour },
-		    { "--record", &options_t::m_record },         { "--timeline", &options_t::m_timeline },
-		    { "--screenshot", &options_t::m_screenshot }, { "--game", &options_t::m_game },
-		    { "--badge", &options_t::m_badge },           { "--compare", &options_t::m_compare },
-		    { "--stylesheet", &options_t::m_stylesheet }, { "--player", &options_t::m_player },
+		    { "--scaling", &options_t::m_scaling },
+		    { "--colour", &options_t::m_colour },
+		    { "--record", &options_t::m_record },
+		    { "--timeline", &options_t::m_timeline },
+		    { "--screenshot", &options_t::m_screenshot },
+		    { "--game", &options_t::m_game },
+		    { "--badge", &options_t::m_badge },
+		    { "--compare", &options_t::m_compare },
+		    { "--stylesheet", &options_t::m_stylesheet },
+		    { "--player", &options_t::m_player },
 		};
 
 		constexpr number_t numbers[]{
-		    { "--chapter", &options_t::m_chapter },    { "--frames", &options_t::m_record_frames },
-		    { "--switch", &options_t::m_switch_page }, { "--width", &options_t::m_width },
+		    { "--chapter", &options_t::m_chapter },
+		    { "--frames", &options_t::m_record_frames },
+		    { "--switch", &options_t::m_switch_page },
+		    { "--width", &options_t::m_width },
 		    { "--height", &options_t::m_height },
 		};
 

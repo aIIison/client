@@ -329,11 +329,17 @@ namespace p2sr::tests {
 			};
 
 			constexpr pair_t pairs[]{
-			    { "Doors", "184544", "184545" },          { "Buttons", "111780", "111781" },
-			    { "Lasers", "67591", "67590" },           { "Laser Crusher", "156179", "156180" },
-			    { "Flings", "131850", "131849" },         { "Infinifling", "160257", "160256" },
-			    { "Vertical Flings", "95164", "95163" },  { "Fling Crushers", "124194", "124195" },
-			    { "Bridge Testing", "129453", "129454" }, { "Wall Repulsion", "85067", "85066" }, };
+			    { "Doors", "184544", "184545" },
+			    { "Buttons", "111780", "111781" },
+			    { "Lasers", "67591", "67590" },
+			    { "Laser Crusher", "156179", "156180" },
+			    { "Flings", "131850", "131849" },
+			    { "Infinifling", "160257", "160256" },
+			    { "Vertical Flings", "95164", "95163" },
+			    { "Fling Crushers", "124194", "124195" },
+			    { "Bridge Testing", "129453", "129454" },
+			    { "Wall Repulsion", "85067", "85066" },
+			};
 			bool all = true;
 
 			for( const pair_t& pair : pairs ) {
@@ -782,8 +788,8 @@ namespace p2sr::tests {
 			pair.start( start );
 			follow_walking( pair, start, start + 60 );
 
-			const std::vector< std::string >& lines = world.m_outcomes.m_lines;
-			const bool found_linked                 = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 &&
+			const std::vector< std::string >& lines        = world.m_outcomes.m_lines;
+			const bool                        found_linked = pair.outcomes_delivered( ) == 1 && pair.outcomes_missed( ) == 0 &&
 			                          lines.size( ) == 1 &&
 			                          lines[ 0 ].find( "prop_portal\"),947)" ) != std::string::npos;
 

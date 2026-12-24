@@ -153,10 +153,10 @@ namespace p2sr {
 		// layers, for filters: a fading screen (p2sr_fade) and opacity( ). a layer is a render target texture the size
 		// of the back buffer, made on first use and kept until a Reset or a resize; past max_layers deep, or if one
 		// can't be made, the content is drawn straight into the layer below.
-		Rml::LayerHandle PushLayer( ) override;
-		void CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode,
-		                      Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
-		void PopLayer( ) override;
+		Rml::LayerHandle          PushLayer( ) override;
+		void                      CompositeLayers( Rml::LayerHandle source, Rml::LayerHandle destination, Rml::BlendMode blend_mode,
+		                                           Rml::Span< const Rml::CompiledFilterHandle > filters ) override;
+		void                      PopLayer( ) override;
 		Rml::CompiledFilterHandle CompileFilter( const Rml::String& name, const Rml::Dictionary& parameters ) override;
 		void                      ReleaseFilter( Rml::CompiledFilterHandle filter ) override;
 

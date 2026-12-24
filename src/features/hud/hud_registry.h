@@ -274,9 +274,9 @@ namespace p2sr::hud {
 		bool        migrate( entry_t& entry, const layout_t* old_default );
 		bool        migrate_single( entry_t& entry, const layout_t* old_default );
 		void        migrate_names( );
-		void save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
-		void store( const entry_t& entry );
-		void tell_mods( ) const;
+		void        save( entry_t& entry, layout_id_t layout, const placement_t& placement, const option_values_t& values );
+		void        store( const entry_t& entry );
+		void        tell_mods( ) const;
 
 		// what the file holds for an element in one layout: what differs from its defaults.
 		json::value_t changed_fields( const entry_t& entry, std::size_t layout ) const;

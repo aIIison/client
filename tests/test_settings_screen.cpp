@@ -253,12 +253,12 @@ namespace p2sr::tests {
 
 			const settings::row_t* shown  = settings_row( model, "Show the timer" );
 			const settings::row_t* digits = settings_row( model, "Decimal places" );
-			const bool             timer = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits &&
+			const bool             timer  = shown && shown->m_on && std::strcmp( shown->m_value, "On" ) == 0 && digits &&
 			                   std::strcmp( digits->m_value, "3" ) == 0 && digits->m_minimum == 0.0f &&
 			                   digits->m_maximum == 3.0f;
 			model.select_page( 0 );
 			const settings::row_t* scale = settings_row( model, "HUD scale" );
-			const bool             hud = scale && std::strcmp( scale->m_value, "1" ) == 0 && scale->m_minimum == 0.5f &&
+			const bool             hud   = scale && std::strcmp( scale->m_value, "1" ) == 0 && scale->m_minimum == 0.5f &&
 			                 scale->m_maximum == 2.0f;
 			model.select_page( 2 );
 			const settings::row_t* name    = settings_row( model, "Demo name" );
@@ -268,7 +268,7 @@ namespace p2sr::tests {
 			settings::SettingsModel mods( config, true );
 			mods.show_page( "mods" );
 			const settings::row_t* restart = settings_row( mods, "Restart" );
-			const bool binds = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict &&
+			const bool             binds   = restart && std::strcmp( restart->m_value, "S" ) == 0 && restart->m_conflict &&
 			                   std::strcmp( restart->m_note, "Also bound to Reset alpha" ) == 0;
 			const settings::row_t* reset = settings_row( mods, "Reset alpha" );
 
@@ -359,7 +359,7 @@ namespace p2sr::tests {
 
 			const setting_id_t ghost = config.find( "feature_pb_ghost" );
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
-			bool               ok = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
+			bool               ok    = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
 			          config.find( "feature_settings_screen" ) == invalid_setting &&
 			          config.find( "feature_pause_menu" ) == invalid_setting &&
 			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 27;
@@ -413,7 +413,7 @@ namespace p2sr::tests {
 
 			// p2sr_feature: the setting follows, nothing is applied again.
 			const int applied = client.m_applied;
-			ok = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
+			ok                = ok && rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
 			     !rows.set( feature_t::main_menu, 0 );
 
 			// a row that couldn't start: locked, with why.
@@ -462,7 +462,7 @@ namespace p2sr::tests {
 			// follows them (one row on is on again); the other rows keep theirs.
 			const setting_id_t faster = config.find( "performance_rendering" );
 			const setting_id_t loads  = config.find( "performance_loading" );
-			bool               ok = faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) &&
+			bool               ok     = faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) &&
 			          model.toggle( faster ) && !config.toggle( faster ) &&
 			          !config.toggle( config.find( "feature_shadow_cache" ) ) &&
 			          !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
@@ -510,7 +510,7 @@ namespace p2sr::tests {
 			// and plain options are locked, the note is the heading's once, a bind can't hold
 			// them, the other rows stay free, and unlocking frees them again.
 			const setting_info_t arm{ "test_arm", "client", "Crosshair", "Arm length", "", setting_type_t::integer,
-			                          6.0,        0.0,      64.0,        nullptr };
+			                          6.0, 0.0, 64.0, nullptr };
 			const setting_id_t   arm_id    = config.add( arm );
 			const setting_id_t   crosshair = config.find( "feature_custom_crosshair" );
 			const char*          note      = "Locked while a map is loaded: change it from the main menu";
@@ -691,11 +691,11 @@ namespace p2sr::tests {
 			settings::SettingsModel model( config );
 			model.rebuild( );
 
-			const setting_id_t digits = config.find( "timer_digits" );
-			const setting_id_t scale  = config.find( "sample_scale" );
-			const setting_id_t tiny   = config.find( "tiny" );
-			const auto same    = []( float value, float expected ) { return std::fabs( value - expected ) < 1e-6f; };
-			const bool partial = !model.set_value( scale, "-" ) && !model.set_value( scale, "" ) &&
+			const setting_id_t digits  = config.find( "timer_digits" );
+			const setting_id_t scale   = config.find( "sample_scale" );
+			const setting_id_t tiny    = config.find( "tiny" );
+			const auto         same    = []( float value, float expected ) { return std::fabs( value - expected ) < 1e-6f; };
+			const bool         partial = !model.set_value( scale, "-" ) && !model.set_value( scale, "" ) &&
 			                     !model.set_value( scale, "." ) && same( config.decimal( scale ), 1.0f );
 			const bool decimal = model.set_value( scale, "1." ) && same( config.decimal( scale ), 1.0f ) &&
 			                     model.set_value( scale, "0.75" ) && same( config.decimal( scale ), 0.75f ) &&
@@ -950,8 +950,8 @@ namespace p2sr::tests {
 			const bool page = screen.model( ).page_count( ) == 1 &&
 			                  settings_outline( screen.model( ) ).find( "0:About|2:P2SR Client " ) != std::string::npos;
 
-			const std::size_t rows = *screen.model( ).row_count( );
-			const bool again = about.install( config, screen, version( ), "" ) && *screen.model( ).row_count( ) == rows;
+			const std::size_t rows  = *screen.model( ).row_count( );
+			const bool        again = about.install( config, screen, version( ), "" ) && *screen.model( ).row_count( ) == rows;
 			about.remove( );
 
 			if( !( shown && page && again ) )
@@ -967,8 +967,8 @@ namespace p2sr::tests {
 			// scroll's own sub-section moves only the highlight; a page that opens is there at once.
 			const settings::page_jump_t start = screen.page_jump( video );
 			screen.set_subsection( video, 1, 7 );
-			const settings::page_jump_t to = screen.page_jump( video );
-			const bool jumps = start.m_instant && to.m_serial == start.m_serial + 1 && to.m_section == 1 &&
+			const settings::page_jump_t to    = screen.page_jump( video );
+			const bool                  jumps = start.m_instant && to.m_serial == start.m_serial + 1 && to.m_section == 1 &&
 			                   to.m_row == 7 && !to.m_instant && screen.subsection( video ) == 1;
 			screen.spy_subsection( video, 2 );
 			const bool spied = screen.subsection( video ) == 2 && screen.page_jump( video ).m_serial == to.m_serial;
@@ -1070,7 +1070,7 @@ namespace p2sr::tests {
 			// whole numbers step by one and stop at the end.
 			const setting_id_t digits = config.find( "timer_digits" );
 			const setting_id_t scale  = config.find( "sample_scale" );
-			const bool whole = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) &&
+			const bool         whole  = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) &&
 			                   model.step( digits, 1 ) && config.integer( digits ) == 3;
 
 			// 0.5 to 2 steps automatically, never more than crosses it in

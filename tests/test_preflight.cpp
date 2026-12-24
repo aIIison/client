@@ -28,10 +28,10 @@ namespace p2sr::tests {
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
 			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
-			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run",
+			setup.m_badge            = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run",
 			                  reasons, rules ? 1u : 0u, 0u };
-			setup.m_mode   = run_mode_t::run;
-			setup.m_values = default_features( );
+			setup.m_mode             = run_mode_t::run;
+			setup.m_values           = default_features( );
 			setup.m_available.fill( true );
 			setup.m_rule_starts.fill( std::nanf( "" ) );
 
@@ -152,8 +152,8 @@ namespace p2sr::tests {
 			if( !no_hold )
 				return false;
 
-			const std::size_t both = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ),
-			                                    tested );
+			const std::size_t both      = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ),
+			                                         tested );
 			const std::size_t practices = lines_for( stock_setup( bit( reason_t::practice ) ), practice );
 			const bool        same_key =
 			    both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) &&
@@ -447,7 +447,7 @@ namespace p2sr::tests {
 			rig.m_log.m_setup                  = stock_setup( bit( reason_t::rules ) );
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
-			const bool                  fixed = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
+			const bool                  fixed  = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
 			screen.remove( );
 
 			return opened && fixed;
@@ -610,7 +610,7 @@ namespace p2sr::tests {
 
 			// the start is held.
 			preflight::PreflightScreen& screen = rig.m_screen;
-			const bool held = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) &&
+			const bool                  held   = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) &&
 			                  g_starts.m_log.empty( ) && rig.m_log.m_log.empty( );
 
 			// Turn cheats off, then Play anyway's stop below it.
@@ -809,8 +809,8 @@ namespace p2sr::tests {
 			// going on with the run, from a save.
 			preflight::start_t goes_on = chamber( "save" );
 			goes_on.m_run_goes_on      = true;
-			const bool held   = screen.start( goes_on ) && screen.holding( ) && g_starts.m_log == "start restart;";
-			const bool played = screen.play( ) && screen.start( goes_on ) && !screen.showing( ) &&
+			const bool held            = screen.start( goes_on ) && screen.holding( ) && g_starts.m_log == "start restart;";
+			const bool played          = screen.play( ) && screen.start( goes_on ) && !screen.showing( ) &&
 			                    g_starts.m_log == "start restart;start save;start save;";
 
 			// cheats still on hold the restart.

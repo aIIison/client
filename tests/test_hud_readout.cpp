@@ -101,7 +101,7 @@ namespace p2sr::tests {
 
 				// the position alone has a point, its origin by default.
 				const std::size_t point = table.find( "point" );
-				ok = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 &&
+				ok                      = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 &&
 				     values[ table.find( "labels" ) ] == 1 && values[ table.find( "layout" ) ] == 0 &&
 				     ( readout == 0
 				           ? point < table.count( ) && table.at( point )->m_type == hud::option_type_t::choice &&
@@ -373,9 +373,12 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "readout_format", test_readout_format },     { "readout_options", test_readout_options },
-		    { "readout_cost", test_readout_cost },         { "readout_eye", test_readout_eye },
-		    { "readout_run_mode", test_readout_run_mode }, { "readout_preview", test_readout_preview },
+		    { "readout_format", test_readout_format },
+		    { "readout_options", test_readout_options },
+		    { "readout_cost", test_readout_cost },
+		    { "readout_eye", test_readout_eye },
+		    { "readout_run_mode", test_readout_run_mode },
+		    { "readout_preview", test_readout_preview },
 		};
 	}
 

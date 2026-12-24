@@ -609,8 +609,8 @@ namespace p2sr {
 						const float blue_difference = sample( decoder, 1, x, y ) - 128.0f;
 						const float red_difference  = sample( decoder, 2, x, y ) - 128.0f;
 						pixel[ 0 ]                  = clamp_byte( luma + 1.402f * red_difference );
-						pixel[ 1 ] = clamp_byte( luma - 0.344136f * blue_difference - 0.714136f * red_difference );
-						pixel[ 2 ] = clamp_byte( luma + 1.772f * blue_difference );
+						pixel[ 1 ]                  = clamp_byte( luma - 0.344136f * blue_difference - 0.714136f * red_difference );
+						pixel[ 2 ]                  = clamp_byte( luma + 1.772f * blue_difference );
 					}
 
 					pixel[ 3 ] = 255;

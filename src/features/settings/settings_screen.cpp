@@ -62,8 +62,13 @@ namespace p2sr::settings {
 
 		// Settings > General > Interface: Auto (ui_scale.h) or a fixed size; the stored id is the percent.
 		constexpr setting_choice_t interface_scales[]{
-		    { "auto", "Auto" }, { "80", "80%" },   { "90", "90%" },   { "100", "100%" },
-		    { "110", "110%" },  { "125", "125%" }, { "150", "150%" },
+		    { "auto", "Auto" },
+		    { "80", "80%" },
+		    { "90", "90%" },
+		    { "100", "100%" },
+		    { "110", "110%" },
+		    { "125", "125%" },
+		    { "150", "150%" },
 		};
 
 		constexpr setting_info_t interface_scale_info{ SettingsScreen::interface_scale_setting,
@@ -170,8 +175,16 @@ namespace p2sr::settings {
 
 		// the serial after where it jumps.
 		constexpr const char* names[]{
-		    "rows",     "sections",     "section",     "list_page", "jump_section",
-		    "jump_row", "jump_instant", "jump_serial", "capturing", "highlight",
+		    "rows",
+		    "sections",
+		    "section",
+		    "list_page",
+		    "jump_section",
+		    "jump_row",
+		    "jump_instant",
+		    "jump_serial",
+		    "capturing",
+		    "highlight",
 		};
 		for( const char* name : names )
 			m_ui.dirty( m_handle, name );

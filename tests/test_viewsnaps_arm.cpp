@@ -79,8 +79,8 @@ namespace p2sr::tests {
 
 			static void where( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
 				challenge = static_cast< engine_rig_t* >( context )->m_challenge;
-				here     = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
-				category = challenge ? "sp_cm" : "fullgame";
+				here      = { challenge ? single_player | challenge_mode : single_player | fullgame, "sp_a3_crazy_box" };
+				category  = challenge ? "sp_cm" : "fullgame";
 			}
 
 			static void set_divider( void* context, std::uint32_t x, std::uint32_t y ) {

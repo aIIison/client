@@ -430,7 +430,7 @@ namespace p2sr::tests {
 			add_coop_packet( demo, packet );
 			add_frame( demo, 7, 200 );
 			std::vector< gate_change_t > changes;
-			const bool read = demos::read_gate_changes( demo.data( ), demo.size( ), demos::seen_by_blue, changes ) &&
+			const bool                   read = demos::read_gate_changes( demo.data( ), demo.size( ), demos::seen_by_blue, changes ) &&
 			                  changes.empty( );
 
 			std::vector< std::uint8_t > broken = demo_bytes( "mp_coop_doors", 200 );

@@ -364,12 +364,12 @@ namespace p2sr::cm {
 		bool                                                              m_can_compare{ };  // its rows have Compare
 		std::int32_t                                                      m_tab{ };          // a panel_tab_t
 
-		setting_id_t                 m_tab_setting{ invalid_setting };                       // board_tab_setting
-		std::int32_t                 m_focus{ -1 };                                          // a panel_focus_t
-		std::int32_t                 m_board_button{ };  // a board_button_t, on a focused row
-		bool                         m_board_coop{ };    // the board's runs are coop: its robots' key shows
-		std::int32_t                 m_waiting{ };       // for the boards: 1 the PB history, 2 the numbers too
-		attempts::StatsView          m_stats;            // built only while its tab shows
+		setting_id_t                 m_tab_setting{ invalid_setting };  // board_tab_setting
+		std::int32_t                 m_focus{ -1 };                     // a panel_focus_t
+		std::int32_t                 m_board_button{ };                 // a board_button_t, on a focused row
+		bool                         m_board_coop{ };                   // the board's runs are coop: its robots' key shows
+		std::int32_t                 m_waiting{ };                      // for the boards: 1 the PB history, 2 the numbers too
+		attempts::StatsView          m_stats;                           // built only while its tab shows
 		boards::board_panel_t        m_panel{ };
 		board_window_t               m_window{ };
 		std::size_t                  m_window_count{ 1 };

@@ -687,8 +687,12 @@ namespace p2sr::boards {
 
 	bool Boards::fetching_runs( ) const noexcept {
 		const board_request_id_t requests[]{
-		    m_compare_fetch.m_request, m_own_fetch.m_request,         m_view_fetch.m_request,
-		    m_ghost_demo.m_request,    m_partner_demo[ 0 ].m_request, m_partner_demo[ 1 ].m_request,
+		    m_compare_fetch.m_request,
+		    m_own_fetch.m_request,
+		    m_view_fetch.m_request,
+		    m_ghost_demo.m_request,
+		    m_partner_demo[ 0 ].m_request,
+		    m_partner_demo[ 1 ].m_request,
 		    m_watched_fetch,
 		};
 

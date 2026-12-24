@@ -45,7 +45,7 @@ namespace p2sr::triggers {
 		bool download( const base_update_options_t& options, const upstream_commit_t& latest,
 		               const std::string& staging, const std::string& fresh, std::string& problem ) {
 			const std::string commit = latest.m_commit.substr( 0, 7 );
-			const std::string url = upstream::api_url( base_upstream, "git/trees/" + latest.m_commit + "?recursive=1" );
+			const std::string url    = upstream::api_url( base_upstream, "git/trees/" + latest.m_commit + "?recursive=1" );
 
 			// ask which files the commit has.
 			std::string text;

@@ -269,7 +269,7 @@ namespace p2sr::game_options {
 
 		if( place != map_place_t::everywhere ) {
 			const bool only_there = m_map.face( code, place ).m_lit;
-			done = only_there ? take_place_jobs( code, place ) : add_job( code, "", place_of( place ), false );
+			done                  = only_there ? take_place_jobs( code, place ) : add_job( code, "", place_of( place ), false );
 		}
 		else {
 			done = m_model.bind( code, "" );

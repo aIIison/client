@@ -55,8 +55,8 @@ namespace p2sr::tests {
 
 			const cm::board_source_t board{ &fake_board, nullptr, nullptr };
 			cm::chamber_row_t        rows[ cm::max_rows ]{ };
-			const std::size_t        count = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
-			const bool chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) &&
+			const std::size_t        count   = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
+			const bool               chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) &&
 			                     text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
 			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap &&
 			                     text_is( rows[ 0 ].m_gap, dash ) && rows[ 0 ].m_attempts == 1 &&

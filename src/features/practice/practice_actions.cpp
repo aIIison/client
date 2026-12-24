@@ -73,9 +73,15 @@ namespace p2sr::practice {
 		add_server_settings( config );
 
 		const setting_id_t settings[]{
-		    m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
-		    m_noclip_row,         m_timescale_row,           m_ehm_slot_setting,
-		    m_ehm_serial_setting, m_guest_bookmarks_setting, m_guest_savestates_setting,
+		    m_slot_setting,
+		    m_savestate_slot_setting,
+		    m_timescale_setting,
+		    m_noclip_row,
+		    m_timescale_row,
+		    m_ehm_slot_setting,
+		    m_ehm_serial_setting,
+		    m_guest_bookmarks_setting,
+		    m_guest_savestates_setting,
 		};
 
 		for( const setting_id_t setting : settings ) {

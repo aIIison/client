@@ -71,8 +71,8 @@ namespace p2sr::tests {
 			const std::vector< std::uint8_t > bytes     = host_demo( );
 			const demos::recording_t          recording = demos::recording_robot( data( bytes ), bytes.size( ) );
 			robot_track_t                     blue, orange;
-			const bool read_blue   = demos::read_robot_track( data( bytes ), bytes.size( ), robot_t::blue, blue );
-			const bool read_orange = demos::read_robot_track( data( bytes ), bytes.size( ), robot_t::orange, orange );
+			const bool                        read_blue   = demos::read_robot_track( data( bytes ), bytes.size( ), robot_t::blue, blue );
+			const bool                        read_orange = demos::read_robot_track( data( bytes ), bytes.size( ), robot_t::orange, orange );
 
 			// both are read, and the demo says it's blue's.
 			bool good = recording.m_robot == robot_t::blue && !recording.m_split_screen && read_blue && read_orange;
@@ -130,8 +130,8 @@ namespace p2sr::tests {
 			// read the recording and orange's track.
 			const demos::recording_t recording = demos::recording_robot( data( bytes ), bytes.size( ) );
 			robot_track_t            orange;
-			const bool read = demos::read_robot_track( data( bytes ), bytes.size( ), robot_t::orange, orange );
-			bool       good = recording.m_robot == robot_t::blue && recording.m_split_screen && read &&
+			const bool               read = demos::read_robot_track( data( bytes ), bytes.size( ), robot_t::orange, orange );
+			bool                     good = recording.m_robot == robot_t::blue && recording.m_split_screen && read &&
 			            orange.m_source == track_source_t::split_screen;
 
 			// every tick of orange's, from its own view.
@@ -316,9 +316,9 @@ namespace p2sr::tests {
 			const auto*              data_bytes = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 			const demos::recording_t recording  = demos::recording_robot( data_bytes, bytes.size( ) );
 			robot_track_t            blue, orange;
-			const bool read_blue   = demos::read_robot_track( data_bytes, bytes.size( ), robot_t::blue, blue );
-			const bool read_orange = demos::read_robot_track( data_bytes, bytes.size( ), robot_t::orange, orange );
-			const bool read        = read_blue && read_orange;
+			const bool               read_blue   = demos::read_robot_track( data_bytes, bytes.size( ), robot_t::blue, blue );
+			const bool               read_orange = demos::read_robot_track( data_bytes, bytes.size( ), robot_t::orange, orange );
+			const bool               read        = read_blue && read_orange;
 			std::printf( "    robot track solo coop: read %d %d, split %d, sources %d %d\n", read_blue, read_orange,
 			             recording.m_split_screen, static_cast< int >( blue.m_source ),
 			             static_cast< int >( orange.m_source ) );

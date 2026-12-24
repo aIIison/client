@@ -30,10 +30,10 @@ namespace p2sr::game_options {
 			std::string           setting;
 			if( !named.m_own && settings::parse_setting_bind( part.c_str( ), kind, setting ) ) {
 				settings::value_pair_t pair;
-				const bool values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
-				job.m_source      = key_source_t::setting;
-				job.m_target      = values ? pair.m_name : setting;
-				job.m_where       = named.m_where.empty( ) ? "Settings" : named.m_where;
+				const bool             values = settings::number_bind( kind ) && settings::parse_value_pair( setting, pair );
+				job.m_source                  = key_source_t::setting;
+				job.m_target                  = values ? pair.m_name : setting;
+				job.m_where                   = named.m_where.empty( ) ? "Settings" : named.m_where;
 
 				return job;
 			}

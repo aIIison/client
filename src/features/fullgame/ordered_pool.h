@@ -9,6 +9,6 @@ namespace p2sr::run_demos {
 	// job starts only within width of the oldest one not done yet, so at most width results wait at once. either
 	// returning false stops it, once the running jobs ended. true when every job was done.
 	bool run_ordered( std::size_t count, std::size_t width,
-					  bool ( *work )( void* context, std::size_t index ),
-					  bool ( *done )( void* context, std::size_t index ), void* context );
+	                  bool ( *work )( void* context, std::size_t index ),
+	                  bool ( *done )( void* context, std::size_t index ), void* context );
 }

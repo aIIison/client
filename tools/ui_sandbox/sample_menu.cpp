@@ -49,7 +49,7 @@ namespace p2sr::sandbox {
 			// every few attempts a finish; the rest end somewhere in the run.
 			const bool         finish = ( index + 1 ) % step == 0 && ( index + 1 ) / step <= slower;
 			const double       share  = 0.25 + 0.7 * ( index * 0.618034 - std::floor( index * 0.618034 ) );
-			const std::int32_t ticks = finish ? pb + 60 + 9 * ( index % 7 ) : static_cast< std::int32_t >( pb * share );
+			const std::int32_t ticks  = finish ? pb + 60 + 9 * ( index % 7 ) : static_cast< std::int32_t >( pb * share );
 			m_store.record_attempt(
 			    attempt( map, finish ? attempt_result_t::finished : attempt_result_t::reset, ticks, at ), nullptr, 0 );
 		}

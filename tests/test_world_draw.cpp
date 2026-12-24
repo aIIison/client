@@ -197,8 +197,11 @@ namespace p2sr::tests {
 		// up 4 pixels clear; a fourth would go too far; the one apart stays.
 		bool check_label_stacking( ) {
 			overlay::label_box_t boxes[ 5 ]{
-			    { 100, 100, 80, 26, 0, false }, { 110, 104, 60, 26, 0, false }, { 90, 98, 100, 26, 0, false },
-			    { 300, 100, 80, 26, 0, false }, { 100, 100, 80, 26, 0, false },
+			    { 100, 100, 80, 26, 0, false },
+			    { 110, 104, 60, 26, 0, false },
+			    { 90, 98, 100, 26, 0, false },
+			    { 300, 100, 80, 26, 0, false },
+			    { 100, 100, 80, 26, 0, false },
 			};
 
 			overlay::layout_labels( boxes, 5, 4, 70 );

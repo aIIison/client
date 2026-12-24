@@ -105,8 +105,8 @@ namespace p2sr::settings {
 			return false;
 
 		const std::string& file = m_maps[ index ].m_file;
-		const auto same = [ &file ]( const std::string& map ) { return equal_without_case( map, file.c_str( ) ); };
-		const auto at   = std::find_if( named.begin( ), named.end( ), same );
+		const auto         same = [ &file ]( const std::string& map ) { return equal_without_case( map, file.c_str( ) ); };
+		const auto         at   = std::find_if( named.begin( ), named.end( ), same );
 
 		if( at != named.end( ) )
 			named.erase( at );

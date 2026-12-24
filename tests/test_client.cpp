@@ -367,7 +367,7 @@ namespace p2sr::tests {
 
 			const setting_id_t    dxvk_id = config.find( "feature_newer_dxvk" );
 			const setting_info_t* dxvk    = config.info( dxvk_id );
-			const bool on = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk &&
+			const bool            on      = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk &&
 			                dxvk->m_default == 1.0 && config.toggle( dxvk_id );
 			client.shutdown( );
 			client_owner.reset( );
@@ -727,7 +727,7 @@ namespace p2sr::tests {
 			browser.key( ui_key::p );
 
 			const std::int32_t selected = practice.selected( );
-			const bool at = practice.showing( ) && practice.chapter( ) == cm::chapter_of( map ) && selected >= 0 &&
+			const bool         at       = practice.showing( ) && practice.chapter( ) == cm::chapter_of( map ) && selected >= 0 &&
 			                std::strcmp( game_maps( )[ selected ].m_file, map ) == 0;
 			const bool ready = practice.challenge( ) && client.mode( ) == mode;
 

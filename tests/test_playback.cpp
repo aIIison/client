@@ -429,7 +429,7 @@ namespace p2sr::tests {
 			watch.install( { &events, log_list_play, log_list_back, &log, list_ends } );
 
 			game_state_t state{ };
-			const auto frame = [ & ]( bool playing, bool loading ) { watch_frame( events, state, playing, loading ); };
+			const auto   frame = [ & ]( bool playing, bool loading ) { watch_frame( events, state, playing, loading ); };
 
 			const std::vector< std::string > paths{ "/x/a.dem", "/x/b.dem", "/x/c.dem", "/x/d.dem" };
 

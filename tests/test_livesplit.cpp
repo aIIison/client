@@ -102,7 +102,7 @@ namespace p2sr::tests {
 			std::uint8_t       frame[ 256 ]{ };
 			const std::uint8_t hello[]{ 0x81, 0x05, 'H', 'e', 'l', 'l', 'o' };
 			const std::string  long_text( 200, 'x' );
-			const bool frames = livesplit_ws_frame( LIVESPLIT_WS_TEXT, "Hello", 5, frame, sizeof( frame ) ) == 7 &&
+			const bool         frames = livesplit_ws_frame( LIVESPLIT_WS_TEXT, "Hello", 5, frame, sizeof( frame ) ) == 7 &&
 			                    std::memcmp( frame, hello, 7 ) == 0 &&
 			                    livesplit_ws_frame( LIVESPLIT_WS_TEXT, long_text.data( ), 200, frame,
 			                                        sizeof( frame ) ) == 204 &&
@@ -117,8 +117,8 @@ namespace p2sr::tests {
 			std::size_t        payload_length{ };
 			const bool         partial = livesplit_ws_read_frame( masked, 6, &opcode, payload, sizeof( payload ),
 			                                                      &payload_length ) == 0;
-			const bool whole = livesplit_ws_read_frame( masked, sizeof( masked ), &opcode, payload, sizeof( payload ),
-			                                            &payload_length ) == sizeof( masked ) &&
+			const bool         whole   = livesplit_ws_read_frame( masked, sizeof( masked ), &opcode, payload, sizeof( payload ),
+			                                                      &payload_length ) == sizeof( masked ) &&
 			                   opcode == LIVESPLIT_WS_TEXT && payload_length == 5 &&
 			                   std::memcmp( payload, "Hello", 5 ) == 0;
 			const bool refused = livesplit_ws_read_frame( unmasked, sizeof( unmasked ), &opcode, payload,
@@ -279,13 +279,13 @@ namespace p2sr::tests {
 
 			// a stand-in server, and the mod pointed at it.
 			const livesplit_socket_t listener = livesplit_os_listen( "127.0.0.1", 0 );
-			const std::int32_t       port = listener == LIVESPLIT_NO_SOCKET ? 0 : livesplit_os_bound_port( listener );
+			const std::int32_t       port     = listener == LIVESPLIT_NO_SOCKET ? 0 : livesplit_os_bound_port( listener );
 			rig_t                    rig;
 			bool                     ok = port != 0 && rig.start( false, port );
 
 			// the mod connects.
 			livesplit_socket_t connection = ok ? accept_within( listener ) : LIVESPLIT_NO_SOCKET;
-			ok = ok && connection != LIVESPLIT_NO_SOCKET && rig.wait_status( "LiveSplit connected" );
+			ok                            = ok && connection != LIVESPLIT_NO_SOCKET && rig.wait_status( "LiveSplit connected" );
 			// connected: the run's events are sent, and the status names the server.
 			if( ok ) {
 				ok = server_gets_run( rig, connection );

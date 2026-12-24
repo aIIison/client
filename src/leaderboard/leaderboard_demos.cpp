@@ -142,7 +142,7 @@ namespace p2sr {
 		// where it comes from.
 		const std::int64_t id   = std::atoll( job.m_key.c_str( ) );
 		const char*        base = job.m_base_url.c_str( );
-		const std::string url = old ? leaderboard::old_demo_url( old_base_url, id ) : leaderboard::demo_url( base, id );
+		const std::string  url  = old ? leaderboard::old_demo_url( old_base_url, id ) : leaderboard::demo_url( base, id );
 
 		result.m_status = download_file( url, target.generic_u8string( ) );
 		if( result.m_status != board_status_t::ok )

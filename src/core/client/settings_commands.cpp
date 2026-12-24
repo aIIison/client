@@ -152,10 +152,10 @@ namespace p2sr {
 			}
 
 			// a row of the client's, else an option of the game's.
-			const settings::bind_kind_t kind = value_bind_kind( name );
-			const std::string      words     = std::string{ setting } + " " + command.Arg( 2 ) + " " + command.Arg( 3 );
-			SettingsPart&          part      = g_client.settings( );
-			settings::value_pair_t pair;
+			const settings::bind_kind_t kind  = value_bind_kind( name );
+			const std::string           words = std::string{ setting } + " " + command.Arg( 2 ) + " " + command.Arg( 3 );
+			SettingsPart&               part  = g_client.settings( );
+			settings::value_pair_t      pair;
 
 			const bool changed = settings::parse_value_pair( words, pair ) &&
 			                     ( part.m_settings.press_value( kind, pair, pressed ) ||
@@ -265,7 +265,7 @@ namespace p2sr {
 				return;
 
 			// read it as the settings file has it: "<setting>=<place>:<value>".
-			const std::string entry = std::string{ command.Arg( 1 ) } + "=" + command.Arg( 3 ) + ":" + command.Arg( 4 );
+			const std::string                           entry = std::string{ command.Arg( 1 ) } + "=" + command.Arg( 3 ) + ":" + command.Arg( 4 );
 			const std::vector< settings::row_places_t > added = settings::parse_places( entry.c_str( ) );
 
 			if( !added.empty( ) )

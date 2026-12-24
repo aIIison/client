@@ -680,7 +680,7 @@ namespace p2sr::tests {
 			const axis_dividers_t yaw = dividers_of( 0.0f, 0.0f, 0.0f, 90.0f, axis_lock_t::yaw_only, 2.0f, 0.022f );
 
 			// Crazy Box: 58.448 up (1328.36 counts), 90 right; m_yaw doubled halves x.
-			const axis_dividers_t box = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f );
+			const axis_dividers_t box  = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f );
 			const axis_dividers_t fast = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f,
 			                                          0.044f );
 

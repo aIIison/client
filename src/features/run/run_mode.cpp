@@ -430,7 +430,7 @@ namespace p2sr::run_mode {
 			const sdk::ConVar* variable   = in_console ? variables[ index ] : nullptr;
 
 			m_rule_variables[ index ] = variable;
-			m_rule_starts[ index ] = variable ? variable->GetFloat( ) : ( std::numeric_limits< float >::quiet_NaN )( );
+			m_rule_starts[ index ]    = variable ? variable->GetFloat( ) : ( std::numeric_limits< float >::quiet_NaN )( );
 		}
 
 		check_rules( );

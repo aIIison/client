@@ -26,5 +26,5 @@ namespace p2sr {
 	// offsets in the row: "blue", "blue_shown", "blue_reached",
 	// "blue_gold" and the same for "orange".
 	inline constexpr std::size_t pill_field_count{ 8 };
-	void pill_fields( std::size_t blue_offset, std::size_t orange_offset, ui_field_t* fields ) noexcept;
+	void                         pill_fields( std::size_t blue_offset, std::size_t orange_offset, ui_field_t* fields ) noexcept;
 }

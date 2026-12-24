@@ -107,9 +107,9 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::put_on_key( const map_action_t& action ) {
-		const std::vector< std::int32_t >& keys = action.m_keys;
-		const bool                         has = std::find( keys.begin( ), keys.end( ), chosen_code( ) ) != keys.end( );
-		const bool placed = m_map.face( chosen_code( ), place( ) ).m_lit && place( ) != map_place_t::everywhere;
+		const std::vector< std::int32_t >& keys   = action.m_keys;
+		const bool                         has    = std::find( keys.begin( ), keys.end( ), chosen_code( ) ) != keys.end( );
+		const bool                         placed = m_map.face( chosen_code( ), place( ) ).m_lit && place( ) != map_place_t::everywhere;
 
 		// nothing changes for a key that does it already; one with its own job in this place gets its usual one back.
 		if( has && ( m_adding || !placed ) ) {

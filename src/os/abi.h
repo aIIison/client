@@ -34,10 +34,10 @@ static_assert( std::is_same_v< void ( * )( ), void( __cdecl* )( ) >, "the game e
 // defines `void name( )`, a thunk for a patched call site that has no
 // ordinary calling convention (see registers_t below). MSVC code needs only 4-byte
 // stack alignment, so the pointer to the saved registers is pushed as is.
-#define P2SR_REGISTER_THUNK( name, dispatch )                                                                          \
-	extern "C" void dispatch( ::p2sr::os::registers_t* registers );                                                    \
-	P2SR_NAKED void name( ) {                                                                                          \
-		__asm pushad __asm push esp __asm call dispatch __asm add esp, 4 __asm popad __asm ret                         \
+#define P2SR_REGISTER_THUNK( name, dispatch )                                                  \
+	extern "C" void dispatch( ::p2sr::os::registers_t* registers );                            \
+	P2SR_NAKED void name( ) {                                                                  \
+		__asm pushad __asm push esp __asm call dispatch __asm add esp, 4 __asm popad __asm ret \
 	}
 
 #elif defined( __GNUC__ )  // GCC and Clang

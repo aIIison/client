@@ -291,8 +291,13 @@ namespace p2sr::tests {
 		bool test_bar_motion( ) {
 			// a time, a percent and a stage for each step.
 			const loading::bar_sample_t samples[]{
-			    { 0, 0.0f, -1 },     { 10000, 2.0f, 2 },     { 20000, 2.0f, 2 },     { 300000, 6.0f, 3 },
-			    { 310000, 7.0f, 3 }, { 320000, 100.0f, 26 }, { 900000, 100.0f, 26 },
+			    { 0, 0.0f, -1 },
+			    { 10000, 2.0f, 2 },
+			    { 20000, 2.0f, 2 },
+			    { 300000, 6.0f, 3 },
+			    { 310000, 7.0f, 3 },
+			    { 320000, 100.0f, 26 },
+			    { 900000, 100.0f, 26 },
 			};
 
 			const loading::bar_motion_t motion = loading::bar_motion( samples, std::size( samples ) );
@@ -397,7 +402,7 @@ namespace p2sr::tests {
 
 			// a screen with counting stand-ins.
 			loading::LoadingScreen            screen;
-			loading::LoadingScreen::sources_t sources{ &ui,       &events,        &count_close, &closed, &count_present,
+			loading::LoadingScreen::sources_t sources{ &ui, &events, &count_close, &closed, &count_present,
 			                                           &run_time, &count_settled, nullptr };
 			g_presents = 0;
 			g_settled  = 0;
@@ -462,7 +467,7 @@ namespace p2sr::tests {
 			// the switching screen: ready only after its fade, gone once closed.
 			loading::SwitchingScreen switching;
 			game_state_t             state{ };
-			const bool opened = switching.install( ui, events ) && switching.open( "Switching to runs" ) &&
+			const bool               opened = switching.install( ui, events ) && switching.open( "Switching to runs" ) &&
 			                    ui.showing( loading::SwitchingScreen::screen_id ) && !switching.ready( ) &&
 			                    events.listener_count( event_t::frame ) == 1;
 			events.dispatch( frame_event_t{ 1, 0.1f, &state } );

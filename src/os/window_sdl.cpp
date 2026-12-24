@@ -262,9 +262,9 @@ namespace p2sr::os {
 		case sdl_key_up: {
 			// state at 12, repeat at 13, keysym.scancode at 16, keysym.sym at 20, keysym.mod at 24.
 			input_event_t key = blank( type == sdl_key_down ? input_kind_t::key_down : input_kind_t::key_up );
-			key.m_key = key_from_press( layout, fields.at< std::int32_t >( 16 ), fields.at< std::int32_t >( 20 ) );
-			key.m_modifiers = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
-			events[ 0 ]     = key;
+			key.m_key         = key_from_press( layout, fields.at< std::int32_t >( 16 ), fields.at< std::int32_t >( 20 ) );
+			key.m_modifiers   = modifiers_from_sdl( fields.at< std::uint16_t >( 24 ) );
+			events[ 0 ]       = key;
 
 			return 1;
 		}

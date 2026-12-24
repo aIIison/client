@@ -641,8 +641,8 @@ namespace p2sr::recorded_partner {
 			m_idle_easing = 0;
 		}
 
-		const bool watching = m_watched.m_known && apart( m_watched.m_position, player.m_position ) <= idle_watch_reach;
-		const vector_t wanted = watching ? facing( player.m_position, m_watched.m_position ) : m_idle_run;
+		const bool     watching = m_watched.m_known && apart( m_watched.m_position, player.m_position ) <= idle_watch_reach;
+		const vector_t wanted   = watching ? facing( player.m_position, m_watched.m_position ) : m_idle_run;
 
 		m_idle_now = turned_toward( m_idle_now, wanted, idle_turn );
 	}

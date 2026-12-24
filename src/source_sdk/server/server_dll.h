@@ -13,10 +13,7 @@ namespace p2sr::sdk {
 
 		union {
 			// parses the map's entities and runs the game systems' level init (docs/re/engine_events.md).
-			Virtual< bool( const char* map, const char* entities, const char* old_level, const char* landmark,
-			               bool load_game, bool background ),
-			         2 >
-			    LevelInit;
+			Virtual< bool( const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game, bool background ), 2 > LevelInit;
 
 			// once per server tick, not simulating while it is paused.
 			Virtual< void( bool simulating ), 4 > GameFrame;

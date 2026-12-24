@@ -190,7 +190,7 @@ namespace p2sr::tests {
 		// number controls step alike: from typed values to the grid,
 		// ten steps with Shift, a tenth with Alt but never finer than shown.
 		bool test_number_steps( ) {
-			const auto close_to = []( double value, double wanted ) { return std::fabs( value - wanted ) < 1e-9; };
+			const auto        close_to = []( double value, double wanted ) { return std::fabs( value - wanted ) < 1e-9; };
 			const char* const plain[]{ "4", "-1", "0", "0" };
 			const char* const shift[]{ "4", "1", "1", "0" };
 			const char* const alt[]{ "4", "-1.000000", "0", "1" };

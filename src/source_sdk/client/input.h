@@ -24,18 +24,19 @@ namespace p2sr::sdk {
 	class C_Paint_Input : public CInput {
 	public:
 		// 1 is its call of C_BasePlayer::GetLocalPlayer, 2 the one of C_Portal_Player::GetPortalPlayerLocalData.
-		static inline Function< void( C_Paint_Input* input, int slot, float* angles, void* command, float mouse_x,
-		                              float mouse_y ) >
-		    ApplyMouse{
-		        client,
-		        "55 8B EC 81 EC 98 00 00 00 | 56 6A FF 89 4D FC [1: E8 ? ? ? ?] 8B F0 83 C4 04 85 F6 0F 84 ? ? ? ? 53 "
-		        "8B CE [2: E8 ? ? ? ?] F3 0F 7E 80 C4 00 00 00",
-		        "55 57 56 53 81 EC B8 00 00 00 | 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF [1: E8 ? ? "
-		        "? ?] 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 [2: E8 ? ? ? ?] 8B 90 C4 00 00 00" };
+		static inline Function< void( C_Paint_Input* input, int slot, float* angles, void* command, float mouse_x, float mouse_y ) > ApplyMouse{
+		    client,
+		    "55 8B EC 81 EC 98 00 00 00 | 56 6A FF 89 4D FC [1: E8 ? ? ? ?] 8B F0 83 C4 04 85 F6 0F 84 ? ? ? ? 53 8B CE [2: E8 ? ? ? ?] F3 0F 7E 80 C4 00 00 00",
+		    "55 57 56 53 81 EC B8 00 00 00 | 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF [1: E8 ? ? ? ?] 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 [2: E8 ? ? ? ?] 8B 90 C4 00 00 00",
+		};
 
 		// the pitch's arc cosine in ApplyMouse: fld; call _CIacos (1); fmul 57.29578. the
 		// Linux game computes it in float itself.
-		static constexpr Signature apply_mouse_acos{ client, "0C D9 45 0C [1: E8 ? ? ? ?]", nullptr };
+		static constexpr Signature apply_mouse_acos{
+		    client,
+		    "0C D9 45 0C [1: E8 ? ? ? ?]",
+		    nullptr,
+		};
 	};
 
 	// a button of the client's, such as +forward's: for each split screen slot the two keys that hold it down, and its
@@ -52,13 +53,24 @@ namespace p2sr::sdk {
 	static_assert( sizeof( kbutton_t ) == 24, "kbutton_t ABI changed" );
 
 	// the client's one input object, from a function of CHLClient that passes on to it.
-	inline Global< CInput* > input{ client, "[? ? ? ?] 8B 01 8B 50 68 FF E2",
-	                                "A1 [? ? ? ?] 8B 10 89 44 24 04 FF 62 68" };
+	inline Global< CInput* > input{
+	    client,
+	    "[? ? ? ?] 8B 01 8B 50 68 FF E2",
+	    "A1 [? ? ? ?] 8B 10 89 44 24 04 FF 62 68",
+	};
 
 	// the client's two calls of the input system's GetRawMouseAccumulators that drop what they read, up to their
 	// return: the game takes the mouse, and clears it while it leaves a level. a call returns to [1: ].
-	inline constexpr Signature mouse_taken{ client, "F8 50 FF D2 [1: 5E 5F 8B E5 5D C3]", nullptr };
+	inline constexpr Signature mouse_taken{
+	    client,
+	    "F8 50 FF D2 [1: 5E 5F 8B E5 5D C3]",
+	    nullptr,
+	};
 
-	inline constexpr Signature mouse_cleared{ client, "F8 52 FF D0 [1: 5E 5F 8B E5 5D C3]", nullptr };
+	inline constexpr Signature mouse_cleared{
+	    client,
+	    "F8 52 FF D0 [1: 5E 5F 8B E5 5D C3]",
+	    nullptr,
+	};
 
 }

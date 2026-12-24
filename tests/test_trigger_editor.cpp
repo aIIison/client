@@ -632,8 +632,10 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "triggers editor zones", test_editor_zones }, { "triggers editor rules", test_editor_rules },
-		    { "triggers editor save", test_editor_save },   { "triggers editor undo", test_editor_undo },
+		    { "triggers editor zones", test_editor_zones },
+		    { "triggers editor rules", test_editor_rules },
+		    { "triggers editor save", test_editor_save },
+		    { "triggers editor undo", test_editor_undo },
 		    { "triggers page", test_triggers_page },
 		};
 	}

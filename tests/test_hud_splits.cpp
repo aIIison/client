@@ -74,13 +74,13 @@ namespace p2sr::tests {
 				m_setting = value;
 
 				coop::link_sources_t link{ };
-				link.m_events  = &m_events;
-				link.m_timer   = &m_timer;
-				link.m_context = this;
-				link.m_session = 7;
-				link.m_role    = []( void* ) { return coop_role_t::host; };
-				link.m_partner = []( void* context ) { return static_cast< partner_rig_t* >( context )->m_partner; };
-				link.m_send    = []( void*, const char* ) { return true; };
+				link.m_events          = &m_events;
+				link.m_timer           = &m_timer;
+				link.m_context         = this;
+				link.m_session         = 7;
+				link.m_role            = []( void* ) { return coop_role_t::host; };
+				link.m_partner         = []( void* context ) { return static_cast< partner_rig_t* >( context )->m_partner; };
+				link.m_send            = []( void*, const char* ) { return true; };
 				link.m_set_setting     = []( void*, const char*, const char* ) { return true; };
 				link.m_partner_setting = partner_setting;
 
@@ -133,8 +133,8 @@ namespace p2sr::tests {
 
 			rig.run( );
 
-			const hud::split_row_t* rows = rig.m_hud.splits( );
-			const bool splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
+			const hud::split_row_t* rows   = rig.m_hud.splits( );
+			const bool              splits = rig.m_hud.split_count( ) == 3 && std::strcmp( rows[ 0 ].m_delta, "-0.05" ) == 0 &&
 			                    rows[ 0 ].m_partner && std::strcmp( rows[ 0 ].m_partner_delta, "+0.08" ) == 0 &&
 			                    rows[ 0 ].m_partner_behind && !rows[ 0 ].m_partner_ahead && rows[ 1 ].m_partner &&
 			                    std::strcmp( rows[ 1 ].m_partner_delta, "-0.47" ) == 0 && rows[ 1 ].m_partner_ahead &&
@@ -315,7 +315,7 @@ namespace p2sr::tests {
 				return false;
 
 			const triggers::trigger_set_t chamber = route_set( { "Entry", "Button", "Exit" } );
-			const bool loaded = rig.load( "sp_route", &chamber ) && rig.rows( ) == "Entry -, Button -, Exit -";
+			const bool                    loaded  = rig.load( "sp_route", &chamber ) && rig.rows( ) == "Entry -, Button -, Exit -";
 
 			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
 			rig.frame( );
@@ -349,7 +349,7 @@ namespace p2sr::tests {
 				return false;
 
 			const triggers::trigger_set_t chamber = route_set( { "Ground Blue", "Ground Orange", "Portal" } );
-			const bool loaded = rig.load( "mp_route", &chamber ) && rig.rows( ) == "Ground -, Portal -";
+			const bool                    loaded  = rig.load( "mp_route", &chamber ) && rig.rows( ) == "Ground -, Portal -";
 			rig.m_events.dispatch( cm_timer_start_event_t{ rig.m_tick } );
 			rig.m_timer.split( "Ground Orange", rig.m_tick + 100 );
 			rig.frame( );
@@ -361,7 +361,7 @@ namespace p2sr::tests {
 			};
 
 			const hud::split_row_t& ground = rig.m_hud.splits( )[ 0 ];
-			const bool first = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) &&
+			const bool              first  = rig.rows( ) == "Ground -*, Portal -" && pill( ground.m_blue, false, "\xE2\x80\x94" ) &&
 			                   pill( ground.m_orange, true, "\xE2\x80\x94" );
 			rig.m_timer.split( "Ground Blue", rig.m_tick + 119 );
 			rig.frame( );
@@ -462,8 +462,8 @@ namespace p2sr::tests {
 				rig.m_timer.split( "Ground Orange", start + 130 );
 				rig.m_timer.split( "Button Stick Blue", start + 200 );
 				rig.frame( );
-				const hud::split_row_t& stick = rig.m_hud.splits( )[ 1 ];
-				const bool reached            = rig.rows( ) == "Ground x, Button Stick -*, Exit -" && !first.m_target &&
+				const hud::split_row_t& stick   = rig.m_hud.splits( )[ 1 ];
+				const bool              reached = rig.rows( ) == "Ground x, Button Stick -*, Exit -" && !first.m_target &&
 				                     std::strcmp( first.m_time, "2.16" ) == 0 &&
 				                     std::strcmp( first.m_delta, "+0.16" ) == 0 && first.m_behind &&
 				                     std::strcmp( first.m_blue.m_text, "-0.08" ) == 0 &&

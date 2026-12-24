@@ -99,12 +99,17 @@ namespace p2sr::sandbox {
 			                                  live_split( "Flags Orange", 368, 35, 41 ),
 			                                  live_split( "Flags Blue", 377, 44, 44 ) };
 
-			const split_t             compare[]{ { "Ground Blue", 141 },      { "Ground Orange", 149 },
-			                                     { "Button Orange", 290 },    { "End Trigger Orange", 312 },
-			                                     { "End Trigger Blue", 330 }, { "Flags Orange", 371 },
-			                                     { "Flags Blue", 374 }, };
-			const char*               rules[]{ "Ground Blue",      "Ground Orange",      "Portal",     "Button Orange",
-			                                   "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" };
+			const split_t compare[]{
+			    { "Ground Blue", 141 },
+			    { "Ground Orange", 149 },
+			    { "Button Orange", 290 },
+			    { "End Trigger Orange", 312 },
+			    { "End Trigger Blue", 330 },
+			    { "Flags Orange", 371 },
+			    { "Flags Blue", 374 },
+			};
+			const char* rules[]{ "Ground Blue", "Ground Orange", "Portal", "Button Orange",
+			                     "End Trigger Blue", "End Trigger Orange", "Flags Blue", "Flags Orange" };
 
 			// the checkpoints the two share, each with both players' times.
 			checkpoints[ 0 ] = live_split( "Ground", 152, 152, 149 );

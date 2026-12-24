@@ -33,7 +33,7 @@ namespace p2sr::settings {
 		}
 
 		// the places it has values for; a text or a choice has none.
-		const bool by_place = info->m_type != setting_type_t::text && info->m_type != setting_type_t::choice;
+		const bool                 by_place = info->m_type != setting_type_t::text && info->m_type != setting_type_t::choice;
 		std::vector< exception_t > exceptions;
 		setting_variant_t          variant{ };
 

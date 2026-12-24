@@ -205,8 +205,8 @@ namespace p2sr::recorded_partner {
 
 		// where did the run aim? through a portal it can't be turned.
 		const demos::runner_state_t* state = demos::runner_at( m_demo.m_runner_states, tick );
-		const vector_t eye = raised( path.m_position, state && state->m_ducked ? ducked_eye_height : eye_height );
-		const vector_t was = facing( eye, offset_by( found->m_position, found->m_beside, -1.0f ) );
+		const vector_t               eye   = raised( path.m_position, state && state->m_ducked ? ducked_eye_height : eye_height );
+		const vector_t               was   = facing( eye, offset_by( found->m_position, found->m_beside, -1.0f ) );
 
 		if( view_apart( was, command.m_angles ) > straight_shot )
 			return;

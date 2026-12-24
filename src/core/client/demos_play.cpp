@@ -88,8 +88,8 @@ namespace p2sr {
 		sources.m_starting    = start_callback< &demos::DemoStart::starting >;
 		sources.m_seek_parity = start_callback< &demos::DemoStart::seek_parity >;
 		sources.m_jumping     = start_callback< &demos::DemoStart::jump >;
-		sources.m_demo_tick = demos_callback< &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
-		sources.m_demo_ends = engine_callback< &EngineBridge::demo_ends >;
+		sources.m_demo_tick   = demos_callback< &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		sources.m_demo_ends   = engine_callback< &EngineBridge::demo_ends >;
 
 		// a coop run has a demo from each side.
 		sources.m_other_side      = boards_callback< &boards::Boards::other_side >;

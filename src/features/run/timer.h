@@ -551,16 +551,16 @@ namespace p2sr::timer {
 		std::int32_t                            m_local_pb_ticks{ no_time };
 		std::array< split_t, max_store_splits > m_local_pb_splits{ };
 		std::size_t                             m_local_pb_split_count{ };
-		std::int32_t m_stored_board_ticks{ no_time };  // the store's board time, while the boards know no run
-		std::array< split_t, max_store_splits > m_own_splits{ };  // the board run's, pick_pb's input
+		std::int32_t                            m_stored_board_ticks{ no_time };  // the store's board time, while the boards know no run
+		std::array< split_t, max_store_splits > m_own_splits{ };                  // the board run's, pick_pb's input
 		bool                                    m_pb_from_board{ };
 		std::int32_t                            m_pb_ticks{ no_time };
 		std::array< split_t, max_store_splits > m_pb_splits{ };
 		std::size_t                             m_pb_split_count{ };
 		std::array< split_t, max_store_splits > m_golds{ };
 		std::size_t                             m_gold_count{ };
-		std::int32_t m_finish_gold{ no_time };               // from the last split to the finish, not one of m_golds
-		std::array< split_t, max_store_splits > m_route{ };  // load_route
+		std::int32_t                            m_finish_gold{ no_time };  // from the last split to the finish, not one of m_golds
+		std::array< split_t, max_store_splits > m_route{ };                // load_route
 		std::size_t                             m_route_count{ };
 		std::uint32_t                           m_route_revision{ };  // the trigger set's at the last load
 

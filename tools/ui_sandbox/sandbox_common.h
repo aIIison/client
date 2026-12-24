@@ -120,7 +120,7 @@ namespace p2sr::sandbox {
 		std::string m_custom_actions_state;  // --custom-actions [list|editor|remap_key|remap|keys]
 		bool        m_viewsnaps{ };
 		std::string m_viewsnaps_state;  // --viewsnaps [builtin|edit|record|run|menu|left|collapsed|empty]
-		std::string m_by_place;  // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place
+		std::string m_by_place;         // --by-place [tag|editor|maps|new|filter]: --settings Console with values by place
 		bool        m_fullgame{ };
 		bool        m_cm{ };
 		bool        m_cm_imported{ };  // --cm imported: the store holds only the first start's import
@@ -199,12 +199,12 @@ namespace p2sr::sandbox {
 			return m_jumps || !m_record.empty( );
 		}
 
-		bool m_frame_times{ };       // --frame-times: with --record, each frame's cost (events, update and draw) in ms
-		std::string  m_mid_section;  // --mid section NAME: the Settings section it opens
-		std::string  m_mid_keys;     // --mid keys down,down,delete: the keys it presses
-		std::string  m_mid_menu;     // --mid menu NAME: the setting whose row it right-clicks, opening its menu
-		std::string  m_mid_row;      // --mid row NAME: the Session settings row it scrolls to and focuses
-		std::int32_t m_mid_x{ };     // --mid hover X Y: where the mouse moves, in pixels
+		bool         m_frame_times{ };  // --frame-times: with --record, each frame's cost (events, update and draw) in ms
+		std::string  m_mid_section;     // --mid section NAME: the Settings section it opens
+		std::string  m_mid_keys;        // --mid keys down,down,delete: the keys it presses
+		std::string  m_mid_menu;        // --mid menu NAME: the setting whose row it right-clicks, opening its menu
+		std::string  m_mid_row;         // --mid row NAME: the Session settings row it scrolls to and focuses
+		std::int32_t m_mid_x{ };        // --mid hover X Y: where the mouse moves, in pixels
 		std::int32_t m_mid_y{ };
 	};
 
@@ -371,11 +371,11 @@ namespace p2sr::sandbox {
 
 		// fake data: a ticking timer any document can bind as {{ sandbox.time }},
 		// a frame count and a list.
-		Ui           m_ui;
-		ui_model_t   m_model{ invalid_model };
-		char         m_time[ 16 ]{ "0.00" };
-		std::int32_t m_frames{ };
-		row_t m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
+		Ui                m_ui;
+		ui_model_t        m_model{ invalid_model };
+		char              m_time[ 16 ]{ "0.00" };
+		std::int32_t      m_frames{ };
+		row_t             m_rows[ 3 ]{ { "Portal Gun", 1, true }, { "Smooth Jazz", 2, false }, { "Cube Momentum", 3, true } };
 		const std::size_t m_row_count{ 3 };
 
 		// --mid: when its change was made, for the picture's report.

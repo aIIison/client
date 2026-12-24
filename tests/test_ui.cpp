@@ -360,8 +360,8 @@ namespace p2sr::tests {
 
 			// then through Ui, up to what the backend is sent.
 			Ui                ui;
-			const std::size_t mark = UiBackend::instance( ).queued_commands( ).size( );
-			const bool opened      = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) &&
+			const std::size_t mark   = UiBackend::instance( ).queued_commands( ).size( );
+			const bool        opened = ui.add_screen( "test_removed", "screens/none.rml" ) && ui.open( "test_removed" ) &&
 			                    ui.showing( "test_removed" );
 			const bool gone = ui.remove_screen( "test_removed" ) && !ui.showing( "test_removed" ) &&
 			                  !ui.remove_screen( "" ) && !ui.remove_screen( nullptr );
@@ -408,7 +408,7 @@ namespace p2sr::tests {
 
 			const ui_event_binding_t binding{ &log_event, &seen, model, backend.model_generation( model ) };
 			bool                     raised{ };
-			std::thread presenting{ raise_three, std::ref( backend ), std::cref( binding ), std::ref( raised ) };
+			std::thread              presenting{ raise_three, std::ref( backend ), std::cref( binding ), std::ref( raised ) };
 			presenting.join( );
 
 			// nothing runs until the game thread drains, then all of it, once.
@@ -612,7 +612,7 @@ namespace p2sr::tests {
 			ui.destroy_model( bind.m_model );
 
 			const std::vector< std::string > expected{ "binder_toggle", "binder_integer", "binder_decimal",
-			                                           "binder_text",   "binder_rows",    "binder_event" };
+			                                           "binder_text", "binder_rows", "binder_event" };
 
 			return bound && refused && !bind.m_bound && names == expected;
 		}
@@ -1130,12 +1130,12 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > image;
 			encode_qoi( pixels, 3, 2, 16, image );
 			const std::vector< std::uint8_t > expected{
-			    'q',  'o', 'i', 'f', 0, 0,    0,  3,  0,
-			    0,    0,   2,   3,   0, 0xfe, 10, 20, 30,  // a whole pixel: too far from black
-			    0xc0,                                      // the same again: a run of 1
-			    0x79,                                      // a small step: +1, 0, -1
-			    0xc2,                                      // three more the same, to the end: a run of 3
-			    0,    0,   0,   0,   0, 0,    0,  1 };
+			    'q', 'o', 'i', 'f', 0, 0, 0, 3, 0,
+			    0, 0, 2, 3, 0, 0xfe, 10, 20, 30,  // a whole pixel: too far from black
+			    0xc0,                             // the same again: a run of 1
+			    0x79,                             // a small step: +1, 0, -1
+			    0xc2,                             // three more the same, to the end: a run of 3
+			    0, 0, 0, 0, 0, 0, 0, 1 };
 
 			// a recording starts once, and needs a frame rate.
 			FrameRecorder recorder;

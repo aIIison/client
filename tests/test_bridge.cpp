@@ -645,13 +645,13 @@ namespace p2sr::tests {
 			}
 
 			// the movement and action keys are in the list, the UI's are not.
-			const char* const keys[]{ "moveleft", "moveright", "forward", "back",  "jump", "duck",
-			                          "use",      "attack",    "attack2", "speed", "walk", "zoom" };
+			const char* const keys[]{ "moveleft", "moveright", "forward", "back", "jump", "duck",
+			                          "use", "attack", "attack2", "speed", "walk", "zoom" };
 			const char* const ui[]{
 			    "leaderboard", "mouse_menu", "mouse_menu_playtest", "mouse_menu_taunt", "score",
-			    "showscores",  "graph",      "quick_ping",          "showportals",      "posedebug",
-			    "camin",       "camout",     "camdistance",         "cammousemove",     "demoui2",
-			    "showbudget",  "showvprof",  "vgui_drawtree",       "mat_texture_list", "voicerecord" };
+			    "showscores", "graph", "quick_ping", "showportals", "posedebug",
+			    "camin", "camout", "camdistance", "cammousemove", "demoui2",
+			    "showbudget", "showvprof", "vgui_drawtree", "mat_texture_list", "voicerecord" };
 
 			return std::all_of( std::begin( keys ), std::end( keys ), held_button_listed ) &&
 			       std::none_of( std::begin( ui ), std::end( ui ), held_button_listed );
@@ -764,7 +764,7 @@ namespace p2sr::tests {
 
 			// a push not followed by a call, or a call past the scanned bytes, isn't one.
 			std::uint8_t push_only[ 16 ]{
-			    x86::push_imm32, 1, 2, 3, 4, x86::nop,       x86::nop, x86::nop, x86::nop, x86::nop,
+			    x86::push_imm32, 1, 2, 3, 4, x86::nop, x86::nop, x86::nop, x86::nop, x86::nop,
 			    x86::push_imm32, 1, 2, 3, 4, x86::call_rel32 };
 			button_call_t none{ };
 

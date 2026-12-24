@@ -98,7 +98,7 @@ namespace p2sr {
 
 		// optional: is the depth slots' count where we have it? if not, only the stable depth order is off.
 		constexpr std::size_t slot_count_offset = offsetof( sdk::CClientShadowMgr, m_DepthTextureCache.m_Size );
-		m_depth_capacity_known = sdk::CClientShadowMgr::depth_slot_search.find( ).mark( 1 ).value< std::uint32_t >( ) == slot_count_offset;
+		m_depth_capacity_known                  = sdk::CClientShadowMgr::depth_slot_search.find( ).mark( 1 ).value< std::uint32_t >( ) == slot_count_offset;
 
 		return true;
 	}

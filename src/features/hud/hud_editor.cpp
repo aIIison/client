@@ -597,12 +597,12 @@ namespace p2sr::hud {
 
 		// the frame around it, where the element sits.
 		const layout_t place = live ? m_live : registry( ).layout( index );
-		const box_t    box = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ), screen_width,
-		                                 screen_height );
-		item.m_left        = box.m_x;
-		item.m_top         = box.m_y;
-		item.m_width       = box.m_width;
-		item.m_height      = box.m_height;
+		const box_t    box   = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ), screen_width,
+		                                   screen_height );
+		item.m_left          = box.m_x;
+		item.m_top           = box.m_y;
+		item.m_width         = box.m_width;
+		item.m_height        = box.m_height;
 	}
 
 	// what the bar says and where it goes, and the panels beside it.

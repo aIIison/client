@@ -465,9 +465,12 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "picker_list", test_picker_list },         { "editor_picker", test_editor_picker },
-		    { "editor_bar_rule", test_editor_bar_rule }, { "editor_resize_rule", test_editor_resize_rule },
-		    { "editor_undo", test_editor_undo },         { "editor_resize", test_editor_resize },
+		    { "picker_list", test_picker_list },
+		    { "editor_picker", test_editor_picker },
+		    { "editor_bar_rule", test_editor_bar_rule },
+		    { "editor_resize_rule", test_editor_resize_rule },
+		    { "editor_undo", test_editor_undo },
+		    { "editor_resize", test_editor_resize },
 		    { "editor_bar", test_editor_bar },
 		};
 	}

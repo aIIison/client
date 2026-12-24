@@ -220,9 +220,9 @@ namespace p2sr::tests {
 			const sdk::key_symbols_t symbols = table.symbols( );
 			sdk::KeyValuesBuilder    settings_builder;
 			sdk::KeyValuesBuilder    system_builder;
-			const sdk::KeyValues* system = system_builder.build( symbols, "SysSessionData", "type host state lobby" );
-			char                  text[ 192 ];
-			lobby_state_t         state{ };
+			const sdk::KeyValues*    system = system_builder.build( symbols, "SysSessionData", "type host state lobby" );
+			char                     text[ 192 ];
+			lobby_state_t            state{ };
 
 			// the settings of a campaign session.
 			const bool campaign_text = MatchLobby::session_text( "mp_coop_start", lobby_mode_t::campaign, false, text,
@@ -286,7 +286,7 @@ namespace p2sr::tests {
 			const sdk::KeyValues* update = update_builder.build( symbols, "settings", MatchLobby::cheat_mark_delete );
 			const sdk::KeyValues* game   = update ? sdk::find_key( symbols, update, "delete/game" ) : nullptr;
 			const sdk::KeyValues* named  = game ? sdk::find_key( symbols, game, "sv_cheats" ) : nullptr;
-			const bool shape = named && named->m_iDataType == sdk::KeyValues::TYPE_STRING && !named->m_pPeer &&
+			const bool            shape  = named && named->m_iDataType == sdk::KeyValues::TYPE_STRING && !named->m_pPeer &&
 			                   !game->m_pPeer && !sdk::find_key( symbols, update, "update" );
 
 			return found && found_0 && unmarked && shape;
@@ -1126,7 +1126,7 @@ namespace p2sr::tests {
 			auto*           match_events    = reinterpret_cast< sdk::IMatchEventsSubscription* >( &rig.m_subscription );
 			auto*           match_session   = reinterpret_cast< sdk::IMatchSession* >( &rig.m_session );
 
-			const bool got_events = match_framework->GetEventsSubscription( ) == match_events && framework.m_slot == 10;
+			const bool got_events  = match_framework->GetEventsSubscription( ) == match_events && framework.m_slot == 10;
 			const bool got_session = match_framework->GetMatchSession( ) == match_session && framework.m_slot == 12;
 			const bool got_players = static_cast< void* >( match_framework->GetMatchTitle( ) ) == &session &&
 			                         framework.m_slot == 11 &&

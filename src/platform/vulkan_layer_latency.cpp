@@ -355,8 +355,8 @@ namespace p2sr {
 		if( !m_collecting.load( std::memory_order_relaxed ) || m_sample_count >= timing_capacity )
 			return;
 
-		const std::uint64_t ends[ timing_stages ]{ report.simEndTimeUs,           report.renderSubmitEndTimeUs,
-		                                           report.presentEndTimeUs,       report.driverEndTimeUs,
+		const std::uint64_t ends[ timing_stages ]{ report.simEndTimeUs, report.renderSubmitEndTimeUs,
+		                                           report.presentEndTimeUs, report.driverEndTimeUs,
 		                                           report.osRenderQueueEndTimeUs, report.gpuRenderStartTimeUs,
 		                                           report.gpuRenderEndTimeUs };
 

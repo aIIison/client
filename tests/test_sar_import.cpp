@@ -134,7 +134,7 @@ namespace p2sr::tests {
 
 			// all_chosen: every file found is read, not only autoexec.cfg's.
 			plan_t plan( const char* folder, bool all_chosen = false ) {
-				const std::string cfg = fixture_path( ( std::string{ "fixtures/sar_import/" } + folder ).c_str( ) );
+				const std::string         cfg   = fixture_path( ( std::string{ "fixtures/sar_import/" } + folder ).c_str( ) );
 				std::vector< cfg_file_t > files = find_cfg_files( cfg );
 				for( cfg_file_t& file : files )
 					file.m_chosen = file.m_chosen || all_chosen;
@@ -465,7 +465,7 @@ namespace p2sr::tests {
 
 			// the scroll wheel jumps; use-swap's toggle sends both wheel keys to Use.
 			const action_plan_t* useswap = action_of( plan, "Use-swap" );
-			const bool binds = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
+			const bool           binds   = ok && bound( plan, "MWHEELUP", "+jump" ) && bound( plan, "MWHEELDOWN", "+jump" ) &&
 			                   bound( plan, "F", "p2sr_toggle fullbright" ) && bound( plan, "G", "+p2sr_action 7" ) &&
 			                   bound( plan, "B", "p2sr_toggle feature_dialogue_mute" ) &&
 			                   bound( plan, "R", "p2sr_restart" ) && bound( plan, "Z", "+p2sr_hold slow_walk" ) &&
@@ -700,7 +700,7 @@ namespace p2sr::tests {
 
 				// the other command stays on the key.
 				const bind_change_t* bind = bind_of( plan, "R" );
-				const bool rest = bind && bind->m_own_key && bind_text( *bind, 7 ) == "cat_only amc stopvideos" &&
+				const bool           rest = bind && bind->m_own_key && bind_text( *bind, 7 ) == "cat_only amc stopvideos" &&
 				                  skipped( plan, "cat_only amc stopvideos" );
 
 				if( !ok || !rest || !restarts_in_cm( plan ) ) {
@@ -888,8 +888,8 @@ namespace p2sr::tests {
 			ok                = ok && bench->config.set_text( bench->config.find( "demo_commands_block" ), "off" );
 			const plan_t plan = bench->plan( "every" );
 
-			const setting_change_t* fov = setting_of( plan, "cl_fov" );
-			const bool options = fov && fov->m_step.m_kind == step_kind_t::option && fov->m_step.m_value == "110" &&
+			const setting_change_t* fov     = setting_of( plan, "cl_fov" );
+			const bool              options = fov && fov->m_step.m_kind == step_kind_t::option && fov->m_step.m_value == "110" &&
 			                     changed( plan, "cl_viewmodelfov", "90" );
 			const bool rows =
 			    changed( plan, "feature_prevent_ehm", "1" ) && changed( plan, "feature_no_focus_sleep", "1" ) &&
@@ -996,7 +996,7 @@ namespace p2sr::tests {
 			const std::map< std::string, float >        vars_before    = bench->variables;
 			const std::string                           config_before  = settings_text( *bench );
 			const std::size_t                           actions_before = bench->actions.actions( ).size( );
-			const std::string trigger_file = triggers::user_path( bench->user_data.c_str( ), "sp_a1_intro1" );
+			const std::string                           trigger_file   = triggers::user_path( bench->user_data.c_str( ), "sp_a1_intro1" );
 
 			// apply the hand-made plan.
 			const plan_t plan = bench->plan( "handmade" );
@@ -1399,8 +1399,8 @@ namespace p2sr::tests {
 			const std::int32_t action = plan.m_binds[ static_cast< std::size_t >( started ) ].m_action;
 			review.screen.toggle_line( section_t::actions, action );
 			review.screen.toggle_line( section_t::binds, started );
-			chosen                  = review.screen.chosen( );
-			const review_line_t* by = review.screen.line( section_t::binds, static_cast< std::size_t >( started ) );
+			chosen                       = review.screen.chosen( );
+			const review_line_t* by      = review.screen.line( section_t::binds, static_cast< std::size_t >( started ) );
 			const bool           follows = chosen.m_actions.size( ) == plan.m_actions.size( ) - 1 &&
 			                     chosen.m_binds.size( ) == plan.m_binds.size( ) - 2 && by->m_follows && !by->m_on;
 			review.screen.toggle_line( section_t::actions, action );

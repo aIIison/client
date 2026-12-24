@@ -943,7 +943,7 @@ namespace p2sr::tests {
 			boards::cached_run_t&   run = cache.take( first );
 			run.m_status                = boards::run_status_t::ready;
 			run.m_count                 = 1;
-			const bool kept = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready &&
+			const bool kept             = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready &&
 			                  !cache.find( other_map ) && cache.take( first ).m_count == 1;
 
 			// eight more runs push the oldest out; the one just used stays.

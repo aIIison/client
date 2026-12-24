@@ -152,7 +152,7 @@ namespace p2sr::tests {
 			                                  std::filesystem::last_write_time( std::filesystem::u8path( second ) ) -
 			                                      std::chrono::hours{ 1 },
 			                                  error );
-			const std::vector< share::file_t > hud = share::list_files( root.path( ), share::kind_t::hud_layout, 6 );
+			const std::vector< share::file_t > hud      = share::list_files( root.path( ), share::kind_t::hud_layout, 6 );
 			const std::vector< share::file_t > triggers = share::list_files( root.path( ), share::kind_t::trigger_set,
 			                                                                 6 );
 
@@ -225,8 +225,8 @@ namespace p2sr::tests {
 			share::kind_t        kind{ };
 			std::int32_t         version{ };
 			hud::shared_layout_t shared;
-			const bool read = share::decode( code, share::kind_t::hud_layout, hud::share_version, payload, kind,
-			                                 version ) == share::decode_t::ok &&
+			const bool           read = share::decode( code, share::kind_t::hud_layout, hud::share_version, payload, kind,
+			                                           version ) == share::decode_t::ok &&
 			                  hud::read_shared( payload, shared, error ) && shared.m_name == "Tidy CM" &&
 			                  shared.m_elements.size( ) == registry.count( );
 
@@ -316,7 +316,7 @@ namespace p2sr::tests {
 			g_clipboard      = "p2sr.hud.9.whatever";
 			const bool newer = !panel.act( "paste" ) && panel.failed( ) &&
 			                   std::strstr( panel.note( ), "newer version" ) && !panel.ready( );
-			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
+			g_clipboard       = share::encode( share::kind_t::hud_layout, hud::share_version, "Name\ntimer nonsense\n" );
 			const bool broken = !panel.act( "paste" ) && panel.failed( ) &&
 			                    std::strstr( panel.note( ), "can't be read" ) && !panel.ready( ) &&
 			                    hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ), before );

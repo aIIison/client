@@ -12,8 +12,11 @@
 namespace p2sr::hud {
 	namespace {
 		constexpr option_t attempt_table[]{
-		    on( "number", "Attempt number" ), on( "session_best", "Session best" ), on( "finished", "Finished" ),
-		    on( "resets", "Resets" ),         on( "segments", "Reset segments" ),
+		    on( "number", "Attempt number" ),
+		    on( "session_best", "Session best" ),
+		    on( "finished", "Finished" ),
+		    on( "resets", "Resets" ),
+		    on( "segments", "Reset segments" ),
 		};
 	}
 

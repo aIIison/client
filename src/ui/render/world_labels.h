@@ -107,9 +107,9 @@ namespace p2sr {
 		// the labels of one split-screen view (0: the only view), into sink.
 		// the rect they are kept to, or null.
 		const screen_view_t* add_view( overlay::triangle_sink_t& sink, const layout_t& layout, std::uint8_t view );
-		void add_label( overlay::triangle_sink_t& sink, const layout_t& layout, std::size_t place, float opacity );
-		void add_text( overlay::triangle_sink_t& sink, const char* text, float pen, float baseline,
-		               std::uint32_t colour );
+		void                 add_label( overlay::triangle_sink_t& sink, const layout_t& layout, std::size_t place, float opacity );
+		void                 add_text( overlay::triangle_sink_t& sink, const char* text, float pen, float baseline,
+		                               std::uint32_t colour );
 
 		const glyph_t* glyph( std::uint32_t character ) const noexcept;
 		float          text_width( const char* text ) const noexcept;

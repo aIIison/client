@@ -53,7 +53,7 @@ namespace p2sr::savestates::call_site {
 
 		bool api_layer( const char* name ) noexcept {
 			constexpr const char* layers[]{ "kernelbase.dll", "kernel32.dll", "apphelp.dll",
-			                                "acgenral.dll",   "aclayers.dll", "acspecfc.dll" };
+			                                "acgenral.dll", "aclayers.dll", "acspecfc.dll" };
 			for( const char* const layer : layers )
 				if( !std::strcmp( name, layer ) )
 					return true;

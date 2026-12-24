@@ -422,7 +422,7 @@ namespace p2sr::tests {
 			pause::PauseScreen&   screen  = rig.m_screen;
 			const setting_id_t    setting = config.find( pause::PauseScreen::confirm_setting );
 			const setting_info_t* info    = config.info( setting );
-			const bool on = info && config.toggle( setting ) && std::strcmp( info->m_section, "Interface" ) == 0 &&
+			const bool            on      = info && config.toggle( setting ) && std::strcmp( info->m_section, "Interface" ) == 0 &&
 			                info->m_type == setting_type_t::toggle;
 
 			// on: the first Tab asks.

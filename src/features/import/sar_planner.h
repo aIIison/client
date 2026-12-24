@@ -252,12 +252,12 @@ namespace p2sr::sar_import {
 		// every step of an outcome, then the game action it presses.
 		static std::vector< step_t > action_steps( const outcome_t& outcome );
 
-		part_t press_part( const std::string& name, const outcome_t& outcome, bool sar, const std::string& from ) const;
-		part_t toggle_part( const std::string& name, const outcome_t& on, const outcome_t& off, bool sar,
-		                    const std::string& from ) const;
-		part_t hold_part( const std::string& name, const outcome_t& down, const outcome_t& up, bool sar,
-		                  const std::string& from ) const;
-		void   add_sides( part_t& part, const outcome_t& outcome ) const;
+		part_t      press_part( const std::string& name, const outcome_t& outcome, bool sar, const std::string& from ) const;
+		part_t      toggle_part( const std::string& name, const outcome_t& on, const outcome_t& off, bool sar,
+		                         const std::string& from ) const;
+		part_t      hold_part( const std::string& name, const outcome_t& down, const outcome_t& up, bool sar,
+		                       const std::string& from ) const;
+		void        add_sides( part_t& part, const outcome_t& outcome ) const;
 		static bool remaps( const outcome_t& outcome );
 
 		// the key's bind at the game's start, as the files leave it.

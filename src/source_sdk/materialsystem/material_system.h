@@ -112,8 +112,7 @@ namespace p2sr::sdk {
 			Virtual< void( const char* filter ), 80 > ReloadMaterials;
 			Virtual< void( FileList* files ), 131 >   ReloadFilesInList;
 
-			Virtual< IMaterial*( const char* name, const char* group, bool complain, const char* filter ), 82 >
-			    FindMaterial;
+			Virtual< IMaterial*( const char* name, const char* group, bool complain, const char* filter ), 82 > FindMaterial;
 
 			// every material: from FirstMaterial through NextMaterial to InvalidMaterial.
 			Virtual< MaterialHandle_t( ), 84 >                         FirstMaterial;

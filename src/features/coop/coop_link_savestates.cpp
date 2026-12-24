@@ -85,7 +85,7 @@ namespace p2sr::coop {
 	bool parse_savestate_answer( const char* text, coop_savestate_answer_t& answer ) noexcept {
 		constexpr coop_savestate_answer_t answers[]{
 		    coop_savestate_answer_t::taken, coop_savestate_answer_t::refused, coop_savestate_answer_t::run_mode,
-		    coop_savestate_answer_t::off,   coop_savestate_answer_t::busy,    coop_savestate_answer_t::empty,
+		    coop_savestate_answer_t::off, coop_savestate_answer_t::busy, coop_savestate_answer_t::empty,
 		    coop_savestate_answer_t::failed };
 		for( const coop_savestate_answer_t candidate : answers ) {
 			if( text && std::strcmp( text, savestate_answer_name( candidate ) ) == 0 ) {

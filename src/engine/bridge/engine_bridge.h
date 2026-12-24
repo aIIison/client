@@ -621,15 +621,9 @@ namespace p2sr {
 
 		static inline Hook< void( sdk::IServerGameDLL*, bool simulating ) > m_GameFrame;
 
-		static inline Hook< bool( sdk::IServerGameDLL*, const char* map, const char* entities, const char* old_level,
-		                          const char* landmark, bool load_game, bool background ) >
-		    m_LevelInit;
-		static inline Hook< bool( sdk::CBaseEntity*, const char* input, sdk::CBaseEntity* activator,
-		                          sdk::CBaseEntity* caller, sdk::variant_t value, int output ) >
-		    m_AcceptInput;
-		static inline Hook< void( sdk::CBasePlayer*, sdk::CUserCmd* commands, int count, int total, int dropped,
-		                          bool paused ) >
-		                                                                                   m_ProcessUsercmds;
+		static inline Hook< bool( sdk::IServerGameDLL*, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game, bool background ) > m_LevelInit;
+		static inline Hook< bool( sdk::CBaseEntity*, const char* input, sdk::CBaseEntity* activator, sdk::CBaseEntity* caller, sdk::variant_t value, int output ) >             m_AcceptInput;
+		static inline Hook< void( sdk::CBasePlayer*, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused ) >                                                m_ProcessUsercmds;
 
 		static inline Hook< void( sdk::CProp_Portal* ) >                                   m_PlaceAfterShot;
 		static inline Hook< void( sdk::CPortalMPGameRules* ) >                             m_StartRun;
@@ -860,14 +854,14 @@ namespace p2sr {
 		sdk::CGlobalVars*      m_server_globals{ };
 		sdk::CGlobalVarsBase** m_client_globals{ };
 		sdk::ConVar*           m_bonus_challenge{ };
-		sdk::ConVar*           m_cheats{ };      // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		sdk::ConVar* m_player_avoidance{ };      // portal_use_player_avoidance: on, the robots pass through each other
-		sdk::ConVar* m_cheats_flagged{ };        // sv_cheats_flagged: the session's cheat mark follows it
-		bool         m_starts_single_player{ };  // the front end's start of a map was found
-		bool         m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
-		MenuStart    m_challenge_start;          // a chamber that starts once the game is at its menu
-		sdk::ConVar* m_forward_speed{ };
-		sdk::ConVar* m_side_speed{ };
+		sdk::ConVar*           m_cheats{ };                // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		sdk::ConVar*           m_player_avoidance{ };      // portal_use_player_avoidance: on, the robots pass through each other
+		sdk::ConVar*           m_cheats_flagged{ };        // sv_cheats_flagged: the session's cheat mark follows it
+		bool                   m_starts_single_player{ };  // the front end's start of a map was found
+		bool                   m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
+		MenuStart              m_challenge_start;          // a chamber that starts once the game is at its menu
+		sdk::ConVar*           m_forward_speed{ };
+		sdk::ConVar*           m_side_speed{ };
 
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
@@ -955,7 +949,7 @@ namespace p2sr {
 		void*                                 m_coop_ask_context{ };
 		sdk::IVEngineServer*                  m_engine_server{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
-		std::uint32_t                         m_host_poll{ };  // server ticks until the guest's setting is read again
+		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again
 		std::int32_t                          m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
 		std::int32_t                          m_scoreboard_centiseconds{ -1 };
 

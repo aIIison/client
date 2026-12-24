@@ -19,10 +19,10 @@ namespace p2sr::hud {
 		constexpr std::size_t inputs_hold{ common_option_count + 4 };
 
 		// the keys' names in the "hud" model and the game's buttons they show.
-		constexpr const char*   key_names[]{ "key_forward", "key_left", "key_back",    "key_right",
-		                                     "key_jump",    "key_duck", "key_primary", "key_secondary" };
-		constexpr std::uint32_t key_buttons[]{ sdk::IN_FORWARD, sdk::IN_MOVELEFT, sdk::IN_BACK,   sdk::IN_MOVERIGHT,
-		                                       sdk::IN_JUMP,    sdk::IN_DUCK,     sdk::IN_ATTACK, sdk::IN_ATTACK2 };
+		constexpr const char*   key_names[]{ "key_forward", "key_left", "key_back", "key_right",
+		                                     "key_jump", "key_duck", "key_primary", "key_secondary" };
+		constexpr std::uint32_t key_buttons[]{ sdk::IN_FORWARD, sdk::IN_MOVELEFT, sdk::IN_BACK, sdk::IN_MOVERIGHT,
+		                                       sdk::IN_JUMP, sdk::IN_DUCK, sdk::IN_ATTACK, sdk::IN_ATTACK2 };
 		static_assert( sizeof( key_names ) / sizeof( key_names[ 0 ] ) == Hud::key_count &&
 		                   sizeof( key_buttons ) / sizeof( key_buttons[ 0 ] ) == Hud::key_count,
 		               "one name and one button per key" );

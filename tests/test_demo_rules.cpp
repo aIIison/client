@@ -308,8 +308,8 @@ namespace p2sr::tests {
 
 			++counts.m_sets;
 			counts.m_replayable += triggers::replayable( set ) ? 1u : 0u;
-			demos::map_io_t map;
-			const bool      read = demos::read_map_io( demos::map_file( game, set.m_maps[ 0 ].c_str( ) ), map );
+			demos::map_io_t                    map;
+			const bool                         read = demos::read_map_io( demos::map_file( game, set.m_maps[ 0 ].c_str( ) ), map );
 			std::vector< boards::judgement_t > judged;
 			boards::judge_rules( read ? &map : nullptr, set, starts_with( set.m_maps[ 0 ], "mp_" ), judged );
 			const std::string unjudged = boards::unjudged_names( set, judged );
@@ -346,7 +346,7 @@ namespace p2sr::tests {
 			    write_file( path,
 			                read_text( fixture_path( "../src/features/triggers/base/sp_a1_intro3.triggers.json" ) ) ) &&
 			    boards::replay_demo( request, run ) == boards::run_status_t::ready;
-			const std::int32_t board[]{ 306, 580,  838,
+			const std::int32_t board[]{ 306, 580, 838,
 			                            898, 1212, 1280 };  // Portal Entry 13.96 and Passthrough 14.96 too
 			bool               close = replayed && run.m_count == 6;
 

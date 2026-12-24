@@ -216,7 +216,7 @@ namespace p2sr::mods {
 		std::string                text;
 		mod_manifest_t             manifest;
 		std::optional< refusal_t > refusal = read_manifest( root, folder_name, client_folder, manifest, status, text );
-		const std::string library = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
+		const std::string          library = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
 
 		// before the switch, so a switched-off content mod still says whether it is approved.
 		content_files_t content;

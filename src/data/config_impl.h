@@ -117,12 +117,12 @@ namespace p2sr {
 		// -- the files: config_storage.cpp --
 
 		// reading.
-		bool read_ini( const char* name, std::uint32_t newest, origin_t origin, std::vector< kept_line_t >& lines );
-		bool read_legacy( std::vector< kept_line_t >& lines );
-		void apply_document( std::vector< kept_line_t > lines );
-		static bool read_value( const setting_info_t& info, const ini_line_t& line, double& value, std::string& text );
-		static void apply_lines( entry_t& entry, const std::vector< kept_line_t >& lines );
-		static bool misplaced( const entry_t& entry, const std::vector< kept_line_t >& lines );
+		bool               read_ini( const char* name, std::uint32_t newest, origin_t origin, std::vector< kept_line_t >& lines );
+		bool               read_legacy( std::vector< kept_line_t >& lines );
+		void               apply_document( std::vector< kept_line_t > lines );
+		static bool        read_value( const setting_info_t& info, const ini_line_t& line, double& value, std::string& text );
+		static void        apply_lines( entry_t& entry, const std::vector< kept_line_t >& lines );
+		static bool        misplaced( const entry_t& entry, const std::vector< kept_line_t >& lines );
 		static std::string active( const entry_t& entry );
 
 		// the files' text.

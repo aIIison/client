@@ -824,7 +824,7 @@ namespace p2sr::tests {
 			local_answer_t           out;
 			const livesplit_socket_t listener   = livesplit_os_listen( "127.0.0.1", 0 );
 			livesplit_socket_t       connection = LIVESPLIT_NO_SOCKET;
-			const std::string url = "http://127.0.0.1:" + std::to_string( livesplit_os_bound_port( listener ) ) + "/";
+			const std::string        url        = "http://127.0.0.1:" + std::to_string( livesplit_os_bound_port( listener ) ) + "/";
 
 			std::atomic_bool   cancel{ };
 			os::http_request_t request{ };

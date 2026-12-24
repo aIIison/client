@@ -80,10 +80,10 @@ namespace p2sr::coop {
 		// only a whole message is written.
 		if( message.m_request && message.m_steam_id && step < step_count ) {
 			const char side = message.m_asker == swap_asker_t::host ? 'h' : 'g';
-			written = std::snprintf( buffer, size, "%u%c%c%c%s%c%llu", static_cast< unsigned >( message.m_request ),
+			written         = std::snprintf( buffer, size, "%u%c%c%c%s%c%llu", static_cast< unsigned >( message.m_request ),
 
-			                         separator, side, separator, step_words[ step ], separator,
-			                         static_cast< unsigned long long >( message.m_steam_id ) );
+			                                 separator, side, separator, step_words[ step ], separator,
+			                                 static_cast< unsigned long long >( message.m_steam_id ) );
 		}
 
 		// it doesn't fit: nothing at all.

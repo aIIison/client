@@ -29,8 +29,8 @@ namespace p2sr::tests {
 			for( int frame = 0; frame < 149; ++frame )
 				frames.push( 0.04f );
 
-			const hud::frame_stats_t window = hud::frame_stats( frames );
-			const bool windows = near( window.m_low_fps, 25.0f, 0.01f ) && near( window.m_min_fps, 25.0f, 0.01f ) &&
+			const hud::frame_stats_t window  = hud::frame_stats( frames );
+			const bool               windows = near( window.m_low_fps, 25.0f, 0.01f ) && near( window.m_min_fps, 25.0f, 0.01f ) &&
 			                     near( window.m_fps, 25.0f, 0.01f );
 			frames.clear( );
 			frames.push( 0.1f );
@@ -78,7 +78,7 @@ namespace p2sr::tests {
 				frames.push( frame % 100 == 50 ? 0.02f : 0.004f );
 
 			const hud::frame_stats_t hitches = hud::frame_stats( frames );
-			const bool low = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) &&
+			const bool               low     = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) &&
 			                 near( hitches.m_max_fps, 250.0f, 0.1f );
 
 			const bool windows = frame_windows_ok( );
@@ -192,7 +192,7 @@ namespace p2sr::tests {
 
 			// the length takes 2 to 10 s; a change is saved with the layout.
 			const std::size_t length = table.find( "graph_length" );
-			const bool saved = registry.set_value( index, length, 10 ) && !registry.set_value( index, length, 11 ) &&
+			const bool        saved  = registry.set_value( index, length, 10 ) && !registry.set_value( index, length, 11 ) &&
 			                   !registry.set_value( index, length, 1 ) &&
 			                   std::strstr( stored_text( rig.m_hud.registry( ), "cm", "performance" ).c_str( ),
 			                                "graph_length=10" ) != nullptr;
@@ -229,7 +229,7 @@ namespace p2sr::tests {
 			pushes                  = rig.m_hud.pushes( );
 			run_frames( rig, 100, 0.01f );
 			const std::uint64_t first = performance.formats( ) - formats;
-			const bool          on = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
+			const bool          on    = shown && std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
 			                first >= 1 && first <= 3 && rig.m_hud.pushes( ) - pushes >= first &&
 			                rig.m_hud.pushes( ) - pushes <= 2 * first;
 			const std::uint64_t steady = performance.formats( );
@@ -280,7 +280,7 @@ namespace p2sr::tests {
 				rig.m_events.dispatch( frame_event_t{ 0, 0.01f, &rig.m_state } );
 
 			const hud::Performance& performance = rig.m_hud.performance( );
-			const bool              parts = std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
+			const bool              parts       = std::strcmp( performance.text( hud::perf_value_t::fps ), "100" ) == 0 &&
 			                   std::strcmp( performance.text( hud::perf_value_t::frame_time ), "10.00" ) == 0 &&
 			                   std::strcmp( performance.text( hud::perf_value_t::low ), "100" ) == 0 &&
 			                   std::strcmp( performance.text( hud::perf_value_t::max ), "100" ) == 0 &&
@@ -401,7 +401,7 @@ namespace p2sr::tests {
 			const bool delay_on = registry.set_value( index, table.find( "input_delay" ), 1 );
 			run_frames( rig, 50, 0.01f );
 			const hud::Performance& performance = rig.m_hud.performance( );
-			const bool delay = delay_on && rig.m_latency_calls == 50 && rig.m_latency_delay && !rig.m_latency_render &&
+			const bool              delay       = delay_on && rig.m_latency_calls == 50 && rig.m_latency_delay && !rig.m_latency_render &&
 			                   std::strcmp( performance.text( hud::perf_value_t::delay ), "16.0" ) == 0 &&
 			                   performance.row( ).m_to_screen;
 
@@ -454,10 +454,14 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "perf_stats", test_perf_stats },     { "perf_graph", test_perf_graph },
-		    { "perf_options", test_perf_options }, { "perf_cost", test_perf_cost },
-		    { "perf_preview", test_perf_preview }, { "perf_high_rate", test_perf_high_rate },
-		    { "perf_latency", test_perf_latency }, { "perf_latency_source", test_perf_latency_source },
+		    { "perf_stats", test_perf_stats },
+		    { "perf_graph", test_perf_graph },
+		    { "perf_options", test_perf_options },
+		    { "perf_cost", test_perf_cost },
+		    { "perf_preview", test_perf_preview },
+		    { "perf_high_rate", test_perf_high_rate },
+		    { "perf_latency", test_perf_latency },
+		    { "perf_latency_source", test_perf_latency_source },
 		    { "fit hold", test_fit_hold },
 		};
 	}

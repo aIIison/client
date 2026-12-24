@@ -376,7 +376,7 @@ namespace p2sr::crosshair {
 		bool             m_split{ };                                 // split screen: a set for each slot's view
 		bool             m_slot_draws[ split_slots ]{ true, true };  // its HUD draws the crosshair
 		bool             m_views_shown[ split_slots ]{ };            // split screen: its view is on the screen
-		std::int32_t     m_centres[ split_slots ][ 2 ]{ };  // split screen: its view's centre from the screen's
+		std::int32_t     m_centres[ split_slots ][ 2 ]{ };           // split screen: its view's centre from the screen's
 		quickhud_state_t m_states[ split_slots ]{ };
 
 		// the pictures folder, and the lists the choices point into.

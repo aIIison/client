@@ -40,10 +40,10 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > bytes = std::vector< std::uint8_t >( 0x600, x86::int3 );
 
 			fov_image_t( ) {
-				const std::uint8_t construct_bytes[]{ 0xf6, 0x05, 0, 0,    0, 0, 0x01, 0x75, 0x16,
-				                                      0x83, 0x0d, 0, 0,    0, 0, 0x01, 0x68, 0,
-				                                      0,    0,    0, 0xb9, 0, 0, 0,    0,    0xe8 };
-				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0,    0,    0,    0,    0x8b, 0x11, 0xf3,
+				const std::uint8_t construct_bytes[]{ 0xf6, 0x05, 0, 0, 0, 0, 0x01, 0x75, 0x16,
+				                                      0x83, 0x0d, 0, 0, 0, 0, 0x01, 0x68, 0,
+				                                      0, 0, 0, 0xb9, 0, 0, 0, 0, 0xe8 };
+				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11, 0xf3,
 				                                  0x0f, 0x10, 0x45, 0xf8, 0x8b, 0x42, 0x08, 0x83, 0xc4,
 				                                  0x14, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
 				std::memcpy( &bytes[ construct ], construct_bytes, sizeof( construct_bytes ) );
@@ -78,7 +78,7 @@ namespace p2sr::tests {
 
 			viewmodel_image_t( ) {
 				const std::uint8_t tail[]{ 0x68, 0, 0, 0, 0, 0xb9, 0, 0, 0, 0, 0xe8 };
-				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0,    0,    0,    0,    0x8b, 0x11,
+				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11,
 				                                  0xf3, 0x0f, 0x10, 0x45, 0xf4, 0x8b, 0x42, 0x08,
 				                                  0x51, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
 				std::memcpy( &bytes[ viewmodel_construct ], tail, sizeof( tail ) );
@@ -489,7 +489,7 @@ namespace p2sr::tests {
 
 			Config                    config;
 			settings::FeatureSettings rows;
-			const bool held = rows.install( config, sources ) && viewmodel_switches( config, rows, client );
+			const bool                held = rows.install( config, sources ) && viewmodel_switches( config, rows, client );
 
 			rows.remove( );
 			return held;

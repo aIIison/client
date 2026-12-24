@@ -738,9 +738,12 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "cm finish pause", test_cm_finish_pause },     { "cm finish board", test_cm_finish_board },
-		    { "cm finish friends", test_cm_finish_friends }, { "cm finish tabs", test_cm_finish_tabs },
-		    { "cm finish columns", test_cm_finish_columns }, { "cm finish coop players", test_cm_finish_coop_players },
+		    { "cm finish pause", test_cm_finish_pause },
+		    { "cm finish board", test_cm_finish_board },
+		    { "cm finish friends", test_cm_finish_friends },
+		    { "cm finish tabs", test_cm_finish_tabs },
+		    { "cm finish columns", test_cm_finish_columns },
+		    { "cm finish coop players", test_cm_finish_coop_players },
 		};
 	}
 

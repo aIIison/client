@@ -524,7 +524,7 @@ namespace p2sr::tests {
 		// does a command with every field decode to them?
 		bool decodes_every_field( const std::vector< std::uint8_t >& full ) {
 			demos::usercmd_t command{ };
-			const bool every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 &&
+			const bool       every = demos::decode_usercmd( full.data( ), full.size( ), command ) && command.m_number == 7 &&
 			                   command.m_tick == 99 && command.m_angles.m_x == 10.5f &&
 			                   command.m_angles.m_y == -90.0f && command.m_angles.m_z == 0.0f &&
 			                   command.m_forward == 175.0f && command.m_side == -175.0f && command.m_up == 0.0f &&
@@ -622,7 +622,7 @@ namespace p2sr::tests {
 
 			// cut short inside the tick: the number is kept, false.
 			const std::vector< std::uint8_t > short_body( full.begin( ), full.begin( ) + 6 );
-			const bool cut = !demos::decode_usercmd( short_body.data( ), short_body.size( ), command ) &&
+			const bool                        cut = !demos::decode_usercmd( short_body.data( ), short_body.size( ), command ) &&
 			                 command.m_number == 7 && command.m_tick == 0 &&
 			                 !demos::decode_usercmd( nullptr, 0, command );
 
@@ -649,10 +649,14 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "demos usercmds", test_usercmds },   { "demos values", test_demo_values },
-		    { "demos header", test_header },       { "demos playback ticks", test_playback_ticks },
-		    { "demos names", test_names },         { "demos positions", test_positions },
-		    { "demos prune", test_prune },         { "demos even playback", test_even_playback },
+		    { "demos usercmds", test_usercmds },
+		    { "demos values", test_demo_values },
+		    { "demos header", test_header },
+		    { "demos playback ticks", test_playback_ticks },
+		    { "demos names", test_names },
+		    { "demos positions", test_positions },
+		    { "demos prune", test_prune },
+		    { "demos even playback", test_even_playback },
 		    { "demos even demo", test_even_demo },
 		};
 	}

@@ -190,9 +190,12 @@ namespace p2sr {
 			};
 
 			constexpr entry_name_t entries[]{
-			    { "resume", pause::entry_t::resume },     { "restart", pause::entry_t::restart },
-			    { "settings", pause::entry_t::settings }, { "exit", pause::entry_t::exit_to_menu },
-			    { "quit", pause::entry_t::quit },         { "hud_layout", pause::entry_t::hud_layout },
+			    { "resume", pause::entry_t::resume },
+			    { "restart", pause::entry_t::restart },
+			    { "settings", pause::entry_t::settings },
+			    { "exit", pause::entry_t::exit_to_menu },
+			    { "quit", pause::entry_t::quit },
+			    { "hud_layout", pause::entry_t::hud_layout },
 			};
 
 			for( const entry_name_t& entry : entries ) {
@@ -236,8 +239,10 @@ namespace p2sr {
 		};
 
 		constexpr console_key_t console_keys[]{
-		    { "up", ui_key::up, false, false },       { "down", ui_key::down, false, false },
-		    { "tab", ui_key::tab, false, false },     { "shift_tab", ui_key::tab, false, true },
+		    { "up", ui_key::up, false, false },
+		    { "down", ui_key::down, false, false },
+		    { "tab", ui_key::tab, false, false },
+		    { "shift_tab", ui_key::tab, false, true },
 		    { "select_all", ui_key::a, true, false },
 		};
 

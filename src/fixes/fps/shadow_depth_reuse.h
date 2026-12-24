@@ -96,8 +96,7 @@ namespace p2sr {
 
 		static ShadowDepthReuse* m_instance;
 
-		static inline Hook< bool( sdk::CViewRender*, void*, void*, const sdk::CViewSetup* ) >
-		    m_UpdateShadowDepthTexture;
+		static inline Hook< bool( sdk::CViewRender*, void*, void*, const sdk::CViewSetup* ) > m_UpdateShadowDepthTexture;
 
 		// gpGlobals: a map is only reused within one frame.
 		sdk::CGlobalVarsBase* const* m_globals{ };

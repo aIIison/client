@@ -216,15 +216,15 @@ namespace p2sr::tests {
 			// other checksums, a flipped bit, a missing or short signature.
 			std::string flipped = good;
 			flipped[ 0 ]        = flipped[ 0 ] == '0' ? '1' : '0';
-			ok = ok && !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) &&
+			ok                  = ok && !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) &&
 			     !sums_signed( sums, "", key.data( ) ) && !sums_signed( sums, good.substr( 0, 64 ), key.data( ) );
 
 			// a signature over the same hash without the prefix (a demo's
 			// kind of message) isn't an update's.
 			const std::string bare = sha256_hex( sums.data( ), sums.size( ) );
-			const auto demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ),
-			                                          bare.size( ) );
-			ok              = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
+			const auto        demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ),
+			                                                 bare.size( ) );
+			ok                     = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
 
 			ok = ok && matches_openssl( sums );
 
@@ -375,7 +375,7 @@ namespace p2sr::tests {
 			          text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
 			          text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
 			const std::size_t asked = host.m_requests;
-			ok = ok && check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
+			ok                      = ok && check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
 			     !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
 			     UpdateCheck::about_line( result, true ) ==
 			         "Version 0.2.0 is downloaded: it installs the next time you start.";
@@ -413,14 +413,14 @@ namespace p2sr::tests {
 			TempFolder      off_data{ "update_stage_off" };
 			check_options_t off = staged_options;
 			off.m_install       = false;
-			ok = ok && check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer &&
+			ok                  = ok && check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer &&
 			     result.m_notify && result.m_install_problem.empty( );
 
 			// a staged update no newer than the client is dropped.
 			TempFolder      newer_data{ "update_stage_newer" };
 			check_options_t updated = staged_options;
 			updated.m_current       = "0.2.0";
-			ok = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current &&
+			ok                      = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current &&
 			     !boot::staged_version( folder, version );
 
 			return ok && cancel_stages_nothing( staging ) && cancelled_check_is_forgotten( staging );

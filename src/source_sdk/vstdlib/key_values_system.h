@@ -26,8 +26,7 @@ namespace p2sr::sdk {
 			Virtual< const char*( std::int32_t symbol ), 4 > GetStringForSymbol;
 
 			// a name's case-sensitive symbol. its case-insensitive symbol is written to case_insensitive.
-			Virtual< std::int32_t( std::int32_t& case_insensitive, const char* name, bool create ), 9 >
-			    GetSymbolForStringCaseSensitive;
+			Virtual< std::int32_t( std::int32_t& case_insensitive, const char* name, bool create ), 9 > GetSymbolForStringCaseSensitive;
 		};
 	};
 	static_assert( sizeof( IKeyValuesSystem ) == 1, "nothing may stand before a Virtual" );

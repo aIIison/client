@@ -148,10 +148,14 @@ namespace p2sr::sandbox {
 		bool write_sample_cfgs( const std::string& folder ) {
 			// one file per thing the import reads.
 			const std::pair< const char*, const char* > files[]{
-			    { "autoexec.cfg", autoexec },  { "hud.cfg", hud },
-			    { "binds.cfg", binds },        { "keys/movement.cfg", movement },
-			    { "keys/scroll.cfg", scroll }, { "splits.cfg", splits },
-			    { "practice.cfg", by_hand },   { "routes.cfg", routes },
+			    { "autoexec.cfg", autoexec },
+			    { "hud.cfg", hud },
+			    { "binds.cfg", binds },
+			    { "keys/movement.cfg", movement },
+			    { "keys/scroll.cfg", scroll },
+			    { "splits.cfg", splits },
+			    { "practice.cfg", by_hand },
+			    { "routes.cfg", routes },
 			};
 
 			for( const auto& [ name, text ] : files ) {

@@ -95,9 +95,9 @@ namespace p2sr {
 				target->m_x                            = vertex.position.x;
 				target->m_y                            = vertex.position.y;
 				target->m_z                            = 0.0f;
-				target->m_colour = to_d3d_colour( colour.red, colour.green, colour.blue, colour.alpha );
-				target->m_u      = vertex.tex_coord.x;
-				target->m_v      = vertex.tex_coord.y;
+				target->m_colour                       = to_d3d_colour( colour.red, colour.green, colour.blue, colour.alpha );
+				target->m_u                            = vertex.tex_coord.x;
+				target->m_v                            = vertex.tex_coord.y;
 				++target;
 			}
 		}

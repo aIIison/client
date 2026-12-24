@@ -575,7 +575,7 @@ namespace p2sr::sar_import {
 
 		// step from there, staying in the list.
 		const std::int32_t last = static_cast< std::int32_t >( all.size( ) ) - 1;
-		m_cursor = all[ static_cast< std::size_t >( std::clamp( ( at < 0 ? 0 : at ) + step, 0, last ) ) ];
+		m_cursor                = all[ static_cast< std::size_t >( std::clamp( ( at < 0 ? 0 : at ) + step, 0, last ) ) ];
 		publish( );
 	}
 

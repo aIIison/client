@@ -19,7 +19,7 @@ namespace p2sr::tests {
 			// every form a player may type, '#' or not, either case, blanks around.
 			rgba_t          colour{ };
 			colour_format_t format{ };
-			bool ok = parse_hex_colour( "#40a0FF", colour, &format ) && colour == rgba_t{ 0x40, 0xA0, 0xFF, 0xFF } &&
+			bool            ok = parse_hex_colour( "#40a0FF", colour, &format ) && colour == rgba_t{ 0x40, 0xA0, 0xFF, 0xFF } &&
 			          format == colour_format_t::rgb;
 			ok = ok && parse_hex_colour( " 00ff00 ", colour ) && colour == rgba_t{ 0x00, 0xFF, 0x00, 0xFF };
 			ok = ok && parse_hex_colour( "#F80", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0xFF } &&
@@ -66,7 +66,7 @@ namespace p2sr::tests {
 		bool test_colour_channels( ) {
 			// 0 to 255, blanks and leading zeros allowed.
 			std::uint8_t value = 7;
-			bool ok = parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
+			bool         ok    = parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
 			          parse_channel( "042", value ) && value == 42;
 
 			// anything else leaves the value.
@@ -291,8 +291,8 @@ namespace p2sr::tests {
 
 		colour_settings_t add_colour_settings( Config& config ) {
 			colour_settings_t out{ };
-			out.m_colour = config.add( { "crosshair_colour", "client", "Crosshair", "Colour", "The crosshair's colour.",
-			                             setting_type_t::text, 0.0, 0.0, 0.0, "#FFFFFF" } );
+			out.m_colour  = config.add( { "crosshair_colour", "client", "Crosshair", "Colour", "The crosshair's colour.",
+			                              setting_type_t::text, 0.0, 0.0, 0.0, "#FFFFFF" } );
 			out.m_opacity = config.add( { "crosshair_alpha", "client", "Crosshair", "Opacity", "How opaque.",
 			                              setting_type_t::integer, 255.0, 0.0, 255.0, nullptr } );
 			out.m_tint    = config.add( { "test_tint", "client", "Crosshair", "Tint", "A colour with alpha.",
@@ -402,8 +402,10 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "colour hex", test_colour_hex },           { "colour channels", test_colour_channels },
-		    { "colour hsv", test_colour_hsv },           { "colour picker", test_colour_picker },
+		    { "colour hex", test_colour_hex },
+		    { "colour channels", test_colour_channels },
+		    { "colour hsv", test_colour_hsv },
+		    { "colour picker", test_colour_picker },
 		    { "settings colour", test_settings_colour },
 		};
 	}

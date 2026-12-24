@@ -267,7 +267,7 @@ namespace p2sr::os {
 			// the declared size is only a hint for progress; a compressed body
 			// declares its compressed size.
 			const std::wstring  length_text = query_header( pending.get( ), WINHTTP_QUERY_CONTENT_LENGTH );
-			const std::uint64_t total = length_text.empty( ) ? 0 : std::wcstoull( length_text.c_str( ), nullptr, 10 );
+			const std::uint64_t total       = length_text.empty( ) ? 0 : std::wcstoull( length_text.c_str( ), nullptr, 10 );
 
 			for( ;; ) {
 				if( cancelled( request ) ) {

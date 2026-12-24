@@ -280,7 +280,7 @@ namespace p2sr {
 				const int  left    = index >= 3 ? row[ index - 3 ] : 0;
 				const int  up      = above[ index ];
 				const int  up_left = index >= 3 ? above[ index - 3 ] : 0;
-				const auto value = static_cast< std::uint8_t >( row[ index ] - predicted( filter, left, up, up_left ) );
+				const auto value   = static_cast< std::uint8_t >( row[ index ] - predicted( filter, left, up, up_left ) );
 
 				// a byte near 256 is a small negative one.
 				out[ index ] = value;

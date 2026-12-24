@@ -198,8 +198,8 @@ namespace p2sr::tests {
 		// an import's slot is found by its name in any library's list, and
 		// an ordinal import or a missing name finds none.
 		bool test_pe_import( ) {
-			std::vector< std::uint8_t > pe = make_pe_image( 1024 );
-			auto* nt = reinterpret_cast< image::pe_nt_headers_t* >( pe.data( ) + sizeof( image::pe_dos_header_t ) );
+			std::vector< std::uint8_t > pe    = make_pe_image( 1024 );
+			auto*                       nt    = reinterpret_cast< image::pe_nt_headers_t* >( pe.data( ) + sizeof( image::pe_dos_header_t ) );
 			nt->m_file.m_optional_header_size = image::pe_import_directory + 8;
 
 			const auto put = [ & ]( std::size_t at, const void* data, std::size_t size ) {
@@ -314,8 +314,8 @@ namespace p2sr::tests {
 
 		// a patch on a read-only code page leaves the page as it found it.
 		bool test_byte_patch_protection( ) {
-			const std::size_t page = os::page_size( );
-			auto* memory = static_cast< unsigned char* >( os::allocate_pages( page, os::protection_t::read_write ) );
+			const std::size_t page   = os::page_size( );
+			auto*             memory = static_cast< unsigned char* >( os::allocate_pages( page, os::protection_t::read_write ) );
 			if( !memory )
 				return false;
 
@@ -461,7 +461,7 @@ namespace p2sr::tests {
 
 			VmtHook   hook;
 			BytePatch patch;
-			bool ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
+			bool      ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
 			          patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } );
 			os::free_library( library );
 			ok = ok && !os::module_containing( code );

@@ -129,8 +129,8 @@ namespace p2sr {
 	void SettingsPart::install_options( ) {
 		// cl_fov, fps_max and the others the game doesn't archive.
 		for( std::size_t index = 0; index < game_options::kept_option_count; ++index ) {
-			const game_options::remembered_cvar_t& option = *game_options::kept_options[ index ].m_option;
-			const bool installed = m_remembered[ index ].install( m_client->config( ), option );
+			const game_options::remembered_cvar_t& option    = *game_options::kept_options[ index ].m_option;
+			const bool                             installed = m_remembered[ index ].install( m_client->config( ), option );
 
 			const std::string why = std::string{ option.m_cvar } +
 			                        " won't be kept across restarts: its setting couldn't be added";

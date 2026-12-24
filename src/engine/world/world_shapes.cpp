@@ -135,7 +135,12 @@ namespace p2sr {
 
 		// -x, +x, -y, +y, -z, +z: the corners going round each face.
 		static constexpr std::uint8_t rounds[ 6 ][ 4 ]{
-		    { 0, 2, 6, 4 }, { 1, 5, 7, 3 }, { 0, 4, 5, 1 }, { 2, 3, 7, 6 }, { 0, 1, 3, 2 }, { 4, 6, 7, 5 },
+		    { 0, 2, 6, 4 },
+		    { 1, 5, 7, 3 },
+		    { 0, 4, 5, 1 },
+		    { 2, 3, 7, 6 },
+		    { 0, 1, 3, 2 },
+		    { 4, 6, 7, 5 },
 		};
 
 		// the box's own axes, turned with it.

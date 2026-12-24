@@ -115,9 +115,12 @@ namespace p2sr::game_options {
 			};
 
 			constexpr tag_t tags[]{
-			    { settings::only_in::challenge_mode, "CM" }, { settings::only_in::orange, "Orange" },
-			    { settings::only_in::blue, "Blue" },         { settings::only_in::coop, "Coop" },
-			    { settings::only_in::practice, "Prac" },     { settings::only_in::fullgame, "Full" },
+			    { settings::only_in::challenge_mode, "CM" },
+			    { settings::only_in::orange, "Orange" },
+			    { settings::only_in::blue, "Blue" },
+			    { settings::only_in::coop, "Coop" },
+			    { settings::only_in::practice, "Prac" },
+			    { settings::only_in::fullgame, "Full" },
 			    { settings::only_in::single_player, "SP" },
 			};
 

@@ -287,7 +287,7 @@ namespace p2sr::tests {
 			host.m_config.set_toggle( row, true );
 
 			pair.m_pair.m_host.m_mode = run_mode_t::run;
-			const bool run = guest_reads( pair, "save", "2" ).find( "isn't in Practice mode" ) != std::string::npos;
+			const bool run            = guest_reads( pair, "save", "2" ).find( "isn't in Practice mode" ) != std::string::npos;
 			pair.m_pair.m_host.m_mode = run_mode_t::practice;
 
 			host.m_busy     = true;
@@ -295,8 +295,8 @@ namespace p2sr::tests {
 			host.m_busy     = false;
 
 			host.m_start_problem = "savestates need a restart (Settings, 100% sure)";
-			const bool start = guest_reads( pair, "save", "2" ) == "savestate 2 wasn't saved: your host's game says "
-			                                                       "savestates need a restart (Settings, 100% sure)";
+			const bool start     = guest_reads( pair, "save", "2" ) == "savestate 2 wasn't saved: your host's game says "
+			                                                           "savestates need a restart (Settings, 100% sure)";
 			host.m_start_problem = nullptr;
 
 			// nothing of that reached the host's game.

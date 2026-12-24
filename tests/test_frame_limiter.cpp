@@ -397,7 +397,7 @@ namespace p2sr::tests {
 
 			Config                    config;
 			settings::FeatureSettings rows;
-			const bool held = rows.install( config, sources ) && focus_sleep_switches( config, rows, client );
+			const bool                held = rows.install( config, sources ) && focus_sleep_switches( config, rows, client );
 
 			rows.remove( );
 			return held;

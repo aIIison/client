@@ -24,7 +24,7 @@ namespace p2sr::tests {
 		// held, and hold 0 exactly as the commands say.
 		bool test_hold_key( ) {
 			hud::key_hold_t key{ };
-			const bool one_tick = hud::hold_key( key, true, 0.0, 0.1 ) && hud::hold_key( key, false, 0.016, 0.1 ) &&
+			const bool      one_tick = hud::hold_key( key, true, 0.0, 0.1 ) && hud::hold_key( key, false, 0.016, 0.1 ) &&
 			                      hud::hold_key( key, false, 0.099, 0.1 ) && !hud::hold_key( key, false, 0.1, 0.1 );
 
 			// held for 0.5 s: lit until released, not one hold past it.
@@ -187,7 +187,7 @@ namespace p2sr::tests {
 			const std::size_t inputs   = element_index( registry, "inputs" );
 
 			const std::size_t hold = registry.options( inputs ).find( "hold" );
-			bool ok = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			bool              ok   = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
 
 			for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
 				ok = ok && registry.values( inputs, static_cast< hud::layout_id_t >( layout ) )[ hold ] == 250;
@@ -276,8 +276,8 @@ namespace p2sr::tests {
 
 			const bool again = !tracker.sample( player_at( recorded_jump[ 5 ] ), 105 );
 
-			const hud::jump_t& jump = tracker.last( );
-			const bool ticks        = !changed[ 0 ] && changed[ 1 ] && !changed[ 2 ] && changed[ 3 ] && !changed[ 4 ] &&
+			const hud::jump_t& jump  = tracker.last( );
+			const bool         ticks = !changed[ 0 ] && changed[ 1 ] && !changed[ 2 ] && changed[ 3 ] && !changed[ 4 ] &&
 			                   changed[ 5 ] && live[ 0 ] == -1 && live[ 2 ] == 100 && live[ 3 ] == 67 &&
 			                   live[ 5 ] == 67;
 			const bool stats = tracker.landed( ) && !tracker.jumping( ) && near( jump.m_takeoff_speed, 300.0f ) &&
@@ -329,7 +329,7 @@ namespace p2sr::tests {
 		// the em dash; the same number shown again formats nothing.
 		bool test_movement_format( ) {
 			hud::readout_axis_t gain{ };
-			const bool up = hud::read_gain( gain, 17.6f, true, false ) && std::strcmp( gain.m_text, "+18" ) == 0 &&
+			const bool          up = hud::read_gain( gain, 17.6f, true, false ) && std::strcmp( gain.m_text, "+18" ) == 0 &&
 			                !hud::read_gain( gain, 18.2f, true, false );
 			const bool down = hud::read_gain( gain, -7.0f, true, false ) && std::strcmp( gain.m_text, "-7" ) == 0;
 			const bool zero = hud::read_gain( gain, 0.2f, true, false ) && std::strcmp( gain.m_text, "0" ) == 0;
@@ -337,7 +337,7 @@ namespace p2sr::tests {
 			                  std::strcmp( gain.m_text, "\xE2\x80\x94" ) == 0;
 
 			hud::readout_axis_t sync{ };
-			const bool percent = hud::read_percent( sync, 82, false ) && std::strcmp( sync.m_text, "82%" ) == 0 &&
+			const bool          percent = hud::read_percent( sync, 82, false ) && std::strcmp( sync.m_text, "82%" ) == 0 &&
 			                     !hud::read_percent( sync, 82, false ) && hud::read_percent( sync, 82, true ) &&
 			                     std::strcmp( sync.m_text, "82%" ) == 0;
 			const bool missing = hud::read_percent( sync, -1, false ) &&
@@ -454,7 +454,7 @@ namespace p2sr::tests {
 			const char*                   dash   = "\xE2\x80\x94";
 			ConnectionMonitor             monitor;
 			const hud::connection_view_t& view = monitor.view( );
-			const auto is = []( const char* text, const char* expected ) { return std::strcmp( text, expected ) == 0; };
+			const auto                    is   = []( const char* text, const char* expected ) { return std::strcmp( text, expected ) == 0; };
 
 			const bool good = monitor.show( { online, 0.0424f, 0.004f, 0.0f }, 0.0, true ) &&
 			                  is( view.m_status, "Good" ) && !view.m_warning && is( view.m_ping.m_text, "42" ) &&
@@ -487,7 +487,7 @@ namespace p2sr::tests {
 			                   is( view.m_status, "Split screen" ) && is( view.m_choke.m_text, dash );
 
 			const hud::connection_reading_t reading = hud::read_connection( { online, 0.1496f, 0.026f, 0.104f } );
-			const bool rounded = reading.m_ping == 150 && reading.m_loss == 3 && reading.m_choke == 10;
+			const bool                      rounded = reading.m_ping == 150 && reading.m_loss == 3 && reading.m_choke == 10;
 
 			if( !( good && same && lagging && held && calm && limits && under && waiting && local && rounded ) )
 				std::printf( "good=%d same=%d lagging=%d held=%d calm=%d limits=%d under=%d waiting=%d local=%d "

@@ -182,8 +182,8 @@ namespace p2sr {
 		}
 
 		// the loader's environment: a manifest in the user data folder names the core library.
-		const std::uintptr_t core = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
-		const std::string    path = core ? os::module_path( core ) : std::string{ };
+		const std::uintptr_t        core   = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
+		const std::string           path   = core ? os::module_path( core ) : std::string{ };
 		const std::filesystem::path folder = std::filesystem::u8path( m_client->user_data( ) ) / "vulkan";
 		std::string                 problem;
 

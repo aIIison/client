@@ -179,8 +179,8 @@ namespace p2sr::triggers {
 				continue;
 
 			const map_entity_t& entity = entities.m_entities[ pick.m_entity ];
-			const bool tied   = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
-			const bool chosen = tied && pick.m_rule == selected;
+			const bool          tied   = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
+			const bool          chosen = tied && pick.m_rule == selected;
 
 			// the entity's place in the list and its name: the same from one
 			// read of the level to the next, so a redraw keeps its fade.

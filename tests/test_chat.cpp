@@ -227,7 +227,7 @@ namespace p2sr::tests {
 			// Ctrl+A, Ctrl+X, then Ctrl+V twice: the cut text back, then again.
 			editor.select_all( );
 			const std::string cut = editor.selection( );
-			ok = ok && cut == "hello big world" && editor.erase_selection( ) && editor.length( ) == 0;
+			ok                    = ok && cut == "hello big world" && editor.erase_selection( ) && editor.length( ) == 0;
 			editor.insert( console::paste_line( cut.c_str( ), " " ).c_str( ) );
 			editor.insert( console::paste_line( " again", " " ).c_str( ) );
 
@@ -512,11 +512,16 @@ namespace p2sr::tests {
 		}
 
 		const test_t tests[]{
-		    { "chat judges lines", &test_judge_line }, { "chat cleans and splits lines", &test_clean_and_split },
-		    { "chat say line", &test_say_line },       { "chat client renames", &test_renames },
-		    { "chat history", &test_history },         { "chat rows and copy", &test_rows_and_copy },
-		    { "chat line editor", &test_line_editor }, { "chat feed", &test_feed },
-		    { "chat box keys", &test_box_keys },       { "chat takeover waits for the client", &test_takeover },
+		    { "chat judges lines", &test_judge_line },
+		    { "chat cleans and splits lines", &test_clean_and_split },
+		    { "chat say line", &test_say_line },
+		    { "chat client renames", &test_renames },
+		    { "chat history", &test_history },
+		    { "chat rows and copy", &test_rows_and_copy },
+		    { "chat line editor", &test_line_editor },
+		    { "chat feed", &test_feed },
+		    { "chat box keys", &test_box_keys },
+		    { "chat takeover waits for the client", &test_takeover },
 		};
 	}
 

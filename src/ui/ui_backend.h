@@ -556,7 +556,7 @@ namespace p2sr {
 		void close_screens( );
 
 		// ui_backend_models.cpp
-		bool        apply_dirty( );  // marks what the models changed dirty in RmlUi; true when anything was
+		bool        apply_dirty( );                // marks what the models changed dirty in RmlUi; true when anything was
 		static bool push_dirty( model_t& model );  // the same for one model
 		void        create_model( const ui_command_t& command );
 		void        destroy_model( ui_model_t id );

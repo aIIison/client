@@ -76,8 +76,10 @@ namespace p2sr::viewsnaps {
 		// srconfigs' categories as the client names where the player is.
 		const char* category_label( const std::string& category ) noexcept {
 			constexpr const char* names[][ 2 ]{
-			    { "sp_cm", "single player CM" }, { "coop_cm", "coop CM" },
-			    { "solocoop", "Solo Co-op" },    { "amc", "coop" },
+			    { "sp_cm", "single player CM" },
+			    { "coop_cm", "coop CM" },
+			    { "solocoop", "Solo Co-op" },
+			    { "amc", "coop" },
 			    { "fullgame", "fullgame" },
 			};
 

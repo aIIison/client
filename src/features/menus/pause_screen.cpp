@@ -15,8 +15,8 @@
 namespace p2sr::pause {
 	namespace {
 		// the entries as the menu shows them, top to bottom.
-		constexpr entry_t shown[]{ entry_t::resume,     entry_t::restart,      entry_t::select_chamber,
-		                           entry_t::swap_host,  entry_t::settings,     entry_t::session_settings,
+		constexpr entry_t shown[]{ entry_t::resume, entry_t::restart, entry_t::select_chamber,
+		                           entry_t::swap_host, entry_t::settings, entry_t::session_settings,
 		                           entry_t::hud_layout, entry_t::exit_to_menu, entry_t::quit };
 		static_assert( std::size( shown ) == static_cast< std::size_t >( entry_t::count ),
 		               "every entry is shown once" );

@@ -18,12 +18,12 @@ namespace p2sr::boards {
 
 	// one place on the panel, as RML binds it.
 	struct board_row_t {
-		std::int32_t m_entry;                                  // into the board's entries, which watch takes
-		char         m_rank[ 8 ];                              // "#12"
-		char         m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
-		char m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
-		std::uint64_t m_ids[ 2 ];                      // each runner's SteamID64; 0 when unknown
-		char          m_avatars[ 2 ][ 48 ];            // each runner's picture (ui_images source); empty until it loads
+		std::int32_t  m_entry;                                  // into the board's entries, which watch takes
+		char          m_rank[ 8 ];                              // "#12"
+		char          m_name[ 2 * leaderboard::max_name + 4 ];  // "i spider", "a & b" for coop
+		char          m_runners[ 2 ][ leaderboard::max_name ];  // coop: the same names apart, which take their robot's colour
+		std::uint64_t m_ids[ 2 ];                               // each runner's SteamID64; 0 when unknown
+		char          m_avatars[ 2 ][ 48 ];                     // each runner's picture (ui_images source); empty until it loads
 		char          m_time[ 16 ];
 		std::int32_t  m_ticks;  // the time, in ticks
 		std::int32_t  m_place;  // the board place, from 1
@@ -45,9 +45,9 @@ namespace p2sr::boards {
 		std::int32_t m_total;       // the places on the board
 		std::int32_t m_own;         // the player's place (into the entries); -1 for none
 		char         m_rank[ 48 ];  // "2311 runs on the board", "2311 runs, none of them yours"
-		char m_note[ 96 ];  // a quiet line: "Loading the board", "Offline · last loaded 3 h ago"; empty when fresh
-		bool m_loading;     // nothing to show yet
-		bool m_downloading;
+		char         m_note[ 96 ];  // a quiet line: "Loading the board", "Offline · last loaded 3 h ago"; empty when fresh
+		bool         m_loading;     // nothing to show yet
+		bool         m_downloading;
 		std::int32_t m_download_percent;  // 0 to 100; 0 while the size is unknown
 		char         m_download[ 96 ];    // "Downloading the demo · 45%", or why the last download failed
 
@@ -55,7 +55,7 @@ namespace p2sr::boards {
 		// against the WR or a chosen run: who it is, and how far its splits
 		// got (format_run_status).
 		bool m_comparing;
-		char m_compare[ 192 ];  // "Your splits compare against i spider · 22.43 (#1)"; "Pick a run to race its splits."
+		char m_compare[ 192 ];      // "Your splits compare against i spider · 22.43 (#1)"; "Pick a run to race its splits."
 		char m_compare_note[ 96 ];  // "3 splits from the run's demo", "Final time only: ..."; empty when not comparing
 	};
 

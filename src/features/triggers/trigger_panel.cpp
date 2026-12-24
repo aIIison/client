@@ -409,7 +409,7 @@ namespace p2sr::triggers {
 
 		// a forced start is a start to the player.
 		const action_t action = action_of( m_editor.set( ), rule );
-		m_selected_action = static_cast< std::int32_t >( action == action_t::force_start ? action_t::start : action );
+		m_selected_action     = static_cast< std::int32_t >( action == action_t::force_start ? action_t::start : action );
 
 		// where its zone is, or which input it waits for.
 		if( m_selected_zone ) {

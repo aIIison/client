@@ -402,8 +402,8 @@ namespace p2sr::recorded_partner {
 
 		// ours of an object the run catches put on the run's flight on its
 		// tick (flight_start); passed over by a jump ahead.
-		void fly( std::int32_t tick );
-		void put_on_flight( const partner_held_t& held, const demos::demo_moment_t& start, const vector_t& velocity );
+		void         fly( std::int32_t tick );
+		void         put_on_flight( const partner_held_t& held, const demos::demo_moment_t& start, const vector_t& velocity );
 		std::int32_t nearest_named( const char* name, const vector_t& place, float& away ) const;
 
 		// what it let go of, on the run's path.

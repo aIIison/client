@@ -44,16 +44,10 @@ namespace p2sr::sdk {
 			Virtual< bool( ), 48 >              AsyncResume;
 
 			// what IBaseFileSystem's Open runs too.
-			Virtual< void*( const char* name, const char* options, unsigned flags, const char* path_id,
-			                char** resolved ),
-			         71 >
-			    OpenEx;
+			Virtual< void*( const char* name, const char* options, unsigned flags, const char* path_id, char** resolved ), 71 > OpenEx;
 
 			// the write copies the name.
-			Virtual< int( const char* name, const void* source, int bytes, bool free_memory, bool append,
-			              void** control ),
-			         79 >
-			    AsyncWrite;
+			Virtual< int( const char* name, const void* source, int bytes, bool free_memory, bool append, void** control ), 79 > AsyncWrite;
 
 			// the list of VPKs that every relative open searches before any folder. base is the VPK's path without
 			// "_dir.vpk".
