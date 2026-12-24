@@ -207,6 +207,18 @@ namespace p2sr {
 
 		m_client->require( m_map_from_challenge.install( map_sources ), "map from challenge mode couldn't start" );
 
+		// a `playdemo` while a map runs leaves the map first.
+		DemoFromMap::sources_t demo_sources{ };
+
+		demo_sources.m_events  = &m_client->events( );
+		demo_sources.m_state   = &m_client->game_state( );
+		demo_sources.m_context = m_client;
+		demo_sources.m_cvar    = engine_callback< &EngineBridge::cvar >;
+		demo_sources.m_run     = member_callback< &Client::run_command >;
+		demo_sources.m_failed  = game_callback< &GamePart::playdemo_failed >;
+
+		m_client->require( m_demo_from_map.install( demo_sources ), "a demo from a map couldn't start" );
+
 		// the game's noclip stays off in Run mode.
 		NoclipGuard::sources_t noclip_sources{ };
 
@@ -233,6 +245,10 @@ namespace p2sr {
 
 	void GamePart::map_command_failed( const char* why ) {
 		m_client->require( false, ( std::string{ "map from challenge mode: " } + why ).c_str( ) );
+	}
+
+	void GamePart::playdemo_failed( const char* why ) {
+		m_client->require( false, why );
 	}
 
 	bool GamePart::may_noclip( ) {

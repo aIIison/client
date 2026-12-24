@@ -537,13 +537,13 @@ namespace p2sr {
 
 	// a chamber asked for while a map ran, once the game is at its menu.
 	void EngineBridge::start_pending_challenge( bool at_menu ) {
-		const challenge_step_t step = m_challenge_start.frame( at_menu );
-		const char* const      map  = m_challenge_start.map( );
+		const menu_step_t step = m_challenge_start.frame( at_menu );
+		const char* const map  = m_challenge_start.name( );
 
-		if( step == challenge_step_t::expired )
+		if( step == menu_step_t::expired )
 			console_print( "[p2sr] challenge mode: the game didn't reach its menu; %s doesn't start\n", map );
 
-		if( step != challenge_step_t::start )
+		if( step != menu_step_t::start )
 			return;
 
 		if( !can_start_challenge_mode( ) || !start_challenge_session( map ) )

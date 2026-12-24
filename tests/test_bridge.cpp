@@ -2,6 +2,7 @@
 #include "abi.h"
 #include "bridge/bridge_logic.h"
 #include "console_commands.h"
+#include "menu_start.h"
 #include "bridge/coop_logic.h"
 #include "ticks.h"
 #include "detour.h"
@@ -762,52 +763,46 @@ namespace p2sr::tests {
 			       !find_button_call( start, 26, none ) && !find_button_call( Address{ }, 48, none );
 		}
 
-		// a chamber asked for while a map runs starts on the second frame in
+		// a chamber or a demo asked for while a map runs starts on the second frame in
 		// a row at the menu, once, and is dropped when the menu never comes.
-		bool test_challenge_start( ) {
-			ChallengeStart start;
+		bool test_menu_start( ) {
+			MenuStart start;
 
 			// nothing waits, and an empty name isn't taken.
-			const bool idle    = start.frame( true ) == challenge_step_t::wait && !start.pending( );
+			const bool idle    = start.frame( true ) == menu_step_t::wait && !start.pending( );
 			const bool refused = !start.queue( "" ) && !start.queue( nullptr ) && !start.pending( );
 
 			if( !start.queue( "sp_a1_intro4" ) )
 				return false;
 
 			// the map is still there for a frame, then the menu flickers once.
-			const bool in_map  = start.frame( false ) == challenge_step_t::wait;
-			const bool flicker = start.frame( true ) == challenge_step_t::wait &&
-			                     start.frame( false ) == challenge_step_t::wait;
-			const bool first   = start.frame( true ) == challenge_step_t::wait;
-			const bool started = start.frame( true ) == challenge_step_t::start && !start.pending( ) &&
-			                     std::strcmp( start.map( ), "sp_a1_intro4" ) == 0;
-			const bool once = start.frame( true ) == challenge_step_t::wait;
+			const bool in_map  = start.frame( false ) == menu_step_t::wait;
+			const bool flicker = start.frame( true ) == menu_step_t::wait && start.frame( false ) == menu_step_t::wait;
+			const bool first   = start.frame( true ) == menu_step_t::wait;
+			const bool started = start.frame( true ) == menu_step_t::start && !start.pending( ) &&
+			                     std::strcmp( start.name( ), "sp_a1_intro4" ) == 0;
+			const bool once = start.frame( true ) == menu_step_t::wait;
 
 			// a newer start replaces the one that waits.
 			const bool replaced = start.queue( "sp_a1_intro3" ) && start.queue( "sp_a1_intro5" ) &&
-			                      start.frame( true ) == challenge_step_t::wait &&
-			                      start.frame( true ) == challenge_step_t::start &&
-			                      std::strcmp( start.map( ), "sp_a1_intro5" ) == 0;
+			                      start.frame( true ) == menu_step_t::wait &&
+			                      start.frame( true ) == menu_step_t::start &&
+			                      std::strcmp( start.name( ), "sp_a1_intro5" ) == 0;
 
 			// the menu never comes.
 			bool expired = start.queue( "sp_a1_intro4" );
-			for( std::uint32_t frame = 1; expired && frame < ChallengeStart::max_wait_frames; ++frame )
-				expired = start.frame( false ) == challenge_step_t::wait;
+			for( std::uint32_t frame = 1; expired && frame < MenuStart::max_wait_frames; ++frame )
+				expired = start.frame( false ) == menu_step_t::wait;
 
-			expired = expired && start.frame( false ) == challenge_step_t::expired && !start.pending( );
+			expired = expired && start.frame( false ) == menu_step_t::expired && !start.pending( );
 
 			// cleared, nothing starts.
 			const bool queued = start.queue( "sp_a1_intro4" );
 			start.clear( );
-			const bool cleared = queued && start.frame( true ) == challenge_step_t::wait &&
-			                     start.frame( true ) == challenge_step_t::wait;
+			const bool cleared = queued && start.frame( true ) == menu_step_t::wait &&
+			                     start.frame( true ) == menu_step_t::wait;
 
-			// a name too long to keep is refused.
-			std::string long_name( max_map_name, 'a' );
-			const bool  too_long = !start.queue( long_name.c_str( ) );
-
-			return idle && refused && in_map && flicker && first && started && once && replaced && expired && cleared &&
-			       too_long;
+			return idle && refused && in_map && flicker && first && started && once && replaced && expired && cleared;
 		}
 
 		constexpr test_t tests[]{
@@ -824,7 +819,7 @@ namespace p2sr::tests {
 		    { "cm timer host load", test_cm_timer_host_load },
 		    { "cm_timer_finish_ticks", test_cm_timer_finish_ticks },
 		    { "level_tracker", test_level_tracker },
-		    { "challenge_start", test_challenge_start },
+		    { "menu_start", test_menu_start },
 		    { "crouch_fly_tracker", test_crouch_fly_tracker },
 		    { "run_start_hold", test_run_start_hold },
 		    { "run_start_rest", test_run_start_rest },

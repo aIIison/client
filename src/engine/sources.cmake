@@ -26,6 +26,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/game_config.cpp
   src/engine/game_profile.cpp
   src/engine/bridge/held_input.cpp
+  src/engine/menu_start.cpp
   src/source_sdk/client/entities.cpp
   src/source_sdk/server/datamap.cpp
   src/source_sdk/server/entities.cpp

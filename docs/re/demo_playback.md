@@ -144,27 +144,37 @@ Issue #667: a coop run's other demo plays on from the same moment.
 - **Used by:** `demos::demo_tick_at`, `DemosPart::switch_demo`, `PlaybackControls::switch_demo`; the
   timer counts a coop board run from the server's tick it started at (`watched_run.cpp`).
 
-### Playing a demo over a challenge mode map
+### Playing a demo while a map runs
 
-Issue #426: Watch demo on the run-finished panel played nothing.
+Issues #426 (Watch demo on the run-finished panel played nothing) and #1798 (`playdemo` typed on a map ended the
+game).
 
-- **Module:** `engine.dll` / `matchmaking` (the game session); no function located.
-- **Behaviour:** `playdemo` run while a challenge mode chamber is loaded (paused behind the
-  panel) prints `Playing demo from ...` and, in the same moment, `Demo playback finished`; the
-  chamber's offline session is destroyed before it and `Dropped <player> from server (Server
-  shutting down)` follows it. So the demo is stopped by the chamber's server shutting down after
-  playback started. The same `playdemo` from the menu (no map, no session) plays. That the
-  session's close is what shuts the server down after `playdemo` is inferred from the order of
-  the log lines, not traced.
-- **Used by:** `src/features/challenge_mode/cm_finish_screen.cpp`: Watch demo leaves the map first
-  (`leave_map`, as Next chamber and Main menu do) and plays the demo a frame after the game is at its
-  menu; `src/features/demos/demos.cpp` keeps the finished demo through the level's end for it.
+- **Module:** `engine.dll`, build 10255. Addresses are at the image base `0x10000000`.
+- **What the game does:** all of this is one frame, in this order.
+  1. `CL_PlayDemo_f` (`0x1007e120`) calls `CDemoPlayer::StartPlayback` (`0x1007db80`), which calls
+     `Host_Disconnect( false )` (`0x1019a700`). The client disconnects and forgets what it knows of the map, but the
+     server only gets a new host state (`HostState_GameShutdown`, `0x101a6cf0`). `Playing demo from ...` is printed.
+  2. In a match session, such as a challenge mode chamber, that disconnect also ends the session, which queues a
+     `disconnect`. It runs right after `playdemo` and stops the demo (`CDemoPlayer::StopPlayback`, `0x100804a0`):
+     `Demo playback finished`.
+  3. The rest of the frame still runs the server. With a server tick in it, `SV_SendClientMessages` (`0x101358d0`)
+     sends the local client a snapshot. `WriteDeltaEntities` (`0x1012b7c0`) takes the entities as they were from the
+     frame snapshots, gets null, and reads it (`0x101d39e0`). The engine ends with exit code 100.
+  4. Without a server tick in that frame, the next one shuts the server down (`Host_ShutdownServer`, `0x101959a0`),
+     and the game goes on.
+- **Which frame it is:** single-player runs two ticks every other frame (`sv_alternateticks`), so one frame decides.
+  The same script with one more frame of waiting before `playdemo` ended the game each time or never. A normal map
+  does the same, and instant savestates only shift the frame. A `disconnect` in the same frame before it isn't enough on
+  a normal map; two frames later it is.
+- **What the client does:** a `playdemo` typed or scripted while a map runs leaves the map first, and the demo plays a
+  frame after the game is at its menu (`src/frontend/demo_from_map.cpp`; [frontend.md](frontend.md), "A `playdemo` from
+  a map"). The Watch buttons do the same themselves (`src/features/challenge_mode/cm_finish_screen.cpp`), and
+  `src/features/demos/demos.cpp` keeps the finished demo through the level's end for them.
 - **Signature (Windows / Linux):** none; nothing scanned.
-- **How found:** hidden game run of `tests/game/cm_finish_watch.cfg` before the fix: the
-  finished demo's `playdemo` line followed at once by `Demo playback finished`, and
-  `demo_playback` 0 a second later. After the fix the same run loads the demo's map and plays.
-- **Confidence:** observed in game on Windows and Linux.
-- **Status:** `tests/game/cm_finish.ps1` checks it, and passes on both.
+- **How found:** a debugger (cdb) on hidden game runs, with breakpoints on the functions above and the fault's stack,
+  read next to IDA's pseudocode of the same `engine.dll`.
+- **Confidence:** the order and the fault were seen in the game on Windows. The Linux engine wasn't traced.
+- **Status:** `tests/game/demo_from_map.cfg` checks it, and `tests/game/cm_finish.ps1` the Watch buttons.
 - **Risks:** none known; leaving the map is the stock buttons' own way out of a chamber.
 
 ### Starting a demo aligned
