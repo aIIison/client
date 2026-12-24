@@ -152,7 +152,7 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
   after them stays in place and reads the flags the moved `cmp` set.
 - **Signature (Linux):** `client.so` `0x8f6e70` (#364, IDA on the copy whose hash is in
   [coop.md](coop.md)'s table, `9dd3792c…`):
-  `53 83 EC 08 8B 5C 24 10 80 BB 44 01 00 00 00 75 12 8D 83 10 01 00 00 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 C3 74 89 5C 24 10 83 C4 08 5B E9`
+  `53 83 EC 08 8B 5C 24 10 80 BB 44`
   (one match).
   - It does the same as on Windows: unless the byte at `+0x144` is set, it calls the request
     manager's update (`0x8f15e0`) on `+0x110`, then tail-jumps to the query queue's update
@@ -197,8 +197,9 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 - **Signature (Linux):** `client.so` `0x8f6540` (#364), the one function that uses
   `[UGC] Read cloud file %s%c%s (%llu) (%f)` and `[UGC] Download of file %s from cloud failed with
   result %d (%llu)`. Its signature, in `src/source_sdk/client/workshop.h`,
-  has one match: the frame setup, the I/O failure flag and result checks, the remote storage
-  interface load and the `GetUGCDetails` call through `+0x68`. The prologue is 10 bytes:
+  has one match: the frame setup and the load of the call result. The I/O failure flag and result
+  checks, the remote storage interface load and the `GetUGCDetails` call through `+0x68` come
+  after it. The prologue is 10 bytes:
   `push ebp; push edi; push esi; push ebx; sub esp, 0x12c`. The call result and the flag are the
   2nd and 3rd stack arguments, after `this`.
 - **Matches:** one in the Windows `client.dll` (a byte scan of the copy, at file offset

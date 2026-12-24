@@ -63,6 +63,6 @@ namespace p2sr::sdk {
 
 	// the client's effect of a crossbow bolt names it.
 	inline constexpr Global< CTempEnts* > tempents{ client, "83 79 14 01 8B 0D [? ? ? ?]",
-	                                                "83 78 14 01 F3 0F 59 D8 A1 [? ? ? ?] F3 0F 10 4B 08" };
+	                                                "01 F3 0F 59 D8 A1 [? ? ? ?] F3" };
 
 }

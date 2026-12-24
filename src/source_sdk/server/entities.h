@@ -45,16 +45,14 @@ namespace p2sr::sdk {
 		// (docs/re/engine_events.md).
 		static inline Function< bool( CBaseEntity* entity, const char* input, CBaseEntity* activator,
 		                              CBaseEntity* caller, variant_t value, int output ) >
-		    AcceptInput{ server, "55 8B EC A1 ? ? ? ? | 81 EC 44",
-		                 "55 57 56 53 81 EC 4C 01 00 00 | A1 ? ? ? ? 8B BC 24 64 01 00 00 8B 40 30 85 C0 0F "
-		                 "84" };
+		    AcceptInput{ server, "55 8B EC A1 ? ? ? ? | 81 EC 44", "55 57 56 53 81 EC 4C 01 00 00 | A1 ? ? ? ? 8B BC" };
 
 		// they place an entity without what a teleport does besides (docs/re/map_triggers.md, "Placing a player").
 		static inline Function< void( CBaseEntity* entity, const vector_t& origin ) > SetAbsOrigin{
 		    server, "55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B",
-		    "55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06" };
+		    "55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3" };
 		static inline Function< void( CBaseEntity* entity, const vector_t& velocity ) > SetAbsVelocity{
-		    server, "55 8B EC 83 EC 18 56 57 8B 7D ? F3", "57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06" };
+		    server, "55 8B EC 83 EC 18 56 57 8B 7D ? F3", "57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3" };
 
 		struct fields_t {
 			entity_field_t< const char* >   m_iClassname;
@@ -210,24 +208,20 @@ namespace p2sr::sdk {
 		// entity list.
 		static inline Function< void( CBasePlayer* player, std::int32_t index ) > CreateViewModel{
 		    server, "55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F ? ? ? ? 83 F8 FF 74 ? 8B 15 [1: ? ? ? ?]",
-		    "56 8B 35 [1: ? ? ? ?] 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ? 0F B7 D0 "
-		    "C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? 8B 42 04 85 C0 74 ? 5B 5E C3" };
+		    "56 8B 35 [1: ? ? ? ?] 53 8B 4C 24 0C 8B 5C 24 10 8B 84" };
 
 		// each batch of commands a player sends comes here before the server runs them. every player class shares it
 		// (docs/re/input_hud.md).
 		static inline Function< void( CBasePlayer* player, CUserCmd* commands, int count, int total, int dropped,
 		                              bool paused ) >
 		    ProcessUsercmds{ server, "55 8B EC 83 EC 10 | 53 56 8B D9 8B 83",
-		                     "55 57 56 53 83 EC 38 | 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? "
-		                     "? ? ? 8B 6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED "
-		                     "01 57 83 C7 60" };
+		                     "55 57 56 53 83 EC 38 | 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? ? ? ? 8B "
+		                     "6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED 01 57 83 C7 60" };
 
 		// adds each frame's time to the seconds the level has taken so far, a float: 1 is its offset in the player
 		// (docs/re/engine_events.md).
-		static constexpr Signature UpdateSecondsTaken{
-		    server, "0C 56 8B F1 F3 0F 10 8E [1: ? ? ? ?] F3",
-		    "55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B [1: ? ? ? ?] 0F "
-		    "28 C2 F3 0F 58 C1 F3 0F 5C 83" };
+		static constexpr Signature UpdateSecondsTaken{ server, "0C 56 8B F1 F3 0F 10 8E [1: ? ? ? ?] F3",
+		                                               "0F 10 50 0C F3 0F 10 8B [1: ? ? ? ?]" };
 
 		struct fields_t {
 			entity_field_t< std::uint32_t >  m_hActiveWeapon;
@@ -294,9 +288,7 @@ namespace p2sr::sdk {
 		// puts the portal where its shot landed. when that worked, it counts as one its owner placed
 		// (docs/re/engine_events.md). the name is ours.
 		static inline Function< void( CProp_Portal* portal ) > PlaceAfterShot{
-		    server, "55 8B EC 83 EC 0C 53 | 56 57 8B F1 8D 45 F4",
-		    "55 57 56 53 83 EC 34 | 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B "
-		    "83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01" };
+		    server, "55 8B EC 83 EC 0C 53 | 56 57 8B F1 8D 45 F4", "55 57 56 53 83 EC 34 | 8B 5C 24 48 8D 6C" };
 
 		struct fields_t {
 			entity_field_t< std::uint8_t > m_iLinkageGroupID;

@@ -63,8 +63,8 @@ The same loader, cdecl (`this` is the first stack argument):
   registered `plugin_load`, `plugin_unload`, `plugin_print` and the pause commands; that build
   is gone from Steam, and the signature below doesn't depend on it.)
 - `engine.so` has text relocations (`DT_TEXTREL`). Those inside the call site's match
-  (`0x568c57`, `0x568c6c`, `0x568c71`) fall on wildcarded immediates; none is on the `E8` call
-  or its displacement. The module load watch runs at the loader's `RT_CONSISTENT` notification,
+  (`0x568c6c`, `0x568c71`) fall on wildcarded immediates; none is on the `E8` call or its
+  displacement. The module load watch runs at the loader's `RT_CONSISTENT` notification,
   before relocation, which leaves the rewritten call alone.
 
 `SV_InitGameDLL` runs while the engine starts, long before the client's first frame, so a hook
@@ -83,11 +83,11 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 - **Used by:** `src/fixes/stability/plugin_block.cpp: PluginBlock::place` (#933).
 - **Signature (Windows):** `E8 ? ? ? ? 8B 4D FC 50 E8 ? ? ? ?`, from the call of `GetString`,
   with the `E8 rel32` call to LoadPlugin at 9.
-- **Signature (Linux):** `6A 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 85 C0 74 1F 83 EC 04 68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A 59 50 57 E8`,
-  with the call at 43: from the `push 0; push "file"; push esi` of the first
-  `GetString` (`0x568c54`) to the `E8` call to LoadPlugin at `0x568c7f`. The pushes of the
+- **Signature (Linux):** `68 ? ? ? ? 68 ? ? ? ? 56 E8 ? ? ? ? 5A 59 50 57 E8 ? ? ? ?`,
+  with the call at 20: from the `push ""; push "file"; push esi` of the second
+  `GetString` (`0x568c6b`) to the `E8` call to LoadPlugin at `0x568c7f`. The pushes of the
   strings are wildcarded (relocated), as is every call displacement.
-- **Matches:** 1 in `engine.dll` (`0x101382ad`); 1 in `engine.so` (`0x568c54`).
+- **Matches:** 1 in `engine.dll` (`0x101382ad`); 1 in `engine.so` (`0x568c6b`).
 - **How found:** `addons/*.vdf` (`0x10378650`) has one reference, in `0x101381d0`; its
   assembly shows the loop above and the one call into `0x10138110`.
 - **Evidence:** `ev_2708d5b1fda0`, `ev_1d8ab61d3545`, `ev_dc6b849b55c0`, `ev_0249e6e20004`

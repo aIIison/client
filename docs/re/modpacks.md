@@ -532,16 +532,13 @@ unique in `engine.dll`:
 these functions, so each one was found by the same strings as on Windows, with IDA (idalib):
 
 - `S_StopAllSounds` (`0x2d75c0`, the one user of `"Stopping All Sounds...\n"`):
-  `55 89 E5 57 56 53 81 EC B8 02 00 00 8B 45 08 68 ? ? ? ? 89 85 50 FD FF FF E8 ? ? ? ? A1 ? ? ? ?
-  83 C4 10 85 C0 74 0D 8B 10 8B 52 08 81 FA ? ? ? ? 75 18 83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 83 C4 10
-  8D 65 F4 5B 5E 5F 5D C3 83 EC 0C 50 FF D2 83 C4 10 84 C0 74 DB C7 05 ? ? ? ? 40 00 00 00 83 EC
-  08 68 ? ? ? ? 6A 01 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10` (one match). The operands:
+  `55 89 E5 57 56 53 81 EC B8 02` (one match). The operands:
   - the mixer's mutex at `+0x10` (`0x9f0a80`, the `push` before `pthread_mutex_lock`);
   - the active count at `+0x77` (`0x9f0ac0`);
   - the channel array at `+0x129` (`0x9f0be0`, the `push` before its `0xa600`-byte `memset`);
   - the active list at `+0x1c6` (`0x9f0ac4`, the `push` before its `memcpy`).
 
-  The last two lie past the signature's bytes in the same function. They are read only after
+  All four lie past the signature's bytes in the same function. They are read only after
   the signature matched once, and each global must lie in `engine.so`. A channel is `0x14c`
   bytes (`83` dwords), 128 of them, its `CSfxTable*` at `+8`, as on Windows.
 - **The mutex.** `libtier0.so` (`071273d8…`) exports no `CThreadMutex::Lock` or `Unlock`. The
@@ -550,21 +547,21 @@ these functions, so each one was found by the same strings as on Windows, with I
   `pthread_mutex_lock` and `pthread_mutex_unlock` (`CThreadMutex` in
   `src/source_sdk/tier0/threads.h`), which take that same pointer.
 - The purge (`0x2de790`, the user of `"CResourcePreloadSound: Purging: %s\n"`):
-  `55 57 56 53 81 EC 28 01 00 00 A1 ? ? ? ? 8B 10 50 FF 52 50 C7 04 24 ? ? ? ? 83 E0 08 89 C7 E8`
-  (one match): the sound table at `+0x18` (`0x9fbde0`; its nodes pointer `0x9fbde4`, the same
+  `FF 52 50 C7 04 24 ? ? ? ? 83`
+  (one match): the sound table at `+0x06` (`0x9fbde0`; its nodes pointer `0x9fbde4`, the same
   `CUtlMap` layout). Per sound it calls the source's `+72` (slot 18, `CacheUnload`), then `+4`
   (slot 1, GCC's deleting destructor, with `this` only), and nulls `+8`.
-- Its tail: `A1 ? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48 81 C4 2C 01 00 00 5B 5E 5F 5D C3` (one
-  match, `0x2de860`). The pointer to the wave data cache is at `+0x01` (`0x9d13a4`), and the cache's
+- Its tail: `? ? ? ? 83 EC 08 8B 10 6A 01 50 FF 52 48` (one
+  match, `0x2de861`). The pointer to the wave data cache is at `+0x00` (`0x9d13a4`), and the cache's
   slot 18 (`+72`) is called with 1, as on Windows.
 - The `audiosourcecache` pointer is the global `0x9d13cc`, holding the static object `0xa67400`.
   Its vtable `0x7436dc` (stored by the static initializer `0x256270`) has `GetInfo` at slot 4
   (`0x342e20`, the `CAudioSourceCache::GetInfo` VProf scope and `"Forced rebuild of bsp cache
   sound '%s'"`) and `RebuildCacheEntry` at slot 6 (`0x342fe0`, the other `"sound/%s"` user), the
   same slots as Windows. It is reached through the sound system's start, which calls the cache's
-  `Init( memory >> 2 )`: `E8 ? ? ? ? 83 C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ?
-  58 A1 ? ? ? ? 59 8B 0A C1 E8 02 50 52 FF` (one match, `0x2d790a`; the pattern without its first
-  ten bytes matches twice, in both branches), the pointer's address at `+0x1b`.
+  `Init( memory >> 2 )`: `C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 ? ? ? ?`
+  (one match, `0x2d7910`; the pattern without its first
+  two bytes matches twice, in both branches), the pointer's address at `+0x15`.
 - A `CSfxTable`'s name is its slot 0, called by `S_StopAllSounds` with a buffer and 260, as on
   Windows.
 
@@ -657,8 +654,8 @@ decompile ELF files) keeps the same cache in the same way:
 
 - `GetInfo` (`0x342d50`, slot 4 of the vtable `0x7436dc`) and `RebuildCacheEntry` (`0x342f10`,
   slot 6) take the map's cache at `+0x48`, else the master one at `+0x44`:
-  `8B 73 44 85 F6 75 A4 8B 95 D4 FC FF FF 31 DB 85 D2 74 DE` (one match, `0x342e18`), the offset's
-  byte at `+0x02`.
+  `73 44 85 F6 75 A4` (one match, `0x342e19`), the offset's
+  byte at `+0x01`.
 - The cache's constructor (`0x3416d0`, `0x58` bytes) sets the version 3 at `+0x44`, the check type 1
   at `+0x50` and the flags at `+0x54`. The master cache's load (`0x343140`) passes 1 for them: never
   check the files.

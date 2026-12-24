@@ -390,7 +390,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Signature (Linux):** slot 14 as well (#587). In the
   stripped `engine.so` the one user of the same message is `0x38aec0`, cdecl `( this, name,
   data, size )`. It loads the recorder from `0xa8b5ec` (the pointer `stop_demos`'
-  operand at 93 reads too), calls its `[vt+0x10]` (slot 4, `IsRecording`), binary-searches the
+  operand at 14 reads too), calls its `[vt+0x10]` (slot 4, `IsRecording`), binary-searches the
   callback table (`0xa8b5d4`, count at `0xa8b5e0`) and tail-jumps to the recorder's `[vt+0x38]`
   with `( recorder, index, data, size )`: slot 14, cdecl with `this` first. Found and read in
   IDA (idalib) on the copy of `engine.so` (SHA-256 `3bdd4bf7...a199`, as above).
@@ -772,7 +772,7 @@ first and calls the function at the menu, since leaving a map ends the session
 - **Signature (Windows):** `E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E`.
   The two marked `E8` calls, at 6 and 13, lead to them. The bridge requires both targets inside
   `client.dll`.
-- **Signature (Linux):** `E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ? 83 C4 10`,
+- **Signature (Linux):** `E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ?`,
   with the calls at 0 and 46 (#107); see [Linux](#linux).
 - **Matches:** 1 in `client.dll` (byte scan of the copy). The tail from the `push eax` on
   matches twice, so the call before it is needed.
@@ -948,8 +948,8 @@ values:
 - `CClientState::Disconnect`, `0x528800`: the base `Disconnect`, the `[this+0x14]` test, the
   static guard, then the demo player, then the recorder's `StopRecording` (`[vt+0x1c]`, 7),
   the same structure as the Windows function.
-- **Signature (Linux):** `55 89 E5 56 8B 75 0C 53 8B 5D 08 83 EC 08 89 F0 0F B6 C0 50 53 E8 ? ? ? ? 83 C4 10 80 7B 14 00 74 0D 8D 65 F8 5B 5E 5D C3 8D B6 00 00 00 00 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 83 EC 08 8B 10 6A 00 50 FF 52 08 A1 ? ? ? ? 8B 10 89 04 24 FF 52 44 A1 ? ? ? ? 8B 10 89 04 24 FF 52 1C`.
-  1 match; the recorder pointer's address is at 93.
+- **Signature (Linux):** `A1 ? ? ? ? 8B 10 89 04 24 FF 52 44 A1 ? ? ? ?`.
+  1 match, at the demo player's load (`0x52884f`); the recorder pointer's address is at 14.
 - **The load is `mov eax, [imm32]` (`A1`), not `mov ecx, [imm32]`.** No `8B 0D` load of
   the recorder exists anywhere in `engine.so` (byte search). `GetRecordingTick` (1) is inferred from the same order.
 
@@ -966,7 +966,7 @@ values:
 
 - `CBaseEntity::AcceptInput`, `0x7512a0`, the only user of both `"(%0.2f) input %s:
   %s.%s(%s)\n"` and `"unhandled input: (%s) -> (%s,%s)\n"`.
-- **Signature (Linux):** `55 57 56 53 81 EC 4C 01 00 00 A1 ? ? ? ? 8B BC 24 64 01 00 00 8B 40 30 85 C0 0F 84`.
+- **Signature (Linux):** `55 57 56 53 81 EC 4C 01 00 00 A1 ? ? ? ? 8B BC`.
   The hook moves 10 bytes: four pushes and `sub esp, 0x14c`, whole instructions with no
   relative operands. 1 match.
 - Arguments: `this`, input, activator, caller, `variant_t*`, output ID (see above).
@@ -976,7 +976,7 @@ values:
 - `IncrementPortalsPlaced` is `0x99f810`, the one function that writes `player+0x165c`. Its
   only caller is `0x590880`, the placement step, which re-arms the
   `"CPortal_Base2D::TestRestingSurfaceThink"` think.
-- **Signature (Linux):** `55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01`.
+- **Signature (Linux):** `55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C`.
   The hook moves 7 bytes. 1 match.
 - `m_bIsPortal2` (`0x51c`) is the byte pushed to `IncrementPortalsPlaced`, and
   `m_vDelayedPosition` (`0x548`) the vector passed to the virtual at `+0x3b8` right after
@@ -987,7 +987,7 @@ values:
 - `0x9c8070`, which plays `"ScriptedSequence.SadHorn"` three times. It calls the other
   entity's `[vt+0x158]` (`IsPlayer`, Windows `+0x154`) and then tests the byte
   `[this+0x4ca]`.
-- **Signature (Linux):** `56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ? 00`.
+- **Signature (Linux):** `56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ?`.
   Marked at 35. 1 match.
 
 ### `CBasePlayer::UpdateSecondsTaken` (Linux)
@@ -995,8 +995,8 @@ values:
 - The stats HUD string `"Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d"` (`0x9a7550`)
   reads `player+0x165c`, `+0x1660` and `+0x1664`: portals, steps, seconds.
 - `UpdateSecondsTaken`, `0x99fe10`, is the one function that stores `+0x1664`.
-- **Signature (Linux):** `55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B ? ? ? ? 0F 28 C2 F3 0F 58 C1 F3 0F 5C 83`.
-  Marked at 28. 1 match.
+- **Signature (Linux):** `0F 10 50 0C F3 0F 10 8B ? ? ? ?`.
+  Marked at 8. 1 match.
 
 ### Entity and player offsets (Linux)
 

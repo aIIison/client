@@ -192,8 +192,8 @@ still go through `teleport` with no position, which is what VScript's `SetAngles
   `55 8B EC 83 EC 3C 56 57 8B F1 E8 ? ? ? ? 8B`; SetAbsVelocity `0x100e9ca0`:
   `55 8B EC 83 EC 18 56 57 8B 7D ? F3`. Both `__thiscall`.
 - **Signature (Linux):** SetAbsOrigin `0x74d530`:
-  `55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3 0F 10 06`;
-  SetAbsVelocity `0x74afb0`: `57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3 0F 10 06`. Both cdecl
+  `55 57 56 53 83 EC 78 8B 9C 24 ? ? ? ? 8B B4 24 ? ? ? ? 53 E8 ? ? ? ? F3`;
+  SetAbsVelocity `0x74afb0`: `57 56 53 83 EC 30 8B 5C 24 ? 8B 74 24 ? F3`. Both cdecl
   with `this` first.
 - **How found:** `CBaseEntity`'s VScript description registers `SetAbsOrigin` (binding
   `SetAbsOrigin`) and `SetVelocity` (binding `SetAbsVelocity`) with their function pointers. On

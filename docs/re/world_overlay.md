@@ -64,8 +64,8 @@ to DrawViewModels, and that call is where the overlay is drawn.
   virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
   the flags; after it, the call to post-processing.
 - **Signature (Linux):** `client.so` (#446):
-  `8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8`
-  with the call at 68. One match, at `0xda6948`; the call is at `0xda698c` and its
+  `01 50 53 FF 75 08 E8 ? ? ? ?`
+  with the call at 6. One match, at `0xda6986`; the call is at `0xda698c` and its
   target is `0xda2090`.
   - RenderView is `0xda6230`, slot 6 of `CViewRender`'s vtable (docs/re/fixes.md,
     `CViewRender::RenderView`). It opens the `CViewRender::RenderView` VProf scope and, further on,

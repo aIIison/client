@@ -131,9 +131,9 @@ there is no `apply_mouse_acos` on Linux, the row is unavailable there and `p2sr_
 
 - The `IInput*` global is `0x18af028`; its initial value is the static C_Paint_Input object
   (`0x1968960`, vtable written by its initializer at `0x6e9150`).
-- **Signature:** `A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 6C
-  66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 70` at `0x9372a0` (CHLClient's forwarders to IInput slots
-  26 to 28), once in the file; the global's address is 1 byte in. ApplyMouse is slot 56 here too.
+- **Signature:** `A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68` at `0x9372a0` (CHLClient's forwarder to
+  IInput slot 26), once in the file; the global's address is 1 byte in. ApplyMouse is slot 56
+  here too.
 
 ### In game (Linux under WSL, hidden, `tests/game/angle_decay.cfg`)
 

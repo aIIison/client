@@ -35,13 +35,11 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   `C2 0C 00` (a return) is written over the first three bytes (`push ebx; mov ebx,
   esp`, two whole instructions at the entry, which nothing jumps into), so the function returns at
   once with its arguments as they came.
-- **Signature (Linux):** `56 53 83 EC 24 8B 74 24 30 8B 5C 24 34 6A 00 6A 00 8D 44 24 1C 50 FF 74
-  24 44 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 66 0F EF C9 F3 0F 10 40 10 0F 2E C1 7A ? 0F 2F C1 75 ? 83 C4
-  24 5B 5E C3 F3 0F 10 64 24 18 F3 0F 10 74 24 14 0F 28 D4 F3 0F 10 AE A0 0D 00 00` (#552),
-  `client.so` `0x79aa60`: the entry, the AngleVectors call on the angles (`0xe35ff0`), the
+- **Signature (Linux):** `56 53 83 EC 24 8B 74 24 30 8B 5C 24 34 6A` (#552),
+  `client.so` `0x79aa60`: the entry. The AngleVectors call on the angles (`0xe35ff0`), the
   `gpGlobals->frametime` test (a return when it is 0) and the first `m_vecLastFacing` read
-  (`+0xda0`..`+0xda8` here). It is cdecl `( this, origin, angles, original_angles )` and doesn't
-  read the last one; `C3` (a return) is written over `push esi`, one whole
+  (`+0xda0`..`+0xda8` here) come after it. It is cdecl `( this, origin, angles, original_angles )`
+  and doesn't read the last one; `C3` (a return) is written over `push esi`, one whole
   instruction at the entry, so it returns at once with nothing changed.
 - **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA); 1 in `client.so`.
 - **How found (Linux):** `client.so` registers `cl_wpn_sway_interp` and `cl_wpn_sway_scale`
@@ -79,9 +77,9 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Signature (Windows):** `55 8B EC 51 53 56 57 0F B7 7D`.
   The detour moves 7 bytes (`push ebp; mov ebp, esp; push ecx; push ebx; push esi; push edi`). `IClientRenderable::GetModel` is slot 8: the receiver's
   `GetModel` in its `IClientRenderable` vtable.
-- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8
-  0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00` (#552), `client.so` `0x962420`: the frame setup,
-  the arguments, and the same lookup (the 16-bit handle times `0x114`, the array at `+0x2c`).
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B` (#552),
+  `client.so` `0x962420`: the frame setup and the first arguments. The same lookup comes after
+  them (the 16-bit handle times `0x114`, the array at `+0x2c`).
   The detour moves 6 bytes (`push ebp; mov ebp, esp; push edi; push esi; push ebx`, whole and
   position-independent). `IClientRenderable::GetModel` is slot 8: the brush-model branch (type
   0) calls the receiver's `+0x20`. Its one reference is the shadow manager's vtable (`0x121b5b8`).
@@ -133,12 +131,11 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   [0x107339f8]`, the server's entity list (`CBaseEntityList*`). The handle check after it shows the
   list's layout: a vtable, then 24-byte entries whose first field is the entity and whose second is
   its serial number; a handle is the index in its low 16 bits and the serial above.
-- **Signature (Linux):** `56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ?
-  0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? 8B 42 04 85 C0 74 ? 5B 5E C3` (#552),
-  `server.so` `0x9262d0`, cdecl `( this, index )`: the whole handle check up to the return when
-  the handle names a live entity; after it GCC jumps to a helper (`0x9260e0`, register arguments)
-  that creates the `viewmodel` entity. At 19 is the `0xe1c` displacement of
-  `mov eax, [ecx + ebx*4 + 0xe1c]`. At 3 is the address in `mov esi,
+- **Signature (Linux):** `56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84` (#552),
+  `server.so` `0x9262d0`, cdecl `( this, index )`: up to the start of the handle's load,
+  `mov eax, [ecx + ebx*4 + 0xe1c]`. After it come the
+  handle check, with a return when it names a live entity, and a jump to a helper (`0x9260e0`,
+  register arguments) that creates the `viewmodel` entity. At 3 is the address in `mov esi,
   [0x11b0d9c]`; the entries are read the same way (entity at `+4`, serial at `+8` from the list
   plus the index times 24).
 - **Matches:** 1 in the Windows copy (byte scan, the hit opened in REA); 1 in `server.so`.

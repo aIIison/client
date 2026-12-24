@@ -26,7 +26,8 @@ MIN_BYTES = 5
 # in_end_frame( ) and thread_mode( ) on Linux, frametime_clamp where its patch jumps to.
 WHOLE = ('online_guest_checks', 'held_button_bits_t::code', 'host_state_worldbrush', 'shadowmgr', 'C_Paint_Input::ApplyMouse',
          'first_clear_copy', 'second_clear_copy', 'ClearAllFlashlightMaterialBuckets', 'CMaterialSystem::EndFrame',
-         'CMaterialSystem::ForceSingleThreaded', 'frametime_clamp')
+         'CMaterialSystem::ForceSingleThreaded', 'frametime_clamp', 'cmd_alias',
+         'CBasePlayer::ProcessUsercmds', 'CHudChat::MsgFunc_SayText2', 'CEngine::frame_ready_call')
 
 # plain signatures whose first byte is used, not only their marks.
 FROM_START = ('S_StopAllSounds', 'viewport_commit_skip')

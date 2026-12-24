@@ -76,7 +76,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Used by:** `src/fixes/visuals/hold_fov.cpp: HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 83 EC 2C 53 56 57 33`.
   The wildcards are the call to `0x101cc840` and two global operands.
-- **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58 C7 45 D4 00 00 00 00 56 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 C7 45 E4 00 00 00 00 E8 ? ? ? ? A1`
+- **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58`
   (#232), the function `0xd7f840` from its first byte; 1 match in `client.so`. GCC doesn't
   inline the update: the one string reference (`Setting cl_fov to %f and cl_viewmodelfov to
   %f\n`, `0x1426634`, used at `0xd7fa6e`) sits in this function, which has 9 callers (the add

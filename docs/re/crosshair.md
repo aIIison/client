@@ -51,7 +51,7 @@ binaries.
 - **Signatures** (`CHUDQuickInfo::ApplySchemeSettings` in `src/source_sdk/client/hud.h`):
   - Windows: `55 8B EC 8B 45 08 56 50 8B F1 E8 ? ? ? ? 8B 16 F3 0F 10 05 ? ? ? ? B8 0A 00 00 00 89 86 ? ? ? ? 89 86 ? ? ? ? 8B 82 ? ? ? ? 6A 00 8B CE C7 86 ? ? ? ? 06 00 00 00 F3 0F 11 86`.
     The displacements are at `+0x20` (dot gap), `+0x36` (x), `+0x26` (y) and `+0x42` (scale).
-  - Linux: `53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 00 00 80 3F`.
+  - Linux: `53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ?`.
     The displacements are at `+0x16`, `+0x20`, `+0x2a` and `+0x34`, in the same order.
   - Both are unique in their module. Found on Windows from the `portal_crosshair_*` strings
     (VidInit) and the Paint that reads these fields; on Linux, which has no game symbols here,
@@ -88,7 +88,7 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
 - **Signatures** (`CHUDQuickInfo::DrawDots`, a name of ours, in the same file):
   - Windows `55 8B EC 83 EC 08 53 56 57 8B D9 E8 ? ? ? ? 99`.
     The detour moves `push ebp; mov ebp, esp; sub esp, 8` (6 bytes).
-  - Linux `55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8`.
+  - Linux `55 57 56 53 83 EC 1C F3 0F 10 44`.
     The detour moves `push ebp; push edi; push esi; push ebx; sub esp, 1Ch` (7 bytes).
   - Both are unique in their module. Found from Paint's calls on Windows; on Linux by the same
     shape (half the screen width and height from the two calls, then the four rects) next to
@@ -172,10 +172,10 @@ own robot's answer (#1412). Outside split screen there is one answer, as before.
      client virtual `+0x1fc`, and the observer target (`+0x16a0`);
   7. `CHudElement::ShouldDraw` (`0xb1a010`);
   8. engine client virtual `+0x6c`, negated.
-- **Signature (Linux):** `57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? 8B 83 ? ? ? ? 85 C0 74 ? E8 ? ? ? ? 83 EC 0C 8B 10 50 FF 52 74 83 C4 10 84 C0 75`,
-  from the start through the client mode's call: one match in `client.so` (IDA's byte search),
-  and one vtable slot holds the function (`0x12e5868`). The field offsets, branch lengths and
-  call displacements are wildcarded.
+- **Signature (Linux):** `57 56 53 8B 5C 24 10 8B 83 ? ? ? ? 85 C0 74 ? 8B`,
+  from the start through the first texture's test: one match in `client.so` (IDA's byte search),
+  and one vtable slot holds the function (`0x12e5868`). The field offset and the branch length
+  are wildcarded.
 - **Not covered by it:** the pause menu. Observed in game: the answer stays yes with the pause menu
   open, so the feature also hides while `game_state_t::m_paused` is set. Whether Paint draws
   nothing without a weapon wasn't settled from the code: Paint reads the active weapon at its

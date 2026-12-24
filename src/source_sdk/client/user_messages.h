@@ -12,7 +12,6 @@ namespace p2sr::sdk {
 	// (docs/re/frontend.md, "Challenge mode popups").
 	inline Function< Free< void( bf_read* message ) > > MsgFunc_ChallengeModeCheatSession{
 	    client, "55 8B EC 83 EC 38 | 56 E8 ? ? ? ? 8B C8",
-	    "56 53 83 EC 44 | E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C "
-	    "3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00" };
+	    "56 53 83 EC 44 | E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8" };
 
 }

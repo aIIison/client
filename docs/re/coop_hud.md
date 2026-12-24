@@ -31,7 +31,7 @@ a string, as on Windows.
 - **Signature (Windows):** `8B 0D ? ? ? ? 85 C9 74 28 8B 01 8B 90 84`,
   the whole function; the wildcards are the two globals.
 - **Signature (Linux):** `client.so` `0xd29eb0` (#347):
-  `A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20`
+  `A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53`
   (one match).
   - The body does the same as on Windows. The two interface slots are one later, `+0x88` and
     `+0x110`, because GCC's vtables carry two destructors.
@@ -46,8 +46,8 @@ a string, as on Windows.
     has the same bytes. The HUD calls ShouldDraw through `CHudElement` pointers, so the hook
     goes on `0xd29eb0`.
   - The body alone matches twice (`0xd29e60` and `0xd29eb0`, which follow each other). The
-    signature ends with the padding and the first bytes of the next function
-    (`push ebx; sub esp, 0x20` at `0xd29f00`): the first copy is followed by the second
+    signature ends with the padding and the first byte of the next function
+    (`push ebx` at `0xd29f00`): the first copy is followed by the second
     one's `mov eax, …` instead. Each address is stored once in the module.
 - **Matches:** 1 in `client.dll` (script byte count). The function's address is stored once in
   the module, at `0x108179e0`.

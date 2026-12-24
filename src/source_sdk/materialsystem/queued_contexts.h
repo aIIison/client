@@ -62,9 +62,7 @@ namespace p2sr::sdk {
 
 		// it also moves on to the other of the two render data stacks.
 		static inline Function< void( CMaterialSystem* materials, float frame_time ) > BeginFrame{
-		    material_system, "55 8B EC 83 EC 0C 57",
-		    "55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8 ? ? ? ? 84 C0 74 1E 8B 06 8B 80 00 02 00 00 3D ? ? ? ? "
-		    "0F 85 ? ? ? ? 0F B6 86 7F 2B 00 00 84 C0" };
+		    material_system, "55 8B EC 83 EC 0C 57", "55 89 E5 57 56 53 83 EC 1C 8B 75 08 E8" };
 
 		// empties the queue and renders without it from then on. a save, a load or a config change calls it outside
 		// EndFrame. it returns at once when there is no queue, and ends the game on any thread but the main one.
@@ -77,8 +75,7 @@ namespace p2sr::sdk {
 		// allocator: 1 is which of the CMemoryStacks is in use, 2 the first of them. the engine has two.
 		static constexpr Signature render_data{
 		    material_system, "[1: ? ? ? ?] 53 56 8D 34 80 8B 04 F5 ? ? ? ? 89 4D FC 8B 4D 08 8D 34 F5 [2: ? ? ? ?]",
-		    "55 57 56 53 83 EC 0C 8B 35 [1: ? ? ? ?] 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 "
-		    "[2: ? ? ? ?] 8B B8 ? ? ? ? 8B 59 1C" };
+		    "[1: ? ? ? ?] 8B 54 24 24 8B 6C 24 20 89 F0 C1 E0 05 8D 88 [2: ? ? ? ?]" };
 
 		// what lies after the two stacks, which a third one can use: on Windows a path that is only read while the
 		// first context is made, on Linux the count of out-of-memory warnings and bytes that nothing refers to.
