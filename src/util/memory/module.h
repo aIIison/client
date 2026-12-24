@@ -106,18 +106,6 @@ namespace p2sr {
 			return false;
 		}
 
-		// whether the bytes at this very address fit a signature.
-		bool matches( Address address, const char* signature ) const {
-			if( !signature )
-				return false;
-
-			const pattern::bytes_t bytes = pattern::parse( signature );
-			if( bytes.empty( ) || !contains( address, bytes.size( ) ) )
-				return false;
-
-			return pattern::find( address, bytes.size( ), bytes ) == address;
-		}
-
 		// the one place in this image a signature fits; null for none or several.
 		Address find( const char* signature ) const {
 			return signature && *this ? pattern::find_unique( m_base, signature ) : Address{ };

@@ -17,9 +17,8 @@ namespace p2sr {
 		if( m_instance || installed( ) )
 			return false;
 
-		// does that call go to the function we know?
 		const marked_code_t call = sdk::CClientLeafSystem::extract_occluded_call.find( ).mark( 1 );
-		if( !sdk::CClientLeafSystem::ExtractOccludedRenderables.signature( ).fits( call.lead( ) ) )
+		if( !sdk::client( ).contains( call.lead( ) ) )
 			return false;
 
 		m_world_brush = &sdk::host_state_worldbrush;

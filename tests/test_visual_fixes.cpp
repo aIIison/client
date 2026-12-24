@@ -334,12 +334,11 @@ namespace p2sr::tests {
 			    0xff, 0xff, 0x00, 0x00, 0x8d, 0x0c, 0x49, 0x8d, 0x4c, 0xca, 0x04, 0xc1, 0xe8, 0x10, 0x39, 0x41,
 			    0x04, 0x75, 0x05, 0x83, 0x39, 0x00, 0x75, 0x7e, 0x56, 0x6a, 0x01, 0x6a, 0xff, 0x68, 0xcc };
 
-			// the view model handles are at 0xe04 of the player, and the entity list at 0x107339f8.
+			// the entity list is at 0x107339f8.
 			const found_signature_t created = find_recorded( sdk::CBasePlayer::CreateViewModel.signature( ), create );
 			return fits_recorded( sdk::C_BaseViewModel::CalcViewModelLag.signature( ), recorded_view_model_lag ) &&
 			       fits_recorded( sdk::CClientShadowMgr::AddShadowToReceiver.signature( ), receiver, 7 ) &&
-			       created.mark( 1 ).value< std::int32_t >( ) == 0xe04 &&
-			       created.mark( 2 ).lead( ) == Address{ 0x107339f8u };
+			       created.mark( 1 ).lead( ) == Address{ 0x107339f8u };
 		}
 
 		// the same in client.so and server.so.
@@ -364,13 +363,12 @@ namespace p2sr::tests {
 			    0x0f, 0xb7, 0xd0, 0xc1, 0xe8, 0x10, 0x8d, 0x14, 0x52, 0x8d, 0x14, 0xd6, 0x39, 0x42,
 			    0x08, 0x75, 0x13, 0x8b, 0x42, 0x04, 0x85, 0xc0, 0x74, 0x0c, 0x5b, 0x5e, 0xc3 };
 
-			// the view model handles are at 0xe1c of the player, and the entity list at 0x11b0d9c.
+			// the entity list is at 0x11b0d9c.
 			const Signature&        create  = sdk::CBasePlayer::CreateViewModel.signature( );
 			const found_signature_t created = find_recorded( create, linux_create );
 			return fits_recorded( sdk::C_BaseViewModel::CalcViewModelLag.signature( ), linux_lag ) &&
 			       fits_recorded( sdk::CClientShadowMgr::AddShadowToReceiver.signature( ), linux_receiver, 6 ) &&
-			       created.mark( 1 ).value< std::int32_t >( ) == 0xe1c &&
-			       created.mark( 2 ).lead( ) == Address{ 0x11b0d9cu };
+			       created.mark( 1 ).lead( ) == Address{ 0x11b0d9cu };
 		}
 
 		// the signatures against the client and server modules of both builds (docs/re/viewmodel.md).

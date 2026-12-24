@@ -174,8 +174,8 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   for a view model that has none (`server.dll + 0xd646b`, the minidump's faulting read of address
   0). The stock spawn never meets this, since a weapon's deploy calls `SetViewModel` before any
   animation. `fix_viewmodel` does the same right after `CreateViewModel` made a new one.
-- **Signature (Windows):** n/a: a slot. At a level's start the player's `m_hViewModel`, found by
-  name, has to be where the recorded operand of `CreateViewModel` reads it; else the fix is off.
+- **Signature (Windows):** n/a: a slot. At a level's start the server has to name the player's `m_hViewModel` and
+  `m_hActiveWeapon`; else the fix is off.
 - **Linux (#552):** `m_hActiveWeapon` is `0x874`: `DT_BaseCombatCharacter`'s table
   (`0x732800`) registers it with `push 0x874` before the name (`0xd5a677`). Like the view model
   handles (`0xe04` to `0xe1c`), it sits `0x18` later than on Windows. `SetViewModel()` is

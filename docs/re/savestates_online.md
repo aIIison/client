@@ -161,10 +161,9 @@ In the server's client object, which is the channel's message handler (slot 50) 
 |---|---|---|
 | the string tables' confirmed tick `+0xec` | the highest of the three ticks, `0x10064f90` | `8B 81 EC 00 00 00 8B 91 E4` |
 | channel `+0xe0`, confirmed tick `+0xe8`, full update's tick `+0x208` | `CBaseClient::UpdateAcknowledgedFramecount`, `0x100662a0` | `83 CB FF 3B FB 75` |
-| the hooked function | `CGameClient::UpdateAcknowledgedFramecount`, `0x10128c40`, slot 4 of the vtable at `0x10374534` | `55 8B EC 51 56 57 8B 7D 08 8B F1 3B BE` |
 
-The 4 is checked on the object itself: the handler less 4 must hold this channel at `+0xe0`, and slot 4 of
-its vtable the function above.
+The 4 is checked on the object itself: the handler less 4 must hold this channel at `+0xe0`. Slot 4 of its
+vtable is the hooked function (`0x10128c40`), which starts with `55 8B EC 51 56 57 8B 7D 08 8B F1 3B BE`.
 
 ## Linux
 
@@ -181,12 +180,12 @@ the numbers differ. Each signature was found once.
 | confirmed tick `+0xe8`, full update's tick `+0x208` | `CBaseClient::UpdateAcknowledgedFramecount` (`0x359550`) at `0x35957c` | `8B 93 08 02 00 00` |
 | channel `+0xe0`, confirmed tick `+0xe8` | the same function at `0x359600` | `8B 83 E0 00 00 00 83 EC 0C` |
 | the string tables' confirmed tick `+0xec` | the highest of the three ticks, `0x356f90` | `8B 54 24 04 8B 82 F0` |
-| the hooked function | `CGameClient::UpdateAcknowledgedFramecount`, `0x54d870`, slot 51 of the vtable at `0x7b3128` | `56 53 83 EC 14 8B 5C 24 20` |
 
 - **The lists and sub-channels sit 4 bytes earlier** than on Windows: `CNetChan`'s vtable is `0x7a7de8`, and what
   comes before `+0xa8` has the same offsets.
-- **The client's object is one table on Linux.** `UpdateAcknowledgedFramecount` is in the first vtable, not in one of
-  its own, so its slot is 51. The message handler is the object plus 4 here too: `CBaseServer::ConnectClient`
+- **The client's object is one table on Linux.** `UpdateAcknowledgedFramecount` is in the first vtable (`0x7b3128`),
+  not in one of its own, so its slot is 51: `0x54d870`, which starts with `56 53 83 EC 14 8B 5C 24 20`. The message
+  handler is the object plus 4 here too: `CBaseServer::ConnectClient`
   (`0x36d540`) passes that to `NET_CreateNetChannel` (`0x4f21e0`).
 - **String tables:** GCC gives a virtual destructor two slots, so every slot is one later than on Windows
   (`os::destructor_slots`): the container `0x7a6bb8`, the table `0x7a6b6c`.

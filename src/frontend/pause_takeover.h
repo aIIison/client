@@ -61,8 +61,6 @@ namespace p2sr {
 		bool game_ui_visible( ) const noexcept;
 
 	private:
-		using activated_t = function_address_t< void( sdk::CBaseModPanel* panel ) >;
-
 		static PauseTakeover* m_instance;
 
 		static inline Hook< void( sdk::CBaseModPanel* panel ) > m_OnGameUIActivated;
@@ -71,7 +69,7 @@ namespace p2sr {
 
 		// hooks the function, and on Linux the delayed call too. false, having told m_failed why, when it can't.
 		bool hook( );
-		bool hook_delayed( const activated_t& activated );
+		bool hook_delayed( );
 		void fail( const char* why );
 
 		sources_t         m_sources{ };

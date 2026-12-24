@@ -77,27 +77,6 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Risks:** a game update shifting the vtable. Then `map_loaded` or `level_end` would go
   missing, which shows up straight away with `p2sr_debug_events 1`.
 
-### `IBaseClientDLL::HudUpdate`, `hud_update_globals`
-
-- **Declared in:** `src/source_sdk/client/client_dll.h`.
-- **Module:** `client.dll`.
-- **Function:** `IBaseClientDLL::HudUpdate` (slot 11), `0x100d2b00`, RVA `0xd2b00`. It loads the
-  client's global variables pointer first (`mov eax, [gpGlobals]`) and reads its frame time.
-- **Used by:** `EngineBridge::install_client`: the tick and tick interval when the local
-  server isn't running (a coop guest, demo playback).
-- **Signature (Windows):** `55 8B EC 83 EC 24 A1 ? ? ? ? F3`,
-  The marked bytes, at 7, are the absolute address of the `CGlobalVarsBase*` global.
-- **Signature (Linux):** see [Linux](#linux) (#61).
-- **Matches:** 1 in `client.dll` (byte scan of the copy).
-- **How found:** HudUpdate is slot 11 of `VClient016`. Its first load is the globals pointer;
-  `+0x10` is the frame time in Portal 2's `CGlobalVarsBase` (see `server_globals` below).
-- **Evidence:** script disassembly only; REA timed out. Not exercised in the game: the runs
-  were all single-player host, where the server's globals are used.
-- **Confidence:** observed (script). **Status:** unverified: needs an REA check, and a coop
-  guest run to see it used.
-- **Risks:** a miss only turns off the guest's tick. `p2sr_status` lists it, and nothing
-  else is affected.
-
 ## Windows: the engine
 
 ### `IVEngineClient` slots (`VEngineClient015`)
@@ -892,7 +871,7 @@ On a guest the local server doesn't run, so:
 - `player_spawn` and `entity_input` are reported unavailable (`Events::available`), and
   `p2sr_status` says so;
 - `game_state_t` players are marked unknown;
-- tick and interval come from the client's globals (`hud_update_globals`).
+- tick and interval come from the client's globals (`gpGlobals`, [fixes.md](fixes.md)).
 
 The role is `host` once the local server ran a frame since the client connected, so a host
 stays the host through a level change while its server is between levels.
@@ -945,16 +924,9 @@ values:
   constructor `0x93b8f0` stores the vtable `0x1219830`.
 - Slot 35 (`0x93c4d0`) switches on the frame stage, 0 to 6: `FrameStageNotify`. Slot 50
   (`0x938050`) forwards to another object's `+0x94` or returns 1: `CanRecordDemo`. Slot 51 is
-  an empty `ret` (`OnDemoRecordStart`, empty in this build). 4, 6, 7 and 11 are at the same
-  indices; no destructor shift, as on Windows.
+  an empty `ret` (`OnDemoRecordStart`, empty in this build). 4, 6 and 7 are at the same indices;
+  no destructor shift, as on Windows.
 - **Status:** static.
-
-### `IBaseClientDLL::HudUpdate` (Linux)
-
-- `VClient016` slot 11, `0x938ca0`. It loads the client's global variables
-  (`mov eax, [imm32]`) and reads their `+0x10`, like the Windows one.
-- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10`,
-  marked at 10 (Windows 7). 1 match (IDA `find_bytes`).
 
 ### `VEngineClient015` slots (`engine.so`)
 

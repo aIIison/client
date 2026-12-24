@@ -165,7 +165,7 @@ namespace p2sr {
 
 		// Linux, before install: hooks the engine client's mouse read, which is all the count
 		// divider needs; false, changing nothing, on Windows, whose client doesn't read the
-		// mouse there, and when that read doesn't lead to the launcher.
+		// mouse there, and when launcher_place finds nothing in it.
 		bool install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client );
 
 		// what the thread needs: the input system's read, and the place its counts go to; false,

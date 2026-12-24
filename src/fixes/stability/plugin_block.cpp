@@ -141,9 +141,9 @@ namespace p2sr {
 	}
 
 	bool PluginBlock::place( const Module& engine ) {
-		// LoadPlugins' one call, which has to go to LoadPlugin.
+		// LoadPlugins' one call of LoadPlugin.
 		const marked_code_t call = sdk::CServerPlugin::load_plugin_call.find( engine ).mark( 1 );
-		if( !sdk::CServerPlugin::LoadPlugin.signature( ).fits( call.lead( ), engine ) ) {
+		if( !engine.contains( call.lead( ) ) ) {
 			m_problem.store( "the engine's plugin loader wasn't found", std::memory_order_release );
 			return false;
 		}

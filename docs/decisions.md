@@ -52,13 +52,18 @@ plain hex values.
 **Means:** `src/util/memory/opcodes.h` holds them, with the ModRM and SIB bytes that follow; docs/style.md, "Hooks and
 memory", has the rule. Signatures and copies of the game's code in tests stay as bytes.
 
-### 2026-12-24 · maintainer · Plain second values, and no checks of a virtual function's first bytes
+### 2026-12-24 · maintainer · Plain second values, and no comparing of a function's code
 **Decision:** in a declaration of the game's, the second value is always Linux's, without a word around it. A value that
-holds on both systems is written once. And the client no longer compares the code a virtual function starts with before
-it uses the slot or the fields that code shows.
-**Means:** issue 1822. `on_linux( )` and `slot_address_t::starts_with` are gone; docs/style.md, "The game's functions in
-one place", has the form. After a game update the slots and offsets are compared with the notes, as for every other
-class. Where the client follows an address out of a function's code, it has to lie in the right module.
+holds on both systems is written once. And once a slot, a signature or a call has led to a function, the client no longer
+compares that function's code to be sure that it is the right one.
+**Means:** issues 1822 and 1828. `on_linux( )`, `slot_address_t::starts_with`, `IMatRenderContext::CallQueueKnown`,
+`Signature::fits` and `Module::matches` are gone; docs/style.md, "The game's functions in one place", has the form. After
+a game update the slots and offsets are compared with the notes, as for every other class. An address that is read at a
+fixed place of a function's code has to lie in the right module; the launcher's is still read out of the first
+instruction of `GetMouseDelta`. What is still compared: the few signatures whose bytes show an offset, the byte in front
+of each value that is read at a fixed place in `CMaterialSystem::EndFrame` or `UpdateProjectedTexture`, the name of the
+cvar whose write `hold_fov` skips, how many arguments a function takes before the savestates hook it, and the bytes that
+a patch is about to replace.
 
 ### 2026-12-24 · maintainer · Everything of the game's is in `src/source_sdk`, with the shortest signatures
 **Decision:** what was still outside moves to `src/source_sdk/` too: containers, ConVars, KeyValues, Direct3D's methods,
