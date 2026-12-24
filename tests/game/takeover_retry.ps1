@@ -38,8 +38,8 @@ $lines += 'p2sr_wait_seconds 5', 'gameui_activate', 'p2sr_wait_seconds 20', 'gam
 # the first one plays from the chamber's start.
 $lines += "p2sr_takeover $Point", 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 12'
 
-# a retry from memory plays the half second its savestate was made ahead. W isn't held for long after a handover: where
-# the player walks into something deadly, the chamber would load for that.
+# a retry from memory gives the controls at once, with no lead-in. W isn't held for long after a handover: where the
+# player walks into something deadly, the chamber would load for that.
 $wait = if ($NoMemory) { 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 5' } else { 'p2sr_wait_seconds 2' }
 $lines += 'p2sr_test_key w down'
 for ($retry = 1; $retry -le $Retries; ++$retry) {
@@ -139,6 +139,12 @@ if ($NoMemory) {
     Test-Check 'one notice, no savestate' ($notices.Count -eq 1 -and $kept.Count -eq 0) "$($notices.Count) notices"
 } else {
     Test-Check 'two savestates, no notice' ($notices.Count -eq 0 -and $kept.Count -eq 2) "$($kept.Count) savestates"
+
+    # the frame the savestate is asked for in, and the next one, which ends on the point.
+    $early = @($log | ForEach-Object { if ($_ -match 'a retry starts (\d+) ticks before') { [int]$Matches[1] } })
+    $late = @($early | Where-Object { $_ -gt $frame + 1 })
+    Test-Check 'a retry starts at the point' ($early.Count -eq 2 -and $late.Count -eq 0) "$early ticks before"
+    Write-Host "  a retry starts $early ticks before the point"
 
     $times = $log | ForEach-Object { if ($_ -match 'the lead-in loaded in (\d+) ms') { [int]$Matches[1] } } |
         Measure-Object -Minimum -Maximum -Average

@@ -9,14 +9,15 @@
 #include "practice_logic.h"
 #include "run/route_line.h"
 #include "run/timer.h"
+#include "triggers/triggers.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 // the practice tools, each behind its practice_only feature row. switching to run mode puts back everything they
-// changed; nothing runs per frame unless a segment loops. in coop the server is the host's game: a guest's noclip goes
-// to it, their bookmarks through its P2SR host, and most other tools are unavailable. game thread only.
+// changed; nothing runs per frame. in coop the server is the host's game: a guest's noclip goes to it, their bookmarks
+// through its P2SR host, and most other tools are unavailable. game thread only.
 namespace p2sr::practice {
 	// ---- settings -------------------------------------------------------------------
 
@@ -26,10 +27,6 @@ namespace p2sr::practice {
 
 	// the savestate slot the save and load savestate actions use.
 	inline constexpr const char* savestate_slot_setting{ "savestate_slot" };
-
-	// a loop between two of the map's split zones, picked in Settings.
-	inline constexpr const char* split_loop_start_setting{ "split_loop_start" };
-	inline constexpr const char* split_loop_end_setting{ "split_loop_end" };
 
 	// custom EHM, the entity slot and the serial Set slot serial asks for.
 	inline constexpr const char* ehm_slot_setting{ "ehm_slot" };
@@ -45,8 +42,6 @@ namespace p2sr::practice {
 	// and does what its bind does; the setting itself is never read.
 	inline constexpr const char* noclip_row_setting{ "tool_noclip" };
 	inline constexpr const char* timescale_row_setting{ "tool_timescale" };
-	inline constexpr const char* loop_row_setting{ "tool_segment_loop" };
-	inline constexpr const char* bookmark_loop_row_setting{ "tool_loop_bookmarks" };
 
 	// how long a coop host holds sv_cheats on after leaving practice,
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
@@ -68,7 +63,6 @@ namespace p2sr::practice {
 		Events*             m_events;
 		Config*             m_config;
 		const game_state_t* m_state;
-		const char*         m_user_data;  // where the split trigger sets are
 
 		// the engine, through the client.
 		bool ( *m_run )( void* context, const char* command );
@@ -185,13 +179,9 @@ namespace p2sr::practice {
 		// p2sr_timescale <0.1 to 10>
 		void timescale( int count, const char* const* arguments, print_fn_t print, void* context );
 
-		// p2sr_segment bookmarks <a> <b> | splits <name> <name> | again | stop
-		// (a split name may be "first", or "next" for the end: see SplitZones)
-		void segment( int count, const char* const* arguments, print_fn_t print, void* context );
-
 		// what a key on the Keys & mouse page runs: p2sr_save, p2sr_load, p2sr_mark and p2sr_goto [1-9],
-		// p2sr_timescale [0.1 to 10], p2sr_retry and p2sr_loop. without a value it takes the slot or timescale from
-		// Settings. what it did is printed and toasted. false for an unknown action.
+		// and p2sr_timescale [0.1 to 10]. without a value it takes the slot or timescale from Settings. what it did
+		// is printed and toasted. false for an unknown action.
 		bool action( const char* name, const char* value = "" );
 
 		// -- a coop guest's bookmarks --
@@ -227,20 +217,6 @@ namespace p2sr::practice {
 		// sv_cheats on, remembering what to put back; false when it couldn't, which print hears.
 		bool cheats_on( print_fn_t print, void* context );
 
-		bool looping( ) const noexcept {
-			return m_loop.running( );
-		}
-
-		// which loop runs: one between split zones ends in a zone,
-		// one between bookmarks at a spot.
-		bool looping_splits( ) const noexcept {
-			return m_loop.running( ) && m_loop.segment( ).m_end_is_zone;
-		}
-
-		bool looping_bookmarks( ) const noexcept {
-			return m_loop.running( ) && !m_loop.segment( ).m_end_is_zone;
-		}
-
 		// the player flies, whoever switched it on. a coop guest's game doesn't know, so there it is what the tools
 		// did last.
 		bool noclipping( ) const;
@@ -260,12 +236,10 @@ namespace p2sr::practice {
 		// install( )'s settings; false when one couldn't be added.
 		bool add_settings( Config& config );
 		void add_tool_settings( Config& config );
-		void add_loop_settings( Config& config );
 		void add_server_settings( Config& config );
 
 		void on_mode( const mode_changed_event_t& event );
 		void on_map( const map_loaded_event_t& event );
-		void on_frame( const frame_event_t& event );
 		void on_cheats_hold( const frame_event_t& event );
 
 		// what the keys do, by the names action( ) knows; value is "" where the command had none.
@@ -273,13 +247,9 @@ namespace p2sr::practice {
 		void load_bookmark_action( const char* value );
 		void save_savestate_action( const char* value );
 		void load_savestate_action( const char* value );
-		void restart_segment_action( const char* value );
 		void noclip_action( const char* value );
 		void timescale_action( const char* value );
-		void loop_bookmarks_action( const char* value );
-		void loop_splits_action( const char* value );
 		void slot_serial_action( const char* value );
-		bool stop_running_loop( );
 
 		// the slot a command names, else the one its setting holds; 0, and why said, for one that isn't 1 to 9.
 		std::size_t chosen_slot( const char* value, setting_id_t setting );
@@ -333,29 +303,11 @@ namespace p2sr::practice {
 		// the one the guest asked for didn't happen. host_says: the host's own words, when there is no reason.
 		void asked_failed( const char* reason, const char* host_says );
 
-		// what p2sr_segment does. start and end are bookmark numbers, or split rules'
-		// names (or the SplitZones choices).
-		void restart_segment( print_fn_t print, void* context );
-		void start_bookmark_segment( const char* start, const char* end, print_fn_t print, void* context );
-		void start_split_segment( const char* start, const char* end, print_fn_t print, void* context );
-
-		// stop_control names the bind that ends the loop, for the player.
-		void start_segment( const segment_t& segment, const char* stop_control, print_fn_t print, void* context );
-		bool to_segment_start( );
-		void stop_segment( );
-
-		// the map's split zones for the Loop start split and Loop end split
-		// choices; read from disk, so only on a map load or an action.
-		void refresh_zones( const char* map );
-
 		practice_sources_t m_sources{ };
 		bool               m_installed{ };
 
 		// the tools' own state.
 		Bookmarks   m_bookmarks;
-		SegmentLoop m_loop;
-		bool        m_listening_frame{ };
-		SplitZones  m_zones;
 		std::size_t m_host_load_slot{ };  // the guest's load its host hasn't answered; 0: none
 
 		// the instant savestates, and where the one being made or loaded reports to.
@@ -381,14 +333,13 @@ namespace p2sr::practice {
 		setting_id_t m_slot_setting{ invalid_setting };
 		setting_id_t m_savestate_slot_setting{ invalid_setting };
 		setting_id_t m_timescale_setting{ invalid_setting };
-		setting_id_t m_loop_start_setting{ invalid_setting };
-		setting_id_t m_loop_end_setting{ invalid_setting };
 		setting_id_t m_ehm_slot_setting{ invalid_setting };
 		setting_id_t m_ehm_serial_setting{ invalid_setting };
 		setting_id_t m_guest_bookmarks_setting{ invalid_setting };
 		setting_id_t m_guest_savestates_setting{ invalid_setting };
 
-		// the tool rows: noclip, timescale, loop between splits, loop between bookmarks.
-		setting_id_t m_tool_settings[ 4 ]{ invalid_setting, invalid_setting, invalid_setting, invalid_setting };
+		// the tool rows.
+		setting_id_t m_noclip_row{ invalid_setting };
+		setting_id_t m_timescale_row{ invalid_setting };
 	};
 }

@@ -52,7 +52,6 @@ namespace p2sr::settings {
 		const char* m_tips[ max_row_actions ]{ };
 		const char* m_labels[ max_row_actions ]{ };  // a text button ("Undo") in place of an icon, the second one left
 		                                             // of the first; null for none
-		bool ( *m_shown )( void* context ){ };       // null: always listed
 		const char* ( *m_note )(void* context){ };   // null or "": the row's own note
 
 		// the second button shows only while this says so (an import's
@@ -61,9 +60,6 @@ namespace p2sr::settings {
 
 		// the buttons stand beside the setting's own switch (Edit layout beside HUD), which works as on any row.
 		bool m_beside{ };
-
-		// only a press of the button acts: the switch just shows the state, and no key changes it.
-		bool m_button_only{ };
 	};
 
 	// a row's id is its setting's, a game option's (game_rows.h) from game_row_base on, or an Advanced row's from
@@ -561,7 +557,7 @@ namespace p2sr::settings {
 
 		Config&         m_config;
 		SessionRows*    m_session{ };
-		session_where_t m_where{ true, true, true, true };
+		session_where_t m_where{ true, true, true, true, true };
 		bool            m_own_pages{ };
 		GameRows*       m_game_rows{ };
 
@@ -612,7 +608,6 @@ namespace p2sr::settings {
 		// the tools' rows, and each one's m_shown at the last rebuild.
 		std::array< row_tool_t, max_row_tools > m_tools{ };
 		std::size_t                             m_tool_count{ };
-		std::array< bool, max_row_tools >       m_tool_shown{ };
 
 		// colours that have an alpha (set_colour_alpha).
 		struct colour_alpha_t {

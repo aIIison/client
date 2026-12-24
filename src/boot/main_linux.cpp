@@ -1,4 +1,3 @@
-#include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "boot_update.h"
@@ -212,9 +211,6 @@ namespace p2sr::boot {
 
 			if( !complete_command( command ) )
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
-
-			// after a game with instant savestates, ask whether this one has them too.
-			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			return run_command( command, core_path );
 		}

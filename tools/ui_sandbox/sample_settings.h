@@ -28,6 +28,6 @@ namespace p2sr::sandbox {
 	// to Practice does it.
 	void set_sample_practice( bool practice );
 
-	// the tools' rows with buttons, with a pretend state, and the takeover's Start in Practice mode.
-	void add_sample_tool_rows( settings::SettingsScreen& screen, bool practice );
+	// the tools' rows with buttons, with a pretend state.
+	void add_sample_tool_rows( settings::SettingsScreen& screen );
 }

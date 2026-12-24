@@ -62,12 +62,11 @@ namespace p2sr::tests {
 			// the tools' side of the client.
 			practice::practice_sources_t sources( ) {
 				practice::practice_sources_t sources{ };
-				sources.m_events    = &m_player->m_events;
-				sources.m_config    = &m_config;
-				sources.m_state     = &m_player->m_state;
-				sources.m_timer     = &m_player->m_timer;
-				sources.m_user_data = "";
-				sources.m_context   = this;
+				sources.m_events  = &m_player->m_events;
+				sources.m_config  = &m_config;
+				sources.m_state   = &m_player->m_state;
+				sources.m_timer   = &m_player->m_timer;
+				sources.m_context = this;
 
 				sources.m_run  = []( void*, const char* ) { return true; };
 				sources.m_cvar = []( void*, const char*, float& ) { return true; };

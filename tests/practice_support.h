@@ -135,7 +135,6 @@ namespace p2sr::tests {
 		sources.m_events    = &events;
 		sources.m_config    = &config;
 		sources.m_state     = &engine.m_state;
-		sources.m_user_data = "";
 		sources.m_context   = &engine;
 		sources.m_run       = fake_engine_t::run;
 		sources.m_teleport  = fake_engine_t::teleport;

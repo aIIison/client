@@ -58,19 +58,11 @@ namespace p2sr::tests {
 			model.refresh( );
 
 			// the client's commands.
-			const char* const client[]{ "p2sr_restart",
-			                            "p2sr_mark",
-			                            "p2sr_goto",
-			                            "p2sr_save",
-			                            "p2sr_load",
-			                            "noclip",
-			                            "p2sr_timescale",
-			                            "p2sr_retry",
-			                            "p2sr_loop bookmarks",
-			                            "p2sr_loop splits",
-			                            "p2sr_practice slot_serial",
-			                            "p2sr_trigger edit",
-			                            "p2sr_trigger zone",
+			const char* const client[]{ "p2sr_restart",      "p2sr_mark",
+			                            "p2sr_goto",         "p2sr_save",
+			                            "p2sr_load",         "noclip",
+			                            "p2sr_timescale",    "p2sr_practice slot_serial",
+			                            "p2sr_trigger edit", "p2sr_trigger zone",
 			                            "toggleconsole" };
 			bool              all = true;
 
@@ -547,7 +539,6 @@ namespace p2sr::tests {
 			    { "p2sr_practice load_bookmark", "p2sr_goto" },
 			    { "p2sr_practice noclip", "noclip" },
 			    { "p2sr_noclip 1", "noclip 1" },
-			    { "p2sr_practice loop_splits", "p2sr_loop splits" },
 			    { "p2sr_viewsnap next", "p2sr_snap next" },
 			    { "p2sr_setting_toggle fullbright", "p2sr_toggle fullbright" },
 			    { "p2sr_setting_toggle slow_walk", "+p2sr_hold slow_walk" },

@@ -34,6 +34,7 @@ namespace p2sr::takeover {
 			m_savestate = savestate_t::kept;
 			m_replay.save_clock( m_kept_clock );
 			m_other.save_clock( m_kept_other );
+			console_detail( "[p2sr] takeover: a retry starts %d ticks before the point\n", m_target - m_tick );
 
 			return;
 		}

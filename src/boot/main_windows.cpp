@@ -1,5 +1,4 @@
 #include "boot_hooks.h"
-#include "boot_instant.h"
 #include "boot_launch.h"
 #include "boot_log.h"
 #include "boot_update.h"
@@ -466,10 +465,6 @@ namespace p2sr::boot {
 			problem = prepare_process( root );
 			if( !problem.empty( ) )
 				return fail( problem );
-
-			// after a game with instant savestates the player picks this
-			// start's, before anything of the game is loaded.
-			choose_instant_savestates( start.m_data_folder, !start.m_options.m_test_script.empty( ) );
 
 			log_module_loads( );
 			problem = start_core( start.m_client_folder, core_path );

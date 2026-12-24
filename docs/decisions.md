@@ -24,12 +24,22 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · Takeover, instant savestates and restarts have one place each; no segment loops
+**Decision:** a takeover is set up on the Practice screen only. Session settings show its point and lead-in while it is
+on, under Savestates and restarts, where Wait after a restart is otherwise; nothing there starts it. Instant
+savestates have no row and no question at the next start: only Restart with instant savestates, at the top right of
+the menus, turns them on, for that one game. The segment loops are removed, since they didn't work well. A retry plays
+the lead-in exactly as long as chosen, also 0.
+**Means:** issues 1787 and 1788. `feature_t::segment_loops`, `p2sr_loop`, `p2sr_retry`, `p2sr_segment`, their three keys,
+rows and settings, the boot step's question and `src/os/dialog.h` are gone; replaces the question of 2026-12-16
+(#1218). Hidden tests ask for instant savestates with `P2SR_TEST_INSTANT_SAVESTATES`.
+
 ### 2026-12-23 · maintainer · The console completes a whole bind, and the client's commands are short
 **Decision:** the client's console completes every part of a bind: the key with what it does now, the command, that
 command's own words, and the next command after a `;`. The commands a player binds get short names, and noclip is the
 game's own command. The old names keep working but aren't offered.
-**Means:** issue 1771. New: `p2sr_save`, `p2sr_load`, `p2sr_mark`, `p2sr_goto`, `p2sr_timescale`, `p2sr_retry`,
-`p2sr_loop`, `p2sr_snap`, `p2sr_toggle` and `+p2sr_hold`. Without a number the first four use the slot in use. Binds of
+**Means:** issue 1771. New: `p2sr_save`, `p2sr_load`, `p2sr_mark`, `p2sr_goto`, `p2sr_timescale`,
+`p2sr_snap`, `p2sr_toggle` and `+p2sr_hold`. Without a number the first four use the slot in use. Binds of
 the old names move at the first level start, and stored custom actions are read by the new ones. Leaving Practice ends
 noclip however it was turned on, and Run mode refuses the game's command, also where a Solo Co-op run has cheats on. A new command lists its words once, with `add_word_command`, for its help and its
 completion.

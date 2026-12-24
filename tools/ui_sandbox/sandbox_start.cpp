@@ -281,7 +281,7 @@ namespace p2sr::sandbox {
 		if( !m_pause.start( m_options.m_badge, false, false ) )
 			std::printf( "the pause menu couldn't start\n" );
 
-		add_sample_tool_rows( m_settings, true );
+		add_sample_tool_rows( m_settings );
 
 		if( !m_settings.install( ) || !m_session.install( panel ) || !m_session.open( ) )
 			std::printf( "the Session settings panel couldn't start\n" );
@@ -313,6 +313,7 @@ namespace p2sr::sandbox {
 		where.m_coop             = place == "partner" || place == "story" || place == "host";
 		where.m_coop_chamber     = where.m_coop;
 		where.m_hosting          = place == "host";
+		where.m_takeover         = place == "takeover";
 
 		if( place == "viewsnaps" )
 			copy_text( where.m_map, "sp_a3_crazy_box" );
@@ -372,7 +373,7 @@ namespace p2sr::sandbox {
 
 	// the rows with a button of their own.
 	void Sandbox::add_row_buttons( ) {
-		add_sample_tool_rows( m_settings, false );
+		add_sample_tool_rows( m_settings );
 
 		settings::row_tool_t layout{ "feature_hud" };
 		layout.m_context     = this;

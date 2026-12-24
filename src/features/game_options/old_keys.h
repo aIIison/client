@@ -25,9 +25,6 @@ namespace p2sr::game_options {
 	    { "savestate_load_key", 0, "p2sr_load" },
 	    { "noclip_key", 0, "noclip" },
 	    { "timescale_key", 0, "p2sr_timescale" },
-	    { "segment_key", 0, "p2sr_retry" },
-	    { "segment_loop_key", 0, "p2sr_loop bookmarks" },
-	    { "split_loop_key", 0, "p2sr_loop splits" },
 	    { "trigger_editor_key", 98, "p2sr_trigger edit" },  // F7
 	    { "trigger_zone_key", 99, "p2sr_trigger zone" },    // F8
 	    { "console_key", 0, "toggleconsole" },
@@ -71,9 +68,6 @@ namespace p2sr::game_options {
 	    { "p2sr_noclip", "noclip" },
 	    { "p2sr_noclip ", "noclip " },
 	    { "p2sr_practice timescale", "p2sr_timescale" },
-	    { "p2sr_practice restart_segment", "p2sr_retry" },
-	    { "p2sr_practice loop_bookmarks", "p2sr_loop bookmarks" },
-	    { "p2sr_practice loop_splits", "p2sr_loop splits" },
 
 	    // viewsnaps.
 	    { "p2sr_viewsnap ", "p2sr_snap " },

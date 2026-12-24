@@ -2,8 +2,3 @@
 // window sets its own). res/p2sr.ico holds 16 to 256 px
 // (scripts/make_icons.py).
 1 ICON "../../res/p2sr.ico"
-
-// Common Controls 6 for the boot step's question (#1218), activated only
-// around its Task dialog (src/os/dialog_windows.cpp). 24 is RT_MANIFEST; the
-// id isn't 1, so it isn't the process's own manifest.
-100 24 "../../res/controls.manifest"

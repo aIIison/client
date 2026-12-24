@@ -47,48 +47,6 @@ namespace p2sr::tests {
 			       !parse_slot( "x", slot );
 		}
 
-		// a pass: from the start tick to the frame that reaches the end; then the loop goes on.
-		bool test_segment_loop( ) {
-			segment_t segment{ };
-			segment.m_end = { 100, 0, 0 };
-			SegmentLoop loop;
-
-			std::int32_t ticks = 0;
-			if( loop.frame( { 100, 0, 0 }, 10, ticks ) )
-				return false;  // not running
-
-			loop.start( segment, 100 );
-			if( !( !loop.frame( { 0, 0, 0 }, 130, ticks ) ) )
-				return false;
-
-			if( !( !loop.frame( { 100, 0, 0 }, 100, ticks ) ) )
-				return false;
-			// no time has passed yet
-			if( !( loop.frame( { 90, 20, 0 }, 160, ticks ) && ticks == 60 ) )
-				return false;
-
-			loop.restart( 200 );
-			if( !( loop.frame( { 100, 0, 30 }, 245, ticks ) && ticks == 45 ) )
-				return false;
-
-			if( !( !reached_end( segment, { 100 + segment_end_radius + 1, 0, 0 } ) ) )
-				return false;
-
-			// a zone end: inside its box only; a zone start stands on its floor.
-			segment_t zoned{ };
-			zoned.m_end_is_zone   = true;
-			zoned.m_zone.m_center = { 0, 0, 64 };
-			zoned.m_zone.m_size   = { 64, 64, 128 };
-			const vector_t floor  = zone_floor( zoned.m_zone );
-			if( !( reached_end( zoned, { 10, -10, 64 } ) && !reached_end( zoned, { 40, 0, 64 } ) &&
-			       std::fabs( floor.m_z - 1.0f ) < 0.001f ) )
-				return false;
-
-			loop.stop( );
-
-			return !loop.running( );
-		}
-
 		// leaving practice: noclip off first, then the game's values from before the first change.
 		bool test_restore( ) {
 			Restore restore;
@@ -184,10 +142,6 @@ namespace p2sr::tests {
 			return static_cast< Practice* >( context )->timescaled( );
 		}
 
-		bool row_loop( void* context ) {
-			return static_cast< Practice* >( context )->looping( );
-		}
-
 		void act( void* context, const char* action ) {
 			static_cast< Practice* >( context )->action( action );
 		}
@@ -206,10 +160,6 @@ namespace p2sr::tests {
 
 		void bind_savestates( void* context, std::int32_t action ) {
 			act( context, action == 0 ? "save_savestate" : "load_savestate" );
-		}
-
-		void bind_loop( void* context, std::int32_t ) {
-			act( context, "loop_splits" );
 		}
 
 		void bind_serial( void* context, std::int32_t ) {
@@ -307,18 +257,10 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// savestates save and load the slot, the loop row does what the bind does, EHM sets the serial.
-		bool works_other_rows( Practice& practice, settings::SettingsModel& model, const Config& config,
-		                       fake_engine_t& engine ) {
+		// savestates save and load the slot, EHM sets the serial.
+		bool works_other_rows( settings::SettingsModel& model, const Config& config, fake_engine_t& engine ) {
 			const setting_id_t savestate_row = config.find( practice::savestate_slot_setting );
 			if( !( model.act( savestate_row, 0 ) && engine.m_commands.back( ) == "instant save 1" ) )
-				return false;
-
-			// segment loop: the row shows what the bind does; without split
-			// zones on this map both refuse and the row stays off.
-			const setting_id_t loop_row = config.find( practice::loop_row_setting );
-			if( !( model.toggle( loop_row ) && !practice.looping( ) && !model.on( loop_row ) &&
-			       practice.action( "loop_splits" ) && !model.tools_changed( ) ) )
 				return false;
 
 			// custom EHM: Set beside the serial, the bind's command.
@@ -384,15 +326,11 @@ namespace p2sr::tests {
 			    { "Save savestate", "Load savestate" } };
 			savestates.m_act = bind_savestates;
 
-			settings::row_tool_t loop{ practice::loop_row_setting };
-			loop.m_state = row_loop;
-			loop.m_act   = bind_loop;
-
 			settings::row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" },
 			                             { "Set slot serial" } };
 			serial.m_act = bind_serial;
 
-			for( settings::row_tool_t* tool : { &noclip, &timescale, &bookmarks, &savestates, &loop, &serial } ) {
+			for( settings::row_tool_t* tool : { &noclip, &timescale, &bookmarks, &savestates, &serial } ) {
 				tool->m_context = &practice;
 				if( !( model.set_row_tool( *tool ) ) )
 					return false;
@@ -401,7 +339,7 @@ namespace p2sr::tests {
 			// // each row, then run mode.
 			if( !( shows_noclip( practice, model, config, engine ) &&
 			       shows_timescale( practice, model, config, engine ) && saves_bookmarks( model, config, engine ) &&
-			       works_other_rows( practice, model, config, engine ) &&
+			       works_other_rows( model, config, engine ) &&
 			       refuses_in_run_mode( practice, model, config, engine, events ) ) )
 				return false;
 
@@ -790,31 +728,6 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the loop needs bookmarks 1 and 2 on this map; then it starts and stops.
-		bool loops_bookmarks( Practice& practice, fake_engine_t& engine, Config& config ) {
-			engine.m_teleports.clear( );
-			practice.action( "loop_bookmarks" );
-			if( !( !practice.looping( ) &&
-			       engine.m_toasts.back( ) == "segment: save both bookmarks on this map first" ) )
-				return false;
-
-			config.set_integer( config.find( bookmark_slot_setting ), 1 );
-			engine.m_state.m_player = player_at( 0, 0, 0 );
-			practice.action( "save_bookmark" );
-			config.set_integer( config.find( bookmark_slot_setting ), 2 );
-			engine.m_state.m_player = player_at( 500, 0, 0 );
-			practice.action( "save_bookmark" );
-			practice.action( "loop_bookmarks" );
-			if( !( practice.looping( ) && engine.m_teleports.size( ) == 1 && engine.m_teleports[ 0 ].m_x == 0 ) )
-				return false;
-
-			practice.action( "loop_bookmarks" );
-			if( !( !practice.looping( ) ) )
-				return false;
-
-			return true;
-		}
-
 		// run mode: the keys refuse, as the commands do.
 		bool refuses_keys( Practice& practice, fake_engine_t& engine ) {
 			engine.m_mode        = run_mode_t::run;
@@ -840,8 +753,7 @@ namespace p2sr::tests {
 				return false;
 
 			if( !( uses_picked_slot( practice, engine, config ) && uses_given_slot( practice, engine ) &&
-			       toggles_tools( practice, engine ) && loops_bookmarks( practice, engine, config ) &&
-			       refuses_keys( practice, engine ) ) )
+			       toggles_tools( practice, engine ) && refuses_keys( practice, engine ) ) )
 				return false;
 
 			practice.remove( );
@@ -850,7 +762,6 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "practice bookmarks", test_bookmarks },
-		    { "practice segment loop", test_segment_loop },
 		    { "practice restore", test_restore },
 		    { "practice tools bookmarks", test_practice_bookmarks },
 		    { "practice guest bookmarks", test_practice_guest_bookmarks },

@@ -35,7 +35,6 @@ namespace p2sr::sandbox {
 		    { "sp", "Single Player" }, { "coop", "Coop" }, { "coop_amc", "Coop AMC" } };
 		constexpr setting_choice_t starts[]{
 		    { "new_game", "New game" }, { "container", "Container Ride save" }, { "vault", "Vault save" } };
-		constexpr setting_choice_t zones[]{ { "first", "First split" }, { "next", "Next split" } };
 		constexpr setting_choice_t points[]{ { "own", "Your point" },
 		                                     { "7.42 Blue portal", "7.42 Blue portal" },
 		                                     { "12.10 Exit door opens", "12.10 Exit door opens" } };
@@ -124,12 +123,6 @@ namespace p2sr::sandbox {
 			            "How many seconds before the door or elevator lets you go an instant restart puts you.",
 			            setting_type_t::decimal, 3.0, 0.0, 15.0 ),
 
-			    // the two loops.
-			    toggle( "tool_segment_loop", "client", "Practice", "Loop between splits",
-			            "Plays the segment between the two splits below over and over.", false ),
-			    toggle( "tool_loop_bookmarks", "client", "Practice", "Loop between bookmarks",
-			            "Plays the segment from bookmark 1 to bookmark 2 over and over.", false ),
-
 			    // coop.
 			    toggle( "coop_remote_view", "client", "Coop", "Always show partner's view",
 			            "Keeps the view open, as if you held the Remote view key.", false ),
@@ -141,18 +134,10 @@ namespace p2sr::sandbox {
 			            "Your guest can save and load savestates in your game. A load takes both of you back.", true ),
 
 			    // the rows with only a button.
-			    toggle( "tool_instant_savestates", "client", settings::savestates_section, "Instant savestates",
-			            "Save and load in a blink. Changing it restarts the game.", false ),
 			    toggle( settings::editors_row, "client", settings::tools_section, "Editors",
 			            "Move split triggers and viewsnaps in the world.", false ),
 			    toggle( "tool_board_import", "client", "Import times", "Leaderboards",
 			            "Your PBs, their history and golds.", false ),
-
-			    // what the split loop plays between.
-			    choice( "split_loop_start", "Practice", "Loop start split", "The split of this map the loop starts at.",
-			            "first", zones, std::size( zones ) ),
-			    choice( "split_loop_end", "Practice", "Loop end split", "The split that ends it.", "next", zones,
-			            std::size( zones ) ),
 
 			    // the EHM tools.
 			    number( "ehm_slot", "Practice", "Entity slot", "The slot whose serial Set slot serial changes.",
@@ -345,7 +330,7 @@ namespace p2sr::sandbox {
 		bool sample_challenge_mode = true;
 
 		// the tools' pretend state: noclip on, the others off; a click switches them.
-		bool sample_tools[ 5 ]{ true, false, false, false, false };
+		bool sample_tools[ 3 ]{ true, false, false };
 
 		bool tool_on( void* context ) {
 			return *static_cast< bool* >( context );
@@ -357,14 +342,6 @@ namespace p2sr::sandbox {
 
 		// the buttons' tools act in the game only.
 		void do_nothing( void*, std::int32_t ) {
-		}
-
-		bool instant_savestates( void* ) {
-			return !sample_no_savestates;
-		}
-
-		bool press_nothing( void* ) {
-			return true;
 		}
 
 		void apply_nothing( void*, feature_t, int, bool ) {
@@ -380,8 +357,9 @@ namespace p2sr::sandbox {
 		}
 
 		const char* feature_need( void*, feature_t which ) {
-			return sample_no_savestates && which == feature_t::savestates ? "Needs Instant savestates, which is off"
-			                                                              : nullptr;
+			return sample_no_savestates && which == feature_t::savestates
+			           ? "Needs Restart with instant savestates, at the top right"
+			           : nullptr;
 		}
 
 		bool allowed_in_run( void*, feature_t which ) {
@@ -429,11 +407,10 @@ namespace p2sr::sandbox {
 		sample_practice = practice;
 	}
 
-	void add_sample_tool_rows( settings::SettingsScreen& screen, bool practice ) {
-		const char* const names[ 5 ]{ "tool_noclip", "tool_timescale", "tool_segment_loop", "tool_recorded_partner",
-		                              "tool_loop_bookmarks" };
+	void add_sample_tool_rows( settings::SettingsScreen& screen ) {
+		const char* const names[ 3 ]{ "tool_noclip", "tool_timescale", "tool_recorded_partner" };
 
-		for( std::size_t index = 0; index < 5; ++index ) {
+		for( std::size_t index = 0; index < 3; ++index ) {
 			// each tool shows its pretend state and a click switches it.
 			settings::row_tool_t tool{ names[ index ] };
 			tool.m_context = &sample_tools[ index ];
@@ -450,20 +427,6 @@ namespace p2sr::sandbox {
 		                       nullptr,
 		                       { "save", "export" },
 		                       { "Save savestate", "Load savestate" } } );
-
-		// instant savestates change with the game's restart.
-		settings::row_tool_t savestates{ "tool_instant_savestates" };
-		savestates.m_labels[ 0 ] = "Restart to change";
-		savestates.m_state       = &instant_savestates;
-		savestates.m_act         = &do_nothing;
-		savestates.m_button_only = true;
-		screen.set_row_tool( savestates );
-
-		// the loops' heading, and the other rows with buttons.
-		screen.set_heading_button( settings::loops_section, "Restart segment", &press_nothing, nullptr );
-
-		if( practice )
-			screen.set_heading_button( settings::takeover_section, "Start", &press_nothing, nullptr );
 
 		screen.set_row_tool( { "bookmark_slot",
 		                       nullptr,

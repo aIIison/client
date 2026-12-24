@@ -40,15 +40,6 @@ namespace p2sr::practice {
 			return info;
 		}
 
-		// a pick from the map's split zones, whose list changes with the map.
-		setting_info_t zone_setting( const char* name, const char* label, const char* description ) {
-			setting_info_t info = practice_setting( name, label, description );
-			info.m_type         = setting_type_t::choice;
-			info.m_choice_count = SplitZones::choice_count;
-
-			return info;
-		}
-
 		// the slot a setting holds; the first one when it holds none.
 		std::size_t slot_of( const Config& config, setting_id_t setting ) noexcept {
 			if( setting == invalid_setting )
@@ -79,14 +70,13 @@ namespace p2sr::practice {
 	// in the order Settings lists them.
 	bool Practice::add_settings( Config& config ) {
 		add_tool_settings( config );
-		add_loop_settings( config );
 		add_server_settings( config );
 
-		const setting_id_t settings[]{ m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
-		                               m_loop_start_setting, m_loop_end_setting,        m_ehm_slot_setting,
-		                               m_ehm_serial_setting, m_guest_bookmarks_setting, m_guest_savestates_setting,
-		                               m_tool_settings[ 0 ], m_tool_settings[ 1 ],      m_tool_settings[ 2 ],
-		                               m_tool_settings[ 3 ] };
+		const setting_id_t settings[]{
+		    m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
+		    m_noclip_row,         m_timescale_row,           m_ehm_slot_setting,
+		    m_ehm_serial_setting, m_guest_bookmarks_setting, m_guest_savestates_setting,
+		};
 
 		for( const setting_id_t setting : settings ) {
 			if( setting == invalid_setting )
@@ -104,10 +94,10 @@ namespace p2sr::practice {
 		m_savestate_slot_setting = find_or_add(
 		    config, slot_setting( savestate_slot_setting, "Savestate slot", "The one your savestate keys use." ) );
 
-		m_tool_settings[ 0 ] =
-		    find_or_add( config, toggle_setting( noclip_row_setting, "Noclip", "Fly through walls and floors." ) );
+		m_noclip_row = find_or_add( config,
+		                            toggle_setting( noclip_row_setting, "Noclip", "Fly through walls and floors." ) );
 
-		m_tool_settings[ 1 ] = find_or_add(
+		m_timescale_row = find_or_add(
 		    config, toggle_setting( timescale_row_setting, "Timescale", "Plays at the Practice timescale." ) );
 
 		// the speed the Timescale row and bind switch to.
@@ -118,28 +108,6 @@ namespace p2sr::practice {
 		timescale.m_minimum      = 0.1;
 		timescale.m_maximum      = 10.0;
 		m_timescale_setting      = find_or_add( config, timescale );
-
-		m_tool_settings[ 2 ] =
-		    find_or_add( config, toggle_setting( loop_row_setting, "Loop between splits",
-		                                         "Plays the segment between the two splits below over and over." ) );
-
-		m_tool_settings[ 3 ] =
-		    find_or_add( config, toggle_setting( bookmark_loop_row_setting, "Loop between bookmarks",
-		                                         "Plays the segment from bookmark 1 to bookmark 2 over and over." ) );
-	}
-
-	// the two split zones Loop between splits runs between.
-	void Practice::add_loop_settings( Config& config ) {
-		setting_info_t start = zone_setting( split_loop_start_setting, "Loop start split",
-		                                     "The split of this map the loop starts at." );
-		start.m_default_text = first_zone_choice;
-		start.m_choices      = m_zones.start_choices( );
-		m_loop_start_setting = find_or_add( config, start );
-
-		setting_info_t end = zone_setting( split_loop_end_setting, "Loop end split", "The split that ends it." );
-		end.m_default_text = next_zone_choice;
-		end.m_choices      = m_zones.end_choices( );
-		m_loop_end_setting = find_or_add( config, end );
 	}
 
 	void Practice::add_server_settings( Config& config ) {
@@ -198,9 +166,6 @@ namespace p2sr::practice {
 		    { "load_savestate", &Practice::load_savestate_action },
 		    { "noclip", &Practice::noclip_action },
 		    { "timescale", &Practice::timescale_action },
-		    { "restart_segment", &Practice::restart_segment_action },
-		    { "loop_bookmarks", &Practice::loop_bookmarks_action },
-		    { "loop_splits", &Practice::loop_splits_action },
 		    { "slot_serial", &Practice::slot_serial_action },
 		};
 
@@ -287,41 +252,6 @@ namespace p2sr::practice {
 
 		const char* arguments[]{ "p2sr_timescale", text };
 		timescale( 2, arguments, action_print, this );
-	}
-
-	void Practice::restart_segment_action( const char* ) {
-		const char* arguments[]{ "p2sr_segment", "again" };
-		segment( 2, arguments, action_print, this );
-	}
-
-	// the loop keys end a loop that runs, whichever one it is.
-	bool Practice::stop_running_loop( ) {
-		if( !m_loop.running( ) )
-			return false;
-
-		const char* arguments[]{ "p2sr_segment", "stop" };
-		segment( 2, arguments, action_print, this );
-
-		return true;
-	}
-
-	void Practice::loop_bookmarks_action( const char* ) {
-		if( stop_running_loop( ) )
-			return;
-
-		const char* arguments[]{ "p2sr_segment", "bookmarks", "1", "2" };
-		segment( 4, arguments, action_print, this );
-	}
-
-	// between the two split zones picked in Settings.
-	void Practice::loop_splits_action( const char* ) {
-		if( stop_running_loop( ) )
-			return;
-
-		const Config& config = *m_sources.m_config;
-		const char*   arguments[]{ "p2sr_segment", "splits", config.text( m_loop_start_setting ),
-		                           config.text( m_loop_end_setting ) };
-		segment( 4, arguments, action_print, this );
 	}
 
 	// custom EHM. the fixes own the server's entity removal, so the key asks them

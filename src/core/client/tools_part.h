@@ -92,7 +92,7 @@ namespace p2sr {
 
 		Client* m_client{ };
 
-		practice::Practice m_practice_tools;  // bookmarks, savestates, noclip, timescale, segment loops
+		practice::Practice m_practice_tools;  // bookmarks, savestates, noclip, timescale
 
 		triggers::Matcher       m_triggers;
 		triggers::BaseInstaller m_base_triggers;  // the shipped sets into user data

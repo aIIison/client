@@ -125,7 +125,8 @@ namespace p2sr::settings {
 		const bool same_mode = where.m_practice == m_where.m_practice;
 		const bool same_coop = where.m_coop == m_where.m_coop && where.m_coop_chamber == m_where.m_coop_chamber &&
 		                       where.m_hosting == m_where.m_hosting;
-		if( same_mode && same_coop && std::strcmp( where.m_map, m_where.m_map ) == 0 )
+		const bool same_takeover = where.m_takeover == m_where.m_takeover;
+		if( same_mode && same_coop && same_takeover && std::strcmp( where.m_map, m_where.m_map ) == 0 )
 			return;
 
 		// the rows wait a frame unseen, then fade in where they are now.

@@ -66,11 +66,13 @@ namespace p2sr::tests {
 			bool         m_cheats{ true };
 			bool         m_hud{ true };
 			bool         m_can_restart{ true };
-			bool         m_savestates{ };   // it has them
-			bool         m_memory{ true };  // one fits
-			bool         m_loads{ true };   // and loads again
-			std::int64_t m_life{ };         // the player's m_lifeState: 0 is alive
-			std::int64_t m_damage{ 2 };     // their m_takedamage: at 0 nothing hurts them
+			bool         m_savestates{ };          // it has them
+			bool         m_memory{ true };         // one fits
+			bool         m_loads{ true };          // and loads again
+			std::int32_t m_savestate_frames{ 4 };  // how long one takes; the game has it by the next frame
+			float        m_lead_in{ 1.0f };        // a second leaves enough of the short run to hurry through
+			std::int64_t m_life{ };                // the player's m_lifeState: 0 is alive
+			std::int64_t m_damage{ 2 };            // their m_takedamage: at 0 nothing hurts them
 
 			// the robots it plays, the other one's demo, and whether the level's run is still to start.
 			takeover::robots_t m_robots{ };
@@ -208,7 +210,7 @@ namespace p2sr::tests {
 				if( m_wait > 0 )
 					return false;
 
-				m_wait    = 4;
+				m_wait    = m_savestate_frames;
 				m_loading = load;
 				return true;
 			}
@@ -282,8 +284,7 @@ namespace p2sr::tests {
 
 				m_takeover.set_enabled( true );
 
-				// a second of lead-in leaves enough of the short run to hurry through.
-				return m_config.set_decimal( m_config.find( takeover::lead_in_setting ), 1.0 );
+				return m_config.set_decimal( m_config.find( takeover::lead_in_setting ), m_lead_in );
 			}
 
 			// -- what the game does --
@@ -424,7 +425,7 @@ namespace p2sr::tests {
 
 			const std::int32_t left = game.m_shown.m_ticks;
 
-			if( !game.ran( "host_timescale 0.5" ) || !game.m_shown.m_line || left < 80 || left > 100 ||
+			if( !game.ran( "host_timescale 0.5" ) || !game.m_shown.m_line || left < 60 || left > 63 ||
 			    std::strcmp( game.m_shown.m_name, "Exit" ) != 0 )
 				return false;
 
@@ -661,6 +662,29 @@ namespace p2sr::tests {
 
 			// the chamber never loaded for one.
 			return game.m_restarts == 1 && game.m_made == 1;
+		}
+
+		// a retry plays the lead-in as chosen: a second of it, or none, when the controls come within two frames.
+		bool test_retry_length( ) {
+			game_t second;
+			second.m_savestate_frames = 1;
+			if( !second.take_over_with_savestates( ) || !second.retry( ) )
+				return false;
+
+			const std::int32_t shown = second.m_shown.m_ticks;
+
+			// without a lead-in the load hands over at once.
+			game_t none;
+			none.m_lead_in          = 0.0f;
+			none.m_savestate_frames = 1;
+			if( !none.take_over_with_savestates( ) || none.m_made != 1 )
+				return false;
+
+			none.m_player = { };
+			none.retry( );
+			none.frame( );
+
+			return shown > 56 && shown < 64 && none.m_loaded == 1 && !none.m_driven && near( none.m_player, 200.0f );
 		}
 
 		// the savestate is made behind the cover.
@@ -1046,6 +1070,7 @@ namespace p2sr::tests {
 		    { "takeover without a restart", test_no_restart },
 		    { "takeover retries", test_retries },
 		    { "takeover kept covered", test_kept_covered },
+		    { "takeover retry length", test_retry_length },
 		    { "takeover on a slow computer", test_slow_computer },
 		    { "takeover new savestates", test_new_savestates },
 		    { "takeover without a savestate", test_no_savestate },

@@ -241,10 +241,6 @@ namespace p2sr::settings {
 		if( !info || !listed( *info ) || off_settings( *info ) || hidden_row( info->m_name ) )
 			return false;
 
-		const row_tool_t* tool = this->tool( setting );
-		if( tool && tool->m_shown && !tool->m_shown( tool->m_context ) )
-			return false;
-
 		return follows_shown( find_session_row( info->m_name ) );
 	}
 
@@ -341,11 +337,6 @@ namespace p2sr::settings {
 	}
 
 	void SettingsModel::rebuild( ) {
-		for( std::size_t index = 0; index < m_tool_count; ++index ) {
-			const row_tool_t& tool = m_tools[ index ];
-			m_tool_shown[ index ]  = !tool.m_shown || tool.m_shown( tool.m_context );
-		}
-
 		build_pages( );
 		m_count         = 0;
 		m_section_count = 0;

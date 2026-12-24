@@ -151,7 +151,6 @@ namespace p2sr {
 		bool                request_lead_in( bool load );
 		void                lead_in_done( const savestate_done_t& result );
 		void                show_takeover_state( );
-		bool                switch_takeover( );
 
 		// run_start.cpp: the steps of a start, a level start and a map load.
 		bool partner_ready( ) const;

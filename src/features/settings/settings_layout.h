@@ -98,16 +98,12 @@ namespace p2sr::settings {
 	inline constexpr const char* indicator_section{ "Portal indicator" };
 	inline constexpr const char* savestates_section{ "Savestates" };
 	inline constexpr const char* tools_section{ "Tools" };
-	inline constexpr const char* takeover_section{ "Takeover" };
 	inline constexpr const char* updates_section{ "Updates" };
 
 	// the sections of what is set on another screen, not in Settings.
 	inline constexpr const char* run_section{ "Run" };
 	inline constexpr const char* recorded_partner_section{ "Recorded partner" };
 	inline constexpr const char* fullgame_run_section{ "Full game run" };
-
-	// the row that restarts the game with or without instant savestates.
-	inline constexpr const char* instant_savestates_row{ "tool_instant_savestates" };
 
 	// every section, page by page in the navigation's order.
 	const layout_section_t* layout_sections( std::size_t& count ) noexcept;

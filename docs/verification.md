@@ -556,7 +556,6 @@ asked.
 | `noclip` | R-cmd | changes movement | as above; `tests/game/console_binds.cfg` with cheats on | off in Run mode, the game's own command too | practice |
 | `timescale` | R-misc (tickrate) | changes game speed | as above | off in Run mode | practice |
 | `trigger_view` | R-hud (`sar_hud_trace` and similar banned) | shows hidden triggers | as above | off in Run mode | practice |
-| `segment_loops` | R-script | automated setup | as above | off in Run mode | practice |
 | `trigger_editor` | R-hud | shows hidden triggers | as above | off in Run mode | practice |
 | `custom_ehm` | R-cmd (`sar_ent_slot_serial` banned), R-pre | sets up EHM | as above | off in Run mode | practice |
 | `route_line` | none settles it | shows more of the way ahead than a ghost does | `test_route_line.cpp`, `tests/game/route_line.cfg` | off in Run mode (maintainer) | practice |

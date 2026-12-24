@@ -136,12 +136,12 @@ function Unlock-Config($Started, $Lines) {
 function Invoke-Start([string]$Name, [string[]]$Script, [switch]$InstantSavestates) {
     $path = Join-Path $data "$Name.cfg"
     Set-Content -LiteralPath $path -Value ($Script -join "`n") -Encoding ASCII
-    Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
-    $answer = @{ P2SR_INSTANT_ANSWER = $(if ($InstantSavestates) { 'with' } else { 'without' }) }
+    Initialize-TestConfig -UserData $data -FpsMax 60
+    $environment = @{ P2SR_TEST_INSTANT_SAVESTATES = $(if ($InstantSavestates) { '1' } else { '' }) }
 
     $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
         '-p2sr_data', $data, '-p2sr_test', $path
-    ) -Job ('config-saving-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) -Environment $answer -ProfileFiles $profileFiles
+    ) -Job ('config-saving-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) -Environment $environment -ProfileFiles $profileFiles
     Write-Host "started Portal 2 (pid $($started.Root)), hidden, for '$Name'"
 
     try {

@@ -18,12 +18,12 @@
 namespace p2sr {
 
 	void ToolsPart::install_practice( ) {
-		// one install serves all five rows.
+		// one install serves all four rows.
 		const bool installed = m_practice_tools.install( practice_sources( ) );
 
 		// each row is available with it.
-		for( const feature_t row : { feature_t::teleports, feature_t::noclip, feature_t::timescale,
-		                             feature_t::segment_loops, feature_t::savestates } )
+		for( const feature_t row :
+		     { feature_t::teleports, feature_t::noclip, feature_t::timescale, feature_t::savestates } )
 			m_client->available( )[ static_cast< std::size_t >( row ) ] = installed;
 
 		m_client->require( installed, "practice tools unavailable: their key settings or listeners couldn't be added" );
@@ -34,10 +34,9 @@ namespace p2sr {
 		sources.m_context = m_client;
 
 		// what they follow and read.
-		sources.m_events    = &m_client->events( );
-		sources.m_config    = &m_client->config( );
-		sources.m_state     = &m_client->game_state( );
-		sources.m_user_data = m_client->user_data( ).c_str( );
+		sources.m_events = &m_client->events( );
+		sources.m_config = &m_client->config( );
+		sources.m_state  = &m_client->game_state( );
 
 		// the game.
 		sources.m_run      = member_callback< &Client::run_command >;

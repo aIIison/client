@@ -58,7 +58,6 @@ namespace p2sr {
 		bool        run_allowed( feature_t which ) const;
 		void        set_performance( bool on );
 		void        follow_coop_session( const frame_event_t& event );
-		void        heading_note( const char* section, char* note, std::size_t size );
 
 		// -- each row's menu: its values by place and its binds (settings_part.cpp) --
 
@@ -169,7 +168,6 @@ namespace p2sr {
 		// -- the Session settings rows of the tools that act when used (settings_pages.cpp) --
 
 		bool add_tool_rows( );
-		bool add_savestates_row( );
 		bool add_editors_row( );
 		bool add_switch_rows( );
 		bool add_slot_rows( );
@@ -177,18 +175,10 @@ namespace p2sr {
 
 		// Run mode: Switch to Practice on each page with practice-only rows.
 
-		// Instant savestates' row: the game started with them, and the restart that changes it.
-		bool instant_savestates( ) const;
-		bool can_restart( ) const;
-		void restart_savestates( std::int32_t );
-
 		void import_board_times( std::int32_t );
 
-		bool restart_segment( );
 		void toggle_noclip( std::int32_t );
 		void toggle_timescale( std::int32_t );
-		void toggle_split_loop( std::int32_t );
-		void toggle_bookmark_loop( std::int32_t );
 		void savestate_action( std::int32_t action );
 		void bookmark_action( std::int32_t action );
 		void set_slot_serial( std::int32_t );

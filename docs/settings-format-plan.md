@@ -47,7 +47,7 @@ Problems, by how much they hurt a reader of the file:
    flushes the stream (to the OS, not the disk) and renames. A power cut after the rename can
    leave an empty file on some file systems.
 10. **Loose files in the folder root.** `update_check.json` and `update_releases.json` are a
-    cache; `restart.json` and `instant_savestates_ran` are one-shot marks; they sit next to
+    cache; `restart.json` is a one-shot mark; they sit next to
     the settings file.
 
 What is fine and stays: one setting per name, names in `[A-Za-z0-9_.-]`, the version line, a
@@ -234,7 +234,7 @@ only the fields that differ; `hud_name.<mode>` becomes the mode's `"name"`.
   crosshair pictures, demos, `mods/`, `mod_data/`, `modpacks/`, `logs/`: per-item files the
   player shares or replaces; each already has its own versioned format.
 - `history.db`: the run store (`data/store.h`), its own schema and migrations.
-- `restart.json`, `instant_savestates_ran`: one-shot marks read at the next start.
+- `restart.json`: a one-shot mark read at the next start.
 - `console_history.txt`: a plain list, fine as is.
 - Game binds stay in the game's own config; the client never writes them to a file.
 

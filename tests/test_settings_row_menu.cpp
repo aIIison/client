@@ -108,36 +108,16 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a switch that only shows its state: no toggle (a key or a click on it) runs the tool, only its button does.
-		bool tool_button_only( Config& config, SettingsModel& model ) {
-			const auto restart = config.add( { "tool_restart", "client", "Practice", "Restart", "",
-			                                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-
-			fake_tool_t tool;
-			row_tool_t  row{ "tool_restart", tool_on, tool_run, &tool };
-			row.m_labels[ 0 ] = "Restart to change";
-			row.m_button_only = true;
-
-			if( !model.set_row_tool( row ) || model.buttons_only( restart ) )
-				return false;
-
-			const bool still = !model.toggle( restart ) && tool.m_actions.empty( );
-			return still && model.act( restart, 0 ) && tool.m_actions.size( ) == 1;
-		}
-
-		// a text button with no switch: listed only while shown,
-		// with its note; Enter (toggle) presses it and the value stays.
+		// a text button with no switch, with its note; Enter (toggle) presses it and the value stays.
 		bool tool_button_row( Config& config, SettingsModel& model, fake_undo_t& undo ) {
 			const auto undo_row = config.add(
 			    { "tool_undo", "client", "Practice", "Undo", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			row_tool_t text{ "tool_undo" };
 			text.m_context     = &undo;
 			text.m_labels[ 0 ] = "Undo";
-			text.m_shown       = undo_shown;
 			text.m_note        = undo_note;
 			text.m_act         = undo_press;
-			bool ok            = model.set_row_tool( text ) && !row_for( model, undo_row );
-			undo.m_shown       = true;
+			bool ok            = model.set_row_tool( text ) && row_for( model, undo_row );
 			undo.m_note        = "Imported today";
 			ok                 = ok && model.tools_changed( );
 			model.rebuild( );
@@ -147,10 +127,6 @@ namespace p2sr::tests {
 			     model.buttons_only( undo_row ) && !model.tools_changed( );
 			ok = ok && model.toggle( undo_row ) && undo.m_presses == 1 && config.saved( undo_row ) == 0.0 &&
 			     model.act( undo_row, 0 ) && undo.m_presses == 2 && !model.act( undo_row, 1 );
-			undo.m_shown = false;
-			ok           = ok && model.tools_changed( );
-			model.rebuild( );
-			ok = ok && !row_for( model, undo_row );
 
 			return ok;
 		}
@@ -192,12 +168,11 @@ namespace p2sr::tests {
 			SettingsModel model( config );
 
 			return tool_switch_rows( config, model, tool ) && tool_button_row( config, model, undo ) &&
-			       tool_import_row( config, model, undo ) && tool_button_only( config, model );
+			       tool_import_row( config, model, undo );
 		}
 
-		// the row that brings instant savestates: locked in Run mode as the other practice rows, and never asking for
-		// what it brings itself, as the slot's row does.
-		bool test_instant_savestates_row( ) {
+		// a row whose feature misses something says what, and isn't locked for it.
+		bool test_row_need( ) {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
@@ -207,23 +182,19 @@ namespace p2sr::tests {
 			if( !rows.install( config, sources ) )
 				return false;
 
-			const auto instant = config.add( { instant_savestates_row, "client", savestates_section, "Instant", "",
-			                                   setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const auto slot    = config.add( { "savestate_slot", "client", savestates_section, "Slot", "",
-			                                   setting_type_t::integer, 1.0, 1.0, 9.0, nullptr } );
+			const auto slot = config.add( { "savestate_slot", "client", savestates_section, "Slot", "",
+			                                setting_type_t::integer, 1.0, 1.0, 9.0, nullptr } );
 			rows.rows_added( );
 
 			char       note[ 160 ]{ };
-			const bool locked = FeatureSettings::row_state( &rows, instant, note, sizeof( note ) );
+			const bool locked = FeatureSettings::row_state( &rows, slot, note, sizeof( note ) );
 
-			client.m_mode      = run_mode_t::practice;
-			const bool open    = !FeatureSettings::row_state( &rows, instant, note, sizeof( note ) );
-			const bool quiet   = note[ 0 ] == '\0';
-			const bool slot_on = !FeatureSettings::row_state( &rows, slot, note, sizeof( note ) );
-			const bool asks    = text_is( note, "Needs something" );
+			client.m_mode   = run_mode_t::practice;
+			const bool open = !FeatureSettings::row_state( &rows, slot, note, sizeof( note ) );
+			const bool asks = text_is( note, "Needs something" );
 			rows.remove( );
 
-			return locked && open && quiet && slot_on && asks;
+			return locked && open && asks;
 		}
 
 		// a practice-only feature's tool row and tuning lock in Run
@@ -1068,7 +1039,7 @@ namespace p2sr::tests {
 		    { "settings row toggle bind", test_toggle_bind },
 		    { "settings tool rows", test_tool_rows },
 		    { "settings practice-only rows", test_practice_only_rows },
-		    { "settings instant savestates row", test_instant_savestates_row },
+		    { "settings row need", test_row_need },
 		    { "settings row plain rows", test_plain_rows },
 		    { "settings section places held", test_section_places_held },
 		    { "settings row places saved", test_places_saved },

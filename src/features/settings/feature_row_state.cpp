@@ -52,7 +52,6 @@ namespace p2sr::settings {
 		};
 
 		constexpr owned_setting_t owned_settings[]{
-		    { instant_savestates_row, feature_t::savestates },
 		    { "instant_restart_lead", feature_t::instant_restart },
 		    { "tool_noclip", feature_t::noclip },
 		    { "tool_timescale", feature_t::timescale },
@@ -61,10 +60,6 @@ namespace p2sr::settings {
 		    { "bookmark_slot", feature_t::teleports },
 		    { "guest_bookmarks", feature_t::teleports },
 		    { "guest_savestates", feature_t::savestates },
-		    { "tool_segment_loop", feature_t::segment_loops },
-		    { "tool_loop_bookmarks", feature_t::segment_loops },
-		    { "split_loop_start", feature_t::segment_loops },
-		    { "split_loop_end", feature_t::segment_loops },
 		    { "ehm_slot", feature_t::custom_ehm },
 		    { "ehm_serial", feature_t::custom_ehm },
 		    { "trigger_view_every_trigger", feature_t::trigger_view },
@@ -302,9 +297,7 @@ namespace p2sr::settings {
 			return true;
 		}
 
-		// the row that brings instant savestates doesn't ask for them.
-		const bool brings_need = std::strcmp( info->m_name, instant_savestates_row ) == 0;
-		if( !brings_need && note_need( owner_of( info->m_name ), note, size ) )
+		if( note_need( owner_of( info->m_name ), note, size ) )
 			return false;
 
 		// a row that follows another says so while that one is off.
