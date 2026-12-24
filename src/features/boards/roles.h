@@ -21,6 +21,9 @@ namespace p2sr::boards {
 	// the highest role points give on a board; null for none.
 	const role_t* role_for( points_board_t board, float points ) noexcept;
 
+	// the role that is never lost: once a player's points reached it on any board, they keep it.
+	const role_t* kept_role( ) noexcept;
+
 	// the higher of two roles; either may be null.
 	const role_t* higher_role( const role_t* first, const role_t* second ) noexcept;
 }

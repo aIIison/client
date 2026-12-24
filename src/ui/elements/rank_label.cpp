@@ -43,8 +43,9 @@ namespace p2sr {
 			void show( const Rml::String& text ) {
 				m_text = text;
 
-				const int place = place_in( text );
-				SetInnerRML( place == 1 ? trophy : Rml::StringUtilities::EncodeRml( text ) );
+				const int  place = place_in( text );
+				const bool first = place == 1 && GetAttribute< Rml::String >( "trophy", "" ) != "none";
+				SetInnerRML( first ? trophy : Rml::StringUtilities::EncodeRml( text ) );
 
 				if( place <= 0 ) {
 					RemoveProperty( Rml::PropertyId::Color );
@@ -56,7 +57,7 @@ namespace p2sr {
 				const Rml::Property tint{ Rml::Colourb( colour.m_r, colour.m_g, colour.m_b ), Rml::Unit::COLOUR };
 				SetProperty( Rml::PropertyId::Color, tint );
 
-				if( place == 1 )
+				if( first )
 					GetFirstChild( )->SetProperty( Rml::PropertyId::ImageColor, tint );
 			}
 

@@ -103,6 +103,38 @@ namespace p2sr::tests {
 			return player && overall && single && coop && maps;
 		}
 
+		// Legends once reached is kept when the points drop; a lower role isn't.
+		bool test_kept_role( ) {
+			const std::string body{ R"({"coop":{"points":9453.2,"date":"2024-11-16"},"sp":{"points":11716.5}})" };
+
+			leaderboard::standing_t standing{ };
+			standing.m_overall.m_points = 20931.0f;
+
+			menu::player_card_view_t view{ };
+			menu::fill_standing( &standing, view );
+			const bool elite = same( view.m_role, "Elite" );
+
+			// a peak below Legends changes nothing.
+			standing.m_overall.m_points = 17500.0f;
+			standing.m_peak.m_overall   = 20931.0f;
+			menu::fill_standing( &standing, view );
+			const bool lost = same( view.m_role, "Professional" );
+
+			// any board's peak keeps it, and the points have the colour of their own role.
+			if( !leaderboard::parse_peak_points( body.data( ), body.size( ), standing.m_peak ) )
+				return false;
+
+			menu::fill_standing( &standing, view );
+			const bool kept = same( view.m_role, "Legends" ) && same( view.m_overall.m_colour, "#73FAFF" );
+
+			// a player without points has no peak.
+			const bool none = leaderboard::parse_peak_points( "{}", 2, standing.m_peak ) &&
+			                  standing.m_peak.m_coop == 0.0f &&
+			                  !leaderboard::parse_peak_points( "[]", 2, standing.m_peak );
+
+			return elite && lost && kept && none;
+		}
+
 		// a player the boards don't know has an empty profile, and dashes on the card; anything else isn't one.
 		bool test_no_standing( ) {
 			const std::string       body{ R"({"points":[],"ranks":{}})" };
@@ -238,10 +270,15 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "rank colours", test_rank_colours },         { "board roles", test_roles },
-		    { "player card standing", test_standing },     { "player card no standing", test_no_standing },
-		    { "player card runs", test_personal_bests },   { "speedrun names", test_speedrun_names },
-		    { "player card name", test_player_card_name }, { "points text", test_points_text },
+		    { "rank colours", test_rank_colours },
+		    { "board roles", test_roles },
+		    { "player card standing", test_standing },
+		    { "player card kept role", test_kept_role },
+		    { "player card no standing", test_no_standing },
+		    { "player card runs", test_personal_bests },
+		    { "speedrun names", test_speedrun_names },
+		    { "player card name", test_player_card_name },
+		    { "points text", test_points_text },
 		};
 	}
 

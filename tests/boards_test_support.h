@@ -118,6 +118,10 @@ namespace p2sr::tests {
 			           : std::string{ "null" };
 		else if( url.find( "/profile/scores/" ) != std::string::npos )
 			body = fixture( "profile_scores.json" );
+		else if( url.find( "/profile/points_peak/" ) != std::string::npos )
+			body = R"({"overall":{"points":21161.7,"date":"2024-06-10"}})";
+		else if( url.find( "/profile/" ) != std::string::npos )
+			body = fixture( "profile_standing.json" );
 		else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=47756" ) != std::string::npos )
 			body = fixture( "changelog_sp_47756.json" );
 		else if( url.find( "/changelog?" ) != std::string::npos && url.find( "chamber=52740" ) != std::string::npos )

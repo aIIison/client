@@ -524,6 +524,34 @@ namespace p2sr::tests {
 			return board_times_round_trip( ) && board_run_links( ) && panel_rank_and_note( );
 		}
 
+		bool standing_known( boards::Boards& boards ) {
+			const leaderboard::standing_t* standing = boards.standing( );
+
+			return standing && standing->m_overall.m_place == 19 && standing->m_peak.m_overall > 21000.0f;
+		}
+
+		// the player's points, and the most they ever had: asked for once, both there in the end, gone with the player.
+		bool test_boards_standing( ) {
+			boards_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			// no player yet, so nothing to ask.
+			const bool nobody = !rig.m_boards.standing( ) && !rig.m_boards.standing_pending( );
+
+			// their scores, their peak and their standing.
+			rig.m_boards.set_steam_id( 76561198254956991ULL );
+			const bool asked   = !rig.m_boards.standing( ) && rig.m_boards.standing_pending( );
+			const bool arrived = wait_until( rig.m_boards, [ & ] { return standing_known( rig.m_boards ); } );
+			const bool once    = rig.m_network.m_requests == 3;
+
+			// another player doesn't get them.
+			rig.m_boards.set_steam_id( 76561198795823814ULL );
+
+			return nobody && asked && arrived && once && !rig.m_boards.standing( );
+		}
+
 		// nothing goes out until a board is wanted; the menu's read stays in
 		// the cache; the browser's ask goes out once per time-to-live; the
 		// answer fills WR, rank and the panel.
@@ -989,6 +1017,7 @@ namespace p2sr::tests {
 		    { "boards coop players", test_boards_coop_players },
 		    { "boards partner unavailable", test_boards_partner_unavailable },
 		    { "boards run cache", test_run_cache },
+		    { "boards standing", test_boards_standing },
 		    { "boards first answers and hold", test_boards_hold },
 		};
 	}

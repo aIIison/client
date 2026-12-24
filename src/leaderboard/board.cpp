@@ -219,6 +219,12 @@ namespace p2sr::leaderboard {
 			copy_text( standing.m_name, json::text( *points, "user_name" ) );
 		}
 
+		// {"sp": {points, date}, ...}; 0 for a board the player has no points on.
+		float peak_of( const json::value_t& boards, const char* name ) {
+			const json::value_t* board = json::member( boards, name );
+			return board ? static_cast< float >( json::number( *board, "points" ) ) : 0.0f;
+		}
+
 		// "YYYY-MM-DDTHH:MM:SS", or with a space for the T: digits everywhere but the separators.
 		bool timestamp_shape( const char* text ) noexcept {
 			constexpr const char* shape = "0000-00-00T00:00:00";
@@ -277,6 +283,13 @@ namespace p2sr::leaderboard {
 			return { };
 
 		return joined( base, std::string{ "/api/v1/profile/" } + profile );
+	}
+
+	std::string peak_points_url( const char* base, const char* profile ) {
+		if( !digits_only( profile ) )
+			return { };
+
+		return joined( base, std::string{ "/api/v1/profile/points_peak/" } + profile );
 	}
 
 	std::string scores_url( const char* base, const char* profile ) {
@@ -433,6 +446,20 @@ namespace p2sr::leaderboard {
 			out.m_world_records += rank == 1 ? 1 : 0;
 			out.m_top_ten += rank <= 10 ? 1 : 0;
 		}
+
+		return true;
+	}
+
+	bool parse_peak_points( const char* body, std::size_t size, peak_points_t& out ) {
+		out = { };
+		json::value_t root;
+
+		if( !json::parse( body, size, root ) || root.m_type != json::type_t::object )
+			return false;
+
+		out.m_overall       = peak_of( root, "overall" );
+		out.m_single_player = peak_of( root, "sp" );
+		out.m_coop          = peak_of( root, "coop" );
 
 		return true;
 	}

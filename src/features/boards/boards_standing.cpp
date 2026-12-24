@@ -10,6 +10,12 @@ namespace p2sr::boards {
 
 		const bool fresh = m_standing_asked_at != 0 && now( ) - m_standing_asked_at < Leaderboard::profile_ttl;
 		if( m_profile[ 0 ] && !fresh && m_standing_request == invalid_board_request ) {
+			// the peak first: the role is right as soon as the points show.
+			if( m_peak_request == invalid_board_request ) {
+				m_peak_request = source->request_peak( m_profile );
+				m_pending += m_peak_request != invalid_board_request ? 1 : 0;
+			}
+
 			m_standing_request = source->request_standing( m_profile );
 
 			if( m_standing_request != invalid_board_request ) {
@@ -33,9 +39,24 @@ namespace p2sr::boards {
 			--m_pending;
 
 		if( result.m_key == m_profile && holds_data( result.m_status ) ) {
-			m_standing       = result.m_standing;
-			m_standing_known = true;
+			const leaderboard::peak_points_t peak = m_standing.m_peak;
+
+			m_standing        = result.m_standing;
+			m_standing.m_peak = peak;
+			m_standing_known  = true;
 		}
+
+		++m_revision;
+	}
+
+	void Boards::take_peak( const board_result_t& result ) {
+		m_peak_request = invalid_board_request;
+
+		if( m_pending > 0 )
+			--m_pending;
+
+		if( result.m_key == m_profile && holds_data( result.m_status ) )
+			m_standing.m_peak = result.m_standing.m_peak;
 
 		++m_revision;
 	}

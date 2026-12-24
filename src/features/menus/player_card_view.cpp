@@ -54,13 +54,25 @@ namespace p2sr::menu {
 			return row;
 		}
 
-		// the highest role any board gives.
-		const boards::role_t* best_role( const leaderboard::standing_t& standing ) noexcept {
-			const boards::role_t* overall = role_for( points_board_t::overall, standing.m_overall.m_points );
-			const boards::role_t* single = role_for( points_board_t::single_player, standing.m_single_player.m_points );
-			const boards::role_t* coop   = role_for( points_board_t::coop, standing.m_coop.m_points );
+		// the highest role any board gives for these points.
+		const boards::role_t* best_role( float overall, float single_player, float coop ) noexcept {
+			const boards::role_t* by_overall = role_for( points_board_t::overall, overall );
+			const boards::role_t* by_single  = role_for( points_board_t::single_player, single_player );
+			const boards::role_t* by_coop    = role_for( points_board_t::coop, coop );
 
-			return higher_role( overall, higher_role( single, coop ) );
+			return higher_role( by_overall, higher_role( by_single, by_coop ) );
+		}
+
+		// the role the player's points give now, or the one they keep from their best days.
+		const boards::role_t* player_role( const leaderboard::standing_t& standing ) noexcept {
+			const leaderboard::peak_points_t& peak = standing.m_peak;
+			const boards::role_t*             best = best_role( peak.m_overall, peak.m_single_player, peak.m_coop );
+
+			if( best == boards::kept_role( ) )
+				return best;
+
+			return best_role( standing.m_overall.m_points, standing.m_single_player.m_points,
+			                  standing.m_coop.m_points );
 		}
 
 		template < std::size_t size >
@@ -76,7 +88,7 @@ namespace p2sr::menu {
 		copy_text( view.m_name, shown.m_name[ 0 ] ? shown.m_name : "You" );
 
 		// "Professional", in its colour.
-		const boards::role_t* role = best_role( shown );
+		const boards::role_t* role = player_role( shown );
 		copy_text( view.m_role, role ? role->m_name : "" );
 		copy_text( view.m_role_colour, role ? role->m_colour : no_role_colour );
 
