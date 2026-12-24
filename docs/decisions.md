@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · A script checks the signatures after a game update
+**Decision:** after a Portal 2 update a development script finds which signatures broke in the game's files, without
+starting the game, and suggests where the code is now. It never changes the source, and the client never repairs a
+signature while it runs.
+**Means:** issue 1778. `scripts/check_signatures.py`, with what to do in `docs/re/README.md`, "After a game update".
+`docs/re/signatures.json` holds the last good build and is only written by the script.
+
 ### 2026-12-24 · maintainer · The console completes values, variables and custom actions
 **Decision:** after a variable the client's console lists its value now and its default. The game's commands that take
 a variable list the variables, and `+p2sr_action` lists the player's custom actions by number with their names beside

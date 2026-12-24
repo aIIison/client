@@ -37,6 +37,27 @@ The comparison is a plain disassembly (capstone) of both builds' files, addresse
 Analyse copies, never the files in the game folder. Copy them to `research/rea/bin/`
 (gitignored) and open the copies, so no tool can write next to the game.
 
+## After a game update
+
+`python scripts/check_signatures.py` looks for every signature of the client in the game's files, without starting the
+game, and names each one that is gone or fits more than once. It takes a few seconds and only reads the game's folder.
+
+1. Copy the modules of before the update to `research/rea/bin/<build>/` while you still have them. They can keep their
+   folders (`bin/`, `portal2/bin/`) or lie side by side.
+2. Run it on both systems. `--os linux --game <folder>` checks copies of the Linux modules on Windows, and the other
+   way round.
+3. For what broke, run it with `--old research/rea/bin/<build>`: it finds the function in the old module, looks for the
+   closest one in the new module, and prints its address and a signature that is unique there. That is a suggestion.
+   Confirm it with REA, put the marks back in, and update the note.
+4. It lists the files whose slots and offsets it can't check, for each module that changed. Those need REA too: a
+   clean report says nothing about them.
+5. Once nothing is broken and the game works, run it with `--accept` on each system. That keeps the build's hashes and
+   the place of every signature in [signatures.json](signatures.json), which the next check compares with. Never edit
+   that file by hand. A new signature needs no entry.
+
+Some code is compared at a place that the client already knows, so its pattern names no module. For those the script
+says when one no longer fits in a module it did in the last good build.
+
 ## Note format
 
 Each fact gets one section in this shape. Leave nothing out. When a field doesn't apply,
