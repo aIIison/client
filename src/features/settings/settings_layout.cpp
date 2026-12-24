@@ -79,6 +79,7 @@ namespace p2sr::settings {
 
 		constexpr layout_row_t hud_rows[]{
 		    { "feature_hud" },
+		    { "hud_scale", slider },
 		};
 
 		constexpr layout_row_t crosshair_rows[]{

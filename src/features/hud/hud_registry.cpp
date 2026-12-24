@@ -428,6 +428,24 @@ namespace p2sr::hud {
 		style( m_elements[ index ] );
 	}
 
+	void HudRegistry::style_in_ui( const entry_t& entry ) const {
+		const option_values_t& values = entry.m_applied;
+		m_ui->set_hud_element_style( entry.m_element.m_id.c_str( ), m_scale * scale_of( values ), opacity_of( values ),
+		                             panel_of( values ) );
+	}
+
+	void HudRegistry::set_scale( float scale ) {
+		if( scale == m_scale )
+			return;
+
+		m_scale = scale;
+
+		for( const entry_t& entry : m_elements ) {
+			if( entry.m_styled )
+				style_in_ui( entry );
+		}
+	}
+
 	// the element's options in the layout shown, handed over only when they
 	// changed: the common ones to the UI, which styles any element's document,
 	// and all of them to the element's own m_apply.
@@ -445,7 +463,7 @@ namespace p2sr::hud {
 
 		// hand them over.
 		if( common )
-			m_ui->set_hud_element_style( id, scale_of( values ), opacity_of( values ), panel_of( values ) );
+			style_in_ui( entry );
 
 		if( entry.m_element.m_apply )
 			entry.m_element.m_apply( entry.m_element.m_apply_context, id, values );

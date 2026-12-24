@@ -4,10 +4,8 @@
 #include <RmlUi/Core/Core.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
-#include <RmlUi/Core/Tween.h>
 
 #include <algorithm>
-#include <cmath>
 
 namespace p2sr {
 	namespace {
@@ -17,12 +15,6 @@ namespace p2sr {
 
 		// laid out alone (third_party/rmlui/P2SR_PATCHES.md): the rows of the long boards.
 		const Rml::String scrolled_row_attribute{ "p2sr-layout-boundary" };
-
-		constexpr float  fold_seconds{ 0.2f };
-		const Rml::Tween fold_tween{ Rml::Tween::Quadratic, Rml::Tween::Out };
-
-		// two lengths closer than this are the same.
-		constexpr float settled_px{ 0.01f };
 
 		using display_t = Rml::Style::Display;
 
@@ -90,14 +82,18 @@ namespace p2sr {
 		}
 	}
 
-	bool FoldMotion::moving_in( const Rml::Element& box, bool beside ) const {
+	FoldMotion::moved_t FoldMotion::moved_in( const Rml::Element& box, bool beside ) const {
 		const Rml::PropertyId margin = beside ? Rml::PropertyId::MarginRight : Rml::PropertyId::MarginBottom;
 
-		const auto inside = [ &box, margin ]( const fold_t& fold ) {
-			return fold.m_element && !fold.m_carried && fold.m_margin == margin &&
-			       lies_in( *fold.m_element.get( ), box );
-		};
-		return std::any_of( m_folds.begin( ), m_folds.end( ), inside );
+		moved_t moved{ };
+
+		for( const fold_t& fold : m_folds ) {
+			const bool counts = fold.m_element && !fold.m_carried && fold.m_margin == margin;
+			if( counts && lies_in( *fold.m_element.get( ), box ) )
+				( fold.m_moved < 0.0f ? moved.m_closed : moved.m_opened ) += fold.m_moved;
+		}
+
+		return moved;
 	}
 
 	void FoldMotion::start( steady_fn_t steady, void* context ) {
@@ -173,7 +169,7 @@ namespace p2sr {
 		}
 		else if( fold ) {
 			fold->m_closing = false;
-			tween( *fold );
+			set_out( *fold );
 		}
 		else if( seen( element ) ) {
 			fold_t opening{ };
@@ -226,7 +222,7 @@ namespace p2sr {
 			return;
 
 		hold_size( *fold );
-		tween( *fold );
+		set_out( *fold );
 	}
 
 	// its text is often cleared as it goes: the space it closes stays the one that was measured.
@@ -254,17 +250,26 @@ namespace p2sr {
 		fold.m_measured = true;
 
 		// where it starts from.
-		const float from = fold.m_closing ? fold.m_open : fold.m_closed;
-		fold.m_held.set( element, fold.m_margin, Rml::Property( from, Rml::Unit::PX ) );
+		fold.m_length.stay( fold.m_closing ? fold.m_open : fold.m_closed );
+		fold.m_held.set( element, fold.m_margin, Rml::Property( fold.m_length.shown( ), Rml::Unit::PX ) );
 	}
 
 	// from where the margin is now, so a change halfway turns around.
-	void FoldMotion::tween( const fold_t& fold ) {
-		if( !fold.m_measured )
-			return;
+	void FoldMotion::set_out( fold_t& fold ) {
+		fold.m_length.go( fold.m_closing ? fold.m_closed : fold.m_open );
+	}
 
-		const float to = fold.m_closing ? fold.m_closed : fold.m_open;
-		fold.m_element->Animate( fold.m_margin, Rml::Property( to, Rml::Unit::PX ), fold_seconds, fold_tween );
+	void FoldMotion::advance( ) {
+		for( fold_t& fold : m_folds ) {
+			fold.m_moved = 0.0f;
+			if( !fold.m_element || !fold.m_length.moving( ) )
+				continue;
+
+			const float before = fold.m_length.shown( );
+			const float now    = fold.m_length.advance( );
+			fold.m_moved       = now - before;
+			fold.m_held.set( *fold.m_element.get( ), fold.m_margin, Rml::Property( now, Rml::Unit::PX ) );
+		}
 	}
 
 	bool FoldMotion::arrived( const fold_t& fold ) const {
@@ -278,10 +283,7 @@ namespace p2sr {
 			return !carried( *fold.m_element.get( ), true ) && ( faded || !fold.m_text );
 		}
 
-		const Rml::Property* const margin = fold.m_element->GetLocalProperty( fold.m_margin );
-		const float                to     = fold.m_closing ? fold.m_closed : fold.m_open;
-
-		return !margin || std::fabs( margin->Get< float >( ) - to ) < settled_px;
+		return !fold.m_length.moving( );
 	}
 
 	bool FoldMotion::beside_page( const fold_t& fold ) const {
@@ -341,7 +343,7 @@ namespace p2sr {
 					continue;
 
 				measure( fold );
-				tween( fold );
+				set_out( fold );
 				changed = true;
 			}
 			else if( arrived( fold ) ) {

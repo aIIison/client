@@ -43,21 +43,30 @@ namespace p2sr::tests {
 			grouped[ 1 ].m_group = "Numbers";
 			const hud::option_table_t grouped_table{ grouped, 2 };
 			const bool                headings = hud::valid_options( grouped, 2 ) &&
-			                      std::strcmp( hud::option_heading( grouped_table, 0 ), "Look" ) == 0 &&
-			                      std::strcmp( hud::option_heading( grouped_table, 1 ), "" ) == 0 &&
-			                      std::strcmp( hud::option_heading( grouped_table, 3 ), "Content" ) == 0 &&
-			                      std::strcmp( hud::option_heading( grouped_table, 4 ), "Numbers" ) == 0 &&
-			                      std::strcmp( hud::option_heading( grouped_table, 5 ), "" ) == 0;
+			                      std::strcmp( hud::row_heading( grouped_table, 0 ), "Look" ) == 0 &&
+			                      std::strcmp( hud::row_heading( grouped_table, 1 ), "" ) == 0 &&
+			                      std::strcmp( hud::row_heading( grouped_table, 3 ), "Content" ) == 0 &&
+			                      std::strcmp( hud::row_heading( grouped_table, 4 ), "Numbers" ) == 0 &&
+			                      std::strcmp( hud::row_heading( grouped_table, 5 ), "" ) == 0;
+
+			// one that says how the element looks goes up to the common ones, without a heading of its own.
+			grouped[ 1 ].m_group = hud::look_group;
+			const bool look      = hud::option_in_row( grouped_table, 3 ) == 4 &&
+			                  hud::option_in_row( grouped_table, 4 ) == 3 &&
+			                  hud::option_in_row( grouped_table, 5 ) == 5 &&
+			                  std::strcmp( hud::row_heading( grouped_table, 3 ), "" ) == 0 &&
+			                  std::strcmp( hud::row_heading( grouped_table, 4 ), "Content" ) == 0;
+
 			grouped[ 1 ].m_group     = "A heading too long";
 			const bool long_heading  = !hud::valid_options( grouped, 2 );
 			grouped[ 1 ].m_group     = "";
 			const bool empty_heading = !hud::valid_options( grouped, 2 );
 
-			if( !( checks && headings && long_heading && empty_heading ) )
-				std::printf( "  checks=%d headings=%d long_heading=%d empty_heading=%d\n", checks, headings,
-				             long_heading, empty_heading );
+			if( !( checks && headings && look && long_heading && empty_heading ) )
+				std::printf( "  checks=%d headings=%d look=%d long_heading=%d empty_heading=%d\n", checks, headings,
+				             look, long_heading, empty_heading );
 
-			return checks && headings && long_heading && empty_heading;
+			return checks && headings && look && long_heading && empty_heading;
 		}
 
 		// how the editor shows each kind of value.
@@ -295,6 +304,22 @@ namespace p2sr::tests {
 			return quiet && changed && pushed > 0 && timer_view && others && same && still;
 		}
 
+		// Settings' HUD scale, in percent, reaches the registry, and the elements keep their own size.
+		bool test_hud_scale( ) {
+			editor_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			const hud::HudRegistry& registry = rig.m_hud.registry( );
+			const setting_id_t      scale    = rig.m_config.find( "hud_scale" );
+			const bool              whole    = near( registry.scale( ), 1.0f );
+
+			rig.m_config.set_integer( scale, 150 );
+			const bool larger = near( registry.scale( ), 1.5f ) && near( hud::scale_of( registry.values( 0 ) ), 1.0f );
+
+			return whole && larger;
+		}
+
 		// size, opacity and background reach every element through the UI, the fullgame timer's and a mod's
 		// too, each only its own.
 		bool test_option_any_element( ) {
@@ -353,9 +378,13 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "option_table", test_option_table },         { "option_setting", test_option_setting },
-		    { "option_values", test_option_values },       { "option_layouts", test_option_layouts },
-		    { "option_isolation", test_option_isolation }, { "option_any_element", test_option_any_element },
+		    { "option_table", test_option_table },
+		    { "option_setting", test_option_setting },
+		    { "option_values", test_option_values },
+		    { "option_layouts", test_option_layouts },
+		    { "option_isolation", test_option_isolation },
+		    { "option_any_element", test_option_any_element },
+		    { "hud_scale", test_hud_scale },
 		};
 	}
 

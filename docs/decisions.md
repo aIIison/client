@@ -30,6 +30,18 @@ takeover on the way to its point and a demo's skips. A speed the player picked k
 **Means:** issue 1782: `engine/bridge/rush` knows why the game is rushed, `engine/assets/mixer_mute` (was
 `mixgroup_mute`) silences it beside `dialogue_mute`. The client's menu sounds are still heard.
 
+### 2026-12-24 · maintainer · A hook keeps the game's name for its function
+**Decision:** the callback of a hook, and the `Hook` object, are named as the SDK names the function (`IsInPVS`), not
+with an `on_` name of our own. A function whose SDK name isn't known gets a descriptive name in our style.
+**Means:** part of issue 1795, the trial's three features included; docs/style.md, Names.
+
+### 2026-12-24 · maintainer · HUD options that every readout has are under Look, and the whole HUD has a scale
+**Decision:** Title, Labels and Layout are in the HUD editor's Look group, with Size, Opacity and Background. Settings'
+HUD page has HUD scale (50 to 200 percent), which multiplies each element's own size. An element stays at its place, so
+at a large scale neighbours can overlap.
+**Means:** issue 1799. Nothing that moves may stay out of place however fast a player clicks: a length that is put back
+or set by hand moves with `LengthMotion` (docs/style.md, Motion), and `scripts/check_jumps.py` looks for leftovers too.
+
 ### 2026-12-24 · maintainer · The game's functions, signatures and hooks are written in one place, everywhere
 **Decision:** after the trial (issue 1780), the whole codebase describes the game's code this way, frozen contracts
 included: each function, signature, slot and field once, with its class, in `src/source_sdk/`, and one kind of hook.

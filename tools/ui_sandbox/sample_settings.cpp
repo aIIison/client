@@ -174,6 +174,10 @@ namespace p2sr::sandbox {
 		// the Crosshair section as crosshair.cpp adds it.
 		void add_crosshair_settings( Config& config ) {
 			const setting_info_t samples[]{
+			    number( "hud_scale", "HUD", "HUD scale",
+			            "The size of the whole HUD in percent, on top of each element's own size.",
+			            setting_type_t::integer, 100.0, 50.0, 200.0 ),
+
 			    // the style and its measures.
 			    choice( "crosshair_style", "Crosshair", "Style", "", "classic", styles, std::size( styles ) ),
 			    number( "crosshair_size", "Crosshair", "Arm length", "In pixels.", setting_type_t::decimal, 6.0, 0.0,

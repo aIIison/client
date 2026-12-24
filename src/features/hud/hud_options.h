@@ -32,9 +32,13 @@ namespace p2sr::hud {
 		std::size_t             m_choice_count;
 		const char*             m_unit;  // number only, after the value ("%", "u/s"); null for none
 
-		// a heading over this option that starts a group of the ones after it ("Graphs"); null for none.
+		// a heading over this option that starts a group of the ones after it ("Graphs"); null for none. each option
+		// with look_group goes under the common ones instead.
 		const char* m_group;
 	};
+
+	// the heading over the common options and the element's own that say how it looks: its title, labels and layout.
+	inline constexpr const char* look_group{ "Look" };
 
 	// an element's own options at most, and the choices one may offer (the
 	// editor shows them as one segmented control).
@@ -78,10 +82,13 @@ namespace p2sr::hud {
 	// with a step that reaches its default and a group heading 1 to max_group_heading characters long.
 	bool valid_options( const option_t* options, std::size_t count ) noexcept;
 
-	// the heading the editor shows over an option (by index in the values),
-	// "" for none: "Look" over the common options, then over the element's
-	// its group's (option_t::m_group), or "Content" when its first starts none.
-	const char* option_heading( const option_table_t& table, std::size_t index ) noexcept;
+	// the editor's rows: the common options, the element's own in look_group, then the rest in the table's order.
+	// this row's option, by its index in the values; count( ) past the last row.
+	std::size_t option_in_row( const option_table_t& table, std::size_t row ) noexcept;
+
+	// the heading over a row, "" for none: "Look" over the first, then a group's (option_t::m_group), or "Content"
+	// when the first of the rest starts none.
+	const char* row_heading( const option_table_t& table, std::size_t row ) noexcept;
 
 	// whether a value is one the option takes.
 	bool valid_value( const option_t& option, std::int32_t value ) noexcept;
