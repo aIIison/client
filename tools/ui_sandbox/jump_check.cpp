@@ -15,6 +15,9 @@ namespace p2sr::sandbox {
 		constexpr int warmup_frames{ 60 };
 		constexpr int press_frames{ 20 };
 
+		// a screen without switches is watched for this long.
+		constexpr int watched_frames{ 900 };
+
 		// a move of fewer pixels than this in a frame isn't seen as a jump.
 		constexpr float seen_px{ 6.0f };
 
@@ -108,8 +111,9 @@ namespace p2sr::sandbox {
 		for( int index = 0; index < Rml::GetNumContexts( ); ++index )
 			collect_switches( *Rml::GetContext( index )->GetRootElement( ), switches );
 
+		// the HUD has none: its sample run is watched instead.
 		if( m_next >= switches.size( ) )
-			return false;
+			return m_next == 0 && m_frames < watched_frames;
 
 		Rml::Element& pressed = *switches[ m_next ];
 		m_pressed             = pressed.GetAddress( false, false ) + " " +

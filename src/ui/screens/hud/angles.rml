@@ -10,13 +10,13 @@
 	     labels and the layout. -->
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel glide" data-for="view : angles_view" data-class-line="view.layout == 1">
+	<page-turn id="hud-content" class="hud-panel glide" data-for="view : angles_view" data-class-line="view.layout == 1" data-attr-page="view.layout">
 		<span class="hud-title swap" data-class-hidden="!view.title">Angles</span>
 		<div class="readout-axes swap" data-for="w : angles_widths" data-class-hidden="!view.pitch &amp;&amp; !view.yaw &amp;&amp; !view.roll">
 			<div class="readout-axis swap" data-class-hidden="!view.pitch"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Pitch</span><span class="readout-value mono strong fit" data-style-width="w.pitch * 0.6 + 'em'">{{ angles_pitch }}</span></div>
 			<div class="readout-axis swap" data-class-hidden="!view.yaw"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Yaw</span><span class="readout-value mono strong fit" data-style-width="w.yaw * 0.6 + 'em'">{{ angles_yaw }}</span></div>
 			<div class="readout-axis swap" data-class-hidden="!view.roll"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">Roll</span><span class="readout-value mono strong fit" data-style-width="w.roll * 0.6 + 'em'">{{ angles_roll }}</span></div>
 		</div>
-	</div>
+	</page-turn>
 </body>
 </rml>

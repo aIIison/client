@@ -402,13 +402,6 @@
 			padding: 16dp 16dp 12dp 16dp;
 		}
 
-		.options-page {
-			display: flex;
-			flex-direction: column;
-			flex: 0 1 auto;
-			min-height: 0dp;
-		}
-
 		/* the options under the element's name and actions, which stay:
 		   they scroll in the panel when it is taller than the track. the
 		   scrollbar (theme.rcss) sits in the room the padding leaves at the
@@ -627,7 +620,7 @@
 	</div>
 
 	<div class="options-track">
-		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><div class="options tool-panel glide reveal" data-class-hidden="!options_shown"><page-turn class="options-page" data-attr-page="selected_label">
+		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><page-turn class="options tool-panel glide reveal" data-attr-page="selected_label" data-class-hidden="!options_shown">
 			<span class="options-title">{{ selected_label }}</span>
 			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
 			<div class="options-actions">
@@ -657,7 +650,7 @@
 				</div>
 			</div>
 			</div>
-		</page-turn></div></div>
+		</page-turn></div>
 	</div>
 
 	<div class="share-track"><template src="p2sr-share-panel"/></div>

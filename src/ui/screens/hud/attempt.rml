@@ -36,7 +36,7 @@
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.finished"><span class="text-3">Finished</span><span class="mono strong">{{ finished }}</span></div>
 		<div class="row spread swap" style="gap: 24dp;" data-class-hidden="!view.resets || resets == 0"><span class="text-3">Resets</span><span class="mono strong">{{ resets }}</span></div>
 		<div class="reset-list swap" data-class-hidden="!view.segments || reset_rows.size == 0">
-			<span data-for="row : reset_rows"><span class="text-4">{{ row.name }}</span><span class="mono reset-count">{{ row.count }}</span></span>
+			<span class="appear" data-for="row : reset_rows"><span class="text-4">{{ row.name }}</span><span class="mono reset-count">{{ row.count }}</span></span>
 		</div>
 	</div>
 </body>

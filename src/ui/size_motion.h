@@ -41,16 +41,26 @@ namespace p2sr {
 		}
 
 	private:
+		// a box's width or its height.
+		struct length_t {
+			float  m_shown{ };    // as it is drawn
+			float  m_from{ };     // where it set out from
+			float  m_natural{ };  // its own, where it goes
+			double m_started{ };
+			bool   m_moving{ };
+		};
+
 		struct glide_t {
 			Rml::ObserverPtr< Rml::Element > m_element;
 
-			Rml::Vector2f m_shown;    // the size it is drawn in
-			Rml::Vector2f m_from;     // where it set out from
-			Rml::Vector2f m_natural;  // its own size, where it goes
-			double        m_started{ };
-			bool          m_known{ };  // it was seen before, in m_shown
-			bool          m_moving{ };
-			HeldStyle     m_held;
+			length_t  m_width;
+			length_t  m_height;
+			bool      m_known{ };  // it was seen before
+			HeldStyle m_held;
+
+			bool moving( ) const noexcept {
+				return m_width.m_moving || m_height.m_moving;
+			}
 		};
 
 		int  GetEventClasses( ) override;
@@ -58,6 +68,9 @@ namespace p2sr {
 		void OnElementCreate( Rml::Element* element ) override;
 
 		void follow( glide_t& glide, double now );
+
+		// carried: something in the box opens or closes, and moves it along.
+		static void go( length_t& length, float natural, bool carried, double now );
 
 		const FoldMotion&      m_folds;
 		steady_fn_t            m_steady{ };

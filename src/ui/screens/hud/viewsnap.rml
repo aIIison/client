@@ -19,11 +19,13 @@
 
 		.viewsnap-value {
 			max-width: 300dp;
+			white-space: normal;
 			text-align: right;
 		}
 
 		.viewsnap-note {
 			max-width: 380dp;
+			white-space: normal;
 			line-height: 1.4;
 			font-size: 13dp;
 			color: #FF9A4D;

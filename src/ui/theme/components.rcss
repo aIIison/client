@@ -1757,6 +1757,11 @@ fold-row {
 	color: #ECEDEF;
 }
 
+/* on its way to a wider size (ui/size_motion.h) its text is wider than it: that must not wrap. */
+.hud-panel.glide {
+	white-space: nowrap;
+}
+
 /* side-by-side content, like the input display. */
 .hud-panel.row {
 	flex-direction: row;
@@ -1790,6 +1795,7 @@ fold-row {
 }
 
 .hud-title {
+	white-space: nowrap;
 	font-size: 14dp;
 	font-weight: 500;
 	color: #C9CDD3;

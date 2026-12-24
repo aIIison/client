@@ -34,8 +34,8 @@ namespace p2sr {
 			return !m_folds.empty( );
 		}
 
-		// something opens or closes in this box.
-		bool moving_in( const Rml::Element& box ) const;
+		// something opens or closes in this box, one under another or (beside) one next to another.
+		bool moving_in( const Rml::Element& box, bool beside ) const;
 
 	private:
 		struct fold_t {
@@ -46,6 +46,7 @@ namespace p2sr {
 			float           m_closed{ };  // and once it takes no space
 			bool            m_closing{ };
 			bool            m_measured{ };  // m_open and m_closed are known
+			bool            m_carried{ };  // it only stays in sight while what it is in closes, or while its text fades
 
 			HeldStyle m_held;
 		};
@@ -56,6 +57,9 @@ namespace p2sr {
 
 		void end_with_page( );
 
+		// it goes with what it is in, which opens or closes at the same time.
+		bool carried( const Rml::Element& element, bool closing ) const;
+
 		void open( Rml::Element& element );
 		void close( Rml::Element& element );
 
@@ -65,7 +69,7 @@ namespace p2sr {
 		static void measure( fold_t& fold );
 		static void hold_size( fold_t& fold );
 		static void tween( const fold_t& fold );
-		static bool arrived( const fold_t& fold );
+		bool        arrived( const fold_t& fold ) const;
 
 		steady_fn_t           m_steady{ };
 		void*                 m_context{ };
