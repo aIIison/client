@@ -256,22 +256,27 @@ namespace p2sr::tests {
 
 		// each section shows only where it applies.
 		bool sections_by_context( const Config& config, SettingsModel& panel ) {
-			const std::string run_solo = panel_shows( config, panel, { false, false, false, false } );
-			const std::string practice = panel_shows( config, panel, { true, false, false, false } );
-			const std::string hosting  = panel_shows( config, panel, { true, true, true, true } );
-			const bool contexts = run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
-			                      run_solo.find( "|Entity handles (EHM):" ) != std::string::npos &&
-			                      run_solo.find( "ehm_slot" ) == std::string::npos &&
-			                      practice.find( "Savestates and restarts:bookmark_slot,|Tools:" ) == 0 &&
-			                      practice.find( "guest_" ) == std::string::npos &&
-			                      hosting.find( "bookmark_slot,guest_bookmarks,guest_savestates," ) !=
-			                          std::string::npos &&
-			                      practice.find( "|Run:" ) != std::string::npos &&
-			                      practice.find( "|Entity handles (EHM):" ) != std::string::npos;
+			const std::string run_solo = panel_shows( config, panel, { false, false, false, false, false } );
+			const std::string practice = panel_shows( config, panel, { true, false, false, false, false } );
+			const std::string hosting  = panel_shows( config, panel, { true, true, true, true, false } );
+			const std::string takeover = panel_shows( config, panel, { true, false, false, false, true } );
+			const bool        contexts =
+			    run_solo.find( "Run:" ) == 0 && run_solo.find( "Savestates" ) == std::string::npos &&
+			    run_solo.find( "|Entity handles (EHM):" ) != std::string::npos &&
+			    run_solo.find( "ehm_slot" ) == std::string::npos &&
+			    practice.find( "Savestates and restarts:bookmark_slot,instant_restart_lead,|" ) == 0 &&
+
+			    // a takeover's rows take the place of the wait after a restart.
+			    takeover.find( "Savestates and restarts:bookmark_slot,takeover_point,"
+			                   "takeover_lead_in,|" ) == 0 &&
+			    practice.find( "guest_" ) == std::string::npos &&
+			    hosting.find( "instant_restart_lead,guest_bookmarks,guest_savestates," ) != std::string::npos &&
+			    practice.find( "|Run:" ) != std::string::npos &&
+			    practice.find( "|Entity handles (EHM):" ) != std::string::npos;
 
 			if( !contexts )
-				std::printf( "\n  run: %s\n  practice: %s\n  hosting: %s\n", run_solo.c_str( ), practice.c_str( ),
-				             hosting.c_str( ) );
+				std::printf( "\n  run: %s\n  practice: %s\n  hosting: %s\n  takeover: %s\n", run_solo.c_str( ),
+				             practice.c_str( ), hosting.c_str( ), takeover.c_str( ) );
 
 			return contexts;
 		}
@@ -282,12 +287,12 @@ namespace p2sr::tests {
 			    config.add( { "auto_restart_margin", "client", "Challenge mode", "Auto-restart margin", "",
 			                  setting_type_t::decimal, 0.5, 0.0, 60.0, nullptr } );
 			const bool off =
-			    panel_shows( config, panel, { false, false, false, false } ).find( "auto_restart_margin" ) ==
+			    panel_shows( config, panel, { false, false, false, false, false } ).find( "auto_restart_margin" ) ==
 			    std::string::npos;
 			config.set_toggle( config.find( "feature_auto_restart" ), true );
 
 			// on, it shows right under its switch.
-			const bool under = panel_shows( config, panel, { false, false, false, false } )
+			const bool under = panel_shows( config, panel, { false, false, false, false, false } )
 			                       .find( "feature_auto_restart,auto_restart_margin," ) != std::string::npos;
 
 			return margin != invalid_setting && off && under;
@@ -301,6 +306,9 @@ namespace p2sr::tests {
 			bool            ok = rows.install( config, client.sources( ) );
 			config.add( { "bookmark_slot", "client", "Practice", "Bookmark slot", "", setting_type_t::integer, 1.0, 1.0,
 			              9.0, nullptr } );
+			for( const char* name : { "instant_restart_lead", "takeover_point", "takeover_lead_in" } )
+				config.add( { name, "client", "Practice", name, "", setting_type_t::decimal, 2.0, 0.0, 5.0, nullptr } );
+
 			config.add( { "ehm_slot", "client", "Practice", "EHM entity slot", "", setting_type_t::integer, 0.0, 0.0,
 			              8191.0, nullptr } );
 			config.add( { "trigger_view_every_trigger", "client", "Triggers", "Show every map trigger", "",

@@ -169,12 +169,8 @@ namespace p2sr {
 		sources.m_practice = menus_callback< &MenusPart::switch_to_practice >;
 		sources.m_where    = menus_callback< &MenusPart::read_session_where >;
 
-		// the panel, then its tools' rows and the headings over them.
-		if( !m_session_panel.install( sources ) || !m_client->settings( ).add_tool_rows( ) )
-			return false;
-
-		m_client->run( ).show_takeover_state( );
-		return true;
+		// the panel, then its tools' rows.
+		return m_session_panel.install( sources ) && m_client->settings( ).add_tool_rows( );
 	}
 
 	// which of the panel's sections apply where the player is.
@@ -186,6 +182,7 @@ namespace p2sr {
 		where.m_coop         = cm::coop_map( state.m_map ) || state.m_coop_role != coop_role_t::none;
 		where.m_coop_chamber = map && map->m_mode == cm_mode_t::coop;
 		where.m_hosting      = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+		where.m_takeover     = m_client->run( ).m_takeover.on( );
 
 		copy_text( where.m_map, state.m_map );
 	}

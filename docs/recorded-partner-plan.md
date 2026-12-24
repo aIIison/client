@@ -154,7 +154,7 @@ covers a full run.
      door, an airlock, the exit) and keeps its portals and buttons until the runner has used them.
    - Level changes are the game's own, and the next level's partner is ready at its spawn.
    - In a full run, the hub, cutscenes and the Hub 5 skip play as in a run.
-5. **Retrying:** Restart level, and the player's own savestates and segment loops, as today.
+5. **Retrying:** Restart level, and the player's own savestates, as today.
 6. **Choosing another level:** the pause menu's chamber list, as today; the session gives
    whichever level of the set loads its partner.
 7. **The end:** the run-finished panel shows the levels' times against the set's own, and the

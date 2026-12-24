@@ -52,7 +52,6 @@ namespace p2sr {
 		noclip,
 		timescale,
 		trigger_view,
-		segment_loops,
 		trigger_editor,
 
 		// performance, ported from p2boost
@@ -196,8 +195,6 @@ namespace p2sr {
 	    { "timescale", 1, 1, "slow the game down or speed it up", run_status_t::practice_only,
 	      feature_group_t::practice },
 	    { "trigger_view", 0, 1, "draw triggers and split zones in the world", run_status_t::practice_only,
-	      feature_group_t::practice },
-	    { "segment_loops", 1, 1, "replay one segment of a chamber in a loop", run_status_t::practice_only,
 	      feature_group_t::practice },
 	    { "trigger_editor", 1, 1, "make and edit split triggers in-game", run_status_t::practice_only,
 	      feature_group_t::practice },

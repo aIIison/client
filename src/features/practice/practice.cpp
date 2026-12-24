@@ -9,7 +9,7 @@
 #include <cstring>
 
 // the practice tools' life: starting and stopping, bookmarks, noclip and timescale. their settings and keys
-// are in practice_actions.cpp, savestates in practice_savestates.cpp, segment loops in practice_segments.cpp.
+// are in practice_actions.cpp and savestates in practice_savestates.cpp.
 namespace p2sr::practice {
 	void Practice::say( print_fn_t print, void* context, const char* line ) {
 		if( print )
@@ -49,10 +49,8 @@ namespace p2sr::practice {
 		// an sv_cheats that still waits runs now.
 		release_cheats( );
 		m_sources.m_events->remove_listeners( this );
-		m_listening_frame = false;
 
 		// forget what the player saved.
-		m_loop.stop( );
 		m_bookmarks.clear( );
 		m_host_load_slot = 0;
 		m_asked          = { };
@@ -431,9 +429,7 @@ namespace p2sr::practice {
 			if( m_sources.m_drop_instant )
 				m_sources.m_drop_instant( m_sources.m_context, "Practice mode ended" );
 
-			stop_segment( );
 			restore( );
-
 			return;
 		}
 
@@ -445,13 +441,9 @@ namespace p2sr::practice {
 		// a coop guest's game can't change the host's.
 		if( event.m_mode == run_mode_t::practice && m_sources.m_state->m_coop_role != coop_role_t::guest )
 			m_cheats_failed = !cheats_on( nullptr, nullptr );
-
-		refresh_zones( m_sources.m_state->m_map );
 	}
 
 	void Practice::on_map( const map_loaded_event_t& event ) {
-		stop_segment( );
-
 		// a new level never hears of what this guest asked for before it.
 		m_asked = { };
 
@@ -461,11 +453,5 @@ namespace p2sr::practice {
 			if( std::strcmp( slot.m_map, map ) != 0 )
 				slot.m_map[ 0 ] = '\0';
 		}
-
-		// the zone choices follow the map, in practice mode only: run mode reads nothing.
-		if( m_sources.m_mode( m_sources.m_context ) == run_mode_t::practice )
-			refresh_zones( event.m_map );
-		else
-			m_zones.clear( );
 	}
 }

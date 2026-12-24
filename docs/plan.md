@@ -503,7 +503,7 @@ landed, `util/memory/` and `engine/` build on both OSes.
 | 3.3 | **Instant restart** + auto-restart-when-behind | 2.2, 1.3 |
 | 3.4 | **PB ghost**: record positions per tick, replay as ghost | 2.2, 2.3 |
 | 3.5 | **Run/Practice mode** enforcement + legal badge from the feature table | 1.3, 0.3 |
-| 3.6 | **Practice tools**: savestates, bookmarks, trigger view, segment loops | 3.5 |
+| 3.6 | **Practice tools**: savestates, bookmarks, trigger view | 3.5 |
 | 3.7 | **Fullgame**: autosplitter, load removal, categories | 2.2, 1.3 |
 | 3.8 | **LiveSplit bridge** (server protocol; LiveSplit One on Linux), built as a first-party mod on the public API | 2.2, 2.9 |
 | 3.9 | **Performance fixes on Linux**: Linux signatures for every ported fix, one REA note each | 2.7 |

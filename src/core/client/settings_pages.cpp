@@ -82,12 +82,7 @@ namespace p2sr {
 
 	// each does what its bind does, through the same Practice action, so Run mode refuses both.
 	bool SettingsPart::add_tool_rows( ) {
-		if( !add_switch_rows( ) || !add_slot_rows( ) || !add_savestates_row( ) || !add_editors_row( ) )
-			return false;
-
-		// Restart segment is a button on the heading, as its bind is a key.
-		return m_settings.set_heading_button( settings::loops_section, "Restart segment",
-		                                      settings_callback< &SettingsPart::restart_segment >, m_client );
+		return add_switch_rows( ) && add_slot_rows( ) && add_editors_row( );
 	}
 
 	bool SettingsPart::add_tool_row( settings::row_tool_t tool ) {
@@ -108,24 +103,13 @@ namespace p2sr {
 		timescale.m_state   = tools_callback< &practice::Practice::timescaled >;
 		timescale.m_act     = settings_callback< &SettingsPart::toggle_timescale >;
 
-		// a loop action stops any loop that runs; each row shows its own kind.
-		settings::row_tool_t split_loop{ };
-		split_loop.m_setting = practice::loop_row_setting;
-		split_loop.m_state   = tools_callback< &practice::Practice::looping_splits >;
-		split_loop.m_act     = settings_callback< &SettingsPart::toggle_split_loop >;
-
-		settings::row_tool_t bookmark_loop{ };
-		bookmark_loop.m_setting = practice::bookmark_loop_row_setting;
-		bookmark_loop.m_state   = tools_callback< &practice::Practice::looping_bookmarks >;
-		bookmark_loop.m_act     = settings_callback< &SettingsPart::toggle_bookmark_loop >;
-
 		settings::row_tool_t partner{ };
 		partner.m_setting = recorded_partner::row_setting;
 		partner.m_state   = settings_callback< &SettingsPart::partner_plays >;
 		partner.m_act     = settings_callback< &SettingsPart::toggle_partner >;
 
 		// add them, up to the first the screen refuses.
-		for( const settings::row_tool_t& tool : { noclip, timescale, split_loop, bookmark_loop, partner } ) {
+		for( const settings::row_tool_t& tool : { noclip, timescale, partner } ) {
 			if( !add_tool_row( tool ) )
 				return false;
 		}
@@ -161,37 +145,6 @@ namespace p2sr {
 		return add_tool_row( savestates ) && add_tool_row( bookmarks ) && add_tool_row( serial );
 	}
 
-	// a switch that needs a new game: with savestates that load in a blink, or for runs without them.
-	bool SettingsPart::add_savestates_row( ) {
-		const setting_info_t row = settings::button_row( settings::instant_savestates_row, settings::savestates_section,
-		                                                 "Instant savestates",
-		                                                 "Save and load in a blink. Changing it restarts the game." );
-
-		settings::row_tool_t tool{ };
-		tool.m_setting     = settings::instant_savestates_row;
-		tool.m_labels[ 0 ] = "Restart to change";
-		tool.m_state       = settings_callback< &SettingsPart::instant_savestates >;
-		tool.m_shown       = settings_callback< &SettingsPart::can_restart >;
-		tool.m_act         = settings_callback< &SettingsPart::restart_savestates >;
-
-		// a key on the row never restarts the game.
-		tool.m_button_only = true;
-
-		return find_or_add( m_client->config( ), row ) != invalid_setting && add_tool_row( tool );
-	}
-
-	bool SettingsPart::instant_savestates( ) const {
-		return m_client->loading( ).m_instant_session;
-	}
-
-	bool SettingsPart::can_restart( ) const {
-		return m_client->loading( ).can_restart( );
-	}
-
-	void SettingsPart::restart_savestates( std::int32_t ) {
-		m_client->loading( ).restart_game( !instant_savestates( ) );
-	}
-
 	// the Session settings panel sets its buttons (settings::SessionPanel).
 	bool SettingsPart::add_editors_row( ) {
 		const setting_info_t row = settings::button_row( settings::editors_row, settings::tools_section, "Editors",
@@ -200,25 +153,12 @@ namespace p2sr {
 		return find_or_add( m_client->config( ), row ) != invalid_setting;
 	}
 
-	bool SettingsPart::restart_segment( ) {
-		m_client->tools( ).m_practice_tools.action( "restart_segment" );
-		return true;
-	}
-
 	void SettingsPart::toggle_noclip( std::int32_t ) {
 		m_client->tools( ).m_practice_tools.action( "noclip" );
 	}
 
 	void SettingsPart::toggle_timescale( std::int32_t ) {
 		m_client->tools( ).m_practice_tools.action( "timescale" );
-	}
-
-	void SettingsPart::toggle_split_loop( std::int32_t ) {
-		m_client->tools( ).m_practice_tools.action( "loop_splits" );
-	}
-
-	void SettingsPart::toggle_bookmark_loop( std::int32_t ) {
-		m_client->tools( ).m_practice_tools.action( "loop_bookmarks" );
 	}
 
 	void SettingsPart::savestate_action( std::int32_t action ) {

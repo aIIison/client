@@ -167,8 +167,9 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 
 ### What the player sees
 
-- **Session settings > Takeover** (Practice, in challenge mode): **Take over at** (a list), **Lead-in** (0 to 5 s, 2
-  by default) and a **Start** button on the heading, as Restart segment has.
+- **The Practice screen** (challenge mode): **Take over** beside From the start, with **Take over at** (a list) and
+  **Lead-in** (0 to 5 s, 2 by default). While it is on, both rows are in **Session settings > Savestates and
+  restarts** too, in the place of Wait after a restart.
 - **The list** has the run's points with time and name: "3.42 Blue portal", "5.10 Door opens", "7.85 Ramp".
 - **Controls > Practice > Take over:** starts at the chosen point; pressed while the run is still playing, it takes that
   very moment as the point ("Your point", first in the list); after the handover it is the retry.
@@ -180,9 +181,9 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
 - While a takeover is on, **Restart** retries from the point, and auto-restart waits: the attempt's time is the run's.
   It ends with the button, a map change, leaving Practice, a demo of the chamber, the chamber out of challenge mode, or
   when the player dies while the run plays.
-- While the run plays, the practice tools (savestates, bookmarks, noclip, timescale, segment loops) say to wait.
+- While the run plays, the practice tools (savestates, bookmarks, noclip, timescale) say to wait.
 - With the HUD off there is no cover, so the run plays up to the point at its own speed.
-- A WR without a demo says so in the section's note.
+- A WR without a demo says so on the Practice screen.
 
 ### How it works
 

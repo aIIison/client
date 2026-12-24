@@ -83,7 +83,7 @@ namespace p2sr::settings {
 		// a tool's toggle does what its bind does; a row of buttons only runs its first.
 		const row_tool_t* tool = this->tool( setting );
 		if( tool && !tool->m_beside )
-			return !tool->m_button_only && act( setting, 0 );
+			return act( setting, 0 );
 
 		return put( setting, stored( setting ) == 0.0 ? 1.0 : 0.0 );
 	}

@@ -304,7 +304,7 @@ namespace p2sr::sandbox {
 			options.m_session          = true;
 			options.m_pause            = true;  // the menu shows beside the panel
 			options.m_session_practice = arguments.take_word( "practice" ) || options.m_session_practice;
-			arguments.take_one_of( { "cm", "partner", "story", "host", "fullgame", "viewsnaps" },
+			arguments.take_one_of( { "cm", "partner", "story", "host", "fullgame", "viewsnaps", "takeover" },
 			                       options.m_session_place );
 		}
 

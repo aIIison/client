@@ -14,16 +14,13 @@ param(
 )
 
 # The three starts, which share one user data folder:
-#   1. a default start, which the boot step doesn't ask about: no instant
+#   1. a default start: no instant
 #      savestate hook, tier0's allocator untouched (p2sr_status), a
 #      savestate only says what it needs; then Restart with instant
 #      savestates on sp_a1_intro3 in Practice mode;
-#   2. the start p2sr.exe makes once the first has closed, which doesn't ask
-#      either: back on sp_a1_intro3 in Practice mode with instant savestates,
+#   2. the start p2sr.exe makes once the first has closed: back on sp_a1_intro3 in Practice mode with instant savestates,
 #      the badge not legal, a savestate saves and loads; then the game quits;
-#   3. a new launch, which asks: the test's answer (P2SR_INSTANT_ANSWER,
-#      without) stands in for the dialog, and the game starts without them,
-#      untouched again.
+#   3. a new launch after the game with them: without them, untouched again.
 # Starts 1 and 2 run the script the last one named (p2sr_test_restart).
 # Every restart is one screen: the switching screen, the cover window
 # p2sr.exe shows while the games swap, the boot screen that closes it, and in
@@ -32,7 +29,7 @@ param(
 #                 players coming back.
 #   -BackToRuns:  start 2 restarts for runs instead of quitting, and start 3
 #                 is that restart's: on the map's start in run mode, without
-#                 instant savestates (the launch that asks isn't run then).
+#                 instant savestates (the new launch isn't run then).
 # The settings start 1 changes right before its restart and start 2 right
 # before it quits are in settings.ini afterwards. Start 1 stays in the map
 # until the client has loaded its Settings pages ahead, as in a real session,
@@ -67,7 +64,7 @@ $logs = Join-Path $data 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 Initialize-TestConfig -UserData $data -FpsMax 60
 $scripts = @{}
-foreach ($name in 'default', 'instant', 'runs', 'asked') { $scripts[$name] = Join-Path $data "$name.cfg" }
+foreach ($name in 'default', 'instant', 'runs', 'later') { $scripts[$name] = Join-Path $data "$name.cfg" }
 
 $map = if ($Splitscreen) { 'mp_coop_doors' } else { 'sp_a1_intro3' }
 $start = if ($Splitscreen) { "ss_map $map" } else { "map $map" }
@@ -92,16 +89,11 @@ $instant = @('p2sr_wait_event level_start 240', "p2sr_expect_state map $map", 'p
     'p2sr_save 1', 'p2sr_wait 60', 'p2sr_load 1', 'p2sr_wait 120',
     'p2sr_toggle feature_pb_ghost') + $end
 $runs = @('p2sr_wait_event level_start 240', "p2sr_expect_state map $map", 'p2sr_wait 60', 'p2sr_status', 'p2sr_pass')
-$asked = @('p2sr_wait 30', 'p2sr_status', 'p2sr_pass')
+$later = @('p2sr_wait 30', 'p2sr_status', 'p2sr_pass')
 Set-Content -LiteralPath $scripts.default -Value ($default -join "`n") -Encoding ASCII
 Set-Content -LiteralPath $scripts.instant -Value ($instant -join "`n") -Encoding ASCII
 Set-Content -LiteralPath $scripts.runs -Value ($runs -join "`n") -Encoding ASCII
-Set-Content -LiteralPath $scripts.asked -Value ($asked -join "`n") -Encoding ASCII
-
-# no start of this test may wait on the boot step's question: start 3's
-# answer, which start 1 and the restart's start (never asked) inherit.
-$answer = @{ P2SR_INSTANT_ANSWER = 'without' }
-$markFile = Join-Path $data 'instant_savestates_ran'
+Set-Content -LiteralPath $scripts.later -Value ($later -join "`n") -Encoding ASCII
 
 # every p2sr.exe of this build: the restarts' too. The build is this
 # checkout's own, so none of them is the player's. On Linux p2sr execs the
@@ -128,14 +120,13 @@ $failures = 0
 try {
     $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
         '-p2sr_data', $data, '-p2sr_test', $scripts.default
-    ) -Job $job -Environment $answer
+    ) -Job $job
     Write-Host "started Portal 2 (pid $($started.Root)), hidden on a desktop of its own"
 
     # each restart line, timed as it first shows in either log.
     $split = if ($Splitscreen) { ', split screen' } else { '' }
-    $marks = @('instant savestates: this start without them \(the last game ran without them\)',
-        'restart: p2sr.exe \(process \d+\) starts the game again with',
-        'instant savestates: this start as the restart''s resume file says \(a restart never asks\)',
+    $marks = @('restart: p2sr.exe \(process \d+\) starts the game again with',
+        'restart: back from a restart, with instant savestates',
             "restart: resumed $map in practice mode$split, instant savestates on",
         'restart: the switching screen is in; its frame is saved for the cover',
             'restart: the players are back where they were')
@@ -169,7 +160,7 @@ try {
         }
 
         # the restart's start quits by itself.
-        if ($seen.Count -ge 4 -and -not (Get-BuildProcesses).Count) {
+        if ($seen.Count -ge 3 -and -not (Get-BuildProcesses).Count) {
             Start-Sleep -Seconds 5; if (-not (Get-BuildProcesses).Count) { break }
         }
         Start-Sleep -Milliseconds 250
@@ -189,18 +180,16 @@ try {
     if ($started) { Stop-BackgroundGame $started }
 }
 
-# start 3: a new launch after the game with them, whose question the test answers.
-$markLeft = Test-Path -LiteralPath $markFile
-$askedLog = ''
+# start 3: a new launch after the game with them.
 if (-not $result -and -not $BackToRuns) {
     # start 2 may have written a PASS as it quit, which isn't start 3's.
     Remove-Item -LiteralPath $test -Force -ErrorAction SilentlyContinue
     $started = $null
     try {
         $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
-            '-p2sr_data', $data, '-p2sr_test', $scripts.asked
-        ) -Job "$job-asked" -Environment $answer
-        Write-Host "started Portal 2 again (pid $($started.Root)) for the launch that asks"
+            '-p2sr_data', $data, '-p2sr_test', $scripts.later
+        ) -Job "$job-later"
+        Write-Host "started Portal 2 again (pid $($started.Root)) for the launch after it"
         $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
         while ((Get-Date) -lt $deadline -and -not $result) {
             if (Test-Path -LiteralPath $test) {
@@ -221,7 +210,6 @@ if (-not $result -and -not $BackToRuns) {
         }
         if ($started) { Stop-BackgroundGame $started }
     }
-    $askedLog = Get-Content -LiteralPath (Join-Path $logs 'p2sr.log') -Raw -ErrorAction SilentlyContinue
 }
 
 if ($KeepData -and $lines.Count) {
@@ -251,30 +239,12 @@ Test-Line '- Instant savestates: the game started' 'the second start is not lega
 Test-Line 'savestate 1 saved \(' 'a savestate saves in the second start'
 Test-Line 'savestate 1 loaded in' 'the savestate loads in the second start'
 if (-not $BackToRuns) {
-if ($markLeft) {
-    Write-Host 'ok: the game with them left its mark'
-} else {
-    Write-Host 'FAIL: the game with them left no mark'; $failures++
-}
-
-if ($askedLog -match 'instant savestates: this start without them \(asked: the test''s answer\)') {
-    Write-Host 'ok: the launch after it asks, and the answer starts it without them'
-} else {
-    Write-Host 'FAIL: the launch after the game with them did not ask'; $failures++
-}
-
-$off = @($lines | Where-Object { $_ -match $offLine }).Count
-if ($off -ge 2) {
-    Write-Host 'ok: the third start is without them again'
-} else {
-    Write-Host "FAIL: the third start is without them again ($off default status lines)"; $failures++
-}
-
-if (-not (Test-Path -LiteralPath $markFile)) {
-    Write-Host 'ok: the start without them took the mark away'
-} else {
-    Write-Host 'FAIL: the mark is still there after a start without them'; $failures++
-}
+    $off = @($lines | Where-Object { $_ -match $offLine }).Count
+    if ($off -ge 2) {
+        Write-Host 'ok: the third start is without them again'
+    } else {
+        Write-Host "FAIL: the third start is without them again ($off default status lines)"; $failures++
+    }
 }
 
 foreach ($line in $marks) {
@@ -321,7 +291,7 @@ if ($gap -ge 0 -and $gap -lt 3) {
 }
 
 # how long a restart took.
-$withTime = if ($seen.Count -eq $marks.Count) { ($seen[$marks[3]] - $seen[$marks[1]]).TotalSeconds } else { -1 }
+$withTime = if ($seen.Count -eq $marks.Count) { ($seen[$marks[2]] - $seen[$marks[0]]).TotalSeconds } else { -1 }
 Write-Host ('restart with instant savestates: {0:0.0} s from the click to the map' -f $withTime)
 
 # the restart's stages, from the logs' own times.

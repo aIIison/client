@@ -147,6 +147,9 @@ namespace p2sr::settings {
 		// source takes it away.
 		void set_row_image( const char* setting, const char* source );
 
+		// what the rows show changed: they are read again, at once while Settings shows, else when it next opens.
+		void show_changes( );
+
 		// where the game's own options come from; null for none.
 		void set_game_rows( GameRows* rows );
 
@@ -495,7 +498,6 @@ namespace p2sr::settings {
 
 		// a setting changed: the list again, at once while Settings shows, else when it is next read.
 		void on_config_changed( setting_id_t setting );
-		void show_changes( );
 		void apply_interface_scale( ) const;
 		void refresh( );  // reads the game's values and the settings again when one changed
 

@@ -36,10 +36,8 @@ test's own, never the player's user data folder.
 
 `-InstantSavestates` starts the game with instant savestates, the only savestates there are; a
 test that saves or loads one needs it. Without it the game starts as a player's does by default,
-with none of their hooks (#1019). It leaves the mark a game with them leaves in the run's user data
-folder and answers the boot step's question with them (#1218). Every run answers that question
-through `P2SR_INSTANT_ANSWER` (`-InstantAnswer`, `without` unless given), which the boot step reads
-only with `-p2sr_test`, so a hidden run never waits on the dialog.
+with none of their hooks (#1019). It sets `P2SR_TEST_INSTANT_SAVESTATES`, which the core reads only
+with `-p2sr_test`; a player gets them only through the game's restart.
 
 `-ProfileFiles <folder>` copies a folder of the test's own into the game's test profile
 before the game starts. The profile is the game's first search path, so the game reads those files

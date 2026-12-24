@@ -21,6 +21,8 @@ namespace p2sr::settings {
 		inline constexpr std::uint32_t coop_chamber{ 1u
 		                                             << 2 };  // a coop challenge mode chamber, for the recorded partner
 		inline constexpr std::uint32_t hosting{ 1u << 3 };    // hosting an online coop session
+		inline constexpr std::uint32_t takeover{ 1u << 4 };   // a takeover is on, so a restart goes to its point
+		inline constexpr std::uint32_t own_start{ 1u << 5 };  // none is, so a restart goes to the level's start
 	}
 
 	// where the player is, as the panel sees it.
@@ -29,6 +31,7 @@ namespace p2sr::settings {
 		bool m_coop;
 		bool m_coop_chamber;
 		bool m_hosting;
+		bool m_takeover;
 
 		char m_map[ 64 ]{ };  // the map loaded; empty at the menu
 	};
@@ -41,7 +44,10 @@ namespace p2sr::settings {
 		const bool coop_chamber = !( when & session_when::coop_chamber ) || where.m_coop_chamber;
 		const bool hosting      = !( when & session_when::hosting ) || where.m_hosting;
 
-		return practice && coop && coop_chamber && hosting;
+		const bool takeover  = !( when & session_when::takeover ) || where.m_takeover;
+		const bool own_start = !( when & session_when::own_start ) || !where.m_takeover;
+
+		return practice && coop && coop_chamber && hosting && takeover && own_start;
 	}
 
 	// one section of the panel, and where it shows. section_label names it.
@@ -51,16 +57,13 @@ namespace p2sr::settings {
 		const char*   m_advanced{ };  // all of it is under an Advanced row that says this; null for none
 	};
 
-	// the sections something else puts a button on, or looks for.
-	inline constexpr const char* loops_section{ "Loops" };
+	// a section something else looks for.
 	inline constexpr const char* coop_section{ "Coop" };
 
 	// the panel's sections, in its order: Practice mode's first, then every mode's.
 	inline constexpr session_section_t session_sections[]{
 	    { savestates_section, session_when::practice },
 	    { tools_section, session_when::practice },
-	    { takeover_section, session_when::practice },
-	    { loops_section, session_when::practice },
 	    { recorded_partner_section, session_when::practice | session_when::coop_chamber },
 	    { run_section, session_when::always },
 	    { "Viewsnaps", session_when::always },
@@ -93,8 +96,9 @@ namespace p2sr::settings {
 	    // does, never saved (practice/practice.h, recorded_partner.h).
 	    { "savestate_slot", savestates_section, false },
 	    { "bookmark_slot", savestates_section, false },
-	    { instant_savestates_row, savestates_section, true },
-	    { "instant_restart_lead", savestates_section, true },
+	    { "instant_restart_lead", savestates_section, true, session_when::own_start },
+	    { "takeover_point", savestates_section, true, session_when::takeover },
+	    { "takeover_lead_in", savestates_section, true, session_when::takeover },
 	    { "guest_bookmarks", savestates_section, true, session_when::hosting },
 	    { "guest_savestates", savestates_section, true, session_when::hosting },
 
@@ -105,14 +109,6 @@ namespace p2sr::settings {
 	    { "feature_trigger_view", tools_section, false },
 	    { "trigger_view_every_trigger", tools_section, false },
 	    { editors_row, tools_section, true },
-
-	    { "takeover_point", takeover_section, true },
-	    { "takeover_lead_in", takeover_section, true },
-
-	    { "tool_segment_loop", loops_section, false },
-	    { "split_loop_start", loops_section, true },
-	    { "split_loop_end", loops_section, true },
-	    { "tool_loop_bookmarks", loops_section, false },
 
 	    { "tool_recorded_partner", recorded_partner_section, false },
 	    { "recorded_partner_robot", recorded_partner_section, true },

@@ -76,7 +76,7 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [switch]$Ins
     $data = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-coop-$Name-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
     # the scripts' waits are frames: 60 a second on both sides.
-    Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
+    Initialize-TestConfig -UserData $data -FpsMax 60
     $job = "coop-$Name-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
     [pscustomobject]@{
         Name    = $Name
@@ -84,8 +84,7 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [switch]$Ins
         Log     = Join-Path $data 'logs/test.log'
         Job     = $job
         Args    = @('-p2sr_data', $data, '-p2sr_test', $Script) + $Extra
-        # the boot step's question about instant savestates.
-        Instant = if ($InstantSavestates) { 'with' } else { 'without' }
+        Instant = $InstantSavestates
         Game    = $null
         Result  = $null
         Crashed = $false
@@ -93,7 +92,7 @@ function New-Side([string]$Name, [string]$Script, [string[]]$Extra, [switch]$Ins
 }
 
 function Start-Side($Side) {
-    $variables = @{ DXVK_LOG_PATH = Join-Path $Side.Data 'logs'; P2SR_INSTANT_ANSWER = $Side.Instant }
+    $variables = @{ DXVK_LOG_PATH = Join-Path $Side.Data 'logs'; P2SR_TEST_INSTANT_SAVESTATES = $(if ($Side.Instant) { '1' } else { '' }) }
     $saved = @{}
 
     # these go to the new game through the environment.

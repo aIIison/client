@@ -448,14 +448,6 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::tools_changed( ) const {
-		// a row that comes or goes.
-		for( std::size_t index = 0; index < m_tool_count; ++index ) {
-			const row_tool_t& tool = m_tools[ index ];
-			if( tool.m_shown && tool.m_shown( tool.m_context ) != m_tool_shown[ index ] )
-				return true;
-		}
-
-		// one whose state, buttons or note changed.
 		for( std::size_t index = 0; index < m_count; ++index ) {
 			if( tool_changed( m_rows[ index ] ) )
 				return true;

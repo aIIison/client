@@ -141,8 +141,9 @@ namespace p2sr::settings {
 		// -- Session settings: rows of tools and of a run that are chosen where they are used --
 
 		constexpr layout_row_t savestate_rows[]{
-		    { instant_savestates_row, { }, "Restart with instant savestates" },
 		    { "instant_restart_lead", slider },
+		    { "takeover_point" },
+		    { "takeover_lead_in", slider },
 		};
 
 		constexpr layout_row_t tool_rows[]{
@@ -150,11 +151,6 @@ namespace p2sr::settings {
 		    { "practice_timescale", slider },
 		    { "feature_trigger_view" },
 		    { "trigger_view_every_trigger" },
-		};
-
-		constexpr layout_row_t takeover_rows[]{
-		    { "takeover_point" },
-		    { "takeover_lead_in", slider },
 		};
 
 		constexpr layout_row_t recorded_partner_rows[]{
@@ -365,7 +361,6 @@ namespace p2sr::settings {
 
 		    elsewhere( savestates_section, session_page, "Savestates and restarts", savestate_rows, on_practice ),
 		    elsewhere( tools_section, session_page, "Tools", tool_rows, in_practice_session ),
-		    elsewhere( takeover_section, session_page, "Takeover", takeover_rows, on_practice ),
 		    elsewhere( recorded_partner_section, session_page, "Recorded partner", recorded_partner_rows, on_practice ),
 		    elsewhere( run_section, session_page, "Run", run_rows, on_challenge ),
 		    elsewhere( "Run margin", session_page, "Run", run_margin_rows, in_session ),

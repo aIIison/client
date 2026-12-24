@@ -27,13 +27,8 @@ param(
     # more of the client's switches for this run, e.g. -p2sr_safe
     [string[]]$ExtraArguments = @(),
     # start with instant savestates, which every savestate needs; a default
-    # start has none of their hooks (#1019). The boot step's question after
-    # a game with them (#1218) is answered with them.
+    # start has none of their hooks (#1019).
     [switch]$InstantSavestates,
-    # the answer to that question when it comes up without
-    # -InstantSavestates (a run after a restart with them): a hidden run
-    # never waits on the dialog. 'without' unless given.
-    [ValidateSet('with', 'without')][string]$InstantAnswer = 'without',
     # a folder of the test's own copied into the game's test profile, its
     # first search path, before the game starts (a plugin's addons/*.vdf,
     # tests/game/plugin_block.ps1)
@@ -120,8 +115,8 @@ if ($Fast) {
 
 # the scripts' waits are frames: 60 of them a second, unless the test's own
 # settings name a rate, so that a wait lasts as long on every computer.
-Initialize-TestConfig -UserData $data -FpsMax 60 -InstantSavestates:$InstantSavestates
-$gameEnvironment.P2SR_INSTANT_ANSWER = if ($InstantSavestates) { 'with' } else { $InstantAnswer }
+Initialize-TestConfig -UserData $data -FpsMax 60
+if ($InstantSavestates) { $gameEnvironment.P2SR_TEST_INSTANT_SAVESTATES = '1' }
 
 # DXVK's own log (its version, the device it picked) goes with the client's,
 # never into the game folder.

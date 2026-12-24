@@ -36,26 +36,6 @@ namespace p2sr {
 			run_action( "timescale", command );
 		}
 
-		void P2SR_CDECL retry_command( const sdk::CCommand& command ) {
-			run_action( "restart_segment", command );
-		}
-
-		void P2SR_CDECL loop_command( const sdk::CCommand& command ) {
-			if( argument_is( command, 1, "bookmarks" ) )
-				run_action( "loop_bookmarks", command );
-			else if( argument_is( command, 1, "splits" ) )
-				run_action( "loop_splits", command );
-			else
-				console_print( "[p2sr] usage: p2sr_loop bookmarks|splits\n" );
-		}
-
-		void P2SR_CDECL segment_command( const sdk::CCommand& command ) {
-			const auto arguments = arguments_of< 4 >( command );
-
-			g_client.tools( ).m_practice_tools.segment( command.ArgC( ), arguments.data( ), &console_print_line,
-			                                            nullptr );
-		}
-
 		// -- their old names, for the binds and cfgs that still have them --
 
 		void P2SR_CDECL bookmark_command( const sdk::CCommand& command ) {
@@ -143,14 +123,6 @@ namespace p2sr {
 		engine.add_command( "p2sr_timescale",
 		                    "Practice: the practice timescale on or off, or a speed: p2sr_timescale [0.1 to 10].",
 		                    &timescale_command );
-
-		engine.add_command( "p2sr_retry", "Practice: back to the start of the segment that loops.", &retry_command );
-
-		engine.add_word_command( "p2sr_loop", "Practice: loop between bookmarks 1 and 2 or two splits, or stop",
-		                         "bookmarks|splits", &loop_command );
-
-		engine.add_word_command( "p2sr_segment", "Practice: loop a segment of your choice",
-		                         "bookmarks <a> <b>|splits <name> <name>|again|stop", &segment_command );
 
 		// viewsnaps. status, arm and divide are for tests.
 		engine.add_word_command( "p2sr_snap", "Viewsnaps: arm a snap, reset the mouse, record or edit",

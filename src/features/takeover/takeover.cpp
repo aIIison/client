@@ -635,8 +635,11 @@ namespace p2sr::takeover {
 		const std::int32_t before = std::exchange( m_tick, m_replay.player_tick( state.m_tick ) );
 		come_into_view( m_tick - before );
 
-		// the game runs two ticks a frame, so the point may lie between this one and the next.
-		if( m_target >= 0 && m_tick + 1 >= m_target )
+		// the game runs two ticks a frame, so the point may lie between this one and the next. without a lead-in the
+		// savestate for the retries may still be on its way: it goes first.
+		const bool at_point = m_target >= 0 && m_tick + 1 >= m_target;
+
+		if( at_point && m_savestate != savestate_t::asked )
 			hand_over( player );
 		else
 			show( );

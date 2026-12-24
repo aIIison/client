@@ -247,23 +247,7 @@ namespace p2sr {
 		// the splits, the ghost and the route line are the WR's while it is on.
 		m_timer.compare_with_record( m_takeover.started( ) );
 
-		// the section's button is Stop while it is on, and Run mode has none. setting it lays the rows out again, with
-		// the run's points.
-		settings::SettingsScreen::open_fn_t press{ };
-
-		if( m_client->mode( ) == run_mode_t::practice )
-			press = run_callback< &RunPart::switch_takeover >;
-
-		m_client->settings( ).m_settings.set_heading_button( settings::takeover_section,
-		                                                     m_takeover.on( ) ? "Stop" : "Start", press, m_client );
-	}
-
-	bool RunPart::switch_takeover( ) {
-		if( m_takeover.on( ) )
-			m_takeover.stop( );
-		else
-			m_takeover.start( );
-
-		return true;
+		// and its row lists the run's points.
+		m_client->settings( ).m_settings.show_changes( );
 	}
 }

@@ -42,17 +42,12 @@ namespace p2sr::tests {
 		    "bookmark_slot",
 		    "guest_bookmarks",
 		    "guest_savestates",
-		    "tool_instant_savestates",
 		    "instant_restart_lead",
 		    "tool_noclip",
 		    "tool_timescale",
 		    "practice_timescale",
 		    "trigger_view_every_trigger",
 		    "tool_editors",
-		    "tool_segment_loop",
-		    "split_loop_start",
-		    "split_loop_end",
-		    "tool_loop_bookmarks",
 		    "tool_recorded_partner",
 		    "recorded_partner_robot",
 		    "takeover_point",
@@ -258,20 +253,23 @@ namespace p2sr::tests {
 			return placed == expected;
 		}
 
-		// a coop chamber in Practice mode while hosting: the panel shows each of its rows once, in its own order.
+		// a coop chamber in Practice mode while hosting and in a takeover: the panel shows each of its rows once, in
+		// its own order.
 		bool test_panel_rows( ) {
 			all_rows_t all;
 			if( !all.install( ) )
 				return false;
 
+			const session_where_t where{ true, true, true, true, true };
+
 			names_t expected;
 			for( const session_row_t& row : session_rows ) {
-				if( std::strcmp( row.m_name, route_rows_name ) != 0 )
+				if( std::strcmp( row.m_name, route_rows_name ) != 0 && session_shows( row.m_when, where ) )
 					expected.emplace_back( row.m_name );
 			}
 
 			SettingsModel panel( all.m_config, true );
-			panel.set_where( { true, true, true, true } );
+			panel.set_where( where );
 			names_t shown;
 			if( panel.show_page( session_page_id ) )
 				add_rows( all.m_config, panel, shown );

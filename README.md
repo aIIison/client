@@ -62,7 +62,7 @@ The client isn't a launcher or a plugin. It starts the game itself (`p2sr.exe` o
 - A drag-and-drop HUD editor for the timer, splits, input display, speed and more.
 
 ### Run mode and Practice mode
-- Practice tools (savestates, trigger zones, segment loops, noclip, timescale) live in Practice
+- Practice tools (savestates, trigger zones, noclip, timescale) live in Practice
   mode.
 - Run mode locks them out and shows whether the run is legal. A run that used them is never saved
   or submitted.

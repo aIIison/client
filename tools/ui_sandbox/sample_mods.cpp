@@ -90,8 +90,8 @@ namespace p2sr::sandbox {
 		m_mods.push_back( sample( "jump_counter", "Jump counter", "1.2.0", "someone",
 		                          "Counts your jumps in each attempt and in total.", true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_active = true;
-		m_mods.push_back( sample( "segment_practice", "Segment practice", "0.4.1", "a runner",
-		                          "Loops a segment of a chamber.", true ) );
+		m_mods.push_back( sample( "speed_practice", "Speed practice", "0.4.1", "a runner",
+		                          "Counts how often you keep your speed.", true ) );
 		m_mods.back( ).m_loaded = m_mods.back( ).m_practice_only = true;
 		m_mods.push_back( sample( "old_theme", "Old theme", "2.0.0", "someone else", "", false ) );
 		m_mods.back( ).m_off              = "switched off in Settings";
