@@ -374,10 +374,9 @@ namespace p2sr::hud {
 			return 0;
 
 		// what the frames and latencies come to.
-		const frame_stats_t   stats   = frame_stats( m_frames );
-		const latency_stats_t delay   = latency_stats( m_delays, m_clock );
-		const latency_stats_t render  = latency_stats( m_renders, m_clock );
-		const auto            rate_of = []( float fps ) { return std::min< float >( fps, max_shown_fps ); };
+		const frame_stats_t   stats  = frame_stats( m_frames );
+		const latency_stats_t delay  = latency_stats( m_delays, m_clock );
+		const latency_stats_t render = latency_stats( m_renders, m_clock );
 
 		struct number_t {
 			bool        m_shown;
@@ -388,11 +387,11 @@ namespace p2sr::hud {
 
 		// in perf_value_t's order.
 		const number_t numbers[ perf_number_count ]{
-		    { view.m_fps, rate_of( stats.m_fps ), stats.m_known, 0 },
+		    { view.m_fps, stats.m_fps, stats.m_known, 0 },
 		    { view.m_frame_time, stats.m_frame_ms, stats.m_known, 2 },
-		    { view.m_low, rate_of( stats.m_low_fps ), stats.m_known, 0 },
-		    { view.m_min_max, rate_of( stats.m_min_fps ), stats.m_known, 0 },
-		    { view.m_min_max, rate_of( stats.m_max_fps ), stats.m_known, 0 },
+		    { view.m_low, stats.m_low_fps, stats.m_known, 0 },
+		    { view.m_min_max, stats.m_min_fps, stats.m_known, 0 },
+		    { view.m_min_max, stats.m_max_fps, stats.m_known, 0 },
 		    { view.m_delay != 0, delay.m_average_ms, delay.m_known, 1 },
 		    { view.m_delay == 2, delay.m_high_ms, delay.m_known, 1 },
 		    { view.m_render, render.m_average_ms, render.m_known, 1 },

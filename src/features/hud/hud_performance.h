@@ -27,10 +27,6 @@ namespace p2sr::hud {
 	// time's readings come in batches of 16 frames.
 	inline constexpr double latency_stale_seconds{ 2.0 };
 
-	// the highest rate the numbers show, the most fps_max allows: a faster
-	// one reads as this, so a rate is three digits at most.
-	inline constexpr float max_shown_fps{ 999.0f };
-
 	// a graph's column covers this much time: the slowest frame in it for
 	// the frame time graph, the frames' average rate for the FPS graph. a
 	// graph is 2 to 10 seconds long.
