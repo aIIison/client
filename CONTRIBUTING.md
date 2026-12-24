@@ -4,12 +4,11 @@ Thanks for helping build P2SR Client. Most of the work is done by people running
 coding agents in parallel. The process below keeps that fast and conflict-free.
 
 ## Quick start
-1. Ask for access. The repository is private.
-2. Find your way in the code with [docs/map.md](docs/map.md).
-3. Read [docs/plan.md](docs/plan.md), [docs/style.md](docs/style.md) and [AGENTS.md](AGENTS.md).
-4. Pick an `agent-ready` issue from the lowest open wave and claim it.
-5. Point your agent at the issue. `AGENTS.md` tells it everything else.
-6. Open a small PR that closes exactly one issue.
+1. Find your way in the code with [docs/map.md](docs/map.md).
+2. Read [docs/plan.md](docs/plan.md), [docs/style.md](docs/style.md) and [AGENTS.md](AGENTS.md).
+3. Pick an `agent-ready` issue from the lowest open wave and claim it.
+4. Point your agent at the issue. `AGENTS.md` tells it everything else.
+5. Open a small PR that closes exactly one issue.
 
 ## Requirements
 - **Windows:** Visual Studio 2022 (Desktop C++ workload, with its default C++ CMake tools, which

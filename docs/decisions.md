@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · The README names only what is new for runners
+**Decision:** the README keeps its outline, with new text. It lists what the client adds for a runner, worded to make
+people curious, those on SourceAutoRecord too. What the stock game or SourceAutoRecord already does stays out, and it
+doesn't compare the two. Performance is "over 2x", without frame rates. Its pictures come from `ui_sandbox`, never from
+the showcase's footage. The wiki gets much shorter too: a page doesn't explain what its screen already says.
+**Means:** README and `docs/images/main-menu.png` are new. It goes live with the next release, as beta 11 lacks some of
+what it names. The wiki is issue 1826.
+
 ### 2026-12-24 · maintainer · Plain second values, and no checks of a virtual function's first bytes
 **Decision:** in a declaration of the game's, the second value is always Linux's, without a word around it. A value that
 holds on both systems is written once. And the client no longer compares the code a virtual function starts with before
