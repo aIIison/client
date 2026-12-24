@@ -253,7 +253,7 @@
 
 				<!-- an instant restart's wait. a takeover's restarts go to its lead-in instead, and coop's to the run's start -->
 				<div class="setting swap" data-class-hidden="coop || take_over">
-					<div class="setting-text"><span class="setting-label">Wait after a restart</span><span class="setting-description">Seconds until the door opens and you can go</span></div>
+					<div class="setting-text"><span class="setting-label">Wait after a restart</span><span class="setting-description">Seconds until the door opens</span></div>
 					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
 				</div>
 			</div>
