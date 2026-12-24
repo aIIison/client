@@ -4,7 +4,7 @@
 
 namespace p2sr {
 	// a chamber list's .table as <fit-table rows="{{ n }}">: its rows take the tallest density they all fit at in the
-	// list's height, and a list too long even for .dense scrolls. it is worked out again only when the row count or that
+	// list's height, and a list too long even for .dense scrolls. worked out again only when the row count or that
 	// height changes. it is a page-turn too (page_turn.h), with data-attr-page="chapter".
 	void register_fit_table_element( );
 
