@@ -46,15 +46,15 @@ namespace p2sr {
 			return offered.count( );
 		}
 
-		int P2SR_CDECL complete_toggles( const char* line, CompletionLines::lines_t lines ) {
+		int complete_toggles( const char* line, CompletionLines::lines_t lines ) {
 			return offer_settings( line, lines, setting_type_t::toggle, setting_type_t::toggle );
 		}
 
-		int P2SR_CDECL complete_numbers( const char* line, CompletionLines::lines_t lines ) {
+		int complete_numbers( const char* line, CompletionLines::lines_t lines ) {
 			return offer_settings( line, lines, setting_type_t::integer, setting_type_t::decimal );
 		}
 
-		int P2SR_CDECL complete_features( const char* line, CompletionLines::lines_t lines ) {
+		int complete_features( const char* line, CompletionLines::lines_t lines ) {
 			CompletionLines offered{ line, lines };
 
 			for( const feature_info_t& feature : feature_table )
@@ -65,13 +65,13 @@ namespace p2sr {
 
 		// -- features and options --
 
-		void P2SR_CDECL feature_command( const sdk::CCommand& command ) {
+		void feature_command( const sdk::CCommand& command ) {
 			g_client.feature_command( command.ArgC( ), command.Arg( 1 ), command.Arg( 2 ), &console_print_line,
 			                          nullptr );
 		}
 
 		// p2sr_options: the game options pages' reads and edits (tests/game/options.cfg).
-		void P2SR_CDECL options_command( const sdk::CCommand& command ) {
+		void options_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 5 >( command );
 
 			g_client.settings( ).m_game_options.command( command.ArgC( ), arguments.data( ), &console_print_line,
@@ -79,7 +79,7 @@ namespace p2sr {
 		}
 
 		// Settings > Audio's menu sound rows run these, as the game's rows run their cvars.
-		void P2SR_CDECL menu_sounds_command( const sdk::CCommand& command ) {
+		void menu_sounds_command( const sdk::CCommand& command ) {
 			settings::MenuSounds& sounds    = g_client.settings( ).m_menu_sounds;
 			const char*           name      = command.Arg( 0 );
 			const bool            has_value = command.ArgC( ) >= 2;
@@ -99,7 +99,7 @@ namespace p2sr {
 		// -- what a row's binds run --
 
 		// p2sr_toggle <setting>.
-		void P2SR_CDECL setting_toggle_command( const sdk::CCommand& command ) {
+		void setting_toggle_command( const sdk::CCommand& command ) {
 			const char* setting = command.Arg( 1 );
 
 			if( const char* lock = lock_of( setting ) ) {
@@ -128,7 +128,7 @@ namespace p2sr {
 		// <command> <setting> <a> <b>: a number's two values, of a Settings row or a game option. the key
 		// toggles between them, or holds one while it is down: the engine runs the '-' command with the
 		// same words when it goes up.
-		void P2SR_CDECL press_value_command( const sdk::CCommand& command ) {
+		void press_value_command( const sdk::CCommand& command ) {
 			const char* name    = command.Arg( 0 );
 			const char* setting = command.Arg( 1 );
 			const bool  pressed = name[ 0 ] != '-';
@@ -157,7 +157,7 @@ namespace p2sr {
 
 		// +p2sr_hold or +p2sr_setting_off <setting> holds a row while its key is down; the engine runs the '-'
 		// command with the same setting when the key goes up.
-		void P2SR_CDECL hold_setting_command( const sdk::CCommand& command ) {
+		void hold_setting_command( const sdk::CCommand& command ) {
 			settings::FeatureSettings& rows = g_client.settings( ).m_feature_settings;
 
 			const char*        name    = command.Arg( 0 );
@@ -201,7 +201,7 @@ namespace p2sr {
 
 		// +p2sr_action <id>: a custom action's key. the engine adds the key's code, and runs the '-' command with
 		// the same id when the key goes up.
-		void P2SR_CDECL custom_action_command( const sdk::CCommand& command ) {
+		void custom_action_command( const sdk::CCommand& command ) {
 			const char*       name    = command.Arg( 0 );
 			const bool        pressed = name[ 0 ] == '+';
 			const std::string bind    = std::string{ custom_actions::press_command } + " " + command.Arg( 1 );
@@ -292,7 +292,7 @@ namespace p2sr {
 
 		// p2sr_by_place <setting> [clear | add <place> <value>]: a row's values by place, as its place
 		// editor sets them (tests/game/by_place.ps1, setting_conditions.cfg).
-		void P2SR_CDECL by_place_command( const sdk::CCommand& command ) {
+		void by_place_command( const sdk::CCommand& command ) {
 			settings::FeatureSettings& rows    = g_client.settings( ).m_feature_settings;
 			const char*                name    = command.Arg( 1 );
 			const setting_id_t         setting = g_client.config( ).find( name );
@@ -315,7 +315,7 @@ namespace p2sr {
 
 		// p2sr_test_crosshair_lock 0: the Crosshair section stays free in maps, for the tests that change
 		// it there.
-		void P2SR_CDECL test_crosshair_lock_command( const sdk::CCommand& command ) {
+		void test_crosshair_lock_command( const sdk::CCommand& command ) {
 			SettingsPart& settings    = g_client.settings( );
 			settings.m_crosshair_lock = std::strcmp( command.Arg( 1 ), "0" ) != 0;
 
@@ -340,7 +340,7 @@ namespace p2sr {
 
 		// p2sr_test_remap <hold|toggle|press> <key> <+action>: makes a custom action with one "Key
 		// does..." step, and prints its number for +p2sr_action (tests/game/key_remap.cfg).
-		void P2SR_CDECL test_remap_command( const sdk::CCommand& command ) {
+		void test_remap_command( const sdk::CCommand& command ) {
 			custom_actions::CustomActions& actions = g_client.settings( ).m_custom_actions;
 
 			// the action.

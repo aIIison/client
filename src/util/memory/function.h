@@ -26,18 +26,18 @@ namespace p2sr {
 
 	template < typename return_t, typename... args_t >
 	struct calling_convention_t< Free< return_t( args_t... ) > > {
-		using pointer_t = return_t( P2SR_CDECL* )( args_t... );
+		using pointer_t = return_t ( * )( args_t... );
 	};
 
 	// with a format and what goes into it, a member function is called like a free one too.
 	template < typename return_t, typename object_t, typename... args_t >
 	struct calling_convention_t< return_t( object_t*, args_t..., ... ) > {
-		using pointer_t = return_t( P2SR_CDECL* )( object_t*, args_t..., ... );
+		using pointer_t = return_t ( * )( object_t*, args_t..., ... );
 	};
 
 	template < typename return_t, typename... args_t >
 	struct calling_convention_t< Free< return_t( args_t..., ... ) > > {
-		using pointer_t = return_t( P2SR_CDECL* )( args_t..., ... );
+		using pointer_t = return_t ( * )( args_t..., ... );
 	};
 
 	template < typename return_t, typename... args_t >

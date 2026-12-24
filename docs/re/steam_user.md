@@ -85,8 +85,7 @@ are the first 12 hex digits of REA's `ev_...` ids.
   directly would need a different call on each compiler. The flat wrapper is compiled into
   `steam_api` for its own OS, so it does that call itself, and what the client calls,
   `uint64 ( cdecl* )( ISteamUser* )`, is the same on both: a 64-bit integer comes back in
-  `edx:eax` under MSVC and under the i386 System V ABI alike. The client declares it with
-  `P2SR_CDECL` from `os/abi.h` (empty on Linux, where cdecl is the default).
+  `edx:eax` under MSVC and under the i386 System V ABI alike. Cdecl is the client's default on both.
 - **Used by:** `SteamUser::steam_id` (`src/engine/steam_user.cpp`); #495.
 - **Signature (Windows):** n/a (export `SteamAPI_ISteamUser_GetSteamID`).
 - **Signature (Linux):** n/a (the same export name, once in `libsteam_api.so`, at `0x1c8f0`). The

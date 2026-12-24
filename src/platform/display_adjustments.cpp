@@ -239,7 +239,7 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void P2SR_CDECL DisplayAdjustments::IntensityCommand( const sdk::CCommand& command ) {
+	void DisplayAdjustments::IntensityCommand( const sdk::CCommand& command ) {
 		DisplayAdjustments* instance = m_instance;
 		if( !instance )
 			return;

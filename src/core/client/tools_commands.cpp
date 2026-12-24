@@ -16,43 +16,43 @@ namespace p2sr {
 			g_client.tools( ).m_practice_tools.action( action, command.Arg( 1 ) );
 		}
 
-		void P2SR_CDECL save_command( const sdk::CCommand& command ) {
+		void save_command( const sdk::CCommand& command ) {
 			run_action( "save_savestate", command );
 		}
 
-		void P2SR_CDECL load_command( const sdk::CCommand& command ) {
+		void load_command( const sdk::CCommand& command ) {
 			run_action( "load_savestate", command );
 		}
 
-		void P2SR_CDECL mark_command( const sdk::CCommand& command ) {
+		void mark_command( const sdk::CCommand& command ) {
 			run_action( "save_bookmark", command );
 		}
 
-		void P2SR_CDECL goto_command( const sdk::CCommand& command ) {
+		void goto_command( const sdk::CCommand& command ) {
 			run_action( "load_bookmark", command );
 		}
 
-		void P2SR_CDECL timescale_command( const sdk::CCommand& command ) {
+		void timescale_command( const sdk::CCommand& command ) {
 			run_action( "timescale", command );
 		}
 
 		// -- their old names, for the binds and cfgs that still have them --
 
-		void P2SR_CDECL bookmark_command( const sdk::CCommand& command ) {
+		void bookmark_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 3 >( command );
 
 			g_client.tools( ).m_practice_tools.bookmark( command.ArgC( ), arguments.data( ), &console_print_line,
 			                                             nullptr );
 		}
 
-		void P2SR_CDECL savestate_command( const sdk::CCommand& command ) {
+		void savestate_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 3 >( command );
 
 			g_client.tools( ).m_practice_tools.savestate( command.ArgC( ), arguments.data( ), &console_print_line,
 			                                              nullptr );
 		}
 
-		void P2SR_CDECL noclip_command( const sdk::CCommand& command ) {
+		void noclip_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 2 >( command );
 
 			g_client.tools( ).m_practice_tools.noclip( command.ArgC( ), arguments.data( ), &console_print_line,
@@ -60,7 +60,7 @@ namespace p2sr {
 		}
 
 		// one of the actions by its own name. Set slot serial still has no other command.
-		void P2SR_CDECL practice_command( const sdk::CCommand& command ) {
+		void practice_command( const sdk::CCommand& command ) {
 			const char* action = command.Arg( 1 );
 
 			if( !g_client.tools( ).m_practice_tools.action( action ) )
@@ -71,7 +71,7 @@ namespace p2sr {
 
 		// the viewsnap binds (next, prev, reset, record, edit), and for the
 		// game test status, arm <step> and divide <raw x> <raw y> [...].
-		void P2SR_CDECL snap_command( const sdk::CCommand& command ) {
+		void snap_command( const sdk::CCommand& command ) {
 			ToolsPart& tools = g_client.tools( );
 
 			// the route editor.
@@ -94,7 +94,7 @@ namespace p2sr {
 		}
 
 		// the trigger editor from the console, and for the game test (tests/game/trigger_editor.cfg).
-		void P2SR_CDECL trigger_command( const sdk::CCommand& command ) {
+		void trigger_command( const sdk::CCommand& command ) {
 			const auto arguments = arguments_of< 3 >( command );
 
 			g_client.tools( ).m_trigger_tools.command( command.ArgC( ), arguments.data( ), &console_print_line,

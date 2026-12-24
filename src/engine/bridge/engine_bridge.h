@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "aliases.h"
 #include "assets/asset_mounts.h"
 #include "bridge_logic.h"
@@ -647,27 +646,27 @@ namespace p2sr {
 		static inline Hook< void( sdk::CDemoRecorder* ) >                                     m_StopRecording;
 		static inline Hook< void( sdk::CDemoRecorder*, int state ) >                          m_SetSignonState;
 
-		static void P2SR_CDECL StatusCommand( const sdk::CCommand& command );
+		static void StatusCommand( const sdk::CCommand& command );
 
 		// the completion of every command add_word_command added.
-		static int P2SR_CDECL CompleteWords( const char* line, CompletionLines::lines_t lines );
+		static int CompleteWords( const char* line, CompletionLines::lines_t lines );
 
-		static void P2SR_CDECL TraceCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL ChallengeModeCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL CoopHelloCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL CoopSyncCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL CoopAskCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
+		static void TraceCommand( const sdk::CCommand& command );
+		static void ChallengeModeCommand( const sdk::CCommand& command );
+		static void CoopHelloCommand( const sdk::CCommand& command );
+		static void CoopSyncCommand( const sdk::CCommand& command );
+		static void CoopAskCommand( const sdk::CCommand& command );
+		static void VariableChanged( void* variable, const char* old_text, float old_value );
 
 		// scene_depth.h's projection: this frame's shapes for its first 3D view, or for each player's view in split
 		// screen.
 		static screen_frame_t* SceneFrame( void* context, const screen_view_t& area );
 
 		// coop level timing: the game's transition commands, wrapped, and every ConVar change (coop_bridge.cpp).
-		static void P2SR_CDECL TransitionVideoCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL TransitionFadeoutCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL IntroVideoCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL ConVarChanged( void* variable, const char* old_text, float old_value );
+		static void TransitionVideoCommand( const sdk::CCommand& command );
+		static void TransitionFadeoutCommand( const sdk::CCommand& command );
+		static void IntroVideoCommand( const sdk::CCommand& command );
+		static void ConVarChanged( void* variable, const char* old_text, float old_value );
 
 		// the core loads before the engine: a thread waits for the client module and hooks its FrameStageNotify, whose
 		// first call installs the rest (engine_bridge.cpp).

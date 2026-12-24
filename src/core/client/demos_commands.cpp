@@ -22,7 +22,7 @@ namespace p2sr {
 
 		// p2sr_demo_verify [file]: players see the summary on the Demos screen. a path that
 		// isn't absolute is in the demos folder; without one, it is the newest demo.
-		void P2SR_CDECL demo_verify_command( const sdk::CCommand& command ) {
+		void demo_verify_command( const sdk::CCommand& command ) {
 			const char* file = command.Arg( 1 );
 			demo_t      newest{ };
 
@@ -53,7 +53,7 @@ namespace p2sr {
 
 		// p2sr_demo_settings: the settings outside the console that a demo starting now
 		// records, with each picture's BLAKE3; the Settings page shows them to players.
-		void P2SR_CDECL demo_settings_command( const sdk::CCommand& ) {
+		void demo_settings_command( const sdk::CCommand& ) {
 			g_client.demos( ).m_demo_stamps.print_settings(
 			    []( void*, const char* line ) { console_print( "[p2sr] demo setting: %s\n", line ); }, nullptr );
 		}
@@ -61,7 +61,7 @@ namespace p2sr {
 		// -- playing one demo --
 
 		// p2sr_demos_play <file>: the Demos screen's Play, for one demo of the index.
-		void P2SR_CDECL demos_play_command( const sdk::CCommand& command ) {
+		void demos_play_command( const sdk::CCommand& command ) {
 			const char* file   = command.Arg( 1 );
 			const bool  played = g_client.demos( ).m_demos_screen.play_file( file );
 
@@ -70,7 +70,7 @@ namespace p2sr {
 		}
 
 		// p2sr_cm_watch_latest: the newest demo, watched as from the challenge mode browser.
-		void P2SR_CDECL cm_watch_latest_command( const sdk::CCommand& ) {
+		void cm_watch_latest_command( const sdk::CCommand& ) {
 			DemosPart& demos = g_client.demos( );
 			demo_t     newest{ };
 
@@ -87,7 +87,7 @@ namespace p2sr {
 
 		// p2sr_demo_watch <file>: any demo file, with its run on the timer, as the
 		// Demos screen plays one (tests/game/demo_entity_splits.cfg).
-		void P2SR_CDECL demo_watch_command( const sdk::CCommand& command ) {
+		void demo_watch_command( const sdk::CCommand& command ) {
 			const char*       file = command.Arg( 1 );
 			const std::string path = path_in( g_client.user_data( ), file );
 
@@ -126,7 +126,7 @@ namespace p2sr {
 		}
 
 		// p2sr_playback state, or <control> [value] (tests/game/demo_menu.cfg, cm_finish_watch.cfg).
-		void P2SR_CDECL playback_command( const sdk::CCommand& command ) {
+		void playback_command( const sdk::CCommand& command ) {
 			boards::PlaybackControls& playback = g_client.demos( ).m_playback;
 
 			// only asked how they are?
@@ -184,7 +184,7 @@ namespace p2sr {
 		}
 
 		// p2sr_demo_watch_list: the demos as one watch (tests/game/watch_demo_list.cfg).
-		void P2SR_CDECL demo_watch_list_command( const sdk::CCommand& command ) {
+		void demo_watch_list_command( const sdk::CCommand& command ) {
 			const std::vector< std::string > paths  = watch_list_paths( command );
 			const bool                       played = g_client.demos( ).m_cm_watch.play_list( paths, "Demo list" );
 
@@ -195,7 +195,7 @@ namespace p2sr {
 
 		// p2sr_fullgame_watch_list: the demos as the Full game board plays a run's, on
 		// the fullgame timer (tests/game/fullgame_watch.cfg).
-		void P2SR_CDECL fullgame_watch_list_command( const sdk::CCommand& command ) {
+		void fullgame_watch_list_command( const sdk::CCommand& command ) {
 			const std::vector< std::string > paths = watch_list_paths( command );
 
 			// where the run starts and ends. this reads the demos on the game thread, which a test may.
@@ -223,7 +223,7 @@ namespace p2sr {
 		}
 
 		// p2sr_demo_watch_state: where a list is, the browser's and the Full game board's.
-		void P2SR_CDECL demo_watch_state_command( const sdk::CCommand& ) {
+		void demo_watch_state_command( const sdk::CCommand& ) {
 			print_watch( "demo", g_client.demos( ).m_cm_watch );
 			print_watch( "fullgame", g_client.menus( ).m_fullgame_menu.watch( ) );
 		}

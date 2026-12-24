@@ -72,9 +72,9 @@ namespace p2sr {
 		}
 
 	private:
-		static HideCmPopup*    m_instance;
-		static void P2SR_CDECL leaderboard_open( const sdk::CCommand& command );
-		static void P2SR_CDECL show_leaderboard( const sdk::CCommand& command );
+		static HideCmPopup* m_instance;
+		static void         leaderboard_open( const sdk::CCommand& command );
+		static void         show_leaderboard( const sdk::CCommand& command );
 
 		static void                           MsgFunc_ChallengeModeCheatSession( sdk::bf_read* message );
 		static inline Hook< cheat_session_t > m_MsgFunc_ChallengeModeCheatSession;

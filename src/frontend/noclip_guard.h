@@ -36,8 +36,8 @@ namespace p2sr {
 		bool hook( sdk::ICvar* cvar );
 
 	private:
-		static NoclipGuard*    m_instance;
-		static void P2SR_CDECL noclip( const sdk::CCommand& command );
+		static NoclipGuard* m_instance;
+		static void         noclip( const sdk::CCommand& command );
 
 		void on_frame( const frame_event_t& event );
 

@@ -15,7 +15,7 @@ namespace p2sr {
 	// it over (os/abi.h).
 	P2SR_REGISTER_THUNK( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
 
-	extern "C" void P2SR_CDECL p2sr_pause_delayed_activation_dispatch( os::registers_t* registers ) {
+	extern "C" void p2sr_pause_delayed_activation_dispatch( os::registers_t* registers ) {
 		const auto panel = static_cast< std::uintptr_t >( registers->m_eax );
 		PauseTakeover::OnGameUIActivated( reinterpret_cast< sdk::CBaseModPanel* >( panel ) );
 	}

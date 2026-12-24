@@ -39,7 +39,7 @@ namespace p2sr::tests {
 		std::uintptr_t g_thunk_return{ };
 	}
 
-	extern "C" void P2SR_CDECL os_test_register_dispatch( os::registers_t* registers ) {
+	extern "C" void os_test_register_dispatch( os::registers_t* registers ) {
 		g_thunk_esp    = registers->m_esp;
 		g_thunk_return = *reinterpret_cast< const std::uintptr_t* >( registers->m_esp );
 
@@ -259,7 +259,7 @@ namespace p2sr::tests {
 		// the per-compiler register thunk saves every register, passes them to
 		// its dispatch function, and returns with the registers it changed.
 		bool test_register_thunk( ) {
-			using thunk_fn_t = int( P2SR_CDECL* )( );
+			using thunk_fn_t = int ( * )( );
 
 			g_thunk_esp     = 0;
 			g_thunk_return  = 0;

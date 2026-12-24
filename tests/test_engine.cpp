@@ -140,10 +140,10 @@ namespace p2sr::tests {
 
 		// detour a hand-written cdecl add( a, b ) and check that the
 		// replacement runs, the trampoline still adds, and remove restores it.
-		using add_fn_t = int( P2SR_CDECL* )( int, int );
+		using add_fn_t = int ( * )( int, int );
 		add_fn_t g_add_original{ };
 
-		int P2SR_CDECL detoured_add( int a, int b ) {
+		int detoured_add( int a, int b ) {
 			return g_add_original( a, b ) + 100;
 		}
 
@@ -221,12 +221,12 @@ namespace p2sr::tests {
 			void*         user{ };
 			std::uint64_t raw_id{ };
 
-			void* P2SR_CDECL steam_user( ) {
+			void* steam_user( ) {
 				++users_given;
 				return user;
 			}
 
-			std::uint64_t P2SR_CDECL steam_id( void* asked ) {
+			std::uint64_t steam_id( void* asked ) {
 				++ids_asked;
 				return asked == user ? raw_id : 0;
 			}

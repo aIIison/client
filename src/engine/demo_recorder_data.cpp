@@ -268,7 +268,7 @@ namespace p2sr {
 		m_RecordCustomData.original( recorder, callback, data, size );
 	}
 
-	void P2SR_CDECL DemoRecorderData::VariableChanged( void* variable, const char* old_text, float ) {
+	void DemoRecorderData::VariableChanged( void* variable, const char* old_text, float ) {
 		DemoRecorderData* recorder = m_instance;
 		if( !recorder || !recorder->m_listener || !variable )
 			return;

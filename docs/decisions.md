@@ -51,8 +51,10 @@ or set by hand moves with `LengthMotion` (docs/style.md, Motion), and `scripts/c
 **Decision:** after the trial (issue 1780), the whole codebase describes the game's code this way, frozen contracts
 included: each function, signature, slot and field once, with its class, in `src/source_sdk/`, and one kind of hook.
 `sdk/p2sr_mod.h` stays as it is, since mods are built against it.
-**Means:** issue 1795, one PR for each area. Until its last step both ways stand side by side, and the docs that name
-the per-OS signature files change with the step that makes it true.
+**Means:** issue 1795, one PR for each area (#1801 to #1805 and its last one). The per-OS signature files,
+`engine/interfaces/` and `game::profile_t` are gone. Direct3D's slots and the bytes a patch looks for in the middle of a
+function stay beside their use. `AGENTS.md`, `docs/style.md`, `docs/map.md`, `docs/contracts.md` and the notes in
+`docs/re/` say so.
 
 ### 2026-12-24 · maintainer · Nothing in the menus or on the HUD changes size or place at once
 **Decision:** what appears, goes or changes its size opens, closes or glides in 0.2 s: rows under a switch, notes,
@@ -2772,7 +2774,7 @@ replaced decision appears only in its current form.
 - `p2sr_test_drive` (test mode only) drives a player from a demo as steadily and exactly as the runner. [12-09](decisions-archive.md#2026-12-09--maintainer--test-mode-can-drive-a-player-from-a-demo-showcase) (also 12-09)
 
 ### Code, engine and contracts
-- Game objects use SDK names through typed fields; virtual calls through interface classes and the one `call_virtual`. [12-04](decisions-archive.md#2026-12-04--maintainer--game-objects-use-the-sdks-names) (also 12-04, 12-01)
+- Game objects use SDK names through typed fields; virtual calls through the `Virtual`s of its class in `src/source_sdk/`. [12-04](decisions-archive.md#2026-12-04--maintainer--game-objects-use-the-sdks-names) (also 12-04, 12-01)
 - `client.cpp` keeps install order and rows, each area's wiring has its own file; undoing a patch never writes into an unloaded module. [12-01](decisions-archive.md#2026-12-01--maintainer--the-clients-wiring-is-split-by-area-and-binds-members-in-one-line) (also 12-01)
 - Screen events run on the game thread through one shared queue. [12-02](decisions-archive.md#2026-12-02--maintainer--every-screen-event-runs-on-the-game-thread)
 - Approved contract changes: 64 listeners per event, `client_shutdown`, coop level timing, `crouch_fly`, `m_run_minimum`. [12-02](decisions-archive.md#2026-12-02--maintainer--each-event-takes-up-to-64-listeners-contract-539-approved) (also 11-30, 12-01, 12-03)

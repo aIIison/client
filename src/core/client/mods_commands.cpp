@@ -16,18 +16,18 @@ namespace p2sr {
 			return std::strcmp( text, "0" ) != 0;
 		}
 
-		void P2SR_CDECL modpacks_command( const sdk::CCommand& ) {
+		void modpacks_command( const sdk::CCommand& ) {
 			g_client.mods( ).m_modpacks.print( &console_print_line, nullptr );
 		}
 
-		void P2SR_CDECL modpacks_reload_command( const sdk::CCommand& ) {
+		void modpacks_reload_command( const sdk::CCommand& ) {
 			const bool reloading = g_client.mods( ).m_modpacks.reload( );
 
 			console_print( reloading ? "[p2sr] modpacks: reloading\n"
 			                         : "[p2sr] modpacks: off; the list is read again only\n" );
 		}
 
-		void P2SR_CDECL modpacks_enable_command( const sdk::CCommand& command ) {
+		void modpacks_enable_command( const sdk::CCommand& command ) {
 			const char* name = command.Arg( 1 );
 			const bool  on   = on_argument( command.Arg( 2 ) );
 
@@ -39,7 +39,7 @@ namespace p2sr {
 			console_print( "[p2sr] modpacks: %s %s\n", name, on ? "on" : "off" );
 		}
 
-		void P2SR_CDECL modpacks_watch_command( const sdk::CCommand& command ) {
+		void modpacks_watch_command( const sdk::CCommand& command ) {
 			modpacks::Modpacks& modpacks = g_client.mods( ).m_modpacks;
 
 			modpacks.set_watch_enabled( on_argument( command.Arg( 1 ) ) );
@@ -48,7 +48,7 @@ namespace p2sr {
 			               modpacks.watch_enabled( ) ? "on" : "off" );
 		}
 
-		void P2SR_CDECL modpacks_move_command( const sdk::CCommand& command ) {
+		void modpacks_move_command( const sdk::CCommand& command ) {
 			const char*  name = command.Arg( 1 );
 			std::int32_t places{ };
 
@@ -63,7 +63,7 @@ namespace p2sr {
 		}
 
 		// for the maintainers, who add a modpack the moderators approved.
-		void P2SR_CDECL modpacks_manifest_command( const sdk::CCommand& command ) {
+		void modpacks_manifest_command( const sdk::CCommand& command ) {
 			const char* name    = command.Arg( 1 );
 			const bool  mounted = g_client.mods( ).m_modpacks.print_manifest( name, &console_print_line, nullptr );
 
@@ -73,7 +73,7 @@ namespace p2sr {
 		}
 
 		// the page over whatever shows, for the game test that clicks its switch.
-		void P2SR_CDECL modpacks_page_command( const sdk::CCommand& ) {
+		void modpacks_page_command( const sdk::CCommand& ) {
 			if( !g_client.mods( ).m_mods_screen.open( ) )
 				console_print( "[p2sr] modpacks: the Mods & modpacks page isn't there\n" );
 		}

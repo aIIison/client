@@ -48,17 +48,8 @@ namespace p2sr {
 				return false;
 		}
 
-		// IConsoleDisplayFunc's methods, in its VMT order.
-		static void* const display_vmt[]{
-		    reinterpret_cast< void* >( &ColorPrint ),
-		    reinterpret_cast< void* >( &Print ),
-		    reinterpret_cast< void* >( &DPrint ),
-		    reinterpret_cast< void* >( &GetConsoleText ),
-		};
-
 		// from here on every printed line comes to the capture.
-		m_display = { display_vmt, this };
-		m_cvar    = cvar;
+		m_cvar = cvar;
 		m_cvar->InstallConsoleDisplayFunc( &m_display );
 
 		return true;
@@ -71,9 +62,8 @@ namespace p2sr {
 		m_cvar = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK ConsoleCapture::ColorPrint( display_t* self P2SR_EDX, const std::uint8_t* color,
-	                                                    const char* text ) {
-		if( !self || !self->m_owner->m_log )
+	void ConsoleCapture::Display::ColorPrint( const std::uint8_t* color, const char* text ) {
+		if( !m_owner.m_log )
 			return;
 
 		std::uint32_t rgb{ };
@@ -83,20 +73,20 @@ namespace p2sr {
 
 		// a missing or fully transparent colour is the console's own.
 		const bool colored = color && color[ 3 ] != 0;
-		self->m_owner->m_log->append( colored ? console_kind_t::colored : console_kind_t::normal, rgb, text );
+		m_owner.m_log->append( colored ? console_kind_t::colored : console_kind_t::normal, rgb, text );
 	}
 
-	void P2SR_THISCALL_HOOK ConsoleCapture::Print( display_t* self P2SR_EDX, const char* text ) {
-		if( self && self->m_owner->m_log )
-			self->m_owner->m_log->append( console_kind_t::normal, 0, text );
+	void ConsoleCapture::Display::Print( const char* text ) {
+		if( m_owner.m_log )
+			m_owner.m_log->append( console_kind_t::normal, 0, text );
 	}
 
-	void P2SR_THISCALL_HOOK ConsoleCapture::DPrint( display_t* self P2SR_EDX, const char* text ) {
-		if( self && self->m_owner->m_log )
-			self->m_owner->m_log->append( console_kind_t::developer, 0, text );
+	void ConsoleCapture::Display::DPrint( const char* text ) {
+		if( m_owner.m_log )
+			m_owner.m_log->append( console_kind_t::developer, 0, text );
 	}
 
-	void P2SR_THISCALL_HOOK ConsoleCapture::GetConsoleText( display_t* P2SR_EDX, char* text, std::size_t size ) {
+	void ConsoleCapture::Display::GetConsoleText( char* text, std::size_t size ) const {
 		if( text && size > 0 )
 			text[ 0 ] = '\0';
 	}

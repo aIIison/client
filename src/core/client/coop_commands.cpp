@@ -22,7 +22,7 @@ namespace p2sr {
 		// -- Solo Co-op and the host swap --
 
 		// p2sr_switch_robot: what the Switch robot bind runs.
-		void P2SR_CDECL switch_robot_command( const sdk::CCommand& ) {
+		void switch_robot_command( const sdk::CCommand& ) {
 			if( !g_client.coop( ).m_robot_switch.request( ) )
 				return;
 
@@ -33,7 +33,7 @@ namespace p2sr {
 
 		// p2sr_coop_swap_host: the pause menu's Swap host as a command to bind. the swap
 		// starts once both players pressed it; pressed again while waiting, it withdraws.
-		void P2SR_CDECL coop_swap_host_command( const sdk::CCommand& ) {
+		void coop_swap_host_command( const sdk::CCommand& ) {
 			coop::HostSwap& swap = g_client.coop( ).m_host_swap;
 			const char*     why  = swap.unavailable( );
 			const bool      idle = swap.phase( ) == coop::swap_phase_t::idle;
@@ -114,7 +114,7 @@ namespace p2sr {
 
 		// p2sr_coop_lobby [open [map]|close|leave|start]: the action, then the lobby's
 		// state (tests/game/coop_lobby.cfg, coop_partner_left.cfg).
-		void P2SR_CDECL coop_lobby_command( const sdk::CCommand& command ) {
+		void coop_lobby_command( const sdk::CCommand& command ) {
 			act_on_lobby( command );
 			print_lobby( );
 		}
@@ -282,7 +282,7 @@ namespace p2sr {
 		// p2sr_chat [action]: the action, then the chat's state (tests/game/chat.cfg). open and
 		// open_team act as the say and say_team binds do, type puts the text in the box, key types
 		// it at the caret, and submit is Enter.
-		void P2SR_CDECL chat_command( const sdk::CCommand& command ) {
+		void chat_command( const sdk::CCommand& command ) {
 			chat::Chat& chat = g_client.coop( ).m_chat;
 
 			if( !act_on_chat_box( chat, command ) )
@@ -316,7 +316,7 @@ namespace p2sr {
 		}
 
 		// p2sr_partner_gates: the gates of the partner's run, as read from both of its demos.
-		void P2SR_CDECL partner_gates_command( const sdk::CCommand& ) {
+		void partner_gates_command( const sdk::CCommand& ) {
 			const recorded_partner::replay_demo_t& demo = g_client.coop( ).m_recorded_partner.replay_demo( );
 
 			console_print( "[p2sr] partner gates: %zu on %s, the run from server tick %d\n", demo.m_gates.size( ),
@@ -328,7 +328,7 @@ namespace p2sr {
 
 		// p2sr_test_partner_hold <ticks into the run> <ticks>: the partner stands that long there,
 		// so the player gets ahead of it (tests/game/partner_links_flings_standing.cfg).
-		void P2SR_CDECL test_partner_hold_command( const sdk::CCommand& command ) {
+		void test_partner_hold_command( const sdk::CCommand& command ) {
 			std::int32_t into{ };
 			std::int32_t ticks{ };
 
@@ -363,7 +363,7 @@ namespace p2sr {
 		// p2sr_test_drive <player> <demo> [run ticks] [other demo] | off: from the next start of the demo's
 		// map, the player plays its inputs as the recorded partner does, and reads the other robot's demo too
 		// when given (tests/game/test_drive_coop.cfg).
-		void P2SR_CDECL test_drive_command( const sdk::CCommand& command ) {
+		void test_drive_command( const sdk::CCommand& command ) {
 			recorded_partner::TestDrive& drive = g_client.coop( ).m_test_drive;
 
 			if( argument_is( command, 1, "off" ) ) {
@@ -395,7 +395,7 @@ namespace p2sr {
 
 		// p2sr_test_drive_hold <player> <ticks into the run> <ticks>: the player waits that
 		// long there, slower than its run, so the partner has to wait for it.
-		void P2SR_CDECL test_drive_hold_command( const sdk::CCommand& command ) {
+		void test_drive_hold_command( const sdk::CCommand& command ) {
 			std::int32_t player{ };
 			std::int32_t into{ };
 			std::int32_t ticks{ };
@@ -413,13 +413,13 @@ namespace p2sr {
 
 		// p2sr_test_drive_swap_portals <0|1>: each portal comes from the other button, so the
 		// partner sees the other colour (tests/game/partner_links_flings.cfg).
-		void P2SR_CDECL test_drive_swap_portals_command( const sdk::CCommand& command ) {
+		void test_drive_swap_portals_command( const sdk::CCommand& command ) {
 			g_client.coop( ).m_test_drive.swap_portals( !argument_is( command, 1, "0" ) );
 		}
 
 		// p2sr_test_drive_adaptive <0|1>: the players wait on their run's links, as a
 		// runner would (tests/game/partner_full_runs.ps1).
-		void P2SR_CDECL test_drive_adaptive_command( const sdk::CCommand& command ) {
+		void test_drive_adaptive_command( const sdk::CCommand& command ) {
 			g_client.coop( ).m_test_drive.adapt( !argument_is( command, 1, "0" ) );
 		}
 	}

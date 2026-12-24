@@ -134,7 +134,7 @@ namespace p2sr {
 
 		// p2sr_hud_edit [action]: opens the layout editor or acts in the open one, then prints its state
 		// and every element (tests/game/hud_editor.cfg, hud_all_layouts.cfg).
-		void P2SR_CDECL hud_edit_command( const sdk::CCommand& command ) {
+		void hud_edit_command( const sdk::CCommand& command ) {
 			hud::Hud&       hud    = g_client.hud( ).m_hud;
 			hud::HudEditor& editor = g_client.hud( ).m_hud_editor;
 
@@ -158,7 +158,7 @@ namespace p2sr {
 
 		// p2sr_hud_layout: the layout the mode uses, the one shown, and each element in it
 		// (tests/game/hud_layouts.cfg).
-		void P2SR_CDECL hud_layout_command( const sdk::CCommand& ) {
+		void hud_layout_command( const sdk::CCommand& ) {
 			hud::Hud&               hud      = g_client.hud( ).m_hud;
 			const hud::HudRegistry& registry = hud.registry( );
 
@@ -179,7 +179,7 @@ namespace p2sr {
 		}
 
 		// p2sr_hud_splits: the splits panel in a line (tests/game/trigger_view.cfg).
-		void P2SR_CDECL hud_splits_command( const sdk::CCommand& ) {
+		void hud_splits_command( const sdk::CCommand& ) {
 			char line[ 512 ];
 			g_client.hud( ).m_hud.format_splits( line, sizeof( line ) );
 
@@ -188,7 +188,7 @@ namespace p2sr {
 
 		// p2sr_hud_values: the timer, speed, lit keys, performance overlay and position in a line
 		// (tests/game/coop_guest_hud.cfg, hud_latency.cfg, position_eye.cfg).
-		void P2SR_CDECL hud_values_command( const sdk::CCommand& ) {
+		void hud_values_command( const sdk::CCommand& ) {
 			const hud::Hud&         hud         = g_client.hud( ).m_hud;
 			const hud::Performance& performance = hud.performance( );
 

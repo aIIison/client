@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "module.h"
 #include "sdk.h"
 #include "vstdlib/cvar.h"
@@ -28,11 +27,11 @@ namespace p2sr {
 	};
 
 	struct ConCommand final : ConCommandBase {
-		using FnCommandCallback_t = void( P2SR_CDECL* )( const sdk::CCommand& );
+		using FnCommandCallback_t = void ( * )( const sdk::CCommand& );
 
 		// the console's tab completion: it gets the line typed so far, writes up to completion_max_items whole command
 		// lines and returns how many.
-		using FnCommandCompletionCallback = int( P2SR_CDECL* )( const char*, char ( * )[ 64 ] );
+		using FnCommandCompletionCallback = int ( * )( const char*, char ( * )[ 64 ] );
 		static constexpr int         completion_max_items{ 64 };
 		static constexpr std::size_t completion_item_length{ 64 };
 

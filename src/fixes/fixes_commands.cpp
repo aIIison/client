@@ -136,18 +136,18 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_CDECL Fixes::LoadsCommand( const sdk::CCommand& command ) {
+	void Fixes::LoadsCommand( const sdk::CCommand& command ) {
 		if( Fixes* fixes = running( ) )
 			fixes->loads_command( command );
 	}
 
-	void P2SR_CDECL Fixes::PerformanceCommand( const sdk::CCommand& command ) {
+	void Fixes::PerformanceCommand( const sdk::CCommand& command ) {
 		Fixes* fixes = m_instance;
 		if( fixes && fixes->m_host.m_client )
 			fixes->performance_command( command );
 	}
 
-	void P2SR_CDECL Fixes::PacingTestCommand( const sdk::CCommand& command ) {
+	void Fixes::PacingTestCommand( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;
@@ -163,7 +163,7 @@ namespace p2sr {
 		               fixes->m_frame_limiter.forced_pace_interval( ) * 1000.0 );
 	}
 
-	void P2SR_CDECL Fixes::LatencyTimingsCommand( const sdk::CCommand& command ) {
+	void Fixes::LatencyTimingsCommand( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;
@@ -190,7 +190,7 @@ namespace p2sr {
 			               "p2sr_latency_timings 1)\n" );
 	}
 
-	void P2SR_CDECL Fixes::CoopSpawnTestCommand( const sdk::CCommand& command ) {
+	void Fixes::CoopSpawnTestCommand( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;
@@ -204,7 +204,7 @@ namespace p2sr {
 		               fixes->m_coop_spawn.test( ) ? "on" : "off" );
 	}
 
-	void P2SR_CDECL Fixes::AngleDecayTestCommand( const sdk::CCommand& command ) {
+	void Fixes::AngleDecayTestCommand( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;

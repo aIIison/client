@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "console_commands.h"
 #include "engine/trace.h"
 #include "sdk.h"
@@ -79,7 +78,7 @@ namespace p2sr {
 		};
 
 		static void OnRemoveEntity( sdk::CGlobalEntityList* list, sdk::IHandleEntity* entity, sdk::CBaseHandle handle );
-		static void P2SR_CDECL SlotSerialCommand( const sdk::CCommand& command );
+		static void SlotSerialCommand( const sdk::CCommand& command );
 
 		static EntitySerials*                                                                        m_instance;
 		static inline Hook< void( sdk::CGlobalEntityList*, sdk::IHandleEntity*, sdk::CBaseHandle ) > m_OnRemoveEntity;

@@ -365,7 +365,7 @@ namespace p2sr::tests {
 		using sum_hook_t     = Hook< Free< int( int first, int second ) > >;
 		sum_hook_t g_sum_hook;
 
-		int P2SR_CDECL on_sum( int first, int second ) {
+		int on_sum( int first, int second ) {
 			return g_sum_hook.original( first, second ) * 10;
 		}
 

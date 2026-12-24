@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "callback.h"
 #include "console_commands.h"
 #include "events.h"
@@ -298,13 +297,13 @@ namespace p2sr::run_mode {
 	private:
 		static RunMode* m_instance;
 
-		static void P2SR_CDECL ModeCommand( const sdk::CCommand& command );
-		void                   on_frame( const frame_event_t& event );
-		void                   on_map_loaded( const map_loaded_event_t& event );
-		void                   on_timer_start( const timer_start_event_t& event );
-		void                   on_timer_reset( const timer_reset_event_t& event );
-		void                   on_timer_finish( const timer_finish_event_t& event );
-		void                   on_variable( const ConVar* variable );
+		static void ModeCommand( const sdk::CCommand& command );
+		void        on_frame( const frame_event_t& event );
+		void        on_map_loaded( const map_loaded_event_t& event );
+		void        on_timer_start( const timer_start_event_t& event );
+		void        on_timer_reset( const timer_reset_event_t& event );
+		void        on_timer_finish( const timer_finish_event_t& event );
+		void        on_variable( const ConVar* variable );
 
 		void connect( );
 		void check_variables( );

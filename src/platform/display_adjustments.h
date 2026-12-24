@@ -164,7 +164,7 @@ namespace p2sr {
 	private:
 		using set_viewport_fn_t = HRESULT( P2SR_STDCALL* )( IDirect3DDevice9*, const D3DVIEWPORT9* );
 
-		static void P2SR_CDECL IntensityCommand( const sdk::CCommand& command );
+		static void IntensityCommand( const sdk::CCommand& command );
 
 		bool apply_viewport_scale( IDirect3DDevice9* device, const viewport_scale_t& view );
 		bool ensure_upscale_target( IDirect3DDevice9* device, LONG width, LONG height );

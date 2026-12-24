@@ -152,11 +152,11 @@ namespace p2sr::tests {
 			static inline int          open_calls{ };
 			static inline int          show_calls{ };
 			static inline std::uint8_t not_code[ 16 ]{ };
-			static void P2SR_CDECL     open( const sdk::CCommand& ) {
+			static void                open( const sdk::CCommand& ) {
                 ++open_calls;
 			}
 
-			static void P2SR_CDECL show( const sdk::CCommand& ) {
+			static void show( const sdk::CCommand& ) {
 				++show_calls;
 			}
 
@@ -278,7 +278,7 @@ namespace p2sr::tests {
 			os::flush_instruction_cache( page, sizeof( code ) );
 
 			// call it through the patch with the row on, off and removed.
-			using handler_fn_t = void( P2SR_CDECL* )( int* );
+			using handler_fn_t = void ( * )( int* );
 			const auto handler = reinterpret_cast< handler_fn_t >( page );
 			int        calls   = 0;
 			bool       passed  = false;
@@ -319,10 +319,10 @@ namespace p2sr::tests {
 
 		// the engine's map command as ICvar finds it, with a callback that counts.
 		struct map_cvar_t {
-			void**                 m_vmt;
-			static inline int      calls{ };
-			static void P2SR_CDECL map( const sdk::CCommand& ) {
-				++calls;
+			void**            m_vmt;
+			static inline int calls{ };
+			static void       map( const sdk::CCommand& ) {
+                ++calls;
 			}
 
 			static inline ConCommand command{ "map", "", &map };
@@ -418,9 +418,11 @@ namespace p2sr::tests {
 
 		// the engine's playdemo command as ICvar finds it, with a callback that counts.
 		struct playdemo_cvar_t {
-			void**                 m_vmt;
-			static inline int      calls{ };
-			static void P2SR_CDECL playdemo( const sdk::CCommand& ) {
+			void** m_vmt;
+
+			static inline int calls{ };
+
+			static void playdemo( const sdk::CCommand& ) {
 				++calls;
 			}
 
@@ -490,10 +492,10 @@ namespace p2sr::tests {
 
 		// the engine's noclip command as ICvar finds it, with a callback that counts.
 		struct noclip_cvar_t {
-			void**                 m_vmt;
-			static inline int      calls{ };
-			static void P2SR_CDECL noclip( const sdk::CCommand& ) {
-				++calls;
+			void**            m_vmt;
+			static inline int calls{ };
+			static void       noclip( const sdk::CCommand& ) {
+                ++calls;
 			}
 
 			static inline ConCommand command{ "noclip", "", &noclip };

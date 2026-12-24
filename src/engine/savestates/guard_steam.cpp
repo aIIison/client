@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
-#include "abi.h"
 #include "call_site.h"
 #include "os.h"
 #include "page_array.h"
@@ -20,9 +19,9 @@ namespace p2sr::savestates::guards::steam {
 	namespace {
 
 		// steam_api's flat exports, cdecl; a SteamAPICall_t is a uint64 by value.
-		using register_fn_t    = void( P2SR_CDECL* )( void* object, int id );
-		using unregister_fn_t  = void( P2SR_CDECL* )( void* object );
-		using call_result_fn_t = void( P2SR_CDECL* )( void* object, std::uint64_t call );
+		using register_fn_t    = void ( * )( void* object, int id );
+		using unregister_fn_t  = void ( * )( void* object );
+		using call_result_fn_t = void ( * )( void* object, std::uint64_t call );
 		constexpr const char* exports[]{ "SteamAPI_RegisterCallback", "SteamAPI_UnregisterCallback",
 		                                 "SteamAPI_RegisterCallResult", "SteamAPI_UnregisterCallResult" };
 
@@ -93,7 +92,7 @@ namespace p2sr::savestates::guards::steam {
 			return count;
 		}
 
-		void P2SR_CDECL register_callback( void* object, int id ) {
+		void register_callback( void* object, int id ) {
 			reinterpret_cast< register_fn_t >( g_register.original( ) )( object, id );
 
 			// steam_api registers objects of its own too.
@@ -111,7 +110,7 @@ namespace p2sr::savestates::guards::steam {
 				g_overflow = true;
 		}
 
-		void P2SR_CDECL unregister_callback( void* object ) {
+		void unregister_callback( void* object ) {
 			if( object && call_site::game_caller( ) ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 
@@ -126,7 +125,7 @@ namespace p2sr::savestates::guards::steam {
 			reinterpret_cast< unregister_fn_t >( g_unregister.original( ) )( object );
 		}
 
-		void P2SR_CDECL register_result( void* object, std::uint64_t call ) {
+		void register_result( void* object, std::uint64_t call ) {
 			reinterpret_cast< call_result_fn_t >( g_register_result.original( ) )( object, call );
 
 			if( !object || !call_site::game_caller( ) )
@@ -142,7 +141,7 @@ namespace p2sr::savestates::guards::steam {
 			g_results[ g_result_count++ ] = call_result_t{ object, call };
 		}
 
-		void P2SR_CDECL unregister_result( void* object, std::uint64_t call ) {
+		void unregister_result( void* object, std::uint64_t call ) {
 			if( object && call_site::game_caller( ) ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 				const std::size_t             index = find_result( g_results, g_result_count, object, call );

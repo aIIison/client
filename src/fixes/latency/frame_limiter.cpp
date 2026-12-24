@@ -18,7 +18,7 @@ namespace p2sr {
 	// frame's registers and hands them to a normal C++ function.
 	P2SR_REGISTER_THUNK( FrameCompleteHook, p2sr_frame_complete_dispatch )
 
-	extern "C" void P2SR_CDECL p2sr_frame_complete_dispatch( os::registers_t* registers ) {
+	extern "C" void p2sr_frame_complete_dispatch( os::registers_t* registers ) {
 		// each compiler has the CEngine in another register there.
 		const std::uint32_t engine = os::linux_build ? registers->m_ebx : registers->m_esi;
 

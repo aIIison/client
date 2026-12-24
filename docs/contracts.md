@@ -386,7 +386,7 @@ to nothing there.
 - `P2SR_THISCALL`: an engine member function called through a pointer
   (`using fn_t = int( P2SR_THISCALL* )( void* self, int )`).
 - `P2SR_STDCALL`: COM (D3D9) and Win32; nothing on Linux, where DXVK-native's COM is cdecl.
-- `P2SR_CDECL`: free functions, varargs, console callbacks.
+- Free functions, varargs and console callbacks are cdecl, the default on both, so they have no macro.
 - `P2SR_THISCALL_HOOK` and `P2SR_EDX`: a static callback that replaces a member function,
   written `static int P2SR_THISCALL_HOOK Paint( void* self P2SR_EDX, int mode );`. On MSVC it
   is `__fastcall` with an unused `edx` argument; on Linux a plain function. Chain to the
@@ -395,7 +395,7 @@ to nothing there.
 - `P2SR_REGISTER_THUNK( name, dispatch )` and `os::registers_t`: a naked thunk, written once per
   compiler (MSVC `__asm`, GCC/Clang AT&T), for a patched call site with no usable calling
   convention. It saves every general register, aligns the stack for GCC-built code, calls
-  `extern "C" void P2SR_CDECL dispatch( os::registers_t* )`, restores the registers (including
+  `extern "C" void dispatch( os::registers_t* )`, restores the registers (including
   any the dispatch changed) and returns. Use it at namespace scope; the dispatch name must be
   unique in the program.
 

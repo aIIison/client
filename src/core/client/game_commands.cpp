@@ -30,7 +30,7 @@ namespace p2sr {
 		// p2sr_test_teleport <x> <y> <z> [player]: moves a player without sv_cheats, so a game test reaches a
 		// chamber's end the way a run does (tests/game/cm_finish.cfg). player 1 is a coop host's partner
 		// (tests/game/coop_cm_flags.cfg).
-		void P2SR_CDECL test_teleport_command( const sdk::CCommand& command ) {
+		void test_teleport_command( const sdk::CCommand& command ) {
 			const vector_t position{ std::strtof( command.Arg( 1 ), nullptr ), std::strtof( command.Arg( 2 ), nullptr ),
 			                         std::strtof( command.Arg( 3 ), nullptr ) };
 
@@ -43,7 +43,7 @@ namespace p2sr {
 
 		// p2sr_test_restart <runs|instant> [script]: the badge's restart, with the script the next start runs in
 		// place of this one's (tests/game/game_restart.ps1).
-		void P2SR_CDECL test_restart_command( const sdk::CCommand& command ) {
+		void test_restart_command( const sdk::CCommand& command ) {
 			const bool instant = std::strcmp( command.Arg( 1 ), "instant" ) == 0;
 
 			if( !instant && std::strcmp( command.Arg( 1 ), "runs" ) != 0 ) {
@@ -71,7 +71,7 @@ namespace p2sr {
 		// p2sr_test_capture <name>: the next frame as the player sees it, the client's drawing included, into
 		// <user data>/logs/<name>.bmp, so a game test can show a look without a screenshot of anyone's screen
 		// (tests/game/ghost_wr.cfg).
-		void P2SR_CDECL test_capture_command( const sdk::CCommand& command ) {
+		void test_capture_command( const sdk::CCommand& command ) {
 			const char* name = command.Arg( 1 );
 
 			// a demo whose start is still being aligned hasn't started yet: its frames aren't the run's.
@@ -120,7 +120,7 @@ namespace p2sr {
 
 		// p2sr_test_pointer <step>: the UI's own scripted pointer (test_pointer.h), so a hidden game run drags in
 		// a screen without anyone's mouse.
-		void P2SR_CDECL test_pointer_command( const sdk::CCommand& command ) {
+		void test_pointer_command( const sdk::CCommand& command ) {
 			std::vector< std::string > words;
 
 			for( int index = 1; index < command.ArgC( ); ++index )
@@ -156,7 +156,7 @@ namespace p2sr {
 
 		// p2sr_test_record <name> [fps] [seconds] | stop: a recording that doesn't slow the game down
 		// (frame_recorder.h), into <user data>/logs/<name>_<n>.qoi (QOI images) and <name>.txt.
-		void P2SR_CDECL test_record_command( const sdk::CCommand& command ) {
+		void test_record_command( const sdk::CCommand& command ) {
 			const char*    name     = command.Arg( 1 );
 			FrameRecorder& recorder = UiBackend::instance( ).recorder( );
 
@@ -207,7 +207,7 @@ namespace p2sr {
 		// p2sr_test_key <letter|enter|escape> [down|up]: a press and release of a key posted to the game's window, so
 		// a game test shows a game bind running (tests/game/binds.cfg) without anyone's keyboard or focus. down or
 		// up sends only that half: a key held, and its repeats (tests/game/held_keys_restart.cfg).
-		void P2SR_CDECL test_key_command( const sdk::CCommand& command ) {
+		void test_key_command( const sdk::CCommand& command ) {
 			const char*          key  = command.Arg( 1 );
 			const char*          half = command.Arg( 2 );
 			const os::key_post_t post = key_half( half );
@@ -230,7 +230,7 @@ namespace p2sr {
 		// p2sr_ui_probe <screen> [action]: what clicks on the screen's elements reach, and in a game test a click on
 		// the element with that action ("play()", tests/game/demo_menu.cfg). the report comes with the next
 		// p2sr_ui_probe, after a frame ran it.
-		void P2SR_CDECL ui_probe_command( const sdk::CCommand& command ) {
+		void ui_probe_command( const sdk::CCommand& command ) {
 			// the last probe's report, line by line.
 			std::string report;
 
@@ -286,7 +286,7 @@ namespace p2sr {
 		}
 
 		// comparisons: the Video page's NVIDIA Reflex and AMD Anti-Lag 2 rows without the settings screen.
-		void P2SR_CDECL latency_mode_command( const sdk::CCommand& command ) {
+		void latency_mode_command( const sdk::CCommand& command ) {
 			Config&            config   = g_client.config( );
 			const setting_id_t reflex   = config.find( LatencyRows::reflex_setting );
 			const setting_id_t anti_lag = config.find( LatencyRows::anti_lag_setting );

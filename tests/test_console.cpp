@@ -2,9 +2,11 @@
 #include "console.h"
 #include "console/console.h"
 #include "console/console_logic.h"
+#include "console_capture.h"
 #include "console_log.h"
 #include "console_takeover.h"
 #include "events.h"
+#include "fake_object.h"
 #include "files.h"
 #include "frontend_interface.h"
 #include "game_state.h"
@@ -13,6 +15,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "vmt.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -1030,7 +1033,7 @@ namespace p2sr::tests {
 		// what the console was given, instead of tier0's Msg.
 		std::string g_printed;
 
-		void P2SR_CDECL keep_printed( const char* format, ... ) {
+		void keep_printed( const char* format, ... ) {
 			char    text[ 256 ];
 			va_list arguments;
 			va_start( arguments, format );
@@ -1070,10 +1073,65 @@ namespace p2sr::tests {
 			return waits && printed && once;
 		}
 
+		// log visitor: keeps the newest line's kind and colour, and stops.
+		bool keep_look( void* context, const console_line_t& line ) {
+			console_line_t& newest = *static_cast< console_line_t* >( context );
+			newest.m_kind          = line.m_kind;
+			newest.m_color         = line.m_color;
+
+			return false;
+		}
+
+		// the engine gets a display object with its four methods in the slots it calls, and each print through them is
+		// a line of its kind in the log.
+		bool test_capture( ) {
+			fake_object_t cvar;
+			cvar.m_table[ 22 ] = reinterpret_cast< void* >( &note1< 22 > );
+			cvar.m_table[ 23 ] = reinterpret_cast< void* >( &note1< 23 > );
+
+			// install it.
+			ConsoleCapture capture;
+			if( !capture.install( reinterpret_cast< sdk::ICvar* >( &cvar ) ) || !capture.log( ) )
+				return false;
+
+			void* const display = cvar.m_argument;
+			if( !display || !cvar.called( 22, display ) )
+				return false;
+
+			// ColorPrint, as the engine calls it.
+			console_line_t     newest{ };
+			const std::uint8_t orange[]{ 0xff, 0x80, 0x10, 0xff };
+			call_virtual< void >( display, 0, &orange[ 0 ], "orange\n" );
+			capture.log( )->visit( &keep_look, &newest );
+			const bool colored = newest.m_kind == console_kind_t::colored && newest.m_color == 0xff8010;
+
+			// Print.
+			call_virtual< void >( display, 1, "plain\n" );
+			capture.log( )->visit( &keep_look, &newest );
+			const bool plain = newest.m_kind == console_kind_t::normal;
+
+			// DPrint.
+			call_virtual< void >( display, 2, "detail\n" );
+			capture.log( )->visit( &keep_look, &newest );
+			const bool detail = newest.m_kind == console_kind_t::developer;
+
+			// GetConsoleText gives an empty text.
+			char text[ 8 ]{ "before" };
+			call_virtual< void >( display, 3, &text[ 0 ], sizeof( text ) );
+
+			// take it out. the log stays.
+			capture.remove( );
+			const bool removed = cvar.called( 23, display ) && !capture.installed( );
+
+			return colored && plain && detail && !text[ 0 ] && removed &&
+			       newest_lines( *capture.log( ) ) == "detail|plain|orange|";
+		}
+
 		const test_t tests[]{
 		    { "console text from another thread", &test_other_thread_prints },
 		    { "console log lines", &test_log_lines },
 		    { "console log long lines", &test_log_long_lines },
+		    { "console capture", &test_capture },
 		    { "console line editor", &test_line_editor },
 		    { "console line editor selection", &test_line_editor_selection },
 		    { "console output selection", &test_output_selection },

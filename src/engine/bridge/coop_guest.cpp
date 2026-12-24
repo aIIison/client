@@ -157,7 +157,7 @@ namespace p2sr {
 		m_buttons_wrapped = false;
 	}
 
-	void P2SR_CDECL CoopGuest::ButtonCommand( const sdk::CCommand& command ) {
+	void CoopGuest::ButtonCommand( const sdk::CCommand& command ) {
 		CoopGuest*  guest = m_instance;
 		std::size_t index{ };
 		bool        down{ };

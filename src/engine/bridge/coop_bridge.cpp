@@ -5,7 +5,6 @@
 #include "text.h"
 #include "ticks.h"
 #include "tier1/bitbuf.h"
-#include "vmt.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -254,7 +253,7 @@ namespace p2sr {
 	// playvideo_end_level_transition <video> <time>: the server sends it to every player as
 	// the level ends; the transition is the first one. a coop loading video never starts:
 	// the game's callback would only open its panel, which nothing else waits on.
-	void P2SR_CDECL EngineBridge::TransitionVideoCommand( const sdk::CCommand& command ) {
+	void EngineBridge::TransitionVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
 			return;
@@ -272,7 +271,7 @@ namespace p2sr {
 	}
 
 	// stop_transition_videos_fadeout <time>: the server sends it to each player once the level's start fade begins.
-	void P2SR_CDECL EngineBridge::TransitionFadeoutCommand( const sdk::CCommand& command ) {
+	void EngineBridge::TransitionFadeoutCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
 			return;
@@ -286,7 +285,7 @@ namespace p2sr {
 	// playvideo_exitcommand_nointerrupt <video> <exit command>: a logic_playmovie's movie, live or replayed
 	// from a demo. the AMC intro opens as the game opens it, then stopvideos closes it at once, which runs its
 	// exit command. called directly: the engine refuses a queued stopvideos from a command the server sent.
-	void P2SR_CDECL EngineBridge::IntroVideoCommand( const sdk::CCommand& command ) {
+	void EngineBridge::IntroVideoCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
 			return;
@@ -305,7 +304,7 @@ namespace p2sr {
 
 	// every ConVar set anywhere reaches this, changed or not: one compare for all but ss_force_primary_fullscreen,
 	// which the local player sets to 0 once the transition fade is over.
-	void P2SR_CDECL EngineBridge::ConVarChanged( void* variable, const char*, float ) {
+	void EngineBridge::ConVarChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->m_primary_fullscreen || ConVar::of( variable ) != bridge->m_primary_fullscreen )
 			return;
@@ -481,7 +480,7 @@ namespace p2sr {
 	}
 
 	// p2sr_coop_hello <protocol>: from a P2SR host, silently.
-	void P2SR_CDECL EngineBridge::CoopHelloCommand( const sdk::CCommand& command ) {
+	void EngineBridge::CoopHelloCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		std::int32_t  protocol{ };
 		if( bridge && command.ArgC( ) == 2 && parse_coop_protocol( command.Arg( 1 ), protocol ) )
@@ -501,7 +500,7 @@ namespace p2sr {
 
 	// p2sr_coop_ask <arguments>: the P2SR guest's request, run by this host's
 	// server; anywhere else it does nothing, silently.
-	void P2SR_CDECL EngineBridge::CoopAskCommand( const sdk::CCommand& command ) {
+	void EngineBridge::CoopAskCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->linked( coop_role_t::host ) || !bridge->m_coop_ask_listener )
 			return;
@@ -511,7 +510,7 @@ namespace p2sr {
 	}
 
 	// p2sr_coop_sync <arguments>: a P2SR host's line for the guest's listener.
-	void P2SR_CDECL EngineBridge::CoopSyncCommand( const sdk::CCommand& command ) {
+	void EngineBridge::CoopSyncCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->linked( coop_role_t::guest ) || !bridge->m_coop_sync_listener )
 			return;

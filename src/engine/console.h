@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "module.h"
 
 #include <cstdint>
@@ -40,7 +39,7 @@ namespace p2sr {
 	void console_connect( const Module& tier0 ) noexcept;
 
 	// the same with the function that prints given, tier0's Msg or a test's; null leaves only the debugger.
-	using msg_fn_t = void( P2SR_CDECL* )( const char*, ... );
+	using msg_fn_t = void ( * )( const char*, ... );
 	void console_connect( msg_fn_t msg ) noexcept;
 
 	// prints what other threads printed meanwhile; the bridge calls it at the start of every frame. it waits until then
