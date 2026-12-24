@@ -10,7 +10,6 @@ namespace p2sr::game {
 	// <area>/signatures_windows.cpp and <area>/signatures_linux.cpp, so parallel tasks never edit the same file.
 	struct engine_signatures_t;
 	struct platform_signatures_t;
-	struct fixes_signatures_t;
 	struct frontend_signatures_t;
 
 	// everything the client knows about one supported game: its name and each area's signatures for the running OS.
@@ -20,7 +19,6 @@ namespace p2sr::game {
 		const char*                  name;
 		const engine_signatures_t*   engine;
 		const platform_signatures_t* platform;
-		const fixes_signatures_t*    fixes;
 		const frontend_signatures_t* frontend;
 	};
 

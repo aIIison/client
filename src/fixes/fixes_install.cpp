@@ -6,7 +6,6 @@
 #include "dialogue_mute.h"
 #include "engine/steam3.h"
 #include "engine_signatures.h"
-#include "fixes_signatures.h"
 #include "game_profile.h"
 #include "server/network_property.h"
 
@@ -33,7 +32,7 @@ namespace p2sr {
 
 		// a game nobody knows gets no fixes.
 		const game::profile_t* profile = game::active( ) ? game::active( ) : game::detect( m_modules );
-		if( !profile || !profile->fixes ) {
+		if( !profile ) {
 			require( false, "performance fixes: the running game wasn't recognized; every fix is off" );
 
 			// the host still hears that this is over.
@@ -298,8 +297,6 @@ namespace p2sr {
 
 	// what the renderer does each frame.
 	void Fixes::install_render_fixes( ) {
-		const game::fixes_signatures_t& names = game::portal2_fixes_signatures( );
-
 		// work that is done too often.
 		require( m_shadow_cache.install( m_modules, m_interfaces, m_host.m_metrics ),
 		         "shadow_cache: projected-shadow signature mismatch" );
@@ -323,15 +320,12 @@ namespace p2sr {
 		// this comes before the frame queue, whose detour changes the bytes ForceSingleThreaded is found
 		// by.
 		require( m_material_cache_flush.install( m_modules, m_interfaces ),
-		         why( names.materials_cache_used_slot,
-		              "material_cache_flush: CacheUsedMaterials or ForceSingleThreaded wasn't found on this build; a "
-		              "material released in the frame it runs can crash the render thread",
-		              "material_cache_flush: not ported to this OS yet" ) );
+		         "material_cache_flush: CacheUsedMaterials or ForceSingleThreaded wasn't found on this build; a "
+		         "material released in the frame it runs can crash the render thread" );
 
 		// frames waiting in a queue for the renderer.
 		require( m_queued_frames.install( m_modules, m_interfaces ),
-		         why( names.materials_end_frame, "frame_queue_depth: optional frame-queue ring unavailable",
-		              "frame_queue_depth: not ported to this OS yet" ) );
+		         "frame_queue_depth: optional frame-queue ring unavailable" );
 	}
 
 	// gives the partner view and the depth reuse the display adjustments. returns why partner_view_fps

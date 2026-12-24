@@ -1,5 +1,4 @@
 #include "engine_signatures.h"
-#include "interfaces/material_system.h"
 
 namespace p2sr::game {
 
@@ -194,14 +193,6 @@ namespace p2sr::game {
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
 			signatures.file_system_find_or_add_file_name_slot = 39;
-			signatures.material_system_reload_files_slot = 131;
-
-			// a texture's handles, docs/re/modpacks.md.
-			signatures.material_system_first_material_slot   = 84;
-			signatures.material_system_next_material_slot    = 85;
-			signatures.material_system_invalid_material_slot = 86;
-			signatures.material_system_get_material_slot     = 87;
-			signatures.material_report_var_changed_slot      = 87;
 
 			// the model reload, docs/re/modpacks.md "Models".
 			signatures.model_reload_command = "r_flushlod";
@@ -276,11 +267,6 @@ namespace p2sr::game {
 			signatures.key_values_alloc_slot             = 1;
 			signatures.key_values_free_slot              = 2;
 			signatures.thread_pool_export                = "g_pThreadPool";
-			signatures.thread_pool_start_slot            = 3;
-			signatures.thread_pool_threads_slot          = 7;
-			signatures.thread_pool_idle_threads_slot     = 8;
-			signatures.thread_pool_suspend_slot          = 9;
-			signatures.thread_pool_resume_slot           = 10;
 			signatures.file_system_async_suspend_slot    = 47;
 			signatures.file_system_async_resume_slot     = 48;
 			signatures.paint_pool_made                   = "83 3D ? ? ? ? 00 75 ? FF 15 ? ? ? ? 8A 4D F8 80 E1 F8 A3 ? ? ? ? 88 4D F8 F6 C1 02 74 ? B9 40 00 00 00 33 F6 8D BD ? ? ? ? F3 A5 BE 01 00 00 00 "
@@ -329,8 +315,6 @@ namespace p2sr::game {
 			signatures.game_console_activate_slot          = 1;
 			signatures.game_console_hide_slot              = 3;
 			signatures.game_console_is_visible_slot        = 5;
-
-			signatures.materials_layout                    = &material_system::msvc_layout;
 
 			// clang-format on
 

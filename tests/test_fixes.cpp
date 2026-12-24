@@ -5,13 +5,13 @@
 #include "engine_signatures.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "fixes_signatures.h"
 #include "visuals/help_text.h"
 #include "visuals/hold_fov.h"
 #include "json.h"
 #include "loading/load_screen_delays.h"
 #include "loading/load_trace.h"
 #include "loading/load_uncap.h"
+#include "materialsystem/queued_contexts.h"
 #include "pattern.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
@@ -31,58 +31,36 @@
 // from the game's builds (docs/re/fixes.md). a null signature is unavailable here, so only filled ones are checked.
 namespace p2sr::tests {
 	namespace {
-		// a signature parses, or this OS has none.
-		bool signature_holds( const char* signature ) {
-			return !signature || !pattern::parse( signature ).empty( );
+		// whether this OS has a signature and it parses.
+		bool holds( const Signature& signature ) {
+			return signature.ported( ) && !pattern::parse( parse_marks( signature.text( ) ).m_bytes.c_str( ) ).empty( );
 		}
 
-		// the queued frames' signatures parse.
-		bool queued_frames_parse( const game::fixes_signatures_t& game ) {
-			return signature_holds( game.materials_end_frame ) && signature_holds( game.materials_begin_frame ) &&
-			       signature_holds( game.materials_queued_context_ctor ) &&
-			       signature_holds( game.materials_lock_render_data ) &&
-			       signature_holds( game.materials_memory_stack_init ) &&
-			       signature_holds( game.materials_memory_stack_term ) &&
-			       signature_holds( game.materials_force_single_threaded );
-		}
+		// what the queued frames find by signature: all of it, or they stay off.
+		bool test_queued_frames_signatures( ) {
+			using materials_t = sdk::CMaterialSystem;
 
-		// what the queued frames need comes as one set.
-		bool queued_frames_hold( const game::fixes_signatures_t& game ) {
-			// the queued frames need a complete layout, the constructor signature where the build doesn't create its
-			// contexts through CreateRenderContext, and the OS functions as one set (kernel32's for MSVC, TLS and
-			// tier0's for GCC).
-			if( game.materials_end_frame ) {
-				const material_system::layout_t* layout = game::portal2_engine_signatures( ).materials_layout;
-				if( !layout || !material_system::complete( *layout ) || !game.thread_module )
-					return false;
-
-				if( !layout->vmt_materials_create_context && !game.materials_queued_context_ctor )
-					return false;
-
-				const bool msvc_functions = game.tls_get_value_export && game.tls_set_value_export &&
-				                            game.wait_for_object_export;
-
-				const bool gcc_functions = game.tls_address_export && game.event_wait_export && game.mem_alloc_export;
-				if( layout->build == material_system::build_t::gcc ? !gcc_functions : !msvc_functions )
-					return false;
-			}
-
-			// the ring needs the ForceSingleThreaded detour, whose moved bytes
-			// fit the detour and lie inside the signature.
-			const std::size_t prologue = game.materials_force_single_threaded_prologue;
-
-			if( game.materials_end_frame &&
-			    ( !game.materials_force_single_threaded || prologue < Detour::min_prologue ||
-			      prologue > Detour::max_prologue ||
-			      pattern::parse( game.materials_force_single_threaded ).size( ) < prologue ) )
+			// Linux makes its contexts with a virtual function.
+			const Signature construct = sdk::CMatQueuedRenderContext::construct.signature( );
+			if( construct.ported( ) == os::linux_build || ( construct.ported( ) && !holds( construct ) ) )
 				return false;
 
-			return true;
-		}
+			if( !holds( sdk::CMemoryStack::Init.signature( ) ) || !holds( sdk::CMemoryStack::Term.signature( ) ) )
+				return false;
 
-		bool test_fix_signatures( ) {
-			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-			return queued_frames_parse( game ) && queued_frames_hold( game );
+			// the render data's index and stacks are read out of its code.
+			const marked_signature_t render_data = parse_marks( materials_t::render_data.text( ) );
+			const bool               marked      = render_data.m_numbered[ 0 ].m_size == sizeof( void* ) &&
+			                    render_data.m_numbered[ 1 ].m_size == sizeof( void* );
+			if( !holds( materials_t::render_data ) || !marked )
+				return false;
+
+			// ForceSingleThreaded's first bytes move for its detour.
+			const Signature   force    = materials_t::ForceSingleThreaded.signature( );
+			const std::size_t prologue = parse_marks( force.text( ) ).m_prologue;
+
+			return holds( materials_t::EndFrame.signature( ) ) && holds( materials_t::BeginFrame.signature( ) ) &&
+			       holds( force ) && prologue >= Detour::min_prologue && prologue <= Detour::max_prologue;
 		}
 
 		// the fixes report nothing available before they installed, the way a
@@ -439,7 +417,7 @@ namespace p2sr::tests {
 		    { "fixes_load_trace", test_load_trace },
 		    { "fixes_load_uncap", test_load_uncap },
 		    { "fixes_load_screen_delays", test_load_screen_delays },
-		    { "fixes_signatures", test_fix_signatures },
+		    { "queued_frames_signatures", test_queued_frames_signatures },
 		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },
 		    { "fixes_performance_rows", test_performance_rows },
 		    { "fixes_stock_cm_timer", test_stock_cm_timer },

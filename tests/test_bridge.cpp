@@ -27,7 +27,6 @@ namespace p2sr::tests {
 	namespace {
 		// the engine bridge's interface slots (docs/re/engine_events.md).
 		bool test_bridge_slots( ) {
-			static_assert( sdk::IMaterialSystem::get_current_config_slot == 21 );
 			static_assert( sdk::IServerGameDLL::game_frame_slot == 4 );
 			static_assert( sdk::IPlayerInfoManager::get_global_vars_slot == 1 );
 

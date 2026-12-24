@@ -7,7 +7,7 @@
 #include "engine_signatures.h"
 #include "files.h"
 #include "interfaces/filesystem.h"
-#include "interfaces/materials.h"
+#include "materialsystem/material_system.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/modpacks.h"
@@ -717,95 +717,42 @@ namespace p2sr::tests {
 			}
 		};
 
-		// the signatures without the material mark's slots.
-		game::engine_signatures_t unmarked_signatures( ) {
+		// a reloaded texture gets new handles, so every material is marked changed right after; a
+		// material's own file marks nothing.
+		bool test_texture_reload_rule( ) {
 			game::engine_signatures_t signatures{ };
 			signatures.file_system_add_vpk_file_slot     = 110;
 			signatures.file_system_remove_vpk_file_slot  = 111;
 			signatures.file_system_async_finish_all_slot = 44;
-			signatures.material_system_reload_files_slot = 131;
 
-			return signatures;
-		}
-
-		game::engine_signatures_t marking_signatures( ) {
-			game::engine_signatures_t marking             = unmarked_signatures( );
-			marking.material_system_first_material_slot   = 84;
-			marking.material_system_next_material_slot    = 85;
-			marking.material_system_invalid_material_slot = 86;
-			marking.material_system_get_material_slot     = 87;
-			marking.material_report_var_changed_slot      = 87;
-
-			return marking;
-		}
-
-		// where the mark is known: a changed texture reloads and every material is marked after.
-		bool reload_marks_materials( fake_engine_t& engine, std::vector< std::string >& changed ) {
-			sdk::IMaterialSystem* materials   = engine.m_materials;
-			sdk::IFileSystem*     file_system = engine.m_file_system;
-
-			const game::engine_signatures_t marking = marking_signatures( );
-			AssetMounts                     mounts;
+			fake_engine_t engine;
+			AssetMounts   mounts;
 			fake_materials_t::reset( );
-			bool ok = mounts.install( file_system, materials, nullptr, Module{ }, marking ) &&
-			          mounts.textures_reload( );
+			if( !mounts.install( engine.m_file_system, engine.m_materials, nullptr, Module{ }, signatures ) )
+				return false;
 
-			// reloads both, then marks every material once, after.
+			// the wall's material and the solid texture changed; "other" didn't. both reload, then every material is
+			// marked once.
+			std::vector< std::string >       changed{ "materials/p2sr_test/solid.vtf", "materials/wall.vmt" };
 			const std::vector< std::string > both{ "materials/wall.vmt", "materials/p2sr_test/solid.vtf" };
-			ok = ok && mounts.reload_files( &in_list, &changed ) == 0 && fake_materials_t::log == "rwmmm" &&
-			     fake_materials_t::listed == both && fake_materials_t::marked[ 0 ] == 1 &&
-			     fake_materials_t::marked[ 1 ] == 1 && fake_materials_t::marked[ 2 ] == 1;
+			mounts.reload_files( &in_list, &changed );
+			const bool files = fake_materials_t::log == "rwmmm" && fake_materials_t::listed == both &&
+			                   fake_materials_t::marked[ 0 ] == 1 && fake_materials_t::marked[ 1 ] == 1 &&
+			                   fake_materials_t::marked[ 2 ] == 1;
 
 			// only a material's file: nothing to mark.
 			fake_materials_t::reset( );
 			std::vector< std::string > material_only{ "materials/wall.vmt" };
-			ok = ok && mounts.reload_files( &in_list, &material_only ) == 0 && fake_materials_t::log == "r";
+			mounts.reload_files( &in_list, &material_only );
+			const bool one_material = fake_materials_t::log == "r";
 
 			// the full reload: materials, then textures, then the mark.
 			fake_materials_t::reset( );
 			mounts.reload_all( );
-			ok = ok && fake_materials_t::log == "atwmmm";
+			const bool all = fake_materials_t::log == "atwmmm";
+
 			mounts.remove( );
-
-			return ok;
-		}
-
-		// where it isn't: a loaded texture stays and is only counted.
-		bool reload_without_mark_keeps_textures( fake_engine_t& engine, std::vector< std::string >& changed ) {
-			sdk::IMaterialSystem* materials   = engine.m_materials;
-			sdk::IFileSystem*     file_system = engine.m_file_system;
-
-			const game::engine_signatures_t signatures = unmarked_signatures( );
-			AssetMounts                     mounts;
-			fake_materials_t::reset( );
-			bool ok = mounts.install( file_system, materials, nullptr, Module{ }, signatures ) &&
-			          !mounts.textures_reload( );
-
-			// the material reloads; the loaded texture stays, counted.
-			ok = ok && mounts.reload_files( &in_list, &changed ) == 1 && fake_materials_t::log == "r" &&
-			     fake_materials_t::listed.size( ) == 1 && fake_materials_t::listed[ 0 ] == "materials/wall.vmt";
-
-			// the full reload leaves the textures too.
-			fake_materials_t::reset( );
-			mounts.reload_all( );
-			ok = ok && fake_materials_t::log == "a";
-			mounts.remove( );
-
-			return ok;
-		}
-
-		// a reloaded texture gets new handles, so every material is marked changed right after; a
-		// material's own file always reloads, and alone marks nothing.
-		bool test_texture_reload_rule( ) {
-			fake_engine_t engine;
-
-			// the wall's material and the solid texture changed; "other" didn't.
-			std::vector< std::string > changed{ "materials/p2sr_test/solid.vtf", "materials/wall.vmt" };
-
-			const bool marked = reload_marks_materials( engine, changed );
-			const bool kept   = reload_without_mark_keeps_textures( engine, changed );
-
-			return marked && kept;
+			return files && one_material && all;
 		}
 
 		// a burst of changes reloads once, half a second after the last;

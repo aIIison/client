@@ -1,0 +1,160 @@
+#pragma once
+
+#include "address.h"
+#include "function.h"
+#include "linux_build.h"
+
+#include <cstddef>
+#include <cstdint>
+
+// what the code of CMaterialSystem::EndFrame names, for the frame-queue ring to do the same (docs/re/fixes.md, "The
+// layout"). it is too far into the function for its signature's marks, and an install checks every one of them.
+// MSVC's EndFrame calls helpers to wait for, build and mark the frame job, and GCC's does that in place.
+namespace p2sr::sdk {
+	class CJob;
+	class CMaterialSystem;
+	class CMatQueuedRenderContext;
+	class CShaderAPI;
+	class IThreadPool;
+}
+
+namespace p2sr::sdk::end_frame {
+
+	// an address or a number in that code.
+	struct operand_t {
+		std::ptrdiff_t m_offset;  // from the start of EndFrame; 0: this OS's doesn't have it
+		std::uint8_t   m_opcode;  // the byte before it
+
+		constexpr bool present( ) const noexcept {
+			return m_offset != 0;
+		}
+
+		// whether the code there is the expected one.
+		bool matches( Address end_frame ) const noexcept {
+			return end_frame.operand< std::uint8_t >( m_offset - 1 ) == m_opcode;
+		}
+
+		template < typename value_t = Address >
+		value_t value( Address end_frame ) const noexcept {
+			return end_frame.operand< value_t >( m_offset );
+		}
+
+		// the function that a call there goes to.
+		Address called( Address end_frame ) const noexcept {
+			return end_frame.add( m_offset ).rel32( );
+		}
+
+		// the address of a function or variable of another module: MSVC names the import slot that holds it.
+		Address imported( Address end_frame ) const noexcept {
+			return os::linux_build ? value( end_frame ) : value( end_frame ).operand( 0 );
+		}
+	};
+
+	// where it stands on each OS.
+	constexpr operand_t operand( operand_t windows, operand_t on_linux ) noexcept {
+		return os::linux_build ? on_linux : windows;
+	}
+
+	inline constexpr operand_t not_there{ };
+
+	// -- both builds' --
+
+	// tier0's ThreadInMainThread, which GCC calls directly.
+	using in_main_thread_t                    = Free< bool( ) >;
+	inline constexpr operand_t in_main_thread = operand( { 0x0b, 0x15 }, { 0x0d, 0xe8 } );
+
+	// VProf's profile, and where it says that it is on. GCC names that itself.
+	inline constexpr operand_t      vprof = operand( { 0x2d, 0x0d }, { 0x41, 0xa1 } );
+	inline constexpr std::ptrdiff_t vprof_enabled_offset{ os::linux_build ? 0 : 0x100c };
+
+	// the variables that point to mat_queue_mode, to the shader API and to vstdlib's thread pool. the pool's is where
+	// MSVC adds the job, and where GCC waits for one.
+	inline constexpr operand_t queue_mode  = operand( { 0x84, 0xa1 }, { 0x8b, 0xa1 } );
+	inline constexpr operand_t shader_api  = operand( { 0x9f, 0x0d }, { 0x9e, 0xa1 } );
+	inline constexpr operand_t thread_pool = operand( { 0x247, 0x15 }, { 0xb10, 0xa1 } );
+
+	// a queued context's BeginQueue, which takes over the state of the one recorded before it, EndQueue and Shutdown.
+	using begin_queue_t      = void( CMatQueuedRenderContext* context, CMatQueuedRenderContext* recorded );
+	using end_queue_t        = void( CMatQueuedRenderContext* context, bool replay );
+	using context_shutdown_t = void( CMatQueuedRenderContext* context );
+	inline constexpr operand_t begin_queue      = operand( { 0x1a9, 0xe8 }, { 0x56b, 0xe8 } );
+	inline constexpr operand_t end_queue        = operand( { 0x3ba, 0xe8 }, { 0x1d0, 0xe8 } );
+	inline constexpr operand_t context_shutdown = operand( { 0x536, 0xe8 }, { 0x83a, 0xe8 } );
+
+	// the material system's replay of a context, for a job.
+	using thread_execute_t                    = void( CMaterialSystem* materials, CMatQueuedRenderContext* context );
+	inline constexpr operand_t thread_execute = operand( { 0x215, 0xb8 }, { 0x5c2, 0x10 } );
+
+	// the allocator.
+	using allocate_t                    = Free< void*( std::size_t size ) >;
+	inline constexpr operand_t allocate = operand( { 0x1ff, 0xe8 }, { 0x5db, 0xe8 } );
+
+	// each thread's render context. MSVC: the variable with its TLS index. GCC: a relocated address, the constant that
+	// makes it the GOT's, and how far from there the index entry is.
+	inline constexpr operand_t tls       = operand( { 0x59, 0xb9 }, { 0x51, 0xbb } );
+	inline constexpr operand_t tls_got   = operand( not_there, { 0x57, 0xc3 } );
+	inline constexpr operand_t tls_index = operand( not_there, { 0x5e, 0x1d } );
+
+	// -- MSVC's --
+
+	// a queued context's Init.
+	using context_init_t                    = void( void* context, CMaterialSystem* materials, void* hardware_context );
+	inline constexpr operand_t context_init = operand( { 0x476, 0xe8 }, not_there );
+
+	// the job's constructor, IsFinished and WaitForFinish, and the ConVar that has it marked for the pool's queue.
+	using job_construct_t                    = CJob*( void* memory, void* functor, const char* description );
+	using job_finished_t                     = bool( CJob* job );
+	using job_wait_t                         = bool( CJob* job, std::uint32_t timeout );
+	inline constexpr operand_t job_construct = operand( { 0x227, 0xe8 }, not_there );
+	inline constexpr operand_t job_finished  = operand( { 0x124, 0xe8 }, not_there );
+	inline constexpr operand_t job_wait      = operand( { 0x131, 0xe8 }, not_there );
+	inline constexpr operand_t priority      = operand( { 0x237, 0x0d }, not_there );
+
+	// the markers around a frame's calls, and what queues them.
+	using queue_functor_t                    = void( void* call_queue, CShaderAPI* shader_api, void* marker );
+	inline constexpr operand_t queue_functor = operand( { 0x186, 0xe8 }, not_there );
+	inline constexpr operand_t begin_marker  = operand( { 0x1c9, 0x68 }, not_there );
+	inline constexpr operand_t end_marker    = operand( { 0x171, 0x68 }, not_there );
+
+	// -- GCC's --
+
+	// tier0's constructor of the job's CThreadEvent, and the job's two method tables.
+	using event_construct_t                         = void( void* event, bool manual_reset );
+	inline constexpr operand_t event_construct      = operand( not_there, { 0x633, 0xe8 } );
+	inline constexpr operand_t job_vtable           = operand( not_there, { 0x63c, 0x00 } );
+	inline constexpr operand_t job_vtable_secondary = operand( not_there, { 0x643, 0x04 } );
+
+	// the material system's own pool of one thread, which it makes when it is first asked for.
+	using job_pool_t                    = IThreadPool*( CMaterialSystem* materials );
+	inline constexpr operand_t job_pool = operand( not_there, { 0x65b, 0xe8 } );
+
+	// all of them, for the check.
+	inline constexpr operand_t operands[]{
+	    in_main_thread,
+	    vprof,
+	    queue_mode,
+	    shader_api,
+	    thread_pool,
+	    begin_queue,
+	    end_queue,
+	    context_shutdown,
+	    allocate,
+	    thread_execute,
+	    tls,
+	    tls_got,
+	    tls_index,
+	    job_finished,
+	    job_wait,
+	    job_construct,
+	    priority,
+	    end_marker,
+	    begin_marker,
+	    queue_functor,
+	    context_init,
+	    job_vtable,
+	    job_vtable_secondary,
+	    event_construct,
+	    job_pool,
+	};
+
+}

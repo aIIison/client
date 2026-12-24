@@ -25,9 +25,9 @@ namespace p2sr::sdk {
 	class IShadowMgr final : public Interface {
 	public:
 		union {
-			// the client's BuildFlashlight asks this before it enumerates any leaf. when it is set, and with a condition
-			// on the render context, it projects the light without receivers. a projection built in one mode is only
-			// valid in it.
+			// the client's BuildFlashlight asks this before it enumerates any leaf. when it is set, and with a
+			// condition on the render context, it projects the light without receivers. a projection built in one mode
+			// is only valid in it.
 			Virtual< bool( ), 29 > LeaflessFlashlightMode;
 		};
 	};

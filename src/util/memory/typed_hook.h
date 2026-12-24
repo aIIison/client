@@ -48,8 +48,12 @@ namespace p2sr {
 
 		// in a method table of that module.
 		bool replace_entry( void** entry, const Module& module, void* ours ) {
-			return !next( ) && module.contains( Address{ entry }, sizeof( void* ) ) && *entry &&
-			       m_parts.m_method.install( entry, ours );
+			return module.contains( Address{ entry }, sizeof( void* ) ) && replace_entry( entry, ours );
+		}
+
+		// in any method table.
+		bool replace_entry( void** entry, void* ours ) {
+			return !next( ) && *entry && m_parts.m_method.install( entry, ours );
 		}
 
 		// at one direct call.
@@ -125,6 +129,14 @@ namespace p2sr {
 		template < callback_fn_t callback >
 		bool install_on_top( entry_t entry, const Module& module ) {
 			return replace_entry( entry.m_slot, module, reinterpret_cast< void* >( &called_by_game< callback > ) );
+		}
+
+		// in the method table that an object has now, which another plugin may have put there as a copy of its class's:
+		// only the function in it has to be the module's.
+		template < callback_fn_t callback >
+		bool install_in_object( entry_t entry, const Module& module ) {
+			return entry && module.contains( entry.function( ) ) &&
+			       replace_entry( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
 		// the same with a callback that also gets where the game's call of it returns to.

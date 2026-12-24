@@ -1,8 +1,7 @@
 #include "queued_frames.h"
 
-#include "fixes_signatures.h"
 #include "functor.h"
-#include "interfaces/material_system.h"
+#include "linux_build.h"
 
 #include <cstring>
 #include <limits>
@@ -13,8 +12,7 @@
 // side.
 namespace p2sr {
 
-	QueuedFrames*                          QueuedFrames::m_instance{ };
-	std::atomic< QueuedFrames::void_fn_t > QueuedFrames::m_force_single_original{ };
+	QueuedFrames* QueuedFrames::m_instance{ };
 
 	namespace {
 		// what the engine's own queued contexts are aligned to.
@@ -82,19 +80,17 @@ namespace p2sr {
 		if( m_active && m_in_main_thread( ) )
 			drain( m_materials );
 
-		m_begin_frame.remove( );
+		m_BeginFrame.remove( );
 
 		// the third stack goes once nothing uses it.
 		if( m_third_stack && !m_active && *m_render_data_index < 2 ) {
-			m_stack_term( render_data_stack( 2 ) );
-			std::memset( render_data_stack( 2 ), 0, static_cast< std::size_t >( m_layout->render_data_stack_size ) );
+			sdk::CMemoryStack::Term( render_data_stack( 2 ) );
+			std::memset( render_data_stack( 2 ), 0, sdk::CMemoryStack::size );
 			m_third_stack = false;
 		}
 
-		m_end_frame.remove( );
-
-		if( m_force_single.remove( ) )
-			m_force_single_original.store( nullptr, std::memory_order_release );
+		m_EndFrame.remove( );
+		m_ForceSingleThreaded.remove( );
 
 		// and so does the third context.
 		m_active = false;
@@ -117,52 +113,48 @@ namespace p2sr {
 
 	// -- the hooks --
 
-	void P2SR_THISCALL_HOOK QueuedFrames::EndFrame( sdk::CMaterialSystem* self P2SR_EDX ) {
-		QueuedFrames* ring     = m_instance;
-		const auto    original = ring ? ring->m_end_frame.previous< end_frame_fn_t >( ) : nullptr;
-		if( !original )
-			return;
+	void QueuedFrames::EndFrame( sdk::CMaterialSystem* materials ) {
+		QueuedFrames* ring = m_instance;
 
 		// a queued frame flip goes over the ring, once there is a third context.
-		if( ring->fast_path_allowed( self ) && ( ring->m_private || ring->make_context( self ) ) ) {
-			ring->run_ring( self );
+		if( ring && ring->fast_path_allowed( materials ) && ( ring->m_private || ring->make_context( materials ) ) ) {
+			ring->run_ring( materials );
 			return;
 		}
 
 		// anything else is the engine's.
-		ring->drain( self );
-		original( self );
+		if( ring )
+			ring->drain( materials );
+
+		m_EndFrame.original( materials );
 	}
 
 	// the engine's flip (MarkRenderDataUnused) sets index = 1 - index, frees that stack, and BeginFrame records into
 	// it. steer it onto the stack of the context recording this frame, whose job was waited for, so the flip never
 	// resets a stack a job in flight still reads.
-	void P2SR_THISCALL_HOOK QueuedFrames::BeginFrame( void* self P2SR_EDX, float frame_time ) {
-		QueuedFrames* ring     = m_instance;
-		const auto    original = ring ? ring->m_begin_frame.previous< begin_frame_fn_t >( ) : nullptr;
-		if( !original )
-			return;
+	void QueuedFrames::BeginFrame( sdk::CMaterialSystem* materials, float frame_time ) {
+		QueuedFrames* ring   = m_instance;
+		const int     target = ring && ring->m_active ? ring->m_render_data_target : -1;
 
 		// without the ring the engine's own flip is right.
-		const int target = ring->m_render_data_target;
-		int&      index  = *ring->m_render_data_index;
-		if( !ring->m_active || target < 0 ) {
-			original( self, frame_time );
+		if( target < 0 ) {
+			m_BeginFrame.original( materials, frame_time );
 			return;
 		}
 
 		// the slot named before the flip must hold the stack just recorded, as the engine leaves it
 		// (CMatRenderContext::OnRenderDataUnreferenced frees the indexed stack whenever the shared lock count drops to
 		// zero), and the slot the flip lands on must hold the target.
+		int&               index    = *ring->m_render_data_index;
 		const int          recorded = index;
 		const stack_flip_t flip     = plan_flip( recorded, target );
-		const std::size_t  size     = static_cast< std::size_t >( ring->m_layout->render_data_stack_size );
+		constexpr auto     size     = sdk::CMemoryStack::size;
 
 		// the third stack has no slot of its own, so it is parked in the one that needs it.
 		void* const third  = ring->render_data_stack( 2 );
 		void* const parked = flip.m_parked >= 0 ? ring->render_data_stack( static_cast< std::size_t >( flip.m_parked ) )
 		                                        : nullptr;
-		std::uint8_t engine_stack[ material_system::max_render_data_stack_size ];
+		std::uint8_t engine_stack[ size ];
 
 		if( parked ) {
 			std::memcpy( engine_stack, parked, size );
@@ -170,7 +162,7 @@ namespace p2sr {
 		}
 
 		index = flip.m_before;
-		original( self, frame_time );
+		m_BeginFrame.original( materials, frame_time );
 
 		// BeginFrame returns early outside the main thread or mid-frame.
 		const bool flipped = index == flip.m_landing;
@@ -187,16 +179,15 @@ namespace p2sr {
 	// CMaterialSystem::ForceSingleThreaded (a save, a load, a config change) waits for m_pActiveAsyncJob, replays and
 	// shuts down the engine's two queued contexts, and renders on the hardware context from then on. it doesn't know
 	// the third: a frame left in there would replay later, with functors whose objects are long gone.
-	void P2SR_THISCALL_HOOK QueuedFrames::ForceSingleThreaded( sdk::CMaterialSystem* self P2SR_EDX ) {
+	void QueuedFrames::ForceSingleThreaded( sdk::CMaterialSystem* materials ) {
 		QueuedFrames* ring    = m_instance;
-		const bool    running = ring && ring->m_active && self == ring->m_materials;
+		const bool    running = ring && ring->m_active && materials == ring->m_materials;
 
 		// so wait for every job and replay that frame first, in order.
 		if( running && ring->m_in_main_thread( ) )
-			ring->drain( self );
+			ring->drain( materials );
 
-		if( const void_fn_t original = m_force_single_original.load( std::memory_order_acquire ) )
-			original( self );
+		m_ForceSingleThreaded.original( materials );
 	}
 
 	// -- the ring --
@@ -249,7 +240,7 @@ namespace p2sr {
 
 		// EndFrame's own per-frame hooks on the recording context and the system.
 		recording->end_frame_hook( );
-		materials->frame_hook( );
+		materials->frame_hook( 0 );
 
 		// the system hook applies config changes, through ForceSingleThreaded when they need it, which drained the
 		// ring: the engine then skips the flip, and its single-threaded tail runs in the next EndFrame.
@@ -430,8 +421,8 @@ namespace p2sr {
 	// -- the contexts --
 
 	void* QueuedFrames::tls_context( ) const noexcept {
-		if( m_tls_address )
-			return *m_tls_address( m_tls_index_entry );
+		if( m_tls_get_addr )
+			return *m_tls_get_addr( m_tls_index_entry );
 
 		return m_tls_get_value( m_tls_index );
 	}
@@ -447,8 +438,8 @@ namespace p2sr {
 	}
 
 	void QueuedFrames::set_recording_context( void* context ) noexcept {
-		if( m_tls_address )
-			*m_tls_address( m_tls_index_entry ) = context;
+		if( m_tls_get_addr )
+			*m_tls_get_addr( m_tls_index_entry ) = context;
 		else
 			m_tls_set_value( m_tls_index, context );
 	}
@@ -460,7 +451,8 @@ namespace p2sr {
 		// a build that inlines the constructor has IMaterialSystem's own CreateRenderContext instead. that also begins
 		// its queue from the hardware context; the ring begins it again before recording into it.
 		sdk::CMatQueuedRenderContext* context =
-		    m_layout->vmt_materials_create_context ? materials->CreateRenderContext( ) : construct_context( materials );
+		    os::linux_build ? materials->CreateRenderContext( sdk::IMaterialSystem::queued_context_type )
+		                    : construct_context( materials );
 		if( !context )
 			return false;
 
@@ -472,13 +464,13 @@ namespace p2sr {
 
 	// a context made exactly as the engine's two embedded ones are: through its constructor and Init.
 	sdk::CMatQueuedRenderContext* QueuedFrames::construct_context( sdk::CMaterialSystem* materials ) {
-		const auto size   = static_cast< std::size_t >( m_layout->queued_context_size );
-		void*      memory = ::operator new( size, context_alignment, std::nothrow );
+		constexpr auto size   = sdk::CMatQueuedRenderContext::size;
+		void*          memory = ::operator new( size, context_alignment, std::nothrow );
 		if( !memory )
 			return nullptr;
 
 		std::memset( memory, 0, size );
-		m_context_construct( memory );
+		sdk::CMatQueuedRenderContext::construct( memory );
 		m_context_init( memory, materials, materials->hardware_context( ) );
 
 		return static_cast< sdk::CMatQueuedRenderContext* >( memory );
@@ -493,11 +485,10 @@ namespace p2sr {
 
 		// what its destructor would let go and Shutdown doesn't: the call queue's 8 MB reservation. a savestate
 		// releases the context each time, and the leak ran a 32-bit game out of memory.
-		if( m_layout->queued_context_call_stack )
-			m_stack_term( reinterpret_cast< std::uint8_t* >( m_private ) + m_layout->queued_context_call_stack );
+		sdk::CMemoryStack::Term( m_private->call_stack( ) );
 
 		// CreateRenderContext took it from the engine's allocator.
-		if( m_layout->vmt_materials_create_context )
+		if( m_mem_alloc )
 			( *m_mem_alloc )->Free( m_private );
 		else
 			::operator delete( m_private, context_alignment );
@@ -506,13 +497,10 @@ namespace p2sr {
 		m_contexts[ 2 ] = nullptr;
 	}
 
-	// the engine's two stacks are an array; the third overlays the buffer after them.
-	void* QueuedFrames::render_data_stack( std::size_t index ) const noexcept {
-		const std::ptrdiff_t offset = index < 2
-		                                  ? static_cast< std::ptrdiff_t >( index ) * m_layout->render_data_stack_size
-		                                  : m_layout->third_render_data_stack;
-
-		return m_render_data_stacks + offset;
+	// the engine's two stacks are an array, and it finds a stack by its index in there: the third has to lie right
+	// after them.
+	sdk::CMemoryStack* QueuedFrames::render_data_stack( std::size_t index ) const noexcept {
+		return reinterpret_cast< sdk::CMemoryStack* >( m_render_data_stacks + index * sdk::CMemoryStack::size );
 	}
 
 	// sets the third render-data stack up like the engine's two.
@@ -521,13 +509,13 @@ namespace p2sr {
 			return true;
 
 		// it starts zeroed, with the sizes the engine gave its own.
-		const auto* engine_stack = static_cast< const sdk::CMemoryStack* >( render_data_stack( 0 ) );
-		void*       stack        = render_data_stack( 2 );
-		std::memset( stack, 0, static_cast< std::size_t >( m_layout->render_data_stack_size ) );
+		const sdk::CMemoryStack* engine_stack = render_data_stack( 0 );
+		sdk::CMemoryStack*       stack        = render_data_stack( 2 );
+		std::memset( stack, 0, sdk::CMemoryStack::size );
 
 		// the engine's own set-up reserves its memory.
-		if( !m_stack_init( stack, nullptr, engine_stack->m_maxSize, engine_stack->commit_size( ), 0,
-		                   engine_stack->m_alignment ) )
+		if( !sdk::CMemoryStack::Init( stack, nullptr, engine_stack->m_maxSize, engine_stack->commit_size( ), 0,
+		                              engine_stack->m_alignment ) )
 			return false;
 
 		m_third_stack = true;
@@ -569,23 +557,21 @@ namespace p2sr {
 	}
 
 	sdk::CJob* QueuedFrames::build_job( void* functor ) noexcept {
-		const material_system::layout_t& layout = *m_layout;
-
-		void* memory = m_allocate( layout.job_size );
+		void* memory = m_allocate( sdk::CJob::size );
 		if( !memory )
 			return nullptr;
 
 		// MSVC's EndFrame calls CFunctorJob's constructor and may mark the job for the queue.
-		if( !gcc_build( ) ) {
+		if( m_job_construct ) {
 			sdk::CJob* job = m_job_construct( memory, functor, nullptr );
 			if( *m_priority_cvar && ( *m_priority_cvar )->m_nValue != 0 )
-				job->m_flags( ) |= layout.job_flag_queue;
+				job->set_queue_flag( );
 
 			return job;
 		}
 
 		// GCC's builds it in place: its fields, its completion event, its vtables and the functor.
-		std::memset( memory, 0, layout.job_size );
+		std::memset( memory, 0, sdk::CJob::size );
 
 		auto* job = static_cast< sdk::CJob* >( memory );
 		job->set_first_fields( );
@@ -598,12 +584,12 @@ namespace p2sr {
 	// a job goes to the thread pool EndFrame uses: g_pThreadPool on MSVC, the material system's own one-thread pool on
 	// GCC.
 	void QueuedFrames::add_job( sdk::CMaterialSystem* materials, sdk::CJob* job ) {
-		sdk::IThreadPool* pool = gcc_build( ) ? m_job_pool( materials ) : *m_thread_pool;
+		sdk::IThreadPool* pool = m_job_pool ? m_job_pool( materials ) : *m_thread_pool;
 		pool->AddJob( job );
 	}
 
 	bool QueuedFrames::job_finished( sdk::CJob* job ) const noexcept {
-		return gcc_build( ) ? !job->waiting( ) : m_job_finished( job );
+		return m_job_finished ? m_job_finished( job ) : !job->waiting( );
 	}
 
 	void QueuedFrames::finish_job( std::size_t index ) {
@@ -618,7 +604,7 @@ namespace p2sr {
 			return;
 
 		// MSVC's calls the job's own WaitForFinish.
-		if( !gcc_build( ) ) {
+		if( m_job_wait ) {
 			m_job_wait( job, wait_forever );
 			return;
 		}
@@ -641,7 +627,7 @@ namespace p2sr {
 	void QueuedFrames::wait_job_event( sdk::CJob* job ) const {
 		void* event = job->m_CompleteEvent( );
 
-		if( gcc_build( ) )
+		if( m_event_wait )
 			m_event_wait( event, wait_forever );
 		else if( void* handle = *static_cast< void** >( event ) )
 			m_wait_for_object( handle, wait_forever );

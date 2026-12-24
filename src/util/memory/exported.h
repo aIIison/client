@@ -1,26 +1,56 @@
 #pragma once
 
 #include "function.h"
+#include "linux_build.h"
+#include "on_linux.h"
 
 namespace p2sr {
 
-	// a function that one of the game's modules exports, by its name there.
-	template < typename function_t >
-	class Exported {
+	// something that one of the game's modules exports, by its name there. what both classes below are made of.
+	class ExportedName {
 	public:
-		using function_fn_t = function_pointer_t< function_t >;
-
-		constexpr Exported( find_module_fn_t module, const char* name ) noexcept : m_module{ module }, m_name{ name } {
+		constexpr ExportedName( find_module_fn_t module, const char* name ) noexcept
+		    : m_module{ module }, m_name{ name } {
 		}
 
-		// where it is; null when the module doesn't export it. it looks each time, so only an install asks.
-		function_fn_t operator&( ) const {
-			return m_module( ).export_function< function_fn_t >( m_name );
+		constexpr ExportedName( find_module_fn_t module, const char* name, linux_signature_t linux_name ) noexcept
+		    : m_module{ module }, m_name{ os::linux_build ? linux_name.m_text : name } {
+		}
+
+	protected:
+		// null when the module doesn't export it, and without a name on this OS.
+		template < typename pointer_t >
+		pointer_t find( ) const {
+			return m_module( ).export_function< pointer_t >( m_name );
 		}
 
 	private:
 		find_module_fn_t m_module;
 		const char*      m_name;
+	};
+
+	// a function.
+	template < typename function_t >
+	class Exported : public ExportedName {
+	public:
+		using ExportedName::ExportedName;
+
+		// where it is, or null. it looks each time, so only an install asks.
+		function_pointer_t< function_t > operator&( ) const {
+			return find< function_pointer_t< function_t > >( );
+		}
+	};
+
+	// a variable.
+	template < typename value_t >
+	class ExportedGlobal : public ExportedName {
+	public:
+		using ExportedName::ExportedName;
+
+		// the same.
+		value_t* operator&( ) const {
+			return find< value_t* >( );
+		}
 	};
 
 }

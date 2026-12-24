@@ -2,7 +2,7 @@
 
 #include "engine_signatures.h"
 #include "interfaces/filesystem.h"
-#include "interfaces/materials.h"
+#include "materialsystem/material_system.h"
 
 #include <algorithm>
 #include <climits>
@@ -36,19 +36,15 @@ namespace p2sr {
 		if( !self.m_contains || !self.m_contains( self.m_context, name ) )
 			return false;
 
-		// a material's always reloads, a texture only where that works.
-		if( !texture_file( name ) )
-			return true;
+		if( texture_file( name ) )
+			self.m_textures = true;
 
-		++( self.m_textures ? self.m_reloaded : self.m_skipped );
-		return self.m_textures;
+		return true;
 	}
 
 	bool AssetMounts::supported( const game::engine_signatures_t& signatures ) noexcept {
-		const bool mounts = signatures.file_system_add_vpk_file_slot && signatures.file_system_remove_vpk_file_slot;
-		const bool reads  = signatures.file_system_async_finish_all_slot != 0;
-
-		return mounts && reads && signatures.material_system_reload_files_slot;
+		return signatures.file_system_add_vpk_file_slot && signatures.file_system_remove_vpk_file_slot &&
+		       signatures.file_system_async_finish_all_slot;
 	}
 
 	bool AssetMounts::install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
@@ -59,14 +55,6 @@ namespace p2sr {
 		if( !file_system || !material_system || !supported( signatures ) )
 			return false;
 
-		// textures reload in place only where every material can be marked changed after them: all of this or nothing.
-		const bool walks_materials = signatures.material_system_first_material_slot &&
-		                             signatures.material_system_next_material_slot &&
-		                             signatures.material_system_invalid_material_slot;
-		const bool marks_one = signatures.material_system_get_material_slot &&
-		                       signatures.material_report_var_changed_slot;
-
-		m_marks_materials = walks_materials && marks_one;
 		m_material_system = material_system;
 		m_file_system     = file_system;
 
@@ -92,7 +80,6 @@ namespace p2sr {
 		m_sounds.remove( );
 		m_file_system     = nullptr;
 		m_material_system = nullptr;
-		m_marks_materials = false;
 	}
 
 	void AssetMounts::mount( const char* base ) {
@@ -130,19 +117,17 @@ namespace p2sr {
 		finish_reads( );
 	}
 
-	std::size_t AssetMounts::reload_files( contains_fn_t contains, void* context ) {
+	void AssetMounts::reload_files( contains_fn_t contains, void* context ) {
 		if( !m_material_system || !contains )
-			return 0;
+			return;
 
-		ReloadGate    gate{ contains, context, textures_reload( ) };
+		ReloadGate    gate{ contains, context };
 		sdk::FileList list{ &ReloadGate::contains, &gate };
 		m_material_system->ReloadFilesInList( &list );
 
 		// the textures' handles changed, and nothing has drawn since.
-		if( gate.reloaded( ) > 0 )
+		if( gate.reloads_textures( ) )
 			mark_materials( );
-
-		return gate.skipped( );
 	}
 
 	void AssetMounts::reload_all( ) {
@@ -150,18 +135,11 @@ namespace p2sr {
 			return;
 
 		m_material_system->ReloadMaterials( nullptr );
-
-		if( !textures_reload( ) )
-			return;
-
 		m_material_system->ReloadTextures( );
 		mark_materials( );
 	}
 
 	void AssetMounts::mark_materials( ) {
-		if( !m_material_system || !textures_reload( ) )
-			return;
-
 		const sdk::MaterialHandle_t invalid = m_material_system->InvalidMaterial( );
 		sdk::MaterialHandle_t       handle  = m_material_system->FirstMaterial( );
 

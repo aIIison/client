@@ -63,48 +63,34 @@ namespace p2sr {
 		// rest of the frame, as for mat_reloadmaterial, so its render thread opens no file.
 		void settle( );
 
-		// picks what ReloadFilesInList reloads of the files contains( name ) is true for: every material, but a loaded
-		// texture only when textures reload in place (mark_materials), else it counts as skipped. a material left alone
-		// would keep the texture's old handles (docs/re/modpacks.md "A texture's handles").
+		// picks what ReloadFilesInList reloads: the files contains( name ) is true for. it notes whether a texture is
+		// among them, whose materials then have to let go of its old handles (docs/re/modpacks.md "A texture's
+		// handles").
 		class ReloadGate {
 		public:
-			ReloadGate( contains_fn_t contains, void* context, bool textures ) noexcept
-			    : m_contains{ contains }, m_context{ context }, m_textures{ textures } {
+			ReloadGate( contains_fn_t contains, void* context ) noexcept
+			    : m_contains{ contains }, m_context{ context } {
 			}
 
 			// the contains_fn_t the material system's list calls, with the gate as its context.
 			static bool contains( void* gate, const char* name );
 
-			// textures it let reload, and textures it kept from reloading.
-			std::size_t reloaded( ) const noexcept {
-				return m_reloaded;
-			}
-
-			std::size_t skipped( ) const noexcept {
-				return m_skipped;
+			bool reloads_textures( ) const noexcept {
+				return m_textures;
 			}
 
 		private:
 			contains_fn_t m_contains;
 			void*         m_context;
-			bool          m_textures;
-			std::size_t   m_reloaded{ };
-			std::size_t   m_skipped{ };
+			bool          m_textures{ };
 		};
 
-		// a changed texture reloads in place: every material can be marked changed on this OS. without it a
-		// texture the game has loaded keeps its old version until a restart.
-		bool textures_reload( ) const noexcept {
-			return m_marks_materials;
-		}
-
 		// reloads every material and texture whose file contains( name ) is true for, after settle( ) in the same
-		// frame. names are "materials/<name>.vmt" or ".vtf", in any case and with either slash. returns how many
-		// changed textures were left as they are: none where textures_reload( ).
-		std::size_t reload_files( contains_fn_t contains, void* context );
+		// frame. names are "materials/<name>.vmt" or ".vtf", in any case and with either slash.
+		void reload_files( contains_fn_t contains, void* context );
 
-		// reloads every material, as mat_reloadallmaterials does, and where textures_reload( ) every texture, as
-		// mat_reloadtextures does. for when too much changed.
+		// reloads every material and texture, as mat_reloadallmaterials and mat_reloadtextures do. for when too much
+		// changed.
 		void reload_all( );
 
 		// changed models reload in the running map: the model reload was found on this OS.
@@ -140,7 +126,6 @@ namespace p2sr {
 
 		sdk::IFileSystem*          m_file_system{ };
 		sdk::IMaterialSystem*      m_material_system{ };
-		bool                       m_marks_materials{ };  // else textures don't reload in place
 		ModelReload                m_models;
 		SoundReload                m_sounds;
 		std::vector< std::string > m_mounted;  // what remove( ) takes out

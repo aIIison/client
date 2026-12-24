@@ -12,7 +12,7 @@
 #include "interfaces/filesystem.h"
 #include "inputsystem/input_system.h"
 #include "interfaces/sound.h"
-#include "interfaces/thread_pool.h"
+#include "vstdlib/job_thread.h"
 #include "kept_memory.h"
 #include "module.h"
 #include "os.h"

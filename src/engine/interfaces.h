@@ -6,7 +6,7 @@
 #include "interfaces/demo.h"
 #include "interfaces/engine.h"
 #include "interfaces/filesystem.h"
-#include "interfaces/materials.h"
+#include "materialsystem/material_system.h"
 #include "interfaces/server.h"
 #include "interfaces/shadow.h"
 #include "interfaces/sound.h"

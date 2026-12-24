@@ -4,7 +4,6 @@
 #include "assets/asset_mounts.h"
 #include "game_state.h"
 #include "level_reload.h"
-#include "text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -82,15 +81,11 @@ namespace p2sr::modpacks {
 			std::string       text;
 			const std::size_t materials = changes.m_materials.size( );
 
-			// materials and textures. a texture the game had loaded may stay as it is until a restart.
+			// materials and textures.
 			if( materials > Modpacks::max_live_files )
 				append_sentence( text, "Reloaded every material: %zu file%s changed.", materials );
-			else if( materials > done.m_textures_kept )
-				append_sentence( text, "Reloaded %zu material and texture file%s.", materials - done.m_textures_kept );
-
-			if( done.m_textures_kept > 0 )
-				append_sentence( text, "%zu texture file%s the game had loaded change%s after a restart.",
-				                 done.m_textures_kept );
+			else if( materials > 0 )
+				append_sentence( text, "Reloaded %zu material and texture file%s.", materials );
 
 			const char* models = done.m_models_live ? "Reloaded every loaded model: %zu model file%s changed."
 			                                        : "%zu model file%s change%s when the game loads the model again.";
@@ -218,7 +213,7 @@ namespace p2sr::modpacks {
 		for( std::size_t index = added; index-- > 0; )
 			mounts.mount( m_plan[ index ].m_base.c_str( ) );
 
-		done.m_textures_kept = reload_textures( mounts );
+		reload_materials( mounts );
 
 		// every loaded model, read again from the mounts as they are now, before anything draws or
 		// streams one from the old ones.
@@ -226,21 +221,16 @@ namespace p2sr::modpacks {
 			done.m_models_live = mounts.reload_models( );
 	}
 
-	// the changed materials and textures; returns how many textures stay as they are. a changed texture
-	// reloads in place only where the client can make the materials let go of its old handles.
-	std::size_t Modpacks::reload_textures( AssetMounts& mounts ) {
+	// the changed materials and textures.
+	void Modpacks::reload_materials( AssetMounts& mounts ) {
 		std::vector< std::string >& paths = m_changes.m_materials;
 		if( paths.empty( ) )
-			return 0;
+			return;
+
 		if( paths.size( ) <= max_live_files )
-			return mounts.reload_files( &changed_file, &paths );
-
-		mounts.reload_all( );
-		if( mounts.textures_reload( ) )
-			return 0;
-
-		const auto texture = []( const std::string& path ) { return ends_with( path, ".vtf" ); };
-		return static_cast< std::size_t >( std::count_if( paths.begin( ), paths.end( ), texture ) );
+			mounts.reload_files( &changed_file, &paths );
+		else
+			mounts.reload_all( );
 	}
 
 	// every loaded sound whose file changed is dropped later, once no map is loaded (try_drop_sounds):

@@ -1,7 +1,7 @@
 #include "paint_pool.h"
 
 #include "engine_signatures.h"
-#include "interfaces/thread_pool.h"
+#include "vstdlib/job_thread.h"
 #include "module.h"
 
 namespace p2sr::savestates::paint_pool {
@@ -96,7 +96,7 @@ namespace p2sr::savestates::paint_pool {
 			return;
 
 		// no renderer is left to do it.
-		( *g_pool )->Stop( );
+		( *g_pool )->Stop( -1 );
 		g_destroy( *g_pool );
 		*g_pool = nullptr;
 	}

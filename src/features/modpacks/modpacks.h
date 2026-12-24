@@ -51,9 +51,8 @@ namespace p2sr::modpacks {
 
 	// what a change did in the running map, for the state's text.
 	struct applied_t {
-		std::size_t m_textures_kept{ };  // loaded ones that changed, but stay as they are until a restart
-		bool        m_models_live{ };    // every loaded model was read again
-		bool        m_sounds_live{ };    // a played sound that changed is dropped once no map is loaded
+		bool m_models_live{ };  // every loaded model was read again
+		bool m_sounds_live{ };  // a played sound that changed is dropped once no map is loaded
 	};
 
 	class Modpacks {
@@ -183,10 +182,10 @@ namespace p2sr::modpacks {
 		bool must_hold( const game_state_t& state ) const;
 
 		// true when it changed anything.
-		bool        apply( AssetMounts& mounts );
-		void        change_mounts( AssetMounts& mounts, applied_t& done );
-		std::size_t reload_textures( AssetMounts& mounts );
-		void        queue_sounds( );
+		bool apply( AssetMounts& mounts );
+		void change_mounts( AssetMounts& mounts, applied_t& done );
+		void reload_materials( AssetMounts& mounts );
+		void queue_sounds( );
 
 		// in a loaded map, takes out now what of a removal can come out (removal_now) and leaves the rest
 		// planned.
