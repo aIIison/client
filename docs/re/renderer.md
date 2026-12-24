@@ -145,7 +145,8 @@ by the address, then each was checked in REA.
   `ev_96d26cb6ea6a`, `xrefs` `ev_116debfe1e97`, `resolve_containing_procedure`
   `ev_84f214272c8e`.
 - **Confidence:** observed. **Status:** verified (static, Windows). Not yet seen in the game by
-  this project; p2boost uses the same signature and offset in its released builds.
+  this project; p2boost finds the same global in its released builds, with a longer signature
+  around the same store.
 - **Risks:** the global is 0 until the shader device initialises and after it shuts down, so
   `find_dxvk_device` returns `nullptr` before the engine has created the window, which is
   exactly when our core starts. Callers must treat `nullptr` as "not yet", not as failure, and
@@ -322,7 +323,7 @@ holds for the game's own, older (v2.0) build.
   ```
   83 EC 08              sub  esp, 8
   89 2D F8 AF 11 00     mov  [0x11aff8], ebp    ; the new device; offset 5 is the global's address
-  68 E1 0D 74 5E        push 0x5e740de1         ; the marker the Windows signature also contains
+  68 E1 0D 74 5E        push 0x5e740de1         ; the marker the Windows code pushes too
   53                    push ebx
   E8 ...                call 0x51be0
   ```

@@ -117,7 +117,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 ### How CEngine::Frame waits (Windows, `engine.dll` `a9c3aa41…`, build 27196539)
 
 `CEngine::Frame` is `0x101fa230` in this build (the function holding the match of the host frame's call at
-`0x101fa3f8`; it enters the `CEngine::Frame` VProf scope). Each call:
+`0x101fa407`; it enters the `CEngine::Frame` VProf scope). Each call:
 1. `call [Plat_FloatTime]` at `0x101fa264`; `fst double [esi+10h]`, then
    `fsub double [esi+20h]` gives the real time since the previous call (stored as a float at
    `[ebp-4]`), which is added to the float at `[esi+18h]` (`CEngine::m_accumulated_time`);
@@ -232,10 +232,10 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   at most 0.1 s a frame, so a cap under 10 fps runs game time slow whatever the client does). The
   pacing held no frame there: frames never queued behind that renderer. A Linux machine with a GPU
   is still owed for the pacing and a 300 fps cap.
-- **Risks:** a game update that moves the fields changes the call site's bytes or
-  `frame_limiter`'s signature (the host frame's call reads `[esi+18h]` in the same function), so it
-  fails closed first. The hook calls the engine's own check first and never holds a call longer
-  than 250 ms.
+- **Risks:** a game update that moves `[esi+18h]` changes `CEngine::frame_tail`, which clears it at
+  the end of the same function. The limiter doesn't install without that signature, so it fails
+  closed first. The hook calls the engine's own check first and never holds a call longer than
+  250 ms.
 
 ## Display modes and the present path (#1167)
 
