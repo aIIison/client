@@ -18,8 +18,8 @@ namespace p2sr::sdk {
 		// whether a client can see the entity, which takes a CCheckTransmitInfo (docs/re/server_fixes.md).
 		static inline Function< bool( CServerNetworkProperty* property, const void* info ) > IsInPVS{
 		    server, "55 8B EC 51 53 | 8B 5D 08 56 57 33 FF 89",
-		    on_linux( "55 57 56 53 31 DB | 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10 20 00 00 89 C2 "
-		              "0F 85" ) };
+		    "55 57 56 53 31 DB | 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10 20 00 00 89 C2 "
+		    "0F 85" };
 	};
 
 	static_assert( offsetof( CServerNetworkProperty, m_pPev ) == 0x0c, "CServerNetworkProperty ABI changed" );

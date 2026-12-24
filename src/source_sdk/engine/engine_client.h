@@ -82,7 +82,7 @@ namespace p2sr::sdk {
 
 			// the mouse's counts since the last read, which the client asks for on Linux only. ignore_next is set when
 			// the game throws them away (docs/re/raw_mouse.md).
-			Virtual< void( int* x, int* y, bool ignore_next ), linux_only, on_linux( 161 ) > GetMouseDelta;
+			Virtual< void( int* x, int* y, bool ignore_next ), linux_only, 161 > GetMouseDelta;
 		};
 	};
 	static_assert( sizeof( IVEngineClient ) == 1, "nothing may stand before a Virtual" );

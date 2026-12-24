@@ -84,7 +84,7 @@ namespace p2sr::sdk {
 
 			// INetChannel's own, after a destructor: who takes the channel's messages. on the server, that is the
 			// client the channel belongs to.
-			Virtual< CBaseClient*( ), 50, on_linux( 51 ) > GetMsgHandler;
+			Virtual< CBaseClient*( ), 50, 51 > GetMsgHandler;
 		};
 
 		// the connection itself, which starts with this interface.

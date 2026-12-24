@@ -38,7 +38,7 @@ namespace p2sr::sdk {
 	class IHandleEntity final : public Interface {
 	public:
 		union {
-			Virtual< const std::uint32_t&( ), 2, on_linux( 3 ) > GetRefEHandle;
+			Virtual< const std::uint32_t&( ), 2, 3 > GetRefEHandle;
 		};
 	};
 	static_assert( sizeof( IHandleEntity ) == 1, "nothing may stand before a Virtual" );

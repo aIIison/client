@@ -19,13 +19,13 @@ namespace p2sr::sdk {
 		                              std::uint32_t commit_size, std::uint32_t initial_commit,
 		                              std::uint32_t alignment ) >
 		    Init{ material_system, "55 8B EC 8B 45 0C 83 EC",
-		          on_linux( "55 57 56 53 83 EC 14 8B 74 24 28 8B 5C 24 3C 8B 44 24 30 C6 46 11 00 89 46 18 8D 43 03 "
-		                    "83 E0 FC 89 46 1C" ) };
+		          "55 57 56 53 83 EC 14 8B 74 24 28 8B 5C 24 3C 8B 44 24 30 C6 46 11 00 89 46 18 8D 43 03 "
+		          "83 E0 FC 89 46 1C" };
 
 		static inline Function< void( CMemoryStack* stack ) > Term{
 		    material_system, "53 56 8B F1 8B 4E",
-		    on_linux( "53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A "
-		              "FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00" ) };
+		    "53 83 EC 08 8B 5C 24 10 8B 43 0C 85 C0 74 ? 3B 43 04 72 ? 8B 15 ? ? ? ? 83 EC 08 83 E0 FC 8B 0A "
+		    "FF 70 FC 52 FF 51 08 C7 43 0C 00 00 00 00" };
 
 		std::uint8_t  m_unknown_00[ 0x18 ];
 		std::uint32_t m_maxSize;

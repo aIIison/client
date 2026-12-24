@@ -139,7 +139,7 @@ namespace p2sr::sdk {
 			Virtual< IMatRenderContext*( ), 113 > GetRenderContext;
 
 			// makes a context with the engine's allocator. nothing needs it on Windows, so its slot there isn't known.
-			Virtual< CMatQueuedRenderContext*( int type ), linux_only, on_linux( 118 ) > CreateRenderContext;
+			Virtual< CMatQueuedRenderContext*( int type ), linux_only, 118 > CreateRenderContext;
 
 			// whether EndFrame may end this frame. the name is ours.
 			Virtual< bool( ), 128 > can_end_frame;

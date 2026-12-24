@@ -12,7 +12,7 @@ namespace p2sr::sdk {
 		// run's start"). the name is ours.
 		static inline Function< void( CPortalMPGameRules* rules ) > StartRun{
 		    server, "55 8B EC 51 A1 ? ? ? ? | 53 BB 01 00 00 00 89 4D",
-		    on_linux( "55 57 56 53 83 EC 1C | A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00" ) };
+		    "55 57 56 53 83 EC 1C | A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00" };
 	};
 
 }

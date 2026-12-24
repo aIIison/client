@@ -34,13 +34,13 @@ namespace p2sr::sdk {
 
 		// each a slot later on Linux, after GCC's second destructor.
 		union {
-			Virtual< const void*( int index ), 1, on_linux( 2 ) > GetModel;
+			Virtual< const void*( int index ), 1, 2 > GetModel;
 
 			// 0 or less for a model the map didn't precache.
-			Virtual< int( const char* name ), 2, on_linux( 3 ) > GetModelIndex;
+			Virtual< int( const char* name ), 2, 3 > GetModelIndex;
 
 			// the model's file name, models/... .mdl; "?" for a null model.
-			Virtual< const char*( const void* model ), 3, on_linux( 4 ) > GetModelName;
+			Virtual< const char*( const void* model ), 3, 4 > GetModelName;
 		};
 	};
 	static_assert( sizeof( IVModelInfoClient ) == 1, "nothing may stand before a Virtual" );

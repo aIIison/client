@@ -2,7 +2,6 @@
 
 #include "function.h"
 #include "linux_build.h"
-#include "on_linux.h"
 
 namespace p2sr {
 
@@ -13,8 +12,9 @@ namespace p2sr {
 		    : m_module{ module }, m_name{ name } {
 		}
 
-		constexpr ExportedName( find_module_fn_t module, const char* name, linux_signature_t linux_name ) noexcept
-		    : m_module{ module }, m_name{ os::linux_build ? linux_name.m_text : name } {
+		constexpr ExportedName( find_module_fn_t module, const char* name_on_windows,
+		                        const char* name_on_linux ) noexcept
+		    : m_module{ module }, m_name{ os::linux_build ? name_on_linux : name_on_windows } {
 		}
 
 	protected:

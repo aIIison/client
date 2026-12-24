@@ -13,8 +13,7 @@ namespace p2sr::sdk {
 		union {
 			// before a snapshot is read: how many of the player's commands it acknowledges, and how many ticks have
 			// passed since the last one.
-			Virtual< void( int acknowledged, int world_update, int ticks_elapsed ), 4, on_linux( 5 ) >
-			    PreEntityPacketReceived;
+			Virtual< void( int acknowledged, int world_update, int ticks_elapsed ), 4, 5 > PreEntityPacketReceived;
 		};
 	};
 	static_assert( sizeof( IPrediction ) == 1, "nothing may stand before a Virtual" );

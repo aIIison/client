@@ -23,7 +23,7 @@ namespace p2sr::sdk {
 			Virtual< void*( void* memory, std::size_t size ), 3, windows_only > Realloc;
 
 			Virtual< void( void* memory, const char* file, int line ), 4, windows_only > FreeDebug;
-			Virtual< void( void* memory ), 5, on_linux( 2 ) >                            Free;
+			Virtual< void( void* memory ), 5, 2 >                                        Free;
 
 			Virtual< void*( void* memory, std::size_t size, const char* file, int line ), 6, windows_only > ExpandDebug;
 			Virtual< void*( void* memory, std::size_t size ), 7, windows_only >                             Expand;
@@ -38,9 +38,9 @@ namespace p2sr::sdk {
 	static_assert( sizeof( IMemAlloc ) == 1, "nothing may stand before a Virtual" );
 
 	// tier0's pointer to it (docs/re/fixes.md). nothing needs it on Windows.
-	inline constexpr ExportedGlobal< IMemAlloc* > g_pMemAlloc{ tier0, nullptr, on_linux( "g_pMemAlloc" ) };
+	inline constexpr ExportedGlobal< IMemAlloc* > g_pMemAlloc{ tier0, nullptr, "g_pMemAlloc" };
 
 	// tier0's class of it, for the time before it has made the object. nothing needs it on Linux.
-	inline MethodTable< IMemAlloc > CStdMemAlloc{ tier0, class_name( ".?AVCStdMemAlloc@@" ), on_linux( nullptr ) };
+	inline MethodTable< IMemAlloc > CStdMemAlloc{ tier0, class_name( ".?AVCStdMemAlloc@@" ), nullptr };
 
 }

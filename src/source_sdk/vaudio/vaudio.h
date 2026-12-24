@@ -12,12 +12,12 @@ namespace p2sr::sdk {
 	public:
 		union {
 			// events: the IAudioStreamEvent that hands the decoder its data.
-			Virtual< void*( void* events ), 1, on_linux( 2 ) > CreateMP3StreamDecoder;
-			Virtual< void( void* decoder ), 2, on_linux( 3 ) > DestroyMP3StreamDecoder;
+			Virtual< void*( void* events ), 1, 2 > CreateMP3StreamDecoder;
+			Virtual< void( void* decoder ), 2, 3 > DestroyMP3StreamDecoder;
 		};
 	};
 	static_assert( sizeof( IVAudio ) == 1, "nothing may stand before a Virtual" );
 
-	inline MethodTable< IVAudio > CVAudio{ audio, class_name( ".?AVCVAudio@@" ), on_linux( "7CVAudio" ) };
+	inline MethodTable< IVAudio > CVAudio{ audio, class_name( ".?AVCVAudio@@" ), "7CVAudio" };
 
 }

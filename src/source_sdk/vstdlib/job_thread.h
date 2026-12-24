@@ -84,7 +84,7 @@ namespace p2sr::sdk {
 	public:
 		union {
 			// name: its threads', for debuggers.
-			Virtual< bool( const thread_pool_start_t& start, const char* name ), 3, on_linux( 23 ) > Start;
+			Virtual< bool( const thread_pool_start_t& start, const char* name ), 3, 23 > Start;
 
 			// ends its threads, once they are through with their jobs. -1: however long that takes.
 			Virtual< bool( int timeout ), 5 > Stop;

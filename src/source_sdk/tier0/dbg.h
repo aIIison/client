@@ -19,6 +19,6 @@ namespace p2sr::sdk {
 
 	// it has C++ linkage, so its name is what each compiler makes of it.
 	inline constexpr Exported< Free< void( const Color& color, const char* format, ... ) > > ConColorMsg{
-	    tier0, "?ConColorMsg@@YAXABVColor@@PBDZZ", on_linux( "_Z11ConColorMsgRK5ColorPKcz" ) };
+	    tier0, "?ConColorMsg@@YAXABVColor@@PBDZZ", "_Z11ConColorMsgRK5ColorPKcz" };
 
 }

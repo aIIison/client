@@ -18,7 +18,7 @@ namespace p2sr::sdk {
 
 		union {
 			// hands the sums out, scaled, and zeroes them.
-			Virtual< void( int* x, int* y ), linux_only, on_linux( 21 ) > GetMouseDelta;
+			Virtual< void( int* x, int* y ), linux_only, 21 > GetMouseDelta;
 
 			std::uint8_t m_pad0[ 0x24 ];
 		};
