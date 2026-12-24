@@ -6,23 +6,27 @@
     python scripts/shorten_signatures.py --self-test     checks this script
     python scripts/shorten_signatures.py --os linux --game <folder>     with copies of the other system's modules
 
-A signature keeps everything up to its last mark. The game's folder is only read.
+A signature keeps everything up to its last mark. It fits once at every address the module can be loaded at, where the
+addresses in its code are others. The game's folder is only read.
 """
 import argparse
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
-from check_signatures import REPO, Game, installed_game
-from game_image import Pattern
+from check_signatures import REPO, Game, installed_game, made_up_elf, made_up_pe
+from game_image import Image, Pattern
 from signature_source import MARK, Signature, read_source
 
 # fewer bytes than this could also turn up by chance in what the game writes while it runs.
 MIN_BYTES = 5
 
-# their bytes show that offsets the client uses are right, or are all replaced: none can go.
+# their bytes show that offsets the client uses are right, or are all replaced: none can go. CMaterialSystem's two show
+# in_end_frame( ) and thread_mode( ) on Linux.
 WHOLE = ('online_guest_checks', 'held_button_bits_t::code', 'host_state_worldbrush', 'shadowmgr', 'C_Paint_Input::ApplyMouse',
-         'first_clear_copy', 'second_clear_copy', 'ClearAllFlashlightMaterialBuckets')
+         'first_clear_copy', 'second_clear_copy', 'ClearAllFlashlightMaterialBuckets', 'CMaterialSystem::EndFrame',
+         'CMaterialSystem::ForceSingleThreaded')
 
 # plain signatures whose first byte is used, not only their marks.
 FROM_START = ('hud_update_globals', 'S_StopAllSounds', 'viewport_commit_skip')
@@ -61,38 +65,60 @@ def shortest(signature, image):
             if open_ends or sum(value is not None for value in part) < MIN_BYTES:
                 continue
 
-            if len(image.find(Pattern(part))) == 1:
+            if image.fits_once(Pattern(part)):
                 best = (start, end)
                 break
 
     return best
 
 
-class RecordedCode:
-    def __init__(self, code):
-        self.code = bytes.fromhex(code)
+# -- the test of this script, on made-up files --
 
-    def find(self, pattern):
-        def fits(at):
-            return all(value in (None, self.code[at + i]) for i, value in enumerate(pattern.values))
+def made_up_image(folder, build, code):
+    """A module with this code at 0x1000."""
+    path = folder / 'module'
+    path.write_bytes(build(bytes.fromhex(code)))
+    return Image(path)
 
-        return [at for at in range(len(self.code) - len(pattern.values) + 1) if fits(at)]
+
+def shortened(text, image, bare=False):
+    signature = Signature('Name', 'engine', text, 'file.h', 1)
+    signature.bare = bare
+    return text_between(signature, *shortest(signature, image))
+
+
+def test_marks(folder):
+    # two calls that differ only in what stands around them.
+    image = made_up_image(folder, made_up_pe, '558bec51 e811111111 53 558bec51 e822222222 56 8bf1 c3')
+
+    # a function keeps its start and what stands before |; one that leads somewhere else can lose its start.
+    assert shortened('55 8B EC 51 E8 ? ? ? ? 56 8B F1', image) == '55 8B EC 51 E8 ? ? ? ? 56'
+    assert shortened('53 55 8B EC 51 E8 | 22 22', image) == '53 55 8B EC 51 E8 |'
+    assert shortened('55 8B EC 51 [E8 ? ? ? ?] 56 8B F1 C3', image) == '8B EC 51 [E8 ? ? ? ?] 56'
+    assert shortened('55 8B EC 51 [1: E8 ? ? ? ?] 56 8B F1', image, bare=True) == '8B EC 51 [1: E8 ? ? ? ?] 56'
+
+
+def test_load_addresses(folder):
+    """Five bytes fit once in these files, but not at every load address: the addresses in the code can become them."""
+    signature = '55 8B EC 51 53 56 57 C3'
+
+    # Windows keeps the low 16 bits of an address, Linux only 12: there 0x10007b55 can end in 8b55 too.
+    code = '558bec51535657c3 557b0010 53569090 558b0010 53909090 558c0010 535657c3'
+    for build, expected in ((made_up_pe, '55 8B EC 51 53 56'), (made_up_elf, '55 8B EC 51 53 56 57')):
+        image = made_up_image(folder, build, code)
+        image.relocated = {0x1008: None, 0x1010: None, 0x1018: None}
+        assert shortened(signature, image) == expected
+
+    # two bytes of an import's address can be the signature's by chance, three can't.
+    image = made_up_image(folder, made_up_elf, '558bec51535657c3 558bec51 00000000')
+    image.relocated, image.symbols = {0x100c: 'import'}, {0x100c: 0}
+    assert shortened(signature, image) == '55 8B EC 51 53 56 57'
 
 
 def self_test():
-    # two calls that differ only in what stands around them.
-    image = RecordedCode('558bec51 e811111111 53 558bec51 e822222222 56 8bf1 c3')
-
-    def shortened(text, bare=False):
-        signature = Signature('Name', 'engine', text, 'file.h', 1)
-        signature.bare = bare
-        return text_between(signature, *shortest(signature, image))
-
-    # a function keeps its start and what stands before |; one that leads somewhere else can lose its start.
-    assert shortened('55 8B EC 51 E8 ? ? ? ? 56 8B F1') == '55 8B EC 51 E8 ? ? ? ? 56'
-    assert shortened('53 55 8B EC 51 E8 | 22 22') == '53 55 8B EC 51 E8 |'
-    assert shortened('55 8B EC 51 [E8 ? ? ? ?] 56 8B F1 C3') == '8B EC 51 [E8 ? ? ? ?] 56'
-    assert shortened('55 8B EC 51 [1: E8 ? ? ? ?] 56 8B F1', bare=True) == '8B EC 51 [1: E8 ? ? ? ?] 56'
+    for test in (test_marks, test_load_addresses):
+        with tempfile.TemporaryDirectory() as folder:
+            test(Path(folder))
 
     print('ok')
     return 0
@@ -124,6 +150,10 @@ def main():
 
         if len(image.find(signature.pattern)) != 1:
             print(f'{signature.name}  doesn\'t fit in one place; see scripts/check_signatures.py')
+            continue
+
+        if not image.fits_once(signature.pattern):
+            print(f'{signature.name}  doesn\'t fit in one place at every load address')
             continue
 
         start, end = shortest(signature, image)

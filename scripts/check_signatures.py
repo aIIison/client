@@ -10,7 +10,8 @@ Portal 2 update (docs/re/README.md, "After a game update").
     python scripts/check_signatures.py --accept          remembers this build as a good one, once all are found
     python scripts/check_signatures.py --self-test       checks this script
 
-Exits with 1 when one is missing or fits more than once. The game's folder is only read.
+Exits with 1 when one is missing or fits more than once, or can do that at another load address. The game's folder is
+only read.
 """
 import argparse
 import bisect
@@ -148,6 +149,9 @@ def check(signature, game):
     if len(places) > 1:
         return Result(signature, places, 'fits more than once')
 
+    if not image.fits_once(signature.pattern):
+        return Result(signature, places, 'doesn\'t fit in one place at every load address')
+
     return Result(signature, places, check_marks(signature, image, places[0]))
 
 
@@ -201,7 +205,7 @@ def unique_signature(image, place):
 
     for size in range(MIN_SUGGESTED, len(values) + 1):
         pattern = Pattern(values[:size])
-        if values[size - 1] is not None and len(image.find(pattern)) == 1:
+        if values[size - 1] is not None and image.fits_once(pattern):
             return pattern
 
     return None
@@ -450,6 +454,38 @@ def test_search(folder):
             assert check(Signature('forgotten', 'engine', text, '', 0), game).problem, text
 
 
+def test_load_addresses(folder):
+    """Two places that differ in the file, but not once the loader has written the address in the second one."""
+    first = bytes.fromhex('558bec51 53565790 0102030405060708 09')
+    second = bytes.fromhex('558bec51 53560010 0102030405060708 0a')
+    for system, name, build in (('windows', 'engine.dll', made_up_pe), ('linux', 'engine.so', made_up_elf)):
+        (folder / name).write_bytes(build(first + second))
+        game = Game(folder, system, {'engine': {system: name}})
+        image = game.image('engine')
+        image.relocated = {0x1000 + len(first) + 4: None}
+
+        # only the last byte tells them apart.
+        short, whole = (Signature('', 'engine', first[:size].hex(' ').upper(), '', 0) for size in (16, 17))
+        assert len(image.find(short.pattern)) == 1 and 'every load address' in check(short, game).problem
+        assert not check(whole, game).problem
+        assert unique_signature(image, 0x1000).values == whole.pattern.values
+
+        # with the address written out, the second one fits only where the file wants to be loaded.
+        assert 'every load address' in check(Signature('', 'engine', second.hex(' ').upper(), '', 0), game).problem
+
+
+def test_own_function(folder):
+    """The loader writes the same distance to a function of the module itself at every start."""
+    called = bytes.fromhex('e8 fcffffff 8d65f45b')
+    alike = bytes.fromhex('e8 6cfeffff 8d65f45b')
+    (folder / 'engine.so').write_bytes(made_up_elf(called + alike))
+    image = Image(folder / 'engine.so')
+    place, function = 0x1001, 0x1005 - 0x194
+    image.relocated, image.symbols, image.calls = {place: None}, {place: function}, {place}
+
+    assert image.find(Pattern([*alike[2:]])) == [0x100b] and not image.fits_once(Pattern([*alike[2:]]))
+
+
 def test_suggestion(folder):
     """A function that moved and changed a byte is found again."""
     filler = bytes((index * 37 + index // 7) % 251 for index in range(0x400)).replace(b'\xe8', b'\x01')
@@ -470,7 +506,7 @@ def test_suggestion(folder):
 
 
 def self_test():
-    for test in (test_source, test_search, test_suggestion):
+    for test in (test_source, test_search, test_load_addresses, test_own_function, test_suggestion):
         with tempfile.TemporaryDirectory() as folder:
             test(Path(folder))
 

@@ -59,8 +59,8 @@ to DrawViewModels, and that call is where the overlay is drawn.
 - **Used by:** `src/engine/world/scene_depth.cpp: SceneDepth::install`, which patches the call to
   run the overlay's projection and queue its draw first, then calls the original (#408).
 - **Signature (Windows):**
-  `D1 52 53 8B CE E8 ? ? ? ?`
-  with the `E8` of the call to DrawViewModels at 5. Before it: the
+  `B6 D1 52 53 8B CE E8 ? ? ? ?`
+  with the `E8` of the call to DrawViewModels at 6. Before it: the
   virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
   the flags; after it, the call to post-processing.
 - **Signature (Linux):** `client.so` (#446):
@@ -84,8 +84,8 @@ to DrawViewModels, and that call is where the overlay is drawn.
     - it either sets the render context's depth range to 0 to 0.1 (`+0x2c`) or clears the depth
       (`+0x30`), as on Windows.
   - The hook takes `this` first on the stack, which is how GCC passes it.
-- **Matches:** exactly one in the analysed `client.dll` (file offset `0x1f1e71`, VA
-  `0x101f2a71`), counted with a byte scan of the copy and the hit opened in REA.
+- **Matches:** exactly one in the analysed `client.dll` (file offset `0x1f1e8a`, VA
+  `0x101f2a8a`), counted with a byte scan of the copy and the hit opened in REA.
 - **How found:** the string `VGui_DrawHud` (search_strings) leads to its one user, RenderView;
   its address is slot 6 of the vtable that also holds `Render`. Its pseudocode and assembly
   give the order above; DrawViewModels was identified by its `C_BaseViewModel` RTTI check and

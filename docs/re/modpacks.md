@@ -525,7 +525,8 @@ unique in `engine.dll`:
   its slot 18 with 1. The pointer's address is at `+0x00`. Slot 18 (`0x1003ca20`) runs, once the
   cache is up (`+0x88`), the same flush of every unlocked entry as `snd_async_flush`'s callback
   (`0x1003cbd0`: `0x1003c790`, then `0x1003b840( 0 )`).
-- The sound system's start: `0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00`: the `audiosourcecache` pointer at `+0x01`.
+- The sound system's start: `0D ? ? ? ? 8B 15 ? ? ? ? 8B 01 8B 00 83`: the
+  `audiosourcecache` pointer at `+0x01`.
 
 **Linux (#471)**, `engine.so` (`3bdd4bf7…`, the copy in the Binaries table). It has no names for
 these functions, so each one was found by the same strings as on Windows, with IDA (idalib):
@@ -647,8 +648,8 @@ engine has nothing to save. The file name handles come from the file system's
 `FindOrAddFileName` (slot 39, `0x100433a0` calls it for the entries' own keys).
 
 The master cache's offset in `audiosourcecache` is read from `GetInfo` (`0x10043f50`), which picks
-the map's cache or the master one: `EB 03 8B 76 44` (one match,
-`0x10043fac`), the offset's byte at `+0x04`. The version and the check type have to be what is said
+the map's cache or the master one: `F0 EB 03 8B 76 44` (one match,
+`0x10043fab`), the offset's byte at `+0x05`. The version and the check type have to be what is said
 above, else the sound reload does nothing.
 
 **Linux** (`engine.so` of 2026-12-07, SHA-256 `1825b391…`; IDA, as REA's Windows build doesn't

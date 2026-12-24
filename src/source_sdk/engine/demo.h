@@ -42,7 +42,7 @@ namespace p2sr::sdk {
 
 		// and where it calls GetBaseLocalClient at the demo's own end (dem_stop), to disconnect each split-screen slot.
 		// never for stopdemo or a disconnect.
-		static constexpr Signature end_call{ engine, "8D 4D A0 E8 ? ? ? ? [1: E8 ? ? ? ?]",
+		static constexpr Signature end_call{ engine, "00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? [1: E8 ? ? ? ?]",
 		                                     "68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 [1: E8 ? ? ? ?] 8B 10" };
 	};
 	static_assert( sizeof( CDemoPlayer ) == 1, "nothing may stand before a Virtual" );

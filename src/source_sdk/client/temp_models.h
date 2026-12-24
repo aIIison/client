@@ -62,7 +62,7 @@ namespace p2sr::sdk {
 	static_assert( sizeof( CTempEnts ) == 1, "nothing may stand before a Virtual" );
 
 	// the client's effect of a crossbow bolt names it.
-	inline constexpr Global< CTempEnts* > tempents{ client, "79 14 01 8B 0D [? ? ? ?]",
+	inline constexpr Global< CTempEnts* > tempents{ client, "83 79 14 01 8B 0D [? ? ? ?]",
 	                                                "83 78 14 01 F3 0F 59 D8 A1 [? ? ? ?] F3 0F 10 4B 08" };
 
 }

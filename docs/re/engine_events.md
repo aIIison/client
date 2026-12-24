@@ -574,8 +574,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   `curtime - last` to the float on every player think and never freezes it.
 - **Used by:** `PlaceAfterShot` (count) and the CM timer (`seconds_taken`,
   `CmTimerTracker`).
-- **Signature (Windows):** `F1 F3 0F 10 8E ? ? ? ? F3 0F 5C`.
-  The marked bytes, at 5, are the `movss xmm1, [esi+disp32]` displacement, `0x164c`.
+- **Signature (Windows):** `0C 56 8B F1 F3 0F 10 8E ? ? ? ? F3`.
+  The marked bytes, at 8, are the `movss xmm1, [esi+disp32]` displacement, `0x164c`.
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA).
 - **How found:** the stats HUD string `Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d`
@@ -790,13 +790,13 @@ first and calls the function at the menu, since leaving a map ends the session
 - **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::start_challenge_mode` (#85;
   found by `find_single_player_start`, `bridge_install.cpp`), which calls
   `InitiateSinglePlayerPlay( map, nullptr, "challenge" )` on the singleton. The main menu's Continue (`Client`) and `p2sr_challenge_mode <map>` use it.
-- **Signature (Windows):** `E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B`.
+- **Signature (Windows):** `E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E`.
   The two marked `E8` calls, at 6 and 13, lead to them. The bridge requires both targets inside
   `client.dll`.
 - **Signature (Linux):** `E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ? 83 C4 10`,
   with the calls at 0 and 46 (#107); see [Linux](#linux).
-- **Matches:** 1 in `client.dll` (byte scan of the copy). The tail from the second `push eax`
-  on matches twice, so the leading `push edi; push eax; lea ecx, [esi+disp32]` is needed.
+- **Matches:** 1 in `client.dll` (byte scan of the copy). The tail from the `push eax` on
+  matches twice, so the call before it is needed.
 - **How found:** the string `challenge` (`0x107ba4e8`) has five code references; the one in
   `0x103098f0` sits next to `options/play`, `game/mode`, `sp`, `game/map`, `Start` and the
   offline session template. Its only caller is `0x10322d80`, whose screen reads `map`,

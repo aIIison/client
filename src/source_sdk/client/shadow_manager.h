@@ -74,7 +74,7 @@ namespace p2sr::sdk {
 		    "8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 [1: E8 ? ? ? ?] 8B 95 ? ? ? ? 83 C4 20" };
 
 		static constexpr Signature depth_slot_search{
-		    client, "75 D8 8B 81 [1: ? ? 00 00]",
+		    client, "81 [1: ? ? 00 00] 3B F0 7D",
 		    "8B 83 [1: ? ? 00 00] 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? "
 		    "8B 93 ? ? 00 00" };
 
@@ -103,12 +103,12 @@ namespace p2sr::sdk {
 
 	// the client's only one, from a call that is given it (docs/re/fixes.md).
 	inline Global< CClientShadowMgr > s_ClientShadowMgr{
-	    client, "50 57 53 B9 [? ? ? ?] E8",
+	    client, "B9 [? ? ? ?] E8 ? ? ? ? 5F 5B 5E 5D",
 	    "89 F8 0F B6 F8 89 F0 0F B6 F0 57 56 68 [? ? ? ?] E8 ? ? ? ? 83 C4 10 5B 5E" };
 
 	// what the client's r_flashlightmodels reads its value from, by UpdateProjectedTexture's read of it.
 	inline Global< ConVar* > r_flashlightmodels_parent{
-	    client, "[? ? ? ?] 83 79 30 00 8D 86",
+	    client, "0D [? ? ? ?] 83 79 30 00 8D 86",
 	    "A1 [? ? ? ?] 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83 A0 00 00 00 83 F8 FF" };
 
 }

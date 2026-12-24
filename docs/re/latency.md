@@ -117,7 +117,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
 ### How CEngine::Frame waits (Windows, `engine.dll` `a9c3aa41…`, build 27196539)
 
 `CEngine::Frame` is `0x101fa230` in this build (the function holding the match of the host frame's call at
-`0x101fa3f8`; it enters the `CEngine::Frame` VProf scope). Each call:
+`0x101fa407`; it enters the `CEngine::Frame` VProf scope). Each call:
 1. `call [Plat_FloatTime]` at `0x101fa264`; `fst double [esi+10h]`, then
    `fsub double [esi+20h]` gives the real time since the previous call (stored as a float at
    `[ebp-4]`), which is added to the float at `[esi+18h]` (`CEngine::m_accumulated_time`);
@@ -184,9 +184,9 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   and `fstp double [esi+20h]` at `0x101fa282`: the time of the call, in `Plat_FloatTime`'s clock.
 - **Used by:** `src/fixes/latency/frame_limiter.cpp: FrameLimiter::install, FrameReady, frame_ready`.
 - **Signature (Windows):**
-  `24 E8 ? ? ? ? 84 C0 75` (`fld [ebp-8]; lea eax,
+  `8B CE D9 1C 24 E8 ? ? ? ? 84` (from the `mov ecx, esi` on in `fld [ebp-8]; lea eax,
   [ebp-8]; push eax; push ecx; mov ecx, esi; fstp [esp]; call <check>; test al, al; jnz; mov ecx,
-  [sleep_when_meeting_framerate]`), with the `E8` at 1. The time of the last call is at `0x20`
+  [sleep_when_meeting_framerate]`), with the `E8` at 5. The time of the last call is at `0x20`
   (`CEngine::m_previous_time`), this one's at `0x10` (`m_current_time`); `Plat_FloatTime` is a C
   export of tier0, the engine's import at `[0x103446f4]`.
 - **Function (Linux):** `CEngine::Frame` (`engine.so` `0x578eb0`, the function the frame
@@ -207,7 +207,7 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   at `0x5793ce` in the installed build of 2026-12 (`1825b391…`), whose `CEngine::Frame` stores
   `[ebx+1Ch]` with the same instructions (`F2 0F 5C 4B 1C F2 0F 11 43 10 F2 0F 11 43 1C`, 1 match
   at `0x5793a0`); the limiter's other two signatures match once in both.
-- **Matches:** 1 (`0x101fa298`), in the function the host frame's call is in.
+- **Matches:** 1 (`0x101fa2a0`), in the function the host frame's call is in.
 - **How found:** `search_bytes` of the signature of the host frame's call, then the pseudocode and assembly
   of its function and of the fps_max check `0x101fa140`, and of `0x10202380` / `0x10224120` for
   what `[esi+28h]` feeds; `search_bytes` of the call site's signature. Linux: IDA 9 (idalib) on
@@ -232,10 +232,10 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   at most 0.1 s a frame, so a cap under 10 fps runs game time slow whatever the client does). The
   pacing held no frame there: frames never queued behind that renderer. A Linux machine with a GPU
   is still owed for the pacing and a 300 fps cap.
-- **Risks:** a game update that moves the fields changes the call site's bytes or
-  `frame_limiter`'s signature (the host frame's call reads `[esi+18h]` in the same function), so it
-  fails closed first. The hook calls the engine's own check first and never holds a call longer
-  than 250 ms.
+- **Risks:** a game update that moves `[esi+18h]` changes `CEngine::frame_tail`, which clears it at
+  the end of the same function. The limiter doesn't install without that signature, so it fails
+  closed first. The hook calls the engine's own check first and never holds a call longer than
+  250 ms.
 
 ## Display modes and the present path (#1167)
 

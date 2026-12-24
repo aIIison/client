@@ -130,7 +130,7 @@ namespace p2sr::sdk {
 	public:
 		// GetInfo, where it picks the map's cache or the game's own one, _master.cache. 1 is where the object has the
 		// latter.
-		static constexpr Signature PickCache{ engine, "EB 03 8B 76 [1: 44]",
+		static constexpr Signature PickCache{ engine, "F0 EB 03 8B 76 [1: 44]",
 		                                      "8B 73 [1: 44] 85 F6 75 A4 8B 95 D4 FC FF FF 31 DB 85 D2 74 "
 		                                      "DE" };
 
@@ -148,7 +148,7 @@ namespace p2sr::sdk {
 
 	// where the sound system starts it.
 	inline constexpr Global< CAudioSourceCache* > audiosourcecache{
-	    engine, "0D [? ? ? ?] 8B 15 ? ? ? ? 8B 01 8B 00",
+	    engine, "0D [? ? ? ?] 8B 15 ? ? ? ? 8B 01 8B 00 83",
 	    "E8 ? ? ? ? 83 C4 0C 6A 00 68 ? ? ? ? 68 ? ? ? ? E8 ? ? ? ? 8B 15 [? ? ? ?] 58 A1 ? ? ? ? 59 8B 0A "
 	    "C1 E8 02 50 52 FF" };
 
@@ -234,7 +234,7 @@ namespace p2sr::sdk {
 	// a mix group's id by its name, -1 when there is none. it is what S_GetMixGroupIndex calls, without its warning.
 	// the name is ours.
 	inline Function< Free< int( const char* name ) > > FindMixGroup{
-	    engine, "08 56 [E8 ? ? ? ?] 83 C4 04 83",
+	    engine, "75 08 56 [E8 ? ? ? ?] 83 C4 04 83",
 	    "53 83 EC 14 8B 5C 24 1C 53 [E8 ? ? ? ?] 83 C4 10 83 F8 7F 77 ? 83 C4 08 5B C3" };
 
 }

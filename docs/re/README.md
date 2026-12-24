@@ -40,7 +40,8 @@ Analyse copies, never the files in the game folder. Copy them to `research/rea/b
 ## After a game update
 
 `python scripts/check_signatures.py` looks for every signature of the client in the game's files, without starting the
-game, and names each one that is gone or fits more than once. It takes a few seconds and only reads the game's folder.
+game, and names each one that is gone or fits more than once, at the address the file is made for or at any other the
+module can be loaded at. It takes about 15 seconds and only reads the game's folder.
 
 1. Copy the modules of before the update to `research/rea/bin/<build>/` while you still have them. They can keep their
    folders (`bin/`, `portal2/bin/`) or lie side by side.
