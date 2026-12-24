@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "console_capture.h"
+#include "console_completion.h"
 #include "console_logic.h"
 #include "events.h"
 #include "ui.h"
@@ -38,8 +39,12 @@ namespace p2sr::console {
 		bool ( *m_arguments )( void* context, const char* line, console_argument_visit_fn_t visit,
 		                       void* visit_context );
 
-		// a variable's value; null for a command.
+		// what such a line does, shown beside it; null for nothing to say.
+		const char* ( *m_argument_note )(void* context, const char* line){ };
+
+		// a variable's value, and the one it starts with; null for a command.
 		const char* ( *m_value )( void* context, const char* name );
+		const char* ( *m_default )(void* context, const char* name){ };
 
 		// what an engine key code is bound to; null for nothing.
 		const char* ( *m_binding )( void* context, std::int32_t code );
@@ -397,8 +402,8 @@ namespace p2sr::console {
 		std::string  m_cycle_prefix;    // what was typed before Tab
 		bool         m_cycling{ };
 
-		// the completions of a command's arguments, the game's or a bind's keys, for the line in m_arguments_for (the
-		// frame fills it).
+		// the completions of a command's arguments, its own, the console's or a bind's keys, for the line in
+		// m_arguments_for (the frame fills it).
 		std::vector< command_entry_t > m_arguments;
 		std::string                    m_arguments_for;
 		bool                           m_arguments_known{ };

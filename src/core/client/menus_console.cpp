@@ -1,17 +1,44 @@
 #include "menus_part.h"
 
 #include "console.h"
+#include "console_commands.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
 #include "part_callbacks.h"
 #include "run/run_mode.h"
+#include "settings_part.h"
 #include "ui_backend.h"
 
+#include <cstdint>
 #include <string>
 
 // the client's console: what it reads from the game, how it pauses it, and how it takes the place of the game's own.
 namespace p2sr {
+
+	namespace {
+		// the value a variable starts with; null for a command.
+		const char* variable_default( void* context, const char* name ) {
+			sdk::ICvar* cvar = static_cast< Client* >( context )->game( ).m_engine.cvar( );
+			if( !cvar || !name )
+				return nullptr;
+
+			// FindVar answers null for a command, whose fields aren't a value.
+			const auto* variable = static_cast< const ConVar* >( cvar->FindVar( name ) );
+			return variable ? variable->GetDefault( ) : nullptr;
+		}
+
+		// a custom action's name, beside the number that its line has.
+		const char* argument_note( void* context, const char* line ) {
+			std::uint32_t id{ };
+			if( !custom_actions::parse_action_bind( line, id ) )
+				return nullptr;
+
+			const custom_actions::action_t* action =
+			    static_cast< Client* >( context )->settings( ).m_custom_actions.find( id );
+			return action ? action->m_name.c_str( ) : nullptr;
+		}
+	}
 
 	// it shows the game's console output and runs the game's console underneath. without the
 	// engine bridge's capture it doesn't open, and the game's own console stays.
@@ -46,7 +73,11 @@ namespace p2sr {
 		sources.m_commands  = engine_callback< &EngineBridge::visit_console_commands >;
 		sources.m_arguments = engine_callback< &EngineBridge::visit_command_arguments >;
 		sources.m_value     = engine_callback< &EngineBridge::console_variable >;
+		sources.m_default   = &variable_default;
 		sources.m_binding   = engine_callback< &EngineBridge::key_binding >;
+
+		// a custom action's name beside its number.
+		sources.m_argument_note = &argument_note;
 
 		// running a line: a typed one is echoed.
 		sources.m_run   = menus_callback< &MenusPart::run_typed_line >;

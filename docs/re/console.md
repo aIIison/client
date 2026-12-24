@@ -132,6 +132,22 @@ and it hooks two VMT slots.
   tests only.
 - **Risks:** a command whose completion is an interface is skipped (no list, as before).
 
+### Commands of the game without a list of their own (#1777)
+
+- **Module:** `engine.dll`.
+- **Function:** what four commands take, from the usage each prints: `toggle <cvarname> [value1]...`,
+  `incrementvar varName minValue maxValue delta`, `multvar varName minValue maxValue factor` and
+  `BindToggle <key> <cvar>`.
+- **Used by:** `src/features/console/console_completion.cpp: list_arguments`, which lists the
+  variables for them. After a variable's own name it lists the value and the default, the
+  `m_pszDefaultValue` of its parent (`ConVar::GetDefault`).
+- **Signature:** none; the commands are known by name.
+- **How found:** the usage strings in the decompiled `engine.dll`.
+- **Seen in game:** `tests/game/console_lists.cfg` (Windows and Linux). None of the four has a completion
+  function, so the client's list shows. `exec` has one: `exec a` lists `exec autoexec`, so the
+  client adds none for it.
+- **Confidence:** observed (the lists on both, the usage strings on Windows).
+
 ### IEngineVGui::ShowConsole and the console commands
 
 - **Declared in:** `src/source_sdk/engine/engine_vgui.h`.

@@ -549,11 +549,27 @@ namespace p2sr::console {
 	void Console::find_arguments( const char* typed, std::vector< command_entry_t >& found ) const {
 		const completing_t part = completing( typed );
 		const char*        text = typed + part.m_start;
-
-		if( part.m_kind != completes_t::arguments )
+		if( part.m_kind != completes_t::arguments ) {
 			find_keys( text, part.m_kind == completes_t::bound_key, found );
-		else if( m_sources.m_arguments )
-			m_sources.m_arguments( m_sources.m_context, text, &add_argument, &found );
+			return;
+		}
+
+		// the command's own list wins over the console's.
+		const auto own = m_sources.m_arguments;
+		if( !own || !own( m_sources.m_context, text, &add_argument, &found ) ) {
+			const variables_t variables{ &m_completions, m_sources.m_value, m_sources.m_default, m_sources.m_context };
+			list_arguments( text, part.m_bind, variables, found );
+
+			return;
+		}
+
+		if( !m_sources.m_argument_note )
+			return;
+
+		for( command_entry_t& line : found ) {
+			const char* note = m_sources.m_argument_note( m_sources.m_context, line.m_name.c_str( ) );
+			line.m_help      = note ? note : "";
+		}
 	}
 
 	// the keys that match what is typed, each with what it does now.
