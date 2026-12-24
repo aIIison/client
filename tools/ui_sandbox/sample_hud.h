@@ -90,6 +90,7 @@ namespace p2sr::sandbox {
 		bool link_partner( );
 		bool install_hud( bool coop );
 		void show_viewsnap( );
+		void show_every_element( );
 		void show_takeover( bool covered );
 		void set_mode( const std::string& badge, const std::string& layout );
 		void set_up_game( bool coop );

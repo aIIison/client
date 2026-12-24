@@ -152,7 +152,7 @@ namespace p2sr::sandbox {
 		bool        m_hud_editor{ };
 
 		// --hud-editor
-		// [drag|top|hidden|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
+		// [drag|top|hidden|every|nobar|options|options-end|picker|search|picker-edit|picker-edit-right|share|import|resize]
 		std::string m_hud_editor_state;
 		bool        m_dropdown{ };  // --dropdown: --settings opens its first choice row's dropdown
 		std::string m_colour;       // --colour NAME: --settings opens that colour row's picker

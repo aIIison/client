@@ -12,6 +12,9 @@ namespace p2sr::sandbox {
 		if( m_edit && m_frame == 5 )
 			m_editor.open( );
 
+		if( m_edit_state == "every" && m_frame == 6 )
+			show_every_element( );
+
 		if( m_edit_state == "nobar" && m_frame == 6 )
 			m_editor.toggle_bar( );
 
@@ -186,6 +189,21 @@ namespace p2sr::sandbox {
 		m_edit = true;
 
 		return true;
+	}
+
+	// every: all elements in the practice layout, side by side in columns.
+	void SampleHud::show_every_element( ) {
+		hud::HudRegistry& registry = m_hud.registry( );
+		m_editor.pick_layout( hud::layout_id_t::practice );
+
+		for( std::size_t index = 0; index < registry.count( ); ++index ) {
+			const float column = static_cast< float >( index % 4 );
+			const float row    = static_cast< float >( index / 4 );
+
+			registry.set_placement(
+			    index, hud::layout_id_t::practice,
+			    { { hud::anchor_t::top_left, 0.02f + 0.245f * column, 0.05f + 0.23f * row }, true } );
+		}
 	}
 
 	void SampleHud::hide_attempt( ) {

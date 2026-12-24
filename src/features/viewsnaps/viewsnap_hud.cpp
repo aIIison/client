@@ -14,6 +14,20 @@ namespace p2sr::viewsnaps {
 			if( shown )
 				copy_text( text, from );
 		}
+
+		// what the HUD editor shows while no snap is armed.
+		hint_view_t sample_hint( ) {
+			hint_view_t view;
+			view.m_shown = true;
+			view.m_title = "Snap";
+			view.m_step  = 1;
+			view.m_steps = 2;
+			view.m_label = "Move";
+			view.m_move  = "1 up 1 right";
+			view.m_lock  = "Yaw locked";
+
+			return view;
+		}
 	}
 
 	ViewsnapHud::~ViewsnapHud( ) {
@@ -45,8 +59,11 @@ namespace p2sr::viewsnaps {
 		bind.value( "has_note", m_has_note );
 
 		// the bottom left corner, as far in as the status chips; a player who moved it keeps their place.
-		const hud::hud_element_t element{ element_id,     document, "Viewsnap hint",           hud::margin_x,
-		                                  -hud::margin_y, true,     hud::anchor_t::bottom_left };
+		hud::hud_element_t element{ element_id,     document, "Viewsnap hint",           hud::margin_x,
+		                            -hud::margin_y, true,     hud::anchor_t::bottom_left };
+		element.m_show_sample    = member_callback< &ViewsnapHud::show_sample >;
+		element.m_sample_context = this;
+
 		if( !bind.m_bound || !registry.add( element ) ) {
 			remove( );
 			return false;
@@ -69,18 +86,38 @@ namespace p2sr::viewsnaps {
 		m_registry = nullptr;
 		m_model    = invalid_model;
 		m_ui       = nullptr;
+		m_live     = false;
+		m_sample   = false;
 	}
 
 	void ViewsnapHud::show( const hint_view_t& view ) {
 		if( !m_ui || !m_registry )
 			return;
 
-		// nothing to show: the card fades out with the texts it has.
-		if( !view.m_shown ) {
-			m_registry->hold( element_id, true );
-			return;
-		}
+		m_live = view.m_shown;
 
+		if( m_live )
+			write( view );
+		else if( m_sample )
+			write( sample_hint( ) );
+
+		// with nothing to show the card fades out with the texts it has.
+		m_registry->hold( element_id, !m_live && !m_sample );
+	}
+
+	void ViewsnapHud::show_sample( bool on ) {
+		m_sample = on;
+
+		if( m_live )
+			return;
+
+		if( m_sample )
+			write( sample_hint( ) );
+
+		m_registry->hold( element_id, !m_sample );
+	}
+
+	void ViewsnapHud::write( const hint_view_t& view ) {
 		// the title, and "2 / 3" while a snap is armed.
 		copy_text( m_title, view.m_title );
 		m_has_count = view.m_step > 0 && view.m_steps > 0;
@@ -96,6 +133,5 @@ namespace p2sr::viewsnaps {
 		show_row( view.m_note, m_note, m_has_note );
 
 		m_ui->dirty_all( m_model );
-		m_registry->hold( element_id, false );
 	}
 }

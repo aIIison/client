@@ -122,8 +122,8 @@ namespace p2sr::sandbox {
 		void read_hud_editor( options_t& options, arguments_t& arguments ) {
 			options.m_hud        = true;
 			options.m_hud_editor = true;
-			arguments.take_one_of( { "drag", "top", "hidden", "nobar", "options", "options-end", "picker", "search",
-			                         "picker-edit", "picker-edit-right", "share", "import", "resize" },
+			arguments.take_one_of( { "drag", "top", "hidden", "every", "nobar", "options", "options-end", "picker",
+			                         "search", "picker-edit", "picker-edit-right", "share", "import", "resize" },
 			                       options.m_hud_editor_state );
 		}
 
