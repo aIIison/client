@@ -477,6 +477,9 @@ namespace p2sr::hud {
 		// when they read differently. push_movement: the values from the tracker (show_movement), with force all of
 		// them; with sample, a sample jump where none was made (the editor's preview).
 		void bind_movement( model_binder_t& bind );
+		// the HUD scale setting.
+		void on_setting( setting_id_t setting );
+
 		void update_movement( const player_state_t& player, std::int32_t tick );
 		void push_movement( bool force, bool sample );
 
@@ -493,6 +496,7 @@ namespace p2sr::hud {
 
 		hud_sources_t m_sources{ };
 		HudRegistry   m_registry;
+		setting_id_t  m_scale{ invalid_setting };  // the size of all of it
 		layout_id_t   m_layout{ layout_id_t::fullgame };
 		ui_model_t    m_model{ invalid_model };
 		bool          m_visible{ };

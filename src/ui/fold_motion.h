@@ -1,6 +1,7 @@
 #pragma once
 
 #include "held_style.h"
+#include "length_motion.h"
 
 #include <RmlUi/Core/ObserverPtr.h>
 #include <RmlUi/Core/Plugin.h>
@@ -24,6 +25,9 @@ namespace p2sr {
 		// once, after Rml::Initialise; Rml::Shutdown ends it.
 		void start( steady_fn_t steady, void* context );
 
+		// before the contexts' update: every space that opens or closes takes the size it has by now.
+		void advance( );
+
 		// after the contexts' update, which laid out what changed: true when they have to be updated again before
 		// anything is drawn. costs nothing while nothing moves.
 		bool update( );
@@ -32,8 +36,14 @@ namespace p2sr {
 			return !m_folds.empty( );
 		}
 
-		// something opens or closes in this box, one under another or (beside) one next to another.
-		bool moving_in( const Rml::Element& box, bool beside ) const;
+		// how much what opens and what closes in this box moved it in this frame, one under another or (beside) one
+		// next to another.
+		struct moved_t {
+			float m_opened{ };
+			float m_closed{ };  // below zero
+		};
+
+		moved_t moved_in( const Rml::Element& box, bool beside ) const;
 
 	private:
 		struct fold_t {
@@ -42,6 +52,8 @@ namespace p2sr {
 			Rml::PropertyId m_margin{ };  // the margin that tweens: below it, or to its right in a row
 			float           m_open{ };    // that margin while the element is there
 			float           m_closed{ };  // and once it takes no space
+			LengthMotion    m_length;     // and where it is now
+			float           m_moved{ };   // how far it went in this frame
 			bool            m_closing{ };
 			bool            m_measured{ };  // m_open and m_closed are known
 			bool            m_carried{ };  // it only stays in sight while what it is in closes, or while its text fades
@@ -68,7 +80,7 @@ namespace p2sr {
 
 		static void measure( fold_t& fold );
 		static void hold_size( fold_t& fold );
-		static void tween( const fold_t& fold );
+		static void set_out( fold_t& fold );
 		bool        arrived( const fold_t& fold ) const;
 
 		steady_fn_t           m_steady{ };

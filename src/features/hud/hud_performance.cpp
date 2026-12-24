@@ -38,13 +38,16 @@ namespace p2sr::hud {
 		    { "graph_fps", "FPS graph top", option_type_t::number, 300, 30, 1000, 10, nullptr, 0, "FPS", nullptr },
 		    { "graph_delay", "Input delay graph top", option_type_t::number, 40, 10, 200, 5, nullptr, 0, "ms",
 		      nullptr },
-		    grouped( "Display", off( "title", "Title" ) ),
-		    on( "labels", "Labels" ),
+		    in_look( off( "title", "Title" ) ),
+		    in_look( on( "labels", "Labels" ) ),
 		    readout_layout,
 		};
 
 		// the performance overlay's graphs in the "hud" model, in perf_value_t's
 		// order; its numbers are one row, "perf" (perf_row_t).
+		// "29.0"
+		constexpr std::size_t latency_length{ 4 };
+
 		constexpr const char* performance_graph_names[]{ "perf_frame_graph", "perf_fps_graph", "perf_delay_graph" };
 		static_assert( sizeof( performance_graph_names ) / sizeof( performance_graph_names[ 0 ] ) == perf_graph_count,
 		               "one name per graph" );
@@ -352,13 +355,18 @@ namespace p2sr::hud {
 		m_narrow_at = 0.0;
 
 		for( const perf_value_t value : fitted ) {
-			readout_axis_t& shown = number( value );
-			const bool      pair  = value == perf_value_t::min;
-			bool            moved = false;
+			readout_axis_t& shown  = number( value );
+			const bool      pair   = value == perf_value_t::min;
+			std::size_t     length = pair ? pair_length : text_length( shown.m_text );
+			bool            moved  = false;
+
+			// a latency has the room of its usual reading before the first one came.
+			if( value >= perf_value_t::delay )
+				length = std::max( length, latency_length );
 
 			// a new text fits at once; an old one may be due to narrow.
 			if( changed & ( pair ? pair_bits : perf_bit( value ) ) )
-				moved = fit_length( shown.m_fit, pair ? pair_length : text_length( shown.m_text ), m_clock, at_once );
+				moved = fit_length( shown.m_fit, length, m_clock, at_once );
 			else
 				moved = settle_fit( shown.m_fit, m_clock );
 

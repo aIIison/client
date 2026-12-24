@@ -251,7 +251,7 @@ namespace p2sr::tests {
 			    !screen.open( ) )
 				return false;
 
-			const std::int32_t scale = static_cast< std::int32_t >( config.find( "hud_scale" ) );
+			const std::int32_t scale = static_cast< std::int32_t >( config.find( "sample_scale" ) );
 			screen.set_query( "hud scale" );
 			const bool searching = screen.search( ).searching( ) &&
 			                       search_outline( screen.search( ) ) == "0:HUD & crosshair|1:HUD|2:HUD scale|";

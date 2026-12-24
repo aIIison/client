@@ -66,6 +66,7 @@ namespace p2sr::tests {
 
 			void frame( double seconds ) {
 				m_clock.m_time += seconds;
+				m_folds.advance( );
 				m_glides.release( );
 				m_context->Update( );
 
@@ -231,6 +232,28 @@ namespace p2sr::tests {
 			return smooth && !page.folds( ).moving( );
 		}
 
+		// at a high frame rate too, a part that has come and gone leaves nothing of its motion behind.
+		bool test_fold_leaves_nothing( ) {
+			FoldPage page;
+			page.show( "outer", true );
+			page.show( "inner", true );
+			page.show( "in_column", true );
+
+			for( const bool shown : { false, true, false, true } ) {
+				for( int step = 0; step < 300; ++step )
+					page.frame( 0.001 );
+
+				page.show( "outer", shown );
+				page.show( "inner", shown );
+				page.show( "in_column", shown );
+			}
+
+			for( int step = 0; step < 300; ++step )
+				page.frame( 0.001 );
+
+			return near( page.length( "column" ), 110.0f ) && near( page.length( "glide" ), 60.0f );
+		}
+
 		// in a document that fades in or is hidden nothing is seen to move, so nothing does.
 		bool test_folds_at_once_unseen( ) {
 			FoldPage page;
@@ -256,6 +279,7 @@ namespace p2sr::tests {
 		    { "fold turns around", test_fold_turns_around },
 		    { "box glides", test_box_glides },
 		    { "nested folds", test_nested_folds },
+		    { "fold leaves nothing", test_fold_leaves_nothing },
 		    { "folds at once unseen", test_folds_at_once_unseen },
 		};
 	}

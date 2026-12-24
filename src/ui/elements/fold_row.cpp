@@ -1,25 +1,18 @@
 #include "fold_row.h"
 
+#include "length_motion.h"
+
+#include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Factory.h>
 #include <RmlUi/Core/Property.h>
 #include <RmlUi/Core/StyleTypes.h>
-#include <RmlUi/Core/Tween.h>
-
-#include <cmath>
 
 namespace p2sr {
 	namespace {
 		const Rml::String folded_attribute{ "folded" };
 		const Rml::String row_attribute{ "row" };
-
-		// as long as a place slot takes to open.
-		constexpr float  fold_seconds{ 0.2f };
-		const Rml::Tween fold_tween{ Rml::Tween::Quadratic, Rml::Tween::Out };
-
-		// two lengths closer than this are the same.
-		constexpr float settled_px{ 0.5f };
 
 		class FoldRow final : public Rml::Element {
 		public:
@@ -39,8 +32,8 @@ namespace p2sr {
 
 				if( m_changed )
 					follow( );
-				else if( m_moving )
-					settle( );
+				else if( m_length.moving( ) )
+					advance( );
 			}
 
 		private:
@@ -61,7 +54,7 @@ namespace p2sr {
 
 			// as tall as the row is, or gone, without a tween.
 			void stay( ) {
-				m_moving = false;
+				m_length.stay( 0.0f );
 
 				if( m_folded ) {
 					clip( );
@@ -78,18 +71,20 @@ namespace p2sr {
 				Rml::Element* row    = GetFirstChild( );
 				const float   height = row ? row->GetBox( ).GetSize( Rml::BoxArea::Margin ).y : 0.0f;
 
-				m_target = m_folded ? 0.0f : height;
-				m_moving = true;
-
 				clip( );
-				SetProperty( Rml::PropertyId::Height, Rml::Property( GetOffsetHeight( ), Rml::Unit::PX ) );
-				Animate( Rml::PropertyId::Height, Rml::Property( m_target, Rml::Unit::PX ), fold_seconds, fold_tween );
+				m_length.stay( GetOffsetHeight( ) );
+				m_length.go( m_folded ? 0.0f : height );
+				advance( );
 			}
 
 			// unfolded, the row's own height counts again, and what opens from it may reach out of it.
-			void settle( ) {
-				if( std::fabs( GetOffsetHeight( ) - m_target ) > settled_px )
+			void advance( ) {
+				SetProperty( Rml::PropertyId::Height, Rml::Property( m_length.advance( ), Rml::Unit::PX ) );
+
+				if( m_length.moving( ) ) {
+					GetContext( )->RequestNextUpdate( 0.0 );
 					return;
+				}
 
 				stay( );
 
@@ -103,11 +98,10 @@ namespace p2sr {
 				SetProperty( Rml::PropertyId::OverflowY, Rml::Property( Rml::Style::Overflow::Hidden ) );
 			}
 
-			bool  m_folded{ };
-			bool  m_changed{ };
-			bool  m_replaced{ };  // it holds another row now
-			bool  m_moving{ };
-			float m_target{ };  // the height it tweens to
+			bool         m_folded{ };
+			bool         m_changed{ };
+			bool         m_replaced{ };  // it holds another row now
+			LengthMotion m_length;       // its height, while it folds
 		};
 	}
 

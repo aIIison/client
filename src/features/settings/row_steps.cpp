@@ -21,6 +21,7 @@ namespace p2sr::settings {
 		    { "crosshair_gap", fixed_steps( 0.5 ) },
 		    { "crosshair_line_thickness", fixed_steps( 0.5 ) },
 		    { "crosshair_outline", fixed_steps( 0.5 ) },
+		    { "hud_scale", fixed_steps( 5.0 ) },
 		    { "slow_walk_speed", fixed_steps( 5.0 ) },
 		    { "fullbright_brightness", listed_steps( fullbright_steps ) },
 		    { "chat_line_seconds", fixed_steps( 1.0 ) },

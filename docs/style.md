@@ -171,6 +171,7 @@ bool MenusPart::watch_pb( const char* map ) {
 | Plain data, ABI layouts, enums, results | snake_case + `_t` | `attempt_t`, `split_t`, `feature_info_t`, `write_result_t` |
 | Type aliases | `_t`; function pointers `_fn_t` | `tick_t`, `present_fn_t`, `listener_fn_t` |
 | Source SDK mirror types | Valve's names and PascalCase methods, for the engine's own types; generic maths types (`vec3_t`, `vector_t`, `view_matrix_t`) keep ours | `sdk::IVEngineClient`, `ConVar`, `GetLevelName( )` |
+| Hooks of a game function | the SDK's name for the callback, `m_` before it for the `Hook`; an unknown one gets a descriptive name in our style | `IsInPVS`, `m_IsInPVS` |
 | Methods and free functions | snake_case | `install`, `remove`, `set_enabled`, `find_unique` |
 | Bool functions | no `is_` / `has_` prefix | `installed( )`, `enabled( )`, `running( )` |
 | Setters | `set_x` | `set_mode`, `set_enabled` |
@@ -414,11 +415,13 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
   is fine.
 - A box whose content changes its size (a HUD panel, a card, a row with a note that wraps) has
   `.glide`: it grows or shrinks to the new size (`ui/size_motion.h`).
+- C++ that moves a length and later puts it back, or sets it at once in between, uses `LengthMotion`
+  (`ui/length_motion.h`), never RmlUi's `Animate`: that one still writes its last value afterwards.
 - A part that shows something else as a whole (another chamber, another tab's rows) is a
   `<page-turn data-attr-page="...">`: it fades in again, and what differs in it changes at once
   under that fade.
 - `python scripts/check_jumps.py` presses every switch of every screen and names what still moves,
-  appears or goes in a single frame. Run it after a change to a screen, and add a new screen to its
+  appears or goes in a single frame, and what is still out of place after fast clicks. Run it after a change to a screen, and add a new screen to its
   list.
 - Interactive components carry their own transitions in `components.rcss`; a screen that adds a
   hover or selected state to its own element adds a 0.12 s `quadratic-out` transition with it.

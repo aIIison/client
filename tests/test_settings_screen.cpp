@@ -133,7 +133,7 @@ namespace p2sr::tests {
 			                      model.jump_instant( ) && settings_row( model, "Decimal places" ) &&
 			                      model.jump_row( ) == settings_row( model, "Decimal places" )->m_index &&
 			                      model.reveal( config.find( "restart_early" ) ) && model.page( ) == 0 &&
-			                      model.selected( ) == 2 && model.reveal( config.find( "hud_scale" ) ) &&
+			                      model.selected( ) == 2 && model.reveal( config.find( "sample_scale" ) ) &&
 			                      model.selected( ) == 0 && !model.jump_instant( ) &&
 			                      !model.reveal( config.find( "restart_key" ) );
 
@@ -640,7 +640,7 @@ namespace p2sr::tests {
 
 			const setting_id_t visible = config.find( "timer_visible" );
 			const setting_id_t digits  = config.find( "timer_digits" );
-			const setting_id_t scale   = config.find( "hud_scale" );
+			const setting_id_t scale   = config.find( "sample_scale" );
 			const setting_id_t name    = config.find( "demo_name" );
 			const setting_id_t restart = config.find( "zeta_restart" );
 
@@ -687,7 +687,7 @@ namespace p2sr::tests {
 			model.rebuild( );
 
 			const setting_id_t digits = config.find( "timer_digits" );
-			const setting_id_t scale  = config.find( "hud_scale" );
+			const setting_id_t scale  = config.find( "sample_scale" );
 			const setting_id_t tiny   = config.find( "tiny" );
 			const auto same    = []( float value, float expected ) { return std::fabs( value - expected ) < 1e-6f; };
 			const bool partial = !model.set_value( scale, "-" ) && !model.set_value( scale, "" ) &&
@@ -1064,7 +1064,7 @@ namespace p2sr::tests {
 
 			// whole numbers step by one and stop at the end.
 			const setting_id_t digits = config.find( "timer_digits" );
-			const setting_id_t scale  = config.find( "hud_scale" );
+			const setting_id_t scale  = config.find( "sample_scale" );
 			const bool whole = model.step( digits, -1 ) && config.integer( digits ) == 2 && model.step( digits, 1 ) &&
 			                   model.step( digits, 1 ) && config.integer( digits ) == 3;
 

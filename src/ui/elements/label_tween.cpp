@@ -1,7 +1,9 @@
 #include "label_tween.h"
 
 #include "keep_in_view.h"
+#include "length_motion.h"
 
+#include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementInstancer.h>
@@ -44,17 +46,28 @@ namespace p2sr {
 			void OnUpdate( ) override {
 				Rml::Element::OnUpdate( );
 
-				if( m_updates == 0 || --m_updates != 0 || !m_label )
-					return;
-
 				// the new text's own width: the label tweens there.
-				const float target = static_cast< float >( Rml::ElementUtilities::GetStringWidth( m_label, m_text ) );
-				const Rml::Property width{ target, Rml::Unit::PX };
-				if( !Animate( "width", width, motion_seconds, motion ) )
-					SetProperty( Rml::PropertyId::Width, width );
+				if( m_updates > 0 && --m_updates == 0 )
+					m_width.go( static_cast< float >( Rml::ElementUtilities::GetStringWidth( m_label, m_text ) ) );
+
+				if( m_width.moving( ) )
+					advance( );
 			}
 
 		private:
+			// at the end the text's width counts again.
+			void advance( ) {
+				const Rml::Property width{ m_width.advance( ), Rml::Unit::PX };
+
+				if( !m_width.moving( ) ) {
+					RemoveProperty( Rml::PropertyId::Width );
+					return;
+				}
+
+				SetProperty( Rml::PropertyId::Width, width );
+				GetContext( )->RequestNextUpdate( 0.0 );
+			}
+
 			void change_text( const Rml::String& text ) {
 				// the width the old text had, held while the new one is laid out.
 				const bool  had_text = !m_text.empty( ) && m_label;
@@ -75,6 +88,7 @@ namespace p2sr {
 					m_label->SetProperty( Rml::PropertyId::Opacity, opaque );
 
 				if( had_text ) {
+					m_width.stay( width );
 					SetProperty( Rml::PropertyId::Width, Rml::Property( width, Rml::Unit::PX ) );
 					m_updates = updates_to_layout;
 				}
@@ -85,6 +99,7 @@ namespace p2sr {
 			Rml::String   m_text;
 			Rml::Element* m_label{ };
 			int           m_updates{ };
+			LengthMotion  m_width{ motion_seconds };
 		};
 	}
 

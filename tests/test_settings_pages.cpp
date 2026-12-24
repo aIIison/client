@@ -69,6 +69,7 @@ namespace p2sr::tests {
 		    "fullbright",
 		    "fullbright_brightness",
 		    "slow_walk_speed",
+		    "hud_scale",
 		    "crosshair_style",
 		    "crosshair_colour",
 		    "crosshair_size",

@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "cm_maps.h"
+#include "find_or_add.h"
 #include "hud_elements.h"
 #include "text.h"
 
@@ -11,6 +12,21 @@
 // the HUD as a whole: setting it up, the frame's steps, the layout the mode picks and the editor's
 // preview. Each element's own part is in hud_<element>.cpp, the table of them in hud_elements.cpp.
 namespace p2sr::hud {
+	namespace {
+		// each element's own size comes on top (option_size).
+		constexpr setting_info_t scale_setting{
+		    "hud_scale",
+		    "client",
+		    "HUD",
+		    "HUD scale",
+		    "The size of the whole HUD in percent, on top of each element's own size.",
+		    setting_type_t::integer,
+		    100.0,
+		    50.0,
+		    200.0,
+		    nullptr };
+	}
+
 	Hud::~Hud( ) {
 		remove( );
 	}
@@ -111,6 +127,12 @@ namespace p2sr::hud {
 	bool Hud::add_elements( ) {
 		// the built-in elements' older values move in with one write.
 		m_registry.install( *m_sources.m_ui, m_sources.m_config, m_sources.m_user_data );
+		if( Config* const config = m_sources.m_config ) {
+			m_scale = find_or_add( *config, scale_setting );
+			config->add_listener( member_callback< &Hud::on_setting >, this );
+			on_setting( m_scale );
+		}
+
 		m_registry.hold_writes( true );
 		m_element_index.fill( static_cast< std::size_t >( -1 ) );
 		bool all_added = true;
@@ -155,6 +177,9 @@ namespace p2sr::hud {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
+		if( m_sources.m_config )
+			m_sources.m_config->remove_listener( member_callback< &Hud::on_setting >, this );
+
 		// the elements go before the model they read.
 		m_registry.remove( );
 
@@ -164,6 +189,11 @@ namespace p2sr::hud {
 		m_model   = invalid_model;
 		m_sources = { };
 		m_preview = false;
+	}
+
+	void Hud::on_setting( setting_id_t setting ) {
+		if( setting == m_scale )
+			m_registry.set_scale( static_cast< float >( m_sources.m_config->integer( m_scale ) ) / 100.0f );
 	}
 
 	bool Hud::element_shown( std::size_t element ) const noexcept {
