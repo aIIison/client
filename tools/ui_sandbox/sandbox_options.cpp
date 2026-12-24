@@ -18,6 +18,7 @@ namespace p2sr::sandbox {
 		    "  --screenshot FILE.png       write a PNG after --wait seconds, then exit\n"
 		    "  --record DIR                render a clip into DIR (--frames N, --fps F, --warmup N, --frame-times)\n"
 		    "  --timeline FILE             script for --record\n"
+		    "  --jumps                     press every switch of the screen, print what moves or appears in one frame\n"
 		    "  --wait S, --width W, --height H   capture delay and window size\n"
 		    "  --game DIR                  Portal 2 folder (Linux; also P2SR_GAME)\n"
 		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section "
@@ -417,6 +418,7 @@ namespace p2sr::sandbox {
 		    { "--dropdown", &options_t::m_dropdown },
 		    { "--frame-times", &options_t::m_frame_times },
 		    { "--unstyle", &options_t::m_unstyle },
+		    { "--jumps", &options_t::m_jumps },
 		};
 
 		constexpr text_t texts[]{
@@ -529,7 +531,7 @@ namespace p2sr::sandbox {
 
 		// a capture (a screenshot or a recording) never shows a window: it
 		// runs while someone uses this computer.
-		if( !options.m_screenshot.empty( ) || !options.m_record.empty( ) )
+		if( !options.m_screenshot.empty( ) || options.steps( ) )
 			options.m_hidden = true;
 
 		return options;

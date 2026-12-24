@@ -234,13 +234,13 @@
 			flex-direction: row;
 			justify-content: center;
 			pointer-events: none;
+			transition: opacity display top margin-top 0.12s quadratic-out;
 		}
 
+		/* over the bar: as far up as the tip (29dp) and the gap are high. */
 		.bar-row.bottom .bar-tip-row {
-			top: auto;
-			bottom: 100%;
-			margin-top: 0dp;
-			margin-bottom: 6dp;
+			top: 0%;
+			margin-top: -35dp;
 		}
 
 		.bar-tip {
@@ -400,6 +400,13 @@
 			max-height: 100%;
 			width: 384dp;
 			padding: 16dp 16dp 12dp 16dp;
+		}
+
+		.options-page {
+			display: flex;
+			flex-direction: column;
+			flex: 0 1 auto;
+			min-height: 0dp;
 		}
 
 		/* the options under the element's name and actions, which stay:
@@ -620,7 +627,7 @@
 	</div>
 
 	<div class="options-track">
-		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><div class="options tool-panel reveal" data-class-hidden="!options_shown">
+		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><div class="options tool-panel glide reveal" data-class-hidden="!options_shown"><page-turn class="options-page" data-attr-page="selected_label">
 			<span class="options-title">{{ selected_label }}</span>
 			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
 			<div class="options-actions">
@@ -650,7 +657,7 @@
 				</div>
 			</div>
 			</div>
-		</div></div>
+		</page-turn></div></div>
 	</div>
 
 	<div class="share-track"><template src="p2sr-share-panel"/></div>

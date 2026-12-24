@@ -118,3 +118,12 @@ asks for `EVT_CLASS` is called with every class set on or removed from an elemen
 Why: every part of a screen that comes and goes is shown and hidden by one class, and
 `src/ui/fold_motion.h` opens and closes the space it takes. Without the call each of them would
 need an element of its own.
+
+## An animation starts in its first frame (#1793)
+
+`Source/Core/Element.cpp`, `Element::HandleAnimationProperty`: a keyframe animation without a delay
+sets its first key's properties as it starts.
+
+Why: an animation only moves once time has passed since it was started, so in the frame it starts
+the element was drawn as if it had none. A list that fades in again with its new rows showed them
+in full for that one frame, a flash before the fade.

@@ -2850,6 +2850,10 @@ void Element::HandleAnimationProperty()
 						{
 							const Property* property = ResolveProperty(id, (has_from_key ? blocks.front().properties.GetProperty(id) : nullptr), 0);
 							StartAnimation(id, property, animation.num_iterations, animation.alternate, animation.delay, true);
+
+							// p2sr patch (#1793, third_party/rmlui/P2SR_PATCHES.md): in its first frame already.
+							if (property && animation.delay <= 0.f)
+								SetProperty(id, *property);
 						}
 
 						// Add middle keys: Need to skip the first and last keys if they set the initial and end conditions, respectively.

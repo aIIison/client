@@ -25,6 +25,7 @@
 #include "sample_pause.h"
 #include "sample_loading.h"
 #include "sample_coop_lobby.h"
+#include "jump_check.h"
 #include "settings/about_rows.h"
 #include "update_check/update_check.h"
 #include "settings/feature_settings.h"
@@ -184,6 +185,15 @@ namespace p2sr::sandbox {
 		std::int32_t m_record_frames{ 600 };
 		std::int32_t m_record_fps{ 60 };
 		std::int32_t m_warmup{ 30 };
+
+		// --jumps: presses the screen's switches and prints what jumps (jump_check.h); the exit code is 1 for any.
+		bool m_jumps{ };
+
+		// each frame is a fixed step on from the last, whatever the clock says.
+		bool steps( ) const {
+			return m_jumps || !m_record.empty( );
+		}
+
 		bool m_frame_times{ };       // --frame-times: with --record, each frame's cost (events, update and draw) in ms
 		std::string  m_mid_section;  // --mid section NAME: the Settings section it opens
 		std::string  m_mid_keys;     // --mid keys down,down,delete: the keys it presses
@@ -235,6 +245,11 @@ namespace p2sr::sandbox {
 
 		// print the HUD timing and the UI's warnings, then detach the UI.
 		void stop( );
+
+		// what --jumps found.
+		std::size_t jumps( ) const noexcept {
+			return m_jump_check.jumps( );
+		}
 
 		// --probe: the last probe's report, if a frame ran it.
 		void print_probe( );
@@ -437,6 +452,7 @@ namespace p2sr::sandbox {
 
 		// --record and --timeline.
 		Timeline                         m_timeline;
+		JumpCheck                        m_jump_check;
 		PointerCursor                    m_cursor;
 		std::vector< os::input_event_t > m_timeline_events;
 		bool                             m_cursor_shown{ };

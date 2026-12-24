@@ -66,6 +66,11 @@
 	transition: none;
 }
 
+/* a picture that arrives after its row fades in. */
+.board-row .avatar-pic .reveal {
+	transition: opacity display 0.12s quadratic-out;
+}
+
 /* a board's tools above its list: My PB and WR jump there. */
 .board-tool {
 	padding: 0dp 10dp;

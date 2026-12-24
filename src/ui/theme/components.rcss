@@ -44,7 +44,11 @@
              in. numbers that are still on their way, so all of them show
              at once.
    .page-turn  a page whose rows change with its sub-section: fades in
-             again each time its turned class changes.
+             again each time its turned class changes. <page-turn
+             data-attr-page="name"> does it by itself, when its page
+             changes (src/ui/elements/page_turn.h).
+   .glide    a box that grows and shrinks to its new size in 0.2s when what
+             is in it changes (src/ui/size_motion.h).
    A hidden .reveal ignores the mouse and key captures while it fades out.
    --------------------------------------------------------------------- */
 @keyframes appear {
@@ -118,11 +122,19 @@
 	animation: 0.12s quadratic-out appear;
 }
 
-.page-turn {
+page-turn {
+	display: block;
+}
+
+.page-turn,
+page-turn,
+fit-table {
 	animation: 0.12s quadratic-out turn-back;
 }
 
-.page-turn.turned {
+.page-turn.turned,
+page-turn.turned,
+fit-table.turned {
 	animation: 0.12s quadratic-out turn;
 }
 
@@ -2578,4 +2590,26 @@ fold-row {
 	padding: 12dp 15dp;
 	font-size: 14dp;
 	color: #868C96;
+}
+
+/* ---------------------------------------------------------------------
+   What answers the mouse and comes and goes too (.swap) does both: its own
+   colours fade beside its opacity. last, so that it wins over theirs.
+   --------------------------------------------------------------------- */
+.button.swap,
+.segment.swap,
+.menu-item.swap,
+.focus-area.swap,
+.setting.swap,
+.toggle.swap {
+	transition: opacity 0.12s 0.08s quadratic-out, background-color border-color color image-color 0.12s quadratic-out;
+}
+
+.button.swap.hidden,
+.segment.swap.hidden,
+.menu-item.swap.hidden,
+.focus-area.swap.hidden,
+.setting.swap.hidden,
+.toggle.swap.hidden {
+	transition: opacity 0.08s quadratic-out;
 }

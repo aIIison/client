@@ -44,8 +44,10 @@ namespace p2sr::sandbox {
 		if( !m_options.m_record.empty( ) ) {
 			std::error_code error;
 			std::filesystem::create_directories( std::filesystem::u8path( m_options.m_record ), error );
-			set_ui_clock( &record_clock );
 		}
+
+		if( m_options.steps( ) )
+			set_ui_clock( &record_clock );
 
 		// read the script before anything shows.
 		std::string wrong;

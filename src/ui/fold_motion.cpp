@@ -15,6 +15,9 @@ namespace p2sr {
 		const Rml::String hidden_class{ "hidden" };
 		const Rml::String turned_class{ "turned" };
 
+		// laid out alone (third_party/rmlui/P2SR_PATCHES.md): the rows of the long boards.
+		const Rml::String scrolled_row_attribute{ "p2sr-layout-boundary" };
+
 		constexpr float  fold_seconds{ 0.2f };
 		const Rml::Tween fold_tween{ Rml::Tween::Quadratic, Rml::Tween::Out };
 
@@ -48,8 +51,22 @@ namespace p2sr {
 			return Rml::ResolveValue( gap, row ? room.x : room.y );
 		}
 
-		// an element with a place in the layout that others follow. one that shares out the room left (flex-grow)
-		// has no size of its own to close.
+		bool is_inside( const Rml::Element& element, const Rml::Element& box ) {
+			for( const Rml::Element* parent = element.GetParentNode( ); parent; parent = parent->GetParentNode( ) ) {
+				if( parent == &box )
+					return true;
+			}
+
+			return false;
+		}
+
+		// shares out the room left in its flex parent, as a tab's page does, so it has no size of its own to close.
+		bool is_page( const Rml::Element& element ) {
+			const Rml::Element* const parent = element.GetParentNode( );
+			return parent && is_flex( *parent ) && element.GetComputedValues( ).flex_grow( ) > 0.0f;
+		}
+
+		// an element with a place in the layout that others follow.
 		bool takes_space( const Rml::Element& element ) {
 			const Rml::ComputedValues& style  = element.GetComputedValues( );
 			const Rml::Element* const  parent = element.GetParentNode( );
@@ -61,10 +78,17 @@ namespace p2sr {
 				return false;
 
 			if( is_flex( *parent ) )
-				return style.flex_grow( ) == 0.0f;
+				return !is_page( element );
 
 			return style.display( ) == display_t::Block || style.display( ) == display_t::Flex;
 		}
+	}
+
+	bool FoldMotion::moving_in( const Rml::Element& box ) const {
+		const auto inside = [ &box ]( const fold_t& fold ) {
+			return fold.m_element && is_inside( *fold.m_element.get( ), box );
+		};
+		return std::any_of( m_folds.begin( ), m_folds.end( ), inside );
 	}
 
 	void FoldMotion::start( steady_fn_t steady, void* context ) {
@@ -83,7 +107,7 @@ namespace p2sr {
 
 	void FoldMotion::OnElementClass( Rml::Element* element, const Rml::String& name, bool set ) {
 		if( name == turned_class )
-			m_turned = element->GetObserverPtr( );
+			m_turned.push_back( element );
 
 		if( name != hidden_class || !element->IsClassSet( swap_class ) )
 			return;
@@ -110,7 +134,14 @@ namespace p2sr {
 		if( !parent || !document || !parent->IsVisible( true ) || !m_steady( m_context, document ) )
 			return false;
 
-		return !m_turned || !m_turned->Contains( &element );
+		// a row that scrolls shows another entry then, and nothing around it moves.
+		for( const Rml::Element* row = parent; row; row = row->GetParentNode( ) ) {
+			if( row->HasAttribute( scrolled_row_attribute ) )
+				return false;
+		}
+
+		const auto around = [ &element ]( const Rml::Element* page ) { return is_inside( element, *page ); };
+		return std::none_of( m_turned.begin( ), m_turned.end( ), around );
 	}
 
 	// its size is known once it is laid out (update( )).
@@ -135,6 +166,9 @@ namespace p2sr {
 			return;
 		}
 
+		if( element.IsVisible( ) && is_page( element ) )
+			m_paged.push_back( element.GetParentNode( ) );
+
 		if( !fold ) {
 			if( !element.IsVisible( ) || !takes_space( element ) || !seen( element ) )
 				return;
@@ -148,32 +182,20 @@ namespace p2sr {
 		}
 
 		// .hidden takes it out of the layout: it stays until it has closed, as large as it was.
-		set( *fold, Rml::PropertyId::Display, Rml::Property( element.GetComputedValues( ).display( ) ) );
+		fold->m_held.set( element, Rml::PropertyId::Display, Rml::Property( element.GetComputedValues( ).display( ) ) );
 		hold_size( *fold );
 		fold->m_closing = true;
 		tween( *fold );
 	}
 
-	void FoldMotion::set( fold_t& fold, Rml::PropertyId id, const Rml::Property& value ) {
-		const auto same = [ id ]( const auto& own ) { return own.first == id; };
-
-		if( std::none_of( fold.m_own.begin( ), fold.m_own.end( ), same ) ) {
-			const Rml::PropertyMap& styled = fold.m_element->GetLocalStyleProperties( );
-			const auto              own    = styled.find( id );
-			fold.m_own.emplace_back( id, own != styled.end( ) ? std::optional{ own->second } : std::nullopt );
-		}
-
-		fold.m_element->SetProperty( id, value );
-	}
-
 	// its text is often cleared as it goes: the space it closes stays the one that was measured.
 	void FoldMotion::hold_size( fold_t& fold ) {
-		const bool          row  = fold.m_margin == Rml::PropertyId::MarginRight;
-		const Rml::Vector2f size = fold.m_element->GetBox( ).GetSize( Rml::BoxArea::Border );
+		Rml::Element&       element = *fold.m_element.get( );
+		const Rml::Vector2f size    = element.GetBox( ).GetSize( Rml::BoxArea::Border );
 
-		set( fold, Rml::PropertyId::BoxSizing, Rml::Property( Rml::Style::BoxSizing::BorderBox ) );
-		set( fold, row ? Rml::PropertyId::Width : Rml::PropertyId::Height,
-		     Rml::Property( row ? size.x : size.y, Rml::Unit::PX ) );
+		fold.m_held.set( element, Rml::PropertyId::BoxSizing, Rml::Property( Rml::Style::BoxSizing::BorderBox ) );
+		fold.m_held.set( element, Rml::PropertyId::Width, Rml::Property( size.x, Rml::Unit::PX ) );
+		fold.m_held.set( element, Rml::PropertyId::Height, Rml::Property( size.y, Rml::Unit::PX ) );
 	}
 
 	void FoldMotion::measure( fold_t& fold ) {
@@ -192,7 +214,7 @@ namespace p2sr {
 
 		// where it starts from.
 		const float from = fold.m_closing ? fold.m_open : fold.m_closed;
-		set( fold, fold.m_margin, Rml::Property( from, Rml::Unit::PX ) );
+		fold.m_held.set( element, fold.m_margin, Rml::Property( from, Rml::Unit::PX ) );
 	}
 
 	// from where the margin is now, so a change halfway turns around.
@@ -215,23 +237,38 @@ namespace p2sr {
 		return !margin || std::fabs( margin->Get< float >( ) - to ) < settled_px;
 	}
 
-	// the document's own style counts again.
-	void FoldMotion::finish( const fold_t& fold ) {
-		for( const auto& [ id, own ] : fold.m_own ) {
-			if( own )
-				fold.m_element->SetProperty( id, *own );
-			else
-				fold.m_element->RemoveProperty( id );
-		}
+	// what moves beside a page ends now.
+	void FoldMotion::end_with_page( ) {
+		const auto beside = [ this ]( fold_t& fold ) {
+			const Rml::Element* const parent = fold.m_element ? fold.m_element->GetParentNode( ) : nullptr;
+			if( std::find( m_paged.begin( ), m_paged.end( ), parent ) == m_paged.end( ) )
+				return false;
+
+			fold.m_held.restore( *fold.m_element.get( ) );
+			return true;
+		};
+
+		m_folds.erase( std::remove_if( m_folds.begin( ), m_folds.end( ), beside ), m_folds.end( ) );
 	}
 
 	bool FoldMotion::update( ) {
-		m_turned.reset( );
+		m_turned.clear( );
+
+		for( const fold_t& fold : m_folds ) {
+			if( fold.m_element && !fold.m_measured && is_page( *fold.m_element.get( ) ) )
+				m_paged.push_back( fold.m_element->GetParentNode( ) );
+		}
+
+		const bool paged = !m_paged.empty( ) && !m_folds.empty( );
+		if( paged )
+			end_with_page( );
+
+		m_paged.clear( );
 
 		if( m_folds.empty( ) )
-			return false;
+			return paged;
 
-		bool        changed{ };
+		bool        changed{ paged };
 		std::size_t kept{ };
 
 		for( fold_t& fold : m_folds ) {
@@ -248,7 +285,7 @@ namespace p2sr {
 				changed = true;
 			}
 			else if( arrived( fold ) ) {
-				finish( fold );
+				fold.m_held.restore( *fold.m_element.get( ) );
 				changed = true;
 				continue;
 			}

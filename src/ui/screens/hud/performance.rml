@@ -15,7 +15,7 @@
 	     length and tops, a title, labels and the layout. -->
 </head>
 <body data-model="hud">
-	<div id="hud-content" class="hud-panel performance" data-for="view : performance_view" data-class-line="view.layout == 1">
+	<div id="hud-content" class="hud-panel performance glide" data-for="view : performance_view" data-class-line="view.layout == 1">
 		<span class="hud-title swap" data-class-hidden="!view.title">Performance</span>
 		<div class="readout-axes swap" data-for="p : perf" data-class-hidden="!view.fps &amp;&amp; !view.frame_time &amp;&amp; !view.low &amp;&amp; !view.min_max &amp;&amp; view.input_delay == 0 &amp;&amp; (!view.render_time || !p.render_known)">
 			<div class="readout-axis swap" data-class-hidden="!view.fps"><span class="readout-label text-3 swap" data-class-hidden="!view.labels">FPS</span><span class="readout-value mono strong fit" data-style-width="p.fps_width * 0.6 + 'em'">{{ p.fps }}</span></div>

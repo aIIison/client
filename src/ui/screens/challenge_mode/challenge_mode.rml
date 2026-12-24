@@ -79,10 +79,10 @@
 			<span class="eyebrow group-label">Coop</span>
 			<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter &amp;&amp; search == ''" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 		</div>
-		<div class="row summary" style="gap: 28dp;">
+		<page-turn class="row summary" data-attr-page="chapter" style="gap: 28dp;">
 			<span data-class-waiting="waiting">Sum of PBs<span class="mono strong summary-value pending"><span class="late">{{ sum }}</span><span class="pending-text">—</span></span></span>
 			<span>Completed<span class="mono strong summary-value">{{ completed }}</span></span>
-		</div>
+		</page-turn>
 	</div>
 
 	<div class="row grow main screen-body">
@@ -90,7 +90,7 @@
 			<div class="table-head">
 				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count">Attempts</span>
 			</div>
-			<fit-table class="table grow" data-class-waiting="waiting" data-attr-rows="rows.size">
+			<fit-table class="table grow" data-attr-page="chapter" data-class-waiting="waiting" data-attr-rows="rows.size">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>

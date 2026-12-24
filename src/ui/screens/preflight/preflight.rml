@@ -40,6 +40,7 @@
 			gap: 20dp;
 			min-height: 0dp;
 			overflow-y: auto;
+			padding-right: 10dp;
 		}
 
 		.group {
