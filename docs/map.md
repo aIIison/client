@@ -79,9 +79,11 @@ src/
   data/                what is kept on disk: settings files, run history (SQLite), and the lists of maps
   leaderboard/         downloading and caching the online boards
   mods/                loading mods and giving them the public API
+  source_sdk/          Valve's own classes: their slots, fields and signatures for both systems, a folder per game
+                       module (a trial with three features; the rest is still in engine/interfaces/)
   os/                  the only place with Windows or Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
-    memory/            pattern scans, hooks and detours
+    memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
 ```
 
 Outside `src/`: `tests/` has the unit tests and `tests/game/` the scripts that run in the real game;

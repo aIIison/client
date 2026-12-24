@@ -57,6 +57,8 @@ set(P2SR_INCLUDE_DIRECTORIES "${P2SR_GENERATED_DIR}")
 foreach(area IN LISTS P2SR_AREAS)
   list(APPEND P2SR_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/${area}")
 endforeach()
+# the game's own classes, headers only.
+list(APPEND P2SR_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/src/source_sdk")
 
 # the version, again on every build: the header changes only with it.
 add_custom_target(p2sr_version ALL
@@ -212,6 +214,7 @@ add_executable(p2sr_tests
   tests/test_main.cpp
   tests/test_os.cpp
   tests/test_memory.cpp
+  tests/test_typed_hooks.cpp
   tests/test_engine.cpp
   tests/test_bridge.cpp
   tests/test_coop_bridge.cpp

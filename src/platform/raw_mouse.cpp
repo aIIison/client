@@ -5,7 +5,7 @@
 #include "interface_factory.h"
 #include "interfaces/cvar.h"
 #include "interfaces/engine.h"
-#include "interfaces/input_system.h"
+#include "inputsystem/input_system.h"
 #include "interfaces/launcher.h"
 #include "pattern.h"
 #include "platform_signatures.h"
@@ -151,7 +151,7 @@ namespace p2sr {
 	// KeyReleases hooks PollInputState first, so the slot may point into the
 	// client already; VmtHook chains to whatever it points to.
 	bool RawMouse::install_poll( const portal2_modules_t& modules, void** input_system ) {
-		void** const poll = static_cast< void** >( *input_system ) + sdk::IInputSystem::poll_input_state_slot;
+		void** const poll = ( &reinterpret_cast< sdk::IInputSystem* >( input_system )->PollInputState ).m_slot;
 		if( !modules.m_input_system.contains( Address{ poll }, sizeof( void* ) ) || !*poll )
 			return false;
 

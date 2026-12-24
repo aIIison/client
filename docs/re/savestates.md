@@ -360,7 +360,7 @@ Yes, as far as two normal starts agree with each other.
 | `thread_pool_*_slot` | vstdlib, `g_pThreadPool` export, `CThreadPool` vtable `0x10023c14` | slot 3 starts it with a name, slot 5 stops it, slots 7 and 8 read the thread and idle counts, 9 and 10 suspend and resume |
 | `file_system_async_*_slot` | filesystem_stdio, vtable `0x10047424` | slots 47 and 48 suspend and resume the async reads' pool |
 | `client_clear_input_slot` | client, `CHLClient` vtable `0x10768d74` | slot 18 (`0x100d17d0`) tail-calls the input object's slot 28 (`CInput` vtable `0x10779e2c`, `0x1015a470`), which only resets the mouse's accumulated movement while the mouse is active; it lets go of no button |
-| `IInputSystem::reset_input_state_slot` | inputsystem, `CInputSystem` vtable `0x10018394` | slot 28 (`0x10003420`) calls `0x100022f0( 0, 673 )`, which clears each held button's bit and posts its release event, then zeroes the analog state |
+| `IInputSystem::ResetInputState` | inputsystem, `CInputSystem` vtable `0x10018394` | slot 28 (`0x10003420`) calls `0x100022f0( 0, 673 )`, which clears each held button's bit and posts its release event, then zeroes the analog state |
 | `engine_sound_stop_all_slot` | engine, `CEngineSoundClient` vtable `0x1034611c` | slot 9 passes its bool to `0x10017880`, which stops every sound |
 | `engine_frame_timing` | engine, `CEngine` vtable `0x10394d54` | the frame clock at `+0x10`: slot 7 returns the double there, slot 6 the frame time at `+0x18` |
 | `audio_*_slot` | vaudio_miles, `CVAudio` vtable `0x1000c374` | slot 1 makes a 64 byte MP3 decoder, slot 2 deletes one |
@@ -484,7 +484,7 @@ after that. Slots were matched to the Windows ones above by their bodies.
 | `thread_pool_*_slot` | libvstdlib, `g_pThreadPool` | slots 7 to 10 and 5, as on Windows; the start with a name is slot 23 |
 | `file_system_async_*_slot` | filesystem_stdio | slots 47 and 48 |
 | `client_clear_input_slot` | client | slot 18 |
-| `IInputSystem::reset_input_state_slot` | inputsystem, `12CInputSystem` vtable `0x37630` | slot 28 (`0x11ed0`), the same release loop over 674 buttons as on Windows |
+| `IInputSystem::ResetInputState` | inputsystem, `12CInputSystem` vtable `0x37630` | slot 28 (`0x11ed0`), the same release loop over 674 buttons as on Windows |
 | `engine_sound_stop_all_slot` | engine | slot 9 |
 | `engine_frame_timing` | engine, `7CEngine` vtable `0x7b9e84` | the frame clock at `+0x10` |
 | `audio_*_slot` | vaudio_miles, `7CVAudio` vtable `0x2533c` | slots 2 and 3, after GCC's two destructors: `0x89a0` makes a 64 byte MP3 decoder, `0x8940` deletes one |

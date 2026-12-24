@@ -234,26 +234,10 @@ namespace p2sr::game {
 		std::ptrdiff_t xref_player_view_models{ };
 		std::ptrdiff_t xref_server_entity_list{ };
 
-		// send_heavy_entities (docs/re/server_fixes.md): the server's
-		// CServerNetworkProperty::IsInPVS, detoured at its prologue.
-		const char* network_property_in_pvs{ };
-		std::size_t network_property_in_pvs_prologue{ };
-
 		// prevent_ehm and custom_ehm (docs/re/server_fixes.md): the
 		// server's CGlobalEntityList::OnRemoveEntity, in exactly one vtable
 		// slot, which the fix replaces.
 		const char* entity_list_on_remove{ };
-
-		// keep_steam_logon (docs/re/server_fixes.md): the CSteam3Server helper that drops a client Steam
-		// denied or kicked, detoured at its prologue.
-		const char* steam_server_deny{ };
-		std::size_t steam_server_deny_prologue{ };
-
-		// the code that sets up CSteam3Client's ClientGameServerDeny_t callback, with that callback's vtable as an
-		// operand, and the slot of its Run( param ).
-		const char*    steam_client_deny_callback{ };
-		std::ptrdiff_t xref_steam_client_deny_vtable{ };
-		std::size_t    steam_callback_run_slot{ };
 
 		// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime, where it holds the frame time
 		// between 1 ms and 100 ms. frametime_floor_skip goes over the code that loads the 1 ms: a short

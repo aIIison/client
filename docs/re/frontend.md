@@ -368,7 +368,7 @@ test run; hiding its parent covers it whenever it opens.
   after start-up (it would sit above ours and win while enabled). Without the interface the
   cursor stays the game's and `p2sr_status` says why; it never crashes the game.
 
-#### Keys let go: `IInputSystem` in `src/engine/interfaces/input_system.h`, `PollInputState` (12), `GetEventCount` (19), `GetEventData` (20)
+#### Keys let go: `IInputSystem` in `src/source_sdk/inputsystem/input_system.h`, `PollInputState` (12), `GetEventCount` (19), `GetEventData` (20)
 
 - **Module:** `inputsystem.dll`; Linux `inputsystem.so` (hashes in [fixes.md](fixes.md)).
 - **Function:** `InputSystemVersion001`'s object, vtable `0x10018394` (its constructor and factory

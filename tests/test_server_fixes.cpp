@@ -6,7 +6,10 @@
 #include "fixes.h"
 #include "fixes_signatures.h"
 #include "fps/heavy_entities.h"
+#include "engine/steam3.h"
 #include "json.h"
+#include "linux_build.h"
+#include "server/network_property.h"
 #include "stability/plugin_block.h"
 #include "settings/feature_settings.h"
 #include "stability/steam_logon.h"
@@ -117,12 +120,21 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
-		// server.so: IsInPVS at 0xa84690.
-		constexpr std::uint8_t recorded_linux_in_pvs[]{
-		    0x55, 0x57, 0x56, 0x53, 0x31, 0xdb, 0x83, 0xec, 0x0c, 0x8b, 0x74, 0x24, 0x20, 0x8b, 0x7c, 0x24,
-		    0x24, 0x66, 0x83, 0x7e, 0x1a, 0x00, 0x8b, 0x87, 0x10, 0x20, 0x00, 0x00, 0x89, 0xc2, 0x0f, 0x85 };
+		// whether a declaration's signature fits the start of these recorded bytes, and a hook moves that many of them.
+		template < std::size_t size >
+		bool fits_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ], std::size_t prologue ) {
+			const marked_signature_t marked = parse_marks( signature.text( ) );
+			return matches_recorded( marked.m_bytes.c_str( ), bytes, size ) && marked.m_prologue == prologue;
+		}
 
-		// the same four in server.dll and engine.dll.
+		// whether it leads to the address that stands there in them.
+		bool leads_to_recorded( const Signature& signature, const std::uint8_t* bytes, std::uint32_t address ) {
+			const marked_signature_t marked = parse_marks( signature.text( ) );
+			return marked.m_lead_size == sizeof( address ) &&
+			       Address( bytes ).at< std::uint32_t >( marked.m_lead ) == address;
+		}
+
+		// server.dll and engine.dll.
 		bool server_fixes_on_windows( const game::fixes_signatures_t& game ) {
 			// CServerNetworkProperty::IsInPVS, 0x102453f0.
 			static constexpr std::uint8_t in_pvs[]{ 0x55, 0x8b, 0xec, 0x51, 0x53, 0x8b, 0x5d, 0x08, 0x56, 0x57,
@@ -144,18 +156,21 @@ namespace p2sr::tests {
 			                                             0x89, 0x58, 0x10, 0x3b, 0xf3, 0x74, 0x1b, 0xb9, 0x90,
 			                                             0xf7, 0x09, 0x10, 0x85, 0xc9, 0x74, 0x12, 0x6a, 0x71 };
 
-			return matches_recorded( game.network_property_in_pvs, in_pvs, sizeof( in_pvs ) ) &&
-			       game.network_property_in_pvs_prologue == 5 &&
+			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
+
+			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), in_pvs, 5 ) &&
 			       matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
-			       matches_recorded( game.steam_server_deny, server_deny, sizeof( server_deny ) ) &&
-			       game.steam_server_deny_prologue == 6 &&
-			       matches_recorded( game.steam_client_deny_callback, client_deny, sizeof( client_deny ) ) &&
-			       game.xref_steam_client_deny_vtable == 2 && game.steam_callback_run_slot == 1;
+			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), server_deny, 6 ) &&
+			       fits_recorded( deny_table, client_deny, 0 ) &&
+			       leads_to_recorded( deny_table, client_deny, 0x10363194u );
 		}
 
-		// server.so: OnRemoveEntity at 0x7ac6f0. engine.so: the deny helper at 0x56f5d0, CSteam3Client's constructor
-		// storing the callback's vtable at 0x3c6042.
+		// server.so: IsInPVS at 0xa84690, OnRemoveEntity at 0x7ac6f0. engine.so: the deny helper at 0x56f5d0,
+		// CSteam3Client's constructor storing the callback's vtable at 0x3c6042.
 		bool server_fixes_on_linux( const game::fixes_signatures_t& game ) {
+			static constexpr std::uint8_t linux_in_pvs[]{
+			    0x55, 0x57, 0x56, 0x53, 0x31, 0xdb, 0x83, 0xec, 0x0c, 0x8b, 0x74, 0x24, 0x20, 0x8b, 0x7c, 0x24,
+			    0x24, 0x66, 0x83, 0x7e, 0x1a, 0x00, 0x8b, 0x87, 0x10, 0x20, 0x00, 0x00, 0x89, 0xc2, 0x0f, 0x85 };
 			static constexpr std::uint8_t linux_on_remove[]{
 			    0x53, 0x83, 0xec, 0x08, 0x8b, 0x44, 0x24, 0x14, 0x8b, 0x5c, 0x24, 0x10, 0x8b, 0x10, 0x8b, 0x52,
 			    0x18, 0x81, 0xfa, 0xf0, 0xc0, 0x43, 0x00, 0x75, 0x1f, 0x8b, 0x40, 0x24, 0x85, 0xc0, 0x74, 0x07,
@@ -170,29 +185,19 @@ namespace p2sr::tests {
 			    0x85, 0xdb, 0x0f, 0x84, 0x9a, 0x01, 0x00, 0x00, 0x8d, 0x43, 0x5c, 0x83, 0xec, 0x08,
 			    0x89, 0x5b, 0x68, 0xc7, 0x43, 0x6c, 0x20, 0x5b, 0x3c, 0x00, 0x6a, 0x71 };
 
-			return game.network_property_in_pvs_prologue == 6 &&
+			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
+
+			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs, 6 ) &&
 			       matches_recorded( game.entity_list_on_remove, linux_on_remove, sizeof( linux_on_remove ) ) &&
-			       matches_recorded( game.steam_server_deny, linux_server_deny, sizeof( linux_server_deny ) ) &&
-			       game.steam_server_deny_prologue == 7 &&
-			       matches_recorded( game.steam_client_deny_callback, linux_client_deny,
-			                         sizeof( linux_client_deny ) ) &&
-			       game.xref_steam_client_deny_vtable == 3 &&
-			       linux_client_deny[ game.xref_steam_client_deny_vtable - 1 ] == 0x5c &&
-			       Address( linux_client_deny ).at< std::uint32_t >( game.xref_steam_client_deny_vtable ) ==
-			           0x777bc8u &&
-			       game.steam_callback_run_slot == 0;
+			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), linux_server_deny, 7 ) &&
+			       fits_recorded( deny_table, linux_client_deny, 0 ) &&
+			       leads_to_recorded( deny_table, linux_client_deny, 0x777bc8u );
 		}
 
 		// the four signatures against the server and engine modules of both builds (docs/re/server_fixes.md).
 		bool test_server_fix_signatures( ) {
 			const game::fixes_signatures_t& game = game::portal2_fixes_signatures( );
-
-			// Linux's bytes if they match, or else Windows'.
-			if( matches_recorded( game.network_property_in_pvs, recorded_linux_in_pvs,
-			                      sizeof( recorded_linux_in_pvs ) ) )
-				return server_fixes_on_linux( game );
-
-			return server_fixes_on_windows( game );
+			return os::linux_build ? server_fixes_on_linux( game ) : server_fixes_on_windows( game );
 		}
 
 		// only a fully networked prop_dynamic, bone follower or portal bumper skips the PVS test, and only while this

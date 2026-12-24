@@ -1,13 +1,10 @@
 #pragma once
 
-#include "abi.h"
-#include "detour.h"
 #include "game_state.h"
-#include "interfaces/server.h"
-#include "portal2_context.h"
+#include "server/network_property.h"
+#include "typed_hook.h"
 
 #include <atomic>
-#include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
@@ -38,9 +35,8 @@ namespace p2sr {
 		HeavyEntities( const HeavyEntities& )            = delete;
 		HeavyEntities& operator=( const HeavyEntities& ) = delete;
 
-		// detours CServerNetworkProperty::IsInPVS in the server; false, changing nothing, when the signature isn't on
-		// this OS or doesn't match.
-		bool install( const portal2_modules_t& modules );
+		// false, changing nothing, when the server's PVS test isn't found.
+		bool install( );
 		void remove( );
 
 		void set_enabled( bool enabled ) noexcept {
@@ -67,21 +63,16 @@ namespace p2sr {
 		}
 
 	private:
-		// IsInPVS( const CCheckTransmitInfo* ).
-		using in_pvs_fn_t = bool( P2SR_THISCALL* )( sdk::CServerNetworkProperty* property, const void* info );
-
-		// while active it answers yes for a heavy entity; otherwise the game's own test does.
-		static bool P2SR_THISCALL_HOOK IsInPVS( sdk::CServerNetworkProperty* property P2SR_EDX, const void* info );
+		// CServerNetworkProperty::IsInPVS: yes for a heavy entity while active, or else what the game's own test says.
+		static bool on_in_pvs( sdk::CServerNetworkProperty* property, const void* info );
 
 		// the property's server entity is heavy; reads only, on the server.
 		bool heavy( const sdk::CServerNetworkProperty& property ) const noexcept;
 
 		static HeavyEntities* m_instance;
 
-		// a detour's trampoline outlives a remove( ) that another tool's later patch keeps in place.
-		static std::atomic< in_pvs_fn_t > m_original;
+		static inline Hook< bool( sdk::CServerNetworkProperty* property, const void* info ) > m_in_pvs;
 
-		Detour                       m_in_pvs;
 		std::atomic_bool             m_enabled{ };
 		std::atomic< coop_role_t >   m_role{ coop_role_t::none };
 		std::atomic< std::uint64_t > m_sent{ };

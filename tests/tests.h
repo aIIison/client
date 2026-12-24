@@ -23,6 +23,7 @@ namespace p2sr::tests {
 
 	test_table_t os_tests( ) noexcept;
 	test_table_t memory_tests( ) noexcept;
+	test_table_t typed_hooks_tests( ) noexcept;
 	test_table_t engine_tests( ) noexcept;
 	test_table_t bridge_tests( ) noexcept;
 	test_table_t coop_bridge_tests( ) noexcept;

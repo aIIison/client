@@ -189,27 +189,10 @@ namespace p2sr::game {
 			signatures.xref_player_view_models  = 13;
 			signatures.xref_server_entity_list  = 24;
 
-			// send_heavy_entities (docs/re/server_fixes.md): IsInPVS through its first look at the PVS info's second
-			// area (+0x1a) and its compare with the transmit info's area count (+0x2010). the property keeps its edict
-			// at +0xc. the detour moves push ebp; mov ebp, esp; push ecx; push ebx: 5 bytes.
-			signatures.network_property_in_pvs          = "55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D";
-			signatures.network_property_in_pvs_prologue = 5;
-
 			// prevent_ehm and custom_ehm (docs/re/server_fixes.md): OnRemoveEntity up to its two counters at +0x3001c
 			// and +0x30018, which go down by one. RemoveEntityAtSlot reads the CEntInfo at list + 4 + slot * 24,
 			// passes ( serial << 16 ) | slot as the handle, then stores ( serial + 1 ) & 0x7fff at +4.
 			signatures.entity_list_on_remove = "55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14 FF D2 83 78 1C 00 74 ? 83 C8 FF 01 86 ? ? ? ? 01 86";
-
-			// keep_steam_logon (docs/re/server_fixes.md): CSteam3Server's helper up to its "Steam deny %s"
-			// warning. the detour moves push ebp; mov ebp, esp; sub esp, 8: 6 bytes.
-			signatures.steam_server_deny             = "55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B 7D 10 83 F8 02 0F 94 C3 84 DB 74 ? 57 68";
-			signatures.steam_server_deny_prologue    = 6;
-
-			// CSteam3Client's constructor, from its store of the ClientGameServerDeny_t callback's vtable
-			// up to where it registers it as callback 113 (0x71). Run( param ) is that vtable's slot 1.
-			signatures.steam_client_deny_callback    = "C7 00 ? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A 71";
-			signatures.xref_steam_client_deny_vtable = 2;
-			signatures.steam_callback_run_slot       = 1;
 
 			// frametime_uncap (docs/re/frametime.md): Host_AccumulateTime at 1x timescale, from its store
 			// of the unclamped frame time on: the ceiling (0.1), the floor (0.001, whose fld is at 18),
