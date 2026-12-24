@@ -60,7 +60,7 @@ namespace p2sr::menu {
 	};
 
 	// the first start's import offer: a card on the main menu with the imports a player coming from SAR or LiveSplit
-	// may want, and Not now. Each import opens its own review, as Settings > General > Import does. A null import
+	// may want, and Not now. Each import opens its own review, as Settings > Import does. A null import
 	// isn't offered.
 	struct import_offer_t {
 		bool m_sar{ };  // a SAR setup is in the game's cfg folder

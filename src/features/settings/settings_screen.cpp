@@ -60,7 +60,7 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( section_t, m_label ), sizeof( section_t::m_label ) },
 		};
 
-		// Settings > General > Interface: Auto (ui_scale.h) or a fixed size; the stored id is the percent.
+		// Settings > General > Menus: Auto (ui_scale.h) or a fixed size; the stored id is the percent.
 		constexpr setting_choice_t interface_scales[]{
 		    { "auto", "Auto" },
 		    { "80", "80%" },

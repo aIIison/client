@@ -41,7 +41,7 @@ namespace p2sr {
 			                                               m_client->run( ).m_fullgame );
 
 			m_client->require( installed,
-			                   "the fullgame HUD element couldn't start: the UI refused its document or data" );
+			                   "the full game HUD element couldn't start: the UI refused its document or data" );
 		}
 
 		// the viewsnap hint.

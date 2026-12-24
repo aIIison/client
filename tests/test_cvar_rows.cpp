@@ -643,7 +643,7 @@ namespace p2sr::tests {
 			const bool cm_free         = !settings::FeatureSettings::row_state( &rows, funnel, note, sizeof( note ) );
 			place.m_challenge_mode     = false;
 			const bool fullgame_locked = settings::FeatureSettings::row_state( &rows, funnel, note, sizeof( note ) ) &&
-			                             std::strstr( note, "fullgame run keeps the funnel on" );
+			                             std::strstr( note, "full game run keeps the funnel on" );
 
 			// no other practice_only row gets the exception.
 			place.m_challenge_mode   = true;

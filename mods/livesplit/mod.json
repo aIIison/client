@@ -4,7 +4,7 @@
   "name": "LiveSplit",
   "version": "1.0.0",
   "author": "P2SR Client",
-  "description": "Starts, splits and stops LiveSplit or LiveSplit One with the client's challenge mode and fullgame times.",
+  "description": "Starts, splits and stops LiveSplit or LiveSplit One with the client's challenge mode and full game times.",
   "license": "GPL-3.0",
   "api_version": "1.1",
   "platforms": ["windows", "linux"],

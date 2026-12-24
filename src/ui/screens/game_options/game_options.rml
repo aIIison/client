@@ -131,7 +131,7 @@
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
 					<span class="key-capture-text">{{ undo_text }}</span>
-					<div class="button compact" data-event-click="undo()">Undo</div>
+					<div class="button compact" data-event-click="undo()">Undo<span class="kbd">Ctrl+Z</span></div>
 					<div class="countdown" data-event-animationend="undo_over()"/>
 				</div>
 			</div>

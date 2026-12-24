@@ -110,8 +110,7 @@ namespace p2sr::sandbox {
 		bool                                                 m_mods{ };
 		std::string                                          m_mods_view;  // --mods <id>: that mod's settings
 
-		// --sar-import [empty | expanded | off | search <text>]: Settings > General > Import with the import's review
-		//
+		// --sar-import [empty | expanded | off | search <text>]: Settings > Import with the import's review
 		bool        m_sar_import{ };
 		std::string m_sar_import_state;  // and how it shows (sample_sar_import.h)
 		std::string m_sar_import_query;

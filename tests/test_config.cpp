@@ -228,7 +228,7 @@ namespace p2sr::tests {
 			// a file with three saved rows.
 			TempFolder folder{ "config_before_regroup" };
 			write_file( folder.file( config_file_name ),
-			            "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_cm_timer = 0\n" );
+			            "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_stock_cm_timer = 1\n" );
 			Config config;
 
 			if( !config.load( folder.path( ) ) )
@@ -239,11 +239,11 @@ namespace p2sr::tests {
 			                                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const setting_id_t sway  = config.add( { "feature_no_weapon_sway", "client", "Portal gun", "No weapon sway",
 			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const setting_id_t timer = config.add( { "feature_cm_timer", "client", "Timer", "Challenge mode timer", "",
-			                                         setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+			const setting_id_t timer = config.add( { "feature_stock_cm_timer", "client", "Timer", "Game's own timer",
+			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 
 			// the values load, under their new sections and pages.
-			const bool kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
+			const bool kept  = config.toggle( ehm ) && config.toggle( sway ) && config.toggle( timer );
 			const bool shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
 			                   std::strcmp( settings::shown_section( *config.info( sway ) ), "View" ) == 0 &&
 			                   settings::shown_page( *config.info( ehm ) ) == settings::session_page &&

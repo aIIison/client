@@ -118,6 +118,12 @@ namespace p2sr {
 				return false;
 			}
 
+			// a timer never goes off.
+			if( !number && settings::always_on( which ) ) {
+				output.line( "[p2sr] %s is always on: hide the timer in the HUD editor", row.m_name );
+				return false;
+			}
+
 			// a locked section says why its rows can't change.
 			if( const char* lock = client.settings( ).m_feature_settings.section_lock( which ) ) {
 				output.line( "[p2sr] %s: %s", row.m_name, lock );

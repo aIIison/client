@@ -191,10 +191,10 @@
 				<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div><span>Ghost</span>
 			</div>
 			<div class="run-toggle" data-class-disabled="!auto_restart_available" data-class-focused="panel_focus == 2" data-event-click="toggle(1)">
-				<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div><span>Auto-restart when behind</span>
+				<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div><span>Restart when behind your PB</span>
 			</div>
 			<div class="run-toggle" data-class-disabled="!record_demo_available" data-class-focused="panel_focus == 3" data-event-click="toggle(2)">
-				<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div><span>Record demo</span>
+				<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div><span>Record every attempt</span>
 			</div>
 		</div>
 	</div>

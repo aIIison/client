@@ -41,7 +41,7 @@ namespace p2sr::menu {
 		if( sources.m_config )
 			m_name_setting = find_or_add( *sources.m_config,
 			                              { speedrun::name_setting, "client", "Leaderboards", name_label,
-			                                "Shows your fullgame times and places on the main menu, "
+			                                "Shows your full game times and places on the main menu, "
 			                                "and marks your runs on the speedrun.com boards.",
 			                                setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 
@@ -221,7 +221,7 @@ namespace p2sr::menu {
 		m_request    = speedrun::invalid_request;
 
 		if( name.empty( ) ) {
-			say( "Add your speedrun.com name to see your fullgame times and places here.", add_name );
+			say( "Add your speedrun.com name to see your full game times and places here.", add_name );
 			return;
 		}
 
@@ -250,7 +250,7 @@ namespace p2sr::menu {
 			fill_runs( result.m_bests, m_view );
 
 			if( result.m_bests.empty( ) )
-				say( "No fullgame runs on speedrun.com yet." );
+				say( "No full game runs on speedrun.com yet." );
 			else
 				say_nothing( );
 

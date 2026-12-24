@@ -771,7 +771,7 @@ namespace p2sr::tests {
 		// Tab walks the run settings that can change; the arrows, Enter and Escape are then the panel's.
 		bool keys_walk_the_run_settings( cm::CmScreen& screen, cm_actions_log_t& log, timer::Timer& timer ) {
 			cm::ChamberPanel& panel = screen.panel( );
-			// Tab: Compare against, the ghost, then Record demo; past the end
+			// Tab: Compare against, the ghost, then Record every attempt; past the end
 			// back to the list. Shift+Tab from the list starts at the end.
 			log.m_log.clear( );
 			screen.key( ui_key::tab );

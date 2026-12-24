@@ -71,14 +71,14 @@ namespace p2sr::sandbox {
 			    choice( "timer_compare", "Timer", "Compare against",
 			            "What your splits and final time are measured against.", "pb", comparisons,
 			            std::size( comparisons ) ),
-			    number( "auto_restart_margin", "Challenge mode", "How far behind",
-			            "Seconds behind your PB before it restarts.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
+			    number( "auto_restart_margin", "Challenge mode", "Seconds behind your PB",
+			            "The chamber restarts once you are this far behind.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
 
 			    // the fullgame timer's rows.
 			    choice( "fullgame_category", "Fullgame", "Category", "What your run is timed and saved as.", "sp",
 			            categories, std::size( categories ) ),
 			    toggle( "fullgame_chapter_splits", "client", "Fullgame", "Split per chapter",
-			            "One split per chapter instead of one per map.", false ),
+			            "One split per chapter, not per map. Deltas need a PB split the same way.", false ),
 			    toggle( "fullgame_experimental", "client", "Fullgame", "Experimental categories",
 			            "Adds Single Player SLA. The client's menus change its times.", false ),
 
@@ -89,13 +89,13 @@ namespace p2sr::sandbox {
 
 			        // what the chapter runs start with.
 			        "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapters start with betsrighter",
-			        "Chapters 2 to 9 start as in the middle of a full run.", true ),
+			        "No damage in chapters 2 to 9, as in the middle of a full run. Off has its own PBs.", true ),
 			    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly",
-			            "As a full run carries it over.", true ),
+			            "As a full run carries it over. Off has its own PBs.", true ),
 
 			    // the pause menu adds it (pause_screen.h).
 			    toggle( "confirm_mode_switch", "client", "Interface", "Ask before switching mode",
-			            "When you switch to Practice during a run.", true ),
+			            "In the pause menu, when you switch to Practice during a run.", true ),
 
 			    // the practice slots.
 			    number( "bookmark_slot", "Practice", "Bookmark slot", "The one your bookmark keys use.",
@@ -120,7 +120,7 @@ namespace p2sr::sandbox {
 			    number( "practice_timescale", "Practice", "Practice timescale",
 			            "The game's speed while Timescale is on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
 			    number( "instant_restart_lead", "Practice", "Wait after a restart",
-			            "How many seconds before the door or elevator lets you go an instant restart puts you.",
+			            "An instant restart puts you this many seconds before the door or elevator lets you go.",
 			            setting_type_t::decimal, 3.0, 0.0, 15.0 ),
 
 			    // coop.
@@ -223,7 +223,7 @@ namespace p2sr::sandbox {
 
 			    // leaderboards.
 			    text( "speedrun_name", "Leaderboards", "Your speedrun.com name",
-			          "Shows your fullgame times and places on the main menu, "
+			          "Shows your full game times and places on the main menu, "
 			          "and marks your runs on the speedrun.com boards.",
 			          "" ),
 			    toggle( "leaderboard_old_fallback", "client", "Leaderboards", "Use the old boards when offline",
@@ -364,7 +364,11 @@ namespace p2sr::sandbox {
 			                                      : "optional shadow-depth reuse unavailable";
 		}
 
+		// as core/client/settings_part.cpp's row_need says it.
 		const char* feature_need( void*, feature_t which ) {
+			if( which == feature_t::route_line && !sample_challenge_mode )
+				return "The route line needs challenge mode";
+
 			return sample_no_savestates && which == feature_t::savestates
 			           ? "Needs Restart with instant savestates, at the top right"
 			           : nullptr;

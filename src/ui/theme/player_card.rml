@@ -43,7 +43,7 @@
 
 	<div class="divider"/>
 	<div class="column" style="gap: 2dp;">
-		<span class="eyebrow">Fullgame</span>
+		<span class="eyebrow">Full game</span>
 		<div class="player-row link appear" data-for="run : fullgame_runs" data-event-click="fullgame_run(run.index)"><span class="row-name">{{ run.name }}</span><span class="row-value">{{ run.time }}</span><rank-label class="row-rank" data-attr-rank="run.rank"/></div>
 		<div class="body-s text-3 swap" data-class-hidden="!fullgame_noted">{{ fullgame_note }}</div>
 	</div>

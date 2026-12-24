@@ -154,8 +154,8 @@ also draws the map entities it is tied to, as boxes from their collision bounds,
 blue and labelled with the rule's name: the rule's own entity when it has a box (a door, a
 trigger), and every entity with a box whose outputs send that input to it (the trigger or
 button the player touches), followed back through entities without a box (a relay) up to three
-steps. Names match without case and with a trailing `*`, as the engine does. With *Settings →
-Triggers → Show every map trigger* on, every other `trigger_*` entity is drawn too, grey and
+steps. Names match without case and with a trailing `*`, as the engine does. With *Session
+settings → Tools → Show every map trigger* on (the row shows while *Show triggers* is on), every other `trigger_*` entity is drawn too, grey and
 without a label, so it never crowds the splits' names; it also works on a map without a set.
 The entities are read from the server once the level starts (and after a restart), only while
 the view or the editor is on, and forgotten when the level ends; positions aren't followed

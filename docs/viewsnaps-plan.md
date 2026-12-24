@@ -34,13 +34,13 @@ own mouse moves the view:
      mouse puts both back as the player had them;
    - the **count divider** to a large number (srconfigs' default is 500), so the game sees one
      count only after the mouse moved that many raw counts. The player has time to stop. A
-     snap never has a divider of its own (#1326): it is always the Auto count divider's or the
+     snap never has a divider of its own (#1326): it is always the Automatic divider's or the
      Count divider row's.
    - An **axis lock** (#1326), on a snap or a mini-snap: *Both axes*, *Yaw only* (pitch locked:
      sensitivity 0.0001, the game's least, and `m_yaw` carries the yaw turn, srconfigs'
      `sens_horiz_only`) or *Pitch only* (yaw locked: `m_yaw 0`, srconfigs' `sens_vert_only`).
      The hint says "Pitch locked" or "Yaw locked". A srconfigs turn step is pitch locked too.
-     Pitch held at 0.0001 still turns 0.0000022 degrees a game count; with Auto count divider on
+     Pitch held at 0.0001 still turns 0.0000022 degrees a game count; with Automatic divider on
      its divider is the larger of the yaw axis's and the Count divider row's, so stray vertical
      hand movement barely reaches it, as srconfigs' one divider on both axes does. Nothing takes
      counts away: every lock is a setting or a DPI (#1396).
@@ -49,7 +49,7 @@ own mouse moves the view:
      `ceil(|dP| / size)` counts and yaw `round(|dY × pitch counts / dP|)`, at least 1, so a count
      turns at most `size` degrees of pitch. A mini-snap with no pitch change takes its counts
      from the yaw and leaves pitch free, turning as much a count, as srconfigs does. Its divider
-     with Auto count divider on is per axis at the player's own speed; off, srconfigs' one
+     with Automatic divider on is per axis at the player's own speed; off, srconfigs' one
      `round(sensitivity / own)` on both axes. They keep moving and bhopping and aim by eye. Its
      hint reads "Mini-snap · about 20° up 95° right · keep moving".
 2. **Snap.** The player looks up or down to the clamp (or the known yaw), then moves the mouse
@@ -83,9 +83,9 @@ belongs there, after `RawMouseLatch::read`:
 (`GetMouseDelta`, slot 161) and whatever `m_rawinput` is, so the same divider hooks that read
 (docs/re/raw_mouse.md, "Linux: the count divider's read"). It works with the mouse thread off too.
 
-### Auto count divider
+### Automatic divider
 
-A Settings row, "Auto count divider" (the feature's section; decision of 2026-12-17, #1296).
+A Settings row, "Automatic divider" (the feature's section; "Auto count divider" at first, decision of 2026-12-17, #1296).
 Normal mouse look is never divided: the divider is 1 and the player's own sensitivity and `m_yaw`
 stand, exactly 1:1. Only while a snap is armed, the client picks the divider per axis so the snap
 fires after exactly the physical mouse distance the player would move to turn that angle at their
@@ -115,7 +115,7 @@ a landed angle are the game's.
 | Piece | Status | Why |
 |---|---|---|
 | Viewsnaps (arm, next, prev, reset, divider) | `allowed` | Every value it sets is Functional and legal (sensitivity and m_yaw non-NaN, m_rawinput any, sar_dpi_scale any). |
-| Arming at a load (Arm at a challenge mode load, on by default) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
+| Arming at a load (Arm when the map loads, on by default) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
 | Angle decay fix (minor, small) | `allowed` | SAR's minor and small patches are allowed Functional commands on rules.portal2.sr. The major patch stays unbuilt. |
 | "Record snap from this view" | `practice_only` | A route-building tool; reads the view, changes nothing. |
 
@@ -162,7 +162,7 @@ struct snap_route_t {
       set came online from a later commit. The client reads that folder; the shipped one only
       while nothing is installed yet or the shipped commit is later (`base_to_read`, chosen once
       per start for the feature and its page).
-    - **Updated online:** then, unless **Update the community viewsnap routes**
+    - **Updated online:** then, unless **Keep community routes up to date**
       (`viewsnaps_base_updates`, Settings › Viewsnaps, on by default) is off, the same worker asks
       GitHub for srconfigs' latest commit at most once a day (`<user data>/viewsnaps/update.json`).
       A later commit's `viewsnap.cfg` is downloaded from `raw.githubusercontent.com`, converted
@@ -198,7 +198,7 @@ struct snap_route_t {
   `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
   that step; `viewsnap_next`/`viewsnap_prev`/`reset_sens` become the feature's binds; per-map
   routes in `sar_on_load` become player routes (or match a built-in one and are dropped);
-  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` maps to nothing (skipped with a reason); `viewsnap_crazy_box` and
+  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` sets Arm when the map loads; `viewsnap_crazy_box` and
   `viewsnap_secret_panel` set the route row that offers `<svar>=<value>`, so the pick lands in
   `viewsnaps.picks`.
   The "Viewsnaps are SAR's." skips in `sar_tables.h` go.
@@ -206,10 +206,10 @@ struct snap_route_t {
 ## UI (no console)
 
 - **Session settings > Viewsnaps and Settings > Viewsnaps** (the same settings):
-  Viewsnaps (on by default since #1396), Auto count divider, Count divider (number, default
-  500, shown only while Auto is off), Arm at a challenge mode load (on by default, #1396), Show
-  the snap hint (on by default since #1396), and one route choice row per map with several
-  routes (Session shows only the map loaded). With Arm at a challenge mode load on, a challenge
+  Viewsnaps (on by default since #1396), Automatic divider, Count divider (number, default
+  500, shown only while the automatic one is off), Arm when the map loads (on by default, #1396), Show
+  the hint (on by default since #1396), and one route choice row per map with several
+  routes (Session shows only the map loaded). With Arm when the map loads on, a challenge
   mode load arms the route's first snap; nothing else arms at a load (#1314). It arms at the map load itself (the client's level init), before any
   frame of the map reads the mouse, so the player's first input, and anything the mouse moved
   during the load, is already divided; the restart told at the level start after it leaves the
@@ -228,7 +228,7 @@ struct snap_route_t {
   player's mouse values back at once, as Reset mouse does. Nothing runs per frame
   while a snap is armed. Turning the feature on changes nothing until a snap
   arms; the Session rows show the binds under the
-  switch and the Count divider only while Auto count divider (on by default) is off.
+  switch and the Count divider only while Automatic divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
   page): opened from Edit viewsnaps on Session settings' Tools heading and the
   Route editor bind (#1325), in Run mode as in Practice. It shows the map loaded now only: where its
@@ -304,7 +304,7 @@ one before merged.
 ### Wave B
 
 **V5. Viewsnaps feature** · `needs-game` `os:windows` `area:features`
-- Goal: the "Auto count divider" row (see "Auto count divider"; reworked to a per-axis divider
+- Goal: the "Automatic divider" row (see "Automatic divider"; reworked to a per-axis divider
   while armed by #1296), plus arm, next, prev, reset, saved values with crash restore, auto-arm at load with the Run
   mode rule, the binds, the Settings rows, the HUD hint, the feature table row
   (`allowed`), the `docs/verification.md` entry, the wiki pages, `p2sr_snap` for

@@ -172,27 +172,22 @@ namespace p2sr::tests {
 
 			// the feature rows the import sets, as the client adds them.
 			bool add_rows( ) {
-				bool ok = config.add( { "fullbright", "client", "Video", "Fullbright", "Lights every surface.",
-				                        setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok      = ok &&
-				     config.add( { "fullbright_brightness", "client", "Video", "Fullbright brightness", "How bright.",
-				                   setting_type_t::decimal, 0.05, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "slow_walk", "client", "Movement", "Slow walk", "Walks slowly.",
-				                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "slow_walk_speed", "client", "Movement", "Slow walk speed", "How fast.",
-				                         setting_type_t::integer, 84.0, 0.0, 175.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "demo_commands_block", "client", "Demos", "Block demo commands", "Which.",
-				                         setting_type_t::choice, 0.0, 0.0, 0.0, "all", demo_blocks,
-				                         std::size( demo_blocks ) } ) != invalid_setting;
-				ok = ok && config.add( { "viewsnap_divider", "client", "Viewsnaps", "Count divider", "How far.",
-				                         setting_type_t::integer, 500.0, 1.0, 5000.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "viewsnap_hint", "client", "Viewsnaps", "Show the snap hint", "Shows.",
-				                         setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } ) != invalid_setting;
-				ok = ok && config.add( { "viewsnap_route_sp_a3_crazy_box", "client", "Viewsnaps", "Crazy Box", "Which.",
-				                         setting_type_t::choice, 0.0, 0.0, 0.0, "viewsnap_crazy_box=easy", crazy_boxes,
-				                         std::size( crazy_boxes ) } ) != invalid_setting;
-				ok = ok && config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "How fast.",
-				                         setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } ) != invalid_setting;
+				const setting_info_t added[]{
+				    { "fullbright", "client", "Video", "Fullbright", "Lights every surface.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+				    { "fullbright_brightness", "client", "Video", "Fullbright brightness", "How bright.", setting_type_t::decimal, 0.05, 0.0, 1.0, nullptr },
+				    { "slow_walk", "client", "Movement", "Slow walk", "Walks slowly.", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr },
+				    { "slow_walk_speed", "client", "Movement", "Slow walk speed", "How fast.", setting_type_t::integer, 84.0, 0.0, 175.0, nullptr },
+				    { "demo_commands_block", "client", "Demos", "Block demo commands", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "all", demo_blocks, std::size( demo_blocks ) },
+				    { "viewsnap_divider", "client", "Viewsnaps", "Count divider", "How far.", setting_type_t::integer, 500.0, 1.0, 5000.0, nullptr },
+				    { "viewsnap_hint", "client", "Viewsnaps", "Show the hint", "Shows.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+				    { "viewsnap_auto_arm", "client", "Viewsnaps", "Arm when the map loads", "Arms.", setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr },
+				    { "viewsnap_route_sp_a3_crazy_box", "client", "Viewsnaps", "Crazy Box", "Which.", setting_type_t::choice, 0.0, 0.0, 0.0, "viewsnap_crazy_box=easy", crazy_boxes, std::size( crazy_boxes ) },
+				    { "practice_timescale", "client", "Practice", "Practice timescale", "How fast.", setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr },
+				};
+
+				bool ok = true;
+				for( const setting_info_t& row : added )
+					ok = config.add( row ) != invalid_setting && ok;
 
 				return ok;
 			}
@@ -485,8 +480,8 @@ namespace p2sr::tests {
 			    changed( plan, "viewsnap_divider", "400" ) &&
 			    changed( plan, "viewsnap_route_sp_a3_crazy_box", "viewsnap_crazy_box=hard" ) &&
 			    bound( plan, "V", "p2sr_snap next" ) && bound( plan, "N", "p2sr_snap prev" ) &&
-			    bound( plan, "M", "p2sr_snap reset" ) && skipped( plan, "viewsnap_enable_on_load" ) &&
-			    !skipped( plan, "viewsnap_next" ) && plan.m_settings.size( ) == 6 &&
+			    bound( plan, "M", "p2sr_snap reset" ) && changed( plan, "viewsnap_auto_arm", "0" ) &&
+			    !skipped( plan, "viewsnap_next" ) && plan.m_settings.size( ) == 7 &&
 			    skipped( plan, "srconfigs' own setup" ) && plan.m_triggers.empty( ) && plan.m_places.empty( );
 
 			// applied, the rows and binds are there; Undo puts them back.
@@ -897,10 +892,12 @@ namespace p2sr::tests {
 			    changed( plan, "feature_no_viewmodel_shadow", "1" ) &&
 			    changed( plan, "feature_frametime_uncap", "0" ) && changed( plan, "performance_loading", "0" ) &&
 			    changed( plan, "feature_auto_demos", "0" ) && changed( plan, "demo_commands_block", "all" ) &&
-			    plan.m_settings.size( ) == 11;
+			    changed( plan, "feature_no_minor_angle_decay", "0" ) &&
+			    changed( plan, "feature_no_small_angle_decay", "0" ) && plan.m_settings.size( ) == 13;
 			const bool skips = skipped( plan, "cl_crosshairsize 4" ) && skipped( plan, "cl_crosshairalpha 128" ) &&
 			                   skipped( plan, "sar_crosshair_mode 1" ) && skipped( plan, "sar_hud_position 1" ) &&
-			                   skipped( plan, "sar_tas_playback_rate 2" ) && plan.m_kept == 0;
+			                   skipped( plan, "sar_tas_playback_rate 2" ) && skipped( plan, "sar_patch_bhop 1" ) &&
+			                   plan.m_kept == 0;
 
 			// the values that set nothing, and the kinds on their own.
 			const row_range_t fov_range{ 45.0, 140.0, true };

@@ -162,8 +162,8 @@ namespace p2sr {
 		// a feature's value, as set by p2sr_feature or the settings screen.
 		int feature( feature_t which ) const noexcept;
 
-		// false for a value out of the row's range, a non-zero value for a feature that failed to install, or a row
-		// whose section is locked.
+		// false for a value out of the row's range, a non-zero value for a feature that failed to install, 0 for a
+		// timer, or a row whose section is locked.
 		bool set_feature( feature_t which, int value );
 
 		// the feature's install succeeded.
@@ -283,7 +283,7 @@ namespace p2sr {
 		void connect_console( const frame_event_t& event );
 		void tell_blocked_plugins( );
 
-		// Console > Show client details follows its row.
+		// Console > Client details follows its row.
 		void follow_console_details( setting_id_t setting );
 
 		// the settings files are the Client's to save (docs/settings-format-plan.md): once a second when something
@@ -302,7 +302,7 @@ namespace p2sr {
 		// the services every feature uses.
 		Events       m_events;
 		Config       m_config;
-		setting_id_t m_console_details{ invalid_setting };  // Console > Show client details
+		setting_id_t m_console_details{ invalid_setting };  // Console > Client details
 		float        m_save_wait{ };                        // seconds since the settings were last saved
 		Store        m_store;
 		Ui           m_ui;

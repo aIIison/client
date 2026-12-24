@@ -62,7 +62,7 @@
     },
     "run_status": {
       "enum": ["allowed", "practice_only"],
-      "description": "What the author claims: allowed in runs, or practice only (disabled in Run mode). A native mod still turns the Run-mode badge to \"Unverified mods loaded\" unless verifiers approve it."
+      "description": "What the author claims: allowed in runs, or practice only (no events or commands in Run mode). While a native mod is loaded no attempt counts, and the badge says \"Run · unverified mods\", unless verifiers approve the mod."
     },
     "native": {
       "type": "object",

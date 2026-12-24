@@ -309,6 +309,7 @@ namespace p2sr::game_options {
 			const char* m_command;
 			const char* m_label;
 			const char* m_group;
+			const char* m_description;  // empty for a setting's bind or a custom action
 		};
 
 		std::vector< key_command_t > key_commands( ) const;

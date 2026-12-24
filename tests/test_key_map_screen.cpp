@@ -269,6 +269,36 @@ namespace p2sr::tests {
 			return page.m_passed;
 		}
 
+		// an action's sentence shows while the keyboard is on it, and while it waits for a key.
+		bool test_action_sentence( ) {
+			map_page_t    page;
+			KeyMapScreen& map = page.m_map;
+
+			page.m_game.m_binds[ key( "r" ) ] = "p2sr_restart";
+			page.m_model.refresh( );
+
+			const auto says_restart = [ &map ]( ) { return std::strstr( map.help( ), "Restarts the level" ) != nullptr; };
+
+			// in the list, on what the key does.
+			map.select_key( key( "r" ) );
+			page.expect( !says_restart( ), "on the picture, what to do next" );
+			page.press( ui_key::enter );
+			page.expect( says_restart( ), "in the list, what Restart does" );
+
+			// the line under it is another action.
+			page.press( ui_key::down );
+			page.expect( !says_restart( ), "one line down, not any more" );
+			map.escape( );
+
+			// its key box asks for a key.
+			map.ask_key( page.action( "p2sr_restart" ) );
+			page.expect( says_restart( ), "waiting for a key, what it is for" );
+			map.stop_waiting( );
+			page.expect( !says_restart( ), "what to do next again" );
+
+			return page.m_passed;
+		}
+
 		// a new action gets the chosen key, and its editor opens.
 		bool test_new_action( ) {
 			map_page_t    page;
@@ -369,6 +399,7 @@ namespace p2sr::tests {
 		    { "key map screen key first", test_key_first },
 		    { "key map screen held back in a place", test_held_back },
 		    { "key map screen action first", test_action_first },
+		    { "key map screen action's sentence", test_action_sentence },
 		    { "key map screen new action", test_new_action },
 		    { "key map screen search", test_search },
 		    { "key map screen arrows", test_arrows },

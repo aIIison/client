@@ -168,7 +168,7 @@ namespace p2sr::sandbox {
 
 	// the client's status items: each is a Settings row's label.
 	void SampleMenu::show_status( ) {
-		const char* status[]{ "Auto demos", "Split triggers" };
+		const char* status[]{ "Record every attempt", "Split triggers" };
 		const bool  on[]{ true, false };
 		m_menu.set_status( status, on, 2 );
 	}

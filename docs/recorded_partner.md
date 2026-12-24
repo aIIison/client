@@ -122,8 +122,8 @@ there are only the object links.
 
 ## Partner timing
 
-`recorded_partner_timing`, on the Practice screen and in Settings. A change while P plays takes effect at
-the next level start.
+`recorded_partner_timing`, on the Practice screen and in Session settings. A change while P plays takes
+effect at the next level start.
 
 - **Adaptive** (`adaptive`, the default, and any other saved value): everything below.
 - **Exact** (`strict`, the saved value): the run on its own clock. No links, ties or body: P walks

@@ -214,7 +214,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// Arm at a challenge mode load off: the load arms nothing, and a key press still does.
+		// Arm when the map loads off: the load arms nothing, and a key press still does.
 		bool auto_arm_off_arms_nothing( ) {
 			// the row is off.
 			engine_rig_t rig;

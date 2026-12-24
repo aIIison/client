@@ -187,23 +187,33 @@ namespace p2sr::tests {
 
 			// a value sets it.
 			std::string set;
-			client.feature_command( 3, "cm_timer", "0", &collect_line, &set );
+			client.feature_command( 3, "auto_restart", "1", &collect_line, &set );
 
-			if( client.feature( feature_t::cm_timer ) != 0 || set.find( "cm_timer" ) == std::string::npos )
+			if( client.feature( feature_t::auto_restart ) != 1 || set.find( "auto_restart" ) == std::string::npos )
+				return false;
+
+			// the two timers never go off.
+			std::string kept;
+			client.feature_command( 3, "cm_timer", "0", &collect_line, &kept );
+			client.feature_command( 3, "autosplitter", "0", &collect_line, &kept );
+
+			if( client.set_feature( feature_t::cm_timer, 0 ) || !client.feature_active( feature_t::cm_timer ) ||
+			    !client.feature_active( feature_t::autosplitter ) ||
+			    kept.find( "autosplitter is always on" ) == std::string::npos )
 				return false;
 
 			// out of range, not a number, an unknown row, too many words, and
 			// a row whose fix didn't install: nothing changes.
 			std::string refused;
-			client.feature_command( 3, "cm_timer", "2", &collect_line, &refused );
-			client.feature_command( 3, "cm_timer", "-1", &collect_line, &refused );
+			client.feature_command( 3, "auto_restart", "2", &collect_line, &refused );
+			client.feature_command( 3, "auto_restart", "-1", &collect_line, &refused );
 			client.feature_command( 2, "no_such_feature", "", &collect_line, &refused );
-			client.feature_command( 4, "cm_timer", "1", &collect_line, &refused );
+			client.feature_command( 4, "auto_restart", "0", &collect_line, &refused );
 			client.feature_command( 3, "frame_limiter", "1", &collect_line, &refused );
-			client.feature_command( 3, "cm_timer", "1", nullptr, nullptr );
+			client.feature_command( 3, "auto_restart", "0", nullptr, nullptr );
 
-			return client.feature( feature_t::cm_timer ) == 0 &&
-			       refused.find( "usage: p2sr_feature cm_timer <0..1>" ) != std::string::npos &&
+			return client.feature( feature_t::auto_restart ) == 1 &&
+			       refused.find( "usage: p2sr_feature auto_restart <0..1>" ) != std::string::npos &&
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
 		}
 
@@ -448,7 +458,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Console > Show client details: a Console row, off in a fresh
+		// Console > Client details: a Console row, off in a fresh
 		// config, and the console's detail gate follows it both ways.
 		bool test_client_console_details( ) {
 			const TempFolder temp{ "client_console_details" };

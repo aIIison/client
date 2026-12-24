@@ -404,6 +404,11 @@ namespace p2sr::mods {
 		// the search field's keys are its own, and the search lists its matches.
 		if( m_sources.m_settings && m_sources.m_settings->take_field_key( key ) )
 			return;
+
+		// the bar with Undo shows over this list too, and names the key.
+		if( control && m_sources.m_settings )
+			m_sources.m_settings->own_page_key( m_model, page_id, key, shift, control );
+
 		if( control || searching( ) )
 			return;
 

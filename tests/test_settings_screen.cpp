@@ -157,14 +157,14 @@ namespace p2sr::tests {
 			                       settings::shown_page( info ) == settings::session_page &&
 			                       settings::off_settings( info );
 
-			info.m_name      = "feature_cm_timer";
+			info.m_name      = "feature_stock_cm_timer";
 			const bool named = settings::shown_section( info ) == std::string( "Challenge mode timer" ) &&
 			                   settings::shown_page( info ) == settings::challenge_mode_page &&
 			                   !settings::off_settings( info );
 
 			// one the panel alone has.
-			info.m_name      = "guest_bookmarks";
-			const bool panel = settings::shown_section( info ) == std::string( settings::savestates_section );
+			info.m_name      = "tool_noclip";
+			const bool panel = settings::shown_section( info ) == std::string( settings::tools_section );
 
 			// new rows, in a section the layout has and in one it hasn't.
 			info.m_name       = "brand_new";
@@ -366,7 +366,7 @@ namespace p2sr::tests {
 			bool ok = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
 			          config.find( "feature_settings_screen" ) == invalid_setting &&
 			          config.find( "feature_pause_menu" ) == invalid_setting &&
-			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 27;
+			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 29;
 			const setting_info_t* rate_info = config.info( rate );
 
 			ok = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
@@ -375,7 +375,9 @@ namespace p2sr::tests {
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 &&
-			     std::strcmp( config.info( config.find( "feature_cm_timer" ) )->m_section, "Timer" ) == 0 &&
+			     std::strcmp( config.info( config.find( "feature_stock_cm_timer" ) )->m_section, "Timer" ) == 0 &&
+			     config.find( "feature_cm_timer" ) == invalid_setting &&
+			     config.find( "feature_autosplitter" ) == invalid_setting &&
 			     std::strcmp( config.info( config.find( "feature_trigger_view" ) )->m_section, "Triggers" ) == 0 &&
 			     config.find( "feature_trigger_editor" ) == invalid_setting &&
 			     std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&

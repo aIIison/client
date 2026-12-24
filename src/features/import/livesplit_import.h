@@ -22,7 +22,7 @@
 // "livesplit"). importing a category again replaces its earlier import; Undo removes every LiveSplit import;
 // the player's own runs are never changed.
 namespace p2sr::livesplit_import {
-	// the Settings row (a row of buttons in Settings > General > Import,
+	// the Settings row (a row of buttons in Settings > Import,
 	// with the SAR setup's): Import, Undo.
 	inline constexpr const char* row_setting{ "livesplit_import" };
 	inline constexpr const char* row_section{ "Import" };

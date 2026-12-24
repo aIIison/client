@@ -169,6 +169,7 @@ namespace p2sr::settings {
 		std::int32_t m_selected{ -1 };
 		std::int32_t m_type{ };
 		bool         m_full{ };
+		bool         m_several{ };  // more than one place, so more than one may fit
 		bool         m_any_map{ true };
 		bool         m_choosing{ };
 		char         m_own[ 32 ]{ };
