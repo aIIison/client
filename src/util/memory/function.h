@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "signature.h"
 
+#include <atomic>
 #include <cstddef>
 
 namespace p2sr {
@@ -21,9 +22,8 @@ namespace p2sr {
 	template < typename function_t >
 	class Function;
 
-	// a member function of the game, found by its signature. the object is its first argument.
-	//     Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08", on_linux( "..." ) };
-	//     Holds( player, 2 );    calls it, and &Holds is where it is, for a Hook
+	// a member function of the game, found by its signature; the object is its first argument. it is called like any
+	// function, and & gives where it is, for a Hook.
 	template < typename return_t, typename object_t, typename... args_t >
 	class Function< return_t( object_t*, args_t... ) > {
 	public:
@@ -35,20 +35,23 @@ namespace p2sr {
 		    : m_signature{ module, signature, linux_signature } {
 		}
 
-		// looks for it each time, so only an install asks.
-		function_address_t< return_t( object_t*, args_t... ) > operator&( ) const {
+		// looks for it each time, so only an install asks: a function somebody has hooked by now isn't found again.
+		function_address_t< return_t( object_t*, args_t... ) > operator&( ) {
 			const found_signature_t found = m_signature.find( );
+			if( found.m_address )
+				remember( found.m_address );
+
 			return { found.m_address.template as< void* >( ), found.m_prologue };
 		}
 
-		// the first call looks for it. one that isn't there does nothing and returns an empty value.
+		// the first call looks for it, so its module must be there by then. on any thread. a function that isn't found
+		// does nothing and returns an empty value.
 		return_t operator( )( object_t* object, args_t... arguments ) {
-			if( !m_looked_for ) {
-				m_function   = m_signature.find( ).m_address.template as< function_fn_t >( );
-				m_looked_for = true;
-			}
+			if( !m_looked_for.load( std::memory_order_acquire ) )
+				remember( m_signature.find( ).m_address );
 
-			return m_function ? m_function( object, arguments... ) : return_t( );
+			const function_fn_t function = m_function.load( std::memory_order_relaxed );
+			return function ? function( object, arguments... ) : return_t( );
 		}
 
 		const Signature& signature( ) const noexcept {
@@ -58,9 +61,15 @@ namespace p2sr {
 	private:
 		using function_fn_t = return_t( P2SR_THISCALL* )( object_t*, args_t... );
 
-		Signature     m_signature;
-		function_fn_t m_function{ };
-		bool          m_looked_for{ };
+		// for the calls from now on, also once a hook has changed the bytes the signature looks for.
+		void remember( Address function ) noexcept {
+			m_function.store( function.as< function_fn_t >( ), std::memory_order_relaxed );
+			m_looked_for.store( true, std::memory_order_release );
+		}
+
+		Signature                    m_signature;
+		std::atomic< function_fn_t > m_function{ };
+		std::atomic_bool             m_looked_for{ };
 	};
 
 }

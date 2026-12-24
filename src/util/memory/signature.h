@@ -10,10 +10,8 @@
 #include <cstdint>
 #include <string>
 
-// a signature as it stands in a declaration: IDA's style, with two marks.
-//     55 8B EC 51 53 | 8B 5D 08    the bytes before | are the ones a hook moves
-//     8B CE [E8 ? ? ? ?] 84 C0     it leads to the function this call goes to
-//     C7 06 [? ? ? ?] 89 5E 04     it leads to the address stored there
+// a signature as it stands in a declaration: IDA's style, with two marks (docs/style.md, "The game's functions in
+// one place"). the bytes before | are the ones a hook moves, and [ ] is around what it leads to.
 namespace p2sr {
 
 	// one of the game's modules. a function, as the declarations are there before the game's modules are.

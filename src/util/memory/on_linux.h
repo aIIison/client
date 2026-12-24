@@ -2,8 +2,8 @@
 
 namespace p2sr {
 
-	// what differs on Linux, beside the Windows value in a declaration. a declaration without it holds on both.
-	//     Virtual< void( ), 1, on_linux( 0 ) > Run;
+	// what differs on Linux, beside the Windows value in a declaration; one without it holds on both. there are two:
+	// a signature, and a slot as in Virtual< void( ), 1, on_linux( 0 ) >.
 	struct linux_signature_t {
 		const char* m_text;
 	};

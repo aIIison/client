@@ -8,6 +8,7 @@ namespace p2sr::tests {
 		constexpr test_table_t ( *areas[] )( ) noexcept {
 		    os_tests,
 		    memory_tests,
+		    typed_hooks_tests,
 		    engine_tests,
 		    bridge_tests,
 		    coop_bridge_tests,

@@ -63,8 +63,7 @@ namespace p2sr {
 		}
 
 	private:
-		// CServerNetworkProperty::IsInPVS: while active it answers yes for a heavy entity; otherwise the game's own test
-		// does.
+		// CServerNetworkProperty::IsInPVS: yes for a heavy entity while active, or else what the game's own test says.
 		static bool on_in_pvs( sdk::CServerNetworkProperty* property, const void* info );
 
 		// the property's server entity is heavy; reads only, on the server.

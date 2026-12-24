@@ -13,14 +13,9 @@ namespace p2sr {
 	template < typename function_t >
 	class Hook;
 
-	// replaces a member function of the game with a plain function of ours, which gets the object first:
-	//     static bool on_holds( CPlayer* player, int slot );
-	//     static inline Hook< bool( CPlayer* player, int slot ) > m_holds;
-	//
-	//     m_holds.install< &on_holds >( &CPlayer::Holds );
-	//     m_holds.original( player, slot );    the game's own, or an earlier hook
-	//
-	// it is static, as ours is still called after a removal that another tool's later patch prevented.
+	// replaces a member function of the game with a plain function of ours, which gets the object first and calls on to
+	// original( ). a Hook is static: when another tool patched the function after us, ours is still called after its
+	// removal.
 	template < typename return_t, typename object_t, typename... args_t >
 	class Hook< return_t( object_t*, args_t... ) > {
 	public:
@@ -36,8 +31,8 @@ namespace p2sr {
 			                         reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
-		// in its class's method table. false, changing nothing, when the table's entry or the function in it isn't in the
-		// module they belong to.
+		// in its class's method table. false, changing nothing, when the table's entry or the function in it isn't in
+		// the module they belong to.
 		template < callback_fn_t callback >
 		bool install( slot_address_t< return_t( args_t... ) > entry, const Module& module ) {
 			if( next( ) || !module.contains( Address{ entry.m_slot }, sizeof( void* ) ) )

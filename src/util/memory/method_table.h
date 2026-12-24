@@ -5,8 +5,7 @@
 namespace p2sr {
 
 	// the method table of one of the game's classes, found by a signature that leads to it, for a class whose objects
-	// can't be reached. its functions are named as on an object, but only their slots can be taken:
-	//     hook.install< &on_run >( &CDenyCallback::table->Run, engine( ) );
+	// can't be reached. its functions are named as on an object, but only & of them works.
 	template < typename class_t >
 	class MethodTable {
 	public:

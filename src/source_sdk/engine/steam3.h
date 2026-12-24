@@ -33,7 +33,7 @@ namespace p2sr::sdk {
 		                          "83 F8 02 74 ? 83 3D ? ? ? ? 01 7E ? 83 FB 0E 0F 87" ) };
 	};
 
-	// the guest's side: CCallback< CSteam3Client, ClientGameServerDeny_t >, which no other callback shares a table with.
+	// the guest's side: CCallback< CSteam3Client, ClientGameServerDeny_t >. no other callback shares its table.
 	class CSteam3ClientDenyCallback {
 	public:
 		// GCC keeps the overloads of Run in the order they are declared, MSVC reverses them.

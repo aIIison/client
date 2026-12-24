@@ -1,0 +1,407 @@
+#include "tests.h"
+
+#include "fake_image.h"
+#include "function.h"
+#include "linux_build.h"
+#include "method_table.h"
+#include "module.h"
+#include "os.h"
+#include "signature.h"
+#include "typed_hook.h"
+#include "virtual.h"
+#include "x86.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+// Function, Virtual, MethodTable and Hook (src/util/memory/), on hand-written code in a made-up module.
+namespace p2sr::tests {
+	namespace {
+		struct counter_t {
+			int m_value;
+		};
+
+		// counter_t's member function add( int value ), which returns the sum: this in ecx on Windows, first on the
+		// stack on Linux.
+		constexpr std::uint8_t add_on_windows[]{ 0x55, 0x8b, 0xec, 0x8b, 0x01, 0x03,
+		                                         0x45, 0x08, 0x5d, 0xc2, 0x04, 0x00 };
+		constexpr std::uint8_t add_on_linux[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x8b,
+		                                       0x00, 0x03, 0x45, 0x0c, 0x5d, 0xc3 };
+
+		// a module the tests write: one page of its own that can run.
+		class FakeModule {
+		public:
+			// where things are in it.
+			static constexpr std::size_t add_at{ 0x200 };
+			static constexpr std::size_t second_add_at{ 0x240 };
+			static constexpr std::size_t call_at{ 0x280 };
+			static constexpr std::size_t store_at{ 0x2c0 };
+			static constexpr std::size_t free_at{ 0x300 };
+
+			FakeModule( ) {
+				const std::size_t size = os::page_size( );
+				m_page =
+				    static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write_execute ) );
+
+				const std::vector< std::uint8_t > headers = make_pe_image( size );
+				std::memcpy( m_page, headers.data( ), size );
+				write_add( add_at );
+				m_instance = this;
+			}
+
+			~FakeModule( ) {
+				m_instance = nullptr;
+				os::free_pages( m_page, os::page_size( ) );
+			}
+
+			FakeModule( const FakeModule& )            = delete;
+			FakeModule& operator=( const FakeModule& ) = delete;
+
+			// what a declaration is given as its module; an empty one without a FakeModule.
+			static Module get( ) {
+				return m_instance ? Module{ Address{ m_instance->m_page } } : Module{ };
+			}
+
+			std::uint8_t* at( std::size_t offset ) const noexcept {
+				return m_page + offset;
+			}
+
+			void write( std::size_t offset, const void* bytes, std::size_t size ) noexcept {
+				std::memcpy( at( offset ), bytes, size );
+				os::flush_instruction_cache( at( offset ), size );
+			}
+
+			void write_add( std::size_t offset ) noexcept {
+				if( os::linux_build )
+					write( offset, add_on_linux, sizeof( add_on_linux ) );
+				else
+					write( offset, add_on_windows, sizeof( add_on_windows ) );
+			}
+
+			// a jump from one place to another.
+			void write_jump( std::size_t offset, Address target ) {
+				std::uint8_t       jump[ x86::branch_size ]{ 0xe9 };
+				const std::int32_t distance = static_cast< std::int32_t >(
+				    target.as< std::uintptr_t >( ) - Address{ at( offset + sizeof( jump ) ) }.as< std::uintptr_t >( ) );
+
+				std::memcpy( jump + 1, &distance, sizeof( distance ) );
+				write( offset, jump, sizeof( jump ) );
+			}
+
+			// whether its add( ) is as the module had it.
+			bool add_untouched( ) const noexcept {
+				const std::uint8_t* const code = os::linux_build ? add_on_linux : add_on_windows;
+				return std::memcmp( at( add_at ), code, sizeof( add_on_windows ) ) == 0;
+			}
+
+		private:
+			static inline FakeModule* m_instance;
+
+			std::uint8_t* m_page{ };
+		};
+
+		using add_function_t = Function< int( counter_t* counter, int value ) >;
+
+		constexpr const char* add_signature{ "55 8B EC 8B 01 | 03 45 08 5D C2 04 00" };
+		constexpr const char* linux_add_signature{ "55 8B EC 8B 45 08 | 8B 00 03 45 0C 5D C3" };
+
+		// ours in its place.
+		using add_hook_t = Hook< int( counter_t* counter, int value ) >;
+		add_hook_t g_add_hook;
+
+		int on_add( counter_t* counter, int value ) {
+			return g_add_hook.original( counter, value ) + 100;
+		}
+
+		// the marks are taken out, and say how many bytes a hook moves and where the signature leads.
+		bool test_marks( ) {
+			const marked_signature_t plain    = parse_marks( "55 8B ? 83" );
+			const marked_signature_t prologue = parse_marks( "55 8B EC 51 53 | 8B 5D 08" );
+			const marked_signature_t lead     = parse_marks( "8B CE [E8 ? ? ? ?] 84 C0" );
+			const marked_signature_t tight    = parse_marks( "55|[? ? ? ?]90" );
+
+			if( plain.m_bytes != "55 8B ? 83" || plain.m_prologue || plain.m_lead_size )
+				return false;
+
+			if( prologue.m_prologue != 5 || pattern::parse( prologue.m_bytes ).size( ) != 8 )
+				return false;
+
+			if( lead.m_lead != 2 || lead.m_lead_size != 5 || pattern::parse( lead.m_bytes ).size( ) != 9 )
+				return false;
+
+			return tight.m_prologue == 1 && tight.m_lead == 1 && tight.m_lead_size == 4 &&
+			       pattern::parse( tight.m_bytes ).size( ) == 6;
+		}
+
+		// a function that is there once can be called, and & gives where it is. it is this OS's signature that fits.
+		bool test_function_found( ) {
+			FakeModule     module;
+			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+
+			counter_t counter{ 5 };
+			if( add( &counter, 2 ) != 7 )
+				return false;
+
+			const auto address = &add;
+			return address && address.m_function == module.at( FakeModule::add_at ) &&
+			       address.m_prologue == ( os::linux_build ? 6u : 5u );
+		}
+
+		// a signature that fits nowhere or twice, one this OS doesn't have, or a module that isn't there: null, a call
+		// does nothing and a hook isn't installed.
+		bool test_function_not_found( ) {
+			counter_t  counter{ 5 };
+			const auto absent = [ & ]( add_function_t function ) {
+				return !&function && function( &counter, 2 ) == 0 && !g_add_hook.install< &on_add >( &function );
+			};
+
+			// no module at all.
+			if( !absent( { &FakeModule::get, add_signature, on_linux( linux_add_signature ) } ) )
+				return false;
+
+			// bytes the module doesn't have, and an OS without a signature.
+			FakeModule module;
+			if( !absent( { &FakeModule::get, "DE AD BE EF | 90" } ) ||
+			    !absent( { &FakeModule::get, os::linux_build ? add_signature : nullptr, on_linux( nullptr ) } ) )
+				return false;
+
+			// the same function twice.
+			module.write_add( FakeModule::second_add_at );
+			return absent( { &FakeModule::get, add_signature, on_linux( linux_add_signature ) } ) &&
+			       module.add_untouched( );
+		}
+
+		// [ ] around a call or a jump leads to the function it goes to, around an address to what is there. the same
+		// signature holds on both OSes.
+		bool test_leads( ) {
+			FakeModule module;
+			counter_t  counter{ 1 };
+
+			// mov ecx, esi; call add; test al, al.
+			const std::vector< std::uint8_t > call = x86::relative_call(
+			    Address{ module.at( FakeModule::call_at + 2 ) }, Address{ module.at( FakeModule::add_at ) } );
+			module.write( FakeModule::call_at, "\x8b\xce", 2 );
+			module.write( FakeModule::call_at + 2, call.data( ), call.size( ) );
+			module.write( FakeModule::call_at + 7, "\x84\xc0", 2 );
+
+			add_function_t called{ &FakeModule::get, "8B CE [E8 ? ? ? ?] 84 C0" };
+			if( ( &called ).m_function != module.at( FakeModule::add_at ) || called( &counter, 2 ) != 3 )
+				return false;
+
+			// mov dword [esi], counter; mov [esi+4], ebx.
+			const counter_t* const address = &counter;
+			module.write( FakeModule::store_at, "\xc7\x06", 2 );
+			module.write( FakeModule::store_at + 2, &address, sizeof( address ) );
+			module.write( FakeModule::store_at + 6, "\x89\x5e\x04", 3 );
+
+			const Signature stored{ &FakeModule::get, "C7 06 [? ? ? ?] 89 5E 04" };
+			if( stored.find( ).m_address != Address{ address } )
+				return false;
+
+			// a jump; and bytes that are neither lead nowhere.
+			module.write_jump( FakeModule::free_at, Address{ module.at( FakeModule::add_at ) } );
+			module.write( FakeModule::free_at + 5, "\xcc\xce", 2 );
+
+			const Signature jump{ &FakeModule::get, "[E9 ? ? ? ?] CC CE" };
+			const Signature neither{ &FakeModule::get, "E9 [? ? ? ? CC] CE" };
+			return jump.find( ).m_address == Address{ module.at( FakeModule::add_at ) } && !neither.find( ).m_address;
+		}
+
+		// the callback runs in the function's place with its arguments, and the original through it. once taken out the
+		// function is as it was.
+		bool test_function_hook( ) {
+			FakeModule     module;
+			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			counter_t      counter{ 5 };
+
+			if( !g_add_hook.install< &on_add >( &add ) || !g_add_hook.installed( ) || add( &counter, 2 ) != 107 )
+				return false;
+
+			// it holds one function at a time.
+			if( g_add_hook.install< &on_add >( &add ) )
+				return false;
+
+			return g_add_hook.remove( ) && !g_add_hook.installed( ) && module.add_untouched( ) &&
+			       add( &counter, 2 ) == 7 && g_add_hook.original( &counter, 2 ) == 0;
+		}
+
+		// another tool hooked the function after us: its bytes stay, and what it calls next, our callback, still
+		// reaches the original.
+		bool test_function_hook_patched_over( ) {
+			// a hook of its own, as its trampoline stays for good.
+			static add_hook_t hook;
+			struct callback_t {
+				static int on_add( counter_t* counter, int value ) {
+					return hook.original( counter, value ) + 10;
+				}
+			};
+
+			FakeModule     module;
+			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			counter_t      counter{ 5 };
+			if( !hook.install< &callback_t::on_add >( &add ) )
+				return false;
+
+			// the other tool's code goes on to ours.
+			const Address ours = Address{ module.at( FakeModule::add_at ) }.jump_target( );
+			module.write_jump( FakeModule::free_at, ours );
+			module.write_jump( FakeModule::add_at, Address{ module.at( FakeModule::free_at ) } );
+
+			return !hook.remove( ) && !hook.installed( ) &&
+			       Address{ module.at( FakeModule::add_at ) }.jump_target( ) ==
+			           Address{ module.at( FakeModule::free_at ) } &&
+			       add( &counter, 2 ) == 17 && !hook.install< &callback_t::on_add >( &add );
+		}
+
+		// a class of the game, as its own code has it.
+		class game_panel_t {
+		public:
+			virtual int mix( int value, const int* pointer, int& reference ) {
+				reference += value;
+				return m_base + value + *pointer;
+			}
+
+			virtual float scale( float factor ) {
+				return static_cast< float >( m_base ) * factor;
+			}
+
+			int m_base{ 10 };
+		};
+
+		// and as we declare it. Second is the first method on Linux and the second one on Windows.
+		class IPanel {
+		public:
+			union {
+				Virtual< int( int value, const int* pointer, int& reference ), 0 > Mix;
+				Virtual< float( float factor ), 1 >                                Scale;
+				Virtual< void( ), 1, on_linux( 0 ) >                               Differs;
+			};
+		};
+		static_assert( sizeof( IPanel ) == 1 );
+
+		IPanel* as_panel( game_panel_t& panel ) {
+			return reinterpret_cast< IPanel* >( &panel );
+		}
+
+		// the game's own call of it, which can't know which function that will be.
+		P2SR_NOINLINE int game_calls_mix( game_panel_t* volatile panel, int value, const int* pointer,
+		                                  int& reference ) {
+			return panel->mix( value, pointer, reference );
+		}
+
+		// a call passes a value, a pointer, a reference and a float as they are, and & is the entry of this OS's slot.
+		bool test_virtual( ) {
+			game_panel_t  panel;
+			IPanel* const declared = as_panel( panel );
+			void** const  methods  = vmt_of( &panel );
+
+			const int five = 5;
+			int       sum  = 1;
+			if( declared->Mix( 2, &five, sum ) != 17 || sum != 3 || declared->Scale( 1.5f ) != 15.0f )
+				return false;
+
+			// an object without a table has no entries.
+			void*         empty{ };
+			IPanel* const tableless = reinterpret_cast< IPanel* >( &empty );
+
+			return ( &declared->Scale ).m_slot == methods + 1 &&
+			       ( &declared->Differs ).m_slot == methods + ( os::linux_build ? 0 : 1 ) && !&tableless->Mix;
+		}
+
+		using mix_hook_t = Hook< int( IPanel* panel, int value, const int* pointer, int& reference ) >;
+		mix_hook_t g_mix_hook;
+
+		int on_mix( IPanel* panel, int value, const int* pointer, int& reference ) {
+			return g_mix_hook.original( panel, value + 1, pointer, reference ) + 1000;
+		}
+
+		// the game's calls reach the callback with the same arguments. the table's entry must be in the module the
+		// installer names, and one somebody else changed later stays, and can still go through ours.
+		bool test_virtual_hook( ) {
+			game_panel_t panel;
+			const int    five = 5;
+			int          sum  = 0;
+
+			// in the wrong module, or with no table: not installed.
+			const FakeModule other;
+			void**           entry = ( &as_panel( panel )->Mix ).m_slot;
+			void* const      game  = *entry;
+			const Module     self  = Module::containing( entry );
+			if( g_mix_hook.install< &on_mix >( &as_panel( panel )->Mix, FakeModule::get( ) ) ||
+			    g_mix_hook.install< &on_mix >( { }, self ) || *entry != game )
+				return false;
+
+			// in the right one, and taken out again.
+			if( !g_mix_hook.install< &on_mix >( &as_panel( panel )->Mix, self ) ||
+			    game_calls_mix( &panel, 2, &five, sum ) != 1018 || sum != 3 )
+				return false;
+
+			void* const ours = *entry;
+			if( !g_mix_hook.remove( ) || *entry != game || game_calls_mix( &panel, 2, &five, sum ) != 17 )
+				return false;
+
+			// a later owner of the entry: it isn't written over, and ours still knows what comes after it. both stay.
+			static mix_hook_t patched_over;
+			static VmtHook    later;
+			return patched_over.install< &on_mix >( &as_panel( panel )->Mix, self ) && *entry == ours &&
+			       later.install( entry, game ) && !patched_over.remove( ) && !patched_over.installed( ) &&
+			       *entry == game && patched_over.original( as_panel( panel ), 2, &five, sum ) == 17;
+		}
+
+		// a class whose table is found by a signature, for a slot in it.
+		bool test_method_table( ) {
+			game_panel_t          panel;
+			void** const          methods = vmt_of( &panel );
+			FakeModule            module;
+			MethodTable< IPanel > table{ &FakeModule::get, "C7 06 [? ? ? ?] 89 5E 04" };
+			if( &table->Scale )
+				return false;
+
+			module.write( FakeModule::store_at, "\xc7\x06", 2 );
+			module.write( FakeModule::store_at + 2, &methods, sizeof( methods ) );
+			module.write( FakeModule::store_at + 6, "\x89\x5e\x04", 3 );
+
+			return ( &table->Scale ).m_slot == methods + 1;
+		}
+
+		// whether a hook takes a callback; one of the wrong type doesn't compile.
+		template < typename hook_t, auto callback, typename = void >
+		struct takes_t : std::false_type {};
+
+		template < typename hook_t, auto callback >
+		struct takes_t< hook_t, callback,
+		                std::void_t< decltype( std::declval< hook_t& >( ).template install< callback >(
+		                    std::declval< function_address_t< int( counter_t*, int ) > >( ) ) ) > > : std::true_type {};
+
+		int  wrong_argument( counter_t* counter, float value );
+		int  wrong_object( IPanel* panel, int value );
+		void wrong_result( counter_t* counter, int value );
+		int  too_few( counter_t* counter );
+
+		static_assert( takes_t< add_hook_t, &on_add >::value );
+		static_assert( !takes_t< add_hook_t, &wrong_argument >::value );
+		static_assert( !takes_t< add_hook_t, &wrong_object >::value );
+		static_assert( !takes_t< add_hook_t, &wrong_result >::value );
+		static_assert( !takes_t< add_hook_t, &too_few >::value );
+
+		constexpr test_t tests[]{
+		    { "signature_marks", test_marks },
+		    { "function_found", test_function_found },
+		    { "function_not_found", test_function_not_found },
+		    { "signature_leads", test_leads },
+		    { "function_hook", test_function_hook },
+		    { "function_hook_patched_over", test_function_hook_patched_over },
+		    { "virtual", test_virtual },
+		    { "virtual_hook", test_virtual_hook },
+		    { "method_table", test_method_table },
+		};
+	}
+
+	test_table_t typed_hooks_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

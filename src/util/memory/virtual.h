@@ -19,16 +19,9 @@ namespace p2sr {
 	template < typename function_t, int slot_on_windows, int slot_on_linux = slot_on_windows >
 	class Virtual;
 
-	// a virtual function of one of the game's classes, by its slot. it holds no data, so all of a class's stand in one
-	// union at the object's start, which is how each finds the object it belongs to.
-	//     class IPanel {
-	//     public:
-	//         union {
-	//             Virtual< void( bool visible ), 14 > SetVisible;
-	//             Virtual< bool( ), 15 >              Visible;
-	//         };
-	//     };
-	//     panel->Visible( );    calls it, and &panel->Visible is its slot, for a Hook
+	// a virtual function of one of the game's classes, by its slot: called like a method, and & gives its entry, for a
+	// Hook. it holds no data, and all of a class's stand in one union at the object's start, which is how each finds
+	// its object. so nothing goes before them, which a static_assert that the class has size 1 makes sure of.
 	template < typename return_t, typename... args_t, int slot_on_windows, int slot_on_linux >
 	class Virtual< return_t( args_t... ), slot_on_windows, slot_on_linux > {
 	public:

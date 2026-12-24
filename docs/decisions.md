@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · A trial of the game's functions and hooks written in one place
+**Decision:** three features try a shorter way to write engine functions, signatures, slots and hooks: each is declared
+once, with the values of both systems in the declaration. What describes Valve's code goes to `src/source_sdk/`, a
+folder per game module. The maintainer looks at the result before anything else follows or the trial is merged.
+**Means:** issue 1780. For `heavy_entities`, `key_releases` and `steam_logon` the values are no longer in the per-OS
+signature files, an exception to AGENTS.md. `docs/style.md`, `docs/map.md` and the notes in `docs/re/` are updated.
+
 ### 2026-12-24 · maintainer · The performance overlay shows rates above 999
 **Decision:** FPS, 1% low and min / max show the measured rate, however high. They no longer stop at 999 (#1206).
 **Means:** only the numbers shown: the frame cap the client offers and the rules for runs stay at 30 to 999.

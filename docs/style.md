@@ -245,6 +245,43 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   asks for an event or a getter.
 - **Game objects** in engine, fixes and frontend code are read the way features read them: typed fields and named methods, never `at< T >( offset )` or a literal offset. Each offset is pinned with a `static_assert` where its struct is declared, in `src/engine/interfaces/`.
 
+### The game's functions in one place (trial, #1780)
+Three features are written this way: `heavy_entities`, `key_releases` and `steam_logon`. Until the maintainer has
+decided on the rest, everything else stays as described above.
+
+What the game has is declared once, in `src/source_sdk/`, in the file of its class, with the values of both systems:
+
+```cpp
+// found by its signature. the bytes before | are the ones a hook moves; [ ] is around what a signature leads to:
+// [E8 ? ? ? ?] is the function that call goes to, [? ? ? ?] the address stored there.
+static inline Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08",
+	                                                               on_linux( "55 57 56 53 31 DB | 83 EC 0C" ) };
+
+// virtual functions, by their slots. nothing goes before the union.
+class IPanel {
+public:
+	union {
+		Virtual< void( bool visible ), 14 >  SetVisible;
+		Virtual< bool( ), 15, on_linux( 16 ) > Visible;
+	};
+};
+static_assert( sizeof( IPanel ) == 1, "nothing may stand before a Virtual" );
+```
+
+Both are called like any function, and `&` gives where they are. A `Hook` takes that and a plain function:
+
+```cpp
+static bool on_holds( CPlayer* player, int slot );
+static inline Hook< bool( CPlayer* player, int slot ) > m_holds;
+
+m_holds.install< &on_holds >( &CPlayer::Holds );                // false when it isn't found
+m_visible.install< &on_visible >( &panel->Visible, module );    // or when the slot isn't in that module
+m_holds.original( player, slot );                               // the game's own, or an earlier hook
+```
+
+A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes
+through the whole module each time.
+
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
   `static constexpr const char* version` and `*_slot` constants. A method calls

@@ -121,8 +121,8 @@ namespace p2sr::tests {
 		}
 
 		// whether a declaration's signature fits the start of these recorded bytes, and a hook moves that many of them.
-		bool fits_recorded( const Signature& signature, const std::uint8_t* bytes, std::size_t size,
-		                    std::size_t prologue ) {
+		template < std::size_t size >
+		bool fits_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ], std::size_t prologue ) {
 			const marked_signature_t marked = parse_marks( signature.text( ) );
 			return matches_recorded( marked.m_bytes.c_str( ), bytes, size ) && marked.m_prologue == prologue;
 		}
@@ -158,16 +158,15 @@ namespace p2sr::tests {
 
 			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
 
-			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), in_pvs, sizeof( in_pvs ), 5 ) &&
+			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), in_pvs, 5 ) &&
 			       matches_recorded( game.entity_list_on_remove, on_remove, sizeof( on_remove ) ) &&
-			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), server_deny, sizeof( server_deny ),
-			                      6 ) &&
-			       fits_recorded( deny_table, client_deny, sizeof( client_deny ), 0 ) &&
+			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), server_deny, 6 ) &&
+			       fits_recorded( deny_table, client_deny, 0 ) &&
 			       leads_to_recorded( deny_table, client_deny, 0x10363194u );
 		}
 
-		// server.so: IsInPVS at 0xa84690, OnRemoveEntity at 0x7ac6f0. engine.so: the deny helper at 0x56f5d0, CSteam3Client's constructor
-		// storing the callback's vtable at 0x3c6042.
+		// server.so: IsInPVS at 0xa84690, OnRemoveEntity at 0x7ac6f0. engine.so: the deny helper at 0x56f5d0,
+		// CSteam3Client's constructor storing the callback's vtable at 0x3c6042.
 		bool server_fixes_on_linux( const game::fixes_signatures_t& game ) {
 			static constexpr std::uint8_t linux_in_pvs[]{
 			    0x55, 0x57, 0x56, 0x53, 0x31, 0xdb, 0x83, 0xec, 0x0c, 0x8b, 0x74, 0x24, 0x20, 0x8b, 0x7c, 0x24,
@@ -188,12 +187,10 @@ namespace p2sr::tests {
 
 			const Signature& deny_table = sdk::CSteam3ClientDenyCallback::table.signature( );
 
-			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs,
-			                      sizeof( linux_in_pvs ), 6 ) &&
+			return fits_recorded( sdk::CServerNetworkProperty::IsInPVS.signature( ), linux_in_pvs, 6 ) &&
 			       matches_recorded( game.entity_list_on_remove, linux_on_remove, sizeof( linux_on_remove ) ) &&
-			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), linux_server_deny,
-			                      sizeof( linux_server_deny ), 7 ) &&
-			       fits_recorded( deny_table, linux_client_deny, sizeof( linux_client_deny ), 0 ) &&
+			       fits_recorded( sdk::CSteam3Server::DropDenied.signature( ), linux_server_deny, 7 ) &&
+			       fits_recorded( deny_table, linux_client_deny, 0 ) &&
 			       leads_to_recorded( deny_table, linux_client_deny, 0x777bc8u );
 		}
 

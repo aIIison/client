@@ -4,7 +4,8 @@ Issue #547 ports three of SourceAutoRecord's server fixes: always sending heavy 
 coop partner, keeping a partner connected when Steam can't confirm their logon, and entity slot
 serials kept off EHM or set on purpose (custom EHM). SAR was read as a reference only; the hooks
 below were found in REA and the code is our own (`src/fixes/fps/heavy_entities.cpp`,
-`steam_logon.cpp`, `entity_serials.cpp`). Format: [README](README.md).
+`steam_logon.cpp`, `entity_serials.cpp`; the first two's places in the game are declared in
+`src/source_sdk/server/network_property.h` and `src/source_sdk/engine/steam3.h`). Format: [README](README.md).
 
 ## Binaries
 
@@ -61,14 +62,14 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 
 ---
 
-### network_property_in_pvs
+### CServerNetworkProperty::IsInPVS
 
 - **Module:** `server.dll` (Windows), `server.so` (Linux)
 - **Function:** `CServerNetworkProperty::IsInPVS(const CCheckTransmitInfo*)`, thiscall with one
   argument (`ret 4`), returns bool. `0x102453f0` (RVA `0x2453f0`).
 - **Used by:** `src/fixes/fps/heavy_entities.cpp` (detour), #547.
 - **Signature (Windows):** `55 8B EC 51 53 8B 5D 08 56 57 33 FF 89 4D FC 66 39 79 1A 75 ? 3B BB 10 20 00 00 0F 8D`;
-  the prologue `55 8B EC 51 53` is 5 bytes (`network_property_in_pvs_prologue = 5`), no relative
+  the prologue `55 8B EC 51 53` is 5 bytes, no relative
   instruction in it.
 - **Signature (Linux):** `55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10
   20 00 00 89 C2 0F 85`, `server.so` `0xa84690`, cdecl `( this, info )`: the same `+0x1a` test and
@@ -141,7 +142,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Status:** verified (static); the game test shows it taking effect.
 - **Risks:** a game update: both rows fail closed and serials count as the game has them.
 
-### steam_server_deny
+### CSteam3Server::DropDenied
 
 - **Module:** `engine.dll`, `engine.so` (Linux)
 - **Function:** the host's Steam deny helper on `CSteam3Server`, thiscall `(client, reason,
@@ -150,7 +151,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   prints a message.
 - **Used by:** `src/fixes/stability/steam_logon.cpp` (detour), #547.
 - **Signature (Windows):** `55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B 7D 10 83 F8 02 0F 94 C3 84 DB 74 ? 57 68`;
-  prologue 6 bytes (`steam_server_deny_prologue`), before the relative call.
+  prologue 6 bytes, before the relative call. The name is ours.
 - **Signature (Linux):** `55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B 5C 24 48 8B 6C 24 4C E8 ? ?
   ? ? 83 F8 02 74 ? 83 3D ? ? ? ? 01 7E ? 83 FB 0E 0F 87`, `engine.so` `0x56f5d0`, cdecl `( this,
   client, reason, text )`, up to the switch on the reason. Prologue 7 bytes (`push ebp; push
@@ -174,7 +175,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   second player and a real Steam failure.
 - **Risks:** a game update: the row fails closed and a failed logon drops the player as before.
 
-### steam_client_deny_callback, xref_steam_client_deny_vtable, steam_callback_run_slot
+### CSteam3ClientDenyCallback: its table and Run
 
 - **Module:** `engine.dll`, `engine.so` (Linux)
 - **Function:** the guest's `CSteam3Client` handler for the server deny callback (`0x1009f790`);
@@ -185,14 +186,14 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Used by:** `steam_logon.cpp` (vtable slot), #547.
 - **Signature (Windows):** `C7 00 ? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A 71`
   at the constructor code that stores the vtable (`0x1009fc22`); the vtable address is at
-  `+2` (`xref_steam_client_deny_vtable`). `6A 71` pushes the callback id 113. Slot 0 is the
-  three-argument `Run`, slot 1 `Run(param)` (`steam_callback_run_slot = 1`), slot 2 the size
+  `+2`. `6A 71` pushes the callback id 113. Slot 0 is the
+  three-argument `Run`, slot 1 `Run(param)`, slot 2 the size
   `0x10`.
 - **Signature (Linux):** `C7 43 5C ? ? ? ? C7 43 68 00 00 00 00 C7 43 6C 00 00 00 00 C7 43 70 00 00 00
   00 85 DB 0F 84 ? ? ? ? 8D 43 5C 83 EC 08 89 5B 68 C7 43 6C ? ? ? ? 6A 71`, `engine.so`
   `0x3c6042` in CSteam3Client's constructor (`0x3c6020`): it stores the callback's vtable
   (`0x777bc8`, operand at `+3`), the handler (`0x3c5b20`, at `+0x6c`) and registers callback
-  113. `steam_callback_run_slot = 0`: slot 0 (`0x3c6490`) calls the handler with the param,
+  113. Slot 0 (`0x3c6490`) calls the handler with the param,
   slot 1 (`0x3c6a70`) is the three-argument `Run`, which forwards to slot 0, and slot 2
   returns the size `0x10`. The handler reads the reason at `param + 0xc`, as on Windows.
 - **Matches:** 1. The vtable address is stored once (`0x1009fc24`). Linux: 1; the vtable
