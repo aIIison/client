@@ -2,7 +2,7 @@
 # The game is silent while the client rushes it, and is heard again afterwards: an instant restart's wait for the
 # level's start, a takeover on the way to its point and one cancelled there, and a demo's skips. A host_timescale set
 # by hand keeps its sound. Counts the channel paints the client silenced, from its detail lines.
-# Exits 1 when a rush silenced none, one came between two rushes, or the sound didn't come back.
+# Exits 1 when a rush isn't silent, something else is, or the sound doesn't come back.
 #
 #   pwsh tests/game/rush_mute.ps1 -Demos <folder of board_<id>.dem>
 # The network must reach the boards, for the WR the takeover plays. -Demos holds demos that then needn't be
@@ -41,11 +41,11 @@ $lines += "p2sr_practice_start $Map cm", 'p2sr_wait_event level_start 180', 'p2s
 
 # the pause menu fetches the WR's demo and reads its points.
 $lines += 'gameui_activate', 'p2sr_wait_seconds 20', 'gameui_hide', 'p2sr_wait 30', "p2sr_takeover $Point"
-$lines += 'echo PART takeover', 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 12'
+$lines += 'echo PART takeover', 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 20'
 
 # another point, as the first one's lead-in is kept; leaving Practice on the way there cancels it.
 $lines += "p2sr_takeover $OtherPoint", 'echo PART cancel', 'p2sr_takeover', 'p2sr_wait_event level_start 60'
-$lines += 'p2sr_wait 15', 'p2sr_mode run', 'p2sr_wait_seconds 4'
+$lines += 'p2sr_wait 8', 'p2sr_mode run', 'p2sr_wait_seconds 4'
 
 # a short demo in place of the client's own, then ahead and back in it.
 $lines += 'p2sr_mode practice', 'stop', 'p2sr_wait 30', 'record p2sr_rush_mute', 'p2sr_wait_seconds 25', 'stop'
@@ -81,6 +81,7 @@ try {
 # each part's rushes: how many channel paints had been silenced before one, and once its sound was back.
 $failed = 0
 $part = ''
+$rushed = @()
 $rushes = @{}
 $last = 0
 $muted = $false
@@ -99,14 +100,17 @@ foreach ($line in $log) {
     elseif ($silenced) { Write-Host "FAIL: $silenced silenced before $part"; ++$failed }
 
     $muted = $what -eq 'rush: the game is muted'
+    if ($muted) { $rushed += $part }
     if ($part -eq 'end') { $ended = $true }
 }
 
+# a skip ahead is over in one frame, in which nothing has to play.
 foreach ($name in 'restart', 'takeover', 'cancel', 'ahead', 'back') {
     Write-Host "${name}: $([long]$rushes[$name]) channel paints silenced"
-    if (-not $rushes[$name]) { ++$failed }
+    if ($rushed -notcontains $name) { Write-Host "FAIL: ${name}: the game was not muted"; ++$failed }
+    elseif (-not $rushes[$name] -and $name -ne 'ahead') { Write-Host "FAIL: ${name}: nothing silenced"; ++$failed }
 }
-if ($rushes['speed']) { Write-Host "FAIL: $($rushes['speed']) silenced at the player's own speed"; ++$failed }
+if ($rushed -contains 'speed') { Write-Host "FAIL: muted at the player's own speed"; ++$failed }
 if ($muted) { Write-Host 'FAIL: the sound is not back'; ++$failed }
 if (-not $ended) { Write-Host 'FAIL: the script did not get to its end'; ++$failed }
 
