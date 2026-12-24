@@ -23,13 +23,14 @@ The data maps' static parts (each field's type, name, offset and embedded map) a
 file; their field lists are filled in at load, so the entries were found through their name
 strings.
 
-### `base_entity_get_data_desc_map_slot` (11)
+### `CBaseEntity::GetDataDescMap` (11)
 
+- **Declared in:** `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll` (Windows), `server.so` (Linux)
 - **Function:** `CBaseEntity::GetDataDescMap`, the virtual that returns the entity class's
   data map (`datamap_t`). CBaseEntity's own is `0x100dcb60`: it is a single
   `mov eax, 0x10724780` then `ret`, the address of CBaseEntity's data map.
-- **Used by:** `EngineBridge::map_entities` (`call_virtual` on each entity), #429.
+- **Used by:** `EngineBridge::map_entities`, #429.
 - **Signature (Windows):** n/a, a vtable slot: 11 (`+0x2c`) of CBaseEntity's vftable at
   `0x105ba804`.
 - **Signature (Linux):** slot 12 (#442).
@@ -65,7 +66,7 @@ strings.
   `fieldType` `+0`, `fieldName` `+4`, `fieldOffset` `+8`, `pSaveRestoreOps` `+0x14`, `td`
   (an embedded field's data map) `+0x1c`. The public Source SDK 2013 `datamap.h` has the same
   order; the sizes are this build's.
-- **Used by:** `src/engine/world/map_entities.cpp`, through `engine/interfaces/datamap.h`, #429.
+- **Used by:** `src/engine/world/map_entities.cpp`, through `source_sdk/server/datamap.h`, #429.
 - **Signature (Windows):** n/a (struct layout).
 - **Signature (Linux):** n/a: the compiler lays the struct out as the game's does (#442).
   The order is the same, but `inputfunc_t` (a member function pointer at `+0x18`) is 8 bytes

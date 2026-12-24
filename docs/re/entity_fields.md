@@ -2,15 +2,15 @@
 
 ## The classes' fields (#1774)
 
-`src/engine/interfaces/server.h` has the server's entity classes with an accessor for each field
+`src/source_sdk/server/entities.h` has the server's entity classes with an accessor for each field
 the client uses. Each class looks all of its fields up once, by name and type, in the data map
-of the first entity it meets (`find_fields`, `src/engine/interfaces/server.cpp`); an accessor
+of the first entity it meets (`find_fields`, `src/source_sdk/server/entities.cpp`); an accessor
 only adds the offset. The client has no offset of these written down, so an update that moves a
 field changes nothing, and one that renames it turns off only what reads that field
 (`EngineBridge::check_found_fields`, and a line in `p2sr_status`).
 
 - **Used by:** `edict_entity` and `edict_player`, which every entity the client asks for by index
-  comes from, and the hooks that get an entity from the game (`AcceptInput`, `PortalPlacement`,
+  comes from, and the hooks that get an entity from the game (`AcceptInput`, `PlaceAfterShot`,
   `send_heavy_entities`).
 - **`CBaseEntity`'s** fields are read from the last map in the chain of base maps, its own, so a
   field of the same name in a class made from it is never taken for one of them.
@@ -43,7 +43,7 @@ disassembly; nothing reads them.
 | `CProp_Portal` | `m_iLinkageGroupID` | character (8) | `0x2b44` | `0x2b5c` |
 | `CWeaponPortalgun` | `m_iPortalLinkageGroupID` | character (8) | `0x604` | `0x61c` |
 
-**Not in the data map**, so their offsets stay in `engine_signatures_t`: `m_LastCmd`
+**Not in the data map**, so their offsets are written down in `src/source_sdk/server/entities.h`: `m_LastCmd`
 ([engine_events.md](engine_events.md#player-and-entity-offsets)), `m_nTickBase`, `m_bGamePaused`
 and `m_CommandContext` ([coop_spawn.md](coop_spawn.md)). The names `m_nTickBase` and
 `m_bGamePaused` are in the send tables only.
@@ -55,7 +55,7 @@ and `m_CommandContext` ([coop_spawn.md](coop_spawn.md)). The names `m_nTickBase`
 
 ## The client's classes
 
-`src/engine/interfaces/client_entities.h` does the same for the client's entities, in the networked
+`src/source_sdk/client/entities.h` does the same for the client's entities, in the networked
 variables the client receives them by (the `RecvTable`s, [coop.md](coop.md#the-clients-coop-code-103)).
 `find_client_fields` looks every field up once, when the engine bridge is installed: the tables are
 there without a map.
@@ -109,10 +109,9 @@ the field is found by name in the entity's data map, which the server keeps for 
 
 - **Module:** `server.dll` (Windows), `server.so` (Linux). The code walks only the data maps,
   with no code address, so nothing here is OS-specific and there is no port issue.
-- **Path:** `CBaseEntity::GetDataDescMap` (the vtable slot
-  `base_entity_get_data_desc_map_slot`, docs/re/portal_placement.md) gives the entity's
+- **Path:** `CBaseEntity::GetDataDescMap` ([map_triggers.md](map_triggers.md)) gives the entity's
   `datamap_t`. The `typedescription_t` array of that map and of each base map in turn is searched
-  for the name (`field_offset`, `src/engine/interfaces/datamap.cpp`, #402). A dotted name goes
+  for the name (`field_offset`, `src/source_sdk/server/datamap.cpp`, #402). A dotted name goes
   through embedded structures (#1548): `m_PortalLocal.m_hTractorBeam` is the field
   `m_hTractorBeam` of the map the embedded field `m_PortalLocal` points to, at both offsets
   together.

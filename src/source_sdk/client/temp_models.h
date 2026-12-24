@@ -1,9 +1,10 @@
 #pragma once
 
+#include "client/entities.h"
+#include "client/renderable.h"
 #include "game_modules.h"
 #include "global.h"
 #include "interface.h"
-#include "interfaces/client_entities.h"
 #include "linux_build.h"
 #include "tier1.h"
 #include "virtual.h"

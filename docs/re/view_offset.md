@@ -32,7 +32,7 @@ on both OSes and survives a layout change.
 
 - **Module:** `client.dll` (Windows), `client.so` (Linux).
 - **Function:** n/a, a networked field. `C_Portal_Player::find_fields`
-  (`src/engine/interfaces/client_entities.cpp`) finds `m_vecViewOffset[0]` in the local player's own data
+  (`src/source_sdk/client/entities.cpp`) finds `m_vecViewOffset[0]` in the local player's own data
   table, which the server sends only to that player's client; `[1]` and `[2]` follow it as one
   `Vector`.
 - **Used by:** `src/engine/bridge/bridge_views.cpp` (`player_view_offset`, where the game state's player

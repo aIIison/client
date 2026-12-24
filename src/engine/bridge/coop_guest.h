@@ -2,11 +2,14 @@
 
 #include "abi.h"
 #include "bridge_types.h"
+#include "client/entities.h"
+#include "client/entity_list.h"
 #include "console_commands.h"
 #include "coop_logic.h"
+#include "engine/engine_client.h"
+#include "engine/models.h"
 #include "events.h"
 #include "game_state.h"
-#include "interfaces/client_entities.h"
 
 #include <cstddef>
 #include <cstdint>

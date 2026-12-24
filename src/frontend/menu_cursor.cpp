@@ -1,11 +1,11 @@
 #include "menu_cursor.h"
 
 #include "callback.h"
+#include "client/client_dll.h"
 #include "console.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
 #include "inputsystem/input_stack.h"
-#include "interfaces/client.h"
 
 #include <cstddef>
 #include <cstdio>

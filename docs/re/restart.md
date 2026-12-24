@@ -46,7 +46,7 @@ Task 3.3 (#94). Format: [README](README.md).
   first, since the command lives on the server. The line still goes on to the server, as it does
   in challenge mode.
 
-### `con_is_visible_slot` (11)
+### `IVEngineClient::Con_IsVisible` (11)
 
 - **Module:** `engine.dll`, `CEngineClient` (vtable `0x103553f4`).
 - **Function:** slot 11 (`0x10079d80`) gets the engine's `VEngineVGui001` object

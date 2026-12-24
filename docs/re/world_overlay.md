@@ -50,7 +50,7 @@ to DrawViewModels, and that call is where the overlay is drawn.
 
 ### `CViewRender::draw_view_models_call`
 
-- **Declared in:** `src/engine/interfaces/view.h`.
+- **Declared in:** `src/source_sdk/client/view.h`.
 - **Module:** `client.dll` (Windows), `client.so` (Linux)
 - **Function:** the call from RenderView to DrawViewModels: `DrawViewModels( view, draw )` is
   a `__thiscall` on the view renderer with the view setup and a bool (whether the view model
@@ -147,7 +147,7 @@ screen.
 - **The rect.** `SceneDepth` reads the view's rect from the `CViewSetup` it is called with, the
   unscaled fields: `m_nUnscaledX` `+0x04`, `m_nUnscaledY` `+0x0c`, `m_nUnscaledWidth` `+0x14`,
   `m_nUnscaledHeight` `+0x1c` (the twins of x, y, width and height in [fixes.md](fixes.md);
-  `src/engine/interfaces/view.h` asserts the layout, the same on both OSes). These are the rect
+  `src/source_sdk/client/view.h` asserts the layout, the same on both OSes). These are the rect
   before Render scale (`mat_viewportscale`) shrinks the view, so they are in the back buffer's
   pixels.
 - **What the client does with it.** `EngineBridge::SceneFrame` projects each view on the screen

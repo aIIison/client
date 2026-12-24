@@ -1,7 +1,7 @@
 #include "tests.h"
 #include "address.h"
 #include "coop/coop_spawn.h"
-#include "engine_signatures.h"
+#include "engine/client_state.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "coop/hide_sar_chat.h"
@@ -566,10 +566,9 @@ namespace p2sr::tests {
 		}
 
 		// outside the game it installs nothing and takes no line; the signatures match the recorded bytes of the OS's
-		// binaries, and the respawn's Think is in the slot recorded for it.
+		// binaries.
 		bool test_coop_spawn_install( ) {
-			const std::size_t think_slot = game::portal2_engine_signatures( ).base_entity_think_slot;
-			if( !coop_spawn_stays_out( ) || think_slot != ( os::linux_build ? 52 : 51 ) )
+			if( !coop_spawn_stays_out( ) )
 				return false;
 
 			return os::linux_build ? coop_spawn_on_linux( ) : coop_spawn_on_windows( );

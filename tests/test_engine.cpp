@@ -5,7 +5,6 @@
 #include "console_commands.h"
 #include "bridge/coop_logic.h"
 #include "detour.h"
-#include "engine_signatures.h"
 #include "fake_command.h"
 #include "functor.h"
 #include "savestates/arena.h"
@@ -14,7 +13,6 @@
 #include "steam_user.h"
 #include "text.h"
 #include "world/world_draw.h"
-#include "game_profile.h"
 #include "os.h"
 #include "pattern.h"
 #include "tier1.h"
@@ -30,14 +28,8 @@
 
 namespace p2sr::tests {
 	namespace {
-		// the ABI other areas rely on, and a base game profile.
-		bool test_interface_abi_contract( ) {
-			static_assert( sizeof( UtlLinkedListElem_t< int > ) == 8 );
-
-			// the profile has its values and a name.
-			const auto& portal2 = game::portal2( );
-			return portal2.name && portal2.name[ 0 ] && portal2.engine;
-		}
+		// the ABI other areas rely on.
+		static_assert( sizeof( UtlLinkedListElem_t< int > ) == 8 );
 
 		// the engine drives a functor only through vtable slots 0 (AddRef),
 		// 1 (Release), and 3 (Run); the last Release must destroy it.
@@ -712,7 +704,6 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "interface_abi", test_interface_abi_contract },
 		    { "save_redirect_names", test_save_redirect_names },
 		    { "functor_abi", test_functor_abi },
 		    { "map_names", test_map_names },

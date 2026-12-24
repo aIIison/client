@@ -3,7 +3,6 @@
 #include "coop_logic.h"
 #include "debug_commands.h"
 #include "engine_bridge.h"
-#include "engine_signatures.h"
 #include "maths.h"
 #include "text.h"
 

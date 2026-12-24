@@ -1,24 +1,23 @@
-#include "tests.h"
 #include "address.h"
 #include "client/hud.h"
+#include "client/shadow_manager.h"
 #include "client/split_screen.h"
 #include "client/view_model.h"
 #include "config.h"
-#include "visuals/crosshair_scale.h"
-#include "engine_signatures.h"
 #include "feature_table.h"
 #include "fixes.h"
-#include "interfaces/server.h"
-#include "interfaces/shadow.h"
+#include "fixes_test_support.h"
 #include "linux_build.h"
-#include "visuals/hold_fov.h"
+#include "server/entities.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
 #include "signature_patch.h"
+#include "tests.h"
+#include "visuals/crosshair_scale.h"
+#include "visuals/hold_fov.h"
 #include "visuals/splitscreen_fullscreen.h"
 #include "visuals/viewmodel_restore.h"
 #include "visuals/viewmodel_shadow.h"
-#include "fixes_test_support.h"
 
 #include <cmath>
 #include <cstddef>
@@ -373,13 +372,9 @@ namespace p2sr::tests {
 			       created.mark( 2 ).lead( ) == Address{ 0x11b0d9cu };
 		}
 
-		// the signatures and the weapon's and models' slots against the client and server modules of both builds
-		// (docs/re/viewmodel.md).
+		// the signatures against the client and server modules of both builds (docs/re/viewmodel.md).
 		bool test_viewmodel_signatures( ) {
-			if( !( os::linux_build ? view_model_on_linux( ) : view_model_on_windows( ) ) )
-				return false;
-
-			return game::portal2_engine_signatures( ).weapon_set_view_model_slot == ( os::linux_build ? 256 : 255 );
+			return os::linux_build ? view_model_on_linux( ) : view_model_on_windows( );
 		}
 
 		// what the two viewmodel rows told the client.

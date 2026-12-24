@@ -1,8 +1,8 @@
 #include "engine_bridge.h"
 
 #include "console.h"
+#include "engine/client_state.h"
 #include "engine/demo.h"
-#include "engine_signatures.h"
 #include "game_modules.h"
 #include "interface_factory.h"
 #include "rtti.h"
@@ -110,7 +110,7 @@ namespace p2sr {
 	}
 
 	sdk::IFileSystem* EngineBridge::file_system( ) {
-		if( !m_file_system && m_signatures && !m_hooks_removed ) {
+		if( !m_file_system && !m_hooks_removed ) {
 			const Module module{ sdk::module_files::file_system };
 			m_file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( ) : nullptr;
 		}

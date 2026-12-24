@@ -35,8 +35,8 @@ and it hooks two VMT slots.
   thread are queued and replayed later through the same three print slots (`0x10005780`: kinds
   0, 1 and 2 call `vtable+0x60`, `+0x64` and `+0x68`), so every line reaches the display
   functions in order.
-- **Used by:** `src/engine/interfaces/cvar.h` (`install_console_display_func_slot` 22,
-  `remove_console_display_func_slot` 23), `src/engine/console_capture.cpp: ConsoleCapture`.
+- **Used by:** `src/source_sdk/vstdlib/cvar.h` (`InstallConsoleDisplayFunc` 22,
+  `RemoveConsoleDisplayFunc` 23), `src/engine/console_capture.cpp: ConsoleCapture`.
 - **Signature (Windows):** none; VMT slots 22 and 23 of `VEngineCvar007`. The display function
   is called through slots 0 `ColorPrint( const Color&, const char* )`, 1 `Print`, 2 `DPrint`
   and 3 `GetConsoleText( char*, size_t )`, the public SDK's `IConsoleDisplayFunc` order, which
@@ -66,7 +66,7 @@ and it hooks two VMT slots.
 - **Function:** `FindVar` (`0x10001da0`): finds the command base by name through slot 13
   (`FindCommandBase`, `vtable+0x34`) and answers null when the base's `IsCommand` (its slot 1)
   is true, so it never hands back a command as a variable.
-- **Used by:** `src/engine/interfaces/cvar.h` (`find_var_slot` 15),
+- **Used by:** `src/source_sdk/vstdlib/cvar.h` (`FindVar` 15),
   `EngineBridge::console_variable` (the value a completion shows).
 - **Signature (Windows):** VMT slot 15.
 - **Signature (Linux):** slot 15 (`0x11860`, #287): `FindCommandBase` through `vtable+0x34`
@@ -310,7 +310,8 @@ the two tick for tick and found and fixed the differences below. Same `engine.dl
   `IsConsoleVisible`, as the engine calls them (`vtable+4`, `+0xc`, `+0x14` above). Start-up
   (`0x10219aa0`) also calls the panel directly, without `ShowConsole`, which is where
   `-console` shows it; the engine drops the pointer at shutdown (`0x10217730`).
-- **Used by:** `engine_signatures_t::game_console_*`; `ConsoleTakeover` hooks `Activate` as
+- **Declared in:** `src/source_sdk/client/game_console.h`.
+- **Used by:** `ConsoleTakeover` hooks `Activate` as
   the backstop for the start-up path and, when the hooks go in, hides a panel that is already
   up and opens the client's console instead.
 - **Signature (Windows):** `"GameConsole004"` from `client.dll`'s `CreateInterface`; slots 1,

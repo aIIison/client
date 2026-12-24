@@ -19,8 +19,8 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::GameFrame( void* self P2SR_EDX, bool simulating ) {
-		m_original_game_frame.load( std::memory_order_acquire )( self, simulating );
+	void EngineBridge::GameFrame( sdk::IServerGameDLL* server, bool simulating ) {
+		m_GameFrame.original( server, simulating );
 
 		// a paused server calls GameFrame without simulating; nothing moved.
 		EngineBridge* bridge = active( );
@@ -40,7 +40,7 @@ namespace p2sr {
 		// a coop run's start that was kept back and is due now.
 		const std::int32_t tick = m_server_globals->tickcount;
 		if( void* rules = m_run_start.due( tick ) )
-			m_original_coop_start.load( std::memory_order_acquire )( rules );
+			m_StartRun.original( static_cast< sdk::CPortalMPGameRules* >( rules ) );
 
 		// the savestate of a level's start comes before the run's.
 		const std::int32_t frame  = hurried_frame_ticks( );
@@ -143,9 +143,8 @@ namespace p2sr {
 	// the end flags' spawner reads sv_bonus_challenge's integer straight from the variable
 	// during level init (docs/re/engine_events.md), so writing the value fields is enough. the
 	// text stays: the console set at level start then puts it in step and tells a guest.
-	bool P2SR_THISCALL_HOOK EngineBridge::LevelInit( void* self P2SR_EDX, const char* map, const char* entities,
-	                                                 const char* old_level, const char* landmark, bool load_game,
-	                                                 bool background ) {
+	bool EngineBridge::LevelInit( sdk::IServerGameDLL* server, const char* map, const char* entities,
+	                              const char* old_level, const char* landmark, bool load_game, bool background ) {
 		EngineBridge* bridge = active( );
 		const bool    named  = bridge && map && bridge->m_challenge_map[ 0 ];
 		if( named && std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
@@ -156,45 +155,30 @@ namespace p2sr {
 			}
 		}
 
-		return m_original_level_init.load( std::memory_order_acquire )( self, map, entities, old_level, landmark,
-		                                                                load_game, background );
+		return m_LevelInit.original( server, map, entities, old_level, landmark, load_game, background );
 	}
 
-	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input,
-	                                                   void* activator, void* caller, sdk::variant_t value,
-	                                                   int output ) {
-		report_input( self, input, value );
-		finish_at_exit( self, input );
+	bool EngineBridge::AcceptInput( sdk::CBaseEntity* entity, const char* input, sdk::CBaseEntity* activator,
+	                                sdk::CBaseEntity* caller, sdk::variant_t value, int output ) {
+		report_input( entity, input, value );
+		finish_at_exit( entity, input );
 
-		return m_original_accept_input.load( std::memory_order_acquire )( self, input, activator, caller, value,
-		                                                                  output );
+		return m_AcceptInput.original( entity, input, activator, caller, value, output );
 	}
 
-	bool P2SR_THISCALL_HOOK EngineBridge::AcceptInputPointer( sdk::CBaseEntity* self P2SR_EDX, const char* input,
-	                                                          void* activator, void* caller,
-	                                                          const sdk::variant_t* value, int output ) {
-		if( value )
-			report_input( self, input, *value );
-
-		finish_at_exit( self, input );
-
-		return m_original_accept_input_pointer.load( std::memory_order_acquire )( self, input, activator, caller, value,
-		                                                                          output );
-	}
-
-	void EngineBridge::report_input( sdk::CBaseEntity* self, const char* input, const sdk::variant_t& value ) {
+	void EngineBridge::report_input( sdk::CBaseEntity* entity, const char* input, const sdk::variant_t& value ) {
 		// the input is reported before it runs, as the entity may remove itself.
 		// nothing is formatted while no one listens.
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->m_events->listener_count( event_t::entity_input ) )
 			return;
 
-		self->find_fields( );
+		entity->find_fields( );
 		if( !sdk::CBaseEntity::fields( ).names_known( ) )
 			return;
 
-		const char* target_name = self->m_iName( );
-		const char* class_name  = self->m_iClassname( );
+		const char* target_name = entity->m_iName( );
+		const char* class_name  = entity->m_iClassname( );
 		char        parameter[ 256 ];
 		format_variant( value, parameter, sizeof( parameter ) );
 
@@ -209,13 +193,13 @@ namespace p2sr {
 	}
 
 	// nine chambers have no end flags, so their run ends at the level's exit (docs/re/engine_events.md).
-	void EngineBridge::finish_at_exit( sdk::CBaseEntity* self, const char* input ) {
+	void EngineBridge::finish_at_exit( sdk::CBaseEntity* entity, const char* input ) {
 		EngineBridge* bridge = active( );
 		if( !bridge )
 			return;
 
-		self->find_fields( );
-		if( !sdk::CBaseEntity::fields( ).names_known( ) || !ends_level( self->m_iClassname( ), input ) )
+		entity->find_fields( );
+		if( !sdk::CBaseEntity::fields( ).names_known( ) || !ends_level( entity->m_iClassname( ), input ) )
 			return;
 
 		// in coop only the flags end a run.
@@ -229,7 +213,7 @@ namespace p2sr {
 	}
 
 	void EngineBridge::set_run_start( std::int32_t tick ) noexcept {
-		if( m_coop_start.installed( ) )
+		if( m_StartRun.installed( ) )
 			m_run_start.want( tick );
 	}
 
@@ -248,13 +232,13 @@ namespace p2sr {
 		return ( std::max )( at_least, static_cast< std::int32_t >( ticks ) );
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::CoopStart( void* self P2SR_EDX ) {
+	void EngineBridge::StartRun( sdk::CPortalMPGameRules* rules ) {
 		// kept back: on_game_frame starts it when it is due.
 		EngineBridge* bridge = active( );
-		if( bridge && bridge->m_run_start.keep( self, bridge->current_tick( ) ) )
+		if( bridge && bridge->m_run_start.keep( rules, bridge->current_tick( ) ) )
 			return;
 
-		m_original_coop_start.load( std::memory_order_acquire )( self );
+		m_StartRun.original( rules );
 	}
 
 	std::int32_t EngineBridge::portals_placed( std::int32_t number ) const noexcept {
@@ -265,7 +249,7 @@ namespace p2sr {
 	// the placement step credits the owner's portals placed statistic only
 	// when the portal really moved, so a change in a player's count is a
 	// placement by that player.
-	void P2SR_THISCALL_HOOK EngineBridge::PortalPlacement( sdk::CProp_Portal* self P2SR_EDX ) {
+	void EngineBridge::PlaceAfterShot( sdk::CProp_Portal* portal ) {
 		EngineBridge* bridge = active( );
 		const bool    watch  = bridge && bridge->hooked( event_t::portal_placed ) &&
 		                   bridge->m_events->listener_count( event_t::portal_placed );
@@ -276,13 +260,13 @@ namespace p2sr {
 				before[ number ] = bridge->portals_placed( number );
 		}
 
-		m_original_portal_placement.load( std::memory_order_acquire )( self );
+		m_PlaceAfterShot.original( portal );
 
 		if( !watch || m_instance != bridge )
 			return;
 
 		// the first portal shows where its fields are.
-		self->find_fields( );
+		portal->find_fields( );
 		if( !sdk::CProp_Portal::fields( ).placement_known( ) ) {
 			bridge->turn_off( event_t::portal_placed,
 			                  "engine bridge: the portal's fields weren't found; portal_placed is off" );
@@ -293,14 +277,14 @@ namespace p2sr {
 			if( bridge->portals_placed( number ) <= before[ number ] )
 				continue;
 
-			const std::int32_t portal = self->m_bIsPortal2( ) ? 1 : 0;
+			const std::int32_t which = portal->m_bIsPortal2( ) ? 1 : 0;
 			bridge->m_events->dispatch(
-			    portal_placed_event_t{ number, portal, self->m_vDelayedPosition( ), bridge->current_tick( ) } );
+			    portal_placed_event_t{ number, which, portal->m_vDelayedPosition( ), bridge->current_tick( ) } );
 		}
 	}
 
 	bool EngineBridge::set_command_source( std::int32_t player, command_source_fn_t source, void* context ) noexcept {
-		if( player < 0 || player > 1 || !m_process_usercmds.installed( ) )
+		if( player < 0 || player > 1 || !m_ProcessUsercmds.installed( ) )
 			return false;
 
 		m_command_sources[ player ] = { source, source ? context : nullptr };
@@ -309,10 +293,10 @@ namespace p2sr {
 
 	// a batch of user commands reaches a player before the server runs them
 	// (docs/re/input_hud.md); their buttons wait for the next snapshot.
-	void P2SR_THISCALL_HOOK EngineBridge::ProcessUsercmds( void* self P2SR_EDX, sdk::CUserCmd* commands, int count,
-	                                                       int total, int dropped, bool paused ) {
+	void EngineBridge::ProcessUsercmds( sdk::CBasePlayer* player, sdk::CUserCmd* commands, int count, int total,
+	                                    int dropped, bool paused ) {
 		EngineBridge*      bridge = active( );
-		const std::int32_t number = bridge && bridge->m_level.loaded( ) ? bridge->player_number( self ) : -1;
+		const std::int32_t number = bridge && bridge->m_level.loaded( ) ? bridge->player_number( player ) : -1;
 		if( number >= 0 ) {
 			// a source writes the player's commands itself.
 			const command_source_t& source = bridge->m_command_sources[ number ];
@@ -322,29 +306,29 @@ namespace p2sr {
 			bridge->m_buttons_seen[ number ] |= batch_buttons( commands, count, total, dropped, paused );
 		}
 
-		m_original_process_usercmds.load( std::memory_order_acquire )( self, commands, count, total, dropped, paused );
+		m_ProcessUsercmds.original( player, commands, count, total, dropped, paused );
 	}
 
 	// the end flags' touch handler runs while a player touches them; the first touch per player
 	// per level is the event. the timer stops inside this call too: in single player the game
 	// submits its time from it, in coop both players' flags are in with the second one's.
-	void P2SR_THISCALL_HOOK EngineBridge::EndNodeTouch( void* self P2SR_EDX, void* other ) {
+	void EngineBridge::Touch( sdk::CChallengeModeEndNode* node, sdk::CBaseEntity* other ) {
 		EngineBridge* bridge = active( );
 		if( !bridge ) {
-			m_original_end_touch.load( std::memory_order_acquire )( self, other );
+			m_Touch.original( node, other );
 			return;
 		}
 
 		// read before the game's own handler, which may change both.
 		const std::int32_t player   = bridge->player_number( other );
-		const bool         sad_horn = bridge->m_sad_horn.known( ) && bridge->m_sad_horn.of( self ) != 0;
+		const bool         sad_horn = bridge->m_sad_horn.known( ) && bridge->m_sad_horn.of( node ) != 0;
 
 		if( player >= 0 && !bridge->m_flags_touched[ player ] ) {
 			bridge->m_flags_touched[ player ] = true;
 			bridge->m_events->dispatch( cm_flags_event_t{ player, bridge->current_tick( ) } );
 		}
 
-		m_original_end_touch.load( std::memory_order_acquire )( self, other );
+		m_Touch.original( node, other );
 
 		if( m_instance == bridge && !sad_horn && bridge->run_ended( player ) )
 			bridge->finish_cm_timer( );

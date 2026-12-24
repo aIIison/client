@@ -1,7 +1,8 @@
 # engine/: interfaces, console, game state, events from the engine (tasks 0.2, 1.3).
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
-# everything OS-specific goes through os/; the per-OS facts are in the
-# signature files.
+# everything OS-specific goes through os/. the game's own classes, with where
+# their functions are on each OS, are in src/source_sdk/; the few of its files
+# with code are listed here too.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/aliases.cpp
   src/engine/assets/asset_mounts.cpp
@@ -25,9 +26,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/game_config.cpp
   src/engine/game_profile.cpp
   src/engine/bridge/held_input.cpp
-  src/engine/interfaces/client_entities.cpp
-  src/engine/interfaces/datamap.cpp
-  src/engine/interfaces/server.cpp
+  src/source_sdk/client/entities.cpp
+  src/source_sdk/server/datamap.cpp
+  src/source_sdk/server/entities.cpp
   src/engine/bridge/key_releases.cpp
   src/engine/key_values.cpp
   src/engine/world/map_entities.cpp
@@ -72,7 +73,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/savestates/store_copy.cpp
   src/engine/savestates/waits_windows.cpp
   src/engine/savestates/waits_linux.cpp
-  src/engine/signatures_windows.cpp
-  src/engine/signatures_linux.cpp
   src/engine/steam_user.cpp
 )

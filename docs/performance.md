@@ -12,10 +12,9 @@ All addresses are preferred-image addresses in the supported Steam build
 patch site is found through a byte signature that must match exactly once,
 and every offset it relies on is part of that signature or of a
 signature-verified function body. The signatures and offsets are declared
-with the game class they belong to (`src/source_sdk/`,
-`src/engine/interfaces/`) or beside the patch, for Windows and Linux, each
-with a note in [re/fixes.md](re/fixes.md). Its "Linux" section says which
-rows run there.
+with the game class they belong to (`src/source_sdk/`) or beside the patch,
+for Windows and Linux, each with a note in [re/fixes.md](re/fixes.md). Its
+"Linux" section says which rows run there.
 
 ## Contents
 
@@ -987,8 +986,8 @@ save 1–2%.
   `projected_shadow_cache` `shadow_cache`,
   `shadow_depth_reuse` `shadow_depth_reuse` and `shadow_depth_fps`).
 - `src/core/frame_metrics.*`, `src/util/qpc.h`: the frame trace and the clock.
-- `src/source_sdk/` and `src/engine/interfaces/` (`view.h`, `shadow.h`): the game's
-  classes, with every signature, offset and slot that isn't beside its patch.
+- `src/source_sdk/`: the game's classes, with every signature, offset and slot
+  that isn't beside its patch.
 - `src/fixes/fps/projected_frustum.*`: math that p2boost kept elsewhere and only the
   fixes use. The D3D9
   helpers (`d3d9_util.h`) and `display_hooks.h` are in `src/platform/`, which

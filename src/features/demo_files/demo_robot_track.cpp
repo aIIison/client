@@ -5,7 +5,7 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
-#include "interfaces/server.h"
+#include "server/entities.h"
 #include "vector_maths.h"
 
 #include <algorithm>

@@ -2,7 +2,7 @@
 
 #include "abi.h"
 #include "console_log.h"
-#include "interfaces.h"
+#include "vstdlib/cvar.h"
 
 #include <cstddef>
 #include <cstdint>

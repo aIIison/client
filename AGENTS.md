@@ -99,9 +99,8 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
   `docs/style.md` like everything else, does the same as before, and reaches Linux through `os/`.
 - **Features don't hook.** Signature scans and hooks live in `engine/`, `platform/`, `fixes/` and
   `frontend/` only. What they look for is declared once, for both OSes, with the game class it belongs
-  to (docs/style.md, "The game's functions in one place"); `engine/` still has some in per-OS signature
-  files (#1795). A feature that needs something from the game asks for an event or getter there, through
-  an issue.
+  to (docs/style.md, "The game's functions in one place"). A feature that needs something from the game
+  asks for an event or getter there, through an issue.
 - **The mod API is a public promise.** `sdk/p2sr_mod.h` is append-only within a major version.
   Never reorder, remove or change a published function or struct field. Mods get no hook or
   signature-scan access through the API.

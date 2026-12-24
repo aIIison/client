@@ -1,9 +1,9 @@
 #pragma once
 
 #include "abi.h"
+#include "client/entity_list.h"
 #include "client/input.h"
 #include "hook.h"
-#include "interfaces/client_entities.h"
 #include "linux_build.h"
 #include "typed_hook.h"
 

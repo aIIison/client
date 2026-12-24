@@ -1,18 +1,15 @@
 #pragma once
 
-#include "abi.h"
-#include "engine_signatures.h"
-#include "hook.h"
+#include "engine/game_client.h"
 #include "savestates/savestates.h"
 #include "string_table_copy.h"
+#include "typed_hook.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
-
-	class Module;
 
 	namespace sdk {
 		class INetChannelInfo;
@@ -53,7 +50,7 @@ namespace p2sr {
 
 	// nothing reliable is on its way over channel, in either direction
 	// (docs/re/savestates_online.md, "The connection").
-	bool nothing_reliable_waits( const void* channel, const game::online_guest_layout_t& layout ) noexcept;
+	bool nothing_reliable_waits( const void* channel, const sdk::online_guest_layout_t& layout ) noexcept;
 
 	// a host's savestates while an online coop guest is connected (docs/re/savestates_online.md): a
 	// load keeps the channel's counters, runs only while nothing reliable is on its way, and has
@@ -67,7 +64,7 @@ namespace p2sr {
 
 		// checks every offset this uses against the engine's own code. false,
 		// changing nothing, when one doesn't match; unavailable( ) says so.
-		bool install( const Module& engine, const game::engine_signatures_t& signatures );
+		bool install( );
 		void remove( );
 
 		// why a savestate can't be used with a guest; null when it can.
@@ -82,7 +79,7 @@ namespace p2sr {
 
 		// the operation may run now: nothing reliable is on its way.
 		bool ready( sdk::INetChannelInfo* channel ) const noexcept {
-			return nothing_reliable_waits( channel, m_signatures->online_guest );
+			return nothing_reliable_waits( channel, sdk::online_guest_layout );
 		}
 
 		// what a load leaves of the connection as it is.
@@ -103,9 +100,9 @@ namespace p2sr {
 		void level_shutdown( ) noexcept;
 
 	private:
-		using acknowledged_fn_t = bool( P2SR_THISCALL* )( void* client, int tick );
+		static bool UpdateAcknowledgedFramecount( sdk::CGameClient* client, int tick );
 
-		static bool P2SR_THISCALL_HOOK UpdateAcknowledgedFramecount( void* client P2SR_EDX, int tick );
+		static inline Hook< bool( sdk::CGameClient*, int tick ) > m_UpdateAcknowledgedFramecount;
 
 		// the server's client object behind the guest's channel; null when it
 		// isn't one.
@@ -122,10 +119,8 @@ namespace p2sr {
 
 		static OnlineGuest* m_instance;
 
-		const game::engine_signatures_t* m_signatures{ };
 		const char* m_unavailable{ "savestates can't be used with an online partner in this game" };
-		void*       m_acknowledged{ };  // the engine's CGameClient::UpdateAcknowledgedFramecount
-		VmtHook     m_acknowledged_hook;
+		Address     m_acknowledged;  // the engine's own UpdateAcknowledgedFramecount
 		sdk::INetworkStringTableContainer*                 m_tables{ };
 		const void*                                        m_loaded_client{ };
 		ConfirmedTicks                                     m_ticks;

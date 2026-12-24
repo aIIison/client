@@ -249,9 +249,7 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 Anything a feature needs from the game goes through `engine/` and `core/events.h`.
 Features never sig-scan or hook on their own; they ask the engine layer for a new event or getter.
 Only `engine/`, `platform/`, `fixes/` and `frontend/` scan and hook. What they look for is declared once,
-for both OSes, with the game class it belongs to in `source_sdk/`. Until #1795 is through, `engine/` still has
-signatures in per-OS files (`engine/signatures_windows.cpp`, `engine/signatures_linux.cpp`), which
-`game::profile_t` (task 0.3) leads to.
+for both OSes, with the game class it belongs to in `source_sdk/`.
 
 ### Third-party
 | Library | Why | License |
@@ -419,7 +417,7 @@ OSes) is done with **REA** (Reverse Engineer Anything): the `rea` MCP server and
 
 - **Every signature, offset and vtable slot has a note.** `docs/re/<topic>.md` records the
   module, the function, the signature for each OS, how it was found, and REA's evidence. A
-  signature added to `game_profile` without a matching note doesn't merge.
+  signature added without a matching note doesn't merge.
 - **Windows and Linux are compared in REA.** The Linux build has symbols in some modules, which
   makes it the easiest place to name functions. REA's cross-binary compare then finds the
   Windows counterparts, and the other way round.

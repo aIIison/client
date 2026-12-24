@@ -1,5 +1,6 @@
 #include "angle_decay.h"
 
+#include "client/entities.h"
 #include "console.h"
 #include "os.h"
 #include "x86.h"

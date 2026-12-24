@@ -1,6 +1,6 @@
 #pragma once
 
-#include "interfaces/shadow.h"
+#include "engine/shadow_manager.h"
 #include "typed_hook.h"
 
 #include <atomic>

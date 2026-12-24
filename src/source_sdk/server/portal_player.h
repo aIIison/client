@@ -8,7 +8,7 @@ namespace p2sr::sdk {
 
 	struct CUserCmd;
 
-	// the class of Portal 2's players (docs/re/coop_spawn.md). what is in one is CBasePlayer's (interfaces/server.h).
+	// the class of Portal 2's players (docs/re/coop_spawn.md). what is in one is CBasePlayer's (server/entities.h).
 	class CPortal_Player {
 	public:
 		union {

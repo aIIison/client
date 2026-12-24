@@ -1,8 +1,17 @@
 #pragma once
 
-#include "interfaces.h"
+#include "client/client_dll.h"
+#include "client/entity_list.h"
+#include "engine/engine.h"
+#include "engine/engine_client.h"
+#include "engine/engine_server.h"
+#include "engine/models.h"
+#include "engine/sound.h"
+#include "engine/trace.h"
+#include "materialsystem/material_system.h"
 #include "module.h"
 #include "sdk.h"
+#include "vstdlib/cvar.h"
 
 // only the device pointer is passed around here, so the type stays incomplete and engine/ needs neither the Windows
 // SDK's nor DXVK-native's <d3d9.h>.

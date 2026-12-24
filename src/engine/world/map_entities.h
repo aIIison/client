@@ -1,7 +1,8 @@
 #pragma once
 
 #include "game_state.h"
-#include "interfaces/datamap.h"
+#include "server/datamap.h"
+#include "server/entities.h"
 
 #include <cstddef>
 #include <cstdint>

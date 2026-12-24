@@ -56,7 +56,7 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
 ## `C_Paint_Input::ApplyMouse` (`no_small_angle_decay`)
 
 - **Declared in:** `src/source_sdk/client/input.h`, with the two functions it calls in
-  `src/engine/interfaces/client_entities.h`.
+  `src/source_sdk/client/entities.h`.
 - **Module:** `client.dll`.
 - **Function:** ApplyMouse, above. Detoured at its entry while the row is on; off, the bytes are
   back and nothing runs.

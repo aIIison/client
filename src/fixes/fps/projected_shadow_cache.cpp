@@ -168,13 +168,13 @@ namespace p2sr {
 
 		// drop the previous generation before any OnDataChanged handler can replace a player with its goo-death
 		// ragdoll.
-		if( cache && stage == game::frame_stage_net_update_start )
+		if( cache && stage == sdk::frame_net_update_start )
 			cache->invalidate( );
 
 		m_FrameStageNotify.original( client, stage );
 
 		// drop what was built while the packet was being applied: rendering starts from the final entities only.
-		if( cache && stage == game::frame_stage_net_update_end )
+		if( cache && stage == sdk::frame_net_update_end )
 			cache->invalidate( );
 	}
 

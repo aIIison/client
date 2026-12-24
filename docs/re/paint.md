@@ -19,13 +19,14 @@ same question the player's movement asks it (`src/engine/bridge/bridge_entities.
 Read in place with REA (Ghidra provider); the game folder was only read. Evidence bundle:
 `research/rea/paint-1503.evidence.json`.
 
-### `engine_server_sphere_trace_paint_surface_slot` (131)
+### `IVEngineServer::SphereTracePaintSurface` (131)
 
+- **Declared in:** `src/source_sdk/engine/engine_server.h`.
 - **Module:** `engine.dll`
 - **Function:** `IVEngineServer::SphereTracePaintSurface( const model_t* model, const Vector&
   position, const Vector& normal, float radius, CUtlVector< unsigned char >& colors )`,
   thiscall on the `VEngineServer022` interface.
-- **Used by:** `EngineBridge::paint_at`, through `sdk::IVEngineServer::SphereTracePaintSurface`.
+- **Used by:** `EngineBridge::paint_at`.
 - **Signature (Windows):** n/a, a vtable slot: 131 (`+0x20c`). IVEngineServer has no
   destructor, so the slot doesn't depend on the compiler.
 - **Signature (Linux):** the same slot, 131 (#1518), read with IDA in both files:

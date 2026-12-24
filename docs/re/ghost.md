@@ -47,7 +47,7 @@ SetRenderMode (Windows `0x100703b0`, Linux `0x99cf10`) calls. The normal render 
   `ragdoll`. Windows `0x102793c0`, Linux `0xba6a10`. Both are found through that string; on Linux
   it is the end of `prop_ragdoll`.
 - Its direct calls, in order, as offsets into the signature. The functions are declared by them, in
-  `src/engine/interfaces/client_entities.h`:
+  `src/source_sdk/client/entities.h`:
 
 | Call | Windows | Linux |
 |---|---|---|
@@ -106,7 +106,7 @@ is let go, so the game never frees a model that points into the client.
   both OSes.
 
 **`IVModelRender::ForcedMaterialOverride`**, `VEngineModel016` slot 1 on both OSes (the public SDK
-order; `change_instance_slot` 7 is in the same order). It hands both arguments to the studio
+order; `ChangeInstance` 7 is in the same order). It hands both arguments to the studio
 renderer:
 
 | OS | File | Slot 1 |

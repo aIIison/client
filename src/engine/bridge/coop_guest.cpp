@@ -1,7 +1,8 @@
 #include "coop_guest.h"
 
+#include "client/entities.h"
 #include "console.h"
-#include "interfaces/server.h"
+#include "server/entities.h"
 
 #include <cfloat>
 #include <cmath>

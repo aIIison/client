@@ -1,8 +1,6 @@
 #include "engine_bridge.h"
 
 #include "console.h"
-#include "engine_signatures.h"
-#include "game_profile.h"
 
 #include <cmath>
 #include <cstring>
@@ -190,7 +188,7 @@ namespace p2sr {
 	bool EngineBridge::crosshair_drawn( std::int32_t slot, bool& shown ) const noexcept {
 		const bool        split = m_game_state && m_game_state->m_splitscreen;
 		const std::int8_t drawn = m_crosshair_drawn[ view_slot( split, slot ) ].load( std::memory_order_relaxed );
-		if( drawn < 0 || !m_crosshair_should_draw.installed( ) )
+		if( drawn < 0 || !m_ShouldDraw.installed( ) )
 			return false;
 
 		shown = drawn != 0;
@@ -217,8 +215,8 @@ namespace p2sr {
 
 	// the HUD asks each element every frame whether to draw it; the stock crosshair's answer is kept as it is. In split
 	// screen each slot's HUD asks its own panel with that slot active.
-	bool P2SR_THISCALL_HOOK EngineBridge::CrosshairShouldDraw( void* self P2SR_EDX ) {
-		const bool    shown  = m_original_crosshair_should_draw.load( std::memory_order_acquire )( self );
+	bool EngineBridge::ShouldDraw( sdk::CHUDQuickInfo* panel ) {
+		const bool    shown  = m_ShouldDraw.original( panel );
 		EngineBridge* bridge = active( );
 		if( !bridge )
 			return shown;

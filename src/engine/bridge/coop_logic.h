@@ -1,7 +1,7 @@
 #pragma once
 
+#include "engine/net_channel.h"
 #include "game_state.h"
-#include "interfaces/engine.h"
 
 #include <array>
 #include <cstddef>

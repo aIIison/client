@@ -5,7 +5,7 @@
 #include "demo_reader.h"
 #include "demos/demos.h"
 #include "files.h"
-#include "interfaces/server.h"
+#include "server/entities.h"
 #include "ticks.h"
 
 #include <algorithm>

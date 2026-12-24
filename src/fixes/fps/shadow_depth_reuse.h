@@ -1,11 +1,11 @@
 #pragma once
 
+#include "client/view.h"
 #include "display_hooks.h"
-#include "interfaces/server.h"
-#include "interfaces/view.h"
 #include "math_types.h"
 #include "portal2_context.h"
 #include "qpc.h"
+#include "server/global_vars.h"
 #include "typed_hook.h"
 
 #include <array>

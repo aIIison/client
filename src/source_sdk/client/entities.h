@@ -1,10 +1,12 @@
 #pragma once
 
-#include "client.h"
 #include "client/input.h"
+#include "client/recv_tables.h"
 #include "entity_field.h"
 #include "function.h"
+#include "game_modules.h"
 #include "game_state.h"
+#include "interface.h"
 
 #include <array>
 #include <cstddef>
@@ -12,9 +14,9 @@
 
 namespace p2sr::sdk {
 
-	// the client's entities, under the SDK's names. as on the server (server.h), each class looks its fields up once,
-	// by name, here in the networked variables the client receives (docs/re/entity_fields.md). an accessor adds only
-	// the offset, and may be used only for a field that was found.
+	// the client's entities, under the SDK's names. as on the server (server/entities.h), each class looks its fields
+	// up once, by name, here in the networked variables the client receives (docs/re/entity_fields.md). an accessor
+	// adds only the offset, and may be used only for a field that was found.
 
 	// a networked class by its network name in the client's list of them; null when it isn't there.
 	const ClientClass* find_client_class( const ClientClass* classes, const char* name ) noexcept;

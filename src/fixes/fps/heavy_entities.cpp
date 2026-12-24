@@ -1,7 +1,8 @@
 #include "heavy_entities.h"
 
 #include "console.h"
-#include "interfaces/server.h"
+#include "server/edict.h"
+#include "server/entities.h"
 
 #include <cstring>
 

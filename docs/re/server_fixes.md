@@ -97,7 +97,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Function:** the property's `CBaseEdict*` member, at `+0xc` (`CServerNetworkProperty::m_pPev = 0xc`) on both.
 - **Used by:** `heavy_entities.cpp`: reads the edict's flags (`FL_EDICT_FULL`) and its
   `m_pUnk` (`sdk::edict_t::m_pUnk`), then the base entity and class name through the
-  engine's existing `server_unknown_get_base_entity_slot` and `m_iClassname`
+  `IServerUnknown::GetBaseEntity` and `m_iClassname`
   ([entity_fields.md](entity_fields.md)).
 - **Signature:** n/a, an offset.
 - **How found:** the transmit check sets ECX to the edict's networkable and IsInPVS's caller
@@ -111,7 +111,7 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 
 ### CGlobalEntityList::OnRemoveEntity, CBaseEntityList::m_EntPtrArray, sizeof( CEntInfo ), CEntInfo::m_SerialNumber
 
-- **Declared in:** `src/engine/interfaces/server.h`.
+- **Declared in:** `src/source_sdk/server/entity_list.h`.
 - **Module:** `server.dll`, `server.so` (Linux)
 - **Function:** `CGlobalEntityList::OnRemoveEntity(entity, handle)`, thiscall, `ret 8`,
   `0x1013c1b0` (RVA `0x13c1b0`). It is slot 1 of `CGlobalEntityList`'s vtable (`0x105d35ec`),

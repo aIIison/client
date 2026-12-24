@@ -20,13 +20,13 @@ Read as copies with REA (Ghidra provider); the game folder was only read. Eviden
 `research/rea/traces-1548.evidence.json`. Vtables and the byte layouts were read off the files'
 own bytes and instructions beside it.
 
-### `engine_trace_trace_ray_slot` (5)
+### `IEngineTrace::TraceRay` (5)
 
 - **Module:** `engine.dll`, interface `EngineTraceServer004`
 - **Function:** `IEngineTrace::TraceRay( const Ray_t& ray, unsigned mask, ITraceFilter* filter,
   trace_t* trace )`, thiscall
 - **Used by:** `EngineBridge::sweep`, through `sdk::IEngineTrace`
-  (`src/engine/interfaces/trace.h`).
+  (`src/source_sdk/engine/trace.h`).
 - **Signature (Windows):** n/a, a vtable slot: 5 (`+0x14`), on the object `CreateInterface` returns.
 - **Signature (Linux):** the same slot, 5 (#1549), read with IDA in both files:
   - `engine.so` registers `EngineTraceServer004` (`0x797a2b`) at `0x25af60`; the object is
@@ -53,8 +53,9 @@ own bytes and instructions beside it.
   for a static prop it is the world's (ev_0dd31f4c27f2). So `m_entity` is 0 for the world and
   for static props, and -1 for nothing.
 
-### `handle_entity_get_ref_ehandle_slot` (2)
+### `IHandleEntity::GetRefEHandle` (2)
 
+- **Declared in:** `src/source_sdk/engine/trace.h`.
 - **Module:** `server.dll`
 - **Function:** `IHandleEntity::GetRefEHandle( )`, returns a reference to the entity's handle.
 - **Used by:** the sweep's filter and the hit's index (the handle's low 16 bits).

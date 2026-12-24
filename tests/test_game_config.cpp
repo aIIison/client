@@ -1,7 +1,6 @@
 #include "tests.h"
 #include "abi.h"
 #include "bridge/game_config.h"
-#include "engine_signatures.h"
 #include "files.h"
 #include "test_support.h"
 

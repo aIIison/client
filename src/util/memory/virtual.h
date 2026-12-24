@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abi.h"
 #include "address.h"
 #include "linux_build.h"
 #include "module.h"
@@ -65,12 +66,26 @@ namespace p2sr {
 		}
 	};
 
-	// one that takes a format and what goes into it. nothing calls such a one yet, so there is only its entry.
+	// one that takes a format and what goes into it. both compilers pass such a one its object as the first argument.
 	template < typename return_t, typename... args_t, int slot_on_windows, int slot_on_linux >
 	class Virtual< return_t( args_t..., ... ), slot_on_windows, slot_on_linux > {
 	public:
+		template < typename... values_t >
+		return_t operator( )( args_t... arguments, values_t... values ) const {
+			using function_t = return_t( P2SR_CDECL* )( void*, args_t..., ... );
+
+			return vfunc< function_t >( object( ), slot )( object( ), arguments..., values... );
+		}
+
 		slot_address_t< return_t( args_t..., ... ) > operator&( ) const noexcept {
-			return { vmt_slot( const_cast< Virtual* >( this ), os::linux_build ? slot_on_linux : slot_on_windows ) };
+			return { vmt_slot( object( ), slot ) };
+		}
+
+	private:
+		static constexpr int slot{ os::linux_build ? slot_on_linux : slot_on_windows };
+
+		void* object( ) const noexcept {
+			return const_cast< Virtual* >( this );
 		}
 	};
 

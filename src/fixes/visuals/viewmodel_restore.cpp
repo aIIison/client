@@ -2,6 +2,9 @@
 
 #include "console.h"
 #include "interface_factory.h"
+#include "server/edict.h"
+#include "server/entities.h"
+#include "server/server_dll.h"
 
 namespace p2sr {
 
@@ -72,7 +75,7 @@ namespace p2sr {
 		const sdk::CBaseEntityList* list   = *m_entity_list;
 		sdk::CBaseEntity*           weapon = list ? list->LookupEntity( player->m_hActiveWeapon( ) ) : nullptr;
 		if( weapon )
-			static_cast< sdk::CBaseCombatWeapon* >( weapon )->SetViewModel( );
+			reinterpret_cast< sdk::CBaseCombatWeapon* >( weapon )->SetViewModel( );
 
 		console_detail(
 		    "[p2sr] fix_viewmodel: the player had no view model when the level started; the game made it again\n" );

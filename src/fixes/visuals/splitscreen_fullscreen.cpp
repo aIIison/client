@@ -2,6 +2,7 @@
 
 #include "client/split_screen.h"
 #include "console.h"
+#include "engine/engine_client.h"
 #include "sdk.h"
 
 #include <cstdio>

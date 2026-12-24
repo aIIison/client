@@ -1,8 +1,8 @@
 #pragma once
 
 #include "client/hud.h"
-#include "interfaces/client.h"
 #include "portal2_context.h"
+#include "tier1/bitbuf.h"
 #include "typed_hook.h"
 
 #include <atomic>

@@ -1,7 +1,8 @@
 #include "demo_player.h"
 
+#include "engine/client_state.h"
 #include "engine/demo.h"
-#include "interfaces/engine.h"
+#include "engine/engine_client.h"
 #include "rtti.h"
 
 namespace p2sr {

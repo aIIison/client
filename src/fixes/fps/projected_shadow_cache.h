@@ -1,10 +1,12 @@
 #pragma once
 
+#include "client/client_dll.h"
+#include "client/renderable.h"
+#include "client/shadow_manager.h"
+#include "client/view.h"
 #include "console_commands.h"
-#include "interfaces/client.h"
-#include "interfaces/engine.h"
-#include "interfaces/shadow.h"
-#include "interfaces/view.h"
+#include "engine/models.h"
+#include "engine/shadow_manager.h"
 #include "portal2_context.h"
 #include "typed_hook.h"
 

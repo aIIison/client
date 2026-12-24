@@ -30,11 +30,10 @@ src/
   boot/                p2sr.exe (p2sr on Linux): finds the game, applies updates, loads the core, starts the game
   core/                the client itself: start-up, events, the feature table, the settings interface, frame traces
     client/            the rest of the Client class: setting up each area, console commands, status
-  engine/              the game's interfaces, signatures and console; most of the code below uses it
+  engine/              the game's modules, interfaces and console; most of the code below uses it
     bridge/            reads the running game and turns it into events and the snapshot, coop included
     world/             drawing in the game's world, and what is read to draw it
     assets/            mounting files into the game, making it load models and sounds again, and muting its mixer
-    interfaces/        the game's own classes, described so C++ can call them
     savestates/        instant savestates
   platform/            the graphics side: the hook on each picture shown, display settings, raw mouse, Vulkan layer
   frontend/            hooks that hide or replace the game's own menus, popups, console, chat and loading screen
@@ -79,8 +78,8 @@ src/
   data/                what is kept on disk: settings files, run history (SQLite), and the lists of maps
   leaderboard/         downloading and caching the online boards
   mods/                loading mods and giving them the public API
-  source_sdk/          Valve's own classes: their slots, fields and signatures for both systems, a folder per game
-                       module (what only engine/ uses is still in engine/interfaces/, #1795)
+  source_sdk/          Valve's own classes: their slots, fields and signatures for both systems, a folder per
+                       game module
   os/                  the only place with Windows or Linux code
   util/                small helpers that know nothing about the client: text, files, hashes, JSON
     memory/            pattern scans, hooks and detours, and the types the declarations in source_sdk/ are made of
@@ -359,7 +358,7 @@ Messages while playing go to the console. *Show client details* in Settings adds
 | It looks like this | Look here |
 |---|---|
 | a feature is off or its row is greyed out | `issues:` in `p2sr_status` |
-| events stopped after a game update | the bridge's lines in `p2sr_status`, `src/engine/signatures_windows.cpp` |
+| events stopped after a game update | the bridge's lines in `p2sr_status`, then the class it names in `src/source_sdk/` |
 | no UI at all | the last lines of `issues:`, `ui.log`, `src/platform/render_hook.cpp` |
 | a value on a screen doesn't change | the `dirty( )` call after the value was set, and its name in the RML |
 | a run didn't count | the run badge (click it), `src/features/run/run_mode.cpp` |

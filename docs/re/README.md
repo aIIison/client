@@ -1,8 +1,8 @@
 # Reverse-engineering notes
 
 Every signature, offset, vtable slot and binary fact the client depends on has a note here.
-A signature in `game_profile` or any `signatures_<os>.cpp` without a note doesn't merge
-(AGENTS.md, plan section 6). One file per topic: `renderer.md`, `loader.md`, and so on.
+A signature without a note doesn't merge (AGENTS.md, plan section 6). One file per topic:
+`renderer.md`, `loader.md`, and so on.
 
 All analysis is done with REA. Clean sources only: public SDK headers (Source SDK 2013,
 Alien Swarm SDK), REA on the shipped binaries, and p2boost. Never leaked Valve code. SAR is

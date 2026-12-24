@@ -333,8 +333,7 @@ holds for the game's own, older (v2.0) build.
   `89 2D ? ? ? ? 68 E1 0D 74 5E` and the marker push alone are also unique.
 - **How found:** from the `Direct3DCreate9` import to its caller, to the `CreateDevice` helper
   (`IDirect3D9` slot 16), to its caller `0x54f90`, which stores the result in `0x11aff8`.
-- **Not in `signatures_linux.cpp` yet:** this task only changes these notes; the render hook
-  (#7) or the engine bridge (#8) adds it to the engine signature files.
+- **Declared in:** `src/source_sdk/shaderapi/shader_device.h`, `d3d_device`.
 - **Confidence:** observed. **Status:** verified (static, Linux binaries). Not yet seen in the
   game by this project.
 - **Risks:** as on Windows, the global is 0 until the shader device initialises.

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "server.h"
+#include "server/variant.h"
 
 #include <cstddef>
 #include <cstdint>

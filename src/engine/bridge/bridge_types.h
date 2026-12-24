@@ -1,21 +1,17 @@
 #pragma once
 
-#include "abi.h"
 #include "bridge_logic.h"
 #include "coop_logic.h"
 #include "demo_recorder_data.h"
+#include "entity_field.h"
 #include "game_state.h"
-#include "interfaces/entity_field.h"
+#include "server/user_command.h"
+#include "server/variant.h"
 
 #include <array>
 #include <cstdint>
 
 namespace p2sr {
-
-	namespace sdk {
-		struct CUserCmd;
-		struct variant_t;
-	}
 
 	// where the engine bridge is; p2sr_status prints it.
 	enum class bridge_state_t : std::uint8_t {
@@ -27,33 +23,6 @@ namespace p2sr {
 	};
 
 	const char* bridge_state_text( bridge_state_t state ) noexcept;
-
-	// the game's functions the bridge hooks (docs/re/engine_events.md).
-	using frame_stage_notify_fn_t = void( P2SR_THISCALL* )( void* self, int stage );
-	using client_void_fn_t        = void( P2SR_THISCALL* )( void* self );
-	using game_frame_fn_t         = void( P2SR_THISCALL* )( void* self, bool simulating );
-	using level_init_fn_t         = bool( P2SR_THISCALL* )( void* self, const char* map, const char* entities,
-                                                    const char* old_level, const char* landmark, bool load_game,
-                                                    bool background );
-	using accept_input_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller,
-	                                                  sdk::variant_t value, int output );
-	using accept_input_pointer_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator,
-	                                                          void* caller, const sdk::variant_t* value, int output );
-	using coop_start_fn_t           = void( P2SR_THISCALL* )( void* self );
-	using portal_placement_fn_t     = void( P2SR_THISCALL* )( void* self );
-	using end_touch_fn_t            = void( P2SR_THISCALL* )( void* self, void* other );
-	using process_usercmds_fn_t     = void( P2SR_THISCALL* )( void* self, sdk::CUserCmd* commands, int count, int total,
-                                                          int dropped, bool paused );
-	using dispatch_user_message_fn_t = bool( P2SR_THISCALL* )( void* self, int type, void* data );
-	using should_draw_fn_t           = bool( P2SR_THISCALL* )( void* self );
-
-	// and the ones it calls.
-	using ui_game_data_fn_t        = void*(P2SR_CDECL*)( );
-	using start_single_player_fn_t = void( P2SR_THISCALL* )( void* self, const char* map, const char* save,
-	                                                         const char* play );
-	using set_vector_fn_t          = void( P2SR_THISCALL* )( void* self, const vector_t& value );
-	using global_index_fn_t        = std::int32_t( P2SR_CDECL* )( const char* name );
-	using global_counter_fn_t      = void( P2SR_CDECL* )( std::int32_t index, std::int32_t counter );
 
 	// split screen: a slot's view centre from the screen's, and the frame it was last on the screen in.
 	struct view_centre_t {

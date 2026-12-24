@@ -1,9 +1,10 @@
 #include "engine_bridge.h"
 
 #include "console.h"
-#include "engine_signatures.h"
+#include "server/edict.h"
 #include "text.h"
 #include "ticks.h"
+#include "tier1/bitbuf.h"
 #include "vmt.h"
 
 #include <algorithm>
@@ -73,14 +74,8 @@ namespace p2sr {
 	// is the official coop result, on the host and on a guest.
 	bool EngineBridge::hook_scoreboard( ) {
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
-		if( !base_client || m_signatures->scoreboard_message_type < 0 )
-			return false;
-
-		void** slot = ( &base_client->DispatchUserMessage ).m_slot;
-		m_original_dispatch_user_message.store( reinterpret_cast< dispatch_user_message_fn_t >( *slot ),
-		                                        std::memory_order_release );
-
-		return m_dispatch_user_message.install( slot, reinterpret_cast< void* >( &DispatchUserMessage ) );
+		return base_client && m_DispatchUserMessage.install_on_top_in_object< &DispatchUserMessage >(
+		                          &base_client->DispatchUserMessage );
 	}
 
 	void EngineBridge::install_coop( ) {
@@ -393,7 +388,7 @@ namespace p2sr {
 
 		char line[ 64 ];
 		std::snprintf( line, sizeof( line ), "%s %d", coop_hello_command, coop_protocol );
-		m_engine_server->ClientCommand( m_server_globals->pEdicts + guest_client, line );
+		m_engine_server->ClientCommand( m_server_globals->pEdicts + guest_client, "%s", line );
 	}
 
 	bool EngineBridge::linked( coop_role_t role ) const noexcept {
@@ -410,7 +405,7 @@ namespace p2sr {
 
 		char command[ max_coop_line + 32 ];
 		std::snprintf( command, sizeof( command ), "%s %s", coop_sync_command, line );
-		m_engine_server->ClientCommand( m_server_globals->pEdicts + guest_client, command );
+		m_engine_server->ClientCommand( m_server_globals->pEdicts + guest_client, "%s", command );
 
 		return true;
 	}
@@ -467,17 +462,17 @@ namespace p2sr {
 
 	// ScoreboardTempUpdate is two longs, portals then centiseconds, in the
 	// bf_read the engine just started on the message's bytes.
-	bool P2SR_THISCALL_HOOK EngineBridge::DispatchUserMessage( void* self P2SR_EDX, int type, void* data ) {
+	bool EngineBridge::DispatchUserMessage( sdk::IBaseClientDLL* client, int type, void* data ) {
 		EngineBridge* bridge = active( );
 		std::int32_t  values[ 2 ]{ -1, -1 };
 
-		if( bridge && data && type == bridge->m_signatures->scoreboard_message_type ) {
+		if( bridge && data && type == sdk::scoreboard_message ) {
 			const auto* message = static_cast< const sdk::bf_read* >( data );
 			if( message->m_pData && message->m_nDataBytes == sizeof( values ) )
 				std::memcpy( values, message->m_pData, sizeof( values ) );
 		}
 
-		const bool result = m_original_dispatch_user_message.load( std::memory_order_acquire )( self, type, data );
+		const bool result = m_DispatchUserMessage.original( client, type, data );
 
 		if( values[ 1 ] >= 0 && m_instance == bridge )
 			bridge->on_scoreboard( values[ 0 ], values[ 1 ] );

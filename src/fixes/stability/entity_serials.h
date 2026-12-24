@@ -2,8 +2,9 @@
 
 #include "abi.h"
 #include "console_commands.h"
-#include "interfaces/server.h"
+#include "engine/trace.h"
 #include "sdk.h"
+#include "server/entity_list.h"
 #include "typed_hook.h"
 
 #include <array>

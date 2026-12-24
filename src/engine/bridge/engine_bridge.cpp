@@ -1,11 +1,11 @@
 #include "engine_bridge.h"
 
+#include "client/ui_game_data.h"
 #include "console.h"
-#include "engine_signatures.h"
 #include "game_modules.h"
-#include "game_profile.h"
 #include "interface_factory.h"
 #include "os.h"
+#include "server/edict.h"
 #include "text.h"
 
 #include <cstdio>
@@ -14,21 +14,6 @@
 
 namespace p2sr {
 	EngineBridge* EngineBridge::m_instance{ };
-
-	std::atomic< frame_stage_notify_fn_t >    EngineBridge::m_original_frame_stage_notify{ };
-	std::atomic< client_void_fn_t >           EngineBridge::m_original_client_shutdown{ };
-	std::atomic< client_void_fn_t >           EngineBridge::m_original_level_init_post_entity{ };
-	std::atomic< client_void_fn_t >           EngineBridge::m_original_level_shutdown{ };
-	std::atomic< game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
-	std::atomic< level_init_fn_t >            EngineBridge::m_original_level_init{ };
-	std::atomic< accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
-	std::atomic< accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
-	std::atomic< coop_start_fn_t >            EngineBridge::m_original_coop_start{ };
-	std::atomic< portal_placement_fn_t >      EngineBridge::m_original_portal_placement{ };
-	std::atomic< end_touch_fn_t >             EngineBridge::m_original_end_touch{ };
-	std::atomic< process_usercmds_fn_t >      EngineBridge::m_original_process_usercmds{ };
-	std::atomic< dispatch_user_message_fn_t > EngineBridge::m_original_dispatch_user_message{ };
-	std::atomic< should_draw_fn_t >           EngineBridge::m_original_crosshair_should_draw{ };
 
 	namespace {
 		// for os::for_each_module: found is a bool, and stops it once set.
@@ -73,7 +58,6 @@ namespace p2sr {
 		m_game_state     = &state;
 		m_status         = status;
 		m_status_context = status_context;
-		m_signatures     = &game::portal2_engine_signatures( );
 		m_problem_count.store( 0, std::memory_order_relaxed );
 		m_hooks_removed     = false;
 		m_game_thread_ready = false;
@@ -121,6 +105,7 @@ namespace p2sr {
 			// here, so the demo stamps sign it before the hooks come out.
 			stop_recording( );
 			remove_hooks( );
+			m_Shutdown.remove( );
 		}
 
 		m_steam_user.disconnect( );
@@ -217,13 +202,7 @@ namespace p2sr {
 				continue;
 			}
 
-			// the original is published before the slot changes, so the hook
-			// can never find it unset.
-			void** slot = ( &base_client->FrameStageNotify ).m_slot;
-			m_original_frame_stage_notify.store( reinterpret_cast< frame_stage_notify_fn_t >( *slot ),
-			                                     std::memory_order_release );
-
-			if( !m_frame_stage_notify.install( slot, reinterpret_cast< void* >( &FrameStageNotify ) ) ) {
+			if( !m_FrameStageNotify.install_on_top_in_object< &FrameStageNotify >( &base_client->FrameStageNotify ) ) {
 				add_problem(
 				    "engine bridge: the client's FrameStageNotify couldn't be hooked; every game event is off" );
 				set_state( bridge_state_t::failed );
@@ -260,12 +239,12 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::start_challenge_session( const char* map ) {
-		void* ui_game_data = m_ui_game_data( );
+		sdk::CUIGameData* const ui_game_data = sdk::CUIGameData::Get( );
 		if( !ui_game_data )
 			return false;
 
 		// no save; the play type the challenge mode dialog passes.
-		m_start_single_player( ui_game_data, map, nullptr, "challenge" );
+		sdk::CUIGameData::InitiateSinglePlayerPlay( ui_game_data, map, nullptr, "challenge" );
 		return true;
 	}
 
@@ -814,26 +793,18 @@ namespace p2sr {
 		m_buttons_seen[ 0 ] = m_buttons_seen[ 1 ] = 0;
 	}
 
-	namespace {
-		// the frame stages Source calls first in every frame and around the frame's rendering (cdll_int.h,
-		// ClientFrameStage_t).
-		constexpr int frame_start{ 0 };
-		constexpr int frame_render_start{ 5 };
-		constexpr int frame_render_end{ 6 };
-	}
-
 	void EngineBridge::on_stage( int stage ) {
-		if( stage == frame_start && hooked( event_t::frame ) )
+		if( stage == sdk::frame_start && hooked( event_t::frame ) )
 			on_frame( );
 
 		// the frame trace's render stages: one relaxed load while it isn't recording.
-		if( stage == frame_render_start && m_metrics )
+		if( stage == sdk::frame_render_start && m_metrics )
 			m_metrics->record_render_start( );
-		else if( stage == frame_render_end && m_metrics )
+		else if( stage == sdk::frame_render_end && m_metrics )
 			m_metrics->record_render_end( );
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::FrameStageNotify( void* self P2SR_EDX, int stage ) {
+	void EngineBridge::FrameStageNotify( sdk::IBaseClientDLL* client, int stage ) {
 		if( EngineBridge* bridge = active( ) ) {
 			if( !bridge->m_game_thread_ready )
 				bridge->install_game_thread( );
@@ -841,14 +812,13 @@ namespace p2sr {
 			bridge->on_stage( stage );
 		}
 
-		m_original_frame_stage_notify.load( std::memory_order_acquire )( self, stage );
+		m_FrameStageNotify.original( client, stage );
 	}
 
 	// the game quits: client_shutdown lets the rest of the client (the
 	// fixes) take its hooks out first, then every hook and command of the
 	// bridge goes, while the modules they live in are still loaded.
-	void P2SR_THISCALL_HOOK EngineBridge::ClientShutdown( void* self P2SR_EDX ) {
-		const client_void_fn_t original = m_original_client_shutdown.load( std::memory_order_acquire );
+	void EngineBridge::Shutdown( sdk::IBaseClientDLL* client ) {
 		if( EngineBridge* bridge = active( ) ) {
 			// a recording still running ends here, through the engine's own
 			// stop, so the demo stamps sign it while the hooks are in.
@@ -858,11 +828,13 @@ namespace p2sr {
 			bridge->remove_hooks( );
 		}
 
-		original( self );
+		// this one goes last: it still has to call the client's own.
+		m_Shutdown.original( client );
+		m_Shutdown.remove( );
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::LevelInitPostEntity( void* self P2SR_EDX ) {
-		m_original_level_init_post_entity.load( std::memory_order_acquire )( self );
+	void EngineBridge::LevelInitPostEntity( sdk::IBaseClientDLL* client ) {
+		m_LevelInitPostEntity.original( client );
 
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->m_engine_client )
@@ -900,7 +872,7 @@ namespace p2sr {
 		m_events->dispatch( level_end_event_t{ map, tick } );
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::LevelShutdown( void* self P2SR_EDX ) {
+	void EngineBridge::LevelShutdown( sdk::IBaseClientDLL* client ) {
 		EngineBridge* bridge = m_instance;
 		if( bridge && !bridge->m_hooks_removed ) {
 			bridge->end_level( );
@@ -919,7 +891,7 @@ namespace p2sr {
 			bridge->m_rush.wait_for_run( { } );
 		}
 
-		m_original_level_shutdown.load( std::memory_order_acquire )( self );
+		m_LevelShutdown.original( client );
 	}
 
 	void P2SR_CDECL EngineBridge::StatusCommand( const sdk::CCommand& ) {

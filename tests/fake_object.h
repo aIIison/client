@@ -4,8 +4,8 @@
 
 #include <cstddef>
 
-// a stand-in for one of the game's C++ objects, for tests of the wrappers in
-// engine/interfaces/.
+// a stand-in for one of the game's C++ objects, for tests of the declarations
+// in source_sdk/.
 namespace p2sr::tests {
 	// its first word points at its vtable, as the game's do. A slot a test uses holds a note stub, which records the
 	// slot and first argument and answers with that slot's result. Each stub names the arguments its slot takes: a

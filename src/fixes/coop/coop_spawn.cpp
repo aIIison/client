@@ -1,10 +1,16 @@
 #include "coop_spawn.h"
 
 #include "console.h"
+#include "engine/client_state.h"
+#include "engine/net_channel.h"
 #include "interface_factory.h"
-#include "interfaces/engine.h"
 #include "loading/load_screen_delays.h"
+#include "server/edict.h"
+#include "server/entities.h"
+#include "server/global_vars.h"
 #include "server/portal_player.h"
+#include "server/server_dll.h"
+#include "server/user_command.h"
 #include "text.h"
 
 #include <cstdio>

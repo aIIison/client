@@ -9,12 +9,6 @@
 
 namespace p2sr {
 
-	struct portal2_modules_t;
-
-	namespace game {
-		struct engine_signatures_t;
-	}
-
 	namespace sdk {
 		class ICvar;
 		class IInputSystem;
@@ -38,8 +32,7 @@ namespace p2sr {
 	public:
 		// finds it all; false, keeping nothing, when a part isn't there in
 		// this game (problem says which).
-		bool find( const portal2_modules_t& modules, const game::engine_signatures_t& signatures, sdk::ICvar* cvar,
-		           sdk::IInputSystem* input_system, const char*& problem );
+		bool find( sdk::ICvar* cvar, sdk::IInputSystem* input_system, const char*& problem );
 
 		const savestates::kept_span_t* spans( ) const noexcept {
 			return m_spans.data( );
@@ -57,8 +50,7 @@ namespace p2sr {
 
 	private:
 		bool add( const savestates::kept_span_t& span ) noexcept;
-		bool find_buttons( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-		                   sdk::ICvar* cvar );
+		bool find_buttons( sdk::ICvar* cvar );
 
 		std::array< savestates::kept_span_t, held_button_count + 4 > m_spans{ };
 		std::size_t                                                  m_count{ };
