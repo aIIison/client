@@ -379,10 +379,20 @@ namespace p2sr::tests {
 		                std::void_t< decltype( std::declval< hook_t& >( ).template install< callback >(
 		                    std::declval< function_address_t< int( counter_t*, int ) > >( ) ) ) > > : std::true_type {};
 
-		int  wrong_argument( counter_t* counter, float value );
-		int  wrong_object( IPanel* panel, int value );
-		void wrong_result( counter_t* counter, int value );
-		int  too_few( counter_t* counter );
+		int wrong_argument( counter_t*, float ) {
+			return 0;
+		}
+
+		int wrong_object( IPanel*, int ) {
+			return 0;
+		}
+
+		void wrong_result( counter_t*, int ) {
+		}
+
+		int too_few( counter_t* ) {
+			return 0;
+		}
 
 		static_assert( takes_t< add_hook_t, &on_add >::value );
 		static_assert( !takes_t< add_hook_t, &wrong_argument >::value );
