@@ -21,7 +21,7 @@ namespace p2sr::sandbox {
 		    R"({"place":5,"run":{"category":"prkl4wdn","times":{"primary_t":2097.117},"values":{}}}]})";
 
 		constexpr leaderboard::standing_t sample_standing{
-		    "RunnerName", { 15828.0f, 19 }, { 7597.5f, 29 }, { 8230.6f, 13 }, 16, 47, 108, 15828.0f };
+		    "RunnerName", { 15828.0f, 19 }, { 7597.5f, 29 }, { 8230.6f, 13 }, 16, 47, 108, { 15828.0f, 7597.5f, 8230.6f } };
 
 		avatar_status_t player_avatar( void*, std::uint64_t id, avatar_t& out ) {
 			draw_avatar( id, out );
