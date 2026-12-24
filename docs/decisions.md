@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · No extra CI run on main after a header change
+**Decision:** a merge that changes a header no longer starts a Build run on main. The nightly run refreshes the
+compiler cache.
+**Means:** reverses "Refresh main's compiler cache after header merges" (2026-12-16). docs/releasing.md and the comment
+in build.yml say so.
+
 ### 2026-12-24 · maintainer · No CI, builds or tests that can't tell anything new
 **Decision:** agents run CI, builds, tests and game runs only when they could find a problem with the change at hand.
 **Means:** AGENTS.md, step 5, has a table of what each kind of change needs. CI is for hooks, signatures, gameplay,
