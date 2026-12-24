@@ -396,7 +396,7 @@ task needs the tasks it names merged into `recorded-partner`.
 - **Goal:** the getter for a frozen or camera-held player, the exit's level change with a placed
   partner (and `restart_level` in the hub keeping it), and a fade of a player's model.
 - **Scope:** `src/engine/coop_campaign.*` (new), `src/engine/bridge/engine_bridge.*` (append getters),
-  `src/engine/engine_signatures.h` (append), `src/engine/signatures_windows.cpp`,
+  `src/source_sdk/` (what it finds in the game, with its class),
   `docs/re/coop_campaign.md` (new), `tests/game/coop_campaign_*` (new).
 - **Consumes / provides:** none / `EngineBridge::player_held`, `set_player_fade` (or a
   documented reason it can't be done), and the level change event in `core/events.h` if it is new. A change to a frozen contract
@@ -413,7 +413,7 @@ task needs the tasks it names merged into `recorded-partner`.
 **RP3L. Linux port of RP3** · `needs-re` `needs-game` `os:linux` `area:engine`
 - **Goal:** RP3's signatures and fields on Linux. Left for the Linux port owners, like the other
   Linux ports.
-- **Scope:** `src/engine/signatures_linux.cpp` (RP3's entries), the Linux section of
+- **Scope:** `src/source_sdk/` (RP3's entries), the Linux section of
   `docs/re/coop_campaign.md` (after RP3 merges).
 - **Acceptance:** RP3's game tests pass on Linux.
 

@@ -188,7 +188,7 @@ namespace p2sr {
 		               slot, serial );
 	}
 
-	void P2SR_CDECL EntitySerials::SlotSerialCommand( const sdk::CCommand& command ) {
+	void EntitySerials::SlotSerialCommand( const sdk::CCommand& command ) {
 		if( EntitySerials* self = m_instance )
 			self->slot_serial_command( command );
 	}

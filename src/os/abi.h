@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
 
 // calling conventions and compiler attributes for 32-bit x86 (docs/contracts.md), the one
 // place besides build defines where the project uses macros. on Linux every call is cdecl with
@@ -15,8 +16,9 @@
 #define P2SR_THISCALL __thiscall
 // COM methods (D3D9) and Win32 callbacks.
 #define P2SR_STDCALL __stdcall
-// free functions, varargs and engine callbacks such as console commands.
-#define P2SR_CDECL __cdecl
+
+// free functions, varargs and the callbacks the game gets, such as console commands, are plain functions of ours.
+static_assert( std::is_same_v< void ( * )( ), void( __cdecl* )( ) >, "the game expects __cdecl, the default" );
 
 // a hook callback that replaces a member function. MSVC can't declare a static function
 // __thiscall, so it is __fastcall, where P2SR_EDX names the unused second argument:
@@ -29,12 +31,12 @@
 // a function without prologue or epilogue; its body is inline assembly only.
 #define P2SR_NAKED __declspec( naked )
 
-// defines `void P2SR_CDECL name( )`, a thunk for a patched call site that has no
+// defines `void name( )`, a thunk for a patched call site that has no
 // ordinary calling convention (see registers_t below). MSVC code needs only 4-byte
 // stack alignment, so the pointer to the saved registers is pushed as is.
 #define P2SR_REGISTER_THUNK( name, dispatch )                                                                          \
-	extern "C" void P2SR_CDECL dispatch( ::p2sr::os::registers_t* registers );                                         \
-	P2SR_NAKED void P2SR_CDECL name( ) {                                                                               \
+	extern "C" void dispatch( ::p2sr::os::registers_t* registers );                                                    \
+	P2SR_NAKED void name( ) {                                                                                          \
 		__asm pushad __asm push esp __asm call dispatch __asm add esp, 4 __asm popad __asm ret                         \
 	}
 
@@ -42,7 +44,6 @@
 
 #define P2SR_THISCALL
 #define P2SR_STDCALL
-#define P2SR_CDECL
 
 // GCC passes this as the first stack argument, so a hook callback is a plain
 // cdecl function and there is no edx argument.

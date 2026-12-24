@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "console_commands.h"
 #include "mod_loader.h"
 
@@ -47,8 +46,8 @@ namespace p2sr {
 			std::string m_value;
 		};
 
-		static void P2SR_CDECL Dispatch( const sdk::CCommand& command );
-		static void P2SR_CDECL CvarDispatch( const sdk::CCommand& command );
+		static void Dispatch( const sdk::CCommand& command );
+		static void CvarDispatch( const sdk::CCommand& command );
 
 		command_t* find_command( const char* name ) noexcept;
 		cvar_t*    find_cvar( const char* name ) noexcept;

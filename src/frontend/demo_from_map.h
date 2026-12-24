@@ -39,8 +39,8 @@ namespace p2sr {
 		bool hook( sdk::ICvar* cvar );
 
 	private:
-		static DemoFromMap*    m_instance;
-		static void P2SR_CDECL playdemo( const sdk::CCommand& command );
+		static DemoFromMap* m_instance;
+		static void         playdemo( const sdk::CCommand& command );
 
 		// whether the map is being left for this call's demo.
 		bool leave_for( const sdk::CCommand& command );

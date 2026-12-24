@@ -317,8 +317,8 @@ namespace p2sr {
 		m_duck_volumes.lower( active, m_heard, volumes_t::summed );
 	}
 
-	void P2SR_CDECL MixerMute::PaintChannelList( const sdk::channel_indices_t* list, std::int64_t end, int kind,
-	                                             int rate, int divisor ) {
+	void MixerMute::PaintChannelList( const sdk::channel_indices_t* list, std::int64_t end, int kind, int rate,
+	                                  int divisor ) {
 		MixerMute* const  mute     = list ? m_instance : nullptr;
 		const std::size_t silenced = mute ? mute->lower_painted( *list, end ) : 0;
 
@@ -331,7 +331,7 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_CDECL MixerMute::UpdateDucking( ) {
+	void MixerMute::UpdateDucking( ) {
 		MixerMute* const mute = m_instance;
 		if( mute )
 			mute->lower_summed( );

@@ -83,7 +83,7 @@ to DrawViewModels, and that call is where the overlay is drawn.
       `IClientRenderable`);
     - it either sets the render context's depth range to 0 to 0.1 (`+0x2c`) or clears the depth
       (`+0x30`), as on Windows.
-  - The hook (`P2SR_THISCALL_HOOK`) takes `this` first on the stack, which is how GCC passes it.
+  - The hook takes `this` first on the stack, which is how GCC passes it.
 - **Matches:** exactly one in the analysed `client.dll` (file offset `0x1f1e71`, VA
   `0x101f2a71`), counted with a byte scan of the copy and the hit opened in REA.
 - **How found:** the string `VGui_DrawHud` (search_strings) leads to its one user, RenderView;

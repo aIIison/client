@@ -124,7 +124,7 @@ namespace p2sr {
 	}
 
 	// every mod command: its name is the first argument.
-	void P2SR_CDECL EngineModConsole::Dispatch( const sdk::CCommand& command ) {
+	void EngineModConsole::Dispatch( const sdk::CCommand& command ) {
 		EngineModConsole* console = m_instance;
 		const command_t*  found   = console ? console->find_command( command.Arg( 0 ) ) : nullptr;
 		if( !found )
@@ -140,7 +140,7 @@ namespace p2sr {
 	}
 
 	// a mod cvar: no argument prints it, one sets it.
-	void P2SR_CDECL EngineModConsole::CvarDispatch( const sdk::CCommand& command ) {
+	void EngineModConsole::CvarDispatch( const sdk::CCommand& command ) {
 		EngineModConsole* console = m_instance;
 		cvar_t*           cvar    = console ? console->find_cvar( command.Arg( 0 ) ) : nullptr;
 		if( !cvar )

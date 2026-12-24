@@ -140,12 +140,12 @@ namespace p2sr {
 		                command.Arg( 1 ) );
 	}
 
-	void P2SR_CDECL HideCmPopup::leaderboard_open( const sdk::CCommand& command ) {
+	void HideCmPopup::leaderboard_open( const sdk::CCommand& command ) {
 		if( const HideCmPopup* hide = m_instance )
 			hide->run( command, hide->m_open );
 	}
 
-	void P2SR_CDECL HideCmPopup::show_leaderboard( const sdk::CCommand& command ) {
+	void HideCmPopup::show_leaderboard( const sdk::CCommand& command ) {
 		if( const HideCmPopup* hide = m_instance )
 			hide->run( command, hide->m_show );
 	}

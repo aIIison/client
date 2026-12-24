@@ -54,7 +54,7 @@ namespace p2sr {
 		hook( cvar );
 	}
 
-	void P2SR_CDECL NoclipGuard::noclip( const sdk::CCommand& command ) {
+	void NoclipGuard::noclip( const sdk::CCommand& command ) {
 		const NoclipGuard* self = m_instance;
 		if( !self )
 			return;

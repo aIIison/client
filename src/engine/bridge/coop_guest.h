@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "bridge_types.h"
 #include "client/entities.h"
 #include "client/entity_list.h"
@@ -108,7 +107,7 @@ namespace p2sr {
 			vector_t     m_origin{ };
 		};
 
-		static void P2SR_CDECL ButtonCommand( const sdk::CCommand& command );
+		static void ButtonCommand( const sdk::CCommand& command );
 
 		void report_missing_fields( problem_fn_t problem, void* context ) const;
 		void find_events( problem_fn_t problem, void* context );

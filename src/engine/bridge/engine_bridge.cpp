@@ -337,7 +337,7 @@ namespace p2sr {
 		return add_command( name, help, callback, nullptr, cvar_flag_hidden );
 	}
 
-	int P2SR_CDECL EngineBridge::CompleteWords( const char* line, CompletionLines::lines_t lines ) {
+	int EngineBridge::CompleteWords( const char* line, CompletionLines::lines_t lines ) {
 		const EngineBridge* bridge = active( );
 
 		return bridge ? bridge->m_commands.complete_words( line, lines ) : 0;
@@ -367,7 +367,7 @@ namespace p2sr {
 
 	// every ConVar set anywhere reaches this, changed or not; the listener
 	// compares a pointer or two.
-	void P2SR_CDECL EngineBridge::VariableChanged( void* variable, const char*, float ) {
+	void EngineBridge::VariableChanged( void* variable, const char*, float ) {
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->m_variable_listener || !variable )
 			return;
@@ -894,14 +894,14 @@ namespace p2sr {
 		m_LevelShutdown.original( client );
 	}
 
-	void P2SR_CDECL EngineBridge::StatusCommand( const sdk::CCommand& ) {
+	void EngineBridge::StatusCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
 		if( bridge && bridge->m_status )
 			bridge->m_status( bridge->m_status_context, &console_print_line, nullptr );
 	}
 
 	// p2sr_trace 0|1, a strict 0 or 1 as p2boost's p2boost_trace takes.
-	void P2SR_CDECL EngineBridge::TraceCommand( const sdk::CCommand& command ) {
+	void EngineBridge::TraceCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge || !bridge->m_trace )
 			return;
@@ -939,7 +939,7 @@ namespace p2sr {
 		return m_engine_client && m_engine_client->Con_IsVisible( );
 	}
 
-	void P2SR_CDECL EngineBridge::ChallengeModeCommand( const sdk::CCommand& command ) {
+	void EngineBridge::ChallengeModeCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
 			return;

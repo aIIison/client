@@ -45,7 +45,7 @@ namespace p2sr {
 			return;
 
 		// older Source branches also expose ICvar through a vstdlib factory getter.
-		using get_factory_fn_t = sdk::create_interface_fn_t( P2SR_CDECL* )( );
+		using get_factory_fn_t = sdk::create_interface_fn_t ( * )( );
 		const auto get_factory = modules.m_vstdlib.export_function< get_factory_fn_t >( "VStdLib_GetICVarFactory" );
 		if( get_factory )
 			m_cvar = sdk::InterfaceFactory{ get_factory( ) }.get< sdk::ICvar >( );

@@ -148,7 +148,7 @@ namespace p2sr {
 
 	// prints one field of a server entity through server_entity_field: the
 	// entity at an index, or every one whose name or class matches.
-	void P2SR_CDECL DebugCommands::EntityFieldCommand( const sdk::CCommand& command ) {
+	void DebugCommands::EntityFieldCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_entity_field" ) )
 			return;
@@ -200,7 +200,7 @@ namespace p2sr {
 	}
 
 	// the gel paint_at reads at a place, or under each player.
-	void P2SR_CDECL DebugCommands::PaintCommand( const sdk::CCommand& command ) {
+	void DebugCommands::PaintCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_paint" ) )
 			return;
@@ -242,7 +242,7 @@ namespace p2sr {
 
 	// what a standing player's box meets between two places, and whether the
 	// robots collide.
-	void P2SR_CDECL DebugCommands::SweepCommand( const sdk::CCommand& command ) {
+	void DebugCommands::SweepCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_sweep" ) )
 			return;
@@ -295,7 +295,7 @@ namespace p2sr {
 		return m_test_launch || allowed( command );
 	}
 
-	void P2SR_CDECL DebugCommands::TeleportCommand( const sdk::CCommand& command ) {
+	void DebugCommands::TeleportCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_debug.allowed( "p2sr_debug_teleport" ) )
 			return;
@@ -357,7 +357,7 @@ namespace p2sr {
 
 	// prints where both players are; with a player and a tick count, makes
 	// that player walk forward for that many ticks.
-	void P2SR_CDECL DebugCommands::DriveCommand( const sdk::CCommand& command ) {
+	void DebugCommands::DriveCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;
@@ -397,7 +397,7 @@ namespace p2sr {
 
 	// a point 200 units along the view from the eye should land in the screen's
 	// centre, and the centre's ray should start near the eye.
-	void P2SR_CDECL DebugCommands::ProjectCommand( const sdk::CCommand& ) {
+	void DebugCommands::ProjectCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( bridge && !bridge->m_debug.readable( "p2sr_debug_project" ) )
 			return;
@@ -437,7 +437,7 @@ namespace p2sr {
 	// p2sr_debug_draw: a zone-style box around the player, a line along their view and
 	// a label at its end in the world overlay's look, following the player every frame;
 	// again turns it off, which works in every mode.
-	void P2SR_CDECL DebugCommands::DrawCommand( const sdk::CCommand& ) {
+	void DebugCommands::DrawCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || ( !bridge->m_debug.m_draw && !bridge->m_debug.allowed( "p2sr_debug_draw" ) ) )
 			return;
@@ -466,7 +466,7 @@ namespace p2sr {
 
 	// one line per bound code, for comparing with the engine's own
 	// key_listboundkeys (tests/game/engine_options.cfg).
-	void P2SR_CDECL DebugCommands::BindsCommand( const sdk::CCommand& ) {
+	void DebugCommands::BindsCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge || !bridge->m_engine_client ) {
 			console_print( "[p2sr] p2sr_debug_binds: the engine client isn't there\n" );
@@ -489,7 +489,7 @@ namespace p2sr {
 
 	// an alias's text as the client reads it from the game's list
 	// (tests/game/aliases.cfg).
-	void P2SR_CDECL DebugCommands::AliasCommand( const sdk::CCommand& command ) {
+	void DebugCommands::AliasCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		const char*   value  = bridge && command.ArgC( ) == 2 ? bridge->alias_value( command.Arg( 1 ) ) : nullptr;
 		if( value )
@@ -498,7 +498,7 @@ namespace p2sr {
 			console_print( "[p2sr] p2sr_debug_alias: no such alias, or the alias list wasn't found (p2sr_status)\n" );
 	}
 
-	void P2SR_CDECL DebugCommands::VideoModeCommand( const sdk::CCommand& ) {
+	void DebugCommands::VideoModeCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		std::int32_t  width{ };
 		std::int32_t  height{ };
@@ -516,7 +516,7 @@ namespace p2sr {
 		console_print( "[p2sr] video mode %d x %d, %s\n", width, height, display );
 	}
 
-	void P2SR_CDECL DebugCommands::EventsCommand( const sdk::CCommand& command ) {
+	void DebugCommands::EventsCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;
@@ -539,7 +539,7 @@ namespace p2sr {
 	// p2sr_debug_pause_trace: what runs while the game is paused, one
 	// line per frame, so a stock and a client console pause can be compared
 	// tick for tick.
-	void P2SR_CDECL DebugCommands::PauseTraceCommand( const sdk::CCommand& command ) {
+	void DebugCommands::PauseTraceCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;
@@ -717,7 +717,7 @@ namespace p2sr {
 		return true;
 	}
 
-	void P2SR_CDECL DebugCommands::CoopCommand( const sdk::CCommand& ) {
+	void DebugCommands::CoopCommand( const sdk::CCommand& ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( bridge && !bridge->m_debug.readable( "p2sr_debug_coop" ) )
 			return;
@@ -780,7 +780,7 @@ namespace p2sr {
 		               m_bridge.m_engine_server && m_bridge.m_engine_server->GetPlayerNetInfo( 2 ) ? "yes" : "no" );
 	}
 
-	void P2SR_CDECL DebugCommands::ClientPlayerCommand( const sdk::CCommand& command ) {
+	void DebugCommands::ClientPlayerCommand( const sdk::CCommand& command ) {
 		EngineBridge* bridge = EngineBridge::m_instance;
 		if( !bridge )
 			return;

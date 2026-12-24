@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "assets/mixer_mute.h"
 #include "console_commands.h"
 #include "events.h"
@@ -248,12 +247,12 @@ namespace p2sr {
 		}
 
 		// the console commands (fixes_commands.cpp).
-		static void P2SR_CDECL PerformanceCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL LoadsCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL CoopSpawnTestCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL AngleDecayTestCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL PacingTestCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL LatencyTimingsCommand( const sdk::CCommand& command );
+		static void PerformanceCommand( const sdk::CCommand& command );
+		static void LoadsCommand( const sdk::CCommand& command );
+		static void CoopSpawnTestCommand( const sdk::CCommand& command );
+		static void AngleDecayTestCommand( const sdk::CCommand& command );
+		static void PacingTestCommand( const sdk::CCommand& command );
+		static void LatencyTimingsCommand( const sdk::CCommand& command );
 
 		// whether any performance row does something now.
 		bool any_performance( ) const;

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "client/entity_list.h"
 #include "client/input.h"
 #include "hook.h"
@@ -48,7 +47,7 @@ namespace p2sr {
 
 	// the minor fix's arc cosine: in float, as the C library computes it, instead of the game's x87
 	// _CIacos.
-	float P2SR_CDECL precise_acos( float cosine ) noexcept;
+	float precise_acos( float cosine ) noexcept;
 
 	// no_minor_angle_decay and no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse rebuilds the view every frame
 	// and loses a little, so a view held still drifts. minor computes the pitch's arc cosine in float; small keeps the

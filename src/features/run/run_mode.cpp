@@ -693,7 +693,7 @@ namespace p2sr::run_mode {
 		}
 	}
 
-	void P2SR_CDECL RunMode::ModeCommand( const sdk::CCommand& command ) {
+	void RunMode::ModeCommand( const sdk::CCommand& command ) {
 		if( RunMode* run_mode = m_instance )
 			run_mode->mode_command( command.ArgC( ), command.Arg( 1 ), &console_print_line, nullptr );
 	}

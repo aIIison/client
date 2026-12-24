@@ -12,7 +12,7 @@ namespace p2sr {
 
 	AngleDecay* AngleDecay::m_instance{ };
 
-	float P2SR_CDECL precise_acos( float cosine ) noexcept {
+	float precise_acos( float cosine ) noexcept {
 		return std::acos( cosine );
 	}
 

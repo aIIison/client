@@ -55,7 +55,7 @@ namespace p2sr {
 		hook( cvar );
 	}
 
-	void P2SR_CDECL DemoFromMap::playdemo( const sdk::CCommand& command ) {
+	void DemoFromMap::playdemo( const sdk::CCommand& command ) {
 		DemoFromMap* self = m_instance;
 		if( self && !self->leave_for( command ) )
 			self->m_playdemo.call_original( command );

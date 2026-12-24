@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "console_log.h"
 #include "vstdlib/cvar.h"
 
@@ -37,22 +36,24 @@ namespace p2sr {
 		}
 
 	private:
-		// what the engine gets: a VMT pointer first, like any C++ interface, and the capture after it.
-		struct display_t {
-			void* const*    m_vmt;
-			ConsoleCapture* m_owner;
+		// what the engine gets. it copies each line into the log.
+		class Display final : public sdk::IConsoleDisplayFunc {
+		public:
+			explicit Display( const ConsoleCapture& owner ) noexcept : m_owner{ owner } {
+			}
+
+			void ColorPrint( const std::uint8_t* color, const char* text ) override;
+			void Print( const char* text ) override;
+			void DPrint( const char* text ) override;
+
+			// the capture keeps no text for the engine.
+			void GetConsoleText( char* text, std::size_t size ) const override;
+
+		private:
+			const ConsoleCapture& m_owner;
 		};
 
-		// IConsoleDisplayFunc's methods, in its VMT order. color is a Source Color: red, green, blue and alpha bytes.
-		static void P2SR_THISCALL_HOOK ColorPrint( display_t* self P2SR_EDX, const std::uint8_t* color,
-		                                           const char* text );
-		static void P2SR_THISCALL_HOOK Print( display_t* self P2SR_EDX, const char* text );
-		static void P2SR_THISCALL_HOOK DPrint( display_t* self P2SR_EDX, const char* text );
-
-		// the console's text for a dump; the capture keeps none for the engine.
-		static void P2SR_THISCALL_HOOK GetConsoleText( display_t* self P2SR_EDX, char* text, std::size_t size );
-
-		display_t                     m_display{ };
+		Display                       m_display{ *this };
 		sdk::ICvar*                   m_cvar{ };
 		std::unique_ptr< ConsoleLog > m_log;
 	};

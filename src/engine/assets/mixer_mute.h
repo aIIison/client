@@ -152,12 +152,12 @@ namespace p2sr {
 		// the paint of one channel list. a listed channel has its volumes lowered for the call and put back after it,
 		// so its sound plays on in silence and is where it would be when the mute goes off. everything else that reads
 		// the channel sees the volumes the engine computed.
-		static void P2SR_CDECL PaintChannelList( const sdk::channel_indices_t* list, std::int64_t end, int kind,
-		                                         int rate, int divisor );
+		static void PaintChannelList( const sdk::channel_indices_t* list, std::int64_t end, int kind, int rate,
+		                              int divisor );
 
 		// the update of the duck and layer triggers. the same channels' summed volume is lowered for the call, so what
 		// isn't heard ducks nothing and triggers no mix layer; other channels' triggers work as before.
-		static void P2SR_CDECL UpdateDucking( );
+		static void UpdateDucking( );
 
 		static inline Hook< paint_t >         m_PaintChannelList;
 		static inline Hook< Free< void( ) > > m_UpdateDucking;

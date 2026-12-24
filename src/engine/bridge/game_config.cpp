@@ -196,7 +196,7 @@ namespace p2sr {
 		return true;
 	}
 
-	void P2SR_CDECL GameConfig::Host_WriteConfiguration( int player, const char* file ) {
+	void GameConfig::Host_WriteConfiguration( int player, const char* file ) {
 		const GameConfig* config = m_instance;
 
 		if( !config || config->m_writing ) {

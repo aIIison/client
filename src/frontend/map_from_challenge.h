@@ -60,7 +60,7 @@ namespace p2sr {
 
 	private:
 		static MapFromChallenge* m_instance;
-		static void P2SR_CDECL   map( const sdk::CCommand& command );
+		static void              map( const sdk::CCommand& command );
 
 		// whether this call was turned into the forwarded one.
 		bool forward( const sdk::CCommand& command );

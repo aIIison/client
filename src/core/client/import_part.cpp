@@ -414,7 +414,7 @@ namespace p2sr {
 
 		// p2sr_import_sar [plan|apply|undo|keep] [folder]: the import without its screen
 		// (tests/game/sar_import.ps1). a folder other than the game's cfg folder reads a test fixture.
-		void P2SR_CDECL import_sar_command( const sdk::CCommand& command ) {
+		void import_sar_command( const sdk::CCommand& command ) {
 			ImportPart&       imports = g_client.imports( );
 			const std::string action  = command.Arg( 1 );
 

@@ -520,7 +520,7 @@ namespace p2sr::tests {
 			return set;
 		}
 
-		// one frame at that tick, the player as EngineBridge::client_players hands it over.
+		// one frame at that tick, the player as CoopGuest::players hands it over.
 		void guest_frame( Events& events, ClientButtons& buttons, game_state_t& state, std::int32_t tick ) {
 			state.m_tick                  = tick;
 			state.m_player.m_known        = true;

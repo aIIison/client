@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "bridge_types.h"
 #include "events.h"
 #include "game_state.h"
@@ -51,20 +50,20 @@ namespace p2sr {
 		void draw_frame( ) noexcept;
 
 		// what the console calls.
-		static void P2SR_CDECL TeleportCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DriveCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL ProjectCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL DrawCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL EventsCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL PauseTraceCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL BindsCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL VideoModeCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL AliasCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL EntityFieldCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL PaintCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL SweepCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL CoopCommand( const sdk::CCommand& command );
-		static void P2SR_CDECL ClientPlayerCommand( const sdk::CCommand& command );
+		static void TeleportCommand( const sdk::CCommand& command );
+		static void DriveCommand( const sdk::CCommand& command );
+		static void ProjectCommand( const sdk::CCommand& command );
+		static void DrawCommand( const sdk::CCommand& command );
+		static void EventsCommand( const sdk::CCommand& command );
+		static void PauseTraceCommand( const sdk::CCommand& command );
+		static void BindsCommand( const sdk::CCommand& command );
+		static void VideoModeCommand( const sdk::CCommand& command );
+		static void AliasCommand( const sdk::CCommand& command );
+		static void EntityFieldCommand( const sdk::CCommand& command );
+		static void PaintCommand( const sdk::CCommand& command );
+		static void SweepCommand( const sdk::CCommand& command );
+		static void CoopCommand( const sdk::CCommand& command );
+		static void ClientPlayerCommand( const sdk::CCommand& command );
 
 	private:
 		// p2sr_debug_drive's walk.

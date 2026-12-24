@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "address.h"
 #include "linux_build.h"
 #include "module.h"
@@ -72,7 +71,7 @@ namespace p2sr {
 	public:
 		template < typename... values_t >
 		return_t operator( )( args_t... arguments, values_t... values ) const {
-			using function_t = return_t( P2SR_CDECL* )( void*, args_t..., ... );
+			using function_t = return_t ( * )( void*, args_t..., ... );
 
 			return vfunc< function_t >( object( ), slot )( object( ), arguments..., values... );
 		}

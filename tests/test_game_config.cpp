@@ -32,7 +32,7 @@ namespace p2sr::tests {
 			static inline ConCommand* writer{ };
 			static inline std::string folder;
 
-			static void P2SR_CDECL write( const sdk::CCommand& ) {
+			static void write( const sdk::CCommand& ) {
 				++writes;
 				written.clear( );
 

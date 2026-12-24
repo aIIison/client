@@ -21,7 +21,7 @@ namespace p2sr {
 		// -- the screens' starts --
 
 		// p2sr_cm_play <map>: the browser's Play for one chamber (tests/game/cm_browser.cfg).
-		void P2SR_CDECL cm_play_command( const sdk::CCommand& command ) {
+		void cm_play_command( const sdk::CCommand& command ) {
 			const char* map     = command.Arg( 1 );
 			const bool  started = g_client.menus( ).m_cm.play_map( map );
 
@@ -30,7 +30,7 @@ namespace p2sr {
 		}
 
 		// p2sr_fullgame_new: the Fullgame screen's Play (tests/game/fullgame_menu.cfg).
-		void P2SR_CDECL fullgame_new_command( const sdk::CCommand& ) {
+		void fullgame_new_command( const sdk::CCommand& ) {
 			const bool started = g_client.menus( ).m_fullgame_menu.play( );
 
 			console_print( started ? "[p2sr] fullgame screen: playing\n"
@@ -38,7 +38,7 @@ namespace p2sr {
 		}
 
 		// p2sr_practice_start <map> [cm|nocm]: the Practice screen's Start.
-		void P2SR_CDECL practice_start_command( const sdk::CCommand& command ) {
+		void practice_start_command( const sdk::CCommand& command ) {
 			practice::PracticeScreen& screen = g_client.menus( ).m_practice;
 			const char*               map    = command.Arg( 1 );
 			const std::string_view    choice = command.Arg( 2 );
@@ -55,7 +55,7 @@ namespace p2sr {
 		}
 
 		// p2sr_practice_partner <map>: its Start with a recorded partner.
-		void P2SR_CDECL practice_partner_command( const sdk::CCommand& command ) {
+		void practice_partner_command( const sdk::CCommand& command ) {
 			const char* map     = command.Arg( 1 );
 			const bool  started = g_client.menus( ).m_practice.start_map( map, true );
 
@@ -67,12 +67,12 @@ namespace p2sr {
 		// -- what the menus show --
 
 		// p2sr_preflight: the pre-run check's lines (tests/game/preflight.cfg).
-		void P2SR_CDECL preflight_command( const sdk::CCommand& ) {
+		void preflight_command( const sdk::CCommand& ) {
 			g_client.menus( ).m_preflight.print( &console_print_line, nullptr );
 		}
 
 		// p2sr_menu: the main menu's Continue card and Recent PBs (tests/game/menu_board_pb.cfg).
-		void P2SR_CDECL menu_command( const sdk::CCommand& ) {
+		void menu_command( const sdk::CCommand& ) {
 			const menu::MenuScreen&  menu = g_client.menus( ).m_menu;
 			const menu::menu_view_t& view = menu.view( );
 
@@ -138,7 +138,7 @@ namespace p2sr {
 
 		// p2sr_test_board_pictures [map]: counts the board's rows and their Steam pictures, on that
 		// chamber's Board tab when a map is given (tests/game/board_avatars.cfg).
-		void P2SR_CDECL test_board_pictures_command( const sdk::CCommand& command ) {
+		void test_board_pictures_command( const sdk::CCommand& command ) {
 			const bool has_map = command.ArgC( ) > 1;
 
 			if( has_map && !open_board( command.Arg( 1 ) ) ) {
@@ -203,7 +203,7 @@ namespace p2sr {
 
 		// p2sr_pause [entry]: chooses an entry of the open pause menu, then prints its state. mode flips
 		// its Run/Practice switch as Tab does (tests/game/pause.cfg, pause_select_chamber.cfg).
-		void P2SR_CDECL pause_command( const sdk::CCommand& command ) {
+		void pause_command( const sdk::CCommand& command ) {
 			MenusPart&             menus  = g_client.menus( );
 			pause::PauseScreen&    screen = menus.m_pause;
 			const std::string_view name   = command.Arg( 1 );
@@ -384,7 +384,7 @@ namespace p2sr {
 
 		// p2sr_console [action]: acts on the client's console through its own input, then prints its
 		// state (tests/game/console.cfg).
-		void P2SR_CDECL console_command( const sdk::CCommand& command ) {
+		void console_command( const sdk::CCommand& command ) {
 			console::Console& console = g_client.menus( ).m_console;
 
 			act_on_console( console, command );

@@ -913,7 +913,7 @@ namespace p2sr::tests {
 		// what the console was given, instead of tier0's Msg.
 		std::string g_console;
 
-		void P2SR_CDECL keep_console( const char* format, ... ) {
+		void keep_console( const char* format, ... ) {
 			char    text[ 1024 ];
 			va_list arguments;
 			va_start( arguments, format );

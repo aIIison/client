@@ -14,14 +14,14 @@ namespace p2sr {
 
 	namespace {
 		// p2sr_restart: what the Restart bind runs; with full, the Reload level bind.
-		void P2SR_CDECL restart_command( const sdk::CCommand& command ) {
+		void restart_command( const sdk::CCommand& command ) {
 			const bool reload = argument_is( command, 1, "full" );
 
 			g_client.run( ).request_restart( reload ? RunPart::restart_t::reload : RunPart::restart_t::quick );
 		}
 
 		// p2sr_takeover: what the Take over bind runs. game tests also print the points, and pick one by its number.
-		void P2SR_CDECL takeover_command( const sdk::CCommand& command ) {
+		void takeover_command( const sdk::CCommand& command ) {
 			takeover::Takeover& takeover = g_client.run( ).m_takeover;
 
 			if( command.ArgC( ) < 2 ) {
@@ -89,7 +89,7 @@ namespace p2sr {
 			               delta[ 0 ] ? delta : "none" );
 		}
 
-		void P2SR_CDECL compare_command( const sdk::CCommand& command ) {
+		void compare_command( const sdk::CCommand& command ) {
 			timer::Timer& timer = g_client.run( ).m_timer;
 			const char*   map   = timer.map( );
 
@@ -116,7 +116,7 @@ namespace p2sr {
 
 		// p2sr_test_you <board row> [map]: until the next level start, the runner of that
 		// row is "you", so a test has a board run of its own (tests/game/pb_board.cfg).
-		void P2SR_CDECL test_you_command( const sdk::CCommand& command ) {
+		void test_you_command( const sdk::CCommand& command ) {
 			// the map given, else the one loaded.
 			const char* given = command.Arg( 2 );
 			const char* map   = given[ 0 ] ? given : g_client.run( ).m_timer.map( );
@@ -132,7 +132,7 @@ namespace p2sr {
 
 		// p2sr_test_no_memory: no new savestate from now on, as on a computer without the memory for it
 		// (tests/game/instant_restart.ps1).
-		void P2SR_CDECL test_no_memory_command( const sdk::CCommand& ) {
+		void test_no_memory_command( const sdk::CCommand& ) {
 			savestates::test_without_memory( );
 		}
 	}

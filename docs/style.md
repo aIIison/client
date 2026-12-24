@@ -230,13 +230,12 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   A place that treats "found" differently from "added" keeps its own code.
 
 ### Hooks and memory
-- Use the RAII primitives in `util/memory/hook.h` (`VmtHook`, `CallSitePatch`, `BytePatch`):
-  non-copyable, self-removing, and verified on write. "A later owner wins": never overwrite bytes
-  that changed after we installed.
-- Hook callbacks are `static` member functions with an explicit calling convention. They reach
-  their object through `static T* m_instance`, which is set before install and cleared on remove
-  only when `m_instance == this`.
-- Chain to the original with `previous< fn_t >( )`.
+- A function of the game is replaced with a `Hook` (`util/memory/typed_hook.h`, below), bytes in the middle of one with a
+  `BytePatch` or a `CallSitePatch` (`util/memory/hook.h`). Both are non-copyable and verified on write. "A later owner
+  wins": never overwrite bytes that changed after we installed.
+- Hook callbacks are `static` member functions, written as plain functions. They reach their object through
+  `static T* m_instance`, which is set before install and cleared on remove only when `m_instance == this`.
+- Chain to the original with `original( )`.
 - **Signatures** are IDA-style strings, declared with the game's function (below). A scan must match
   **exactly once**. Nothing hard-codes an address.
 - `Address` propagates null, so chains don't need a check at every step.
@@ -377,9 +376,10 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   `boot/boot_log_<os>.cpp`.
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
-- **Calling conventions** come from `os/abi.h` (`P2SR_THISCALL`, `P2SR_STDCALL`, `P2SR_CDECL`),
-  the one place macros are allowed besides build defines. Never write `__thiscall` directly.
-  On Linux, member functions use the cdecl-with-`this` ABI, so `P2SR_THISCALL` expands to nothing there.
+- **Calling conventions** need no thought outside `util/memory/`: `Function`, `Virtual` and `Hook` have the right one, and
+  what the game calls as a free function, such as a console command, is a plain function. Direct3D's methods take
+  `P2SR_STDCALL` from `os/abi.h`, the one place macros are allowed besides build defines. Never write `__thiscall`
+  directly.
 - **Virtual calls on game objects** go through the `Virtual`s of the class in `src/source_sdk/`: no per-file `fn_t`
   alias, and no `vfunc` or raw slot at a call site.
 - **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,

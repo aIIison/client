@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "typed_hook.h"
 
 #include <array>
@@ -123,7 +122,7 @@ namespace p2sr {
 		static inline Hook< void( sdk::CDemoRecorder*, int callback, const void* data, unsigned long size ) >
 		    m_RecordCustomData;
 
-		static void P2SR_CDECL VariableChanged( void* variable, const char* old_text, float old_value );
+		static void VariableChanged( void* variable, const char* old_text, float old_value );
 
 		static DemoRecorderData* m_instance;
 

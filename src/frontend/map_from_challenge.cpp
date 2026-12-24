@@ -109,7 +109,7 @@ namespace p2sr {
 		hook( cvar );
 	}
 
-	void P2SR_CDECL MapFromChallenge::map( const sdk::CCommand& command ) {
+	void MapFromChallenge::map( const sdk::CCommand& command ) {
 		MapFromChallenge* self = m_instance;
 		if( self && !self->forward( command ) )
 			self->m_map.call_original( command );
