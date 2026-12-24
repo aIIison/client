@@ -69,7 +69,7 @@ a string, as on Windows.
 - **Status:** `verified in game` on Windows: `tests/game/coop_hud.cfg` in `mp_coop_doors`
   (splitscreen) logs `hide_coop_score: the coop score panel asked to draw and was kept hidden`
   while the map loads. Linux: see "Linux test" below.
-- **Risks:** a game update that changes the function's bytes or adds a second reference to it:
+- **Risks:** a game update that changes the signature's bytes or adds a second reference to the function:
   then the signature or `unique_slot` fails, the row stays unavailable and `p2sr_status` says the
   panel shows in coop.
 

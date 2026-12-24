@@ -184,7 +184,7 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 ### GetBaseLocalClient, and the acknowledged commands
 
 - **Declared in:** `src/source_sdk/engine/client_state.h`: `sdk::GetBaseLocalClient`, `sdk::CClientState`.
-- **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its second
+- **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its third
   `GetBaseLocalClient` call (`0x100928e7`).
 - **Signature (Windows):** `E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ?`.
   The call at `+0` reaches `GetBaseLocalClient` (`0x1009eaf0`:
@@ -203,7 +203,7 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **How found:** the function computes `commands_acknowledged = command_ack - last_command_ack`
   and `server_ticks_elapsed = m_nServerTick - last_server_tick`. It passes them, with
   `cl + 0x7c`, to slot 4 of the prediction (`[0x105001dc]`, through `[ebx + 0x10]`). The fix
-  reads the offsets from the operands, so it never assumes them.
+  compares the operands with `sdk::CClientState`'s offsets and stays off when one differs.
 - **Evidence (engine bundle):** containing procedure `ev_dab6cb22…`, assembly `ev_ab41190d…`.
 - **Signature (Linux):** `E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B`,
   matched at `0x3b4e0a` in `CL_PreprocessEntities` (`0x3b4de0`). The call at `+0` reaches

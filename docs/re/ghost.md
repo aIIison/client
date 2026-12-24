@@ -46,7 +46,7 @@ SetRenderMode (Windows `0x100703b0`, Linux `0x99cf10`) calls. The normal render 
 - **Function:** the player's ragdoll copy: it takes the player's place and starts the animation
   `ragdoll`. Windows `0x102793c0`, Linux `0xba6a10`. Both are found through that string; on Linux
   it is the end of `prop_ragdoll`.
-- Its direct calls, in order, as offsets into the signature. The functions are declared by them, in
+- Five of its direct calls, in order, as offsets into the signature. The functions are declared by them, in
   `src/source_sdk/client/entities.h`:
 
 | Call | Windows | Linux |

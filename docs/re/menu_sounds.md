@@ -1,7 +1,7 @@
 # The menus' sounds (#584)
 
 What the client's menu sounds rely on: the engine's client sound interface and the stock UI
-sound files it plays. No signature and no hook: one interface fetched by name and one vtable slot.
+sound files it plays. No hook: one interface fetched by name, one vtable slot and one signature.
 
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
@@ -169,5 +169,5 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
   volume 80%", no longer "held while the game is paused".
 - **Risks:** the mark is on the engine's entry for the file, so a stock sound the client uses
   that the game also plays in the world (`ui/beepclear.wav`, the instructor's) plays through a
-  pause from then on, as a stock-menu sound would. A game update that changes slot 12's code
-  fails the match, and the sounds go back to waiting for the resume.
+  pause from then on, as a stock-menu sound would. A game update that changes the code right before
+  the call in slot 12 fails the match, and the sounds go back to waiting for the resume.

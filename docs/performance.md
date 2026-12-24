@@ -435,7 +435,7 @@ rebuilds BSP and client-leaf receiver projection for each projected light
 
 **Change.** The update (client VMT slot 24) is skipped when the complete
 276-byte light record and the flashlight-model input are identical to the
-last full rebuild. The engine's dirty-list cleanup (client `0x100f5640`)
+last full rebuild. The engine's dirty-list cleanup (client `0x100f5690`)
 still runs. Lights projected through the client leaf system stay cached
 until the light changes or is destroyed, or a map, model-transfer,
 shutdown, or A/B boundary invalidates all entries (p2boost also used focus

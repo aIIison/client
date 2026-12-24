@@ -60,9 +60,9 @@ to DrawViewModels, and that call is where the overlay is drawn.
   run the overlay's projection and queue its draw first, then calls the original (#408).
 - **Signature (Windows):**
   `B6 D1 52 53 8B CE E8 ? ? ? ?`
-  with the `E8` of the call to DrawViewModels at 6. Before it: the
-  virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
-  the flags; after it, the call to post-processing.
+  with the `E8` of the call to DrawViewModels at 6. It starts in the `movzx` of the bool built from
+  the flags and ends with that call. The virtual call through `+0x90` and the call to the
+  screen-space effects come before it, the call to post-processing after it.
 - **Signature (Linux):** `client.so` (#446):
   `01 50 53 FF 75 08 E8 ? ? ? ?`
   with the call at 6. One match, at `0xda6986`; the call is at `0xda698c` and its
@@ -101,7 +101,7 @@ to DrawViewModels, and that call is where the overlay is drawn.
   WSL, a virtual X display, `-ip 127.0.0.1`, the first part of `tests/game/world_overlay.cfg`).
   `p2sr_status` showed `world overlay  against the scene's depth (110 frames drawn so, 0 whole)`,
   and `overlay_hidden` shows the zones behind the wall dimmed and dashed.
-- **Risks:** a game update that moves the call or changes the bytes around it: the scan finds
+- **Risks:** a game update that changes the six bytes before the call: the scan finds
   nothing, or the call's target is outside the client, and the overlay is drawn whole, with
   the reason in `p2sr_status`. The patch checks the call's five bytes before writing.
 

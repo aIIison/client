@@ -133,7 +133,7 @@ by the address, then each was checked in REA.
   8B 55 08          mov  edx, [ebp+8]
   ```
   The operand is `0x100da5d8` (relocated at load). `find_dxvk_device` reads that pointer, then
-  reads the device from it: two dereferences, as its comment says.
+  reads the device from it: two dereferences.
 - **Signature (Linux):** see [`d3d_device` on Linux](#d3d_device-on-linux).
 - **Matches:** exactly 1 in the analysed `shaderapivk.dll` (whole file, every section). Counted
   with a byte scan of the copy, then the hit was checked in REA. The same scan finds p2boost's
@@ -150,8 +150,8 @@ by the address, then each was checked in REA.
 - **Risks:** the global is 0 until the shader device initialises and after it shuts down, so
   `find_dxvk_device` returns `nullptr` before the engine has created the window, which is
   exactly when our core starts. Callers must treat `nullptr` as "not yet", not as failure, and
-  read it again later. A game update that recompiles shaderapivk breaks the pattern; the feature
-  then stays off.
+  read it again later. A game update that changes the store or the two instructions after it breaks
+  the pattern; the feature then stays off.
 
 ### Getting the device reliably when the core loads before the engine
 

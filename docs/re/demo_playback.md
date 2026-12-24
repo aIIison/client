@@ -206,7 +206,7 @@ goes back to its earlier value. The demo's own console commands are held while t
     to player slot 3. Its neighbours: slot 81 GetDemoRecordingTick, 83
     GetDemoPlaybackStartTick, 84 GetDemoPlaybackTimeScale, 85 GetDemoPlaybackTotalTicks, 86
     IsPaused.
-  - the `dem_consolecmd` case of `CDemoPlayer::ReadPacket` (`0x10080dec`–`0x10080e0d`): it
+  - the `dem_consolecmd` case of `CDemoPlayer::ReadPacket` (`0x10080def`–`0x10080e0d`): it
     pushes `0x4fe` and `"cl_demo.cpp"` (`0x10356078`), then `lea ecx, [edi+4]` and calls
     `CDemoFile::ReadConsoleCommand` (`0x100ca050`) at `0x10080e08`. That function reads the
     command into a static 1 KiB buffer (`0x10511c38`) and returns it. The case then prints
@@ -262,9 +262,9 @@ goes back to its earlier value. The demo's own console commands are held while t
   object, constructor, vtable), `ev_dfe68fcd262f` (the player's vtable), `ev_90266de63e2b`
   (IsSkipping), `ev_09ef0697b25f` (slots 2 and 3), `ev_040e7b562b80`, `ev_9e6f8159863f`,
   `ev_219135f7fdb4` (IVEngineClient slots), `ev_a110d51e582d`, `ev_239fc4da43ff`,
-  `ev_73bbbdca6844`, `ev_335c51140aeb` (the console command case), and `ev_51f194cfe256` (the
-  other site). The shared REA server's session was reset before its bundle could be exported,
-  so the IDs are recorded here only.
+  `ev_73bbbdca6844`, `ev_335c51140aeb` (the console command case), and `ev_51f194cfe256` (another
+  read in `ReadPacket`, at `0x1008119a`). The shared REA server's session was reset before its
+  bundle could be exported, so the IDs are recorded here only.
 - **Behaviour in game (Windows):** see the hidden run of the Bridge Intro WR board demo under
   `host_framerate 0.01666667` with `p2sr_test_capture`, 300 frames each way.
   - First with the stock `playdemo`: the change between frames alternates (17, 28, 17, 28, …),

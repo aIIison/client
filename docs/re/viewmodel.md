@@ -62,7 +62,7 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
   frames it captured don't show the gun (see the test file), so the look itself is not shown.
   Linux (#552): the same hidden run under Xvfb logs the patch going in and out, and the game runs
   on to the end of the test.
-- **Risks:** a game update moves the function: the signature misses, the row stays unavailable
+- **Risks:** a game update changes the function's start: the signature misses, the row stays unavailable
   and says why. The patch is a verified `BytePatch`: if other bytes are there, nothing is written.
 
 ### `CClientShadowMgr::AddShadowToReceiver`, `IClientRenderable::GetModel` (`no_viewmodel_shadow`)
@@ -195,6 +195,6 @@ has two destructor slots where MSVC's has one, so a virtual past the destructor 
 - **Status:** `verified in game` (Windows): with both, the same load gets a new view model and
   the game runs on to the end of the test (it crashed without `SetViewModel`). Linux (#552): the
   same, the game runs on to the end of the test.
-- **Risks:** a wrong slot calls another virtual of the weapon; a game update would also move the
-  signature, which turns the fix off first. With no weapon held, nothing is called, as after a
-  spawn.
+- **Risks:** a wrong slot calls another virtual of the weapon. `CreateViewModel`'s signature says
+  nothing about the slot and can still match after a game update, so the slot has to be checked
+  again then. With no weapon held, nothing is called, as after a spawn.

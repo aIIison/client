@@ -92,7 +92,7 @@ value set before then (a saved setting at start-up, #1001). The dots stay 1 pixe
     The detour moves `push ebp; push edi; push esi; push ebx; sub esp, 1Ch` (7 bytes).
   - Both are unique in their module. Found from Paint's calls on Windows; on Linux by the same
     shape (half the screen width and height from the two calls, then the four rects) next to
-    ApplySchemeSettings. The bytes are in `test_fixes.cpp` (`fixes_stock_crosshair_dots`).
+    ApplySchemeSettings. The bytes are in `test_visual_fixes.cpp` (`fixes_stock_crosshair_dots`).
 - **Confidence:** `observed` (pseudocode on both OSes; the dots go in game in
   `tests/game/custom_crosshair.cfg`, frame `custom_crosshair_classic`).
 

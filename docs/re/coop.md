@@ -55,7 +55,7 @@ Words used here:
 
 | What | Can the guest see it? | How, and how late | Evidence |
 |---|---|---|---|
-| Entity inputs (`AcceptInput`) | **No.** Only their effects: entity fields that are networked, sounds, user messages. | n/a | inputs run only in `server.dll` (engine_events.md, `accept_input`) |
+| Entity inputs (`AcceptInput`) | **No.** Only their effects: entity fields that are networked, sounds, user messages. | n/a | inputs run only in `server.dll` (engine_events.md, `CBaseEntity::AcceptInput`) |
 | Its own position and velocity | Yes | predicted locally, no delay | client prediction (inferred, standard Source) |
 | The partner's position | **Yes**, full float, and view angles at 11 bits | snapshot delay, then interpolation if read from the drawn entity | [player data table](#the-player-data-table-dt_portal_player) |
 | The partner's velocity | Not sent; derive it from successive positions | snapshot delay | [player data table](#the-player-data-table-dt_portal_player) |

@@ -83,9 +83,9 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound, 2026-12-02) in
   split-screen `mp_coop_doors` at Render scale 50% counted 234 viewport passes, and `p2sr_status`
   listed no viewport skip line, which it does when the patch isn't installed.
-- **Risks:** a shaderapivk update moves or reshapes the branches; then the signature or the
-  exact expected bytes don't match, the patch stays out, and `p2sr_status` lists it. Only a
-  hidden split-screen slot at Render scale below 100% is affected.
+- **Risks:** a shaderapivk update reshapes the branches; then the signature doesn't match, the
+  patch stays out, and `p2sr_status` lists it. Only a hidden split-screen slot at Render scale
+  below 100% is affected.
 
 ### IDirect3DDevice9::SetViewport (slot 47)
 

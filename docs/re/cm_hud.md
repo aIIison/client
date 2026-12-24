@@ -89,7 +89,7 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
   on, and the hidden line again when it is switched off. Linux (#514, 2026-12-02): the same run
   on a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound) logs the same
   three lines in the same order.
-- **Risks:** a game update that changes the function's bytes or adds a second reference to it:
+- **Risks:** a game update that changes the signature's bytes or adds a second reference to the function:
   then the signature or `unique_slot` fails, the row is unavailable, the panel shows as stock and
   `p2sr_status` says why. Another tool that hooks the same slot after us wins ("a later owner
   wins"); ours then never runs and the panel draws as that tool decides.

@@ -78,8 +78,8 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
 - **Declared in:** `src/source_sdk/engine/server_plugin.h`, `CServerPlugin::load_plugin_call`.
 - **Module:** `engine.dll` (Windows); `engine.so` (Linux, #942).
 - **Function:** inside CServerPlugin::LoadPlugins: the vdf's `file` read
-  (`KeyValues::GetString( "file", "" )`) and the call to LoadPlugin it feeds, at `0x1013828f`
-  (RVA `0x13828f`); the call itself is at `0x101382b6`.
+  (`KeyValues::GetString( "file", "" )`) and the call to LoadPlugin it feeds, at `0x101382ad`
+  (RVA `0x1382ad`); the call itself is at `0x101382b6`.
 - **Used by:** `src/fixes/stability/plugin_block.cpp: PluginBlock::place` (#933).
 - **Signature (Windows):** `E8 ? ? ? ? 8B 4D FC 50 E8 ? ? ? ?`, from the call of `GetString`,
   with the `E8 rel32` call to LoadPlugin at 9.
@@ -94,7 +94,7 @@ is mapped, before any of its code runs (`os::watch_library_loads`, below).
   (the bytes from `0x10138261`).
 - **Confidence:** observed.
 - **Status:** verified in game on Windows and Linux (below).
-- **Risks:** a game update that moves the code changes the bytes: the scan finds nothing, the
+- **Risks:** a game update that changes the code right before the call: the scan finds nothing, the
   block stays off and says why in `p2sr_status` (`server plugins: not blocked, the engine's
   plugin loader wasn't found; …`), and the engine loads plugins as before, which the engine
   bridge's detection still marks as unverified.

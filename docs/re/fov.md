@@ -129,13 +129,13 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   shape is generic: it matches more than 20 times across the module, so the range and the name are what pick it.
 - **Matches:** the pattern is the generic lazy-ConVarRef shape: 22 in the module, exactly 1 in
   each copy's first `0x400` bytes, which is the only range it is searched in. The code takes the
-  match only when it is the only one in the range.
+  one whose name operand points to `cl_fov\0`, and only when exactly one does.
 - **How found:** bytes read before the SetValue call in each copy.
 - **Evidence:** bytes at `0x101cd500` `ev_4da76ef7f904` and at `0x101cdba0` `ev_c8620e67afb6`.
 - **Confidence:** `observed`.
 - **Status:** `verified`.
-- **Risks:** a second lazy ConVarRef moving into the first `0x400` bytes; the match is then not
-  unique and the row stays off.
+- **Risks:** a second construction named `cl_fov` in the first `0x400` bytes, or none, leaves the
+  row off.
 
 ### The write of `cl_fov`: `m_write`, `m_skip` (`src/fixes/visuals/hold_fov.cpp`)
 
