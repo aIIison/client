@@ -257,7 +257,7 @@
 				<div class="segment" data-class-selected="mode == 0" data-class-disabled="role == 2" data-event-click="mode(0)">Challenge mode</div>
 				<div class="segment" data-class-selected="mode == 1" data-class-disabled="role == 2" data-event-click="mode(1)">Practice</div>
 			</div>
-			<div class="profile-box" data-model="player"><template src="p2sr-profile-box"/></div>
+			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>
 

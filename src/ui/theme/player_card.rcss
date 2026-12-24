@@ -14,6 +14,12 @@
 .player-head {
 	gap: 14dp;
 	align-items: center;
+	tab-index: none;
+}
+
+.player-head:hover,
+.standing:hover {
+	background-color: #FFFFFF0D;
 }
 
 .player-avatar {
@@ -39,10 +45,6 @@
 .standing {
 	gap: 6dp;
 	tab-index: none;
-}
-
-.standing:hover {
-	background-color: #FFFFFF0D;
 }
 
 .standing-lead {
@@ -127,7 +129,7 @@
 
 /* ---------------------------------------------------------------------
    Profile box: who plays, in the box of the top bar's other controls.
-   <div class="profile-box" data-model="player"><template src="p2sr-profile-box"/></div>
+   <div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
    --------------------------------------------------------------------- */
 .profile-box {
 	position: relative;

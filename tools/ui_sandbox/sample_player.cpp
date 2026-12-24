@@ -73,6 +73,7 @@ namespace p2sr::sandbox {
 		sources.m_transport        = member_callback< &SamplePlayer::personal_bests >;
 
 		// the clicks.
+		sources.m_open_profile  = member_callback< &SamplePlayer::open_profile >;
 		sources.m_open_browser  = member_callback< &SamplePlayer::open_browser >;
 		sources.m_open_category = member_callback< &SamplePlayer::open_category >;
 		sources.m_open_setting  = member_callback< &SamplePlayer::open_setting >;
@@ -125,6 +126,11 @@ namespace p2sr::sandbox {
 	}
 
 	// -- the clicks --
+
+	bool SamplePlayer::open_profile( ) {
+		m_ui.toast( "Your page on the boards would open now", toast_t::success );
+		return true;
+	}
 
 	bool SamplePlayer::open_browser( ) {
 		m_ui.toast( "The challenge mode browser would open now", toast_t::success );

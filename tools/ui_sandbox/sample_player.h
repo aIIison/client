@@ -32,6 +32,7 @@ namespace p2sr::sandbox {
 		bool                           standing_pending( ) const;
 		os::http_response_t            personal_bests( const os::http_request_t& request );
 
+		bool open_profile( );
 		bool open_browser( );
 		bool open_category( const char* category );
 		bool open_setting( const char* label );

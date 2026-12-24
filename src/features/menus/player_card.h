@@ -32,6 +32,9 @@ namespace p2sr::menu {
 		std::uint64_t ( *m_steam_id )( void* context ){ };
 		AvatarCache::load_fn_t m_avatar{ };
 
+		// the player's name opens their page on the boards' website.
+		bool ( *m_open_profile )( void* context ){ };
+
 		// the challenge mode half opens the browser.
 		bool ( *m_open_browser )( void* context ){ };
 
@@ -72,6 +75,7 @@ namespace p2sr::menu {
 		// the player's picture, a new name and speedrun.com's answers; true when the card changed.
 		bool tick( float seconds );
 
+		bool open_profile( );
 		bool open_browser( );
 		bool open_run( std::int32_t index );
 		bool open_name( );

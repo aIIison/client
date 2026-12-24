@@ -95,6 +95,9 @@ namespace p2sr {
 			return m_installed;
 		}
 
+		// the player's page on the boards' website; empty for an id that isn't valid.
+		std::string profile_page( const char* profile ) const;
+
 		// for tests, before install.
 		void set_transport( transport_fn_t transport, void* context ) noexcept;
 		void set_clock( clock_fn_t clock, void* context ) noexcept;
@@ -192,7 +195,8 @@ namespace p2sr {
 		// -- the game thread --
 
 		// a job with the settings as they are now, for the new boards.
-		job_t new_job( board_request_t request, std::string key ) const;
+		std::string base_url( ) const;
+		job_t       new_job( board_request_t request, std::string key ) const;
 
 		// hands the worker a job; invalid_board_request when not installed.
 		board_request_id_t add_job( job_t job );

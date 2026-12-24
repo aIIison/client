@@ -163,6 +163,7 @@ namespace p2sr {
 		sources.m_avatar           = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::medium_avatar >;
 
 		// its rows and its button.
+		sources.m_open_profile  = menus_callback< &MenusPart::open_profile >;
 		sources.m_open_browser  = menus_callback< &MenusPart::open_browser >;
 		sources.m_open_category = menus_callback< &MenusPart::open_fullgame_board >;
 		sources.m_open_setting  = menus_callback< &MenusPart::open_setting >;
@@ -173,6 +174,11 @@ namespace p2sr {
 	// the account "you" is on the boards, remembered from the last start.
 	std::uint64_t MenusPart::player_steam_id( ) const {
 		return std::strtoull( m_boards.profile( ), nullptr, 10 );
+	}
+
+	// false until the player's account is known.
+	bool MenusPart::open_profile( ) {
+		return os::open_url( m_leaderboard.profile_page( m_boards.profile( ) ).c_str( ) );
 	}
 
 	bool MenusPart::open_browser( ) {

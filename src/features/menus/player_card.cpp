@@ -85,6 +85,7 @@ namespace p2sr::menu {
 		bind.value( "player_avatar", m_avatar );
 		bind.value( "player_role", m_view.m_role );
 		bind.value( "player_role_colour", m_view.m_role_colour );
+		bind.event< &PlayerCard::open_profile >( "profile" );
 
 		// challenge mode.
 		bind.value( "standing_known", m_known );
@@ -272,6 +273,10 @@ namespace p2sr::menu {
 	}
 
 	// -- clicks --
+
+	bool PlayerCard::open_profile( ) {
+		return m_sources.m_open_profile && m_sources.m_open_profile( m_sources.m_context );
+	}
 
 	bool PlayerCard::open_browser( ) {
 		return m_sources.m_open_browser && m_sources.m_open_browser( m_sources.m_context );

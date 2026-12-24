@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer · The player's name opens their page on the boards
+**Decision:** a click on the player's picture and name, on the main menu's card or in the top bar's profile box, opens
+their profile on the boards' website in the browser.
+**Means:** `PlayerCard::open_profile`; the address follows `leaderboards.base_url`. Wiki: The menus.
+
 ### 2026-12-24 · maintainer · A profile box in the top bar, and small changes to the lists
 **Decision:** every screen with a top bar except the main menu shows a box with the player's picture, name and role; the
 player card opens under it on hover. The main menu stays as it was. On all boards the triangle watches a run in the

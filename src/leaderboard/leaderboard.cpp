@@ -235,6 +235,16 @@ namespace p2sr {
 		return add_job( new_job( request, std::move( key ) ) );
 	}
 
+	std::string Leaderboard::profile_page( const char* profile ) const {
+		return leaderboard::profile_page_url( base_url( ).c_str( ), profile );
+	}
+
+	// the boards' address in the settings, or the usual one.
+	std::string Leaderboard::base_url( ) const {
+		const std::string base = m_installed ? m_config->text( m_base_url_setting ) : std::string{ };
+		return usable_base( base ) ? base : default_base_url;
+	}
+
 	Leaderboard::job_t Leaderboard::new_job( board_request_t request, std::string key ) const {
 		job_t job{ };
 		job.m_request = request;
@@ -245,9 +255,8 @@ namespace p2sr {
 			return job;
 
 		// settings are read here, on the game thread, and travel with the job.
-		const std::string base = m_config->text( m_base_url_setting );
-		job.m_base_url         = usable_base( base ) ? base : default_base_url;
-		job.m_old_fallback     = m_fallback_setting == invalid_setting || m_config->toggle( m_fallback_setting );
+		job.m_base_url     = base_url( );
+		job.m_old_fallback = m_fallback_setting == invalid_setting || m_config->toggle( m_fallback_setting );
 
 		std::int32_t megabytes = 0;
 		if( m_cache_limit_setting != invalid_setting )
