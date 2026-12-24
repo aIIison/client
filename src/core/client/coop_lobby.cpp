@@ -33,9 +33,6 @@ namespace p2sr {
 	// the browser's coop Play and Practice open it, and so does a session joined from the
 	// Steam overlay. where it can't work, the row is unavailable and the stock flow stays.
 	void CoopPart::install_coop_lobby( ) {
-		if( !MatchLobby::supported( ) )
-			return;
-
 		m_client->require_ui( feature_t::coop_lobby, coop_lobby::CoopLobbyScreen::document,
 		                      []( Client& client ) { return client.coop( ).start_lobby( ); } );
 	}
@@ -217,9 +214,6 @@ namespace p2sr {
 	// the client's feed and box take the place of the game's. the feed is a HUD element, so
 	// the game's own chat stays while the HUD row is off, or when the takeover can't hook.
 	void CoopPart::install_chat( ) {
-		if( !ChatTakeover::supported( ) )
-			return;
-
 		m_client->require_ui( feature_t::chat_takeover, chat::Chat::document,
 		                      []( Client& client ) { return client.coop( ).start_chat( ); } );
 	}

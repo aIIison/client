@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
+#include "engine/engine_vgui.h"
 #include "events.h"
-#include "hook.h"
+#include "typed_hook.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,16 +33,12 @@ namespace p2sr {
 	public:
 		static constexpr std::size_t max_listeners{ 4 };
 
-		// whether this OS has the slots it needs.
-		static bool supported( ) noexcept;
-
 		LoadHooks( ) = default;
 		~LoadHooks( );
 		LoadHooks( const LoadHooks& )            = delete;
 		LoadHooks& operator=( const LoadHooks& ) = delete;
 
-		// hooks the methods at the next frame, when the engine is there. false on an unsupported OS, or
-		// while another LoadHooks has them.
+		// hooks the methods at the next frame, when the engine is there. false while another LoadHooks has them.
 		bool install( Events& events );
 		void remove( );
 
@@ -66,26 +62,24 @@ namespace p2sr {
 		}
 
 	private:
-		using started_fn_t  = void( P2SR_THISCALL* )( void* self, const char* level, bool local_server );
-		using finished_fn_t = void( P2SR_THISCALL* )( void* self );
-		using progress_fn_t = void( P2SR_THISCALL* )( void* self, std::int32_t stage );
-
 		static LoadHooks* m_instance;
 
-		static void P2SR_THISCALL_HOOK OnLevelLoadingStarted( void* self P2SR_EDX, const char* level,
-		                                                      bool local_server );
-		static void P2SR_THISCALL_HOOK OnLevelLoadingFinished( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK UpdateProgressBar( void* self P2SR_EDX, std::int32_t stage );
+		static void OnLevelLoadingStarted( sdk::IEngineVGui* engine_vgui, const char* level, bool local_server );
+		static void OnLevelLoadingFinished( sdk::IEngineVGui* engine_vgui );
+		static void UpdateProgressBar( sdk::IEngineVGui* engine_vgui, int stage );
+
+		using started_t = void( sdk::IEngineVGui* engine_vgui, const char* level, bool local_server );
+
+		static inline Hook< started_t >                                        m_OnLevelLoadingStarted;
+		static inline Hook< void( sdk::IEngineVGui* engine_vgui ) >            m_OnLevelLoadingFinished;
+		static inline Hook< void( sdk::IEngineVGui* engine_vgui, int stage ) > m_UpdateProgressBar;
 
 		void on_frame( const frame_event_t& event );
 
 		// hooks all three methods. false, with the problem set, when it can't.
-		bool hook( ) noexcept;
+		bool hook( );
 
 		Events*         m_events{ };
-		VmtHook         m_started;
-		VmtHook         m_finished;
-		VmtHook         m_progress;
 		load_listener_t m_listeners[ max_listeners ]{ };
 		std::size_t     m_listener_count{ };
 		const char*     m_problem{ };

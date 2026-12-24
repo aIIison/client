@@ -496,10 +496,6 @@ namespace p2sr::tests {
 			sources.m_line   = []( void*, std::int32_t, std::int32_t, const char*, const void* ) { return true; };
 			sources.m_open   = []( void*, bool ) { return true; };
 
-			// where the takeover isn't supported it installs nothing.
-			if( !ChatTakeover::supported( ) )
-				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
-
 			// missing callbacks are refused; a whole set installs.
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;

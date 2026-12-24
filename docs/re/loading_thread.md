@@ -1,7 +1,7 @@
 # Loading screen: who may present during a load
 
 Task #312. Format: [README](README.md). Background: [renderer.md](renderer.md) (the device and its
-Present hook), [frontend.md](frontend.md#the-load-hooks-engine_vgui_load_started_slot-21-engine_vgui_load_finished_slot-22-engine_vgui_update_progress_slot-26)
+Present hook), [frontend.md](frontend.md#the-load-hooks-ienginevguionlevelloadingstarted-onlevelloadingfinished-and-updateprogressbar)
 (the load hooks), [loads.md](loads.md) (where a load's time goes).
 
 ## Binaries

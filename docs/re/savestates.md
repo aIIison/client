@@ -358,7 +358,7 @@ Yes, as far as two normal starts agree with each other.
 | `mem_alloc_region_*_slot` | slots 37 and 38 | region alloc: `0x1000aa40` (pops 16) and `0x1000a8d0` (pops 8) |
 | `key_values_*_slot` | vstdlib, `KeyValuesSystem` export, vtable `0x100240d4` | slots 1 and 2 forward to `IMemAlloc` alloc and free |
 | `thread_pool_*_slot` | vstdlib, `g_pThreadPool` export, `CThreadPool` vtable `0x10023c14` | slot 3 starts it with a name, slot 5 stops it, slots 7 and 8 read the thread and idle counts, 9 and 10 suspend and resume |
-| `file_system_async_*_slot` | filesystem_stdio, vtable `0x10047424` | slots 47 and 48 suspend and resume the async reads' pool |
+| `IFileSystem::AsyncSuspend`, `AsyncResume` | filesystem_stdio, vtable `0x10047424` | slots 47 and 48 suspend and resume the async reads' pool |
 | `IBaseClientDLL::IN_ClearStates` | client, `CHLClient` vtable `0x10768d74` | slot 18 (`0x100d17d0`) tail-calls the input object's slot 28 (`CInput` vtable `0x10779e2c`, `0x1015a470`), which only resets the mouse's accumulated movement while the mouse is active; it lets go of no button |
 | `IInputSystem::ResetInputState` | inputsystem, `CInputSystem` vtable `0x10018394` | slot 28 (`0x10003420`) calls `0x100022f0( 0, 673 )`, which clears each held button's bit and posts its release event, then zeroes the analog state |
 | `engine_sound_stop_all_slot` | engine, `CEngineSoundClient` vtable `0x1034611c` | slot 9 passes its bool to `0x10017880`, which stops every sound |
@@ -482,7 +482,7 @@ after that. Slots were matched to the Windows ones above by their bodies.
 | Field | Where | What is there |
 |---|---|---|
 | `thread_pool_*_slot` | libvstdlib, `g_pThreadPool` | slots 7 to 10 and 5, as on Windows; the start with a name is slot 23 |
-| `file_system_async_*_slot` | filesystem_stdio | slots 47 and 48 |
+| `IFileSystem::AsyncSuspend`, `AsyncResume` | filesystem_stdio | slots 47 and 48 |
 | `IBaseClientDLL::IN_ClearStates` | client | slot 18 |
 | `IInputSystem::ResetInputState` | inputsystem, `12CInputSystem` vtable `0x37630` | slot 28 (`0x11ed0`), the same release loop over 674 buttons as on Windows |
 | `engine_sound_stop_all_slot` | engine | slot 9 |

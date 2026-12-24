@@ -9,17 +9,13 @@ namespace p2sr::game {
 	// each area that hooks has a signature struct of its own in <area>/<area>_signatures.h, filled per OS in
 	// <area>/signatures_windows.cpp and <area>/signatures_linux.cpp, so parallel tasks never edit the same file.
 	struct engine_signatures_t;
-	struct platform_signatures_t;
-	struct frontend_signatures_t;
 
 	// everything the client knows about one supported game: its name and each area's signatures for the running OS.
 	// features read the active one, game::active( )->area->field, so they never know which game or OS is running. only
 	// Portal 2 is there; another game would be one more profile_t with area structs of its own.
 	struct profile_t {
-		const char*                  name;
-		const engine_signatures_t*   engine;
-		const platform_signatures_t* platform;
-		const frontend_signatures_t* frontend;
+		const char*                name;
+		const engine_signatures_t* engine;
 	};
 
 	// ClientFrameStage_t values of the public SDK, the same in every game.

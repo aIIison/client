@@ -1,11 +1,10 @@
 #pragma once
 
-#include "abi.h"
-#include "address.h"
-#include "detour.h"
+#include "client/base_mod_panel.h"
+#include "engine/engine_vgui.h"
 #include "events.h"
 #include "hook.h"
-#include "interfaces/engine.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -35,15 +34,12 @@ namespace p2sr {
 			void*            m_context;
 		};
 
-		// whether this OS has the signature it needs.
-		static bool supported( ) noexcept;
-
 		PauseTakeover( ) = default;
 		~PauseTakeover( );
 		PauseTakeover( const PauseTakeover& )            = delete;
 		PauseTakeover& operator=( const PauseTakeover& ) = delete;
 
-		// waits for the client module, then hooks it once. false on an unsupported OS.
+		// waits for the client module, then hooks it once.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -54,32 +50,31 @@ namespace p2sr {
 
 		// whether the detour is in, and on Linux the delayed activation's call too.
 		bool hooked( ) const noexcept {
-			return m_detour.installed( );
+			return m_OnGameUIActivated.installed( );
 		}
 
 		// Esc's last step, from the detour or from RunFrame's delayed call on Linux: opens the client's
 		// menu, or lets the original open the stock one.
-		static void activate( void* self );
+		static void OnGameUIActivated( sdk::CBaseModPanel* panel );
 
 		// whether the game's UI is up, so the game is paused for it. false before the engine is there.
 		bool game_ui_visible( ) const noexcept;
 
 	private:
-		using activated_fn_t = void( P2SR_THISCALL* )( void* self );
+		using activated_t = function_address_t< void( sdk::CBaseModPanel* panel ) >;
 
-		static PauseTakeover*                m_instance;
-		static std::atomic< activated_fn_t > m_original;
-		static void P2SR_THISCALL_HOOK       OnGameUIActivated( void* self P2SR_EDX );
+		static PauseTakeover* m_instance;
+
+		static inline Hook< void( sdk::CBaseModPanel* panel ) > m_OnGameUIActivated;
 
 		void on_frame( const frame_event_t& event );
 
 		// hooks the function, and on Linux the delayed call too. false, having told m_failed why, when it can't.
 		bool hook( );
-		bool hook_delayed( const Address& activated );
+		bool hook_delayed( const activated_t& activated );
 		void fail( const char* why );
 
 		sources_t         m_sources{ };
-		Detour            m_detour;
 		CallSitePatch     m_delayed;  // Linux: RunFrame's direct call of the body
 		sdk::IEngineVGui* m_engine_vgui{ };
 		std::uint32_t     m_frames{ };

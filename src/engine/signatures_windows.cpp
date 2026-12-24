@@ -14,7 +14,6 @@ namespace p2sr::game {
 			signatures.input_system_module     = "inputsystem.dll";
 			signatures.client_module           = "client.dll";
 			signatures.material_system_module  = "materialsystem.dll";
-			signatures.surface_module          = "vguimatsurface.dll";
 			signatures.vgui_module             = "vgui2.dll";
 			signatures.shader_api_module       = "shaderapivk.dll";
 			signatures.dxvk_d3d9_module        = "dxvk_d3d9.dll";
@@ -178,22 +177,6 @@ namespace p2sr::game {
 			// the list of commands and variables: docs/re/console.md.
 			signatures.cvar_command_list = 0x30;
 
-			// the savestate redirect: docs/re/practice.md, "Savestates: the redirect". MSVC puts
-			// IBaseFileSystem's two Size overloads in reverse order, so Size( name ) is slot 6.
-			signatures.file_system_open_ex_slot          = 71;
-			signatures.file_system_remove_file_slot      = 18;
-			signatures.file_system_rename_file_slot      = 19;
-			signatures.file_system_async_write_slot      = 79;
-			signatures.file_system_base_offset           = 4;
-			signatures.base_file_system_size_slot        = 6;
-			signatures.base_file_system_file_exists_slot = 10;
-
-			// modpacks: docs/re/modpacks.md.
-			signatures.file_system_add_vpk_file_slot     = 110;
-			signatures.file_system_remove_vpk_file_slot  = 111;
-			signatures.file_system_async_finish_all_slot = 44;
-			signatures.file_system_find_or_add_file_name_slot = 39;
-
 			// the model reload, docs/re/modpacks.md "Models".
 			signatures.model_reload_command = "r_flushlod";
 
@@ -267,8 +250,6 @@ namespace p2sr::game {
 			signatures.key_values_alloc_slot             = 1;
 			signatures.key_values_free_slot              = 2;
 			signatures.thread_pool_export                = "g_pThreadPool";
-			signatures.file_system_async_suspend_slot    = 47;
-			signatures.file_system_async_resume_slot     = 48;
 			signatures.paint_pool_made                   = "83 3D ? ? ? ? 00 75 ? FF 15 ? ? ? ? 8A 4D F8 80 E1 F8 A3 ? ? ? ? 88 4D F8 F6 C1 02 74 ? B9 40 00 00 00 33 F6 8D BD ? ? ? ? F3 A5 BE 01 00 00 00 "
 			                                               "C7 85 ? ? ? ? 03 00 00 00 C7 85 ? ? ? ? 00 00 00 00 C7 85 ? ? ? ? 00 80 00 00 89 B5 ? ? ? ? 8B 10 8B 52 0C 68";
 			signatures.xref_paint_pool                   = 22;
@@ -295,26 +276,6 @@ namespace p2sr::game {
 			signatures.bink_module                       = "binkw32.dll";
 			signatures.bink_open_export                  = "_BinkOpen@8";
 			signatures.bink_close_export                 = "_BinkClose@4";
-
-			// vgui's interfaces: docs/re/frontend.md and docs/re/console.md.
-			signatures.engine_vgui_get_panel_slot          = 1;
-			signatures.engine_vgui_is_game_ui_visible_slot = 2;
-			signatures.engine_vgui_activate_game_ui_slot   = 3;
-			signatures.engine_vgui_hide_game_ui_slot       = 15;
-			signatures.engine_vgui_show_console_slot       = 16;
-			signatures.engine_vgui_hide_console_slot       = 17;
-			signatures.engine_vgui_is_console_visible_slot = 18;
-			signatures.engine_vgui_load_started_slot       = 21;
-			signatures.engine_vgui_load_finished_slot      = 22;
-			signatures.engine_vgui_update_progress_slot    = 26;
-			signatures.panel_set_visible_slot              = 14;
-			signatures.panel_is_visible_slot               = 15;
-			signatures.panel_get_child_count_slot          = 17;
-			signatures.panel_get_child_slot                = 18;
-			signatures.panel_get_name_slot                 = 36;
-			signatures.game_console_activate_slot          = 1;
-			signatures.game_console_hide_slot              = 3;
-			signatures.game_console_is_visible_slot        = 5;
 
 			// clang-format on
 

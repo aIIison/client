@@ -125,7 +125,8 @@ namespace p2sr {
 		if( m_demo_folder[ 0 ] )
 			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
 
-		m_file_system->AddSearchPath( folder, demo_path_id, true );
+		// at the tail: the game's own files are found first.
+		m_file_system->AddSearchPath( folder, demo_path_id, sdk::PATH_ADD_TO_TAIL );
 		copy_text( m_demo_folder, folder );
 
 		return true;
@@ -149,14 +150,6 @@ namespace p2sr {
 		return m_asset_mounts.installed( ) ? &m_asset_mounts : nullptr;
 	}
 
-	bool EngineBridge::asset_mounts_supported( ) const noexcept {
-		return m_signatures && m_signatures->file_system_module && AssetMounts::supported( *m_signatures );
-	}
-
-	bool EngineBridge::save_redirect_supported( ) const noexcept {
-		return m_signatures && m_signatures->file_system_module && m_signatures->file_system_open_ex_slot;
-	}
-
 	bool EngineBridge::redirect_saves( const char* run_saves ) {
 		if( m_save_redirect.installed( ) )
 			return true;
@@ -168,10 +161,10 @@ namespace p2sr {
 		}
 
 		// the file system writes only under a search path (docs/re/engine_events.md).
-		m_file_system->AddSearchPath( run_saves, run_save_path_id, true );
+		m_file_system->AddSearchPath( run_saves, run_save_path_id, sdk::PATH_ADD_TO_TAIL );
 		copy_text( m_run_save_folder, run_saves );
 
-		if( !m_save_redirect.install( m_file_system, *m_signatures, run_saves ) ) {
+		if( !m_save_redirect.install( m_file_system, run_saves ) ) {
 			remove_save_search_paths( );
 			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be "
 			             "hooked; run saves are off" );

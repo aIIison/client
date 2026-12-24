@@ -1,7 +1,24 @@
-# Watches the game's save folders during a game test of the save redirect
-# (#393), to show that the client's saves never reach them. Dot-source
-# it: . (Join-Path $repo 'scripts/lib/save_folders.ps1')
+# The save folders of a game test that makes a run save: the build's own,
+# where the save redirect keeps it (#393), and the game's, which it must never
+# reach. Dot-source it: . (Join-Path $repo 'scripts/lib/save_folders.ps1')
 # Works in Windows PowerShell 5.1 and PowerShell 7.
+
+# a saves folder in the client's folder for a test's own Vault save. only a
+# package has one, with the approved saves, which a test must not write over.
+# Remove-BuildSaves takes out what the test made.
+function New-BuildSaves([string]$Build) {
+    $saves = Join-Path $Build 'saves'
+    if (Test-Path -LiteralPath (Join-Path $saves 'p2sr_vault.sav')) {
+        throw "$saves has a Vault save already: use a build without one"
+    }
+    New-Item -ItemType Directory -Force -Path $saves | Out-Null
+    $saves
+}
+
+function Remove-BuildSaves([string]$Saves) {
+    Get-ChildItem -LiteralPath $Saves -Filter 'p2sr_vault*' | Remove-Item -Force
+    if (-not (Get-ChildItem -LiteralPath $Saves -Force)) { Remove-Item -LiteralPath $Saves -Force }
+}
 
 # the install's save folder as every file's name, size and time: only listed,
 # never opened, so the player's saves are neither read nor changed.

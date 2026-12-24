@@ -34,10 +34,6 @@ namespace p2sr::tests {
 		// game profile whose signatures parse. a null field is unavailable on
 		// this OS, so only filled fields are checked.
 		bool test_interface_abi_contract( ) {
-			static_assert( sdk::IEngineVGui::paint_slot == 14 );
-			static_assert( sdk::ISurface::get_font_tall_slot == 72 );
-			static_assert( sdk::ISurface::get_kerned_char_width_slot == 147 );
-			static_assert( sdk::ISurface::draw_colored_text_slot == 160 );
 			static_assert( sdk::ICvar::register_con_command_slot == 9 );
 			static_assert( sdk::ICvar::unregister_con_command_slot == 10 );
 			static_assert( sdk::ICvar::find_command_base_slot == 13 );
@@ -45,18 +41,18 @@ namespace p2sr::tests {
 			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
 			static_assert( sizeof( UtlLinkedListElem_t< int > ) == 8 );
 
-			// the profile has every part and a name.
+			// the profile has its values and a name.
 			const auto& portal2 = game::portal2( );
-			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine || !portal2.platform || !portal2.frontend )
+			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine )
 				return false;
 
 			// no module name is filled but empty.
 			const game::engine_signatures_t& engine = *portal2.engine;
 			const char* const                names[]{
                 engine.engine_module,          engine.input_system_module, engine.client_module,
-                engine.material_system_module, engine.surface_module,      engine.vgui_module,
-                engine.shader_api_module,      engine.dxvk_d3d9_module,    engine.vulkan_module,
-                engine.vstdlib_module,         engine.tier0_module,        engine.con_color_msg_export };
+                engine.material_system_module, engine.vgui_module,         engine.shader_api_module,
+                engine.dxvk_d3d9_module,       engine.vulkan_module,       engine.vstdlib_module,
+                engine.tier0_module,           engine.con_color_msg_export };
 			for( const char* name : names ) {
 				if( name && !name[ 0 ] )
 					return false;
@@ -661,34 +657,6 @@ namespace p2sr::tests {
 			       !redirect_save_name( "SAVE/1/p2sr_vault.sav", nullptr, out, sizeof( out ) );
 		}
 
-		// the redirect's slots: known on Windows (docs/re/practice.md), and
-		// all of them or none on an OS.
-		bool test_save_redirect_slots( ) {
-			const game::engine_signatures_t& engine = *game::portal2( ).engine;
-
-			// without the first slot the OS has none of them.
-			if( !engine.file_system_open_ex_slot )
-				return !engine.file_system_remove_file_slot && !engine.file_system_rename_file_slot &&
-				       !engine.file_system_async_write_slot && !engine.base_file_system_size_slot &&
-				       !engine.base_file_system_file_exists_slot;
-
-			// the file system's four slots are all different.
-			const std::size_t own[]{ engine.file_system_open_ex_slot, engine.file_system_remove_file_slot,
-			                         engine.file_system_rename_file_slot, engine.file_system_async_write_slot };
-			for( std::size_t first = 0; first < 4; ++first ) {
-				for( std::size_t second = first + 1; second < 4; ++second ) {
-					if( own[ first ] == own[ second ] )
-						return false;
-				}
-			}
-
-			// and the base file system's are filled in.
-			return engine.file_system_base_offset == 4 &&
-			       engine.base_file_system_size_slot != engine.base_file_system_file_exists_slot &&
-			       engine.base_file_system_size_slot && engine.base_file_system_file_exists_slot &&
-			       engine.file_system_module;
-		}
-
 		// the alias's value, for expand_aliases.
 		const char* alias_value( void* context, std::string_view name ) {
 			return static_cast< const Aliases* >( context )->value( name );
@@ -772,7 +740,6 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "interface_abi", test_interface_abi_contract },
 		    { "save_redirect_names", test_save_redirect_names },
-		    { "save_redirect_slots", test_save_redirect_slots },
 		    { "functor_abi", test_functor_abi },
 		    { "map_names", test_map_names },
 		    { "variant_text", test_variant_text },

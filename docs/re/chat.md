@@ -23,16 +23,16 @@ screen's second player's chat goes the same way.
 
 ### CHudChat's vtable
 
+- **Declared in:** `src/source_sdk/client/hud.h`.
 - **Module:** `client.dll` (Windows).
 - **Function:** the complete-object vtable of `CHudChat` at `0x10774184` (RTTI type
   `.?AVCHudChat@@`, its locator at `0x108ec648`), 37 slots. The base `CBaseHudChat` has its own
   at `0x1077326c`. The slots read: 21 `0x101326b0`, 22 `0x10135630`, 23 `0x10135e60`,
   24 `0x10135180`, 25 `0x10133e70`, 26 `0x10661fb0`, 27 `0x10138050`, 28 `0x10137d30`,
   29 `0x10134d50`, 30 `0x10684fb0`.
-- **Used by:** `src/frontend/signatures_windows.cpp` and `signatures_linux.cpp` (`chat_type`, `chat_printf_slot`,
-  `chat_start_message_mode_slot`), `src/frontend/chat_takeover.cpp: ChatTakeover::hook`.
-- **Signature (Windows):** `chat_type = ".?AVCHudChat@@"`, slots 22 and 23.
-- **Signature (Linux):** `chat_type = "8CHudChat"`, slots 25 and 26 (#998, section Linux below).
+- **Used by:** `src/frontend/chat_takeover.cpp: ChatTakeover::hook`.
+- **Signature (Windows):** the type name `.?AVCHudChat@@`; `ChatPrintf` is slot 22, `StartMessageMode` 23.
+- **Signature (Linux):** the type name `8CHudChat`, slots 25 and 26 (#998, section Linux below).
 - **Matches:** one type descriptor, one complete-object locator, one vtable.
 - **How found:** the type name `.?AVCHudChat@@` → its descriptor → the locator that points at it
   → the vtable after the locator's pointer. Slot 28 is the SayText2 handler `hide_sar_chat`
@@ -95,7 +95,7 @@ screen's second player's chat goes the same way.
 - **Function:** `0x10135180`, thiscall `( bool )`: runs `gameui_allowescapetoshow`, takes the keyboard and mouse input
   off the chat and sets the mode at `this+0x208` back to 0. `StartMessageMode` set it to 1 or 2, so it is not 0 exactly
   while the box is open.
-- **Used by:** `ChatTakeover::game_box_open`, which reads the field (`chat_message_mode_offset`) of the chat HUD whose
+- **Used by:** `ChatTakeover::game_box_open`, which reads the field (`CHudChat::MessageMode`) of the chat HUD whose
   box the game opened last: a key of a custom action must not run while the player types. Nothing is hooked for it.
 - **Linux:** slot 27 of `client.so`, `0xb237d0`, cdecl `( this, bool )`: runs `gameui_allowescapetoshow` and sets the
   mode at `this+0x1f4`, which slot 26 stores it in (below), back to 0.
@@ -146,8 +146,7 @@ Issue #998. `client.so` is stripped, but its RTTI names stay.
   (`0x12bc24c`/`0x12bc250`, `0x12bcf68`/`0x12bcf6c`, and CHudChat's own
   `0x12bd480`/`0x12bd484`). The SayText2 handler reaches slot 25 through `+0x64` (`0xb2967a`), so
   hooking the slot sees its lines.
-- **Signature (Linux):** `chat_type = "8CHudChat"`, `chat_printf_slot = 25`,
-  `chat_start_message_mode_slot = 26`.
+- **Signature (Linux):** the type name `8CHudChat`, slots 25 and 26.
 - **Matches:** one `8CHudChat` name, one type_info, one vtable with offset-to-top 0.
 - **Confidence:** observed (Linux) for the vtable, the slots and both functions (Hex-Rays
   pseudocode); inferred for what the object at `0x18af104` is.

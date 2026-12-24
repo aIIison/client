@@ -5,7 +5,6 @@
 #include "events.h"
 #include "feature_table.h"
 #include "os.h"
-#include "platform_signatures.h"
 #include "run/run_mode.h"
 #include "ui_backend.h"
 #include "update_check/update_check.h"
@@ -125,12 +124,9 @@ namespace p2sr {
 		if( m_display.viewport_commit_found( ) )
 			return;
 
-		m_client->require(
-		    false, game::portal2_platform_signatures( ).viewport_commit_skip
-		               ? "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render scale "
-		                 "below 100% a hidden split-screen view may show"
-		               : "display adjustments: shaderapivk's zero-size viewport skip isn't ported to this OS yet; with "
-		                 "Render scale below 100% a hidden split-screen view may show" );
+		m_client->require( false,
+		                   "display adjustments: shaderapivk's zero-size viewport skip didn't match; with Render "
+		                   "scale below 100% a hidden split-screen view may show" );
 	}
 
 	void GamePart::stop_attaching_display( ) {

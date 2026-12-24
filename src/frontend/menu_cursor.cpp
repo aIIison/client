@@ -2,10 +2,10 @@
 
 #include "callback.h"
 #include "console.h"
-#include "engine_signatures.h"
 #include "frontend_interface.h"
+#include "game_modules.h"
+#include "inputsystem/input_stack.h"
 #include "interfaces/client.h"
-#include "interfaces/input_stack.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -53,8 +53,7 @@ namespace p2sr {
 	// ours is on top. it takes them off only at shutdown.
 	bool MenuCursor::connect( ) noexcept {
 		// the game's stack, and our context on it.
-		const game::engine_signatures_t& engine = game::portal2_engine_signatures( );
-		m_input_stack = frontend::find_interface< sdk::IInputStackSystem >( engine.input_system_module );
+		m_input_stack = frontend::find_interface< sdk::IInputStackSystem >( sdk::input_system( ) );
 		if( !m_input_stack ) {
 			m_problem = "the input system's InputStackSystemVersion001 wasn't found";
 			return false;
@@ -74,7 +73,7 @@ namespace p2sr {
 		m_input_stack->EnableInputContext( m_input_context, false );
 
 		// for its IN_ClearStates, which enable( ) calls.
-		m_client = frontend::find_interface< sdk::IBaseClientDLL >( engine.client_module );
+		m_client = frontend::find_interface< sdk::IBaseClientDLL >( sdk::client( ) );
 
 		return true;
 	}

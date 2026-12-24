@@ -72,15 +72,15 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Status:** verified.
 - **Risks:** none new.
 
-### attached_window_code (slot 41)
+### IInputSystem::GetAttachedWindow (slot 41)
 
+- **Declared in:** `src/source_sdk/inputsystem/input_system.h`.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `GetAttachedWindow`, `0x10001360` (RVA `0x1360`): `mov eax, [ecx+0x990] ; ret`.
 - **Used by:** `RawMouse::install` checks this code before `InputSystemMouse::m_hAttachedWnd`
-  (`+0x990`, `src/source_sdk/inputsystem/input_system.h`) is read; the thread posts the legacy messages
+  (`+0x990`) is read; the thread posts the legacy messages
   to that window and checks it for the foreground.
-- **Signature (Windows):** `8B 81 90 09 00 00 C3` at the slot's target
-  (`platform_signatures_t::attached_window_code`).
+- **Signature (Windows):** `8B 81 90 09 00 00 C3` at the slot's target.
 - **Signature (Linux):** none, not needed: SDL says whether the game holds the mouse.
 - **Matches:** 1 in the whole image (`0x10001360`, `search_bytes`, `ev_0c3a044ce792`); the client
   only compares it at the slot's target.

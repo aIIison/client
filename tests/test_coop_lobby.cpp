@@ -342,10 +342,6 @@ namespace p2sr::tests {
 			sources.m_context = &commands;
 			sources.m_command = append_command;
 
-			// unsupported: installs nothing.
-			if( !MatchLobby::supported( ) )
-				return !lobby.install( sources ) && events.listener_count( event_t::frame ) == 0;
-
 			// missing callbacks are refused.
 			const bool   refused   = !lobby.install( { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = lobby.install( sources ) && events.listener_count( event_t::frame ) == 1;
@@ -1165,10 +1161,13 @@ namespace p2sr::tests {
 			const bool matched = framework.m_slot == 16 && framework.m_argument == &tree;
 			match_framework->CloseSession( );
 			const bool closed = framework.m_slot == 18;
-			match_events->Subscribe( &tree );
-			const bool subscribed = subscription.m_slot == 0 && subscription.m_argument == &tree;
-			match_events->Unsubscribe( &tree );
-			const bool unsubscribed = subscription.m_slot == 1 && subscription.m_argument == &tree;
+
+			// the framework only keeps the sink, so any address will do.
+			auto* const sink = reinterpret_cast< sdk::IMatchEventsSink* >( &tree );
+			match_events->Subscribe( sink );
+			const bool subscribed = subscription.m_slot == 0 && subscription.m_argument == sink;
+			match_events->Unsubscribe( sink );
+			const bool unsubscribed = subscription.m_slot == 1 && subscription.m_argument == sink;
 
 			return created && matched && closed && subscribed && unsubscribed;
 		}

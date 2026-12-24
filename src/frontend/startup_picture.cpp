@@ -1,20 +1,16 @@
 #include "startup_picture.h"
 
-#include "address.h"
 #include "engine_signatures.h"
 #include "interface_factory.h"
-#include "interfaces/filesystem.h"
 #include "module.h"
 #include "text.h"
-#include "vmt.h"
 
 #include <cstring>
 
 namespace p2sr {
-	char                                        StartupPicture::m_background[ StartupPicture::max_path ]{ };
-	char                                        StartupPicture::m_title[ StartupPicture::max_path ]{ };
-	std::atomic< StartupPicture::open_ex_fn_t > StartupPicture::m_original{ };
-	std::atomic< std::uint32_t >                StartupPicture::m_redirected{ };
+	char                         StartupPicture::m_background[ StartupPicture::max_path ]{ };
+	char                         StartupPicture::m_title[ StartupPicture::max_path ]{ };
+	std::atomic< std::uint32_t > StartupPicture::m_redirected{ };
 
 	namespace {
 		// the stages around the picture (docs/re/boot.md): SetupStartupGraphic logs the first before it
@@ -68,13 +64,6 @@ namespace p2sr {
 			return false;
 		}
 
-		// does this OS have the slot?
-		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-		if( !names.file_system_module || !names.file_system_open_ex_slot ) {
-			m_problem = "the file system's open isn't known on this OS yet";
-			return false;
-		}
-
 		// from here on stage( ) hooks it.
 		copy_text( m_background, background );
 		copy_text( m_title, title );
@@ -86,7 +75,7 @@ namespace p2sr {
 	}
 
 	void StartupPicture::remove( ) {
-		m_open_ex.remove( );
+		m_OpenEx.remove( );
 		m_installed = false;
 	}
 
@@ -94,42 +83,34 @@ namespace p2sr {
 		if( !m_installed || m_done || !stage )
 			return;
 
-		if( std::strcmp( stage, picture_start ) == 0 && !m_open_ex.installed( ) )
+		if( std::strcmp( stage, picture_start ) == 0 && !m_OpenEx.installed( ) )
 			hook( );
 		else if( std::strcmp( stage, picture_end ) == 0 ) {
-			m_open_ex.remove( );
+			m_OpenEx.remove( );
 			m_done = true;
 		}
 	}
 
-	// the slot has to be the file system's own still. with another tool's hook in it, the game's picture
-	// shows.
+	// with another tool's hook on the open already, the game's picture shows.
 	void StartupPicture::hook( ) {
-		// the slot of the file system's open.
-		const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-		const Module                     module{ signatures.file_system_module };
-		sdk::IFileSystem* const file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( )
-		                                             : nullptr;
-
-		void** const slot = file_system ? vmt_slot( file_system, signatures.file_system_open_ex_slot ) : nullptr;
-		if( !slot || !module.contains( Address{ slot } ) || !module.contains( Address{ *slot } ) ) {
-			m_problem = "the file system's open wasn't found";
+		// the game isn't known yet, so this asks for the module by its name.
+		const Module            module{ game::portal2_engine_signatures( ).file_system_module };
+		sdk::IFileSystem* const files = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( ) : nullptr;
+		if( !files ) {
+			m_problem = "the file system wasn't found";
 			m_done    = true;
 
 			return;
 		}
 
-		// the original comes first, so a hooked call always finds it.
-		m_original.store( reinterpret_cast< open_ex_fn_t >( *slot ), std::memory_order_release );
-
-		if( !m_open_ex.install( slot, reinterpret_cast< void* >( &OpenEx ) ) ) {
+		if( !m_OpenEx.install< &OpenEx >( &files->OpenEx, module ) ) {
 			m_problem = "the file system's open couldn't be hooked";
 			m_done    = true;
 		}
 	}
 
-	void* P2SR_THISCALL_HOOK StartupPicture::OpenEx( void* self P2SR_EDX, const char* name, const char* options,
-	                                                 unsigned flags, const char* path_id, char** resolved ) {
+	void* StartupPicture::OpenEx( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
+	                              const char* path_id, char** resolved ) {
 		// the client's files have full paths, so they need no path_id.
 		const startup_picture_t picture = startup_picture_of( name );
 		if( picture != startup_picture_t::none ) {
@@ -138,7 +119,7 @@ namespace p2sr {
 			path_id = nullptr;
 		}
 
-		return m_original.load( std::memory_order_acquire )( self, name, options, flags, path_id, resolved );
+		return m_OpenEx.original( files, name, options, flags, path_id, resolved );
 	}
 
 }

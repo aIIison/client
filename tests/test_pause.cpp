@@ -837,7 +837,7 @@ namespace p2sr::tests {
 		}
 
 		// the takeover waits for the client module (never loaded in a test)
-		// and hooks nothing until then; without the signature it doesn't install.
+		// and hooks nothing until then.
 		bool test_takeover( ) {
 			// a takeover that opens nothing.
 			Events                   events;
@@ -845,9 +845,6 @@ namespace p2sr::tests {
 			PauseTakeover::sources_t sources{ };
 			sources.m_events = &events;
 			sources.m_open   = []( void* ) { return true; };
-
-			if( !PauseTakeover::supported( ) )
-				return !takeover.install( sources ) && events.listener_count( event_t::frame ) == 0;
 
 			const bool   refused   = !takeover.install( { &events, nullptr, nullptr, nullptr, nullptr } );
 			const bool   installed = takeover.install( sources ) && events.listener_count( event_t::frame ) == 1;

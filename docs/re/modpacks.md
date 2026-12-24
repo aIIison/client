@@ -66,8 +66,9 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
 
 ## Adding and removing at runtime
 
-### `file_system_add_vpk_file_slot`, `file_system_remove_vpk_file_slot`
+### `IFileSystem::AddVPKFile` and `RemoveVPKFile`
 
+- **Declared in:** `src/source_sdk/filesystem/file_system.h`.
 - **Module:** `filesystem_stdio.dll` (Windows), `filesystem_stdio.so` (Linux).
 - **Function:** slots of `VFileSystem017`'s primary vtable.
   - 110: `0x10008d40` (RVA `0x8d40`), `AddVPKFile( const char* base, int add_type )`. It
@@ -80,8 +81,7 @@ Evidence: `OpenEx` `ev_afd0722926eb`, read open `ev_ae1d0b23b301`, iterator
     name, takes it out of the list and destroys the store, whose teardown `0x1002dbf0` closes
     up to 512 archive handles.
 - **Used by:** `src/engine/assets/asset_mounts.cpp` (`AssetMounts::mount`, `unmount`, `remove`), #230.
-- **Signature (Windows):** n/a, interface slots. `file_system_add_vpk_file_slot = 110`,
-  `file_system_remove_vpk_file_slot = 111` (`src/engine/signatures_windows.cpp`).
+- **Signature (Windows):** n/a, the interface slots above.
 - **Signature (Linux):** the same numbers, `110` and `111` (#414). They were read in the
   `CFileSystem_Stdio` vtable (`0x99290 + 4 * slot`), not assumed: this vtable has no destructor
   slots before them, and the overloads keep Windows' order here.
@@ -123,8 +123,9 @@ call either; the game's own DLC mounting is never touched, as decided for #16 (l
 dropped). Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3f0b8`,
 `RemoveSearchPath` `ev_9cc99ef87552`.
 
-### `file_system_async_finish_all_slot`
+### `IFileSystem::AsyncFinishAll`
 
+- **Declared in:** `src/source_sdk/filesystem/file_system.h`.
 - **Module:** `filesystem_stdio.dll`.
 - **Function:** slot 44, `0x10011020` (RVA `0x11020`): waits until the file system's queue of
   asynchronous reads at or above a priority has finished. `AddSearchPath` and
@@ -133,7 +134,7 @@ dropped). Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3
   the critical section at `this+0x28`, edits don't take it).
 - **Used by:** `AssetMounts::finish_reads` and `settle`, before every mount change, the way the
   file system does it itself.
-- **Signature (Windows):** `file_system_async_finish_all_slot = 44`. **Linux:** `44` (#414):
+- **Signature (Windows):** n/a, slot 44. **Linux:** the same (#414):
   `0x46680` takes the job queue at `this+204` and runs its finish-all (its slot 17) with the
   priority mapped as on Windows. `RemoveSearchPath` (slot 11, `0x387f0`) calls `+176`, slot 44,
   with `0x80000000` first, as the Windows one does.
@@ -165,7 +166,7 @@ takes in its own `AddSearchPath`; the client never changes mounts while a load r
   `IsFileInList` and, when listed, downloads it again (slot 13). Slot 1 of the list
   (`Release`) isn't called.
 - **Used by:** `AssetMounts::reload_files` with `sdk::FileList`
-  (`src/engine/interfaces/filesystem.h`), whose `IsFileInList` asks the modpacks' sorted list of
+  (`src/source_sdk/filesystem/file_system.h`), whose `IsFileInList` asks the modpacks' sorted list of
   changed paths.
 - **Signature (Windows):** n/a, interface slot 131. **Linux:** the same (#414):
   `0x473e0` walks the material dictionary at `this+460` and calls each material's `+384` (slot
@@ -424,7 +425,7 @@ changed, in a map or in the menu. Evidence: trace `ev_4d071475976c`, pseudocode 
   blocks by offset into the `.ani` file, "MDLCache: Begin load Anim Block %s (block %i, bytes
   %d)"). Two consequences:
   - the read queue must be empty when the mounts change: `settle( )` waits for every queued read
-    (`file_system_async_finish_all_slot`) after making the material system single-threaded for
+    (`IFileSystem::AsyncFinishAll`) after making the material system single-threaded for
     the frame;
   - a model's files must never change under the cache without the reload right after, or it
     pairs an old header with new vertices or animation blocks from the new `.ani`. So the client

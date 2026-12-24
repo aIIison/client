@@ -4,8 +4,11 @@
 #include "console_commands.h"
 #include "render/d3d9_api.h"
 #include "display_hooks.h"
+#include "game_modules.h"
 #include "hook.h"
+#include "on_linux.h"
 #include "portal2_context.h"
+#include "signature.h"
 
 #include <algorithm>
 #include <array>
@@ -14,6 +17,13 @@
 #include <vector>
 
 namespace p2sr {
+	// shaderapivk's CommitSetViewports skips a viewport without a width or a height: [1: ] and [2: ] are its two
+	// branches (docs/re/display_adjustments.md).
+	inline constexpr Signature viewport_commit_skip{
+	    sdk::shader_api, "83 7E 08 00 [1: 74 ?] 83 7E 0C 00 [2: 74 ?] A1 ? ? ? ? 8B 08 8B 91 BC 00 00 00",
+	    on_linux(
+	        "8B 53 08 85 D2 [1: 74 ?] 8B 43 0C 85 C0 [2: 74 ?] A1 ? ? ? ? 83 EC 08 8B 10 53 50 FF 92 BC 00 00 00" ) };
+
 	// r_intensity bounds, matching Quake Live's 0.0..2.0 range with 1.0 neutral.
 	constexpr float min_intensity{ 0.0f };
 	constexpr float max_intensity{ 2.0f };
@@ -51,10 +61,9 @@ namespace p2sr {
 	// fullscreen) viewport for a hidden split-screen slot.
 	D3DVIEWPORT9 clamp_degenerate_viewport( const D3DVIEWPORT9& viewport ) noexcept;
 
-	// the bytes the CommitSetViewports patch rewrites at a match of signature, whose two
-	// `74 ??` are the zero-size branches (je short): expected runs from the match to the end
-	// of the second, and patched has both NOP'd. false unless there are exactly two.
-	bool viewport_commit_patch( const std::uint8_t* code, const char* signature, std::vector< std::uint8_t >& expected,
+	// the bytes the CommitSetViewports patch rewrites where viewport_commit_skip fits: expected runs from there to the
+	// end of the second branch, and patched has both NOP'd. false when it wasn't found.
+	bool viewport_commit_patch( const found_signature_t& found, std::vector< std::uint8_t >& expected,
 	                            std::vector< std::uint8_t >& patched );
 
 	// two display controls that Portal 2's DXVK path doesn't finish, after p2boost's class:

@@ -237,9 +237,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   their object through `static T* m_instance`, which is set before install and cleared on remove
   only when `m_instance == this`.
 - Chain to the original with `previous< fn_t >( )`.
-- **Signatures** are IDA-style strings kept in `game::profile_t` (`game_profile.h`). Each one has
-  a comment naming the engine function. A scan must match **exactly once** (`find_unique`).
-  Features read `game::active( )->field` and never hard-code addresses.
+- **Signatures** are IDA-style strings, declared with the game's function (below). A scan must match
+  **exactly once**. Nothing hard-codes an address.
 - `Address` propagates null, so chains don't need a check at every step.
 - **Features never scan or hook directly.** That belongs to `engine/` or `platform/`. A feature
   asks for an event or a getter.
@@ -308,8 +307,8 @@ A signature that fits nowhere or twice gives null, and so does `&`. Look a funct
 through the whole module each time. A place in the middle of a function that a patch changes stays beside its patch, as
 a `Signature`.
 
-Not everything is written this way yet (#1795). Code that isn't keeps its values in the per-OS signature files and
-its slots as `*_slot` constants, as described above and below. Don't add to those.
+`src/engine/` isn't all written this way yet (#1795). What isn't keeps its values in the engine's two signature files
+and its slots as `*_slot` constants, as described below. Don't add to those.
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
@@ -377,8 +376,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   header and implementations in `<name>_windows.cpp` / `<name>_linux.cpp`. The build picks the
   file; there is no `#ifdef _WIN32` anywhere else. If another area needs something OS-specific,
   it goes into `os/` through an issue. The only other per-OS files are the program entry
-  points (`boot/main_<os>.cpp`, `core/library_entry_<os>.cpp`), the per-area signature
-  files (`<area>/signatures_<os>.cpp`) and, as a documented exception, the boot files that
+  points (`boot/main_<os>.cpp`, `core/library_entry_<os>.cpp`), the engine's signature
+  files (`engine/signatures_<os>.cpp`) and, as a documented exception, the boot files that
   run before the client exists: `boot/boot_hooks_windows.cpp` (patches kernelbase) and
   `boot/boot_log_<os>.cpp`.
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
@@ -392,11 +391,9 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
   SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling
   (`P2SR_FORCEINLINE`).
-- **Signatures are per OS.** A declaration has both (above). Until #1795 is through, each area that isn't
-  converted (`engine/`, `platform/`, `frontend/`) keeps its signature struct in its own `signatures_windows.cpp` / `signatures_linux.cpp`, and
-  `game::profile_t` aggregates them. Every field is filled for both OSes, or explicitly marked
-  unavailable on one OS with a linked port issue. This is the second deliberate difference from
-  p2boost's single `game_profile.h`; it keeps parallel tasks out of each other's files.
+- **Signatures are per OS.** A declaration has both (above), or says that one OS doesn't have it. Until #1795 is
+  through, `engine/` also keeps some in `signatures_windows.cpp` and `signatures_linux.cpp`, which `game::profile_t`
+  leads to.
 - **Paths and text.** Use `/` in code; `os/` converts. Strings are UTF-8 internally; the
   Windows layer converts to and from UTF-16 at the API boundary.
 - **Both CIs must pass.** Warnings are errors on MSVC, Clang and GCC alike.

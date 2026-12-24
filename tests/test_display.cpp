@@ -3,7 +3,6 @@
 #include "present_path.h"
 #include "game_profile.h"
 #include "pattern.h"
-#include "platform_signatures.h"
 
 #include "tests.h"
 
@@ -270,16 +269,16 @@ namespace p2sr::tests {
 		// NOPs exactly the two je at width and height.
 		bool viewport_commit_matches( const std::uint8_t* code, std::size_t size, std::size_t width,
 		                              std::size_t height ) {
-			const char*   text  = game::portal2_platform_signatures( ).viewport_commit_skip;
-			const Address match = pattern::find( Address( code ), size, pattern::parse( text ) );
+			const marked_signature_t signature = parse_marks( viewport_commit_skip.text( ) );
+			const Address match = pattern::find( Address( code ), size, pattern::parse( signature.m_bytes ) );
 			if( !match || match.as< const std::uint8_t* >( ) != code )
 				return false;
 
 			std::vector< std::uint8_t > expected;
 			std::vector< std::uint8_t > patched;
 
-			if( !viewport_commit_patch( code, text, expected, patched ) || expected.size( ) != height + 2 ||
-			    std::memcmp( expected.data( ), code, expected.size( ) ) != 0 )
+			if( !viewport_commit_patch( read_marks( signature, match ), expected, patched ) ||
+			    expected.size( ) != height + 2 || std::memcmp( expected.data( ), code, expected.size( ) ) != 0 )
 				return false;
 
 			for( std::size_t i = 0; i < patched.size( ); ++i ) {
@@ -306,15 +305,11 @@ namespace p2sr::tests {
 			const bool on_windows = viewport_commit_matches( windows_commit, sizeof( windows_commit ), 4, 10 );
 			const bool on_linux   = viewport_commit_matches( linux_commit, sizeof( linux_commit ), 5, 12 );
 
-			// a signature with one branch, or three, gives no patch.
+			// where it wasn't found there is no patch.
 			std::vector< std::uint8_t > expected;
 			std::vector< std::uint8_t > patched;
-			const bool refused = !viewport_commit_patch( windows_commit, "83 7E 08 00 74 ?? 83 7E 0C 00", expected,
-			                                             patched ) &&
-			                     !viewport_commit_patch( windows_commit, "74 ?? 74 ?? 74 ??", expected, patched ) &&
-			                     !viewport_commit_patch( windows_commit, nullptr, expected, patched );
 
-			return on_windows != on_linux && refused;
+			return on_windows != on_linux && !viewport_commit_patch( { }, expected, patched );
 		}
 
 		bool test_viewport_scale_gate( ) {

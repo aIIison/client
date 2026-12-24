@@ -29,7 +29,7 @@ Rules that hold for every contract:
 | `core/feature_table.h` | feature rows, run status, run mode | 0.3 (#3) | `Client`, run/practice mode (3.5), settings (#15), fixes (#21), trims (#16), mod loader (#23) |
 | `core/events.h` | typed game events and the listener table | 0.3 (#3); fired by the engine bridge (#8) | timer (#12), demos (#13), HUD (#14), triggers (#28), coop (#27, 3.12), mod API (#20, #23) |
 | `engine/game_state.h` | the per-tick snapshot | engine bridge (#8) | timer (#12), HUD (#14), triggers (#28), ghost (3.4), mod API (#20) |
-| `engine/game_profile.h` | `game::profile_t`, aggregating each area's signatures | 0.3 (#3); each hooking area fills its own struct | engine (#8), platform (#7), frontend (#16) |
+| `engine/game_profile.h` | `game::profile_t`: the running game's name and the engine's signatures | 0.3 (#3); the engine fills its struct | engine (#8), `source_sdk/` |
 | `core/config.h` | typed settings, change listeners | data layer (#9), in `data/config.cpp` | settings screen (#15), HUD (#14), every feature, mod API (#20) |
 | `data/store.h` | attempts, PBs, splits, sessions, demo index, board cache, mod key/values | data layer (#9), in `data/store.cpp` | timer (#12), demos (#13), CM browser (3.1), attempts (3.2), main menu (#11), leaderboard (#24), mod API (#20) |
 | `ui/ui.h` | screens, data models, toasts, the HUD layer | render + RmlUi (#7), in `ui/ui.cpp` | main menu (#11), HUD (#14), settings (#15), CM browser (3.1), mod API (#20), `ui_sandbox` |
@@ -161,21 +161,16 @@ it through `Client::game_state( )` or the `frame` event.
 
 ## `engine/game_profile.h`
 
-`game::profile_t` is the game's name plus one pointer per hooking area that isn't converted yet (#1795):
-`engine`, `platform`, `frontend`. Each area owns its struct and its values. The fixes' signatures are
-declared with the game classes in `source_sdk/` and `engine/interfaces/`, or beside their patch:
+`game::profile_t` is the game's name and a pointer to what isn't converted yet (#1795): the engine's
+struct, `engine/engine_signatures.h`, with its values in `engine/signatures_windows.cpp` and
+`engine/signatures_linux.cpp`. All other signatures are declared with the game classes in `source_sdk/` and
+`engine/interfaces/`, or beside their patch.
 
-| Area | Struct (owned by the area) | Values |
-|---|---|---|
-| engine | `engine/engine_signatures.h` | `engine/signatures_windows.cpp`, `engine/signatures_linux.cpp` |
-| platform | `platform/platform_signatures.h` | `platform/signatures_windows.cpp`, `platform/signatures_linux.cpp` |
-| frontend | `frontend/frontend_signatures.h` | `frontend/signatures_windows.cpp`, `frontend/signatures_linux.cpp` |
-
-The area structs are **not** frozen: the area's own task adds fields to them. A null signature
+The engine's struct is **not** frozen: its own tasks change its fields. A null signature
 means unavailable on that OS, so whatever needs it stays off and says why. Every signature has a
 `docs/re/` note. `game::detect( modules )`, `game::active( )` and `game::portal2( )` are as in
 p2boost. Only Portal 2 ships (decisions log, 2026-11-27); another game would be one more
-`profile_t` pointing at its own area structs. The engine area holds the client module
+`profile_t` with values of its own. The engine's struct holds the client module
 path, the file names of the modules it looks up, tier0's mangled `ConColorMsg` export,
 p2boost's `dxvk_device` signature and the engine bridge's signatures, with values for both
 OSes in its `signatures_windows.cpp` and `signatures_linux.cpp`.

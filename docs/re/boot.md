@@ -18,11 +18,10 @@ start-up stages" below (#1233).
 
 ## The start-up stages: `COM_TimestampedLog` (tier0)
 
-`frontend/startup_stages.cpp`, signatures `startup_stage_export`, `startup_stage_log` and
-`startup_stage_log_prologue` (`frontend/frontend_signatures.h`).
+`src/frontend/startup_stages.cpp`; the function is declared in `src/source_sdk/tier0/timestamped_log.h`.
 
-- **Windows:** export `COM_TimestampedLog` of `tier0.dll` (0x10004b10 in this build). The
-  export is checked against `55 8B EC 81 EC ? ? 00 00 0F B6 05` before it is detoured; the
+- **Windows:** export `COM_TimestampedLog` of `tier0.dll` (0x10004b10 in this build), found by
+  `55 8B EC 81 EC ? ? 00 00 0F B6 05`, which matches there and nowhere else in the module. The
   detour copies the first 9 bytes (`push ebp; mov ebp, esp; sub esp, 0x41c`), which are position
   independent.
 - **Linux (#1233):** export `COM_TimestampedLog` of `bin/linux32/libtier0.so` (SHA-256
@@ -31,8 +30,8 @@ start-up stages" below (#1233).
   library isn't position independent, so no PC thunk: the export starts `push esi; push ebx;
   sub esp, 0x414` (8 bytes, moved by the detour), then `cmp byte [0x555d5], 0` and the same
   `movzx` of the switch byte (`0x555d8`) as on Windows; with neither set it returns at once.
-  Checked against `56 53 81 EC ? ? 00 00 80 3D ? ? ? ? 00 0F B6 05` (the two absolute addresses
-  are relocated at load). Runtime evidence: see "Evidence on Linux" below.
+  Found by `56 53 81 EC ? ? 00 00 80 3D ? ? ? ? 00 0F B6 05`, one match in the module (the two
+  absolute addresses are relocated at load). Runtime evidence: see "Evidence on Linux" below.
 
 **What it is.** A cdecl varargs function, `void COM_TimestampedLog( const char* format, ... )`.
 REA's decompile shows it formats the message into a 1 KB stack buffer and, only while its own
@@ -78,9 +77,8 @@ first frame, after `AttachToWindow`, so the window chain keeps the order #1220 n
 
 ## The startup picture (engine)
 
-`frontend/startup_picture.cpp`. No new signature: it uses the file system module and the
-`IFileSystem` open slot `SaveRedirect` already uses (`file_system_module`,
-`file_system_open_ex_slot` = 71, [practice.md](practice.md)).
+`src/frontend/startup_picture.cpp`. No new signature: it hooks `IFileSystem::OpenEx`, as `SaveRedirect`
+does ([practice.md](practice.md)).
 
 - `CVideoMode_Common::SetupStartupGraphic` (0x101fc4a0 here) first logs its own stage
   (`CVideoMode_Common::Init  SetupStartupGraphic`), then reads

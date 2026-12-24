@@ -3,17 +3,11 @@
 #include "callback.h"
 #include "console.h"
 #include "frontend_interface.h"
-#include "frontend_signatures.h"
-#include "module.h"
+#include "game_modules.h"
 
 namespace p2sr {
 
 	LeaderboardGuard* LeaderboardGuard::m_instance{ };
-
-	bool LeaderboardGuard::supported( ) noexcept {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		return names.matchmaking_module && names.player_local_update_leaderboard;
-	}
 
 	LeaderboardGuard::~LeaderboardGuard( ) {
 		remove( );
@@ -31,14 +25,6 @@ namespace p2sr {
 		m_passed   = 0;
 		m_instance = this;
 
-		// the player should know when it can't guard anything.
-		if( !supported( ) ) {
-			fail( "this OS has no signature for the game's leaderboard upload; an illegal finish can't be kept from "
-			      "the boards" );
-
-			return false;
-		}
-
 		return m_sources.m_events->add_listener< frame_event_t >( member_callback< &LeaderboardGuard::on_frame >,
 		                                                          this );
 	}
@@ -47,7 +33,7 @@ namespace p2sr {
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
-		m_update.remove( );
+		m_UpdateLeaderboardData.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -63,13 +49,8 @@ namespace p2sr {
 	}
 
 	bool LeaderboardGuard::hook( ) {
-		const game::frontend_signatures_t& names = game::portal2_frontend_signatures( );
-		const Module                       matchmaking{ names.matchmaking_module };
-		const Address update = matchmaking ? matchmaking.find( names.player_local_update_leaderboard ) : Address{ };
-
-		// only PlayerLocal has this method, so it is in one vtable slot.
-		void** slot = update ? matchmaking.unique_slot( update ) : nullptr;
-		if( !slot || !m_update.install( slot, reinterpret_cast< void* >( &UpdateLeaderboardData ) ) ) {
+		if( !m_UpdateLeaderboardData.install_in_table< &UpdateLeaderboardData >(
+		        &sdk::PlayerLocal::UpdateLeaderboardData, sdk::matchmaking( ) ) ) {
 			fail( "PlayerLocal::UpdateLeaderboardData wasn't found in matchmaking; an illegal finish can't be kept "
 			      "from the boards" );
 
@@ -83,7 +64,7 @@ namespace p2sr {
 		if( m_frames++ % frontend::find_interval_frames != 0 )
 			return;
 
-		if( !Module{ game::portal2_frontend_signatures( ).matchmaking_module } )
+		if( !sdk::matchmaking( ) )
 			return;
 
 		// it is loaded: hook it, and stop looking.
@@ -93,11 +74,9 @@ namespace p2sr {
 
 	// this runs once per finished chamber and player. it says what came of it either way, which the game
 	// tests read.
-	void P2SR_THISCALL_HOOK LeaderboardGuard::UpdateLeaderboardData( void* self P2SR_EDX, void* key_values ) {
-		using update_fn_t = void( P2SR_THISCALL* )( void*, void* );
-
+	void LeaderboardGuard::UpdateLeaderboardData( sdk::PlayerLocal* player, sdk::KeyValues* finish ) {
 		LeaderboardGuard* guard = m_instance;
-		if( !guard || !guard->m_update.installed( ) )
+		if( !guard || !m_UpdateLeaderboardData.installed( ) )
 			return;
 
 		// does the finish count?
@@ -115,7 +94,7 @@ namespace p2sr {
 		// it does, so the game's own upload runs.
 		++guard->m_passed;
 		console_detail( "[p2sr] leaderboard guard: the game uploads the finish\n" );
-		guard->m_update.previous< update_fn_t >( )( self, key_values );
+		m_UpdateLeaderboardData.original( player, finish );
 	}
 
 }

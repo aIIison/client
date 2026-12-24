@@ -1,17 +1,13 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "filesystem/file_system.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 
 namespace p2sr {
-
-	namespace sdk {
-		class IFileSystem;
-	}
 
 	// which of the client's two pictures stands in for a file that the engine reads for its startup
 	// picture.
@@ -36,8 +32,7 @@ namespace p2sr {
 		StartupPicture( const StartupPicture& )            = delete;
 		StartupPicture& operator=( const StartupPicture& ) = delete;
 
-		// background and title are the full paths of two VTF files. false when one is too long, or the file
-		// system's open slot isn't known on this OS.
+		// background and title are the full paths of two VTF files. false when one is too long.
 		bool install( const char* background, const char* title );
 		void remove( );
 
@@ -55,21 +50,20 @@ namespace p2sr {
 		}
 
 	private:
-		using open_ex_fn_t = void*(P2SR_THISCALL*)( void* self, const char* name, const char* options, unsigned flags,
-		                                            const char* path_id, char** resolved );
+		static void* OpenEx( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
+		                     const char* path_id, char** resolved );
 
-		static void* P2SR_THISCALL_HOOK OpenEx( void* self P2SR_EDX, const char* name, const char* options,
-		                                        unsigned flags, const char* path_id, char** resolved );
+		using open_ex_t = void*( sdk::IFileSystem* files, const char* name, const char* options, unsigned flags,
+		                         const char* path_id, char** resolved );
+		static inline Hook< open_ex_t > m_OpenEx;
 
 		void hook( );
 
 		// any thread may read these, so they are written before the hook goes in.
 		static char                         m_background[ max_path ];
 		static char                         m_title[ max_path ];
-		static std::atomic< open_ex_fn_t >  m_original;
 		static std::atomic< std::uint32_t > m_redirected;
 
-		VmtHook     m_open_ex;
 		bool        m_installed{ };
 		bool        m_done{ };  // the picture was drawn, or the hook failed
 		const char* m_problem{ };

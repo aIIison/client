@@ -210,6 +210,49 @@ namespace p2sr {
 		}
 	};
 
+	// one that takes a format and what goes into it. the callback puts the text together, and the original gets it
+	// finished: original( "%s", text ).
+	template < typename return_t, typename... args_t >
+	class Hook< Free< return_t( args_t..., ... ) > > : public HookedFunction {
+	public:
+		using callback_fn_t = function_pointer_t< Free< return_t( args_t..., ... ) > >;
+
+		// from the function's first bytes on. false, changing nothing, when it wasn't found or can't be patched.
+		template < callback_fn_t callback >
+		bool install( const function_address_t< Free< return_t( args_t..., ... ) > >& function ) {
+			return replace_function( function, reinterpret_cast< void* >( callback ) );
+		}
+
+		// what the function did before. does nothing and returns an empty value once the hook is out.
+		template < typename... values_t >
+		return_t original( args_t... arguments, values_t... values ) const {
+			const auto function = reinterpret_cast< callback_fn_t >( next( ) );
+			return function ? function( arguments..., values... ) : return_t( );
+		}
+	};
+
+	// a member function that does so; the callback gets the object first.
+	template < typename return_t, typename object_t, typename... args_t >
+	class Hook< return_t( object_t*, args_t..., ... ) > : public HookedFunction {
+	public:
+		using entry_t       = slot_address_t< return_t( args_t..., ... ) >;
+		using callback_fn_t = function_pointer_t< return_t( object_t*, args_t..., ... ) >;
+
+		// in its class's method table, whose entry somebody may have hooked before us: ours calls on to theirs. false,
+		// changing nothing, when the entry isn't in the module it belongs to.
+		template < callback_fn_t callback >
+		bool install_on_top( entry_t entry, const Module& module ) {
+			return replace_entry( entry.m_slot, module, reinterpret_cast< void* >( callback ) );
+		}
+
+		// what the function did before. does nothing and returns an empty value once the hook is out.
+		template < typename... values_t >
+		return_t original( object_t* object, args_t... arguments, values_t... values ) const {
+			const auto function = reinterpret_cast< callback_fn_t >( next( ) );
+			return function ? function( object, arguments..., values... ) : return_t( );
+		}
+	};
+
 	// a function of Windows that the game keeps a pointer to.
 	template < typename return_t, typename... args_t >
 	class Hook< WinApi< return_t( args_t... ) > > : public HookedFunction {

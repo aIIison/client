@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
 #include "events.h"
-#include "hook.h"
+#include "matchmaking/player_local.h"
+#include "typed_hook.h"
 
 #include <cstdint>
 
@@ -32,16 +32,13 @@ namespace p2sr {
 		LeaderboardGuard( const LeaderboardGuard& )            = delete;
 		LeaderboardGuard& operator=( const LeaderboardGuard& ) = delete;
 
-		// whether this OS has the call's signature.
-		static bool supported( ) noexcept;
-
 		// waits for matchmaking, then hooks the call once.
 		bool install( const sources_t& sources );
 		void remove( );
 
 		// the guard is in: an illegal finish can't reach the boards.
 		bool hooked( ) const noexcept {
-			return m_update.installed( );
+			return m_UpdateLeaderboardData.installed( );
 		}
 
 		// how many uploads were kept back, and how many went through.
@@ -59,13 +56,13 @@ namespace p2sr {
 	private:
 		static LeaderboardGuard* m_instance;
 
-		static void P2SR_THISCALL_HOOK UpdateLeaderboardData( void* self P2SR_EDX, void* key_values );
+		static void UpdateLeaderboardData( sdk::PlayerLocal* player, sdk::KeyValues* finish );
+		static inline Hook< void( sdk::PlayerLocal* player, sdk::KeyValues* finish ) > m_UpdateLeaderboardData;
 
 		void on_frame( const frame_event_t& event );
 		void fail( const char* why );
 
 		sources_t     m_sources{ };
-		VmtHook       m_update;
 		std::uint32_t m_frames{ };
 		std::uint32_t m_kept{ };
 		std::uint32_t m_passed{ };

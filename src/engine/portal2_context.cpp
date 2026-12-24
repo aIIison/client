@@ -14,7 +14,6 @@ namespace p2sr {
 		m_client                               = Module{ names.client_module };
 		m_server                               = Module{ names.server_module };
 		m_material_system                      = Module{ names.material_system_module };
-		m_surface                              = Module{ names.surface_module };
 		m_shader_api                           = Module{ names.shader_api_module };
 		m_dxvk_d3d9                            = Module{ names.dxvk_d3d9_module };
 		m_vulkan                               = Module{ names.vulkan_module };
@@ -31,7 +30,6 @@ namespace p2sr {
 		const sdk::InterfaceFactory engine{ modules.m_engine };
 		const sdk::InterfaceFactory client{ modules.m_client };
 		const sdk::InterfaceFactory materials{ modules.m_material_system };
-		const sdk::InterfaceFactory surface{ modules.m_surface };
 
 		// one that isn't there stays null.
 		m_cvar            = engine.get< sdk::ICvar >( );
@@ -39,7 +37,6 @@ namespace p2sr {
 		m_model_render    = engine.get< sdk::IVModelRender >( );
 		m_base_client     = client.get< sdk::IBaseClientDLL >( );
 		m_material_system = materials.get< sdk::IMaterialSystem >( );
-		m_surface         = surface.get< sdk::ISurface >( );
 		m_engine_server   = engine.get< sdk::IVEngineServer >( );
 		m_model_info      = engine.get< sdk::IVModelInfoClient >( );
 		m_entity_list     = client.get< sdk::IClientEntityList >( );
@@ -62,7 +59,6 @@ namespace p2sr {
 		m_model_render    = nullptr;
 		m_base_client     = nullptr;
 		m_material_system = nullptr;
-		m_surface         = nullptr;
 		m_engine_server   = nullptr;
 		m_model_info      = nullptr;
 		m_entity_list     = nullptr;

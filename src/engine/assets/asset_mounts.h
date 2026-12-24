@@ -30,11 +30,8 @@ namespace p2sr {
 		AssetMounts( const AssetMounts& )            = delete;
 		AssetMounts& operator=( const AssetMounts& ) = delete;
 
-		// the VMT slots it needs are known on this OS.
-		static bool supported( const game::engine_signatures_t& signatures ) noexcept;
-
-		// false, with nothing changed, when an interface is missing or a slot is unknown on this OS. the reloads of
-		// models and sounds are optional: without what they need, models_reload( ) or sounds_reload( ) is false.
+		// false, with nothing changed, when an interface is missing. the reloads of models and sounds are optional:
+		// without what they need, models_reload( ) or sounds_reload( ) is false.
 		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
 		              const Module& engine, const game::engine_signatures_t& signatures );
 

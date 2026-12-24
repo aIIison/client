@@ -20,14 +20,14 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
 
 ### `viewport_commit_skip`
 
+- **Declared in:** `src/platform/display_adjustments.h`, beside its patch.
 - **Module:** `shaderapivk.dll` (Windows), `shaderapivk.so` (Linux).
 - **Function:** the shader API's viewport commit (`FUN_10012780`, `0x10012780`, RVA `0x12780`):
   when the new viewport differs from the current one it checks the width (`[esi+8]`) and the
   height (`[esi+0xc]`) and skips the device call when either is 0; otherwise it calls the
   device's SetViewport through its vtable at `+0xbc` (slot 47) and stores the viewport. The
   signature starts at the width test, `0x100127b7`.
-- **Used by:** `platform_signatures_t::viewport_commit_skip`
-  (`src/platform/signatures_windows.cpp`), `DisplayAdjustments::find_viewport_commit`
+- **Used by:** `DisplayAdjustments::find_viewport_commit`
   (`src/platform/display_adjustments.cpp`), which finds it when the display adjustments attach;
   `sync_viewport_commit`, at every Present on the render thread, NOPs both `je` (bytes 4-5 and
   10-11, `74 33` and `74 2D`) only while `mat_viewportscale` is below 1 and puts them back when it
@@ -67,10 +67,10 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   equal, then the tests above, then the call and the copy of the new viewport over the current
   one. It is passed by address (two references, `0x4b5d8` and `0x4db75`) as on Windows.
   `IDirect3DDevice9` has no virtual destructor, so SetViewport stays slot 47 (`+0xbc`).
-- **The patch, both OSes.** `viewport_commit_patch` takes the branches from the signature:
-  every `74 ??` in it is one of them. It rewrites the bytes from the match to the end of the
-  second branch, as the running code has them, with both branches NOP'd; a signature with
-  other than two branches gives no patch.
+- **What it leads to:** the two branches, at 4 and 10 on Windows and at 5 and 12 on Linux.
+- **The patch, both OSes.** `viewport_commit_patch` takes the branches from the signature's
+  marks. It rewrites the bytes from the match to the end of the
+  second branch, as the running code has them, with both branches NOP'd.
 - **Matches:** exactly 1 in the analysed `shaderapivk.dll` (byte scan of the copy, then the hit
   opened in REA; the same count as renderer.md's scan). Linux: exactly 1 in `shaderapivk.so`
   (IDA 9's search and a byte scan of the whole file).

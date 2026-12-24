@@ -599,8 +599,9 @@ copies the slot from the back buffer, and the skipped frames redraw that
 copy. The partner's slot is the remote-view slot, or with two local players
 the one `in_forceuser` does not send input to, so switching the controlled
 player moves the cap to the other half. The controlled view always renders
-every frame. With `ss_fullscreen_active` on, the default, local split-screen has no
-partner picture to reuse: the other slot is one pixel past the corner. The copy is the slot's finished picture: its unscaled rect
+every frame. With `ss_fullscreen_active` on, the default, local split-screen has
+no partner picture to reuse: the other slot is one pixel past the corner. The
+copy is the slot's finished picture: its unscaled rect
 (`CViewSetup::m_nUnscaled*`), HUD included. `RenderView` paints the slot's
 HUD itself, and the HUD's unscaled viewport is where `DisplayAdjustments`
 expands a `mat_viewportscale` render, so by the time the copy runs the
@@ -616,8 +617,7 @@ expands a pending `mat_viewportscale` picture before it. The fixes install on
 the first frame and the display adjustments attach once the render hook
 draws, usually a few frames later, so the row becomes available then
 (`DisplayHandover`, `src/fixes/latency/display_handover.h`; #511). If they never
-attach, the row stays unavailable and `p2sr_status` says why. Windows only
-for now: the Linux signatures are #541.
+attach, the row stays unavailable and `p2sr_status` says why.
 
 **Visual effect.** The partner's picture updates at N FPS instead of your
 frame rate. Set *Partner view rate* (Settings → Performance) to 0 to render it

@@ -249,9 +249,9 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 Anything a feature needs from the game goes through `engine/` and `core/events.h`.
 Features never sig-scan or hook on their own; they ask the engine layer for a new event or getter.
 Only `engine/`, `platform/`, `fixes/` and `frontend/` scan and hook. What they look for is declared once,
-for both OSes, with the game class it belongs to in `source_sdk/`. Until #1795 is through, `engine/`,
-`platform/` and `frontend/` still have signatures in their own per-OS files (`<area>/signatures_windows.cpp`,
-`<area>/signatures_linux.cpp`), which `game::profile_t` (task 0.3) aggregates.
+for both OSes, with the game class it belongs to in `source_sdk/`. Until #1795 is through, `engine/` still has
+signatures in per-OS files (`engine/signatures_windows.cpp`, `engine/signatures_linux.cpp`), which
+`game::profile_t` (task 0.3) leads to.
 
 ### Third-party
 | Library | Why | License |

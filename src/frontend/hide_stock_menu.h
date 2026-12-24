@@ -1,8 +1,8 @@
 #pragma once
 
+#include "engine/engine_vgui.h"
 #include "events.h"
-#include "interfaces/engine.h"
-#include "interfaces/vgui.h"
+#include "vgui/panel.h"
 
 #include <atomic>
 #include <cstddef>
@@ -20,13 +20,9 @@ namespace p2sr {
 		static constexpr std::size_t panel_count{ sizeof( panel_names ) / sizeof( panel_names[ 0 ] ) };
 		static constexpr int         max_depth{ 2 };
 
-		// whether this OS has the slots it needs.
-		static bool supported( ) noexcept;
-
 		~HideStockMenu( );
 
-		// follows the frames, and finds the game's interfaces once they are needed. false on an unsupported
-		// OS.
+		// follows the frames, and finds the game's interfaces once they are needed.
 		bool install( Events& events );
 		void remove( );
 

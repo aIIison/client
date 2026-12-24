@@ -67,6 +67,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 
 ### IMatchFramework (MATCHFRAMEWORK_001)
 
+- **Declared in:** `src/source_sdk/matchmaking/match_framework.h`.
 - **Module:** `matchmaking.dll` (Windows); `matchmaking.so` (Linux, #219)
 - **Function:** the match framework, `IMatchFramework`, exported through `CreateInterface` as
   `MATCHFRAMEWORK_001`. Vtable `0x10043ac4`: slots 0 to 7 are `IAppSystem`, 8 `RunFrame`
@@ -75,9 +76,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   15 `CreateSession` (`0x100106e0`), 16 `MatchSession` (`0x10010770`), 17 `AcceptInvite`
   (`0x1001b470`, empty), 18 `CloseSession` (`0x10010830`).
 - **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::connect`, `host`, `join`, `leave`,
-  `session` (#143). The constants are `IMatchFramework::version` and the slots `events_slot`,
-  `session_slot`, `create_session_slot`, `match_session_slot` and `close_session_slot` = 10, 12, 15, 16, 18
-  (`src/engine/interfaces/match.h`).
+  `session` (#143).
 - **Signature (Windows):** n/a: interface name and slots.
 - **Signature (Linux):** the same slots. `CMatchFramework`'s primary vtable is `0x864d4`
   (offset 0, typeinfo `0x864ac`): 10 (`0x3bcc0`) returns the events subscription object, 12
@@ -328,9 +327,8 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `GetStringForSymbol( symbol )`, slot 9 `GetSymbolForStringCaseSensitive( &case_insensitive,
   name, create )`. `GetString` (`0x100202a0`) turns a number node into a string in place, which
   is why the client reads values itself (`key_text`, `key_integer`, `key_uint64`).
-- **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (the export
-  `key_values_system_export`; the slots 3, 4 and 9 are `sdk::IKeyValuesSystem`'s
-  `symbol_for_string_slot`, `string_for_symbol_slot` and `symbol_for_string_case_slot`, the same on Linux, #219: `KeyValuesSystem( )` returns
+- **Used by:** `src/engine/key_values.*`; `MatchLobby::connect` (the export and the slots 3, 4 and 9 are declared in
+  `src/source_sdk/vstdlib/key_values_system.h`, the same on Linux, #219: `KeyValuesSystem( )` returns
   `0x64680`, `CKeyValuesSystem`'s vtable `0x46550` has 0 `RegisterSizeofKeyValues`, 3
   `GetSymbolForString( name, create )` (`0x22a70`), 4 `GetStringForSymbol` (`0x22a30`) and 9
   `GetSymbolForStringCaseSensitive` (`0x22cb0`), no destructor; `matchmaking.so` allocates
@@ -352,8 +350,10 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   game change; a changed layout would show as an empty lobby state, not a crash, because every
   read checks for null and the node's type.
 
-### steam_callback_{run_result, run, size}_slot
+### CCallbackBase, a Steam callback
 
+- **Declared in:** `src/source_sdk/steam/steam_api.h`. The compiler puts its slots in the same order as Valve's did;
+  a unit test checks that.
 - **Module:** `matchmaking.dll` (the model), `steam_api.dll` (registration)
 - **Function:** a Steam callback object is `CCallbackBase`: vtable pointer, `+4` flags (uint8),
   `+8` the callback id. matchmaking's
@@ -368,8 +368,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `SteamAPI_UnregisterCallback`. It lists a friend's invite in the lobby's Invites section; the
   stock `GameLobbyJoinRequested_t` listener still handles the overlay's accept.
 - **Signature (Windows):** n/a (slots 0 / 1 / 2 as above).
-- **Signature (Linux):** `steam_callback_run_slot = 0`, `steam_callback_run_result_slot = 1`,
-  `steam_callback_size_slot = 2` (#219). `matchmaking.so`'s
+- **Signature (Linux):** the two `Run`s are the other way round (#219). `matchmaking.so`'s
   `CCallbackManual< CMatchSteamInviteListener, GameLobbyJoinRequested_t >` vtable (`0x86920`):
   0 `Run( data )` (`0x3c350`, calls the listener's member function), 1 `Run( data,
   io_failure, call )` (`0x3c4c0`, calls slot 0's function), 2 `GetCallbackSizeBytes`
@@ -389,6 +388,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 
 ### Steam flat API exports
 
+- **Declared in:** `src/source_sdk/steam/steam_api.h`.
 - **Module:** `steam_api.dll` (Windows); `libsteam_api.so` (Linux, #219: every name above is
   a defined dynamic symbol, `nm -D --defined-only`, once each)
 - **Function:** `SteamAPI_SteamFriends_v017`, `SteamAPI_SteamMatchmaking_v009`,
@@ -399,7 +399,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `SteamAPI_ISteamUtils_IsOverlayEnabled`, `SteamAPI_RegisterCallback`,
   `SteamAPI_UnregisterCallback`; all `cdecl`.
 - **Used by:** `MatchLobby` (friends list, invites, overlay, and `MatchLobby::avatar`, the Steam
-  pictures of the invite list and of the boards' runners, #1091); field `steam_api_module`.
+  pictures of the invite list and of the boards' runners, #1091).
   `RequestUserInformation( id, false )` runs before `GetSmallFriendAvatar` so a user who isn't
   a friend gets a picture too (it is a no-op for a friend). These are flat-API exports, so no
   vtable slot is involved and nothing differs per OS.
