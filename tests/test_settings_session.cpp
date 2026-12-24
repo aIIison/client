@@ -245,6 +245,9 @@ namespace p2sr::tests {
 
 			for( std::size_t row = 0; row < *panel.row_count( ); ++row ) {
 				const row_t& shown = panel.rows( )[ row ];
+				if( shown.m_folded )
+					continue;
+
 				if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::owner ) )
 					text += std::string( text.empty( ) ? "" : "|" ) + shown.m_label + ":";
 				else if( shown.m_kind == static_cast< std::int32_t >( row_kind_t::setting ) )

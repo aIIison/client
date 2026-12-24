@@ -54,7 +54,7 @@
 			<div class="settings-list page-turn" data-class-turned="turned">
 				<scroll-spy data-attr-section="jump_section" data-attr-row="jump_row" data-attrif-instant="jump_instant" data-attr-serial="jump_serial" data-event-spy="spied(ev.section)"/>
 				<template src="p2sr-settings-search"/>
-				<div class="swap" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
+				<div class="list-row" data-class-hidden="searching" data-for="row : rows" data-attr-spy-row="row.index" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
 				<template src="p2sr-place-editor"/>
 			</div>
 

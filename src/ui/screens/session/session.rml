@@ -159,7 +159,7 @@
 					<div class="button small" data-event-click="practice()">Switch to Practice</div>
 				</div>
 				<div class="settings-list" data-model="settings">
-					<div class="swap page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling"><template src="p2sr-settings-row"/></div>
+					<div class="list-row page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling"><template src="p2sr-settings-row"/></div>
 					<template src="p2sr-place-editor"/>
 				</div>
 			</div>

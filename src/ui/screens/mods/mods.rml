@@ -252,7 +252,7 @@
 						<div class="mod-view-name">{{ view_name }}<span class="map-name" data-if="view_version != ''">{{ view_version }}</span></div>
 						<div class="button small" data-model="settings" data-event-click="restore()">Restore defaults</div>
 					</div>
-					<div class="swap page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 0 || row.kind == 3" data-attr-spy-row="row.id + 1048576"><template src="p2sr-settings-row"/></div>
+					<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 0 || row.kind == 3" data-attr-spy-row="row.id + 1048576"><template src="p2sr-settings-row"/></div>
 					<div data-model="settings"><template src="p2sr-place-editor"/></div>
 				</div>
 			</div>

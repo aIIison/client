@@ -5,12 +5,13 @@
 #include <RmlUi/Core/Property.h>
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 // what comes and goes in a screen or on the HUD opens and closes the space it takes, instead of moving everything
 // around it at once. every element with the theme's .swap class does, whenever its .hidden class changes: a margin
 // after it tweens between none and minus its own size, so what follows slides, and the theme fades it.
-// it changes at once in a document that is hidden or still fading in.
+// it changes at once in a document that is hidden or still fading in, and on a page that has just turned.
 namespace p2sr {
 	class FoldMotion final : public Rml::Plugin {
 	public:
@@ -42,8 +43,8 @@ namespace p2sr {
 			bool            m_closing{ };
 			bool            m_measured{ };  // m_open and m_closed are known
 
-			// the margin the document itself gave it, put back at the end.
-			std::optional< Rml::Property > m_own_margin;
+			// what the document's own style attributes said about the properties set meanwhile, put back at the end.
+			std::vector< std::pair< Rml::PropertyId, std::optional< Rml::Property > > > m_own;
 		};
 
 		int  GetEventClasses( ) override;
@@ -57,6 +58,8 @@ namespace p2sr {
 		bool    seen( Rml::Element& element ) const;
 
 		static void measure( fold_t& fold );
+		static void set( fold_t& fold, Rml::PropertyId id, const Rml::Property& value );
+		static void hold_size( fold_t& fold );
 		static void tween( const fold_t& fold );
 		static bool arrived( const fold_t& fold );
 		static void finish( const fold_t& fold );
@@ -64,5 +67,8 @@ namespace p2sr {
 		steady_fn_t           m_steady{ };
 		void*                 m_context{ };
 		std::vector< fold_t > m_folds;
+
+		// the list whose page turned in this update (.page-turn): its rows are others now, so they change at once.
+		Rml::ObserverPtr< Rml::Element > m_turned;
 	};
 }

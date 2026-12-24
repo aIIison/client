@@ -245,11 +245,10 @@ keep-in-view.whole-row {
 	position: absolute;
 }
 
-/* a row the search hides is gone at once (display: none): an opacity
-   transition on it would only be worked out on every frame for nothing.
-   Shown again, it still fades in. */
-.settings-list .swap.hidden {
-	transition: none;
+/* the rows a search hides, or that a page has no use for: gone and back at
+   once, all of them together, while what replaces them fades in. */
+.list-row.hidden {
+	display: none;
 }
 
 /* key binding, on every page that binds keys: a key row's button, and the

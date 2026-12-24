@@ -92,7 +92,7 @@ namespace p2sr::settings {
 		bool m_menu;       // it has a menu (set_row_menu): right-click or Shift+Enter
 		bool m_changed;    // a setting: its value isn't its default; a heading: a row under it isn't
 		bool m_focused;    // the keyboard's row (focus), while the keyboard is in use
-		bool m_folded;     // under an Advanced row that is closed
+		bool m_folded;     // under an Advanced row that is closed, or under a switch that isn't set for it
 		bool m_slider;     // a number with a slider before its field, in place of - and +
 
 		// its value as a number.
@@ -514,7 +514,7 @@ namespace p2sr::settings {
 		// a switch that is on (null: no switch above it).
 		setting_id_t session_setting( const session_row_t& row ) const;
 		bool         session_row_shown( const session_row_t& row ) const;
-		bool         follows_shown( const session_row_t* row ) const;
+		bool         waiting( setting_id_t setting ) const;
 
 		// one row: settings_model_rows.cpp.
 		void add_heading( row_kind_t kind, const char* label, const char* name, std::int32_t anchor );
