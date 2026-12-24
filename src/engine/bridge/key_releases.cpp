@@ -28,7 +28,7 @@ namespace p2sr {
 		m_count    = 0;
 		m_instance = this;
 
-		if( m_poll.install< &on_poll_input_state >( &input_system->PollInputState, modules.m_input_system ) )
+		if( m_PollInputState.install< &PollInputState >( &input_system->PollInputState, modules.m_input_system ) )
 			return true;
 
 		m_instance = nullptr;
@@ -42,12 +42,12 @@ namespace p2sr {
 		if( m_instance != this )
 			return;
 
-		m_poll.remove( );
+		m_PollInputState.remove( );
 		m_instance = nullptr;
 	}
 
-	void KeyReleases::on_poll_input_state( sdk::IInputSystem* input ) {
-		m_poll.original( input );
+	void KeyReleases::PollInputState( sdk::IInputSystem* input ) {
+		m_PollInputState.original( input );
 
 		if( m_instance )
 			m_instance->read_keys( input );

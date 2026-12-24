@@ -27,16 +27,6 @@ namespace p2sr::tests {
 	namespace {
 		// the engine bridge's interface slots (docs/re/engine_events.md).
 		bool test_bridge_slots( ) {
-			static_assert( sdk::IVEngineClient::get_local_player_slot == 12 );
-			static_assert( sdk::IVEngineClient::is_in_game_slot == 25 );
-			static_assert( sdk::IVEngineClient::is_connected_slot == 26 );
-			static_assert( sdk::IVEngineClient::is_drawing_loading_image_slot == 27 );
-			static_assert( sdk::IVEngineClient::get_level_name_short_slot == 53 );
-			static_assert( sdk::IVEngineClient::is_playing_demo_slot == 78 );
-			static_assert( sdk::IVEngineClient::is_recording_demo_slot == 79 );
-			static_assert( sdk::IVEngineClient::is_paused_slot == 86 );
-			static_assert( sdk::IVEngineClient::is_split_screen_active_slot == 132 );
-			static_assert( sdk::IVEngineClient::key_binding_for_key_slot == 22 );
 			static_assert( sdk::IMaterialSystem::get_current_config_slot == 21 );
 			static_assert( sdk::IBaseClientDLL::shutdown_slot == 4 );
 			static_assert( sdk::IBaseClientDLL::level_init_post_entity_slot == 6 );
@@ -58,7 +48,6 @@ namespace p2sr::tests {
 			static_assert( sdk::IVEngineServer::get_client_convar_value_slot == 55 );
 
 			// the coop connection's (docs/re/coop.md "Connection quality").
-			static_assert( sdk::IVEngineClient::get_net_channel_info_slot == 74 );
 			static_assert( sdk::IVEngineServer::get_player_net_info_slot == 21 );
 			static_assert( sdk::INetChannelInfo::get_avg_latency_slot == 10 );
 			static_assert( sdk::INetChannelInfo::get_avg_loss_slot == 11 );

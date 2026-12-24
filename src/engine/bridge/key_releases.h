@@ -55,14 +55,14 @@ namespace p2sr {
 
 	private:
 		// IInputSystem::PollInputState: lets the game read, then goes through what that brought.
-		static void on_poll_input_state( sdk::IInputSystem* input );
+		static void PollInputState( sdk::IInputSystem* input );
 
 		// takes the filter's keys out of the read and keeps the rest.
 		void read_keys( sdk::IInputSystem* input );
 
 		static KeyReleases* m_instance;
 
-		static inline Hook< void( sdk::IInputSystem* input ) > m_poll;
+		static inline Hook< void( sdk::IInputSystem* input ) > m_PollInputState;
 
 		struct key_t {
 			std::int32_t m_code;

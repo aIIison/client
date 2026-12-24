@@ -37,7 +37,7 @@ namespace p2sr {
 		m_sent.store( 0, std::memory_order_relaxed );
 		m_instance = this;
 
-		if( m_in_pvs.install< &on_in_pvs >( &sdk::CServerNetworkProperty::IsInPVS ) )
+		if( m_IsInPVS.install< &IsInPVS >( &sdk::CServerNetworkProperty::IsInPVS ) )
 			return true;
 
 		m_instance = nullptr;
@@ -48,7 +48,7 @@ namespace p2sr {
 		if( m_instance != this )
 			return;
 
-		m_in_pvs.remove( );
+		m_IsInPVS.remove( );
 		m_instance = nullptr;
 	}
 
@@ -67,10 +67,10 @@ namespace p2sr {
 		       heavy_entity( edict->m_fStateFlags, entity->m_iClassname( ) );
 	}
 
-	bool HeavyEntities::on_in_pvs( sdk::CServerNetworkProperty* property, const void* info ) {
+	bool HeavyEntities::IsInPVS( sdk::CServerNetworkProperty* property, const void* info ) {
 		HeavyEntities* self = m_instance;
 		if( !self || !self->active( ) || !self->heavy( *property ) )
-			return m_in_pvs.original( property, info );
+			return m_IsInPVS.original( property, info );
 
 		// a heavy entity is always sent. one line for the game's whole session, the first time; the game tests read it.
 		if( self->m_sent.fetch_add( 1, std::memory_order_relaxed ) == 0 )

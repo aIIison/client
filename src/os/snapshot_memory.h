@@ -3,14 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 
-// the address the current function returns to: who called a hook.
-#if defined( _MSC_VER )
-#include <intrin.h>
-#define P2SR_RETURN_ADDRESS( ) _ReturnAddress( )
-#else
-#define P2SR_RETURN_ADDRESS( ) __builtin_return_address( 0 )
-#endif
-
 // the operating system's side of instant savestates (docs/re/savestates.md). everything here is
 // safe while the other threads are stopped: none of it takes a lock a stopped thread may hold,
 // allocates or logs.

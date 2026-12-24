@@ -193,10 +193,8 @@ namespace p2sr {
 
 		// the wait for input while the game isn't focused.
 		require( m_no_focus_sleep.install( m_modules ),
-		         why( names.sleep_until_input_slot,
-		              "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an "
-		              "unfocused game still slows down",
-		              "no_focus_sleep: not ported to this OS yet; an unfocused game still slows down" ) );
+		         "no_focus_sleep: the input system or its SleepUntilInput slot wasn't found on this build; an "
+		         "unfocused game still slows down" );
 
 		// the mouse, read on a thread of its own. on Linux the game's read of the mouse comes first: the viewsnaps'
 		// count divider works there without the thread too, and the client says so when it isn't there

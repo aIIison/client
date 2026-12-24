@@ -35,8 +35,6 @@ namespace p2sr::tests {
 		// game profile whose signatures parse. a null field is unavailable on
 		// this OS, so only filled fields are checked.
 		bool test_interface_abi_contract( ) {
-			static_assert( sdk::IVEngineClient::get_screen_size_slot == 5 );
-			static_assert( sdk::IVEngineClient::get_max_clients_slot == 20 );
 			static_assert( sdk::IEngineVGui::paint_slot == 14 );
 			static_assert( sdk::ISurface::get_font_tall_slot == 72 );
 			static_assert( sdk::ISurface::get_kerned_char_width_slot == 147 );

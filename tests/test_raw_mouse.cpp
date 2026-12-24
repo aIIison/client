@@ -2,11 +2,13 @@
 #include "address.h"
 #include "config.h"
 #include "detour.h"
+#include "engine/engine_client.h"
 #include "feature_table.h"
 #include "fixes.h"
 #include "fixes_signatures.h"
+#include "inputsystem/input_system.h"
+#include "launcher/sdl_manager.h"
 #include "x86.h"
-#include "platform_signatures.h"
 #include "raw_mouse.h"
 #include "settings/feature_settings.h"
 #include "fixes_test_support.h"
@@ -334,8 +336,8 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the four virtuals at their starts (docs/re/raw_mouse.md); Windows has no GetMouseDelta signature.
-		bool raw_mouse_on_windows( const game::platform_signatures_t& ported ) {
+		// the four virtuals on Windows at their starts (docs/re/raw_mouse.md).
+		bool mouse_methods_on_windows( ) {
 			static constexpr std::uint8_t attached_window[]{ 0x8b, 0x81, 0x90, 0x09, 0x00, 0x00, 0xc3 };
 			static constexpr std::uint8_t set_cursor_icon[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x50, 0x89,
 			                                                 0x81, 0x60, 0x3e, 0x00, 0x00, 0xff, 0x15 };
@@ -343,15 +345,16 @@ namespace p2sr::tests {
 			                                                   0x8b, 0xf9, 0x39, 0xb7, 0xc4, 0x3d, 0x00, 0x00 };
 			static constexpr std::uint8_t accumulators[]{ 0x55, 0x8b, 0xec, 0x8b, 0x81, 0xbc, 0x3d, 0x00, 0x00, 0x8b,
 			                                              0x55, 0x08, 0x89, 0x02, 0x8b, 0x81, 0xc0, 0x3d, 0x00, 0x00 };
-			return !ported.mouse_delta_code && !ported.mouse_sums_code &&
-			       matches_recorded( ported.attached_window_code, attached_window, sizeof( attached_window ) ) &&
-			       matches_recorded( ported.set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
-			       matches_recorded( ported.set_mouse_capture_code, set_mouse_capture, sizeof( set_mouse_capture ) ) &&
-			       matches_recorded( ported.raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
+			using mouse_t = sdk::InputSystemMouse;
+			return matches_recorded( mouse_t::get_attached_window_code, attached_window, sizeof( attached_window ) ) &&
+			       matches_recorded( mouse_t::set_cursor_icon_code, set_cursor_icon, sizeof( set_cursor_icon ) ) &&
+			       matches_recorded( mouse_t::set_mouse_capture_code, set_mouse_capture,
+			                         sizeof( set_mouse_capture ) ) &&
+			       matches_recorded( mouse_t::get_raw_mouse_accumulators_code, accumulators, sizeof( accumulators ) );
 		}
 
-		// Linux has GetMouseDelta whole, in the engine and in the launcher, and none of the input system's checks.
-		bool raw_mouse_on_linux( const game::platform_signatures_t& ported ) {
+		// Linux has GetMouseDelta whole, in the engine and in the launcher.
+		bool mouse_methods_on_linux( ) {
 			static constexpr std::uint8_t mouse_delta[]{ 0xa1, 0xf4, 0x6f, 0xc3, 0x00, 0x0f, 0xb6, 0x4c,
 			                                             0x24, 0x10, 0x8b, 0x10, 0x89, 0x44, 0x24, 0x04,
 			                                             0x89, 0x4c, 0x24, 0x10, 0xff, 0x62, 0x54 };
@@ -361,10 +364,8 @@ namespace p2sr::tests {
 			    0x0f, 0xef, 0xc0, 0x89, 0x0a, 0x8b, 0x54, 0x24, 0x0c, 0xf3, 0x0f, 0x2a, 0x40, 0x28, 0xf3,
 			    0x0f, 0x59, 0x80, 0xd4, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x2c, 0xc8, 0x89, 0x0a, 0xc7, 0x40,
 			    0x28, 0x00, 0x00, 0x00, 0x00, 0xc7, 0x40, 0x24, 0x00, 0x00, 0x00, 0x00, 0xc3 };
-			return matches_recorded( ported.mouse_delta_code, mouse_delta, sizeof( mouse_delta ) ) &&
-			       matches_recorded( ported.mouse_sums_code, mouse_sums, sizeof( mouse_sums ) ) &&
-			       !ported.attached_window_code && !ported.set_cursor_icon_code && !ported.set_mouse_capture_code &&
-			       !ported.raw_mouse_accumulators_code;
+			return matches_recorded( sdk::IVEngineClient::get_mouse_delta_code, mouse_delta, sizeof( mouse_delta ) ) &&
+			       matches_recorded( sdk::CSDLMgr::get_mouse_delta_code, mouse_sums, sizeof( mouse_sums ) );
 		}
 
 		// the thread takes Windows' legacy mouse messages only while the game holds the mouse for mouse look: captured,
@@ -387,13 +388,8 @@ namespace p2sr::tests {
 
 			mouse.set_enabled( false );
 
-			const game::platform_signatures_t& ported = game::portal2_platform_signatures( );
-
-			// exactly one OS's bytes match.
-			const bool on_windows = raw_mouse_on_windows( ported );
-			const bool on_linux   = raw_mouse_on_linux( ported );
-
-			return on_windows != on_linux;
+			// the code that shows where the game's fields are is the recorded one.
+			return mouse_methods_on_windows( ) && mouse_methods_on_linux( );
 		}
 
 		// what the raw mouse row told the client.

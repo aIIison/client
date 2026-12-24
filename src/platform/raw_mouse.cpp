@@ -1,15 +1,11 @@
 #include "raw_mouse.h"
 
-#include "address.h"
 #include "console_commands.h"
+#include "engine/engine_client.h"
+#include "game_modules.h"
 #include "interface_factory.h"
 #include "interfaces/cvar.h"
-#include "interfaces/engine.h"
-#include "inputsystem/input_system.h"
-#include "interfaces/launcher.h"
-#include "pattern.h"
-#include "platform_signatures.h"
-#include "snapshot_memory.h"
+#include "launcher/sdl_manager.h"
 
 namespace p2sr {
 	namespace {
@@ -20,47 +16,25 @@ namespace p2sr {
 		// the reads between two lookups of m_rawinput while it isn't there.
 		constexpr std::uint32_t lookup_interval{ 1000 };
 
-		// where the call inside a dropped read's signature returns to.
-		constexpr std::ptrdiff_t dropped_read_return{ 24 };
+		// the client's two calls of the input system's GetRawMouseAccumulators that drop what they read, up to their
+		// return: the game takes the mouse, and clears it while it leaves a level. a call returns to [1: ].
+		constexpr Signature mouse_taken{ sdk::client,
+		                                 "8B 0D ? ? ? ? 8B 11 8B 92 C8 00 00 00 8D 45 FC 50 8D 45 F8 50 FF D2 "
+		                                 "[1: 5E 5F 8B E5 5D C3]",
+		                                 on_linux( nullptr ) };
+		constexpr Signature mouse_cleared{ sdk::client,
+		                                   "8B 0D ? ? ? ? 8B 01 8B 80 C8 00 00 00 8D 55 FC 52 8D 55 F8 52 FF D0 "
+		                                   "[1: 5E 5F 8B E5 5D C3]",
+		                                   on_linux( nullptr ) };
 
-		// the slot's function starts with code.
-		bool slot_code( void** vtable, std::size_t slot, const char* code, const Module& module ) noexcept {
-			void** entry = vtable + slot;
-			if( !code || !module.contains( Address{ entry }, sizeof( void* ) ) ||
-			    !module.contains( Address{ *entry }, 1 ) )
-				return false;
+		// whether InputSystemMouse's fields are the ones this build's code reads and writes (docs/re/raw_mouse.md).
+		bool mouse_fields_match( const sdk::IInputSystem& input, const Module& module ) {
+			using mouse_t = sdk::InputSystemMouse;
 
-			const pattern::bytes_t bytes = pattern::parse( code );
-			if( bytes.empty( ) || !module.contains( Address{ *entry }, bytes.size( ) ) )
-				return false;
-
-			return pattern::find( Address{ *entry }, bytes.size( ), bytes ) == Address{ *entry };
-		}
-
-		// the fields InputSystemMouse names are the ones this build's code
-		// reads and writes (docs/re/raw_mouse.md).
-		bool mouse_fields_match( void** vtable, const Module& module, const game::platform_signatures_t& game ) {
-			struct check_t {
-				std::size_t m_slot;
-				const char* m_code;
-			};
-
-			const check_t checks[]{
-			    { sdk::IInputSystem::attached_window_slot, game.attached_window_code },
-			    { sdk::IInputSystem::set_cursor_icon_slot, game.set_cursor_icon_code },
-			    { sdk::IInputSystem::set_mouse_capture_slot, game.set_mouse_capture_code },
-			    { sdk::IInputSystem::raw_mouse_accumulators_slot, game.raw_mouse_accumulators_code },
-			};
-			for( const check_t& check : checks )
-				if( !slot_code( vtable, check.m_slot, check.m_code, module ) )
-					return false;
-
-			return true;
-		}
-
-		const void* dropped_read( const Module& client, const char* signature ) {
-			const Address read = client.find( signature );
-			return read ? read.add( dropped_read_return ).as< const void* >( ) : nullptr;
+			return ( &input.GetAttachedWindow ).starts_with( mouse_t::get_attached_window_code, module ) &&
+			       ( &input.SetCursorIcon ).starts_with( mouse_t::set_cursor_icon_code, module ) &&
+			       ( &input.SetMouseCapture ).starts_with( mouse_t::set_mouse_capture_code, module ) &&
+			       ( &input.GetRawMouseAccumulators ).starts_with( mouse_t::get_raw_mouse_accumulators_code, module );
 		}
 	}
 
@@ -71,109 +45,102 @@ namespace p2sr {
 	}
 
 	bool RawMouse::install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client ) {
-		const char* const code = game::portal2_platform_signatures( ).mouse_delta_code;
-		if( m_instance || divider_installed( ) || !modules.m_engine || !engine_client || !code )
+		if( m_instance || divider_installed( ) || !engine_client )
 			return false;
 
-		void** vtable = *reinterpret_cast< void*** >( engine_client );
-		if( !vtable || !slot_code( vtable, sdk::IVEngineClient::get_mouse_delta_slot, code, modules.m_engine ) )
+		const auto entry = &engine_client->GetMouseDelta;
+		if( !entry.starts_with( sdk::IVEngineClient::get_mouse_delta_code, modules.m_engine ) )
 			return false;
 
-		m_instance = this;
-		if( !m_mouse_delta.install( vtable + sdk::IVEngineClient::get_mouse_delta_slot,
-		                            reinterpret_cast< void* >( &GetMouseDelta ) ) ) {
-			remove( );
-			return false;
-		}
+		// its first instruction loads the launcher's object, whose sums it hands out.
+		m_launcher_place = Address{ *entry.m_slot }.operand< sdk::CSDLMgr** >( 1 );
+		m_instance       = this;
 
-		return true;
-	}
-
-	bool RawMouse::install( const portal2_modules_t& modules, sdk::ICvar* cvar ) {
-		const bool other = m_instance && m_instance != this;
-		if( other || installed( ) || !modules.m_input_system || !cvar )
-			return false;
-
-		auto* const input_system =
-		    static_cast< void** >( sdk::InterfaceFactory{ modules.m_input_system }.get( sdk::IInputSystem::version ) );
-		if( !input_system || !*input_system )
-			return false;
-
-		// the counts go to the engine client's read (Linux) or to the input system's (Windows).
-		if( m_mouse_delta.installed( ) )
-			return find_launcher( ) && install_poll( modules, input_system );
-
-		m_instance = this;
-		if( install_accumulators( modules, cvar, input_system ) && install_poll( modules, input_system ) )
+		if( m_GetMouseDelta.install< &GetMouseDelta >( entry, modules.m_engine ) )
 			return true;
 
 		remove( );
 		return false;
 	}
 
-	// the launcher's object, whose sums the engine client's read hands out: that read's first instruction loads it.
+	bool RawMouse::install( const portal2_modules_t& modules, sdk::ICvar* cvar ) {
+		const bool other = m_instance && m_instance != this;
+		if( other || installed( ) || !cvar )
+			return false;
+
+		auto* const input = sdk::InterfaceFactory{ modules.m_input_system }.get< sdk::IInputSystem >( );
+		if( !input )
+			return false;
+
+		// the counts go to the engine client's read (Linux) or to the input system's (Windows).
+		if( m_GetMouseDelta.installed( ) )
+			return find_launcher( ) && install_poll( modules, input );
+
+		m_instance = this;
+		if( install_accumulators( modules, cvar, input ) && install_poll( modules, input ) )
+			return true;
+
+		remove( );
+		return false;
+	}
+
+	// KeyReleases hooks this read first, and ours calls on to it.
+	bool RawMouse::install_poll( const portal2_modules_t& modules, sdk::IInputSystem* input ) {
+		return m_PollInputState.install_on_top< &PollInputState >( &input->PollInputState, modules.m_input_system );
+	}
+
 	bool RawMouse::find_launcher( ) {
-		const Address read{ m_mouse_delta.previous( ) };
-		void** const  launcher = **read.add( 1 ).as< void**** >( );
-		if( !launcher || !*launcher )
+		sdk::CSDLMgr* const launcher = m_launcher_place ? *m_launcher_place : nullptr;
+		if( !launcher )
 			return false;
 
-		void** const vtable = static_cast< void** >( *launcher );
-		const Module module = Module::containing( vtable );
-		const char*  code   = game::portal2_platform_signatures( ).mouse_sums_code;
-		if( !slot_code( vtable, sdk::CSDLMgr::get_mouse_delta_slot, code, module ) )
+		// the sums are where the launcher's own code has them.
+		const auto   entry  = &launcher->GetMouseDelta;
+		const Module module = Module::containing( entry.m_slot );
+		if( !entry.starts_with( sdk::CSDLMgr::get_mouse_delta_code, module ) )
 			return false;
 
-		m_launcher = reinterpret_cast< sdk::CSDLMgr* >( launcher );
-
+		m_launcher = launcher;
 		return true;
 	}
 
-	bool RawMouse::install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar, void** input_system ) {
-		void** const                       vtable = static_cast< void** >( *input_system );
-		const game::platform_signatures_t& game   = game::portal2_platform_signatures( );
-		if( !mouse_fields_match( vtable, modules.m_input_system, game ) )
+	bool RawMouse::install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar,
+	                                     sdk::IInputSystem* input ) {
+		if( !mouse_fields_match( *input, modules.m_input_system ) )
 			return false;
 
 		// m_rawinput is the client's, registered when client.dll starts: it
 		// may come after this, so it is looked up again until it is there.
 		m_cvar      = cvar;
 		m_raw_input = static_cast< const ConVar* >( cvar->FindVar( "m_rawinput" ) );
-		m_input     = reinterpret_cast< sdk::InputSystemMouse* >( input_system );
+		m_input     = reinterpret_cast< sdk::InputSystemMouse* >( input );
 
-		m_taken_return   = dropped_read( modules.m_client, game.mouse_taken_read );
-		m_cleared_return = dropped_read( modules.m_client, game.mouse_cleared_read );
+		m_taken_return   = mouse_taken.find( ).mark( 1 ).m_start.as< const void* >( );
+		m_cleared_return = mouse_cleared.find( ).mark( 1 ).m_start.as< const void* >( );
 
-		return m_accumulators.install( vtable + sdk::IInputSystem::raw_mouse_accumulators_slot,
-		                               reinterpret_cast< void* >( &GetRawMouseAccumulators ) );
-	}
-
-	// KeyReleases hooks PollInputState first, so the slot may point into the
-	// client already; VmtHook chains to whatever it points to.
-	bool RawMouse::install_poll( const portal2_modules_t& modules, void** input_system ) {
-		void** const poll = ( &reinterpret_cast< sdk::IInputSystem* >( input_system )->PollInputState ).m_slot;
-		if( !modules.m_input_system.contains( Address{ poll }, sizeof( void* ) ) || !*poll )
-			return false;
-
-		return m_poll.install( poll, reinterpret_cast< void* >( &PollInputState ) );
+		return m_GetRawMouseAccumulators.install_with_caller< &GetRawMouseAccumulators >(
+		    &input->GetRawMouseAccumulators, modules.m_input_system );
 	}
 
 	void RawMouse::remove( ) {
 		stop( );
-		m_wanted       = false;
-		m_start_failed = false;
-		m_poll.remove( );
-		m_accumulators.remove( );
-		m_mouse_delta.remove( );
+		m_wanted         = false;
+		m_start_failed   = false;
 		m_input          = nullptr;
 		m_launcher       = nullptr;
+		m_launcher_place = nullptr;
 		m_cvar           = nullptr;
 		m_raw_input      = nullptr;
 		m_taken_return   = nullptr;
 		m_cleared_return = nullptr;
 
-		if( m_instance == this )
-			m_instance = nullptr;
+		if( m_instance != this )
+			return;
+
+		m_PollInputState.remove( );
+		m_GetRawMouseAccumulators.remove( );
+		m_GetMouseDelta.remove( );
+		m_instance = nullptr;
 	}
 
 	// the game's next read of the input starts the thread.
@@ -211,14 +178,11 @@ namespace p2sr {
 			m_latch.read( m_launcher->m_nMouseX, m_launcher->m_nMouseY );
 	}
 
-	void P2SR_THISCALL_HOOK RawMouse::PollInputState( void* self P2SR_EDX ) {
-		RawMouse*  mouse    = m_instance;
-		const auto original = mouse ? mouse->m_poll.previous< poll_fn_t >( ) : nullptr;
-		if( !original )
-			return;
+	void RawMouse::PollInputState( sdk::IInputSystem* input ) {
+		m_PollInputState.original( input );
 
-		original( self );
-		mouse->after_poll( );
+		if( m_instance )
+			m_instance->after_poll( );
 	}
 
 	void RawMouse::after_poll( ) {
@@ -259,16 +223,14 @@ namespace p2sr {
 		return m_input->m_hAttachedWnd;
 	}
 
-	void P2SR_THISCALL_HOOK RawMouse::GetRawMouseAccumulators( void* self P2SR_EDX, int* x, int* y ) {
-		const void* const caller   = P2SR_RETURN_ADDRESS( );
-		RawMouse*         mouse    = m_instance;
-		const auto        original = mouse ? mouse->m_accumulators.previous< accumulators_fn_t >( ) : nullptr;
-		if( !original )
-			return;
-
+	void RawMouse::GetRawMouseAccumulators( const void* caller, sdk::IInputSystem* input, int* x, int* y ) {
 		// the game's own sums: reports its window got before the thread took
 		// the mouse, or after the game registered it again.
-		original( self, x, y );
+		m_GetRawMouseAccumulators.original( input, x, y );
+
+		RawMouse* const mouse = m_instance;
+		if( !mouse )
+			return;
 
 		const bool dropped = caller == mouse->m_taken_return || caller == mouse->m_cleared_return;
 		if( !dropped )
@@ -282,17 +244,13 @@ namespace p2sr {
 		hand_out_mouse_read( mouse->m_latch, mouse->m_divider, *x, *y, dropped );
 	}
 
-	void P2SR_THISCALL_HOOK RawMouse::GetMouseDelta( void* self P2SR_EDX, int* x, int* y, bool ignore_next ) {
-		RawMouse*  mouse    = m_instance;
-		const auto original = mouse ? mouse->m_mouse_delta.previous< mouse_delta_fn_t >( ) : nullptr;
-		if( !original )
-			return;
-
-		original( self, x, y, ignore_next );
+	void RawMouse::GetMouseDelta( sdk::IVEngineClient* engine_client, int* x, int* y, bool ignore_next ) {
+		m_GetMouseDelta.original( engine_client, x, y, ignore_next );
 
 		// the game takes the mouse and throws away what it did before that:
 		// the view doesn't turn by it, so the divider mustn't see it.
-		if( ignore_next )
+		RawMouse* const mouse = m_instance;
+		if( !mouse || ignore_next )
 			return;
 
 		++mouse->m_reads;

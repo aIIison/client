@@ -83,11 +83,6 @@ namespace p2sr::game {
 		const char*    xinput_get_state_call{ };
 		std::ptrdiff_t xref_xinput_get_state_pointer{ };
 
-		// no_focus_sleep: the input system's interface, and the slot of its SleepUntilInput( longest sleep
-		// in ms ), which the fix replaces.
-		const char* input_system_interface{ };
-		std::size_t sleep_until_input_slot{ };
-
 		// occlusion_skip: RecomputeOccluderEdgeList loading host_state's worldbrush, and with it the offset
 		// of its numoccluders. then the client's only call of ExtractOccludedRenderables, and that
 		// function.

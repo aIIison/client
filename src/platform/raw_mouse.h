@@ -1,9 +1,9 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "inputsystem/input_system.h"
 #include "portal2_context.h"
 #include "raw_input.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -13,7 +13,6 @@ namespace p2sr {
 		class ICvar;
 		class IVEngineClient;
 		struct CSDLMgr;
-		struct InputSystemMouse;
 	}
 
 	struct ConVar;
@@ -173,13 +172,14 @@ namespace p2sr {
 		void set_enabled( bool enabled );
 
 		bool installed( ) const noexcept {
-			return m_poll.installed( );
+			return m_PollInputState.installed( );
 		}
 
 		// the game's read of the mouse goes through the count divider, and the reads it drops
 		// are told apart.
 		bool divider_installed( ) const noexcept {
-			return ( m_accumulators.installed( ) && m_taken_return && m_cleared_return ) || m_mouse_delta.installed( );
+			return ( m_GetRawMouseAccumulators.installed( ) && m_taken_return && m_cleared_return ) ||
+			       m_GetMouseDelta.installed( );
 		}
 
 		bool running( ) const noexcept {
@@ -223,16 +223,19 @@ namespace p2sr {
 		}
 
 	private:
-		using poll_fn_t         = void( P2SR_THISCALL* )( void* );
-		using accumulators_fn_t = void( P2SR_THISCALL* )( void*, int*, int* );
-		using mouse_delta_fn_t  = void( P2SR_THISCALL* )( void*, int*, int*, bool );
+		// the input system's read of the devices; its raw mouse sums, for the client (Windows); and the engine client's
+		// read of the mouse, for the client (Linux).
+		static void PollInputState( sdk::IInputSystem* input );
+		static void GetRawMouseAccumulators( const void* caller, sdk::IInputSystem* input, int* x, int* y );
+		static void GetMouseDelta( sdk::IVEngineClient* engine_client, int* x, int* y, bool ignore_next );
 
-		static void P2SR_THISCALL_HOOK PollInputState( void* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK GetRawMouseAccumulators( void* self P2SR_EDX, int* x, int* y );
-		static void P2SR_THISCALL_HOOK GetMouseDelta( void* self P2SR_EDX, int* x, int* y, bool ignore_next );
+		static inline Hook< void( sdk::IInputSystem* input ) >                 m_PollInputState;
+		static inline Hook< void( sdk::IInputSystem* input, int* x, int* y ) > m_GetRawMouseAccumulators;
+		static inline Hook< void( sdk::IVEngineClient* engine_client, int* x, int* y, bool ignore_next ) >
+		    m_GetMouseDelta;
 
-		bool install_poll( const portal2_modules_t& modules, void** input_system );
-		bool install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar, void** input_system );
+		bool install_poll( const portal2_modules_t& modules, sdk::IInputSystem* input );
+		bool install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar, sdk::IInputSystem* input );
 		bool find_launcher( );
 
 		void  start( void* window );
@@ -243,11 +246,9 @@ namespace p2sr {
 
 		static RawMouse* m_instance;
 
-		VmtHook                m_poll;
-		VmtHook                m_accumulators;
-		VmtHook                m_mouse_delta;
-		sdk::InputSystemMouse* m_input{ };     // Windows
-		sdk::CSDLMgr*          m_launcher{ };  // Linux
+		sdk::InputSystemMouse* m_input{ };           // Windows
+		sdk::CSDLMgr*          m_launcher{ };        // Linux
+		sdk::CSDLMgr**         m_launcher_place{ };  // where the engine keeps it
 		sdk::ICvar*            m_cvar{ };
 		const ConVar*          m_raw_input{ };  // null until the client registers it
 		std::uint32_t          m_lookup_polls{ };

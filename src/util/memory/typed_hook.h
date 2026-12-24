@@ -6,51 +6,23 @@
 #include "function.h"
 #include "hook.h"
 #include "module.h"
+#include "return_address.h"
 #include "virtual.h"
 
 namespace p2sr {
 
-	template < typename function_t >
-	class Hook;
-
-	// replaces a member function of the game with a plain function of ours, which gets the object first and calls on to
-	// original( ). a Hook is static: when another tool patched the function after us, ours is still called after its
-	// removal.
-	template < typename return_t, typename object_t, typename... args_t >
-	class Hook< return_t( object_t*, args_t... ) > {
+	// what both kinds of Hook below are made of: one change in the game, and the way to what was there.
+	class HookedFunction {
 	public:
-		using callback_fn_t = return_t ( * )( object_t*, args_t... );
-
-		Hook( ) : m_parts{ } {
+		HookedFunction( ) : m_parts{ } {
 		}
 
 		// takes nothing out: at the game's exit a static may go before the feature that removes it.
-		~Hook( ) {
+		~HookedFunction( ) {
 		}
 
-		Hook( const Hook& )            = delete;
-		Hook& operator=( const Hook& ) = delete;
-
-		// from the function's first bytes on. false, changing nothing, when it wasn't found or can't be patched.
-		template < callback_fn_t callback >
-		bool install( function_address_t< return_t( object_t*, args_t... ) > function ) {
-			if( next( ) )
-				return false;
-
-			return m_parts.m_detour.install( function.m_function, function.m_prologue,
-			                                 reinterpret_cast< void* >( &called_by_game< callback > ) );
-		}
-
-		// in its class's method table. false, changing nothing, when the table's entry or the function in it isn't in
-		// the module they belong to.
-		template < callback_fn_t callback >
-		bool install( slot_address_t< return_t( args_t... ) > entry, const Module& module ) {
-			if( next( ) || !module.contains( Address{ entry.m_slot }, sizeof( void* ) ) )
-				return false;
-
-			return module.contains( Address{ *entry.m_slot } ) &&
-			       m_parts.m_method.install( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
-		}
+		HookedFunction( const HookedFunction& )            = delete;
+		HookedFunction& operator=( const HookedFunction& ) = delete;
 
 		// false when another tool changed it after us: then it stays, and so does the way to the original.
 		bool remove( ) {
@@ -59,6 +31,83 @@ namespace p2sr {
 
 		bool installed( ) const noexcept {
 			return m_parts.m_detour.installed( ) || m_parts.m_method.installed( );
+		}
+
+	protected:
+		// from the function's first bytes on.
+		bool replace_function( const found_signature_t& function, void* ours ) {
+			return !next( ) && m_parts.m_detour.install( function.m_address.as< void* >( ), function.m_prologue, ours );
+		}
+
+		// in a method table of that module.
+		bool replace_entry( void** entry, const Module& module, void* ours ) {
+			return !next( ) && module.contains( Address{ entry }, sizeof( void* ) ) && *entry &&
+			       m_parts.m_method.install( entry, ours );
+		}
+
+		// what was there before. both are set before the game can reach ours.
+		void* next( ) const noexcept {
+			void* const trampoline = m_parts.m_detour.trampoline( );
+			return trampoline ? trampoline : m_parts.m_method.previous( );
+		}
+
+	private:
+		// only the one it was installed with is used.
+		struct parts_t {
+			Detour  m_detour;
+			VmtHook m_method;
+		};
+
+		// in a union, so that nothing destroys them.
+		union {
+			parts_t m_parts;
+		};
+	};
+
+	// replaces a function of the game with a plain function of ours, which calls on to original( ). a Hook is static:
+	// when another tool patched the function after us, ours is still called after its removal.
+	template < typename function_t >
+	class Hook;
+
+	// a member function's callback gets the object first.
+	template < typename return_t, typename object_t, typename... args_t >
+	class Hook< return_t( object_t*, args_t... ) > : public HookedFunction {
+	public:
+		using address_t          = function_address_t< return_t( object_t*, args_t... ) >;
+		using entry_t            = slot_address_t< return_t( args_t... ) >;
+		using callback_fn_t      = return_t ( * )( object_t*, args_t... );
+		using callback_from_fn_t = return_t ( * )( const void* caller, object_t*, args_t... );
+
+		// from the function's first bytes on. false, changing nothing, when it wasn't found or can't be patched.
+		template < callback_fn_t callback >
+		bool install( const address_t& function ) {
+			return replace_function( function, reinterpret_cast< void* >( &called_by_game< callback > ) );
+		}
+
+		// in its class's method table. false, changing nothing, when the table's entry or the function in it isn't in
+		// the module they belong to.
+		template < callback_fn_t callback >
+		bool install( entry_t entry, const Module& module ) {
+			return unhooked( entry, module ) && install_on_top< callback >( entry, module );
+		}
+
+		// the same for a table whose entry somebody may have hooked before us: ours calls on to theirs.
+		template < callback_fn_t callback >
+		bool install_on_top( entry_t entry, const Module& module ) {
+			return replace_entry( entry.m_slot, module, reinterpret_cast< void* >( &called_by_game< callback > ) );
+		}
+
+		// the same with a callback that also gets where the game's call of it returns to.
+		template < callback_from_fn_t callback >
+		bool install_with_caller( entry_t entry, const Module& module ) {
+			return unhooked( entry, module ) &&
+			       replace_entry( entry.m_slot, module, reinterpret_cast< void* >( &called_from< callback > ) );
+		}
+
+		// in the method table too, for a function that was found and is in exactly one entry of its module.
+		template < callback_fn_t callback >
+		bool install_in_table( const address_t& function, const Module& module ) {
+			return install< callback >( entry_t{ module.unique_slot( function.m_address ) }, module );
 		}
 
 		// what the function did before. does nothing and returns an empty value once the hook is out.
@@ -70,28 +119,40 @@ namespace p2sr {
 	private:
 		using original_fn_t = return_t( P2SR_THISCALL* )( object_t*, args_t... );
 
+		static bool unhooked( entry_t entry, const Module& module ) {
+			return module.contains( Address{ entry.m_slot }, sizeof( void* ) ) &&
+			       module.contains( Address{ *entry.m_slot } );
+		}
+
 		// what the game calls: its calling convention outside, a plain function inside.
 		template < callback_fn_t callback >
 		static return_t P2SR_THISCALL_HOOK called_by_game( object_t* object P2SR_EDX, args_t... arguments ) {
 			return callback( object, arguments... );
 		}
 
-		// both are set before the game can reach ours.
-		void* next( ) const noexcept {
-			void* const trampoline = m_parts.m_detour.trampoline( );
-			return trampoline ? trampoline : m_parts.m_method.previous( );
+		template < callback_from_fn_t callback >
+		static return_t P2SR_THISCALL_HOOK called_from( object_t* object P2SR_EDX, args_t... arguments ) {
+			return callback( P2SR_RETURN_ADDRESS( ), object, arguments... );
+		}
+	};
+
+	// a function that belongs to no class is called as a plain one of ours is.
+	template < typename return_t, typename... args_t >
+	class Hook< Free< return_t( args_t... ) > > : public HookedFunction {
+	public:
+		using callback_fn_t = return_t( P2SR_CDECL* )( args_t... );
+
+		// from the function's first bytes on. false, changing nothing, when it wasn't found or can't be patched.
+		template < callback_fn_t callback >
+		bool install( const function_address_t< Free< return_t( args_t... ) > >& function ) {
+			return replace_function( function, reinterpret_cast< void* >( callback ) );
 		}
 
-		// only the one it was installed with is used.
-		struct parts_t {
-			Detour  m_detour;
-			VmtHook m_method;
-		};
-
-		// in a union, so that nothing destroys them.
-		union {
-			parts_t m_parts;
-		};
+		// what the function did before. does nothing and returns an empty value once the hook is out.
+		return_t original( args_t... arguments ) const {
+			const auto function = reinterpret_cast< callback_fn_t >( next( ) );
+			return function ? function( arguments... ) : return_t( );
+		}
 	};
 
 }

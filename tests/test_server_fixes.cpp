@@ -120,18 +120,11 @@ namespace p2sr::tests {
 			return text[ 0 ] == '\0';
 		}
 
-		// whether a declaration's signature fits the start of these recorded bytes, and a hook moves that many of them.
-		template < std::size_t size >
-		bool fits_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ], std::size_t prologue ) {
-			const marked_signature_t marked = parse_marks( signature.text( ) );
-			return matches_recorded( marked.m_bytes.c_str( ), bytes, size ) && marked.m_prologue == prologue;
-		}
-
 		// whether it leads to the address that stands there in them.
 		bool leads_to_recorded( const Signature& signature, const std::uint8_t* bytes, std::uint32_t address ) {
 			const marked_signature_t marked = parse_marks( signature.text( ) );
-			return marked.m_lead_size == sizeof( address ) &&
-			       Address( bytes ).at< std::uint32_t >( marked.m_lead ) == address;
+			return marked.m_lead.m_size == sizeof( address ) &&
+			       Address( bytes ).at< std::uint32_t >( marked.m_lead.m_offset ) == address;
 		}
 
 		// server.dll and engine.dll.

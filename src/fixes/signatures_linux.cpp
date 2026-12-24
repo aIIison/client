@@ -189,11 +189,6 @@ namespace p2sr::game {
 			signatures.xref_split_view_local_mask     = 19;
 			signatures.xref_split_view_remote_players = 28;
 
-			// no_focus_sleep: the same slot as on Windows. it hands the wait to the launcher's SDL manager,
-			// which waits for SDL events that long.
-			signatures.input_system_interface = "InputSystemVersion001";
-			signatures.sleep_until_input_slot = 33;
-
 			// the console's help text in full (docs/re/console.md): "%-80s - %.80s\n", whose end becomes
 			// "%s\n". it is Windows' text, not checked against the Linux binaries.
 			signatures.help_format      = "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00";

@@ -12,6 +12,11 @@ namespace p2sr::sdk {
 		return Module{ game ? game->engine->engine_module : nullptr };
 	}
 
+	inline Module client( ) {
+		const game::profile_t* game = game::active( );
+		return Module{ game ? game->engine->client_module : nullptr };
+	}
+
 	inline Module server( ) {
 		const game::profile_t* game = game::active( );
 		return Module{ game ? game->engine->server_module : nullptr };

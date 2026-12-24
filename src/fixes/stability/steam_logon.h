@@ -39,7 +39,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_server_deny.installed( ) && m_client_deny.installed( );
+			return m_server_deny.installed( ) && m_Run.installed( );
 		}
 
 		// denies ignored so far.
@@ -50,12 +50,12 @@ namespace p2sr {
 	private:
 		// the host drops a client, and the guest's own game hears of it.
 		static void on_drop_denied( sdk::CSteam3Server* server, void* client, std::int32_t reason, const char* text );
-		static void on_client_deny( sdk::CSteam3ClientDenyCallback* callback, sdk::ClientGameServerDeny_t* deny );
+		static void Run( sdk::CSteam3ClientDenyCallback* callback, sdk::ClientGameServerDeny_t* deny );
 
 		static SteamLogon* m_instance;
 
 		static inline Hook< void( sdk::CSteam3Server*, void*, std::int32_t, const char* ) >         m_server_deny;
-		static inline Hook< void( sdk::CSteam3ClientDenyCallback*, sdk::ClientGameServerDeny_t* ) > m_client_deny;
+		static inline Hook< void( sdk::CSteam3ClientDenyCallback*, sdk::ClientGameServerDeny_t* ) > m_Run;
 
 		// whether this deny is ignored, which it logs: the row is on and the reason is one to keep.
 		bool keep( std::int32_t reason, const char* where ) noexcept;

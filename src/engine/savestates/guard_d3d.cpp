@@ -9,6 +9,7 @@
 #include "page_array.h"
 #include "patches.h"
 #include "pin_set.h"
+#include "return_address.h"
 #include "snapshot_memory.h"
 
 #include <algorithm>

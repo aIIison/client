@@ -121,6 +121,9 @@ namespace p2sr::tests {
 			std::uint8_t* m_page{ };
 		};
 
+		// the same sum for a function that belongs to no class, sum( int first, int second ): both are on the stack.
+		constexpr std::uint8_t sum_code[]{ 0x55, 0x8b, 0xec, 0x8b, 0x45, 0x08, 0x03, 0x45, 0x0c, 0x5d, 0xc3 };
+
 		using add_function_t = Function< int( counter_t* counter, int value ) >;
 
 		constexpr const char* add_signature{ "55 8B EC 8B 01 | 03 45 08 5D C2 04 00" };
@@ -141,17 +144,29 @@ namespace p2sr::tests {
 			const marked_signature_t lead     = parse_marks( "8B CE [E8 ? ? ? ?] 84 C0" );
 			const marked_signature_t tight    = parse_marks( "55|[? ? ? ?]90" );
 
-			if( plain.m_bytes != "55 8B ? 83" || plain.m_prologue || plain.m_lead_size )
+			if( plain.m_bytes != "55 8B ? 83" || plain.m_prologue || plain.m_lead.m_size )
 				return false;
 
 			if( prologue.m_prologue != 5 || pattern::parse( prologue.m_bytes ).size( ) != 8 )
 				return false;
 
-			if( lead.m_lead != 2 || lead.m_lead_size != 5 || pattern::parse( lead.m_bytes ).size( ) != 9 )
+			if( lead.m_lead.m_offset != 2 || lead.m_lead.m_size != 5 || pattern::parse( lead.m_bytes ).size( ) != 9 )
 				return false;
 
-			return tight.m_prologue == 1 && tight.m_lead == 1 && tight.m_lead_size == 4 &&
+			return tight.m_prologue == 1 && tight.m_lead.m_offset == 1 && tight.m_lead.m_size == 4 &&
 			       pattern::parse( tight.m_bytes ).size( ) == 6;
+		}
+
+		// the parts of the code with a number, in any order, beside the one it leads to.
+		bool test_numbered_marks( ) {
+			const marked_signature_t marked = parse_marks( "8B 8E [2: ? ? ? ?] [E8 ? ? ? ?] 0F B6 46 [1: ?] C3" );
+			if( marked.m_lead.m_offset != 6 || marked.m_lead.m_size != 5 ||
+			    pattern::parse( marked.m_bytes ).size( ) != 16 )
+				return false;
+
+			const auto& numbered = marked.m_numbered;
+			return numbered[ 0 ].m_offset == 14 && numbered[ 0 ].m_size == 1 && numbered[ 1 ].m_offset == 2 &&
+			       numbered[ 1 ].m_size == 4 && !numbered[ 2 ].m_size && !numbered[ 3 ].m_size;
 		}
 
 		// a function that is there once can be called, and & gives where it is. it is this OS's signature that fits.
@@ -164,7 +179,7 @@ namespace p2sr::tests {
 				return false;
 
 			const auto address = &add;
-			return address && address.m_function == module.at( FakeModule::add_at ) &&
+			return address && address.m_address == Address{ module.at( FakeModule::add_at ) } &&
 			       address.m_prologue == ( os::linux_build ? 6u : 5u );
 		}
 
@@ -206,7 +221,7 @@ namespace p2sr::tests {
 			module.write( FakeModule::call_at + 7, "\x84\xc0", 2 );
 
 			add_function_t called{ &FakeModule::get, "8B CE [E8 ? ? ? ?] 84 C0" };
-			if( ( &called ).m_function != module.at( FakeModule::add_at ) || called( &counter, 2 ) != 3 )
+			if( ( &called ).m_address != Address{ module.at( FakeModule::add_at ) } || called( &counter, 2 ) != 3 )
 				return false;
 
 			// mov dword [esi], counter; mov [esi+4], ebx.
@@ -228,6 +243,33 @@ namespace p2sr::tests {
 			return jump.find( ).m_address == Address{ module.at( FakeModule::add_at ) } && !neither.find( ).m_address;
 		}
 
+		// the code in a numbered mark: a number that stands there, an address, and where a call goes. nothing without
+		// that mark, or when it is asked for as something of another size.
+		bool test_marked_code( ) {
+			FakeModule module;
+			counter_t  counter{ 1 };
+
+			// mov dword [esi+0x74], counter; call add.
+			const counter_t* const            address = &counter;
+			const std::vector< std::uint8_t > call    = x86::relative_call(
+                Address{ module.at( FakeModule::store_at + 7 ) }, Address{ module.at( FakeModule::add_at ) } );
+			module.write( FakeModule::store_at, "\xc7\x46\x74", 3 );
+			module.write( FakeModule::store_at + 3, &address, sizeof( address ) );
+			module.write( FakeModule::store_at + 7, call.data( ), call.size( ) );
+
+			const Signature         store{ &FakeModule::get, "C7 46 [1: ?] [2: ? ? ? ?] [3: E8 ? ? ? ?]" };
+			const found_signature_t found = store.find( );
+			if( found.m_address != Address{ module.at( FakeModule::store_at ) } ||
+			    found.mark( 1 ).value< std::uint8_t >( ) != 0x74 || found.mark( 1 ).value< std::uint32_t >( ) )
+				return false;
+
+			if( found.mark( 2 ).lead( ) != Address{ address } ||
+			    found.mark( 3 ).lead( ) != Address{ module.at( FakeModule::add_at ) } )
+				return false;
+
+			return !found.mark( 4 ).m_start && !found.mark( 4 ).lead( ) && !found.mark( 4 ).value< std::uint32_t >( );
+		}
+
 		// the callback runs in the function's place with its arguments, and the original through it. once taken out the
 		// function is as it was.
 		bool test_function_hook( ) {
@@ -244,6 +286,30 @@ namespace p2sr::tests {
 
 			return g_add_hook.remove( ) && !g_add_hook.installed( ) && module.add_untouched( ) &&
 			       add( &counter, 2 ) == 7 && g_add_hook.original( &counter, 2 ) == 0;
+		}
+
+		using sum_function_t = Function< Free< int( int first, int second ) > >;
+		using sum_hook_t     = Hook< Free< int( int first, int second ) > >;
+		sum_hook_t g_sum_hook;
+
+		int P2SR_CDECL on_sum( int first, int second ) {
+			return g_sum_hook.original( first, second ) * 10;
+		}
+
+		// a function without an object: called, hooked and given back.
+		bool test_free_function( ) {
+			FakeModule     module;
+			sum_function_t sum{ &FakeModule::get, "55 8B EC 8B 45 08 | 03 45 0C 5D C3" };
+			if( sum( 3, 4 ) != 0 || &sum )
+				return false;
+
+			module.write( FakeModule::free_at, sum_code, sizeof( sum_code ) );
+
+			sum_function_t there{ &FakeModule::get, "55 8B EC 8B 45 08 | 03 45 0C 5D C3" };
+			if( there( 3, 4 ) != 7 || !g_sum_hook.install< &on_sum >( &there ) || there( 3, 4 ) != 70 )
+				return false;
+
+			return g_sum_hook.remove( ) && there( 3, 4 ) == 7;
 		}
 
 		// another tool hooked the function after us: its bytes stay, and what it calls next, our callback, still
@@ -281,12 +347,17 @@ namespace p2sr::tests {
 				Virtual< int( int value, const int* pointer, int& reference ), 0 > Mix;
 				Virtual< float( float factor ), 1 >                                Scale;
 				Virtual< void( ), 1, on_linux( 0 ) >                               Differs;
+				Virtual< float( float factor ), 1, windows_only >                  ScaleOnWindows;
+				Virtual< float( float factor ), linux_only, on_linux( 1 ) >        ScaleOnLinux;
 			};
 		};
 		static_assert( sizeof( IPanel ) == 1 );
 
+		// through a volatile pointer: the compiler knows what a new panel's table holds, and wouldn't read it again once
+		// a hook has changed it.
 		IPanel* as_panel( game_panel_t& panel ) {
-			return reinterpret_cast< IPanel* >( &panel );
+			game_panel_t* volatile hidden = &panel;
+			return reinterpret_cast< IPanel* >( hidden );
 		}
 
 		// the game's own call of it, which can't know which function that will be.
@@ -312,6 +383,45 @@ namespace p2sr::tests {
 
 			return ( &declared->Scale ).m_slot == methods + 1 &&
 			       ( &declared->Differs ).m_slot == methods + ( os::linux_build ? 0 : 1 ) && !&tableless->Mix;
+		}
+
+		// a function only one OS has can't be reached on the other: no entry, and a call does nothing.
+		bool test_virtual_on_one_os( ) {
+			game_panel_t  panel;
+			IPanel* const declared = as_panel( panel );
+
+			const auto here  = os::linux_build ? &declared->ScaleOnLinux : &declared->ScaleOnWindows;
+			const auto there = os::linux_build ? &declared->ScaleOnWindows : &declared->ScaleOnLinux;
+			if( here.m_slot != vmt_of( &panel ) + 1 || there )
+				return false;
+
+			if( declared->ScaleOnWindows( 2.0f ) != ( os::linux_build ? 0.0f : 20.0f ) ||
+			    declared->ScaleOnLinux( 2.0f ) != ( os::linux_build ? 20.0f : 0.0f ) )
+				return false;
+
+			return declared->Mix.ported( ) && declared->ScaleOnWindows.ported( ) != os::linux_build &&
+			       declared->ScaleOnLinux.ported( ) == os::linux_build;
+		}
+
+		// the entry's function starts with code we know, in the module we expect.
+		bool test_virtual_starts_with( ) {
+			FakeModule module;
+			void*      methods[]{ module.at( FakeModule::add_at ) };
+			module.write( FakeModule::store_at, methods, sizeof( methods ) );
+
+			void*         object   = module.at( FakeModule::store_at );
+			IPanel* const declared = reinterpret_cast< IPanel* >( &object );
+			const auto    entry    = &declared->Mix;
+			const Module  self     = FakeModule::get( );
+
+			// a table outside the module isn't its own, and neither is an entry this OS doesn't have.
+			void*         outside = methods;
+			IPanel* const foreign = reinterpret_cast< IPanel* >( &outside );
+
+			return entry.starts_with( "55 8B EC 8B", self ) && !entry.starts_with( "55 8B EC 90", self ) &&
+			       !entry.starts_with( "55 8B EC 8B", Module{ } ) &&
+			       !( &foreign->Mix ).starts_with( "55 8B EC 8B", self ) &&
+			       !slot_address_t< void( ) >{ }.starts_with( "55 8B EC 8B", self );
 		}
 
 		using mix_hook_t = Hook< int( IPanel* panel, int value, const int* pointer, int& reference ) >;
@@ -352,6 +462,95 @@ namespace p2sr::tests {
 			return patched_over.install< &on_mix >( &as_panel( panel )->Mix, self ) && *entry == ours &&
 			       later.install( entry, game ) && !patched_over.remove( ) && !patched_over.installed( ) &&
 			       *entry == game && patched_over.original( as_panel( panel ), 2, &five, sum ) == 17;
+		}
+
+		mix_hook_t g_mix_above_hook;
+
+		int on_mix_above( IPanel* panel, int value, const int* pointer, int& reference ) {
+			return g_mix_above_hook.original( panel, value, pointer, reference ) + 5000;
+		}
+
+		// an entry that somebody else hooked holds a function of another module: only install_on_top takes it, and calls
+		// on to theirs.
+		bool test_virtual_hook_on_top( ) {
+			game_panel_t panel;
+			const int    five  = 5;
+			int          sum   = 0;
+			const auto   entry = &as_panel( panel )->Mix;
+
+			// a page of its own is the other module that the entry leads to.
+			FakeModule   module;
+			void* const  game = *entry.m_slot;
+			const Module self = Module::containing( entry.m_slot );
+			module.write_jump( FakeModule::free_at, Address{ game } );
+
+			static VmtHook theirs;
+			if( !theirs.install( entry.m_slot, module.at( FakeModule::free_at ) ) ||
+			    g_mix_above_hook.install< &on_mix_above >( entry, self ) )
+				return false;
+
+			const bool above = g_mix_above_hook.install_on_top< &on_mix_above >( entry, self ) &&
+			                   game_calls_mix( &panel, 2, &five, sum ) == 5017;
+
+			return g_mix_above_hook.remove( ) && *entry.m_slot == module.at( FakeModule::free_at ) &&
+			       theirs.remove( ) && *entry.m_slot == game && above;
+		}
+
+		Hook< float( IPanel* panel, float factor ) > g_scale_hook;
+		const void*                                  g_scale_caller;
+
+		float on_scale( const void* caller, IPanel* panel, float factor ) {
+			g_scale_caller = caller;
+			return g_scale_hook.original( panel, factor ) + 0.5f;
+		}
+
+		// a callback that asks for it gets where the call returns to, which is in the code that called.
+		bool test_virtual_hook_caller( ) {
+			game_panel_t panel;
+			const auto   entry = &as_panel( panel )->Scale;
+			const Module self  = Module::containing( entry.m_slot );
+
+			g_scale_caller = nullptr;
+			if( !g_scale_hook.install_with_caller< &on_scale >( entry, self ) )
+				return false;
+
+			const float scaled = as_panel( panel )->Scale( 2.0f );
+			return g_scale_hook.remove( ) && scaled == 20.5f && self.contains( Address{ g_scale_caller } );
+		}
+
+		using table_hook_t = Hook< int( counter_t* counter, int value ) >;
+		table_hook_t g_table_hook;
+
+		int on_table_add( counter_t* counter, int value ) {
+			return g_table_hook.original( counter, value ) + 100;
+		}
+
+		// a function that was found is hooked in the one entry of its module that leads to it. with two entries, or
+		// none, it isn't.
+		bool test_hook_in_table( ) {
+			FakeModule     module;
+			add_function_t add{ &FakeModule::get, add_signature, on_linux( linux_add_signature ) };
+			void* const    function = module.at( FakeModule::add_at );
+			if( g_table_hook.install_in_table< &on_table_add >( { }, FakeModule::get( ) ) ||
+			    g_table_hook.install_in_table< &on_table_add >( &add, FakeModule::get( ) ) )
+				return false;
+
+			// two entries.
+			module.write( FakeModule::store_at, &function, sizeof( function ) );
+			module.write( FakeModule::store_at + 0x10, &function, sizeof( function ) );
+			if( g_table_hook.install_in_table< &on_table_add >( &add, FakeModule::get( ) ) )
+				return false;
+
+			// one: the entry changes, the function doesn't.
+			void** const entry = reinterpret_cast< void** >( module.at( FakeModule::store_at ) );
+			module.write( FakeModule::store_at + 0x10, "\0\0\0\0", 4 );
+			if( !g_table_hook.install_in_table< &on_table_add >( &add, FakeModule::get( ) ) || *entry == function ||
+			    !module.add_untouched( ) )
+				return false;
+
+			counter_t  counter{ 5 };
+			const auto called = reinterpret_cast< int( P2SR_THISCALL* )( counter_t*, int ) >( *entry );
+			return called( &counter, 2 ) == 107 && g_table_hook.remove( ) && *entry == function;
 		}
 
 		// a class whose table is found by a signature, for a slot in it.
@@ -402,13 +601,21 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "signature_marks", test_marks },
+		    { "signature_numbered_marks", test_numbered_marks },
 		    { "function_found", test_function_found },
 		    { "function_not_found", test_function_not_found },
 		    { "signature_leads", test_leads },
+		    { "signature_marked_code", test_marked_code },
 		    { "function_hook", test_function_hook },
 		    { "function_hook_patched_over", test_function_hook_patched_over },
+		    { "free_function", test_free_function },
 		    { "virtual", test_virtual },
+		    { "virtual_on_one_os", test_virtual_on_one_os },
+		    { "virtual_starts_with", test_virtual_starts_with },
 		    { "virtual_hook", test_virtual_hook },
+		    { "virtual_hook_on_top", test_virtual_hook_on_top },
+		    { "virtual_hook_caller", test_virtual_hook_caller },
+		    { "hook_in_table", test_hook_in_table },
 		    { "method_table", test_method_table },
 		};
 	}

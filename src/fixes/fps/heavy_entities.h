@@ -54,7 +54,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_in_pvs.installed( );
+			return m_IsInPVS.installed( );
 		}
 
 		// heavy entities sent outside a client's PVS so far.
@@ -64,14 +64,14 @@ namespace p2sr {
 
 	private:
 		// CServerNetworkProperty::IsInPVS: yes for a heavy entity while active, or else what the game's own test says.
-		static bool on_in_pvs( sdk::CServerNetworkProperty* property, const void* info );
+		static bool IsInPVS( sdk::CServerNetworkProperty* property, const void* info );
 
 		// the property's server entity is heavy; reads only, on the server.
 		bool heavy( const sdk::CServerNetworkProperty& property ) const noexcept;
 
 		static HeavyEntities* m_instance;
 
-		static inline Hook< bool( sdk::CServerNetworkProperty* property, const void* info ) > m_in_pvs;
+		static inline Hook< bool( sdk::CServerNetworkProperty* property, const void* info ) > m_IsInPVS;
 
 		std::atomic_bool             m_enabled{ };
 		std::atomic< coop_role_t >   m_role{ coop_role_t::none };
