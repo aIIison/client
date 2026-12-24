@@ -12,6 +12,7 @@
 #include "virtual.h"
 #include "x86.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -407,8 +408,11 @@ namespace p2sr::tests {
 
 		// through a volatile pointer: the compiler knows what a new panel's table holds, and wouldn't read it again
 		// once a hook has changed it.
+		// the fence keeps the read after the constructor's write: they are of different types, so clang may swap them.
 		IPanel* as_panel( game_panel_t& panel ) {
 			game_panel_t* volatile hidden = &panel;
+			std::atomic_signal_fence( std::memory_order_seq_cst );
+
 			return reinterpret_cast< IPanel* >( hidden );
 		}
 
