@@ -143,10 +143,10 @@ and it hooks two VMT slots.
   `m_pszDefaultValue` of its parent (`ConVar::GetDefault`).
 - **Signature:** none; the commands are known by name.
 - **How found:** the usage strings in the decompiled `engine.dll`.
-- **Seen in game:** `tests/game/console_lists.cfg` (Windows). None of the four has a completion
+- **Seen in game:** `tests/game/console_lists.cfg` (Windows and Linux). None of the four has a completion
   function, so the client's list shows. `exec` has one: `exec a` lists `exec autoexec`, so the
   client adds none for it.
-- **Confidence:** observed (Windows). Not run on Linux.
+- **Confidence:** observed (the lists on both, the usage strings on Windows).
 
 ### IEngineVGui::ShowConsole and the console commands
 
