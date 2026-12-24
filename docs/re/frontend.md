@@ -896,5 +896,5 @@ is above.
   instead. The demo plays on the second frame in a row at the menu (`MenuStart`, as for a chamber asked for in a
   session above). Every other call goes through unchanged: from the menu, over another demo, without a name.
 - **Status:** unit tested (`demo from map`). `tests/game/demo_from_map.cfg` plays a demo from a normal map and from a
-  challenge mode chamber: before this, the game ended or the demo stopped; now both play, with instant savestates too
-  (Windows).
+  challenge mode chamber. Without the wrapper the game ended or the demo stopped (Windows); with it both play, on
+  Windows with instant savestates too, and on Linux.
