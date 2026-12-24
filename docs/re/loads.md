@@ -202,7 +202,7 @@ What the numbers and the binary say:
   `cl_fov`, `cl_viewmodelfov`.
 - **Signature (Windows):** `55 8B EC 81 EC 4C 01 00 00 56 8B 75`; the prologue moved is its first
   9 bytes (`push ebp; mov ebp, esp; sub esp, 14Ch`).
-- **Signature (Linux):** `55 BA ? ? ? ? 89 E5 57 56 53 81 EC 6C 01 00 00 8B 5D 0C 8B 45 08 85 DB 0F 44 DA 80 3D`; the
+- **Signature (Linux):** `55 BA ? ? ? ? 89 E5 57 56 53 81 EC 6C`; the
   open bytes are the address of `config.cfg`. The prologue moved is its first 8 bytes (`push ebp; mov edx, imm32;
   mov ebp, esp`), none of them relative to where they stand.
 - **On Linux:** the same function: cdecl, the same two arguments, null for `config.cfg`, and nothing while the byte

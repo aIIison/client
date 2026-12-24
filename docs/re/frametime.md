@@ -105,18 +105,16 @@ strings, then checked against the Windows function's shape.
   - `0x47f124` stores `xmm0` as the frame time (`movss [0xbb3c14], xmm0`).
   - The scaled path (`host_timescale` other than 1) has its own floor (`0x47f360`), left alone
     as on Windows.
-- **Signature (Linux):** `F3 0F 10 0D ? ? ? ? F3 0F 11 05 ? ? ? ? 0F 2F C8 0F 86 ? ? ? ? 66
-  0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? F3 0F 11 05 ? ? ? ? E9`,
-  at `0x47f0f1`: the `-tools` branch from its ceiling's load to the jump after the store.
-  - At 43 is the floor's `movss`, `0x47f11c`.
-  - At 37 is the comparison's operand, `0x733e80`, the double 0.001.
-  - The patch is `EB 06`, a `jmp short` from 45 to 51, the frame time's store. Only
+- **Signature (Linux):** `66 0F 2F 0D ? ? ? ? 77 08 F3 0F`,
+  at `0x47f112`: in the `-tools` branch, from the comparison to the start of the floor's load.
+  - At 10 is the floor's `movss`, `0x47f11c`. The `77 08` in front jumps over it, to the store.
+  - At 4 is the comparison's operand, `0x733e80`, the double 0.001.
+  - The patch is `EB 06`, a `jmp short` from 12 to 18, the frame time's store. Only
     the patched instruction's first two bytes (`F3 0F`) are written. Both jumps to the floor
     land on its first byte (IDA lists only `0x47f11a` and `0x47f29a`), nothing jumps into the
     six bytes after it, and `xmm0` still holds the unclamped frame time on both paths, below the
     ceiling, so the store keeps what the floor would have kept from 1 ms up.
-- **Matches:** 1 (IDA byte scan of the copy). The shorter run from the `comisd` to the store
-  (`66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? F3 0F 11 05`) also matches once.
+- **Matches:** 1 (IDA byte scan of the copy).
 - **Confidence:** `observed` for the instructions, constants, jumps and match; `inferred` for
   the function's name and for `host_frametime` (`0xbb3c14`) and `host_frametime_unbounded`
   (`0xbb3c10`), from how the function uses them.

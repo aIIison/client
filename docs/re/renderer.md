@@ -318,20 +318,20 @@ holds for the game's own, older (v2.0) build.
 - **Module:** `shaderapivk.so`.
 - **Function:** device init (`0x54f90`), right after the device is created: the same place as
   the Windows signature.
-- **Signature (Linux):** `83 EC 08 89 2D ? ? ? ? 68 E1 0D 74 5E 53 E8`,
-  the global's address at 5. At `0x550fa` it reads:
+- **Signature (Linux):** `2D ? ? ? ? 68 E1 0D 74 5E`,
+  the global's address at 1. It matches at `0x550fe`; from `0x550fa` the code reads:
   ```
   83 EC 08              sub  esp, 8
-  89 2D F8 AF 11 00     mov  [0x11aff8], ebp    ; the new device; offset 5 is the global's address
+  89 2D F8 AF 11 00     mov  [0x11aff8], ebp    ; the new device; the match starts at its `2D`
   68 E1 0D 74 5E        push 0x5e740de1         ; the marker the Windows code pushes too
   53                    push ebx
   E8 ...                call 0x51be0
   ```
-  The operand at offset 5 carries an `R_386_RELATIVE` relocation (`readelf -r`:
+  The operand at offset 1 carries an `R_386_RELATIVE` relocation (`readelf -r`:
   `000550ff R_386_RELATIVE`) and the module has `TEXTREL`, so in memory those four bytes are the
   global's absolute address, as on Windows, and `find_dxvk_device` can read it the same way.
-- **Matches:** exactly 1 in the whole file (IDA `find_bytes`); the shorter
-  `89 2D ? ? ? ? 68 E1 0D 74 5E` and the marker push alone are also unique.
+- **Matches:** exactly 1 in the whole file (IDA `find_bytes`); the marker push alone is also
+  unique.
 - **How found:** from the `Direct3DCreate9` import to its caller, to the `CreateDevice` helper
   (`IDirect3D9` slot 16), to its caller `0x54f90`, which stores the result in `0x11aff8`.
 - **Declared in:** `src/source_sdk/shaderapi/shader_device.h`, `d3d_device`.

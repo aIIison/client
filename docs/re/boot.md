@@ -30,8 +30,8 @@ start-up stages" below (#1233).
   library isn't position independent, so no PC thunk: the export starts `push esi; push ebx;
   sub esp, 0x414` (8 bytes, moved by the detour), then `cmp byte [0x555d5], 0` and the same
   `movzx` of the switch byte (`0x555d8`) as on Windows; with neither set it returns at once.
-  Found by `56 53 81 EC ? ? 00 00 80 3D ? ? ? ? 00 0F B6 05`, one match in the module (the two
-  absolute addresses are relocated at load). Runtime evidence: see "Evidence on Linux" below.
+  Found by `56 53 81 EC ? ? 00 00 80`, one match in the module. Runtime evidence: see
+  "Evidence on Linux" below.
 
 **What it is.** A cdecl varargs function, `void COM_TimestampedLog( const char* format, ... )`.
 REA's decompile shows it formats the message into a 1 KB stack buffer and, only while its own

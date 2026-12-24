@@ -21,6 +21,6 @@ namespace p2sr::sdk {
 
 	// the first key's flags, where Key_Event reads a key's.
 	inline Global< std::uint8_t > first_key_flags{ engine, "04 F5 [? ? ? ?] 8A D0 C0 EA",
-	                                               "0F B6 04 F5 [? ? ? ?] 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1" };
+	                                               "[? ? ? ?] 0F 94 C2 89 C1 C0" };
 
 }

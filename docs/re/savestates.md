@@ -300,7 +300,7 @@ for its jobs forever.
 | What | Windows, client.dll | Linux, client.so |
 |---|---|---|
 | the pool, the number of renderers | `0x10a2eac0`, `0x10a2eac4` | `0x1a0f064`, `0x1a0f060` |
-| the renderer's constructor, where it makes the pool (`blob_pool_made`, `src/source_sdk/client/blobulator.h`) | `0x10422a50`, `0x10422c3e` | `0x1043d60`, `0x1044080` |
+| the renderer's constructor, where it makes the pool (`blob_pool_made`, `src/source_sdk/client/blobulator.h`) | `0x10422a50`, `0x10422c40` | `0x1043d60`, `0x1044081` |
 | its destructor | `0x104240e0` | `0x1043690` |
 | `IThreadPool` slots: start with a name, stop | 3, 5 | 23, 5 |
 
@@ -407,8 +407,8 @@ all three as they are (`engine/bridge/held_input.cpp`), or none of them:
     00`, the start of `ResetInputState` (slot 28, `0x11ed0`; 1 match). It reads the state index at
     `+0x99e`, counts 674 buttons (`0x2a2`), steps `0x1660` per state and reads the bits at `+0x9a0`:
     two bytes later than on Windows, the same stride, size and count. The poll tick is at `+0x3668`.
-  - `first_key_flags` = `0F B6 04 F5 ? ? ? ? 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1` in `Key_Event`
-    (`0x49cd90`, at `0x49ce47`; 1 match), the flags byte of key 0 as the operand at +4 (`0xbb7f04`).
+  - `first_key_flags` = `? ? ? ? 0F 94 C2 89 C1 C0` in `Key_Event`
+    (`0x49cd90`, at `0x49ce4b`; 1 match), the flags byte of key 0 as the operand at +0 (`0xbb7f04`).
     The table is at `0xbb7f00`, found through `bind` (`0x49c520`, the `"\"%s\" is not bound"`
     string), which reads the bind string at `0xbb7f00 + key * 8` and takes keys `0x72` to `0x2a1` as
     joystick keys, as on Windows. It has 674 entries: the next variable starts at `0xbb9410` =

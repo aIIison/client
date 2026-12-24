@@ -51,10 +51,9 @@ namespace p2sr::sdk {
 
 	static_assert( sizeof( kbutton_t ) == 24, "kbutton_t ABI changed" );
 
-	// the client's one input object, from three functions of CHLClient that pass on to it.
+	// the client's one input object, from a function of CHLClient that passes on to it.
 	inline Global< CInput* > input{ client, "[? ? ? ?] 8B 01 8B 50 68 FF E2",
-	                                "A1 [? ? ? ?] 8B 10 89 44 24 04 FF 62 68 66 90 A1 ? ? ? ? 8B 10 89 44 24 "
-	                                "04 FF 62 6C 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 70" };
+	                                "A1 [? ? ? ?] 8B 10 89 44 24 04 FF 62 68" };
 
 	// the client's two calls of the input system's GetRawMouseAccumulators that drop what they read, up to their
 	// return: the game takes the mouse, and clears it while it leaves a level. a call returns to [1: ].

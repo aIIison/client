@@ -54,7 +54,7 @@ frame snapshot hands over as `m_buttons_seen` and then clears.
   three whole instructions with no relative operand.
 - **Signature (Linux):** `55 57 56 53 83 EC 38 8B 44 24 60 8B 74 24 4C 89 44 24 14 88 44 24 1B 56 E8 ? ? ? ? 8B 6C 24 5C 83 C4 10 89 C3 8B 7C 24 44 83 ED 01 78 ? 90 83 EC 04 83 ED 01 57 83 C7 60`
   (#152), at `0x93a080` in `server.so`. GCC cdecl with `this` as the first stack argument.
-  The call and the short `js` distance are wildcards.
+  The call and the short `js` distance are wildcards. It goes on to the `0x60` step, the size of a `CUserCmd`.
   The hook moves 7 bytes: `push ebp / push edi / push esi / push ebx /
   sub esp, 0x38`, five whole instructions with no relative operand. 1 match in `server.so`.
 - **Matches:** 1 in `server.dll` (a byte scan of the copy; the hit is the function opened in

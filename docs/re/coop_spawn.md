@@ -81,11 +81,10 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Used by:** `coop_spawn.cpp` install: the vtable whose slots are hooked.
 - **Signature (Windows):** `EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ?`,
   the vtable's address at `0x18`.
-- **Signature (Linux):** `8B 45 08 83 EC 0C C7 00 ? ? ? ? 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? ? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94`,
-  the vtable's address at 8. The constructor is `0x9a7e90`. GCC inlines the base
+- **Signature (Linux):** `45 08 83 EC 0C C7 00 ? ? ? ? 05`,
+  the vtable's address at 7. The constructor is `0x9a7e90`. GCC inlines the base
   constructors, so the vtable `0xde3b10` (`_ZTV14CPortal_Player + 8`) is stored at `0x9a7fc0`, in
-  the middle. The match starts 6 bytes before that store and runs through the next three base
-  vtable stores.
+  the middle. The match starts 5 bytes before that store and ends with the first byte after it.
 - **Matches:** 1 on each OS.
 - **How found:** xrefs to the vtable's address: the constructor and the destructor both store
   it. The constructor's prologue, its base constructor call and first field stores make the
@@ -206,7 +205,7 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
   `cl + 0x7c`, to slot 4 of the prediction (`[0x105001dc]`, through `[ebx + 0x10]`). The fix
   reads the offsets from the operands, so it never assumes them.
 - **Evidence (engine bundle):** containing procedure `ev_dab6cb22…`, assembly `ev_ab41190d…`.
-- **Signature (Linux):** `E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B 3D ? ? ? ? 2B B0 ? ? ? ? 8B 07 8B 68 14`,
+- **Signature (Linux):** `E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B`,
   matched at `0x3b4e0a` in `CL_PreprocessEntities` (`0x3b4de0`). The call at `+0` reaches
   `GetBaseLocalClient` (`0x3c5780`: `mov eax, [0xa9bbf0]; add eax, 4; ret`). The operands are
   `command_ack` `0x49f0` (`+7`), `last_command_ack` `0x49e8` (`+18`) and `m_nServerTick` `0xb8`

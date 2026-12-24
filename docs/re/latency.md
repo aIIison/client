@@ -199,8 +199,8 @@ pacing to it. It hooks one call: the fps_max check's call site in `CEngine::Fram
   limited to a minimum of 30" warning and the `1.0 / fps_max` target, as `0x101fa140` on Windows),
   called at `0x578f2e` with every argument on the stack: `P2SR_THISCALL` on Linux.
 - **Signature (Linux):**
-  `8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 E8 ? ? ? ? 83 C4 10` (`lea eax, [ebp-1Ch]; sub
-  esp, 4; push eax; sub esp, 4; movss [esp], xmm0; push ebx; call <check>; add esp, 10h`),
+  `8D 45 E4 83 EC 04 50 83 EC 04 F3 0F 11 04 24 53 E8 ? ? ? ?` (`lea eax, [ebp-1Ch]; sub
+  esp, 4; push eax; sub esp, 4; movss [esp], xmm0; push ebx; call <check>`),
   with the `E8` at 16. The time of the last call is at `0x1c`, this one's at `0x10`;
   `Plat_FloatTime` is `libtier0.so`'s export, the engine's import.
 - **Matches (Linux):** 1, at `0x578f1e` in the `3bdd4bf7…` engine.so docs/re/fixes.md lists, and 1

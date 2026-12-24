@@ -45,7 +45,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   8B 91 BC 00 00 00  mov  edx, [ecx+0xbc]      ; IDirect3DDevice9::SetViewport, slot 47
   ```
 - **Signature (Linux):** `shaderapivk.so` (`3c498c16a452e834`, first 16; #510)
-  `8B 53 08 85 D2 74 ?? 8B 43 0C 85 C0 74 ?? A1 ?? ?? ?? ?? 83 EC 08 8B 10 53 50 FF 92 BC 00 00 00`,
+  `8B 53 08 85 D2 74 ? 8B 43 0C 85 C0 74 ?`,
   no offset. GCC tests the two sizes with `test` instead of `cmp`, so the branches sit at bytes
   5-6 and 12-13 (`74 3E` and `74 37`) and the patch differs from Windows'. At `0x37ba7`, in the
   function `0x37b80`:

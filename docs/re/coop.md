@@ -1304,16 +1304,15 @@ the older one and byte-scanned over both. Same shapes as on Windows, GCC cdecl.
   `glados_spoken_flags0` is referenced by the game rules' constructor (`0x562330`) the same way.
 - **`GlobalEntity_GetIndex`**: `0x815d90` (older) / `0x815e00` (installed). Looks the name up in
   the symbol table (`0x1298a0c`), returns -1 for an unknown name, then walks the 12-byte entries
-  (`0x1298a48`, count `0x1298a54`) from the end. Signature `53 83 EC 18 8D 44 24 0E 83 EC 04 FF
-  74 24 24 68 ? ? ? ? 50 E8 ? ? ? ? 0F B7 4C 24 1A 83 C4 0C 66 83 F9 FF 74 ? 8B 15 ? ? ? ? 89 D0
-  83 E8 01 78`, one match in each build.
+  (`0x1298a48`, count `0x1298a54`) from the end. Signature `53 83 EC 18 8D 44 24 0E`,
+  one match in each build.
 - **`GlobalEntity_SetCounter`**: `0x815c80` (older) / `0x815cf0` (installed). Stores the counter
   at `+8` of the entry when the index is in range and updates aren't disabled (`0x1298a44`).
   An identical copy of its body sits `0x70` bytes before it, followed by the add-to-counter
   function (`31 C0` next); the one the script function calls is followed by a function that
-  starts `8B 44 24 04 85 C0 78`, so the signature runs into those bytes: `80 3D ? ? ? ? 01 8B 44
+  starts `8B 44 24 04 85 C0 78`, so the signature runs into its first byte: `80 3D ? ? ? ? 01 8B 44
   24 04 74 ? 85 C0 78 ? 3B 05 ? ? ? ? 7D ? 8B 15 ? ? ? ? 8D 04 40 8D 04 82 8B 54 24 08 89 50 08
-  C3 8D 76 00 8B 44 24 04 85 C0 78`, one match in each build. Both calls in the script function
+  C3 8D 76 00 8B`, one match in each build. Both calls in the script function
   were checked to land on these two addresses in each build.
 
 **Is a fresh session needed for Restart:** no. `matchmaking.dll` reads the session's
@@ -2273,7 +2272,7 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
   the team's flag (`+0x1c7d`, `+0x1c7e`) and, with both set, sends `MPMapCompletedData` (`0x560f70`) and calls
   this at `0x561f2f`, its only caller. For every player it sets a think (`0x45ed80`, player vtable `+0x840`)
   1 s ahead (`0x45eb50`), then clears every player's level statistics (`0xa07a90`).
-- **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00`, one
+- **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48`, one
   match. A hook moves 7 bytes: the four pushes and `sub esp, 0x1c`.
 - **The wait** goes by at ten times the speed until 30 ticks before the start: `Rush` writes
   `host_timescale`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op. In game 192 ticks

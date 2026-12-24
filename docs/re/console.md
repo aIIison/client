@@ -410,10 +410,10 @@ moving.
   `75 ? 8B 3D ? ? ? ? 68 ? ? ? ? FF D7 8B 35 ? ? ? ?`,
   one match (`0x10158604`); the list's address is at 17, the operand of `mov esi, [0x10674524]`.
 - **Signature (Linux, #1365):**
-  `83 EC 0C 68 ? ? ? ? E8 ? ? ? ? 8B 1D ? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24 50 68`,
-  one match (`0x3da020`), the listing branch of the callback (`0x3d9eb0`): `push "Current alias
+  `? ? ? ? 83 C4 10 85 DB 74 ? 8D B6 00 00 00 00 8D 43 04 83 EC 04 FF 73 24`,
+  one match (`0x3da02f`), in the listing branch of the callback (`0x3d9eb0`): `push "Current alias
   commands:\n"; call ConMsg; mov ebx, [0xaa389c]`, then each entry's name (`lea eax, [ebx+4]`)
-  and value (`push [ebx+24h]`). The list's address is at 15, the operand of that `mov ebx`. The function's
+  and value (`push [ebx+24h]`). The list's address is at 0, the operand of that `mov ebx`. The function's
   start (`push ebp; push edi; push esi; push ebx; sub esp, 41Ch`) is too common to sign, so the
   signature starts where it reads the list. Defining an alias does what it does on Windows:
   `strcmp` over the names from the head, else 40 bytes (`0x28`) linked in at the head, the name

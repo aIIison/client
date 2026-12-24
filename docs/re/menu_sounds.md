@@ -134,11 +134,11 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
   the start of `EmitAmbientSound`, slot 12 of the `IEngineSoundClient003` vtable; the direct call at
   `0x38` goes to it. The mark is `0x02` in the byte at `0xc`.
 - **Signature (Linux):**
-  `83 EC 7C 66 0F EF C9 F3 0F 10 84 24 94 00 00 00 0F 2E C1 0F 8A ? ? ? ? 0F 2F C1 0F 85 ? ? ? ? F3 0F 11 84 24 94 00 00 00 83 EC 0C FF B4 24 90 00 00 00 E8`,
-  the call at `0x35`, the mark the same byte and bit (#601).
+  `0C FF B4 24 90 00 00 00 E8 ? ? ? ?`,
+  the call at `0x08`, the mark the same byte and bit (#601).
   Read in IDA (idalib) on the copy of the stripped `engine.so` (SHA-256 `3bdd4bf7...a199`, above).
-  - The pattern is slot 12 (`0x441130`, "EmitAmbientSound" above) from its entry through the
-    start time test to its first call, `0x2d84a0` with the sample.
+  - The pattern (`0x44115d`) is the first call in slot 12 (`0x441130`, "EmitAmbientSound" above),
+    `0x2d84a0` with the sample.
   - `0x2d84a0` is the find-or-precache, cdecl with one argument. It returns null while the sound
     system is off; otherwise it finds or adds the name (`0x2d8170`), loads it (`0x2cb240`) and
     returns the `CSfxTable*`.
