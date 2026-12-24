@@ -2,7 +2,6 @@
 
 #include "console.h"
 #include "feature_table.h"
-#include "fixes_signatures.h"
 
 #include <cmath>
 #include <cstring>
@@ -50,22 +49,12 @@ namespace p2sr {
 		if( m_instance || installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_client || !game || !game->crosshair_apply_scheme )
-			return false;
-
 		// ApplySchemeSettings stores each size with an instruction that has the field's offset in it
 		// (docs/re/crosshair.md).
-		const Address apply_scheme = modules.m_client.find( game->crosshair_apply_scheme );
-		void**        slot         = modules.m_client.unique_slot( apply_scheme );
-		if( !slot )
-			return false;
-
-		const std::ptrdiff_t xrefs[]{ game->xref_crosshair_dot_gap, game->xref_crosshair_bracket_x,
-		                              game->xref_crosshair_bracket_y, game->xref_crosshair_bracket_scale };
+		const auto apply_scheme = &sdk::CHUDQuickInfo::ApplySchemeSettings;
 
 		for( std::size_t index = 0; index < m_fields.size( ); ++index ) {
-			m_fields[ index ] = apply_scheme.operand< std::int32_t >( xrefs[ index ] );
+			m_fields[ index ] = apply_scheme.mark( index + 1 ).value< std::int32_t >( );
 
 			// a panel is a few kilobytes at most, so anything else isn't its field.
 			if( m_fields[ index ] <= 0 || m_fields[ index ] > 0x1000 )
@@ -78,7 +67,7 @@ namespace p2sr {
 		m_reported   = -1.0f;
 		m_instance   = this;
 
-		if( !m_apply_scheme.install( slot, reinterpret_cast< void* >( &ApplySchemeSettings ) ) ) {
+		if( !m_ApplySchemeSettings.install_in_table< &ApplySchemeSettings >( apply_scheme, modules.m_client ) ) {
 			remove( );
 			return false;
 		}
@@ -91,7 +80,7 @@ namespace p2sr {
 	void CrosshairScale::remove( ) {
 		// the panels keep their sizes: at shutdown the HUD may be gone already. the row set to 0 puts the
 		// stock ones back.
-		m_apply_scheme.remove( );
+		m_ApplySchemeSettings.remove( );
 		m_panels     = { };
 		m_interfaces = nullptr;
 
@@ -134,7 +123,7 @@ namespace p2sr {
 			}
 		}
 
-		// no panel is known when the HUD was built before the slot was replaced. then the game applies its
+		// no panel is known when the HUD was built before the hook was in. then the game applies its
 		// scheme again, and that brings the panels through ApplySchemeSettings.
 		const bool changed = resized( ) || m_hide_brackets;
 		if( written || !changed || !m_interfaces )
@@ -148,7 +137,7 @@ namespace p2sr {
 		return pixels( ) > 0 && ( pixels( ) != stock_extent || m_reference > 0 );
 	}
 
-	CrosshairScale::panel_t* CrosshairScale::remember( void* panel ) noexcept {
+	CrosshairScale::panel_t* CrosshairScale::remember( sdk::CHUDQuickInfo* panel ) noexcept {
 		for( panel_t& entry : m_panels ) {
 			if( entry.m_panel == panel || !entry.m_panel ) {
 				entry.m_panel = panel;
@@ -204,23 +193,19 @@ namespace p2sr {
 		                scale, height, sizes.m_dot_gap, 2 * sizes.m_dot_gap + 1 );
 	}
 
-	void P2SR_THISCALL_HOOK CrosshairScale::ApplySchemeSettings( void* self P2SR_EDX, void* scheme ) {
-		CrosshairScale* crosshair = m_instance;
-		const auto      original  = crosshair ? crosshair->m_apply_scheme.previous< apply_scheme_fn_t >( ) : nullptr;
-		if( !original )
-			return;
-
-		original( self, scheme );
+	void CrosshairScale::ApplySchemeSettings( sdk::CHUDQuickInfo* panel, void* scheme ) {
+		m_ApplySchemeSettings.original( panel, scheme );
 
 		// the game has just set its own sizes: keep them as the stock ones.
-		panel_t* panel = crosshair->remember( self );
-		if( !panel )
+		CrosshairScale* const crosshair = m_instance;
+		panel_t* const        entry     = crosshair ? crosshair->remember( panel ) : nullptr;
+		if( !entry )
 			return;
 
-		panel->m_stock = crosshair->load( self );
+		entry->m_stock = crosshair->load( panel );
 
 		if( crosshair->resized( ) || crosshair->m_hide_brackets )
-			crosshair->write( *panel );
+			crosshair->write( *entry );
 	}
 
 }

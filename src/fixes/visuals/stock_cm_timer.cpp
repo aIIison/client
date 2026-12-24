@@ -1,7 +1,6 @@
 #include "stock_cm_timer.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
 
 namespace p2sr {
 
@@ -15,29 +14,19 @@ namespace p2sr {
 		if( m_instance || installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_client || !game || !game->cm_stats_should_draw )
-			return false;
-
-		// the panel's ShouldDraw is in one vtable slot only: slot 11 of its primary vtable, its CHudElement
-		// base's (docs/re/cm_hud.md).
-		void** slot = modules.m_client.unique_slot( modules.m_client.find( game->cm_stats_should_draw ) );
-		if( !slot )
-			return false;
-
+		// the hook finds this object through m_instance, so that comes first.
 		m_seen.store( seen_t::nothing, std::memory_order_relaxed );
 		m_instance = this;
 
-		if( !m_should_draw.install( slot, reinterpret_cast< void* >( &ShouldDraw ) ) ) {
+		// the panel's ShouldDraw is in one method table only: slot 11 of its CHudElement base's (docs/re/cm_hud.md).
+		if( !m_ShouldDraw.install_in_table< &ShouldDraw >( &sdk::CHUDChallengeStats::ShouldDraw, modules.m_client ) )
 			m_instance = nullptr;
-			return false;
-		}
 
-		return true;
+		return installed( );
 	}
 
 	void StockCmTimer::remove( ) {
-		m_should_draw.remove( );
+		m_ShouldDraw.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -56,16 +45,12 @@ namespace p2sr {
 			console_detail( "[p2sr] stock_cm_timer: the challenge mode timer panel draws\n" );
 	}
 
-	bool P2SR_THISCALL_HOOK StockCmTimer::ShouldDraw( void* self P2SR_EDX ) {
-		StockCmTimer* timer    = m_instance;
-		const auto    original = timer ? timer->m_should_draw.previous< should_draw_fn_t >( ) : nullptr;
-		if( !original )
-			return false;
-
+	bool StockCmTimer::ShouldDraw( sdk::CHUDChallengeStats* panel ) {
 		// the game's own test always runs, as it follows the map and the chamber.
-		const bool stock = original( self );
-		if( !stock )
-			return false;
+		StockCmTimer* const timer = m_instance;
+		const bool          stock = m_ShouldDraw.original( panel );
+		if( !stock || !timer )
+			return stock;
 
 		// it wants to draw: the row decides.
 		const bool enabled = timer->m_enabled.load( std::memory_order_relaxed );

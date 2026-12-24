@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "game_state.h"
 #include "interfaces/server.h"
 #include "portal2_context.h"
@@ -36,7 +35,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_create != nullptr;
+			return m_entity_list != nullptr;
 		}
 
 		// a level started: makes the view model if the player has none. false when the player's handles aren't
@@ -44,9 +43,6 @@ namespace p2sr {
 		bool level_start( const game_state_t* state );
 
 	private:
-		using create_fn_t = void( P2SR_THISCALL* )( sdk::CBasePlayer* player, std::int32_t index );
-
-		create_fn_t                        m_create{ };
 		const sdk::CBaseEntityList* const* m_entity_list{ };
 		const sdk::CGlobalVars*            m_globals{ };
 		std::int32_t                       m_handles{ };  // where CreateViewModel reads the player's handles

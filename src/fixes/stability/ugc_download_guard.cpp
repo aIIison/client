@@ -1,15 +1,12 @@
 #include "ugc_download_guard.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
 
 #include <cstdio>
 
 namespace p2sr {
 
-	UgcDownloadGuard*                              UgcDownloadGuard::m_instance{ };
-	std::atomic< UgcDownloadGuard::update_fn_t >   UgcDownloadGuard::m_update_original{ };
-	std::atomic< UgcDownloadGuard::finished_fn_t > UgcDownloadGuard::m_finished_original{ };
+	UgcDownloadGuard* UgcDownloadGuard::m_instance{ };
 
 	ugc_guard_mode_t ugc_guard_mode( bool update_hooked, bool finished_hooked ) noexcept {
 		if( update_hooked )
@@ -47,57 +44,36 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool UgcDownloadGuard::install( const portal2_modules_t& modules ) {
+	bool UgcDownloadGuard::install( ) {
 		if( m_instance || installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_client || !game )
-			return false;
-
-		// the detours find this object through m_instance, so that comes first.
+		// the hooks find this object through m_instance, so that comes first.
 		m_dropped.store( 0, std::memory_order_relaxed );
 		m_paused_logged = false;
 		m_instance      = this;
 
 		// hold the workshop manager, when its update is found.
-		const Address update = game->ugc_workshop_update ? modules.m_client.find( game->ugc_workshop_update )
-		                                                 : Address{ };
-		if( update && m_update.install( update.as< void* >( ), game->ugc_workshop_update_prologue,
-		                                reinterpret_cast< void* >( &Update ) ) ) {
-			m_update_original.store( reinterpret_cast< update_fn_t >( m_update.trampoline( ) ),
-			                         std::memory_order_release );
-
+		if( m_Update.install< &Update >( &sdk::CWorkshopManager::Update ) )
 			return true;
-		}
 
 		// else Steam still fetches each file, but the game never reads one.
-		const Address finished = game->ugc_download_finished ? modules.m_client.find( game->ugc_download_finished )
-		                                                     : Address{ };
-		if( finished && m_finished.install( finished.as< void* >( ), game->ugc_download_finished_prologue,
-		                                    reinterpret_cast< void* >( &Finished ) ) ) {
-			m_finished_original.store( reinterpret_cast< finished_fn_t >( m_finished.trampoline( ) ),
-			                           std::memory_order_release );
-
+		if( m_Steam_OnUGCDownload.install< &Steam_OnUGCDownload >( &sdk::CUGCFileRequest::Steam_OnUGCDownload ) )
 			return true;
-		}
 
 		m_instance = nullptr;
 		return false;
 	}
 
 	void UgcDownloadGuard::remove( ) {
-		if( m_update.remove( ) )
-			m_update_original.store( nullptr, std::memory_order_release );
-
-		if( m_finished.remove( ) )
-			m_finished_original.store( nullptr, std::memory_order_release );
+		m_Update.remove( );
+		m_Steam_OnUGCDownload.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK UgcDownloadGuard::Update( void* manager P2SR_EDX ) {
+	void UgcDownloadGuard::Update( sdk::CWorkshopManager* manager ) {
 		// on hold: the queued requests wait, and Steam is asked for nothing.
 		UgcDownloadGuard* guard = m_instance;
 		if( guard && guard->m_enabled.load( std::memory_order_relaxed ) ) {
@@ -110,15 +86,10 @@ namespace p2sr {
 			return;
 		}
 
-		if( const update_fn_t original = m_update_original.load( std::memory_order_acquire ) )
-			original( manager );
+		m_Update.original( manager );
 	}
 
-	void P2SR_THISCALL_HOOK UgcDownloadGuard::Finished( void* request P2SR_EDX, const void* result, bool io_failure ) {
-		const finished_fn_t original = m_finished_original.load( std::memory_order_acquire );
-		if( !original )
-			return;
-
+	void UgcDownloadGuard::Steam_OnUGCDownload( sdk::CUGCFileRequest* request, const void* result, bool io_failure ) {
 		// a failed download makes the handler log its error, drop the request and read nothing.
 		UgcDownloadGuard* guard   = m_instance;
 		const bool        enabled = guard && guard->m_enabled.load( std::memory_order_relaxed );
@@ -130,7 +101,7 @@ namespace p2sr {
 			io_failure = true;
 		}
 
-		original( request, result, io_failure );
+		m_Steam_OnUGCDownload.original( request, result, io_failure );
 	}
 
 }

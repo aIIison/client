@@ -1,8 +1,6 @@
 #include "viewmodel_restore.h"
 
 #include "console.h"
-#include "engine_signatures.h"
-#include "fixes_signatures.h"
 #include "interface_factory.h"
 
 namespace p2sr {
@@ -18,32 +16,25 @@ namespace p2sr {
 	bool ViewmodelRestore::install( const portal2_modules_t& modules ) {
 		remove( );
 
-		const game::fixes_signatures_t* game   = game::fixes( );
-		const Module&                   server = modules.m_server;
-		if( !game || !server || !game->player_create_view_model )
+		if( !modules.m_server )
 			return false;
 
 		// the server's globals and its CreateViewModel.
-		const sdk::InterfaceFactory factory{ server };
+		const sdk::InterfaceFactory factory{ modules.m_server };
 		auto*                       player_info = factory ? factory.get< sdk::IPlayerInfoManager >( ) : nullptr;
-		const Address               create      = server.find( game->player_create_view_model );
-		if( !player_info || !create )
+		const auto                  create      = &sdk::CBasePlayer::CreateViewModel;
+		m_globals                               = player_info ? player_info->GetGlobalVars( ) : nullptr;
+		if( !m_globals || !create )
 			return false;
 
 		// CreateViewModel's own code says where the entity list and the player's handles are.
-		m_globals     = player_info->GetGlobalVars( );
-		m_entity_list = create.operand< const sdk::CBaseEntityList* const* >( game->xref_server_entity_list );
-		m_handles     = create.operand< std::int32_t >( game->xref_player_view_models );
+		m_entity_list = create.mark( 2 ).lead( ).as< const sdk::CBaseEntityList* const* >( );
+		m_handles     = create.mark( 1 ).value< std::int32_t >( );
 
-		if( !m_globals || !m_entity_list )
-			return false;
-
-		m_create = create.as< create_fn_t >( );
-		return true;
+		return installed( );
 	}
 
 	void ViewmodelRestore::remove( ) {
-		m_create      = nullptr;
 		m_globals     = nullptr;
 		m_entity_list = nullptr;
 	}
@@ -71,7 +62,7 @@ namespace p2sr {
 
 		// CreateViewModel does nothing while the player's handle names a live entity.
 		const std::uint32_t before = player->m_hViewModel( );
-		m_create( player, 0 );
+		sdk::CBasePlayer::CreateViewModel( player, 0 );
 
 		if( player->m_hViewModel( ) == before )
 			return true;

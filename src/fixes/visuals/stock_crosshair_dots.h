@@ -1,8 +1,7 @@
 #pragma once
 
-#include "abi.h"
-#include "detour.h"
-#include "portal2_context.h"
+#include "client/hud.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -20,7 +19,7 @@ namespace p2sr {
 		StockCrosshairDots& operator=( const StockCrosshairDots& ) = delete;
 
 		// false, changing nothing, when the signature isn't on this OS or doesn't match.
-		bool install( const portal2_modules_t& modules );
+		bool install( );
 		void remove( );
 
 		void set_hidden( bool hidden ) noexcept {
@@ -28,18 +27,16 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_dots.installed( );
+			return m_DrawDots.installed( );
 		}
 
 	private:
-		using dots_fn_t = void( P2SR_THISCALL* )( void* self, std::uint32_t colour, float alpha );
-
-		static void P2SR_THISCALL_HOOK Dots( void* self P2SR_EDX, std::uint32_t colour, float alpha );
+		static void DrawDots( sdk::CHUDQuickInfo* panel, std::uint32_t colour, float alpha );
 
 		static StockCrosshairDots* m_instance;
 
-		Detour           m_dots;
-		dots_fn_t        m_original{ };
+		static inline Hook< void( sdk::CHUDQuickInfo*, std::uint32_t, float ) > m_DrawDots;
+
 		std::atomic_bool m_hidden{ };
 		bool             m_reported{ };  // the first hidden draw was logged
 	};

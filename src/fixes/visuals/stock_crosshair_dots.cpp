@@ -1,7 +1,6 @@
 #include "stock_crosshair_dots.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
 
 namespace p2sr {
 
@@ -11,50 +10,32 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool StockCrosshairDots::install( const portal2_modules_t& modules ) {
+	bool StockCrosshairDots::install( ) {
 		if( m_instance || installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_client || !game || !game->crosshair_dots )
-			return false;
-
-		// the panel's helper that draws them.
-		const Address dots = modules.m_client.find( game->crosshair_dots );
-		if( !dots )
-			return false;
-
-		// the detour finds this object through m_instance, so that comes first.
+		// the hook finds this object through m_instance, so that comes first.
 		m_instance = this;
 		m_reported = false;
 
-		if( !m_dots.install( dots.as< void* >( ), game->crosshair_dots_prologue,
-		                     reinterpret_cast< void* >( &Dots ) ) ) {
+		if( !m_DrawDots.install< &DrawDots >( &sdk::CHUDQuickInfo::DrawDots ) )
 			m_instance = nullptr;
-			return false;
-		}
 
-		// the way to the game's own.
-		m_original = reinterpret_cast< dots_fn_t >( m_dots.trampoline( ) );
-		return true;
+		return installed( );
 	}
 
 	void StockCrosshairDots::remove( ) {
-		m_dots.remove( );
-		m_original = nullptr;
+		m_DrawDots.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
 	}
 
-	void P2SR_THISCALL_HOOK StockCrosshairDots::Dots( void* self P2SR_EDX, std::uint32_t colour, float alpha ) {
-		StockCrosshairDots* dots = m_instance;
-		if( !dots || !dots->m_original )
-			return;
-
+	void StockCrosshairDots::DrawDots( sdk::CHUDQuickInfo* panel, std::uint32_t colour, float alpha ) {
 		// the stock crosshair is on.
-		if( !dots->m_hidden.load( std::memory_order_relaxed ) ) {
-			dots->m_original( self, colour, alpha );
+		StockCrosshairDots* const dots = m_instance;
+		if( !dots || !dots->m_hidden.load( std::memory_order_relaxed ) ) {
+			m_DrawDots.original( panel, colour, alpha );
 			return;
 		}
 

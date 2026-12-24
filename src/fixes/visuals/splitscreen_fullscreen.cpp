@@ -1,7 +1,7 @@
 #include "splitscreen_fullscreen.h"
 
+#include "client/split_screen.h"
 #include "console.h"
-#include "fixes_signatures.h"
 #include "sdk.h"
 
 #include <cstdio>
@@ -57,20 +57,11 @@ namespace p2sr {
 		if( m_instance || installed( ) )
 			return false;
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( !modules.m_client || !game )
-			return false;
-
-		if( !game->splitscreen_layout || !game->split_view_player )
-			return false;
-
-		// the layout stores the whole screen's rect first, and the two slots' viewports are right before
-		// that one (docs/re/splitscreen.md).
-		const Address layout     = modules.m_client.find( game->splitscreen_layout );
-		const Address full_rect  = layout ? layout.operand( game->xref_splitscreen_full_rect ) : Address{ };
-		const Address rects      = full_rect ? full_rect.sub( 2 * sizeof( splitscreen_rect_t ) ) : Address{ };
-		const Address view       = modules.m_client.find( game->split_view_player );
-		const Address local_mask = view ? view.operand( game->xref_split_view_local_mask ) : Address{ };
+		// the two slots' viewports are right before the whole screen's rect (docs/re/splitscreen.md).
+		const auto    layout     = &sdk::ComputeSplitscreenRendererViewports;
+		const auto    view       = &sdk::GetSplitScreenViewPlayer;
+		const Address rects      = layout.mark( 1 ).lead( ).sub( 2 * sizeof( splitscreen_rect_t ) );
+		const Address local_mask = view.mark( 1 ).lead( );
 
 		if( !modules.m_client.contains( rects, 2 * sizeof( splitscreen_rect_t ) + 4 * sizeof( std::int32_t ) ) ||
 		    !modules.m_client.contains( local_mask, sizeof( std::uint32_t ) ) )
@@ -86,20 +77,15 @@ namespace p2sr {
 		m_reported        = -1;
 		m_instance        = this;
 
-		// the detour reads all of that, so it goes in last.
-		if( !m_layout.install( layout.as< void* >( ), game->splitscreen_layout_prologue,
-		                       reinterpret_cast< void* >( &Layout ) ) ) {
+		// the hook reads all of that, so it goes in last.
+		if( !m_ComputeSplitscreenRendererViewports.install< &ComputeSplitscreenRendererViewports >( layout ) )
 			remove( );
-			return false;
-		}
 
-		m_original = reinterpret_cast< layout_fn_t >( m_layout.trampoline( ) );
-		return true;
+		return installed( );
 	}
 
 	void SplitscreenFullscreen::remove( ) {
-		m_layout.remove( );
-		m_original        = nullptr;
+		m_ComputeSplitscreenRendererViewports.remove( );
 		m_rects           = nullptr;
 		m_local_slot_mask = nullptr;
 		m_force_user      = nullptr;
@@ -110,12 +96,12 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void* P2SR_CDECL SplitscreenFullscreen::Layout( int count, int x, int y, int width, int height ) {
-		SplitscreenFullscreen* self = m_instance;
-		if( !self || !self->m_original )
-			return nullptr;
+	void* SplitscreenFullscreen::ComputeSplitscreenRendererViewports( int count, int x, int y, int width, int height ) {
+		void* const result = m_ComputeSplitscreenRendererViewports.original( count, x, y, width, height );
 
-		void* const result = self->m_original( count, x, y, width, height );
+		SplitscreenFullscreen* const self = m_instance;
+		if( !self )
+			return result;
 
 		// split-screen coop has two local players. in online coop the partner's view is a slot that isn't
 		// local.

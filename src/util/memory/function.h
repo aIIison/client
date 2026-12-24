@@ -28,6 +28,10 @@ namespace p2sr {
 		    : m_signature{ module, signature, linux_signature } {
 		}
 
+		// a function that another one calls, as in GetPlayer{ Draw.signature( ).mark( 1 ) }.
+		constexpr explicit FoundFunction( const Signature& signature ) noexcept : m_signature{ signature } {
+		}
+
 		// looks for it each time, so only an install asks: a function somebody has hooked by now isn't found again.
 		function_address_t< function_t > operator&( ) {
 			const found_signature_t found = m_signature.find( );

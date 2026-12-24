@@ -2,6 +2,7 @@
 
 #include "fake_image.h"
 #include "function.h"
+#include "global.h"
 #include "linux_build.h"
 #include "method_table.h"
 #include "module.h"
@@ -270,6 +271,57 @@ namespace p2sr::tests {
 			return !found.mark( 4 ).m_start && !found.mark( 4 ).lead( ) && !found.mark( 4 ).value< std::uint32_t >( );
 		}
 
+		// a function by its call in another one's code: the other's signature, and the mark around the call.
+		bool test_called_function( ) {
+			FakeModule module;
+			counter_t  counter{ 1 };
+
+			// push -1; call add; test al, al.
+			const Address                     add  = module.at( FakeModule::add_at );
+			const std::vector< std::uint8_t > call = x86::relative_call( module.at( FakeModule::call_at + 2 ), add );
+			module.write( FakeModule::call_at, "\x6a\xff", 2 );
+			module.write( FakeModule::call_at + 2, call.data( ), call.size( ) );
+			module.write( FakeModule::call_at + 7, "\x84\xc0", 2 );
+
+			const Signature caller{ &FakeModule::get, "6A FF | [1: E8 ? ? ? ?] 84 C0" };
+			add_function_t  called{ caller.mark( 1 ) };
+			add_function_t  missing{ caller.mark( 2 ) };
+
+			// the bytes in front of | are the caller's, so nothing can be moved.
+			return caller.find( ).m_prologue == 2 && called( &counter, 2 ) == 3 && ( &called ).m_address == add &&
+			       !( &called ).m_prologue && !&missing && !missing( &counter, 2 );
+		}
+
+		// a variable is found by the code that reads it, and only in the module.
+		bool test_global( ) {
+			using number_t = Global< std::int32_t >;
+
+			// nothing without the module.
+			constexpr const char* reads{ "A1 [? ? ? ?] C3" };
+			if( &number_t{ &FakeModule::get, reads } )
+				return false;
+
+			// mov eax, [variable]; ret.
+			FakeModule         module;
+			const std::int32_t value{ 7 };
+			const Address      variable{ module.at( FakeModule::free_at ) };
+			module.write( FakeModule::free_at, &value, sizeof( value ) );
+			module.write( FakeModule::store_at, "\xa1", 1 );
+			module.write( FakeModule::store_at + 1, &variable, sizeof( variable ) );
+			module.write( FakeModule::store_at + 5, "\xc3", 1 );
+
+			const number_t            number{ &FakeModule::get, reads };
+			const std::int32_t* const found = &number;
+			if( found != variable.as< const std::int32_t* >( ) || *found != value )
+				return false;
+
+			// one that starts in the module and ends after it.
+			const Address last = Address{ module.at( os::page_size( ) - 2 ) };
+			module.write( FakeModule::store_at + 1, &last, sizeof( last ) );
+
+			return !&number;
+		}
+
 		// the callback runs in the function's place with its arguments, and the original through it. once taken out the
 		// function is as it was.
 		bool test_function_hook( ) {
@@ -353,8 +405,8 @@ namespace p2sr::tests {
 		};
 		static_assert( sizeof( IPanel ) == 1 );
 
-		// through a volatile pointer: the compiler knows what a new panel's table holds, and wouldn't read it again once
-		// a hook has changed it.
+		// through a volatile pointer: the compiler knows what a new panel's table holds, and wouldn't read it again
+		// once a hook has changed it.
 		IPanel* as_panel( game_panel_t& panel ) {
 			game_panel_t* volatile hidden = &panel;
 			return reinterpret_cast< IPanel* >( hidden );
@@ -470,8 +522,8 @@ namespace p2sr::tests {
 			return g_mix_above_hook.original( panel, value, pointer, reference ) + 5000;
 		}
 
-		// an entry that somebody else hooked holds a function of another module: only install_on_top takes it, and calls
-		// on to theirs.
+		// an entry that somebody else hooked holds a function of another module: only install_on_top takes it, and
+		// calls on to theirs.
 		bool test_virtual_hook_on_top( ) {
 			game_panel_t panel;
 			const int    five  = 5;
@@ -606,6 +658,8 @@ namespace p2sr::tests {
 		    { "function_not_found", test_function_not_found },
 		    { "signature_leads", test_leads },
 		    { "signature_marked_code", test_marked_code },
+		    { "called_function", test_called_function },
+		    { "global", test_global },
 		    { "function_hook", test_function_hook },
 		    { "function_hook_patched_over", test_function_hook_patched_over },
 		    { "free_function", test_free_function },

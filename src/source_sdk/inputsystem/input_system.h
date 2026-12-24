@@ -46,8 +46,8 @@ namespace p2sr::sdk {
 			// waits for input, at most that long (docs/re/fixes.md). on Linux the launcher's SDL manager does.
 			Virtual< void( int max_sleep_ms ), 33 > SleepUntilInput;
 
-			// Windows only (docs/re/raw_mouse.md): the window it is attached to, the cursor it shows (null hides it), the
-			// window that holds the mouse (null frees it), and the raw mouse sums, which it hands out and zeroes.
+			// Windows only (docs/re/raw_mouse.md): the window it is attached to, the cursor it shows (null hides it),
+			// the window that holds the mouse (null frees it), and the raw mouse sums, which it hands out and zeroes.
 			Virtual< void*( ), 41, windows_only >               GetAttachedWindow;
 			Virtual< void( void* cursor ), 44, windows_only >   SetCursorIcon;
 			Virtual< void( void* window ), 46, windows_only >   SetMouseCapture;

@@ -126,96 +126,6 @@ namespace p2sr::game {
 			signatures.event_wait_export  = "_ZN17CThreadSyncObject4WaitEj";
 			signatures.mem_alloc_export   = "g_pMemAlloc";
 
-			// hold_fov (docs/re/fov.md): client.so has the layout update as one function. of the three
-			// ConVarRefs it builds, the one named "cl_fov" is used. the one for cl_viewmodelfov is 0x410
-			// bytes in, so the search reaches 0x500.
-			signatures.fov_layout_add     = "55 89 E5 57 56 8D 75 D4 53 83 EC 58 C7 45 D4 00 00 00 00 56 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 C7 45 E4 00 00 00 00 E8 ? ? ? ? A1";
-			signatures.fov_search_length  = 0x500;
-			signatures.fov_cvar_ref       = "83 EC 08 68 ? ? ? ? 68 ? ? ? ? E8";
-			signatures.xref_fov_cvar_name = 4;
-			signatures.xref_fov_cvar_ref  = 9;
-			signatures.fov_write          = "A1 ? ? ? ? 83 C4 18 8B 10 FF 75 BC 50 FF 52 04";
-			signatures.xref_fov_write_ref = 1;
-			signatures.fov_write_call     = 14;
-
-			// a cdecl call, whose caller pops the arguments: three nops.
-			signatures.fov_write_skip     = "90 90 90";
-
-			// hold_viewmodel_fov: the cl_viewmodelfov write right after it, built the same way and a cdecl
-			// call too.
-			signatures.viewmodel_fov_cvar_ref       = signatures.fov_cvar_ref;
-			signatures.xref_viewmodel_fov_cvar_name = signatures.xref_fov_cvar_name;
-			signatures.xref_viewmodel_fov_cvar_ref  = signatures.xref_fov_cvar_ref;
-			signatures.viewmodel_fov_write          = "A1 ? ? ? ? 59 5B 8B 10 FF 75 C0 50 FF 52 04";
-			signatures.xref_viewmodel_fov_write_ref = 1;
-			signatures.viewmodel_fov_write_call     = 13;
-			signatures.viewmodel_fov_write_skip     = "90 90 90";
-
-			// hide_coop_score (docs/re/coop_hud.md): the whole ShouldDraw in the panel's CHudElement vtable (slot 12),
-			// and the first bytes after it. GCC has the same body for the panel's own vtable right before, and only
-			// the next function's start (push ebx; sub esp, 0x20) tells the two apart.
-			signatures.coop_score_should_draw =
-			    "A1 ? ? ? ? 85 C0 74 3F 83 EC 18 8B 10 50 FF 92 88 00 00 00 83 C4 10 84 C0 75 0C 31 C0 83 C4 0C C3 8D B6 00 00 00 00 A1 ? ? ? ? 83 EC 0C 8B 10 50 FF 92 "
-			    "10 01 00 00 83 C4 10 83 F0 01 83 C4 0C C3 8D 74 26 00 90 31 C0 C3 8D 74 26 00 90 53 83 EC 20";
-
-			// stock_cm_timer (docs/re/cm_hud.md): the whole function in slot 12 of the panel's primary vtable, and the
-			// first bytes after it. CHudElement is the primary base, so GCC has no second copy, but another panel's
-			// ShouldDraw is the same, and only the next function's start (mov eax, imm32) tells the two apart.
-			signatures.cm_stats_should_draw = "53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8";
-
-			// hide_sar_chat (docs/re/coop_hud.md): MsgFunc_SayText2 through its loads of the bf_read's next
-			// word and end. the bf_read is in ebx, the second argument on the stack, and has Windows'
-			// fields.
-			signatures.chat_say_text2 = "55 57 56 53 81 EC 1C 1B 00 00 8B 9C 24 34 1B 00 00 8B 43 14 8B 53 10 83 F8 07 89 54 24 04 0F 8F ? ? ? ? 8B 73 1C 8B 4B 18";
-
-			// ugc_download_guard (docs/re/steam_ugc.md): the workshop manager's update, the same function
-			// as on Windows, but with the query queue at +0x74. the detour moves push ebx; sub esp, 8; mov
-			// ebx, [esp + 0x10]: 8 bytes.
-			signatures.ugc_workshop_update          = "53 83 EC 08 8B 5C 24 10 80 BB 44 01 00 00 00 75 12 8D 83 10 01 00 00 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 C3 74 89 5C 24 10 83 C4 08 5B E9";
-			signatures.ugc_workshop_update_prologue = 8;
-
-			// its fallback, the handler of a finished download: the checks of the I/O failure flag and the
-			// result code, then the GetUGCDetails call through ISteamRemoteStorage (+0x68). the detour
-			// moves push ebp; push edi; push esi; push ebx; sub esp, 0x12c: 10 bytes.
-			signatures.ugc_download_finished =
-			    "55 57 56 53 81 EC 2C 01 00 00 8B 84 24 44 01 00 00 80 BC 24 48 01 00 00 00 8B 9C 24 40 01 00 00 8B 00 0F 85 ? ? ? ? 83 F8 01 0F 85 ? ? ? ? 8B 35 ? ? ? ? C7 44 "
-			    "24 10 FF FF FF FF C7 44 24 14 00 00 00 00 C7 44 24 18 00 00 00 00 85 F6 74 03 8B 76 28 83 EC 04 8B 06 8D 4C 24 18 51 8D 4C 24 18 51 8D 4C 24 18 51 8D 4C 24 "
-			    "18 51 FF B3 ? ? ? ? FF B3 ? ? ? ? 56 FF 50 68";
-			signatures.ugc_download_finished_prologue = 10;
-
-			// partner_view_fps: GetSplitScreenViewPlayer, the same test as on Windows. CViewRender keeps a
-			// CViewSetup for each slot at +4, 0x104 apart (GetViewSetup, slot 12).
-			signatures.split_view_player              = "8B 4C 24 04 B8 01 00 00 00 89 CA D3 E0 C1 FA 05 23 04 95 ? ? ? ? 75 0F 8B 04 8D ? ? ? ? C3";
-			signatures.xref_split_view_local_mask     = 19;
-			signatures.xref_split_view_remote_players = 28;
-
-			// the console's help text in full (docs/re/console.md): "%-80s - %.80s\n", whose end becomes
-			// "%s\n". it is Windows' text, not checked against the Linux binaries.
-			signatures.help_format      = "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00";
-			signatures.help_format_text = 8;
-			signatures.help_format_full = "25 73 0A 00";
-
-			// no_weapon_sway (docs/re/viewmodel.md): CalcViewModelLag from its entry through AngleVectors, the test of
-			// gpGlobals->frametime and the first read of m_vecLastFacing (+0xda0). C_PredictedViewModel's override
-			// only jumps here, so this is the one copy. push esi becomes ret.
-			signatures.view_model_lag        = "56 53 83 EC 24 8B 74 24 30 8B 5C 24 34 6A 00 6A 00 8D 44 24 1C 50 FF 74 24 44 E8 ? ? ? ? A1 ? ? ? ? 83 C4 10 66 0F EF C9 "
-			                                   "F3 0F 10 40 10 0F 2E C1 7A ? 0F 2F C1 75 ? 83 C4 24 5B 5E C3 F3 0F 10 64 24 18 F3 0F 10 74 24 14 0F 28 D4 F3 0F 10 AE A0 0D 00 00";
-			signatures.view_model_lag_return = "C3";
-
-			// no_viewmodel_shadow (docs/re/viewmodel.md): AddShadowToReceiver through its shadow lookup,
-			// the handle times the 0x114 entry size in the array at +0x2c. the detour moves the 6 bytes
-			// from push ebp to push ebx. GetModel is the renderable's slot 8 here too.
-			signatures.shadow_add_to_receiver          = "55 89 E5 57 56 53 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00";
-			signatures.shadow_add_to_receiver_prologue = 6;
-
-			// fix_viewmodel (docs/re/viewmodel.md): CreateViewModel's check of the handle the player has. GCC creates
-			// the entity in a helper it jumps to. the operands are the entity list and m_hViewModel's offset.
-			// SetViewModel is the weapons' slot 256, one past Windows for GCC's two destructor slots.
-			signatures.player_create_view_model = "56 8B 35 ? ? ? ? 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 ? ? ? ? 83 F8 FF 74 ? 0F B7 D0 C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? "
-			                                      "8B 42 04 85 C0 74 ? 5B 5E C3";
-			signatures.xref_player_view_models  = 19;
-			signatures.xref_server_entity_list  = 3;
-
 			// prevent_ehm and custom_ehm (docs/re/server_fixes.md): the whole OnRemoveEntity up to its two
 			// counters at +0x3001c and +0x30018. the list's entries are as on Windows, and GCC passes the
 			// handle through a pointer (CBaseHandle).
@@ -247,27 +157,6 @@ namespace p2sr::game {
 			signatures.xref_client_state_last_command_ack = 18;
 			signatures.xref_client_state_server_tick      = 29;
 
-			// ss_fullscreen_active (docs/re/splitscreen.md): the split-screen layout through its first
-			// store of the whole screen's rect, of x. the detour moves push ebp; xor edx, edx; mov ebp,
-			// esp: 5 bytes.
-			signatures.splitscreen_layout          = "55 31 D2 89 E5 57 56 8D 7D D4 31 F6 53 31 DB 83 EC 3C 8B 45 0C C7 45 D4 00 00 00 00 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 A3 ? ? ? ? 8B 45 10";
-			signatures.splitscreen_layout_prologue = 5;
-			signatures.xref_splitscreen_full_rect  = 0x32;
-
-			// crosshair_pixels (docs/re/crosshair.md): CHUDQuickInfo::ApplySchemeSettings through its
-			// stores of the crosshair's sizes (10, 6, 10 and 1.0f).
-			signatures.crosshair_apply_scheme       = "53 83 EC 10 8B 5C 24 18 FF 74 24 1C 53 E8 ? ? ? ? 8B 03 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 06 00 00 00 C7 83 ? ? ? ? 0A 00 00 00 C7 83 ? ? ? ? 00 00 80 3F";
-			signatures.xref_crosshair_dot_gap       = 0x16;
-			signatures.xref_crosshair_bracket_x     = 0x20;
-			signatures.xref_crosshair_bracket_y     = 0x2a;
-			signatures.xref_crosshair_bracket_scale = 0x34;
-
-			// custom_crosshair (docs/re/crosshair.md): the dots' helper( this, colour, alpha ) up to where
-			// it has the screen's centre. the detour moves push ebp; push edi; push esi; push ebx; sub esp,
-			// 1Ch: 7 bytes.
-			signatures.crosshair_dots          = "55 57 56 53 83 EC 1C F3 0F 10 44 24 38 8B 6C 24 30 8B 7C 24 34 F3 0F 11 44 24 0C E8 ? ? ? ? 89 C2 C1 EA 1F 8D 34 02 E8";
-			signatures.crosshair_dots_prologue = 7;
-
 			// the server plugin block (docs/re/server_plugins.md): in CServerPlugin::LoadPlugins, the read
 			// of the vdf's "file" (KeyValues::GetString( kv, "file", "" )) and the call it goes to. that is
 			// LoadPlugin( this, file ), a cdecl, matched from its start until it made its CPlugin.
@@ -275,27 +164,11 @@ namespace p2sr::game {
 			signatures.xref_server_plugin_load_call = 43;
 			signatures.server_plugin_load           = "57 56 53 83 EC 1C 8B 74 24 2C 68 90 00 00 00 E8 ? ? ? ? C7 80 84 00 00 00 00 00 00 00 89 C3 C7 80 8C 00 00 00 00 00 00 00 C6 80 80 00 00 00 00 C6 00 00";
 
-			// no_small_angle_decay (docs/re/angle_decay.md): ApplyMouse through GetLocalPlayer( -1 ), the call for the
-			// portal-local data and the read of the up vector in it. the detour moves push ebp; push edi; push esi;
-			// push ebx; sub esp, 0B8h: 10 bytes. there is no apply_mouse_acos: the game calls acosf there, in float.
-			signatures.apply_mouse                   = "55 57 56 53 81 EC B8 00 00 00 8B B4 24 D4 00 00 00 8B AC 24 D8 00 00 00 6A FF E8 ? ? ? ? 83 C4 10 85 C0 0F 84 ? ? ? ? 83 EC 0C 89 C3 50 E8 ? ? ? ? 8B 90 C4 00 00 00";
-			signatures.apply_mouse_prologue          = 10;
-			signatures.apply_mouse_local_player_call = 0x1a;
-			signatures.apply_mouse_portal_local_call = 0x30;
-			signatures.portal_local_up               = 0xc4;
-
-			// the test's input object, from three functions of CHLClient that pass on to IInput's slots 26,
-			// 27 and 28: mov eax, [input]; mov edx, [eax]; mov [esp+4], eax; jmp [edx + slot * 4].
-			signatures.client_input      = "A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 6C 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 70";
-			signatures.xref_client_input = 1;
-			signatures.apply_mouse_slot  = 56;
-
 			// not ported (docs/re/fixes.md, "Linux"): shadow_depth_reuse and shadow_depth_fps install only with
 			// shadow_cache; xinput_throttle doesn't apply (no XInput).
 			// clang-format on
 			return signatures;
 		}
-
 	}
 
 	// Portal 2 on Linux.
@@ -303,5 +176,4 @@ namespace p2sr::game {
 		static const fixes_signatures_t signatures{ portal2_linux( ) };
 		return signatures;
 	}
-
 }

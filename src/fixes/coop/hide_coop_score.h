@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "client/hud.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 
@@ -28,17 +28,16 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_should_draw.installed( );
+			return m_ShouldDraw.installed( );
 		}
 
 	private:
-		using should_draw_fn_t = bool( P2SR_THISCALL* )( void* );
-
-		static bool P2SR_THISCALL_HOOK ShouldDraw( void* self P2SR_EDX );
+		static bool ShouldDraw( sdk::CHudMultiplayerBasicInfo* panel );
 
 		static HideCoopScore* m_instance;
 
-		VmtHook          m_should_draw;
+		static inline Hook< bool( sdk::CHudMultiplayerBasicInfo* ) > m_ShouldDraw;
+
 		std::atomic_bool m_enabled{ };
 		std::atomic_bool m_reported{ };  // the first hidden draw was logged
 	};

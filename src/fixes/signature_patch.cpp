@@ -1,6 +1,7 @@
 #include "signature_patch.h"
 
 #include "pattern.h"
+#include "signature.h"
 
 namespace p2sr {
 
@@ -14,7 +15,7 @@ namespace p2sr {
 			return false;
 
 		// does the replacement fit into the signature there?
-		const pattern::bytes_t site  = pattern::parse( signature );
+		const pattern::bytes_t site  = pattern::parse( parse_marks( signature ).m_bytes );
 		const pattern::bytes_t bytes = pattern::parse( replacement );
 		if( bytes.empty( ) || offset > site.size( ) || bytes.size( ) > site.size( ) - offset )
 			return false;

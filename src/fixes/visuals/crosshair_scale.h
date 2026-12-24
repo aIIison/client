@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "client/hud.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <array>
 #include <atomic>
@@ -29,7 +29,7 @@ namespace p2sr {
 
 	// crosshair_pixels (docs/re/crosshair.md): the crosshair's size on the screen, brackets included, in screen pixels,
 	// or 1080p ones with Scale with resolution; 0 is stock. the panel sets its sizes in ApplySchemeSettings, so that
-	// vtable slot is replaced and scales them right after. nothing runs per frame. game thread only.
+	// method is replaced and scales them right after. nothing runs per frame. game thread only.
 	class CrosshairScale {
 	public:
 		// a game has one panel for each split-screen slot.
@@ -62,20 +62,20 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_apply_scheme.installed( );
+			return m_ApplySchemeSettings.installed( );
 		}
 
 	private:
-		using apply_scheme_fn_t = void( P2SR_THISCALL* )( void* self, void* scheme );
-
 		struct panel_t {
-			void*             m_panel;
-			crosshair_sizes_t m_stock;  // what the game set last
+			sdk::CHUDQuickInfo* m_panel;
+			crosshair_sizes_t   m_stock;  // what the game set last
 		};
 
-		static void P2SR_THISCALL_HOOK ApplySchemeSettings( void* self P2SR_EDX, void* scheme );
+		static void ApplySchemeSettings( sdk::CHUDQuickInfo* panel, void* scheme );
 
 		static CrosshairScale* m_instance;
+
+		static inline Hook< void( sdk::CHUDQuickInfo*, void* ) > m_ApplySchemeSettings;
 
 		// gives every known panel its sizes. before any is known, the HUD applies its scheme again.
 		void refresh( );
@@ -84,7 +84,7 @@ namespace p2sr {
 		bool resized( ) const noexcept;
 
 		// the entry for this panel, or a new one. null when there is no room.
-		panel_t* remember( void* panel ) noexcept;
+		panel_t* remember( sdk::CHUDQuickInfo* panel ) noexcept;
 
 		// the sizes in the game's panel itself.
 		void              store( void* panel, const crosshair_sizes_t& sizes ) const;
@@ -93,7 +93,6 @@ namespace p2sr {
 		// gives the panel its sizes for the row as it is now, from the game's own.
 		void write( const panel_t& panel );
 
-		VmtHook                           m_apply_scheme;
 		const Portal2Interfaces*          m_interfaces{ };
 		std::array< std::ptrdiff_t, 4 >   m_fields{ };  // the sizes' offsets into the panel, in crosshair_sizes_t order
 		std::array< panel_t, max_panels > m_panels{ };

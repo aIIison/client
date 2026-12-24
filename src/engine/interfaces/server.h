@@ -2,6 +2,8 @@
 
 #include "engine_signatures.h"
 #include "entity_field.h"
+#include "function.h"
+#include "game_modules.h"
 #include "game_state.h"
 #include "interface.h"
 #include "math_types.h"
@@ -273,6 +275,15 @@ namespace p2sr::sdk {
 
 	class CBasePlayer final : public CBaseEntity {
 	public:
+		// makes the view model with this number unless the player has it (docs/re/viewmodel.md). 1 is the offset of the
+		// player's view model handles, 2 the server's entity list.
+		static inline Function< void( CBasePlayer* player, std::int32_t index ) > CreateViewModel{
+		    server,
+		    "55 8B EC 53 8B 5D 08 57 8B F9 8B 84 9F [1: ? ? ? ?] 83 F8 FF 74 ? 8B 15 [2: ? ? ? ?] 8B C8 81 E1 FF FF 00 "
+		    "00 8D 0C 49 8D 4C CA 04 C1 E8 10 39 41 04 75 ? 83 39 00 75 ? 56 6A 01 6A FF 68",
+		    on_linux( "56 8B 35 [2: ? ? ? ?] 53 8B 4C 24 0C 8B 5C 24 10 8B 84 99 [1: ? ? ? ?] 83 F8 FF 74 ? 0F B7 D0 "
+		              "C1 E8 10 8D 14 52 8D 14 D6 39 42 08 75 ? 8B 42 04 85 C0 74 ? 5B 5E C3" ) };
+
 		struct fields_t {
 			entity_field_t< std::uint32_t >  m_hActiveWeapon;
 			entity_field_t< std::uint32_t >  m_hViewModel;

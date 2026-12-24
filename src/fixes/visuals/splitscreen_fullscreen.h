@@ -1,9 +1,9 @@
 #pragma once
 
-#include "abi.h"
 #include "console_commands.h"
-#include "detour.h"
+#include "function.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -70,7 +70,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_layout.installed( );
+			return m_ComputeSplitscreenRendererViewports.installed( );
 		}
 
 		// once per frame, on the game thread: holds ss_pipsplit or puts it back, and lays the slots out
@@ -84,14 +84,13 @@ namespace p2sr {
 		void release( sdk::IVEngineClient* engine_client );
 
 	private:
-		using layout_fn_t = void*(P2SR_CDECL*)( int count, int x, int y, int width, int height );
-
-		static void* P2SR_CDECL Layout( int count, int x, int y, int width, int height );
+		// the client's layout of so many players.
+		static void* ComputeSplitscreenRendererViewports( int count, int x, int y, int width, int height );
 
 		static SplitscreenFullscreen* m_instance;
 
-		Detour           m_layout;
-		layout_fn_t      m_original{ };
+		static inline Hook< Free< void*( int, int, int, int, int ) > > m_ComputeSplitscreenRendererViewports;
+
 		std::atomic_bool m_enabled{ };
 
 		// the game: the two slots' viewports, a bit for each slot that is a local player, and two cvars.

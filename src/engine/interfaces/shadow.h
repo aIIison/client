@@ -1,5 +1,7 @@
 #pragma once
 
+#include "function.h"
+#include "game_modules.h"
 #include "interface.h"
 #include "material_buckets.h"
 #include "tier1.h"
@@ -68,8 +70,24 @@ namespace p2sr::sdk {
 	static_assert( offsetof( ClientShadow_t, m_hTargetEntity ) == 0xa0, "ClientShadow_t ABI changed" );
 	static_assert( sizeof( ClientShadow_t ) == 0x114, "ClientShadow_t ABI changed" );
 
+	class IClientRenderable;
+
+	// what a shadow falls on.
+	enum class ShadowReceiver_t : int {
+		brush_model  = 0,
+		static_prop  = 1,
+		studio_model = 2,
+	};
+
 	// the client's CClientShadowMgr: its shadows by handle, and the depth textures flashlights draw into.
 	struct CClientShadowMgr {
+		// gives a shadow to what it touches (docs/re/viewmodel.md).
+		static inline Function< void( CClientShadowMgr* manager, std::uint16_t handle, IClientRenderable* renderable,
+		                              ShadowReceiver_t type ) >
+		    AddShadowToReceiver{ client, "55 8B EC 51 53 56 57 | 0F B7 7D 08 69 FF 14 01 00 00 03 79 2C",
+		                         on_linux( "55 89 E5 57 56 53 | 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 "
+		                                   "0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00" ) };
+
 		void*               m_vmt;
 		std::uint8_t        m_unknown_004[ 0x28 ];
 		ClientShadow_t*     m_Shadows;

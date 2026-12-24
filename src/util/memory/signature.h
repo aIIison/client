@@ -122,6 +122,25 @@ namespace p2sr {
 		}
 	};
 
+	// what a signature that fits at start found. mark is the one its address comes from, or 0 for [ ].
+	inline found_signature_t read_marks( const marked_signature_t& signature, Address start, std::size_t mark = 0 ) {
+		const auto marked = [ start ]( const marked_bytes_t& bytes ) {
+			return marked_code_t{ bytes.m_size ? start.add( bytes.m_offset ) : Address{ }, bytes.m_size };
+		};
+
+		found_signature_t out{ start, signature.m_prologue, {} };
+		for( std::size_t index = 0; index < max_numbered_marks; ++index )
+			out.m_numbered[ index ] = marked( signature.m_numbered[ index ] );
+
+		// the bytes in front of | aren't those of the function that a mark leads to.
+		if( mark || signature.m_lead.m_size ) {
+			out.m_address  = marked( mark ? signature.m_numbered[ mark - 1 ] : signature.m_lead ).lead( );
+			out.m_prologue = 0;
+		}
+
+		return out;
+	}
+
 	// one signature, for both OSes, in one of the game's modules.
 	class Signature {
 	public:
@@ -132,9 +151,21 @@ namespace p2sr {
 		    : m_module{ module }, m_text{ os::linux_build ? linux_signature.m_text : text } {
 		}
 
+		// the same place in the code, for what [1: ] and on leads to instead of [ ].
+		constexpr Signature mark( std::size_t number ) const noexcept {
+			Signature out = *this;
+			out.m_mark    = number;
+
+			return out;
+		}
+
 		// this OS's; null when it has none.
 		const char* text( ) const noexcept {
 			return m_text;
+		}
+
+		Module module( ) const {
+			return m_module( );
 		}
 
 		// whether this OS has one: without it, what needs it isn't ported.
@@ -148,31 +179,14 @@ namespace p2sr {
 				return { };
 
 			const marked_signature_t signature = parse_marks( m_text );
-			const Address            start     = m_module( ).find( signature.m_bytes.c_str( ) );
-			if( !start )
-				return { };
-
-			// the marks' places in the code.
-			const auto marked = [ start ]( const marked_bytes_t& mark ) {
-				return marked_code_t{ mark.m_size ? start.add( mark.m_offset ) : Address{ }, mark.m_size };
-			};
-
-			found_signature_t out{ start, signature.m_prologue, {} };
-			for( std::size_t index = 0; index < max_numbered_marks; ++index )
-				out.m_numbered[ index ] = marked( signature.m_numbered[ index ] );
-
-			// the bytes in front of | aren't those of the function that [ ] leads to.
-			if( signature.m_lead.m_size ) {
-				out.m_address  = marked( signature.m_lead ).lead( );
-				out.m_prologue = 0;
-			}
-
-			return out;
+			const Address            start     = module( ).find( signature.m_bytes.c_str( ) );
+			return start ? read_marks( signature, start, m_mark ) : found_signature_t{ };
 		}
 
 	private:
 		find_module_fn_t m_module;
 		const char*      m_text;
+		std::size_t      m_mark{ };  // the one mark( ) was given; 0: [ ]
 	};
 
 }

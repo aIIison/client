@@ -1,8 +1,8 @@
 #pragma once
 
-#include "abi.h"
-#include "hook.h"
+#include "client/hud.h"
 #include "portal2_context.h"
+#include "typed_hook.h"
 
 #include <atomic>
 #include <cstdint>
@@ -30,7 +30,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_should_draw.installed( );
+			return m_ShouldDraw.installed( );
 		}
 
 		// the hooked test's answer.
@@ -39,8 +39,6 @@ namespace p2sr {
 		}
 
 	private:
-		using should_draw_fn_t = bool( P2SR_THISCALL* )( void* );
-
 		// what was last logged about a frame the game wanted the panel drawn.
 		enum class seen_t : std::uint8_t {
 			nothing,
@@ -48,7 +46,7 @@ namespace p2sr {
 			shown
 		};
 
-		static bool P2SR_THISCALL_HOOK ShouldDraw( void* self P2SR_EDX );
+		static bool ShouldDraw( sdk::CHUDChallengeStats* panel );
 
 		// logs what happens to a panel the game wants drawn, once each time that changes. the game tests
 		// read it.
@@ -56,7 +54,8 @@ namespace p2sr {
 
 		static StockCmTimer* m_instance;
 
-		VmtHook               m_should_draw;
+		static inline Hook< bool( sdk::CHUDChallengeStats* ) > m_ShouldDraw;
+
 		std::atomic_bool      m_enabled{ };
 		std::atomic< seen_t > m_seen{ seen_t::nothing };
 	};

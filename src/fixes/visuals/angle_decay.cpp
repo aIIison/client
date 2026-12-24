@@ -1,8 +1,6 @@
 #include "angle_decay.h"
 
 #include "console.h"
-#include "fixes_signatures.h"
-#include "interfaces/client.h"
 #include "os.h"
 #include "x86.h"
 
@@ -11,8 +9,7 @@
 
 namespace p2sr {
 
-	AngleDecay*                                 AngleDecay::m_instance{ };
-	std::atomic< AngleDecay::apply_mouse_fn_t > AngleDecay::m_original{ };
+	AngleDecay* AngleDecay::m_instance{ };
 
 	float P2SR_CDECL precise_acos( float cosine ) noexcept {
 		return std::acos( cosine );
@@ -22,51 +19,35 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool AngleDecay::install( const portal2_modules_t& modules, sdk::IClientEntityList* entities ) {
+	bool AngleDecay::install( sdk::IClientEntityList* entities ) {
 		remove( );
 
-		const game::fixes_signatures_t* game = game::fixes( );
-		if( m_instance || !modules.m_client )
-			return false;
-
-		if( !game || !game->apply_mouse )
+		if( m_instance )
 			return false;
 
 		// ApplyMouse, and in it the two calls that find the player's up vector.
-		const Address function = modules.m_client.find( game->apply_mouse );
-		if( !function )
+		const auto apply_mouse  = &sdk::C_Paint_Input::ApplyMouse;
+		const auto local_player = &sdk::C_BasePlayer::GetLocalPlayer;
+		const auto local_data   = &sdk::C_Portal_Player::GetPortalPlayerLocalData;
+		if( !apply_mouse || !local_player || !local_data )
 			return false;
 
-		const Address local_player = function.add( game->apply_mouse_local_player_call ).call_target( );
-		const Address portal_local = function.add( game->apply_mouse_portal_local_call ).call_target( );
-		if( !local_player || !portal_local )
-			return false;
-
-		// the arc cosine's call. Linux has no signature for it, as its game needs no minor fix.
-		if( game->apply_mouse_acos ) {
-			const Address acos_site = modules.m_client.find( game->apply_mouse_acos );
-			const Address acos_call = acos_site ? acos_site.add( game->xref_apply_mouse_acos ) : Address{ };
-			if( !acos_call || !acos_call.call_target( ) || !build_thunk( ) )
+		// the arc cosine's call, which only the Windows game has.
+		if( apply_mouse_acos.ported( ) ) {
+			const marked_code_t call = apply_mouse_acos.find( ).mark( 1 );
+			if( !call.lead( ) || !build_thunk( ) )
 				return false;
 
-			m_acos_call = acos_call.as< std::uint8_t* >( );
+			m_acos_call = call.m_start.as< std::uint8_t* >( );
 			std::memcpy( m_acos_original, m_acos_call, sizeof( m_acos_original ) );
 		}
 
-		// everything was found, so it counts as installed from here on.
-		m_function     = function.as< void* >( );
-		m_local_player = local_player.as< local_player_fn_t >( );
-		m_portal_local = portal_local.as< portal_local_fn_t >( );
-		m_entities     = entities;
-		m_up_offset    = game->portal_local_up;
-		m_prologue     = game->apply_mouse_prologue;
-		m_min_pitch    = game->small_angle_decay_min_pitch;
-
-		// only the test needs the input object, so the rows work without it.
-		const Address input = game->client_input ? modules.m_client.find( game->client_input ) : Address{ };
-		m_input             = input ? input.operand< void** >( game->xref_client_input ) : nullptr;
-		m_apply_mouse_slot  = game->apply_mouse_slot;
-		m_instance          = this;
+		// everything was found, so it counts as installed from here on. only the test needs the input object, so the
+		// rows work without it.
+		m_function = apply_mouse;
+		m_entities = entities;
+		m_input    = &sdk::input;
+		m_instance = this;
 
 		return true;
 	}
@@ -116,7 +97,7 @@ namespace p2sr {
 		}
 
 		// nothing here counts as found any more.
-		m_function  = nullptr;
+		m_function  = { };
 		m_acos_call = nullptr;
 		m_input     = nullptr;
 
@@ -148,79 +129,62 @@ namespace p2sr {
 	void AngleDecay::set_small_enabled( bool enabled ) {
 		// off: ApplyMouse runs without us again.
 		if( !enabled ) {
-			if( m_apply_mouse.installed( ) && m_apply_mouse.remove( ) ) {
-				m_original.store( nullptr, std::memory_order_release );
+			if( m_ApplyMouse.installed( ) && m_ApplyMouse.remove( ) )
 				console_detail( "[p2sr] no_small_angle_decay: off\n" );
-			}
 
 			return;
 		}
 
-		if( !installed( ) || m_apply_mouse.installed( ) )
+		if( !installed( ) || m_ApplyMouse.installed( ) )
 			return;
 
 		// on: ApplyMouse goes through us.
-		if( !m_apply_mouse.install( m_function, m_prologue, reinterpret_cast< void* >( &ApplyMouse ) ) )
-			return;
-
-		m_original.store( reinterpret_cast< apply_mouse_fn_t >( m_apply_mouse.trampoline( ) ),
-		                  std::memory_order_release );
-		console_detail( "[p2sr] no_small_angle_decay: an axis the mouse didn't move keeps its angle\n" );
+		if( m_ApplyMouse.install< &ApplyMouse >( m_function ) )
+			console_detail( "[p2sr] no_small_angle_decay: an axis the mouse didn't move keeps its angle\n" );
 	}
 
 	bool AngleDecay::upright( int slot ) const noexcept {
-		void* const player = m_entities && slot >= 0 ? m_entities->GetClientEntity( slot + 1 ) : nullptr;
+		sdk::C_BaseEntity* const player = m_entities && slot >= 0 ? m_entities->GetClientEntity( slot + 1 ) : nullptr;
 		if( !player )
 			return false;
 
-		const std::uint8_t* local = m_portal_local( player );
-		if( !local )
-			return false;
-
-		float up[ 3 ];
-		std::memcpy( up, local + m_up_offset, sizeof( up ) );
-
-		return up[ 2 ] == 1.0f;
+		const auto* const local_data =
+		    sdk::C_Portal_Player::GetPortalPlayerLocalData( static_cast< sdk::C_Portal_Player* >( player ) );
+		return local_data && local_data->m_Up.m_z == 1.0f;
 	}
 
 	bool AngleDecay::hold_still( int passes, float mouse_y, float ( &angles )[ 3 ] ) const {
-		// the input object has to be the one whose vtable holds ApplyMouse, which does nothing without a
-		// local player.
-		void* const input = installed( ) && m_input ? *m_input : nullptr;
-		if( !input || ( *static_cast< void*** >( input ) )[ m_apply_mouse_slot ] != m_function ||
-		    !m_local_player( -1 ) )
+		// the input object has to be the one whose method table holds ApplyMouse, which does nothing without a local
+		// player.
+		sdk::CInput* const input = installed( ) && m_input ? *m_input : nullptr;
+		if( !input || Address{ *( &input->ApplyMouse ).m_slot } != m_function.m_address ||
+		    !sdk::C_BasePlayer::GetLocalPlayer( -1 ) )
 			return false;
 
 		// ApplyMouse writes the mouse into a user command. the game's is smaller than this.
 		alignas( 16 ) std::uint8_t command[ 0x100 ]{ };
-		const auto                 apply = reinterpret_cast< apply_mouse_fn_t >( m_function );
 
 		for( int pass = 0; pass < passes; ++pass )
-			apply( input, 0, angles, command, 0.0f, mouse_y );
+			input->ApplyMouse( 0, angles, command, 0.0f, mouse_y );
 
 		return true;
 	}
 
-	void P2SR_THISCALL_HOOK AngleDecay::ApplyMouse( void* input P2SR_EDX, int slot, float* angles, void* command,
-	                                                float mouse_x, float mouse_y ) {
-		const apply_mouse_fn_t original = m_original.load( std::memory_order_acquire );
-		AngleDecay* const      self     = m_instance;
-
-		if( !original )
-			return;
-
+	void AngleDecay::ApplyMouse( sdk::C_Paint_Input* input, int slot, float* angles, void* command, float mouse_x,
+	                             float mouse_y ) {
 		// nothing to put back: only the game's own.
+		AngleDecay* const self = m_instance;
 		if( !self || !angles ) {
-			original( input, slot, angles, command, mouse_x, mouse_y );
+			m_ApplyMouse.original( input, slot, angles, command, mouse_x, mouse_y );
 			return;
 		}
 
 		// let the game turn the view, then put back what the mouse didn't ask for.
 		const float before[ 3 ]{ angles[ 0 ], angles[ 1 ], angles[ 2 ] };
-		original( input, slot, angles, command, mouse_x, mouse_y );
+		m_ApplyMouse.original( input, slot, angles, command, mouse_x, mouse_y );
 
 		float after[ 3 ]{ angles[ 0 ], angles[ 1 ], angles[ 2 ] };
-		hold_unmoved_angles( before, after, mouse_x, mouse_y, self->upright( slot ), self->m_min_pitch );
+		hold_unmoved_angles( before, after, mouse_x, mouse_y, self->upright( slot ), small_angle_decay_min_pitch );
 		angles[ 0 ] = after[ 0 ];
 		angles[ 1 ] = after[ 1 ];
 	}

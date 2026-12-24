@@ -21,11 +21,21 @@ namespace p2sr::tests {
 		           bytes;
 	}
 
-	// the same for a declaration's signature, whose marks aren't part of it. prologue is how many bytes a hook moves.
+	// what a declaration's signature finds in them; null when it doesn't match.
+	template < std::size_t size >
+	found_signature_t find_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ] ) {
+		const marked_signature_t marked = parse_marks( signature.text( ) );
+		if( !matches_recorded( marked.m_bytes.c_str( ), bytes, size ) )
+			return { };
+
+		return read_marks( marked, Address( bytes ) );
+	}
+
+	// whether it matches them. prologue is how many bytes a hook moves.
 	template < std::size_t size >
 	bool fits_recorded( const Signature& signature, const std::uint8_t ( &bytes )[ size ], std::size_t prologue = 0 ) {
-		const marked_signature_t marked = parse_marks( signature.text( ) );
-		return matches_recorded( marked.m_bytes.c_str( ), bytes, size ) && marked.m_prologue == prologue;
+		const found_signature_t found = find_recorded( signature, bytes );
+		return found && found.m_prologue == prologue;
 	}
 
 	// a DisplayHooks that keeps its Reset listeners as DisplayAdjustments
