@@ -149,7 +149,7 @@ namespace p2sr {
 		sources.m_standing         = boards_callback< &boards::Boards::standing >;
 		sources.m_standing_pending = boards_callback< &boards::Boards::standing_pending >;
 		sources.m_steam_id         = menus_callback< &MenusPart::player_steam_id >;
-		sources.m_avatar           = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::avatar >;
+		sources.m_avatar           = coop_callback< &CoopPart::m_match_lobby, &MatchLobby::medium_avatar >;
 
 		// its rows and its button.
 		sources.m_open_category = menus_callback< &MenusPart::open_fullgame_board >;

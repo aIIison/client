@@ -119,6 +119,9 @@ namespace p2sr {
 		// Steam fetches it, and none without Steam or when the picture is larger than out.
 		avatar_status_t avatar( std::uint64_t id, avatar_t& out ) const;
 
+		// the same in twice the size, for a picture larger than a list's.
+		avatar_status_t medium_avatar( std::uint64_t id, avatar_t& out ) const;
+
 		// the invites that came since install, the newest last.
 		std::size_t invites( lobby_invite_t* out, std::size_t capacity ) const;
 		void        forget_invite( std::uint64_t lobby ) noexcept;
@@ -162,6 +165,8 @@ namespace p2sr {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
+		avatar_status_t find_avatar( std::uint64_t id, bool medium, avatar_t& out ) const;
+
 		// what the game calls with every match event.
 		class EventSink final : public sdk::IMatchEventsSink {
 		public:
