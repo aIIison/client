@@ -192,8 +192,12 @@ namespace p2sr::tests {
 		bool keys_walk_the_page( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
 
-			settings.key( ui_key::down );
-			const bool cap = settings.model( ).focused( ) == option_row( screen, "fps_max" );
+			// past Display's last rows.
+			const setting_id_t fps_max = option_row( screen, "fps_max" );
+			for( std::size_t presses = 0; presses < 5 && settings.model( ).focused( ) != fps_max; ++presses )
+				settings.key( ui_key::down );
+
+			const bool cap = settings.model( ).focused( ) == fps_max;
 			settings.key( ui_key::down );
 			const bool onward = cap && settings.model( ).focused( ) == option_row( screen, "cl_fov" );
 			settings.key( ui_key::end );

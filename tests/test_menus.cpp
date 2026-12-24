@@ -1237,7 +1237,7 @@ namespace p2sr::tests {
 			const setting_id_t point = config.add( { takeover::point_setting, "client", "Practice", "Take over at", "",
 			                                         setting_type_t::choice, 0.0, 0.0, 0.0, "own", points, 2 } );
 			const setting_id_t lead_in = config.add( { takeover::lead_in_setting, "client", "Practice", "Lead-in", "",
-			                                           setting_type_t::decimal, 5.0, 0.5, 5.0, nullptr } );
+			                                           setting_type_t::decimal, 5.0, 0.0, 5.0, nullptr } );
 
 			practice::PracticeScreen screen;
 
@@ -1260,10 +1260,10 @@ namespace p2sr::tests {
 			const bool picked = text_is( config.text( point ), "2.10 Cube" ) &&
 			                    text_is( screen.takeover( ).point( ).m_value, "2.10 Cube" );
 			screen.key( ui_key::l );
-			const bool shortest = config.decimal( lead_in ) == 0.5f;
+			const bool shortest = config.decimal( lead_in ) == 0.0f;
 			screen.key( ui_key::l );
-			const bool longer = config.decimal( lead_in ) == 1.0f &&
-			                    screen.takeover( ).lead_in( ).row( ).m_number == 1.0f;
+			const bool longer = config.decimal( lead_in ) == 0.1f &&
+			                    screen.takeover( ).lead_in( ).row( ).m_number == 0.1f;
 
 			answers.m_log.clear( );
 			const bool started = screen.start( ) && answers.m_log == "map;takeover;";

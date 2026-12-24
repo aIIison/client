@@ -38,8 +38,8 @@ $lines += 'p2sr_wait_seconds 5', 'gameui_activate', 'p2sr_wait_seconds 20', 'gam
 # the first one plays from the chamber's start.
 $lines += "p2sr_takeover $Point", 'p2sr_takeover', 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 12'
 
-# a retry from memory plays the lead-in alone, half a second. W isn't held for long after a handover: where the player
-# walks into something deadly, the chamber would load for that.
+# a retry from memory plays the half second its savestate was made ahead. W isn't held for long after a handover: where
+# the player walks into something deadly, the chamber would load for that.
 $wait = if ($NoMemory) { 'p2sr_wait_event level_start 60', 'p2sr_wait_seconds 5' } else { 'p2sr_wait_seconds 2' }
 $lines += 'p2sr_test_key w down'
 for ($retry = 1; $retry -le $Retries; ++$retry) {
@@ -78,7 +78,7 @@ $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGui
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'demo_cache') | Out-Null
 try {
     # the handover is a detail line.
-    Write-TestSettings $data @('console_details = 1', 'takeover_lead_in = 0.5')
+    Write-TestSettings $data @('console_details = 1', 'takeover_lead_in = 0')
 
     $script = Join-Path $data 'takeover_retry.cfg'
     Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
