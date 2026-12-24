@@ -300,6 +300,14 @@ namespace p2sr {
 	}
 
 	avatar_status_t MatchLobby::avatar( std::uint64_t id, avatar_t& out ) const {
+		return find_avatar( id, false, out );
+	}
+
+	avatar_status_t MatchLobby::medium_avatar( std::uint64_t id, avatar_t& out ) const {
+		return find_avatar( id, true, out );
+	}
+
+	avatar_status_t MatchLobby::find_avatar( std::uint64_t id, bool medium, avatar_t& out ) const {
 		sdk::ISteamFriends* const friends = m_friends ? m_friends : steam_interface( sdk::SteamFriends );
 		sdk::ISteamUtils* const   utils   = m_utils ? m_utils : steam_interface( sdk::SteamUtils );
 
@@ -307,19 +315,20 @@ namespace p2sr {
 		if( !id || !friends || !utils )
 			return avatar_status_t::none;
 
-		const auto ask   = &sdk::ISteamFriends::RequestUserInformation;
-		const auto small = &sdk::ISteamFriends::GetSmallFriendAvatar;
-		const auto size  = &sdk::ISteamUtils::GetImageSize;
-		const auto rgba  = &sdk::ISteamUtils::GetImageRGBA;
-		if( !ask || !small || !size || !rgba )
+		const auto ask     = &sdk::ISteamFriends::RequestUserInformation;
+		const auto picture = medium ? &sdk::ISteamFriends::GetMediumFriendAvatar
+		                            : &sdk::ISteamFriends::GetSmallFriendAvatar;
+		const auto size    = &sdk::ISteamUtils::GetImageSize;
+		const auto rgba    = &sdk::ISteamUtils::GetImageRGBA;
+		if( !ask || !picture || !size || !rgba )
 			return avatar_status_t::none;
 
 		// Steam knows nothing of a user who isn't a friend until it is asked, for the picture and not only
 		// the name. for a friend this does nothing.
 		ask( friends, id, false );
 
-		// 0 until Steam has the picture, which it fetches on this call, and -1 while a large one loads.
-		const int image = small( friends, id );
+		// 0 until Steam has the picture, which it fetches on this call.
+		const int image = picture( friends, id );
 		if( image <= 0 )
 			return avatar_status_t::pending;
 

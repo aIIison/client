@@ -18,7 +18,7 @@ namespace p2sr {
 		none,     // no picture, or no Steam to ask
 	};
 
-	// a small Steam avatar (32x32): straight-alpha RGBA, rows top first.
+	// a Steam avatar (32x32, or 64x64 for a larger picture): straight-alpha RGBA, rows top first.
 	struct avatar_t {
 		static constexpr std::int32_t max_side{ 64 };
 

@@ -39,10 +39,12 @@ namespace p2sr::sdk {
 		static inline constexpr Exported< Free< bool( ISteamFriends* friends, std::uint64_t id, bool name_only ) > >
 		    RequestUserInformation{ steam_api, "SteamAPI_ISteamFriends_RequestUserInformation" };
 
-		// an image of ISteamUtils. 0 until Steam has the picture, which it fetches on this call, and -1 while a large
-		// one loads.
+		// an image of ISteamUtils, 32 or 64 pixels wide. 0 until Steam has the picture, which it fetches on this call.
 		static inline constexpr Exported< Free< int( ISteamFriends* friends, std::uint64_t id ) > >
 		    GetSmallFriendAvatar{ steam_api, "SteamAPI_ISteamFriends_GetSmallFriendAvatar" };
+
+		static inline constexpr Exported< Free< int( ISteamFriends* friends, std::uint64_t id ) > >
+		    GetMediumFriendAvatar{ steam_api, "SteamAPI_ISteamFriends_GetMediumFriendAvatar" };
 	};
 
 	// Steam's own lobbies.
