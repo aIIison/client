@@ -53,7 +53,7 @@ namespace p2sr::sandbox {
 				return m_top + m_height;
 			}
 
-			bool has_area( ) const {
+			bool fills_space( ) const {
 				return m_width >= 1.0f && m_height >= 1.0f;
 			}
 		};

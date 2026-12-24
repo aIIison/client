@@ -345,6 +345,7 @@ Messages while playing go to the console. *Show client details* in Settings adds
   several, named after it: `tests/test_timer.cpp` and `tests/test_timer_watch.cpp`. What they share is
   in `<area>_test_support.h`, and what all tests share in `tests/test_support.h`. The client as a whole
   is in `tests/test_client.cpp`, the bridge and signatures in `tests/test_engine.cpp`.
+- `python scripts/check_jumps.py` finds what moves in a single frame on any screen or on the HUD.
 - `ui_sandbox` shows a screen with sample data. `ui_sandbox --help` lists what it can open. Use it for
   anything about looks, and when a document has an error: it prints RmlUi's warnings, which the game
   sends only to a debugger.

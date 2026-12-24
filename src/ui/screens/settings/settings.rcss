@@ -91,6 +91,11 @@ body {
 	border-left-color: #5B9DFF;
 }
 
+/* on their way out they hold the next page's names already: only their space is seen to close. */
+.nav-sections.swap.hidden {
+	transition: none;
+}
+
 .nav-section {
 	margin-left: 15dp;
 	padding: 0dp 14dp;

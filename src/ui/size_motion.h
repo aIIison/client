@@ -8,10 +8,9 @@
 
 #include <vector>
 
-// a box with the theme's .glide class is as large as what is in it, and when that changes it grows or shrinks to its
-// new size instead of taking it at once: a HUD panel whose text got longer, a settings row whose note wraps. what opens
-// or closes in it by itself (fold_motion.h) carries it along.
-// it takes its size at once in a document that is hidden or still fading in.
+// a box with the theme's .glide class grows or shrinks to its new size when what is in it changes: a HUD panel whose
+// text got longer, a settings row whose note wraps. what opens or closes in it (fold_motion.h) carries it along.
+// in a document that is hidden or still fading in it takes its size at once.
 namespace p2sr {
 	class FoldMotion;
 

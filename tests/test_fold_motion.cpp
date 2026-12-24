@@ -1,4 +1,5 @@
 #include "fold_motion.h"
+#include "size_motion.h"
 
 #include "test_support.h"
 #include "tests.h"
@@ -7,7 +8,8 @@
 #include <cmath>
 #include <cstdio>
 
-// what comes and goes on a screen opens and closes its space (src/ui/fold_motion.h).
+// what comes and goes on a screen opens and closes its space (src/ui/fold_motion.h), and a box whose content changes
+// glides to its new size (src/ui/size_motion.h).
 namespace p2sr::tests {
 	namespace {
 		struct moving_clock_t final : Rml::SystemInterface {
@@ -38,6 +40,8 @@ namespace p2sr::tests {
 		    "<div id=\"in_block\" class=\"part pad swap hidden\"/><div class=\"part\"/></div>"
 		    "<div id=\"row\" class=\"row\"><div class=\"part\"/>"
 		    "<div id=\"in_row\" class=\"part swap hidden\"/></div>"
+		    "<div id=\"glide\" class=\"glide pad\"><div id=\"content\" class=\"part\"/>"
+		    "<div id=\"outer\" class=\"swap hidden\"><div id=\"inner\" class=\"part swap hidden\"/></div></div>"
 		    "</body></rml>" };
 
 		// the page above with a clock the test moves. a document counts as steady once m_steady says so.
@@ -47,7 +51,8 @@ namespace p2sr::tests {
 				Rml::SetSystemInterface( &m_clock );
 				Rml::SetRenderInterface( &m_render );
 				Rml::Initialise( );
-				m_folds.start( &FoldPage::is_steady, this );
+				m_folds.start( &FoldPage::steady, this );
+				m_glides.start( &FoldPage::steady, this );
 
 				m_context  = Rml::CreateContext( "folds", { 600, 400 } );
 				m_document = m_context->LoadDocumentFromMemory( page_rml );
@@ -61,14 +66,23 @@ namespace p2sr::tests {
 
 			void frame( double seconds ) {
 				m_clock.m_time += seconds;
+				m_glides.release( );
 				m_context->Update( );
 
 				if( m_folds.update( ) )
+					m_context->Update( );
+
+				if( m_glides.update( ) )
 					m_context->Update( );
 			}
 
 			void show( const char* id, bool shown ) {
 				m_document->GetElementById( id )->SetClass( "hidden", !shown );
+			}
+
+			void resize( const char* id, float height ) {
+				m_document->GetElementById( id )->SetProperty( Rml::PropertyId::Height,
+				                                               Rml::Property( height, Rml::Unit::PX ) );
 			}
 
 			// how long the box around the part is, the way it opens.
@@ -88,13 +102,14 @@ namespace p2sr::tests {
 			}
 
 		private:
-			static bool is_steady( void* context, const Rml::ElementDocument* ) {
+			static bool steady( void* context, const Rml::ElementDocument* ) {
 				return static_cast< FoldPage* >( context )->m_steady;
 			}
 
 			moving_clock_t        m_clock;
 			list_render_t         m_render;
 			FoldMotion            m_folds;
+			SizeMotion            m_glides{ m_folds };
 			Rml::Context*         m_context{ };
 			Rml::ElementDocument* m_document{ };
 		};
@@ -172,6 +187,50 @@ namespace p2sr::tests {
 			return turns;
 		}
 
+		// from one height to the other in 0.2 s, step by step.
+		bool grows_smoothly( FoldPage& page, float from, float to ) {
+			float last   = page.length( "glide" );
+			bool  smooth = near( last, from );
+
+			for( int step = 0; step < 11; ++step ) {
+				page.frame( 0.02 );
+				const float now   = page.length( "glide" );
+				const float moved = to > from ? now - last : last - now;
+
+				smooth = smooth && moved > -0.6f && moved < std::fabs( to - from ) * 0.25f;
+				last   = now;
+			}
+
+			return smooth && near( last, to );
+		}
+
+		// its content gets taller, and shorter again.
+		bool test_box_glides( ) {
+			FoldPage page;
+			page.resize( "content", 90.0f );
+			page.frame( 0.0 );
+			const bool grows = grows_smoothly( page, 30.0f, 90.0f );
+
+			page.resize( "content", 30.0f );
+			page.frame( 0.0 );
+			return grows && grows_smoothly( page, 90.0f, 30.0f );
+		}
+
+		// a part opens or closes in one that does too: the space of the outer one is all that moves.
+		bool test_nested_folds( ) {
+			FoldPage page;
+			bool     smooth = true;
+
+			for( const bool shown : { true, false } ) {
+				page.show( "outer", shown );
+				page.show( "inner", shown );
+				page.frame( 0.0 );
+				smooth = grows_smoothly( page, shown ? 30.0f : 60.0f, shown ? 60.0f : 30.0f ) && smooth;
+			}
+
+			return smooth && !page.folds( ).moving( );
+		}
+
 		// in a document that fades in or is hidden nothing is seen to move, so nothing does.
 		bool test_folds_at_once_unseen( ) {
 			FoldPage page;
@@ -195,6 +254,8 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "folds open and close", test_folds_open_and_close },
 		    { "fold turns around", test_fold_turns_around },
+		    { "box glides", test_box_glides },
+		    { "nested folds", test_nested_folds },
 		    { "folds at once unseen", test_folds_at_once_unseen },
 		};
 	}

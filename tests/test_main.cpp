@@ -150,7 +150,7 @@ namespace p2sr::tests {
 		    partner_play_tests,
 		};
 
-		// runs every test with the wanted text in its name ("" for all), prints its result, and says whether all passed.
+		// runs every test with the wanted text in its name ("" for all) and prints its result. true when all passed.
 		bool run_all( const char* wanted ) {
 			bool passed = true;
 

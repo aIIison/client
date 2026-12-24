@@ -26,7 +26,7 @@ namespace p2sr {
 
 		using display_t = Rml::Style::Display;
 
-		bool is_flex( const Rml::Element& element ) {
+		bool flex_box( const Rml::Element& element ) {
 			const display_t display = element.GetComputedValues( ).display( );
 			return display == display_t::Flex || display == display_t::InlineFlex;
 		}
@@ -36,18 +36,18 @@ namespace p2sr {
 			using direction_t = Rml::Style::FlexDirection;
 
 			const direction_t direction = parent.GetComputedValues( ).flex_direction( );
-			return is_flex( parent ) && ( direction == direction_t::Row || direction == direction_t::RowReverse );
+			return flex_box( parent ) && ( direction == direction_t::Row || direction == direction_t::RowReverse );
 		}
 
 		// a box in a line of text, which takes room in it as in a row.
-		bool is_inline_box( const Rml::Element& element ) {
+		bool inline_box( const Rml::Element& element ) {
 			const display_t display = element.GetComputedValues( ).display( );
 			return display == display_t::InlineBlock || display == display_t::InlineFlex;
 		}
 
 		// the gap its flex parent leaves after it, which goes with it.
 		float gap_after( const Rml::Element& parent, bool row ) {
-			if( !is_flex( parent ) )
+			if( !flex_box( parent ) )
 				return 0.0f;
 
 			const Rml::ComputedValues&         style = parent.GetComputedValues( );
@@ -57,7 +57,7 @@ namespace p2sr {
 			return Rml::ResolveValue( gap, row ? room.x : room.y );
 		}
 
-		bool is_inside( const Rml::Element& element, const Rml::Element& box ) {
+		bool lies_in( const Rml::Element& element, const Rml::Element& box ) {
 			for( const Rml::Element* parent = element.GetParentNode( ); parent; parent = parent->GetParentNode( ) ) {
 				if( parent == &box )
 					return true;
@@ -67,9 +67,9 @@ namespace p2sr {
 		}
 
 		// shares out the room left in its flex parent, as a tab's page does, so it has no size of its own to close.
-		bool is_page( const Rml::Element& element ) {
+		bool page_of_tab( const Rml::Element& element ) {
 			const Rml::Element* const parent = element.GetParentNode( );
-			return parent && is_flex( *parent ) && element.GetComputedValues( ).flex_grow( ) > 0.0f;
+			return parent && flex_box( *parent ) && element.GetComputedValues( ).flex_grow( ) > 0.0f;
 		}
 
 		// an element with a place in the layout that others follow.
@@ -83,11 +83,10 @@ namespace p2sr {
 			if( !parent || placed || style.float_( ) != Rml::Style::Float::None )
 				return false;
 
-			if( is_flex( *parent ) )
-				return !is_page( element );
+			if( flex_box( *parent ) )
+				return !page_of_tab( element );
 
-			return style.display( ) == display_t::Block || style.display( ) == display_t::Flex ||
-			       is_inline_box( element );
+			return style.display( ) == display_t::Block || style.display( ) == display_t::Flex || inline_box( element );
 		}
 	}
 
@@ -96,7 +95,7 @@ namespace p2sr {
 
 		const auto inside = [ &box, margin ]( const fold_t& fold ) {
 			return fold.m_element && !fold.m_carried && fold.m_margin == margin &&
-			       is_inside( *fold.m_element.get( ), box );
+			       lies_in( *fold.m_element.get( ), box );
 		};
 		return std::any_of( m_folds.begin( ), m_folds.end( ), inside );
 	}
@@ -150,14 +149,14 @@ namespace p2sr {
 				return false;
 		}
 
-		const auto around = [ &element ]( const Rml::Element* page ) { return is_inside( element, *page ); };
+		const auto around = [ &element ]( const Rml::Element* page ) { return lies_in( element, *page ); };
 		return std::none_of( m_turned.begin( ), m_turned.end( ), around );
 	}
 
 	bool FoldMotion::carried( const Rml::Element& element, bool closing ) const {
 		const auto carries = [ &element, closing ]( const fold_t& fold ) {
 			return fold.m_element && fold.m_closing == closing && !fold.m_carried && ( closing || !fold.m_measured ) &&
-			       is_inside( element, *fold.m_element.get( ) );
+			       lies_in( element, *fold.m_element.get( ) );
 		};
 
 		return std::any_of( m_folds.begin( ), m_folds.end( ), carries );
@@ -192,7 +191,7 @@ namespace p2sr {
 			return;
 		}
 
-		if( element.IsVisible( ) && is_page( element ) )
+		if( element.IsVisible( ) && page_of_tab( element ) )
 			m_paged.push_back( element.GetParentNode( ) );
 
 		if( !fold ) {
@@ -201,7 +200,7 @@ namespace p2sr {
 
 			// text in a line has no space to close, and neither has what is in something that closes.
 			const bool text = element.GetComputedValues( ).display( ) == display_t::Inline &&
-			                  !is_flex( *element.GetParentNode( ) );
+			                  !flex_box( *element.GetParentNode( ) );
 			const bool stay = text || carried( element, true );
 			if( !stay && !takes_space( element ) )
 				return;
@@ -210,6 +209,7 @@ namespace p2sr {
 			closing.m_element  = element.GetObserverPtr( );
 			closing.m_closing  = true;
 			closing.m_carried  = stay;
+			closing.m_text     = text;
 			closing.m_measured = stay;
 
 			if( !stay )
@@ -242,7 +242,7 @@ namespace p2sr {
 	void FoldMotion::measure( fold_t& fold ) {
 		Rml::Element&       element = *fold.m_element.get( );
 		const Rml::Element& parent  = *element.GetParentNode( );
-		const bool          row     = in_row( parent ) || ( !is_flex( parent ) && is_inline_box( element ) );
+		const bool          row     = in_row( parent ) || ( !flex_box( parent ) && inline_box( element ) );
 
 		const Rml::Vector2f size   = element.GetBox( ).GetSize( Rml::BoxArea::Margin );
 		const Rml::BoxEdge  edge   = row ? Rml::BoxEdge::Right : Rml::BoxEdge::Bottom;
@@ -272,8 +272,11 @@ namespace p2sr {
 		if( !document || !document->IsVisible( ) )
 			return true;
 
-		if( fold.m_carried )
-			return fold.m_element->GetComputedValues( ).opacity( ) <= 0.0f && !carried( *fold.m_element.get( ), true );
+		// what it is in has closed, or its text has faded.
+		if( fold.m_carried ) {
+			const bool faded = fold.m_element->GetComputedValues( ).opacity( ) <= 0.0f;
+			return !carried( *fold.m_element.get( ), true ) && ( faded || !fold.m_text );
+		}
 
 		const Rml::Property* const margin = fold.m_element->GetLocalProperty( fold.m_margin );
 		const float                to     = fold.m_closing ? fold.m_closed : fold.m_open;
@@ -281,17 +284,19 @@ namespace p2sr {
 		return !margin || std::fabs( margin->Get< float >( ) - to ) < settled_px;
 	}
 
+	bool FoldMotion::beside_page( const fold_t& fold ) const {
+		const Rml::Element* const parent = fold.m_element ? fold.m_element->GetParentNode( ) : nullptr;
+		return std::find( m_paged.begin( ), m_paged.end( ), parent ) != m_paged.end( );
+	}
+
 	// what moves beside a page ends now.
 	void FoldMotion::end_with_page( ) {
-		const auto beside = [ this ]( fold_t& fold ) {
-			const Rml::Element* const parent = fold.m_element ? fold.m_element->GetParentNode( ) : nullptr;
-			if( std::find( m_paged.begin( ), m_paged.end( ), parent ) == m_paged.end( ) )
-				return false;
+		for( fold_t& fold : m_folds ) {
+			if( fold.m_element && beside_page( fold ) )
+				fold.m_held.restore( *fold.m_element.get( ) );
+		}
 
-			fold.m_held.restore( *fold.m_element.get( ) );
-			return true;
-		};
-
+		const auto beside = [ this ]( const fold_t& fold ) { return beside_page( fold ); };
 		m_folds.erase( std::remove_if( m_folds.begin( ), m_folds.end( ), beside ), m_folds.end( ) );
 	}
 
@@ -299,7 +304,7 @@ namespace p2sr {
 		m_turned.clear( );
 
 		for( const fold_t& fold : m_folds ) {
-			if( fold.m_element && !fold.m_measured && is_page( *fold.m_element.get( ) ) )
+			if( fold.m_element && !fold.m_measured && page_of_tab( *fold.m_element.get( ) ) )
 				m_paged.push_back( fold.m_element->GetParentNode( ) );
 		}
 

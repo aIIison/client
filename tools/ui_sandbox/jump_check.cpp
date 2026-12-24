@@ -28,16 +28,16 @@ namespace p2sr::sandbox {
 
 		// what a player flips on a screen without leaving it.
 		constexpr const char* switch_classes[]{ "toggle",     "segment",    "setting",     "fold-arrow", "finish-tab",
-		                                        "run-toggle", "place-pick", "review-head", "chapter" };
+		                                        "run-toggle", "place-pick", "review-head", "chapter",    "nav-page" };
 
-		bool is_switch( const Rml::Element& element ) {
+		bool flips( const Rml::Element& element ) {
 			const auto set = [ &element ]( const char* name ) { return element.IsClassSet( name ); };
 			return element.HasAttribute( "data-event-click" ) &&
 			       std::any_of( std::begin( switch_classes ), std::end( switch_classes ), set );
 		}
 
 		// it has a background or a border of its own.
-		bool is_drawn( const Rml::Element& element ) {
+		bool drawn( const Rml::Element& element ) {
 			const Rml::ComputedValues& style = element.GetComputedValues( );
 			return style.background_color( ).alpha > 0 || style.border_top_width( ) > 0 ||
 			       style.border_bottom_width( ) > 0;
@@ -73,7 +73,7 @@ namespace p2sr::sandbox {
 		                               size.x,
 		                               size.y,
 		                               opacity,
-		                               is_drawn( element ) };
+		                               drawn( element ) };
 
 		for( int index = 0; index < element.GetNumChildren( ); ++index )
 			collect( *element.GetChild( index ), opacity, places );
@@ -83,7 +83,7 @@ namespace p2sr::sandbox {
 		if( !element.IsVisible( ) )
 			return;
 
-		if( is_switch( element ) && !element.IsClassSet( "disabled" ) )
+		if( flips( element ) && !element.IsClassSet( "disabled" ) )
 			switches.push_back( &element );
 
 		for( int index = 0; index < element.GetNumChildren( ); ++index )
@@ -147,14 +147,14 @@ namespace p2sr::sandbox {
 
 			if( was != before.end( ) && place_jumped( element ) )
 				changes[ element ] = "moves or resizes at once";
-			else if( was == before.end( ) && place.m_opacity > seen_opacity && place.has_area( ) &&
+			else if( was == before.end( ) && place.m_opacity > seen_opacity && place.fills_space( ) &&
 			         before.count( place.m_parent ) != 0 )
 				changes[ element ] = "appears at once";
 		}
 
 		for( const auto& [ element, place ] : before ) {
 			const auto parent = now.find( place.m_parent );
-			if( place.m_opacity <= seen_opacity || !place.has_area( ) || now.count( element ) != 0 )
+			if( place.m_opacity <= seen_opacity || !place.fills_space( ) || now.count( element ) != 0 )
 				continue;
 
 			// its parent still shows, and nothing fades in there in its place.
@@ -184,7 +184,7 @@ namespace p2sr::sandbox {
 		}
 
 		// too faint to be seen moving, or empty.
-		if( places[ 2 ]->m_opacity < seen_opacity || !places[ 1 ]->has_area( ) || !places[ 2 ]->has_area( ) )
+		if( places[ 2 ]->m_opacity < seen_opacity || !places[ 1 ]->fills_space( ) || !places[ 2 ]->fills_space( ) )
 			return false;
 
 		const auto edge_jumped = [ &places ]( float ( place_t::*edge )( ) const ) {

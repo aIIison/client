@@ -8,11 +8,9 @@
 
 #include <vector>
 
-// what comes and goes in a screen or on the HUD opens and closes the space it takes, instead of moving everything
-// around it at once. every element with the theme's .swap class does, whenever its .hidden class changes: a margin
-// after it tweens between none and minus its own size, so what follows slides, and the theme fades it.
-// it changes at once in a document that is hidden or still fading in, on a page that has just turned, in the rows of a
-// long board, which are reused as it scrolls, and beside a tab's whole page (flex-grow).
+// an element with the theme's .swap class opens and closes the space it takes when its .hidden class changes, so what
+// follows it slides: a margin after it tweens between none and minus its own size, and the theme fades it.
+// where nobody would see it move, and on a page that turns, it changes at once (seen( )).
 namespace p2sr {
 	class FoldMotion final : public Rml::Plugin {
 	public:
@@ -47,6 +45,7 @@ namespace p2sr {
 			bool            m_closing{ };
 			bool            m_measured{ };  // m_open and m_closed are known
 			bool            m_carried{ };  // it only stays in sight while what it is in closes, or while its text fades
+			bool            m_text{ };     // in a line of text
 
 			HeldStyle m_held;
 		};
@@ -55,6 +54,7 @@ namespace p2sr {
 		void OnShutdown( ) override;
 		void OnElementClass( Rml::Element* element, const Rml::String& name, bool set ) override;
 
+		bool beside_page( const fold_t& fold ) const;
 		void end_with_page( );
 
 		// it goes with what it is in, which opens or closes at the same time.
@@ -75,8 +75,8 @@ namespace p2sr {
 		void*                 m_context{ };
 		std::vector< fold_t > m_folds;
 
-		// the parents one of whose pages, which share out the room left in it, came or went in this update: a page takes
-		// the room of everything beside it, so all of that changes at once under the page's fade.
+		// the parents with a page that came or went in this update. a page takes the room of everything beside it, so
+		// all of that changes at once under the page's fade.
 		std::vector< const Rml::Element* > m_paged;
 
 		// what turned its page in this update (.page-turn): what is in it is something else now, so it changes at once.
