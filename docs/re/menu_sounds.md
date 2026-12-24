@@ -118,8 +118,9 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
 - The stock path takes no volume, so the client doesn't use it: the menu sound volume would
   be lost.
 
-### `find_sound` (`0x1001aa00`) and the UI sound mark
+### `FindOrPrecacheSound` (`0x1001aa00`) and the UI sound mark
 
+- **Declared in:** `src/source_sdk/engine/sound.h`. The name is ours.
 - **Module:** `engine.dll` (Windows).
 - **Function:** finds or adds a sound by name (`S_FindName`, `0x1001a800`, docs/re/modpacks.md
   "Sounds"), loads it (`0x10017e90`) and returns its `CSfxTable*`; null when the sound system is
@@ -128,14 +129,13 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
   `install_ui_sound`, `bridge_install.cpp`): before each `EmitAmbientSound` the client finds the sound and sets the
   mark, as the stock path does, then plays it at the menu sound volume. Only when a menu sound
   plays, never per frame. The sound stays local: no server, no demo.
-- **Signature (Windows):** `emit_ambient_sound` =
+- **Signature (Windows):**
   `55 8B EC 83 EC 68 0F 57 C0 F3 0F 10 4D 18 0F 2E C8 9F F3 0F 11 45 FC F6 C4 44 7B 17 E8 ? ? ? ? F3 0F 10 45 18 F3 0F 5C 80 ? ? ? ? F3 0F 11 45 FC 8B 45 08 56 50 E8`,
-  matched at the address the `IEngineSoundClient003` vtable's slot 12 holds (no image scan);
-  the direct call at `xref_emit_ambient_sound_find` = `0x38` is `find_sound`, which must land in
-  the engine. `sfx_flags` = `0xc`, `sfx_ui_sound` = `0x02`.
-- **Signature (Linux):** `emit_ambient_sound` =
+  the start of `EmitAmbientSound`, slot 12 of the `IEngineSoundClient003` vtable; the direct call at
+  `0x38` goes to it. The mark is `0x02` in the byte at `0xc`.
+- **Signature (Linux):**
   `83 EC 7C 66 0F EF C9 F3 0F 10 84 24 94 00 00 00 0F 2E C1 0F 8A ? ? ? ? 0F 2F C1 0F 85 ? ? ? ? F3 0F 11 84 24 94 00 00 00 83 EC 0C FF B4 24 90 00 00 00 E8`,
-  `xref_emit_ambient_sound_find` = `0x35`, `sfx_flags` = `0xc`, `sfx_ui_sound` = `0x02` (#601).
+  the call at `0x35`, the mark the same byte and bit (#601).
   Read in IDA (idalib) on the copy of the stripped `engine.so` (SHA-256 `3bdd4bf7...a199`, above).
   - The pattern is slot 12 (`0x441130`, "EmitAmbientSound" above) from its entry through the
     start time test to its first call, `0x2d84a0` with the sample.
@@ -147,11 +147,11 @@ evidence is in `research/rea/menu_sounds_pause-600.evidence.json`.
     `vgui_baseui_interface.cpp`, calls `0x2d84a0` with the name, then `0x2cb590`, then starts the
     sound on the local player: the stock VGUI path as on Windows. Same byte and bit.
   - Not found by a byte scan: the mixer's own test of the bit. The game run below shows it.
-- **Matches:** the pattern is checked at one address only, the interface's slot 12.
+- **Matches:** exactly 1 in each engine.
 - **How found:** `snd_pause_all`'s string (`0x1034bd20`) to its ConVar's registration
   (`0x1032c28f`), its value's one reader (`0x1003163d` in `0x10031540`); the bit it tests to
   its one setter `0x1000bf30`, called from `0x10217c30`, whose one reference is the
-  `InstallPlaySoundFunc` call at `0x10219be3`; slot 12's assembly for the `find_sound` call.
+  `InstallPlaySoundFunc` call at `0x10219be3`; slot 12's assembly for its call.
 - **Evidence:** search_strings (`snd_pause_all`, `snd_show`), xrefs `0x1034bd20`, `0x104a0160`,
   `0x104a017c`, `0x103ede64`, `0x10217c30`; pseudocode of `0x10031540`, `0x10001350`,
   `0x1001bdb0`, `0x1001bcf0`, `0x10217c30`, `0x1000bf30`, `0x1001aa00`, `0x1029cfc0`; assembly

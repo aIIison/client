@@ -7,6 +7,7 @@
 #include "game_state.h"
 #include "interface.h"
 #include "linux_build.h"
+#include "method_table.h"
 #include "tier1.h"
 #include "virtual.h"
 
@@ -68,11 +69,15 @@ namespace p2sr::sdk {
 		double       m_current_time;
 		float        m_accumulated_time;  // the real time since the last frame ran
 		double       m_previous_time;     // when Frame last added to it
+		float        m_unknown_time;      // what this one is isn't known
+
+		static inline MethodTable< CEngine > table{ engine, class_name( ".?AVCEngine@@" ), on_linux( "7CEngine" ) };
 	};
 
 	static_assert( offsetof( CEngine, m_current_time ) == 0x10, "CEngine ABI changed" );
 	static_assert( offsetof( CEngine, m_accumulated_time ) == 0x18, "CEngine ABI changed" );
 	static_assert( offsetof( CEngine, m_previous_time ) == ( os::linux_build ? 0x1c : 0x20 ), "CEngine ABI changed" );
+	static_assert( offsetof( CEngine, m_unknown_time ) == ( os::linux_build ? 0x24 : 0x28 ), "CEngine ABI changed" );
 
 	// INetChannelInfo: what a net channel measures of its connection (docs/re/coop.md, "Connection quality"). the
 	// engine hands it out, never through CreateInterface. it has no destructor, so GCC's slots are the same. every
@@ -181,29 +186,22 @@ namespace p2sr::sdk {
 		}
 	};
 
-	// VModelInfoClient004: models by precache index. the interface has a virtual destructor, so its slots are
-	// per compiler and live in engine_signatures_t.
+	// VModelInfoClient004: models by precache index.
 	class IVModelInfoClient final : public Interface {
 	public:
 		static constexpr const char* version{ "VModelInfoClient004" };
 
-		// the slot before GetModelIndex (docs/re/ghost.md).
-		const void* GetModel( int index ) {
-			return call_virtual< const void*, int >(
-			    this, game::portal2_engine_signatures( ).model_info_get_model_index_slot - 1, index );
-		}
+		// each a slot later on Linux, after GCC's second destructor.
+		union {
+			Virtual< const void*( int index ), 1, on_linux( 2 ) > GetModel;
 
-		// 0 or less for a model the map didn't precache.
-		int GetModelIndex( const char* name ) {
-			return call_virtual< int, const char* >(
-			    this, game::portal2_engine_signatures( ).model_info_get_model_index_slot, name );
-		}
+			// 0 or less for a model the map didn't precache.
+			Virtual< int( const char* name ), 2, on_linux( 3 ) > GetModelIndex;
 
-		// the model's file name, models/... .mdl.
-		const char* GetModelName( const void* model ) {
-			return call_virtual< const char*, const void* >(
-			    this, game::portal2_engine_signatures( ).model_info_get_model_name_slot, model );
-		}
+			// the model's file name, models/... .mdl; "?" for a null model.
+			Virtual< const char*( const void* model ), 3, on_linux( 4 ) > GetModelName;
+		};
 	};
+	static_assert( sizeof( IVModelInfoClient ) == 1, "nothing may stand before a Virtual" );
 
 }

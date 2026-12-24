@@ -9,10 +9,6 @@
 
 namespace p2sr {
 
-	namespace game {
-		struct engine_signatures_t;
-	}
-
 	namespace sdk {
 		class ICvar;
 		class IFileSystem;
@@ -32,8 +28,7 @@ namespace p2sr {
 
 		// false, with nothing changed, when an interface is missing. the reloads of models and sounds are optional:
 		// without what they need, models_reload( ) or sounds_reload( ) is false.
-		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar,
-		              const Module& engine, const game::engine_signatures_t& signatures );
+		bool install( sdk::IFileSystem* file_system, sdk::IMaterialSystem* material_system, sdk::ICvar* cvar );
 
 		// unmounts every VPK it mounted, while the file system is still loaded (the bridge's remove_hooks). safe to
 		// call twice. it isn't called on destruction: at process exit the module may be gone.
@@ -90,7 +85,7 @@ namespace p2sr {
 		// changed.
 		void reload_all( );
 
-		// changed models reload in the running map: the model reload was found on this OS.
+		// changed models reload in the running map: the model reload was found.
 		bool models_reload( ) const noexcept {
 			return m_models.installed( );
 		}
@@ -99,8 +94,7 @@ namespace p2sr {
 		// (docs/re/modpacks.md "Models"). collision stays as it was. false where models_reload( ) is.
 		bool reload_models( );
 
-		// changed sounds the engine had loaded are read again when they next play: the sound reload was found on this
-		// OS.
+		// changed sounds the engine had loaded are read again when they next play: the sound reload was found.
 		bool sounds_reload( ) const noexcept {
 			return m_sounds.installed( );
 		}

@@ -2,7 +2,7 @@
 
 #include "callback.h"
 #include "console.h"
-#include "engine_signatures.h"
+#include "game_modules.h"
 #include "game_profile.h"
 #include "os.h"
 
@@ -69,8 +69,7 @@ namespace p2sr {
 
 		// after the game's shutdown the hooks are out already, and the modules may be gone: don't touch
 		// them.
-		const game::engine_signatures_t& names = game::portal2_engine_signatures( );
-		const bool client_loaded               = names.client_module && os::find_module( names.client_module ) != 0;
+		const bool client_loaded = os::find_module( sdk::module_files::client ) != 0;
 		if( in_game( ) && client_loaded )
 			remove_hooks( );
 

@@ -301,6 +301,7 @@ The other places a hook can go (`src/util/memory/typed_hook.h`):
 | `_with_caller` | a slot, and the callback also gets where the game called it from |
 | `_in_table` | a function that was found by its signature, in the one slot that holds it |
 | `_in_object` | a slot of the table one object has now, which may be another plugin's copy |
+| `_on_top_in_object` | the same when that plugin may have hooked it too |
 | `_at_call` | one call of a function, by the mark around it: its other calls stay as they are |
 
 A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes

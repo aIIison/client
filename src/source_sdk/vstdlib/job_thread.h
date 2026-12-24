@@ -1,5 +1,7 @@
 #pragma once
 
+#include "exported.h"
+#include "game_modules.h"
 #include "interface.h"
 #include "linux_build.h"
 #include "virtual.h"
@@ -111,5 +113,11 @@ namespace p2sr::sdk {
 		};
 	};
 	static_assert( sizeof( IThreadPool ) == 1, "nothing may stand before a Virtual" );
+
+	// the engine's own one.
+	inline constexpr ExportedGlobal< IThreadPool* > g_pThreadPool{ vstdlib, "g_pThreadPool" };
+
+	inline constexpr Exported< Free< IThreadPool*( ) > > CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
+	inline constexpr Exported< Free< void( IThreadPool* pool ) > > DestroyThreadPool{ vstdlib, "DestroyThreadPool" };
 
 }

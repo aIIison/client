@@ -171,18 +171,17 @@ minute each. "Verified in game" below means the run printed the event or state d
   player 0, so only splitscreen coop is affected. Check: start splitscreen coop and look at
   `game_state_t::m_splitscreen`.
 
-### `client_state_disconnect`, `xref_client_state_disconnect_demo_recorder` and the recorder slots
+### The demo recorder, `demorecorder`, and its slots
 
+- **Declared in:** `src/source_sdk/engine/demo.h`.
 - **Module:** `engine.dll`.
 - **Function:** `CClientState::Disconnect`, `0x101e6a80`, RVA `0x1e6a80`. Near its start it
   loads the global demo recorder (`mov ecx, [recorder]`) and calls its `StopRecording`.
 - **Used by:** `EngineBridge::install_demo_recorder`. The bridge hooks the recorder's
   vtable to fire `demo_start` and `demo_stop`. It catches every recording that goes through
   the engine's recorder, whoever started it (`record`, the game's own auto-record, SAR).
-- **Signature (Windows):** p2boost's `client_state_disconnect` signature (see
-  `signatures_windows.cpp`), `xref_client_state_disconnect_demo_recorder = 87`. Bytes 85-86 are
-  `8B 0D` (`mov ecx, [imm32]`), and 87 is the recorder pointer's address. `tests/test_engine.cpp`
-  checks the `8B 0D`. The next bytes, `8B 01 8B 50 1C FF D2`, call slot 7 (`0x1c / 4`).
+- **Signature (Windows):** p2boost's signature of that function (`stop_demos`). Bytes 85-86 are
+  `8B 0D` (`mov ecx, [imm32]`), and 87 is the recorder pointer's address. The next bytes, `8B 01 8B 50 1C FF D2`, call slot 7 (`0x1c / 4`).
 - **Recorder slots:** 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
   7 `StopRecording`. The order follows the public SDK `IDemoRecorder`
   (`GetDemoFile` 0 and so on). 7 is confirmed by the call above.
@@ -205,7 +204,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Function:** the recorder's `SetSignonState( int state )`, slot 3 of the same vtable,
   between `StartRecording` (2) and `IsRecording` (4) in the public SDK's `IDemoRecorder`
   order.
-- **Used by:** `EngineBridge::SetSignonState` (`demo_recorder_set_signon_state_slot`). A
+- **Used by:** `EngineBridge::SetSignonState`. A
   recording started in a level records nothing at first: it asks the server for a full update
   and starts counting when that arrives. `demo_start` fires then, on state 6
   (`SIGNONSTATE_FULL`), with the tick the demo counts from (`recording_first_tick`). The
@@ -405,10 +404,10 @@ minute each. "Verified in game" below means the run printed the event or state d
   itself recorded: each stamp starts with that cursor, so stock playback of a stamp only
   repeats the last cursor. The stamps are written only between the full update (sign-on state
   6, slot 3 above) and `StopRecording`.
-- **Signature (Windows):** n/a, a vtable slot (`demo_recorder_record_custom_data_slot = 14`).
-- **Signature (Linux):** `demo_recorder_record_custom_data_slot = 14` as well (#587). In the
+- **Signature (Windows):** n/a, vtable slot 14 (`CDemoRecorder::RecordCustomData`).
+- **Signature (Linux):** slot 14 as well (#587). In the
   stripped `engine.so` the one user of the same message is `0x38aec0`, cdecl `( this, name,
-  data, size )`. It loads the recorder from `0xa8b5ec` (the pointer `client_state_disconnect`'s
+  data, size )`. It loads the recorder from `0xa8b5ec` (the pointer `stop_demos`'
   operand at 93 reads too), calls its `[vt+0x10]` (slot 4, `IsRecording`), binary-searches the
   callback table (`0xa8b5d4`, count at `0xa8b5e0`) and tail-jumps to the recorder's `[vt+0x38]`
   with `( recorder, index, data, size )`: slot 14, cdecl with `this` first. Found and read in
@@ -434,14 +433,14 @@ minute each. "Verified in game" below means the run printed the event or state d
 
 ## Windows: the server
 
-### `server_module`, `ServerGameDLL005` slot 4, `PlayerInfoManager002` slot 1
+### `ServerGameDLL005` slot 4, `PlayerInfoManager002` slot 1
 
 - **Module:** `server.dll`.
 - **Function:** `IServerGameDLL::GameFrame( bool simulating )`, slot 4, `0x1016f820`, RVA
   `0x16f820`; `IPlayerInfoManager::GetGlobalVars`, slot 1.
 - **Used by:** `EngineBridge::install_server`. `GameFrame` runs the per-tick work: player
   samples, `player_spawn`, the CM timer. `GetGlobalVars` gives the server's `CGlobalVars`.
-- **Signature (Windows):** n/a, interface slots. `server_module = "server.dll"`.
+- **Signature (Windows):** n/a, interface slots.
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** n/a.
 - **How found:** public SDK `eiface.h` order. In REA the slot-4 body scales
@@ -921,19 +920,19 @@ values:
   interfaces without a virtual destructor keep the Windows slots (all checked below).
   `server_unknown_get_base_entity_slot` moved from a constant into `engine_signatures_t`.
 
-### Module names, `con_color_msg_export`, `client_path`, `dxvk_device`
+### Module names, `ConColorMsg`, the client's path and the device
 
+- **Declared in:** `src/source_sdk/game_modules.h` (the names) and `src/source_sdk/tier0/dbg.h`.
 - `engine.so`, `inputsystem.so`, `materialsystem.so`, `vguimatsurface.so`, `vgui2.so`,
   `shaderapivk.so`, `libdxvk_d3d9.so`, `libvstdlib.so`, `libtier0.so` in `bin/linux32/`;
   `client.so` and `server.so` in `portal2/bin/linux32/`. The Vulkan loader is the system's
   `libvulkan.so.1`.
 - `ConColorMsg`: `libtier0.so` exports `_Z11ConColorMsgRK5ColorPKcz` (`nm -D`).
-- `client_path`: `portal2/bin/linux32/client.so`. The game loads it as
+- The client's path (`src/engine/game_profile.cpp`): `portal2/bin/linux32/client.so`. The game loads it as
   `.../portal2/bin//linux32/client.so` (seen in the game through the module list), so
   `game::detect` now collapses repeated `/` before comparing the end of the path. Without
   that, no profile was active on Linux, and the render hook never looked for the device.
-- `dxvk_device`: the signature and the offset 5 from [renderer.md](renderer.md),
-  "Linux `dxvk_device`" (#46).
+- The device: [renderer.md](renderer.md), "`d3d_device` on Linux" (#46).
 - **Status:** module names and the export checked against the install (`ls`, `nm -D`).
 
 ### `VClient016` slots (`client.so`)
@@ -964,7 +963,7 @@ values:
   virtual destructor in this interface).
 - **Status:** static for 7, 78, 79 and 108; the rest by order.
 
-### `client_state_disconnect` and the recorder slots (Linux)
+### The demo recorder and its slots (Linux)
 
 - `DemoRecord`, `0x397520` (by "Already recording."), shows the slots: `IsRecording`
   `[vt+0x10]` (4), `StartRecording` `[vt+0x8]` (2), and the client's `CanRecordDemo` and
@@ -974,10 +973,9 @@ values:
   static guard, then the demo player, then the recorder's `StopRecording` (`[vt+0x1c]`, 7),
   the same structure as the Windows function.
 - **Signature (Linux):** `55 89 E5 56 8B 75 0C 53 8B 5D 08 83 EC 08 89 F0 0F B6 C0 50 53 E8 ? ? ? ? 83 C4 10 80 7B 14 00 74 0D 8D 65 F8 5B 5E 5D C3 8D B6 00 00 00 00 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 83 EC 08 8B 10 6A 00 50 FF 52 08 A1 ? ? ? ? 8B 10 89 04 24 FF 52 44 A1 ? ? ? ? 8B 10 89 04 24 FF 52 1C`.
-  `xref_client_state_disconnect_demo_recorder = 93`. 1 match.
+  1 match; the recorder pointer's address is at 93.
 - **The load is `mov eax, [imm32]` (`A1`), not `mov ecx, [imm32]`.** No `8B 0D` load of
-  the recorder exists anywhere in `engine.so` (byte search), so the bridge and its test now
-  accept either. `GetRecordingTick` (1) is inferred from the same order.
+  the recorder exists anywhere in `engine.so` (byte search). `GetRecordingTick` (1) is inferred from the same order.
 
 ### `ServerGameDLL005` slot 4, `PlayerInfoManager002` slot 1, `GetBaseEntity` (`server.so`)
 

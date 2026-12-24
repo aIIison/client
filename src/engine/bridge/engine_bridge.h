@@ -37,6 +37,7 @@
 #include "start_hold.h"
 #include "world/scene_depth.h"
 #include "steam_user.h"
+#include "typed_hook.h"
 
 #include <array>
 #include <atomic>
@@ -158,7 +159,7 @@ namespace p2sr {
 		// the menus' sounds play while the game is paused; without
 		// it one asked for while paused plays when the game resumes.
 		bool ui_sound_plays_paused( ) const noexcept {
-			return m_find_sound != nullptr;
+			return m_marks_ui_sounds;
 		}
 
 		// lets go of the player's held key buttons (held_buttons.h; "-moveleft" with no key
@@ -593,9 +594,6 @@ namespace p2sr {
 		static std::atomic< client_void_fn_t >           m_original_level_shutdown;
 		static std::atomic< game_frame_fn_t >            m_original_game_frame;
 		static std::atomic< level_init_fn_t >            m_original_level_init;
-		static std::atomic< start_recording_fn_t >       m_original_start_recording;
-		static std::atomic< stop_recording_fn_t >        m_original_stop_recording;
-		static std::atomic< set_signon_state_fn_t >      m_original_set_signon_state;
 		static std::atomic< accept_input_fn_t >          m_original_accept_input;
 		static std::atomic< accept_input_pointer_fn_t >  m_original_accept_input_pointer;
 		static std::atomic< coop_start_fn_t >            m_original_coop_start;
@@ -613,10 +611,15 @@ namespace p2sr {
 		static bool P2SR_THISCALL_HOOK LevelInit( void* self P2SR_EDX, const char* map, const char* entities,
 		                                          const char* old_level, const char* landmark, bool load_game,
 		                                          bool background );
-		static int P2SR_THISCALL_HOOK  StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name,
-		                                               bool continuously );
-		static void P2SR_THISCALL_HOOK StopRecording( sdk::CDemoRecorder* self P2SR_EDX );
-		static void P2SR_THISCALL_HOOK SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state );
+		// the demo recorder's.
+		static int  StartRecording( sdk::CDemoRecorder* recorder, const char* name, bool continuously );
+		static void StopRecording( sdk::CDemoRecorder* recorder );
+		static void SetSignonState( sdk::CDemoRecorder* recorder, int state );
+
+		static inline Hook< int( sdk::CDemoRecorder*, const char* name, bool continuously ) > m_StartRecording;
+		static inline Hook< void( sdk::CDemoRecorder* ) >                                     m_StopRecording;
+		static inline Hook< void( sdk::CDemoRecorder*, int state ) >                          m_SetSignonState;
+
 		static bool P2SR_THISCALL_HOOK AcceptInput( sdk::CBaseEntity* self P2SR_EDX, const char* input, void* activator,
 		                                            void* caller, sdk::variant_t value, int output );
 
@@ -858,7 +861,7 @@ namespace p2sr {
 		ConVar*           m_cheats_flagged{ };    // sv_cheats_flagged: the session's cheat mark follows it
 		ui_game_data_fn_t m_ui_game_data{ };      // CUIGameData::Get
 		start_single_player_fn_t            m_start_single_player{ };  // CUIGameData::InitiateSinglePlayerPlay
-		find_sound_fn_t                     m_find_sound{ };  // the engine's find-or-precache of a sound: its CSfxTable
+		bool                                m_marks_ui_sounds{ };      // the engine's entry of a sound can be found
 		ChallengeStart                      m_challenge_start;  // a chamber that starts once the game is at its menu
 		ConVar*                             m_forward_speed{ };
 		ConVar*                             m_side_speed{ };
@@ -884,9 +887,6 @@ namespace p2sr {
 		VmtHook m_level_init;
 		char    m_challenge_map[ 64 ]{ };  // challenge_at_level_init's map
 		bool    m_challenge_at_init{ };    // and its value
-		VmtHook m_start_recording;
-		VmtHook m_stop_recording;
-		VmtHook m_set_signon_state;
 		VmtHook m_end_touch;
 		Detour  m_accept_input;
 		Detour  m_coop_start;

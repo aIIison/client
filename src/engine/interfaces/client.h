@@ -2,6 +2,7 @@
 
 #include "engine_signatures.h"
 #include "interface.h"
+#include "linux_build.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -126,13 +127,22 @@ namespace p2sr::sdk {
 	// what the client draws an entity through. its slots are the same on both compilers (docs/re/viewmodel.md).
 	class IClientRenderable final : public Interface {
 	public:
-		static constexpr std::size_t get_model_slot{ 8 };
+		static constexpr std::size_t slot_count{ 45 };
 
-		// the engine's model_t; null without one.
-		const void* GetModel( ) {
-			return call_virtual< const void* >( this, get_model_slot );
-		}
+		// what stands in front of its method table: MSVC's type data, or GCC's and the way to the whole object.
+		static constexpr std::size_t words_before_table{ os::linux_build ? 2 : 1 };
+
+		union {
+			// the engine's model_t; null without one.
+			Virtual< const void*( ), 8 > GetModel;
+
+			Virtual< int( int flags, const void* instance ), 9 > DrawModel;
+
+			// with one the game draws the model in a batch of models, and never calls its DrawModel.
+			Virtual< void*( ), 44 > GetClientModelRenderable;
+		};
 	};
+	static_assert( sizeof( IClientRenderable ) == 1, "nothing may stand before a Virtual" );
 
 	// VClient016: what the engine tells the client, on a host and on a guest: its entities' stages, its levels
 	// and the messages the server sends.

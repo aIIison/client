@@ -1,8 +1,7 @@
 #include "console.h"
 
-#include "abi.h"
-#include "engine_signatures.h"
 #include "os.h"
+#include "tier0/dbg.h"
 
 #include <atomic>
 #include <cstdarg>
@@ -17,16 +16,9 @@ namespace p2sr {
 
 	namespace {
 
-		struct color_t {
-			std::uint8_t r;
-			std::uint8_t g;
-			std::uint8_t b;
-			std::uint8_t a;
-		};
-
 		// console_color's colours, in its order. Portal 2's console panel colours the whole message when it is printed
 		// through tier0's ConColorMsg export; the inline \x01 to \x05 codes of other Source consoles aren't parsed.
-		constexpr color_t console_palette[]{
+		constexpr sdk::Color console_palette[]{
 		    { 255, 255, 255, 255 },  // normal
 		    { 255, 80, 80, 255 },    // red
 		    { 120, 220, 120, 255 },  // green
@@ -34,7 +26,7 @@ namespace p2sr {
 		    { 255, 220, 120, 255 },  // yellow
 		};
 
-		using color_msg_fn_t = void( P2SR_CDECL* )( const color_t&, const char*, ... );
+		using color_msg_fn_t = function_pointer_t< Free< void( const sdk::Color&, const char*, ... ) > >;
 
 		// tier0's spew exports, found by console_connect. a worker thread can print while the game thread connects, so
 		// they are atomic.
@@ -89,11 +81,8 @@ namespace p2sr {
 	}
 
 	void console_connect( const Module& tier0 ) noexcept {
-		// ConColorMsg's mangled name differs per OS; Msg has C linkage on both.
-		const char* const color_msg_name = game::portal2_engine_signatures( ).con_color_msg_export;
-		g_color_msg.store( tier0.export_function< color_msg_fn_t >( color_msg_name ), std::memory_order_release );
-
-		console_connect( tier0.export_function< msg_fn_t >( "Msg" ) );
+		g_color_msg.store( sdk::ConColorMsg.in( tier0 ), std::memory_order_release );
+		console_connect( sdk::Msg.in( tier0 ) );
 	}
 
 	void console_connect( msg_fn_t msg ) noexcept {

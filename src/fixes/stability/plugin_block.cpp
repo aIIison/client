@@ -1,7 +1,7 @@
 #include "plugin_block.h"
 
 #include "address.h"
-#include "engine_signatures.h"
+#include "game_modules.h"
 #include "os.h"
 #include "snapshot_memory.h"
 
@@ -108,7 +108,7 @@ namespace p2sr {
 
 		// the client starts before the engine. were the engine loaded already, its plugins may be in too,
 		// and this would only keep out later ones.
-		const Module engine{ game::portal2_engine_signatures( ).engine_module };
+		const Module engine{ sdk::module_files::engine };
 		if( engine )
 			return place( engine );
 
@@ -133,14 +133,11 @@ namespace p2sr {
 
 	void PluginBlock::library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
 		PluginBlock* const instance = m_instance;
-		const char* const  engine   = game::portal2_engine_signatures( ).engine_module;
 		if( !instance || instance->hooked( ) )
 			return;
 
-		if( !engine || std::strcmp( name, engine ) != 0 )
-			return;
-
-		instance->place( Module{ Address{ base } } );
+		if( std::strcmp( name, sdk::module_files::engine ) == 0 )
+			instance->place( Module{ Address{ base } } );
 	}
 
 	bool PluginBlock::place( const Module& engine ) {

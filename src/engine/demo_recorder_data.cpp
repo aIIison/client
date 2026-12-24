@@ -4,17 +4,16 @@
 #include "console.h"
 #include "console_capture.h"
 #include "console_commands.h"
+#include "engine/demo.h"
 #include "interfaces.h"
 #include "os.h"
 #include "savestates/savestates.h"
 #include "text.h"
-#include "vmt.h"
 
 #include <cstring>
 
 namespace p2sr {
-	DemoRecorderData*                                        DemoRecorderData::m_instance{ };
-	std::atomic< DemoRecorderData::record_custom_data_fn_t > DemoRecorderData::m_original{ };
+	DemoRecorderData* DemoRecorderData::m_instance{ };
 
 	namespace {
 		// SIGNONSTATE_NEW in the public SDK's const.h: a level's sign-on starts. a recording that goes on into it
@@ -58,18 +57,16 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool DemoRecorderData::install( void* recorder, std::size_t record_custom_data_slot, sdk::ICvar* cvar ) {
+	bool DemoRecorderData::install( sdk::CDemoRecorder* recorder, sdk::ICvar* cvar ) {
 		remove( );
 
-		if( !recorder || record_custom_data_slot == 0 )
+		if( !recorder )
 			return false;
 
 		// all the hook needs is there before it goes in.
-		void** slot = vmt_slot( recorder, record_custom_data_slot );
-		m_original.store( reinterpret_cast< record_custom_data_fn_t >( *slot ), std::memory_order_release );
 		m_instance = this;
 
-		if( !m_hook.install( slot, reinterpret_cast< void* >( &RecordCustomData ) ) ) {
+		if( !m_RecordCustomData.install_on_top_in_object< &RecordCustomData >( &recorder->RecordCustomData ) ) {
 			m_instance = nullptr;
 			return false;
 		}
@@ -84,7 +81,7 @@ namespace p2sr {
 
 	void DemoRecorderData::remove( ) {
 		set_variable_listener( nullptr, nullptr );
-		m_hook.remove( );
+		m_RecordCustomData.remove( );
 
 		if( m_instance == this )
 			m_instance = nullptr;
@@ -212,22 +209,22 @@ namespace p2sr {
 	}
 
 	bool DemoRecorderData::ready( ) const {
-		return m_recording.m_takes_data && static_cast< sdk::CDemoRecorder* >( m_recorder )->GetRecordingTick( ) >= 0;
+		return m_recording.m_takes_data && m_recorder->GetRecordingTick( ) >= 0;
 	}
 
 	bool DemoRecorderData::write( const void* data, std::size_t size ) {
 		if( !data || size == 0 || size > max_data )
 			return false;
 
-		const record_custom_data_fn_t original = m_original.load( std::memory_order_acquire );
-		if( !m_recording.m_takes_data || !original )
+		if( !m_recording.m_takes_data || !m_recorder )
 			return false;
 
 		// the cursor comes first. the stock game hands callback 0's data to the coop radial menu as it plays the demo,
 		// so its cursor stays where it was.
 		std::memcpy( m_buffer.data( ), m_cursor.data( ), m_cursor.size( ) );
 		std::memcpy( m_buffer.data( ) + m_cursor.size( ), data, size );
-		original( m_recorder, 0, m_buffer.data( ), static_cast< unsigned long >( m_cursor.size( ) + size ) );
+		m_RecordCustomData.original( m_recorder, 0, m_buffer.data( ),
+		                             static_cast< unsigned long >( m_cursor.size( ) + size ) );
 
 		return true;
 	}
@@ -257,17 +254,17 @@ namespace p2sr {
 		}
 	}
 
-	void P2SR_THISCALL_HOOK DemoRecorderData::RecordCustomData( void* self P2SR_EDX, int callback, const void* data,
-	                                                            unsigned long size ) {
+	void DemoRecorderData::RecordCustomData( sdk::CDemoRecorder* recorder, int callback, const void* data,
+	                                         unsigned long size ) {
 		// callback 0 with 8 bytes is the radial menu's own cursor; a write of ours, which is longer, leads with it
 		// again.
-		DemoRecorderData* recorder = m_instance;
-		const bool        ours     = recorder && self == recorder->m_recorder;
+		DemoRecorderData* instance = m_instance;
+		const bool        ours     = instance && recorder == instance->m_recorder;
 		const bool        cursor   = callback == 0 && size == 8 && data;
 		if( ours && cursor )
-			std::memcpy( recorder->m_cursor.data( ), data, 8 );
+			std::memcpy( instance->m_cursor.data( ), data, 8 );
 
-		m_original.load( std::memory_order_acquire )( self, callback, data, size );
+		m_RecordCustomData.original( recorder, callback, data, size );
 	}
 
 	void P2SR_CDECL DemoRecorderData::VariableChanged( void* variable, const char* old_text, float ) {

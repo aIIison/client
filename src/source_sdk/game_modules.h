@@ -1,73 +1,90 @@
 #pragma once
 
-#include "engine_signatures.h"
 #include "game_profile.h"
 #include "linux_build.h"
 #include "module.h"
 
-// the game's modules, for the declarations of what is in them. each is empty until the game is known and has loaded it.
+// the game's modules, for the declarations of what is in them.
 namespace p2sr::sdk {
 
+	// their files.
+	namespace module_files {
+		inline constexpr const char* engine{ os::linux_build ? "engine.so" : "engine.dll" };
+		inline constexpr const char* client{ os::linux_build ? "client.so" : "client.dll" };
+		inline constexpr const char* server{ os::linux_build ? "server.so" : "server.dll" };
+		inline constexpr const char* material_system{ os::linux_build ? "materialsystem.so" : "materialsystem.dll" };
+		inline constexpr const char* shader_api{ os::linux_build ? "shaderapivk.so" : "shaderapivk.dll" };
+		inline constexpr const char* input_system{ os::linux_build ? "inputsystem.so" : "inputsystem.dll" };
+		inline constexpr const char* tier0{ os::linux_build ? "libtier0.so" : "tier0.dll" };
+		inline constexpr const char* vstdlib{ os::linux_build ? "libvstdlib.so" : "vstdlib.dll" };
+		inline constexpr const char* vgui2{ os::linux_build ? "vgui2.so" : "vgui2.dll" };
+		inline constexpr const char* file_system{ os::linux_build ? "filesystem_stdio.so" : "filesystem_stdio.dll" };
+		inline constexpr const char* matchmaking{ os::linux_build ? "matchmaking.so" : "matchmaking.dll" };
+		inline constexpr const char* steam_api{ os::linux_build ? "libsteam_api.so" : "steam_api.dll" };
+		inline constexpr const char* dxvk{ os::linux_build ? "libdxvk_d3d9.so" : "dxvk_d3d9.dll" };
+		inline constexpr const char* vulkan{ os::linux_build ? "libvulkan.so.1" : "vulkan-1.dll" };
+		inline constexpr const char* audio{ os::linux_build ? "vaudio_miles.so" : "vaudio_miles.dll" };
+		inline constexpr const char* bink{ os::linux_build ? "valve_avi.so" : "binkw32.dll" };
+	}
+
+	// each is empty until the game is known and has loaded it.
+	inline Module known( const char* file ) {
+		return Module{ game::active( ) ? file : nullptr };
+	}
+
 	inline Module engine( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->engine_module : nullptr };
+		return known( module_files::engine );
 	}
 
 	inline Module client( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->client_module : nullptr };
+		return known( module_files::client );
 	}
 
 	inline Module server( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->server_module : nullptr };
+		return known( module_files::server );
 	}
 
 	inline Module material_system( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->material_system_module : nullptr };
+		return known( module_files::material_system );
 	}
 
 	// the renderer that -vulkan picks, over DXVK.
 	inline Module shader_api( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->shader_api_module : nullptr };
+		return known( module_files::shader_api );
 	}
 
 	inline Module input_system( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->input_system_module : nullptr };
+		return known( module_files::input_system );
 	}
 
 	inline Module tier0( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->tier0_module : nullptr };
+		return known( module_files::tier0 );
 	}
 
 	inline Module vstdlib( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->vstdlib_module : nullptr };
+		return known( module_files::vstdlib );
 	}
 
 	inline Module vgui2( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->vgui_module : nullptr };
+		return known( module_files::vgui2 );
 	}
 
 	inline Module file_system( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->file_system_module : nullptr };
+		return known( module_files::file_system );
 	}
 
-	// the game's match framework: sessions, players and the Steam leaderboards.
+	// the match framework: sessions, players and the Steam leaderboards.
 	inline Module matchmaking( ) {
-		const char* const name = os::linux_build ? "matchmaking.so" : "matchmaking.dll";
-		return Module{ game::active( ) ? name : nullptr };
+		return known( module_files::matchmaking );
 	}
 
 	inline Module steam_api( ) {
-		const game::profile_t* game = game::active( );
-		return Module{ game ? game->engine->steam_api_module : nullptr };
+		return known( module_files::steam_api );
+	}
+
+	// the MP3 decoders.
+	inline Module audio( ) {
+		return known( module_files::audio );
 	}
 
 }

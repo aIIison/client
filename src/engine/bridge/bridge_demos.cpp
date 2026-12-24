@@ -1,11 +1,13 @@
 #include "engine_bridge.h"
 
 #include "console.h"
+#include "engine/demo.h"
 #include "engine_signatures.h"
+#include "game_modules.h"
 #include "interface_factory.h"
+#include "rtti.h"
 #include "savestates/savestates.h"
 #include "text.h"
-#include "vmt.h"
 
 #include <cstring>
 
@@ -21,45 +23,23 @@ namespace p2sr {
 		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
 	}
 
-	// the recorder is found the way p2boost finds it: the operand of `mov ecx, [recorder]` in
-	// CClientState::Disconnect. SAR may have swapped its vtable for a copy, so the slots are hooked in whatever
-	// vtable the recorder has now, after checking the RTTI locator in front of slot 0 still belongs to the engine.
+	// SAR may have given the recorder a copy of its method table with functions of its own, so the hooks go into
+	// whatever table it has now, on top of what is there.
 	void EngineBridge::install_demo_recorder( ) {
-		const Address disconnect = m_modules.m_engine.find( m_signatures->client_state_disconnect );
-
-		// `mov ecx, [imm32]` (8B 0D) on Windows, `mov eax, [imm32]` (A1) on
-		// Linux; either way the operand is the recorder pointer's address.
-		const Address operand  = disconnect ? disconnect.add( m_signatures->xref_client_state_disconnect_demo_recorder )
-		                                    : Address{ };
-		const bool    loads    = operand && ( operand.operand< std::uint16_t >( -2 ) == 0x0d8b ||
-                                        operand.operand< std::uint8_t >( -1 ) == 0xa1 );
-		auto*         recorder = loads ? operand.to< Address >( ).to< sdk::CDemoRecorder* >( ) : nullptr;
-
-		// a real recorder's vtable has the engine's RTTI in front of it.
-		void** methods = vmt_of( recorder );
-		if( !methods || !m_modules.m_engine.contains( Address{ methods[ -1 ] } ) ) {
+		sdk::CDemoRecorder* const* const found    = &sdk::demorecorder;
+		sdk::CDemoRecorder* const        recorder = found ? *found : nullptr;
+		if( !rtti::made_by( m_modules.m_engine, recorder ) ) {
 			add_problem( "engine bridge: the demo recorder wasn't found; demo_start and demo_stop are off" );
 			return;
 		}
 
-		// the originals first: a hook can be called as soon as it is in.
-		void** start_slot = recorder->StartRecordingSlot( );
-		void** stop_slot  = recorder->StopRecordingSlot( );
-		void** state_slot = recorder->SetSignonStateSlot( );
-		m_original_start_recording.store( reinterpret_cast< start_recording_fn_t >( *start_slot ),
-		                                  std::memory_order_release );
-		m_original_stop_recording.store( reinterpret_cast< stop_recording_fn_t >( *stop_slot ),
-		                                 std::memory_order_release );
-		m_original_set_signon_state.store( reinterpret_cast< set_signon_state_fn_t >( *state_slot ),
-		                                   std::memory_order_release );
-
 		// all three or none.
-		if( !m_start_recording.install( start_slot, reinterpret_cast< void* >( &StartRecording ) ) ||
-		    !m_stop_recording.install( stop_slot, reinterpret_cast< void* >( &StopRecording ) ) ||
-		    !m_set_signon_state.install( state_slot, reinterpret_cast< void* >( &SetSignonState ) ) ) {
-			m_start_recording.remove( );
-			m_stop_recording.remove( );
-			m_set_signon_state.remove( );
+		if( !m_StartRecording.install_on_top_in_object< &StartRecording >( &recorder->StartRecording ) ||
+		    !m_StopRecording.install_on_top_in_object< &StopRecording >( &recorder->StopRecording ) ||
+		    !m_SetSignonState.install_on_top_in_object< &SetSignonState >( &recorder->SetSignonState ) ) {
+			m_StartRecording.remove( );
+			m_StopRecording.remove( );
+			m_SetSignonState.remove( );
 			add_problem( "engine bridge: the demo recorder couldn't be hooked; demo_start and demo_stop are off" );
 
 			return;
@@ -69,12 +49,9 @@ namespace p2sr {
 		set_hooked( event_t::demo_start );
 		set_hooked( event_t::demo_stop );
 
-		// custom data for the demo stamps; without it demos are
-		// recorded unstamped.
-		if( !m_demo_recorder_data.install( recorder, m_signatures->demo_recorder_record_custom_data_slot,
-		                                   m_interfaces.cvar( ) ) )
-			add_problem( "engine bridge: the demo recorder's custom data isn't known on this OS or couldn't be hooked; "
-			             "demos aren't stamped" );
+		// custom data for the demo stamps; without it demos are recorded unstamped.
+		if( !m_demo_recorder_data.install( recorder, m_interfaces.cvar( ) ) )
+			add_problem( "engine bridge: the demo recorder's custom data couldn't be hooked; demos aren't stamped" );
 
 		// a relative demo name is recorded into the game folder.
 		else if( m_engine_client )
@@ -134,7 +111,7 @@ namespace p2sr {
 
 	sdk::IFileSystem* EngineBridge::file_system( ) {
 		if( !m_file_system && m_signatures && !m_hooks_removed ) {
-			const Module module{ m_signatures->file_system_module };
+			const Module module{ sdk::module_files::file_system };
 			m_file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( ) : nullptr;
 		}
 
@@ -142,10 +119,9 @@ namespace p2sr {
 	}
 
 	AssetMounts* EngineBridge::asset_mounts( ) {
-		const bool can_install = m_signatures && m_game_thread_ready && !m_hooks_removed;
+		const bool can_install = m_game_thread_ready && !m_hooks_removed;
 		if( can_install && !m_asset_mounts.installed( ) )
-			m_asset_mounts.install( file_system( ), m_material_system, m_interfaces.cvar( ), m_modules.m_engine,
-			                        *m_signatures );
+			m_asset_mounts.install( file_system( ), m_material_system, m_interfaces.cvar( ) );
 
 		return m_asset_mounts.installed( ) ? &m_asset_mounts : nullptr;
 	}
@@ -211,7 +187,7 @@ namespace p2sr {
 		// stopped since the savestate, and so it stays. past our hook: its stop was told already.
 		m_demo_waiting = false;
 		if( m_demo_recorder->IsRecording( ) )
-			m_original_stop_recording.load( std::memory_order_acquire )( m_demo_recorder );
+			m_StopRecording.original( m_demo_recorder );
 	}
 
 	bool EngineBridge::play_demo( const char* path ) {
@@ -226,17 +202,16 @@ namespace p2sr {
 		return run_command( command );
 	}
 
-	int P2SR_THISCALL_HOOK EngineBridge::StartRecording( sdk::CDemoRecorder* self P2SR_EDX, const char* name,
-	                                                     bool continuously ) {
-		const int     result = m_original_start_recording.load( std::memory_order_acquire )( self, name, continuously );
+	int EngineBridge::StartRecording( sdk::CDemoRecorder* recorder, const char* name, bool continuously ) {
+		const int     result = m_StartRecording.original( recorder, name, continuously );
 		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_hooks_removed || self != bridge->m_demo_recorder )
+		if( !bridge || bridge->m_hooks_removed || recorder != bridge->m_demo_recorder )
 			return result;
 
 		// the recorder refuses some starts (during playback, for one). one that starts in a
 		// level records nothing until the full update it asks for arrives, a few ticks later:
 		// demo_start fires then (SetSignonState), with the tick the demo counts from.
-		if( self->IsRecording( ) ) {
+		if( recorder->IsRecording( ) ) {
 			copy_text( bridge->m_demo_name, name );
 			bridge->m_demo_waiting = true;
 			bridge->m_demo_recorder_data.started( name );
@@ -245,33 +220,33 @@ namespace p2sr {
 		return result;
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::SetSignonState( sdk::CDemoRecorder* self P2SR_EDX, int state ) {
+	void EngineBridge::SetSignonState( sdk::CDemoRecorder* recorder, int state ) {
 		savestates::file_closing( );
-		m_original_set_signon_state.load( std::memory_order_acquire )( self, state );
+		m_SetSignonState.original( recorder, state );
 
 		EngineBridge* bridge = m_instance;
-		if( !bridge || bridge->m_hooks_removed || self != bridge->m_demo_recorder )
+		if( !bridge || bridge->m_hooks_removed || recorder != bridge->m_demo_recorder )
 			return;
 
-		bridge->m_demo_recorder_data.signon_state( state, self->IsRecording( ) );
+		bridge->m_demo_recorder_data.signon_state( state, recorder->IsRecording( ) );
 
 		// the full update a recording waited for: its first tick.
-		if( state == sdk::signon_state_full && bridge->m_demo_waiting && self->IsRecording( ) ) {
+		if( state == sdk::signon_state_full && bridge->m_demo_waiting && recorder->IsRecording( ) ) {
 			bridge->m_demo_waiting = false;
 			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( ) } );
 		}
 	}
 
-	void P2SR_THISCALL_HOOK EngineBridge::StopRecording( sdk::CDemoRecorder* self P2SR_EDX ) {
+	void EngineBridge::StopRecording( sdk::CDemoRecorder* recorder ) {
 		EngineBridge* bridge = m_instance;
 		bool          was_recording{ };
 		int           ticks{ };
 
-		if( bridge && !bridge->m_hooks_removed && self == bridge->m_demo_recorder ) {
+		if( bridge && !bridge->m_hooks_removed && recorder == bridge->m_demo_recorder ) {
 			// the engine calls this on every disconnect, recording or not.
-			was_recording = self->IsRecording( );
+			was_recording = recorder->IsRecording( );
 			if( was_recording )
-				ticks = self->GetRecordingTick( );
+				ticks = recorder->GetRecordingTick( );
 
 			// a recording stopped before its first tick still had a start.
 			if( was_recording && bridge->m_demo_waiting )
@@ -282,9 +257,9 @@ namespace p2sr {
 
 		// the file is closed now: nothing more goes into it.
 		savestates::file_closing( );
-		m_original_stop_recording.load( std::memory_order_acquire )( self );
+		m_StopRecording.original( recorder );
 
-		if( bridge && self == bridge->m_demo_recorder )
+		if( bridge && recorder == bridge->m_demo_recorder )
 			bridge->m_demo_recorder_data.stopped( );
 
 		if( was_recording && m_instance == bridge )

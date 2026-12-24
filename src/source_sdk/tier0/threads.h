@@ -15,6 +15,20 @@ namespace p2sr::sdk {
 		    tier0, nullptr, on_linux( "_ZN17CThreadSyncObject4WaitEj" ) };
 	};
 
+	// what has the functions of a CThreadMutex. on Linux it starts with a pthread_mutex_t, which the engine locks
+	// itself.
+	inline Module mutex_functions( ) {
+		return os::linux_build ? Module{ "libc.so.6" } : tier0( );
+	}
+
+	class CThreadMutex {
+	public:
+		static constexpr Exported< void( CThreadMutex* mutex ) > Lock{ mutex_functions, "?Lock@CThreadMutex@@QAEXXZ",
+		                                                               on_linux( "pthread_mutex_lock" ) };
+		static constexpr Exported< void( CThreadMutex* mutex ) > Unlock{
+		    mutex_functions, "?Unlock@CThreadMutex@@QAEXXZ", on_linux( "pthread_mutex_unlock" ) };
+	};
+
 	// the systems' own modules: each is empty on the other one.
 	inline Module kernel32( ) {
 		return Module{ "kernel32.dll" };

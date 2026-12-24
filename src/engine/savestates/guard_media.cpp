@@ -3,12 +3,12 @@
 #include "guards.h"
 
 #include "abi.h"
-#include "engine_signatures.h"
+#include "linux_build.h"
 #include "module.h"
-#include "os.h"
 #include "patches.h"
 #include "pin_set.h"
-#include "rtti.h"
+#include "typed_hook.h"
+#include "vaudio/vaudio.h"
 #include "x86.h"
 
 namespace p2sr::savestates::guards {
@@ -19,36 +19,42 @@ namespace p2sr::savestates::guards {
 
 		namespace {
 
-			using create_fn_t  = void*(P2SR_THISCALL*)( void* self, void* events );
-			using destroy_fn_t = void( P2SR_THISCALL* )( void* self, void* decoder );
-
-			create_fn_t    g_create{ };
-			destroy_fn_t   g_destroy{ };
-			void*          g_audio{ };  // the engine's CVAudio, learnt from the calls
+			sdk::IVAudio*  g_audio{ };  // the engine's, learnt from the calls
 			bool           g_hooked{ };
 			PinSet< 512 >* g_decoders{ };
 
-			void destroy( void* decoder ) {
-				g_destroy( g_audio, decoder );
-			}
-
 			struct hooks_t {
-				static void* P2SR_THISCALL_HOOK Create( void* self P2SR_EDX, void* events ) {
-					g_audio       = self;
-					void* decoder = g_create( self, events );
+				static void* CreateMP3StreamDecoder( sdk::IVAudio* audio, void* events ) {
+					g_audio       = audio;
+					void* decoder = m_CreateMP3StreamDecoder.original( audio, events );
 					if( decoder )
 						g_decoders->created( decoder );
 
 					return decoder;
 				}
 
-				static void P2SR_THISCALL_HOOK Destroy( void* self P2SR_EDX, void* decoder ) {
-					g_audio = self;
+				static void DestroyMP3StreamDecoder( sdk::IVAudio* audio, void* decoder ) {
+					g_audio = audio;
 
 					if( decoder && g_decoders->destroyed( decoder ) )
-						g_destroy( self, decoder );
+						m_DestroyMP3StreamDecoder.original( audio, decoder );
 				}
+
+				// they stay in until the process ends.
+				static inline Hook< void*( sdk::IVAudio* audio, void* events ) > m_CreateMP3StreamDecoder;
+				static inline Hook< void( sdk::IVAudio* audio, void* decoder ) > m_DestroyMP3StreamDecoder;
 			};
+
+			void destroy( void* decoder ) {
+				hooks_t::m_DestroyMP3StreamDecoder.original( g_audio, decoder );
+			}
+
+			// on Windows a function pops its arguments, so one that pops others has changed.
+			template < typename function_t >
+			bool takes_one_argument( const slot_address_t< function_t >& entry ) {
+				return entry &&
+				       ( os::linux_build || x86::popped_bytes( entry.function( ).template as< void* >( ) ) == 4 );
+			}
 
 		}
 
@@ -56,29 +62,20 @@ namespace p2sr::savestates::guards {
 			if( g_hooked )
 				return true;
 
-			const game::engine_signatures_t& signatures = game::portal2_engine_signatures( );
-			void** const vtable = rtti::find_vtable( Module{ Address{ base } }, signatures.audio_type );
-
-			if( !vtable )
-				return false;
-
-			// both functions pop the expected bytes of arguments, or the layout changed.
-			void* const create  = vtable[ signatures.audio_create_decoder_slot ];
-			void* const destroy = vtable[ signatures.audio_destroy_decoder_slot ];
-			const int   popped  = signatures.audio_decoder_popped_bytes;
-			if( popped >= 0 && ( x86::popped_bytes( create ) != popped || x86::popped_bytes( destroy ) != popped ) )
+			const Module              module{ Address{ base } };
+			const sdk::IVAudio* const audio = sdk::CVAudio.find( module );
+			if( !takes_one_argument( &audio->CreateMP3StreamDecoder ) ||
+			    !takes_one_argument( &audio->DestroyMP3StreamDecoder ) )
 				return false;
 
 			static PinSet< 512 > decoders;
 			g_decoders = &decoders;
 
 			// destroy first: it must know the decoders before create tracks them.
-			g_hooked = patch_slot( &vtable[ signatures.audio_destroy_decoder_slot ],
-			                       reinterpret_cast< void* >( &hooks_t::Destroy ),
-			                       reinterpret_cast< void** >( &g_destroy ) ) &&
-			           patch_slot( &vtable[ signatures.audio_create_decoder_slot ],
-			                       reinterpret_cast< void* >( &hooks_t::Create ),
-			                       reinterpret_cast< void** >( &g_create ) );
+			g_hooked = hooks_t::m_DestroyMP3StreamDecoder.install_on_top< &hooks_t::DestroyMP3StreamDecoder >(
+			               &audio->DestroyMP3StreamDecoder, module ) &&
+			           hooks_t::m_CreateMP3StreamDecoder.install_on_top< &hooks_t::CreateMP3StreamDecoder >(
+			               &audio->CreateMP3StreamDecoder, module );
 
 			return g_hooked;
 		}
@@ -119,6 +116,9 @@ namespace p2sr::savestates::guards {
 			using open_fn_t  = void*(P2SR_STDCALL*)( const char* name, std::uint32_t flags );
 			using close_fn_t = void( P2SR_STDCALL* )( void* video );
 
+			constexpr const char* open_export{ os::linux_build ? "BinkOpen" : "_BinkOpen@8" };
+			constexpr const char* close_export{ os::linux_build ? "BinkClose" : "_BinkClose@4" };
+
 			Detour         g_open;
 			Detour         g_close;
 			bool           g_hooked{ };
@@ -147,9 +147,8 @@ namespace p2sr::savestates::guards {
 			if( g_hooked )
 				return true;
 
-			const game::engine_signatures_t& signatures     = game::portal2_engine_signatures( );
-			void* const                      open_function  = exported( base, signatures.bink_open_export );
-			void* const                      close_function = exported( base, signatures.bink_close_export );
+			void* const open_function  = exported( base, open_export );
+			void* const close_function = exported( base, close_export );
 			if( !open_function || !close_function )
 				return false;
 

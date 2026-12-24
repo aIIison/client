@@ -21,7 +21,12 @@ namespace p2sr {
 		// null when the module doesn't export it, and without a name on this OS.
 		template < typename pointer_t >
 		pointer_t find( ) const {
-			return m_module( ).export_function< pointer_t >( m_name );
+			return find_in< pointer_t >( m_module( ) );
+		}
+
+		template < typename pointer_t >
+		pointer_t find_in( const Module& module ) const {
+			return module.export_function< pointer_t >( m_name );
 		}
 
 	private:
@@ -38,6 +43,11 @@ namespace p2sr {
 		// where it is, or null. it looks each time, so only an install asks.
 		function_pointer_t< function_t > operator&( ) const {
 			return find< function_pointer_t< function_t > >( );
+		}
+
+		// the same before the game is known: then only the caller has the module.
+		function_pointer_t< function_t > in( const Module& module ) const {
+			return find_in< function_pointer_t< function_t > >( module );
 		}
 	};
 

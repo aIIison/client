@@ -1,7 +1,7 @@
 #include "startup_stages.h"
 
 #include "address.h"
-#include "engine_signatures.h"
+#include "game_modules.h"
 #include "os.h"
 #include "snapshot_memory.h"
 #include "tier0/timestamped_log.h"
@@ -28,7 +28,7 @@ namespace p2sr {
 		m_instance = this;
 
 		// a client loaded after the engine, not through p2sr, finds tier0 there already.
-		if( const Module tier0{ game::portal2_engine_signatures( ).tier0_module } ) {
+		if( const Module tier0{ sdk::module_files::tier0 } ) {
 			hook( tier0 );
 			return hooked( );
 		}
@@ -59,11 +59,10 @@ namespace p2sr {
 	// this runs under the loader lock, before tier0's own code, so nothing here may load a module.
 	void StartupStages::library_loaded( const char* name, std::uintptr_t base, std::size_t, void* ) {
 		StartupStages* const instance = m_instance;
-		const char* const    tier0    = game::portal2_engine_signatures( ).tier0_module;
 		if( !instance || instance->hooked( ) )
 			return;
 
-		if( std::strcmp( name, tier0 ) == 0 )
+		if( std::strcmp( name, sdk::module_files::tier0 ) == 0 )
 			instance->hook( Module{ Address{ base } } );
 	}
 

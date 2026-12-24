@@ -1,9 +1,7 @@
 # Dialogue mute and silent rushes: the mixer's channel paint, ducking and mix groups
 
-The `dialogue_mute` row (#1060) silences the voice lines' mix groups at the engine's mixer. Values:
-`src/engine/engine_signatures.h` (`sound_mix_channels`, `sound_duck_update`, `sound_mixgroup_index`,
-`channel_*`), set in `src/engine/signatures_windows.cpp` and `signatures_linux.cpp`; the code is
-`src/engine/assets/mixer_mute.cpp`, the group names `src/fixes/dialogue_mute.h`. The same detours silence
+The `dialogue_mute` row (#1060) silences the voice lines' mix groups at the engine's mixer. The functions and
+the channel are declared in `src/source_sdk/engine/sound.h`; the code is `src/engine/assets/mixer_mute.cpp`, the group names `src/fixes/dialogue_mute.h`. The same detours silence
 everything while the client rushes the game (`src/engine/bridge/rush.h`, #1782).
 
 Found with IDA (idalib) on copies of the installed binaries, with the p2decompiled Ghidra export of
@@ -35,10 +33,10 @@ each match.
   (`snd_print_channels` in `tests/game/dialogue_mute.cfg`), quiet but not silent, and comes back
   when the volume does.
 - **Painting.** `MIX_PaintChannels` calls the paint of one channel list for each rate and kind
-  (`sound_mix_channels`). For each listed channel it calls its mixer's MixDataToDevice (which reads
+  (`PaintChannelList`). For each listed channel it calls its mixer's MixDataToDevice (which reads
   the channel's volumes) or, for a channel the list marks inaudible, SkipSamples; either advances
   the sound. A mixer that has finished frees the channel there.
-- **Ducking and layers.** After painting, the duck update (`sound_duck_update`) sums the final
+- **Ducking and layers.** After painting, the duck update (`UpdateDucking`) sums the final
   volume (`0xe0`) of every active channel into each of its mix groups, ducks groups marked "is
   ducked" under groups that "cause ducking", and sets each mix layer's amount from its trigger
   groups' sums (`LayerTriggers`: the `*VOLayer` layers duck music and ambience under each voice;
@@ -72,8 +70,7 @@ removed with the mixer's mutex held. For the row:
 While the client rushes the game (`Rush`), every other channel's volumes are lowered in the same
 way, so its sound plays on underneath too:
 
-- **What is still heard:** a menu's sound. Its CSfxTable has `sfx_ui_sound` set in the byte at
-  `sfx_flags`, by the engine's VGUI sound path and by the client for its own menu sounds.
+- **What is still heard:** a menu's sound. Its `CSfxTable` has the UI sound mark (`CSfxTable::ui_sound`), set by the engine's VGUI sound path and by the client for its own menu sounds.
 - **The fade** goes by the end time the paint is given, a count of samples at 44100 Hz: out within
   0.04 s, back within 0.3 s. A rush can be over before the mixer paints at all (a demo's skip ahead
   takes one frame), and what started in it plays from then on. So a rush always fades all the way
@@ -134,7 +131,7 @@ cdecl, no arguments.
 
 ### Channel layout
 
-The channel array, its count and the active list come from `sound_stop_all` (see
+The channel array, its count and the active list come from `S_StopAllSounds` (see
 [modpacks.md](modpacks.md)). Offsets, the same on both OSes:
 
 | Field | Offset | Evidence |

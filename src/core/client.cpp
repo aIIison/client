@@ -15,9 +15,9 @@
 #include "config.h"
 #include "console.h"
 #include "core_start.h"
-#include "engine_signatures.h"
 #include "events.h"
 #include "feature_table.h"
+#include "game_modules.h"
 #include "os.h"
 #include "store_schema.h"
 #include "text.h"
@@ -412,7 +412,7 @@ namespace p2sr {
 
 	std::string Client::game_root( ) {
 		// where is the engine?
-		const std::uintptr_t engine = os::find_module( game::portal2_engine_signatures( ).engine_module );
+		const std::uintptr_t engine = os::find_module( sdk::module_files::engine );
 		const std::string    path   = engine ? os::module_path( engine ) : std::string{ };
 
 		if( path.empty( ) )

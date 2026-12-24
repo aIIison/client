@@ -111,7 +111,7 @@ namespace p2sr {
 		sources.m_cvar       = m_interfaces.cvar( );
 		sources.m_engine     = m_engine_client;
 		sources.m_entities   = m_interfaces.entity_list( );
-		sources.m_models     = m_signatures->model_info_get_model_index_slot ? m_model_info : nullptr;
+		sources.m_models     = m_model_info;
 		sources.m_challenges = m_bonus_challenge != nullptr;
 		sources.m_scoreboard = scoreboard;
 

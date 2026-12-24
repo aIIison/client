@@ -113,17 +113,15 @@ by the address, then each was checked in REA.
 - **Confidence:** observed (slots, convention, codes), inferred (thread). **Status:** verified
   (static, Windows).
 
-### `dxvk_device`
+### `d3d_device`
 
-- **Module:** `shaderapivk.dll` (Windows). Linux: `shaderapivk.so`, see [Linux `dxvk_device`](#linux-dxvk_device).
+- **Declared in:** `src/source_sdk/shaderapi/shader_device.h`.
+- **Module:** `shaderapivk.dll` (Windows). Linux: `shaderapivk.so`, see [`d3d_device` on Linux](#d3d_device-on-linux).
 - **Function:** shader device init (`FUN_10023260`, `0x10023260`, RVA `0x23260`), right after
   the device is created.
-- **Used by:** `engine_signatures_t` (`dxvk_device`, `xref_dxvk_device_global`), declared in
-  `src/engine/engine_signatures.h` with values in `src/engine/signatures_windows.cpp`, and
-  `src/engine/portal2_context.cpp: find_dxvk_device`, seeded from p2boost in PR #30.
+- **Used by:** `src/engine/portal2_context.cpp: find_dxvk_device`, seeded from p2boost in PR #30.
 - **Signature (Windows):** `53 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE 89 1D ? ? ? ? E8 ? ? ? ? 8B 55 08`,
-  `xref_dxvk_device_global = 17`.
-  At `0x10023348` it reads:
+  the global's address at 17. At `0x10023348` it reads:
   ```
   53                push ebx              ; the new device
   8B CE             mov  ecx, esi
@@ -136,7 +134,7 @@ by the address, then each was checked in REA.
   ```
   Offset 17 holds `0x100da5d8` (relocated at load). `find_dxvk_device` reads that pointer, then
   reads the device from it: two dereferences, as its comment says.
-- **Signature (Linux):** see [Linux `dxvk_device`](#linux-dxvk_device).
+- **Signature (Linux):** see [`d3d_device` on Linux](#d3d_device-on-linux).
 - **Matches:** exactly 1 in the analysed `shaderapivk.dll` (whole file, every section). Counted
   with a byte scan of the copy, then the hit was checked in REA. The same scan finds p2boost's
   `viewport_commit_skip` once, at `0x100127b7`.
@@ -166,7 +164,7 @@ best first:
    hooks the returned `IDirect3D9`'s `CreateDevice` (slot 16). Our `CreateDevice` calls the real
    one and receives the device, then hooks Present (17) and Reset (16) on its vtable. No game
    signature is needed, it works with either DXVK build, and the first frame is covered.
-2. **Read the `dxvk_device` global** at an engine event that comes after device creation (the
+2. **Read the `d3d_device` global** at an engine event that comes after device creation (the
    engine's first frame, or map load). Use it as a cross-check of (1) and as the fallback if the
    module notification arrives too late.
 
@@ -314,13 +312,13 @@ holds for the game's own, older (v2.0) build.
 
 - **Confidence:** observed. **Status:** verified (static, Linux binaries).
 
-### Linux `dxvk_device`
+### `d3d_device` on Linux
 
 - **Module:** `shaderapivk.so`.
 - **Function:** device init (`0x54f90`), right after the device is created: the same place as
   the Windows signature.
 - **Signature (Linux):** `83 EC 08 89 2D ? ? ? ? 68 E1 0D 74 5E 53 E8`,
-  `xref_dxvk_device_global = 5`. At `0x550fa` it reads:
+  the global's address at 5. At `0x550fa` it reads:
   ```
   83 EC 08              sub  esp, 8
   89 2D F8 AF 11 00     mov  [0x11aff8], ebp    ; the new device; offset 5 is the global's address

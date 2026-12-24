@@ -333,8 +333,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   `GetSymbolForString( name, create )` (`0x22a70`), 4 `GetStringForSymbol` (`0x22a30`) and 9
   `GetSymbolForStringCaseSensitive` (`0x22cb0`), no destructor; `matchmaking.so` allocates
   `KeyValues` as 36 bytes and its constructor (`0x280c0`) writes the case-sensitive symbol's
-  upper 16 bits at `+18`, as `KeyValues` reads them). vstdlib's module name is the engine's existing
-  `vstdlib_module`.
+  upper 16 bits at `+18`, as `KeyValues` reads them).
 - **Signature:** n/a (export and slots).
 - **Matches:** n/a.
 - **How found:** `matchmaking.dll` imports `KeyValuesSystem` from vstdlib; its `GetName`

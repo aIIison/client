@@ -30,39 +30,13 @@
 
 namespace p2sr::tests {
 	namespace {
-		// the interface slots and console ABI other areas rely on, and a base
-		// game profile whose signatures parse. a null field is unavailable on
-		// this OS, so only filled fields are checked.
+		// the ABI other areas rely on, and a base game profile.
 		bool test_interface_abi_contract( ) {
-			static_assert( sdk::ICvar::register_con_command_slot == 9 );
-			static_assert( sdk::ICvar::unregister_con_command_slot == 10 );
-			static_assert( sdk::ICvar::find_command_base_slot == 13 );
-			static_assert( sdk::ICvar::install_global_change_callback_slot == 19 );
-			static_assert( sdk::ICvar::remove_global_change_callback_slot == 20 );
 			static_assert( sizeof( UtlLinkedListElem_t< int > ) == 8 );
 
 			// the profile has its values and a name.
 			const auto& portal2 = game::portal2( );
-			if( !portal2.name || !portal2.name[ 0 ] || !portal2.engine )
-				return false;
-
-			// no module name is filled but empty.
-			const game::engine_signatures_t& engine = *portal2.engine;
-			const char* const                names[]{
-                engine.engine_module,          engine.input_system_module, engine.client_module,
-                engine.material_system_module, engine.vgui_module,         engine.shader_api_module,
-                engine.dxvk_d3d9_module,       engine.vulkan_module,       engine.vstdlib_module,
-                engine.tier0_module,           engine.con_color_msg_export };
-			for( const char* name : names ) {
-				if( name && !name[ 0 ] )
-					return false;
-			}
-
-			// the client path uses '/' on every OS; os/ converts.
-			if( engine.client_path && ( !engine.client_path[ 0 ] || std::strchr( engine.client_path, '\\' ) ) )
-				return false;
-
-			return !engine.dxvk_device || !pattern::parse( engine.dxvk_device ).empty( );
+			return portal2.name && portal2.name[ 0 ] && portal2.engine;
 		}
 
 		// the engine drives a functor only through vtable slots 0 (AddRef),
@@ -679,15 +653,15 @@ namespace p2sr::tests {
 		// the game's alias list, and a bind's commands through the aliases they run.
 		bool test_aliases( ) {
 			// a list of four aliases, one of them running itself and one with a quoted semicolon.
-			char        both_text[]  = "+jump; +use\n";
-			char        loop_text[]  = "loop; +duck\n";
-			char        quote_text[] = "say \"a;b\"; outer\n";
-			char        outer_text[] = "+both\n";
-			cmdalias_t  both{ nullptr, "+both", both_text };
-			cmdalias_t  loop{ &both, "loop", loop_text };
-			cmdalias_t  quote{ &loop, "Quote", quote_text };
-			cmdalias_t  outer{ &quote, "outer", outer_text };
-			cmdalias_t* head{ &outer };
+			char             both_text[]  = "+jump; +use\n";
+			char             loop_text[]  = "loop; +duck\n";
+			char             quote_text[] = "say \"a;b\"; outer\n";
+			char             outer_text[] = "+both\n";
+			sdk::cmdalias_t  both{ nullptr, "+both", both_text };
+			sdk::cmdalias_t  loop{ &both, "loop", loop_text };
+			sdk::cmdalias_t  quote{ &loop, "Quote", quote_text };
+			sdk::cmdalias_t  outer{ &quote, "outer", outer_text };
+			sdk::cmdalias_t* head{ &outer };
 
 			// nothing is found before the list is attached; then names are found in any case.
 			Aliases    aliases;

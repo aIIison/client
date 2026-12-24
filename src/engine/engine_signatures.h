@@ -32,78 +32,7 @@ namespace p2sr::game {
 	// every signature has a note in docs/re/. a null signature, or a slot of 0 where a member says so, isn't known on
 	// that OS, and whatever needs it stays off.
 	struct engine_signatures_t {
-		// the file name of every module portal2_modules_t looks up. a null name leaves that module empty.
-		const char* engine_module{ };
-		const char* input_system_module{ };
-		const char* client_module{ };
-		const char* material_system_module{ };
-		const char* vgui_module{ };
-		const char* shader_api_module{ };
-		const char* dxvk_d3d9_module{ };
-		const char* vulkan_module{ };
-		const char* vstdlib_module{ };
-		const char* tier0_module{ };
-		const char* file_system_module{ };
-
-		// the Steam API: the signed-in account's id through its flat exports (docs/re/steam_user.md).
-		const char* steam_api_module{ };
-
-		// tier0's colored console print. it has C++ linkage, so its export name is the compiler's mangling of
-		// ConColorMsg( const Color&, const char*, ... ).
-		const char* con_color_msg_export{ };
-
-		// the client module's path relative to the game root, with '/' separators. it shows that the loaded
-		// copy belongs to this installation.
-		const char* client_path{ };
-
-		// shaderapivk keeps its D3D9 device in a global, whose address is the operand at
-		// xref_dxvk_device_global.
-		const char*    dxvk_device{ };
-		std::ptrdiff_t xref_dxvk_device_global{ };
-
 		// -- the engine bridge (docs/re/engine_events.md) --
-
-		const char* server_module{ };
-
-		// CClientState::Disconnect stops the demo recorder. the operand at
-		// xref_client_state_disconnect_demo_recorder is the address of the recorder's pointer, loaded by `mov
-		// ecx, [imm32]` on Windows and `mov eax, [imm32]` on Linux. the bridge checks for either.
-		const char*    client_state_disconnect{ };
-		std::ptrdiff_t xref_client_state_disconnect_demo_recorder{ };
-
-		// the demo recorder's vtable slots.
-		std::size_t demo_recorder_get_recording_tick_slot{ };
-		std::size_t demo_recorder_start_recording_slot{ };
-		std::size_t demo_recorder_set_signon_state_slot{ };
-		std::size_t demo_recorder_is_recording_slot{ };
-		std::size_t demo_recorder_stop_recording_slot{ };
-
-		// RecordCustomData( callback, data, size ), for the demo stamps (docs/re/engine_events.md). 0: not
-		// known on this OS.
-		std::size_t demo_recorder_record_custom_data_slot{ };
-
-		// the demo player (docs/re/demo_playback.md, "Starting a demo aligned"). 0 or null: not known on this OS, and
-		// demos start as they are. CClientState::Disconnect stops it too: the operand at this xref is the address of
-		// its pointer.
-		std::ptrdiff_t xref_client_state_disconnect_demo_player{ };
-		std::size_t    demo_player_is_skipping_slot{ };
-		std::size_t    demo_player_skip_to_tick_slot{ };
-
-		// its packet reader's dem_consolecmd case, and in it the call of CDemoFile::ReadConsoleCommand.
-		const char*    demo_console_command{ };
-		std::ptrdiff_t xref_demo_console_command{ };
-
-		// the packet reader's dem_stop case (docs/re/demo_playback.md, "A demo's own end"). the call at
-		// xref_demo_stop runs only when a demo plays to its stop frame, never for stopdemo or a disconnect.
-		// null: not known on this OS, and a run's demo list ends after its first demo.
-		const char*    demo_stop{ };
-		std::ptrdiff_t xref_demo_stop{ };
-
-		// the alias command's callback (docs/re/console.md, "Aliases"). the operand at xref_alias_list is the
-		// address of the alias list's head. null: not known on this OS, and a key bound to an alias records
-		// only the alias's name.
-		const char*    alias_command{ };
-		std::ptrdiff_t xref_alias_list{ };
 
 		// Host_WriteConfiguration, which writes a config file (docs/re/loads.md, "The config writer"): detoured, so
 		// a cvar the client holds goes in with the player's value. null: not known on this OS.
@@ -198,50 +127,9 @@ namespace p2sr::game {
 		const char* player_process_usercmds{ };
 		std::size_t player_process_usercmds_prologue{ };
 
-		// IVModelInfoClient::GetModelIndex, for a coop guest (docs/re/coop.md). a slot later on GCC for the
-		// destructor pair. 0: not known on this OS, and the guest's cm_flags stays off.
-		std::size_t model_info_get_model_index_slot{ };
-
-		// IVModelInfoClient::GetModelName( model ), the slot after GetModelIndex; "?" for a null model.
-		// no_viewmodel_shadow (docs/re/viewmodel.md) names a shadow receiver's model with it. 0: not known on
-		// this OS, and the row stays off.
-		std::size_t model_info_get_model_name_slot{ };
-
 		// ScoreboardTempUpdate's user message type: its place in the game's RegisterUserMessages, which server
 		// and client share. -1: not known on this OS, and coop finishes aren't seen.
 		std::int32_t scoreboard_message_type{ -1 };
-
-		// -- the ghost's player model (docs/re/ghost.md) --
-
-		// the client's temporary models (ITempEnts): the operand at the xref is the global that points to them, and the
-		// slot is SpawnTempModel. null or 0: not known on this OS, and the ghost stays a figure.
-		const char*    temp_models{ };
-		std::ptrdiff_t xref_temp_models_global{ };
-		std::size_t    temp_models_spawn_slot{ };
-
-		// in a temporary model: when it goes (float), and the slot of IClientUnknown::GetClientAlphaProperty.
-		std::ptrdiff_t temp_model_die{ };
-		std::size_t    client_unknown_alpha_property_slot{ };
-
-		// a temporary model's IClientRenderable: where in the model that part's vtable pointer is, how many
-		// slots the vtable has, and how many words of type data stand in front of it. the ghost is drawn
-		// untextured through its own copy of it. 0: not known on this OS, and the ghost stays a figure.
-		std::ptrdiff_t temp_model_renderable{ };
-		std::size_t    renderable_slots{ };
-		std::size_t    renderable_vtable_prefix{ };
-
-		// DrawModel, and GetClientModelRenderable, which lets the game draw the model in a batch without DrawModel.
-		std::size_t renderable_draw_model_slot{ };
-		std::size_t renderable_model_renderable_slot{ };
-
-		// one place in the client that puts an entity somewhere in a named animation, for the direct calls that
-		// do it.
-		const char*    pose_entity{ };
-		std::ptrdiff_t xref_pose_entity_set_origin{ };
-		std::ptrdiff_t xref_pose_entity_set_angles{ };
-		std::ptrdiff_t xref_pose_entity_lookup_sequence{ };
-		std::ptrdiff_t xref_pose_entity_set_sequence{ };
-		std::ptrdiff_t xref_pose_entity_set_cycle{ };
 
 		// -- the server's entities --
 
@@ -267,144 +155,7 @@ namespace p2sr::game {
 		const char* global_entity_get_index{ };
 		const char* global_entity_set_counter{ };
 
-		// the offset in vstdlib's CCvar of the head of its list of every registered command and variable,
-		// linked through ConCommandBase::m_pNext (docs/re/console.md). 0: not known on this OS, and the
-		// client's console completes nothing.
-		std::ptrdiff_t cvar_command_list{ };
-
-		// -- modpacks (docs/re/modpacks.md) --
-
-		// the engine command whose callback reloads every loaded studio model from the file system, called
-		// directly (r_flushlod, "Models"). null: not known on this OS, and a changed model shows when the game
-		// loads it again.
-		const char* model_reload_command{ };
-
-		// -- the engine's sounds (docs/re/modpacks.md "Sounds") --
-
-		// S_StopAllSounds, whose operands name the mixer's globals: its CThreadMutex, the count (int) and list (int16
-		// indices) of the active channels, and the array of all sound_max_channels channels.
-		const char*    sound_stop_all{ };
-		std::ptrdiff_t xref_sound_stop_all_mutex{ };
-		std::ptrdiff_t xref_sound_stop_all_active_count{ };
-		std::ptrdiff_t xref_sound_stop_all_active_list{ };
-		std::ptrdiff_t xref_sound_stop_all_channels{ };
-		std::size_t    sound_max_channels{ };
-
-		// CResourcePreloadSound's purge at a map load, done to one sound so that its changed file is read again. the
-		// operand is the table of every sound: a CUtlMap by file name handle, with CSfxTable* values. null for it or
-		// one of the next three: not known on this OS, and a loaded sound keeps its old data until a restart.
-		const char*    sound_purge{ };
-		std::ptrdiff_t xref_sound_purge_sfx_table{ };
-
-		// where the engine starts audiosourcecache. the operand is the pointer to it.
-		const char*    sound_cache_init{ };
-		std::ptrdiff_t xref_sound_cache_init_cache{ };
-
-		// where audiosourcecache picks the map's or the master header cache (GetInfo). the byte at the xref is the
-		// master one's offset in it.
-		const char*    sound_header_cache{ };
-		std::ptrdiff_t xref_sound_header_cache_master{ };
-
-		// the purge's last step, after the sources are gone: the async wave data cache's flush of every unlocked entry.
-		// the operand is the pointer to the cache.
-		const char*    sound_wave_cache_flush{ };
-		std::ptrdiff_t xref_sound_wave_cache_flush_cache{ };
-
-		// the module that exports the mutex's lock and unlock: tier0's CThreadMutex::Lock and Unlock on Windows. on
-		// Linux the engine itself locks the pthread_mutex_t at the mutex's start, so they are libc's.
-		const char* sound_mutex_module{ };
-		const char* thread_mutex_lock_export{ };
-		const char* thread_mutex_unlock_export{ };
-
-		// a CAudioSource's CacheUnload and its deleting destructor.
-		std::size_t audio_source_cache_unload_slot{ };
-		std::size_t audio_source_delete_slot{ };
-
-		// IEngineSound's EmitAmbientSound, for the menus' sounds while the game is paused (docs/re/menu_sounds.md
-		// "Playing while paused"). the direct call at the xref finds or precaches a sound by name and returns its
-		// CSfxTable. null: not known on this OS, and such a sound plays when the game resumes.
-		const char*    emit_ambient_sound{ };
-		std::ptrdiff_t xref_emit_ambient_sound_find{ };
-
-		// while paused the mixer holds every channel but a UI sound's: one whose CSfxTable has sfx_ui_sound set in its
-		// byte at sfx_flags, as the engine's VGUI sound path sets it.
-		std::ptrdiff_t sfx_flags{ };
-		std::uint8_t   sfx_ui_sound{ };
-
-		// -- dialogue_mute (docs/re/dialogue_mute.md); null: not known on this OS, and the row stays off --
-
-		// the mixer's paint of one channel list (cdecl: the list, the end time as two halves, the list's kind, the
-		// sample rate and its divisor). detoured, to mix the muted groups' channels at no volume. the callers of this
-		// and of the next one hold the mixer's mutex.
-		const char* sound_mix_channels{ };
-		std::size_t sound_mix_channels_prologue{ };
-
-		// the mix groups' duck and layer trigger update (cdecl, no arguments). detoured, so those channels trigger
-		// nothing.
-		const char* sound_duck_update{ };
-		std::size_t sound_duck_update_prologue{ };
-
-		// S_GetMixGroupIndex. its direct call at the xref looks up a mix group's id by name without the warning; -1
-		// when there is none.
-		const char*    sound_mixgroup_index{ };
-		std::ptrdiff_t xref_sound_mixgroup_index_find{ };
-
-		// in a channel: its volumes as floats (the targets, then the current ones), its mix groups' ids as ints (-1:
-		// none), and the volume the duck update sums.
-		std::ptrdiff_t channel_volumes{ };
-		std::size_t    channel_volume_count{ };
-		std::ptrdiff_t channel_mixgroups{ };
-		std::size_t    channel_mixgroup_count{ };
-		std::ptrdiff_t channel_duck_volume{ };
-
-		// CViewRender::RenderView's direct call of DrawViewModels (client), right after the world and its
-		// entities are drawn, so the world overlay can be drawn against the scene's depth
-		// (docs/re/world_overlay.md). null: the overlay is drawn whole over the picture.
-		const char*    view_models_call{ };
-		std::ptrdiff_t xref_view_models_call{ };
-
 		// -- instant savestates (docs/re/savestates.md) --
-
-		// the game's modules, with a space around each name: a savestate copies their writable sections, and their
-		// calls are the game's. null: not known on this OS, and savestates use the game's own save.
-		const char* game_modules{ };
-
-		// Windows: tier0's allocator, CStdMemAlloc by its RTTI name, and the slots of IMemAlloc the arena takes
-		// over. before a slot is patched, it is checked by the bytes of stack arguments its function pops.
-		const char* mem_alloc_type{ };
-		std::size_t mem_alloc_alloc_debug_slot{ };
-		std::size_t mem_alloc_alloc_slot{ };
-		std::size_t mem_alloc_realloc_debug_slot{ };
-		std::size_t mem_alloc_realloc_slot{ };
-		std::size_t mem_alloc_free_debug_slot{ };
-		std::size_t mem_alloc_free_slot{ };
-		std::size_t mem_alloc_expand_debug_slot{ };
-		std::size_t mem_alloc_expand_slot{ };
-		std::size_t mem_alloc_get_size_slot{ };
-		std::size_t mem_alloc_region_alloc_debug_slot{ };
-		std::size_t mem_alloc_region_alloc_slot{ };
-
-		// vstdlib's KeyValues pool, through its KeyValuesSystem( ) export.
-		const char* key_values_system_export{ };
-		std::size_t key_values_alloc_slot{ };
-		std::size_t key_values_free_slot{ };
-
-		// what a savestate stops before it copies: vstdlib's job pool (g_pThreadPool).
-		const char* thread_pool_export{ };
-
-		// the pool the client draws paint blobs with: where the first blob renderer makes it, and in that code the
-		// operands with the pool's address and that of the count of renderers using it.
-		const char*    paint_pool_made{ };
-		std::ptrdiff_t xref_paint_pool{ };
-		std::ptrdiff_t xref_paint_pool_users{ };
-
-		// IEngineSound::StopAllSounds( bool ), called before a restore.
-		std::size_t engine_sound_stop_all_slot{ };
-
-		// CEngine's frame clock, which keeps its value across a restore.
-		const char*    engine_type{ };
-		std::ptrdiff_t engine_frame_timing{ };
-		std::size_t    engine_frame_timing_size{ };
 
 		// the player's held input, which a load leaves as it is ("Held keys"): code that reads CInputSystem's
 		// input_state_count states, input_state_stride apart, each starting with input_state_button_bytes of button
@@ -424,17 +175,6 @@ namespace p2sr::game {
 
 		// the client's kbutton_t, one per split-screen player.
 		std::size_t kbutton_size{ };
-
-		// the MP3 decoders (vaudio_miles' CVAudio) and Bink videos a savestate keeps alive. popped bytes of -1:
-		// the decoder functions pop nothing to check.
-		const char* audio_module{ };
-		const char* audio_type{ };
-		std::size_t audio_create_decoder_slot{ };
-		std::size_t audio_destroy_decoder_slot{ };
-		int         audio_decoder_popped_bytes{ -1 };
-		const char* bink_module{ };
-		const char* bink_open_export{ };
-		const char* bink_close_export{ };
 	};
 
 	// Portal 2's values for the running OS.

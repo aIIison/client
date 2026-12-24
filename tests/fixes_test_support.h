@@ -1,6 +1,7 @@
 #pragma once
 
 #include "address.h"
+#include "display_hooks.h"
 #include "feature_table.h"
 #include "json.h"
 #include "pattern.h"

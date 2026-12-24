@@ -144,6 +144,13 @@ namespace p2sr::rtti {
 		return msvc ? find_msvc_vtable( module, type_name ) : find_gcc_vtable( module, type_name );
 	}
 
+	// whether an object's class is the module's, by the type data in front of its method table. a copy of the table
+	// that another plugin gave the object has that too.
+	inline bool made_by( const Module& module, const void* object ) noexcept {
+		const void* const* const methods = object ? *static_cast< const void* const* const* >( object ) : nullptr;
+		return methods && module.contains( Address{ methods[ -1 ] } );
+	}
+
 	// the first object in the image's writable sections whose vtable pointer is vtable: a global instance of the
 	// class. null when there is none.
 	inline void* find_global_object( const Module& module, void** vtable ) noexcept {

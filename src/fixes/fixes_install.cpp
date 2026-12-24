@@ -5,7 +5,6 @@
 #include "client/view_model.h"
 #include "dialogue_mute.h"
 #include "engine/steam3.h"
-#include "engine_signatures.h"
 #include "game_profile.h"
 #include "server/network_property.h"
 
@@ -220,11 +219,10 @@ namespace p2sr {
 		if( mute )
 			mute->set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
 
-		require( mute && mute->installed( ),
-		         why( game::portal2_engine_signatures( ).sound_mix_channels,
-		              "dialogue_mute: the mixer's channel paint, its duck update or its mix group lookup wasn't found "
-		              "on this build; voice lines play as the game has them",
-		              "dialogue_mute: not ported to this OS yet; voice lines play as the game has them" ) );
+		require(
+		    mute && mute->installed( ),
+		    "dialogue_mute: the mixer's channel paint, its duck update or its mix group lookup wasn't found on this "
+		    "build; voice lines play as the game has them" );
 
 		// the shortest frame time, which counts above 1000 fps.
 		require( m_frametime_uncap.install( ),

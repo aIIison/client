@@ -1,47 +1,21 @@
 #include "aliases.h"
 
-#include "engine_signatures.h"
 #include "text.h"
 
 #include <cstring>
 
 namespace p2sr {
 
-	static_assert( sizeof( void* ) != 4 || offsetof( cmdalias_t, value ) == 0x24,
-	               "cmdalias_t's value follows its 32-byte name (docs/re/console.md)" );
-
-	bool Aliases::install( const portal2_modules_t& modules, const game::engine_signatures_t& signatures,
-	                       const char*& problem ) noexcept {
-		problem = nullptr;
-		m_head  = nullptr;
-
-		// is the list known on this OS?
-		if( !signatures.alias_command || !signatures.xref_alias_list ) {
-			problem = "aliases: the game's alias list isn't known on this OS; a key bound to an alias records no "
-			          "Action commands in a run's demo";
-
-			return false;
-		}
-
-		// `mov esi, [imm32]`: the operand is the address of the list's head.
-		const Address command = modules.m_engine.find( signatures.alias_command );
-		const Address head    = command ? command.operand( signatures.xref_alias_list ) : Address{ };
-		if( !head || !modules.m_engine.contains( head, sizeof( void* ) ) ) {
-			problem = "aliases: the game's alias list wasn't found; a key bound to an alias records no Action commands "
-			          "in a run's demo";
-
-			return false;
-		}
-
-		m_head = head.as< cmdalias_t* const* >( );
-		return true;
+	bool Aliases::install( ) {
+		m_head = &sdk::cmd_alias;
+		return m_head != nullptr;
 	}
 
 	const char* Aliases::value( std::string_view name ) const noexcept {
-		if( !m_head || name.empty( ) || name.size( ) >= sizeof( cmdalias_t::name ) )
+		if( !m_head || name.empty( ) || name.size( ) >= sizeof( sdk::cmdalias_t::name ) )
 			return nullptr;
 
-		for( const cmdalias_t* alias = *m_head; alias; alias = alias->next ) {
+		for( const sdk::cmdalias_t* alias = *m_head; alias; alias = alias->next ) {
 			const bool same_length = std::strlen( alias->name ) == name.size( );
 			if( same_length && starts_without_case( alias->name, name.data( ), name.size( ) ) )
 				return alias->value;

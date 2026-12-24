@@ -334,7 +334,7 @@ callback runs (`0x100ef1e0`, which calls it after `UpdateStudioRenderConfig` whe
 changed). There is no reload of one model: the engine flushes them all and reads every loaded one
 again, so the client runs it once per change that touched a model's file, and only then.
 
-### `model_reload_command`
+### `r_flushlod`
 
 - **Module:** `engine.dll` (Windows), `engine.so` (Linux).
 - **Function:** the callback of the console command `r_flushlod`, `0x100ef240` (RVA `0xef240`):
@@ -365,14 +365,13 @@ again, so the client runs it once per change that touched a model's file, and on
 - **Used by:** `src/engine/assets/model_reload.cpp` (`ModelReload`, owned by `AssetMounts`):
   `AssetMounts::reload_models` after `settle( )` and the mount change, in the same frame
   (`Modpacks::apply`).
-- **Signature (Windows):** n/a, a console command by name: `model_reload_command =
-  "r_flushlod"` (`src/engine/signatures_windows.cpp`). `ModelReload::install` finds it with
+- **Signature (Windows):** n/a, a console command by name. `ModelReload::install` finds it with
   `ICvar::FindCommandBase` and takes its callback only when the command's callback flags have neither
   the `CCommand` bit (`0x02`) nor the callback interface bit (`0x04`), as the argument-less
   constructor `0x102781a0` leaves them (`and byte [esi+0x20], 0xf9`), and the callback is in
   executable memory. It calls it directly, so the reload runs in the frame the mounts changed,
   not at the next command buffer run.
-- **Signature (Linux):** the same, `model_reload_command = "r_flushlod"` (#414). `engine.so`
+- **Signature (Linux):** the same (#414). `engine.so`
   registers it at `0x260178` with the callback `0x4a7130`, flags 0 and no completion, through
   the constructor `0x5b54a0`. That constructor stores the callback at `+0x18` and clears bits
   `0x02` and `0x04` of the flag byte at `+0x20`, the argument-less form `ModelReload::install`
@@ -514,7 +513,8 @@ The client does what the purge does, per changed sound (`src/engine/assets/sound
    for `.wav`, 2 for `.mp3`), so the header is read again from the file the file system finds
    now.
 
-Everything is unique in `engine.dll`:
+The functions and the globals they name are declared in `src/source_sdk/engine/sound.h`. Everything is
+unique in `engine.dll`:
 
 - `S_StopAllSounds`: `55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B 0D ? ? ? ? 85 C9
   0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 68 ? ? ? ? 6A 01 C7 05 ? ? ? ? 40 00 00
@@ -524,7 +524,7 @@ Everything is unique in `engine.dll`:
   count at `+0x49`, the active list at `+0x64`, the channel array at `+0x92`.
 - The purge (`0x10017c40`): `55 8B EC 81 EC 08 01 00 00 8B 0D ? ? ? ? 8B 01 8B 50 50 57 FF D2
   C1 E8 03 24 01 B9 ? ? ? ? 88 45 FF E8`: the sound table at `+0x1d`.
-- The purge's tail (`sound_wave_cache_flush`, at `0x10017d6a`, one match):
+- The purge's tail (at `0x10017d6a`, one match):
   `5E 8B 0D ? ? ? ? 8B 01 8B 50 48 6A 01 FF D2 5F 8B E5 5D C3`. It is `mov ecx, [0x1043185c]`,
   the pointer to the `CAsyncWavDataCache` (object `0x104e0198`, constructor `0x1003beb0`), then
   its slot 18 with 1. The pointer's address is at `+0x03`. Slot 18 (`0x1003ca20`) runs, once the
@@ -551,8 +551,9 @@ these functions, so each one was found by the same strings as on Windows, with I
   bytes (`83` dwords), 128 of them, its `CSfxTable*` at `+8`, as on Windows.
 - **The mutex.** `libtier0.so` (`071273d8…`) exports no `CThreadMutex::Lock` or `Unlock`. The
   engine locks the mixer's `CThreadMutex` inline, `pthread_mutex_lock( &mutex )` on the
-  `pthread_mutex_t` at its start. So on Linux `sound_mutex_module` is `libc.so.6` with
-  `pthread_mutex_lock` and `pthread_mutex_unlock`, which take that same pointer.
+  `pthread_mutex_t` at its start. So on Linux the client calls `libc.so.6`'s
+  `pthread_mutex_lock` and `pthread_mutex_unlock` (`CThreadMutex` in
+  `src/source_sdk/tier0/threads.h`), which take that same pointer.
 - The purge (`0x2de790`, the user of `"CResourcePreloadSound: Purging: %s\n"`):
   `55 57 56 53 81 EC 28 01 00 00 A1 ? ? ? ? 8B 10 50 FF 52 50 C7 04 24 ? ? ? ? 83 E0 08 89 C7 E8`
   (one match): the sound table at `+0x18` (`0x9fbde0`; its nodes pointer `0x9fbde4`, the same

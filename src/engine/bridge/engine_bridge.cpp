@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "engine_signatures.h"
+#include "game_modules.h"
 #include "game_profile.h"
 #include "interface_factory.h"
 #include "os.h"
@@ -20,9 +21,6 @@ namespace p2sr {
 	std::atomic< client_void_fn_t >           EngineBridge::m_original_level_shutdown{ };
 	std::atomic< game_frame_fn_t >            EngineBridge::m_original_game_frame{ };
 	std::atomic< level_init_fn_t >            EngineBridge::m_original_level_init{ };
-	std::atomic< start_recording_fn_t >       EngineBridge::m_original_start_recording{ };
-	std::atomic< stop_recording_fn_t >        EngineBridge::m_original_stop_recording{ };
-	std::atomic< set_signon_state_fn_t >      EngineBridge::m_original_set_signon_state{ };
 	std::atomic< accept_input_fn_t >          EngineBridge::m_original_accept_input{ };
 	std::atomic< accept_input_pointer_fn_t >  EngineBridge::m_original_accept_input_pointer{ };
 	std::atomic< coop_start_fn_t >            EngineBridge::m_original_coop_start{ };
@@ -52,8 +50,6 @@ namespace p2sr {
 			return "waiting for the first frame";
 		case bridge_state_t::running:
 			return "running";
-		case bridge_state_t::unsupported:
-			return "off: not available on this OS yet";
 		case bridge_state_t::failed:
 			return "off: the client module couldn't be hooked";
 		default:
@@ -119,8 +115,7 @@ namespace p2sr {
 
 		// after the game's shutdown the hooks are already out; never touch a
 		// module that may be unloaded by now.
-		const bool client_loaded = m_signatures && m_signatures->client_module &&
-		                           os::find_module( m_signatures->client_module ) != 0;
+		const bool client_loaded = os::find_module( sdk::module_files::client ) != 0;
 		if( !m_hooks_removed && client_loaded ) {
 			// the client unloads while the game runs on: a recording ends
 			// here, so the demo stamps sign it before the hooks come out.
@@ -205,13 +200,6 @@ namespace p2sr {
 	// client module and hook its frame entry point; that hook does the rest
 	// on the game thread.
 	void EngineBridge::watch( ) {
-		if( !m_signatures->client_module || !m_signatures->engine_module ) {
-			add_problem( "engine bridge: no module names for this OS; every game event is off" );
-			set_state( bridge_state_t::unsupported );
-
-			return;
-		}
-
 		const auto start = std::chrono::steady_clock::now( );
 		while( !m_stop.load( std::memory_order_relaxed ) ) {
 			if( std::chrono::steady_clock::now( ) - start > std::chrono::milliseconds{ give_up_after_ms } ) {
@@ -222,7 +210,7 @@ namespace p2sr {
 			}
 
 			// a module that is still initialising has no interfaces yet.
-			const Module client{ m_signatures->client_module };
+			const Module client{ sdk::module_files::client };
 			auto*        base_client = client ? sdk::InterfaceFactory{ client }.get< sdk::IBaseClientDLL >( ) : nullptr;
 			if( !base_client ) {
 				std::this_thread::sleep_for( std::chrono::milliseconds{ poll_interval_ms } );
@@ -321,12 +309,10 @@ namespace p2sr {
 		// marked a UI sound, as the stock menus' sounds are, so the mixer plays it
 		// while the game is paused instead of holding it until the game resumes. the
 		// mark stays on the engine's entry for the file.
-		if( m_find_sound ) {
-			if( auto* sfx = static_cast< std::uint8_t* >( m_find_sound( file ) ) )
-				sfx[ m_signatures->sfx_flags ] |= m_signatures->sfx_ui_sound;
-		}
+		if( sdk::CSfxTable* const entry = sdk::FindOrPrecacheSound( file ) )
+			entry->mark_ui_sound( );
 
-		sound->EmitAmbientSound( file, volume );
+		sound->EmitAmbientSound( file, volume, sdk::IEngineSound::pitch_normal, 0, 0.0f );
 		return true;
 	}
 

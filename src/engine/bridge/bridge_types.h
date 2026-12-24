@@ -19,12 +19,11 @@ namespace p2sr {
 
 	// where the engine bridge is; p2sr_status prints it.
 	enum class bridge_state_t : std::uint8_t {
-		off,          // not installed
-		waiting,      // the core loaded first; waiting for the client module
-		hooked,       // the frame hook is in; the rest installs on the game thread
-		running,      // installed; the parts that failed are listed
-		unsupported,  // no module names for this OS
-		failed,       // the client module never came, or its frame hook failed
+		off,      // not installed
+		waiting,  // the core loaded first; waiting for the client module
+		hooked,   // the frame hook is in; the rest installs on the game thread
+		running,  // installed; the parts that failed are listed
+		failed,   // the client module never came, or its frame hook failed
 	};
 
 	const char* bridge_state_text( bridge_state_t state ) noexcept;
@@ -36,9 +35,6 @@ namespace p2sr {
 	using level_init_fn_t         = bool( P2SR_THISCALL* )( void* self, const char* map, const char* entities,
                                                     const char* old_level, const char* landmark, bool load_game,
                                                     bool background );
-	using start_recording_fn_t    = int( P2SR_THISCALL* )( void* self, const char* name, bool continuously );
-	using stop_recording_fn_t     = void( P2SR_THISCALL* )( void* self );
-	using set_signon_state_fn_t   = void( P2SR_THISCALL* )( void* self, int state );
 	using accept_input_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator, void* caller,
 	                                                  sdk::variant_t value, int output );
 	using accept_input_pointer_fn_t = bool( P2SR_THISCALL* )( void* self, const char* input, void* activator,
@@ -53,7 +49,6 @@ namespace p2sr {
 
 	// and the ones it calls.
 	using ui_game_data_fn_t        = void*(P2SR_CDECL*)( );
-	using find_sound_fn_t          = void*(P2SR_CDECL*)( const char* sample );
 	using start_single_player_fn_t = void( P2SR_THISCALL* )( void* self, const char* map, const char* save,
 	                                                         const char* play );
 	using set_vector_fn_t          = void( P2SR_THISCALL* )( void* self, const vector_t& value );

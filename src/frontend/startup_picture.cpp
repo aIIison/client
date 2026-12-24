@@ -1,6 +1,6 @@
 #include "startup_picture.h"
 
-#include "engine_signatures.h"
+#include "game_modules.h"
 #include "interface_factory.h"
 #include "module.h"
 #include "text.h"
@@ -94,7 +94,7 @@ namespace p2sr {
 	// with another tool's hook on the open already, the game's picture shows.
 	void StartupPicture::hook( ) {
 		// the game isn't known yet, so this asks for the module by its name.
-		const Module            module{ game::portal2_engine_signatures( ).file_system_module };
+		const Module            module{ sdk::module_files::file_system };
 		sdk::IFileSystem* const files = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( ) : nullptr;
 		if( !files ) {
 			m_problem = "the file system wasn't found";

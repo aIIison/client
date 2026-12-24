@@ -4,7 +4,6 @@
 
 #include "abi.h"
 #include "assets/asset_mounts.h"
-#include "engine_signatures.h"
 #include "files.h"
 #include "filesystem/file_system.h"
 #include "materialsystem/material_system.h"
@@ -721,12 +720,10 @@ namespace p2sr::tests {
 		// material's own file marks nothing.
 		bool test_texture_reload_rule( ) {
 			// without what the sound and model reloads need, which are optional.
-			const game::engine_signatures_t signatures{ };
-
 			fake_engine_t engine;
 			AssetMounts   mounts;
 			fake_materials_t::reset( );
-			if( !mounts.install( engine.m_file_system, engine.m_materials, nullptr, Module{ }, signatures ) )
+			if( !mounts.install( engine.m_file_system, engine.m_materials, nullptr ) )
 				return false;
 
 			// the wall's material and the solid texture changed; "other" didn't. both reload, then every material is

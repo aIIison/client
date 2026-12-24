@@ -77,6 +77,17 @@ namespace p2sr::sdk {
 
 		CViewSetup m_UserView[ 2 ];
 
+		// RenderView's call of DrawViewModels( view, draw ), right after the world and its entities and before the
+		// post-processing (docs/re/world_overlay.md).
+		static constexpr Signature draw_view_models_call{
+		    client,
+		    "8B 82 90 00 00 00 8B CE FF D0 53 8B CE E8 ? ? ? ? 8A 4D 14 80 E1 01 0F B6 D1 52 53 8B CE [1: E8 ? ? ? ?] "
+		    "8B CE E8 ? ? ? ? E8",
+		    on_linux(
+		        "8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? "
+		        "? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 18 83 C4 0C 83 E0 01 50 53 FF 75 08 [1: E8 ? "
+		        "? ? ?] 59 FF 75 08 E8" ) };
+
 		// its table, by its Render, which is in slot 5 (docs/re/fixes.md).
 		static inline MethodTable< CViewRender > table{
 		    client,
