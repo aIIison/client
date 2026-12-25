@@ -228,6 +228,10 @@ events that belong to an exact tick.
 A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`, and its categories are in
 `fullgame_categories.h` there. It goes on across maps and
 splits when the map changes, and sends the same `timer_*` events with `timer_kind_t::fullgame`.
+Only the run's own maps count: `run_map` says which those are (the official maps of the category's game mode), and a map
+in challenge mode or in a demo never is one. On any other map a run that is open waits (`Timer::waiting`): no rule
+fires, no time counts and nothing splits, until one of its own maps loads. A run that ends with a map ends when the map
+that map leads to (`leads_to`) loads right after it. Leaving to the menu, or loading any other map, doesn't end it.
 
 ## Adding something
 

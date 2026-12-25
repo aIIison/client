@@ -107,6 +107,7 @@ namespace p2sr::tests {
 	test_table_t run_rules_tests( ) noexcept;
 	test_table_t fullgame_tests( ) noexcept;
 	test_table_t fullgame_categories_tests( ) noexcept;
+	test_table_t fullgame_maps_tests( ) noexcept;
 	test_table_t cm_tests( ) noexcept;
 	test_table_t cm_finish_tests( ) noexcept;
 	test_table_t cm_finish_board_tests( ) noexcept;

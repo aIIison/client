@@ -155,6 +155,10 @@ namespace p2sr::fullgame {
 			end( attempt_result_t::reset, m_ticks );
 
 		m_category = category;
+
+		if( changed )
+			judge_map( );
+
 		apply_rules( );
 
 		// the PB, its splits and the golds are the new category's from now on.

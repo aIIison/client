@@ -77,7 +77,7 @@ namespace p2sr::fullgame {
 		// wall clock for the attempt's start timestamp only, never for times; null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
 
-		// the game as a map loads. null: every map is played as a part of a run.
+		// the game as a map loads. null: no map is an attempt at a chamber or a demo.
 		const game_state_t* m_state{ };
 
 		// gives the local player the chapter's setups on the server; null gives nothing. false, with why,
@@ -166,6 +166,12 @@ namespace p2sr::fullgame {
 		// watched run's.
 		std::int32_t ticks( ) const noexcept {
 			return m_ticks;
+		}
+
+		// a run going stands still: the last map that loaded isn't one of its own (a chamber in challenge mode, a
+		// demo, a workshop map, the other game mode's). it goes on with the next one that is.
+		bool waiting( ) const noexcept {
+			return own_run( ) && !m_own_map;
 		}
 
 		float interval_per_tick( ) const noexcept {
@@ -328,12 +334,16 @@ namespace p2sr::fullgame {
 		void on_setting( setting_id_t setting );
 		void read_settings( );
 
-		// gives the matchers the category's rules for the map that is loaded.
+		// is the map one of the run's (m_own_map)? asked as it loads and when the category changes, as the menu after a
+		// chamber no longer knows how it was played.
+		void judge_map( );
+
+		// gives the matchers the category's rules for the map that is loaded; none when it isn't the run's.
 		void apply_rules( );
 
 		// -- the run --
 
-		// is the map that loads played as a part of a run, not as an attempt at a chamber or in a demo?
+		// is the map that is loaded played as a part of a run, not as an attempt at a chamber or in a demo?
 		bool plays_run( ) const noexcept;
 
 		bool running( ) const noexcept {
@@ -344,6 +354,9 @@ namespace p2sr::fullgame {
 		bool own_run( ) const noexcept {
 			return running( ) && !m_following;
 		}
+
+		// challenge mode came on at tick in a level that began without it: from there the map isn't the run's.
+		void leave_to_chamber( std::int32_t tick );
 
 		// end rule index fired with the run at ticks.
 		void end_fired( std::size_t index, std::int32_t ticks );
@@ -396,6 +409,9 @@ namespace p2sr::fullgame {
 		// a followed coop level counts from its resume, as the host's does by the rules.
 		bool follow_holds( ) const noexcept;
 
+		// the host's latest count is for the level the guest is in.
+		bool host_counted( ) const noexcept;
+
 		// counts a followed level from ticks at tick, or holds it at ticks until its resume.
 		void follow_count( std::int32_t ticks, std::int32_t tick );
 
@@ -440,8 +456,11 @@ namespace p2sr::fullgame {
 		bool  m_guest{ };  // a coop guest: its own rules don't run (the host's run comes over the coop link)
 		bool  m_practice_mode{ };
 
-		// the level: whether it counts now, and the tick its counting starts from (its start, the start
-		// rule's, its resume or its demo's first).
+		// the last map that loaded is one of the run's; only there do rules fire, time count and splits come.
+		bool m_own_map{ };
+
+		// the level, the run's or not: whether it counts now, and the tick its counting starts from (its start, the
+		// start rule's, its resume or its demo's first).
 		bool         m_in_level{ };
 		std::int32_t m_level_base{ };
 		bool         m_load_tail{ };  // the frame after a level start still spans the load
@@ -472,12 +491,15 @@ namespace p2sr::fullgame {
 		chapter_setup_t m_run_setup{ };
 		bool            m_setup_pending{ };
 
+		// the last of its own maps it was on: another one after it ends the split.
+		char m_run_map[ max_store_map ]{ };
+
 		// where the current split began.
 		char         m_segment_map[ max_store_map ]{ };
 		std::uint8_t m_segment_chapter{ };
 
-		// a map end rule's map ended: the run ends there if the next map is another one. the rule's index and
-		// the run's time at the end.
+		// a map end rule's map ended: the run ends there if the next map is the one it leads to, without the menu in
+		// between. the rule's index and the run's time at the end.
 		bool         m_end_pending{ };
 		std::size_t  m_end_pending_index{ };
 		std::int32_t m_end_pending_ticks{ };

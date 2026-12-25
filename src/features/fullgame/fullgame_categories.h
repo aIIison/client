@@ -15,7 +15,7 @@ namespace p2sr::fullgame {
 	enum class rule_kind_t : std::uint8_t {
 		entity,  // an entity receives an input on the map
 		load,    // the map's level starts
-		end,     // the map's level ends with a change to another map; a death or a reload of the same map isn't one
+		end,     // the map's level leads on to the next one (leads_to); a death or leaving it otherwise isn't one
 	};
 
 	// a start or end rule on one map. a start rule only starts a run that isn't going (SAR's START):
@@ -326,6 +326,16 @@ namespace p2sr::fullgame {
 	// variable keeps its own PBs.
 	void store_category( const category_t& category, char* out, std::size_t size,
 	                     const chapter_setup_t& setup = { } ) noexcept;
+
+	// -- a run's maps --
+
+	// is the map one of a run's: an official one of the category's game mode? how it is played, as a chamber or in
+	// a demo, is not asked here.
+	bool run_map( const category_t& category, const char* map ) noexcept;
+
+	// does the game lead on from map to next once map is done? single player goes on in play order, and a coop
+	// course's last map leads back to the hub.
+	bool leads_to( const category_t& category, const char* map, const char* next ) noexcept;
 
 	// -- a run's splits and rules --
 

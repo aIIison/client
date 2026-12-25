@@ -302,6 +302,7 @@ add_executable(p2sr_tests
   tests/test_run_rules.cpp
   tests/test_fullgame.cpp
   tests/test_fullgame_categories.cpp
+  tests/test_fullgame_maps.cpp
   tests/test_cm.cpp
   tests/test_cm_finish.cpp
   tests/test_cm_finish_board.cpp

@@ -69,6 +69,10 @@ namespace p2sr::coop {
 		if( !timer || timer->state( ) != timer::timer_state_t::running )
 			return;
 
+		// a map that isn't the run's is none of the guest's business: its time stands still meanwhile.
+		if( timer->waiting( ) )
+			return;
+
 		// where the run stands on this map.
 		level.m_set    = true;
 		level.m_sent   = false;
