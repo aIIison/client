@@ -668,6 +668,65 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the pause menu's Swap host of a client that can't swap: there is no entry in single player, and in online coop a
+		// greyed one that says what it needs.
+		bool swap_entry_needs_lobby( Client& client ) {
+			const coop::HostSwap& swap = client.coop( ).m_host_swap;
+			game_state_t          state{ };
+
+			coop::swap_view_t alone{ };
+			coop_frame( client, state, coop_role_t::none );
+			swap.view( alone );
+
+			coop::swap_view_t online{ };
+			coop_frame( client, state, coop_role_t::guest );
+			swap.view( online );
+
+			// back in single player.
+			coop::swap_view_t back{ };
+			coop_frame( client, state, coop_role_t::none );
+			swap.view( back );
+
+			const bool greyed = online.m_shown && !online.m_can_act && std::strstr( online.m_note, "coop lobby" );
+
+			if( alone.m_shown || !greyed || back.m_shown )
+				std::printf( "  alone=%d online=%d can_act=%d note=%s back=%d\n", alone.m_shown, online.m_shown,
+				             online.m_can_act, online.m_note, back.m_shown );
+
+			return !alone.m_shown && greyed && !back.m_shown;
+		}
+
+		bool test_client_swap_host_entry( ) {
+			const TempFolder temp{ "client_swap_host" };
+			const TempFolder temp_without{ "client_swap_host_without" };
+			skip_trigger_update( temp.path( ) );
+			skip_trigger_update( temp_without.path( ) );
+
+			// the lobby switched off.
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) || !client.set_feature( feature_t::coop_lobby, 0 ) )
+				return false;
+
+			const bool switched_off = swap_entry_needs_lobby( client );
+
+			// a lobby that couldn't start: the first client draws, so this one can't.
+			Client without;
+
+			if( !without.startup( { temp_without.path( ), false, false } ) ||
+			    without.feature_available( feature_t::coop_lobby ) )
+				return false;
+
+			const bool not_started = swap_entry_needs_lobby( without );
+			without.shutdown( );
+			client.shutdown( );
+
+			if( !( switched_off && not_started ) )
+				std::printf( "  switched_off=%d not_started=%d\n", switched_off, not_started );
+
+			return switched_off && not_started;
+		}
+
 		// one frame at this tick.
 		void frame_at( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
 			state.m_tick = tick;
@@ -1209,6 +1268,7 @@ namespace p2sr::tests {
 		    { "client_lobby_begins_run", test_client_lobby_begins_run },
 		    { "client_reload_level", test_client_reload_level },
 		    { "client_load_delay_session", test_client_load_delay_session },
+		    { "client_swap_host_entry", test_client_swap_host_entry },
 		    { "client_practice_from_browser", test_client_practice_from_browser },
 		};
 	}

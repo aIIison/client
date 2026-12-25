@@ -349,10 +349,6 @@ namespace p2sr::sandbox {
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ),
 			                 static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
 
-		// the panel's frame listener in the client.
-		if( m_options.m_session )
-			m_session.settle( );
-
 		if( m_options.m_pause )
 			m_pause.frame( );
 

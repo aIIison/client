@@ -889,16 +889,52 @@ namespace p2sr::tests {
 			coop::swap_view_t off_view{ };
 			off.m_guest.m_swap.view( off_view );
 			const bool off_ok = swap_refused( off, true ) &&
-			                    text_is( off_view.m_note, "Needs Share timer and splits (Settings, Coop)" );
+			                    text_is( off_view.m_note, "Needs Share timer and splits (Settings > Coop)" );
 
-			// nor with the swap switched off.
-			swap_world_t disabled;
-			disabled.m_host.m_swap.set_enabled( false );
-			disabled.m_guest.m_swap.set_enabled( false );
-			disabled.run( 0.2f );
-			const bool disabled_ok = swap_refused( disabled, true );
+			return stock_ok && splitscreen_ok && older_ok && off_ok;
+		}
 
-			return stock_ok && splitscreen_ok && older_ok && off_ok && disabled_ok;
+		// a client that can't swap itself, because its rows are off or because its lobby or link couldn't start, which
+		// leaves the swap without actions: greyed with what it needs in online coop, no entry where a swap never can be.
+		bool swap_refused_by_client( bool rows_on ) {
+			const auto why = rows_on ? coop::swap_blocker_t::incomplete : coop::swap_blocker_t::off;
+			checks_t   all;
+
+			const struct {
+				coop_role_t    m_role;
+				coop_partner_t m_partner;
+				bool           m_shown;
+			} places[]{
+			    { coop_role_t::none, coop_partner_t::none, false },
+			    { coop_role_t::host, coop_partner_t::splitscreen, false },
+			    { coop_role_t::host, coop_partner_t::stock, false },
+			    { coop_role_t::guest, coop_partner_t::stock, false },
+			    { coop_role_t::host, coop_partner_t::unknown, true },
+			    { coop_role_t::host, coop_partner_t::p2sr, true },
+			    { coop_role_t::guest, coop_partner_t::p2sr, true },
+			};
+
+			for( const auto& place : places ) {
+				coop::HostSwap swap;
+				swap.set_enabled( rows_on );
+
+				coop::swap_frame_t frame{ };
+				frame.m_role    = place.m_role;
+				frame.m_partner = place.m_partner;
+				frame.m_map     = coop_map;
+				swap.frame( frame );
+
+				coop::swap_view_t view{ };
+				swap.view( view );
+				all( entry_refused( view, place.m_shown ) && !swap.ask( ) );
+
+				if( place.m_shown )
+					all( swap.blocker( ) == why &&
+					     text_is( view.m_note,
+					              "Needs the client's coop lobby and Share timer and splits (Settings > Coop)" ) );
+			}
+
+			return all.m_passed;
 		}
 
 		// no session to swap through, or a partner not yet known.
@@ -931,6 +967,50 @@ namespace p2sr::tests {
 		// a stock partner or in splitscreen there is no entry; elsewhere in online coop it is greyed with why.
 		bool test_swap_stock_partner( ) {
 			return swap_refused_by_partner( ) && swap_refused_by_session( );
+		}
+
+		// the coop lobby or the link switched off, or unable to start.
+		bool test_swap_client_off( ) {
+			return swap_refused_by_client( false ) && swap_refused_by_client( true );
+		}
+
+		// a side's entry and what it says with it.
+		std::string entry_note( const swap_side_t& side ) {
+			coop::swap_view_t view{ };
+			side.m_swap.view( view );
+
+			return view.m_note;
+		}
+
+		// the partner's name isn't known: every message says "your partner", with a capital letter only where a sentence
+		// starts with it.
+		bool test_swap_nameless_partner( ) {
+			checks_t     all;
+			swap_world_t world;
+			world.m_host.m_lobby.m_partner_name[ 0 ] = world.m_guest.m_lobby.m_partner_name[ 0 ] = '\0';
+			world.run( 0.2f );
+			all( entry_note( world.m_host ) == "Your partner hosts instead once you both press it" );
+			all( entry_note( world.m_guest ) == "You host instead once you and your partner press it" );
+
+			// the host asks, and the guest agrees.
+			world.m_host.m_swap.act( );
+			world.run( 0.5f );
+			all( entry_note( world.m_host ) == "Waiting for your partner to press Swap host too" );
+			all( entry_note( world.m_guest ) == "Your partner pressed it: press it too and you host. The run ends" );
+
+			world.m_guest.m_swap.act( );
+			world.run( 5.0f );
+			all( world.hosted_by( world.m_guest ) );
+
+			// what both were told on the way.
+			for( const swap_side_t* side : { &world.m_host, &world.m_guest } ) {
+				all( !side->m_notices.empty( ) );
+
+				for( const std::string& notice : side->m_notices )
+					all( notice.find( "Your partner", 1 ) == std::string::npos && notice.rfind( "your partner", 0 ) != 0 );
+			}
+
+			return all.m_passed;
 		}
 
 		// the partner never presses Swap host: the press lapses, the asker gives up a little later and nobody
@@ -1039,6 +1119,8 @@ namespace p2sr::tests {
 		    { "coop swap withdrawn", test_swap_withdrawn },
 		    { "coop swap after savestate", test_swap_after_savestate },
 		    { "coop swap stock partner", test_swap_stock_partner },
+		    { "coop swap client off", test_swap_client_off },
+		    { "coop swap nameless partner", test_swap_nameless_partner },
 		    { "coop swap timeout", test_swap_timeout },
 		    { "coop swap link drop", test_swap_link_drop },
 		};

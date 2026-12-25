@@ -32,6 +32,11 @@ namespace p2sr::sandbox {
 
 	SamplePause::~SamplePause( ) {
 		g_badge_click = { };
+
+		// the panel listens to the menu's events.
+		if( m_panel )
+			m_panel->remove( );
+
 		m_preflight.remove( );
 		m_screen.remove( );
 	}
@@ -79,27 +84,29 @@ namespace p2sr::sandbox {
 		m_swap.frame( frame );
 	}
 
-	bool SamplePause::start( const std::string& badge, bool preflight, bool invite, const std::string& swap ) {
+	bool SamplePause::start( const std::string& badge, bool preflight, bool invite, const std::string& state ) {
 		if( !m_chambers.start( m_events ) )
 			return false;
 
-		// the map the menu is open over.
-		copy_text( m_state.m_map, swap.empty( ) ? "sp_a1_intro2" : "mp_coop_doors" );
+		// what the menu is open over.
+		const bool swap = state == "swap" || state == "swap-off";
+		copy_text( m_state.m_map, swap ? "mp_coop_doors" : "sp_a1_intro2" );
 		m_state.m_challenge_mode = true;
+		m_state.m_demo_playback  = state == "demo";
 
 		// a swap needs its own frame of the lobby.
-		if( !swap.empty( ) )
+		if( swap )
 			m_state.m_coop_role = coop_role_t::host;
 
 		read_badge_setup( badge, preflight );
 
-		if( !swap.empty( ) )
-			start_swap( swap == "swap" );
+		if( swap )
+			start_swap( state == "swap" );
 
 		if( invite )
 			sample_invite( m_invite );
 
-		if( !install_screen( !swap.empty( ) ) || !start_preflight( ) )
+		if( !install_screen( swap ) || !start_preflight( ) )
 			return false;
 
 		// the mode, then the badge the menu shows.
@@ -143,6 +150,8 @@ namespace p2sr::sandbox {
 		actions.m_set_mode         = member_callback< &SamplePause::set_mode >;
 		actions.m_run_going        = member_callback< &SamplePause::run_going >;
 		actions.m_session_settings = member_callback< &SamplePause::session_settings >;
+		actions.m_panel_showing    = member_callback< &SamplePause::panel_showing >;
+		actions.m_clicked          = member_callback< &SamplePause::clicked >;
 		actions.m_load_chamber     = member_callback< &SamplePause::load_chamber >;
 
 		if( swap ) {
@@ -202,8 +211,20 @@ namespace p2sr::sandbox {
 	}
 
 	bool SamplePause::session_settings( ) {
+		if( m_panel )
+			return m_panel->open( );
+
 		say( "The Session settings panel would open over the menu" );
 		return true;
+	}
+
+	bool SamplePause::panel_showing( ) const {
+		return m_panel && m_panel->showing( );
+	}
+
+	void SamplePause::clicked( ) {
+		if( m_panel )
+			m_panel->clicked_outside( );
 	}
 
 	bool SamplePause::load_chamber( const char* map ) {

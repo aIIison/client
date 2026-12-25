@@ -1,5 +1,6 @@
 #include "host_swap.h"
 
+#include "partner_name.h"
 #include "text.h"
 
 #include <cstdio>
@@ -26,30 +27,28 @@ namespace p2sr::coop {
 		return m_frame.m_partner == coop_partner_t::p2sr;
 	}
 
-	const char* HostSwap::partner_name( ) const noexcept {
-		return m_partner[ 0 ] ? m_partner : "Your partner";
-	}
-
 	swap_blocker_t HostSwap::blocker( ) const noexcept {
 		const lobby_state_t* lobby = m_frame.m_lobby;
 
-		// is the client ready for it?
+		// is there a partner on another computer who could swap at all?
+		if( m_frame.m_role == coop_role_t::none )
+			return swap_blocker_t::not_coop;
+		if( m_frame.m_partner == coop_partner_t::splitscreen )
+			return swap_blocker_t::splitscreen;
+		if( m_frame.m_partner == coop_partner_t::stock )
+			return swap_blocker_t::stock_partner;
+
+		// is this client ready for it?
 		if( !m_enabled )
 			return swap_blocker_t::off;
 		if( !complete( ) )
 			return swap_blocker_t::incomplete;
 
-		// is there a partner on another computer?
-		if( m_frame.m_role == coop_role_t::none )
-			return swap_blocker_t::not_coop;
-		if( m_frame.m_partner == coop_partner_t::splitscreen )
-			return swap_blocker_t::splitscreen;
-
 		// can both clients talk about it?
 		if( !m_frame.m_linked )
 			return swap_blocker_t::link_off;
 		if( m_frame.m_partner != coop_partner_t::p2sr )
-			return m_frame.m_partner == coop_partner_t::stock ? swap_blocker_t::stock_partner : swap_blocker_t::unknown;
+			return swap_blocker_t::unknown;
 		if( m_frame.m_protocol < swap_protocol )
 			return swap_blocker_t::older;
 		if( !m_actions.m_steam_id( m_actions.m_context ) )
@@ -77,23 +76,23 @@ namespace p2sr::coop {
 		case swap_blocker_t::none:
 			return "";
 
-		case swap_blocker_t::off:
-			return "the coop lobby or the coop link is off";
-
-		case swap_blocker_t::incomplete:
-			return "the client's coop lobby isn't connected to the game";
-
 		case swap_blocker_t::not_coop:
 			return "not in online coop";
 
 		case swap_blocker_t::splitscreen:
 			return "splitscreen: both players are on this computer";
 
-		case swap_blocker_t::link_off:
-			return "the coop link is off";
-
 		case swap_blocker_t::stock_partner:
 			return "the partner doesn't run the client";
+
+		case swap_blocker_t::off:
+			return "the coop lobby or the coop link is off";
+
+		case swap_blocker_t::incomplete:
+			return "the client's coop lobby or the coop link couldn't start";
+
+		case swap_blocker_t::link_off:
+			return "the coop link is off";
 
 		case swap_blocker_t::unknown:
 			return "the partner's client isn't known yet";
@@ -256,7 +255,7 @@ namespace p2sr::coop {
 			// the partner withdrew.
 			if( ours( message ) && message.m_step == swap_step_t::cancel ) {
 				char text[ 128 ];
-				std::snprintf( text, sizeof( text ), "%s called the host swap off", partner_name( ) );
+				std::snprintf( text, sizeof( text ), "%s called the host swap off", partner_at_start( m_partner ) );
 				finish( text );
 			}
 
@@ -298,7 +297,7 @@ namespace p2sr::coop {
 
 		char text[ 160 ];
 		std::snprintf( text, sizeof( text ), "%s wants to swap who hosts: press Swap host in the pause menu too",
-		               partner_name( ) );
+		               partner_at_start( m_partner ) );
 		notice( text );
 	}
 
@@ -333,7 +332,7 @@ namespace p2sr::coop {
 		else if( step == swap_step_t::decline || step == swap_step_t::cancel ) {
 			char text[ 128 ];
 			std::snprintf( text, sizeof( text ), "The host swap is off: %s didn't press Swap host, or can't swap now",
-			               partner_name( ) );
+			               partner_inside( m_partner ) );
 			finish( text );
 		}
 	}
@@ -373,7 +372,7 @@ namespace p2sr::coop {
 		enter( swap_phase_t::asking );
 
 		char text[ 128 ];
-		std::snprintf( text, sizeof( text ), "Swap host: waiting for %s to press it too", partner_name( ) );
+		std::snprintf( text, sizeof( text ), "Swap host: waiting for %s to press it too", partner_inside( m_partner ) );
 		notice( text );
 
 		return true;
@@ -453,7 +452,7 @@ namespace p2sr::coop {
 			if( m_elapsed >= ask_seconds ) {
 				speak( m_asker, swap_step_t::cancel );
 				std::snprintf( text, sizeof( text ), "%s didn't press Swap host: the host swap is off",
-				               partner_name( ) );
+				               partner_at_start( m_partner ) );
 				finish( text );
 			}
 
@@ -538,7 +537,7 @@ namespace p2sr::coop {
 			view.m_can_act = true;
 			copy_text( view.m_title, "Cancel host swap" );
 			std::snprintf( view.m_note, sizeof( view.m_note ), "Waiting for %s to press Swap host too",
-			               partner_name( ) );
+			               partner_inside( m_partner ) );
 			return;
 
 		case swap_phase_t::asked:
@@ -548,7 +547,7 @@ namespace p2sr::coop {
 			std::snprintf( view.m_note, sizeof( view.m_note ),
 			               host ? "%s pressed it: press it too and they host. The run ends"
 			                    : "%s pressed it: press it too and you host. The run ends",
-			               partner_name( ) );
+			               partner_at_start( m_partner ) );
 			return;
 
 		default:
@@ -565,14 +564,21 @@ namespace p2sr::coop {
 
 	// the entry with no swap going on: whether it shows, and what keeps it from acting.
 	void HostSwap::blocker_view( swap_view_t& view ) const {
+		// the session's own partner: the last swap may have been with someone else.
+		const char* partner = m_frame.m_lobby ? m_frame.m_lobby->m_partner_name : "";
+
 		switch( blocker( ) ) {
 		case swap_blocker_t::none:
 			view.m_shown   = true;
 			view.m_can_act = true;
-			std::snprintf( view.m_note, sizeof( view.m_note ),
-			               m_frame.m_role == coop_role_t::host ? "%s hosts instead once you both press it"
-			                                                   : "You host instead once you and %s press it",
-			               partner_name( ) );
+
+			if( m_frame.m_role == coop_role_t::host )
+				std::snprintf( view.m_note, sizeof( view.m_note ), "%s hosts instead once you both press it",
+				               partner_at_start( partner ) );
+			else
+				std::snprintf( view.m_note, sizeof( view.m_note ), "You host instead once you and %s press it",
+				               partner_inside( partner ) );
+
 			return;
 
 		// where a swap never can be, there is no entry.
@@ -584,11 +590,11 @@ namespace p2sr::coop {
 		// everywhere else it shows greyed and says why: hidden, a player can't tell it exists.
 		case swap_blocker_t::off:
 		case swap_blocker_t::incomplete:
-			copy_text( view.m_note, "Needs the client's coop lobby and Share timer and splits (Settings, Coop)" );
+			copy_text( view.m_note, "Needs the client's coop lobby and Share timer and splits (Settings > Coop)" );
 			break;
 
 		case swap_blocker_t::link_off:
-			copy_text( view.m_note, "Needs Share timer and splits (Settings, Coop)" );
+			copy_text( view.m_note, "Needs Share timer and splits (Settings > Coop)" );
 			break;
 
 		case swap_blocker_t::unknown:

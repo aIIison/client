@@ -167,6 +167,12 @@ namespace p2sr {
 		void select_chamber( pause::PauseScreen& screen, const char* map ) {
 			screen.activate( pause::entry_t::select_chamber );
 
+			// no list opens where the entry can't act, or where it goes back to the Practice screen.
+			if( !screen.picking( ) ) {
+				console_print( "[p2sr] pause menu: no chamber list: %s\n", screen.view( ).m_select_note );
+				return;
+			}
+
 			// is the map in the list?
 			const auto chapter = static_cast< std::int32_t >( cm::chapter_of( map ) );
 			const bool listed  = screen.show_chapter( chapter ) && screen.pick_chamber( cm::map_index( map ) );
