@@ -1,4 +1,6 @@
 #include "callback.h"
+#include "client.h"
+#include "client/demos_part.h"
 #include "demos/demos.h"
 #include "demos/demos_screen.h"
 #include "display_format.h"
@@ -264,6 +266,7 @@ namespace p2sr::tests {
 			demos::Demos m_deleter;
 
 			std::string m_log;              // what the screen's actions did, in order
+			std::string m_title;            // of the demo played last
 			bool        m_delete_fails{ };  // as when another program has the files open
 
 			demos::DemosScreen m_screen;
@@ -317,8 +320,9 @@ namespace p2sr::tests {
 				return m_store.open( m_folder.path( ) );
 			}
 
-			bool play( const char* path, const char* ) {
+			bool play( const char* path, const char* title ) {
 				m_log += "play:" + fs::u8path( path ).filename( ).u8string( ) + ";";
+				m_title = title;
 
 				return true;
 			}
@@ -462,6 +466,136 @@ namespace p2sr::tests {
 			const bool removed = rig.listeners( ) == 0;
 
 			return played && during && back && still && given_up && console && removed;
+		}
+
+		// the title a demo of the index plays under.
+		std::string played_title( rig_t& rig, const demo_t& demo ) {
+			rig.m_title.clear( );
+			rig.m_screen.play_file( demo.m_file );
+
+			return rig.m_title;
+		}
+
+		// what the playback controls call a demo: a run's says that its time is the whole run's, and a long name isn't
+		// cut.
+		bool test_screen_titles( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			// demos of three runs, one of them on a workshop map.
+			const std::string workshop = "workshop/1234567890/" + std::string( 60, 'm' );
+			const demo_t      run      = make_run_demo( 1, "sp_a1_intro2", 27492, now - 7000, false );
+			const demo_t      pb_run   = make_run_demo( 1, workshop.c_str( ), 27492, now - 8000, true );
+			const demo_t      reset    = make_run_demo( 1, "sp_a1_intro2", -1, now - 9000, false );
+
+			for( const demo_t& demo : { run, pb_run, reset } )
+				rig.add( demo, true );
+
+			rig.reopen_store( );
+
+			// a chamber's: a PB, another time and a reset.
+			const bool chamber =
+			    played_title( rig, rig.m_demos[ 3 ] ) == "Portal Carousel \xC2\xB7 9.41 \xC2\xB7 personal best" &&
+			    played_title( rig, rig.m_demos[ 0 ] ) == "Portal Carousel \xC2\xB7 10.01" &&
+			    played_title( rig, rig.m_demos[ 2 ] ) == "Smooth Jazz \xC2\xB7 Reset";
+
+			// the runs'.
+			const std::string of_run = " \xC2\xB7 in a full game run of 7:38.20";
+			const bool        runs   = played_title( rig, run ) == "Portal Carousel" + of_run &&
+			                  played_title( rig, pb_run ) == workshop + of_run + " \xC2\xB7 personal best" &&
+			                  played_title( rig, reset ) == "Portal Carousel \xC2\xB7 in a full game run that was reset";
+
+			if( !( chamber && runs ) )
+				std::printf( "  chamber=%d runs=%d last=%s\n", chamber, runs, rig.m_title.c_str( ) );
+
+			return chamber && runs;
+		}
+
+		// the console's play takes any demo of the index, also one past the list or behind a search.
+		bool test_screen_play_file( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			// a full list, and two demos older than it, one without its file.
+			for( std::size_t age = 4; age < demos::max_listed; ++age ) {
+				const auto recorded_at = now - 5000 - static_cast< std::int64_t >( age );
+				rig.add( make_demo( "sp_a1_intro4", 690, recorded_at, false ), false );
+			}
+
+			const demo_t oldest = make_demo( "sp_a1_intro4", 600, now - 9000, false );
+			const demo_t lost   = make_demo( "sp_a1_intro4", 590, now - 9100, false );
+			rig.add( oldest, true );
+			rig.add( lost, false );
+			rig.reopen_store( );
+
+			// one that isn't listed leaves the list as it is.
+			demos::DemosScreen& screen = rig.m_screen;
+			screen.open( );
+			screen.set_pbs_only( true );
+			const bool unlisted = screen.play_file( oldest.m_file ) &&
+			                      rig.m_log == std::string( "play:" ) + oldest.m_file + ";" &&
+			                      screen.row_count( ) == 2 && !screen.showing( );
+
+			// a listed one is selected, though a search was hiding it.
+			rig.m_log.clear( );
+			screen.search( "nothing here" );
+			const bool hidden = screen.play_file( rig.m_demos[ 0 ].m_file ) &&
+			                    rig.m_log == std::string( "play:" ) + rig.m_demos[ 0 ].m_file + ";" &&
+			                    text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 0 ].m_file ) &&
+			                    screen.row_count( ) == demos::max_listed;
+
+			// without its file there is nothing to play.
+			rig.m_log.clear( );
+			const bool missing = !screen.play_file( lost.m_file ) && rig.m_log.empty( );
+
+			// nor for a file the index doesn't have, and an open list shows what the index has by now.
+			screen.open( );
+			rig.m_store.forget_demo( rig.m_demos[ 3 ].m_file );
+			rig.reopen_store( );
+			const bool unknown = !screen.play_file( rig.m_demos[ 3 ].m_file ) && rig.m_log.empty( ) &&
+			                     text_is( screen.rows( )[ 0 ].m_time, "Reset" );
+
+			if( !( unlisted && hidden && missing && unknown ) )
+				std::printf( "  unlisted=%d hidden=%d missing=%d unknown=%d\n", unlisted, hidden, missing, unknown );
+
+			return unlisted && hidden && missing && unknown;
+		}
+
+		// Watch PB demo doesn't take a PB whose file the player deleted.
+		bool test_pb_without_file( ) {
+			const TempFolder temp{ "demos_pb_file" };
+
+			// nothing goes online.
+			write_file( temp.file( "settings.ini" ),
+			            "version = 3\ntriggers_base_updates = 0\nviewsnaps_base_updates = 0\n" );
+
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			// the PB is in the index; the store answers once it is written.
+			const demo_t pb = make_demo( "sp_a1_intro2", 565, now, true );
+			std::string  body;
+			std::int64_t fetched_at{ };
+			client.store( ).record_demo( pb );
+			client.store( ).cached_response( "flush", body, fetched_at );
+
+			// without its file, and with it.
+			demo_t     found{ };
+			const bool gone = !client.demos( ).local_pb( pb.m_map, found );
+			write_file( client.demos( ).m_demo_folder + "/" + pb.m_file, "demo" );
+			const bool there = client.demos( ).local_pb( pb.m_map, found ) && text_is( found.m_file, pb.m_file );
+			client.shutdown( );
+
+			if( !( gone && there ) )
+				std::printf( "  gone=%d there=%d\n", gone, there );
+
+			return gone && there;
 		}
 
 		// are the two newest demos' files gone and their rows forgotten, the older ones still there?
@@ -921,6 +1055,9 @@ namespace p2sr::tests {
 		    { "demos screen rename while it is read", test_screen_rename_while_read },
 		    { "demos screen list", test_screen_list },
 		    { "demos screen play", test_screen_play },
+		    { "demos screen titles", test_screen_titles },
+		    { "demos screen play by file name", test_screen_play_file },
+		    { "demos PB without its file", test_pb_without_file },
 		    { "demos screen delete", test_screen_delete },
 		    { "demos screen delete with a held key", test_screen_delete_held },
 		    { "demos screen delete in another order", test_screen_delete_sorted },

@@ -536,26 +536,38 @@ namespace p2sr::demos {
 
 	// -- playing --
 
-	bool DemosScreen::play( ) {
-		if( m_selected < 0 )
-			return false;
+	namespace {
+		// what the playback controls call a demo. a run's has the time of the whole run, not of its map.
+		std::string demo_title( const demo_t& demo ) {
+			char time[ 24 ];
+			format_demo_time( demo, time, sizeof( time ) );
 
-		if( m_sizes[ static_cast< std::size_t >( m_selected ) ] == missing_file ) {
+			std::string title = std::string( map_display_name( demo.m_map ) ) + " \xC2\xB7 ";
+
+			if( !run_demo( demo.m_file ) )
+				title += time;
+			else if( reset_demo( demo ) )
+				title += "in a full game run that was reset";
+			else
+				title += std::string( "in a full game run of " ) + time;
+
+			return demo.m_pb ? title + " \xC2\xB7 personal best" : title;
+		}
+	}
+
+	bool DemosScreen::play( ) {
+		return m_selected >= 0 && play_demo( demo( m_selected ) );
+	}
+
+	bool DemosScreen::play_demo( const demo_t& chosen ) {
+		if( file_size( chosen ) == missing_file ) {
 			notify( "The demo's file is missing", toast_t::warning );
 			return false;
 		}
 
-		// what the playback controls call it.
-		const demo_t&     chosen = demo( m_selected );
-		const std::string path   = m_folder + "/" + chosen.m_file;
-		char              title[ 128 ];
-		char              time[ 24 ];
+		const std::string path = m_folder + "/" + chosen.m_file;
 
-		format_demo_time( chosen, time, sizeof( time ) );
-		std::snprintf( title, sizeof( title ), chosen.m_pb ? "%s \xC2\xB7 %s \xC2\xB7 personal best" : "%s \xC2\xB7 %s",
-		               map_display_name( chosen.m_map ), time );
-
-		if( !m_watch.play( path.c_str( ), title ) ) {
+		if( !m_watch.play( path.c_str( ), demo_title( chosen ).c_str( ) ) ) {
 			notify( "The demo couldn't play", toast_t::info );
 			return false;
 		}
@@ -578,20 +590,21 @@ namespace p2sr::demos {
 
 		read_index( );
 
-		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
-			if( std::strcmp( m_index[ entry ].m_file, file ) != 0 )
-				continue;
+		const auto found = std::find_if( m_index.begin( ), m_index.end( ),
+		                                 [ file ]( const demo_t& demo ) { return std::strcmp( demo.m_file, file ) == 0; } );
+		const auto entry = static_cast< std::size_t >( found - m_index.begin( ) );
 
-			// no filter may hide it.
-			m_map_filter = -1;
-			m_pbs_only   = false;
-			m_selected   = static_cast< std::int32_t >( entry );
-			build( );
-
-			return play( );
+		// a listed one is selected, and no filter may hide it.
+		if( entry < m_index_count ) {
+			m_map_filter  = -1;
+			m_pbs_only    = false;
+			m_search[ 0 ] = '\0';
+			m_selected    = static_cast< std::int32_t >( entry );
 		}
 
-		return false;
+		build( );
+
+		return found != m_index.end( ) && play_demo( *found );
 	}
 
 	// -- the keyboard --

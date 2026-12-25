@@ -736,6 +736,17 @@ namespace p2sr::tests {
 			       stats.m_finished == 1 && stats.m_pb_ticks == 400 && gold_count == 0;
 		}
 
+		// a demo of sp_a1_intro3 in the index.
+		void index_demo( Store& store, const std::string& file, std::int64_t recorded_at, bool pb ) {
+			demo_t demo{ };
+			copy_text( demo.m_file, file );
+			copy_text( demo.m_map, "sp_a1_intro3" );
+			demo.m_ticks       = 468;
+			demo.m_recorded_at = recorded_at;
+			demo.m_pb          = pb;
+			store.record_demo( demo );
+		}
+
 		// p2sr_status's run history line: what the store holds for the
 		// session and the chamber. a store that isn't open is said plainly,
 		// and the timer never claims it saved an attempt into one.
@@ -752,13 +763,7 @@ namespace p2sr::tests {
 			rig.m_timer.split( "Portal Entry", 300 );
 			rig.m_timer.split( "Portal Passthrough", 400 );
 			rig.stop( 568, 468, true );
-			demo_t demo{ };
-			std::snprintf( demo.m_file, sizeof( demo.m_file ), "sp_a1_intro3_20261201-113522_7-80.dem" );
-			std::snprintf( demo.m_map, sizeof( demo.m_map ), "sp_a1_intro3" );
-			demo.m_ticks       = 468;
-			demo.m_recorded_at = rig_t::fixed_clock( );
-			demo.m_pb          = true;
-			rig.m_store.record_demo( demo );
+			index_demo( rig.m_store, "sp_a1_intro3_20261201-113522_7-80.dem", rig_t::fixed_clock( ), true );
 			if( !( rig.m_timer.saved( ) ) )
 				return false;
 
@@ -794,6 +799,47 @@ namespace p2sr::tests {
 			return !rig.m_timer.saved( ) && rig.m_timer.counts( ) &&
 			       timer::format_history( rig.m_store, "sp_a1_intro3", closed, sizeof( closed ) ) > 0 &&
 			       std::strcmp( closed, "[p2sr]   run history: unavailable, so no attempt is saved" ) == 0;
+		}
+
+		// the history line of sp_a1_intro3, once every queued write has landed.
+		std::string history_line( Store& store ) {
+			std::string  body;
+			std::int64_t fetched_at{ };
+			store.cached_response( "flush", body, fetched_at );
+
+			char line[ 512 ]{ };
+			timer::format_history( store, "sp_a1_intro3", line, sizeof( line ) );
+
+			return line;
+		}
+
+		// the PB demo it names is the chamber's own, also behind 200 resets, and never a run's.
+		bool test_timer_history_pb_demo( ) {
+			TempFolder folder{ "timer_pb_demo" };
+			Store      store;
+
+			if( !store.open( folder.path( ) ) )
+				return false;
+
+			index_demo( store, "fullgame/sp/a_26-08/03_sp_a1_intro3.dem", 1000, true );
+			const std::string run_only = history_line( store );
+
+			// the chamber's, then the resets and another run's.
+			index_demo( store, "pb.dem", 1001, true );
+
+			for( int reset = 0; reset < 200; ++reset )
+				index_demo( store, "reset_" + std::to_string( reset ) + ".dem", 1002 + reset, false );
+
+			index_demo( store, "fullgame/sp/b_25-00/03_sp_a1_intro3.dem", 2000, true );
+			const std::string both = history_line( store );
+
+			const bool passed = run_only.find( "PB demo none" ) != std::string::npos &&
+			                    both.find( "PB demo pb.dem" ) != std::string::npos;
+
+			if( !passed )
+				std::printf( "  %s\n  %s\n", run_only.c_str( ), both.c_str( ) );
+
+			return passed;
 		}
 
 		// no events without install, none after remove, and a timer without
@@ -875,6 +921,7 @@ namespace p2sr::tests {
 		    { "timer endings", test_timer_endings },
 		    { "timer legality", test_timer_legality },
 		    { "timer history", test_timer_history },
+		    { "timer history PB demo", test_timer_history_pb_demo },
 		    { "timer lifecycle", test_timer_lifecycle },
 		    { "timer events", test_timer_events },
 		};

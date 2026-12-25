@@ -396,6 +396,17 @@ namespace p2sr::tests {
 			       demos::file_name( "sp_a1_intro1", 951782400, 0 ) == "sp_a1_intro1_20000229-000000_0-00.dem";
 		}
 
+		// a run's folder and its demos' names.
+		bool test_run_names( ) {
+			return demos::run_folder( "fullgame:sp", 1700000000, 565 ) == "fullgame/sp/20231114-221320_9-41" &&
+			       demos::run_folder( "sp_ch2", 1700000000, -1 ) == "fullgame/sp_ch2/20231114-221320_reset" &&
+			       demos::run_folder( "fullgame:../x y", 1700000000, -1 ) == "fullgame/___x_y/20231114-221320_reset" &&
+			       demos::run_folder( nullptr, 1700000000, -1 ) == "fullgame/unknown/20231114-221320_reset" &&
+			       demos::run_demo_name( 1, "sp_a1_intro1" ) == "01_sp_a1_intro1.dem" &&
+			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem" &&
+			       demos::run_demo_name( 2, "workshop/123/my_map" ) == "02_my_map.dem";
+		}
+
 		bool test_prune( ) {
 			demo_t      index[ 5 ]{ };
 			const char* files[]{ "e.dem", "d.dem", "c.dem", "b.dem", "a.dem" };  // newest first
@@ -410,6 +421,71 @@ namespace p2sr::tests {
 			const std::vector< std::string > prune = demos::to_prune( index, 5, 2 );
 			return prune == std::vector< std::string >{ "b.dem" } && demos::to_prune( index, 5, 0 ).empty( ) &&
 			       demos::to_prune( index, 5, 10 ).empty( );
+		}
+
+		// a run's folder is one attempt, pruned whole and never when
+		// it holds a PB; loose demos count as before.
+		bool test_run_prune( ) {
+			demo_t      index[ 8 ]{ };
+			const char* files[]{ "fullgame/sp/c_reset/02_b.dem",
+			                     "fullgame/sp/c_reset/01_a.dem",
+			                     "z.dem",
+			                     "fullgame/sp/b_reset/02_b.dem",
+			                     "fullgame/sp/a_9-41/02_b.dem",
+			                     "fullgame/sp/b_reset/01_a.dem",
+			                     "fullgame/sp/a_9-41/01_a.dem",
+			                     "y.dem" };  // newest first
+
+			for( int entry = 0; entry < 8; ++entry )
+				copy_text( index[ entry ].m_file, files[ entry ] );
+
+			index[ 6 ].m_pb = true;  // one PB demo keeps its whole folder
+
+			// keep two: the newest folder and z stay; b's folder goes whole, y goes.
+			const std::vector< std::string > prune    = demos::to_prune( index, 8, 2 );
+			const std::vector< std::string > expected = { "fullgame/sp/b_reset/02_b.dem",
+			                                              "fullgame/sp/b_reset/01_a.dem", "y.dem" };
+
+			// keep one: z goes too.
+			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
+
+			const bool ok = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
+			                demos::to_prune( index, 8, 0 ).empty( );
+			if( !ok ) {
+				for( const std::string& file : prune )
+					std::printf( "  pruned %s\n", file.c_str( ) );
+			}
+
+			return ok;
+		}
+
+		// all demos of a workshop map are one attempt to the clean-up: a PB among them keeps every one.
+		bool test_workshop_prune( ) {
+			demo_t      index[ 6 ]{ };
+			const char* files[]{ "z.dem",
+			                     "workshop/12/map_d.dem",
+			                     "workshop/12/map_c.dem",
+			                     "y.dem",
+			                     "workshop/12/map_b.dem",
+			                     "workshop/12/map_a.dem" };  // newest first
+
+			for( int entry = 0; entry < 6; ++entry )
+				copy_text( index[ entry ].m_file, files[ entry ] );
+
+			const std::vector< std::string > only_y{ "y.dem" };
+
+			// without a PB the map counts once, at its newest demo: it stays whole or goes whole.
+			const bool stays = demos::to_prune( index, 6, 2 ) == only_y;
+			const bool goes  = demos::to_prune( index, 6, 1 ).size( ) == 5;
+
+			// with one, its four demos stay however small the number is, and don't count.
+			index[ 5 ].m_pb     = true;
+			const bool pb_stays = demos::to_prune( index, 6, 1 ) == only_y && demos::to_prune( index, 6, 2 ).empty( );
+
+			if( !stays || !goes || !pb_stays )
+				std::printf( "  stays %d, goes %d, with a PB %d\n", stays, goes, pb_stays );
+
+			return stays && goes && pb_stays;
 		}
 
 		// a user command frame holding its number, tick, pitch and forward move, then the buttons.
@@ -654,8 +730,11 @@ namespace p2sr::tests {
 		    { "demos header", test_header },
 		    { "demos playback ticks", test_playback_ticks },
 		    { "demos names", test_names },
+		    { "demos run names", test_run_names },
 		    { "demos positions", test_positions },
 		    { "demos prune", test_prune },
+		    { "demos run prune", test_run_prune },
+		    { "demos workshop prune", test_workshop_prune },
 		    { "demos even playback", test_even_playback },
 		    { "demos even demo", test_even_demo },
 		};
