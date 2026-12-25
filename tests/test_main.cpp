@@ -1,4 +1,5 @@
 #include "tests.h"
+#include "ui_backend.h"
 
 #include <cstdio>
 #include <cstring>
@@ -172,6 +173,9 @@ namespace p2sr::tests {
 					const bool ok = test.m_run( );
 					std::printf( "%s=%s ", test.m_name, ok ? "ok" : "FAIL" );
 					passed = passed && ok;
+
+					// all tests share the UI's queue of commands: what this one left would fill it up for the others.
+					UiBackend::instance( ).drop_commands( );
 				}
 			}
 
