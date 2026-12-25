@@ -161,9 +161,9 @@ The entities are read from the server once the level starts (and after a restart
 the view or the editor is on, and forgotten when the level ends; positions aren't followed
 after that, so a moving trigger stays where it started. Only entities with an edict are seen:
 a relay without one (most `logic_*` entities) breaks the chain back to the trigger. A coop
-guest has no server, so it draws its zones only; on Linux the entity fields aren't checked yet
-(#442) and the view draws zones only. `p2sr_trigger state` says which and why, and lists each
-tied entity (`tests/game/map_triggers.cfg`). Offsets: [re/map_triggers.md](re/map_triggers.md).
+guest has no server, so it draws its zones only. `p2sr_trigger state` says whether the entities
+were read and, if not, why, and lists each tied entity (`tests/game/map_triggers.cfg`).
+Offsets: [re/map_triggers.md](re/map_triggers.md).
 
 The HUD's splits panel lists the loaded set's split rules, in order, from the level's start:
 the ones this attempt reached with their time and delta, the others with the comparison's

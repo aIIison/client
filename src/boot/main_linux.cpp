@@ -6,6 +6,8 @@
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
+#include "restart_cover.h"
+#include "restart_cover_linux.h"
 #include "text.h"
 #include "user_data.h"
 
@@ -202,6 +204,12 @@ namespace p2sr::boot {
 
 			std::vector< std::string > command( argv + 1, argv + argc );
 			write_log( "[p2sr] command: %s", joined( command ).c_str( ) );
+
+			// a restart from the game: its last frame covers its place until this game's first is on screen.
+			if( os::open_restart_cover( ) )
+				write_log( "[p2sr] restart: the cover window shows the last frame of the game before" );
+			else if( !os::restart_cover_problem( ).empty( ) )
+				write_log( "[p2sr] restart: no cover window: %s", os::restart_cover_problem( ).c_str( ) );
 
 			// a restart from the game: the one it replaces holds the core, the game's files
 			// and Steam's launch until it has exited.

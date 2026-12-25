@@ -215,6 +215,7 @@ enable_testing()
 add_executable(p2sr_tests
   tests/test_main.cpp
   tests/test_os.cpp
+  tests/test_restart_cover.cpp
   tests/test_memory.cpp
   tests/test_typed_hooks.cpp
   tests/test_engine.cpp
