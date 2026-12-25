@@ -202,20 +202,22 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// with two non-PB demos kept, three resets drop the oldest and never the PB.
-		bool prunes_resets( recording_rig_t& rig ) {
-			const fs::path& root   = rig.m_root;
-			Events&         events = rig.m_events;
-			const fs::path  first  = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
-
-			// three resets, a second apart.
-			for( int attempt = 0; attempt < 3; ++attempt ) {
+		// so many attempts, a second apart, each recorded and reset.
+		void reset_attempts( recording_rig_t& rig, int count ) {
+			for( int attempt = 0; attempt < count; ++attempt ) {
 				++g_clock;
-				events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
-				events.dispatch( restart_event_t{ "sp_a1_intro2", 150 } );
+				rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+				rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 150 } );
 				rig.m_demos.flush( );
 				rig.reopen_store( );
 			}
+		}
+
+		// with two non-PB demos kept, three resets drop the oldest and never the PB.
+		bool prunes_resets( recording_rig_t& rig ) {
+			const fs::path& root  = rig.m_root;
+			const fs::path  first = root / "demos" / "sp_a1_intro2_20231114-221320_9-41.dem";
+			reset_attempts( rig, 3 );
 
 			// the files that stayed.
 			const bool pruned = fs::exists( first ) &&
@@ -401,7 +403,8 @@ namespace p2sr::tests {
 			       demos::run_folder( "fullgame:../x y", 1700000000, -1 ) == "fullgame/___x_y/20231114-221320_reset" &&
 			       demos::run_folder( nullptr, 1700000000, -1 ) == "fullgame/unknown/20231114-221320_reset" &&
 			       demos::run_demo_name( 1, "sp_a1_intro1" ) == "01_sp_a1_intro1.dem" &&
-			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem";
+			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem" &&
+			       demos::run_demo_name( 2, "workshop/123/my_map" ) == "02_my_map.dem";
 		}
 
 		// a run's folder is one attempt, pruned whole and never when
@@ -438,6 +441,35 @@ namespace p2sr::tests {
 			}
 
 			return ok;
+		}
+
+		// all demos of a workshop map are one attempt to the clean-up: a PB among them keeps every one.
+		bool test_workshop_prune( ) {
+			demo_t      index[ 6 ]{ };
+			const char* files[]{ "z.dem",
+			                     "workshop/12/map_d.dem",
+			                     "workshop/12/map_c.dem",
+			                     "y.dem",
+			                     "workshop/12/map_b.dem",
+			                     "workshop/12/map_a.dem" };  // newest first
+
+			for( int entry = 0; entry < 6; ++entry )
+				copy_text( index[ entry ].m_file, files[ entry ] );
+
+			const std::vector< std::string > only_y{ "y.dem" };
+
+			// without a PB the map counts once, at its newest demo: it stays whole or goes whole.
+			const bool stays = demos::to_prune( index, 6, 2 ) == only_y;
+			const bool goes  = demos::to_prune( index, 6, 1 ).size( ) == 5;
+
+			// with one, its four demos stay however small the number is, and don't count.
+			index[ 5 ].m_pb     = true;
+			const bool pb_stays = demos::to_prune( index, 6, 1 ) == only_y && demos::to_prune( index, 6, 2 ).empty( );
+
+			if( !stays || !goes || !pb_stays )
+				std::printf( "  stays %d, goes %d, with a PB %d\n", stays, goes, pb_stays );
+
+			return stays && goes && pb_stays;
 		}
 
 		std::int64_t g_run_clock{ };
@@ -691,7 +723,7 @@ namespace p2sr::tests {
 		}
 
 		// a chapter run's folder holds its maps only: the map before, ended before its start, stays a demo of
-		// its own. a run in practice mode is no PB.
+		// its own. with nobody to ask, every run counts.
 		bool test_chapter_run( ) {
 			const TempFolder folder{ "demos_chapter" };
 			const fs::path   root = fs::u8path( folder.path( ) );
@@ -714,8 +746,6 @@ namespace p2sr::tests {
 			events.dispatch( level_start_event_t{ "sp_a2_laser_intro", 100 } );
 			events.dispatch(
 			    timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "fullgame:sp_ch2", 100 } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 			events.dispatch( level_end_event_t{ "sp_a2_laser_intro", 600 } );
 			recorder.sign_on_new( );
 			play_level( events, recorder, "sp_a2_laser_stairs", 100 );
@@ -736,15 +766,73 @@ namespace p2sr::tests {
 
 			demo_t            index[ 8 ]{ };
 			const std::size_t count = store.demos( "sp_a2_laser_intro", index, 8 );
-			const bool        no_pb = count == 1 && !index[ 0 ].m_pb && index[ 0 ].m_ticks == 1000;
+			const bool        pb    = count == 1 && index[ 0 ].m_pb && index[ 0 ].m_ticks == 1000;
 
 			demos.remove( );
 			store.close( );
 
-			if( !( ok && no_pb ) )
-				std::printf( "  ok=%d no_pb=%d (count %zu)\n", ok, no_pb, count );
+			if( !( ok && pb ) )
+				std::printf( "  ok=%d pb=%d (count %zu)\n", ok, pb, count );
 
-			return ok && no_pb;
+			return ok && pb;
+		}
+
+		bool g_run_counts{ };
+
+		// a run through one map, finished after ticks. the timer says whether it counts, and stores it then.
+		void finish_run( recording_rig_t& rig, std::int32_t ticks, bool counts ) {
+			g_run_counts = counts;
+			++g_run_clock;
+
+			Events& events = rig.m_events;
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, 1.0f / 60.0f, ticks / 60.0 } );
+			events.dispatch( level_end_event_t{ "sp_a1_intro1", 1800 } );
+			rig.m_demos.flush( );
+
+			if( counts ) {
+				attempt_t attempt{ };
+				copy_text( attempt.m_map, "sp_a1_intro1" );
+				copy_text( attempt.m_category, "fullgame:sp" );
+				attempt.m_result = attempt_result_t::finished;
+				attempt.m_ticks  = ticks;
+				rig.m_store.record_attempt( attempt, nullptr, 0 );
+			}
+
+			rig.reopen_store( );
+		}
+
+		// a faster run that doesn't count isn't the PB, one that counts is, and the PB before it stays marked.
+		bool test_run_pb( ) {
+			recording_rig_t rig{ "demos_run_pb" };
+			g_run_clock = 1700000000;
+
+			demos::demos_sources_t sources{ };
+			sources.m_events     = &rig.m_events;
+			sources.m_store      = &rig.m_store;
+			sources.m_recorder   = &rig.m_recorder;
+			sources.m_folder     = rig.m_user + "/demos";
+			sources.m_unix_time  = []( ) { return g_run_clock; };
+			sources.m_run_counts = []( void* ) { return g_run_counts; };
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) || !rig.m_demos.install( sources ) )
+				return false;
+
+			finish_run( rig, 1500, true );
+			finish_run( rig, 1000, false );
+			finish_run( rig, 1200, true );
+
+			// newest first.
+			const std::vector< demo_t > index  = demos::stored_demos( rig.m_store );
+			const bool                  marked = index.size( ) == 3 && index[ 0 ].m_pb && !index[ 1 ].m_pb && index[ 2 ].m_pb;
+
+			if( !marked ) {
+				for( const demo_t& demo : index )
+					std::printf( "  %s pb=%d\n", demo.m_file, demo.m_pb );
+			}
+
+			return marked;
 		}
 
 		// the setting is added on first use, read as set, and rejects nothing it should keep.
@@ -756,6 +844,331 @@ namespace p2sr::tests {
 			     demos::keep_setting( config ) == 7;
 
 			return ok && config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;
+		}
+
+		// how many files and folders are in folder?
+		std::size_t entry_count( const fs::path& folder ) {
+			std::error_code error;
+			std::size_t     count = 0;
+
+			for( fs::directory_iterator entry( folder, error ), end; entry != end; ++entry )
+				++count;
+
+			return count;
+		}
+
+		// a new number for Demos to keep counts from the next demo on; changing it deletes nothing.
+		bool test_keep_follows( ) {
+			recording_rig_t rig{ "demos_keep" };
+			Config          config;
+			const fs::path  demos = rig.m_root / "demos";
+			g_clock               = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
+			                            []( ) { return g_clock; } } ) ||
+			    !rig.m_demos.follow_keep( config ) )
+				return false;
+
+			// lowered: the next demo takes the oldest ones along.
+			const setting_id_t keep = config.find( "demos_keep" );
+			reset_attempts( rig, 4 );
+			config.set_integer( keep, 2 );
+			rig.m_demos.flush( );
+			const bool untouched = entry_count( demos ) == 4;
+			reset_attempts( rig, 1 );
+			const bool lowered = entry_count( demos ) == 2;
+
+			// raised, then no limit.
+			config.set_integer( keep, 3 );
+			reset_attempts( rig, 2 );
+			const bool raised = entry_count( demos ) == 3;
+			config.set_integer( keep, 0 );
+			reset_attempts( rig, 2 );
+			const bool all = entry_count( demos ) == 5;
+
+			// removed, it listens no more.
+			rig.m_demos.remove( );
+			config.set_integer( keep, 1 );
+
+			const bool followed = untouched && lowered && raised && all && entry_count( demos ) == 5;
+
+			if( !followed )
+				std::printf( "  untouched=%d lowered=%d raised=%d all=%d\n", untouched, lowered, raised, all );
+
+			return followed;
+		}
+
+		// -- deleting --
+
+		// Demos over the rig's store and folder, with nothing that records.
+		bool start_deleting( recording_rig_t& rig ) {
+			demos::demos_sources_t sources{ };
+			sources.m_events = &rig.m_events;
+			sources.m_store  = &rig.m_store;
+			sources.m_folder = rig.m_user + "/demos";
+
+			return rig.m_store.open( rig.m_user.c_str( ) ) && rig.m_demos.install( sources );
+		}
+
+		// demos in the index, oldest first, with a file each.
+		void add_demos( recording_rig_t& rig, const std::vector< std::string >& files ) {
+			for( const std::string& file : files ) {
+				const fs::path  path = rig.m_root / "demos" / fs::u8path( file );
+				std::error_code error;
+				fs::create_directories( path.parent_path( ), error );
+				write_file( path.u8string( ), "demo" );
+
+				demo_t demo{ };
+				copy_text( demo.m_file, file );
+				copy_text( demo.m_map, "sp_a1_intro1" );
+				demo.m_ticks       = 565;
+				demo.m_recorded_at = ++g_clock;
+				rig.m_store.record_demo( demo );
+			}
+
+			rig.reopen_store( );
+		}
+
+		// does the index hold exactly these demos, newest first, as read back from disk?
+		bool index_holds( recording_rig_t& rig, const std::vector< std::string >& files ) {
+			rig.reopen_store( );
+			std::vector< std::string > found;
+
+			for( const demo_t& demo : demos::stored_demos( rig.m_store ) )
+				found.emplace_back( demo.m_file );
+
+			if( found != files ) {
+				for( const std::string& file : found )
+					std::printf( "  indexed %s\n", file.c_str( ) );
+			}
+
+			return found == files;
+		}
+
+		// Delete on one of a run's demos takes the whole run and its folder, and no other demo; what the player keeps
+		// in the folder stays there.
+		bool test_delete_run( ) {
+			recording_rig_t rig{ "demos_delete_run" };
+			demos::Demos&   demos = rig.m_demos;
+			const fs::path  runs  = rig.m_root / "demos" / "fullgame" / "sp";
+
+			if( !start_deleting( rig ) )
+				return false;
+
+			add_demos( rig, { "fullgame/sp/a_reset/01_a.dem", "fullgame/sp/a_reset/02_b.dem", "z.dem",
+			                  "fullgame/sp/b_9-41/01_a.dem", "fullgame/sp/b_9-41/02_b.dem" } );
+
+			const bool first = demos.delete_demo( "fullgame/sp/a_reset/02_b.dem" ) && !fs::exists( runs / "a_reset" ) &&
+			                   index_holds( rig, { "fullgame/sp/b_9-41/02_b.dem", "fullgame/sp/b_9-41/01_a.dem",
+			                                       "z.dem" } );
+
+			// the player wrote a note in the second run's folder and took a demo out of it.
+			std::error_code error;
+			write_file( ( runs / "b_9-41" / "note.txt" ).u8string( ), "mine" );
+			fs::remove( runs / "b_9-41" / "01_a.dem", error );
+			const bool second = demos.delete_demo( "fullgame/sp/b_9-41/02_b.dem" ) &&
+			                    run_holds( runs / "b_9-41", { "note.txt" } ) && index_holds( rig, { "z.dem" } );
+
+			// a run whose folder the player deleted leaves the index all the same.
+			add_demos( rig, { "fullgame/sp/c_reset/01_a.dem", "fullgame/sp/c_reset/02_b.dem" } );
+			fs::remove_all( runs / "c_reset", error );
+			const bool third = demos.delete_demo( "fullgame/sp/c_reset/01_a.dem" ) && index_holds( rig, { "z.dem" } );
+
+			// a demo of its own goes alone.
+			const bool alone = demos.delete_demo( "z.dem" ) && !fs::exists( rig.m_root / "demos" / "z.dem" ) &&
+			                   index_holds( rig, { } );
+
+			if( !( first && second && third && alone ) )
+				std::printf( "  first=%d second=%d third=%d alone=%d\n", first, second, third, alone );
+
+			return first && second && third && alone;
+		}
+
+		// a run that only goes in part keeps the rows of what is left, and the next try takes them.
+		bool test_delete_run_in_part( ) {
+			recording_rig_t rig{ "demos_delete_part" };
+			const fs::path  run = rig.m_root / "demos" / "fullgame" / "sp" / "a_reset";
+
+			if( !start_deleting( rig ) )
+				return false;
+
+			add_demos( rig, { "fullgame/sp/a_reset/01_a.dem", "fullgame/sp/a_reset/02_b.dem",
+			                  "fullgame/sp/a_reset/03_c.dem" } );
+
+			// a folder that isn't empty doesn't go like a file, on either system.
+			const fs::path  stuck = run / "02_b.dem";
+			std::error_code error;
+			fs::remove( stuck, error );
+			fs::create_directories( stuck / "kept", error );
+			const bool part = !rig.m_demos.delete_demo( "fullgame/sp/a_reset/01_a.dem" ) &&
+			                  run_holds( run, { "02_b.dem" } ) &&
+			                  index_holds( rig, { "fullgame/sp/a_reset/02_b.dem" } );
+
+			fs::remove_all( stuck, error );
+			const bool rest = rig.m_demos.delete_demo( "fullgame/sp/a_reset/02_b.dem" ) && !fs::exists( run ) &&
+			                  index_holds( rig, { } );
+
+			if( !( part && rest ) )
+				std::printf( "  part=%d rest=%d\n", part, rest );
+
+			return part && rest;
+		}
+
+		// only a demo of the index is deleted, by the name it has there: no other file, no folder and nothing outside.
+		bool test_delete_refused( ) {
+			recording_rig_t rig{ "demos_delete_refused" };
+			const fs::path  demos = rig.m_root / "demos";
+			const fs::path  run   = demos / "fullgame" / "sp" / "a_reset";
+
+			if( !start_deleting( rig ) )
+				return false;
+
+			// files the index doesn't know, among its demos and beside the folder.
+			add_demos( rig, { "fullgame/sp/a_reset/01_a.dem", "z.dem" } );
+			const fs::path others[]{ rig.m_root / "outside.dem", demos / "own.dem", run / "own.dem" };
+
+			for( const fs::path& other : others )
+				write_file( other.u8string( ), "mine" );
+
+			const std::string outside = others[ 0 ].u8string( );
+			const std::string inside  = ( demos / "z.dem" ).u8string( );
+
+			const char* names[]{ "",
+			                     ".",
+			                     "..",
+			                     "../outside.dem",
+			                     "..\\outside.dem",
+			                     "fullgame/../../outside.dem",
+			                     outside.c_str( ),
+			                     inside.c_str( ),
+			                     "C:z.dem",
+			                     "own.dem",
+			                     "./z.dem",
+			                     "z.dem/",
+			                     "fullgame",
+			                     "fullgame/sp/a_reset",
+			                     "fullgame/sp/a_reset/",
+			                     "fullgame/sp/a_reset/own.dem",
+			                     "fullgame/sp/b/../a_reset/01_a.dem",
+			                     "fullgame\\sp\\a_reset\\01_a.dem" };
+			bool        refused = !rig.m_demos.delete_demo( nullptr );
+
+			for( const char* name : names ) {
+				if( !rig.m_demos.delete_demo( name ) )
+					continue;
+
+				std::printf( "  deleted \"%s\"\n", name );
+				refused = false;
+			}
+
+			// everything is still there.
+			const bool files = fs::exists( others[ 0 ] ) && run_holds( demos, { "fullgame", "own.dem", "z.dem" } ) &&
+			                   run_holds( run, { "01_a.dem", "own.dem" } );
+
+			return refused && files && index_holds( rig, { "z.dem", "fullgame/sp/a_reset/01_a.dem" } );
+		}
+
+		// even an index that names a file outside the demos folder has nothing deleted there, neither by Delete nor by
+		// the clean-up.
+		bool test_delete_outside( ) {
+			recording_rig_t rig{ "demos_delete_outside" };
+			const fs::path  outside = rig.m_root / "outside.dem";
+			g_clock                 = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
+			                            []( ) { return g_clock; } } ) )
+				return false;
+
+			const std::vector< std::string > names{ "../outside.dem", "fullgame/../../outside.dem",
+			                                        "fullgame/sp/../../../outside.dem", outside.u8string( ) };
+			add_demos( rig, names );
+			bool refused = true;
+
+			for( const std::string& name : names )
+				refused = refused && !rig.m_demos.delete_demo( name.c_str( ) );
+
+			// two resets with one kept: all of these are over the limit. what isn't deleted keeps its row.
+			reset_attempts( rig, 2 );
+
+			const bool kept = fs::exists( outside ) &&
+			                  index_holds( rig, { "sp_a1_intro2_20231114-221326_reset.dem", names[ 3 ], names[ 2 ],
+			                                      names[ 1 ], names[ 0 ] } );
+
+			if( !( refused && kept ) )
+				std::printf( "  refused=%d kept=%d\n", refused, kept );
+
+			return refused && kept;
+		}
+
+		// the clean-up deletes the files on the worker, and their rows go with the next frame, on the game thread.
+		bool test_clean_up_rows( ) {
+			recording_rig_t rig{ "demos_clean_up_rows" };
+			g_clock = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
+			                            []( ) { return g_clock; } } ) )
+				return false;
+
+			// a second reset, with one kept: the first one's file goes.
+			reset_attempts( rig, 1 );
+			++g_clock;
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 150 } );
+			rig.m_demos.files( ).flush( );
+			rig.reopen_store( );
+			const bool file_gone = entry_count( rig.m_root / "demos" ) == 1 &&
+			                       demos::stored_demos( rig.m_store ).size( ) == 2;
+
+			const game_state_t state{ };
+			rig.m_events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+
+			return file_gone && index_holds( rig, { "sp_a1_intro2_20231114-221322_reset.dem" } );
+		}
+
+		// a reset attempt's demo has no finish to show, whatever the player calls its file.
+		bool test_watched_reset( ) {
+			recording_rig_t   rig{ "demos_watched_reset" };
+			const std::string folder = rig.m_user + "/demos";
+			const std::string path   = folder + "/my try.dem";
+			timer::Timer      timer;
+			demos::WatchedRun watched;
+
+			if( !start_deleting( rig ) || !timer.install( { &rig.m_events, &rig.m_store, nullptr } ) ||
+			    !watched.install( { &timer, &rig.m_store, folder, rig.m_user } ) )
+				return false;
+
+			// 565 ticks long, and only the index knows that it was a reset.
+			const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
+			write_file( path, std::string( bytes.begin( ), bytes.end( ) ) );
+			demo_t reset{ };
+			copy_text( reset.m_file, "my try.dem" );
+			copy_text( reset.m_map, "sp_a1_intro2" );
+			rig.m_store.record_demo( reset );
+			rig.reopen_store( );
+
+			const bool watching = watched.watch( path.c_str( ) );
+			watched.flush( );
+
+			// played to its end and past it, the time runs on.
+			game_state_t state{ };
+			state.m_interval_per_tick = default_interval_per_tick;
+			state.m_demo_playback     = true;
+			copy_text( state.m_map, "sp_a1_intro2" );
+
+			for( std::int32_t tick = 100; tick <= 700; tick += 200 ) {
+				state.m_tick = tick;
+				rig.m_events.dispatch( frame_event_t{ static_cast< std::uint64_t >( tick ), 0.016f, &state } );
+			}
+
+			const bool running = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 600;
+
+			if( !( watching && running ) )
+				std::printf( "  watching=%d running=%d ticks=%d\n", watching, running, timer.ticks( ) );
+
+			return watching && running;
 		}
 
 		// which of a demo's commands are blocked. names match without
@@ -921,11 +1334,20 @@ namespace p2sr::tests {
 		    { "demos savestate loads", test_savestate_loads },
 		    { "demos run names", test_run_names },
 		    { "demos run prune", test_run_prune },
+		    { "demos workshop prune", test_workshop_prune },
 		    { "demos run recording", test_run_recording },
 		    { "demos run folder refused", test_run_folder_refused },
 		    { "demos chapter run", test_chapter_run },
+		    { "demos run pb", test_run_pb },
 		    { "demos run through loads", test_run_through_loads },
 		    { "demos keep setting", test_keep_setting },
+		    { "demos keep follows", test_keep_follows },
+		    { "demos delete a run", test_delete_run },
+		    { "demos delete a run in part", test_delete_run_in_part },
+		    { "demos delete refused", test_delete_refused },
+		    { "demos delete outside", test_delete_outside },
+		    { "demos clean-up rows", test_clean_up_rows },
+		    { "demos watched reset", test_watched_reset },
 		    { "demos command matching", test_command_matching },
 		    { "demos command settings", test_command_settings },
 		};

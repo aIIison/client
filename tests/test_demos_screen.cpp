@@ -1,3 +1,4 @@
+#include "callback.h"
 #include "demos/demos.h"
 #include "demos/demos_screen.h"
 #include "display_format.h"
@@ -17,6 +18,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -35,19 +37,33 @@ namespace p2sr::tests {
 			return demo;
 		}
 
+		// one of a full game run's demos: they share the run's folder and its time.
+		demo_t make_run_demo( std::uint32_t number, const char* map, std::int32_t ticks, std::int64_t started_at,
+		                      bool pb ) {
+			demo_t            demo   = make_demo( map, ticks, started_at + number, pb );
+			const std::string folder = demos::run_folder( "fullgame:sp", started_at, ticks );
+			copy_text( demo.m_file, folder + "/" + demos::run_demo_name( number, map ) );
+
+			return demo;
+		}
+
 		// names and categories as the rows show them (sizes and dates:
 		// test_ui's display formats).
 		bool test_formats( ) {
-			// each name, category and reset file as the screen says it.
+			// a chamber's demo and a run's of the same map.
+			const demo_t chamber = make_demo( "sp_a1_intro2", 565, now, false );
+			const demo_t coop    = make_demo( "mp_coop_doors", 565, now, false );
+			const demo_t other   = make_demo( "sp_a2_bts6", 565, now, false );
+			const demo_t run     = make_run_demo( 2, "sp_a1_intro2", 78300, now, false );
+
+			// each name and category as the screen says it.
 			return text_is( demos::map_display_name( "sp_a1_intro2" ), "Portal Carousel" ) &&
 			       text_is( demos::map_display_name( "sp_a2_bts6" ), "Tube Ride" ) &&
 			       text_is( demos::map_display_name( "my_workshop_map" ), "my_workshop_map" ) &&
-			       text_is( demos::demo_category( "sp_a1_intro2" ), "Challenge mode" ) &&
-			       text_is( demos::demo_category( "mp_coop_doors" ), "Coop" ) &&
-			       text_is( demos::demo_category( "sp_a2_bts6" ), "Other" ) &&
-			       demos::reset_demo( "sp_a1_intro2_20261129-140000_reset.dem" ) &&
-			       !demos::reset_demo( "sp_a1_intro2_20261129-140000_9.42.dem" ) && !demos::reset_demo( "" ) &&
-			       !demos::reset_demo( nullptr );
+			       text_is( demos::demo_category( chamber ), "Challenge mode" ) &&
+			       text_is( demos::demo_category( coop ), "Coop" ) &&
+			       text_is( demos::demo_category( other ), "Other" ) &&
+			       text_is( demos::demo_category( run ), "Full game" );
 		}
 
 		// the rows keep the index's order and pass the map and PB filters; a
@@ -142,6 +158,45 @@ namespace p2sr::tests {
 			return map && kind && time && date && size && first;
 		}
 
+		// a run's demos are the full game's, whatever map each is of, and an attempt without a time was reset, whatever
+		// its file is called.
+		bool test_run_rows( ) {
+			// a finished run's, a reset run's, a reset one under another name, and two finished ones, one of them named
+			// like a reset.
+			demo_t index[]{ make_run_demo( 1, "sp_a1_intro2", 78300, now, true ),
+			                make_run_demo( 1, "mp_coop_doors", -1, now - 60, false ),
+			                make_demo( "sp_a1_intro3", -1, now - 120, false ),
+			                make_demo( "sp_a1_intro2", 565, now - 180, false ),
+			                make_demo( "sp_a1_intro4", 690, now - 240, false ) };
+			copy_text( index[ 2 ].m_file, "my try.dem" );
+			copy_text( index[ 4 ].m_file, "almost_reset.dem" );
+
+			const std::int64_t sizes[]{ 1000, 1000, 1000, 1000, 1000 };
+			demos::demo_row_t  rows[ 5 ]{ };
+
+			// what each row says.
+			const char* categories[]{ "Full game", "Full game", "Challenge mode", "Challenge mode", "Challenge mode" };
+			const char* times[]{ "21:45.00", "Reset", "Reset", "9.41", "11.50" };
+
+			bool texts = demos::build_rows( index, sizes, 5, { nullptr, false, nullptr }, rows, 5 ) == 5;
+
+			for( std::size_t row = 0; row < 5; ++row )
+				texts = texts && text_is( rows[ row ].m_category, categories[ row ] ) &&
+				        text_is( rows[ row ].m_time, times[ row ] );
+
+			// a search for the chambers' category doesn't find a run's demos, one for their own does.
+			const std::size_t found    = demos::build_rows( index, sizes, 5, { nullptr, false, "challenge" }, rows, 5 );
+			const bool        chambers = found == 3 && rows[ 0 ].m_index == 2;
+			const std::size_t of_runs  = demos::build_rows( index, sizes, 5, { nullptr, false, "full game" }, rows, 5 );
+			const bool        runs     = of_runs == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1;
+
+			// every reset goes last by time, either way.
+			const bool sorted = sorted_order( index, sizes, demos::sort_t::time, false ) == "34012" &&
+			                    sorted_order( index, sizes, demos::sort_t::time, true ) == "04312";
+
+			return texts && chambers && runs && sorted;
+		}
+
 		// the card's name and what a rename makes of one; the verification
 		// lines a read left empty show the em dash.
 		bool test_names( ) {
@@ -191,72 +246,96 @@ namespace p2sr::tests {
 			       text_is( summary.m_timer, display::missing_text );
 		}
 
-		// what the screen's actions did, in order.
-		struct actions_log_t {
-			std::string   m_log;
-			demos::Demos* m_demos;  // may be null: deleting just logs
-		};
-
-		bool log_play( void* context, const char* path, const char* ) {
-			static_cast< actions_log_t* >( context )->m_log += "play:" + fs::u8path( path ).filename( ).u8string( ) +
-			                                                   ";";
-
-			return true;
-		}
-
-		bool log_delete( void* context, const char* file ) {
-			auto& log = *static_cast< actions_log_t* >( context );
-			log.m_log += std::string( "delete:" ) + file + ";";
-
-			return !log.m_demos || log.m_demos->delete_demo( file );
-		}
-
 		// a store with four demos (newest first: intro2 PB, intro4, intro3
-		// whose file is gone, intro2), files for three of them.
+		// whose file is gone, intro2), files for three of them, and Demos over both, which deletes for the screen.
 		struct rig_t {
-			TempFolder    m_folder{ "demos_screen" };
-			std::string   m_demos_folder{ m_folder.file( "demos" ) };
-			Store         m_store;
-			Events        m_events;
-			Ui            m_ui;
-			game_state_t  m_state{ };
-			actions_log_t m_log{ };
-			demo_t        m_demos[ 4 ]{
+			TempFolder   m_folder{ "demos_screen" };
+			std::string  m_demos_folder{ m_folder.file( "demos" ) };
+			Store        m_store;
+			Events       m_events;
+			Ui           m_ui;
+			game_state_t m_state{ };
+			demo_t       m_demos[ 4 ]{
                 make_demo( "sp_a1_intro2", 601, now - 3000, false ), make_demo( "sp_a1_intro3", 446, now - 2000, true ),
                 make_demo( "sp_a1_intro4", -1, now - 1000, false ), make_demo( "sp_a1_intro2", 565, now, true ) };
+
+			// on events of its own: listeners( ) counts the screen's.
+			Events       m_deleter_events;
+			demos::Demos m_deleter;
+
+			std::string m_log;              // what the screen's actions did, in order
+			bool        m_delete_fails{ };  // as when another program has the files open
 
 			demos::DemosScreen m_screen;
 
 			bool start( ) {
-				// a file for every demo but the intro3 one.
-				std::error_code error;
-				fs::create_directories( fs::u8path( m_demos_folder ), error );
-
 				if( !m_store.open( m_folder.path( ) ) )
 					return false;
 
-				for( const demo_t& demo : m_demos ) {
-					m_store.record_demo( demo );
+				// a file for every demo but the intro3 one.
+				for( const demo_t& demo : m_demos )
+					add( demo, std::strcmp( demo.m_map, "sp_a1_intro3" ) != 0 );
 
-					if( std::strcmp( demo.m_map, "sp_a1_intro3" ) != 0 )
-						write_file( m_demos_folder + "/" + demo.m_file, std::string( 4096, 'd' ) );
-				}
+				demos::demos_sources_t deleter{ };
+				deleter.m_events = &m_deleter_events;
+				deleter.m_store  = &m_store;
+				deleter.m_folder = m_demos_folder;
 
-				// the writes land, and the cache is read back from disk.
-				m_store.close( );
-
-				if( !m_store.open( m_folder.path( ) ) )
+				if( !reopen_store( ) || !m_deleter.install( deleter ) )
 					return false;
 
 				// the screen over that store, its actions logged.
 				demos::DemosScreen::sources_t sources{ };
-				sources.m_ui      = &m_ui;
-				sources.m_store   = &m_store;
-				sources.m_events  = &m_events;
-				sources.m_folder  = m_demos_folder.c_str( );
-				sources.m_actions = { &log_play, &log_delete, nullptr, &m_log };
+				sources.m_ui                = &m_ui;
+				sources.m_store             = &m_store;
+				sources.m_events            = &m_events;
+				sources.m_folder            = m_demos_folder.c_str( );
+				sources.m_actions.m_play    = member_callback< &rig_t::play >;
+				sources.m_actions.m_delete  = member_callback< &rig_t::erase >;
+				sources.m_actions.m_context = this;
 
 				return m_screen.install( sources );
+			}
+
+			// a demo in the index, and its file.
+			void add( const demo_t& demo, bool with_file ) {
+				m_store.record_demo( demo );
+
+				if( !with_file )
+					return;
+
+				const std::string path = m_demos_folder + "/" + demo.m_file;
+				std::error_code   error;
+				fs::create_directories( fs::u8path( path ).parent_path( ), error );
+				write_file( path, std::string( 4096, 'd' ) );
+			}
+
+			// the writes land, and the cache is read back from disk.
+			bool reopen_store( ) {
+				m_store.close( );
+
+				return m_store.open( m_folder.path( ) );
+			}
+
+			bool play( const char* path, const char* ) {
+				m_log += "play:" + fs::u8path( path ).filename( ).u8string( ) + ";";
+
+				return true;
+			}
+
+			bool erase( const char* file ) {
+				m_log += std::string( "delete:" ) + file + ";";
+
+				if( !m_delete_fails )
+					return m_deleter.delete_demo( file );
+
+				// of a run, the first file still goes.
+				std::error_code error;
+
+				if( demos::run_demo( file ) )
+					fs::remove( fs::u8path( m_demos_folder + "/" + file ), error );
+
+				return false;
 			}
 
 			void frame( ) {
@@ -305,7 +384,7 @@ namespace p2sr::tests {
 			const bool pbs = screen.row_count( ) == 2 && screen.rows( )[ 0 ].m_pb && screen.rows( )[ 1 ].m_pb;
 			screen.key( ui_key::down );
 			const bool missing = screen.rows( )[ 1 ].m_index == screen.selected( ) && !screen.play( ) &&
-			                     rig.m_log.m_log.empty( );
+			                     rig.m_log.empty( );
 			screen.set_pbs_only( false );
 
 			// Escape closes it, and with it the frame listener.
@@ -337,7 +416,7 @@ namespace p2sr::tests {
 			// play the newest.
 			const std::string newest = rig.m_demos[ 3 ].m_file;
 
-			const bool played = screen.play( ) && rig.m_log.m_log == "play:" + newest + ";" && !screen.showing( ) &&
+			const bool played = screen.play( ) && rig.m_log == "play:" + newest + ";" && !screen.showing( ) &&
 			                    screen.waiting( ) && rig.listeners( ) == 1;
 
 			// it loads, plays, and the game goes back to its menu.
@@ -375,7 +454,7 @@ namespace p2sr::tests {
 			// the console's play picks the demo by file, open or not.
 			screen.close( );
 			const bool console = screen.play_file( rig.m_demos[ 0 ].m_file ) &&
-			                     rig.m_log.m_log.find( std::string( "play:" ) + rig.m_demos[ 0 ].m_file ) !=
+			                     rig.m_log.find( std::string( "play:" ) + rig.m_demos[ 0 ].m_file ) !=
 			                         std::string::npos &&
 			                     !screen.play_file( "nope.dem" );
 
@@ -388,8 +467,7 @@ namespace p2sr::tests {
 		// are the two newest demos' files gone and their rows forgotten, the older ones still there?
 		bool deleted_pb_and_next( rig_t& rig ) {
 			// the store as read back from disk.
-			rig.m_store.close( );
-			rig.m_store.open( rig.m_folder.path( ) );
+			rig.reopen_store( );
 			demo_t            left[ 8 ]{ };
 			const std::size_t count = rig.m_store.demos( nullptr, left, 8 );
 
@@ -412,27 +490,14 @@ namespace p2sr::tests {
 			if( !rig.start( ) )
 				return false;
 
-			// Demos over the same store does the deleting.
-			demos::Demos           demos;
-			demos::demos_sources_t demo_sources{ };
-			demo_sources.m_events = &rig.m_events;
-			demo_sources.m_store  = &rig.m_store;
-			demo_sources.m_folder = rig.m_demos_folder;
-
-			if( !demos.install( demo_sources ) )
-				return false;
-
-			rig.m_log.m_demos = &demos;
-
 			demos::DemosScreen& screen = rig.m_screen;
 			screen.open( );
 
 			// the newest is a PB: Delete, Delete again, then Escape cancels.
 			screen.key( ui_key::del );
-			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask && rig.m_log.m_log.empty( );
+			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask && rig.m_log.empty( );
 			screen.key( ui_key::del );
-			const bool asked_pb = screen.confirm( ) == demos::DemosScreen::confirm_t::ask_pb &&
-			                      rig.m_log.m_log.empty( );
+			const bool asked_pb = screen.confirm( ) == demos::DemosScreen::confirm_t::ask_pb && rig.m_log.empty( );
 			screen.key( ui_key::escape );
 			const bool cancelled = screen.confirm( ) == demos::DemosScreen::confirm_t::none && screen.showing( ) &&
 			                       screen.row_count( ) == 4;
@@ -442,7 +507,7 @@ namespace p2sr::tests {
 			screen.request_delete( );
 			screen.request_delete( );
 			screen.request_delete( );
-			const bool pb_gone = rig.m_log.m_log == "delete:" + pb_file + ";" && screen.row_count( ) == 3 &&
+			const bool pb_gone = rig.m_log == "delete:" + pb_file + ";" && screen.row_count( ) == 3 &&
 			                     screen.selected( ) == 0 &&
 			                     text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
 
@@ -454,22 +519,198 @@ namespace p2sr::tests {
 			screen.request_delete( );
 			screen.request_delete( );
 			const bool gone = screen.row_count( ) == 2 &&
-			                  rig.m_log.m_log.find( std::string( "delete:" ) + rig.m_demos[ 2 ].m_file ) !=
-			                      std::string::npos;
+			                  rig.m_log.find( std::string( "delete:" ) + rig.m_demos[ 2 ].m_file ) !=
+			                      std::string::npos &&
+			                  text_is( screen.subtitle( ), "2 demos \xC2\xB7 1 personal best" );
 
 			// the files are gone and the store forgot both rows.
-			demos.flush( );
 			const bool forgotten = deleted_pb_and_next( rig );
-
-			// Demos refuses anything that isn't a plain name in its folder.
-			const bool refused = !demos.delete_demo( "../config.ini" ) && !demos.delete_demo( "a\\b.dem" ) &&
-			                     !demos.delete_demo( ".." ) && !demos.delete_demo( "" ) &&
-			                     !demos.delete_demo( nullptr ) && !demos.delete_demo( "C:x.dem" );
-
 			screen.remove( );
-			demos.remove( );
 
-			return asked && asked_pb && cancelled && pb_gone && reselected && gone && forgotten && refused;
+			return asked && asked_pb && cancelled && pb_gone && reselected && gone && forgotten;
+		}
+
+		// adds a full game run over three maps to the rig, between its two newest demos.
+		std::vector< demo_t > add_run( rig_t& rig, bool pb ) {
+			std::vector< demo_t > run{ make_run_demo( 1, "sp_a1_intro1", 78300, now - 600, pb ),
+			                           make_run_demo( 2, "sp_a1_intro2", 78300, now - 600, pb ),
+			                           make_run_demo( 3, "sp_a1_intro1", 78300, now - 600, pb ) };
+
+			for( const demo_t& demo : run )
+				rig.add( demo, true );
+
+			rig.reopen_store( );
+
+			return run;
+		}
+
+		// is nothing of the run left, on disk and in the store, and everything else?
+		bool deleted_run( rig_t& rig, const std::vector< demo_t >& run ) {
+			// the run's folder, and another demo's file.
+			const std::string folder = rig.m_demos_folder + "/";
+			std::error_code   error;
+			const bool        files = !fs::exists( fs::u8path( folder + demos::attempt_of( run[ 0 ].m_file ) ), error ) &&
+			                   fs::exists( fs::u8path( folder + rig.m_demos[ 3 ].m_file ), error );
+
+			// the rows, as read back from disk.
+			rig.reopen_store( );
+			const std::vector< demo_t > left = demos::stored_demos( rig.m_store );
+			bool                        rows = left.size( ) == 4;
+
+			for( const demo_t& demo : left )
+				rows = rows && !demos::run_demo( demo.m_file );
+
+			return files && rows;
+		}
+
+		// one confirmed Delete on a run's demo takes the whole run, and a PB run asks twice; the demo below it is
+		// selected next.
+		bool test_screen_delete_run( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			const std::vector< demo_t > run    = add_run( rig, true );
+			demos::DemosScreen&         screen = rig.m_screen;
+			screen.open( );
+			const bool listed = screen.row_count( ) == 7 && screen.maps( ).size( ) == 4;
+
+			// the run's second demo, in the middle of its three rows.
+			screen.select( 2 );
+			screen.request_delete( );
+			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask;
+			screen.request_delete( );
+			const bool asked_pb = screen.confirm( ) == demos::DemosScreen::confirm_t::ask_pb && rig.m_log.empty( );
+			screen.request_delete( );
+
+			// all three rows are gone, and a map only the run had.
+			const bool gone = rig.m_log == std::string( "delete:" ) + run[ 1 ].m_file + ";" &&
+			                  screen.row_count( ) == 4 && screen.maps( ).size( ) == 3 &&
+			                  text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
+
+			return listed && asked && asked_pb && gone && deleted_run( rig, run );
+		}
+
+		// what a filter hides of the run goes too, and a map's filter with its last demo.
+		bool test_screen_delete_filtered( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			const std::vector< demo_t > run    = add_run( rig, false );
+			demos::DemosScreen&         screen = rig.m_screen;
+			screen.open( );
+			screen.select_map( 0 );
+			const bool filtered = screen.row_count( ) == 2 && screen.maps( )[ 0 ] == "sp_a1_intro1";
+
+			screen.request_delete( );
+			screen.request_delete( );
+			const bool every = screen.row_count( ) == 4 && screen.selected( ) == screen.rows( )[ 0 ].m_index;
+
+			return filtered && every && deleted_run( rig, run );
+		}
+
+		// the list keeps what a failed delete left, to try again.
+		bool test_screen_delete_fails( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			const std::vector< demo_t > run    = add_run( rig, false );
+			demos::DemosScreen&         screen = rig.m_screen;
+			screen.open( );
+			rig.m_delete_fails = true;
+
+			// a chamber's demo stays, and stays selected.
+			screen.select( 4 );
+			screen.request_delete( );
+			screen.request_delete( );
+			const bool stays = screen.row_count( ) == 7 && screen.selected( ) == 4 &&
+			                   screen.confirm( ) == demos::DemosScreen::confirm_t::none;
+
+			// of the run, two of three stay.
+			screen.select( 1 );
+			screen.request_delete( );
+			screen.request_delete( );
+			const bool part = screen.row_count( ) == 6 &&
+			                  text_is( screen.demo( screen.selected( ) ).m_file, run[ 1 ].m_file );
+
+			// the next try takes them.
+			rig.m_delete_fails = false;
+			screen.request_delete( );
+			screen.request_delete( );
+
+			return stays && part && screen.row_count( ) == 4 && deleted_run( rig, run );
+		}
+
+		// the subtitle counts a run as one personal best, and says when the index has more demos than it lists.
+		bool test_screen_subtitle( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			demos::DemosScreen& screen = rig.m_screen;
+			add_run( rig, true );
+			screen.open( );
+			const bool runs = text_is( screen.subtitle( ), "7 demos \xC2\xB7 3 personal bests" );
+
+			// as many as it lists.
+			constexpr auto most = static_cast< std::int64_t >( demos::max_listed );
+
+			for( std::int64_t age = 7; age < most; ++age )
+				rig.add( make_demo( "sp_a1_intro4", 690, now - 5000 - age, false ), false );
+
+			rig.reopen_store( );
+			screen.open( );
+			const bool full = screen.row_count( ) == demos::max_listed &&
+			                  text_is( screen.subtitle( ), "512 demos \xC2\xB7 3 personal bests" );
+
+			// and one that is older than all of them.
+			rig.add( make_demo( "sp_a1_intro4", 600, now - 9000, true ), false );
+			rig.reopen_store( );
+			screen.open( );
+			const bool more = screen.row_count( ) == demos::max_listed &&
+			                  text_is( screen.subtitle( ), "The newest 512 demos \xC2\xB7 3 personal bests" );
+
+			return runs && full && more;
+		}
+
+		// older demos move up into the places a deleted run leaves in a full list, and the selection still goes to the
+		// demo below, wherever they come in.
+		bool test_screen_delete_full( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			demos::DemosScreen& screen = rig.m_screen;
+			add_run( rig, true );
+
+			// two more than it lists.
+			constexpr auto count = static_cast< std::int64_t >( demos::max_listed ) + 2;
+
+			for( std::int64_t age = 7; age < count; ++age )
+				rig.add( make_demo( "sp_a1_intro4", 690, now - 5000 - age, false ), false );
+
+			rig.reopen_store( );
+			screen.open( );
+			const bool full = screen.row_count( ) == demos::max_listed &&
+			                  text_is( screen.subtitle( ), "The newest 512 demos \xC2\xB7 3 personal bests" );
+
+			// by time, the run's three come last before the reset. without them it lists all that are left.
+			screen.sort_by( demos::sort_t::time );
+			screen.select( 1 );
+			screen.request_delete( );
+			screen.request_delete( );
+			screen.request_delete( );
+			const bool all = screen.row_count( ) == demos::max_listed - 1 &&
+			                 text_is( screen.subtitle( ), "511 demos \xC2\xB7 2 personal bests" );
+
+			return full && all && text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
 		}
 
 		// the start of each shown row's file name, in order.
@@ -624,8 +865,7 @@ namespace p2sr::tests {
 			const bool missing = screen.selected( ) == 2 && !screen.rename( "back" );
 
 			// the store holds the new name once its writes landed.
-			rig.m_store.close( );
-			rig.m_store.open( rig.m_folder.path( ) );
+			rig.reopen_store( );
 			demo_t            stored[ 8 ]{ };
 			const std::size_t count = rig.m_store.demos( nullptr, stored, 8 );
 			const bool        index = count == 4 && text_is( stored[ 0 ].m_file, "my pb.dem" ) && stored[ 0 ].m_pb &&
@@ -674,6 +914,7 @@ namespace p2sr::tests {
 		    { "demos screen formats", test_formats },
 		    { "demos screen rows", test_rows },
 		    { "demos screen sort", test_sort },
+		    { "demos screen run rows", test_run_rows },
 		    { "demos screen names", test_names },
 		    { "demos screen sort and search", test_screen_sort_search },
 		    { "demos screen rename", test_screen_rename },
@@ -683,6 +924,11 @@ namespace p2sr::tests {
 		    { "demos screen delete", test_screen_delete },
 		    { "demos screen delete with a held key", test_screen_delete_held },
 		    { "demos screen delete in another order", test_screen_delete_sorted },
+		    { "demos screen delete a run", test_screen_delete_run },
+		    { "demos screen delete a filtered run", test_screen_delete_filtered },
+		    { "demos screen delete that fails", test_screen_delete_fails },
+		    { "demos screen subtitle", test_screen_subtitle },
+		    { "demos screen delete from a full list", test_screen_delete_full },
 		};
 	}
 
