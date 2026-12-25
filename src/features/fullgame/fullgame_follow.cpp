@@ -34,6 +34,10 @@ namespace p2sr::fullgame {
 		m_in_level  = in_level;
 		m_following = true;
 
+		// a guest that is still loading isn't on the host's map yet.
+		if( !m_in_level )
+			m_furthest_map[ 0 ] = '\0';
+
 		// the host's run counts from its start tick: a coop course starts at the host's resume, any other run
 		// after it.
 		if( m_in_level ) {

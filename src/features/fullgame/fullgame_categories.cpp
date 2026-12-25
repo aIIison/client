@@ -98,20 +98,55 @@ namespace p2sr::fullgame {
 		return transition && transition->m_mode == mode;
 	}
 
+	namespace {
+		// a map's place in play order; game_map_count for a map that has none.
+		std::size_t play_place( const char* map ) noexcept {
+			const cm_map_t* maps  = game_maps( );
+			std::size_t     place = 0;
+
+			while( place < game_map_count && std::strcmp( maps[ place ].m_file, map ) != 0 )
+				++place;
+
+			return place;
+		}
+
+		// a coop map outside every course: the calibration course, the hubs and the credits.
+		bool outside_courses( const char* map ) noexcept {
+			const transition_map_t* transition = find_transition_map( map );
+
+			return transition && transition->m_mode == cm_mode_t::coop;
+		}
+	}
+
 	bool leads_to( const category_t& category, const char* map, const char* next ) noexcept {
 		// the hub, or the one from before Art Therapy.
 		if( category.m_coop )
 			return std::strcmp( next, "mp_coop_lobby_3" ) == 0 || std::strcmp( next, "mp_coop_lobby_2" ) == 0;
 
 		// the map after it in play order.
-		const cm_map_t* maps = game_maps( );
+		const std::size_t place = play_place( next );
 
-		for( std::size_t index = 0; index + 1 < game_map_count; ++index ) {
-			if( std::strcmp( maps[ index ].m_file, map ) == 0 )
-				return std::strcmp( maps[ index + 1 ].m_file, next ) == 0;
+		return place > 0 && place < game_map_count && std::strcmp( game_maps( )[ place - 1 ].m_file, map ) == 0;
+	}
+
+	bool skips_to( const char* furthest, const char* map ) noexcept {
+		if( !furthest[ 0 ] || outside_courses( furthest ) || outside_courses( map ) )
+			return false;
+
+		return play_place( map ) > play_place( furthest ) + 1;
+	}
+
+	const char* furthest_map( const category_t& category, const char* furthest, const char* map ) noexcept {
+		if( outside_courses( map ) ) {
+			// a course run starts on its course's first level.
+			const bool course = !outside_courses( category.m_first_map );
+
+			return course ? furthest : map;
 		}
 
-		return false;
+		const bool further = !furthest[ 0 ] || outside_courses( furthest ) || play_place( map ) > play_place( furthest );
+
+		return further ? map : furthest;
 	}
 
 	// -- a run's splits and rules --

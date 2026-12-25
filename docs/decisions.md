@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A full game run that skipped a map never counts
+**Decision:** a run that came to one of its maps without the one before it, by a save or the console, goes on and finishes
+as shown, but it is never stored: no PB, no gold and no attempt. It says "skipped a map". Going back to an earlier map is
+no skip, nor is going on from there up to the map after the furthest one. The mark stays when the player goes back for the
+map left out.
+**Means:** issue 1958. `skips_to` and `furthest_map` in `fullgame_categories.*` are the rule. In coop the levels of a course
+keep their order. The hub is no skip, and a full run may go on from there to any level; a run of one course may not leave
+out a level by the hub. A guest checks the maps it sees itself.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · What the end of a workshop map does
 **Decision:** a finished workshop map shows a panel over the paused map: the time, the PB, Restart, Next map, Back and
 *Keep playing*. The last one is left out when the map's picture is black or fading. The time covers every try since the

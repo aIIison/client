@@ -5,6 +5,7 @@
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame.h"
+#include "game_maps.h"
 #include "store.h"
 
 #include <cstdio>
@@ -72,6 +73,20 @@ namespace p2sr::tests {
 			return m_store.open( folder );
 		}
 	};
+
+	// goes through the maps between the one that runs and map, in no time, so the run skips none.
+	inline void pass_maps_to( fullgame_rig_t& rig, const char* map ) {
+		const cm_map_t* maps  = game_maps( );
+		std::size_t     place = 0;
+
+		while( place < game_map_count && std::strcmp( maps[ place ].m_file, rig.m_state.m_map ) != 0 )
+			++place;
+
+		for( ++place; place < game_map_count && std::strcmp( maps[ place ].m_file, map ) != 0; ++place ) {
+			rig.load( maps[ place ].m_file, 0 );
+			rig.level_end( 0 );
+		}
+	}
 
 	// the timer's split at index has that name and time.
 	inline bool split_is( const fullgame::Timer& timer, std::size_t index, const char* name, std::int32_t ticks ) {

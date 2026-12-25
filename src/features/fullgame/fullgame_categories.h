@@ -337,6 +337,14 @@ namespace p2sr::fullgame {
 	// course's last map leads back to the hub.
 	bool leads_to( const category_t& category, const char* map, const char* next ) noexcept;
 
+	// a run got as far as furthest and is on map now, one of its own: did it leave out a map in between? going back is
+	// no skip, and neither is what is picked in the hub.
+	bool skips_to( const char* furthest, const char* map ) noexcept;
+
+	// how far the run is then: one of the two. a full coop run goes on from the hub to any level, but a course's levels
+	// keep their order over a visit there.
+	const char* furthest_map( const category_t& category, const char* furthest, const char* map ) noexcept;
+
 	// -- a run's splits and rules --
 
 	// the chapter a map belongs to (single player chapters 1 to 9, coop courses 1 to 6). 0 for a map outside
