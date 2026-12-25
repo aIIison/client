@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // what the Full game screen shows of the store and the save folders, as plain values it binds. UI-free, so the
@@ -67,6 +68,25 @@ namespace p2sr::fullgame {
 	// screen opens, never per frame.
 	saves_found_t find_run_saves( const char* run_saves );
 
+	// one of the player's finished runs as the list shows it.
+	struct run_row_t {
+		std::int64_t m_id;     // the store's
+		std::int32_t m_index;  // its row
+		char         m_time[ 16 ];
+		char         m_date[ 24 ];  // when it started, as the Demos screen shows dates
+		bool         m_pb;          // the time that stands as the personal best above the list
+		bool         m_gone;        // deleted: the row folds away
+	};
+
+	// the finished runs played here of the selected category, fastest first. a deleted one keeps its row, folded, until
+	// another category's runs take its place, so every other row stays the same element.
+	struct run_rows_t {
+		std::string                                    m_category;  // the store's key of the runs
+		std::array< run_row_t, 2 * max_store_history > m_rows;
+		std::size_t                                    m_count;
+		std::int32_t                                   m_left;  // those not deleted
+	};
+
 	// everything the screen shows but the Board tab.
 	struct menu_view_t {
 		// the selected category's group, and the group's categories.
@@ -112,4 +132,7 @@ namespace p2sr::fullgame {
 	// the view from the store: the chosen category's group, its PB, sum of best and attempts, the start choice
 	// and the save Continue loads.
 	void build_menu_view( const Store& store, const menu_choices_t& choices, menu_view_t& view );
+
+	// brings the rows up to what the store has now. category is the key its runs are kept under.
+	void show_runs( const Store& store, const char* map, const char* category, run_rows_t& rows );
 }

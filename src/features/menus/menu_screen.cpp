@@ -190,6 +190,8 @@ namespace p2sr::menu {
 		m_waiting        = last[ 0 ] && actions.m_board_pending && actions.m_board_pending( actions.m_context, last );
 		m_board_revision = actions.m_board_revision ? actions.m_board_revision( actions.m_context ) : 0;
 
+		m_store_revision = m_sources.m_store ? m_sources.m_store->revision( ) : 0;
+
 		if( m_sources.m_store )
 			build_view( *m_sources.m_store, last, m_sources.m_unix_time( ), world_record, m_view );
 		else
@@ -495,6 +497,11 @@ namespace p2sr::menu {
 		return actions.m_board_revision && actions.m_board_revision( actions.m_context ) != m_board_revision;
 	}
 
+	// a run was deleted on the Full game screen, over this menu.
+	bool MenuScreen::store_changed( ) const {
+		return m_sources.m_store && m_sources.m_store->revision( ) != m_store_revision;
+	}
+
 	void MenuScreen::frame( const frame_event_t& event ) {
 		// the game's own menu is up when no map runs and none is loading.
 		const bool enabled = m_enabled.load( std::memory_order_relaxed );
@@ -504,7 +511,7 @@ namespace p2sr::menu {
 			open( );
 		else if( !at_menu && m_open )
 			close( );
-		else if( m_open && boards_answered( ) )
+		else if( m_open && ( boards_answered( ) || store_changed( ) ) )
 			refresh( );
 
 		// the next picture, every ChamberBackdrop::slide_seconds.

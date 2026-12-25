@@ -92,6 +92,23 @@ namespace p2sr {
 		m_key   = category ? category : "";
 	}
 
+	// the run that runs( ) gives with this id; false without one.
+	bool Store::impl_t::listed_run( std::int64_t id, run_t& found ) {
+		const std::lock_guard lock{ m_cache_mutex };
+
+		for( const chamber_t& chamber : m_cache.m_chambers ) {
+			for( const run_t& run : chamber.m_runs ) {
+				if( run.m_id != id )
+					continue;
+
+				found = run;
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	// -- waiting for the worker --
 
 	// block until every write queued before the call is on disk.
@@ -266,6 +283,15 @@ namespace p2sr {
 		m_impl->enqueue( impl_t::job_kind_t::forget_demo, [ & ]( impl_t::job_t& job ) { job.m_demo = forgotten; } );
 	}
 
+	void Store::forget_run( std::int64_t id ) {
+		// SQLite gives the id of a deleted run out again, so the job names the run by its time and start too.
+		run_t run{ };
+		if( !m_impl->listed_run( id, run ) )
+			return;
+
+		m_impl->enqueue( impl_t::job_kind_t::forget_run, [ & ]( impl_t::job_t& job ) { job.m_run = run; } );
+	}
+
 	// -- reading from the cache --
 
 	bool Store::chamber( const char* map, const char* category, chamber_stats_t& stats ) const {
@@ -406,6 +432,21 @@ namespace p2sr {
 
 		const std::size_t count = std::min( capacity, chamber->m_pbs.size( ) );
 		std::copy_n( chamber->m_pbs.begin( ), count, pbs );
+
+		return count;
+	}
+
+	std::size_t Store::runs( const char* map, const char* category, run_t* runs, std::size_t capacity ) const {
+		if( !map || !category || !runs )
+			return 0;
+
+		const std::lock_guard    lock{ m_impl->m_cache_mutex };
+		const impl_t::chamber_t* chamber = m_impl->find_chamber( map, category );
+		if( !chamber )
+			return 0;
+
+		const std::size_t count = std::min( capacity, chamber->m_runs.size( ) );
+		std::copy_n( chamber->m_runs.begin( ), count, runs );
 
 		return count;
 	}

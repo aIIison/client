@@ -123,6 +123,14 @@ namespace p2sr {
 		std::uint32_t m_split_count;  // the splits it reached
 	};
 
+	// one finished run of the player's own.
+	struct run_t {
+		std::int64_t m_id;  // names it for forget_run( )
+		std::int32_t m_ticks;
+		std::int64_t m_started_at;
+		bool         m_pb;
+	};
+
 	// the rows of an import: an array and its length, or nothing.
 	template < typename row_t >
 	struct rows_t {
@@ -171,6 +179,9 @@ namespace p2sr {
 		void record_demo( const demo_t& demo );
 		void forget_demo( const char* file );
 
+		// deletes one of them with its splits. PB, PB history, golds and history follow from what is left. queued like every write.
+		void forget_run( std::int64_t id );
+
 		// reads from the cache. false or 0 when there is nothing.
 		bool        chamber( const char* map, const char* category, chamber_stats_t& stats ) const;
 		bool        session( session_stats_t& stats ) const;
@@ -186,6 +197,9 @@ namespace p2sr {
 		// (no_time for the first) and when it was set. from the cache, like
 		// recent_pbs( ); at most max_store_history.
 		std::size_t pb_history( const char* map, const char* category, pb_t* pbs, std::size_t capacity ) const;
+
+		// the finished runs played here in run mode, fastest first, at most max_store_history. from the cache, like pb_history( ).
+		std::size_t runs( const char* map, const char* category, run_t* runs, std::size_t capacity ) const;
 
 		// where a chamber's reset attempts ended, run and practice alike: counts[ n ] is how many reached n splits, so
 		// 0 is the first segment, and what doesn't fit counts in the last. returns how many counts are filled: the

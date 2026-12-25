@@ -12,5 +12,6 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/data/store_cache.cpp
   src/data/store_database.cpp
   src/data/store_imports.cpp
+  src/data/store_runs.cpp
   src/data/store_worker.cpp
 )

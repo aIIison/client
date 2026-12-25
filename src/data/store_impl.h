@@ -18,7 +18,8 @@
 #include <utility>
 #include <vector>
 
-// the store behind Store (store.h): what store.cpp, store_worker.cpp, store_imports.cpp and store_cache.cpp share.
+// the store behind Store (store.h): what store.cpp, store_worker.cpp, store_runs.cpp, store_imports.cpp and
+// store_cache.cpp share.
 // the game thread never touches the disk: it queues writes for one worker thread and reads from memory.
 
 // reads copy out of an in-memory cache. only the worker changes it (mod_set updates its own map directly), and never
@@ -32,6 +33,7 @@ namespace p2sr {
 			attempt,
 			demo,
 			forget_demo,
+			forget_run,
 			board,
 			mod_value,
 			board_import,
@@ -68,6 +70,7 @@ namespace p2sr {
 		struct job_t {
 			job_kind_t   m_kind;
 			std::int64_t m_time;  // session start, or when a response was fetched
+			run_t        m_run;   // forget_run only: as it was listed
 
 			// an attempt with its splits.
 			attempt_t              m_attempt;
@@ -109,6 +112,7 @@ namespace p2sr {
 			std::vector< split_t >       m_pb_splits;
 			std::vector< split_t >       m_golds;   // best segments, in split order
 			std::vector< pb_t >          m_pbs;     // this chamber's PBs, newest first
+			std::vector< run_t >         m_runs;    // finished run-mode attempts, fastest first
 			std::vector< std::uint32_t > m_resets;  // reset attempts by splits reached; at most max_store_splits + 1
 
 			std::int32_t m_board_pb_ticks{ no_time };  // the imported board PB
@@ -159,7 +163,8 @@ namespace p2sr {
 			std::string            m_map;
 			std::string            m_category;
 			std::int64_t           m_id;
-			std::int64_t           m_set_at;  // when it ended
+			std::int64_t           m_session_id;  // 0 without a session
+			std::int64_t           m_set_at;      // when it ended
 			bool                   m_pb;
 			std::int32_t           m_previous_pb;
 			std::vector< split_t > m_golds;  // the chamber's, this attempt's included
@@ -273,6 +278,7 @@ namespace p2sr {
 		// store isn't open. store.cpp
 		template < typename fill_t >
 		void enqueue( job_kind_t kind, const fill_t& fill );
+		bool listed_run( std::int64_t id, run_t& found );
 		void wait_for_writes( );
 
 		// everything from here on runs on the worker thread, which owns the database connection. a committed batch
@@ -292,15 +298,26 @@ namespace p2sr {
 		bool insert_attempt( const job_t& job, written_attempt_t& written );
 		bool insert_splits( store_database::Statement& insert, std::int64_t attempt_id, const split_t* splits,
 		                    std::size_t count );
+		bool write_bests( const job_t& job, written_attempt_t& written );
 		bool write_pb( const written_attempt_t& written, std::int32_t ticks );
 		bool update_golds( const job_t& job, written_attempt_t& written );
 		void cache_attempt( const job_t& job, written_attempt_t& written );
+		void cache_run( const job_t& job, const written_attempt_t& written, chamber_t& chamber );
 		void cache_pb( const job_t& job, const written_attempt_t& written, chamber_t& chamber );
 		bool write_demo( const job_t& job );
 		bool write_forget_demo( const job_t& job );
 		void erase_demo( const std::string& file );
 		bool write_board( const job_t& job );
 		bool write_mod_value( const job_t& job );
+
+		// store_runs.cpp: deleting a run of the player's own.
+		bool        write_forget_run( const job_t& job );
+		bool        find_run( const run_t& listed, job_t& run, written_attempt_t& written );
+		bool        read_attempt( const store_database::Statement& row, job_t& job, written_attempt_t& written );
+		std::string finish_name( const written_attempt_t& chamber, const job_t& run );
+		bool        reopen_golds( const written_attempt_t& chamber, const job_t& run );
+		bool        delete_run( const written_attempt_t& chamber );
+		bool        write_bests_again( written_attempt_t& written, const std::string& finish );
 
 		// store_imports.cpp: writing what comes from the boards or another timer.
 		bool        write_import( const job_t& job );
@@ -317,19 +334,25 @@ namespace p2sr {
 		static bool recorded_here( const std::vector< std::int64_t >& starts, std::int64_t started_at );
 
 		// store_cache.cpp: rebuilding the cache from disk. each load gives SQLite's result.
-		int         load_cache( );
-		int         load_attempt_counts( cache_t& cache );
-		int         load_pbs( cache_t& cache );
-		int         load_times( cache_t& cache );
-		int         load_resets( cache_t& cache );
-		int         load_golds( cache_t& cache );
-		int         load_recent_pbs( cache_t& cache );
-		int         load_chamber_pbs( cache_t& cache );
-		int         load_board_pbs( cache_t& cache );
-		int         load_splits_imports( cache_t& cache );
-		int         load_demos( cache_t& cache );
-		int         load_mod_values( std::map< mod_key_t, std::string >& values );
-		int         load_session( cache_t& cache );
+		int load_cache( );
+		int load_records( );  // all but the mods' values
+		int load_attempt_counts( cache_t& cache );
+		int load_pbs( cache_t& cache );
+		int load_times( cache_t& cache );
+		int load_runs( cache_t& cache );
+		int load_resets( cache_t& cache );
+		int load_golds( cache_t& cache );
+		int load_recent_pbs( cache_t& cache );
+		int load_chamber_pbs( cache_t& cache );
+		int load_board_pbs( cache_t& cache );
+		int load_splits_imports( cache_t& cache );
+		int load_demos( cache_t& cache );
+		int load_mod_values( std::map< mod_key_t, std::string >& values );
+		int load_session( cache_t& cache );
+
+		// a split of a row, from its name and ticks columns.
+		static split_t read_split( const store_database::Statement& row, int name, int ticks );
+
 		static void add_import_gold( chamber_t& chamber, const split_t& gold );
 		static void count_reset( chamber_t& chamber, std::size_t reached, std::uint32_t count );
 	};

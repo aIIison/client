@@ -218,6 +218,54 @@ namespace p2sr::fullgame {
 		}
 	}
 
+	namespace {
+		// a run's row, for a category with this PB.
+		run_row_t run_row( const run_t& run, std::size_t index, std::int32_t pb_ticks ) {
+			run_row_t row{ };
+			row.m_id    = run.m_id;
+			row.m_index = static_cast< std::int32_t >( index );
+			row.m_pb    = run.m_pb && run.m_ticks == pb_ticks;
+			display::format_time( run.m_ticks, row.m_time, sizeof( row.m_time ) );
+			display::format_date( run.m_started_at, row.m_date, sizeof( row.m_date ) );
+
+			return row;
+		}
+	}
+
+	void show_runs( const Store& store, const char* map, const char* category, run_rows_t& rows ) {
+		std::array< run_t, max_store_history > runs{ };
+		const std::size_t                      count = store.runs( map, category, runs.data( ), runs.size( ) );
+
+		// an imported PB that is faster than every run here is no row's.
+		chamber_stats_t stats{ };
+		store.chamber( map, category, stats );
+
+		// another category's rows go, and so do folded ones that leave no room.
+		if( rows.m_category != category || rows.m_count + count > rows.m_rows.size( ) ) {
+			rows.m_category = category;
+			rows.m_count    = 0;
+		}
+
+		// the rows there are: each has the next run, or its run is gone.
+		std::size_t next = 0;
+		for( std::size_t index = 0; index < rows.m_count; ++index ) {
+			run_row_t& row = rows.m_rows[ index ];
+			if( row.m_gone )
+				continue;
+
+			if( next < count && runs[ next ].m_id == row.m_id )
+				row = run_row( runs[ next++ ], index, stats.m_pb_ticks );
+			else
+				row.m_gone = true;
+		}
+
+		// the rest comes after them.
+		for( ; next < count; ++next, ++rows.m_count )
+			rows.m_rows[ rows.m_count ] = run_row( runs[ next ], rows.m_count, stats.m_pb_ticks );
+
+		rows.m_left = static_cast< std::int32_t >( count );
+	}
+
 	void build_menu_view( const Store& store, const menu_choices_t& choices, menu_view_t& view ) {
 		const group_t group = category_group( *choices.m_category );
 

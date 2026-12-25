@@ -37,6 +37,7 @@ namespace p2sr::tests {
 	test_table_t client_tests( ) noexcept;
 	test_table_t boot_tests( ) noexcept;
 	test_table_t data_tests( ) noexcept;
+	test_table_t store_runs_tests( ) noexcept;
 	test_table_t config_tests( ) noexcept;
 	test_table_t timer_tests( ) noexcept;
 	test_table_t timer_comparison_tests( ) noexcept;
@@ -113,6 +114,7 @@ namespace p2sr::tests {
 	test_table_t cm_finish_board_tests( ) noexcept;
 	test_table_t workshop_tests( ) noexcept;
 	test_table_t menus_tests( ) noexcept;
+	test_table_t fullgame_runs_tests( ) noexcept;
 	test_table_t demos_screen_tests( ) noexcept;
 	test_table_t hud_tests( ) noexcept;
 	test_table_t hud_layout_tests( ) noexcept;
