@@ -70,9 +70,10 @@ namespace p2sr::tests {
 		std::string           m_text;
 	};
 
-	// a checked-in file under tests/, e.g. "fixtures/leaderboard/maps.json".
+	// the whole path of a checked-in file under tests/, e.g. "fixtures/leaderboard/maps.json". __FILE__ is a relative
+	// one where ccache calls the compiler, and RmlUi can't follow such a path to the files a page links.
 	inline std::string fixture_path( const char* name ) {
-		return ( std::filesystem::path{ __FILE__ }.parent_path( ) / name ).u8string( );
+		return std::filesystem::absolute( std::filesystem::path{ __FILE__ }.parent_path( ) / name ).u8string( );
 	}
 
 	// a file's contents; empty when it is missing.
