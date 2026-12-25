@@ -29,10 +29,9 @@ namespace p2sr::workshop {
 
 	download_functions_t find_download_functions( );
 
-	// fetches one map the player picked into the client's own folder. Steam downloads it into its own folder first, which
-	// tells how far it is, and then writes its copy to ours: the game's memory never holds it. a worker does the rest, and
-	// fetches the map's picture meanwhile, for the loading screen.
-	// nothing runs per frame while nothing downloads. game thread only.
+	// fetches one map the player picked into the client's own folder. Steam downloads it into its own first, which tells
+	// how far it is, and then writes its copy to ours: the game's memory never holds it. a worker does the rest, the map's
+	// picture too. nothing runs per frame while nothing downloads. game thread only.
 	class MapDownload {
 	public:
 		// how often Steam is asked how far it is.

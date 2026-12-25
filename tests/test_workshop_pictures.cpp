@@ -182,6 +182,13 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		void fetch_picture( Pictures& pictures, std::uint64_t id ) {
+			pictures.request( { { id, std::string{ server_address } + std::to_string( id ) + "/" } } );
+
+			for( int tries = 0; tries < 5000 && !pictures.tick( ); ++tries )
+				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+		}
+
 		// the picture behind the page stays however many others come after it.
 		bool test_picture_kept( ) {
 			page_rig_t      server;
@@ -190,19 +197,12 @@ namespace p2sr::tests {
 			pictures.set_transport( member_callback< &page_rig_t::send_picture >, &server );
 			pictures.set_backdrop( &backdrop );
 
-			const auto fetch = [ &pictures ]( std::uint64_t id ) {
-				pictures.request( { { id, std::string{ server_address } + std::to_string( id ) + "/" } } );
-
-				for( int tries = 0; tries < 5000 && !pictures.tick( ); ++tries )
-					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
-			};
-
-			fetch( 1 );
-			fetch( 2 );
+			fetch_picture( pictures, 1 );
+			fetch_picture( pictures, 2 );
 			backdrop.show( pictures.behind( 1 ) );
 
 			for( std::uint64_t id = 3; id < 3 + Pictures::capacity; ++id )
-				fetch( id );
+				fetch_picture( pictures, id );
 
 			return pictures.behind( 1 )[ 0 ] && !pictures.behind( 2 )[ 0 ] && pictures.behind( 3 + Pictures::capacity - 1 )[ 0 ];
 		}
