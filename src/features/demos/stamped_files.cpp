@@ -1,5 +1,6 @@
 #include "stamped_files.h"
 
+#include "folders.h"
 #include "text.h"
 
 #include <algorithm>
@@ -48,12 +49,15 @@ namespace p2sr::demos {
 			fs::recursive_directory_iterator entry{ folder, options, error }, last;
 
 			for( ; !error && entry != last; entry.increment( error ) ) {
+				// a folder that can't be opened would end the walk: it is passed over.
+				if( entry->is_directory( error ) && listing_error( entry->path( ) ) )
+					entry.disable_recursion_pending( );
+
 				if( !entry->is_regular_file( error ) )
 					continue;
 
 				// relative to the game folder: a demo never carries where the player installed the game.
-				std::string path = entry->path( ).lexically_relative( root ).u8string( );
-				forward_slashes( path );
+				std::string path = path_text( entry->path( ).lexically_relative( root ) );
 
 				if( run_file( "/" + path ) )
 					files.push_back( std::move( path ) );
@@ -81,7 +85,7 @@ namespace p2sr::demos {
 
 		// the game's own folders: portal2, its DLCs and the update.
 		for( fs::directory_iterator folder{ root, error }, end; !error && folder != end; folder.increment( error ) ) {
-			const std::string name = folder->path( ).filename( ).u8string( );
+			const std::string name = path_text( folder->path( ).filename( ) );
 
 			if( !folder->is_directory( error ) || ( !starts_with( name, "portal2" ) && name != "update" ) )
 				continue;

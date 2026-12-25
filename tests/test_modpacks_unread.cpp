@@ -1,18 +1,16 @@
 // a modpack's files and folders the client can't list or read: they are passed over, and the page says so.
 
+#include "folders_test_support.h"
 #include "modpacks_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 
-#include "linux_build.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/vpk.h"
 
 #include <filesystem>
-#include <fstream>
 #include <string>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -23,16 +21,6 @@ namespace p2sr::tests {
 		using modpacks::scan;
 		using modpacks::scan_job_t;
 		using modpacks::write_vpk_directory;
-
-		// a file in the modpacks folder with a path write_in can't take.
-		bool write_wide( const TempFolder& folder, const wchar_t* name ) {
-			const fs::path  file = fs::u8path( folder.file( "modpacks" ) ) / name;
-			std::error_code error;
-			fs::create_directories( file.parent_path( ), error );
-			std::ofstream{ file } << "x";
-
-			return fs::exists( file, error );
-		}
 
 		// Windows takes names no text can hold, here with half of a UTF-16 pair. a modpack with one is left out, shown
 		// with a '?'; a modpack's file with one isn't loaded, only counted. the scan goes on.
@@ -50,14 +38,18 @@ namespace p2sr::tests {
 
 			for( const wchar_t* name : { L"b\xD800.vpk", L"HD\xD800/a.vmt", L"loose/materials/bad\xD800.vmt",
 			                             L"loose/materials/deep\xD800/inside.vmt", L"loose/own\xD800.vpk" } )
-				ok = ok && write_wide( folder, name );
+				ok = ok && write_unnamed( fs::u8path( folder.file( "modpacks" ) ), name );
+
+			// and one in the client's own cache, which holds nothing but what it built: it goes.
+			const fs::path cache = fs::u8path( folder.file( "cache" ) );
+			ok                   = ok && write_unnamed( cache, L"old\xD800.vpk" );
 
 			scan_job_t job;
 			job.m_packs_folder         = folder.file( "modpacks" );
 			job.m_cache_folder         = folder.file( "cache" );
 			job.m_order                = parse_order( "loose:1,pack_dir.vpk:0" );
 			const scan_result_t result = scan( job );
-			if( !ok || result.m_packs.size( ) != 2 || result.m_mounts.size( ) != 1 )
+			if( !ok || result.m_packs.size( ) != 2 || result.m_mounts.size( ) != 1 || fs::exists( cache / L"old\xD800.vpk" ) )
 				return false;
 
 			// the good file alone is mounted and in the manifest.
@@ -69,33 +61,6 @@ namespace p2sr::tests {
 			       result.m_left_out == std::vector< std::string >{ "HD?", "b?.vpk" };
 		}
 
-		// a folder in a modpack's materials that nobody can open. on Windows its path is longer than the 260 characters
-		// it takes, which only this prefix gets around; on Linux it is without permission. false when it opens all the
-		// same, as it does for the root user.
-		bool make_closed_folder( const TempFolder& folder, const std::string& name, fs::path& closed ) {
-			const fs::path path = fs::u8path( folder.file( "modpacks/partial/materials" ) ) / name;
-			closed              = os::linux_build ? fs::path{ } : fs::path{ "\\\\?\\" };
-			closed += fs::path{ path }.make_preferred( );
-
-			std::error_code error;
-			fs::create_directories( closed, error );
-			std::ofstream{ closed / "inside.vmt" } << "x";
-			if( os::linux_build )
-				fs::permissions( closed, fs::perms::none, error );
-
-			const fs::directory_iterator first{ path, error };
-			return static_cast< bool >( error );
-		}
-
-		// so that the test's folder can be deleted.
-		void delete_closed_folder( const fs::path& closed ) {
-			std::error_code error;
-			if( os::linux_build )
-				fs::permissions( closed, fs::perms::owner_all, error );
-
-			fs::remove_all( closed, error );
-		}
-
 		// a modpack with a folder that can't be opened: the row names it, and the files around it are loaded.
 		bool test_closed_folder( ) {
 			const TempFolder folder{ "modpacks_closed_folder" };
@@ -105,8 +70,9 @@ namespace p2sr::tests {
 			                     write_in( folder, "modpacks/partial/models/z.mdl", "z" );
 
 			const std::string deep( 100, 'm' );
+			const fs::path    materials = fs::u8path( folder.file( "modpacks/partial/materials" ) );
 			fs::path          closed;
-			if( !make_closed_folder( folder, os::linux_build ? "locked" : deep + "/" + deep, closed ) ) {
+			if( !make_closed_folder( materials / ( os::linux_build ? "locked" : deep + "/" + deep ), "inside.vmt", closed ) ) {
 				delete_closed_folder( closed );
 				return os::linux_build;
 			}
@@ -129,6 +95,32 @@ namespace p2sr::tests {
 			const bool         line = text_is( pack.m_error.c_str( ), ( os::linux_build ? on_linux : on_windows ).c_str( ) );
 
 			return line && pack.m_materials == 2 && pack.m_models == 1 && result.m_mounts[ 0 ].m_files.size( ) == 3;
+		}
+
+		// one that can't be opened and has no name either: the row shows what it can of it.
+		bool test_closed_unnamed_folder( ) {
+			if( os::linux_build )
+				return true;
+
+			const TempFolder  folder{ "modpacks_closed_unnamed" };
+			const bool        written = write_in( folder, "modpacks/partial/materials/a.vmt", "a" );
+			const std::string deep( 100, 'm' );
+
+			fs::path path = fs::u8path( folder.file( "modpacks/partial/materials" ) ) / deep / deep;
+			fs::path closed;
+			path += L"\xD800";
+			const bool made = make_closed_folder( path, "inside.vmt", closed );
+
+			scan_job_t job;
+			job.m_packs_folder         = folder.file( "modpacks" );
+			job.m_cache_folder         = folder.file( "cache" );
+			job.m_order                = parse_order( "partial:1" );
+			const scan_result_t result = scan( job );
+			delete_closed_folder( closed );
+
+			const std::string line = "the folder " + deep + "? isn't loaded: its path may be too long";
+			return written && made && result.m_packs.size( ) == 1 && result.m_packs[ 0 ].m_materials == 1 &&
+			       text_is( result.m_packs[ 0 ].m_error.c_str( ), line.c_str( ) );
 		}
 
 		// a loose file that can't be read: the row names it, and cuts a long path so that the reason still fits.
@@ -154,6 +146,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "modpacks names that are no text", &test_broken_names },
 		    { "modpacks folder that can't be opened", &test_closed_folder },
+		    { "modpacks folder that can't be opened or named", &test_closed_unnamed_folder },
 		    { "modpacks file that can't be read", &test_unread_file },
 		};
 	}

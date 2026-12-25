@@ -1,6 +1,7 @@
 #include "crosshair_pictures.h"
 
 #include "files.h"
+#include "folders.h"
 #include "text.h"
 
 #include <algorithm>
@@ -171,7 +172,7 @@ namespace p2sr::crosshair {
 		fs::directory_iterator entry{ root, fs::directory_options::skip_permission_denied, error };
 
 		for( const fs::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
-			const std::string file = entry->path( ).filename( ).u8string( );
+			const std::string file = shown_name( entry->path( ) );
 			std::error_code   kind;
 
 			// a picture, or a folder with a set?

@@ -3,6 +3,7 @@
 
 #include "files.h"
 #include "blake3.h"
+#include "folders.h"
 #include "text.h"
 #include "vpk.h"
 
@@ -47,29 +48,6 @@ namespace p2sr::modpacks {
 
 		std::string without_suffix( const std::string& path, const char* suffix ) {
 			return path.substr( 0, path.size( ) - std::char_traits< char >::length( suffix ) );
-		}
-
-		// a path as text. false when it has none: Windows takes names UTF-8 can't hold, with half of a UTF-16 pair.
-		bool path_to_text( const fs::path& path, std::string& text ) {
-			try {
-				text = path.generic_u8string( );
-				return true;
-			} catch( const std::system_error& ) {
-				return false;
-			}
-		}
-
-		// the name of a folder or file as text. one that has none keeps its ASCII characters, with '?' for the others.
-		std::string name_text( const fs::path& path ) {
-			const fs::path name = path.filename( );
-			std::string    text;
-			if( path_to_text( name, text ) )
-				return text;
-
-			for( const fs::path::value_type unit : name.native( ) )
-				text += static_cast< std::uint32_t >( unit ) < 0x80 ? static_cast< char >( unit ) : '?';
-
-			return text;
 		}
 
 		// a path for a modpack's row on the page, which holds 255 bytes: a long one is cut, so that what is said about it
@@ -200,8 +178,8 @@ namespace p2sr::modpacks {
 		void list_file( const fs::directory_entry& entry, const fs::path& folder, pack_files_t& files,
 		                path_list_t& top_vpks, pack_info_t& info ) {
 			// the game can't ask for a file whose name has no text: it isn't loaded, nor part of the manifest.
-			std::string relative;
-			if( !path_to_text( entry.path( ).lexically_relative( folder ), relative ) ) {
+			const std::string relative = path_text( entry.path( ).lexically_relative( folder ) );
+			if( relative.empty( ) ) {
 				++info.m_unused;
 				return;
 			}
@@ -244,9 +222,9 @@ namespace p2sr::modpacks {
 				return;
 
 			// where it is in the modpack, or the modpack's own folder.
-			std::string path;
-			if( folder == pack || !path_to_text( folder.lexically_relative( pack ), path ) )
-				path = name_text( folder );
+			std::string path = folder == pack ? std::string{ } : path_text( folder.lexically_relative( pack ) );
+			if( path.empty( ) )
+				path = shown_name( folder );
 
 			const char* why = error == std::errc::permission_denied ? "the client has no access to it"
 			                                                        : "its path may be too long";
@@ -256,8 +234,7 @@ namespace p2sr::modpacks {
 
 		// whether a folder's files can be listed; when they can't, the modpack's row says so.
 		bool listable( const fs::path& pack, const fs::path& folder, pack_info_t& info ) {
-			std::error_code              error;
-			const fs::directory_iterator first{ folder, error };
+			const std::error_code error = listing_error( folder );
 			if( error )
 				note_unread( info, pack, folder, error );
 
@@ -328,7 +305,7 @@ namespace p2sr::modpacks {
 				std::error_code error;
 				for( fs::directory_iterator it{ packs, error }, end; !error && it != end; it.increment( error ) ) {
 					std::error_code   type_error;
-					const std::string name  = name_text( it->path( ) );
+					const std::string name  = shown_name( it->path( ) );
 					const std::string other = normalize_path( name.c_str( ) );
 					if( it->is_regular_file( type_error ) && archive_base( other ) == base )
 						top_vpks.emplace_back( other, it->path( ) );
@@ -566,7 +543,7 @@ namespace p2sr::modpacks {
 		void clean_cache( const scan_t& scan ) {
 			std::error_code error;
 			for( fs::directory_iterator it{ scan.m_cache, error }, end; !error && it != end; it.increment( error ) ) {
-				const std::string path = it->path( ).generic_u8string( );
+				const std::string path = path_text( it->path( ) );
 				if( !used( path, scan.m_job.m_mounted ) && !used( path, scan.m_result.m_mounts ) )
 					remove_file( it->path( ) );
 			}
@@ -580,7 +557,7 @@ namespace p2sr::modpacks {
 		for( fs::directory_iterator it{ fs::u8path( folder ), error }, end; !error && it != end;
 		     it.increment( error ) ) {
 			std::error_code   type_error;
-			const std::string name = name_text( it->path( ) );
+			const std::string name = shown_name( it->path( ) );
 			if( it->is_directory( type_error ) )
 				names.push_back( name );
 			else if( it->is_regular_file( type_error ) )

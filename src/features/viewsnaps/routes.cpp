@@ -1,6 +1,7 @@
 #include "routes.h"
 
 #include "files.h"
+#include "folders.h"
 #include "json.h"
 #include "snap_math.h"
 
@@ -202,7 +203,7 @@ namespace p2sr::viewsnaps {
 
 		// the map a file is for; empty when it isn't a route file.
 		std::string map_of( const fs::path& path ) {
-			const std::string name   = path.filename( ).u8string( );
+			const std::string name   = path_text( path.filename( ) );
 			const std::size_t length = std::strlen( route_extension );
 
 			if( name.size( ) <= length || name.compare( name.size( ) - length, length, route_extension ) != 0 )
