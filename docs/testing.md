@@ -84,7 +84,9 @@ package the way a tester would.
      turns it off with `p2sr_feature no_focus_sleep 0`.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
-     the player's screen. Its profile is its own too (#868), made by `New-LinuxTestProfile` in
+     the player's screen. Both end with the game they started, so `tests/game/game_restart.ps1`,
+     whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`). The
+     game's profile is its own too (#868), made by `New-LinuxTestProfile` in
      `scripts/lib/game_process.ps1` under `/tmp/p2sr-test` like the Windows one: a `gameinfo.txt`
      that mounts the install's folders by absolute path, its own `cfg/` and hard links to the
      workshop maps. The engine lowercases the paths it opens, so a `TMPDIR` with capitals is

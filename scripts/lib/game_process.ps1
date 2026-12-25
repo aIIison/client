@@ -8,7 +8,9 @@
 # throwaway profile, so the user's own autoexec, plugins and saves are
 # untouched. Linux: the same kind
 # of throwaway profile (New-LinuxTestProfile) under a headless compositor
-# (gamescope, else xvfb-run), so nothing reaches the user's display.
+# (gamescope, else xvfb-run), so nothing reaches the user's display. Both end
+# with the game they started, so a test whose game starts itself again brings
+# a display of its own (Start-HiddenDisplay).
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
 . (Join-Path $PSScriptRoot 'test_settings.ps1')
@@ -181,6 +183,28 @@ function Initialize-TestConfig([string]$UserData, [int]$FpsMax = 0, [switch]$Ins
     if ($InstantSavestates) { [IO.File]::WriteAllText((Join-Path $UserData 'instant_savestates_ran'), "a test start with instant savestates`n") }
 }
 
+# Linux: a hidden display that stays until Stop-HiddenDisplay, for -Display of
+# Start-BackgroundGame. Returns its Xvfb's process with the display's name.
+function Start-HiddenDisplay {
+    if (-not (Get-Command Xvfb -ErrorAction SilentlyContinue)) { throw 'Xvfb is not installed; a test that restarts the game needs a display that outlives the first one.' }
+    # it takes a free display and writes the number once programs can connect, or
+    # ends without one. sh drops its warnings, which would end a background job.
+    $start = New-Object Diagnostics.ProcessStartInfo('sh')
+    $start.RedirectStandardOutput = $true
+    $start.ArgumentList.Add('-c')
+    $start.ArgumentList.Add('exec Xvfb -displayfd 1 -screen 0 1280x720x24 -nolisten tcp 2> /dev/null')
+    $server = [Diagnostics.Process]::Start($start)
+    $number = $server.StandardOutput.ReadLine()
+    if (-not $number) { throw 'Xvfb found no display to open.' }
+    return [pscustomobject]@{ Name = ":$number"; Server = $server }
+}
+
+# ends it, by the signal that lets Xvfb remove its lock file.
+function Stop-HiddenDisplay($Display) {
+    if (-not $Display.Server.HasExited) { & kill $Display.Server.Id }
+    if (-not $Display.Server.WaitForExit(15000)) { Write-Warning "the hidden display $($Display.Name) (pid $($Display.Server.Id)) didn't end" }
+}
+
 # starts the game in <GameRoot> without it ever reaching the user's screen.
 # -Boot is our boot binary, or empty for the stock game. Returns an object
 # for the functions below; its Id is the process to measure (on Linux, found
@@ -211,7 +235,9 @@ function Start-BackgroundGame {
         [string]$ProfileFiles = '',
         # Linux: let the game hold the mouse of its own headless display, as a
         # player's game does (tests/game/mouse_cost.ps1).
-        [switch]$HoldMouse
+        [switch]$HoldMouse,
+        # Linux: the test's own display (Start-HiddenDisplay).
+        $Display = $null
     )
     # one start at a time, in turn: two that look at once don't both go, and a
     # run that needs the computer alone isn't passed by fast ones for good.
@@ -222,11 +248,13 @@ function Start-BackgroundGame {
     try {
         Wait-NoOtherGame $WaitSeconds $Beside
         Wait-SteamReady
+        # the game's window opens on that display or not at all: SDL would try the user's Wayland session next.
+        if ($Display) { $Environment = $Environment + @{ DISPLAY = $Display.Name; SDL_VIDEODRIVER = 'x11' } }
         foreach ($name in $Environment.Keys) {
             $saved[$name] = [Environment]::GetEnvironmentVariable($name)
             [Environment]::SetEnvironmentVariable($name, $Environment[$name])
         }
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -OwnDisplay:([bool]$Display)
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
         $turn.ReleaseMutex()
@@ -235,7 +263,7 @@ function Start-BackgroundGame {
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse) {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay) {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -281,13 +309,15 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     if ($Boot) {
         $command = @($Boot) + $command
     }
-    if (Get-Command gamescope -ErrorAction SilentlyContinue) {
-        $command = @('gamescope', '--backend', 'headless', '-W', '640', '-H', '360', '--') + $command
-    } elseif (Get-Command xvfb-run -ErrorAction SilentlyContinue) {
-        $command = @('xvfb-run', '-a') + $command
-    } else {
-        Remove-TestProfile $Job
-        throw 'Neither gamescope nor xvfb-run is installed; the game would show on screen.'
+    if (-not $OwnDisplay) {
+        if (Get-Command gamescope -ErrorAction SilentlyContinue) {
+            $command = @('gamescope', '--backend', 'headless', '-W', '640', '-H', '360', '--') + $command
+        } elseif (Get-Command xvfb-run -ErrorAction SilentlyContinue) {
+            $command = @('xvfb-run', '-a') + $command
+        } else {
+            Remove-TestProfile $Job
+            throw 'Neither gamescope nor xvfb-run is installed; the game would show on screen.'
+        }
     }
     $env:SDL_AUDIODRIVER = 'dummy'
     # DXVK would write its log into the game folder; a run that keeps its

@@ -39,11 +39,10 @@ param(
 # and the first game is gone soon after its engine has ended. Every game stops
 # the client to the end, start 3 too, which never loads a map.
 # On Windows the starts stay on a desktop of their own (the default), which
-# the p2sr.exe a restart starts inherits. On Linux the hidden display has to
-# outlive the first game, and neither xvfb-run nor gamescope keeps theirs:
-# put a script named xvfb-run first on the PATH that leaves its Xvfb running.
-# The cover is a process of its own there, which has to be gone once the boot
-# screen has closed it: Steam would count it as the game.
+# the p2sr.exe a restart starts inherits. On Linux starts 1 and 2 share an
+# Xvfb of the test's own. The cover is a process of its own there, which has
+# to be gone once the boot screen has closed it: Steam would count it as the
+# game.
 
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -129,15 +128,17 @@ if ((Get-BuildProcesses).Count) { Write-Host "a p2sr.exe of $Build runs already"
 
 $job = 'game-restart-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $started = $null
+$display = $null
 $result = $null
 $seen = @{}
 $coverSeen = $false
 $coversLeft = $null
 $failures = 0
 try {
+    if (-not $onWindows) { $display = Start-HiddenDisplay }
     $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
         '-p2sr_data', $data, '-p2sr_test', $scripts.default
-    ) -Job $job -Environment $answer
+    ) -Job $job -Environment $answer -Display $display
     Write-Host "started Portal 2 (pid $($started.Root)), hidden on a desktop of its own"
 
     # each restart line, timed as it first shows in either log.
@@ -203,6 +204,7 @@ try {
         if (-not $started -or $id -ne $started.Root) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     }
     if ($started) { Stop-BackgroundGame $started }
+    if ($display) { Stop-HiddenDisplay $display }
 }
 
 # start 3: a new launch after the game with them, whose question the test answers.
