@@ -1,7 +1,7 @@
 #pragma once
 
 #include "http.h"
-#include "ui_image.h"
+#include "render/ui_image.h"
 
 #include <array>
 #include <atomic>

@@ -106,9 +106,11 @@ namespace p2sr {
 		void board_panel( const char* map, boards::board_panel_t& panel );
 		bool compare_with_run( const char* map, std::int32_t row );
 
-		// -- the run-finished panel (menus_browser.cpp) --
+		// -- the Workshop page --
 
 		std::int32_t workshop_pb( const workshop::map_t& map ) const;
+
+		// -- the run-finished panel (menus_browser.cpp) --
 
 		cm::finish_actions_t finish_actions( ) const;
 

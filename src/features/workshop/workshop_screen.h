@@ -26,7 +26,7 @@ namespace p2sr::workshop {
 		// -- the lists --
 
 		// why Steam's lists are missing, as the page says it; null while they are there. asked when the page opens and at Retry.
-		const char* ( *m_missing )( void* context ){ };
+		const char* ( *m_missing )(void* context){ };
 
 		// asks for a page of a list. the answer goes to WorkshopScreen::show_answer, at once or later. on_this_pc is
 		// answered without Steam. false when it can't be asked for.
@@ -213,13 +213,13 @@ namespace p2sr::workshop {
 		void read_missing( );
 
 		// the list.
-		void ask_list( );
-		void ask_page( std::int32_t page );
-		void find( );
-		void set_mark( std::int32_t row );
-		void move_mark( std::int32_t step );
-		void show_mark( );
-		void start( const char* file );
+		void   ask_list( );
+		void   ask_page( std::int32_t page );
+		void   find( );
+		void   set_mark( std::int32_t row );
+		void   move_mark( std::int32_t step );
+		void   show_mark( );
+		void   start( const char* file );
 		map_t* held( std::uint64_t id ) noexcept;
 
 		// the values the document shows.
@@ -244,10 +244,10 @@ namespace p2sr::workshop {
 
 		std::atomic_bool m_enabled{ true };
 
-		page_sources_t  m_sources{ };
-		ui_model_t m_model{ invalid_model };
-		bool       m_installed{ };
-		bool       m_open{ };
+		page_sources_t m_sources{ };
+		ui_model_t     m_model{ invalid_model };
+		bool           m_installed{ };
+		bool           m_open{ };
 
 		// the list held, and the indexes of the maps the search leaves.
 		std::vector< map_t >       m_maps;
@@ -278,7 +278,7 @@ namespace p2sr::workshop {
 		char                              m_note[ 160 ]{ };
 		bool                              m_empty{ };
 		bool                              m_failed{ };  // Steam or its answer is missing: Retry shows
-		std::int32_t                      m_turn{ };  // counts up when the rows are other ones altogether
+		std::int32_t                      m_turn{ };    // counts up when the rows are other ones altogether
 		std::array< row_t, row_capacity > m_rows{ };
 		std::size_t                       m_row_count{ };
 

@@ -9,6 +9,7 @@
 #include "run_part.h"
 #include "settings_part.h"
 #include "shell.h"
+#include "text.h"
 #include "triggers/triggers.h"
 #include "ui.h"
 

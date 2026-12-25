@@ -398,11 +398,11 @@ namespace p2sr::workshop {
 		m_total = static_cast< std::int32_t >( m_found.size( ) );
 		m_empty = m_found.empty( );
 
-		const auto        same = [ this ]( std::size_t index ) { return m_maps[ index ].m_id == m_marked_id; };
-		const auto        kept = std::find_if( m_found.begin( ), m_found.end( ), same );
-		const bool        gone = kept == m_found.end( );
-		const std::int32_t row = gone ? 0 : static_cast< std::int32_t >( kept - m_found.begin( ) );
-		const bool       moved = row != m_marked;
+		const auto         same  = [ this ]( std::size_t index ) { return m_maps[ index ].m_id == m_marked_id; };
+		const auto         kept  = std::find_if( m_found.begin( ), m_found.end( ), same );
+		const bool         gone  = kept == m_found.end( );
+		const std::int32_t row   = gone ? 0 : static_cast< std::int32_t >( kept - m_found.begin( ) );
+		const bool         moved = row != m_marked;
 
 		set_mark( m_empty ? -1 : row );
 

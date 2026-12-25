@@ -3,9 +3,9 @@
 #include "callback.h"
 #include "display_format.h"
 #include "http.h"
+#include "render/ui_image.h"
 #include "sandbox_common.h"
 #include "text.h"
-#include "ui_image.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -80,9 +80,9 @@ namespace p2sr::sandbox {
 			constexpr std::int32_t width{ 320 };
 			constexpr std::int32_t height{ 180 };
 
-			const auto   seed = std::strtoull( request.m_url + std::strlen( first_address ), nullptr, 10 );
-			std::string  pixels( static_cast< std::size_t >( width * height * 4 ), '\0' );
-			std::size_t  at{ };
+			const auto  seed = std::strtoull( request.m_url + std::strlen( first_address ), nullptr, 10 );
+			std::string pixels( static_cast< std::size_t >( width * height * 4 ), '\0' );
+			std::size_t at{ };
 
 			// a floor under a wall, both lighter to the right.
 			for( std::int32_t y = 0; y < height; ++y ) {

@@ -2,7 +2,7 @@
 
 #include "http_body.h"
 #include "text.h"
-#include "ui_images.h"
+#include "render/ui_images.h"
 #include "version.h"
 
 #include <algorithm>
@@ -244,7 +244,7 @@ namespace p2sr::workshop {
 
 			// fetch it without holding the others up.
 			lock.unlock( );
-			result_t result{ job.m_id, job.m_opening, { }, { } };
+			result_t result{ job.m_id, job.m_opening, { }, {} };
 			fetch( job, result );
 			lock.lock( );
 

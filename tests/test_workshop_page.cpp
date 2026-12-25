@@ -4,11 +4,11 @@
 #include "events.h"
 #include "game_state.h"
 #include "http.h"
+#include "render/ui_image.h"
 #include "screen_input.h"
 #include "test_support.h"
 #include "text.h"
 #include "ui.h"
-#include "ui_image.h"
 #include "workshop/workshop_maps.h"
 #include "workshop/workshop_pictures.h"
 #include "workshop/workshop_screen.h"
@@ -122,7 +122,7 @@ namespace p2sr::tests {
 
 		// Steam's small pictures are progressive JPEGs. a side over the limit is refused.
 		bool test_picture_decoding( ) {
-			const std::string progressive = read_text( fixture_path( "ui/progressive.jpg" ) );
+			const std::string progressive = read_text( fixture_path( "fixtures/ui/progressive.jpg" ) );
 			image_t           picture;
 
 			const bool read = decodes( progressive, 512, picture ) && picture.m_width > 1 &&
@@ -233,14 +233,14 @@ namespace p2sr::tests {
 			game_state_t   m_state{ };
 			WorkshopScreen m_screen;
 
-			const char*   m_missing{ };
-			bool          m_answers{ true };  // at once
-			request_t     m_request{ };
-			std::string   m_search;
-			int           m_requests{ };
-			download_t    m_download{ };
-			std::string   m_log;
-			server_t      m_server;
+			const char* m_missing{ };
+			bool        m_answers{ true };  // at once
+			request_t   m_request{ };
+			std::string m_search;
+			int         m_requests{ };
+			download_t  m_download{ };
+			std::string m_log;
+			server_t    m_server;
 
 			// a hundred maps a page, two pages.
 			static constexpr std::uint64_t page_size{ 100 };
@@ -602,6 +602,6 @@ namespace p2sr::tests {
 	}
 
 	test_table_t workshop_page_tests( ) noexcept {
-		return tests;
+		return make_table( tests );
 	}
 }

@@ -67,8 +67,8 @@ namespace p2sr::workshop {
 		char          m_name[ 128 ]{ };  // the map's
 		state_t       m_state{ state_t::none };
 		std::int64_t  m_received{ };
-		std::int64_t  m_total{ };         // 0 while unknown
-		char          m_file[ 128 ]{ };   // done: the map_t::m_file it has now
+		std::int64_t  m_total{ };          // 0 while unknown
+		char          m_file[ 128 ]{ };    // done: the map_t::m_file it has now
 		char          m_problem[ 96 ]{ };  // failed: why, as the page says it
 	};
 
