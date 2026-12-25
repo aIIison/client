@@ -71,9 +71,9 @@ default):
    folder, and its `version.txt` must be the release's version with the boot binary and core in
    it. A release without `SHA256SUMS.txt.sig` (v0.1.0-beta.1 and anything before #1028) is
    announced as before, never installed.
-3. **Staging.** The package is unpacked into `<client folder>/update/staging/`, renamed to
-   `update/staged/` and marked with `update/staged.txt` last: its version, and a second line
-   `chosen` when the player picked it on a development build. A toast says
+3. **Staging.** The package is unpacked into `<client folder>/update/staged/` and marked with
+   `update/staged.txt` last: its version, and a second line `chosen` when the player picked it on a
+   development build. The next start takes nothing without that mark. A toast says
    "Update <version> downloaded: it installs the next time you start", and *Settings > General*
    says so too. Closing the game mid-download makes the next start try again.
 4. **Installing.** At the next start the boot binary (`boot/boot_update.h`) swaps the staged

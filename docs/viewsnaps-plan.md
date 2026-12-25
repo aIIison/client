@@ -168,9 +168,10 @@ struct snap_route_t {
       GitHub for srconfigs' latest commit at most once a day (`<user data>/viewsnaps/update.json`).
       A later commit's `viewsnap.cfg` is downloaded from `raw.githubusercontent.com`, converted
       with `parse_srconfigs_routes` and replaces `viewsnaps/base/` as a whole; it is read from the
-      next start. Any failure leaves the installed set as it was, and `p2sr_status` says why on its
-      `viewsnaps update:` line. The GitHub request, the daily interval, `update.json`,
-      `upstream.json` and the folder swap are shared with the triggers in `util/upstream.h`.
+      next start. A download that fails leaves the installed set as it was, and `p2sr_status` says
+      why on its `viewsnaps update:` line. The GitHub request, the daily interval, `update.json`,
+      `upstream.json` and replacing a set file by file are shared with the triggers in
+      `util/upstream.h` (docs/triggers.md, "Updating online").
     - `viewsnaps/user/` is never read or written by either.
   - **Player routes:** `<user data>/viewsnaps/user/<map>.viewsnaps.json`. A map's routes are a
     set, as a trigger set is (#1315): the player's file for the map replaces its base file as a

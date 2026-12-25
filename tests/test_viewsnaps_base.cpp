@@ -336,6 +336,93 @@ namespace p2sr::tests {
 			       read_text( base + "/sp_a2_bts3.viewsnaps.json" ).find( "commit 2222222" ) != std::string::npos;
 		}
 
+		// a folder with a file in it, which can be listed.
+		std::filesystem::path folder_with_file( const std::string& folder ) {
+			const std::filesystem::path path = std::filesystem::u8path( folder );
+			std::error_code             error;
+			std::filesystem::create_directories( path, error );
+			write_file( ( path / "inside.txt" ).u8string( ), "x" );
+
+			return path;
+		}
+
+		// another program has something open in both folders, as an antivirus does right after they were written: Windows
+		// then refuses to rename them, but what is in them can be moved and deleted.
+		bool test_replace_while_open( ) {
+			TempFolder        root{ "viewsnaps_base_open" };
+			const std::string base  = root.file( "base" );
+			const std::string fresh = root.file( "base.new" );
+			const char*       newer = "2222222222222222222222222222222222222222";
+			const char*       map   = "sp_a2_column_blocker.viewsnaps.json";
+
+			if( !write_shipped( base, "1111111111111111111111111111111111111111", 1000 ) ||
+			    !write_base( parse_srconfigs_routes( column_blocker_only( ) ), { newer, 2000 }, fresh ) )
+				return false;
+
+			// an empty folder has the new file's name: a file can't be moved over it, but it can be deleted first.
+			const std::filesystem::path taken = std::filesystem::u8path( base ) / map;
+			std::error_code             error;
+			std::filesystem::remove( taken, error );
+			std::filesystem::create_directory( taken, error );
+
+			// a folder in each stays open until the end.
+			const std::filesystem::directory_iterator old_open{ folder_with_file( base + "/old" ) };
+			const std::filesystem::directory_iterator new_open{ folder_with_file( fresh + "/new" ) };
+			std::string                               problem;
+			const bool                                replaced = upstream::replace_set( base, fresh, problem );
+			if( !replaced )
+				std::printf( "  %s\n", problem.c_str( ) );
+
+			// the new set as a whole, and none of the old one's files.
+			upstream::commit_t manifest;
+
+			return replaced && problem.empty( ) && upstream::read_manifest( base, base_upstream, manifest ) &&
+			       manifest.m_commit == newer && read_text( base + "/" + map ).find( "2222222" ) != std::string::npos &&
+			       folder_names( base ) == std::vector< std::string >{ "new", map, upstream::manifest_file };
+		}
+
+		// a set that can't be replaced as a whole has no manifest, so nobody takes it for one: the shipped one is read,
+		// and the next start installs it again.
+		bool test_half_replaced( ) {
+			TempFolder          root{ "viewsnaps_base_half" };
+			const std::string   user_data = root.file( "user data" );
+			const std::string   shipped   = root.file( "shipped" );
+			const std::string   base      = installed_base( user_data.c_str( ) );
+			upstream::install_t installed;
+
+			if( !write_shipped( shipped, "1111111111111111111111111111111111111111", 1000 ) ||
+			    !install_base( shipped.c_str( ), user_data.c_str( ), installed ) )
+				return false;
+
+			// a folder with something in it has the name of a file of the new set.
+			const std::string name = base + "/sp_a2_column_blocker.viewsnaps.json";
+			std::error_code   error;
+			std::filesystem::remove( std::filesystem::u8path( name ), error );
+			const std::filesystem::path taken = folder_with_file( name );
+
+			fake_srconfigs_t   github = make_srconfigs( "2222222222222222222222222222222222222222",
+			                                            "1970-01-01T00:33:20Z", column_blocker_only( ) );
+			upstream::result_t result;
+			upstream::commit_t manifest;
+			const bool         refused = !update_base( user_data.c_str( ), fake_options( github, 100000 ), result ) &&
+			                     !result.m_updated &&
+			                     result.m_problem.find( "can't replace the set" ) != std::string::npos;
+
+			const bool none = !upstream::read_manifest( base, base_upstream, manifest ) &&
+			                  base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped &&
+			                  folder_names( user_data + "/viewsnaps" ) ==
+			                      std::vector< std::string >{ "base", "update.json" };
+
+			// it is gone at the next start.
+			std::filesystem::remove_all( taken, error );
+			const bool again = install_base( shipped.c_str( ), user_data.c_str( ), installed ) &&
+			                   installed.m_updated == installed.m_sets &&
+			                   folder_names( base ) == folder_names( shipped ) &&
+			                   base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base;
+
+			return refused && none && again;
+		}
+
 		// the worker asks the network only when given update options; the
 		// row that allows it is on by default.
 		bool test_base_update_worker( ) {
@@ -413,6 +500,8 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "viewsnaps base set installed and updated", test_base_install_and_update },
 		    { "viewsnaps base update failures", test_base_update_failures },
+		    { "viewsnaps base replaced while open", test_replace_while_open },
+		    { "viewsnaps base half replaced", test_half_replaced },
 		    { "viewsnaps base update worker", test_base_update_worker },
 		    { "viewsnaps base update live", test_base_update_live },
 		};
