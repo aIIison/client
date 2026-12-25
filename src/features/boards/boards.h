@@ -44,7 +44,7 @@ namespace p2sr::boards {
 	struct boards_sources_t {
 		Leaderboard*     m_leaderboard;  // installed; null: every board is unknown
 		Events*          m_events;       // null: answers are only picked up by poll( )
-		Config*          m_config;       // null: the Steam ID isn't remembered between starts
+		Config*          m_config;       // null: the Steam ID and the chosen runs aren't remembered between starts
 		boards_actions_t m_actions;
 		std::int64_t ( *m_clock )( );  // null: the system clock
 		Store* m_store;                // null: the player's board PBs stay out of the store's chamber PBs
@@ -77,6 +77,10 @@ namespace p2sr::boards {
 		// the Steam ID whose data the first start imported, so it
 		// runs once per player; hidden like the Steam ID.
 		static constexpr const char* imported_setting = "leaderboards.imported";
+
+		// the runs chosen on the chambers (compare), for the next start: a line each (picks_set) with the map, the boards
+		// and the run's demo and changelog ids, "sp_a1_intro3 new 502 7002". hidden like the Steam ID.
+		static constexpr const char* compared_setting = "leaderboards.compared";
 
 		Boards( ) = default;
 		~Boards( );
@@ -146,15 +150,19 @@ namespace p2sr::boards {
 		void panel( const char* map, board_panel_t& panel,
 		            timer::comparison_t comparison = timer::comparison_t::personal_best );
 
-		// Compare against this run on a board place (a row's m_entry): its run becomes the chamber's chosen run, and
-		// its splits are fetched (the boards' segments, else worked out from its demo on a worker) unless they are
-		// known. false for a bad place.
+		// Compare against this run on a board place (a row's m_entry): its run becomes the chamber's chosen run, kept
+		// between starts when its ids can find it again, and its splits are fetched (the boards' segments, else worked
+		// out from its demo on a worker) unless they are known. false for a bad place.
 		bool compare( const char* map, std::int32_t row );
 
-		// the board run a comparison measures against on a map: the WR, the run chosen on that chamber (the WR while
-		// none is), or the player's own entry for personal_best. fills its time and label, and its splits or path once
-		// known; the first ask starts fetching them. false without one. never waits.
+		// the board run a comparison measures against on a map: the WR, the run chosen on that chamber (or the WR, see
+		// record_stands_in), or the player's own entry for personal_best. fills its time and label, and its splits or
+		// path once known; the first ask starts fetching them. false without one. never waits.
 		bool board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
+
+		// whether the WR stands in for a chamber's chosen run: none is chosen, or its board doesn't have it now. false
+		// while the board isn't known.
+		bool record_stands_in( const char* map );
 
 		// whether both robots' demos of the player's own run are on the chamber's board.
 		bool own_pair_has_demos( const char* map );
@@ -291,7 +299,9 @@ namespace p2sr::boards {
 			board_row_t  m_row;
 			std::int32_t m_ticks;
 			bool         m_world_record;
-			bool         m_set;
+
+			// a chosen run whose ids can't find it again: it stays as it was picked until the client closes.
+			bool m_session_only;
 		};
 
 		// the run being watched, and in coop each player's demo of it: the
@@ -361,6 +371,7 @@ namespace p2sr::boards {
 		// boards_compare.cpp: which run a comparison measures against, and
 		// working out its splits.
 		bool                compared_run( std::size_t index, timer::comparison_t comparison, picked_run_t& run ) const;
+		bool                chosen_run( std::size_t index, picked_run_t& run ) const;
 		bool                own_run( std::size_t index, picked_run_t& run ) const;
 		const cached_run_t* known_run( const run_key_t& key, run_fetch_t& fetch );
 		void                fetch_run( const run_key_t& key, run_fetch_t& fetch );
@@ -368,6 +379,14 @@ namespace p2sr::boards {
 		void                fill_run( const picked_run_t& picked, timer::board_run_t& run, run_fetch_t& fetch );
 		bool                find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own,
 		                              run_fetch_t& compared );
+
+		// the run on a place of a chamber's board, and the place of the run with these ids; -1 when it isn't there.
+		picked_run_t run_at( std::size_t index, std::int32_t place ) const;
+		std::int32_t find_place( std::size_t index, const run_key_t& key ) const;
+
+		// the chosen runs in the config: read at the start, and a new one written.
+		void load_chosen( );
+		void keep_chosen( std::size_t index );
 
 		// the slot a request belongs to; null for none.
 		run_fetch_t* run_fetch( board_request_id_t request ) noexcept;
@@ -395,6 +414,7 @@ namespace p2sr::boards {
 		bool             m_enabled{ true };
 		setting_id_t     m_steam_id_setting{ invalid_setting };
 		setting_id_t     m_imported_setting{ invalid_setting };
+		setting_id_t     m_compared_setting{ invalid_setting };
 		BoardImport      m_import;
 		char             m_profile[ leaderboard::max_profile ]{ };
 		std::uint32_t    m_revision{ 1 };
@@ -442,8 +462,9 @@ namespace p2sr::boards {
 		bool                                  m_partner_wanted{ };
 		char                                  m_partner_note[ 64 ]{ };
 
-		// board runs to compare against: the run chosen per chamber, their splits, the one run request out (its
-		// segments or its demo, beside Watch's download) and the worker that matches and reads them.
+		// board runs to compare against: the run chosen per chamber (its key alone after a start), their splits, the
+		// one run request out (its segments or its demo, beside Watch's download) and the worker that matches and
+		// reads them.
 		std::array< picked_run_t, cm_map_count > m_chosen{ };
 		RunCache                                 m_runs;
 		std::uint32_t                            m_runs_revision{ 1 };

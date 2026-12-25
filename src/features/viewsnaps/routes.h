@@ -97,11 +97,6 @@ namespace p2sr::viewsnaps {
 	// sets from srconfigs' svar and value.
 	std::string route_choice_id( const std::string& key );
 
-	// the picks as the config keeps them: one "map key" a line. parse
-	// returns the key for a map; empty for none.
-	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
-	std::string picks_get( const std::string& text, const std::string& map );
-
 	// the key in use for a map with these routes: its pick while a route answers to it, else the first
 	// route's, which arms without a pick. Every route the key matches is in use, each in its own place.
 	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick );

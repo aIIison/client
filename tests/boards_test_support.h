@@ -2,7 +2,9 @@
 
 #include "boards/boards.h"
 #include "config.h"
+#include "events.h"
 #include "leaderboard.h"
+#include "run/timer.h"
 #include "store.h"
 #include "test_support.h"
 #include "triggers/triggers.h"
@@ -40,6 +42,17 @@ namespace p2sr::tests {
 		}
 
 		return entries;
+	}
+
+	// a board of runs on new boards' changelogs: place n has changelog
+	// 7000 + n.
+	inline std::vector< leaderboard::board_entry_t > changelog_board( std::size_t count ) {
+		auto board = long_board( count );
+
+		for( std::size_t place = 0; place < count; ++place )
+			board[ place ].m_runners[ 0 ].m_changelog_id = static_cast< std::int64_t >( 7000 + place );
+
+		return board;
 	}
 
 	// a coop board of count runs: each player has a demo (700 + 2 * place, the second one more) and the
@@ -255,6 +268,40 @@ namespace p2sr::tests {
 			return m_boards.install( sources );
 		}
 	};
+
+	// --- the run compared against ---
+
+	// the board run's splits through Boards::board_run, as the timer asks:
+	// their count, and its time (no_time without a run).
+	inline std::size_t run_splits( boards::Boards& boards, const char* map, timer::comparison_t comparison,
+	                               std::int32_t& ticks, split_t* splits, std::size_t capacity ) {
+		timer::board_run_t run{ };
+		run.m_splits         = splits;
+		run.m_split_capacity = capacity;
+		boards.board_run( map, comparison, run );
+		ticks = run.m_ticks;
+
+		return run.m_split_count;
+	}
+
+	// a timer on a map, comparing against the runs of these boards as the client wires it.
+	inline bool install_timer( boards_rig_t& rig, Events& events, timer::Timer& timer, const char* map ) {
+		timer::timer_sources_t sources{ &events, &rig.m_store, nullptr };
+		sources.m_config    = &rig.m_config;
+		sources.m_board_run = []( void* context, const char* run_map, timer::comparison_t comparison,
+		                          timer::board_run_t& run ) {
+			return static_cast< boards::Boards* >( context )->board_run( run_map, comparison, run );
+		};
+
+		sources.m_context = &rig.m_boards;
+
+		if( !timer.install( sources ) )
+			return false;
+
+		events.dispatch( map_loaded_event_t{ map } );
+
+		return true;
+	}
 
 	// --- the boards' own splits ---
 
