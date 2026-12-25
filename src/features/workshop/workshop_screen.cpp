@@ -24,10 +24,22 @@ namespace p2sr::workshop {
 		    { "state", ui_value_t::text, offsetof( row_t, m_state ), sizeof( row_t::m_state ) },
 		    { "pb", ui_value_t::text, offsetof( row_t, m_pb ), sizeof( row_t::m_pb ) },
 		    { "picture", ui_value_t::text, offsetof( row_t, m_picture ), sizeof( row_t::m_picture ) },
+		    { "pictured", ui_value_t::toggle, offsetof( row_t, m_pictured ), 0 },
 		};
 
 		// the rows Page Up and Page Down move by.
 		constexpr std::int32_t page_rows{ 8 };
+
+		// longer than a screen takes to fade out.
+		constexpr float fade_seconds{ 0.5f };
+
+		// a map without a picture keeps the source of the last one, which is drawn until it has faded out.
+		void show_picture( const char* source, char ( &shown )[ 48 ], bool& pictured ) {
+			pictured = source[ 0 ] != '\0';
+
+			if( pictured )
+				copy_text( shown, source );
+		}
 	}
 
 	// -- installing --
@@ -87,6 +99,7 @@ namespace p2sr::workshop {
 		bind.value( "pb", m_card.m_pb );
 		bind.value( "file_size", m_card.m_size );
 		bind.value( "picture", m_card.m_picture );
+		bind.value( "pictured", m_card.m_pictured );
 		bind.value( "here", m_card.m_here );
 		bind.value( "subscribed", m_card.m_subscribed );
 		bind.value( "vote", m_card.m_vote );
@@ -156,6 +169,12 @@ namespace p2sr::workshop {
 
 		write_progress( );
 
+		// one that still fades out turns around.
+		if( m_fade_rest > 0.0f && m_sources.m_events )
+			m_sources.m_events->remove_listeners( this );
+
+		m_fade_rest = 0.0f;
+
 		// the answer may come at once, so the page counts as open from here on.
 		m_open = true;
 		ask_list( );
@@ -174,16 +193,19 @@ namespace p2sr::workshop {
 		if( !m_open )
 			return;
 
-		// the rows let go of the pictures before they are freed: the page is still drawn while it fades out.
+		m_open      = false;
+		m_fade_rest = fade_seconds;
+		m_sources.m_ui->close( screen_id );
+	}
+
+	// the rows let go of them first.
+	void WorkshopScreen::free_pictures( ) {
 		for( row_t& row : m_rows )
 			row.m_picture[ 0 ] = '\0';
 
 		m_card.m_picture[ 0 ] = '\0';
 		publish( );
-
-		hide_screen( m_sources.m_ui, m_sources.m_events, screen_id, member_callback< &WorkshopScreen::on_frame >, this );
 		m_pictures.release( );
-		m_open = false;
 	}
 
 	void WorkshopScreen::set_badge( const run_mode::badge_t& badge ) {
@@ -191,9 +213,19 @@ namespace p2sr::workshop {
 			publish( );
 	}
 
-	// -- each frame, only while open --
+	// -- each frame, only while open and fading out --
 
 	void WorkshopScreen::on_frame( const frame_event_t& event ) {
+		// closed: the last frames before nothing reaches it any more.
+		if( !m_open ) {
+			if( rested( m_fade_rest, event.m_frame_time ) ) {
+				free_pictures( );
+				m_sources.m_events->remove_listeners( this );
+			}
+
+			return;
+		}
+
 		// a map that runs or the switch going off closes it.
 		if( !m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
 			close( );
@@ -636,7 +668,7 @@ namespace p2sr::workshop {
 	void WorkshopScreen::write_row( const map_t& map, row_t& row ) const {
 		copy_text( row.m_name, map.m_name );
 		copy_text( row.m_author, map.m_author );
-		copy_text( row.m_picture, m_pictures.for_row( map.m_id ) );
+		show_picture( m_pictures.for_row( map.m_id ), row.m_picture, row.m_pictured );
 
 		const std::int32_t pb = m_sources.m_pb ? m_sources.m_pb( m_sources.m_context, map ) : no_time;
 		display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
@@ -656,7 +688,7 @@ namespace p2sr::workshop {
 
 		copy_text( m_card.m_name, chosen->m_name );
 		copy_text( m_card.m_author, chosen->m_author );
-		copy_text( m_card.m_picture, m_pictures.for_card( chosen->m_id ) );
+		show_picture( m_pictures.for_card( chosen->m_id ), m_card.m_picture, m_card.m_pictured );
 		m_card.m_here       = !chosen->m_file.empty( );
 		m_card.m_subscribed = chosen->m_subscribed;
 

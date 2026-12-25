@@ -92,7 +92,7 @@ namespace p2sr::workshop {
 		// at the list it last showed, or at the maps on this PC while Steam's are missing.
 		bool open( );
 
-		// a download goes on.
+		// a download goes on. the pictures stay until the page has faded out.
 		void close( );
 
 		bool showing( ) const noexcept {
@@ -139,6 +139,7 @@ namespace p2sr::workshop {
 			char         m_state[ 32 ];  // "On this PC", "34%" while it downloads
 			char         m_pb[ 24 ];
 			char         m_picture[ 48 ];
+			bool         m_pictured;  // else m_picture is an old one that fades out
 		};
 
 		// the marked map's card, as the document binds it.
@@ -148,6 +149,7 @@ namespace p2sr::workshop {
 			char         m_pb[ 24 ];
 			char         m_size[ 24 ];
 			char         m_picture[ 48 ];
+			bool         m_pictured;
 			bool         m_here;  // on this PC
 			bool         m_subscribed;
 			std::int32_t m_vote;  // vote_t
@@ -208,6 +210,7 @@ namespace p2sr::workshop {
 		void        press_vote( std::int32_t vote );
 
 		void on_frame( const frame_event_t& event );
+		void free_pictures( );
 		bool rested( float& rest, float seconds ) noexcept;
 		bool watch_download( );
 		void read_missing( );
@@ -261,6 +264,9 @@ namespace p2sr::workshop {
 		float m_search_rest{ };
 		float m_picture_rest{ };
 		float m_vote_rest{ };
+
+		// closed: seconds until its picture is gone from the display.
+		float m_fade_rest{ };
 
 		// the download, and the map that starts once it is there; 0 for none.
 		download_t    m_download{ };

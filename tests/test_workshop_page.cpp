@@ -380,12 +380,18 @@ namespace p2sr::tests {
 
 			// Escape closes it, and so does a map.
 			screen.key( ui_key::escape );
-			check( !screen.showing( ) && rig.listeners( ) == 0 );
+			check( !screen.showing( ) );
+
+			// opened again while it fades out, it goes on; else no frame reaches it after that.
+			check( screen.open( ) && rig.listeners( ) == 1 );
+			screen.close( );
+			rig.frame( 1.0f );
+			check( rig.listeners( ) == 0 );
 
 			screen.open( );
 			copy_text( rig.m_state.m_map, "sp_a1_intro1" );
 			rig.frame( );
-			check( !screen.showing( ) && rig.listeners( ) == 0 );
+			check( !screen.showing( ) );
 
 			// switched off, it stays closed.
 			screen.set_enabled( false );

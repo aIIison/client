@@ -125,9 +125,16 @@
 			gap: 48dp;
 		}
 
+		.facts .stat {
+			align-items: flex-start;
+		}
+
 		.offline-line {
+			flex: 1 1 0dp;
 			align-items: center;
-			padding: 0dp 15dp 12dp 15dp;
+			justify-content: flex-end;
+			gap: 12dp;
+			margin: 0dp 20dp;
 			font-size: 13dp;
 			color: #B4B9C1;
 		}
@@ -159,9 +166,15 @@
 			align-items: center;
 		}
 
+		/* as wide with either word. */
+		.subscribe-word {
+			display: block;
+			width: 84dp;
+		}
+
 		/* the vote the player gave. */
-		.vote.on img,
-		.vote.on:hover img {
+		.button.vote.on img,
+		.button.vote.on:hover img {
 			image-color: #5B9DFF;
 		}
 
@@ -197,6 +210,10 @@
 			<input type="text" find-field="" class="text-field search-field" placeholder="Search maps" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 			<img class="search-icon" src="../../theme/icons/search.tga"/>
 		</div>
+		<div class="row offline-line reveal" data-class-hidden="missing == '' || list != 1">
+			<span>{{ missing }} Only the maps on this PC are here.</span>
+			<div class="button small" data-event-click="retry()">Retry<span class="kbd">R</span></div>
+		</div>
 		<div class="segmented">
 			<div class="segment" data-class-selected="list == 0" data-event-click="list(0)">Subscribed</div>
 			<div class="segment" data-class-selected="list == 1" data-event-click="list(1)">On this PC</div>
@@ -207,10 +224,6 @@
 
 	<div class="row grow main screen-body">
 		<div class="column grow list">
-			<div class="row spread offline-line reveal" data-class-hidden="missing == '' || list != 1">
-				<span>{{ missing }} Only the maps on this PC are here.</span>
-				<div class="button small" data-event-click="retry()">Retry<span class="kbd">R</span></div>
-			</div>
 			<div class="table-head">
 				<span class="picture-head"/>
 				<span class="col-name">Map</span>
@@ -222,7 +235,7 @@
 				<row-window data-attr-rows="total" data-attr-first="first" data-attr-capacity="capacity" data-attr-index="marked" data-attr-serial="serial" nearest="" data-event-windowchange="scroll(ev.first)" pitch="56"/>
 				<div class="map-rows">
 					<div class="table-row" data-for="row : rows" p2sr-layout-boundary="1" data-style-top="(row.index * 56) + 'dp'" data-class-selected="row.index == marked" data-event-click="mark(row.index)" data-event-dblclick="play()">
-						<div class="map-picture"><img class="reveal" data-class-hidden="row.picture == ''" data-attr-src="row.picture"/></div>
+						<div class="map-picture"><img class="reveal" data-class-hidden="!row.pictured" data-attr-src="row.picture"/></div>
 						<span class="col-name">{{ row.name }}</span>
 						<span class="col-author">{{ row.author }}</span>
 						<span class="col-state">{{ row.state }}</span>
@@ -238,7 +251,7 @@
 
 		<div class="card detail swap" data-class-hidden="marked &lt; 0">
 			<div class="row map-head">
-				<div class="map-picture large"><img class="reveal" data-class-hidden="picture == ''" data-attr-src="picture"/></div>
+				<div class="map-picture large"><img class="reveal" data-class-hidden="!pictured" data-attr-src="picture"/></div>
 				<div class="column map-title">
 					<span class="card-title map-name">{{ name }}</span>
 					<span class="body-s text-3 map-author">{{ author }}</span>
@@ -262,12 +275,13 @@
 			</div>
 
 			<div class="row actions">
-				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/><span class="swap" data-class-hidden="!here">Play</span><span class="swap" data-class-hidden="here">Download and play</span><span class="kbd on-accent">Enter</span></div>
-				<div class="button swap" data-class-hidden="here || downloading" data-class-disabled="missing != ''" data-event-click="download()">Download<span class="kbd">D</span></div>
-				<div class="button" data-class-disabled="missing != ''" data-event-click="subscribe()"><span class="swap" data-class-hidden="subscribed">Subscribe</span><span class="swap" data-class-hidden="!subscribed">Unsubscribe</span><span class="kbd">S</span></div>
-				<icon-button class="button medium icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != ''" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
-				<icon-button class="button medium icon-button vote" data-class-on="vote == 2" data-class-disabled="missing != ''" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
+				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
+				<div class="button" data-class-disabled="here || downloading || missing != ''" data-event-click="download()">Download<span class="kbd">D</span></div>
+				<div class="button" data-class-disabled="missing != ''" data-event-click="subscribe()"><span class="subscribe-word">{{ subscribed ? 'Unsubscribe' : 'Subscribe' }}</span><span class="kbd">S</span></div>
+				<icon-button class="button small icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != ''" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
+				<icon-button class="button small icon-button vote" data-class-on="vote == 2" data-class-disabled="missing != ''" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
 			</div>
+			<span class="body-s text-3 swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
 		</div>
 	</div>
 
