@@ -538,8 +538,8 @@ namespace {
 
 	// the engine's input step (engine.so 1825b391…, 0x5764d0): it calls the launcher's pump, the input system's poll
 	// and the hand-out, each on an object it loads from a global. -1 stands for any byte.
-	constexpr int input_step[]{ 0x83, 0xEC, 0x28, 0xA1, -1, -1,   -1,   -1,   0x8B, 0x10, 0x50, 0xFF, 0x52, 0x48,
-	                            0xA1, -1,   -1,   -1,   -1, 0x8B, 0x10, 0x89, 0x04, 0x24, 0xFF, 0x52, 0x30 };
+	constexpr int         input_step[]{ 0x83, 0xEC, 0x28, 0xA1, -1, -1, -1, -1, 0x8B, 0x10, 0x50, 0xFF, 0x52, 0x48,
+	                                    0xA1, -1, -1, -1, -1, 0x8B, 0x10, 0x89, 0x04, 0x24, 0xFF, 0x52, 0x30 };
 	constexpr std::size_t launcher_operand{ 4 };
 	constexpr std::size_t input_system_operand{ 15 };
 	constexpr std::size_t game_operand{ 64 };

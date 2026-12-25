@@ -25,9 +25,9 @@ param(
 #      without) stands in for the dialog, and the game starts without them,
 #      untouched again.
 # Starts 1 and 2 run the script the last one named (p2sr_test_restart).
-# Every restart is one screen: the switching screen, the cover window
-# p2sr.exe shows while the games swap, the boot screen that closes it, and in
-# Practice the players back where they stood.
+# Every restart is one screen: the switching screen, the cover window p2sr
+# shows while the games swap, the boot screen that goes on with its bar and
+# closes it, and in Practice the players back where they stood.
 #   -Splitscreen: the same in a split screen game on mp_coop_doors, both
 #                 players coming back.
 #   -BackToRuns:  start 2 restarts for runs instead of quitting, and start 3
@@ -39,27 +39,21 @@ param(
 # and the first game is gone soon after its engine has ended. Every game stops
 # the client to the end, start 3 too, which never loads a map.
 # On Windows the starts stay on a desktop of their own (the default), which
-# the p2sr.exe a restart starts inherits. On Linux they run under the
-# headless compositor game_test.ps1 uses, which the p2sr a restart starts
-# inherits too; there is no cover window there, so the game quits after the
-# core's 3 s wait for one.
+# the p2sr.exe a restart starts inherits. On Linux starts 1 and 2 share an
+# Xvfb of the test's own. The cover is a process of its own there, which has
+# to be gone once the boot screen has closed it: Steam would count it as the
+# game.
 
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 
-if (-not $Build) {
-    $Build = if ($onWindows) {
-        Join-Path $repo 'build/vs2022-x86/Release'
-    } else {
-        Join-Path $repo 'build/linux-x86/Release'
-    }
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 $boot = (Resolve-Path -LiteralPath (Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }))).Path
 if (-not $Game) {
-    try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.'; exit 2 }
+    try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.' -ErrorAction Continue; exit 2 }
 }
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
@@ -118,36 +112,41 @@ function Get-BuildProcesses {
     @(& pgrep -f -- "p2sr_data $data" | ForEach-Object { [int]$_ })
 }
 
+# the cover's process on Linux: once p2sr itself has become the game, what still
+# runs the file p2sr is the cover.
+function Get-CoverProcesses {
+    @(Get-BuildProcesses | Where-Object { (& readlink "/proc/$_/exe") -like '*/p2sr' })
+}
+
 if ((Get-BuildProcesses).Count) { Write-Host "a p2sr.exe of $Build runs already"; exit 2 }
 
 $job = 'game-restart-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $started = $null
+$display = $null
 $result = $null
 $seen = @{}
+$coverSeen = $false
+$coversLeft = $null
 $failures = 0
 try {
+    if (-not $onWindows) { $display = Start-HiddenDisplay }
     $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList @(
         '-p2sr_data', $data, '-p2sr_test', $scripts.default
-    ) -Job $job -Environment $answer
+    ) -Job $job -Environment $answer -Display $display
     Write-Host "started Portal 2 (pid $($started.Root)), hidden on a desktop of its own"
 
     # each restart line, timed as it first shows in either log.
     $split = if ($Splitscreen) { ', split screen' } else { '' }
+    $becomesGame = 'instant savestates: this start as the restart''s resume file says \(a restart never asks\)'
+    $closed = 'restart: the boot screen is on screen; the cover window closed'
+    $coverLines = @('restart: the cover shows; this game quits',
+        'restart: the cover window shows the last frame of the game before', $closed)
     $marks = @('instant savestates: this start without them \(the last game ran without them\)',
-        'restart: p2sr.exe \(process \d+\) starts the game again with',
-        'instant savestates: this start as the restart''s resume file says \(a restart never asks\)',
+        'restart: p2sr \(process \d+\) starts the game again with',
+        $becomesGame,
             "restart: resumed $map in practice mode$split, instant savestates on",
         'restart: the switching screen is in; its frame is saved for the cover',
-            'restart: the players are back where they were')
-    $marks += if ($onWindows) {
-        @(
-            'restart: the cover shows; this game quits',
-                'restart: the cover window shows the last frame of the game before',
-                'restart: the boot screen is on screen; the cover window closed'
-        )
-    } else {
-        @('restart: no cover after 3 s; this game quits')
-    }
+            'restart: the players are back where they were') + $coverLines
     if ($BackToRuns) { $marks += "restart: resumed $map in run mode$split, instant savestates off" }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $test = Join-Path $logs 'test.log'
@@ -162,6 +161,18 @@ try {
                 if (-not $seen.ContainsKey($mark) -and $text -match $mark) { $seen[$mark] = Get-Date }
             }
         }
+
+        # on Linux the cover is a process: there while it shows, gone right after the boot screen has closed it (a busy
+        # PC gets 5 s).
+        if (-not $onWindows -and $null -eq $coversLeft) {
+            if ($seen.ContainsKey($closed)) {
+                for ($try = 0; $try -lt 20 -and (Get-CoverProcesses).Count; $try++) { Start-Sleep -Milliseconds 250 }
+                $coversLeft = (Get-CoverProcesses).Count
+            } elseif ($seen.ContainsKey($becomesGame) -and (Get-CoverProcesses).Count) {
+                $coverSeen = $true
+            }
+        }
+
         if (Test-Path -LiteralPath $test) {
             $pattern = if ($BackToRuns) { '\[p2sr\] test (PASS|FAIL)' } else { '\[p2sr\] test FAIL' }
             $final = Get-Content -LiteralPath $test | Where-Object { $_ -match $pattern } | Select-Object -Last 1
@@ -187,6 +198,7 @@ try {
         if (-not $started -or $id -ne $started.Root) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
     }
     if ($started) { Stop-BackgroundGame $started }
+    if ($display) { Stop-HiddenDisplay $display }
 }
 
 # start 3: a new launch after the game with them, whose question the test answers.
@@ -281,6 +293,28 @@ foreach ($line in $marks) {
     if (-not $seen.ContainsKey($line)) { Write-Host "FAIL: no '$line' in p2sr.log"; $failures++ }
 }
 
+# in the log of every start a restart made: the cover showed, and the boot screen's bar went on where the cover had moved
+# it to. the saved picture has it at 8 %, and without a cover it begins below 2.
+$restarted = if ($BackToRuns) { 'p2sr.previous.log', 'p2sr.log' } else { , 'p2sr.previous.log' }
+foreach ($name in $restarted) {
+    $text = Get-Content -LiteralPath (Join-Path $logs $name) -Raw -ErrorAction SilentlyContinue
+    $missing = @($coverLines | Where-Object { $text -notmatch $_ })
+    $bar = if ($text -match 'bar boot #0: \+\S+ (\d+)\.') { [int]$matches[1] } else { 0 }
+    if (-not $missing.Count -and $bar -ge 13) {
+        Write-Host "ok: ${name}: the cover showed, and the boot screen's bar went on from it at $bar%"
+    } else {
+        Write-Host "FAIL: ${name}: the bar began at $bar%, lines missing: $($missing -join '; ')"; $failures++
+    }
+}
+
+if (-not $onWindows) {
+    if ($coverSeen -and $coversLeft -eq 0) {
+        Write-Host 'ok: the cover''s process was there, and gone once the boot screen had closed it'
+    } else {
+        Write-Host "FAIL: the cover's process: seen while it showed: $coverSeen, left once it was closed: '$coversLeft'"; $failures++
+    }
+}
+
 # what was changed last is saved, on both ways out.
 $saved = Get-Content -LiteralPath (Join-Path $data 'settings.ini') -Raw
 foreach ($name in 'feature_auto_restart', 'feature_pb_ghost') {
@@ -306,18 +340,21 @@ if ($stopped -ge $ended) {
 
 # the first game's end (Windows, where p2sr.exe outlives it): from its engine's return to the new one
 # going on, about 0.3 s. it took 6 s and more while closing the loaded pages was slow.
-$swap = @(
-    'p2sr.previous.log', 'p2sr.log' | ForEach-Object { Join-Path $logs $_ } |
-        Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Content -LiteralPath $_ } |
-        Where-Object { $_ -match 'the game exited with|restart: back from a restart' } | Select-Object -First 2 |
-        ForEach-Object { [TimeSpan]::Parse(($_ -split ' ')[0], [Globalization.CultureInfo]::InvariantCulture) }
-)
-$gap = if (-not $onWindows) { 0 } elseif ($swap.Count -eq 2) { ($swap[1] - $swap[0]).TotalSeconds } else { -1 }
-if ($gap -lt 0 -and $swap.Count -eq 2) { $gap += 86400 } # past midnight
-if ($gap -ge 0 -and $gap -lt 3) {
-    Write-Host ('ok: the first game was gone {0:0.00} s after its engine ended' -f $gap)
-} else {
-    Write-Host ('FAIL: the first game was gone {0:0.00} s after its engine ended' -f $gap); $failures++
+if ($onWindows) {
+    $swap = @(
+        'p2sr.previous.log', 'p2sr.log' | ForEach-Object { Join-Path $logs $_ } |
+            Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-Content -LiteralPath $_ } |
+            Where-Object { $_ -match 'the game exited with|restart: back from a restart' } | Select-Object -First 2 |
+            ForEach-Object { [TimeSpan]::Parse(($_ -split ' ')[0], [Globalization.CultureInfo]::InvariantCulture) }
+    )
+    $gap = if ($swap.Count -eq 2) { ($swap[1] - $swap[0]).TotalSeconds } else { -1 }
+    if ($gap -lt 0 -and $swap.Count -eq 2) { $gap += 86400 } # past midnight
+    if ($gap -ge 0 -and $gap -lt 3) {
+        Write-Host ('ok: the first game was gone {0:0.00} s after its engine ended' -f $gap)
+    } else {
+        Write-Host ('FAIL: the first game was gone {0:0.00} s after its engine ended (builds or games beside this test slow it down)' -f $gap)
+        $failures++
+    }
 }
 
 # how long a restart took.

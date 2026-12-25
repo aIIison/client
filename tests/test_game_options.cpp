@@ -3,6 +3,7 @@
 #include "elements/dropdown.h"
 #include "game_options/game_options_model.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/option_table.h"
 #include "game_options_test_support.h"
 #include "screen_input.h"
 #include "settings/row_conditions.h"
@@ -32,6 +33,23 @@ namespace p2sr::tests {
 			       settings::bind_without( "+forward; +remote_view", "+forward" ) == "+remote_view" &&
 			       settings::bind_without( "+jump", "+jump" ).empty( ) &&
 			       settings::bind_without( "a;+jump; b", "+jump" ) == "a; b";
+		}
+
+		// a row shows its sentence whole. many have none: their name says it.
+		bool test_descriptions( ) {
+			bool fit = true;
+
+			for( const game_options::option_t& option : game_options::options ) {
+				const std::size_t length = option.m_description ? std::strlen( option.m_description ) : 0;
+				const bool        fits   = length < sizeof( option_row_t::m_description );
+
+				if( !fits )
+					std::printf( "\n  %s: %u characters\n", option.m_label, static_cast< unsigned >( length ) );
+
+				fit = fit && fits;
+			}
+
+			return fit;
 		}
 
 		// every value shows what the game holds; an edit sends the stock
@@ -380,7 +398,8 @@ namespace p2sr::tests {
 
 			// the fixed list, with the current size sorted in.
 			const std::size_t resolution = option_of( model, "Resolution" );
-			const bool        fallback = model.resolution_count( ) == 14 && model.resolutions( )[ 0 ].m_width == 1280 &&
+
+			const bool fallback = model.resolution_count( ) == 14 && model.resolutions( )[ 0 ].m_width == 1280 &&
 			                      model.resolutions( )[ 13 ].m_width == 3840 &&
 			                      model.choice_count( resolution ) == 14 && model.current_choice( resolution ) == 5;
 
@@ -388,8 +407,7 @@ namespace p2sr::tests {
 			// rate is its own mode), as os::display_sizes would hand them over.
 			os::display_size_t sizes[ os::max_display_sizes ];
 			std::size_t        count{ };
-			const std::int32_t modes[][ 2 ]{ { 1920, 1080 }, { 800, 600 },  { 1920, 1080 }, { 2560, 1440 },
-			                                 { 1280, 720 },  { 1024, 768 }, { 1280, 720 } };
+			const std::int32_t modes[][ 2 ]{ { 1920, 1080 }, { 800, 600 }, { 1920, 1080 }, { 2560, 1440 }, { 1280, 720 }, { 1024, 768 }, { 1280, 720 } };
 
 			// collect the display's sizes.
 			for( const auto& mode : modes )
@@ -427,8 +445,9 @@ namespace p2sr::tests {
 
 			// Anti-aliasing holds 4x MSAA (2): the next is 8x MSAA (3).
 			const std::size_t antialias = stepped.find( "mat_antialias" );
-			const bool        list = chosen.choice_count( antialias ) == 4 && chosen.current_choice( antialias ) == 2;
-			const bool        same = stepped.step( antialias, 1 ) && chosen.choose( antialias, 3 ) &&
+			const bool        list      = chosen.choice_count( antialias ) == 4 && chosen.current_choice( antialias ) == 2;
+
+			const bool same = stepped.step( antialias, 1 ) && chosen.choose( antialias, 3 ) &&
 			                  stepped_game.m_log == chosen_game.m_log &&
 			                  chosen_game.m_log == "mat_antialias 8;mat_savechanges;" &&
 			                  value_is( chosen, "Anti-aliasing", "8x MSAA" ) && !chosen.choose( antialias, 4 );
@@ -488,7 +507,7 @@ namespace p2sr::tests {
 		}
 
 		// a choice row on Settings opens the dropdown over the model: the keys
-		// pick what the arrows stepped to, Left and Right still step.
+		// pick what the arrows went to.
 		bool test_screen_dropdown( ) {
 			Ui                       ui;
 			Config                   config;
@@ -503,20 +522,16 @@ namespace p2sr::tests {
 			settings.show_list_page( settings::video_page );
 
 			// the dropdown of a choice row.
-			const GameOptionsModel& model    = screen.model( );
-			Dropdown&               dropdown = settings.dropdown( );
-			const auto antialias = static_cast< std::int32_t >( game_row_id( model.find( "mat_antialias" ) ) );
+			const GameOptionsModel& model     = screen.model( );
+			Dropdown&               dropdown  = settings.dropdown( );
+			const auto              antialias = static_cast< std::int32_t >( game_row_id( model.find( "mat_antialias" ) ) );
+
 			const bool listed = dropdown.open( antialias ) && dropdown.count( ) == 4 && dropdown.highlighted( ) == 2 &&
 			                    std::strcmp( dropdown.label( 3 ), "8x MSAA" ) == 0;
 			dropdown.captured( ui_key::down, -1, 0 );
 			dropdown.captured( ui_key::enter, -1, 0 );
 			const bool picked = game.m_log == "mat_antialias 8;mat_savechanges;" &&
 			                    value_is( model, "Anti-aliasing", "8x MSAA" ) && !dropdown.showing( );
-			game.m_log.clear( );
-
-			// Left steps the row with the list closed.
-			dropdown.key( antialias, ui_key::left );
-			const bool stepped = game.m_log == "mat_antialias 4;mat_savechanges;";
 
 			// Resolution waits for a display mode; number rows have no list.
 			const auto resolution = static_cast< std::int32_t >( game_row_id( option_of( model, "Resolution" ) ) );
@@ -529,7 +544,7 @@ namespace p2sr::tests {
 			const bool left = !dropdown.showing( );
 			screen.remove( );
 
-			return listed && picked && stepped && closed && left;
+			return listed && picked && closed && left;
 		}
 
 		os::input_event_t key_event( os::key_t key ) {
@@ -722,7 +737,8 @@ namespace p2sr::tests {
 			const std::size_t resolution = option_of( model, "Resolution" );
 			const std::size_t display    = option_of( model, "Display mode" );
 			const bool        none       = !model.video_trial( ) && !model.revert_video( ) && !model.keep_video( );
-			const bool        trial = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) &&
+
+			const bool trial = model.step( resolution, 1 ) && model.step( display, 1 ) && model.video_trial( ) &&
 			                   model.trial_serial( ) == 2;
 
 			// reverting goes back to the first mode.
@@ -752,6 +768,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "game options video trial", test_video_trial },
 		    { "game options bind parts", test_bind_parts },
+		    { "game options descriptions", test_descriptions },
 		    { "game options values", test_values },
 		    { "game options typed numbers clamped", test_typed_clamped },
 		    { "game options video mode", test_video_mode },

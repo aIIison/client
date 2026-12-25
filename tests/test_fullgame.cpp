@@ -198,13 +198,15 @@ namespace p2sr::tests {
 			if( !rig.install( folder.path( ) ) )
 				return false;
 
+			const fullgame::Timer& timer = rig.m_timer;
+
 			// a run that counts, a faster practice run, then another that counts.
-			const bool first = finish_ride_run( rig, folder, 200 ) && stored_is( rig, 290, 200 );
+			const bool first = finish_ride_run( rig, folder, 200 ) && !timer.practice( ) && stored_is( rig, 290, 200 );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
-			const bool practiced = finish_ride_run( rig, folder, 50 ) && stored_is( rig, 290, 200 );
+			const bool practiced = finish_ride_run( rig, folder, 50 ) && timer.practice( ) && stored_is( rig, 290, 200 );
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::run, run_mode_t::practice } );
 
-			const bool counted = finish_ride_run( rig, folder, 100 ) && stored_is( rig, 190, 100 );
+			const bool counted = finish_ride_run( rig, folder, 100 ) && !timer.practice( ) && stored_is( rig, 190, 100 );
 			if( !( first && practiced && counted ) )
 				std::printf( "  first=%d practiced=%d counted=%d\n", first, practiced, counted );
 

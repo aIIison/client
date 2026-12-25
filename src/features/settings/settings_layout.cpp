@@ -54,8 +54,11 @@ namespace p2sr::settings {
 		// -- Audio --
 
 		constexpr layout_row_t volume_rows[]{
-		    { "volume", slider },        { "snd_musicvolume", slider }, { "voice_scale", slider },
-		    { "feature_dialogue_mute" }, { "snd_mute_losefocus" },
+		    { "volume", slider },
+		    { "snd_musicvolume", slider },
+		    { "voice_scale", slider },
+		    { "feature_dialogue_mute" },
+		    { "snd_mute_losefocus" },
 		};
 
 		constexpr layout_row_t menu_sound_rows[]{
@@ -105,15 +108,13 @@ namespace p2sr::settings {
 		// -- Challenge mode --
 
 		constexpr layout_row_t cm_timer_rows[]{
-		    { "feature_cm_timer", { }, "Challenge mode timer" },
 		    { "feature_stock_cm_timer", { }, "Game's challenge mode timer" },
 		};
 
 		// -- Full game --
 
 		constexpr layout_row_t fullgame_timer_rows[]{
-		    { "feature_autosplitter", { }, "Fullgame autosplitter" },
-		    { "fullgame_chapter_splits" },
+		    { "fullgame_chapter_splits", { }, "Autosplitter" },
 		    { "feature_load_removal" },
 		};
 
@@ -147,10 +148,23 @@ namespace p2sr::settings {
 		    { "takeover_lead_in", slider },
 		};
 
+		constexpr layout_row_t slot_rows[]{
+		    { "savestate_slot" },
+		    { "bookmark_slot" },
+		};
+
+		constexpr layout_row_t guest_rows[]{
+		    { "guest_bookmarks" },
+		    { "guest_savestates" },
+		};
+
 		constexpr layout_row_t tool_rows[]{
 		    { "feature_route_line" },
 		    { "practice_timescale", slider },
 		    { "feature_trigger_view" },
+		};
+
+		constexpr layout_row_t trigger_view_rows[]{
 		    { "trigger_view_every_trigger" },
 		};
 
@@ -166,15 +180,22 @@ namespace p2sr::settings {
 		};
 
 		constexpr layout_row_t run_margin_rows[]{
-		    { "auto_restart_margin", { }, "Auto-restart margin" },
+		    { "auto_restart_margin", { }, "Auto-restart margin, how far behind" },
 		};
 
 		constexpr layout_row_t session_view_rows[]{
 		    { "feature_funnel_into_portals" },
 		};
 
+		constexpr layout_row_t coop_session_rows[]{
+		    { "feature_load_delay" },
+		};
+
 		constexpr layout_row_t ehm_rows[]{
 		    { "feature_prevent_ehm" },
+		};
+
+		constexpr layout_row_t ehm_slot_rows[]{
 		    { "ehm_slot" },
 		    { "ehm_serial" },
 		};
@@ -306,6 +327,11 @@ namespace p2sr::settings {
 		}
 
 		constexpr const char* in_practice_session{ "In Session settings, from the pause menu in Practice mode" };
+		constexpr const char* with_triggers_shown{
+		    "In Session settings, from the pause menu in Practice mode, while Show triggers is on" };
+		constexpr const char* in_hosted_practice{
+		    "In Session settings, from the pause menu while you host Practice mode in coop" };
+		constexpr const char* in_coop_session{ "In Session settings, from the pause menu in coop" };
 		constexpr const char* in_session{ "In Session settings, from the pause menu" };
 		constexpr const char* on_practice{ "On the Practice screen, and in Session settings from the pause menu" };
 		constexpr const char* on_challenge{ "On the chamber's page in Challenge mode, and in Session settings" };
@@ -362,12 +388,17 @@ namespace p2sr::settings {
 		    section( "About", general_page, "About", about_rows ),
 
 		    elsewhere( savestates_section, session_page, "Savestates and restarts", savestate_rows, on_practice ),
+		    elsewhere( "Slots", session_page, "Savestates and restarts", slot_rows, in_practice_session ),
+		    elsewhere( "Guests", session_page, "Savestates and restarts", guest_rows, in_hosted_practice ),
 		    elsewhere( tools_section, session_page, "Tools", tool_rows, in_practice_session ),
+		    elsewhere( "Trigger view", session_page, "Tools", trigger_view_rows, with_triggers_shown ),
 		    elsewhere( recorded_partner_section, session_page, "Recorded partner", recorded_partner_rows, on_practice ),
 		    elsewhere( run_section, session_page, "Run", run_rows, on_challenge ),
 		    elsewhere( "Run margin", session_page, "Run", run_margin_rows, in_session ),
 		    elsewhere( "Session view", session_page, "View", session_view_rows, in_session ),
+		    elsewhere( coop_section, session_page, "Coop", coop_session_rows, in_coop_session ),
 		    elsewhere( "EHM", session_page, "Entity handles (EHM)", ehm_rows, in_session ),
+		    elsewhere( "EHM slot", session_page, "Entity handles (EHM)", ehm_slot_rows, in_practice_session ),
 
 		    elsewhere( fullgame_run_section, fullgame_screen_page, "Your run", fullgame_run_rows,
 		               "On the Full game screen" ),
@@ -467,7 +498,7 @@ namespace p2sr::settings {
 			++rank;
 
 		const std::size_t order = page << 16 | rank;
-		place = { layout_pages[ page ].m_id, section_label( section ), static_cast< std::uint32_t >( order ) };
+		place                   = { layout_pages[ page ].m_id, section_label( section ), static_cast< std::uint32_t >( order ) };
 
 		return true;
 	}

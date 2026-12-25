@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "cm_maps.h"
 #include "files.h"
+#include "folders.h"
 #include "game_maps.h"
 #include "screen_input.h"
 #include "text.h"
@@ -35,8 +36,9 @@ namespace p2sr::triggers {
 		void add_maps( const std::string& folder, bool user, std::vector< set_entry_t >& entries ) {
 			std::error_code error;
 
-			for( const fs::directory_entry& file : fs::directory_iterator( fs::u8path( folder ), error ) ) {
-				const std::string map = map_of_file( file.path( ).filename( ).u8string( ) );
+			for( fs::directory_iterator file{ fs::u8path( folder ), error }, end; !error && file != end;
+			     file.increment( error ) ) {
+				const std::string map = map_of_file( path_text( file->path( ).filename( ) ) );
 				if( map.empty( ) )
 					continue;
 

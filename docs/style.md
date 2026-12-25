@@ -6,10 +6,11 @@ differ. When this file doesn't cover a case, match `src/core/client/menus_browse
 
 `pwsh scripts/format.ps1` lays the code out (clang-format, config in `.clang-format`). With `-Check` it
 changes nothing and fails, as CI does, on:
-- a layout clang-format would change, or a line over 120 columns;
+- a layout clang-format would change;
 - what `scripts/check_style.py` finds (needs Python): a function over 100 lines, a file over 1000 (a test
   file 1500), a comment over three lines, an issue number in a comment, a lambda with several steps, a
-  `?:` inside another, a function named `is_…` or `has_…`, and our old name for an engine type.
+  `?:` inside another, a function named `is_…` or `has_…`, our old name for an engine type, a forced inline,
+  an `inline` that `constexpr` makes needless, and a header's `constexpr` constant without `inline`.
 
 It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywhere else,
 `pip install clang-format==19.1.5`. Reviewers check everything else in this file.
@@ -19,16 +20,19 @@ It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywher
 ## Formatting (`.clang-format`)
 
 - **Tabs** for indentation, width 4. Spaces for alignment after the indent.
-- **120 columns** (below, under Readable code). clang-format joins and breaks lines to fit.
-  It leaves `sdk/` without a limit (`sdk/.clang-format`).
+- **No line limit.** clang-format keeps the line breaks it finds, so you choose them ("Line breaks" below, under
+  Readable code). Break after `&&`, `||`, `=` and commas: a break before one of them is joined. A list with braced
+  entries goes on one line, or one entry per line.
+- **A comma after the last entry** puts each entry of a list on a line of its own.
 - **Attached braces,** with `else` on its own line. `public:` / `private:` sit flush with the `class` line.
 - **Namespace bodies are indented**, with no `// namespace x` closing comments.
 - **Pointers and references bind left:** `char* p`, `const T& x`.
 - **Spaces inside `( )`, `< >` and `[ ]`, including empty ones:** `f( x )`, `f( )`, `std::vector< int >`, `a[ i ]`, `[ this ]`.
 - **No space before `(`:** `if( x )`, `for( ;; )`, `switch( v )`, `catch( ... )`.
 - **No space before a braced init list:** `m_x{ }`, `Address{ p }`; empty braces are `{ }`.
-- **Never single-line** functions, ifs, loops, blocks or enums. A getter takes three lines.
-- **Aligned** consecutive declarations, assignments, macros and bitfields.
+- **Never single-line** ifs, loops, blocks or enums.
+- **Aligned** consecutive declarations, assignments, macros and bitfields. A blank line ends the alignment: leave one
+  next to a much wider declaration, and before a condition of several lines whose first line would move on its own.
 - **Templates break:** `template < typename t >` goes on its own line.
 - Two spaces before a trailing comment. Includes are never re-sorted.
 
@@ -36,7 +40,9 @@ It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywher
 - **No braces around a single-statement `if` / `for` / `else` body**, including `else if` chains.
   Use braces only for bodies with more than one statement.
 - Leave a blank line after a guard clause, and usually one before the final `return`.
-- Constructor initializer lists go on a continuation line that starts with `    : `.
+- Never single-line functions. A getter takes three lines.
+- A short constructor initializer list stays on the constructor's line. A longer one goes on a continuation line that
+  starts with `    : `.
 - Write an empty body as `{` and then `}` on the next line, never `{}`.
 - Parenthesize `std::numeric_limits` calls: `( std::numeric_limits< int >::max )( )`.
 
@@ -131,9 +137,10 @@ bool MenusPart::watch_pb( const char* map ) {
 - **A file holds one subject** and says it in its first comment, in one sentence. It is ordered like a
   story: set-up first, then what that calls, in the order it is called, with `// -- name --` between
   subjects. Past 800 lines, look for the second subject.
-- **Lines** are at most 120 characters, tabs counted as 4, and mostly much shorter. clang-format breaks
-  code; comments and long strings are broken by hand. CI checks it. Tables of signatures may be longer
-  (they and data tables go between `// clang-format off` and `on`).
+- **Line breaks** are for the reader. A declaration or a call stays on one line while it reads well there. When it
+  doesn't, break it between its parts, with parts of the same kind below each other: the Windows and Linux signature,
+  the rows of a table, the conditions of a check. A name never stands alone on a line, away from its type. A data table
+  that needs its columns goes between `// clang-format off` and `on`.
 - **No issue or PR numbers** in comments: git knows them. A link to `docs/re/...` is fine.
 
 ---
@@ -228,6 +235,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   ```
 - **A setting that may exist already:** `m_start = find_or_add( config, info );` (`find_or_add.h`).
   A place that treats "found" differently from "added" keeps its own code.
+- **Listing a folder:** a file's name comes from `path_text( )` (`util/folders.h`), not from `u8string( )`, which throws
+  on Windows for a name that isn't text. Step with `increment( error )`: a range-for throws when a step fails.
 
 ### Hooks and memory
 - A function of the game is replaced with a `Hook` (`util/memory/typed_hook.h`, below), bytes in the middle of one with a
@@ -238,6 +247,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
 - Chain to the original with `original( )`.
 - **Signatures** are IDA-style strings, declared with the game's function (below). A scan must match
   **exactly once**. Nothing hard-codes an address.
+- **Instruction bytes** the client writes or compares have names (`util/memory/opcodes.h`): `x86::call_rel32`, not
+  `0xe8`. Only signatures, and copies of the game's code in tests, are plain bytes.
 - `Address` propagates null, so chains don't need a check at every step.
 - **Features never scan or hook directly.** That belongs to `engine/` or `platform/`. A feature
   asks for an event or a getter.
@@ -261,8 +272,11 @@ std::uint8_t* held_button_bits( ) noexcept {
 class CPlayer {
 public:
 	// found by its signature. the bytes before | are the ones a hook moves.
-	static inline Function< bool( CPlayer* player, int slot ) > Holds{ server, "55 8B EC 51 53 | 8B 5D 08",
-	                                                                   "55 57 56 53 31 DB | 83 EC 0C" };
+	static inline Function< bool( CPlayer* player, int slot ) > Holds{
+	    server,
+	    "55 8B EC 51 53 | 8B 5D 08",
+	    "55 57 56 53 31 DB | 83 EC 0C",
+	};
 };
 
 // virtual functions, by their slots. nothing goes before the union.
@@ -280,6 +294,9 @@ Where the systems differ, the first value is Windows' and the second Linux's: si
 names. A value that holds on both is written once. For a system without the function, `nullptr` stands in place of its
 signature or name, `windows_only` or `linux_only` in place of its slot: `Virtual< void( ), linux_only, 21 >`.
 
+Each declaration is wide, with its type and name on one line. A signature is one string. Two of them go one per line,
+Windows above Linux, with a comma after the last one.
+
 A plain function is a `Function< Free< bool( int ) > >`, a variable of the game a `Global< CInput* >`. One that a module
 exports is found by its name: `Exported< function_t >` and `ExportedGlobal< value_t >`.
 
@@ -287,10 +304,13 @@ Brackets are around what a signature leads to: `[E8 ? ? ? ?]` is the function th
 address stored there. What else a feature reads out of the code gets a number, and the comment says what each is:
 
 ```cpp
-// 1 is the offset of the view models' handles in the player, 2 the entity list.
+// 1 is the offset of the sad horn flag in the node.
+const auto touch    = &sdk::CChallengeModeEndNode::Touch;
+const int  sad_horn = touch.mark( 1 ).value< std::int32_t >( );
+
+// 1 is the server's entity list.
 const auto create   = &sdk::CBasePlayer::CreateViewModel;
-const int  handles  = create.mark( 1 ).value< std::int32_t >( );
-const auto entities = create.mark( 2 ).lead( ).as< const CBaseEntityList* const* >( );
+const auto entities = create.mark( 1 ).lead( ).as< const CBaseEntityList* const* >( );
 ```
 
 Both kinds are called like any function, and `&` gives where they are. A `Hook` takes that and a plain function. The
@@ -317,11 +337,15 @@ The other places a hook can go (`src/util/memory/typed_hook.h`):
 | `_at_call` | one call of a function, by the mark around it: its other calls stay as they are |
 
 A signature that fits nowhere or twice gives null, and so does `&`. Look a function up once, at install: `&` goes
-through the whole module each time. A place in the middle of a function, where a patch changes a few bytes or takes over one call, is
-a plain `Signature` in the function's class.
+through the whole module each time. A place in the middle of a function, where a patch changes a few bytes or takes over
+one call, is a plain `Signature` in the function's class.
 
-A signature is as short as it can be: the fewest bytes, five or more, that fit in exactly one place. Longer ones are only
-for code whose bytes also show that an offset is right. `python scripts/shorten_signatures.py --write` cuts them.
+What a slot, a signature or a call leads to isn't compared once more to be sure that it is the right function. An address
+that is read out of the code only has to lie in the right module.
+
+A signature is as short as it can be: the fewest bytes, five or more, that fit in exactly one place at every address the
+module can be loaded at. Longer ones are only for code whose bytes also show that an offset is right.
+`python scripts/shorten_signatures.py --write` cuts them.
 
 ### Interfaces
 - Each interface is a `final` class deriving `sdk::Interface`, with
@@ -339,7 +363,7 @@ for code whose bytes also show that an offset is right. `python scripts/shorten_
 - A player sees only errors, a feature that went off and why, and the answer to a command they
   ran (`p2sr_status` and the `p2sr_*` commands). Status chatter, per-event traces and debug
   detail go through `console_detail( ... )` (or `console_detail_line` as a print callback),
-  which prints only while Settings > General > Show client details is on and formats nothing
+  which prints only while Settings > General > Client details is on and formats nothing
   while it is off. A caller that formats a detail line itself checks `console_details( )` first.
   A game test that reads such lines turns the row on with `+p2sr_hold console_details`.
 
@@ -356,7 +380,13 @@ for code whose bytes also show that an offset is right. `python scripts/shorten_
   (`util/callback.h`), never a lambda with logic in it.
 - Use brace initialization everywhere (`DWORD old_protection{ };`, `return { };`).
   `const` locals by default, and `auto` in moderation (cast results, lambdas, iterators).
-- `inline constexpr` for tables and constants in headers.
+- **`inline`** lets a header define something that many files include. It isn't there for speed.
+  - A function defined in a header outside a class is `inline`. One inside its class, a `constexpr` one and a
+    template need no word.
+  - A constant in a header is `inline constexpr`. In a class it is `static constexpr`, and any other static member
+    with a value is `static inline`.
+  - Nothing is force-inlined: the compiler decides.
+  - `__noinline` only where the code would be wrong without it, with a comment that says why.
 
 ---
 
@@ -394,14 +424,15 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
 - **Calling conventions** need no thought outside `util/memory/`: `Function`, `Virtual` and `Hook` have the right one, and
-  what the game calls as a free function, such as a console command, is a plain function. Direct3D's methods take
-  `P2SR_STDCALL` from `os/abi.h`, the one place macros are allowed besides build defines. Never write `__thiscall`
-  directly.
+  what the game calls as a free function, such as a console command, is a plain function. Direct3D's methods are
+  `__stdcall`.
+- **Compiler words** have MSVC's names. What MSVC has is written as it is, and the Linux build defines it. What it
+  doesn't have (`__edx`, `__noinline`, `__register_thunk`) is a macro in `os/abi.h`, the one place macros are allowed
+  besides build defines. No `P2SR_` macros for these.
 - **Virtual calls on game objects** go through the `Virtual`s of the class in `src/source_sdk/`: no per-file `fn_t`
   alias, and no `vfunc` or raw slot at a call site.
-- **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, `__forceinline`,
-  SEH and `#pragma comment` each have a per-compiler version in `os/`, or a portable spelling
-  (`P2SR_FORCEINLINE`).
+- **No MSVC-only constructs outside `os/`.** `__asm`, `__declspec( naked )`, SEH and `#pragma comment` each have a
+  per-compiler version in `os/`.
 - **Signatures are per OS.** A declaration has both (above), or says that one OS doesn't have it.
 - **Paths and text.** Use `/` in code; `os/` converts. Strings are UTF-8 internally; the
   Windows layer converts to and from UTF-16 at the API boundary.
@@ -465,7 +496,7 @@ They are recorded while you play and show up here."
 
 **Components.** Use the theme's classes instead of a screen-local copy: `.text-field` (with
 `.number` for a short number) for every input, `.empty-state` for empty lists, `.button`,
-`.dropdown`, `.toggle`, `.segment`, and the `p2sr-colour-picker` template for every colour. Focus and open states use the shared focus ring `#5B9DFF`.
+`.dropdown`, `.toggle`, `.segment`, and the `p2sr-colour-picker` template for every colour. A field you type in and an open control use the shared ring `#5B9DFF`.
 A screen's own `<style>` only places things (width, margin, gap), it doesn't restyle a component.
 Sizes come from the theme's type scale (11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56 and
 its classes): screen titles are 26dp/600, section headings 22dp/600.
@@ -506,7 +537,9 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
 a `data-event-click` and picks the sound from it. A `.toggle` (or an element holding one) sounds as
 a switch; a click action named `back`, `close`, `cancel`, `cancel_reset`, `cancel_download` or
 `leave` sounds as going back; one ending in `step` (and `speed`, `seek`, `rotate`) as a step;
-anything else as a confirm. Name a new screen's actions that way and it sounds right.
+anything else as a confirm. Name a new screen's actions that way and it sounds right. An element with
+the `greyed` class can't act now but still takes the click, to say why: it sounds as something that
+can't be done.
 
 **World overlay.** Everything drawn in the game's world (trigger zones and labels, the ghost,
 practice markers, debug drawing) goes through `engine/world/world_draw.h` and looks like the menus.

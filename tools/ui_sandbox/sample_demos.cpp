@@ -14,25 +14,36 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		// one sample demo: its map, time in ticks (-1 for a reset), how long
-		// ago it was recorded, its size in KB (0: the file is gone) and PB.
+		// one sample demo: its map, time in ticks (-1 for a reset), how long ago it was recorded, its size in KB (0: the
+		// file is gone), PB, and whether it is one of the full game run's, which all have the run's time.
 		struct sample_demo_t {
 			const char*  m_map;
 			std::int32_t m_ticks;
 			std::int64_t m_age_seconds;
 			std::int32_t m_kilobytes;
 			bool         m_pb;
+			bool         m_in_run{ };
 		};
 
 		// oldest first, as they were recorded: times a few percent off each
 		// chamber's WR, sizes about 60 KB a second of the run.
 		constexpr sample_demo_t samples[]{
-		    { "sp_a1_intro1", 20850, 9 * 86400, 20480, false }, { "sp_a1_intro1", 20817, 8 * 86400, 20430, true },
-		    { "sp_a1_intro3", 1464, 6 * 86400, 1490, true },    { "sp_a2_laser_intro", 1164, 5 * 86400, 0, true },
-		    { "sp_a1_intro2", -1, 3 * 86400, 560, false },      { "sp_a1_intro2", 1563, 3 * 86400 - 600, 1600, true },
-		    { "mp_coop_doors", 489, 2 * 86400, 1020, true },    { "sp_a1_intro2", 1527, 86400, 1570, true },
-		    { "sp_a1_intro4", 1404, 7200, 1440, false },        { "sp_a1_intro4", -1, 3600, 390, false },
-		    { "sp_a1_intro4", 1359, 1800, 1400, true },         { "sp_a1_intro2", 1548, 300, 1590, false },
+		    { "sp_a1_intro1", 20850, 9 * 86400, 20480, false },
+		    { "sp_a1_intro1", 20817, 8 * 86400, 20430, true },
+		    { "sp_a1_intro3", 1464, 6 * 86400, 1490, true },
+		    { "sp_a2_laser_intro", 1164, 5 * 86400, 0, true },
+		    { "sp_a1_intro2", -1, 3 * 86400, 560, false },
+		    { "sp_a1_intro2", 1563, 3 * 86400 - 600, 1600, true },
+		    { "mp_coop_doors", 489, 2 * 86400, 1020, true },
+		    { "sp_a1_intro2", 1527, 86400, 1570, true },
+		    { "sp_a1_intro4", 1404, 7200, 1440, false },
+		    { "sp_a1_intro4", -1, 3600, 390, false },
+		    { "sp_a1_intro1", 27492, 3000, 20910, true, true },
+		    { "sp_a1_intro2", 27492, 2650, 2180, true, true },
+		    { "sp_a1_intro3", 27492, 2610, 2440, true, true },
+		    { "sp_a1_intro4", 27492, 2570, 1960, true, true },
+		    { "sp_a1_intro4", 1359, 1800, 1400, true },
+		    { "sp_a1_intro2", 1548, 300, 1590, false },
 		};
 
 		constexpr std::size_t sample_count = sizeof( samples ) / sizeof( samples[ 0 ] );
@@ -81,20 +92,38 @@ namespace p2sr::sandbox {
 		// a fixed "now", so the screenshot's dates never change.
 		const std::int64_t now = 1795960800;  // 2026-11-29 14:00 UTC
 
+		// the run's folder, named by its first demo, and how many it has.
+		std::string   run;
+		std::uint32_t run_demos{ };
+
 		for( const sample_demo_t& sample : samples ) {
+			const std::int64_t recorded_at = now - sample.m_age_seconds;
+			std::string        file        = demos::file_name( sample.m_map, recorded_at, sample.m_ticks );
+
+			if( sample.m_in_run ) {
+				if( run.empty( ) )
+					run = demos::run_folder( "sp_ch1", recorded_at, sample.m_ticks );
+
+				file = run + "/" + demos::run_demo_name( ++run_demos, sample.m_map );
+			}
+
 			// the demo as the recorder writes it.
 			demo_t demo{ };
-			copy_text( demo.m_file, demos::file_name( sample.m_map, now - sample.m_age_seconds, sample.m_ticks ) );
+			copy_text( demo.m_file, file );
 			copy_text( demo.m_map, sample.m_map );
 			demo.m_ticks       = sample.m_ticks < 0 ? 0 : sample.m_ticks;
-			demo.m_recorded_at = now - sample.m_age_seconds;
+			demo.m_recorded_at = recorded_at;
 			demo.m_pb          = sample.m_pb;
 			m_store.record_demo( demo );
 
+			if( sample.m_kilobytes == 0 )
+				continue;
+
 			// zeros of the file's size.
-			if( sample.m_kilobytes > 0 )
-				write_file( m_demos_folder + "/" + demo.m_file,
-				            std::string( static_cast< std::size_t >( sample.m_kilobytes ) * 1024, '\0' ) );
+			const std::string path = m_demos_folder + "/" + file;
+			std::error_code   error;
+			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+			write_file( path, std::string( static_cast< std::size_t >( sample.m_kilobytes ) * 1024, '\0' ) );
 		}
 
 		// the writes land on the store's worker; its cache shows them once it
@@ -140,12 +169,16 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
+	// as in the game: a run goes whole.
 	bool SampleDemos::erase( const char* file ) {
-		m_store.forget_demo( file );
-		std::error_code error;
-		std::filesystem::remove( std::filesystem::u8path( m_demos_folder + "/" + file ), error );
+		demos::demos_sources_t sources{ };
+		sources.m_events = &m_events;
+		sources.m_store  = &m_store;
+		sources.m_folder = m_demos_folder;
 
-		return true;
+		demos::Demos demos;
+
+		return demos.install( sources ) && demos.delete_demo( file );
 	}
 
 	bool SampleDemos::open_folder( const char* folder ) {

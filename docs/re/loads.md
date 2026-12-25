@@ -16,6 +16,15 @@ Copies in `research/rea/bin/` were opened; the game folder was only read. Eviden
 Linux: read later in IDA, in `bin/linux32/engine.so` (`1825b391ab3ac1c9…`) and
 `portal2/bin/linux32/client.so` (`4fac338d52f587c0…`); each note says what was read there.
 
+For the game's worker threads (#1859), of build 27196539:
+
+| OS | File | SHA-256 | Notes |
+|---|---|---|---|
+| Linux | `bin/linux32/libvstdlib.so` | `e75a31ddabdd225d21ef2f69ad1a79ac7bf470263a85c5162162462e1a247ccb` | IDA (idalib) |
+| Linux | `bin/linux32/libtier0.so` | `071273d86d2e4c82efb25a3aff20f6cfd84022ee2b58c8ee82b75adb343205c3` | IDA (idalib) |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | read in an older build (`3bdd4bf7…`), the same places found by their bytes |
+| Windows | `bin/vstdlib.dll` | `3cc4e4e376c1fc6bf490225aac20abbf3d63cee64d35bb1946e67191d9c12eef` | the same code as build 23973718's |
+
 ---
 
 ## Where a load's time goes
@@ -157,7 +166,8 @@ What the numbers and the binary say:
   plaque going up and down) it keeps the player's value as text and runs `fps_max 0` through the
   engine's client command path; on the first frame where none runs it runs `fps_max <value>`,
   unless something set fps_max since. Both happen in the frame event, never inside the load call.
-  Off, `p2sr_performance 0` and the client's shutdown put the value back at once.
+  Off, `p2sr_performance 0` and the client's shutdown put the value back at once. The frame event comes to Run mode
+  first, so a level's first frame still has the 0; `RunMode::set_load_uncap_source` keeps it from marking the run.
 - **Signature (Windows):** n/a, found by name.
 - **Signature (Linux):** n/a, found by name.
 - **Matches:** n/a.
@@ -202,7 +212,7 @@ What the numbers and the binary say:
   `cl_fov`, `cl_viewmodelfov`.
 - **Signature (Windows):** `55 8B EC 81 EC 4C 01 00 00 56 8B 75`; the prologue moved is its first
   9 bytes (`push ebp; mov ebp, esp; sub esp, 14Ch`).
-- **Signature (Linux):** `55 BA ? ? ? ? 89 E5 57 56 53 81 EC 6C 01 00 00 8B 5D 0C 8B 45 08 85 DB 0F 44 DA 80 3D`; the
+- **Signature (Linux):** `55 BA ? ? ? ? 89 E5 57 56 53 81 EC 6C`; the
   open bytes are the address of `config.cfg`. The prologue moved is its first 8 bytes (`push ebp; mov edx, imm32;
   mov ebp, esp`), none of them relative to where they stand.
 - **On Linux:** the same function: cdecl, the same two arguments, null for `config.cfg`, and nothing while the byte
@@ -218,3 +228,56 @@ What the numbers and the binary say:
 - **Status:** `verified in game` on Windows and Linux.
 - **Risks:** a crash between a change made during play (a console `bind`) and the next pause or level end still
   loses it.
+
+### The threads that sleep through a pause (`CThreadPool::SuspendExecution`)
+
+- **Declared in:** `src/source_sdk/vstdlib/job_thread.h` (the pool, its queue and the three signatures) and
+  `src/source_sdk/tier0/threads.h` (`CThreadEvent`).
+- **Module:** `libvstdlib.so` (Linux). `vstdlib.dll` has no such wait.
+- **Function:** the game's thread pools run its jobs: reading files, sounds, particles. A load pauses a pool so that no
+  job uses what the load takes away, and on Linux most of that is waiting for threads that sleep:
+  - A thread without a job sleeps on its pool's queue for **100 ms at a time** (`CThreadSyncObject::Wait( event, 100 )`,
+    in the loop at `0x21d10`). Only in between does it look at its own queue and at its call handle, without waiting.
+    A pause comes through the call handle.
+  - `CThreadPool::SuspendExecution` (`0x1d730`, slot 9) calls each thread (`CWorkerThread::CallWorker( 1 )`), then waits
+    for each one's answer without a limit, then until each stands still. So it takes as long as the last thread goes on
+    sleeping, up to 100 ms. A pool that is paused already only counts one more (`+0x14c`).
+  - Windows' threads wait for all three at once and without a limit (`CThreadEvent::WaitForMultiple( 3, …, 0xffffffff )`,
+    `CJobThread::Run`, `0x1000ab10`), so they answer at once.
+- **The queue:** it counts its jobs at `+0x80`, and has a lock at `+0x88` and the event at `+0xac`. The push (`0x21a20`)
+  sets the event as the count becomes 1, the pop (`0x217d0`) resets it as the count becomes 0, both under the lock. The
+  event stays set until it is reset, but one `Set` (`libtier0.so`, `0x17550`) wakes one thread only: it is a
+  `pthread_cond_signal`.
+- **Used by:** `src/fixes/loading/wake_workers.cpp: WakeWorkers` (#1859). Around the game's own `SuspendExecution` it
+  sets the event once for each thread, so all of them wake and find the call, and afterwards resets it under the queue's
+  lock, unless there is a job by then. A job that comes meanwhile sets the event itself, so it runs as soon as the pool
+  goes on.
+- **When the game pauses a pool:** in each load 7 or 8 times. The engine waits for the file system's jobs
+  (`IFileSystem::AsyncFinishAll`) as a load starts (`0x470a00`) and in `Host_Changelevel` (`0x4854a0`), and it pauses all
+  pools while it tidies its memory (`0x55ca10`, called by `SV_SpawnServer`, `0x55f600`, and as the server's info arrives,
+  `0x3606a0`). While a level is played it does so in one case: when it writes a save, it waits for the file system's jobs
+  twice (`0x491f57`, `0x523987`, `0x52420f`). `async_serialize`, a cvar for profiling that is off, would do it on every
+  frame (`0x579360`). An instant savestate pauses three pools, the file system's twice (`quiesce` in
+  `src/engine/savestates/snapshots.cpp`).
+- **Not covered:** a job for one certain thread waits in that thread's own queue, so it can wait up to 100 ms too. No
+  load was seen to wait for one.
+- **Signature (Windows):** none, it isn't needed there.
+- **Signature (Linux):** the three in `job_thread.h`: `SuspendExecution` (`0x1d730`; the prologue moved is its first 6
+  bytes), the sleep (`0x21d48`) and the start of the pop (`0x217d0`). The last two aren't called: they show that the
+  threads and the queue look the way the fix knows them. All three have the offsets above in their bytes. `Set` and
+  `Reset` are exports of `libtier0.so`.
+- **Matches:** 1 each in `libvstdlib.so`.
+- **How found:** from the table of `CThreadPool` (`0x462ac`), found by its class name, slot 9
+  ([savestates.md](savestates.md) has the slots), then the thread's loop through `CJobThread`'s table.
+  `CGlobalThreadPool` (`0x46200`), the class of `g_pThreadPool`, has the same function in that slot, so one detour covers
+  both.
+- **Evidence:** IDA's pseudocode and a disassembly of the functions named here; no REA evidence IDs, its Ghidra provider
+  reads only PE files on this host. Windows: p2decompiled's `CJobThread_Run` and a disassembly of `0x1000ab10`.
+- **Confidence:** `observed` (static, and the waits in the game). That no other place of the game pauses a pool while a
+  level is played is `inferred` from the engine's code; the client's and the server's weren't searched to the end. A
+  hidden game agrees: 7 pauses for each of two level loads, 2 for each of three saves, and none in 20 s of a quiet level,
+  while walking and shooting portals, recording a demo, switching `mat_queue_mode` or opening the pause menu.
+- **Status:** `verified in game` on Linux (hidden, WSL): each pause takes 2 to 4 ms, instead of 35 to 103 ms, and a load
+  is 0.5 to 0.7 s shorter ([performance.md](../performance.md#loads)). It isn't needed on Windows.
+- **Risks:** a game update that changes the pools: then a signature is gone, the fix stays off and `p2sr_status` says
+  so, and loads wait as before.

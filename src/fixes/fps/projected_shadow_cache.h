@@ -80,8 +80,8 @@ namespace p2sr {
 
 		static void UpdateProjectedTexture( sdk::CClientShadowMgr* manager, std::uint16_t handle, bool force );
 		static void DestroyShadow( sdk::CClientShadowMgr* manager, std::uint16_t handle );
-		static int BuildActiveShadowDepthList( sdk::CClientShadowMgr* manager, const sdk::CViewSetup* view, int maximum,
-		                                       std::uint16_t* handles, int* high_priority_count );
+		static int  BuildActiveShadowDepthList( sdk::CClientShadowMgr* manager, const sdk::CViewSetup* view, int maximum,
+		                                        std::uint16_t* handles, int* high_priority_count );
 		static void FrameStageNotify( sdk::IBaseClientDLL* client, int stage );
 		static bool ChangeInstance( sdk::IVModelRender* render, std::uint16_t handle,
 		                            sdk::IClientRenderable* renderable );
@@ -100,12 +100,11 @@ namespace p2sr {
 
 		static ProjectedShadowCache* m_instance;
 
-		static inline Hook< void( sdk::CClientShadowMgr*, std::uint16_t, bool ) > m_UpdateProjectedTexture;
-		static inline Hook< void( sdk::CClientShadowMgr*, std::uint16_t ) >       m_DestroyShadow;
-		static inline Hook< int( sdk::CClientShadowMgr*, const sdk::CViewSetup*, int, std::uint16_t*, int* ) >
-		                                                        m_BuildActiveShadowDepthList;
-		static inline Hook< void( sdk::IBaseClientDLL*, int ) > m_FrameStageNotify;
-		static inline Hook< bool( sdk::IVModelRender*, std::uint16_t, sdk::IClientRenderable* ) > m_ChangeInstance;
+		static inline Hook< void( sdk::CClientShadowMgr*, std::uint16_t, bool ) >                              m_UpdateProjectedTexture;
+		static inline Hook< void( sdk::CClientShadowMgr*, std::uint16_t ) >                                    m_DestroyShadow;
+		static inline Hook< int( sdk::CClientShadowMgr*, const sdk::CViewSetup*, int, std::uint16_t*, int* ) > m_BuildActiveShadowDepthList;
+		static inline Hook< void( sdk::IBaseClientDLL*, int ) >                                                m_FrameStageNotify;
+		static inline Hook< bool( sdk::IVModelRender*, std::uint16_t, sdk::IClientRenderable* ) >              m_ChangeInstance;
 
 		FrameMetrics* m_metrics{ };
 

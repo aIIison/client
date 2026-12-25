@@ -17,7 +17,7 @@ namespace p2sr::practice {
 		const char* answer_reason( coop_savestate_answer_t answer ) noexcept {
 			switch( answer ) {
 			case coop_savestate_answer_t::refused:
-				return "your host refuses guest savestates (its Guest savestates setting, under Practice)";
+				return "your host refuses guest savestates (Guest savestates in its Session settings)";
 
 			case coop_savestate_answer_t::run_mode:
 				return "your host isn't in Practice mode";

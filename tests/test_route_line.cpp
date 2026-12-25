@@ -453,11 +453,16 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "route line thinning", test_thinning },       { "route line portal breaks", test_portal_breaks },
-		    { "route line shapes", test_shape_limit },      { "route line following", test_following },
-		    { "route line restarted", test_restarted },     { "route line feature", test_feature },
-		    { "route line longest run", test_longest_run }, { "route line two passes", test_two_passes },
-		    { "route line savestate", test_savestate },     { "route line replaced", test_replaced },
+		    { "route line thinning", test_thinning },
+		    { "route line portal breaks", test_portal_breaks },
+		    { "route line shapes", test_shape_limit },
+		    { "route line following", test_following },
+		    { "route line restarted", test_restarted },
+		    { "route line feature", test_feature },
+		    { "route line longest run", test_longest_run },
+		    { "route line two passes", test_two_passes },
+		    { "route line savestate", test_savestate },
+		    { "route line replaced", test_replaced },
 		};
 	}
 

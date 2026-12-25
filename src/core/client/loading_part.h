@@ -46,16 +46,17 @@ namespace p2sr {
 
 		// -- the boot screen --
 
-		bool start_boot_screen( );
-		bool boot_ready( ) const;
-		void boot_closed( std::int64_t shown_us );
-		void install_startup_picture( );
-		void startup_stage( const char* stage );
+		bool  start_boot_screen( );
+		float cover_percent( ) const;
+		bool  boot_ready( ) const;
+		void  boot_closed( std::int64_t shown_us );
+		void  install_startup_picture( );
+		void  startup_stage( const char* stage );
 
 		// -- the one-click restarts (loading_restart.cpp) --
 
 		// instant savestates are no setting: the badge offers a restart that changes them for one game, which writes
-		// the resume file, starts p2sr.exe again and quits. the next start goes back where the player was
+		// the resume file, starts p2sr again and quits. the next start goes back where the player was
 		// (resume_frame).
 		bool can_restart( ) const;
 		void offer_restart( );

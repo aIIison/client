@@ -8,6 +8,7 @@
 #include "test_mode.h"
 #include "ui_backend.h"
 #include "user_data.h"
+#include "vulkan_layer.h"
 
 #include <cstdarg>
 #include <filesystem>
@@ -150,6 +151,12 @@ namespace p2sr {
 	}
 
 	void stop_core( ) {
+		// on Linux the graphics device has to end with the game, before the connection to the X server closes; on Windows
+		// it stays until the process ends (docs/re/renderer.md). tests/game/quit.ps1 looks for this line.
+		if( const VulkanLayer& layer = vulkan_layer( ); layer.loaded( ) )
+			early_log( layer.device_alive( ) ? "[p2sr] the graphics device outlived the game"
+			                                 : "[p2sr] the graphics device went with the game" );
+
 		g_client.shutdown( );
 		g_client.config( ).finish_saves( );
 		early_log( "[p2sr] client stopped: everything is saved" );

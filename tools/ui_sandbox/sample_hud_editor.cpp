@@ -215,10 +215,10 @@ namespace p2sr::sandbox {
 
 	// six made-up mods with twenty elements each; two shown, in the middle of the screen.
 	bool SampleHud::add_sample_mods( ) {
-		const char* const mods[]{ "Route notes",   "Speed tools",   "Coop helpers",
+		const char* const mods[]{ "Route notes", "Speed tools", "Coop helpers",
 		                          "Input display", "Practice aids", "Stream overlay" };
-		const char* const stems[]{ "Route marker", "Speed graph",   "Partner panel",
-		                           "Key overlay",  "Practice note", "Stream label" };
+		const char* const stems[]{ "Route marker", "Speed graph", "Partner panel",
+		                           "Key overlay", "Practice note", "Stream label" };
 
 		// the mods take turns with the two name lists.
 		for( std::size_t mod = 0; mod < 6; ++mod ) {

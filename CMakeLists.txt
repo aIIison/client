@@ -106,6 +106,8 @@ function(p2sr_configure_target target)
     # float math in SSE2, as MSVC does it: x87 keeps extra digits wherever a value stays in a register,
     # so the same formula could round differently from one build to the next.
     target_compile_options(${target} PRIVATE -msse2 -mfpmath=sse)
+    # Linux calls everything as cdecl, so MSVC's words for the other conventions are nothing there (src/os/abi.h).
+    target_compile_definitions(${target} PRIVATE __thiscall= __stdcall= __fastcall=)
     # the game ships its own runtime libraries; ours must never clash with them.
     target_link_options(${target} PRIVATE -static-libstdc++ -static-libgcc)
   endif()
@@ -170,8 +172,8 @@ endif()
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
 p2sr_configure_target(ui_sandbox)
 target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
-# its Sandbox, every sample screen by value, takes about 1 MB of main's stack,
-# all a Windows main thread has; give it the 8 MB a Linux one has.
+# its Sandbox, every sample screen by value, takes more of main's stack than
+# the 1 MB a Windows main thread has; give it the 8 MB a Linux one has.
 if(MSVC)
   target_link_options(ui_sandbox PRIVATE /STACK:8388608)
 endif()
@@ -213,6 +215,7 @@ enable_testing()
 add_executable(p2sr_tests
   tests/test_main.cpp
   tests/test_os.cpp
+  tests/test_restart_cover.cpp
   tests/test_memory.cpp
   tests/test_typed_hooks.cpp
   tests/test_engine.cpp
@@ -271,6 +274,7 @@ add_executable(p2sr_tests
   tests/test_ui_images.cpp
   tests/test_fold_motion.cpp
   tests/test_ui_input.cpp
+  tests/test_ui_focus.cpp
   tests/test_hud_fit.cpp
   tests/test_hud_updates.cpp
   tests/test_settings_screen.cpp
@@ -281,6 +285,7 @@ add_executable(p2sr_tests
   tests/test_player_card.cpp
   tests/test_display.cpp
   tests/test_mods.cpp
+  tests/test_mod_ids.cpp
   tests/test_mods_screen.cpp
   tests/test_fixes.cpp
   tests/test_frame_limiter.cpp
@@ -291,6 +296,7 @@ add_executable(p2sr_tests
   tests/test_server_fixes.cpp
   tests/test_coop_fixes.cpp
   tests/test_leaderboard.cpp
+  tests/test_leaderboard_requests.cpp
   tests/test_attempts.cpp
   tests/test_run_mode.cpp
   tests/test_run_rules.cpp
@@ -318,6 +324,8 @@ add_executable(p2sr_tests
   tests/test_cvar_rows.cpp
   tests/test_boards.cpp
   tests/test_boards_compare.cpp
+  tests/test_boards_requests.cpp
+  tests/test_boards_picked_run.cpp
   tests/test_playback.cpp
   tests/test_cm_board.cpp
   tests/test_board_import.cpp
@@ -332,6 +340,8 @@ add_executable(p2sr_tests
   tests/test_console.cpp
   tests/test_chat.cpp
   tests/test_modpacks.cpp
+  tests/test_modpacks_unread.cpp
+  tests/test_folders.cpp
   tests/test_modpacks_run.cpp
   tests/test_update_check.cpp
   tests/test_update_staging.cpp
@@ -343,6 +353,7 @@ add_executable(p2sr_tests
   tests/test_livesplit_import.cpp
   tests/test_viewsnaps.cpp
   tests/test_viewsnaps_routes.cpp
+  tests/test_viewsnaps_files.cpp
   tests/test_viewsnaps_base.cpp
   tests/test_viewsnaps_arm.cpp
   tests/test_map_presses.cpp

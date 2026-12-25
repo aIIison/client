@@ -47,16 +47,15 @@ floor under `host_frametime`; the fix leaves it alone.
   The `-tools` branch (ceiling 2.0) jumps straight to the floor at `0x10195ae3`, so both ceilings
   go through it.
 - **Used by:** `src/fixes/fps/frametime_uncap.cpp: FrametimeUncap::install` and `frame`, #579.
-- **Signature (Windows):** `02 DD D9 DD 05 ? ? ? ?`.
-  At 3 is the floor's `fld` (`DD 05`), and at 5 its operand, the address of the double 0.001,
-  which install reads and checks is exactly 0.001. The patch is `EB 10`, a `jmp short` from
-  offset 5 to offset 21, the `fst` of the frame time. The x87 stack then holds the value the
-  ceiling left, as the floor would have left it whenever it was 1 ms or more. Only the two fixed
-  bytes `DD 05` are written; the operand after them is never reached.
+- **Signature (Windows):** `DD 05 ? ? ? ? D9 C9 DB F1 76 04 DD D9 EB 02 DD D8 D9 15`.
+  It starts at the floor's `fld` (`DD 05`), whose operand is the address of the double 0.001. The
+  patch is `EB 10`, a `jmp short` from offset 2 to offset 18, the `fst` of the frame time (`D9 15`);
+  the bytes in between show that this distance is right, so none of them can go. The x87 stack
+  then holds the value the ceiling left, as the floor would have left it whenever it was 1 ms or
+  more. Only the two fixed bytes `DD 05` are written; the operand after them is never reached.
 - **Signature (Linux):** see "Linux" below (#581).
-- **Matches:** 1 in the copied `engine.dll` (file offset `0x194ee0`, `0x10195ae0`). The shorter
-  floor-only run `DD 05 ? ? ? ? D9 C9 DB F1 76 04 DD D9 EB 02 DD D8 D9 15` also matches once; the
-  scaled path's floor (`0x10195a47`) differs after the `fcomi` (`76 0D`).
+- **Matches:** 1 in the copied `engine.dll` (file offset `0x194ee3`, `0x10195ae3`). The scaled
+  path's floor (`0x10195a47`) differs after the `fcomi` (`76 0D`).
 - **How found:** the string `host_framerate` (`0x10388398`) to its ConVar's constructor
   (`0x10335f5c`, the ConVar at `0x1068be08`), the reads of its parent pointer (`0x1068be24`) to
   `0x101957f0`, which reads `host_framerate`, `host_timescale` (`0x1068c44c`) and the `-tools`
@@ -80,8 +79,8 @@ floor under `host_frametime`; the fix leaves it alone.
   `fps_max 300` off and on both match wall time (602 and 604 ticks in 10.04 and 10.06 s). An on
   stretch measured right after the off stretch ran about 6% slow at first (674 ticks in 11.91 s),
   most likely the client's clock correction taking back the time the floor had run ahead.
-- **Risks:** a game update that moves or rewrites the clamp fails the scan or the 0.001 check;
-  the row then stays unavailable and `p2sr_status` says why. The patch goes in and out only
+- **Risks:** a game update that rewrites the clamp fails the scan; the row then stays
+  unavailable and `p2sr_status` says why. The patch goes in and out only
   between engine frames, from the frame event on the game thread that runs
   `Host_AccumulateTime`. It stays out while a load runs, so a load's uncapped frames
   (`load_uncap`) still count a full millisecond each, as before. If something else rewrote the
@@ -106,20 +105,16 @@ strings, then checked against the Windows function's shape.
   - `0x47f124` stores `xmm0` as the frame time (`movss [0xbb3c14], xmm0`).
   - The scaled path (`host_timescale` other than 1) has its own floor (`0x47f360`), left alone
     as on Windows.
-- **Signature (Linux):** `F3 0F 10 0D ? ? ? ? F3 0F 11 05 ? ? ? ? 0F 2F C8 0F 86 ? ? ? ? 66
-  0F EF C9 F3 0F 5A C8 66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? F3 0F 11 05 ? ? ? ? E9`,
-  at `0x47f0f1`: the `-tools` branch from its ceiling's load to the jump after the store.
-  - At 43 is the floor's `movss`, `0x47f11c`.
-  - At 37 is the comparison's operand, `0x733e80`, the double 0.001 that
-    install checks. On Windows it is the load's own operand. Here the load reads a float, so the
-    comparison's double is the one checked; it sits 6 bytes before the load in the same match.
-  - The patch is `EB 06`, a `jmp short` from 45 to 51, the frame time's store. Only
+- **Signature (Linux):** `66 0F 2F 0D ? ? ? ? 77 08 F3 0F`,
+  at `0x47f112`: in the `-tools` branch, from the comparison to the start of the floor's load.
+  - At 10 is the floor's `movss`, `0x47f11c`. The `77 08` in front jumps over it, to the store.
+  - At 4 is the comparison's operand, `0x733e80`, the double 0.001.
+  - The patch is `EB 06`, a `jmp short` from 12 to 18, the frame time's store. Only
     the patched instruction's first two bytes (`F3 0F`) are written. Both jumps to the floor
     land on its first byte (IDA lists only `0x47f11a` and `0x47f29a`), nothing jumps into the
     six bytes after it, and `xmm0` still holds the unclamped frame time on both paths, below the
     ceiling, so the store keeps what the floor would have kept from 1 ms up.
-- **Matches:** 1 (IDA byte scan of the copy). The shorter run from the `comisd` to the store
-  (`66 0F 2F 0D ? ? ? ? 77 08 F3 0F 10 05 ? ? ? ? F3 0F 11 05`) also matches once.
+- **Matches:** 1 (IDA byte scan of the copy).
 - **Confidence:** `observed` for the instructions, constants, jumps and match; `inferred` for
   the function's name and for `host_frametime` (`0xbb3c14`) and `host_frametime_unbounded`
   (`0xbb3c10`), from how the function uses them.

@@ -319,7 +319,7 @@ namespace p2sr::hud {
 	// practice has one layout for both, so its challenge mode timer and
 	// attempts would stand at zero on a map played out of challenge mode.
 	void Hud::hold_chamber( ) {
-		const bool held = m_practice_mode && !m_challenge_mode && !m_preview;
+		const bool held = m_practice_mode && !m_challenge_mode;
 
 		for( const std::size_t element : { timer_element, attempt_element } )
 			m_registry.hold( built_in[ element ].m_element.m_id.c_str( ), held );
@@ -330,7 +330,6 @@ namespace p2sr::hud {
 			return;
 
 		m_preview = preview;
-		hold_chamber( );
 
 		if( preview )
 			begin_preview( );

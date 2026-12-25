@@ -17,8 +17,7 @@ namespace p2sr {
 		constexpr float default_event_seconds{ 60.0f };
 
 		// what p2sr_expect_state can check.
-		constexpr const char* state_fields[]{ "map",           "challenge_mode", "loading",
-		                                      "demo_playback", "coop_role",      "partner" };
+		constexpr const char* state_fields[]{ "map", "challenge_mode", "loading", "demo_playback", "coop_role", "partner" };
 
 		float seconds_between( steady_clock_t::time_point from, steady_clock_t::time_point to ) {
 			return std::chrono::duration< float >( to - from ).count( );
@@ -296,7 +295,8 @@ namespace p2sr {
 		       count_events< map_loaded_event_t, level_start_event_t, level_end_event_t, cm_timer_start_event_t,
 		                     cm_timer_stop_event_t, player_spawn_event_t, crouch_fly_event_t, restart_event_t,
 		                     demo_start_event_t, demo_stop_event_t, mode_changed_event_t, entity_input_event_t,
-		                     portal_placed_event_t, cm_flags_event_t, coop_level_resume_event_t,
+		                     portal_placed_event_t, cm_flags_event_t, timer_start_event_t, timer_split_event_t,
+		                     timer_reset_event_t, timer_finish_event_t, coop_level_resume_event_t,
 		                     coop_level_transition_event_t >( );
 	}
 

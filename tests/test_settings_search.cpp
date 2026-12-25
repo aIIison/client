@@ -73,6 +73,7 @@ namespace p2sr::tests {
 			// the results know where each match is.
 			run_search( search, pages, "brightness" );
 			const settings::search_result_t* first = search.first_match( );
+
 			const bool found = first && first->m_index == 2 && first->m_page == 0 && first->m_section_index == 1 &&
 			                   first->m_item == 12 && !search.match( 0 ) && search.match( 2 ) == first &&
 			                   std::strcmp( first->m_description, "How bright the game is." ) == 0;
@@ -132,6 +133,7 @@ namespace p2sr::tests {
 			video.m_entries = &video_entries;
 			const settings::search_page_t pages[]{ { "Video", 0, video } };
 			settings::SettingsSearch      search;
+
 			const auto turned = [ & ]( std::size_t index ) { return search.results( )[ index ].m_turned; };
 			const auto kind   = [ & ]( std::size_t index ) {
                 return static_cast< settings::result_kind_t >( search.results( )[ index ].m_kind );
@@ -233,23 +235,40 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// the screen's search: a match on the list opens its section with the row highlighted, one on a page asks the
-		// page to show it; Enter opens the first match and Escape clears a search before it leaves.
-		bool test_settings_search_screen( ) {
-			shown_result_t shown;
-			Ui             ui;
-			Config         config;
-			add_settings_fixture( config );
-			settings::SettingsScreen  screen( config, ui );
-			settings::search_source_t video{ };
-			video.m_entries = &video_entries;
-			video.m_show    = show_result;
-			video.m_context = &shown;
+		// Settings open with the made-up Video page as one of its own.
+		struct video_settings_t {
+			shown_result_t           m_shown;
+			Ui                       m_ui;
+			Config                   m_config;
+			settings::SettingsScreen m_screen{ m_config, m_ui };
 
-			if( !screen.install( ) || !screen.add_page( "video", "Video", "game_options_video" ) ||
-			    !screen.add_search_source( "video", video ) || screen.add_search_source( "nowhere", video ) ||
-			    !screen.open( ) )
+			bool open( ) {
+				settings::search_source_t video{ };
+				video.m_entries = &video_entries;
+				video.m_show    = show_result;
+				video.m_context = &m_shown;
+				add_settings_fixture( m_config );
+
+				return m_screen.install( ) && m_screen.add_page( "video", "Video", "game_options_video" ) &&
+				       m_screen.add_search_source( "video", video ) && !m_screen.add_search_source( "nowhere", video ) &&
+				       m_screen.open( );
+			}
+
+			// a key pressed in the search field: the field's event, then the screen's.
+			void press( std::int32_t key ) {
+				m_screen.search_key( key );
+				m_screen.key( key );
+			}
+		};
+
+		// the screen's search: a match on the list opens its section with the row highlighted, one on a page asks the
+		// page to show it; Escape clears a search before it leaves.
+		bool test_settings_search_screen( ) {
+			video_settings_t video;
+			if( !video.open( ) )
 				return false;
+
+			auto& [ shown, ui, config, screen ] = video;
 
 			const std::int32_t scale = static_cast< std::int32_t >( config.find( "sample_scale" ) );
 			screen.set_query( "hud scale" );
@@ -263,9 +282,9 @@ namespace p2sr::tests {
 			// a page's match: its source shows it.
 			screen.set_query( "brightness" );
 			const bool typed = screen.highlight( ) == -1;
-			screen.search_key( ui_key::down );
+			video.press( ui_key::down );
 			const bool waited = screen.search( ).searching( ) && shown.m_item == -2;
-			screen.search_key( ui_key::enter );
+			video.press( ui_key::enter );
 			const bool paged = shown.m_section == 1 && shown.m_item == 12 && !screen.search( ).searching( );
 
 			// Escape: the search first, then the screen.
@@ -281,6 +300,98 @@ namespace p2sr::tests {
 			const bool fresh = !screen.search( ).searching( ) && screen.highlight( ) == -1;
 
 			return searching && opened && typed && waited && paged && cleared && left && fresh;
+		}
+
+		// Up and Down go through the matches, past the headings, and Enter opens the one they are on: in the field, and
+		// on the screen while a search is on. typing starts at the first match again.
+		bool test_settings_search_keys( ) {
+			video_settings_t video;
+			if( !video.open( ) )
+				return false;
+
+			settings::SettingsScreen&       screen = video.m_screen;
+			const settings::SettingsSearch& search = screen.search( );
+
+			// Resolution under Display, Brightness under Picture.
+			screen.set_query( "game" );
+			const bool listed = search_outline( search ) == "0:Video|1:Display|2:Resolution|1:Picture|2:Brightness|" &&
+			                    search.chosen( ) == 2;
+			video.press( ui_key::up );
+			const bool top = search.chosen( ) == 2;
+			video.press( ui_key::down );
+			const bool next = search.chosen( ) == 4;
+			video.press( ui_key::down );
+			const bool bottom = search.chosen( ) == 4;
+
+			// typing on, and nothing found.
+			screen.set_query( "game " );
+			const bool again = search.chosen( ) == 2;
+			screen.set_query( "nothing like this" );
+			video.press( ui_key::down );
+			video.press( ui_key::enter );
+			const bool none = search.chosen( ) == -1 && search.searching( ) && video.m_shown.m_item == -2;
+
+			// outside the field.
+			screen.set_query( "game" );
+			screen.key( ui_key::down );
+			screen.key( ui_key::enter );
+			const bool opened = video.m_shown.m_item == 12 && !search.searching( ) && search.chosen( ) == -1;
+
+			const bool all = listed && top && next && bottom && again && none && opened;
+			if( !all )
+				std::printf( "\n  listed=%d top=%d next=%d bottom=%d again=%d none=%d opened=%d\n", listed, top, next,
+				             bottom, again, none, opened );
+
+			return all;
+		}
+
+		// where the first match of a query is, by its description.
+		std::string found_at( settings::SettingsScreen& screen, const char* query ) {
+			screen.set_query( query );
+
+			for( std::size_t index = 0; index < screen.search( ).rows( ); ++index ) {
+				const settings::search_result_t& result = screen.search( ).results( )[ index ];
+				if( result.m_kind == static_cast< std::int32_t >( settings::result_kind_t::match ) )
+					return result.m_description;
+			}
+
+			return "";
+		}
+
+		// a row only Session settings has: the search finds it and says where, and when it shows there.
+		bool test_settings_search_session( ) {
+			Ui     ui;
+			Config config;
+
+			for( const char* name : { "savestate_slot", "bookmark_slot", "guest_bookmarks", "guest_savestates",
+			                          "feature_load_delay", "feature_prevent_ehm", "ehm_slot", "ehm_serial",
+			                          "trigger_view_every_trigger" } )
+				config.add( { name, "client", "Practice", name, "What it does.", setting_type_t::integer, 1.0, 0.0, 9.0,
+				              nullptr } );
+
+			settings::SettingsScreen screen( config, ui );
+			if( !screen.install( ) || !screen.open( ) )
+				return false;
+
+			// each of its rows.
+			const std::string practice = "In Session settings, from the pause menu in Practice mode";
+			const std::string hosting  = "In Session settings, from the pause menu while you host Practice mode in coop";
+			const bool        slots    = found_at( screen, "savestate_slot" ) == practice &&
+			                   found_at( screen, "bookmark_slot" ) == practice;
+			const bool guests = found_at( screen, "guest_bookmarks" ) == hosting &&
+			                    found_at( screen, "guest_savestates" ) == hosting;
+			const bool delay =
+			    found_at( screen, "feature_load_delay" ) == "In Session settings, from the pause menu in coop";
+
+			// EHM: the prevention shows in every mode, the slot and its serial in Practice only.
+			const bool ehm = found_at( screen, "feature_prevent_ehm" ) == "In Session settings, from the pause menu" &&
+			                 found_at( screen, "ehm_slot" ) == practice && found_at( screen, "ehm_serial" ) == practice;
+
+			// every map trigger: its row shows while Show triggers is on, and the search says so.
+			const bool triggers =
+			    found_at( screen, "trigger_view_every_trigger" ) == practice + ", while Show triggers is on";
+
+			return slots && guests && delay && ehm && triggers;
 		}
 
 		// a choice row shows its label; step wraps around, set takes an id,
@@ -328,16 +439,16 @@ namespace p2sr::tests {
 		}
 
 		// a made-up page behind a dropdown: rows 0 (twenty entries) and 1
-		// (none), with the picks and steps it was sent.
+		// (none), with the picks it was sent.
 		struct dropdown_page_t {
 			std::string m_log;
 			Dropdown    m_dropdown;
 
 			// row 0 lists twenty names, the thirteenth current.
 			static bool fill( void*, std::int32_t owner, Dropdown& dropdown ) {
-				const char* names[]{ "Alpha", "Bravo", "Charlie", "Delta", "Echo",   "Foxtrot", "Golf",
-				                     "Hotel", "India", "Juliett", "Kilo",  "Lima",   "Mike",    "November",
-				                     "Oscar", "Papa",  "Quebec",  "Romeo", "Sierra", "Tango" };
+				const char* names[]{ "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf",
+				                     "Hotel", "India", "Juliett", "Kilo", "Lima", "Mike", "November",
+				                     "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango" };
 
 				if( owner != 0 )
 					return false;
@@ -353,16 +464,10 @@ namespace p2sr::tests {
 				                                                     std::to_string( index ) + ";";
 			}
 
-			static void stepped( void* context, std::int32_t owner, std::int32_t direction ) {
-				static_cast< dropdown_page_t* >( context )->m_log += "step " + std::to_string( owner ) + " " +
-				                                                     std::to_string( direction ) + ";";
-			}
-
 			dropdown_page_t( ) {
 				Dropdown::source_t source{ };
 				source.m_fill    = fill;
 				source.m_pick    = picked;
-				source.m_step    = stepped;
 				source.m_context = this;
 				m_dropdown.set_source( source );
 			}
@@ -452,24 +557,17 @@ namespace p2sr::tests {
 			dropdown.open( 0 );
 			dropdown.pick( 2 );
 			const bool space = page.m_log == "pick 0 12;pick 0 2;";
-			page.m_log.clear( );
 
-			// on a closed row Left and Right step; other keys do nothing.
-			dropdown.key( 0, ui_key::left );
-			dropdown.key( 0, ui_key::right );
-			dropdown.key( 0, ui_key::up );
-			const bool stepped = page.m_log == "step 0 -1;step 0 1;";
-
-			const bool all = picked && escaped && outside && closed && space && stepped;
+			const bool all = picked && escaped && outside && closed && space;
 			if( !all )
-				std::printf( "\n  picked=%d escaped=%d outside=%d closed=%d space=%d stepped=%d\n", picked, escaped,
-				             outside, closed, space, stepped );
+				std::printf( "\n  picked=%d escaped=%d outside=%d closed=%d space=%d\n", picked, escaped, outside,
+				             closed, space );
 
 			return all;
 		}
 
 		// the list opens on the current entry; keys move, jump and pick, Escape and a click
-		// outside close it, the wheel scrolls, and Left and Right step a closed row.
+		// outside close it, and the wheel scrolls.
 		bool test_dropdown( ) {
 			dropdown_page_t page;
 
@@ -477,7 +575,7 @@ namespace p2sr::tests {
 		}
 
 		// the settings screen's choice rows open the dropdown over the model:
-		// picking applies the entry as stepping does, Left and Right step.
+		// picking applies the entry as stepping does.
 		bool test_settings_dropdown( ) {
 			constexpr setting_choice_t choices[]{
 			    { "pb", "Personal best" }, { "sum_of_best", "Sum of best" }, { "none", "Nothing" } };
@@ -493,8 +591,8 @@ namespace p2sr::tests {
 			                     "pb" };
 			info.m_choices      = choices;
 			info.m_choice_count = 3;
-			setting_info_t toggle{ "timer_show",           "client", "Timer", "Show timer", "Shows the timer.",
-			                       setting_type_t::toggle, 1.0,      0.0,     1.0,          "" };
+			setting_info_t toggle{ "timer_show", "client", "Timer", "Show timer", "Shows the timer.",
+			                       setting_type_t::toggle, 1.0, 0.0, 1.0, "" };
 
 			Ui                       ui;
 			Config                   config;
@@ -515,22 +613,18 @@ namespace p2sr::tests {
 			dropdown.captured( ui_key::enter, -1, 0 );
 			const bool picked = std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && !dropdown.showing( );
 
-			// Left steps the closed row.
-			dropdown.key( static_cast< std::int32_t >( compare ), ui_key::left );
-			const bool stepped = std::strcmp( config.text( compare ), "pb" ) == 0;
-
 			// typing jumps; Escape leaves the value as it was.
 			dropdown.open( static_cast< std::int32_t >( compare ) );
 			dropdown.captured( ui_key::a + ( 'n' - 'a' ), -1, 0 );
 			const bool jumped = dropdown.highlighted( ) == 2;
 			dropdown.captured( ui_key::escape, -1, 0 );
-			const bool kept = std::strcmp( config.text( compare ), "pb" ) == 0 && !dropdown.showing( );
+			const bool kept = std::strcmp( config.text( compare ), "sum_of_best" ) == 0 && !dropdown.showing( );
 
 			// leaving the screen closes an open list.
 			dropdown.open( static_cast< std::int32_t >( compare ) );
 			screen.close( );
 
-			return listed && picked && stepped && jumped && kept && !dropdown.showing( );
+			return listed && picked && jumped && kept && !dropdown.showing( );
 		}
 
 		constexpr test_t tests[]{
@@ -538,6 +632,8 @@ namespace p2sr::tests {
 		    { "settings search keeps its rows", test_settings_search_rows },
 		    { "settings closed changes", test_settings_closed_changes },
 		    { "settings search screen", test_settings_search_screen },
+		    { "settings search keys", test_settings_search_keys },
+		    { "settings search session rows", test_settings_search_session },
 		    { "settings choice", test_settings_choice },
 		    { "dropdown", test_dropdown },
 		    { "settings dropdown", test_settings_dropdown },

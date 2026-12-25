@@ -35,23 +35,31 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
    repository (gitignored), never as new folders next to it.
 4. **Stay in scope.** Each issue lists the folders you may touch. Don't edit anything else.
    If you truly must, stop and comment on the issue first.
-5. **Build, test, format** before every push:
+5. **Build, test, format** before you mark a PR ready:
    `pwsh scripts/build.ps1` (configures, builds and runs the tests for your OS), then
    `pwsh scripts/format.ps1 -Check` (layout, and the rules of docs/style.md a script can judge).
    On Windows, `python scripts/lint.py` shows clang's warnings for the files you changed, which
    would fail the Linux build.
-   CI builds and tests on Windows **and** Linux; both must pass.
+
+   **Run only what could find a problem with this change.** When in doubt between two rows, take the smaller:
+
+   | What changed | What to run |
+   |---|---|
+   | docs | nothing |
+   | comments | the format check |
+   | tests only, a rename, a row, a text, a condition, a refactor that does the same as before | one local build with the unit tests, and the format check |
+   | hooks, signatures, gameplay, build files, code for the OS you can't build, a new feature | that, one CI run, and the game run the issue asks for |
+
+   Without a CI run, put `[skip ci]` in the last commit's message and merge; the nightly run on main covers both
+   OSes. When CI does run, Windows **and** Linux must pass. Never run anything a second time that already passed on
+   the same code.
 6. **Open a draft PR early and push often.** After your first real commit, push the branch and
    open a draft PR that says `Closes #<n>` and fills in the template, with a short
    **Status / what's left** section at the top that you keep current. Push a WIP commit at every
    meaningful step, and always before you might stop (usage limit, end of session), so nothing
    that's almost done exists only on your machine and another agent can pick it up. One issue
-   per PR, kept small. **Spend CI sparingly:** CI runs only on non-draft PRs that touch code or
-   build files, so pushing to a draft costs nothing. Mark it ready (`gh pr ready`) once the
-   local build, tests and format check pass. Don't re-run passing jobs or poll CI in a loop; the
-   Linux job is the only thing local Windows checks can't cover, so wait for it once. A small
-   change (a row, a text, a condition) needs only the local build and unit tests: put `[skip ci]` in
-   its last commit's message and merge it. No game runs either.
+   per PR, kept small. CI doesn't run on drafts, so pushing to one costs nothing. Mark it ready
+   (`gh pr ready`) once the checks of step 5 pass. If it needs CI, wait for that one run and don't poll it in a loop.
 7. **Verify** against the issue's acceptance criteria and say exactly how you verified each one,
    on which OS. If something needs the game and you couldn't run it, say so plainly. Never claim
    untested behavior.
@@ -81,7 +89,7 @@ stock feature piece by piece where the plan replaces it), stop and ask on the is
 - **Frozen contracts.** Never change a header listed in `docs/contracts.md` inside a feature PR.
   Open an issue labelled `contract` describing the change and wait for approval.
 - **Windows and Linux.** No `#ifdef _WIN32` outside `src/os/`. No MSVC-only constructs outside
-  `src/os/`. Calling conventions come from `os/abi.h`. Signatures are added for both OSes, or
+  `src/os/`. Calling conventions have MSVC's names on both (`os/abi.h`). Signatures are added for both OSes, or
   for one OS with a linked port issue labelled for the other.
 - **Performance.** Nothing on the per-frame path allocates, locks, touches disk or formats
   strings that aren't shown. Disabled features cost nothing. PRs labelled `performance` include

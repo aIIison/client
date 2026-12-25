@@ -33,6 +33,11 @@ namespace p2sr::settings {
 		return which == feature_t::newer_dxvk;
 	}
 
+	// the two timers: every run is timed and split, so nothing switches them off. the HUD editor hides one.
+	constexpr bool always_on( feature_t which ) noexcept {
+		return which == feature_t::cm_timer || which == feature_t::autosplitter;
+	}
+
 	// a row's lowest value, its off: 0, but 1 for the render queue, where 1 is the game's own depth.
 	// set( ) takes a lower value as this; the config loads a saved one as the default.
 	constexpr int row_minimum( feature_t which ) noexcept {

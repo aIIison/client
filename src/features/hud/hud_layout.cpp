@@ -26,7 +26,7 @@ namespace p2sr::hud {
 		// in layout_id_t's order.
 		constexpr setting_choice_t layouts[]{
 		    { "cm", "Challenge mode" },
-		    { "fullgame", "Fullgame" },
+		    { "fullgame", "Full game" },
 		    { "practice", "Practice" },
 		};
 		static_assert( sizeof( layouts ) / sizeof( layouts[ 0 ] ) == layout_count, "one name per layout" );
@@ -409,10 +409,10 @@ namespace p2sr::hud {
 			scale = snapped.m_value;
 		}
 
-		// within its range, and never past the screen's right or bottom edge.
+		// within its range, and never past the screen's right or bottom edge. one that is past it already can stay so.
 		const float room = std::min( ( screen_width - box.m_x ) / box.m_width,
 		                             ( screen_height - box.m_y ) / box.m_height );
-		scale            = std::max( least, std::min( { scale, most, room } ) );
+		scale            = std::max( least, std::min( { scale, most, std::max( room, 1.0f ) } ) );
 		snap.m_box       = { box.m_x, box.m_y, box.m_width * scale, box.m_height * scale };
 
 		if( distance > 0.0f ) {

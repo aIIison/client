@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "call_site.h"
 
-#include "abi.h"
 #include "os.h"
 #include "pattern.h"
 #include "snapshot_memory.h"
@@ -53,7 +52,7 @@ namespace p2sr::savestates::call_site {
 
 		bool api_layer( const char* name ) noexcept {
 			constexpr const char* layers[]{ "kernelbase.dll", "kernel32.dll", "apphelp.dll",
-			                                "acgenral.dll",   "aclayers.dll", "acspecfc.dll" };
+			                                "acgenral.dll", "aclayers.dll", "acspecfc.dll" };
 			for( const char* const layer : layers )
 				if( !std::strcmp( name, layer ) )
 					return true;
@@ -215,11 +214,11 @@ namespace p2sr::savestates::call_site {
 		std::memcpy( g_game_modules, list, sizeof( list ) );
 	}
 
-	P2SR_NOINLINE bool wait_object_caller( ) {
+	bool wait_object_caller( ) {
 		return called_by( kind_t::tier0, nullptr, 0 );
 	}
 
-	P2SR_NOINLINE bool game_caller( char* owner, std::size_t size ) {
+	bool game_caller( char* owner, std::size_t size ) {
 		return called_by( kind_t::game, owner, size );
 	}
 

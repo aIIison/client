@@ -1,5 +1,6 @@
 #include "tools_part.h"
 
+#include "core_start.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
@@ -23,6 +24,10 @@ namespace p2sr {
 
 		m_client->require( m_viewsnaps_ready,
 		                   "viewsnaps couldn't start: their settings or listeners couldn't be added" );
+
+		// the player's own files that can't be read, as the Viewsnaps page names them.
+		for( const viewsnaps::broken_file_t& file : m_viewsnaps.broken_files( ) )
+			early_log( "[p2sr] viewsnaps: %s", viewsnaps::broken_text( file ).c_str( ) );
 	}
 
 	viewsnaps::sources_t ToolsPart::viewsnap_sources( ) {
@@ -50,6 +55,9 @@ namespace p2sr {
 		sources.m_toast = tools_part_callback< &ToolsPart::viewsnap_toast >;
 		sources.m_hint  = member_callback< &Client::hud, &HudPart::m_viewsnap_hud, &viewsnaps::ViewsnapHud::show >;
 
+		// the key a load needs to arm.
+		sources.m_arm_key_set = tools_part_callback< &ToolsPart::arm_key_set >;
+
 		// the game's mouse read (platform/raw_mouse.h). until the fixes hook it at
 		// the first frame the row is unavailable, so nobody calls these.
 		sources.m_set_divider = tools_part_callback< &ToolsPart::set_count_divider >;
@@ -72,17 +80,17 @@ namespace p2sr {
 
 	// -- what viewsnaps ask of the client --
 
-	// the place that picks a route and a row's value.
+	// the place that picks a route.
 	void ToolsPart::where_player( settings::here_t& here, bool& challenge, std::string& category ) const {
 		const game_state_t&    state = m_client->game_state( );
 		const settings::play_t play  = play_now( );
 
 		// the conditions that may hold, and the map.
-		here.m_possible = settings::possible_conditions( play );
+		here.m_possible = viewsnaps::route_conditions( play );
 		here.m_map      = state.m_map;
 
-		// the kind of run.
-		challenge = state.m_challenge_mode;
+		// the kind of run. a demo's map load is no attempt, although the game may still be in challenge mode.
+		challenge = state.m_challenge_mode && !state.m_demo_playback;
 		category  = viewsnaps::srconfigs_category( state.m_challenge_mode, play.m_coop, m_client->solo_coop_run( ) );
 	}
 
@@ -124,6 +132,13 @@ namespace p2sr {
 
 	bool ToolsPart::zoom_held( ) const {
 		return ( m_client->game_state( ).m_player.m_buttons & sdk::IN_ZOOM ) != 0;
+	}
+
+	bool ToolsPart::arm_key_set( ) const {
+		const SettingsPart& part = m_client->settings( );
+
+		return viewsnaps::arm_key_set( engine_callback< &EngineBridge::key_binding >, m_client,
+		                               part.m_custom_actions.actions( ), part.m_feature_settings.here( ) );
 	}
 
 	void ToolsPart::viewsnap_toast( const char* text, bool warning ) {
@@ -190,15 +205,10 @@ namespace p2sr {
 		sources.m_events   = &m_client->events( );
 		sources.m_config   = &m_client->config( );
 		sources.m_settings = &m_client->settings( ).m_settings;
-		sources.m_state    = &m_client->game_state( );
 
-		// the routes it lists.
-		sources.m_viewsnaps   = &m_viewsnaps;
-		sources.m_base_folder = viewsnap_base( ).c_str( );
-		sources.m_user_folder = m_user_routes.c_str( );
-
-		// its Edit button.
-		sources.m_edit = tools_part_callback< &ToolsPart::open_viewsnap_editor >;
+		// the routes it lists, and its Edit button.
+		sources.m_viewsnaps = &m_viewsnaps;
+		sources.m_edit      = tools_part_callback< &ToolsPart::open_viewsnap_editor >;
 
 		return sources;
 	}

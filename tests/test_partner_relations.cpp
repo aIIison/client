@@ -178,6 +178,7 @@ namespace p2sr::tests {
 		bool test_bridge_boxes( ) {
 			// the demo's wall at five ticks.
 			const vector_t mins{ -32.0f, -500.0f, 172.0f }, maxs{ 32.0f, 500.0f, 172.0f }, up{ 32.0f, -480.0f, 672.0f };
+
 			constexpr std::uint32_t           source{ 3u << 11 | 62u };  // a serial number over the index
 			const std::vector< std::uint8_t > demo = wall_demo( {
 			    { 1010, true, false, no_source, mins, maxs },
@@ -230,7 +231,8 @@ namespace p2sr::tests {
 			tie_run_t rising = jump_run( { }, true );
 			rising.build( );
 			const touch_t* bump = rising.touched( );
-			const bool stopped  = bump && bump->m_kind == thing_kind_t::bridge && bump->m_hit && bump->m_first >= 38 &&
+
+			const bool stopped = bump && bump->m_kind == thing_kind_t::bridge && bump->m_hit && bump->m_first >= 38 &&
 			                     bump->m_first <= 40;
 
 			// beside it, by 2 units.
@@ -439,8 +441,7 @@ namespace p2sr::tests {
 			run.runner( 65, { 0.0f, 600.0f, 180.0f } );
 			run.runner( 90, { 0.0f, 0.0f, 180.0f } );
 			run.runner( 200, { 0.0f, 0.0f, 180.0f } );
-			run.m_runner.m_grounds = { { 0, 0 },   { 40, 50 }, { 42, -1 }, { 52, 50 },
-			                           { 54, -1 }, { 70, 0 },  { 90, 50 }, { 95, 0 } };
+			run.m_runner.m_grounds = { { 0, 0 }, { 40, 50 }, { 42, -1 }, { 52, 50 }, { 54, -1 }, { 70, 0 }, { 90, 50 }, { 95, 0 } };
 			run.partner( 200, { 0.0f, 600.0f, 0.0f } );
 			run.pair( 30, 106 );
 			run.bridge( 30, 106, 172.0f );
@@ -629,6 +630,7 @@ namespace p2sr::tests {
 			back.flies( back.m_partner, 61, 140 );
 			back.build( );
 			const std::vector< tie_t >& two = back.m_demo.m_ties;
+
 			const bool again = two.size( ) == 2 && two[ 0 ].m_kind == tie_kind_t::keep && two[ 0 ].m_uses == 1 &&
 			                   two[ 1 ].m_kind == tie_kind_t::ready && two[ 0 ].m_block == two[ 1 ].m_block &&
 			                   two[ 1 ].m_touch.m_first == 80 && two[ 1 ].m_touch.m_last == 84;
@@ -662,6 +664,7 @@ namespace p2sr::tests {
 
 			// the catch is tied in step with the flight.
 			const tie_t* sync = run.tie( tie_kind_t::sync );
+
 			const bool tied = sync && run.m_demo.m_ties.size( ) == 1 && sync->m_takeoff == 30 && sync->m_block == 31 &&
 			                  sync->m_end == 69 && sync->m_landing == 90;
 
@@ -751,6 +754,7 @@ namespace p2sr::tests {
 		// what the runner did in (from, to], by its own demo's outcomes and its track.
 		std::string acts( const side_t& side, const replay_demo_t& runner, std::int32_t from, std::int32_t to ) {
 			std::vector< std::pair< std::int32_t, std::string > > found;
+
 			const auto in = [ & ]( std::int32_t tick ) { return tick > from && tick <= to; };
 
 			// its presses and shots.

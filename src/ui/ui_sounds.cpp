@@ -25,9 +25,7 @@ namespace p2sr {
 		    "ui/menu_focus.wav",                 // hover
 		};
 
-		constexpr const char* sound_names[ ui_sound_count ]{
-		    "error", "success", "back", "toggle_on", "toggle_off", "click", "step", "open", "close", "hover",
-		};
+		constexpr const char* sound_names[ ui_sound_count ]{ "error", "success", "back", "toggle_on", "toggle_off", "click", "step", "open", "close", "hover" };
 
 		// the click actions that leave or cancel.
 		constexpr const char* back_actions[]{ "back", "close", "cancel", "cancel_reset", "cancel_download", "leave" };
@@ -107,6 +105,12 @@ namespace p2sr {
 
 			// its sound depends on what it does, and for a switch on how it stands.
 			void click( Rml::Element* element ) {
+				// it can't act now: the click only says why.
+				if( element->IsClassSet( "greyed" ) ) {
+					m_sounds.request( ui_sound_t::error, ui_clock( ) );
+					return;
+				}
+
 				const Rml::String   action = element->GetAttribute< Rml::String >( "data-event-click", "" );
 				const Rml::Element* toggle = toggle_of( element );
 				const bool          on     = toggle && toggle->IsClassSet( "on" );

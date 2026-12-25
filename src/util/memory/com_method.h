@@ -12,10 +12,10 @@ namespace p2sr {
 	class ComMethod;
 
 	template < typename return_t, typename interface_t, typename... args_t,
-	           return_t ( P2SR_STDCALL interface_t::*method )( args_t... ), std::size_t slot >
+	           return_t ( __stdcall interface_t::*method )( args_t... ), std::size_t slot >
 	class ComMethod< method, slot > {
 	public:
-		using function_fn_t = return_t( P2SR_STDCALL* )( interface_t*, args_t... );
+		using function_fn_t = return_t( __stdcall* )( interface_t*, args_t... );
 
 		// its entry in the object's table.
 		void** entry( interface_t* object ) const noexcept {

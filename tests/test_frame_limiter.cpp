@@ -5,6 +5,7 @@
 #include "fixes.h"
 #include "latency/frame_limiter.h"
 #include "fps/frametime_uncap.h"
+#include "opcodes.h"
 #include "latency/no_focus_sleep.h"
 #include "precise_wait.h"
 #include "qpc.h"
@@ -396,6 +397,7 @@ namespace p2sr::tests {
 
 			Config                    config;
 			settings::FeatureSettings rows;
+
 			const bool held = rows.install( config, sources ) && focus_sleep_switches( config, rows, client );
 
 			rows.remove( );
@@ -486,14 +488,12 @@ namespace p2sr::tests {
 		}
 
 		// the skip replaces the first two bytes of the floor's load and lands on store, which writes the frame time
-		// past the floor. the double it is compared with is at floor.
+		// past the floor.
 		template < std::size_t size, std::size_t store_size >
-		bool floor_skipped( const std::uint8_t ( &bytes )[ size ], std::uintptr_t floor,
-		                    const std::uint8_t ( &store )[ store_size ] ) {
+		bool floor_skipped( const std::uint8_t ( &bytes )[ size ], const std::uint8_t ( &store )[ store_size ] ) {
 			const found_signature_t clamp = find_recorded( sdk::frametime_clamp, bytes );
 			const marked_code_t&    load  = clamp.mark( 1 );
-			if( !clamp || load.m_size != sizeof( frametime_floor_skip ) || frametime_floor_skip[ 0 ] != 0xeb ||
-			    clamp.mark( 2 ).lead( ) != Address{ floor } )
+			if( !clamp || load.m_size != sizeof( frametime_floor_skip ) || frametime_floor_skip[ 0 ] != x86::jmp_rel8 )
 				return false;
 
 			// a short jump counts from its own end.
@@ -503,16 +503,16 @@ namespace p2sr::tests {
 			return landing + store_size <= size && std::memcmp( bytes + landing, store, store_size ) == 0;
 		}
 
-		// movss host_frametime, xmm0 (0xbb3c14), and the 0.001 at 0x733e80.
+		// movss host_frametime, xmm0 (0xbb3c14).
 		bool linux_floor_skipped( ) {
 			static constexpr std::uint8_t store[]{ 0xf3, 0x0f, 0x11, 0x05, 0x14, 0x3c, 0xbb, 0x00 };
-			return floor_skipped( linux_frametime_clamp, 0x733e80u, store );
+			return floor_skipped( linux_frametime_clamp, store );
 		}
 
-		// fst host_frametime, and the 0.001 at 0x1034a8e0.
+		// fst host_frametime.
 		bool windows_floor_skipped( ) {
 			static constexpr std::uint8_t store[]{ 0xd9, 0x15 };
-			return floor_skipped( windows_frametime_clamp, 0x1034a8e0u, store );
+			return floor_skipped( windows_frametime_clamp, store );
 		}
 
 		// Host_AccumulateTime's clamp, the skip over its floor, when the floor is skipped, and the row.

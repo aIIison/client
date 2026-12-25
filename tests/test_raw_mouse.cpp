@@ -337,17 +337,20 @@ namespace p2sr::tests {
 
 		// mov eax, [variable], which the engine's GetMouseDelta starts with.
 		void write_load( std::uint8_t* code, Address variable ) {
-			code[ 0 ] = 0xa1;
+			code[ 0 ] = x86::mov_eax_moffs;
 			std::memcpy( code + 1, &variable, sizeof( variable ) );
 		}
 
 		// the launcher is only looked for in the engine's own variables, wherever GetMouseDelta's first bytes lead.
 		bool test_launcher_place( ) {
-			// an engine with its code and its variables in one section.
-			std::vector< std::uint8_t > image = make_pe_image( 0x400, 0x300, image::pe_section_write );
-			const Module                engine{ Address{ image.data( ) } };
-			std::uint8_t* const         code     = image.data( ) + 0x200;
-			std::uint8_t* const         variable = image.data( ) + 0x300;
+			// an engine with its code and its variables in one section, and memory of others behind it.
+			constexpr std::size_t       size{ 0x400 };
+			std::vector< std::uint8_t > image = make_pe_image( size, 0x300, image::pe_section_write );
+			image.resize( size + 0x10 );
+
+			const Module        engine{ Address{ image.data( ) } };
+			std::uint8_t* const code     = image.data( ) + 0x200;
+			std::uint8_t* const variable = image.data( ) + 0x300;
 
 			write_load( code, variable );
 			if( launcher_place( code, engine ) != reinterpret_cast< sdk::CSDLMgr** >( variable ) )
@@ -359,6 +362,17 @@ namespace p2sr::tests {
 				if( launcher_place( code, engine ) )
 					return false;
 			}
+
+			// a function that isn't all in the engine.
+			write_load( image.data( ) + size - 4, variable );
+			if( launcher_place( image.data( ) + size - 4, engine ) )
+				return false;
+
+			// a place in the engine that nothing writes to: its one section is read-only.
+			std::vector< std::uint8_t > fixed = make_pe_image( size, 0x300 );
+			write_load( fixed.data( ) + 0x200, fixed.data( ) + 0x300 );
+			if( launcher_place( fixed.data( ) + 0x200, Module{ Address{ fixed.data( ) } } ) )
+				return false;
 
 			// another plugin's function in the slot, no slot at all, and no engine.
 			std::uint8_t foreign[ 8 ]{ };
@@ -422,6 +436,7 @@ namespace p2sr::tests {
 
 			Config                    config;
 			settings::FeatureSettings rows;
+
 			const bool held = rows.install( config, sources ) && raw_mouse_switches( config, rows, client );
 
 			rows.remove( );

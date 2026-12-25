@@ -118,7 +118,7 @@ namespace p2sr::tests {
 
 			// a jump from one place to another.
 			void write_jump( std::size_t offset, Address target ) {
-				std::uint8_t       jump[ x86::branch_size ]{ 0xe9 };
+				std::uint8_t       jump[ x86::branch_size ]{ x86::jmp_rel32 };
 				const std::int32_t distance = static_cast< std::int32_t >(
 				    target.as< std::uintptr_t >( ) - Address{ at( offset + sizeof( jump ) ) }.as< std::uintptr_t >( ) );
 
@@ -223,8 +223,8 @@ namespace p2sr::tests {
 			return absent( { &FakeModule::get, add_signature, linux_add_signature } ) && module.add_untouched( );
 		}
 
-		// [ ] around a call or a jump leads to the function it goes to, around an address to what is there. the same
-		// signature holds on both OSes.
+		// [ ] around a call leads to the function it goes to, around an address to what is there. the same signature
+		// holds on both OSes.
 		bool test_leads( ) {
 			FakeModule module;
 			counter_t  counter{ 1 };
@@ -250,13 +250,12 @@ namespace p2sr::tests {
 			if( stored.find( ).m_address != Address{ address } )
 				return false;
 
-			// a jump; and bytes that are neither lead nowhere.
+			// five bytes that aren't a call lead nowhere, not even a jump.
 			module.write_jump( FakeModule::free_at, Address{ module.at( FakeModule::add_at ) } );
 			module.write( FakeModule::free_at + 5, "\xcc\xce", 2 );
 
 			const Signature jump{ &FakeModule::get, "[E9 ? ? ? ?] CC CE" };
-			const Signature neither{ &FakeModule::get, "E9 [? ? ? ? CC] CE" };
-			return jump.find( ).m_address == Address{ module.at( FakeModule::add_at ) } && !neither.find( ).m_address;
+			return !jump.find( ).m_address;
 		}
 
 		// the code in a numbered mark: a number that stands there, an address, and where a call goes. nothing without
@@ -430,12 +429,12 @@ namespace p2sr::tests {
 				return false;
 
 			// the other tool's code goes on to ours.
-			const Address ours = Address{ module.at( FakeModule::add_at ) }.jump_target( );
+			const Address ours = Address{ module.at( FakeModule::add_at ) }.rel32( 1 );
 			module.write_jump( FakeModule::free_at, ours );
 			module.write_jump( FakeModule::add_at, Address{ module.at( FakeModule::free_at ) } );
 
 			return !hook.remove( ) && !hook.installed( ) &&
-			       Address{ module.at( FakeModule::add_at ) }.jump_target( ) ==
+			       Address{ module.at( FakeModule::add_at ) }.rel32( 1 ) ==
 			           Address{ module.at( FakeModule::free_at ) } &&
 			       add( &counter, 2 ) == 17 && !hook.install< &callback_t::on_add >( &add );
 		}
@@ -464,9 +463,9 @@ namespace p2sr::tests {
 			return reinterpret_cast< IPanel* >( hidden );
 		}
 
-		// the game's own call of it, which can't know which function that will be.
-		P2SR_NOINLINE int game_calls_mix( game_panel_t* volatile panel, int value, const int* pointer,
-		                                  int& reference ) {
+		// the game's own call of it. never inlined, as the game can't know which function that will be.
+		__noinline int game_calls_mix( game_panel_t* volatile panel, int value, const int* pointer,
+		                               int& reference ) {
 			return panel->mix( value, pointer, reference );
 		}
 
@@ -615,7 +614,8 @@ namespace p2sr::tests {
 			return g_total_hook.original( panel, 1, 5 ) + 100;
 		}
 
-		P2SR_NOINLINE int game_calls_total( game_panel_t* volatile panel ) {
+		// the game's own call of it, never inlined either.
+		__noinline int game_calls_total( game_panel_t* volatile panel ) {
 			return panel->total( 2, 3, 4 );
 		}
 
@@ -661,7 +661,7 @@ namespace p2sr::tests {
 				return false;
 
 			counter_t  counter{ 5 };
-			const auto called = reinterpret_cast< int( P2SR_THISCALL* )( counter_t*, int ) >( *entry );
+			const auto called = reinterpret_cast< int( __thiscall* )( counter_t*, int ) >( *entry );
 			return called( &counter, 2 ) == 107 && g_table_hook.remove( ) && *entry == function;
 		}
 
@@ -703,7 +703,7 @@ namespace p2sr::tests {
 		using api_function_t = WinApi< std::uint32_t( std::uint32_t slot, void* state ) >;
 		Hook< api_function_t > g_api_hook;
 
-		std::uint32_t P2SR_STDCALL api_function( std::uint32_t slot, void* ) {
+		std::uint32_t __stdcall api_function( std::uint32_t slot, void* ) {
 			return slot * 2;
 		}
 

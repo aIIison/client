@@ -24,8 +24,8 @@ crashing.
 
 | File | What |
 |---|---|
-| `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `dxvk/` (DXVK 3.0.2's `d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
-| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), without `dxvk/` (#389), with `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
+| `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `viewsnaps/`, `dxvk/` (DXVK 3.0.2's `dxvk_d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
+| `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), with DXVK-native's `libdxvk_d3d9.so` in `dxvk/` (#389) and `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
 | `p2sr-sdk-<version>.zip` | `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
 | `SHA256SUMS.txt` | every file's SHA-256, for `sha256sum -c SHA256SUMS.txt` |
 | `SHA256SUMS.txt.sig` | the release key's signature of `SHA256SUMS.txt` (tag builds only), which automatic updates check |
@@ -47,7 +47,7 @@ The client updates itself (#385, #1028, `features/update_check/`). At every star
 leaderboard's network worker, it reads `update_check::releases_url` (GitHub's list of this
 repository's releases), sending only the `P2SR-Client/<version>` User-Agent, and takes the newest
 release by semver precedence that isn't a draft. Pre-releases count while *Settings > General >
-Updates > Include pre-releases* is on, which it is by default until there is a full release. The
+Updates > Test versions too* is on, which it is by default until there is a full release. The
 answer is kept in `<user data>/cache/update_check.json`, so the About line still shows offline, and
 the list itself in `cache/update_releases.json`: the next start asks with its ETag, and GitHub's
 "not modified" doesn't count against the 60 unauthenticated requests an hour a network gets (a
@@ -56,7 +56,7 @@ request that fails (offline, or the 404 GitHub answers while the repository is p
 last answer and shows no toast. A development build (`0.0.0-dev…`) never asks, downloads or
 installs, and *Check for updates* turns all of it off.
 
-When the newest release is newer than the client and *Install updates automatically* is on (the
+When the newest release is newer than the client and *Install by itself* is on (the
 default):
 
 1. **Download.** The same worker fetches `SHA256SUMS.txt.sig`, `SHA256SUMS.txt` and this OS's
@@ -71,25 +71,27 @@ default):
    folder, and its `version.txt` must be the release's version with the boot binary and core in
    it. A release without `SHA256SUMS.txt.sig` (v0.1.0-beta.1 and anything before #1028) is
    announced as before, never installed.
-3. **Staging.** The package is unpacked into `<client folder>/update/staging/`, renamed to
-   `update/staged/` and marked with `update/staged.txt` last: its version, and a second line
-   `chosen` when the player picked it on a development build. A toast says
+3. **Staging.** The package is unpacked into `<client folder>/update/staged/` and marked with
+   `update/staged.txt` last: its version, and a second line `chosen` when the player picked it on a
+   development build. The next start takes nothing without that mark. A toast says
    "Update <version> downloaded: it installs the next time you start", and *Settings > General*
    says so too. Closing the game mid-download makes the next start try again.
 4. **Installing.** At the next start the boot binary (`boot/boot_update.h`) swaps the staged
    files in before it loads anything: each top-level item of the package replaces the client
-   folder's item of that name (a whole folder at once), except `mods/` and `triggers/`, where each
-   item inside replaces its namesake so the player's own files there stay. Old items move to
+   folder's item of that name (a whole folder at once), except `mods/`, `triggers/` and
+   `viewsnaps/`, where each item inside replaces its namesake so the player's own files there stay
+   (on Linux the client folder is also the user data folder). Old items move to
    `update/backup/` first, under a journal (`update/applying.txt`); any failure moves everything
    back, and a start after a crash mid-swap puts the old files back first. The boot binary then
    starts the new `p2sr` with the same command line (Windows: a child process it waits for,
    tied to it by a job object; Linux: `exec`), so the new boot step runs with the new core. The
    outcome goes into `update/result.txt`: the new client's toast says "Updated to version
-   <version>.", or *Settings > General* says why it couldn't be installed (it tries again at the
-   next start). The game is never restarted for the player, and the Portal 2 folder is never
-   touched.
+   <version>.", or a toast says that it couldn't be installed, and *Settings > General* says why (it
+   tries again at the next start). When the update folder can't be written, neither can `result.txt`:
+   the failure then goes to the core in the environment (`P2SR_UPDATE_RESULT`). The game is never
+   restarted for the player, and the Portal 2 folder is never touched.
 
-With *Install updates automatically* off, a newer release shows one quiet toast per version and a
+With *Install by itself* off, a newer release shows one quiet toast per version and a
 line in *Settings > General* with a button that opens the release's `html_url` in the browser, as
 before #1028. When releases move to a public endpoint, change `releases_url`; each release needs
 `tag_name`, `html_url`, `draft`, `prerelease` and `assets` (`name`, `browser_download_url`).
@@ -168,11 +170,12 @@ cache (#1156):
   compiler; never from another compiler's. A cache can't make a build wrong: ccache hashes each
   compile's compiler, full command line, source and every header it reads, and reuses an object
   only for the identical compile. The key only picks which saved cache a run starts from.
+- **Relative names:** `CCACHE_BASEDIR` is the checkout's folder, so the compiler gets its files by
+  relative names, and `__FILE__` is one too. Tests take a file's path from `fixture_path( )`, which
+  makes it whole.
 - **Which cache a run sees:** a PR reads its own and main's. CI doesn't run on main after a merge,
   so a scheduled Build run refreshes main's once a day (a warm build of main, about two minutes a
-  job). After a merge that changes a header under `src/`, the maintainer also starts a Build run
-  on main by hand (`gh workflow run build.yml --ref main`), since such a header can make every
-  later PR miss the cache until the nightly run.
+  job). Nobody starts one by hand after a merge.
 - **Size:** at most 500 MB per cache (`CCACHE_MAXSIZE`), and each run drops the entries it hasn't
   used for a week before it saves. GitHub drops caches unused for a week, and the least recently
   used ones once the repository's 10 GB is full.
@@ -199,7 +202,8 @@ Locally, `scripts/build.ps1` uses a compiler cache too when `CMAKE_C_COMPILER_LA
    change a player would notice since the last tag, as **New**, **Changed** and **Fixed**, from
    `git log --oneline <last tag>..origin/main`. Merge it to `main`; the release notes open with it,
    and a tag without a section fails the release.
-4. Tag `main` and push the tag:
+4. Tag `main` and push the tag. The tagged commit's message must not have `[skip ci]` in it, or GitHub
+   doesn't start the Release workflow; merge the changelog last, without the mark:
    ```
    git tag v0.2.0 origin/main
    git push origin v0.2.0

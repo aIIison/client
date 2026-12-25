@@ -22,6 +22,7 @@ namespace p2sr::tests {
 	}
 
 	test_table_t os_tests( ) noexcept;
+	test_table_t restart_cover_tests( ) noexcept;
 	test_table_t memory_tests( ) noexcept;
 	test_table_t typed_hooks_tests( ) noexcept;
 	test_table_t engine_tests( ) noexcept;
@@ -77,6 +78,7 @@ namespace p2sr::tests {
 	test_table_t ui_tests( ) noexcept;
 	test_table_t ui_images_tests( ) noexcept;
 	test_table_t ui_input_tests( ) noexcept;
+	test_table_t ui_focus_tests( ) noexcept;
 	test_table_t hud_fit_tests( ) noexcept;
 	test_table_t fold_motion_tests( ) noexcept;
 	test_table_t hud_updates_tests( ) noexcept;
@@ -88,6 +90,7 @@ namespace p2sr::tests {
 	test_table_t player_card_tests( ) noexcept;
 	test_table_t display_tests( ) noexcept;
 	test_table_t mods_tests( ) noexcept;
+	test_table_t mod_ids_tests( ) noexcept;
 	test_table_t mods_screen_tests( ) noexcept;
 	test_table_t fixes_tests( ) noexcept;
 	test_table_t frame_limiter_tests( ) noexcept;
@@ -98,6 +101,7 @@ namespace p2sr::tests {
 	test_table_t server_fixes_tests( ) noexcept;
 	test_table_t coop_fixes_tests( ) noexcept;
 	test_table_t leaderboard_tests( ) noexcept;
+	test_table_t leaderboard_request_tests( ) noexcept;
 	test_table_t attempts_tests( ) noexcept;
 	test_table_t run_mode_tests( ) noexcept;
 	test_table_t run_rules_tests( ) noexcept;
@@ -127,6 +131,8 @@ namespace p2sr::tests {
 	test_table_t cvar_rows_tests( ) noexcept;
 	test_table_t boards_tests( ) noexcept;
 	test_table_t board_compare_tests( ) noexcept;
+	test_table_t board_request_tests( ) noexcept;
+	test_table_t board_picked_run_tests( ) noexcept;
 	test_table_t playback_tests( ) noexcept;
 	test_table_t cm_board_tests( ) noexcept;
 	test_table_t board_import_tests( ) noexcept;
@@ -141,6 +147,8 @@ namespace p2sr::tests {
 	test_table_t console_tests( ) noexcept;
 	test_table_t chat_tests( ) noexcept;
 	test_table_t modpacks_tests( ) noexcept;
+	test_table_t modpacks_unread_tests( ) noexcept;
+	test_table_t folders_tests( ) noexcept;
 	test_table_t modpacks_run_tests( ) noexcept;
 	test_table_t update_check_tests( ) noexcept;
 	test_table_t update_staging_tests( ) noexcept;
@@ -152,6 +160,7 @@ namespace p2sr::tests {
 	test_table_t livesplit_import_tests( ) noexcept;
 	test_table_t viewsnaps_tests( ) noexcept;
 	test_table_t viewsnaps_routes_tests( ) noexcept;
+	test_table_t viewsnaps_files_tests( ) noexcept;
 	test_table_t viewsnaps_base_tests( ) noexcept;
 	test_table_t viewsnaps_arm_tests( ) noexcept;
 	test_table_t map_presses_tests( ) noexcept;

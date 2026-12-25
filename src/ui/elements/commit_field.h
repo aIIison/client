@@ -4,6 +4,7 @@
 #include <string>
 
 namespace Rml {
+	class Element;
 	class ElementDocument;
 }
 
@@ -30,7 +31,7 @@ namespace p2sr {
 	// a key in a commit field.
 	enum class field_key_t : std::uint8_t {
 		typing,   // the field's own (text, Enter, the caret), and no one else's
-		passed,   // the screen's too (Tab, function keys)
+		passed,   // the screen's too (function keys)
 		cancel,   // leaves the field without committing
 		stepped,  // sends the step event
 	};
@@ -44,8 +45,20 @@ namespace p2sr {
 	// key is RmlUi's (ui_key); steps is whether the field takes the step event.
 	field_action_t field_key( std::int32_t key, bool steps ) noexcept;
 
+	// whether a key in the field is the screen's Undo instead: Ctrl+Z while the field has no text that isn't set yet
+	// (edited, as for commit_now).
+	bool screen_undo( std::int32_t key, bool control, bool edited ) noexcept;
+
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );
+
+	// is this a text field? null isn't.
+	bool text_field( const Rml::Element* element );
+
+	// Tab in a text field goes to the next one (Shift+Tab to the one before), or out of the only one, and does nothing
+	// else. outside them it is the screen's own key and never starts typing in one. Enter gives the keys back to the
+	// screen from a field that has the leave-on-enter attribute then. once per loaded document too.
+	void watch_field_keys( Rml::ElementDocument* document );
 
 	// <focus-field data-attrif-on="renaming"/> next to a commit field: when the on attribute appears, that field takes
 	// the focus with its text selected; the screen clears the flag when it loses it. this makes the element known to

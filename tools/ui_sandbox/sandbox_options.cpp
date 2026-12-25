@@ -35,7 +35,7 @@ namespace p2sr::sandbox {
 		    "[state]\n"
 		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --coop-lobby [screen], --session "
 		    "[practice] [place]\n"
-		    "  --pause [chambers|swap|swap-off], --preflight, --chapter N, --gpu "
+		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
 		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], "
 		    "--toasts [one|long|stack]\n"
@@ -106,11 +106,11 @@ namespace p2sr::sandbox {
 
 			// is it a layout, or one of the sample's states?
 			hud::layout_id_t layout{ };
-			bool named = hud::layout_named( variant.c_str( ), layout ) || variant.rfind( "partner-", 0 ) == 0;
+			bool             named = hud::layout_named( variant.c_str( ), layout ) || variant.rfind( "partner-", 0 ) == 0;
 
 			for( const char* state :
 			     { "demo", "nobar", "clean", "leave", "leave-clean", "maps", "present", "coop-splits", "coop-done",
-			       "coop-long", "viewsnap", "takeover", "takeover-cover" } )
+			       "coop-long", "viewsnap", "viewsnap-no-key", "takeover", "takeover-cover" } )
 				named = named || variant == state;
 
 			// the word is taken only if it named something.
@@ -179,8 +179,9 @@ namespace p2sr::sandbox {
 
 		void read_viewsnaps( options_t& options, arguments_t& arguments ) {
 			options.m_viewsnaps = true;
-			arguments.take_one_of( { "builtin", "edit", "reset", "share", "record", "run", "menu", "left", "collapsed",
-			                         "empty", "page", "page-revert" },
+			arguments.take_one_of( { "builtin", "edit", "long", "unread", "reset", "share", "import", "import-own",
+			                         "record", "run", "menu", "left", "collapsed", "empty", "page", "page-revert",
+			                         "page-broken" },
 			                       options.m_viewsnaps_state );
 		}
 
@@ -316,7 +317,7 @@ namespace p2sr::sandbox {
 			if( arguments.take_word( "chambers" ) )
 				options.m_pause_chambers = true;
 			else
-				arguments.take_one_of( { "swap", "swap-off" }, options.m_pause_swap );
+				arguments.take_one_of( { "swap", "swap-off", "demo" }, options.m_pause_state );
 		}
 
 		void read_preflight( options_t& options, arguments_t& ) {
@@ -423,16 +424,23 @@ namespace p2sr::sandbox {
 		};
 
 		constexpr text_t texts[]{
-		    { "--scaling", &options_t::m_scaling },       { "--colour", &options_t::m_colour },
-		    { "--record", &options_t::m_record },         { "--timeline", &options_t::m_timeline },
-		    { "--screenshot", &options_t::m_screenshot }, { "--game", &options_t::m_game },
-		    { "--badge", &options_t::m_badge },           { "--compare", &options_t::m_compare },
-		    { "--stylesheet", &options_t::m_stylesheet }, { "--player", &options_t::m_player },
+		    { "--scaling", &options_t::m_scaling },
+		    { "--colour", &options_t::m_colour },
+		    { "--record", &options_t::m_record },
+		    { "--timeline", &options_t::m_timeline },
+		    { "--screenshot", &options_t::m_screenshot },
+		    { "--game", &options_t::m_game },
+		    { "--badge", &options_t::m_badge },
+		    { "--compare", &options_t::m_compare },
+		    { "--stylesheet", &options_t::m_stylesheet },
+		    { "--player", &options_t::m_player },
 		};
 
 		constexpr number_t numbers[]{
-		    { "--chapter", &options_t::m_chapter },    { "--frames", &options_t::m_record_frames },
-		    { "--switch", &options_t::m_switch_page }, { "--width", &options_t::m_width },
+		    { "--chapter", &options_t::m_chapter },
+		    { "--frames", &options_t::m_record_frames },
+		    { "--switch", &options_t::m_switch_page },
+		    { "--width", &options_t::m_width },
 		    { "--height", &options_t::m_height },
 		};
 

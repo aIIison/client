@@ -217,7 +217,7 @@ namespace p2sr::cm {
 		const auto focus = static_cast< panel_focus_t >( std::min( m_focus, first_row ) );
 		switch( focus ) {
 		case panel_focus_t::compare:
-			m_dropdown.key( m_compare.m_id, direction < 0 ? ui_key::left : ui_key::right );
+			step_comparison( direction );
 			break;
 		case panel_focus_t::ghost:
 		case panel_focus_t::auto_restart:

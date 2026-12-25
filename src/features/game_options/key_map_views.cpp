@@ -17,16 +17,25 @@ namespace p2sr::game_options {
 
 		// in job_kind_t's order.
 		constexpr kind_t kinds[]{
-		    { "Movement", "#5B9DFF", 0 },     { "Portal gun", "#43C6AC", 0 }, { "Runs", "#F2C14E", 1 },
-		    { "Practice", "#B48CFF", 2 },     { "Coop", "#7FD16A", 2 },       { "Game", "#868C96", 1 },
+		    { "Movement", "#5B9DFF", 0 },
+		    { "Portal gun", "#43C6AC", 0 },
+		    { "Runs", "#F2C14E", 1 },
+		    { "Practice", "#B48CFF", 2 },
+		    { "Coop", "#7FD16A", 2 },
+		    { "Game", "#868C96", 1 },
 		    { "Your actions", "#F07FB4", 1 },
 		};
 		static_assert( std::size( kinds ) == job_kind_count );
 
 		// the kinds from the top of a column down: the player's own come before the game's.
 		constexpr job_kind_t kind_order[]{
-		    job_kind_t::movement, job_kind_t::portal_gun, job_kind_t::runs, job_kind_t::own,
-		    job_kind_t::game,     job_kind_t::practice,   job_kind_t::coop,
+		    job_kind_t::movement,
+		    job_kind_t::portal_gun,
+		    job_kind_t::runs,
+		    job_kind_t::own,
+		    job_kind_t::game,
+		    job_kind_t::practice,
+		    job_kind_t::coop,
 		};
 		static_assert( std::size( kind_order ) == job_kind_count );
 

@@ -50,6 +50,10 @@ namespace p2sr {
 		bool install( const char* ui_folder, const char* log_file );
 		void remove( );
 
+		// the game quits: the UI lets go of its device, and nothing is drawn any more. on Windows the device itself is
+		// kept for good. the game thread, once the engine has stopped its render thread (client_shutdown).
+		void release_device( );
+
 		bool installed( ) const noexcept {
 			return m_installed;
 		}
@@ -61,7 +65,7 @@ namespace p2sr {
 		// the state as p2sr_status prints it; null while nothing is wrong.
 		const char* problem( ) const noexcept;
 
-		// the device Present and Reset are hooked on; null until drawing( ).
+		// the device Present and Reset are hooked on; null until drawing( ), and again once the game quits.
 		IDirect3DDevice9* device( ) const noexcept {
 			return m_device.load( std::memory_order_acquire );
 		}
@@ -126,9 +130,9 @@ namespace p2sr {
 		static std::atomic< present_fn_t > m_original_present;
 		static std::atomic< reset_fn_t >   m_original_reset;
 
-		static HRESULT P2SR_STDCALL Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
-		                                     HWND window, const RGNDATA* dirty );
-		static HRESULT P2SR_STDCALL Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
+		static HRESULT __stdcall Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
+		                                  HWND window, const RGNDATA* dirty );
+		static HRESULT __stdcall Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters );
 
 		void           watch( );
 		render_state_t look( const portal2_modules_t& modules );

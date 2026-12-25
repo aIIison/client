@@ -41,6 +41,12 @@ namespace p2sr {
 			}
 		}
 
+		// the window thread, before drop: whether the key was down already, so that the OS only repeats it.
+		bool repeats( const os::input_event_t& event ) noexcept {
+			const std::atomic< std::uint8_t >* key = slot( event.m_key );
+			return event.m_kind == os::input_kind_t::key_down && key && ( key->load( std::memory_order_relaxed ) & held );
+		}
+
 		// any thread: a screen opens, and every key held now is stale to it.
 		void screen_opened( ) noexcept {
 			for( std::atomic< std::uint8_t >& key : m_keys ) {

@@ -1,7 +1,10 @@
 #pragma once
 
+#include "files.h"
 #include "settings/row_places.h"
+#include "text.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -97,18 +100,16 @@ namespace p2sr::viewsnaps {
 	// sets from srconfigs' svar and value.
 	std::string route_choice_id( const std::string& key );
 
-	// the picks as the config keeps them: one "map key" a line. parse
-	// returns the key for a map; empty for none.
-	std::string picks_set( const std::string& text, const std::string& map, const std::string& key );
-	std::string picks_get( const std::string& text, const std::string& map );
-
-	// the key in use for a map with these routes: its pick while a route answers to it, else the first
-	// route's, which arms without a pick. Every route the key matches is in use, each in its own place.
-	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick );
-
 	// a route's own name where it is listed under its map: its variant ("Pancake"; a short one in
 	// capitals, "CM"), else its name, else "Route".
 	std::string route_label( const snap_route_t& route );
+
+	// a new route's name: "My route", or the first of "My route 2", "My route 3" and so on that no route of the set has.
+	std::string free_route_name( const std::vector< snap_route_t >& set );
+
+	// whether the route at index can't get this name: another one of the set that may hold in the same place goes by it,
+	// and of two with one pick key only the first ever arms. a route with a choice is picked by that, not by its name.
+	bool route_name_taken( const std::vector< snap_route_t >& set, std::size_t index, const std::string& name );
 
 	// -- where routes live: as the trigger sets (triggers.h) --
 
@@ -124,29 +125,58 @@ namespace p2sr::viewsnaps {
 	std::string route_file_text( const std::vector< snap_route_t >& routes, const std::string& credit );
 	bool        parse_route_file( const std::string& text, std::vector< snap_route_t >& routes );
 
+	// the name a map's routes and their file go by: the game's, or for a workshop map ("workshop/<number>/<file>") the
+	// file's alone, since a new version of the map gets another number. one with the file name of a map of the game's
+	// gets "workshop_" before it, so that it doesn't have that chamber's routes.
+	std::string route_map( const std::string& map );
+
 	// one <map>.viewsnaps.json as read: its map (the file name), version and routes.
 	struct route_file_t {
 		std::string                 m_map;
 		std::int64_t                m_version{ };
 		std::vector< snap_route_t > m_routes;
+		bool                        m_whole{ true };  // no route or snap in it had to be left out
+		std::string                 m_text{ };        // what is on the disk, as last read or written; empty for nothing
 	};
 
-	// every *.viewsnaps.json in folder, by file name, m_builtin set as given.
-	// a missing folder or an unreadable file gives nothing for it.
+	// one that can't be read, and why.
+	struct broken_file_t {
+		std::string m_map;
+		std::string m_reason;  // "made by a newer client (version 4)"
+	};
+
+	// a map's file in a list of either, whatever the case of its name; null for none.
+	template < typename files_t >
+	auto find_file( files_t& files, const std::string& map ) noexcept {
+		const auto found = std::find_if( files.begin( ), files.end( ), [ & ]( const auto& file ) {
+			return equal_without_case( file.m_map, map.c_str( ) );
+		} );
+
+		return found == files.end( ) ? nullptr : &*found;
+	}
+
+	// as the player reads it: "sp_a3_crazy_box.viewsnaps.json can't be read, so it isn't used: " and the reason.
+	std::string broken_text( const broken_file_t& file );
+
+	// the maps with a *.viewsnaps.json in folder, sorted; none for a missing folder.
+	std::vector< std::string > route_maps( const std::string& folder );
+
+	// a map's file (file.m_map) in folder. error says why one that is there can't be used: another program holds it
+	// (locked), a typo, a newer version. waits tries a held one again for a moment.
+	own_file_t read_route_file( const std::string& folder, route_file_t& file, std::string& error, bool waits );
+
+	// every file in folder that can be read, m_builtin set as given.
 	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin );
-	std::vector< snap_route_t > read_route_folder( const std::string& folder, bool builtin );
 
-	// the map a route's file is named after: its first map.
+	// the map a route's file is named after: its first map. set_file_map makes map the first, or the only one of a route
+	// that didn't name it.
 	const std::string& file_map( const snap_route_t& route ) noexcept;
+	void               set_file_map( snap_route_t& route, const std::string& map );
 
-	// a map's own file in folder, with routes: none is a set too, which still replaces the base one. false when it
-	// couldn't be written, or one is there that can't be read. remove_route_file deletes it (true when gone).
-	bool write_route_file( const std::string& folder, const std::string& map,
-	                       const std::vector< snap_route_t >& routes );
+	// a map's own file in folder, over any that is there: no routes are a set too, which still replaces the base one.
+	// false when it couldn't be written. remove_route_file deletes it (true when gone).
+	bool write_route_file( const std::string& folder, route_file_t& file );
 	bool remove_route_file( const std::string& folder, const std::string& map );
-
-	// the map has a file in folder, also one read_route_files couldn't read.
-	bool route_file_exists( const std::string& folder, const std::string& map );
 
 	// routes into folder (made when missing): a file for each map, with credit, and the files of maps
 	// with none left removed. false when a file couldn't be written or removed.

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "address_space.h"
 
-#include "abi.h"
 #include "call_site.h"
 #include "os.h"
 #include "patches.h"
@@ -17,9 +16,9 @@ namespace p2sr::savestates::address_space {
 		// ntdll's exports (docs/re/savestates.md "The engine's own
 		// reservations"): NTSTATUS NTAPI ( process, base*, zero bits, size*,
 		// type, protection ) and ( process, base*, size*, type ).
-		using allocate_fn_t = long( P2SR_STDCALL* )( void* process, void** base, std::uintptr_t zero_bits,
-		                                             std::size_t* size, unsigned long type, unsigned long protection );
-		using free_fn_t = long( P2SR_STDCALL* )( void* process, void** base, std::size_t* size, unsigned long type );
+		using allocate_fn_t = long( __stdcall* )( void* process, void** base, std::uintptr_t zero_bits,
+		                                          std::size_t* size, unsigned long type, unsigned long protection );
+		using free_fn_t     = long( __stdcall* )( void* process, void** base, std::size_t* size, unsigned long type );
 
 		constexpr unsigned long mem_reserve{ 0x2000 };
 		constexpr unsigned long mem_release{ 0x8000 };
@@ -83,8 +82,8 @@ namespace p2sr::savestates::address_space {
 			}
 		}
 
-		long P2SR_STDCALL allocate( void* process, void** base, std::uintptr_t zero_bits, std::size_t* size,
-		                            unsigned long type, unsigned long protection ) {
+		long __stdcall allocate( void* process, void** base, std::uintptr_t zero_bits, std::size_t* size,
+		                         unsigned long type, unsigned long protection ) {
 			const long status = reinterpret_cast< allocate_fn_t >( g_allocate.trampoline( ) )( process, base, zero_bits,
 			                                                                                   size, type, protection );
 
@@ -104,7 +103,7 @@ namespace p2sr::savestates::address_space {
 			return status;
 		}
 
-		long P2SR_STDCALL release( void* process, void** base, std::size_t* size, unsigned long type ) {
+		long __stdcall release( void* process, void** base, std::size_t* size, unsigned long type ) {
 			const bool releases = ( type & mem_release ) && process == current_process;
 			if( releases && base && *base )
 				remove( reinterpret_cast< std::uintptr_t >( *base ) );

@@ -6,7 +6,6 @@
 #include <sqlite3.h>
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstddef>
@@ -64,17 +63,16 @@ namespace p2sr {
 			std::vector< split_t >            m_splits;
 		};
 
-		// one queued write. records are fixed size, so a pooled job is reused without allocating; only the
-		// leaderboard, mod and import jobs use strings.
+		// one queued write. records are fixed size and a pooled job keeps the room of its splits, so it is reused
+		// without allocating; only the leaderboard, mod and import jobs use strings.
 		struct job_t {
 			job_kind_t   m_kind;
 			std::int64_t m_time;  // session start, or when a response was fetched
 
 			// an attempt with its splits.
-			attempt_t                               m_attempt;
-			std::array< split_t, max_store_splits > m_splits;
-			std::size_t                             m_split_count;
-			split_t m_finish;  // the segment to the finish, its name empty without one (record_attempt)
+			attempt_t              m_attempt;
+			std::vector< split_t > m_splits;
+			split_t                m_finish;  // the segment to the finish, its name empty without one (record_attempt)
 
 			demo_t m_demo;  // forget_demo uses m_file only
 

@@ -18,10 +18,16 @@
 namespace p2sr::sandbox {
 	namespace {
 		// Doors' WR as the boards' segments give it: each player's splits, for --hud coop-splits --compare wr.
-		constexpr split_t doors_record[]{ { "Ground Blue", 141 },      { "Ground Orange", 149 },
-		                                  { "Portal", 241 },           { "Portal Entry", 262 },
-		                                  { "End Trigger Blue", 293 }, { "End Trigger Orange", 312 },
-		                                  { "Flags Orange", 371 },     { "Flags Blue", 374 } };
+		constexpr split_t doors_record[]{
+		    { "Ground Blue", 141 },
+		    { "Ground Orange", 149 },
+		    { "Portal", 241 },
+		    { "Portal Entry", 262 },
+		    { "End Trigger Blue", 293 },
+		    { "End Trigger Orange", 312 },
+		    { "Flags Orange", 371 },
+		    { "Flags Blue", 374 },
+		};
 
 		// the boards' WR here is the real one, 23.63 (1418 ticks).
 		bool board_run( void*, const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
@@ -54,12 +60,18 @@ namespace p2sr::sandbox {
 		// a single player run's first maps, Portal Gun in three demos (two reloads), its second playing.
 		std::size_t list_run( void*, boards::list_demo_t* demos, std::size_t capacity, std::size_t& current ) {
 			static constexpr boards::list_demo_t run[]{
-			    { "Container Ride", 1404, 21090 }, { "Portal Carousel", 1578, 22668 },
-			    { "Portal Gun", 812, no_time },    { "Portal Gun", 240, no_time },
-			    { "Portal Gun", 1131, 24851 },     { "Smooth Jazz", 1820, 26671 },
-			    { "Cube Momentum", 1702, 28373 },  { "Future Starter", 2190, no_time },
-			    { "Future Starter", 1514, 32077 }, { "Secret Panel", 1650, 33727 },
-			    { "Wakeup", 3801, 37528 },         { "Incinerator", 2433, 39961 },
+			    { "Container Ride", 1404, 21090 },
+			    { "Portal Carousel", 1578, 22668 },
+			    { "Portal Gun", 812, no_time },
+			    { "Portal Gun", 240, no_time },
+			    { "Portal Gun", 1131, 24851 },
+			    { "Smooth Jazz", 1820, 26671 },
+			    { "Cube Momentum", 1702, 28373 },
+			    { "Future Starter", 2190, no_time },
+			    { "Future Starter", 1514, 32077 },
+			    { "Secret Panel", 1650, 33727 },
+			    { "Wakeup", 3801, 37528 },
+			    { "Incinerator", 2433, 39961 },
 			};
 
 			// as many as fit, the second Portal Gun demo playing.
@@ -157,8 +169,8 @@ namespace p2sr::sandbox {
 		if( !install_hud( coop ) )
 			return false;
 
-		if( layout == "viewsnap" )
-			show_viewsnap( );
+		if( layout.rfind( "viewsnap", 0 ) == 0 )
+			show_viewsnap( layout );
 
 		if( layout == "takeover" || layout == "takeover-cover" )
 			show_takeover( layout == "takeover-cover" );
@@ -206,9 +218,15 @@ namespace p2sr::sandbox {
 		// players reached Ground, End Trigger and the flags each at their own
 		// time, and a button only Orange presses.
 		const split_t coop_splits[]{
-		    { "Ground Blue", 141 },   { "Ground Orange", 149 },      { "Portal", 241 },
-		    { "Button Orange", 290 }, { "End Trigger Orange", 312 }, { "End Trigger Blue", 330 },
-		    { "Flags Orange", 371 },  { "Flags Blue", 374 } };
+		    { "Ground Blue", 141 },
+		    { "Ground Orange", 149 },
+		    { "Portal", 241 },
+		    { "Button Orange", 290 },
+		    { "End Trigger Orange", 312 },
+		    { "End Trigger Blue", 330 },
+		    { "Flags Orange", 371 },
+		    { "Flags Blue", 374 },
+		};
 		record_pb( "mp_coop_doors", "cm", 380, coop_splits, std::size( coop_splits ) );
 
 		// --hud coop-long: a Polarity PB of 16.33 with long split
@@ -336,17 +354,25 @@ namespace p2sr::sandbox {
 	}
 
 	// --hud viewsnap: Crazy Box's hard route, its first snap armed, its yaw locked and mouse smoothing on.
-	void SampleHud::show_viewsnap( ) {
-		// one hint as the feature would show it.
+	// viewsnap-no-key: the load armed none, as Arm next snap has no key.
+	void SampleHud::show_viewsnap( const std::string& state ) {
 		viewsnaps::hint_view_t view;
 		view.m_shown = true;
-		view.m_title = "Snap";
-		view.m_step  = 1;
-		view.m_steps = 2;
-		view.m_label = "Move";
-		view.m_move  = "1 up 1 right";
-		view.m_lock  = "Yaw locked";
-		view.m_note  = "Mouse smoothing is on: the snap may land a little off";
+
+		if( state == "viewsnap-no-key" ) {
+			view.m_title = "Viewsnap not armed";
+			view.m_note  = "Arm next snap has no key. Bind one in Settings > Keys & mouse.";
+		}
+		else {
+			view.m_title = "Snap";
+			view.m_step  = 1;
+			view.m_steps = 2;
+			view.m_label = "Move";
+			view.m_move  = "1 up 1 right";
+			view.m_lock  = "Yaw locked";
+			view.m_note  = "Mouse smoothing is on: the snap may land a little off";
+		}
+
 		m_viewsnap_hud.show( view );
 	}
 
@@ -435,9 +461,16 @@ namespace p2sr::sandbox {
 		start_chamber_run( "mp_coop_doors", compare );
 
 		// the live splits, then how far the run has got.
-		const split_t live[]{ { "Ground Blue", 138 },   { "Ground Orange", 152 },      { "Portal", 236 },
-		                      { "Button Orange", 296 }, { "End Trigger Orange", 309 }, { "End Trigger Blue", 333 },
-		                      { "Flags Orange", 368 },  { "Flags Blue", 377 } };
+		const split_t live[]{
+		    { "Ground Blue", 138 },
+		    { "Ground Orange", 152 },
+		    { "Portal", 236 },
+		    { "Button Orange", 296 },
+		    { "End Trigger Orange", 309 },
+		    { "End Trigger Blue", 333 },
+		    { "Flags Orange", 368 },
+		    { "Flags Blue", 377 },
+		};
 
 		for( std::size_t index = 0; index < ( done ? 8u : 5u ); ++index )
 			m_timer.split( live[ index ].m_name, 1000 + live[ index ].m_ticks );
@@ -577,7 +610,7 @@ namespace p2sr::sandbox {
 
 	// moving forward and to the right, firing; a slow wobble so the speed changes.
 	void SampleHud::move_player( ) {
-		const float wobble = static_cast< float >( std::sin( static_cast< double >( m_frame ) * 0.05 ) ) * 10.0f;
+		const float wobble          = static_cast< float >( std::sin( static_cast< double >( m_frame ) * 0.05 ) ) * 10.0f;
 		m_state.m_player.m_velocity = { 290.0f + wobble, 87.0f, 96.0f };
 
 		// in Portal Carousel's first room, looking a little down and left (the readouts).

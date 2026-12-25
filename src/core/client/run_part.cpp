@@ -62,20 +62,26 @@ namespace p2sr {
 		sources.m_view_board_run = boards_callback< &boards::Boards::view_run >;
 		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
 
-		// an attempt counts only while the run badge is legal.
-		sources.m_not_legal = run_callback< &RunPart::not_legal >;
+		// an attempt counts only while its run badge is legal.
+		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;
 
 		return sources;
 	}
 
-	// why an attempt or a fullgame run doesn't count: the reasons on the run badge.
-	std::uint32_t RunPart::not_legal( ) const {
-		// without run mode nothing vouches for a run.
+	// why an attempt or a full game run doesn't count. without run mode nothing vouches for one.
+	std::uint32_t RunPart::not_legal( timer_kind_t timer ) const {
 		if( !m_run_mode.installed( ) )
 			return 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
 
-		// some of the badge's reasons only inform.
-		return run_mode::counting_reasons( m_run_mode.badge( ).m_reasons );
+		return m_run_mode.not_counting( timer );
+	}
+
+	std::uint32_t RunPart::attempt_not_legal( ) const {
+		return not_legal( timer_kind_t::challenge_mode );
+	}
+
+	std::uint32_t RunPart::fullgame_not_legal( ) const {
+		return not_legal( timer_kind_t::fullgame );
 	}
 
 	// -- the game's leaderboard upload --
@@ -206,7 +212,10 @@ namespace p2sr {
 	}
 
 	bool RunPart::start_run_map( const char* map ) {
-		return start_map( map, false );
+		CoopPart& coop = m_client->coop( );
+
+		// a Solo Co-op run starts in splitscreen, as from Play.
+		return coop.solo_category_chosen( ) ? coop.start_solo_coop( map ) : start_map( map, false );
 	}
 
 	// -- the ghost --
@@ -246,6 +255,9 @@ namespace p2sr {
 		// the run the splits compare against, unless it is the local PB.
 		sources.m_run_demo       = run_callback< &RunPart::ghost_demo >;
 		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
+
+		// whether that is the WR, in place of a chosen run its board doesn't have.
+		sources.m_record_stands_in = boards_callback< &boards::Boards::record_stands_in >;
 
 		return sources;
 	}
@@ -324,13 +336,14 @@ namespace p2sr {
 		sources.m_events = &m_client->events( );
 		sources.m_store  = &m_client->store( );
 		sources.m_config = &m_client->config( );
+		sources.m_state  = &m_client->game_state( );
 
 		// what a chapter run starts with.
 		sources.m_give_setup   = run_callback< &RunPart::give_chapter_setup >;
 		sources.m_give_context = m_client;
 
 		// a run counts the same way as an attempt.
-		sources.m_not_legal         = run_callback< &RunPart::not_legal >;
+		sources.m_not_legal         = run_callback< &RunPart::fullgame_not_legal >;
 		sources.m_not_legal_context = m_client;
 
 		// the autosplitter row.
@@ -343,7 +356,7 @@ namespace p2sr {
 		const bool timed = m_client->feature_available( feature_t::autosplitter );
 
 		m_client->require( feature_t::load_removal, timed,
-		                   "load_removal unavailable: the fullgame timer couldn't start" );
+		                   "load_removal unavailable: the full game timer couldn't start" );
 	}
 
 	// what a chapter run starts with goes to the server's player.
@@ -409,6 +422,10 @@ namespace p2sr {
 
 		// a Solo Co-op run keeps sv_cheats on for the robot switch, and only there the rules allow it.
 		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );
+
+		// the cap that a load lifts isn't the player's.
+		m_run_mode.set_load_uncap_source( member_callback< &Client::game, &GamePart::m_fixes, &Fixes::load_uncapped >,
+		                                  m_client );
 
 		// a game test and a development build are never legal.
 		m_run_mode.set_test_mode( m_client->test_mode( ) );

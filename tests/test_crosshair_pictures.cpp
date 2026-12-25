@@ -5,10 +5,12 @@
 #include "tests.h"
 
 #include "config.h"
+#include "events.h"
 #include "hud/crosshair.h"
 #include "hud/crosshair_pictures.h"
 #include "hud/crosshair_shapes.h"
 #include "files.h"
+#include "settings/settings_model.h"
 #include "text.h"
 #include "ui.h"
 #include "render/ui_image.h"
@@ -32,13 +34,14 @@ namespace p2sr::tests {
 		using crosshair::draw_picture;
 		using crosshair::hidden_choice;
 		using crosshair::load_picture;
+		using crosshair::max_left_out_text;
 		using crosshair::max_picture_layers;
 		using crosshair::max_picture_name;
+		using crosshair::name_problem;
 		using crosshair::outline_setting;
 		using crosshair::picture_error_t;
 		using crosshair::picture_error_text;
 		using crosshair::picture_layer_t;
-		using crosshair::picture_name;
 		using crosshair::picture_names_t;
 		using crosshair::picture_place_t;
 		using crosshair::point_choice;
@@ -154,27 +157,41 @@ namespace p2sr::tests {
 			return ok && !png_file( jpeg, sizeof( jpeg ) ) && !decode_png( jpeg, sizeof( jpeg ), image );
 		}
 
+		// whether a picture by this name can be listed.
+		bool allowed( const std::string& name ) {
+			return name_problem( name )[ 0 ] == '\0';
+		}
+
+		// a folder with every file of a picture set.
+		bool write_set( const TempFolder& folder, const std::string& name, const std::string& png ) {
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( folder.file( name.c_str( ) ) ), error );
+			bool ok = !error;
+
+			for( const auto& side : set_files ) {
+				for( const char* file : side )
+					ok = ok && write_file( folder.file( ( name + "/" + file ).c_str( ) ), png );
+			}
+
+			return ok;
+		}
+
 		// the folder's PNG files and complete sets, sorted; names that can't
-		// be listed are skipped.
+		// be listed are left out, and named with the reason.
 		bool test_picture_scan( ) {
 			// good and bad picture names, and a text file.
 			TempFolder        folder( "crosshair_scan" );
 			const std::string png = solid_png( 2, 2, 0xFFFFFFFFu );
+
 			bool ok = write_file( folder.file( "a.png" ), png ) && write_file( folder.file( "B.PNG" ), png ) &&
 			          write_file( folder.file( "bad!.png" ), png ) && write_file( folder.file( ".hidden.png" ), png ) &&
 			          write_file( folder.file( "shapes.png" ), png ) && write_file( folder.file( "notes.txt" ), "x" );
 
-			// one complete set and one with a single file.
+			// two complete sets, one with a bad name, and one without its first file.
+			ok = ok && write_set( folder, "set1", png ) && write_set( folder, "set (1)", png ) &&
+			     write_set( folder, "set2", png );
 			std::error_code error;
-			std::filesystem::create_directories( std::filesystem::u8path( folder.file( "set1" ) ), error );
-			std::filesystem::create_directories( std::filesystem::u8path( folder.file( "set2" ) ), error );
-
-			for( const auto& side : set_files ) {
-				for( const char* file : side )
-					ok = ok && write_file( folder.file( ( std::string( "set1/" ) + file ).c_str( ) ), png );
-			}
-
-			ok = ok && write_file( folder.file( "set2/blue_placed.png" ), png );
+			ok = ok && std::filesystem::remove( std::filesystem::u8path( folder.file( "set2/blue_empty.png" ) ), error );
 
 			// only the usable ones are listed.
 			picture_names_t files, sets;
@@ -183,14 +200,82 @@ namespace p2sr::tests {
 			     std::strcmp( files.m_names[ 1 ].data( ), "a" ) == 0;
 			ok = ok && sets.m_count == 1 && std::strcmp( sets.m_names[ 0 ].data( ), "set1" ) == 0;
 
+			// the others are named; the last has no room.
+			ok = ok && files.m_left_out ==
+			               "Not listed: bad!.png (a name can only have A-Z, 0-9, spaces, dots, - and _); .hidden.png "
+			               "(a name can't start with a dot or a space) and 1 more";
+			ok = ok && sets.m_left_out == "Not listed: set (1) (a name can only have A-Z, 0-9, spaces, dots, - and _); "
+			                              "set2 (blue_empty.png is missing)";
+
+			// one gone: the same names, but not the same scan.
+			picture_names_t again;
+			ok = ok && std::filesystem::remove( std::filesystem::u8path( folder.file( "bad!.png" ) ), error );
+			scan_pictures( folder.path( ), again, sets );
+			ok = ok && again.m_count == files.m_count && again != files;
+
 			// a missing folder lists nothing.
 			scan_pictures( folder.file( "missing" ), files, sets );
-			ok = ok && files.m_count == 0 && sets.m_count == 0;
+			ok = ok && files.m_count == 0 && sets.m_count == 0 && files.m_left_out.empty( ) && sets.m_left_out.empty( );
 
 			// which names are allowed.
-			return ok && picture_name( "my cross-hair_2.0" ) && !picture_name( "" ) && !picture_name( " a" ) &&
-			       !picture_name( "shapes" ) && !picture_name( std::string( max_picture_name + 1, 'a' ).c_str( ) ) &&
-			       picture_name( std::string( max_picture_name, 'a' ).c_str( ) );
+			return ok && allowed( "my cross-hair_2.0" ) && !allowed( "" ) && !allowed( " a" ) && !allowed( "shapes" ) &&
+			       !allowed( std::string( max_picture_name + 1, 'a' ) ) &&
+			       allowed( std::string( max_picture_name, 'a' ) );
+		}
+
+		// the line about the pictures a folder of these files leaves out.
+		std::string left_out_of( const std::vector< std::string >& names ) {
+			TempFolder folder( "crosshair_left_out" );
+
+			for( const std::string& name : names )
+				write_file( folder.file( name.c_str( ) ), "x" );
+
+			picture_names_t files, sets;
+			scan_pictures( folder.path( ), files, sets );
+
+			return files.m_left_out;
+		}
+
+		// count file names with a number from 01 on in them.
+		std::vector< std::string > numbered( const char* before, int count, const char* after ) {
+			std::vector< std::string > names;
+
+			for( int number = 1; number <= count; ++number ) {
+				char name[ 64 ]{ };
+				std::snprintf( name, sizeof( name ), "%s%02d%s", before, number, after );
+				names.push_back( name );
+			}
+
+			return names;
+		}
+
+		// a picture that isn't listed is named with the reason, together with the others that have the same one; the
+		// line fits its Settings row, and counts what it has no room for.
+		bool test_pictures_left_out( ) {
+			static_assert( max_left_out_text == sizeof( settings::row_t::m_note ) - 1, "a row's note holds the line" );
+
+			const bool none       = left_out_of( { "dot.png", "my cross-hair_2.0.png" } ).empty( );
+			const bool characters = left_out_of( { "dot.png", "dot (1).png", "r\xC3\xA9ticule.png" } ) ==
+			                        "Not listed: dot (1).png, r\xC3\xA9ticule.png "
+			                        "(a name can only have A-Z, 0-9, spaces, dots, - and _)";
+			const bool length = left_out_of( { std::string( max_picture_name + 1, 'a' ) + ".png" } ) ==
+			                    "Not listed: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xE2\x80\xA6 "
+			                    "(a name can't be over 47 characters)";
+			const bool taken = left_out_of( { "shapes.png" } ) == "Not listed: shapes.png (that name is taken)";
+			const bool past  = left_out_of( numbered( "p", 26, ".png" ) ) ==
+			                  "Not listed: p25.png, p26.png (only the first 24 are listed)";
+
+			// more than there is room for: five names and a count.
+			const std::string many = left_out_of( numbered( "dot (", 30, ").png" ) );
+			const bool        cut  = many.size( ) <= max_left_out_text &&
+			                 many == "Not listed: dot (01).png, dot (02).png, dot (03).png, dot (04).png, dot (05).png "
+			                         "(a name can only have A-Z, 0-9, spaces, dots, - and _) and 25 more";
+
+			if( !( none && characters && length && taken && past && cut ) )
+				std::printf( "  none=%d characters=%d length=%d taken=%d past=%d cut=%d (%s)\n", none, characters, length,
+				             taken, past, cut, many.c_str( ) );
+
+			return none && characters && length && taken && past && cut;
 		}
 
 		// a picture loads as straight RGBA; a missing, non-PNG or too large
@@ -279,7 +364,7 @@ namespace p2sr::tests {
 			     crosshair_picture_layers( 5, 3, options, 1.5f, layers ) == 1 && layers[ 0 ].m_place.m_width == 15 &&
 			     layers[ 0 ].m_place.m_height == 9;
 			options.m_pixels = 0.0f;
-			ok = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 && layers[ 0 ].m_place.m_width == 5;
+			ok               = ok && crosshair_picture_layers( 5, 3, options, 1.0f, layers ) == 1 && layers[ 0 ].m_place.m_width == 5;
 
 			// a white pixel tinted half-opaque green; a grey one takes half the colour.
 			const std::vector< std::uint8_t > white{ 255, 255, 255, 255 };
@@ -287,6 +372,7 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t >       preview( 4 * 4 * 4, 0 );
 			draw_picture( white.data( ), 1, 1, { 0, 0, 1, 1 }, 4, preview.data( ), 0x8000FF00u );
 			const std::uint8_t* centre = &preview[ ( 2 * 4 + 2 ) * 4 ];
+
 			ok = ok && centre[ 0 ] == 0 && centre[ 1 ] == 255 && centre[ 2 ] == 0 && centre[ 3 ] == 128;
 			draw_picture( grey.data( ), 1, 1, { -1, -1, 1, 1 }, 4, preview.data( ), 0xFFFF0000u );
 			const std::uint8_t* corner = &preview[ ( 1 * 4 + 1 ) * 4 ];
@@ -300,6 +386,7 @@ namespace p2sr::tests {
 
 			const setting_info_t* picture = config.info( config.find( style_setting ) );
 			const setting_info_t* set     = config.info( config.find( quickhud_style_setting ) );
+
 			bool ok = picture && set && std::strcmp( config.text( config.find( style_setting ) ), "classic" ) == 0 &&
 			          picture->m_choices && std::strcmp( picture->m_choices[ 0 ].m_id, "classic" ) == 0 &&
 			          std::strcmp( picture->m_choices[ 5 ].m_id, "picture:broken" ) == 0 &&
@@ -352,9 +439,12 @@ namespace p2sr::tests {
 			// a folder with a picture and a broken one.
 			TempFolder        folder( "crosshair_settings" );
 			const std::string png = solid_png( 4, 4, 0xFFFFFFFFu );
+
 			bool ok = std::filesystem::create_directories( std::filesystem::u8path( folder.file( "crosshairs" ) ) ) &&
 			          write_file( folder.file( "crosshairs/dot.png" ), png ) &&
-			          write_file( folder.file( "crosshairs/broken.png" ), "not a picture" );
+			          write_file( folder.file( "crosshairs/broken.png" ), "not a picture" ) &&
+			          write_file( folder.file( "crosshairs/dot (1).png" ), png ) &&
+			          std::filesystem::create_directory( std::filesystem::u8path( folder.file( "crosshairs/half" ) ) );
 
 			// install with a UI, so pictures load.
 			Ui   ui;  // no backend: its commands wait in the queue
@@ -365,6 +455,10 @@ namespace p2sr::tests {
 			Config& config   = rig->m_config;
 
 			ok = ok && styles_list_pictures( *rig, folder );
+
+			// what the styles leave out is there for the lines under their rows.
+			ok = ok && std::strstr( rig->m_crosshair.left_out_pictures( ), "dot (1).png (a name" ) &&
+			     std::strstr( rig->m_crosshair.left_out_sets( ), "half (blue_empty.png is missing)" );
 
 			// chosen, the picture is drawn by the document in place of the
 			// shapes; one that isn't a PNG leaves the shapes.
@@ -391,6 +485,23 @@ namespace p2sr::tests {
 			rig->m_crosshair.remove( );
 
 			return ok && ui_image_count( ) <= images;
+		}
+
+		// the folder is watched at the main menu while Settings is open, with both switched off too, as they are by
+		// default: a picture put in it is listed, or named with the reason. never in a map.
+		bool test_folder_watched( ) {
+			auto       rig       = std::make_unique< crosshair_rig_t >( );
+			const bool installed = rig->install( );
+			rig->frame( );
+			const bool menu = rig->m_settings_asked == 1;
+
+			rig->m_crosshair.set_enabled( true, true );
+			rig->m_events.dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
+			rig->frame( );
+			const bool map = rig->m_settings_asked == 1;
+			rig->m_crosshair.remove( );
+
+			return installed && menu && map;
 		}
 
 		// is this row the single player's row `from` moved by x, y?
@@ -449,14 +560,8 @@ namespace p2sr::tests {
 			// a crosshair picture and a complete set.
 			TempFolder        folder( "crosshair_split" );
 			const std::string png = solid_png( 4, 4, 0xFFFFFFFFu );
-			bool              ok =
-			    std::filesystem::create_directories( std::filesystem::u8path( folder.file( "crosshairs/set1" ) ) ) &&
-			    write_file( folder.file( "crosshairs/dot.png" ), png );
-
-			for( const auto& side : set_files ) {
-				for( const char* file : side )
-					ok = ok && write_file( folder.file( ( std::string( "crosshairs/set1/" ) + file ).c_str( ) ), png );
-			}
+			bool              ok  = write_set( folder, "crosshairs/set1", png ) &&
+			          write_file( folder.file( "crosshairs/dot.png" ), png );
 
 			// both chosen, both robots holding a gun.
 			Ui   ui;  // no backend: its commands wait in the queue
@@ -492,10 +597,15 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
-		    { "crosshair_split_pictures", test_split_pictures },     { "crosshair_png_decode", test_png_decode },
-		    { "crosshair_picture_scan", test_picture_scan },         { "crosshair_picture_load", test_picture_load },
-		    { "crosshair_picture_places", test_picture_places },     { "crosshair_picture_tint", test_picture_tint },
+		    { "crosshair_split_pictures", test_split_pictures },
+		    { "crosshair_png_decode", test_png_decode },
+		    { "crosshair_picture_scan", test_picture_scan },
+		    { "crosshair_pictures_left_out", test_pictures_left_out },
+		    { "crosshair_picture_load", test_picture_load },
+		    { "crosshair_picture_places", test_picture_places },
+		    { "crosshair_picture_tint", test_picture_tint },
 		    { "crosshair_picture_settings", test_picture_settings },
+		    { "crosshair_folder_watched", test_folder_watched },
 		};
 	}
 

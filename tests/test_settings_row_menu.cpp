@@ -171,6 +171,43 @@ namespace p2sr::tests {
 			       tool_import_row( config, model, undo );
 		}
 
+		// a row's own note, as a value by place gives it one.
+		bool own_note( void*, setting_id_t, char* note, std::size_t size ) {
+			copy_text( note, size, "Practice here: Dot" );
+			return false;
+		}
+
+		// a tool's note takes the place of the row's own; without one the row keeps its own, and nothing is new.
+		bool test_tool_note( ) {
+			fake_undo_t   tool;
+			Config        config;
+			SettingsModel model( config );
+			model.set_row_state( own_note, nullptr );
+			const auto style = config.add(
+			    { "thing_style", "client", "Practice", "Style", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
+
+			// a button beside the row's switch, with nothing to say yet.
+			row_tool_t folder{ "thing_style" };
+			folder.m_context     = &tool;
+			folder.m_labels[ 0 ] = "Open folder";
+			folder.m_act         = undo_press;
+			folder.m_note        = undo_note;
+			folder.m_beside      = true;
+			bool ok              = model.set_row_tool( folder ) && row_for( model, style );
+			ok                   = ok && text_is( row_for( model, style )->m_note, "Practice here: Dot" ) && !model.tools_changed( );
+
+			// its note comes, then goes.
+			tool.m_note = "Not listed: a!.png";
+			ok          = ok && model.tools_changed( );
+			model.rebuild( );
+			ok = ok && text_is( row_for( model, style )->m_note, "Not listed: a!.png" ) && !model.tools_changed( );
+			tool.m_note.clear( );
+			ok = ok && model.tools_changed( );
+			model.rebuild( );
+
+			return ok && text_is( row_for( model, style )->m_note, "Practice here: Dot" ) && !model.tools_changed( );
+		}
+
 		// a row whose feature misses something says what, and isn't locked for it.
 		bool test_row_need( ) {
 			fake_client_t   client;
@@ -203,10 +240,10 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok   = rows.install( config, client.sources( ) );
-			const auto timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "",
-			                                     setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
-			const auto noclip    = config.add(
+			bool            ok        = rows.install( config, client.sources( ) );
+			const auto      timescale = config.add( { "practice_timescale", "client", "Practice", "Practice timescale", "",
+			                                          setting_type_t::decimal, 0.5, 0.1, 10.0, nullptr } );
+			const auto      noclip    = config.add(
                 { "tool_noclip", "client", "Practice", "Noclip", "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const auto wait  = config.add( { "recorded_partner_timing", "client", "Practice", "Partner timing", "",
 			                                 setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
@@ -389,6 +426,7 @@ namespace p2sr::tests {
 
 			// let go: Wakeup's size comes and the first map's scale goes.
 			const auto released = rows.release_section_places( );
+
 			ok = ok && !rows.section_places_held( ) && released.size( ) == 2 && config.integer( size ) == 18 &&
 			     client.value( feature_t::crosshair_pixels ) == 21 && rows.release_section_places( ).empty( );
 			rows.lock_section( nullptr, nullptr );
@@ -1038,6 +1076,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "settings row toggle bind", test_toggle_bind },
 		    { "settings tool rows", test_tool_rows },
+		    { "settings tool note", test_tool_note },
 		    { "settings practice-only rows", test_practice_only_rows },
 		    { "settings row need", test_row_need },
 		    { "settings row plain rows", test_plain_rows },

@@ -79,13 +79,12 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Function:** `CPortal_Player::CPortal_Player()` at `0x10367ab0`. It stores the vtable
   `0x10670b2c` (RTTI `.?AVCPortal_Player@@`, as in [input_hud.md](input_hud.md)) at `+0x1a`.
 - **Used by:** `coop_spawn.cpp` install: the vtable whose slots are hooked.
-- **Signature (Windows):** `51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ?`,
-  the vtable's address at `0x17`.
-- **Signature (Linux):** `8B 45 08 83 EC 0C C7 00 ? ? ? ? 05 DC 13 00 00 C7 80 5C FE FF FF ? ? ? ? C7 80 84 FE FF FF ? ? ? ? C7 80 8C FE FF FF ? ? ? ? C7 40 94`,
-  the vtable's address at 8. The constructor is `0x9a7e90`. GCC inlines the base
+- **Signature (Windows):** `EC 51 53 56 57 8B F1 E8 ? ? ? ? C7 86 ? ? ? ? ? ? ? ? C7 06 ? ? ? ?`,
+  the vtable's address at `0x18`.
+- **Signature (Linux):** `45 08 83 EC 0C C7 00 ? ? ? ? 05`,
+  the vtable's address at 7. The constructor is `0x9a7e90`. GCC inlines the base
   constructors, so the vtable `0xde3b10` (`_ZTV14CPortal_Player + 8`) is stored at `0x9a7fc0`, in
-  the middle. The match starts 6 bytes before that store and runs through the next three base
-  vtable stores.
+  the middle. The match starts 5 bytes before that store and ends with the first byte after it.
 - **Matches:** 1 on each OS.
 - **How found:** xrefs to the vtable's address: the constructor and the destructor both store
   it. The constructor's prologue, its base constructor call and first field stores make the
@@ -185,7 +184,7 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 ### GetBaseLocalClient, and the acknowledged commands
 
 - **Declared in:** `src/source_sdk/engine/client_state.h`: `sdk::GetBaseLocalClient`, `sdk::CClientState`.
-- **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its second
+- **Module:** `engine.dll`. `CL_PreprocessEntities` (`0x100928b0`) from its third
   `GetBaseLocalClient` call (`0x100928e7`).
 - **Signature (Windows):** `E8 ? ? ? ? 8D B0 ? ? ? ? E8 ? ? ? ? 8B 36 2B B0 ? ? ? ? E8 ? ? ? ? 8B B8 ? ? ? ?`.
   The call at `+0` reaches `GetBaseLocalClient` (`0x1009eaf0`:
@@ -195,18 +194,18 @@ same instructions as before, and so is `UpdateAcknowledgedFramecount` (`0x100662
 - **Build 27196539 (#1634):** the function (`0x10092690`) has one more test at its start, and the
   compiler now loads the prediction through `edx` (`8B 15 ...; 8B 1A`) where it used `ecx`
   (`8B 0D ...; 8B 19`). The signature had those two register bytes fixed, so it matched nothing and
-  the fix stayed off. They are open now; the opcodes around them, the `push edi` and the call after
-  them still have to match, and install still compares the three operands with
-  `sdk::CClientState`'s offsets. The operands are unchanged: `0x4a0c`, `0x4a04` and `0xc4`.
+  the fix stayed off. The signature ends before them now, and install still compares the three
+  operands with `sdk::CClientState`'s offsets. The operands are unchanged: `0x4a0c`, `0x4a04` and
+  `0xc4`.
   `GetBaseLocalClient` is `0x1009e9b0`, the same three instructions. REA evidence:
   `research/rea/coop_spawn-1634-engine.evidence.json`, containing procedure `ev_5f976518396d…`,
   assembly `ev_5199b100a5e1…`, `GetBaseLocalClient` `ev_7c08bbc7fbff…`.
 - **How found:** the function computes `commands_acknowledged = command_ack - last_command_ack`
   and `server_ticks_elapsed = m_nServerTick - last_server_tick`. It passes them, with
   `cl + 0x7c`, to slot 4 of the prediction (`[0x105001dc]`, through `[ebx + 0x10]`). The fix
-  reads the offsets from the operands, so it never assumes them.
+  compares the operands with `sdk::CClientState`'s offsets and stays off when one differs.
 - **Evidence (engine bundle):** containing procedure `ev_dab6cb22…`, assembly `ev_ab41190d…`.
-- **Signature (Linux):** `E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B 3D ? ? ? ? 2B B0 ? ? ? ? 8B 07 8B 68 14`,
+- **Signature (Linux):** `E8 ? ? ? ? 8B 98 ? ? ? ? E8 ? ? ? ? 2B 98 ? ? ? ? E8 ? ? ? ? 8B B0 ? ? ? ? E8 ? ? ? ? 8B`,
   matched at `0x3b4e0a` in `CL_PreprocessEntities` (`0x3b4de0`). The call at `+0` reaches
   `GetBaseLocalClient` (`0x3c5780`: `mov eax, [0xa9bbf0]; add eax, 4; ret`). The operands are
   `command_ack` `0x49f0` (`+7`), `last_command_ack` `0x49e8` (`+18`) and `m_nServerTick` `0xb8`

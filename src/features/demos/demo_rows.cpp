@@ -14,6 +14,15 @@
 namespace p2sr::demos {
 	// -- a demo in words --
 
+	namespace {
+		// what comes after a path's last '/'.
+		const char* without_folders( const char* path ) noexcept {
+			const char* slash = std::strrchr( path, '/' );
+
+			return slash ? slash + 1 : path;
+		}
+	}
+
 	const char* map_display_name( const char* map ) noexcept {
 		if( const cm_map_t* chamber = find_cm_map( map ) )
 			return chamber->m_name;
@@ -21,11 +30,15 @@ namespace p2sr::demos {
 		if( const transition_map_t* transition = find_transition_map( map ) )
 			return transition->m_name;
 
-		return map ? map : "";
+		return map ? without_folders( map ) : "";
 	}
 
-	const char* demo_category( const char* map ) noexcept {
-		const cm_map_t* chamber = find_cm_map( map );
+	const char* demo_category( const demo_t& demo ) noexcept {
+		// a run's demos have the whole run's time, whatever map each is of.
+		if( run_demo( demo.m_file ) )
+			return "Full game";
+
+		const cm_map_t* chamber = find_cm_map( demo.m_map );
 
 		if( !chamber )
 			return "Other";
@@ -34,7 +47,7 @@ namespace p2sr::demos {
 	}
 
 	void format_demo_time( const demo_t& demo, char* buffer, std::size_t size ) noexcept {
-		if( reset_demo( demo.m_file ) )
+		if( reset_demo( demo ) )
 			copy_text( buffer, size, "Reset" );
 		else
 			timer::format_time( demo.m_ticks, buffer, size );
@@ -48,6 +61,12 @@ namespace p2sr::demos {
 			++index;
 
 		return index;
+	}
+
+	int compare_unknown_maps( const char* left, const char* right ) noexcept {
+		const int by_name = std::strcmp( without_folders( left ), without_folders( right ) );
+
+		return by_name != 0 ? by_name : std::strcmp( left, right );
 	}
 
 	// -- building rows --
@@ -68,7 +87,7 @@ namespace p2sr::demos {
 
 			// the file's name holds the map's file name.
 			return contains_without_case( map_display_name( demo.m_map ), filter.m_search ) ||
-			       contains_without_case( demo_category( demo.m_map ), filter.m_search ) ||
+			       contains_without_case( demo_category( demo ), filter.m_search ) ||
 			       contains_without_case( demo.m_file, filter.m_search );
 		}
 	}
@@ -87,7 +106,7 @@ namespace p2sr::demos {
 			demo_row_t& row = rows[ built++ ];
 			row.m_index     = static_cast< std::int32_t >( entry );
 			copy_text( row.m_map, map_display_name( demo.m_map ) );
-			copy_text( row.m_category, demo_category( demo.m_map ) );
+			copy_text( row.m_category, demo_category( demo ) );
 			format_demo_time( demo, row.m_time, sizeof( row.m_time ) );
 			display::format_date( demo.m_recorded_at, row.m_date, sizeof( row.m_date ) );
 			display::format_size( sizes[ entry ], row.m_size, sizeof( row.m_size ) );
@@ -131,14 +150,14 @@ namespace p2sr::demos {
 
 				switch( m_sort ) {
 				case sort_t::map:
-					// maps the game doesn't know all have the last place: by name.
+					// maps the game doesn't know all have the last place.
 					if( left.m_map_order != right.m_map_order )
 						return three_way( left.m_map_order, right.m_map_order );
 
-					return three_way( std::strcmp( first.m_map, second.m_map ), 0 );
+					return three_way( compare_unknown_maps( first.m_map, second.m_map ), 0 );
 
 				case sort_t::category:
-					// "Challenge mode", "Coop", "Other".
+					// "Challenge mode", "Coop", "Full game", "Other".
 					return three_way( std::strcmp( left.m_category, right.m_category ), 0 );
 				case sort_t::time:
 					return three_way( first.m_ticks, second.m_ticks );
@@ -154,8 +173,8 @@ namespace p2sr::demos {
 			bool operator( )( const demo_row_t& left, const demo_row_t& right ) const noexcept {
 				// a reset has no time: it goes after the times either way.
 				if( m_sort == sort_t::time ) {
-					const bool left_reset  = reset_demo( m_index[ left.m_index ].m_file );
-					const bool right_reset = reset_demo( m_index[ right.m_index ].m_file );
+					const bool left_reset  = reset_demo( m_index[ left.m_index ] );
+					const bool right_reset = reset_demo( m_index[ right.m_index ] );
 
 					if( left_reset != right_reset )
 						return right_reset;
@@ -227,9 +246,7 @@ namespace p2sr::demos {
 		if( !file )
 			return;
 
-		const char* slash = std::strrchr( file, '/' );
-		const char* name  = slash ? slash + 1 : file;
-
+		const char* name = without_folders( file );
 		copy_text( buffer, size, name, length_without_extension( name, std::strlen( name ) ) );
 	}
 

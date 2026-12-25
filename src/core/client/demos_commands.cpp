@@ -270,7 +270,7 @@ namespace p2sr {
 
 		engine.add_command(
 		    "p2sr_fullgame_watch_list",
-		    "Watch demos as a fullgame run's, on the fullgame timer: p2sr_fullgame_watch_list <file> <file>... or "
+		    "Watch demos as a full game run's, on the full game timer: p2sr_fullgame_watch_list <file> <file>... or "
 		    "newest <count>.",
 		    &fullgame_watch_list_command );
 

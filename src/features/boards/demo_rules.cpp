@@ -593,8 +593,8 @@ namespace p2sr::boards {
 			const triggers::rule_t&  rule   = set.m_rules[ index ];
 			const triggers::action_t action = rule.m_action == triggers::action_t::inherit ? set.m_default_action
 			                                                                               : rule.m_action;
-			const bool start = action == triggers::action_t::start || action == triggers::action_t::force_start;
-			const bool minor = action == triggers::action_t::split || action == triggers::action_t::stop;
+			const bool               start  = action == triggers::action_t::start || action == triggers::action_t::force_start;
+			const bool               minor  = action == triggers::action_t::split || action == triggers::action_t::stop;
 
 			// one that starts, pauses or resumes the run is missing: every time after it is wrong.
 			if( judged[ index ] == judgement_t::unjudged && !minor )

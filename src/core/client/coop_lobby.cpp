@@ -13,6 +13,7 @@
 #include "update_check/update_check.h"
 
 #include <cstdint>
+#include <cstring>
 
 // the coop lobby with its match session, the host swap and the chat.
 namespace p2sr {
@@ -35,6 +36,8 @@ namespace p2sr {
 	void CoopPart::install_coop_lobby( ) {
 		m_client->require_ui( feature_t::coop_lobby, coop_lobby::CoopLobbyScreen::document,
 		                      []( Client& client ) { return client.coop( ).start_lobby( ); } );
+
+		install_host_swap( );
 	}
 
 	bool CoopPart::start_lobby( ) {
@@ -54,12 +57,7 @@ namespace p2sr {
 			return false;
 
 		// the game's match session behind it.
-		if( !m_match_lobby.install( match_sources( ) ) )
-			return false;
-
-		// the swap needs both.
-		install_host_swap( );
-		return true;
+		return m_match_lobby.install( match_sources( ) );
 	}
 
 	coop_lobby::coop_lobby_actions_t CoopPart::lobby_actions( ) const {
@@ -69,7 +67,7 @@ namespace p2sr {
 		// the session.
 		actions.m_state    = coop_callback< &CoopPart::lobby_state >;
 		actions.m_host     = lobby_callback< &MatchLobby::host >;
-		actions.m_start    = lobby_callback< &MatchLobby::start >;
+		actions.m_start    = coop_callback< &CoopPart::start_session >;
 		actions.m_join     = lobby_callback< &MatchLobby::join >;
 		actions.m_leave    = lobby_callback< &MatchLobby::leave >;
 		actions.m_set_mode = member_callback< &Client::set_mode >;
@@ -95,6 +93,23 @@ namespace p2sr {
 		}
 
 		return actions;
+	}
+
+	// the host starts the session's map for both.
+	bool CoopPart::start_session( ) {
+		const bool new_run = begins_run( m_match_lobby.state( ) );
+		const bool started = m_match_lobby.start( );
+		m_client->menus( ).end_run_after( started && new_run );
+
+		return started;
+	}
+
+	// whether this session starts the full game category again. on another map a run goes on, as it does when its
+	// partner comes back.
+	bool CoopPart::begins_run( const lobby_state_t& session ) const {
+		const fullgame::category_t& category = m_client->run( ).m_fullgame.category( );
+
+		return campaign_session( session ) && std::strcmp( session.m_map, category.m_first_map ) == 0;
 	}
 
 	// null without a session.
@@ -130,14 +145,17 @@ namespace p2sr {
 	// both players agree in the pause menu. the guest then hosts a new session and invites the
 	// host, who closes the old one and accepts (coop/host_swap.h).
 	void CoopPart::install_host_swap( ) {
-		// the players agree over the link.
-		if( !m_client->feature_available( feature_t::coop_link ) )
-			return;
+		const bool lobby = m_client->feature_available( feature_t::coop_lobby );
+		const bool link  = m_client->feature_available( feature_t::coop_link );
 
-		m_host_swap.set_actions( swap_actions( ) );
-		m_coop_link.set_swap_listener( coop_callback< &CoopPart::m_host_swap, &coop::HostSwap::receive >, m_client );
+		// the players agree over the link, and the lobby makes the new session.
+		if( lobby && link ) {
+			m_host_swap.set_actions( swap_actions( ) );
+			m_coop_link.set_swap_listener( coop_callback< &CoopPart::m_host_swap, &coop::HostSwap::receive >,
+			                               m_client );
+		}
 
-		// it moves on frame by frame.
+		// it moves on frame by frame. without the lobby or the link it still sees where the player is, for its entry.
 		const bool installed =
 		    m_client->events( ).add_listener< frame_event_t >( coop_callback< &CoopPart::host_swap_frame >, m_client );
 

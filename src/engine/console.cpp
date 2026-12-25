@@ -54,7 +54,7 @@ namespace p2sr {
 		std::atomic_bool              g_waiting{ };      // something is in g_pending
 		std::uint32_t                 g_main_thread{ };  // 0 until console_connect
 
-		// Show client details; read from any thread.
+		// Client details; read from any thread.
 		std::atomic_bool g_details{ };
 
 		bool on_main_thread( ) noexcept {

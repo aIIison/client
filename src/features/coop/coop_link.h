@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 // the coop link (docs/re/coop.md, "Timer and split sync"): when both coop players run the client,
 // the guest's timer follows the host's, for CM attempts and fullgame runs, and each side can
@@ -678,17 +679,16 @@ namespace p2sr::coop {
 		guest_attempt_t m_guest{ };
 		bool            m_in_level{ };
 
-		// the attempt as each savestate saw it. lines arrive in order, so when the guest hears of a save it
-		// has just what the host had sent at it.
+		// the attempt as each savestate saw it; null before a slot's first. lines arrive in order, so when the
+		// guest hears of a save it has just what the host had sent at it.
 		struct kept_attempt_t {
-			bool                                         m_kept;
 			host_attempt_t                               m_host;
 			guest_attempt_t                              m_guest;
 			std::int32_t                                 m_partner_pb;
 			std::array< std::int32_t, max_store_splits > m_partner_splits;
 			std::size_t                                  m_partner_split_count;
 		};
-		std::array< kept_attempt_t, max_savestate_slot > m_kept_attempts{ };
+		std::array< std::unique_ptr< kept_attempt_t >, max_savestate_slot > m_kept_attempts;
 
 		// the host's fullgame run as sent: a level or resume line waits until the splits before it went
 		// out.

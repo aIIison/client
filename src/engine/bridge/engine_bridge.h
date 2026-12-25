@@ -105,6 +105,10 @@ namespace p2sr {
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );
 
+		// whether a recording runs, whoever started it. one that still waits for its file may not get it: the game
+		// state shows it only when the last one did.
+		bool recording( ) const noexcept;
+
 		// instant savestates (savestate_service.h): a save or load of slot (0 to savestates::slot_limit - 1) at the
 		// start of a later frame; done runs once it did, on the game thread. the bridge's own level and challenge
 		// mode timer tracking come back with a load. false when one is waiting already or they aren't available.
@@ -620,15 +624,11 @@ namespace p2sr {
 		static void Touch( sdk::CChallengeModeEndNode* node, sdk::CBaseEntity* other );
 
 		static inline Hook< void( sdk::IServerGameDLL*, bool simulating ) > m_GameFrame;
-		static inline Hook< bool( sdk::IServerGameDLL*, const char* map, const char* entities, const char* old_level,
-		                          const char* landmark, bool load_game, bool background ) >
-		    m_LevelInit;
-		static inline Hook< bool( sdk::CBaseEntity*, const char* input, sdk::CBaseEntity* activator,
-		                          sdk::CBaseEntity* caller, sdk::variant_t value, int output ) >
-		    m_AcceptInput;
-		static inline Hook< void( sdk::CBasePlayer*, sdk::CUserCmd* commands, int count, int total, int dropped,
-		                          bool paused ) >
-		                                                                                   m_ProcessUsercmds;
+
+		static inline Hook< bool( sdk::IServerGameDLL*, const char* map, const char* entities, const char* old_level, const char* landmark, bool load_game, bool background ) > m_LevelInit;
+		static inline Hook< bool( sdk::CBaseEntity*, const char* input, sdk::CBaseEntity* activator, sdk::CBaseEntity* caller, sdk::variant_t value, int output ) >             m_AcceptInput;
+		static inline Hook< void( sdk::CBasePlayer*, sdk::CUserCmd* commands, int count, int total, int dropped, bool paused ) >                                                m_ProcessUsercmds;
+
 		static inline Hook< void( sdk::CProp_Portal* ) >                                   m_PlaceAfterShot;
 		static inline Hook< void( sdk::CPortalMPGameRules* ) >                             m_StartRun;
 		static inline Hook< void( sdk::CChallengeModeEndNode*, sdk::CBaseEntity* other ) > m_Touch;
@@ -725,6 +725,8 @@ namespace p2sr {
 
 		// bridge_demos.cpp
 		void install_demo_recorder( );
+		bool recording_without_file( ) const noexcept;
+		void recording_failed( );
 
 		// VFileSystem017, fetched the first time a feature needs it.
 		sdk::IFileSystem* file_system( );
@@ -858,14 +860,15 @@ namespace p2sr {
 		sdk::CGlobalVars*      m_server_globals{ };
 		sdk::CGlobalVarsBase** m_client_globals{ };
 		sdk::ConVar*           m_bonus_challenge{ };
-		sdk::ConVar*           m_cheats{ };      // sv_cheats: p2sr_debug_teleport needs it, as setpos does
-		sdk::ConVar* m_player_avoidance{ };      // portal_use_player_avoidance: on, the robots pass through each other
-		sdk::ConVar* m_cheats_flagged{ };        // sv_cheats_flagged: the session's cheat mark follows it
-		bool         m_starts_single_player{ };  // the front end's start of a map was found
-		bool         m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
-		MenuStart    m_challenge_start;          // a chamber that starts once the game is at its menu
-		sdk::ConVar* m_forward_speed{ };
-		sdk::ConVar* m_side_speed{ };
+		sdk::ConVar*           m_cheats{ };                // sv_cheats: p2sr_debug_teleport needs it, as setpos does
+		sdk::ConVar*           m_player_avoidance{ };      // portal_use_player_avoidance: on, the robots pass through each other
+		sdk::ConVar*           m_cheats_flagged{ };        // sv_cheats_flagged: the session's cheat mark follows it
+		bool                   m_starts_single_player{ };  // the front end's start of a map was found
+		bool                   m_marks_ui_sounds{ };       // the engine's entry of a sound can be found
+		MenuStart              m_challenge_start;          // a chamber that starts once the game is at its menu
+		sdk::ConVar*           m_forward_speed{ };
+		sdk::ConVar*           m_side_speed{ };
+
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
@@ -909,9 +912,10 @@ namespace p2sr {
 		savestate_trackers_t                  m_savestate_trackers[ savestates::slot_limit ]{ };
 		std::uint64_t                         m_frame{ };
 		std::chrono::steady_clock::time_point m_last_frame{ };
-		float                                 m_frame_time{ };     // the last frame's length, in seconds
-		bool                                  m_server_active{ };  // GameFrame ran since the level loaded
-		bool             m_server_seen{ };  // GameFrame ran since the client connected: the role is host
+		float                                 m_frame_time{ };  // the last frame's length, in seconds
+
+		bool             m_server_active{ };  // GameFrame ran since the level loaded
+		bool             m_server_seen{ };    // GameFrame ran since the client connected: the role is host
 		coop_role_t      m_role{ coop_role_t::none };
 		player_state_t   m_server_players[ 2 ]{ };
 		bool             m_alive[ 2 ]{ };
@@ -933,12 +937,15 @@ namespace p2sr {
 		// paint_at's texels: the engine grows it, and it is kept so a query
 		// allocates only when an area has more texels than any before.
 		mutable sdk::CUtlVector< std::uint8_t > m_paint_colors{ };
-		player_flags_t                          m_flags_touched{ };
+
+		player_flags_t   m_flags_touched{ };
 		std::uint32_t    m_buttons_seen[ 2 ]{ };     // every command's buttons since the last snapshot, per player
 		command_source_t m_command_sources[ 2 ]{ };  // set_command_source's, per player
 		char             m_demo_name[ 260 ]{ };
-		bool             m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
-		bool             m_playing_demo{ };  // last frame's IsPlayingDemo
+		bool             m_demo_waiting{ };     // recording, but its first tick isn't recorded yet
+		bool             m_demo_opened{ };      // the last recording got its file
+		bool             m_knows_open_file{ };  // CDemoFile::IsOpen was found
+		bool             m_playing_demo{ };     // last frame's IsPlayingDemo
 
 		// coop (coop_bridge.cpp).
 		CoopPartnerTracker                    m_coop;
@@ -950,7 +957,7 @@ namespace p2sr {
 		void*                                 m_coop_ask_context{ };
 		sdk::IVEngineServer*                  m_engine_server{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
-		std::uint32_t                         m_host_poll{ };  // server ticks until the guest's setting is read again
+		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again
 		std::int32_t                          m_scoreboard_portals{ -1 };  // the last ScoreboardTempUpdate
 		std::int32_t                          m_scoreboard_centiseconds{ -1 };
 

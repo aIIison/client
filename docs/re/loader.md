@@ -275,31 +275,59 @@ launches.
   `readelf` dynamic sections), inferred where marked. **Status:** verified (static, Linux
   binaries). Checks 1 to 4 of #18 are done; `materialsystem.so`'s switch is in renderer.md.
 
-### `LD_PRELOAD` and the Steam Linux Runtime
+### `LD_PRELOAD` and Steam's container
 
-**Unverified at run time.** The container can't be checked from binaries. What the binaries
-do settle (#36): `portal2_linux` runs no code of its own before `main` except the C runtime,
-mimalloc's initialisers and `set_fast_math`, so a preloaded core initialises first; and the core
-should not assume glibc's allocator, since `libmimalloc.so` provides `malloc` for the process.
-What is known and what to test:
+- **Preloading:** `portal2_linux` runs no code of its own before `main` except the C runtime, mimalloc's initialisers and
+  `set_fast_math` (#36), so a preloaded core initialises first. The core shouldn't assume glibc's allocator:
+  `libmimalloc.so` provides `malloc` for the process.
+- **What Steam starts:** with the launch options `<client>/p2sr %command%`, `%command%` is Steam's whole launch line. For
+  Portal 2, with no compatibility tool chosen, it is
 
-- With launch options `<client>/p2sr %command%`, Steam replaces `%command%` with the whole
-  launch chain, which for a game running in the Steam Linux Runtime includes the runtime's entry
-  point before `portal2.sh`. So `p2sr` would run **outside** the container and its environment
-  is passed into it.
-- The container tool (pressure-vessel) is designed to carry `LD_PRELOAD` across (Steam's own
-  overlay is preloaded that way), but it rewrites preload paths so they resolve inside the
-  container. A library under the user's home directory should be visible; one under a system
-  path may not be.
-- Whether Portal 2 runs in a container at all depends on the user's "compatibility tool"
-  setting. By default it may run on the older LD_LIBRARY_PATH runtime with no container.
+  ```
+  steam-launch-wrapper -- reaper SteamLaunch AppId=620 --
+  SteamLinuxRuntime_soldier/_v2-entry-point --verb=waitforexitandrun --
+  SteamLinuxRuntime/scout-on-soldier-entry-point-v2 -- portal2.sh -game portal2 -steam
+  ```
 
-Test for #19, on a Linux machine: a 32-bit preload library that writes its PID, `/proc/self/exe`
-and `getenv( "LD_PRELOAD" )` to a file in the user data folder, launched via `p2sr %command%`
-(1) with no compatibility tool forced and (2) with "Steam Linux Runtime" forced. Pass: the file
-shows `portal2_linux` with our library loaded before `launcher.so` in both. Fallback if it
-fails: the plan's Windows-style approach, `dlopen` `launcher.so` from `p2sr` and call
-`LauncherMain`.
+  So the game runs in a container (pressure-vessel) with the soldier runtime and the scout libraries on top. That is
+  Steam's default for native games since autumn 2024; its switch `-compat-force-slr off` turns it off. The first `p2sr`
+  runs outside of it and becomes this line.
+- **In the container:** the processes, the network, `/tmp`, `/dev/shm`, the home folder and the environment are the
+  host's, `LD_PRELOAD` included. The file system view (mount namespace) is its own.
+- **A restart from the game** (`src/os/relaunch_linux.cpp`): the core starts `p2sr` again as a child of the game, so that
+  one runs in the container. There the whole line fails with `bwrap: execvp true: No such file or directory`: the
+  container's loader is a link into `/run/host/`, which a second container doesn't get. So in there `p2sr` runs only the
+  part from `portal2.sh` on (`linux_game_part`, #1860); everything before it is running already. It still remembers the
+  whole line, for the restart after.
+- **What the game has open stays behind** (#1890): a program on Linux gets every open file of the one that starts it,
+  unless the file is marked close-on-exec, and the game marks few of its own. Every restart handed about 55 more of them
+  on: VPKs, logs, the recorded demo, sockets (counted in `/proc/<pid>/fdinfo`). The new game even got port 27016,
+  because it held the old one's 27015 itself. Now everything from file 3 on is marked right before the new `p2sr` starts.
+  Steam's launch wrapper does the same at the first start.
+- **How `p2sr` knows:** `remember_boot` keeps the name of the first start's mount namespace (`/proc/self/ns/mnt`) in
+  `P2SR_BOOT_MOUNTS`. A restart that has another one is inside a container that the launch line made. Without one the
+  whole line runs again, so wrappers such as `gamescope --` stay. The container's own marks (`/run/pressure-vessel`,
+  `/run/host/container-manager`) wouldn't be enough: Steam's client can run in such a container too
+  (`pressure-vessel-wrap --for-steam-client`), and then the first start has them as well.
+- **Evidence:** hidden runs with Steam itself in WSL (2026-12-24): a non-Steam entry for `portal2.sh` in this container,
+  with the launch options `p2sr %command%`. Without the fix the old game quit and nothing of the launch was left. With it
+  the new game was there within the same second, from the main menu and from a level, and Steam counted the game as
+  running until the second one quit.
+- **Read-only:** the container mounts the folder of every preloaded library read-only on top of the home folder. That is
+  the client's folder, and by default the user data folder too. Left like that, nothing the client saves is kept, and no
+  update can be installed (#1865).
+- **Writable again:** `PRESSURE_VESSEL_FILESYSTEMS_RW` is the container's list of folders that can be written, with `:`
+  between them. It wins over the read-only mount, and a folder in it that doesn't exist does no harm. `p2sr` adds the
+  client's folder and the user data folder at its end (`keep_writable`), so what the player listed there stays.
+- **Moving files:** each folder on that list is a mount of its own, so a `rename` into or out of one gives `EXDEV`. The
+  client's moves stay inside one folder, or copy the file when the rename fails.
+- **Evidence for the folders:** hidden runs of the same kind, with the client in its default folder. Without the list,
+  none of the files in that folder could be written from the moment the game ran. With it, a changed setting, the log,
+  the run history and the demos of two attempts were on the disk after the game. A restart from the game installed the
+  update that was waiting, and the game came back with the new version.
+- **Confidence:** `observed`. **Status:** `verified in game` on Linux (hidden, WSL, with Steam).
+- **Risks:** Steam may put another tool into the line; what counts is only that `portal2.sh` or `portal2_linux` is named
+  in it. A line without either runs whole.
 
 ---
 

@@ -1,6 +1,7 @@
 #include "demos_screen.h"
 
 #include "callback.h"
+#include "demos.h"
 #include "display_format.h"
 #include "game_maps.h"
 #include "screen_input.h"
@@ -10,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <set>
 #include <system_error>
 
 // the Demos screen: shows the index and plays the selected demo (renaming and deleting: demos_screen_files.cpp).
@@ -86,8 +88,7 @@ namespace p2sr::demos {
 		m_folder          = sources.m_folder;
 		m_can_open_folder = sources.m_actions.m_open_folder != nullptr;
 
-		// the buffers are sized once here, so opening never grows them.
-		m_index.assign( max_listed, demo_t{ } );
+		// what is listed has its buffers from here on, so opening never grows them.
 		m_sizes.assign( max_listed, missing_file );
 		m_rows.assign( max_listed, demo_row_t{ } );
 		m_maps.reserve( game_map_count );
@@ -144,6 +145,7 @@ namespace p2sr::demos {
 		bind.value( "date", m_date );
 		bind.value( "file_size", m_size );
 		bind.value( "pb", m_pb );
+		bind.value( "in_run", m_in_run );
 		bind.value( "missing", m_missing );
 
 		// what its stamps say.
@@ -164,7 +166,6 @@ namespace p2sr::demos {
 		Dropdown::source_t maps{ };
 		maps.m_fill    = member_callback< &DemosScreen::fill_maps >;
 		maps.m_pick    = member_callback< &DemosScreen::pick_map >;
-		maps.m_step    = member_callback< &DemosScreen::step_map >;
 		maps.m_context = this;
 
 		bind.list( "map_rows", map_row_fields, &m_map_row, m_map_row_count );
@@ -269,43 +270,52 @@ namespace p2sr::demos {
 
 	// -- reading the index --
 
-	// the store's index and each file's size; the map filter stays when its map still has demos.
+	// all of it, though the list ends at the newest ones: after a delete, older demos move up.
 	void DemosScreen::read_index( ) {
-		// the filter's map by name: its place in the list may change.
-		const bool        filtered = m_map_filter >= 0 && static_cast< std::size_t >( m_map_filter ) < m_maps.size( );
-		const std::string filter   = filtered ? m_maps[ static_cast< std::size_t >( m_map_filter ) ] : std::string{ };
+		m_index.clear( );
 
-		m_index_count = m_sources.m_store ? m_sources.m_store->demos( nullptr, m_index.data( ), m_index.size( ) ) : 0;
-		read_sizes( );
-		list_maps( );
+		if( m_sources.m_store )
+			m_index = stored_demos( *m_sources.m_store );
 
-		const auto found = std::find( m_maps.begin( ), m_maps.end( ), filter );
-		const bool kept  = !filter.empty( ) && found != m_maps.end( );
-		m_map_filter     = kept ? static_cast< std::int32_t >( found - m_maps.begin( ) ) : -1;
+		list_newest( );
 	}
 
-	void DemosScreen::read_sizes( ) {
-		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
-			const std::string path = m_folder + "/" + m_index[ entry ].m_file;
+	void DemosScreen::list_newest( ) {
+		m_index_count = std::min( m_index.size( ), max_listed );
 
-			std::error_code      error;
-			const std::uintmax_t bytes = fs::file_size( fs::u8path( path ), error );
-			m_sizes[ entry ]           = error ? missing_file : static_cast< std::int64_t >( bytes );
-		}
+		for( std::size_t entry = 0; entry < m_index_count; ++entry )
+			m_sizes[ entry ] = file_size( m_index[ entry ] );
+
+		list_maps( );
+	}
+
+	std::int64_t DemosScreen::file_size( const demo_t& demo ) const {
+		const std::string    path = m_folder + "/" + demo.m_file;
+		std::error_code      error;
+		const std::uintmax_t bytes = fs::file_size( fs::u8path( path ), error );
+
+		return error ? missing_file : static_cast< std::int64_t >( bytes );
 	}
 
 	namespace {
-		// maps the game doesn't know come last, by name.
+		// maps the game doesn't know come last.
 		bool plays_before( const std::string& left, const std::string& right ) noexcept {
 			const std::size_t left_order  = game_order( left.c_str( ) );
 			const std::size_t right_order = game_order( right.c_str( ) );
 
-			return left_order != right_order ? left_order < right_order : left < right;
+			if( left_order != right_order )
+				return left_order < right_order;
+
+			return compare_unknown_maps( left.c_str( ), right.c_str( ) ) < 0;
 		}
 	}
 
-	// each map of the index once, in the game's order.
+	// each listed demo's map once, in the game's order; the map filter stays when its map still has demos.
 	void DemosScreen::list_maps( ) {
+		// the filter's map by name: its place in the list may change.
+		const bool        filtered = m_map_filter >= 0 && static_cast< std::size_t >( m_map_filter ) < m_maps.size( );
+		const std::string filter   = filtered ? m_maps[ static_cast< std::size_t >( m_map_filter ) ] : std::string{ };
+
 		m_maps.clear( );
 
 		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
@@ -314,6 +324,10 @@ namespace p2sr::demos {
 		}
 
 		std::sort( m_maps.begin( ), m_maps.end( ), &plays_before );
+
+		const auto found = std::find( m_maps.begin( ), m_maps.end( ), filter );
+		const bool kept  = !filter.empty( ) && found != m_maps.end( );
+		m_map_filter     = kept ? static_cast< std::int32_t >( found - m_maps.begin( ) ) : -1;
 	}
 
 	// -- what is shown --
@@ -353,19 +367,25 @@ namespace p2sr::demos {
 			return;
 		}
 
-		std::size_t pbs{ };
+		// a run is one personal best, however many demos it has.
+		std::set< std::string > pbs;
 
-		for( std::size_t entry = 0; entry < m_index_count; ++entry )
-			pbs += m_index[ entry ].m_pb ? 1 : 0;
+		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
+			if( m_index[ entry ].m_pb )
+				pbs.insert( attempt_of( m_index[ entry ].m_file ) );
+		}
 
-		std::snprintf( m_subtitle, sizeof( m_subtitle ), "%u demos \xC2\xB7 %u personal bests",
-		               static_cast< unsigned >( m_index_count ), static_cast< unsigned >( pbs ) );
+		const char* newest = m_index.size( ) > m_index_count ? "The newest " : "";
+		const char* demos  = m_index_count == 1 ? "demo" : "demos";
+		const char* plural = pbs.size( ) == 1 ? "" : "s";
+		std::snprintf( m_subtitle, sizeof( m_subtitle ), "%s%u %s \xC2\xB7 %u personal best%s", newest,
+		               static_cast< unsigned >( m_index_count ), demos, static_cast< unsigned >( pbs.size( ) ), plural );
 	}
 
 	// the selected demo's card; empty without one.
 	void DemosScreen::write_card( ) {
 		m_name[ 0 ] = m_file[ 0 ] = m_category[ 0 ] = m_time[ 0 ] = m_date[ 0 ] = m_size[ 0 ] = m_rename[ 0 ] = '\0';
-		m_pb = m_missing = false;
+		m_pb = m_in_run = m_missing = false;
 
 		if( m_selected < 0 )
 			return;
@@ -375,11 +395,12 @@ namespace p2sr::demos {
 
 		copy_text( m_name, map_display_name( chosen.m_map ) );
 		copy_text( m_file, chosen.m_file );
-		copy_text( m_category, demo_category( chosen.m_map ) );
+		copy_text( m_category, demo_category( chosen ) );
 		format_demo_time( chosen, m_time, sizeof( m_time ) );
 		display::format_date( chosen.m_recorded_at, m_date, sizeof( m_date ) );
 		display::format_size( size, m_size, sizeof( m_size ) );
 		m_pb      = chosen.m_pb;
+		m_in_run  = run_demo( chosen.m_file );
 		m_missing = size == missing_file;
 		demo_name( chosen.m_file, m_rename, sizeof( m_rename ) );
 	}
@@ -465,10 +486,6 @@ namespace p2sr::demos {
 		select_map( static_cast< std::int32_t >( entry ) - 1 );
 	}
 
-	void DemosScreen::step_map( std::int32_t, std::int32_t direction ) {
-		key( direction < 0 ? ui_key::left : ui_key::right );
-	}
-
 	void DemosScreen::set_pbs_only( bool pbs_only ) {
 		if( pbs_only == m_pbs_only )
 			return;
@@ -522,26 +539,38 @@ namespace p2sr::demos {
 
 	// -- playing --
 
-	bool DemosScreen::play( ) {
-		if( m_selected < 0 )
-			return false;
+	namespace {
+		// what the playback controls call a demo. a run's has the time of the whole run, not of its map.
+		std::string demo_title( const demo_t& demo ) {
+			char time[ 24 ];
+			format_demo_time( demo, time, sizeof( time ) );
 
-		if( m_sizes[ static_cast< std::size_t >( m_selected ) ] == missing_file ) {
+			std::string title = std::string( map_display_name( demo.m_map ) ) + " \xC2\xB7 ";
+
+			if( !run_demo( demo.m_file ) )
+				title += time;
+			else if( reset_demo( demo ) )
+				title += "in a full game run that was reset";
+			else
+				title += std::string( "in a full game run of " ) + time;
+
+			return demo.m_pb ? title + " \xC2\xB7 personal best" : title;
+		}
+	}
+
+	bool DemosScreen::play( ) {
+		return m_selected >= 0 && play_demo( demo( m_selected ) );
+	}
+
+	bool DemosScreen::play_demo( const demo_t& chosen ) {
+		if( file_size( chosen ) == missing_file ) {
 			notify( "The demo's file is missing", toast_t::warning );
 			return false;
 		}
 
-		// what the playback controls call it.
-		const demo_t&     chosen = demo( m_selected );
-		const std::string path   = m_folder + "/" + chosen.m_file;
-		char              title[ 128 ];
-		char              time[ 24 ];
+		const std::string path = m_folder + "/" + chosen.m_file;
 
-		format_demo_time( chosen, time, sizeof( time ) );
-		std::snprintf( title, sizeof( title ), chosen.m_pb ? "%s \xC2\xB7 %s \xC2\xB7 personal best" : "%s \xC2\xB7 %s",
-		               map_display_name( chosen.m_map ), time );
-
-		if( !m_watch.play( path.c_str( ), title ) ) {
+		if( !m_watch.play( path.c_str( ), demo_title( chosen ).c_str( ) ) ) {
 			notify( "The demo couldn't play", toast_t::info );
 			return false;
 		}
@@ -564,20 +593,21 @@ namespace p2sr::demos {
 
 		read_index( );
 
-		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
-			if( std::strcmp( m_index[ entry ].m_file, file ) != 0 )
-				continue;
+		const auto found = std::find_if( m_index.begin( ), m_index.end( ),
+		                                 [ file ]( const demo_t& demo ) { return std::strcmp( demo.m_file, file ) == 0; } );
+		const auto entry = static_cast< std::size_t >( found - m_index.begin( ) );
 
-			// no filter may hide it.
-			m_map_filter = -1;
-			m_pbs_only   = false;
-			m_selected   = static_cast< std::int32_t >( entry );
-			build( );
-
-			return play( );
+		// a listed one is selected, and no filter may hide it.
+		if( entry < m_index_count ) {
+			m_map_filter  = -1;
+			m_pbs_only    = false;
+			m_search[ 0 ] = '\0';
+			m_selected    = static_cast< std::int32_t >( entry );
 		}
 
-		return false;
+		build( );
+
+		return found != m_index.end( ) && play_demo( *found );
 	}
 
 	// -- the keyboard --

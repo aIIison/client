@@ -156,7 +156,7 @@ namespace p2sr {
 		std::uint32_t m_requests{ };
 
 		// numbers the images: their names are shared across screens on the game thread.
-		inline static std::uint32_t m_serial{ };
+		static inline std::uint32_t m_serial{ };
 
 		// what Steam copies a picture into.
 		avatar_t m_scratch{ };

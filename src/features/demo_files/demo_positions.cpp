@@ -4,7 +4,6 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
-#include "files.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -222,7 +221,7 @@ namespace p2sr::demos {
 	void read_server_ticks_file( const std::string& path, std::vector< server_tick_t >& ticks ) {
 		std::string bytes;
 
-		if( read_file( path, bytes ) )
+		if( read_demo( path, bytes ) )
 			read_server_ticks( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), ticks );
 		else
 			ticks.clear( );
@@ -264,7 +263,7 @@ namespace p2sr::demos {
 	bool first_packet_tick_file( const std::string& path, std::int32_t& tick ) {
 		std::string bytes;
 
-		if( !read_file( path, bytes ) ) {
+		if( !read_demo( path, bytes ) ) {
 			tick = -1;
 			return false;
 		}

@@ -285,7 +285,8 @@ namespace p2sr::settings {
 			return;
 
 		const char* note = tool.m_note( tool.m_context );
-		if( note && note[ 0 ] )
+		row.m_tool_note  = note && note[ 0 ];
+		if( row.m_tool_note )
 			copy_text( row.m_note, note );
 	}
 
@@ -473,10 +474,14 @@ namespace p2sr::settings {
 		if( !tool->m_note )
 			return false;
 
-		// as the row shows it, cut to its length.
+		// without one the row keeps its own.
 		const char* note = tool->m_note( tool->m_context );
-		char        shown[ sizeof( row.m_note ) ]{ };
-		copy_text( shown, note ? note : "" );
+		if( !note || !note[ 0 ] )
+			return row.m_tool_note;
+
+		// as the row shows it, cut to its length.
+		char shown[ sizeof( row.m_note ) ]{ };
+		copy_text( shown, note );
 
 		return std::strcmp( shown, row.m_note ) != 0;
 	}

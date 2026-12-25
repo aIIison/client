@@ -1,5 +1,6 @@
 #include "engine_bridge.h"
 
+#include "client/globals.h"
 #include "client/hud.h"
 #include "client/ui_game_data.h"
 #include "console.h"
@@ -260,7 +261,7 @@ namespace p2sr {
 			sources.m_project         = &SceneFrame;
 			sources.m_project_context = this;
 
-			if( !m_scene_depth.install( m_modules.m_material_system, sources, problem ) && problem )
+			if( !m_scene_depth.install( sources, problem ) && problem )
 				add_problem( problem );
 		}
 	}
@@ -287,12 +288,9 @@ namespace p2sr {
 	void EngineBridge::hook_client( ) {
 		hook_levels( );
 
-		// the client's own globals give the tick on a coop guest. the code
-		// must be the HudUpdate the client's vtable points to.
-		const found_signature_t hud_update = sdk::IBaseClientDLL::hud_update_globals.find( );
-		if( hud_update && hud_update.m_address == ( &m_interfaces.base_client( )->HudUpdate ).function( ) )
-			m_client_globals = hud_update.mark( 1 ).lead( ).as< sdk::CGlobalVarsBase** >( );
-		else
+		// the client's own globals give the tick on a coop guest.
+		m_client_globals = &sdk::gpGlobals;
+		if( !m_client_globals )
 			add_problem( "engine bridge: the client's globals weren't found; the tick on a coop guest stays 0" );
 
 		// the stock crosshair's ShouldDraw: its answer, each time the

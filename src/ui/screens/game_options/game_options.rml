@@ -97,8 +97,8 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
-	<div class="settings-page" data-class-map-shown="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching">
+<body template="p2sr-screen" held-key="tab" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
+	<div class="settings-page">
 		<div class="settings-nav" shared-part="">
 			<div class="settings-title">Settings</div>
 			<div class="settings-nav-list">
@@ -120,7 +120,7 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" data-attrif-find-field="!map_view || subsection != 0 || searching" class="text-field search" style="tab-index: none;" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<input type="text" data-attrif-find-field="!map_view || subsection != 0 || searching" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-attrif-leave-on-enter="chosen &gt;= 0" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small swap" data-class-hidden="map_view &amp;&amp; subsection == 0 &amp;&amp; !searching" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
 				<div class="page-button" data-class-hidden="searching"><div class="button small" data-event-click="restore()">Restore defaults</div></div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
@@ -131,7 +131,7 @@
 				</div>
 				<div class="key-capture timed-bar undo-bar reveal" data-class-hidden="!undo_shown || capturing" data-class-flip="undo_flip">
 					<span class="key-capture-text">{{ undo_text }}</span>
-					<div class="button compact" data-event-click="undo()">Undo</div>
+					<div class="button compact" data-event-click="undo()">Undo<span class="kbd">Ctrl+Z</span></div>
 					<div class="countdown" data-event-animationend="undo_over()"/>
 				</div>
 			</div>

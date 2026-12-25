@@ -43,11 +43,11 @@ static void read_config( livesplit_config_t* config ) {
 	snprintf( config->m_host, sizeof( config->m_host ), "%s", host && host[ 0 ] ? host : "localhost" );
 }
 
-// the published value {{ livesplit.status }} (the main menu and HUD
-// elements show it), {{ livesplit.connected }}, and the longer line on the
-// Mods page and in p2sr_status. Only when the state changes.
+// the published value {{ livesplit.status }} (HUD elements can show it),
+// {{ livesplit.connected }}, and the longer line on the Mods & modpacks page
+// and in p2sr_status. Only when the state changes.
 static void show_state( int32_t state ) {
-	// the short text shows in the menu and HUD, the line on the Mods page.
+	// the short text is for the HUD, the line for the Mods & modpacks page.
 	const char* short_text;
 	char        line[ 160 ];
 
@@ -201,7 +201,7 @@ P2SR_MOD_EXPORT p2sr_bool_t P2SR_CALL p2sr_mod_init( const p2sr_api_t* api, p2sr
 	// the settings and the published values.
 	g_enabled_setting =
 	    add_setting( "enabled", "Send times to LiveSplit",
-	                 "Starts, splits and stops LiveSplit with the client's challenge mode and fullgame times.",
+	                 "Starts, splits and stops LiveSplit with the client's challenge mode and full game times.",
 	                 P2SR_SETTING_TOGGLE, 1, NULL );
 	g_one_setting =
 	    add_setting( "one", "Use LiveSplit One",

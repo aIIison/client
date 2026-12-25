@@ -17,9 +17,9 @@ namespace p2sr::tests {
 		dos->m_magic                    = image::pe_dos_magic;
 		dos->m_nt_headers               = sizeof( image::pe_dos_header_t );
 
-		auto* nt                   = reinterpret_cast< image::pe_nt_headers_t* >( image.data( ) + dos->m_nt_headers );
-		nt->m_signature            = image::pe_nt_signature;
-		nt->m_file.m_section_count = 1;
+		auto* nt                          = reinterpret_cast< image::pe_nt_headers_t* >( image.data( ) + dos->m_nt_headers );
+		nt->m_signature                   = image::pe_nt_signature;
+		nt->m_file.m_section_count        = 1;
 		nt->m_file.m_optional_header_size = sizeof( image::pe_optional_header_t );
 		nt->m_optional.m_magic            = image::pe_optional_magic32;
 		nt->m_optional.m_image_size       = static_cast< std::uint32_t >( image.size( ) );

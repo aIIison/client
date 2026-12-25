@@ -189,6 +189,7 @@ namespace p2sr::hud {
 		bind.value( "active_layout", m_active_layout );
 		bind.value( "selected_label", m_selected_label );
 		bind.value( "selected_detail", m_selected_detail );
+		bind.value( "asking", m_asking );
 
 		// the bar's switch and its Undo.
 		bind.value( "all_layouts", m_all_layouts );
@@ -254,10 +255,12 @@ namespace p2sr::hud {
 		bind.event< &HudEditor::reset_all >( "reset_all" );
 		bind.event< &HudEditor::on_pick_layout >( "pick_layout" );
 
-		// the bar itself.
+		// the bar itself, and the answers to Cancel's question beside Done.
 		bind.event< &HudEditor::toggle_bar >( "toggle_bar" );
 		bind.event< &HudEditor::done >( "done" );
-		bind.event< &HudEditor::cancel >( "cancel" );
+		bind.event< &HudEditor::request_cancel >( "cancel" );
+		bind.event< &HudEditor::cancel >( "discard" );
+		bind.event< &HudEditor::keep_editing >( "back" );
 	}
 
 	void HudEditor::toggle_all_layouts( ) {
@@ -285,8 +288,8 @@ namespace p2sr::hud {
 		m_model     = invalid_model;
 		m_installed = false;
 		m_sources   = { };
-		m_saved.clear( );
-		m_undo.clear( );
+		m_saved     = { };
+		m_now       = { };
 		m_slot_of.clear( );
 		m_picker.set_entries( { } );
 	}
@@ -300,14 +303,10 @@ namespace p2sr::hud {
 		if( m_open )
 			return true;
 
-		// what Cancel goes back to: every layout. nothing to undo yet.
+		// what Cancel goes back to: every layout.
 		HudRegistry& elements = registry( );
 		capture( m_saved );
-		m_undo.clear( );
-		m_can_undo = false;
-
-		for( std::size_t layout = 0; layout < layout_count; ++layout )
-			m_saved_names[ layout ] = elements.name( static_cast< layout_id_t >( layout ) );
+		m_now = m_saved;
 
 		// nothing selected or dragged, and only the bar shows.
 		m_closed         = closed;
@@ -320,6 +319,7 @@ namespace p2sr::hud {
 		m_bar_hidden     = false;
 		m_picker_open    = false;
 		m_searching      = false;
+		m_asking         = false;
 		m_all_layouts    = false;
 		m_slot_of.clear( );
 
@@ -357,6 +357,7 @@ namespace p2sr::hud {
 			return;
 
 		// an import not kept isn't saved.
+		let_go( );
 		m_share.close( );
 		registry( ).save_file( );
 		close( true );
@@ -366,17 +367,36 @@ namespace p2sr::hud {
 		if( !m_open )
 			return;
 
+		// every layout as it was.
+		let_go( );
+		m_share.close( );
+		restore( m_saved );
+		registry( ).save_file( );
+		close( false );
+	}
+
+	void HudEditor::request_cancel( ) {
+		if( !m_open || m_dragging )
+			return;
+
+		// an import that was only looked at is no change.
 		m_share.close( );
 
-		// the names and every layout as they were.
-		HudRegistry& elements = registry( );
+		if( same_layouts( m_now, m_saved ) ) {
+			cancel( );
+			return;
+		}
 
-		for( std::size_t layout = 0; layout < layout_count; ++layout )
-			elements.set_name( static_cast< layout_id_t >( layout ), m_saved_names[ layout ] );
+		// the question is on the bar, so one that is hidden comes back.
+		m_asking     = true;
+		m_bar_hidden = false;
+		describe( );
+		publish( );
+	}
 
-		restore( m_saved );
-		elements.save_file( );
-		close( false );
+	void HudEditor::keep_editing( ) {
+		m_asking = false;
+		publish( );
 	}
 
 	void HudEditor::close( bool saved ) {
@@ -388,10 +408,14 @@ namespace p2sr::hud {
 			m_sources.m_ui->close( screen_id );
 
 		m_open        = false;
-		m_dragging    = false;
-		m_resizing    = false;
 		m_picker_open = false;
 		m_searching   = false;
+		m_asking      = false;
+
+		// nothing to undo the next time.
+		m_undo.clear( );
+		m_can_undo = false;
+		seal( );
 
 		// back to the layout in use.
 		m_sources.m_hud->set_preview( false );
@@ -463,6 +487,10 @@ namespace p2sr::hud {
 			m_slot_of.assign( count, -1 );
 			m_item_count = 0;
 			changed      = true;
+
+			// Undo learns how a new element is, except from a preview, which isn't kept yet.
+			if( !m_previewing )
+				capture( m_now );
 		}
 
 		for( std::size_t index = 0; index < count; ++index ) {
@@ -597,12 +625,12 @@ namespace p2sr::hud {
 
 		// the frame around it, where the element sits.
 		const layout_t place = live ? m_live : registry( ).layout( index );
-		const box_t    box = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ), screen_width,
-		                                 screen_height );
-		item.m_left        = box.m_x;
-		item.m_top         = box.m_y;
-		item.m_width       = box.m_width;
-		item.m_height      = box.m_height;
+		const box_t    box   = layout_box( place, size.m_width.opacity( now ), size.m_height.opacity( now ), screen_width,
+		                                   screen_height );
+		item.m_left          = box.m_x;
+		item.m_top           = box.m_y;
+		item.m_width         = box.m_width;
+		item.m_height        = box.m_height;
 	}
 
 	// what the bar says and where it goes, and the panels beside it.
@@ -643,10 +671,11 @@ namespace p2sr::hud {
 		describe_options( );
 	}
 
-	// hiding the bar takes the picker with it.
+	// hiding the bar takes the picker and Cancel's question with it.
 	void HudEditor::toggle_bar( ) {
 		m_bar_hidden  = !m_bar_hidden;
 		m_picker_open = m_picker_open && !m_bar_hidden;
+		m_asking      = m_asking && !m_bar_hidden;
 		describe( );
 		publish( );
 	}
@@ -662,10 +691,11 @@ namespace p2sr::hud {
 			m_focused_option = -1;
 		}
 
-		// a drag ends with the selection it was about.
+		// a drag ends with the selection it was about, and so does a run of nudges.
 		m_selected = index;
 		m_dragging = false;
 		m_resizing = false;
+		seal( );
 
 		for( std::size_t item = 0; item < m_item_count; ++item )
 			m_items[ item ].m_selected = index >= 0 && m_items[ item ].m_index == index;

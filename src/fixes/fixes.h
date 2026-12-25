@@ -33,6 +33,7 @@
 #include "loading/load_screen_delays.h"
 #include "loading/load_trace.h"
 #include "loading/load_uncap.h"
+#include "loading/wake_workers.h"
 
 #include "stability/entity_serials.h"
 #include "stability/steam_logon.h"
@@ -210,6 +211,11 @@ namespace p2sr {
 			return m_raw_mouse;
 		}
 
+		// whether load_uncap holds fps_max at 0 for a load.
+		bool load_uncapped( ) const noexcept {
+			return m_load_uncap.lifted( );
+		}
+
 		const RawMouse& raw_mouse( ) const noexcept {
 			return m_raw_mouse;
 		}
@@ -322,9 +328,10 @@ namespace p2sr {
 		ShadowDepthReuse     m_shadow_depth_reuse;
 		PartnerView          m_partner_view;
 
-		// loads: the loading screen's own waits, and fps_max.
+		// loads: the loading screen's own waits, fps_max, and the pauses of the game's worker threads.
 		LoadScreenDelays m_load_screen_delays;
 		LoadUncap        m_load_uncap;
+		WakeWorkers      m_wake_workers;
 
 		// the game's cl_fov and cl_viewmodelfov resets on every load.
 		HoldFov m_hold_fov;

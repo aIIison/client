@@ -113,7 +113,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
-| `menus( )` | main menu, challenge mode browser, leaderboards; Fullgame and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
+| `menus( )` | main menu, challenge mode browser, leaderboards; Full game and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
 | `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
 | `imports( )` | SAR and LiveSplit imports | `import_part` |
@@ -147,15 +147,19 @@ What `p2sr_status` prints is in `client_status.cpp`.
 
 ### When the game ends
 
-Every way out (Quit in our menu, the game's own `quit`, the window's close button, a restart) ends with
-the game's main returning.
+Every way out (Quit in our menu, the game's own `quit`, the window's close button, a restart) shuts the
+game's client.dll down first and ends with the game's main returning.
 
-1. `boot( )` in `src/boot/main_windows.cpp` then calls `p2sr_core_stop`; on Linux `start_then_main( )` in
-   `src/core/library_entry_linux.cpp` does the same.
-2. `stop_core( )` in `src/core/core_start.cpp` runs `Client::shutdown( )` and waits until the settings are
+1. `EngineBridge::Shutdown( )` (`src/engine/bridge/engine_bridge.cpp`) dispatches `client_shutdown`. The UI lets go
+   of the graphics device here (`GamePart::leave_device`, `src/core/client/game_display.cpp`), not at the end:
+   [renderer.md](re/renderer.md#quitting-who-ends-the-device) says why.
+2. After the game's main, `boot( )` in `src/boot/main_windows.cpp` calls `p2sr_core_stop`; on Linux
+   `start_then_main( )` in `src/core/library_entry_linux.cpp` does the same.
+3. `stop_core( )` in `src/core/core_start.cpp` runs `Client::shutdown( )` and waits until the settings are
    on disk. This has to happen before the process ends: Windows ends all other threads first, the ones
-   that save included. DXVK's threads still run here as well. The log then says `client stopped: everything is saved`.
-3. After a restart, the new `p2sr.exe` waits for the old process to be gone, so whatever the client does
+   that save included. On Windows DXVK's threads still run here as well. The log then says
+   `client stopped: everything is saved`.
+4. After a restart, the new `p2sr.exe` waits for the old process to be gone, so whatever the client does
    here makes a restart longer. A worker that is joined here must stop soon when asked.
 
 ### One frame
@@ -234,7 +238,7 @@ about. How the code should look is in [style.md](style.md#readable-code).
 
 ### A setting
 
-Example: "How far behind", `auto_restart_margin`.
+Example: "Seconds behind your PB", `auto_restart_margin`.
 
 1. In the feature's `install( )`, fill a `setting_info_t` (name, section, label, description, type,
    default, limits) and pass it to `Config::add( )`: `Restart::install( )` in
@@ -336,9 +340,12 @@ the line that failed.
 | `p2sr.log` | the start: boot program, core, everything before the console exists |
 | `p2sr.previous.log` | the same from the run before, for a crash |
 | `ui.log` | whether the hook on the picture found the graphics device |
+| `portal2_d3d9.log`, on Linux `portal2_linux_d3d9.log` | DXVK's own log: its version, the GPU and what it refused |
 | `test.log` | the result of a scripted game test |
 
-Messages while playing go to the console. *Show client details* in Settings adds more of them.
+Messages while playing go to the console. *Client details* (Settings > General > Console > Advanced)
+adds more of them. The client writes no crash dumps: Steam keeps them in its `dumps` folder, and Windows
+in `%LOCALAPPDATA%\CrashDumps` if its local dumps are switched on (they are off by default).
 
 **Which test covers what:**
 

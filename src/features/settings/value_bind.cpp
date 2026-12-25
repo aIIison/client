@@ -115,8 +115,7 @@ namespace p2sr::settings {
 		if( !m_ui || m_model == invalid_model )
 			return;
 
-		constexpr const char* names[]{ "value_shown",  "value_label", "value_first",
-		                               "value_second", "value_note",  "value_kind" };
+		constexpr const char* names[]{ "value_shown", "value_label", "value_first", "value_second", "value_note", "value_kind" };
 		for( const char* name : names )
 			m_ui->dirty( m_model, name );
 	}

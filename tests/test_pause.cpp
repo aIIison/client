@@ -1,3 +1,4 @@
+#include "elements/page_turn.h"
 #include "events.h"
 #include "frontend_interface.h"
 #include "game_state.h"
@@ -11,15 +12,21 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "ui_backend.h"
+#include "ui_sounds.h"
+#include "ui_test_support.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
+#include <RmlUi/Core.h>
+
 namespace p2sr::tests {
 	namespace {
 		// the header names the map and the mode; Restart only acts where the
-		// restart key does: a challenge mode chamber, not as a coop guest.
+		// restart key does: a challenge mode chamber, not as a coop guest. where it can't, it says why.
 		bool test_view( ) {
 			// a challenge mode chamber: Restart acts, also for a coop host.
 			game_state_t state{ };
@@ -35,7 +42,7 @@ namespace p2sr::tests {
 			ok                = ok && view.m_can_restart;
 			state.m_coop_role = coop_role_t::guest;
 			pause::build_view( state, view );
-			ok = ok && !view.m_can_restart;
+			ok = ok && !view.m_can_restart && text_is( view.m_restart_note, "The host restarts the chamber" );
 
 			// outside challenge mode it doesn't.
 			state                  = { };
@@ -43,15 +50,16 @@ namespace p2sr::tests {
 			copy_text( state.m_map, "sp_a2_bts6" );
 			pause::build_view( state, view );
 			ok = ok && text_is( view.m_map, "Tube Ride" ) && text_is( view.m_detail, "Single player" ) &&
-			     !view.m_can_restart;
+			     !view.m_can_restart && text_is( view.m_restart_note, "Only in a challenge mode chamber" );
 
 			// a demo and a workshop map have their own lines.
 			state.m_demo_playback  = true;
 			state.m_challenge_mode = true;
 			pause::build_view( state, view );
-			ok = ok && text_is( view.m_detail, "Demo" ) && !view.m_can_restart;
+			ok = ok && text_is( view.m_detail, "Demo" ) && !view.m_can_restart &&
+			     text_is( view.m_restart_note, "Not while a demo plays" );
 
-			copy_text( state.m_map, "my_workshop_map" );
+			copy_text( state.m_map, "workshop/1234567890/my_workshop_map" );
 			state.m_demo_playback  = false;
 			state.m_coop_role      = coop_role_t::host;
 			state.m_challenge_mode = false;
@@ -134,6 +142,9 @@ namespace p2sr::tests {
 			// the session started from the Practice screen.
 			bool m_practice{ };
 
+			// what the restart key would do, set before start( ); null: Restart goes by the map alone.
+			const restart::reset_plan_t* m_plan{ };
+
 			// the Session settings panel beside the menu.
 			settings::SessionPanel* m_panel{ };
 		};
@@ -149,6 +160,10 @@ namespace p2sr::tests {
 
 		bool restart_action( void* context ) {
 			return log_action( context, "restart" );
+		}
+
+		restart::reset_plan_t restart_plan_answer( void* context ) {
+			return *static_cast< const log_t* >( context )->m_plan;
 		}
 
 		bool settings_action( void* context ) {
@@ -202,6 +217,11 @@ namespace p2sr::tests {
 		void clicked_action( void* context ) {
 			if( settings::SessionPanel* panel = static_cast< log_t* >( context )->m_panel )
 				panel->clicked_outside( );
+		}
+
+		bool panel_showing_answer( void* context ) {
+			const settings::SessionPanel* panel = static_cast< const log_t* >( context )->m_panel;
+			return panel && panel->showing( );
 		}
 
 		void board_panel_answer( void* context, const char* map, boards::board_panel_t& panel ) {
@@ -259,6 +279,8 @@ namespace p2sr::tests {
 				actions.m_practice_session = &practice_session_answer;
 				actions.m_back_to_practice = &back_to_practice_action;
 				actions.m_clicked          = &clicked_action;
+				actions.m_panel_showing    = &panel_showing_answer;
+				actions.m_restart_plan     = m_log.m_plan ? &restart_plan_answer : nullptr;
 
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
@@ -347,10 +369,14 @@ namespace p2sr::tests {
 				return false;
 
 			// the entry's click opens it; the body's hearing of that click doesn't close it.
+			const bool alone  = !rig.m_screen.beside_panel( );
 			const bool opened = panel.open( );
 			rig.m_screen.clicked( );
 			const bool stays = panel.showing( );
 			rig.frame( );
+
+			// while it is open, the menu makes room for it.
+			const bool room = alone && rig.m_screen.beside_panel( );
 
 			// one click on Resume: both, in the click's order.
 			rig.m_screen.activate( pause::entry_t::resume );
@@ -358,14 +384,17 @@ namespace p2sr::tests {
 			const bool closed  = !panel.showing( ) && !rig.m_ui.showing( settings::SessionPanel::screen_id );
 			const bool resumed = !rig.m_screen.showing( ) && rig.m_log.m_log == "resume;";
 
+			// the next time the menu has all of its room again.
+			const bool whole = rig.m_screen.open( ) && !rig.m_screen.beside_panel( );
+
 			panel.remove( );
 			rig.m_screen.remove( );
 
-			if( !( opened && stays && closed && resumed ) )
-				std::printf( "  opened=%d stays=%d closed=%d resumed=%d log=%s\n", opened, stays, closed, resumed,
-				             rig.m_log.m_log.c_str( ) );
+			if( !( opened && stays && room && closed && resumed && whole ) )
+				std::printf( "  opened=%d stays=%d room=%d closed=%d resumed=%d whole=%d log=%s\n", opened, stays, room,
+				             closed, resumed, whole, rig.m_log.m_log.c_str( ) );
 
-			return opened && stays && closed && resumed;
+			return opened && stays && room && closed && resumed && whole;
 		}
 
 		// the Session settings panel's side of a switch to Practice.
@@ -422,6 +451,7 @@ namespace p2sr::tests {
 			pause::PauseScreen&   screen  = rig.m_screen;
 			const setting_id_t    setting = config.find( pause::PauseScreen::confirm_setting );
 			const setting_info_t* info    = config.info( setting );
+
 			const bool on = info && config.toggle( setting ) && std::strcmp( info->m_section, "Interface" ) == 0 &&
 			                info->m_type == setting_type_t::toggle;
 
@@ -495,7 +525,7 @@ namespace p2sr::tests {
 			return hidden && loading && left && off && rig.m_log.m_log.empty( );
 		}
 
-		// Up and Down skip Restart where it can't act; Enter and the entries
+		// Up and Down stop on Restart also where it can't act, and it says why; Enter and the entries
 		// call the client: Restart and Exit close the menu first, Settings
 		// opens over it, Tab switches the mode and the switch follows it.
 		bool test_screen_entries( ) {
@@ -512,16 +542,17 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool restarted = !screen.showing( ) && rig.m_log.m_log == "restart;";
 
-			// a fullgame map: no Restart, so Down goes to Select chamber.
+			// a fullgame map: Restart is greyed, and pressing it restarts nothing.
 			copy_text( rig.m_state.m_map, "sp_a2_bts6" );
 			rig.m_state.m_challenge_mode = false;
 			screen.open( );
 			screen.key( ui_key::down );
-			const bool skipped = screen.focus( ) == pause::entry_t::select_chamber;
+			const bool greyed = screen.focus( ) == pause::entry_t::restart &&
+			                    text_is( screen.bottom_line( ), "Only in a challenge mode chamber" );
+			screen.key( ui_key::enter );
+			const bool refused = screen.showing( ) && rig.m_log.m_log == "restart;";
 			screen.key( ui_key::up );
 			const bool back = screen.focus( ) == pause::entry_t::resume;
-			screen.activate( pause::entry_t::restart );
-			const bool refused = screen.showing( ) && rig.m_log.m_log == "restart;";
 
 			// Settings opens over it; F1 too.
 			screen.key( ui_key::f1 );
@@ -546,8 +577,110 @@ namespace p2sr::tests {
 			                    rig.m_log.m_log == "restart;settings;practice;quit;exit;";
 
 			screen.remove( );
-			return restart_focus && restarted && skipped && back && refused && settings && asked && switched &&
+			return restart_focus && restarted && greyed && refused && back && settings && asked && switched &&
 			       bottom && quit && exited;
+		}
+
+		// what the restart key does in a full game run, in Practice and where it can't act.
+		constexpr restart::reset_plan_t run_plan{ restart::reset_kind_t::start_map, "sp_a1_intro1", nullptr };
+		constexpr restart::reset_plan_t level_plan{ restart::reset_kind_t::chamber, "restart_level", nullptr };
+		constexpr restart::reset_plan_t no_plan{ restart::reset_kind_t::unavailable, nullptr, "[p2sr] restart: not available" };
+
+		// the menu is open over a full game map, where Restart starts the run again.
+		bool open_over_run( rig_t& rig ) {
+			rig.m_log.m_plan = &run_plan;
+
+			if( !rig.start( ) )
+				return false;
+
+			copy_text( rig.m_state.m_map, "sp_a2_bts6" );
+			rig.m_state.m_challenge_mode = false;
+
+			return rig.m_screen.open( );
+		}
+
+		// the mode changes to this one, where the restart key has this plan.
+		void switch_to( rig_t& rig, run_mode_t mode, const restart::reset_plan_t& plan ) {
+			const run_mode_t before = mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run;
+			rig.m_log.m_plan        = &plan;
+			rig.m_events.dispatch( mode_changed_event_t{ mode, before } );
+		}
+
+		// a switch in the open menu: Restart takes the new mode's name and note at once. the entry with the focus keeps
+		// it, also a Restart that can't act any more.
+		bool test_switch_renames_restart( ) {
+			rig_t rig;
+
+			if( !open_over_run( rig ) )
+				return false;
+
+			pause::PauseScreen&        screen = rig.m_screen;
+			const pause::pause_view_t& view   = screen.view( );
+			screen.key( ui_key::down );
+			const bool run = screen.focus( ) == pause::entry_t::restart && view.m_restart_run &&
+			                 text_is( view.m_restart_note, "The whole run again from its start" );
+
+			switch_to( rig, run_mode_t::practice, level_plan );
+			const bool level = screen.focus( ) == pause::entry_t::restart && view.m_can_restart &&
+			                   !view.m_restart_run && text_is( view.m_restart_note, "The level again from its start" );
+
+			switch_to( rig, run_mode_t::run, run_plan );
+			const bool back = screen.focus( ) == pause::entry_t::restart && view.m_restart_run &&
+			                  text_is( view.m_restart_note, "The whole run again from its start" );
+
+			// it can't act any more.
+			switch_to( rig, run_mode_t::practice, no_plan );
+			const bool greyed = screen.focus( ) == pause::entry_t::restart && !view.m_can_restart &&
+			                    text_is( screen.bottom_line( ), "Not available" );
+
+			// Settings has the focus.
+			switch_to( rig, run_mode_t::run, run_plan );
+			screen.key( ui_key::f1 );
+			switch_to( rig, run_mode_t::practice, no_plan );
+			const bool stays = screen.focus( ) == pause::entry_t::settings && !view.m_can_restart;
+
+			screen.remove( );
+
+			if( !( run && level && back && greyed && stays ) )
+				std::printf( "  run=%d level=%d back=%d greyed=%d stays=%d\n", run, level, back, greyed, stays );
+
+			return run && level && back && greyed && stays;
+		}
+
+		// a switch drops the question Restart asked, and leaves a chamber list that is open as it is, even where Select
+		// chamber goes back to the Practice screen from now on.
+		bool test_switch_in_open_menu( ) {
+			rig_t rig;
+
+			if( !open_over_run( rig ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			rig.m_log.m_run            = true;
+			screen.activate( pause::entry_t::restart );
+			const bool asked = screen.confirming( ) == pause::entry_t::restart;
+			switch_to( rig, run_mode_t::practice, level_plan );
+			const bool dropped = screen.confirming( ) == pause::entry_t::count && rig.m_log.m_log.empty( );
+
+			// with the list open.
+			screen.activate( pause::entry_t::select_chamber );
+			const std::int32_t picked = screen.picked( );
+			rig.m_log.m_practice      = true;
+			switch_to( rig, run_mode_t::run, run_plan );
+			const bool listed = screen.picking( ) && screen.picked( ) == picked && !screen.to_practice( );
+
+			// opened again over the list, or closed and opened again, it reads the session anew.
+			const bool over_list = screen.open( ) && !screen.picking( ) && screen.to_practice( );
+			screen.key( ui_key::escape );
+			switch_to( rig, run_mode_t::practice, level_plan );
+			const bool anew = over_list && screen.open( ) && screen.to_practice( ) && !screen.view( ).m_restart_run;
+
+			screen.remove( );
+
+			if( !( asked && dropped && listed && anew ) )
+				std::printf( "  asked=%d dropped=%d listed=%d anew=%d\n", asked, dropped, listed, anew );
+
+			return asked && dropped && listed && anew;
 		}
 
 		// Select chamber per session: single player loads a single
@@ -589,13 +722,14 @@ namespace p2sr::tests {
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
 			ok = ok && view.m_select == pause::chamber_select_t::demo && !view.m_can_select &&
+			     text_is( view.m_select_note, "Not while a demo plays" ) &&
 			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" );
 
 			// at the menu there is no session to load into.
 			state = { };
 			pause::build_view( state, view );
 
-			return ok && !view.m_can_select;
+			return ok && !view.m_can_select && text_is( view.m_select_note, "Not available here" );
 		}
 
 		// single player: the list opens on the chamber the player is in,
@@ -615,7 +749,8 @@ namespace p2sr::tests {
 			const bool focused = screen.focus( ) == pause::entry_t::select_chamber;
 			screen.key( ui_key::enter );
 			const bool listed = screen.picking( ) && screen.chapter_tab_count( ) == 9 && screen.chapter( ) == 0 &&
-			                    screen.picked( ) == cm::map_index( "sp_a1_intro2" ) && screen.chamber_count( ) > 2;
+			                    screen.picked( ) == cm::map_index( "sp_a1_intro2" ) && screen.chamber_count( ) > 2 &&
+			                    text_is( screen.bottom_line( ), "The game is paused" );
 
 			screen.key( ui_key::down );
 			const bool stepped = screen.picked( ) == cm::map_index( "sp_a1_intro3" );
@@ -627,7 +762,8 @@ namespace p2sr::tests {
 
 			screen.key( ui_key::escape );
 			const bool back = screen.showing( ) && !screen.picking( ) &&
-			                  screen.focus( ) == pause::entry_t::select_chamber && rig.m_log.m_log.empty( );
+			                  screen.focus( ) == pause::entry_t::select_chamber && rig.m_log.m_log.empty( ) &&
+			                  text_is( screen.bottom_line( ), "Another chamber, still in challenge mode" );
 
 			// the next chapter, and load from it.
 			screen.activate( pause::entry_t::select_chamber );
@@ -696,11 +832,9 @@ namespace p2sr::tests {
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
-
-			// Down skips Restart and Select chamber, which can't act.
-			screen.key( ui_key::down );
 			const bool guest = screen.showing( ) && !screen.picking( ) && !screen.view( ).m_can_select &&
-			                   screen.focus( ) == pause::entry_t::settings;
+			                   screen.focus( ) == pause::entry_t::select_chamber &&
+			                   text_is( screen.bottom_line( ), "The host picks the chamber" );
 			screen.load_chamber( );
 			const bool nothing = rig.m_log.m_log.empty( );
 
@@ -794,7 +928,7 @@ namespace p2sr::tests {
 			return board && runs && focused && held && toggled && out && kept && back;
 		}
 
-		// the host swap's entry is hidden and skipped while no swap is offered; then it shows after Select chamber,
+		// the host swap's entry is hidden and passed over while no swap is offered; then it shows after Select chamber,
 		// one entry both players press (no Decline), and follows the swap at each frame.
 		bool test_screen_swap( ) {
 			// a coop guest with no swap offered.
@@ -807,10 +941,12 @@ namespace p2sr::tests {
 			copy_text( rig.m_state.m_map, "mp_coop_doors" );
 			rig.m_state.m_coop_role = coop_role_t::guest;
 			screen.open( );
-			screen.key( ui_key::down );
+			for( int step = 0; step < 3; ++step )
+				screen.key( ui_key::down );
+
 			const bool hidden = screen.focus( ) == pause::entry_t::settings;
 			screen.activate( pause::entry_t::swap_host );
-			const bool nothing = rig.m_log.m_log.empty( );
+			const bool nothing = rig.m_log.m_log.empty( ) && screen.focus( ) == pause::entry_t::settings;
 
 			// the partner pressed it: the same entry, pressed here too, and
 			// Settings right below it.
@@ -825,15 +961,392 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool acted = screen.showing( ) && rig.m_log.m_log == "swap;";
 
-			// the swap moved on: the entry can't act and gives the focus back.
+			// the swap moved on: the entry can't act, and says why.
 			rig.m_log.m_swap = { true, false, "Swapping hosts", "Both of you go to a new session", true };
 			rig.frame( );
-			const bool running = screen.focus( ) == pause::entry_t::resume;
-			screen.activate( pause::entry_t::swap_host );
+			const bool running = screen.focus( ) == pause::entry_t::swap_host &&
+			                     text_is( screen.bottom_line( ), "Both of you go to a new session" );
+			screen.key( ui_key::enter );
 			const bool refused = rig.m_log.m_log == "swap;";
 
+			// the partner left: the entry goes, gives the focus back to Resume and can't be pressed any more.
+			rig.m_log.m_swap = { };
+			rig.frame( );
+			const bool gone = screen.focus( ) == pause::entry_t::resume &&
+			                  text_is( screen.bottom_line( ), "The game is paused" );
+			screen.activate( pause::entry_t::swap_host );
+			const bool dead = rig.m_log.m_log == "swap;" && screen.focus( ) == pause::entry_t::resume;
+
 			screen.remove( );
-			return hidden && nothing && focus_swap && next && acted && running && refused;
+			return hidden && nothing && focus_swap && next && acted && running && refused && gone && dead;
+		}
+
+		// a greyed entry takes the focus from the keys and says why it can't act. pressing it, even twice in a going run,
+		// does nothing else, and the menu still opens on Resume.
+		bool test_screen_greyed( ) {
+			// a coop guest whose partner's client isn't known yet.
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			rig.m_log.m_run            = true;
+			rig.m_state.m_coop_role    = coop_role_t::guest;
+			rig.m_log.m_swap           = { true, false, "Swap host", "Checking whether your partner runs the client", false };
+			screen.open( );
+
+			const struct {
+				pause::entry_t m_entry;
+				const char*    m_reason;
+			} greyed[]{
+			    { pause::entry_t::restart, "The host restarts the chamber" },
+			    { pause::entry_t::select_chamber, "The host picks the chamber" },
+			    { pause::entry_t::swap_host, "Checking whether your partner runs the client" },
+			};
+
+			// Down goes to each in turn, and Enter presses it twice.
+			checks_t all;
+
+			for( const auto& [ entry, reason ] : greyed ) {
+				screen.key( ui_key::down );
+				all( screen.focus( ) == entry && text_is( screen.bottom_line( ), reason ) );
+
+				screen.key( ui_key::enter );
+				screen.key( ui_key::enter );
+				all( screen.focus( ) == entry && text_is( screen.bottom_line( ), reason ) );
+				all( screen.showing( ) && !screen.picking( ) && screen.confirming( ) == pause::entry_t::count );
+			}
+
+			all( rig.m_log.m_log.empty( ) );
+
+			// opened again, it starts on Resume.
+			screen.key( ui_key::escape );
+			screen.open( );
+			all( screen.focus( ) == pause::entry_t::resume && text_is( screen.bottom_line( ), "The game is paused" ) );
+
+			screen.remove( );
+			return all.m_passed;
+		}
+
+		// a greyed entry says that it isn't available where nobody says why.
+		bool test_screen_no_reason( ) {
+			// neither the restart key's plan nor the swap has a reason.
+			constexpr restart::reset_plan_t silent_plan{ restart::reset_kind_t::unavailable, nullptr, nullptr };
+			rig_t                           rig;
+			rig.m_log.m_plan = &silent_plan;
+			rig.m_log.m_swap = { true, false, "Swap host", "", false };
+
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			screen.key( ui_key::down );
+			const bool restart = screen.focus( ) == pause::entry_t::restart &&
+			                     text_is( screen.bottom_line( ), "Not available here" );
+			screen.key( ui_key::down );
+			screen.key( ui_key::down );
+			const bool swap = screen.focus( ) == pause::entry_t::swap_host &&
+			                  text_is( screen.bottom_line( ), "Not available here" );
+
+			screen.remove( );
+			return restart && swap;
+		}
+
+		// a clock the test moves, so that a fade is over when its colours are read.
+		struct page_clock_t final : Rml::SystemInterface {
+			double m_time{ };
+
+			double GetElapsedTime( ) override {
+				return m_time;
+			}
+
+			// the page reads more values than the test gives it.
+			bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
+				return true;
+			}
+		};
+
+		// pause.rml in RmlUi itself, over the values the tests below need of its model.
+		class PausePage {
+		public:
+			~PausePage( ) {
+				Rml::Shutdown( );
+			}
+
+			PausePage( ) {
+				Rml::SetSystemInterface( &m_clock );
+				Rml::SetRenderInterface( &m_render );
+				Rml::Initialise( );
+				register_page_turn_element( );
+				m_context = Rml::CreateContext( "pause_page", { 1280, 720 } );
+			}
+
+			PausePage( const PausePage& )            = delete;
+			PausePage& operator=( const PausePage& ) = delete;
+
+			bool open( ) {
+				// what the page reads, and what it sends.
+				Rml::DataModelConstructor model = m_context->CreateDataModel( "pause" );
+				model.Bind( "focus", &m_focus );
+				model.Bind( "picking", &m_picking );
+				model.Bind( "beside_panel", &m_beside_panel );
+				model.Bind( "confirm", &m_confirm );
+				model.Bind( "can_restart", &m_can_restart );
+				model.Bind( "bottom_line", &m_bottom_line );
+				model.BindEventCallback( "focus", &PausePage::focus_sent, this );
+				model.BindEventCallback( "select", &PausePage::press_sent, this );
+				m_model = model.GetModelHandle( );
+
+				// the page, inside the template that brings the theme.
+				m_document = m_context->LoadDocument( fixture_path( "../src/ui/screens/pause/pause.rml" ) );
+				if( !m_document || !m_document->GetElementById( "screen-content" ) ) {
+					std::printf( "  pause.rml or its theme wasn't found\n" );
+					return false;
+				}
+
+				m_document->Show( );
+				settle( );
+
+				return true;
+			}
+
+			// frames until every fade has ended.
+			void settle( ) {
+				m_model.DirtyAllVariables( );
+
+				for( int frame = 0; frame < 3; ++frame ) {
+					m_clock.m_time += 1.0;
+					m_context->Update( );
+				}
+			}
+
+			Rml::Element* entry( pause::entry_t which ) {
+				const std::string number = std::to_string( static_cast< std::int32_t >( which ) );
+				return m_document->QuerySelector( "[data-event-click=\"select(" + number + ")\"]" );
+			}
+
+			// the pointer goes to the middle of an entry.
+			void point_at( pause::entry_t which ) {
+				Rml::Element*       target = entry( which );
+				const Rml::Vector2f corner = target->GetAbsoluteOffset( Rml::BoxArea::Border );
+				const Rml::Vector2f middle = corner + target->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
+				m_context->ProcessMouseMove( static_cast< int >( middle.x ), static_cast< int >( middle.y ), 0 );
+				settle( );
+			}
+
+			void click( ) {
+				m_context->ProcessMouseButtonDown( 0, 0 );
+				m_context->ProcessMouseButtonUp( 0, 0 );
+				settle( );
+			}
+
+			Rml::ElementDocument* document( ) const noexcept {
+				return m_document;
+			}
+
+			Rml::Context* context( ) const noexcept {
+				return m_context;
+			}
+
+			// the bound values, and how often an entry was pressed.
+			int         m_focus{ };
+			bool        m_picking{ };
+			bool        m_beside_panel{ };
+			int         m_confirm{ -1 };
+			bool        m_can_restart{ };
+			Rml::String m_bottom_line{ "The game is paused" };
+			int         m_presses{ };
+
+		private:
+			void focus_sent( Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& arguments ) {
+				m_focus = arguments[ 0 ].Get< int >( );
+			}
+
+			void press_sent( Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& ) {
+				++m_presses;
+			}
+
+			page_clock_t          m_clock;
+			list_render_t         m_render;
+			Rml::Context*         m_context{ };
+			Rml::DataModelHandle  m_model;
+			Rml::ElementDocument* m_document{ };
+		};
+
+		// on the page a greyed entry takes the pointer like the others: it gets the focus, and a click presses it. it has
+		// their focus bar, but its name is dim.
+		bool test_page_greyed( ) {
+			PausePage page;
+
+			if( !page.open( ) )
+				return false;
+
+			// the pointer goes to Restart, which can't act, and presses it.
+			page.point_at( pause::entry_t::restart );
+			page.click( );
+			const bool sent = page.m_focus == static_cast< int >( pause::entry_t::restart ) && page.m_presses == 1;
+
+			const Rml::ComputedValues& look       = page.entry( pause::entry_t::restart )->GetComputedValues( );
+			const Rml::Colourb         greyed     = look.color( );
+			const Rml::Colourb         background = look.background_color( );
+			const Rml::Colourb         bar        = look.border_left_color( );
+			const bool                 whole      = look.opacity( ) == 1.0f;
+
+			// the same entry when it can act.
+			page.m_can_restart = true;
+			page.settle( );
+			const bool same_bar = whole && bar == look.border_left_color( ) && background == look.background_color( );
+			const bool dim      = greyed.alpha < look.color( ).alpha;
+
+			if( !( sent && same_bar && dim ) )
+				std::printf( "  focus=%d presses=%d same_bar=%d dim=%d\n", page.m_focus, page.m_presses, same_bar, dim );
+
+			return sent && same_bar && dim;
+		}
+
+		// the last sound the page asked for.
+		void keep_sound( void* context, ui_sound_t sound, const char*, float ) {
+			*static_cast< ui_sound_t* >( context ) = sound;
+		}
+
+		// a click on a greyed entry sounds as something that can't be done, one on an entry that acts as a click.
+		bool test_page_greyed_sound( ) {
+			// the listener goes after the page, which lets go of it.
+			UiSounds   sounds;
+			ui_sound_t played{ };
+			sounds.set_player( &keep_sound, &played );
+
+			PausePage page;
+			if( !page.open( ) )
+				return false;
+
+			sounds.listen( page.context( ) );
+
+			page.point_at( pause::entry_t::restart );
+			page.click( );
+			sounds.play_pending( );
+			const bool refused = played == ui_sound_t::error;
+
+			page.m_can_restart = true;
+			page.settle( );
+			page.click( );
+			sounds.play_pending( );
+			const bool acts = played == ui_sound_t::click;
+
+			if( !( refused && acts ) )
+				std::printf( "  refused=%d acts=%d played=%s\n", refused, acts, ui_sound_name( played ) );
+
+			return refused && acts;
+		}
+
+		// beside the Session settings panel the header's badge and switch and the footer's keys fade out, and nothing
+		// else moves.
+		bool test_page_beside_panel( ) {
+			PausePage page;
+
+			if( !page.open( ) )
+				return false;
+
+			Rml::Element* const actions = page.document( )->QuerySelector( ".screen-actions" );
+			Rml::Element* const keys    = page.document( )->QuerySelector( ".screen-footer .hints" );
+			Rml::Element* const status  = page.document( )->QuerySelector( ".screen-footer .status" );
+			const Rml::Vector2f place   = status->GetAbsoluteOffset( );
+			const bool          shown   = actions->IsVisible( true ) && keys->IsVisible( true );
+
+			page.m_beside_panel = true;
+			page.settle( );
+			const bool gone  = !actions->IsVisible( true ) && !keys->IsVisible( true );
+			const bool still = status->IsVisible( true ) && status->GetAbsoluteOffset( ) == place;
+
+			page.m_beside_panel = false;
+			page.settle( );
+			const bool back = actions->IsVisible( true ) && keys->IsVisible( true );
+
+			if( !( shown && gone && still && back ) )
+				std::printf( "  shown=%d gone=%d still=%d back=%d\n", shown, gone, still, back );
+
+			return shown && gone && still && back;
+		}
+
+		// an entry's tag takes the chevron's place, not the name's: the name has the same room with and without it.
+		bool test_page_tags( ) {
+			PausePage page;
+			page.m_can_restart = true;
+
+			if( !page.open( ) )
+				return false;
+
+			page.point_at( pause::entry_t::restart );
+			Rml::Element* const entry   = page.entry( pause::entry_t::restart );
+			Rml::Element* const name    = entry->QuerySelector( ".menu-title" );
+			Rml::Element* const chevron = entry->QuerySelector( ".menu-chevron" );
+			const float         room    = name->GetBox( ).GetSize( ).x;
+			const bool          acts    = chevron->GetComputedValues( ).opacity( ) == 1.0f;
+
+			// asking for a second press.
+			page.m_confirm = static_cast< int >( pause::entry_t::restart );
+			page.settle( );
+			const bool asks = name->GetBox( ).GetSize( ).x == room && chevron->GetComputedValues( ).opacity( ) == 0.0f;
+
+			// greyed.
+			page.m_confirm     = -1;
+			page.m_can_restart = false;
+			page.settle( );
+			const bool greyed = name->GetBox( ).GetSize( ).x == room && chevron->GetComputedValues( ).opacity( ) == 0.0f;
+
+			if( !( acts && asks && greyed ) )
+				std::printf( "  acts=%d asks=%d greyed=%d room=%g\n", acts, asks, greyed, room );
+
+			return acts && asks && greyed;
+		}
+
+		// the bottom line shows what the screen says, and fades in again with other words.
+		bool test_page_bottom_line( ) {
+			PausePage page;
+
+			if( !page.open( ) )
+				return false;
+
+			Rml::Element* line = page.document( )->QuerySelector( ".screen-footer page-turn" );
+			if( !line )
+				return false;
+
+			const bool paused = text_is( line->GetInnerRML( ).c_str( ), "The game is paused" );
+			const bool turned = line->IsClassSet( "turned" );
+
+			page.m_bottom_line = "The host picks the chamber";
+			page.settle( );
+
+			return paused && text_is( line->GetInnerRML( ).c_str( ), "The host picks the chamber" ) &&
+			       line->IsClassSet( "turned" ) != turned;
+		}
+
+		// a held Tab switches between Run and Practice once. in the chamber browser it goes on moving the place.
+		bool test_page_held_tab( ) {
+			PausePage page;
+
+			if( !page.open( ) )
+				return false;
+
+			queued_input_t held{ };
+			held.m_event.m_kind = os::input_kind_t::key_down;
+			held.m_event.m_key  = os::key_t::tab;
+			held.m_repeat       = true;
+			const bool menu     = reaches_screens( held, page.context( )->GetFocusElement( ) );
+
+			page.m_picking = true;
+			page.settle( );
+			const bool browser = reaches_screens( held, page.context( )->GetFocusElement( ) );
+
+			page.m_picking = false;
+			page.settle( );
+			const bool back = reaches_screens( held, page.context( )->GetFocusElement( ) );
+
+			if( menu || !browser || back )
+				std::printf( "  menu=%d browser=%d back=%d\n", menu, browser, back );
+
+			return !menu && browser && !back;
 		}
 
 		// the takeover waits for the client module (never loaded in a test)
@@ -889,10 +1402,12 @@ namespace p2sr::tests {
 			screen.key( ui_key::down );
 			screen.key( ui_key::enter );
 			const bool asked = screen.showing( ) && screen.confirming( ) == pause::entry_t::restart &&
-			                   rig.m_log.m_log.empty( );
+			                   rig.m_log.m_log.empty( ) &&
+			                   text_is( screen.bottom_line( ), "Leave the run? Press it again to confirm" );
 			screen.key( ui_key::escape );
 			const bool dropped = screen.showing( ) && screen.confirming( ) == pause::entry_t::count &&
-			                     rig.m_log.m_log.empty( );
+			                     rig.m_log.m_log.empty( ) &&
+			                     text_is( screen.bottom_line( ), "A new attempt, like the restart key" );
 			screen.key( ui_key::enter );
 			screen.key( ui_key::enter );
 			const bool restarted = !screen.showing( ) && rig.m_log.m_log == "restart;";
@@ -930,6 +1445,8 @@ namespace p2sr::tests {
 		    { "pause confirm mode switches setting", &test_confirm_setting },
 		    { "pause screen closes with the game", &test_screen_closes },
 		    { "pause screen entries", &test_screen_entries },
+		    { "pause mode switch renames Restart", &test_switch_renames_restart },
+		    { "pause mode switch in the open menu", &test_switch_in_open_menu },
 		    { "pause select chamber per session", &test_chamber_select },
 		    { "pause select chamber in single player", &test_screen_select_single_player },
 		    { "pause select chamber in a practice session", &test_screen_select_practice },
@@ -937,6 +1454,14 @@ namespace p2sr::tests {
 		    { "pause select chamber panel", &test_screen_select_panel },
 		    { "pause select chamber panel keys", &test_screen_select_panel_keys },
 		    { "pause host swap entries", &test_screen_swap },
+		    { "pause greyed entries say why", &test_screen_greyed },
+		    { "pause greyed entries without a reason", &test_screen_no_reason },
+		    { "pause page greyed entry under the pointer", &test_page_greyed },
+		    { "pause page greyed entry sound", &test_page_greyed_sound },
+		    { "pause page beside the session panel", &test_page_beside_panel },
+		    { "pause page tags leave the names their room", &test_page_tags },
+		    { "pause page bottom line", &test_page_bottom_line },
+		    { "pause page held Tab", &test_page_held_tab },
 		    { "pause asks before leaving a run", &test_screen_confirm },
 		    { "pause takeover waits for the client", &test_takeover },
 		};

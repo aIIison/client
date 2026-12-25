@@ -680,7 +680,7 @@ namespace p2sr::tests {
 			const axis_dividers_t yaw = dividers_of( 0.0f, 0.0f, 0.0f, 90.0f, axis_lock_t::yaw_only, 2.0f, 0.022f );
 
 			// Crazy Box: 58.448 up (1328.36 counts), 90 right; m_yaw doubled halves x.
-			const axis_dividers_t box = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f );
+			const axis_dividers_t box  = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f, 0.022f );
 			const axis_dividers_t fast = dividers_of( 0.0f, -90.0f, -58.448f, -180.0f, axis_lock_t::both, 2.0f,
 			                                          0.044f );
 
@@ -701,11 +701,11 @@ namespace p2sr::tests {
 			// Crazy Box in challenge mode: Easy is first.
 			const std::vector< snap_route_t > routes = srconfigs_routes( );
 			const settings::here_t            box{ single_player | challenge_mode, "sp_a3_crazy_box" };
-			const snap_route_t*               easy = route_for( routes, box, "sp_cm" );
+			const snap_route_t*               easy = route_for( routes, box, "sp_cm", "" );
 
 			// no route elsewhere, and the category each way of playing is in.
 			return easy && easy->m_variant == "easy" && easy->m_steps.size( ) == 1 &&
-			       !route_for( routes, { single_player | challenge_mode, "sp_a1_intro1" }, "sp_cm" ) &&
+			       !route_for( routes, { single_player | challenge_mode, "sp_a1_intro1" }, "sp_cm", "" ) &&
 			       std::string{ srconfigs_category( true, false, false ) } == "sp_cm" &&
 			       std::string{ srconfigs_category( true, true, false ) } == "coop_cm" &&
 			       std::string{ srconfigs_category( false, true, true ) } == "solocoop" &&

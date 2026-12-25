@@ -1,8 +1,8 @@
 #include "shell.h"
 
 #include "desktop_linux.h"
+#include "library_functions_linux.h"
 
-#include <dlfcn.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -62,10 +62,13 @@ namespace p2sr::os {
 			return true;
 		}
 
-		// a function of the game's own SDL2, found already loaded; null when it isn't.
-		void* sdl_function( const char* name ) {
-			void* library = dlopen( "libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD );
-			return library ? dlsym( library, name ) : nullptr;
+		// a function of the game's own SDL2, or null.
+		template < typename function_t >
+		function_t sdl_function( const char* name ) noexcept {
+			function_t function;
+			find_function( loaded_library( sdl_library ), name, function );
+
+			return function;
 		}
 	}
 
@@ -85,23 +88,20 @@ namespace p2sr::os {
 		return xdg_open( path );
 	}
 
-	// the game's own SDL2 holds the clipboard; found already loaded, like
-	// window_linux.cpp's, and never released.
+	// the game's own SDL2 holds the clipboard.
 	bool copy_text( const char* text ) {
-		using set_clipboard_fn_t = int ( * )( const char* text );
-		static const set_clipboard_fn_t set_clipboard =
-		    reinterpret_cast< set_clipboard_fn_t >( sdl_function( "SDL_SetClipboardText" ) );
+		using set_clipboard_fn_t        = int ( * )( const char* text );
+		static const auto set_clipboard = sdl_function< set_clipboard_fn_t >( "SDL_SetClipboardText" );
 
 		return text && set_clipboard && set_clipboard( text ) == 0;
 	}
 
 	// SDL hands out a copy of the text that it allocated; SDL_free gives it back.
 	bool paste_text( std::string& out ) {
-		using get_clipboard_fn_t = char* (*)( );
-		using free_fn_t          = void ( * )( void* memory );
-		static const get_clipboard_fn_t get_clipboard =
-		    reinterpret_cast< get_clipboard_fn_t >( sdl_function( "SDL_GetClipboardText" ) );
-		static const free_fn_t sdl_free = reinterpret_cast< free_fn_t >( sdl_function( "SDL_free" ) );
+		using get_clipboard_fn_t        = char* (*)( );
+		using free_fn_t                 = void ( * )( void* memory );
+		static const auto get_clipboard = sdl_function< get_clipboard_fn_t >( "SDL_GetClipboardText" );
+		static const auto sdl_free      = sdl_function< free_fn_t >( "SDL_free" );
 
 		out.clear( );
 

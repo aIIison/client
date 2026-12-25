@@ -76,9 +76,9 @@ namespace p2sr::livesplit_import {
 			return read_recent( m_folder );
 
 		const pick_fn_t pick = m_sources.m_pick ? m_sources.m_pick : &os::pick_file;
-		m_pick      = pick( "Find LiveSplit's files: choose settings.cfg in LiveSplit's folder", "LiveSplit settings",
-		                    "cfg" );
-		m_pick_kind = pick_kind_t::settings;
+		m_pick               = pick( "Find LiveSplit's files: choose settings.cfg in LiveSplit's folder", "LiveSplit settings",
+		                             "cfg" );
+		m_pick_kind          = pick_kind_t::settings;
 
 		if( !m_pick )
 			return false;

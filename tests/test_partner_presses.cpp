@@ -87,7 +87,7 @@ namespace p2sr::tests {
 			// the server's packets around off.
 			const std::int32_t off = one.m_off;
 			demo.m_packets         = { { 0, off - 3, one.m_from }, { 0, off + 2, one.m_to } };
-			demo.m_runner_states = { { off - 3, -1.0f, false, true }, { off + 2, -1.0f, false, false, one.m_jumped } };
+			demo.m_runner_states   = { { off - 3, -1.0f, false, true }, { off + 2, -1.0f, false, false, one.m_jumped } };
 			demos::robot_track_t track{ };
 			track.m_grounds = { { off - 20, -1 }, { off - 4, 0 }, { off, -1 } };
 
@@ -118,9 +118,14 @@ namespace p2sr::tests {
 		// from 635 and 586.
 		bool test_jump_ticks( ) {
 			// pressed at 632 while its path still lands: on 634, where it took off.
-			const std::initializer_list< path_place_t > landing{ { -186.4f, -91.0f }, { -188.9f, -32.0f },
-			                                                     { -191.5f, 27.0f },  { -192.0f, 86.0f },
-			                                                     { -188.5f, 131.0f }, { -182.8f, 175.0f } };
+			const std::initializer_list< path_place_t > landing{
+			    { -186.4f, -91.0f },
+			    { -188.9f, -32.0f },
+			    { -191.5f, 27.0f },
+			    { -192.0f, 86.0f },
+			    { -188.5f, 131.0f },
+			    { -182.8f, 175.0f },
+			};
 			const ticks_t late = jump_ticks_of( { 635, landing, { 632, 633, 635 }, true, 631, 635 } );
 			const ticks_t fell = jump_ticks_of( { 635, landing, { 632, 633, 635 }, false, 631, 635 } );
 
@@ -263,6 +268,7 @@ namespace p2sr::tests {
 			replay_demo_t viewed = early;
 			time_presses( viewed, { } );
 			good = good && demos::usercmd_at( viewed.m_commands, 647 )->m_command.m_angles.m_y == 50.0f;
+
 			replay_demo_t skipped = early;
 			skipped.m_commands.erase( skipped.m_commands.begin( ) + 46, skipped.m_commands.begin( ) + 50 );
 			check_ticks( good, "skipped", timed_ticks( skipped ), { 647 } );
@@ -386,6 +392,7 @@ namespace p2sr::tests {
 
 			// pressed again right after what the first press uses came.
 			replay_demo_t again = press_run( { { 650, 652 }, { 654, 655 } }, steady, { }, sdk::IN_USE );
+
 			again.m_commands[ 52 ].m_command.m_used = 20;
 			take_presses( again, { button } );
 			again.m_host_presses[ 0 ].m_tick = pressed.m_tick = 655;
@@ -394,6 +401,7 @@ namespace p2sr::tests {
 
 			// a button that no command names, in the packets of one that is named.
 			replay_demo_t other = press_run( { { 649, 649 }, { 652, 652 } }, steady, { }, sdk::IN_USE );
+
 			other.m_commands[ 49 ].m_command.m_used = 20;
 			demos::press_change_t unnamed           = button;
 			unnamed.m_tick                          = 655;
@@ -440,8 +448,8 @@ namespace p2sr::tests {
 			check_use( good, "drop", drop, { 657 }, 657 );
 
 			// a guest's use on a tick of its own after the packet that already had it.
-			replay_demo_t ahead = press_run( { { 650, 650 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { }, sdk::IN_USE );
-			ahead.m_presses     = { used_button( ) };
+			replay_demo_t ahead             = press_run( { { 650, 650 } }, { { 0, 645, 640 }, { 0, 649, 655 } }, { }, sdk::IN_USE );
+			ahead.m_presses                 = { used_button( ) };
 			ahead.m_presses[ 0 ].m_tick     = 648;
 			ahead.m_presses[ 0 ].m_position = { 50.0f, 0.0f, eye_height };
 			ahead.m_run_start               = 600;

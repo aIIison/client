@@ -1,6 +1,6 @@
 """The game's modules as files: a 32-bit PE or ELF laid out as the loader maps it, and searches in it.
 
-scripts/check_signatures.py uses it. Only reads the files.
+scripts/check_signatures.py and scripts/shorten_signatures.py use it. Only reads the files.
 """
 import bisect
 import hashlib
@@ -13,8 +13,15 @@ PE_EXPORTS = 0x60  # DataDirectory[ IMAGE_DIRECTORY_ENTRY_EXPORT ] in the option
 PE_RELOCATIONS = 0x88  # and [ IMAGE_DIRECTORY_ENTRY_BASERELOC ]
 PE_HIGHLOW = 3
 ELF_LOAD, ELF_DYNAMIC, ELF_EXECUTE = 1, 2, 1
-ELF_RELATIVE = 8  # R_386_RELATIVE
+ELF_DISTANCE, ELF_RELATIVE = 2, 8  # R_386_PC32, R_386_RELATIVE
 DT_STRTAB, DT_SYMTAB, DT_REL, DT_RELSZ = 5, 6, 17, 18
+
+# the loader puts a module at a multiple of this, so the low bits of an address in it never change.
+PE_ALIGNMENT, ELF_ALIGNMENT = 0x10000, 0x1000
+
+# characters for the bytes that the loader writes: any byte, one of an import's address, and from LOW_BITS on one whose
+# low four bits are known.
+ANY, IMPORT, LOW_BITS = chr(0x100), chr(0x101), 0x110
 
 BRANCHES = (0xe8, 0xe9)
 BRANCH_SIZE = 5
@@ -52,7 +59,9 @@ class Image:
         self.code = []        # the parts that can run
         self.relocated = {}   # where the loader writes an address, and the import's name when it is one
         self.symbols = {}     # an ELF's places that a symbol fills in, and where that symbol is
+        self.calls = set()    # those that get how far away it is, as in a call
         self.exports = set()  # the names it exports
+        self._loaded = None
         self._functions = None
 
         if raw[:2] == b'MZ':
@@ -68,6 +77,7 @@ class Image:
         optional_size, = struct.unpack_from('<H', raw, header + 20)
         optional = header + 24
         self.base, = struct.unpack_from('<I', raw, optional + 28)
+        self.alignment = PE_ALIGNMENT
         size, headers_size = struct.unpack_from('<II', raw, optional + 56)
 
         # the headers and each section to its place.
@@ -111,6 +121,7 @@ class Image:
 
         # each loaded segment to its place.
         self.base = 0
+        self.alignment = ELF_ALIGNMENT
         loaded = [segment for segment in segments if segment[0] == ELF_LOAD]
         mapped = bytearray(max(start + memory_size for _, _, start, _, _, memory_size, _ in loaded))
         for _, offset, start, _, file_size, memory_size, flags in loaded:
@@ -144,6 +155,8 @@ class Image:
             name, address = struct.unpack_from('<II', self.data, symbols + 16 * (info >> 8))
             self.symbols[place] = address
             self.relocated[place] = None if address else self.text(names + name)
+            if info & 0xff == ELF_DISTANCE:
+                self.calls.add(place)
 
     def text(self, start):
         return self.data[start:self.data.index(0, start)].decode('ascii', 'replace')
@@ -176,6 +189,63 @@ class Image:
                 at = self.data.find(pattern.run, at + 1, end)
 
         return found
+
+    def _loaded_address(self, place):
+        """The characters for the four bytes that the loader writes at a place."""
+        symbol = self.symbols.get(place)
+        if symbol == 0:
+            return IMPORT * 4
+
+        # how far a symbol of this module is from here is the same at each start.
+        value = self.u32(place) + (symbol or 0)
+        if place in self.calls:
+            return struct.pack('<I', (value - place) % 2 ** 32).decode('latin-1')
+
+        first, second = value % 0x100, value // 0x100 % 0x100
+        known = chr(second) if self.alignment == PE_ALIGNMENT else chr(LOW_BITS + second % 16)
+        return chr(first) + known + ANY * 2
+
+    def _as_loaded(self):
+        """The module as a text with a character for each byte. The addresses in it aren't the same at each start, so
+        their bytes have characters of their own."""
+        pieces, end = [], 0
+        for place in sorted(self.relocated):
+            pieces += [self.data[end:place].decode('latin-1'), self._loaded_address(place)]
+            end = place + 4
+
+        return ''.join(pieces) + self.data[end:].decode('latin-1')
+
+    def fits_once(self, pattern):
+        """Whether a pattern fits in one place, and only there, whatever address the module is loaded at."""
+        # quick, and most patterns fail here already.
+        places = self.find(pattern)
+        if len(places) != 1:
+            return False
+
+        if self._loaded is None:
+            self._loaded = self._as_loaded()
+
+        # a byte that the loader changes must not be written out.
+        here = self._loaded[places[0]:places[0] + len(pattern.values)]
+        if any(value is not None and character >= ANY for value, character in zip(pattern.values, here)):
+            return False
+
+        # the pattern's byte, or one that the loader can make the same.
+        def fitting(value):
+            return '.' if value is None else f'[\\x{value:02x}{chr(LOW_BITS + value % 16)}{ANY}{IMPORT}]'
+
+        search = re.compile(''.join(map(fitting, pattern.values)), re.S).search
+        count, match = 0, search(self._loaded)
+        while match and count < 2:
+            imported = [value is not None and character == IMPORT for value, character in zip(pattern.values, match[0])]
+
+            # an import can be anywhere, but three bytes of its address are never the pattern's by chance.
+            if sum(imported) < 3:
+                count += 1
+
+            match = search(self._loaded, match.start() + 1)
+
+        return count == 1
 
     def branch_target(self, place):
         """Where the call or jump at a place goes, or None when it is neither."""

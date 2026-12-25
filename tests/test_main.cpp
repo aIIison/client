@@ -1,4 +1,5 @@
 #include "tests.h"
+#include "ui_backend.h"
 
 #include <cstdio>
 #include <cstring>
@@ -8,6 +9,7 @@ namespace p2sr::tests {
 		// every area is registered here once; areas add tests in their own file.
 		constexpr test_table_t ( *areas[] )( ) noexcept {
 		    os_tests,
+		    restart_cover_tests,
 		    memory_tests,
 		    typed_hooks_tests,
 		    engine_tests,
@@ -63,6 +65,7 @@ namespace p2sr::tests {
 		    ui_tests,
 		    ui_images_tests,
 		    ui_input_tests,
+		    ui_focus_tests,
 		    hud_fit_tests,
 		    fold_motion_tests,
 		    hud_updates_tests,
@@ -74,6 +77,7 @@ namespace p2sr::tests {
 		    player_card_tests,
 		    display_tests,
 		    mods_tests,
+		    mod_ids_tests,
 		    mods_screen_tests,
 		    fixes_tests,
 		    frame_limiter_tests,
@@ -84,6 +88,7 @@ namespace p2sr::tests {
 		    server_fixes_tests,
 		    coop_fixes_tests,
 		    leaderboard_tests,
+		    leaderboard_request_tests,
 		    attempts_tests,
 		    run_mode_tests,
 		    run_rules_tests,
@@ -113,6 +118,8 @@ namespace p2sr::tests {
 		    cvar_rows_tests,
 		    boards_tests,
 		    board_compare_tests,
+		    board_request_tests,
+		    board_picked_run_tests,
 		    playback_tests,
 		    cm_board_tests,
 		    board_import_tests,
@@ -127,6 +134,8 @@ namespace p2sr::tests {
 		    console_tests,
 		    chat_tests,
 		    modpacks_tests,
+		    modpacks_unread_tests,
+		    folders_tests,
 		    modpacks_run_tests,
 		    update_check_tests,
 		    update_staging_tests,
@@ -138,6 +147,7 @@ namespace p2sr::tests {
 		    livesplit_import_tests,
 		    viewsnaps_tests,
 		    viewsnaps_routes_tests,
+		    viewsnaps_files_tests,
 		    viewsnaps_base_tests,
 		    viewsnaps_arm_tests,
 		    map_presses_tests,
@@ -167,6 +177,9 @@ namespace p2sr::tests {
 					const bool ok = test.m_run( );
 					std::printf( "%s=%s ", test.m_name, ok ? "ok" : "FAIL" );
 					passed = passed && ok;
+
+					// all tests share the UI's queue of commands: what this one left would fill it up for the others.
+					UiBackend::instance( ).drop_commands( );
 				}
 			}
 

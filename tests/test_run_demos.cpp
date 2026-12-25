@@ -326,7 +326,7 @@ namespace p2sr::tests {
 		// are the six demos in the game's order, each with its map and robot from the demo?
 		bool in_game_order( const result_t& result ) {
 			const char* maps[]{ "mp_coop_start", "mp_coop_lobby_3", "mp_coop_lobby_3",
-			                    "mp_coop_doors", "mp_coop_doors",   "mp_coop_fling_3" };
+			                    "mp_coop_doors", "mp_coop_doors", "mp_coop_fling_3" };
 
 			for( std::size_t index = 0; index < 6; ++index ) {
 				if( result.m_demos[ index ].m_map != maps[ index ] || result.m_demos[ index ].m_robot == robot_t::none )
@@ -675,9 +675,12 @@ namespace p2sr::tests {
 		}
 
 		const test_t tests[]{
-		    { "run demos links", test_links },         { "run demos fetch", test_fetch_run },
-		    { "run demos limits", test_fetch_limits }, { "run demos folder", test_fetch_folder },
-		    { "run demos pool", test_pool },           { "run demos sort", test_sort },
+		    { "run demos links", test_links },
+		    { "run demos fetch", test_fetch_run },
+		    { "run demos limits", test_fetch_limits },
+		    { "run demos folder", test_fetch_folder },
+		    { "run demos pool", test_pool },
+		    { "run demos sort", test_sort },
 		};
 	}
 

@@ -93,10 +93,10 @@ driver, as in [menu_sounds.md](menu_sounds.md).
 cdecl: the channel list (an int count, then int16 channel indices at +4), the end time as two
 32-bit halves, the list's kind (0 to 2), the sample rate and its divisor.
 
-- Windows `0x100313c0`: `55 8B EC 83 EC 10 B8 44` (the prologue, `0xAC44 / divisor` and the 64-bit time
-  difference). Detour prologue 6: `push ebp; mov ebp, esp; sub esp, 10h`.
-- Linux `0x2fd100`: `55 89 E5 57 56 53 83 EC 2C A1 ? ? ? ? F3 0F 7E 45 0C 89 45 CC 85 C0 0F 85 ? ? ?
-  ? F3 0F 7E 0D ? ? ? ? B8 44 AC 00 00 99 F7 7D 1C` (prologue, the VProf check, the same division).
+- Windows `0x100313c0`: `55 8B EC 83 EC 10 B8 44` (the prologue and the start of the load of
+  `0xAC44`). Detour prologue 6: `push ebp; mov ebp, esp; sub esp, 10h`.
+- Linux `0x2fd100`: `55 89 E5 57 56 53 83 EC 2C A1 ? ? ? ? F3` (the prologue and the load of the
+  VProf check).
   Detour prologue 9: `push ebp; mov ebp, esp; push edi; push esi; push ebx; sub esp, 2Ch`.
 - Found from the string `MIX_PaintChannels` (its ETW and VProf scopes): its callee (Windows
   0x10031810, Linux 0x2fd860) calls this function for each rate (0x2B11, 0x5622, 0xAC44). Its loop
@@ -110,7 +110,7 @@ cdecl, no arguments.
 
 - Windows `0x100333c0`: `55 8B EC A1 ? ? ? ? 81 EC 98`; the moved bytes are
   `push ebp; mov ebp, esp; mov eax, [snd_disable_mixer_duck's parent]` (8; absolute address).
-- Linux `0x300a20`: `A1 ? ? ? ? 8B 40 30 85 C0 0F 85 ? ? ? ? 55 57 56 53 81 EC B8 01 00 00`; prologue
+- Linux `0x300a20`: `A1 ? ? ? ? 8B 40 30 85 C0 0F 85 ? ? ? ? 55`; prologue
   8: `mov eax, [parent]; mov eax, [eax+30h]`.
 - Found as a reader of the ConVar `snd_disable_mixer_duck` (Windows 0x104cd830, registered at
   0x1032ca70; Linux 0xa384a0): of its three readers it is the one that loops the active channel list
@@ -120,9 +120,10 @@ cdecl, no arguments.
 
 ### The mix group lookup
 
-- Windows `0x10033be0` (S_GetMixGroupIndex): `08 56 E8 ? ? ? ? 83 C4 04 83`, the call at `+0x02` to 0x10032a00.
-- Linux `0x301ba0`: `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 83 F8 7F 77 ? 83 C4 08 5B C3`, the
-  call at `+0x09` to 0x301b30.
+- Windows `0x10033be0` (S_GetMixGroupIndex): `75 08 56 E8 ? ? ? ? 83 C4 04 83` at `0x10033be5`, the
+  call at `+0x03` to 0x10032a00.
+- Linux `0x301ba0`: `1C 53 E8 ? ? ? ? 83 C4 10 83 F8 7F` at `0x301ba7`, the call at `+0x02` to
+  0x301b30.
 - Found from its only string, "Error: MixGroup %s cannot be resolved!". The callee (cdecl, the name)
   walks the group rules (0x78 bytes each, the name at +0, the group id at +0x20) and returns the id,
   or -1; S_GetMixGroupIndex adds the DevWarning for ids above 127.

@@ -133,9 +133,16 @@ namespace p2sr {
 			}
 
 			static void key( Rml::Element& field, Rml::Event& event ) {
-				const field_action_t action = field_key( event.GetParameter< int >( "key_identifier", 0 ),
-				                                         field.HasAttribute( "data-event-step" ) );
-				const bool           edited = field.HasAttribute( edited_attribute );
+				const int            pressed = event.GetParameter< int >( "key_identifier", 0 );
+				const field_action_t action  = field_key( pressed, field.HasAttribute( "data-event-step" ) );
+				const bool           edited  = field.HasAttribute( edited_attribute );
+
+				// RmlUi's field would keep it, so the screen gets it in the field's place.
+				if( screen_undo( pressed, event.GetParameter< bool >( "ctrl_key", false ), edited ) ) {
+					event.StopPropagation( );
+					field.GetOwnerDocument( )->DispatchEvent( Rml::EventId::Keydown, event.GetParameters( ) );
+					return;
+				}
 
 				// only leaving the field and stepping are handled here.
 				if( action.m_key != field_key_t::cancel && action.m_key != field_key_t::stepped )
@@ -191,11 +198,107 @@ namespace p2sr {
 		case ui_key::down:
 		case ui_key::page_down:
 			return { steps ? field_key_t::stepped : field_key_t::typing, -1, key == ui_key::page_down };
-		case ui_key::tab:
-			return { field_key_t::passed, 0, false };
 		default:
 			return { key >= ui_key::f1 ? field_key_t::passed : field_key_t::typing, 0, false };
 		}
+	}
+
+	bool screen_undo( std::int32_t key, bool control, bool edited ) noexcept {
+		return key == ui_key::z && control && !edited;
+	}
+
+	// -- Tab, and Enter where it ends the typing --
+
+	bool text_field( const Rml::Element* element ) {
+		return element && element->GetTagName( ) == "input";
+	}
+
+	namespace {
+		// where RmlUi's Tab goes from an element: a text field, or what a mod's page gives the focus to (tab-index:
+		// auto). null for none.
+		Rml::Element* next_stop( Rml::Element* from, bool back ) {
+			return from->GetOwnerDocument( )->FindNextTabElement( from, !back );
+		}
+
+		// on to the next one, or out of the only one. an open popover keeps the keys to its own fields.
+		void leave_field( Rml::Element* field, bool back ) {
+			const Rml::String   popover = Rml::String{ "#" } + ui_capture::element_id;
+			Rml::Element* const inside  = field->Closest( popover );
+			Rml::Element* const first   = next_stop( field, back );
+			Rml::Element*       next    = first;
+
+			// once round the page at most.
+			while( next && next->Closest( popover ) != inside ) {
+				next = next_stop( next, back );
+
+				if( next == first )
+					next = nullptr;
+			}
+
+			if( !next || next == field ) {
+				field->Blur( );
+				return;
+			}
+
+			if( text_field( next ) )
+				focus_text( next );
+			else
+				next->Focus( true );
+
+			next->ScrollIntoView( { Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest,
+			                        Rml::ScrollBehavior::Smooth, Rml::ScrollParentage::Closest } );
+		}
+
+		// one listener for every document. a field's Tab is taken before anyone else sees it (capture phase). anywhere
+		// else the screen has had it (bubble phase), and only what RmlUi does is still to come.
+		class FieldKeyRules final : public Rml::EventListener {
+		public:
+			void ProcessEvent( Rml::Event& event ) override {
+				Rml::Element* const target = event.GetTargetElement( );
+
+				if( event.GetId( ) == Rml::EventId::Change )
+					changed( target, event );
+				else if( event.GetParameter< int >( "key_identifier", 0 ) == ui_key::tab )
+					tab( target, event );
+			}
+
+		private:
+			// RmlUi's field keeps Enter to itself: only its change event tells of it.
+			static void changed( Rml::Element* target, const Rml::Event& event ) {
+				if( event.GetParameter< bool >( "linebreak", false ) && target->HasAttribute( "leave-on-enter" ) )
+					target->Blur( );
+			}
+
+			static void tab( Rml::Element* target, Rml::Event& event ) {
+				const bool seen = event.GetPhase( ) != Rml::EventPhase::Capture;
+				const bool back = event.GetParameter< bool >( "shift_key", false );
+
+				if( text_field( target ) ) {
+					event.StopPropagation( );
+					leave_field( target, back );
+				}
+				else if( seen && starts_typing( target, back ) ) {
+					event.StopPropagation( );
+				}
+			}
+
+			// would RmlUi's Tab start typing in a field, from something that isn't a stop itself?
+			static bool starts_typing( Rml::Element* from, bool back ) {
+				return from->GetComputedValues( ).tab_index( ) != Rml::Style::TabIndex::Auto &&
+				       text_field( next_stop( from, back ) );
+			}
+		};
+	}
+
+	void watch_field_keys( Rml::ElementDocument* document ) {
+		static FieldKeyRules listener;
+
+		if( !document )
+			return;
+
+		document->AddEventListener( Rml::EventId::Keydown, &listener, true );
+		document->AddEventListener( Rml::EventId::Keydown, &listener );
+		document->AddEventListener( Rml::EventId::Change, &listener );
 	}
 
 	// -- the UI probe --

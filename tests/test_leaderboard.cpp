@@ -1,20 +1,20 @@
 #include "../mods/livesplit/src/livesplit_os.h"
 #include "board.h"
 #include "clock.h"
-#include "config.h"
+#include "files.h"
 #include "http.h"
 #include "json.h"
 #include "leaderboard.h"
-#include "store.h"
+#include "leaderboard_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
+#include "update_test_support.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -24,11 +24,6 @@
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
-
-		// the recorded answers live next to this file.
-		std::string fixture( const char* name ) {
-			return read_text( fixture_path( ( std::string{ "fixtures/leaderboard/" } + name ).c_str( ) ) );
-		}
 
 		bool parses( const char* text, json::value_t& value ) {
 			return json::parse( text, std::strlen( text ), value );
@@ -255,6 +250,7 @@ namespace p2sr::tests {
 			// the coop answer.
 			const std::string                    coop_body = fixture( "changelog_coop_52740.json" );
 			std::vector< leaderboard::change_t > coop;
+
 			const bool coop_read = leaderboard::parse_changelog( coop_body.data( ), coop_body.size( ), coop ) &&
 			                       coop.size( ) == 3 && coop[ 0 ].m_score == 3753 && coop[ 0 ].m_id == 131881;
 
@@ -263,6 +259,7 @@ namespace p2sr::tests {
 			    R"([{"id":1,"map_id":"47756","score":900,"timestamp":"2026-01-01T00:00:00","banned":false,"verified":false},)"
 			    R"({"id":2,"map_id":"47756","score":950,"timestamp":"2026-01-01T00:00:00","banned":false,"verified":null}])" };
 			std::vector< leaderboard::change_t > pending;
+
 			const bool skipped = leaderboard::parse_changelog( unverified, sizeof( unverified ) - 1, pending ) &&
 			                     pending.size( ) == 1 && pending[ 0 ].m_id == 2;
 
@@ -297,12 +294,14 @@ namespace p2sr::tests {
 			const char grouped[]{
 			    R"([{"name":"A - One","ticks":30,"splits":[{"name":"A - One","ticks":10},{"name":"A - Two","ticks":20}]},{"name":"A - Flags","ticks":5,"splits":[]}])" };
 			std::vector< leaderboard::segment_t > split_up;
+
 			const bool inner = leaderboard::parse_segments( grouped, sizeof( grouped ) - 1, split_up ) &&
 			                   split_up.size( ) == 3 && std::strcmp( split_up[ 1 ].m_name, "A - Two" ) == 0 &&
 			                   split_up[ 1 ].m_ticks == 20 && split_up[ 2 ].m_ticks == 5;
 
 			// no segments, and answers that are none.
 			std::vector< leaderboard::segment_t > none{ { "x", 1 } };
+
 			const bool empty = leaderboard::parse_segments( "null", 4, none ) && none.empty( );
 			const char broken[]{ R"([{"name":"A - One","ticks":30},{"name":"A - Two"}])" };
 			const bool refused = !leaderboard::parse_segments( broken, sizeof( broken ) - 1, none ) && none.empty( ) &&
@@ -433,291 +432,7 @@ namespace p2sr::tests {
 			       leaderboard::files_to_evict( files, 1000, "new" ).empty( );
 		}
 
-		// --- the worker, with a fake network ---
-
-		// answers requests from fixtures by URL and counts them.
-		struct fake_network_t {
-			bool        m_online{ true };
-			bool        m_bad_demo{ };
-			int         m_requests{ };
-			std::string m_last_agent;
-			std::string m_last_etag;
-		};
-
-		os::http_response_t fake_transport( void* context, const os::http_request_t& request ) {
-			auto* network = static_cast< fake_network_t* >( context );
-			++network->m_requests;
-
-			// keep what was asked.
-			network->m_last_agent = request.m_user_agent ? request.m_user_agent : "";
-			network->m_last_etag  = request.m_if_none_match ? request.m_if_none_match : "";
-
-			os::http_response_t response{ };
-
-			if( !network->m_online ) {
-				response.m_status = os::http_status_t::network_error;
-				return response;
-			}
-
-			// answer by address.
-			const std::string url{ request.m_url };
-			std::string       body;
-
-			if( url.find( "board.portal2.sr/chamber/" ) != std::string::npos )
-				body = fixture( "old_chamber_47458.json" );
-			else if( url.find( "/map/sp/" ) != std::string::npos )
-				body = fixture( "map_sp_47458.json" );
-			else if( url.find( "/map/coop/" ) != std::string::npos )
-				body = fixture( "map_coop_47825.json" );
-			else if( url.find( "/demos/" ) != std::string::npos || url.find( "getDemo" ) != std::string::npos )
-				body = network->m_bad_demo ? std::string{ "<html>not a demo</html>" }
-				                           : std::string( "HL2DEMO\0demo body", 17 );
-
-			if( body.empty( ) ) {
-				response.m_status = os::http_status_t::http_error;
-				response.m_code   = 404;
-
-				return response;
-			}
-
-			// deliver in two chunks, as a real transfer would.
-			const std::size_t half = body.size( ) / 2;
-			if( !request.m_sink( request.m_sink_context, body.data( ), half ) ||
-			    !request.m_sink( request.m_sink_context, body.data( ) + half, body.size( ) - half ) ) {
-				response.m_status = os::http_status_t::cancelled;
-				return response;
-			}
-
-			response.m_status   = os::http_status_t::ok;
-			response.m_code     = 200;
-			response.m_received = body.size( );
-			response.m_etag     = "\"v1\"";
-
-			return response;
-		}
-
-		std::int64_t g_now{ };
-
-		std::int64_t fake_clock( void* ) {
-			return g_now;
-		}
-
-		// the game thread's view: poll without blocking until the answer is in.
-		bool wait_result( Leaderboard& board, board_result_t& result ) {
-			for( int attempt = 0; attempt < 500; ++attempt ) {
-				if( board.take_result( result ) )
-					return true;
-
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-
-			return false;
-		}
-
-		bool test_board_cache_and_ttl( ) {
-			// a board over the fake network and clock.
-			TempFolder     folder{ "leaderboard" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-
-			if( !store.open( folder.path( ) ) )
-				return false;
-
-			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
-			Leaderboard board;
-			board.set_transport( fake_transport, &network );
-			board.set_clock( fake_clock, nullptr );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// the first ask goes to the network.
-			board_result_t result;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::ok || result.m_entries.size( ) != 8 ||
-			    result.m_source != leaderboard::source_t::new_boards || network.m_requests != 1 )
-				return false;
-
-			if( network.m_last_agent.rfind( "P2SR-Client/", 0 ) != 0 )
-				return false;
-
-			// asked again within the TTL: served from the store, no request.
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) ||
-			    result.m_status != board_status_t::ok || network.m_requests != 1 )
-				return false;
-
-			// past the TTL the board is asked again, with the ETag it sent.
-			g_now += Leaderboard::board_ttl + 1;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) ||
-			    result.m_status != board_status_t::ok || network.m_requests != 2 )
-				return false;
-
-			if( network.m_last_etag != "\"v1\"" )
-				return false;
-
-			// offline past the TTL: the last answer, marked stale. the old
-			// boards are offline too, so they can't replace it.
-			g_now += Leaderboard::board_ttl + 1;
-			network.m_online = false;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::stale || result.m_entries.size( ) != 8 || board.online( ) )
-				return false;
-
-			// offline with nothing cached: a quiet offline status, no entries.
-			if( board.request_coop_board( "47825" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			return result.m_status == board_status_t::offline && result.m_entries.empty( ) &&
-			       board.request_sp_board( "x" ) == invalid_board_request;
-		}
-
-		// the new boards fail; the old boards answer single player boards.
-		os::http_response_t new_boards_down( void* context, const os::http_request_t& request ) {
-			if( std::strstr( request.m_url, "preview.portal2.sr" ) ) {
-				os::http_response_t response{ };
-				response.m_status = os::http_status_t::http_error;
-				response.m_code   = 502;
-
-				return response;
-			}
-
-			return fake_transport( context, request );
-		}
-
-		bool test_board_old_fallback( ) {
-			// a board whose new server is down.
-			TempFolder     folder{ "leaderboard_old" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-			store.open( folder.path( ) );
-			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
-
-			Leaderboard board;
-			board.set_transport( new_boards_down, &network );
-			board.set_clock( fake_clock, nullptr );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// the old boards answer.
-			board_result_t result;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::ok || result.m_source != leaderboard::source_t::old_boards ||
-			    result.m_entries.size( ) != 8 )
-				return false;
-
-			// with the fallback switched off, a broken answer stays broken.
-			const setting_id_t fallback = config.find( "leaderboard_old_fallback" );
-			if( fallback == invalid_setting || !config.set_toggle( fallback, false ) )
-				return false;
-
-			if( board.request_sp_board( "47736" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			return result.m_status == board_status_t::bad_response && result.m_entries.empty( );
-		}
-
-		bool test_board_demo_download( ) {
-			// a board over the fake network.
-			TempFolder     folder{ "leaderboard_demo" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
-
-			Leaderboard board;
-			board.set_transport( fake_transport, &network );
-			board.set_clock( fake_clock, nullptr );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// a demo is saved under its id.
-			board_result_t result;
-
-			if( board.request_demo( 166711, leaderboard::source_t::new_boards ) == invalid_board_request ||
-			    !wait_result( board, result ) || result.m_status != board_status_t::ok )
-				return false;
-
-			std::error_code error;
-			const fs::path  path = fs::u8path( result.m_demo_path );
-			if( !fs::exists( path, error ) || fs::file_size( path, error ) != 17 ||
-			    path.filename( ) != "board_166711.dem" )
-				return false;
-
-			// cached: no second download.
-			if( board.request_demo( 166711, leaderboard::source_t::new_boards ) == invalid_board_request ||
-			    !wait_result( board, result ) || result.m_status != board_status_t::ok || network.m_requests != 1 )
-				return false;
-
-			// an HTML page instead of a demo is refused and leaves nothing behind.
-			network.m_bad_demo = true;
-
-			if( board.request_demo( 348449, leaderboard::source_t::old_boards ) == invalid_board_request ||
-			    !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::bad_response || !result.m_demo_path.empty( ) )
-				return false;
-
-			// only the good demo is in the folder.
-			int files{ };
-
-			for( const auto& entry : fs::directory_iterator{ fs::u8path( board.demo_folder( ) ), error } ) {
-				static_cast< void >( entry );
-				++files;
-			}
-
-			return files == 1;
-		}
-
-		bool test_board_cancel( ) {
-			// a board over the fake network.
-			TempFolder     folder{ "leaderboard_cancel" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-			Leaderboard    board;
-			board.set_transport( fake_transport, &network );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// queue several; cancel the last before the worker reaches it.
-			board.request_sp_board( "47458" );
-			board.request_sp_board( "47458" );
-			const board_request_id_t last = board.request_coop_board( "47825" );
-			board.cancel( last );
-
-			// all three answer; the last may already have finished.
-			bool           cancelled{ };
-			int            seen{ };
-			board_result_t result;
-			while( seen < 3 && wait_result( board, result ) ) {
-				++seen;
-
-				if( result.m_id == last )
-					cancelled = result.m_status == board_status_t::cancelled || result.m_status == board_status_t::ok;
-			}
-
-			// removed, it takes no requests.
-			board.remove( );
-
-			return seen == 3 && cancelled && !board.installed( ) &&
-			       board.request_sp_board( "47458" ) == invalid_board_request;
-		}
+		// --- real requests ---
 
 		// a request's sink: keeps the reply.
 		bool append_reply( void* context, const void* data, std::size_t size ) {
@@ -758,6 +473,7 @@ namespace p2sr::tests {
 
 			const os::http_response_t                 response = os::http_get( request );
 			std::vector< leaderboard::board_entry_t > entries;
+
 			const bool parsed = leaderboard::parse_sp_board( body.data( ), body.size( ), entries );
 			std::printf( "live: board %s %d, %zu bytes, %zu entries\n", os::http_status_name( response.m_status ),
 			             response.m_code, body.size( ), entries.size( ) );
@@ -785,9 +501,10 @@ namespace p2sr::tests {
 			*cancel = true;
 		}
 
-		// a server on this machine for one request: once it has the request it sends reply, and the connection stays
-		// open. an empty reply never answers.
-		void answer_once( livesplit_socket_t listener, const std::string* reply, livesplit_socket_t* connection ) {
+		// a server on this machine for one request: once it has the request it sends reply, and closes the connection if
+		// asked to. an empty reply never answers.
+		void answer_once( livesplit_socket_t listener, const std::string* reply, bool closes,
+		                  livesplit_socket_t* connection ) {
 			for( int step = 0; step < 500 && *connection == LIVESPLIT_NO_SOCKET; ++step ) {
 				*connection = livesplit_os_accept( listener );
 				livesplit_os_sleep( 10 );
@@ -806,6 +523,11 @@ namespace p2sr::tests {
 			}
 
 			livesplit_os_send( *connection, reply->data( ), reply->size( ), 5000 );
+
+			if( closes ) {
+				livesplit_os_close( *connection );
+				*connection = LIVESPLIT_NO_SOCKET;
+			}
 		}
 
 		struct local_answer_t {
@@ -814,12 +536,13 @@ namespace p2sr::tests {
 			std::chrono::milliseconds m_waited{ };
 		};
 
-		// one real request to such a server, cancelled shortly after its start if asked.
+		// one real request to such a server. a request that is to be cancelled is, shortly after its start; for any other
+		// the server closes the connection after its reply.
 		local_answer_t ask_local_server( const std::string& reply, bool cancelled ) {
 			local_answer_t           out;
 			const livesplit_socket_t listener   = livesplit_os_listen( "127.0.0.1", 0 );
 			livesplit_socket_t       connection = LIVESPLIT_NO_SOCKET;
-			const std::string url = "http://127.0.0.1:" + std::to_string( livesplit_os_bound_port( listener ) ) + "/";
+			const std::string        url        = "http://127.0.0.1:" + std::to_string( livesplit_os_bound_port( listener ) ) + "/";
 
 			std::atomic_bool   cancel{ };
 			os::http_request_t request{ };
@@ -832,7 +555,7 @@ namespace p2sr::tests {
 
 			// ask, with the server and the cancel on threads of their own.
 			const auto  start = std::chrono::steady_clock::now( );
-			std::thread server{ &answer_once, listener, &reply, &connection };
+			std::thread server{ &answer_once, listener, &reply, !cancelled, &connection };
 			std::thread quit{ &cancel_soon, &cancel };
 
 			out.m_response = os::http_get( request );
@@ -862,6 +585,76 @@ namespace p2sr::tests {
 			       answer.m_body == body;
 		}
 
+		// a body as Content-Encoding: gzip has it, here without making it smaller.
+		std::string packed_body( const std::string& body ) {
+			std::string packed( "\x1f\x8b\x08\0\0\0\0\0\0\xff", 10 );
+			packed += deflate_stored( body );
+			put32( packed, crc32( body.data( ), body.size( ) ) );
+			put32( packed, static_cast< std::uint32_t >( body.size( ) ) );
+
+			return packed;
+		}
+
+		// what a server sends before it closes the connection, and how that ends.
+		struct ending_t {
+			const char*       m_name;
+			std::string       m_headers;
+			std::string       m_sent;
+			os::http_status_t m_status;
+		};
+
+		// whether the request ends like that, with body when it is an answer.
+		bool ends_so( const ending_t& ending, const std::string& body ) {
+			const std::string    reply  = "HTTP/1.1 200 OK\r\n" + ending.m_headers + "\r\n" + ending.m_sent;
+			const local_answer_t answer = ask_local_server( reply, false );
+			const bool           whole  = ending.m_status != os::http_status_t::ok || answer.m_body == body;
+
+			const bool right = answer.m_response.m_status == ending.m_status && whole;
+			if( !right )
+				std::printf( "  %s: %s (%s), %zu bytes\n", ending.m_name,
+				             os::http_status_name( answer.m_response.m_status ), answer.m_response.m_error.c_str( ),
+				             answer.m_body.size( ) );
+
+			return right;
+		}
+
+		// an answer that ends before its announced size is none. without a size, or packed, which has the size of the packed
+		// bytes, it arrives whole.
+		bool test_http_ending( ) {
+			if( !os::http_available( ) || !livesplit_os_startup( ) )
+				return true;
+
+			// 1000 bytes, the same packed, and the same packed as small as they get.
+			const std::string body( 1000, 'x' );
+			const std::string packed = packed_body( body );
+			const std::string small( "\x1f\x8b\x08\0\0\0\0\0\x02\xff\xab\xa8\x18\x05\xa3\x60\x14\x0c\x77\0\0\xe6\xc9\x41\x3b\xe8\x03\0\0",
+			                         29 );
+
+			const std::string size        = "Content-Length: ";
+			const std::string packed_size = "Content-Encoding: gzip\r\n" + size;
+			const std::string chunked     = "Transfer-Encoding: chunked\r\n";
+			const auto        whole       = os::http_status_t::ok;
+			const auto        cut         = os::http_status_t::network_error;
+
+			const ending_t endings[]{
+			    { "cut short", size + "1000\r\n", body.substr( 0, 600 ), cut },
+			    { "without a size", "", body, whole },
+			    { "packed", packed_size + std::to_string( packed.size( ) ) + "\r\n", packed, whole },
+			    { "packed small", packed_size + std::to_string( small.size( ) ) + "\r\n", small, whole },
+			    { "packed, cut short", packed_size + std::to_string( packed.size( ) ) + "\r\n", packed.substr( 0, 600 ), cut },
+			    { "in pieces", chunked, "3e8\r\n" + body + "\r\n0\r\n\r\n", whole },
+			    { "in pieces, cut short", chunked, "3e8\r\n" + body + "\r\n", cut },
+			};
+
+			bool passed{ true };
+			for( const ending_t& ending : endings )
+				passed = ends_so( ending, body ) && passed;
+
+			livesplit_os_cleanup( );
+
+			return passed;
+		}
+
 		// a request ends when it is cancelled, not after its timeout, whether the server never answers or stops in the
 		// middle of the body: a game that quits waits for it.
 		bool test_http_cancel_while_waiting( ) {
@@ -882,6 +675,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "http answer", test_http_answer },
+		    { "http ending", test_http_ending },
 		    { "http cancel while waiting", test_http_cancel_while_waiting },
 		    { "json values", test_json_values },
 		    { "json strings", test_json_strings },
@@ -900,15 +694,10 @@ namespace p2sr::tests {
 		    { "board urls", test_urls },
 		    { "board demo header", test_demo_header },
 		    { "board cache rules", test_cache_rules },
-		    { "board cache and ttl", test_board_cache_and_ttl },
-		    { "board old fallback", test_board_old_fallback },
-		    { "board demo download", test_board_demo_download },
-		    { "board cancel", test_board_cancel },
 		    { "board live smoke (opt-in)", test_live_smoke },
 		};
 	}
 
-	// leaderboard tests go here, in this file only.
 	test_table_t leaderboard_tests( ) noexcept {
 		return make_table( tests );
 	}

@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <iterator>
 #include <fstream>
+#include <memory>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -49,7 +50,7 @@ namespace p2sr::sandbox {
 		// board: guests with made-up names, every third run with demos on Drive.
 		std::string long_board_answer( std::int32_t top ) {
 			static const char* const names[]{ "moonlit", "tachyon", "brightlane", "kestrel", "quietfox",
-			                                  "ember",   "lumen",   "orbit",      "sable",   "wren" };
+			                                  "ember", "lumen", "orbit", "sable", "wren" };
 			std::string              runs;
 
 			// one run object per place, as speedrun.com answers.
@@ -203,12 +204,14 @@ namespace p2sr::sandbox {
 		// break no map stands for, segments without a gold and a start the
 		// setting doesn't give. The review and the imported screen show it.
 		std::string sample_lss( ) {
+			// clang-format off
 			constexpr const char* names[]{ "-Container Ride", "-Portal Carousel", "-Portal Gun",
 			                               "-Smooth Jazz",    "-Cube Momentum",   "-Future Starter",
 			                               "-Secret Panel",   "-Wakeup",          "{Chapter 1}Incinerator",
 			                               "-Laser Intro",    "-Laser Stairs",    "-Dual Lasers",
 			                               "-Laser over Goo", "-Coffee break",    "-Catapult Intro",
 			                               "-Trust Fling",    "-Pit Flings",      "{The Cold Boot}Fizzler Intro" };
+			// clang-format on
 			std::vector< std::pair< const char*, double > > segments;
 
 			// made-up segment times.
@@ -221,8 +224,9 @@ namespace p2sr::sandbox {
 
 		// a second file for the review's tabs: chapter 3 by map, with betsrighter.
 		std::string sample_chapter_lss( ) {
-			constexpr const char* names[]{ "Tube Ride",       "Long Fall", "Underground", "Cave Johnson",
-			                               "Repulsion Intro", "Bomb",      "Jump" };
+			constexpr const char* names[]{ "Tube Ride", "Long Fall", "Underground", "Cave Johnson",
+			                               "Repulsion Intro", "Bomb", "Jump" };
+
 			std::vector< std::pair< const char*, double > > segments;
 
 			for( std::size_t index = 0; index < std::size( names ); ++index )
@@ -250,6 +254,15 @@ namespace p2sr::sandbox {
 		bool open_url( void*, const char* url ) {
 			std::printf( "[ui_sandbox] would open %s\n", url );
 			return true;
+		}
+
+		std::shared_ptr< const os::file_pick_t > pick_file( const char* title, const char*, const char* ) {
+			std::printf( "[ui_sandbox] would ask for a file: %s\n", title );
+
+			auto pick = std::make_shared< os::file_pick_t >( );
+			pick->m_status.store( os::pick_status_t::cancelled );
+
+			return pick;
 		}
 
 		// the board a category's address asks for, among the tests' recorded ones; null for none.
@@ -373,15 +386,16 @@ namespace p2sr::sandbox {
 	// the screen over that store. no coop lobby here: a coop category's Play says it isn't available.
 	bool SampleFullgameMenu::install_screen( ) {
 		fullgame::FullgameScreen::sources_t sources{ };
-		sources.m_ui                = &m_ui;
-		sources.m_store             = &m_store;
-		sources.m_config            = &m_config;
-		sources.m_events            = &m_events;
-		sources.m_saves             = m_saves.c_str( );
-		sources.m_run_saves         = m_run_saves.c_str( );
-		sources.m_actions.m_start   = member_callback< &SampleFullgameMenu::start_map >;
-		sources.m_actions.m_load    = member_callback< &SampleFullgameMenu::load >;
-		sources.m_actions.m_context = this;
+		sources.m_ui                 = &m_ui;
+		sources.m_store              = &m_store;
+		sources.m_config             = &m_config;
+		sources.m_events             = &m_events;
+		sources.m_saves              = m_saves.c_str( );
+		sources.m_run_saves          = m_run_saves.c_str( );
+		sources.m_actions.m_start    = member_callback< &SampleFullgameMenu::start_map >;
+		sources.m_actions.m_load     = member_callback< &SampleFullgameMenu::load >;
+		sources.m_actions.m_continue = member_callback< &SampleFullgameMenu::resume >;
+		sources.m_actions.m_context  = this;
 
 		// the Board tab: its cache in the throwaway folder; Watch says what
 		// the game would play.
@@ -611,6 +625,7 @@ namespace p2sr::sandbox {
 		sources.m_events = &m_events;
 		sources.m_store  = &m_store;
 		sources.m_config = &m_config;
+		sources.m_pick   = &pick_file;
 
 		if( !m_import.install( sources ) )
 			return false;
@@ -671,6 +686,10 @@ namespace p2sr::sandbox {
 	bool SampleFullgameMenu::load( const char* save, bool practice ) {
 		return say( practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
 		            save );
+	}
+
+	bool SampleFullgameMenu::resume( const char* save ) {
+		return load( save, false );
 	}
 
 	bool SampleFullgameMenu::say( const char* format, const char* name ) {

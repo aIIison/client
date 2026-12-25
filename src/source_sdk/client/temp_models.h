@@ -48,10 +48,7 @@ namespace p2sr::sdk {
 	class CTempEnts final : public Interface {
 	public:
 		union {
-			Virtual< C_LocalTempEntity*( const void* model, const vector_t& origin, const vector_t& angles,
-			                             const vector_t& velocity, float life, int flags ),
-			         11, 12 >
-			    SpawnTempModel;
+			Virtual< C_LocalTempEntity*( const void* model, const vector_t& origin, const vector_t& angles, const vector_t& velocity, float life, int flags ), 11, 12 > SpawnTempModel;
 		};
 
 		// a list of C_LocalTempEntity*.
@@ -62,7 +59,10 @@ namespace p2sr::sdk {
 	static_assert( sizeof( CTempEnts ) == 1, "nothing may stand before a Virtual" );
 
 	// the client's effect of a crossbow bolt names it.
-	inline constexpr Global< CTempEnts* > tempents{ client, "79 14 01 8B 0D [? ? ? ?]",
-	                                                "83 78 14 01 F3 0F 59 D8 A1 [? ? ? ?] F3 0F 10 4B 08" };
+	inline constexpr Global< CTempEnts* > tempents{
+	    client,
+	    "83 79 14 01 8B 0D [? ? ? ?]",
+	    "01 F3 0F 59 D8 A1 [? ? ? ?] F3",
+	};
 
 }

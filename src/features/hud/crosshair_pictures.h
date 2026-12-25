@@ -35,10 +35,15 @@ namespace p2sr::crosshair {
 	    { "orange_empty.png", "orange_placed.png" },
 	};
 
-	// the names a scan found, sorted, without their ".png".
+	// the longest line about what a scan left out: a Settings row's note.
+	inline constexpr std::size_t max_left_out_text{ 159 };
+
+	// the names a scan found, sorted, without their ".png", and a line naming the ones it left out, with the reason:
+	// "Not listed: set2 (blue_empty.png is missing)". those it has no room for are counted; "" with none.
 	struct picture_names_t {
 		std::array< std::array< char, max_picture_name + 1 >, max_pictures > m_names{ };
 		std::size_t                                                          m_count{ };
+		std::string                                                          m_left_out;
 
 		bool operator==( const picture_names_t& other ) const noexcept;
 		bool operator!=( const picture_names_t& other ) const noexcept {
@@ -46,9 +51,9 @@ namespace p2sr::crosshair {
 		}
 	};
 
-	// whether name (without ".png") can be listed: 1 to max_picture_name letters, digits, spaces, '-', '_' or '.', not
-	// starting with '.' or a space, and not "shapes". Others are skipped, so a setting's file names stay plain text.
-	bool picture_name( const char* name ) noexcept;
+	// why name (without ".png") can't be listed; "" when it can: 1 to max_picture_name letters, digits, spaces, '-',
+	// '_' or '.', not starting with '.' or a space, and not "shapes". so a setting's file names stay plain text.
+	const char* name_problem( const std::string& name ) noexcept;
 
 	// the crosshair pictures (*.png files, the extension in any case) and
 	// the picture sets (folders holding every set_files) in folder, each

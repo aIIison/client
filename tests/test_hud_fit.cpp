@@ -216,6 +216,7 @@ namespace p2sr::tests {
 					bool fits = false;
 					for( int child = -1; !fits && child < at->GetNumChildren( ); ++child ) {
 						Rml::Element* number = child < 0 ? at : at->GetChild( child );
+
 						fits = number->IsClassSet( "fit" ) && number->HasAttribute( "data-style-width" );
 					}
 
@@ -546,6 +547,7 @@ namespace p2sr::tests {
 				Rml::Element* const row = parts[ 0 ]->GetParentNode( );
 				for( int child = row->GetNumChildren( ) - 1; child > 0; --child ) {
 					Rml::Element* control = row->GetChild( child );
+
 					const bool toggle = control->IsClassSet( "toggle" ) && option.m_type == hud::option_type_t::toggle;
 					const bool choice = control->IsClassSet( "segmented" ) &&
 					                    option.m_type == hud::option_type_t::choice;
@@ -699,8 +701,8 @@ namespace p2sr::tests {
 		std::size_t options_panel_fails( moving_clock_t& clock, bool fonts, const std::string& text,
 		                                 const hud::option_table_t& table, const int ( &screen )[ 2 ] ) {
 			// load the panel at this size.
-			Rml::Context* context = fonts ? Rml::CreateContext( "hud_options_panel", { screen[ 0 ], screen[ 1 ] } )
-			                              : nullptr;
+			Rml::Context*         context  = fonts ? Rml::CreateContext( "hud_options_panel", { screen[ 0 ], screen[ 1 ] } )
+			                                       : nullptr;
 			Rml::ElementDocument* document = context ? context->LoadDocumentFromMemory( text ) : nullptr;
 			Rml::ElementList      found;
 

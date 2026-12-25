@@ -20,7 +20,6 @@
 #include "version.h"
 
 #include <chrono>
-#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -84,15 +83,23 @@ namespace p2sr::tests {
 		bool earlier_setting_badges( const feature_values_t& values ) {
 			const feature_flags_t available = all_available( );
 			const badge_t         earlier   = make_badge( run_mode_t::run, values, available, false, false,
-			                                              { false, false, false, false, true, true } );
+			                                              { false, false, false, false, { true, true } } );
 			const badge_t         again     = make_badge( run_mode_t::run, values, available, false, false,
-			                                              { true, false, false, false, true, false } );
+			                                              { true, false, false, false, { true, false } } );
 
 			return shows_not_legal( earlier ) && earlier.has( reason_t::cheats_earlier ) &&
 			       earlier.has( reason_t::timescale_earlier ) && !earlier.has( reason_t::cheats ) &&
 			       counting_reasons( earlier.m_reasons ) == earlier.m_reasons && again.has( reason_t::cheats ) &&
 			       !again.has( reason_t::cheats_earlier ) &&
 			       std::strcmp( reason_text( reason_t::cheats_earlier ), "sv_cheats was on in this run" ) == 0;
+		}
+
+		// not legal for Practice earlier in the run and nothing else. it only shows: it isn't one of the reasons that
+		// keep a run from being stored.
+		bool shows_earlier_practice( const badge_t& badge ) {
+			return shows_not_legal( badge ) &&
+			       badge.m_reasons == 1u << static_cast< std::uint32_t >( reason_t::practice_earlier ) &&
+			       counting_reasons( badge.m_reasons ) == 0;
 		}
 
 		// every badge text, and the reasons behind it.
@@ -108,6 +115,7 @@ namespace p2sr::tests {
 			const badge_t    practice = make_badge( run_mode_t::practice, values, available, true, false, clean );
 			feature_values_t dxvk_only{ };
 			dxvk_only[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] = 1;
+
 			const badge_t dxvk = make_badge( run_mode_t::run, dxvk_only, available, false, false, clean );
 
 			// legal, with mods and in practice.
@@ -128,6 +136,13 @@ namespace p2sr::tests {
 			values.fill( 0 );
 
 			if( !game_setting_badges( values ) || !earlier_setting_badges( values ) )
+				return false;
+
+			// Practice earlier in the run.
+			game_setup_t practised{ };
+			practised.m_history.m_practice = true;
+
+			if( !shows_earlier_practice( make_badge( run_mode_t::run, values, available, false, false, practised ) ) )
 				return false;
 
 			// the reasons' texts, and when two badges are the same.
@@ -431,6 +446,14 @@ namespace p2sr::tests {
 			return solo && other && allow.m_asked == asked && shows_legal( rig.m_run_mode.badge( ) );
 		}
 
+		// Practice for a moment, then Run again.
+		void visit_practice( run_rig_t& rig ) {
+			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
+			rig.frames( 2 );
+			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
+			rig.frames( 2 );
+		}
+
 		// a setting on for one frame, then back as it was.
 		void blink( run_rig_t& rig, sdk::ConVar& variable ) {
 			const sdk::ConVar before = variable;
@@ -494,9 +517,12 @@ namespace p2sr::tests {
 			return finished && started && loaded;
 		}
 
-		// a fullgame run keeps it across its loads, not from a loading screen; a mode switch forgets it.
+		// a fullgame run keeps it across its loads, not from a loading screen. a mode switch forgets it, and Practice is
+		// what the run had from then on.
 		bool fullgame_keeps_it( run_rig_t& rig, sdk::ConVar& cheats ) {
-			const badge_t& badge = rig.m_run_mode.badge( );
+			const badge_t& badge         = rig.m_run_mode.badge( );
+			rig.m_state.m_challenge_mode = false;
+			rig.frames( 1 );
 
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
 			rig.m_state.m_loading = true;
@@ -507,15 +533,16 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
 			const bool across = shows_not_legal( badge ) && badge.has( reason_t::cheats_earlier );
 
-			// a mode switch forgets it.
-			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
-			rig.m_run_mode.update( run_mode_t::run, rig.m_values, rig.m_available );
-			const bool switched = shows_legal( badge );
+			// a mode switch.
+			visit_practice( rig );
+			const bool switched = shows_earlier_practice( badge );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 100 } );
+			const bool reset = shows_legal( badge );
 
-			if( !( loading && across && switched ) )
-				std::printf( "  loading=%d across=%d switched=%d\n", loading, across, switched );
+			if( !( loading && across && switched && reset ) )
+				std::printf( "  loading=%d across=%d switched=%d reset=%d\n", loading, across, switched, reset );
 
-			return loading && across && switched;
+			return loading && across && switched && reset;
 		}
 
 		// sv_cheats or host_timescale on at any point of an attempt or a run keep the badge not legal after they are
@@ -530,6 +557,7 @@ namespace p2sr::tests {
 			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
 			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
+			rig.m_state.m_challenge_mode = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 
 			// each step goes on from the one before.
@@ -548,6 +576,7 @@ namespace p2sr::tests {
 			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
 			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
 			rig.m_run_mode.watch( &cheats, &timescale );
+			rig.m_state.m_challenge_mode = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro3" );
 			const badge_t&            badge = rig.m_run_mode.badge( );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
@@ -564,12 +593,12 @@ namespace p2sr::tests {
 			rig.frames( 3 );
 			const bool marked = badge.has( reason_t::cheats_earlier ) && !badge.has( reason_t::cheats );
 
-			// a reset alone keeps the mark in a fullgame run; the new attempt drops it.
+			// the reset drops it, and the new attempt starts without it.
 			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
-			const bool waits = badge.has( reason_t::cheats_earlier );
+			const bool reset = shows_legal( badge );
 			rig.m_events.dispatch( cm_start );
 
-			return marked && waits && shows( badge, badge_level_t::legal, "Run \xC2\xB7 legal" );
+			return marked && reset && shows_legal( badge );
 		}
 
 		// a Solo Co-op run keeps sv_cheats on: its run remembers nothing, even when the allowance can't be told for a
@@ -612,11 +641,173 @@ namespace p2sr::tests {
 			return solo && loads && shows_legal( rig.m_run_mode.badge( ) );
 		}
 
-		std::uint32_t badge_reasons( void* context ) {
-			return counting_reasons( static_cast< const RunMode* >( context )->badge( ).m_reasons );
+		// a map comes in, in challenge mode or not; without a name the game goes to its main menu.
+		void go_to( run_rig_t& rig, const char* map, bool challenge ) {
+			// a load turns challenge mode off until the level starts.
+			rig.m_state.m_map[ 0 ]       = '\0';
+			rig.m_state.m_loading        = map[ 0 ] != '\0';
+			rig.m_state.m_challenge_mode = false;
+			rig.frames( 2 );
+
+			if( !map[ 0 ] )
+				return;
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", map );
+			rig.m_events.dispatch( map_loaded_event_t{ map } );
+			rig.m_state.m_loading        = false;
+			rig.m_state.m_challenge_mode = challenge;
+			rig.frames( 2 );
 		}
 
-		// the cm timer reads the badge: an attempt with sv_cheats on and off again isn't stored, and the next attempt,
+		// a Solo Co-op run, legal with its sv_cheats on, isn't any more after Practice: not on the next map either, until
+		// it resets.
+		bool solo_run_keeps_practice( run_rig_t& rig ) {
+			const badge_t& badge = rig.m_run_mode.badge( );
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "mp_coop_doors" );
+			rig.m_events.dispatch(
+			    timer_start_event_t{ timer_kind_t::fullgame, "mp_coop_doors", "fullgame:solo_c1", 0 } );
+			rig.frames( 3 );
+			const bool before = shows_legal( badge );
+
+			visit_practice( rig );
+			std::string status;
+			rig.m_run_mode.print_status( &add_line, &status );
+			const bool after = shows_earlier_practice( badge ) &&
+			                   status.find( "Practice was on during this run" ) != std::string::npos;
+
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_race_2" } );
+			rig.frames( 3 );
+			const bool across = shows_earlier_practice( badge );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 100 } );
+			const bool reset = shows_legal( badge );
+
+			if( !( before && after && across && reset ) )
+				std::printf( "  before=%d after=%d across=%d reset=%d\n", before, after, across, reset );
+
+			return before && after && across && reset;
+		}
+
+		// a full game run that went through Practice at the main menu keeps it too, up to its finish; the next run
+		// starts legal.
+		bool menu_visit_is_kept( run_rig_t& rig ) {
+			const badge_t&            badge = rig.m_run_mode.badge( );
+			const timer_start_event_t start{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 };
+
+			rig.m_events.dispatch( start );
+			rig.m_state.m_map[ 0 ] = '\0';
+			visit_practice( rig );
+			const bool menu = shows_earlier_practice( badge );
+
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "%s", "sp_a1_intro2" );
+			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro2" } );
+			rig.frames( 3 );
+			const bool map = shows_earlier_practice( badge );
+
+			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			const bool finished = shows_earlier_practice( badge );
+			rig.m_events.dispatch( start );
+			const bool next = shows_legal( badge );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 100 } );
+
+			if( !( menu && map && finished && next ) )
+				std::printf( "  menu=%d map=%d finished=%d next=%d\n", menu, map, finished, next );
+
+			return menu && map && finished && next;
+		}
+
+		// a run or an attempt that Practice was on in stays not legal after the switch back, until it is over. with none
+		// going, the switch leaves nothing.
+		bool test_practice_remembered( ) {
+			run_rig_t rig;
+
+			if( !rig.install( ) )
+				return false;
+
+			// Solo Co-op's sv_cheats, allowed all along.
+			sdk::ConVar cheats    = variable( "sv_cheats", "1", 1.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			bool        allowed   = true;
+			rig.m_run_mode.set_cheats_source( read_flag, &allowed );
+			rig.m_run_mode.watch( &cheats, &timescale );
+
+			visit_practice( rig );
+			const badge_t& badge   = rig.m_run_mode.badge( );
+			const bool     nothing = shows_legal( badge );
+
+			// the runs, then a challenge mode attempt.
+			const bool runs = solo_run_keeps_practice( rig ) && menu_visit_is_kept( rig );
+			go_to( rig, "sp_a1_intro3", true );
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			visit_practice( rig );
+			const bool attempt = shows_earlier_practice( badge );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+
+			return nothing && runs && attempt && shows_legal( badge );
+		}
+
+		// a challenge mode attempt and a full game run left open each keep their own: in a challenge mode map the badge is
+		// about the attempt, anywhere else about the run.
+		bool test_practice_of_each( ) {
+			run_rig_t rig;
+
+			if( !rig.install( ) )
+				return false;
+
+			sdk::ConVar cheats    = variable( "sv_cheats", "0", 0.0f );
+			sdk::ConVar timescale = variable( "host_timescale", "1", 1.0f );
+			rig.m_run_mode.watch( &cheats, &timescale );
+			const badge_t&            badge = rig.m_run_mode.badge( );
+			const timer_start_event_t run{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 };
+			const timer_start_event_t attempt{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
+
+			// a run goes through Practice at the main menu. a chamber's attempt had none of it, already before it starts.
+			go_to( rig, "sp_a1_intro1", false );
+			rig.m_events.dispatch( run );
+			go_to( rig, "", false );
+			visit_practice( rig );
+			const bool menu = shows_earlier_practice( badge );
+			go_to( rig, "sp_a1_intro3", true );
+			const bool chamber = shows_legal( badge );
+
+			// Practice in the attempt goes with its restart, and the restart's load changes nothing.
+			rig.m_events.dispatch( attempt );
+			visit_practice( rig );
+			const bool practised = shows_earlier_practice( badge );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+			const std::size_t badges = rig.m_badges;
+			go_to( rig, "sp_a1_intro3", true );
+			const bool restarted = shows_legal( badge ) && rig.m_badges == badges;
+
+			// a finished attempt keeps it until the next chamber.
+			rig.m_events.dispatch( attempt );
+			visit_practice( rig );
+			rig.m_events.dispatch(
+			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			const bool finished = shows_earlier_practice( badge );
+			go_to( rig, "sp_a1_intro4", true );
+			const bool next = shows_legal( badge );
+
+			// out of the chambers the run still had it, until it is over.
+			rig.m_events.dispatch( attempt );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::challenge_mode, 100 } );
+			go_to( rig, "", false );
+			const bool left = shows_earlier_practice( badge );
+			rig.m_events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 100 } );
+			const bool over = shows_legal( badge );
+
+			if( !( menu && chamber && practised && restarted && finished && next && left && over ) )
+				std::printf( "  menu=%d chamber=%d practised=%d restarted=%d finished=%d next=%d left=%d over=%d\n", menu,
+				             chamber, practised, restarted, finished, next, left, over );
+
+			return menu && chamber && practised && restarted && finished && next && left && over;
+		}
+
+		std::uint32_t attempt_reasons( void* context ) {
+			return static_cast< const RunMode* >( context )->not_counting( timer_kind_t::challenge_mode );
+		}
+
+		// the cm timer asks run mode: an attempt with sv_cheats on and off again isn't stored, and the next attempt,
 		// started straight after the finish, isn't marked by what the last one had.
 		bool test_timer_reads_memory( ) {
 			const TempFolder temp{ "run_mode_timer" };
@@ -628,7 +819,7 @@ namespace p2sr::tests {
 				return false;
 
 			timer::timer_sources_t sources{ &rig.m_events, &store, nullptr };
-			sources.m_not_legal = badge_reasons;
+			sources.m_not_legal = attempt_reasons;
 			sources.m_context   = &rig.m_run_mode;
 
 			if( !timer.install( sources ) )
@@ -876,7 +1067,9 @@ namespace p2sr::tests {
 			if( !rig.install( ) )
 				return false;
 
-			// refused in Run mode.
+			// refused in Run mode, in a chamber.
+			rig.m_state.m_challenge_mode = true;
+			rig.frames( 1 );
 			std::string printed;
 			const bool  refused = !rig.m_run_mode.allow_development( "p2sr_debug_draw", &add_line, &printed ) &&
 			                     printed == "[p2sr] p2sr_debug_draw is a development command and is off in run mode; "
@@ -908,18 +1101,6 @@ namespace p2sr::tests {
 			const bool off = !rig.m_run_mode.badge( ).has( reason_t::development );
 
 			return refused && fresh && acts && left_on && still && off;
-		}
-
-		// what the console was given, instead of tier0's Msg.
-		std::string g_console;
-
-		void keep_console( const char* format, ... ) {
-			char    text[ 1024 ];
-			va_list arguments;
-			va_start( arguments, format );
-			std::vsnprintf( text, sizeof( text ), format, arguments );
-			va_end( arguments );
-			g_console += text;
 		}
 
 		// what a development command prints when it is run with these words.
@@ -994,8 +1175,8 @@ namespace p2sr::tests {
 			return logs && prints && ended && status.find( reason_text( reason_t::development ) ) != std::string::npos;
 		}
 
-		// what development commands change in the game ends with practice: it marks the attempt going on as run mode
-		// begins, and is gone from the next one.
+		// what development commands change in the game ends with practice: the badge says it as run mode begins, until
+		// the next run starts.
 		bool test_overrides_end( ) {
 			const TempFolder temp{ "run_mode_overrides" };
 			Client           client;
@@ -1013,8 +1194,8 @@ namespace p2sr::tests {
 			client.set_mode( run_mode_t::run );
 			const bool paced = marked( ) && limiter.forced_pace_interval( ) == 0.0;
 
-			// the next attempt has nothing of it.
-			client.events( ).dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
+			// the next run has nothing of it.
+			client.events( ).dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 0 } );
 			const bool fresh = !marked( );
 
 			client.set_mode( run_mode_t::practice );
@@ -1231,6 +1412,8 @@ namespace p2sr::tests {
 		    { "run_mode_badge_remembers", &test_badge_remembers },
 		    { "run_mode_restart_forgets", &test_restart_forgets },
 		    { "run_mode_solo_coop_not_remembered", &test_solo_coop_not_remembered },
+		    { "run_mode_practice_remembered", &test_practice_remembered },
+		    { "run_mode_practice_of_each", &test_practice_of_each },
 		    { "run_mode_timer_reads_memory", &test_timer_reads_memory },
 		    { "run_mode_command", &test_mode_command },
 		    { "run_mode_hud_badge", &test_hud_badge },

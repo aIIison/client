@@ -2,6 +2,7 @@
 
 #include "cfg_text.h"
 #include "files.h"
+#include "folders.h"
 #include "text.h"
 
 #include <algorithm>
@@ -51,9 +52,9 @@ namespace p2sr::sar_import {
 	}
 
 	bool game_file( const std::string& name ) noexcept {
-		constexpr const char* names[]{ "config.cfg",       "config_default.cfg", "joystick.cfg",
-		                               "listenserver.cfg", "server.cfg",         "game.cfg",
-		                               "skill.cfg",        "skill_manifest.cfg", "valve.rc" };
+		constexpr const char* names[]{ "config.cfg", "config_default.cfg", "joystick.cfg",
+		                               "listenserver.cfg", "server.cfg", "game.cfg",
+		                               "skill.cfg", "skill_manifest.cfg", "valve.rc" };
 
 		for( const char* game : names ) {
 			if( equal_without_case( name, game ) )
@@ -141,7 +142,7 @@ namespace p2sr::sar_import {
 		std::vector< std::string > others;
 
 		for( fs::directory_iterator at{ folder, error }, end; !error && at != end; at.increment( error ) ) {
-			const std::string name = at->path( ).filename( ).u8string( );
+			const std::string name = path_text( at->path( ).filename( ) );
 			if( !at->is_regular_file( error ) || !ends_with( lowercase( name ), ".cfg" ) )
 				continue;
 

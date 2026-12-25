@@ -437,15 +437,6 @@ namespace p2sr::fullgame {
 		const start_choice_t&     choice   = start( );
 		const start_plan_t        plan     = start_plan( category, choice );
 
-		// Solo Co-op starts a splitscreen game of its own.
-		if( plan.m_session == session_t::splitscreen ) {
-			if( actions.m_splitscreen && actions.m_splitscreen( context, plan.m_map, practice ) )
-				return true;
-
-			notice( "The splitscreen game couldn't start" );
-			return false;
-		}
-
 		// the save may have come or gone since the screen opened, or it never did (the tests' console
 		// command).
 		if( plan.m_save ) {
@@ -458,11 +449,6 @@ namespace p2sr::fullgame {
 			}
 		}
 
-		// a run going ends as a reset, as the Restart key ends it. starting again on the map the run is on (a
-		// save start's sp_a1_intro1) is no map change, so else the old run would carry on.
-		if( m_sources.m_timer )
-			m_sources.m_timer->reset_run( );
-
 		bool        started{ };
 		const char* failure{ };
 
@@ -474,6 +460,11 @@ namespace p2sr::fullgame {
 			// a coop map never starts alone: the lobby plays it as a campaign run or says why it can't.
 			started = actions.m_coop_lobby && actions.m_coop_lobby( context, plan.m_map, category.m_name, practice );
 			failure = cm::lobby_unavailable_text;
+		}
+		else if( plan.m_session == session_t::splitscreen ) {
+			// Solo Co-op plays a splitscreen game of its own.
+			started = actions.m_splitscreen && actions.m_splitscreen( context, plan.m_map, practice );
+			failure = "The splitscreen game couldn't start";
 		}
 		else {
 			started = actions.m_start && actions.m_start( context, plan.m_map, practice );
@@ -508,7 +499,7 @@ namespace p2sr::fullgame {
 		}
 
 		// then load it.
-		if( !actions.m_load || !actions.m_load( actions.m_context, m_save.m_name, false ) ) {
+		if( !actions.m_continue || !actions.m_continue( actions.m_context, m_save.m_name ) ) {
 			notice( "The save couldn't load" );
 			return false;
 		}

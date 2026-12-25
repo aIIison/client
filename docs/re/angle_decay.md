@@ -84,8 +84,8 @@ near the pitch clamp the arc cosine's slope is steep and the error is largest.
   [input]; mov eax, [ecx]; mov edx, [eax + 0x68 / 0x6c / 0x70]; jmp edx` (IInput slots 26 to 28;
   the last is the one `CHLClient::IN_ClearStates`, slot 18, reaches).
 - **Signature:** `? ? ? ? 8B 01 8B 50 68 FF E2`, once in the module (search ev_38002a50); the
-  global's address is its first 4 bytes. ApplyMouse is slot 56: the object's vtable entry the test checks
-  is ApplyMouse before it calls it (xrefs ev_a716d008: the vtable's only reference to ApplyMouse).
+  global's address is its first 4 bytes. ApplyMouse is slot 56 of the object's vtable (xrefs
+  ev_a716d008: the only reference to ApplyMouse).
 - **Why:** a hidden test game's mouse is inactive (no focus), so the game never calls ApplyMouse;
   the development command `p2sr_angle_decay_test <passes> [pitch] [mouse y]` (Practice only) runs
   it on a view of its own, as on a view held for that many frames. It changes no game state.
@@ -131,9 +131,9 @@ there is no `apply_mouse_acos` on Linux, the row is unavailable there and `p2sr_
 
 - The `IInput*` global is `0x18af028`; its initial value is the static C_Paint_Input object
   (`0x1968960`, vtable written by its initializer at `0x6e9150`).
-- **Signature:** `A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68 66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 6C
-  66 90 A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 70` at `0x9372a0` (CHLClient's forwarders to IInput slots
-  26 to 28), once in the file; the global's address is 1 byte in. ApplyMouse is slot 56 here too.
+- **Signature:** `A1 ? ? ? ? 8B 10 89 44 24 04 FF 62 68` at `0x9372a0` (CHLClient's forwarder to
+  IInput slot 26), once in the file; the global's address is 1 byte in. ApplyMouse is slot 56
+  here too.
 
 ### In game (Linux under WSL, hidden, `tests/game/angle_decay.cfg`)
 
@@ -150,5 +150,5 @@ Pitch 60 doesn't drift with the row off: on Windows it did, by 0.000206, through
 
 ## Risks
 
-A game update that moves ApplyMouse or the arc cosine call fails the signatures; both rows then
-list as unavailable in `p2sr_status` and the view drifts as the game has it.
+A game update that changes ApplyMouse's start or the code at the arc cosine call fails the signatures;
+both rows then list as unavailable in `p2sr_status` and the view drifts as the game has it.

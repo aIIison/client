@@ -70,7 +70,7 @@ namespace p2sr::settings {
 	                                         const std::vector< exception_t >& exceptions );
 
 	// a place as the editor and a row's menu name it: "Challenge mode",
-	// "Coop · Orange · Portal Gun", "Fullgame · 3 maps". short_form, for a
+	// "Coop · Orange · Portal Gun", "Full game · 3 maps". short_form, for a
 	// row's tag, says "CM" for challenge mode.
 	std::string place_label( const place_t& place, bool short_form = false );
 

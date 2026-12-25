@@ -20,7 +20,7 @@ namespace p2sr::sandbox {
 
 		const setting_info_t sample_settings[]{
 		    { "livesplit_enabled", "livesplit", nullptr, "Send times to LiveSplit",
-		      "Starts, splits and stops LiveSplit with the client's challenge mode and fullgame times.",
+		      "Starts, splits and stops LiveSplit with the client's challenge mode and full game times.",
 		      setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr },
 		    { "livesplit_one", "livesplit", nullptr, "Use LiveSplit One",
 		      "Waits for LiveSplit One's server connection instead of connecting to LiveSplit's TCP server.",

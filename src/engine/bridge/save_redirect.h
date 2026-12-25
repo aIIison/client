@@ -70,7 +70,7 @@ namespace p2sr {
 		static inline Hook< async_write_t > m_AsyncWrite;
 
 		static inline Hook< unsigned( sdk::IBaseFileSystem* files, const char* name, const char* path_id ) > m_Size;
-		static inline Hook< bool( sdk::IBaseFileSystem* files, const char* name, const char* path_id ) > m_FileExists;
+		static inline Hook< bool( sdk::IBaseFileSystem* files, const char* name, const char* path_id ) >     m_FileExists;
 
 		// name itself, or its redirect written to buffer.
 		static const char* redirected( const char* name, char ( &buffer )[ max_path ] ) noexcept;

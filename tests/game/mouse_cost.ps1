@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 if ($onWindows) { throw 'this test is for Linux: on Windows the game reads the mouse another way.' }
-if (-not $Build) { $Build = Join-Path $repo 'build/linux-x86/Release' }
+if (-not $Build) { $Build = Get-BuildFolder }
 if (-not $Game) { $Game = Find-GameRoot }
 $Build = (Resolve-Path -LiteralPath $Build).Path
 

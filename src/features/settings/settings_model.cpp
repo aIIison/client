@@ -125,12 +125,15 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsModel::session_row_shown( const session_row_t& row ) const {
-		const setting_id_t setting = session_setting( row );
-		if( std::strcmp( row.m_name, route_rows_name ) == 0 )
-			return setting != invalid_setting;
+		const setting_info_t* info = m_config.info( session_setting( row ) );
+		if( !info )
+			return false;
 
-		const setting_info_t* info = m_config.info( setting );
-		return info && listed( *info ) && session_shows( row.m_when, m_where );
+		// a map's route row shows while it offers a choice. its name ends with the map's, which may have a dot.
+		if( std::strcmp( row.m_name, route_rows_name ) == 0 )
+			return offered_count( *info ) > 0;
+
+		return listed( *info ) && session_shows( row.m_when, m_where );
 	}
 
 	// a row under a switch shows while the switch is on, or off (m_off). until then it is in the list folded away, so
@@ -493,6 +496,7 @@ namespace p2sr::settings {
 		for( std::size_t page = 0; page < m_page_count; ++page ) {
 			for( const section_key_t& key : sections_on( m_layouts[ page ] ) ) {
 				const std::vector< listed_row_t > rows = rows_in( key );
+
 				const auto same = [ setting ]( const listed_row_t& row ) { return row.m_id == setting; };
 				const auto row  = std::find_if( rows.begin( ), rows.end( ), same );
 				if( row == rows.end( ) || waiting( setting ) )

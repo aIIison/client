@@ -72,11 +72,9 @@ namespace p2sr::practice {
 		add_tool_settings( config );
 		add_server_settings( config );
 
-		const setting_id_t settings[]{
-		    m_slot_setting,       m_savestate_slot_setting,  m_timescale_setting,
-		    m_noclip_row,         m_timescale_row,           m_ehm_slot_setting,
-		    m_ehm_serial_setting, m_guest_bookmarks_setting, m_guest_savestates_setting,
-		};
+		const setting_id_t settings[]{ m_slot_setting, m_savestate_slot_setting, m_timescale_setting,
+		                               m_noclip_row, m_timescale_row, m_ehm_slot_setting,
+		                               m_ehm_serial_setting, m_guest_bookmarks_setting, m_guest_savestates_setting };
 
 		for( const setting_id_t setting : settings ) {
 			if( setting == invalid_setting )
@@ -134,7 +132,7 @@ namespace p2sr::practice {
 		m_guest_bookmarks_setting = find_or_add( config, guest );
 
 		constexpr const char* savestates_description =
-		    "Your guest can save and load savestates in your game. A load takes both of you back.";
+		    "Your guest can save and load savestates in your slots. A load takes both of you back.";
 
 		setting_info_t savestates  = toggle_setting( guest_savestates_setting, "Guest savestates",
 		                                             savestates_description );

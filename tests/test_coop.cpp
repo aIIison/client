@@ -32,6 +32,19 @@ namespace p2sr::tests {
 			return round_trip;
 		}
 
+		// a line names any split a run keeps, and counts all of them; one more is refused.
+		bool split_numbers_bounded( ) {
+			const std::string last = std::to_string( max_store_splits - 1 );
+			const std::string all  = std::to_string( max_store_splits );
+			const std::string more = std::to_string( max_store_splits + 1 );
+			coop::sync_line_t line{ };
+
+			return parses( { "split", "7", "3", last.c_str( ), "1", "1", "a" }, line ) && line.m_index == 255 &&
+			       parses( { "stop", "7", "3", "1", "1", all.c_str( ) }, line ) && line.m_splits == 256 &&
+			       !parses( { "split", "7", "3", all.c_str( ), "1", "1", "a" }, line ) &&
+			       !parses( { "stop", "7", "3", "1", "1", more.c_str( ) }, line );
+		}
+
 		// anything off the format is refused.
 		bool bad_lines_refused( ) {
 			coop::sync_line_t line{ };
@@ -39,12 +52,10 @@ namespace p2sr::tests {
 			                    !parses( { "start", "0", "3", "1", "-1" }, line ) &&
 			                    !parses( { "start", "7", "3", "-5", "-1" }, line ) &&
 			                    !parses( { "start", "7", "3", "1x", "-1" }, line ) &&
-			                    !parses( { "split", "7", "3", "64", "1", "1", "a" }, line ) &&
 			                    !parses( { "split", "7", "3", "0", "1", "1", "a b" }, line ) &&
 			                    !parses( { "split", "7", "3", "0", "1", "1", "%2" }, line ) &&
 			                    !parses( { "split", "7", "3", "0", "1", "1", "%00" }, line ) &&
 			                    !parses( { "stop", "7", "3", "1", "2", "0" }, line ) &&
-			                    !parses( { "stop", "7", "3", "1", "1", "65" }, line ) &&
 			                    !parses( { "pause", "7", "3", "1" }, line ) &&
 			                    !parses( { "start", "7", "3", "99999999999", "-1" }, line );
 
@@ -88,7 +99,7 @@ namespace p2sr::tests {
 
 			// it parses back, and nothing else does.
 			const bool round_trip = lines_round_trip( );
-			const bool strict     = bad_lines_refused( );
+			const bool strict     = bad_lines_refused( ) && split_numbers_bounded( );
 
 			// a long name is cut at a whole character to fit the channel.
 			std::memset( split.m_name, ' ', sizeof( split.m_name ) - 1 );
@@ -268,6 +279,74 @@ namespace p2sr::tests {
 				return false;
 
 			return coop_run_first_attempt( pair ) && coop_run_second_attempt( pair );
+		}
+
+		// the host's attempt of 70 splits on a guest of protocol: every line the host sends is one the guest reads,
+		// and it finishes with the host's time and kept splits.
+		bool long_attempt_follows( std::int32_t protocol, std::size_t kept ) {
+			pair_t    pair;
+			player_t& host   = pair.m_host;
+			player_t& guest  = pair.m_guest;
+			guest.m_protocol = protocol;
+
+			if( !pair.install( ) )
+				return false;
+
+			// a split every 10 ticks, then the end.
+			host.start( 1000 );
+			guest.start( 1000 );
+
+			for( std::int32_t split = 1; split <= 70; ++split )
+				host.m_timer.split( ( "door " + std::to_string( split ) ).c_str( ), 1000 + 10 * split );
+
+			guest.stop( 1800, 800, true );
+			host.stop( 1800, 800, true );
+			pair.deliver_all( );
+
+			const bool read     = guest.m_link.lines( ) == host.m_sent.size( );
+			const bool finished = guest.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      guest.m_timer.ticks( ) == 800 && guest.m_timer.split_count( ) == kept;
+
+			if( !( read && finished ) )
+				std::printf( "  protocol=%d read=%d finished=%d splits=%u\n", protocol, read, finished,
+				             static_cast< unsigned >( guest.m_timer.split_count( ) ) );
+
+			return read && finished;
+		}
+
+		bool test_coop_link_long_attempt( ) {
+			return long_attempt_follows( coop_protocol, 70 ) && long_attempt_follows( coop_splits_protocol - 1, 64 );
+		}
+
+		// lines with a split number the guest can't read change nothing, and the ones after them still count.
+		bool test_coop_link_unreadable( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) )
+				return false;
+
+			host.start( 1000 );
+			host.m_timer.split( "door", 1100 );
+			pair.deliver_all( );
+			guest.frame( 1200 );
+
+			// a split and a stop past the last one.
+			const std::string late    = "split 7 1 " + std::to_string( max_store_splits ) + " 5000 -1 late";
+			const std::string stop    = "stop 7 1 5000 1 " + std::to_string( max_store_splits + 1 );
+			const bool        refused = !pair.deliver_text( late ) && !pair.deliver_text( stop );
+			const bool        kept    = guest.m_timer.state( ) == timer::timer_state_t::running &&
+			                  guest.m_timer.ticks( ) == 200 && guest.m_timer.split_count( ) == 1 &&
+			                  guest.m_link.dropped( ) == 0;
+
+			// the host's own next lines.
+			host.m_timer.split( "button", 1300 );
+			host.stop( 1400, 400, true );
+			pair.deliver_all( );
+
+			return refused && kept && guest.m_timer.state( ) == timer::timer_state_t::finished &&
+			       guest.m_timer.ticks( ) == 400 && guest.m_timer.split_count( ) == 2;
 		}
 
 		// a coop start counts for a moment and then again from zero: the guest's time goes back with the
@@ -519,6 +598,7 @@ namespace p2sr::tests {
 			// the guest ignores a line and times alone.
 			guest.start( 103 );
 			const bool ignored = !pair.deliver_text( "start 7 1 100 -1" ) && guest.m_link.lines( ) == 0;
+
 			const bool local = guest.m_timer.split( "a", 205 ) && guest.m_timer.splits( )[ 0 ].m_split.m_ticks == 102 &&
 			                   !guest.m_timer.following( );
 			guest.stop( 305, 200, true );
@@ -657,6 +737,8 @@ namespace p2sr::tests {
 		    { "coop pb setting", test_coop_pb_setting },
 		    { "coop settings known", test_coop_settings_known },
 		    { "coop link run", test_coop_link_run },
+		    { "coop link long attempt", test_coop_link_long_attempt },
+		    { "coop link unreadable", test_coop_link_unreadable },
 		    { "coop link start again", test_coop_link_start_again },
 		    { "coop link starts swapped", test_coop_link_starts_swapped },
 		    { "coop link restart midway", test_coop_link_restart_midway },

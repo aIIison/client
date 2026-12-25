@@ -121,7 +121,7 @@ namespace p2sr::sandbox {
 			start_cm( );
 		else if( m_options.m_fullgame_menu ) {
 			if( !m_fullgame_menu.start( m_options.m_badge, m_options.m_stats ) )
-				std::printf( "the Fullgame screen couldn't start\n" );
+				std::printf( "the Full game screen couldn't start\n" );
 		}
 		else if( m_options.m_practice ) {
 			if( !m_practice.start( m_options.m_badge, m_options.m_practice_partner, m_options.m_practice_takeover ) )
@@ -234,7 +234,7 @@ namespace p2sr::sandbox {
 	}
 
 	void Sandbox::start_pause( ) {
-		if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite, m_options.m_pause_swap ) )
+		if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite, m_options.m_pause_state ) )
 			std::printf( "the pause menu couldn't start\n" );
 		else if( m_options.m_pause_chambers )
 			m_pause.show_chambers( m_options.m_chapter > 0 ? m_options.m_chapter - 1 : 0 );
@@ -285,6 +285,7 @@ namespace p2sr::sandbox {
 		// the panel's buttons and where the player is, from the sandbox.
 		settings::SessionPanel::sources_t panel{ };
 		panel.m_ui             = &m_ui;
+		panel.m_events         = &m_pause.events( );
 		panel.m_settings       = &m_settings;
 		panel.m_context        = this;
 		panel.m_edit_triggers  = member_callback< &Sandbox::open_trigger_editor >;
@@ -292,6 +293,9 @@ namespace p2sr::sandbox {
 		panel.m_run_mode       = member_callback< &Sandbox::session_run_mode >;
 		panel.m_practice       = member_callback< &Sandbox::switch_session_practice >;
 		panel.m_where          = member_callback< &Sandbox::session_place >;
+
+		// the menu under it.
+		m_pause.use_panel( m_session );
 
 		if( !m_pause.start( m_options.m_badge, false, false ) )
 			std::printf( "the pause menu couldn't start\n" );
@@ -397,11 +401,17 @@ namespace p2sr::sandbox {
 		layout.m_beside      = true;
 		m_settings.set_row_tool( layout );
 
+		// both styles' folder, each with something in it that can't be listed.
 		settings::row_tool_t folder{ crosshair::style_setting };
 		folder.m_context     = this;
 		folder.m_labels[ 0 ] = "Open folder";
 		folder.m_act         = member_callback< &Sandbox::press_open_folder >;
+		folder.m_note        = []( void* ) { return "Not listed: dot (1).png (a name can only have A-Z, 0-9, spaces, dots, - and _)"; };
 		folder.m_beside      = true;
+		m_settings.set_row_tool( folder );
+
+		folder.m_setting = crosshair::quickhud_style_setting;
+		folder.m_note    = []( void* ) { return "Not listed: pads (orange_placed.png is missing)"; };
 		m_settings.set_row_tool( folder );
 
 		settings::row_tool_t times{ "tool_board_import" };

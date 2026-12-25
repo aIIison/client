@@ -17,7 +17,7 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
 ### Goals
 - **Fast**: performance is a feature. Our own code costs close to nothing per frame, and we
   ship p2boost's performance work on top, so the client is faster than the stock game.
-- **Instant**: boot straight into our menu. No intro videos, no menu background map, no workshop UI.
+- **Instant**: boot straight into our menu. No intro videos, no menu background map.
 - **Both platforms**: Windows and Linux are both first-class. A feature isn't done until it
   works on both.
 - **Professional**: one design system, quiet HUD, no "cheat menu" look. See the [mockups](mockups/).
@@ -190,7 +190,7 @@ Every `src/` subfolder is an include directory, so includes are bare filenames
 ```
 src/
   os/          the only OS-specific layer: module enumeration, memory protection, threads,
-               paths, dynamic loading, window and input, calling-convention aliases, asm thunks per compiler
+               paths, dynamic loading, window and input, compiler words, asm thunks per compiler
   boot/        p2sr.exe (Windows) and p2sr wrapper (Linux)
   util/        general helpers that don't know the client: text, files, SHA-256, BLAKE3, Ed25519, JSON,
                the job queue, SPSC ring, callbacks, clocks and tick conversions; depends only on os/
@@ -240,7 +240,7 @@ Wave 0 writes these headers and the doc that explains them. After that, changing
 - **`data/store.h`**: attempts, PBs, splits, sessions. Pure C++ API, SQLite hidden behind it.
 - **`core/config.h`**: typed settings with defaults, one value each in every game mode, change events.
 - **`os/os.h`** and **`os/abi.h`**: everything platform-specific the rest of the code needs,
-  behind one API, plus calling-convention aliases. Written by task 0.6, frozen when it lands.
+  behind one API, plus the calling conventions and a few compiler words. Written by task 0.6, frozen when it lands.
 
 - **`sdk/p2sr_mod.h`**: the public mod API (section 4). Unlike the internal contracts above, this
   one is a promise to people outside the project: versioned, append-only, never broken within
@@ -349,9 +349,9 @@ however its author likes, never merged into the client.
   isn't loaded and shows why. A mod's failures never disable client features.
 - **Safe mode:** launch with `-p2sr_safe` to start with every mod disabled.
 - **Run legality:** a content mod whose files aren't on the approved list marks the run unverified
-  (#1758). Any enabled native mod turns the Run-mode badge to "Unverified mods loaded" unless it's
-  on a verifier-approved list (a later decision), and a mod that declares itself `practice_only` is
-  disabled in Run mode.
+  (#1758). While a native mod is loaded no attempt counts, and the badge says "Run · unverified
+  mods", unless it's first-party or on a verifier-approved list (a later decision). A mod that
+  declares itself `practice_only` gets no events or commands in Run mode.
 - **Distribution is the author's business:** a mod is a folder or a zip. A mod index or browser
   is a possible later feature, not part of this plan.
 
@@ -402,7 +402,8 @@ Endpoints the client reads (checked 2026-11-27):
 - **Never on the game thread.** Requests and downloads run on the network worker; results are
   cached in the store with a time-to-live, so the CM browser opens instantly and works offline.
 - **Good citizen.** `User-Agent: P2SR-Client/<version>`, gzip, conditional requests, no
-  background polling faster than every few minutes, demo cache with a size limit.
+  background polling faster than every few minutes, no second request for the same thing within a few
+  seconds unless a button asks for it, demo cache with a size limit.
 - **HTTP lives in `os/`.** WinHTTP on Windows, libcurl (from the Steam Runtime) on Linux,
   behind `os/http.h`. No TLS or HTTP library gets vendored.
 - **Mods can read boards** through the mod API (read-only, cached).
@@ -486,7 +487,7 @@ landed, `util/memory/` and `engine/` build on both OSes.
 | 2.3 | **Demos**: auto record, naming, PB flagging, demo index in store | 1.3, 1.4 |
 | 2.4 | **HUD system**: HUD layer, element registry, timer/speed/inputs/status elements | 1.2, 1.5, 2.2 for timer element |
 | 2.5 | **Settings screen**: searchable settings with descriptions, bind editor | 1.4, 1.5 |
-| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI | 1.1, 1.6 |
+| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no puzzlemaker UI | 1.1, 1.6 |
 | 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status (`allowed` since #580), `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |
@@ -559,8 +560,8 @@ The goal is maximum parallelism with minimal merge pain. The rules that make tha
 6. **Parallel locally with worktrees.** One person can run several agents at once:
    `git worktree add .claude/worktrees/<issue> -b <issue>-<slug>` per agent.
 7. **Small PRs, fast merges.** A PR should be reviewable in minutes. CI (format check, build and
-   tests on both OSes) must be green. CI runs only when needed: on ready (non-draft) PRs that
-   change code or build files, on release tags and on demand; never on docs-only changes or
+   tests on both OSes) must be green when a change needs it (AGENTS.md, step 5). It runs on ready (non-draft) PRs that
+   change code or build files and don't say `[skip ci]`, on release tags and on demand; never on docs-only changes or
    on main after a merge (a daily run on main only refreshes the compiler cache,
    [releasing.md](releasing.md#ci-builds-and-the-compiler-cache)). Agents check locally first and push once. Contract changes need a separate `contract` issue approved first.
 8. **Spec gaps become issues, not guesses.** If an agent finds the spec is missing something,

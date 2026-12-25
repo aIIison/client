@@ -52,15 +52,14 @@ namespace p2sr {
 		// skipped.
 		const Address update_projected = ( &manager->UpdateProjectedTexture ).function( );
 		const Address remove_dirty     = sdk::CClientShadowMgr::RemoveShadowFromDirtyList( update_projected );
-
-		m_remove_dirty = remove_dirty.as< decltype( m_remove_dirty ) >( );
-		if( !m_remove_dirty )
+		if( !modules.m_client.contains( remove_dirty ) )
 			return false;
 
-		// does ComputeShadowDepthTextures' call go to the selection of lights we know?
+		m_remove_dirty = remove_dirty.as< decltype( m_remove_dirty ) >( );
+
+		// ComputeShadowDepthTextures' call that picks a view's lights.
 		const marked_code_t build_active = sdk::CClientShadowMgr::build_active_call.find( ).mark( 1 );
-		const auto          selection    = &sdk::CClientShadowMgr::BuildActiveShadowDepthList;
-		if( !selection || build_active.lead( ) != selection.m_address )
+		if( !modules.m_client.contains( build_active.lead( ) ) )
 			return false;
 
 		if( !find_globals( ) )
@@ -99,6 +98,7 @@ namespace p2sr {
 
 		// optional: is the depth slots' count where we have it? if not, only the stable depth order is off.
 		constexpr std::size_t slot_count_offset = offsetof( sdk::CClientShadowMgr, m_DepthTextureCache.m_Size );
+
 		m_depth_capacity_known = sdk::CClientShadowMgr::depth_slot_search.find( ).mark( 1 ).value< std::uint32_t >( ) ==
 		                         slot_count_offset;
 

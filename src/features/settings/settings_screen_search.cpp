@@ -25,20 +25,25 @@ namespace p2sr::settings {
 
 	void SettingsScreen::publish_search( ) {
 		// what the last run found.
+		m_chosen    = m_search.chosen( );
 		m_truncated = m_search.truncated( );
 		m_found     = *m_search.result_count( ) > 0;
 		m_by_place  = m_search.by_place( );
 		copy_text( m_query, m_search.query( ) );
-		const ui_model_t searcher = m_searcher != invalid_model ? m_searcher : m_handle;
 
 		// the model that was typed in shows it, any other hides its own.
 		for( navigation_t& slot : m_navigation ) {
 			if( slot.m_model == invalid_model || !slot.m_search )
 				continue;
 
-			const bool searching = m_search.searching( ) && slot.m_model == searcher;
+			const bool searching = m_search.searching( ) && slot.m_model == searcher( );
 			show_matches( slot, searching );
 		}
+	}
+
+	// the model whose field was typed in last.
+	ui_model_t SettingsScreen::searcher( ) const noexcept {
+		return m_searcher != invalid_model ? m_searcher : m_handle;
 	}
 
 	void SettingsScreen::show_matches( navigation_t& slot, bool searching ) {
@@ -46,9 +51,8 @@ namespace p2sr::settings {
 		if( slot.m_searching != searching )
 			m_ui.dirty( slot.m_model, "searching" );
 
-		slot.m_searching          = searching;
-		const ui_model_t searcher = m_searcher != invalid_model ? m_searcher : m_handle;
-		if( slot.m_model != searcher )
+		slot.m_searching = searching;
+		if( slot.m_model != searcher( ) )
 			return;
 
 		// its list keeps every row it had (SettingsSearch::rows): hidden with the search, changed in place
@@ -60,6 +64,7 @@ namespace p2sr::settings {
 		}
 
 		m_ui.dirty( slot.m_model, "query" );
+		m_ui.dirty( slot.m_model, "chosen" );
 		m_ui.dirty( slot.m_model, "truncated" );
 		m_ui.dirty( slot.m_model, "found" );
 		m_ui.dirty( slot.m_model, "by_place" );
@@ -161,11 +166,35 @@ namespace p2sr::settings {
 
 	void SettingsScreen::search_key( std::int32_t key ) {
 		m_field_key = key;
-		if( key != ui_key::enter && key != ui_key::numpad_enter )
-			return;
+		match_key( key );
+	}
 
-		if( const search_result_t* first = m_search.first_match( ) )
-			open_result( static_cast< std::size_t >( first->m_index ) );
+	bool SettingsScreen::match_key( std::int32_t key ) {
+		if( !m_search.searching( ) )
+			return false;
+
+		switch( key ) {
+		case ui_key::up:
+		case ui_key::down:
+			if( m_search.choose( key == ui_key::up ? -1 : 1 ) ) {
+				m_chosen = m_search.chosen( );
+				m_ui.dirty( searcher( ), "chosen" );
+			}
+
+			break;
+
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+			if( m_search.chosen( ) >= 0 )
+				open_result( static_cast< std::size_t >( m_search.chosen( ) ) );
+
+			break;
+
+		default:
+			break;
+		}
+
+		return true;
 	}
 
 	bool SettingsScreen::open_result( std::size_t index ) {
@@ -268,6 +297,7 @@ namespace p2sr::settings {
 		model_binder_t bind{ m_ui, model, this };
 		bind.list( "results", result_fields, m_search.results( ), slot->m_results );
 		bind.value( "query", m_query );
+		bind.value( "chosen", m_chosen );
 		bind.value( "searching", slot->m_searching );
 		bind.value( "truncated", m_truncated );
 		bind.value( "found", m_found );

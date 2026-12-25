@@ -2,6 +2,7 @@
 #include "callback.h"
 #include "events.h"
 #include "feature_table.h"
+#include "folders_test_support.h"
 #include "frame_metrics.h"
 #include "job_queue.h"
 #include "sha256.h"
@@ -178,6 +179,7 @@ namespace p2sr::tests {
 			const TempFolder  folder{ "sha256" };
 			const std::string path = std::string( folder.path( ) ) + "/abc.bin";
 			std::string       hex;
+
 			const bool file = write_file( path, "abc" ) && file_sha256( path, hex ) && hex == sha256_hex( "abc", 3 ) &&
 			                  !file_sha256( path + ".gone", hex ) && hex.empty( );
 
@@ -413,6 +415,8 @@ namespace p2sr::tests {
 		bool test_text_helpers( ) {
 			return folder_of( R"(a/b\c.txt)" ) == R"(a/b)" && folder_of( "c.txt" ).empty( ) &&
 			       base_name( R"(a/b\c.txt)" ) == "c.txt" && base_name( "c.txt" ) == "c.txt" &&
+			       text_is( without_folders( R"(workshop/12\My_Map)" ), "My_Map" ) &&
+			       text_is( without_folders( "sp_a1_intro3" ), "sp_a1_intro3" ) &&
 			       equal_without_case( "Portal2.EXE", "portal2.exe" ) &&
 			       !equal_without_case( "portal2.ex", "portal2.exe" ) &&
 			       equal_without_case( std::string{ "-NoVid" }, "-novid" ) &&
@@ -500,6 +504,35 @@ namespace p2sr::tests {
 			std::setlocale( LC_NUMERIC, previous.c_str( ) );
 
 			return passed;
+		}
+
+		// whether a text that the disk has no room for fails, with the old file as it was and nothing beside it.
+		bool leaves_no_half_file( disk_full_t noticed ) {
+			const TempFolder  folder{ "files_full_disk" };
+			const std::string path = folder.file( "a.txt" );
+
+			if( !write_file( path, "old" ) )
+				return false;
+
+			bool written{ };
+			{
+				const FullDisk disk{ noticed };
+				written = write_file( path, "new" );
+			}
+
+			const bool half = std::filesystem::exists( std::filesystem::u8path( path + ".tmp" ) );
+			const bool kept = read_text( path ) == "old";
+			if( written || half || !kept )
+				std::printf( "  noticed %d: written=%d half=%d kept=%d\n", static_cast< int >( noticed ), written, half, kept );
+
+			return !written && !half && kept;
+		}
+
+		bool test_files_full_disk( ) {
+			const bool written = leaves_no_half_file( disk_full_t::on_write );
+			const bool closed  = leaves_no_half_file( disk_full_t::on_close );
+
+			return written && closed;
 		}
 
 		// whole files in a folder with a non-ASCII name: written through a
@@ -663,7 +696,8 @@ namespace p2sr::tests {
 
 			// only the first frame has a latency.
 			const frame_summary_t summary = metrics->summary( );
-			bool                  ok = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
+
+			bool ok = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
 			          summary.m_latency_p50_ms >= 1.0 && summary.m_display_frames == 1 &&
 			          summary.m_display_p50_ms >= summary.m_latency_p50_ms + 1.0 && summary.m_mouse_frames == 2 &&
 			          summary.m_mouse_max == 2 && std::fabs( summary.m_mouse_average - 1.0 ) < 1e-9;
@@ -885,6 +919,7 @@ namespace p2sr::tests {
 		    { "blake3", test_blake3 },
 		    { "job queue", test_job_queue },
 		    { "files", test_files },
+		    { "files on a full disk", test_files_full_disk },
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },
 		    { "frame_metrics_latency", test_metrics_latency },

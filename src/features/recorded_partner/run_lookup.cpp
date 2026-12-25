@@ -278,7 +278,7 @@ namespace p2sr::recorded_partner {
 
 				for( std::size_t owner = 0; owner < io.m_entities.size( ); ++owner ) {
 					const demos::map_io_entity_t& sender = io.m_entities[ owner ];
-					const bool                    known = std::find( seen.begin( ), seen.end( ), owner ) != seen.end( );
+					const bool                    known  = std::find( seen.begin( ), seen.end( ), owner ) != seen.end( );
 
 					if( known || !sends_to( io, sender, name ) )
 						continue;

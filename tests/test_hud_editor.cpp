@@ -163,7 +163,7 @@ namespace p2sr::tests {
 			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) &&
 			                   !registry.visible( timer ) && rig.m_editor.selected( ) == -1 &&
 			                   !rig.m_editor.item( timer )->m_shown;
-			rig.m_editor.key( ui_key::escape, false );
+			rig.m_editor.cancel( );
 			const hud::layout_t after     = registry.layout( timer );
 			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved &&
 			                       after.m_anchor == before.m_anchor && near( after.m_x, before.m_x, 0.0001f ) &&
@@ -325,7 +325,8 @@ namespace p2sr::tests {
 			const hud::placement_t cm       = registry.placement( chip, layout_id_t::challenge_mode );
 			const hud::placement_t full     = registry.placement( chip, layout_id_t::fullgame );
 			const hud::placement_t practice = registry.placement( chip, layout_id_t::practice );
-			const bool             moved = !hud::same_placement( cm, cm_before ) && hud::same_placement( full, cm ) &&
+
+			const bool moved = !hud::same_placement( cm, cm_before ) && hud::same_placement( full, cm ) &&
 			                   practice.m_layout.m_anchor == cm.m_layout.m_anchor &&
 			                   near( practice.m_layout.m_x, cm.m_layout.m_x, 0.0001f ) &&
 			                   near( practice.m_layout.m_y, cm.m_layout.m_y, 0.0001f ) && !practice.m_visible;
@@ -476,6 +477,7 @@ namespace p2sr::tests {
 
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
 			const hud::option_table_t table = registry.options( timer );
+
 			const bool listed = rig.m_editor.options_shown( ) && rig.m_editor.option_count( ) == table.count( ) &&
 			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_heading, "Look" ) == 0 &&
 			                    std::strcmp( rig.m_editor.options( )[ 0 ].m_value, "100%" ) == 0 &&

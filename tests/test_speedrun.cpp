@@ -166,6 +166,7 @@ namespace p2sr::tests {
 			std::string                    m_agent;
 			bool                           m_down{ };
 			bool                           m_too_many{ };
+			bool                           m_endless{ };  // an answer is larger than any speedrun.com sends
 
 			std::size_t requests( ) {
 				const std::lock_guard lock{ m_mutex };
@@ -193,6 +194,19 @@ namespace p2sr::tests {
 			if( network->m_too_many ) {
 				response.m_status = os::http_status_t::http_error;
 				response.m_code   = 420;
+
+				return response;
+			}
+
+			// 32 MB, as far as the request takes it.
+			if( network->m_endless ) {
+				const std::string piece( 1024 * 1024, ' ' );
+				response.m_status = os::http_status_t::ok;
+
+				for( int sent = 0; sent < 32 && response.m_status == os::http_status_t::ok; ++sent ) {
+					if( !request.m_sink( request.m_sink_context, piece.data( ), piece.size( ) ) )
+						response.m_status = os::http_status_t::cancelled;
+				}
 
 				return response;
 			}
@@ -391,6 +405,38 @@ namespace p2sr::tests {
 			       network.requests( ) == 3;
 		}
 
+		// an answer larger than the client takes is a broken one, not one that somebody cancelled: the last good one stands
+		// in for it.
+		bool test_boards_answer_too_large( ) {
+			TempFolder     folder{ "speedrun" };
+			fake_network_t network;
+			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
+
+			Boards boards;
+
+			if( !start_boards( boards, network, folder ) )
+				return false;
+
+			// without one.
+			result_t result;
+			network.m_endless = true;
+
+			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::bad_response || !boards.online( ) )
+				return false;
+
+			// the next try brings one, which is there when it is old.
+			network.m_endless = false;
+
+			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::ok )
+				return false;
+
+			network.m_endless = true;
+			g_now += Boards::ttl + 1;
+
+			return ask_board( boards, "coop_amc", result ) && result.m_status == status_t::stale &&
+			       result.m_runs.size( ) == 5;
+		}
+
 		bool test_boards_pace( ) {
 			TempFolder     folder{ "speedrun" };
 			fake_network_t network;
@@ -471,6 +517,7 @@ namespace p2sr::tests {
 		    { "speedrun urls", test_urls },
 		    { "speedrun cache and offline", test_boards_cache_and_offline },
 		    { "speedrun back off", test_boards_back_off },
+		    { "speedrun answer that is too large", test_boards_answer_too_large },
 		    { "speedrun pace", test_boards_pace },
 		    { "speedrun live boards (opt-in)", test_live_boards },
 		};

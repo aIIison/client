@@ -79,6 +79,7 @@ namespace p2sr::game_options {
 	struct map_action_t {
 		std::string                 m_command;  // a custom action's bind too
 		job_name_t                  m_name;
+		const char*                 m_description{ "" };
 		std::vector< std::int32_t > m_keys;  // that do it, in the place picked or everywhere
 	};
 

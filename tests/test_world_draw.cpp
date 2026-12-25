@@ -197,8 +197,11 @@ namespace p2sr::tests {
 		// up 4 pixels clear; a fourth would go too far; the one apart stays.
 		bool check_label_stacking( ) {
 			overlay::label_box_t boxes[ 5 ]{
-			    { 100, 100, 80, 26, 0, false }, { 110, 104, 60, 26, 0, false }, { 90, 98, 100, 26, 0, false },
-			    { 300, 100, 80, 26, 0, false }, { 100, 100, 80, 26, 0, false },
+			    { 100, 100, 80, 26, 0, false },
+			    { 110, 104, 60, 26, 0, false },
+			    { 90, 98, 100, 26, 0, false },
+			    { 300, 100, 80, 26, 0, false },
+			    { 100, 100, 80, 26, 0, false },
 			};
 
 			overlay::layout_labels( boxes, 5, 4, 70 );
@@ -708,6 +711,7 @@ namespace p2sr::tests {
 				const outline_point_t& point  = outline[ index ];
 				const float            cx     = point.m_on_b ? 200.0f : 100.0f;
 				const float            radius = point.m_on_b ? 20.0f : 10.0f;
+
 				hugs = hugs && std::fabs( std::hypot( point.m_x - cx, point.m_y - 100.0f ) - radius ) < 0.01f &&
 				       ( point.m_x - cx ) * point.m_nx + ( point.m_y - 100.0f ) * point.m_ny > 0;
 				on_b += point.m_on_b ? 1 : 0;

@@ -300,7 +300,7 @@ for its jobs forever.
 | What | Windows, client.dll | Linux, client.so |
 |---|---|---|
 | the pool, the number of renderers | `0x10a2eac0`, `0x10a2eac4` | `0x1a0f064`, `0x1a0f060` |
-| the renderer's constructor, where it makes the pool (`blob_pool_made`, `src/source_sdk/client/blobulator.h`) | `0x10422a50`, `0x10422c3e` | `0x1043d60`, `0x1044080` |
+| the renderer's constructor, where it makes the pool (`blob_pool_made`, `src/source_sdk/client/blobulator.h`) | `0x10422a50`, `0x10422c40` | `0x1043d60`, `0x1044081` |
 | its destructor | `0x104240e0` | `0x1043690` |
 | `IThreadPool` slots: start with a name, stop | 3, 5 | 23, 5 |
 
@@ -389,8 +389,8 @@ all three as they are (`engine/bridge/held_input.cpp`), or none of them:
   loop `0x100022f0` that `ResetInputState` calls (1 match in inputsystem.dll). It reads the
   input state index (`+0x99a`), the poll tick (`+0x3664`), the state size (`0x1660`) and the bits
   (`+0x99c`) at exactly the offsets kept, so a build that moves them doesn't match. `first_key_flags` =
-  `8A 04 F5 ? ? ? ? 8A D0` in `Key_Event` (`0x101a8530`, at `0x101a85cc`,
-  1 match in engine.dll); the flags byte of key 0 is the operand at +3. The table has 674 entries:
+  `04 F5 ? ? ? ? 8A D0 C0 EA` in `Key_Event` (`0x101a8530`, at `0x101a85cd`,
+  1 match in engine.dll); the flags byte of key 0 is the operand at +2. The table has 674 entries:
   `0x101a7dc0` counts the bound keys from `0x1068ece8` to `0x10690200`. The kbutton_t needs no
   signature: `find_button_call` reads the first `push imm32` followed by a `call` in each
   command's callback (the command found through `ICvar`); `+forward` and `-forward` give `KeyDown`
@@ -407,8 +407,8 @@ all three as they are (`engine/bridge/held_input.cpp`), or none of them:
     00`, the start of `ResetInputState` (slot 28, `0x11ed0`; 1 match). It reads the state index at
     `+0x99e`, counts 674 buttons (`0x2a2`), steps `0x1660` per state and reads the bits at `+0x9a0`:
     two bytes later than on Windows, the same stride, size and count. The poll tick is at `+0x3668`.
-  - `first_key_flags` = `0F B6 04 F5 ? ? ? ? 0F 94 C2 89 C1 C0 E9 03 83 E1 01 38 D1` in `Key_Event`
-    (`0x49cd90`, at `0x49ce47`; 1 match), the flags byte of key 0 as the operand at +4 (`0xbb7f04`).
+  - `first_key_flags` = `? ? ? ? 0F 94 C2 89 C1 C0` in `Key_Event`
+    (`0x49cd90`, at `0x49ce4b`; 1 match), the flags byte of key 0 as the operand at +0 (`0xbb7f04`).
     The table is at `0xbb7f00`, found through `bind` (`0x49c520`, the `"\"%s\" is not bound"`
     string), which reads the bind string at `0xbb7f00 + key * 8` and takes keys `0x72` to `0x2a1` as
     joystick keys, as on Windows. It has 674 entries: the next variable starts at `0xbb9410` =
@@ -453,7 +453,10 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
   driver's) go on; they don't touch the game's memory.
 - **Waits.** A condition variable or semaphore keeps its current state across a load (`waits.h`): a
   restored one would disagree with the thread that waits on it. Windows keeps these in the kernel.
-- **No write watch:** every load copies the whole arena back.
+- **No write watch:** every load copies the whole arena back. From 6.7 on the kernel can list the written pages
+  (`userfaultfd` and `PAGEMAP_SCAN`). That would save about 20 to 40 ms of a load of the last savestate and nothing of
+  another one's, too little for a second way to copy. What would change this: a measured load of an instant savestate
+  on a real graphics card takes more than 100 ms, and more than half of that is copying.
 - **Module data** starts with pages the loader made read-only after relocating them (RELRO). They
   can't change, so they aren't copied.
 - **The memory map** (`/proc/self/maps`) says whether a module's data can be written back. It can be long: WSL's
@@ -479,6 +482,18 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
   lists those start are in the arena, so after a load the two didn't match: the game crashed (`0x53176b`, called from
   `0x532f30`) or ran in circles in `0x536f20`, sooner or later depending on the projected light in view.
 
+**Where a load's time goes.** One hidden game in sp_a1_intro3 under WSL's software renderer, medians in ms, with
+`wake_workers` ([loads.md](loads.md), "The threads that sleep through a pause") off and on:
+
+| Load of | `wake_workers` | Whole | Waiting for the threads | Copying the arena | The rest |
+|---|---|---|---|---|---|
+| the last savestate, 322 MB of arena | off | 346 | 314 | 22 | 10 |
+| the last savestate | on | 89 | 7 | 31 | 49 |
+| another savestate, 322 and 394 MB in turns | off | 336 | 289 | 24 | 12 |
+| another savestate | on | 91 | 7 | 32 | 50 |
+
+With the row on, the copying and the rest take longer: the software renderer still keeps every core busy then.
+
 Found with the class names GCC keeps: the name, the type_info that points at it and the vtable
 after that. Slots were matched to the Windows ones above by their bodies.
 
@@ -495,5 +510,5 @@ after that. Slots were matched to the Windows ones above by their bodies.
 | Bink | valve_avi, which has Bink built in | `BinkOpen` `0x442b0`, `BinkClose` `0x44bc0`. `engine.so` has a copy too, which plays no video in a level |
 
 - **Status:** verified in game (`tests/game/cm_savestates.cfg`, with and without sound, and in
-  sp_a2_laser_intro with its elevator video playing). Loads take 0.24 to 0.4 s under WSL's software
-  renderer, and a savestate about 490 to 630 MB.
+  sp_a2_laser_intro with its elevator video playing). Loads take 0.1 to 0.4 s under WSL's software
+  renderer, and a savestate about 400 to 630 MB.

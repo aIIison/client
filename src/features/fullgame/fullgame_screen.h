@@ -29,12 +29,13 @@
 // board, and Play, Practice and Continue. what it does to the game goes through fullgame_actions_t. it is built when it
 // opens, and while it is closed no frame reaches it. game thread only.
 namespace p2sr::fullgame {
-	// what the screen asks of the client. any may be null.
+	// what the screen asks of the client. any may be null. a run that is going ends once the start of a new one worked,
+	// which the starts here see to: the pre-run check may hold them first, and Cancel there keeps the run.
 	struct fullgame_actions_t {
 		// start an official map, after switching to practice mode when practice is set.
 		bool ( *m_start )( void* context, const char* map, bool practice );
 
-		// load a save by name, after switching to practice mode when practice is set.
+		// start from a run save by name; practice as for m_start.
 		bool ( *m_load )( void* context, const char* save, bool practice );
 
 		// a coop category's map, played as a campaign run: at once when this game hosts its partner already,
@@ -69,6 +70,9 @@ namespace p2sr::fullgame {
 		// Play switches to Run mode first, whatever the mode was, through the client's mode switch; null keeps
 		// the mode.
 		void ( *m_run_mode )( void* context ){ };
+
+		// Continue: load the game's save by name, in the mode the player is in. a run that is going goes on.
+		bool ( *m_continue )( void* context, const char* save ){ };
 	};
 
 	// the board list's row window (ui/elements/row_window.h), bound as board_window.
@@ -123,8 +127,7 @@ namespace p2sr::fullgame {
 
 			fullgame_actions_t m_actions;
 
-			// the fullgame timer: Play and Practice end the run going as a reset, since the category starts
-			// again, and a run's demos played from the board show on it. null: neither.
+			// the fullgame timer: a run's demos played from the board show on it. null: they don't.
 			Timer* m_timer{ };
 
 			// the Board tab's cache and downloads live in the user data folder; null or empty: no Board tab.

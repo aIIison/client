@@ -70,7 +70,7 @@ namespace p2sr::preflight {
 
 	// more than the badge can give: the counting reasons, the pending rows,
 	// the modpacks and every rule broken at once, now or earlier.
-	constexpr std::size_t max_lines = 48;
+	inline constexpr std::size_t max_lines = 48;
 
 	// the lines for this setup, the counting ones first, in the order of the
 	// badge's reasons; how many were written. none: the setup is Run · legal.

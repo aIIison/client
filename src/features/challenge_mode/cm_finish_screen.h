@@ -95,8 +95,8 @@ namespace p2sr::cm {
 		static constexpr const char* document   = "screens/cm_finish/cm_finish.rml";
 
 		struct sources_t {
-			Ui*     m_ui;
-			Events* m_events;  // may be null: it never closes by itself, and a chamber can't start from the menu
+			Ui*              m_ui;
+			Events*          m_events;  // may be null: it never closes by itself, and a chamber can't start from the menu
 			finish_actions_t m_actions;
 
 			// the level select's times and the board column's boards: the
@@ -311,6 +311,9 @@ namespace p2sr::cm {
 		void          compare_splits( );
 		void          refresh_boards( );
 
+		// what the footer names for a comparison: the WR while it stands in for the chamber's picked run.
+		timer::comparison_t measured_against( timer::comparison_t comparison ) const;
+
 		// a board place's row while bound; null outside the window.
 		const finish_board_row_t* bound_place( std::int32_t place ) const noexcept;
 
@@ -350,6 +353,7 @@ namespace p2sr::cm {
 		std::int32_t m_after_leave{ menu_after_leave };  // the chamber to start at the menu, or one of the three above
 		std::int32_t m_watch_map{ -1 };
 		std::int64_t m_watch_demo{ };
+
 		chamber_list_t m_chamber_list{ chamber_list_t::browser };
 		chamber_list_t m_watch_list{ chamber_list_t::browser };  // after the demo this screen played
 
@@ -401,9 +405,11 @@ namespace p2sr::cm {
 		std::int32_t                 m_pb{ no_time };
 		std::int32_t                 m_board_tab{ };
 		std::int32_t                 m_board_cursor{ };
+
 		std::array< finish_board_row_t, max_finish_board_rows > m_board_rows{ };
 		std::size_t                                             m_board_count{ };
 		boards::board_panel_t                                   m_panel{ };
+
 		char         m_board_note[ 96 ]{ };  // why the board is empty, or how fresh it is
 		bool         m_has_board{ };
 		std::int32_t m_run_rank{ };

@@ -50,6 +50,11 @@ namespace p2sr {
 		return commands;
 	}
 
+	void UiBackend::drop_commands( ) {
+		const std::lock_guard lock{ m_command_mutex };
+		m_commands.clear( );
+	}
+
 	// a model destroyed before it was ever built (no device yet, or
 	// never one, as in the tests): drop what was queued for it and
 	// free its slot now, so models that come and go never run out.

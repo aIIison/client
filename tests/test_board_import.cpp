@@ -150,8 +150,23 @@ namespace p2sr::tests {
 				return m_boards.install( sources );
 			}
 
+			bool import_over( ) const {
+				return !m_boards.board_import( ).running( );
+			}
+
 			bool wait_import( ) {
-				return wait_until( m_boards, [ this ] { return !m_boards.board_import( ).running( ); } );
+				return wait_until( m_boards, [ this ] { return import_over( ); } );
+			}
+
+			bool import_over_a_second_later( ) const {
+				++g_board_now;
+				return import_over( );
+			}
+
+			// offline: the boards and then the import ask for the same scores, and the second request waits
+			// (Leaderboard::ask_again_after). so a second passes with each look.
+			bool wait_failed_import( ) {
+				return wait_until( m_boards, [ this ] { return import_over_a_second_later( ); } );
 			}
 
 			std::int64_t count( const char* sql ) const {
@@ -405,13 +420,13 @@ namespace p2sr::tests {
 
 			rig.m_network.m_online = false;
 			rig.m_boards.set_steam_id( import_steam_id );
-			const bool offline = rig.wait_import( ) &&
+			const bool offline = rig.wait_failed_import( ) &&
 			                     rig.m_boards.board_import( ).state( ) == boards::import_state_t::failed &&
 			                     untouched( ) && unmarked( ) && !rig.m_toasts.empty( ) &&
 			                     rig.m_toasts.back( ).second == toast_t::warning;
 
-			// back online, but the coop chamber's changelog fails after the
-			// scores and two changelogs came in.
+			// back online, but the coop chamber's changelog fails after the scores and two changelogs came in. the button
+			// asks at once: the clock stands still.
 			rig.m_network.m_online     = true;
 			rig.m_network.m_coop_fails = true;
 			const std::size_t toasts   = rig.m_toasts.size( );

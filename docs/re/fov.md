@@ -75,8 +75,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   (RVA `0x1cd330`), from its first byte.
 - **Used by:** `src/fixes/visuals/hold_fov.cpp: HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 83 EC 2C 53 56 57 33`.
-  The wildcards are the call to `0x101cc840` and two global operands.
-- **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58 C7 45 D4 00 00 00 00 56 C7 45 D8 00 00 00 00 C7 45 DC 00 00 00 00 C7 45 E0 00 00 00 00 C7 45 E4 00 00 00 00 E8 ? ? ? ? A1`
+- **Signature (Linux):** `55 89 E5 57 56 8D 75 D4 53 83 EC 58`
   (#232), the function `0xd7f840` from its first byte; 1 match in `client.so`. GCC doesn't
   inline the update: the one string reference (`Setting cl_fov to %f and cl_viewmodelfov to
   %f\n`, `0x1426634`, used at `0xd7fa6e`) sits in this function, which has 9 callers (the add
@@ -98,7 +97,6 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   first byte. Its first loop looks the removed slot up among the two split-screen slots.
 - **Used by:** `HoldFov::install` (#210).
 - **Signature (Windows):** `55 8B EC 8B 4D 08 83 EC 2C`.
-  The wildcard is the slot table's address.
 - **Signature (Linux):** none: the update is one function there (above).
 - **Matches:** 1 in `client.dll`.
 - **How found:** the second xref of the `cl_fov` ConVarRef (`0x109f5374`) → containing function
@@ -131,13 +129,13 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
   shape is generic: it matches more than 20 times across the module, so the range and the name are what pick it.
 - **Matches:** the pattern is the generic lazy-ConVarRef shape: 22 in the module, exactly 1 in
   each copy's first `0x400` bytes, which is the only range it is searched in. The code takes the
-  match only when it is the only one in the range.
+  one whose name operand points to `cl_fov\0`, and only when exactly one does.
 - **How found:** bytes read before the SetValue call in each copy.
 - **Evidence:** bytes at `0x101cd500` `ev_4da76ef7f904` and at `0x101cdba0` `ev_c8620e67afb6`.
 - **Confidence:** `observed`.
 - **Status:** `verified`.
-- **Risks:** a second lazy ConVarRef moving into the first `0x400` bytes; the match is then not
-  unique and the row stays off.
+- **Risks:** a second construction named `cl_fov` in the first `0x400` bytes, or none, leaves the
+  row off.
 
 ### The write of `cl_fov`: `m_write`, `m_skip` (`src/fixes/visuals/hold_fov.cpp`)
 

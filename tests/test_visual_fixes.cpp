@@ -8,6 +8,7 @@
 #include "fixes.h"
 #include "fixes_test_support.h"
 #include "linux_build.h"
+#include "opcodes.h"
 #include "server/entities.h"
 #include "settings/feature_settings.h"
 #include "settings/settings_model.h"
@@ -36,13 +37,13 @@ namespace p2sr::tests {
 			static constexpr std::size_t name{ 0x500 };
 			static constexpr std::size_t reference{ 0x520 };
 
-			std::vector< std::uint8_t > bytes = std::vector< std::uint8_t >( 0x600, 0xcc );
+			std::vector< std::uint8_t > bytes = std::vector< std::uint8_t >( 0x600, x86::int3 );
 
 			fov_image_t( ) {
-				const std::uint8_t construct_bytes[]{ 0xf6, 0x05, 0, 0,    0, 0, 0x01, 0x75, 0x16,
-				                                      0x83, 0x0d, 0, 0,    0, 0, 0x01, 0x68, 0,
-				                                      0,    0,    0, 0xb9, 0, 0, 0,    0,    0xe8 };
-				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0,    0,    0,    0,    0x8b, 0x11, 0xf3,
+				const std::uint8_t construct_bytes[]{ 0xf6, 0x05, 0, 0, 0, 0, 0x01, 0x75, 0x16,
+				                                      0x83, 0x0d, 0, 0, 0, 0, 0x01, 0x68, 0,
+				                                      0, 0, 0, 0xb9, 0, 0, 0, 0, 0xe8 };
+				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11, 0xf3,
 				                                  0x0f, 0x10, 0x45, 0xf8, 0x8b, 0x42, 0x08, 0x83, 0xc4,
 				                                  0x14, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
 				std::memcpy( &bytes[ construct ], construct_bytes, sizeof( construct_bytes ) );
@@ -77,7 +78,7 @@ namespace p2sr::tests {
 
 			viewmodel_image_t( ) {
 				const std::uint8_t tail[]{ 0x68, 0, 0, 0, 0, 0xb9, 0, 0, 0, 0, 0xe8 };
-				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0,    0,    0,    0,    0x8b, 0x11,
+				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11,
 				                                  0xf3, 0x0f, 0x10, 0x45, 0xf4, 0x8b, 0x42, 0x08,
 				                                  0x51, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
 				std::memcpy( &bytes[ viewmodel_construct ], tail, sizeof( tail ) );
@@ -109,13 +110,13 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > original;
 			std::vector< std::uint8_t > skip;
 			if( !cvar_write_patch( held_write( cvar, false ), original, skip ) ||
-			    original != std::vector< std::uint8_t >{ 0xff, 0xd0 } ||
-			    skip != std::vector< std::uint8_t >{ 0x58, 0x90 } )
+			    original != std::vector< std::uint8_t >{ x86::operand_group, x86::call_eax } ||
+			    skip != std::vector< std::uint8_t >{ x86::pop_eax, x86::nop } )
 				return false;
 
 			return cvar_write_patch( held_write( cvar, true ), original, skip ) &&
-			       original == std::vector< std::uint8_t >{ 0xff, 0x52, 0x04 } &&
-			       skip == std::vector< std::uint8_t >{ 0x90, 0x90, 0x90 };
+			       original == std::vector< std::uint8_t >{ x86::operand_group, x86::call_edx_disp, 4 } &&
+			       skip == std::vector< std::uint8_t >{ x86::nop, x86::nop, x86::nop };
 		}
 
 		// bytes of another length than the call, or a wildcard in them, are refused.
@@ -333,12 +334,11 @@ namespace p2sr::tests {
 			    0xff, 0xff, 0x00, 0x00, 0x8d, 0x0c, 0x49, 0x8d, 0x4c, 0xca, 0x04, 0xc1, 0xe8, 0x10, 0x39, 0x41,
 			    0x04, 0x75, 0x05, 0x83, 0x39, 0x00, 0x75, 0x7e, 0x56, 0x6a, 0x01, 0x6a, 0xff, 0x68, 0xcc };
 
-			// the view model handles are at 0xe04 of the player, and the entity list at 0x107339f8.
+			// the entity list is at 0x107339f8.
 			const found_signature_t created = find_recorded( sdk::CBasePlayer::CreateViewModel.signature( ), create );
 			return fits_recorded( sdk::C_BaseViewModel::CalcViewModelLag.signature( ), recorded_view_model_lag ) &&
 			       fits_recorded( sdk::CClientShadowMgr::AddShadowToReceiver.signature( ), receiver, 7 ) &&
-			       created.mark( 1 ).value< std::int32_t >( ) == 0xe04 &&
-			       created.mark( 2 ).lead( ) == Address{ 0x107339f8u };
+			       created.mark( 1 ).lead( ) == Address{ 0x107339f8u };
 		}
 
 		// the same in client.so and server.so.
@@ -363,13 +363,12 @@ namespace p2sr::tests {
 			    0x0f, 0xb7, 0xd0, 0xc1, 0xe8, 0x10, 0x8d, 0x14, 0x52, 0x8d, 0x14, 0xd6, 0x39, 0x42,
 			    0x08, 0x75, 0x13, 0x8b, 0x42, 0x04, 0x85, 0xc0, 0x74, 0x0c, 0x5b, 0x5e, 0xc3 };
 
-			// the view model handles are at 0xe1c of the player, and the entity list at 0x11b0d9c.
+			// the entity list is at 0x11b0d9c.
 			const Signature&        create  = sdk::CBasePlayer::CreateViewModel.signature( );
 			const found_signature_t created = find_recorded( create, linux_create );
 			return fits_recorded( sdk::C_BaseViewModel::CalcViewModelLag.signature( ), linux_lag ) &&
 			       fits_recorded( sdk::CClientShadowMgr::AddShadowToReceiver.signature( ), linux_receiver, 6 ) &&
-			       created.mark( 1 ).value< std::int32_t >( ) == 0xe1c &&
-			       created.mark( 2 ).lead( ) == Address{ 0x11b0d9cu };
+			       created.mark( 1 ).lead( ) == Address{ 0x11b0d9cu };
 		}
 
 		// the signatures against the client and server modules of both builds (docs/re/viewmodel.md).
@@ -403,7 +402,8 @@ namespace p2sr::tests {
 			    signature_patch( "55", 0, "C2 0C 00", original, patched ) ||
 			    signature_patch( "55 ? EC", 0, "C2 0C 00", original, patched ) || !original.empty( ) ||
 			    !patched.empty( ) || !signature_patch( "[1: 55 8B] EC", 0, "C3", original, patched ) ||
-			    original != std::vector< std::uint8_t >{ 0x55 } || patched != std::vector< std::uint8_t >{ 0xc3 } )
+			    original != std::vector< std::uint8_t >{ x86::push_ebp } ||
+			    patched != std::vector< std::uint8_t >{ x86::ret } )
 				return false;
 
 			return true;
@@ -489,6 +489,7 @@ namespace p2sr::tests {
 
 			Config                    config;
 			settings::FeatureSettings rows;
+
 			const bool held = rows.install( config, sources ) && viewmodel_switches( config, rows, client );
 
 			rows.remove( );

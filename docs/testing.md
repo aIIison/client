@@ -26,7 +26,7 @@ touch it. The exception is `game_test.ps1 -Fast` on Windows: it plays one server
 busy computer can't change what happens, and it starts beside up to five other `-Fast` runs or
 `coop_test.ps1`'s two copies. Never beside the user's game or a run at the game's own speed.
 
-Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
+Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86/Release` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
 `-KeepData`, which keeps the run's user data folder (the client's logs, DXVK's
 `portal2_d3d9.log` and the game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps
@@ -79,12 +79,14 @@ package the way a tester would.
      `Start-BackgroundGame`), so a test copy never asks Windows Firewall for access. Each build
      folder's `p2sr.exe` would otherwise be a new program and prompt the player again.
      `Start-BackgroundGame` also adds `-p2sr_no_focus_sleep`, which turns the client's
-     *Don't sleep when unfocused* row on in that run's data folder (#563): a game that never has
+     *Full speed in the background* row on in that run's data folder (#563): a game that never has
      focus would otherwise run at about 20 fps. A test that measures the stock unfocused rate
      turns it off with `p2sr_feature no_focus_sleep 0`.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
      isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
-     the player's screen. Its profile is its own too (#868), made by `New-LinuxTestProfile` in
+     the player's screen. Both end with the game they started, so `tests/game/game_restart.ps1`,
+     whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`). The
+     game's profile is its own too (#868), made by `New-LinuxTestProfile` in
      `scripts/lib/game_process.ps1` under `/tmp/p2sr-test` like the Windows one: a `gameinfo.txt`
      that mounts the install's folders by absolute path, its own `cfg/` and hard links to the
      workshop maps. The engine lowercases the paths it opens, so a `TMPDIR` with capitals is
@@ -123,6 +125,10 @@ before and after a run that writes `config.cfg` and another config. The Linux en
 such setting: there `cl_cloud_settings` starts at 0x7fff or 0 and its change callback writes
 nothing. It waits until no other Portal 2 is open, so the player's own game can't change the
 files during the run, and names files without the account folder.
+
+`tests/game/quit.ps1` quits the game right after its start, from the menu, from a level and from split screen, and checks
+that each one ends by itself and whole ([renderer.md](re/renderer.md#quitting-who-ends-the-device)). `game_test.ps1`
+ends the game itself at PASS, so a crash while quitting doesn't show there.
 
 `tests/game/config_saving.ps1` has the game write a real `config.cfg`: it makes the profile's own writable once
 the game has shown, with a config of another name, that nothing it writes goes to the cloud. A test's own
@@ -168,7 +174,7 @@ too: a script that needs a log after it turns it on again.
 `p2sr_ui_probe` clicks, types and scrolls only in a test launch; elsewhere it just reports.
 
 The client's status lines and traces (a feature's "the panel was kept hidden", the loading
-lines, the recorded partner's waits) print only while Settings > General > Show client details
+lines, the recorded partner's waits) print only while Settings > General > Client details
 is on (#1036). A script that reads them starts with `+p2sr_hold console_details`, which
 holds the row on for the run without saving it; errors and command answers always print.
 

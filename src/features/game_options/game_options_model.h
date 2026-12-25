@@ -309,6 +309,7 @@ namespace p2sr::game_options {
 			const char* m_command;
 			const char* m_label;
 			const char* m_group;
+			const char* m_description;  // empty for a setting's bind or a custom action
 		};
 
 		std::vector< key_command_t > key_commands( ) const;
@@ -521,6 +522,7 @@ namespace p2sr::game_options {
 		video_mode_t   m_video{ };
 		bool           m_video_known{ };
 		display_mode_t m_display{ display_mode_t::unknown };  // picked here when the engine can't say
+
 		std::array< os::display_size_t, os::max_display_sizes >     m_display_sizes{ };
 		std::size_t                                                 m_display_size_count{ };
 		std::array< os::display_size_t, os::max_display_sizes + 1 > m_resolutions{ };

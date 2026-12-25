@@ -218,7 +218,7 @@ namespace p2sr::viewsnaps {
 		return dividers;
 	}
 
-	// the count dividers an armed step sets: picked for each axis with Auto count divider on, else
+	// the count dividers an armed step sets: picked for each axis with Automatic divider on, else
 	// srconfigs' one value on both.
 	inline axis_dividers_t snap_dividers( const snap_step_t& step, const snap_values_t& values, float own_sensitivity,
 	                                      float own_yaw, bool auto_divider ) noexcept {

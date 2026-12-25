@@ -115,9 +115,12 @@ namespace p2sr::game_options {
 			};
 
 			constexpr tag_t tags[]{
-			    { settings::only_in::challenge_mode, "CM" }, { settings::only_in::orange, "Orange" },
-			    { settings::only_in::blue, "Blue" },         { settings::only_in::coop, "Coop" },
-			    { settings::only_in::practice, "Prac" },     { settings::only_in::fullgame, "Full" },
+			    { settings::only_in::challenge_mode, "CM" },
+			    { settings::only_in::orange, "Orange" },
+			    { settings::only_in::blue, "Blue" },
+			    { settings::only_in::coop, "Coop" },
+			    { settings::only_in::practice, "Prac" },
+			    { settings::only_in::fullgame, "Full" },
 			    { settings::only_in::single_player, "SP" },
 			};
 
@@ -483,6 +486,8 @@ namespace p2sr::game_options {
 			found.m_command = row.m_command;
 			found.m_name    = name_of( found.m_command );
 			found.m_keys    = keys_doing( found.m_command, place );
+
+			found.m_description = row.m_description;
 
 			const bool wanted = filter == map_filter_t::all ||
 			                    ( filter == map_filter_t::no_key && found.m_keys.empty( ) ) ||

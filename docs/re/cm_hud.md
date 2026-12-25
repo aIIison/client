@@ -41,10 +41,9 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
   function's one vtable slot (`Module::unique_slot`), calls the original and keeps its yes only
   while the row is on.
 - **Signature (Windows):** `56 8B F1 E8 ? ? ? ? 84 C0 74 08`, the
-  whole function (24 bytes); the wildcards are the call to the challenge mode test and the tail
-  jump's displacement.
+  function's first 12 bytes; the wildcards are the call to the challenge mode test.
 - **Signature (Linux):** `client.so` `0xd26100` (#514):
-  `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66 90 90 B8`
+  `53 83 EC 14 8B 5C 24 1C 53 E8 ? ? ? ? 83 C4 10 84 C0 75 0B 83 C4 08 31 C0 5B C3 8D 74 26 00 89 5C 24 10 83 C4 08 5B E9 ? ? ? ? 66`
   (one match).
   - The body does the same as on Windows, cdecl with `this` on the stack: it calls the panel's
     challenge mode test `0xd25b20` (the game rules' slot at `+0x88`, one later than on Windows,
@@ -60,8 +59,8 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
     to the primary base; `0xd26100`'s only reference is that slot.
   - The 41 bytes of the function alone match twice: `0xea2b60`, another class's draw test with
     the same shape (its own test `0xea2af0`, a tail jump to `0xea2a40`), which IDA finds no
-    reference to. The signature adds the alignment and the start
-    of the next function (`mov eax, 0x13de1b4`), which makes it one match.
+    reference to. The signature adds the first byte of the
+    alignment (`66`, where the other one has `90`), which makes it one match.
 - **Matches:** 1 in `client.dll` (script byte count). The function's address is stored once in
   the module, at `0x10817370` (REA xrefs list only that reference).
 - **How found:**
@@ -90,7 +89,7 @@ So the cleanest way to hide it is its draw test, as for the coop score panel (co
   on, and the hidden line again when it is switched off. Linux (#514, 2026-12-02): the same run
   on a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound) logs the same
   three lines in the same order.
-- **Risks:** a game update that changes the function's bytes or adds a second reference to it:
+- **Risks:** a game update that changes the signature's bytes or adds a second reference to the function:
   then the signature or `unique_slot` fails, the row is unavailable, the panel shows as stock and
   `p2sr_status` says why. Another tool that hooks the same slot after us wins ("a later owner
   wins"); ours then never runs and the panel draws as that tool decides.

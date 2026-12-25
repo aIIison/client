@@ -117,12 +117,12 @@ namespace p2sr::coop {
 	// why the swap can't be asked for now (HostSwap::blocker); none when it can.
 	enum class swap_blocker_t : std::uint8_t {
 		none,
-		off,            // the coop lobby or the coop link row is off
-		incomplete,     // the client's coop lobby isn't connected to the game
 		not_coop,       // not in online coop
 		splitscreen,    // both players on this computer
-		link_off,       // the coop link isn't on
 		stock_partner,  // the partner runs the stock game
+		off,            // the coop lobby or the coop link row is off
+		incomplete,     // the client's coop lobby or its coop link couldn't start
+		link_off,       // the coop link isn't on
 		unknown,        // the partner's client isn't known yet
 		older,          // the partner's client is older than swap_protocol
 		no_steam_id,    // this player's Steam account isn't known
@@ -236,9 +236,8 @@ namespace p2sr::coop {
 		}
 
 		// what a swap needs.
-		bool        complete( ) const noexcept;
-		bool        linked( ) const noexcept;
-		const char* partner_name( ) const noexcept;
+		bool complete( ) const noexcept;
+		bool linked( ) const noexcept;
 
 		// the handshake: what this side says, and what it hears in each phase.
 		bool        speak( swap_asker_t asker, swap_step_t step );

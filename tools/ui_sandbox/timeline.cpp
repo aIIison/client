@@ -112,9 +112,15 @@ namespace p2sr::sandbox {
 		// the step named what, when there is one.
 		bool step_kind( const std::string& what, kind_t& kind ) {
 			constexpr std::pair< const char*, kind_t > kinds[]{
-			    { "move", kind_t::move },   { "glide", kind_t::glide },     { "drag", kind_t::drag },
-			    { "press", kind_t::press }, { "release", kind_t::release }, { "click", kind_t::click },
-			    { "wheel", kind_t::wheel }, { "key", kind_t::key },         { "type", kind_t::type },
+			    { "move", kind_t::move },
+			    { "glide", kind_t::glide },
+			    { "drag", kind_t::drag },
+			    { "press", kind_t::press },
+			    { "release", kind_t::release },
+			    { "click", kind_t::click },
+			    { "wheel", kind_t::wheel },
+			    { "key", kind_t::key },
+			    { "type", kind_t::type },
 			    { "probe", kind_t::probe },
 			};
 

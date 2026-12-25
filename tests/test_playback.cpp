@@ -125,6 +125,7 @@ namespace p2sr::tests {
 			// watched splits.
 			const std::string                         coop = fixture( "map_coop_47825.json" );
 			std::vector< leaderboard::board_entry_t > runs;
+
 			const bool parsed = leaderboard::parse_coop_board( coop.data( ), coop.size( ), runs );
 			rig.m_boards.set_board( "mp_coop_doors", runs, board_status_t::ok, leaderboard::source_t::new_boards,
 			                        g_board_now );
@@ -169,7 +170,10 @@ namespace p2sr::tests {
 			                     wait_until( rig.m_boards, [ & ] { return says_side_missing( rig ); } ) &&
 			                     rig.m_log.m_switched.empty( );
 
-			return sides && other && first && back && missing;
+			// pressed again it is asked for at once, and plays.
+			rig.m_network.m_missing.clear( );
+
+			return sides && missing && side_changes_to( rig, "board_556.dem" );
 		}
 
 		// the ghost raced against the run is the demo of the same robot.
@@ -428,7 +432,7 @@ namespace p2sr::tests {
 			watch.install( { &events, log_list_play, log_list_back, &log, list_ends } );
 
 			game_state_t state{ };
-			const auto frame = [ & ]( bool playing, bool loading ) { watch_frame( events, state, playing, loading ); };
+			const auto   frame = [ & ]( bool playing, bool loading ) { watch_frame( events, state, playing, loading ); };
 
 			const std::vector< std::string > paths{ "/x/a.dem", "/x/b.dem", "/x/c.dem", "/x/d.dem" };
 

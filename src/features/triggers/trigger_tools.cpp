@@ -298,6 +298,9 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggerTools::request_stop( ) {
+		// an import that is only previewed goes first: it isn't a change to ask about.
+		m_share.close( );
+
 		// nothing unsaved: just stop.
 		if( !m_editor.dirty( ) ) {
 			stop( );
@@ -305,7 +308,6 @@ namespace p2sr::triggers {
 		}
 
 		// the prompt takes the place of the panel's buttons.
-		m_share.close( );
 		m_stop_prompt = true;
 		dirty( "stop_prompt" );
 
@@ -376,9 +378,11 @@ namespace p2sr::triggers {
 	}
 
 	void TriggerTools::show_added( const char* where ) {
-		char text[ 128 ];
-		std::snprintf( text, sizeof( text ), "Added %s%s. Save to use it.",
-		               m_editor.set( ).m_rules.back( ).m_name.c_str( ), where );
+		// an import that is only previewed is saved by its own button.
+		const char* button = m_editor.previewing( ) ? "Import" : "Save";
+		char        text[ 128 ];
+		std::snprintf( text, sizeof( text ), "Added %s%s. %s to use it.",
+		               m_editor.set( ).m_rules.back( ).m_name.c_str( ), where, button );
 		say( text );
 		redraw( );
 		publish( );
@@ -438,7 +442,9 @@ namespace p2sr::triggers {
 		const std::string name  = m_editor.set( ).m_rules[ index ].m_name;
 		m_editor.remove( index );
 
-		say( ( "Removed " + name + ". Undo or Ctrl+Z puts it back." ).c_str( ) );
+		// undo takes back an import only as a whole.
+		const char* way_back = m_editor.previewing( ) ? "" : " Undo or Ctrl+Z puts it back.";
+		say( ( "Removed " + name + "." + way_back ).c_str( ) );
 		redraw( );
 		publish( );
 
@@ -479,7 +485,12 @@ namespace p2sr::triggers {
 		return true;
 	}
 
+	// an import that is only previewed isn't the player's set yet: Import saves it.
 	bool TriggerTools::save( ) {
+		return !m_editor.previewing( ) && save_set( );
+	}
+
+	bool TriggerTools::save_set( ) {
 		std::string error;
 
 		if( !m_editor.editing( ) || !m_editor.save( m_sources.m_user_data, error ) ) {
@@ -555,7 +566,7 @@ namespace p2sr::triggers {
 
 			const map_entity_t& entity = m_entities.m_entities[ pick.m_entity ];
 			const zone_t        box{ entity.m_center, entity.m_size, entity.m_yaw };
-			const bool tied = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
+			const bool          tied = pick.m_rule >= 0 && static_cast< std::size_t >( pick.m_rule ) < set.m_rules.size( );
 
 			if( tied ) {
 				const rule_t& rule = set.m_rules[ static_cast< std::size_t >( pick.m_rule ) ];

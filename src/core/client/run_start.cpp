@@ -113,9 +113,15 @@ namespace p2sr {
 		if( m_instant_restart.busy( ) )
 			return true;
 
+		const restart::reset_kind_t kind = m_restart.plan( ).m_kind;
+
 		// nothing to restart: the restart says why, and nothing waits.
-		if( m_restart.plan( ).m_kind == restart::reset_kind_t::unavailable )
+		if( kind == restart::reset_kind_t::unavailable )
 			return m_restart.request( );
+
+		// Reload level leaves a full game run alone and says so.
+		if( how == restart_t::reload && restart::resets_run( kind ) )
+			return m_restart.request_reload( );
 
 		// the check restarts it once nothing holds the run.
 		preflight::start_t start{ };
@@ -141,7 +147,7 @@ namespace p2sr {
 	}
 
 	bool RunPart::reload_now( const char*, const char* ) {
-		return m_restart.request( );
+		return m_restart.request_reload( );
 	}
 
 	bool RunPart::resume_and_restart( const char*, const char* ) {
@@ -167,8 +173,8 @@ namespace p2sr {
 		keep_challenge_mode( map );
 	}
 
-	// the client's old key settings become game binds. at the first frame it would be too
-	// early: the game's config runs a second time a little later and starts with unbindall.
+	// the client's old key settings become game binds, and a first start gives Restart its key. at the first frame it
+	// would be too early: the game's config runs a second time a little later and starts with unbindall.
 	void RunPart::move_old_keys_once( ) {
 		SettingsPart& settings = m_client->settings( );
 
@@ -188,11 +194,10 @@ namespace p2sr {
 		game_options::move_old_commands( binds );
 		const std::size_t moved = game_options::move_old_keys( m_client->config( ), binds );
 
-		// tell the player where they are now.
+		// tell the player how many keys changed.
 		if( moved > 0 )
-			console_detail( "[p2sr] binds: %u keys of the client's old key settings are game binds now (the "
-			                "Keys & mouse page lists them)\n",
-			                static_cast< unsigned >( moved ) );
+			console_detail( "[p2sr] binds: %u key%s got the client's commands (the Keys & mouse page lists them)\n",
+			                static_cast< unsigned >( moved ), moved == 1 ? "" : "s" );
 	}
 
 	// Practice's Edit triggers started a map: its editor opens there. any other map ends the wait.

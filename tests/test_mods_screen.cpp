@@ -326,10 +326,15 @@ namespace p2sr::tests {
 			screen.key( ui_key::right );
 			const bool worked = !config.toggle( shown ) && settings.page_model( ).focused( ) == size &&
 			                    config.decimal( size ) > 1.0f && ui.showing( mods::ModsScreen::screen_id );
+
+			// Restore defaults, then Esc: the bar with Undo shows over the list too, so Ctrl+Z works there.
+			const bool restored = settings.restore_page_rows( ) && config.toggle( shown );
 			screen.key( ui_key::escape );
 			const bool left = screen.viewing( ) == -1 && ui.showing( mods::ModsScreen::screen_id );
+			screen.key( ui_key::z, false, true );
+			const bool undone = !config.toggle( shown ) && config.decimal( size ) > 1.0f;
 
-			return keyed && worked && left;
+			return keyed && worked && restored && left && undone;
 		}
 
 		bool search_opens_mod_settings( mods_page_t& page, const jumps_settings_t& ids ) {
@@ -347,6 +352,11 @@ namespace p2sr::tests {
 			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
 			                   screen.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) &&
 			                   ui.showing( mods::ModsScreen::screen_id );
+
+			// the arrows go on from it.
+			screen.key( ui_key::down );
+			const bool onward = settings.page_model( ).focused( ) == page.m_config.find( "jumps_reset" );
+
 			screen.back( );
 			const bool cleared = settings.highlight( ) == -1;
 			settings.show( -1 );
@@ -358,7 +368,7 @@ namespace p2sr::tests {
 			                       ui.showing( mods::ModsScreen::screen_id ) &&
 			                       !ui.showing( settings::SettingsScreen::screen_id );
 
-			return found && cleared && from_list;
+			return found && onward && cleared && from_list;
 		}
 
 		// a mod's settings show on the Mods page: its settings button opens them, Back

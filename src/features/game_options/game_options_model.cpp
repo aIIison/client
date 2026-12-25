@@ -506,7 +506,7 @@ namespace p2sr::game_options {
 		std::size_t count{ };
 		for( std::size_t index = 0; index < options_size; ++index ) {
 			const option_t& option = options[ index ];
-			const bool      video = option.m_special == special_t::resolution || option.m_special == special_t::display;
+			const bool      video  = option.m_special == special_t::resolution || option.m_special == special_t::display;
 			if( !m_values[ index ].m_present || option.m_kind == option_kind_t::key || video )
 				continue;
 

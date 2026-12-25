@@ -15,8 +15,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 // watching demos: the way back from one, the playback controls, the Demos screen and the PB demos.
@@ -88,8 +89,8 @@ namespace p2sr {
 		sources.m_starting    = start_callback< &demos::DemoStart::starting >;
 		sources.m_seek_parity = start_callback< &demos::DemoStart::seek_parity >;
 		sources.m_jumping     = start_callback< &demos::DemoStart::jump >;
-		sources.m_demo_tick = demos_callback< &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
-		sources.m_demo_ends = engine_callback< &EngineBridge::demo_ends >;
+		sources.m_demo_tick   = demos_callback< &DemosPart::m_demo_start_engine, &demos::EngineStartFix::playback_tick >;
+		sources.m_demo_ends   = engine_callback< &EngineBridge::demo_ends >;
 
 		// a coop run has a demo from each side.
 		sources.m_other_side      = boards_callback< &boards::Boards::other_side >;
@@ -203,26 +204,15 @@ namespace p2sr {
 
 	// -- the PB demos on this computer --
 
-	// a chamber's newest one.
+	// a chamber's newest one. without its file it doesn't count, so the one on the boards can play instead.
 	bool DemosPart::local_pb( const char* map, demo_t& pb ) const {
-		// the map's demos, the newest first.
-		std::vector< demo_t > found( 64 );
-		const std::size_t     count = m_client->store( ).demos( map, found.data( ), found.size( ) );
+		if( !demos::find_pb_demo( m_client->store( ), map, pb ) )
+			return false;
 
-		for( std::size_t index = 0; index < count; ++index ) {
-			const demo_t& demo = found[ index ];
+		const std::string path = m_demo_folder + "/" + pb.m_file;
+		std::error_code   error;
 
-			// a fullgame run's demos are in their run's folder, and no chamber's.
-			const bool in_folder = std::strchr( demo.m_file, '/' ) != nullptr;
-
-			if( !demo.m_pb || in_folder )
-				continue;
-
-			pb = demo;
-			return true;
-		}
-
-		return false;
+		return std::filesystem::exists( std::filesystem::u8path( path ), error );
 	}
 
 	bool DemosPart::play_local_pb( const char* map ) {

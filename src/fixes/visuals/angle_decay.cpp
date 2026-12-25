@@ -57,17 +57,18 @@ namespace p2sr {
 		// the game passes the argument in st0 and wants the result there, and precise_acos is a cdecl function. its
 		// float comes back in st0 already, so the code is: sub esp, 4; fstp dword [esp]; call precise_acos; add esp,
 		// 4; ret. nothing in ApplyMouse keeps a caller-saved register across the call (docs/re/angle_decay.md).
-		const std::size_t size = os::page_size( );
-		auto* const thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
+		const std::size_t size  = os::page_size( );
+		auto* const       thunk = static_cast< std::uint8_t* >( os::allocate_pages( size, os::protection_t::read_write ) );
 		if( !thunk )
 			return false;
 
 		// put the code together: up to the call, the call, and the rest.
-		std::vector< std::uint8_t > code{ 0x83, 0xec, 0x04, 0xd9, 0x1c, 0x24 };
+		std::vector< std::uint8_t > code{ x86::arithmetic_rm_imm8, x86::sub_esp, 4,
+		                                  x86::float_group, x86::fstp_sib, x86::at_esp };
 		const auto                  call = x86::relative_call( Address{ thunk + code.size( ) },
 		                                                       Address{ reinterpret_cast< void* >( &precise_acos ) } );
 		code.insert( code.end( ), call.begin( ), call.end( ) );
-		code.insert( code.end( ), { 0x83, 0xc4, 0x04, 0xc3 } );
+		code.insert( code.end( ), { x86::arithmetic_rm_imm8, x86::add_esp, 4, x86::ret } );
 		std::memcpy( thunk, code.data( ), code.size( ) );
 
 		// from here on the page is only run, never written.
@@ -155,11 +156,9 @@ namespace p2sr {
 	}
 
 	bool AngleDecay::hold_still( int passes, float mouse_y, float ( &angles )[ 3 ] ) const {
-		// the input object has to be the one whose method table holds ApplyMouse, which does nothing without a local
-		// player.
+		// ApplyMouse does nothing without a local player.
 		sdk::CInput* const input = installed( ) && m_input ? *m_input : nullptr;
-		if( !input || Address{ *( &input->ApplyMouse ).m_slot } != m_function.m_address ||
-		    !sdk::C_BasePlayer::GetLocalPlayer( -1 ) )
+		if( !input || !sdk::C_BasePlayer::GetLocalPlayer( -1 ) )
 			return false;
 
 		// ApplyMouse writes the mouse into a user command. the game's is smaller than this.

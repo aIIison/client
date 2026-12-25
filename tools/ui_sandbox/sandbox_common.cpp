@@ -142,8 +142,12 @@ namespace p2sr::sandbox {
 			m_settings.select_section( m_options.m_mid_section.c_str( ) );
 		else if( m_options.m_mid == "menu" )
 			m_settings.press_row( m_config.find( m_options.m_mid_menu.c_str( ) ), 1 );
-		else if( m_options.m_mid == "row" )
-			m_settings.focus_page_row( m_config.find( m_options.m_mid_row.c_str( ) ), true );
+		else if( m_options.m_mid == "row" ) {
+			// the line under the rows says what that row does.
+			const setting_id_t row = m_config.find( m_options.m_mid_row.c_str( ) );
+			m_settings.focus_page_row( row, true );
+			m_settings.hover_row( row );
+		}
 		else if( m_options.m_mid == "practice" )
 			m_session.switch_to_practice( );
 		else if( m_options.m_mid == "keys" )
@@ -345,10 +349,6 @@ namespace p2sr::sandbox {
 			m_triggers.tick( static_cast< std::int32_t >( parameters.BackBufferWidth ),
 			                 static_cast< std::int32_t >( parameters.BackBufferHeight ), seconds );
 
-		// the panel's frame listener in the client.
-		if( m_options.m_session )
-			m_session.settle( );
-
 		if( m_options.m_pause )
 			m_pause.frame( );
 
@@ -517,6 +517,18 @@ namespace p2sr::sandbox {
 
 		print_probe( );
 		std::printf( "ui warnings: %u\n", backend.warnings( ) );
+
+		// as when the game quits: the UI lets go of the device first. each object there holds a reference on it, and
+		// after that only the one of its maker is left.
+		backend.release_device( );
+		m_cursor.release( );
+		m_device->AddRef( );
+		const unsigned long left = m_device->Release( );
+		m_kept_device            = left != 1;
+
+		if( m_kept_device )
+			std::printf( "the UI kept something on the device: %lu references instead of 1\n", left );
+
 		backend.detach( );
 	}
 

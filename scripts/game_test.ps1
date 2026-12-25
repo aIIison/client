@@ -67,14 +67,12 @@ $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/game_process.ps1')
 
 $scriptPath = (Resolve-Path -LiteralPath $Script).Path
-if (-not $Build) {
-    $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 $bootName = if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }
 $boot = Join-Path $Build $bootName
-if (-not (Test-Path -LiteralPath $boot)) { Write-Error "no boot binary at $boot; run scripts/build.ps1 first."; exit 2 }
-if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.'; exit 2 } }
+if (-not (Test-Path -LiteralPath $boot)) { Write-Error "no boot binary at $boot; run scripts/build.ps1 first." -ErrorAction Continue; exit 2 }
+if (-not $Game) { try { $Game = Find-GameRoot } catch { Write-Error 'Portal 2 not found; pass -Game <folder>.' -ErrorAction Continue; exit 2 } }
 
 # the client's user data for this run only: its log holds the result, and
 # the player's own data folder is never touched.
@@ -111,7 +109,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $data 'logs') | Out-Null
 if ($Fast) {
     $text = [IO.File]::ReadAllText($scriptPath)
     $levelStart = '(?m)^p2sr_wait_event level_start[^\r\n]*'
-    if ($text -notmatch $levelStart) { Write-Error "-Fast needs a script that waits for level_start: $Script"; exit 2 }
+    if ($text -notmatch $levelStart) { Write-Error "-Fast needs a script that waits for level_start: $Script" -ErrorAction Continue; exit 2 }
     $text = [regex]::Replace($text, $levelStart, "`$0`nfps_max 0`nhost_framerate 0.01666667")
     $text = [regex]::Replace($text, '(?m)^p2sr_wait_seconds ([\d.]+)', { param($wait) 'p2sr_wait ' + [math]::Ceiling(60 * [double]::Parse($wait.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)) })
     $scriptPath = Join-Path $runFolder 'fast_test.cfg'
@@ -144,7 +142,7 @@ try {
     try {
         $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop
     } catch {
-        Write-Error $_.Exception.Message
+        Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2
     }
     Write-Host "started Portal 2 (pid $($started.Root)), $(if ($SameDesktop) { 'hidden on your desktop' } else { 'on a desktop of its own' }) and muted"

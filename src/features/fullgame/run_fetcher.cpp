@@ -519,14 +519,14 @@ namespace p2sr::run_demos {
 
 		// every path is checked before anything is written, so a zip with one path outside its folder gives
 		// nothing at all.
-		if( !zip::read( archive, &pass_over, nullptr, problem, max_demo, &want_none ) ) {
+		if( !zip::read( archive, &pass_over, nullptr, problem, demos::max_demo_size, &want_none ) ) {
 			const bool outside = problem.find( "outside" ) != std::string::npos;
 			add_problem( link, outside ? "The zip holds a path outside its folder, so nothing was taken from it"
 			                           : "The zip couldn't be read" );
 			return;
 		}
 
-		if( !zip::read( archive, member_callback< &Fetcher::take_zipped >, this, problem, max_demo, &want_demo ) )
+		if( !zip::read( archive, member_callback< &Fetcher::take_zipped >, this, problem, demos::max_demo_size, &want_demo ) )
 			add_problem( link, "The zip couldn't be read" );
 	}
 

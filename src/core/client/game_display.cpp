@@ -76,11 +76,11 @@ namespace p2sr {
 
 		// the display adjustments join the render hook once it draws. the first frame comes before the fixes'
 		// (restore_options runs r_intensity, which this registers).
-		const bool listens =
-		    events.add_listener< frame_event_t >( game_callback< &GamePart::attach_display >, m_client ) &&
-		    events.add_listener< client_shutdown_event_t >( game_callback< &GamePart::remove_display >, m_client );
+		m_client->require( events.add_listener< frame_event_t >( game_callback< &GamePart::attach_display >, m_client ),
+		                   "display adjustments unavailable: no room for their frame listener" );
 
-		m_client->require( listens, "display adjustments unavailable: no room for their listeners" );
+		m_client->require( events.add_listener< client_shutdown_event_t >( game_callback< &GamePart::leave_device >, m_client ),
+		                   "a quit can crash: no room for the listener that leaves the graphics device" );
 	}
 
 	// the first frame, once.
@@ -139,10 +139,13 @@ namespace p2sr {
 		m_fixes.attach_display( nullptr );
 	}
 
-	void GamePart::remove_display( const client_shutdown_event_t& ) {
+	// the client itself stops only after the game's main has returned. the connection to the X server is closed by then,
+	// and a driver that ends the device after that can crash.
+	void GamePart::leave_device( const client_shutdown_event_t& ) {
 		m_fixes.release_display( );
 		m_render.set_display( nullptr );
 		m_display.remove( );
+		m_render.release_device( );
 	}
 
 	// -- the bundled DXVK --
@@ -182,8 +185,8 @@ namespace p2sr {
 		}
 
 		// the loader's environment: a manifest in the user data folder names the core library.
-		const std::uintptr_t core = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
-		const std::string    path = core ? os::module_path( core ) : std::string{ };
+		const std::uintptr_t        core   = os::module_containing( reinterpret_cast< const void* >( &VulkanLayer::negotiate ) );
+		const std::string           path   = core ? os::module_path( core ) : std::string{ };
 		const std::filesystem::path folder = std::filesystem::u8path( m_client->user_data( ) ) / "vulkan";
 		std::string                 problem;
 

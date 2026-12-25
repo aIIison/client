@@ -41,7 +41,7 @@ namespace p2sr {
 			                                               m_client->run( ).m_fullgame );
 
 			m_client->require( installed,
-			                   "the fullgame HUD element couldn't start: the UI refused its document or data" );
+			                   "the full game HUD element couldn't start: the UI refused its document or data" );
 		}
 
 		// the viewsnap hint.
@@ -244,15 +244,20 @@ namespace p2sr {
 		m_client->require( feature_t::custom_crosshair, installed, why );
 		m_client->require( feature_t::custom_quickhud, installed, why );
 
-		// a button beside the style opens the folder of the player's own pictures.
+		// a button beside both styles opens the folder of the player's own pictures; a line under each names the ones
+		// it can't list.
 		if( installed && sources.m_ui && !m_crosshair.folder( ).empty( ) ) {
 			settings::row_tool_t folder{ };
 			folder.m_setting     = crosshair::style_setting;
 			folder.m_labels[ 0 ] = "Open folder";
 			folder.m_act         = hud_callback< &HudPart::open_crosshair_folder >;
+			folder.m_note        = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_pictures >;
 			folder.m_context     = m_client;
 			folder.m_beside      = true;
+			settings.set_row_tool( folder );
 
+			folder.m_setting = crosshair::quickhud_style_setting;
+			folder.m_note    = hud_callback< &HudPart::m_crosshair, &crosshair::Crosshair::left_out_sets >;
 			settings.set_row_tool( folder );
 		}
 

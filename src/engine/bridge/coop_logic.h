@@ -15,9 +15,9 @@ namespace p2sr {
 
 	// the userinfo setting every P2SR client sets: a P2SR host reads it from its guest, a stock host
 	// only stores it. its value is the coop protocol: 1 the first, 2 adds the host swap, 3 sets every
-	// link setting at start, 4 adds the guest's requests, 5 savestates. from 1 up it is a P2SR client.
+	// link setting at start, 4 adds the guest's requests, 5 savestates, 6 longer runs. from 1 up it is a P2SR client.
 	inline constexpr const char*  coop_setting{ "p2sr_coop" };
-	inline constexpr std::int32_t coop_protocol{ 5 };
+	inline constexpr std::int32_t coop_protocol{ 6 };
 
 	// the link's userinfo settings (features/coop names each). the engine prints "GetUserSetting: cvar '<name>'
 	// unknown." whenever a host reads one its guest never sent (docs/re/coop.md), so from protocol 3 every client sets
@@ -67,6 +67,11 @@ namespace p2sr {
 		coop_savestate_answer_t m_answer;
 		const char*             m_why;
 	};
+
+	// a guest before protocol 6 keeps this many splits of a run. it refuses a line that names a later one or
+	// counts more of them, so its host sends it the run without those.
+	inline constexpr std::int32_t coop_splits_protocol{ 6 };
+	inline constexpr std::int32_t coop_older_splits{ 64 };
 
 	// the guest's commands a P2SR host sends, and only to a guest whose
 	// setting it read: the hello once the host knows, then the sync lines.
@@ -151,7 +156,7 @@ namespace p2sr {
 
 	// an entity handle's entity index: its low 16 bits (docs/re/coop.md,
 	// "Client entities").
-	inline constexpr std::int32_t handle_index( std::uint32_t handle ) noexcept {
+	constexpr std::int32_t handle_index( std::uint32_t handle ) noexcept {
 		return static_cast< std::int32_t >( handle & 0xffffu );
 	}
 
@@ -267,9 +272,15 @@ namespace p2sr {
 	};
 
 	inline constexpr client_button_t client_buttons[ client_button_count ]{
-	    { "attack", sdk::IN_ATTACK },     { "jump", sdk::IN_JUMP },           { "duck", sdk::IN_DUCK },
-	    { "forward", sdk::IN_FORWARD },   { "back", sdk::IN_BACK },           { "use", sdk::IN_USE },
-	    { "moveleft", sdk::IN_MOVELEFT }, { "moveright", sdk::IN_MOVERIGHT }, { "attack2", sdk::IN_ATTACK2 },
+	    { "attack", sdk::IN_ATTACK },
+	    { "jump", sdk::IN_JUMP },
+	    { "duck", sdk::IN_DUCK },
+	    { "forward", sdk::IN_FORWARD },
+	    { "back", sdk::IN_BACK },
+	    { "use", sdk::IN_USE },
+	    { "moveleft", sdk::IN_MOVELEFT },
+	    { "moveright", sdk::IN_MOVERIGHT },
+	    { "attack2", sdk::IN_ATTACK2 },
 	};
 
 	// split screen: the slot whose view the engine draws now, from its active slot,

@@ -158,7 +158,7 @@ namespace p2sr::update_check {
 	// both offers from GitHub's list; false when it has no release at all.
 	bool parse_offers( const std::string& body, const package_kind_t* package, offers_t& out );
 
-	// the offer for the "Include pre-releases" setting; null when there is none.
+	// the offer for the "Test versions too" setting; null when there is none.
 	const release_t* offer( const offers_t& offers, bool prereleases ) noexcept;
 
 	// reads options.m_url once into both offers: no cache, nothing staged. blocking. false with the reason when
@@ -383,7 +383,7 @@ namespace p2sr::update_check {
 		setting_id_t  m_prereleases_id{ invalid_setting };
 		bool          m_watching{ };   // the config listener
 		bool          m_button{ };     // the heading's button is set
-		bool          m_offer_pre{ };  // "Include pre-releases" as it is now
+		bool          m_offer_pre{ };  // "Test versions too" as it is now
 		bool          m_has_offers{ };
 		offers_t      m_offers;
 		dev_install_t m_step{ dev_install_t::idle };

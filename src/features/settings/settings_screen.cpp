@@ -60,10 +60,15 @@ namespace p2sr::settings {
 		    { "label", ui_value_t::text, offsetof( section_t, m_label ), sizeof( section_t::m_label ) },
 		};
 
-		// Settings > General > Interface: Auto (ui_scale.h) or a fixed size; the stored id is the percent.
+		// Settings > General > Menus: Auto (ui_scale.h) or a fixed size; the stored id is the percent.
 		constexpr setting_choice_t interface_scales[]{
-		    { "auto", "Auto" }, { "80", "80%" },   { "90", "90%" },   { "100", "100%" },
-		    { "110", "110%" },  { "125", "125%" }, { "150", "150%" },
+		    { "auto", "Auto" },
+		    { "80", "80%" },
+		    { "90", "90%" },
+		    { "100", "100%" },
+		    { "110", "110%" },
+		    { "125", "125%" },
+		    { "150", "150%" },
 		};
 
 		constexpr setting_info_t interface_scale_info{ SettingsScreen::interface_scale_setting,
@@ -169,10 +174,8 @@ namespace p2sr::settings {
 		m_capturing    = shown_model( ).capturing( );
 
 		// the serial after where it jumps.
-		constexpr const char* names[]{
-		    "rows",     "sections",     "section",     "list_page", "jump_section",
-		    "jump_row", "jump_instant", "jump_serial", "capturing", "highlight",
-		};
+		constexpr const char* names[]{ "rows", "sections", "section", "list_page",
+		                               "jump_section", "jump_row", "jump_instant", "jump_serial", "capturing", "highlight" };
 		for( const char* name : names )
 			m_ui.dirty( m_handle, name );
 
@@ -202,7 +205,7 @@ namespace p2sr::settings {
 			return;
 		}
 
-		if( field || rows_covered( ) )
+		if( field || rows_covered( ) || match_key( key ) )
 			return;
 
 		if( !control )
@@ -213,7 +216,7 @@ namespace p2sr::settings {
 
 	bool SettingsScreen::rows_covered( ) const noexcept {
 		return m_model.capturing( ) || m_page_model.capturing( ) || m_values.showing( ) || m_places.showing( ) ||
-		       m_colours.showing( ) || m_search.searching( );
+		       m_colours.showing( );
 	}
 
 	// the innermost thing first.
@@ -239,6 +242,8 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::row_key( std::int32_t key, bool shift ) {
+		take_highlight( );
+
 		switch( key ) {
 		case ui_key::up:
 		case ui_key::down:
@@ -397,6 +402,13 @@ namespace p2sr::settings {
 		if( &model == &m_page_model && m_page_press )
 			m_page_press( m_page_press_context, setting );
 
+		// the keys go on from here, not from the row the search opened.
+		if( m_highlight != static_cast< std::int32_t >( setting ) )
+			m_highlight = -1;
+
+		// the wheel may have brought it under a pointer that didn't move.
+		hover_row( setting );
+
 		m_menu.press( setting, button );
 		publish( );
 	}
@@ -426,12 +438,11 @@ namespace p2sr::settings {
 		return added;
 	}
 
-	// a choice row's dropdown picks and steps through the model, as the rows' other controls do.
+	// a choice row's dropdown picks through the model, as the rows' other controls do.
 	Dropdown::source_t SettingsScreen::dropdown_source( ) {
 		Dropdown::source_t dropdown{ };
 		dropdown.m_fill    = member_callback< &SettingsScreen::fill_choices >;
 		dropdown.m_pick    = member_callback< &SettingsScreen::on_choose >;
-		dropdown.m_step    = member_callback< &SettingsScreen::on_direction >;
 		dropdown.m_context = this;
 
 		return dropdown;
@@ -451,10 +462,6 @@ namespace p2sr::settings {
 	void SettingsScreen::on_choose( std::int32_t owner, std::size_t index ) {
 		m_model.choose( static_cast< setting_id_t >( owner ), index );
 		publish( );
-	}
-
-	void SettingsScreen::on_direction( std::int32_t owner, std::int32_t direction ) {
-		on_step( static_cast< setting_id_t >( owner ), { static_cast< double >( direction ) } );
 	}
 
 	// a colour row's picker reads and stores through the model, as the rows' other controls do.
@@ -631,8 +638,9 @@ namespace p2sr::settings {
 		bind.event< &SettingsScreen::key >( "key" );
 		bind.event< &SettingsScreen::field_key >( "field_key" );
 
-		// a press on a row: the keyboard's row, and the right button's menu.
+		// a press on a row: the keyboard's row, and the right button's menu. the pointer over one: set_page_hover.
 		bind.event< &SettingsScreen::press_row >( "row_press" );
+		bind.event< &SettingsScreen::hover_row >( "row_hover" );
 		bind.event< &SettingsScreen::on_reset_section >( "reset_section" );
 		bind.event< &SettingsScreen::close >( "close" );
 		bind.event< &SettingsScreen::on_heading_button >( "heading_button" );

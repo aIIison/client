@@ -20,7 +20,9 @@
 
 		The rows are Settings' own (features/settings/session_panel.h): the
 		"session" page, bound into the settings model as page_rows, kept to one
-		line each. A row that goes back when the game restarts has a mark
+		line each. A line under them (sentence) says what a row does, the one the
+		keys or the pointer (row_hover) went to last; it keeps its place while it
+		is empty. A row that goes back when the game restarts has a mark
 		(row.mark). In Run mode (run_locked) one line says where the practice
 		tools are, with a button that switches and keeps the panel open.
 	-->
@@ -104,8 +106,8 @@
 			flex: 1 1 auto;
 		}
 
-		/* one line a row: the label, its tag and the control; the sentence
-		   under a label is left out here, the row names itself. */
+		/* one line a row: the label, its tag and the control. the sentence
+		   under a label is left out here: the line under the rows has it. */
 		.session-panel .setting {
 			min-height: 36dp;
 			padding: 4dp 10dp 4dp 12dp;
@@ -127,6 +129,24 @@
 		.session-panel .owner-heading,
 		.session-panel .section-heading {
 			padding-top: 8dp;
+		}
+
+		/* its size is fixed, so a new sentence doesn't lay the rows out again
+		   (p2sr-layout-boundary). toasts stay above it (footer). */
+		.session-sentence {
+			height: 36dp;
+			padding: 0dp 24dp;
+			flex-shrink: 0;
+			white-space: nowrap;
+			border-top: 1dp #FFFFFF12;
+		}
+
+		/* small screens: the small text stays readable, and the longest
+		   sentence still fits. */
+		@media (max-height: 860px) {
+			.session-sentence .caption {
+				font-size: 15dp;
+			}
 		}
 	</style>
 </head>
@@ -152,10 +172,14 @@
 					<div class="button small" data-event-click="practice()">Switch to Practice</div>
 				</div>
 				<div class="settings-list" data-model="settings">
-					<div class="list-row page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling"><template src="p2sr-settings-row"/></div>
+					<div class="list-row page-row" data-for="row : page_rows" data-class-hidden="row.kind == 3 || page_settling" data-event-mousemove="row_hover(row.id)"><template src="p2sr-settings-row"/></div>
 					<template src="p2sr-place-editor"/>
 				</div>
 			</div>
+		</div>
+
+		<div class="row footer session-sentence" p2sr-layout-boundary="1">
+			<page-turn class="caption text-4 reveal" data-attr-page="sentence" data-class-hidden="!sentence_shown">{{ sentence }}</page-turn>
 		</div>
 
 		<div class="row spread footer screen-footer">

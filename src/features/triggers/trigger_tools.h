@@ -149,7 +149,8 @@ namespace p2sr::triggers {
 		// the fired inputs' own panel, beside the editor's.
 		void show_inputs( bool open );
 
-		// writes the user's file and reloads it into the matcher.
+		// writes the user's file and reloads it into the matcher. false, doing
+		// nothing, while an import is only previewed.
 		bool save( );
 
 		// takes the set back to before the last change (Ctrl+Z, the Undo
@@ -289,6 +290,7 @@ namespace p2sr::triggers {
 		bool allowed( );
 		bool view_on( ) const noexcept;
 		bool add_every_setting( Config& config );
+		bool save_set( );  // what save( ) does, for an import being kept too
 		void load_view( );
 		void load_entities( );
 		void forget_entities( );
@@ -350,10 +352,8 @@ namespace p2sr::triggers {
 		bool          m_view_loaded{ };
 		bool          m_drawn{ };  // our shapes are in the overlay
 
-		// the Share panel, and the set edited before an import's preview.
+		// the Share panel.
 		share::SharePanel m_share;
-		trigger_set_t     m_before;
-		bool              m_before_dirty{ };
 
 		// the map's own triggers: the server's entities, read once the level
 		// starts while the view or the editor is on, and what is drawn of them.
@@ -363,7 +363,7 @@ namespace p2sr::triggers {
 		bool                      m_level_running{ };       // between level_start and level_end
 		bool                      m_waiting{ };             // the frame listener is in until the server runs the level
 		std::vector< map_pick_t > m_picks;
-		std::int32_t m_clicked{ -1 };  // the entity of the map trigger clicked last, when no rule is tied to it
+		std::int32_t              m_clicked{ -1 };  // the entity of the map trigger clicked last, when no rule is tied to it
 
 		// the "every map trigger" setting.
 		setting_id_t m_every_setting{ invalid_setting };
@@ -378,6 +378,7 @@ namespace p2sr::triggers {
 		std::vector< editor_input_row_t > m_input_rows;
 		std::size_t                       m_input_count{ };
 		std::int32_t                      m_input_total{ };  // how many are logged, on the Inputs button
+
 		bool m_inputs_open{ };  // the inputs' panel, for the session; its rows are filled only then
 
 		// the set, and what the last action said.

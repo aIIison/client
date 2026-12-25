@@ -38,6 +38,7 @@ namespace p2sr {
 
 		screen.m_style = adopt( screen.m_document );
 		watch_commit_fields( screen.m_document );
+		watch_field_keys( screen.m_document );
 	}
 
 	void UiBackend::open_screen( const std::string& id ) {

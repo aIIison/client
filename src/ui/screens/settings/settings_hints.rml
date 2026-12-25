@@ -14,7 +14,6 @@
 		<span class="hint"><span class="kbd">Enter</span>Select</span>
 		<span class="hint"><span class="kbd">Del</span>Reset</span>
 		<span class="hint"><span class="kbd">Right click</span>Key &amp; conditions</span>
-		<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
 	</div>
 </body>
 </template>

@@ -100,7 +100,7 @@ namespace p2sr {
 	}
 
 	// the engine's SetSignonState closes the open file at SIGNONSTATE_NEW (and counts the next one), and opens the next
-	// at SIGNONSTATE_FULL (docs/re/engine_events.md, "A recording's files").
+	// at SIGNONSTATE_FULL (docs/re/engine_events.md, "The recorder's files").
 	void DemoRecorderData::signon_state( int state, bool recording ) {
 		// a new level ends the open file.
 		if( state == signon_state_new ) {
@@ -132,6 +132,13 @@ namespace p2sr {
 			close_file( false );
 
 		m_recording = { };
+	}
+
+	void DemoRecorderData::failed( ) {
+		m_recording = { };
+
+		if( m_file_listener.m_undone )
+			m_file_listener.m_undone( m_file_listener.m_context, "" );
 	}
 
 	void DemoRecorderData::close_file( bool continues ) {

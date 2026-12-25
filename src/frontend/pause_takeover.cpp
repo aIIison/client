@@ -13,7 +13,7 @@ namespace p2sr {
 
 	// RunFrame's delayed call passes the panel in eax, which no calling convention covers, so a thunk hands
 	// it over (os/abi.h).
-	P2SR_REGISTER_THUNK( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
+	__register_thunk( DelayedActivationHook, p2sr_pause_delayed_activation_dispatch )
 
 	extern "C" void p2sr_pause_delayed_activation_dispatch( os::registers_t* registers ) {
 		const auto panel = static_cast< std::uintptr_t >( registers->m_eax );
@@ -72,7 +72,7 @@ namespace p2sr {
 			return false;
 		}
 
-		const activated_t activated = &sdk::CBaseModPanel::OnGameUIActivated;
+		const auto activated = &sdk::CBaseModPanel::OnGameUIActivated;
 		if( !activated ) {
 			fail( "CBaseModPanel::OnGameUIActivated wasn't found in the client module; the stock pause menu stays" );
 			return false;
@@ -85,7 +85,7 @@ namespace p2sr {
 		}
 
 		// both or none.
-		if( !hook_delayed( activated ) ) {
+		if( !hook_delayed( ) ) {
 			m_OnGameUIActivated.remove( );
 			return false;
 		}
@@ -95,14 +95,13 @@ namespace p2sr {
 	}
 
 	// Linux only: RunFrame's call for a delayed activation goes the same way as the detoured function.
-	bool PauseTakeover::hook_delayed( const activated_t& activated ) {
+	bool PauseTakeover::hook_delayed( ) {
 		if( !sdk::CBaseModPanel::delayed_activation.ported( ) )
 			return true;
 
-		// where RunFrame makes that call, which has to go to the body that the detoured function jumps to.
+		// where RunFrame makes that call.
 		const marked_code_t call = sdk::CBaseModPanel::delayed_activation.find( ).mark( 1 );
-		const Address       body = activated.mark( 1 ).lead( );
-		if( !call.m_start || !body || call.lead( ) != body ) {
+		if( !sdk::client( ).contains( call.lead( ) ) ) {
 			fail( "CBaseModPanel::RunFrame's delayed activation wasn't found in the client module; the stock pause "
 			      "menu stays" );
 

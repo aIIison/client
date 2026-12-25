@@ -219,7 +219,8 @@ namespace p2sr {
 		std::size_t                                                            m_count{ };
 		std::array< float, static_cast< std::size_t >( draw_layer_t::count ) > m_layer_shown{ };
 		double                                                                 m_last_frame{ -1.0 };
-		shade_side_t                                                           m_shade_side{ shade_side_t::none };
+
+		shade_side_t           m_shade_side{ shade_side_t::none };
 		float                  m_shade_target{ };  // the width set, in dp
 		std::array< float, 2 > m_shade_amount{ };  // left, right: 0 to 1, how far dimmed
 		std::array< float, 2 > m_shade_width{ };   // left, right: the width now, in dp

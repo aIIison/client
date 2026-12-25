@@ -3,6 +3,7 @@
 
 #include "files.h"
 #include "blake3.h"
+#include "folders.h"
 #include "text.h"
 #include "vpk.h"
 
@@ -47,6 +48,15 @@ namespace p2sr::modpacks {
 
 		std::string without_suffix( const std::string& path, const char* suffix ) {
 			return path.substr( 0, path.size( ) - std::char_traits< char >::length( suffix ) );
+		}
+
+		// a path for a modpack's row on the page, which holds 255 bytes: a long one is cut, so that what is said about it
+		// still shows.
+		std::string shown_path( const std::string& path ) {
+			char cut[ 160 ];
+			copy_text( cut, path );
+
+			return path.size( ) < sizeof( cut ) ? path : cut + std::string{ "\xE2\x80\xA6" };
 		}
 
 		bool same_files( const std::vector< file_state_t >& left, const std::vector< loose_file_t >& right ) noexcept {
@@ -167,8 +177,14 @@ namespace p2sr::modpacks {
 		// one file of a modpack's folder.
 		void list_file( const fs::directory_entry& entry, const fs::path& folder, pack_files_t& files,
 		                path_list_t& top_vpks, pack_info_t& info ) {
-			const std::string relative = entry.path( ).lexically_relative( folder ).generic_u8string( );
-			const std::string path     = normalize_path( relative.c_str( ) );
+			// the game can't ask for a file whose name has no text: it isn't loaded, nor part of the manifest.
+			const std::string relative = path_text( entry.path( ).lexically_relative( folder ) );
+			if( relative.empty( ) ) {
+				++info.m_unused;
+				return;
+			}
+
+			const std::string path = normalize_path( relative.c_str( ) );
 			files.m_all.emplace_back( path, entry.path( ) );
 
 			// the modpack's own VPKs; anything else at the top (a readme) isn't game content.
@@ -200,18 +216,53 @@ namespace p2sr::modpacks {
 			kind.push_back( std::move( file ) );
 		}
 
+		// a folder of a modpack whose files can't be listed, for the modpack's row: the first one is enough.
+		void note_unread( pack_info_t& info, const fs::path& pack, const fs::path& folder, const std::error_code& error ) {
+			if( !info.m_error.empty( ) )
+				return;
+
+			// where it is in the modpack, or the modpack's own folder.
+			std::string path = folder == pack ? std::string{ } : path_text( folder.lexically_relative( pack ) );
+			if( path.empty( ) )
+				path = shown_name( folder );
+
+			const char* why = error == std::errc::permission_denied ? "the client has no access to it"
+			                                                        : "its path may be too long";
+
+			info.m_error = "the folder " + shown_path( path ) + " isn't loaded: " + why;
+		}
+
+		// whether a folder's files can be listed; when they can't, the modpack's row says so.
+		bool listable( const fs::path& pack, const fs::path& folder, pack_info_t& info ) {
+			const std::error_code error = listing_error( folder );
+			if( error )
+				note_unread( info, pack, folder, error );
+
+			return !error;
+		}
+
 		// what a modpack's folder holds, counted for its row.
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
-			pack_files_t    files;
-			path_list_t     top_vpks;
-			std::error_code error;
+			pack_files_t files;
+			path_list_t  top_vpks;
+			if( !listable( folder, folder, info ) )
+				return files;
 
+			std::error_code                        error;
 			fs::recursive_directory_iterator       it{ folder, fs::directory_options::skip_permission_denied, error };
 			const fs::recursive_directory_iterator end;
 			for( ; !error && it != end; it.increment( error ) ) {
+				// a folder that can't be opened would end the walk: it is passed over.
+				if( it->is_directory( error ) && !listable( folder, it->path( ), info ) )
+					it.disable_recursion_pending( );
+
 				if( it->is_regular_file( error ) )
 					list_file( *it, folder, files, top_vpks, info );
 			}
+
+			// it ended early all the same.
+			if( error && info.m_error.empty( ) )
+				info.m_error = "its folder can't be read to the end";
 
 			sort_loose( files.m_loose );
 			sort_loose( files.m_sounds );
@@ -254,7 +305,8 @@ namespace p2sr::modpacks {
 				std::error_code error;
 				for( fs::directory_iterator it{ packs, error }, end; !error && it != end; it.increment( error ) ) {
 					std::error_code   type_error;
-					const std::string other = normalize_path( it->path( ).filename( ).u8string( ).c_str( ) );
+					const std::string name  = shown_name( it->path( ) );
+					const std::string other = normalize_path( name.c_str( ) );
 					if( it->is_regular_file( type_error ) && archive_base( other ) == base )
 						top_vpks.emplace_back( other, it->path( ) );
 				}
@@ -387,6 +439,7 @@ namespace p2sr::modpacks {
 		// error set and nothing left behind, when a file can't be copied.
 		bool copy_pack_vpk( scan_t& scan, const pack_vpk_t& vpk, mount_t& mount, std::string& error ) {
 			const std::vector< mount_t >& mounted = scan.m_job.m_mounted;
+
 			const auto same = [ &mount ]( const mount_t& other ) { return same_copy( other, mount ); };
 
 			const auto copied = std::find_if( mounted.begin( ), mounted.end( ), same );
@@ -490,43 +543,49 @@ namespace p2sr::modpacks {
 		void clean_cache( const scan_t& scan ) {
 			std::error_code error;
 			for( fs::directory_iterator it{ scan.m_cache, error }, end; !error && it != end; it.increment( error ) ) {
-				const std::string path = it->path( ).generic_u8string( );
+				const std::string path = path_text( it->path( ) );
 				if( !used( path, scan.m_job.m_mounted ) && !used( path, scan.m_result.m_mounts ) )
 					remove_file( it->path( ) );
 			}
 		}
 	}
 
-	std::vector< std::string > find_packs( const std::string& folder ) {
+	found_packs_t find_packs( const std::string& folder ) {
 		std::vector< std::string > names;
-		path_list_t                files;
+		std::vector< std::string > files;
 		std::error_code            error;
 		for( fs::directory_iterator it{ fs::u8path( folder ), error }, end; !error && it != end;
 		     it.increment( error ) ) {
 			std::error_code   type_error;
-			const std::string name = it->path( ).filename( ).u8string( );
-			if( !valid_pack_name( name ) )
-				continue;
-
+			const std::string name = shown_name( it->path( ) );
 			if( it->is_directory( type_error ) )
 				names.push_back( name );
 			else if( it->is_regular_file( type_error ) )
-				files.emplace_back( normalize_path( name.c_str( ) ), it->path( ).filename( ) );
+				files.push_back( name );
 		}
 
 		// a VPK at the top is a modpack too, named as the file is.
 		std::vector< std::string > top;
-		for( const auto& file : files )
-			top.push_back( file.first );
+		for( const std::string& file : files )
+			top.push_back( normalize_path( file.c_str( ) ) );
 
-		for( const auto& [ path, name ] : files ) {
-			if( vpk_pack( path, top ) )
-				names.push_back( name.u8string( ) );
+		for( std::size_t index = 0; index < files.size( ); ++index ) {
+			if( vpk_pack( top[ index ], top ) )
+				names.push_back( files[ index ] );
 		}
 
 		std::sort( names.begin( ), names.end( ) );
 
-		return names;
+		// the names that can't be used. one that starts with a dot is hidden on purpose.
+		found_packs_t found;
+		for( const std::string& name : names ) {
+			if( valid_pack_name( name ) )
+				found.m_names.push_back( name );
+			else if( name[ 0 ] != '.' )
+				found.m_left_out.push_back( name );
+		}
+
+		return found;
 	}
 
 	// -- building a VPK --
@@ -547,7 +606,7 @@ namespace p2sr::modpacks {
 			// one file after the other, each with its entry in the directory.
 			for( const loose_file_t& file : files ) {
 				if( !read_file( folder + "/" + file.m_source, bytes, max_loose_file ) ) {
-					error = file.m_source + " can't be read";
+					error = shown_path( file.m_source ) + " can't be read";
 					return false;
 				}
 
@@ -763,7 +822,11 @@ namespace p2sr::modpacks {
 			return result;
 		}
 
-		result.m_order = merge_order( job.m_order, find_packs( job.m_packs_folder ) );
+		// the modpacks there are, in the player's order.
+		found_packs_t found = find_packs( job.m_packs_folder );
+		result.m_order      = merge_order( job.m_order, found.m_names );
+		result.m_left_out   = std::move( found.m_left_out );
+
 		for( const pack_order_t& pack : result.m_order ) {
 			// the game quits: nobody takes the result.
 			if( job.m_stop && *job.m_stop )

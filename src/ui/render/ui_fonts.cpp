@@ -67,7 +67,11 @@ namespace p2sr {
 		};
 
 		constexpr character_range_t cjk_ranges[]{
-		    { 0x2E80, 0x9FFF }, { 0xF900, 0xFAFF }, { 0xFE30, 0xFE4F }, { 0xFF00, 0xFFEF }, { 0x20000, 0x31FFF },
+		    { 0x2E80, 0x9FFF },
+		    { 0xF900, 0xFAFF },
+		    { 0xFE30, 0xFE4F },
+		    { 0xFF00, 0xFFEF },
+		    { 0x20000, 0x31FFF },
 		};
 
 		// surrogates, private use, specials, emoji and other pictographs: no font is looked for.

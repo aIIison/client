@@ -296,6 +296,7 @@ namespace p2sr::hud {
 
 		// the frame follows a new size.
 		resize( index, scale );
+		keep_undo( merge_t::option, option );
 		refresh( );
 		describe( );
 		publish( );
@@ -313,6 +314,7 @@ namespace p2sr::hud {
 
 		spread_option( index, option );
 		resize( index, scale );
+		keep_undo( merge_t::option, option );
 		refresh( );
 		describe( );
 		publish( );
@@ -338,16 +340,10 @@ namespace p2sr::hud {
 			return false;
 		}
 
-		// what Cancel in the panel puts back.
-		HudRegistry&      elements = registry( );
-		const layout_id_t edited   = layout( );
-		m_before.clear( );
-
-		for( std::size_t index = 0; index < elements.count( ); ++index )
-			m_before.push_back( { elements.placement( index, edited ), elements.values( index, edited ) } );
-
-		// show it at once.
-		const shared_import_t result = import_layout( elements, edited, shared );
+		// show it at once. Close in the panel puts back the layouts as they are now (m_now).
+		const layout_id_t     edited = layout( );
+		const shared_import_t result = import_layout( registry( ), edited, shared );
+		m_previewing                 = true;
 		show_all( );
 
 		// say what it holds.
@@ -370,21 +366,16 @@ namespace p2sr::hud {
 	bool HudEditor::share_keep( const std::string& name, std::string& ) {
 		registry( ).set_name( layout( ), name );
 
-		// Done saves it, Cancel puts back the layout from when the editor opened.
-		m_before.clear( );
+		// one step with its name. Done saves it, Cancel puts back the layout from when the editor opened.
+		m_previewing = false;
+		keep_undo( );
+
 		return true;
 	}
 
 	void HudEditor::share_drop( ) {
-		HudRegistry&      elements = registry( );
-		const layout_id_t edited   = layout( );
-
-		for( std::size_t index = 0; index < m_before.size( ) && index < elements.count( ); ++index ) {
-			elements.set_placement( index, edited, m_before[ index ].m_place );
-			elements.set_values( index, edited, m_before[ index ].m_values );
-		}
-
-		m_before.clear( );
+		m_previewing = false;
+		restore( m_now );
 
 		if( m_open )
 			show_all( );

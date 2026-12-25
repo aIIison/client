@@ -95,9 +95,9 @@ namespace p2sr {
 				target->m_x                            = vertex.position.x;
 				target->m_y                            = vertex.position.y;
 				target->m_z                            = 0.0f;
-				target->m_colour = to_d3d_colour( colour.red, colour.green, colour.blue, colour.alpha );
-				target->m_u      = vertex.tex_coord.x;
-				target->m_v      = vertex.tex_coord.y;
+				target->m_colour                       = to_d3d_colour( colour.red, colour.green, colour.blue, colour.alpha );
+				target->m_u                            = vertex.tex_coord.x;
+				target->m_v                            = vertex.tex_coord.y;
 				++target;
 			}
 		}
@@ -177,9 +177,8 @@ namespace p2sr {
 		if( !device )
 			return;
 
-		// a reference on the module that made the device (DXVK), kept until the process ends. what the UI made can
-		// be the last that holds the device: once the game has unloaded DXVK, letting it go would end DXVK's threads
-		// and unload it while its code still runs. the device's vtable lives in that module.
+		// a reference on the module that made the device (DXVK, where its vtable lives), kept until the process ends:
+		// the game unloads DXVK when it quits, but on Windows the device stays, and its threads with it.
 		const std::uintptr_t module = os::module_containing( *reinterpret_cast< void* const* >( device ) );
 		os::load_library( os::module_path( module ).c_str( ) );
 	}

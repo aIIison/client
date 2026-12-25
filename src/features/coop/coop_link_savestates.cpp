@@ -85,7 +85,7 @@ namespace p2sr::coop {
 	bool parse_savestate_answer( const char* text, coop_savestate_answer_t& answer ) noexcept {
 		constexpr coop_savestate_answer_t answers[]{
 		    coop_savestate_answer_t::taken, coop_savestate_answer_t::refused, coop_savestate_answer_t::run_mode,
-		    coop_savestate_answer_t::off,   coop_savestate_answer_t::busy,    coop_savestate_answer_t::empty,
+		    coop_savestate_answer_t::off, coop_savestate_answer_t::busy, coop_savestate_answer_t::empty,
 		    coop_savestate_answer_t::failed };
 		for( const coop_savestate_answer_t candidate : answers ) {
 			if( text && std::strcmp( text, savestate_answer_name( candidate ) ) == 0 ) {
@@ -140,8 +140,9 @@ namespace p2sr::coop {
 	}
 
 	void Link::keep_attempt( std::size_t slot ) {
-		kept_attempt_t& kept       = m_kept_attempts[ slot - 1 ];
-		kept.m_kept                = true;
+		m_kept_attempts[ slot - 1 ] = std::make_unique< kept_attempt_t >( );
+
+		kept_attempt_t& kept       = *m_kept_attempts[ slot - 1 ];
 		kept.m_host                = m_host;
 		kept.m_guest               = m_guest;
 		kept.m_partner_pb          = m_partner_pb;
@@ -151,9 +152,10 @@ namespace p2sr::coop {
 
 	// the attempt's number goes back too: the guest's went back with it, so the lines after the load fit.
 	void Link::bring_back_attempt( std::size_t slot ) {
-		const kept_attempt_t& kept = m_kept_attempts[ slot - 1 ];
-		if( !kept.m_kept )
+		if( !m_kept_attempts[ slot - 1 ] )
 			return;
+
+		const kept_attempt_t& kept = *m_kept_attempts[ slot - 1 ];
 
 		m_host                = kept.m_host;
 		m_guest               = kept.m_guest;

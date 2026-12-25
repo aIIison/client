@@ -5,7 +5,8 @@
 	its values by place as its description while by_place), 3 a
 	row kept for a later search that shows nothing now. A key changes the rows
 	in place, and a row that shows something else fades in again (turned
-	flips). Every page with a search field shows the same ones. Inject
+	flips). chosen is the match Enter opens; Up and Down move it. Every page
+	with a search field shows the same ones. Inject
 	it into the page's list with an inline template element whose src is
 	p2sr-settings-search, in a document whose model has
 	SettingsScreen::bind_search. Keep markup out of this comment: RmlUi finds
@@ -21,7 +22,8 @@
 		<div class="search-row" data-class-turned="result.turned" data-for="result : results">
 			<div class="owner-heading" data-if="result.kind == 0">{{ result.label }}</div>
 			<div class="eyebrow section-heading" data-if="result.kind == 1">{{ result.label }}</div>
-			<div class="setting search-result" data-if="result.kind == 2" data-class-single="result.description == ''" data-event-click="result(result.index)">
+			<div class="setting search-result" data-if="result.kind == 2" data-class-single="result.description == ''" data-class-focused="result.index == chosen" data-event-click="result(result.index)">
+				<keep-in-view class="whole-row" data-attrif-on="result.index == chosen"/>
 				<div class="setting-text">
 					<div class="setting-label">{{ result.label }}</div>
 					<div class="setting-description">{{ result.description }}</div>

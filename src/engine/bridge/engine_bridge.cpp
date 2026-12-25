@@ -676,7 +676,7 @@ namespace p2sr {
 				m_run_start.play_rest( );
 
 			const demo_recording_t demo{ m_demo_recorder_data.recording( ), m_demo_waiting };
-			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level,     m_coop_level,    m_cm_timer,
+			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_coop_level, m_cm_timer,
 			                                                            m_run_start, m_flags_touched, demo };
 		}
 		else if( done.m_ok ) {
@@ -733,7 +733,7 @@ namespace p2sr {
 		state.m_loading        = loading || ( connected && !in_game ) || m_start_hold.held( );
 		state.m_paused         = connected && m_engine_client->IsPaused( );
 		state.m_challenge_mode = connected && challenge_mode( );
-		state.m_demo_recording = m_engine_client->IsRecordingDemo( );
+		state.m_demo_recording = recording( ) && ( !m_demo_waiting || m_demo_opened );
 		state.m_demo_playback  = m_engine_client->IsPlayingDemo( );
 		state.m_server_visible = m_server_active;
 		state.m_coop_role      = role;
@@ -823,6 +823,9 @@ namespace p2sr {
 			// a recording still running ends here, through the engine's own
 			// stop, so the demo stamps sign it while the hooks are in.
 			bridge->stop_recording( );
+
+			// the engine has stopped its render thread by now, so the listeners may let go of what they have on the game's
+			// device (docs/re/renderer.md).
 			bridge->m_events->dispatch( client_shutdown_event_t{ } );
 			bridge->m_savestates.shutdown( );
 			bridge->remove_hooks( );
@@ -847,9 +850,10 @@ namespace p2sr {
 			bridge->m_flags_touched = { };
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 
-			// the frames refresh it only once the load is done: map_loaded's
+			// the frames refresh them only once the load is done: map_loaded's
 			// listeners (a challenge mode snap arming) see this load's.
 			bridge->m_game_state->m_challenge_mode = bridge->challenge_mode( );
+			bridge->m_game_state->m_demo_playback  = bridge->m_engine_client->IsPlayingDemo( );
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
 

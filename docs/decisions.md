@@ -24,21 +24,244 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A player's own viewsnap routes are never lost to an edit
+**Decision:** the client changes a player's own viewsnap file only while it is as the client left it. One that can't be
+read stays as it is under every edit, and only an import that says so replaces it; one that changed meanwhile is read in
+first. A pick whose route is gone waits for a reset to bring that route back, and never goes to another route made,
+renamed or imported under its name. The Viewsnaps page marks the route that arms where the player is, and no other route
+of that map. A snap that a load armed is for that level only, and a demo's load arms none. The routes of a workshop map
+go by its file name, so a new version of the map keeps them; one named like a chamber doesn't get the chamber's.
+**Means:** issue 1918. It makes "Viewsnap route lists and the snap hint card" (2026-12-18, #1368) more exact: on a map
+that isn't loaded, every route that arms in one way or another it is played is marked as in use. The format of the route
+files and of the picks stays as it is. docs/viewsnaps-plan.md has the rules.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A held letter or Tab acts once
+**Decision:** the letters and Tab act once per press on every screen, as Enter, Space, Del and Esc do ("A held key acts
+once", below). A held Ctrl+Z undoes one step, since no screen can redo. While a text is edited, letters and Tab repeat as
+before. A key that is worth holding on a screen goes on there: F in the playback controls, which steps frame by frame,
+and Tab where it moves the place.
+**Means:** issue 1936. The page of such a screen names the key, `<body held-key="f">`. Until now a held letter switched
+things back and forth, and a held Tab in the pause menu answered its own question and left the run for Practice.
+
+### 2026-12-25 · maintainer · A run keeps up to 256 splits
+**Decision:** a run keeps up to 256 splits, not 64. A category with a split for each finished map, such as RTI, needs
+them: its 2-hour record is 79 maps, and there is a 4-hour one.
+**Means:** issue 1907, the approved change of `max_store_splits` in `data/store.h`. Older clients get along with it. A
+coop guest before coop protocol 6 follows a longer run with its first 64 splits and the right time
+([re/coop.md](re/coop.md), "A run of more than 64 splits"). v0.1.0-beta.11 opens a `history.db` with longer runs, shows
+their first 64 splits, and leaves the rest as it is. When a run has more splits than fit one message of its demo (2048
+bytes), its result there is the time alone.
+
+### 2026-12-25 · maintainer · No viewsnap arms until Arm next snap has a key
+**Decision:** a challenge mode load arms a route's first snap only for a player who has a key for *Arm next snap*.
+Without one their mouse stays as it is, and the screen says that the snap wasn't armed because the key is missing.
+**Means:** issue 1853, from question 6 of issue 1847. It replaces a part of "Viewsnaps: arming at a challenge mode load
+is a row, on by default" and of "Angle decay rows, viewsnaps and the snap hint on by default" (both 2026-12-18): the row
+stays on by default, but does nothing without the key. A custom action that runs *Arm next snap* counts as its key,
+*Reset mouse* alone doesn't. The key itself always works, and past the last snap it gives the mouse back. Two choices are
+the maintainer's agent's own: the card with the reason fades after about ten seconds and shows once per chamber, and Try
+snap in the route editor needs the key too.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · Practice has the viewsnaps of the chamber's mode
+**Decision:** for the viewsnap routes, and only for them, Practice counts as the mode the chamber was loaded in. With
+its Challenge mode switch on a chamber has its challenge mode routes, and a load arms the first snap; with it off it has
+the full game's.
+**Means:** issue 1853, from question 12 of issue 1847. `viewsnaps::route_conditions` does it. The places of settings rows
+and custom actions keep Practice as a mode of its own.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A full game run keeps its marks through chambers
+**Decision:** whatever marks a full game run on its badge (cheats, the timescale, a setting outside the rules, a
+development command, Practice) stays there until the run is over, also when chambers are played in between. A chamber's
+attempt starts without it.
+**Means:** issue 1886. It extends "The run badge remembers Practice until the run is over" (2026-12-24) to every reason:
+`RunMode` keeps one `run_history_t` for each timer, and each timer asks for the reasons of its own run. What counts and
+what is stored stays as it was. A run that is going also ends only once the start of a new one worked, and no longer when
+Play is pressed, so Cancel in the pre-run check keeps it.
+
+### 2026-12-25 · maintainer · Workshop maps and RTI come to the client
+**Decision:** the client supports workshop maps, so nobody has to go back to the stock game to play them: a page to find,
+download and play them, and an end that leads on. RTI, the Randomized Testing Initiative, becomes a Full game category.
+PortalRex builds it, on both OSes. The run history may hold up to 256 splits instead of 64, as an RTI run has one per map.
+**Means:** issue 1910 lists the tasks in order. It replaces "Workshop maps don't download while the client runs"
+(2026-12-01) in part: the game's own background sync stays paused, because it crashes on big maps, but a map the player
+picks is downloaded into the client's own folder. The plan no longer rules out a workshop UI. RTI and its use of
+PortalRunner's map server wait until its moderators have answered the maintainer.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · Each demo of a workshop map counts as one
+**Decision:** the demo clean-up counts a workshop map's demos one by one, as on the official chambers: the newest stay,
+and PBs always.
+**Means:** the answer to issue 1885, built with issue 1903. No release has ever saved a demo of a workshop map, so there
+are no older ones that this could delete.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A greyed entry of the pause menu says why
+**Decision:** an entry of the pause menu that can't act takes the focus like the others, from the keys and the mouse, and
+the bottom line says why it can't act. Pressing it only says so once more.
+**Means:** issue 1858, from question 10 of issue 1847. Until now nobody could read the reason that "Swap host shows greyed
+with its reason instead of vanishing" (2026-12-18, #1379) asked for. The menu greys such an entry with a class of its own
+(`.greyed` in `pause.rml`); the theme's `.disabled` still takes no pointer and no focus on every other screen. When the
+mode changes in the open menu, the focus stays on a Restart that can't act any more and no longer goes to Resume.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A held key acts once
+**Decision:** Enter, keypad Enter, Space, Del and Esc act once per press on every screen, however long they are held.
+Space and Del go on while they edit a text: in a text field, the console and the chat. All other keys repeat as before.
+**Means:** issue 1875. `StaleKeys` tells a repeat from a new press, and `reaches_screens` in `src/ui/ui_backend_input.cpp`
+keeps those repeats from the screens. The game gets the same keys as before. Until now a held Del on the Demos screen
+answered its own questions and deleted one demo after the other.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · The boards aren't asked for the same thing twice in a row
+**Decision:** the client asks the boards for the same thing again only a few seconds after the last try, whoever asks and
+however that try ended. A button that asks, such as a retry, still works at once. A mistake in the client then can't
+flood a server that isn't ours.
+**Means:** issue 1867. The limit is in the one place that talks to the boards (`Leaderboard::ask_again_after`, 5 seconds):
+a request that comes too early waits there. A feature with a button that asks the boards for something calls
+`Leaderboard::forget_tries` first.
+
+### 2026-12-24 · maintainer · What the client does on Windows it does on Linux too
+**Decision:** what the client does on Windows it does on Linux too, and PortalRex does the Linux side. It doesn't apply
+where Linux has no such problem (`xinput_throttle`, `no_minor_angle_decay`). "No in-game check on a Linux GPU"
+(2026-12-03) stays.
+**Means:** issue 1844: a restart on Linux has its cover window, too ([re/boot.md](re/boot.md), "Restarts"). It was the
+one feature that had no Linux side at all.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Restart in online coop without a coop category
+**Decision:** when an online coop host presses Restart and their Full game category isn't a coop one, the level restarts
+for both players, as the game's own Restart does, and the session goes on.
+**Means:** issue 1850, from question 1 of issue 1847. `restart::plan_reset` gives `mp_restart_level` there; before, the
+single player run started and the session ended. A coop category still starts its run again for both.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The run badge remembers Practice until the run is over
+**Decision:** a run or attempt that Practice was on in stays "Run · not legal" after the switch back to Run mode, until
+it is over. It only shows: what counts, and what is stored as a practice run, stays as it was.
+**Means:** issue 1850, from question 2 of issue 1847. It changes one line of "A run that had cheats on stays not legal"
+(2026-12-08, #911): the memory still clears when the mode switches, but a run that is going then keeps this one mark,
+"Practice was on during this run", with a line in the pre-run check. It isn't one of `run_mode::counting_reasons`, so a
+run that had Practice on only between its maps is still stored as a practice run. A full game run left open keeps its
+mark through challenge mode attempts: in their maps the badge is about the attempt, anywhere else about the run.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Reload level leaves a full game run alone
+**Decision:** in a full game or chapter run the Reload level key does nothing but say on the screen where it works: in
+challenge mode and in Practice. Restart is what starts a run again.
+**Means:** issue 1850, from question 3 of issue 1847. The key's text says where it works.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The HUD editor asks before it throws changes away
+**Decision:** Esc and Cancel in the HUD editor ask once, and only when something really differs from what was saved, as in
+the trigger editor. What was undone, or put back in its place, is no change. Done and Enter never ask.
+**Means:** issue 1852, from question 11 of issue 1847. Undo keeps a step for every kind of change: a drag, a resize, arrow
+presses in a row, one option's presses in a row, an element shown or hidden, and an import with the layout's name.
+Settings names the player's own crosshair pictures and portal indicator folders that aren't listed, with the reason.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Session settings say what a row does
+**Decision:** one line at the panel's bottom, above the key hints, says what a row does: the one that the keys or the
+mouse went to last. It has a place of its own also when there is nothing to say, so moving through the rows shifts
+nothing. What it says next comes with a fade.
+**Means:** issue 1857, from question 8 of issue 1847. The rows stay one line each. A sentence on the panel has at most
+90 characters (`SessionPanel::max_sentence`), what fits at 1280x720, and a unit test fails for a longer one. Compare
+against, Ghost, Route line, Partner timing and Guest savestates have new sentences.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The run picked with Compare is kept between starts
+**Decision:** a run picked with *Compare* on a chamber's board is still the picked one after the client starts again, one
+run for each chamber.
+**Means:** issue 1856, from question 5 of issue 1847. `state.ini` keeps the picks (`leaderboards.compared`), a line for
+each chamber: which boards the run was on, its demo id and its changelog id. The client looks the run up on the chamber's
+board as it is now, on the old boards as on the new ones. While the run isn't there, the WR stands in, within a session
+too, and the ghost's label says "WR". The pick stays, so the run is compared again once the board has it. A run without
+an id of its own can't be looked up: it is compared until the client closes.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Loads on Linux don't wait for sleeping threads
+**Decision:** a fix that wakes the game's worker threads when a load pauses them is on by default and allowed in runs.
+Windows has no such wait, and no tick changes. If the ticks of a load ever differ with it, it goes off again.
+**Means:** issue 1859, the row `wake_workers` in *Faster loads*. The proof is in [verification.md](verification.md), the
+numbers are in [performance.md](performance.md#loads).
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · No write watch for savestates on Linux
+**Decision:** a savestate's load on Linux goes on copying the whole arena back. Copying only what was written would save
+about 20 to 40 ms, only in a load of the last savestate and only from Linux 6.7 on, and needs a second way to copy.
+**Means:** closes issue 1843. Its numbers, and what would change this, are in
+[re/savestates.md](re/savestates.md#linux). Most of the wait there was for the sleeping threads above.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · No row switches a timer off
+**Decision:** the rows *Challenge mode > Timer* and *Full game > Autosplitter* go. While one was off, nothing was saved,
+and a challenge mode time didn't go to the boards. Whoever doesn't want to see a timer hides it in the HUD editor.
+**Means:** issue 1848, from question 4 of issue 1847; it closes issue 1849. `settings::always_on` names the two features:
+no row, command, custom action or older settings file switches them off, and `p2sr_feature cm_timer 0` says why. A player
+who had one off has it on again.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The SAR import brings over viewsnap_enable_on_load
+**Decision:** a setup that sets srconfigs' `viewsnap_enable_on_load` itself sets *Arm when the map loads*, which is a
+row again since #1396.
+**Means:** issue 1848. It replaces the import part of "Viewsnaps work like srconfigs" (2026-12-18, #1314), which skipped
+the value with a reason.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Restart when behind your PB
+**Decision:** the row is called "Restart when behind your PB", in Session settings and on the chamber's page. Its margin,
+in Session settings, is called "Seconds behind your PB".
+**Means:** issue 1848, from question 7 of issue 1847. The settings keep their names, and the search still finds the old
+labels.
+
+### 2026-12-24 · maintainer · Compiler words with MSVC's names, and one way to use inline
+**Decision:** the compiler words in the code have MSVC's names. What MSVC has itself (`__thiscall`, `__stdcall`,
+`__fastcall`, `_ReturnAddress`) is written as it is, and only the Linux build defines it. What it doesn't have (`__edx`,
+`__noinline`, `__register_thunk`) is a macro of ours. Nothing is force-inlined, and `inline` is never there for speed.
+**Means:** issue 1831, an approved change of the contract `os/abi.h` ([contracts.md](contracts.md)). It replaces the
+`P2SR_` macros for calling conventions and attributes. The rules are in [style.md](style.md), "Errors and types" and
+"Cross-platform". `scripts/check_style.py` reports a forced inline, an `inline` that `constexpr` makes needless and a
+header's `constexpr` constant without `inline`.
+
+### 2026-12-24 · maintainer · No line length limit
+**Decision:** a line of code may be as long as it needs. Line breaks go where they help the reader, and the declarations
+of the game's functions and hooks are wide: type and name on one line, the Windows signature above the Linux one.
+**Means:** issue 1823, replaces the 120 columns that came with the clean-up's layout. clang-format has `ColumnLimit: 0`
+for all code, `sdk/` included, and `scripts/format.ps1 -Check` no longer measures lines. "Line breaks" in
+[style.md](style.md) is the rule.
+
+### 2026-12-24 · maintainer · A first start only gives Restart a key
+**Decision:** a player's first start with the client binds nothing for the trigger editor and its zone key, so F7
+keeps the game's Quick load. Restart takes the place of `restart_level` on every key that has it. If no key has Restart
+after that, R gets it, but only while R is empty or still has the game's default, `swap_ss_input`. This replaces
+what "The old key settings leave the files" (2026-12-18) says about a first start binding R, F7 and F8.
+**Means:** [#1830](https://github.com/aIIison/client/issues/1830): it happens once, behind the same mark
+(`game_options.old_keys_moved`), so a `restart_level` bound later stays the game's. `restart_level 1` and
+`mp_restart_level` are other commands and stay. A key that an old `config.ini` names still becomes a bind, and players
+who already have the three binds keep them. `docs/triggers.md` is updated; the wiki follows with issue 1826.
+
+### 2026-12-24 · maintainer · No extra CI run on main after a header change
+**Decision:** a merge that changes a header no longer starts a Build run on main. The nightly run refreshes the
+compiler cache.
+**Means:** reverses "Refresh main's compiler cache after header merges" (2026-12-16). docs/releasing.md and the comment
+in build.yml say so.
+
+### 2026-12-24 · maintainer · No CI, builds or tests that can't tell anything new
+**Decision:** agents run CI, builds, tests and game runs only when they could find a problem with the change at hand.
+**Means:** AGENTS.md, step 5, has a table of what each kind of change needs. CI is for hooks, signatures, gameplay,
+build files, code for the other OS and new features; everything else merges with `[skip ci]` after the local checks.
+Widens "Small changes get small checks" of the same day.
+
+### 2026-12-24 · maintainer · Instruction bytes have names
+**Decision:** the x86 instructions the client writes or looks for are an enum, and code uses its names instead of
+plain hex values.
+**Means:** `src/util/memory/opcodes.h` holds them, with the ModRM and SIB bytes that follow; docs/style.md, "Hooks and
+memory", has the rule. Signatures and copies of the game's code in tests stay as bytes.
+
 ### 2026-12-24 · maintainer · The README names only what is new for runners
 **Decision:** the README keeps its outline, with new text. It lists what the client adds for a runner, worded to make
 people curious, those on SourceAutoRecord too. What the stock game or SourceAutoRecord already does stays out, and it
 doesn't compare the two. Performance is "over 2x", without frame rates. Its pictures come from `ui_sandbox`, never from
 the showcase's footage. The wiki gets much shorter too: a page doesn't explain what its screen already says.
-**Means:** README and `docs/images/main-menu.png` are new. It goes live with the next release, as beta 11 lacks some of
-what it names. The wiki is issue 1826.
+**Means:** README and `docs/images/main-menu.png` are new. It went live after 0.1.0-beta.12, as beta 11 lacks some
+of what it names. The wiki is issue 1826.
 
-### 2026-12-24 · maintainer · Plain second values, and no checks of a virtual function's first bytes
+### 2026-12-24 · maintainer · Plain second values, and no comparing of a function's code
 **Decision:** in a declaration of the game's, the second value is always Linux's, without a word around it. A value that
-holds on both systems is written once. And the client no longer compares the code a virtual function starts with before
-it uses the slot or the fields that code shows.
-**Means:** issue 1822. `on_linux( )` and `slot_address_t::starts_with` are gone; docs/style.md, "The game's functions in
-one place", has the form. After a game update the slots and offsets are compared with the notes, as for every other
-class. Where the client follows an address out of a function's code, it has to lie in the right module.
+holds on both systems is written once. And once a slot, a signature or a call has led to a function, the client no longer
+compares that function's code to be sure that it is the right one.
+**Means:** issues 1822 and 1828. `on_linux( )`, `slot_address_t::starts_with`, `IMatRenderContext::CallQueueKnown`,
+`Signature::fits` and `Module::matches` are gone; docs/style.md, "The game's functions in one place", has the form. After
+a game update the slots and offsets are compared with the notes, as for every other class. An address that is read at a
+fixed place of a function's code has to lie in the right module; the launcher's is still read out of the first
+instruction of `GetMouseDelta`. What is still compared: the few signatures whose bytes show an offset, the byte in front
+of each value that is read at a fixed place in `CMaterialSystem::EndFrame` or `UpdateProjectedTexture`, the name of the
+cvar whose write `hold_fov` skips, how many arguments a function takes before the savestates hook it, and the bytes that
+a patch is about to replace.
 
 ### 2026-12-24 · maintainer · Everything of the game's is in `src/source_sdk`, with the shortest signatures
 **Decision:** what was still outside moves to `src/source_sdk/` too: containers, ConVars, KeyValues, Direct3D's methods,
@@ -2957,6 +3180,6 @@ replaced decision appears only in its current form.
 - Hot-reloadable modpacks from user data, as VPKs at the head of the list; a loose VPK counts. [12-01](decisions-archive.md#2026-12-01--maintainer--modpacks-start-now-practice-only) (also 11-30, 12-07)
 - Modpacks: any in Practice; in Run mode only approved ones (by content) or ones of listed textures only, and one still mounted makes the run not legal ([12-18](#2026-12-18--maintainer--run-mode-allows-listed-custom-textures-without-modpack-approval)); never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
 - Switching a modpack off is safe; a change in a map restarts the level; mod changes restart only if safe, else quit. [12-02](decisions-archive.md#2026-12-02--maintainer--a-modpack-change-applied-in-a-map-restarts-the-level) (also 12-02, 12-08)
-- Workshop maps don't download while the client runs. [12-01](decisions-archive.md#2026-12-01--maintainer--workshop-maps-dont-download-while-the-client-runs)
+- Workshop maps: only what the player picks is downloaded, into the client's own folder; the game's own sync stays paused. [12-25](#2026-12-25--maintainer--workshop-maps-and-rti-come-to-the-client) (also 12-01)
 - Portal gun options; the disappearing gun fix is always on. [12-02](decisions-archive.md#2026-12-02--maintainer--the-portal-guns-view-model-options-come-over-from-sourceautorecord)
 - Heavy entities sent when hosting coop; Steam logon kept, except a player not logged on ([12-11](#2026-12-11--maintainer--a-player-steam-reports-as-not-logged-on-is-dropped)); slot serials practice only. [12-02](decisions-archive.md#2026-12-02--maintainer--heavy-entities-are-always-sent-when-hosting-coop-as-blue) (also 12-02)

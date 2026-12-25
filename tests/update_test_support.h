@@ -222,9 +222,9 @@ namespace p2sr::tests {
 	// SHA256SUMS.txt.sig as the release workflow writes it: 128 hex
 	// digits over the prefix and the checksums' hash.
 	inline std::string sign_sums( const std::string& sums, const demos::signature::seed_t& seed ) {
-		const std::string message = signature_prefix + sha256_hex( sums.data( ), sums.size( ) );
-		const auto signature = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( message.data( ) ),
-		                                               message.size( ) );
+		const std::string message   = signature_prefix + sha256_hex( sums.data( ), sums.size( ) );
+		const auto        signature = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( message.data( ) ),
+		                                                      message.size( ) );
 
 		return hex_text( signature.data( ), signature.size( ) ) + "\n";
 	}

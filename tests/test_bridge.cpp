@@ -5,9 +5,11 @@
 #include "bridge/coop_logic.h"
 #include "ticks.h"
 #include "detour.h"
+#include "engine/demo.h"
 #include "engine/host.h"
 #include "bridge/held_buttons.h"
 #include "bridge/held_input.h"
+#include "opcodes.h"
 #include "savestates/arena.h"
 #include "savestates/kept_memory.h"
 #include "pattern.h"
@@ -17,7 +19,7 @@
 #include "server/global_state.h"
 #include "server/global_vars.h"
 #include "server/variant.h"
-#include "client/client_dll.h"
+#include "client/globals.h"
 #include "tier1/utl_containers.h"
 
 #include <algorithm>
@@ -56,6 +58,11 @@ namespace p2sr::tests {
 			return holds( signature ) && parse_marks( signature.text( ) ).m_numbered[ 0 ].m_size == 4;
 		}
 
+		// one that leads to a variable of the game, by the 4 bytes of its address.
+		bool address_marked( const Signature& signature ) {
+			return holds( signature ) && parse_marks( signature.text( ) ).m_lead.m_size == 4;
+		}
+
 		// what the bridge finds by signature, on this OS.
 		bool test_bridge_signatures( ) {
 			const bool detours = detour_fits( sdk::CBaseEntity::AcceptInput.signature( ) ) &&
@@ -64,14 +71,15 @@ namespace p2sr::tests {
 			                     detour_fits( sdk::CBasePlayer::ProcessUsercmds.signature( ) ) &&
 			                     detour_fits( sdk::Host_WriteConfiguration.signature( ) );
 
-			const bool values = value_marked( sdk::IBaseClientDLL::hud_update_globals ) &&
+			const bool values = address_marked( sdk::gpGlobals.signature( ) ) &&
 			                    value_marked( sdk::CChallengeModeEndNode::Touch.signature( ) ) &&
 			                    value_marked( sdk::CBasePlayer::UpdateSecondsTaken );
 
 			const bool calls = holds( sdk::CBaseEntity::SetAbsOrigin.signature( ) ) &&
 			                   holds( sdk::CBaseEntity::SetAbsVelocity.signature( ) ) &&
 			                   holds( sdk::GlobalEntity_GetIndex.signature( ) ) &&
-			                   holds( sdk::GlobalEntity_SetCounter.signature( ) );
+			                   holds( sdk::GlobalEntity_SetCounter.signature( ) ) &&
+			                   holds( sdk::CDemoFile::IsOpen.signature( ) );
 
 			return detours && values && calls;
 		}
@@ -639,13 +647,13 @@ namespace p2sr::tests {
 			}
 
 			// the movement and action keys are in the list, the UI's are not.
-			const char* const keys[]{ "moveleft", "moveright", "forward", "back",  "jump", "duck",
-			                          "use",      "attack",    "attack2", "speed", "walk", "zoom" };
+			const char* const keys[]{ "moveleft", "moveright", "forward", "back", "jump", "duck",
+			                          "use", "attack", "attack2", "speed", "walk", "zoom" };
 			const char* const ui[]{
 			    "leaderboard", "mouse_menu", "mouse_menu_playtest", "mouse_menu_taunt", "score",
-			    "showscores",  "graph",      "quick_ping",          "showportals",      "posedebug",
-			    "camin",       "camout",     "camdistance",         "cammousemove",     "demoui2",
-			    "showbudget",  "showvprof",  "vgui_drawtree",       "mat_texture_list", "voicerecord" };
+			    "showscores", "graph", "quick_ping", "showportals", "posedebug",
+			    "camin", "camout", "camdistance", "cammousemove", "demoui2",
+			    "showbudget", "showvprof", "vgui_drawtree", "mat_texture_list", "voicerecord" };
 
 			return std::all_of( std::begin( keys ), std::end( keys ), held_button_listed ) &&
 			       std::none_of( std::begin( ui ), std::end( ui ), held_button_listed );
@@ -757,7 +765,9 @@ namespace p2sr::tests {
 			                   call.m_function == start.add( 27 + 0x10 );
 
 			// a push not followed by a call, or a call past the scanned bytes, isn't one.
-			std::uint8_t  push_only[ 16 ]{ 0x68, 1, 2, 3, 4, 0x90, 0x90, 0x90, 0x90, 0x90, 0x68, 1, 2, 3, 4, 0xe8 };
+			std::uint8_t push_only[ 16 ]{
+			    x86::push_imm32, 1, 2, 3, 4, x86::nop, x86::nop, x86::nop, x86::nop, x86::nop,
+			    x86::push_imm32, 1, 2, 3, 4, x86::call_rel32 };
 			button_call_t none{ };
 
 			return found && !find_button_call( Address{ push_only }, sizeof( push_only ), none ) &&

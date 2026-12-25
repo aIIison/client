@@ -45,7 +45,7 @@ namespace p2sr::tests {
 			game_setup_t           test{ };
 			test.m_test_mode = true;
 			game_setup_t development{ };
-			development.m_development = true;
+			development.m_history.m_development = true;
 			game_setup_t rules_broken{ };
 			rules_broken.m_rules = 1u;
 
@@ -437,6 +437,60 @@ namespace p2sr::tests {
 			return normal && changed && not_per_frame;
 		}
 
+		bool read_flag( void* context ) {
+			return *static_cast< const bool* >( context );
+		}
+
+		// load_uncap's 0 lasts into a new map's first frame and never marks the run. a cap the player lifts does, also
+		// one they set during the load.
+		bool test_load_uncap_rule( ) {
+			run_rig_t rig;
+
+			if( !rig.install( ) )
+				return false;
+
+			// a run that is going on its first map.
+			bool         lifted{ };
+			rule_fakes_t fakes;
+			rig.m_run_mode.set_load_uncap_source( read_flag, &lifted );
+			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
+			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a2_laser_intro" );
+			rig.frames( 1 );
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "sp_ch2", 0 } );
+
+			// a load lifts the cap, and gives it back after the next map's first frame.
+			rig.m_state.m_loading = true;
+			lifted                = true;
+			fakes.set( rig.m_run_mode, "fps_max", 0.0f );
+			rig.frames( 2 );
+			rig.m_state.m_loading = false;
+			rig.frames( 1 );
+			lifted = false;
+			fakes.set( rig.m_run_mode, "fps_max", 300.0f );
+			rig.frames( 1 );
+			const bool unmarked = shows( rig.m_run_mode.badge( ), badge_level_t::legal, "Run \xC2\xB7 legal" );
+
+			// the player's own value from inside a load, which stays.
+			rig.m_state.m_loading = true;
+			lifted                = true;
+			fakes.set( rig.m_run_mode, "fps_max", 0.0f );
+			fakes.set( rig.m_run_mode, "fps_max", 1000.0f );
+			rig.m_state.m_loading = false;
+			rig.frames( 1 );
+			lifted = false;
+			fakes.set( rig.m_run_mode, "fps_max", 300.0f );
+			const bool own_in_load = rig.m_run_mode.badge( ).has( reason_t::rules );
+
+			// and no cap at all while the map is played.
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a2_laser_intro", "sp_ch2", 0 } );
+			const bool afresh = !rig.m_run_mode.badge( ).has( reason_t::rules );
+			fakes.set( rig.m_run_mode, "fps_max", 0.0f );
+			const bool own_zero = rig.m_run_mode.badge( ).has( reason_t::rules );
+
+			std::printf( "  unmarked=%d own_in_load=%d afresh=%d own_zero=%d\n", unmarked, own_in_load, afresh, own_zero );
+			return unmarked && own_in_load && afresh && own_zero;
+		}
+
 		// a setting outside the rules while an attempt is played keeps marking it once set back, like sv_cheats; a
 		// reset forgets it. one outside as the attempt starts counts too.
 		bool test_rules_remembered( ) {
@@ -447,6 +501,7 @@ namespace p2sr::tests {
 
 			rule_fakes_t fakes;
 			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
+			rig.m_state.m_challenge_mode = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro3" );
 			rig.frames( 1 );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
@@ -494,6 +549,7 @@ namespace p2sr::tests {
 		    { "run_mode_rate_start", &test_rate_start },
 		    { "run_mode_tickrate", &test_tickrate },
 		    { "run_mode_rules_remembered", &test_rules_remembered },
+		    { "run_mode_rules_load_uncap", &test_load_uncap_rule },
 		    { "run_mode_rules_on_change", &test_rules_on_change },
 		};
 	}

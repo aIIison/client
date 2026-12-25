@@ -8,6 +8,7 @@
 #include "import/livesplit_file.h"
 #include "import/livesplit_import.h"
 #include "import/livesplit_match.h"
+#include "screen_input.h"
 #include "settings/settings_layout.h"
 #include "store.h"
 #include "store_schema.h"
@@ -184,6 +185,7 @@ namespace p2sr::tests {
 			route_split_t split{ "The Cold Boot", "sp_a2_laser_intro", 2 };
 			route_split_t map{ "Laser vs Turret", "sp_a2_laser_vs_turret", 3 };
 			route_split_t hub{ "Hub (3)", "mp_coop_lobby_3", 0 };
+
 			const bool names = name_matches( "Chapter 2", split ) && name_matches( "Ch. 2 - The Cold Boot", split ) &&
 			                   name_matches( "the cold boot", split ) && !name_matches( "Chapter 3", split ) &&
 			                   !name_matches( "Chapter 21", split ) && name_matches( "-Laser vs. Turret", map ) &&
@@ -518,23 +520,29 @@ namespace p2sr::tests {
 			return screen && timed;
 		}
 
-		// the pick the file dialog hands back.
+		// the pick the file dialog hands back, and how often it opened.
 		std::shared_ptr< os::file_pick_t > g_cancelled_pick;
+		int                                g_picks{ };
 
 		// a file pick the player has already cancelled.
 		std::shared_ptr< const os::file_pick_t > pick_cancelled( const char*, const char*, const char* ) {
+			++g_picks;
 			return g_cancelled_pick;
 		}
 
-		// a pick that comes back cancelled reads nothing.
+		// a pick that comes back cancelled reads nothing. Enter picks too while there is no file.
 		bool cancelled_pick_reads_nothing( Events& events, Store& store, Config& config ) {
 			g_cancelled_pick = std::make_shared< os::file_pick_t >( );
 			g_cancelled_pick->m_status.store( os::pick_status_t::cancelled );
 			LivesplitImport picking;
 			const bool      installed = picking.install( { nullptr, &events, &store, &config, &pick_cancelled } );
-			const bool picked = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
+			const bool      picked    = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
 
-			return picked;
+			g_picks = 0;
+			picking.key( ui_key::enter );
+			const bool entered = g_picks == 1 && picking.page_count( ) == 0;
+
+			return picked && entered;
 		}
 
 		// the row shows on Settings' Import page, with no import yet.
@@ -672,7 +680,7 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < attempts.size( ); ++index ) {
 				const made_attempt_t& attempt  = attempts[ index ];
 				const bool            finished = attempt.m_reached >= route.m_count;
-				const auto            ran = static_cast< std::int64_t >( attempt.m_reached + 1 ) * segment_ticks / 60;
+				const auto            ran      = static_cast< std::int64_t >( attempt.m_reached + 1 ) * segment_ticks / 60;
 				text += "<Attempt id=\"" + std::to_string( index + 1 ) + "\" started=\"" +
 				        lss_date( attempt.m_started ) + "\" isStartedSynced=\"True\" ended=\"" +
 				        lss_date( attempt.m_started + ran ) + "\" isEndedSynced=\"True\">" +
@@ -735,6 +743,7 @@ namespace p2sr::tests {
 			// six dated attempts in two sessions a day apart; the undated
 			// ones only count.
 			const history_summary_t summary = summarize_history( run );
+
 			const bool summed = summary.m_attempts == 6 && summary.m_finished == 2 && summary.m_resets == 4 &&
 			                    summary.m_sessions == 2 && summary.m_first_at == 1735808400 &&
 			                    summary.m_last_at == 1735898700;
@@ -846,6 +855,7 @@ namespace p2sr::tests {
 			attempts::stats_view_t view{ };
 			attempts::read_stats( &store, map, category, view );
 			attempts::history_graph_t graph{ };
+
 			const bool graphed = attempts::chamber_graph( store, map, category, graph ) && graph.m_count == 2 &&
 			                     graph.m_bars[ 0 ].m_ticks == 9000;
 			const bool viewed = view.m_has_attempts && text_is( view.m_attempts, "10" ) && view.m_resets == 5 &&

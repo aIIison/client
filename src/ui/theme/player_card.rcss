@@ -14,7 +14,6 @@
 .player-head {
 	gap: 14dp;
 	align-items: center;
-	tab-index: none;
 }
 
 .player-head:hover,
@@ -44,7 +43,6 @@
 /* the player's best number leads, as the PB does beside it. */
 .standing {
 	gap: 6dp;
-	tab-index: none;
 }
 
 .standing-lead {

@@ -63,8 +63,8 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Used by:** `RawMouse::PollInputState` (`src/platform/raw_mouse.cpp`): after the original, it
   latches the thread's sums (the same read the pump would have summed their `WM_INPUT` in) and
   checks whether the game holds the mouse. The hook chains with `KeyReleases`'s (`VmtHook`).
-- **Signature (Windows):** n/a, a vtable slot; `install` checks the slot and its target lie in
-  the module.
+- **Signature (Windows):** n/a, a vtable slot; `install` checks that the slot lies in the module. What it
+  holds by then is usually the hook of `KeyReleases`.
 - **Signature (Linux):** n/a, the same slot and the same check.
 - **Matches:** n/a.
 - **How found:** [latency.md](latency.md).
@@ -101,7 +101,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Function:** `SetCursorIcon(HCURSOR)`, `0x100019f0` (RVA `0x19f0`): stores the cursor at
   `+0x3e60` and calls `SetCursor`. The input stack (`0x100010b0`) calls it with 0 when the cursor
   is hidden.
-- **Used by:** `RawMouse::PollInputState` reads `m_hCursor`: null means no cursor,
+- **Used by:** `RawMouse::game_window` reads `m_hCursor`: null means no cursor,
   so no menu, console or client screen that shows one.
 - **Signature (Windows):** n/a, a vtable slot. It starts with
   `55 8B EC 8B 45 08 50 89 81 60 3E 00 00 FF 15`.
@@ -122,7 +122,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 - **Function:** `SetMouseCapture(HWND)`, `0x10001a30` (RVA `0x1a30`): compares and stores the
   window at `+0x3dc4`; `SetCapture` only when the game's window is in the foreground,
   `ReleaseCapture` otherwise. Slot 47 (`0x10001ab0`) calls it with 0.
-- **Used by:** `RawMouse::PollInputState` reads `m_hCaptureWnd`: non-null while the
+- **Used by:** `RawMouse::game_window` reads `m_hCaptureWnd`: non-null while the
   game holds the mouse.
 - **Signature (Windows):** n/a, a vtable slot. It starts with
   `55 8B EC 56 8B 75 08 57 8B F9 39 B7 C4 3D 00 00`.
@@ -172,8 +172,8 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 ### mouse_taken, mouse_cleared
 
 - **Module:** `client.dll` (Windows).
-- **Function:** the two calls of slot 50 whose result is dropped: at `0x10159adb` in `0x10159a70`,
-  which takes the mouse (after a map load, and after a menu), and at `0x1015a0e7` in `0x1015a080`,
+- **Function:** the two calls of slot 50 whose result is dropped: at `0x10159af1` in `0x10159a70`,
+  which takes the mouse (after a map load, and after a menu), and at `0x1015a0fd` in `0x1015a080`,
   which clears both players' sums while a level is left. Each function returns right after its call.
 - **Used by:** `RawMouse::GetRawMouseAccumulators` compares its return address with the end of each
   call (4 bytes in). Such a read empties the sums as before, but isn't counted and doesn't go through

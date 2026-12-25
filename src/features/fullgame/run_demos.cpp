@@ -2,7 +2,6 @@
 
 #include "demo_files/demo_robot_track.h"
 #include "demos/demos.h"
-#include "files.h"
 #include "game_maps.h"
 #include "run_fetcher.h"
 #include "text.h"
@@ -24,7 +23,7 @@ namespace p2sr::run_demos {
 
 		// a demo's map and robot, from the demo itself.
 		void read_demo( demo_t& demo, std::string& bytes ) {
-			if( !read_file( demo.m_path, bytes, max_demo ) )
+			if( !demos::read_demo( demo.m_path, bytes ) )
 				return;
 
 			const auto*          data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );

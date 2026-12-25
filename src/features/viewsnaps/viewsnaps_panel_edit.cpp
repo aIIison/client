@@ -42,7 +42,8 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool ViewsnapsPanel::ask_delete( std::size_t row ) {
-		if( row >= m_count || m_previewing )
+		std::vector< snap_route_t > routes = set( );
+		if( row >= routes.size( ) || m_previewing )
 			return false;
 
 		// the first press asks.
@@ -56,16 +57,27 @@ namespace p2sr::viewsnaps {
 
 		m_confirm = -1;
 
-		// the open route follows the deletion.
-		if( m_open_index == index )
-			set_open( -1 );
-		else if( m_open_index > index )
-			set_open( m_open_index - 1 );
+		// which route is open, and is this the one picked for the map?
+		Viewsnaps&         snaps  = *m_sources.m_viewsnaps;
+		const std::int32_t open   = m_open_index;
+		const bool         picked = snaps.picked_route( ) == snaps.map_set( )[ row ];
 
-		std::vector< snap_route_t > routes = set( );
 		routes.erase( routes.begin( ) + static_cast< std::ptrdiff_t >( row ) );
+		if( !save( std::move( routes ) ) )
+			return false;
 
-		return save( std::move( routes ) );
+		// its pick goes with it.
+		if( picked )
+			snaps.drop_lost_pick( );
+
+		// the open route stays open in its new place.
+		if( open == index )
+			set_open( -1 );
+		else if( open > index )
+			set_open( open - 1 );
+
+		refresh( );
+		return true;
 	}
 
 	void ViewsnapsPanel::cancel_delete( ) {
@@ -106,15 +118,17 @@ namespace p2sr::viewsnaps {
 
 		// a new route without snaps, open at the end of the list.
 		snap_route_t route;
-		route.m_name = "My route";
+		route.m_name = free_route_name( routes );
 		route.m_places.m_maps.push_back( m_sources.m_viewsnaps->here( ).m_map );
 		routes.push_back( std::move( route ) );
-		set_open( static_cast< std::int32_t >( routes.size( ) - 1 ) );
 
+		const auto last = static_cast< std::int32_t >( routes.size( ) - 1 );
 		if( !save( std::move( routes ) ) )
 			return false;
 
+		set_open( last );
 		refresh( );
+
 		return true;
 	}
 
@@ -146,7 +160,24 @@ namespace p2sr::viewsnaps {
 		if( route.m_name.empty( ) )
 			return refuse( "A route needs a name." );
 
-		return edit( route );
+		// the map's pick goes by a name: the new one may not be another picked route's, wherever that one is for.
+		Viewsnaps&                snaps       = *m_sources.m_viewsnaps;
+		const snap_route_t* const picked      = snaps.picked_route( );
+		const std::string         pick        = picked ? pick_key( *picked ) : std::string{ };
+		const bool                gets_picked = pick_matches( route, pick ) && !pick_matches( *open, pick );
+
+		if( gets_picked || route_name_taken( set( ), static_cast< std::size_t >( m_open_index ), route.m_name ) )
+			return refuse( "Another route has that name." );
+
+		// the map's route stays the map's route.
+		const bool ours = picked == open;
+		if( !edit( route ) )
+			return false;
+
+		if( ours )
+			snaps.pick_map( m_shown_map, route );
+
+		return true;
 	}
 
 	bool ViewsnapsPanel::field( std::size_t step, field_t which, const char* text ) {
@@ -290,7 +321,7 @@ namespace p2sr::viewsnaps {
 		return true;
 	}
 
-	bool ViewsnapsPanel::share_preview( const std::string& payload, std::string& name, std::string& summary,
+	bool ViewsnapsPanel::share_preview( const std::string& payload, std::string&, std::string& summary,
 	                                    std::string& error ) {
 		const std::string map = m_sources.m_viewsnaps->here( ).m_map;
 		if( map.empty( ) ) {
@@ -310,7 +341,7 @@ namespace p2sr::viewsnaps {
 		std::size_t       snaps{ };
 
 		for( const snap_route_t& route : routes ) {
-			if( file_map( route ) != map ) {
+			if( !equal_without_case( file_map( route ), map.c_str( ) ) ) {
 				error = "These routes are for " + settings::map_label( file_map( route ) ) + ", not " + label +
 				        ". Load that map to import them.";
 
@@ -320,31 +351,50 @@ namespace p2sr::viewsnaps {
 			snaps += route.m_steps.size( );
 		}
 
-		// show them in the list until the player keeps or drops them.
+		// what they are, and what they replace: their file as it is now.
+		m_sources.m_viewsnaps->read_again( );
+		m_preview_said = import_says( );
+
 		const std::size_t count = routes.size( );
-		m_preview               = std::move( routes );
-		m_previewing            = true;
+
+		summary = std::to_string( count ) + ( count == 1 ? " route, " : " routes, " ) + snaps_text( snaps ) + " for " +
+		          label + ". " + m_preview_said;
+
+		// show them in the list until the player keeps or drops them.
+		m_preview    = std::move( routes );
+		m_previewing = true;
 		set_open( -1 );
 		refresh( );
-
-		name    = label + " viewsnaps";
-		summary = std::to_string( count ) + ( count == 1 ? " route, " : " routes, " ) + snaps_text( snaps ) + " for " +
-		          label + ". Import saves them as your own routes for this map.";
 
 		return true;
 	}
 
-	bool ViewsnapsPanel::share_keep( const std::string&, std::string& error ) {
-		std::vector< snap_route_t > routes = std::move( m_preview );
-		m_preview.clear( );
-		m_previewing = false;
+	const char* ViewsnapsPanel::import_says( ) const {
+		const Viewsnaps& snaps = *m_sources.m_viewsnaps;
+		if( snaps.origin( ) == Viewsnaps::set_origin_t::unread )
+			return "Import replaces your file for this map, which can't be read.";
 
-		if( !save( std::move( routes ) ) ) {
-			error = m_note;
+		if( snaps.origin( ) == Viewsnaps::set_origin_t::user && !snaps.map_set( ).empty( ) )
+			return "Import replaces your own routes for this map.";
+
+		return "Import saves them as your own routes for this map.";
+	}
+
+	bool ViewsnapsPanel::share_keep( const std::string&, std::string& error ) {
+		// it may do only what the player read.
+		Viewsnaps& snaps       = *m_sources.m_viewsnaps;
+		const bool as_said     = m_preview_said == import_says( );
+		const bool over_unread = snaps.origin( ) == Viewsnaps::set_origin_t::unread;
+
+		// nothing is kept: the routes go, so a second press doesn't either.
+		if( !as_said || !snaps.save_set( m_preview, over_unread ) ) {
+			m_share.open( share::panel_mode_t::importing );
+			error = "These routes weren't imported. Load them again.";
+
 			return false;
 		}
 
-		refresh( );
+		share_drop( );
 		return true;
 	}
 

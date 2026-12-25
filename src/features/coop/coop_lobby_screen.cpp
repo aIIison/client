@@ -4,6 +4,7 @@
 #include "demos/demos_screen.h"
 #include "display_format.h"
 #include "game_maps.h"
+#include "partner_name.h"
 #include "screen_input.h"
 #include "text.h"
 #include "render/ui_fonts.h"
@@ -350,8 +351,7 @@ namespace p2sr::coop_lobby {
 
 		if( now.m_role == lobby_role_t::host && now.m_partner && !m_last_partner ) {
 			char text[ 96 ];
-			std::snprintf( text, sizeof( text ), "%s joined the lobby",
-			               now.m_partner_name[ 0 ] ? now.m_partner_name : "Your partner" );
+			std::snprintf( text, sizeof( text ), "%s joined the lobby", coop::partner_at_start( now.m_partner_name ) );
 			notice( text );
 		}
 	}
@@ -432,6 +432,7 @@ namespace p2sr::coop_lobby {
 		// an open session moves with it. Without one nothing is hosted here: that would create a lobby.
 		if( m_view.m_in_session ) {
 			const coop_lobby_actions_t& actions = m_sources.m_actions;
+
 			const bool moved = actions.m_host && actions.m_host( actions.m_context, file, lobby_mode_t::challenge );
 
 			if( !moved ) {

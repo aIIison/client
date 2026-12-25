@@ -319,6 +319,7 @@ namespace p2sr::savestates {
 			bool listed = store_copy::add( arena::base( ), 0, end - arena::base( ) );
 			for( std::size_t index = 0; listed && index < slot.m_layout.m_count; ++index ) {
 				const segments::segment_t& segment = slot.m_layout.m_segments[ index ];
+
 				listed = store_copy::add( segment.m_address, segment.m_offset, segment.m_size );
 			}
 

@@ -11,8 +11,9 @@
 		features/viewsnaps/viewsnaps_panel, laid out as the trigger editor's
 		(screens/triggers/editor.rml) over the running game. It edits the map
 		loaded now's set only: origin says whether it is the player's own
-		(user_set: Reset to base, a second press confirming, confirm_reset) or
-		the base set, which an edit makes the player's own. Record snap from
+		(user_set: Reset to community, which asks reset_question before the
+		press that does it, confirm_reset) or the community's, which an edit
+		makes the player's own. Record snap from
 		this view (Run mode and Practice) keeps the view as a start
 		(recording), then adds the step to the open route. The routes scroll
 		in one column; each is the viewsnaps-route template (route.rml). New
@@ -112,13 +113,13 @@
 			border-top: 1dp #FFFFFF1F;
 		}
 
-		/* where the set comes from, and Reset to base, on one line. */
+		/* where the set comes from, or what its reset asks, and Reset to community: high enough for two lines of text. */
 		.origin-line {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
 			gap: 8dp;
-			min-height: 28dp;
+			min-height: 36dp;
 		}
 
 		.origin-line .caption {
@@ -188,21 +189,27 @@
 			border-left-color: #FFE14D;
 		}
 
+		/* the buttons keep their width: the text gets the rest, and a long name ends in an ellipsis. */
 		.route-text {
 			display: flex;
 			flex-direction: column;
-			flex: 1 1 auto;
+			flex: 1 1 0dp;
+			min-width: 0dp;
 			gap: 2dp;
 		}
 
 		.route-name {
 			font-size: 15dp;
 			color: #ECEDEF;
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
 		}
 
 		.route-tools {
 			display: flex;
 			flex-direction: row;
+			flex: 0 0 auto;
 			align-items: center;
 			gap: 6dp;
 		}
@@ -306,7 +313,8 @@
 				</div>
 			</div>
 			<div class="origin-line swap" data-class-hidden="!in_map || (routes.size == 0 &amp;&amp; !user_set)">
-				<span class="caption text-3">{{ origin }}</span>
+				<span class="caption text-3 swap" data-class-hidden="confirm_reset">{{ origin }}</span>
+				<span class="caption text swap" data-class-hidden="!confirm_reset">{{ reset_question }}</span>
 				<div class="route-tools swap" data-class-hidden="!user_set || confirm_reset">
 					<div class="button small" data-event-click="reset()">{{ reset_label }}</div>
 				</div>

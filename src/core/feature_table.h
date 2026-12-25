@@ -148,6 +148,8 @@ namespace p2sr {
 		instant_restart,
 		// the WR plays up to a point, then the player has the controls
 		takeover,
+		// loads don't wait for the game's sleeping worker threads
+		wake_workers,
 
 		count
 	};
@@ -393,6 +395,10 @@ namespace p2sr {
 	      run_status_t::practice_only, feature_group_t::practice },
 	    { "takeover", 1, 1, "play the WR in your own view up to a point of it, then hand you the controls",
 	      run_status_t::practice_only, feature_group_t::practice },
+	    { "wake_workers", 1, 1,
+	      "wake the game's worker threads when a load pauses them, instead of waiting up to 100 ms each time until they "
+	      "look (Linux; Windows has no such wait)",
+	      run_status_t::allowed, feature_group_t::performance },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

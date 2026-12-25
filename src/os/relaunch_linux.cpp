@@ -1,7 +1,10 @@
 #include "relaunch.h"
 
 #include <fcntl.h>
+#include <linux/close_range.h>
 #include <signal.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -16,14 +19,15 @@
 
 extern char** environ;
 
-// the restart on Linux. the boot step execs the game, so the game's process is the one p2sr started as, with
-// its environment; it starts p2sr again as a child in a session of its own. under Steam's scout runtime the
-// game runs on the host, so that p2sr outlives it, and Steam's reaper adopts it as the same launch.
+// the restart on Linux. the boot step becomes the game's start script, so the game has p2sr's environment; it starts
+// p2sr again as a child in a session of its own. that p2sr outlives the game, and Steam's reaper adopts it as the same
+// launch. it runs where the game ran: in Steam's container, if there is one (docs/re/loader.md).
 namespace p2sr::os {
 	namespace {
 		// process environment only: nothing is written.
 		constexpr const char* boot_path_variable      = "P2SR_BOOT_PATH";
 		constexpr const char* boot_arguments_variable = "P2SR_BOOT_ARGUMENTS";
+		constexpr const char* boot_mounts_variable    = "P2SR_BOOT_MOUNTS";
 		constexpr const char* wait_variable           = "P2SR_WAIT_FOR_GAME";
 
 		// between the arguments in boot_arguments_variable: an argument can
@@ -33,6 +37,14 @@ namespace p2sr::os {
 		std::string variable( const char* name ) {
 			const char* value = std::getenv( name );
 			return value ? value : "";
+		}
+
+		// the name of the file system view (mount namespace) this process has, such as "mnt:[4026531841]". every
+		// container has one of its own. empty when the kernel doesn't say.
+		std::string mount_namespace( ) {
+			char          name[ 64 ];
+			const ssize_t length = readlink( "/proc/self/ns/mnt", name, sizeof( name ) );
+			return length > 0 ? std::string( name, static_cast< std::size_t >( length ) ) : std::string{ };
 		}
 
 		std::vector< std::string > split_arguments( const std::string& joined ) {
@@ -89,11 +101,27 @@ namespace p2sr::os {
 			return entries;
 		}
 
+		// what the game has open closes with the exec, except 0 to 2, where it prints to. otherwise the new game would
+		// have the old one's files and ports, too, and hand them on with its own in the next restart.
+		void close_files_on_exec( ) noexcept {
+			constexpr unsigned int first{ 3 };
+			if( syscall( SYS_close_range, first, ~0u, CLOSE_RANGE_CLOEXEC ) == 0 )
+				return;
+
+			// a kernel before 5.11: one by one.
+			rlimit limit{ };
+			getrlimit( RLIMIT_NOFILE, &limit );
+
+			for( rlim_t file = first; file < limit.rlim_cur; ++file )
+				fcntl( static_cast< int >( file ), F_SETFD, FD_CLOEXEC );
+		}
+
 		// the child of the fork: becomes p2sr, or reports why not. only calls what is
 		// safe in a copy of a threaded process.
 		[[noreturn]] void become_boot( char* const* argv, char* const* envp, int report ) noexcept {
 			// a session of its own: the game's process group can end without it.
 			setsid( );
+			close_files_on_exec( );
 			execve( argv[ 0 ], argv, envp );
 
 			const int                      error   = errno;
@@ -117,6 +145,15 @@ namespace p2sr::os {
 	void remember_boot( const std::string& path, const std::string& command_line ) {
 		setenv( boot_path_variable, path.c_str( ), 1 );
 		setenv( boot_arguments_variable, command_line.c_str( ), 1 );
+
+		// the first start's, which every restart keeps.
+		setenv( boot_mounts_variable, mount_namespace( ).c_str( ), 0 );
+	}
+
+	bool restarted_in_container( ) {
+		const std::string first = variable( boot_mounts_variable );
+		const std::string own   = mount_namespace( );
+		return !first.empty( ) && !own.empty( ) && own != first;
 	}
 
 	bool can_relaunch( ) {

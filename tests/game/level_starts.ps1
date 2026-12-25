@@ -21,7 +21,7 @@ $mapTable = Get-Content -LiteralPath (Join-Path $repo 'src/data/cm_maps.h') -Raw
 $chambers = [regex]::Matches($mapTable, '\{ "((?:sp|mp)_\w+)"') |
     ForEach-Object { $_.Groups[1].Value } |
     Where-Object { $Maps.Count -eq 0 -or $Maps -contains $_ }
-if (-not $chambers) { Write-Error 'no such chamber'; exit 2 }
+if (-not $chambers) { Write-Error 'no such chamber' -ErrorAction Continue; exit 2 }
 
 # one game through these maps; returns each map's console lines.
 function Read-Starts([string[]]$List) {

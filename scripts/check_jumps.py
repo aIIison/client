@@ -106,11 +106,11 @@ def find_sandbox():
 
 
 def check(sandbox, screen, frame_rate):
-    """what the check printed for this screen, and whether nothing jumped."""
+    """what the check printed for this screen, and whether nothing was wrong."""
     command = [str(sandbox), "--jumps", "--fps", str(frame_rate), *screen.split()]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
 
-    jumps = [line for line in result.stdout.splitlines() if line.startswith(("after ", "    ", "jumps: "))]
+    jumps = [line for line in result.stdout.splitlines() if line.startswith(("after ", "    ", "jumps: ", "the UI kept"))]
     if frame_rate == FAST_FRAME_RATE and "jumps: " in result.stdout:
         jumps = [line for line in jumps if LEFT_BEHIND in line]
         return f"{screen} --fps {frame_rate}", jumps, not jumps

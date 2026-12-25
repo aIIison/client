@@ -192,8 +192,8 @@ goes back to its earlier value. The demo's own console commands are held while t
 - **Functions:**
   - the `demoplayer` pointer global (`0x10500cc0`, which points at the static CDemoPlayer
     `0x10500530`, vtable `0x10356c4c`). It is read inside `CClientState::Disconnect`
-    (`0x101e6a80`, `stop_demos`): `8B 0D <demoplayer>` at
-    +74, followed by `call [eax+0x40]` (StopPlayback, slot 16).
+    (`0x101e6a80`): `8B 0D <demoplayer>` at +72, followed by `call [eax+0x40]` (StopPlayback,
+    slot 16). `stop_demos` starts at the pointer's address in that `mov` (`0x101e6aca`).
   - `CDemoPlayer::IsSkipping`, slot 9 (`0x1007cbe0`): `cmp byte [ecx+0x598], 0` (skip active),
     then `cmp [ecx+0x5a4], -1` (skip-to tick). Slot 3 (`0x1007cdb0`) is the playback tick,
     `host_tickcount - [ecx+0x53c]`; slot 2 returns the start tick `[ecx+0x53c]`.
@@ -206,7 +206,7 @@ goes back to its earlier value. The demo's own console commands are held while t
     to player slot 3. Its neighbours: slot 81 GetDemoRecordingTick, 83
     GetDemoPlaybackStartTick, 84 GetDemoPlaybackTimeScale, 85 GetDemoPlaybackTotalTicks, 86
     IsPaused.
-  - the `dem_consolecmd` case of `CDemoPlayer::ReadPacket` (`0x10080dec`–`0x10080e0d`): it
+  - the `dem_consolecmd` case of `CDemoPlayer::ReadPacket` (`0x10080def`–`0x10080e0d`): it
     pushes `0x4fe` and `"cl_demo.cpp"` (`0x10356078`), then `lea ecx, [edi+4]` and calls
     `CDemoFile::ReadConsoleCommand` (`0x100ca050`) at `0x10080e08`. That function reads the
     command into a static 1 KiB buffer (`0x10511c38`) and returns it. The case then prints
@@ -224,8 +224,8 @@ goes back to its earlier value. The demo's own console commands are held while t
     which matches once (`0x10080dff`); the call is the E8 at 9.
 - **Signature (Linux, #553):** read in `engine.so` with IDA 9 (headless), each pattern also
   counted with a byte scan of the whole file.
-  - the player's pointer at 80 in `stop_demos`: in the Linux one
-    (one match, `0x528800`), `A1 <0xa8b5e8>` at +79, then `mov edx, [eax]; mov [esp], eax;
+  - the player's pointer at 1 in `stop_demos`: the Linux one
+    (one match, `0x52884f`) is `A1 <0xa8b5e8>`, then `mov edx, [eax]; mov [esp], eax;
     call [edx+0x44]` (StopPlayback, slot 17: Windows' 16 plus GCC's destructor pair). The
     global `0xa8b5e8` is the `demoplayer` pointer: the `CEngineClient` thunks `0x38a4a0` to
     `0x38a550` load it and jump through the player's vtable.
@@ -241,14 +241,15 @@ goes back to its earlier value. The demo's own console commands are held while t
     (`13CEngineClient`, entries from `0x74e464`) holds the thunk `0x38a520` (`jmp [edx+0x10]`,
     player slot 4) at `0x74e5ac`, slot 82, and the start tick's thunk `0x38a530` (slot 3) at
     slot 83. IVEngineClient has no virtual destructor, so the slots match Windows'.
-  - `CDemoPlayer::read_console_command_call` = `68 FE 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7 A1`,
-    the call at 23: one match, `0x39c18c`, in `CDemoPlayer::ReadPacket`
+  - `CDemoPlayer::read_console_command_call` = `56 E8 ? ? ? ? 58 FF B5 ? ? ? ? E8 ? ? ? ? 89 C7`,
+    the call at 13: one match, `0x39c196`, in `CDemoPlayer::ReadPacket`
     (`0x39bdf0`, the only function that references `"%d dem_consolecmd [%s]\n"`, `0x750471`).
-    It pushes `0x4fe` and the path `/data/src/engine/./cl_demo.cpp` (`0x750a00`), then the
-    CDemoFile (`[ebp-0x16c]`) and calls `CDemoFile::ReadConsoleCommand` (`0x416ea0`)
+    The match comes after the pushes of `0x4fe` and the path `/data/src/engine/./cl_demo.cpp`
+    (`0x750a00`). It pushes the CDemoFile (`[ebp-0x16c]`) and calls
+    `CDemoFile::ReadConsoleCommand` (`0x416ea0`)
     at `0x39c1a3`; that reads the command into a static 1 KiB buffer (`0xaad840`) and returns
-    it. `mov edi, eax` keeps it, and `A1` loads demo_debug, whose value sends the code out to the
-    print (`0x39c4d0`).
+    it. `mov edi, eax` keeps it, and the code after the match loads demo_debug, whose value sends it
+    out to the print (`0x39c4d0`).
 - **How found:** REA on the Windows `engine.dll`:
   - xrefs of the `demoplayer` global from `CClientState::Disconnect` and its initializer;
   - the constructor and the vtable, read slot by slot;
@@ -261,9 +262,9 @@ goes back to its earlier value. The demo's own console commands are held while t
   object, constructor, vtable), `ev_dfe68fcd262f` (the player's vtable), `ev_90266de63e2b`
   (IsSkipping), `ev_09ef0697b25f` (slots 2 and 3), `ev_040e7b562b80`, `ev_9e6f8159863f`,
   `ev_219135f7fdb4` (IVEngineClient slots), `ev_a110d51e582d`, `ev_239fc4da43ff`,
-  `ev_73bbbdca6844`, `ev_335c51140aeb` (the console command case), and `ev_51f194cfe256` (the
-  other site). The shared REA server's session was reset before its bundle could be exported,
-  so the IDs are recorded here only.
+  `ev_73bbbdca6844`, `ev_335c51140aeb` (the console command case), and `ev_51f194cfe256` (another
+  read in `ReadPacket`, at `0x1008119a`). The shared REA server's session was reset before its
+  bundle could be exported, so the IDs are recorded here only.
 - **Behaviour in game (Windows):** see the hidden run of the Bridge Intro WR board demo under
   `host_framerate 0.01666667` with `p2sr_test_capture`, 300 frames each way.
   - First with the stock `playdemo`: the change between frames alternates (17, 28, 17, 28, …),
@@ -729,11 +730,11 @@ of `CDemoPlayer::ReadPacket`.
   - `CDemoPlayer::StopPlayback` (`0x100804a0`, vtable slot 16): prints `Demo playback
     finished`, closes the file and runs `quit` under `demo_quitafterplayback`; reached from
     every stop, so it can't tell them apart.
-- **Signature (Windows):** `CDemoPlayer::end_call` = `8D 4D A0 E8 ? ? ? ? E8 ? ? ? ?`,
-  one match (`0x1008117b`); at 8 is the `E8` of the client-state getter
+- **Signature (Windows):** `CDemoPlayer::end_call` = `00 68 ? ? ? ? 8D 4D A0 E8 ? ? ? ? E8 ? ? ? ?`,
+  one match (`0x10081175`); at 14 is the `E8` of the client-state getter
   (`0x10081183`). The patched call counts the end and calls the getter.
-- **Signature (Linux):** `CDemoPlayer::end_call` = `68 F6 04 00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ?
-  8B 10`, one match (`0x39c071`) in `engine.so` (SHA-256 `1825b391…`); at 19 is the
+- **Signature (Linux):** `CDemoPlayer::end_call` = `00 00 68 ? ? ? ? 56 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ?`,
+  one match (`0x39c074`) in `engine.so` (SHA-256 `1825b391…`); at 16 is the
   `E8` of the client-state getter (`0x39c084`, to `0x3c5960`, no arguments). Found with IDA
   (#1483): the string `"%d dem_stop\n"` (`0x75053c`) has one xref, in `CDemoPlayer::ReadPacket`
   (`0x39bf70`). Its case 7 loops over the split-screen slots as on Windows: the slot guard

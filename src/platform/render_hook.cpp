@@ -113,6 +113,22 @@ namespace p2sr {
 		m_installed = false;
 	}
 
+	void RenderHook::release_device( ) {
+		// no device is looked for any more, and Present and Reset go straight through.
+		m_stop.store( true, std::memory_order_relaxed );
+		IDirect3DDevice9* const device = m_device.exchange( nullptr, std::memory_order_acq_rel );
+
+		// on Windows the device stays until the process ends, as after a level: the game's old DXVK crashes when it ends
+		// a device whose pipelines are still being built (docs/re/renderer.md). the first attempt to attach has made
+		// sure that DXVK stays loaded.
+		const bool tried = m_attached.load( std::memory_order_relaxed ) || m_attach_failed.load( std::memory_order_relaxed );
+		if( !os::linux_build && device && tried )
+			device->AddRef( );
+
+		if( UiBackend::alive( ) )
+			UiBackend::instance( ).release_device( );
+	}
+
 	const char* RenderHook::problem( ) const noexcept {
 		const render_state_t current = state( );
 		if( current == render_state_t::wrong_renderer || current == render_state_t::no_device ||
@@ -237,8 +253,8 @@ namespace p2sr {
 		}
 	}
 
-	HRESULT P2SR_STDCALL RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
-	                                          HWND window, const RGNDATA* dirty ) {
+	HRESULT __stdcall RenderHook::Present( IDirect3DDevice9* device, const RECT* source, const RECT* destination,
+	                                       HWND window, const RGNDATA* dirty ) {
 		RenderHook*        instance = m_instance;
 		const present_fn_t original = m_original_present.load( std::memory_order_acquire );
 
@@ -391,7 +407,7 @@ namespace p2sr {
 		return true;
 	}
 
-	HRESULT P2SR_STDCALL RenderHook::Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
+	HRESULT __stdcall RenderHook::Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
 		RenderHook*      instance = m_instance;
 		const reset_fn_t original = m_original_reset.load( std::memory_order_acquire );
 		if( !instance || device != instance->m_device.load( std::memory_order_acquire ) )

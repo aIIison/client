@@ -2,6 +2,7 @@
 
 #include "files.h"
 #include "find_or_add.h"
+#include "folders.h"
 #include "srconfigs_routes.h"
 #include "viewsnaps.h"
 
@@ -21,7 +22,7 @@ namespace p2sr::viewsnaps {
 			return fs::u8path( user_data ? user_data : "" ) / "viewsnaps";
 		}
 
-		// every file in folder by name, with its text; false when one can't be read.
+		// every file in folder by name, with its text; false when one can't be read. one whose name isn't text isn't ours.
 		bool folder_files( const fs::path& folder, std::vector< std::pair< std::string, std::string > >& files ) {
 			files.clear( );
 			std::error_code error_code;
@@ -29,12 +30,13 @@ namespace p2sr::viewsnaps {
 
 			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
 			     it.increment( error_code ) ) {
-				if( !it->is_regular_file( ) )
+				std::string name = path_text( it->path( ).filename( ) );
+				if( name.empty( ) || !it->is_regular_file( error_code ) )
 					continue;
 
 				std::string text;
 				all_read = read_file( it->path( ).u8string( ), text ) && all_read;
-				files.emplace_back( it->path( ).filename( ).u8string( ), std::move( text ) );
+				files.emplace_back( std::move( name ), std::move( text ) );
 			}
 
 			// sorted, so two folders with the same files compare equal.
@@ -184,7 +186,6 @@ namespace p2sr::viewsnaps {
 		// anything else: a copy beside it replaces the installed set as a whole.
 		const fs::path root  = viewsnaps_folder( user_data );
 		const fs::path fresh = root / "base.new";
-		const fs::path old   = root / "base.old";
 		std::string    problem;
 
 		if( !write_fresh( fresh, shipped_files, problem ) ) {
@@ -192,10 +193,11 @@ namespace p2sr::viewsnaps {
 			return false;
 		}
 
-		if( !upstream::replace_folder( to.u8string( ), fresh.u8string( ), old.u8string( ), problem ) ) {
-			fail( result, problem );
-			fs::remove_all( fresh, error_code );
+		const bool replaced = upstream::replace_set( to.u8string( ), fresh.u8string( ), problem );
+		fs::remove_all( fresh, error_code );
 
+		if( !replaced ) {
+			fail( result, problem );
 			return false;
 		}
 

@@ -35,6 +35,7 @@ namespace p2sr::attempts {
 		bool         m_has_best;
 		bool         m_has_reset_map;  // where resets ended is known, on a route of more than one segment
 		std::int32_t m_resets;         // reset attempts, every one in the map
+
 		std::array< reset_map_row_t, reset_segment_count > m_reset_rows;
 		std::size_t                                        m_reset_row_count;
 		char                                               m_reset_note[ 96 ];  // "Most often before Chapter 3 · 34%"

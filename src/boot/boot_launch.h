@@ -83,10 +83,18 @@ namespace p2sr::boot {
 	// (a start from the desktop entry), which is then found through Steam.
 	std::size_t linux_game_index( const std::vector< std::string >& command );
 
+	// the game's own part of such a command: from the start script (or the game binary) on, without Steam's tools in
+	// front of it. a command without either stays whole.
+	std::vector< std::string > linux_game_part( const std::vector< std::string >& command );
+
 	// inserts the default switches the game's arguments (those after
 	// game_index) lack right after the game, so the user's own arguments keep
 	// the last word.
 	void add_default_switches( std::vector< std::string >& command, std::size_t game_index );
+
+	// the folders that Steam's container keeps writable, ':' between them: those already listed, then the client's and
+	// the user data folder, each once. one with a ':' in its name can't be listed.
+	std::string writable_folders( std::string listed, const std::string& client_folder, const std::string& data_folder );
 
 	// the library folders listed in Steam's libraryfolders.vdf, both the
 	// current format ("path" keys) and the old one (numbered keys).

@@ -63,8 +63,7 @@ namespace p2sr {
 	                                        const split_t& finish ) {
 		m_attempt = attempt;
 		m_finish  = finish;
-		std::copy( splits, splits + split_count, m_splits.begin( ) );
-		m_split_count = split_count;
+		m_splits.assign( splits, splits + split_count );
 	}
 
 	void Store::impl_t::job_t::set_response( const char* key, const char* body, std::size_t size,
@@ -357,10 +356,10 @@ namespace p2sr {
 			return 0;
 
 		// an imported PB's splits while it is faster than the local one.
-		const std::int32_t other_timer_pb = chamber->m_import_pb_ticks;
-		const bool imported = other_timer_pb != no_time && impl_t::beats( other_timer_pb, chamber->m_stats.m_pb_ticks );
-		const std::vector< split_t >& pb    = imported ? chamber->m_import_pb_splits : chamber->m_pb_splits;
-		const std::size_t             count = std::min( capacity, pb.size( ) );
+		const std::int32_t            other_timer_pb = chamber->m_import_pb_ticks;
+		const bool                    imported       = other_timer_pb != no_time && impl_t::beats( other_timer_pb, chamber->m_stats.m_pb_ticks );
+		const std::vector< split_t >& pb             = imported ? chamber->m_import_pb_splits : chamber->m_pb_splits;
+		const std::size_t             count          = std::min( capacity, pb.size( ) );
 		std::copy_n( pb.begin( ), count, splits );
 
 		return count;
@@ -550,6 +549,7 @@ namespace p2sr {
 				continue;
 
 			const std::string map = field( pb.m_map );
+
 			const auto known = std::find_if( times.begin( ), times.end( ), [ & ]( const impl_t::board_time_t& time ) {
 				return time.m_category == category && time.m_map == map;
 			} );

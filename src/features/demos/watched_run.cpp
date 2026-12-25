@@ -174,17 +174,22 @@ namespace p2sr::demos {
 
 		const bool board_run = final_ticks != no_time;
 
+		// one of the player's own demos: the index has the whole name of its map. the header has only the file's, and a
+		// workshop map's file can be called like a chamber.
+		const demo_t own   = indexed_demo( name );
+		const bool   known = own.m_file[ 0 ] != '\0';
+
 		// another demo plays: whatever was watched ends.
-		if( !read || !challenge_mode_demo( header.m_map, name, board_run ) ) {
+		if( !read || !challenge_mode_demo( known ? own.m_map : header.m_map, name, board_run ) ) {
 			m_sources.m_timer->stop_watching( );
 			return false;
 		}
 
-		// one of the player's own demos: its attempt's time, from the index.
-		const bool reset = !name.empty( ) && reset_demo( name.c_str( ) );
+		// its attempt's time, from the index too.
+		if( known )
+			final_ticks = own.m_ticks;
 
-		if( !name.empty( ) && !reset && m_sources.m_store )
-			final_ticks = indexed_time( header.m_map, name );
+		const bool reset = known && reset_demo( own );
 
 		// what the worker reads it with.
 		const cm_map_t* chamber = find_cm_map( header.m_map );
@@ -211,23 +216,17 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	// the time the demo index has for one of the player's demos; no_time without one.
-	std::int32_t WatchedRun::indexed_time( const char* map, const std::string& name ) const {
-		std::vector< demo_t > found( 64 );
-		std::size_t           count = m_sources.m_store->demos( map, found.data( ), found.size( ) );
+	// what the demo index has for one of the player's demos; an empty one when it doesn't know the demo.
+	demo_t WatchedRun::indexed_demo( const std::string& name ) const {
+		if( name.empty( ) || !m_sources.m_store )
+			return { };
 
-		// a full list may not be all of them.
-		while( count == found.size( ) ) {
-			found.resize( found.size( ) * 2 );
-			count = m_sources.m_store->demos( map, found.data( ), found.size( ) );
+		for( const demo_t& demo : stored_demos( *m_sources.m_store ) ) {
+			if( name == demo.m_file )
+				return demo;
 		}
 
-		for( std::size_t index = 0; index < count; ++index ) {
-			if( name == found[ index ].m_file && found[ index ].m_ticks > 0 )
-				return found[ index ].m_ticks;
-		}
-
-		return no_time;
+		return { };
 	}
 
 	void WatchedRun::start_reading( ) {

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "abi.h"
 #include "address.h"
+#include "opcodes.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -14,13 +14,10 @@ namespace p2sr::x86 {
 	// a direct call or jump: the opcode and a 32-bit displacement.
 	inline constexpr std::size_t branch_size{ 5 };
 
-	// the instruction that does nothing, for what a patch takes out.
-	inline constexpr std::uint8_t nop{ 0x90 };
-
 	// a direct call or jump from instruction to target, with nops after it up to size bytes. empty when either
 	// address is null or size is too small.
-	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_branch( Address instruction, Address target,
-	                                                              std::uint8_t opcode, size_t size = branch_size ) {
+	inline std::vector< std::uint8_t > relative_branch( Address instruction, Address target, opcode_t opcode,
+	                                                    size_t size = branch_size ) {
 		if( !instruction || !target || size < branch_size )
 			return { };
 
@@ -41,14 +38,14 @@ namespace p2sr::x86 {
 		return bytes;
 	}
 
-	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_call( Address instruction, Address target,
-	                                                            size_t size = branch_size ) {
-		return relative_branch( instruction, target, 0xe8, size );
+	inline std::vector< std::uint8_t > relative_call( Address instruction, Address target,
+	                                                  size_t size = branch_size ) {
+		return relative_branch( instruction, target, call_rel32, size );
 	}
 
-	P2SR_FORCEINLINE std::vector< std::uint8_t > relative_jump( Address instruction, Address target,
-	                                                            size_t size = branch_size ) {
-		return relative_branch( instruction, target, 0xe9, size );
+	inline std::vector< std::uint8_t > relative_jump( Address instruction, Address target,
+	                                                  size_t size = branch_size ) {
+		return relative_branch( instruction, target, jmp_rel32, size );
 	}
 
 	// the bytes of stack arguments a callee pops: the imm16 of the function's first `ret imm16`, which tells
@@ -59,11 +56,11 @@ namespace p2sr::x86 {
 
 		for( int index = 0; code && index < 0x600; ++index ) {
 			// ret imm16, for less than 256 bytes.
-			if( code[ index ] == 0xc2 && code[ index + 2 ] == 0x00 )
+			if( code[ index ] == ret_imm16 && code[ index + 2 ] == 0 )
 				return code[ index + 1 ];
 
 			// three int3 in a row: past the function's end.
-			if( code[ index ] == 0xcc && code[ index + 1 ] == 0xcc && code[ index + 2 ] == 0xcc )
+			if( code[ index ] == int3 && code[ index + 1 ] == int3 && code[ index + 2 ] == int3 )
 				break;
 		}
 
@@ -104,47 +101,48 @@ namespace p2sr::x86 {
 		inline int movable_instruction( const std::uint8_t* code ) noexcept {
 			// an fs or gs prefix goes with the instruction after it.
 			const std::uint8_t opcode = code[ 0 ];
-			if( opcode == 0x64 || opcode == 0x65 ) {
+			if( opcode == fs_prefix || opcode == gs_prefix ) {
 				const int length = movable_instruction( code + 1 );
 				return length ? length + 1 : 0;
 			}
 
 			// inc, dec, push and pop of a register, and nop.
-			if( ( opcode >= 0x40 && opcode <= 0x5f ) || opcode == 0x90 )
+			if( ( opcode >= inc_eax && opcode <= pop_edi ) || opcode == nop )
 				return 1;
 
 			// mov register, imm8 and mov register, imm32.
-			if( opcode >= 0xb0 && opcode <= 0xb7 )
+			if( opcode >= mov_al_imm8 && opcode <= mov_bh_imm8 )
 				return 2;
 
-			if( opcode >= 0xb8 && opcode <= 0xbf )
+			if( opcode >= mov_eax_imm32 && opcode <= mov_edi_imm32 )
 				return 5;
 
 			// push imm8.
-			if( opcode == 0x6a )
+			if( opcode == push_imm8 )
 				return 2;
 
 			// push imm32, and mov between eax and an absolute address.
-			if( opcode == 0x68 || opcode == 0xa1 || opcode == 0xa3 )
+			if( opcode == push_imm32 || opcode == mov_eax_moffs || opcode == mov_moffs_eax )
 				return 5;
 
 			// arithmetic, test, mov and lea between a register and an operand.
-			constexpr std::uint8_t register_forms[]{ 0x01, 0x03, 0x09, 0x0b, 0x21, 0x23, 0x29, 0x2b,
-			                                         0x31, 0x33, 0x39, 0x3b, 0x85, 0x89, 0x8b, 0x8d };
+			constexpr std::uint8_t register_forms[]{ add_rm_r, add_r_rm, or_rm_r, or_r_rm, and_rm_r, and_r_rm,
+			                                         sub_rm_r, sub_r_rm, xor_rm_r, xor_r_rm, cmp_rm_r, cmp_r_rm,
+			                                         test_rm_r, mov_rm_r, mov_r_rm, lea_r_m };
 
 			for( const std::uint8_t form : register_forms )
 				if( opcode == form )
 					return 1 + modrm_length( code + 1 );
 
 			// arithmetic and mov on an operand with an imm8, then with an imm32.
-			if( opcode == 0x80 || opcode == 0x83 || opcode == 0xc6 )
+			if( opcode == arithmetic_rm8_imm8 || opcode == arithmetic_rm_imm8 || opcode == mov_rm8_imm8 )
 				return 2 + modrm_length( code + 1 );
 
-			if( opcode == 0x81 || opcode == 0xc7 )
+			if( opcode == arithmetic_rm_imm32 || opcode == mov_rm_imm32 )
 				return 5 + modrm_length( code + 1 );
 
-			// push of an operand; the other forms of ff are calls, jumps, inc and dec.
-			if( opcode == 0xff && ( ( code[ 1 ] >> 3 ) & 7 ) == 6 )
+			// push of an operand; the rest of its group are calls, jumps, inc and dec.
+			if( opcode == operand_group && ( ( code[ 1 ] >> 3 ) & 7 ) == 6 )
 				return 1 + modrm_length( code + 1 );
 
 			return 0;

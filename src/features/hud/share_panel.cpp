@@ -56,6 +56,7 @@ namespace p2sr::share {
 		bind.value( "share_note", m_note );
 		bind.value( "share_failed", m_failed );
 		bind.value( "share_ready", m_ready );
+		bind.value( "share_unnamed", m_sources.m_unnamed );
 		bind.list( "share_files", file_fields, m_files.data( ), m_file_count );
 
 		// share('verb'): one event, so each button names what it does and
@@ -307,7 +308,7 @@ namespace p2sr::share {
 			return false;
 
 		const std::string name = trim( m_name );
-		if( name.empty( ) ) {
+		if( name.empty( ) && !m_sources.m_unnamed ) {
 			say( "Give it a name first.", true );
 			return false;
 		}

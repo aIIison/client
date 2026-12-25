@@ -23,8 +23,12 @@ namespace p2sr::menu {
 		};
 
 		constexpr short_name_t short_names[]{
-		    { "sp", "Single player" },   { "sp_sla", "Single player SLA" },  { "coop_amc", "Coop AMC" },
-		    { "coop_any", "Coop Any%" }, { "coop_all", "Coop All Courses" }, { "solo", "Solo Co-op" },
+		    { "sp", "Single player" },
+		    { "sp_sla", "Single player SLA" },
+		    { "coop_amc", "Coop AMC" },
+		    { "coop_any", "Coop Any%" },
+		    { "coop_all", "Coop All Courses" },
+		    { "solo", "Solo Co-op" },
 		};
 
 		const char* short_name( const char* category ) noexcept {

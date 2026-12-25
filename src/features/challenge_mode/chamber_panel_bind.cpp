@@ -137,7 +137,6 @@ namespace p2sr::cm {
 		Dropdown::source_t dropdown{ };
 		dropdown.m_context = this;
 		dropdown.m_fill    = member_callback< &ChamberPanel::fill_comparisons >;
-		dropdown.m_step    = member_callback< &ChamberPanel::step_comparison >;
 		dropdown.m_pick    = member_callback< &ChamberPanel::pick_comparison >;
 
 		bind.list( "compare_rows", choice_fields, &m_compare, m_compare_count );

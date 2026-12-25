@@ -341,8 +341,8 @@ namespace p2sr::tests {
 			sources.m_sweep      = sweep;
 			sources.m_name       = name;
 			sources.m_start      = start;
-			sources.m_in_step = []( void* context ) { return static_cast< partner_rig_t* >( context )->m_taken_over; };
-			sources.m_context = this;
+			sources.m_in_step    = []( void* context ) { return static_cast< partner_rig_t* >( context )->m_taken_over; };
+			sources.m_context    = this;
 			return sources;
 		}
 	};

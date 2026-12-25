@@ -104,7 +104,7 @@ namespace p2sr::ghost {
 		local_pb,      // the client's own PB attempt, from its ghost file
 		board_pb,      // the player's board run while it is the PB, from its demo
 		world_record,  // the chamber's WR, from its demo
-		board_run,     // the run chosen on the Board tab (the WR while none is), from its demo
+		board_run,     // the run chosen on the Board tab, from its demo; world_record while the WR stands in for it
 	};
 
 	// the run a comparison races. best segments are no single run, so they
@@ -194,6 +194,9 @@ namespace p2sr::ghost {
 		// PB's ghost.
 		demo_state_t ( *m_run_demo )( void* context, const char* map, timer::comparison_t comparison, robot_t robot,
 		                              char* path, std::size_t size ){ };
+
+		// whether the WR stands in for the run chosen on a map (the boards' record_stands_in); null: never.
+		bool ( *m_record_stands_in )( void* context, const char* map ){ };
 
 		// the robot the player controls; null: none, as in single player.
 		robot_t ( *m_robot )( void* context ){ };

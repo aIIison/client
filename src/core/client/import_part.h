@@ -11,7 +11,7 @@
 
 namespace p2sr {
 
-	// Settings > General > Import: the SAR setup and LiveSplit imports.
+	// Settings > Import: the SAR setup and LiveSplit imports.
 	struct ImportPart {
 		explicit ImportPart( Client* client ) : m_client( client ) {
 		}
@@ -64,6 +64,7 @@ namespace p2sr {
 		bool store_step( const custom_actions::step_t& step, const char* value );
 
 		std::vector< settings::exception_t > places( const char* setting ) const;
+
 		bool set_places( const char* setting, const std::vector< settings::exception_t >& exceptions );
 
 		Client* m_client{ };

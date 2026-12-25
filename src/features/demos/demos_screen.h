@@ -21,7 +21,8 @@
 // filtered, with a card for the selected one: Play, rename, Delete and what its file says of itself. Built when it
 // opens; while it is closed no frame reaches it. Everything on the game thread.
 namespace p2sr::demos {
-	// the most demos the screen lists: the default keeps 100 that aren't PBs, and PBs come on top.
+	// the most demos the screen lists, the newest. there may be more: a full game run has about 60 and counts as one
+	// of the 100 that are kept.
 	inline constexpr std::size_t max_listed{ 512 };
 
 	// the card's verification lines that a read left empty get the em dash, so none is ever blank.
@@ -32,7 +33,7 @@ namespace p2sr::demos {
 		// play a demo file, by its absolute path; title names it for the playback controls.
 		bool ( *m_play )( void* context, const char* path, const char* title );
 
-		// delete a demo: its file and its index row.
+		// delete a demo, or the whole run it is of: the files and their index rows. false when any of them is left.
 		bool ( *m_delete )( void* context, const char* file );
 
 		// show the demos folder in the system's file manager. may be null: the screen then has no Open folder.
@@ -70,8 +71,8 @@ namespace p2sr::demos {
 		// the confirm step Delete is at.
 		enum class confirm_t : std::int32_t {
 			none,
-			ask,     // "Delete this demo?"
-			ask_pb,  // a PB demo: "It's a personal best. Delete it anyway?"
+			ask,     // "Delete this demo?", or for a run's "Delete all demos of this run?"
+			ask_pb,  // a PB: "This is a personal best demo. Delete it anyway?"
 		};
 
 		DemosScreen( ) = default;
@@ -128,13 +129,13 @@ namespace p2sr::demos {
 		// when it didn't.
 		bool rename( const char* name );
 
-		// one step: ask, ask again for a PB, then delete.
+		// one step: ask, ask again for a PB, then delete. a run's demo takes all the others of the run along.
 		void request_delete( );
 		void cancel_delete( );
 		bool open_folder( );
 
-		// selects a demo by file name and plays it, open or not (the console command); false for a file the index
-		// doesn't hold.
+		// plays any demo of the index by its file name, open or not (the console command), and selects a listed one.
+		// false when the index doesn't hold it or it couldn't play.
 		bool play_file( const char* file );
 
 		// -- what it shows --
@@ -161,6 +162,11 @@ namespace p2sr::demos {
 
 		std::size_t row_count( ) const noexcept {
 			return m_row_count;
+		}
+
+		// how many demos and personal bests it lists, and that it is only the newest when the index has more.
+		const char* subtitle( ) const noexcept {
+			return m_subtitle;
 		}
 
 		// the maps that have demos, in game order.
@@ -194,16 +200,21 @@ namespace p2sr::demos {
 		// what the map list calls; it has one row, so the row is never looked at.
 		bool fill_maps( std::int32_t row, Dropdown& list ) const;
 		void pick_map( std::int32_t row, std::size_t entry );
-		void step_map( std::int32_t row, std::int32_t direction );
+
+		// plays a demo of the index, listed or not.
+		bool play_demo( const demo_t& chosen );
 
 		// what the watch and the game's frames call.
 		bool play_path( const char* path, const char* title );
 		void on_frame( const frame_event_t& event );
 
-		// the index as the store has it now.
+		// the index as the store has it now, and what of it is listed: the newest, with their files' sizes and maps.
 		void read_index( );
-		void read_sizes( );
+		void list_newest( );
 		void list_maps( );
+
+		// a demo's file in bytes, missing_file without one.
+		std::int64_t file_size( const demo_t& demo ) const;
 
 		// everything shown, from the index.
 		void build( );
@@ -214,7 +225,7 @@ namespace p2sr::demos {
 
 		void        move_selection( std::int32_t step );
 		std::size_t selected_row( ) const noexcept;  // m_row_count when it isn't listed
-		void        drop_selected( );                // out of the list, and the next row selected
+		void        drop_deleted( );                 // what a delete took, and the next row is selected
 		void        ask( confirm_t step ) noexcept;
 
 		bool name_taken( const char* file, std::size_t except ) const;
@@ -236,10 +247,10 @@ namespace p2sr::demos {
 		// a demo played from here: the screen comes back once it ended (boards/demo_watch.h).
 		boards::DemoWatch m_watch;
 
-		// the index as it was read at open, with each file's size, and the maps in it.
+		// the index as it was read at open; the first m_index_count are listed, with each file's size and their maps.
 		std::vector< demo_t >       m_index;
-		std::vector< std::int64_t > m_sizes;
 		std::size_t                 m_index_count{ };
+		std::vector< std::int64_t > m_sizes;
 		std::vector< std::string >  m_maps;
 
 		// bound: the list, its filters and its order.
@@ -270,6 +281,7 @@ namespace p2sr::demos {
 		char           m_date[ 24 ]{ };
 		char           m_size[ 16 ]{ };
 		bool           m_pb{ };
+		bool           m_in_run{ };  // one of a run's: Delete takes the whole run
 		bool           m_missing{ };
 		screen_badge_t m_badge;
 

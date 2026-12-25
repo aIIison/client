@@ -56,6 +56,7 @@ namespace p2sr::tests {
 			const cm::board_source_t board{ &fake_board, nullptr, nullptr };
 			cm::chamber_row_t        rows[ cm::max_rows ]{ };
 			const std::size_t        count = cm::build_rows( store.m_store, 0, "", board, rows, cm::max_rows );
+
 			const bool chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) &&
 			                     text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
 			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap &&
@@ -490,6 +491,7 @@ namespace p2sr::tests {
 			Events           events;
 			cm_actions_log_t log;
 			log.m_values[ static_cast< std::size_t >( feature_t::auto_demos ) ] = 1;
+
 			const setting_id_t last = config.add( { menu::MenuScreen::last_chamber_setting, "client", "Menu",
 			                                        "Last chamber", "", setting_type_t::text, 0.0, 0.0, 0.0, "" } );
 			config.set_text( last, "sp_a1_intro3" );
@@ -554,6 +556,7 @@ namespace p2sr::tests {
 			campaign.m_challenge_mode = false;
 			game_state_t demo         = single;
 			demo.m_demo_playback      = true;
+
 			const auto clears = []( const game_state_t& state, const char* map, run_mode_t mode = run_mode_t::run,
 			                        std::int32_t cheats = 0 ) {
 				return cm::clears_cheat_mark( mode, state, map, cheats );
@@ -688,17 +691,17 @@ namespace p2sr::tests {
 		}
 
 		// the arrows step through the comparisons; a change elsewhere shows on reopening.
-		bool compare_row_steps( cm::CmScreen& screen, timer::Timer& timer, Config& config ) {
-			const auto owner = static_cast< std::int32_t >( config.find( timer::compare_setting ) );
-			// Right on the closed row steps to the chosen board run, then wraps
-			// to the first entry; Left goes back.
-			screen.panel( ).dropdown( ).key( owner, ui_key::right );
+		bool compare_row_steps( cm::CmScreen& screen, timer::Timer& timer ) {
+			// Tab goes to the row; Right steps to the chosen board run, then
+			// wraps to the first entry; Left goes back.
+			screen.key( ui_key::tab );
+			screen.key( ui_key::right );
 			const bool run = timer.comparison( ) == timer::comparison_t::board_run &&
 			                 std::strcmp( screen.panel( ).comparison_text( ), "Board run" ) == 0;
-			screen.panel( ).dropdown( ).key( owner, ui_key::right );
+			screen.key( ui_key::right );
 			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best &&
 			                     std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
-			screen.panel( ).dropdown( ).key( owner, ui_key::left );
+			screen.key( ui_key::left );
 			const bool back = timer.comparison( ) == timer::comparison_t::board_run &&
 			                  !screen.panel( ).choose_comparison( timer::comparison_count );
 
@@ -737,7 +740,7 @@ namespace p2sr::tests {
 				return false;
 
 			const bool listed  = compare_row_lists_and_picks( screen, events, config, store, timer );
-			const bool stepped = listed && compare_row_steps( screen, timer, config );
+			const bool stepped = listed && compare_row_steps( screen, timer );
 			screen.close( );
 			timer.remove( );
 
@@ -768,7 +771,7 @@ namespace p2sr::tests {
 		// Tab walks the run settings that can change; the arrows, Enter and Escape are then the panel's.
 		bool keys_walk_the_run_settings( cm::CmScreen& screen, cm_actions_log_t& log, timer::Timer& timer ) {
 			cm::ChamberPanel& panel = screen.panel( );
-			// Tab: Compare against, the ghost, then Record demo; past the end
+			// Tab: Compare against, the ghost, then Record every attempt; past the end
 			// back to the list. Shift+Tab from the list starts at the end.
 			log.m_log.clear( );
 			screen.key( ui_key::tab );

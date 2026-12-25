@@ -37,8 +37,8 @@ namespace p2sr {
 			// whether the file is the client's own, which a copy may replace; the player's is never touched.
 			bool ( *m_ours )( void* context, const char* path ){ };
 
-			// a savestate load went back to before the recording: its file stays without an end. path is empty when
-			// none was open.
+			// the recording never happened: a savestate load went back to before it, and path is the file that stays
+			// without an end, empty when none was open. or the engine couldn't open its file: then path is empty too.
 			void ( *m_undone )( void* context, const char* path ){ };
 
 			// a savestate load brought back a recording that was stopped since. true: it goes on, and path is a new
@@ -88,6 +88,9 @@ namespace p2sr {
 		void signon_state( int state, bool recording );
 		void stopped( );
 
+		// in place of signon_state, when the engine couldn't open the file at that full update: there is no recording.
+		void failed( );
+
 		const recording_t& recording( ) const noexcept {
 			return m_recording;
 		}
@@ -119,8 +122,7 @@ namespace p2sr {
 		static void RecordCustomData( sdk::CDemoRecorder* recorder, int callback, const void* data,
 		                              unsigned long size );
 
-		static inline Hook< void( sdk::CDemoRecorder*, int callback, const void* data, unsigned long size ) >
-		    m_RecordCustomData;
+		static inline Hook< void( sdk::CDemoRecorder*, int callback, const void* data, unsigned long size ) > m_RecordCustomData;
 
 		static void VariableChanged( void* variable, const char* old_text, float old_value );
 

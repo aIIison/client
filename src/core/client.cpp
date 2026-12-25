@@ -17,6 +17,7 @@
 #include "core_start.h"
 #include "events.h"
 #include "feature_table.h"
+#include "files.h"
 #include "game_modules.h"
 #include "os.h"
 #include "store_schema.h"
@@ -25,6 +26,7 @@
 #include "user_data.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -32,9 +34,30 @@
 #include <memory>
 #include <string>
 #include <system_error>
+#include <thread>
 
 // the client: its start and install order, the feature rows and the mode.
 namespace p2sr {
+	namespace {
+		// whether the client can write to the user data folder. it does what a save does, for up to half a second: an
+		// antivirus may hold a new file for a moment.
+		bool writable( const std::string& user_data ) {
+			const std::string path = user_data + "/write_test.txt";
+
+			for( int attempt = 0; attempt < 10; ++attempt ) {
+				if( write_file( path, "1" ) ) {
+					std::error_code ignored;
+					std::filesystem::remove( std::filesystem::u8path( path ), ignored );
+
+					return true;
+				}
+
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
+			}
+
+			return false;
+		}
+	}
 
 	Client g_client;
 
@@ -177,10 +200,17 @@ namespace p2sr {
 
 		require( m_console_details != invalid_setting &&
 		             m_config.add_listener( member_callback< &Client::follow_console_details >, this ),
-		         "Show client details couldn't be added: the client's detail lines stay out of the console" );
+		         "Client details couldn't be added: the client's detail lines stay out of the console" );
 	}
 
 	void Client::install_store( ) {
+		// where the folder can't be written, nothing the player does is kept.
+		if( !writable( m_user_data ) ) {
+			m_errors.emplace_back( "the user data folder can't be written: times and settings aren't saved" );
+			m_ui.toast( "Your times and settings aren't saved: the client can't write to the user data folder",
+			            toast_t::warning );
+		}
+
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
 
 		// one session per client start: the menu's "This session" and the chambers' session attempts and best count
@@ -515,8 +545,8 @@ namespace p2sr {
 		if( index >= feature_count || value < 0 || value > feature_table[ index ].m_maximum )
 			return false;
 
-		// a feature that didn't install can only go off.
-		if( value && !m_available[ index ] )
+		// a feature that didn't install can only go off, and a timer never does.
+		if( value ? !m_available[ index ] : settings::always_on( which ) )
 			return false;
 
 		if( settings( ).m_feature_settings.section_lock( which ) )
@@ -604,7 +634,7 @@ namespace p2sr {
 		menus( ).m_console_takeover.set_enabled( feature_active( feature_t::console ) );
 		menus( ).m_console.set_enabled( feature_active( feature_t::console ) );
 
-		// Run mode mounts only the modpacks it allows.
+		// Run mode leaves out a modpack that changes collision.
 		mods( ).m_modpacks.set_approved_only( m_mode == run_mode_t::run );
 		mods( ).m_modpacks.set_enabled( feature_active( feature_t::modpacks ) );
 		mods( ).m_modpacks_page.refresh( );
@@ -618,7 +648,7 @@ namespace p2sr {
 			close_settings_screens( );
 
 		// the menu's status bar follows the features.
-		const char* status_names[]{ "Auto demos", "Split triggers" };
+		const char* status_names[]{ "Record every attempt", "Split triggers" };
 		const bool  status_on[]{ feature_active( feature_t::auto_demos ), feature_active( feature_t::triggers ) };
 
 		menus( ).m_menu.set_status( status_names, status_on, 2 );

@@ -165,7 +165,7 @@ namespace p2sr {
 
 		// Linux, before install: hooks the engine client's mouse read, which is all the count
 		// divider needs; false, changing nothing, on Windows, whose client doesn't read the
-		// mouse there, and when that read doesn't lead to the launcher.
+		// mouse there, and when launcher_place finds nothing in it.
 		bool install_mouse_delta( const portal2_modules_t& modules, sdk::IVEngineClient* engine_client );
 
 		// what the thread needs: the input system's read, and the place its counts go to; false,
@@ -234,10 +234,9 @@ namespace p2sr {
 		static void GetRawMouseAccumulators( const void* caller, sdk::IInputSystem* input, int* x, int* y );
 		static void GetMouseDelta( sdk::IVEngineClient* engine_client, int* x, int* y, bool ignore_next );
 
-		static inline Hook< void( sdk::IInputSystem* input ) >                 m_PollInputState;
-		static inline Hook< void( sdk::IInputSystem* input, int* x, int* y ) > m_GetRawMouseAccumulators;
-		static inline Hook< void( sdk::IVEngineClient* engine_client, int* x, int* y, bool ignore_next ) >
-		    m_GetMouseDelta;
+		static inline Hook< void( sdk::IInputSystem* input ) >                                             m_PollInputState;
+		static inline Hook< void( sdk::IInputSystem* input, int* x, int* y ) >                             m_GetRawMouseAccumulators;
+		static inline Hook< void( sdk::IVEngineClient* engine_client, int* x, int* y, bool ignore_next ) > m_GetMouseDelta;
 
 		bool install_poll( const portal2_modules_t& modules, sdk::IInputSystem* input );
 		bool install_accumulators( const portal2_modules_t& modules, sdk::ICvar* cvar, sdk::IInputSystem* input );

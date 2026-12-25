@@ -88,9 +88,9 @@ namespace p2sr {
 				// how far is the line from the point?
 				const Rml::Vector2f baseline = origin + line.position;
 				const float         right    = baseline.x + static_cast< float >( line.width );
-				const float rows     = outside( point.y, baseline.y - metrics.ascent, baseline.y + metrics.descent );
-				const float columns  = outside( point.x, baseline.x, right );
-				const float distance = rows * row_weight + columns;
+				const float         rows     = outside( point.y, baseline.y - metrics.ascent, baseline.y + metrics.descent );
+				const float         columns  = outside( point.x, baseline.x, right );
+				const float         distance = rows * row_weight + columns;
 
 				if( distance < best.m_distance ) {
 					const std::size_t boundary = boundary_at( text, line.text, point.x - baseline.x );

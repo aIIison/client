@@ -83,8 +83,9 @@ namespace p2sr {
 		actions.m_swap_view = host_swap_callback< &coop::HostSwap::view >;
 		actions.m_swap      = host_swap_callback< &coop::HostSwap::act >;
 
-		// a click on the menu beside the Session settings panel acts there and closes the panel.
+		// the menu makes room for the Session settings panel. a click beside the panel acts there and closes it.
 		actions.m_session_settings = session_panel_callback< &settings::SessionPanel::open >;
+		actions.m_panel_showing    = session_panel_callback< &settings::SessionPanel::showing >;
 		actions.m_clicked          = session_panel_callback< &settings::SessionPanel::clicked_outside >;
 
 		return actions;
@@ -181,7 +182,8 @@ namespace p2sr {
 		where.m_hosting      = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
 		where.m_takeover     = m_client->run( ).m_takeover.on( );
 
-		copy_text( where.m_map, state.m_map );
+		// the map as its viewsnap route row names it.
+		copy_text( where.m_map, state.m_map[ 0 ] ? m_client->tools( ).m_viewsnaps.map( ).c_str( ) : "" );
 	}
 
 	bool MenusPart::switch_to_practice( ) {

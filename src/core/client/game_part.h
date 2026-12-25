@@ -59,11 +59,13 @@ namespace p2sr {
 		void attach_input( const frame_event_t& event );
 
 		// the display adjustments: their console part on the first frame, their device hooks once the render hook
-		// draws; out at the game's client shutdown, while its modules are loaded.
+		// draws.
 		void attach_display( const frame_event_t& event );
 		void stop_attaching_display( );
 		void display_failed( const char* why );
-		void remove_display( const client_shutdown_event_t& event );
+
+		// the game's client shuts down: what the client has on the device goes while the game still has it.
+		void leave_device( const client_shutdown_event_t& event );
 
 		// a window's vsync through the Vulkan layer, from mat_vsync every frame.
 		void follow_window_vsync( const frame_event_t& event );

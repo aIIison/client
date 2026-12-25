@@ -36,10 +36,7 @@ namespace p2sr::sdk {
 			// reads the gel on model's paintable surfaces inside the ball around position, where they face normal,
 			// one paint power per texel into colors: 0 bounce, 2 speed, 3 portal, 4 none. colors is emptied first
 			// and grows with the engine's allocator; a map without a paint map gives nothing (docs/re/paint.md).
-			Virtual< void( const void* model, const vector_t& position, const vector_t& normal, float radius,
-			               CUtlVector< std::uint8_t >& colors ),
-			         131 >
-			    SphereTracePaintSurface;
+			Virtual< void( const void* model, const vector_t& position, const vector_t& normal, float radius, CUtlVector< std::uint8_t >& colors ), 131 > SphereTracePaintSurface;
 		};
 	};
 	static_assert( sizeof( IVEngineServer ) == 1, "nothing may stand before a Virtual" );

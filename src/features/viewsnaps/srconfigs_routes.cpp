@@ -283,6 +283,7 @@ namespace p2sr::viewsnaps {
 		bool read_start_line( const std::vector< std::string >& words, std::size_t at, load_line_t& line ) {
 			for( const cfg_command_t& command : split_cfg( cfg_body( words, at ) ) ) {
 				const std::vector< std::string >& inner = command.m_words;
+
 				const bool on_load = inner.size( ) >= 3 && equal_without_case( inner[ 0 ], "svar_set" ) &&
 				                     equal_without_case( inner[ 1 ], "__viewsnap_on_load" );
 

@@ -1,6 +1,7 @@
 #include "leaderboard.h"
 
 #include "demos/demos.h"
+#include "folders.h"
 #include "http_body.h"
 #include "version.h"
 
@@ -17,17 +18,28 @@ namespace p2sr {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// writes a download to its .part file and checks the demo magic as soon as the first bytes are in.
+		// a download has this after its name until it is whole, so the cache only holds whole demos.
+		constexpr const char* half_suffix{ ".part" };
+
+		// writes a download to its file and checks the demo magic as soon as the first bytes are in.
 		struct demo_sink_t {
 			std::ofstream m_file;
 			char          m_head[ sizeof( demos::demo_magic ) ]{ };
 			std::size_t   m_head_size{ };
-			bool          m_bad_header{ };
+			std::size_t   m_size{ };
+			bool          m_refused{ };  // not a demo, or larger than any
 		};
 
 		bool write_demo( void* context, const void* data, std::size_t size ) {
 			auto*       sink  = static_cast< demo_sink_t* >( context );
 			const auto* bytes = static_cast< const char* >( data );
+
+			// larger than what the client reads.
+			sink->m_size += size;
+			if( sink->m_size > demos::max_demo_size ) {
+				sink->m_refused = true;
+				return false;
+			}
 
 			// the first bytes, until the magic is complete: not a demo stops the download.
 			if( sink->m_head_size < sizeof( sink->m_head ) ) {
@@ -37,7 +49,7 @@ namespace p2sr {
 
 				const bool whole = sink->m_head_size == sizeof( sink->m_head );
 				if( whole && !leaderboard::demo_header_valid( sink->m_head, sink->m_head_size ) ) {
-					sink->m_bad_header = true;
+					sink->m_refused = true;
 					return false;
 				}
 			}
@@ -70,9 +82,10 @@ namespace p2sr {
 			       leaderboard::demo_header_valid( head, sizeof( head ) );
 		}
 
-		// how a demo's download went.
+		// how a demo's download went, once its file is closed.
 		board_status_t download_status( const os::http_response_t& response, const demo_sink_t& sink ) {
-			if( sink.m_bad_header )
+			// no demo to have, or it couldn't be saved: the answer only says that the download was stopped.
+			if( sink.m_refused || !sink.m_file )
 				return board_status_t::bad_response;
 
 			// else the answer says it.
@@ -98,15 +111,16 @@ namespace p2sr {
 				if( !it->is_regular_file( error ) || it->path( ).extension( ) != ".dem" )
 					continue;
 
-				// one that can't be read now is left alone.
-				const auto size = it->file_size( error );
-				const auto used = it->last_write_time( error );
-				if( error )
+				// one that can't be read now is left alone, as is one whose name isn't text.
+				const auto  size = it->file_size( error );
+				const auto  used = it->last_write_time( error );
+				std::string path = path_text( it->path( ) );
+				if( error || path.empty( ) )
 					continue;
 
 				// when it was last watched is when it was last written to (download touches it).
 				leaderboard::cached_file_t file{ };
-				file.m_path = it->path( ).generic_u8string( );
+				file.m_path = std::move( path );
 				file.m_size = size;
 				file.m_used = static_cast< std::int64_t >( used.time_since_epoch( ).count( ) );
 				files.push_back( std::move( file ) );
@@ -124,7 +138,7 @@ namespace p2sr {
 		}
 	}
 
-	void Leaderboard::download( const job_t& job, board_result_t& result ) {
+	bool Leaderboard::download( const job_t& job, board_result_t& result ) {
 		const bool     old    = job.m_source == leaderboard::source_t::old_boards;
 		const fs::path folder = fs::u8path( m_demo_folder );
 		const fs::path target = folder / ( ( old ? "old_" : "board_" ) + job.m_key + ".dem" );
@@ -136,28 +150,34 @@ namespace p2sr {
 			result.m_status    = board_status_t::ok;
 			result.m_demo_path = target.generic_u8string( );
 
-			return;
+			return true;
 		}
+
+		if( !may_ask( job ) )
+			return false;
 
 		// where it comes from.
 		const std::int64_t id   = std::atoll( job.m_key.c_str( ) );
 		const char*        base = job.m_base_url.c_str( );
-		const std::string url = old ? leaderboard::old_demo_url( old_base_url, id ) : leaderboard::demo_url( base, id );
+		const std::string  url  = old ? leaderboard::old_demo_url( old_base_url, id ) : leaderboard::demo_url( base, id );
 
 		result.m_status = download_file( url, target.generic_u8string( ) );
+		remember_try( job );
+
 		if( result.m_status != board_status_t::ok )
-			return;
+			return true;
 
 		result.m_demo_path = target.generic_u8string( );
 
 		// the new one stays, whatever the limit.
 		trim_demo_cache( folder, job.m_demo_cache_limit, result.m_demo_path );
 		result.m_fetched_at = now( );
+
+		return true;
 	}
 
 	board_status_t Leaderboard::download_file( const std::string& url, const std::string& path ) {
-		// into a .part file, so the cache only holds whole demos.
-		const fs::path part = fs::u8path( path + ".part" );
+		const fs::path part = fs::u8path( path + half_suffix );
 		demo_sink_t    sink;
 		sink.m_file.open( part, std::ios::binary | std::ios::trunc );
 
@@ -185,7 +205,7 @@ namespace p2sr {
 
 		const os::http_response_t response = m_transport( m_transport_context, request );
 		sink.m_file.close( );
-		m_online.store( answered( response ), std::memory_order_relaxed );
+		m_online.store( answered( response ) || sink.m_refused, std::memory_order_relaxed );
 
 		// a whole demo gets its name.
 		std::error_code error;
@@ -202,5 +222,16 @@ namespace p2sr {
 		fs::remove( part, error );
 
 		return status;
+	}
+
+	void Leaderboard::delete_half_demos( ) {
+		std::error_code error;
+		std::error_code ignored;
+
+		for( fs::directory_iterator it{ fs::u8path( m_demo_folder ), error }, end; !error && it != end;
+		     it.increment( error ) ) {
+			if( it->path( ).extension( ) == half_suffix )
+				fs::remove( it->path( ), ignored );
+		}
 	}
 }

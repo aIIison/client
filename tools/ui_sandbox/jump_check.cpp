@@ -33,9 +33,9 @@ namespace p2sr::sandbox {
 		constexpr Rml::PropertyId motion_properties[]{ Rml::PropertyId::MarginRight, Rml::PropertyId::MarginBottom };
 
 		// what a player flips on a screen without leaving it.
-		constexpr const char* switch_classes[]{ "toggle",     "segment",    "setting",    "fold-arrow",
+		constexpr const char* switch_classes[]{ "toggle", "segment", "setting", "fold-arrow",
 		                                        "finish-tab", "run-toggle", "place-pick", "review-head",
-		                                        "chapter",    "nav-page",   "nav-section" };
+		                                        "chapter", "nav-page", "nav-section" };
 
 		bool flips( const Rml::Element& element ) {
 			const auto set = [ &element ]( const char* name ) { return element.IsClassSet( name ); };

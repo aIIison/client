@@ -1,5 +1,6 @@
 #include "demos_screen.h"
 
+#include "demos.h"
 #include "text.h"
 
 #include <algorithm>
@@ -135,42 +136,48 @@ namespace p2sr::demos {
 
 		ask( confirm_t::none );
 
+		// a run goes as a whole.
 		const demos_actions_t& actions = m_sources.m_actions;
+		const bool             in_run  = run_demo( chosen.m_file );
+		const bool             deleted = actions.m_delete && actions.m_delete( actions.m_context, chosen.m_file );
 
-		if( !actions.m_delete || !actions.m_delete( actions.m_context, chosen.m_file ) ) {
-			notify( "The demo couldn't be deleted", toast_t::warning );
-			publish( );
-			return;
-		}
+		drop_deleted( );
 
-		// the store forgets it on its worker, so its index may still hold it for a moment: it leaves this list now.
-		drop_selected( );
-		build( );
-		notify( "Demo deleted", toast_t::success );
+		if( deleted )
+			notify( in_run ? "The run's demos are deleted" : "Demo deleted", toast_t::success );
+		else
+			notify( in_run ? "Not all of the run's demos could be deleted" : "The demo couldn't be deleted",
+			        toast_t::warning );
 	}
 
-	void DemosScreen::drop_selected( ) {
-		// the row below is selected next, else the one above.
-		const std::size_t row  = selected_row( );
-		std::int32_t      next = -1;
+	// the selected demo leaves the index, with its run's others, as far as their files are gone. the store can't say
+	// yet: it forgets them on its worker.
+	void DemosScreen::drop_deleted( ) {
+		const std::string attempt = attempt_of( demo( m_selected ).m_file );
+		const auto        gone    = [ & ]( const demo_t& entry ) {
+            return attempt_of( entry.m_file ) == attempt && file_size( entry ) == missing_file;
+		};
 
-		if( row + 1 < m_row_count )
-			next = m_rows[ row + 1 ].m_index;
-		else if( row > 0 )
-			next = m_rows[ row - 1 ].m_index;
+		// the first row that stays is selected next, from this one down, or else up.
+		std::size_t row = selected_row( );
 
-		// the index closes the gap, whatever order the rows are in.
-		if( next > m_selected )
-			--next;
+		while( row + 1 < m_row_count && gone( demo( m_rows[ row ].m_index ) ) )
+			++row;
 
-		// the entries after it close the gap.
-		const auto at  = static_cast< std::ptrdiff_t >( m_selected );
-		const auto end = static_cast< std::ptrdiff_t >( m_index_count );
-		std::move( m_index.begin( ) + at + 1, m_index.begin( ) + end, m_index.begin( ) + at );
-		std::move( m_sizes.begin( ) + at + 1, m_sizes.begin( ) + end, m_sizes.begin( ) + at );
-		--m_index_count;
+		while( row > 0 && gone( demo( m_rows[ row ].m_index ) ) )
+			--row;
 
-		m_selected = next;
+		const std::string next = demo( m_rows[ row ].m_index ).m_file;
+
+		// the others close the gaps, and older ones that had no room in the list move up.
+		m_index.erase( std::remove_if( m_index.begin( ), m_index.end( ), gone ), m_index.end( ) );
+		list_newest( );
+
+		// where is that one now? when no row stayed it is nowhere, and build( ) selects the top row.
+		const auto found = std::find_if( m_index.begin( ), m_index.end( ),
+		                                 [ & ]( const demo_t& entry ) { return next == entry.m_file; } );
+		m_selected       = static_cast< std::int32_t >( found - m_index.begin( ) );
+		build( );
 	}
 
 	void DemosScreen::cancel_delete( ) {

@@ -200,7 +200,7 @@ namespace p2sr::modpacks {
 	void Modpacks::change_mounts( AssetMounts& mounts, applied_t& done ) {
 		const std::vector< std::size_t > out          = leaving( m_mounted, m_plan );
 		const bool                       only_removes = removal_only( m_mounted, m_plan );
-		const std::size_t                added = only_removes ? 0 : m_plan.size( ) - kept_tail( m_mounted, m_plan );
+		const std::size_t                added        = only_removes ? 0 : m_plan.size( ) - kept_tail( m_mounted, m_plan );
 		if( out.empty( ) && added == 0 )
 			return;
 

@@ -479,13 +479,11 @@ files on this host.
 - **Signature (Windows):** `55 8B EC 51 83 3D ? ? ? ? 00 56 8B F1 74`, at the function's first byte. Prologue 11: `push ebp`,
   `mov ebp, esp`, `push ecx`, `cmp dword ptr [abs32], 0`; whole instructions with no relative
   operand, so they run unchanged in the trampoline.
-- **Signature (Linux):** `83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85 D2 74 0D 8B 15 ? ? ? ? 8B 4A 30
-  85 C9 75 22 8B 90 5C 04 00 00 85 D2 74 08 83 C4 1C C3 8D 74 26 00 83 C4 1C E9 ? ? ? ?`, at
+- **Signature (Linux):** `83 EC 1C 8B 15 ? ? ? ? 8B 44 24 20 85`, at
   `0xc42290` in `client.so`, 1 match (an IDA byte search). Prologue 9: `sub esp, 0x1c`, `mov edx, [abs32]`; whole instructions, the
   second with an absolute (relocated) address, not a relative one, so both run unchanged in the
-  trampoline. GCC cdecl with `this` as the first stack argument. The two
-  absolute addresses are wildcards.
-- **What it leads to:** on Linux the jump at 51 (`0xc422c3`) goes to the body, below.
+  trampoline. GCC cdecl with `this` as the first stack argument. The
+  absolute address is a wildcard.
 - **How found (Linux):** the VPROF name `CGameUI::OnGameUIActivated` (`0x130cf9a`) is used once,
   in `0xc141c0`, which sends `setpause nomsg` and ends with a call to `0xc42290`. `0xc42290` is
   the only caller of the `[GAMEUI] CBaseModPanel::OnGameUIActivated( delay = %d )` print outside
@@ -497,12 +495,12 @@ files on this host.
   UI activation` and calls the body `0xc42190` directly (`0xc426f8`, `mov eax, ebx` then the
   call), not `0xc42290`. The delay is set to 1 or 3 frames in a few places (e.g. `0xc42bd0`,
   `0xc445e7`).
-- **The delayed call (Linux, #273):** `CBaseModPanel::delayed_activation` = `8B 3D ? ? ? ? 85 FF
-  74 0C A1 ? ? ? ? 8B 70 30 85 F6 75 1A 89 D8 E8 ? ? ? ?` at `0xc426e0` (1 match), the call at 24.
-  The takeover checks that the call's target is the body the detoured function jumps to, then replaces the call with a register thunk (`P2SR_REGISTER_THUNK`, `CallSitePatch`) that
+- **The delayed call (Linux, #273):** `CBaseModPanel::delayed_activation` =
+  `85 F6 75 1A 89 D8 E8 ? ? ? ?` at `0xc426f2` (1 match), the call at 6.
+  It goes to the body the detoured function jumps to. The takeover replaces the call with a register thunk (`__register_thunk`, `CallSitePatch`) that
   takes the panel from `eax` and runs the same decision as the detour: the client's menu, or
   the original function, which with the delay at 0 jumps straight to the body. If the site isn't
-  found or its target differs, the detour comes out again and `pause_menu` is unavailable with
+  found, the detour comes out again and `pause_menu` is unavailable with
   the reason, rather than covering only one path. Null on Windows, where `RunFrame` calls the
   detoured function.
 - **Matches:** 1: the takeover looks it up with `Module::find`, which takes a unique match only,
@@ -520,8 +518,7 @@ files on this host.
   and both debug strings), `procedure_pseudo_code` of the function (`ev_456b3c04829c`),
   `procedure_callers` (`ev_ded83af4d6df`: `0x102dfd10` and `0x10302420`),
   `procedure_pseudo_code` of `RunFrame` (`ev_260d86aa17f6`), `read_bytes` of the first 32 bytes
-  (`ev_3efaf9180576`: they match the signature; the wildcards cover the two absolute
-  addresses).
+  (`ev_3efaf9180576`: they match the signature; the wildcards cover the absolute address).
 - **Confidence:** observed (static), and in the game.
 - **Status:** verified on Windows, in REA and in the game: `tests/game/pause.cfg` passes
   (2026-11-30). Esc (`gameui_activate`) opens the client's menu with the game paused
@@ -660,7 +657,7 @@ Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see
 - **Declared in:** `src/source_sdk/client/user_messages.h`.
 - **Signature (Windows).**
   `55 8B EC 83 EC 38 56 E8 ? ? ? ? 8B C8`:
-  the prologue, the two calls of step 1 (wildcarded) and the two window types of step 2. One
+  the prologue and the first call of step 1 (wildcarded). One
   match in the file (offset `0x3518f0`, address `0x103524f0`), checked with a byte scan of the
   copy. Prologue 6: `push ebp; mov ebp, esp; sub esp, 0x38`,
   whole instructions that don't depend on where they run.
@@ -688,8 +685,8 @@ Linux (#508): `bin/linux32/client.so` `9dd3792c…`, a copy read with IDA 9 (see
     `gameui_activate` helper (`0xc13fb0`). Those two strings have no other reference besides
     `ChallengeModeCloseAllUI` and one other screen's use of the header (`0xd25d70`).
   - **Signature.**
-    `56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8 ? ? ? ? 89 C3 E8 ? ? ? ? C7 44 24 0C 3B 00 00 00 83 EC 08 8D 54 24 14 52 50 E8 ? ? ? ? C7 44 24 20 0C 00 00 00`:
-    the prologue, the calls (wildcarded) and the stores of the two window types. One match in
+    `56 53 83 EC 44 E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 E8`:
+    the prologue and the first calls (wildcarded). One match in
     IDA's search and one in a byte scan of the whole file (offset `0xcdf7f0`).
     Prologue 5: `push esi; push ebx; sub esp, 0x44`, whole
     instructions that don't depend on where they run; the next one is a `call rel32`.
@@ -780,8 +777,7 @@ the PR).
 - **Declared in:** `src/source_sdk/matchmaking/player_local.h`.
 - **Signature (Windows).**
   `55 8B EC 83 EC 08 53 8B D9`:
-  the prologue, the virtual call that names the player, the string push and the import call
-  of the log line (both wildcarded), and the start of the next call. It was found at run
+  the prologue and the load of `this`. It was found at run
   time (`p2sr_status`: `leaderboard guard: hooked`). The function's address is stored once
   in the module, in
   `PlayerLocal`'s vtable, where the hook goes. It either returns without calling the original
@@ -791,8 +787,8 @@ the PR).
   `7d3ada29db7fc7e4493d42fae7281ba94ca3a7c27b4378fd06ce329a19b0b3a9`, read with IDA): the log line's one reference is in `0x49500`. Like the Windows function, it names the
   player through its vtable `+8` (slot 2, `0x4cf20`, devirtualized when it is that one), logs the
   line, walks the leaderboard keys and logs "... finished". Signature
-  `55 89 E5 57 56 53 83 EC 1C 8B 4D 08 8B 5D 0C 8B 01 89 4D DC 8B 40 08 3D ? ? ? ? 0F 85 ? ? ? ? 8D 41 14 83 EC 08 50 68 ? ? ? ? E8 ? ? ? ? 89 1C 24 E8`
-  (one match): the prologue, the name getter's check, the string push and the log call. The
+  `55 89 E5 57 56 53 83 EC 1C 8B 4D 08`
+  (one match): the prologue and the load of `this`. The
   function's address is stored once, at `0x895c0`: slot 8 of the vtable whose typeinfo is
   `0x89420` (entries from `0x895a0`), the same slot as on Windows.
 - **Fail closed.** The guard waits for `matchmaking.dll` on frames, then hooks once. When

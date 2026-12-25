@@ -43,12 +43,14 @@ namespace p2sr::sandbox {
 		};
 
 		// what the commands with words of their own complete to.
+		// clang-format off
 		constexpr const char* argument_lines[]{
 		    "p2sr_snap next",   "p2sr_snap prev",   "p2sr_snap reset",  "p2sr_snap record",
 		    "p2sr_snap edit",   "p2sr_save 1",      "p2sr_save 2",      "p2sr_save 3",
 		    "p2sr_load 1",      "p2sr_load 2",      "p2sr_load 3",      "p2sr_mode run",
 		    "map sp_a1_intro1", "map sp_a1_intro2", "map sp_a1_intro3", "p2sr_mode practice",
 		};
+		// clang-format on
 
 		bool list_arguments( void*, const char* line, console_argument_visit_fn_t visit, void* visit_context ) {
 			for( const char* argument_line : argument_lines ) {
@@ -307,12 +309,18 @@ namespace p2sr::sandbox {
 		};
 
 		constexpr step_t steps[]{
-		    { 10, os::input_kind_t::mouse_move, 100, 172, 0 }, { 11, os::input_kind_t::mouse_down, 100, 172, 0 },
-		    { 12, os::input_kind_t::mouse_move, 200, 200, 0 }, { 13, os::input_kind_t::mouse_move, 300, 229, 0 },
-		    { 14, os::input_kind_t::mouse_up, 300, 229, 0 },   { 16, os::input_kind_t::mouse_move, 150, 303, 0 },
-		    { 17, os::input_kind_t::mouse_down, 150, 303, 0 }, { 18, os::input_kind_t::mouse_move, 60, 303, 0 },
-		    { 19, os::input_kind_t::mouse_up, 60, 303, 0 },    { 20, os::input_kind_t::mouse_move, 400, 191, 0 },
-		    { 20, os::input_kind_t::mouse_down, 400, 191, 1 }, { 21, os::input_kind_t::mouse_up, 400, 191, 1 },
+		    { 10, os::input_kind_t::mouse_move, 100, 172, 0 },
+		    { 11, os::input_kind_t::mouse_down, 100, 172, 0 },
+		    { 12, os::input_kind_t::mouse_move, 200, 200, 0 },
+		    { 13, os::input_kind_t::mouse_move, 300, 229, 0 },
+		    { 14, os::input_kind_t::mouse_up, 300, 229, 0 },
+		    { 16, os::input_kind_t::mouse_move, 150, 303, 0 },
+		    { 17, os::input_kind_t::mouse_down, 150, 303, 0 },
+		    { 18, os::input_kind_t::mouse_move, 60, 303, 0 },
+		    { 19, os::input_kind_t::mouse_up, 60, 303, 0 },
+		    { 20, os::input_kind_t::mouse_move, 400, 191, 0 },
+		    { 20, os::input_kind_t::mouse_down, 400, 191, 1 },
+		    { 21, os::input_kind_t::mouse_up, 400, 191, 1 },
 		};
 
 		// send this frame's step.

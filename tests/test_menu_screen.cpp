@@ -199,6 +199,7 @@ namespace p2sr::tests {
 
 			// the pictures behind it start at the Continue chamber and drift.
 			const ChamberBackdrop& backdrop = screen.backdrop( );
+
 			const bool pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) &&
 			                      backdrop.motion( backdrop.front( ) ) != 0;
 			// in a map the menu and its pictures stop.

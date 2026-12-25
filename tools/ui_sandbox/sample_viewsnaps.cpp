@@ -1,8 +1,9 @@
 #include "callback.h"
 #include "sample_viewsnaps.h"
 
+#include "files.h"
+#include "hud/share_code.h"
 #include "settings/row_conditions.h"
-#include "text.h"
 
 #include <cstring>
 #include <chrono>
@@ -47,8 +48,15 @@ namespace p2sr::sandbox {
 		// the page needs routes of the player's own.
 		const bool page = state.rfind( "page", 0 ) == 0;
 
-		if( page )
+		if( page || state == "unread" )
 			write_own_routes( );
+
+		if( state == "page-broken" )
+			write_broken_routes( );
+
+		// the end of the map's own file is missing.
+		if( state == "unread" )
+			write_file( m_user_folder + "/sp_a3_crazy_box.viewsnaps.json", "{ \"version\": 3, \"routes\": [ {" );
 
 		if( !install_viewsnaps( ) )
 			return false;
@@ -77,15 +85,19 @@ namespace p2sr::sandbox {
 				continue;
 
 			// a copy to change.
-			std::vector< viewsnaps::snap_route_t > mine = file.m_routes;
+			viewsnaps::route_file_t mine = file;
 
-			for( viewsnaps::snap_route_t& route : mine ) {
+			for( viewsnaps::snap_route_t& route : mine.m_routes )
 				route.m_name += " (mine)";
-				route.m_builtin = false;
-			}
 
-			viewsnaps::write_route_file( m_user_folder, file.m_map, mine );
+			viewsnaps::write_route_file( m_user_folder, mine );
 		}
+	}
+
+	// one from a newer client and one with a typo.
+	void SampleViewsnaps::write_broken_routes( ) {
+		write_file( m_user_folder + "/sp_a1_intro4.viewsnaps.json", "{ \"version\": 4, \"routes\": [ ] }" );
+		write_file( m_user_folder + "/sp_a2_bts4.viewsnaps.json", "{ \"version\": 3, \"routes\": [ {" );
 	}
 
 	bool SampleViewsnaps::install_viewsnaps( ) {
@@ -130,15 +142,11 @@ namespace p2sr::sandbox {
 	bool SampleViewsnaps::show_page( const std::string& state ) {
 		// what the page reads.
 		viewsnaps::page_sources_t sources{ };
-		sources.m_ui          = &m_ui;
-		sources.m_events      = &m_events;
-		sources.m_settings    = &m_settings;
-		sources.m_config      = &m_config;
-		sources.m_viewsnaps   = &m_viewsnaps;
-		sources.m_base_folder = m_base_folder.c_str( );
-		sources.m_user_folder = m_user_folder.c_str( );
-		sources.m_state       = &m_state;
-		copy_text( m_state.m_map, m_map.c_str( ) );
+		sources.m_ui        = &m_ui;
+		sources.m_events    = &m_events;
+		sources.m_settings  = &m_settings;
+		sources.m_config    = &m_config;
+		sources.m_viewsnaps = &m_viewsnaps;
 		m_events.dispatch( level_start_event_t{ m_map.c_str( ), 1 } );
 
 		// open it over a level that has just started.
@@ -165,15 +173,21 @@ namespace p2sr::sandbox {
 		if( state == "builtin" )
 			open_named( "Crazy Box" );
 
-		if( state == "edit" || state == "reset" )
+		if( state == "edit" || state == "long" || state == "reset" || state == "import-own" )
 			record_snap( );
 
 		// one state at a time.
+		if( state == "long" )
+			m_page.rename( std::string( 47, 'W' ).c_str( ) );
+
 		if( state == "reset" )
 			m_page.ask_reset( );
 
 		if( state == "share" )
 			m_page.share_panel( ).open( share::panel_mode_t::exporting );
+
+		if( state == "import" || state == "import-own" )
+			preview_import( );
 
 		if( state == "record" ) {
 			m_page.add( );
@@ -200,5 +214,22 @@ namespace p2sr::sandbox {
 		m_pitch = -12.375f;
 		m_yaw   = 134.25f;
 		m_page.record( );
+	}
+
+	// someone's two routes for Crazy Box, pasted.
+	void SampleViewsnaps::preview_import( ) {
+		std::vector< viewsnaps::snap_route_t > theirs;
+
+		for( const char* name : { "Safe route", "Fast route" } ) {
+			theirs.push_back( *m_viewsnaps.map_set( ).front( ) );
+			theirs.back( ).m_name = name;
+			theirs.back( ).m_choice.clear( );
+			theirs.back( ).m_variant.clear( );
+		}
+
+		share::SharePanel& panel = m_page.share_panel( );
+		panel.open( share::panel_mode_t::importing );
+		panel.load( share::encode( share::kind_t::viewsnap_routes, viewsnaps::file_version,
+		                           viewsnaps::route_file_text( theirs, { } ) ) );
 	}
 }

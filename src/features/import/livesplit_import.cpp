@@ -75,7 +75,6 @@ namespace p2sr::livesplit_import {
 		source.m_context = this;
 		source.m_fill    = &fill_dropdown;
 		source.m_pick    = &pick_dropdown;
-		source.m_step    = &step_dropdown;
 
 		m_installed = true;
 
@@ -207,33 +206,6 @@ namespace p2sr::livesplit_import {
 			                  static_cast< std::int32_t >( index ) - 1 );
 	}
 
-	void LivesplitImport::step_dropdown( void* context, std::int32_t owner, std::int32_t direction ) {
-		auto& screen = *static_cast< LivesplitImport* >( context );
-		if( screen.m_pages.empty( ) )
-			return;
-
-		const page_t& page = *screen.m_pages[ screen.m_page ];
-
-		// one category on or back, without wrapping.
-		if( owner == category_id ) {
-			const std::ptrdiff_t at   = page.m_category ? page.m_category - fullgame::categories : -1;
-			const std::ptrdiff_t next = at + direction;
-			if( next >= 0 && next < static_cast< std::ptrdiff_t >( fullgame::category_count ) )
-				screen.set_category( static_cast< std::size_t >( next ) );
-
-			return;
-		}
-
-		// one split on or back, Skip included.
-		const auto segment = static_cast< std::size_t >( owner - segment_id_base );
-		if( owner < segment_id_base || segment >= page.m_match.size( ) )
-			return;
-
-		const std::int32_t next = page.m_match[ segment ] + direction;
-		if( next >= skipped && next < static_cast< std::int32_t >( page.m_route.m_count ) )
-			screen.set_split( segment, next );
-	}
-
 	void LivesplitImport::remove( ) {
 		// an import being built finishes first: it holds the store.
 		if( m_apply_thread.joinable( ) )
@@ -309,7 +281,7 @@ namespace p2sr::livesplit_import {
 		set_imported( 0 );
 
 		if( m_sources.m_ui )
-			m_sources.m_ui->toast( "The LiveSplit import was taken out. Your own runs stay." );
+			m_sources.m_ui->toast( "Every LiveSplit import was taken out. Your own runs stay." );
 	}
 
 	void LivesplitImport::on_frame( void* context, const frame_event_t& ) {
@@ -660,9 +632,17 @@ namespace p2sr::livesplit_import {
 		if( m_apply )
 			return;
 
-		if( key == ui_key::escape )
+		if( key == ui_key::escape ) {
 			close( );
-		else if( key == ui_key::enter || key == ui_key::numpad_enter )
+			return;
+		}
+
+		if( key != ui_key::enter && key != ui_key::numpad_enter )
+			return;
+
+		if( m_pages.empty( ) )
+			choose_file( );
+		else
 			apply( );
 	}
 

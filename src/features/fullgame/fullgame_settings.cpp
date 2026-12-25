@@ -72,7 +72,7 @@ namespace p2sr::fullgame {
 
 		// how it is split.
 		const setting_info_t chapter_splits = setting_row( chapter_splits_setting, "Split per chapter",
-		                                                   "One split per chapter instead of one per map." );
+		                                                   "One split per chapter, not per map. Deltas need a PB split the same way." );
 		m_chapters_setting                  = find_or_add( config, chapter_splits );
 
 		// what else is offered.
@@ -93,20 +93,20 @@ namespace p2sr::fullgame {
 	void Timer::add_chapter_settings( Config& config ) {
 		// both are on by default, as srconfigs has them.
 		setting_info_t betsrighter = setting_row( betsrighter_setting, "Chapters start with betsrighter",
-		                                          "Chapters 2 to 9 start as in the middle of a full run." );
+		                                          "No damage in chapters 2 to 9, as in the middle of a full run. Off has its own PBs." );
 		betsrighter.m_default      = 1.0;
 		m_betsrighter_setting      = find_or_add( config, betsrighter );
 
 		// only chapter 9 has this one.
 		setting_info_t fly = setting_row( fly_setting, "Chapter 9 starts with crouch fly",
-		                                  "As a full run carries it over." );
+		                                  "As a full run carries it over. Off has its own PBs." );
 		fly.m_default      = 1.0;
 		m_fly_setting      = find_or_add( config, fly );
 	}
 
 	void Timer::on_setting( setting_id_t setting ) {
-		const setting_id_t own[]{ m_category_setting, m_chapters_setting,    m_experimental_setting,
-		                          m_start_setting,    m_betsrighter_setting, m_fly_setting };
+		const setting_id_t own[]{ m_category_setting, m_chapters_setting, m_experimental_setting,
+		                          m_start_setting, m_betsrighter_setting, m_fly_setting };
 
 		if( std::find( std::begin( own ), std::end( own ), setting ) != std::end( own ) )
 			read_settings( );

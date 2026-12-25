@@ -25,6 +25,15 @@ namespace p2sr::tests {
 		return fixture_path( "../src/features/viewsnaps/base" );
 	}
 
+	// every route of the files in a folder.
+	inline std::vector< snap_route_t > read_route_folder( const std::string& folder, bool builtin ) {
+		std::vector< snap_route_t > routes;
+		for( const route_file_t& file : read_route_files( folder, builtin ) )
+			routes.insert( routes.end( ), file.m_routes.begin( ), file.m_routes.end( ) );
+
+		return routes;
+	}
+
 	inline const snap_route_t* find_route( const std::vector< snap_route_t >& routes, const char* map,
 	                                       const char* variant = "" ) {
 		for( const snap_route_t& route : routes ) {
@@ -61,7 +70,7 @@ namespace p2sr::tests {
 			if( !cvar( rig, name, value ) )
 				return false;
 
-			text = value_text( value );
+			text = viewsnaps::value_text( value );
 			return true;
 		}
 

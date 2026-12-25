@@ -30,8 +30,8 @@ start-up stages" below (#1233).
   library isn't position independent, so no PC thunk: the export starts `push esi; push ebx;
   sub esp, 0x414` (8 bytes, moved by the detour), then `cmp byte [0x555d5], 0` and the same
   `movzx` of the switch byte (`0x555d8`) as on Windows; with neither set it returns at once.
-  Found by `56 53 81 EC ? ? 00 00 80 3D ? ? ? ? 00 0F B6 05`, one match in the module (the two
-  absolute addresses are relocated at load). Runtime evidence: see "Evidence on Linux" below.
+  Found by `56 53 81 EC ? ? 00 00 80`, one match in the module. Runtime evidence: see
+  "Evidence on Linux" below.
 
 **What it is.** A cdecl varargs function, `void COM_TimestampedLog( const char* format, ... )`.
 REA's decompile shows it formats the message into a 1 KB stack buffer and, only while its own
@@ -104,14 +104,14 @@ does ([practice.md](practice.md)).
   screen's first frame.
 - The engine opens the files with the C library, so the cache path must be plain ASCII.
   Otherwise the game's own picture stays and `p2sr_status` says why.
-- **Linux:** it is driven by the start-up stages, so it comes with their port (#1233).
+- **Linux:** the same ("Evidence on Linux" above).
 
 Evidence bundles: `boot-stages-tier0.json` and `boot-startup-picture-engine.json` (tier0 prologue bytes and decompile, the engine's
 start-up picture functions), kept outside the repository; ask for it on the PR.
 
 ## Restarts: the switching screen and the cover window (#1226)
 
-No signature: Win32 and the client's own logs. A restart (`LoadingPart::restart_game`) is one screen:
+No signature: Win32, X11 and the client's own logs. A restart (`LoadingPart::restart_game`) is one screen:
 
 1. The old game fades into the switching screen (`screens/boot/switching.rml`: the boot screen's
    look from `boot.rcss`, a caption, the bar at `switching_percent`) over a still of its last frame,
@@ -131,6 +131,47 @@ No signature: Win32 and the client's own logs. A restart (`LoadingPart::restart_
 Exclusive fullscreen: the old game's display mode ends with it, so the display blinks once to the
 desktop's mode while the cover (sized to the monitor again on `WM_DISPLAYCHANGE`) shows, and once
 more when the new game takes its mode back. Borderless and windowed games don't blink.
+
+**Linux** (#1844, `os/restart_cover_linux.cpp`): the same three steps, with these differences.
+
+- `P2SR_RESTART_COVER` holds the window's place and size, the bar's percent and the picture, or in
+  place of the numbers the reason why there is nothing to cover.
+- `p2sr` becomes what starts the game, so the cover is a process of its own. It starts by two forks
+  and isn't a child of `p2sr`: outside Steam's container that process becomes Steam's reaper, which
+  waits for its children, while the cover waits for that process. In the container it becomes
+  `portal2.sh`, and the cover runs in there too
+  ([loader.md](loader.md#ld_preload-and-steams-container)). A restart that installs an update keeps
+  its cover, as the new `p2sr` runs in the same process.
+- The old game's picture and the resume file are in the user data folder. So in the container a
+  restart and its cover need that folder writable (#1865). The cover itself writes no file.
+- It is an X11 window (XWayland's on a Wayland desktop), drawn with the libX11 the game's SDL2 needs
+  anyway. No window manager handles it (override-redirect), so it has no frame and never gets the
+  keyboard, and clicks on it go nowhere. It says that it is a popup's kind of window, as sway and
+  labwc would give it the keyboard otherwise. It is raised with every frame, because the new game's
+  window would otherwise go above it before it has drawn anything.
+- The picture is the window's background, so the server draws it by itself where another window was
+  above it. When the bar moves, its part of the frame goes into that background, too.
+- The cover sends nothing while the server doesn't take it. One that stands still for a moment, as it
+  can during a change of the display mode, would hold the cover up, and the core would get no answer.
+- Once the old game has closed, a program below the cover may have the keyboard until the new game's
+  window gets it. On Windows the cover itself has it then.
+- X11 doesn't scale, so the picture is made as large as the window. The bar is looked for before that
+  and then placed in the larger picture. In that one it was often missed: the picture's first column
+  is darker on Linux, and the bar's soft ends grow with it.
+- The old game asks its SDL2 for the window. The cover opens only while that window has the
+  keyboard: it is above everything, so another program in front would vanish below it. With another
+  program in front, or without an X11 window, a display or libX11, the restart goes on without a
+  cover: the old game waits its 3 s, and p2sr.log says why (`restart: no cover window: ...`).
+- The cover listens at the abstract socket `p2sr-restart-cover-<process>`, named after `p2sr`'s
+  process. The new game gets that number in `P2SR_RESTART_COVER_PROCESS`, as under Steam's tools the
+  game is another process. The old game only looks whether somebody answers. The new game's core
+  sends a byte, gets the bar's percent and keeps the connection.
+- The cover goes when that connection closes, when the launch has ended (a pidfd of `p2sr`'s
+  process, which needs Linux 5.3: an older one gets no cover), and after 90 s by `SIGALRM`, also when
+  the display hangs.
+- With `-exclusivefs` the display mode ends with the old game, and the cover keeps the old mode's
+  size. Without it the game's fullscreen is a borderless window.
+- Checked hidden under Xvfb, without a window manager. Not checked on GNOME, KDE, sway or gamescope.
 
 The resume (`loading/resume.h`) keeps each player's position, angles and velocity. A switch
 into Practice starts the map and, once the server runs it, teleports the players back with the
@@ -161,9 +202,10 @@ process ends (`docs/map.md`, "When the game ends").
 The window's close button ends the same way: `engine.dll`'s window procedure (`0x101fd720`, Windows, found
 with REA through the references to `"quit\n"`) runs the game's own `quit` on `WM_SYSCOMMAND` with `SC_CLOSE`.
 
-DXVK's threads each hold a reference on DXVK, and what the UI made can be the last that holds its device. So
-the UI keeps a reference on that module too (`D3d9RenderInterface::set_device`); without it, a game that never
-loaded a map unloaded DXVK under the client's own call and crashed as it stopped.
+DXVK has to stay loaded until the process ends. The game unloads it when it shuts down, but on Windows its device
+stays, with DXVK's threads ([renderer.md](renderer.md#quitting-who-ends-the-device)). So the UI holds a reference on that
+module (`D3d9RenderInterface::set_device`); without it, a game that never loaded a map unloaded DXVK under the client's
+own call and crashed as it stopped.
 
 Hidden split screen run, `mp_coop_tbeam_polarity3`:
 

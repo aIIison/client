@@ -328,7 +328,7 @@ namespace p2sr {
 		for( std::size_t index = 0; index < layout.m_count; ++index ) {
 			const screen_label_t& label = layout.label( index );
 			const float           text  = text_width( label.m_text );
-			const float width = std::round( layout.m_padding + layout.m_dot + layout.m_gap + text + layout.m_padding );
+			const float           width = std::round( layout.m_padding + layout.m_dot + layout.m_gap + text + layout.m_padding );
 
 			overlay::label_box_t& box = layout.m_boxes[ index ];
 			box.m_x                   = std::round( label.m_x - width / 2.0f );
@@ -385,8 +385,7 @@ namespace p2sr {
 
 			layout.m_followed[ index ] = state;
 			state->m_seen              = true;
-			state->m_shown = std::clamp( state->m_shown + ( box.m_placed ? layout.m_step : -layout.m_step ), 0.0f,
-			                             1.0f );
+			state->m_shown             = std::clamp( state->m_shown + ( box.m_placed ? layout.m_step : -layout.m_step ), 0.0f, 1.0f );
 
 			// one that lost its place fades where it was.
 			if( box.m_placed )

@@ -1,5 +1,4 @@
 #include "../sdk/p2sr_mod.h"
-#include "client_ids.h"
 #include "config.h"
 #include "content_files.h"
 #include "demos/plugin_data_host.h"
@@ -7,6 +6,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "held_files.h"
+#include "linux_build.h"
 #include "mod_loader.h"
 #include "mod_manifest.h"
 #include "mods_screen.h"
@@ -20,6 +20,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -877,7 +878,8 @@ namespace p2sr::tests {
 
 			// p2sr_status names both.
 			const std::string lines = printed_status( loader );
-			const bool printed      = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos &&
+
+			const bool printed = lines.find( "2 found, 2 loaded, unverified mods loaded" ) != std::string::npos &&
 			                     lines.find( "hud_theme" ) != std::string::npos &&
 			                     lines.find( "native   loaded (unverified)" ) != std::string::npos;
 
@@ -915,6 +917,7 @@ namespace p2sr::tests {
 			loader.start( services );
 			const setting_id_t on     = config.find( "mods.theme" );
 			const bool         loaded = on != invalid_setting && config.toggle( on ) && loader.status( )[ 0 ].m_loaded;
+
 			const bool switched = config.set_toggle( on, false ) && mods::switch_pending( loader.status( )[ 0 ] ) &&
 			                      !loader.status( )[ 0 ].m_enabled;
 
@@ -1055,6 +1058,7 @@ namespace p2sr::tests {
 			const mods::mod_status_t*               shared  = find_party( all, "shared", true );
 			const mods::mod_status_t*               clash   = find_party( all, "shared", false );
 			const mods::mod_status_t*               own     = find_party( all, "own", false );
+
 			const bool loaded = all.size( ) == 4 && builtin && builtin->m_loaded && shared && shared->m_loaded && own &&
 			                    own->m_loaded;
 			const bool refused = clash && !clash->m_loaded && mods::mod_state( *clash ) == mods::mod_state_t::failed &&
@@ -1071,6 +1075,61 @@ namespace p2sr::tests {
 			const bool badge     = shipped_native_mod_is_verified( loader, events );
 
 			return loaded && refused && switchable && shown && only_user && badge;
+		}
+
+		// with one mods folder for the client and the user, each mod in it loads once, and the native one on the build's
+		// list still counts as first-party.
+		bool loads_once( const std::string& client, const std::string& user, const char* hash ) {
+			const mods::first_party_mod_t list[]{ { "test_mod", hash }, { nullptr, nullptr } };
+			Events                        events;
+			FakeConsole                   console;
+			mods::ModLoader               loader;
+			mods::mod_services_t          services{ };
+			services.m_events           = &events;
+			services.m_console          = &console;
+			services.m_user_data        = user.c_str( );
+			services.m_client_folder    = client.c_str( );
+			services.m_first_party_mods = list;
+
+			if( !loader.start( services ) )
+				return false;
+
+			const std::vector< mods::mod_status_t > all    = loader.status( );
+			const mods::mod_status_t*               own    = find_party( all, "own", false );
+			const mods::mod_status_t*               native = find_party( all, "test_mod", true );
+			const bool                              loaded = own && own->m_loaded && native && native->m_loaded;
+			const bool                              ours   = row_says_built_in( native ) && !loader.unverified_loaded( );
+			const std::size_t                       listed = all.size( );
+			loader.stop( );
+
+			return listed == 2 && loaded && ours;
+		}
+
+		// the client installed into the user data folder, as on Linux by default.
+		bool test_client_in_user_folder( ) {
+			mod_folder_t both;
+			both.write( "own", "mod.json", manifest( "own", "" ) );
+
+			std::string hash;
+			if( !both.install_test_mod( ) || !file_sha256( test_mod_library( both ), hash ) )
+				return false;
+
+			// the client takes its folder from its own path, so the two may be written differently.
+			const std::string user = both.path( );
+			if( !loads_once( user, user, hash.c_str( ) ) || !loads_once( user + "/mods/..", user, hash.c_str( ) ) )
+				return false;
+
+			// or one is a link to the other. Windows makes a link only with extra rights: without them this case is skipped.
+			const TempFolder links{ "mod_links" };
+			const fs::path   link = fs::u8path( links.path( ) ) / "client";
+			std::error_code  error;
+			fs::create_directory_symlink( fs::u8path( user ), link, error );
+			if( error ) {
+				std::printf( "    mod client in user folder: skipped the link (%s)\n", error.message( ).c_str( ) );
+				return !os::linux_build;
+			}
+
+			return loads_once( link.u8string( ), user, hash.c_str( ) );
 		}
 
 		// the one loaded mod is test_mod, first-party or not, and everything that reports it agrees.
@@ -1169,6 +1228,7 @@ namespace p2sr::tests {
 			// no mod at all.
 			const mod_folder_t empty;
 			const std::string  empty_path = empty.path( );
+
 			const bool none = bench.starts( empty_path, nullptr, list ) && !loader.unapproved_content_loaded( ) &&
 			                  loader.content_mods( ).empty( ) && loader.content_elements( ).empty( );
 
@@ -1268,6 +1328,7 @@ namespace p2sr::tests {
 
 			// where its manifest puts it.
 			const std::vector< mods::content_element_t > first = loader.content_elements( );
+
 			const bool shown = told == 1 && first.size( ) == 1 && first[ 0 ].m_id == "hud_theme_big_timer" &&
 			                   first[ 0 ].m_anchor == hud::anchor_t::top_left && first[ 0 ].m_x == 0.42f &&
 			                   first[ 0 ].m_y == 0.03f;
@@ -1277,6 +1338,7 @@ namespace p2sr::tests {
 			registry.set_layout( 0, corner );
 			registry.set_layout( 0, corner );
 			const std::vector< mods::content_element_t > second = loader.content_elements( );
+
 			const bool moved = told == 2 && second.size( ) == 1 && second[ 0 ].m_anchor == corner.m_anchor &&
 			                   second[ 0 ].m_x == 0.75f && second[ 0 ].m_y == 0.5f;
 
@@ -1381,24 +1443,6 @@ namespace p2sr::tests {
 			       !mods::first_party( list, "test_mod", hash ) && !mods::first_party( nullptr, "livesplit", hash );
 		}
 
-		// every name the client binds is reserved, whole ids and a mod's "<id>_<name>" screens alike.
-		bool test_client_ids( ) {
-			// every listed id is reserved.
-			const std::vector< std::string >& ids = mods::client_ids( );
-			bool                              ok  = ids.size( ) >= 30;
-
-			for( const std::string& id : ids )
-				ok = ok && mods::client_id( id );
-
-			// a mod "main" with a screen "menu" would shadow the main menu, and a mod
-			// "game_options" with "controls" Keys & mouse.
-			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_controls" ) &&
-			     mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
-			     mods::client_id( "hud" ) && mods::client_id( "settings" );
-
-			return ok && !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );
-		}
-
 		constexpr test_t tests[]{
 		    { "mod api compatibility", test_compatibility },
 		    { "mod api has field", test_has_field },
@@ -1406,12 +1450,12 @@ namespace p2sr::tests {
 		    { "mod api entry point", test_entry_point },
 		    { "mod manifest", test_manifest },
 		    { "mod loader", test_loader },
-		    { "mod client ids", test_client_ids },
 		    { "mod safe mode", test_safe_mode },
 		    { "mod examples", test_examples },
 		    { "mod switch", test_switch },
 		    { "mod first party", test_first_party },
 		    { "mod first party by hash", test_first_party_hash },
+		    { "mod client in user folder", test_client_in_user_folder },
 		    { "mod build first party list", test_build_first_party_list },
 		    { "mod content approval", test_content_approval },
 		    { "mod content held", test_content_held },

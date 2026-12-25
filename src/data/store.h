@@ -14,7 +14,7 @@ namespace p2sr {
 	inline constexpr std::size_t max_store_category{ 64 };
 	inline constexpr std::size_t max_store_split_name{ 64 };
 	inline constexpr std::size_t max_store_path{ 260 };
-	inline constexpr std::size_t max_store_splits{ 64 };
+	inline constexpr std::size_t max_store_splits{ 256 };
 	inline constexpr std::size_t max_store_history{ 64 };
 
 	// times are game ticks, never wall clock; timestamps are UTC unix seconds.
@@ -38,8 +38,8 @@ namespace p2sr {
 
 	// one attempt, written once when it ends.
 	struct attempt_t {
-		char m_map[ max_store_map ];            // map file name; for fullgame, the run's first map
-		char m_category[ max_store_category ];  // "cm" for challenge mode, else the fullgame or trigger category
+		char             m_map[ max_store_map ];            // map file name; for fullgame, the run's first map
+		char             m_category[ max_store_category ];  // "cm" for challenge mode, else the fullgame or trigger category
 		attempt_result_t m_result;
 		std::int32_t     m_ticks;                   // final time, or the time at the reset
 		std::int64_t     m_started_at;              // when the attempt started
@@ -51,10 +51,10 @@ namespace p2sr {
 	// per chamber (map and category): what the CM browser, the main menu and the HUD show. WR and board rank
 	// come from the leaderboard cache, not from here.
 	struct chamber_stats_t {
-		std::int32_t  m_pb_ticks;         // the better of m_local_pb_ticks and m_board_pb_ticks; no_time without either
-		std::uint32_t m_attempts;         // every attempt, finished or reset
-		std::uint32_t m_finished;         // finished attempts
-		std::int64_t  m_last_attempt_at;  // 0 when never played
+		std::int32_t  m_pb_ticks;            // the better of m_local_pb_ticks and m_board_pb_ticks; no_time without either
+		std::uint32_t m_attempts;            // every attempt, finished or reset
+		std::uint32_t m_finished;            // finished attempts
+		std::int64_t  m_last_attempt_at;     // 0 when never played
 		std::uint32_t m_session_attempts;    // attempts in the current session
 		std::int32_t  m_session_best_ticks;  // no_time without a finished attempt this session
 		std::int32_t  m_local_pb_ticks;      // the best finished run-mode attempt; no_time without one

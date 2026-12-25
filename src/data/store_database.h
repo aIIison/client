@@ -12,7 +12,7 @@
 namespace p2sr::store_database {
 	// another process holding the database (a second game instance) is
 	// waited for, on the worker, this long before a write gives up.
-	constexpr int busy_timeout_ms{ 5000 };
+	inline constexpr int busy_timeout_ms{ 5000 };
 
 	inline bool corrupt_code( int result ) noexcept {
 		const int primary = result & 0xFF;

@@ -77,13 +77,16 @@ namespace p2sr::fullgame {
 		// wall clock for the attempt's start timestamp only, never for times; null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
 
+		// the game as a map loads. null: every map is played as a part of a run.
+		const game_state_t* m_state{ };
+
 		// gives the local player the chapter's setups on the server; null gives nothing. false, with why,
 		// when it couldn't.
 		bool ( *m_give_setup )( void* context, const chapter_setup_t& setup, const char*& why ){ };
 		void* m_give_context{ };
 
-		// run mode's reasons a run doesn't count (run_mode::counting_reasons of the badge), read every frame
-		// a map is played, so a setting changed for a moment still marks the run. null: every run counts.
+		// run mode's reasons a run doesn't count (RunMode::not_counting), read every frame a map is played, so a
+		// setting changed for a moment still marks the run. null: every run counts.
 		std::uint32_t ( *m_not_legal )( void* context ){ };
 		void* m_not_legal_context{ };
 	};
@@ -172,6 +175,11 @@ namespace p2sr::fullgame {
 		// the paused time on sp_a1_wakeup the running (or last) run counts, in ticks; verifiers see it in
 		// p2sr_status and the log.
 		std::int32_t wakeup_paused_ticks( ) const noexcept;
+
+		// Practice was on at some point of the running (or last) run.
+		bool practice( ) const noexcept {
+			return m_practice;
+		}
 
 		// every reason (m_not_legal's bits) the setup had at any point of the running (or last) run.
 		std::uint32_t not_legal( ) const noexcept {
@@ -324,6 +332,9 @@ namespace p2sr::fullgame {
 		void apply_rules( );
 
 		// -- the run --
+
+		// is the map that loads played as a part of a run, not as an attempt at a chamber or in a demo?
+		bool plays_run( ) const noexcept;
 
 		bool running( ) const noexcept {
 			return m_state == timer::timer_state_t::running;

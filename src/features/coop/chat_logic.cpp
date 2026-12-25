@@ -274,8 +274,8 @@ namespace p2sr::chat {
 			from = to = length;
 
 		// the sender's name and the message, each around the selected part.
-		const parts_t name_parts{ row.m_name_before, row.m_name_marked, row.m_name_after, sizeof( row.m_name_before ) };
-		const parts_t text_parts{ row.m_before, row.m_marked, row.m_after, sizeof( row.m_before ) };
+		const parts_t     name_parts{ row.m_name_before, row.m_name_marked, row.m_name_after, sizeof( row.m_name_before ) };
+		const parts_t     text_parts{ row.m_before, row.m_marked, row.m_after, sizeof( row.m_before ) };
 		const std::size_t name = line.m_name_length < length ? line.m_name_length : length;
 		split( line.m_text, 0, name, from, to, name_parts );
 		split( line.m_text, name, length, from, to, text_parts );

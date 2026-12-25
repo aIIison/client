@@ -14,8 +14,8 @@ namespace p2sr::sandbox {
 	namespace {
 		setting_info_t toggle( const char* name, const char* owner, const char* section, const char* label,
 		                       const char* description, bool on ) {
-			return { name,           owner, section, label,  description, setting_type_t::toggle,
-			         on ? 1.0 : 0.0, 0.0,   0.0,     nullptr };
+			return { name, owner, section, label, description, setting_type_t::toggle,
+			         on ? 1.0 : 0.0, 0.0, 0.0, nullptr };
 		}
 
 		setting_info_t number( const char* name, const char* section, const char* label, const char* description,
@@ -56,7 +56,7 @@ namespace p2sr::sandbox {
 		setting_info_t choice( const char* name, const char* section, const char* label, const char* description,
 		                       const char* value, const setting_choice_t* choices, std::size_t count ) {
 			return { name, "client", section, label, description, setting_type_t::choice,
-			         0.0,  0.0,      0.0,     value, choices,     count };
+			         0.0, 0.0, 0.0, value, choices, count };
 		}
 
 		setting_info_t text( const char* name, const char* section, const char* label, const char* description,
@@ -69,16 +69,16 @@ namespace p2sr::sandbox {
 		void add_run_settings( Config& config ) {
 			const setting_info_t samples[]{
 			    choice( "timer_compare", "Timer", "Compare against",
-			            "What your splits and final time are measured against.", "pb", comparisons,
-			            std::size( comparisons ) ),
-			    number( "auto_restart_margin", "Challenge mode", "How far behind",
-			            "Seconds behind your PB before it restarts.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
+			            "What splits are measured against. Board run is the one picked on the Board, else the WR.",
+			            "pb", comparisons, std::size( comparisons ) ),
+			    number( "auto_restart_margin", "Challenge mode", "Seconds behind your PB",
+			            "The chamber restarts once you are this far behind.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
 
 			    // the fullgame timer's rows.
 			    choice( "fullgame_category", "Fullgame", "Category", "What your run is timed and saved as.", "sp",
 			            categories, std::size( categories ) ),
 			    toggle( "fullgame_chapter_splits", "client", "Fullgame", "Split per chapter",
-			            "One split per chapter instead of one per map.", false ),
+			            "One split per chapter, not per map. Deltas need a PB split the same way.", false ),
 			    toggle( "fullgame_experimental", "client", "Fullgame", "Experimental categories",
 			            "Adds Single Player SLA. The client's menus change its times.", false ),
 
@@ -89,13 +89,13 @@ namespace p2sr::sandbox {
 
 			        // what the chapter runs start with.
 			        "fullgame_chapter_betsrighter", "client", "Fullgame", "Chapters start with betsrighter",
-			        "Chapters 2 to 9 start as in the middle of a full run.", true ),
+			        "No damage in chapters 2 to 9, as in the middle of a full run. Off has its own PBs.", true ),
 			    toggle( "fullgame_chapter_fly", "client", "Fullgame", "Chapter 9 starts with crouch fly",
-			            "As a full run carries it over.", true ),
+			            "As a full run carries it over. Off has its own PBs.", true ),
 
 			    // the pause menu adds it (pause_screen.h).
 			    toggle( "confirm_mode_switch", "client", "Interface", "Ask before switching mode",
-			            "When you switch to Practice during a run.", true ),
+			            "In the pause menu, when you switch to Practice during a run.", true ),
 
 			    // the practice slots.
 			    number( "bookmark_slot", "Practice", "Bookmark slot", "The one your bookmark keys use.",
@@ -120,7 +120,7 @@ namespace p2sr::sandbox {
 			    number( "practice_timescale", "Practice", "Practice timescale",
 			            "The game's speed while Timescale is on.", setting_type_t::decimal, 0.5, 0.1, 10.0 ),
 			    number( "instant_restart_lead", "Practice", "Wait after a restart",
-			            "How many seconds before the door or elevator lets you go an instant restart puts you.",
+			            "An instant restart puts you this many seconds before the door or elevator lets you go.",
 			            setting_type_t::decimal, 3.0, 0.0, 15.0 ),
 
 			    // coop.
@@ -131,7 +131,7 @@ namespace p2sr::sandbox {
 			    toggle( "guest_bookmarks", "client", "Practice", "Guest bookmarks",
 			            "Your guest can load its bookmarks in your game.", true ),
 			    toggle( "guest_savestates", "client", "Practice", "Guest savestates",
-			            "Your guest can save and load savestates in your game. A load takes both of you back.", true ),
+			            "Your guest can save and load savestates in your slots. A load takes both of you back.", true ),
 
 			    // the rows with only a button.
 			    toggle( settings::editors_row, "client", settings::tools_section, "Editors",
@@ -179,7 +179,9 @@ namespace p2sr::sandbox {
 			            50.0, 200.0 ),
 
 			    // the style and its measures.
-			    choice( "crosshair_style", "Crosshair", "Style", "", "classic", styles, std::size( styles ) ),
+			    choice( "crosshair_style", "Crosshair", "Style",
+			            "A shape, or your own .png from the folder, up to 256 pixels a side.", "classic", styles,
+			            std::size( styles ) ),
 			    number( "crosshair_size", "Crosshair", "Arm length", "In pixels.", setting_type_t::decimal, 6.0, 0.0,
 			            64.0 ),
 			    number( "crosshair_gap", "Crosshair", "Gap", "In pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0 ),
@@ -201,7 +203,10 @@ namespace p2sr::sandbox {
 			    text( "quickhud_orange", "Crosshair", "Orange portal colour", "", "#FFA020" ),
 
 			    // the portal indicator.
-			    choice( "quickhud_style", "Crosshair", "Style", "", "brackets", indicators, std::size( indicators ) ),
+			    choice( "quickhud_style", "Crosshair", "Style",
+			            "For your own pictures, add a folder with blue_empty.png, blue_placed.png, orange_empty.png and "
+			            "orange_placed.png.",
+			            "brackets", indicators, std::size( indicators ) ),
 			};
 
 			// in this order.
@@ -214,8 +219,8 @@ namespace p2sr::sandbox {
 			const setting_info_t samples[]{
 			    // demos.
 			    number( "demos_keep", "Demos", "Demos to keep",
-			            "How many that aren't PBs, 0 for all. A full game run counts as one.", setting_type_t::integer,
-			            100.0, 0.0, 100000.0 ),
+			            "The oldest past this many are deleted, PBs never. 0 keeps all. A full run counts as one.",
+			            setting_type_t::integer, 100.0, 0.0, 100000.0 ),
 			    choice( "demo_commands_block", "Demos", "Block demo commands",
 			            "Stops a demo's commands from changing your setup.", "all", blocks, std::size( blocks ) ),
 			    text( "demo_commands_blocked", "Demos", "Blocked demo commands",
@@ -223,7 +228,7 @@ namespace p2sr::sandbox {
 
 			    // leaderboards.
 			    text( "speedrun_name", "Leaderboards", "Your speedrun.com name",
-			          "Shows your fullgame times and places on the main menu, "
+			          "Shows your full game times and places on the main menu, "
 			          "and marks your runs on the speedrun.com boards.",
 			          "" ),
 			    toggle( "leaderboard_old_fallback", "client", "Leaderboards", "Use the old boards when offline",
@@ -277,7 +282,7 @@ namespace p2sr::sandbox {
 
 			viewsnaps::base_updates_enabled( config );
 
-			// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
+			// a map's route row, as the feature adds it (Crazy Box has three routes).
 			static constexpr setting_choice_t crazy_box_routes[]{ { "viewsnap_crazy_box=easy", "Easy" },
 			                                                      { "viewsnap_crazy_box=hard", "Hard" },
 			                                                      { "viewsnap_crazy_box=cm", "CM" } };
@@ -364,7 +369,11 @@ namespace p2sr::sandbox {
 			                                      : "optional shadow-depth reuse unavailable";
 		}
 
+		// as core/client/settings_part.cpp's row_need says it.
 		const char* feature_need( void*, feature_t which ) {
+			if( which == feature_t::route_line && !sample_challenge_mode )
+				return "The route line needs challenge mode";
+
 			return sample_no_savestates && which == feature_t::savestates
 			           ? "Needs Restart with instant savestates, at the top right"
 			           : nullptr;

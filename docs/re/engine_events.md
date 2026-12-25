@@ -77,27 +77,6 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Risks:** a game update shifting the vtable. Then `map_loaded` or `level_end` would go
   missing, which shows up straight away with `p2sr_debug_events 1`.
 
-### `IBaseClientDLL::HudUpdate`, `hud_update_globals`
-
-- **Declared in:** `src/source_sdk/client/client_dll.h`.
-- **Module:** `client.dll`.
-- **Function:** `IBaseClientDLL::HudUpdate` (slot 11), `0x100d2b00`, RVA `0xd2b00`. It loads the
-  client's global variables pointer first (`mov eax, [gpGlobals]`) and reads its frame time.
-- **Used by:** `EngineBridge::install_client`: the tick and tick interval when the local
-  server isn't running (a coop guest, demo playback).
-- **Signature (Windows):** `55 8B EC 83 EC 24 A1 ? ? ? ? F3`,
-  The marked bytes, at 7, are the absolute address of the `CGlobalVarsBase*` global.
-- **Signature (Linux):** see [Linux](#linux) (#61).
-- **Matches:** 1 in `client.dll` (byte scan of the copy).
-- **How found:** HudUpdate is slot 11 of `VClient016`. Its first load is the globals pointer;
-  `+0x10` is the frame time in Portal 2's `CGlobalVarsBase` (see `server_globals` below).
-- **Evidence:** script disassembly only; REA timed out. Not exercised in the game: the runs
-  were all single-player host, where the server's globals are used.
-- **Confidence:** observed (script). **Status:** unverified: needs an REA check, and a coop
-  guest run to see it used.
-- **Risks:** a miss only turns off the guest's tick. `p2sr_status` lists it, and nothing
-  else is affected.
-
 ## Windows: the engine
 
 ### `IVEngineClient` slots (`VEngineClient015`)
@@ -183,13 +162,16 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Used by:** `EngineBridge::install_demo_recorder`. The bridge hooks the recorder's
   vtable to fire `demo_start` and `demo_stop`. It catches every recording that goes through
   the engine's recorder, whoever started it (`record`, the game's own auto-record, SAR).
-- **Signature (Windows):** p2boost's signature of that function (`stop_demos`). Bytes 85-86 are
-  `8B 0D` (`mov ecx, [imm32]`), and 87 is the recorder pointer's address. The next bytes, `8B 01 8B 50 1C FF D2`, call slot 7 (`0x1c / 4`).
-- **Recorder slots:** 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
-  7 `StopRecording`. The order follows the public SDK `IDemoRecorder`
-  (`GetDemoFile` 0 and so on). 7 is confirmed by the call above.
+- **Signature (Windows):** `? ? ? ? 8B 01 8B 50 40 FF D2 8B 0D ? ? ? ?`, a part of p2boost's signature
+  of that function (`stop_demos`). It starts with the demo player pointer's address. Bytes 11-12 are
+  `8B 0D` (`mov ecx, [imm32]`), and 13 is the recorder pointer's address, where it ends. The code after
+  it, `8B 01 8B 50 1C FF D2`, calls slot 7 (`0x1c / 4`).
+- **Recorder slots:** 0 `GetDemoFile`, 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
+  7 `StopRecording`. The order follows the public SDK `IDemoRecorder`. 7 is confirmed by the call
+  above, 0 by its code
+  ([below](#a-demo-file-that-cant-be-opened-cdemofileisopen-and-recorder-slot-0-1903)).
 - **Signature (Linux):** see [Linux](#linux) (#61).
-- **Matches:** 1 in `engine.dll` (byte scan of the copy). The same signature is used by p2boost.
+- **Matches:** 1 in `engine.dll` (byte scan of the copy).
 - **How found:** reused from p2boost (copying it is allowed by AGENTS.md). Before use, the
   bridge checks that the recorder's vtable `methods[-1]` (its RTTI locator) is inside
   `engine.dll`.
@@ -199,7 +181,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   load. The tick count matched the time between the two events.
 - **Confidence:** observed. **Status:** verified in game (start, stop, recording tick);
   `IsRecording` was seen indirectly, because `demo_start` checks it before firing.
-- **Risks:** a miss disables only `demo_start` and `demo_stop` and shows in `p2sr_status`.
+- **Risks:** a miss disables `demo_start` and `demo_stop` and shows in `p2sr_status`. The demo player
+  ([demo_playback.md](demo_playback.md)) comes from the same signature, so it isn't found either.
 
 ### Recorder slot 3 `SetSignonState` and a recording's first tick (#412)
 
@@ -389,6 +372,43 @@ minute each. "Verified in game" below means the run printed the event or state d
   demos by hand.
 - **Confidence:** observed. **Status:** verified in game (Windows and Linux).
 
+### A demo file that can't be opened: `CDemoFile::IsOpen` and recorder slot 0 (#1903)
+
+- **Declared in:** `src/source_sdk/engine/demo.h`.
+- **Module:** `engine.dll` (SHA-256 `a9c3aa41...d713f`), `engine.so` (SHA-256 `1825b391...f79f8`).
+- **Function:** `CDemoFile::IsOpen`, `0x100ca3a0` on Windows and `0x417bb0` on Linux. It reads the
+  file object at `+0x534` of the `CDemoFile`: false when there is none, else what that object says
+  of itself (its slot 3 on Windows, 4 on Linux). The recorder's slot 0, `GetDemoFile`, gives its
+  `CDemoFile`, which lies in it at `+4` (`0x1018ed20`: `lea eax, [ecx+4]; ret`; Linux `0x395aa0`).
+- **What the recorder does when its file can't be opened:** nothing that the client could see. At
+  state 6 the function that opens the file (`0x1007f530`, Linux `0x3987d0`) first asks `IsOpen`,
+  then calls `CDemoFile::Open` (`0x100ca7f0`, Linux `0x417a30`). When that fails, `Open` prints
+  `CDemoFile::Open: couldn't open file %s for %s.`, sets `+0x534` to null and returns false, and
+  the caller returns. The recording flag (`+0x646`) stays set, so `IsRecording`, `IsRecordingDemo`
+  and `record` all say that a demo records, while nothing is written. The next full update tries
+  again. `StartRecording` can't fail on the file, as it opens none (above). With
+  `demo_enabledemos 0` `SetSignonState` does nothing, and there is never a file. So a recording
+  without an open file right after state 6 is one that couldn't open it.
+- **Used by:** `EngineBridge::recording_without_file` (`src/engine/bridge/bridge_demos.cpp`), asked
+  after the recorder's own `SetSignonState` for state 6. Such a recording is stopped, and whoever
+  started it is told (`DemoRecorderData::failed`). `StopRecording` (`0x1007d930`, Linux `0x398180`)
+  only clears the flag then: what closes the file (`0x1007d800`, Linux `0x397e20`) asks `IsOpen`
+  first.
+- **Signature (Windows):** `83 B9 34 05 00`, the `cmp dword ptr [ecx+0x534], 0` it starts with.
+- **Signature (Linux):** `8B 44 24 04 8B 80 34 05 00 00 85 C0 74 12 8B 10 89 44 24 04 FF 62 10`. All
+  of it is needed: `0x417c50` is the same up to the last byte, the slot it jumps to.
+- **What it leads to:** n/a, both start at the function.
+- **Matches:** 1 in `engine.dll`, 1 in `engine.so` (byte scan of the copies, each hit read as code).
+- **How found:** from the string of the message to `CDemoFile::Open`, from there to its caller and
+  to slot 3 of the recorder's vtable, which calls it: both ask the same small function first. IDA
+  (idalib) on the copy of `engine.so`, a script (capstone) on the copy of `engine.dll`.
+- **Evidence:** the disassembly of the functions above, on both systems. The message itself was seen
+  in the game: a workshop map's demo was to go into a folder that isn't there.
+- **Confidence:** observed (static). **Status:** verified on both; not yet seen in the game that the
+  client stops such a recording. `tests/game/workshop_demos.ps1` makes one file fail and checks it.
+- **Risks:** a miss is named in `p2sr_status`. A recording without a file then shows as one, as it
+  did before, and nothing else changes.
+
 ### Recorder slot 14 `RecordCustomData` (#583)
 
 - **Module:** `engine.dll`.
@@ -411,7 +431,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Signature (Linux):** slot 14 as well (#587). In the
   stripped `engine.so` the one user of the same message is `0x38aec0`, cdecl `( this, name,
   data, size )`. It loads the recorder from `0xa8b5ec` (the pointer `stop_demos`'
-  operand at 93 reads too), calls its `[vt+0x10]` (slot 4, `IsRecording`), binary-searches the
+  operand at 14 reads too), calls its `[vt+0x10]` (slot 4, `IsRecording`), binary-searches the
   callback table (`0xa8b5d4`, count at `0xa8b5e0`) and tail-jumps to the recorder's `[vt+0x38]`
   with `( recorder, index, data, size )`: slot 14, cdecl with `this` first. Found and read in
   IDA (idalib) on the copy of `engine.so` (SHA-256 `3bdd4bf7...a199`, as above).
@@ -531,9 +551,10 @@ minute each. "Verified in game" below means the run printed the event or state d
 
 - **Declared in:** `src/source_sdk/server/entities.h`.
 - **Module:** `server.dll`.
-- **Function:** the portal's placement step (the name is ours), `0x10390ea0`, RVA `0x390ea0`. It is virtual
-  (vtable entry at `0x10390d1c`), with `this` = the portal (`CPortal_Base2D`, by its
-  `TestRestingSurface` think name). Only when the placement succeeds does it call the owner's
+- **Function:** the portal's placement step, `0x10390ea0`, RVA `0x390ea0`. The name is ours: the class's data map,
+  set up at `0x10390b80`, lists it as `DelayedPlacementThink`. It isn't virtual and has one direct call, at
+  `0x10401d66`. `this` = the portal (`CPortal_Base2D`, by its `TestRestingSurface` think name). Only when the
+  placement succeeds does it call the owner's
   `IncrementPortalsPlaced( isSecondary )` (`0x10360490`) and then fire
   `OnPrimaryPortalPlaced` or `OnSecondaryPortalPlaced`.
 - **Used by:** `EngineBridge::PlaceAfterShot` compares every player's portals-placed count
@@ -574,8 +595,8 @@ minute each. "Verified in game" below means the run printed the event or state d
   `curtime - last` to the float on every player think and never freezes it.
 - **Used by:** `PlaceAfterShot` (count) and the CM timer (`seconds_taken`,
   `CmTimerTracker`).
-- **Signature (Windows):** `F1 F3 0F 10 8E ? ? ? ? F3 0F 5C`.
-  The marked bytes, at 5, are the `movss xmm1, [esi+disp32]` displacement, `0x164c`.
+- **Signature (Windows):** `0C 56 8B F1 F3 0F 10 8E ? ? ? ? F3`.
+  The marked bytes, at 8, are the `movss xmm1, [esi+disp32]` displacement, `0x164c`.
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `server.dll` (byte scan, then opened in REA).
 - **How found:** the stats HUD string `Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d`
@@ -790,13 +811,13 @@ first and calls the function at the menu, since leaving a map ends the session
 - **Used by:** `src/engine/bridge/engine_bridge.cpp: EngineBridge::start_challenge_mode` (#85;
   found by `find_single_player_start`, `bridge_install.cpp`), which calls
   `InitiateSinglePlayerPlay( map, nullptr, "challenge" )` on the singleton. The main menu's Continue (`Client`) and `p2sr_challenge_mode <map>` use it.
-- **Signature (Windows):** `E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B`.
+- **Signature (Windows):** `E8 ? ? ? ? 50 E8 ? ? ? ? 8B C8 E8 ? ? ? ? 5B 5F 5E`.
   The two marked `E8` calls, at 6 and 13, lead to them. The bridge requires both targets inside
   `client.dll`.
-- **Signature (Linux):** `E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ? 83 C4 10`,
+- **Signature (Linux):** `E8 ? ? ? ? 83 EC 0C 31 FF 89 44 24 18 55 E8 ? ? ? ? 83 C4 10 85 C0 75 ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 56 57 50 FF 74 24 18 E8 ? ? ? ?`,
   with the calls at 0 and 46 (#107); see [Linux](#linux).
-- **Matches:** 1 in `client.dll` (byte scan of the copy). The tail from the second `push eax`
-  on matches twice, so the leading `push edi; push eax; lea ecx, [esi+disp32]` is needed.
+- **Matches:** 1 in `client.dll` (byte scan of the copy). The tail from the `push eax` on
+  matches twice, so the call before it is needed.
 - **How found:** the string `challenge` (`0x107ba4e8`) has five code references; the one in
   `0x103098f0` sits next to `options/play`, `game/mode`, `sp`, `game/map`, `Start` and the
   offline session template. Its only caller is `0x10322d80`, whose screen reads `map`,
@@ -892,7 +913,7 @@ On a guest the local server doesn't run, so:
 - `player_spawn` and `entity_input` are reported unavailable (`Events::available`), and
   `p2sr_status` says so;
 - `game_state_t` players are marked unknown;
-- tick and interval come from the client's globals (`hud_update_globals`).
+- tick and interval come from the client's globals (`gpGlobals`, [fixes.md](fixes.md)).
 
 The role is `host` once the local server ran a frame since the client connected, so a host
 stays the host through a level change while its server is between levels.
@@ -945,16 +966,9 @@ values:
   constructor `0x93b8f0` stores the vtable `0x1219830`.
 - Slot 35 (`0x93c4d0`) switches on the frame stage, 0 to 6: `FrameStageNotify`. Slot 50
   (`0x938050`) forwards to another object's `+0x94` or returns 1: `CanRecordDemo`. Slot 51 is
-  an empty `ret` (`OnDemoRecordStart`, empty in this build). 4, 6, 7 and 11 are at the same
-  indices; no destructor shift, as on Windows.
+  an empty `ret` (`OnDemoRecordStart`, empty in this build). 4, 6 and 7 are at the same indices;
+  no destructor shift, as on Windows.
 - **Status:** static.
-
-### `IBaseClientDLL::HudUpdate` (Linux)
-
-- `VClient016` slot 11, `0x938ca0`. It loads the client's global variables
-  (`mov eax, [imm32]`) and reads their `+0x10`, like the Windows one.
-- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 3C A1 ? ? ? ? 0F B6 7D 0C F3 0F 10 48 10`,
-  marked at 10 (Windows 7). 1 match (IDA `find_bytes`).
 
 ### `VEngineClient015` slots (`engine.so`)
 
@@ -976,8 +990,8 @@ values:
 - `CClientState::Disconnect`, `0x528800`: the base `Disconnect`, the `[this+0x14]` test, the
   static guard, then the demo player, then the recorder's `StopRecording` (`[vt+0x1c]`, 7),
   the same structure as the Windows function.
-- **Signature (Linux):** `55 89 E5 56 8B 75 0C 53 8B 5D 08 83 EC 08 89 F0 0F B6 C0 50 53 E8 ? ? ? ? 83 C4 10 80 7B 14 00 74 0D 8D 65 F8 5B 5E 5D C3 8D B6 00 00 00 00 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? A1 ? ? ? ? 83 EC 08 8B 10 6A 00 50 FF 52 08 A1 ? ? ? ? 8B 10 89 04 24 FF 52 44 A1 ? ? ? ? 8B 10 89 04 24 FF 52 1C`.
-  1 match; the recorder pointer's address is at 93.
+- **Signature (Linux):** `A1 ? ? ? ? 8B 10 89 04 24 FF 52 44 A1 ? ? ? ?`.
+  1 match, at the demo player's load (`0x52884f`); the recorder pointer's address is at 14.
 - **The load is `mov eax, [imm32]` (`A1`), not `mov ecx, [imm32]`.** No `8B 0D` load of
   the recorder exists anywhere in `engine.so` (byte search). `GetRecordingTick` (1) is inferred from the same order.
 
@@ -994,7 +1008,7 @@ values:
 
 - `CBaseEntity::AcceptInput`, `0x7512a0`, the only user of both `"(%0.2f) input %s:
   %s.%s(%s)\n"` and `"unhandled input: (%s) -> (%s,%s)\n"`.
-- **Signature (Linux):** `55 57 56 53 81 EC 4C 01 00 00 A1 ? ? ? ? 8B BC 24 64 01 00 00 8B 40 30 85 C0 0F 84`.
+- **Signature (Linux):** `55 57 56 53 81 EC 4C 01 00 00 A1 ? ? ? ? 8B BC`.
   The hook moves 10 bytes: four pushes and `sub esp, 0x14c`, whole instructions with no
   relative operands. 1 match.
 - Arguments: `this`, input, activator, caller, `variant_t*`, output ID (see above).
@@ -1004,7 +1018,7 @@ values:
 - `IncrementPortalsPlaced` is `0x99f810`, the one function that writes `player+0x165c`. Its
   only caller is `0x590880`, the placement step, which re-arms the
   `"CPortal_Base2D::TestRestingSurfaceThink"` think.
-- **Signature (Linux):** `55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C 24 1C 8D 83 54 05 00 00 89 44 24 08 55 50 E8 ? ? ? ? 8B 83 60 05 00 00 83 C4 10 8D 48 F8 83 F9 01`.
+- **Signature (Linux):** `55 57 56 53 83 EC 34 8B 5C 24 48 8D 6C`.
   The hook moves 7 bytes. 1 match.
 - `m_bIsPortal2` (`0x51c`) is the byte pushed to `IncrementPortalsPlaced`, and
   `m_vDelayedPosition` (`0x548`) the vector passed to the virtual at `+0x3b8` right after
@@ -1015,7 +1029,7 @@ values:
 - `0x9c8070`, which plays `"ScriptedSequence.SadHorn"` three times. It calls the other
   entity's `[vt+0x158]` (`IsPlayer`, Windows `+0x154`) and then tests the byte
   `[this+0x4ca]`.
-- **Signature (Linux):** `56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ? 00`.
+- **Signature (Linux):** `56 53 83 EC 50 8B 74 24 60 8B 5C 24 5C 8B 06 56 FF 90 58 01 00 00 83 C4 10 84 C0 0F 84 ? ? ? ? 80 BB ? ? ? ?`.
   Marked at 35. 1 match.
 
 ### `CBasePlayer::UpdateSecondsTaken` (Linux)
@@ -1023,8 +1037,8 @@ values:
 - The stats HUD string `"Portals Placed: %d\nSteps Taken: %d\nTime: %d:%d"` (`0x9a7550`)
   reads `player+0x165c`, `+0x1660` and `+0x1664`: portals, steps, seconds.
 - `UpdateSecondsTaken`, `0x99fe10`, is the one function that stores `+0x1664`.
-- **Signature (Linux):** `55 57 56 53 83 EC 6C A1 ? ? ? ? 8B 9C 24 80 00 00 00 F3 0F 10 50 0C F3 0F 10 8B ? ? ? ? 0F 28 C2 F3 0F 58 C1 F3 0F 5C 83`.
-  Marked at 28. 1 match.
+- **Signature (Linux):** `0F 10 50 0C F3 0F 10 8B ? ? ? ?`.
+  Marked at 8. 1 match.
 
 ### Entity and player offsets (Linux)
 

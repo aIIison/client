@@ -22,7 +22,7 @@ updated.
 whole (#1634), so a Windows note whose table still names the older hashes holds on both, though its
 addresses in `engine.dll`, `client.dll` and `server.dll` are the older build's:
 
-- Every Windows signature matches as often as before. Only `client_state_acks`
+- Every Windows signature matches as often as before. Only `GetBaseLocalClient`'s
   ([coop_spawn.md](coop_spawn.md)) had stopped matching. The functions the others are in are the
   same instructions with the same offsets.
 - In these three modules every class (by RTTI) has the same vtables of the same length, and no
@@ -40,7 +40,8 @@ Analyse copies, never the files in the game folder. Copy them to `research/rea/b
 ## After a game update
 
 `python scripts/check_signatures.py` looks for every signature of the client in the game's files, without starting the
-game, and names each one that is gone or fits more than once. It takes a few seconds and only reads the game's folder.
+game, and names each one that is gone or fits more than once, at the address the file is made for or at any other the
+module can be loaded at. It takes about 15 seconds and only reads the game's folder.
 
 1. Copy the modules of before the update to `research/rea/bin/<build>/` while you still have them. They can keep their
    folders (`bin/`, `portal2/bin/`) or lie side by side.
@@ -49,14 +50,15 @@ game, and names each one that is gone or fits more than once. It takes a few sec
 3. For what broke, run it with `--old research/rea/bin/<build>`: it finds the function in the old module, looks for the
    closest one in the new module, and prints its address and a signature that is unique there. That is a suggestion.
    Confirm it with REA, put the marks back in, and update the note.
-4. It lists the files whose slots and offsets it can't check, for each module that changed. Those need REA too: a
-   clean report says nothing about them.
+4. It lists the files whose slots and offsets it can't check, for each module that changed, and the exports it doesn't
+   look up. Those need REA too: a clean report says nothing about them.
 5. Once nothing is broken and the game works, run it with `--accept` on each system. That keeps the build's hashes and
    the place of every signature in [signatures.json](signatures.json), which the next check compares with. Never edit
    that file by hand. A new signature needs no entry.
 
-Some code is compared at a place that the client already knows, so its pattern names no module. For those the script
-says when one no longer fits in a module it did in the last good build.
+A few patterns name no module: they are looked for in a part of a function that the client has found
+(`src/fixes/visuals/hold_fov.cpp`), or in two modules (`src/fixes/visuals/help_text.h`). For those the script says when
+one no longer fits in a module it did in the last good build.
 
 ## Note format
 

@@ -14,8 +14,8 @@ and the two signatures the `ugc_download_guard` row uses
 | Windows | `portal2/bin/client.dll` | `1b22a5008c10c91215f5c66061ff24dd84e3afb626d60b9d74c600974536f66d` | build 23973718, image base `0x10000000`; a copy in `research/rea/bin/` opened in REA (Ghidra) |
 | Windows | `bin/tier0.dll` | `f25b597e21b99a42c5c308a1c993085e97525d5b0ea381cd3aecfa4cf6999ec9` | image base `0x10000000`; a copy opened in REA (Ghidra) |
 
-Linux: no `client.so` was at hand; the port is #364, and until then the row is unavailable on
-Linux and says so in `p2sr_status`.
+Linux: `portal2/bin/linux32/client.so`, the copy whose hash is in [coop.md](coop.md)'s table
+(`9dd3792c…`), ported with #364.
 
 REA evidence: `research/rea/steam_ugc-193.json` (the handler's assembly `ev_23183f76190c`, the
 buffer grow `ev_1c6b844c90c3`, the request's start `ev_98c652094e52`, the request manager's update
@@ -145,14 +145,12 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 - **Used by:** `src/fixes/stability/ugc_download_guard.cpp: UgcDownloadGuard::install, Update` (#382): a
   `Detour` on its first 10 bytes.
 - **Signature (Windows):** `56 8B F1 80 BE 44 01 00 00 00`:
-  the whole function up to the tail jump's displacement: the test of the byte at `+0x144`, the
-  call of the request manager's update on `+0x110` and the query queue on `+0x70`. The call's
-  displacement is wildcarded. The detour moves 10 bytes: `push esi; mov esi, ecx;
-  cmp byte ptr [esi + 0x144], 0`, whole instructions with nothing position-dependent; the `jnz`
-  after them stays in place and reads the flags the moved `cmp` set.
+  from the start through the test of the byte at `+0x144`. The detour moves these 10 bytes:
+  `push esi; mov esi, ecx; cmp byte ptr [esi + 0x144], 0`, whole instructions with nothing
+  position-dependent; the `jnz` after them stays in place and reads the flags the moved `cmp` set.
 - **Signature (Linux):** `client.so` `0x8f6e70` (#364, IDA on the copy whose hash is in
   [coop.md](coop.md)'s table, `9dd3792c…`):
-  `53 83 EC 08 8B 5C 24 10 80 BB 44 01 00 00 00 75 12 8D 83 10 01 00 00 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 C3 74 89 5C 24 10 83 C4 08 5B E9`
+  `53 83 EC 08 8B 5C 24 10 80 BB 44`
   (one match).
   - It does the same as on Windows: unless the byte at `+0x144` is set, it calls the request
     manager's update (`0x8f15e0`) on `+0x110`, then tail-jumps to the query queue's update
@@ -190,15 +188,16 @@ nothing downloads` or `fallback, N finished downloads dropped unread`).
 - **Used by:** `UgcDownloadGuard::install, Steam_OnUGCDownload` (#193, #382): a `Detour` on its first 9
   bytes, installed only when the update isn't found (the fallback).
 - **Signature (Windows):** `55 8B EC 81 EC 20 02 00 00 80`:
-  the frame setup, the test of the I/O failure flag (`[ebp+0xc]`), the result code check
-  (`cmp [edi], 1`), the remote storage interface load and the `GetUGCDetails` slot. The branch
-  displacements and the global are wildcarded. The detour moves 9 bytes: `push ebp;
-  mov ebp, esp; sub esp, 0x220`, whole instructions with nothing position-dependent.
+  the frame setup and the first byte of the test of the I/O failure flag (`[ebp+0xc]`). The result
+  code check (`cmp [edi], 1`), the remote storage interface load and the `GetUGCDetails` slot come
+  after it. The detour moves 9 bytes: `push ebp; mov ebp, esp; sub esp, 0x220`, whole instructions
+  with nothing position-dependent.
 - **Signature (Linux):** `client.so` `0x8f6540` (#364), the one function that uses
   `[UGC] Read cloud file %s%c%s (%llu) (%f)` and `[UGC] Download of file %s from cloud failed with
   result %d (%llu)`. Its signature, in `src/source_sdk/client/workshop.h`,
-  has one match: the frame setup, the I/O failure flag and result checks, the remote storage
-  interface load and the `GetUGCDetails` call through `+0x68`. The prologue is 10 bytes:
+  has one match: the frame setup and the load of the call result. The I/O failure flag and result
+  checks, the remote storage interface load and the `GetUGCDetails` call through `+0x68` come
+  after it. The prologue is 10 bytes:
   `push ebp; push edi; push esi; push ebx; sub esp, 0x12c`. The call result and the flag are the
   2nd and 3rd stack arguments, after `this`.
 - **Matches:** one in the Windows `client.dll` (a byte scan of the copy, at file offset

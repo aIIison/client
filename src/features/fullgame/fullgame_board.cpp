@@ -4,7 +4,6 @@
 #include "demos/demos.h"
 #include "demos/stamp_format.h"
 #include "display_format.h"
-#include "files.h"
 #include "elements/row_window.h"
 #include "fullgame/run_links.h"
 #include "store.h"
@@ -66,7 +65,7 @@ namespace p2sr::fullgame {
 		bool count_times( const std::vector< watched_demo_t >& demos, std::int32_t board_ticks,
 		                  watch_bounds_t& bounds ) {
 			std::string bytes;
-			if( demos.empty( ) || !read_file( demos.back( ).m_path, bytes ) )
+			if( demos.empty( ) || !demos::read_demo( demos.back( ).m_path, bytes ) )
 				return false;
 
 			// the count, which has to be of these demos.
@@ -137,7 +136,7 @@ namespace p2sr::fullgame {
 
 			for( std::size_t demo = 0; demo < demos.size( ); ++demo ) {
 				const std::string& map = demos[ demo ].m_map;
-				if( !equal_without_case( map, rule.m_map ) || !read_file( demos[ demo ].m_path, bytes ) )
+				if( !equal_without_case( map, rule.m_map ) || !demos::read_demo( demos[ demo ].m_path, bytes ) )
 					continue;
 
 				// the tick it fires at.

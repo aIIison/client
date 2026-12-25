@@ -68,8 +68,7 @@ namespace p2sr::sdk {
 			void* m_vmt;
 
 			// draws one slot's view.
-			Virtual< void( const CViewSetup* view, const void* hud_view, int clear_flags, int what_to_draw ), 6 >
-			    RenderView;
+			Virtual< void( const CViewSetup* view, const void* hud_view, int clear_flags, int what_to_draw ), 6 > RenderView;
 
 			// draws the depth map of one light into a texture. false when it didn't.
 			Virtual< bool( void* color, void* depth, const CViewSetup* view ), 29 > UpdateShadowDepthTexture;
@@ -80,17 +79,18 @@ namespace p2sr::sdk {
 		// RenderView's call of DrawViewModels( view, draw ), right after the world and its entities and before the
 		// post-processing (docs/re/world_overlay.md).
 		static constexpr Signature draw_view_models_call{
-		    client, "D1 52 53 8B CE [1: E8 ? ? ? ?]",
-		    "8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? "
-		    "? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 18 83 C4 0C 83 E0 01 50 53 FF 75 08 [1: E8 ? "
-		    "? ? ?] 59 FF 75 08 E8" };
+		    client,
+		    "B6 D1 52 53 8B CE [1: E8 ? ? ? ?]",
+		    "01 50 53 FF 75 08 [1: E8 ? ? ? ?]",
+		};
 
 		// its table, by its Render, which is in slot 5 (docs/re/fixes.md).
 		static inline MethodTable< CViewRender > table{
-		    client, "55 8B EC 81 EC 70 01 00 00 53",
-		    "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1 ? ? ? ? 89 85 5C FE FF FF 85 C0 0F 85 ? ? ? ? C7 85 9C "
-		    "FE FF FF 00 00 00 00 8B 45 08",
-		    5 };
+		    client,
+		    "55 8B EC 81 EC 70 01 00 00 53",
+		    "55 89 E5 57 56 53 81 EC 9C 01 00 00 A1",
+		    5,
+		};
 	};
 
 	static_assert( offsetof( CViewRender, m_UserView ) == 0x04, "CViewRender ABI changed" );

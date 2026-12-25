@@ -40,19 +40,9 @@
 		.partner-line {
 			flex-shrink: 0;
 		}
-
-		/* the screen's keys act on the list and the panel's focus:
-		   nothing here takes RmlUi's focus, its Tab or its Enter. Ctrl+F
-		   still gives the search the focus; the search sets its own
-		   tab-index inline, as a form control sets its own. */
-		.button,
-		.chapter,
-		.table-row {
-			tab-index: none;
-		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="cm" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+<body template="p2sr-screen" held-key="tab" data-model="cm" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
@@ -68,7 +58,7 @@
 		</div>
 		<div class="screen-actions">
 			<div class="search-box">
-				<input type="text" find-field="" class="text-field search-field" style="tab-index: none;" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+				<input type="text" find-field="" class="text-field search-field" placeholder="Search chambers" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 				<img class="search-icon" src="../../theme/icons/search.tga"/>
 			</div>
 			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>

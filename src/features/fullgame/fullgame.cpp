@@ -228,9 +228,10 @@ namespace p2sr::fullgame {
 		apply_rules( );
 
 		// a chapter's first map with no run going: the run that starts here gets its setups once the player
-		// spawns in it. never mid-run.
-		const bool first_map = std::strcmp( m_map, m_category->m_first_map ) == 0;
-		m_setup_pending      = !running( ) && !m_following && first_map && setup( ).any( );
+		// spawns in it. never mid-run, and an attempt at that chamber gets none.
+		const bool first_map  = std::strcmp( m_map, m_category->m_first_map ) == 0;
+		const bool run_begins = !running( ) && !m_following && first_map;
+		m_setup_pending       = run_begins && plays_run( ) && setup( ).any( );
 
 		// the map an end rule waited on ended with a change to another map.
 		const bool ended = m_end_pending && changed && m_map[ 0 ];
@@ -521,6 +522,12 @@ namespace p2sr::fullgame {
 
 	// -- the run's start and end --
 
+	bool Timer::plays_run( ) const noexcept {
+		const game_state_t* state = m_sources.m_state;
+
+		return !state || ( !state->m_challenge_mode && !state->m_demo_playback );
+	}
+
 	void Timer::start( std::int32_t tick ) {
 		// a death or a save reload on the first map fires the start rule again; starting over is the reset
 		// key's.
@@ -642,7 +649,7 @@ namespace p2sr::fullgame {
 
 		// what the run is doing.
 		const char* const states[]{ "idle", "running", "finished" };
-		const char* state = m_watching ? "watching a run's demos" : states[ static_cast< std::size_t >( m_state ) ];
+		const char*       state = m_watching ? "watching a run's demos" : states[ static_cast< std::size_t >( m_state ) ];
 
 		char time[ 16 ];
 		timer::format_time( m_ticks, time, sizeof( time ), m_interval );

@@ -432,7 +432,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t      portal   = m_swap_portals ? 3 - outcome.m_portal : outcome.m_portal;
 		const std::int32_t      linked   = linked_portal( m_sources.m_entity, m_sources.m_context, m_slot, portal );
 		const portal_fallback_t fallback = portal_fallback( outcome, ours, linked );
-		const bool              known = fallback == portal_fallback_t::linked || fallback == portal_fallback_t::place;
+		const bool              known    = fallback == portal_fallback_t::linked || fallback == portal_fallback_t::place;
 		std::string             command;
 
 		// without one to find, or without a way to run the line, it is missed.

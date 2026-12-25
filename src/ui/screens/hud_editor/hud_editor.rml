@@ -24,8 +24,9 @@
 		about the selected element (its place, Reset, Copy to all, Remove) is
 		in the options panel. On a screen narrower than 3:2 the bar's two
 		halves go on two rows, so it fits at 1024x768 (editor_bar_strip). The
-		tip under the bar lists the keys. The selected frame has a resize
-		handle at its bottom-right corner.
+		tip under the bar lists the keys. Cancel asks in its place while there
+		are changes (asking). The selected frame has a resize handle at its
+		bottom-right corner.
 	-->
 	<style>
 		body {
@@ -251,6 +252,25 @@
 			padding: 4dp 10dp;
 			border-radius: 8dp;
 			background-color: #0E0F11B8;
+		}
+
+		/* Cancel's question, in the tip's place: 42dp high. */
+		.bar-row.bottom .bar-tip-row.ask {
+			margin-top: -48dp;
+		}
+
+		.bar-ask {
+			pointer-events: auto;
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			gap: 8dp;
+			padding: 6dp 8dp 6dp 12dp;
+			white-space: nowrap;
+		}
+
+		.bar-question {
+			margin-right: 4dp;
 		}
 
 		.bar.passive {
@@ -551,7 +571,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
+<body template="p2sr-screen" held-key="tab" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
 	<div class="stage" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)">
 		<div class="slot" data-for="item : items">
 			<div class="item reveal" data-class-hidden="!item.shown || !item.measured" data-class-selected="item.selected" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">
@@ -571,7 +591,7 @@
 			<div class="bar-part">
 				<div class="segmented compact">
 					<div class="segment" data-class-selected="layout == 0" data-class-affected="all_layouts &amp;&amp; layout != 0" data-event-click="pick_layout(0)">Challenge mode<span class="in-use" data-class-on="active_layout == 0"/></div>
-					<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Fullgame<span class="in-use" data-class-on="active_layout == 1"/></div>
+					<div class="segment" data-class-selected="layout == 1" data-class-affected="all_layouts &amp;&amp; layout != 1" data-event-click="pick_layout(1)">Full game<span class="in-use" data-class-on="active_layout == 1"/></div>
 					<div class="segment" data-class-selected="layout == 2" data-class-affected="all_layouts &amp;&amp; layout != 2" data-event-click="pick_layout(2)">Practice<span class="in-use" data-class-on="active_layout == 2"/></div>
 				</div>
 				<div class="button small compact" data-class-all-on="all_layouts" data-event-click="toggle_all_layouts()">Edit all layouts</div>
@@ -583,17 +603,24 @@
 				<div class="button small compact" data-class-selected="picker_shown" data-event-click="picker()">Add element</div>
 				<div class="button small compact" data-class-selected="share_mode != 0" data-event-click="share('toggle')">Share</div>
 				<div class="bar-gap"/>
-				<div class="button small compact" data-class-disabled="!can_undo" data-event-click="undo()">Undo</div>
+				<div class="button small compact" data-class-disabled="!can_undo || share_mode != 0" data-event-click="undo()">Undo</div>
 				<div class="button small compact" data-event-click="toggle_bar()"><span class="kbd">H</span>Hide</div>
 				<div class="button small compact" data-event-click="cancel()">Cancel</div>
 				<div class="button small compact primary" data-event-click="done()">Done</div>
 			</div>
-		</div><div class="bar-tip-row reveal" data-class-hidden="bar_passive"><div class="bar-tip">
+		</div><div class="bar-tip-row reveal" data-class-hidden="bar_passive || asking"><div class="bar-tip">
 			<span class="hint"><span class="kbd">Tab</span>Next</span>
 			<span class="hint"><span class="kbd">←↑↓→</span>Nudge</span>
 			<span class="hint"><span class="kbd">Alt</span>No snapping</span>
 			<span class="hint"><span class="kbd">Ctrl Z</span>Undo</span>
+			<span class="hint"><span class="kbd">Enter</span>Done</span>
+			<span class="hint"><span class="kbd">Esc</span>Cancel</span>
 			<span class="hint"><span class="in-use on"/>In use now</span>
+		</div></div><div class="bar-tip-row ask"><div class="bar-ask tool-panel reveal" data-class-hidden="bar_passive || !asking">
+			<span class="bar-question body-s text">Save your changes before you close the editor?</span>
+			<div class="button small compact primary" data-event-click="done()"><span class="kbd on-accent">Enter</span>Save and close</div>
+			<div class="button small compact" data-event-click="discard()">Discard</div>
+			<div class="button small compact" data-event-click="back()"><span class="kbd">Esc</span>Keep editing</div>
 		</div></div></div>
 	</div>
 	<div class="hint-track"><div class="bar-hint hint" data-class-on="bar_hidden" data-class-bottom="bar_bottom"><span class="kbd">H</span>Show the bar</div></div>
@@ -624,7 +651,7 @@
 			<span class="options-title">{{ selected_label }}</span>
 			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
 			<div class="options-actions">
-				<div class="button small compact" data-event-click="reset()">Reset</div>
+				<div class="button small compact" data-event-click="reset()"><span class="kbd">R</span>Reset</div>
 				<div class="button small compact swap" data-class-hidden="all_layouts" data-event-click="apply_all()">Copy to all</div>
 				<div class="button small compact" data-event-click="remove()"><span class="kbd">Del</span>Remove</div>
 			</div>

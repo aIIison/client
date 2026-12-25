@@ -52,6 +52,21 @@ namespace p2sr::game_options {
 		return what + short_key_name( chosen_code( ) ) + " does" + where;
 	}
 
+	// what the action that waits for its key does, or the one the keyboard is on; empty for neither.
+	const char* KeyMapScreen::action_text( ) const noexcept {
+		const bool asked   = m_wait == wait_t::action;
+		const bool focused = m_zone == zone_t::actions;
+
+		for( std::size_t index = 0; index < m_actions.size( ); ++index ) {
+			const bool here = static_cast< std::int32_t >( index ) == m_action_focus;
+
+			if( asked ? m_actions[ index ].m_command == m_wait_command : focused && here )
+				return m_actions[ index ].m_description;
+		}
+
+		return "";
+	}
+
 	void KeyMapScreen::search_actions( const char* query ) {
 		copy_text( m_action_query, query );
 		publish( );
@@ -108,7 +123,8 @@ namespace p2sr::game_options {
 
 	void KeyMapScreen::put_on_key( const map_action_t& action ) {
 		const std::vector< std::int32_t >& keys = action.m_keys;
-		const bool                         has = std::find( keys.begin( ), keys.end( ), chosen_code( ) ) != keys.end( );
+
+		const bool has    = std::find( keys.begin( ), keys.end( ), chosen_code( ) ) != keys.end( );
 		const bool placed = m_map.face( chosen_code( ), place( ) ).m_lit && place( ) != map_place_t::everywhere;
 
 		// nothing changes for a key that does it already; one with its own job in this place gets its usual one back.

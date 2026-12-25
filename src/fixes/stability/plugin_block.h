@@ -68,8 +68,8 @@ namespace p2sr {
 		// a module was mapped. this runs under the loader lock.
 		static void library_loaded( const char* name, std::uintptr_t base, std::size_t size, void* context );
 
-		// rewrites the call in the mapped engine. false, with the problem set, when its signatures don't
-		// match.
+		// rewrites the call in the mapped engine. false, with the problem set, when it isn't found or can't be
+		// patched.
 		bool place( const Module& engine );
 
 		static PluginBlock*                                            m_instance;

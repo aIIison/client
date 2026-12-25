@@ -151,7 +151,7 @@ namespace p2sr::tests {
 		bool test_boot_direct_start( ) {
 			// started with no arguments.
 			const std::string executable = R"(D:\P 2\portal2.exe)";
-			boot::launch_t launch = boot::parse_launch( R"("C:\Users\a\AppData\Local\Programs\P2SR Client\p2sr.exe")" );
+			boot::launch_t    launch     = boot::parse_launch( R"("C:\Users\a\AppData\Local\Programs\P2SR Client\p2sr.exe")" );
 			if( !launch.m_game_executable.empty( ) || !launch.m_game_arguments.empty( ) )
 				return false;
 
@@ -201,6 +201,66 @@ namespace p2sr::tests {
 			// a command without the game: the switches go after its last argument.
 			command = { "/tools/wrapper", "x" };
 			return boot::linux_game_index( command ) == 1;
+		}
+
+		// Linux: a restart inside Steam's container runs only what starts the game. what has no such part stays whole.
+		bool test_boot_linux_game_part( ) {
+			const std::vector< std::string > game{ "/s/common/Portal 2/portal2.sh", "-game", "portal2", "-steam", "+map", "x" };
+
+			// Steam's whole launch line in front of the start script.
+			std::vector< std::string > command{ "/steam/steam-launch-wrapper",
+			                                    "--",
+			                                    "/steam/reaper",
+			                                    "SteamLaunch",
+			                                    "AppId=620",
+			                                    "--",
+			                                    "/s/common/SteamLinuxRuntime_soldier/_v2-entry-point",
+			                                    "--verb=waitforexitandrun",
+			                                    "--",
+			                                    "/s/common/SteamLinuxRuntime/scout-on-soldier-entry-point-v2",
+			                                    "--" };
+			command.insert( command.end( ), game.begin( ), game.end( ) );
+			if( boot::linux_game_part( command ) != game )
+				return false;
+
+			// the start script comes first already, and the game's binary counts as well.
+			if( boot::linux_game_part( game ) != game )
+				return false;
+
+			command = { "/tools/wrapper", "--", "/s/common/Portal 2/portal2_linux", "-vulkan" };
+			if( boot::linux_game_part( command ) != std::vector< std::string >{ "/s/common/Portal 2/portal2_linux", "-vulkan" } )
+				return false;
+
+			// no game in the command: only switches, a tool of the player's own, nothing at all.
+			for( const std::vector< std::string >& whole : { std::vector< std::string >{ "-p2sr_safe" },
+			                                                 std::vector< std::string >{ "/tools/start_portal", "x" },
+			                                                 std::vector< std::string >{} } ) {
+				if( boot::linux_game_part( whole ) != whole )
+					return false;
+			}
+
+			return true;
+		}
+
+		// Linux: Steam's container gets the client's two folders after those the player listed, each once.
+		bool test_boot_writable_folders( ) {
+			const std::string client = "/home/player/p2sr-client";
+			const std::string data   = "/mnt/games/p2sr-data";
+			const std::string own    = "/mnt/music";
+
+			// two folders, with and without one of the player's own in front.
+			if( boot::writable_folders( "", client, data ) != client + ":" + data ||
+			    boot::writable_folders( own, client, data ) != own + ":" + client + ":" + data )
+				return false;
+
+			// one folder for both, as by default, and a restart, which finds it listed.
+			if( boot::writable_folders( "", client, client ) != client ||
+			    boot::writable_folders( own + ":" + client, client, client ) != own + ":" + client )
+				return false;
+
+			// no user data folder, and one whose name would count as two.
+			return boot::writable_folders( "", client, "" ) == client &&
+			       boot::writable_folders( own, client, "/mnt/a:b" ) == own + ":" + client;
 		}
 
 		// Steam's library list in the current format (path keys) and the old one
@@ -418,6 +478,35 @@ namespace p2sr::tests {
 			return both && consumed;
 		}
 
+		// a script can wait for each thing the client's own timers do.
+		bool test_test_mode_timers( ) {
+			g_test_commands.clear( );
+			g_test_log.clear( );
+
+			Events       events;
+			TestMode     test;
+			game_state_t state{ };
+
+			if( !test.install_text( events,
+			                        "p2sr_wait_event timer_start 5\np2sr_wait_event timer_split 5\n"
+			                        "p2sr_wait_event timer_reset 5\np2sr_wait_event timer_finish 5\n",
+			                        &record_log, &record_command ) )
+				return false;
+
+			// one of each comes.
+			const frame_event_t frame{ 1, 0.0f, &state };
+			events.dispatch( frame );  // cl_mouseenable 0
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 100 } );
+			events.dispatch( timer_split_event_t{ timer_kind_t::fullgame, "Portal Carousel", 0, 200, 200, false } );
+			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 300 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 60, 1.0f / 60.0f, 1.0 } );
+			events.dispatch( frame );
+			const bool passed = test.finished( ) && test.passed( );
+			test.remove( );
+
+			return passed;
+		}
+
 		// a state that doesn't match.
 		bool fails_wrong_map( Events& events ) {
 			game_state_t        state{ };
@@ -567,6 +656,7 @@ namespace p2sr::tests {
 		    { "test script", test_test_script },
 		    { "test mode run", test_test_mode_run },
 		    { "test mode same frame", test_test_mode_same_frame },
+		    { "test mode timers", test_test_mode_timers },
 		    { "test mode failures", test_test_mode_failures },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },
@@ -574,6 +664,8 @@ namespace p2sr::tests {
 		    { "boot_game_command_line", test_boot_game_command_line },
 		    { "boot_direct_start", test_boot_direct_start },
 		    { "boot_linux_command", test_boot_linux_command },
+		    { "boot_linux_game_part", test_boot_linux_game_part },
+		    { "boot_writable_folders", test_boot_writable_folders },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
 		};

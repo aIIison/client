@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "feature_table.h"
+#include "folders.h"
 #include "game_part.h"
 #include "hud/crosshair.h"
 #include "mods_part.h"
@@ -52,7 +53,7 @@ namespace p2sr {
 			std::filesystem::directory_iterator entry{ folder, error };
 
 			for( std::filesystem::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
-				const std::string name = entry->path( ).filename( ).u8string( );
+				const std::string name = path_text( entry->path( ).filename( ) );
 
 				if( !picture_of( name, choice ) )
 					continue;

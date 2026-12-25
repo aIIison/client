@@ -360,6 +360,26 @@ namespace p2sr {
 		m_recorder.release( );
 	}
 
+	void UiBackend::release_device( ) {
+		const std::lock_guard frame{ m_frame_mutex };
+		m_attached.store( false, std::memory_order_release );
+
+		if( !m_render )
+			return;
+
+		// what RmlUi made for the documents, which stay until detach( ).
+		if( m_rml_started ) {
+			Rml::ReleaseTextures( m_render.get( ) );
+			Rml::ReleaseCompiledGeometry( m_render.get( ) );
+		}
+
+		// and what is drawn beside them.
+		m_world_labels.release( *m_render );
+		m_cursor.release( );
+		m_recorder.release( );
+		m_render->set_device( nullptr );
+	}
+
 	// -- one frame --
 
 	// is there any document to draw?
@@ -625,8 +645,8 @@ namespace p2sr {
 	// the picture a test run asked for, once it is due.
 	void UiBackend::save_captures( std::chrono::steady_clock::time_point frame_started ) {
 		const std::unique_lock lock{ m_command_mutex, std::try_to_lock };
-		const auto             now = std::chrono::steady_clock::now( );
-		const auto cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - frame_started ).count( );
+		const auto             now     = std::chrono::steady_clock::now( );
+		const auto             cost_us = std::chrono::duration_cast< std::chrono::microseconds >( now - frame_started ).count( );
 
 		if( !lock.owns_lock( ) || m_captures.empty( ) )
 			return;

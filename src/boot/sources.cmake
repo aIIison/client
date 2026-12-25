@@ -10,6 +10,7 @@ list(APPEND P2SR_BOOT_SOURCES
   src/boot/main_windows.cpp
   src/boot/main_linux.cpp
   src/util/files.cpp
+  src/util/folders.cpp
   src/features/update_check/semver.cpp
   src/os/os_windows.cpp
   src/os/os_linux.cpp
@@ -20,6 +21,8 @@ list(APPEND P2SR_BOOT_SOURCES
   src/os/user_data_linux.cpp
   src/os/relaunch_windows.cpp
   src/os/restart_cover_windows.cpp
+  src/os/restart_cover_linux.cpp
+  src/os/restart_cover_picture.cpp
   src/os/relaunch_linux.cpp
   src/os/dialog_windows.cpp
   src/os/dialog_linux.cpp

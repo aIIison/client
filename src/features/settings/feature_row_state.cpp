@@ -40,7 +40,7 @@ namespace p2sr::settings {
 
 		// the funnel row in a fullgame run, which keeps the game's.
 		constexpr const char funnel_note[]{
-		    "A fullgame run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
+		    "A full game run keeps the funnel on. Challenge mode runs and Practice mode can switch it off." };
 
 		constexpr const char pending_note[]{ "Not approved for runs yet: while it's on, the run badge says so" };
 
@@ -321,9 +321,9 @@ namespace p2sr::settings {
 			return note_unavailable( which, note, size );
 
 		// does the mode allow it?
-		const run_status_t status = feature_info( which ).m_run_status;
-		const run_mode_t   mode   = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::run;
-		const bool run_allowed    = m_sources.m_run_allowed && m_sources.m_run_allowed( m_sources.m_context, which );
+		const run_status_t status      = feature_info( which ).m_run_status;
+		const run_mode_t   mode        = m_sources.m_mode ? m_sources.m_mode( m_sources.m_context ) : run_mode_t::run;
+		const bool         run_allowed = m_sources.m_run_allowed && m_sources.m_run_allowed( m_sources.m_context, which );
 
 		if( status == run_status_t::practice_only && mode == run_mode_t::run && !run_allowed ) {
 			// locked; the Session settings panel says why once. the funnel is a run option, so its row says it

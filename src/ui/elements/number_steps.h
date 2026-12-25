@@ -89,7 +89,7 @@ namespace p2sr {
 	// the smallest of these that crosses a range in at most 30 presses,
 	// never finer than finest: an automatic control's largest step.
 	inline double range_step( double minimum, double maximum, double finest ) noexcept {
-		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1,   0.2,   0.25,  0.5,    1.0,    2.0,   5.0,
+		constexpr double sizes[]{ 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 5.0,
 		                          10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0 };
 		constexpr double most{ 30.0 };
 

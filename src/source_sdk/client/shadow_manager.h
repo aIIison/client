@@ -13,14 +13,16 @@
 namespace p2sr::sdk {
 
 	struct ConVar;
-	struct CViewSetup;
 	class IClientRenderable;
 	class IShadowMgr;
 
 	// the client's pointer to the engine's shadows, where it builds the list of lights that get a depth map
 	// (docs/re/fixes.md).
-	inline Global< IShadowMgr* > shadowmgr{ client, "0F B7 3A 8B 0D [? ? ? ?] 69 FF 14 01 00 00 03 7E 2C",
-	                                        "69 C0 14 01 00 00 03 43 2C 89 C1 89 85 ? ? ? ? A1 [? ? ? ?] 0F B7 49 04" };
+	inline Global< IShadowMgr* > shadowmgr{
+	    client,
+	    "0F B7 3A 8B 0D [? ? ? ?] 69 FF 14 01 00 00 03 7E 2C",
+	    "69 C0 14 01 00 00 03 43 2C 89 C1 89 85 ? ? ? ? A1 [? ? ? ?] 0F B7 49 04",
+	};
 
 	// the client's ClientShadow_t, list links included (docs/re/fixes.md).
 	struct ClientShadow_t {
@@ -59,24 +61,20 @@ namespace p2sr::sdk {
 			Virtual< void( std::uint16_t handle, bool force ), 24, 25 > UpdateProjectedTexture;
 		};
 
-		// picks the lights that get a depth map in a view, the ones for the high resolution first, and returns how
-		// many (docs/re/fixes.md).
-		static inline Function< int( CClientShadowMgr* manager, const CViewSetup* view, int maximum,
-		                             std::uint16_t* handles, int* high_priority_count ) >
-		    BuildActiveShadowDepthList{
-		        client, "53 8B DC 83 EC 08 83 E4 F0 83 C4 04 55 8B 6B 04 89 6C 24 04 8B EC B8 88 11",
-		        "55 57 56 53 81 EC 98 11 00 00 8B 84 24 BC 11 00 00 8B 9C 24 B8 11 00 00 C7 00 00 00 00 00" };
-
-		// ComputeShadowDepthTextures: its call that picks a view's lights, and its search for a free depth slot, with
-		// the offset of the slots' count in the shadow manager.
+		// ComputeShadowDepthTextures, where it calls BuildActiveShadowDepthList: 1. that picks the lights that get a
+		// depth map in a view, the ones for the high resolution first, and returns how many (docs/re/fixes.md).
 		static constexpr Signature build_active_call{
-		    client, "EC 00 00 00 00 [1: E8 ? ? ? ?] 8B 15",
-		    "8D 85 ? ? ? ? 50 68 00 04 00 00 57 53 [1: E8 ? ? ? ?] 8B 95 ? ? ? ? 83 C4 20" };
+		    client,
+		    "EC 00 00 00 00 [1: E8 ? ? ? ?] 8B 15",
+		    "68 00 04 00 00 57 53 [1: E8 ? ? ? ?]",
+		};
 
+		// its search for a free depth slot, with the offset of the slots' count in the shadow manager.
 		static constexpr Signature depth_slot_search{
-		    client, "75 D8 8B 81 [1: ? ? 00 00]",
-		    "8B 83 [1: ? ? 00 00] 83 C4 10 B9 00 00 00 00 80 BE 94 00 00 00 00 0F 44 8D ? ? ? ? 39 C1 7D ? "
-		    "8B 93 ? ? 00 00" };
+		    client,
+		    "81 [1: ? ? 00 00] 3B F0 7D",
+		    "8B 83 [1: ? ? 00 00] 83 C4 10 B9",
+		};
 
 		using RemoveShadowFromDirtyList_t = void( CClientShadowMgr* manager, std::uint16_t handle );
 
@@ -86,11 +84,11 @@ namespace p2sr::sdk {
 		}
 
 		// gives a shadow to what it touches (docs/re/viewmodel.md).
-		static inline Function< void( CClientShadowMgr* manager, std::uint16_t handle, IClientRenderable* renderable,
-		                              ShadowReceiver_t type ) >
-		    AddShadowToReceiver{ client, "55 8B EC 51 53 56 57 | 0F B7 7D",
-		                         "55 89 E5 57 56 53 | 83 EC 44 8B 45 0C 8B 5D 08 8B 55 14 8B 75 10 89 45 C8 "
-		                         "0F B7 C0 8B 7B 2C 89 45 D4 69 C0 14 01 00 00" };
+		static inline Function< void( CClientShadowMgr* manager, std::uint16_t handle, IClientRenderable* renderable, ShadowReceiver_t type ) > AddShadowToReceiver{
+		    client,
+		    "55 8B EC 51 53 56 57 | 0F B7 7D",
+		    "55 89 E5 57 56 53 | 83 EC 44 8B 45 0C 8B 5D 08 8B",
+		};
 
 		std::uint8_t        m_unknown_004[ 0x28 ];
 		ClientShadow_t*     m_Shadows;
@@ -103,12 +101,16 @@ namespace p2sr::sdk {
 
 	// the client's only one, from a call that is given it (docs/re/fixes.md).
 	inline Global< CClientShadowMgr > s_ClientShadowMgr{
-	    client, "50 57 53 B9 [? ? ? ?] E8",
-	    "89 F8 0F B6 F8 89 F0 0F B6 F0 57 56 68 [? ? ? ?] E8 ? ? ? ? 83 C4 10 5B 5E" };
+	    client,
+	    "B9 [? ? ? ?] E8 ? ? ? ? 5F 5B 5E 5D",
+	    "89 F0 0F B6 F0 57 56 68 [? ? ? ?]",
+	};
 
 	// what the client's r_flashlightmodels reads its value from, by UpdateProjectedTexture's read of it.
 	inline Global< ConVar* > r_flashlightmodels_parent{
-	    client, "[? ? ? ?] 83 79 30 00 8D 86",
-	    "A1 [? ? ? ?] 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83 A0 00 00 00 83 F8 FF" };
+	    client,
+	    "0D [? ? ? ?] 83 79 30 00 8D 86",
+	    "[? ? ? ?] 8B 0D ? ? ? ? 8B 40 30 89 85 ? ? ? ? 8B 83",
+	};
 
 }

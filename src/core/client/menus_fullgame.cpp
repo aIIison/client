@@ -52,7 +52,7 @@ namespace p2sr {
 
 		const bool installed = m_fullgame_menu.install( sources );
 
-		m_client->require( installed, "the Fullgame screen couldn't start: the UI refused its document or data" );
+		m_client->require( installed, "the Full game screen couldn't start: the UI refused its document or data" );
 	}
 
 	fullgame::fullgame_actions_t MenusPart::fullgame_actions( ) const {
@@ -62,9 +62,10 @@ namespace p2sr {
 		// start a run.
 		actions.m_run_mode    = menus_callback< &MenusPart::play_in_run_mode >;
 		actions.m_start       = menus_callback< &MenusPart::play_fullgame >;
-		actions.m_load        = menus_callback< &MenusPart::continue_fullgame >;
+		actions.m_load        = menus_callback< &MenusPart::play_run_save >;
 		actions.m_coop_lobby  = menus_callback< &MenusPart::play_coop_fullgame >;
 		actions.m_splitscreen = menus_callback< &MenusPart::play_solo_coop >;
+		actions.m_continue    = menus_callback< &MenusPart::continue_fullgame >;
 
 		// watch a run from the board: its demos one after another, or its video.
 		actions.m_play_demo = member_callback< &Client::demos, &DemosPart::play_demo >;
@@ -85,28 +86,46 @@ namespace p2sr {
 	}
 
 	bool MenusPart::start_run( const char* map, const char* ) {
-		return m_client->run( ).start_map( map, false );
+		return end_run_after( m_client->run( ).start_map( map, false ) );
 	}
 
-	// a save: Continue's goes on with a run that is going. Play has reset it by now.
-	bool MenusPart::continue_fullgame( const char* save, bool practice ) {
+	// as a reset, as the Restart key ends it. the new run may start on the map the old one is on, which is no map change
+	// for the timer, so it would carry on.
+	bool MenusPart::end_run_after( bool started ) {
+		if( started )
+			m_client->run( ).m_fullgame.reset_run( );
+
+		return started;
+	}
+
+	// the full game or its first chapter from one of the client's run saves.
+	bool MenusPart::play_run_save( const char* save, bool practice ) {
 		if( practice )
 			m_client->set_mode( run_mode_t::practice );
 
+		return start_checked( menus_callback< &MenusPart::start_run_save >, save );
+	}
+
+	bool MenusPart::start_run_save( const char* save, const char* ) {
+		return end_run_after( load_save( save, nullptr ) );
+	}
+
+	bool MenusPart::load_save( const char* save, const char* ) {
+		char command[ 96 ];
+
+		return fullgame::load_line( save, command, sizeof( command ) ) && m_client->run_command( command );
+	}
+
+	// the game's newest save, which goes on with a run that is going.
+	bool MenusPart::continue_fullgame( const char* save ) {
 		preflight::start_t start{ };
 
-		start.m_run         = menus_callback< &MenusPart::load_run >;
+		start.m_run         = menus_callback< &MenusPart::load_save >;
 		start.m_context     = m_client;
 		start.m_target      = save;
 		start.m_run_goes_on = m_client->run( ).m_fullgame.state( ) == timer::timer_state_t::running;
 
 		return m_preflight.start( start );
-	}
-
-	bool MenusPart::load_run( const char* save, const char* ) {
-		char command[ 96 ];
-
-		return fullgame::load_line( save, command, sizeof( command ) ) && m_client->run_command( command );
 	}
 
 	bool MenusPart::play_coop_fullgame( const char* map, const char* category, bool practice ) {
@@ -124,7 +143,7 @@ namespace p2sr {
 	bool MenusPart::start_coop_run( const char* map, const char* category ) {
 		CoopPart& coop = m_client->coop( );
 
-		// without a partner, the coop lobby hosts the campaign on this map.
+		// without a partner, the coop lobby hosts the campaign on this map. its Start ends a run that is going.
 		if( !partner_here( ) )
 			return m_client->feature_active( feature_t::coop_lobby ) && coop.m_coop_lobby.open( map, category );
 
@@ -132,7 +151,7 @@ namespace p2sr {
 		if( coop.m_match_lobby.state( ).m_role == lobby_role_t::host )
 			coop.m_match_lobby.host( map, lobby_mode_t::campaign );
 
-		return m_client->run( ).start_map( map, false );
+		return end_run_after( m_client->run( ).start_map( map, false ) );
 	}
 
 	// Solo Co-op: a splitscreen game of its own on the category's map.
@@ -147,7 +166,7 @@ namespace p2sr {
 	}
 
 	bool MenusPart::start_solo_coop_run( const char* map, const char* ) {
-		return m_client->coop( ).start_solo_coop( map );
+		return end_run_after( m_client->coop( ).start_solo_coop( map ) );
 	}
 
 	// -- the Practice screen --

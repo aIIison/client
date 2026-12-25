@@ -30,16 +30,16 @@ namespace p2sr::fullgame {
 		const char* m_parameter;  // null: any parameter
 	};
 
-	inline constexpr rule_t input_rule( const char* map, const char* target_name, const char* input_name,
-	                                    const char* parameter = nullptr ) noexcept {
+	constexpr rule_t input_rule( const char* map, const char* target_name, const char* input_name,
+	                             const char* parameter = nullptr ) noexcept {
 		return { rule_kind_t::entity, map, target_name, input_name, parameter };
 	}
 
-	inline constexpr rule_t load_rule( const char* map ) noexcept {
+	constexpr rule_t load_rule( const char* map ) noexcept {
 		return { rule_kind_t::load, map, nullptr, nullptr, nullptr };
 	}
 
-	inline constexpr rule_t map_end_rule( const char* map ) noexcept {
+	constexpr rule_t map_end_rule( const char* map ) noexcept {
 		return { rule_kind_t::end, map, nullptr, nullptr, nullptr };
 	}
 

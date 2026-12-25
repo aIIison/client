@@ -33,7 +33,7 @@ namespace p2sr::savestates {
 		// a jump thunk inside the same module leads to the function; a jump
 		// to another module is someone's hook, which the prologue check below
 		// refuses.
-		for( int step = 0; code && step < 4 && code[ 0 ] == 0xe9; ++step ) {
+		for( int step = 0; code && step < 4 && code[ 0 ] == x86::jmp_rel32; ++step ) {
 			std::int32_t relative{ };
 			std::memcpy( &relative, code + 1, sizeof( relative ) );
 

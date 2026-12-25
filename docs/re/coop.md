@@ -55,7 +55,7 @@ Words used here:
 
 | What | Can the guest see it? | How, and how late | Evidence |
 |---|---|---|---|
-| Entity inputs (`AcceptInput`) | **No.** Only their effects: entity fields that are networked, sounds, user messages. | n/a | inputs run only in `server.dll` (engine_events.md, `accept_input`) |
+| Entity inputs (`AcceptInput`) | **No.** Only their effects: entity fields that are networked, sounds, user messages. | n/a | inputs run only in `server.dll` (engine_events.md, `CBaseEntity::AcceptInput`) |
 | Its own position and velocity | Yes | predicted locally, no delay | client prediction (inferred, standard Source) |
 | The partner's position | **Yes**, full float, and view angles at 11 bits | snapshot delay, then interpolation if read from the drawn entity | [player data table](#the-player-data-table-dt_portal_player) |
 | The partner's velocity | Not sent; derive it from successive positions | snapshot delay | [player data table](#the-player-data-table-dt_portal_player) |
@@ -244,6 +244,13 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   counts from the first player on and is cleared at the coop start ("The run's start"), so in a hidden Doors
   run the host's timer started at tick 156 and again at 218. Without the second line the guest's running time
   was about a second ahead until the finish. An older guest ignores it.
+- **A run of more than 64 splits** (coop protocol 6). A client before it keeps 64: it refuses a line that names
+  a later split or counts more of them (v0.1.0-beta.11's `parse_sync_line`, tried with its own link and timers).
+  A refused split is only a missing row, but without the level lines of a fullgame run the guest's time drifts,
+  and without the stop its run never finishes. So the host leaves the later splits out for such a guest and says
+  64 in the lines that count them (`Link::host_send`). The guest then has the right time and a finished run, with
+  its first 64 splits. The other way nothing is held back: a guest sends no split numbers, and in the PB setting
+  both versions drop the times past the splits they keep.
 - The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
   gets the start with the next line while the attempt still runs, and an attempt whose start
   never went out stays the guest's own.
@@ -1304,16 +1311,15 @@ the older one and byte-scanned over both. Same shapes as on Windows, GCC cdecl.
   `glados_spoken_flags0` is referenced by the game rules' constructor (`0x562330`) the same way.
 - **`GlobalEntity_GetIndex`**: `0x815d90` (older) / `0x815e00` (installed). Looks the name up in
   the symbol table (`0x1298a0c`), returns -1 for an unknown name, then walks the 12-byte entries
-  (`0x1298a48`, count `0x1298a54`) from the end. Signature `53 83 EC 18 8D 44 24 0E 83 EC 04 FF
-  74 24 24 68 ? ? ? ? 50 E8 ? ? ? ? 0F B7 4C 24 1A 83 C4 0C 66 83 F9 FF 74 ? 8B 15 ? ? ? ? 89 D0
-  83 E8 01 78`, one match in each build.
+  (`0x1298a48`, count `0x1298a54`) from the end. Signature `53 83 EC 18 8D 44 24 0E`,
+  one match in each build.
 - **`GlobalEntity_SetCounter`**: `0x815c80` (older) / `0x815cf0` (installed). Stores the counter
   at `+8` of the entry when the index is in range and updates aren't disabled (`0x1298a44`).
   An identical copy of its body sits `0x70` bytes before it, followed by the add-to-counter
   function (`31 C0` next); the one the script function calls is followed by a function that
-  starts `8B 44 24 04 85 C0 78`, so the signature runs into those bytes: `80 3D ? ? ? ? 01 8B 44
+  starts `8B 44 24 04 85 C0 78`, so the signature runs into its first byte: `80 3D ? ? ? ? 01 8B 44
   24 04 74 ? 85 C0 78 ? 3B 05 ? ? ? ? 7D ? 8B 15 ? ? ? ? 8D 04 40 8D 04 82 8B 54 24 08 89 50 08
-  C3 8D 76 00 8B 44 24 04 85 C0 78`, one match in each build. Both calls in the script function
+  C3 8D 76 00 8B`, one match in each build. Both calls in the script function
   were checked to land on these two addresses in each build.
 
 **Is a fresh session needed for Restart:** no. `matchmaking.dll` reads the session's
@@ -2273,7 +2279,7 @@ What starts a coop chamber's run, and what a recorded partner's run needs it hel
   the team's flag (`+0x1c7d`, `+0x1c7e`) and, with both set, sends `MPMapCompletedData` (`0x560f70`) and calls
   this at `0x561f2f`, its only caller. For every player it sets a think (`0x45ed80`, player vtable `+0x840`)
   1 s ahead (`0x45eb50`), then clears every player's level statistics (`0xa07a90`).
-- **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48 14 85 C9 0F 8E ? ? ? ? BD 01 00 00 00`, one
+- **Signature (Linux):** `55 57 56 53 83 EC 1C A1 ? ? ? ? 8B 48`, one
   match. A hook moves 7 bytes: the four pushes and `sub esp, 0x1c`.
 - **The wait** goes by at ten times the speed until 30 ticks before the start: `Rush` writes
   `host_timescale`'s value, which the engine heeds with `sv_cheats` on, as in Solo Co-op. In game 192 ticks

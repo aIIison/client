@@ -285,7 +285,7 @@ namespace p2sr::crosshair {
 			fold( config, row, widths );
 
 		// the old ones reset, so they leave the files.
-		const char* old[]{ centre_dot_setting,       picture_setting,       alpha_setting,     hidden_setting,
+		const char* old[]{ centre_dot_setting, picture_setting, alpha_setting, hidden_setting,
 		                   quickhud_picture_setting, old_thickness_setting, size_mode_setting, scale_row };
 
 		for( const char* name : old ) {

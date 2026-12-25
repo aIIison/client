@@ -21,13 +21,6 @@ namespace p2sr {
 
 			return area;
 		}
-
-		// the queued draw runs in the material system's order; the getter of its queue must be one of the two known
-		// shapes.
-		bool call_queue_known( sdk::IMaterialSystem* materials, const Module& material_system ) {
-			const sdk::RenderContextRef context{ materials };
-			return context && context->CallQueueKnown( material_system );
-		}
 	}
 
 	SceneDepth* SceneDepth::m_instance{ };
@@ -36,7 +29,7 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool SceneDepth::install( const Module& material_system, const sources_t& sources, const char*& problem ) {
+	bool SceneDepth::install( const sources_t& sources, const char*& problem ) {
 		problem = nullptr;
 
 		if( m_instance || installed( ) )
@@ -45,13 +38,6 @@ namespace p2sr {
 		const bool can_draw = m_draw && sources.m_lines && sources.m_project;
 		if( !can_draw || !sources.m_materials ) {
 			problem = "world overlay: no UI or material system; what a wall hides is drawn like the rest";
-			return false;
-		}
-
-		if( !call_queue_known( sources.m_materials, material_system ) ) {
-			problem = "world overlay: the material system's call queue wasn't recognised; what a wall hides is drawn "
-			          "like the rest";
-
 			return false;
 		}
 

@@ -6,9 +6,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a dropdown for choice rows: a button that opens a list of its entries under it. its markup is the p2sr-dropdown
-// template, in a data-for over rows named row with an id and a value. an open list takes the keys and the mouse; on a
-// closed one's button Left and Right step through the entries. nothing runs while it is closed. game thread only.
+// a dropdown for choice rows: a button that opens a list of its entries under it (the p2sr-dropdown template, in a
+// data-for over rows named row with an id and a value). an open list has the keys and the mouse; a closed one's button
+// takes only the mouse: the page steps its rows with its own keys. nothing runs while closed. game thread only.
 namespace p2sr {
 	// one shown entry as RML binds it ({{ item.label }}).
 	struct dropdown_item_t {
@@ -37,9 +37,6 @@ namespace p2sr {
 			// applies an entry, the way the page applies any change.
 			void ( *m_pick )( void* context, std::int32_t owner, std::size_t index );
 
-			// moves a closed row to its previous (-1) or next (1) entry.
-			void ( *m_step )( void* context, std::int32_t owner, std::int32_t direction );
-
 			void* m_context;
 		};
 
@@ -65,9 +62,6 @@ namespace p2sr {
 		// none.
 		bool open( std::int32_t owner );
 		void close( );
-
-		// a key on a closed row's button: Left and Right step it.
-		void key( std::int32_t owner, std::int32_t key );
 
 		// what the open list captures: a key (ui_key), a mouse button pressed outside the list (closes it) or wheel
 		// notches. The arrows, page keys, Home and End move, Enter or Space picks, Escape or Tab closes, and a letter
@@ -126,7 +120,6 @@ namespace p2sr {
 		void show_scrollbar( );
 
 		// the template's events (bind).
-		void key_event( const char* const* arguments, std::size_t count );
 		void captured_event( const char* const* arguments, std::size_t count );
 		void hover_event( std::int32_t index );
 		void pick_event( std::int32_t index );

@@ -48,18 +48,13 @@ namespace p2sr::sdk {
 		// of C_BaseAnimating (docs/re/ghost.md).
 		static inline Function< void( C_BaseEntity* entity, const vector_t& origin ) > SetAbsOrigin{
 		    client,
-		    "[E8 ? ? ? ?] 8B 07 8B 50 08 8B CF FF D2 50 8B CE [1: E8 ? ? ? ?] 8D 86 ? ? ? ? 50 8B CE E8 ? ? ? ? 68 ? ? "
-		    "? ? 8B CE [2: E8 ? ? ? ?] 83 F8 FF 75 02 33 C0 50 8B CE [3: E8 ? ? ? ?] 0F 57 C0 51 8B CE F3 0F 11 04 24 "
-		    "[4: E8 ? ? ? ?]",
-		    "5A 59 50 56 [E8 ? ? ? ?] 8B 03 83 C4 10 8B 80 ? ? ? ? 3D ? ? ? ? 0F 85 ? ? ? ? 83 EC 0C 53 E8 ? "
-		    "? ? ? 83 C4 10 89 C2 B8 ? ? ? ? 84 D2 75 07 89 D8 E8 ? ? ? ? 83 EC 08 50 56 [1: E8 ? ? ? ?] 59 "
-		    "8D 86 ? ? ? ? 5D 50 56 E8 ? ? ? ? 58 5A 68 ? ? ? ? 56 [2: E8 ? ? ? ?] 59 BA 00 00 00 00 5D 83 "
-		    "F8 FF 0F 44 C2 50 56 [3: E8 ? ? ? ?] 58 5A 6A 00 56 [4: E8 ? ? ? ?]" };
-		static inline Function< void( C_BaseEntity* entity, const vector_t& angles ) > SetAbsAngles{
-		    SetAbsOrigin.signature( ).mark( 1 ) };
+		    "[E8 ? ? ? ?] 8B 07 8B 50 08 8B CF FF D2 50 8B CE [1: E8 ? ? ? ?] 8D 86 ? ? ? ? 50 8B CE E8 ? ? ? ? 68 ? ? ? ? 8B CE [2: E8 ? ? ? ?] 83 F8 FF 75 02 33 C0 50 8B CE [3: E8 ? ? ? ?] 0F 57 C0 51 8B CE F3 0F 11 04 24 [4: E8 ? ? ? ?]",
+		    "[E8 ? ? ? ?] 8B 03 83 C4 10 8B 80 ? ? ? ? 3D ? ? ? ? 0F 85 ? ? ? ? 83 EC 0C 53 E8 ? ? ? ? 83 C4 10 89 C2 B8 ? ? ? ? 84 D2 75 07 89 D8 E8 ? ? ? ? 83 EC 08 50 56 [1: E8 ? ? ? ?] 59 8D 86 ? ? ? ? 5D 50 56 E8 ? ? ? ? 58 5A 68 ? ? ? ? 56 [2: E8 ? ? ? ?] 59 BA 00 00 00 00 5D 83 F8 FF 0F 44 C2 50 56 [3: E8 ? ? ? ?] 58 5A 6A 00 56 [4: E8 ? ? ? ?]",
+		};
+		static inline Function< void( C_BaseEntity* entity, const vector_t& angles ) > SetAbsAngles{ SetAbsOrigin.signature( ).mark( 1 ) };
 
 	private:
-		inline static fields_t m_fields;
+		static inline fields_t m_fields;
 	};
 
 	class C_BaseAnimating : public C_BaseEntity {
@@ -108,23 +103,19 @@ namespace p2sr::sdk {
 		}
 
 		// an animation's number by its name; -1 when the model has none of that name.
-		static inline Function< int( C_BaseAnimating* entity, const char* name ) > LookupSequence{
-		    SetAbsOrigin.signature( ).mark( 2 ) };
-		static inline Function< void( C_BaseAnimating* entity, int sequence ) > SetSequence{
-		    SetAbsOrigin.signature( ).mark( 3 ) };
-		static inline Function< void( C_BaseAnimating* entity, float cycle ) > SetCycle{
-		    SetAbsOrigin.signature( ).mark( 4 ) };
+		static inline Function< int( C_BaseAnimating* entity, const char* name ) > LookupSequence{ SetAbsOrigin.signature( ).mark( 2 ) };
+		static inline Function< void( C_BaseAnimating* entity, int sequence ) >    SetSequence{ SetAbsOrigin.signature( ).mark( 3 ) };
+		static inline Function< void( C_BaseAnimating* entity, float cycle ) >     SetCycle{ SetAbsOrigin.signature( ).mark( 4 ) };
 
 	private:
-		inline static fields_t           m_fields;
-		inline static const ClientClass* m_class{ };
+		static inline fields_t           m_fields;
+		static inline const ClientClass* m_class{ };
 	};
 
 	class C_BasePlayer : public C_BaseAnimating {
 	public:
 		// of a split-screen slot, or of the active one for -1.
-		static inline Function< Free< C_BasePlayer*( int slot ) > > GetLocalPlayer{
-		    C_Paint_Input::ApplyMouse.signature( ).mark( 1 ) };
+		static inline Function< Free< C_BasePlayer*( int slot ) > > GetLocalPlayer{ C_Paint_Input::ApplyMouse.signature( ).mark( 1 ) };
 	};
 
 	// what the client knows of its own Portal 2 player alone.
@@ -137,8 +128,7 @@ namespace p2sr::sdk {
 
 	class C_Portal_Player final : public C_BasePlayer {
 	public:
-		static inline Function< const C_PortalPlayerLocalData*( C_Portal_Player* player ) > GetPortalPlayerLocalData{
-		    C_Paint_Input::ApplyMouse.signature( ).mark( 2 ) };
+		static inline Function< const C_PortalPlayerLocalData*( C_Portal_Player* player ) > GetPortalPlayerLocalData{ C_Paint_Input::ApplyMouse.signature( ).mark( 2 ) };
 
 		struct fields_t {
 			entity_field_t< float >         fNumSecondsTaken;    // m_StatsThisLevel.fNumSecondsTaken
@@ -214,7 +204,7 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t m_fields;
+		static inline fields_t m_fields;
 	};
 
 	class C_WeaponPortalgun final : public C_BaseAnimating {
@@ -262,8 +252,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t           m_fields;
-		inline static const ClientClass* m_class{ };
+		static inline fields_t           m_fields;
+		static inline const ClientClass* m_class{ };
 	};
 
 	class C_Prop_Portal final : public C_BaseEntity {
@@ -309,8 +299,8 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		inline static fields_t           m_fields;
-		inline static const ClientClass* m_class{ };
+		static inline fields_t           m_fields;
+		static inline const ClientClass* m_class{ };
 	};
 
 }

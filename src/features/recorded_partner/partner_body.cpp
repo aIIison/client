@@ -541,9 +541,9 @@ namespace p2sr::recorded_partner {
 				return body_reason_t::none;
 
 			// are they in time to make it?
-			const std::int32_t now   = flight.m_takeoff - world.m_behind;
-			const std::int32_t slack = item.m_tick - item.m_trusted_until;
-			const bool intime = in_time( demo.m_runner_moments, now, item.m_trusted_until, slack, world.m_runner );
+			const std::int32_t now    = flight.m_takeoff - world.m_behind;
+			const std::int32_t slack  = item.m_tick - item.m_trusted_until;
+			const bool         intime = in_time( demo.m_runner_moments, now, item.m_trusted_until, slack, world.m_runner );
 
 			return intime ? body_reason_t::none : body_reason_t::ready;
 		}

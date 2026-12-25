@@ -160,5 +160,5 @@ int main( int count, char** arguments ) {
 	direct3d->Release( );
 	DestroyWindow( window );
 
-	return sandbox.jumps( ) == 0 ? 0 : 1;
+	return sandbox.failed( ) ? 1 : 0;
 }

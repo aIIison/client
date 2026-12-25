@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "file_hooks.h"
 
-#include "abi.h"
 #include "call_site.h"
 #include "os.h"
 #include "patches.h"
@@ -13,19 +12,16 @@ namespace p2sr::savestates::guards::files {
 
 		// ntdll's exports, NTAPI: NtCreateFile (its last two are the extended attributes and their length), NtOpenFile,
 		// NtCreateEvent, NtCreateSemaphore, NtCreateMutant (a mutex) and NtClose.
-		using create_fn_t = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status,
-		                                           void* allocation, unsigned long file_attributes, unsigned long share,
-		                                           unsigned long disposition, unsigned long options, void* ea,
-		                                           unsigned long ea_length );
-		using open_fn_t   = long( P2SR_STDCALL* )( void** file, unsigned long access, void* attributes, void* status,
-                                                 unsigned long share, unsigned long options );
-		using create_event_fn_t = long( P2SR_STDCALL* )( void** event, unsigned long access, void* attributes, int type,
-		                                                 unsigned char signaled );
-		using create_semaphore_fn_t = long( P2SR_STDCALL* )( void** semaphore, unsigned long access, void* attributes,
-		                                                     long count, long most );
-		using create_mutex_fn_t     = long( P2SR_STDCALL* )( void** mutex, unsigned long access, void* attributes,
-                                                         unsigned char owned );
-		using close_fn_t            = long( P2SR_STDCALL* )( void* handle );
+		using create_fn_t = long( __stdcall* )( void** file, unsigned long access, void* attributes, void* status,
+		                                        void* allocation, unsigned long file_attributes, unsigned long share,
+		                                        unsigned long disposition, unsigned long options, void* ea,
+		                                        unsigned long ea_length );
+		using open_fn_t   = long( __stdcall* )( void** file, unsigned long access, void* attributes, void* status, unsigned long share, unsigned long options );
+
+		using create_event_fn_t     = long( __stdcall* )( void** event, unsigned long access, void* attributes, int type, unsigned char signaled );
+		using create_semaphore_fn_t = long( __stdcall* )( void** semaphore, unsigned long access, void* attributes, long count, long most );
+		using create_mutex_fn_t     = long( __stdcall* )( void** mutex, unsigned long access, void* attributes, unsigned char owned );
+		using close_fn_t            = long( __stdcall* )( void* handle );
 
 		// FILE_WRITE_DATA, FILE_APPEND_DATA, GENERIC_ALL, GENERIC_WRITE.
 		constexpr unsigned long write_access{ 0x2 | 0x4 | 0x10000000 | 0x40000000 };
@@ -56,9 +52,9 @@ namespace p2sr::savestates::guards::files {
 				opened( reinterpret_cast< std::uintptr_t >( *object ), object_t::wait_object );
 		}
 
-		long P2SR_STDCALL create( void** file, unsigned long access, void* attributes, void* status, void* allocation,
-		                          unsigned long file_attributes, unsigned long share, unsigned long disposition,
-		                          unsigned long options, void* ea, unsigned long ea_length ) {
+		long __stdcall create( void** file, unsigned long access, void* attributes, void* status, void* allocation,
+		                       unsigned long file_attributes, unsigned long share, unsigned long disposition,
+		                       unsigned long options, void* ea, unsigned long ea_length ) {
 			const auto original = reinterpret_cast< create_fn_t >( g_create.trampoline( ) );
 
 			// a file the game writes can be read and renamed while it is open: os::copy_file_to needs both.
@@ -79,8 +75,8 @@ namespace p2sr::savestates::guards::files {
 			return result;
 		}
 
-		long P2SR_STDCALL open( void** file, unsigned long access, void* attributes, void* status, unsigned long share,
-		                        unsigned long options ) {
+		long __stdcall open( void** file, unsigned long access, void* attributes, void* status, unsigned long share,
+		                     unsigned long options ) {
 			const long result = reinterpret_cast< open_fn_t >( g_open.trampoline( ) )( file, access, attributes, status,
 			                                                                           share, options );
 			track_file( result, file, access );
@@ -88,8 +84,8 @@ namespace p2sr::savestates::guards::files {
 			return result;
 		}
 
-		long P2SR_STDCALL create_event( void** event, unsigned long access, void* attributes, int type,
-		                                unsigned char signaled ) {
+		long __stdcall create_event( void** event, unsigned long access, void* attributes, int type,
+		                             unsigned char signaled ) {
 			const long result = reinterpret_cast< create_event_fn_t >( g_create_event.trampoline( ) )(
 			    event, access, attributes, type, signaled );
 			track_wait_object( result, event );
@@ -97,8 +93,8 @@ namespace p2sr::savestates::guards::files {
 			return result;
 		}
 
-		long P2SR_STDCALL create_semaphore( void** semaphore, unsigned long access, void* attributes, long count,
-		                                    long most ) {
+		long __stdcall create_semaphore( void** semaphore, unsigned long access, void* attributes, long count,
+		                                 long most ) {
 			const long result = reinterpret_cast< create_semaphore_fn_t >( g_create_semaphore.trampoline( ) )(
 			    semaphore, access, attributes, count, most );
 			track_wait_object( result, semaphore );
@@ -106,7 +102,7 @@ namespace p2sr::savestates::guards::files {
 			return result;
 		}
 
-		long P2SR_STDCALL create_mutex( void** mutex, unsigned long access, void* attributes, unsigned char owned ) {
+		long __stdcall create_mutex( void** mutex, unsigned long access, void* attributes, unsigned char owned ) {
 			const long result = reinterpret_cast< create_mutex_fn_t >( g_create_mutex.trampoline( ) )(
 			    mutex, access, attributes, owned );
 			track_wait_object( result, mutex );
@@ -114,7 +110,7 @@ namespace p2sr::savestates::guards::files {
 			return result;
 		}
 
-		long P2SR_STDCALL close( void* handle ) {
+		long __stdcall close( void* handle ) {
 			return closing( reinterpret_cast< std::uintptr_t >( handle ) )
 			           ? reinterpret_cast< close_fn_t >( g_close.trampoline( ) )( handle )
 			           : 0;

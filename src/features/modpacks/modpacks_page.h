@@ -29,6 +29,13 @@ namespace p2sr::modpacks {
 	// the row for one modpack.
 	void page_row( const pack_info_t& pack, page_row_t& row ) noexcept;
 
+	// the line under the list on the modpacks left out for their names: the first few, long ones cut, how many
+	// more there are, and what a name may have.
+	std::string left_out_text( const std::vector< std::string >& names );
+
+	// the line under the list on this many modpacks past its end.
+	std::string not_shown_text( std::size_t count );
+
 	struct page_sources_t {
 		Ui*       m_ui;
 		Modpacks* m_modpacks;
@@ -42,6 +49,9 @@ namespace p2sr::modpacks {
 	public:
 		static constexpr const char* model_name = "modpacks";
 		static constexpr std::size_t max_rows{ 64 };
+
+		// room for the longest left_out_text.
+		static constexpr std::size_t max_left_out{ 2048 };
 
 		ModpacksPage( ) = default;
 		~ModpacksPage( );
@@ -92,9 +102,24 @@ namespace p2sr::modpacks {
 			return m_count;
 		}
 
+		// how many are on.
+		const char* status( ) const noexcept {
+			return m_status;
+		}
+
+		// the lines under the list, empty while they don't show.
+		const char* left_out( ) const noexcept {
+			return m_has_left_out ? m_left_out : "";
+		}
+
+		const char* not_shown( ) const noexcept {
+			return m_has_not_shown ? m_not_shown : "";
+		}
+
 	private:
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
+		void refresh_notes( );
 
 		void move_up( std::size_t index );
 		void move_down( std::size_t index );
@@ -121,5 +146,11 @@ namespace p2sr::modpacks {
 		std::int32_t m_focus{ };
 		bool         m_focus_shown{ };
 		bool         m_active{ };  // its rows have the keyboard
+
+		// the lines under the list. one that goes keeps its text, to fade out with.
+		bool m_has_left_out{ };
+		bool m_has_not_shown{ };
+		char m_left_out[ max_left_out ]{ };
+		char m_not_shown[ 96 ]{ };
 	};
 }

@@ -142,8 +142,9 @@ namespace p2sr {
 
 		// for the player's binds and scripts.
 		engine.add_word_command( "p2sr_restart",
-		                         "Restart the challenge mode chamber. With instant restarts it goes back to the start "
-		                         "without a load; full always loads the level, as the game's own Restart does",
+		                         "Restart the level in challenge mode and Practice, and the whole run in a full game run. In "
+		                         "Practice it goes back to the start without a load where it can; full always loads the level, "
+		                         "and leaves a full game run alone",
 		                         "full", &restart_command );
 
 		engine.add_word_command( "p2sr_takeover",

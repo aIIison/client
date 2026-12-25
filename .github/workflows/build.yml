@@ -7,8 +7,7 @@ name: Build
 # main don't rerun what the PR already proved.
 # Both jobs keep a compiler cache (ccache) in the Actions cache (#1156, docs/releasing.md,
 # "The compiler cache"). A PR can only read its own cache and main's, so once a day a run on
-# main refreshes main's; it is a warm build of main, about two minutes a job. After a merge that
-# changes a header under src/, a run on main is started by hand too (docs/releasing.md).
+# main refreshes main's; it is a warm build of main, about two minutes a job.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -44,7 +43,8 @@ jobs:
     # Portal 2 is an x86 VS 2022 target. windows-latest moved to the VS 2026
     # image in June 2026 and no longer provides CMake's VS 17 generator.
     runs-on: windows-2022
-    timeout-minutes: 15
+    # for a job that hangs. one that has to compile nearly everything again takes 15 minutes.
+    timeout-minutes: 30
 
     steps:
       - name: Check out source

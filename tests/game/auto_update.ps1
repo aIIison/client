@@ -36,17 +36,16 @@ $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/build_folder.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
-if (-not $Build) {
-    $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' })
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 $boot = if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }
 $core = if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' }
 $oldVersion = (Get-Content -LiteralPath (Join-Path $Build 'version.txt') -TotalCount 1).Trim()
 $newVersion = (Get-Content -LiteralPath (Join-Path $NewBuild 'version.txt') -TotalCount 1).Trim()
 if ($oldVersion -like '0.0.0*' -or $newVersion -like '0.0.0*' -or $oldVersion -eq $newVersion) {
-    Write-Error "needs two release builds, the new one newer: -Build is $oldVersion, -NewBuild is $newVersion"
+    Write-Error "needs two release builds, the new one newer: -Build is $oldVersion, -NewBuild is $newVersion" -ErrorAction Continue
     exit 2
 }
 
@@ -55,7 +54,7 @@ foreach ($candidate in 'C:\Program Files\Git\usr\bin\openssl.exe', 'C:\Program F
     if (-not $openssl -and (Test-Path -LiteralPath $candidate)) { $openssl = $candidate }
 }
 
-if (-not $openssl) { Write-Error 'openssl not found; install Git for Windows (on Linux, openssl)'; exit 2 }
+if (-not $openssl) { Write-Error 'openssl not found; install Git for Windows (on Linux, openssl)' -ErrorAction Continue; exit 2 }
 
 # Linux: whether a file has its execute bit.
 function Test-Executable([string]$Path) {
@@ -97,7 +96,7 @@ if ($onWindows) {
     Copy-Item -LiteralPath (Join-Path $repo 'scripts/install.sh') -Destination $stage -Force
     & chmod +x (Join-Path $stage $boot) (Join-Path $stage 'install.sh')
     & tar -czf (Join-Path $files $packageName) -C $stage .
-    if ($LASTEXITCODE -ne 0) { Write-Error 'tar could not pack the update'; exit 2 }
+    if ($LASTEXITCODE -ne 0) { Write-Error 'tar could not pack the update' -ErrorAction Continue; exit 2 }
 }
 
 $packageHash = (Get-FileHash -LiteralPath (Join-Path $files $packageName) -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -115,14 +114,14 @@ $keyPath = Join-Path $keyFolder 'key.der'
 [IO.File]::WriteAllBytes($keyPath, $pkcs8)
 $publicPath = Join-Path $keyFolder 'public.der'
 & $openssl pkey -inform DER -in $keyPath -pubout -outform DER -out $publicPath
-if ($LASTEXITCODE -ne 0) { Write-Error 'openssl could not make the public key'; exit 2 }
+if ($LASTEXITCODE -ne 0) { Write-Error 'openssl could not make the public key' -ErrorAction Continue; exit 2 }
 $publicKey = ConvertTo-Hex ([IO.File]::ReadAllBytes($publicPath) | Select-Object -Last 32)
 $messagePath = Join-Path $keyFolder 'message'
 $sumsHash = (Get-FileHash -LiteralPath $sumsPath -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText($messagePath, "p2sr-update-v1 $sumsHash")
 $signaturePath = Join-Path $keyFolder 'signature'
 & $openssl pkeyutl -sign -rawin -inkey $keyPath -keyform DER -in $messagePath -out $signaturePath
-if ($LASTEXITCODE -ne 0) { Write-Error 'openssl could not sign'; exit 2 }
+if ($LASTEXITCODE -ne 0) { Write-Error 'openssl could not sign' -ErrorAction Continue; exit 2 }
 [IO.File]::WriteAllText(
     (Join-Path $files 'SHA256SUMS.txt.sig'), (ConvertTo-Hex ([IO.File]::ReadAllBytes($signaturePath))) + "`n"
 )

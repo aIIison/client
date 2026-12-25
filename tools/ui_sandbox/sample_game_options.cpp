@@ -109,6 +109,7 @@ namespace p2sr::sandbox {
 
 	// a runner's setup, from the game's defaults with a few changes.
 	void SampleGameOptions::set_sample_variables( ) {
+		// clang-format off
 		m_variables = {
 		    { "mat_monitorgamma", 2.2f },  { "fps_max", 300.0f },        { "mat_vsync", 0.0f },
 		    { "mat_antialias", 4.0f },     { "mat_forceaniso", 8.0f },   { "gpu_level", 3.0f },
@@ -118,6 +119,7 @@ namespace p2sr::sandbox {
 		    { "sensitivity", 0.42f },      { "m_pitch", 0.022f },        { "m_rawinput", 1.0f },
 		    { "mat_viewportscale", 1.0f }, { "r_intensity", 1.0f },
 		};
+		// clang-format on
 	}
 
 	void SampleGameOptions::set_sample_binds( ) {

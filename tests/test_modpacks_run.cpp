@@ -147,9 +147,11 @@ namespace p2sr::tests {
 
 			job.m_approved_list = nullptr;
 			job.m_mounted       = first.m_mounts;
-			ok          = ok && write_in( folder, "modpacks/textures/materials/models/props/metal_box.vmt", "x" );
-			job.m_order = parse_order( "textures:1" );
+			ok                  = ok && write_in( folder, "modpacks/textures/materials/models/props/metal_box.vmt", "x" );
+			job.m_order         = parse_order( "textures:1" );
+
 			const scan_result_t gained = scan( job );
+
 			ok = ok && find_pack( gained, "textures" ).m_unlisted == "materials/models/props/metal_box.vmt" &&
 			     mounted_names( gained.m_mounts ) == "textures,";
 
@@ -399,6 +401,7 @@ namespace p2sr::tests {
 			                        "2f5318e0bac7e5376e7a1a5eebfaac48cd87c457e55d7b0794b992d1dd706b7d" &&
 			                    manifest_hash( manifest ) != manifest_hash( changed );
 			const std::vector< std::string > entry = approved_entry( "My pack", manifest );
+
 			const bool pasted = entry.size( ) == 7 && entry[ 1 ] == "constexpr approved_file_t pack_my_pack_files[]{" &&
 			                    entry[ 2 ] == "    { \"materials/a.vmt\", \"11\" }," &&
 			                    entry[ 6 ] == "{ \"My pack\", pack_my_pack_files, std::size( pack_my_pack_files ) },";
@@ -419,6 +422,7 @@ namespace p2sr::tests {
 			mount_t three   = make_mount( "beta", "cache/beta_3", 3, { { "sound/b.wav", 10, 1 } } );
 			three.m_streams = true;
 			mount_t four    = make_mount( "gamma", "cache/gamma_4", 4, { { "materials/c.vtf", 10, 1 } } );
+
 			const std::vector< mount_t > all{ one, two, three, four };
 
 			// which changes only take mounts out, and which leave.
@@ -431,9 +435,11 @@ namespace p2sr::tests {
 
 			// a middle mount comes out alone: the one in front stays.
 			const changes_t some{ };
+
 			const bool middle = apply_wait( all, { one, three, four }, some, false, true, false ) == wait_t::none &&
 			                    apply_wait( all, { one, four }, some, false, true, false ) == wait_t::streaming;
 			const std::vector< mount_t > now = removal_now( all, { one, four } );
+
 			const bool partial = now.size( ) == 3 && same_mount( now[ 0 ], one ) && same_mount( now[ 1 ], three ) &&
 			                     same_mount( now[ 2 ], four ) && removal_now( { one }, { two } ).size( ) == 1;
 
@@ -471,6 +477,7 @@ namespace p2sr::tests {
 			job.m_order                  = parse_order( "alpha:1,beta:0" );
 			job.m_hashes                 = first.m_hashes;
 			const scan_result_t switched = scan( job );
+
 			ok = ok && switched.m_packs[ 0 ].m_approved && switched.m_packs[ 1 ].m_manifest.empty( ) &&
 			     !switched.m_packs[ 1 ].m_approved && switched.m_hashes.size( ) == 2;
 
@@ -652,6 +659,7 @@ namespace p2sr::tests {
 
 			// both files changed in a chamber: the Restart key's path, once.
 			rig.m_state.m_challenge_mode = true;
+
 			ok = ok && write_in( folder, "modpacks/alpha/materials/a.vmt", "\"LightmappedGeneric\" {}" ) &&
 			     write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 200, 'b' ) ) &&
 			     rig.m_modpacks.reload( ) && rig.settle( ) && rig.m_restarts == 1 && rig.m_commands.size( ) == 1;
@@ -659,6 +667,7 @@ namespace p2sr::tests {
 			// a coop guest: the host restarts it, the state says so.
 			rig.m_state.m_challenge_mode = false;
 			rig.m_state.m_coop_role      = coop_role_t::guest;
+
 			ok = ok && write_in( folder, "modpacks/alpha/materials/a.vtf", std::string( 300, 'c' ) ) &&
 			     rig.m_modpacks.reload( ) && rig.settle( ) && rig.reloads( ) == 2 &&
 			     rig.m_modpacks.state_text( ).find( "host restarts the level" ) != std::string::npos;

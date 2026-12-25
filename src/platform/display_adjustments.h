@@ -17,8 +17,8 @@
 
 namespace p2sr {
 	// r_intensity bounds, matching Quake Live's 0.0..2.0 range with 1.0 neutral.
-	constexpr float min_intensity{ 0.0f };
-	constexpr float max_intensity{ 2.0f };
+	inline constexpr float min_intensity{ 0.0f };
+	inline constexpr float max_intensity{ 2.0f };
 
 	// return the final-frame exponent relative to Source's neutral 2.2 curve.
 	float monitor_gamma_curve( float monitor_gamma ) noexcept;
@@ -172,7 +172,7 @@ namespace p2sr {
 		void find_viewport_commit( const portal2_modules_t& modules );
 		void sync_viewport_commit( );
 
-		static HRESULT P2SR_STDCALL SetViewport( IDirect3DDevice9* device, const D3DVIEWPORT9* viewport );
+		static HRESULT __stdcall SetViewport( IDirect3DDevice9* device, const D3DVIEWPORT9* viewport );
 
 		static DisplayAdjustments*              m_instance;
 		static std::atomic< set_viewport_fn_t > m_original_set_viewport;

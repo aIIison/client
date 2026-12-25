@@ -167,6 +167,12 @@ namespace p2sr {
 		void select_chamber( pause::PauseScreen& screen, const char* map ) {
 			screen.activate( pause::entry_t::select_chamber );
 
+			// no list opens where the entry can't act, or where it goes back to the Practice screen.
+			if( !screen.picking( ) ) {
+				console_print( "[p2sr] pause menu: no chamber list: %s\n", screen.view( ).m_select_note );
+				return;
+			}
+
 			// is the map in the list?
 			const auto chapter = static_cast< std::int32_t >( cm::chapter_of( map ) );
 			const bool listed  = screen.show_chapter( chapter ) && screen.pick_chamber( cm::map_index( map ) );
@@ -190,9 +196,12 @@ namespace p2sr {
 			};
 
 			constexpr entry_name_t entries[]{
-			    { "resume", pause::entry_t::resume },     { "restart", pause::entry_t::restart },
-			    { "settings", pause::entry_t::settings }, { "exit", pause::entry_t::exit_to_menu },
-			    { "quit", pause::entry_t::quit },         { "hud_layout", pause::entry_t::hud_layout },
+			    { "resume", pause::entry_t::resume },
+			    { "restart", pause::entry_t::restart },
+			    { "settings", pause::entry_t::settings },
+			    { "exit", pause::entry_t::exit_to_menu },
+			    { "quit", pause::entry_t::quit },
+			    { "hud_layout", pause::entry_t::hud_layout },
 			};
 
 			for( const entry_name_t& entry : entries ) {
@@ -236,8 +245,10 @@ namespace p2sr {
 		};
 
 		constexpr console_key_t console_keys[]{
-		    { "up", ui_key::up, false, false },       { "down", ui_key::down, false, false },
-		    { "tab", ui_key::tab, false, false },     { "shift_tab", ui_key::tab, false, true },
+		    { "up", ui_key::up, false, false },
+		    { "down", ui_key::down, false, false },
+		    { "tab", ui_key::tab, false, false },
+		    { "shift_tab", ui_key::tab, false, true },
 		    { "select_all", ui_key::a, true, false },
 		};
 
@@ -402,7 +413,7 @@ namespace p2sr {
 		engine.add_command( "p2sr_cm_play", "Play a chamber through the challenge mode browser: p2sr_cm_play <map>.",
 		                    &cm_play_command );
 
-		engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Fullgame screen.",
+		engine.add_command( "p2sr_fullgame_new", "Play the selected category through the Full game screen.",
 		                    &fullgame_new_command );
 
 		engine.add_command( "p2sr_practice_start",

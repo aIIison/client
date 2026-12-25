@@ -3,6 +3,7 @@
 #include "boot_update.h"
 #include "demos/demo_signature.h"
 #include "files.h"
+#include "linux_build.h"
 #include "sha256.h"
 #include "test_support.h"
 #include "tests.h"
@@ -12,6 +13,7 @@
 
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -209,21 +211,23 @@ namespace p2sr::tests {
 			// without the test key only the release key counts; the
 			// development key's seed is public, so its signature never does.
 			const std::string development = sign_sums( sums, demos::signature::development_seed( ) );
+
 			ok = ok && !sums_signed( sums, good, nullptr ) && !sums_signed( sums, development, nullptr ) &&
 			     !sums_signed( sums, development, key.data( ) );
 
 			// other checksums, a flipped bit, a missing or short signature.
 			std::string flipped = good;
 			flipped[ 0 ]        = flipped[ 0 ] == '0' ? '1' : '0';
+
 			ok = ok && !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) &&
 			     !sums_signed( sums, "", key.data( ) ) && !sums_signed( sums, good.substr( 0, 64 ), key.data( ) );
 
 			// a signature over the same hash without the prefix (a demo's
 			// kind of message) isn't an update's.
 			const std::string bare = sha256_hex( sums.data( ), sums.size( ) );
-			const auto demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ),
-			                                          bare.size( ) );
-			ok              = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
+			const auto        demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ),
+			                                                 bare.size( ) );
+			ok                     = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
 
 			ok = ok && matches_openssl( sums );
 
@@ -262,7 +266,16 @@ namespace p2sr::tests {
 			return check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::newer &&
 			       !result.m_staged_now && result.m_install_problem.find( expect ) != std::string::npos &&
 			       !boot::staged_version( staging.m_client, version ) &&
-			       !exists( boot::staging_folder( staging.m_client ) );
+			       !exists( boot::staged_folder( staging.m_client ) );
+		}
+
+		// an earlier update's mark that can't be deleted: nothing is unpacked beside it, as the boot would take half a
+		// package for a whole one. only Windows keeps a file because it is open.
+		bool unpacks_nothing_marked( staging_t& staging, const fake_release_t& wrong_version ) {
+			boot::mark_staged( staging.m_client, "0.1.5" );
+			const std::ifstream open{ std::filesystem::u8path( boot::update_folder( staging.m_client ) ) / "staged.txt" };
+
+			return open && refused( staging, wrong_version, os::linux_build ? "isn't version" : "can't be written" );
 		}
 
 		// each way a release is refused, at a new start each time.
@@ -284,7 +297,8 @@ namespace p2sr::tests {
 			return refused( staging, bad_sum, "checksum" ) && refused( staging, bad_signature, "signature" ) &&
 			       refused( staging, unsigned_release, "isn't signed" ) &&
 			       refused( staging, elsewhere, "release page" ) &&
-			       refused( staging, wrong_version, "isn't version 0.2.0" );
+			       refused( staging, wrong_version, "isn't version 0.2.0" ) &&
+			       unpacks_nothing_marked( staging, wrong_version );
 		}
 
 		// a fetch that sets the cancel flag when the package is asked for.
@@ -363,6 +377,13 @@ namespace p2sr::tests {
 			fake_releases_t&  host   = staging.m_host;
 			const std::string folder = staging.m_client;
 			serve( host, good, "0.2.0" );
+
+			// what a client left that was closed while it unpacked.
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( boot::staged_folder( folder ) ), error );
+			const std::string half = boot::staged_folder( folder ) + "/half.txt";
+			write_file( half, "x" );
+
 			check_options_t day = staging.m_options;
 			day.m_now           = staging.m_now;
 			check_result_t result;
@@ -371,9 +392,10 @@ namespace p2sr::tests {
 			bool ok = check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
 			          result.m_staged_now && result.m_install_problem.empty( ) &&
 			          boot::staged_version( folder, version ) && version == "0.2.0" &&
-			          text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			          !exists( half ) && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
 			          text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
 			const std::size_t asked = host.m_requests;
+
 			ok = ok && check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
 			     !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
 			     UpdateCheck::about_line( result, true ) ==
@@ -412,6 +434,7 @@ namespace p2sr::tests {
 			TempFolder      off_data{ "update_stage_off" };
 			check_options_t off = staged_options;
 			off.m_install       = false;
+
 			ok = ok && check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer &&
 			     result.m_notify && result.m_install_problem.empty( );
 
@@ -419,6 +442,7 @@ namespace p2sr::tests {
 			TempFolder      newer_data{ "update_stage_newer" };
 			check_options_t updated = staged_options;
 			updated.m_current       = "0.2.0";
+
 			ok = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current &&
 			     !boot::staged_version( folder, version );
 
@@ -445,13 +469,18 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// the boot's swap: the new files in, the player's own files in mods/
-		// kept, the old ones gone with the backup, the outcome for the core.
+		// the boot's swap: the new files in, the player's own files in mods/ and viewsnaps/ kept, the old ones gone
+		// with the backup, the outcome for the core.
 		bool test_apply( ) {
-			// an old client with 0.2.0 beside it.
-			TempFolder        client{ "update_apply" };
-			const std::string folder{ client.path( ) };
-			install_old( folder, client_files( "0.2.0" ) );
+			// an old client with 0.2.0 beside it, and routes of the player's own.
+			TempFolder              client{ "update_apply" };
+			const std::string       folder{ client.path( ) };
+			std::vector< packed_t > staged = client_files( "0.2.0" );
+			staged.push_back( { "viewsnaps/base/sp.json", "routes 0.2.0", false } );
+			install_old( folder, staged );
+			put_file( folder + "/viewsnaps/base/sp.json", "routes 0.1.0" );
+			put_file( folder + "/viewsnaps/base/old.json", "gone in 0.2.0" );
+			put_file( folder + "/viewsnaps/user/sp.json", "a player's routes" );
 
 			std::string version, problem;
 
@@ -471,6 +500,9 @@ namespace p2sr::tests {
 			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" && !exists( folder + "/ui/old.rml" ) &&
 			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
 			     text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
+			     text_of( folder + "/viewsnaps/base/sp.json" ) == "routes 0.2.0" &&
+			     !exists( folder + "/viewsnaps/base/old.json" ) &&
+			     text_of( folder + "/viewsnaps/user/sp.json" ) == "a player's routes" &&
 			     text_of( folder + "/Uninstall.cmd" ) == "uninstall" && !exists( folder + "/Install.cmd" ) &&
 			     !boot::staged_version( folder, version ) && !exists( boot::update_folder( folder ) + "/backup" ) &&
 			     !exists( boot::update_folder( folder ) + "/applying.txt" );
@@ -544,6 +576,28 @@ namespace p2sr::tests {
 			     !exists( boot::update_folder( folder ) + "/applying.txt" );
 
 			return ok;
+		}
+
+		// what an older client left in staging/ goes when an update is dropped, as before each download, and at a start
+		// that installs one.
+		bool test_old_staging( ) {
+			TempFolder        client{ "update_old_staging" };
+			const std::string folder{ client.path( ) };
+			const std::string staging = boot::update_folder( folder ) + "/staging";
+			put_file( staging + "/ui/menu.rml", "half of 0.1.5" );
+			boot::discard_staged( folder );
+			const bool dropped = !exists( staging );
+
+			// and again, with a whole update beside it.
+			install_old( folder, client_files( "0.2.0" ) );
+			put_file( staging + "/ui/menu.rml", "half of 0.1.5" );
+
+			std::string version, problem;
+			const bool  installed = boot::mark_staged( folder, "0.2.0" ) &&
+			                       boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			                           boot::apply_t::applied;
+
+			return dropped && installed && !exists( staging );
 		}
 
 		// a swap that fails halfway puts every old file back and keeps the
@@ -624,6 +678,7 @@ namespace p2sr::tests {
 		    { "update signatures and hosts", &test_signatures },
 		    { "update staging", &test_staging },
 		    { "update apply", &test_apply },
+		    { "update old staging", &test_old_staging },
 		    { "update rollback", &test_rollback },
 		};
 	}

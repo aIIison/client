@@ -181,7 +181,7 @@ namespace p2sr::savestates::guards::graphics {
 		class_t                    g_classes[ max_classes ]{ };
 		std::atomic< std::size_t > g_class_count{ };
 
-		ULONG P2SR_STDCALL released( IUnknown* object ) {
+		ULONG __stdcall released( IUnknown* object ) {
 			void** const vtable   = vmt_of( object );
 			release_fn_t original = nullptr;
 
@@ -284,146 +284,146 @@ namespace p2sr::savestates::guards::graphics {
 			static inline decltype( sdk::d3d9::CreatePixelShader )::function_fn_t           m_pixel_shader{ };
 			static inline decltype( sdk::d3d9::CreateQuery )::function_fn_t                 m_query{ };
 
-			static HRESULT P2SR_STDCALL Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
+			static HRESULT __stdcall Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
 				if( device == g_device )
 					drop_all( );
 
 				return m_reset( device, parameters );
 			}
 
-			static HRESULT P2SR_STDCALL CreateTexture( IDirect3DDevice9* device, UINT width, UINT height, UINT levels,
-			                                           DWORD usage, D3DFORMAT format, D3DPOOL pool,
-			                                           IDirect3DTexture9** out, HANDLE* shared ) {
+			static HRESULT __stdcall CreateTexture( IDirect3DDevice9* device, UINT width, UINT height, UINT levels,
+			                                        DWORD usage, D3DFORMAT format, D3DPOOL pool,
+			                                        IDirect3DTexture9** out, HANDLE* shared ) {
 				const HRESULT result = m_texture( device, width, height, levels, usage, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateVolumeTexture(
+			static HRESULT __stdcall CreateVolumeTexture(
 			    IDirect3DDevice9* device, UINT width, UINT height, UINT depth, UINT levels, DWORD usage,
 			    D3DFORMAT format, D3DPOOL pool, IDirect3DVolumeTexture9** out, HANDLE* shared ) {
 				const HRESULT result = m_volume( device, width, height, depth, levels, usage, format, pool, out,
 				                                 shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateCubeTexture( IDirect3DDevice9* device, UINT edge, UINT levels,
-			                                               DWORD usage, D3DFORMAT format, D3DPOOL pool,
-			                                               IDirect3DCubeTexture9** out, HANDLE* shared ) {
+			static HRESULT __stdcall CreateCubeTexture( IDirect3DDevice9* device, UINT edge, UINT levels,
+			                                            DWORD usage, D3DFORMAT format, D3DPOOL pool,
+			                                            IDirect3DCubeTexture9** out, HANDLE* shared ) {
 				const HRESULT result = m_cube( device, edge, levels, usage, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateVertexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
-			                                                DWORD fvf, D3DPOOL pool, IDirect3DVertexBuffer9** out,
-			                                                HANDLE* shared ) {
+			static HRESULT __stdcall CreateVertexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
+			                                             DWORD fvf, D3DPOOL pool, IDirect3DVertexBuffer9** out,
+			                                             HANDLE* shared ) {
 				const HRESULT result = m_vertex_buffer( device, length, usage, fvf, pool, out, shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateIndexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
-			                                               D3DFORMAT format, D3DPOOL pool, IDirect3DIndexBuffer9** out,
-			                                               HANDLE* shared ) {
+			static HRESULT __stdcall CreateIndexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
+			                                            D3DFORMAT format, D3DPOOL pool, IDirect3DIndexBuffer9** out,
+			                                            HANDLE* shared ) {
 				const HRESULT result = m_index_buffer( device, length, usage, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateRenderTarget(
+			static HRESULT __stdcall CreateRenderTarget(
 			    IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE samples,
 			    DWORD quality, BOOL lockable, IDirect3DSurface9** out, HANDLE* shared ) {
 				const HRESULT result = m_render_target( device, width, height, format, samples, quality, lockable, out,
 				                                        shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateDepthStencilSurface(
+			static HRESULT __stdcall CreateDepthStencilSurface(
 			    IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE samples,
 			    DWORD quality, BOOL discard, IDirect3DSurface9** out, HANDLE* shared ) {
 				const HRESULT result = m_depth_stencil( device, width, height, format, samples, quality, discard, out,
 				                                        shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateOffscreenPlainSurface( IDirect3DDevice9* device, UINT width, UINT height,
-			                                                         D3DFORMAT format, D3DPOOL pool,
-			                                                         IDirect3DSurface9** out, HANDLE* shared ) {
+			static HRESULT __stdcall CreateOffscreenPlainSurface( IDirect3DDevice9* device, UINT width, UINT height,
+			                                                      D3DFORMAT format, D3DPOOL pool,
+			                                                      IDirect3DSurface9** out, HANDLE* shared ) {
 				const HRESULT result = m_plain_surface( device, width, height, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateStateBlock( IDirect3DDevice9* device, D3DSTATEBLOCKTYPE type,
-			                                              IDirect3DStateBlock9** out ) {
+			static HRESULT __stdcall CreateStateBlock( IDirect3DDevice9* device, D3DSTATEBLOCKTYPE type,
+			                                           IDirect3DStateBlock9** out ) {
 				const HRESULT result = m_state_block( device, type, out );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL EndStateBlock( IDirect3DDevice9* device, IDirect3DStateBlock9** out ) {
+			static HRESULT __stdcall EndStateBlock( IDirect3DDevice9* device, IDirect3DStateBlock9** out ) {
 				const HRESULT result = m_end_state_block( device, out );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateVertexDeclaration(
+			static HRESULT __stdcall CreateVertexDeclaration(
 			    IDirect3DDevice9* device, const D3DVERTEXELEMENT9* elements, IDirect3DVertexDeclaration9** out ) {
 				const HRESULT result = m_declaration( device, elements, out );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreateVertexShader( IDirect3DDevice9* device, const DWORD* code,
-			                                                IDirect3DVertexShader9** out ) {
+			static HRESULT __stdcall CreateVertexShader( IDirect3DDevice9* device, const DWORD* code,
+			                                             IDirect3DVertexShader9** out ) {
 				const HRESULT result = m_vertex_shader( device, code, out );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
-			static HRESULT P2SR_STDCALL CreatePixelShader( IDirect3DDevice9* device, const DWORD* code,
-			                                               IDirect3DPixelShader9** out ) {
+			static HRESULT __stdcall CreatePixelShader( IDirect3DDevice9* device, const DWORD* code,
+			                                            IDirect3DPixelShader9** out ) {
 				const HRESULT result = m_pixel_shader( device, code, out );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
 
 			// out is null for a support check.
-			static HRESULT P2SR_STDCALL CreateQuery( IDirect3DDevice9* device, D3DQUERYTYPE type,
-			                                         IDirect3DQuery9** out ) {
+			static HRESULT __stdcall CreateQuery( IDirect3DDevice9* device, D3DQUERYTYPE type,
+			                                      IDirect3DQuery9** out ) {
 				const HRESULT result = m_query( device, type, out );
 				if( SUCCEEDED( result ) )
-					track( device, P2SR_RETURN_ADDRESS( ), out );
+					track( device, _ReturnAddress( ), out );
 
 				return result;
 			}
@@ -508,8 +508,8 @@ namespace p2sr::savestates::guards::graphics {
 		decltype( sdk::d3d9::CreateDevice )::function_fn_t g_create_device{ };
 		void**                                             g_d3d_vtable{ };
 
-		HRESULT P2SR_STDCALL CreateDevice( IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWND window, DWORD flags,
-		                                   D3DPRESENT_PARAMETERS* parameters, IDirect3DDevice9** out ) {
+		HRESULT __stdcall CreateDevice( IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWND window, DWORD flags,
+		                                D3DPRESENT_PARAMETERS* parameters, IDirect3DDevice9** out ) {
 			const HRESULT result = g_create_device( d3d, adapter, type, window, flags, parameters, out );
 			if( SUCCEEDED( result ) && out && *out && shader_api_on_stack( ) ) {
 				// the savestates' objects belong to the old device.
@@ -538,7 +538,7 @@ namespace p2sr::savestates::guards::graphics {
 		std::size_t           g_runtimes{ };
 
 		template < std::size_t runtime >
-		IDirect3D9* P2SR_STDCALL Direct3DCreate9( UINT version ) {
+		IDirect3D9* __stdcall Direct3DCreate9( UINT version ) {
 			const auto original =
 			    reinterpret_cast< sdk::d3d9::Direct3DCreate9_fn_t >( g_create9[ runtime ].original( ) );
 			IDirect3D9* const d3d = original( version );

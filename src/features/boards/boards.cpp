@@ -52,7 +52,7 @@ namespace p2sr::boards {
 		if( !m_sources.m_clock )
 			m_sources.m_clock = &unix_time;
 
-		// the two settings that remember the player between starts.
+		// the settings that remember the player and the chosen runs between starts.
 		if( Config* config = m_sources.m_config ) {
 			m_steam_id_setting =
 			    find_or_add( *config, { steam_id_setting, "client", "Leaderboards", "Your Steam ID",
@@ -67,6 +67,12 @@ namespace p2sr::boards {
 			    find_or_add( *config, { imported_setting, "client", "Leaderboards", "Imported Steam ID",
 			                            "The account whose times, golds and PB history were imported from the boards.",
 			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+			m_compared_setting =
+			    find_or_add( *config, { compared_setting, "client", "Leaderboards", "Compared runs",
+			                            "The run picked with Compare on each chamber's board.", setting_type_t::text, 0.0,
+			                            0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+			load_chosen( );
 		}
 
 		// board runs' demos are read on a worker that starts with the first.
@@ -134,6 +140,7 @@ namespace p2sr::boards {
 		m_installed        = false;
 		m_steam_id_setting = invalid_setting;
 		m_imported_setting = invalid_setting;
+		m_compared_setting = invalid_setting;
 		m_profile[ 0 ]     = '\0';
 		m_sources          = { };
 	}
@@ -151,6 +158,8 @@ namespace p2sr::boards {
 			// board runs' splits and demos too; they are asked for again when wanted.
 			cancel_runs( );
 		}
+		else
+			forget_tries( );
 
 		// the store's board PBs come and go with the boards.
 		push_pbs( );
@@ -182,6 +191,11 @@ namespace p2sr::boards {
 		}
 
 		first_import( );
+	}
+
+	void Boards::forget_tries( ) const {
+		if( m_sources.m_leaderboard )
+			m_sources.m_leaderboard->forget_tries( );
 	}
 
 	void Boards::toast( const char* text, toast_t kind ) const {
@@ -461,7 +475,7 @@ namespace p2sr::boards {
 		map_board_t* board = enabled_board( map );
 		if( !board ) {
 			copy_text( panel.m_note, m_enabled ? "This chamber has no board"
-			                                   : "The boards are switched off (Settings, Demos & boards)" );
+			                                   : "The boards are switched off (Settings > Demos & boards)" );
 
 			return;
 		}
@@ -685,14 +699,18 @@ namespace p2sr::boards {
 		show_progress( *source );
 	}
 
-	bool Boards::fetching_runs( ) const noexcept {
-		const board_request_id_t requests[]{
-		    m_compare_fetch.m_request, m_own_fetch.m_request,         m_view_fetch.m_request,
-		    m_ghost_demo.m_request,    m_partner_demo[ 0 ].m_request, m_partner_demo[ 1 ].m_request,
-		    m_watched_fetch,
-		};
+	bool Boards::fetching_runs( ) noexcept {
+		// a run on show?
+		for( const run_fetch_t* fetch : run_fetches( ) ) {
+			if( fetch->m_request != invalid_board_request )
+				return true;
+		}
 
-		for( const board_request_id_t request : requests ) {
+		// the demo of a ghost or a partner, or the watched run's segments?
+		const board_request_id_t others[]{ m_ghost_demo.m_request, m_partner_demo[ 0 ].m_request,
+		                                   m_partner_demo[ 1 ].m_request, m_watched_fetch };
+
+		for( const board_request_id_t request : others ) {
 			if( request != invalid_board_request )
 				return true;
 		}

@@ -8,6 +8,7 @@
 #include "text.h"
 
 #include <cstdio>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {
@@ -40,13 +41,27 @@ namespace p2sr::tests {
 			const bool        strict = !parses( { "fullgame_resume", "7", "2", "4", "9000", "40" }, line ) &&
 			                    !parses( { "fullgame_start", "7", "2", "4410" }, line ) &&
 			                    !parses( { "fullgame_start", "7", "2", "4410", "" }, line ) &&
-			                    !parses( { "fullgame_split", "7", "2", "64", "1", "a" }, line ) &&
-			                    !parses( { "fullgame_level", "7", "2", "65", "1", "1", "m" }, line ) &&
 			                    !parses( { "fullgame_level", "7", "2", "1", "1", "-1", "m" }, line ) &&
 			                    !parses( { "fullgame_stop", "7", "2", "1", "2", "0" }, line ) &&
 			                    !parses( { "fullgame_pause", "7", "2", "1" }, line );
 
 			return strict;
+		}
+
+		// a line names any split a run keeps, and counts all of them; one more is refused.
+		bool fullgame_split_numbers_bounded( ) {
+			const std::string last = std::to_string( max_store_splits - 1 );
+			const std::string all  = std::to_string( max_store_splits );
+			const std::string more = std::to_string( max_store_splits + 1 );
+			coop::sync_line_t line{ };
+
+			return parses( { "fullgame_split", "7", "2", last.c_str( ), "1", "a" }, line ) && line.m_index == 255 &&
+			       parses( { "fullgame_level", "7", "2", all.c_str( ), "1", "1", "m" }, line ) &&
+			       line.m_splits == 256 &&
+			       !parses( { "fullgame_split", "7", "2", all.c_str( ), "1", "a" }, line ) &&
+			       !parses( { "fullgame_level", "7", "2", more.c_str( ), "1", "1", "m" }, line ) &&
+			       !parses( { "fullgame_resume", "7", "2", more.c_str( ), "1", "1", "m" }, line ) &&
+			       !parses( { "fullgame_stop", "7", "2", "1", "1", more.c_str( ) }, line );
 		}
 
 		// the fullgame line kinds round-trip, and anything off their format
@@ -102,7 +117,7 @@ namespace p2sr::tests {
 
 			// it parses back, and short lines don't.
 			const bool round_trip = fullgame_lines_round_trip( );
-			const bool strict     = bad_fullgame_lines_refused( );
+			const bool strict     = bad_fullgame_lines_refused( ) && fullgame_split_numbers_bounded( );
 
 			return formatted && round_trip && strict;
 		}
@@ -190,6 +205,111 @@ namespace p2sr::tests {
 				return false;
 
 			return fullgame_run_follows( pair ) && fullgame_run_finishes( pair );
+		}
+
+		// both players finish the map and load the next one, the guest 35 ticks after the host.
+		void next_map( pair_t& pair, const char* map ) {
+			for( player_t* player : { &pair.m_host, &pair.m_guest } ) {
+				player->frame( player->m_state.m_tick + 100 );
+				player->level_end( );
+			}
+
+			pair.m_host.m_state.m_tick = 5;
+			pair.m_host.load( map );
+			pair.m_guest.m_state.m_tick = 40;
+			pair.m_guest.load( map );
+		}
+
+		// the host's run of 71 splits on a guest of protocol: every line the host sends is one the guest reads. it has
+		// the host's time on each map, and finishes with the host's time and kept splits.
+		bool long_run_follows( std::int32_t protocol, std::size_t kept ) {
+			pair_t    pair;
+			player_t& host   = pair.m_host;
+			player_t& guest  = pair.m_guest;
+			guest.m_protocol = protocol;
+
+			if( !pair.install( ) || !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+			host.frame( 100 );
+			guest.frame( 100 );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+
+			// 70 maps more.
+			bool same{ true };
+
+			for( std::int32_t map = 0; map < 70; ++map ) {
+				next_map( pair, map % 2 == 0 ? "mp_coop_doors" : "mp_coop_race_2" );
+				pair.deliver_all( );
+				host.frame( 70 );
+				guest.frame( 70 );
+				same = same && guest.m_fullgame.ticks( ) == host.m_fullgame.ticks( );
+			}
+
+			// the end rule fires on the host.
+			host.m_fullgame.end_rule( 0, 200 );
+			pair.deliver_all( );
+
+			chamber_stats_t stats{ };
+			const bool      read     = guest.m_link.lines( ) == host.m_sent.size( );
+			const bool      finished = guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
+			                      guest.m_fullgame.split_count( ) == kept && guest.flush( ) &&
+			                      guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) &&
+			                      stats.m_finished == 1 && stats.m_pb_ticks == host.m_fullgame.ticks( );
+
+			if( !( same && read && finished ) )
+				std::printf( "  protocol=%d same=%d read=%d finished=%d guest=%d host=%d splits=%u\n", protocol, same,
+				             read, finished, guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ),
+				             static_cast< unsigned >( guest.m_fullgame.split_count( ) ) );
+
+			return same && read && finished;
+		}
+
+		bool test_coop_fullgame_long_run( ) {
+			return long_run_follows( coop_protocol, 71 ) && long_run_follows( coop_splits_protocol - 1, 64 );
+		}
+
+		// lines with a split number the guest can't read change nothing, and the ones after them still count.
+		bool test_coop_fullgame_unreadable( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) || !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			// one map into a run.
+			host.load( "mp_coop_start" );
+			guest.load( "mp_coop_start" );
+			host.frame( 100 );
+			guest.frame( 100 );
+			host.m_fullgame.start( 100 );
+			next_map( pair, "mp_coop_doors" );
+			pair.deliver_all( );
+			host.frame( 70 );
+			guest.frame( 70 );
+
+			// one of each kind past the last split.
+			const std::string past    = std::to_string( max_store_splits );
+			const std::string more    = std::to_string( max_store_splits + 1 );
+			const bool        refused = !pair.deliver_text( "fullgame_split 7 1 " + past + " 5000 Late" ) &&
+			                     !pair.deliver_text( "fullgame_level 7 1 " + more + " 5000 12 mp_coop_doors" ) &&
+			                     !pair.deliver_text( "fullgame_resume 7 1 " + more + " 5000 12 mp_coop_doors" ) &&
+			                     !pair.deliver_text( "fullgame_stop 7 1 5000 1 " + more );
+			const bool unchanged = guest.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                       guest.m_fullgame.ticks( ) == host.m_fullgame.ticks( ) &&
+			                       guest.m_fullgame.split_count( ) == 1 && guest.m_link.dropped( ) == 0;
+
+			// the host's own next lines.
+			next_map( pair, "mp_coop_race_2" );
+			host.m_fullgame.end_rule( 0, 200 );
+			pair.deliver_all( );
+
+			return refused && unchanged && guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
+			       guest.m_fullgame.ticks( ) == host.m_fullgame.ticks( ) && guest.m_fullgame.split_count( ) == 3;
 		}
 
 		bool fullgame_lines_backwards( pair_t& pair ) {
@@ -487,6 +607,8 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "coop fullgame lines", test_coop_fullgame_lines },
 		    { "coop fullgame run", test_coop_fullgame_run },
+		    { "coop fullgame long run", test_coop_fullgame_long_run },
+		    { "coop fullgame unreadable", test_coop_fullgame_unreadable },
 		    { "coop fullgame reorder", test_coop_fullgame_reorder },
 		    { "coop fullgame resume", test_coop_fullgame_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },

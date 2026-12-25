@@ -1,12 +1,12 @@
 #include "run/timer.h"
 
 #include "checkpoints.h"
+#include "demos/demos.h"
 #include "text.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <vector>
 
 // what p2sr_compare and p2sr_status print about the timer and the run history.
 namespace p2sr::timer {
@@ -184,19 +184,14 @@ namespace p2sr::timer {
 			stats = { no_time, 0, 0, 0, 0, no_time, no_time, no_time };
 
 		std::array< split_t, max_store_splits > splits{ };
+
 		const std::size_t split_count = store.pb_splits( map, cm_category, splits.data( ), splits.size( ) );
 		char              pb[ 16 ];
 		format_time( stats.m_local_pb_ticks, pb, sizeof( pb ), interval_per_tick );
 
-		// newest first: the first demo that was a PB when it was recorded is the PB's.
-		std::vector< demo_t > demos( max_store_history );
-		const std::size_t     demo_count = store.demos( map, demos.data( ), demos.size( ) );
-
-		const char* pb_demo = nullptr;
-		for( std::size_t index = 0; index < demo_count && !pb_demo; ++index ) {
-			if( demos[ index ].m_pb )
-				pb_demo = demos[ index ].m_file;
-		}
+		// and the PB's demo.
+		demo_t     demo{ };
+		const bool has_demo = demos::find_pb_demo( store, map, demo );
 
 		// a line too long for size is cut there.
 		const char* chamber_attempts = stats.m_attempts == 1 ? "attempt" : "attempts";
@@ -205,7 +200,7 @@ namespace p2sr::timer {
 		written = std::snprintf( line + used, size - used, "; %s: %u %s, %u finished, PB %s with %u %s, PB demo %s",
 		                         map, static_cast< unsigned >( stats.m_attempts ), chamber_attempts,
 		                         static_cast< unsigned >( stats.m_finished ), pb,
-		                         static_cast< unsigned >( split_count ), splits_label, pb_demo ? pb_demo : "none" );
+		                         static_cast< unsigned >( split_count ), splits_label, has_demo ? demo.m_file : "none" );
 
 		return written < 0 ? used : std::min( used + static_cast< std::size_t >( written ), size - 1 );
 	}

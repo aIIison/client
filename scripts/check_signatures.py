@@ -10,7 +10,8 @@ Portal 2 update (docs/re/README.md, "After a game update").
     python scripts/check_signatures.py --accept          remembers this build as a good one, once all are found
     python scripts/check_signatures.py --self-test       checks this script
 
-Exits with 1 when one is missing or fits more than once. The game's folder is only read.
+Exits with 1 when one is missing or fits more than once, or can do that at another load address. The game's folder is
+only read.
 """
 import argparse
 import bisect
@@ -26,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
 from game_image import Image, Pattern
-from signature_source import Signature, read_source, without_comments
+from signature_source import MODULES_HEADER, Signature, read_names_elsewhere, read_source, without_comments
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / 'docs' / 're' / 'signatures.json'
@@ -148,12 +149,15 @@ def check(signature, game):
     if len(places) > 1:
         return Result(signature, places, 'fits more than once')
 
+    if not image.fits_once(signature.pattern):
+        return Result(signature, places, 'doesn\'t fit in one place at every load address')
+
     return Result(signature, places, check_marks(signature, image, places[0]))
 
 
 def fits_in(pattern, game):
-    """The modules a pattern fits in."""
-    images = [game.image(module) for module in game.modules]
+    """The modules a pattern fits in; none when the text isn't one."""
+    images = [game.image(module) for module in game.modules] if pattern else []
     return sorted(image.name for image in images if image and image.find(pattern, 1))
 
 
@@ -201,7 +205,7 @@ def unique_signature(image, place):
 
     for size in range(MIN_SUGGESTED, len(values) + 1):
         pattern = Pattern(values[:size])
-        if values[size - 1] is not None and len(image.find(pattern)) == 1:
+        if values[size - 1] is not None and image.fits_once(pattern):
             return pattern
 
     return None
@@ -305,16 +309,27 @@ def report_loose(loose, game, baseline, show_all):
     for signature in loose:
         now = fits[signature.text]
         lost = sorted(set(known.get(signature.text, '').split()) - set(now))
-        if lost:
+        if lost or not signature.pattern:
             broken += 1
-            print(f'src/{signature.name}  no longer fits in {", ".join(lost)}')
+            problem = f'no longer fits in {", ".join(lost)}' if lost else 'is not written as a pattern'
+            print(f'src/{signature.name}  {problem}')
         elif show_all:
             print(f'src/{signature.name}  {", ".join(now) or "in no module: the other system has it, or it broke"}')
 
     return broken, fits
 
 
-def report_changes(game, baseline, source):
+def report_names_elsewhere(names):
+    """The same for the names that aren't looked up. A C++ name is one system's: one that stands for both is two names
+    without the comma between them."""
+    broken = [name for name, text in names.items() if text.startswith(('?', '_Z'))]
+    for name in broken:
+        print(f'{name}  has one C++ name for both systems')
+
+    return len(broken)
+
+
+def report_changes(game, baseline, source, names_elsewhere):
     """Which modules aren't the last good build's, and what this script can't check in them."""
     good = baseline.get('modules', {})
     images = [image for image in game.images.values() if image]
@@ -328,6 +343,8 @@ def report_changes(game, baseline, source):
     print('Not checked here, look at them with REA: slots, offsets and the numbers beside patches. In src/source_sdk:')
     for folder, files in fixed_numbers(source, unchanged).items():
         print(f'    {folder}: {", ".join(files)}')
+
+    print(f'And the exports whose declaration names no module of {MODULES_HEADER}: {", ".join(names_elsewhere)}')
 
 
 def accept(results, fits, game, baselines):
@@ -360,11 +377,21 @@ class CPlayer final : public Interface { // not this one: { engine, "11 22" }
                                                                      "[E8 ? ? ? ?]", "53 [1: ? ?] " "5B" };
     struct Hand { Signature grip{ sdk::server, "AA BB", nullptr }; };
     static constexpr const char* code{ "8B 81 90 09 00 00 C3" };
+    static constexpr const char* no_blank{ "8B 81 9009 00 00 C3" };
 };
 Signature both{ engine, "90 90" };
 Signature checks[]{ { engine, nullptr, "CC" }, { server, "DD" } };
 MethodTable< CPlayer > table{ server, class_name( ".?AVCPlayer@@" ), "7CPlayer" };
+MethodTable< CPlayer > on_linux{ server, class_name( nullptr ), "8CElevator" };
 MethodTable< CPlayer > by_slot{ server, "EE 11", "EE 22", 5 };
+'''
+
+
+TEST_NAMES = '''
+Exported< Free< int( int count ) > > here{ engine, "here" };
+Exported< WinApi< void( ) > > Sleep{ kernel32, "Sleep" };
+Exported< void( CMutex* mutex ) > Lock{ mutexes, "?Lock@CMutex@@QAEXXZ", "lock" };
+Exported< void( CMutex* mutex ) > Unlock{ mutexes, "?Unlock@CMutex@@QAEXXZ" "unlock" };
 '''
 
 
@@ -404,7 +431,8 @@ def test_source(folder):
         'by_slot': ('server', 'EE 11'),
     }, texts
     assert declared[0].marks == {0: (3, 5)} and str(declared[0].pattern) == '55 8B EC E8 ? ? ? ?'
-    assert [signature.text for signature in loose] == ['8B 81 90 09 00 00 C3']
+    assert [signature.text for signature in loose] == ['8B 81 90 09 00 00 C3', '8B 81 9009 00 00 C3']
+    assert loose[0].pattern and not loose[1].pattern
     assert modules['server'] == {'windows': 'server.dll', 'linux': 'server.so'}
 
     declared, _, _ = read_source(folder, 'linux')
@@ -415,8 +443,18 @@ def test_source(folder):
         'checks[0]': 'CC',
         'checks[1]': 'DD',
         'table': '7CPlayer',
+        'on_linux': '8CElevator',
         'by_slot': 'EE 22',
     }, texts
+    assert all(signature.is_class == (signature.name in ('table', 'on_linux')) for signature in declared)
+
+
+def test_names_elsewhere(folder):
+    """The exports of the systems' own modules, one of them without its comma."""
+    (folder / 'source_sdk').mkdir()
+    (folder / 'source_sdk/threads.h').write_text(TEST_NAMES, encoding='utf-8')
+    names = read_names_elsewhere(folder, ['engine'])
+    assert names == {'Sleep': 'Sleep', 'Lock': '', 'Unlock': '?Unlock@CMutex@@QAEXXZunlock'}, names
 
 
 def test_search(folder):
@@ -450,6 +488,38 @@ def test_search(folder):
             assert check(Signature('forgotten', 'engine', text, '', 0), game).problem, text
 
 
+def test_load_addresses(folder):
+    """Two places that differ in the file, but not once the loader has written the address in the second one."""
+    first = bytes.fromhex('558bec51 53565790 0102030405060708 09')
+    second = bytes.fromhex('558bec51 53560010 0102030405060708 0a')
+    for system, name, build in (('windows', 'engine.dll', made_up_pe), ('linux', 'engine.so', made_up_elf)):
+        (folder / name).write_bytes(build(first + second))
+        game = Game(folder, system, {'engine': {system: name}})
+        image = game.image('engine')
+        image.relocated = {0x1000 + len(first) + 4: None}
+
+        # only the last byte tells them apart.
+        short, whole = (Signature('', 'engine', first[:size].hex(' ').upper(), '', 0) for size in (16, 17))
+        assert len(image.find(short.pattern)) == 1 and 'every load address' in check(short, game).problem
+        assert not check(whole, game).problem
+        assert unique_signature(image, 0x1000).values == whole.pattern.values
+
+        # with the address written out, the second one fits only where the file wants to be loaded.
+        assert 'every load address' in check(Signature('', 'engine', second.hex(' ').upper(), '', 0), game).problem
+
+
+def test_own_function(folder):
+    """The loader writes the same distance to a function of the module itself at every start."""
+    called = bytes.fromhex('e8 fcffffff 8d65f45b')
+    alike = bytes.fromhex('e8 6cfeffff 8d65f45b')
+    (folder / 'engine.so').write_bytes(made_up_elf(called + alike))
+    image = Image(folder / 'engine.so')
+    place, function = 0x1001, 0x1005 - 0x194
+    image.relocated, image.symbols, image.calls = {place: None}, {place: function}, {place}
+
+    assert image.find(Pattern([*alike[2:]])) == [0x100b] and not image.fits_once(Pattern([*alike[2:]]))
+
+
 def test_suggestion(folder):
     """A function that moved and changed a byte is found again."""
     filler = bytes((index * 37 + index // 7) % 251 for index in range(0x400)).replace(b'\xe8', b'\x01')
@@ -470,7 +540,8 @@ def test_suggestion(folder):
 
 
 def self_test():
-    for test in (test_source, test_search, test_suggestion):
+    for test in (test_source, test_names_elsewhere, test_search, test_load_addresses, test_own_function,
+                 test_suggestion):
         with tempfile.TemporaryDirectory() as folder:
             test(Path(folder))
 
@@ -506,12 +577,13 @@ def main():
     results = [check(signature, game) for signature in signatures]
     broken = report(results, game, old, baseline, arguments.list)
     broken_loose, fits = report_loose(loose, game, baseline, arguments.list)
-    broken += broken_loose
+    names_elsewhere = read_names_elsewhere(arguments.source, modules)
+    broken += broken_loose + report_names_elsewhere(names_elsewhere)
 
     names = sum(not signature.pattern for signature in signatures)
     print(f'{len(signatures) - names} signatures and {names} names on {arguments.os}, and {len(loose)} patterns that '
           f'name no module: {broken} broken')
-    report_changes(game, baseline, arguments.source)
+    report_changes(game, baseline, arguments.source, names_elsewhere)
 
     if broken:
         return 1

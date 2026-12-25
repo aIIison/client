@@ -57,7 +57,7 @@ namespace p2sr::leaderboard {
 		std::int32_t m_portals;       // portals placed; -1 when unknown
 		std::int32_t m_runner_count;  // 1 or 2
 		runner_t     m_runners[ 2 ];
-		bool         m_roles;  // coop: the first runner hosted, as Atlas (blue), and the second was P-body (orange)
+		bool         m_roles;                       // coop: the first runner hosted, as Atlas (blue), and the second was P-body (orange)
 		char         m_timestamp[ max_timestamp ];  // UTC, ISO 8601 without zone
 	};
 

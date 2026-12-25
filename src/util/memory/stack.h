@@ -1,6 +1,5 @@
 #pragma once
 
-#include "abi.h"
 #include "address.h"
 
 namespace p2sr {
@@ -9,31 +8,31 @@ namespace p2sr {
 	// after it and the locals below.
 	class Stack : public Address {
 	public:
-		P2SR_FORCEINLINE Stack( ) noexcept : Address{ } {
+		Stack( ) noexcept : Address{ } {
 		}
 
-		P2SR_FORCEINLINE Stack( Address base ) noexcept : Address{ base } {
+		Stack( Address base ) noexcept : Address{ base } {
 		}
 
-		P2SR_FORCEINLINE Stack( const void* base ) noexcept : Address{ base } {
+		Stack( const void* base ) noexcept : Address{ base } {
 		}
 
-		P2SR_FORCEINLINE Address return_address( ) const noexcept {
+		Address return_address( ) const noexcept {
 			return m_addr ? Address{ at< std::uintptr_t >( sizeof( std::uintptr_t ) ) } : Address{ };
 		}
 
 		// the caller's frame.
-		P2SR_FORCEINLINE Stack next( ) const noexcept {
+		Stack next( ) const noexcept {
 			return Stack{ Address{ at< std::uintptr_t >( ) } };
 		}
 
 		// where a local variable is, offset bytes below ebp.
-		P2SR_FORCEINLINE Address local( size_t offset ) const noexcept {
+		Address local( size_t offset ) const noexcept {
 			return sub( static_cast< std::ptrdiff_t >( offset ) );
 		}
 
 		// where an argument is, counted from 0.
-		P2SR_FORCEINLINE Address arg( size_t index ) const noexcept {
+		Address arg( size_t index ) const noexcept {
 			return add( static_cast< std::ptrdiff_t >( ( index + 2 ) * sizeof( std::uintptr_t ) ) );
 		}
 	};

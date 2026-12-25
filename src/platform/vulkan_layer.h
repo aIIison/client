@@ -48,6 +48,9 @@ namespace p2sr {
 			return m_loaded.load( std::memory_order_acquire );
 		}
 
+		// whether a device made through the layer is still there.
+		bool device_alive( ) const noexcept;
+
 		// the game thread, every frame: whether a window's presents wait for the display
 		// (mat_vsync in a window).
 		void set_window_vsync( bool on ) noexcept {
@@ -161,26 +164,26 @@ namespace p2sr {
 
 	private:
 		// the renderer's GetProcAddress under place_under.
-		static void* P2SR_STDCALL FindFunction( void* module, const char* name );
+		static void* __stdcall FindFunction( void* module, const char* name );
 
-		static vk::PFN_vkVoidFunction P2SR_STDCALL GetInstanceProcAddr( vk::VkInstance instance, const char* name );
-		static vk::PFN_vkVoidFunction P2SR_STDCALL GetDeviceProcAddr( vk::VkDevice device, const char* name );
+		static vk::PFN_vkVoidFunction __stdcall GetInstanceProcAddr( vk::VkInstance instance, const char* name );
+		static vk::PFN_vkVoidFunction __stdcall GetDeviceProcAddr( vk::VkDevice device, const char* name );
 
-		static vk::VkResult P2SR_STDCALL CreateInstance( const void* create_info, const void* allocator,
-		                                                 vk::VkInstance* instance );
-		static void P2SR_STDCALL         DestroyInstance( vk::VkInstance instance, const void* allocator );
-		static vk::VkResult P2SR_STDCALL CreateDevice( vk::VkPhysicalDevice          physical,
-		                                               const vk::VkDeviceCreateInfo* create_info, const void* allocator,
-		                                               vk::VkDevice* device );
-		static void P2SR_STDCALL         DestroyDevice( vk::VkDevice device, const void* allocator );
+		static vk::VkResult __stdcall CreateInstance( const void* create_info, const void* allocator,
+		                                              vk::VkInstance* instance );
+		static void __stdcall DestroyInstance( vk::VkInstance instance, const void* allocator );
+		static vk::VkResult __stdcall CreateDevice( vk::VkPhysicalDevice          physical,
+		                                            const vk::VkDeviceCreateInfo* create_info, const void* allocator,
+		                                            vk::VkDevice* device );
+		static void __stdcall DestroyDevice( vk::VkDevice device, const void* allocator );
 
-		static vk::VkResult P2SR_STDCALL CreateSwapchainKHR( vk::VkDevice device, const void* create_info,
-		                                                     const void* allocator, vk::VkSwapchainKHR* swapchain );
-		static void P2SR_STDCALL         DestroySwapchainKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
-		                                                      const void* allocator );
-		static vk::VkResult P2SR_STDCALL QueuePresentKHR( vk::VkQueue queue, const vk::VkPresentInfoKHR* present );
-		static vk::VkResult P2SR_STDCALL WaitForPresentKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
-		                                                    std::uint64_t present_id, std::uint64_t timeout );
+		static vk::VkResult __stdcall CreateSwapchainKHR( vk::VkDevice device, const void* create_info,
+		                                                  const void* allocator, vk::VkSwapchainKHR* swapchain );
+		static void __stdcall DestroySwapchainKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
+		                                           const void* allocator );
+		static vk::VkResult __stdcall QueuePresentKHR( vk::VkQueue queue, const vk::VkPresentInfoKHR* present );
+		static vk::VkResult __stdcall WaitForPresentKHR( vk::VkDevice device, vk::VkSwapchainKHR swapchain,
+		                                                 std::uint64_t present_id, std::uint64_t timeout );
 
 		void probe( ) noexcept;
 

@@ -53,7 +53,7 @@ namespace p2sr::settings {
 
 		static constexpr std::size_t max_pages{ 12 };
 
-		// Settings > General > Interface scale: Auto or a percent,
+		// Settings > General > Menus > Interface scale: Auto or a percent,
 		// which ui_scale.h's dp ratio follows. The screen adds it on install.
 		static constexpr const char* interface_scale_setting = "interface_scale";
 
@@ -192,8 +192,7 @@ namespace p2sr::settings {
 		void key( std::int32_t key, bool shift = false, bool control = false );
 
 		// a key in a text field (the search, a text row): the screen's key( )
-		// gets it next, and leaves it to the field. Enter in the search
-		// opens the first match.
+		// gets it next, and leaves it to the field.
 		void search_key( std::int32_t key );
 
 		void field_key( std::int32_t key ) noexcept {
@@ -204,6 +203,10 @@ namespace p2sr::settings {
 		bool take_field_key( std::int32_t key ) noexcept {
 			return std::exchange( m_field_key, -1 ) == key;
 		}
+
+		// a key while a search is on, in its field or beside it: Up and Down go through the matches, Enter opens the
+		// chosen one. false without a search.
+		bool match_key( std::int32_t key );
 
 		// the mouse pressed a row (button as ui_capture's): the keyboard goes
 		// on from there, and the right button opens its menu.
@@ -221,11 +224,14 @@ namespace p2sr::settings {
 			return m_search;
 		}
 
-		// the list's highlighted row (a setting id), opened from the search;
-		// -1 for none. it stays until the list shows something else.
+		// the highlighted row (a setting id), opened from the search; -1 for none. it stays until the page shows
+		// something else, a key comes, or the mouse presses another row.
 		std::int32_t highlight( ) const noexcept {
 			return m_highlight;
 		}
+
+		// the keys go on from it: it becomes the keyboard's row.
+		void take_highlight( );
 
 		// rows whose state the config doesn't hold (FeatureSettings): see
 		// SettingsModel::set_row_state. The pages with their own document too.
@@ -313,11 +319,20 @@ namespace p2sr::settings {
 			m_page_model.set_where( where );
 		}
 
-		using page_press_fn_t = void ( * )( void* context, setting_id_t setting );
-		void set_page_press( page_press_fn_t press, void* context ) noexcept {
+		using page_row_fn_t = void ( * )( void* context, setting_id_t setting );
+		void set_page_press( page_row_fn_t press, void* context ) noexcept {
 			m_page_press         = press;
 			m_page_press_context = context;
 		}
+
+		// the pointer moves over a page's row (its document's row_hover) or presses one: the Session settings panel
+		// says what that row does.
+		void set_page_hover( page_row_fn_t hover, void* context ) noexcept {
+			m_page_hover         = hover;
+			m_page_hover_context = context;
+		}
+
+		void hover_row( setting_id_t setting );
 
 		// the page's rows wait unseen for the second settle_page_rows after it (once a frame),
 		// then fade in (.swap): the Session settings panel's rows when where the player is changes. a row
@@ -493,7 +508,6 @@ namespace p2sr::settings {
 		// the dropdown's and the colour picker's; owner is the row's setting.
 		bool fill_choices( std::int32_t owner, Dropdown& list );
 		void on_choose( std::int32_t owner, std::size_t index );
-		void on_direction( std::int32_t owner, std::int32_t direction );
 		bool read_colour( std::int32_t owner, rgba_t& colour, colour_format_t& format, bool& alpha );
 		void apply_colour( std::int32_t owner, const rgba_t& colour );
 
@@ -513,6 +527,7 @@ namespace p2sr::settings {
 		// stays as it is, so a key lays out one list, not one per document.
 		void          publish_search( );
 		void          show_matches( navigation_t& slot, bool searching );
+		ui_model_t    searcher( ) const noexcept;
 		search_page_t searched_page( std::size_t place );
 		search_page_t searched_elsewhere( std::size_t layout );
 
@@ -576,11 +591,14 @@ namespace p2sr::settings {
 		setting_id_t  m_interface_scale{ invalid_setting };
 		SettingsModel m_model;
 
-		// the rows of a page with its own document, the screen that shows them (empty for none) and its press.
-		SettingsModel   m_page_model;
-		char            m_page_screen[ 48 ]{ };
-		page_press_fn_t m_page_press{ };
-		void*           m_page_press_context{ };
+		// the rows of a page with its own document, the screen that shows them (empty for none), and who hears of a
+		// press on one and of the pointer over one.
+		SettingsModel m_page_model;
+		char          m_page_screen[ 48 ]{ };
+		page_row_fn_t m_page_press{ };
+		void*         m_page_press_context{ };
+		page_row_fn_t m_page_hover{ };
+		void*         m_page_hover_context{ };
 
 		// what a row opens.
 		Dropdown     m_dropdown;
@@ -614,10 +632,11 @@ namespace p2sr::settings {
 		bool          m_trial_flip{ };
 
 		// bound: the search.
-		char m_query[ SettingsSearch::max_query ]{ };
-		bool m_truncated{ };
-		bool m_found{ };  // it has results (its list keeps rows when it hasn't)
-		bool m_by_place{ };
+		char         m_query[ SettingsSearch::max_query ]{ };
+		std::int32_t m_chosen{ -1 };
+		bool         m_truncated{ };
+		bool         m_found{ };  // it has results (its list keeps rows when it hasn't)
+		bool         m_by_place{ };
 
 		// the search, each added page's source by its place in m_pages, and the model whose field was typed
 		// in last (the list's own when none was).

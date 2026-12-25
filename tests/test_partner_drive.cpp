@@ -504,8 +504,7 @@ namespace p2sr::tests {
 			for( int index = 0; index < 5; ++index ) {
 				const float    x = static_cast< float >( index );
 				frame_sample_t frame{
-				    0.017f * x,        0,   0,     0.0,       { x, 0.0f, index == 1 ? 67.0f : 64.0f }, { }, { },
-				    { x, 0.0f, 0.0f }, { }, false, index == 4 };
+				    0.017f * x, 0, 0, 0.0, { x, 0.0f, index == 1 ? 67.0f : 64.0f }, { }, { }, { x, 0.0f, 0.0f }, { }, false, index == 4 };
 				frames.push_back( frame );
 			}
 

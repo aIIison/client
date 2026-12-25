@@ -295,8 +295,10 @@ namespace p2sr::tests {
 		bool test_watch_paths( ) {
 			// both robots on two maps, one robot alone on the third.
 			const std::vector< run_demos::demo_t > both{
-			    demo_of( "a", "mp_coop_start", robot_t::blue ),    demo_of( "b", "mp_coop_start", robot_t::orange ),
-			    demo_of( "c", "mp_coop_doors", robot_t::blue ),    demo_of( "d", "mp_coop_doors", robot_t::orange ),
+			    demo_of( "a", "mp_coop_start", robot_t::blue ),
+			    demo_of( "b", "mp_coop_start", robot_t::orange ),
+			    demo_of( "c", "mp_coop_doors", robot_t::blue ),
+			    demo_of( "d", "mp_coop_doors", robot_t::orange ),
 			    demo_of( "e", "mp_coop_race_2", robot_t::orange ),
 			};
 
@@ -374,7 +376,7 @@ namespace p2sr::tests {
 			// chapter 6 from Long Fall's time, to the end of its last map's demo.
 			const std::vector< std::string > fall{ bounds_demo( root, "d.dem", "sp_a3_01", nullptr, 0 ),
 			                                       bounds_demo( root, "e.dem", "sp_a3_transition01", nullptr, 0 ) };
-			const watch_bounds_t chapter = watch_bounds( *find_category( "sp_ch6", false ), fall, root.path( ) );
+			const watch_bounds_t             chapter = watch_bounds( *find_category( "sp_ch6", false ), fall, root.path( ) );
 
 			// the start times and where each run ends.
 			const bool ok = mapped && outro.m_start_ticks == 0 && outro.m_end_demo == 2 && outro.m_end_tick == 450 &&

@@ -246,18 +246,30 @@ namespace p2sr::triggers {
 		}
 
 		// nothing changed yet.
-		m_dirty    = false;
-		m_selected = m_set.m_rules.empty( ) ? -1 : 0;
+		m_dirty      = false;
+		m_selected   = m_set.m_rules.empty( ) ? -1 : 0;
+		m_previewing = false;
 		m_undo.clear( );
 		seal( );
 	}
 
-	// the undo steps stay: after an import is kept, undo puts back the set
-	// from before it.
-	void Editor::replace( const trigger_set_t& set, bool dirty ) {
+	void Editor::preview_import( const trigger_set_t& set ) {
+		// what drop_import( ), or undo once the import is kept, brings back.
+		m_before     = { m_set, m_selected, m_dirty, "" };
+		m_previewing = true;
+
+		// the import shows, not saved yet.
 		m_set      = set;
-		m_dirty    = dirty;
 		m_selected = m_set.m_rules.empty( ) ? -1 : 0;
+		m_dirty    = true;
+	}
+
+	void Editor::drop_import( ) {
+		if( !m_previewing )
+			return;
+
+		m_previewing = false;
+		restore( std::move( m_before ) );
 	}
 
 	bool Editor::set_name( const char* name ) {
@@ -274,10 +286,11 @@ namespace p2sr::triggers {
 
 	void Editor::end( ) {
 		m_map.clear( );
-		m_set      = { };
-		m_origin   = set_origin_t::none;
-		m_dirty    = false;
-		m_selected = -1;
+		m_set        = { };
+		m_origin     = set_origin_t::none;
+		m_dirty      = false;
+		m_selected   = -1;
+		m_previewing = false;
 		m_undo.clear( );
 		seal( );
 	}
@@ -490,6 +503,13 @@ namespace p2sr::triggers {
 		m_origin = set_origin_t::user;
 		m_dirty  = false;
 
+		// an import that was previewed is kept now: one step takes all of it back.
+		if( m_previewing ) {
+			m_before.m_label = "Imported " + m_set.m_name;
+			push_step( std::move( m_before ) );
+			m_previewing = false;
+		}
+
 		// the file holds this set now: any step back differs from it.
 		for( undo_step_t& step : m_undo )
 			step.m_dirty = true;
@@ -507,29 +527,39 @@ namespace p2sr::triggers {
 		if( m_undo.empty( ) )
 			return false;
 
-		undo_step_t& step = m_undo.back( );
-		m_set             = std::move( step.m_set );
-		m_selected        = step.m_selected;
-		m_dirty           = step.m_dirty;
+		restore( std::move( m_undo.back( ) ) );
 		m_undo.pop_back( );
-		seal( );
 
 		return true;
 	}
 
 	void Editor::remember( std::string label, merge_t merge, std::size_t index ) {
+		// a change to an import that is only previewed is part of the import.
+		if( m_previewing )
+			return;
+
 		// the same change going on, such as the next letter of a name?
 		const bool goes_on = merge != merge_t::none && merge == m_merge && index == m_merge_index;
 		if( goes_on && !m_undo.empty( ) )
 			return;
 
-		// the oldest step goes when there are too many.
+		push_step( { m_set, m_selected, m_dirty, std::move( label ) } );
+		m_merge       = merge;
+		m_merge_index = index;
+	}
+
+	void Editor::push_step( undo_step_t step ) {
 		if( m_undo.size( ) >= undo_depth )
 			m_undo.erase( m_undo.begin( ) );
 
-		m_undo.push_back( { m_set, m_selected, m_dirty, std::move( label ) } );
-		m_merge       = merge;
-		m_merge_index = index;
+		m_undo.push_back( std::move( step ) );
+	}
+
+	void Editor::restore( undo_step_t step ) {
+		m_set      = std::move( step.m_set );
+		m_selected = step.m_selected;
+		m_dirty    = step.m_dirty;
+		seal( );
 	}
 
 	rule_t* Editor::zone_rule( std::size_t index ) noexcept {

@@ -13,18 +13,21 @@ namespace p2sr::demos {
 	// the size of a demo's file that is missing.
 	inline constexpr std::int64_t missing_file{ -1 };
 
-	// the map's name for people ("Portal Carousel"), else the file name.
+	// the map's name for people ("Portal Carousel"), else its file's, without the folders of a workshop map's name.
 	const char* map_display_name( const char* map ) noexcept;
 
-	// what a demo of this map is: "Challenge mode" or "Coop" for a chamber, else "Other". the index keeps no
-	// category, so it comes from the map.
-	const char* demo_category( const char* map ) noexcept;
+	// what a demo is: "Full game" for one of a fullgame or chapter run's, "Challenge mode" or "Coop" for a chamber's,
+	// else "Other". the index keeps no category, so it comes from the file and the map.
+	const char* demo_category( const demo_t& demo ) noexcept;
 
 	// its time as every list shows it, or "Reset".
 	void format_demo_time( const demo_t& demo, char* buffer, std::size_t size ) noexcept;
 
 	// where a map sits in the game's play order; unknown maps go last.
 	std::size_t game_order( const char* map ) noexcept;
+
+	// the order of two unknown maps, as strcmp says it: by the names they show, and two with the same one stay apart.
+	int compare_unknown_maps( const char* left, const char* right ) noexcept;
 
 	// -- rows --
 
@@ -59,7 +62,7 @@ namespace p2sr::demos {
 	// the column the rows are sorted by, in the order of the table's heads.
 	enum class sort_t : std::int32_t {
 		map,       // game order
-		category,  // challenge mode, coop, other
+		category,  // challenge mode, coop, full game, other
 		time,      // resets last either way
 		date,
 		size,  // a missing file counts as the smallest

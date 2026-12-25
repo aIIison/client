@@ -65,17 +65,19 @@ default) is off; then the client makes no request at all.
   category `.cfg` from `raw.githubusercontent.com` at that commit. Paths with anything but
   letters, digits, `_`, `-`, `.` and `/`, or with `..`, are refused.
 - **How it installs.** The files go into `triggers/base.download/`, are converted with
-  `import_upstream` and written with `write_base` into `triggers/base.new/`, which then replaces
-  `triggers/base/` as a whole (the old folder comes back if that rename fails). So a set dropped
-  upstream goes too, and a map loading during the swap of a few milliseconds finds no base file
-  only for that load.
-- **When it fails.** A failed request, an unreadable answer, a file that doesn't convert or a
-  folder that can't be renamed leaves `triggers/base/` exactly as it was, and the temporary
-  folders are removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
+  `import_upstream` and written with `write_base` into `triggers/base.new/`. Its files then replace
+  those in `triggers/base/` one by one (`upstream::replace_set`): the old `upstream.json` goes
+  first, sets dropped upstream go too, and the new `upstream.json` comes last. No folder is
+  renamed, as Windows refuses that while any program has a file in it open, which was so for 1 to
+  2 in 100 folders right after they were written, once for more than half a minute.
+- **When it fails.** A failed request, an unreadable answer or a file that doesn't convert leaves
+  `triggers/base/` exactly as it was. When a file can't be replaced, the folder has no
+  `upstream.json`, and the next start puts the shipped set back. The temporary folders are
+  removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
   reads `up to date`, `updated to <commit>`, `checked within the last day` or `off`.
 - **Stopping.** Quitting cancels a download in flight; the next due check starts over.
 - **Shared.** The request for the latest commit, the daily interval, `update.json`,
-  `upstream.json`, the worker and the folder swap live in `util/upstream.h`; the viewsnap base
+  `upstream.json`, the worker and replacing a set live in `util/upstream.h`; the viewsnap base
   routes use the same (docs/viewsnaps-plan.md).
 
 ## Making and managing sets in game
@@ -91,14 +93,13 @@ nothing until its bind or button opens it, so it is always on. In Run mode the b
 `p2sr_trigger` refuse with the practice tools' message, and switching to Run mode while editing
 stops the edit.
 
-The two keys are binds on the Keys & mouse page (*Triggers → Trigger editor*), for `p2sr_trigger edit`
-and `p2sr_trigger zone`. F7 and F8 are only their defaults (moved over once from the old key
-settings, `game_options/old_keys.h`).
+The editor has two actions on the Keys & mouse page, under *Triggers*. Neither has a key until the player
+gives it one (#1830).
 
-- **F7** (`p2sr_trigger edit`) opens the editor panel on the loaded map's
+- **Trigger editor** (`p2sr_trigger edit`) opens the editor panel on the loaded map's
   set: your own file if there is one, else the base set, else a new set named after the map.
   A user file that can't be read is not replaced; the editor says why.
-- **F8** (`p2sr_trigger zone`, *Drop a split zone*) drops a zone where you stand (64 × 64 × 80 units, from your
+- **Drop a split zone** (`p2sr_trigger zone`) drops a zone where you stand (64 × 64 × 80 units, from your
   feet up), named `Split <n>`, starting an edit if none runs. The panel has the same button.
 - In the panel, the game shows through on the left. Click near a handle of the selected zone
   (the small boxes on each face and at its centre) and drag: a face moves along its axis while
@@ -155,16 +156,16 @@ also draws the map entities it is tied to, as boxes from their collision bounds,
 blue and labelled with the rule's name: the rule's own entity when it has a box (a door, a
 trigger), and every entity with a box whose outputs send that input to it (the trigger or
 button the player touches), followed back through entities without a box (a relay) up to three
-steps. Names match without case and with a trailing `*`, as the engine does. With *Settings →
-Triggers → Show every map trigger* on, every other `trigger_*` entity is drawn too, grey and
+steps. Names match without case and with a trailing `*`, as the engine does. With *Session
+settings → Tools → Show every map trigger* on (the row shows while *Show triggers* is on), every other `trigger_*` entity is drawn too, grey and
 without a label, so it never crowds the splits' names; it also works on a map without a set.
 The entities are read from the server once the level starts (and after a restart), only while
 the view or the editor is on, and forgotten when the level ends; positions aren't followed
 after that, so a moving trigger stays where it started. Only entities with an edict are seen:
 a relay without one (most `logic_*` entities) breaks the chain back to the trigger. A coop
-guest has no server, so it draws its zones only; on Linux the entity fields aren't checked yet
-(#442) and the view draws zones only. `p2sr_trigger state` says which and why, and lists each
-tied entity (`tests/game/map_triggers.cfg`). Offsets: [re/map_triggers.md](re/map_triggers.md).
+guest has no server, so it draws its zones only. `p2sr_trigger state` says whether the entities
+were read and, if not, why, and lists each tied entity (`tests/game/map_triggers.cfg`).
+Offsets: [re/map_triggers.md](re/map_triggers.md).
 
 The HUD's splits panel lists the loaded set's split rules, in order, from the level's start:
 the ones this attempt reached with their time and delta, the others with the comparison's

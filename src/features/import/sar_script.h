@@ -163,6 +163,7 @@ namespace p2sr::sar_import {
 		void set_cvar( const std::string& name, const std::string& value, const frame_t& frame );
 		void skip( const std::string& what, const char* reason, const frame_t& frame );
 		bool holds( const std::string& condition, const frame_t& frame );
+
 		std::string cvar_value( const std::string& name );
 		std::string expand_svars( const std::string& text ) const;
 

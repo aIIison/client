@@ -228,7 +228,7 @@ namespace p2sr::tests {
 			// a file with three saved rows.
 			TempFolder folder{ "config_before_regroup" };
 			write_file( folder.file( config_file_name ),
-			            "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_cm_timer = 0\n" );
+			            "version = 2\nfeature_prevent_ehm = 1\nfeature_no_weapon_sway = 1\nfeature_stock_cm_timer = 1\n" );
 			Config config;
 
 			if( !config.load( folder.path( ) ) )
@@ -239,11 +239,11 @@ namespace p2sr::tests {
 			                                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const setting_id_t sway  = config.add( { "feature_no_weapon_sway", "client", "Portal gun", "No weapon sway",
 			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const setting_id_t timer = config.add( { "feature_cm_timer", "client", "Timer", "Challenge mode timer", "",
-			                                         setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
+			const setting_id_t timer = config.add( { "feature_stock_cm_timer", "client", "Timer", "Game's own timer",
+			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 
 			// the values load, under their new sections and pages.
-			const bool kept  = config.toggle( ehm ) && config.toggle( sway ) && !config.toggle( timer );
+			const bool kept  = config.toggle( ehm ) && config.toggle( sway ) && config.toggle( timer );
 			const bool shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
 			                   std::strcmp( settings::shown_section( *config.info( sway ) ), "View" ) == 0 &&
 			                   settings::shown_page( *config.info( ehm ) ) == settings::session_page &&
@@ -458,32 +458,50 @@ namespace p2sr::tests {
 			       !fs::exists( fs::u8path( folder.file( state_file_name ) ) );
 		}
 
-		// a write that failed is tried again by the next save, though nothing changed since.
-		bool test_config_write_retried( ) {
-			TempFolder     folder{ "config_retry" };
-			const fs::path blocked = fs::u8path( folder.file( settings_file_name ) + ".tmp" );
-			fs::create_directories( blocked );
-			{
-				Config             config;
-				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+		// saves again and again, for up to ten seconds, until there is something to write: a worker that was late has
+		// found out by then that its last write failed.
+		bool saves_again( Config& config ) {
+			for( int wait = 0; wait < 1000; ++wait ) {
+				if( config.save( ) )
+					return true;
 
-				if( !config.load( folder.path( ) ) || !config.set_toggle( timer, false ) || !config.save( ) )
-					return false;
-
-				// the worker finds out a moment later.
-				bool retried{ };
-
-				for( int wait = 0; wait < 200 && !retried; ++wait ) {
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-					fs::remove( blocked );
-					retried = config.save( );
-				}
-
-				if( !retried )
-					return false;
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 			}
 
-			return read_text( folder.file( settings_file_name ) ).find( "hud_timer = off" ) != std::string::npos;
+			return false;
+		}
+
+		// the same, until the file has the text.
+		bool saves_until( Config& config, const std::string& file, const char* text ) {
+			for( int wait = 0; wait < 1000; ++wait ) {
+				if( read_text( file ).find( text ) != std::string::npos )
+					return true;
+
+				config.save( );
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+
+			return false;
+		}
+
+		// a write that failed is tried again by the next save, though nothing changed since.
+		bool test_config_write_retried( ) {
+			TempFolder        folder{ "config_retry" };
+			const std::string file    = folder.file( settings_file_name );
+			const fs::path    blocked = fs::u8path( file + ".tmp" );
+			fs::create_directories( blocked );
+
+			Config             config;
+			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+
+			if( !config.load( folder.path( ) ) || !config.set_toggle( timer, false ) || !config.save( ) )
+				return false;
+
+			// the file can't be written until the first try has failed.
+			const bool failed = saves_again( config );
+			fs::remove( blocked );
+
+			return failed && saves_until( config, file, "hud_timer = off" );
 		}
 
 		// loading tells listeners about every value that changed.
@@ -670,6 +688,28 @@ namespace p2sr::tests {
 			return hidden && shown && removed &&
 			       read_text( folder.file( settings_file_name ) ).find( "timer_compare = golds\n" ) !=
 			           std::string::npos;
+		}
+
+		// a choice's id can be any text, such as the name of someone's viewsnap route. a line break in it stays within the
+		// comment above the setting: the next start reads the same choice, and no other setting from the comment.
+		bool test_config_choice_comment( ) {
+			const setting_choice_t choices[]{ { "first\ntimer_show = off\n# one", "First" },
+			                                  { "say \"hi\"\ntimer_show = off\n# two", "Second" },
+			                                  { "none", "Nothing" } };
+			TempFolder             folder{ "config_choice_comment" };
+			{
+				Config config;
+				config.add( toggle_setting( "timer_show", true ) );
+				const setting_id_t compare = config.add( choice_setting( choices[ 0 ].m_id, choices ) );
+				if( !config.load( folder.path( ) ) || !config.set_text( compare, choices[ 1 ].m_id ) || !config.save( ) )
+					return false;
+			}
+
+			Config             config;
+			const setting_id_t timer   = config.add( toggle_setting( "timer_show", true ) );
+			const setting_id_t compare = config.add( choice_setting( choices[ 0 ].m_id, choices ) );
+			return config.load( folder.path( ) ) && config.toggle( timer ) &&
+			       std::strcmp( config.text( compare ), choices[ 1 ].m_id ) == 0;
 		}
 
 		// an override is what the getters return, while the saved value keeps
@@ -1015,6 +1055,7 @@ namespace p2sr::tests {
 		    { "config_load_notifies", test_config_load_notifies },
 		    { "config_format", test_config_format },
 		    { "config_choice", test_config_choice },
+		    { "config_choice_comment", test_config_choice_comment },
 		    { "config_override", test_config_override },
 		    { "config_override_not_saved", test_config_override_not_saved },
 		    { "config_migration", test_config_migration },

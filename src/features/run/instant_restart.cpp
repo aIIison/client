@@ -38,7 +38,7 @@ namespace p2sr::instant_restart {
 		lead.m_owner       = "client";
 		lead.m_section     = "Practice";
 		lead.m_label       = "Wait after a restart";
-		lead.m_description = "How many seconds before the door or elevator lets you go an instant restart puts you.";
+		lead.m_description = "An instant restart puts you this many seconds before the door or elevator lets you go.";
 		lead.m_type        = setting_type_t::decimal;
 		lead.m_default     = 3.0;
 		lead.m_minimum     = 0.0;
@@ -191,8 +191,8 @@ namespace p2sr::instant_restart {
 	void InstantRestart::print_landing( std::int32_t tick ) const {
 		using milliseconds_t = std::chrono::duration< double, std::milli >;
 
-		const milliseconds_t took = std::chrono::steady_clock::now( ) - m_asked;
-		const float seconds       = static_cast< float >( m_go_tick - tick ) * m_sources.m_state->m_interval_per_tick;
+		const milliseconds_t took    = std::chrono::steady_clock::now( ) - m_asked;
+		const float          seconds = static_cast< float >( m_go_tick - tick ) * m_sources.m_state->m_interval_per_tick;
 
 		console_detail( "[p2sr] instant restart: at the start after %.0f ms, %.2f s before you can go\n", took.count( ),
 		                static_cast< double >( seconds ) );

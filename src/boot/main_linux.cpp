@@ -6,6 +6,8 @@
 #include "os.h"
 #include "p2sr_version.h"
 #include "relaunch.h"
+#include "restart_cover.h"
+#include "restart_cover_linux.h"
 #include "text.h"
 #include "user_data.h"
 
@@ -127,6 +129,16 @@ namespace p2sr::boot {
 			return true;
 		}
 
+		// Steam's container can't start inside itself, so a restart in there runs only the game's own part of the
+		// command (docs/re/loader.md).
+		void skip_container( std::vector< std::string >& command ) {
+			if( !os::restarted_in_container( ) )
+				return;
+
+			command = linux_game_part( command );
+			write_log( "[p2sr] a restart inside the game's container, which runs already: only what starts the game runs" );
+		}
+
 		// makes command start the game, with the default switches: without %command% (the
 		// desktop entry, or a non-Steam game in Steam) the start script from Steam's
 		// libraries goes in front. false when Portal 2 isn't installed.
@@ -148,6 +160,15 @@ namespace p2sr::boot {
 
 			add_default_switches( command, game_index );
 			return true;
+		}
+
+		// Steam's container mounts the folder of a preloaded library read-only. for the core that is the client's
+		// folder, and by default the player's data is in it too, so both go on the container's list of writable
+		// folders.
+		void keep_writable( const std::string& client_folder, const std::string& data_folder ) {
+			constexpr const char* list{ "PRESSURE_VESSEL_FILESYSTEMS_RW" };
+			const std::string     listed = os::environment_variable( list );
+			os::set_environment_variable( list, writable_folders( listed, client_folder, data_folder ) );
 		}
 
 		// becomes the command, with the core preloaded; returns only when that failed.
@@ -172,7 +193,7 @@ namespace p2sr::boot {
 
 		int boot( int argc, char** argv ) {
 			// a test run's -p2sr_data, which the game gets too, else the player's folder.
-			const launch_options_t options = parse_launch_options( std::vector< std::string >( argv, argv + argc ) );
+			const launch_options_t options     = parse_launch_options( std::vector< std::string >( argv, argv + argc ) );
 			const std::string      data_folder = os::user_data_folder( options.m_data );
 			open_log( data_folder );
 			write_log( "[p2sr] p2sr %s starting", P2SR_VERSION );
@@ -183,6 +204,12 @@ namespace p2sr::boot {
 
 			std::vector< std::string > command( argv + 1, argv + argc );
 			write_log( "[p2sr] command: %s", joined( command ).c_str( ) );
+
+			// a restart from the game: its last frame covers its place until this game's first is on screen.
+			if( os::open_restart_cover( ) )
+				write_log( "[p2sr] restart: the cover window shows the last frame of the game before" );
+			else if( !os::restart_cover_problem( ).empty( ) )
+				write_log( "[p2sr] restart: no cover window: %s", os::restart_cover_problem( ).c_str( ) );
 
 			// a restart from the game: the one it replaces holds the core, the game's files
 			// and Steam's launch until it has exited.
@@ -210,12 +237,15 @@ namespace p2sr::boot {
 				return fail( std::string( core_name ) + " is missing from " + client_folder +
 				             ". Reinstall P2SR Client; p2sr and " + core_name + " belong in the same folder." );
 
+			skip_container( command );
+
 			if( !complete_command( command ) )
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );
 
 			// after a game with instant savestates, ask whether this one has them too.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
+			keep_writable( client_folder, data_folder );
 			return run_command( command, core_path );
 		}
 	}

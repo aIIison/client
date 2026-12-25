@@ -109,8 +109,8 @@ namespace p2sr::hud {
 
 		for( std::size_t index = 0; index < registry.count( ); ++index ) {
 			const hud_element_t* element = registry.element( index );
-			const std::string setting = format_setting( registry.placement( index, layout ), registry.options( index ),
-			                                            registry.values( index, layout ) );
+			const std::string    setting = format_setting( registry.placement( index, layout ), registry.options( index ),
+			                                               registry.values( index, layout ) );
 			shared.m_elements.push_back( { element->m_id, setting } );
 		}
 

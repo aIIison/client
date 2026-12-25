@@ -28,6 +28,7 @@ namespace p2sr::tests {
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
 			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
+
 			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run",
 			                  reasons, rules ? 1u : 0u, 0u };
 			setup.m_mode   = run_mode_t::run;
@@ -50,6 +51,12 @@ namespace p2sr::tests {
 			return preflight::build_lines( setup, lines, preflight::max_lines );
 		}
 
+		// whether an attempt with this reason doesn't count. Practice earlier in it isn't among the counting reasons:
+		// the timers remember it themselves.
+		bool stops_counting( reason_t reason ) {
+			return reason == reason_t::practice_earlier || run_mode::counting_reasons( bit( reason ) ) != 0;
+		}
+
 		// every line of one reason has a title, a note, its place, and a fix or a note on when it clears (but the
 		// fixes' line for what it can't name), and says whether it stops an attempt counting.
 		bool reason_has_usable_line( reason_t reason ) {
@@ -60,7 +67,7 @@ namespace p2sr::tests {
 			for( std::size_t at = 0; at < count; ++at ) {
 				usable = usable && ( lines[ at ].m_can_fix || lines[ at ].m_when[ 0 ] || reason == reason_t::fixes ) &&
 				         lines[ at ].m_title[ 0 ] && lines[ at ].m_note[ 0 ];
-				usable = usable && lines[ at ].m_counts == ( run_mode::counting_reasons( bit( reason ) ) != 0 ) &&
+				usable = usable && lines[ at ].m_counts == stops_counting( reason ) &&
 				         lines[ at ].m_index == static_cast< std::int32_t >( at );
 			}
 
@@ -152,8 +159,8 @@ namespace p2sr::tests {
 			if( !no_hold )
 				return false;
 
-			const std::size_t both = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ),
-			                                    tested );
+			const std::size_t both      = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ),
+			                                         tested );
 			const std::size_t practices = lines_for( stock_setup( bit( reason_t::practice ) ), practice );
 			const bool        same_key =
 			    both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) &&
@@ -447,7 +454,7 @@ namespace p2sr::tests {
 			rig.m_log.m_setup                  = stock_setup( bit( reason_t::rules ) );
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
-			const bool                  fixed = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
+			const bool                  fixed  = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
 			screen.remove( );
 
 			return opened && fixed;
@@ -610,6 +617,7 @@ namespace p2sr::tests {
 
 			// the start is held.
 			preflight::PreflightScreen& screen = rig.m_screen;
+
 			const bool held = screen.start( chamber( "sp_a1_intro2" ) ) && screen.holding( ) && screen.showing( ) &&
 			                  g_starts.m_log.empty( ) && rig.m_log.m_log.empty( );
 
@@ -763,6 +771,8 @@ namespace p2sr::tests {
 			    { reason_t::cheats_earlier, false, false, true, true },
 			    { reason_t::timescale_earlier, false, true, true, false },
 			    { reason_t::timescale_earlier, true, false, false, true },
+			    { reason_t::practice_earlier, false, true, true, false },
+			    { reason_t::practice_earlier, true, false, false, true },
 			    { reason_t::rules, false, true, true, false },
 			    { reason_t::rules, true, false, false, true },
 			    { reason_t::development, false, false, true, false },
@@ -809,6 +819,7 @@ namespace p2sr::tests {
 			// going on with the run, from a save.
 			preflight::start_t goes_on = chamber( "save" );
 			goes_on.m_run_goes_on      = true;
+
 			const bool held   = screen.start( goes_on ) && screen.holding( ) && g_starts.m_log == "start restart;";
 			const bool played = screen.play( ) && screen.start( goes_on ) && !screen.showing( ) &&
 			                    g_starts.m_log == "start restart;start save;start save;";

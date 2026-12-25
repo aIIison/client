@@ -34,13 +34,13 @@ own mouse moves the view:
      mouse puts both back as the player had them;
    - the **count divider** to a large number (srconfigs' default is 500), so the game sees one
      count only after the mouse moved that many raw counts. The player has time to stop. A
-     snap never has a divider of its own (#1326): it is always the Auto count divider's or the
+     snap never has a divider of its own (#1326): it is always the Automatic divider's or the
      Count divider row's.
    - An **axis lock** (#1326), on a snap or a mini-snap: *Both axes*, *Yaw only* (pitch locked:
      sensitivity 0.0001, the game's least, and `m_yaw` carries the yaw turn, srconfigs'
      `sens_horiz_only`) or *Pitch only* (yaw locked: `m_yaw 0`, srconfigs' `sens_vert_only`).
      The hint says "Pitch locked" or "Yaw locked". A srconfigs turn step is pitch locked too.
-     Pitch held at 0.0001 still turns 0.0000022 degrees a game count; with Auto count divider on
+     Pitch held at 0.0001 still turns 0.0000022 degrees a game count; with Automatic divider on
      its divider is the larger of the yaw axis's and the Count divider row's, so stray vertical
      hand movement barely reaches it, as srconfigs' one divider on both axes does. Nothing takes
      counts away: every lock is a setting or a DPI (#1396).
@@ -49,7 +49,7 @@ own mouse moves the view:
      `ceil(|dP| / size)` counts and yaw `round(|dY × pitch counts / dP|)`, at least 1, so a count
      turns at most `size` degrees of pitch. A mini-snap with no pitch change takes its counts
      from the yaw and leaves pitch free, turning as much a count, as srconfigs does. Its divider
-     with Auto count divider on is per axis at the player's own speed; off, srconfigs' one
+     with Automatic divider on is per axis at the player's own speed; off, srconfigs' one
      `round(sensitivity / own)` on both axes. They keep moving and bhopping and aim by eye. Its
      hint reads "Mini-snap · about 20° up 95° right · keep moving".
 2. **Snap.** The player looks up or down to the clamp (or the known yaw), then moves the mouse
@@ -83,9 +83,9 @@ belongs there, after `RawMouseLatch::read`:
 (`GetMouseDelta`, slot 161) and whatever `m_rawinput` is, so the same divider hooks that read
 (docs/re/raw_mouse.md, "Linux: the count divider's read"). It works with the mouse thread off too.
 
-### Auto count divider
+### Automatic divider
 
-A Settings row, "Auto count divider" (the feature's section; decision of 2026-12-17, #1296).
+A Settings row, "Automatic divider" (the feature's section; "Auto count divider" at first, decision of 2026-12-17, #1296).
 Normal mouse look is never divided: the divider is 1 and the player's own sensitivity and `m_yaw`
 stand, exactly 1:1. Only while a snap is armed, the client picks the divider per axis so the snap
 fires after exactly the physical mouse distance the player would move to turn that angle at their
@@ -115,7 +115,7 @@ a landed angle are the game's.
 | Piece | Status | Why |
 |---|---|---|
 | Viewsnaps (arm, next, prev, reset, divider) | `allowed` | Every value it sets is Functional and legal (sensitivity and m_yaw non-NaN, m_rawinput any, sar_dpi_scale any). |
-| Arming at a load (Arm at a challenge mode load, on by default) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
+| Arming at a load (Arm when the map loads, on by default) | Run mode: challenge mode only | Automation may only run non-functional commands in a run, except in CM, where functional values that could be set by hand before the run may be. Matches the Load rules' "movement rows change at a load only in Practice and CM". |
 | Angle decay fix (minor, small) | `allowed` | SAR's minor and small patches are allowed Functional commands on rules.portal2.sr. The major patch stays unbuilt. |
 | "Record snap from this view" | `practice_only` | A route-building tool; reads the view, changes nothing. |
 
@@ -148,7 +148,9 @@ struct snap_route_t {
 ```
 
 - **Routes are stored as the trigger sets are** (#1306): one `<map>.viewsnaps.json` per map
-  (`{ "version", "credit", "routes" }`), read once at start, never per frame.
+  (`{ "version", "credit", "routes" }`), never read per frame. The base set is read once at start. The player's files are
+  read again when Settings › Viewsnaps opens, when an import is previewed, and before one is written or deleted. One that
+  can't be read isn't used: Settings › Viewsnaps, and `p2sr.log` at the start, name it with the reason.
   - **Base set:** `src/features/viewsnaps/base/`, shipped as `<core folder>/viewsnaps/base/`, is
     handled as the trigger base sets are (docs/triggers.md, "The base set"; #1369). It was
     converted from srconfigs' `viewsnap.cfg` (Unlicense, `p2sr/srconfigs`, file
@@ -161,44 +163,67 @@ struct snap_route_t {
       `<user data>/viewsnaps/base/`, replacing it as a whole when it differs, unless the installed
       set came online from a later commit. The client reads that folder; the shipped one only
       while nothing is installed yet or the shipped commit is later (`base_to_read`, chosen once
-      per start for the feature and its page).
-    - **Updated online:** then, unless **Update the community viewsnap routes**
+      per start).
+    - **Updated online:** then, unless **Keep community routes up to date**
       (`viewsnaps_base_updates`, Settings › Viewsnaps, on by default) is off, the same worker asks
       GitHub for srconfigs' latest commit at most once a day (`<user data>/viewsnaps/update.json`).
       A later commit's `viewsnap.cfg` is downloaded from `raw.githubusercontent.com`, converted
       with `parse_srconfigs_routes` and replaces `viewsnaps/base/` as a whole; it is read from the
-      next start. Any failure leaves the installed set as it was, and `p2sr_status` says why on its
-      `viewsnaps update:` line. The GitHub request, the daily interval, `update.json`,
-      `upstream.json` and the folder swap are shared with the triggers in `util/upstream.h`.
+      next start. A download that fails leaves the installed set as it was, and `p2sr_status` says
+      why on its `viewsnaps update:` line. The GitHub request, the daily interval, `update.json`,
+      `upstream.json` and replacing a set file by file are shared with the triggers in
+      `util/upstream.h` (docs/triggers.md, "Updating online").
     - `viewsnaps/user/` is never read or written by either.
   - **Player routes:** `<user data>/viewsnaps/user/<map>.viewsnaps.json`. A map's routes are a
     set, as a trigger set is (#1315): the player's file for the map replaces its base file as a
     whole (an empty file too), else the base file is used; never both. An edit in the route
     editor panel or Record snap writes the whole set as the player's file, so the first edit of
-    a base set makes it their own; Reset to base deletes only their file. The base files change
+    a base set makes it their own; Reset to community deletes only their file. The base files change
     only with a client update, and a player's file is never touched by one. Share (the shared
     Share panel, kind `viewsnaps`) exports a map's set as a code or file and imports one for the
-    map loaded, saving it as the player's own. Format version 3 (#1326): a step's `kind` is
+    map loaded, which replaces the player's own; the panel says so when there is one. Format
+    version 3 (#1326): a step's `kind` is
     `snap`, `turn`, `fixed` or `mini` and its `lock` `both`, `yaw` or `pitch`; a version 2
     file's `full`, `pitch_only` and `yaw_only` kinds read as a snap with that lock and its
     `divider` is dropped, and the file is rewritten once at start. A version 1 file (from when
     the player's routes sat beside the base ones) also gets the base routes it didn't replace
     appended. The converter locks an axis a srconfigs snap doesn't turn. Routes an older version kept in the config
-    (`viewsnaps.routes`) join their map's set at the next start, silently.
+    (`viewsnaps.routes`) join their map's set at the next start, silently; those whose file can't be changed then
+    wait there.
+    - **Only a file that is as the client left it is changed** (#1918). Before each write or delete the client reads it
+      again, and waits up to half a second for one that another program holds. One that can't be read in full, or that a
+      newer client made, stays as it is and the edit is refused; only an import may replace it, and says so before. One
+      that changed meanwhile is taken in, and the player makes the edit again on what it holds now. Routes that can't be
+      saved are used until the game closes.
+    - **A file is for the map it is named after,** whatever map its routes name. The game names a workshop map
+      `workshop/<number>/<file>`, and a new version of it gets another number: its routes go by the file alone
+      (`route_map`), so the new version has them. Two workshop maps with the same file name therefore share their routes:
+      nothing tells them from two versions of one map. One with the file name of a map of the game's has its routes in
+      `workshop_<file>`, as that chamber's fit nothing there.
   - **Which route a map arms** is kept per map in `viewsnaps.picks` (`picks_setting`; one
     `<map> <key>` line each, the key from `pick_key`, matched by `pick_matches`) and set with
     `Viewsnaps::pick`; it is chosen on Settings, not in the route editor. Route choices come only
     from the route data (#1326): a map's route row offers its routes, each choice's id the pick
-    key after its prefix (`viewsnap_crazy_box=hard` for a srconfigs choice route). With no pick
-    the first route in the file that holds arms. The old `viewsnap_crazy_box` and
+    key after its prefix (`viewsnap_crazy_box=hard` for a srconfigs choice route); the row follows
+    each edit and import at once. With no pick the first route in the file that holds arms. A pick goes
+    by the route's name: a new route gets a free one, a rename takes the pick along and is refused a
+    name that another route of the same place or the map's picked route has, and a deleted route takes
+    its pick with it. The old `viewsnap_crazy_box` and
     `viewsnap_secret_panel` settings are gone; a value they kept moves into the picks once.
+    - A reset or an import that takes the picked route away leaves the map's line in the setting, so that the choice
+      comes back with the community's route. It never goes to another one: before a route with that name is saved,
+      whether made, renamed or imported, the line is taken out (#1918).
+    - `route_for` finds the route that arms where the player is, and so what the route editor and Settings › Viewsnaps
+      call in use. On a map that isn't loaded, that is every route that arms in one way or another it is played
+      (`routes_in_use`). It is found again at each load, and when Practice is switched in the level.
 - The place filter reuses Load rules' place and category (`import/load_rule.h` and
-  `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one.
+  `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one. For a route, Practice
+  counts as the mode the chamber was loaded in (`route_conditions`).
 - **SAR import:** `sar_dpi_scale` becomes the divider row; `viewsnap`, `viewsnap_delta`,
   `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
   that step; `viewsnap_next`/`viewsnap_prev`/`reset_sens` become the feature's binds; per-map
   routes in `sar_on_load` become player routes (or match a built-in one and are dropped);
-  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` maps to nothing (skipped with a reason); `viewsnap_crazy_box` and
+  `viewsnap_dpi_scale` and `viewsnap_show_info` map to the rows below; `viewsnap_enable_on_load` sets Arm when the map loads; `viewsnap_crazy_box` and
   `viewsnap_secret_panel` set the route row that offers `<svar>=<value>`, so the pick lands in
   `viewsnaps.picks`.
   The "Viewsnaps are SAR's." skips in `sar_tables.h` go.
@@ -206,11 +231,16 @@ struct snap_route_t {
 ## UI (no console)
 
 - **Session settings > Viewsnaps and Settings > Viewsnaps** (the same settings):
-  Viewsnaps (on by default since #1396), Auto count divider, Count divider (number, default
-  500, shown only while Auto is off), Arm at a challenge mode load (on by default, #1396), Show
-  the snap hint (on by default since #1396), and one route choice row per map with several
-  routes (Session shows only the map loaded). With Arm at a challenge mode load on, a challenge
-  mode load arms the route's first snap; nothing else arms at a load (#1314). It arms at the map load itself (the client's level init), before any
+  Viewsnaps (on by default since #1396), Automatic divider, Count divider (number, default
+  500, shown only while the automatic one is off), Arm when the map loads (on by default, #1396), Show
+  the hint (on by default since #1396), and one route choice row per map with several
+  routes (Session shows only the map loaded). With Arm when the map loads on, a challenge
+  mode load arms the route's first snap, in Practice too; nothing else arms at a load (#1314), and a demo's load arms
+  nothing. It needs a key for Arm
+  next snap, its own or that of a custom action that runs it (#1853): without one a load, and Try snap in the route
+  editor, arm nothing and say why. Switched off, it puts back a snap that a load armed, and so does the next load that
+  arms none. It arms at the map load itself
+  (the client's level init), before any
   frame of the map reads the mouse, so the player's first input, and anything the mouse moved
   during the load, is already divided; the restart told at the level start after it leaves the
   snap armed (#1378).
@@ -221,19 +251,21 @@ struct snap_route_t {
   angles go through the shared formatters.
   Since #1368 a card like the attempt element's, in the bottom left corner by default (the status
   chips' margins): the snap's kind and "1 / 2" on the title row, then a row each for Move, a
-  mini-snap's Aim and the Lock, and one short warning line (mouse smoothing, zoom). Like srconfigs the client never detects that a snap landed: no
+  mini-snap's Aim and the Lock, and one short warning line (mouse smoothing, zoom). Where a load armed nothing for want
+  of a key, the card says so instead: once per chamber, for about ten seconds. Like srconfigs the client never detects
+  that a snap landed: no
   "landed" message, no automatic next snap and no bar toward the target (that would be an aim
   assist); the player presses Arm next snap, Previous snap or Reset mouse. A restarted map or a
   reset run (restart, auto restart, loading the run's start) disarms the snap and puts the
   player's mouse values back at once, as Reset mouse does. Nothing runs per frame
   while a snap is armed. Turning the feature on changes nothing until a snap
   arms; the Session rows show the binds under the
-  switch and the Count divider only while Auto count divider (on by default) is off.
+  switch and the Count divider only while Automatic divider (on by default) is off.
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
   page): opened from Edit viewsnaps on Session settings' Tools heading and the
   Route editor bind (#1325), in Run mode as in Practice. It shows the map loaded now only: where its
-  set comes from ("Your own routes for this map", "The base routes: an edit makes them your
-  own"), Reset to base (Delete all without a base set; a second press confirms), every route of
+  set comes from ("Your own routes for this map", "The community routes: an edit makes them your
+  own"), Reset to community (Delete all without community routes; it asks first, with what goes), every route of
   the set editable, a route's steps as rows (from, to, kind, axis lock, hint), New route, Share.
 - **Record snap from this view** (Run mode and Practice: it only reads the view): a button on
   the panel and a bind. First press
@@ -253,7 +285,7 @@ struct snap_route_t {
   against the other screens.
 - **One hidden game run** (`tests/game/viewsnaps.ps1`, Windows): load a map with a route, arm,
   send counts through the platform's test hook (never real input), check the logged view is the
-  target, reset, check the saved values are back.
+  target, reset, check the saved values are back; a demo's load after challenge mode arms nothing.
 
 ## Tasks
 
@@ -304,7 +336,7 @@ one before merged.
 ### Wave B
 
 **V5. Viewsnaps feature** · `needs-game` `os:windows` `area:features`
-- Goal: the "Auto count divider" row (see "Auto count divider"; reworked to a per-axis divider
+- Goal: the "Automatic divider" row (see "Automatic divider"; reworked to a per-axis divider
   while armed by #1296), plus arm, next, prev, reset, saved values with crash restore, auto-arm at load with the Run
   mode rule, the binds, the Settings rows, the HUD hint, the feature table row
   (`allowed`), the `docs/verification.md` entry, the wiki pages, `p2sr_snap` for

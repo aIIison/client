@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 // keeping a data set up to date with its GitHub repository: asking for the latest commit, downloading and
 // replacing the set, and the worker that does it.
@@ -110,6 +111,63 @@ namespace p2sr::upstream {
 			std::error_code error_code;
 			fs::remove_all( folder, error_code );
 		}
+
+		// the names of what is in a folder, listed before anything in it moves.
+		std::vector< fs::path > names_in( const fs::path& folder, std::error_code& error_code ) {
+			std::vector< fs::path > names;
+
+			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
+			     it.increment( error_code ) )
+				names.push_back( it->path( ).filename( ) );
+
+			return names;
+		}
+
+		// one file over another. Windows refuses that while a program has the old one open, but lets it be deleted.
+		bool move_over( const fs::path& from, const fs::path& to, std::error_code& error_code ) {
+			fs::rename( from, to, error_code );
+			if( !error_code )
+				return true;
+
+			fs::remove( to, error_code );
+			fs::rename( from, to, error_code );
+
+			return !error_code;
+		}
+
+		// from's files into to, each over the old one of its name, and then to's others go. the manifest comes last:
+		// without it a set counts as none, so half of one is never taken for whole.
+		bool move_set( const fs::path& from, const fs::path& to, std::error_code& error_code ) {
+			const std::vector< fs::path > names = names_in( from, error_code );
+			if( error_code )
+				return false;
+
+			fs::remove( to / manifest_file, error_code );
+			if( error_code )
+				return false;
+
+			// the new files.
+			for( const fs::path& name : names ) {
+				if( name != manifest_file && !move_over( from / name, to / name, error_code ) )
+					return false;
+			}
+
+			// the old ones it doesn't have.
+			const std::vector< fs::path > installed = names_in( to, error_code );
+			if( error_code )
+				return false;
+
+			for( const fs::path& name : installed ) {
+				if( std::find( names.begin( ), names.end( ), name ) != names.end( ) )
+					continue;
+
+				fs::remove_all( to / name, error_code );
+				if( error_code )
+					return false;
+			}
+
+			return move_over( from / manifest_file, to / manifest_file, error_code );
+		}
 	}
 
 	// -- the manifest --
@@ -208,42 +266,16 @@ namespace p2sr::upstream {
 
 	// -- updating --
 
-	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old,
-	                     std::string& problem ) {
-		const fs::path  target_path = fs::u8path( target );
-		const fs::path  fresh_path  = fs::u8path( fresh );
-		const fs::path  old_path    = fs::u8path( old );
+	bool replace_set( const std::string& target, const std::string& fresh, std::string& problem ) {
+		const fs::path  to = fs::u8path( target );
 		std::error_code error_code;
+		fs::create_directories( to, error_code );
 
-		// move the old folder aside.
-		remove_folder( old_path );
+		if( !error_code && move_set( fs::u8path( fresh ), to, error_code ) )
+			return true;
 
-		const bool had_target = fs::exists( target_path, error_code );
-		if( had_target ) {
-			fs::rename( target_path, old_path, error_code );
-
-			if( error_code ) {
-				problem = "can't move " + target + " aside: " + error_code.message( );
-				return false;
-			}
-		}
-
-		// put the new one in its place; if that fails, the old one comes back.
-		fs::rename( fresh_path, target_path, error_code );
-
-		if( error_code ) {
-			problem = "can't move the new set into " + target + ": " + error_code.message( );
-
-			std::error_code restore_error;
-			if( had_target )
-				fs::rename( old_path, target_path, restore_error );
-
-			return false;
-		}
-
-		remove_folder( old_path );
-
-		return true;
+		problem = "can't replace the set in " + target + ": " + error_code.message( );
+		return false;
 	}
 
 	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options,
@@ -283,18 +315,15 @@ namespace p2sr::upstream {
 		if( latest.m_commit == installed.m_commit || latest.m_committed_at <= installed.m_committed_at )
 			return true;
 
-		// downloaded and converted beside base/, so a failure leaves base/ whole.
+		// downloaded and converted beside base/, so a download that fails leaves base/ whole.
 		const fs::path staging = root / "base.download";
 		const fs::path fresh   = root / "base.new";
 		remove_folder( staging );
 		remove_folder( fresh );
 		fs::create_directories( staging, error_code );
 
-		bool replaced = convert( options, latest, staging.u8string( ), fresh.u8string( ), result.m_problem );
-		if( replaced ) {
-			const fs::path old = root / "base.old";
-			replaced = replace_folder( base.u8string( ), fresh.u8string( ), old.u8string( ), result.m_problem );
-		}
+		const bool replaced = convert( options, latest, staging.u8string( ), fresh.u8string( ), result.m_problem ) &&
+		                      replace_set( base.u8string( ), fresh.u8string( ), result.m_problem );
 
 		// whatever happened, leave nothing half-done.
 		remove_folder( staging );

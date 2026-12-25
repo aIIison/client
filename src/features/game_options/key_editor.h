@@ -53,8 +53,8 @@ namespace p2sr::game_options {
 		bool finish( const GameOptionsModel::before_t& before, const std::string& text, bool done );
 
 		// the edits' parts, without Undo.
-		bool add_job( std::int32_t code, const std::string& command, const settings::place_t& place, bool runs_too );
-		bool add_everywhere( std::int32_t code, const std::string& command );
+		bool          add_job( std::int32_t code, const std::string& command, const settings::place_t& place, bool runs_too );
+		bool          add_everywhere( std::int32_t code, const std::string& command );
 		std::uint32_t make_action( const std::string& command );
 		std::uint32_t copy_of( std::uint32_t action );
 		std::uint32_t action_for( const std::string& command, const settings::place_t& place );

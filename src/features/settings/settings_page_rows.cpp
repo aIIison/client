@@ -112,6 +112,17 @@ namespace p2sr::settings {
 		dirty( "highlight" );
 	}
 
+	void SettingsScreen::take_highlight( ) {
+		if( m_highlight < 0 )
+			return;
+
+		shown_model( ).set_focus( static_cast< setting_id_t >( m_highlight ), true );
+		m_highlight = -1;
+
+		dirty( "highlight" );
+		dirty( page_shown( ) ? "page_rows" : "rows" );
+	}
+
 	bool SettingsScreen::move_page_focus( std::int32_t direction ) {
 		if( !m_page_model.move_focus( direction ) )
 			return false;
@@ -131,6 +142,11 @@ namespace p2sr::settings {
 	void SettingsScreen::focus_page_section( std::int32_t section ) {
 		if( section >= 0 && m_page_model.focus_section( static_cast< std::size_t >( section ) ) )
 			dirty( "page_rows" );
+	}
+
+	void SettingsScreen::hover_row( setting_id_t setting ) {
+		if( m_page_hover )
+			m_page_hover( m_page_hover_context, setting );
 	}
 
 	bool SettingsScreen::page_row_key( std::int32_t key, bool shift ) {
@@ -154,7 +170,7 @@ namespace p2sr::settings {
 		if( key == ui_key::escape )
 			return m_colours.showing( ) || close_innermost( );
 
-		if( field || rows_covered( ) )
+		if( field || rows_covered( ) || match_key( key ) )
 			return true;
 
 		if( control ) {
@@ -163,6 +179,8 @@ namespace p2sr::settings {
 
 			return true;
 		}
+
+		take_highlight( );
 
 		switch( key ) {
 		case ui_key::up:

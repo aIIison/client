@@ -76,9 +76,11 @@ namespace p2sr::viewsnaps {
 		// srconfigs' categories as the client names where the player is.
 		const char* category_label( const std::string& category ) noexcept {
 			constexpr const char* names[][ 2 ]{
-			    { "sp_cm", "single player CM" }, { "coop_cm", "coop CM" },
-			    { "solocoop", "Solo Co-op" },    { "amc", "coop" },
-			    { "fullgame", "fullgame" },
+			    { "sp_cm", "single player CM" },
+			    { "coop_cm", "coop CM" },
+			    { "solocoop", "Solo Co-op" },
+			    { "amc", "coop" },
+			    { "fullgame", "full game" },
 			};
 
 			for( const auto& name : names ) {
@@ -224,6 +226,7 @@ namespace p2sr::viewsnaps {
 		bind.value( "confirm_reset", m_confirm_reset );
 		bind.value( "user_set", m_user_set );
 		bind.value( "reset_label", m_reset );
+		bind.value( "reset_question", m_reset_question );
 		bind.value( "origin", m_origin );
 		bind.value( "previewing", m_previewing );
 		bind.value( "editable", m_editable );
@@ -279,6 +282,7 @@ namespace p2sr::viewsnaps {
 		sources.m_kind      = share::kind_t::viewsnap_routes;
 		sources.m_version   = file_version;
 		sources.m_user_data = m_sources.m_user_data;
+		sources.m_unnamed   = true;
 
 		share::panel_actions_t& actions = sources.m_actions;
 		actions.m_name                  = member_callback< &ViewsnapsPanel::share_name >;
@@ -380,8 +384,13 @@ namespace p2sr::viewsnaps {
 		if( m_model == invalid_model )
 			return;
 
+		const Viewsnaps&  snaps = *m_sources.m_viewsnaps;
+		const std::string map   = snaps.here( ).m_map;
+
+		if( map != m_shown_map )
+			leave_map( map );
+
 		// Record snap from this view added to another route: it opens.
-		const Viewsnaps&   snaps   = *m_sources.m_viewsnaps;
 		const std::int32_t editing = snaps.editing( );
 		if( editing >= 0 && !m_previewing )
 			m_open_index = editing;
@@ -404,6 +413,17 @@ namespace p2sr::viewsnaps {
 			list_steps( *route );
 
 		m_sources.m_ui->dirty_all( m_model );
+	}
+
+	// another map's set shows from now on: what was open, asked or previewed was the last one's.
+	void ViewsnapsPanel::leave_map( const std::string& map ) {
+		m_shown_map     = map;
+		m_confirm       = -1;
+		m_confirm_reset = false;
+		m_note[ 0 ]     = '\0';
+
+		m_share.close( );
+		set_open( -1 );
 	}
 
 	// the set's routes in its order: the player's file, else the base set (or an import's preview).
@@ -455,7 +475,10 @@ namespace p2sr::viewsnaps {
 		m_in_map        = !map.empty( );
 		m_user_set      = m_in_map && !m_previewing && origin == set_origin_t::user;
 		m_confirm_reset = m_confirm_reset && m_user_set;
-		copy_text( m_reset, snaps.base_available( ) ? "Reset to community" : "Delete all" );
+
+		const bool community = snaps.base_available( );
+		copy_text( m_reset, community ? "Reset to community" : "Delete all" );
+		copy_text( m_reset_question, community ? revert_question : delete_question );
 
 		if( !m_in_map )
 			copy_text( m_origin, "" );
@@ -463,16 +486,20 @@ namespace p2sr::viewsnaps {
 			copy_text( m_origin, "An import, shown until you import or cancel it" );
 		else if( origin == set_origin_t::user )
 			copy_text( m_origin, "Your own routes for this map" );
+		else if( origin == set_origin_t::unread )
+			copy_text( m_origin, "Your file for this map can't be read, so edits aren't kept. Settings > Viewsnaps says why." );
 		else if( origin == set_origin_t::base )
 			copy_text( m_origin, "The community routes: an edit makes them your own" );
 		else
 			copy_text( m_origin, "No routes for this map yet" );
 
 		// the one line an empty list shows.
-		if( m_in_map )
-			copy_text( m_map, "No viewsnap route for " + settings::map_label( map ) + " yet." );
-		else
+		if( !m_in_map )
 			copy_text( m_map, "Load a map to edit its routes here." );
+		else if( origin == set_origin_t::unread )
+			copy_text( m_map, m_origin );
+		else
+			copy_text( m_map, "No viewsnap route for " + settings::map_label( map ) + " yet." );
 	}
 
 	// what Record snap from this view does next.

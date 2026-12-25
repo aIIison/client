@@ -30,9 +30,8 @@ namespace p2sr {
 		if( !m_globals || !create )
 			return false;
 
-		// CreateViewModel's own code says where the entity list and the player's handles are.
-		m_entity_list = create.mark( 2 ).lead( ).as< const sdk::CBaseEntityList* const* >( );
-		m_handles     = create.mark( 1 ).value< std::int32_t >( );
+		// CreateViewModel's own code says where the entity list is.
+		m_entity_list = create.mark( 1 ).lead( ).as< const sdk::CBaseEntityList* const* >( );
 
 		return installed( );
 	}
@@ -56,9 +55,9 @@ namespace p2sr {
 		if( !player )
 			return true;
 
-		// the data map has to agree with CreateViewModel on where the handles are.
+		// are the player's fields found?
 		const auto& fields = sdk::CBasePlayer::fields( );
-		if( fields.m_hViewModel.offset( ) != m_handles || !fields.m_hActiveWeapon.known( ) ) {
+		if( !fields.m_hViewModel.known( ) || !fields.m_hActiveWeapon.known( ) ) {
 			remove( );
 			return false;
 		}

@@ -71,9 +71,9 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Signature (Windows):** `55 8B EC 51 53 8B 5D 08 56 57 33 FF 89`;
   the prologue `55 8B EC 51 53` is 5 bytes, no relative
   instruction in it.
-- **Signature (Linux):** `55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66 83 7E 1A 00 8B 87 10
-  20 00 00 89 C2 0F 85`, `server.so` `0xa84690`, cdecl `( this, info )`: the same `+0x1a` test and
-  `+0x2010` read. Prologue 6 bytes (`push ebp; push edi; push esi; push ebx; xor ebx, ebx`), no
+- **Signature (Linux):** `55 57 56 53 31 DB 83 EC 0C 8B 74 24 20 8B 7C 24 24 66`, `server.so`
+  `0xa84690`, cdecl `( this, info )`. The same `+0x1a` test and `+0x2010` read come right after
+  it. Prologue 6 bytes (`push ebp; push edi; push esi; push ebx; xor ebx, ebx`), no
   relative instruction.
 - **Matches:** 1 in the analysed server.dll; 1 in `server.so`.
 - **How found (Linux):** the `+0x2010` operand (`10 20 00 00`) in a function that also reads
@@ -121,9 +121,8 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Signature (Windows):** `55 8B EC 56 8B F1 8B 4D 08 8B 01 8B 50 14`.
   The entity info array starts at `list + 4` (`CBaseEntityList::m_EntPtrArray`), each info is `0x18` bytes
   (`sizeof( CEntInfo )`) with the serial at `+4` (`CEntInfo::m_SerialNumber`).
-- **Signature (Linux):** `53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18 81 FA ? ? ? ? 75 ? 8B 40
-  24 85 C0 74 ? 83 AB 1C 00 03 00 01 83 AB 18 00 03 00 01`, `server.so` `0x7ac6f0`, whole up to its
-  two counter decrements. It is slot 1 of `CGlobalEntityList`'s vtable (`0xd73efc`, typeinfo
+- **Signature (Linux):** `53 83 EC 08 8B 44 24 14 8B 5C 24 10 8B 10 8B 52 18`, `server.so`
+  `0x7ac6f0`. It is slot 1 of `CGlobalEntityList`'s vtable (`0xd73efc`, typeinfo
   name `17CGlobalEntityList`; slot 0 is OnAddEntity `0x7ac650`), stored once (`0xd73f00`). The
   list's constructor (`0x4ca870`) lays out the same array: entries from `+4`, `0x18` bytes, the
   serial at `+4`, up to `+0x30004`. The removal (`0x4cab00`) builds `( serial << 16 ) | slot` in
@@ -153,9 +152,8 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
 - **Used by:** `src/fixes/stability/steam_logon.cpp` (detour), #547.
 - **Signature (Windows):** `55 8B EC 83 EC 08 53 56 57 8B F1 E8 ? ? ? ? 8B`;
   prologue 6 bytes, before the relative call. The name is ours.
-- **Signature (Linux):** `55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B 5C 24 48 8B 6C 24 4C E8 ? ?
-  ? ? 83 F8 02 74 ? 83 3D ? ? ? ? 01 7E ? 83 FB 0E 0F 87`, `engine.so` `0x56f5d0`, cdecl `( this,
-  client, reason, text )`, up to the switch on the reason. Prologue 7 bytes (`push ebp; push
+- **Signature (Linux):** `55 57 56 53 83 EC 2C 8B 7C 24 40 8B 74 24 44 8B`, `engine.so`
+  `0x56f5d0`, cdecl `( this, client, reason, text )`. Prologue 7 bytes (`push ebp; push
   edi; push esi; push ebx; sub esp, 0x2c`), before the relative call. The server's flag the
   "No Steam logon" cases test is at `+0xc8` here.
 - **Matches:** 1; 1 in `engine.so`.
@@ -186,14 +184,13 @@ by prefix. Match counts come from a byte scan of the copied files, each hit then
   type.
 - **Used by:** `steam_logon.cpp` (vtable slot), #547.
 - **Signature (Windows):** `? ? ? ? 89 58 0C 89 58 10 3B F3 74 ? B9 ? ? ? ? 85 C9 74 ? 6A`
-  at the constructor code that stores the vtable (`0x1009fc22`); the vtable address is at
-  its start. `6A 71` pushes the callback id 113. Slot 0 is the
+  at the constructor code that stores the vtable (`0x1009fc24`); the vtable address is at
+  its start. Its last byte starts the push of the callback id 113. Slot 0 is the
   three-argument `Run`, slot 1 `Run(param)`, slot 2 the size
   `0x10`.
-- **Signature (Linux):** `C7 43 5C ? ? ? ? C7 43 68 00 00 00 00 C7 43 6C 00 00 00 00 C7 43 70 00 00 00
-  00 85 DB 0F 84 ? ? ? ? 8D 43 5C 83 EC 08 89 5B 68 C7 43 6C ? ? ? ? 6A 71`, `engine.so`
-  `0x3c6042` in CSteam3Client's constructor (`0x3c6020`): it stores the callback's vtable
-  (`0x777bc8`, operand at `+3`), the handler (`0x3c5b20`, at `+0x6c`) and registers callback
+- **Signature (Linux):** `5C ? ? ? ? C7 43 68 00 00 00 00 C7 43`, `engine.so`
+  `0x3c6044` in CSteam3Client's constructor (`0x3c6020`): it stores the callback's vtable
+  (`0x777bc8`, operand at `+1`), the handler (`0x3c5b20`, at `+0x6c`) and registers callback
   113. Slot 0 (`0x3c6490`) calls the handler with the param,
   slot 1 (`0x3c6a70`) is the three-argument `Run`, which forwards to slot 0, and slot 2
   returns the size `0x10`. The handler reads the reason at `param + 0xc`, as on Windows.

@@ -89,7 +89,9 @@ namespace p2sr {
 
 		// run_part.cpp: what each feature gets from the client, and what its callbacks do.
 		timer::timer_sources_t timer_sources( ) const;
-		std::uint32_t          not_legal( ) const;
+		std::uint32_t          not_legal( timer_kind_t timer ) const;
+		std::uint32_t          attempt_not_legal( ) const;
+		std::uint32_t          fullgame_not_legal( ) const;
 
 		bool may_upload( const char*& why ) const;
 		void guard_failed( const char* why );
@@ -140,7 +142,8 @@ namespace p2sr {
 		takeover::robots_t           takeover_robots( ) const;
 		ghost::demo_state_t          takeover_demo( const char* map, const takeover::robots_t& robots,
 		                                            recorded_partner::run_files_t& files );
-		ghost::demo_state_t          record_demo( const char* map, recorded_partner::run_files_t& files );
+
+		ghost::demo_state_t record_demo( const char* map, recorded_partner::run_files_t& files );
 		ghost::demo_state_t both_demos( const char* map, std::int32_t slot, recorded_partner::run_files_t& files );
 		std::uint32_t       takeover_revision( ) const;
 		void                start_run_at( std::int32_t tick );
@@ -186,7 +189,7 @@ namespace p2sr {
 		run_mode::RunMode m_run_mode;
 
 		fullgame::Timer m_fullgame;      // the autosplitter and load_removal rows
-		std::string     m_saves_folder;  // the game's save folder, which the Fullgame screen reads
+		std::string     m_saves_folder;  // the game's save folder, which the Full game screen reads
 
 		char m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool m_start_challenge{ };             // and whether it is in challenge mode

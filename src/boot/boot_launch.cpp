@@ -1,6 +1,7 @@
 #include "boot_launch.h"
 
 #include "text.h"
+#include "user_data.h"
 
 #include <algorithm>
 
@@ -278,6 +279,16 @@ namespace p2sr::boot {
 
 			line += word;
 		}
+
+		// where the game's start script or its binary stands in a Linux command; command.size( ) without one.
+		std::size_t find_linux_game( const std::vector< std::string >& command ) {
+			for( std::size_t index = 0; index < command.size( ); ++index )
+				for( const char* program : linux_game_programs )
+					if( base_name( command[ index ] ) == program )
+						return index;
+
+			return command.size( );
+		}
 	}
 
 	std::vector< argument_t > split_command_line( const std::string& command_line ) {
@@ -363,10 +374,9 @@ namespace p2sr::boot {
 	}
 
 	std::size_t linux_game_index( const std::vector< std::string >& command ) {
-		for( std::size_t index = 0; index < command.size( ); ++index )
-			for( const char* program : linux_game_programs )
-				if( base_name( command[ index ] ) == program )
-					return index;
+		const std::size_t game = find_linux_game( command );
+		if( game != command.size( ) )
+			return game;
 
 		// only switches: start the game from Steam's libraries.
 		if( command.empty( ) || command[ 0 ][ 0 ] == '-' || command[ 0 ][ 0 ] == '+' )
@@ -374,6 +384,14 @@ namespace p2sr::boot {
 
 		// a command without the game: the switches go at its end.
 		return command.size( ) - 1;
+	}
+
+	std::vector< std::string > linux_game_part( const std::vector< std::string >& command ) {
+		const std::size_t game = find_linux_game( command );
+		if( game == command.size( ) )
+			return command;
+
+		return { command.begin( ) + static_cast< std::ptrdiff_t >( game ), command.end( ) };
 	}
 
 	void add_default_switches( std::vector< std::string >& command, std::size_t game_index ) {
@@ -390,6 +408,14 @@ namespace p2sr::boot {
 
 		command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( game_index + 1 ), missing.begin( ),
 		                missing.end( ) );
+	}
+
+	std::string writable_folders( std::string listed, const std::string& client_folder, const std::string& data_folder ) {
+		for( const std::string& folder : { client_folder, data_folder } )
+			if( !folder.empty( ) && folder.find( ':' ) == std::string::npos )
+				listed = os::join_environment_list( listed, folder, ':' );
+
+		return listed;
 	}
 
 	std::vector< std::string > steam_library_folders( const std::string& library_folders ) {

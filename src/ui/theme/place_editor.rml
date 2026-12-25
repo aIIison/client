@@ -71,6 +71,9 @@
 				</div>
 			</div>
 
+			<!-- which of several counts -->
+			<div class="place-note" data-if="place_several">If more than one fits, one with maps counts first, then the higher one.</div>
+
 			<!-- add and close -->
 			<div class="place-row place-add">
 				<div class="button compact" data-class-disabled="place_full" data-event-click="place_add()">Add a place</div>

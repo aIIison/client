@@ -6,8 +6,10 @@
 #include "files.h"
 #include "folder_watch.h"
 #include "hook.h"
+#include "linux_build.h"
 #include "os.h"
 #include "raw_input.h"
+#include "relaunch.h"
 #include "shell.h"
 #include "snapshot_memory.h"
 #include "test_support.h"
@@ -31,8 +33,8 @@
 namespace p2sr::tests {
 
 	// the register thunk's dispatch has C linkage, so it lives outside the
-	// anonymous namespace below; P2SR_REGISTER_THUNK declares it.
-	P2SR_REGISTER_THUNK( os_test_register_thunk, os_test_register_dispatch )
+	// anonymous namespace below; __register_thunk declares it.
+	__register_thunk( os_test_register_thunk, os_test_register_dispatch )
 
 	namespace {
 		std::uintptr_t g_thunk_esp{ };
@@ -100,7 +102,10 @@ namespace p2sr::tests {
 			if( !memory )
 				return false;
 
-			memory[ 0 ] = 0xc3;
+			// this byte has to be there at the end too.
+			constexpr std::uint8_t kept{ 42 };
+			memory[ 0 ] = kept;
+
 			os::protection_t old_protection{ };
 			os::protection_t restored{ };
 			os::region_t     region{ };
@@ -110,7 +115,7 @@ namespace p2sr::tests {
 			                region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
 			                os::protect( memory, page, old_protection, &restored ) &&
 			                restored == os::protection_t::read && os::query( memory + page - 1, region ) &&
-			                region.m_protection == os::protection_t::read_write && memory[ 0 ] == 0xc3;
+			                region.m_protection == os::protection_t::read_write && memory[ 0 ] == kept;
 
 			os::flush_instruction_cache( memory, page );
 			os::free_pages( memory, page );
@@ -218,12 +223,12 @@ namespace p2sr::tests {
 			return id != 0 && id == os::current_thread_id( );
 		}
 
-		using add_fn_t = int( P2SR_THISCALL* )( void*, int );
+		using add_fn_t = int( __thiscall* )( void*, int );
 
 		VmtHook  g_add_hook;
 		adder_t* g_add_self{ };
 
-		int P2SR_THISCALL_HOOK add_hook( void* self P2SR_EDX, int value ) {
+		int __fastcall add_hook( void* self, __edx, int value ) {
 			g_add_self = static_cast< adder_t* >( self );
 			return g_add_hook.previous< add_fn_t >( )( self, value ) + 100;
 		}
@@ -278,6 +283,74 @@ namespace p2sr::tests {
 
 			return os::environment_variable( name ) == "first" &&
 			       os::environment_variable( "P2SR_TEST_NOT_SET_ANYWHERE" ).empty( );
+		}
+
+		// what remember_boot keeps for a restart doesn't stay for the other tests.
+		void forget_boot( ) {
+			for( const char* name : { "P2SR_BOOT_PATH", "P2SR_BOOT_ARGUMENTS", "P2SR_BOOT_COMMAND_LINE" } )
+				os::set_environment_variable( name, "" );
+		}
+
+		// whether a process ("self" for this one) has the file open, as Linux tells it.
+		bool file_open_in( const std::string& process, const std::filesystem::path& file ) {
+			std::error_code error;
+			for( const auto& entry : std::filesystem::directory_iterator{ "/proc/" + process + "/fd", error } ) {
+				if( std::filesystem::read_symlink( entry.path( ), error ) == file )
+					return true;
+			}
+
+			return false;
+		}
+
+		// the program a restart starts has none of the game's files open. on Windows no program gets them unasked.
+		bool test_restart_files( ) {
+			if( !os::linux_build )
+				return true;
+
+			TempFolder        folder{ "restart_files" };
+			const std::string name = folder.file( "game.vpk" );
+			std::ofstream     game{ name };
+
+			// a program that stays for a moment, in p2sr's place.
+			os::remember_boot( "/bin/sleep", "2" );
+			std::uint32_t     started{ };
+			std::string       problem;
+			const bool        starts  = os::relaunch_after_exit( started, problem );
+			const std::string process = std::to_string( started );
+
+			// both have what they print to.
+			const std::filesystem::path file  = std::filesystem::canonical( name );
+			const bool                  here  = file_open_in( "self", file );
+			const bool                  there = file_open_in( process, file );
+			const bool                  runs  = std::filesystem::exists( "/proc/" + process + "/fd/1" );
+
+			game.close( );
+			forget_boot( );
+
+			return starts && runs && here && !there;
+		}
+
+		// a restart is inside a container when the first start saw its files through another mount namespace. only
+		// Linux has them.
+		bool test_restart_in_container( ) {
+			const char* const first = "P2SR_BOOT_MOUNTS";
+
+			// the first start, and a restart where it ran.
+			os::remember_boot( "p2sr", "" );
+			const bool at_start = os::restarted_in_container( );
+
+			// a restart in another namespace, which keeps the first start's.
+			os::set_environment_variable( first, "mnt:[1]" );
+			os::remember_boot( "p2sr", "" );
+			const bool inside = os::restarted_in_container( );
+
+			// a first start that couldn't tell.
+			os::set_environment_variable( first, "" );
+			const bool unknown = os::restarted_in_container( );
+
+			forget_boot( );
+
+			return !at_start && inside == os::linux_build && !unknown;
 		}
 
 		// a list variable gains an item once, after what was there (the
@@ -840,6 +913,8 @@ namespace p2sr::tests {
 		    { "register_thunk", test_register_thunk },
 		    { "environment_default", test_environment_default },
 		    { "environment_list", test_environment_list },
+		    { "restart_in_container", test_restart_in_container },
+		    { "restart_files", test_restart_files },
 		    { "sync_file", test_sync_file },
 		    { "open_shared", test_open_shared },
 		    { "shell_refusals", test_shell_refusals },

@@ -48,20 +48,17 @@ namespace p2sr::savestates::allocator_hook {
 			static inline Hook< void*( IMemAlloc*, std::size_t size ) >                             m_Alloc;
 			static inline Hook< void*( IMemAlloc*, std::size_t size, const char* file, int line ) > m_AllocDebug;
 
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) > m_Realloc;
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) >
-			    m_ReallocDebug;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) >                             m_Realloc;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) > m_ReallocDebug;
 
 			static inline Hook< void( IMemAlloc*, void* memory ) >                             m_Free;
 			static inline Hook< void( IMemAlloc*, void* memory, const char* file, int line ) > m_FreeDebug;
 
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) > m_Expand;
-			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) >
-			    m_ExpandDebug;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size ) >                             m_Expand;
+			static inline Hook< void*( IMemAlloc*, void* memory, std::size_t size, const char* file, int line ) > m_ExpandDebug;
 
-			static inline Hook< void*( IMemAlloc*, int region, std::size_t size ) > m_RegionAlloc;
-			static inline Hook< void*( IMemAlloc*, int region, std::size_t size, const char* file, int line ) >
-			    m_RegionAllocDebug;
+			static inline Hook< void*( IMemAlloc*, int region, std::size_t size ) >                             m_RegionAlloc;
+			static inline Hook< void*( IMemAlloc*, int region, std::size_t size, const char* file, int line ) > m_RegionAllocDebug;
 
 			static inline Hook< std::size_t( IMemAlloc*, void* memory ) > m_GetSize;
 
@@ -93,15 +90,15 @@ namespace p2sr::savestates::allocator_hook {
 			const auto*   code = reinterpret_cast< const std::uint8_t* >( return_address );
 			std::uint32_t pushed{ };
 			std::memcpy( &pushed, code - 11, sizeof( pushed ) );
-			if( code[ -12 ] != 0x68 || pushed != thread_data_push )
+			if( code[ -12 ] != x86::push_imm32 || pushed != thread_data_push )
 				return false;
 
-			return code[ -7 ] == 0x6a && code[ -6 ] == 0x01 && code[ -5 ] == 0xe8;
+			return code[ -7 ] == x86::push_imm8 && code[ -6 ] == 1 && code[ -5 ] == x86::call_rel32;
 		}
 
-		// was the allocation asked for by a CRT, for a thread's data? then one
-		// return address on the stack lies right below the call's arguments.
-		P2SR_NOINLINE bool crt_thread_data( std::size_t size ) noexcept {
+		// was the allocation asked for by a CRT, for a thread's data? then one return address on the stack lies right
+		// below the call's arguments. never inlined, so that the search starts right below the callers' frames.
+		__noinline bool crt_thread_data( std::size_t size ) noexcept {
 			if( size != thread_data_size )
 				return false;
 

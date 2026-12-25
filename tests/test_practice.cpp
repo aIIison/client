@@ -317,17 +317,14 @@ namespace p2sr::tests {
 			timescale.m_act   = bind_timescale;
 
 			settings::row_tool_t bookmarks{
-			    practice::bookmark_slot_setting,     nullptr, nullptr, nullptr, { "save", "export" },
-			    { "Save bookmark", "Load bookmark" } };
+			    practice::bookmark_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save bookmark", "Load bookmark" } };
 			bookmarks.m_act = bind_bookmarks;
 
 			settings::row_tool_t savestates{
-			    practice::savestate_slot_setting,      nullptr, nullptr, nullptr, { "save", "export" },
-			    { "Save savestate", "Load savestate" } };
+			    practice::savestate_slot_setting, nullptr, nullptr, nullptr, { "save", "export" }, { "Save savestate", "Load savestate" } };
 			savestates.m_act = bind_savestates;
 
-			settings::row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" },
-			                             { "Set slot serial" } };
+			settings::row_tool_t serial{ practice::ehm_serial_setting, nullptr, nullptr, nullptr, { "check" }, { "Set slot serial" } };
 			serial.m_act = bind_serial;
 
 			for( settings::row_tool_t* tool : { &noclip, &timescale, &bookmarks, &savestates, &serial } ) {

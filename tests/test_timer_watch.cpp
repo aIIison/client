@@ -314,8 +314,8 @@ namespace p2sr::tests {
 
 		// Doors as a coop chamber's trigger set has it, with a button only
 		// Orange presses.
-		constexpr const char* doors_rules[]{ "Ground Blue",   "Ground Orange", "Portal",
-		                                     "Button Orange", "Flags Blue",    "Flags Orange" };
+		constexpr const char* doors_rules[]{ "Ground Blue", "Ground Orange", "Portal",
+		                                     "Button Orange", "Flags Blue", "Flags Orange" };
 
 		bool pill_is( const timer::player_pill_t& pill, const char* split, std::int32_t ticks, std::int32_t compare,
 		              bool gold ) {
@@ -402,8 +402,14 @@ namespace p2sr::tests {
 		// the WR, a board run and the best segments.
 		bool test_player_comparison( ) {
 			// every player's hits and the checkpoints of the PB, a board run and the golds.
-			const split_t pb_hits[]{ { "Ground Blue", 141 },   { "Ground Orange", 149 }, { "Portal", 241 },
-			                         { "Button Orange", 290 }, { "Flags Orange", 371 },  { "Flags Blue", 374 } };
+			const split_t pb_hits[]{
+			    { "Ground Blue", 141 },
+			    { "Ground Orange", 149 },
+			    { "Portal", 241 },
+			    { "Button Orange", 290 },
+			    { "Flags Orange", 371 },
+			    { "Flags Blue", 374 },
+			};
 			const split_t pb[]{ { "Ground", 149 }, { "Portal", 241 }, { "Button Orange", 290 }, { "Flags", 374 } };
 
 			// the board run lacks Blue's flags split, as one read with an older category.
@@ -414,9 +420,16 @@ namespace p2sr::tests {
 			                            { "Flags Orange", 360 } };
 			const split_t board[]{
 			    { "Ground", 136 }, { "Portal", 230 }, { "Button Orange", 280 }, { "Flags Orange", 360 } };
-			const split_t              golds[]{ { "Ground", 140 },    { "Portal", 90 },       { "Button Orange", 45 },
-			                                    { "Flags", 80 },      { "Ground Blue", 132 }, { "Ground Orange", 128 },
-			                                    { "Flags Blue", 75 }, { "Flags Orange", 70 } };
+			const split_t golds[]{
+			    { "Ground", 140 },
+			    { "Portal", 90 },
+			    { "Button Orange", 45 },
+			    { "Flags", 80 },
+			    { "Ground Blue", 132 },
+			    { "Ground Orange", 128 },
+			    { "Flags Blue", 75 },
+			    { "Flags Orange", 70 },
+			};
 			timer::comparison_source_t source{ pb, 4, 380, golds, 8, 365, board, 4, pb, 4, no_time };
 			source.m_pb_hits             = pb_hits;
 			source.m_pb_hit_count        = 6;
@@ -430,7 +443,7 @@ namespace p2sr::tests {
 		// one player has, and a solo chamber's split named after a colour,
 		// which has none.
 		bool test_row_players( ) {
-			const split_t compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Button Orange", 290 } };
+			const split_t             compare[]{ { "Ground Blue", 141 }, { "Ground Orange", 149 }, { "Button Orange", 290 } };
 			const timer::live_split_t one[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true } };
 			const timer::live_split_t both[]{ { { "Ground Blue", 138 }, 138, no_time, 141, true },
 			                                  { { "Ground Orange", 152 }, 152, no_time, 149, false } };

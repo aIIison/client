@@ -45,7 +45,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   8B 91 BC 00 00 00  mov  edx, [ecx+0xbc]      ; IDirect3DDevice9::SetViewport, slot 47
   ```
 - **Signature (Linux):** `shaderapivk.so` (`3c498c16a452e834`, first 16; #510)
-  `8B 53 08 85 D2 74 ?? 8B 43 0C 85 C0 74 ?? A1 ?? ?? ?? ?? 83 EC 08 8B 10 53 50 FF 92 BC 00 00 00`,
+  `8B 53 08 85 D2 74 ? 8B 43 0C 85 C0 74 ?`,
   no offset. GCC tests the two sizes with `test` instead of `cmp`, so the branches sit at bytes
   5-6 and 12-13 (`74 3E` and `74 37`) and the patch differs from Windows'. At `0x37ba7`, in the
   function `0x37b80`:
@@ -83,9 +83,9 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   a hidden Linux copy under WSL (virtual X display, `-ip 127.0.0.1`, no sound, 2026-12-02) in
   split-screen `mp_coop_doors` at Render scale 50% counted 234 viewport passes, and `p2sr_status`
   listed no viewport skip line, which it does when the patch isn't installed.
-- **Risks:** a shaderapivk update moves or reshapes the branches; then the signature or the
-  exact expected bytes don't match, the patch stays out, and `p2sr_status` lists it. Only a
-  hidden split-screen slot at Render scale below 100% is affected.
+- **Risks:** a shaderapivk update reshapes the branches; then the signature doesn't match, the
+  patch stays out, and `p2sr_status` lists it. Only a hidden split-screen slot at Render scale
+  below 100% is affected.
 
 ### IDirect3DDevice9::SetViewport (slot 47)
 
@@ -101,7 +101,8 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   `D3D9DeviceEx` vtable: at `0x34c1ec` + `0xbc` of `libdxvk_d3d9.so` it holds `0x469d0`, which
   compares its six-value argument with the viewport the device keeps and stores it when it
   differs, or hands it to a state block that records (read in IDA). The calling convention is
-  cdecl with `this` first, as for every D3D9 method there; `P2SR_STDCALL` covers both.
+  cdecl with `this` first, as for every D3D9 method there. `__stdcall` is nothing in the Linux
+  build, so one declaration fits both systems.
 - **Matches:** n/a.
 - **How found:** the commit function above.
 - **Evidence:** `procedure_assembly` `ev_bb52269d7cfb`.

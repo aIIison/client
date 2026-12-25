@@ -33,14 +33,14 @@ namespace p2sr {
 	bool LatencyRows::add( Config& config ) {
 		// NVIDIA's.
 		setting_info_t reflex = latency_row( reflex_setting, "NVIDIA Reflex",
-		                                     "Shortens the time from your input to the screen." );
+		                                     "In place of Low latency. Less delay only with an FPS cap below what your GPU can draw." );
 
 		reflex.m_choices      = m_reflex_choices;
 		reflex.m_choice_count = std::size( m_reflex_choices );
 
 		// AMD's.
 		setting_info_t anti_lag = latency_row( anti_lag_setting, "AMD Anti-Lag 2",
-		                                       "Shortens the time from your input to the screen." );
+		                                       "Shortens the time from your input to the screen, in place of Low latency." );
 
 		anti_lag.m_choices      = m_anti_lag_choices;
 		anti_lag.m_choice_count = std::size( m_anti_lag_choices );

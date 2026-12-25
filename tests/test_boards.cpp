@@ -129,6 +129,7 @@ namespace p2sr::tests {
 			// the recorded board is short: every place shows, whatever first asks.
 			std::array< boards::board_row_t, boards::max_window_rows > rows{ };
 			std::int32_t                                               first = 5;
+
 			const std::size_t top = boards::build_window( entries.data( ), entries.size( ), "76561198254956991", first,
 			                                              rows.data( ), rows.size( ) );
 			const bool        own = top == 8 && first == 0 && rows[ 3 ].m_you && !rows[ 0 ].m_you &&
@@ -804,6 +805,9 @@ namespace p2sr::tests {
 			                   std::strcmp( panel.m_note, "The boards are offline" ) == 0 &&
 			                   !rig.m_boards.lookup( "sp_a1_intro3", entry );
 
+			// the pause after the failed try is over.
+			g_board_now += Leaderboard::ask_again_after;
+
 			// the cache, however old, is what the menu reads.
 			rig.m_network.m_online         = true;
 			Leaderboard&             board = rig.m_leaderboard;
@@ -941,9 +945,10 @@ namespace p2sr::tests {
 			const boards::run_key_t other_map{ 4, 500, leaderboard::source_t::new_boards, 0 };
 			boards::cached_run_t&   run = cache.take( first );
 			run.m_status                = boards::run_status_t::ready;
-			run.m_count                 = 1;
+			run.m_splits.resize( 1 );
+
 			const bool kept = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready &&
-			                  !cache.find( other_map ) && cache.take( first ).m_count == 1;
+			                  !cache.find( other_map ) && cache.take( first ).m_splits.size( ) == 1;
 
 			// eight more runs push the oldest out; the one just used stays.
 			for( std::int64_t demo = 1; demo < static_cast< std::int64_t >( boards::RunCache::capacity ); ++demo )

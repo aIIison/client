@@ -65,6 +65,17 @@ namespace p2sr {
 
 	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept;
 
+	// a window event on its way to the frame.
+	struct queued_input_t {
+		os::input_event_t m_event;
+		bool              m_repeat;  // the press of a key that was down already (StaleKeys::repeats)
+	};
+
+	// whether the screens get an event. a key that does something there (Enter, Space, Del, Esc, Tab, a letter) acts once
+	// per press, however long it is held. but for Enter, Esc and Ctrl+Z they repeat while they edit a text, and the one a
+	// screen names repeats there (<body held-key="f">). focus: the element with the focus, or null.
+	bool reaches_screens( const queued_input_t& input, const Rml::Element* focus );
+
 	// the pointer's latest position while no screen takes input. a game that owns the mouse re-centres the
 	// cursor every frame, and queueing those moves made RmlUi hit-test the HUD on every one. they are kept
 	// here instead, and a screen that opens takes the last one once. any thread; lock-free.
@@ -251,13 +262,18 @@ namespace p2sr {
 		// around IDirect3DDevice9::Reset.
 		void device_lost( );
 
+		// the game quits: lets go of everything the UI made on its device, but for a test recording that still runs.
+		// nothing draws after this. the game thread, once the engine has stopped its render thread.
+		void release_device( );
+
 		// --- any thread ---
 
 		void queue( ui_command_t command );
 
-		// the kinds and names of the queued commands, oldest first, for the
-		// tests (nothing drains the queue without a device).
+		// for the tests, as nothing drains the queue without a device: the kinds and names of the queued commands,
+		// oldest first, and dropping them all.
 		std::vector< std::pair< ui_command_t::kind_t, std::string > > queued_commands( );
+		void                                                          drop_commands( );
 
 		static constexpr bool valid_model( ui_model_t model ) noexcept {
 			return model != invalid_model && model <= max_models;
@@ -556,7 +572,7 @@ namespace p2sr {
 		void close_screens( );
 
 		// ui_backend_models.cpp
-		bool        apply_dirty( );  // marks what the models changed dirty in RmlUi; true when anything was
+		bool        apply_dirty( );                // marks what the models changed dirty in RmlUi; true when anything was
 		static bool push_dirty( model_t& model );  // the same for one model
 		void        create_model( const ui_command_t& command );
 		void        destroy_model( ui_model_t id );
@@ -641,13 +657,13 @@ namespace p2sr {
 
 		ScreenLines* m_screen_lines{ };
 
-		SpscRing< os::input_event_t, input_capacity > m_input;  // the window thread to the frame
-		ParkedPointer                                 m_parked_pointer;
-		StaleKeys                                     m_stale_keys;
-		SpscRing< ui_event_t, event_capacity >        m_events;  // the frame to the game thread
-		UiSounds                                      m_sounds;
-		FoldMotion                                    m_folds;
-		SizeMotion                                    m_glides{ m_folds };
+		SpscRing< queued_input_t, input_capacity > m_input;  // the window thread to the frame
+		ParkedPointer                              m_parked_pointer;
+		StaleKeys                                  m_stale_keys;
+		SpscRing< ui_event_t, event_capacity >     m_events;  // the frame to the game thread
+		UiSounds                                   m_sounds;
+		FoldMotion                                 m_folds;
+		SizeMotion                                 m_glides{ m_folds };
 
 		std::array< model_t, max_models > m_models;
 

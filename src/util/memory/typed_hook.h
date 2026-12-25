@@ -181,13 +181,13 @@ namespace p2sr {
 
 		// what the game calls: its calling convention outside, a plain function inside.
 		template < callback_fn_t callback >
-		static return_t P2SR_THISCALL_HOOK called_by_game( object_t* object P2SR_EDX, args_t... arguments ) {
+		static return_t __fastcall called_by_game( object_t* object, __edx, args_t... arguments ) {
 			return callback( object, arguments... );
 		}
 
 		template < callback_from_fn_t callback >
-		static return_t P2SR_THISCALL_HOOK called_from( object_t* object P2SR_EDX, args_t... arguments ) {
-			return callback( P2SR_RETURN_ADDRESS( ), object, arguments... );
+		static return_t __fastcall called_from( object_t* object, __edx, args_t... arguments ) {
+			return callback( _ReturnAddress( ), object, arguments... );
 		}
 	};
 
@@ -281,7 +281,7 @@ namespace p2sr {
 
 	private:
 		template < callback_fn_t callback >
-		static return_t P2SR_STDCALL called_by_game( args_t... arguments ) {
+		static return_t __stdcall called_by_game( args_t... arguments ) {
 			return callback( arguments... );
 		}
 	};

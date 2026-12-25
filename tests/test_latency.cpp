@@ -94,9 +94,9 @@ namespace p2sr::tests {
 			const bool reflex = choose_path( vendor_nvidia, true, true, true, false ).m_path ==
 			                        latency_path_t::reflex &&
 			                    choose_path( vendor_nvidia, true, true, true, false ).m_why[ 0 ] == '\0';
-			const bool old_nvidia = client_because( choose_path( vendor_nvidia, false, true, true, false ),
-			                                        "VK_NV_low_latency2" );
-			const bool no_ids = client_because( choose_path( vendor_nvidia, true, false, true, false ), "present_id" );
+			const bool old_nvidia  = client_because( choose_path( vendor_nvidia, false, true, true, false ),
+			                                         "VK_NV_low_latency2" );
+			const bool no_ids      = client_because( choose_path( vendor_nvidia, true, false, true, false ), "present_id" );
 			const bool no_timeline = client_because( choose_path( vendor_nvidia, true, true, false, false ),
 			                                         "timeline" );
 			const bool anti_lag    = choose_path( vendor_amd, false, false, true, true ).m_path ==

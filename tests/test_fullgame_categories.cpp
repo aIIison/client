@@ -348,15 +348,11 @@ namespace p2sr::tests {
 			// how runs begin: the save to load, else the map, and the session.
 			const fullgame::start_choice_t& vault    = *fullgame::find_start_choice( "vault" );
 			const fullgame::start_choice_t& new_game = *fullgame::find_start_choice( "New_Game" );
-			const fullgame::start_plan_t saved = fullgame::start_plan( *fullgame::find_category( "sp", false ), vault );
-			const fullgame::start_plan_t fresh = fullgame::start_plan( *fullgame::find_category( "sp_ch1", false ),
-			                                                           new_game );
-			const fullgame::start_plan_t chapter = fullgame::start_plan( *fullgame::find_category( "sp_ch3", false ),
-			                                                             vault );
-			const fullgame::start_plan_t course  = fullgame::start_plan( *fullgame::find_category( "coop_c3", false ),
-			                                                             vault );
-			const fullgame::start_plan_t solo    = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ),
-			                                                             new_game );
+			const fullgame::start_plan_t    saved    = fullgame::start_plan( *fullgame::find_category( "sp", false ), vault );
+			const fullgame::start_plan_t    fresh    = fullgame::start_plan( *fullgame::find_category( "sp_ch1", false ), new_game );
+			const fullgame::start_plan_t    chapter  = fullgame::start_plan( *fullgame::find_category( "sp_ch3", false ), vault );
+			const fullgame::start_plan_t    course   = fullgame::start_plan( *fullgame::find_category( "coop_c3", false ), vault );
+			const fullgame::start_plan_t    solo     = fullgame::start_plan( *fullgame::find_category( "solo_c3", false ), new_game );
 
 			// a save or a map to load, and the session to do it in.
 			const bool plans =
@@ -928,9 +924,47 @@ namespace p2sr::tests {
 			return first && once && stored && off && given.size( ) == 1;
 		}
 
+		// the player spawns on the chapter's first map, and the run that began there ends again.
+		void visit_first_map( fullgame_rig_t& rig ) {
+			rig.load( "sp_a2_sphere_peek", 100 );
+			rig.m_events.dispatch( player_spawn_event_t{ 0, 101 } );
+			rig.level_end( 200 );
+			rig.m_timer.reset_run( );
+		}
+
+		// neither an attempt at a chapter's first chamber nor a demo of it gets the setups. a run right after them does.
+		bool test_chapter_setup_only_runs( ) {
+			std::vector< fullgame::chapter_setup_t > given;
+			fullgame_rig_t                           rig;
+
+			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, nullptr, &fullgame_rig_t::fixed_clock };
+			sources.m_state        = &rig.m_state;
+			sources.m_give_setup   = &take_setup;
+			sources.m_give_context = &given;
+
+			if( !rig.m_timer.install( sources ) || !rig.m_timer.set_category( "sp_ch3", false ) )
+				return false;
+
+			rig.m_state.m_challenge_mode = true;
+			visit_first_map( rig );
+			const bool attempt = given.empty( );
+
+			rig.m_state.m_challenge_mode = false;
+			rig.m_state.m_demo_playback  = true;
+			visit_first_map( rig );
+			const bool demo = given.empty( );
+
+			rig.m_state.m_demo_playback = false;
+			visit_first_map( rig );
+			const bool run = given.size( ) == 1 && given[ 0 ].m_betsrighter;
+
+			return attempt && demo && run;
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame chapter setups", test_chapter_setups },
 		    { "fullgame chapter setup timer", test_chapter_setup_timer },
+		    { "fullgame chapter setup only for runs", test_chapter_setup_only_runs },
 		    { "fullgame coop rules", test_fullgame_coop_rules },
 		    { "fullgame coop course start", test_fullgame_coop_course_start },
 		    { "fullgame coop fallback", test_fullgame_coop_fallback },

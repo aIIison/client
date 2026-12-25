@@ -32,11 +32,14 @@ namespace p2sr::settings {
 		};
 
 		// every value the model binds.
+		// clang-format off
 		constexpr const char* bound_names[]{
 		    "place_shown",   "place_owner",    "place_own",       "place_type",  "place_lines",
 		    "place_full",    "place_players",  "place_colours",   "place_modes", "place_map_text",
 		    "place_any_map", "place_choosing", "place_map_query", "place_maps",  "place_note",
+		    "place_several",
 		};
+		// clang-format on
 
 		// a value's control: a switch, a whole number's or a decimal's.
 		std::int32_t control_of( setting_type_t type ) noexcept {
@@ -110,6 +113,7 @@ namespace p2sr::settings {
 		bind.value( "place_map_query", m_map_query );
 		m_search.bind( bind, "place_maps" );
 		bind.value( "place_note", m_note );
+		bind.value( "place_several", m_several );
 		bind_events( bind );
 
 		return bind.m_bound;
@@ -475,6 +479,8 @@ namespace p2sr::settings {
 			copy_text( m_own, SettingsModel::value_text( *row, own ) );
 			m_type = control_of( row->m_type );
 			m_full = m_exceptions.size( ) >= max_exceptions;
+
+			m_several = m_exceptions.size( ) > 1;
 			show_lines( *row );
 
 			if( const exception_t* picked = picked_line( ) )

@@ -193,7 +193,7 @@ namespace p2sr::hud {
 		count
 	};
 
-	inline constexpr std::uint32_t perf_bit( perf_value_t value ) noexcept {
+	constexpr std::uint32_t perf_bit( perf_value_t value ) noexcept {
 		return 1u << static_cast< std::uint32_t >( value );
 	}
 
@@ -206,6 +206,7 @@ namespace p2sr::hud {
 	// as a list so they take one of its values.
 	struct perf_row_t {
 		std::array< readout_axis_t, perf_number_count > m_numbers{ };  // in perf_value_t's order
+
 		bool m_to_screen{ };     // the input delay runs to the display, else to the present
 		bool m_render_known{ };  // the render time has a source
 	};

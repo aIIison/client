@@ -4,6 +4,7 @@
 #include "client_ids.h"
 #include "demos/plugin_data_host.h"
 #include "files.h"
+#include "folders.h"
 #include "mod_events.h"
 #include "mod_instance.h"
 #include "os.h"
@@ -136,14 +137,28 @@ namespace p2sr::mods {
 			const fs::path             mods = fs::u8path( std::string( root ? root : "" ) + "/mods" );
 
 			if( root && fs::is_directory( mods, error ) ) {
-				for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
-					if( entry.is_directory( error ) )
-						names.push_back( entry.path( ).filename( ).u8string( ) );
+				for( fs::directory_iterator entry{ mods, error }, end; !error && entry != end; entry.increment( error ) ) {
+					const std::string name = path_text( entry->path( ).filename( ) );
+					if( !name.empty( ) && entry->is_directory( error ) )
+						names.push_back( name );
 				}
 			}
 
 			std::sort( names.begin( ), names.end( ) );
 			return names;
+		}
+
+		// whether <client>/mods and <user data>/mods are the same folder, as they are on Linux by default. one that can't
+		// be opened counts as another folder.
+		bool same_mods( const char* client, const char* user_data ) {
+			if( !client || !user_data )
+				return false;
+
+			const fs::path  client_mods = fs::u8path( std::string( client ) + "/mods" );
+			const fs::path  user_mods   = fs::u8path( std::string( user_data ) + "/mods" );
+			std::error_code error;
+
+			return fs::equivalent( client_mods, user_mods, error );
 		}
 
 		// what the log adds for a loaded content mod: its hash, by which it is approved.
@@ -193,8 +208,11 @@ namespace p2sr::mods {
 
 		m_started = true;
 
-		// every folder in <client>/mods, then in <user data>/mods, each in name order.
-		m_client_mods = mod_folders( services.m_client_folder );
+		// the mods in <client>/mods, then those in <user data>/mods, each in name order. when both are the same folder it
+		// is read once, as the user's: a native mod of ours is still known by its hash.
+		if( !same_mods( services.m_client_folder, services.m_user_data ) )
+			m_client_mods = mod_folders( services.m_client_folder );
+
 		for( const std::string& folder : m_client_mods )
 			load( services.m_client_folder, folder, true );
 
@@ -216,7 +234,7 @@ namespace p2sr::mods {
 		std::string                text;
 		mod_manifest_t             manifest;
 		std::optional< refusal_t > refusal = read_manifest( root, folder_name, client_folder, manifest, status, text );
-		const std::string library = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
+		const std::string          library = manifest.native( ) ? folder + "/" + native_library( manifest ) : std::string( );
 
 		// before the switch, so a switched-off content mod still says whether it is approved.
 		content_files_t content;

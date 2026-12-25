@@ -23,6 +23,7 @@ namespace p2sr::tests {
 		using restart::plan_reset;
 		using restart::reset_kind_t;
 		using restart::reset_plan_t;
+		using restart::resets_run;
 		using restart::Restart;
 		using restart::restart_sources_t;
 
@@ -87,8 +88,8 @@ namespace p2sr::tests {
 				m_state.m_challenge_mode    = true;
 				copy_text( m_state.m_map, "sp_a1_intro3" );
 
-				restart_sources_t sources{ &m_events,       &m_config, &m_timer, &m_state,
-				                           collect_command, this,      nullptr,  nullptr };
+				restart_sources_t sources{ &m_events, &m_config, &m_timer, &m_state,
+				                           collect_command, this, nullptr, nullptr };
 				sources.m_toast           = collect_toast;
 				sources.m_toast_context   = this;
 				sources.m_instant         = instant;
@@ -320,7 +321,7 @@ namespace p2sr::tests {
 			return plans( plan_reset( menu, c.chapter, c.fresh ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
-		// coop: the host restarts both, a guest asks the host, alone it can't; Solo Co-op not yet.
+		// coop: the host restarts both, a guest asks the host, alone it can't.
 		bool coop_plans( const plan_choices_t& c, game_state_t& coop ) {
 			if( !plans( plan_reset( coop, c.amc, c.fresh ), reset_kind_t::unavailable, nullptr ) )
 				return false;
@@ -332,9 +333,6 @@ namespace p2sr::tests {
 			            fullgame::start_plan( *c.amc, *c.fresh ).m_map ) )
 				return false;
 
-			if( !plans( plan_reset( coop, c.solo, c.fresh ), reset_kind_t::unavailable, nullptr ) )
-				return false;
-
 			// a guest.
 			coop.m_coop_role = coop_role_t::guest;
 
@@ -342,6 +340,41 @@ namespace p2sr::tests {
 				return false;
 
 			return plans( plan_reset( coop, nullptr, nullptr ), reset_kind_t::unavailable, nullptr );
+		}
+
+		// an online host whose category isn't a coop one restarts the level for both, whatever its run starts from.
+		bool online_host_plans( const plan_choices_t& c, const game_state_t& coop ) {
+			game_state_t hosting = coop;
+			hosting.m_coop_role  = coop_role_t::host;
+
+			return plans( plan_reset( hosting, c.full, c.fresh ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.full, c.vault ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.full, c.ride ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.chapter, c.fresh ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.solo, c.fresh ), reset_kind_t::chamber, "mp_restart_level" );
+		}
+
+		// a Solo Co-op run starts its first map again, from the menu, single player and its own splitscreen session.
+		// there this game hosts both robots, and a coop category still resets them both.
+		bool solo_plans( const plan_choices_t& c, const game_state_t& level, const game_state_t& coop ) {
+			const char*        first = fullgame::start_plan( *c.solo, *c.fresh ).m_map;
+			const game_state_t menu{ };
+
+			game_state_t split  = coop;
+			split.m_coop_role   = coop_role_t::host;
+			split.m_splitscreen = true;
+
+			if( !plans( plan_reset( menu, c.solo, c.fresh ), reset_kind_t::start_map, first ) ||
+			    !plans( plan_reset( level, c.solo, c.fresh ), reset_kind_t::start_map, first ) ||
+			    !plans( plan_reset( split, c.solo, c.fresh ), reset_kind_t::start_map, first ) )
+				return false;
+
+			// in practice the level.
+			if( !plans( plan_reset( split, c.solo, c.fresh, true ), reset_kind_t::chamber, "mp_restart_level" ) )
+				return false;
+
+			return plans( plan_reset( split, c.amc, c.fresh ), reset_kind_t::coop_map,
+			              fullgame::start_plan( *c.amc, *c.fresh ).m_map );
 		}
 
 		// in practice any map restarts as a level, with or without a fullgame timer; the menu has nothing.
@@ -397,7 +430,16 @@ namespace p2sr::tests {
 			copy_text( coop.m_map, "mp_coop_doors" );
 
 			return chamber_plans( choices ) && level_plans( choices, level ) && coop_plans( choices, coop ) &&
+			       online_host_plans( choices, coop ) && solo_plans( choices, level, coop ) &&
 			       practice_plans( choices, level, coop );
+		}
+
+		// which of them start the run again: Reload level and the pause menu's name for Restart ask this.
+		bool test_resets_run( ) {
+			return resets_run( reset_kind_t::load_save ) && resets_run( reset_kind_t::start_map ) &&
+			       resets_run( reset_kind_t::coop_map ) && resets_run( reset_kind_t::host_run ) &&
+			       !resets_run( reset_kind_t::chamber ) && !resets_run( reset_kind_t::host_level ) &&
+			       !resets_run( reset_kind_t::unavailable );
 		}
 
 		// the parts the fullgame reset needs, with what it does collected.
@@ -415,6 +457,7 @@ namespace p2sr::tests {
 			std::vector< std::string > m_toasts;
 			std::vector< std::string > m_globals;  // the server global states set, "name=counter"
 			bool                       m_save_there{ true };
+			run_mode_t                 m_mode{ run_mode_t::run };
 			bool                       m_p2sr_host{ };  // a guest's host runs the client
 			std::uint32_t              m_asked{ };
 			std::uint32_t              m_resets{ };
@@ -464,6 +507,10 @@ namespace p2sr::tests {
 				return from( context ).m_progress;
 			}
 
+			static run_mode_t mode( void* context ) {
+				return from( context ).m_mode;
+			}
+
 			// only a P2SR host can be asked.
 			static bool ask_host( void* context ) {
 				reset_rig_t& rig = from( context );
@@ -485,12 +532,14 @@ namespace p2sr::tests {
 				m_state.m_interval_per_tick = default_interval_per_tick;
 
 				// everything restart does to the game is collected by the functions above.
-				restart_sources_t sources{ &m_events,       &m_config, &m_timer, &m_state,
-				                           collect_command, this,      nullptr,  nullptr };
+				restart_sources_t sources{ &m_events, &m_config, &m_timer, &m_state,
+				                           collect_command, this, nullptr, nullptr };
 				sources.m_fullgame          = &m_fullgame;
 				sources.m_reset             = { load_save, start_map, this, { collect_command, set_global, this } };
 				sources.m_reset.m_coop_wait = { coop_progress, nullptr, nullptr, this };
 				sources.m_reset.m_partner   = []( void* ) { return coop_partner_t::splitscreen; };
+				sources.m_mode              = mode;
+				sources.m_mode_context      = this;
 				sources.m_ask_host          = ask_host;
 				sources.m_ask_context       = this;
 				sources.m_toast             = collect_toast;
@@ -577,12 +626,14 @@ namespace p2sr::tests {
 			if( !rig.m_restart.request( ) || rig.m_commands != reset_commands || rig.m_started.size( ) != started )
 				return false;
 
-			// the progress is cleared: the course starts.
-			rig.m_progress = coop_lobby::coop_progress_t::cleared;
+			// a run that began meanwhile goes on until the progress is cleared: then the course starts again.
+			rig.m_fullgame.start( 50 );
+			const bool began = rig.m_fullgame.state( ) == timer::timer_state_t::running;
+			rig.m_progress   = coop_lobby::coop_progress_t::cleared;
 			rig.frames( 1 );
 
-			if( rig.m_restart.resetting( ) || rig.m_started.size( ) != started + 1 ||
-			    rig.m_started.back( ) != "mp_coop_doors" )
+			if( !began || rig.m_fullgame.state( ) != timer::timer_state_t::idle || rig.m_restart.resetting( ) ||
+			    rig.m_started.size( ) != started + 1 || rig.m_started.back( ) != "mp_coop_doors" )
 				return false;
 
 			// a level that ends meanwhile takes the start with it.
@@ -647,6 +698,127 @@ namespace p2sr::tests {
 			return rig.m_started.size( ) == before && rig.m_commands.size( ) == expected_reset_commands( ).size( ) &&
 			       rig.m_globals.size( ) == expected_cleared_globals( ).size( ) &&
 			       rig.m_fullgame.state( ) == timer::timer_state_t::idle;
+		}
+
+		// a Solo Co-op run that has gone on for 300 ticks in its splitscreen session.
+		bool play_solo_run( reset_rig_t& rig ) {
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_state.m_coop_role   = coop_role_t::host;
+			rig.m_state.m_splitscreen = true;
+			rig.m_state.m_tick        = 100;
+
+			if( !rig.m_fullgame.set_category( "solo_c1", false ) )
+				return false;
+
+			// its first level starts, and the run at its resume.
+			rig.m_fullgame.set_enabled( true );
+			rig.frames( 1 );
+			rig.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
+			rig.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 100 } );
+
+			rig.m_state.m_tick = 400;
+			rig.frames( 1 );
+
+			return rig.m_fullgame.state( ) == timer::timer_state_t::running && rig.m_fullgame.ticks( ) == 300;
+		}
+
+		// Restart ends a Solo Co-op run as a reset, back at 0, and starts its first map again. the coop runs' reset of
+		// both players' progress isn't its own. in Practice only the level restarts.
+		bool test_solo_reset( ) {
+			const TempFolder folder{ "restart_solo" };
+			reset_rig_t      rig;
+
+			if( !rig.install( folder.path( ) ) || !play_solo_run( rig ) )
+				return false;
+
+			if( !rig.m_restart.request( ) || rig.m_fullgame.state( ) != timer::timer_state_t::idle ||
+			    rig.m_fullgame.ticks( ) != 0 || rig.m_resets != 1 )
+				return false;
+
+			if( rig.m_started != std::vector< std::string >{ "mp_coop_doors" } || !rig.m_commands.empty( ) ||
+			    !rig.m_globals.empty( ) || rig.m_restart.resetting( ) )
+				return false;
+
+			// in Practice.
+			rig.m_mode = run_mode_t::practice;
+
+			return play_solo_run( rig ) && rig.m_restart.request( ) &&
+			       rig.m_commands == std::vector< std::string >{ "mp_restart_level" } && rig.m_started.size( ) == 1 &&
+			       rig.m_resets == 1 && rig.m_fullgame.state( ) == timer::timer_state_t::running;
+		}
+
+		// an online host with a single player category restarts the level for both: the session stays, and so does the
+		// host's own run.
+		bool test_online_host_restart( ) {
+			const TempFolder folder{ "restart_online_host" };
+			reset_rig_t      rig;
+
+			if( !rig.install( folder.path( ) ) || !rig.m_fullgame.set_category( "sp", false ) )
+				return false;
+
+			rig.m_fullgame.set_enabled( true );
+			rig.m_fullgame.start( 100 );
+			copy_text( rig.m_state.m_map, "mp_coop_race_2" );
+			rig.m_state.m_coop_role = coop_role_t::host;
+
+			return rig.m_restart.request( ) &&
+			       rig.m_commands == std::vector< std::string >{ "mp_restart_level" } && rig.m_started.empty( ) &&
+			       rig.m_loaded.empty( ) && rig.m_resets == 0 &&
+			       rig.m_fullgame.state( ) == timer::timer_state_t::running;
+		}
+
+		// Reload level leaves a full game run as it is and says on the screen where it works.
+		bool reload_keeps_run( reset_rig_t& rig ) {
+			if( !play_solo_run( rig ) || rig.m_restart.request_reload( ) )
+				return false;
+
+			if( rig.m_fullgame.state( ) != timer::timer_state_t::running || rig.m_fullgame.ticks( ) != 300 ||
+			    rig.m_resets != 0 )
+				return false;
+
+			if( !rig.m_started.empty( ) || !rig.m_loaded.empty( ) || !rig.m_commands.empty( ) )
+				return false;
+
+			return rig.m_toasts.size( ) == 1 &&
+			       rig.m_toasts[ 0 ] == "Reload level works in challenge mode and Practice. Restart starts your run again.";
+		}
+
+		// a guest's too, whose run the host would reset for both.
+		bool reload_keeps_host_run( reset_rig_t& rig ) {
+			rig.m_state.m_splitscreen = false;
+			rig.m_state.m_coop_role   = coop_role_t::guest;
+			rig.m_p2sr_host           = true;
+
+			const bool asked = rig.m_restart.request_reload( );
+
+			rig.m_state.m_coop_role   = coop_role_t::host;
+			rig.m_state.m_splitscreen = true;
+
+			return !asked && rig.m_asked == 0 && !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 2;
+		}
+
+		// in challenge mode and in Practice Reload level restarts the level, and says nothing.
+		bool test_reload_level( ) {
+			const TempFolder folder{ "restart_reload" };
+			reset_rig_t      rig;
+
+			if( !rig.install( folder.path( ) ) || !reload_keeps_run( rig ) || !reload_keeps_host_run( rig ) )
+				return false;
+
+			// in Practice.
+			rig.m_mode = run_mode_t::practice;
+
+			if( !rig.m_restart.request_reload( ) || rig.m_commands.size( ) != 1 )
+				return false;
+
+			// in a challenge mode chamber.
+			rig.m_mode                   = run_mode_t::run;
+			rig.m_state.m_challenge_mode = true;
+
+			return rig.m_restart.request_reload( ) &&
+			       rig.m_commands == std::vector< std::string >{ "mp_restart_level", "mp_restart_level" } &&
+			       rig.m_toasts.size( ) == 2 && rig.m_started.empty( );
 		}
 
 		// out of challenge mode the key ends the fullgame run and starts the category again.
@@ -856,7 +1028,7 @@ namespace p2sr::tests {
 
 			const game_restart::launch_choice_t with    = choose( folder, false, "", game_restart::answer_t::with );
 			const game_restart::launch_choice_t without = choose( folder, false, "", game_restart::answer_t::without );
-			const game_restart::launch_choice_t none = choose( folder, false, "", game_restart::answer_t::unavailable );
+			const game_restart::launch_choice_t none    = choose( folder, false, "", game_restart::answer_t::unavailable );
 
 			return with.m_instant && with.m_asked && !without.m_instant && without.m_asked && !none.m_instant &&
 			       none.m_asked && asked == 3 && game_restart::ran_with_instant( folder );
@@ -909,7 +1081,11 @@ namespace p2sr::tests {
 		    { "restart instant savestates per launch", test_instant_launch },
 		    { "restart requests", test_restart },
 		    { "restart reset plans", test_reset_plans },
+		    { "restart plans that reset a run", test_resets_run },
 		    { "restart fullgame reset", test_fullgame_reset },
+		    { "restart Solo Co-op run", test_solo_reset },
+		    { "restart level as an online host", test_online_host_restart },
+		    { "restart Reload level", test_reload_level },
 		};
 	}
 

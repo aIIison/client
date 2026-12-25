@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
+#include "demos/demos.h"
 #include "files.h"
 #include "player_size.h"
 #include "text.h"
@@ -202,7 +203,7 @@ namespace p2sr::ghost {
 		                               "'s demo couldn't be read for the ghost";
 		std::string bytes;
 
-		if( !read_file( job.m_path, bytes ) ) {
+		if( !demos::read_demo( job.m_path, bytes ) ) {
 			job.m_error = unreadable;
 			return;
 		}
@@ -303,6 +304,11 @@ namespace p2sr::ghost {
 		race_t       race  = race_for( timer->comparison( ), timer->pb_from_board( ) );
 		demo_state_t state = demo_state_t::unknown;
 		char         path[ 512 ]{ };
+
+		// the WR that stands in for the chosen run races under its own name.
+		if( race == race_t::board_run && m_sources.m_record_stands_in &&
+		    m_sources.m_record_stands_in( m_sources.m_context, m_map ) )
+			race = race_t::world_record;
 
 		if( race != race_t::local_pb && m_sources.m_run_demo )
 			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path,

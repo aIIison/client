@@ -66,9 +66,11 @@ namespace p2sr::restart {
 		if( guest )
 			return { reset_kind_t::host_run, nullptr, nullptr };
 
-		if( category->m_session == fullgame::session_t::splitscreen )
-			return { reset_kind_t::unavailable, nullptr,
-			         "[p2sr] restart: Solo Co-op runs can't start from the client yet" };
+		// an online host whose category isn't a coop one restarts the level for both, as the game's own Restart
+		// does: any other run would end the session.
+		const bool online_host = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+		if( online_host && category->m_session != fullgame::session_t::coop )
+			return { reset_kind_t::chamber, level_command( state ), nullptr };
 
 		// the category starts again from its run save or its first map.
 		const fullgame::start_plan_t plan = fullgame::start_plan( *category, *choice );
@@ -84,6 +86,18 @@ namespace p2sr::restart {
 		}
 
 		return { reset_kind_t::start_map, plan.m_map, nullptr };
+	}
+
+	bool resets_run( reset_kind_t kind ) noexcept {
+		switch( kind ) {
+		case reset_kind_t::load_save:
+		case reset_kind_t::start_map:
+		case reset_kind_t::coop_map:
+		case reset_kind_t::host_run:
+			return true;
+		default:
+			return false;
+		}
 	}
 
 	Restart::~Restart( ) {
@@ -102,8 +116,8 @@ namespace p2sr::restart {
 		margin.m_name        = margin_setting;
 		margin.m_owner       = "client";
 		margin.m_section     = "Challenge mode";
-		margin.m_label       = "How far behind";
-		margin.m_description = "Seconds behind your PB before it restarts.";
+		margin.m_label       = "Seconds behind your PB";
+		margin.m_description = "The chamber restarts once you are this far behind.";
 		margin.m_type        = setting_type_t::decimal;
 		margin.m_default     = default_margin_seconds;
 		margin.m_minimum     = 0.0;
@@ -151,7 +165,7 @@ namespace p2sr::restart {
 			return { reset_kind_t::unavailable, nullptr, "[p2sr] restart: not available" };
 
 		const fullgame::Timer* fullgame = m_sources.m_fullgame;
-		const bool practice = m_sources.m_mode && m_sources.m_mode( m_sources.m_mode_context ) == run_mode_t::practice;
+		const bool             practice = m_sources.m_mode && m_sources.m_mode( m_sources.m_mode_context ) == run_mode_t::practice;
 
 		return plan_reset( *m_sources.m_state, fullgame ? &fullgame->category( ) : nullptr,
 		                   fullgame ? &fullgame->start_choice( ) : nullptr, practice );
@@ -175,6 +189,14 @@ namespace p2sr::restart {
 		default:
 			return reset_run( plan );
 		}
+	}
+
+	bool Restart::request_reload( ) {
+		if( !resets_run( plan( ).m_kind ) )
+			return request( );
+
+		tell( "Reload level works in challenge mode and Practice. Restart starts your run again." );
+		return false;
 	}
 
 	// ---- a coop guest's restart -----------------------------------------------------
@@ -320,9 +342,10 @@ namespace p2sr::restart {
 		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
 			return;
 
-		// it arrived: the course starts.
+		// it arrived: the course starts. a run that began meanwhile, on a level that was still loading at the key, ends.
 		const char* map = m_reset_map;
 		m_reset_map     = nullptr;
+		m_sources.m_fullgame->reset_run( );
 		start_run( map );
 	}
 
@@ -371,7 +394,7 @@ namespace p2sr::restart {
 		// past the PB's time, or at a new split too late?
 		bool behind = timer.ticks( ) > m_deadline;
 		if( !behind && timer.split_count( ) != m_seen_splits ) {
-			behind = behind_pace( timer.ticks( ), timer.pb_ticks( ), timer.splits( ), timer.split_count( ), m_margin );
+			behind        = behind_pace( timer.ticks( ), timer.pb_ticks( ), timer.splits( ), timer.split_count( ), m_margin );
 			m_seen_splits = timer.split_count( );
 		}
 

@@ -247,7 +247,7 @@ namespace p2sr::tests {
 		// the community set, when a checkout sits in .tools/portal2-mtriggers (scripts/triggers_base.ps1); skipped
 		// otherwise. at the shipped commit, the shipped files must be exactly what the importer makes of it.
 		bool test_full_set( ) {
-			const fs::path folder = fs::path{ __FILE__ }.parent_path( ).parent_path( ) / ".tools" / "portal2-mtriggers";
+			const fs::path  folder = fs::path{ __FILE__ }.parent_path( ).parent_path( ) / ".tools" / "portal2-mtriggers";
 			std::error_code error_code;
 
 			if( !fs::is_directory( folder, error_code ) )

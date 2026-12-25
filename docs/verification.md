@@ -99,7 +99,7 @@ mirrors one:
 
 All runs were hidden test games (`scripts/game_test.ps1`, 640 × 360, unfocused, fresh user data)
 on Windows, with the client's rows at their defaults unless a step changed them. Linux was not
-measured; see [Linux](#linux).
+measured, except for the row that only Linux has ("Sleeping worker threads"); see [Linux](#linux).
 
 **Timescale** (`tests/game/timescale.ps1`). `sp_a1_intro3`, `fps_max 300`, six 30 s stretches
 in one game: every performance row off, `frame_limiter` alone, off, `frame_limiter` alone, every
@@ -243,7 +243,7 @@ with X and Y apart: bins `n` raw counts wide on each axis, the hand in the middl
 snap arms, and the game counts since then the bins the hand moved across (`floor((total + n/2) /
 n)` of the net raw counts), however the reads split the movement. A snap sets `n` (500 by
 default on both); Reset mouse sets it back to 1, where a read passes the sums untouched. Aiming
-is never divided. With Auto count divider on, a snap sets `n` per axis to the raw counts the
+is never divided. With Automatic divider on, a snap sets `n` per axis to the raw counts the
 player's own sensitivity needs to turn the snap's angle (`|angle| / (sensitivity × m_yaw)` for
 x, `× 0.022` for y, rounded, at least 1), so it fires after the same hand movement as an
 ordinary turn. The divider acts only with `m_rawinput 1`, which arming sets and Reset mouse puts
@@ -279,6 +279,17 @@ the thread those counts arrive.
 `fps_max 300`, 30 s stretches: off 1802, `frame_limiter` 1802 (299.3 fps), off 1802,
 `frame_limiter` 1802, every row on 1800 (299.7 fps), off 1800 ticks; game / wall 0.99957 to
 1.00071, PASS.
+
+**Sleeping worker threads** (#1859; on Linux, `tests/game/fast_loads.ps1` and `tests/game/physics.ps1 -Script
+tests/game/physics_save.cfg`). `wake_workers` wakes the game's worker threads when the game pauses them. Without it the
+game waits there until they have slept for up to 100 ms. No tick does anything else, only the frame that waits gets
+shorter, as it always was on Windows.
+
+- **Loads:** a level change, a save load and a CM restart count the same ticks with the row off, on and off again.
+- **While a level is played** the game pauses these threads in one case only: twice for each save it writes. The row's own
+  count said so: none in 20 s of a quiet level, while walking and shooting portals, recording a demo or opening the
+  pause menu. With a save in the middle of a slow fall, the player has the same height and speed with the row off, on
+  and off again, on every tick that both falls show (19 with the row on, 15 with it off again).
 
 **Shadows** (`tests/game/shadow_rules.cfg`). Split-screen coop hub and `sp_a1_intro3`, counters
 from `p2sr_feature` over 10 s:
@@ -326,7 +337,7 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
 | `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
 | `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends |
-| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment | at a finished run |
+| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment; only its time when they don't fit one message (2048 bytes) | at a finished run |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
 | `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
 | `0x20` client | u32 CRC-32 of the client's binaries, build (`release` or `development`), version | at the start |
@@ -531,7 +542,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `crosshair_pixels` | R-hud | none; the crosshair's drawn size only | `test_fixes.cpp`, `tests/game/crosshair_pixels.cfg` (#773, #1484) | the game's crosshair, and a crosshair picture, drawn the chosen number of pixels across (21 is stock), in 1080p pixels with Scale with resolution | allowed |
 | `custom_crosshair`, `custom_quickhud` | R-hud | none; draws the crosshair and portal indicator only, from the game's own state | `test_crosshair.cpp`, `test_fixes.cpp`, `tests/game/custom_crosshair.cfg`, `tests/game/custom_quickhud.cfg` (#774), `tests/game/crosshair_pictures.cfg` (#781) | the crosshair and portal indicator in the player's style | allowed |
 | `dialogue_mute` | R-cmd (srconfigs' `snd_setmixer <group>VO vol 0.01` and `snd_disable_mixer_duck 1`) | a scene or trigger that waits on a voice line changes | `test_mixer_mute.cpp`, `test_fixes.cpp`, `tests/game/dialogue_mute.cfg` (#1060): sp_a1_intro1's two announcer scenes start and end at the same times with the row off and on | the lines play on at volume 0 and only voice ducking stops; srconfigs' route plays them at 1% and stops every duck and layer, so the effect isn't the same | allowed (maintainer, 2026-12-14) |
-| `viewsnaps` | R-cmd (`sensitivity` and `m_yaw` non-NaN, `m_customaccel` and `m_rawinput` any, `sar_dpi_scale` any: all Functional), R-misc (scripting: one key press, Functional values only, no delay, no Action command) | a snap that moves the view by itself; a load that arms in a fullgame run; values left changed | `test_viewsnaps.cpp` (every srconfigs snap lands within 0.0001°, values finite, kept values exact, the auto divider per axis, the divider the same however reads split the hand), `tests/game/viewsnaps.ps1` (#1286) | a key sets sensitivity, `m_yaw`, `m_customaccel 0`, `m_rawinput 1` and the raw mouse read's count divider, which does what a mouse DPI change does, X and Y apart (see "Viewsnaps" below); the client never sets the view, `setang` or `+left`/`+right`; a load arms only in challenge mode, and only with Arm at a challenge mode load on; Reset mouse and a crash put the values back as their own text | allowed (#1396: the divider is held to a mouse DPI change; verifiers haven't ruled on a per-axis one) |
+| `viewsnaps` | R-cmd (`sensitivity` and `m_yaw` non-NaN, `m_customaccel` and `m_rawinput` any, `sar_dpi_scale` any: all Functional), R-misc (scripting: one key press, Functional values only, no delay, no Action command) | a snap that moves the view by itself; a load that arms in a fullgame run; values left changed | `test_viewsnaps.cpp` (every srconfigs snap lands within 0.0001°, values finite, kept values exact, the auto divider per axis, the divider the same however reads split the hand), `tests/game/viewsnaps.ps1` (#1286) | a key sets sensitivity, `m_yaw`, `m_customaccel 0`, `m_rawinput 1` and the raw mouse read's count divider, which does what a mouse DPI change does, X and Y apart (see "Viewsnaps" below); the client never sets the view, `setang` or `+left`/`+right`; a load arms only in challenge mode, and only with *Arm when the map loads* on and a key for *Arm next snap*; Reset mouse and a crash put the values back as their own text | allowed (#1396: the divider is held to a mouse DPI change; verifiers haven't ruled on a per-axis one) |
 | `load_delay` | R-cmd (`sar_load_delay`, Functional, any value) | a wait that changes where a map's clocks are when the players start (what runners use it for) | `tests/game/load_delay.cfg` (#1460): 2000 ms gives one 2050 ms frame gap at the load's end; in split screen the ball's cycle in Bridge Testing stays where it was relative to the start | as SAR: the same sleep at the same point of the load (docs/re/engine_events.md) | allowed |
 | `ss_fullscreen_active` | R-hud | none; shows less (only the controlled robot), the other still plays | `test_fixes.cpp`, `tests/game/splitscreen_fullscreen.cfg` (#772) | split screen shows the controlled robot full screen | allowed |
 
@@ -585,6 +596,7 @@ asked.
 | `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead; default 1 (#1011) | allowed (maintainer, 2026-12-03) |
 | `load_screen_delays` | R-cmd (`ui_loadingscreen_*`, allowed) | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
 | `load_uncap` | R-cmd (`sar_loads_uncap`, allowed) | an `fps_max` left at 0 | `tests/game/load_uncap.ps1` | the player's value returns after every kind of load | allowed (maintainer, 2026-12-03) |
+| `wake_workers` | R-ext | ticks during a load or a save | on Linux, the only OS that has it: `tests/game/fast_loads.ps1`; `tests/game/physics.ps1 -Script tests/game/physics_save.cfg` | same ticks on and off for every kind of load; a fall with a save in it is the same on every tick; see "Sleeping worker threads" above | allowed (maintainer's agent, on the maintainer's behalf, 2026-12-24, proof here; on by default) |
 
 ### Frontend
 
@@ -623,7 +635,8 @@ time plus it (`tests/game/demo_pause_records.ps1`).
 
 ## Linux
 
-None of the measurements above was taken on Linux. The frame limiter's host call has had a Linux signature since #594;
+None of the measurements above was taken on Linux, except those of `wake_workers` and the cost of made-up mouse
+reports. The frame limiter's host call has had a Linux signature since #594;
 its hidden run (software rendering, `fps_max 10`) kept game time within 0.01% of wall time with
 the row off and on (docs/re/fixes.md, "The host frame's call"). The other rows' Linux state is
 unchanged by this pass.

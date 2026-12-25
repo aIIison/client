@@ -112,6 +112,8 @@ namespace p2sr {
 			return m_load_screen_delays.installed( );
 		case feature_t::load_uncap:
 			return m_load_uncap.installed( );
+		case feature_t::wake_workers:
+			return m_wake_workers.installed( );
 		case feature_t::hold_fov:
 			return m_hold_fov.installed( );
 		case feature_t::hold_viewmodel_fov:
@@ -197,6 +199,7 @@ namespace p2sr {
 		// loads, and what they put back.
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
 		m_load_uncap.set_enabled( on( feature_t::load_uncap ) );
+		m_wake_workers.set_enabled( on( feature_t::wake_workers ) );
 		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
 
@@ -433,6 +436,9 @@ namespace p2sr {
 			std::snprintf( out, size, "%u loads uncapped%s", m_load_uncap.lift_count( ),
 			               m_load_uncap.lifted( ) ? ", lifted now" : "" );
 			break;
+		case feature_t::wake_workers:
+			std::snprintf( out, size, "%llu pauses without a sleep", printed( m_wake_workers.pause_count( ) ) );
+			break;
 		case feature_t::frame_queue_depth:
 			std::snprintf( out, size, "%llu ring frames, %llu drains", printed( m_queued_frames.ring_frames( ) ),
 			               printed( m_queued_frames.drained_count( ) ) );
@@ -545,8 +551,8 @@ namespace p2sr {
 
 		m_load_trace.level_start( load_clock_ms( ), event.m_tick );
 		require( m_viewmodel_restore.level_start( m_state ),
-		         "fix_viewmodel: the player's view model isn't where the server's CreateViewModel reads it; a missing "
-		         "portal gun stays missing" );
+		         "fix_viewmodel: the player's view model and weapon fields weren't found; a missing portal gun stays "
+		         "missing" );
 	}
 
 	void Fixes::on_cm_timer_start( const cm_timer_start_event_t& event ) {

@@ -3,7 +3,9 @@
 #include "boards/boards.h"
 #include "bundled_dxvk.h"
 #include "client.h"
+#include "client/coop_part.h"
 #include "client/menus_part.h"
+#include "client/run_part.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "config_file.h"
@@ -14,14 +16,19 @@
 #include "game_options/remembered_cvar.h"
 #include "menus/menu_screen.h"
 #include "practice/practice_screen.h"
+#include "run_mode_test_support.h"
 #include "screen_input.h"
 #include "settings/settings_model.h"
+#include "store_schema.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ui_backend.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
@@ -64,6 +71,15 @@ namespace p2sr::tests {
 			} );
 		}
 
+		// the toasts that wait for the UI, which a test never draws.
+		std::ptrdiff_t waiting_toasts( ) {
+			const auto commands = UiBackend::instance( ).queued_commands( );
+
+			return std::count_if( commands.begin( ), commands.end( ), []( const auto& command ) {
+				return command.first == ui_command_t::kind_t::toast;
+			} );
+		}
+
 		// a client on a new folder creates it and starts a store session.
 		bool fresh_client_starts( const std::filesystem::path& root ) {
 			namespace fs = std::filesystem;
@@ -72,8 +88,9 @@ namespace p2sr::tests {
 			const auto        fresh  = std::make_unique< Client >( );
 			const std::string folder = ( root / "data" ).u8string( );
 			skip_trigger_update( folder );
-			const bool ok = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
-			                fs::is_directory( root / "data" );
+			const std::ptrdiff_t toasts = waiting_toasts( );
+			const bool           ok     = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
+			                fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
 
 			// a started client has a store session; cached_response waits
 			// for the queued session write to land.
@@ -88,6 +105,23 @@ namespace p2sr::tests {
 			return in_session && ok;
 		}
 
+		// a client whose log can be written, but no new file beside it, says that nothing is kept.
+		bool unwritable_folder_is_told( const std::filesystem::path& root ) {
+			const std::string folder = ( root / "unwritable" ).u8string( );
+			skip_trigger_update( folder );
+
+			// a folder stands where the client tries to write a file.
+			std::error_code error;
+			std::filesystem::create_directories( root / "unwritable" / "write_test.txt" / "taken", error );
+
+			const auto           client = std::make_unique< Client >( );
+			const std::ptrdiff_t toasts = waiting_toasts( );
+			const bool           told   = client->startup( { folder.c_str( ), false, false } ) && waiting_toasts( ) == toasts + 1;
+			client->shutdown( );
+
+			return told;
+		}
+
 		// a client starts only with a user data folder, creates it, lists
 		// failed installs in p2sr_status, refuses to enable what didn't
 		// install, and fires mode_changed.
@@ -99,7 +133,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "client" };
 			const fs::path   root = fs::u8path( temp.file( "client" ) );
 
-			if( !fresh_client_starts( root ) )
+			if( !fresh_client_starts( root ) || !unwritable_folder_is_told( root ) )
 				return false;
 
 			// a user data path that is a file can't hold anything, so the
@@ -115,17 +149,20 @@ namespace p2sr::tests {
 			if( client.startup( { nullptr, false, false } ) || client.started( ) )
 				return false;
 
+			const std::ptrdiff_t toasts = waiting_toasts( );
 			if( !client.startup( { blocked.c_str( ), false, false } ) || !client.started( ) )
 				return false;
 
-			if( client.errors( ).empty( ) )
+			// a toast says that nothing is kept.
+			if( client.errors( ).empty( ) || waiting_toasts( ) != toasts + 1 )
 				return false;
 
 			// the status names them.
 			std::string status;
 			client.print_status( &collect_line, &status );
 
-			if( status.find( "run history unavailable" ) == std::string::npos ||
+			if( status.find( "the user data folder can't be written" ) == std::string::npos ||
+			    status.find( "run history unavailable" ) == std::string::npos ||
 			    status.find( "frame_limiter" ) == std::string::npos )
 				return false;
 
@@ -187,23 +224,33 @@ namespace p2sr::tests {
 
 			// a value sets it.
 			std::string set;
-			client.feature_command( 3, "cm_timer", "0", &collect_line, &set );
+			client.feature_command( 3, "auto_restart", "1", &collect_line, &set );
 
-			if( client.feature( feature_t::cm_timer ) != 0 || set.find( "cm_timer" ) == std::string::npos )
+			if( client.feature( feature_t::auto_restart ) != 1 || set.find( "auto_restart" ) == std::string::npos )
+				return false;
+
+			// the two timers never go off.
+			std::string kept;
+			client.feature_command( 3, "cm_timer", "0", &collect_line, &kept );
+			client.feature_command( 3, "autosplitter", "0", &collect_line, &kept );
+
+			if( client.set_feature( feature_t::cm_timer, 0 ) || !client.feature_active( feature_t::cm_timer ) ||
+			    !client.feature_active( feature_t::autosplitter ) ||
+			    kept.find( "autosplitter is always on" ) == std::string::npos )
 				return false;
 
 			// out of range, not a number, an unknown row, too many words, and
 			// a row whose fix didn't install: nothing changes.
 			std::string refused;
-			client.feature_command( 3, "cm_timer", "2", &collect_line, &refused );
-			client.feature_command( 3, "cm_timer", "-1", &collect_line, &refused );
+			client.feature_command( 3, "auto_restart", "2", &collect_line, &refused );
+			client.feature_command( 3, "auto_restart", "-1", &collect_line, &refused );
 			client.feature_command( 2, "no_such_feature", "", &collect_line, &refused );
-			client.feature_command( 4, "cm_timer", "1", &collect_line, &refused );
+			client.feature_command( 4, "auto_restart", "0", &collect_line, &refused );
 			client.feature_command( 3, "frame_limiter", "1", &collect_line, &refused );
-			client.feature_command( 3, "cm_timer", "1", nullptr, nullptr );
+			client.feature_command( 3, "auto_restart", "0", nullptr, nullptr );
 
-			return client.feature( feature_t::cm_timer ) == 0 &&
-			       refused.find( "usage: p2sr_feature cm_timer <0..1>" ) != std::string::npos &&
+			return client.feature( feature_t::auto_restart ) == 1 &&
+			       refused.find( "usage: p2sr_feature auto_restart <0..1>" ) != std::string::npos &&
 			       refused.find( "frame_limiter is unavailable" ) != std::string::npos;
 		}
 
@@ -367,6 +414,7 @@ namespace p2sr::tests {
 
 			const setting_id_t    dxvk_id = config.find( "feature_newer_dxvk" );
 			const setting_info_t* dxvk    = config.info( dxvk_id );
+
 			const bool on = default_features( )[ static_cast< std::size_t >( feature_t::newer_dxvk ) ] == 1 && dxvk &&
 			                dxvk->m_default == 1.0 && config.toggle( dxvk_id );
 			client.shutdown( );
@@ -447,7 +495,7 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// Console > Show client details: a Console row, off in a fresh
+		// Console > Client details: a Console row, off in a fresh
 		// config, and the console's detail gate follows it both ways.
 		bool test_client_console_details( ) {
 			const TempFolder temp{ "client_console_details" };
@@ -620,6 +668,65 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// the pause menu's Swap host of a client that can't swap: there is no entry in single player, and in online coop a
+		// greyed one that says what it needs.
+		bool swap_entry_needs_lobby( Client& client ) {
+			const coop::HostSwap& swap = client.coop( ).m_host_swap;
+			game_state_t          state{ };
+
+			coop::swap_view_t alone{ };
+			coop_frame( client, state, coop_role_t::none );
+			swap.view( alone );
+
+			coop::swap_view_t online{ };
+			coop_frame( client, state, coop_role_t::guest );
+			swap.view( online );
+
+			// back in single player.
+			coop::swap_view_t back{ };
+			coop_frame( client, state, coop_role_t::none );
+			swap.view( back );
+
+			const bool greyed = online.m_shown && !online.m_can_act && std::strstr( online.m_note, "coop lobby" );
+
+			if( alone.m_shown || !greyed || back.m_shown )
+				std::printf( "  alone=%d online=%d can_act=%d note=%s back=%d\n", alone.m_shown, online.m_shown,
+				             online.m_can_act, online.m_note, back.m_shown );
+
+			return !alone.m_shown && greyed && !back.m_shown;
+		}
+
+		bool test_client_swap_host_entry( ) {
+			const TempFolder temp{ "client_swap_host" };
+			const TempFolder temp_without{ "client_swap_host_without" };
+			skip_trigger_update( temp.path( ) );
+			skip_trigger_update( temp_without.path( ) );
+
+			// the lobby switched off.
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) || !client.set_feature( feature_t::coop_lobby, 0 ) )
+				return false;
+
+			const bool switched_off = swap_entry_needs_lobby( client );
+
+			// a lobby that couldn't start: the first client draws, so this one can't.
+			Client without;
+
+			if( !without.startup( { temp_without.path( ), false, false } ) ||
+			    without.feature_available( feature_t::coop_lobby ) )
+				return false;
+
+			const bool not_started = swap_entry_needs_lobby( without );
+			without.shutdown( );
+			client.shutdown( );
+
+			if( !( switched_off && not_started ) )
+				std::printf( "  switched_off=%d not_started=%d\n", switched_off, not_started );
+
+			return switched_off && not_started;
+		}
+
 		// one frame at this tick.
 		void frame_at( Events& events, game_state_t& state, std::uint64_t& frame, std::int32_t tick ) {
 			state.m_tick = tick;
@@ -713,6 +820,430 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// plays single player runs in a started client, with the game's settings a run is judged by in hand.
+		struct marked_runs_t {
+			using mark_fn_t = void ( marked_runs_t::* )( );
+
+			Client        m_client;
+			game_state_t  m_state{ };
+			std::uint64_t m_frame{ };
+			sdk::ConVar   m_cheats{ variable( "sv_cheats", "0", 0.0f ) };
+			sdk::ConVar   m_timescale{ variable( "host_timescale", "1", 1.0f ) };
+			sdk::ConVar   m_fps_max{ variable( "fps_max", "300", 300.0f ) };
+
+			// the notice is a console detail too, where it can be read.
+			bool start( const char* folder ) {
+				if( !m_client.startup( { folder, false, false } ) )
+					return false;
+
+				m_state.m_interval_per_tick = default_interval_per_tick;
+
+				Config&                                                config = m_client.config( );
+				run_mode::RunMode&                                     badge  = m_client.run( ).m_run_mode;
+				std::array< const sdk::ConVar*, run_mode::rule_count > rules{ &m_fps_max };
+				badge.watch( &m_cheats, &m_timescale );
+				badge.watch_rules( rules.data( ) );
+
+				return config.set_toggle( config.find( "console_details" ), true );
+			}
+
+			// the details are off again for the tests after this one.
+			void stop( ) {
+				Config& config = m_client.config( );
+				config.set_toggle( config.find( "console_details" ), false );
+				m_client.shutdown( );
+			}
+
+			void frame( ) {
+				frame_at( m_client.events( ), m_state, m_frame, m_state.m_tick );
+			}
+
+			// each mark: on for a frame, then back.
+			void visit_practice( ) {
+				m_client.set_mode( run_mode_t::practice );
+				frame( );
+				m_client.set_mode( run_mode_t::run );
+				frame( );
+			}
+
+			void blink_cheats( ) {
+				m_cheats.m_nValue = 1;
+				frame( );
+				m_cheats.m_nValue = 0;
+				frame( );
+			}
+
+			void blink_timescale( ) {
+				m_timescale.m_fValue = 2.0f;
+				frame( );
+				m_timescale.m_fValue = 1.0f;
+				frame( );
+			}
+
+			void blink_fps_max( ) {
+				m_fps_max.m_fValue = 1000.0f;
+				m_client.run( ).m_run_mode.variable_changed( &m_fps_max );
+				frame( );
+				m_fps_max.m_fValue = 300.0f;
+				m_client.run( ).m_run_mode.variable_changed( &m_fps_max );
+				frame( );
+			}
+
+			// a run starts and plays its first map for 100 ticks.
+			void begin( mark_fn_t on_map ) {
+				load_map( m_client.events( ), m_state, m_frame, "sp_a1_intro1", 100 );
+				m_client.events( ).dispatch(
+				    entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 100 } );
+				frame( );
+
+				if( on_map )
+					( this->*on_map )( );
+
+				frame_at( m_client.events( ), m_state, m_frame, 200 );
+			}
+
+			// it goes on over the main menu to its last map, and finishes after this many ticks there.
+			void finish( mark_fn_t at_menu, std::int32_t ticks ) {
+				end_level( m_client.events( ), m_state, m_frame, 200 );
+
+				if( at_menu )
+					( this->*at_menu )( );
+
+				load_map( m_client.events( ), m_state, m_frame, "sp_a4_finale4", 0 );
+				frame_at( m_client.events( ), m_state, m_frame, ticks );
+				m_client.events( ).dispatch(
+				    entity_input_event_t{ "@glados", "logic_relay", "RunScriptCode", "BBPortalPlaced()", ticks } );
+			}
+		};
+
+		// what a run goes through, and what its end and the badge say then.
+		struct marked_run_t {
+			const char*              m_name;
+			marked_runs_t::mark_fn_t m_on_map;
+			marked_runs_t::mark_fn_t m_at_menu;
+			const char*              m_why;       // why it doesn't count; null: it does
+			bool                     m_practice;  // the badge says that Practice was on in it
+		};
+
+		constexpr marked_run_t marked_runs[]{
+		    { "nothing", nullptr, nullptr, nullptr, false },
+		    { "Practice on a map", &marked_runs_t::visit_practice, nullptr, "practice mode was on", true },
+		    { "Practice at the main menu", nullptr, &marked_runs_t::visit_practice, "practice mode was on", true },
+		    { "sv_cheats", &marked_runs_t::blink_cheats, nullptr, "cheats were on", false },
+		    { "host_timescale", &marked_runs_t::blink_timescale, nullptr, "the timescale was changed", false },
+		    { "fps_max", &marked_runs_t::blink_fps_max, nullptr, "a setting was outside the rules", false },
+		};
+
+		// the run ends with its notice, or with none when it counts, and the badge says whether Practice was on in it.
+		// the run that counts is the slowest.
+		bool ends_with_notice( marked_runs_t& runs, const marked_run_t& run ) {
+			runs.begin( run.m_on_map );
+			g_console.clear( );
+			runs.finish( run.m_at_menu, run.m_why ? 50 : 90 );
+
+			// other parts of the client may have printed before it.
+			const std::string notice{ "[p2sr] This run doesn't count: " };
+			const std::string expected = run.m_why ? notice + run.m_why + "\n" : "";
+			const std::size_t at       = g_console.find( notice );
+			const std::string printed  = at == std::string::npos ? "" : g_console.substr( at );
+
+			const RunPart& part     = runs.m_client.run( );
+			const bool     finished = part.m_fullgame.state( ) == timer::timer_state_t::finished;
+			const bool     practice = part.m_run_mode.badge( ).has( run_mode::reason_t::practice_earlier );
+			const bool     right    = finished && printed == expected && practice == run.m_practice;
+
+			if( !right )
+				std::printf( "  %s: finished=%d practice=%d console=%s\n", run.m_name, finished, practice,
+				             g_console.c_str( ) );
+
+			return right;
+		}
+
+		// a full game run that doesn't count says so at its end and why, and the badge that Practice was on. one that
+		// counts and a reset say nothing. what is stored: the run that counts, and as a practice run the one that had
+		// Practice on only between its maps.
+		bool test_client_marked_runs( ) {
+			const TempFolder temp{ "client_marked_runs" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			console_connect( &keep_console );
+			bool notices = true;
+
+			for( const marked_run_t& run : marked_runs )
+				notices = ends_with_notice( runs, run ) && notices;
+
+			// a reset, of a run that wouldn't count.
+			g_console.clear( );
+			runs.begin( &marked_runs_t::visit_practice );
+			const bool reset = runs.m_client.run( ).m_fullgame.reset_run( ) &&
+			                   g_console.find( "doesn't count" ) == std::string::npos;
+
+			console_connect( nullptr );
+			runs.stop( );
+
+			const std::string path   = temp.file( store_file_name );
+			const bool        stored = query_number( path, "select count( * ) from attempts" ) == 2 &&
+			                    query_number( path, "select ticks from attempts where practice = 0" ) == 190 &&
+			                    query_number( path, "select ticks from attempts where practice = 1" ) == 150 &&
+			                    query_number( path, "select ticks from pbs" ) == 190;
+
+			if( !( notices && reset && stored ) )
+				std::printf( "  notices=%d reset=%d stored=%d\n", notices, reset, stored );
+
+			return notices && reset && stored;
+		}
+
+		// Chapter 3's first map is played until its run ends. true when the player was to get the chapter's setups, which
+		// the client says can't be given here, without a game.
+		bool gives_setups( Client& client, bool in_challenge ) {
+			auto& state            = const_cast< game_state_t& >( client.game_state( ) );
+			state.m_challenge_mode = in_challenge;
+			copy_text( state.m_map, "sp_a2_sphere_peek" );
+			g_console.clear( );
+
+			Events& events = client.events( );
+			events.dispatch( map_loaded_event_t{ state.m_map } );
+			events.dispatch( level_start_event_t{ state.m_map, 1 } );
+			events.dispatch( player_spawn_event_t{ 0, 2 } );
+			events.dispatch( level_end_event_t{ state.m_map, 3 } );
+			client.run( ).m_fullgame.reset_run( );
+
+			return g_console.find( "setups couldn't be given" ) != std::string::npos;
+		}
+
+		// with a chapter picked, a challenge mode attempt at its first chamber gets none of its setups. its runs do.
+		bool test_client_chapter_setups( ) {
+			const TempFolder temp{ "client_chapter_setups" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			Config&    config = client.config( );
+			const bool chosen = config.set_text( config.find( fullgame::category_setting ), "sp_ch3" );
+
+			console_connect( &keep_console );
+			const bool attempt = gives_setups( client, true );
+			const bool run     = gives_setups( client, false );
+			console_connect( nullptr );
+			client.shutdown( );
+
+			if( !chosen || attempt || !run )
+				std::printf( "  chosen=%d attempt=%d run=%d\n", chosen, attempt, run );
+
+			return chosen && !attempt && run;
+		}
+
+		// is there nothing on the badge but the development build the tests are?
+		bool unmarked( const badge_t& badge ) {
+			const auto build = 1u << static_cast< std::uint32_t >( run_mode::reason_t::development_build );
+			return ( badge.m_reasons & ~build ) == 0;
+		}
+
+		// a chamber played while a run is open: the badge is about the attempt there, which counts, and at the main menu
+		// it says again what the run had.
+		bool keeps_marks_over_chamber( marked_runs_t& runs, const marked_run_t& run ) {
+			Events&        events = runs.m_client.events( );
+			const RunPart& part   = runs.m_client.run( );
+			const badge_t& badge  = part.m_run_mode.badge( );
+
+			// the run, left at the main menu.
+			runs.begin( run.m_on_map );
+			end_level( events, runs.m_state, runs.m_frame, 200 );
+
+			if( run.m_at_menu )
+				( runs.*run.m_at_menu )( );
+
+			const badge_t before = badge;
+
+			// the attempt. it starts before the first frame that shows challenge mode.
+			runs.m_state.m_challenge_mode = true;
+			copy_text( runs.m_state.m_map, "sp_a1_intro3" );
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
+			events.dispatch( cm_timer_start_event_t{ 10 } );
+			frame_at( events, runs.m_state, runs.m_frame, 60 );
+			const bool legal = unmarked( badge );
+			events.dispatch( cm_timer_stop_event_t{ 110, 100, true } );
+			const bool counts = part.m_timer.counts( ) && part.m_timer.saved( );
+
+			// back at the main menu.
+			end_level( events, runs.m_state, runs.m_frame, 120 );
+			runs.m_state.m_challenge_mode = false;
+			runs.frame( );
+			const bool back = part.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                  run_mode::same_badge( badge, before ) &&
+			                  unmarked( before ) == ( run.m_why == nullptr );
+
+			if( !( legal && counts && back ) )
+				std::printf( "  %s: legal=%d counts=%d back=%d reasons=%x, %x\n", run.m_name, legal, counts, back,
+				             before.m_reasons, badge.m_reasons );
+
+			return legal && counts && back;
+		}
+
+		bool test_client_run_and_chamber( ) {
+			const TempFolder temp{ "client_run_and_chamber" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			// each run's first map ends the one before.
+			bool every = true;
+
+			for( const marked_run_t& run : marked_runs )
+				every = keeps_marks_over_chamber( runs, run ) && every;
+
+			runs.stop( );
+
+			return every;
+		}
+
+		// what Play on the Full game screen starts.
+		struct play_t {
+			bool ( MenusPart::*m_start )( const char* target, bool practice );
+			const char* m_target;
+		};
+
+		constexpr play_t plays[]{
+		    { &MenusPart::play_fullgame, "sp_a1_intro1" },
+		    { &MenusPart::play_run_save, "p2sr_vault" },
+		    { &MenusPart::play_solo_coop, "mp_coop_doors" },
+		};
+
+		// the run of the test below, as it was left at the main menu.
+		bool run_waits( const fullgame::Timer& timer ) {
+			return timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 150 &&
+			       timer.split_count( ) == 1;
+		}
+
+		// Play, then Cancel in the pre-run check.
+		bool cancel_keeps_run( MenusPart& menus, const fullgame::Timer& timer ) {
+			bool every = true;
+
+			for( const play_t& play : plays ) {
+				const bool held = ( menus.*play.m_start )( play.m_target, false ) && menus.m_preflight.holding( );
+				menus.m_preflight.close( );
+				every = every && held && run_waits( timer );
+			}
+
+			return every;
+		}
+
+		// Play, then Play anyway: no start works here, without the game.
+		bool failed_start_keeps_run( MenusPart& menus, const fullgame::Timer& timer ) {
+			bool every = true;
+
+			for( const play_t& play : plays ) {
+				// the check holds the first one only: the others have the problems the player accepted then.
+				const bool held   = ( menus.*play.m_start )( play.m_target, false );
+				const bool failed = !held || !menus.m_preflight.play( );
+				every             = every && failed && run_waits( timer );
+			}
+
+			return every;
+		}
+
+		// a run that waits at the main menu goes on after Cancel in the pre-run check, and after a start that didn't
+		// work. one that worked ends it, whatever map it is on.
+		bool test_client_play_over_run( ) {
+			const TempFolder temp{ "client_play_over_run" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			// the check, which only comes by itself where something draws.
+			Client&                               client = runs.m_client;
+			MenusPart&                            menus  = client.menus( );
+			preflight::PreflightScreen::sources_t sources{ };
+			sources.m_ui         = &client.ui( );
+			sources.m_events     = &client.events( );
+			sources.m_state      = &client.game_state( );
+			sources.m_actions    = menus.preflight_actions( );
+			const bool installed = menus.m_preflight.install( sources );
+
+			// a run on its second map, then the main menu, where sv_cheats is on: something for the check to hold.
+			runs.begin( nullptr );
+			end_level( client.events( ), runs.m_state, runs.m_frame, 200 );
+			load_map( client.events( ), runs.m_state, runs.m_frame, "sp_a1_intro2", 0 );
+			end_level( client.events( ), runs.m_state, runs.m_frame, 50 );
+			runs.m_cheats.m_nValue = 1;
+			runs.frame( );
+
+			const fullgame::Timer& timer     = client.run( ).m_fullgame;
+			const bool             waits     = run_waits( timer );
+			const bool             cancelled = cancel_keeps_run( menus, timer );
+			const bool             failed    = failed_start_keeps_run( menus, timer );
+			const bool             ended     = menus.end_run_after( true ) &&
+			                   timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+			const bool right = installed && waits && cancelled && failed && ended;
+
+			if( !right )
+				std::printf( "  installed=%d waits=%d cancelled=%d failed=%d ended=%d\n", installed, waits, cancelled,
+				             failed, ended );
+
+			runs.stop( );
+
+			return right;
+		}
+
+		// the coop lobby's Start begins a new run on the category's first map only, and never from a challenge mode
+		// session: on a later map a run goes on, as when its partner comes back.
+		bool test_client_lobby_begins_run( ) {
+			const TempFolder temp{ "client_lobby_begins_run" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			Config&       config = client.config( );
+			const bool    chosen = config.set_text( config.find( fullgame::category_setting ), "coop_c1" );
+			lobby_state_t session{ };
+			copy_text( session.m_mode, "coop" );
+			copy_text( session.m_map, "mp_coop_doors" );
+			const bool first = client.coop( ).begins_run( session );
+
+			// a later map, and the first one in challenge mode.
+			copy_text( session.m_map, "mp_coop_race_2" );
+			const bool later = client.coop( ).begins_run( session );
+			copy_text( session.m_map, "mp_coop_doors" );
+			copy_text( session.m_mode, "coop_challenge" );
+			const bool challenge = client.coop( ).begins_run( session );
+			client.shutdown( );
+
+			return chosen && first && !later && !challenge;
+		}
+
+		// the Reload level key leaves a full game run going.
+		bool test_client_reload_level( ) {
+			const TempFolder temp{ "client_reload_level" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			runs.begin( nullptr );
+
+			RunPart&   run     = runs.m_client.run( );
+			const bool refused = !run.request_restart( RunPart::restart_t::reload );
+			const bool goes_on = run.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                     run.m_fullgame.ticks( ) == 100 && !runs.m_client.menus( ).m_preflight.showing( );
+			runs.stop( );
+
+			return refused && goes_on;
+		}
+
 		// Practice in the challenge mode browser on this chamber: the Practice screen opens at it in challenge mode,
 		// and Escape shows the browser there again.
 		bool practice_opens_over_browser( Client& client, const char* map ) {
@@ -727,6 +1258,7 @@ namespace p2sr::tests {
 			browser.key( ui_key::p );
 
 			const std::int32_t selected = practice.selected( );
+
 			const bool at = practice.showing( ) && practice.chapter( ) == cm::chapter_of( map ) && selected >= 0 &&
 			                std::strcmp( game_maps( )[ selected ].m_file, map ) == 0;
 			const bool ready = practice.challenge( ) && client.mode( ) == mode;
@@ -772,7 +1304,14 @@ namespace p2sr::tests {
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
+		    { "client_marked_runs", test_client_marked_runs },
+		    { "client_chapter_setups", test_client_chapter_setups },
+		    { "client_run_and_chamber", test_client_run_and_chamber },
+		    { "client_play_over_run", test_client_play_over_run },
+		    { "client_lobby_begins_run", test_client_lobby_begins_run },
+		    { "client_reload_level", test_client_reload_level },
 		    { "client_load_delay_session", test_client_load_delay_session },
+		    { "client_swap_host_entry", test_client_swap_host_entry },
 		    { "client_practice_from_browser", test_client_practice_from_browser },
 		};
 	}

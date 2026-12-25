@@ -69,7 +69,6 @@ namespace p2sr::practice {
 		Dropdown::source_t points{ };
 		points.m_fill    = member_callback< &TakeoverCard::fill_points >;
 		points.m_pick    = member_callback< &TakeoverCard::pick_point >;
-		points.m_step    = member_callback< &TakeoverCard::step_point_row >;
 		points.m_context = this;
 		bind.also( m_points.bind( *m_sources.m_ui, m_model, points ) );
 
@@ -253,10 +252,6 @@ namespace p2sr::practice {
 		m_sources.m_config->set_text( m_point_setting, info->m_choices[ index ].m_id );
 		build_rows( );
 		publish( );
-	}
-
-	void TakeoverCard::step_point_row( std::int32_t, std::int32_t direction ) {
-		step_point( direction );
 	}
 
 	void TakeoverCard::step_point( std::int32_t direction ) {

@@ -33,6 +33,7 @@ namespace p2sr::cm {
 
 		// merge them, leaving room in front.
 		std::array< pb_record_t, max_pb_bars + 1 > merged{ };
+
 		std::size_t records = merge_history( local.data( ), local_count, from_board.data( ), board_count,
 		                                     merged.data( ) + 1, merged.size( ) - 1 );
 
@@ -118,11 +119,11 @@ namespace p2sr::cm {
 			return nullptr;
 		}
 
-		// ask for the board, which also says how fresh it is.
-		const char* map     = cm_maps[ m_cursor ].m_file;
-		const auto& browser = m_sources.m_browser;
-		m_panel             = { };
-		browser.m_board_panel( browser.m_context, map, m_panel );
+		// ask for the board, which also says how fresh it is. unlike the browser's panel it names no compared run, so
+		// none is fetched.
+		const char* map = cm_maps[ m_cursor ].m_file;
+		m_panel         = { };
+		m_sources.m_boards->panel( map, m_panel );
 		copy_text( m_board_note, m_panel.m_note );
 
 		const auto* entries = m_sources.m_boards->entries( map );

@@ -28,7 +28,7 @@ namespace p2sr::modpacks {
 		std::size_t   m_models{ };     // loose model files under models/
 		std::size_t   m_sounds{ };     // loose .wav and .mp3 files under sound/
 		std::size_t   m_vpks{ };       // its own VPKs: single files and _dir sets
-		std::size_t   m_unused{ };     // other loose files: not loaded
+		std::size_t   m_unused{ };     // other loose files, and any file whose name has no text: not loaded
 		std::uint64_t m_bytes{ };      // what the client mounts of it
 		std::string   m_error;         // why it isn't mounted, or part of it
 
@@ -73,7 +73,7 @@ namespace p2sr::modpacks {
 		return pack.m_enabled && !run_allowed( pack );
 	}
 
-	constexpr const char* run_warning = "Not approved for runs. Runs using this pack may be banned.";
+	inline constexpr const char* run_warning = "Not approved for runs. Runs using this pack may be banned.";
 
 	// what a scan asks for.
 	struct scan_job_t {
@@ -90,18 +90,25 @@ namespace p2sr::modpacks {
 
 	// what a scan found and built.
 	struct scan_result_t {
-		std::vector< pack_order_t >  m_order;   // the saved order with the modpacks found
-		std::vector< pack_info_t >   m_packs;   // in that order
-		std::vector< mount_t >       m_mounts;  // what to mount, first wins
+		std::vector< pack_order_t >  m_order;     // the saved order with the modpacks found
+		std::vector< pack_info_t >   m_packs;     // in that order
+		std::vector< std::string >   m_left_out;  // the modpacks left out for their names (found_packs_t)
+		std::vector< mount_t >       m_mounts;    // what to mount, first wins
 		std::uint32_t                m_generation{ };
 		std::string                  m_error;   // the folder itself couldn't be read
 		std::vector< hashed_file_t > m_hashes;  // every file hashed, sorted by m_file
 	};
 
-	// the modpacks in folder with a name valid_pack_name takes, sorted: its
-	// folders, and the VPKs at its top (a single file, or a directory file;
-	// a directory file's archives go with it), named as the file is.
-	std::vector< std::string > find_packs( const std::string& folder );
+	// the names of the modpacks in the modpacks folder, sorted.
+	struct found_packs_t {
+		std::vector< std::string > m_names;     // the ones valid_pack_name takes
+		std::vector< std::string > m_left_out;  // the ones it refuses: they aren't listed, only named
+	};
+
+	// the modpacks in folder: its folders, and the VPKs at its top (a single
+	// file, or a directory file; a directory file's archives go with it),
+	// named as the file is. a name that starts with a dot is passed over.
+	found_packs_t find_packs( const std::string& folder );
 
 	// the order merged with the modpacks found, every enabled one scanned: its loose files built into
 	// VPKs, its own VPKs copied and every file hashed, each only when it changed. the cache's VPKs that

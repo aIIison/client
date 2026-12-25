@@ -59,13 +59,13 @@ to DrawViewModels, and that call is where the overlay is drawn.
 - **Used by:** `src/engine/world/scene_depth.cpp: SceneDepth::install`, which patches the call to
   run the overlay's projection and queue its draw first, then calls the original (#408).
 - **Signature (Windows):**
-  `D1 52 53 8B CE E8 ? ? ? ?`
-  with the `E8` of the call to DrawViewModels at 5. Before it: the
-  virtual call through `+0x90`, the call to the screen-space effects, and the bool built from
-  the flags; after it, the call to post-processing.
+  `B6 D1 52 53 8B CE E8 ? ? ? ?`
+  with the `E8` of the call to DrawViewModels at 6. It starts in the `movzx` of the bool built from
+  the flags and ends with that call. The virtual call through `+0x90` and the call to the
+  screen-space effects come before it, the call to post-processing after it.
 - **Signature (Linux):** `client.so` (#446):
-  `8B 45 08 83 C4 10 8B 00 8B 80 94 00 00 00 3D ? ? ? ? 0F 85 ? ? ? ? E8 ? ? ? ? 83 EC 0C 50 E8 ? ? ? ? 83 C4 10 83 EC 08 53 FF 75 08 E8 ? ? ? ? 8B 45 18 83 C4 0C 83 E0 01 50 53 FF 75 08 E8 ? ? ? ? 59 FF 75 08 E8`
-  with the call at 68. One match, at `0xda6948`; the call is at `0xda698c` and its
+  `01 50 53 FF 75 08 E8 ? ? ? ?`
+  with the call at 6. One match, at `0xda6986`; the call is at `0xda698c` and its
   target is `0xda2090`.
   - RenderView is `0xda6230`, slot 6 of `CViewRender`'s vtable (docs/re/fixes.md,
     `CViewRender::RenderView`). It opens the `CViewRender::RenderView` VProf scope and, further on,
@@ -84,8 +84,8 @@ to DrawViewModels, and that call is where the overlay is drawn.
     - it either sets the render context's depth range to 0 to 0.1 (`+0x2c`) or clears the depth
       (`+0x30`), as on Windows.
   - The hook takes `this` first on the stack, which is how GCC passes it.
-- **Matches:** exactly one in the analysed `client.dll` (file offset `0x1f1e71`, VA
-  `0x101f2a71`), counted with a byte scan of the copy and the hit opened in REA.
+- **Matches:** exactly one in the analysed `client.dll` (file offset `0x1f1e8a`, VA
+  `0x101f2a8a`), counted with a byte scan of the copy and the hit opened in REA.
 - **How found:** the string `VGui_DrawHud` (search_strings) leads to its one user, RenderView;
   its address is slot 6 of the vtable that also holds `Render`. Its pseudocode and assembly
   give the order above; DrawViewModels was identified by its `C_BaseViewModel` RTTI check and
@@ -101,16 +101,18 @@ to DrawViewModels, and that call is where the overlay is drawn.
   WSL, a virtual X display, `-ip 127.0.0.1`, the first part of `tests/game/world_overlay.cfg`).
   `p2sr_status` showed `world overlay  against the scene's depth (110 frames drawn so, 0 whole)`,
   and `overlay_hidden` shows the zones behind the wall dimmed and dashed.
-- **Risks:** a game update that moves the call or changes the bytes around it: the scan finds
+- **Risks:** a game update that changes the six bytes before the call: the scan finds
   nothing, or the call's target is outside the client, and the overlay is drawn whole, with
   the reason in `p2sr_status`. The patch checks the call's five bytes before writing.
 
 ### What the overlay relies on at that call (runtime facts)
 
-- The material system's call queue (`IMatRenderContext::GetCallQueue`, the getter
-  `fixes/fps/partner_view.cpp` uses, shape checked by `CallQueueKnown`) orders the draw on the
-  render thread after the world and before the view model; with `mat_queue_mode 0` there is
-  no queue and the draw runs at the call. Seen in game: drawn frames counted, none whole.
+- The material system's call queue (`IMatRenderContext::GetCallQueue`, slot 142, which
+  `fixes/fps/partner_view.cpp` uses too) orders the draw on the render thread after the world
+  and before the view model; with `mat_queue_mode 0` there is no queue and the draw runs at the
+  call. The queued context's getter is `lea eax, [ecx + offset]; ret` (`8D 81 ? ? ? ? C3`), the
+  immediate one's `xor eax, eax; ret` (`33 C0 C3`): the client doesn't compare them, so do it
+  here after a game update. Seen in game: drawn frames counted, none whole.
 - The view renderer's `WorldToScreenMatrix` at the call is the view's own: the overlay
   projected there lines up with the world in the captures.
 - The depth stencil bound at the call is the back buffer's size and holds the scene with
@@ -120,11 +122,10 @@ to DrawViewModels, and that call is where the overlay is drawn.
 - **Linux (#446):** read in `materialsystem.so` (`b3926e4624570bac…`, the copy in [renderer.md](renderer.md)'s
   table, IDA):
   - `GetCallQueue` is the same slot (142) in `_ZTV23CMatQueuedRenderContext` (`0x11f3e0`): `0x65d50`,
-    `mov eax, [esp+4]; add eax, 0x29c; ret`. Its constructor stores the
+    `mov eax, [esp+4]; add eax, 0x29c; ret` (`8B 44 24 04 05 9C 02 00 00 C3`). Its constructor stores the
     `CCallQueueExternal` vtable (`0x119794`) at `+0x29c`.
   - `_ZTV17CMatRenderContext` and `_ZTV21CMatNullRenderContext` hold `0x63da0` there:
-    `xor eax, eax; ret`, encoded `31 C0 C3` (MSVC's is `33 C0 C3`). `CallQueueKnown` accepts
-    both encodings of each getter.
+    `xor eax, eax; ret`, encoded `31 C0 C3`.
   - `QueueFunctor` is slot 0 of the external queue (`0x4dc90`). It wraps the functor, AddRefs
     it (slot 0) and Releases the caller's reference (slot 1, a tail jump), as on Windows. The
     wrapper's `operator()` (`0x4d870`) calls the functor through a member function pointer

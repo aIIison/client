@@ -184,7 +184,7 @@ namespace p2sr {
 
 	bool RunPart::can_keep_lead_in( ) const {
 		// a demo that isn't ours goes on: every retry would cut its file.
-		const bool other_demo = m_client->game_state( ).m_demo_recording && !m_client->demos( ).m_demos.recording( );
+		const bool other_demo = m_client->game( ).m_engine.recording( ) && !m_client->demos( ).m_demos.recording( );
 
 		return !other_demo && !m_client->tools( ).instant_problem( );
 	}

@@ -16,7 +16,7 @@ format is [`sdk/mod.schema.json`](../sdk/mod.schema.json).
 | What it is | A folder of RML, RCSS, fonts and images, plus `mod.json` | The same, plus a `.dll` (Windows) or `.so` (Linux) built against `sdk/p2sr_mod.h` |
 | Can do | Themes, HUD layouts, new HUD elements and screens bound to data the client already publishes | Everything a content mod can, plus its own logic: listen to game events, read the game state, add console commands, cvars and settings, keep data, publish values for its documents |
 | Risk to the player | None: it's data | It runs inside the game like any native plugin |
-| Run legality | The run shows as unverified unless its files are approved; times still count | Shown as "Unverified mods loaded" unless verifiers approve it |
+| Run legality | The run shows as unverified unless its files are approved; times still count | No attempt counts while it is loaded, unless verifiers approve it |
 
 Start with a content mod if you can. Reach for a native mod only when you need logic the client
 doesn't have.
@@ -47,6 +47,10 @@ its binaries. They load first, the same way, each with its own switch, and the M
 them **Built in**: they come and go with the client, so the page never offers to delete them.
 Their writable folder is still `<user data>/mod_data/<mod id>/`. A mod in `<user data>/mods/`
 with the id of a first-party mod isn't loaded; the Mods & modpacks page shows it with the reason.
+
+On Linux the client is by default installed into the user data folder, so both `mods/` folders are
+one. It is read once, as the player's: all mods in it load in name order, and a copy of a
+first-party mod put there replaces the client's own.
 
 A native mod counts as first-party by what it is, not where it sits (#979). The build writes the
 id and SHA-256 of every first-party library it makes (`cmake/first_party_mods.cmake`) and compiles
@@ -447,13 +451,14 @@ Runs have to be verifiable, so the client tells the player, and verifiers, what 
   reads "Run · unverified mods" from the start and after a switch from Practice. It is never blocked
   or unloaded, and times still count. The log's `loaded` line gives the hash an entry needs; every
   release of your mod needs a new one.
-- **A native mod** turns the Run-mode badge to **"Unverified mods loaded"**, unless it is one
-  of the client's first-party mods, checked by the hash of its library (see
-  [Where mods live](#where-mods-live)), or on the list of mods verifiers have approved (to be
-  set up by the verifiers later).
-- **`practice_only` mods** are disabled in Run mode and come back in Practice mode. Declare
-  `practice_only` if your mod changes anything a run is timed on, or helps the player in a way a
-  leaderboard wouldn't accept.
+- **A native mod** can run any code, so while one is loaded the badge reads "Run · unverified mods"
+  and no attempt counts, unless it is one of the client's first-party mods, checked by the hash of
+  its library (see [Where mods live](#where-mods-live)), or on the list of mods verifiers have
+  approved (to be set up by the verifiers later).
+- **`practice_only` mods** get no events or commands in Run mode, and come back in Practice mode. A
+  native one stays loaded, so attempts still don't count until it is switched off in Settings >
+  Mods & modpacks and the game has started again. Declare `practice_only` if your mod changes
+  anything a run is timed on, or helps the player in a way a leaderboard wouldn't accept.
 - The run status you declare is a claim. Verifiers decide what counts for a leaderboard.
 
 ## Distributing

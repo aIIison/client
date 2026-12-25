@@ -22,13 +22,19 @@ namespace p2sr {
 		sources.m_folder   = m_demo_folder;
 		sources.m_print    = &console_print_line;
 
-		// which ones it keeps.
-		sources.m_keep   = demos::keep_setting( m_client->config( ) );
-		sources.m_counts = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::counts >;
+		// which ones can be a PB: a chamber's attempt or a run that counts.
+		sources.m_counts     = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::counts >;
+		sources.m_run_counts = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::counts >;
 
 		const bool installed = m_demos.install( sources );
 
 		m_client->require( feature_t::auto_demos, installed, "automatic demos unavailable: no demos folder" );
+
+		// how many it keeps, as the setting says from now on.
+		const bool follows = m_demos.follow_keep( m_client->config( ) );
+
+		m_client->require( follows,
+		                   "a new number of demos to keep waits for the next start: no room for its listener" );
 
 		// the commands inside a demo pass the block on their way to the console.
 		if( m_demo_commands.install( m_client->config( ) ) )
