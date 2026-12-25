@@ -76,6 +76,17 @@ namespace p2sr::tests {
 		return std::filesystem::absolute( std::filesystem::path{ __FILE__ }.parent_path( ) / name ).u8string( );
 	}
 
+	// a map file with only an entity lump (and no brush models), as demos::read_map_io reads one.
+	inline std::string map_text( const std::string& entities ) {
+		std::uint32_t header[ 2 + 64 * 4 ]{ };
+		header[ 0 ] = 0x50534256u;  // "VBSP"
+		header[ 1 ] = 21;
+		header[ 2 ] = sizeof( header );
+		header[ 3 ] = static_cast< std::uint32_t >( entities.size( ) );
+
+		return std::string( reinterpret_cast< const char* >( header ), sizeof( header ) ) + entities;
+	}
+
 	// a file's contents; empty when it is missing.
 	inline std::string read_text( const std::string& path ) {
 		std::string text;

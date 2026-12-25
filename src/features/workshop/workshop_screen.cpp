@@ -433,15 +433,58 @@ namespace p2sr::workshop {
 		m_more   = answer.m_more;
 		m_failed = m_failed || failed;
 
-		// the maps that are on this PC already.
-		for( map_t& map : answer.m_maps ) {
-			if( map.m_file.empty( ) && m_sources.m_find_file )
-				map.m_file = m_sources.m_find_file( m_sources.m_context, map.m_id );
-		}
-
+		complete( answer.m_maps );
 		add_maps( m_maps, std::move( answer.m_maps ) );
 		find( );
 		write_note( answer.m_problem.c_str( ) );
+		publish( );
+	}
+
+	// what this PC knows of the maps of an answer: their files, and for its own list the subscriptions.
+	void WorkshopScreen::complete( std::vector< map_t >& maps ) const {
+		const bool here = list( ) == list_t::on_this_pc;
+
+		for( map_t& map : maps ) {
+			if( map.m_file.empty( ) && m_sources.m_find_file )
+				map.m_file = m_sources.m_find_file( m_sources.m_context, map.m_id );
+
+			if( here && map.m_item != 0 && m_sources.m_is_subscribed )
+				map.m_subscribed = m_sources.m_is_subscribed( m_sources.m_context, map.m_item );
+		}
+	}
+
+	void WorkshopScreen::update_maps( std::vector< map_t > here ) {
+		if( !m_open || m_asking )
+			return;
+
+		complete( here );
+
+		// the rows stay in their places.
+		for( map_t& shown : m_maps ) {
+			for( const map_t& map : here ) {
+				if( map.m_id != shown.m_id )
+					continue;
+
+				shown.m_file = map.m_file;
+
+				if( list( ) != list_t::on_this_pc )
+					break;
+
+				shown.m_item      = map.m_item;
+				shown.m_author_id = map.m_author_id;
+				shown.m_name      = clean_line( map.m_name, "Unnamed map" );
+				shown.m_author    = clean_line( map.m_author, "" );
+				shown.m_picture   = map.m_picture;
+				break;
+			}
+		}
+
+		if( list( ) == list_t::on_this_pc ) {
+			add_maps( m_maps, std::move( here ) );
+			write_note( nullptr );
+		}
+
+		find( );
 		publish( );
 	}
 

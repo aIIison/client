@@ -1,5 +1,6 @@
 #pragma once
 
+#include "local_maps.h"
 #include "steam/steam_ugc.h"
 #include "steam_call.h"
 #include "workshop_maps.h"
@@ -31,6 +32,7 @@ namespace p2sr::workshop {
 		// asking for a page of a list.
 		decltype( &sdk::ISteamUGC::CreateQueryUserUGCRequest )    m_query_player{ };
 		decltype( &sdk::ISteamUGC::CreateQueryAllUGCRequestPage ) m_query_all{ };
+		decltype( &sdk::ISteamUGC::CreateQueryUGCDetailsRequest ) m_query_items{ };
 		decltype( &sdk::ISteamUGC::AddRequiredTag )               m_require_tag{ };
 		decltype( &sdk::ISteamUGC::AddExcludedTag )               m_exclude_tag{ };
 		decltype( &sdk::ISteamUGC::SetSearchText )                m_search{ };
@@ -78,8 +80,9 @@ namespace p2sr::workshop {
 		SteamLists( const SteamLists& )            = delete;
 		SteamLists& operator=( const SteamLists& ) = delete;
 
-		// the page hears the answers. false when a function is missing: then Steam counts as out of reach.
-		bool install( WorkshopScreen& page, const steam_functions_t& functions );
+		// the page hears the answers, and the maps on this PC their names. false when a function is missing: then Steam
+		// counts as out of reach.
+		bool install( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions );
 
 		// -- what the page asks (page_sources_t) --
 
@@ -88,6 +91,9 @@ namespace p2sr::workshop {
 
 		// false for a list that isn't Steam's, or when Steam doesn't take the question.
 		bool ask( const request_t& request );
+
+		// by what Steam has on this PC. no question goes out.
+		bool subscribed( std::uint64_t item );
 
 		// false while an earlier press waits for its answer.
 		bool subscribe( std::uint64_t item, bool subscribe );
@@ -120,8 +126,17 @@ namespace p2sr::workshop {
 		void          answer_page( );
 		void          fail_page( std::string problem );
 		void          read_page( std::vector< map_t >& maps );
+		map_t         read_map( std::uint64_t query, std::uint32_t index );
 		std::string   author_name( std::uint64_t author ) const;
+		void          await_author( std::uint64_t author );
 		void          watch_names( float seconds );
+
+		// the names of the maps on this PC.
+		void name_local_maps( float seconds );
+		void await_local_authors( );
+		void ask_names( );
+		void read_names( );
+		void drop_names( bool again );
 
 		// the player's presses.
 		bool pressing( ) const noexcept;
@@ -130,6 +145,7 @@ namespace p2sr::workshop {
 
 		// Steam's answers. it is in the middle of its own list then, so a page is only noted.
 		void on_list( const list_answer_t* answer );
+		void on_names( const list_answer_t* answer );
 		void on_subscribed( const subscribe_answer_t* answer );
 		void on_unsubscribed( const remove_answer_t* answer );
 		void on_voted( const vote_answer_t* answer );
@@ -137,6 +153,7 @@ namespace p2sr::workshop {
 
 		steam_functions_t m_steam{ };
 		WorkshopScreen*   m_page{ };  // null while a function is missing
+		LocalMaps*        m_here{ };
 
 		// the question for a page that is open, and how it was answered.
 		std::uint64_t              m_query{ sdk::no_ugc_handle };
@@ -152,7 +169,19 @@ namespace p2sr::workshop {
 		// one item is nearly 10 KB, so it stays off the stack.
 		std::unique_ptr< sdk::SteamUGCDetails_t > m_details;
 
+		// the names of maps on this PC: the items asked about, and whether there may be more to ask for.
+		std::uint64_t                m_names_query{ sdk::no_ugc_handle };
+		std::vector< std::uint64_t > m_names_items;
+		float                        m_names_waited{ };
+		bool                         m_names_answered{ };
+		std::uint32_t                m_names_count{ };
+		std::uint32_t                m_names_revision{ };  // LocalMaps' when they were last looked through
+		bool                         m_names_due{ };
+		bool                         m_names_failed{ };  // not again until the page is opened again
+		SteamCall< list_answer_t >   m_names_call;
+
 		std::vector< std::uint64_t > m_subscriptions;  // sorted
+		bool                         m_subscriptions_read{ };
 		std::vector< author_t >      m_authors;
 		float                        m_name_rest{ };
 

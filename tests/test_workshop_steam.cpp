@@ -11,8 +11,12 @@
 #include "workshop/workshop_screen.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -117,6 +121,15 @@ namespace p2sr::tests {
 			                      std::to_string( page ) );
 		}
 
+		std::uint64_t query_items( sdk::ISteamUGC*, std::uint64_t* items, std::uint32_t count ) {
+			std::string what = "items";
+
+			for( std::uint32_t index = 0; index < count; ++index )
+				what += " " + std::to_string( items[ index ] );
+
+			return g_steam.query( what );
+		}
+
 		bool read_item( sdk::ISteamUGC*, std::uint64_t, std::uint32_t index, sdk::SteamUGCDetails_t* details ) {
 			if( index >= g_steam.m_items.size( ) )
 				return false;
@@ -147,6 +160,7 @@ namespace p2sr::tests {
 			// the lists.
 			steam.m_query_player = &query_player;
 			steam.m_query_all    = &query_all;
+			steam.m_query_items  = &query_items;
 			steam.m_read         = &read_item;
 			steam.m_require_tag  = []( sdk::ISteamUGC*, std::uint64_t, const char* tag ) { return g_steam.note( std::string( "with " ) + tag ); };
 			steam.m_exclude_tag  = []( sdk::ISteamUGC*, std::uint64_t, const char* tag ) { return g_steam.note( std::string( "without " ) + tag ); };
@@ -206,6 +220,7 @@ namespace p2sr::tests {
 			Ui             m_ui;
 			Events         m_events;
 			game_state_t   m_state{ };
+			LocalMaps      m_here;
 			SteamLists     m_lists;
 			WorkshopScreen m_screen;
 
@@ -226,7 +241,7 @@ namespace p2sr::tests {
 				sources.m_read_vote = member_callback< &SteamLists::read_vote >;
 				sources.m_context   = &m_lists;
 
-				return m_screen.install( sources ) && m_lists.install( m_screen, fake_functions( ) );
+				return m_screen.install( sources ) && m_lists.install( m_screen, m_here, fake_functions( ) );
 			}
 
 			// opened, with the subscribed maps there and the first one's vote asked for.
@@ -367,7 +382,7 @@ namespace p2sr::tests {
 			// a library without one of the functions.
 			steam_functions_t old_library = fake_functions( );
 			old_library.m_trend_days      = nullptr;
-			check( !rig.m_lists.install( screen, old_library ) && rig.m_lists.missing( ) );
+			check( !rig.m_lists.install( screen, rig.m_here, old_library ) && rig.m_lists.missing( ) );
 
 			return check.m_passed;
 		}
@@ -461,7 +476,59 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// the maps on this PC get their names in one question. one that fails isn't asked again until the page is opened
+		// again, and a map Steam has nothing of isn't at all.
+		bool test_local_names( ) {
+			const TempFolder folder{ "workshop_names" };
+
+			for( const char* number : { "1001", "1002", "2003" } ) {
+				const auto path = std::filesystem::u8path( folder.path( ) ) / "maps/workshop" / number;
+				std::filesystem::create_directories( path );
+				std::ofstream{ path / "map.bsp", std::ios::binary } << map_text( "{\n\"classname\" \"info_player_start\"\n}\n" );
+				std::ofstream{ path / ( std::string( "thumb" ) + ( number + 3 ) + ".jpg" ) } << "picture";
+			}
+
+			rig_t rig;
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			rig.m_here.install( rig.m_screen, folder.path( ), folder.file( "data" ) );
+			rig.m_here.refresh( );
+
+			for( int tries = 0; tries < 5000 && rig.m_here.revision( ) == 0; ++tries ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+				rig.m_here.tick( );
+			}
+
+			// the list names the first two; the third is asked for by itself.
+			checks_t check;
+			g_steam.answer_list( 3 );
+			rig.m_lists.tick( 0.0f );
+			check( g_steam.log( ).find( "items 3;send;" ) != std::string::npos && rig.m_here.maps( )[ 0 ].m_name == "Map 1" );
+
+			// a failure is left alone until the page is opened again.
+			g_steam.answer_list( 0, 16 );
+			rig.m_lists.tick( 0.0f );
+			rig.m_lists.tick( 0.0f );
+			check( g_steam.log( ).empty( ) && g_steam.m_open_queries == 0 );
+			rig.m_lists.stop( );
+			rig.m_lists.tick( 0.0f );
+			check( g_steam.log( ) == "items 3;send;" );
+
+			// Steam names it, by its newer file too.
+			g_steam.m_items = { make_item( 3 ) };
+			g_steam.answer_list( 1 );
+			rig.m_lists.tick( 0.0f );
+			check( rig.m_here.maps( )[ 2 ].m_name == "Map 3" && rig.m_here.maps( )[ 2 ].m_author == "Chell" );
+			rig.m_here.tick( );
+			rig.m_lists.tick( 0.0f );
+			check( g_steam.log( ).empty( ) && g_steam.m_open_queries == 0 );
+
+			return check.m_passed;
+		}
+
 		constexpr test_t tests[]{
+		    { "workshop steam local names", test_local_names },
 		    { "workshop steam questions", test_questions },
 		    { "workshop steam items", test_items },
 		    { "workshop steam pages", test_pages },

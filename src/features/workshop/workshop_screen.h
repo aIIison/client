@@ -48,13 +48,16 @@ namespace p2sr::workshop {
 		bool ( *m_download )( void* context, const map_t& map ){ };
 		void ( *m_cancel )( void* context ){ };
 
-		// the map_t::m_file of a map on this PC, by its number; empty when it isn't here.
+		// the map_t::m_file of a map on this PC, by its number; empty when it isn't here. update_maps tells more later.
 		std::string ( *m_find_file )( void* context, std::uint64_t id ){ };
 
 		// starts the map: map_t::m_file.
 		bool ( *m_play )( void* context, const char* file ){ };
 
 		// -- the player's own account --
+
+		// whether the player is subscribed to it, without asking Steam's servers.
+		bool ( *m_is_subscribed )( void* context, std::uint64_t item ){ };
 
 		// item is map_t::m_item. once Steam did it, set_subscribed and set_vote show it. m_read_vote asks for the vote the player gave before.
 		bool ( *m_subscribe )( void* context, std::uint64_t item, bool subscribe ){ };
@@ -129,6 +132,10 @@ namespace p2sr::workshop {
 
 		// an answer to an older request is dropped.
 		void show_answer( answer_t answer );
+
+		// the maps on this PC, or their names, changed: the rows shown get them where they are, and On this PC the new ones.
+		void update_maps( std::vector< map_t > here );
+
 		void set_subscribed( std::uint64_t item, bool subscribed );
 		void set_vote( std::uint64_t item, vote_t vote );
 		void set_author( std::uint64_t author, const std::string& name );
@@ -249,6 +256,7 @@ namespace p2sr::workshop {
 		void   ask_list( );
 		void   ask_page( std::int32_t page );
 		void   ask_more( );
+		void   complete( std::vector< map_t >& maps ) const;
 		void   find( );
 		void   set_mark( std::int32_t row );
 		void   move_mark( std::int32_t step );

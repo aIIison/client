@@ -9,7 +9,9 @@
 #include "test_support.h"
 #include "text.h"
 #include "ui.h"
+#include "workshop/local_maps.h"
 #include "workshop/map_files.h"
+#include "workshop/map_index.h"
 #include "workshop/workshop_maps.h"
 #include "workshop/workshop_pictures.h"
 #include "workshop/workshop_screen.h"
@@ -17,6 +19,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -246,6 +249,7 @@ namespace p2sr::tests {
 			download_t    m_download{ };
 			std::string   m_log;
 			server_t      m_server;
+			LocalMaps*    m_local{ };  // the maps on this PC, in place of made-up ones
 
 			// a hundred maps a page, two pages.
 			static constexpr std::uint64_t page_size{ 100 };
@@ -278,6 +282,9 @@ namespace p2sr::tests {
 				m_request = request;
 				m_search  = request.m_search;
 				++m_requests;
+
+				if( m_local && request.m_list == list_t::on_this_pc )
+					return m_local->ask( request );
 
 				if( m_answers )
 					answer( request.m_number );
@@ -676,27 +683,165 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
-		// a map is found by its number, and one with a name that can't start isn't.
-		bool test_map_files( ) {
-			const TempFolder folder{ "workshop_files" };
-			const auto       maps = std::filesystem::u8path( folder.path( ) ) / "portal2/maps/workshop";
+		// a map with one entity.
+		std::string make_bsp( const char* class_name ) {
+			return map_text( std::string( "{\n\"classname\" \"" ) + class_name + "\"\n}\n" );
+		}
 
-			for( const char* number : { "11", "12", "13" } )
-				std::filesystem::create_directories( maps / number );
+		// a game folder and the client's own, with maps of every kind.
+		struct local_rig_t {
+			TempFolder m_folder{ "workshop_files" };
+			rig_t      m_page;
+			LocalMaps  m_maps;
 
-			std::ofstream{ maps / "11/thumb.jpg" } << "picture";
-			std::ofstream{ maps / "11/relay.bsp" } << "map";
-			std::ofstream{ maps / "12/two words.bsp" } << "map";
+			void add( const char* folder, const char* number, const char* file, const std::string& text ) {
+				const auto path = std::filesystem::u8path( m_folder.path( ) ) / folder / "maps/workshop" / number;
+				std::filesystem::create_directories( path );
+				std::ofstream{ path / file, std::ios::binary } << text;
+			}
 
-			const std::string root = folder.path( );
-			checks_t          check;
+			bool start( ) {
+				add( "portal2", "11", "relay.bsp", make_bsp( "info_player_start" ) );
+				add( "portal2", "11", "thumb77.jpg", "picture" );
+				add( "portal2", "12", "both.bsp", make_bsp( "info_coop_spawn" ) );
+				add( "portal2", "13", "two words.bsp", make_bsp( "info_player_start" ) );
+				add( "portal2", "14", "broken.bsp", "not a map" );
+				add( "portal2", "15", "thumb88.jpg", "picture" );
+				add( "portal2", "other", "a.bsp", make_bsp( "info_player_start" ) );
+				add( "data/workshop", "18000000000000000000", "own.bsp", make_bsp( "info_player_start" ) );
+				add( "data/workshop", "11", "relay.bsp", make_bsp( "info_player_start" ) );
 
-			check( find_map_file( root, 11 ) == "workshop/11/relay" && map_is_here( root, "workshop/11/relay" ) );
-			check( find_map_file( root, 12 ).empty( ) && !map_is_here( root, "workshop/12/two words" ) );
-			check( find_map_file( root, 13 ).empty( ) && find_map_file( root, 14 ).empty( ) );
-			check( !map_is_here( root, "workshop/11/other" ) && find_map_file( "", 11 ).empty( ) );
+				m_maps.install( m_page.m_screen, m_folder.file( "portal2" ), m_folder.file( "data" ) );
+
+				return m_page.start( );
+			}
+
+			// until the worker's list was taken.
+			bool read( ) {
+				const std::uint32_t before   = m_maps.revision( );
+				const auto          deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds( 10 );
+				m_maps.refresh( );
+
+				while( m_maps.revision( ) == before && std::chrono::steady_clock::now( ) < deadline ) {
+					std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+					m_maps.tick( );
+				}
+
+				return m_maps.revision( ) != before;
+			}
+		};
+
+		// both folders, coop maps marked, with the file's name until Steam gives one; what isn't a map stays out.
+		bool test_local_maps( ) {
+			local_rig_t rig;
+			if( !rig.start( ) || rig.m_maps.revision( ) != 0 || !rig.read( ) || rig.m_maps.maps( ).size( ) != 3 )
+				return false;
+
+			checks_t    check;
+			const auto& maps = rig.m_maps.maps( );
+
+			check( maps[ 0 ].m_name == "both" && maps[ 0 ].m_coop && !maps[ 0 ].m_ours );
+			check( maps[ 1 ].m_name == "own" && maps[ 1 ].m_ours && maps[ 1 ].m_number == 18000000000000000000u );
+			check( maps[ 2 ].m_name == "relay" && !maps[ 2 ].m_ours && maps[ 2 ].m_item == 77 && maps[ 2 ].m_size > 0 );
+			check( rig.m_maps.file( 11 ) == "workshop/11/relay" && rig.m_maps.file( 14 ).empty( ) );
+
+			// only a file that is there may start.
+			const std::string root = rig.m_folder.path( );
+			check( map_is_here( root, "workshop/11/relay" ) && !map_is_here( root, "workshop/11/other" ) &&
+			       !map_is_here( root, "workshop/13/two words" ) );
 
 			return check.m_passed;
+		}
+
+		std::int64_t last_played( void*, const std::string& file ) {
+			return file == "workshop/11/relay" ? 100 : 0;
+		}
+
+		// the map played last is the first one.
+		bool test_local_order( ) {
+			local_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			rig.m_maps.set_last_played( &last_played, nullptr );
+
+			return rig.read( ) && rig.m_maps.maps( )[ 0 ].m_name == "relay" && rig.m_maps.maps( )[ 1 ].m_name == "both";
+		}
+
+		// Steam's names reach the page and are there again without Steam.
+		bool test_local_names( ) {
+			local_rig_t rig;
+			if( !rig.start( ) || !rig.read( ) )
+				return false;
+
+			checks_t check;
+			check( rig.m_maps.take_unnamed( 50 ) == std::vector< std::uint64_t >{ 77 } && rig.m_maps.take_unnamed( 50 ).empty( ) );
+			rig.m_maps.give_back( { 77 } );
+			check( rig.m_maps.take_unnamed( 50 ).size( ) == 1 );
+
+			// a newer version of the item: the older file has its name too.
+			map_t told       = make_map( 999, "Laser\nRelay", "" );
+			told.m_item      = 77;
+			told.m_author_id = 5;
+			rig.m_maps.learn( told );
+			rig.m_maps.learn_author( 5, "Chell" );
+			rig.m_maps.stop( );
+			rig.m_maps.remove( );
+
+			// the next start reads them, and leaves the coop flag as it was read.
+			rig.m_maps.install( rig.m_page.m_screen, rig.m_folder.file( "portal2" ), rig.m_folder.file( "data" ) );
+			check( rig.read( ) && rig.m_maps.maps( ).size( ) == 3 );
+			const workshop_map_t& map = rig.m_maps.maps( )[ 1 ];
+			check( map.m_name == "Laser Relay" && map.m_named && map.m_author == "Chell" && map.m_number == 11 );
+			check( rig.m_maps.maps( )[ 0 ].m_coop && rig.m_maps.take_unnamed( 50 ).empty( ) );
+
+			return check.m_passed;
+		}
+
+		// On this PC waits for the folders, leaves coop maps out, and takes names where the rows are.
+		bool test_local_page( ) {
+			local_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			checks_t        check;
+			WorkshopScreen& screen = rig.m_page.m_screen;
+			rig.m_page.m_local     = &rig.m_maps;
+
+			screen.open( );
+			screen.show_list( list_t::on_this_pc );
+			check( screen.map_count( ) == 0 && screen.note( )[ 0 ] );
+			check( rig.read( ) && screen.map_count( ) == 2 && screen.map( 1 )->m_name == "relay" );
+
+			map_t told  = make_map( 11, "A name before the others", "Chell" );
+			told.m_item = 77;
+			rig.m_maps.learn( told );
+			rig.m_maps.tick( );
+			check( screen.map( 1 )->m_name == "A name before the others" && screen.map( 1 )->m_author == "Chell" );
+
+			// a map that came since is added at the end.
+			rig.add( "portal2", "16", "new.bsp", make_bsp( "info_player_start" ) );
+			check( rig.read( ) && screen.map_count( ) == 3 && screen.map( 2 )->m_id == 16 );
+
+			return check.m_passed;
+		}
+
+		// an index that can't be read is an empty one.
+		bool test_map_index( ) {
+			index_t index;
+			index[ 18000000000000000000u ] = { 77, 5, "A \"name\"", "Chell", "https://example.com/", true };
+
+			const index_t read = read_index( write_index( index ) );
+			if( read.size( ) != 1 )
+				return false;
+
+			const index_entry_t& entry = read.begin( )->second;
+			const bool           same  = read.begin( )->first == 18000000000000000000u && entry.m_item == 77 &&
+			                  entry.m_author_id == 5 && entry.m_name == "A \"name\"" && entry.m_author == "Chell" &&
+			                  entry.m_picture == "https://example.com/" && entry.m_coop;
+
+			return same && read_index( "" ).empty( ) && read_index( "[ 1 ]" ).empty( ) &&
+			       read_index( R"({ "maps": { "x": { }, "0": 1 } })" ).empty( );
 		}
 
 		constexpr test_t tests[]{
@@ -716,7 +861,11 @@ namespace p2sr::tests {
 		    { "workshop page return", test_page_return },
 		    { "workshop page next", test_page_next },
 		    { "workshop map names", test_map_names },
-		    { "workshop map files", test_map_files },
+		    { "workshop local maps", test_local_maps },
+		    { "workshop local order", test_local_order },
+		    { "workshop local names", test_local_names },
+		    { "workshop local page", test_local_page },
+		    { "workshop map index", test_map_index },
 		};
 	}
 

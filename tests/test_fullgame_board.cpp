@@ -314,20 +314,13 @@ namespace p2sr::tests {
 			return watch_paths( unknown ).size( ) == 2 && watch_paths( { } ).empty( );
 		}
 
-		// a map file with only an entity lump (and no brush models), as
-		// demos::read_map_io reads one, at <root>/portal2/maps/<map>.bsp.
+		// a map with these entities, at <root>/portal2/maps/<map>.bsp.
 		bool write_map( const std::string& root, const char* map, const std::string& entities ) {
-			std::vector< std::uint32_t > header( 2 + 64 * 4, 0 );
-			header[ 0 ] = 0x50534256u;  // "VBSP"
-			header[ 1 ] = 21;
-			header[ 2 ] = static_cast< std::uint32_t >( header.size( ) * 4 );
-			header[ 3 ] = static_cast< std::uint32_t >( entities.size( ) );
-			std::string                 bytes( reinterpret_cast< const char* >( header.data( ) ), header.size( ) * 4 );
 			const std::filesystem::path folder = std::filesystem::u8path( root ) / "portal2" / "maps";
 			std::error_code             error;
 			std::filesystem::create_directories( folder, error );
 
-			return write_file( ( folder / ( std::string{ map } + ".bsp" ) ).u8string( ), bytes + entities );
+			return write_file( ( folder / ( std::string{ map } + ".bsp" ) ).u8string( ), map_text( entities ) );
 		}
 
 		// a demo of map, 600 ticks long, that runs command at tick at; its path, empty when not written.

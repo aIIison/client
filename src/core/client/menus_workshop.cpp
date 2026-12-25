@@ -18,8 +18,11 @@ namespace p2sr {
 
 		m_client->require( installed, "the Workshop page couldn't start: the UI refused its document or data" );
 
+		m_workshop_here.install( m_workshop_page, Client::game_root( ) + "/portal2", m_client->user_data( ) );
+		m_workshop_here.set_last_played( menus_callback< &MenusPart::workshop_last_played >, m_client );
+
 		// without them the page still shows the maps on this PC, and says that Steam can't be reached.
-		const bool lists = m_workshop_lists.install( m_workshop_page, workshop::find_steam_functions( ) );
+		const bool lists = m_workshop_lists.install( m_workshop_page, m_workshop_here, workshop::find_steam_functions( ) );
 		const bool steam = os::find_module( sdk::module_files::steam_api ) != 0;
 
 		m_client->require( lists || !steam, "the Workshop page has no lists: Steam's library lacks a function" );
@@ -33,18 +36,19 @@ namespace p2sr {
 
 		// the maps on this PC.
 		sources.m_pb        = menus_callback< &MenusPart::workshop_pb >;
-		sources.m_find_file = menus_callback< &MenusPart::workshop_file >;
+		sources.m_find_file = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::file >;
 		sources.m_play      = menus_callback< &MenusPart::play_workshop_map >;
 
 		// what comes from Steam.
-		using lists_t       = workshop::SteamLists;
-		sources.m_tick      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::tick >;
-		sources.m_stop      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::stop >;
-		sources.m_missing   = menus_callback< &MenusPart::m_workshop_lists, &lists_t::missing >;
-		sources.m_ask       = menus_callback< &MenusPart::m_workshop_lists, &lists_t::ask >;
-		sources.m_subscribe = menus_callback< &MenusPart::m_workshop_lists, &lists_t::subscribe >;
-		sources.m_vote      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::vote >;
-		sources.m_read_vote = menus_callback< &MenusPart::m_workshop_lists, &lists_t::read_vote >;
+		using lists_t           = workshop::SteamLists;
+		sources.m_tick          = menus_callback< &MenusPart::tick_workshop >;
+		sources.m_stop          = menus_callback< &MenusPart::stop_workshop >;
+		sources.m_missing       = menus_callback< &MenusPart::m_workshop_lists, &lists_t::missing >;
+		sources.m_ask           = menus_callback< &MenusPart::ask_workshop_list >;
+		sources.m_is_subscribed = menus_callback< &MenusPart::m_workshop_lists, &lists_t::subscribed >;
+		sources.m_subscribe     = menus_callback< &MenusPart::m_workshop_lists, &lists_t::subscribe >;
+		sources.m_vote          = menus_callback< &MenusPart::m_workshop_lists, &lists_t::vote >;
+		sources.m_read_vote     = menus_callback< &MenusPart::m_workshop_lists, &lists_t::read_vote >;
 
 		return sources;
 	}
@@ -57,8 +61,33 @@ namespace p2sr {
 		return played ? stats.m_pb_ticks : no_time;
 	}
 
-	std::string MenusPart::workshop_file( std::uint64_t number ) const {
-		return workshop::find_map_file( Client::game_root( ), number );
+	std::int64_t MenusPart::workshop_last_played( const std::string& file ) const {
+		chamber_stats_t stats{ };
+		const bool      played = m_client->store( ).chamber( lowercase( file ).c_str( ), workshop::category, stats );
+
+		return played ? stats.m_last_attempt_at : 0;
+	}
+
+	bool MenusPart::ask_workshop_list( const workshop::request_t& request ) {
+		if( request.m_list == workshop::list_t::on_this_pc )
+			return m_workshop_here.ask( request );
+
+		// which of Steam's maps are here may have changed too.
+		if( request.m_page == 1 )
+			m_workshop_here.refresh( );
+
+		return m_workshop_lists.ask( request );
+	}
+
+	// the maps on this PC first: they tell Steam's part which names are missing.
+	void MenusPart::tick_workshop( float seconds ) {
+		m_workshop_here.tick( );
+		m_workshop_lists.tick( seconds );
+	}
+
+	void MenusPart::stop_workshop( ) {
+		m_workshop_lists.stop( );
+		m_workshop_here.stop( );
 	}
 
 	bool MenusPart::play_workshop_map( const char* map ) {

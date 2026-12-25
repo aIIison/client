@@ -14,6 +14,7 @@
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
+#include "workshop/local_maps.h"
 #include "workshop/steam_lists.h"
 #include "workshop/workshop_finish.h"
 #include "workshop/workshop_screen.h"
@@ -112,7 +113,10 @@ namespace p2sr {
 		workshop::page_sources_t workshop_sources( );
 
 		std::int32_t workshop_pb( const workshop::map_t& map ) const;
-		std::string  workshop_file( std::uint64_t number ) const;
+		std::int64_t workshop_last_played( const std::string& file ) const;
+		bool         ask_workshop_list( const workshop::request_t& request );
+		void         tick_workshop( float seconds );
+		void         stop_workshop( );
 
 		bool play_workshop_map( const char* map );
 		bool start_workshop_map( const char* map, const char* );
@@ -244,6 +248,7 @@ namespace p2sr {
 		workshop::FinishScreen   m_workshop_finish;  // and a workshop map's
 		fullgame::FullgameScreen m_fullgame_menu;    // the Fullgame screen the menu opens
 		practice::PracticeScreen m_practice;         // the Practice screen the menu opens
+		workshop::LocalMaps      m_workshop_here;    // the workshop maps on this PC
 		workshop::SteamLists     m_workshop_lists;   // what the Workshop page asks of Steam
 		workshop::WorkshopScreen m_workshop_page;    // the Workshop page the menu opens
 

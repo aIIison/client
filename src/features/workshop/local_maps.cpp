@@ -1,0 +1,343 @@
+#include "local_maps.h"
+
+#include "files.h"
+#include "map_files.h"
+#include "text.h"
+#include "workshop_screen.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <set>
+#include <system_error>
+#include <utility>
+
+namespace p2sr::workshop {
+	namespace {
+		// on the worker, like everything else that touches the disk.
+		void save_index( const std::string& file, const std::string& text ) {
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( file ).parent_path( ), error );
+
+			write_file( file, text );
+		}
+
+		workshop_map_t make_map( const found_map_t& file, bool ours ) {
+			workshop_map_t map;
+			map.m_number = file.m_number;
+			map.m_item   = file.m_item;
+			map.m_size   = file.m_size;
+			map.m_file   = file.m_file;
+			map.m_ours   = ours;
+
+			return map;
+		}
+
+		// what the index knows of a map; its file's name while Steam gave none.
+		void tell( workshop_map_t& map, const index_entry_t& known ) {
+			if( map.m_item == 0 )
+				map.m_item = known.m_item;
+
+			map.m_named     = !known.m_name.empty( );
+			map.m_name      = map.m_named ? known.m_name : map.m_file.substr( map.m_file.rfind( '/' ) + 1 );
+			map.m_author_id = known.m_author_id;
+			map.m_author    = known.m_author;
+			map.m_picture   = known.m_picture;
+			map.m_coop      = known.m_coop;
+		}
+
+		bool sorted( const workshop_map_t& left, const workshop_map_t& right ) {
+			if( left.m_last_played != right.m_last_played )
+				return left.m_last_played > right.m_last_played;
+
+			const std::string one = lowercase( left.m_name );
+			const std::string two = lowercase( right.m_name );
+
+			return one != two ? one < two : left.m_number < right.m_number;
+		}
+
+		map_t make_row( const workshop_map_t& map ) {
+			map_t row;
+			row.m_id        = map.m_number;
+			row.m_item      = map.m_item;
+			row.m_author_id = map.m_author_id;
+			row.m_name      = map.m_name;
+			row.m_author    = map.m_author;
+			row.m_picture   = map.m_picture;
+			row.m_file      = map.m_file;
+			row.m_size      = map.m_size;
+
+			return row;
+		}
+	}
+
+	LocalMaps::~LocalMaps( ) {
+		remove( );
+	}
+
+	void LocalMaps::install( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data ) {
+		remove( );
+
+		m_page        = &page;
+		m_game_folder = game_folder;
+		m_own_folder  = user_data + "/workshop";
+		m_index_file  = m_own_folder + "/index.json";
+	}
+
+	void LocalMaps::set_last_played( last_played_t last_played, void* context ) noexcept {
+		m_last_played = last_played;
+		m_context     = context;
+	}
+
+	void LocalMaps::remove( ) {
+		stop( );
+
+		// a scan ends at its next map; the index is still written.
+		m_cancel = true;
+		m_worker.stop( );
+		m_cancel = false;
+
+		m_page     = nullptr;
+		m_scanning = false;
+		m_found    = false;
+		m_scan.reset( );
+		m_maps.clear( );
+		m_index.clear( );
+		m_given_out.clear( );
+		m_revision = 0;
+	}
+
+	// -- reading the folders --
+
+	void LocalMaps::refresh( ) {
+		if( !m_page || ( m_scanning && !m_found ) )
+			return;
+
+		// the first time, the worker reads the index too.
+		std::optional< index_t > known;
+		if( m_revision != 0 )
+			known = m_index;
+
+		m_worker.start( );
+		m_scanning = m_worker.post( [ this, known = std::move( known ) ] { scan( known ); } );
+	}
+
+	// on the worker.
+	void LocalMaps::scan( const std::optional< index_t >& known ) {
+		scan_t found;
+
+		if( known ) {
+			found.m_index = *known;
+		}
+		else {
+			std::string text;
+			read_own_file( m_index_file, text );
+			found.m_index = read_index( text );
+		}
+
+		std::set< std::uint64_t > numbers;
+
+		for( const bool ours : { false, true } ) {
+			for( const found_map_t& file : find_map_files( ours ? m_own_folder : m_game_folder, m_cancel ) ) {
+				if( m_cancel )
+					return;
+
+				// the game's own copy is the one kept of a map that is there twice.
+				if( !numbers.insert( file.m_number ).second )
+					continue;
+
+				// a map seen for the first time: one player or two? a file that isn't a map is left out.
+				auto entry = found.m_index.find( file.m_number );
+
+				if( entry == found.m_index.end( ) ) {
+					bool coop{ };
+					if( !read_coop( file.m_path, coop ) )
+						continue;
+
+					entry                = found.m_index.emplace( file.m_number, index_entry_t{ } ).first;
+					entry->second.m_item = file.m_item;
+					entry->second.m_coop = coop;
+				}
+
+				workshop_map_t map = make_map( file, ours );
+				tell( map, entry->second );
+				found.m_maps.push_back( std::move( map ) );
+			}
+		}
+
+		const std::lock_guard lock{ m_mutex };
+		m_scan  = std::move( found );
+		m_found = true;
+	}
+
+	void LocalMaps::tick( ) {
+		if( std::exchange( m_told, false ) )
+			changed( );
+
+		if( !m_found )
+			return;
+
+		std::optional< scan_t > found;
+
+		{
+			const std::lock_guard lock{ m_mutex };
+			found   = std::exchange( m_scan, std::nullopt );
+			m_found = false;
+		}
+
+		m_scanning = false;
+
+		if( found )
+			take( std::move( *found ) );
+	}
+
+	void LocalMaps::take( scan_t found ) {
+		// what Steam told since the scan began is newer than what the scan started with.
+		const std::size_t before = m_index.size( );
+		m_index.insert( found.m_index.begin( ), found.m_index.end( ) );
+		m_unsaved = m_unsaved || m_index.size( ) != before;
+
+		m_maps = std::move( found.m_maps );
+
+		for( workshop_map_t& map : m_maps )
+			tell( map, m_index[ map.m_number ] );
+
+		sort( );
+		changed( );
+	}
+
+	// -- the page's list --
+
+	bool LocalMaps::ask( const request_t& request ) {
+		if( !m_page )
+			return false;
+
+		m_asked = request.m_number;
+		sort( );
+		refresh( );
+		answer( );
+
+		return true;
+	}
+
+	void LocalMaps::answer( ) {
+		if( m_revision == 0 || m_asked == 0 )
+			return;
+
+		answer_t answer;
+		answer.m_number = std::exchange( m_asked, 0 );
+		answer.m_maps   = rows( );
+
+		m_page->show_answer( std::move( answer ) );
+	}
+
+	std::vector< map_t > LocalMaps::rows( ) const {
+		std::vector< map_t > rows;
+
+		for( const workshop_map_t& map : m_maps ) {
+			if( !map.m_coop )
+				rows.push_back( make_row( map ) );
+		}
+
+		return rows;
+	}
+
+	void LocalMaps::sort( ) {
+		for( workshop_map_t& map : m_maps )
+			map.m_last_played = m_last_played ? m_last_played( m_context, map.m_file ) : 0;
+
+		std::sort( m_maps.begin( ), m_maps.end( ), sorted );
+	}
+
+	void LocalMaps::changed( ) {
+		++m_revision;
+
+		if( m_asked != 0 )
+			answer( );
+		else
+			m_page->update_maps( rows( ) );
+	}
+
+	std::string LocalMaps::file( std::uint64_t number ) const {
+		for( const workshop_map_t& map : m_maps ) {
+			if( map.m_number == number )
+				return map.m_file;
+		}
+
+		return { };
+	}
+
+	// -- the names Steam gives --
+
+	std::vector< std::uint64_t > LocalMaps::take_unnamed( std::size_t most ) {
+		std::vector< std::uint64_t > items;
+
+		for( const workshop_map_t& map : m_maps ) {
+			if( items.size( ) == most )
+				break;
+
+			const bool given = std::find( m_given_out.begin( ), m_given_out.end( ), map.m_item ) != m_given_out.end( );
+
+			if( map.m_named || map.m_item == 0 || given )
+				continue;
+
+			items.push_back( map.m_item );
+			m_given_out.push_back( map.m_item );
+		}
+
+		return items;
+	}
+
+	void LocalMaps::give_back( const std::vector< std::uint64_t >& items ) {
+		for( const std::uint64_t item : items )
+			m_given_out.erase( std::remove( m_given_out.begin( ), m_given_out.end( ), item ), m_given_out.end( ) );
+	}
+
+	void LocalMaps::learn( const map_t& map ) {
+		for( workshop_map_t& here : m_maps ) {
+			if( here.m_number != map.m_id && ( map.m_item == 0 || here.m_item != map.m_item ) )
+				continue;
+
+			index_entry_t&    known = m_index[ here.m_number ];
+			const std::string name  = clean_line( map.m_name, "" );
+
+			if( known.m_name == name && known.m_picture == map.m_picture && known.m_author_id == map.m_author_id )
+				continue;
+
+			known.m_item      = map.m_item;
+			known.m_name      = name;
+			known.m_picture   = map.m_picture;
+			known.m_author_id = map.m_author_id;
+
+			if( !map.m_author.empty( ) )
+				known.m_author = clean_line( map.m_author, "" );
+
+			tell( here, known );
+			m_unsaved = true;
+			m_told    = true;
+		}
+	}
+
+	void LocalMaps::learn_author( std::uint64_t author, const std::string& name ) {
+		const std::string clean = clean_line( name, "" );
+
+		for( workshop_map_t& here : m_maps ) {
+			if( here.m_author_id != author || here.m_author == clean )
+				continue;
+
+			index_entry_t& known = m_index[ here.m_number ];
+			known.m_author       = clean;
+			tell( here, known );
+			m_unsaved = true;
+			m_told    = true;
+		}
+	}
+
+	// -- the index --
+
+	void LocalMaps::stop( ) {
+		m_asked = 0;
+
+		if( std::exchange( m_unsaved, false ) && m_worker.running( ) )
+			m_worker.post( [ file = m_index_file, text = write_index( m_index ) ] { save_index( file, text ); } );
+	}
+}

@@ -54,6 +54,7 @@ namespace p2sr::workshop {
 		// the lists.
 		steam.m_query_player = &sdk::ISteamUGC::CreateQueryUserUGCRequest;
 		steam.m_query_all    = &sdk::ISteamUGC::CreateQueryAllUGCRequestPage;
+		steam.m_query_items  = &sdk::ISteamUGC::CreateQueryUGCDetailsRequest;
 		steam.m_require_tag  = &sdk::ISteamUGC::AddRequiredTag;
 		steam.m_exclude_tag  = &sdk::ISteamUGC::AddExcludedTag;
 		steam.m_search       = &sdk::ISteamUGC::SetSearchText;
@@ -84,7 +85,7 @@ namespace p2sr::workshop {
 		bool found_all( const steam_functions_t& steam ) noexcept {
 			const bool interfaces = steam.m_ugc && steam.m_user && steam.m_friends;
 			const bool people     = steam.m_logged_on && steam.m_steam_id && steam.m_ask_name && steam.m_name;
-			const bool queries    = steam.m_query_player && steam.m_query_all && steam.m_require_tag &&
+			const bool queries    = steam.m_query_player && steam.m_query_all && steam.m_query_items && steam.m_require_tag &&
 			                     steam.m_exclude_tag && steam.m_search && steam.m_trend_days && steam.m_send;
 			const bool reading = steam.m_read && steam.m_read_picture && steam.m_release;
 			const bool account = steam.m_subscribed_count && steam.m_subscribed && steam.m_subscribe &&
@@ -98,7 +99,7 @@ namespace p2sr::workshop {
 		stop( );
 	}
 
-	bool SteamLists::install( WorkshopScreen& page, const steam_functions_t& functions ) {
+	bool SteamLists::install( WorkshopScreen& page, LocalMaps& here, const steam_functions_t& functions ) {
 		stop( );
 		m_page = nullptr;
 
@@ -107,9 +108,11 @@ namespace p2sr::workshop {
 
 		m_steam   = functions;
 		m_page    = &page;
+		m_here    = &here;
 		m_details = std::make_unique< sdk::SteamUGCDetails_t >( );
 
 		m_list_call.connect( m_steam.m_wait, m_steam.m_forget );
+		m_names_call.connect( m_steam.m_wait, m_steam.m_forget );
 		m_subscribe_call.connect( m_steam.m_wait, m_steam.m_forget );
 		m_unsubscribe_call.connect( m_steam.m_wait, m_steam.m_forget );
 		m_vote_call.connect( m_steam.m_wait, m_steam.m_forget );
@@ -126,7 +129,13 @@ namespace p2sr::workshop {
 
 	void SteamLists::stop( ) {
 		drop_query( );
+		drop_names( true );
 		m_authors.clear( );
+
+		// the next opening looks at everything anew.
+		m_names_revision     = 0;
+		m_names_failed       = false;
+		m_subscriptions_read = false;
 
 		m_subscribe_call.cancel( );
 		m_unsubscribe_call.cancel( );
@@ -140,6 +149,7 @@ namespace p2sr::workshop {
 
 		watch_query( seconds );
 		watch_names( seconds );
+		name_local_maps( seconds );
 		watch_press( seconds );
 	}
 
@@ -230,6 +240,7 @@ namespace p2sr::workshop {
 		const auto          most  = static_cast< std::uint32_t >( m_subscriptions.size( ) );
 		const std::uint32_t count = m_steam.m_subscribed( ugc, m_subscriptions.data( ), most );
 
+		m_subscriptions_read = true;
 		m_subscriptions.resize( std::min( count, most ) );
 		std::sort( m_subscriptions.begin( ), m_subscriptions.end( ) );
 	}
@@ -303,32 +314,46 @@ namespace p2sr::workshop {
 			if( !m_steam.m_read( ugc, m_query, index, m_details.get( ) ) || !playable( *m_details ) )
 				continue;
 
-			char picture[ 512 ]{ };
-			m_steam.m_read_picture( ugc, m_query, index, picture, sizeof( picture ) );
-
-			map_t map;
-			map.m_id         = m_details->m_hFile;
-			map.m_item       = m_details->m_nPublishedFileId;
-			map.m_author_id  = m_details->m_ulSteamIDOwner;
-			map.m_name       = m_details->m_rgchTitle;
-			map.m_author     = author_name( map.m_author_id );
-			map.m_picture    = picture;
-			map.m_size       = m_details->m_nFileSize;
+			map_t map        = read_map( m_query, index );
 			map.m_subscribed = std::binary_search( m_subscriptions.begin( ), m_subscriptions.end( ), map.m_item );
 
-			// a name Steam doesn't have yet is asked for once.
-			const auto same = [ &map ]( const author_t& author ) { return author.m_id == map.m_author_id; };
-
-			if( map.m_author.empty( ) && std::none_of( m_authors.begin( ), m_authors.end( ), same ) ) {
-				m_steam.m_ask_name( m_steam.m_friends( ), map.m_author_id, true );
-				m_authors.push_back( { map.m_author_id, 0 } );
-			}
-
+			m_here->learn( map );
 			maps.push_back( std::move( map ) );
 		}
 	}
 
+	// the item read last, as a row.
+	map_t SteamLists::read_map( std::uint64_t query, std::uint32_t index ) {
+		char picture[ 512 ]{ };
+		m_steam.m_read_picture( m_steam.m_ugc( ), query, index, picture, sizeof( picture ) );
+
+		map_t map;
+		map.m_id        = m_details->m_hFile;
+		map.m_item      = m_details->m_nPublishedFileId;
+		map.m_author_id = m_details->m_ulSteamIDOwner;
+		map.m_name      = m_details->m_rgchTitle;
+		map.m_author    = author_name( map.m_author_id );
+		map.m_picture   = picture;
+		map.m_size      = m_details->m_nFileSize;
+
+		if( map.m_author.empty( ) )
+			await_author( map.m_author_id );
+
+		return map;
+	}
+
 	// -- the authors' names --
+
+	// a name Steam doesn't have yet is asked for once.
+	void SteamLists::await_author( std::uint64_t author ) {
+		const auto same = [ author ]( const author_t& waiting ) { return waiting.m_id == author; };
+
+		if( author == 0 || std::any_of( m_authors.begin( ), m_authors.end( ), same ) )
+			return;
+
+		m_steam.m_ask_name( m_steam.m_friends( ), author, true );
+		m_authors.push_back( { author, 0 } );
+	}
 
 	// empty until Steam has it.
 	std::string SteamLists::author_name( std::uint64_t author ) const {
@@ -354,8 +379,10 @@ namespace p2sr::workshop {
 		for( author_t author : std::exchange( m_authors, { } ) ) {
 			const std::string name = author_name( author.m_id );
 
-			if( !name.empty( ) )
+			if( !name.empty( ) ) {
 				m_page->set_author( author.m_id, name );
+				m_here->learn_author( author.m_id, name );
+			}
 			else if( ++author.m_tries < name_tries )
 				waiting.push_back( author );
 		}
@@ -363,7 +390,112 @@ namespace p2sr::workshop {
 		m_authors = std::move( waiting );
 	}
 
+	// -- the names of the maps on this PC --
+
+	void SteamLists::name_local_maps( float seconds ) {
+		// a question that is out.
+		if( m_names_query != sdk::no_ugc_handle ) {
+			m_names_waited += seconds;
+
+			if( m_names_answered )
+				read_names( );
+			else if( m_names_waited >= answer_seconds )
+				drop_names( true );
+
+			return;
+		}
+
+		// looked through only when the maps changed, or some were left over.
+		const bool changed = m_names_revision != m_here->revision( );
+
+		if( m_names_failed || ( !changed && !m_names_due ) || missing( ) )
+			return;
+
+		m_names_revision = m_here->revision( );
+		m_names_due      = false;
+
+		if( changed )
+			await_local_authors( );
+
+		ask_names( );
+	}
+
+	// maps that were named before their author's name came.
+	void SteamLists::await_local_authors( ) {
+		for( const workshop_map_t& map : m_here->maps( ) ) {
+			if( map.m_author.empty( ) )
+				await_author( map.m_author_id );
+		}
+	}
+
+	void SteamLists::ask_names( ) {
+		m_names_items = m_here->take_unnamed( page_size );
+		if( m_names_items.empty( ) )
+			return;
+
+		sdk::ISteamUGC* const ugc = m_steam.m_ugc( );
+		m_names_query             = m_steam.m_query_items( ugc, m_names_items.data( ), static_cast< std::uint32_t >( m_names_items.size( ) ) );
+		m_names_waited            = 0.0f;
+		m_names_answered          = false;
+
+		const bool made = m_names_query != sdk::no_ugc_handle;
+
+		if( !made || !m_names_call.wait( m_steam.m_send( ugc, m_names_query ), member_callback< &SteamLists::on_names >, this ) )
+			drop_names( true );
+	}
+
+	void SteamLists::on_names( const list_answer_t* answer ) {
+		const bool good = answer && answer->m_eResult == sdk::result_ok;
+
+		m_names_answered = true;
+		m_names_failed   = !good;
+		m_names_count    = good ? answer->m_unNumResultsReturned : 0;
+	}
+
+	void SteamLists::read_names( ) {
+		sdk::ISteamUGC* const ugc = m_steam.m_ugc( );
+
+		for( std::uint32_t index = 0; ugc && index < m_names_count; ++index ) {
+			const bool read = m_steam.m_read( ugc, m_names_query, index, m_details.get( ) );
+
+			if( read && m_details->m_eResult == sdk::result_ok )
+				m_here->learn( read_map( m_names_query, index ) );
+		}
+
+		// a map Steam has nothing of any more isn't asked for again.
+		drop_names( m_names_failed );
+		m_names_due = true;
+	}
+
+	// again: its maps are asked for once more, but not before the page is opened again.
+	void SteamLists::drop_names( bool again ) {
+		m_names_call.cancel( );
+
+		if( again && m_here && !m_names_items.empty( ) ) {
+			m_here->give_back( m_names_items );
+			m_names_failed = true;
+		}
+
+		m_names_items.clear( );
+
+		const std::uint64_t   query = std::exchange( m_names_query, sdk::no_ugc_handle );
+		sdk::ISteamUGC* const ugc   = query != sdk::no_ugc_handle ? m_steam.m_ugc( ) : nullptr;
+
+		if( ugc )
+			m_steam.m_release( ugc, query );
+	}
+
 	// -- the player's own account --
+
+	bool SteamLists::subscribed( std::uint64_t item ) {
+		if( missing( ) )
+			return false;
+
+		if( !m_subscriptions_read )
+			read_subscriptions( );
+
+		return std::binary_search( m_subscriptions.begin( ), m_subscriptions.end( ), item );
+	}
 
 	bool SteamLists::pressing( ) const noexcept {
 		return m_subscribe_call.waiting( ) || m_unsubscribe_call.waiting( ) || m_vote_call.waiting( );
