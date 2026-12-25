@@ -127,6 +127,14 @@ namespace p2sr::tests {
 			return wait_until( rig.m_boards, [ & ] { return rig.m_network.m_requests == requests; } );
 		}
 
+		// whether the last of so many requests goes on: 50 ms are enough for the worker to see a cancel and to send the
+		// next one.
+		bool goes_on( const boards_rig_t& rig, int requests ) {
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
+
+			return rig.m_network.m_requests == requests;
+		}
+
 		// the browser moves on while its run is still on the way: the request goes on when the timer wants that run
 		// too, and ends when nobody does.
 		bool test_boards_request_moves( ) {
@@ -144,13 +152,11 @@ namespace p2sr::tests {
 			show_board( rig, "sp_a2_ricochet" );
 			const bool ended = wait_sent( rig, 2 );
 
-			// the timer wants the second one's, so its request goes on: 50 ms are enough for the worker to see a cancel
-			// and to send the next one.
+			// the timer wants the second one's, so its request goes on.
 			run_room_t room;
 			room.ask( rig.m_boards, timer::comparison_t::world_record );
 			show_board( rig, "sp_a1_intro3" );
-			std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
-			const bool goes_on   = rig.m_network.m_requests == 2;
+			const bool moved     = goes_on( rig, 2 );
 			rig.m_network.m_slow = false;
 
 			const bool both = wait_until( rig.m_boards, [ & ] {
@@ -161,10 +167,10 @@ namespace p2sr::tests {
 			rig.m_leaderboard.remove( );
 			const bool once = times_asked( rig, "/changelog/7000/segments" ) == 1;
 
-			if( !( first && ended && goes_on && both && once ) )
-				std::printf( "  first=%d ended=%d goes_on=%d both=%d once=%d\n", first, ended, goes_on, both, once );
+			if( !( first && ended && moved && both && once ) )
+				std::printf( "  first=%d ended=%d moved=%d both=%d once=%d\n", first, ended, moved, both, once );
 
-			return first && ended && goes_on && both && once;
+			return first && ended && moved && both && once;
 		}
 
 		// the timer's run stays loaded while the browser goes through more chambers than there is room for.
@@ -196,8 +202,7 @@ namespace p2sr::tests {
 			return loaded && shown && kept;
 		}
 
-		// p2sr_compare tells of the timer's run, and the one the Board tab waits for still comes. the clock stands
-		// still, so a cancelled request would never go out again.
+		// p2sr_compare tells of the timer's run, and the request for the one the Board tab waits for goes on.
 		bool test_boards_status_line( ) {
 			boards_rig_t rig;
 
@@ -210,9 +215,14 @@ namespace p2sr::tests {
 			char       line[ 256 ]{ };
 			const bool told      = rig.m_boards.board_run_status( "sp_a2_ricochet", timer::comparison_t::world_record, line,
 			                                                      sizeof( line ) );
+			const bool kept      = goes_on( rig, 1 );
 			rig.m_network.m_slow = false;
 
-			return asked && told && wait_note( rig, "sp_a1_intro3", demo_splits );
+			const bool came = wait_note( rig, "sp_a1_intro3", demo_splits );
+			if( !( asked && told && kept && came ) )
+				std::printf( "  asked=%d told=%d kept=%d came=%d\n", asked, told, kept, came );
+
+			return asked && told && kept && came;
 		}
 
 		// the browser's panel, as the client wires it while the WR is compared against.
