@@ -244,6 +244,11 @@ outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam fo
 ([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Play goes through
 `RunPart::start_map`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
 
+Behind the page lies the marked map's picture, blurred and with its light parts dimmed (`picture_behind( )` in
+`map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the
+`thumb<item>.jpg` beside the map once as the load starts (`LoadingScreen::show_picture`). A map without a picture has a
+chamber's in both places. `ChamberBackdrop` crossfades them like the chambers' pictures.
+
 `LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
 `maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's
 entities once to tell coop maps. Names and authors come from Steam and stay in `<user data>/workshop/index.json`.
@@ -251,8 +256,12 @@ The loading screen, HUD, pause menu, Demos screen and a map's end panel take the
 
 `MapDownload` (`map_download.cpp`) downloads one map at a time through Steam into `<user data>/workshop/`. Its worker
 (`own_files.cpp`) checks the finished file, gives it its place, and deletes the maps not played for longest once they
-take more than the setting allows. The game finds that folder as its last search path, but never in a coop session
+take more than the setting allows. Meanwhile it fetches the map's picture and saves it beside the map, named as the game
+names its own. The game finds that folder as its last search path, but never in a coop session
 (`SearchPaths::use_workshop`; `MatchLobby` says when there is one).
+
+The page's Delete goes through `LocalMaps::delete_map` to `delete_map( )` in `own_files.cpp`: the map, its picture and
+their folder, if nothing else is in it. A map in the game's folder is never deleted; the page opens its folder instead.
 
 Without a download source (`page_sources_t::m_download`) the page never opens and the main menu doesn't list it.
 
