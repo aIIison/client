@@ -170,6 +170,9 @@ cache (#1156):
   compiler; never from another compiler's. A cache can't make a build wrong: ccache hashes each
   compile's compiler, full command line, source and every header it reads, and reuses an object
   only for the identical compile. The key only picks which saved cache a run starts from.
+- **Relative names:** `CCACHE_BASEDIR` is the checkout's folder, so the compiler gets its files by
+  relative names, and `__FILE__` is one too. Tests take a file's path from `fixture_path( )`, which
+  makes it whole.
 - **Which cache a run sees:** a PR reads its own and main's. CI doesn't run on main after a merge,
   so a scheduled Build run refreshes main's once a day (a warm build of main, about two minutes a
   job). Nobody starts one by hand after a merge.

@@ -1097,9 +1097,12 @@ namespace p2sr::tests {
 				model.BindEventCallback( "select", &PausePage::press_sent, this );
 				m_model = model.GetModelHandle( );
 
+				// the page, inside the template that brings the theme.
 				m_document = m_context->LoadDocument( fixture_path( "../src/ui/screens/pause/pause.rml" ) );
-				if( !m_document )
+				if( !m_document || !m_document->GetElementById( "screen-content" ) ) {
+					std::printf( "  pause.rml or its theme wasn't found\n" );
 					return false;
+				}
 
 				m_document->Show( );
 				settle( );
