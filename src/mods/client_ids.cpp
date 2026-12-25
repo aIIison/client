@@ -2,24 +2,36 @@
 #include "client_ids.h"
 
 #include "boards/playback.h"
+#include "challenge_mode/cm_finish_screen.h"
 #include "challenge_mode/cm_screen.h"
+#include "console/console.h"
+#include "coop/chat.h"
 #include "coop/coop_lobby_screen.h"
 #include "custom_actions/custom_actions_page.h"
 #include "demos/demos_screen.h"
 #include "fullgame/fullgame_hud.h"
 #include "fullgame/fullgame_screen.h"
 #include "game_options/game_options_screen.h"
+#include "game_options/key_map_screen.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
+#include "import/livesplit_import.h"
+#include "import/sar_import_screen.h"
+#include "loading/boot_screen.h"
 #include "loading/loading_screen.h"
 #include "menus/menu_screen.h"
+#include "menus/pause_screen.h"
 #include "modpacks/modpacks_page.h"
 #include "mods_screen.h"
-#include "menus/pause_screen.h"
 #include "practice/practice_screen.h"
+#include "run/preflight_screen.h"
+#include "settings/session_panel.h"
 #include "settings/settings_screen.h"
 #include "triggers/trigger_tools.h"
 #include "triggers/triggers_page.h"
+#include "viewsnaps/viewsnap_hud.h"
+#include "viewsnaps/viewsnaps_page.h"
+#include "viewsnaps/viewsnaps_panel.h"
 
 #include <algorithm>
 
@@ -43,9 +55,25 @@ namespace p2sr::mods {
 		    ModsScreen::model_name,
 		    modpacks::ModpacksPage::model_name,
 		    custom_actions::CustomActionsPage::model_name,
+		    chat::Chat::model_name,
+		    cm::CmFinishScreen::model_name,
+		    console::Console::model_name,
+		    livesplit_import::LivesplitImport::model_name,
+		    loading::BootScreen::model_name,
+		    loading::SwitchingScreen::model_name,
+		    preflight::PreflightScreen::model_name,
+		    sar_import::SarImportScreen::model_name,
+		    settings::SessionPanel::model_name,
+		    viewsnaps::ViewsnapsPage::model_name,
+		    viewsnaps::ViewsnapsPanel::model_name,
+		    game_options::KeyMapScreen::model_name,
+		    viewsnaps::ViewsnapHud::model_name,
 		    "cm",
 		    "menu",
 		    "game_options",
+		    "player",
+		    "takeover",
+		    "crosshair_pictures",
 		    // screens.
 		    boards::PlaybackControls::screen_id,
 		    cm::CmScreen::screen_id,
@@ -62,6 +90,17 @@ namespace p2sr::mods {
 		    triggers::TriggerTools::screen_id,
 		    ModsScreen::screen_id,
 		    game_options::GameOptionsScreen::screen_id,
+		    chat::Chat::screen_id,
+		    cm::CmFinishScreen::screen_id,
+		    console::Console::screen_id,
+		    livesplit_import::LivesplitImport::screen_id,
+		    loading::BootScreen::screen_id,
+		    loading::SwitchingScreen::screen_id,
+		    preflight::PreflightScreen::screen_id,
+		    sar_import::SarImportScreen::screen_id,
+		    settings::SessionPanel::screen_id,
+		    viewsnaps::ViewsnapsPage::screen_id,
+		    viewsnaps::ViewsnapsPanel::screen_id,
 		};
 
 		return ids;

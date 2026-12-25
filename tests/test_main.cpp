@@ -77,6 +77,7 @@ namespace p2sr::tests {
 		    player_card_tests,
 		    display_tests,
 		    mods_tests,
+		    mod_ids_tests,
 		    mods_screen_tests,
 		    fixes_tests,
 		    frame_limiter_tests,
