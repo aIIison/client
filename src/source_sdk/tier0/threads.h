@@ -14,6 +14,13 @@ namespace p2sr::sdk {
 		static constexpr Exported< bool( void* event, std::uint32_t timeout_ms ) > Wait{ tier0, nullptr, "_ZN17CThreadSyncObject4WaitEj" };
 	};
 
+	// what a thread sets for the ones that wait for it. GCC's build wakes one of them with each Set.
+	class CThreadEvent {
+	public:
+		static constexpr Exported< bool( CThreadEvent* event ) > Set{ tier0, nullptr, "_ZN12CThreadEvent3SetEv" };
+		static constexpr Exported< bool( CThreadEvent* event ) > Reset{ tier0, nullptr, "_ZN12CThreadEvent5ResetEv" };
+	};
+
 	// what has the functions of a CThreadMutex. on Linux it starts with a pthread_mutex_t, which the engine locks
 	// itself.
 	inline Module mutex_functions( ) {

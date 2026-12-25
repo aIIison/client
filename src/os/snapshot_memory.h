@@ -35,8 +35,7 @@ namespace p2sr::os {
 	// never released. null when it can't be reserved.
 	void* reserve_watched( std::size_t size ) noexcept;
 
-	// whether the OS records the writes at all. Linux doesn't (soft-dirty pages
-	// aren't in every kernel): every page counts as written there.
+	// whether the OS records the writes at all. on Linux every page counts as written (docs/re/savestates.md, "Linux").
 	bool writes_watched( ) noexcept;
 
 	// the pages of [start, start + size) written since the last reset, in

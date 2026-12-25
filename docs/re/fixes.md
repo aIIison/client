@@ -58,7 +58,7 @@ signature they belong to matched, so a Linux build never reads them.
 
 ## Linux
 
-Each of the 13 performance rows on Linux (#100). The Linux binaries are stripped. Every Linux
+Every performance row on Linux (#100 and later issues). The Linux binaries are stripped. Every Linux
 value was found by matching the Windows function in IDA (idalib) on copies of the binaries
 (hashes above) through strings, RTTI names, vtables and code shape. REA's Ghidra provider on
 this host reads only PE files, and its IDA provider isn't set up here, so the Linux evidence is
@@ -76,6 +76,7 @@ its module, and `tests/test_fixes.cpp` checks it against the recorded Linux byte
 | `flashlight_flush` | runs (#214) | the clear is inlined into two CShadowMgr functions; both copies are rewritten (`ClearAllFlashlightMaterialBuckets` below) |
 | `shadow_depth_reuse`, `shadow_depth_fps` | installs (#215), with `shadow_cache` (#213); not yet seen rendering a depth map | CViewRender keeps its Windows slots 5, 6 and 29, CViewSetup its Windows offsets; reuse needs `shadow_cache`'s view listener, so it installs with the cache |
 | `frame_queue_depth` | runs (#216) | GCC's layout and the ELF TLS slot; see "frame_queue_depth on Linux (#216)" |
+| `wake_workers` | runs, on Linux only (#1859) | [loads.md](loads.md), "The threads that sleep through a pause"; on Windows `p2sr_status` says "not applicable here: this OS's threads answer a pause at once" |
 | `partner_view_fps` | runs (#541) | `GetSplitScreenViewPlayer`, the two addresses in it and `CViewRender::m_UserView` / `sizeof( CViewSetup )` below; the display hooks it needs are handed over on every OS (#511) |
 | `no_focus_sleep` (not a performance row, #563) | runs (#565) | `SleepUntilInput` below: slot 33, as on Windows |
 | `no_small_angle_decay` (not a performance row, #1285) | runs (#1289) | [angle_decay.md](angle_decay.md), "Linux" |

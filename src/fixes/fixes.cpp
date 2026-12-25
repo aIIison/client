@@ -112,6 +112,8 @@ namespace p2sr {
 			return m_load_screen_delays.installed( );
 		case feature_t::load_uncap:
 			return m_load_uncap.installed( );
+		case feature_t::wake_workers:
+			return m_wake_workers.installed( );
 		case feature_t::hold_fov:
 			return m_hold_fov.installed( );
 		case feature_t::hold_viewmodel_fov:
@@ -197,6 +199,7 @@ namespace p2sr {
 		// loads, and what they put back.
 		m_load_screen_delays.set_enabled( on( feature_t::load_screen_delays ) );
 		m_load_uncap.set_enabled( on( feature_t::load_uncap ) );
+		m_wake_workers.set_enabled( on( feature_t::wake_workers ) );
 		m_hold_fov.set_enabled( on( feature_t::hold_fov ) );
 		m_hold_viewmodel_fov.set_enabled( on( feature_t::hold_viewmodel_fov ) );
 
@@ -432,6 +435,9 @@ namespace p2sr {
 		case feature_t::load_uncap:
 			std::snprintf( out, size, "%u loads uncapped%s", m_load_uncap.lift_count( ),
 			               m_load_uncap.lifted( ) ? ", lifted now" : "" );
+			break;
+		case feature_t::wake_workers:
+			std::snprintf( out, size, "%llu pauses without a sleep", printed( m_wake_workers.pause_count( ) ) );
 			break;
 		case feature_t::frame_queue_depth:
 			std::snprintf( out, size, "%llu ring frames, %llu drains", printed( m_queued_frames.ring_frames( ) ),

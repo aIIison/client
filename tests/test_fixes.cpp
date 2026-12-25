@@ -10,6 +10,7 @@
 #include "loading/load_screen_delays.h"
 #include "loading/load_trace.h"
 #include "loading/load_uncap.h"
+#include "loading/wake_workers.h"
 #include "materialsystem/queued_contexts.h"
 #include "pattern.h"
 #include "settings/feature_settings.h"
@@ -99,7 +100,8 @@ namespace p2sr::tests {
 			    feature_t::flashlight_flush, feature_t::xinput_throttle, feature_t::occlusion_skip,
 			    feature_t::vgui_shadow_skip, feature_t::shadow_depth_reuse, feature_t::partner_view_fps,
 			    feature_t::shadow_depth_fps, feature_t::frame_queue_depth, feature_t::load_screen_delays,
-			    feature_t::load_uncap, feature_t::low_latency, feature_t::raw_mouse_thread };
+			    feature_t::load_uncap, feature_t::low_latency, feature_t::raw_mouse_thread,
+			    feature_t::wake_workers };
 
 			// no other row is in the group, and the old eleven stay in their places.
 			std::size_t count = 0;
@@ -413,9 +415,82 @@ namespace p2sr::tests {
 			return !value.lift( "this text is far too long to be an fps_max value", 1.0f ) && !value.lifted( );
 		}
 
+		// libvstdlib.so of build 27196539 at 0x1d730, 0x21d48 and 0x217d0 (docs/re/loads.md). Windows has none of them.
+		bool worker_pause_signatures( ) {
+			using pool_t = sdk::CThreadPool;
+
+			static constexpr std::uint8_t suspend[]{
+			    0x55, 0x89, 0xe5, 0x57, 0x56, 0x53, 0x83, 0xec, 0x28, 0x8b, 0x5d, 0x08, 0x8d, 0x83, 0x28, 0x01, 0x00, 0x00, 0x50,
+			    0x89, 0x45, 0xe4, 0xe8, 0xfc, 0xff, 0xff, 0xff, 0x8b, 0xbb, 0x4c, 0x01, 0x00, 0x00, 0x83, 0xc4, 0x10, 0x85, 0xff,
+			    0x0f, 0x85, 0xc0, 0x00, 0x00, 0x00, 0x8b, 0x83, 0x20, 0x01, 0x00, 0x00, 0x31, 0xf6, 0x85, 0xc0, 0x0f, 0x8e, 0xb0,
+			    0x00, 0x00, 0x00, 0x8d, 0x74, 0x26, 0x00, 0x6a, 0x01, 0x6a, 0x00, 0x6a, 0x01, 0x8b, 0x83, 0x14, 0x01, 0x00, 0x00,
+			    0xff, 0x34, 0xb0, 0xe8 };
+			static constexpr std::uint8_t sleep[]{
+			    0x83, 0xec, 0x08, 0x6a, 0x64, 0x8b, 0x87, 0xc0, 0x02, 0x00, 0x00, 0x05, 0xac, 0x00, 0x00, 0x00, 0x50, 0xe8,
+			    0xfc, 0xff, 0xff, 0xff, 0x83, 0xc4, 0x10, 0x84, 0xc0, 0x74, 0x4b, 0x83, 0xec, 0x08, 0x6a, 0x00, 0x57, 0xe8 };
+			static constexpr std::uint8_t take[]{
+			    0x55, 0x57, 0x56, 0x53, 0x83, 0xec, 0x58, 0x8b, 0x44, 0x24, 0x6c, 0x05, 0x88, 0x00, 0x00, 0x00, 0x89, 0x44, 0x24,
+			    0x30, 0x50, 0xe8, 0xfc, 0xff, 0xff, 0xff, 0x8b, 0x44, 0x24, 0x70, 0x83, 0xc4, 0x10, 0x8b, 0x80, 0x80, 0x00, 0x00,
+			    0x00, 0x85, 0xc0, 0x0f, 0x84, 0xbe, 0x01, 0x00, 0x00, 0x8b, 0x7c, 0x24, 0x60, 0x83, 0xe8, 0x01, 0x89, 0x87, 0x80,
+			    0x00, 0x00, 0x00, 0x0f, 0x84 };
+
+			const Signature pause = pool_t::SuspendExecution.signature( );
+			if( !os::linux_build )
+				return !pause.ported( ) && !pool_t::thread_sleep.ported( ) && !pool_t::take_job.ported( );
+
+			return fits_recorded( pause, suspend, 6 ) && fits_recorded( pool_t::thread_sleep, sleep ) &&
+			       fits_recorded( pool_t::take_job, take );
+		}
+
+		// a queue, and what the fix asked of its event and its lock: s(et), r(eset), l(ock) and u(nlock).
+		sdk::job_queue_t g_queue{ };
+		std::string      g_queue_calls;
+
+		template < char letter >
+		bool __fastcall note_event( sdk::CThreadEvent* event, __edx ) {
+			g_queue_calls += event == &g_queue.m_filled ? letter : '?';
+			return true;
+		}
+
+		template < char letter >
+		void __fastcall note_mutex( sdk::CThreadMutex* mutex, __edx ) {
+			g_queue_calls += mutex == &g_queue.m_mutex ? letter : '?';
+		}
+
+		// the queue with this many jobs, once its threads may sleep again.
+		std::string calls_to_sleep( int jobs, const worker_event_functions_t& functions ) {
+			g_queue.m_count = jobs;
+			g_queue_calls.clear( );
+			let_threads_sleep( g_queue, functions );
+
+			return g_queue_calls;
+		}
+
+		// wake_workers: one Set wakes one thread. afterwards the event is reset under the queue's lock, but stays set for
+		// a job that came during the pause.
+		bool test_wake_workers( ) {
+			using event_fn_t = decltype( worker_event_functions_t::m_set );
+			using mutex_fn_t = decltype( worker_event_functions_t::m_lock );
+
+			worker_event_functions_t functions;
+			functions.m_set   = reinterpret_cast< event_fn_t >( &note_event< 's' > );
+			functions.m_reset = reinterpret_cast< event_fn_t >( &note_event< 'r' > );
+			functions.m_lock  = reinterpret_cast< mutex_fn_t >( &note_mutex< 'l' > );
+			if( functions.found( ) )
+				return false;
+
+			functions.m_unlock = reinterpret_cast< mutex_fn_t >( &note_mutex< 'u' > );
+			g_queue_calls.clear( );
+			wake_threads( g_queue, 3, functions );
+
+			return functions.found( ) && g_queue_calls == "sss" && calls_to_sleep( 0, functions ) == "lru" &&
+			       calls_to_sleep( 1, functions ) == "lu" && worker_pause_signatures( );
+		}
+
 		constexpr test_t tests[]{
 		    { "fixes_load_trace", test_load_trace },
 		    { "fixes_load_uncap", test_load_uncap },
+		    { "fixes_wake_workers", test_wake_workers },
 		    { "fixes_load_screen_delays", test_load_screen_delays },
 		    { "queued_frames_signatures", test_queued_frames_signatures },
 		    { "fixes_unavailable_before_install", test_fixes_unavailable_before_install },

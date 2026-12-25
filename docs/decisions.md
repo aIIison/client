@@ -24,6 +24,18 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Loads on Linux don't wait for sleeping threads
+**Decision:** a fix that wakes the game's worker threads when a load pauses them is on by default and allowed in runs.
+Windows has no such wait, and no tick changes. If the ticks of a load ever differ with it, it goes off again.
+**Means:** issue 1859, the row `wake_workers` in *Faster loads*. The proof is in [verification.md](verification.md), the
+numbers are in [performance.md](performance.md#loads).
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · No write watch for savestates on Linux
+**Decision:** a savestate's load on Linux goes on copying the whole arena back. Copying only what was written would save
+about 20 to 40 ms, only in a load of the last savestate and only from Linux 6.7 on, and needs a second way to copy.
+**Means:** closes issue 1843. Its numbers, and what would change this, are in
+[re/savestates.md](re/savestates.md#linux). Most of the wait there was for the sleeping threads above.
+
 ### 2026-12-24 · maintainer's agent, on the maintainer's behalf · No row switches a timer off
 **Decision:** the rows *Challenge mode > Timer* and *Full game > Autosplitter* go. While one was off, nothing was saved,
 and a challenge mode time didn't go to the boards. Whoever doesn't want to see a timer hides it in the HUD editor.
