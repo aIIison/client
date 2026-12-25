@@ -313,11 +313,20 @@ namespace p2sr::settings {
 			m_page_model.set_where( where );
 		}
 
-		using page_press_fn_t = void ( * )( void* context, setting_id_t setting );
-		void set_page_press( page_press_fn_t press, void* context ) noexcept {
+		using page_row_fn_t = void ( * )( void* context, setting_id_t setting );
+		void set_page_press( page_row_fn_t press, void* context ) noexcept {
 			m_page_press         = press;
 			m_page_press_context = context;
 		}
+
+		// the pointer moves over a page's row (its document's row_hover) or presses one: the Session settings panel
+		// says what that row does.
+		void set_page_hover( page_row_fn_t hover, void* context ) noexcept {
+			m_page_hover         = hover;
+			m_page_hover_context = context;
+		}
+
+		void hover_row( setting_id_t setting );
 
 		// the page's rows wait unseen for the second settle_page_rows after it (once a frame),
 		// then fade in (.swap): the Session settings panel's rows when where the player is changes. a row
@@ -576,11 +585,14 @@ namespace p2sr::settings {
 		setting_id_t  m_interface_scale{ invalid_setting };
 		SettingsModel m_model;
 
-		// the rows of a page with its own document, the screen that shows them (empty for none) and its press.
-		SettingsModel   m_page_model;
-		char            m_page_screen[ 48 ]{ };
-		page_press_fn_t m_page_press{ };
-		void*           m_page_press_context{ };
+		// the rows of a page with its own document, the screen that shows them (empty for none), and who hears of a
+		// press on one and of the pointer over one.
+		SettingsModel m_page_model;
+		char          m_page_screen[ 48 ]{ };
+		page_row_fn_t m_page_press{ };
+		void*         m_page_press_context{ };
+		page_row_fn_t m_page_hover{ };
+		void*         m_page_hover_context{ };
 
 		// what a row opens.
 		Dropdown     m_dropdown;

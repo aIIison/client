@@ -133,6 +133,11 @@ namespace p2sr::settings {
 			dirty( "page_rows" );
 	}
 
+	void SettingsScreen::hover_row( setting_id_t setting ) {
+		if( m_page_hover )
+			m_page_hover( m_page_hover_context, setting );
+	}
+
 	bool SettingsScreen::page_row_key( std::int32_t key, bool shift ) {
 		// the page moved the focus there with its keys, so it shows.
 		const setting_id_t setting = m_page_model.focused( );

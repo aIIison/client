@@ -4,17 +4,22 @@
 #include "settings_screen.h"
 #include "ui.h"
 
+#include <cstddef>
 #include <cstdint>
 
 // the Session settings panel, which the pause menu opens: what a player changes while playing (session_rows.h). it
 // is Settings' own row model showing the layout's "session" page, so the rows behave as they do there; the panel
-// only owns its screen, its keys and where the player is. game thread.
+// only owns its screen, its keys, the line under the rows and where the player is. game thread.
 namespace p2sr::settings {
 	class SessionPanel {
 	public:
 		static constexpr const char* screen_id  = SettingsScreen::session_screen_id;
 		static constexpr const char* model_name = "session";
 		static constexpr const char* document   = "screens/session/session.rml";
+
+		// a row's sentence stands on one line, which has room for this many characters at 1280x720. a longer one is
+		// cut.
+		static constexpr std::size_t max_sentence{ 90 };
 
 		struct sources_t {
 			Ui*             m_ui;
@@ -81,8 +86,15 @@ namespace p2sr::settings {
 		// Escape closes the bar over the top, then the panel.
 		void key( std::int32_t key, bool shift = false );
 
+		// the line under the rows: what a row does, the one the keys or the pointer went to last. "" for a row without
+		// a sentence and for no row.
+		const char* sentence( ) const noexcept {
+			return m_sentence_shown ? m_sentence : "";
+		}
+
 	private:
 		void open_editor( std::int32_t which );
+		void describe( setting_id_t row );
 
 		// the sections follow where the player is, while open.
 		void            on_frame( const frame_event_t& event );
@@ -95,5 +107,9 @@ namespace p2sr::settings {
 		bool            m_run_locked{ };  // bound: Run mode, where the practice sections are hidden
 		bool            m_open{ };
 		bool            m_fresh{ };  // opened since the last frame
+
+		// bound: the line under the rows. its last sentence stays while it fades out.
+		char m_sentence[ max_sentence + 1 ]{ };
+		bool m_sentence_shown{ };
 	};
 }

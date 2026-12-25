@@ -371,7 +371,8 @@ namespace p2sr::tests {
 
 			ok = ok && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
 			     std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
-			     std::strcmp( config.info( ghost )->m_description, "Races the run you compare against." ) == 0;
+			     std::strcmp( config.info( ghost )->m_description,
+			                  "Races the run you compare against. A PB set while Ghost was off may have none." ) == 0;
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 &&
