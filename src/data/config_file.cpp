@@ -161,6 +161,11 @@ namespace p2sr {
 			return nullptr;
 		}
 
+		// a choice's id as a value line has it: in quotes when it isn't a plain word, so none can end the line it is on.
+		void append_choice( std::string& out, const char* id ) {
+			append_ini_value( out, id ? id : "", !config_name_valid( id ) );
+		}
+
 		// text as a sentence on one line, whatever line breaks it has, with a space after it.
 		void append_sentence( std::string& out, const char* text ) {
 			const std::string clean = trim( text ? text : "", " \t\r\n" );
@@ -482,11 +487,13 @@ namespace p2sr {
 			escape( info.m_default_text ? info.m_default_text : "", comment );
 			break;
 		case setting_type_t::choice:
-			comment += info.m_default_text ? info.m_default_text : "";
+			append_choice( comment, info.m_default_text );
 			comment += " (";
 
-			for( std::size_t index = 0; index < info.m_choice_count && info.m_choices[ index ].m_id; ++index )
-				comment += std::string{ index ? ", " : "" } + info.m_choices[ index ].m_id;
+			for( std::size_t index = 0; index < info.m_choice_count && info.m_choices[ index ].m_id; ++index ) {
+				comment += index ? ", " : "";
+				append_choice( comment, info.m_choices[ index ].m_id );
+			}
 
 			comment += ")";
 			break;
