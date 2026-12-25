@@ -24,8 +24,12 @@ namespace p2sr::demos {
 		return map ? map : "";
 	}
 
-	const char* demo_category( const char* map ) noexcept {
-		const cm_map_t* chamber = find_cm_map( map );
+	const char* demo_category( const demo_t& demo ) noexcept {
+		// a run's demos have the whole run's time, whatever map each is of.
+		if( run_demo( demo.m_file ) )
+			return "Full game";
+
+		const cm_map_t* chamber = find_cm_map( demo.m_map );
 
 		if( !chamber )
 			return "Other";
@@ -34,7 +38,7 @@ namespace p2sr::demos {
 	}
 
 	void format_demo_time( const demo_t& demo, char* buffer, std::size_t size ) noexcept {
-		if( reset_demo( demo.m_file ) )
+		if( reset_demo( demo ) )
 			copy_text( buffer, size, "Reset" );
 		else
 			timer::format_time( demo.m_ticks, buffer, size );
@@ -68,7 +72,7 @@ namespace p2sr::demos {
 
 			// the file's name holds the map's file name.
 			return contains_without_case( map_display_name( demo.m_map ), filter.m_search ) ||
-			       contains_without_case( demo_category( demo.m_map ), filter.m_search ) ||
+			       contains_without_case( demo_category( demo ), filter.m_search ) ||
 			       contains_without_case( demo.m_file, filter.m_search );
 		}
 	}
@@ -87,7 +91,7 @@ namespace p2sr::demos {
 			demo_row_t& row = rows[ built++ ];
 			row.m_index     = static_cast< std::int32_t >( entry );
 			copy_text( row.m_map, map_display_name( demo.m_map ) );
-			copy_text( row.m_category, demo_category( demo.m_map ) );
+			copy_text( row.m_category, demo_category( demo ) );
 			format_demo_time( demo, row.m_time, sizeof( row.m_time ) );
 			display::format_date( demo.m_recorded_at, row.m_date, sizeof( row.m_date ) );
 			display::format_size( sizes[ entry ], row.m_size, sizeof( row.m_size ) );
@@ -138,7 +142,7 @@ namespace p2sr::demos {
 					return three_way( std::strcmp( first.m_map, second.m_map ), 0 );
 
 				case sort_t::category:
-					// "Challenge mode", "Coop", "Other".
+					// "Challenge mode", "Coop", "Full game", "Other".
 					return three_way( std::strcmp( left.m_category, right.m_category ), 0 );
 				case sort_t::time:
 					return three_way( first.m_ticks, second.m_ticks );
@@ -154,8 +158,8 @@ namespace p2sr::demos {
 			bool operator( )( const demo_row_t& left, const demo_row_t& right ) const noexcept {
 				// a reset has no time: it goes after the times either way.
 				if( m_sort == sort_t::time ) {
-					const bool left_reset  = reset_demo( m_index[ left.m_index ].m_file );
-					const bool right_reset = reset_demo( m_index[ right.m_index ].m_file );
+					const bool left_reset  = reset_demo( m_index[ left.m_index ] );
+					const bool right_reset = reset_demo( m_index[ right.m_index ] );
 
 					if( left_reset != right_reset )
 						return right_reset;

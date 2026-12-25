@@ -181,10 +181,10 @@ namespace p2sr::demos {
 		}
 
 		// one of the player's own demos: its attempt's time, from the index.
-		const bool reset = !name.empty( ) && reset_demo( name.c_str( ) );
-
-		if( !name.empty( ) && !reset && m_sources.m_store )
+		if( !name.empty( ) && m_sources.m_store )
 			final_ticks = indexed_time( header.m_map, name );
+
+		const bool reset = !name.empty( ) && final_ticks == 0;
 
 		// what the worker reads it with.
 		const cm_map_t* chamber = find_cm_map( header.m_map );
@@ -211,20 +211,11 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	// the time the demo index has for one of the player's demos; no_time without one.
+	// the time the demo index has for one of the player's demos: 0 for a reset, no_time when it doesn't know the demo.
 	std::int32_t WatchedRun::indexed_time( const char* map, const std::string& name ) const {
-		std::vector< demo_t > found( 64 );
-		std::size_t           count = m_sources.m_store->demos( map, found.data( ), found.size( ) );
-
-		// a full list may not be all of them.
-		while( count == found.size( ) ) {
-			found.resize( found.size( ) * 2 );
-			count = m_sources.m_store->demos( map, found.data( ), found.size( ) );
-		}
-
-		for( std::size_t index = 0; index < count; ++index ) {
-			if( name == found[ index ].m_file && found[ index ].m_ticks > 0 )
-				return found[ index ].m_ticks;
+		for( const demo_t& demo : stored_demos( *m_sources.m_store, map ) ) {
+			if( name == demo.m_file )
+				return reset_demo( demo ) ? 0 : demo.m_ticks;
 		}
 
 		return no_time;

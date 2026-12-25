@@ -219,8 +219,8 @@ namespace p2sr::sandbox {
 			const setting_info_t samples[]{
 			    // demos.
 			    number( "demos_keep", "Demos", "Demos to keep",
-			            "How many that aren't PBs, 0 for all. A full game run counts as one.", setting_type_t::integer,
-			            100.0, 0.0, 100000.0 ),
+			            "The oldest past this many are deleted, PBs never. 0 keeps all. A full run counts as one.",
+			            setting_type_t::integer, 100.0, 0.0, 100000.0 ),
 			    choice( "demo_commands_block", "Demos", "Block demo commands",
 			            "Stops a demo's commands from changing your setup.", "all", blocks, std::size( blocks ) ),
 			    text( "demo_commands_blocked", "Demos", "Blocked demo commands",

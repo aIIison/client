@@ -1,6 +1,7 @@
 #include "demos_screen.h"
 
 #include "callback.h"
+#include "demos.h"
 #include "display_format.h"
 #include "game_maps.h"
 #include "screen_input.h"
@@ -10,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <set>
 #include <system_error>
 
 // the Demos screen: shows the index and plays the selected demo (renaming and deleting: demos_screen_files.cpp).
@@ -86,8 +88,7 @@ namespace p2sr::demos {
 		m_folder          = sources.m_folder;
 		m_can_open_folder = sources.m_actions.m_open_folder != nullptr;
 
-		// the buffers are sized once here, so opening never grows them.
-		m_index.assign( max_listed, demo_t{ } );
+		// what is listed has its buffers from here on, so opening never grows them.
 		m_sizes.assign( max_listed, missing_file );
 		m_rows.assign( max_listed, demo_row_t{ } );
 		m_maps.reserve( game_map_count );
@@ -144,6 +145,7 @@ namespace p2sr::demos {
 		bind.value( "date", m_date );
 		bind.value( "file_size", m_size );
 		bind.value( "pb", m_pb );
+		bind.value( "in_run", m_in_run );
 		bind.value( "missing", m_missing );
 
 		// what its stamps say.
@@ -269,29 +271,31 @@ namespace p2sr::demos {
 
 	// -- reading the index --
 
-	// the store's index and each file's size; the map filter stays when its map still has demos.
+	// all of it, though the list ends at the newest ones: after a delete, older demos move up.
 	void DemosScreen::read_index( ) {
-		// the filter's map by name: its place in the list may change.
-		const bool        filtered = m_map_filter >= 0 && static_cast< std::size_t >( m_map_filter ) < m_maps.size( );
-		const std::string filter   = filtered ? m_maps[ static_cast< std::size_t >( m_map_filter ) ] : std::string{ };
+		m_index.clear( );
 
-		m_index_count = m_sources.m_store ? m_sources.m_store->demos( nullptr, m_index.data( ), m_index.size( ) ) : 0;
-		read_sizes( );
-		list_maps( );
+		if( m_sources.m_store )
+			m_index = stored_demos( *m_sources.m_store );
 
-		const auto found = std::find( m_maps.begin( ), m_maps.end( ), filter );
-		const bool kept  = !filter.empty( ) && found != m_maps.end( );
-		m_map_filter     = kept ? static_cast< std::int32_t >( found - m_maps.begin( ) ) : -1;
+		list_newest( );
 	}
 
-	void DemosScreen::read_sizes( ) {
-		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
-			const std::string path = m_folder + "/" + m_index[ entry ].m_file;
+	void DemosScreen::list_newest( ) {
+		m_index_count = std::min( m_index.size( ), max_listed );
 
-			std::error_code      error;
-			const std::uintmax_t bytes = fs::file_size( fs::u8path( path ), error );
-			m_sizes[ entry ]           = error ? missing_file : static_cast< std::int64_t >( bytes );
-		}
+		for( std::size_t entry = 0; entry < m_index_count; ++entry )
+			m_sizes[ entry ] = file_size( m_index[ entry ] );
+
+		list_maps( );
+	}
+
+	std::int64_t DemosScreen::file_size( const demo_t& demo ) const {
+		const std::string    path = m_folder + "/" + demo.m_file;
+		std::error_code      error;
+		const std::uintmax_t bytes = fs::file_size( fs::u8path( path ), error );
+
+		return error ? missing_file : static_cast< std::int64_t >( bytes );
 	}
 
 	namespace {
@@ -304,8 +308,12 @@ namespace p2sr::demos {
 		}
 	}
 
-	// each map of the index once, in the game's order.
+	// each listed demo's map once, in the game's order; the map filter stays when its map still has demos.
 	void DemosScreen::list_maps( ) {
+		// the filter's map by name: its place in the list may change.
+		const bool        filtered = m_map_filter >= 0 && static_cast< std::size_t >( m_map_filter ) < m_maps.size( );
+		const std::string filter   = filtered ? m_maps[ static_cast< std::size_t >( m_map_filter ) ] : std::string{ };
+
 		m_maps.clear( );
 
 		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
@@ -314,6 +322,10 @@ namespace p2sr::demos {
 		}
 
 		std::sort( m_maps.begin( ), m_maps.end( ), &plays_before );
+
+		const auto found = std::find( m_maps.begin( ), m_maps.end( ), filter );
+		const bool kept  = !filter.empty( ) && found != m_maps.end( );
+		m_map_filter     = kept ? static_cast< std::int32_t >( found - m_maps.begin( ) ) : -1;
 	}
 
 	// -- what is shown --
@@ -353,19 +365,25 @@ namespace p2sr::demos {
 			return;
 		}
 
-		std::size_t pbs{ };
+		// a run is one personal best, however many demos it has.
+		std::set< std::string > pbs;
 
-		for( std::size_t entry = 0; entry < m_index_count; ++entry )
-			pbs += m_index[ entry ].m_pb ? 1 : 0;
+		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
+			if( m_index[ entry ].m_pb )
+				pbs.insert( attempt_of( m_index[ entry ].m_file ) );
+		}
 
-		std::snprintf( m_subtitle, sizeof( m_subtitle ), "%u demos \xC2\xB7 %u personal bests",
-		               static_cast< unsigned >( m_index_count ), static_cast< unsigned >( pbs ) );
+		const char* newest = m_index.size( ) > m_index_count ? "The newest " : "";
+		const char* demos  = m_index_count == 1 ? "demo" : "demos";
+		const char* plural = pbs.size( ) == 1 ? "" : "s";
+		std::snprintf( m_subtitle, sizeof( m_subtitle ), "%s%u %s \xC2\xB7 %u personal best%s", newest,
+		               static_cast< unsigned >( m_index_count ), demos, static_cast< unsigned >( pbs.size( ) ), plural );
 	}
 
 	// the selected demo's card; empty without one.
 	void DemosScreen::write_card( ) {
 		m_name[ 0 ] = m_file[ 0 ] = m_category[ 0 ] = m_time[ 0 ] = m_date[ 0 ] = m_size[ 0 ] = m_rename[ 0 ] = '\0';
-		m_pb = m_missing = false;
+		m_pb = m_in_run = m_missing = false;
 
 		if( m_selected < 0 )
 			return;
@@ -375,11 +393,12 @@ namespace p2sr::demos {
 
 		copy_text( m_name, map_display_name( chosen.m_map ) );
 		copy_text( m_file, chosen.m_file );
-		copy_text( m_category, demo_category( chosen.m_map ) );
+		copy_text( m_category, demo_category( chosen ) );
 		format_demo_time( chosen, m_time, sizeof( m_time ) );
 		display::format_date( chosen.m_recorded_at, m_date, sizeof( m_date ) );
 		display::format_size( size, m_size, sizeof( m_size ) );
 		m_pb      = chosen.m_pb;
+		m_in_run  = run_demo( chosen.m_file );
 		m_missing = size == missing_file;
 		demo_name( chosen.m_file, m_rename, sizeof( m_rename ) );
 	}
