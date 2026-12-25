@@ -307,6 +307,9 @@ namespace p2sr::boot {
 		std::error_code error;
 		fs::remove( fs::u8path( update_folder( client_folder ) + "/staged.txt" ), error );
 		fs::remove_all( fs::u8path( staged_folder( client_folder ) ), error );
+
+		// clients up to v0.1.0-beta.11 unpacked into this folder first, and one that was cut short left it behind.
+		fs::remove_all( fs::u8path( update_folder( client_folder ) + "/staging" ), error );
 	}
 
 	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core,
