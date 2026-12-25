@@ -2,6 +2,7 @@
 
 #include "files.h"
 #include "map_files.h"
+#include "stranger_text.h"
 #include "text.h"
 #include "workshop_screen.h"
 

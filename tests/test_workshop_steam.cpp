@@ -7,6 +7,7 @@
 #include "test_support.h"
 #include "text.h"
 #include "ui.h"
+#include "workshop/steam_details.h"
 #include "workshop/steam_lists.h"
 #include "workshop/workshop_screen.h"
 
@@ -145,6 +146,12 @@ namespace p2sr::tests {
 			return most;
 		}
 
+		bool read_statistic( sdk::ISteamUGC*, std::uint64_t, std::uint32_t, std::int32_t statistic, std::uint64_t* value ) {
+			*value = 4200;
+
+			return statistic == sdk::subscription_count;
+		}
+
 		steam_functions_t fake_functions( ) {
 			steam_functions_t steam;
 
@@ -169,6 +176,10 @@ namespace p2sr::tests {
 			steam.m_send         = []( sdk::ISteamUGC*, std::uint64_t ) { return g_steam.call( "send" ); };
 			steam.m_read_picture = []( sdk::ISteamUGC*, std::uint64_t, std::uint32_t, char*, std::uint32_t ) {
 				return false;
+			};
+			steam.m_statistic        = &read_statistic;
+			steam.m_long_description = []( sdk::ISteamUGC*, std::uint64_t, bool whole ) {
+				return g_steam.note( whole ? "whole description" : "short description" );
 			};
 			steam.m_release = []( sdk::ISteamUGC*, std::uint64_t ) { return --g_steam.m_open_queries >= 0; };
 
@@ -471,7 +482,7 @@ namespace p2sr::tests {
 			check( g_steam.log( ) == "name 5;" && text_is( rig.m_screen.row( 0 ).m_author, "" ) );
 
 			g_steam.m_author = "Rattmann";
-			rig.frame( SteamLists::name_seconds );
+			rig.frame( SteamNames::look_seconds );
 			check( text_is( rig.m_screen.row( 2 ).m_author, "Rattmann" ) );
 
 			return check.m_passed;
@@ -529,6 +540,116 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// two people wrote under every map.
+		os::http_response_t answer_comments( void*, const os::http_post_t& post ) {
+			const std::string answer = R"({"response":{"comments":[{"steamid":"8","timestamp":1,"text":"nice"},)"
+			                           R"({"steamid":"9","timestamp":1,"text":"[b]good[/b]"}],"total_count":2}})";
+			post.m_request.m_sink( post.m_request.m_sink_context, answer.data( ), answer.size( ) );
+
+			os::http_response_t response;
+			response.m_status = os::http_status_t::ok;
+
+			return response;
+		}
+
+		// one question for the marked map: its description and numbers first, then the comments and the names of who wrote
+		// them. a library without the two newer functions only gives less.
+		bool test_details( ) {
+			rig_t rig;
+			if( !rig.open( ) )
+				return false;
+
+			checks_t                 check;
+			SteamDetails             details;
+			const MapAbout::shown_t& about = rig.m_screen.about( );
+			details.set_transport( &answer_comments, nullptr );
+			details.install( rig.m_screen, rig.m_lists, fake_functions( ) );
+			rig.m_screen.key( ui_key::down );
+
+			sdk::SteamUGCDetails_t item = make_item( 2 );
+			item.m_unVotesUp            = 3;
+			item.m_unVotesDown          = 1;
+			copy_text( item.m_rgchDescription, "[h1]Hello[/h1]" );
+			g_steam.m_items  = { item };
+			g_steam.m_author = "[unknown]";
+
+			details.read( 2 );
+			check( g_steam.log( ) == "items 2;whole description;send;" && g_steam.m_open_queries == 1 );
+			g_steam.answer_list( 1 );
+			details.tick( 0.0f );
+			check( text_is( about.m_description, "Hello" ) && text_is( about.m_rating, "75%" ) && text_is( about.m_subscribers, "4,200" ) );
+			check( g_steam.m_open_queries == 0 );
+
+			for( int tries = 0; tries < 5000 && !about.m_commented; ++tries ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+				details.tick( 0.0f );
+			}
+
+			check( g_steam.log( ) == "name 8;name 9;" && about.m_row_count == 2 && text_is( about.m_rows[ 1 ].m_text, "good" ) );
+			g_steam.m_author = "Rattmann";
+			rig.frame( SteamNames::look_seconds );
+			check( text_is( about.m_rows[ 0 ].m_author, "Rattmann" ) );
+
+			// an older library.
+			steam_functions_t old_library  = fake_functions( );
+			old_library.m_long_description = nullptr;
+			old_library.m_statistic        = nullptr;
+			check( rig.m_lists.install( rig.m_screen, rig.m_here, old_library ) );
+			details.install( rig.m_screen, rig.m_lists, old_library );
+			rig.m_screen.key( ui_key::down );
+			g_steam.m_items = { make_item( 3 ) };
+			details.read( 3 );
+			g_steam.answer_list( 1 );
+			details.tick( 0.0f );
+			check( text_is( about.m_votes, "0" ) && text_is( about.m_subscribers, "\xE2\x80\x94" ) );
+
+			return check.m_passed;
+		}
+
+		// Steam that is silent, refuses or has nothing: the card says so, and nothing stays open.
+		bool test_details_failures( ) {
+			rig_t rig;
+			if( !rig.open( ) )
+				return false;
+
+			checks_t                 check;
+			SteamDetails             details;
+			const MapAbout::shown_t& about = rig.m_screen.about( );
+			details.set_transport( &answer_comments, nullptr );
+			details.install( rig.m_screen, rig.m_lists, fake_functions( ) );
+
+			// silent.
+			details.read( 1 );
+			details.tick( 1.0f );
+			check( about.m_waiting );
+			details.tick( SteamLists::answer_seconds );
+			check( !about.m_waiting && !about.m_described && g_steam.m_open_queries == 0 );
+
+			// an answer to the question before doesn't come any more.
+			rig.m_screen.key( ui_key::down );
+			details.read( 1 );
+			details.read( 2 );
+			check( g_steam.m_open_queries == 1 );
+
+			// refused.
+			g_steam.answer_list( 1, 2 );
+			details.tick( 0.0f );
+			check( !about.m_waiting && !about.m_described && g_steam.m_open_queries == 0 );
+
+			// closing the page.
+			details.read( 2 );
+			details.stop( );
+			check( g_steam.m_open_queries == 0 );
+
+			// a call Steam doesn't take.
+			rig.m_screen.key( ui_key::down );
+			g_steam.m_takes_calls = false;
+			details.read( 3 );
+			check( !about.m_waiting && g_steam.m_open_queries == 0 );
+
+			return check.m_passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "workshop steam local names", test_local_names },
 		    { "workshop steam questions", test_questions },
@@ -538,6 +659,8 @@ namespace p2sr::tests {
 		    { "workshop steam presses", test_presses },
 		    { "workshop steam own vote", test_own_vote },
 		    { "workshop steam author names", test_author_names },
+		    { "workshop steam details", test_details },
+		    { "workshop steam details failures", test_details_failures },
 		};
 	}
 

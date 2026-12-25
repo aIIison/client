@@ -315,3 +315,33 @@ The client asks Steam's workshop through the C functions of the game's own Steam
   size. A map without a vote of the player answers with result 1 and no vote.
 - **The item of a map on this PC:** the game saves its picture as `maps/workshop/<number>/thumb<item>.jpg`, with the
   number of the item's page. It was the same as Steam's for 38 of 38 maps compared.
+
+### ISteamUGC, what the Workshop page's card says about one map
+
+- **Declared in:** `src/source_sdk/steam/steam_ugc.h`
+- **Module:** `steam_api.dll` / `libsteam_api.so`, by export name, `cdecl`, the interface first.
+- **Function:** `CreateQueryUGCDetailsRequest` for the one item, then
+  `SetReturnLongDescription( query, true )` (`+0x3D70`), without which an item brings only the first 255 bytes of its
+  description. After the answer, `GetQueryUGCStatistic( query, index, statistic, value )` (`+0x4DC0`) writes one 64-bit
+  number; statistic 0 is how many are subscribed now. The description, the dates and the votes are in
+  `SteamUGCDetails_t`.
+- **Used by:** `SteamDetails` (`src/features/workshop/steam_details.cpp`)
+- **How found:** both exports by name in the Windows file (SHA-256 `25a1975363e587f7c64eee7cf2fdcb02eb7511e178f1ae0b38783322a2bd6339`).
+  Their bodies hand on three and five 32-bit values, through slots `0x60` and `0x30` of the interface, which fits the
+  parameters of the public Steamworks documentation. The statistic's number is from there too.
+- **Confidence:** observed for the exports and how much they take, inferred for the rest.
+- **Status:** ran only over a stand-in in the unit tests. Not looked for in the Linux file.
+- **Risks:** none for the lists: without one of the two, the description is short or the subscribers stay a dash.
+
+### The comments under a map, a web address
+
+- **Address:** `POST https://api.steampowered.com/ICommunityService/GetCommentThread/v1/` with the form fields
+  `steamid` (the item's author), `comment_thread_type=5` (published files), `gidfeature` (the item) and `count`. No key,
+  and nothing about the player. A GET is refused with 405.
+- **Answer:** `{"response":{"comments":[{"steamid":"…","timestamp":1778771488,"text":"…"}],"total_count":287}}`, the newest
+  first, with more members that the client doesn't read. SteamIDs are strings. Without comments it is `{"response":{}}`.
+- **Used by:** `Comments` (`src/features/workshop/comments.cpp`), once for a map the player rests on
+- **How found:** asked by hand. Ten comments took 2.4 KB.
+- **Confidence:** observed. The method isn't in Valve's public documentation, and no version of it is promised.
+- **Status:** the answer's shape was checked by hand; the client's own request ran only against stand-ins in the unit tests.
+- **Risks:** it may change or go at any time. Then the card has no comments and everything else stays.

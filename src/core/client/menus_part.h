@@ -16,6 +16,7 @@
 #include "settings/session_panel.h"
 #include "workshop/local_maps.h"
 #include "workshop/map_download.h"
+#include "workshop/steam_details.h"
 #include "workshop/steam_lists.h"
 #include "workshop/workshop_finish.h"
 #include "workshop/workshop_screen.h"
@@ -260,8 +261,9 @@ namespace p2sr {
 		workshop::LocalMaps      m_workshop_here;    // the workshop maps on this PC
 		workshop::MapDownload    m_workshop_download;
 		setting_id_t             m_workshop_limit{ invalid_setting };
-		workshop::SteamLists     m_workshop_lists;  // what the Workshop page asks of Steam
-		workshop::WorkshopScreen m_workshop_page;   // the Workshop page the menu opens
+		workshop::SteamLists     m_workshop_lists;    // what the Workshop page asks of Steam
+		workshop::SteamDetails   m_workshop_details;  // and about the marked map
+		workshop::WorkshopScreen m_workshop_page;     // the Workshop page the menu opens
 
 		// the leaderboards row: the leaderboard client and its worker, and what
 		// the CM browser and the menu show from it.

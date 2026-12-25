@@ -2,6 +2,7 @@
 
 #include "display_format.h"
 #include "render/ui_fonts.h"
+#include "stranger_text.h"
 #include "text.h"
 
 #include <algorithm>
@@ -74,6 +75,10 @@ namespace p2sr::workshop {
 			display::format_size( chosen->m_size, m_card.m_size, sizeof( m_card.m_size ) );
 		else
 			copy_text( m_card.m_size, display::missing_text );
+
+		// another map, or its page became known: Steam is asked about it once the player rests.
+		if( m_about.show( chosen->m_item, offline( ) ) )
+			m_card_rest = rest_seconds;
 	}
 
 	// one that ended keeps its texts while they fade out.

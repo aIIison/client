@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · The Workshop page's card tells what a map is
+**Decision:** the marked map's card shows more than its name: the author's description, the facts Steam has about the map,
+and what players wrote under it. The player's own thumbs down is orange, so it can't be taken for the blue thumbs up.
+**Means:** rating, votes, subscribers and the last update stand beside the PB and the size; the description and the ten
+newest comments scroll under the buttons. Steam is asked once the player rests on a map, and nothing about the player is
+sent. Strangers' texts show as plain text, and their links are never opened. The comments come from an address Valve
+doesn't document ([re/steam_ugc.md](re/steam_ugc.md)), so they may be missing without anything else suffering.
+`os/http.h` gained `http_post` for them, as approved in issue 939.
+
 ### 2026-12-26 · maintainer's agent, on the maintainer's behalf · A workshop map's demo has its attempt's time
 **Decision:** a finished workshop map's demo gets the attempt's time, and the PB mark when it is the PB. A death loads the
 map's last save and starts a new demo, so the last one may show only the end of the attempt: its row and its file's name

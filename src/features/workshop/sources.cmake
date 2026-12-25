@@ -1,11 +1,18 @@
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/workshop/comments.cpp
   src/features/workshop/local_maps.cpp
+  src/features/workshop/map_about.cpp
+  src/features/workshop/map_details.cpp
   src/features/workshop/map_download.cpp
   src/features/workshop/map_files.cpp
   src/features/workshop/map_index.cpp
   src/features/workshop/map_names.cpp
   src/features/workshop/own_files.cpp
+  src/features/workshop/steam_details.cpp
+  src/features/workshop/steam_functions.cpp
   src/features/workshop/steam_lists.cpp
+  src/features/workshop/steam_names.cpp
+  src/features/workshop/stranger_text.cpp
   src/features/workshop/workshop_end.cpp
   src/features/workshop/workshop_finish.cpp
   src/features/workshop/workshop_maps.cpp

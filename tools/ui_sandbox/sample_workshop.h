@@ -10,8 +10,8 @@
 #include <vector>
 
 // ui_sandbox --workshop: the Workshop page over made-up maps, thousands in Popular and New, with names of every kind.
-// Nothing reaches Steam or the network: the pictures are painted here, a download only counts up, and a vote or a
-// subscription changes the page alone.
+// Nothing reaches Steam or the network: the pictures are painted and the descriptions and comments written here, a
+// download only counts up, and a vote or a subscription changes the page alone.
 namespace p2sr::sandbox {
 	class SampleWorkshop {
 	public:
@@ -19,7 +19,7 @@ namespace p2sr::sandbox {
 		SampleWorkshop( const SampleWorkshop& )            = delete;
 		SampleWorkshop& operator=( const SampleWorkshop& ) = delete;
 
-		// badge: the --badge state the tag shows. state: full, empty, offline or download.
+		// badge: the --badge state the tag shows. state: full, empty, offline, download, voted or plain.
 		bool start( const std::string& badge, const std::string& state );
 
 		// the screen's frame, as the game sends it at the menu.
@@ -36,6 +36,8 @@ namespace p2sr::sandbox {
 		bool         play( const char* file );
 		bool         subscribe( std::uint64_t item, bool subscribe );
 		bool         vote( std::uint64_t item, workshop::vote_t vote );
+		void         read_details( std::uint64_t item );
+		void         answer_details( );
 
 		Ui&                            m_ui;
 		Events                         m_events;
@@ -43,6 +45,8 @@ namespace p2sr::sandbox {
 		std::string                    m_sample;
 		std::vector< workshop::map_t > m_maps;
 		workshop::download_t           m_download{ };
+		std::uint64_t                  m_asked_item{ };    // the map whose details are on their way
+		int                            m_answer_frame{ };  // the frames since they were asked for
 		workshop::WorkshopScreen       m_screen;
 	};
 }

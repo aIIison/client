@@ -241,7 +241,10 @@ own, and `FinishScreen` (`workshop_finish.cpp`) shows it over the paused map, be
 
 The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`). It holds the list it shows and gets everything from
 outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
-([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Play goes through
+([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Once the player rests on a map,
+`SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
+comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
+`stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
 `RunPart::start_map`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
 
 `LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads

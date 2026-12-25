@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "screen_input.h"
+#include "stranger_text.h"
 #include "text.h"
 
 #include <algorithm>
@@ -100,6 +101,7 @@ namespace p2sr::workshop {
 		bind.value( "known", m_card.m_known );
 		bind.value( "subscribed", m_card.m_subscribed );
 		bind.value( "vote", m_card.m_vote );
+		m_about.bind( bind );
 
 		// the download.
 		bind.value( "downloading", m_progress.m_running );
@@ -174,6 +176,10 @@ namespace p2sr::workshop {
 		if( offline( ) && !held )
 			m_list = static_cast< std::int32_t >( list_t::on_this_pc );
 
+		// what Steam said about a map may be old by now.
+		if( !held )
+			m_about.clear( );
+
 		// a download may have gone on, or ended, since the page was last open.
 		m_searching  = false;
 		m_play_after = 0;
@@ -208,7 +214,7 @@ namespace p2sr::workshop {
 	void WorkshopScreen::show_again( ) {
 		m_failed       = offline( );
 		m_picture_rest = rest_seconds;
-		m_vote_rest    = rest_seconds;
+		m_card_rest    = rest_seconds;
 
 		show_mark( );
 		write_rows( );
@@ -287,8 +293,10 @@ namespace p2sr::workshop {
 		if( rested( m_picture_rest, event.m_frame_time ) )
 			want_pictures( );
 
-		if( rested( m_vote_rest, event.m_frame_time ) )
+		if( rested( m_card_rest, event.m_frame_time ) ) {
 			read_vote( );
+			read_details( );
+		}
 
 		// the download, and a picture that came in.
 		const bool download = watch_download( );
@@ -584,11 +592,11 @@ namespace p2sr::workshop {
 		const map_t*        chosen = map( row );
 		const std::uint64_t id     = chosen ? chosen->m_id : 0;
 
-		// another map: the vote it got is asked for once the player rests on it.
+		// another map: Steam is asked about it once the player rests on it.
 		if( id != m_marked_id ) {
 			m_marked_id   = id;
 			m_card.m_vote = static_cast< std::int32_t >( vote_t::none );
-			m_vote_rest   = chosen ? rest_seconds : 0.0f;
+			m_card_rest   = chosen ? rest_seconds : 0.0f;
 		}
 
 		m_marked = row;
@@ -786,6 +794,11 @@ namespace p2sr::workshop {
 			m_sources.m_read_vote( m_sources.m_context, chosen->m_item );
 	}
 
+	void WorkshopScreen::read_details( ) {
+		if( m_about.lacks_answers( ) && m_sources.m_read_details )
+			m_sources.m_read_details( m_sources.m_context, map( m_marked )->m_item );
+	}
+
 	// -- what Steam tells --
 
 	// the row stays in Subscribed until the list is opened again, so a wrong press can be taken back.
@@ -815,8 +828,24 @@ namespace p2sr::workshop {
 				map.m_author = clean_line( name, "" );
 		}
 
+		m_about.set_author( author, clean_line( name, "" ) );
 		write_rows( );
 		write_card( );
+		publish( );
+	}
+
+	void WorkshopScreen::show_details( map_details_t details ) {
+		m_about.set_details( std::move( details ) );
+		publish( );
+	}
+
+	void WorkshopScreen::show_comments( map_comments_t comments ) {
+		m_about.set_comments( std::move( comments ) );
+		publish( );
+	}
+
+	void WorkshopScreen::fail_details( std::uint64_t item ) {
+		m_about.fail( item );
 		publish( );
 	}
 

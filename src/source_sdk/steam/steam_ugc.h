@@ -90,6 +90,9 @@ namespace p2sr::sdk {
 	inline constexpr std::int32_t newest_subscription_first{ 4 };
 	inline constexpr std::int32_t items_ready_to_use{ 2 };
 
+	// EItemStatistic: how many are subscribed now.
+	inline constexpr std::int32_t subscription_count{ 0 };
+
 	// one item of a query. its texts are UTF-8.
 	struct SteamUGCDetails_t {
 		std::uint64_t m_nPublishedFileId;
@@ -137,6 +140,9 @@ namespace p2sr::sdk {
 		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, const char* text ) > >   SetSearchText{ steam_api, "SteamAPI_ISteamUGC_SetSearchText" };
 		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t days ) > > SetRankedByTrendDays{ steam_api, "SteamAPI_ISteamUGC_SetRankedByTrendDays" };
 
+		// the whole description comes with each item, instead of its first 255 bytes.
+		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, bool whole ) > > SetReturnLongDescription{ steam_api, "SteamAPI_ISteamUGC_SetReturnLongDescription" };
+
 		// answers with a SteamUGCQueryCompleted_t.
 		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t query ) > > SendQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_SendQueryUGCRequest" };
 
@@ -144,6 +150,9 @@ namespace p2sr::sdk {
 
 		// the address of an item's picture.
 		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, char* url, std::uint32_t size ) > > GetQueryUGCPreviewURL{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCPreviewURL" };
+
+		// one of an item's numbers, by its EItemStatistic.
+		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, std::int32_t statistic, std::uint64_t* value ) > > GetQueryUGCStatistic{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCStatistic" };
 
 		// every query that was made has to be given back.
 		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query ) > > ReleaseQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_ReleaseQueryUGCRequest" };
