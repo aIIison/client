@@ -455,8 +455,8 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
   restored one would disagree with the thread that waits on it. Windows keeps these in the kernel.
 - **No write watch:** every load copies the whole arena back. From 6.7 on the kernel can list the written pages
   (`userfaultfd` and `PAGEMAP_SCAN`). That would save about 20 to 40 ms of a load of the last savestate and nothing of
-  another one's, too little for a second way to copy. What would change this: a load on a real graphics card in which
-  the copying is the larger part.
+  another one's, too little for a second way to copy. What would change this: a measured load of an instant savestate
+  on a real graphics card takes more than 100 ms, and more than half of that is copying.
 - **Module data** starts with pages the loader made read-only after relocating them (RELRO). They
   can't change, so they aren't copied.
 - **The memory map** (`/proc/self/maps`) says whether a module's data can be written back. It can be long: WSL's
