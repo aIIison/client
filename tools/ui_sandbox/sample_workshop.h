@@ -43,8 +43,8 @@ namespace p2sr::sandbox {
 
 		// a painted picture in a color of its own, in place of the one on Steam's server.
 		os::http_response_t paint_picture( const os::http_request_t& request );
-		bool         subscribe( std::uint64_t item, bool subscribe );
-		bool         vote( std::uint64_t item, workshop::vote_t vote );
+		bool                subscribe( std::uint64_t item, bool subscribe );
+		bool                vote( std::uint64_t item, workshop::vote_t vote );
 
 		Ui&                            m_ui;
 		Events                         m_events;

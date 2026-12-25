@@ -175,6 +175,10 @@ namespace p2sr::loading {
 			return m_run_time;
 		}
 
+		const ChamberBackdrop& backdrop( ) const noexcept {
+			return m_backdrop;
+		}
+
 	private:
 		void on_frame( const frame_event_t& event );
 		void on_level_start( const level_start_event_t& event );

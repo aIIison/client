@@ -248,7 +248,7 @@ namespace p2sr::workshop {
 
 			// fetch it without holding the others up.
 			lock.unlock( );
-			result_t result{ job.m_id, job.m_opening, { } };
+			result_t result{ job.m_id, job.m_opening, {} };
 			read_picture( fetch_file( m_transport, m_transport_context, job.m_address, m_cancel ), result.m_sizes );
 			lock.lock( );
 
@@ -274,7 +274,7 @@ namespace p2sr::workshop {
 		request.m_cancel       = &cancel;
 
 		const os::http_response_t response = transport ? transport( context, request ) : os::http_get( request );
-		const bool                 whole    = response.m_status == os::http_status_t::ok && !body.m_too_big;
+		const bool                whole    = response.m_status == os::http_status_t::ok && !body.m_too_big;
 
 		return whole ? std::move( body.m_text ) : std::string{ };
 	}
