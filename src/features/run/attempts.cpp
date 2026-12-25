@@ -1,7 +1,6 @@
 #include "attempts.h"
 
 #include "callback.h"
-#include "cm_maps.h"
 
 #include <algorithm>
 
@@ -119,9 +118,7 @@ namespace p2sr::attempts {
 
 		remove( );
 		m_sources = sources;
-
-		// each chamber's run attempts, then its practice ones.
-		m_chambers.assign( cm_map_count * 2, chamber_session_t{ } );
+		m_chambers.clear( );
 
 		Events& events = *m_sources.m_events;
 
@@ -142,16 +139,8 @@ namespace p2sr::attempts {
 	}
 
 	const chamber_session_t* SessionStats::chamber( const char* map, bool practice ) const noexcept {
-		const std::size_t index = chamber_index( map, practice );
-		return index < m_chambers.size( ) ? &m_chambers[ index ] : nullptr;
-	}
-
-	std::size_t SessionStats::chamber_index( const char* map, bool practice ) const noexcept {
-		const cm_map_t* found = map ? find_cm_map( map ) : nullptr;
-		if( !found || m_chambers.empty( ) )
-			return m_chambers.size( );
-
-		return static_cast< std::size_t >( found - cm_maps ) * 2 + ( practice ? 1 : 0 );
+		const auto found = m_chambers.find( { find_cm_map( map ), practice } );
+		return found != m_chambers.end( ) ? &found->second : nullptr;
 	}
 
 	void SessionStats::on_finish( const timer_finish_event_t& event ) {
@@ -175,8 +164,8 @@ namespace p2sr::attempts {
 		const bool        practice = timer.practice( );
 		count_attempt( m_session[ practice ? 1 : 0 ], result, segment );
 
-		if( const std::size_t index = chamber_index( timer.map( ), practice ); index < m_chambers.size( ) )
-			count_attempt( m_chambers[ index ], result, ticks, segment );
+		if( const cm_map_t* map = find_cm_map( timer.map( ) ) )
+			count_attempt( m_chambers[ { map, practice } ], result, ticks, segment );
 
 		++m_revision;
 	}

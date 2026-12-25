@@ -80,9 +80,9 @@ namespace p2sr::boards {
 			return;
 
 		// the splits of the run that this chamber's rules name.
-		std::array< split_t, max_store_splits > splits{ };
+		std::vector< split_t > splits( max_store_splits );
 
-		const std::size_t matched = match_segments( set, segments, count, splits.data( ), max_store_splits );
+		const std::size_t matched = match_segments( set, segments, count, splits.data( ), splits.size( ) );
 		if( matched == 0 )
 			return;
 
@@ -97,7 +97,7 @@ namespace p2sr::boards {
 		finish.m_ticks = static_cast< std::int32_t >( total );
 
 		// turn the split times into segment times, as the store counts golds for a run played here.
-		std::array< split_t, max_run_segments > bests{ };
+		std::vector< split_t > bests( max_run_segments );
 
 		const std::size_t best_count = run_segments( splits.data( ), matched, finish, bests.data( ), bests.size( ) );
 

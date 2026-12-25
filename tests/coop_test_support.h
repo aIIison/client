@@ -268,7 +268,21 @@ namespace p2sr::tests {
 
 		// hand a line to the guest.
 		bool deliver_text( const std::string& line ) {
-			return pass_text( line, false );
+			return guest_reads( line ) && pass_text( line, false );
+		}
+
+		// a client before coop_splits_protocol keeps 64 splits of a run: it refuses a line that names a later one or
+		// counts more of them.
+		bool guest_reads( const std::string& line ) const {
+			const std::vector< std::string > words     = split_words( line );
+			const std::vector< const char* > arguments = as_arguments( words );
+			coop::sync_line_t                parsed{ };
+
+			if( m_guest.m_protocol >= coop_splits_protocol ||
+			    !coop::parse_sync_line( static_cast< std::int32_t >( arguments.size( ) ), arguments.data( ), parsed ) )
+				return true;
+
+			return parsed.m_index < 64 && parsed.m_splits <= 64;
 		}
 
 		// a request line of the guest's, as the host's p2sr_coop_ask gets it.

@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · A run keeps up to 256 splits
+**Decision:** a run keeps up to 256 splits, not 64. A category with a split for each finished map, such as RTI, needs
+them: its 2-hour record is 79 maps, and there is a 4-hour one.
+**Means:** issue 1907, the approved change of `max_store_splits` in `data/store.h`. Older clients get along with it. A
+coop guest before coop protocol 6 follows a longer run with its first 64 splits and the right time
+([re/coop.md](re/coop.md), "A run of more than 64 splits"). v0.1.0-beta.11 opens a `history.db` with longer runs, shows
+their first 64 splits, and leaves the rest as it is. When a run has more splits than fit one message of its demo (2048
+bytes), its result there is the time alone.
+
 ### 2026-12-25 · maintainer · No viewsnap arms until Arm next snap has a key
 **Decision:** a challenge mode load arms a route's first snap only for a player who has a key for *Arm next snap*.
 Without one their mouse stays as it is, and the screen says that the snap wasn't armed because the key is missing.

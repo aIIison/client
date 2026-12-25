@@ -9,6 +9,7 @@
 
 #include <sqlite3.h>
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -287,6 +288,59 @@ namespace p2sr::tests {
 
 				if( store.history( "sp_a1_intro3", "cm", history, 3 ) != 3 || history[ 0 ] != 1067 ||
 				    history[ 2 ] != 1069 )
+					return false;
+			}
+
+			return true;
+		}
+
+		// a run of 200 splits keeps each of them, as its PB's and as golds, and the split where a reset of it ended,
+		// the same from the live cache as after a reopen.
+		bool test_store_long_run( ) {
+			TempFolder        folder{ "long_run" };
+			const char* const map      = "sp_a1_intro1";
+			const char* const category = "fullgame:rti";
+
+			// split n is at n times 100 ticks.
+			std::array< split_t, 200 > run{ };
+
+			for( std::size_t index = 0; index < run.size( ); ++index ) {
+				copy_text( run[ index ].m_name, "Map " + std::to_string( index + 1 ) );
+				run[ index ].m_ticks = 100 * static_cast< std::int32_t >( index + 1 );
+			}
+
+			// read before and after a reopen.
+			for( int pass = 0; pass < 2; ++pass ) {
+				Store store;
+
+				if( !store.open( folder.path( ) ) )
+					return false;
+
+				// one finished run, and one reset after 150 splits.
+				if( pass == 0 ) {
+					store.record_attempt( make_attempt( map, category, attempt_result_t::finished, 20000, 1, false ),
+					                      run.data( ), run.size( ) );
+					store.record_attempt( make_attempt( map, category, attempt_result_t::reset, 15050, 2, false ),
+					                      run.data( ), 150 );
+					flush( store );
+				}
+
+				split_t pb[ max_store_splits ]{ };
+				split_t golds[ max_store_splits ]{ };
+				if( store.pb_splits( map, category, pb, max_store_splits ) != run.size( ) ||
+				    store.gold_splits( map, category, golds, max_store_splits ) != run.size( ) )
+					return false;
+
+				// in the run's order, each segment 100 ticks long.
+				for( std::size_t index = 0; index < run.size( ); ++index ) {
+					const split_t& split = run[ index ];
+					if( !text_is( pb[ index ].m_name, split.m_name ) || pb[ index ].m_ticks != split.m_ticks ||
+					    !text_is( golds[ index ].m_name, split.m_name ) || golds[ index ].m_ticks != 100 )
+						return false;
+				}
+
+				std::uint32_t resets[ max_store_splits + 1 ]{ };
+				if( store.reset_segments( map, category, resets, max_store_splits + 1 ) != 151 || resets[ 150 ] != 1 )
 					return false;
 			}
 
@@ -693,9 +747,9 @@ namespace p2sr::tests {
 				return false;
 
 			// more splits than fit, and empty or impossible attempts.
-			split_t splits[ 100 ]{ };
+			split_t splits[ max_store_splits + 40 ]{ };
 
-			for( std::size_t index = 0; index < 100; ++index ) {
+			for( std::size_t index = 0; index < std::size( splits ); ++index ) {
 				std::snprintf( splits[ index ].m_name, sizeof( splits[ index ].m_name ), "split %u",
 				               static_cast< unsigned >( index ) );
 				splits[ index ].m_ticks = static_cast< std::int32_t >( index + 1 );
@@ -709,7 +763,7 @@ namespace p2sr::tests {
 			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::finished, 10, 0, false ),
 			                      nullptr, 3 );
 			store.record_attempt( make_attempt( "sp_a1_intro1", "cm", attempt_result_t::finished, 100, 0, false ),
-			                      splits, 100 );
+			                      splits, std::size( splits ) );
 
 			// a full-width field without a terminator is cut, never overread.
 			attempt_t wide = make_attempt( "x", "cm", attempt_result_t::reset, 1, 0, false );
@@ -1125,6 +1179,7 @@ namespace p2sr::tests {
 		    { "store_history", test_store_history },
 		    { "store_history_window", test_store_history_window },
 		    { "store_reset_segments", test_store_reset_segments },
+		    { "store_long_run", test_store_long_run },
 		    { "store_pb_history", test_store_pb_history },
 		    { "store_flush_on_close", test_store_flush_on_close },
 		    { "store_committed_before_close", test_store_committed_before_close },

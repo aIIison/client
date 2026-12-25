@@ -244,6 +244,13 @@ spaces and `{}()':`. Every line fits `max_coop_line`.
   counts from the first player on and is cleared at the coop start ("The run's start"), so in a hidden Doors
   run the host's timer started at tick 156 and again at 218. Without the second line the guest's running time
   was about a second ahead until the finish. An older guest ignores it.
+- **A run of more than 64 splits** (coop protocol 6). A client before it keeps 64: it refuses a line that names
+  a later split or counts more of them (v0.1.0-beta.11's `parse_sync_line`, tried with its own link and timers).
+  A refused split is only a missing row, but without the level lines of a fullgame run the guest's time drifts,
+  and without the stop its run never finishes. So the host leaves the later splits out for such a guest and says
+  64 in the lines that count them (`Link::host_send`). The guest then has the right time and a finished run, with
+  its first 64 splits. The other way nothing is held back: a guest sends no split numbers, and in the PB setting
+  both versions drop the times past the splits they keep.
 - The host sends nothing for an attempt until its guest is known; a guest known only mid-attempt
   gets the start with the next line while the attempt still runs, and an attempt whose start
   never went out stays the guest's own.

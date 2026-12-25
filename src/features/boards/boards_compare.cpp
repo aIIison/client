@@ -73,7 +73,7 @@ namespace p2sr::boards {
 		// how far a run's splits got, in words; run is null before it was asked for.
 		void run_note( const cached_run_t* run, char* buffer, std::size_t size ) noexcept {
 			if( run )
-				format_run_status( run->m_status, run->m_count, run->m_from_board, buffer, size );
+				format_run_status( run->m_status, run->m_splits.size( ), run->m_from_board, buffer, size );
 			else
 				format_run_status( run_status_t::unknown, 0, false, buffer, size );
 		}
@@ -665,7 +665,7 @@ namespace p2sr::boards {
 			return;
 
 		if( cached->m_status == run_status_t::ready && run.m_splits ) {
-			run.m_split_count = cached->m_count < run.m_split_capacity ? cached->m_count : run.m_split_capacity;
+			run.m_split_count = std::min( cached->m_splits.size( ), run.m_split_capacity );
 
 			std::copy_n( cached->m_splits.begin( ), run.m_split_count, run.m_splits );
 		}
@@ -695,7 +695,7 @@ namespace p2sr::boards {
 		               note );
 
 		// each split's time.
-		for( std::size_t split = 0; run && run->m_status == run_status_t::ready && split < run->m_count; ++split ) {
+		for( std::size_t split = 0; run && run->m_status == run_status_t::ready && split < run->m_splits.size( ); ++split ) {
 			char       time[ 16 ];
 			const auto used = std::strlen( line );
 			timer::format_time( run->m_splits[ split ].m_ticks, time, sizeof( time ) );

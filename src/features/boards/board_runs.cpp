@@ -273,8 +273,8 @@ namespace p2sr::boards {
 		// else the one unused for longest makes room.
 		oldest->m_key        = key;
 		oldest->m_status     = run_status_t::unknown;
-		oldest->m_count      = 0;
 		oldest->m_from_board = false;
+		oldest->m_splits.clear( );
 		oldest->m_path.clear( );
 		oldest->m_used = ++m_clock;
 
@@ -491,11 +491,10 @@ namespace p2sr::boards {
 		job_t&        done = m_jobs.front( );
 		cached_run_t& run  = cache.take( done.m_key );
 		run.m_status       = done.m_status;
-		run.m_count        = done.m_count;
 		run.m_from_board   = done.m_path.empty( );
 		run.m_path         = std::move( done.m_run_path );
 
-		std::copy_n( done.m_splits.begin( ), done.m_count, run.m_splits.begin( ) );
+		run.m_splits.assign( done.m_splits.data( ), done.m_splits.data( ) + done.m_count );
 
 		key = done.m_key;
 		m_jobs.pop_front( );

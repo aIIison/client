@@ -9,6 +9,7 @@
 #include "setting_stamps.h"
 #include "stamp_format.h"
 #include "stamped_files.h"
+#include "store.h"
 #include "ticks.h"
 
 #include <array>
@@ -158,7 +159,7 @@ namespace p2sr::demos {
 	class DemoStamps final : public PluginDataHost {
 	public:
 		// the most splits one run's result lists.
-		static constexpr std::size_t max_segments{ 64 };
+		static constexpr std::size_t max_segments{ max_store_splits };
 
 		// the timer entries kept for a recording that hasn't started yet.
 		static constexpr std::size_t max_pending{ 8 };

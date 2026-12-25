@@ -5,6 +5,7 @@
 #include "host_swap.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 // the coop link itself: the host's challenge mode timer sent to the guest, and the guest's timer following it.
@@ -92,7 +93,7 @@ namespace p2sr::coop {
 		m_teleports              = 0;
 		m_teleport_pending[ 0 ]  = '\0';
 		m_savestate_pending[ 0 ] = '\0';
-		m_kept_attempts.fill( { } );
+		m_kept_attempts          = { };
 
 		clear_partner_pb( );
 	}
@@ -131,8 +132,8 @@ namespace p2sr::coop {
 		m_host.m_attempt            = attempt;
 
 		// the guest starts with nothing, and no savestate of the last connection fits this one.
-		m_guest = { };
-		m_kept_attempts.fill( { } );
+		m_guest         = { };
+		m_kept_attempts = { };
 		clear_partner_pb( );
 		fullgame_role_changed( );
 	}
@@ -145,8 +146,18 @@ namespace p2sr::coop {
 	// ---- the host ------------------------------------------------------------------
 
 	bool Link::host_send( const sync_line_t& line ) {
+		sync_line_t readable = line;
+
+		// an older guest follows a longer run without the splits it can't read.
+		if( partner_protocol( ) < coop_splits_protocol ) {
+			if( line.m_index >= coop_older_splits )
+				return true;
+
+			readable.m_splits = std::min( line.m_splits, coop_older_splits );
+		}
+
 		char text[ max_coop_line + 1 ];
-		if( !format_sync_line( line, text, sizeof( text ) ) || !m_sources.m_send( m_sources.m_context, text ) )
+		if( !format_sync_line( readable, text, sizeof( text ) ) || !m_sources.m_send( m_sources.m_context, text ) )
 			return false;
 
 		++m_lines;
