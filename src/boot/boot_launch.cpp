@@ -1,6 +1,7 @@
 #include "boot_launch.h"
 
 #include "text.h"
+#include "user_data.h"
 
 #include <algorithm>
 
@@ -407,6 +408,14 @@ namespace p2sr::boot {
 
 		command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( game_index + 1 ), missing.begin( ),
 		                missing.end( ) );
+	}
+
+	std::string writable_folders( std::string listed, const std::string& client_folder, const std::string& data_folder ) {
+		for( const std::string& folder : { client_folder, data_folder } )
+			if( !folder.empty( ) && folder.find( ':' ) == std::string::npos )
+				listed = os::join_environment_list( listed, folder, ':' );
+
+		return listed;
 	}
 
 	std::vector< std::string > steam_library_folders( const std::string& library_folders ) {

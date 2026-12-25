@@ -44,6 +44,7 @@ namespace p2sr::boot {
 		std::string m_problem;  // why it failed; empty when applied
 	};
 
-	// reads and removes result.txt; false when there is none.
+	// reads the outcome from result.txt and removes the file; false when there is none. a failure that couldn't be
+	// written there is in the environment instead, where a second call finds it again.
 	bool take_update_result( const std::string& client_folder, update_result_t& result );
 }

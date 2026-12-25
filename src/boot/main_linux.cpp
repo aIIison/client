@@ -160,6 +160,15 @@ namespace p2sr::boot {
 			return true;
 		}
 
+		// Steam's container mounts the folder of a preloaded library read-only. for the core that is the client's
+		// folder, and by default the player's data is in it too, so both go on the container's list of writable
+		// folders.
+		void keep_writable( const std::string& client_folder, const std::string& data_folder ) {
+			constexpr const char* list{ "PRESSURE_VESSEL_FILESYSTEMS_RW" };
+			const std::string     listed = os::environment_variable( list );
+			os::set_environment_variable( list, writable_folders( listed, client_folder, data_folder ) );
+		}
+
 		// becomes the command, with the core preloaded; returns only when that failed.
 		int run_command( std::vector< std::string >& command, const std::string& core_path ) {
 			const std::string preload = preload_with( core_path );
@@ -228,6 +237,7 @@ namespace p2sr::boot {
 			// after a game with instant savestates, ask whether this one has them too.
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
+			keep_writable( client_folder, data_folder );
 			return run_command( command, core_path );
 		}
 	}

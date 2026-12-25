@@ -309,9 +309,17 @@ launches.
   the new game was there within the same second, from the main menu and from a level, and Steam counted the game as
   running until the second one quit.
 - **Read-only:** the container mounts the folder of every preloaded library read-only on top of the home folder. That is
-  the client's folder, and by default the user data folder too. So nothing the client saves there is kept, and a restart
-  that has an update waiting brings the game back without installing it (#1865). Seen in the same runs, and in the
-  container without the game: every file in that folder that was tried couldn't be written.
+  the client's folder, and by default the user data folder too. Left like that, nothing the client saves is kept, and no
+  update can be installed (#1865).
+- **Writable again:** `PRESSURE_VESSEL_FILESYSTEMS_RW` is the container's list of folders that can be written, with `:`
+  between them. It wins over the read-only mount, and a folder in it that doesn't exist does no harm. `p2sr` adds the
+  client's folder and the user data folder at its end (`keep_writable`), so what the player listed there stays.
+- **Moving files:** each folder on that list is a mount of its own, so a `rename` into or out of one gives `EXDEV`. The
+  client's moves stay inside one folder, or copy the file when the rename fails.
+- **Evidence for the folders:** hidden runs of the same kind, with the client in its default folder. Without the list,
+  none of the files in that folder could be written from the moment the game ran. With it, a changed setting, the log,
+  the run history and the demos of two attempts were on the disk after the game. A restart from the game installed the
+  update that was waiting, and the game came back with the new version.
 - **Confidence:** `observed`. **Status:** `verified in game` on Linux (hidden, WSL, with Steam).
 - **Risks:** Steam may put another tool into the line; what counts is only that `portal2.sh` or `portal2_linux` is named
   in it. A line without either runs whole.
