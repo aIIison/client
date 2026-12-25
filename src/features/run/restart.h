@@ -14,8 +14,8 @@
 #include <cstdint>
 
 // restart: p2sr_restart, which the Restart bind runs, and auto-restart, once the attempt falls further behind the PB
-// than a margin. a chamber, or in practice any level, restarts as the game's own Restart does (docs/re/restart.md);
-// else the fullgame run ends as a reset and starts again. a guest's restart is the host's.
+// than a margin. a chamber, a workshop map, or in practice any level, restarts as the game's own Restart does
+// (docs/re/restart.md); else the fullgame run ends as a reset and starts again. a guest's restart is the host's.
 namespace p2sr::restart {
 	inline constexpr const char* margin_setting{ "auto_restart_margin" };
 	inline constexpr float       default_margin_seconds{ 0.5f };
@@ -57,9 +57,9 @@ namespace p2sr::restart {
 	// the game's own restart of a level, for the player who runs its server (docs/re/restart.md).
 	const char* level_command( const game_state_t& state ) noexcept;
 
-	// in a challenge mode chamber, or in practice in any map, the level restarts; anywhere else the fullgame
-	// category's run starts again (start_plan), a coop one by the host. an online host with another category
-	// restarts the level. without a fullgame timer (null category) only chambers restart.
+	// in a challenge mode chamber, a workshop map played alone, or in practice in any map, the level restarts;
+	// anywhere else the fullgame category's run starts again (start_plan), a coop one by the host. an online host with
+	// another category restarts the level. without a fullgame timer (null category) only levels restart.
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category,
 	                         const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
 
@@ -95,7 +95,7 @@ namespace p2sr::restart {
 		print_fn_t          m_print;  // null prints nothing
 		void*               m_print_context;
 
-		// the fullgame reset; with a null timer only chambers restart.
+		// the fullgame reset; with a null timer only levels restart.
 		fullgame::Timer* m_fullgame{ };
 		reset_actions_t  m_reset{ };
 

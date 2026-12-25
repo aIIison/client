@@ -103,6 +103,19 @@ namespace p2sr::tests {
 		return finish_action( context, ( std::string( "next " ) + map ).c_str( ) );
 	}
 
+	inline bool log_pause( void* context ) {
+		finish_action( context, "pause" );
+		return static_cast< finish_log_t* >( context )->m_can_pause;
+	}
+
+	inline void log_resume( void* context ) {
+		finish_action( context, "resume" );
+	}
+
+	inline bool log_paused( void* context ) {
+		return static_cast< finish_log_t* >( context )->m_paused;
+	}
+
 	// one frame with the game in that state.
 	inline void step_frame( Events& events, game_state_t& state ) {
 		events.dispatch( frame_event_t{ 0, 0.0f, &state } );

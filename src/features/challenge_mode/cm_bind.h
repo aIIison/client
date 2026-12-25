@@ -1,13 +1,15 @@
 #pragma once
 
+#include "cm_finish.h"
 #include "cm_model.h"
 #include "ui.h"
+#include "ui_bind.h"
 
 #include <cstddef>
 
-// how the chamber table's rows, the chapter pills and a bar graph are bound
-// into a screen's data model: the challenge mode browser and the run-finished
-// panel's level select show the same rows and pills, so both bind them here.
+// how the chamber table's rows, the chapter pills, a bar graph and a finished
+// attempt's result are bound into a screen's data model: the challenge mode
+// browser and the run-finished panels show the same ones, so all bind them here.
 namespace p2sr::cm {
 	inline const ui_field_t chamber_row_fields[]{
 	    { "index", ui_value_t::integer, offsetof( chamber_row_t, m_index ), 0 },
@@ -38,4 +40,20 @@ namespace p2sr::cm {
 	    { "height", ui_value_t::integer, offsetof( bar_t, m_height ), 0 },
 	    { "pb", ui_value_t::toggle, offsetof( bar_t, m_pb ), 0 },
 	};
+
+	inline void bind_result( model_binder_t& bind, finish_result_t& result ) {
+		// the time against the PB.
+		bind.value( "time", result.m_time );
+		bind.value( "delta", result.m_delta );
+		bind.value( "has_delta", result.m_has_delta );
+		bind.value( "behind", result.m_behind );
+		bind.value( "new_pb", result.m_new_pb );
+		bind.value( "pb_label", result.m_pb_label );
+		bind.value( "pb", result.m_pb );
+
+		// whether it was saved.
+		bind.value( "saved", result.m_saved );
+		bind.value( "status", result.m_status );
+		bind.value( "fix", result.m_fix );
+	}
 }

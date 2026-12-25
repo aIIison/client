@@ -282,6 +282,7 @@ namespace p2sr {
 		tools( ).install_base_sets( );
 		run( ).follow_levels( );
 		run( ).install_fullgame( );
+		run( ).install_workshop( );
 	}
 
 	// the main menu and the screens it opens.
@@ -296,6 +297,7 @@ namespace p2sr {
 		demos( ).install_playback( );
 		menus( ).install_browser( );
 		menus( ).install_finish( );
+		menus( ).install_workshop_finish( );
 		menus( ).install_fullgame( );
 		menus( ).install_practice( );
 		demos( ).install_screen( );

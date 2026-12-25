@@ -4,17 +4,11 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../../theme/dropdown.rml"/>
 	<link type="text/rcss" href="../../theme/board.rcss"/>
+	<link type="text/rcss" href="../../theme/finish.rcss"/>
 	<!-- The time and splits always describe the finished run. Boards follow
 	     the selected chamber. Keep the lists in one window, with shared
 	     baselines and a gutter instead of separate cards or rules. -->
 	<style>
-		body { background-color: #00000000; }
-		#screen-content {
-			max-width: none;
-			align-items: center;
-			justify-content: center;
-			background-color: #0E0F11C8;
-		}
 		.finish-window {
 			width: 1024dp;
 			max-width: 96%;
@@ -32,25 +26,9 @@
 		}
 		.left { flex: 0 0 34%; min-width: 0dp; }
 		.right { flex: 1 1 0dp; min-width: 0dp; }
-		.chamber-name {
-			font-size: 30dp;
-			font-weight: 600;
-			margin: 4dp 0dp;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-		.result-status { font-size: 13dp; color: #B4B9C1; gap: 6dp; }
-		.result-status img { width: 14dp; height: 14dp; image-color: #9BA1AB; }
-		.result-status.problem { color: #FF9A4D; }
-		.result-status.problem img { image-color: #FF9A4D; }
 		.result-status:hover { color: #FFFFFF; }
 		.finish-head .right { gap: 20dp; align-items: center; }
-		.clock .stat.large { flex: 0 0 auto; }
-		.clock .stat-label, .clock .stat-value { white-space: nowrap; }
-		.clock { flex: 1 1 0dp; align-items: flex-end; gap: 18dp; }
-		.clock .stat.large .stat-value { font-size: 56dp; }
-		.clock .stat.small { align-items: flex-start; padding-bottom: 4dp; }
+		.clock { flex: 1 1 0dp; }
 		.records { gap: 6dp; min-width: 178dp; }
 		.records .stat-line { gap: 12dp; }
 		.note { color: #B4B9C1; font-size: 13dp; gap: 8dp; }
@@ -137,9 +115,7 @@
 		.spark-bars { height: 32dp; gap: 6dp; align-items: flex-end; }
 		.spark-bar { flex: 1 1 0dp; background-color: #2C3038; border-radius: 4dp; }
 		.spark-bar.pb { background-color: #5B9DFF; }
-		.finish-foot, .buttons { gap: 12dp; }
 		.buttons { flex: 1 1 0dp; flex-wrap: wrap; }
-		.menu { background-color: #00000000; border-color: #00000000; color: #B4B9C1; }
 		@media (max-width: 1100dp) {
 			.finish-window { padding: 24dp; gap: 22dp; }
 			.finish-head, .finish-body { gap: 32dp; }
@@ -164,7 +140,7 @@
 			.chamber-name { font-size: 22dp; }
 			.clock .stat.large .stat-value { font-size: 30dp; }
 			.button { padding: 0dp 10dp; }
-			.menu .kbd, .button img { display: none; }
+			.quiet .kbd, .button img { display: none; }
 			.finish-splits .table-row, .finish-splits .table-head { gap: 6dp; }
 			.finish-splits .split-name { font-size: 14dp; }
 			.finish-splits .split-time, .finish-splits .split-delta { font-size: 13dp; flex-basis: 60dp; }
@@ -325,7 +301,7 @@
 				<div class="button primary swap" data-class-hidden="!picking || coop_guest" data-event-click="play_selected()"><img src="../../theme/icons/play.tga"/>Play {{ picked }}<span class="kbd on-accent swap" data-class-hidden="column != 0">Enter</span></div>
 				<div class="button" data-class-disabled="!can_watch" data-event-click="select(3)"><img src="../../theme/icons/play.tga"/>Watch demo<span class="kbd">W</span></div>
 			</div>
-			<div class="button menu" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Main menu<span class="kbd">M</span></div>
+			<div class="button quiet" data-event-click="select(2)"><img src="../../theme/icons/chambers.tga"/>Main menu<span class="kbd">M</span></div>
 		</div>
 	</div>
 </body>

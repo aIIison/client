@@ -45,6 +45,9 @@ Task 3.3 (#94). Format: [README](README.md).
   back at the level's start. The client's own console prints `Unknown command: restart_level`
   first, since the command lives on the server. The line still goes on to the server, as it does
   in challenge mode.
+- **Workshop maps (#1904):** one that is played alone restarts with the same command in run mode
+  too. A hidden run on Windows saw `restart` and the next `level_start` in one;
+  `tests/game/workshop_finish.cfg` checks the Restart of the panel at its end.
 
 ### `IVEngineClient::Con_IsVisible` (11)
 

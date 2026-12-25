@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · What the end of a workshop map does
+**Decision:** a finished workshop map shows a panel over the paused map: the time, the PB, Restart, Next map, Back and
+*Keep playing*. The last one is left out when the map's picture is black or fading. The time covers every try since the
+map was started, deaths included, and such a time can be a PB. An attempt that began from a save shows its time but isn't
+kept. An end counts only once the player has been more than 256 units away from where the level began, because some maps
+have a button for the rating there. Coop maps have neither a time nor a panel, also when somebody plays one alone.
+**Means:** issue 1904. What the client takes as an end is in [re/frontend.md](re/frontend.md), "The end of a workshop
+map". Each version of a map has a PB of its own (its number and file name are the key), and Recent PBs leaves these PBs
+out until the client has a page for workshop maps. Restart, and Reload level with it, work in every workshop map played
+alone, whatever Full game category is picked.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A full game run counts only its own maps
 **Decision:** a run that is open waits while the player is on a map that isn't one of its own: a map in challenge mode, a
 demo, a workshop map or a map of the other game mode. Nothing there starts, splits or ends it, and no time counts until

@@ -227,9 +227,12 @@ namespace p2sr {
 
 	// what paused the game the stock way stays the only thing over it.
 	bool MenusPart::keep_pause_closed( ) const {
-		const bool panel_holds   = m_cm_finish.holding( ) || m_preflight.holding_game( );
 		const bool console_holds = m_console_takeover.activating( ) || m_console.holding_pause( );
 
-		return panel_holds || console_holds;
+		return panel_holds_pause( ) || console_holds;
+	}
+
+	bool MenusPart::panel_holds_pause( ) const {
+		return m_cm_finish.holding( ) || m_workshop_finish.holding( ) || m_preflight.holding_game( );
 	}
 }

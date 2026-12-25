@@ -17,6 +17,7 @@
 #include "run/timer.h"
 #include "store.h"
 #include "takeover/takeover.h"
+#include "workshop/workshop_run.h"
 
 #include <array>
 #include <cstddef>
@@ -41,6 +42,7 @@ namespace p2sr {
 		void follow_maps( );
 		void follow_levels( );
 		void install_fullgame( );
+		void install_workshop( );
 		void install_run_mode( );
 		void judge_runs( );
 		void add_commands( );
@@ -64,7 +66,7 @@ namespace p2sr {
 		enum class restart_t : std::uint8_t {
 			quick,              // the Restart key's and the run-finished panel's: instant where it can be
 			reload,             // the Reload level key's: the level loads
-			resume_and_reload,  // the pause menu's: the same, once the game runs
+			resume_and_reload,  // the pause menu's and a workshop map's panel's: the same, once the game runs
 		};
 
 		bool request_restart( restart_t how = restart_t::quick );
@@ -190,6 +192,8 @@ namespace p2sr {
 
 		fullgame::Timer m_fullgame;      // the autosplitter and load_removal rows
 		std::string     m_saves_folder;  // the game's save folder, which the Full game screen reads
+
+		workshop::WorkshopRun m_workshop;  // an attempt at a workshop map: its end, its time and its PB
 
 		char m_start_map[ max_store_map ]{ };  // start_map's map, until its level starts
 		bool m_start_challenge{ };             // and whether it is in challenge mode

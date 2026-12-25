@@ -5,6 +5,7 @@
 #include "cm_finish_board.h"
 #include "render/avatar_cache.h"
 #include "events.h"
+#include "menus/held_pause.h"
 #include "store.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -51,9 +52,9 @@ namespace p2sr::cm {
 		practice,  // the Practice screen
 	};
 
-	// what the screen asks of the client. any may be null; false (or null)
+	// what the screen asks of the client, the game's pause behind it included. any may be null; false (or null)
 	// shows a notice instead.
-	struct finish_actions_t {
+	struct finish_actions_t : pause_actions_t {
 		bool ( *m_restart )( void* context );  // a new attempt, like the restart key
 
 		// start this chamber from the menu, like the browser's Play.
@@ -65,15 +66,6 @@ namespace p2sr::cm {
 		// play this attempt's demo, with the title the playback controls
 		// show; asked at the menu, after the screen left the map.
 		bool ( *m_watch )( void* context, const char* title );
-
-		// the game's pause behind the screen, as behind the stock scoreboard. m_pause starts it as the screen opens;
-		// false: the game runs on. m_resume ends it when the screen closes, unless the map ends with it. m_paused says
-		// it still holds: one ended elsewhere closes the screen.
-		bool ( *m_pause )( void* context );
-		void ( *m_resume )( void* context );
-		bool ( *m_paused )( void* context );
-
-		void* m_context;
 
 		// what the Splits tab compares against: a comparison's splits and final time for the finished chamber, as the
 		// timer builds them (Timer::comparison_splits); never waits. null: every comparison time is a dash.
@@ -127,7 +119,7 @@ namespace p2sr::cm {
 		// the screen is open and has the game paused behind it: nothing else
 		// (the pause menu, the stock in-game menu) opens over it.
 		bool holding( ) const noexcept {
-			return m_holding;
+			return m_pause.holding( );
 		}
 
 		// R restarts, N: next chamber, M: main menu, W: watch the demo, Tab: the board's view, Esc closes.
@@ -280,7 +272,6 @@ namespace p2sr::cm {
 		void publish( );
 		void publish_rows( );
 		void notice( const char* text );
-		void resume( );
 
 		void focus( finish_column_t column ) noexcept {
 			m_column = static_cast< std::int32_t >( column );
@@ -342,8 +333,7 @@ namespace p2sr::cm {
 		ui_model_t m_model{ invalid_model };
 		bool       m_open{ };
 		bool       m_installed{ };
-		bool       m_holding{ };     // m_pause started the pause, and it isn't over
-		bool       m_pause_seen{ };  // m_paused said yes since
+		HeldPause  m_pause;
 
 		// Next chamber, Main menu or Watch: waiting for the menu, then a
 		// frame more so the main menu opens first (as boards::DemoWatch does).

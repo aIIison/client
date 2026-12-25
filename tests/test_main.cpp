@@ -98,6 +98,7 @@ namespace p2sr::tests {
 		    cm_tests,
 		    cm_finish_tests,
 		    cm_finish_board_tests,
+		    workshop_tests,
 		    menus_tests,
 		    demos_screen_tests,
 		    hud_tests,

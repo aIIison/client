@@ -1,0 +1,83 @@
+/* A finished attempt's panel, over the paused game: the CM finish screen
+   and the panel at a workshop map's end. A .chamber-name with a
+   .result-status under it (.problem when the attempt wasn't saved), a
+   .clock with the final time as a .stat.large and the gap to the PB as a
+   .stat.small on its baseline, and a .finish-foot with the .buttons and
+   a .quiet one beside them. */
+
+body {
+	background-color: #00000000;
+}
+
+/* the game stays in view, dimmed over the whole window, even an
+   ultrawide one. */
+#screen-content {
+	max-width: none;
+	align-items: center;
+	justify-content: center;
+	background-color: #0E0F11C8;
+}
+
+.chamber-name {
+	font-size: 30dp;
+	font-weight: 600;
+	margin: 4dp 0dp;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.result-status {
+	font-size: 13dp;
+	color: #B4B9C1;
+	gap: 6dp;
+}
+
+.result-status img {
+	width: 14dp;
+	height: 14dp;
+	image-color: #9BA1AB;
+}
+
+.result-status.problem {
+	color: #FF9A4D;
+}
+
+.result-status.problem img {
+	image-color: #FF9A4D;
+}
+
+.clock {
+	align-items: flex-end;
+	gap: 18dp;
+}
+
+.clock .stat-label,
+.clock .stat-value {
+	white-space: nowrap;
+}
+
+.clock .stat.large {
+	flex: 0 0 auto;
+}
+
+.clock .stat.large .stat-value {
+	font-size: 56dp;
+}
+
+.clock .stat.small {
+	align-items: flex-start;
+	padding-bottom: 4dp;
+}
+
+.finish-foot,
+.buttons {
+	gap: 12dp;
+}
+
+/* no fill or border until the mouse is on it. */
+.quiet {
+	background-color: #00000000;
+	border-color: #00000000;
+	color: #B4B9C1;
+}

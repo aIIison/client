@@ -155,13 +155,13 @@ namespace p2sr::game_options {
 	    // the client's own actions: console commands bound like any other, so the game's input runs them
 	    // and its config keeps them.
 	    { option_kind_t::key, special_t::none, "Run", "Restart",
-	      "Restarts the level in challenge mode and Practice, and your whole run in a full game run.",
+	      "Restarts the level in challenge mode, workshop maps and Practice, and your whole run in a full game run.",
 	      "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Run", "Switch robot",
 	      "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
 	      "p2sr_switch_robot", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Reload level",
-	      "Loads the level again in challenge mode and Practice, also where Restart goes back at once.",
+	      "Loads the level again in challenge mode, workshop maps and Practice, also where Restart goes back at once.",
 	      "p2sr_restart full", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Save bookmark",
 	      "Practice mode: save your position to the bookmark slot set in Session settings.", "p2sr_mark", 0, 0, false, 0, false,

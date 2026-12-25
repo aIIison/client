@@ -46,6 +46,7 @@ SCREENS = """
 --cm stats
 --cm board
 --cm-finish
+--workshop-finish
 --fullgame-menu
 --pause
 --pause chambers

@@ -377,9 +377,17 @@ namespace p2sr {
 		// false for a coop guest or when the state doesn't exist.
 		bool set_server_global( const char* name, std::int32_t counter );
 
+		// whether the level that runs began from a save, such as the one a death loads. true when the server can't be
+		// read, as then nobody knows.
+		bool level_from_save( ) const noexcept;
+
 		// one of the server's entities by its index (its edict), with what its data maps say of its portal, portal gun
 		// or weapon. false for none, or for a coop guest.
 		bool server_entity( std::int32_t index, server_entity_t& entity ) const noexcept;
+
+		// whether the server has an entity of this class. it reads every one: once per level, never per frame. false
+		// for a coop guest.
+		bool server_has( const char* class_name ) const noexcept;
 
 		// a server entity's field by its name in the data map (docs/re/entity_fields.md), dotted for one
 		// inside a structure: a float is rounded, a handle is its entity's index or -1. false for no such
@@ -782,6 +790,9 @@ namespace p2sr {
 
 		// the server's globals for reading entities; null when not server_here( ).
 		const sdk::CGlobalVars* readable_server( ) const noexcept;
+
+		// the same from the map's load on: level_start comes before the server's first tick, which server_here( ) needs.
+		const sdk::CGlobalVars* loaded_server( ) const noexcept;
 
 		std::int32_t player_number( const void* entity ) const noexcept;
 		float        seconds_taken( ) const noexcept;

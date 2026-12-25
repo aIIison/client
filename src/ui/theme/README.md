@@ -20,6 +20,7 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `shapes/` | The toggle's track and knob, white with soft edges at 2 px a dp, made by `scripts/toggle_shapes.py` (#1404) |
 | `browser.rcss` | Shared filters and list layout for the mode and demo browsers, the coop lobby and the pause menu's chamber list: the list beside the fixed-width detail panel |
 | `board.rcss` | The board's rows (`.board-row`), shared by the chamber panel's Board tab and the CM finish screen |
+| `finish.rcss` | A finished attempt's panel over the paused game: the dimmed ground, the name, the status line, the times and the row of buttons (`.chamber-name`, `.result-status`, `.clock`, `.finish-foot`), shared by the CM finish screen and the panel at a workshop map's end |
 | `player_card.rcss` | The player card and the profile box: `player_card.rml` is the card's content, `profile_box.rml` the box in a screen's top bar that shows the card on hover |
 | `backdrop.rcss` | The chamber backdrop: a chamber's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
@@ -124,6 +125,7 @@ How each screen follows them:
 | Pause | Resume, restart or switch chamber fast | Resume (Esc), Restart | The main menu's 360dp column, centred on the height; the paused game stays in view |
 | CM browser, Select chamber | Pick a chamber, check PB and gap, start | Play / Load chamber (Enter) | Table filling the width, 680dp chamber panel; the runs' bars and the board fill the panel's height |
 | CM finish | Restart, or move on | Restart (R, Enter) | One window: level select, run summary, board (shared rows) |
+| Workshop map's end | Restart, or leave | Restart (R, Enter) | A 720dp window over the paused map: the time, the PB and the buttons |
 | Fullgame | Pick a category and start | Play (Enter) | 560dp categories, the category card filling the rest |
 | Practice, Demos | Pick a map or demo and act on it | Start / Play (Enter) | The browser layout: list and 680dp panel |
 | Coop lobby | Pick a course chamber, invite, start | Start (Enter) | The chamber table filling the width, the lobby as a 680dp panel beside it; one compact line per friend with an Invite icon button |
