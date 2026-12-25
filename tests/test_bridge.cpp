@@ -429,14 +429,14 @@ namespace p2sr::tests {
 			RunStartHold start;
 
 			// no partner: nothing waits.
-			const bool at_once = !start.waits( ) && !start.started( ) && !start.keep( &rules, 104 ) && start.started( ) &&
-			                     !start.due( 105 );
+			const bool at_once = !start.waits( ) && !start.asked_for( ) && !start.keep( &rules, 104 ) &&
+			                     start.asked_for( ) && !start.due( 105 );
 
 			// a partner whose run's tick isn't known yet holds the start.
 			start.level_end( );
 			start.want( std::numeric_limits< std::int32_t >::max( ) );  // its demo is being read
-			const bool unknown = start.waits( ) && start.keep( &rules, 104 ) && !start.due( 105 ) &&
-			                     !start.hurries( 105, 12 );
+			const bool unknown = start.waits( ) && !start.asked_for( ) && start.keep( &rules, 104 ) && start.asked_for( ) &&
+			                     !start.due( 105 ) && !start.hurries( 105, 12 );
 
 			// known: it goes on at that tick, once, and waits again in the next level.
 			start.want( 298 );

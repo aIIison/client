@@ -8,7 +8,7 @@
 # and prints the time from the key to playing beside a real restart's. Exit code 0 on PASS.
 # With -NoMemory no savestate can be made: one notice, and every restart loads the level.
 # With -FrameSleep every frame takes that many milliseconds longer, as on a busy PC.
-# A coop map is played in Solo Co-op, from the run's start. With -Partner a recorded partner plays that
+# A coop map is played in Solo Co-op, from the robots' drop. With -Partner a recorded partner plays that
 # robot: it is on its run from the timer's start, and places its portals when it does after a real
 # restart.
 #
@@ -219,9 +219,9 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
 
     if ($leads.Count -eq 0) { Write-Host "  $map has no arrival elevator"; return }
 
-    # a level that takes less than that gives its whole start. a coop run starts 72 ticks before the drop.
+    # a level that takes less than that gives its whole start. a coop level's start is the drop itself.
     $wanted = [math]::Min($Lead, (Get-Lead (Get-Attempt $log "REAL $map")))
-    if ($map -like 'mp_coop_*') { $wanted = 1.2 }
+    if ($map -like 'mp_coop_*') { $wanted = 0 }
     $off = @($leads | Where-Object { [math]::Abs($_ - $wanted) * 60 -gt $late })
     Test-Check ("$map`: the player can go {0:0.00} s after the landing" -f $wanted) (
         $leads.Count -eq $Restarts -and $off.Count -eq 0

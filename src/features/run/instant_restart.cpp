@@ -80,11 +80,11 @@ namespace p2sr::instant_restart {
 		return m_installed && m_sources.m_works( m_sources.m_context );
 	}
 
-	// where the player lands with the lead chosen now, in ticks after the spawn. in coop that is the run's
-	// start, shortly before the robots drop.
+	// where the player lands with the lead chosen now, in ticks after the spawn. in coop that is the drop, with the
+	// run's timer already going.
 	std::int32_t InstantRestart::landing( ) const {
 		if( m_sources.m_state->m_coop_role != coop_role_t::none )
-			return m_moment.run_ticks( );
+			return m_moment.ticks( );
 
 		const float        seconds = m_sources.m_config->decimal( m_lead_setting );
 		const std::int32_t lead    = restart::margin_ticks( seconds, m_sources.m_state->m_interval_per_tick );
@@ -97,11 +97,8 @@ namespace p2sr::instant_restart {
 		return m_moment.known( ) && m_run_start == m_sources.m_run_start( m_sources.m_context );
 	}
 
-	// a coop run starts anew at its landing, so that one never is the arrival.
 	bool InstantRestart::lands_later( ) const {
-		const std::int32_t soon = m_sources.m_state->m_coop_role != coop_role_t::none ? 0 : soon_ticks;
-
-		return moment_known( ) && landing( ) > soon;
+		return moment_known( ) && landing( ) > soon_ticks;
 	}
 
 	bool InstantRestart::landing_kept( ) const {
@@ -327,8 +324,6 @@ namespace p2sr::instant_restart {
 	}
 
 	void InstantRestart::on_run_start( const cm_timer_start_event_t& event ) {
-		m_moment.run_started( event.m_tick );
-
 		if( event.m_tick > m_level_start )
 			m_run_later = true;
 	}

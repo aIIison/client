@@ -146,9 +146,9 @@ namespace p2sr {
 			       m_wanted - tick > ( std::max )( unhurried_ticks, frame_ticks );
 		}
 
-		// the level's run goes, kept back before or not.
-		bool started( ) const noexcept {
-			return m_started;
+		// the game asked for the level's run: it goes, or is kept back.
+		bool asked_for( ) const noexcept {
+			return m_started || m_rules;
 		}
 
 		// the run is to start later: the timer counts since the first player
