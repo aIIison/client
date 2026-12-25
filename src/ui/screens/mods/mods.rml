@@ -30,6 +30,8 @@
 		The modpacks come from the 'modpacks' data model
 		(features/modpacks/modpacks_page.h), in the order they load. focus is
 		the keyboard's row there: 0 the switch, then each modpack's index + 1.
+		not_shown and left_out are the lines under the list: how many modpacks
+		it has no room for, and the ones with a name the client can't use.
 	-->
 	<style>
 		.mods-notice-text {
@@ -110,6 +112,17 @@
 		.modpack-warning {
 			font-size: 13dp;
 			color: #F2C14E;
+		}
+
+		/* what isn't in the list, under it and lined up with its rows. a name can be one long word. */
+		.modpacks-note {
+			padding: 12dp 15dp 0dp 15dp;
+			word-break: break-word;
+		}
+
+		/* the list ends where these lines do, also while one closes: it would jump once that one is gone. */
+		.modpacks-notes {
+			overflow: hidden;
 		}
 
 		.dot.waiting {
@@ -227,7 +240,7 @@
 							<div class="toggle" data-class-on="watch" data-event-click="watch()"><div class="toggle-knob"/></div>
 						</div>
 					</div>
-					<div class="empty-state swap" data-class-hidden="modpacks.size != 0">No modpacks yet. To add one, put its folder in {{ folder }}: loose files in the game's layout (materials/..., models/...) or VPKs.</div>
+					<div class="empty-state swap" data-class-hidden="modpacks.size != 0 || has_left_out">No modpacks yet. To add one, put its folder in {{ folder }}: loose files in the game's layout (materials/..., models/...) or VPKs.</div>
 					<div data-for="pack : modpacks">
 						<div class="setting appear" data-class-focused="focus == pack.index + 1 &amp;&amp; focus_shown" data-event-mousedown="point(pack.index + 1, 0)">
 							<span class="modpack-place">{{ pack.index + 1 }}</span>
@@ -243,6 +256,12 @@
 								<div class="toggle" data-class-on="pack.enabled" data-event-click="toggle(pack.index)"><div class="toggle-knob"/></div>
 							</div>
 						</div>
+					</div>
+					<!-- what isn't in the list; the last row brings it in view -->
+					<div class="modpacks-notes">
+						<keep-in-view class="whole-row" data-attrif-on="focus == modpacks.size &amp;&amp; focus_shown"/>
+						<div class="modpack-warning modpacks-note swap" data-class-hidden="!has_not_shown">{{ not_shown }}</div>
+						<div class="modpack-warning modpacks-note glide swap" data-class-hidden="!has_left_out">{{ left_out }}</div>
 					</div>
 				</div></div>
 			</div>

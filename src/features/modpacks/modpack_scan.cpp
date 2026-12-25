@@ -49,6 +49,29 @@ namespace p2sr::modpacks {
 			return path.substr( 0, path.size( ) - std::char_traits< char >::length( suffix ) );
 		}
 
+		// a path as text. false when it has none: Windows takes names UTF-8 can't hold, with half of a UTF-16 pair.
+		bool path_to_text( const fs::path& path, std::string& text ) {
+			try {
+				text = path.generic_u8string( );
+				return true;
+			} catch( const std::system_error& ) {
+				return false;
+			}
+		}
+
+		// the name of a folder or file as text. one that has none keeps its ASCII characters, with '?' for the others.
+		std::string name_text( const fs::path& path ) {
+			const fs::path name = path.filename( );
+			std::string    text;
+			if( path_to_text( name, text ) )
+				return text;
+
+			for( const fs::path::value_type unit : name.native( ) )
+				text += static_cast< std::uint32_t >( unit ) < 0x80 ? static_cast< char >( unit ) : '?';
+
+			return text;
+		}
+
 		bool same_files( const std::vector< file_state_t >& left, const std::vector< loose_file_t >& right ) noexcept {
 			if( left.size( ) != right.size( ) )
 				return false;
@@ -167,8 +190,14 @@ namespace p2sr::modpacks {
 		// one file of a modpack's folder.
 		void list_file( const fs::directory_entry& entry, const fs::path& folder, pack_files_t& files,
 		                path_list_t& top_vpks, pack_info_t& info ) {
-			const std::string relative = entry.path( ).lexically_relative( folder ).generic_u8string( );
-			const std::string path     = normalize_path( relative.c_str( ) );
+			// the game can't ask for a file whose name has no text: it isn't loaded, nor part of the manifest.
+			std::string relative;
+			if( !path_to_text( entry.path( ).lexically_relative( folder ), relative ) ) {
+				++info.m_unused;
+				return;
+			}
+
+			const std::string path = normalize_path( relative.c_str( ) );
 			files.m_all.emplace_back( path, entry.path( ) );
 
 			// the modpack's own VPKs; anything else at the top (a readme) isn't game content.
@@ -254,7 +283,8 @@ namespace p2sr::modpacks {
 				std::error_code error;
 				for( fs::directory_iterator it{ packs, error }, end; !error && it != end; it.increment( error ) ) {
 					std::error_code   type_error;
-					const std::string other = normalize_path( it->path( ).filename( ).u8string( ).c_str( ) );
+					const std::string name  = name_text( it->path( ) );
+					const std::string other = normalize_path( name.c_str( ) );
 					if( it->is_regular_file( type_error ) && archive_base( other ) == base )
 						top_vpks.emplace_back( other, it->path( ) );
 				}
@@ -498,36 +528,42 @@ namespace p2sr::modpacks {
 		}
 	}
 
-	std::vector< std::string > find_packs( const std::string& folder ) {
+	found_packs_t find_packs( const std::string& folder ) {
 		std::vector< std::string > names;
-		path_list_t                files;
+		std::vector< std::string > files;
 		std::error_code            error;
 		for( fs::directory_iterator it{ fs::u8path( folder ), error }, end; !error && it != end;
 		     it.increment( error ) ) {
 			std::error_code   type_error;
-			const std::string name = it->path( ).filename( ).u8string( );
-			if( !valid_pack_name( name ) )
-				continue;
-
+			const std::string name = name_text( it->path( ) );
 			if( it->is_directory( type_error ) )
 				names.push_back( name );
 			else if( it->is_regular_file( type_error ) )
-				files.emplace_back( normalize_path( name.c_str( ) ), it->path( ).filename( ) );
+				files.push_back( name );
 		}
 
 		// a VPK at the top is a modpack too, named as the file is.
 		std::vector< std::string > top;
-		for( const auto& file : files )
-			top.push_back( file.first );
+		for( const std::string& file : files )
+			top.push_back( normalize_path( file.c_str( ) ) );
 
-		for( const auto& [ path, name ] : files ) {
-			if( vpk_pack( path, top ) )
-				names.push_back( name.u8string( ) );
+		for( std::size_t index = 0; index < files.size( ); ++index ) {
+			if( vpk_pack( top[ index ], top ) )
+				names.push_back( files[ index ] );
 		}
 
 		std::sort( names.begin( ), names.end( ) );
 
-		return names;
+		// the names that can't be used. one that starts with a dot is hidden on purpose.
+		found_packs_t found;
+		for( const std::string& name : names ) {
+			if( valid_pack_name( name ) )
+				found.m_names.push_back( name );
+			else if( name[ 0 ] != '.' )
+				found.m_left_out.push_back( name );
+		}
+
+		return found;
 	}
 
 	// -- building a VPK --
@@ -764,7 +800,11 @@ namespace p2sr::modpacks {
 			return result;
 		}
 
-		result.m_order = merge_order( job.m_order, find_packs( job.m_packs_folder ) );
+		// the modpacks there are, in the player's order.
+		found_packs_t found = find_packs( job.m_packs_folder );
+		result.m_order      = merge_order( job.m_order, found.m_names );
+		result.m_left_out   = std::move( found.m_left_out );
+
 		for( const pack_order_t& pack : result.m_order ) {
 			// the game quits: nobody takes the result.
 			if( job.m_stop && *job.m_stop )

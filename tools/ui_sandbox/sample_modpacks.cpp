@@ -65,6 +65,9 @@ namespace p2sr::sandbox {
 		    { "Old textures/materials/metal/wall.vmt", "\"LightmappedGeneric\" {}" },
 		    { "Old textures/models/props/box.phy", "collision" },
 		    { "Quiet buttons/sound/buttons/button3.wav", "sound" },
+
+		    // left out for its name: the line under the list.
+		    { "HD Textures (v2)/materials/metal/floor.vtf", "texture" },
 		};
 
 		// write each, stopping at the first that fails.

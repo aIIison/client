@@ -2,12 +2,14 @@
 #include "modpacks_page.h"
 
 #include "callback.h"
+#include "render/ui_fonts.h"
 #include "screen_input.h"
 #include "shell.h"
 #include "text.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 namespace p2sr::modpacks {
 	namespace {
@@ -33,6 +35,29 @@ namespace p2sr::modpacks {
 			               count == 1 ? one : many );
 			text += part;
 		}
+
+		// how many of the modpacks left out the page names.
+		constexpr std::size_t max_named{ 5 };
+
+		// any name on the disk as the page shows it: cut like a row's, and with its '&' escaped, because the UI
+		// shows the "&lt;" in a text as "<".
+		std::string shown_name( const std::string& name ) {
+			char cut[ sizeof( page_row_t::m_name ) ];
+			copy_text( cut, name );
+
+			std::string shown;
+			for( const char* at = cut; *at; ++at ) {
+				if( *at == '&' )
+					shown += "&amp;";
+				else
+					shown += *at;
+			}
+
+			if( std::strlen( cut ) < name.size( ) )
+				shown += "\xE2\x80\xA6";
+
+			return shown;
+		}
 	}
 
 	void page_row( const pack_info_t& pack, page_row_t& row ) noexcept {
@@ -52,6 +77,27 @@ namespace p2sr::modpacks {
 		// a switched-on one that isn't allowed still loads, in every mode.
 		if( run_warned( pack ) && pack.m_run_refusal.empty( ) )
 			copy_text( row.m_warning, run_warning );
+	}
+
+	std::string left_out_text( const std::vector< std::string >& names ) {
+		// the first few by name, the others counted.
+		std::string text = "Not listed: ";
+		for( std::size_t index = 0; index < names.size( ) && index < max_named; ++index )
+			text += ( index ? ", " : "" ) + shown_name( names[ index ] );
+
+		if( names.size( ) > max_named )
+			text += " and " + std::to_string( names.size( ) - max_named ) + " more";
+
+		// why, and what to do.
+		text += ". A modpack's name can only have English letters, digits, spaces, _ - and ., 48 characters at most. ";
+		text += names.size( ) == 1 ? "Rename it, then press Reload." : "Rename them, then press Reload.";
+
+		return text;
+	}
+
+	std::string not_shown_text( std::size_t count ) {
+		return std::to_string( count ) + ( count == 1 ? " more modpack isn't" : " more modpacks aren't" ) +
+		       " shown: the list ends at " + std::to_string( ModpacksPage::max_rows ) + ".";
 	}
 
 	// -- installing --
@@ -96,6 +142,10 @@ namespace p2sr::modpacks {
 		bind.value( "watch", m_watch );
 		bind.value( "focus", m_focus );
 		bind.value( "focus_shown", m_focus_shown );
+		bind.value( "has_left_out", m_has_left_out );
+		bind.value( "has_not_shown", m_has_not_shown );
+		bind.value( "left_out", m_left_out );
+		bind.value( "not_shown", m_not_shown );
 		bind_events( bind );
 
 		return bind.m_bound;
@@ -163,15 +213,16 @@ namespace p2sr::modpacks {
 		if( m_model == invalid_model )
 			return;
 
-		// its rows.
+		// its rows, as many as there is room for.
 		const Modpacks&                   modpacks = *m_sources.m_modpacks;
 		const std::vector< pack_info_t >& packs    = modpacks.packs( );
 		std::size_t                       on{ };
 		m_count = 0;
 
 		for( const pack_info_t& pack : packs ) {
+			on += pack.m_enabled ? 1 : 0;
 			if( m_count >= max_rows )
-				break;
+				continue;
 
 			page_row_t& row = m_rows[ m_count ];
 			page_row( pack, row );
@@ -180,9 +231,10 @@ namespace p2sr::modpacks {
 			row.m_last  = m_count + 1 == packs.size( ) || m_count + 1 == max_rows;
 
 			m_names[ m_count ] = pack.m_name;
-			on += pack.m_enabled ? 1 : 0;
 			++m_count;
 		}
+
+		refresh_notes( );
 
 		// how many are on.
 		if( packs.empty( ) )
@@ -207,6 +259,24 @@ namespace p2sr::modpacks {
 			m_focus = static_cast< std::int32_t >( m_count );
 
 		m_sources.m_ui->dirty_all( m_model );
+	}
+
+	void ModpacksPage::refresh_notes( ) {
+		const Modpacks& modpacks = *m_sources.m_modpacks;
+
+		// the modpacks past the end of the list.
+		const std::size_t not_shown = modpacks.packs( ).size( ) - m_count;
+		m_has_not_shown             = not_shown != 0;
+		if( m_has_not_shown )
+			copy_text( m_not_shown, not_shown_text( not_shown ) );
+
+		// the ones left out for their names. a name in a script the theme's fonts lack needs an OS font.
+		const std::vector< std::string >& left_out = modpacks.left_out( );
+		m_has_left_out                             = !left_out.empty( );
+		if( m_has_left_out ) {
+			copy_text( m_left_out, left_out_text( left_out ) );
+			load_fallback_fonts( missing_font_scripts( m_left_out ) );
+		}
 	}
 
 	bool ModpacksPage::toggle( std::size_t index ) {
