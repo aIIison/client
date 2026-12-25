@@ -118,12 +118,8 @@ namespace p2sr::tests {
 			if( moment.known( ) )
 				return false;
 
-			// the timer counts, then starts again with the run.
-			moment.run_started( spawn_tick );
-			moment.run_started( run_tick );
 			moment.drop( drop_tick );
-			if( !moment.known( ) || moment.ticks( ) != drop_tick - spawn_tick ||
-			    moment.run_ticks( ) != run_tick - spawn_tick )
+			if( !moment.known( ) || moment.ticks( ) != drop_tick - spawn_tick )
 				return false;
 
 			moment.forget( );
@@ -587,7 +583,7 @@ namespace p2sr::tests {
 			       !rig.m_arrival && !rig.m_landing;
 		}
 
-		// Solo Co-op beside a blue partner: the player lands as the run starts, with the second player's keys off. another
+		// Solo Co-op beside a blue partner: the player lands as the robots drop, with the second player's keys off. another
 		// partner, or none, starts from the arrival, as the run hadn't begun there.
 		bool test_partner( ) {
 			const TempFolder folder{ "instant_restart_partner" };
@@ -599,7 +595,7 @@ namespace p2sr::tests {
 				return false;
 
 			rig.first_coop_attempt( );
-			if( !rig.restarts_at( start_t::arrival ) || !rig.lands_from_load( run_tick ) || rig.m_held_player != 1 ||
+			if( !rig.restarts_at( start_t::arrival ) || !rig.lands_from_load( drop_tick ) || rig.m_held_player != 1 ||
 			    !rig.restarts_at( start_t::landing ) || !rig.starts_from_load( ) )
 				return false;
 

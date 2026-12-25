@@ -47,7 +47,6 @@ namespace p2sr::instant_restart {
 		m_watching = true;
 		m_drops    = drops;
 		m_spawned  = false;
-		m_run_tick = unknown;
 	}
 
 	void StartMoment::stop( ) noexcept {
@@ -90,17 +89,9 @@ namespace p2sr::instant_restart {
 			found( event.m_tick - m_spawn_tick );
 	}
 
-	void StartMoment::run_started( std::int32_t tick ) noexcept {
-		if( m_watching && m_drops )
-			m_run_tick = tick;
-	}
-
 	void StartMoment::drop( std::int32_t tick ) noexcept {
-		if( !m_watching || !m_spawned || !m_drops )
-			return;
-
-		m_run_ticks = ( m_run_tick != unknown ? m_run_tick : tick ) - m_spawn_tick;
-		found( tick - m_spawn_tick );
+		if( m_watching && m_spawned && m_drops )
+			found( tick - m_spawn_tick );
 	}
 
 	void StartMoment::found( std::int32_t ticks ) noexcept {

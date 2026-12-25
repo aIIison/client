@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · In coop an instant restart begins where the robots drop
+**Decision:** the savestate a restart in Solo Co-op loads is made where both robots respawn, after the run's timer has
+started, not at the timer's start. Nobody waits in the tube any more.
+**Means:** it replaces that part of "Small settings changes, a takeover plays the WR, coop restarts begin with the run"
+(2026-12-24). The timer reads 1.2 s when the attempt begins, as it does there in every run. The section "As built" of
+docs/practice-takeover-plan.md has the details.
+
 ### 2026-12-25 · maintainer · No new release until the maintainer asks for one
 **Decision:** no release is published for now, pre-releases included, until the maintainer asks for the next one.
 0.1.0-beta.13 was public for a few minutes and is a draft again.

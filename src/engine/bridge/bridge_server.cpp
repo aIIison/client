@@ -233,13 +233,19 @@ namespace p2sr {
 	}
 
 	std::int32_t EngineBridge::ticks_to_start( ) const noexcept {
-		if( const std::int32_t ticks = m_start_hold.step( current_tick( ) ) )
+		const std::int32_t ticks = m_start_hold.step( current_tick( ) );
+		if( !m_start_hold.lands( ) || m_role == coop_role_t::none )
 			return ticks;
 
-		// both robots' games ask for a coop run, which takes frames: it isn't on the same tick each time.
-		const bool run_comes = m_role != coop_role_t::none && m_StartRun.installed( ) && !m_run_start.started( );
+		// both robots' games ask for a coop run, which takes frames: a tick each, as in a level played from its load.
+		if( m_StartRun.installed( ) && !m_run_start.asked_for( ) )
+			return 1;
 
-		return m_start_hold.lands( ) && run_comes ? 1 : 0;
+		// the drop follows it, so that isn't on the same tick each time either. until then the robots aren't alive.
+		sdk::CBasePlayer* const robot   = player_entity( 0 );
+		const bool              dropped = robot && robot->m_lifeState( ) == 0;
+
+		return dropped ? 0 : ( std::max )( ticks, 1 );
 	}
 
 	void EngineBridge::StartRun( sdk::CPortalMPGameRules* rules ) {

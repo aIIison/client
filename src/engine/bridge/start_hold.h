@@ -17,7 +17,7 @@ namespace p2sr {
 			m_until = later;
 		}
 
-		// or until this server tick, a while before they can go: the savestate waits for it.
+		// or until this server tick, when they can go or a while before it: the savestate waits for it.
 		void hold_until( std::int32_t tick ) noexcept {
 			m_lands = true;
 			m_until = tick;

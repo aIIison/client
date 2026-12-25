@@ -128,8 +128,8 @@ player used a slot of theirs, the next restart takes the 29 to 46 ms.
 ### As built
 
 - **Wait after a restart** is a number, 0 to 15 s, 3 by default. More than the level has gives its whole start, so
-  there is no choice of its own for that. Coop has none: the start is kept where the timer starts for the second time,
-  as the run begins, 1.2 s before the drop.
+  there is no choice of its own for that. Coop has none: the start is kept on the tick both robots drop,
+  1.2 s into the run's timer, so nobody waits in the tube.
 - **The moment to go** comes from the entity inputs in `docs/re/savestates.md`, "When the player can go"
   (`src/features/run/start_moment.cpp`), and from the player walking off. Before it was seen once, a restart goes to the
   arrival.
@@ -160,9 +160,9 @@ player used a slot of theirs, the next restart takes the 29 to 46 ms.
   whole reload isn't longer for it: 377 to 422 ms with it, 474 to 538 where the save is refused, one of each.
 - **Solo Co-op:** the moment to go is the drop, with a recorded partner and without one. A start is kept for the run
   start it was seen with (`EngineBridge::run_start`): with another partner's run, or none, a restart goes to the arrival,
-  and when to go is seen anew. The landing also waits for the run to begin, which isn't on the same tick each time.
-- **The partner starts its run anew** at each landing, as at a real restart, as the landing is always before the drop:
-  it needs no clock of its own for the hidden slot, so those stay nine.
+  and when to go is seen anew. The landing also waits for the run to begin and the robots to drop, which isn't on the same tick each time.
+- **The partner starts its run anew** at each landing, 72 ticks into it, as it can't do anything before the drop: it needs
+  no clock of its own for the hidden slot, so those stay nine.
 - **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 41 to 46 ms, 106 to 154 the time
   it is made, instead of 461 to 536 with a load; the partner starts its run on the run's own tick each time.
 - **Two hidden slots** after the nine: the arrival's, and one that the landing shares with a takeover's lead-in. A
