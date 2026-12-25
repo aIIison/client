@@ -202,7 +202,8 @@ Locally, `scripts/build.ps1` uses a compiler cache too when `CMAKE_C_COMPILER_LA
    change a player would notice since the last tag, as **New**, **Changed** and **Fixed**, from
    `git log --oneline <last tag>..origin/main`. Merge it to `main`; the release notes open with it,
    and a tag without a section fails the release.
-4. Tag `main` and push the tag:
+4. Tag `main` and push the tag. The tagged commit's message must not have `[skip ci]` in it, or GitHub
+   doesn't start the Release workflow; merge the changelog last, without the mark:
    ```
    git tag v0.2.0 origin/main
    git push origin v0.2.0
