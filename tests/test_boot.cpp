@@ -203,6 +203,45 @@ namespace p2sr::tests {
 			return boot::linux_game_index( command ) == 1;
 		}
 
+		// Linux: a restart inside Steam's container runs only what starts the game. what has no such part stays whole.
+		bool test_boot_linux_game_part( ) {
+			const std::vector< std::string > game{ "/s/common/Portal 2/portal2.sh", "-game", "portal2", "-steam", "+map", "x" };
+
+			// Steam's whole launch line in front of the start script.
+			std::vector< std::string > command{ "/steam/steam-launch-wrapper",
+			                                    "--",
+			                                    "/steam/reaper",
+			                                    "SteamLaunch",
+			                                    "AppId=620",
+			                                    "--",
+			                                    "/s/common/SteamLinuxRuntime_soldier/_v2-entry-point",
+			                                    "--verb=waitforexitandrun",
+			                                    "--",
+			                                    "/s/common/SteamLinuxRuntime/scout-on-soldier-entry-point-v2",
+			                                    "--" };
+			command.insert( command.end( ), game.begin( ), game.end( ) );
+			if( boot::linux_game_part( command ) != game )
+				return false;
+
+			// the start script comes first already, and the game's binary counts as well.
+			if( boot::linux_game_part( game ) != game )
+				return false;
+
+			command = { "/tools/wrapper", "--", "/s/common/Portal 2/portal2_linux", "-vulkan" };
+			if( boot::linux_game_part( command ) != std::vector< std::string >{ "/s/common/Portal 2/portal2_linux", "-vulkan" } )
+				return false;
+
+			// no game in the command: only switches, a tool of the player's own, nothing at all.
+			for( const std::vector< std::string >& whole : { std::vector< std::string >{ "-p2sr_safe" },
+			                                                 std::vector< std::string >{ "/tools/start_portal", "x" },
+			                                                 std::vector< std::string >{} } ) {
+				if( boot::linux_game_part( whole ) != whole )
+					return false;
+			}
+
+			return true;
+		}
+
 		// Steam's library list in the current format (path keys) and the old one
 		// (numbered keys), and the game's folder from its app manifest.
 		bool test_boot_steam_files( ) {
@@ -574,6 +613,7 @@ namespace p2sr::tests {
 		    { "boot_game_command_line", test_boot_game_command_line },
 		    { "boot_direct_start", test_boot_direct_start },
 		    { "boot_linux_command", test_boot_linux_command },
+		    { "boot_linux_game_part", test_boot_linux_game_part },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
 		};

@@ -32,6 +32,10 @@ namespace p2sr::os {
 		SetEnvironmentVariableW( boot_command_line_variable, to_wide( command_line ).c_str( ) );
 	}
 
+	bool restarted_in_container( ) {
+		return false;
+	}
+
 	bool can_relaunch( ) {
 		return !variable( boot_path_variable ).empty( ) && !variable( boot_command_line_variable ).empty( );
 	}

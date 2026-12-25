@@ -127,6 +127,16 @@ namespace p2sr::boot {
 			return true;
 		}
 
+		// Steam's container can't start inside itself, so a restart in there runs only the game's own part of the
+		// command (docs/re/loader.md).
+		void skip_container( std::vector< std::string >& command ) {
+			if( !os::restarted_in_container( ) )
+				return;
+
+			command = linux_game_part( command );
+			write_log( "[p2sr] a restart inside the game's container, which runs already: only what starts the game runs" );
+		}
+
 		// makes command start the game, with the default switches: without %command% (the
 		// desktop entry, or a non-Steam game in Steam) the start script from Steam's
 		// libraries goes in front. false when Portal 2 isn't installed.
@@ -209,6 +219,8 @@ namespace p2sr::boot {
 			if( !file_exists( core_path ) )
 				return fail( std::string( core_name ) + " is missing from " + client_folder +
 				             ". Reinstall P2SR Client; p2sr and " + core_name + " belong in the same folder." );
+
+			skip_container( command );
 
 			if( !complete_command( command ) )
 				return fail( "Portal 2 wasn't found. Install Portal 2 in Steam, then start P2SR Client again." );

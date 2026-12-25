@@ -83,6 +83,10 @@ namespace p2sr::boot {
 	// (a start from the desktop entry), which is then found through Steam.
 	std::size_t linux_game_index( const std::vector< std::string >& command );
 
+	// the game's own part of such a command: from the start script (or the game binary) on, without Steam's tools in
+	// front of it. a command without either stays whole.
+	std::vector< std::string > linux_game_part( const std::vector< std::string >& command );
+
 	// inserts the default switches the game's arguments (those after
 	// game_index) lack right after the game, so the user's own arguments keep
 	// the last word.
