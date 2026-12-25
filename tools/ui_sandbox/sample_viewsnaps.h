@@ -23,10 +23,11 @@ namespace p2sr::sandbox {
 		// clang-format off
 		// adds the panel and shows the state:
 		//   builtin: the map's base set, its first route open; edit: the set made the player's own by a recorded
-		//   snap; reset: Reset to base asking to confirm; share: the Share panel's export side; record: a snap's
-		//   start kept by Record snap; run: Run mode, where Record snap works too.
-		//   page, page-revert: the Viewsnaps page in Settings, over the base routes and a file of the player's own
-		//   for the map (page-revert: asking before it is deleted).
+		//   snap; reset: Reset to base asking to confirm; share: the Share panel's export side; import, import-own:
+		//   its import side with someone's routes, over the base set or the player's own; record: a snap's start kept
+		//   by Record snap; run: Run mode, where Record snap works too.
+		//   page, page-revert, page-broken: the Viewsnaps page in Settings, over the base routes and a file of the
+		//   player's own for the map (page-revert: asking before it is deleted; page-broken: two that can't be read).
 		//   menu: no map loaded; left, collapsed: the panel on the left, or folded; empty: a map with no route.
 		// clang-format on
 		bool start( const std::string& state );
@@ -34,10 +35,12 @@ namespace p2sr::sandbox {
 	private:
 		// start's steps.
 		void write_own_routes( );
+		void write_broken_routes( );
 		bool install_viewsnaps( );
 		bool show_page( const std::string& state );
 		bool show_panel( const std::string& state );
 		void record_snap( );
+		void preview_import( );
 		bool open_named( const char* name );
 
 		// the made-up game's answers to the viewsnaps.

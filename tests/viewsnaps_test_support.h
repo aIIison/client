@@ -61,7 +61,7 @@ namespace p2sr::tests {
 			if( !cvar( rig, name, value ) )
 				return false;
 
-			text = value_text( value );
+			text = viewsnaps::value_text( value );
 			return true;
 		}
 

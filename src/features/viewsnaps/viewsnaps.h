@@ -17,13 +17,13 @@
 
 // viewsnaps: per map, a route of steps that each turn a mouse count or a few into an exact view change. arming a step
 // sets the player's sensitivity, m_yaw and count divider for it, and Reset mouse puts their own back. the client never
-// moves the view and doesn't notice a snap landing, so nothing runs per frame.
+// moves the view and doesn't notice a snap landing. nothing runs per frame but the few seconds of show_unarmed's card.
 namespace p2sr::viewsnaps {
 	inline constexpr const char* divider_setting{ "viewsnap_divider" };
 	inline constexpr const char* auto_divider_setting{ "viewsnap_auto_divider" };
 	inline constexpr const char* hint_setting{ "viewsnap_hint" };
 
-	// a challenge mode load arms the route's first snap (on by default).
+	// a challenge mode load arms the route's first snap, once Arm next snap has a key (on by default).
 	inline constexpr const char* auto_arm_setting{ "viewsnap_auto_arm" };
 
 	// where srconfigs' route choices were kept before the picks. They are never listed; install moves a
@@ -58,7 +58,8 @@ namespace p2sr::viewsnaps {
 	struct hint_view_t {
 		bool m_shown{ };
 
-		// the armed snap's kind ("Snap", "Mini-snap"), "Armed", or the route's name before its first snap.
+		// the armed snap's kind ("Snap", "Mini-snap"), "Armed", the route's name before its first snap, or that a load
+		// armed none.
 		std::string m_title;
 
 		// the armed snap, from 1, of m_steps; 0 for none.
@@ -72,7 +73,7 @@ namespace p2sr::viewsnaps {
 		std::string m_move;
 		std::string m_aim;   // a mini-snap's rough turn, aimed by eye (mini_aim)
 		std::string m_lock;  // the axis held still: "Pitch locked" (lock_hint)
-		std::string m_note;  // one short warning: mouse smoothing or zoom
+		std::string m_note;  // one short warning: mouse smoothing, zoom, or why none is armed
 	};
 
 	struct sources_t {
@@ -113,6 +114,9 @@ namespace p2sr::viewsnaps {
 
 		// the hint changed; may be null.
 		void ( *m_hint )( void* context, const hint_view_t& view ){ };
+
+		// whether Arm next snap has a key (arm_key_set), asked at a load and by Try snap. null: it has one.
+		bool ( *m_arm_key_set )( void* context ){ };
 
 		// the player's view, pitch and yaw in degrees: false at the menu.
 		// null: Record snap from this view can't record.
@@ -170,9 +174,17 @@ namespace p2sr::viewsnaps {
 			return m_picks_setting;
 		}
 
+		// a route of the map loaded gets another name: the map's pick, which goes by the name, follows when it stands for
+		// that route. call it before the set is saved, while from is still one of map_set( ).
+		void move_pick( const snap_route_t& from, const snap_route_t& to );
+
+		// after a route of the map loaded was deleted: a pick that no route answers to any more goes too, since a new route
+		// may get its name.
+		void drop_lost_pick( );
+
 		// Try snap: arms a step of a route that holds here at once (the
 		// route is picked for the map too), to test it. false, saying why,
-		// when viewsnaps are off or it couldn't arm.
+		// when viewsnaps are off, Arm next snap has no key or it couldn't arm.
 		bool try_step( const snap_route_t& route, std::size_t step );
 
 		// ---- the map loaded now's set, as the route editor edits it ----
@@ -188,6 +200,11 @@ namespace p2sr::viewsnaps {
 
 		// the map has a base set to reset to.
 		bool base_available( ) const;
+
+		// the player's own files that couldn't be read at the start: their maps use the base set's routes.
+		const std::vector< broken_file_t >& broken_files( ) const noexcept {
+			return m_broken;
+		}
 
 		// the map's routes in the set's order (pointers into routes( ), valid
 		// until the next change); empty at the menu.
@@ -283,6 +300,12 @@ namespace p2sr::viewsnaps {
 		void        restore( );
 		void        disarm( );
 		bool        load_arms( ) const;
+		bool        arm_key_set( ) const;
+
+		// the card that says why a load armed nothing: for a while, once per chamber.
+		void show_unarmed( const char* map );
+		void hide_unarmed( );
+		void count_down( const frame_event_t& event );
 
 		// the hint.
 		const char* note( ) const;
@@ -306,10 +329,13 @@ namespace p2sr::viewsnaps {
 		void        find_route( );
 		std::string pick_of( const std::string& map ) const;
 		void        set_pick( const std::string& map, const std::string& key );
-		void        add_route_rows( );
-		void        add_route_row( const std::string& map );
+		void        update_route_rows( );
+		void        update_route_row( const std::string& map );
 		void        sync_route_rows( );
 		void        pick_from_row( setting_id_t setting );
+
+		// the route that the pick of the map loaded stands for; null without one.
+		const snap_route_t* picked_route( ) const;
 
 		// Record snap's two presses. record_target is the route in set the step goes to, a new one added
 		// to it when there is none; -1 without room.
@@ -327,7 +353,14 @@ namespace p2sr::viewsnaps {
 		void run_reset( const timer_reset_event_t& event );
 		void first_frame( const frame_event_t& event );
 
-		// a map's route row, and each choice's pick key.
+		// who armed the snap: the player, or a load by itself, at the map load or only at the level's start.
+		enum class armed_by_t : std::uint8_t {
+			player,
+			map_load,
+			level_start,
+		};
+
+		// a map's route row, and each choice's pick key; none while there is nothing to choose, and the row is hidden.
 		struct route_row_t {
 			setting_id_t               m_setting;
 			std::string                m_map;
@@ -349,14 +382,20 @@ namespace p2sr::viewsnaps {
 		std::vector< route_row_t >  m_route_rows;
 		const snap_route_t*         m_route{ };
 
+		std::vector< broken_file_t > m_broken;  // the player's that can't be read
+
 		// the armed step, and what it set.
 		std::int32_t    m_armed{ -1 };  // its place in the route; -1 for none
 		snap_step_t     m_step{ };
 		snap_values_t   m_values{ };
 		axis_dividers_t m_dividers{ };
+		armed_by_t      m_armed_by{ };
 		bool            m_load_armed{ };  // this load armed it, and its level start hasn't come
-		bool            m_from_load{ };   // a map load armed it (p2sr_snap status)
 		hint_view_t     m_view;
+
+		// the card that says why a load armed nothing: the chamber it was shown for, and the seconds it has left.
+		std::string m_unarmed_map;
+		float       m_unarmed_left{ };
 
 		own_mouse_t m_own;  // the mouse as it was before the snap
 

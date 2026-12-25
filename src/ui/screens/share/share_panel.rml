@@ -9,7 +9,8 @@
 	share_mode is the side shown: 0 none, 1 export, 2 import. Every button
 	is share('verb'); the name field is share_rename, a listed file
 	share_file. share_ready means an import is previewed in the editor and
-	Import keeps it. Keep markup out of this comment: RmlUi finds the
+	Import keeps it; share_unnamed never changes and leaves out the name
+	field there. Keep markup out of this comment: RmlUi finds the
 	template's head and body by searching for their tags.
 -->
 <template name="p2sr-share-panel">
@@ -50,9 +51,9 @@
 			</div>
 			<div class="share-preview swap" data-class-hidden="!share_ready">
 				<span class="eyebrow">Preview</span>
-				<span class="caption text-3">{{ share_summary }}</span>
-				<span class="eyebrow">Name</span>
-				<input type="text" class="text-field" data-attr-value="share_name" data-event-change="share_rename(ev.value)"/>
+				<span class="caption text-3 glide">{{ share_summary }}</span>
+				<span class="eyebrow" data-if="!share_unnamed">Name</span>
+				<input type="text" class="text-field" data-if="!share_unnamed" data-attr-value="share_name" data-event-change="share_rename(ev.value)"/>
 			</div>
 		</div>
 

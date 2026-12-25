@@ -282,7 +282,7 @@ namespace p2sr::sandbox {
 
 			viewsnaps::base_updates_enabled( config );
 
-			// a map's route row, as add_route_rows makes it (Crazy Box has three routes).
+			// a map's route row, as the feature adds it (Crazy Box has three routes).
 			static constexpr setting_choice_t crazy_box_routes[]{ { "viewsnap_crazy_box=easy", "Easy" },
 			                                                      { "viewsnap_crazy_box=hard", "Hard" },
 			                                                      { "viewsnap_crazy_box=cm", "CM" } };

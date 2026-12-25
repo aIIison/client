@@ -31,6 +31,13 @@ namespace p2sr::viewsnaps {
 		char         m_confirm[ 96 ];  // what the second press does
 	};
 
+	// one of the player's files that can't be read, as RML binds it.
+	struct broken_row_t {
+		char m_map[ 64 ];
+		char m_title[ 64 ];  // the map's name
+		char m_text[ 256 ];  // broken_text
+	};
+
 	// the page's route rows: the player's first, then the community's for the other maps, the map loaded now first in
 	// each, and each map's routes together in file order. picks is picks_setting's text. It never reads a file itself.
 	std::vector< page_row_t > list_rows( const std::vector< route_file_t >& yours,
@@ -66,6 +73,7 @@ namespace p2sr::viewsnaps {
 		static constexpr const char* model_name = "viewsnaps";
 		static constexpr const char* document   = "screens/viewsnaps/page.rml";
 		static constexpr std::size_t max_rows{ 512 };
+		static constexpr std::size_t max_broken{ 128 };
 
 		// the page's sections: Viewsnaps, Mouse and Routes, whose rows are settings, then the two lists.
 		static constexpr std::int32_t section_count{ 5 };
@@ -112,6 +120,14 @@ namespace p2sr::viewsnaps {
 			return m_count;
 		}
 
+		const broken_row_t* broken( ) const noexcept {
+			return m_broken.data( );
+		}
+
+		std::size_t broken_count( ) const noexcept {
+			return m_broken_count;
+		}
+
 		bool open( );
 		void close( );
 
@@ -139,12 +155,14 @@ namespace p2sr::viewsnaps {
 		bool           m_listening{ };
 
 		// bound values.
-		std::vector< page_row_t > m_rows;  // max_rows, made at install and never resized
-		std::size_t               m_count{ };
-		std::int32_t              m_confirm{ -1 };
-		std::int32_t              m_yours{ };         // rows that are the player's own routes, listed first
-		bool                      m_can_make{ };      // a map without routes is loaded: Make a route shows
-		char                      m_loaded[ 64 ]{ };  // that map's name
-		char                      m_loaded_map[ 64 ]{ };
+		std::vector< page_row_t >   m_rows;  // max_rows, made at install and never resized
+		std::size_t                 m_count{ };
+		std::vector< broken_row_t > m_broken;  // max_broken, likewise
+		std::size_t                 m_broken_count{ };
+		std::int32_t                m_confirm{ -1 };
+		std::int32_t                m_yours{ };         // rows that are the player's own routes, listed first
+		bool                        m_can_make{ };      // a map without routes is loaded: Make a route shows
+		char                        m_loaded[ 64 ]{ };  // that map's name
+		char                        m_loaded_map[ 64 ]{ };
 	};
 }

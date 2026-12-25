@@ -125,9 +125,11 @@ namespace p2sr::viewsnaps {
 		if( m_has_count )
 			display::format_count( view.m_step, view.m_steps, m_count, sizeof( m_count ) );
 
-		// a row for each instruction.
-		copy_text( m_label, view.m_label );
+		// a row for each instruction. the first one's label stays with its old text too.
 		show_row( view.m_move, m_move, m_has_move );
+		if( m_has_move )
+			copy_text( m_label, view.m_label );
+
 		show_row( view.m_aim, m_aim, m_has_aim );
 		show_row( view.m_lock, m_lock, m_has_lock );
 		show_row( view.m_note, m_note, m_has_note );

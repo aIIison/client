@@ -64,8 +64,11 @@ namespace p2sr::viewsnaps {
 
 		std::vector< snap_route_t > routes = set( );
 		routes.erase( routes.begin( ) + static_cast< std::ptrdiff_t >( row ) );
+		if( !save( std::move( routes ) ) )
+			return false;
 
-		return save( std::move( routes ) );
+		m_sources.m_viewsnaps->drop_lost_pick( );
+		return true;
 	}
 
 	void ViewsnapsPanel::cancel_delete( ) {
@@ -106,7 +109,7 @@ namespace p2sr::viewsnaps {
 
 		// a new route without snaps, open at the end of the list.
 		snap_route_t route;
-		route.m_name = "My route";
+		route.m_name = free_route_name( routes );
 		route.m_places.m_maps.push_back( m_sources.m_viewsnaps->here( ).m_map );
 		routes.push_back( std::move( route ) );
 		set_open( static_cast< std::int32_t >( routes.size( ) - 1 ) );
@@ -146,6 +149,11 @@ namespace p2sr::viewsnaps {
 		if( route.m_name.empty( ) )
 			return refuse( "A route needs a name." );
 
+		if( route_name_taken( set( ), static_cast< std::size_t >( m_open_index ), route.m_name ) )
+			return refuse( "Another route has that name." );
+
+		// the map's route stays the map's route.
+		m_sources.m_viewsnaps->move_pick( *open, route );
 		return edit( route );
 	}
 
@@ -290,7 +298,7 @@ namespace p2sr::viewsnaps {
 		return true;
 	}
 
-	bool ViewsnapsPanel::share_preview( const std::string& payload, std::string& name, std::string& summary,
+	bool ViewsnapsPanel::share_preview( const std::string& payload, std::string&, std::string& summary,
 	                                    std::string& error ) {
 		const std::string map = m_sources.m_viewsnaps->here( ).m_map;
 		if( map.empty( ) ) {
@@ -320,16 +328,21 @@ namespace p2sr::viewsnaps {
 			snaps += route.m_steps.size( );
 		}
 
+		// what they are, and what they replace.
+		const std::size_t count    = routes.size( );
+		const bool        user_set = m_sources.m_viewsnaps->origin( ) == Viewsnaps::set_origin_t::user;
+		const bool        replaces = user_set && !m_sources.m_viewsnaps->map_set( ).empty( );
+
+		summary = std::to_string( count ) + ( count == 1 ? " route, " : " routes, " ) + snaps_text( snaps ) + " for " +
+		          label;
+		summary += replaces ? ". Import replaces your own routes for this map."
+		                    : ". Import saves them as your own routes for this map.";
+
 		// show them in the list until the player keeps or drops them.
-		const std::size_t count = routes.size( );
-		m_preview               = std::move( routes );
-		m_previewing            = true;
+		m_preview    = std::move( routes );
+		m_previewing = true;
 		set_open( -1 );
 		refresh( );
-
-		name    = label + " viewsnaps";
-		summary = std::to_string( count ) + ( count == 1 ? " route, " : " routes, " ) + snaps_text( snaps ) + " for " +
-		          label + ". Import saves them as your own routes for this map.";
 
 		return true;
 	}

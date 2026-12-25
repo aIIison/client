@@ -21,7 +21,8 @@
 		The player's routes come first (yours of them) and replace the community's
 		for their map; in both lists the map loaded now comes first. Tags say whose
 		a route is, whether its map arms it and which map is loaded, and the line on
-		top counts both lists.
+		top counts both lists. The player's files that can't be read (broken) are
+		named with the reason before them.
 
 		Use picks which of a map's routes arms; Edit opens the route editor on the
 		player's; Make it yours copies the community's first. Revert, or Delete
@@ -63,10 +64,16 @@
 				<div class="list-row page-row" data-model="settings" data-for="row : page_rows" data-class-hidden="row.kind == 3" data-attr-spy-row="row.id + 1048576" data-attr-spy-section="row.anchor"><template src="p2sr-settings-row"/></div>
 				<div data-model="settings"><template src="p2sr-place-editor"/></div>
 
-				<!-- the player's own routes, and the map loaded now while it has none -->
+				<!-- the player's own routes: the files that can't be read, and the map loaded now while it has none -->
 				<div class="swap" spy-section="3" data-class-hidden="searching">
 					<div class="owner-heading">Your routes</div>
-					<div class="empty-state swap" data-class-hidden="yours != 0 || can_make">None yet. Make a community route yours to change it.</div>
+					<div class="empty-state swap" data-class-hidden="yours != 0 || can_make || broken.size != 0">None yet. Make a community route yours to change it.</div>
+					<div class="setting" data-for="file : broken">
+						<div class="setting-text">
+							<div class="setting-label">{{ file.title }}<span class="map-name" data-if="file.title != file.map">{{ file.map }}</span></div>
+							<div class="setting-note conflict">{{ file.text }}</div>
+						</div>
+					</div>
 					<div class="setting swap" data-class-hidden="!can_make">
 						<div class="setting-text">
 							<div class="setting-label">{{ loaded }}<span class="map-name" data-if="loaded != loaded_map">{{ loaded_map }}</span><span class="badge behind map-tag">Loaded now</span></div>

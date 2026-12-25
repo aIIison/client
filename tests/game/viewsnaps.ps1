@@ -95,6 +95,7 @@ function Get-After([string]$Check, [string]$Pattern) {
 # the compilers round differently: Linux may print 180 for -180 and a yaw of -5e-08 for 0.
 $checks = [ordered]@{
     'turning on leaves raw input'   = Get-After 'rawinput' '"m_rawinput" = "0"'
+    'no key: a CM load arms nothing'= Get-After 'no_key' '\Aviewsnaps check no_key\s+\[p2sr\] viewsnap: on,[^\r\n]* armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0\.022, saved none, divider 1 1,'
     'CM load arms Crazy Box'        = Get-After 'cm_armed' 'armed 1 of 1, needs 1 -1 counts, sensitivity [0-9.e+-]+ m_yaw [0-9.e+-]+, saved 2 0\.022 0 0, divider 500 500,'
     'arming sets raw input'         = Get-After 'cm_armed' '"m_rawinput" = "1"'
     'no landing detection: stays armed' = Get-After 'stays_armed' 'armed 1 of 1, needs 1 -1 counts'

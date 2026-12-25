@@ -24,9 +24,17 @@ namespace p2sr::viewsnaps {
 		    { "confirm", ui_value_t::text, offsetof( page_row_t, m_confirm ), sizeof( page_row_t::m_confirm ) },
 		};
 
-		bool any_for_map( const std::vector< route_file_t >& files, const std::string& map ) {
+		// and those of a file that can't be read.
+		const ui_field_t broken_fields[]{
+		    { "map", ui_value_t::text, offsetof( broken_row_t, m_map ), sizeof( broken_row_t::m_map ) },
+		    { "title", ui_value_t::text, offsetof( broken_row_t, m_title ), sizeof( broken_row_t::m_title ) },
+		    { "text", ui_value_t::text, offsetof( broken_row_t, m_text ), sizeof( broken_row_t::m_text ) },
+		};
+
+		template < typename file_t >
+		bool any_for_map( const std::vector< file_t >& files, const std::string& map ) {
 			return std::any_of( files.begin( ), files.end( ),
-			                    [ & ]( const route_file_t& file ) { return file.m_map == map; } );
+			                    [ & ]( const file_t& file ) { return file.m_map == map; } );
 		}
 
 		// a route's own name beside its map's: nothing for one the community names after its map, or for the
@@ -172,6 +180,7 @@ namespace p2sr::viewsnaps {
 
 		m_sources = sources;
 		m_rows.assign( max_rows, page_row_t{ } );
+		m_broken.assign( max_broken, broken_row_t{ } );
 
 		Ui& ui  = *sources.m_ui;
 		m_model = ui.create_model( model_name );
@@ -191,6 +200,7 @@ namespace p2sr::viewsnaps {
 	bool ViewsnapsPage::bind_model( ) {
 		model_binder_t bind{ *m_sources.m_ui, m_model, this };
 		bind.list( "routes", row_fields, m_rows.data( ), m_count );
+		bind.list( "broken", broken_fields, m_broken.data( ), m_broken_count );
 		bind.value( "confirm", m_confirm );
 		bind.value( "can_make", m_can_make );
 		bind.value( "loaded", m_loaded );
@@ -271,9 +281,10 @@ namespace p2sr::viewsnaps {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
-		m_listening = false;
-		m_model     = invalid_model;
-		m_count     = 0;
+		m_listening    = false;
+		m_model        = invalid_model;
+		m_count        = 0;
+		m_broken_count = 0;
 	}
 
 	// -- the list --
@@ -295,7 +306,8 @@ namespace p2sr::viewsnaps {
 			return;
 
 		// read the files, and what each map arms.
-		const std::vector< route_file_t > yours     = read_route_files( m_sources.m_user_folder, false );
+		std::vector< broken_file_t >      broken;
+		const std::vector< route_file_t > yours     = read_route_files( m_sources.m_user_folder, false, &broken );
 		const std::vector< route_file_t > community = read_route_files( m_sources.m_base_folder, true );
 		const setting_id_t                picks_id  = m_sources.m_viewsnaps->picks_id( );
 		const std::string                 picks     = picks_id != invalid_setting ? m_sources.m_config->text( picks_id ) : "";
@@ -315,8 +327,18 @@ namespace p2sr::viewsnaps {
 		// the question stays with its route (the page's own show reads again).
 		m_confirm = question_row( rows, asked );
 
-		// a loaded map without routes offers to make one.
-		m_can_make = map[ 0 ] && !any_for_map( yours, map ) && !any_for_map( community, map );
+		// the player's files that can't be read, each with the reason.
+		m_broken_count = std::min( broken.size( ), m_broken.size( ) );
+		for( std::size_t index = 0; index < m_broken_count; ++index ) {
+			const broken_file_t& file = broken[ index ];
+			copy_text( m_broken[ index ].m_map, file.m_map );
+			copy_text( m_broken[ index ].m_title, settings::map_label( file.m_map ) );
+			copy_text( m_broken[ index ].m_text, broken_text( file ) );
+		}
+
+		// a loaded map without routes offers to make one, but not over a file that can't be read.
+		const bool has_routes = any_for_map( yours, map ) || any_for_map( community, map );
+		m_can_make            = map[ 0 ] && !has_routes && !any_for_map( broken, map );
 		copy_text( m_loaded, settings::map_label( map ) );
 		copy_text( m_loaded_map, map );
 

@@ -63,6 +63,7 @@ namespace p2sr::share {
 			kind_t       m_kind;
 			std::int32_t m_version;    // the payload format this build writes and reads
 			const char*  m_user_data;  // null: no files
+			bool         m_unnamed;    // an import has no name of its own: the panel asks for none
 
 			// the clipboard and the file manager; null for the OS's
 			// (os/shell.h). the tests hand in their own.

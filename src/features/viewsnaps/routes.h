@@ -105,6 +105,13 @@ namespace p2sr::viewsnaps {
 	// capitals, "CM"), else its name, else "Route".
 	std::string route_label( const snap_route_t& route );
 
+	// a new route's name: "My route", or the first of "My route 2", "My route 3" and so on that no route of the set has.
+	std::string free_route_name( const std::vector< snap_route_t >& set );
+
+	// whether the route at index can't get this name: another one of the set that may hold in the same place goes by it,
+	// and of two with one pick key only the first ever arms. a route with a choice is picked by that, not by its name.
+	bool route_name_taken( const std::vector< snap_route_t >& set, std::size_t index, const std::string& name );
+
 	// -- where routes live: as the trigger sets (triggers.h) --
 
 	// the format version this build reads and writes. 2: a player's file replaces the base file as a
@@ -126,9 +133,19 @@ namespace p2sr::viewsnaps {
 		std::vector< snap_route_t > m_routes;
 	};
 
-	// every *.viewsnaps.json in folder, by file name, m_builtin set as given.
-	// a missing folder or an unreadable file gives nothing for it.
-	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin );
+	// one that can't be read, and why.
+	struct broken_file_t {
+		std::string m_map;
+		std::string m_reason;  // "made by a newer client (version 4)"
+	};
+
+	// as the player reads it: "sp_a3_crazy_box.viewsnaps.json can't be read, so it isn't used: " and the reason.
+	std::string broken_text( const broken_file_t& file );
+
+	// every *.viewsnaps.json in folder, by file name, m_builtin set as given. a missing folder gives nothing; a file that
+	// can't be read is skipped, and added to broken when there is one.
+	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin,
+	                                              std::vector< broken_file_t >* broken = nullptr );
 	std::vector< snap_route_t > read_route_folder( const std::string& folder, bool builtin );
 
 	// the map a route's file is named after: its first map.

@@ -369,9 +369,14 @@ namespace p2sr::tests {
 
 			const bool strict = share_refuses_bad_codes( rig, timer, before );
 
-			// Import keeps it under the name given; the editor's Cancel puts back both.
+			// a layout has a name: Import refuses an empty one.
 			g_clipboard = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
 			panel.act( "paste" );
+			panel.set_name( " " );
+			const bool named = !panel.act( "keep" ) && panel.ready( ) &&
+			                   std::strcmp( panel.note( ), "Give it a name first." ) == 0;
+
+			// Import keeps it under the name given; the editor's Cancel puts back both.
 			panel.set_name( "Mine now" );
 			const bool kept = panel.act( "keep" ) && !panel.showing( ) &&
 			                  registry.placement( timer, layout_id_t::challenge_mode ).m_layout.m_anchor ==
@@ -383,13 +388,13 @@ namespace p2sr::tests {
 			const bool cancelled = hud::same_placement( registry.placement( timer, layout_id_t::challenge_mode ),
 			                                            before ) &&
 			                       registry.name( layout_id_t::challenge_mode ).empty( );
-			if( !( exports && previewed && dropped && strict && kept && cancelled ) )
-				std::printf( "  exports=%d previewed=%d dropped=%d strict=%d kept=%d cancelled=%d note=%s\n", exports,
-				             previewed, dropped, strict, kept, cancelled, panel.note( ) );
+			if( !( exports && previewed && dropped && strict && named && kept && cancelled ) )
+				std::printf( "  exports=%d previewed=%d dropped=%d strict=%d named=%d kept=%d cancelled=%d note=%s\n", exports,
+				             previewed, dropped, strict, named, kept, cancelled, panel.note( ) );
 
 			g_clipboard.clear( );
 
-			return exports && previewed && dropped && strict && kept && cancelled;
+			return exports && previewed && dropped && strict && named && kept && cancelled;
 		}
 
 		// pastes someone else's layout, the timer at the bottom right, into the Share panel: previewed.
