@@ -224,6 +224,10 @@ namespace p2sr::run_mode {
 		// category only. asked only while sv_cheats is on. null: never.
 		void set_cheats_source( bool ( *allowed )( void* context ), void* context );
 
+		// whether load_uncap holds fps_max at 0 right now, which isn't the player's cap. it can hold it into a map's
+		// first frame. null: never.
+		void set_load_uncap_source( bool ( *lifted )( void* context ), void* context );
+
 		// the game's sv_cheats and host_timescale. the first frame finds
 		// them; tests hand in their own. a null one leaves the badge
 		// unverified, since nothing can vouch for it.
@@ -347,6 +351,8 @@ namespace p2sr::run_mode {
 		void* m_mods_context{ };
 		bool ( *m_cheats_allowed )( void* context ){ };
 		void* m_cheats_context{ };
+		bool ( *m_load_uncapped )( void* context ){ };
+		void* m_load_uncap_context{ };
 		bool ( *m_development_on )( void* context ){ };
 		void*        m_development_context{ };
 		std::string  m_modpack;

@@ -471,6 +471,10 @@ namespace p2sr::run_mode {
 			m_rule_values[ index ] = known[ index ] ? m_rule_variables[ index ]->GetFloat( ) : 0.0f;
 		}
 
+		// a load's lifted cap isn't the player's setting. theirs is read as it comes back.
+		if( m_rule_values[ frame_cap_rule( ) ] == 0.0f && m_load_uncapped && m_load_uncapped( m_load_uncap_context ) )
+			known[ frame_cap_rule( ) ] = false;
+
 		m_game.m_rules = rules_broken( m_rule_values.data( ), known.data( ), m_rule_starts.data( ) );
 		remember_rules( );
 		refresh( );
@@ -506,6 +510,11 @@ namespace p2sr::run_mode {
 	void RunMode::set_cheats_source( bool ( *allowed )( void* context ), void* context ) {
 		m_cheats_allowed = allowed;
 		m_cheats_context = context;
+	}
+
+	void RunMode::set_load_uncap_source( bool ( *lifted )( void* context ), void* context ) {
+		m_load_uncapped      = lifted;
+		m_load_uncap_context = context;
 	}
 
 	void RunMode::set_plugins( bool loaded ) {

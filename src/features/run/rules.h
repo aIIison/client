@@ -43,6 +43,7 @@ namespace p2sr::run_mode {
 	};
 
 	inline constexpr rule_t rules[]{
+	    // the first: frame_cap_rule( ).
 	    { "fps_max", rule_kind_t::range, 30.0f, 999.0f, 0.0f, false, 999.0f },
 	    { "cl_fov", rule_kind_t::range, 45.0f, 140.0f, 0.0f, false },
 	    { "cl_forwardspeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false, 175.0f },
@@ -81,6 +82,12 @@ namespace p2sr::run_mode {
 
 	inline constexpr std::size_t rule_count = sizeof( rules ) / sizeof( rules[ 0 ] );
 	static_assert( rule_count <= 32, "the badge keeps one bit per rule" );
+
+	// the index of fps_max, which the client itself lifts during a load.
+	constexpr std::size_t frame_cap_rule( ) noexcept {
+		return 0;
+	}
+	static_assert( std::string_view{ rules[ frame_cap_rule( ) ].m_name } == "fps_max", "fps_max is the first rule" );
 
 	// the index of the tickrate rule: the one not read from the console.
 	constexpr std::size_t tickrate_rule( ) noexcept {
