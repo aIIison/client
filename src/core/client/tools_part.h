@@ -86,6 +86,7 @@ namespace p2sr {
 		settings::play_t play_now( ) const;
 		bool             in_run_mode( ) const;
 		bool             zoom_held( ) const;
+		bool             arm_key_set( ) const;
 		bool             player_view( float& pitch, float& yaw ) const;
 		void             set_count_divider( std::uint32_t x, std::uint32_t y );
 		bool             divide_reads( const std::int32_t* raw, std::size_t reads, std::int32_t* game ) const;

@@ -24,6 +24,23 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · No viewsnap arms until Arm next snap has a key
+**Decision:** a challenge mode load arms a route's first snap only for a player who has a key for *Arm next snap*.
+Without one their mouse stays as it is, and the screen says that the snap wasn't armed because the key is missing.
+**Means:** issue 1853, from question 6 of issue 1847. It replaces a part of "Viewsnaps: arming at a challenge mode load
+is a row, on by default" and of "Angle decay rows, viewsnaps and the snap hint on by default" (both 2026-12-18): the row
+stays on by default, but does nothing without the key. A custom action that runs *Arm next snap* counts as its key,
+*Reset mouse* alone doesn't. The key itself always works, and past the last snap it gives the mouse back. Two choices are
+the maintainer's agent's own: the card with the reason fades after about ten seconds and shows once per chamber, and Try
+snap in the route editor needs the key too.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · Practice has the viewsnaps of the chamber's mode
+**Decision:** for the viewsnap routes, and only for them, Practice counts as the mode the chamber was loaded in. With
+its Challenge mode switch on a chamber has its challenge mode routes, and a load arms the first snap; with it off it has
+the full game's.
+**Means:** issue 1853, from question 12 of issue 1847. `viewsnaps::route_conditions` does it. The places of settings rows
+and custom actions keep Practice as a mode of its own.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A full game run keeps its marks through chambers
 **Decision:** whatever marks a full game run on its badge (cheats, the timescale, a setting outside the rules, a
 development command, Practice) stays there until the run is over, also when chambers are played in between. A chamber's

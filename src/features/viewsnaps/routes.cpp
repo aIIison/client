@@ -246,43 +246,80 @@ namespace p2sr::viewsnaps {
 	}
 
 	namespace {
-		bool parse_file( const std::string& text, std::vector< snap_route_t >& routes, std::int64_t& version ) {
-			routes.clear( );
-			json::value_t root;
+		// false, with the reason, when the file can't be used.
+		bool parse_file( const std::string& text, route_file_t& file, std::string& error ) {
+			file.m_routes.clear( );
 
-			if( !json::parse( text.data( ), text.size( ), root ) || root.m_type != json::type_t::object )
+			// one JSON object.
+			json::value_t root;
+			std::string   parse_error;
+
+			if( !json::parse( text.data( ), text.size( ), root, &parse_error ) ) {
+				error = "not valid JSON (" + parse_error + ")";
 				return false;
+			}
+
+			if( root.m_type != json::type_t::object ) {
+				error = "the file must hold one object";
+				return false;
+			}
 
 			// a file from a newer client may hold what this one can't keep.
-			version = json::integer( root, "version" );
-			if( version > file_version )
+			file.m_version = json::integer( root, "version" );
+			if( file.m_version > file_version ) {
+				error = "made by a newer client (version " + std::to_string( file.m_version ) + ")";
 				return false;
+			}
 
 			const json::value_t* items = json::member( root, "routes" );
 			if( items && items->m_type == json::type_t::array )
-				routes = parse_route_items( *items );
+				file.m_routes = parse_route_items( *items );
 
 			return true;
+		}
+
+		bool read_route_file( const std::string& path, route_file_t& file, std::string& error ) {
+			std::string text;
+
+			if( !read_file( path, text ) ) {
+				error = "the file can't be opened";
+				return false;
+			}
+
+			return parse_file( text, file, error );
 		}
 	}
 
 	bool parse_route_file( const std::string& text, std::vector< snap_route_t >& routes ) {
-		std::int64_t version{ };
-		return parse_file( text, routes, version );
+		route_file_t file;
+		std::string  error;
+		const bool   parsed = parse_file( text, file, error );
+		routes              = std::move( file.m_routes );
+
+		return parsed;
 	}
 
 	// -- the files --
 
-	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin ) {
+	std::string broken_text( const broken_file_t& file ) {
+		return file.m_map + route_extension + " can't be read, so it isn't used: " + file.m_reason + ".";
+	}
+
+	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin,
+	                                              std::vector< broken_file_t >* broken ) {
 		std::vector< route_file_t > files;
 
 		for( const fs::path& path : route_files( fs::u8path( folder ) ) ) {
-			std::string  text;
 			route_file_t file;
+			std::string  error;
 			file.m_map = map_of( path );
 
-			if( !read_file( path.u8string( ), text ) || !parse_file( text, file.m_routes, file.m_version ) )
+			if( !read_route_file( path.u8string( ), file, error ) ) {
+				if( broken )
+					broken->push_back( { file.m_map, error } );
+
 				continue;
+			}
 
 			for( snap_route_t& route : file.m_routes )
 				route.m_builtin = builtin;
@@ -317,12 +354,12 @@ namespace p2sr::viewsnaps {
 		const std::string path = route_path( folder, map );
 
 		// what is there now, if anything.
-		std::string                 text;
-		std::vector< snap_route_t > current;
-		std::int64_t                version{ };
+		std::string  text;
+		route_file_t current;
+		std::string  error;
 
 		// a file with a typo or from a newer version is the player's work: nothing replaces it.
-		if( read_file( path, text ) && !parse_file( text, current, version ) )
+		if( read_file( path, text ) && !parse_file( text, current, error ) )
 			return false;
 
 		std::error_code error_code;
@@ -522,4 +559,70 @@ namespace p2sr::viewsnaps {
 		return label;
 	}
 
+	namespace {
+		bool name_used( const std::vector< snap_route_t >& set, const std::string& name ) {
+			return std::any_of( set.begin( ), set.end( ),
+			                    [ & ]( const snap_route_t& route ) { return route.m_name == name; } );
+		}
+
+		// whether two places may hold at once: in no group do they ask for something else. Practice goes with either
+		// mode of a chamber.
+		bool places_meet( settings::condition_t left, settings::condition_t right ) noexcept {
+			namespace only_in = settings::only_in;
+
+			if( ( left | right ) & only_in::practice )
+				left &= ~only_in::modes;
+
+			for( const settings::condition_t group : { only_in::players, only_in::colours, only_in::modes } ) {
+				const bool both = ( left & group ) && ( right & group );
+				if( both && !( left & right & group ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// the same for their srconfigs categories, of which one holds at a time.
+		bool categories_meet( const snap_route_t& left, const snap_route_t& right ) noexcept {
+			if( left.m_category.empty( ) || right.m_category.empty( ) )
+				return true;
+
+			// both say what it must not be: there are others.
+			if( left.m_not_category && right.m_not_category )
+				return true;
+
+			const bool same = left.m_category == right.m_category;
+			return same == ( left.m_not_category == right.m_not_category );
+		}
+	}
+
+	std::string free_route_name( const std::vector< snap_route_t >& set ) {
+		std::string name = "My route";
+
+		for( std::size_t number = 2; name_used( set, name ); ++number )
+			name = "My route " + std::to_string( number );
+
+		return name;
+	}
+
+	bool route_name_taken( const std::vector< snap_route_t >& set, std::size_t index, const std::string& name ) {
+		if( index >= set.size( ) )
+			return false;
+
+		// the name it has already stays, also where an older set has it twice.
+		const snap_route_t& renamed = set[ index ];
+		if( !renamed.m_choice.empty( ) || renamed.m_name == name )
+			return false;
+
+		for( std::size_t other = 0; other < set.size( ); ++other ) {
+			const snap_route_t& route = set[ other ];
+			if( other == index || route_choice_id( pick_key( route ) ) != name )
+				continue;
+
+			if( places_meet( renamed.m_places.m_where, route.m_places.m_where ) && categories_meet( renamed, route ) )
+				return true;
+		}
+
+		return false;
+	}
 }

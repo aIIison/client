@@ -281,6 +281,7 @@ namespace p2sr::viewsnaps {
 		sources.m_kind      = share::kind_t::viewsnap_routes;
 		sources.m_version   = file_version;
 		sources.m_user_data = m_sources.m_user_data;
+		sources.m_unnamed   = true;
 
 		share::panel_actions_t& actions = sources.m_actions;
 		actions.m_name                  = member_callback< &ViewsnapsPanel::share_name >;

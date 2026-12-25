@@ -25,6 +25,11 @@ namespace p2sr::viewsnaps {
 		// Viewsnaps' hint changed.
 		void show( const hint_view_t& view );
 
+		// the label of the card's first row, for the tests.
+		const char* label_text( ) const noexcept {
+			return m_label;
+		}
+
 	private:
 		void write( const hint_view_t& view );
 		void show_sample( bool on );

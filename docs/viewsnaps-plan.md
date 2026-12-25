@@ -148,7 +148,8 @@ struct snap_route_t {
 ```
 
 - **Routes are stored as the trigger sets are** (#1306): one `<map>.viewsnaps.json` per map
-  (`{ "version", "credit", "routes" }`), read once at start, never per frame.
+  (`{ "version", "credit", "routes" }`), read once at start, never per frame. A file of the player's that can't be read
+  isn't used: Settings › Viewsnaps and `p2sr.log` name it with the reason.
   - **Base set:** `src/features/viewsnaps/base/`, shipped as `<core folder>/viewsnaps/base/`, is
     handled as the trigger base sets are (docs/triggers.md, "The base set"; #1369). It was
     converted from srconfigs' `viewsnap.cfg` (Unlicense, `p2sr/srconfigs`, file
@@ -178,7 +179,8 @@ struct snap_route_t {
     a base set makes it their own; Reset to base deletes only their file. The base files change
     only with a client update, and a player's file is never touched by one. Share (the shared
     Share panel, kind `viewsnaps`) exports a map's set as a code or file and imports one for the
-    map loaded, saving it as the player's own. Format version 3 (#1326): a step's `kind` is
+    map loaded, which replaces the player's own; the panel says so when there is one. Format
+    version 3 (#1326): a step's `kind` is
     `snap`, `turn`, `fixed` or `mini` and its `lock` `both`, `yaw` or `pitch`; a version 2
     file's `full`, `pitch_only` and `yaw_only` kinds read as a snap with that lock and its
     `divider` is dropped, and the file is rewritten once at start. A version 1 file (from when
@@ -189,11 +191,15 @@ struct snap_route_t {
     `<map> <key>` line each, the key from `pick_key`, matched by `pick_matches`) and set with
     `Viewsnaps::pick`; it is chosen on Settings, not in the route editor. Route choices come only
     from the route data (#1326): a map's route row offers its routes, each choice's id the pick
-    key after its prefix (`viewsnap_crazy_box=hard` for a srconfigs choice route). With no pick
-    the first route in the file that holds arms. The old `viewsnap_crazy_box` and
+    key after its prefix (`viewsnap_crazy_box=hard` for a srconfigs choice route); the row follows
+    each edit and import at once. With no pick the first route in the file that holds arms. A pick goes
+    by the route's name: a new route gets a free one, a rename takes the pick along and is refused a
+    name that another route of the same place has, and a deleted route takes its pick with it. The
+    old `viewsnap_crazy_box` and
     `viewsnap_secret_panel` settings are gone; a value they kept moves into the picks once.
 - The place filter reuses Load rules' place and category (`import/load_rule.h` and
-  `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one.
+  `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one. For a route, Practice
+  counts as the mode the chamber was loaded in (`route_conditions`).
 - **SAR import:** `sar_dpi_scale` becomes the divider row; `viewsnap`, `viewsnap_delta`,
   `minisnap`, `sens_horiz_only(_snap)`, `set_sens` inside a bind become a "Viewsnap" bind with
   that step; `viewsnap_next`/`viewsnap_prev`/`reset_sens` become the feature's binds; per-map
@@ -210,7 +216,10 @@ struct snap_route_t {
   500, shown only while the automatic one is off), Arm when the map loads (on by default, #1396), Show
   the hint (on by default since #1396), and one route choice row per map with several
   routes (Session shows only the map loaded). With Arm when the map loads on, a challenge
-  mode load arms the route's first snap; nothing else arms at a load (#1314). It arms at the map load itself (the client's level init), before any
+  mode load arms the route's first snap, in Practice too; nothing else arms at a load (#1314). It needs a key for Arm
+  next snap, its own or that of a custom action that runs it (#1853): without one a load, and Try snap in the route
+  editor, arm nothing and say why. Switched off, it puts back a snap that a load armed. It arms at the map load itself
+  (the client's level init), before any
   frame of the map reads the mouse, so the player's first input, and anything the mouse moved
   during the load, is already divided; the restart told at the level start after it leaves the
   snap armed (#1378).
@@ -221,7 +230,9 @@ struct snap_route_t {
   angles go through the shared formatters.
   Since #1368 a card like the attempt element's, in the bottom left corner by default (the status
   chips' margins): the snap's kind and "1 / 2" on the title row, then a row each for Move, a
-  mini-snap's Aim and the Lock, and one short warning line (mouse smoothing, zoom). Like srconfigs the client never detects that a snap landed: no
+  mini-snap's Aim and the Lock, and one short warning line (mouse smoothing, zoom). Where a load armed nothing for want
+  of a key, the card says so instead: once per chamber, for about ten seconds. Like srconfigs the client never detects
+  that a snap landed: no
   "landed" message, no automatic next snap and no bar toward the target (that would be an aim
   assist); the player presses Arm next snap, Previous snap or Reset mouse. A restarted map or a
   reset run (restart, auto restart, loading the run's start) disarms the snap and puts the

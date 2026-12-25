@@ -6,24 +6,50 @@
 
 #include <algorithm>
 #include <cmath>
-#include <deque>
+#include <iterator>
+#include <map>
 #include <utility>
 
 // which routes each map has, which one it arms, and the player's edits and recordings of them.
 namespace p2sr::viewsnaps {
 	namespace {
-		// the strings a map's route row shows: Config keeps pointers to them for good.
+		// what a map's route row shows. Config keeps pointers to it for good and reads the list live, up to its first null
+		// id, so it stays where it is and changes in place.
 		struct route_row_text_t {
-			std::string                     m_name;
-			std::string                     m_label;
-			std::vector< std::string >      m_ids;
-			std::vector< std::string >      m_labels;
-			std::vector< setting_choice_t > m_choices;
+			std::string                m_name;
+			std::string                m_label;
+			char                       m_first[ 256 ]{ };  // the first choice's id, the row's default
+			std::vector< std::string > m_ids;
+			std::vector< std::string > m_labels;
+			setting_choice_t           m_choices[ max_player_routes + 1 ]{ };
 		};
 
-		std::deque< route_row_text_t >& route_row_texts( ) {
-			static std::deque< route_row_text_t > texts;
-			return texts;
+		route_row_text_t& route_row_text( const std::string& map ) {
+			static std::map< std::string, route_row_text_t > texts;
+			route_row_text_t&                                text = texts[ map ];
+
+			if( text.m_name.empty( ) ) {
+				text.m_name  = route_row_prefix + map;
+				text.m_label = settings::map_label( map );
+			}
+
+			return text;
+		}
+
+		// the row offers the routes with these keys from now on; nothing, which hides it, without one.
+		void offer( route_row_text_t& text, const std::vector< std::string >& keys, std::vector< std::string > labels ) {
+			text.m_ids.clear( );
+			for( const std::string& key : keys )
+				text.m_ids.push_back( route_choice_id( key ) );
+
+			text.m_labels = std::move( labels );
+			if( !text.m_ids.empty( ) )
+				copy_text( text.m_first, text.m_ids.front( ) );
+
+			std::fill( std::begin( text.m_choices ), std::end( text.m_choices ), setting_choice_t{ } );
+
+			for( std::size_t index = 0; index < std::min( keys.size( ), max_player_routes ); ++index )
+				text.m_choices[ index ] = { text.m_ids[ index ].c_str( ), text.m_labels[ index ].c_str( ) };
 		}
 
 		bool contains( const std::vector< std::string >& list, const std::string& text ) {
@@ -74,7 +100,7 @@ namespace p2sr::viewsnaps {
 			m_base = read_route_folder( m_sources.m_base_folder, true );
 
 		if( m_sources.m_user_folder ) {
-			std::vector< route_file_t > files = read_route_files( m_sources.m_user_folder, false );
+			std::vector< route_file_t > files = read_route_files( m_sources.m_user_folder, false, &m_broken );
 			migrate( files );
 
 			for( route_file_t& file : files ) {
@@ -126,6 +152,7 @@ namespace p2sr::viewsnaps {
 		// record sets m_recorded after this; every other edit makes it stale.
 		m_recorded = -1;
 		rebuild( );
+		update_route_rows( );
 		find_route( );
 		show( );
 		tell_changed( );
@@ -321,10 +348,45 @@ namespace p2sr::viewsnaps {
 		tell_changed( );
 	}
 
+	// of several routes with the pick's name, the one that arms here, else the first.
+	const snap_route_t* Viewsnaps::picked_route( ) const {
+		const std::string map = here( ).m_map;
+		const std::string key = pick_of( map );
+		if( m_route && pick_matches( *m_route, key ) )
+			return m_route;
+
+		for( const snap_route_t& route : m_routes ) {
+			if( pick_matches( route, key ) && contains( route.m_places.m_maps, map ) )
+				return &route;
+		}
+
+		return nullptr;
+	}
+
+	void Viewsnaps::move_pick( const snap_route_t& from, const snap_route_t& to ) {
+		if( picked_route( ) != &from )
+			return;
+
+		const std::string picks = m_sources.m_config->text( m_picks_setting );
+		write_setting( m_picks_setting, picks_set( picks, here( ).m_map, pick_key( to ) ) );
+	}
+
+	void Viewsnaps::drop_lost_pick( ) {
+		if( picked_route( ) )
+			return;
+
+		const std::string picks = m_sources.m_config->text( m_picks_setting );
+		write_setting( m_picks_setting, picks_set( picks, here( ).m_map, "" ) );
+	}
+
 	// -- the maps' route rows in Settings --
 
-	void Viewsnaps::add_route_rows( ) {
+	// at the start and after each change of the routes: the rows offer what there is now.
+	void Viewsnaps::update_route_rows( ) {
 		std::vector< std::string > maps;
+
+		for( const route_row_t& row : m_route_rows )
+			maps.push_back( row.m_map );
 
 		for( const snap_route_t& route : m_routes ) {
 			for( const std::string& map : route.m_places.m_maps ) {
@@ -334,58 +396,60 @@ namespace p2sr::viewsnaps {
 		}
 
 		for( const std::string& map : maps )
-			add_route_row( map );
-
-		sync_route_rows( );
+			update_route_row( map );
 	}
 
-	void Viewsnaps::add_route_row( const std::string& map ) {
-		route_row_text_t text;
-		route_row_t      row{ invalid_setting, map, {} };
+	void Viewsnaps::update_route_row( const std::string& map ) {
+		std::vector< std::string > keys;
+		std::vector< std::string > labels;
 
 		// a choice for each route of the map; those with the same pick key share one.
 		for( const snap_route_t& route : m_routes ) {
-			const std::string key   = pick_key( route );
-			const bool        known = find_pick( row.m_keys, key ) != row.m_keys.end( );
-			if( known || !contains( route.m_places.m_maps, map ) )
+			const std::string key = pick_key( route );
+			if( !contains( route.m_places.m_maps, map ) || find_pick( keys, key ) != keys.end( ) )
 				continue;
 
 			// the row is labelled with the map, so each choice is the route's own name.
-			row.m_keys.push_back( key );
-			text.m_ids.push_back( route_choice_id( key ) );
-			text.m_labels.push_back( route_label( route ) );
+			keys.push_back( key );
+			labels.push_back( route_label( route ) );
 		}
 
 		// one route: nothing to choose.
-		if( row.m_keys.size( ) < 2 )
-			return;
+		if( keys.size( ) < 2 )
+			keys.clear( );
 
-		text.m_name  = route_row_prefix + map;
-		text.m_label = settings::map_label( map );
+		// the map has a row: its choices change.
+		for( route_row_t& row : m_route_rows ) {
+			if( row.m_map != map )
+				continue;
 
-		// the choices point at the texts, so those move to where they stay first.
-		route_row_text_t& kept = route_row_texts( ).emplace_back( std::move( text ) );
-		for( std::size_t index = 0; index < kept.m_ids.size( ); ++index )
-			kept.m_choices.push_back( { kept.m_ids[ index ].c_str( ), kept.m_labels[ index ].c_str( ) } );
+			offer( route_row_text( map ), keys, std::move( labels ) );
+			row.m_keys = std::move( keys );
 
-		setting_info_t info{ };
-		info.m_name         = kept.m_name.c_str( );
-		info.m_owner        = "client";
-		info.m_section      = section;
-		info.m_label        = kept.m_label.c_str( );
-		info.m_description  = "Which of this map's viewsnap routes arms.";
-		info.m_type         = setting_type_t::choice;
-		info.m_default_text = kept.m_ids[ 0 ].c_str( );
-		info.m_choices      = kept.m_choices.data( );
-		info.m_choice_count = kept.m_choices.size( );
-
-		row.m_setting = find_or_add( *m_sources.m_config, info );
-		if( row.m_setting == invalid_setting ) {
-			route_row_texts( ).pop_back( );
 			return;
 		}
 
-		m_route_rows.push_back( std::move( row ) );
+		if( keys.empty( ) )
+			return;
+
+		// it gets one.
+		route_row_text_t& text = route_row_text( map );
+		offer( text, keys, std::move( labels ) );
+
+		setting_info_t info{ };
+		info.m_name         = text.m_name.c_str( );
+		info.m_owner        = "client";
+		info.m_section      = section;
+		info.m_label        = text.m_label.c_str( );
+		info.m_description  = "Which of this map's viewsnap routes arms.";
+		info.m_type         = setting_type_t::choice;
+		info.m_default_text = text.m_first;
+		info.m_choices      = text.m_choices;
+		info.m_choice_count = std::size( text.m_choices );
+
+		const setting_id_t setting = find_or_add( *m_sources.m_config, info );
+		if( setting != invalid_setting )
+			m_route_rows.push_back( { setting, map, std::move( keys ) } );
 	}
 
 	void Viewsnaps::sync_route_rows( ) {
@@ -393,10 +457,14 @@ namespace p2sr::viewsnaps {
 			return;
 
 		for( const route_row_t& row : m_route_rows ) {
+			if( row.m_keys.empty( ) )
+				continue;
+
 			std::string key = pick_of( row.m_map );
 
-			// the map loaded has no pick: its row shows the route that arms there.
-			if( key.empty( ) && m_route && file_map( *m_route ) == row.m_map )
+			// the map loaded has no pick, or one that no route answers to: its row shows the route that arms there.
+			const bool lost = key.empty( ) || find_pick( row.m_keys, key ) == row.m_keys.end( );
+			if( lost && m_route && file_map( *m_route ) == row.m_map )
 				key = pick_key( *m_route );
 
 			// a key no choice answers to shows the first.
@@ -623,7 +691,7 @@ namespace p2sr::viewsnaps {
 			return -1;
 
 		snap_route_t route;
-		route.m_name = "My route";
+		route.m_name = free_route_name( set );
 		route.m_places.m_maps.push_back( here( ).m_map );
 		set.push_back( std::move( route ) );
 

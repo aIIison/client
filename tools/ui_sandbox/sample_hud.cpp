@@ -169,8 +169,8 @@ namespace p2sr::sandbox {
 		if( !install_hud( coop ) )
 			return false;
 
-		if( layout == "viewsnap" )
-			show_viewsnap( );
+		if( layout.rfind( "viewsnap", 0 ) == 0 )
+			show_viewsnap( layout );
 
 		if( layout == "takeover" || layout == "takeover-cover" )
 			show_takeover( layout == "takeover-cover" );
@@ -354,17 +354,25 @@ namespace p2sr::sandbox {
 	}
 
 	// --hud viewsnap: Crazy Box's hard route, its first snap armed, its yaw locked and mouse smoothing on.
-	void SampleHud::show_viewsnap( ) {
-		// one hint as the feature would show it.
+	// viewsnap-no-key: the load armed none, as Arm next snap has no key.
+	void SampleHud::show_viewsnap( const std::string& state ) {
 		viewsnaps::hint_view_t view;
 		view.m_shown = true;
-		view.m_title = "Snap";
-		view.m_step  = 1;
-		view.m_steps = 2;
-		view.m_label = "Move";
-		view.m_move  = "1 up 1 right";
-		view.m_lock  = "Yaw locked";
-		view.m_note  = "Mouse smoothing is on: the snap may land a little off";
+
+		if( state == "viewsnap-no-key" ) {
+			view.m_title = "Viewsnap not armed";
+			view.m_note  = "Arm next snap has no key. Bind one in Settings > Keys & mouse.";
+		}
+		else {
+			view.m_title = "Snap";
+			view.m_step  = 1;
+			view.m_steps = 2;
+			view.m_label = "Move";
+			view.m_move  = "1 up 1 right";
+			view.m_lock  = "Yaw locked";
+			view.m_note  = "Mouse smoothing is on: the snap may land a little off";
+		}
+
 		m_viewsnap_hud.show( view );
 	}
 

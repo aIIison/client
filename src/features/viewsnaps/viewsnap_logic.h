@@ -8,8 +8,12 @@
 #include <string>
 #include <vector>
 
-// the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the player's mouse values kept while
-// a snap is armed, which route is for where the player is, and the hints in the client's words.
+namespace p2sr::custom_actions {
+	struct action_t;
+}
+
+// the viewsnaps feature's pure parts (docs/viewsnaps-plan.md): the player's mouse values kept while a snap is armed, the
+// key a load needs to arm one, which route is for where the player is, and the hints in the client's words.
 namespace p2sr::viewsnaps {
 	inline constexpr std::uint32_t max_divider{ 10000 };
 
@@ -29,6 +33,15 @@ namespace p2sr::viewsnaps {
 
 	// the shortest text the game reads back as the same float: 0.0001, not 0.000100000005.
 	std::string value_text( double value );
+
+	// whether Arm next snap has a key where the player is: one bound to it, or one for a custom action that runs it and
+	// works here. binding is what an engine key is bound to.
+	bool arm_key_set( const char* ( *binding )( void* context, std::int32_t code ), void* context,
+	                  const std::vector< custom_actions::action_t >& actions, const settings::here_t& here );
+
+	// the conditions that may hold for a route: in Practice also those of the mode the chamber was loaded in. the values
+	// by place and the custom actions take Practice as a mode of its own (settings::possible_conditions).
+	settings::condition_t route_conditions( const settings::play_t& play ) noexcept;
 
 	// srconfigs' category for where the player is (its "category" svar,
 	// which cat_only and non_cat_only test): sp_cm, coop_cm, solocoop (a

@@ -1,6 +1,8 @@
 #include "callback.h"
 #include "sample_viewsnaps.h"
 
+#include "files.h"
+#include "hud/share_code.h"
 #include "settings/row_conditions.h"
 #include "text.h"
 
@@ -50,6 +52,9 @@ namespace p2sr::sandbox {
 		if( page )
 			write_own_routes( );
 
+		if( state == "page-broken" )
+			write_broken_routes( );
+
 		if( !install_viewsnaps( ) )
 			return false;
 
@@ -86,6 +91,12 @@ namespace p2sr::sandbox {
 
 			viewsnaps::write_route_file( m_user_folder, file.m_map, mine );
 		}
+	}
+
+	// one from a newer client and one with a typo.
+	void SampleViewsnaps::write_broken_routes( ) {
+		write_file( m_user_folder + "/sp_a1_intro4.viewsnaps.json", "{ \"version\": 4, \"routes\": [ ] }" );
+		write_file( m_user_folder + "/sp_a2_bts4.viewsnaps.json", "{ \"version\": 3, \"routes\": [ {" );
 	}
 
 	bool SampleViewsnaps::install_viewsnaps( ) {
@@ -165,7 +176,7 @@ namespace p2sr::sandbox {
 		if( state == "builtin" )
 			open_named( "Crazy Box" );
 
-		if( state == "edit" || state == "reset" )
+		if( state == "edit" || state == "reset" || state == "import-own" )
 			record_snap( );
 
 		// one state at a time.
@@ -174,6 +185,9 @@ namespace p2sr::sandbox {
 
 		if( state == "share" )
 			m_page.share_panel( ).open( share::panel_mode_t::exporting );
+
+		if( state == "import" || state == "import-own" )
+			preview_import( );
 
 		if( state == "record" ) {
 			m_page.add( );
@@ -200,5 +214,22 @@ namespace p2sr::sandbox {
 		m_pitch = -12.375f;
 		m_yaw   = 134.25f;
 		m_page.record( );
+	}
+
+	// someone's two routes for Crazy Box, pasted.
+	void SampleViewsnaps::preview_import( ) {
+		std::vector< viewsnaps::snap_route_t > theirs;
+
+		for( const char* name : { "Safe route", "Fast route" } ) {
+			theirs.push_back( *m_viewsnaps.map_set( ).front( ) );
+			theirs.back( ).m_name = name;
+			theirs.back( ).m_choice.clear( );
+			theirs.back( ).m_variant.clear( );
+		}
+
+		share::SharePanel& panel = m_page.share_panel( );
+		panel.open( share::panel_mode_t::importing );
+		panel.load( share::encode( share::kind_t::viewsnap_routes, viewsnaps::file_version,
+		                           viewsnaps::route_file_text( theirs, { } ) ) );
 	}
 }
