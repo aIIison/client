@@ -27,6 +27,9 @@ namespace p2sr::display {
 	// a place on a board: "#12"; missing_text for 0 or less (unranked).
 	void format_rank( std::int32_t rank, char* buffer, std::size_t size ) noexcept;
 
+	// a whole number in thousands: "1,234,567".
+	void format_number( std::int64_t number, char* buffer, std::size_t size ) noexcept;
+
 	// a board's points, or its number of runs, whole and in thousands: "15,828".
 	void format_points( float points, char* buffer, std::size_t size ) noexcept;
 
@@ -45,6 +48,9 @@ namespace p2sr::display {
 
 	// how long ago: "just now", "2 min ago", "3 h ago", "yesterday", "5 days ago".
 	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;
+
+	// when others did something, seen from now: how long ago while that is under a month, else the day, UTC: "2024-03-12".
+	void format_when( std::int64_t unix_time, std::int64_t now, char* buffer, std::size_t size ) noexcept;
 
 	// a length of time spent: "45 s", "12 min", "1 h 12 min".
 	void format_duration( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;

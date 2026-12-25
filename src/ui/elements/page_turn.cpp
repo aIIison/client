@@ -7,8 +7,13 @@ namespace p2sr {
 	void PageTurn::OnAttributeChange( const Rml::ElementAttributes& changed ) {
 		Rml::Element::OnAttributeChange( changed );
 
-		if( changed.count( "page" ) != 0 )
-			SetClass( "turned", !IsClassSet( "turned" ) );
+		if( changed.count( "page" ) == 0 )
+			return;
+
+		SetClass( "turned", !IsClassSet( "turned" ) );
+
+		// another page is read from its top.
+		SetScrollTop( 0.0f );
 	}
 
 	void register_page_turn_element( ) {

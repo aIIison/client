@@ -1223,6 +1223,25 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// whether something at a time shows like that at this moment.
+		bool shown_when( std::int64_t unix_time, const char* expected ) {
+			constexpr std::int64_t now{ 1795960800 };
+
+			char text[ 32 ]{ };
+			display::format_when( unix_time, now, text, sizeof( text ) );
+
+			return same_text( text, expected );
+		}
+
+		// whole numbers, and when others did something.
+		bool display_numbers_and_days( ) {
+			return shown( display::format_number, 0, "0" ) && shown( display::format_number, 999, "999" ) &&
+			       shown( display::format_number, 1000, "1,000" ) && shown( display::format_number, 1234567, "1,234,567" ) &&
+			       shown( display::format_number, -123, "-123" ) && shown( display::format_number, -1234, "-1,234" ) &&
+			       shown_when( 1795960800 - 5 * 86400, "5 days ago" ) &&
+			       shown_when( 1795960800 - 30 * 86400, "2026-10-30" ) && shown_when( 0, "1970-01-01" );
+		}
+
 		// how long ago, and how long.
 		bool display_spans( ) {
 			return shown( display::format_ago, 30, "just now" ) && shown( display::format_ago, 150, "2 min ago" ) &&
@@ -1236,7 +1255,8 @@ namespace p2sr::tests {
 
 		// the shared formatters every screen writes its values with (docs/style.md, UI).
 		bool test_display_formats( ) {
-			return display_times( ) && display_ranks_and_dates( ) && display_sizes( ) && display_spans( );
+			return display_times( ) && display_ranks_and_dates( ) && display_sizes( ) && display_spans( ) &&
+			       display_numbers_and_days( );
 		}
 
 		constexpr test_t tests[]{
