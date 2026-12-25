@@ -344,7 +344,7 @@ namespace p2sr::tests {
 			sources.m_command = append_command;
 
 			// missing callbacks are refused.
-			const bool   refused   = !lobby.install( { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } );
+			const bool   refused   = !lobby.install( MatchLobby::sources_t{ } );
 			const bool   installed = lobby.install( sources ) && events.listener_count( event_t::frame ) == 1;
 			game_state_t state{ };
 
