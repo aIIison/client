@@ -199,13 +199,22 @@ namespace p2sr {
 		sources.m_closed = loading_callback< &LoadingPart::boot_closed >;
 
 		// a restart's cover hands its bar over and closes once this screen is on screen.
-		sources.m_cover_percent = []( void* ) { return os::restart_cover_percent( ); };
+		sources.m_cover_percent = loading_callback< &LoadingPart::cover_percent >;
 		sources.m_close_cover   = &close_cover;
 
 		// every present the boot screen is on, for the frame-by-frame log.
 		UiBackend::instance( ).trace_presents( loading::BootScreen::screen_id );
 
 		return m_boot.install( sources, m_resumed ? switching_caption( m_resume.m_instant ) : nullptr );
+	}
+
+	// where a restart's cover has its bar; below 0 without a cover. when it never showed, p2sr's log has the reason.
+	float LoadingPart::cover_percent( ) const {
+		const float percent = os::restart_cover_percent( );
+		if( m_resumed && percent < 0.0f )
+			early_log( "[p2sr] restart: no cover window answers" );
+
+		return percent;
 	}
 
 	// the menu, or the screen a restart went back to; a map a restart goes back to takes over with its load.

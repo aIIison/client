@@ -299,6 +299,11 @@ launches.
   container's loader is a link into `/run/host/`, which a second container doesn't get. So in there `p2sr` runs only the
   part from `portal2.sh` on (`linux_game_part`, #1860); everything before it is running already. It still remembers the
   whole line, for the restart after.
+- **What the game has open stays behind** (#1890): a program on Linux gets every open file of the one that starts it,
+  unless the file is marked close-on-exec, and the game marks few of its own. Every restart handed about 55 more of them
+  on: VPKs, logs, the recorded demo, sockets (counted in `/proc/<pid>/fdinfo`). The new game even got port 27016,
+  because it held the old one's 27015 itself. Now everything from file 3 on is marked right before the new `p2sr` starts.
+  Steam's launch wrapper does the same at the first start.
 - **How `p2sr` knows:** `remember_boot` keeps the name of the first start's mount namespace (`/proc/self/ns/mnt`) in
   `P2SR_BOOT_MOUNTS`. A restart that has another one is inside a container that the launch line made. Without one the
   whole line runs again, so wrappers such as `gamescope --` stay. The container's own marks (`/run/pressure-vessel`,
