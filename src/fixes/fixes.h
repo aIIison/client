@@ -211,6 +211,11 @@ namespace p2sr {
 			return m_raw_mouse;
 		}
 
+		// whether load_uncap holds fps_max at 0 for a load.
+		bool load_uncapped( ) const noexcept {
+			return m_load_uncap.lifted( );
+		}
+
 		const RawMouse& raw_mouse( ) const noexcept {
 			return m_raw_mouse;
 		}

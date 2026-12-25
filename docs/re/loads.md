@@ -166,7 +166,8 @@ What the numbers and the binary say:
   plaque going up and down) it keeps the player's value as text and runs `fps_max 0` through the
   engine's client command path; on the first frame where none runs it runs `fps_max <value>`,
   unless something set fps_max since. Both happen in the frame event, never inside the load call.
-  Off, `p2sr_performance 0` and the client's shutdown put the value back at once.
+  Off, `p2sr_performance 0` and the client's shutdown put the value back at once. The frame event comes to Run mode
+  first, so a level's first frame still has the 0; `RunMode::set_load_uncap_source` keeps it from marking the run.
 - **Signature (Windows):** n/a, found by name.
 - **Signature (Linux):** n/a, found by name.
 - **Matches:** n/a.

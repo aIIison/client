@@ -423,6 +423,10 @@ namespace p2sr {
 		// a Solo Co-op run keeps sv_cheats on for the robot switch, and only there the rules allow it.
 		m_run_mode.set_cheats_source( member_callback< &Client::solo_coop_run >, m_client );
 
+		// the cap that a load lifts isn't the player's.
+		m_run_mode.set_load_uncap_source( member_callback< &Client::game, &GamePart::m_fixes, &Fixes::load_uncapped >,
+		                                  m_client );
+
 		// a game test and a development build are never legal.
 		m_run_mode.set_test_mode( m_client->test_mode( ) );
 		m_run_mode.set_development_build( update_check::dev_build( version( ) ) );

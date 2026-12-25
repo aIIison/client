@@ -133,6 +133,10 @@ if ($ticks.Count -eq 2 -and $null -ne $demoStart -and $null -ne $rule -and $null
     Test-Check 'the log has the demos'' start, the rule and the run''s time' $false "demo ticks: $($ticks -join ', '), demo start: $demoStart, rule: $rule, timer: $timer, split: $split"
 }
 
+# the cap that load_uncap lifts for a load isn't the player's setting.
+$marked = @($lines | Where-Object { $_ -match 'fps_max is outside the rules' })
+Test-Check 'the load''s lifted frame cap doesn''t mark the run' ($marked.Count -eq 0) "$($marked.Count) lines"
+
 # each file was signed when the engine closed it, before it moved, and
 # passes the moderators' checks (a development build's signature included).
 $validatorFolder = if ($Build) { $Build } else { Get-BuildFolder }
