@@ -15,6 +15,7 @@
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
 #include "workshop/local_maps.h"
+#include "workshop/map_download.h"
 #include "workshop/steam_lists.h"
 #include "workshop/workshop_finish.h"
 #include "workshop/workshop_screen.h"
@@ -39,6 +40,7 @@ namespace p2sr {
 		void install_workshop_page( );
 		void connect_workshop_page( );
 		void connect_workshop_maps( );
+		void install_workshop_download( );
 		void install_pause( );
 		void install_console( );
 		void install_preflight( );  // after run mode: every run badge opens the check
@@ -120,6 +122,10 @@ namespace p2sr {
 		bool         ask_workshop_list( const workshop::request_t& request );
 		void         tick_workshop( float seconds );
 		void         stop_workshop( );
+
+		// downloads into the client's own folder.
+		std::uint64_t workshop_limit( ) const;
+		bool          use_own_workshop_maps( );
 
 		bool play_workshop_map( const char* map );
 		bool start_workshop_map( const char* map, const char* );
@@ -252,8 +258,10 @@ namespace p2sr {
 		fullgame::FullgameScreen m_fullgame_menu;    // the Fullgame screen the menu opens
 		practice::PracticeScreen m_practice;         // the Practice screen the menu opens
 		workshop::LocalMaps      m_workshop_here;    // the workshop maps on this PC
-		workshop::SteamLists     m_workshop_lists;   // what the Workshop page asks of Steam
-		workshop::WorkshopScreen m_workshop_page;    // the Workshop page the menu opens
+		workshop::MapDownload    m_workshop_download;
+		setting_id_t             m_workshop_limit{ invalid_setting };
+		workshop::SteamLists     m_workshop_lists;  // what the Workshop page asks of Steam
+		workshop::WorkshopScreen m_workshop_page;   // the Workshop page the menu opens
 
 		// the leaderboards row: the leaderboard client and its worker, and what
 		// the CM browser and the menu show from it.

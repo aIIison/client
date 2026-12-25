@@ -64,7 +64,7 @@ arguments (a 101,461,508-byte chunk at offset 0). The guard's own log line named
 sizes at runtime.
 
 #193 first dropped only the finished downloads that didn't fit in memory. #382 replaced that:
-nothing downloads now (below), and the size check is gone.
+the game's own sync downloads nothing now (below), and the size check is gone.
 
 ## How the sync starts its downloads (#382)
 
@@ -131,8 +131,11 @@ update is the one place every path goes through.
 download goes to the handler with Steam's I/O failure flag set: the handler takes its own failure
 path (`0x10416413`, `[UGC] Download of file %s from cloud failed with result %d (%llu)`, state -1
 through `0x10415d50`), so nothing downloaded is read. Steam has fetched the file by then; it is
-the fail-closed backstop, and `p2sr_status` says which mode is active (`workshop sync paused,
-nothing downloads` or `fallback, N finished downloads dropped unread`).
+the fail-closed backstop, and `p2sr_status` says which mode is active (`the game's own workshop
+sync is paused` or `fallback, N finished downloads dropped unread`).
+
+**The client's own downloads** (#1905) are Steam calls of ours, so neither hook ever sees them. They
+write the file straight to disk and never read a map whole into memory (below).
 
 ---
 
@@ -265,6 +268,29 @@ The client asks Steam's workshop through the C functions of the game's own Steam
 - **Confidence:** inferred for the layout (from the header), observed for the exports.
 - **Status:** verified in game on Windows (#1906): the names, sizes, tags and file numbers of a page of 50 read right.
 - **Risks:** Steam writes the whole struct, so one that is too small would be overrun; `static_assert`s hold both sizes.
+
+### ISteamRemoteStorage, a workshop map's download (#1905)
+
+- **Declared in:** `src/source_sdk/steam/steam_ugc.h` (`ISteamRemoteStorage`, `RemoteStorageDownloadUGCResult_t`)
+- **Module:** `steam_api.dll` / `libsteam_api.so`, by export name: `SteamAPI_SteamRemoteStorage_v016` and
+  `SteamAPI_ISteamRemoteStorage_` + `UGCDownload`, `UGCDownloadToLocation`, `GetUGCDownloadProgress`, `UGCRead`. `cdecl`,
+  the interface first.
+- **Function:** `UGCDownload( file, priority )` fetches a file into Steam's own folder; priority 0 starts at once.
+  `UGCDownloadToLocation( file, path, priority )` writes it to a UTF-8 path of ours. Both answer with number 1317, 296
+  bytes on Windows and 288 on Linux: the result, the size and the file's name on the Workshop.
+- **Used by:** `MapDownload` (`src/features/workshop/map_download.cpp`): the first call for the progress, the second for
+  the file, then `UGCRead` of 0 bytes with the action "close" (2), so Steam may let go of its copy.
+- **How found:** the exports by name in both files; the parameters and the struct are the public Steamworks header's.
+- **Confidence:** observed for the exports and `UGCDownloadToLocation`; inferred for `UGCRead`'s close.
+- **Status:** `UGCDownloadToLocation` verified on Windows with a program of its own (a 212 MB map). The two calls after
+  each other only ran over a stand-in in the unit tests; `tests/game/workshop_download.cfg` is their game test.
+- **Seen on Windows, `UGCDownloadToLocation` alone:** 212 MB in 3.3 s, with this process's memory at 10.9 MB all the time.
+  - `GetUGCDownloadProgress` returned false until the end, and the file only appears once it is whole.
+  - The answer's size is 0, so the file is compared with the size the item or the first answer gave.
+  - A path with a space and two letters outside ASCII came out right. The file's date is 1 January 1980.
+  - Quitting the program doesn't stop Steam: it goes on and writes the file. So a start clears what is left over.
+  - Steam keeps a copy of its own in `<Steam>/userdata/<id>/ugc/referenced/<file>/`. The client never deletes there.
+- **Risks:** a call can't be cancelled. The client stops listening and drops the file once Steam has written it.
 
 ### ISteamUGC and ISteamUser, the Workshop page's lists, votes and subscriptions (#1906)
 

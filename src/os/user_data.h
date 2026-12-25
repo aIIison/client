@@ -20,6 +20,10 @@ namespace p2sr::os {
 	// of it, logs included, may reach the player's.
 	std::string user_data_folder( const std::string& data_switch );
 
+	// a folder's path as the game's file functions take it. on Windows they read it in the computer's own code page, so
+	// one with other letters gives its short name; empty when it has none. the folder has to exist.
+	std::string game_path( const std::string& folder );
+
 	// the local time as "hh:mm:ss.mmm", for log lines.
 	void local_time_text( char ( &out )[ 32 ] ) noexcept;
 

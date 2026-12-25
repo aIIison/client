@@ -236,6 +236,7 @@ namespace p2sr::settings {
 		constexpr layout_row_t demo_rows[]{
 		    { "feature_auto_demos", { }, "Auto demos" },
 		    { "demos_keep" },
+		    { "workshop_maps_gb", advanced },
 		    { "demo_commands_block", advanced },
 		    { "demo_commands_blocked", advanced },
 		};

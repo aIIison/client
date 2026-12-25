@@ -38,9 +38,10 @@ namespace p2sr {
 			return !challenge && find_transition_map( map );
 		}
 
-		// a single player map in the game's workshop folder; it has no challenge mode either.
-		bool can_start_workshop( const char* map, bool challenge ) {
-			return !challenge && workshop::map_is_here( Client::game_root( ), map );
+		// a single player map in a workshop folder; it has no challenge mode either.
+		bool can_start_workshop( const Client& client, const char* map, bool challenge ) {
+			return !challenge &&
+			       workshop::map_is_here( Client::game_root( ), client.user_data( ) + "/workshop", map );
 		}
 
 		bool same_map( const char* map, const char* other ) {
@@ -52,7 +53,7 @@ namespace p2sr {
 
 	bool RunPart::start_map( const char* map, bool challenge ) {
 		// is it an official map, or a workshop map on this PC?
-		if( !can_start( map, challenge ) && !can_start_workshop( map, challenge ) )
+		if( !can_start( map, challenge ) && !can_start_workshop( *m_client, map, challenge ) )
 			return false;
 
 		EngineBridge& engine = m_client->game( ).m_engine;

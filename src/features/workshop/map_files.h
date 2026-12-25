@@ -14,8 +14,8 @@ namespace p2sr::workshop {
 	// the number in it, also with "maps/" before it, as a load names the map; 0 for any other map.
 	std::uint64_t map_number( const char* map ) noexcept;
 
-	// such a name whose file is there.
-	bool map_is_here( const std::string& game_root, const char* map );
+	// such a name whose file is there, in the game's folders or in the client's own workshop folder.
+	bool map_is_here( const std::string& game_root, const std::string& own_folder, const char* map );
 
 	struct found_map_t {
 		std::uint64_t m_number{ };  // the file's own, which the folder is named after

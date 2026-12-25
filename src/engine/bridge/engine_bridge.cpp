@@ -680,7 +680,7 @@ namespace p2sr {
 			m_online_guest.saved( online, guest, done.m_slot );
 
 			demo_recording_t demo{ m_demo_recorder_data.recording( ), m_demo_waiting, {} };
-			copy_text( demo.m_folder, m_demo_folder );
+			copy_text( demo.m_folder, m_search_paths.recorded( ) );
 
 			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_coop_level, m_cm_timer,
 			                                                            m_run_start, m_flags_touched, demo };
@@ -706,6 +706,8 @@ namespace p2sr {
 		m_flags_touched = trackers.m_flags_touched;
 		m_run_start.restore( trackers.m_run_start );
 		follow_recording( trackers.m_demo );
+
+		m_search_paths.savestate_loaded( );
 
 		// the load kept the held keys as they are; a button it
 		// couldn't keep is as it was at the save, so it goes up.
@@ -747,6 +749,7 @@ namespace p2sr {
 		state.m_server_visible = m_server_active;
 		state.m_coop_role      = role;
 		state.m_splitscreen    = connected && m_engine_client->IsSplitScreenActive( );
+		m_search_paths.follow( state, !connected && !loading );
 
 		// however the demo stopped (stopdemo, its end, disconnect), no '+'
 		// command it ran stays down.

@@ -1,8 +1,10 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/workshop/local_maps.cpp
+  src/features/workshop/map_download.cpp
   src/features/workshop/map_files.cpp
   src/features/workshop/map_index.cpp
   src/features/workshop/map_names.cpp
+  src/features/workshop/own_files.cpp
   src/features/workshop/steam_lists.cpp
   src/features/workshop/workshop_end.cpp
   src/features/workshop/workshop_finish.cpp

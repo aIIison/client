@@ -44,8 +44,16 @@ namespace p2sr::workshop {
 		return workshop_map( map ) ? std::strtoull( map + std::strlen( "workshop/" ), nullptr, 10 ) : 0;
 	}
 
-	bool map_is_here( const std::string& game_root, const char* map ) {
-		return plain_map_name( map ) && !demos::map_file( game_root, map ).empty( );
+	bool map_is_here( const std::string& game_root, const std::string& own_folder, const char* map ) {
+		if( !plain_map_name( map ) )
+			return false;
+
+		if( !demos::map_file( game_root, map ).empty( ) )
+			return true;
+
+		std::error_code error;
+		return !own_folder.empty( ) &&
+		       fs::is_regular_file( fs::u8path( own_folder ) / "maps" / ( std::string{ map } + ".bsp" ), error );
 	}
 
 	namespace {

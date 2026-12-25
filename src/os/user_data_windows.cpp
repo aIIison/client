@@ -7,6 +7,16 @@
 #include <ctime>
 
 namespace p2sr::os {
+	namespace {
+		// whether every letter is in the code page the A functions use.
+		bool in_code_page( const std::wstring& path ) {
+			BOOL replaced{ };
+			WideCharToMultiByte( CP_ACP, WC_NO_BEST_FIT_CHARS, path.c_str( ), -1, nullptr, 0, nullptr, &replaced );
+
+			return !replaced;
+		}
+	}
+
 	std::string user_data_folder( ) {
 		const DWORD length = GetEnvironmentVariableW( L"APPDATA", nullptr, 0 );
 		if( length == 0 )
@@ -32,6 +42,20 @@ namespace p2sr::os {
 		}
 
 		return folder;
+	}
+
+	std::string game_path( const std::string& folder ) {
+		const std::wstring wide = to_wide( folder );
+
+		if( in_code_page( wide ) )
+			return to_ansi( wide );
+
+		// "C:/Users/7F3A~1/...", where the drive keeps such names.
+		std::wstring short_name( MAX_PATH, L'\0' );
+		short_name.resize( GetShortPathNameW( wide.c_str( ), short_name.data( ), MAX_PATH ) );
+
+		return !short_name.empty( ) && short_name.size( ) < MAX_PATH && in_code_page( short_name ) ? to_ansi( short_name )
+		                                                                                           : std::string{ };
 	}
 
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {

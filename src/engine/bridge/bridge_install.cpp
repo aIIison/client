@@ -555,10 +555,10 @@ namespace p2sr {
 		m_demo_player.remove( );
 		m_key_releases.remove( );
 		m_player_model.remove( );
-		remove_demo_search_path( );
 		m_save_redirect.remove( );
 		m_scene_depth.remove( );
-		remove_save_search_paths( );
+		m_search_paths.remove( );
+		m_search_paths.connect( nullptr );
 		m_asset_mounts.remove( );
 		m_file_system = nullptr;
 		// the client's own hooks last. its Shutdown's stays for whoever

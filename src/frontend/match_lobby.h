@@ -30,6 +30,9 @@ namespace p2sr {
 		// the engine dropped this game from a map. before is the session as it was in the map.
 		using disconnected_fn_t = void ( * )( void* context, disconnect_reason_t reason, const lobby_state_t& before );
 
+		// a coop session came or went, on this machine alone too. it counts from its lobby on.
+		using coop_fn_t = void ( * )( void* context, bool coop );
+
 		struct sources_t {
 			// all but the events may be null. without m_command the game's auto start stays.
 			Events*           m_events;
@@ -38,6 +41,7 @@ namespace p2sr {
 			run_command_fn_t  m_command;
 			void*             m_context;
 			disconnected_fn_t m_disconnected;
+			coop_fn_t         m_coop;  // may be null
 		};
 
 		static constexpr std::size_t max_invites{ 8 };
@@ -202,6 +206,7 @@ namespace p2sr {
 
 		// reads the session again, and tells the client when it changed.
 		void refresh( );
+		void follow_coop( sdk::IMatchSession* found );
 
 		// sets ui_lobby_noautostart, or puts it back.
 		void hold_auto_start( bool hold );
@@ -245,6 +250,7 @@ namespace p2sr {
 
 		// the session.
 		lobby_state_t m_state{ };
+		bool          m_coop_session{ };
 		bool          m_joining{ };        // join( ) asked, and no session is there yet
 		bool          m_partner_ready{ };  // the guest's game said it is ready
 		bool          m_failed{ };         // the session reported an error, and closes in the next frame

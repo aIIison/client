@@ -62,6 +62,19 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( GetUserItemVoteResult_t ) == 16 );
 
+	// the answer to both ways of a download.
+	struct RemoteStorageDownloadUGCResult_t {
+		static constexpr int k_iCallback{ 1317 };
+
+		std::int32_t  m_eResult;
+		std::uint64_t m_hFile;
+		std::uint32_t m_nAppID;
+		std::int32_t  m_nSizeInBytes;  // 0 for a file written straight to a place
+		char          m_pchFileName[ 260 ];
+		std::uint64_t m_ulSteamIDOwner;
+	};
+	static_assert( sizeof( RemoteStorageDownloadUGCResult_t ) == ( os::linux_build ? 288 : 296 ) );
+
 	// Steam's numbers for what a query asks.
 	inline constexpr std::int32_t  result_ok{ 1 };
 	inline constexpr std::uint32_t portal2_app{ 620 };
@@ -145,6 +158,26 @@ namespace p2sr::sdk {
 		static constexpr Exported< Free< std::uint32_t( ISteamUGC* ugc ) > >                                           GetNumSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetNumSubscribedItems" };
 		static constexpr Exported< Free< std::uint32_t( ISteamUGC* ugc, std::uint64_t* items, std::uint32_t most ) > > GetSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetSubscribedItems" };
 	};
+
+	class ISteamRemoteStorage {
+	public:
+		// both answer with a RemoteStorageDownloadUGCResult_t. a priority of 0 starts at once. the first keeps the file in
+		// Steam's own folder, the second writes it to a whole path in UTF-8, out of Steam's copy when there is one.
+		static constexpr Exported< Free< std::uint64_t( ISteamRemoteStorage* storage, std::uint64_t file, std::uint32_t priority ) > >                       UGCDownload{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCDownload" };
+		static constexpr Exported< Free< std::uint64_t( ISteamRemoteStorage* storage, std::uint64_t file, const char* location, std::uint32_t priority ) > > UGCDownloadToLocation{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCDownloadToLocation" };
+
+		// how far UGCDownload is. false, or 0 of 0, while Steam doesn't say.
+		static constexpr Exported< Free< bool( ISteamRemoteStorage* storage, std::uint64_t file, std::int32_t* downloaded, std::int32_t* expected ) > > GetUGCDownloadProgress{ steam_api, "SteamAPI_ISteamRemoteStorage_GetUGCDownloadProgress" };
+
+		// reads Steam's copy. ugc_read_close with nothing to read only lets go of it.
+		static constexpr Exported< Free< std::int32_t( ISteamRemoteStorage* storage, std::uint64_t file, void* data, std::int32_t size, std::uint32_t offset, std::int32_t action ) > > UGCRead{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCRead" };
+	};
+
+	// null without Steam.
+	inline constexpr Exported< Free< ISteamRemoteStorage*( ) > > SteamRemoteStorage{ steam_api, "SteamAPI_SteamRemoteStorage_v016" };
+
+	// EUGCReadAction.
+	inline constexpr std::int32_t ugc_read_close{ 2 };
 
 	// null without Steam.
 	inline constexpr Exported< Free< ISteamUGC*( ) > > SteamUGC{ steam_api, "SteamAPI_SteamUGC_v016" };

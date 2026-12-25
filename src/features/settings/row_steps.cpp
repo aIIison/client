@@ -30,6 +30,7 @@ namespace p2sr::settings {
 		    { "takeover_lead_in", listed_steps( takeover_leads ) },
 		    { "practice_timescale", listed_steps( timescales ) },
 		    { "leaderboard_demo_cache_mb", listed_steps( cache_sizes ) },
+		    { "workshop_maps_gb", listed_steps( workshop_sizes ) },
 		    { "audio.menu_sounds_volume", fixed_steps( 0.05 ) },
 		    { "game_options.fov", fixed_steps( 1.0 ) },
 		    { "game_options.viewmodel_fov", fixed_steps( 1.0 ) },

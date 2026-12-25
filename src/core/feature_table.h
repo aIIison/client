@@ -270,8 +270,8 @@ namespace p2sr {
 	    { "load_uncap", 1, 1, "lift the frame cap (fps_max) while a level loads and put your value back when it's over",
 	      run_status_t::allowed, feature_group_t::performance },
 	    { "ugc_download_guard", 1, 1,
-	      "workshop maps are paused while the client runs: the game's background sync of your subscribed maps "
-	      "downloads nothing",
+	      "the game doesn't download your subscribed workshop maps by itself while the client runs; the ones you pick "
+	      "still download",
 	      run_status_t::allowed, feature_group_t::client },
 	    { "newer_dxvk", 1, 1,
 	      "render through DXVK 3.0.2, p2boost's tested build that comes with the client, instead of the game's older "

@@ -32,6 +32,10 @@ namespace p2sr::workshop {
 
 		// longer than a screen takes to fade out.
 		constexpr float fade_seconds{ 0.5f };
+
+		bool holds( const std::vector< map_t >& maps, std::uint64_t id ) {
+			return std::any_of( maps.begin( ), maps.end( ), [ id ]( const map_t& map ) { return map.m_id == id; } );
+		}
 	}
 
 	// -- installing --
@@ -459,8 +463,16 @@ namespace p2sr::workshop {
 
 		complete( here );
 
-		// the rows stay in their places.
+		// one that isn't here any more goes from this PC's list.
+		if( list( ) == list_t::on_this_pc ) {
+			const auto gone = [ &here ]( const map_t& shown ) { return !holds( here, shown.m_id ); };
+			m_maps.erase( std::remove_if( m_maps.begin( ), m_maps.end( ), gone ), m_maps.end( ) );
+		}
+
+		// the others stay in their places.
 		for( map_t& shown : m_maps ) {
+			shown.m_file = m_sources.m_find_file ? m_sources.m_find_file( m_sources.m_context, shown.m_id ) : "";
+
 			for( const map_t& map : here ) {
 				if( map.m_id != shown.m_id )
 					continue;

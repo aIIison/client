@@ -28,8 +28,8 @@ namespace p2sr {
 	// the row's text for p2sr_status: the mode, and how many downloads the fallback dropped.
 	void ugc_guard_status( ugc_guard_mode_t mode, std::uint32_t dropped, char* out, std::size_t size ) noexcept;
 
-	// ugc_download_guard (docs/re/steam_ugc.md): workshop maps don't download while the client runs, as reading a big
-	// one whole into 32-bit memory used to stop the game. while the row is on, the workshop manager's update doesn't
+	// ugc_download_guard (docs/re/steam_ugc.md): the game's own sync of workshop maps is paused, as reading a big one whole
+	// into 32-bit memory used to stop the game. while the row is on, the workshop manager's update doesn't
 	// run, so the requests stay queued. finished downloads are handed over as failed without it. game thread only.
 	class UgcDownloadGuard {
 	public:

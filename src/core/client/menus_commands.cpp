@@ -123,6 +123,34 @@ namespace p2sr {
 			               static_cast< unsigned >( g_test_maps.size( ) ) );
 		}
 
+		// p2sr_test_workshop_download [number bytes]: downloads a map through Steam into the client's own folder, or prints
+		// how far that is (tests/game/workshop_download.cfg).
+		void test_workshop_download_command( const sdk::CCommand& command ) {
+			workshop::MapDownload& download = g_client.menus( ).m_workshop_download;
+
+			if( command.ArgC( ) > 2 ) {
+				workshop::map_t map;
+				map.m_id   = std::strtoull( command.Arg( 1 ), nullptr, 10 );
+				map.m_size = std::strtoll( command.Arg( 2 ), nullptr, 10 );
+				map.m_name = "Test map";
+
+				console_print( download.start( map ) ? "[p2sr] workshop download: started\n"
+				                                     : "[p2sr] workshop download: couldn't start\n" );
+				return;
+			}
+
+			workshop::download_t shown{ };
+			download.read( shown );
+
+			const char* state{ "none" };
+			if( shown.m_state != workshop::download_t::state_t::none )
+				state = shown.m_state == workshop::download_t::state_t::running ? "running" : "ended";
+
+			console_print( "[p2sr] workshop download: %s, %lld of %lld bytes, file %s, problem %s\n", state,
+			               static_cast< long long >( shown.m_received ), static_cast< long long >( shown.m_total ),
+			               shown.m_file[ 0 ] ? shown.m_file : "none", shown.m_problem[ 0 ] ? shown.m_problem : "none" );
+		}
+
 		// p2sr_test_workshop_page: what the page shows.
 		void test_workshop_page_command( const sdk::CCommand& ) {
 			const workshop::WorkshopScreen& page   = g_client.menus( ).m_workshop_page;
@@ -537,6 +565,11 @@ namespace p2sr {
 		                    "Fill the Workshop page's lists with these maps, without asking Steam (test mode only): "
 		                    "p2sr_test_workshop <number>...",
 		                    &test_workshop_command );
+
+		engine.add_command( "p2sr_test_workshop_download",
+		                    "Download a workshop map through Steam, or print how far it is (test mode only): "
+		                    "p2sr_test_workshop_download [<number> <bytes>].",
+		                    &test_workshop_download_command );
 
 		engine.add_command( "p2sr_test_workshop_page", "Print what the Workshop page shows (test mode only).",
 		                    &test_workshop_page_command );
