@@ -195,6 +195,7 @@ namespace p2sr {
 		m_hidden_shader.reset( );
 		release_backdrop( );
 		release_still( );
+		release_picture( );
 		release_scene( );
 		m_in_frame = false;
 	}

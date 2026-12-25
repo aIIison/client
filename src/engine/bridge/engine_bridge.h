@@ -378,8 +378,9 @@ namespace p2sr {
 		bool set_server_global( const char* name, std::int32_t counter );
 
 		// whether the level that runs began from a save, such as the one a death loads. true when the server can't be
-		// read, as then nobody knows.
+		// read, as then nobody knows. a fresh one began by itself: from no save, nor on the way from another level.
 		bool level_from_save( ) const noexcept;
+		bool fresh_level( ) const noexcept;
 
 		// one of the server's entities by its index (its edict), with what its data maps say of its portal, portal gun
 		// or weapon. false for none, or for a coop guest.
@@ -773,6 +774,9 @@ namespace p2sr {
 		void finish_cm_timer( );
 
 		std::int32_t hurried_frame_ticks( ) const noexcept;
+
+		// the most ticks the next frame may run towards a held start; 0 when the game is there.
+		std::int32_t ticks_to_start( ) const noexcept;
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
 

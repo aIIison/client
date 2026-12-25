@@ -29,6 +29,7 @@
 #include <fstream>
 #include <memory>
 #include <sstream>
+#include <utility>
 
 // starting and stopping RmlUi, and one frame of it: draw( ) and its steps.
 // the rest of the UiBackend is in ui_backend_*.cpp, by subject.
@@ -604,6 +605,33 @@ namespace p2sr {
 		m_shaded = !m_shade.done( now );
 	}
 
+	// the picture is copied by the frame that comes next.
+	void UiBackend::hold_picture( bool held ) {
+		if( held ) {
+			m_hold_wanted = true;
+			m_holding     = true;
+			m_hold.settle( 1.0f, ui_clock( ) );
+		}
+		else if( m_holding ) {
+			m_hold.start( 0.0f, ui_clock( ) );
+		}
+	}
+
+	// the held picture over the game's, until it has faded out.
+	void UiBackend::draw_held( ) {
+		if( std::exchange( m_hold_wanted, false ) )
+			m_render->copy_picture( );
+
+		const float opacity = m_hold.opacity( ui_clock( ) );
+		m_render->draw_picture( opacity );
+
+		if( opacity > 0.0f )
+			return;
+
+		m_holding = false;
+		m_render->release_picture( );
+	}
+
 	// our pictures over the game's, back to front; true while a screen fades
 	// in over a still.
 	bool UiBackend::draw_layers( const world_frame_t& world, bool documents ) {
@@ -611,6 +639,9 @@ namespace p2sr {
 		// game's frame.
 		if( m_still_wanted )
 			take_still( );
+
+		if( m_holding )
+			draw_held( );
 
 		if( m_backdrop_wanted )
 			capture_backdrop( );
@@ -683,7 +714,7 @@ namespace p2sr {
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
 		const bool has_world    = m_screen_lines && m_screen_lines->pending( );
-		if( !has_commands && !has_world && !visible( ) && !m_shaded && m_input.empty( ) )
+		if( !has_commands && !has_world && !visible( ) && !m_shaded && !m_holding && m_input.empty( ) )
 			return 0;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };
@@ -707,7 +738,7 @@ namespace p2sr {
 		// is there anything to draw?
 		const world_frame_t world     = world_frame( );
 		const bool          documents = visible( );
-		if( !documents && world.empty( ) && !m_shaded )
+		if( !documents && world.empty( ) && !m_shaded && !m_holding )
 			return 0;
 
 		// only a test run waiting for a capture times the frame.

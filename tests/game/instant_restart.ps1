@@ -1,12 +1,13 @@
 #!/usr/bin/env pwsh
-# Instant restarts: on each map, in practice mode and challenge mode, the level is restarted
-# once to keep its start and then -Restarts times from it, in a game started with instant
+# Instant restarts: on each map, in practice mode and challenge mode, the level is restarted as
+# soon as it shows, and once the player could go -Restarts times, in a game started with instant
 # savestates and with W held from the second one on. Checks in console.log that every restart
 # - is instant, and lands the chosen seconds before the player can go (arrival elevators),
 # - tells its events in a real restart's order, each one once: one attempt, one demo,
 # - has W pressed within the first ticks,
 # and prints the time from the key to playing beside a real restart's. Exit code 0 on PASS.
 # With -NoMemory no savestate can be made: one notice, and every restart loads the level.
+# With -FrameSleep every frame takes that many milliseconds longer, as on a busy PC.
 # A coop map is played in Solo Co-op, from the run's start. With -Partner a recorded partner plays that
 # robot: it is on its run from the timer's start, and places its portals when it does after a real
 # restart.
@@ -23,6 +24,7 @@ param(
     # "Wait after a restart", in seconds.
     [double]$Lead = 3.0,
     [switch]$NoMemory,
+    [int]$FrameSleep = 0,
     [ValidateSet('', 'blue', 'orange')][string]$Partner = '',
     [string]$Build = '',
     [string]$Game = '',
@@ -43,21 +45,26 @@ if ($NoMemory) { $lines += 'p2sr_test_no_memory' }
 
 foreach ($map in $Maps) {
     $start = if ($Partner) { "p2sr_practice_partner $map" } else { "p2sr_practice_start $map cm" }
-    $lines += 'p2sr_debug_events 0', $start, 'p2sr_wait_event level_start 180'
+    $lines += 'p2sr_debug_events 1', $start, 'p2sr_wait_event level_start 180'
 
-    # the first attempt shows when the player can go: they walk off, a door opens for them, or they drop.
-    $lines += 'p2sr_debug_events 1', 'p2sr_wait 60', 'p2sr_test_key w down', 'p2sr_wait_seconds 5', 'p2sr_test_key w up'
+    # at once, before anybody knows when the player can go.
+    $lines += "echo FIRST $map", 'p2sr_restart', 'p2sr_wait_event level_start 180'
 
-    # a real restart to compare with, then the one that keeps the start: a load would end it.
+    # that attempt shows it: they walk off, a door opens for them, or they drop.
+    $lines += 'p2sr_wait 60', 'p2sr_test_key w down', 'p2sr_wait_seconds 5', 'p2sr_test_key w up'
+
+    # an instant restart would take it back, so it comes before the load that keeps the start.
+    if ($FrameSleep) { $lines += 'sv_cheats 1', "host_sleep $FrameSleep" }
+
+    # a real restart to compare with, from which the first one below makes its landing.
     $lines += "echo REAL $map", 'p2sr_restart full', 'p2sr_wait_event level_start 180', $play
-    $lines += "echo MAKING $map", 'p2sr_restart', 'p2sr_wait_event level_start 180', $play
 
     for ($restart = 1; $restart -le $Restarts; ++$restart) {
         if ($restart -eq 2) { $lines += 'p2sr_test_key w down', 'p2sr_wait 5' }
         $lines += "echo RESTART $map $restart", 'p2sr_debug_events 2', 'p2sr_restart'
         $lines += 'p2sr_wait_event level_start 180', 'p2sr_wait 20', 'p2sr_debug_events 1', $play
     }
-    $lines += 'p2sr_test_key w up', 'echo DONE'
+    $lines += 'p2sr_test_key w up', 'echo DONE', 'host_sleep 0'
 }
 $lines += 'p2sr_status', 'p2sr_pass'
 
@@ -78,7 +85,7 @@ function Test-Check([string]$name, [bool]$ok, [string]$detail) {
 function Get-Attempt([string[]]$log, [string]$marker) {
     $inside = $false
     foreach ($line in $log) {
-        if ($line -match '^(REAL|MAKING|RESTART|DONE)\b') { $inside = $line.Trim() -eq $marker }
+        if ($line -match '^(FIRST|REAL|RESTART|DONE)\b') { $inside = $line.Trim() -eq $marker }
         elseif ($inside) { $line }
     }
 }
@@ -152,11 +159,17 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
     # map_loaded is the one event an instant restart doesn't have.
     $real = Get-Order (Get-Attempt $log "REAL $map")
 
-    # a coop run's timer counts, then starts again from zero as the run begins: a kept start has only that one.
+    # from the level's end on: the loaded attempt's demo and timer may only start after the marker, or not at all.
+    $first = (Get-Order (Get-Attempt $log "FIRST $map")) -replace '^.*(level_end.*),.*', '$1'
+    $expected = $real -replace '^.*(level_end.*),.*', '$1'
+    if (-not $NoMemory) { $expected = $expected -replace 'map_loaded ', '' }
+    Test-Check "$map`: the restart right after the load is like a real one" (
+        $first -eq $expected
+    ) "$first, not $expected"
+
+    # a coop run's timer counts, then starts again from zero as the run begins: a landing has only that one.
     $real = $real -replace 'cm_timer_start cm_timer_start', 'cm_timer_start'
     $instant = $real -replace 'map_loaded ', ''
-    $making = Get-Order (Get-Attempt $log "MAKING $map")
-    Test-Check "$map`: keeping the start tells a real restart's events" ($making -eq $real) "$making, not $real"
 
     $wrong = @(); $milliseconds = @(); $leads = @(); $keys = @()
     for ($restart = 1; $restart -le $Restarts; ++$restart) {

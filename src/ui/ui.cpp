@@ -271,6 +271,12 @@ namespace p2sr {
 		send( command( ui_command_t::kind_t::fade_in_picture ) );
 	}
 
+	void Ui::hold_picture( bool held ) {
+		ui_command_t hold = command( ui_command_t::kind_t::hold_picture );
+		hold.m_value      = held ? 1 : 0;
+		send( std::move( hold ) );
+	}
+
 	void Ui::toast( const char* text, toast_t kind ) {
 		if( !valid_name( text ) )
 			return;

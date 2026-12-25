@@ -17,6 +17,9 @@ namespace p2sr::instant_restart {
 
 		// the longest a level's start is held: its savestate should be made long before.
 		constexpr float max_wait_seconds{ 10.0f };
+
+		// a landing this soon after the arrival is no savestate of its own: the player waits those ticks longer.
+		constexpr std::int32_t soon_ticks{ 4 };
 	}
 
 	// ---- set-up ---------------------------------------------------------------------
@@ -64,7 +67,7 @@ namespace p2sr::instant_restart {
 		if( !m_installed )
 			return;
 
-		if( m_step == step_t::making )
+		if( making( ) )
 			end_making( );
 
 		m_sources.m_events->remove_listeners( this );
@@ -94,8 +97,23 @@ namespace p2sr::instant_restart {
 		return m_moment.known( ) && m_run_start == m_sources.m_run_start( m_sources.m_context );
 	}
 
-	bool InstantRestart::start_kept( ) const {
-		return moment_known( ) && m_landing == landing( ) && m_sources.m_kept( m_sources.m_context );
+	// a coop run starts anew at its landing, so that one never is the arrival.
+	bool InstantRestart::lands_later( ) const {
+		const std::int32_t soon = m_sources.m_state->m_coop_role != coop_role_t::none ? 0 : soon_ticks;
+
+		return moment_known( ) && landing( ) > soon;
+	}
+
+	bool InstantRestart::landing_kept( ) const {
+		return lands_later( ) && m_landing == landing( ) && m_sources.m_kept( m_sources.m_context, start_t::landing );
+	}
+
+	// another partner's run starts at another time: that is still to come, unless the run had started before.
+	bool InstantRestart::arrival_kept( ) const {
+		const bool same_run = m_arrival_run_start == m_sources.m_run_start( m_sources.m_context );
+
+		return m_has_arrival && ( same_run || m_run_later ) &&
+		       m_sources.m_kept( m_sources.m_context, start_t::arrival );
 	}
 
 	bool InstantRestart::restart( ) {
@@ -104,13 +122,26 @@ namespace p2sr::instant_restart {
 
 		m_asked = std::chrono::steady_clock::now( );
 
-		if( start_kept( ) && m_sources.m_load( m_sources.m_context ) ) {
+		if( load_start( ) ) {
 			m_step = step_t::loading;
 			return true;
 		}
 
 		m_restarting = true;
 		return false;
+	}
+
+	bool InstantRestart::load_start( ) {
+		const bool lands = landing_kept( );
+		if( !lands && !arrival_kept( ) )
+			return false;
+
+		// a landing that is out of date goes while the level that may come from it still runs.
+		if( !lands )
+			drop_landing( );
+
+		m_loads = lands ? start_t::landing : start_t::arrival;
+		return m_sources.m_load( m_sources.m_context, m_loads );
 	}
 
 	void InstantRestart::loaded( bool worked, const char* why ) {
@@ -124,20 +155,32 @@ namespace p2sr::instant_restart {
 			return;
 		}
 
-		// cut to the start: the picture and the sound come in softly.
+		// cut to the start: the picture comes in softly.
 		m_sources.m_fade_in( m_sources.m_context );
+
+		// the player lands later: the arrival stays on screen until then.
+		if( m_loads == start_t::arrival && lands_later( ) ) {
+			m_sources.m_hold_picture( m_sources.m_context, true );
+			hold_player( );
+			make_landing( );
+
+			return;
+		}
+
+		// so does the sound.
 		m_sources.m_run( m_sources.m_context, unmute_command );
 
-		m_landed = true;
+		m_restarted = true;
 		m_sources.m_let_go( m_sources.m_context );
 	}
 
 	void InstantRestart::left( ) {
-		if( m_step == step_t::making )
+		if( making( ) )
 			end_making( );
 
 		m_step       = step_t::idle;
 		m_restarting = false;
+		m_restarted  = false;
 		forget( );
 	}
 
@@ -147,10 +190,17 @@ namespace p2sr::instant_restart {
 	}
 
 	void InstantRestart::forget( ) {
-		m_landing = none;
+		if( !m_installed )
+			return;
 
-		if( m_installed )
-			m_sources.m_drop( m_sources.m_context );
+		m_has_arrival = false;
+		m_sources.m_drop( m_sources.m_context, start_t::arrival );
+		drop_landing( );
+	}
+
+	void InstantRestart::drop_landing( ) {
+		m_landing = none;
+		m_sources.m_drop( m_sources.m_context, start_t::landing );
 	}
 
 	// the key always restarts.
@@ -168,31 +218,39 @@ namespace p2sr::instant_restart {
 			m_moment.forget( );
 			m_refused    = false;
 			m_restarting = false;
+			m_run_later  = false;
 		}
 
-		if( m_restarting && moment_known( ) && !m_refused && works( ) )
+		// out of challenge mode a level may also start from a save, anywhere in the map.
+		m_from_start = m_restarting || m_sources.m_state->m_challenge_mode || m_sources.m_fresh( m_sources.m_context );
+
+		if( m_from_start && !m_refused && works( ) )
 			begin_making( );
 	}
 
 	void InstantRestart::on_level_start( const level_start_event_t& event ) {
-		const bool restarting = std::exchange( m_restarting, false );
+		m_restarting  = false;
+		m_level_start = event.m_tick;
 
-		if( std::exchange( m_landed, false ) ) {
-			print_landing( event.m_tick );
-			return;
-		}
+		if( std::exchange( m_restarted, false ) )
+			print_restart( event.m_tick );
 
-		// out of challenge mode a level may also start from a save, anywhere in the map.
-		const bool from_start = restarting || m_sources.m_state->m_challenge_mode;
-		if( from_start && !moment_known( ) && works( ) )
+		if( m_from_start && !moment_known( ) && works( ) )
 			watch_start( );
 	}
 
-	void InstantRestart::print_landing( std::int32_t tick ) const {
+	void InstantRestart::print_restart( std::int32_t tick ) const {
 		using milliseconds_t = std::chrono::duration< double, std::milli >;
 
-		const milliseconds_t took    = std::chrono::steady_clock::now( ) - m_asked;
-		const float          seconds = static_cast< float >( m_go_tick - tick ) * m_sources.m_state->m_interval_per_tick;
+		const milliseconds_t took = std::chrono::steady_clock::now( ) - m_asked;
+
+		if( !moment_known( ) ) {
+			console_detail( "[p2sr] instant restart: at the start after %.0f ms\n", took.count( ) );
+			return;
+		}
+
+		const std::int32_t go_tick = m_sources.m_spawn_tick( m_sources.m_context ) + m_moment.ticks( );
+		const float        seconds = static_cast< float >( go_tick - tick ) * m_sources.m_state->m_interval_per_tick;
 
 		console_detail( "[p2sr] instant restart: at the start after %.0f ms, %.2f s before you can go\n", took.count( ),
 		                static_cast< double >( seconds ) );
@@ -201,22 +259,22 @@ namespace p2sr::instant_restart {
 	void InstantRestart::on_level_end( const level_end_event_t& ) {
 		stop_watching( );
 
-		if( m_step == step_t::making )
+		if( making( ) )
 			end_making( );
 
 		// the level goes for good, unless its kept start is on the way. a later load of the map starts anew: in or out
 		// of challenge mode it is another level.
-		if( m_step == step_t::idle )
+		if( m_step == step_t::idle && m_has_arrival )
 			forget( );
 	}
 
 	// three branches while there is nothing to do.
 	void InstantRestart::on_frame( const frame_event_t& event ) {
-		if( m_step == step_t::making )
+		if( making( ) )
 			make( event );
 
 		// switched off, or Run mode: the memory is of no use any more.
-		if( m_landing != none && m_step == step_t::idle && !works( ) )
+		if( m_has_arrival && m_step == step_t::idle && !works( ) )
 			forget( );
 
 		if( !m_moment.watching( ) )
@@ -236,7 +294,9 @@ namespace p2sr::instant_restart {
 	// ---- when the player can go -----------------------------------------------------
 
 	void InstantRestart::watch_start( ) {
+		// what was known, and the landing made for it, is another run's.
 		m_moment.forget( );
+		drop_landing( );
 		m_run_start = m_sources.m_run_start( m_sources.m_context );
 
 		Events&    events = *m_sources.m_events;
@@ -268,6 +328,9 @@ namespace p2sr::instant_restart {
 
 	void InstantRestart::on_run_start( const cm_timer_start_event_t& event ) {
 		m_moment.run_started( event.m_tick );
+
+		if( event.m_tick > m_level_start )
+			m_run_later = true;
 	}
 
 	// the drop follows the run's start: not if the partner changed since the level started.
@@ -278,17 +341,30 @@ namespace p2sr::instant_restart {
 
 	// ---- keeping a start ------------------------------------------------------------
 
-	// the level loaded: nobody hears it start, and the player's keys do nothing, until its start is kept.
-	void InstantRestart::begin_making( ) {
-		m_step    = step_t::making;
+	bool InstantRestart::making( ) const noexcept {
+		return m_step == step_t::arriving || m_step == step_t::landing;
+	}
+
+	// the player's keys do nothing, and nothing is heard.
+	void InstantRestart::hold_player( ) {
 		m_player  = m_sources.m_player( m_sources.m_context );
 		m_arrived = false;
 		m_waited  = 0.0f;
 		m_angles  = { };
 
-		m_sources.m_hold( m_sources.m_context );
 		m_sources.m_set_commands( m_sources.m_context, m_player, &stand_still, this );
 		m_sources.m_run( m_sources.m_context, mute_command );
+	}
+
+	// the level loaded: nobody hears it start until its start is kept. that is asked for at once: from the level's first
+	// frame on the game then goes no further than the player's arrival.
+	void InstantRestart::begin_making( ) {
+		m_step = step_t::arriving;
+		m_sources.m_hold( m_sources.m_context );
+		hold_player( );
+
+		if( !m_sources.m_save( m_sources.m_context, start_t::arrival ) )
+			give_up( "a savestate is being saved or loaded" );
 	}
 
 	void InstantRestart::make( const frame_event_t& event ) {
@@ -316,35 +392,64 @@ namespace p2sr::instant_restart {
 			m_sources.m_set_view( m_sources.m_context, m_player, m_angles );
 	}
 
-	// the first frame with the player: from here the time to the landing is known.
+	// the first frame with the player.
 	void InstantRestart::player_arrived( ) {
-		const std::int32_t spawn_tick = m_sources.m_spawn_tick( m_sources.m_context );
-
 		m_arrived = true;
 		m_sources.m_view( m_sources.m_context, m_player, m_angles );
-
-		m_landing = landing( );
-		m_go_tick = spawn_tick + m_moment.ticks( );
-		m_sources.m_hold_until( m_sources.m_context, spawn_tick + m_landing );
-
-		if( !m_sources.m_save( m_sources.m_context ) )
-			give_up( "a savestate is being saved or loaded" );
 	}
 
 	void InstantRestart::saved( bool worked, const char* why ) {
 		// it came too late, for a start that was given up.
-		if( m_step != step_t::making ) {
+		if( !making( ) ) {
 			forget( );
 			return;
 		}
 
-		if( worked ) {
-			m_landed = true;
-			end_making( );
-		}
-		else if( works( ) ) {
+		if( m_step == step_t::landing )
+			landed( worked );
+		else if( worked )
+			arrived( );
+		else if( works( ) )
 			give_up( why );
+	}
+
+	// the arrival is kept.
+	void InstantRestart::arrived( ) {
+		m_has_arrival       = true;
+		m_arrival_run_start = m_sources.m_run_start( m_sources.m_context );
+
+		if( m_sources.m_run_waits( m_sources.m_context ) )
+			m_run_later = true;
+
+		// a restart's level goes on to where the player lands.
+		if( m_restarting && lands_later( ) ) {
+			make_landing( );
+			return;
 		}
+
+		m_restarted = m_restarting;
+		end_making( );
+	}
+
+	// from the arrival on, faster, until the player lands.
+	void InstantRestart::make_landing( ) {
+		m_step    = step_t::landing;
+		m_landing = landing( );
+
+		const std::int32_t spawn_tick = m_sources.m_spawn_tick( m_sources.m_context );
+		m_sources.m_hold_until( m_sources.m_context, spawn_tick + m_landing );
+
+		if( !m_sources.m_save( m_sources.m_context, start_t::landing ) )
+			landed( false );
+	}
+
+	// the player is there. where it wasn't kept, the next restart comes from the arrival again.
+	void InstantRestart::landed( bool kept ) {
+		if( !kept )
+			drop_landing( );
+
+		m_restarted = true;
+		end_making( );
 	}
 
 	// the player gets the controls, and the level starts for everyone.
@@ -352,6 +457,7 @@ namespace p2sr::instant_restart {
 		m_step = step_t::idle;
 		m_sources.m_set_commands( m_sources.m_context, m_player, nullptr, nullptr );
 		m_sources.m_run( m_sources.m_context, unmute_command );
+		m_sources.m_hold_picture( m_sources.m_context, false );
 		m_sources.m_let_go( m_sources.m_context );
 	}
 

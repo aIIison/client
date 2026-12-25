@@ -115,9 +115,10 @@ namespace p2sr {
 
 		std::int32_t own_player( ) const;
 
-		bool start_kept( ) const;
 		bool restart_at_once( );
-		bool request_start( bool load );
+		bool start_kept( instant_restart::start_t start ) const;
+		bool save_start( instant_restart::start_t start );
+		bool load_start( instant_restart::start_t start );
 		void start_done( const savestate_done_t& result );
 
 		void on_map_loaded( const map_loaded_event_t& event );

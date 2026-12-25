@@ -212,6 +212,9 @@ namespace p2sr {
 		if( !m_demo_recorder || m_hooks_removed )
 			return;
 
+		// the game's search paths came back too, maybe from before it had the demos' folder.
+		copy_text( m_demo_folder, saved.m_folder );
+
 		copy_text( m_demo_name, saved.m_recording.m_name );
 		m_demo_waiting = saved.m_waiting;
 

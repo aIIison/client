@@ -55,6 +55,11 @@ namespace p2sr {
 		return !globals || globals->eLoadType == sdk::MapLoad_LoadGame;
 	}
 
+	bool EngineBridge::fresh_level( ) const noexcept {
+		const sdk::CGlobalVars* globals = loaded_server( );
+		return globals && globals->eLoadType == sdk::MapLoad_NewGame;
+	}
+
 	bool EngineBridge::teleport( std::int32_t player, const vector_t* position, const vector_t* angles,
 	                             const vector_t* velocity ) {
 		sdk::CBasePlayer* entity = server_here( ) ? player_entity( player ) : nullptr;

@@ -195,6 +195,9 @@ namespace p2sr {
 			m_shade.start( 0.0f, ui_clock( ) );
 			m_shaded = true;
 			break;
+		case kind_t::hold_picture:
+			hold_picture( command.m_value != 0 );
+			break;
 		case kind_t::toast:
 			show_toast( command.m_text, command.m_value );
 			break;

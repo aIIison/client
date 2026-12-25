@@ -88,6 +88,10 @@ namespace p2sr {
 		// the game's picture, HUD included, fades in from the screens' dark background, after a cut to another moment.
 		void fade_in_picture( );
 
+		// held: the game's next picture stays on screen, while the game runs on under it. let go of, it fades into what
+		// the game shows by then. the HUD and the screens are drawn over it as ever.
+		void hold_picture( bool held );
+
 		// a short message in the corner; the text is copied.
 		void toast( const char* text, toast_t kind = toast_t::info );
 

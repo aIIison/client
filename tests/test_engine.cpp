@@ -8,6 +8,7 @@
 #include "fake_command.h"
 #include "tier1/functor.h"
 #include "savestates/arena.h"
+#include "savestates/pin_set.h"
 #include "mod_console.h"
 #include "bridge/save_redirect.h"
 #include "steam_user.h"
@@ -571,6 +572,58 @@ namespace p2sr::tests {
 			return arena::check( error, sizeof( error ) );
 		}
 
+		// how many videos a set of them closed for good.
+		int g_closed_videos{ };
+
+		void close_video( void* ) {
+			++g_closed_videos;
+		}
+
+		// slot 0 is saved, a video opens, slot 1 is saved.
+		void open_between( savestates::PinSet< 4 >& videos, void* video ) {
+			g_closed_videos = 0;
+			videos.pin( 0 );
+			videos.created( video );
+			videos.pin( 1 );
+		}
+
+		// a video goes with its last savestate, but not after a load of one without it: its memory is another's then.
+		bool test_pinned_videos( ) {
+			int video{ };
+
+			// still in the level that has it.
+			savestates::PinSet< 4 > closed;
+			open_between( closed, &video );
+			if( closed.destroyed( &video ) )
+				return false;
+
+			closed.unpin( 1, &close_video );
+			if( g_closed_videos != 1 )
+				return false;
+
+			savestates::PinSet< 4 > lost;
+			open_between( lost, &video );
+			lost.discard( 0, &close_video );
+			lost.revive( 0 );
+			lost.unpin( 1, &close_video );
+			if( g_closed_videos != 0 )
+				return false;
+
+			// another one at the same address leaves the savestate its own.
+			savestates::PinSet< 4 > shared;
+			open_between( shared, &video );
+			shared.discard( 0, &close_video );
+			shared.revive( 0 );
+			shared.created( &video );
+			if( !shared.destroyed( &video ) )
+				return false;
+
+			shared.discard( 1, &close_video );
+			shared.revive( 1 );
+
+			return g_closed_videos == 0 && !shared.destroyed( &video );
+		}
+
 		// a save name that isn't moved leaves the output alone.
 		bool name_kept( const char* name, const char* run_saves ) {
 			char out[ 260 ];
@@ -717,6 +770,7 @@ namespace p2sr::tests {
 		    { "command_wrap_missing", test_command_wrap_missing },
 		    { "video_mode_from_config", test_video_mode_from_config },
 		    { "arena_big_blocks", test_arena_big_blocks },
+		    { "pinned_videos", test_pinned_videos },
 		    { "aliases", test_aliases },
 		};
 	}

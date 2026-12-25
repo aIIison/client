@@ -44,8 +44,8 @@ upload. No new guard is needed. The route line is practice only too (Decided, 1)
 ### What the player sees
 
 - In a game started with instant savestates, in Practice, the **Restart** key (`p2sr_restart`) and auto-restart put the
-  level back at once, without a loading screen. Nothing has to be saved first: the first restart in a level prepares it
-  and takes about a second longer, every later one is instant.
+  level back at once, without a loading screen, from the first restart on. Nothing has to be saved first: every load of
+  a level keeps its start.
 - **Session settings > Savestates & bookmarks > Instant restart**, on by default. The row is there because the state
   costs memory. Without instant savestates it says what they need, as the savestate controls do.
 - **A real restart** stays available: **Restart** in the pause menu loads the level again (its note says so), and
@@ -62,19 +62,16 @@ load takes 10 to 24 ms, or 29 to 46 ms when another savestate was the last one s
 
 ### When the state is made
 
-**At the first restart in a level, a lead-in before the player can go.**
-1. **While the level is first played, the client notes when the player could go**, as a server tick from the level's
-   start: the drop in coop, the elevator door in single player. A level without either has the tick on which the player
-   gets their controls. A restart before that moment is a real one, as today.
-2. **The first restart is a real restart.** The player's keys and mouse are held back and the wait runs at 10 times the
-   speed with the picture covered, as the recorded partner's start does (`hurry`, `RunStartHold`), up to the lead-in.
-   There the state is made and the player gets their controls. So it holds the level's untouched start: nobody has moved
-   in the elevator, whatever they did the first time.
-3. **Every later restart loads that state.** Keys held at that moment count at once (#1402), so a prewalk can be held
-   from the first frame.
-
-This is better than a state on the level's first frame. The game has settled, so p2-practice's graphics crash can't come
-up; a level that is played once costs no time and no memory; and the wait is skipped once instead of at every restart.
+**On every load of a level in Practice, as the player arrives** (#1954; at first it was the first restart, a real one).
+1. **The arrival:** nobody hears the level start until the state of its untouched start is made, behind the loading
+   screen. A restart loads it at once, also before anyone knows when the player can go.
+2. **While the level is first played, the client notes when the player could go**, as a server tick from the level's
+   start: the drop in coop, the elevator door in single player.
+3. **The next restart makes the landing**, a lead-in before that moment. It loads the arrival, shows its picture, and
+   the game runs on under it, fast and silent, exactly to the landing's tick. There a second state is made and the
+   player gets their controls. A restart that has to load the level does the same behind the loading screen.
+4. **Every later restart loads the landing.** Keys held at that moment count at once (#1402), so a prewalk can be held
+   from the first frame. Another lead-in makes another landing from the arrival.
 
 **The demo:** `Demos` starts recording at `level_start` (`src/features/demos/demos.cpp`). A state must not hold a
 half-written file, so the recording starts only after the state is made or loaded: each attempt gets a demo of its own.
@@ -110,11 +107,13 @@ when there is none. The bridge then does around the load what `LevelShutdown` an
 |---|---|
 | Instant savestates off, Run mode, the row off, a coop guest | restarts exactly as today |
 | Not enough memory | `prepare` (`snapshots.cpp`) refuses when less than the state plus 1 GB is free. One notice says so; restarts are real ones |
-| Practice switched on in the middle of a level | the moment to go isn't known if it is past; the first restart is a real one and notes it, the second makes the state |
-| Another map, a changed video mode | the state is dropped (as every savestate); the next restart makes a new one |
-| The level loads again (a death, Reload level) | the state is dropped; the next restart makes a new one |
-| Another lead-in is chosen | the next restart makes a new state |
-| A save is loaded, outside challenge mode | nothing changes: the state is only ever made by a restart |
+| Practice switched on in the middle of a level | the first restart is a real one, and keeps the start |
+| Another map, a changed video mode | the states are dropped (as every savestate); the next load of a level makes new ones |
+| The level loads again (a death, Reload level) | the states are dropped, and that load keeps its start |
+| The level goes while its start is made | nothing is kept |
+| Another lead-in is chosen | the next restart makes its landing from the arrival |
+| Another partner's run | the same, unless the run may have begun before the arrival: then the level loads |
+| A save is loaded, or the player walks in from the level before, outside challenge mode | no start is kept; the first restart is a real one and keeps it |
 | The load fails | the console command runs in the same frame, so the key always restarts |
 
 **Settings go back with a savestate.** Console variables and key binds are game memory; what is kept is only held keys
@@ -123,9 +122,8 @@ new sensitivity. So a change on a settings screen, a modpack change or another r
 restart is a real one and makes a new state.
 
 **Memory.** Each savestate takes 325 to 375 MB on Windows and 490 to 630 MB on Linux in WSL (`docs/re/savestates.md`).
-So on Windows: about 350 MB for restarts, 700 MB with a takeover's state, 1 GB with one slot of the player's as well.
-After the player used a slot of theirs, the next restart takes the 29 to 46 ms. **How long a save takes is written
-nowhere**; issue 2 measures it, as it lengthens the first restart.
+So on Windows: about 350 MB for the arrival, 700 MB with a landing, 1 GB with one slot of the player's as well. After the
+player used a slot of theirs, the next restart takes the 29 to 46 ms.
 
 ### As built
 
@@ -133,32 +131,42 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   there is no choice of its own for that. Coop has none: the start is kept where the timer starts for the second time,
   as the run begins, 1.2 s before the drop.
 - **The moment to go** comes from the entity inputs in `docs/re/savestates.md`, "When the player can go"
-  (`src/features/run/start_moment.cpp`), and from the player walking off. Before it was seen once, restarts are real.
+  (`src/features/run/start_moment.cpp`), and from the player walking off. Before it was seen once, a restart goes to the
+  arrival.
   A teleport or noclip while a start is watched tells nothing. The moment and the landing both count from the server
   tick the player came in at.
 - **Everyone hears one start.** While the start is made, the bridge holds the level back (`StartHold`): the game counts as
   loading, and `restart`, `level_start`, `player_spawn` and `cm_timer_start` come once it is kept, as after each load.
+- **A start is kept on its exact tick, also with slow frames.** It is asked for before the level's first frame. Up to its
+  tick each frame runs the ticks it is told to, however long it takes (`host_framerate`, `Rush::step`), and there the game
+  stands still while the engine's threads go idle (`drain_frames`).
+- **The game's picture is held on screen** while a landing is made without a loading screen, and fades into the game's
+  own at the end (`Ui::hold_picture`). A landing up to 4 ticks after the arrival isn't made: the restart starts at the
+  arrival, as on most elevator maps with 3 s.
+- **An instant restart tells `restart` too when the level had just loaded** (`LevelTracker::restarted`). The folder demos
+  may be written to goes with the state, as the game's search paths do.
 - **A changed setting doesn't make the state old:** the player's options and binds are put back after every load
   (`put_options_back`), after an instant restart `sv_cheats` and `host_timescale` too, as a real one keeps them. Another
   wait or modpack does.
 - **Every load of a level drops the state,** also one of the same map, and its memory is free at once, as when the row
   goes off or Run mode comes on. It could be kept: a savestate works after its level ended (`docs/re/savestates.md`,
   "The paint blobs' threads").
-- **Measured** (`tests/game/instant_restart.ps1`, Release, Windows, 20 restarts each): from the key to playing 54 to
-  80 ms, 57 on average, instead of 511 to 578 with a load; right after a savestate of the player's own 111. The first
-  restart, which keeps the start, takes 0.55 to 0.67 s, 1.7 where 2.5 s of a lift ride are skipped. The door opens the
-  chosen time after the landing to the tick, and a held key counts from the first server tick.
+- **Measured** (`tests/game/instant_restart.ps1`, Release, Windows): from the key to playing 38 to 73 ms, instead of
+  345 to 812 with a load. The restart that makes a landing 2 s into the start takes 0.15 to 0.23 s, or 1.0 s at 28
+  frames a second. The arrival and the landing are on the same tick at 30, 60 and 300 frames a second, and a held key
+  counts from the first server tick.
+- **What it costs a load** (measured with #1954): the save itself 49 to 65 ms and 347 to 365 MB on `sp_a1_intro3`, 58 to
+  63 ms and 408 MB on `sp_a4_finale1`, 54 to 57 ms and 372 MB on `mp_coop_doors`; a landing takes as much once more. A
+  whole reload isn't longer for it: 377 to 422 ms with it, 474 to 538 where the save is refused, one of each.
 - **Solo Co-op:** the moment to go is the drop, with a recorded partner and without one. A start is kept for the run
-  start it was seen with (`EngineBridge::run_start`): another partner's run, or the partner switched off, takes a real
-  restart first. From the landing on, what is left of the wait for the partner's run goes at normal speed.
+  start it was seen with (`EngineBridge::run_start`): with another partner's run, or none, a restart goes to the arrival,
+  and when to go is seen anew. The landing also waits for the run to begin, which isn't on the same tick each time.
 - **The partner starts its run anew** at each landing, as at a real restart, as the landing is always before the drop:
   it needs no clock of its own for the hidden slot, so those stay nine.
-- **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 61 to 80 ms, 68 on
-  average, instead of 850 with a load; the partner starts its run on the run's own tick in 20 of 20. With a partner a
-  real restart reaches the drop after 2.9 s, as it hurries through the wait, and one that lands 3 s before it after
-  3.1: a shorter wait is what saves time there. Without a partner it is 1.35 s instead of 2.3.
-- **Two hidden slots** after the nine, one of them a takeover's lead-in. A takeover keeps no level start, so at most one
-  is in use.
+- **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 41 to 46 ms, 106 to 154 the time
+  it is made, instead of 461 to 536 with a load; the partner starts its run on the run's own tick each time.
+- **Two hidden slots** after the nine: the arrival's, and one that the landing shares with a takeover's lead-in. A
+  takeover keeps no level start.
 
 **New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
 `RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.

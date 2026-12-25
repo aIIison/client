@@ -69,7 +69,7 @@ namespace p2sr {
 		struct frame_t {
 			bool                           m_in_map;  // a map runs and nothing loads
 			const char*                    m_map;
-			bool                           m_hold;     // not in this frame (an online guest's data is on its way)
+			bool                           m_hold;     // not in this frame (a guest's data or a level's start is on its way)
 			const char*                    m_refusal;  // it can't run at all, and why; null when it can
 			const savestates::kept_span_t* m_kept;     // what a load leaves as it is; null for nothing more
 		};

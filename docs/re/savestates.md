@@ -96,6 +96,10 @@ map drops them.
   mssmp3.asi).
 - *Bink videos:* one open at the save and closed later would come back closed, and one opened since would stay open
   in Bink while the load frees it.
+- *Decoders and videos of a savestate that isn't there any more:* both have a part in the arena. After a load of a
+  savestate from before one opened, other things are in that part, so dropping the later savestate can't close it: it
+  crashed the game in `binkw32.dll` or `vaudio_miles.dll`. It is forgotten instead, and what it has outside the arena stays
+  open until the game ends (`pin_set.h`).
 
 **The demo recorder over a load.** `CDemoRecorder` is in the arena, so a load puts it back to the recording of the save,
 running and with its file open; the client's own trackers (`DemoRecorderData`, `Demos`, the stamps) follow it.

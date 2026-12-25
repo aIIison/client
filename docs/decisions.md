@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · The first restart in Practice is instant too
+**Decision:** with instant savestates, every load of a level in Practice keeps the level's start, as early as it can, so
+a restart is instant from the very first one on. The screen shows the start at once, whatever is still made behind it.
+**Means:** issues 1954 and 1953. It replaces a part of "Instant restarts, takeover and the route line" (2026-12-23): the
+first restart loaded the level. A second savestate, where the player lands before they can go, is made from the first
+once it is known when that is. docs/practice-takeover-plan.md, section 1, has the rules, and what a load now costs.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A full game run that skipped a map never counts
 **Decision:** a run that came to one of its maps without the one before it, by a save or the console, goes on and finishes
 as shown, but it is never stored: no PB, no gold and no attempt. It says "skipped a map". Going back to an earlier map is

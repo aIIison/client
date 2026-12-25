@@ -187,6 +187,7 @@ namespace p2sr {
 			remove_screen,  // Ui::remove_screen
 			preload,        // UiBackend::preload
 			fade_in_picture,
+			hold_picture,  // m_value: held, or let go of
 		};
 
 		// one field of a bound list row, with its name copied.
@@ -557,6 +558,8 @@ namespace p2sr {
 		void          update_contexts( );
 		bool          draw_layers( const world_frame_t& world, bool documents );
 		void          fade_shade( );
+		void          hold_picture( bool held );
+		void          draw_held( );
 		void          capture_backdrop( );
 		void          take_still( );
 		bool          still_frame( );
@@ -726,6 +729,12 @@ namespace p2sr {
 		// the shade the game's picture fades in from (Ui::fade_in_picture), while it is there. render thread only.
 		screen_fade_t m_shade;
 		bool          m_shaded{ };
+
+		// the game's picture that stays on screen (Ui::hold_picture): whether the next frame copies it, and its opacity
+		// while it is there. render thread only.
+		bool          m_hold_wanted{ };
+		bool          m_holding{ };
+		screen_fade_t m_hold;
 
 		// p2sr_test_pointer: steps waiting (guarded by m_command_mutex), the
 		// pointer and its arrow (render thread), and p2sr_test_record.

@@ -232,6 +232,16 @@ namespace p2sr {
 		return ( std::max )( at_least, static_cast< std::int32_t >( ticks ) );
 	}
 
+	std::int32_t EngineBridge::ticks_to_start( ) const noexcept {
+		if( const std::int32_t ticks = m_start_hold.step( current_tick( ) ) )
+			return ticks;
+
+		// both robots' games ask for a coop run, which takes frames: it isn't on the same tick each time.
+		const bool run_comes = m_role != coop_role_t::none && m_StartRun.installed( ) && !m_run_start.started( );
+
+		return m_start_hold.lands( ) && run_comes ? 1 : 0;
+	}
+
 	void EngineBridge::StartRun( sdk::CPortalMPGameRules* rules ) {
 		// kept back: on_game_frame starts it when it is due.
 		EngineBridge* bridge = active( );

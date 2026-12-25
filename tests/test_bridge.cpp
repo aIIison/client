@@ -429,7 +429,8 @@ namespace p2sr::tests {
 			RunStartHold start;
 
 			// no partner: nothing waits.
-			const bool at_once = !start.waits( ) && !start.keep( &rules, 104 ) && !start.due( 105 );
+			const bool at_once = !start.waits( ) && !start.started( ) && !start.keep( &rules, 104 ) && start.started( ) &&
+			                     !start.due( 105 );
 
 			// a partner whose run's tick isn't known yet holds the start.
 			start.level_end( );
@@ -461,31 +462,6 @@ namespace p2sr::tests {
 
 			return at_once && unknown && kept && again && slower && back && let_go && !start.keep( &rules, 104 ) &&
 			       !start.waits( );
-		}
-
-		// a level's kept start leaves the rest of the wait to the player, at normal speed: in the level it was kept
-		// in and after each load of it, but not in the next level.
-		bool test_run_start_rest( ) {
-			int          rules{ };
-			RunStartHold start;
-			start.want( 298 );
-			start.keep( &rules, 104 );
-			if( !start.hurries( 118, 12 ) )
-				return false;
-
-			start.play_rest( );
-			const RunStartHold saved = start;
-			if( start.hurries( 118, 12 ) || !start.waits( ) )
-				return false;
-
-			start.level_end( );
-			start.keep( &rules, 104 );
-			if( !start.hurries( 118, 12 ) )
-				return false;
-
-			start.restore( saved );
-
-			return !start.hurries( 118, 12 ) && start.due( 298 ) == &rules;
 		}
 
 		// every level event fires exactly once, and restart only for the same
@@ -528,8 +504,16 @@ namespace p2sr::tests {
 			level.level_shutdown( );
 			level.frame( false, false, false, restart );
 			level.map_loaded( "sp_a1_intro2" );
+			const LevelTracker arrival = level;
 
-			return level.frame( true, true, false, restart ) && !restart;
+			if( !level.frame( true, true, false, restart ) || restart )
+				return false;
+
+			// a savestate from before that start brings it back: a restart.
+			level = arrival;
+			level.restarted( );
+
+			return level.frame( true, true, false, restart ) && restart;
 		}
 
 		// a batch of user commands: the newest first, then backups; only the
@@ -833,7 +817,6 @@ namespace p2sr::tests {
 		    { "menu_start", test_menu_start },
 		    { "crouch_fly_tracker", test_crouch_fly_tracker },
 		    { "run_start_hold", test_run_start_hold },
-		    { "run_start_rest", test_run_start_rest },
 		    { "batch_buttons", test_batch_buttons },
 		    { "replace_commands", test_replace_commands },
 		    { "held_buttons", test_held_buttons },
