@@ -17,7 +17,7 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
 ### Goals
 - **Fast**: performance is a feature. Our own code costs close to nothing per frame, and we
   ship p2boost's performance work on top, so the client is faster than the stock game.
-- **Instant**: boot straight into our menu. No intro videos, no menu background map, no workshop UI.
+- **Instant**: boot straight into our menu. No intro videos, no menu background map.
 - **Both platforms**: Windows and Linux are both first-class. A feature isn't done until it
   works on both.
 - **Professional**: one design system, quiet HUD, no "cheat menu" look. See the [mockups](mockups/).
@@ -487,7 +487,7 @@ landed, `util/memory/` and `engine/` build on both OSes.
 | 2.3 | **Demos**: auto record, naming, PB flagging, demo index in store | 1.3, 1.4 |
 | 2.4 | **HUD system**: HUD layer, element registry, timer/speed/inputs/status elements | 1.2, 1.5, 2.2 for timer element |
 | 2.5 | **Settings screen**: searchable settings with descriptions, bind editor | 1.4, 1.5 |
-| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no workshop/puzzlemaker UI | 1.1, 1.6 |
+| 2.6 | **Front-end trims**: skip intro, no background map, stock menu hidden, no puzzlemaker UI | 1.1, 1.6 |
 | 2.7 | **Port p2boost performance fixes (Windows)**: every fix from p2boost's `src/fixes/` and its performance features, `pending_approval` run status (`allowed` since #580), `p2sr_performance` switch | 0.6, 1.3 |
 | 2.8 | **Benchmark harness**: port `bench.ps1` to pwsh 7 on both OSes (net console, ABBA rounds, confidence intervals) | 1.1, 1.6 |
 | 2.9 | **Mod loader**: discover and validate mods, load native libraries, implement the v1 API over the internal contracts, safe mode, Mods screen backend | 1.7, 1.3, 1.4, 1.2 |

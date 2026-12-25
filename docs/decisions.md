@@ -24,6 +24,21 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · Workshop maps and RTI come to the client
+**Decision:** the client supports workshop maps, so nobody has to go back to the stock game to play them: a page to find,
+download and play them, and an end that leads on. RTI, the Randomized Testing Initiative, becomes a Full game category.
+PortalRex builds it, on both OSes. The run history may hold up to 256 splits instead of 64, as an RTI run has one per map.
+**Means:** issue 1910 lists the tasks in order. It replaces "Workshop maps don't download while the client runs"
+(2026-12-01) in part: the game's own background sync stays paused, because it crashes on big maps, but a map the player
+picks is downloaded into the client's own folder. The plan no longer rules out a workshop UI. RTI and its use of
+PortalRunner's map server wait until its moderators have answered the maintainer.
+
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · Each demo of a workshop map counts as one
+**Decision:** the demo clean-up counts a workshop map's demos one by one, as on the official chambers: the newest stay,
+and PBs always.
+**Means:** the answer to issue 1885, built with issue 1903. No release has ever saved a demo of a workshop map, so there
+are no older ones that this could delete.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A greyed entry of the pause menu says why
 **Decision:** an entry of the pause menu that can't act takes the focus like the others, from the keys and the mouse, and
 the bottom line says why it can't act. Pressing it only says so once more.
@@ -3103,6 +3118,6 @@ replaced decision appears only in its current form.
 - Hot-reloadable modpacks from user data, as VPKs at the head of the list; a loose VPK counts. [12-01](decisions-archive.md#2026-12-01--maintainer--modpacks-start-now-practice-only) (also 11-30, 12-07)
 - Modpacks: any in Practice; in Run mode only approved ones (by content) or ones of listed textures only, and one still mounted makes the run not legal ([12-18](#2026-12-18--maintainer--run-mode-allows-listed-custom-textures-without-modpack-approval)); never change collision. [12-02](decisions-archive.md#2026-12-02--maintainer--modpacks-mark-a-run-only-while-one-is-loaded) (also 12-01, 12-02)
 - Switching a modpack off is safe; a change in a map restarts the level; mod changes restart only if safe, else quit. [12-02](decisions-archive.md#2026-12-02--maintainer--a-modpack-change-applied-in-a-map-restarts-the-level) (also 12-02, 12-08)
-- Workshop maps don't download while the client runs. [12-01](decisions-archive.md#2026-12-01--maintainer--workshop-maps-dont-download-while-the-client-runs)
+- Workshop maps: only what the player picks is downloaded, into the client's own folder; the game's own sync stays paused. [12-25](#2026-12-25--maintainer--workshop-maps-and-rti-come-to-the-client) (also 12-01)
 - Portal gun options; the disappearing gun fix is always on. [12-02](decisions-archive.md#2026-12-02--maintainer--the-portal-guns-view-model-options-come-over-from-sourceautorecord)
 - Heavy entities sent when hosting coop; Steam logon kept, except a player not logged on ([12-11](#2026-12-11--maintainer--a-player-steam-reports-as-not-logged-on-is-dropped)); slot serials practice only. [12-02](decisions-archive.md#2026-12-02--maintainer--heavy-entities-are-always-sent-when-hosting-coop-as-blue) (also 12-02)
