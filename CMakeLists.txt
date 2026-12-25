@@ -352,6 +352,7 @@ add_executable(p2sr_tests
   tests/test_livesplit_import.cpp
   tests/test_viewsnaps.cpp
   tests/test_viewsnaps_routes.cpp
+  tests/test_viewsnaps_files.cpp
   tests/test_viewsnaps_base.cpp
   tests/test_viewsnaps_arm.cpp
   tests/test_map_presses.cpp

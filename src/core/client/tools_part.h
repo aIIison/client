@@ -107,7 +107,7 @@ namespace p2sr {
 		char m_edit_triggers_map[ max_store_map ]{ };
 
 		// viewsnaps (docs/viewsnaps-plan.md).
-		std::string               m_user_routes;  // the player's own routes; m_viewsnaps and its page point to it
+		std::string               m_user_routes;  // the player's own routes; m_viewsnaps points to it
 		viewsnaps::Viewsnaps      m_viewsnaps;
 		viewsnaps::BaseInstaller  m_base_viewsnaps;  // the shipped routes into user data
 		std::string               m_viewsnap_base;   // viewsnap_base( ), once chosen

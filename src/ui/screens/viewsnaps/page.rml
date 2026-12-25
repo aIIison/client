@@ -20,9 +20,10 @@
 
 		The player's routes come first (yours of them) and replace the community's
 		for their map; in both lists the map loaded now comes first. Tags say whose
-		a route is, whether its map arms it and which map is loaded, and the line on
-		top counts both lists. The player's files that can't be read (broken) are
-		named with the reason before them.
+		a route is, whether its map arms it (in_use: on the map loaded now the one
+		that arms where the player is) and which map is loaded, and the line on top
+		counts both lists. The player's files that can't be read (broken) are named
+		with the reason before them.
 
 		Use picks which of a map's routes arms; Edit opens the route editor on the
 		player's; Make it yours copies the community's first. Revert, or Delete
@@ -91,7 +92,7 @@
 							<div class="setting-label map-line">
 								{{ route.title }}<span data-if="route.name != ''"> &#183; {{ route.name }}</span><span class="map-name" data-if="route.title != route.map">{{ route.map }}</span>
 								<span class="badge map-tag" data-class-accent="route.yours">{{ route.yours ? 'Your route' : 'Community route' }}</span>
-								<span class="badge accent map-tag swap" data-class-hidden="route.can_use">In use</span>
+								<span class="badge accent map-tag swap" data-class-hidden="!route.in_use">In use</span>
 								<span class="badge behind map-tag swap" data-class-hidden="!route.current">Loaded now</span>
 							</div>
 							<div class="setting-description">{{ route.detail }}</div>

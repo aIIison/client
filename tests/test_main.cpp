@@ -146,6 +146,7 @@ namespace p2sr::tests {
 		    livesplit_import_tests,
 		    viewsnaps_tests,
 		    viewsnaps_routes_tests,
+		    viewsnaps_files_tests,
 		    viewsnaps_base_tests,
 		    viewsnaps_arm_tests,
 		    map_presses_tests,

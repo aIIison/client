@@ -148,8 +148,9 @@ struct snap_route_t {
 ```
 
 - **Routes are stored as the trigger sets are** (#1306): one `<map>.viewsnaps.json` per map
-  (`{ "version", "credit", "routes" }`), read once at start, never per frame. A file of the player's that can't be read
-  isn't used: Settings › Viewsnaps and `p2sr.log` name it with the reason.
+  (`{ "version", "credit", "routes" }`), never read per frame. The base set is read once at start. The player's files are
+  read again when Settings › Viewsnaps opens, when an import is previewed, and before one is written or deleted. One that
+  can't be read isn't used: Settings › Viewsnaps, and `p2sr.log` at the start, name it with the reason.
   - **Base set:** `src/features/viewsnaps/base/`, shipped as `<core folder>/viewsnaps/base/`, is
     handled as the trigger base sets are (docs/triggers.md, "The base set"; #1369). It was
     converted from srconfigs' `viewsnap.cfg` (Unlicense, `p2sr/srconfigs`, file
@@ -162,7 +163,7 @@ struct snap_route_t {
       `<user data>/viewsnaps/base/`, replacing it as a whole when it differs, unless the installed
       set came online from a later commit. The client reads that folder; the shipped one only
       while nothing is installed yet or the shipped commit is later (`base_to_read`, chosen once
-      per start for the feature and its page).
+      per start).
     - **Updated online:** then, unless **Keep community routes up to date**
       (`viewsnaps_base_updates`, Settings › Viewsnaps, on by default) is off, the same worker asks
       GitHub for srconfigs' latest commit at most once a day (`<user data>/viewsnaps/update.json`).
@@ -177,7 +178,7 @@ struct snap_route_t {
     set, as a trigger set is (#1315): the player's file for the map replaces its base file as a
     whole (an empty file too), else the base file is used; never both. An edit in the route
     editor panel or Record snap writes the whole set as the player's file, so the first edit of
-    a base set makes it their own; Reset to base deletes only their file. The base files change
+    a base set makes it their own; Reset to community deletes only their file. The base files change
     only with a client update, and a player's file is never touched by one. Share (the shared
     Share panel, kind `viewsnaps`) exports a map's set as a code or file and imports one for the
     map loaded, which replaces the player's own; the panel says so when there is one. Format
@@ -187,7 +188,18 @@ struct snap_route_t {
     `divider` is dropped, and the file is rewritten once at start. A version 1 file (from when
     the player's routes sat beside the base ones) also gets the base routes it didn't replace
     appended. The converter locks an axis a srconfigs snap doesn't turn. Routes an older version kept in the config
-    (`viewsnaps.routes`) join their map's set at the next start, silently.
+    (`viewsnaps.routes`) join their map's set at the next start, silently; those whose file can't be changed then
+    wait there.
+    - **Only a file that is as the client left it is changed** (#1918). Before each write or delete the client reads it
+      again, and waits up to half a second for one that another program holds. One that can't be read in full, or that a
+      newer client made, stays as it is and the edit is refused; only an import may replace it, and says so before. One
+      that changed meanwhile is taken in, and the player makes the edit again on what it holds now. Routes that can't be
+      saved are used until the game closes.
+    - **A file is for the map it is named after,** whatever map its routes name. The game names a workshop map
+      `workshop/<number>/<file>`, and a new version of it gets another number: its routes go by the file alone
+      (`route_map`), so the new version has them. Two workshop maps with the same file name therefore share their routes:
+      nothing tells them from two versions of one map. One with the file name of a map of the game's has its routes in
+      `workshop_<file>`, as that chamber's fit nothing there.
   - **Which route a map arms** is kept per map in `viewsnaps.picks` (`picks_setting`; one
     `<map> <key>` line each, the key from `pick_key`, matched by `pick_matches`) and set with
     `Viewsnaps::pick`; it is chosen on Settings, not in the route editor. Route choices come only
@@ -195,9 +207,15 @@ struct snap_route_t {
     key after its prefix (`viewsnap_crazy_box=hard` for a srconfigs choice route); the row follows
     each edit and import at once. With no pick the first route in the file that holds arms. A pick goes
     by the route's name: a new route gets a free one, a rename takes the pick along and is refused a
-    name that another route of the same place has, and a deleted route takes its pick with it. The
-    old `viewsnap_crazy_box` and
+    name that another route of the same place or the map's picked route has, and a deleted route takes
+    its pick with it. The old `viewsnap_crazy_box` and
     `viewsnap_secret_panel` settings are gone; a value they kept moves into the picks once.
+    - A reset or an import that takes the picked route away leaves the map's line in the setting, so that the choice
+      comes back with the community's route. It never goes to another one: before a route with that name is saved,
+      whether made, renamed or imported, the line is taken out (#1918).
+    - `route_for` finds the route that arms where the player is, and so what the route editor and Settings › Viewsnaps
+      call in use. On a map that isn't loaded, that is every route that arms in one way or another it is played
+      (`routes_in_use`). It is found again at each load, and when Practice is switched in the level.
 - The place filter reuses Load rules' place and category (`import/load_rule.h` and
   `features/load_rules/`), so srconfigs' `cm_only`, `non_cm_only` and `cat_only` map one to one. For a route, Practice
   counts as the mode the chamber was loaded in (`route_conditions`).
@@ -217,9 +235,11 @@ struct snap_route_t {
   500, shown only while the automatic one is off), Arm when the map loads (on by default, #1396), Show
   the hint (on by default since #1396), and one route choice row per map with several
   routes (Session shows only the map loaded). With Arm when the map loads on, a challenge
-  mode load arms the route's first snap, in Practice too; nothing else arms at a load (#1314). It needs a key for Arm
+  mode load arms the route's first snap, in Practice too; nothing else arms at a load (#1314), and a demo's load arms
+  nothing. It needs a key for Arm
   next snap, its own or that of a custom action that runs it (#1853): without one a load, and Try snap in the route
-  editor, arm nothing and say why. Switched off, it puts back a snap that a load armed. It arms at the map load itself
+  editor, arm nothing and say why. Switched off, it puts back a snap that a load armed, and so does the next load that
+  arms none. It arms at the map load itself
   (the client's level init), before any
   frame of the map reads the mouse, so the player's first input, and anything the mouse moved
   during the load, is already divided; the restart told at the level start after it leaves the
@@ -244,8 +264,8 @@ struct snap_route_t {
 - **Route editor** (an in-game panel like the trigger editor's, #1300; it replaced V7's Settings
   page): opened from Edit viewsnaps on Session settings' Tools heading and the
   Route editor bind (#1325), in Run mode as in Practice. It shows the map loaded now only: where its
-  set comes from ("Your own routes for this map", "The base routes: an edit makes them your
-  own"), Reset to base (Delete all without a base set; a second press confirms), every route of
+  set comes from ("Your own routes for this map", "The community routes: an edit makes them your
+  own"), Reset to community (Delete all without community routes; it asks first, with what goes), every route of
   the set editable, a route's steps as rows (from, to, kind, axis lock, hint), New route, Share.
 - **Record snap from this view** (Run mode and Practice: it only reads the view): a button on
   the panel and a bind. First press
@@ -265,7 +285,7 @@ struct snap_route_t {
   against the other screens.
 - **One hidden game run** (`tests/game/viewsnaps.ps1`, Windows): load a map with a route, arm,
   send counts through the platform's test hook (never real input), check the logged view is the
-  target, reset, check the saved values are back.
+  target, reset, check the saved values are back; a demo's load after challenge mode arms nothing.
 
 ## Tasks
 

@@ -415,6 +415,8 @@ namespace p2sr::tests {
 		bool test_text_helpers( ) {
 			return folder_of( R"(a/b\c.txt)" ) == R"(a/b)" && folder_of( "c.txt" ).empty( ) &&
 			       base_name( R"(a/b\c.txt)" ) == "c.txt" && base_name( "c.txt" ) == "c.txt" &&
+			       text_is( without_folders( R"(workshop/12\My_Map)" ), "My_Map" ) &&
+			       text_is( without_folders( "sp_a1_intro3" ), "sp_a1_intro3" ) &&
 			       equal_without_case( "Portal2.EXE", "portal2.exe" ) &&
 			       !equal_without_case( "portal2.ex", "portal2.exe" ) &&
 			       equal_without_case( std::string{ "-NoVid" }, "-novid" ) &&

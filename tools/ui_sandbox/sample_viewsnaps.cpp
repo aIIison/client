@@ -4,7 +4,6 @@
 #include "files.h"
 #include "hud/share_code.h"
 #include "settings/row_conditions.h"
-#include "text.h"
 
 #include <cstring>
 #include <chrono>
@@ -49,11 +48,15 @@ namespace p2sr::sandbox {
 		// the page needs routes of the player's own.
 		const bool page = state.rfind( "page", 0 ) == 0;
 
-		if( page )
+		if( page || state == "unread" )
 			write_own_routes( );
 
 		if( state == "page-broken" )
 			write_broken_routes( );
+
+		// the end of the map's own file is missing.
+		if( state == "unread" )
+			write_file( m_user_folder + "/sp_a3_crazy_box.viewsnaps.json", "{ \"version\": 3, \"routes\": [ {" );
 
 		if( !install_viewsnaps( ) )
 			return false;
@@ -82,14 +85,12 @@ namespace p2sr::sandbox {
 				continue;
 
 			// a copy to change.
-			std::vector< viewsnaps::snap_route_t > mine = file.m_routes;
+			viewsnaps::route_file_t mine = file;
 
-			for( viewsnaps::snap_route_t& route : mine ) {
+			for( viewsnaps::snap_route_t& route : mine.m_routes )
 				route.m_name += " (mine)";
-				route.m_builtin = false;
-			}
 
-			viewsnaps::write_route_file( m_user_folder, file.m_map, mine );
+			viewsnaps::write_route_file( m_user_folder, mine );
 		}
 	}
 
@@ -141,15 +142,11 @@ namespace p2sr::sandbox {
 	bool SampleViewsnaps::show_page( const std::string& state ) {
 		// what the page reads.
 		viewsnaps::page_sources_t sources{ };
-		sources.m_ui          = &m_ui;
-		sources.m_events      = &m_events;
-		sources.m_settings    = &m_settings;
-		sources.m_config      = &m_config;
-		sources.m_viewsnaps   = &m_viewsnaps;
-		sources.m_base_folder = m_base_folder.c_str( );
-		sources.m_user_folder = m_user_folder.c_str( );
-		sources.m_state       = &m_state;
-		copy_text( m_state.m_map, m_map.c_str( ) );
+		sources.m_ui        = &m_ui;
+		sources.m_events    = &m_events;
+		sources.m_settings  = &m_settings;
+		sources.m_config    = &m_config;
+		sources.m_viewsnaps = &m_viewsnaps;
 		m_events.dispatch( level_start_event_t{ m_map.c_str( ), 1 } );
 
 		// open it over a level that has just started.
@@ -176,10 +173,13 @@ namespace p2sr::sandbox {
 		if( state == "builtin" )
 			open_named( "Crazy Box" );
 
-		if( state == "edit" || state == "reset" || state == "import-own" )
+		if( state == "edit" || state == "long" || state == "reset" || state == "import-own" )
 			record_snap( );
 
 		// one state at a time.
+		if( state == "long" )
+			m_page.rename( std::string( 47, 'W' ).c_str( ) );
+
 		if( state == "reset" )
 			m_page.ask_reset( );
 

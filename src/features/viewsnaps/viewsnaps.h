@@ -42,6 +42,11 @@ namespace p2sr::viewsnaps {
 	// the route picked for each map (picks_text), through the map's route row.
 	inline constexpr const char* picks_setting{ "viewsnaps.picks" };
 
+	// what the Viewsnaps page and the route editor ask before the player's file for a map goes: with community routes to
+	// go back to, and without.
+	inline constexpr const char* revert_question{ "Go back to the community routes? Yours are deleted." };
+	inline constexpr const char* delete_question{ "Delete your routes? This map has no community routes." };
+
 	inline constexpr std::uint32_t default_divider{ 500 };
 
 	// p2sr_snap divide's most reads (pairs of raw counts) in one command.
@@ -94,7 +99,8 @@ namespace p2sr::viewsnaps {
 		settings::HeldValues* m_held{ };
 		void ( *m_toast )( void* context, const char* text, bool warning ){ };
 
-		// where the player is: the place and srconfigs' category for it.
+		// where the player is: the place and srconfigs' category for it. challenge_mode: an attempt is played there, not
+		// a demo of one.
 		void ( *m_where )( void* context, settings::here_t& here, bool& challenge_mode, std::string& category ){ };
 
 		// Run mode is on: the recorder shows the angles as the HUD's readouts do there. null: it isn't.
@@ -151,13 +157,26 @@ namespace p2sr::viewsnaps {
 			return m_routes;
 		}
 
+		// one map's, in its file's order.
+		std::vector< snap_route_t > set_of( const std::string& map ) const;
+
+		// the base set's files, also those that the player's replace.
+		const std::vector< route_file_t >& base_files( ) const noexcept {
+			return m_base;
+		}
+
 		// the route that arms where the player is; null for none.
 		const snap_route_t* route( ) const noexcept {
 			return m_route;
 		}
 
-		// where the player is, and srconfigs' category there when asked.
+		// where the player is, the map by the name its routes go by (route_map), and srconfigs' category there when asked.
 		settings::here_t here( std::string* category = nullptr ) const;
+
+		// that map's name, as it was when the route was last looked for.
+		const std::string& map( ) const noexcept {
+			return m_map;
+		}
 
 		// a route holds where the player is (its choice aside).
 		bool holds_here( const snap_route_t& route ) const;
@@ -174,12 +193,11 @@ namespace p2sr::viewsnaps {
 			return m_picks_setting;
 		}
 
-		// a route of the map loaded gets another name: the map's pick, which goes by the name, follows when it stands for
-		// that route. call it before the set is saved, while from is still one of map_set( ).
-		void move_pick( const snap_route_t& from, const snap_route_t& to );
+		// the route that the pick of the map loaded stands for; null without a pick, or when no route answers to it.
+		const snap_route_t* picked_route( ) const;
 
-		// after a route of the map loaded was deleted: a pick that no route answers to any more goes too, since a new route
-		// may get its name.
+		// a pick that no route of the map loaded answers to goes. it is kept while the routes are reset or replaced, so
+		// that the choice comes back with its route: call this once that route is deleted, or before another gets its name.
 		void drop_lost_pick( );
 
 		// Try snap: arms a step of a route that holds here at once (the
@@ -191,9 +209,10 @@ namespace p2sr::viewsnaps {
 
 		// where the map's set is read from, as the trigger editor's set_origin_t.
 		enum class set_origin_t : std::uint8_t {
-			none,  // no routes for the map: a new set
-			base,  // the base set; an edit makes it the player's own
-			user,  // the player's own file
+			none,    // no routes for the map: a new set
+			base,    // the base set; an edit makes it the player's own
+			user,    // the player's own file
+			unread,  // the base set, as the player's own file can't be read: no edit is kept
 		};
 
 		set_origin_t origin( ) const;
@@ -201,28 +220,30 @@ namespace p2sr::viewsnaps {
 		// the map has a base set to reset to.
 		bool base_available( ) const;
 
-		// the player's own files that couldn't be read at the start: their maps use the base set's routes.
+		// the player's own files that couldn't be read: their maps use the base set's routes.
 		const std::vector< broken_file_t >& broken_files( ) const noexcept {
 			return m_broken;
 		}
+
+		// the player's own files, read again: they may have changed them while the client runs.
+		void read_again( );
 
 		// the map's routes in the set's order (pointers into routes( ), valid
 		// until the next change); empty at the menu.
 		std::vector< const snap_route_t* > map_set( ) const;
 
-		// the map's whole set replaced and saved as the player's own file (the base set is never written): false at
-		// the menu, for a route with no name or past max_steps, or past max_player_routes routes. each route's first
-		// map becomes the map's.
-		bool save_set( std::vector< snap_route_t > routes );
+		// saves the map's whole set as the player's own file (never the base set). false at the menu, or for more routes
+		// or steps than there is room for. also false, saying why, when the file isn't as the client read or wrote it
+		// last: it is read again first. over_unread: the player said to replace one that can't be read.
+		bool save_set( std::vector< snap_route_t > routes, bool over_unread = false );
 
-		// deletes the player's file for the map: the base set is used again
-		// (or none, without one). false when there was none or it stayed.
+		// deletes the player's file for the map: the base set is used again (or none, without one). false when there was
+		// none or it stayed, which it does too when it isn't as the client read it.
 		bool reset_to_base( );
 		bool reset_to_base( const std::string& map );  // any map's, for the Settings page
 
 		// Make it yours: the map's community routes in a file of the player's own, to edit. false when there are none,
-		// the map has the player's own already, or the file couldn't be written; error says why. a file of theirs that
-		// couldn't be read stays as it is.
+		// the map has the player's own already, or the file couldn't be written; error says why.
 		bool make_yours( const std::string& map, std::string& error );
 
 		// the route Record snap from this view adds to, by its place in
@@ -291,8 +312,10 @@ namespace p2sr::viewsnaps {
 		void          write_setting( setting_id_t setting, const std::string& text );
 		std::uint32_t row_divider( ) const;
 
-		// arming: the player's values are saved before the first step and put back by restore.
+		// arming: the player's values are saved before the first step and put back by restore. set_mouse sets the mouse
+		// for a step, of whichever route.
 		bool        arm( std::size_t step, bool quiet );
+		bool        set_mouse( const snap_step_t& step );
 		void        arm_next( );
 		std::string own_text( const char* name, float fallback ) const;
 		own_mouse_t own_mouse( ) const;
@@ -301,6 +324,9 @@ namespace p2sr::viewsnaps {
 		void        disarm( );
 		bool        load_arms( ) const;
 		bool        arm_key_set( ) const;
+
+		// the armed snap is one of the route in use. it isn't when that route is gone: another map or mode, or an edit.
+		bool armed_in_route( ) const;
 
 		// the card that says why a load armed nothing: for a while, once per chamber.
 		void show_unarmed( const char* map );
@@ -313,29 +339,39 @@ namespace p2sr::viewsnaps {
 		void        show( );
 
 		// the sets: the player's for a map that has one, else the base set's.
-		void                        rebuild( );
-		bool                        user_map( const std::string& map ) const;
-		std::vector< snap_route_t > set_of( const std::string& map ) const;
-		void                        keep_set( const std::string& map, const std::vector< snap_route_t >& routes );
-		void                        changed_routes( );
-		void                        tell_changed( );
+		void rebuild( );
+		void changed_routes( );
+		void tell_changed( );
+
+		// a file of the player's, read again: as the client read or wrote it last, or taken in now because it isn't. one
+		// that doesn't open or can't be read is unread, but changed when the client had its routes.
+		enum class file_state_t : std::uint8_t {
+			same,
+			changed,
+			unread,
+		};
+
+		file_state_t read_user_file( const std::string& map, bool waits );
+		void         read_user_files( bool waits );
+		void         keep_file( route_file_t file );
+		const char*  why_kept( const std::string& map, bool over_unread = false );
 
 		// what older versions kept elsewhere.
-		void migrate( std::vector< route_file_t >& files );
+		void migrate( route_file_t& file );
 		void move_config_routes( );
+		bool join_set( const std::string& map, std::vector< snap_route_t > routes );
 		void migrate_choices( );
 
-		// the route a map arms, and its row in Settings.
+		// the route a map arms, and its row in Settings. update_route finds it again and shows it everywhere.
+		void        update_route( );
 		void        find_route( );
+		std::string known_map( const std::string& map ) const;
 		std::string pick_of( const std::string& map ) const;
 		void        set_pick( const std::string& map, const std::string& key );
 		void        update_route_rows( );
 		void        update_route_row( const std::string& map );
 		void        sync_route_rows( );
 		void        pick_from_row( setting_id_t setting );
-
-		// the route that the pick of the map loaded stands for; null without one.
-		const snap_route_t* picked_route( ) const;
 
 		// Record snap's two presses. record_target is the route in set the step goes to, a new one added
 		// to it when there is none; -1 without room.
@@ -347,6 +383,7 @@ namespace p2sr::viewsnaps {
 		void print_status( print_fn_t print, void* context ) const;
 
 		void setting_changed( setting_id_t setting );
+		void mode_changed( const mode_changed_event_t& event );
 		void map_loaded( const map_loaded_event_t& event );
 		void level_started( const level_start_event_t& event );
 		void map_restarted( const restart_event_t& event );
@@ -374,15 +411,16 @@ namespace p2sr::viewsnaps {
 		bool m_ready{ };     // the first frame came: the console takes commands
 		bool m_applying{ };  // our own setting writes, which setting_changed ignores
 
-		// the routes in use, and where they come from.
-		std::vector< snap_route_t > m_routes;
-		std::vector< snap_route_t > m_base;       // the base set, every map
-		std::vector< snap_route_t > m_user;       // the player's sets, every map
-		std::vector< std::string >  m_user_maps;  // the maps with a file of the player's (an empty set too)
-		std::vector< route_row_t >  m_route_rows;
-		const snap_route_t*         m_route{ };
-
+		// the routes in use, and the files they come from, by map.
+		std::vector< snap_route_t >  m_routes;
+		std::vector< route_file_t >  m_base;
+		std::vector< route_file_t >  m_user;    // the player's own (an empty set too)
 		std::vector< broken_file_t > m_broken;  // the player's that can't be read
+		std::vector< route_row_t >   m_route_rows;
+
+		// the route that arms, and the map it was looked for on.
+		const snap_route_t* m_route{ };
+		std::string         m_map;
 
 		// the armed step, and what it set.
 		std::int32_t    m_armed{ -1 };  // its place in the route; -1 for none

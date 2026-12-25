@@ -1,17 +1,14 @@
 #include "config.h"
 #include "events.h"
 #include "files.h"
-#include "hud/share_code.h"
-#include "settings_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
-#include "ui.h"
 #include "viewsnaps/routes.h"
 #include "viewsnaps/viewsnaps.h"
 #include "viewsnaps/viewsnaps_base.h"
 #include "viewsnaps/viewsnaps_page.h"
-#include "viewsnaps/viewsnaps_panel.h"
+#include "viewsnaps_panel_test_support.h"
 #include "viewsnaps_test_support.h"
 
 #include <cstdio>
@@ -107,67 +104,6 @@ namespace p2sr::tests {
 			       std::string{ kind_label( snap_kind_t::fixed ) } == "Set sensitivity";
 		}
 
-		// Record snap from this view: in Run mode as in Practice; two presses add a
-		// step from the first view to the second to the player's route for
-		// the map, which then arms before srconfigs' own.
-		struct recorder_rig_t {
-			Events                     m_events;
-			Config                     m_config;
-			settings::HeldValues       m_held;
-			viewsnaps::Viewsnaps       m_snaps;
-			float                      m_pitch{ 89.0f };
-			float                      m_yaw{ 45.0f };
-			bool                       m_run_mode{ true };
-			std::string                m_map{ "sp_a2_bts3" };
-			std::vector< std::string > m_toasts;
-		};
-
-		// nothing to read from the console, toasts kept.
-		bool accept_command( void*, const char* ) {
-			return true;
-		}
-
-		bool no_cvar( void*, const char*, float& ) {
-			return false;
-		}
-
-		void keep_toast( void* context, const char* text, bool ) {
-			static_cast< recorder_rig_t* >( context )->m_toasts.emplace_back( text );
-		}
-
-		void recorder_where( void* context, settings::here_t& here, bool& challenge, std::string& category ) {
-			here      = { single_player | challenge_mode, static_cast< recorder_rig_t* >( context )->m_map };
-			challenge = true;
-			category  = "sp_cm";
-		}
-
-		bool read_view( void* context, float& pitch, float& yaw ) {
-			pitch = static_cast< recorder_rig_t* >( context )->m_pitch;
-			yaw   = static_cast< recorder_rig_t* >( context )->m_yaw;
-
-			return true;
-		}
-
-		bool rig_in_run_mode( void* context ) {
-			return static_cast< recorder_rig_t* >( context )->m_run_mode;
-		}
-
-		// the rig's sources, without a folder of routes.
-		viewsnaps::sources_t rig_sources( recorder_rig_t& rig ) {
-			viewsnaps::sources_t sources{ };
-			sources.m_events  = &rig.m_events;
-			sources.m_config  = &rig.m_config;
-			sources.m_held    = &rig.m_held;
-			sources.m_context = &rig;
-			sources.m_run     = accept_command;
-			sources.m_cvar    = no_cvar;
-			sources.m_toast   = keep_toast;
-			sources.m_where   = recorder_where;
-			sources.m_view    = read_view;
-
-			return sources;
-		}
-
 		// Run mode records too: it only reads the view. on the base set the snap starts a route of the player's,
 		// and the whole set, base routes and theirs, becomes their own file.
 		bool records_first_snap( recorder_rig_t& rig, std::size_t base_count ) {
@@ -198,7 +134,7 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a second snap joins the route; an emptied set is still theirs, and Reset to base brings the base set back.
+		// a second snap joins the route; an emptied set is still theirs, and Reset to community brings the base set back.
 		bool keeps_recorded_set( recorder_rig_t& rig, const std::string& user, std::size_t base_count ) {
 			// a second snap goes to the same route, marked for the panel; the map's file keeps the set.
 			if( !( rig.m_snaps.recorded_index( ) == 0 && rig.m_snaps.record( ) && rig.m_snaps.record( ) &&
@@ -216,7 +152,7 @@ namespace p2sr::tests {
 			       std::filesystem::exists( std::filesystem::u8path( user + "/sp_a2_bts3.viewsnaps.json" ) ) ) )
 				return false;
 
-			// Reset to base deletes their file only: the base set is back.
+			// Reset to community deletes their file only: the base set is back.
 			if( !( rig.m_snaps.reset_to_base( ) && rig.m_snaps.origin( ) == Viewsnaps::set_origin_t::base &&
 			       rig.m_snaps.map_set( ).size( ) == base_count && rig.m_snaps.route( ) &&
 			       rig.m_snaps.route( )->m_builtin &&
@@ -324,12 +260,10 @@ namespace p2sr::tests {
 			if( !write_file( file, typo ) || !rig.m_snaps.install( sources ) )
 				return false;
 
-			// the file stays as it is, and the player hears why. the editor's save leaves it alone too.
+			// the file stays as it is, and the player hears why.
 			std::string error;
-			std::string kept;
 			const bool  refused = !rig.m_snaps.make_yours( "sp_a2_bts3", error ) && !error.empty( ) &&
-			                     !write_route_file( user, "sp_a2_bts3", { } ) && read_file( file, kept ) &&
-			                     kept == typo;
+			                     read_text( file ) == typo;
 
 			// without it the community's become theirs, once.
 			std::filesystem::remove( std::filesystem::u8path( file ) );
@@ -412,17 +346,6 @@ namespace p2sr::tests {
 			       says_and_keeps_start( false, "12.34567\xC2\xB0, -98.76543\xC2\xB0" );
 		}
 
-		// the route a map arms is picked per map and kept (viewsnaps.picks);
-		// Try snap picks the route and arms, and says why when it can't.
-		snap_route_t page_route( const char* name, std::size_t steps, bool builtin ) {
-			snap_route_t made;
-			made.m_name = name;
-			made.m_steps.resize( steps );
-			made.m_builtin = builtin;
-
-			return made;
-		}
-
 		// what a row says after its map and name.
 		bool detail_is( const page_row_t& row, const char* detail ) {
 			if( std::strcmp( row.m_detail, detail ) == 0 )
@@ -432,8 +355,49 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// the Settings page's rows: the player's routes first, then the community's for the other maps. the one a
-		// map arms is in use: the pick, or without one the map's first.
+		// the Settings page's rows over these files. the player is on a map, in its challenge mode or not, or on none ("").
+		std::vector< page_row_t > rows_of( const std::vector< route_file_t >& yours,
+		                                   const std::vector< route_file_t >& community, const std::string& picks,
+		                                   const char* map, bool in_challenge = true ) {
+			std::vector< route_file_t > files = yours;
+			for( const route_file_t& file : community ) {
+				if( !find_file( yours, file.m_map ) )
+					files.push_back( file );
+			}
+
+			// each route is for its file's map.
+			std::vector< snap_route_t > routes;
+			for( const route_file_t& file : files ) {
+				for( const snap_route_t& route : file.m_routes ) {
+					routes.push_back( route );
+					routes.back( ).m_places.m_maps = { file.m_map };
+				}
+			}
+
+			page_routes_t page{ routes, community, picks };
+			page.m_here     = { single_player | ( in_challenge ? challenge_mode : fullgame ), map };
+			page.m_category = srconfigs_category( in_challenge, false, false );
+			page.m_arms     = route_for( routes, page.m_here, page.m_category, picks_get( picks, map ) );
+
+			return list_rows( page );
+		}
+
+		// a letter for each row: a is in use, u has a Use, - has neither and ! has both, which never happens.
+		std::string marks( const std::vector< page_row_t >& rows ) {
+			std::string marks;
+
+			for( const page_row_t& row : rows ) {
+				if( row.m_in_use )
+					marks += row.m_can_use ? '!' : 'a';
+				else
+					marks += row.m_can_use ? 'u' : '-';
+			}
+
+			return marks;
+		}
+
+		// the player's routes first, then the community's for the other maps. of a map that isn't loaded the pick is in
+		// use, or without one the first.
 		bool test_page_rows( ) {
 			std::vector< route_file_t > yours{
 			    { "sp_a2_bts3", 2, { page_route( "Mine", 1, false ), page_route( "Other", 2, false ) } } };
@@ -441,66 +405,50 @@ namespace p2sr::tests {
 			    { "sp_a2_bts3", 2, { page_route( "Base", 1, true ) } },
 			    { "sp_a3_jump_intro", 2, { page_route( "Jump", 3, true ), page_route( "Jump 2", 1, true ) } } };
 
-			std::vector< page_row_t > rows = list_rows(
+			std::vector< page_row_t > rows = rows_of(
 			    yours, community, picks_set( "", "sp_a2_bts3", pick_key( yours[ 0 ].m_routes[ 1 ] ) ), "sp_a2_bts3" );
-			if( rows.size( ) != 4 || yours_count( rows ) != 2 )
+			if( marks( rows ) != "uaau" || yours_count( rows ) != 2 )
 				return false;
 
 			// the player's two, the second picked, in place of the community's one.
-			if( !( rows[ 0 ].m_yours && rows[ 0 ].m_can_use && rows[ 0 ].m_current &&
+			if( !( rows[ 0 ].m_yours && rows[ 0 ].m_current &&
 			       detail_is( rows[ 0 ], "1 snap. Replaces the community routes." ) && rows[ 1 ].m_yours &&
-			       !rows[ 1 ].m_can_use && rows[ 1 ].m_current &&
-			       detail_is( rows[ 1 ], "2 snaps. Replaces the community routes." ) ) )
+			       rows[ 1 ].m_current && detail_is( rows[ 1 ], "2 snaps. Replaces the community routes." ) ) )
 				return false;
 
 			// the other map's, whose first is in use.
-			if( !( !rows[ 2 ].m_yours && !rows[ 2 ].m_can_use && !rows[ 2 ].m_current &&
-			       detail_is( rows[ 2 ], "3 snaps." ) && rows[ 3 ].m_can_use && detail_is( rows[ 3 ], "1 snap." ) &&
-			       rows[ 3 ].m_index == 3 && rows[ 3 ].m_route == 1 ) )
+			if( !( !rows[ 2 ].m_yours && !rows[ 2 ].m_current && detail_is( rows[ 2 ], "3 snaps." ) &&
+			       detail_is( rows[ 3 ], "1 snap." ) && rows[ 3 ].m_index == 3 && rows[ 3 ].m_route == 1 ) )
 				return false;
 
 			// Revert's question follows its route when another map's rows come before it, and goes with the file.
 			const page_row_t asked = rows[ 1 ];
 			yours.insert( yours.begin( ), { "sp_a1_intro3", 2, { page_route( "First", 1, false ) } } );
 
-			if( question_row( list_rows( yours, community, "", "" ), asked ) != 2 ||
-			    question_row( list_rows( { }, community, "", "" ), asked ) != -1 )
+			if( question_row( rows_of( yours, community, "", "" ), asked ) != 2 ||
+			    question_row( rows_of( { }, community, "", "" ), asked ) != -1 )
 				return false;
 
 			yours.erase( yours.begin( ) );
 
 			// the loaded map's routes come first in their list, in file order.
-			rows = list_rows( { }, community, "", "sp_a3_jump_intro" );
+			rows = rows_of( { }, community, "", "sp_a3_jump_intro" );
 			if( !( rows.size( ) == 3 && yours_count( rows ) == 0 && rows[ 0 ].m_current && rows[ 0 ].m_route == 0 &&
 			       rows[ 1 ].m_current && rows[ 1 ].m_route == 1 && !rows[ 2 ].m_current && rows[ 2 ].m_index == 2 ) )
 				return false;
 
 			// a map's only route is in use, and Revert has somewhere to go back to where Delete hasn't.
-			if( !( !rows[ 2 ].m_can_use && std::strcmp( rows[ 2 ].m_revert, "Revert" ) == 0 ) )
+			if( !( marks( rows ) == "aua" && text_is( rows[ 2 ].m_revert, "Revert" ) &&
+			       text_is( rows[ 2 ].m_confirm, "Go back to the community routes? Yours are deleted." ) ) )
 				return false;
 
-			rows = list_rows( yours, { }, "", "" );
-			if( !( rows.size( ) == 2 && detail_is( rows[ 0 ], "1 snap." ) &&
-			       std::strcmp( rows[ 0 ].m_revert, "Delete" ) == 0 ) )
+			rows = rows_of( yours, { }, "", "" );
+			if( !( rows.size( ) == 2 && detail_is( rows[ 0 ], "1 snap." ) && text_is( rows[ 0 ].m_revert, "Delete" ) &&
+			       text_is( rows[ 0 ].m_confirm, "Delete your routes? This map has no community routes." ) ) )
 				return false;
 
 			// a pick of a route the map no longer has falls back to its first.
-			rows = list_rows( { }, community, picks_set( "", "sp_a3_jump_intro", "srconfigs:Gone" ), "" );
-			return !rows[ 1 ].m_can_use && rows[ 2 ].m_can_use;
-		}
-
-		snap_route_t choice_route( const char* variant, settings::condition_t where, bool builtin,
-		                           const char* name = "Secret Panel" ) {
-			snap_route_t made;
-			made.m_name           = name;
-			made.m_choice         = *variant ? "viewsnap_secret_panel" : "";
-			made.m_variant        = variant;
-			made.m_places.m_where = where;
-			made.m_places.m_maps  = { "sp_a1_intro7" };
-			made.m_builtin        = builtin;
-			made.m_steps.resize( 2 );
-
-			return made;
+			return marks( rows_of( { }, community, picks_set( "", "sp_a3_jump_intro", "srconfigs:Gone" ), "" ) ) == "aau";
 		}
 
 		// routes of one map that share a name: each is told apart by
@@ -517,18 +465,18 @@ namespace p2sr::tests {
 			      { choice_route( "", orange, true, "Coop Polarity" ),
 			        choice_route( "", blue, true, "Coop Polarity" ) } } };
 
-			// no pick: the first route's choice is in use, the others can be used.
-			std::vector< page_row_t > rows = list_rows( { }, base, "", "" );
-			if( !( rows.size( ) == 6 && !rows[ 0 ].m_can_use && rows[ 1 ].m_can_use && rows[ 2 ].m_can_use &&
-			       rows[ 3 ].m_can_use ) )
+			// no pick: the first route's choice is in use, the others can be used. the polarity routes share their key: both
+			// are in use, each in its colour.
+			std::vector< page_row_t > rows = rows_of( { }, base, "", "" );
+			if( marks( rows ) != "auuuaa" )
 				return false;
 
 			if( !( std::string{ rows[ 0 ].m_name } == "Pancake" && std::string{ rows[ 2 ].m_name } == "Waffle" &&
 			       std::string{ rows[ 0 ].m_title } == settings::map_label( "sp_a1_intro7" ) ) )
 				return false;
 
-			// the polarity routes share their key: both in use in their colour, neither repeats the map's name.
-			if( !( !rows[ 4 ].m_can_use && !rows[ 5 ].m_can_use && !rows[ 4 ].m_name[ 0 ] &&
+			// neither repeats the map's name.
+			if( !( !rows[ 4 ].m_name[ 0 ] &&
 			       std::string{ rows[ 4 ].m_title } == settings::map_label( "mp_coop_tbeam_polarity" ) &&
 			       std::string{ rows[ 4 ].m_detail }.find( settings::place_label( { orange, {} } ) ) !=
 			           std::string::npos &&
@@ -537,27 +485,23 @@ namespace p2sr::tests {
 				return false;
 
 			// the pick of the second route marks it alone; a waffle pick marks both of its places.
-			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 1 ] ) ), "" );
-			if( !( rows[ 0 ].m_can_use && !rows[ 1 ].m_can_use && rows[ 2 ].m_can_use && rows[ 1 ].m_route == 1 ) )
+			rows = rows_of( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 1 ] ) ), "" );
+			if( marks( rows ) != "uauuaa" || rows[ 1 ].m_route != 1 )
 				return false;
 
-			rows = list_rows( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 3 ] ) ), "" );
-			if( !( rows[ 0 ].m_can_use && rows[ 1 ].m_can_use && !rows[ 2 ].m_can_use && !rows[ 3 ].m_can_use ) )
+			rows = rows_of( { }, base, picks_set( "", "sp_a1_intro7", pick_key( base[ 0 ].m_routes[ 3 ] ) ), "" );
+			if( marks( rows ) != "uuaaaa" )
 				return false;
 
 			// the player's copy of a base route keeps its pick, and its name stays
-			// unrepeated; a route of their own shows its name.
+			// unrepeated; a route of their own shows its name, and is in use as the only one for the blue robot. the
+			// community's for that map go, the other map's stay.
 			std::vector< route_file_t > yours{
 			    { "mp_coop_tbeam_polarity",
 			      2,
 			      { choice_route( "", orange, false, "Coop Polarity" ), choice_route( "", blue, false, "Mine" ) } } };
-			rows = list_rows( yours, base, picks_set( "", "mp_coop_tbeam_polarity", "srconfigs:Coop Polarity" ), "" );
-			if( !( !rows[ 0 ].m_can_use && rows[ 1 ].m_can_use && !rows[ 0 ].m_name[ 0 ] &&
-			       std::string{ rows[ 1 ].m_name } == "Mine" ) )
-				return false;
-
-			// the community's for that map go, the other map's stay.
-			if( rows.size( ) != 6 )
+			rows = rows_of( yours, base, picks_set( "", "mp_coop_tbeam_polarity", "srconfigs:Coop Polarity" ), "" );
+			if( !( marks( rows ) == "aaauuu" && !rows[ 0 ].m_name[ 0 ] && text_is( rows[ 1 ].m_name, "Mine" ) ) )
 				return false;
 
 			// a route's own name: its variant, short ones in capitals, else its name.
@@ -571,28 +515,55 @@ namespace p2sr::tests {
 				return false;
 
 			named.m_name.clear( );
-			if( !( route_label( named ) == "Route" && used_pick( { }, "srconfigs:x" ).empty( ) ) )
-				return false;
-
-			return true;
+			return route_label( named ) == "Route";
 		}
 
-		using names_t = std::vector< std::string >;
+		// the routes of the map loaded, the player in its challenge mode or not, and the marks of its rows.
+		struct loaded_case_t {
+			const std::vector< route_file_t >* m_files;
+			const char*                        m_pick;
+			bool                               m_challenge;
+			const char*                        m_marks;
+		};
 
-		// what the route row of the map loaded offers, by name. its list ends at the first null id.
-		names_t offered( const recorder_rig_t& rig ) {
-			const std::string     name = route_row_prefix + rig.m_map;
-			const setting_info_t* info = rig.m_config.info( rig.m_config.find( name.c_str( ) ) );
-			names_t               names;
+		// on the map loaded the page marks the route that arms where the player is, and only that. one for another way to
+		// play has a Use, unless it arms there already.
+		bool test_page_loaded( ) {
+			const std::vector< route_file_t > panel{
+			    { "sp_a1_intro7",
+			      3,
+			      { choice_route( "pancake", anywhere, true ), choice_route( "syrup", anywhere, true ),
+			        choice_route( "waffle", fullgame, true ), choice_route( "waffle", challenge_mode, true ) } } };
 
-			for( std::size_t index = 0; info && index < info->m_choice_count; ++index ) {
-				if( !info->m_choices[ index ].m_id )
-					break;
+			// without a pick, the second one arms in challenge mode.
+			const std::vector< route_file_t > slow{
+			    { "sp_a1_intro7",
+			      3,
+			      { choice_route( "", fullgame, true, "Slow" ), choice_route( "", anywhere, true, "My route" ) } } };
 
-				names.emplace_back( info->m_choices[ index ].m_label );
+			const loaded_case_t cases[]{
+			    { &panel, "", true, "auuu" },
+			    { &panel, "srconfigs:viewsnap_secret_panel=syrup", false, "uauu" },
+			    { &panel, "srconfigs:viewsnap_secret_panel=waffle", true, "uu-a" },
+			    { &panel, "srconfigs:viewsnap_secret_panel=waffle", false, "uua-" },
+			    { &slow, "", true, "-a" },
+			    { &slow, "", false, "au" },
+			    { &slow, "srconfigs:Slow", true, "-a" },
+			    { &slow, "srconfigs:My route", false, "ua" },
+			};
+
+			for( const loaded_case_t& each : cases ) {
+				const std::string picks = picks_set( "", "sp_a1_intro7", each.m_pick );
+				const std::string shown = marks( rows_of( { }, *each.m_files, picks, "sp_a1_intro7", each.m_challenge ) );
+				if( shown == each.m_marks )
+					continue;
+
+				std::printf( "\n  '%s', challenge mode %d: %s, not %s\n", each.m_pick, each.m_challenge, shown.c_str( ),
+				             each.m_marks );
+				return false;
 			}
 
-			return names;
+			return true;
 		}
 
 		// srconfigs' choice picks first (Easy); picking Hard arms it, is kept across a load and follows the map's
@@ -766,121 +737,6 @@ namespace p2sr::tests {
 			       !route_name_taken( { first, first }, 1, "My route" );
 		}
 
-		// the rig with the route editor and the Viewsnaps page, and a folder for the player's files.
-		struct panel_rig_t : recorder_rig_t {
-			TempFolder     m_folder{ "viewsnaps_panel" };
-			std::string    m_base{ base_folder( ) };
-			std::string    m_user{ m_folder.file( "viewsnaps/user" ) };
-			game_state_t   m_state{ };
-			Ui             m_ui;
-			ViewsnapsPanel m_panel;
-			ViewsnapsPage  m_page;
-
-			static void set_divider( void*, std::uint32_t, std::uint32_t ) {
-			}
-
-			bool install( ) {
-				viewsnaps::sources_t sources = rig_sources( *this );
-				sources.m_base_folder        = m_base.c_str( );
-				sources.m_user_folder        = m_user.c_str( );
-				sources.m_set_divider        = set_divider;
-
-				panel_sources_t panel{ };
-				panel.m_ui        = &m_ui;
-				panel.m_viewsnaps = &m_snaps;
-
-				page_sources_t page{ };
-				page.m_ui          = &m_ui;
-				page.m_config      = &m_config;
-				page.m_viewsnaps   = &m_snaps;
-				page.m_base_folder = m_base.c_str( );
-				page.m_user_folder = m_user.c_str( );
-				page.m_state       = &m_state;
-
-				return m_snaps.install( sources ) && m_panel.install( panel ) && m_page.install( page );
-			}
-
-			// Viewsnaps on, in a map's challenge mode.
-			bool start( const char* map ) {
-				m_map = map;
-				copy_text( m_state.m_map, map );
-
-				using values_t             = rig_values_t< accept_command, no_cvar >;
-				recorder_rig_t* const self = this;
-				if( !m_held.install( m_config, { self, values_t::read, values_t::send } ) || !install( ) )
-					return false;
-
-				m_events.dispatch( frame_event_t{ 1, 0.016f, nullptr } );
-				m_snaps.set_enabled( true );
-				m_events.dispatch( level_start_event_t{ map, 1 } );
-
-				return true;
-			}
-
-			// New route, then Record snap twice: from straight ahead to this yaw.
-			bool new_route( float yaw ) {
-				m_pitch = 0.0f;
-				m_yaw   = 0.0f;
-				if( !m_panel.add( ) || !m_panel.record( ) )
-					return false;
-
-				m_yaw = yaw;
-				return m_panel.record( );
-			}
-
-			// Delete, whose first press only asks.
-			bool delete_route( std::size_t row ) {
-				return !m_panel.ask_delete( row ) && m_panel.ask_delete( row );
-			}
-
-			bool open_row( std::size_t row ) {
-				return m_panel.rows( )[ row ].m_open || m_panel.open_route( row );
-			}
-
-			// Try snap on a row's first snap arms it, and the card says which way it turns.
-			bool tries( std::size_t row, const char* way ) {
-				if( !open_row( row ) || !m_panel.try_snap( 0 ) || !m_snaps.armed( ) )
-					return false;
-
-				return m_snaps.hint( ).m_move.find( way ) != std::string::npos;
-			}
-
-			// the map arms this row's route: the editor says so on that row alone, and the page has a Use on the others.
-			bool in_use( std::size_t row ) {
-				m_page.refresh( );
-
-				for( std::size_t index = 0; index < m_panel.row_count( ); ++index ) {
-					const bool arms_here = std::strstr( m_panel.rows( )[ index ].m_summary, "Arms here" ) != nullptr;
-					const bool has_use   = m_page.rows( )[ index ].m_can_use;
-					if( arms_here != ( index == row ) || has_use == ( index == row ) )
-						return false;
-				}
-
-				return m_snaps.route( ) == m_snaps.map_set( )[ row ];
-			}
-
-			names_t names( ) const {
-				names_t names;
-				for( const snap_route_t* route : m_snaps.map_set( ) )
-					names.push_back( route->m_name );
-
-				return names;
-			}
-
-			// the route row of the map loaded, in the Session settings panel.
-			bool route_row_shown( ) {
-				settings::session_where_t where{ };
-				copy_text( where.m_map, m_map );
-
-				settings::SettingsModel session( m_config, true );
-				session.set_where( where );
-				session.show_page( settings::session_page_id );
-
-				const std::string name = route_row_prefix + m_map;
-				return row_for( session, m_config.find( name.c_str( ) ) ) != nullptr;
-			}
-		};
-
 		// New route twice, a snap in each: Try snap and Use act on the one pressed.
 		bool test_two_new_routes( ) {
 			panel_rig_t rig;
@@ -926,15 +782,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the next start has it from the files.
-			rig.m_page.remove( );
-			rig.m_panel.remove( );
-			rig.m_snaps.remove( );
-			if( !rig.install( ) )
-				return false;
-
-			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 2 } );
-			rig.m_panel.refresh( );
-			return rig.names( ) == names_t{ "Safer", "Faster" } && rig.in_use( 1 );
+			return rig.start_again( ) && rig.names( ) == names_t{ "Safer", "Faster" } && rig.in_use( 1 );
 		}
 
 		// a deleted route takes the map's pick with it, unless another route answers to the pick too.
@@ -971,31 +819,11 @@ namespace p2sr::tests {
 			       waffle.in_use( 2 );
 		}
 
-		// the code of two routes for a map is pasted: what the panel says it does.
-		bool says_on_import( panel_rig_t& rig, const char* map, const char* ending ) {
-			snap_route_t first     = page_route( "First", 1, false );
-			first.m_places.m_maps  = { map };
-			snap_route_t second    = page_route( "Second", 2, false );
-			second.m_places.m_maps = { map };
-
-			share::SharePanel& share = rig.m_panel.share_panel( );
-			share.act( "import" );
-			if( !share.load( share::encode( share::kind_t::viewsnap_routes, file_version,
-			                                route_file_text( { first, second }, { } ) ) ) )
-				return false;
-
-			const std::string summary = "2 routes, 3 snaps for " + settings::map_label( map ) + ending;
-			return share.ready( ) && text_is( share.summary( ), summary.c_str( ) );
-		}
-
 		// an import says whether it replaces routes of the player's own, and needs no name.
 		bool test_route_import( ) {
-			constexpr const char* saves{ ". Import saves them as your own routes for this map." };
-			constexpr const char* replaces{ ". Import replaces your own routes for this map." };
-
 			// a map with the community's route only.
 			panel_rig_t rig;
-			if( !( rig.start( "sp_a2_bts3" ) && says_on_import( rig, "sp_a2_bts3", saves ) ) )
+			if( !( rig.start( "sp_a2_bts3" ) && says_on_import( rig, "sp_a2_bts3", import_saves ) ) )
 				return false;
 
 			// an empty name keeps nothing from being imported.
@@ -1005,13 +833,13 @@ namespace p2sr::tests {
 				return false;
 
 			// now the player has some. Close drops the import.
-			if( !says_on_import( rig, "sp_a2_bts3", replaces ) )
+			if( !says_on_import( rig, "sp_a2_bts3", import_replaces ) )
 				return false;
 
 			share.act( "close" );
 
 			// with their last route deleted there is nothing to replace.
-			return rig.m_snaps.save_set( { } ) && says_on_import( rig, "sp_a2_bts3", saves );
+			return rig.m_snaps.save_set( { } ) && says_on_import( rig, "sp_a2_bts3", import_saves );
 		}
 
 		// a route made, renamed, deleted or imported now is in its map's row at once. with one route there is nothing to
@@ -1040,8 +868,7 @@ namespace p2sr::tests {
 				return false;
 
 			// imported: the same row offers those.
-			if( !( says_on_import( rig, "sp_a2_bts3", ". Import replaces your own routes for this map." ) &&
-			       rig.m_panel.share_panel( ).act( "keep" ) ) )
+			if( !( says_on_import( rig, "sp_a2_bts3", import_replaces ) && rig.m_panel.share_panel( ).act( "keep" ) ) )
 				return false;
 
 			return offered( rig ) == names_t{ "First", "Second" } && rig.route_row_shown( ) &&
@@ -1053,69 +880,6 @@ namespace p2sr::tests {
 			panel_rig_t rig;
 			return rig.start( "speed_v1.2" ) && rig.new_route( 90.0f ) && rig.new_route( -90.0f ) &&
 			       offered( rig ) == names_t{ "My route", "My route 2" } && rig.route_row_shown( );
-		}
-
-		// the player's files that can't be read, and what is said of each.
-		struct broken_case_t {
-			const char* m_map;
-			const char* m_text;  // null: a folder of that name, which can't be opened as a file
-			const char* m_said;
-		};
-
-		constexpr broken_case_t broken_cases[]{
-		    { "sp_a1_intro1", "{ \"version\": 3, \"routes\": [",
-		      "sp_a1_intro1.viewsnaps.json can't be read, so it isn't used: not valid JSON (unexpected end at offset 27)." },
-		    { "sp_a1_intro2", "[ ]",
-		      "sp_a1_intro2.viewsnaps.json can't be read, so it isn't used: the file must hold one object." },
-		    { "sp_a1_intro3", nullptr,
-		      "sp_a1_intro3.viewsnaps.json can't be read, so it isn't used: the file can't be opened." },
-		    { "sp_a2_bts3", "{ \"version\": 4, \"routes\": [ ] }",
-		      "sp_a2_bts3.viewsnaps.json can't be read, so it isn't used: made by a newer client (version 4)." },
-		};
-
-		// a file of the player's own that can't be read is named with the reason, for the log and on the page, and its
-		// map has the community's routes.
-		bool test_broken_files( ) {
-			panel_rig_t rig;
-			for( const broken_case_t& each : broken_cases ) {
-				const std::string file   = rig.m_user + "/" + each.m_map + ".viewsnaps.json";
-				const std::string folder = each.m_text ? rig.m_user : file;
-				std::filesystem::create_directories( std::filesystem::u8path( folder ) );
-
-				if( each.m_text && !write_file( file, each.m_text ) )
-					return false;
-			}
-
-			if( !rig.start( "sp_a2_bts3" ) )
-				return false;
-
-			rig.m_page.refresh( );
-			const std::vector< broken_file_t >& broken = rig.m_snaps.broken_files( );
-			if( broken.size( ) != std::size( broken_cases ) || rig.m_page.broken_count( ) != broken.size( ) )
-				return false;
-
-			for( std::size_t index = 0; index < broken.size( ); ++index ) {
-				const broken_case_t& expected = broken_cases[ index ];
-				const broken_row_t&  shown    = rig.m_page.broken( )[ index ];
-				const std::string    title    = settings::map_label( expected.m_map );
-
-				if( !( text_is( broken_text( broken[ index ] ).c_str( ), expected.m_said ) &&
-				       text_is( shown.m_text, expected.m_said ) && text_is( shown.m_map, expected.m_map ) &&
-				       text_is( shown.m_title, title.c_str( ) ) ) )
-					return false;
-			}
-
-			// the map loaded has the community's route.
-			if( !rig.m_snaps.route( ) || !rig.m_snaps.route( )->m_builtin )
-				return false;
-
-			// a file put right is gone from the page when it opens again.
-			const std::string mended = rig.m_user + "/sp_a1_intro2.viewsnaps.json";
-			if( !write_file( mended, route_file_text( { choice_route( "", anywhere, false, "Mine" ) }, { } ) ) )
-				return false;
-
-			rig.m_page.refresh( );
-			return rig.m_page.broken_count( ) == std::size( broken_cases ) - 1;
 		}
 
 		// -- the files --
@@ -1221,10 +985,10 @@ namespace p2sr::tests {
 		    { "viewsnaps importing routes", test_route_import },
 		    { "viewsnaps a map's route row follows its routes", test_route_row_follows },
 		    { "viewsnaps the route row of a map with a dot", test_route_row_dotted },
-		    { "viewsnaps route files that can't be read", test_broken_files },
 		    { "viewsnaps route files", test_route_files },
 		    { "viewsnaps page rows", test_page_rows },
 		    { "viewsnaps page route choices", test_page_choices },
+		    { "viewsnaps page marks what arms here", test_page_loaded },
 		    { "viewsnaps base set matches srconfigs", test_base_set },
 		};
 	}

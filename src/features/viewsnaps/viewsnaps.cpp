@@ -26,6 +26,16 @@ namespace p2sr::viewsnaps {
 		constexpr float unarmed_seconds{ 10.0f };
 		constexpr float longest_frame{ 0.1f };
 
+		// the same snap: a mouse set for one is set for the other. their hints may differ.
+		bool same_snap( const snap_step_t& left, const snap_step_t& right ) noexcept {
+			const bool same_from = left.m_from_pitch == right.m_from_pitch && left.m_from_yaw == right.m_from_yaw;
+			const bool same_to   = left.m_to_pitch == right.m_to_pitch && left.m_to_yaw == right.m_to_yaw;
+			const bool same_way  = left.m_kind == right.m_kind && left.m_lock == right.m_lock &&
+			                      left.m_turn == right.m_turn;
+
+			return same_from && same_to && same_way;
+		}
+
 		// the same hint as before: nothing to show again.
 		bool same_hint( const hint_view_t& left, const hint_view_t& right ) {
 			const bool same_step = left.m_shown == right.m_shown && left.m_step == right.m_step &&
@@ -110,6 +120,7 @@ namespace p2sr::viewsnaps {
 		Events& events = *m_sources.m_events;
 
 		return m_sources.m_config->add_listener( member_callback< &Viewsnaps::setting_changed >, this ) &&
+		       events.add_listener< mode_changed_event_t >( member_callback< &Viewsnaps::mode_changed >, this ) &&
 		       events.add_listener< map_loaded_event_t >( member_callback< &Viewsnaps::map_loaded >, this ) &&
 		       events.add_listener< level_start_event_t >( member_callback< &Viewsnaps::level_started >, this ) &&
 		       events.add_listener< restart_event_t >( member_callback< &Viewsnaps::map_restarted >, this ) &&
@@ -131,7 +142,6 @@ namespace p2sr::viewsnaps {
 		m_routes.clear( );
 		m_base.clear( );
 		m_user.clear( );
-		m_user_maps.clear( );
 		m_broken.clear( );
 		m_route_rows.clear( );
 		m_route    = nullptr;
@@ -140,6 +150,7 @@ namespace p2sr::viewsnaps {
 		m_recorded = -1;
 		m_from_on  = false;
 
+		m_map.clear( );
 		m_unarmed_map.clear( );
 		m_unarmed_left = 0.0f;
 	}
@@ -237,20 +248,34 @@ namespace p2sr::viewsnaps {
 			restore( );
 		else if( next )
 			arm_next( );
-		else if( m_armed > 0 )
+		else if( m_armed > 0 && armed_in_route( ) )
 			arm( static_cast< std::size_t >( m_armed ) - 1, false );
 
 		return true;
 	}
 
 	void Viewsnaps::arm_next( ) {
-		const std::size_t step = m_armed >= 0 ? static_cast< std::size_t >( m_armed ) + 1 : 0;
+		// a snap whose route is gone goes on with the first of the route in use.
+		if( !armed_in_route( ) ) {
+			arm( 0, false );
+			return;
+		}
 
 		// past the last step the route is done: the mouse comes back, as srconfigs' last snap does.
-		if( m_armed >= 0 && m_route && step >= m_route->m_steps.size( ) )
+		const std::size_t step = static_cast< std::size_t >( m_armed ) + 1;
+
+		if( step >= m_route->m_steps.size( ) )
 			restore( );
 		else
 			arm( step, false );
+	}
+
+	bool Viewsnaps::armed_in_route( ) const {
+		const std::size_t steps = m_route ? m_route->m_steps.size( ) : 0;
+		if( m_armed < 0 || static_cast< std::size_t >( m_armed ) >= steps )
+			return false;
+
+		return same_snap( m_route->m_steps[ static_cast< std::size_t >( m_armed ) ], m_step );
 	}
 
 	bool Viewsnaps::try_step( const snap_route_t& route, std::size_t step ) {
@@ -283,6 +308,22 @@ namespace p2sr::viewsnaps {
 			return false;
 		}
 
+		if( !set_mouse( m_route->m_steps[ index ] ) )
+			return false;
+
+		m_armed = static_cast< std::int32_t >( index );
+
+		// a load says so itself.
+		if( !quiet )
+			m_armed_by = armed_by_t::player;
+
+		hide_unarmed( );
+		show( );
+
+		return true;
+	}
+
+	bool Viewsnaps::set_mouse( const snap_step_t& step ) {
 		if( !m_sources.m_set_divider ) {
 			toast( "Viewsnaps need the client's raw mouse read, which this system doesn't have yet.", true );
 			return false;
@@ -291,9 +332,8 @@ namespace p2sr::viewsnaps {
 		// work out what this step sets, from the player's own values.
 		m_own = own_mouse( );
 
-		const snap_step_t& step = m_route->m_steps[ index ];
-		const float        own  = kept_value( m_own.m_sensitivity );
-		snap_values_t      values;
+		const float   own = kept_value( m_own.m_sensitivity );
+		snap_values_t values;
 
 		if( !snap_values( step, own, row_divider( ), values ) ) {
 			toast( "This snap can't be armed with your sensitivity.", true );
@@ -311,16 +351,8 @@ namespace p2sr::viewsnaps {
 		m_sources.m_set_divider( m_sources.m_context, m_dividers.m_x, m_dividers.m_y );
 
 		// remember it, for the hint and the console.
-		m_armed  = static_cast< std::int32_t >( index );
 		m_step   = step;
 		m_values = values;
-
-		// a load says so itself, and a divider row that changed leaves it as it was.
-		if( !quiet )
-			m_armed_by = armed_by_t::player;
-
-		hide_unarmed( );
-		show( );
 
 		return true;
 	}
@@ -409,8 +441,8 @@ namespace p2sr::viewsnaps {
 			return view;
 		}
 
-		// armed, but its route is gone (another map, or an edit).
-		if( !m_route || static_cast< std::size_t >( m_armed ) >= m_route->m_steps.size( ) ) {
+		// armed, but its route is gone.
+		if( !armed_in_route( ) ) {
 			view.m_title = "Armed";
 			view.m_label = "Reset";
 			view.m_move  = "Reset mouse puts your mouse back";
@@ -456,10 +488,10 @@ namespace p2sr::viewsnaps {
 		if( m_applying || !m_installed )
 			return;
 
-		// a snap armed for the old divider arms again with the new one.
+		// a snap armed for the old divider gets the new one, also when its route is gone.
 		if( setting == m_auto_divider || setting == m_divider ) {
 			if( m_ready && m_armed >= 0 )
-				arm( static_cast< std::size_t >( m_armed ), true );
+				set_mouse( m_step );
 
 			return;
 		}
@@ -480,9 +512,7 @@ namespace p2sr::viewsnaps {
 		}
 
 		if( setting == m_picks_setting ) {
-			find_route( );
-			show( );
-
+			update_route( );
 			return;
 		}
 
@@ -498,6 +528,11 @@ namespace p2sr::viewsnaps {
 		}
 
 		pick_from_row( setting );
+	}
+
+	// a route may be for Practice only.
+	void Viewsnaps::mode_changed( const mode_changed_event_t& ) {
+		update_route( );
 	}
 
 	bool Viewsnaps::load_arms( ) const {
@@ -517,7 +552,6 @@ namespace p2sr::viewsnaps {
 		if( m_unarmed_map != event.m_map ) {
 			m_unarmed_map.clear( );
 			hide_unarmed( );
-			show( );
 		}
 
 		level_loads( );
@@ -525,14 +559,20 @@ namespace p2sr::viewsnaps {
 
 	void Viewsnaps::level_loads( ) {
 		m_load_armed = false;
+		update_route( );
 
-		if( !m_enabled || !m_ready || !load_arms( ) )
+		if( !m_enabled || !m_ready )
 			return;
 
-		find_route( );
+		// a snap that an earlier load armed was for that level. the player's own stays, unless this load arms one.
+		const bool arms    = load_arms( );
+		const bool by_load = m_armed_by != armed_by_t::player;
 
-		if( m_armed >= 0 )
+		if( m_armed >= 0 && ( arms || by_load ) )
 			restore( );
+
+		if( !arms )
+			return;
 
 		m_load_armed = m_route && m_route->m_auto_arm && arm_key_set( ) && arm( 0, true );
 		if( m_load_armed )
@@ -541,22 +581,16 @@ namespace p2sr::viewsnaps {
 
 	void Viewsnaps::level_started( const level_start_event_t& event ) {
 		// a start kept on the map before is no start here.
-		if( m_from_on ) {
-			m_from_on = false;
-			tell_changed( );
-		}
+		m_from_on = false;
+		update_route( );
 
-		find_route( );
-
-		// the map load armed already; the restart before this start left it alone. a snap still armed
-		// outside challenge mode stays until the player resets it.
+		// the map load armed already; the restart before this start left it alone. outside challenge mode a snap the
+		// player armed stays until they reset it.
 		const bool armed_at_load = m_load_armed;
 		m_load_armed             = false;
 
-		if( armed_at_load || !m_enabled || !m_ready || !load_arms( ) ) {
-			show( );
+		if( armed_at_load || !m_enabled || !m_ready || !load_arms( ) )
 			return;
-		}
 
 		if( m_armed >= 0 )
 			restore( );

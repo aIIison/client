@@ -89,8 +89,8 @@ namespace p2sr {
 		here.m_possible = viewsnaps::route_conditions( play );
 		here.m_map      = state.m_map;
 
-		// the kind of run.
-		challenge = state.m_challenge_mode;
+		// the kind of run. a demo's map load is no attempt, although the game may still be in challenge mode.
+		challenge = state.m_challenge_mode && !state.m_demo_playback;
 		category  = viewsnaps::srconfigs_category( state.m_challenge_mode, play.m_coop, m_client->solo_coop_run( ) );
 	}
 
@@ -205,15 +205,10 @@ namespace p2sr {
 		sources.m_events   = &m_client->events( );
 		sources.m_config   = &m_client->config( );
 		sources.m_settings = &m_client->settings( ).m_settings;
-		sources.m_state    = &m_client->game_state( );
 
-		// the routes it lists.
-		sources.m_viewsnaps   = &m_viewsnaps;
-		sources.m_base_folder = viewsnap_base( ).c_str( );
-		sources.m_user_folder = m_user_routes.c_str( );
-
-		// its Edit button.
-		sources.m_edit = tools_part_callback< &ToolsPart::open_viewsnap_editor >;
+		// the routes it lists, and its Edit button.
+		sources.m_viewsnaps = &m_viewsnaps;
+		sources.m_edit      = tools_part_callback< &ToolsPart::open_viewsnap_editor >;
 
 		return sources;
 	}
