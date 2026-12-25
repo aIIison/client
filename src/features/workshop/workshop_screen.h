@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // the Workshop page the main menu opens: single player maps to find, download and play, in four lists with a search,
@@ -24,6 +25,10 @@ namespace p2sr::workshop {
 		Events* m_events{ };  // may be null: no frame reaches the page
 
 		// -- the lists --
+
+		// each frame while the page is open, and once when it closes: no answer is wanted any more.
+		void ( *m_tick )( void* context, float seconds ){ };
+		void ( *m_stop )( void* context ){ };
 
 		// why Steam's lists are missing, as the page says it; null while they are there. asked when the page opens and at Retry.
 		const char* ( *m_missing )(void* context){ };
@@ -47,10 +52,10 @@ namespace p2sr::workshop {
 
 		// -- the player's own account --
 
-		// once Steam did it, set_subscribed and set_vote show it. m_read_vote asks for the vote the player gave before.
-		bool ( *m_subscribe )( void* context, std::uint64_t id, bool subscribe ){ };
-		bool ( *m_vote )( void* context, std::uint64_t id, vote_t vote ){ };
-		void ( *m_read_vote )( void* context, std::uint64_t id ){ };
+		// item is map_t::m_item. once Steam did it, set_subscribed and set_vote show it. m_read_vote asks for the vote the player gave before.
+		bool ( *m_subscribe )( void* context, std::uint64_t item, bool subscribe ){ };
+		bool ( *m_vote )( void* context, std::uint64_t item, vote_t vote ){ };
+		void ( *m_read_vote )( void* context, std::uint64_t item ){ };
 
 		void* m_context{ };
 	};
@@ -105,8 +110,10 @@ namespace p2sr::workshop {
 
 		// an answer to an older request is dropped.
 		void show_answer( answer_t answer );
-		void set_subscribed( std::uint64_t id, bool subscribed );
-		void set_vote( std::uint64_t id, vote_t vote );
+		void set_subscribed( std::uint64_t item, bool subscribed );
+		void set_vote( std::uint64_t item, vote_t vote );
+		void set_author( std::uint64_t author, const std::string& name );
+		void warn( const char* text );
 
 		// -- what the player does --
 
@@ -150,7 +157,8 @@ namespace p2sr::workshop {
 			char         m_size[ 24 ];
 			char         m_picture[ 48 ];
 			bool         m_pictured;
-			bool         m_here;  // on this PC
+			bool         m_here;   // on this PC
+			bool         m_known;  // its page on the Workshop is known, so it takes votes
 			bool         m_subscribed;
 			std::int32_t m_vote;  // vote_t
 		};
@@ -218,6 +226,7 @@ namespace p2sr::workshop {
 		// the list.
 		void   ask_list( );
 		void   ask_page( std::int32_t page );
+		void   ask_more( );
 		void   find( );
 		void   set_mark( std::int32_t row );
 		void   move_mark( std::int32_t step );
@@ -241,6 +250,9 @@ namespace p2sr::workshop {
 			return m_download.m_state == download_t::state_t::running;
 		}
 
+		bool asks_steam( const map_t* map );
+		void read_vote( );
+
 		bool offline( ) const noexcept {
 			return m_missing[ 0 ] != '\0';
 		}
@@ -259,6 +271,7 @@ namespace p2sr::workshop {
 		std::int32_t               m_page{ };     // the last one's page
 		bool                       m_asking{ };
 		bool                       m_more{ };
+		bool                       m_more_failed{ };  // the next page waits for a scroll
 
 		// what waits for the player to rest: seconds left; 0 or less: nothing waits.
 		float m_search_rest{ };

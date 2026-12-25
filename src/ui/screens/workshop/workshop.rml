@@ -12,9 +12,10 @@
 		features/workshop. list is the tab (list_t); turn counts up when the
 		rows are other ones altogether. The rows go through a row-window:
 		only those in view and a few around them are bound, each at its own
-		place (row.index), 56dp apart. marked is the row the card shows; note
-		is what an empty list says, failed whether Retry helps, and missing why Steam's lists aren't there.
-		The texts of a map are a stranger's: they are bound as text only.
+		place (row.index), 56dp apart. marked is the row the card shows.
+		note is what an empty list says, failed whether Retry shows under it,
+		and missing why Steam's lists aren't there. pictured is off while a
+		picture fades out. A map's texts are a stranger's: bound as text only.
 	-->
 	<style>
 		/* every row is as tall as the pitch the row-window counts with. */
@@ -168,7 +169,7 @@
 
 		/* as wide with either word. */
 		.subscribe-word {
-			display: block;
+			display: inline-block;
 			width: 84dp;
 		}
 
@@ -277,9 +278,9 @@
 			<div class="row actions">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-class-disabled="here || downloading || missing != ''" data-event-click="download()">Download<span class="kbd">D</span></div>
-				<div class="button" data-class-disabled="missing != ''" data-event-click="subscribe()"><span class="subscribe-word">{{ subscribed ? 'Unsubscribe' : 'Subscribe' }}</span><span class="kbd">S</span></div>
-				<icon-button class="button small icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != ''" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
-				<icon-button class="button small icon-button vote" data-class-on="vote == 2" data-class-disabled="missing != ''" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
+				<div class="button" data-class-disabled="missing != '' || !known" data-event-click="subscribe()"><span class="subscribe-word">{{ subscribed ? 'Unsubscribe' : 'Subscribe' }}</span><span class="kbd">S</span></div>
+				<icon-button class="button small icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != '' || !known" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
+				<icon-button class="button small icon-button vote" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
 			</div>
 			<span class="body-s text-3 swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
 		</div>

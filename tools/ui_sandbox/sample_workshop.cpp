@@ -30,8 +30,7 @@ namespace p2sr::sandbox {
 		    "Funnel Vision",
 		    "Three Cubes, One Button",
 		    "<b>Bold</b> &amp; {{ name }} <img src=\"x.tga\"/>",
-		    "A chamber whose name goes on and on, past the column, past the card and past everything else a row has room "
-		    "for, because nobody told its author when to stop",
+		    "A chamber whose name goes on and on, past the column and past the card, because nobody told it to stop",
 		    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
 		    "\xD0\x9B\xD0\xB0\xD0\xB7\xD0\xB5\xD1\x80\xD0\xBD\xD1\x8B\xD0\xB9 \xD0\xBC\xD0\xBE\xD1\x81\xD1\x82",
 		    "\xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBF\xE3\x83\xAB\xE3\x81\xAE\xE9\x83\xA8\xE5\xB1\x8B",
@@ -47,6 +46,7 @@ namespace p2sr::sandbox {
 		map_t make_map( std::size_t index ) {
 			map_t map;
 			map.m_id   = 3100000000 + index * 7;
+			map.m_item = map.m_id;
 			map.m_size = static_cast< std::int64_t >( 2 + index * 13 % 90 ) * 1024 * 1024;
 
 			// past the first names, two words and a number.
@@ -232,14 +232,14 @@ namespace p2sr::sandbox {
 		return true;
 	}
 
-	bool SampleWorkshop::subscribe( std::uint64_t id, bool subscribe ) {
-		m_screen.set_subscribed( id, subscribe );
+	bool SampleWorkshop::subscribe( std::uint64_t item, bool subscribe ) {
+		m_screen.set_subscribed( item, subscribe );
 
 		return true;
 	}
 
-	bool SampleWorkshop::vote( std::uint64_t id, workshop::vote_t vote ) {
-		m_screen.set_vote( id, vote );
+	bool SampleWorkshop::vote( std::uint64_t item, workshop::vote_t vote ) {
+		m_screen.set_vote( item, vote );
 
 		return true;
 	}

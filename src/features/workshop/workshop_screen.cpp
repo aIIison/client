@@ -30,6 +30,9 @@ namespace p2sr::workshop {
 		// the rows Page Up and Page Down move by.
 		constexpr std::int32_t page_rows{ 8 };
 
+		// Steam is still busy with the press before, or refused this one.
+		constexpr const char* not_taken{ "Steam didn't take it. Try again in a moment" };
+
 		// longer than a screen takes to fade out.
 		constexpr float fade_seconds{ 0.5f };
 
@@ -101,6 +104,7 @@ namespace p2sr::workshop {
 		bind.value( "picture", m_card.m_picture );
 		bind.value( "pictured", m_card.m_pictured );
 		bind.value( "here", m_card.m_here );
+		bind.value( "known", m_card.m_known );
 		bind.value( "subscribed", m_card.m_subscribed );
 		bind.value( "vote", m_card.m_vote );
 
@@ -132,6 +136,9 @@ namespace p2sr::workshop {
 
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
+
+		if( m_open && m_sources.m_stop )
+			m_sources.m_stop( m_sources.m_context );
 
 		if( m_sources.m_ui && m_model != invalid_model ) {
 			m_sources.m_ui->close( screen_id );
@@ -195,6 +202,10 @@ namespace p2sr::workshop {
 
 		m_open      = false;
 		m_fade_rest = fade_seconds;
+
+		if( m_sources.m_stop )
+			m_sources.m_stop( m_sources.m_context );
+
 		m_sources.m_ui->close( screen_id );
 	}
 
@@ -232,6 +243,12 @@ namespace p2sr::workshop {
 			return;
 		}
 
+		// Steam's answers.
+		if( m_sources.m_tick )
+			m_sources.m_tick( m_sources.m_context, event.m_frame_time );
+
+		ask_more( );
+
 		// what waited until the player rests.
 		if( rested( m_search_rest, event.m_frame_time ) )
 			ask_list( );
@@ -239,8 +256,8 @@ namespace p2sr::workshop {
 		if( rested( m_picture_rest, event.m_frame_time ) )
 			want_pictures( );
 
-		if( rested( m_vote_rest, event.m_frame_time ) && !offline( ) && m_sources.m_read_vote )
-			m_sources.m_read_vote( m_sources.m_context, m_marked_id );
+		if( rested( m_vote_rest, event.m_frame_time ) )
+			read_vote( );
 
 		// the download, and a picture that came in.
 		const bool download = watch_download( );
@@ -325,6 +342,7 @@ namespace p2sr::workshop {
 	void WorkshopScreen::ask_list( ) {
 		m_search_rest = 0.0f;
 		m_more        = false;
+		m_more_failed = false;
 		m_maps.clear( );
 		find( );
 
@@ -376,6 +394,7 @@ namespace p2sr::workshop {
 
 		if( failed && m_page > 1 ) {
 			--m_page;
+			m_more_failed = true;
 			notify( "More maps couldn't be loaded", toast_t::warning );
 			return;
 		}
@@ -391,6 +410,12 @@ namespace p2sr::workshop {
 		find( );
 		write_note( answer.m_problem.c_str( ) );
 		publish( );
+	}
+
+	// the next page, once the rows bound reach the end of what is there.
+	void WorkshopScreen::ask_more( ) {
+		if( m_more && !m_more_failed && !m_asking && m_first + row_capacity >= m_total )
+			ask_page( m_page + 1 );
 	}
 
 	void WorkshopScreen::retry( ) {
@@ -515,12 +540,8 @@ namespace p2sr::workshop {
 	void WorkshopScreen::scroll( std::int32_t first ) {
 		m_first        = std::clamp( first, 0, std::max( 0, m_total - row_capacity ) );
 		m_picture_rest = rest_seconds;
+		m_more_failed  = false;
 		write_rows( );
-
-		// the next page, once the rows bound reach the end of this one.
-		if( m_more && !m_asking && m_first + row_capacity >= m_total )
-			ask_page( m_page + 1 );
-
 		publish_rows( );
 	}
 
@@ -595,29 +616,29 @@ namespace p2sr::workshop {
 
 	// -- the player's own account --
 
-	void WorkshopScreen::subscribe( ) {
-		const map_t* chosen = map( m_marked );
-
-		if( !chosen )
-			return;
+	// false, and says why, when Steam can't be asked about this map.
+	bool WorkshopScreen::asks_steam( const map_t* map ) {
+		if( !map )
+			return false;
 
 		if( offline( ) )
 			notify( m_missing, toast_t::info );
-		else if( !m_sources.m_subscribe ||
-		         !m_sources.m_subscribe( m_sources.m_context, chosen->m_id, !chosen->m_subscribed ) )
-			notify( "Steam couldn't be asked", toast_t::warning );
+		else if( !map->m_item )
+			notify( "This map's page on the Workshop isn't known", toast_t::info );
+
+		return !offline( ) && map->m_item != 0;
 	}
 
-	// the row stays in Subscribed until the list is opened again, so a wrong press can be taken back.
-	void WorkshopScreen::set_subscribed( std::uint64_t id, bool subscribed ) {
-		map_t* const map = held( id );
+	void WorkshopScreen::subscribe( ) {
+		const map_t* chosen = map( m_marked );
 
-		if( !map )
+		if( !asks_steam( chosen ) )
 			return;
 
-		map->m_subscribed = subscribed;
-		write_card( );
-		publish( );
+		const bool subscribe = !chosen->m_subscribed;
+
+		if( !m_sources.m_subscribe || !m_sources.m_subscribe( m_sources.m_context, chosen->m_item, subscribe ) )
+			warn( not_taken );
 	}
 
 	void WorkshopScreen::press_vote( std::int32_t vote ) {
@@ -626,22 +647,60 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::vote( vote_t vote ) {
+		const map_t* chosen = map( m_marked );
+
 		// the same vote again changes nothing: Steam takes none back.
-		if( !map( m_marked ) || m_card.m_vote == static_cast< std::int32_t >( vote ) )
+		if( m_card.m_vote == static_cast< std::int32_t >( vote ) || !asks_steam( chosen ) )
 			return;
 
-		if( offline( ) )
-			notify( m_missing, toast_t::info );
-		else if( !m_sources.m_vote || !m_sources.m_vote( m_sources.m_context, m_marked_id, vote ) )
-			notify( "Steam couldn't be asked", toast_t::warning );
+		if( !m_sources.m_vote || !m_sources.m_vote( m_sources.m_context, chosen->m_item, vote ) )
+			warn( not_taken );
 	}
 
-	void WorkshopScreen::set_vote( std::uint64_t id, vote_t vote ) {
-		if( id != m_marked_id )
+	// the vote the player gave the marked map before.
+	void WorkshopScreen::read_vote( ) {
+		const map_t* chosen = map( m_marked );
+
+		if( chosen && chosen->m_item && !offline( ) && m_sources.m_read_vote )
+			m_sources.m_read_vote( m_sources.m_context, chosen->m_item );
+	}
+
+	// -- what Steam tells --
+
+	// the row stays in Subscribed until the list is opened again, so a wrong press can be taken back.
+	void WorkshopScreen::set_subscribed( std::uint64_t item, bool subscribed ) {
+		for( map_t& map : m_maps ) {
+			if( map.m_item == item )
+				map.m_subscribed = subscribed;
+		}
+
+		write_card( );
+		publish( );
+	}
+
+	void WorkshopScreen::set_vote( std::uint64_t item, vote_t vote ) {
+		const map_t* chosen = map( m_marked );
+
+		if( !chosen || chosen->m_item != item )
 			return;
 
 		m_card.m_vote = static_cast< std::int32_t >( vote );
 		publish( );
+	}
+
+	void WorkshopScreen::set_author( std::uint64_t author, const std::string& name ) {
+		for( map_t& map : m_maps ) {
+			if( map.m_author_id == author )
+				map.m_author = clean_line( name, "" );
+		}
+
+		write_rows( );
+		write_card( );
+		publish( );
+	}
+
+	void WorkshopScreen::warn( const char* text ) {
+		notify( text, toast_t::warning );
 	}
 
 	// -- what is shown --
@@ -689,6 +748,7 @@ namespace p2sr::workshop {
 		copy_text( m_card.m_name, chosen->m_name );
 		copy_text( m_card.m_author, chosen->m_author );
 		show_picture( m_pictures.for_card( chosen->m_id ), m_card.m_picture, m_card.m_pictured );
+		m_card.m_known      = chosen->m_item != 0;
 		m_card.m_here       = !chosen->m_file.empty( );
 		m_card.m_subscribed = chosen->m_subscribed;
 
@@ -728,6 +788,12 @@ namespace p2sr::workshop {
 	void WorkshopScreen::write_subtitle( ) {
 		const auto  count  = static_cast< unsigned >( m_maps.size( ) );
 		const char* plural = count == 1 ? "" : "s";
+
+		// Steam orders what it finds by how well it fits, in Popular as in New.
+		if( !whole_list( list( ) ) && m_search[ 0 ] ) {
+			copy_text( m_subtitle, "Search results" );
+			return;
+		}
 
 		switch( list( ) ) {
 		case list_t::subscribed:

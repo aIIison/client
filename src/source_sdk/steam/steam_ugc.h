@@ -24,6 +24,59 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( SteamUGCQueryCompleted_t ) == 280 );
 
+	// the answers to a press: Subscribe, Unsubscribe and a vote.
+	struct RemoteStorageSubscribePublishedFileResult_t {
+		static constexpr int k_iCallback{ 1313 };
+
+		std::int32_t  m_eResult;
+		std::uint64_t m_nPublishedFileId;
+	};
+	static_assert( sizeof( RemoteStorageSubscribePublishedFileResult_t ) == ( os::linux_build ? 12 : 16 ) );
+
+	struct RemoteStorageUnsubscribePublishedFileResult_t {
+		static constexpr int k_iCallback{ 1315 };
+
+		std::int32_t  m_eResult;
+		std::uint64_t m_nPublishedFileId;
+	};
+	static_assert( sizeof( RemoteStorageUnsubscribePublishedFileResult_t ) == ( os::linux_build ? 12 : 16 ) );
+
+	struct SetUserItemVoteResult_t {
+		static constexpr int k_iCallback{ 3408 };
+
+		std::uint64_t m_nPublishedFileId;
+		std::int32_t  m_eResult;
+		bool          m_bVoteUp;
+	};
+	static_assert( sizeof( SetUserItemVoteResult_t ) == 16 );
+
+	// the vote the player gave before.
+	struct GetUserItemVoteResult_t {
+		static constexpr int k_iCallback{ 3409 };
+
+		std::uint64_t m_nPublishedFileId;
+		std::int32_t  m_eResult;
+		bool          m_bVotedUp;
+		bool          m_bVotedDown;
+		bool          m_bVoteSkipped;
+	};
+	static_assert( sizeof( GetUserItemVoteResult_t ) == 16 );
+
+	// Steam's numbers for what a query asks.
+	inline constexpr std::int32_t  result_ok{ 1 };
+	inline constexpr std::uint32_t portal2_app{ 620 };
+	inline constexpr std::uint64_t no_ugc_handle{ 0xFFFFFFFFFFFFFFFF };  // of a query or a file
+
+	// EUGCQuery.
+	inline constexpr std::int32_t ranked_by_publication_date{ 1 };
+	inline constexpr std::int32_t ranked_by_trend{ 3 };
+	inline constexpr std::int32_t ranked_by_text_search{ 11 };
+
+	// EUserUGCList, EUserUGCListSortOrder and EUGCMatchingUGCType.
+	inline constexpr std::int32_t subscribed_items{ 6 };
+	inline constexpr std::int32_t newest_subscription_first{ 4 };
+	inline constexpr std::int32_t items_ready_to_use{ 2 };
+
 	// one item of a query. its texts are UTF-8.
 	struct SteamUGCDetails_t {
 		std::uint64_t m_nPublishedFileId;
@@ -60,13 +113,37 @@ namespace p2sr::sdk {
 	public:
 		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t* items, std::uint32_t count ) > > CreateQueryUGCDetailsRequest{ steam_api, "SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest" };
 
+		// account is the lower half of the player's SteamID. a page has up to 50 items, from page 1 on.
+		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint32_t account, std::int32_t list, std::int32_t type, std::int32_t order, std::uint32_t creator_app, std::uint32_t consumer_app, std::uint32_t page ) > > CreateQueryUserUGCRequest{ steam_api, "SteamAPI_ISteamUGC_CreateQueryUserUGCRequest" };
+
+		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::int32_t order, std::int32_t type, std::uint32_t creator_app, std::uint32_t consumer_app, std::uint32_t page ) > > CreateQueryAllUGCRequestPage{ steam_api, "SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage" };
+
+		// what else a query asks for, before it is sent.
+		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, const char* tag ) > >    AddRequiredTag{ steam_api, "SteamAPI_ISteamUGC_AddRequiredTag" };
+		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, const char* tag ) > >    AddExcludedTag{ steam_api, "SteamAPI_ISteamUGC_AddExcludedTag" };
+		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, const char* text ) > >   SetSearchText{ steam_api, "SteamAPI_ISteamUGC_SetSearchText" };
+		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t days ) > > SetRankedByTrendDays{ steam_api, "SteamAPI_ISteamUGC_SetRankedByTrendDays" };
+
 		// answers with a SteamUGCQueryCompleted_t.
 		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t query ) > > SendQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_SendQueryUGCRequest" };
 
 		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, SteamUGCDetails_t* details ) > > GetQueryUGCResult{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCResult" };
 
+		// the address of an item's picture.
+		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query, std::uint32_t index, char* url, std::uint32_t size ) > > GetQueryUGCPreviewURL{ steam_api, "SteamAPI_ISteamUGC_GetQueryUGCPreviewURL" };
+
 		// every query that was made has to be given back.
 		static constexpr Exported< Free< bool( ISteamUGC* ugc, std::uint64_t query ) > > ReleaseQueryUGCRequest{ steam_api, "SteamAPI_ISteamUGC_ReleaseQueryUGCRequest" };
+
+		// the player's own account. each answers with its struct above.
+		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) > >          SubscribeItem{ steam_api, "SteamAPI_ISteamUGC_SubscribeItem" };
+		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) > >          UnsubscribeItem{ steam_api, "SteamAPI_ISteamUGC_UnsubscribeItem" };
+		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item, bool up ) > > SetUserItemVote{ steam_api, "SteamAPI_ISteamUGC_SetUserItemVote" };
+		static constexpr Exported< Free< std::uint64_t( ISteamUGC* ugc, std::uint64_t item ) > >          GetUserItemVote{ steam_api, "SteamAPI_ISteamUGC_GetUserItemVote" };
+
+		// the items the player is subscribed to, without asking Steam's servers.
+		static constexpr Exported< Free< std::uint32_t( ISteamUGC* ugc ) > >                                           GetNumSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetNumSubscribedItems" };
+		static constexpr Exported< Free< std::uint32_t( ISteamUGC* ugc, std::uint64_t* items, std::uint32_t most ) > > GetSubscribedItems{ steam_api, "SteamAPI_ISteamUGC_GetSubscribedItems" };
 	};
 
 	// null without Steam.

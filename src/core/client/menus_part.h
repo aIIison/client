@@ -14,6 +14,7 @@
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
+#include "workshop/steam_lists.h"
 #include "workshop/workshop_finish.h"
 #include "workshop/workshop_screen.h"
 
@@ -225,6 +226,7 @@ namespace p2sr {
 		workshop::FinishScreen   m_workshop_finish;  // and a workshop map's
 		fullgame::FullgameScreen m_fullgame_menu;    // the Fullgame screen the menu opens
 		practice::PracticeScreen m_practice;         // the Practice screen the menu opens
+		workshop::SteamLists     m_workshop_lists;   // what the Workshop page asks of Steam
 		workshop::WorkshopScreen m_workshop_page;    // the Workshop page the menu opens
 
 		// the leaderboards row: the leaderboard client and its worker, and what

@@ -30,9 +30,11 @@ namespace p2sr::workshop {
 
 	// one single player map. its texts are as strangers wrote them.
 	struct map_t {
-		std::uint64_t m_id{ };  // its file's number, the one in its path: a new version of a map is another one
+		std::uint64_t m_id{ };         // its file's number, the one in its path: a new version of a map is another one
+		std::uint64_t m_item{ };       // its page on the Workshop, which a vote and a subscription are for; 0 while unknown
+		std::uint64_t m_author_id{ };  // a SteamID; 0 when only the name is known
 		std::string   m_name;
-		std::string   m_author;
+		std::string   m_author;   // empty until it is known
 		std::string   m_picture;  // the address of its picture; empty without one
 		std::string   m_file;     // "workshop/<number>/<file>", as the game starts it; empty while it isn't on this PC
 		std::int64_t  m_size{ };  // in bytes; 0 while unknown

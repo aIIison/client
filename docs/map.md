@@ -48,7 +48,8 @@ src/
     run/               one attempt: challenge mode timer, restart, instant restart, ghost, route line, attempt stats, Run mode, pre-run check
     fullgame/          the fullgame timer, its screen, and speedrun.com's boards and demos
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
-    workshop/          workshop maps: what ends one, an attempt's time and PB, and the panel at its end
+    workshop/          workshop maps: what ends one, an attempt's time and PB, the panel at its end, and
+                       the Workshop page with its pictures and its questions to Steam
     boards/            leaderboard data, watching a run from the boards, the playback controls
     triggers/          split triggers: files, matching, editor, page and the sets we ship
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
@@ -59,7 +60,6 @@ src/
     demos/             recording, signing, stamping and playing demos, and the Demos screen
     demo_files/        reading what a demo or a map file holds; changes nothing in the game
     hud/               HUD elements, HUD editor, crosshair, share codes
-    workshop/          the Workshop page: its lists, the pictures and what it asks of Steam
     menus/             main menu, pause menu and what the menu screens share
     loading/           boot, loading and restart screens, and coming back after a restart
     settings/          the Settings screen, its pages' layout (settings_layout.cpp) and its rows
@@ -238,6 +238,10 @@ A workshop map played alone is timed by `WorkshopRun` (`src/features/workshop/wo
 to the first input that ends the map (`read_sign( )` in `workshop_end.cpp`). It stores the result in a category of its
 own, and `FinishScreen` (`workshop_finish.cpp`) shows it over the paused map, before the map's own exit fades to black
 ([re/frontend.md](re/frontend.md), "The end of a workshop map").
+
+The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`). It holds the list it shows and gets everything from
+outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
+([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers.
 
 ## Adding something
 

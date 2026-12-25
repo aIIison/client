@@ -264,3 +264,18 @@ The client asks Steam's workshop through the C functions of the game's own Steam
 - **Confidence:** inferred for the layout (from the header), observed for the exports.
 - **Status:** unverified at runtime.
 - **Risks:** Steam writes the whole struct, so one that is too small would be overrun; `static_assert`s hold both sizes.
+
+### ISteamUGC and ISteamUser, the Workshop page's lists, votes and subscriptions (#1906)
+
+- **Declared in:** `src/source_sdk/steam/steam_ugc.h`, `src/source_sdk/steam/steam_api.h` (`ISteamUser`)
+- **Module:** `steam_api.dll` / `libsteam_api.so`, the exports `SteamAPI_ISteamUGC_<name>` and
+  `SteamAPI_ISteamUser_<name>`, `cdecl`, the interface first.
+- **Function:** a list is a query: `CreateQueryUserUGCRequest` (the player's subscriptions) or
+  `CreateQueryAllUGCRequestPage` (everyone's maps), then `AddRequiredTag`, `AddExcludedTag`, `SetSearchText` and
+  `SetRankedByTrendDays`, then `SendQueryUGCRequest`. `GetQueryUGCPreviewURL` gives an item's picture. `SubscribeItem`,
+  `UnsubscribeItem`, `SetUserItemVote` and `GetUserItemVote` answer with the numbers 1313, 1315, 3408 and 3409.
+- **Used by:** `SteamLists` (`src/features/workshop/steam_lists.cpp`)
+- **How found:** the exports by name in the Windows file above; #1905's notes name the same ones in the Linux file. The
+  parameters, the enum values and the answers' layout are the public Steamworks header's.
+- **Confidence:** observed for the exports, inferred for the rest.
+- **Status:** unverified at runtime: nothing was asked of the real Steam yet, only of a stand-in in the unit tests.

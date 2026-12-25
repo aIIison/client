@@ -34,8 +34,8 @@ namespace p2sr::sandbox {
 		bool         download( const workshop::map_t& map );
 		void         cancel( );
 		bool         play( const char* file );
-		bool         subscribe( std::uint64_t id, bool subscribe );
-		bool         vote( std::uint64_t id, workshop::vote_t vote );
+		bool         subscribe( std::uint64_t item, bool subscribe );
+		bool         vote( std::uint64_t item, workshop::vote_t vote );
 
 		Ui&                            m_ui;
 		Events                         m_events;

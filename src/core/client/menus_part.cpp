@@ -5,7 +5,9 @@
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
+#include "game_modules.h"
 #include "game_part.h"
+#include "os.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "shell.h"
@@ -150,9 +152,25 @@ namespace p2sr {
 		sources.m_pb      = menus_callback< &MenusPart::workshop_pb >;
 		sources.m_context = m_client;
 
+		// what comes from Steam.
+		using lists_t       = workshop::SteamLists;
+		sources.m_tick      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::tick >;
+		sources.m_stop      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::stop >;
+		sources.m_missing   = menus_callback< &MenusPart::m_workshop_lists, &lists_t::missing >;
+		sources.m_ask       = menus_callback< &MenusPart::m_workshop_lists, &lists_t::ask >;
+		sources.m_subscribe = menus_callback< &MenusPart::m_workshop_lists, &lists_t::subscribe >;
+		sources.m_vote      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::vote >;
+		sources.m_read_vote = menus_callback< &MenusPart::m_workshop_lists, &lists_t::read_vote >;
+
 		const bool installed = m_workshop_page.install( sources );
 
 		m_client->require( installed, "the Workshop page couldn't start: the UI refused its document or data" );
+
+		// without them the page still shows the maps on this PC, and says that Steam can't be reached.
+		const bool lists = m_workshop_lists.install( m_workshop_page, workshop::find_steam_functions( ) );
+		const bool steam = os::find_module( sdk::module_files::steam_api ) != 0;
+
+		m_client->require( lists || !steam, "the Workshop page has no lists: Steam's library lacks a function" );
 	}
 
 	// each version of a map has a PB of its own, under its whole path.

@@ -78,7 +78,7 @@ namespace p2sr::workshop {
 				continue;
 
 			map.m_name   = clean_line( map.m_name, "Unnamed map" );
-			map.m_author = clean_line( map.m_author, "Unknown author" );
+			map.m_author = clean_line( map.m_author, "" );
 			maps.push_back( std::move( map ) );
 		}
 	}

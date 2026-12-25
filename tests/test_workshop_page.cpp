@@ -44,6 +44,7 @@ namespace p2sr::tests {
 		map_t make_map( std::uint64_t id, const char* name, const char* author, const char* file = "" ) {
 			map_t map;
 			map.m_id     = id;
+			map.m_item   = id;
 			map.m_name   = name;
 			map.m_author = author;
 			map.m_file   = file;
@@ -58,7 +59,7 @@ namespace p2sr::tests {
 			add_maps( maps, { make_map( 12, "Again", "Chell" ), make_map( 13, "Vault", "Relayer" ) } );
 
 			const bool added = maps.size( ) == 3 && maps[ 1 ].m_name == "Unnamed map" &&
-			                   maps[ 1 ].m_author == "Unknown author" && maps[ 2 ].m_id == 13;
+			                   maps[ 1 ].m_author.empty( ) && maps[ 2 ].m_id == 13;
 
 			std::vector< std::size_t > found;
 			find_maps( maps, "relay", found );
