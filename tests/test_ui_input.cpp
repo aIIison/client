@@ -5,8 +5,10 @@
 #include "keyboard_layout_sdl.h"
 #include "screen_input.h"
 
+#include "test_support.h"
 #include "tests.h"
 #include "ui_backend.h"
+#include "ui_test_support.h"
 #include "window.h"
 
 #include <RmlUi/Core/Input.h>
@@ -16,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 #include <RmlUi/Core.h>
 
@@ -504,6 +507,135 @@ namespace p2sr::tests {
 			return pressed && in_menus && after && released;
 		}
 
+		// a press as push_input queues it.
+		queued_input_t queued_press( StaleKeys& keys, os::key_t key ) {
+			const os::input_event_t press = input_event( os::input_kind_t::key_down, key );
+			const queued_input_t    queued{ press, keys.repeats( press ) };
+			keys.drop( press );
+
+			return queued;
+		}
+
+		// a key repeats from its second press on, until it is let go or the window loses the focus.
+		bool test_key_repeats( ) {
+			constexpr os::key_t del = os::key_t::delete_key;
+			StaleKeys           keys;
+
+			// a held Del, with another key pressed meanwhile.
+			const bool first = !queued_press( keys, del ).m_repeat;
+			const bool held  = queued_press( keys, del ).m_repeat && !queued_press( keys, os::key_t::down ).m_repeat &&
+			                  queued_press( keys, del ).m_repeat;
+
+			// its release is no press, and the next press is a new one.
+			const os::input_event_t release = input_event( os::input_kind_t::key_up, del );
+			const bool              let_go  = !keys.repeats( release );
+			keys.drop( release );
+			const bool again = !queued_press( keys, del ).m_repeat;
+
+			// let go in another window.
+			keys.drop( input_event( os::input_kind_t::focus_lost ) );
+			const bool returned = !queued_press( keys, del ).m_repeat;
+
+			// keys without a name can't be told apart.
+			const bool unnamed = !queued_press( keys, os::key_t::unknown ).m_repeat &&
+			                     !queued_press( keys, os::key_t::unknown ).m_repeat;
+
+			return first && held && let_go && again && returned && unnamed;
+		}
+
+		// on a screen without a text, held keys that do something act once. all others repeat.
+		bool test_held_keys_act_once( ) {
+			using os::key_t;
+
+			for( std::size_t index = 0; index < static_cast< std::size_t >( key_t::count ); ++index ) {
+				const auto              key   = static_cast< key_t >( index );
+				const os::input_event_t press = input_event( os::input_kind_t::key_down, key );
+
+				const bool once = key == key_t::enter || key == key_t::numpad_enter || key == key_t::space ||
+				                  key == key_t::delete_key || key == key_t::escape;
+
+				if( !reaches_screens( { press, false }, nullptr ) || reaches_screens( { press, true }, nullptr ) == once ) {
+					std::printf( "  key %d\n", static_cast< int >( index ) );
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		// a small page with this body tag and the focus on this element: whether the repeats of these keys reach it.
+		struct page_repeats_t {
+			bool m_space{ };
+			bool m_del{ };
+			bool m_enter{ };
+			bool m_escape{ };
+		};
+
+		page_repeats_t page_repeats( Rml::Context& context, const std::string& body, const std::string& element ) {
+			const std::string     page     = "<rml><head></head>" + body + element + "</body></rml>";
+			Rml::ElementDocument* document = context.LoadDocumentFromMemory( page );
+			if( !document )
+				return { };
+
+			document->Show( );
+			document->GetElementById( "focus" )->Focus( );
+
+			const Rml::Element* focus   = context.GetFocusElement( );
+			const auto          repeats = [ focus ]( os::key_t key ) {
+                return reaches_screens( { input_event( os::input_kind_t::key_down, key ), true }, focus );
+			};
+
+			const page_repeats_t result{ repeats( os::key_t::space ), repeats( os::key_t::delete_key ),
+			                             repeats( os::key_t::enter ), repeats( os::key_t::escape ) };
+			context.UnloadDocument( document );
+			context.Update( );
+
+			return result;
+		}
+
+		// the <body ...> of a screen's page.
+		std::string body_tag( const char* screen ) {
+			const std::string name = screen;
+			const std::string page = read_text( fixture_path( ( "../src/ui/screens/" + name + "/" + name + ".rml" ).c_str( ) ) );
+			const std::size_t from = page.find( "<body" );
+
+			return from == std::string::npos ? std::string{ } : page.substr( from, page.find( '>', from ) + 1 - from );
+		}
+
+		// held Space and Del go on in a text field, the console and the chat; Enter and Esc act once there too.
+		bool test_held_keys_in_text( ) {
+			Rml::SystemInterface system;
+			list_render_t        render;
+			Rml::SetSystemInterface( &system );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			const char* const row   = "<div id=\"focus\" style=\"tab-index: auto; focus: auto;\">row</div>";
+			const char* const field = "<input id=\"focus\" type=\"text\"/>";
+			bool              all   = false;
+
+			if( Rml::Context* context = Rml::CreateContext( "held_keys", { 640, 360 } ) ) {
+				const page_repeats_t in_field = page_repeats( *context, body_tag( "demos" ), field );
+				const page_repeats_t on_row   = page_repeats( *context, body_tag( "demos" ), row );
+				const page_repeats_t console  = page_repeats( *context, body_tag( "console" ), row );
+				const page_repeats_t chat     = page_repeats( *context, body_tag( "chat" ), row );
+
+				const bool typed = in_field.m_space && in_field.m_del && console.m_space && console.m_del && chat.m_space &&
+				                   chat.m_del;
+				const bool acts   = !on_row.m_space && !on_row.m_del;
+				const bool leaves = in_field.m_enter || in_field.m_escape || console.m_enter || console.m_escape ||
+				                    chat.m_enter || chat.m_escape;
+				all = typed && acts && !leaves;
+			}
+
+			Rml::RemoveContext( "held_keys" );
+			Rml::Shutdown( );
+
+			return all;
+		}
+
 		constexpr test_t tests[]{
 		    { "ui keys", test_keys },
 		    { "ui sdl keys", test_sdl_keys },
@@ -516,6 +648,9 @@ namespace p2sr::tests {
 		    { "parked pointer", test_parked_pointer },
 		    { "held keys don't act on the next screen", test_stale_keys_screens },
 		    { "held keys stay the game's", test_stale_keys_game },
+		    { "held keys repeat until they are let go", test_key_repeats },
+		    { "held keys act once on a screen", test_held_keys_act_once },
+		    { "held keys repeat in a text", test_held_keys_in_text },
 		};
 	}
 

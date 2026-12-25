@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A held key acts once
+**Decision:** Enter, keypad Enter, Space, Del and Esc act once per press on every screen, however long they are held.
+Space and Del go on while they edit a text: in a text field, the console and the chat. All other keys repeat as before.
+**Means:** issue 1875. `StaleKeys` tells a repeat from a new press, and `reaches_screens` in `src/ui/ui_backend_input.cpp`
+keeps those repeats from the screens. The game gets the same keys as before. Until now a held Del on the Demos screen
+answered its own questions and deleted one demo after the other.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · The boards aren't asked for the same thing twice in a row
 **Decision:** the client asks the boards for the same thing again only a few seconds after the last try, whoever asks and
 however that try ended. A button that asks, such as a retry, still works at once. A mistake in the client then can't

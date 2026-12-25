@@ -65,6 +65,16 @@ namespace p2sr {
 
 	input_route_t route_input( os::input_kind_t kind, bool wanted ) noexcept;
 
+	// a window event on its way to the frame.
+	struct queued_input_t {
+		os::input_event_t m_event;
+		bool              m_repeat;  // the press of a key that was down already (StaleKeys::repeats)
+	};
+
+	// whether the screens get an event. a key that does something there (Enter, Space, Del, Esc) acts once per press,
+	// however long it is held; Space and Del repeat while they edit a text. focus: the element with the focus, or null.
+	bool reaches_screens( const queued_input_t& input, const Rml::Element* focus );
+
 	// the pointer's latest position while no screen takes input. a game that owns the mouse re-centres the
 	// cursor every frame, and queueing those moves made RmlUi hit-test the HUD on every one. they are kept
 	// here instead, and a screen that opens takes the last one once. any thread; lock-free.
@@ -641,13 +651,13 @@ namespace p2sr {
 
 		ScreenLines* m_screen_lines{ };
 
-		SpscRing< os::input_event_t, input_capacity > m_input;  // the window thread to the frame
-		ParkedPointer                                 m_parked_pointer;
-		StaleKeys                                     m_stale_keys;
-		SpscRing< ui_event_t, event_capacity >        m_events;  // the frame to the game thread
-		UiSounds                                      m_sounds;
-		FoldMotion                                    m_folds;
-		SizeMotion                                    m_glides{ m_folds };
+		SpscRing< queued_input_t, input_capacity > m_input;  // the window thread to the frame
+		ParkedPointer                              m_parked_pointer;
+		StaleKeys                                  m_stale_keys;
+		SpscRing< ui_event_t, event_capacity >     m_events;  // the frame to the game thread
+		UiSounds                                   m_sounds;
+		FoldMotion                                 m_folds;
+		SizeMotion                                 m_glides{ m_folds };
 
 		std::array< model_t, max_models > m_models;
 
