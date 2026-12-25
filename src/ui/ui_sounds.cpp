@@ -105,6 +105,12 @@ namespace p2sr {
 
 			// its sound depends on what it does, and for a switch on how it stands.
 			void click( Rml::Element* element ) {
+				// it can't act now: the click only says why.
+				if( element->IsClassSet( "greyed" ) ) {
+					m_sounds.request( ui_sound_t::error, ui_clock( ) );
+					return;
+				}
+
 				const Rml::String   action = element->GetAttribute< Rml::String >( "data-event-click", "" );
 				const Rml::Element* toggle = toggle_of( element );
 				const bool          on     = toggle && toggle->IsClassSet( "on" );

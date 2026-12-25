@@ -19,7 +19,7 @@ namespace p2sr {
 	// thread plays one, the first of them plays and the others are dropped,
 	// so a click that opens a screen sounds like a click.
 	enum class ui_sound_t : std::uint8_t {
-		error,       // an error toast
+		error,       // an error toast, a click on something greyed
 		success,     // a success toast (saved, imported)
 		back,        // back, close, cancel, leave
 		toggle_on,   // a switch turned on

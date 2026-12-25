@@ -99,6 +99,10 @@ namespace p2sr::pause {
 		// in place of this list. null or false: the list.
 		bool ( *m_practice_session )( void* context ){ };
 		bool ( *m_back_to_practice )( void* context ){ };
+
+		// the Session settings panel stands over the menu's right side: what would be cut off at its edge
+		// makes room. null: never.
+		bool ( *m_panel_showing )( void* context ){ };
 	};
 
 	// the header: where the player is, and whether Restart and Select
@@ -226,6 +230,11 @@ namespace p2sr::pause {
 			return m_bottom_line;
 		}
 
+		// the header's right side and the footer's keys make room for the Session settings panel.
+		bool beside_panel( ) const noexcept {
+			return m_beside_panel;
+		}
+
 		// Select chamber goes back to the Practice screen the session
 		// started from.
 		bool to_practice( ) const noexcept {
@@ -291,6 +300,9 @@ namespace p2sr::pause {
 		// reads the swap's entry; true when it changed.
 		bool read_swap( );
 
+		// reads whether the Session settings panel shows; true when that changed.
+		bool read_panel( );
+
 		// the entry leaves a going run: its first press asks; true when it
 		// asked now, so the entry waits.
 		bool ask_first( entry_t entry );
@@ -317,6 +329,7 @@ namespace p2sr::pause {
 		std::int32_t      m_confirm{ -1 };      // bound: the entry asking "Leave the run?"; -1 none
 		bool              m_to_practice{ };     // Select chamber goes back to the Practice screen
 		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
+		bool              m_beside_panel{ };    // bound: the Session settings panel shows
 		screen_badge_t    m_badge;
 
 		// bound: the focused entry's note, or the question.

@@ -82,7 +82,7 @@ namespace p2sr::sandbox {
 		// --import-offer [nosar]: --menu shows the first start's import offer; 1 with a SAR setup, 2 without
 		int         m_import_offer{ };
 		bool        m_pause_chambers{ };  // --pause chambers: the pause menu's Select chamber list
-		std::string m_pause_swap;         // --pause swap|swap-off: in online coop, Swap host offered or greyed
+		std::string m_pause_state;        // --pause swap|swap-off|demo: Swap host offered or greyed, or over a demo
 		int         m_chapter{ };         // --chapter n: --cm and --pause chambers show chapter n, 1 the first
 		bool        m_hud_coop{ };        // --hud coop: a linked coop partner's deltas too
 		bool        m_hud_long{ };        // --hud long: the run turns long and the recording chip appears mid-run

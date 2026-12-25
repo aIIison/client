@@ -1,5 +1,6 @@
 #include "coop_lobby_screen.h"
 
+#include "partner_name.h"
 #include "text.h"
 
 #include <cstdio>
@@ -138,19 +139,17 @@ namespace p2sr::coop_lobby {
 
 	// says why the lobby is back.
 	void CoopLobbyScreen::notice_return( ) {
-		const bool  host    = m_return.m_role == lobby_role_t::host;
 		const char* partner = m_return.m_partner;
-		if( !partner[ 0 ] )
-			partner = host ? "Your partner" : "the host";
+		char        text[ 112 ];
 
-		char text[ 112 ];
 		if( m_return.m_reason == disconnect_reason_t::partner_left )
-			std::snprintf( text, sizeof( text ), "%s left: invite someone to play again", partner );
+			std::snprintf( text, sizeof( text ), "%s left: invite someone to play again",
+			               coop::partner_at_start( partner ) );
+		else if( m_return.m_role == lobby_role_t::host )
+			std::snprintf( text, sizeof( text ), "Lost the connection to %s: invite someone to play again",
+			               coop::partner_inside( partner ) );
 		else
-			std::snprintf( text, sizeof( text ),
-			               host ? "Lost the connection to %s: invite someone to play again"
-			                    : "Lost the connection to %s",
-			               partner );
+			std::snprintf( text, sizeof( text ), "Lost the connection to %s", partner[ 0 ] ? partner : "the host" );
 
 		notice( text );
 	}

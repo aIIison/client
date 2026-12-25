@@ -6,6 +6,7 @@
 #include "menus/pause_screen.h"
 #include "run/preflight_screen.h"
 #include "sample_cm.h"
+#include "settings/session_panel.h"
 #include "ui.h"
 
 #include <string>
@@ -15,6 +16,7 @@
 // clang-format off
 // --pause swap:     an online coop chamber as the host of a partner on the client, with Swap host offered.
 // --pause swap-off: the same before the partner is in the map, greyed.
+// --pause demo:     over a demo, where Restart chamber and Select chamber are greyed.
 // --preflight:      the pre-run check opens at the start.
 // --badge <state>:  what the check lists; all, --preflight's default, has something on every line.
 // clang-format on
@@ -28,8 +30,18 @@ namespace p2sr::sandbox {
 
 		// badge: the --badge state the tag shows; preflight: the pre-run
 		// check opens over the menu.
-		// swap: "swap" or "swap-off", the Swap host entry; "" for none.
-		bool start( const std::string& badge, bool preflight, bool invite = false, const std::string& swap = { } );
+		// state: "swap", "swap-off", "demo" or "" (see above).
+		bool start( const std::string& badge, bool preflight, bool invite = false, const std::string& state = { } );
+
+		// --session: the menu's entry opens this panel, and a click beside it closes it. before start( ).
+		void use_panel( settings::SessionPanel& panel ) noexcept {
+			m_panel = &panel;
+		}
+
+		// the menu's events, which the panel listens to as well.
+		Events& events( ) noexcept {
+			return m_events;
+		}
 
 		// once per frame: a closed menu opens again after about a second.
 		void frame( );
@@ -59,6 +71,8 @@ namespace p2sr::sandbox {
 		void set_mode( run_mode_t mode );
 		bool run_going( ) const;
 		bool session_settings( );
+		bool panel_showing( ) const;
+		void clicked( );
 		bool load_chamber( const char* map );
 		void swap_view( coop::swap_view_t& view );
 		bool swap_host( );
@@ -69,14 +83,15 @@ namespace p2sr::sandbox {
 		bool paused( ) const;
 		bool open_preflight( );
 
-		Ui&                    m_ui;
-		Events                 m_events;
-		game_state_t           m_state{ };
-		SampleChambers         m_chambers;  // the chamber list's PBs and the panel's boards
-		coop_lobby::InviteCard m_invite;
-		pause::PauseScreen     m_screen;
-		coop::HostSwap         m_swap;
-		lobby_state_t          m_lobby{ };
+		Ui&                     m_ui;
+		Events                  m_events;
+		game_state_t            m_state{ };
+		SampleChambers          m_chambers;  // the chamber list's PBs and the panel's boards
+		coop_lobby::InviteCard  m_invite;
+		pause::PauseScreen      m_screen;
+		settings::SessionPanel* m_panel{ };
+		coop::HostSwap          m_swap;
+		lobby_state_t           m_lobby{ };
 
 		// the pre-run check's made-up setup: what its fixes change.
 		preflight::PreflightScreen m_preflight;

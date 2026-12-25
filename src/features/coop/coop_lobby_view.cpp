@@ -1,6 +1,7 @@
 #include "coop_lobby_screen.h"
 
 #include "demos/demos_screen.h"
+#include "partner_name.h"
 #include "text.h"
 
 #include <cstdio>
@@ -10,17 +11,16 @@ namespace p2sr::coop_lobby {
 	namespace {
 		// what the session waits for while its lobby is open.
 		void lobby_status( const lobby_state_t& state, lobby_view_t& view, const char* what ) {
-			const char* partner = state.m_partner_name[ 0 ] ? state.m_partner_name : "Your partner";
-
 			if( state.m_role == lobby_role_t::guest )
 				std::snprintf( view.m_status, sizeof( view.m_status ),
 				               view.m_campaign ? "Waiting for %s to start the run" : "Waiting for %s to start",
-				               partner );
+				               coop::partner_inside( state.m_partner_name ) );
 			else if( !state.m_partner )
 				std::snprintf( view.m_status, sizeof( view.m_status ),
 				               "Invite a friend: the %s starts once they're in and ready", what );
 			else if( !view.m_partner_ready )
-				std::snprintf( view.m_status, sizeof( view.m_status ), "%s joined: getting ready", partner );
+				std::snprintf( view.m_status, sizeof( view.m_status ), "%s joined: getting ready",
+				               coop::partner_at_start( state.m_partner_name ) );
 			else
 				copy_text( view.m_status, "Both ready: start when you are" );
 		}

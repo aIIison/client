@@ -12,6 +12,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "ui_sounds.h"
 #include "ui_test_support.h"
 
 #include <cstdint>
@@ -217,6 +218,11 @@ namespace p2sr::tests {
 				panel->clicked_outside( );
 		}
 
+		bool panel_showing_answer( void* context ) {
+			const settings::SessionPanel* panel = static_cast< const log_t* >( context )->m_panel;
+			return panel && panel->showing( );
+		}
+
 		void board_panel_answer( void* context, const char* map, boards::board_panel_t& panel ) {
 			panel         = { };
 			panel.m_count = 1;
@@ -272,6 +278,7 @@ namespace p2sr::tests {
 				actions.m_practice_session = &practice_session_answer;
 				actions.m_back_to_practice = &back_to_practice_action;
 				actions.m_clicked          = &clicked_action;
+				actions.m_panel_showing    = &panel_showing_answer;
 				actions.m_restart_plan     = m_log.m_plan ? &restart_plan_answer : nullptr;
 
 				pause::PauseScreen::sources_t sources{ };
@@ -361,10 +368,14 @@ namespace p2sr::tests {
 				return false;
 
 			// the entry's click opens it; the body's hearing of that click doesn't close it.
+			const bool alone  = !rig.m_screen.beside_panel( );
 			const bool opened = panel.open( );
 			rig.m_screen.clicked( );
 			const bool stays = panel.showing( );
 			rig.frame( );
+
+			// while it is open, the menu makes room for it.
+			const bool room = alone && rig.m_screen.beside_panel( );
 
 			// one click on Resume: both, in the click's order.
 			rig.m_screen.activate( pause::entry_t::resume );
@@ -372,14 +383,17 @@ namespace p2sr::tests {
 			const bool closed  = !panel.showing( ) && !rig.m_ui.showing( settings::SessionPanel::screen_id );
 			const bool resumed = !rig.m_screen.showing( ) && rig.m_log.m_log == "resume;";
 
+			// the next time the menu has all of its room again.
+			const bool whole = rig.m_screen.open( ) && !rig.m_screen.beside_panel( );
+
 			panel.remove( );
 			rig.m_screen.remove( );
 
-			if( !( opened && stays && closed && resumed ) )
-				std::printf( "  opened=%d stays=%d closed=%d resumed=%d log=%s\n", opened, stays, closed, resumed,
-				             rig.m_log.m_log.c_str( ) );
+			if( !( opened && stays && room && closed && resumed && whole ) )
+				std::printf( "  opened=%d stays=%d room=%d closed=%d resumed=%d whole=%d log=%s\n", opened, stays, room,
+				             closed, resumed, whole, rig.m_log.m_log.c_str( ) );
 
-			return opened && stays && closed && resumed;
+			return opened && stays && room && closed && resumed && whole;
 		}
 
 		// the Session settings panel's side of a switch to Practice.
@@ -954,14 +968,16 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool refused = rig.m_log.m_log == "swap;";
 
-			// the partner left: the entry goes, and gives the focus back to Resume.
+			// the partner left: the entry goes, gives the focus back to Resume and can't be pressed any more.
 			rig.m_log.m_swap = { };
 			rig.frame( );
 			const bool gone = screen.focus( ) == pause::entry_t::resume &&
 			                  text_is( screen.bottom_line( ), "The game is paused" );
+			screen.activate( pause::entry_t::swap_host );
+			const bool dead = rig.m_log.m_log == "swap;" && screen.focus( ) == pause::entry_t::resume;
 
 			screen.remove( );
-			return hidden && nothing && focus_swap && next && acted && running && refused && gone;
+			return hidden && nothing && focus_swap && next && acted && running && refused && gone && dead;
 		}
 
 		// a greyed entry takes the focus from the keys and says why it can't act. pressing it, even twice in a going run,
@@ -1073,6 +1089,8 @@ namespace p2sr::tests {
 				Rml::DataModelConstructor model = m_context->CreateDataModel( "pause" );
 				model.Bind( "focus", &m_focus );
 				model.Bind( "picking", &m_picking );
+				model.Bind( "beside_panel", &m_beside_panel );
+				model.Bind( "confirm", &m_confirm );
 				model.Bind( "can_restart", &m_can_restart );
 				model.Bind( "bottom_line", &m_bottom_line );
 				model.BindEventCallback( "focus", &PausePage::focus_sent, this );
@@ -1123,9 +1141,15 @@ namespace p2sr::tests {
 				return m_document;
 			}
 
+			Rml::Context* context( ) const noexcept {
+				return m_context;
+			}
+
 			// the bound values, and how often an entry was pressed.
 			int         m_focus{ };
 			bool        m_picking{ };
+			bool        m_beside_panel{ };
+			int         m_confirm{ -1 };
 			bool        m_can_restart{ };
 			Rml::String m_bottom_line{ "The game is paused" };
 			int         m_presses{ };
@@ -1175,6 +1199,102 @@ namespace p2sr::tests {
 				std::printf( "  focus=%d presses=%d same_bar=%d dim=%d\n", page.m_focus, page.m_presses, same_bar, dim );
 
 			return sent && same_bar && dim;
+		}
+
+		// the last sound the page asked for.
+		void keep_sound( void* context, ui_sound_t sound, const char*, float ) {
+			*static_cast< ui_sound_t* >( context ) = sound;
+		}
+
+		// a click on a greyed entry sounds as something that can't be done, one on an entry that acts as a click.
+		bool test_page_greyed_sound( ) {
+			// the listener goes after the page, which lets go of it.
+			UiSounds   sounds;
+			ui_sound_t played{ };
+			sounds.set_player( &keep_sound, &played );
+
+			PausePage page;
+			if( !page.open( ) )
+				return false;
+
+			sounds.listen( page.context( ) );
+
+			page.point_at( pause::entry_t::restart );
+			page.click( );
+			sounds.play_pending( );
+			const bool refused = played == ui_sound_t::error;
+
+			page.m_can_restart = true;
+			page.settle( );
+			page.click( );
+			sounds.play_pending( );
+			const bool acts = played == ui_sound_t::click;
+
+			if( !( refused && acts ) )
+				std::printf( "  refused=%d acts=%d played=%s\n", refused, acts, ui_sound_name( played ) );
+
+			return refused && acts;
+		}
+
+		// beside the Session settings panel the header's badge and switch and the footer's keys fade out, and nothing
+		// else moves.
+		bool test_page_beside_panel( ) {
+			PausePage page;
+
+			if( !page.open( ) )
+				return false;
+
+			Rml::Element* const actions = page.document( )->QuerySelector( ".screen-actions" );
+			Rml::Element* const keys    = page.document( )->QuerySelector( ".screen-footer .hints" );
+			Rml::Element* const status  = page.document( )->QuerySelector( ".screen-footer .status" );
+			const Rml::Vector2f place   = status->GetAbsoluteOffset( );
+			const bool          shown   = actions->IsVisible( true ) && keys->IsVisible( true );
+
+			page.m_beside_panel = true;
+			page.settle( );
+			const bool gone  = !actions->IsVisible( true ) && !keys->IsVisible( true );
+			const bool still = status->IsVisible( true ) && status->GetAbsoluteOffset( ) == place;
+
+			page.m_beside_panel = false;
+			page.settle( );
+			const bool back = actions->IsVisible( true ) && keys->IsVisible( true );
+
+			if( !( shown && gone && still && back ) )
+				std::printf( "  shown=%d gone=%d still=%d back=%d\n", shown, gone, still, back );
+
+			return shown && gone && still && back;
+		}
+
+		// an entry's tag takes the chevron's place, not the name's: the name has the same room with and without it.
+		bool test_page_tags( ) {
+			PausePage page;
+			page.m_can_restart = true;
+
+			if( !page.open( ) )
+				return false;
+
+			page.point_at( pause::entry_t::restart );
+			Rml::Element* const entry   = page.entry( pause::entry_t::restart );
+			Rml::Element* const name    = entry->QuerySelector( ".menu-title" );
+			Rml::Element* const chevron = entry->QuerySelector( ".menu-chevron" );
+			const float         room    = name->GetBox( ).GetSize( ).x;
+			const bool          acts    = chevron->GetComputedValues( ).opacity( ) == 1.0f;
+
+			// asking for a second press.
+			page.m_confirm = static_cast< int >( pause::entry_t::restart );
+			page.settle( );
+			const bool asks = name->GetBox( ).GetSize( ).x == room && chevron->GetComputedValues( ).opacity( ) == 0.0f;
+
+			// greyed.
+			page.m_confirm     = -1;
+			page.m_can_restart = false;
+			page.settle( );
+			const bool greyed = name->GetBox( ).GetSize( ).x == room && chevron->GetComputedValues( ).opacity( ) == 0.0f;
+
+			if( !( acts && asks && greyed ) )
+				std::printf( "  acts=%d asks=%d greyed=%d room=%g\n", acts, asks, greyed, room );
+
+			return acts && asks && greyed;
 		}
 
 		// the bottom line shows what the screen says, and fades in again with other words.
@@ -1306,6 +1426,9 @@ namespace p2sr::tests {
 		    { "pause greyed entries say why", &test_screen_greyed },
 		    { "pause greyed entries without a reason", &test_screen_no_reason },
 		    { "pause page greyed entry under the pointer", &test_page_greyed },
+		    { "pause page greyed entry sound", &test_page_greyed_sound },
+		    { "pause page beside the session panel", &test_page_beside_panel },
+		    { "pause page tags leave the names their room", &test_page_tags },
 		    { "pause page bottom line", &test_page_bottom_line },
 		    { "pause asks before leaving a run", &test_screen_confirm },
 		    { "pause takeover waits for the client", &test_takeover },

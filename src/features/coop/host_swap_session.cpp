@@ -1,4 +1,6 @@
 #include "host_swap.h"
+
+#include "partner_name.h"
 #include "text.h"
 
 #include <cstdio>
@@ -52,7 +54,7 @@ namespace p2sr::coop {
 
 		char text[ 128 ];
 		std::snprintf( text, sizeof( text ), "Swapping hosts: %s hosts a new session and invites you",
-		               partner_name( ) );
+		               partner_inside( m_partner ) );
 		notice( text );
 	}
 
@@ -74,7 +76,7 @@ namespace p2sr::coop {
 		if( !fallback ) {
 			char text[ 128 ];
 			std::snprintf( text, sizeof( text ), "Swapping hosts: you host a new session and %s joins you",
-			               partner_name( ) );
+			               partner_inside( m_partner ) );
 			notice( text );
 		}
 	}
@@ -197,7 +199,7 @@ namespace p2sr::coop {
 		if( !invited ) {
 			char text[ 160 ];
 			std::snprintf( text, sizeof( text ), "The invite to %s didn't go out: invite them from the coop lobby",
-			               partner_name( ) );
+			               partner_inside( m_partner ) );
 			notice( text );
 		}
 
@@ -218,12 +220,12 @@ namespace p2sr::coop {
 			std::snprintf( text, sizeof( text ),
 			               m_fallback ? "The host swap didn't finish: you host again and %s joined you"
 			                          : "You host now and %s joined you: start when you're both ready",
-			               partner_name( ) );
+			               partner_inside( m_partner ) );
 			finish( text );
 		}
 		else if( m_elapsed >= join_seconds ) {
 			std::snprintf( text, sizeof( text ), "%s didn't join: invite them again from the coop lobby",
-			               partner_name( ) );
+			               partner_at_start( m_partner ) );
 			finish( text );
 		}
 	}
@@ -234,7 +236,7 @@ namespace p2sr::coop {
 		char text[ 160 ];
 		if( m_fallback ) {
 			std::snprintf( text, sizeof( text ), "The host swap failed: create the lobby again and invite %s",
-			               partner_name( ) );
+			               partner_inside( m_partner ) );
 			finish( text );
 
 			return;
@@ -242,7 +244,7 @@ namespace p2sr::coop {
 
 		// back to the former host.
 		std::snprintf( text, sizeof( text ), "Couldn't create the session: %s hosts again and invites you back",
-		               partner_name( ) );
+		               partner_inside( m_partner ) );
 		notice( text );
 		start_joining( true );
 	}
@@ -264,7 +266,7 @@ namespace p2sr::coop {
 		char text[ 160 ];
 		if( m_fallback ) {
 			std::snprintf( text, sizeof( text ), "The host swap failed: invite %s again from the coop lobby",
-			               partner_name( ) );
+			               partner_inside( m_partner ) );
 			finish( text );
 
 			return;
@@ -272,7 +274,7 @@ namespace p2sr::coop {
 
 		// the new session never came: this player hosts again, so neither is left without a host.
 		std::snprintf( text, sizeof( text ), "%s's session didn't come: you host again and invite them back",
-		               partner_name( ) );
+		               partner_at_start( m_partner ) );
 		notice( text );
 		start_hosting( true );
 	}
@@ -301,10 +303,13 @@ namespace p2sr::coop {
 	bool HostSwap::follow_join( ) {
 		if( session_role( ) == lobby_role_t::guest ) {
 			char text[ 160 ];
-			std::snprintf( text, sizeof( text ),
-			               m_fallback ? "The host swap didn't finish: %s hosts again and you joined them"
-			                          : "%s hosts now and you joined them",
-			               partner_name( ) );
+
+			if( m_fallback )
+				std::snprintf( text, sizeof( text ), "The host swap didn't finish: %s hosts again and you joined them",
+				               partner_inside( m_partner ) );
+			else
+				std::snprintf( text, sizeof( text ), "%s hosts now and you joined them", partner_at_start( m_partner ) );
+
 			finish( text );
 
 			return true;

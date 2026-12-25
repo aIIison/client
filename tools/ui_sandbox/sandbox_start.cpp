@@ -234,7 +234,7 @@ namespace p2sr::sandbox {
 	}
 
 	void Sandbox::start_pause( ) {
-		if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite, m_options.m_pause_swap ) )
+		if( !m_pause.start( m_options.m_badge, m_options.m_preflight, m_options.m_invite, m_options.m_pause_state ) )
 			std::printf( "the pause menu couldn't start\n" );
 		else if( m_options.m_pause_chambers )
 			m_pause.show_chambers( m_options.m_chapter > 0 ? m_options.m_chapter - 1 : 0 );
@@ -285,6 +285,7 @@ namespace p2sr::sandbox {
 		// the panel's buttons and where the player is, from the sandbox.
 		settings::SessionPanel::sources_t panel{ };
 		panel.m_ui             = &m_ui;
+		panel.m_events         = &m_pause.events( );
 		panel.m_settings       = &m_settings;
 		panel.m_context        = this;
 		panel.m_edit_triggers  = member_callback< &Sandbox::open_trigger_editor >;
@@ -292,6 +293,9 @@ namespace p2sr::sandbox {
 		panel.m_run_mode       = member_callback< &Sandbox::session_run_mode >;
 		panel.m_practice       = member_callback< &Sandbox::switch_session_practice >;
 		panel.m_where          = member_callback< &Sandbox::session_place >;
+
+		// the menu under it.
+		m_pause.use_panel( m_session );
 
 		if( !m_pause.start( m_options.m_badge, false, false ) )
 			std::printf( "the pause menu couldn't start\n" );

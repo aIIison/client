@@ -213,6 +213,7 @@ namespace p2sr::pause {
 		bind.value( "mode", m_mode );
 		bind.value( "confirm", m_confirm );
 		bind.value( "confirm_switch", m_confirm_switch );
+		bind.value( "beside_panel", m_beside_panel );
 		bind.value( "bottom_line", m_bottom_line );
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
@@ -300,6 +301,7 @@ namespace p2sr::pause {
 
 		read_session( );
 		read_swap( );
+		read_panel( );
 		publish( );
 
 		if( m_open )
@@ -547,7 +549,7 @@ namespace p2sr::pause {
 		case entry_t::select_chamber:
 			return m_view.m_can_select;
 		case entry_t::swap_host:
-			return m_swap.m_can_act;
+			return m_swap.m_shown && m_swap.m_can_act;
 		default:
 			return true;
 		}
@@ -692,8 +694,9 @@ namespace p2sr::pause {
 			return;
 		}
 
-		// the host swap's entry follows the partner's answer.
+		// the host swap's entry follows the partner's answer, and the page makes room for the panel.
 		bool changed = read_swap( );
+		changed      = read_panel( ) || changed;
 
 		// the boards answering fill the chamber table's WR and gap columns, and the picked one's panel.
 		if( picking( ) ) {
@@ -715,6 +718,12 @@ namespace p2sr::pause {
 		if( actions.m_swap_view )
 			actions.m_swap_view( actions.m_context, view );
 
+		// an entry that goes keeps its words while it fades out.
+		if( !view.m_shown ) {
+			view         = m_swap;
+			view.m_shown = false;
+		}
+
 		if( std::memcmp( &view, &m_swap, sizeof( view ) ) == 0 )
 			return false;
 
@@ -723,6 +732,18 @@ namespace p2sr::pause {
 		// an entry that goes gives the focus back to Resume.
 		if( m_focus == static_cast< std::int32_t >( entry_t::swap_host ) && !m_swap.m_shown )
 			m_focus = static_cast< std::int32_t >( entry_t::resume );
+
+		return true;
+	}
+
+	bool PauseScreen::read_panel( ) {
+		const pause_actions_t& actions = m_sources.m_actions;
+		const bool             beside  = actions.m_panel_showing && actions.m_panel_showing( actions.m_context );
+
+		if( beside == m_beside_panel )
+			return false;
+
+		m_beside_panel = beside;
 
 		return true;
 	}
