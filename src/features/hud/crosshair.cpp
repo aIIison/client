@@ -271,7 +271,7 @@ namespace p2sr::crosshair {
 		style.m_owner        = "client";
 		style.m_section      = section;
 		style.m_label        = "Style";
-		style.m_description  = "";
+		style.m_description  = "A shape, or your own .png from the folder, up to 256 pixels a side.";
 		style.m_type         = setting_type_t::choice;
 		style.m_default_text = "classic";
 		style.m_choices      = m_style_choices.m_choices.data( );
@@ -282,7 +282,8 @@ namespace p2sr::crosshair {
 		quickhud.m_owner        = "client";
 		quickhud.m_section      = section;
 		quickhud.m_label        = "Style";
-		quickhud.m_description  = "";
+		quickhud.m_description  = "For your own pictures, add a folder with blue_empty.png, blue_placed.png, "
+		                          "orange_empty.png and orange_placed.png.";
 		quickhud.m_type         = setting_type_t::choice;
 		quickhud.m_default_text = "brackets";
 		quickhud.m_choices      = m_quickhud_choices.m_choices.data( );
@@ -472,16 +473,16 @@ namespace p2sr::crosshair {
 	}
 
 	void Crosshair::follow( const game_state_t& state ) {
+		// a picture put in the folder shows in Settings' lists, while both are
+		// off too. in a map this is one branch.
+		rescan( );
+
 		// nothing to draw: this branch is the whole cost, after one frame that
 		// takes the shapes away.
 		const bool quickhud = quickhud_drawn( );
 		const bool drawing  = m_crosshair || quickhud;
 		if( !drawing && !m_shown )
 			return;
-
-		// a picture put in the folder shows in Settings' lists.
-		if( drawing )
-			rescan( );
 
 		// split screen starts or ends: the second robot starts over.
 		const bool in_level = state.m_map[ 0 ] && !state.m_loading;

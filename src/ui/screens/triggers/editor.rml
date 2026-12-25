@@ -15,7 +15,9 @@
 		Inputs button opens the entity inputs that just fired in a panel of
 		their own beside it. selected_action is action_t: 1 start,
 		3 split, 4 stop. Share opens the shared Share panel (share_panel.rml)
-		over the world: export the set, or import one for this map.
+		over the world: export the set, or import one for this map. Undo
+		waits while it shows, and Save and test while it previews an import
+		(share_ready), which its Import button saves.
 		The panel moves to the screen's other side (panel_left) and folds to
 		its title bar (collapsed), sliding and fading; Undo and Ctrl+Z take
 		back the last change, and Stop editing with unsaved changes asks
@@ -321,7 +323,7 @@
 				<icon-button class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="up()" tip="Move up"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
 				<icon-button class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="down()" tip="Move down"><img src="../../theme/icons/chevron-down.tga"/></icon-button>
 				<icon-button class="button small icon-button ghost danger" data-class-disabled="!has_selection" data-event-click="remove()" tip="Remove"><img src="../../theme/icons/delete.tga"/></icon-button>
-				<div class="button small" data-class-disabled="!can_undo" data-event-click="undo()">Undo<span class="kbd">Ctrl Z</span></div>
+				<div class="button small" data-class-disabled="!can_undo || share_mode != 0" data-event-click="undo()">Undo<span class="kbd">Ctrl Z</span></div>
 			</div>
 
 			<div class="column">
@@ -365,7 +367,7 @@
 				</div>
 			</div>
 			<div class="controls swap" data-class-hidden="stop_prompt">
-				<div class="button small primary" data-event-click="save()">Save and test</div>
+				<div class="button small primary" data-class-disabled="share_ready" data-event-click="save()">Save and test</div>
 				<div class="button small" data-event-click="close()">Hide</div>
 				<div class="button small" data-event-click="stop()">Stop editing</div>
 				<div class="button small" data-class-selected="inputs_open" data-event-click="inputs()">Inputs ({{ input_total }})</div>

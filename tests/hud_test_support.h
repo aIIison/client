@@ -42,6 +42,22 @@ namespace p2sr::tests {
 		                            registry.values( index, layout ) );
 	}
 
+	// every element in every layout, and the layouts' names, to tell whether anything changed.
+	inline std::string layouts_text( const hud::HudRegistry& registry ) {
+		std::string text;
+
+		for( std::size_t at = 0; at < hud::layout_count; ++at ) {
+			const auto layout = static_cast< hud::layout_id_t >( at );
+			text += registry.name( layout ) + "\n";
+
+			for( std::size_t index = 0; index < registry.count( ); ++index )
+				text += stored_text( registry, hud::layout_name( layout ), registry.element( index )->m_id.c_str( ) ) +
+				        "\n";
+		}
+
+		return text;
+	}
+
 	inline bool near( float a, float b, float tolerance = 0.01f ) {
 		return std::fabs( a - b ) <= tolerance;
 	}

@@ -28,7 +28,7 @@ namespace p2sr::hud {
 		    off( "min_max", "Min / max" ),
 		    { "input_delay", "Input delay", option_type_t::choice, 0, 0, 0, 0, input_delay_choices, 3, nullptr,
 		      "Latency" },
-		    off( "render_time", "Render time" ),
+		    off( "render_time", "Render time (Reflex)" ),
 		    grouped( "Graphs", off( "frame_graph", "Frame time graph" ) ),
 		    off( "fps_graph", "FPS graph" ),
 		    off( "delay_graph", "Input delay graph" ),

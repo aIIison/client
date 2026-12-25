@@ -163,7 +163,7 @@ namespace p2sr::tests {
 			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) &&
 			                   !registry.visible( timer ) && rig.m_editor.selected( ) == -1 &&
 			                   !rig.m_editor.item( timer )->m_shown;
-			rig.m_editor.key( ui_key::escape, false );
+			rig.m_editor.cancel( );
 			const hud::layout_t after     = registry.layout( timer );
 			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved &&
 			                       after.m_anchor == before.m_anchor && near( after.m_x, before.m_x, 0.0001f ) &&

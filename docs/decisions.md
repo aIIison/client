@@ -32,6 +32,13 @@ flood a server that isn't ours.
 a request that comes too early waits there. A feature with a button that asks the boards for something calls
 `Leaderboard::forget_tries` first.
 
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The HUD editor asks before it throws changes away
+**Decision:** Esc and Cancel in the HUD editor ask once, and only when something really differs from what was saved, as in
+the trigger editor. What was undone, or put back in its place, is no change. Done and Enter never ask.
+**Means:** issue 1852, from question 11 of issue 1847. Undo keeps a step for every kind of change: a drag, a resize, arrow
+presses in a row, one option's presses in a row, an element shown or hidden, and an import with the layout's name.
+Settings names the player's own crosshair pictures and portal indicator folders that aren't listed, with the reason.
+
 ### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Session settings say what a row does
 **Decision:** one line at the panel's bottom, above the key hints, says what a row does: the one that the keys or the
 mouse went to last. It has a place of its own also when there is nothing to say, so moving through the rows shifts

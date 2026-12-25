@@ -118,7 +118,8 @@ namespace p2sr::settings {
 
 		// a tool's row (set_row_tool): it has no Reset, and these buttons.
 		bool         m_tool;
-		std::int32_t m_actions;  // how many buttons
+		bool         m_tool_note;  // m_note is the tool's
+		std::int32_t m_actions;    // how many buttons
 		char         m_action_icon0[ 48 ];
 		char         m_action_icon1[ 48 ];
 		char         m_action_tip0[ 48 ];

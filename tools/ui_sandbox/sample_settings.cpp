@@ -179,7 +179,9 @@ namespace p2sr::sandbox {
 			            50.0, 200.0 ),
 
 			    // the style and its measures.
-			    choice( "crosshair_style", "Crosshair", "Style", "", "classic", styles, std::size( styles ) ),
+			    choice( "crosshair_style", "Crosshair", "Style",
+			            "A shape, or your own .png from the folder, up to 256 pixels a side.", "classic", styles,
+			            std::size( styles ) ),
 			    number( "crosshair_size", "Crosshair", "Arm length", "In pixels.", setting_type_t::decimal, 6.0, 0.0,
 			            64.0 ),
 			    number( "crosshair_gap", "Crosshair", "Gap", "In pixels.", setting_type_t::decimal, 3.0, 0.0, 64.0 ),
@@ -201,7 +203,10 @@ namespace p2sr::sandbox {
 			    text( "quickhud_orange", "Crosshair", "Orange portal colour", "", "#FFA020" ),
 
 			    // the portal indicator.
-			    choice( "quickhud_style", "Crosshair", "Style", "", "brackets", indicators, std::size( indicators ) ),
+			    choice( "quickhud_style", "Crosshair", "Style",
+			            "For your own pictures, add a folder with blue_empty.png, blue_placed.png, orange_empty.png and "
+			            "orange_placed.png.",
+			            "brackets", indicators, std::size( indicators ) ),
 			};
 
 			// in this order.

@@ -184,10 +184,20 @@ namespace p2sr::crosshair {
 		// the rows, from the client's apply_enabled_state.
 		void set_enabled( bool crosshair, bool quickhud );
 
-		// the heading's Open folder button: makes the pictures folder if it
-		// isn't there, shows it in the file manager and lists it again.
+		// the Open folder button beside both styles: makes the pictures folder
+		// if it isn't there, shows it in the file manager and lists it again.
 		// false when the folder couldn't be made or shown.
 		bool open_folder( );
+
+		// the line under each style's row: the pictures and the picture sets in the folder that aren't listed, and why
+		// (picture_names_t). "" with none.
+		const char* left_out_pictures( ) const noexcept {
+			return m_files.m_left_out.c_str( );
+		}
+
+		const char* left_out_sets( ) const noexcept {
+			return m_sets.m_left_out.c_str( );
+		}
 
 		// the folder's path (UTF-8), empty without a user data folder.
 		const std::string& folder( ) const noexcept {
