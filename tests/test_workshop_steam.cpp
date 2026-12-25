@@ -315,13 +315,14 @@ namespace p2sr::tests {
 			rig.frame( );
 			check( g_steam.log( ).find( "page 2" ) != std::string::npos );
 
-			// it fails; a scroll asks again.
+			// it fails, and isn't asked for again until the player moves on.
 			g_steam.answer_list( 0, 2 );
 			rig.frame( );
 			rig.frame( );
 			check( g_steam.log( ).find( "page" ) == std::string::npos && rig.m_screen.map_count( ) == 3 );
 			rig.m_screen.key( ui_key::end );
 			rig.frame( );
+			check( g_steam.log( ).find( "page 2" ) != std::string::npos );
 
 			return check.m_passed;
 		}

@@ -389,7 +389,7 @@ namespace p2sr::workshop {
 
 		m_asking = false;
 
-		// later maps only make the list longer. when they don't come, the next scroll asks again.
+		// later maps only make the list longer. when they don't come, the next scroll or arrow key asks again.
 		const bool failed = !answer.m_problem.empty( );
 
 		if( failed && m_page > 1 ) {
@@ -520,6 +520,7 @@ namespace p2sr::workshop {
 		if( m_total == 0 )
 			return;
 
+		m_more_failed = false;
 		set_mark( std::clamp( m_marked + step, 0, m_total - 1 ) );
 		show_mark( );
 		write_rows( );
