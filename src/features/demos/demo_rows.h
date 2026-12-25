@@ -1,6 +1,7 @@
 #pragma once
 
 #include "store.h"
+#include "workshop/map_names.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -26,15 +27,12 @@ namespace p2sr::demos {
 	// where a map sits in the game's play order; unknown maps go last.
 	std::size_t game_order( const char* map ) noexcept;
 
-	// the order of two unknown maps, as strcmp says it: by the names they show, and two with the same one stay apart.
-	int compare_unknown_maps( const char* left, const char* right ) noexcept;
-
 	// -- rows --
 
 	// one demo row, as RML binds it.
 	struct demo_row_t {
 		std::int32_t  m_index;  // into the screen's index, which pick( ) takes
-		char          m_map[ 64 ];
+		char          m_map[ workshop::max_shown_name ];
 		char          m_category[ 24 ];
 		char          m_time[ 24 ];  // "1:35.13", or "Reset"
 		char          m_date[ 24 ];  // "2026-11-29 14:03", UTC like the file names
@@ -49,9 +47,11 @@ namespace p2sr::demos {
 		const char* m_map;  // null or empty: every map
 		bool        m_pbs_only;
 
-		// matches the map's name, its file name, the category or the demo's file name, ignoring case; null or empty:
+		// matches the map's name, its file name with a workshop map's number, the category or the demo's file name, ignoring case; null or empty:
 		// everything.
 		const char* m_search;
+
+		workshop::map_names_t m_names{ };
 	};
 
 	// the rows of index (newest first) that pass the filter, in the index's order. sizes holds each entry's file

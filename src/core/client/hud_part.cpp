@@ -96,6 +96,8 @@ namespace p2sr {
 		sources.m_latency         = hud_callback< &HudPart::take_latencies >;
 		sources.m_latency_context = m_client;
 
+		sources.m_names = m_client->menus( ).workshop_names( );
+
 		return sources;
 	}
 

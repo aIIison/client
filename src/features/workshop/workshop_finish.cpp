@@ -90,6 +90,7 @@ namespace p2sr::workshop {
 
 		// what it says, and whether there is a map to go on to.
 		build_finish( result, m_view );
+		copy_text( m_view.m_name, m_actions.m_names.shown( result.m_map ) );
 		read_next( );
 		m_ui->dirty_all( m_model );
 

@@ -41,6 +41,13 @@
 			width: 0dp;
 		}
 
+		/* a workshop map's name can be a whole sentence. */
+		.hud-title {
+			max-width: 280dp;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
 		/* the coop partner's delta (features/hud, coop::Link) under this player's. */
 		.deltas {
 			display: flex;

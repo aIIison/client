@@ -5,6 +5,7 @@
 #include "progress_bar.h"
 #include "menus/screen_shared.h"
 #include "ui.h"
+#include "workshop/map_names.h"
 
 #include <atomic>
 #include <cstddef>
@@ -20,8 +21,8 @@ namespace p2sr::loading {
 
 	// what the screen says about a map.
 	struct map_text_t {
-		char m_name[ 48 ];   // "Smooth Jazz"; the file for a map that isn't official
-		char m_where[ 64 ];  // "Chapter 1 · The Courtesy Call"; empty when it has none
+		char m_name[ workshop::max_shown_name ];  // "Smooth Jazz"; the file for a map that isn't official
+		char m_where[ 64 ];                       // "Chapter 1 · The Courtesy Call"; empty when it has none
 	};
 
 	// the name and chapter of an official map, else its file. an empty file
@@ -92,6 +93,8 @@ namespace p2sr::loading {
 			// how many presents (the engine's and the client's) the screen has had during this load: the bar steps
 			// again only once its last step was presented (progress_bar.h). may be null: it steps without waiting.
 			std::uint32_t ( *m_presents_seen )( void* context );
+
+			workshop::map_names_t m_names{ };
 		};
 
 		LoadingScreen( ) = default;

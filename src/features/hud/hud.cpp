@@ -1,7 +1,6 @@
 #include "hud.h"
 
 #include "callback.h"
-#include "cm_maps.h"
 #include "find_or_add.h"
 #include "hud_elements.h"
 #include "text.h"
@@ -517,9 +516,7 @@ namespace p2sr::hud {
 	}
 
 	void Hud::on_level_start( const level_start_event_t& event ) {
-		// a chamber by its name, any other map as the game calls it.
-		const cm_map_t* chamber = event.m_map ? find_cm_map( event.m_map ) : nullptr;
-		copy_text( m_chamber, chamber ? chamber->m_name : event.m_map );
+		copy_text( m_chamber, m_sources.m_names.shown( event.m_map ) );
 
 		// a restart or a new map: none of this level's splits is reached
 		// until an attempt runs, and the splits are worked out again. a

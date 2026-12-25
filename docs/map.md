@@ -247,6 +247,7 @@ outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam fo
 `LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
 `maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's
 entities once to tell coop maps. Names and authors come from Steam and stay in `<user data>/workshop/index.json`.
+The loading screen, HUD, pause menu, Demos screen and a map's end panel take the names from there (`map_names.h`); they ask nothing of Steam.
 
 Without a download source (`page_sources_t::m_download`) the page never opens and the main menu doesn't list it.
 

@@ -2151,6 +2151,7 @@ fold-row {
 	font-size: 14dp;
 	white-space: nowrap;
 	overflow: hidden;
+	text-overflow: ellipsis;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
@@ -2206,6 +2207,7 @@ fold-row {
 	font-size: 14dp;
 	white-space: nowrap;
 	overflow: hidden;
+	text-overflow: ellipsis;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 

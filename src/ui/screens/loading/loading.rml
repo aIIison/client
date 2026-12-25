@@ -32,13 +32,16 @@
 
 		.map {
 			gap: 8dp;
+			min-width: 0dp;
 		}
 
 		.map-row {
 			align-items: flex-end;
+			gap: 32dp;
 		}
 
 		.run {
+			flex-shrink: 0;
 			align-items: flex-end;
 			gap: 8dp;
 		}
@@ -49,7 +52,11 @@
 			color: #ECEDEF;
 		}
 
+		/* a workshop map's name can be a whole sentence. */
 		.map-name {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 			font-size: 36dp;
 			font-weight: 600;
 			color: #ECEDEF;

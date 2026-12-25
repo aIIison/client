@@ -88,6 +88,8 @@ namespace p2sr {
 		actions.m_panel_showing    = session_panel_callback< &settings::SessionPanel::showing >;
 		actions.m_clicked          = session_panel_callback< &settings::SessionPanel::clicked_outside >;
 
+		actions.m_names = workshop_names( );
+
 		return actions;
 	}
 

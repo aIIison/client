@@ -10,6 +10,7 @@
 #include "menus/screen_shared.h"
 #include "demos/demo_rows.h"
 #include "demos/stamp_summary.h"
+#include "workshop/map_names.h"
 
 #include <atomic>
 #include <cstddef>
@@ -60,12 +61,14 @@ namespace p2sr::demos {
 			Events*         m_events;  // may be null: it never closes by itself and doesn't come back after a demo
 			const char*     m_folder;  // <user data>/demos, which the index's files are relative to
 			demos_actions_t m_actions;
+
+			workshop::map_names_t m_names{ };
 		};
 
 		// the map filter as the dropdown template binds it (row.id, row.value).
 		struct map_row_t {
 			std::int32_t m_id;
-			char         m_value[ 64 ];
+			char         m_value[ workshop::max_shown_name ];
 		};
 
 		// the confirm step Delete is at.
@@ -275,7 +278,7 @@ namespace p2sr::demos {
 		bool           m_can_open_folder{ };
 		char           m_rename[ max_demo_name + 8 ]{ };  // the demo's name, as the field shows it
 		bool           m_rename_focus{ };                 // F2 put the focus in the name field
-		char           m_name[ 64 ]{ };
+		char           m_name[ workshop::max_shown_name ]{ };
 		char           m_file[ max_store_path ]{ };
 		char           m_category[ 24 ]{ };
 		char           m_time[ 24 ]{ };

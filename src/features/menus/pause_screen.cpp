@@ -321,6 +321,7 @@ namespace p2sr::pause {
 
 		if( const game_state_t* state = m_sources.m_state ) {
 			build_view( *state, m_view );
+			copy_text( m_view.m_map, actions.m_names.shown( state->m_map ) );
 
 			const bool instant = actions.m_instant && actions.m_instant( actions.m_context );
 			if( actions.m_restart_plan )

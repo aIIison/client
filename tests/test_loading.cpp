@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <thread>
 
 namespace p2sr::tests {
@@ -442,6 +443,26 @@ namespace p2sr::tests {
 			return opened && moved && ended && later && off;
 		}
 
+		std::string relay_name( void*, const char* map ) {
+			return text_is( map, "workshop/11/relay" ) ? "Laser Relay" : "";
+		}
+
+		// a workshop map by the name Steam gave it, with its file under it.
+		bool test_workshop_name( ) {
+			Ui                                ui;
+			Events                            events;
+			loading::LoadingScreen            screen;
+			loading::LoadingScreen::sources_t sources{ };
+			sources.m_ui           = &ui;
+			sources.m_events       = &events;
+			sources.m_names.m_find = relay_name;
+
+			const bool named = screen.install( sources ) && screen.begin( "workshop/11/relay", true ) &&
+			                   text_is( screen.name( ), "Laser Relay" ) && text_is( screen.file( ), "relay" );
+
+			return named && screen.begin( "workshop/12/other", true ) && text_is( screen.name( ), "other" );
+		}
+
 		float g_cover_percent{ -1.0f };
 		int   g_cover_closed{ };
 
@@ -584,6 +605,7 @@ namespace p2sr::tests {
 		const test_t tests[]{
 		    { "level_map", &test_level_map },
 		    { "describe_map", &test_describe_map },
+		    { "loading workshop name", &test_workshop_name },
 		    { "stage_percent", &test_stage_percent },
 		    { "boot_stage_percent", &test_boot_stage_percent },
 		    { "startup_vtf", &test_startup_vtf },
