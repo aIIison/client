@@ -255,6 +255,12 @@ namespace p2sr::tests {
 				screen.key( 93 );
 
 			const bool bottom = screen.focus( ) == menu::entry_t::quit;
+
+			// the Workshop entry, which doesn't show, is passed over both ways.
+			for( int press = 0; press < 3; ++press )
+				screen.key( 91 );
+
+			const bool passed = screen.focus( ) == menu::entry_t::practice;
 			screen.key( 92 );
 			const bool card = screen.focus( ) == menu::entry_t::resume;
 			screen.key( 93 );
@@ -270,7 +276,7 @@ namespace p2sr::tests {
 			const bool practice = screen.mode( ) == run_mode_t::practice;
 			screen.key( 70 );
 
-			return top && bottom && card && stays && back && practice;
+			return top && bottom && passed && card && stays && back && practice;
 		}
 
 		bool menu_quit_asks_first( menu::MenuScreen& screen, const menu_actions_log_t& log ) {

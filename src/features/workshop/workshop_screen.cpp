@@ -148,7 +148,7 @@ namespace p2sr::workshop {
 	}
 
 	bool WorkshopScreen::open_after_leaving( ) {
-		return m_installed && m_return.wait( m_sources.m_events, member_callback< &WorkshopScreen::on_returned >, this );
+		return available( ) && m_return.wait( m_sources.m_events, member_callback< &WorkshopScreen::on_returned >, this );
 	}
 
 	void WorkshopScreen::on_returned( ) {
@@ -156,7 +156,7 @@ namespace p2sr::workshop {
 	}
 
 	bool WorkshopScreen::show( bool returning ) {
-		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
+		if( !available( ) || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
 		if( m_open )

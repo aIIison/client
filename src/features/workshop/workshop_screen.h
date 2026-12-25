@@ -101,6 +101,11 @@ namespace p2sr::workshop {
 
 		// -- opening and closing --
 
+		// without a download source the page is only half there, so it never opens.
+		bool available( ) const noexcept {
+			return m_installed && m_sources.m_download;
+		}
+
 		// at the list it last showed, or at the maps on this PC while Steam's are missing.
 		bool open( );
 

@@ -20,16 +20,20 @@ namespace p2sr {
 	// at the first frame: the client starts before the game's modules, which tell the game's folder and hold Steam's
 	// functions.
 	void MenusPart::connect_workshop_page( ) {
-		if( !m_client->feature_available( feature_t::main_menu ) )
+		if( !m_workshop_page.available( ) )
 			return;
 
-		m_workshop_here.install( m_workshop_page, Client::game_root( ) + "/portal2", m_client->user_data( ) );
-		m_workshop_here.set_last_played( menus_callback< &MenusPart::workshop_last_played >, m_client );
+		connect_workshop_maps( );
 
 		// without them the page still shows the maps on this PC, and says that Steam can't be reached.
 		const bool lists = m_workshop_lists.install( m_workshop_page, m_workshop_here, workshop::find_steam_functions( ) );
 
 		m_client->require( lists, "the Workshop page has no lists: Steam's library lacks a function" );
+	}
+
+	void MenusPart::connect_workshop_maps( ) {
+		m_workshop_here.install( m_workshop_page, Client::game_root( ) + "/portal2", m_client->user_data( ) );
+		m_workshop_here.set_last_played( menus_callback< &MenusPart::workshop_last_played >, m_client );
 	}
 
 	workshop::page_sources_t MenusPart::workshop_sources( ) {

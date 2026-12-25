@@ -38,6 +38,7 @@ namespace p2sr {
 		void install_practice( );
 		void install_workshop_page( );
 		void connect_workshop_page( );
+		void connect_workshop_maps( );
 		void install_pause( );
 		void install_console( );
 		void install_preflight( );  // after run mode: every run badge opens the check

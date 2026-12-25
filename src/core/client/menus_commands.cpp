@@ -107,6 +107,7 @@ namespace p2sr {
 			workshop::page_sources_t sources = menus.workshop_sources( );
 
 			sources.m_ask           = &ask_test_maps;
+			sources.m_download      = []( void*, const workshop::map_t& ) { return false; };
 			sources.m_tick          = []( void*, float ) { g_client.menus( ).m_workshop_here.tick( ); };
 			sources.m_stop          = []( void* ) { g_client.menus( ).m_workshop_here.stop( ); };
 			sources.m_missing       = nullptr;
@@ -116,6 +117,7 @@ namespace p2sr {
 			sources.m_read_vote     = nullptr;
 
 			const bool listed = menus.m_workshop_page.install( sources );
+			menus.connect_workshop_maps( );
 
 			console_print( listed ? "[p2sr] workshop page: %u maps for a test\n" : "[p2sr] workshop page: couldn't take %u maps\n",
 			               static_cast< unsigned >( g_test_maps.size( ) ) );

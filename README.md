@@ -36,8 +36,6 @@
 The client starts Portal 2 itself and is there before the engine is. No intro videos, no background map: the first
 thing you see is its own menu.
 - **You never need the console.** Everything has a menu control or a key.
-- **Workshop maps from the menu.** Find, download and play single player maps, with a timer and a PB for each, and go
-  straight on to the next one.
 - **Settings that know where you are.** Give a setting its own value in coop, in challenge mode or on a single map.
 - **Your setup comes with you.** Bring your binds, settings and splits from SAR, and your PBs, golds and attempts from
   LiveSplit. You see every change first, and you can undo it.

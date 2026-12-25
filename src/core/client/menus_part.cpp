@@ -113,6 +113,9 @@ namespace p2sr {
 		sources.m_events  = &m_client->events( );
 		sources.m_actions = menu_actions( );
 
+		// the Workshop page is listed once maps can be downloaded.
+		sources.m_workshop = workshop_sources( ).m_download != nullptr;
+
 		// the player's standing on the boards and speedrun.com.
 		sources.m_player_card = &m_player_card;
 

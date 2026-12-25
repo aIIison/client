@@ -161,6 +161,7 @@ namespace p2sr::sandbox {
 		sources.m_actions.m_open_setting = member_callback< &SampleMenu::open_setting >;
 		sources.m_invite_card            = &m_invite;
 		sources.m_player_card            = m_player_card;
+		sources.m_workshop               = true;
 
 		// then install it.
 		return m_menu.install( sources );

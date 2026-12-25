@@ -248,6 +248,8 @@ outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam fo
 `maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's
 entities once to tell coop maps. Names and authors come from Steam and stay in `<user data>/workshop/index.json`.
 
+Without a download source (`page_sources_t::m_download`) the page never opens and the main menu doesn't list it.
+
 ## Adding something
 
 If you add a file, list it in the area's `sources.cmake`. Three commands tell you whether a change is

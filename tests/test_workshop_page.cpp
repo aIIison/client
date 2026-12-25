@@ -665,6 +665,24 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// without a download source the page never opens, and asks nothing.
+		bool test_no_download( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			page_sources_t sources{ };
+			sources.m_ui      = &rig.m_ui;
+			sources.m_events  = &rig.m_events;
+			sources.m_ask     = member_callback< &rig_t::ask >;
+			sources.m_context = &rig;
+
+			WorkshopScreen& screen = rig.m_screen;
+
+			return screen.available( ) && screen.install( sources ) && !screen.available( ) && !screen.open( ) &&
+			       !screen.open_after_leaving( ) && !screen.showing( ) && rig.m_requests == 0;
+		}
+
 		// -- the files --
 
 		// only a name that is one word of a console command may start.
@@ -864,6 +882,7 @@ namespace p2sr::tests {
 		}
 
 		constexpr test_t tests[]{
+		    { "workshop no download", test_no_download },
 		    { "workshop clean lines", test_clean_lines },
 		    { "workshop lists", test_lists },
 		    { "workshop percent", test_percent },

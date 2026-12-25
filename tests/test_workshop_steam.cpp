@@ -236,6 +236,7 @@ namespace p2sr::tests {
 				sources.m_stop      = member_callback< &SteamLists::stop >;
 				sources.m_missing   = member_callback< &SteamLists::missing >;
 				sources.m_ask       = member_callback< &SteamLists::ask >;
+				sources.m_download  = []( void*, const map_t& ) { return false; };
 				sources.m_subscribe = member_callback< &SteamLists::subscribe >;
 				sources.m_vote      = member_callback< &SteamLists::vote >;
 				sources.m_read_vote = member_callback< &SteamLists::read_vote >;

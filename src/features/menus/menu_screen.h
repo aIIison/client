@@ -104,6 +104,9 @@ namespace p2sr::menu {
 			menu_actions_t m_actions;
 			std::int64_t ( *m_unix_time )( );  // null: the system clock
 
+			// whether the Workshop entry shows.
+			bool m_workshop{ };
+
 			// a friend's coop invite, with Accept; null: none shows.
 			coop_lobby::InviteCard* m_invite_card{ };
 
@@ -202,6 +205,7 @@ namespace p2sr::menu {
 
 		void publish( );
 		void set_focus( std::int32_t focus );
+		void move_focus( std::int32_t step );
 		void set_mode( run_mode_t mode );
 		void press_quit( );
 		void notice( const char* text );
