@@ -100,7 +100,6 @@ namespace p2sr::workshop {
 		void answer( );
 		void sort( );
 		void changed( );
-		void save( );
 
 		// the rows of the page: the maps for one player.
 		std::vector< map_t > rows( ) const;
@@ -119,6 +118,7 @@ namespace p2sr::workshop {
 		bool                          m_unsaved{ };
 		bool                          m_told{ };  // Steam told a name since the last tick
 		std::vector< std::uint64_t >  m_given_out;
+		std::vector< map_t >          m_early;  // what Steam told before the folders were read
 
 		// the page's request that waits for the folders; 0 for none.
 		std::uint32_t m_asked{ };

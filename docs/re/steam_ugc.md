@@ -246,7 +246,8 @@ The client asks Steam's workshop through the C functions of the game's own Steam
   game thread, and none while a level loads.
 - **How found:** exports by name, then the bodies read on copies of both files.
 - **Confidence:** observed. The registering doesn't set `m_nCallbackFlags`, unlike `SteamAPI_RegisterCallback`.
-- **Status:** unverified at runtime: no answer from Steam has come through it yet.
+- **Status:** verified in game on Windows (#1906): lists and votes answer through it, and a page closed while a list
+  loads hears nothing more.
 - **Savestates:** a load withdraws the answers the game waits for that the savestate didn't know
   (`src/engine/savestates/guard_steam.cpp`). On Windows its hooks see every call to these exports. The client calls them
   from the game's frame, so they go by who called and leave the client's own objects alone.
@@ -262,7 +263,7 @@ The client asks Steam's workshop through the C functions of the game's own Steam
 - **How found:** the public Steamworks header, its offsets checked with compilers for both OSes. The game uses neither
   struct.
 - **Confidence:** inferred for the layout (from the header), observed for the exports.
-- **Status:** unverified at runtime.
+- **Status:** verified in game on Windows (#1906): the names, sizes, tags and file numbers of a page of 50 read right.
 - **Risks:** Steam writes the whole struct, so one that is too small would be overrun; `static_assert`s hold both sizes.
 
 ### ISteamUGC and ISteamUser, the Workshop page's lists, votes and subscriptions (#1906)
@@ -278,4 +279,10 @@ The client asks Steam's workshop through the C functions of the game's own Steam
 - **How found:** the exports by name in the Windows file above; #1905's notes name the same ones in the Linux file. The
   parameters, the enum values and the answers' layout are the public Steamworks header's.
 - **Confidence:** observed for the exports, inferred for the rest.
-- **Status:** unverified at runtime: nothing was asked of the real Steam yet, only of a stand-in in the unit tests.
+- **Status:** the lists, the search, the pictures' addresses, the authors' names and `GetUserItemVote` verified in game on
+  Windows. `SubscribeItem`, `UnsubscribeItem`, `SetUserItemVote` and `CreateQueryUGCDetailsRequest` only ran over a stand-in in the unit tests.
+- **Seen:** a page of 50 comes in 0.4 to 0.6 s and is read in 2 ms. Popular and New both report 869,321 maps. The
+  authors' names come within 1.7 s. The pictures were all on `images.steamusercontent.com`, 3 to 28 KB each in the small
+  size. A map without a vote of the player answers with result 1 and no vote.
+- **The item of a map on this PC:** the game saves its picture as `maps/workshop/<number>/thumb<item>.jpg`, with the
+  number of the item's page. It was the same as Steam's for 38 of 38 maps compared.

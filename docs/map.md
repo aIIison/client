@@ -48,8 +48,8 @@ src/
     run/               one attempt: challenge mode timer, restart, instant restart, ghost, route line, attempt stats, Run mode, pre-run check
     fullgame/          the fullgame timer, its screen, and speedrun.com's boards and demos
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
-    workshop/          workshop maps: what ends one, an attempt's time and PB, the panel at its end, and
-                       the Workshop page with its pictures and its questions to Steam
+    workshop/          workshop maps: what ends one, an attempt's time and PB, the panel at its end, the maps on this PC,
+                       and the Workshop page with its pictures and its questions to Steam
     boards/            leaderboard data, watching a run from the boards, the playback controls
     triggers/          split triggers: files, matching, editor, page and the sets we ship
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
@@ -243,6 +243,10 @@ The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`). It holds the list
 outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
 ([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Play goes through
 `RunPart::start_map`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
+
+`LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
+`maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's
+entities once to tell coop maps. Names and authors come from Steam and stay in `<user data>/workshop/index.json`.
 
 ## Adding something
 

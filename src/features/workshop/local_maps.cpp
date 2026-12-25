@@ -110,6 +110,7 @@ namespace p2sr::workshop {
 		m_maps.clear( );
 		m_index.clear( );
 		m_given_out.clear( );
+		m_early.clear( );
 		m_revision = 0;
 	}
 
@@ -208,6 +209,12 @@ namespace p2sr::workshop {
 		for( workshop_map_t& map : m_maps )
 			tell( map, m_index[ map.m_number ] );
 
+		// what Steam told meanwhile.
+		++m_revision;
+
+		for( const map_t& map : std::exchange( m_early, { } ) )
+			learn( map );
+
 		sort( );
 		changed( );
 	}
@@ -300,6 +307,12 @@ namespace p2sr::workshop {
 	}
 
 	void LocalMaps::learn( const map_t& map ) {
+		// which maps are here isn't known yet.
+		if( m_revision == 0 ) {
+			m_early.push_back( map );
+			return;
+		}
+
 		for( workshop_map_t& here : m_maps ) {
 			if( here.m_number != map.m_id && ( map.m_item == 0 || here.m_item != map.m_item ) )
 				continue;
@@ -326,6 +339,11 @@ namespace p2sr::workshop {
 
 	void LocalMaps::learn_author( std::uint64_t author, const std::string& name ) {
 		const std::string clean = clean_line( name, "" );
+
+		for( map_t& map : m_early ) {
+			if( map.m_author_id == author )
+				map.m_author = name;
+		}
 
 		for( workshop_map_t& here : m_maps ) {
 			if( here.m_author_id != author || here.m_author == clean )

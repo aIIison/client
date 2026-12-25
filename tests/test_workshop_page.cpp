@@ -798,6 +798,25 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// a name that comes before the folders were read isn't lost, and neither is its author's after it.
+		bool test_early_names( ) {
+			local_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			map_t told       = make_map( 11, "Laser Relay", "" );
+			told.m_author_id = 5;
+			rig.m_maps.learn( told );
+			rig.m_maps.learn_author( 5, "Chell" );
+
+			if( !rig.read( ) )
+				return false;
+
+			const workshop_map_t& map = rig.m_maps.maps( )[ 1 ];
+
+			return map.m_name == "Laser Relay" && map.m_author == "Chell";
+		}
+
 		// On this PC waits for the folders, leaves coop maps out, and takes names where the rows are.
 		bool test_local_page( ) {
 			local_rig_t rig;
@@ -864,6 +883,7 @@ namespace p2sr::tests {
 		    { "workshop local maps", test_local_maps },
 		    { "workshop local order", test_local_order },
 		    { "workshop local names", test_local_names },
+		    { "workshop early names", test_early_names },
 		    { "workshop local page", test_local_page },
 		    { "workshop map index", test_map_index },
 		};
