@@ -1,0 +1,48 @@
+#pragma once
+
+#include "events.h"
+#include "game_state.h"
+#include "ui.h"
+#include "workshop/workshop_screen.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// ui_sandbox --workshop: the Workshop page over made-up maps, thousands in Popular and New, with names of every kind.
+// Nothing reaches Steam or the network: the pictures are painted here, a download only counts up, and a vote or a
+// subscription changes the page alone.
+namespace p2sr::sandbox {
+	class SampleWorkshop {
+	public:
+		explicit SampleWorkshop( Ui& ui );
+		SampleWorkshop( const SampleWorkshop& )            = delete;
+		SampleWorkshop& operator=( const SampleWorkshop& ) = delete;
+
+		// badge: the --badge state the tag shows. state: full, empty, offline or download.
+		bool start( const std::string& badge, const std::string& state );
+
+		// the screen's frame, as the game sends it at the menu.
+		void frame( );
+
+	private:
+		// the page's sources.
+		const char*  missing( );
+		bool         ask( const workshop::request_t& request );
+		std::int32_t pb( const workshop::map_t& map );
+		void         read_download( workshop::download_t& download );
+		bool         download( const workshop::map_t& map );
+		void         cancel( );
+		bool         play( const char* file );
+		bool         subscribe( std::uint64_t item, bool subscribe );
+		bool         vote( std::uint64_t item, workshop::vote_t vote );
+
+		Ui&                            m_ui;
+		Events                         m_events;
+		game_state_t                   m_state{ };
+		std::string                    m_sample;
+		std::vector< workshop::map_t > m_maps;
+		workshop::download_t           m_download{ };
+		workshop::WorkshopScreen       m_screen;
+	};
+}

@@ -260,6 +260,8 @@ namespace p2sr::practice {
 	// ---- opening and closing --------------------------------------------------------
 
 	void PracticeScreen::remove( ) {
+		m_return.cancel( );
+
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
@@ -307,19 +309,16 @@ namespace p2sr::practice {
 	}
 
 	bool PracticeScreen::open_after_leaving( const char* map ) {
-		if( !m_installed || !m_sources.m_events )
+		if( !m_installed )
 			return false;
 
 		copy_text( m_return_map, map ? map : "" );
-		m_return_at_menu = false;
-		m_return_left    = false;
 
-		if( !m_returning ) {
-			m_returning = true;
-			m_sources.m_events->add_listener< frame_event_t >( member_callback< &PracticeScreen::on_returning >, this );
-		}
+		return m_return.wait( m_sources.m_events, member_callback< &PracticeScreen::on_returned >, this );
+	}
 
-		return true;
+	void PracticeScreen::on_returned( ) {
+		open_at( m_return_map );
 	}
 
 	// the selected map, so the screen opens there again; saved as it
@@ -726,27 +725,5 @@ namespace p2sr::practice {
 
 		if( changed )
 			publish( );
-	}
-
-	// after open_after_leaving: opens a frame after the game reached its menu,
-	// where the main menu opens on that first frame; a new map instead ends the wait.
-	void PracticeScreen::on_returning( const frame_event_t& event ) {
-		const bool in_map  = map_started( event );
-		const bool at_menu = !event.m_state->m_loading && event.m_state->m_map[ 0 ] == '\0';
-		const bool ready   = at_menu && m_return_at_menu;
-		const bool new_map = in_map && m_return_left;
-
-		m_return_at_menu = at_menu;
-		m_return_left    = m_return_left || !in_map;
-
-		if( !ready && !new_map )
-			return;
-
-		// the wait is over.
-		m_returning = false;
-		m_sources.m_events->remove_listener< frame_event_t >( member_callback< &PracticeScreen::on_returning >, this );
-
-		if( ready )
-			open_at( m_return_map );
 	}
 }

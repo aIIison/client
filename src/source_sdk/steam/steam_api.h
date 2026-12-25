@@ -37,6 +37,15 @@ namespace p2sr::sdk {
 		static constexpr Exported< Free< int( ISteamFriends* friends, std::uint64_t id ) > > GetMediumFriendAvatar{ steam_api, "SteamAPI_ISteamFriends_GetMediumFriendAvatar" };
 	};
 
+	// the signed-in player.
+	class ISteamUser {
+	public:
+		// false without a connection to Steam's servers.
+		static constexpr Exported< Free< bool( ISteamUser* user ) > > BLoggedOn{ steam_api, "SteamAPI_ISteamUser_BLoggedOn" };
+
+		static constexpr Exported< Free< std::uint64_t( ISteamUser* user ) > > GetSteamID{ steam_api, "SteamAPI_ISteamUser_GetSteamID" };
+	};
+
 	// Steam's own lobbies.
 	class ISteamMatchmaking {
 	public:
@@ -54,6 +63,7 @@ namespace p2sr::sdk {
 	};
 
 	// the interfaces themselves; each is null without Steam.
+	inline constexpr Exported< Free< ISteamUser*( ) > >        SteamUser{ steam_api, "SteamAPI_SteamUser_v021" };
 	inline constexpr Exported< Free< ISteamFriends*( ) > >     SteamFriends{ steam_api, "SteamAPI_SteamFriends_v017" };
 	inline constexpr Exported< Free< ISteamMatchmaking*( ) > > SteamMatchmaking{ steam_api, "SteamAPI_SteamMatchmaking_v009" };
 	inline constexpr Exported< Free< ISteamUtils*( ) > >       SteamUtils{ steam_api, "SteamAPI_SteamUtils_v010" };

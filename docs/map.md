@@ -48,7 +48,8 @@ src/
     run/               one attempt: challenge mode timer, restart, instant restart, ghost, route line, attempt stats, Run mode, pre-run check
     fullgame/          the fullgame timer, its screen, and speedrun.com's boards and demos
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
-    workshop/          workshop maps: what ends one, an attempt's time and PB, and the panel at its end
+    workshop/          workshop maps: what ends one, an attempt's time and PB, the panel at its end, the maps on this PC,
+                       and the Workshop page with its pictures and its questions to Steam
     boards/            leaderboard data, watching a run from the boards, the playback controls
     triggers/          split triggers: files, matching, editor, page and the sets we ship
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
@@ -114,7 +115,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, a workshop map's time, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
-| `menus( )` | main menu, challenge mode browser, leaderboards; Full game and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
+| `menus( )` | main menu, challenge mode browser, leaderboards; Full game, Practice and Workshop; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_workshop`, `menus_preflight`, `menus_console` |
 | `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
 | `imports( )` | SAR and LiveSplit imports | `import_part` |
@@ -237,6 +238,17 @@ A workshop map played alone is timed by `WorkshopRun` (`src/features/workshop/wo
 to the first input that ends the map (`read_sign( )` in `workshop_end.cpp`). It stores the result in a category of its
 own, and `FinishScreen` (`workshop_finish.cpp`) shows it over the paused map, before the map's own exit fades to black
 ([re/frontend.md](re/frontend.md), "The end of a workshop map").
+
+The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`). It holds the list it shows and gets everything from
+outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
+([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Play goes through
+`RunPart::start_map`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
+
+`LocalMaps` (`local_maps.cpp`) knows the workshop maps on this PC, for one player and for two. Its worker reads
+`maps/workshop/` in the game's folder and in `<user data>/workshop/` whenever the page asks for a list, and reads each new map's
+entities once to tell coop maps. Names and authors come from Steam and stay in `<user data>/workshop/index.json`.
+
+Without a download source (`page_sources_t::m_download`) the page never opens and the main menu doesn't list it.
 
 ## Adding something
 

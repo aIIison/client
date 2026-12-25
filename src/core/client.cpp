@@ -300,6 +300,7 @@ namespace p2sr {
 		menus( ).install_workshop_finish( );
 		menus( ).install_fullgame( );
 		menus( ).install_practice( );
+		menus( ).install_workshop_page( );
 		demos( ).install_screen( );
 	}
 
@@ -326,6 +327,7 @@ namespace p2sr {
 
 		// SDL has the player's layout only once the game's window is there.
 		settings( ).read_keyboard( );
+		menus( ).connect_workshop_page( );
 
 		// did the bridge hook the map loads load_delay waits in?
 		if( !m_events.available( event_t::map_loaded ) )
@@ -608,6 +610,7 @@ namespace p2sr {
 		menus( ).m_cm.set_enabled( menu_on );
 		menus( ).m_fullgame_menu.set_enabled( menu_on );
 		menus( ).m_practice.set_enabled( menu_on );
+		menus( ).m_workshop_page.set_enabled( menu_on );
 		demos( ).m_demos_screen.set_enabled( menu_on );
 		demos( ).m_playback.set_enabled( menu_on );
 

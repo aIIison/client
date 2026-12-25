@@ -72,7 +72,7 @@ $lines += 'p2sr_test_capture workshop_recorded', 'p2sr_wait_seconds 1'
 $lines += 'restart_level', 'p2sr_wait_event level_start 120', 'p2sr_wait_seconds 10'
 
 # the newest demo plays from the main menu's Demos.
-$lines += 'disconnect', 'p2sr_wait 120', 'p2sr_ui_probe main_menu "select(3)"', 'p2sr_wait 30'
+$lines += 'disconnect', 'p2sr_wait 120', 'p2sr_ui_probe main_menu "select(4)"', 'p2sr_wait 30'
 $lines += 'p2sr_ui_probe demos "play()"', 'p2sr_wait_event map_loaded 120', 'p2sr_wait 60'
 $lines += 'p2sr_expect_state demo_playback 1', "p2sr_expect_state map $Map"
 $lines += 'p2sr_playback stop', 'p2sr_wait 120', 'p2sr_expect_state demo_playback 0', 'p2sr_pass'

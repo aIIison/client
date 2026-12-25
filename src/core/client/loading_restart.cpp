@@ -95,6 +95,9 @@ namespace p2sr {
 				if( menus.m_practice.selected( ) >= 0 )
 					resume.m_chamber = game_maps( )[ menus.m_practice.selected( ) ].m_file;
 			}
+			else if( menus.m_workshop_page.showing( ) ) {
+				resume.m_screen = workshop::WorkshopScreen::screen_id;
+			}
 			else if( menus.m_fullgame_menu.showing( ) ) {
 				resume.m_screen = fullgame::FullgameScreen::screen_id;
 			}
@@ -396,6 +399,9 @@ namespace p2sr {
 
 		if( screen == practice::PracticeScreen::screen_id )
 			return chamber[ 0 ] ? menus.m_practice.open_at( chamber ) : menus.m_practice.open( );
+
+		if( screen == workshop::WorkshopScreen::screen_id )
+			return menus.m_workshop_page.open( );
 
 		if( screen == fullgame::FullgameScreen::screen_id )
 			return menus.m_fullgame_menu.open( );

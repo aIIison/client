@@ -14,7 +14,10 @@
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
+#include "workshop/local_maps.h"
+#include "workshop/steam_lists.h"
 #include "workshop/workshop_finish.h"
+#include "workshop/workshop_screen.h"
 
 namespace p2sr {
 
@@ -33,6 +36,9 @@ namespace p2sr {
 		void install_workshop_finish( );
 		void install_fullgame( );
 		void install_practice( );
+		void install_workshop_page( );
+		void connect_workshop_page( );
+		void connect_workshop_maps( );
 		void install_pause( );
 		void install_console( );
 		void install_preflight( );  // after run mode: every run badge opens the check
@@ -104,6 +110,28 @@ namespace p2sr {
 		void board_panel( const char* map, boards::board_panel_t& panel );
 		bool compare_with_run( const char* map, std::int32_t row );
 
+		// -- the Workshop page and the panel at a workshop map's end (menus_workshop.cpp) --
+
+		workshop::page_sources_t workshop_sources( );
+
+		std::int32_t workshop_pb( const workshop::map_t& map ) const;
+		std::int64_t workshop_last_played( const std::string& file ) const;
+		bool         ask_workshop_list( const workshop::request_t& request );
+		void         tick_workshop( float seconds );
+		void         stop_workshop( );
+
+		bool play_workshop_map( const char* map );
+		bool start_workshop_map( const char* map, const char* );
+		bool restart_workshop_map( );
+		bool leave_workshop_map( );
+
+		// the map that runs was started from the page.
+		bool from_workshop_page( ) const;
+
+		void next_workshop_map( workshop::next_map_t& next ) const;
+		bool play_next_workshop_map( );
+		bool start_next_workshop_map( const char* map, const char* );
+
 		// -- the run-finished panel (menus_browser.cpp) --
 
 		cm::finish_actions_t finish_actions( ) const;
@@ -113,7 +141,6 @@ namespace p2sr {
 
 		void timer_finished( const timer_finish_event_t& event );
 		bool restart_run( );
-		bool restart_workshop_map( );
 		bool next_chamber( const char* map );
 		bool watch_finished_demo( const char* title );
 
@@ -164,6 +191,10 @@ namespace p2sr {
 		bool load_picked_chamber( const char* map, const char* );
 		bool practice_session( ) const;
 		bool back_to_practice( );
+
+		// the screen the session was started from, and leaving the map for it.
+		const char* picker( ) const;
+		bool        back_to_picker( );
 
 		bool start_session_panel( );
 		void read_session_where( settings::session_where_t& where ) const;
@@ -219,6 +250,9 @@ namespace p2sr {
 		workshop::FinishScreen   m_workshop_finish;  // and a workshop map's
 		fullgame::FullgameScreen m_fullgame_menu;    // the Fullgame screen the menu opens
 		practice::PracticeScreen m_practice;         // the Practice screen the menu opens
+		workshop::LocalMaps      m_workshop_here;    // the workshop maps on this PC
+		workshop::SteamLists     m_workshop_lists;   // what the Workshop page asks of Steam
+		workshop::WorkshopScreen m_workshop_page;    // the Workshop page the menu opens
 
 		// the leaderboards row: the leaderboard client and its worker, and what
 		// the CM browser and the menu show from it.

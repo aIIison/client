@@ -53,6 +53,10 @@ SCREENS = """
 --pause swap
 --coop-lobby
 --demos
+--workshop
+--workshop empty
+--workshop offline
+--workshop download
 --menu
 --mods
 --custom-actions edit

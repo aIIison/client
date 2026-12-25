@@ -79,6 +79,26 @@ body {
 	color: #5B9DFF;
 }
 
+.download {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12dp;
+}
+
+.download-bar {
+	flex: 1 1 0dp;
+	height: 6dp;
+	border-radius: 3dp;
+	background-color: #2C3038;
+}
+
+.download-fill {
+	height: 6dp;
+	border-radius: 3dp;
+	background-color: #5B9DFF;
+}
+
 /* a narrow window: the columns leave room for a signed hour-long gap. */
 @media (max-aspect-ratio: 3/2) {
 	.main {

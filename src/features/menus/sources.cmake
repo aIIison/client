@@ -6,4 +6,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/menus/player_card_view.cpp
   src/features/menus/pause_chambers.cpp
   src/features/menus/pause_screen.cpp
+  src/features/menus/return_watch.cpp
 )

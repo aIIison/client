@@ -333,11 +333,12 @@ namespace p2sr::pause {
 			copy_text( m_view.m_select_note, unavailable_note );
 		}
 
-		// a session started from the Practice screen picks its next chamber there; a list that is open stays.
-		m_to_practice = !picking( ) && m_view.m_can_select && actions.m_back_to_practice && actions.m_practice_session &&
-		                actions.m_practice_session( actions.m_context );
-		if( m_to_practice )
-			copy_text( m_view.m_select_note, "Back to the Practice screen" );
+		// a session started from another screen picks its next map there; a list that is open stays.
+		const bool may_go = !picking( ) && m_view.m_can_select && actions.m_back_to_picker && actions.m_picker;
+		m_picker          = may_go ? actions.m_picker( actions.m_context ) : nullptr;
+
+		if( m_picker )
+			std::snprintf( m_view.m_select_note, sizeof( m_view.m_select_note ), "Back to the %s", m_picker );
 	}
 
 	void PauseScreen::close( ) {
@@ -580,19 +581,23 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::select_chamber( ) {
-		if( !m_to_practice ) {
+		if( !m_picker ) {
 			set_focus( static_cast< std::int32_t >( entry_t::select_chamber ) );
 			open_picker( );
 
 			return;
 		}
 
-		// the session came from the Practice screen, so the next chamber is picked there.
+		// the session came from another screen, so the next map is picked there.
 		close( );
 
 		const pause_actions_t& actions = m_sources.m_actions;
-		if( !actions.m_back_to_practice( actions.m_context ) )
-			notice( "The Practice screen couldn't open" );
+		if( actions.m_back_to_picker( actions.m_context ) )
+			return;
+
+		char text[ 64 ];
+		std::snprintf( text, sizeof( text ), "The %s couldn't open", m_picker );
+		notice( text );
 	}
 
 	void PauseScreen::press_swap( ) {

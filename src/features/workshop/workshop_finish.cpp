@@ -55,6 +55,7 @@ namespace p2sr::workshop {
 		bind.value( "name", m_view.m_name );
 		bind.value( "can_go_on", m_view.m_can_go_on );
 		bind.value( "has_next", m_view.m_has_next );
+		bind.value( "next_note", m_view.m_next_note );
 
 		bind.event< &FinishScreen::key >( "key" );
 		bind.event< &FinishScreen::restart >( "restart" );
@@ -89,7 +90,7 @@ namespace p2sr::workshop {
 
 		// what it says, and whether there is a map to go on to.
 		build_finish( result, m_view );
-		m_view.m_has_next = m_actions.m_has_next && m_actions.m_has_next( m_actions.m_context );
+		read_next( );
 		m_ui->dirty_all( m_model );
 
 		if( m_open )
@@ -103,6 +104,16 @@ namespace p2sr::workshop {
 		// what the map does after its end, such as leaving, waits behind it.
 		m_pause.hold( m_actions );
 		return true;
+	}
+
+	void FinishScreen::read_next( ) {
+		next_map_t next{ };
+
+		if( m_actions.m_read_next )
+			m_actions.m_read_next( m_actions.m_context, next );
+
+		m_view.m_has_next = next.m_here;
+		copy_text( m_view.m_next_note, next.m_note );
 	}
 
 	void FinishScreen::close( ) {
@@ -156,20 +167,20 @@ namespace p2sr::workshop {
 	}
 
 	void FinishScreen::next( ) {
-		if( m_view.m_has_next )
-			leave( m_actions.m_next, "The next map couldn't start" );
-		else
-			notice( "There is no next map" );
+		if( !m_view.m_has_next ) {
+			notice( m_view.m_next_note[ 0 ] ? m_view.m_next_note : "There is no next map" );
+			return;
+		}
+
+		// it stays with its pause until the map goes: the pre-run check may hold the start, and be cancelled.
+		if( !m_actions.m_next || !m_actions.m_next( m_actions.m_context ) )
+			notice( "The next map couldn't start" );
 	}
 
 	void FinishScreen::back( ) {
-		leave( m_actions.m_leave, "Couldn't leave the map" );
-	}
-
-	void FinishScreen::leave( bool ( *action )( void* context ), const char* failed ) {
 		// it stays: behind it there may be nothing but a black picture.
-		if( !action || !action( m_actions.m_context ) ) {
-			notice( failed );
+		if( !m_actions.m_leave || !m_actions.m_leave( m_actions.m_context ) ) {
+			notice( "Couldn't leave the map" );
 			return;
 		}
 

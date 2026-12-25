@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 // the menus' console commands, for development and the game tests.
 namespace p2sr {
@@ -62,6 +64,86 @@ namespace p2sr {
 			console_print( started ? "[p2sr] practice screen: starting %s with a recorded partner\n"
 			                       : "[p2sr] practice screen: %s couldn't start with a recorded partner\n",
 			               map );
+		}
+
+		// -- the Workshop page --
+
+		// the maps p2sr_test_workshop puts in Steam's lists, by their number.
+		std::vector< std::uint64_t > g_test_maps;
+
+		bool ask_test_maps( void*, const workshop::request_t& request ) {
+			MenusPart& menus = g_client.menus( );
+
+			// the maps on this PC are the real ones.
+			if( request.m_list == workshop::list_t::on_this_pc )
+				return menus.m_workshop_here.ask( request );
+
+			workshop::answer_t answer;
+			answer.m_number = request.m_number;
+
+			for( std::uint64_t number : g_test_maps ) {
+				workshop::map_t map;
+				map.m_id   = number;
+				map.m_name = "Map " + std::to_string( number );
+
+				answer.m_maps.push_back( std::move( map ) );
+			}
+
+			menus.m_workshop_here.refresh( );
+			menus.m_workshop_page.show_answer( std::move( answer ) );
+			return true;
+		}
+
+		// p2sr_test_workshop <number>...: Steam's lists on the Workshop page have these maps, and nothing is asked of Steam
+		// (tests/game/workshop_page.cfg).
+		void test_workshop_command( const sdk::CCommand& command ) {
+			g_test_maps.clear( );
+
+			for( int index = 1; index < command.ArgC( ); ++index )
+				g_test_maps.push_back( std::strtoull( command.Arg( index ), nullptr, 10 ) );
+
+			// everything of Steam's goes.
+			MenusPart&               menus   = g_client.menus( );
+			workshop::page_sources_t sources = menus.workshop_sources( );
+
+			sources.m_ask           = &ask_test_maps;
+			sources.m_download      = []( void*, const workshop::map_t& ) { return false; };
+			sources.m_tick          = []( void*, float ) { g_client.menus( ).m_workshop_here.tick( ); };
+			sources.m_stop          = []( void* ) { g_client.menus( ).m_workshop_here.stop( ); };
+			sources.m_missing       = nullptr;
+			sources.m_is_subscribed = nullptr;
+			sources.m_subscribe     = nullptr;
+			sources.m_vote          = nullptr;
+			sources.m_read_vote     = nullptr;
+
+			const bool listed = menus.m_workshop_page.install( sources );
+			menus.connect_workshop_maps( );
+
+			console_print( listed ? "[p2sr] workshop page: %u maps for a test\n" : "[p2sr] workshop page: couldn't take %u maps\n",
+			               static_cast< unsigned >( g_test_maps.size( ) ) );
+		}
+
+		// p2sr_test_workshop_page: what the page shows.
+		void test_workshop_page_command( const sdk::CCommand& ) {
+			const workshop::WorkshopScreen& page   = g_client.menus( ).m_workshop_page;
+			const workshop::map_t* const    marked = page.map( page.marked( ) );
+
+			console_print( "[p2sr] workshop page: %s, list %d, %u maps, marked %s, file %s, PB %s\n",
+			               page.showing( ) ? "open" : "closed", static_cast< int >( page.list( ) ),
+			               static_cast< unsigned >( page.map_count( ) ), marked ? marked->m_name.c_str( ) : "none",
+			               marked ? marked->m_file.c_str( ) : "none", page.card( ).m_pb );
+
+			// the maps on this PC.
+			const std::vector< workshop::workshop_map_t >& here = g_client.menus( ).m_workshop_here.maps( );
+
+			const auto coop = std::count_if( here.begin( ), here.end( ),
+			                                 []( const workshop::workshop_map_t& map ) { return map.m_coop; } );
+			const auto item = std::count_if( here.begin( ), here.end( ),
+			                                 []( const workshop::workshop_map_t& map ) { return map.m_item != 0; } );
+
+			console_print( "[p2sr] workshop maps on this PC: %u, %u for coop, %u with a page on the Workshop\n",
+			               static_cast< unsigned >( here.size( ) ), static_cast< unsigned >( coop ),
+			               static_cast< unsigned >( item ) );
 		}
 
 		// -- what the menus show --
@@ -450,5 +532,13 @@ namespace p2sr {
 		                    "Open the browser's Board tab on a chamber and count its rows' pictures (test mode only): "
 		                    "p2sr_test_board_pictures [map].",
 		                    &test_board_pictures_command );
+
+		engine.add_command( "p2sr_test_workshop",
+		                    "Fill the Workshop page's lists with these maps, without asking Steam (test mode only): "
+		                    "p2sr_test_workshop <number>...",
+		                    &test_workshop_command );
+
+		engine.add_command( "p2sr_test_workshop_page", "Print what the Workshop page shows (test mode only).",
+		                    &test_workshop_page_command );
 	}
 }

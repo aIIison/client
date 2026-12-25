@@ -30,6 +30,10 @@ namespace p2sr::sandbox {
 
 			return result;
 		}
+
+		void next_is_away( void*, workshop::next_map_t& next ) {
+			copy_text( next.m_note, "The next map isn't on this PC yet: Funnel Vision" );
+		}
 	}
 
 	SampleWorkshopFinish::SampleWorkshopFinish( Ui& ui ) : m_ui( ui ) {
@@ -54,9 +58,12 @@ namespace p2sr::sandbox {
 		actions.m_leave   = []( void* context ) { return say( context, "The game would leave the map now" ); };
 
 		if( state == "next" ) {
-			actions.m_has_next = []( void* ) { return true; };
-			actions.m_next     = []( void* context ) { return say( context, "The next map would start now" ); };
+			actions.m_read_next = []( void*, workshop::next_map_t& next ) { next.m_here = true; };
+			actions.m_next      = []( void* context ) { return say( context, "The next map would start now" ); };
 		}
+
+		if( state == "away" )
+			actions.m_read_next = &next_is_away;
 
 		m_result = make_result( state );
 		copy_text( m_state.m_map, m_result.m_map );

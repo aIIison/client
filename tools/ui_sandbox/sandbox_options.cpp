@@ -33,8 +33,8 @@ namespace p2sr::sandbox {
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
 		    "[state], --workshop-finish [state]\n"
-		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --coop-lobby [screen], --session "
-		    "[practice] [place]\n"
+		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --workshop [empty|offline|download], "
+		    "--coop-lobby [screen], --session [practice] [place]\n"
 		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
 		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], "
@@ -257,6 +257,12 @@ namespace p2sr::sandbox {
 			}
 		}
 
+		// --workshop [empty|offline|download]: no maps, no Steam, or a download that runs.
+		void read_workshop( options_t& options, arguments_t& arguments ) {
+			options.m_workshop = "full";
+			arguments.take_one_of( { "empty", "offline", "download" }, options.m_workshop );
+		}
+
 		// --loading [fullgame]: fullgame shows a run's time on it.
 		void read_loading( options_t& options, arguments_t& arguments ) {
 			options.m_loading          = true;
@@ -335,7 +341,7 @@ namespace p2sr::sandbox {
 
 		void read_workshop_finish( options_t& options, arguments_t& arguments ) {
 			options.m_workshop_finish = true;
-			arguments.take_one_of( { "pb", "first", "slower", "cheated", "save", "long", "black", "next" },
+			arguments.take_one_of( { "pb", "first", "slower", "cheated", "save", "long", "black", "next", "away" },
 			                       options.m_workshop_finish_state );
 		}
 
@@ -465,6 +471,7 @@ namespace p2sr::sandbox {
 		    { "--cm", 0, &read_cm },
 		    { "--fullgame-menu", 0, &read_fullgame_menu },
 		    { "--practice", 0, &read_practice },
+		    { "--workshop", 0, &read_workshop },
 		    { "--loading", 0, &read_loading },
 		    { "--boot", 0, &read_boot },
 		    { "--switching", 0, &read_switching },

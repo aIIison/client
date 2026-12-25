@@ -75,9 +75,9 @@ namespace p2sr {
 		actions.m_run_going = menus_callback< &MenusPart::run_going >;
 
 		// Select chamber.
-		actions.m_load_chamber     = menus_callback< &MenusPart::load_chamber >;
-		actions.m_practice_session = menus_callback< &MenusPart::practice_session >;
-		actions.m_back_to_practice = menus_callback< &MenusPart::back_to_practice >;
+		actions.m_load_chamber   = menus_callback< &MenusPart::load_chamber >;
+		actions.m_picker         = menus_callback< &MenusPart::picker >;
+		actions.m_back_to_picker = menus_callback< &MenusPart::back_to_picker >;
 
 		// Swap host shows in online coop, greyed with why while it can't act.
 		actions.m_swap_view = host_swap_callback< &coop::HostSwap::view >;
@@ -130,6 +130,18 @@ namespace p2sr {
 
 		// is it still practice, and nobody else's session?
 		return m_client->mode( ) == run_mode_t::practice && !online_coop( );
+	}
+
+	// the Workshop page first: an older Practice session leaves its list behind.
+	const char* MenusPart::picker( ) const {
+		if( from_workshop_page( ) )
+			return "Workshop page";
+
+		return practice_session( ) ? "Practice screen" : nullptr;
+	}
+
+	bool MenusPart::back_to_picker( ) {
+		return from_workshop_page( ) ? leave_workshop_map( ) : back_to_practice( );
 	}
 
 	bool MenusPart::back_to_practice( ) {

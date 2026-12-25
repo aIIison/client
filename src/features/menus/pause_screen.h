@@ -94,11 +94,10 @@ namespace p2sr::pause {
 		// Session settings panel beside it closes. null: nothing.
 		void ( *m_clicked )( void* context ){ };
 
-		// the session started from the Practice screen: Select
-		// chamber goes back to it (m_back_to_practice, which leaves the map)
-		// in place of this list. null or false: the list.
-		bool ( *m_practice_session )( void* context ){ };
-		bool ( *m_back_to_practice )( void* context ){ };
+		// the screen the session was started from, such as "Practice screen": Select chamber goes back to it
+		// (m_back_to_picker, which leaves the map) in place of this list. null: the list.
+		const char* ( *m_picker )(void* context){ };
+		bool ( *m_back_to_picker )( void* context ){ };
 
 		// the Session settings panel stands over the menu's right side: what would be cut off at its edge
 		// makes room. null: never.
@@ -235,10 +234,9 @@ namespace p2sr::pause {
 			return m_beside_panel;
 		}
 
-		// Select chamber goes back to the Practice screen the session
-		// started from.
-		bool to_practice( ) const noexcept {
-			return m_to_practice;
+		// Select chamber goes back to the screen the session was started from.
+		bool to_picker( ) const noexcept {
+			return m_picker != nullptr;
 		}
 
 		run_mode_t mode( ) const noexcept {
@@ -327,7 +325,7 @@ namespace p2sr::pause {
 		std::int32_t      m_focus{ };
 		std::int32_t      m_mode{ };
 		std::int32_t      m_confirm{ -1 };      // bound: the entry asking "Leave the run?"; -1 none
-		bool              m_to_practice{ };     // Select chamber goes back to the Practice screen
+		const char*       m_picker{ };          // the screen Select chamber goes back to; null: its own list
 		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
 		bool              m_beside_panel{ };    // bound: the Session settings panel shows
 		screen_badge_t    m_badge;

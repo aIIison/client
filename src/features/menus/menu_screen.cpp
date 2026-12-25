@@ -8,6 +8,7 @@
 #include "text.h"
 #include "version.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -25,6 +26,7 @@ namespace p2sr::menu {
 		    { "challenge_mode", "Challenge mode" },
 		    { "fullgame", "Full game" },
 		    { "practice", "Practice" },
+		    { "workshop", "Workshop" },
 		    { "demos", "Demos" },
 		    { "settings", "Settings" },
 		};
@@ -103,6 +105,7 @@ namespace p2sr::menu {
 		// the entries, the mode and what sits around them.
 		bind.value( "focus", m_focus );
 		bind.value( "mode", m_mode );
+		bind.value( "workshop", m_sources.m_workshop );
 		bind.value( "confirm_quit", m_confirm_quit );
 		bind.value( "version", m_version );
 		bind.also( m_badge.bind( ui, m_model ) );
@@ -274,6 +277,16 @@ namespace p2sr::menu {
 		publish( );
 	}
 
+	// one entry up or down the list, stopping at its ends and passing over an entry that doesn't show.
+	void MenuScreen::move_focus( std::int32_t step ) {
+		std::int32_t next = m_focus + step;
+
+		if( next == static_cast< std::int32_t >( entry_t::workshop ) && !m_sources.m_workshop )
+			next += step;
+
+		set_focus( std::clamp( next, 0, last_list_entry ) );
+	}
+
 	void MenuScreen::notice( const char* text ) {
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( text, toast_t::info );
@@ -300,12 +313,12 @@ namespace p2sr::menu {
 		switch( key ) {
 		case ui_key::up:
 			if( m_focus != resume )
-				set_focus( m_focus > 0 ? m_focus - 1 : 0 );
+				move_focus( -1 );
 
 			break;
 		case ui_key::down:
 			if( m_focus != resume )
-				set_focus( m_focus < last_list_entry ? m_focus + 1 : last_list_entry );
+				move_focus( 1 );
 
 			break;
 		case ui_key::right:

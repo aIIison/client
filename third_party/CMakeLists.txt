@@ -74,12 +74,12 @@ if(NOT WIN32)
   target_link_libraries(sqlite3 PUBLIC Threads::Threads m)
 endif()
 
-# stb_image, PNG only (the client's UI decodes TGA and JPEG itself):
+# stb_image, PNG and JPEG (the client's UI decodes TGA and its own baseline JPEGs itself):
 # stb/stb_image.c holds the implementation and its options.
 add_library(stb_image STATIC stb/stb_image.c)
 p2sr_configure_third_party(stb_image)
 target_include_directories(stb_image SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/stb")
-target_compile_definitions(stb_image PUBLIC STBI_ONLY_PNG STBI_NO_STDIO STBI_NO_HDR STBI_NO_LINEAR STBI_MAX_DIMENSIONS=8192)
+target_compile_definitions(stb_image PUBLIC STBI_ONLY_PNG STBI_ONLY_JPEG STBI_NO_STDIO STBI_NO_HDR STBI_NO_LINEAR STBI_MAX_DIMENSIONS=8192)
 
 # Monocypher, for the demo signature (#980): the core and its optional
 # RFC 8032 Ed25519 (SHA-512), which openssl's ed25519 keys match.

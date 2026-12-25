@@ -113,6 +113,9 @@ namespace p2sr {
 		sources.m_events  = &m_client->events( );
 		sources.m_actions = menu_actions( );
 
+		// the Workshop page is listed once maps can be downloaded.
+		sources.m_workshop = workshop_sources( ).m_download != nullptr;
+
 		// the player's standing on the boards and speedrun.com.
 		sources.m_player_card = &m_player_card;
 
@@ -210,6 +213,9 @@ namespace p2sr {
 
 		if( wanted == practice::PracticeScreen::screen_id )
 			return m_practice.open( );
+
+		if( wanted == workshop::WorkshopScreen::screen_id )
+			return m_workshop_page.open( );
 
 		if( wanted == demos::DemosScreen::screen_id )
 			return m_client->demos( ).m_demos_screen.open( );

@@ -38,7 +38,7 @@ namespace p2sr::sandbox {
 	    : m_options( options ), m_hud( m_ui, m_hud_config ), m_settings( m_config, m_ui ), m_player( m_ui, m_config ),
 	      m_menu( m_ui, m_config, m_settings ), m_modpacks( m_ui, m_config ),
 	      m_mods( m_ui, m_config, m_settings, m_modpacks.page( ) ), m_fullgame( m_ui, m_fullgame_config ), m_cm( m_ui ),
-	      m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ),
+	      m_fullgame_menu( m_ui ), m_practice( m_ui ), m_demos( m_ui ), m_workshop( m_ui ),
 	      m_game_options( m_ui, m_config, m_settings, m_menu_sounds ),
 	      m_custom_actions( m_ui, m_config, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ),
 	      m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ),
@@ -361,6 +361,9 @@ namespace p2sr::sandbox {
 
 		if( m_options.m_demos )
 			m_demos.frame( );
+
+		if( !m_options.m_workshop.empty( ) )
+			m_workshop.frame( );
 
 		if( m_options.m_cm_finish )
 			m_cm_finish.frame( );

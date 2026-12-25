@@ -163,7 +163,7 @@ namespace p2sr::game_restart {
 	}
 
 	bool resumable_screen( const std::string& screen ) noexcept {
-		for( const char* id : { "challenge_mode", "fullgame", "practice", "demos", "settings" } ) {
+		for( const char* id : { "challenge_mode", "fullgame", "practice", "workshop", "demos", "settings" } ) {
 			if( screen == id )
 				return true;
 		}
