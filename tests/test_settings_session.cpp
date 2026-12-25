@@ -1,4 +1,5 @@
-﻿#include "config.h"
+﻿#include "client.h"
+#include "config.h"
 #include "feature_table.h"
 #include "screen_input.h"
 #include "settings/feature_settings.h"
@@ -18,6 +19,7 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -335,60 +337,210 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// counts the times the trigger editor opens.
-		bool count_editor_open( void* context ) {
-			++*static_cast< int* >( context );
-			return true;
-		}
+		// the panel over Settings' own model with the features' rows, in Practice mode.
+		struct panel_rig_t {
+			fake_client_t   m_client;
+			Ui              m_ui;
+			Config          m_config;
+			SessionRows     m_session{ m_config };
+			FeatureSettings m_rows;
+			SettingsScreen  m_screen{ m_config, m_ui };
+			SessionPanel    m_panel;
+
+			bool install( ) {
+				// the rows.
+				m_client.m_mode = run_mode_t::practice;
+				m_rows.use_session( &m_session );
+				m_screen.set_session( &m_session );
+				m_screen.set_row_state( &FeatureSettings::row_state, &m_rows );
+
+				if( !m_rows.install( m_config, m_client.sources( ) ) )
+					return false;
+
+				// the panel, with the button that goes to Practice mode.
+				SessionPanel::sources_t sources{ &m_ui, nullptr, &m_screen, this };
+				sources.m_edit_triggers = open_editor;
+				sources.m_run_mode      = in_run_mode;
+				sources.m_practice      = go_to_practice;
+
+				return m_screen.install( ) && m_panel.install( sources );
+			}
+
+			// the arrow keys, down to a setting's row.
+			bool move_down_to( setting_id_t setting ) {
+				const SettingsModel& page = m_screen.page_model( );
+				for( std::size_t row = 0; row < *page.row_count( ) && page.focused( ) != setting; ++row )
+					m_panel.key( ui_key::down );
+
+				return page.focused( ) == setting;
+			}
+
+			static bool open_editor( void* ) {
+				return true;
+			}
+
+			static bool in_run_mode( void* context ) {
+				return static_cast< panel_rig_t* >( context )->m_client.m_mode == run_mode_t::run;
+			}
+
+			static void go_to_practice( void* context ) {
+				static_cast< panel_rig_t* >( context )->m_client.m_mode = run_mode_t::practice;
+			}
+		};
 
 		// the panel on its screen: it opens over Settings' own model, a key
 		// switches the focused row for this session only, and Escape closes it.
 		bool test_session_panel( ) {
-			fake_client_t client;
-			client.m_mode = run_mode_t::practice;
-			Ui              ui;
-			Config          config;
-			SessionRows     session( config );
-			FeatureSettings rows;
-			rows.use_session( &session );
-			bool           ok = rows.install( config, client.sources( ) );
-			SettingsScreen screen( config, ui );
-			screen.set_session( &session );
-			screen.set_row_state( &FeatureSettings::row_state, &rows );
+			panel_rig_t          rig;
+			Config&              config = rig.m_config;
+			SessionPanel&        panel  = rig.m_panel;
+			const SettingsModel& page   = rig.m_screen.page_model( );
 
-			int                     editor_opened{ };
-			SessionPanel::sources_t sources{ &ui, nullptr, &screen, &editor_opened };
-			sources.m_edit_triggers = count_editor_open;
-
-			// install the screen and the panel.
-			SessionPanel panel;
-			ok = ok && screen.install( ) && panel.install( sources ) && !panel.showing( ) && panel.open( ) &&
-			     panel.showing( ) && ui.showing( SessionPanel::screen_id );
+			bool ok = rig.install( ) && !panel.showing( ) && panel.open( ) && panel.showing( ) &&
+			          rig.m_ui.showing( SessionPanel::screen_id );
 
 			// the keyboard starts on the first row and shows it.
-			ok = ok && screen.page_model( ).focused( ) != invalid_setting && screen.page_model( ).showing_focus( );
+			ok = ok && page.focused( ) != invalid_setting && page.showing_focus( );
 
 			// down to the Run section's Ghost: Enter switches it, and as a run option it is saved.
-			const setting_id_t ghost = config.find( "feature_pb_ghost" );
-			for( std::size_t row = 0;
-			     row < *screen.page_model( ).row_count( ) && screen.page_model( ).focused( ) != ghost; ++row )
-				panel.key( ui_key::down );
-			const bool before = config.toggle( ghost );
+			const setting_id_t ghost  = config.find( "feature_pb_ghost" );
+			const bool         before = config.toggle( ghost );
+			ok                        = ok && rig.move_down_to( ghost );
 			panel.key( ui_key::enter );
 			ok = ok && config.toggle( ghost ) != before && config.saved( ghost ) == ( before ? 0.0 : 1.0 ) &&
-			     client.value( feature_t::pb_ghost ) == ( before ? 0 : 1 );
+			     rig.m_client.value( feature_t::pb_ghost ) == ( before ? 0 : 1 );
 			panel.key( ui_key::down );
-			ok = ok && screen.page_model( ).focused( ) != ghost;
+			ok = ok && page.focused( ) != ghost;
 			panel.key( ui_key::up );
 			panel.key( ui_key::del );
 			ok = ok && config.toggle( ghost ) == before;
 
 			// escape closes it.
 			panel.key( ui_key::escape );
-			ok = ok && !panel.showing( ) && !ui.showing( SessionPanel::screen_id );
-			panel.remove( );
-			rows.remove( );
 
+			return ok && !panel.showing( ) && !rig.m_ui.showing( SessionPanel::screen_id );
+		}
+
+		constexpr const char* ghost_sentence{
+		    "Races the run you compare against. A PB set while Ghost was off may have none." };
+		constexpr const char* route_line_sentence{
+		    "In challenge mode, a soft line shows where the run you compare against goes next." };
+
+		// the line under the rows says what the row with the focus does. a row without a sentence empties it, and so
+		// does the Advanced row, the panel's last.
+		bool sentence_follows_keys( panel_rig_t& rig, setting_id_t bare ) {
+			const SessionPanel&  panel = rig.m_panel;
+			const SettingsModel& page  = rig.m_screen.page_model( );
+
+			// the panel opens on its first row, which has none.
+			bool ok = page.focused( ) == bare && text_is( panel.sentence( ), "" );
+			ok      = ok && rig.move_down_to( rig.m_config.find( "feature_route_line" ) ) &&
+			     text_is( panel.sentence( ), route_line_sentence );
+			ok = ok && rig.move_down_to( rig.m_config.find( "feature_pb_ghost" ) ) &&
+			     text_is( panel.sentence( ), ghost_sentence );
+
+			rig.m_panel.key( ui_key::end );
+			return ok && fold_row( page.focused( ) ) && text_is( panel.sentence( ), "" );
+		}
+
+		// it also says what the row under the pointer does. the focus only follows a press.
+		bool sentence_follows_pointer( panel_rig_t& rig, setting_id_t bare ) {
+			const setting_id_t   ghost = rig.m_config.find( "feature_pb_ghost" );
+			const setting_id_t   route = rig.m_config.find( "feature_route_line" );
+			SessionPanel&        panel = rig.m_panel;
+			const SettingsModel& page  = rig.m_screen.page_model( );
+
+			panel.key( ui_key::home );
+			rig.m_screen.hover_row( route );
+			bool ok = page.focused( ) == bare && text_is( panel.sentence( ), route_line_sentence );
+
+			// a press on another row, which the wheel brought under the pointer.
+			rig.m_screen.press_row( ghost, 0 );
+			ok = ok && page.focused( ) == ghost && text_is( panel.sentence( ), ghost_sentence );
+			rig.m_screen.hover_row( bare );
+			ok = ok && text_is( panel.sentence( ), "" );
+
+			// a key that only changes the focused row leaves the line alone; one that goes to a row takes it along.
+			rig.m_screen.hover_row( route );
+			panel.key( ui_key::enter );
+			ok = ok && page.focused( ) == ghost && text_is( panel.sentence( ), route_line_sentence );
+			panel.key( ui_key::home );
+
+			return ok && page.focused( ) == bare && text_is( panel.sentence( ), "" );
+		}
+
+		// in the panel's document the line stands between the rows and the keys, and a row says when the pointer moves
+		// over it.
+		bool sentence_in_the_document( ) {
+			const std::string document = read_text( fixture_path( "../src/ui/screens/session/session.rml" ) );
+			const std::size_t rows     = document.find( "data-event-mousemove=\"row_hover(row.id)\"" );
+			const std::size_t line     = document.find( "{{ sentence }}" );
+			const std::size_t keys     = document.find( "<div class=\"hints\">" );
+
+			return rows < line && line < keys && keys != std::string::npos;
+		}
+
+		// what the line under the rows says, in a panel whose first row has no sentence.
+		bool test_session_sentence( ) {
+			panel_rig_t        rig;
+			const setting_id_t bare = rig.m_config.add( { "bookmark_slot", "client", "Practice", "Bookmark slot", "",
+			                                              setting_type_t::integer, 1.0, 1.0, 9.0, nullptr } );
+
+			bool ok = rig.install( ) && rig.m_panel.open( ) && sentence_follows_keys( rig, bare ) &&
+			          sentence_follows_pointer( rig, bare );
+
+			// closed, it doesn't hear of the rows of other pages.
+			rig.m_screen.hover_row( bare );
+			rig.m_panel.close( );
+			rig.m_screen.hover_row( rig.m_config.find( "feature_pb_ghost" ) );
+			ok = ok && text_is( rig.m_panel.sentence( ), "" );
+
+			// in Run mode the first row is another one. Switch to Practice lays the rows out again, and no row has the
+			// focus then.
+			rig.m_client.m_mode = run_mode_t::run;
+			ok                  = ok && rig.m_panel.open( ) && text_is( rig.m_panel.sentence( ), ghost_sentence );
+			rig.m_panel.switch_to_practice( );
+
+			return ok && text_is( rig.m_panel.sentence( ), "" ) && sentence_in_the_document( );
+		}
+
+		// every sentence the line can show, as the client adds the panel's rows, has room on it.
+		bool test_session_sentence_lengths( ) {
+			const TempFolder temp{ "session_sentences" };
+
+			// nothing goes online.
+			write_file( temp.file( "settings.ini" ),
+			            "version = 3\ntriggers_base_updates = 0\nviewsnaps_base_updates = 0\n" );
+
+			const auto client = std::make_unique< Client >( );
+			if( !client->startup( { temp.path( ), false, false } ) )
+				return false;
+
+			// is every row of the panel's table there? the maps' route rows have one entry for all of them.
+			const Config& config = client->config( );
+			bool          ok     = true;
+
+			for( const session_row_t& row : session_rows ) {
+				if( route_row( row.m_name ) || config.find( row.m_name ) != invalid_setting )
+					continue;
+
+				std::printf( "\n  no setting \"%s\"\n", row.m_name );
+				ok = false;
+			}
+
+			for( setting_id_t setting = 0; setting < config.count( ); ++setting ) {
+				const setting_info_t& info   = *config.info( setting );
+				const std::size_t     length = std::strlen( info.m_description );
+				if( !find_session_row( info.m_name ) || length <= SessionPanel::max_sentence )
+					continue;
+
+				std::printf( "\n  %s: \"%s\" has %u characters, the line has room for %u\n", info.m_name,
+				             info.m_description, static_cast< unsigned >( length ),
+				             static_cast< unsigned >( SessionPanel::max_sentence ) );
+				ok = false;
+			}
+
+			client->shutdown( );
 			return ok;
 		}
 
@@ -397,6 +549,8 @@ namespace p2sr::tests {
 		    { "settings session layout", test_session_layout },
 		    { "settings session run section", test_session_run_section },
 		    { "settings session panel", test_session_panel },
+		    { "settings session sentence", test_session_sentence },
+		    { "settings session sentence lengths", test_session_sentence_lengths },
 		};
 	}
 

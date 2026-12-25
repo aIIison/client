@@ -67,7 +67,7 @@ namespace p2sr::recorded_partner {
 		info.m_owner        = "client";
 		info.m_section      = "Practice";
 		info.m_label        = "Partner timing";
-		info.m_description  = "Adaptive waits for what it needs from you.";
+		info.m_description  = "Adaptive waits for what it needs from you. Exact plays its recording, tick for tick.";
 		info.m_type         = setting_type_t::choice;
 		info.m_default_text = "adaptive";
 		info.m_choices      = timings;

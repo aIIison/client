@@ -400,6 +400,9 @@ namespace p2sr::settings {
 		if( &model == &m_page_model && m_page_press )
 			m_page_press( m_page_press_context, setting );
 
+		// the wheel may have brought it under a pointer that didn't move.
+		hover_row( setting );
+
 		m_menu.press( setting, button );
 		publish( );
 	}
@@ -634,8 +637,9 @@ namespace p2sr::settings {
 		bind.event< &SettingsScreen::key >( "key" );
 		bind.event< &SettingsScreen::field_key >( "field_key" );
 
-		// a press on a row: the keyboard's row, and the right button's menu.
+		// a press on a row: the keyboard's row, and the right button's menu. the pointer over one: set_page_hover.
 		bind.event< &SettingsScreen::press_row >( "row_press" );
+		bind.event< &SettingsScreen::hover_row >( "row_hover" );
 		bind.event< &SettingsScreen::on_reset_section >( "reset_section" );
 		bind.event< &SettingsScreen::close >( "close" );
 		bind.event< &SettingsScreen::on_heading_button >( "heading_button" );

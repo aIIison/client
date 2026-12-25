@@ -32,6 +32,14 @@ flood a server that isn't ours.
 a request that comes too early waits there. A feature with a button that asks the boards for something calls
 `Leaderboard::forget_tries` first.
 
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Session settings say what a row does
+**Decision:** one line at the panel's bottom, above the key hints, says what a row does: the one that the keys or the
+mouse went to last. It has a place of its own also when there is nothing to say, so moving through the rows shifts
+nothing. What it says next comes with a fade.
+**Means:** issue 1857, from question 8 of issue 1847. The rows stay one line each. A sentence on the panel has at most
+90 characters (`SessionPanel::max_sentence`), what fits at 1280x720, and a unit test fails for a longer one. Compare
+against, Ghost, Route line, Partner timing and Guest savestates have new sentences.
+
 ### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The run picked with Compare is kept between starts
 **Decision:** a run picked with *Compare* on a chamber's board is still the picked one after the client starts again, one
 run for each chamber.

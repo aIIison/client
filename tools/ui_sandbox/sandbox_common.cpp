@@ -142,8 +142,12 @@ namespace p2sr::sandbox {
 			m_settings.select_section( m_options.m_mid_section.c_str( ) );
 		else if( m_options.m_mid == "menu" )
 			m_settings.press_row( m_config.find( m_options.m_mid_menu.c_str( ) ), 1 );
-		else if( m_options.m_mid == "row" )
-			m_settings.focus_page_row( m_config.find( m_options.m_mid_row.c_str( ) ), true );
+		else if( m_options.m_mid == "row" ) {
+			// the line under the rows says what that row does.
+			const setting_id_t row = m_config.find( m_options.m_mid_row.c_str( ) );
+			m_settings.focus_page_row( row, true );
+			m_settings.hover_row( row );
+		}
 		else if( m_options.m_mid == "practice" )
 			m_session.switch_to_practice( );
 		else if( m_options.m_mid == "keys" )

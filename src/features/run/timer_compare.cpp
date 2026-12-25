@@ -173,7 +173,7 @@ namespace p2sr::timer {
 		info.m_owner        = "client";
 		info.m_section      = "Timer";
 		info.m_label        = "Compare against";
-		info.m_description  = "What your splits and final time are measured against.";
+		info.m_description  = "What splits are measured against. Board run is the one picked on the Board, else the WR.";
 		info.m_type         = setting_type_t::choice;
 		info.m_default_text = comparison_id( comparison_t::personal_best );
 		info.m_choices      = comparison_choices( );

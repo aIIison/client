@@ -69,8 +69,8 @@ namespace p2sr::sandbox {
 		void add_run_settings( Config& config ) {
 			const setting_info_t samples[]{
 			    choice( "timer_compare", "Timer", "Compare against",
-			            "What your splits and final time are measured against.", "pb", comparisons,
-			            std::size( comparisons ) ),
+			            "What splits are measured against. Board run is the one picked on the Board, else the WR.",
+			            "pb", comparisons, std::size( comparisons ) ),
 			    number( "auto_restart_margin", "Challenge mode", "Seconds behind your PB",
 			            "The chamber restarts once you are this far behind.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
 
@@ -131,7 +131,7 @@ namespace p2sr::sandbox {
 			    toggle( "guest_bookmarks", "client", "Practice", "Guest bookmarks",
 			            "Your guest can load its bookmarks in your game.", true ),
 			    toggle( "guest_savestates", "client", "Practice", "Guest savestates",
-			            "Your guest can save and load savestates in your game. A load takes both of you back.", true ),
+			            "Your guest can save and load savestates in your slots. A load takes both of you back.", true ),
 
 			    // the rows with only a button.
 			    toggle( settings::editors_row, "client", settings::tools_section, "Editors",

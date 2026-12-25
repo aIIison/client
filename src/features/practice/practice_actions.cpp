@@ -132,7 +132,7 @@ namespace p2sr::practice {
 		m_guest_bookmarks_setting = find_or_add( config, guest );
 
 		constexpr const char* savestates_description =
-		    "Your guest can save and load savestates in your game. A load takes both of you back.";
+		    "Your guest can save and load savestates in your slots. A load takes both of you back.";
 
 		setting_info_t savestates  = toggle_setting( guest_savestates_setting, "Guest savestates",
 		                                             savestates_description );
