@@ -285,6 +285,7 @@ add_executable(p2sr_tests
   tests/test_player_card.cpp
   tests/test_display.cpp
   tests/test_mods.cpp
+  tests/test_mod_ids.cpp
   tests/test_mods_screen.cpp
   tests/test_fixes.cpp
   tests/test_frame_limiter.cpp

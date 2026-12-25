@@ -1,5 +1,4 @@
 #include "../sdk/p2sr_mod.h"
-#include "client_ids.h"
 #include "config.h"
 #include "content_files.h"
 #include "demos/plugin_data_host.h"
@@ -1444,24 +1443,6 @@ namespace p2sr::tests {
 			       !mods::first_party( list, "test_mod", hash ) && !mods::first_party( nullptr, "livesplit", hash );
 		}
 
-		// every name the client binds is reserved, whole ids and a mod's "<id>_<name>" screens alike.
-		bool test_client_ids( ) {
-			// every listed id is reserved.
-			const std::vector< std::string >& ids = mods::client_ids( );
-			bool                              ok  = ids.size( ) >= 30;
-
-			for( const std::string& id : ids )
-				ok = ok && mods::client_id( id );
-
-			// a mod "main" with a screen "menu" would shadow the main menu, and a mod
-			// "game_options" with "controls" Keys & mouse.
-			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_controls" ) &&
-			     mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
-			     mods::client_id( "hud" ) && mods::client_id( "settings" );
-
-			return ok && !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );
-		}
-
 		constexpr test_t tests[]{
 		    { "mod api compatibility", test_compatibility },
 		    { "mod api has field", test_has_field },
@@ -1469,7 +1450,6 @@ namespace p2sr::tests {
 		    { "mod api entry point", test_entry_point },
 		    { "mod manifest", test_manifest },
 		    { "mod loader", test_loader },
-		    { "mod client ids", test_client_ids },
 		    { "mod safe mode", test_safe_mode },
 		    { "mod examples", test_examples },
 		    { "mod switch", test_switch },
