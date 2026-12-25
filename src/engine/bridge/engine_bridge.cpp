@@ -823,6 +823,9 @@ namespace p2sr {
 			// a recording still running ends here, through the engine's own
 			// stop, so the demo stamps sign it while the hooks are in.
 			bridge->stop_recording( );
+
+			// the engine has stopped its render thread by now, so the listeners may let go of what they have on the game's
+			// device (docs/re/renderer.md).
 			bridge->m_events->dispatch( client_shutdown_event_t{ } );
 			bridge->m_savestates.shutdown( );
 			bridge->remove_hooks( );

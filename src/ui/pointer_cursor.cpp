@@ -106,18 +106,22 @@ namespace p2sr {
 	}
 
 	PointerCursor::~PointerCursor( ) {
-		if( m_texture )
-			m_texture->Release( );
+		release( );
 	}
 
-	bool PointerCursor::make( IDirect3DDevice9* device, std::int32_t height ) {
-		// the last picture was made for another device or height.
+	void PointerCursor::release( ) noexcept {
 		if( m_texture )
 			m_texture->Release( );
 
 		m_texture = nullptr;
-		m_device  = device;
-		m_height  = height;
+		m_device  = nullptr;
+	}
+
+	bool PointerCursor::make( IDirect3DDevice9* device, std::int32_t height ) {
+		// the last picture was made for another device or height.
+		release( );
+		m_device = device;
+		m_height = height;
 
 		// how big everything is on this back buffer.
 		arrow_size_t size{ };

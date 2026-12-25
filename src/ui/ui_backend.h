@@ -261,6 +261,10 @@ namespace p2sr {
 		// around IDirect3DDevice9::Reset.
 		void device_lost( );
 
+		// the game quits: lets go of everything the UI made on its device, but for a test recording that still runs.
+		// nothing draws after this. the game thread, once the engine has stopped its render thread.
+		void release_device( );
+
 		// --- any thread ---
 
 		void queue( ui_command_t command );

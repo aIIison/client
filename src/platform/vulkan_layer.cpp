@@ -625,6 +625,14 @@ namespace p2sr {
 			std::this_thread::yield( );
 	}
 
+	bool VulkanLayer::device_alive( ) const noexcept {
+		for( const layer_device_t& device : g_devices )
+			if( device.m_key.load( std::memory_order_acquire ) )
+				return true;
+
+		return false;
+	}
+
 	std::int32_t VulkanLayer::presented_mode( ) const noexcept {
 		const layer_device_t* device = m_active.load( std::memory_order_acquire );
 		return device && device->m_swapchain.load( std::memory_order_relaxed )

@@ -18,6 +18,9 @@ namespace p2sr {
 		// draw it with its tip at x, y on a back buffer height pixels tall.
 		void draw( IDirect3DDevice9* device, float x, float y, bool down, std::int32_t height );
 
+		// lets go of the picture; the next draw makes it again.
+		void release( ) noexcept;
+
 	private:
 		bool make( IDirect3DDevice9* device, std::int32_t height );
 		void set_state( IDirect3DDevice9* device, bool smooth ) const;

@@ -360,6 +360,26 @@ namespace p2sr {
 		m_recorder.release( );
 	}
 
+	void UiBackend::release_device( ) {
+		const std::lock_guard frame{ m_frame_mutex };
+		m_attached.store( false, std::memory_order_release );
+
+		if( !m_render )
+			return;
+
+		// what RmlUi made for the documents, which stay until detach( ).
+		if( m_rml_started ) {
+			Rml::ReleaseTextures( m_render.get( ) );
+			Rml::ReleaseCompiledGeometry( m_render.get( ) );
+		}
+
+		// and what is drawn beside them.
+		m_world_labels.release( *m_render );
+		m_cursor.release( );
+		m_recorder.release( );
+		m_render->set_device( nullptr );
+	}
+
 	// -- one frame --
 
 	// is there any document to draw?

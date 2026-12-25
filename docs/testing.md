@@ -126,6 +126,10 @@ such setting: there `cl_cloud_settings` starts at 0x7fff or 0 and its change cal
 nothing. It waits until no other Portal 2 is open, so the player's own game can't change the
 files during the run, and names files without the account folder.
 
+`tests/game/quit.ps1` quits the game right after its start, from the menu, from a level and from split screen, and checks
+that each one ends by itself and whole ([renderer.md](re/renderer.md#quitting-who-ends-the-device)). `game_test.ps1`
+ends the game itself at PASS, so a crash while quitting doesn't show there.
+
 `tests/game/config_saving.ps1` has the game write a real `config.cfg`: it makes the profile's own writable once
 the game has shown, with a config of another name, that nothing it writes goes to the cloud. A test's own
 `cfg/config.cfg` (`-ProfileFiles`) replaces the default one, read-only too.
