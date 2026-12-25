@@ -690,6 +690,28 @@ namespace p2sr::tests {
 			           std::string::npos;
 		}
 
+		// a choice's id can be any text, such as the name of someone's viewsnap route. a line break in it stays within the
+		// comment above the setting: the next start reads the same choice, and no other setting from the comment.
+		bool test_config_choice_comment( ) {
+			const setting_choice_t choices[]{ { "first\ntimer_show = off\n# one", "First" },
+			                                  { "say \"hi\"\ntimer_show = off\n# two", "Second" },
+			                                  { "none", "Nothing" } };
+			TempFolder             folder{ "config_choice_comment" };
+			{
+				Config config;
+				config.add( toggle_setting( "timer_show", true ) );
+				const setting_id_t compare = config.add( choice_setting( choices[ 0 ].m_id, choices ) );
+				if( !config.load( folder.path( ) ) || !config.set_text( compare, choices[ 1 ].m_id ) || !config.save( ) )
+					return false;
+			}
+
+			Config             config;
+			const setting_id_t timer   = config.add( toggle_setting( "timer_show", true ) );
+			const setting_id_t compare = config.add( choice_setting( choices[ 0 ].m_id, choices ) );
+			return config.load( folder.path( ) ) && config.toggle( timer ) &&
+			       std::strcmp( config.text( compare ), choices[ 1 ].m_id ) == 0;
+		}
+
 		// an override is what the getters return, while the saved value keeps
 		// taking writes; listeners hear only what changes the value read.
 		bool test_config_override( ) {
@@ -1033,6 +1055,7 @@ namespace p2sr::tests {
 		    { "config_load_notifies", test_config_load_notifies },
 		    { "config_format", test_config_format },
 		    { "config_choice", test_config_choice },
+		    { "config_choice_comment", test_config_choice_comment },
 		    { "config_override", test_config_override },
 		    { "config_override_not_saved", test_config_override_not_saved },
 		    { "config_migration", test_config_migration },
