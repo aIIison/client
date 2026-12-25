@@ -387,6 +387,43 @@ namespace p2sr::tests {
 			return rig.asked( { "fade in", unmute, "let go" } ) && rig.m_notices.empty( );
 		}
 
+		// the savestate is asked for before the player is there, so its few frames of waiting don't make the start late.
+		// a level that goes in these frames keeps nothing, and the next one starts as always.
+		bool test_first_frames( ) {
+			const TempFolder folder{ "instant_restart_first_frames" };
+			instant_rig_t    rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			rig.first_attempt( elevator_map );
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			// without a player nothing says yet until when it waits.
+			rig.load_map( elevator_map );
+			if( !rig.asked( { "hold", "keys off", mute, "save" } ) || rig.m_until != 0 )
+				return false;
+
+			// the level ends, and the bridge drops the savestate with it.
+			rig.m_events.dispatch( level_end_event_t{ elevator_map, spawn_tick } );
+			rig.m_restart.left( );
+			if( !rig.asked( { "keys on", unmute, "let go" } ) || rig.m_restart.busy( ) )
+				return false;
+
+			rig.load_map( elevator_map );
+			rig.start_level( );
+			if( !rig.asked( { } ) || rig.m_kept || rig.m_until != 0 )
+				return false;
+
+			// the restart after it keeps its start as always.
+			if( rig.m_restart.restart( ) )
+				return false;
+
+			rig.restart_level( );
+
+			return rig.m_until == door_tick - 180;
+		}
+
 		// another lead-in, map or modpack makes the kept start old: the next restart is real and keeps a new one.
 		bool test_old_starts( ) {
 			const TempFolder folder{ "instant_restart_old" };
@@ -687,6 +724,7 @@ namespace p2sr::tests {
 		    { "instant restart landing", test_landing },
 		    { "instant restart hold", test_hold },
 		    { "instant restart", test_restarts },
+		    { "instant restart first frames", test_first_frames },
 		    { "instant restart old starts", test_old_starts },
 		    { "instant restart with a partner", test_partner },
 		    { "instant restart failed coop load", test_coop_failed_load },

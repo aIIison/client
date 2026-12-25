@@ -75,10 +75,10 @@ namespace p2sr {
 		if( !m_pending )
 			return false;
 
-		// a menu or a load: the request goes.
+		// a menu or a load: the request goes, unless it waits for a level that comes in.
 		result.m_op   = m_op;
 		result.m_slot = m_slot;
-		if( !frame.m_in_map || frame.m_refusal ) {
+		if( ( !frame.m_in_map && !frame.m_hold ) || frame.m_refusal ) {
 			result.m_ok    = false;
 			result.m_ms    = 0.0;
 			result.m_bytes = 0;

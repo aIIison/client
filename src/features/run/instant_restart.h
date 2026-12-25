@@ -146,6 +146,7 @@ namespace p2sr::instant_restart {
 
 		// the start being made.
 		std::int32_t m_player{ };
+		bool         m_requested{ };
 		bool         m_arrived{ };
 		float        m_waited{ };
 		vector_t     m_angles{ };
