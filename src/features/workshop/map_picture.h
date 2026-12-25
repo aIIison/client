@@ -9,8 +9,8 @@
 // a workshop map's picture as a background: small and blurred, for the Workshop page and the loading screen
 // (menus/chamber_backdrop.h).
 namespace p2sr::workshop {
-	inline constexpr std::int32_t behind_width{ 160 };
-	inline constexpr std::int32_t behind_height{ 90 };
+	inline constexpr std::int32_t behind_width{ 256 };
+	inline constexpr std::int32_t behind_height{ 144 };
 
 	// what shows for a map without a picture: this chamber's, a calm one in greys and blues.
 	inline constexpr const char* plain_chamber{ "sp_a4_tb_catch" };
