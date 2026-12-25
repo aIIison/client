@@ -8,6 +8,7 @@ namespace p2sr::tests {
 		// every area is registered here once; areas add tests in their own file.
 		constexpr test_table_t ( *areas[] )( ) noexcept {
 		    os_tests,
+		    restart_cover_tests,
 		    memory_tests,
 		    typed_hooks_tests,
 		    engine_tests,

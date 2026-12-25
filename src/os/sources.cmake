@@ -38,4 +38,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/relaunch_linux.cpp
   src/os/restart_cover_windows.cpp
   src/os/restart_cover_linux.cpp
+  src/os/restart_cover_picture.cpp
 )

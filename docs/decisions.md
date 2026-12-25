@@ -39,6 +39,13 @@ flood a server that isn't ours.
 a request that comes too early waits there. A feature with a button that asks the boards for something calls
 `Leaderboard::forget_tries` first.
 
+### 2026-12-24 · maintainer · What the client does on Windows it does on Linux too
+**Decision:** what the client does on Windows it does on Linux too, and PortalRex does the Linux side. It doesn't apply
+where Linux has no such problem (`xinput_throttle`, `no_minor_angle_decay`). "No in-game check on a Linux GPU"
+(2026-12-03) stays.
+**Means:** issue 1844: a restart on Linux has its cover window, too ([re/boot.md](re/boot.md), "Restarts"). It was the
+one feature that had no Linux side at all.
+
 ### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Restart in online coop without a coop category
 **Decision:** when an online coop host presses Restart and their Full game category isn't a coop one, the level restarts
 for both players, as the game's own Restart does, and the session goes on.
