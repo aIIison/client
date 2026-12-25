@@ -265,9 +265,10 @@ namespace p2sr {
 
 		void queue( ui_command_t command );
 
-		// the kinds and names of the queued commands, oldest first, for the
-		// tests (nothing drains the queue without a device).
+		// for the tests, as nothing drains the queue without a device: the kinds and names of the queued commands,
+		// oldest first, and dropping them all.
 		std::vector< std::pair< ui_command_t::kind_t, std::string > > queued_commands( );
+		void                                                          drop_commands( );
 
 		static constexpr bool valid_model( ui_model_t model ) noexcept {
 			return model != invalid_model && model <= max_models;

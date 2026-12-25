@@ -458,32 +458,50 @@ namespace p2sr::tests {
 			       !fs::exists( fs::u8path( folder.file( state_file_name ) ) );
 		}
 
-		// a write that failed is tried again by the next save, though nothing changed since.
-		bool test_config_write_retried( ) {
-			TempFolder     folder{ "config_retry" };
-			const fs::path blocked = fs::u8path( folder.file( settings_file_name ) + ".tmp" );
-			fs::create_directories( blocked );
-			{
-				Config             config;
-				const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+		// saves again and again, for up to ten seconds, until there is something to write: a worker that was late has
+		// found out by then that its last write failed.
+		bool saves_again( Config& config ) {
+			for( int wait = 0; wait < 1000; ++wait ) {
+				if( config.save( ) )
+					return true;
 
-				if( !config.load( folder.path( ) ) || !config.set_toggle( timer, false ) || !config.save( ) )
-					return false;
-
-				// the worker finds out a moment later.
-				bool retried{ };
-
-				for( int wait = 0; wait < 200 && !retried; ++wait ) {
-					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-					fs::remove( blocked );
-					retried = config.save( );
-				}
-
-				if( !retried )
-					return false;
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
 			}
 
-			return read_text( folder.file( settings_file_name ) ).find( "hud_timer = off" ) != std::string::npos;
+			return false;
+		}
+
+		// the same, until the file has the text.
+		bool saves_until( Config& config, const std::string& file, const char* text ) {
+			for( int wait = 0; wait < 1000; ++wait ) {
+				if( read_text( file ).find( text ) != std::string::npos )
+					return true;
+
+				config.save( );
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+
+			return false;
+		}
+
+		// a write that failed is tried again by the next save, though nothing changed since.
+		bool test_config_write_retried( ) {
+			TempFolder        folder{ "config_retry" };
+			const std::string file    = folder.file( settings_file_name );
+			const fs::path    blocked = fs::u8path( file + ".tmp" );
+			fs::create_directories( blocked );
+
+			Config             config;
+			const setting_id_t timer = config.add( toggle_setting( "hud_timer", true ) );
+
+			if( !config.load( folder.path( ) ) || !config.set_toggle( timer, false ) || !config.save( ) )
+				return false;
+
+			// the file can't be written until the first try has failed.
+			const bool failed = saves_again( config );
+			fs::remove( blocked );
+
+			return failed && saves_until( config, file, "hud_timer = off" );
 		}
 
 		// loading tells listeners about every value that changed.
