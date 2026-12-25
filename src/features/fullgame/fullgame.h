@@ -82,8 +82,8 @@ namespace p2sr::fullgame {
 		bool ( *m_give_setup )( void* context, const chapter_setup_t& setup, const char*& why ){ };
 		void* m_give_context{ };
 
-		// run mode's reasons a run doesn't count (run_mode::counting_reasons of the badge), read every frame
-		// a map is played, so a setting changed for a moment still marks the run. null: every run counts.
+		// run mode's reasons a run doesn't count (RunMode::not_counting), read every frame a map is played, so a
+		// setting changed for a moment still marks the run. null: every run counts.
 		std::uint32_t ( *m_not_legal )( void* context ){ };
 		void* m_not_legal_context{ };
 	};

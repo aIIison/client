@@ -626,12 +626,14 @@ namespace p2sr::tests {
 			if( !rig.m_restart.request( ) || rig.m_commands != reset_commands || rig.m_started.size( ) != started )
 				return false;
 
-			// the progress is cleared: the course starts.
-			rig.m_progress = coop_lobby::coop_progress_t::cleared;
+			// a run that began meanwhile goes on until the progress is cleared: then the course starts again.
+			rig.m_fullgame.start( 50 );
+			const bool began = rig.m_fullgame.state( ) == timer::timer_state_t::running;
+			rig.m_progress   = coop_lobby::coop_progress_t::cleared;
 			rig.frames( 1 );
 
-			if( rig.m_restart.resetting( ) || rig.m_started.size( ) != started + 1 ||
-			    rig.m_started.back( ) != "mp_coop_doors" )
+			if( !began || rig.m_fullgame.state( ) != timer::timer_state_t::idle || rig.m_restart.resetting( ) ||
+			    rig.m_started.size( ) != started + 1 || rig.m_started.back( ) != "mp_coop_doors" )
 				return false;
 
 			// a level that ends meanwhile takes the start with it.

@@ -449,11 +449,6 @@ namespace p2sr::fullgame {
 			}
 		}
 
-		// a run going ends as a reset, as the Restart key ends it. starting again on the map the run is on (a
-		// save start's sp_a1_intro1) is no map change, so else the old run would carry on.
-		if( m_sources.m_timer )
-			m_sources.m_timer->reset_run( );
-
 		bool        started{ };
 		const char* failure{ };
 
@@ -504,7 +499,7 @@ namespace p2sr::fullgame {
 		}
 
 		// then load it.
-		if( !actions.m_load || !actions.m_load( actions.m_context, m_save.m_name, false ) ) {
+		if( !actions.m_continue || !actions.m_continue( actions.m_context, m_save.m_name ) ) {
 			notice( "The save couldn't load" );
 			return false;
 		}

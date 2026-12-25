@@ -386,15 +386,16 @@ namespace p2sr::sandbox {
 	// the screen over that store. no coop lobby here: a coop category's Play says it isn't available.
 	bool SampleFullgameMenu::install_screen( ) {
 		fullgame::FullgameScreen::sources_t sources{ };
-		sources.m_ui                = &m_ui;
-		sources.m_store             = &m_store;
-		sources.m_config            = &m_config;
-		sources.m_events            = &m_events;
-		sources.m_saves             = m_saves.c_str( );
-		sources.m_run_saves         = m_run_saves.c_str( );
-		sources.m_actions.m_start   = member_callback< &SampleFullgameMenu::start_map >;
-		sources.m_actions.m_load    = member_callback< &SampleFullgameMenu::load >;
-		sources.m_actions.m_context = this;
+		sources.m_ui                 = &m_ui;
+		sources.m_store              = &m_store;
+		sources.m_config             = &m_config;
+		sources.m_events             = &m_events;
+		sources.m_saves              = m_saves.c_str( );
+		sources.m_run_saves          = m_run_saves.c_str( );
+		sources.m_actions.m_start    = member_callback< &SampleFullgameMenu::start_map >;
+		sources.m_actions.m_load     = member_callback< &SampleFullgameMenu::load >;
+		sources.m_actions.m_continue = member_callback< &SampleFullgameMenu::resume >;
+		sources.m_actions.m_context  = this;
 
 		// the Board tab: its cache in the throwaway folder; Watch says what
 		// the game would play.
@@ -685,6 +686,10 @@ namespace p2sr::sandbox {
 	bool SampleFullgameMenu::load( const char* save, bool practice ) {
 		return say( practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
 		            save );
+	}
+
+	bool SampleFullgameMenu::resume( const char* save ) {
+		return load( save, false );
 	}
 
 	bool SampleFullgameMenu::say( const char* format, const char* name ) {

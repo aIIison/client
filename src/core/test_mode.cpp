@@ -295,7 +295,8 @@ namespace p2sr {
 		       count_events< map_loaded_event_t, level_start_event_t, level_end_event_t, cm_timer_start_event_t,
 		                     cm_timer_stop_event_t, player_spawn_event_t, crouch_fly_event_t, restart_event_t,
 		                     demo_start_event_t, demo_stop_event_t, mode_changed_event_t, entity_input_event_t,
-		                     portal_placed_event_t, cm_flags_event_t, coop_level_resume_event_t,
+		                     portal_placed_event_t, cm_flags_event_t, timer_start_event_t, timer_split_event_t,
+		                     timer_reset_event_t, timer_finish_event_t, coop_level_resume_event_t,
 		                     coop_level_transition_event_t >( );
 	}
 

@@ -342,9 +342,10 @@ namespace p2sr::restart {
 		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
 			return;
 
-		// it arrived: the course starts.
+		// it arrived: the course starts. a run that began meanwhile, on a level that was still loading at the key, ends.
 		const char* map = m_reset_map;
 		m_reset_map     = nullptr;
+		m_sources.m_fullgame->reset_run( );
 		start_run( map );
 	}
 

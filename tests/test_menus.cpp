@@ -403,6 +403,12 @@ namespace p2sr::tests {
 				return true;
 			}
 
+			static bool resume( void* context, const char* save ) {
+				static_cast< fullgame_log_t* >( context )->m_log += std::string( "continue " ) + save + ";";
+
+				return true;
+			}
+
 			static bool splitscreen( void* context, const char* map, bool practice ) {
 				auto& log = static_cast< fullgame_log_t* >( context )->m_log;
 				log += practice ? "splitscreen practice " : "splitscreen ";
@@ -436,7 +442,7 @@ namespace p2sr::tests {
 			fullgame_log_t           m_log;
 			setting_id_t             m_category{ invalid_setting };
 			setting_id_t             m_start{ invalid_setting };
-			fullgame::Timer*         m_screen_timer{ };  // Play's run to reset; null: none
+			fullgame::Timer*         m_screen_timer{ };  // the run that is going; null: none
 			fullgame::FullgameScreen m_screen;
 
 			~fullgame_screen_t( ) {
@@ -459,6 +465,7 @@ namespace p2sr::tests {
 				sources.m_actions            = { &fullgame_log_t::start, &fullgame_log_t::load,
                                       lobby ? &fullgame_log_t::lobby : nullptr, &m_log, &fullgame_log_t::splitscreen };
 				sources.m_actions.m_run_mode = &fullgame_log_t::run_mode;
+				sources.m_actions.m_continue = &fullgame_log_t::resume;
 				sources.m_timer              = m_screen_timer;
 				sources.m_user_data          = user_data;
 
@@ -514,7 +521,7 @@ namespace p2sr::tests {
 			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
 			screen.open( );
 			const bool resumable = screen.view( ).m_has_continue && screen.resume( ) &&
-			                       fixture.take( ) == "load autosave;";
+			                       fixture.take( ) == "continue autosave;";
 
 			// a running map closes it.
 			game_state_t state{ };
@@ -725,7 +732,7 @@ namespace p2sr::tests {
 			const std::size_t run_modes = fixture.m_log.m_run_modes;
 			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
 			screen.open( );
-			const bool kept = screen.resume( ) && fixture.take( ) == "load autosave;" &&
+			const bool kept = screen.resume( ) && fixture.take( ) == "continue autosave;" &&
 			                  fixture.m_log.m_run_modes == run_modes;
 
 			return kept;
@@ -743,76 +750,10 @@ namespace p2sr::tests {
 			return plays_each_start( fixture ) && plays_chapters_and_solo( fixture ) && continue_keeps_mode( fixture );
 		}
 
-		bool save_run_resets( fullgame_screen_t& fixture, fullgame::Timer& timer, const char* start ) {
-			fullgame::FullgameScreen& screen = fixture.m_screen;
-			game_state_t              state{ };
-			state.m_interval_per_tick = default_interval_per_tick;
-
-			const fullgame::start_choice_t& choice = *fullgame::find_start_choice( start );
-			fixture.m_config.set_text( fixture.m_start, start );
-
-			// the save's run goes on its map (the frames leave the screen
-			// open: a running map in them would close it).
-			fixture.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
-			fixture.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
-			timer.start( 100 );
-			state.m_tick = 400;
-			fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
-			const bool running = timer.state( ) == timer::timer_state_t::running &&
-			                     timer.ticks( ) == choice.m_ticks + 300;
-
-			// Continue loads the game's save: the run goes on.
-			const bool kept = screen.resume( ) && fixture.take( ) == "load autosave;" &&
-			                  timer.state( ) == timer::timer_state_t::running;
-
-			const std::string loaded = std::string( "load " ) + choice.m_save + ";";
-			const bool        played = screen.play( ) && fixture.take( ) == loaded &&
-			                    timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
-
-			// the save's start input starts the next run at the save's time.
-			timer.start( 500 );
-			const bool fresh = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == choice.m_ticks;
-
-			const bool practised = screen.practice( ) && fixture.take( ) == "practice " + loaded &&
-			                       timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
-
-			const bool right = running && kept && played && fresh && practised;
-
-			if( !right )
-				std::printf( "  %s: running=%d kept=%d played=%d fresh=%d practised=%d\n", start, running, kept, played,
-				             fresh, practised );
-
-			return right;
-		}
-
-		// a Solo Co-op run on its first map ends the same way before the splitscreen game starts.
-		bool solo_run_resets( fullgame_screen_t& fixture, fullgame::Timer& timer ) {
-			fullgame::FullgameScreen& screen = fixture.m_screen;
-			game_state_t              state{ };
-			state.m_interval_per_tick = default_interval_per_tick;
-			state.m_tick              = 400;
-
-			screen.select_category( static_cast< std::int32_t >( category( "solo_c1" ) - fullgame::categories ) );
-			fixture.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
-			fixture.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
-			fixture.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 100 } );
-			fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
-
-			const bool played = timer.ticks( ) == 300 && screen.play( ) && fixture.take( ) == "splitscreen mp_coop_doors;" &&
-			                    timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
-
-			timer.start( 200 );
-			fixture.m_events.dispatch( frame_event_t{ 2, 1.0f / 60.0f, &state } );
-
-			return played && timer.ticks( ) == 200 && screen.practice( ) &&
-			       fixture.take( ) == "splitscreen practice mp_coop_doors;" &&
-			       timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
-		}
-
-		// Play and Practice from a run save while a run of it goes end that run as a reset before the save loads,
-		// so the next one starts afresh at the save's time; Continue keeps it going.
-		bool test_fullgame_play_resets( ) {
-			// a screen with a timer, and both run saves.
+		// Play, Practice and Continue leave a run that is going alone, even on the map it is on: the pre-run check may
+		// still hold what they ask for. the client ends the run once a new one's start worked.
+		bool test_fullgame_play_leaves_run( ) {
+			// a screen with a timer, a run save and a save of the game's.
 			fullgame_screen_t fixture;
 			fullgame::Timer   timer;
 			fixture.m_screen_timer = &timer;
@@ -821,28 +762,31 @@ namespace p2sr::tests {
 				return false;
 
 			write_file( fixture.m_run_saves.file( "p2sr_vault.sav" ), "save" );
-			write_file( fixture.m_run_saves.file( "p2sr_containerride.sav" ), "save" );
 			write_file( fixture.m_saves.file( "autosave.sav" ), "save" );
+			fixture.m_config.set_text( fixture.m_start, "vault" );
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 			screen.open( );
 
-			// a run from each save, continued, played again and practised.
-			bool all = true;
+			// a run from the save goes on its map (the frame names no map, which would close the screen).
+			fixture.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro1" } );
+			fixture.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			timer.start( 100 );
+			game_state_t state{ };
+			state.m_interval_per_tick = default_interval_per_tick;
+			state.m_tick              = 400;
+			fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+			const std::int32_t ticks = timer.ticks( );
 
-			for( const char* start : { "container_ride", "vault" } )
-				all = save_run_resets( fixture, timer, start ) && all;
-
-			// a new game on the run's map ends it too.
-			fixture.m_config.set_text( fixture.m_start, "new_game" );
-			timer.start( 600 );
-			const bool new_game = screen.play( ) && fixture.take( ) == "start sp_a1_intro1;" &&
-			                      timer.state( ) == timer::timer_state_t::idle;
-			const bool solo = solo_run_resets( fixture, timer );
+			// each asks for its own start.
+			const bool asked = screen.play( ) && screen.practice( ) && screen.resume( ) &&
+			                   fixture.take( ) == "load p2sr_vault;practice load p2sr_vault;continue autosave;";
+			const bool goes_on = timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == ticks &&
+			                     ticks == fullgame::find_start_choice( "vault" )->m_ticks + 300;
 
 			screen.close( );
 			timer.remove( );
 
-			return all && new_game && solo;
+			return asked && goes_on;
 		}
 
 		// every coop category (full game and course) goes to the coop lobby
@@ -1456,7 +1400,7 @@ namespace p2sr::tests {
 		    { "fullgame screen board pages", test_fullgame_board_pages },
 		    { "fullgame stats", test_fullgame_stats },
 		    { "fullgame screen plays and practices", test_fullgame_play },
-		    { "fullgame screen play resets the run", test_fullgame_play_resets },
+		    { "fullgame screen play leaves the run alone", test_fullgame_play_leaves_run },
 		    { "fullgame screen starts coop through the lobby", test_fullgame_coop_lobby },
 		    { "practice screen", test_practice_screen },
 		    { "practice screen return to its chamber", test_practice_return },

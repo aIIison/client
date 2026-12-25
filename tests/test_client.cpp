@@ -3,6 +3,7 @@
 #include "boards/boards.h"
 #include "bundled_dxvk.h"
 #include "client.h"
+#include "client/coop_part.h"
 #include "client/menus_part.h"
 #include "client/run_part.h"
 #include "clock.h"
@@ -937,6 +938,191 @@ namespace p2sr::tests {
 			return notices && reset && stored;
 		}
 
+		// is there nothing on the badge but the development build the tests are?
+		bool unmarked( const badge_t& badge ) {
+			const auto build = 1u << static_cast< std::uint32_t >( run_mode::reason_t::development_build );
+			return ( badge.m_reasons & ~build ) == 0;
+		}
+
+		// a chamber played while a run is open: the badge is about the attempt there, which counts, and at the main menu
+		// it says again what the run had.
+		bool keeps_marks_over_chamber( marked_runs_t& runs, const marked_run_t& run ) {
+			Events&        events = runs.m_client.events( );
+			const RunPart& part   = runs.m_client.run( );
+			const badge_t& badge  = part.m_run_mode.badge( );
+
+			// the run, left at the main menu.
+			runs.begin( run.m_on_map );
+			end_level( events, runs.m_state, runs.m_frame, 200 );
+
+			if( run.m_at_menu )
+				( runs.*run.m_at_menu )( );
+
+			const badge_t before = badge;
+
+			// the attempt. it starts before the first frame that shows challenge mode.
+			runs.m_state.m_challenge_mode = true;
+			copy_text( runs.m_state.m_map, "sp_a1_intro3" );
+			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
+			events.dispatch( level_start_event_t{ "sp_a1_intro3", 0 } );
+			events.dispatch( cm_timer_start_event_t{ 10 } );
+			frame_at( events, runs.m_state, runs.m_frame, 60 );
+			const bool legal = unmarked( badge );
+			events.dispatch( cm_timer_stop_event_t{ 110, 100, true } );
+			const bool counts = part.m_timer.counts( ) && part.m_timer.saved( );
+
+			// back at the main menu.
+			end_level( events, runs.m_state, runs.m_frame, 120 );
+			runs.m_state.m_challenge_mode = false;
+			runs.frame( );
+			const bool back = part.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                  run_mode::same_badge( badge, before ) &&
+			                  unmarked( before ) == ( run.m_why == nullptr );
+
+			if( !( legal && counts && back ) )
+				std::printf( "  %s: legal=%d counts=%d back=%d reasons=%x, %x\n", run.m_name, legal, counts, back,
+				             before.m_reasons, badge.m_reasons );
+
+			return legal && counts && back;
+		}
+
+		bool test_client_run_and_chamber( ) {
+			const TempFolder temp{ "client_run_and_chamber" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			// each run's first map ends the one before.
+			bool every = true;
+
+			for( const marked_run_t& run : marked_runs )
+				every = keeps_marks_over_chamber( runs, run ) && every;
+
+			runs.stop( );
+
+			return every;
+		}
+
+		// what Play on the Full game screen starts.
+		struct play_t {
+			bool ( MenusPart::*m_start )( const char* target, bool practice );
+			const char* m_target;
+		};
+
+		constexpr play_t plays[]{
+		    { &MenusPart::play_fullgame, "sp_a1_intro1" },
+		    { &MenusPart::play_run_save, "p2sr_vault" },
+		    { &MenusPart::play_solo_coop, "mp_coop_doors" },
+		};
+
+		// the run of the test below, as it was left at the main menu.
+		bool run_waits( const fullgame::Timer& timer ) {
+			return timer.state( ) == timer::timer_state_t::running && timer.ticks( ) == 150 &&
+			       timer.split_count( ) == 1;
+		}
+
+		// Play, then Cancel in the pre-run check.
+		bool cancel_keeps_run( MenusPart& menus, const fullgame::Timer& timer ) {
+			bool every = true;
+
+			for( const play_t& play : plays ) {
+				const bool held = ( menus.*play.m_start )( play.m_target, false ) && menus.m_preflight.holding( );
+				menus.m_preflight.close( );
+				every = every && held && run_waits( timer );
+			}
+
+			return every;
+		}
+
+		// Play, then Play anyway: no start works here, without the game.
+		bool failed_start_keeps_run( MenusPart& menus, const fullgame::Timer& timer ) {
+			bool every = true;
+
+			for( const play_t& play : plays ) {
+				// the check holds the first one only: the others have the problems the player accepted then.
+				const bool held   = ( menus.*play.m_start )( play.m_target, false );
+				const bool failed = !held || !menus.m_preflight.play( );
+				every             = every && failed && run_waits( timer );
+			}
+
+			return every;
+		}
+
+		// a run that waits at the main menu goes on after Cancel in the pre-run check, and after a start that didn't
+		// work. one that worked ends it, whatever map it is on.
+		bool test_client_play_over_run( ) {
+			const TempFolder temp{ "client_play_over_run" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			// the check, which only comes by itself where something draws.
+			Client&                               client = runs.m_client;
+			MenusPart&                            menus  = client.menus( );
+			preflight::PreflightScreen::sources_t sources{ };
+			sources.m_ui         = &client.ui( );
+			sources.m_events     = &client.events( );
+			sources.m_state      = &client.game_state( );
+			sources.m_actions    = menus.preflight_actions( );
+			const bool installed = menus.m_preflight.install( sources );
+
+			// a run on its second map, then the main menu, where sv_cheats is on: something for the check to hold.
+			runs.begin( nullptr );
+			end_level( client.events( ), runs.m_state, runs.m_frame, 200 );
+			load_map( client.events( ), runs.m_state, runs.m_frame, "sp_a1_intro2", 0 );
+			end_level( client.events( ), runs.m_state, runs.m_frame, 50 );
+			runs.m_cheats.m_nValue = 1;
+			runs.frame( );
+
+			const fullgame::Timer& timer     = client.run( ).m_fullgame;
+			const bool             waits     = run_waits( timer );
+			const bool             cancelled = cancel_keeps_run( menus, timer );
+			const bool             failed    = failed_start_keeps_run( menus, timer );
+			const bool             ended     = menus.end_run_after( true ) &&
+			                   timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+			const bool right = installed && waits && cancelled && failed && ended;
+
+			if( !right )
+				std::printf( "  installed=%d waits=%d cancelled=%d failed=%d ended=%d\n", installed, waits, cancelled,
+				             failed, ended );
+
+			runs.stop( );
+
+			return right;
+		}
+
+		// the coop lobby's Start begins a new run on the category's first map only, and never from a challenge mode
+		// session: on a later map a run goes on, as when its partner comes back.
+		bool test_client_lobby_begins_run( ) {
+			const TempFolder temp{ "client_lobby_begins_run" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			Config&       config = client.config( );
+			const bool    chosen = config.set_text( config.find( fullgame::category_setting ), "coop_c1" );
+			lobby_state_t session{ };
+			copy_text( session.m_mode, "coop" );
+			copy_text( session.m_map, "mp_coop_doors" );
+			const bool first = client.coop( ).begins_run( session );
+
+			// a later map, and the first one in challenge mode.
+			copy_text( session.m_map, "mp_coop_race_2" );
+			const bool later = client.coop( ).begins_run( session );
+			copy_text( session.m_map, "mp_coop_doors" );
+			copy_text( session.m_mode, "coop_challenge" );
+			const bool challenge = client.coop( ).begins_run( session );
+			client.shutdown( );
+
+			return chosen && first && !later && !challenge;
+		}
+
 		// the Reload level key leaves a full game run going.
 		bool test_client_reload_level( ) {
 			const TempFolder temp{ "client_reload_level" };
@@ -1018,6 +1204,9 @@ namespace p2sr::tests {
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
 		    { "client_marked_runs", test_client_marked_runs },
+		    { "client_run_and_chamber", test_client_run_and_chamber },
+		    { "client_play_over_run", test_client_play_over_run },
+		    { "client_lobby_begins_run", test_client_lobby_begins_run },
 		    { "client_reload_level", test_client_reload_level },
 		    { "client_load_delay_session", test_client_load_delay_session },
 		    { "client_practice_from_browser", test_client_practice_from_browser },

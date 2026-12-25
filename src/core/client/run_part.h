@@ -89,7 +89,9 @@ namespace p2sr {
 
 		// run_part.cpp: what each feature gets from the client, and what its callbacks do.
 		timer::timer_sources_t timer_sources( ) const;
-		std::uint32_t          not_legal( ) const;
+		std::uint32_t          not_legal( timer_kind_t timer ) const;
+		std::uint32_t          attempt_not_legal( ) const;
+		std::uint32_t          fullgame_not_legal( ) const;
 
 		bool may_upload( const char*& why ) const;
 		void guard_failed( const char* why );

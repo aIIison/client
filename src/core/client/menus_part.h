@@ -116,15 +116,20 @@ namespace p2sr {
 		fullgame::fullgame_actions_t fullgame_actions( ) const;
 
 		bool play_fullgame( const char* map, bool practice );
-		bool continue_fullgame( const char* save, bool practice );
+		bool play_run_save( const char* save, bool practice );
 		bool play_coop_fullgame( const char* map, const char* category, bool practice );
 		bool play_solo_coop( const char* map, bool practice );
+		bool continue_fullgame( const char* save );
 
 		// what the pre-run check lets go.
 		bool start_run( const char* map, const char* );
-		bool load_run( const char* save, const char* );
+		bool start_run_save( const char* save, const char* );
 		bool start_coop_run( const char* map, const char* category );
 		bool start_solo_coop_run( const char* map, const char* );
+		bool load_save( const char* save, const char* );
+
+		// passes on whether a new run's start worked; the run that was going ends then.
+		bool end_run_after( bool started );
 
 		// -- the Practice screen (menus_fullgame.cpp) --
 

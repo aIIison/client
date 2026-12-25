@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A full game run keeps its marks through chambers
+**Decision:** whatever marks a full game run on its badge (cheats, the timescale, a setting outside the rules, a
+development command, Practice) stays there until the run is over, also when chambers are played in between. A chamber's
+attempt starts without it.
+**Means:** issue 1886. It extends "The run badge remembers Practice until the run is over" (2026-12-24) to every reason:
+`RunMode` keeps one `run_history_t` for each timer, and each timer asks for the reasons of its own run. What counts and
+what is stored stays as it was. A run that is going also ends only once the start of a new one worked, and no longer when
+Play is pressed, so Cancel in the pre-run check keeps it.
+
 ### 2026-12-25 · maintainer · Workshop maps and RTI come to the client
 **Decision:** the client supports workshop maps, so nobody has to go back to the stock game to play them: a page to find,
 download and play them, and an end that leads on. RTI, the Randomized Testing Initiative, becomes a Full game category.

@@ -45,7 +45,7 @@ namespace p2sr::tests {
 			game_setup_t           test{ };
 			test.m_test_mode = true;
 			game_setup_t development{ };
-			development.m_development = true;
+			development.m_history.m_development = true;
 			game_setup_t rules_broken{ };
 			rules_broken.m_rules = 1u;
 
@@ -447,6 +447,7 @@ namespace p2sr::tests {
 
 			rule_fakes_t fakes;
 			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
+			rig.m_state.m_challenge_mode = true;
 			std::snprintf( rig.m_state.m_map, sizeof( rig.m_state.m_map ), "sp_a1_intro3" );
 			rig.frames( 1 );
 			const timer_start_event_t cm_start{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 };
