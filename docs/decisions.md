@@ -24,7 +24,7 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
-### 2026-12-25 · maintainer · The boards aren't asked for the same thing twice in a row
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · The boards aren't asked for the same thing twice in a row
 **Decision:** the client asks the boards for the same thing again only a few seconds after the last try, whoever asks and
 however that try ended. A button that asks, such as a retry, still works at once. A mistake in the client then can't
 flood a server that isn't ours.
