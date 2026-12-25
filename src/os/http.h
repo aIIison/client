@@ -58,6 +58,17 @@ namespace p2sr::os {
 	// system's certificates. any thread may call it; requests on different threads run independently.
 	http_response_t http_get( const http_request_t& request );
 
+	// one POST: the request a GET takes, plus a body sent as it is.
+	struct http_post_t {
+		http_request_t m_request;       // its conditional headers aren't sent
+		const char*    m_content_type;  // sent as Content-Type, e.g. "application/x-www-form-urlencoded"
+		const void*    m_body;          // borrowed for the call; may be null when m_body_size is 0
+		std::size_t    m_body_size;
+	};
+
+	// perform one POST and wait for it, as http_get does. the answer's body reaches the sink only for a 2xx.
+	http_response_t http_post( const http_post_t& post );
+
 	// the name of a status, for logs and p2sr_status.
 	inline const char* http_status_name( http_status_t status ) noexcept {
 		switch( status ) {

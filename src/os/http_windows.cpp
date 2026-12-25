@@ -132,12 +132,17 @@ namespace p2sr::os {
 				return m_error;
 			}
 
-			// sends the request and waits for the answer's headers. headers has to outlive this object.
-			bool send( const std::wstring& headers ) {
+			// sends the request, with a POST's body, and waits for the answer's headers. headers and post have to outlive this
+			// object.
+			bool send( const std::wstring& headers, const http_post_t* post ) {
 				const wchar_t* text   = headers.empty( ) ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str( );
 				const DWORD    length = headers.empty( ) ? 0 : static_cast< DWORD >( -1 );
 
-				return finish( WinHttpSendRequest( m_handle, text, length, WINHTTP_NO_REQUEST_DATA, 0, 0,
+				const bool  has_body = post && post->m_body_size > 0;
+				void* const body     = has_body ? const_cast< void* >( post->m_body ) : WINHTTP_NO_REQUEST_DATA;
+				const auto  size     = has_body ? static_cast< DWORD >( post->m_body_size ) : 0;
+
+				return finish( WinHttpSendRequest( m_handle, text, length, body, size, size,
 				                                   reinterpret_cast< DWORD_PTR >( this ) ) ) &&
 				       finish( WinHttpReceiveResponse( m_handle, nullptr ) );
 			}
@@ -249,7 +254,7 @@ namespace p2sr::os {
 			return true;
 		}
 
-		std::wstring request_headers( const http_request_t& request ) {
+		std::wstring request_headers( const http_request_t& request, const http_post_t* post ) {
 			std::wstring headers;
 
 			if( request.m_if_none_match && request.m_if_none_match[ 0 ] )
@@ -257,6 +262,9 @@ namespace p2sr::os {
 
 			if( request.m_if_modified_since && request.m_if_modified_since[ 0 ] )
 				headers += L"If-Modified-Since: " + to_wide( request.m_if_modified_since ) + L"\r\n";
+
+			if( post && post->m_content_type && post->m_content_type[ 0 ] )
+				headers += L"Content-Type: " + to_wide( post->m_content_type ) + L"\r\n";
 
 			return headers;
 		}
@@ -334,70 +342,93 @@ namespace p2sr::os {
 		return true;
 	}
 
+	namespace {
+		// one request: a POST when post isn't null, with the same request in it.
+		http_response_t perform( const http_request_t& request, const http_post_t* post ) {
+			http_response_t response{ };
+
+			if( !request.m_url || !request.m_sink ) {
+				response.m_error = "no url or sink";
+				return response;
+			}
+
+			url_t url{ };
+			if( !parse_url( to_wide( request.m_url ), url ) ) {
+				response.m_error = "bad url";
+				return response;
+			}
+
+			const std::wstring agent = to_wide( request.m_user_agent ? request.m_user_agent : "" );
+
+			const Handle session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+			                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC ) };
+			if( !session )
+				return failure( request, response, "open", GetLastError( ) );
+
+			// resolve, connect, send and each receive get the same limit; a
+			// receive that waits longer than it is a stalled transfer.
+			const int timeout = request.m_timeout_ms ? static_cast< int >( request.m_timeout_ms ) : 15000;
+			WinHttpSetTimeouts( session.get( ), timeout, timeout, timeout, timeout );
+
+			// WinHTTP sends Accept-Encoding and decodes the body itself on
+			// Windows 8.1 and later; older systems just get it uncompressed.
+			DWORD decompression{ WINHTTP_DECOMPRESSION_FLAG_ALL };
+			WinHttpSetOption( session.get( ), WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof( decompression ) );
+
+			// connect and send the request.
+			const Handle connection{ WinHttpConnect( session.get( ), url.m_host.c_str( ), url.m_port, 0 ) };
+			if( !connection )
+				return failure( request, response, "connect", GetLastError( ) );
+
+			const DWORD flags = url.m_secure ? WINHTTP_FLAG_SECURE : 0;
+
+			const std::wstring headers = request_headers( request, post );
+
+			PendingRequest pending{ request,
+			                        WinHttpOpenRequest( connection.get( ), post ? L"POST" : L"GET", url.m_path.c_str( ), nullptr,
+			                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
+			if( !pending )
+				return failure( request, response, "request", GetLastError( ) );
+
+			if( !pending.send( headers, post ) )
+				return failure( request, response, "send", pending.error( ) );
+
+			// only a successful answer's body reaches the sink.
+			read_head( pending.get( ), response );
+
+			if( response.m_code == 304 ) {
+				response.m_status = http_status_t::not_modified;
+				return response;
+			}
+
+			if( response.m_code < 200 || response.m_code >= 300 ) {
+				response.m_status = http_status_t::http_error;
+				response.m_error  = "http " + std::to_string( response.m_code );
+
+				return response;
+			}
+
+			return receive_body( request, pending, response );
+		}
+	}
+
 	http_response_t http_get( const http_request_t& request ) {
-		http_response_t response{ };
+		return perform( request, nullptr );
+	}
 
-		if( !request.m_url || !request.m_sink ) {
-			response.m_error = "no url or sink";
-			return response;
-		}
-
-		url_t url{ };
-		if( !parse_url( to_wide( request.m_url ), url ) ) {
-			response.m_error = "bad url";
-			return response;
-		}
-
-		const std::wstring agent = to_wide( request.m_user_agent ? request.m_user_agent : "" );
-
-		const Handle session{ WinHttpOpen( agent.empty( ) ? nullptr : agent.c_str( ), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-		                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC ) };
-		if( !session )
-			return failure( request, response, "open", GetLastError( ) );
-
-		// resolve, connect, send and each receive get the same limit; a
-		// receive that waits longer than it is a stalled transfer.
-		const int timeout = request.m_timeout_ms ? static_cast< int >( request.m_timeout_ms ) : 15000;
-		WinHttpSetTimeouts( session.get( ), timeout, timeout, timeout, timeout );
-
-		// WinHTTP sends Accept-Encoding and decodes the body itself on
-		// Windows 8.1 and later; older systems just get it uncompressed.
-		DWORD decompression{ WINHTTP_DECOMPRESSION_FLAG_ALL };
-		WinHttpSetOption( session.get( ), WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof( decompression ) );
-
-		// connect and send the request.
-		const Handle connection{ WinHttpConnect( session.get( ), url.m_host.c_str( ), url.m_port, 0 ) };
-		if( !connection )
-			return failure( request, response, "connect", GetLastError( ) );
-
-		const DWORD flags = url.m_secure ? WINHTTP_FLAG_SECURE : 0;
-
-		const std::wstring headers = request_headers( request );
-
-		PendingRequest pending{ request,
-		                        WinHttpOpenRequest( connection.get( ), L"GET", url.m_path.c_str( ), nullptr,
-		                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags ) };
-		if( !pending )
-			return failure( request, response, "request", GetLastError( ) );
-
-		if( !pending.send( headers ) )
-			return failure( request, response, "send", pending.error( ) );
-
-		// only a successful answer's body reaches the sink.
-		read_head( pending.get( ), response );
-
-		if( response.m_code == 304 ) {
-			response.m_status = http_status_t::not_modified;
-			return response;
-		}
-
-		if( response.m_code < 200 || response.m_code >= 300 ) {
-			response.m_status = http_status_t::http_error;
-			response.m_error  = "http " + std::to_string( response.m_code );
+	http_response_t http_post( const http_post_t& post ) {
+		if( post.m_body_size && !post.m_body ) {
+			http_response_t response{ };
+			response.m_error = "no body";
 
 			return response;
 		}
 
-		return receive_body( request, pending, response );
+		// the conditional headers belong to a GET.
+		http_request_t request      = post.m_request;
+		request.m_if_none_match     = nullptr;
+		request.m_if_modified_since = nullptr;
+
+		return perform( request, &post );
 	}
 }
