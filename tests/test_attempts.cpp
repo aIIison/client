@@ -530,8 +530,7 @@ namespace p2sr::tests {
 			events.dispatch( restart_event_t{ "sp_a1_intro3", 20 } );
 
 			return events.listener_count( event_t::timer_reset ) == 0 && stats.revision( ) == 0 &&
-			       stats.session( false ).m_attempts == 0 && stats.chamber( "sp_a1_intro3", false ) &&
-			       stats.chamber( "sp_a1_intro3", false )->m_counts.m_attempts == 0;
+			       stats.session( false ).m_attempts == 0 && !stats.chamber( "sp_a1_intro3", false );
 		}
 
 		// ---- the stats view --------------------------------------------------

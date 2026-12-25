@@ -65,13 +65,12 @@ namespace p2sr::boards {
 
 	// one run's splits as the cache keeps them.
 	struct cached_run_t {
-		run_key_t                               m_key;
-		run_status_t                            m_status;
-		std::array< split_t, max_store_splits > m_splits;
-		std::size_t                             m_count;
-		bool                                    m_from_board;  // the splits are the boards' segments
-		std::vector< timer::path_point_t >      m_path;        // path_only: where the run went
-		std::uint32_t                           m_used;        // 0: the slot is free
+		run_key_t                          m_key;
+		run_status_t                       m_status;
+		std::vector< split_t >             m_splits;
+		bool                               m_from_board;  // the splits are the boards' segments
+		std::vector< timer::path_point_t > m_path;        // path_only: where the run went
+		std::uint32_t                      m_used;        // 0: the slot is free
 	};
 
 	// the boards' segments of a run as splits of a chamber's set, by the rule's name after an optional "<category> - ",

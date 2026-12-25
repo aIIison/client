@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cm_maps.h"
 #include "events.h"
 #include "store.h"
 #include "run/timer.h"
@@ -7,11 +8,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
+#include <map>
+#include <utility>
 
 // the numbers behind the attempt displays: the history graph of a chamber's last finished attempts, and this session's
 // attempts per chamber and altogether. No UI. Every algorithm is a free function, so the tests check it directly.
-// Everything runs on the game thread, nothing allocates after install and nothing runs per frame.
+// Everything runs on the game thread and nothing runs per frame.
 namespace p2sr::attempts {
 	// ---- the history graph ------------------------------------------------------
 
@@ -103,14 +105,12 @@ namespace p2sr::attempts {
 		SessionStats( const SessionStats& )            = delete;
 		SessionStats& operator=( const SessionStats& ) = delete;
 
-		// makes the table of every challenge mode chamber and listens to the
-		// events; false without events or a timer, or when a listener couldn't
-		// be added.
+		// listens to the events; false without events or a timer, or when a listener couldn't be added.
 		bool install( const session_sources_t& sources );
 		void remove( );
 
-		// a map outside the challenge mode list has no chamber stats; its
-		// attempts count for the whole session only. null for such a map.
+		// null before the chamber's first attempt this session, and for a map outside the challenge mode list,
+		// whose attempts count for the whole session only.
 		const chamber_session_t* chamber( const char* map, bool practice ) const noexcept;
 
 		const attempt_counts_t& session( bool practice ) const noexcept {
@@ -129,11 +129,11 @@ namespace p2sr::attempts {
 		// the timer's attempt just ended; its map, splits and mode are still the attempt's.
 		void end( attempt_result_t result, std::int32_t ticks );
 
-		// the map's entry in m_chambers; m_chambers.size( ) for none.
-		std::size_t chamber_index( const char* map, bool practice ) const noexcept;
+		// the chambers attempted this session, run and practice apart.
+		using chamber_key_t = std::pair< const cm_map_t*, bool >;
+		std::map< chamber_key_t, chamber_session_t > m_chambers;
 
 		session_sources_t                 m_sources{ };
-		std::vector< chamber_session_t >  m_chambers;  // run then practice for each of cm_maps, made by install
 		std::array< attempt_counts_t, 2 > m_session{ };
 		std::uint32_t                     m_revision{ };
 	};

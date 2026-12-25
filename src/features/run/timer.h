@@ -14,7 +14,7 @@
 
 // the challenge mode timer: time in game ticks from the engine's events, its splits and what they are measured against.
 // no UI; the HUD, the CM browser and the mod API read it. the maths are free functions (splits.h, comparison.h). game
-// thread only, and nothing allocates after install.
+// thread only, and only save_state allocates after install.
 namespace p2sr::triggers {
 	class Matcher;
 }
@@ -99,20 +99,19 @@ namespace p2sr::timer {
 	// loads, so the timer runs on from the saved tick with the splits it had. what it is compared against stays as it
 	// is now.
 	struct timer_snapshot_t {
-		bool                                         m_taken;
-		timer_state_t                                m_state;
-		char                                         m_map[ max_store_map ];
-		std::int32_t                                 m_start_tick;
-		std::int32_t                                 m_ticks;
-		std::int64_t                                 m_started_at;
-		std::uint32_t                                m_not_legal;
-		bool                                         m_following;
-		std::int32_t                                 m_held_finish;
-		std::array< live_split_t, max_store_splits > m_splits;
-		std::size_t                                  m_split_count;
-		std::size_t                                  m_path_match;
-		std::int32_t                                 m_pace_tick;
-		std::int32_t                                 m_pace;
+		bool                        m_taken;
+		timer_state_t               m_state;
+		char                        m_map[ max_store_map ];
+		std::int32_t                m_start_tick;
+		std::int32_t                m_ticks;
+		std::int64_t                m_started_at;
+		std::uint32_t               m_not_legal;
+		bool                        m_following;
+		std::int32_t                m_held_finish;
+		std::vector< live_split_t > m_splits;
+		std::size_t                 m_path_match;
+		std::int32_t                m_pace_tick;
+		std::int32_t                m_pace;
 	};
 
 	// the label of a compared board run: "AngerySnek (WR)", "Rex (#2)".
@@ -428,7 +427,7 @@ namespace p2sr::timer {
 		}
 
 		// a savestate is taken: the attempt as it is now.
-		void save_state( timer_snapshot_t& snapshot ) const noexcept;
+		void save_state( timer_snapshot_t& snapshot ) const;
 
 		// a savestate loads: the attempt it saw comes back. it touched practice, so it never counts; nothing is stored
 		// or sent as an event. false, changing nothing, while a demo's run is watched or when the snapshot is of

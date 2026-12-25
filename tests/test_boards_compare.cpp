@@ -991,7 +991,7 @@ namespace p2sr::tests {
 
 			// no demo replays Ricochet's splits, so that one gives its path.
 			if( place % 2 == 0 )
-				return run->m_status == boards::run_status_t::ready && run->m_count == 4;
+				return run->m_status == boards::run_status_t::ready && run->m_splits.size( ) == 4;
 
 			return run->m_status == boards::run_status_t::path_only && run->m_path.size( ) == 30;
 		}

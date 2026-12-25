@@ -172,8 +172,8 @@ endif()
 add_executable(ui_sandbox ${P2SR_UI_SANDBOX_SOURCES})
 p2sr_configure_target(ui_sandbox)
 target_link_libraries(ui_sandbox PRIVATE p2sr_core_lib)
-# its Sandbox, every sample screen by value, takes about 1 MB of main's stack,
-# all a Windows main thread has; give it the 8 MB a Linux one has.
+# its Sandbox, every sample screen by value, takes more of main's stack than
+# the 1 MB a Windows main thread has; give it the 8 MB a Linux one has.
 if(MSVC)
   target_link_options(ui_sandbox PRIVATE /STACK:8388608)
 endif()

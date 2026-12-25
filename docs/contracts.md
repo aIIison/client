@@ -217,8 +217,9 @@ worker are implemented in `data/config.cpp` and `data/config_file.cpp` (task 1.4
 The run history, with the database hidden. Writes are queued to the store's worker; reads come
 from an in-memory cache the worker keeps current, so the game thread never waits on disk.
 Records are fixed-size plain structs (`attempt_t`, `split_t`, `demo_t`, `pb_t`), so handing one
-to the worker never allocates. Times are game ticks; timestamps are UTC unix seconds; `no_time`
-(-1) means none.
+to the worker never allocates; only the list of an attempt's splits does, until the queue has
+room for as many. Times are game ticks; timestamps are UTC unix seconds; `no_time` (-1) means
+none.
 
 - Lifecycle: `open( folder )`, `close( )`, `opened( )`, `revision( )` (bumped when cached results
   change, so a screen rebuilds only then).

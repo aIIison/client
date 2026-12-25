@@ -63,8 +63,7 @@ namespace p2sr {
 	                                        const split_t& finish ) {
 		m_attempt = attempt;
 		m_finish  = finish;
-		std::copy( splits, splits + split_count, m_splits.begin( ) );
-		m_split_count = split_count;
+		m_splits.assign( splits, splits + split_count );
 	}
 
 	void Store::impl_t::job_t::set_response( const char* key, const char* body, std::size_t size,

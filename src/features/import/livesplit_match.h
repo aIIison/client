@@ -17,7 +17,7 @@ namespace p2sr::livesplit_import {
 
 	// the most splits a route has: the single player full game per map (62)
 	// with room to spare.
-	inline constexpr std::size_t max_route{ max_store_splits };
+	inline constexpr std::size_t max_route{ 64 };
 
 	// a segment no split takes: it is left out, and its time counts in the
 	// next matched segment's.

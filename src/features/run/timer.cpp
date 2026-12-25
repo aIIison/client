@@ -254,7 +254,7 @@ namespace p2sr::timer {
 
 	// ---- savestates ----------------------------------------------------------------
 
-	void Timer::save_state( timer_snapshot_t& snapshot ) const noexcept {
+	void Timer::save_state( timer_snapshot_t& snapshot ) const {
 		// which attempt, and its time.
 		snapshot.m_taken = true;
 		snapshot.m_state = m_state;
@@ -267,11 +267,10 @@ namespace p2sr::timer {
 		snapshot.m_held_finish = m_held_finish;
 
 		// its splits, and its place on the compared run's path.
-		snapshot.m_splits      = m_splits;
-		snapshot.m_split_count = m_split_count;
-		snapshot.m_path_match  = m_path_match;
-		snapshot.m_pace_tick   = m_pace_tick;
-		snapshot.m_pace        = m_pace;
+		snapshot.m_splits.assign( m_splits.data( ), m_splits.data( ) + m_split_count );
+		snapshot.m_path_match = m_path_match;
+		snapshot.m_pace_tick  = m_pace_tick;
+		snapshot.m_pace       = m_pace;
 	}
 
 	bool Timer::restore_state( const timer_snapshot_t& snapshot ) noexcept {
@@ -286,11 +285,11 @@ namespace p2sr::timer {
 		m_not_legal   = snapshot.m_not_legal;
 		m_following   = snapshot.m_following;
 		m_held_finish = snapshot.m_held_finish;
-		m_splits      = snapshot.m_splits;
-		m_split_count = snapshot.m_split_count;
+		m_split_count = snapshot.m_splits.size( );
 		m_path_match  = snapshot.m_path_match;
 		m_pace_tick   = snapshot.m_pace_tick;
 		m_pace        = snapshot.m_pace;
+		std::copy( snapshot.m_splits.begin( ), snapshot.m_splits.end( ), m_splits.begin( ) );
 		update_checkpoints( );
 
 		// a loaded savestate is practice: the attempt can never be stored.

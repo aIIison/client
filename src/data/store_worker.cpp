@@ -5,6 +5,8 @@
 #include "store_schema.h"
 #include "text.h"
 
+#include <array>
+
 // the store's worker thread: opening the database, taking the queue batch by batch, and writing what the
 // player's own play brings, on disk first and then in the cache.
 
@@ -232,7 +234,7 @@ namespace p2sr {
 			return false;
 
 		Statement split{ m_database, insert_split_sql };
-		if( !insert_splits( split, written.m_id, job.m_splits.data( ), job.m_split_count ) )
+		if( !insert_splits( split, written.m_id, job.m_splits.data( ), job.m_splits.size( ) ) )
 			return false;
 
 		// is it a PB? practice mode allows anything (noclip, savestates), so its times never become a PB, a
@@ -353,8 +355,8 @@ namespace p2sr {
 
 		std::array< split_t, max_run_segments > segments{ };
 
-		const std::size_t count = run_segments( job.m_splits.data( ), job.m_split_count, job.m_finish, segments.data( ),
-		                                        segments.size( ) );
+		const std::size_t count = run_segments( job.m_splits.data( ), job.m_splits.size( ), job.m_finish,
+		                                        segments.data( ), segments.size( ) );
 		for( std::size_t index = 0; index < count; ++index ) {
 			const std::int32_t segment = segments[ index ].m_ticks;
 			const std::string  name    = field( segments[ index ].m_name );
@@ -433,7 +435,7 @@ namespace p2sr {
 			cache_pb( job, written, entry );
 
 		if( !finished )
-			count_reset( entry, job.m_split_count, 1 );
+			count_reset( entry, job.m_splits.size( ), 1 );
 
 		if( written.m_golds_changed )
 			entry.m_golds = std::move( written.m_golds );
@@ -442,8 +444,7 @@ namespace p2sr {
 	// under the cache lock.
 	void Store::impl_t::cache_pb( const job_t& job, const written_attempt_t& written, chamber_t& chamber ) {
 		chamber.m_stats.m_pb_ticks = job.m_attempt.m_ticks;
-		chamber.m_pb_splits.assign( job.m_splits.begin( ),
-		                            job.m_splits.begin( ) + static_cast< std::ptrdiff_t >( job.m_split_count ) );
+		chamber.m_pb_splits        = job.m_splits;
 
 		// it leads both lists of PBs.
 		pb_t record{ };

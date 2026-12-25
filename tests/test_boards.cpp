@@ -945,10 +945,10 @@ namespace p2sr::tests {
 			const boards::run_key_t other_map{ 4, 500, leaderboard::source_t::new_boards, 0 };
 			boards::cached_run_t&   run = cache.take( first );
 			run.m_status                = boards::run_status_t::ready;
-			run.m_count                 = 1;
+			run.m_splits.resize( 1 );
 
 			const bool kept = cache.find( first ) && cache.find( first )->m_status == boards::run_status_t::ready &&
-			                  !cache.find( other_map ) && cache.take( first ).m_count == 1;
+			                  !cache.find( other_map ) && cache.take( first ).m_splits.size( ) == 1;
 
 			// eight more runs push the oldest out; the one just used stays.
 			for( std::int64_t demo = 1; demo < static_cast< std::int64_t >( boards::RunCache::capacity ); ++demo )

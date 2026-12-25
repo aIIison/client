@@ -419,6 +419,57 @@ namespace p2sr::tests {
 			return read && files && removed;
 		}
 
+		// what the demo says of a finished run of 100 splits, 10 ticks each and 5 more to the finish.
+		std::string long_run_result( const std::string& split_name ) {
+			namespace stamp = demos::stamp;
+			Events            events;
+			FakeSink          sink;
+			demos::DemoStamps stamps;
+			TempFolder        folder{ "long_run" };
+			const std::string file = folder.file( "demo.dem" );
+
+			if( !stamps.install( stamp_sources( events, sink ) ) )
+				return { };
+
+			// the whole run in one recording.
+			sink.m_tick = 2;
+			sink.open( );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 100 } );
+
+			for( std::int32_t split = 0; split < 100; ++split )
+				events.dispatch( timer_split_event_t{ timer_kind_t::fullgame, split_name.c_str( ), split,
+				                                      10 * ( split + 1 ), 10, false } );
+
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1005, 1.0f / 60.0f, 1005.0 / 60.0 } );
+			sink.close( file, false );
+			stamps.flush_hashes( );
+
+			// its result, read back.
+			stamp::report_t report;
+			stamp::read_file( file, report );
+			const stamp::entry_t* result = stamp::find( report, stamp::message_speedrun );
+
+			return result ? result->m_value : "";
+		}
+
+		// a run's result lists every split; when their names don't fit one message it has the run's time alone.
+		bool test_long_run_stamps( ) {
+			const std::string listed = long_run_result( "Map" );
+			const std::string alone  = long_run_result( std::string( 40, 'x' ) );
+
+			std::string expected;
+
+			for( int split = 0; split < 100; ++split )
+				expected += "Map 10, ";
+
+			expected += "finish 5; total 1005 ticks";
+
+			if( listed != expected || alone != "finish 1005; total 1005 ticks" )
+				std::printf( "  %s | %s\n", listed.c_str( ), alone.c_str( ) );
+
+			return listed == expected && alone == "finish 1005; total 1005 ticks";
+		}
+
 		// the folder the test's picture files resolve in.
 		std::string g_picture_folder;
 
@@ -1068,6 +1119,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "demos stamps", test_stamps },
+		    { "demos long run stamps", test_long_run_stamps },
 		    { "demos run save stamps", test_run_save_stamps },
 		    { "demos dropped stamps", test_dropped_stamps },
 		    { "demos setting stamps", test_setting_stamps },

@@ -686,8 +686,16 @@ namespace p2sr::demos {
 			segments[ count ] = { m_segments[ count ].m_name, m_segments[ count ].m_ticks };
 
 		// the last segment runs from the last split to the end.
-		segments[ count++ ] = { "finish", ticks - m_split_ticks };
-		write( stamp::speedrun( true, segments.data( ), count ) );
+		segments[ count++ ]         = { "finish", ticks - m_split_ticks };
+		stamp::MessageWriter result = stamp::speedrun( true, segments.data( ), count );
+
+		// more than one message holds: the run's time alone.
+		if( !result.ok( ) ) {
+			segments[ 0 ] = { "finish", ticks };
+			result        = stamp::speedrun( true, segments.data( ), 1 );
+		}
+
+		write( result );
 	}
 
 	// -- the native mods' data (PluginDataHost) --

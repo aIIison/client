@@ -14,7 +14,7 @@ namespace p2sr {
 	inline constexpr std::size_t max_store_category{ 64 };
 	inline constexpr std::size_t max_store_split_name{ 64 };
 	inline constexpr std::size_t max_store_path{ 260 };
-	inline constexpr std::size_t max_store_splits{ 64 };
+	inline constexpr std::size_t max_store_splits{ 256 };
 	inline constexpr std::size_t max_store_history{ 64 };
 
 	// times are game ticks, never wall clock; timestamps are UTC unix seconds.
