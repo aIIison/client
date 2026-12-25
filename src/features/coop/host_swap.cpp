@@ -612,7 +612,7 @@ namespace p2sr::coop {
 			break;
 
 		case swap_blocker_t::partner_away:
-			std::snprintf( view.m_note, sizeof( view.m_note ), "Once %s is in the map", partner_name( ) );
+			copy_text( view.m_note, "Once your partner is in the map" );
 			break;
 
 		case swap_blocker_t::running:

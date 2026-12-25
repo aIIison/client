@@ -22,9 +22,11 @@
 		Settings), 8 Session settings (after Settings: the in-play tools and the trigger editor), 3 Exit to menu, 4 Quit to desktop. confirm is the
 		entry that asks "Leave the run?" while a run's timer goes, -1 for none; confirm_switch is the
 		same for the switch to Practice. can_restart is false
-		where the restart key can't act, and restart_note says what Restart
-		does or why it can't; can_select is false for a coop guest (the host
-		picks) and in a demo, and select_note says so. picking swaps the entries for
+		where the restart key can't act, can_select for a coop guest (the host
+		picks) and in a demo, and swap_can_act while a host swap can't start or
+		goes on without the player. Such an entry is greyed, but takes the
+		pointer and the focus like the others. bottom_line says what the entry
+		with the focus does, or why it can't act. picking swaps the entries for
 		the chamber list: the session's chapters, the chamber rows
 		the CM browser builds, picked the chosen chamber, and beside them the
 		picked chamber's panel, the CM browser's (chamber_panel.rml).
@@ -66,6 +68,21 @@
 			gap: 2dp;
 		}
 
+		/* an entry that can't act is dim: its own colours at 40 percent.
+		   It takes the pointer and the focus like the others, so that the
+		   bottom line says why. */
+		.menu-item.greyed {
+			color: #C9CDD366;
+		}
+
+		.menu-item.greyed .menu-icon img {
+			image-color: #9BA1AB66;
+		}
+
+		.menu-item.greyed .menu-chevron {
+			opacity: 0;
+		}
+
 		.picker {
 			min-height: 0dp;
 		}
@@ -73,6 +90,12 @@
 		.chambers {
 			overflow-y: auto;
 			min-height: 0dp;
+		}
+
+		/* close enough for the Session settings panel to cover all of them
+		   in a 16:9 window. */
+		.hints {
+			gap: 16dp;
 		}
 	</style>
 </head>
@@ -109,20 +132,20 @@
 			<div class="menu-text"><div class="menu-title">Resume</div></div>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item large" data-class-selected="focus == 1" data-class-disabled="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
+		<div class="menu-item large" data-class-selected="focus == 1" data-class-greyed="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
 			<div class="menu-icon"><img src="../../theme/icons/restart.tga"/></div>
 			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div></div>
 			<span class="menu-tag swap" data-class-hidden="can_restart">Unavailable</span>
 			<span class="menu-tag ask swap" data-class-hidden="confirm != 1">Press again</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item large" data-class-selected="focus == 6" data-class-disabled="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
+		<div class="menu-item large" data-class-selected="focus == 6" data-class-greyed="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
 			<div class="menu-icon"><img src="../../theme/icons/chambers.tga"/></div>
 			<div class="menu-text"><div class="menu-title">Select chamber</div></div>
 			<span class="menu-tag swap" data-class-hidden="can_select">Unavailable</span>
 			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 		</div>
-		<div class="menu-item large swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-disabled="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
+		<div class="menu-item large swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-greyed="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
 			<div class="menu-icon"><img src="../../theme/icons/swap.tga"/></div>
 			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div></div>
 			<span class="menu-tag swap" data-class-hidden="swap_can_act">{{ swap_waiting ? 'Waiting' : 'Unavailable' }}</span>
@@ -184,7 +207,7 @@
 	</div>
 
 	<div class="row spread footer screen-footer">
-		<span class="status text-5 focus-note">{{ confirm &gt;= 0 ? 'Leave the run? Press it again to confirm' : picking ? 'The game is paused' : focus == 1 ? restart_note : focus == 6 ? select_note : focus == 7 ? swap_note : focus == 8 ? 'Run options and in-play tools' : 'The game is paused' }}</span>
+		<page-turn class="status text-5" data-attr-page="bottom_line">{{ bottom_line }}</page-turn>
 		<div class="hints swap" data-class-hidden="picking">
 			<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
 			<span class="hint"><span class="kbd">Enter</span>Select</span>

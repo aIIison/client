@@ -108,10 +108,10 @@ namespace p2sr::pause {
 		char             m_detail[ 48 ];        // "Challenge mode", "Coop", "Single player", "Demo"
 		bool             m_can_restart;         // the restart key's path can act (run/restart.h)
 		bool             m_restart_run;         // it restarts the whole run: "Restart run"
-		char             m_restart_note[ 64 ];  // its subtitle: what it does, or why it can't
+		char             m_restart_note[ 64 ];  // for the bottom line: what it does, or why it can't
 		chamber_select_t m_select;
 		bool             m_can_select;         // Select chamber can act
-		char             m_select_note[ 64 ];  // its subtitle: what it does, or why it can't
+		char             m_select_note[ 64 ];  // for the bottom line: what it does, or why it can't
 	};
 
 	void build_view( const game_state_t& state, pause_view_t& view );
@@ -174,6 +174,8 @@ namespace p2sr::pause {
 		// switches the mode, C opens the pre-run check, F1 the settings. the chamber list takes its keys first: Up/Down
 		// pick a chamber, Left/Right the chapter, Enter loads it and Escape goes back to the entries.
 		void key( std::int32_t key, bool shift = false );
+
+		// presses an entry. a greyed one, which can't act, only says why.
 		void activate( entry_t entry );
 
 		// a click anywhere on the menu, heard on its body after the clicked
@@ -217,6 +219,11 @@ namespace p2sr::pause {
 
 		const pause_view_t& view( ) const noexcept {
 			return m_view;
+		}
+
+		// what the entry with the focus does, or why it can't act.
+		const char* bottom_line( ) const noexcept {
+			return m_bottom_line;
 		}
 
 		// Select chamber goes back to the Practice screen the session
@@ -267,6 +274,10 @@ namespace p2sr::pause {
 		void entry_key( std::int32_t key );
 		void picker_key( std::int32_t key );
 
+		// an entry that can't act is greyed, and its note says why.
+		bool        can_act( entry_t entry ) const noexcept;
+		const char* entry_note( entry_t entry ) const noexcept;
+
 		// the entries with more to do than one call.
 		void restart( );
 		void select_chamber( );
@@ -307,6 +318,9 @@ namespace p2sr::pause {
 		bool              m_to_practice{ };     // Select chamber goes back to the Practice screen
 		bool              m_confirm_switch{ };  // bound: the switch to Practice asks
 		screen_badge_t    m_badge;
+
+		// bound: the focused entry's note, or the question.
+		char m_bottom_line[ sizeof( coop::swap_view_t::m_note ) ]{ };
 
 		// the chamber list's bound values.
 		bool                                               m_picking{ };
