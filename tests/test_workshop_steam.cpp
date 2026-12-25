@@ -502,6 +502,7 @@ namespace p2sr::tests {
 
 			// the list names the first two; the third is asked for by itself.
 			checks_t check;
+			g_steam.m_items = { make_item( 1 ), make_item( 2 ) };
 			g_steam.answer_list( 3 );
 			rig.m_lists.tick( 0.0f );
 			check( g_steam.log( ).find( "items 3;send;" ) != std::string::npos && rig.m_here.maps( )[ 0 ].m_name == "Map 1" );
