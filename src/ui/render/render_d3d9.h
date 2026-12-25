@@ -116,6 +116,12 @@ namespace p2sr {
 
 		void release_still( ) noexcept;
 
+		// the game's picture held on screen (Ui::hold_picture), between begin_frame and end_frame: copied from the back
+		// buffer before anything of ours is drawn, then drawn over the whole of it.
+		void copy_picture( );
+		void draw_picture( float opacity );
+		void release_picture( ) noexcept;
+
 		// whether the backdrop holds a capture (for the game test's probe).
 		bool backdrop_ready( ) const noexcept {
 			return m_backdrop_ready;
@@ -330,6 +336,9 @@ namespace p2sr {
 		std::int32_t                 m_still_width{ };
 		std::int32_t                 m_still_height{ };
 		bool                         m_still_ready{ };
+
+		// the picture held on screen, at the back buffer's size.
+		com_ptr< IDirect3DTexture9 > m_picture;
 
 		// the world overlay's triangles on their way to the device: 3 vertices
 		// each, ScreenLines::triangle_capacity triangles.

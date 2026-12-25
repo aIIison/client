@@ -1,8 +1,10 @@
 #include "render_d3d9.h"
 
 #include <algorithm>
+#include <cmath>
 
-// the renderer's pictures of the game's frame: the still a screen fades in over, its shade, and the blurred backdrop.
+// the renderer's pictures of the game's frame: the still a screen fades in over, the picture held on screen, the shade,
+// and the blurred backdrop.
 namespace p2sr {
 	// -- the still --
 
@@ -76,6 +78,39 @@ namespace p2sr {
 		m_still_width  = 0;
 		m_still_height = 0;
 		m_still_ready  = false;
+	}
+
+	// -- the held picture --
+
+	void D3d9RenderInterface::copy_picture( ) {
+		release_picture( );
+
+		if( !m_in_frame || !m_back_buffer )
+			return;
+
+		// without alpha, so it is as opaque as it is drawn.
+		com_ptr< IDirect3DSurface9 > surface;
+
+		const bool made = SUCCEEDED( m_device->CreateTexture( static_cast< UINT >( m_width ),
+		                                                      static_cast< UINT >( m_height ), 1, D3DUSAGE_RENDERTARGET,
+		                                                      D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, m_picture.put( ),
+		                                                      nullptr ) ) &&
+		                  SUCCEEDED( m_picture->GetSurfaceLevel( 0, surface.put( ) ) );
+
+		if( !made || FAILED( m_device->StretchRect( m_back_buffer.get( ), nullptr, surface.get( ), nullptr, D3DTEXF_NONE ) ) )
+			release_picture( );
+	}
+
+	void D3d9RenderInterface::draw_picture( float opacity ) {
+		if( !m_in_frame || !m_picture )
+			return;
+
+		const auto alpha = static_cast< std::uint8_t >( std::lround( opacity * 255.0f ) );
+		draw_texture_quad( m_picture.get( ), to_d3d_colour( alpha, alpha, alpha, alpha ) );
+	}
+
+	void D3d9RenderInterface::release_picture( ) noexcept {
+		m_picture.reset( );
 	}
 
 	// -- the shade --

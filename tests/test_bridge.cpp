@@ -528,8 +528,16 @@ namespace p2sr::tests {
 			level.level_shutdown( );
 			level.frame( false, false, false, restart );
 			level.map_loaded( "sp_a1_intro2" );
+			const LevelTracker arrival = level;
 
-			return level.frame( true, true, false, restart ) && !restart;
+			if( !level.frame( true, true, false, restart ) || restart )
+				return false;
+
+			// a savestate from before that start brings it back: a restart.
+			level = arrival;
+			level.restarted( );
+
+			return level.frame( true, true, false, restart ) && restart;
 		}
 
 		// a batch of user commands: the newest first, then backups; only the

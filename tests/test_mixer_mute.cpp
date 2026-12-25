@@ -315,10 +315,15 @@ namespace p2sr::tests {
 		struct speed_t {
 			char        m_no_cheats[ 2 ]{ "0" };
 			sdk::ConVar m_timescale{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.5f, 0 };
+			sdk::ConVar m_frame{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.0f, 0 };
 			sdk::ConVar m_cheats{ { "", "", 0 }, nullptr, nullptr, nullptr, nullptr, 0, 0.0f, 0 };
 
 			speed_t( ) {
 				m_cheats.m_pszString = m_no_cheats;
+			}
+
+			speed_variables_t variables( ) {
+				return { &m_timescale, &m_frame, &m_cheats };
 			}
 
 			bool fast( ) const {
@@ -326,7 +331,7 @@ namespace p2sr::tests {
 			}
 
 			bool own( ) const {
-				return m_timescale.m_fValue == 0.5f && m_cheats.m_nValue == 0;
+				return m_timescale.m_fValue == 0.5f && m_frame.m_fValue == 0.0f && m_cheats.m_nValue == 0;
 			}
 		};
 
@@ -341,7 +346,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a restart's wait, and a takeover that starts in it.
-			rush.connect( &speed.m_timescale, &speed.m_cheats );
+			rush.connect( speed.variables( ) );
 			rush.wait_for_run( { false, true, true } );
 			rush.set( rush_t::takeover, true );
 			if( !speed.fast( ) )
@@ -361,19 +366,19 @@ namespace p2sr::tests {
 			return speed.own( );
 		}
 
-		// a start that is held back: the last ticks of its wait are silent too, at the game's own speed. a wait that
-		// was never rushed is heard.
+		// a start that is held back goes by steps, not at a higher speed, and the last ticks of its wait are silent too. a
+		// wait that was never rushed is heard.
 		bool test_rush_held_start( ) {
 			speed_t speed;
 			Rush    rush;
-			rush.connect( &speed.m_timescale, &speed.m_cheats );
+			rush.connect( speed.variables( ) );
 
 			rush.wait_for_run( { true, false, false } );
 			if( rush.goes( rush_t::run_start ) )
 				return false;
 
 			rush.wait_for_run( { true, false, true } );
-			if( !speed.fast( ) )
+			if( !speed.own( ) || !rush.goes( rush_t::run_start ) )
 				return false;
 
 			rush.wait_for_run( { true, false, false } );
@@ -384,11 +389,38 @@ namespace p2sr::tests {
 			return speed.own( ) && !rush.goes( rush_t::run_start );
 		}
 
+		// a frame runs the ticks it is told to at the player's own speed, for that frame alone.
+		bool test_rush_step( ) {
+			speed_t speed;
+			Rush    rush;
+
+			// nothing to do it with.
+			rush.step( 1, 0.5f );
+
+			rush.connect( speed.variables( ) );
+			rush.set( rush_t::takeover, true );
+
+			// at half speed two ticks take twice their time.
+			rush.step( 2, 0.25f );
+			if( speed.m_frame.m_fValue != 1.0f || speed.m_timescale.m_fValue != 0.5f || speed.m_cheats.m_nValue != 1 )
+				return false;
+
+			// standing still isn't 0, which is the frame's own time.
+			rush.step( 0, 0.25f );
+			if( speed.m_frame.m_fValue <= 0.0f || speed.m_frame.m_fValue > 0.001f )
+				return false;
+
+			rush.set( rush_t::takeover, false );
+			rush.frame( DemoPlayer{ } );
+
+			return speed.own( );
+		}
+
 		// a demo's skip needs no speed and ends by itself; a speed set meanwhile stays; removed, all of it ends.
 		bool test_rush_ends( ) {
 			speed_t speed;
 			Rush    rush;
-			rush.connect( &speed.m_timescale, &speed.m_cheats );
+			rush.connect( speed.variables( ) );
 
 			// no demo plays, so none skips.
 			rush.set( rush_t::demo_skip, true );
@@ -423,6 +455,7 @@ namespace p2sr::tests {
 		    { "both_mutes", test_both_mutes },
 		    { "rush_reasons", test_rush_reasons },
 		    { "rush_held_start", test_rush_held_start },
+		    { "rush_step", test_rush_step },
 		    { "rush_ends", test_rush_ends },
 		};
 	}

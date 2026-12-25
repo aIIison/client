@@ -210,6 +210,9 @@ namespace p2sr {
 		// once per frame. true: fire level_start, with restart first when set.
 		bool frame( bool connected, bool in_game, bool loading, bool& restart ) noexcept;
 
+		// a savestate brought the level back to its start: that is a restart, also of a level just loaded.
+		void restarted( ) noexcept;
+
 		// the client shuts the level down. true: fire level_end.
 		bool level_shutdown( ) noexcept;
 

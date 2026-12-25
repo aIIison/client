@@ -44,8 +44,8 @@ upload. No new guard is needed. The route line is practice only too (Decided, 1)
 ### What the player sees
 
 - In a game started with instant savestates, in Practice, the **Restart** key (`p2sr_restart`) and auto-restart put the
-  level back at once, without a loading screen. Nothing has to be saved first: the first restart in a level prepares it
-  and takes about a second longer, every later one is instant.
+  level back at once, without a loading screen, from the first restart on. Nothing has to be saved first: every load of
+  a level keeps its start.
 - **Session settings > Savestates & bookmarks > Instant restart**, on by default. The row is there because the state
   costs memory. Without instant savestates it says what they need, as the savestate controls do.
 - **A real restart** stays available: **Restart** in the pause menu loads the level again (its note says so), and
@@ -62,19 +62,16 @@ load takes 10 to 24 ms, or 29 to 46 ms when another savestate was the last one s
 
 ### When the state is made
 
-**At the first restart in a level, a lead-in before the player can go.**
-1. **While the level is first played, the client notes when the player could go**, as a server tick from the level's
-   start: the drop in coop, the elevator door in single player. A level without either has the tick on which the player
-   gets their controls. A restart before that moment is a real one, as today.
-2. **The first restart is a real restart.** The player's keys and mouse are held back and the wait runs at 10 times the
-   speed with the picture covered, as the recorded partner's start does (`hurry`, `RunStartHold`), up to the lead-in.
-   There the state is made and the player gets their controls. So it holds the level's untouched start: nobody has moved
-   in the elevator, whatever they did the first time.
-3. **Every later restart loads that state.** Keys held at that moment count at once (#1402), so a prewalk can be held
-   from the first frame.
-
-This is better than a state on the level's first frame. The game has settled, so p2-practice's graphics crash can't come
-up; a level that is played once costs no time and no memory; and the wait is skipped once instead of at every restart.
+**On every load of a level in Practice, as the player arrives.** (Until #1954: at the first restart, which was a real one.)
+1. **The arrival:** nobody hears the level start until the state of its untouched start is made, behind the loading
+   screen. A restart loads it at once, also before anyone knows when the player can go.
+2. **While the level is first played, the client notes when the player could go**, as a server tick from the level's
+   start: the drop in coop, the elevator door in single player.
+3. **The next restart makes the landing**, a lead-in before that moment. It loads the arrival, shows its picture, and
+   the game runs on under it, fast and silent, exactly to the landing's tick. There a second state is made and the
+   player gets their controls. A restart that has to load the level does the same behind the loading screen.
+4. **Every later restart loads the landing.** Keys held at that moment count at once (#1402), so a prewalk can be held
+   from the first frame. Another lead-in makes another landing from the arrival.
 
 **The demo:** `Demos` starts recording at `level_start` (`src/features/demos/demos.cpp`). A state must not hold a
 half-written file, so the recording starts only after the state is made or loaded: each attempt gets a demo of its own.
@@ -110,11 +107,13 @@ when there is none. The bridge then does around the load what `LevelShutdown` an
 |---|---|
 | Instant savestates off, Run mode, the row off, a coop guest | restarts exactly as today |
 | Not enough memory | `prepare` (`snapshots.cpp`) refuses when less than the state plus 1 GB is free. One notice says so; restarts are real ones |
-| Practice switched on in the middle of a level | the moment to go isn't known if it is past; the first restart is a real one and notes it, the second makes the state |
-| Another map, a changed video mode | the state is dropped (as every savestate); the next restart makes a new one |
-| The level loads again (a death, Reload level) | the state is dropped; the next restart makes a new one |
-| Another lead-in is chosen | the next restart makes a new state |
-| A save is loaded, outside challenge mode | nothing changes: the state is only ever made by a restart |
+| Practice switched on in the middle of a level | the first restart is a real one, and keeps the start |
+| Another map, a changed video mode | the states are dropped (as every savestate); the next load of a level makes new ones |
+| The level loads again (a death, Reload level) | the states are dropped, and that load keeps its start |
+| The level goes while its start is made | nothing is kept |
+| Another lead-in is chosen | the next restart makes its landing from the arrival |
+| Another partner's run | the same, unless the run may have begun before the arrival: then the level loads |
+| A save is loaded, or the player walks in from the level before, outside challenge mode | no start is kept; the first restart is a real one and keeps it |
 | The load fails | the console command runs in the same frame, so the key always restarts |
 
 **Settings go back with a savestate.** Console variables and key binds are game memory; what is kept is only held keys
@@ -133,7 +132,8 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   there is no choice of its own for that. Coop has none: the start is kept where the timer starts for the second time,
   as the run begins, 1.2 s before the drop.
 - **The moment to go** comes from the entity inputs in `docs/re/savestates.md`, "When the player can go"
-  (`src/features/run/start_moment.cpp`), and from the player walking off. Before it was seen once, restarts are real.
+  (`src/features/run/start_moment.cpp`), and from the player walking off. Before it was seen once, a restart goes to the
+  arrival.
   A teleport or noclip while a start is watched tells nothing. The moment and the landing both count from the server
   tick the player came in at.
 - **Everyone hears one start.** While the start is made, the bridge holds the level back (`StartHold`): the game counts as

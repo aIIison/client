@@ -10,11 +10,18 @@
 #include <chrono>
 #include <cstdint>
 
-// instant restarts: in practice the Restart key and auto-restart load a savestate of the level's untouched start, made
-// at the first restart, instead of the level. the player lands a chosen time before they can go
-// (docs/practice-takeover-plan.md). until then nobody hears level_start, so each attempt starts as after a real one.
+// instant restarts: in practice the Restart key and auto-restart load a savestate of the level's untouched start instead
+// of the level. it is made on every load, as the player arrives. once it is known when they can go, they land a chosen
+// time before that, in a second savestate made from the first (docs/practice-takeover-plan.md). until a start is let go
+// nobody hears level_start, so each attempt starts as after a real load.
 namespace p2sr::instant_restart {
 	inline constexpr const char* lead_setting{ "instant_restart_lead" };
+
+	// the savestates of a level's start.
+	enum class start_t : std::uint8_t {
+		arrival,  // as the player comes in
+		landing,  // the chosen time before they can go
+	};
 
 	// what it needs of the client, all with m_context.
 	struct sources_t {
@@ -26,20 +33,26 @@ namespace p2sr::instant_restart {
 		// switched on, in practice, with nobody online, in a game with instant savestates.
 		bool ( *m_works )( void* context );
 
-		// the savestate of the start: whether this map's is there, letting go of it, and asking for one to be made or
+		// the savestates of the start: whether this map's is there, letting go of it, and asking for one to be made or
 		// loaded. saved( ), loaded( ) or left( ) then hears how it went.
-		bool ( *m_kept )( void* context );
-		void ( *m_drop )( void* context );
-		bool ( *m_save )( void* context );
-		bool ( *m_load )( void* context );
+		bool ( *m_kept )( void* context, start_t start );
+		void ( *m_drop )( void* context, start_t start );
+		bool ( *m_save )( void* context, start_t start );
+		bool ( *m_load )( void* context, start_t start );
 
-		// the loaded level's start kept back, until when the savestate waits, and the level let go (EngineBridge).
+		// the loaded level's start kept back until the player is in, or until a later tick, which the savestate waits
+		// for; and the level let go (EngineBridge).
 		void ( *m_hold )( void* context );
 		void ( *m_hold_until )( void* context, std::int32_t tick );
 		void ( *m_let_go )( void* context );
 
-		// the server tick a coop level's run is held until for a recorded partner (EngineBridge::run_start).
+		// the level was started by itself, not from a save (EngineBridge::fresh_level).
+		bool ( *m_fresh )( void* context );
+
+		// the server tick a coop level's run is held until for a recorded partner (EngineBridge::run_start), and whether
+		// it is still to start then.
 		std::int32_t ( *m_run_start )( void* context );
+		bool ( *m_run_waits )( void* context );
 
 		// the split-screen player the person plays: 1 beside a recorded partner that is the first.
 		std::int32_t ( *m_player )( void* context );
@@ -51,9 +64,11 @@ namespace p2sr::instant_restart {
 		bool ( *m_set_view )( void* context, std::int32_t player, const vector_t& angles );
 		bool ( *m_set_commands )( void* context, std::int32_t player, command_source_fn_t source, void* own );
 
-		// a console command, the picture's fade after a load, and a word to the player.
+		// a console command, the picture's fade after a load, the picture held on screen while the game runs on, and a
+		// word to the player.
 		run_command_fn_t m_run;
 		void ( *m_fade_in )( void* context );
+		void ( *m_hold_picture )( void* context, bool held );
 		void ( *m_notice )( void* context, const char* text );
 	};
 
@@ -72,13 +87,13 @@ namespace p2sr::instant_restart {
 		// its start is kept on the way.
 		bool restart( );
 
-		// a restart is on its way: the level counts as gone until it starts, so another one would find no level.
+		// the level is on its way to its start: it counts as gone until then, so a restart would find no level.
 		bool busy( ) const noexcept {
 			return m_step != step_t::idle;
 		}
 
-		// the kept start is out of date (another modpack) or of no use: its memory is free again, and the next restart
-		// makes a new one.
+		// the kept starts are out of date (another modpack) or of no use: their memory is free again, and the next
+		// restart loads the level.
 		void forget( );
 
 		// how the savestate asked for went; why is the reason it didn't work.
@@ -89,7 +104,7 @@ namespace p2sr::instant_restart {
 		// restarted): what comes after says nothing about the level's start.
 		void player_placed( );
 
-		// the level went before the savestate was made or loaded: the next one is no restart's.
+		// the level went before a savestate was made or loaded: the next one is no restart's.
 		void left( );
 
 	private:
@@ -97,8 +112,9 @@ namespace p2sr::instant_restart {
 
 		enum class step_t : std::uint8_t {
 			idle,
-			making,   // the level loaded; its start is held until it is kept
-			loading,  // the kept start is on its way
+			arriving,  // the level loaded; its start is held until the arrival is kept
+			landing,   // held on until the player lands, and that is kept
+			loading,   // a kept start is on its way
 		};
 
 		void on_map_loaded( const map_loaded_event_t& event );
@@ -111,16 +127,25 @@ namespace p2sr::instant_restart {
 
 		bool         works( ) const;
 		bool         moment_known( ) const;
-		bool         start_kept( ) const;
 		std::int32_t landing( ) const;
+		bool         lands_later( ) const;
+		bool         landing_kept( ) const;
+		bool         arrival_kept( ) const;
+		bool         load_start( );
 
-		void print_landing( std::int32_t tick ) const;
+		void print_restart( std::int32_t tick ) const;
 		void watch_start( );
 		void stop_watching( );
 
+		bool making( ) const noexcept;
+		void hold_player( );
 		void begin_making( );
 		void make( const frame_event_t& event );
 		void player_arrived( );
+		void arrived( );
+		void make_landing( );
+		void landed( bool kept );
+		void drop_landing( );
 		void end_making( );
 		void abandon( );
 		void give_up( const char* why );
@@ -134,19 +159,27 @@ namespace p2sr::instant_restart {
 
 		char         m_map[ max_map_name ]{ };
 		StartMoment  m_moment;
-		std::int32_t m_run_start{ };   // the run start it was seen with
-		bool         m_refused{ };     // no start could be kept on this map
-		bool         m_restarting{ };  // the level that loads next is a restart's
+		std::int32_t m_run_start{ };    // the run start it was seen with
+		std::int32_t m_level_start{ };  // and the server tick its level started at
+		bool         m_from_start{ };   // the level began at its start, not in a save
+		bool         m_refused{ };      // no start could be kept on this map
 
 		step_t                                m_step{ step_t::idle };
-		std::chrono::steady_clock::time_point m_asked{ };         // when the restart was asked for
-		std::int32_t                          m_landing{ none };  // the kept start's ticks after the spawn
-		std::int32_t                          m_go_tick{ };       // the server tick the player can go at, after it
-		bool                                  m_landed{ };        // the next level start is the kept one's
+		std::chrono::steady_clock::time_point m_asked{ };       // when the restart was asked for
+		bool                                  m_restarting{ };  // the level that loads next is a restart's
+		bool                                  m_restarted{ };   // the next level start is a restart's, from a kept start
 
-		// the start being made.
+		// the arrival: whether it was kept, the run start wanted then, and whether this map's run starts only after it.
+		bool         m_has_arrival{ };
+		std::int32_t m_arrival_run_start{ };
+		bool         m_run_later{ };
+
+		// the kept landing's ticks after the spawn, and which of the two is on its way.
+		std::int32_t m_landing{ none };
+		start_t      m_loads{ };
+
+		// the player while a start is made.
 		std::int32_t m_player{ };
-		bool         m_requested{ };
 		bool         m_arrived{ };
 		float        m_waited{ };
 		vector_t     m_angles{ };

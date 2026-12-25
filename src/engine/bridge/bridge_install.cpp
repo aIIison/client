@@ -139,7 +139,12 @@ namespace p2sr {
 	void EngineBridge::connect_variables( ) {
 		m_bonus_challenge = m_commands.find_variable( "sv_bonus_challenge" );
 		m_cheats          = m_commands.find_variable( "sv_cheats" );
-		m_rush.connect( m_commands.find_variable( "host_timescale" ), m_cheats );
+
+		speed_variables_t speed{ };
+		speed.m_timescale = m_commands.find_variable( "host_timescale" );
+		speed.m_frame     = m_commands.find_variable( "host_framerate" );
+		speed.m_cheats    = m_cheats;
+		m_rush.connect( speed );
 
 		m_player_avoidance = m_commands.find_variable( "portal_use_player_avoidance" );
 		if( !m_player_avoidance )

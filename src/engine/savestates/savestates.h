@@ -18,7 +18,8 @@ namespace p2sr::sdk {
 namespace p2sr::savestates {
 
 	// the slots a savestate can be kept in: the player's, 1 to 9 in their commands, then the level's start for instant
-	// restarts (features/run/instant_restart.h) and a takeover's lead-in (features/takeover/takeover_retry.cpp).
+	// restarts (features/run/instant_restart.h) and a takeover's lead-in (features/takeover/takeover_retry.cpp). an
+	// instant restart keeps where it lands in that one: it does nothing while a takeover is on.
 	inline constexpr std::size_t player_slots{ 9 };
 	inline constexpr std::size_t level_start_slot{ player_slots };
 	inline constexpr std::size_t lead_in_slot{ player_slots + 1 };

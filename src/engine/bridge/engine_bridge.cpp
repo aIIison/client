@@ -646,6 +646,11 @@ namespace p2sr {
 		if( m_savestates.op( ) == savestate_op_t::save && m_start_hold.waits( current_tick( ) ) )
 			frame.m_hold = true;
 
+		// the game goes exactly to that tick, and stands there while the engine's threads go idle.
+		const bool waits = m_savestates.op( ) == savestate_op_t::save && m_start_hold.held( );
+		if( waits && !m_savestates.runs( frame ) )
+			m_rush.step( m_start_hold.step( current_tick( ) ), m_server_globals->interval_per_tick );
+
 		if( guest && !frame.m_refusal ) {
 			kept         = m_online_guest.kept( guest );
 			frame.m_kept = &kept;
@@ -672,10 +677,12 @@ namespace p2sr {
 		if( done.m_ok && done.m_op == savestate_op_t::save ) {
 			m_online_guest.saved( online, guest, done.m_slot );
 
-			if( m_start_hold.held( ) )
+			if( m_start_hold.lands( ) )
 				m_run_start.play_rest( );
 
-			const demo_recording_t demo{ m_demo_recorder_data.recording( ), m_demo_waiting };
+			demo_recording_t demo{ m_demo_recorder_data.recording( ), m_demo_waiting, { } };
+			copy_text( demo.m_folder, m_demo_folder );
+
 			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_coop_level, m_cm_timer,
 			                                                            m_run_start, m_flags_touched, demo };
 		}
@@ -684,6 +691,9 @@ namespace p2sr {
 				m_online_guest.loaded( guest, tables );
 
 			savestate_loaded( m_savestate_trackers[ done.m_slot ] );
+
+			if( m_restarts )
+				m_level.restarted( );
 		}
 
 		m_restarts = false;

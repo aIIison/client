@@ -234,6 +234,11 @@ namespace p2sr {
 		return true;
 	}
 
+	void LevelTracker::restarted( ) noexcept {
+		std::memcpy( m_previous, m_map, sizeof( m_previous ) );
+		m_menu = false;
+	}
+
 	bool LevelTracker::level_shutdown( ) noexcept {
 		if( !m_loaded )
 			return false;

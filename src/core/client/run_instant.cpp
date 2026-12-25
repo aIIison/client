@@ -1,5 +1,6 @@
 #include "run_part.h"
 
+#include "console.h"
 #include "coop_part.h"
 #include "feature_table.h"
 #include "game_part.h"
@@ -10,8 +11,15 @@
 #include "tools_part.h"
 #include "ui.h"
 
-// instant restarts: the savestate of a level's start, and what else they ask of the client.
+// instant restarts: the savestates of a level's start, and what else they ask of the client.
 namespace p2sr {
+
+	namespace {
+		// no takeover is on while a landing is kept, so its lead-in's slot is free.
+		constexpr std::size_t start_slot( instant_restart::start_t start ) noexcept {
+			return start == instant_restart::start_t::landing ? savestates::lead_in_slot : savestates::level_start_slot;
+		}
+	}
 
 	void RunPart::install_instant_restart( ) {
 		const bool installed = m_instant_restart.install( instant_restart_sources( ) );
@@ -27,18 +35,20 @@ namespace p2sr {
 		sources.m_config  = &m_client->config( );
 		sources.m_state   = &m_client->game_state( );
 
-		// the savestate.
+		// the savestates.
 		sources.m_works = run_callback< &RunPart::restarts_instantly >;
 		sources.m_kept  = run_callback< &RunPart::start_kept >;
-		sources.m_drop  = []( void* ) { savestates::drop( savestates::level_start_slot ); };
-		sources.m_save  = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( false ); };
-		sources.m_load  = []( void* client ) { return static_cast< Client* >( client )->run( ).request_start( true ); };
+		sources.m_drop  = []( void*, instant_restart::start_t start ) { savestates::drop( start_slot( start ) ); };
+		sources.m_save  = run_callback< &RunPart::save_start >;
+		sources.m_load  = run_callback< &RunPart::load_start >;
 
 		// the level while it is made, and the player in it.
 		sources.m_hold         = engine_callback< &EngineBridge::start_hold, &StartHold::hold >;
 		sources.m_hold_until   = engine_callback< &EngineBridge::start_hold, &StartHold::hold_until >;
 		sources.m_let_go       = engine_callback< &EngineBridge::start_hold, &StartHold::let_go >;
+		sources.m_fresh        = engine_callback< &EngineBridge::fresh_level >;
 		sources.m_run_start    = engine_callback< &EngineBridge::run_start >;
+		sources.m_run_waits    = engine_callback< &EngineBridge::run_start_waits >;
 		sources.m_player       = run_callback< &RunPart::own_player >;
 		sources.m_spawn_tick   = engine_callback< &EngineBridge::start_hold, &StartHold::spawn_tick >;
 		sources.m_noclip       = tools_part_callback< &ToolsPart::m_practice_tools, &practice::Practice::noclipping >;
@@ -47,9 +57,10 @@ namespace p2sr {
 		sources.m_set_commands = engine_callback< &EngineBridge::set_command_source >;
 
 		// what the player sees of it.
-		sources.m_run     = member_callback< &Client::run_command >;
-		sources.m_fade_in = member_callback< &Client::ui, &Ui::fade_in_picture >;
-		sources.m_notice  = &show_toast< toast_t::warning >;
+		sources.m_run          = member_callback< &Client::run_command >;
+		sources.m_fade_in      = member_callback< &Client::ui, &Ui::fade_in_picture >;
+		sources.m_hold_picture = member_callback< &Client::ui, &Ui::hold_picture >;
+		sources.m_notice       = &show_toast< toast_t::warning >;
 
 		return sources;
 	}
@@ -81,35 +92,47 @@ namespace p2sr {
 		return m_client->coop( ).m_recorded_partner.slot( ) == 0 ? 1 : 0;
 	}
 
-	bool RunPart::start_kept( ) const {
-		return m_client->game( ).m_engine.savestate_saved( savestates::level_start_slot );
+	bool RunPart::start_kept( instant_restart::start_t start ) const {
+		return m_client->game( ).m_engine.savestate_saved( start_slot( start ) );
 	}
 
-	bool RunPart::request_start( bool load ) {
-		GamePart&         game = m_client->game( );
-		const auto        done = run_callback< &RunPart::start_done >;
-		const std::size_t slot = savestates::level_start_slot;
+	bool RunPart::save_start( instant_restart::start_t start ) {
+		GamePart&  game = m_client->game( );
+		const auto done = run_callback< &RunPart::start_done >;
 
-		const bool asked = load ? game.m_engine.request_restart( slot, done, m_client )
-		                        : game.m_engine.request_savestate( savestate_op_t::save, slot, done, m_client );
-		if( !asked )
+		if( !game.m_engine.request_savestate( savestate_op_t::save, start_slot( start ), done, m_client ) )
 			return false;
-
-		// the snap for the level's start is set before the player is there, as in a real restart.
-		if( load ) {
-			m_client->tools( ).m_viewsnaps.level_loads( );
-			m_client->coop( ).m_robot_switch.level_restarts( );
-		}
 
 		// the multicore fix leaves the render mode alone until it is done.
 		game.m_fixes.hold_render_threading( true );
 		return true;
 	}
 
+	bool RunPart::load_start( instant_restart::start_t start ) {
+		GamePart&  game = m_client->game( );
+		const auto done = run_callback< &RunPart::start_done >;
+
+		if( !game.m_engine.request_restart( start_slot( start ), done, m_client ) )
+			return false;
+
+		// the snap for the level's start is set before the player is there, as in a real restart.
+		m_client->tools( ).m_viewsnaps.level_loads( );
+		m_client->coop( ).m_robot_switch.level_restarts( );
+
+		game.m_fixes.hold_render_threading( true );
+		return true;
+	}
+
 	void RunPart::start_done( const savestate_done_t& result ) {
-		const bool loaded = result.m_op == savestate_op_t::load;
+		const bool loaded  = result.m_op == savestate_op_t::load;
+		const bool landing = result.m_slot == start_slot( instant_restart::start_t::landing );
 
 		m_client->tools( ).savestate_ran( loaded && result.m_ok );
+
+		if( result.m_ok )
+			console_detail( "[p2sr] instant restart: the level's %s %s in %.0f ms (%u MB)\n",
+			                landing ? "landing" : "arrival", loaded ? "loaded" : "was kept", result.m_ms,
+			                static_cast< unsigned >( result.m_bytes >> 20 ) );
 
 		if( result.m_level_gone )
 			m_instant_restart.left( );

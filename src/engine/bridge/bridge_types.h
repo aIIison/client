@@ -40,10 +40,11 @@ namespace p2sr {
 	// who touched the end flags in this attempt, the local player first.
 	using player_flags_t = std::array< bool, 2 >;
 
-	// the demo that records, and whether its first tick is still to come.
+	// the demo that records, whether its first tick is still to come, and the folder the game may write demos to.
 	struct demo_recording_t {
 		DemoRecorderData::recording_t m_recording;
 		bool                          m_waiting;
+		char                          m_folder[ 260 ];
 	};
 
 	// the level's, the timer's and the demo's trackers as a savestate saw them.

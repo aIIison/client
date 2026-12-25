@@ -18,6 +18,13 @@ namespace p2sr {
 		demo_skip,  // a playing demo goes to another tick
 	};
 
+	// the game's variables that decide how far it goes in a frame.
+	struct speed_variables_t {
+		sdk::ConVar* m_timescale{ };  // host_timescale
+		sdk::ConVar* m_frame{ };      // host_framerate: the seconds of every frame, however long it takes; 0 for its own
+		sdk::ConVar* m_cheats{ };     // sv_cheats, without which the engine heeds neither
+	};
+
 	// how a run's start is waited for.
 	struct run_wait_t {
 		bool m_held{ };    // the level's start is held back, behind the loading screen
@@ -35,8 +42,8 @@ namespace p2sr {
 		// false when the game's sound can't be muted: then a rush is heard.
 		bool install( );
 
-		// host_timescale and sv_cheats; without either only demos are rushed.
-		void connect( sdk::ConVar* timescale, sdk::ConVar* cheats ) noexcept;
+		// without one of them only demos are rushed.
+		void connect( const speed_variables_t& variables ) noexcept;
 
 		// ends them all, at once.
 		void remove( );
@@ -47,11 +54,15 @@ namespace p2sr {
 		// would run past the start; behind the loading screen it stays silent.
 		void wait_for_run( const run_wait_t& wait );
 
+		// the coming frame runs at most that many ticks, however long it takes, and with 0 the game stands still: a
+		// held start comes exactly to its tick. asked for anew each frame.
+		void step( std::int32_t ticks, float interval ) noexcept;
+
 		bool goes( rush_t reason ) const noexcept {
 			return ( m_reasons & bit( reason ) ) != 0;
 		}
 
-		// each frame: ends a demo's skip once it is there.
+		// each frame, first: ends a demo's skip once it is there, and the last frame's step.
 		void frame( const DemoPlayer& demo_player );
 
 		// the fixes mute dialogue_mute's groups with it.
@@ -67,14 +78,21 @@ namespace p2sr {
 		// as the reasons there are need it.
 		void follow_speed( ) noexcept;
 		void change_speed( bool fast ) noexcept;
+		void change_frame( float seconds ) noexcept;
+		void allow_changes( ) noexcept;
 
-		sdk::ConVar* m_timescale{ };
-		sdk::ConVar* m_cheats{ };
-		float        m_speed_before{ 1.0f };
-		bool         m_fast{ };
-		run_wait_t   m_wait;
-		std::uint8_t m_reasons{ };
-		MixerMute    m_mute;
+		bool connected( ) const noexcept {
+			return m_variables.m_timescale && m_variables.m_frame && m_variables.m_cheats;
+		}
+
+		speed_variables_t m_variables;
+		float             m_speed_before{ 1.0f };
+		bool              m_fast{ };
+		float             m_frame_before{ };
+		float             m_frame{ };  // the seconds each frame counts now; 0 for its own
+		run_wait_t        m_wait;
+		std::uint8_t      m_reasons{ };
+		MixerMute         m_mute;
 	};
 
 }

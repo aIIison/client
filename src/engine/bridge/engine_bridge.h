@@ -491,6 +491,11 @@ namespace p2sr {
 		// the robot the player controls in coop (docs/re/coop.md); none otherwise.
 		robot_t robot( ) const noexcept;
 
+		// the level that runs here was started by itself: not from a save, nor on the way from another level.
+		bool fresh_level( ) const noexcept {
+			return m_server_globals && m_server_globals->eLoadType == sdk::MapLoad_NewGame;
+		}
+
 		// the splitscreen player the keyboard and mouse play: 0 or 1.
 		std::int32_t controlled_slot( ) const noexcept;
 
