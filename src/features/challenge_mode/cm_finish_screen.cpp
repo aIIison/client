@@ -84,7 +84,7 @@ namespace p2sr::cm {
 		m_model     = invalid_model;
 		m_open      = false;
 		m_installed = false;
-		m_holding   = false;
+		m_pause     = { };
 		m_leaving   = false;
 		m_sources   = { };
 	}
@@ -133,10 +133,7 @@ namespace p2sr::cm {
 			return false;
 
 		// the game pauses behind it, as behind the stock scoreboard.
-		const finish_actions_t& actions = m_sources.m_actions;
-		m_holding                       = actions.m_pause && actions.m_pause( actions.m_context );
-		m_pause_seen                    = false;
-
+		m_pause.hold( m_sources.m_actions );
 		return true;
 	}
 
@@ -213,17 +210,7 @@ namespace p2sr::cm {
 		             member_callback< &CmFinishScreen::on_frame >, this );
 		m_open = false;
 
-		resume( );
-	}
-
-	void CmFinishScreen::resume( ) {
-		if( !m_holding )
-			return;
-
-		m_holding                       = false;
-		const finish_actions_t& actions = m_sources.m_actions;
-		if( actions.m_resume )
-			actions.m_resume( actions.m_context );
+		m_pause.let_go( );
 	}
 
 	void CmFinishScreen::publish( ) {
@@ -607,14 +594,12 @@ namespace p2sr::cm {
 
 		// the pause ends with the map, and the GameUI it raised is the
 		// menu's own, as when the stock scoreboard's buttons leave it.
-		const bool held = m_holding;
-		m_holding       = false;
+		HeldPause held = m_pause;
+		m_pause.forget( );
 		close( );
 
 		if( !actions.m_leave || !actions.m_leave( actions.m_context ) ) {
-			if( held && actions.m_resume )
-				actions.m_resume( actions.m_context );
-
+			held.let_go( );
 			notice( "Couldn't leave the chamber" );
 			return;
 		}
@@ -684,7 +669,7 @@ namespace p2sr::cm {
 	// there is nothing left to unpause.
 	void CmFinishScreen::on_frame( const frame_event_t& event ) {
 		if( !map_started( event ) ) {
-			m_holding = false;
+			m_pause.forget( );
 			close( );
 
 			return;
@@ -701,17 +686,8 @@ namespace p2sr::cm {
 			publish_rows( );
 		}
 
-		// does the pause still hold? it may take a few frames to begin.
-		const finish_actions_t& actions = m_sources.m_actions;
-		if( !m_holding || !actions.m_paused )
-			return;
-
-		if( actions.m_paused( actions.m_context ) )
-			m_pause_seen = true;
-		else if( m_pause_seen ) {
-			m_holding = false;
+		if( m_pause.ended( ) )
 			close( );
-		}
 	}
 
 	// after a chamber, Main menu or Watch: waits until a frame after the game

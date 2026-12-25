@@ -14,6 +14,7 @@
 #include "practice/practice_screen.h"
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
+#include "workshop/workshop_finish.h"
 
 namespace p2sr {
 
@@ -29,6 +30,7 @@ namespace p2sr {
 		void install_menu( );
 		void install_browser( );
 		void install_finish( );
+		void install_workshop_finish( );
 		void install_fullgame( );
 		void install_practice( );
 		void install_pause( );
@@ -106,8 +108,12 @@ namespace p2sr {
 
 		cm::finish_actions_t finish_actions( ) const;
 
+		// how it pauses the game under it, as a workshop map's panel does.
+		void pause_behind( pause_actions_t& actions ) const;
+
 		void timer_finished( const timer_finish_event_t& event );
 		bool restart_run( );
+		bool restart_workshop_map( );
 		bool next_chamber( const char* map );
 		bool watch_finished_demo( const char* title );
 
@@ -166,6 +172,7 @@ namespace p2sr {
 		bool start_pause_takeover( );
 		bool open_pause( );
 		bool keep_pause_closed( ) const;
+		bool panel_holds_pause( ) const;  // a finished attempt's panel, or the pre-run check
 
 		// -- the pre-run check (menus_preflight.cpp) --
 
@@ -184,6 +191,7 @@ namespace p2sr {
 		bool switch_modpacks_off( );
 		bool set_game_variable( const char* name, float value );
 		bool over_pause( ) const;
+		bool paused_below( ) const;  // by the pause menu or a workshop map's panel, which a cancelled start goes back to
 
 		// -- the console (menus_console.cpp) --
 
@@ -205,11 +213,12 @@ namespace p2sr {
 		Client* m_client{ };
 
 		menu::MenuScreen         m_menu;
-		menu::PlayerCard         m_player_card;    // beside Continue, and in the other screens' top bars
-		cm::CmScreen             m_cm;             // the challenge mode browser the menu opens
-		cm::CmFinishScreen       m_cm_finish;      // the run-finished panel
-		fullgame::FullgameScreen m_fullgame_menu;  // the Fullgame screen the menu opens
-		practice::PracticeScreen m_practice;       // the Practice screen the menu opens
+		menu::PlayerCard         m_player_card;      // beside Continue, and in the other screens' top bars
+		cm::CmScreen             m_cm;               // the challenge mode browser the menu opens
+		cm::CmFinishScreen       m_cm_finish;        // the run-finished panel
+		workshop::FinishScreen   m_workshop_finish;  // and a workshop map's
+		fullgame::FullgameScreen m_fullgame_menu;    // the Fullgame screen the menu opens
+		practice::PracticeScreen m_practice;         // the Practice screen the menu opens
 
 		// the leaderboards row: the leaderboard client and its worker, and what
 		// the CM browser and the menu show from it.

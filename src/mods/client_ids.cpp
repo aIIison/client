@@ -32,6 +32,7 @@
 #include "viewsnaps/viewsnap_hud.h"
 #include "viewsnaps/viewsnaps_page.h"
 #include "viewsnaps/viewsnaps_panel.h"
+#include "workshop/workshop_finish.h"
 
 #include <algorithm>
 
@@ -57,6 +58,7 @@ namespace p2sr::mods {
 		    custom_actions::CustomActionsPage::model_name,
 		    chat::Chat::model_name,
 		    cm::CmFinishScreen::model_name,
+		    workshop::FinishScreen::model_name,
 		    console::Console::model_name,
 		    livesplit_import::LivesplitImport::model_name,
 		    loading::BootScreen::model_name,
@@ -92,6 +94,7 @@ namespace p2sr::mods {
 		    game_options::GameOptionsScreen::screen_id,
 		    chat::Chat::screen_id,
 		    cm::CmFinishScreen::screen_id,
+		    workshop::FinishScreen::screen_id,
 		    console::Console::screen_id,
 		    livesplit_import::LivesplitImport::screen_id,
 		    loading::BootScreen::screen_id,

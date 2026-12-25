@@ -147,6 +147,10 @@ namespace p2sr::sandbox {
 			if( !m_cm_finish.start( m_options.m_cm_finish_state ) )
 				std::printf( "the run-finished panel couldn't start\n" );
 		}
+		else if( m_options.m_workshop_finish ) {
+			if( !m_workshop_finish.start( m_options.m_workshop_finish_state ) )
+				std::printf( "the panel at a workshop map's end couldn't start\n" );
+		}
 		else if( m_options.m_coop_lobby ) {
 			if( !m_coop_lobby.start( m_options.m_coop_lobby_screen ) )
 				std::printf( "the coop lobby couldn't start\n" );

@@ -32,7 +32,7 @@ namespace p2sr::sandbox {
 		    "  --player noname|unknown|offline|loading\n"
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
-		    "[state]\n"
+		    "[state], --workshop-finish [state]\n"
 		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --coop-lobby [screen], --session "
 		    "[practice] [place]\n"
 		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
@@ -333,6 +333,12 @@ namespace p2sr::sandbox {
 			                       options.m_cm_finish_state );
 		}
 
+		void read_workshop_finish( options_t& options, arguments_t& arguments ) {
+			options.m_workshop_finish = true;
+			arguments.take_one_of( { "pb", "first", "slower", "cheated", "save", "long", "black", "next" },
+			                       options.m_workshop_finish_state );
+		}
+
 		void read_coop_lobby( options_t& options, arguments_t& arguments ) {
 			options.m_coop_lobby = true;
 			arguments.take_one_of( { "host", "guest", "stars" }, options.m_coop_lobby_screen );
@@ -470,6 +476,7 @@ namespace p2sr::sandbox {
 		    { "--pause", 0, &read_pause },
 		    { "--preflight", 0, &read_preflight },
 		    { "--cm-finish", 0, &read_cm_finish },
+		    { "--workshop-finish", 0, &read_workshop_finish },
 		    { "--coop-lobby", 0, &read_coop_lobby },
 		    { "--mid", 1, &read_mid },
 		    { "--fps", 1, &read_fps },

@@ -1,0 +1,907 @@
+#include "cm_test_support.h"
+#include "events.h"
+#include "game_state.h"
+#include "run/run_mode.h"
+#include "run/timer.h"
+#include "screen_input.h"
+#include "store.h"
+#include "test_support.h"
+#include "tests.h"
+#include "text.h"
+#include "ui.h"
+#include "workshop/workshop_end.h"
+#include "workshop/workshop_finish.h"
+#include "workshop/workshop_run.h"
+
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
+// a workshop map's ends, what an attempt at one stores, and the panel at its end.
+namespace p2sr::tests {
+	namespace {
+		using workshop::sign_t;
+
+		constexpr const char*   first_map{ "workshop/1789036384593120/1737396944" };
+		constexpr const char*   other_version{ "workshop/1789036384593121/1737396944" };
+		constexpr std::uint32_t cheats{ 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
+		constexpr std::uint32_t practice{ 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice ) };
+
+		// how far the player goes in an attempt: out of reach of the level's start.
+		constexpr float far_away{ 1000.0f };
+
+		// a game that plays maps, and what the end of one shows.
+		struct workshop_rig_t {
+			TempFolder                        m_folder{ "workshop" };
+			Store                             m_store;
+			Events                            m_events;
+			game_state_t                      m_state{ };
+			bool                              m_from_save{ };
+			bool                              m_coop_map{ };
+			std::uint32_t                     m_not_legal{ };
+			std::vector< workshop::result_t > m_shown;
+			workshop::FinishScreen*           m_panel{ };  // opens too, when there is one
+			workshop::WorkshopRun             m_run;
+			bool                              m_installed{ };
+
+			workshop_rig_t( ) {
+				m_store.open( m_folder.path( ) );
+
+				workshop::sources_t sources{ };
+				sources.m_events     = &m_events;
+				sources.m_store      = &m_store;
+				sources.m_state      = &m_state;
+				sources.m_from_save  = &from_save;
+				sources.m_has_entity = &coop_spawn_there;
+				sources.m_not_legal  = &not_legal;
+				sources.m_show       = &show;
+				sources.m_context    = this;
+				m_installed          = m_run.install( sources );
+			}
+
+			~workshop_rig_t( ) {
+				m_run.remove( );
+				m_store.close( );
+			}
+
+			static workshop_rig_t& rig( void* context ) {
+				return *static_cast< workshop_rig_t* >( context );
+			}
+
+			static bool from_save( void* context ) {
+				return rig( context ).m_from_save;
+			}
+
+			static bool coop_spawn_there( void* context, const char* class_name ) {
+				return rig( context ).m_coop_map && std::strcmp( class_name, "info_coop_spawn" ) == 0;
+			}
+
+			static std::uint32_t not_legal( void* context ) {
+				return rig( context ).m_not_legal;
+			}
+
+			static void show( void* context, const workshop::result_t& result ) {
+				rig( context ).m_shown.push_back( result );
+
+				if( rig( context ).m_panel )
+					rig( context ).m_panel->open( result );
+			}
+
+			void start_level( std::int32_t tick, const char* map, bool from_save ) {
+				m_from_save = from_save;
+				copy_text( m_state.m_map, map );
+				m_events.dispatch( level_start_event_t{ m_state.m_map, tick } );
+			}
+
+			// a level starts from its beginning, with the player there.
+			void start( std::int32_t tick, const char* map = first_map ) {
+				start_level( tick, map, false );
+				frame( tick, 0.0f );
+			}
+
+			// and from a save, somewhere in it.
+			void load_save( std::int32_t tick, const char* map = first_map ) {
+				start_level( tick, map, true );
+				frame( tick, far_away );
+			}
+
+			void end( std::int32_t tick ) {
+				m_events.dispatch( level_end_event_t{ m_state.m_map, tick } );
+			}
+
+			// one with the player this far from the level's start.
+			void frame( std::int32_t tick, float distance ) {
+				m_state.m_tick              = tick;
+				m_state.m_player.m_known    = true;
+				m_state.m_player.m_position = { 512.0f + distance, -64.0f, 128.0f };
+				step_frame( m_events, m_state );
+			}
+
+			void input( std::int32_t tick, const char* target, const char* class_name, const char* name,
+			            const char* parameter = "" ) {
+				m_events.dispatch( entity_input_event_t{ target, class_name, name, parameter, tick } );
+			}
+
+			// the relay at a map's exit, with what it always does.
+			void relay( std::int32_t tick ) {
+				input( tick, "@relay_pti_level_end", "logic_relay", "Trigger" );
+				input( tick, "@vote", "logic_script", "RunScriptCode", "callvote()" );
+				input( tick, "@playtest", "playtest_manager", "StopRecording" );
+			}
+
+			void fade( std::int32_t tick ) {
+				input( tick, "InstanceAuto35-exit_fade", "env_fade", "Fade" );
+			}
+
+			void text( std::int32_t tick ) {
+				input( tick, "@end_of_playtest_text", "game_text", "display" );
+			}
+
+			void way_out( std::int32_t tick ) {
+				input( tick, "@transition_script", "portal_stats_controller", "OnLevelEnd", "5" );
+			}
+
+			// a whole attempt of that length, written by the store's worker.
+			void play( std::int32_t ticks, const char* map = first_map ) {
+				start( 70, map );
+				frame( 80, far_away );
+				relay( 70 + ticks );
+				end( 270 + ticks );
+				reopen_store( );
+			}
+
+			void reopen_store( ) {
+				m_store.close( );
+				m_store.open( m_folder.path( ) );
+			}
+
+			const workshop::result_t& last( ) const {
+				return m_shown.back( );
+			}
+
+			// what the store has of a map.
+			chamber_stats_t stored( const char* map = first_map ) {
+				reopen_store( );
+
+				chamber_stats_t stats{ };
+				if( !m_store.chamber( map, workshop::category, stats ) )
+					stats = { };
+
+				return stats;
+			}
+
+			bool listens( ) const {
+				return m_events.listener_count( event_t::entity_input ) > 0 ||
+				       m_events.listener_count( event_t::frame ) > 0;
+			}
+
+			// a level like this one is left alone: nothing listens in it, and its end shows and stores nothing.
+			bool untimed( const char* map = first_map ) {
+				start( 70, map );
+				const bool heard = listens( );
+				frame( 80, far_away );
+				relay( 1070 );
+				end( 1100 );
+
+				return !heard && m_shown.empty( ) && stored( map ).m_attempts == 0;
+			}
+		};
+
+		// -- what ends a map --
+
+		sign_t sign_of( const char* target, const char* class_name, const char* input, const char* parameter = "" ) {
+			return workshop::read_sign( { target, class_name, input, parameter, 0 } );
+		}
+
+		// maps write names and inputs in any case, and scripts call the two functions among other things.
+		bool test_workshop_signs( ) {
+			const bool vote = sign_of( "@vote", "logic_script", "RunScriptCode", "callvote()" ) == sign_t::vote &&
+			                  sign_of( "", "logic_script", "runscriptcode", "CallVote( )" ) == sign_t::vote &&
+			                  sign_of( "a", "func_button", "RunScriptCode", "x = 1; RequestMapRating()" ) == sign_t::vote;
+
+			const bool text = sign_of( "@preview_complete_message", "game_text", "Display" ) == sign_t::text &&
+			                  sign_of( "preview_complete_message", "game_text", "display" ) == sign_t::text &&
+			                  sign_of( "@End_Of_Playtest_Text", "game_text", "Display" ) == sign_t::text &&
+			                  sign_of( "end_of_playtest_text", "game_text", "DISPLAY" ) == sign_t::text;
+
+			const bool change = sign_of( "@changelevel", "point_changelevel", "Changelevel", "x" ) == sign_t::change &&
+			                    sign_of( "@CHANGELEVEL", "point_changelevel", "ChangeLevel" ) == sign_t::change;
+
+			const bool others = sign_of( "exit_fade", "env_fade", "fade" ) == sign_t::fade &&
+			                    sign_of( "", "portal_stats_controller", "OnLevelEnd", "5" ) == sign_t::way_out;
+
+			return all_checks( "workshop signs", { vote, text, change, others } );
+		}
+
+		bool test_workshop_other_inputs( ) {
+			const bool scripts = sign_of( "@script", "logic_script", "RunScriptCode", "OpenDoor()" ) == sign_t::none &&
+			                     sign_of( "@vote", "logic_script", "Trigger", "callvote()" ) == sign_t::none;
+
+			// the relay may be disabled, so only what it does counts.
+			const bool relays = sign_of( "@relay_pti_level_end", "logic_relay", "Trigger" ) == sign_t::none &&
+			                    sign_of( "message", "game_text", "Display" ) == sign_t::none &&
+			                    sign_of( "@end_of_playtest_text", "game_text", "Kill" ) == sign_t::none;
+
+			const bool others = sign_of( "to_the_hub", "point_changelevel", "ChangeLevel" ) == sign_t::none &&
+			                    sign_of( "light", "light", "Fade" ) == sign_t::none &&
+			                    sign_of( "", "portal_stats_controller", "Kill" ) == sign_t::none;
+
+			const bool maps = workshop::workshop_map( first_map ) && workshop::workshop_map( "Workshop/1/a" ) &&
+			                  !workshop::workshop_map( "sp_a1_intro1" ) && !workshop::workshop_map( "" ) &&
+			                  !workshop::workshop_map( "puzzlemaker/preview" );
+
+			return all_checks( "workshop other inputs", { scripts, relays, others, maps } );
+		}
+
+		// -- the time --
+
+		// from the level's start to the first end, also with another in the same tick or a while later.
+		bool test_workshop_first_end( ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			rig.text( 1534 );
+			rig.relay( 1534 );
+			rig.relay( 1700 );
+			rig.input( 1800, "@changelevel", "point_changelevel", "Changelevel", "next" );
+			const bool once = rig.m_installed && rig.m_shown.size( ) == 1 && rig.last( ).m_ticks == 1464;
+			const bool name = std::strcmp( rig.last( ).m_map, first_map ) == 0;
+
+			// the way out alone ends nothing.
+			workshop_rig_t door;
+			door.start( 70 );
+			door.frame( 80, far_away );
+			door.way_out( 900 );
+			const bool way_out = door.m_shown.empty( );
+			door.relay( 1000 );
+			const bool later = door.m_shown.size( ) == 1 && door.last( ).m_ticks == 930;
+
+			const bool stored = rig.stored( ).m_attempts == 1 && door.stored( ).m_attempts == 1;
+			return all_checks( "workshop first end", { once, name, way_out, later, stored } );
+		}
+
+		// beside the start nothing happens at all, and the end still counts once the player was away.
+		bool test_workshop_start_reach( ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.relay( 80 );
+			rig.frame( 90, 182.0f );
+			rig.relay( 90 );
+			rig.frame( 100, workshop::start_reach );
+			rig.relay( 100 );
+			rig.text( 100 );
+			const bool nothing = rig.m_shown.empty( ) && rig.stored( ).m_attempts == 0;
+
+			// back beside the start, where some maps end.
+			rig.frame( 200, workshop::start_reach + 1.0f );
+			rig.frame( 900, 0.0f );
+			rig.relay( 1070 );
+			const bool counts = rig.m_shown.size( ) == 1 && rig.last( ).m_ticks == 1000 && rig.last( ).m_saved;
+
+			// the player comes in a few frames after the level: what the state has before that isn't their place.
+			workshop_rig_t late;
+			late.start_level( 70, first_map, false );
+			step_frame( late.m_events, late.m_state );
+			late.relay( 70 );
+			late.frame( 71, 0.0f );
+			late.relay( 72 );
+			const bool spawn = late.m_shown.empty( );
+
+			return all_checks( "workshop start reach", { nothing, counts, spawn } );
+		}
+
+		// a death loads the map's last save, and the attempt goes on: every try is in its time.
+		bool test_workshop_tries( ) {
+			workshop_rig_t death;
+			death.start( 70 );
+			death.frame( 80, far_away );
+			death.end( 3070 );
+			death.load_save( 2070 );
+			death.relay( 4070 );
+			const bool tries = death.last( ).m_ticks == 3000 + 2000 && death.last( ).m_saved && !death.last( ).m_from_save;
+
+			// each load a little past its save: the level's own clock is the least that it took.
+			workshop_rig_t loads;
+			loads.start( 70 );
+			for( std::int32_t tick = 1000; tick < 3000; tick += 100 ) {
+				loads.end( tick );
+				loads.load_save( tick + 34 );
+			}
+			loads.relay( 3070 );
+			const bool clock = loads.last( ).m_ticks == 3000 && loads.last( ).m_saved;
+
+			// a save that a restart or the end came before isn't the attempt's.
+			workshop_rig_t restarted;
+			restarted.start( 70 );
+			restarted.end( 1070 );
+			restarted.start( 70 );
+			restarted.frame( 80, far_away );
+			restarted.relay( 570 );
+			const bool fresh = restarted.last( ).m_ticks == 500 && restarted.last( ).m_saved;
+			restarted.end( 700 );
+			restarted.load_save( 400 );
+			restarted.relay( 600 );
+			const bool after_end = restarted.last( ).m_from_save && !restarted.last( ).m_saved;
+
+			const bool stored = death.stored( ).m_pb_ticks == 5000 && restarted.stored( ).m_attempts == 1;
+			return all_checks( "workshop tries", { tries, clock, fresh, after_end, stored } );
+		}
+
+		// an attempt that began from a save shows its time, but nobody knows what came before it.
+		bool test_workshop_from_save( ) {
+			workshop_rig_t rig;
+			rig.load_save( 2070 );
+			rig.relay( 2570 );
+			const bool loaded = rig.last( ).m_from_save && !rig.last( ).m_saved && rig.last( ).m_ticks == 500;
+
+			// a death in it goes on with it.
+			rig.end( 2600 );
+			rig.load_save( 2070 );
+			rig.end( 2170 );
+			rig.load_save( 2070 );
+			rig.relay( 2270 );
+			const bool death = rig.last( ).m_from_save && !rig.last( ).m_saved && rig.last( ).m_ticks == 300;
+
+			// another map's attempt isn't that save's.
+			workshop_rig_t other;
+			other.start( 70, other_version );
+			other.end( 1070 );
+			other.load_save( 500 );
+			other.relay( 700 );
+			const bool map = other.last( ).m_from_save && other.last( ).m_ticks == 200;
+
+			const bool stored = rig.stored( ).m_attempts == 0 && other.stored( ).m_attempts == 0;
+			return all_checks( "workshop from a save", { loaded, death, map, stored } );
+		}
+
+		// a savestate from before the end goes back into the attempt, whose end comes again.
+		bool test_workshop_savestate( ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			rig.relay( 1070 );
+			rig.frame( 1080, far_away );
+			rig.relay( 1090 );
+			const bool once = rig.m_shown.size( ) == 1;
+
+			rig.frame( 870, far_away );
+			rig.relay( 970 );
+			const bool again = rig.m_shown.size( ) == 2 && rig.last( ).m_ticks == 900;
+
+			return all_checks( "workshop savestate", { once, again } );
+		}
+
+		// -- what counts --
+
+		// what kept it from counting for one frame marks the attempt, and the next one counts again.
+		bool test_workshop_not_counting( ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.m_not_legal = cheats;
+			rig.frame( 80, far_away );
+			rig.m_not_legal = 0;
+			rig.frame( 90, far_away );
+			rig.relay( 170 );
+			const bool cheated = rig.last( ).m_not_legal == cheats && !rig.last( ).m_saved && rig.last( ).m_ticks == 100;
+			rig.end( 200 );
+
+			// also between the last frame and the end.
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			rig.m_not_legal = practice;
+			rig.relay( 170 );
+			rig.m_not_legal    = 0;
+			const bool at_end  = rig.last( ).m_not_legal == practice && !rig.last( ).m_saved;
+			const bool nothing = rig.stored( ).m_attempts == 0;
+			rig.end( 200 );
+
+			// a death doesn't wash it away, a restart does.
+			rig.start( 70 );
+			rig.m_not_legal = cheats;
+			rig.frame( 80, far_away );
+			rig.m_not_legal = 0;
+			rig.end( 100 );
+			rig.load_save( 90 );
+			rig.relay( 170 );
+			const bool death = rig.last( ).m_not_legal == cheats && !rig.last( ).m_saved;
+			rig.end( 200 );
+			rig.play( 500 );
+			const bool restart = !rig.last( ).m_not_legal && rig.last( ).m_saved && rig.stored( ).m_pb_ticks == 500;
+
+			return all_checks( "workshop not counting", { cheated, at_end, nothing, death, restart } );
+		}
+
+		// each file has a PB of its own, whatever the case of its name, and no chamber's list has it.
+		bool test_workshop_pb( ) {
+			workshop_rig_t rig;
+			rig.play( 1000 );
+			const bool first = rig.last( ).m_previous_pb == no_time && rig.last( ).m_saved;
+			rig.play( 1200 );
+			const bool slower = rig.last( ).m_previous_pb == 1000 && rig.last( ).m_saved;
+			rig.play( 900 );
+			const bool faster = rig.last( ).m_previous_pb == 1000;
+
+			// a new version of the map starts without one.
+			rig.play( 1100, other_version );
+			const bool version = rig.last( ).m_previous_pb == no_time;
+
+			// the game writes a map's name as it was asked for.
+			rig.play( 950, "workshop/42/My_Map" );
+			rig.play( 940, "Workshop/42/my_map" );
+			const bool letters = rig.last( ).m_previous_pb == 950;
+			const bool shown   = std::strcmp( rig.last( ).m_map, "Workshop/42/my_map" ) == 0;
+
+			const chamber_stats_t stats  = rig.stored( );
+			const bool            stored = stats.m_pb_ticks == 900 && stats.m_finished == 3 &&
+			                    rig.stored( other_version ).m_pb_ticks == 1100 &&
+			                    rig.stored( "workshop/42/my_map" ).m_finished == 2;
+
+			chamber_stats_t chamber{ };
+			const bool      apart = !rig.m_store.chamber( first_map, timer::cm_category, chamber );
+
+			return all_checks( "workshop pb", { first, slower, faster, version, letters, shown, stored, apart } );
+		}
+
+		// -- where nothing is timed --
+
+		// any other map, coop, challenge mode and a demo.
+		bool test_workshop_untimed( ) {
+			workshop_rig_t rig;
+			const bool     campaign = rig.untimed( "sp_a1_intro1" );
+
+			rig.m_state.m_coop_role = coop_role_t::host;
+			const bool host         = rig.untimed( );
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			const bool guest        = rig.untimed( );
+			rig.m_state.m_coop_role = coop_role_t::none;
+
+			// a coop map that somebody starts alone.
+			rig.m_coop_map   = true;
+			const bool alone = rig.untimed( );
+			rig.m_coop_map   = false;
+
+			rig.m_state.m_challenge_mode = true;
+			const bool challenge         = rig.untimed( );
+			rig.m_state.m_challenge_mode = false;
+
+			rig.m_state.m_demo_playback = true;
+			const bool demo             = rig.untimed( );
+			rig.m_state.m_demo_playback = false;
+
+			// and a map that is.
+			rig.start( 70 );
+			const bool timed = rig.listens( );
+			rig.end( 100 );
+			const bool stops = !rig.listens( );
+
+			return all_checks( "workshop untimed", { campaign, host, guest, alone, challenge, demo, timed, stops } );
+		}
+
+		// a demo of the map doesn't go on with the attempt before it.
+		bool test_workshop_demo_between( ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.end( 1070 );
+
+			rig.m_state.m_demo_playback = true;
+			rig.load_save( 500 );
+			rig.relay( 600 );
+			rig.end( 700 );
+			rig.m_state.m_demo_playback = false;
+			const bool demo             = rig.m_shown.empty( );
+
+			rig.load_save( 500 );
+			rig.relay( 700 );
+			const bool after = rig.last( ).m_from_save && rig.last( ).m_ticks == 200;
+
+			return all_checks( "workshop demo between", { demo, after } );
+		}
+
+		// without room for its listeners the map isn't timed, and none of them stays.
+		bool test_workshop_no_room( ) {
+			workshop_rig_t rig;
+			const auto     other = []( void*, const frame_event_t& ) {};
+
+			char contexts[ Events::max_listeners ]{ };
+			for( char& context : contexts )
+				rig.m_events.add_listener< frame_event_t >( other, &context );
+
+			rig.start( 70 );
+			const bool nothing = rig.m_events.listener_count( event_t::entity_input ) == 0;
+			rig.relay( 1070 );
+			rig.end( 1100 );
+
+			// an install without a source is refused.
+			workshop::WorkshopRun bare;
+			const bool            refused = !bare.install( { } );
+
+			return all_checks( "workshop no room", { nothing, rig.m_shown.empty( ), refused } );
+		}
+
+		// -- what the end shows --
+
+		// another level loads at once: the time is kept, but nobody could read a panel.
+		bool test_workshop_change_level( ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			rig.input( 1070, "@changelevel", "point_changelevel", "Changelevel", "sp_a1_intro1" );
+
+			const bool hidden = rig.m_shown.empty( );
+
+			// its map isn't there: the level is still running a second later.
+			rig.frame( 1070 + workshop::change_ticks - 1, far_away );
+			const bool waits = rig.m_shown.empty( );
+			rig.frame( 1070 + workshop::change_ticks, far_away );
+			rig.frame( 1071 + workshop::change_ticks, far_away );
+			const bool missing = rig.m_shown.size( ) == 1 && !rig.last( ).m_can_go_on && rig.last( ).m_ticks == 1000;
+
+			const chamber_stats_t stats  = rig.stored( );
+			const bool            stored = stats.m_pb_ticks == 1000 && stats.m_attempts == 1;
+
+			return all_checks( "workshop change of level", { hidden, waits, missing, stored } );
+		}
+
+		// whether Keep playing is offered at an end this long after a fade.
+		bool goes_on_after_fade( std::int32_t ticks ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			rig.fade( 9000 - ticks );
+			rig.relay( 9000 );
+
+			return rig.last( ).m_can_go_on;
+		}
+
+		// Keep playing needs a picture to go on with.
+		bool test_workshop_can_go_on( ) {
+			const bool faded = goes_on_after_fade( 0 ) || goes_on_after_fade( 100 ) ||
+			                   goes_on_after_fade( workshop::fade_ticks - 1 );
+			const bool long_ago = goes_on_after_fade( workshop::fade_ticks );
+
+			// the level's own fade-in, with the player still at the start, doesn't count.
+			workshop_rig_t start;
+			start.start( 70 );
+			start.fade( 72 );
+			start.frame( 80, far_away );
+			start.relay( 1070 );
+			const bool fade_in = start.last( ).m_can_go_on;
+
+			// a text says that nothing comes any more.
+			workshop_rig_t text;
+			text.start( 70 );
+			text.frame( 80, far_away );
+			text.text( 1070 );
+			const bool over = !text.last( ).m_can_go_on;
+
+			return all_checks( "workshop can go on", { !faded, long_ago, fade_in, over } );
+		}
+
+		// after Keep playing the map's way out shows the same result again, with nothing left to go on with.
+		bool test_workshop_way_out( ) {
+			workshop_rig_t rig;
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			rig.relay( 1070 );
+			const bool offered = rig.last( ).m_can_go_on;
+
+			rig.fade( 1170 );
+			rig.relay( 1180 );
+			const bool quiet = rig.m_shown.size( ) == 1;
+
+			rig.way_out( 1192 );
+			const bool back = rig.m_shown.size( ) == 2 && !rig.last( ).m_can_go_on && rig.last( ).m_ticks == 1000 &&
+			                  rig.last( ).m_previous_pb == no_time && rig.last( ).m_saved;
+
+			rig.text( 1198 );
+			const bool text   = rig.m_shown.size( ) == 3 && !rig.last( ).m_can_go_on;
+			const bool stored = rig.stored( ).m_attempts == 1;
+
+			return all_checks( "workshop way out", { offered, quiet, back, text, stored } );
+		}
+
+		// -- the panel --
+
+		// 24.40 against a PB of 24.85.
+		workshop::result_t finished( ) {
+			workshop::result_t result{ };
+			copy_text( result.m_map, first_map );
+			result.m_ticks       = 1464;
+			result.m_previous_pb = 1491;
+			result.m_saved       = true;
+			result.m_can_go_on   = true;
+
+			return result;
+		}
+
+		workshop::finish_view_t view_of( const workshop::result_t& result ) {
+			workshop::finish_view_t view{ };
+			workshop::build_finish( result, view );
+
+			return view;
+		}
+
+		// the time, the PB from before it and the difference.
+		bool test_workshop_finish_times( ) {
+			const workshop::finish_view_t pb     = view_of( finished( ) );
+			const bool                    faster = text_is( pb.m_name, "1737396944" ) && text_is( pb.m_time, "24.40" ) &&
+			                    text_is( pb.m_delta, "-0.45" ) && !pb.m_behind && pb.m_new_pb &&
+			                    text_is( pb.m_pb_label, "Previous PB" ) && text_is( pb.m_pb, "24.85" ) &&
+			                    text_is( pb.m_status, "Saved" ) && text_is( pb.m_fix, "" ) && pb.m_can_go_on;
+
+			workshop::result_t result            = finished( );
+			result.m_ticks                       = 1530;
+			const workshop::finish_view_t slow   = view_of( result );
+			const bool                    slower = text_is( slow.m_time, "25.50" ) && text_is( slow.m_delta, "+0.65" ) && slow.m_behind &&
+			                    !slow.m_new_pb && text_is( slow.m_pb_label, "PB" ) && text_is( slow.m_pb, "24.85" );
+
+			// the first time on a map is a PB too.
+			result.m_previous_pb                  = no_time;
+			result.m_can_go_on                    = false;
+			const workshop::finish_view_t first   = view_of( result );
+			const bool                    new_map = first.m_new_pb && !first.m_has_delta && text_is( first.m_delta, dash ) &&
+			                     text_is( first.m_pb, dash ) && !first.m_can_go_on;
+
+			return all_checks( "workshop finish times", { faster, slower, new_map } );
+		}
+
+		// an attempt that isn't kept is no PB, and the panel says what makes the next one count.
+		bool test_workshop_finish_not_saved( ) {
+			workshop::result_t result             = finished( );
+			result.m_not_legal                    = cheats;
+			result.m_from_save                    = true;
+			result.m_saved                        = false;
+			const workshop::finish_view_t cheated = view_of( result );
+			const bool                    cheat   = !cheated.m_new_pb && !cheated.m_saved && text_is( cheated.m_delta, "-0.45" ) &&
+			                   text_is( cheated.m_status, "Not saved \xC2\xB7 cheats were on" ) &&
+			                   text_is( cheated.m_fix, "Turn off sv_cheats" ) && text_is( cheated.m_pb_label, "PB" );
+
+			result.m_not_legal                      = practice;
+			const workshop::finish_view_t practised = view_of( result );
+			const bool                    mode      = text_is( practised.m_status, "Not saved \xC2\xB7 practice mode was on" ) &&
+			                  text_is( practised.m_fix, "Switch to Run mode" );
+
+			result.m_not_legal                   = 0;
+			const workshop::finish_view_t loaded = view_of( result );
+			const bool                    save   = !loaded.m_new_pb &&
+			                  text_is( loaded.m_status, "Not saved \xC2\xB7 the map was loaded from a save" ) &&
+			                  text_is( loaded.m_fix, "Restart to time the whole map" );
+
+			// the store couldn't open.
+			result.m_from_save                    = false;
+			const workshop::finish_view_t dropped = view_of( result );
+			const bool                    store   = !dropped.m_new_pb && text_is( dropped.m_status, "Not saved" );
+
+			return all_checks( "workshop finish not saved", { cheat, mode, save, store } );
+		}
+
+		bool log_next_map( void* context ) {
+			return finish_action( context, "next" );
+		}
+
+		bool there_is_one( void* ) {
+			return true;
+		}
+
+		bool refuse( void* context ) {
+			finish_action( context, "refused" );
+			return false;
+		}
+
+		// the panel over a running map, with everything it asks for logged.
+		struct panel_rig_t {
+			Ui                         m_ui;
+			Events                     m_events;
+			finish_log_t               m_log;
+			game_state_t               m_state{ };
+			workshop::finish_actions_t m_actions{ };
+			workshop::FinishScreen     m_panel;
+
+			panel_rig_t( ) {
+				copy_text( m_state.m_map, first_map );
+				m_actions.m_context = &m_log;
+				m_actions.m_restart = log_restart;
+				m_actions.m_leave   = log_leave;
+				m_actions.m_pause   = log_pause;
+				m_actions.m_resume  = log_resume;
+				m_actions.m_paused  = log_paused;
+			}
+
+			bool install( ) {
+				return m_panel.install( &m_ui, &m_events, m_actions );
+			}
+
+			// a new panel, with a clean log, and whether the key did just that.
+			bool key_does( std::int32_t key, const char* log ) {
+				m_panel.open( finished( ) );
+				m_log.m_log.clear( );
+				m_panel.key( key );
+
+				return text_is( m_log.m_log.c_str( ), log );
+			}
+
+			void frame( ) {
+				step_frame( m_events, m_state );
+			}
+		};
+
+		bool test_workshop_finish_keys( ) {
+			panel_rig_t rig;
+			const bool  opens = rig.install( ) && rig.m_panel.open( finished( ) ) && rig.m_panel.showing( ) &&
+			                   rig.m_panel.holding( ) && text_is( rig.m_log.m_log.c_str( ), "pause;" );
+
+			// Restart and Keep playing let the game run again first. Back's pause ends with the map.
+			const bool closes = rig.key_does( ui_key::r, "resume;restart;" ) && !rig.m_panel.showing( ) &&
+			                    rig.key_does( ui_key::enter, "resume;restart;" ) &&
+			                    rig.key_does( ui_key::numpad_enter, "resume;restart;" ) &&
+			                    rig.key_does( ui_key::escape, "resume;" ) && !rig.m_panel.showing( ) &&
+			                    rig.key_does( ui_key::b, "leave;" ) && !rig.m_panel.showing( ) && !rig.m_panel.holding( );
+
+			// without a next map its key does nothing, and any other key neither.
+			const bool none = !rig.m_panel.view( ).m_has_next && rig.key_does( ui_key::n, "" ) &&
+			                  rig.key_does( ui_key::w, "" ) && rig.m_panel.showing( );
+
+			// a map to go on to.
+			rig.m_actions.m_has_next = there_is_one;
+			rig.m_actions.m_next     = log_next_map;
+			const bool next          = rig.install( ) && rig.key_does( ui_key::n, "next;" ) && rig.m_panel.view( ).m_has_next &&
+			                  !rig.m_panel.showing( );
+
+			return all_checks( "workshop finish keys", { opens, closes, none, next } );
+		}
+
+		// nothing behind it but a black picture: only the buttons that do something close it.
+		bool test_workshop_finish_over_black( ) {
+			panel_rig_t rig;
+			rig.install( );
+			workshop::result_t result = finished( );
+			result.m_can_go_on        = false;
+
+			rig.m_panel.open( result );
+			rig.m_panel.key( ui_key::escape );
+			rig.m_panel.key( ui_key::escape );
+			const bool stays = rig.m_panel.showing( ) && rig.m_panel.holding( ) &&
+			                   text_is( rig.m_log.m_log.c_str( ), "pause;" );
+
+			// not even the game running on without it, as after a second Esc that the engine took.
+			rig.m_log.m_paused = true;
+			rig.frame( );
+			rig.m_log.m_paused = false;
+			rig.frame( );
+			const bool runs_on = rig.m_panel.showing( ) && !rig.m_panel.holding( );
+
+			// a restart may still be cancelled in the pre-run check, so it stays until the map goes, with its pause.
+			rig.install( );
+			rig.m_log.m_log.clear( );
+			rig.m_panel.open( result );
+			rig.m_panel.key( ui_key::r );
+			const bool waits = rig.m_panel.showing( ) && rig.m_panel.holding( ) &&
+			                   text_is( rig.m_log.m_log.c_str( ), "pause;restart;" );
+
+			rig.m_state.m_loading = true;
+			rig.frame( );
+			rig.m_state.m_loading = false;
+			const bool restart    = waits && !rig.m_panel.showing( );
+
+			// a Back that didn't work leaves it there, still holding the pause.
+			rig.m_actions.m_leave = refuse;
+			rig.install( );
+			rig.m_log.m_log.clear( );
+			rig.m_panel.open( result );
+			rig.m_panel.key( ui_key::b );
+			const bool refused = rig.m_panel.showing( ) && rig.m_panel.holding( ) &&
+			                     text_is( rig.m_log.m_log.c_str( ), "pause;refused;" );
+
+			return all_checks( "workshop finish over black", { stays, runs_on, restart, refused } );
+		}
+
+		// what else ends the panel, and that no pause is ended twice.
+		bool test_workshop_finish_endings( ) {
+			panel_rig_t rig;
+			const bool  uninstalled = !rig.m_panel.open( finished( ) ) && !rig.m_panel.showing( );
+			rig.install( );
+
+			// the map loads: its pause went with it.
+			rig.m_panel.open( finished( ) );
+			rig.m_state.m_loading = true;
+			rig.frame( );
+			rig.m_state.m_loading = false;
+			const bool loads      = !rig.m_panel.showing( ) && !rig.m_panel.holding( ) &&
+			                   text_is( rig.m_log.m_log.c_str( ), "pause;" );
+
+			// the pause ends without it, once it began.
+			rig.m_log.m_log.clear( );
+			rig.m_panel.open( finished( ) );
+			rig.frame( );
+			const bool waits   = rig.m_panel.showing( );
+			rig.m_log.m_paused = true;
+			rig.frame( );
+			rig.m_log.m_paused = false;
+			rig.frame( );
+			const bool elsewhere = waits && !rig.m_panel.showing( ) && text_is( rig.m_log.m_log.c_str( ), "pause;" );
+
+			// a game that can't pause runs on behind it.
+			rig.m_log.m_log.clear( );
+			rig.m_log.m_can_pause = false;
+			rig.m_panel.open( finished( ) );
+			const bool unpaused = rig.m_panel.showing( ) && !rig.m_panel.holding( );
+			rig.m_panel.key( ui_key::escape );
+			const bool runs = unpaused && !rig.m_panel.showing( ) && text_is( rig.m_log.m_log.c_str( ), "pause;" );
+
+			// the client goes while it is open: nothing listens any more.
+			rig.m_panel.open( finished( ) );
+			rig.m_panel.remove( );
+			const bool removed = !rig.m_panel.showing( ) && rig.m_events.listener_count( event_t::frame ) == 0;
+
+			return all_checks( "workshop finish endings", { uninstalled, loads, elsewhere, runs, removed } );
+		}
+
+		// the run and its panel: the end pauses the game, Keep playing lets the map's own exit run, and its black
+		// picture brings the same result back.
+		bool test_workshop_finish_comes_back( ) {
+			panel_rig_t    panel;
+			workshop_rig_t rig;
+			panel.install( );
+			rig.m_panel = &panel.m_panel;
+
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			rig.relay( 1070 );
+			const bool opens = panel.m_panel.showing( ) && panel.m_panel.view( ).m_can_go_on;
+			panel.m_panel.key( ui_key::escape );
+			const bool plays = !panel.m_panel.showing( ) && !panel.m_panel.holding( );
+
+			rig.fade( 1172 );
+			rig.way_out( 1192 );
+			const bool back = panel.m_panel.showing( ) && panel.m_panel.holding( ) &&
+			                  !panel.m_panel.view( ).m_can_go_on && text_is( panel.m_panel.view( ).m_time, "16.66" ) &&
+			                  panel.m_panel.view( ).m_new_pb;
+
+			// a text after it changes the panel that is there.
+			rig.text( 1198 );
+			const bool same = panel.m_panel.showing( ) &&
+			                  text_is( panel.m_log.m_log.c_str( ), "pause;resume;pause;" );
+
+			return all_checks( "workshop finish comes back", { opens, plays, back, same } );
+		}
+
+		// the time is kept without the panel too: its document or the whole UI missing.
+		bool test_workshop_finish_missing( ) {
+			workshop::FinishScreen panel;
+			workshop_rig_t         rig;
+			rig.m_panel = &panel;
+			rig.play( 1000 );
+
+			return !panel.showing( ) && rig.stored( ).m_pb_ticks == 1000;
+		}
+
+		constexpr test_t tests[]{
+		    { "workshop signs", test_workshop_signs },
+		    { "workshop other inputs", test_workshop_other_inputs },
+		    { "workshop first end", test_workshop_first_end },
+		    { "workshop start reach", test_workshop_start_reach },
+		    { "workshop tries", test_workshop_tries },
+		    { "workshop from a save", test_workshop_from_save },
+		    { "workshop savestate", test_workshop_savestate },
+		    { "workshop not counting", test_workshop_not_counting },
+		    { "workshop pb", test_workshop_pb },
+		    { "workshop untimed", test_workshop_untimed },
+		    { "workshop demo between", test_workshop_demo_between },
+		    { "workshop no room", test_workshop_no_room },
+		    { "workshop change of level", test_workshop_change_level },
+		    { "workshop can go on", test_workshop_can_go_on },
+		    { "workshop way out", test_workshop_way_out },
+		    { "workshop finish times", test_workshop_finish_times },
+		    { "workshop finish not saved", test_workshop_finish_not_saved },
+		    { "workshop finish keys", test_workshop_finish_keys },
+		    { "workshop finish over black", test_workshop_finish_over_black },
+		    { "workshop finish endings", test_workshop_finish_endings },
+		    { "workshop finish comes back", test_workshop_finish_comes_back },
+		    { "workshop finish missing", test_workshop_finish_missing },
+		};
+	}
+
+	test_table_t workshop_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

@@ -7,6 +7,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "workshop/workshop_run.h"
 
 #include <cstdio>
 #include <string>
@@ -25,10 +26,11 @@ namespace p2sr::tests {
 				m_store.close( );
 			}
 
-			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at ) {
+			void record( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t at,
+			             const char* category = "cm" ) {
 				attempt_t attempt{ };
 				copy_text( attempt.m_map, map );
-				std::snprintf( attempt.m_category, sizeof( attempt.m_category ), "cm" );
+				copy_text( attempt.m_category, category );
 				attempt.m_result     = result;
 				attempt.m_ticks      = ticks;
 				attempt.m_started_at = at;
@@ -49,6 +51,28 @@ namespace p2sr::tests {
 				return m_store.open( m_folder.path( ) );
 			}
 		};
+
+		// Recent PBs opens a chamber from each row, so a workshop map's newer PB gets none.
+		bool menu_view_without_workshop( ) {
+			menu_store_t store;
+
+			if( !store.fill( ) )
+				return false;
+
+			store.record( "workshop/42/a_map", attempt_result_t::finished, 900, 1500, workshop::category );
+			store.m_store.close( );
+
+			menu::menu_view_t view{ };
+			pb_t              newest{ };
+			const bool        stored = store.m_store.open( store.m_folder.path( ) ) &&
+			                    store.m_store.recent_pbs( &newest, 1 ) == 1 &&
+			                    std::strcmp( newest.m_map, "workshop/42/a_map" ) == 0;
+			menu::build_view( store.m_store, "", 1600, no_time, view );
+
+			return stored && view.m_recent_count == 2 &&
+			       std::strcmp( view.m_recent[ 0 ].m_name, "Portal Carousel" ) == 0 &&
+			       std::strcmp( view.m_recent[ 1 ].m_name, "Smooth Jazz" ) == 0;
+		}
 
 		// no chamber to continue, or one without a WR: dashes.
 		bool menu_view_without_times( Store& store ) {
@@ -132,7 +156,7 @@ namespace p2sr::tests {
 				std::printf( "  recent: %zu, %s / %s\n", view.m_recent_count, view.m_recent[ 0 ].m_ago,
 				             view.m_recent[ 1 ].m_name );
 
-			return card && recent && menu_view_without_times( store.m_store ) &&
+			return card && recent && menu_view_without_workshop( ) && menu_view_without_times( store.m_store ) &&
 			       menu_view_with_board_times( store.m_store );
 		}
 

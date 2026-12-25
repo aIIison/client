@@ -7,6 +7,14 @@ namespace p2sr::sdk {
 
 	struct edict_t;
 
+	// how the level that runs began: eLoadType below (edict.h).
+	enum MapLoadType_t : std::int32_t {
+		MapLoad_NewGame    = 0,  // map, restart_level, and a changelevel without a landmark
+		MapLoad_LoadGame   = 1,  // a save, also the one that a death loads
+		MapLoad_Transition = 2,  // from the level before it
+		MapLoad_Background = 3,
+	};
+
 	// the server's CGlobalVars, as the public Alien Swarm SDK lays it out (globalvars_base.h, edict.h). Portal
 	// 2 itself reads tickcount at 0x18 and pEdicts at 0x58, which pins the layout (docs/re/engine_events.md).
 	struct CGlobalVars {
@@ -43,6 +51,7 @@ namespace p2sr::sdk {
 
 	static_assert( offsetof( CGlobalVars, tickcount ) == 0x18, "CGlobalVarsBase ABI changed" );
 	static_assert( offsetof( CGlobalVars, mapname ) == 0x3c, "CGlobalVars ABI changed" );
+	static_assert( offsetof( CGlobalVars, eLoadType ) == 0x48, "CGlobalVars ABI changed" );
 	static_assert( offsetof( CGlobalVars, pEdicts ) == 0x58, "CGlobalVars ABI changed" );
 
 }

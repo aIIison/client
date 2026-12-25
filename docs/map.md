@@ -48,6 +48,7 @@ src/
     run/               one attempt: challenge mode timer, restart, instant restart, ghost, route line, attempt stats, Run mode, pre-run check
     fullgame/          the fullgame timer, its screen, and speedrun.com's boards and demos
     challenge_mode/    the chamber browser, the chamber panel and the run-finished panel
+    workshop/          workshop maps: what ends one, an attempt's time and PB, and the panel at its end
     boards/            leaderboard data, watching a run from the boards, the playback controls
     triggers/          split triggers: files, matching, editor, page and the sets we ship
     viewsnaps/         viewsnap routes: files, editor, page and the routes we ship
@@ -110,7 +111,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `loading( )` | loading and boot screens, instant savestates; closing and starting the game again | `loading_part`, `loading_restart` |
 | `settings( )` | feature rows, Settings and its pages, the game's own options, custom actions | `settings_part`, `settings_options`, `settings_game_config`, `settings_pages` |
 | `mods( )` | mods, modpacks and their pages | `mods_part` |
-| `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
+| `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, a workshop map's time, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
 | `menus( )` | main menu, challenge mode browser, leaderboards; Full game and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
@@ -232,6 +233,11 @@ Only the run's own maps count: `run_map` says which those are (the official maps
 in challenge mode or in a demo never is one. On any other map a run that is open waits (`Timer::waiting`): no rule
 fires, no time counts and nothing splits, until one of its own maps loads. A run that ends with a map ends when the map
 that map leads to (`leads_to`) loads right after it. Leaving to the menu, or loading any other map, doesn't end it.
+
+A workshop map played alone is timed by `WorkshopRun` (`src/features/workshop/workshop_run.cpp`), from the level's start
+to the first input that ends the map (`read_sign( )` in `workshop_end.cpp`). It stores the result in a category of its
+own, and `FinishScreen` (`workshop_finish.cpp`) shows it over the paused map, before the map's own exit fades to black
+([re/frontend.md](re/frontend.md), "The end of a workshop map").
 
 ## Adding something
 

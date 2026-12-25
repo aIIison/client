@@ -5,6 +5,7 @@
 #include "display_format.h"
 #include "text.h"
 #include "run/timer.h"
+#include "workshop/workshop_run.h"
 
 #include <array>
 #include <cstdio>
@@ -122,8 +123,12 @@ namespace p2sr::menu {
 		std::array< pb_t, max_store_history > pbs{ };
 		const std::size_t                     count = store.recent_pbs( pbs.data( ), pbs.size( ) );
 		for( std::size_t index = 0; index < count && view.m_recent_count < menu_view_t::max_recent; ++index ) {
-			// a chamber's older PBs leave its row to the newest.
+			// a row opens its chamber, and a workshop map has no place to open yet.
 			const pb_t& pb = pbs[ index ];
+			if( std::strcmp( pb.m_category, workshop::category ) == 0 )
+				continue;
+
+			// a chamber's older PBs leave its row to the newest.
 			if( listed( view, pb.m_map ) )
 				continue;
 

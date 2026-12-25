@@ -116,7 +116,7 @@ namespace p2sr {
 
 	void MenusPart::resume_from_console( ) {
 		// is the game still paused, and by the console alone?
-		if( !m_pause_takeover.game_ui_visible( ) || m_pause.showing( ) )
+		if( !m_pause_takeover.game_ui_visible( ) || m_pause.showing( ) || panel_holds_pause( ) )
 			return;
 
 		// at once, as the stock panel's own close; else with a command, which waits its turn.

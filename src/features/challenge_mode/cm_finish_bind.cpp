@@ -106,31 +106,22 @@ namespace p2sr::cm {
 
 	// the finished attempt.
 	void CmFinishScreen::bind_finish( model_binder_t& bind ) {
+		bind_result( bind, m_view );
 		bind.value( "eyebrow", m_view.m_eyebrow );
 		bind.value( "name", m_view.m_name );
-		bind.value( "time", m_view.m_time );
-		bind.value( "delta", m_view.m_delta );
-		bind.value( "pb_label", m_view.m_pb_label );
-		bind.value( "pb", m_view.m_pb );
 		bind.value( "golds", m_view.m_golds );
 		bind.value( "sum_of_best", m_view.m_sum_of_best );
 		bind.value( "rank", m_view.m_rank );
 		bind.value( "world_record", m_view.m_world_record );
 		bind.value( "gap_label", m_view.m_gap_label );
 		bind.value( "gap", m_view.m_gap );
-		bind.value( "status", m_view.m_status );
-		bind.value( "fix", m_view.m_fix );
 		bind.value( "boards", m_view.m_boards );
 		bind.value( "next_label", m_view.m_next_label );
 		bind.value( "partner_wait", m_view.m_partner_wait );
 
-		bind.value( "has_delta", m_view.m_has_delta );
-		bind.value( "behind", m_view.m_behind );
 		bind.value( "has_gap", m_view.m_has_gap );
 		bind.value( "gap_behind", m_view.m_gap_behind );
 		bind.value( "board_known", m_view.m_board_known );
-		bind.value( "new_pb", m_view.m_new_pb );
-		bind.value( "saved", m_view.m_saved );
 		bind.value( "golds_shown", m_view.m_golds_shown );
 		bind.value( "boards_problem", m_view.m_boards_problem );
 		bind.value( "coop_guest", m_view.m_coop_guest );

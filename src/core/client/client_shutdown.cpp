@@ -175,6 +175,7 @@ namespace p2sr {
 	void Client::remove_menus( ) {
 		// the menu and the HUD read the timer and the triggers split it, so the timer goes last of them, before
 		// the store it records into. the browser reads the session stats and the store, and the menu opens it.
+		menus( ).m_workshop_finish.remove( );
 		menus( ).m_cm_finish.remove( );
 		menus( ).m_cm.remove( );
 
@@ -247,7 +248,8 @@ namespace p2sr {
 		demos( ).m_watched_run.remove( );
 		run( ).m_timer.remove( );
 
-		// the fullgame timer records into the store too.
+		// the fullgame timer and the workshop maps' record into the store too.
+		run( ).m_workshop.remove( );
 		run( ).m_fullgame.remove( );
 	}
 

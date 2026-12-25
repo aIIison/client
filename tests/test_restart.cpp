@@ -296,7 +296,7 @@ namespace p2sr::tests {
 
 		// out of challenge mode each start kind of the fullgame category starts again.
 		bool level_plans( const plan_choices_t& c, const game_state_t& level ) {
-			// without a fullgame timer only chambers restart.
+			// without a fullgame timer only levels restart.
 			if( !plans( plan_reset( level, nullptr, nullptr ), reset_kind_t::unavailable, nullptr ) )
 				return false;
 
@@ -416,6 +416,28 @@ namespace p2sr::tests {
 			return plans( plan_reset( menu, c.chapter, c.fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
+		// a workshop map played alone restarts as a level, whatever category is picked, also without a fullgame timer.
+		bool workshop_plans( const plan_choices_t& c ) {
+			game_state_t workshop{ };
+			copy_text( workshop.m_map, "workshop/1789036384593120/1737396944" );
+
+			if( !plans( plan_reset( workshop, c.full, c.fresh ), reset_kind_t::chamber, "restart_level" ) ||
+			    !plans( plan_reset( workshop, c.full, c.vault ), reset_kind_t::chamber, "restart_level" ) ||
+			    !plans( plan_reset( workshop, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" ) )
+				return false;
+
+			// in coop the category's run starts again, as in any other map.
+			workshop.m_coop_role = coop_role_t::host;
+
+			if( !plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::coop_map,
+			            fullgame::start_plan( *c.amc, *c.fresh ).m_map ) )
+				return false;
+
+			workshop.m_coop_role = coop_role_t::guest;
+
+			return plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::host_run, nullptr );
+		}
+
 		// what the restart key does in each place the player can be.
 		bool test_reset_plans( ) {
 			const plan_choices_t choices{ };
@@ -431,7 +453,7 @@ namespace p2sr::tests {
 
 			return chamber_plans( choices ) && level_plans( choices, level ) && coop_plans( choices, coop ) &&
 			       online_host_plans( choices, coop ) && solo_plans( choices, level, coop ) &&
-			       practice_plans( choices, level, coop );
+			       practice_plans( choices, level, coop ) && workshop_plans( choices );
 		}
 
 		// which of them start the run again: Reload level and the pause menu's name for Restart ask this.
@@ -780,8 +802,8 @@ namespace p2sr::tests {
 			if( !rig.m_started.empty( ) || !rig.m_loaded.empty( ) || !rig.m_commands.empty( ) )
 				return false;
 
-			return rig.m_toasts.size( ) == 1 &&
-			       rig.m_toasts[ 0 ] == "Reload level works in challenge mode and Practice. Restart starts your run again.";
+			return rig.m_toasts.size( ) == 1 && rig.m_toasts[ 0 ] == "Reload level works in challenge mode, workshop maps "
+			                                                         "and Practice. Restart starts your run again.";
 		}
 
 		// a guest's too, whose run the host would reset for both.
@@ -796,6 +818,25 @@ namespace p2sr::tests {
 			rig.m_state.m_splitscreen = true;
 
 			return !asked && rig.m_asked == 0 && !rig.m_restart.waiting( ) && rig.m_toasts.size( ) == 2;
+		}
+
+		// in a workshop map both restart the level, and a run that waits meanwhile stays.
+		bool workshop_map_restarts( reset_rig_t& rig ) {
+			copy_text( rig.m_state.m_map, "workshop/1789036384593120/1737396944" );
+			rig.m_state.m_coop_role   = coop_role_t::none;
+			rig.m_state.m_splitscreen = false;
+			const bool restarted      = rig.m_restart.request( ) && rig.m_restart.request_reload( );
+
+			return restarted && rig.m_commands == std::vector< std::string >{ "restart_level", "restart_level" } &&
+			       rig.m_fullgame.state( ) == timer::timer_state_t::running && rig.m_resets == 0 &&
+			       rig.m_started.empty( ) && rig.m_loaded.empty( ) && rig.m_toasts.empty( );
+		}
+
+		bool test_restart_workshop_map( ) {
+			const TempFolder folder{ "restart_workshop" };
+			reset_rig_t      rig;
+
+			return rig.install( folder.path( ) ) && play_solo_run( rig ) && workshop_map_restarts( rig );
 		}
 
 		// in challenge mode and in Practice Reload level restarts the level, and says nothing.
@@ -1086,6 +1127,7 @@ namespace p2sr::tests {
 		    { "restart Solo Co-op run", test_solo_reset },
 		    { "restart level as an online host", test_online_host_restart },
 		    { "restart Reload level", test_reload_level },
+		    { "restart workshop map", test_restart_workshop_map },
 		};
 	}
 

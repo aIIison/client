@@ -42,7 +42,8 @@ namespace p2sr::sandbox {
 	      m_game_options( m_ui, m_config, m_settings, m_menu_sounds ),
 	      m_custom_actions( m_ui, m_config, m_game_options ), m_viewsnaps( m_ui, m_config, m_settings ),
 	      m_sar_import( m_ui, m_config, m_game_options ), m_triggers( m_ui, m_settings ), m_pause( m_ui ),
-	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ) {
+	      m_loading( m_ui ), m_coop_lobby( m_ui ), m_console( m_ui ), m_chat( m_ui ), m_cm_finish( m_ui ),
+	      m_workshop_finish( m_ui ) {
 		std::printf( "ui_sandbox %s: %s\n", version( ), options.m_document.c_str( ) );
 	}
 
@@ -255,8 +256,8 @@ namespace p2sr::sandbox {
 		m_device->Clear( 0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB( 42, 46, 51 ), 1.0f, 0 );
 
 		// --pause and --console: a stand-in for the game's frame, with hard edges, so the blurred backdrop behind the
-		// pause menu, the chamber behind the run-finished panel and the game below the console's bar can be seen.
-		const bool panels = m_options.m_console || m_options.m_cm_finish || m_options.m_chat;
+		// pause menu, the map behind a finished attempt's panel and the game below the console's bar can be seen.
+		const bool panels = m_options.m_console || m_options.m_cm_finish || m_options.m_workshop_finish || m_options.m_chat;
 
 		if( m_options.m_pause || panels )
 			paint_game_frame( static_cast< std::int32_t >( parameters.BackBufferWidth ),
@@ -363,6 +364,9 @@ namespace p2sr::sandbox {
 
 		if( m_options.m_cm_finish )
 			m_cm_finish.frame( );
+
+		if( m_options.m_workshop_finish )
+			m_workshop_finish.frame( );
 
 		if( m_options.m_coop_lobby )
 			m_coop_lobby.frame( );

@@ -22,6 +22,7 @@
 #include "sample_game_options.h"
 #include "sample_triggers.h"
 #include "sample_cm_finish.h"
+#include "sample_workshop_finish.h"
 #include "sample_pause.h"
 #include "sample_player.h"
 #include "sample_loading.h"
@@ -175,8 +176,10 @@ namespace p2sr::sandbox {
 		// [pb|wr|friends|splits|splits-best|splits-wr|splits-run|splits-pick|
 		// browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
 		std::string m_cm_finish_state;
-		std::string m_mid;     // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
-		std::string m_toasts;  // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
+		bool        m_workshop_finish{ };
+		std::string m_workshop_finish_state;  // --workshop-finish [pb|first|slower|cheated|save|long|black|next]
+		std::string m_mid;                    // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
+		std::string m_toasts;                 // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 
 		// --record <folder>: --frames pictures at --fps in one run, each frame a fixed step on from the last (the UI's
 		// clock too), saved as <folder>/00000.bmp on, after --warmup frames that aren't saved; --timeline <file> plays
@@ -457,6 +460,9 @@ namespace p2sr::sandbox {
 
 		// --cm-finish: the run-finished panel over a finished chamber.
 		SampleCmFinish m_cm_finish;
+
+		// --workshop-finish: the panel at a workshop map's end.
+		SampleWorkshopFinish m_workshop_finish;
 
 		// --record and --timeline.
 		Timeline                         m_timeline;

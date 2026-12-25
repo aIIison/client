@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "find_or_add.h"
+#include "workshop/workshop_end.h"
 
 #include <cmath>
 #include <cstdio>
@@ -44,14 +45,14 @@ namespace p2sr::restart {
 	                         const fullgame::start_choice_t* choice, bool practice ) noexcept {
 		const bool guest = state.m_coop_role == coop_role_t::guest;
 
-		// in practice the level restarts as a chamber does, whatever the
-		// map; the same commands restart a level out of challenge
-		// mode (docs/re/restart.md).
-		const bool level = state.m_map[ 0 ] && ( state.m_challenge_mode || practice );
+		// in practice the level restarts as a chamber does, whatever the map, and so does a workshop map played alone.
+		// the same commands restart a level out of challenge mode (docs/re/restart.md).
+		const bool in_workshop = state.m_coop_role == coop_role_t::none && workshop::workshop_map( state.m_map );
+		const bool level       = state.m_map[ 0 ] && ( state.m_challenge_mode || practice || in_workshop );
 		if( level || !category || !choice ) {
 			if( !level )
 				return { reset_kind_t::unavailable, nullptr,
-				         "[p2sr] restart: only in challenge mode, or any map in practice" };
+				         "[p2sr] restart: only in challenge mode, a workshop map, or any map in practice" };
 
 			// the host's restart restarts both players, as the stock one does.
 			// the host's server takes the same command from its guest, as from
@@ -195,7 +196,7 @@ namespace p2sr::restart {
 		if( !resets_run( plan( ).m_kind ) )
 			return request( );
 
-		tell( "Reload level works in challenge mode and Practice. Restart starts your run again." );
+		tell( "Reload level works in challenge mode, workshop maps and Practice. Restart starts your run again." );
 		return false;
 	}
 

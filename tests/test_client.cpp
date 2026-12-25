@@ -1196,6 +1196,70 @@ namespace p2sr::tests {
 			return right;
 		}
 
+		// a workshop map in the whole client: its end is judged as a chamber's attempt, and opens the panel. here nothing
+		// tells how the level began, so Practice is the first of two reasons not to keep it.
+		bool workshop_end_opens_panel( marked_runs_t& runs ) {
+			Events&       events = runs.m_client.events( );
+			game_state_t& state  = runs.m_state;
+			console_connect( &keep_console );
+			g_console.clear( );
+
+			state.m_player.m_known = true;
+			load_map( events, state, runs.m_frame, "workshop/42/a_map", 70 );
+			state.m_player.m_position = { 1000.0f, 0.0f, 0.0f };
+			frame_at( events, state, runs.m_frame, 80 );
+			runs.visit_practice( );
+			events.dispatch( entity_input_event_t{ "@vote", "logic_script", "RunScriptCode", "callvote()", 170 } );
+			console_connect( nullptr );
+
+			const workshop::FinishScreen& panel = runs.m_client.menus( ).m_workshop_finish;
+			const bool                    told  = g_console.find( "workshop map finished: workshop/42/a_map in 100 ticks, not saved" ) !=
+			                  std::string::npos;
+
+			return told && panel.showing( ) && std::strcmp( panel.view( ).m_name, "a_map" ) == 0 &&
+			       std::strcmp( panel.view( ).m_time, "1.66" ) == 0 &&
+			       std::strcmp( panel.view( ).m_status, "Not saved \xC2\xB7 practice mode was on" ) == 0;
+		}
+
+		bool pause_holds( void* ) {
+			return true;
+		}
+
+		// the pause behind that panel stays its own, whatever closes over it: the pause menu, or the console.
+		bool workshop_panel_keeps_pause( Client& client ) {
+			MenusPart&                 menus = client.menus( );
+			workshop::finish_actions_t actions{ };
+			actions.m_pause = pause_holds;
+
+			const bool installed = menus.m_workshop_finish.install( &client.ui( ), &client.events( ), actions );
+			const bool before    = menus.panel_holds_pause( ) || menus.keep_pause_closed( );
+			const bool opened    = menus.m_workshop_finish.open( { } );
+
+			return installed && !before && opened && menus.panel_holds_pause( ) && menus.keep_pause_closed( );
+		}
+
+		bool test_client_workshop_map( ) {
+			const TempFolder temp{ "client_workshop_map" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			const bool opens = workshop_end_opens_panel( runs );
+			const bool keeps = workshop_panel_keeps_pause( runs.m_client );
+
+			// the client closes with the panel open.
+			runs.stop( );
+			const bool closed = !runs.m_client.menus( ).m_workshop_finish.showing( ) &&
+			                    !runs.m_client.menus( ).panel_holds_pause( );
+
+			if( !( opens && keeps && closed ) )
+				std::printf( "  opens=%d keeps=%d closed=%d console=%s\n", opens, keeps, closed, g_console.c_str( ) );
+
+			return opens && keeps && closed;
+		}
+
 		// the coop lobby's Start begins a new run on the category's first map only, and never from a challenge mode
 		// session: on a later map a run goes on, as when its partner comes back.
 		bool test_client_lobby_begins_run( ) {
@@ -1308,6 +1372,7 @@ namespace p2sr::tests {
 		    { "client_chapter_setups", test_client_chapter_setups },
 		    { "client_run_and_chamber", test_client_run_and_chamber },
 		    { "client_play_over_run", test_client_play_over_run },
+		    { "client_workshop_map", test_client_workshop_map },
 		    { "client_lobby_begins_run", test_client_lobby_begins_run },
 		    { "client_reload_level", test_client_reload_level },
 		    { "client_load_delay_session", test_client_load_delay_session },

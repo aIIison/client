@@ -1,0 +1,74 @@
+<rml>
+<head>
+	<title>Map finished</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/rcss" href="../../theme/finish.rcss"/>
+	<!--
+		The panel at a workshop map's end, over the paused map, bound to the
+		'workshop_finish' data model from features/workshop: the time against
+		the PB, whether it was saved (else fix says what makes the next one
+		count), and what to do next. has_next is false without a next map, and
+		can_go_on when the map left a black picture: then only the other
+		buttons close the panel.
+	-->
+	<style>
+		.map-window {
+			width: 720dp;
+			max-width: 94%;
+			padding: 32dp;
+			gap: 28dp;
+		}
+
+		.fix {
+			margin-top: 6dp;
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.times {
+			align-items: flex-end;
+		}
+
+		.times .stat-line {
+			padding-bottom: 4dp;
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="workshop_finish" data-event-keydown="key(ev.key_identifier)">
+	<div class="card map-window">
+		<div class="column">
+			<span class="eyebrow">Workshop map</span>
+			<span class="chamber-name">{{ name }}</span>
+			<div class="row result-status" data-class-problem="!saved">
+				<img class="swap" data-class-hidden="saved" src="../../theme/icons/warning.tga"/>
+				<img class="swap" data-class-hidden="!saved" src="../../theme/icons/check.tga"/>
+				<span>{{ status }}</span>
+			</div>
+			<span class="fix swap" data-class-hidden="fix == ''">{{ fix }}</span>
+		</div>
+
+		<div class="row spread times">
+			<div class="row clock">
+				<div class="stat large">
+					<div class="stat-label">Final time <span class="badge accent swap" data-class-hidden="!new_pb">New PB</span></div>
+					<div class="stat-value">{{ time }}</div>
+				</div>
+				<div class="stat small">
+					<div class="stat-label">Gap to PB</div>
+					<div class="stat-value" data-class-behind="has_delta &amp;&amp; behind" data-class-ahead="saved &amp;&amp; has_delta &amp;&amp; !behind" data-class-empty="!has_delta">{{ delta }}</div>
+				</div>
+			</div>
+			<div class="stat-line"><span>{{ pb_label }}</span><span class="stat-line-value">{{ pb }}</span></div>
+		</div>
+
+		<div class="row spread finish-foot">
+			<div class="row buttons">
+				<div class="button primary" data-event-click="restart()"><img src="../../theme/icons/restart.tga"/>Restart<span class="kbd on-accent">R</span></div>
+				<div class="button" data-class-disabled="!has_next" data-event-click="next()"><img src="../../theme/icons/chevron-right.tga"/>{{ has_next ? 'Next map' : 'No next map' }}<span class="kbd">N</span></div>
+				<div class="button" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back<span class="kbd">B</span></div>
+			</div>
+			<div class="button quiet swap" data-class-hidden="!can_go_on" data-event-click="close()">Keep playing<span class="kbd">Esc</span></div>
+		</div>
+	</div>
+</body>
+</rml>

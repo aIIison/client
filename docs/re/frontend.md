@@ -13,6 +13,12 @@ Task 2.6 (#16) and the menu cursor (#177). Format: [README](README.md).
 | Windows | `bin/inputsystem.dll` | `8ee9c170e64a240f020b44c00072de7879b18913bbaae259574c0b9d9a79d69b` | menu cursor (#177) |
 | Linux | `bin/linux32/engine.so` | `3bdd4bf75ed7e03e` (first 16) | |
 | Linux | `bin/linux32/vgui2.so` | `24eeefe0a1c954d2` (first 16) | stripped |
+| Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | build 27196539; a workshop map's end (#1904) |
+| Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | the same |
+| Windows | `portal2/bin/server.dll` | `012cfbc85e21797237a585d5e89050bf63f45a2cfee499587d3ce678266c84ad` | the same |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | the same |
+| Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` | the same |
+| Linux | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` | the same |
 
 Copies were opened with IDA (idalib); the game folder was only read. The menu cursor's
 facts (#177) were read with REA (Ghidra provider) from copies in `research/rea/bin/`; where
@@ -893,3 +899,61 @@ is above.
 - **Status:** unit tested (`demo from map`). `tests/game/demo_from_map.cfg` plays a demo from a normal map and from a
   challenge mode chamber. Without the wrapper the game ended or the demo stopped (Windows); with it both play, on
   Windows with instant savestates too, and on Linux.
+
+### The end of a workshop map (#1904)
+
+No signature and no new hook. A workshop map tells that it is over by the inputs its entities get, which the bridge
+already sends as `entity_input` ([engine_events.md](engine_events.md)), and the client pauses the game there, before the
+picture goes black.
+
+- **Declared in:** `src/features/workshop/workshop_end.cpp` (the inputs), `src/source_sdk/server/global_vars.h`
+  (`eLoadType`).
+- **Module:** `server`, `client` and `engine` of build 27196539, both OSes (the table above).
+- **What the stock game does:** the relay `@relay_pti_level_end` at the exit sends `RunScriptCode callvote()` to `@vote`,
+  whose script calls `RequestMapRating( )` (`server.dll` `0x102940c0`, `server.so` `0xb03230`). That raises the event
+  `OnRequestMapRating`. `CUIGameData::OnEvent` (`client.dll` `0x1030da70`, its branch at `0x1030ea70`; `client.so`
+  `0xc4ec40`, `0xc4fc73`) drops it while `cm_current_community_map` is 0. Otherwise `RunFrame` (`client.dll` `0x10309180`,
+  then `0x103414e0`; `client.so` `0xc4e0f0`) opens the rating dialog, which has Next puzzle but no restart. Only the
+  game's own workshop screens set the variable (`client.dll` `0x102fc260`, 9 callers), so a map started with `map` shows
+  nothing at its end, with or without the client. `hide_stock_menu` works outside of maps only, and `NO GAME SESSION`
+  (`engine.dll` `0x10095f00`) is printed once a level is connected without a match session: neither has a part in it.
+- **Why the picture stays black:** the exit elevator, in 85 of the 168 maps below, sends `Fade` to an `env_fade` with
+  spawnflag 8, "stay out" (`server.so` `0x7b6e50`), 1.7 s after the relay. The client keeps such a fade alive every
+  frame (`client.dll` `0x101dc6a0`, `client.so` `0xdb79a0`) and clears fades only when a level starts (`0x101dc900`,
+  `0xdb69e0`). The game's own `portal_stats_controller` (made by `server.so` `0xa07b00`) gets `OnLevelEnd` 2 s after the
+  relay and looks for a next map, which no workshop map has.
+- **What the client takes as the end,** once per attempt: `RunScriptCode` with `callvote` or `RequestMapRating`, `Display`
+  on `@preview_complete_message` or `@end_of_playtest_text` (also without the `@`), and `ChangeLevel` on `@changelevel`.
+  The case differs: the game's scripts send `display` and `Changelevel`. The relay's own `Trigger` isn't one, as it also
+  comes to a disabled relay (`CLogicRelay`, `server.so` `0x8893f0`; `entity_input` is sent before the entity looks at
+  it). All 172 relays call `callvote()` in the tick they fire. `@preview_restart_trigger` needs no rule: only the puzzle
+  maker's preview enables it, and its text comes 2 s before its restart. `OnLevelEnd` and the texts are the way out:
+  after them there is nothing left to see. A `ChangeLevel` shows no panel, as the level goes at once. When the level still
+  runs a second later, its map isn't there, and the panel opens.
+- **The maps:** the entities of 231 workshop maps, 168 of them for single player, were read by a script. Eight have a vote
+  button or trigger 48 to 182 units from the start; the nearest real end is 294 units from it, so an end counts only once
+  the player has been more than 256 units away. Two maps never fire their relay and have no end at all.
+- **How a level began:** `eLoadType`, `gpGlobals` `+0x48`, which `LevelInit` sets (`server.dll` `0x101722e0`): 0 for `map`,
+  `restart_level` and `changelevel` (`engine.dll` `0x101a6ed2`, `0x101a7020`), 1 for a save (`0x101a5c4d`), 2 for a level
+  change with a landmark (`0x101a70d0`), 3 for a background map. A death sends `reload` (`server.dll` `0x101ed710`,
+  `server.so` `0x922bc0`), which loads the map's last save, or starts the map again without one (`engine.dll`
+  `0x1019b4b0`).
+- **Coop maps** have an `info_coop_spawn` (`CInfo_Coop_Spawn`, a networked entity: `server.so` `0x9d8450`, `0x9d8250`), so
+  a look through the server's edicts finds it, also when somebody plays the map alone. Both this and `eLoadType` can be
+  read at `level_start`, which comes before the server's first simulated tick.
+- **Used by:** `workshop::read_sign`, `WorkshopRun`, `EngineBridge::level_from_save`, `EngineBridge::server_has`.
+- **Signature (Windows), Signature (Linux), Matches:** n/a, nothing is scanned for.
+- **How found:** the strings `OnRequestMapRating`, `cm_current_community_map` and `reload`, their references and the
+  functions around them, and the event queue's calls of `AcceptInput` (slot 41, which none of the 618 entity classes of
+  `server.so` overrides), in IDA 9 (headless idalib) on copies of the files.
+- **Evidence:** hidden runs on Windows in a puzzle maker map: `level_start` 70, the relay 594, `Fade` on `…-exit_fade`
+  696, `OnLevelEnd` 716, and a black picture with the HUD on it until the map was left. `gameui_activate`, run in the
+  frame after the relay, stopped the level 0 to 2 ticks after it; a map that sends `disconnect` 0.1 s after its relay
+  stayed until the game went on.
+- **Confidence:** observed (static, and in the runs above) on Windows; observed (static) on Linux for the addresses given
+  for it.
+- **Status:** verified in game on Windows (`tests/game/workshop_finish.cfg`): the inputs, the times, the pause, the panel,
+  an attempt from a save, and a coop map that is left alone. unverified: Linux in game.
+- **Risks:** a map that ends in a way of its own shows no panel, as before. Without the `AcceptInput` hook there is no
+  `entity_input`, so no map ends for the client either. When the server's globals can't be read, a level counts as one from
+  a save, and its time isn't kept.

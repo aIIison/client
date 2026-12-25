@@ -41,6 +41,20 @@ namespace p2sr {
 		return server_here( ) ? m_server_globals : nullptr;
 	}
 
+	const sdk::CGlobalVars* EngineBridge::loaded_server( ) const noexcept {
+		if( m_hooks_removed || !m_level.loaded( ) )
+			return nullptr;
+
+		// neither a coop guest nor a demo has a server of its own.
+		const bool elsewhere = m_role == coop_role_t::guest || m_game_state->m_demo_playback;
+		return elsewhere ? nullptr : m_server_globals;
+	}
+
+	bool EngineBridge::level_from_save( ) const noexcept {
+		const sdk::CGlobalVars* globals = loaded_server( );
+		return !globals || globals->eLoadType == sdk::MapLoad_LoadGame;
+	}
+
 	bool EngineBridge::teleport( std::int32_t player, const vector_t* position, const vector_t* angles,
 	                             const vector_t* velocity ) {
 		sdk::CBasePlayer* entity = server_here( ) ? player_entity( player ) : nullptr;
@@ -99,6 +113,25 @@ namespace p2sr {
 
 		portal_fields( found, entity );
 		return true;
+	}
+
+	bool EngineBridge::server_has( const char* class_name ) const noexcept {
+		const sdk::CGlobalVars* globals = loaded_server( );
+		const std::int32_t      count   = globals ? globals->maxEntities : 0;
+
+		for( std::int32_t index = 0; index < count; ++index ) {
+			sdk::CBaseEntity* entity = sdk::edict_entity( *globals, index );
+
+			// the first entity shows where the names are.
+			if( !entity || !sdk::CBaseEntity::fields( ).names_known( ) )
+				continue;
+
+			const char* name = entity->m_iClassname( );
+			if( name && std::strcmp( name, class_name ) == 0 )
+				return true;
+		}
+
+		return false;
 	}
 
 	bool EngineBridge::server_entity_field( std::int32_t index, const char* field,

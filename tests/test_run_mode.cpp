@@ -1271,8 +1271,11 @@ namespace p2sr::tests {
 			EngineBridge bridge;
 			const auto   command = []( const sdk::CCommand& ) {};
 
+			// a level whose start nobody can read counts as one from a save, which is never kept.
+			const bool level = bridge.level_from_save( ) && !bridge.server_has( "info_coop_spawn" );
+
 			return !bridge.add_command( "p2sr_test_command", "", command ) && !bridge.find_variable( "sv_cheats" ) &&
-			       !bridge.server_plugins_loaded( );
+			       !bridge.server_plugins_loaded( ) && level;
 		}
 
 		// only the attempt that stayed in run mode, before the game's settings were looked for, is stored.

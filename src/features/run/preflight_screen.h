@@ -29,7 +29,7 @@ namespace p2sr::preflight {
 		// in a map, the game's UI is still up (the pause menu); null: always.
 		bool ( *m_paused )( void* context );
 
-		// the client's pause menu shows: a start held in a map waits over it.
+		// the client's pause menu, or a panel, holds the game's pause: a start held in a map waits over it.
 		bool ( *m_menu_up )( void* context );
 
 		// a start held in a running map: pause the game under the check, as

@@ -29,19 +29,6 @@ namespace p2sr::tests {
 			return finish_action( context, ( std::string( "watch " ) + map + " " + std::to_string( demo ) ).c_str( ) );
 		}
 
-		bool log_pause( void* context ) {
-			finish_action( context, "pause" );
-			return static_cast< finish_log_t* >( context )->m_can_pause;
-		}
-
-		void log_resume( void* context ) {
-			finish_action( context, "resume" );
-		}
-
-		bool log_paused( void* context ) {
-			return static_cast< finish_log_t* >( context )->m_paused;
-		}
-
 		void boards_panel( void* context, const char* map, boards::board_panel_t& panel ) {
 			static_cast< boards::Boards* >( context )->panel( map, panel );
 		}

@@ -26,6 +26,7 @@ foreach(topic IN ITEMS
   triggers
   update_check
   viewsnaps
+  workshop
 )
   include("${CMAKE_CURRENT_LIST_DIR}/${topic}/sources.cmake")
 endforeach()

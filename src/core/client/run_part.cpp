@@ -371,6 +371,30 @@ namespace p2sr {
 		return attempt || run;
 	}
 
+	// -- workshop maps --
+
+	// it has no row: switched off, a workshop map would end on a black picture again.
+	void RunPart::install_workshop( ) {
+		workshop::sources_t sources{ };
+		sources.m_context = m_client;
+
+		// what it follows, and where it records a finished map.
+		sources.m_events = &m_client->events( );
+		sources.m_store  = &m_client->store( );
+		sources.m_state  = &m_client->game_state( );
+
+		// how a level began, and what is in it.
+		sources.m_from_save  = engine_callback< &EngineBridge::level_from_save >;
+		sources.m_has_entity = engine_callback< &EngineBridge::server_has >;
+
+		// it counts as a chamber's attempt does, and its end opens the panel.
+		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;
+		sources.m_show      = menus_callback< &MenusPart::m_workshop_finish, &workshop::FinishScreen::open >;
+
+		m_client->require( m_workshop.install( sources ),
+		                   "workshop maps aren't timed: no room for their event listeners" );
+	}
+
 	// -- run mode --
 
 	void RunPart::install_run_mode( ) {

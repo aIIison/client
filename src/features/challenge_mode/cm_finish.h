@@ -100,20 +100,32 @@ namespace p2sr::cm {
 	// the splits the panel lists at most; a chamber has a handful.
 	inline constexpr std::size_t max_finish_splits{ 16 };
 
+	// a finished attempt's time against the PB, and whether it was saved: a workshop map's panel says it too.
+	struct finish_result_t {
+		std::int32_t m_ticks;        // the final time
+		char         m_time[ 16 ];   // "9.42"
+		std::int32_t m_previous_pb;  // comparison while the store is catching up
+		char         m_delta[ 16 ];  // Gap to PB, to the PB before it: "-0.14", "—" without one
+		bool         m_has_delta;
+		bool         m_behind;          // slower than the PB
+		bool         m_new_pb;          // counts and beat the PB, or the first finish
+		char         m_pb_label[ 16 ];  // "Previous PB" for a new PB, else "PB": the one that still stands
+		char         m_pb[ 16 ];        // the PB before it, "—" without one
+		bool         m_saved;
+		char         m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
+		char         m_fix[ 96 ];     // what makes the next one count: "Turn off sv_cheats"; empty when saved
+	};
+
+	// previous_pb: no_time without one. saved: the store has the attempt. why and fix are not_counted_reason's and
+	// not_counted_fix's, null for one that counts.
+	void build_result( std::int32_t ticks, std::int32_t previous_pb, bool saved, const char* why, const char* fix,
+	                   finish_result_t& result );
+
 	// the panel, as RML binds it.
-	struct finish_view_t {
+	struct finish_view_t : finish_result_t {
 		std::int32_t   m_index;          // into cm_maps; -1 for a map the browser doesn't list
 		char           m_eyebrow[ 48 ];  // "Chamber 02 · Chapter 1"
 		char           m_name[ 48 ];
-		std::int32_t   m_ticks;        // the final time
-		char           m_time[ 16 ];   // "9.42"
-		std::int32_t   m_previous_pb;  // comparison while the store is catching up
-		char           m_delta[ 16 ];  // Gap to PB, to the PB before it: "-0.14", "—" without one
-		bool           m_has_delta;
-		bool           m_behind;             // slower than the PB
-		bool           m_new_pb;             // counts and beat the PB, or the first finish
-		char           m_pb_label[ 16 ];     // "Previous PB" for a new PB, else "PB": the one that still stands
-		char           m_pb[ 16 ];           // the PB before it, "—" without one
 		char           m_golds[ 48 ];        // "2 new golds · 3 splits", "No golds saved · 3 splits", "No splits"
 		char           m_sum_of_best[ 16 ];  // "—" when unknown, and in practice
 		bool           m_golds_shown;        // not a practice attempt: the gold count and the sum of best show
@@ -125,10 +137,7 @@ namespace p2sr::cm {
 		char           m_gap_label[ 32 ];     // the Splits tab's footer: "Gap to WR", for the comparison picked there
 		char           m_gap[ 16 ];           // the final time against the comparison's: "+0.65", "—" without one
 		bool           m_has_gap;
-		bool           m_gap_behind;  // slower than the comparison
-		bool           m_saved;
-		char           m_status[ 96 ];  // "Saved", "Not saved · cheats were on"
-		char           m_fix[ 96 ];     // what makes the next one count: "Turn off sv_cheats"; empty when saved
+		bool           m_gap_behind;    // slower than the comparison
 		char           m_boards[ 96 ];  // what happens with the boards
 		bool           m_boards_problem;
 		std::int32_t   m_next;              // the next chamber; -1 for none

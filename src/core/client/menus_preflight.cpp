@@ -78,7 +78,7 @@ namespace p2sr {
 		// in a map it opens over the pause menu and goes with it. a restart it holds in a running
 		// map pauses the game itself, with no menu over it.
 		actions.m_paused  = menus_callback< &MenusPart::over_pause >;
-		actions.m_menu_up = menus_callback< &MenusPart::m_pause, &pause::PauseScreen::showing >;
+		actions.m_menu_up = menus_callback< &MenusPart::paused_below >;
 		actions.m_pause   = menus_callback< &MenusPart::pause_game >;
 		actions.m_resume  = menus_callback< &MenusPart::resume_game >;
 
@@ -98,6 +98,10 @@ namespace p2sr {
 
 	bool MenusPart::over_pause( ) const {
 		return m_pause.showing( ) || m_pause_takeover.game_ui_visible( );
+	}
+
+	bool MenusPart::paused_below( ) const {
+		return m_pause.showing( ) || m_workshop_finish.holding( );
 	}
 
 	// -- what it judges: what the badge reads, plus what waits for the next start --

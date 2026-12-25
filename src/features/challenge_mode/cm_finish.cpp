@@ -142,6 +142,38 @@ namespace p2sr::cm {
 
 	// -- the panel --
 
+	void build_result( std::int32_t ticks, std::int32_t previous_pb, bool saved, const char* why, const char* fix,
+	                   finish_result_t& result ) {
+		// the time, and the PB from before it.
+		result.m_ticks       = ticks;
+		result.m_previous_pb = previous_pb;
+		timer::format_time( ticks, result.m_time, sizeof( result.m_time ) );
+		display::format_time( previous_pb, result.m_pb, sizeof( result.m_pb ) );
+
+		// how far from it? also for an attempt that doesn't count.
+		result.m_has_delta = display::format_gap( ticks, previous_pb, result.m_delta, sizeof( result.m_delta ),
+		                                          result.m_behind );
+
+		// is it a new PB? only an attempt that counts is one, and a first finish is one too.
+		const bool faster = previous_pb == no_time || ticks < previous_pb;
+		result.m_saved    = saved && !why;
+		result.m_new_pb   = result.m_saved && faster;
+
+		// the PB that still stands is just "PB"; a new one makes it the previous.
+		copy_text( result.m_pb_label, result.m_new_pb ? "Previous PB" : "PB" );
+
+		// was it saved, and if not, what would make the next one count?
+		if( result.m_saved )
+			copy_text( result.m_status, "Saved" );
+		else if( why ) {
+			std::snprintf( result.m_status, sizeof( result.m_status ), "Not saved \xC2\xB7 %s", why );
+			copy_text( result.m_fix, fix );
+		}
+		else {
+			copy_text( result.m_status, "Not saved" );
+		}
+	}
+
 	namespace {
 		// which chamber this was, and which one Next starts.
 		void name_chambers( const char* map, finish_view_t& view ) {
@@ -160,26 +192,6 @@ namespace p2sr::cm {
 			else {
 				copy_text( view.m_next_label, "Next chamber" );
 			}
-		}
-
-		// the time against the PB from before it. only an attempt that
-		// counts can be a new PB; one that doesn't still shows its delta.
-		void compare_pb( const finish_input_t& input, finish_view_t& view ) {
-			view.m_ticks       = input.m_ticks;
-			view.m_previous_pb = input.m_previous_pb;
-			timer::format_time( input.m_ticks, view.m_time, sizeof( view.m_time ) );
-			display::format_time( input.m_previous_pb, view.m_pb, sizeof( view.m_pb ) );
-
-			// how far from it?
-			view.m_has_delta = display::format_gap( input.m_ticks, input.m_previous_pb, view.m_delta,
-			                                        sizeof( view.m_delta ), view.m_behind );
-
-			// is it a new PB? a first finish is one too.
-			const bool faster = input.m_previous_pb == no_time || input.m_ticks < input.m_previous_pb;
-			view.m_new_pb     = view.m_saved && faster;
-
-			// the PB that still stands is just "PB"; a new one makes it the previous.
-			copy_text( view.m_pb_label, view.m_new_pb ? "Previous PB" : "PB" );
 		}
 
 		// golds: set only by an attempt that counts. always the golds, then
@@ -245,22 +257,8 @@ namespace p2sr::cm {
 			}
 		}
 
-		// saved, and what happens with the boards.
-		void tell_status( const finish_input_t& input, finish_view_t& view ) {
-			const char* reason = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
-
-			// was it saved, and if not, what would make the next one count?
-			if( view.m_saved )
-				copy_text( view.m_status, "Saved" );
-			else if( reason ) {
-				std::snprintf( view.m_status, sizeof( view.m_status ), "Not saved \xC2\xB7 %s", reason );
-				copy_text( view.m_fix, not_counted_fix( input.m_check.m_practice, input.m_check.m_not_legal ) );
-			}
-			else {
-				copy_text( view.m_status, "Not saved" );
-			}
-
-			// does the game send it to the boards?
+		// does the game send it to the boards?
+		void tell_boards( const finish_input_t& input, finish_view_t& view ) {
 			const char* why{ };
 			if( may_upload( input.m_check, why ) )
 				copy_text( view.m_boards, input.m_cheat_session ? marked_text : submitted_text );
@@ -276,13 +274,12 @@ namespace p2sr::cm {
 	}
 
 	void build_finish( const finish_input_t& input, finish_view_t& view ) {
-		// which chamber, and does the attempt count?
+		// which chamber?
 		view              = { };
 		view.m_index      = input.m_map ? map_index( input.m_map ) : -1;
 		view.m_next       = next_chamber( view.m_index );
 		view.m_coop       = input.m_coop;
 		view.m_coop_guest = input.m_coop_guest;
-		view.m_saved      = input.m_saved && !not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
 		name_chambers( input.m_map, view );
 
 		// a recorded partner that waited for the player.
@@ -293,8 +290,12 @@ namespace p2sr::cm {
 		if( input.m_partner_sync )
 			partner_waits( *input.m_partner_sync, view );
 
-		// the time, the golds and the splits.
-		compare_pb( input, view );
+		// the time, and does the attempt count?
+		const char* why = not_counted_reason( input.m_check.m_practice, input.m_check.m_not_legal );
+		const char* fix = not_counted_fix( input.m_check.m_practice, input.m_check.m_not_legal );
+		build_result( input.m_ticks, input.m_previous_pb, input.m_saved, why, fix, view );
+
+		// the golds and the splits.
 		count_golds( input, view );
 		list_splits( input, view );
 
@@ -307,7 +308,7 @@ namespace p2sr::cm {
 		// the Splits tab's comparison comes later (compare_finish): dashes until then.
 		compare_finish( timer::comparison_t::personal_best, nullptr, 0, no_time, view );
 
-		tell_status( input, view );
+		tell_boards( input, view );
 	}
 
 	void compare_finish( timer::comparison_t comparison, const split_t* splits, std::size_t count,

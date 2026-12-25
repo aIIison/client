@@ -190,18 +190,13 @@ namespace p2sr {
 
 	cm::finish_actions_t MenusPart::finish_actions( ) const {
 		cm::finish_actions_t actions{ };
-		actions.m_context = m_client;
+		pause_behind( actions );
 
 		// its buttons.
 		actions.m_restart = menus_callback< &MenusPart::restart_run >;
 		actions.m_next    = menus_callback< &MenusPart::next_chamber >;
 		actions.m_leave   = menus_callback< &MenusPart::leave_map >;
 		actions.m_watch   = menus_callback< &MenusPart::watch_finished_demo >;
-
-		// the game's pause under it.
-		actions.m_pause  = menus_callback< &MenusPart::pause_game >;
-		actions.m_resume = menus_callback< &MenusPart::resume_game >;
-		actions.m_paused = menus_callback< &MenusPart::m_pause_takeover, &PauseTakeover::game_ui_visible >;
 
 		// the run it compares with, and the players on the board.
 		actions.m_comparison  = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::comparison_splits >;
@@ -210,6 +205,13 @@ namespace p2sr {
 		actions.m_avatar      = lobby_callback< &MatchLobby::avatar >;
 
 		return actions;
+	}
+
+	void MenusPart::pause_behind( pause_actions_t& actions ) const {
+		actions.m_context = m_client;
+		actions.m_pause   = menus_callback< &MenusPart::pause_game >;
+		actions.m_resume  = menus_callback< &MenusPart::resume_game >;
+		actions.m_paused  = menus_callback< &MenusPart::m_pause_takeover, &PauseTakeover::game_ui_visible >;
 	}
 
 	void MenusPart::timer_finished( const timer_finish_event_t& event ) {
@@ -233,6 +235,11 @@ namespace p2sr {
 
 	bool MenusPart::restart_run( ) {
 		return m_client->run( ).request_restart( );
+	}
+
+	// the panel may still hold the pause.
+	bool MenusPart::restart_workshop_map( ) {
+		return m_client->run( ).request_restart( RunPart::restart_t::resume_and_reload );
 	}
 
 	bool MenusPart::next_chamber( const char* map ) {
@@ -268,5 +275,21 @@ namespace p2sr {
 			console_print( "[p2sr] run finished: watch demo couldn't play: %s\n", path.c_str( ) );
 
 		return played;
+	}
+
+	// -- the panel at a workshop map's end --
+
+	void MenusPart::install_workshop_finish( ) {
+		workshop::finish_actions_t actions{ };
+		pause_behind( actions );
+
+		// its buttons. nothing knows a map after this one, so Next map has none.
+		actions.m_restart = menus_callback< &MenusPart::restart_workshop_map >;
+		actions.m_leave   = menus_callback< &MenusPart::leave_map >;
+
+		const bool installed = m_workshop_finish.install( &m_client->ui( ), &m_client->events( ), actions );
+
+		m_client->require( installed,
+		                   "the panel at a workshop map's end couldn't start: the UI refused its document or data" );
 	}
 }
