@@ -34,7 +34,15 @@ namespace p2sr::sandbox {
 		    { 9.1, 14.2, 21.0, 6.4, 11.8, 3.2, 17.5, 22.9, 5.0 },
 		    { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
 		    { -1.4, 3.8, -2.6, 2.1, -0.9, 1.7, -3.3, 4.4, -0.6 },
+		    { 12.4, 6.1, 30.7, 2.2, 9.6, 8.8, 4.0, 16.3, 7.7 },
+		    { 4.2, 9.9, 1.3, 5.5, 0.8, 12.6, 6.4, 3.7, 2.9 },
+		    { 28.0, 11.5, 44.1, 19.2, 7.3, 15.8, 21.6, 36.4, 10.2 },
+		    { 2.6, 0.7, 7.4, -1.1, 3.9, 1.2, 5.8, 9.3, 0.4 },
 		};
+
+		// when the first of them started (2026-10-18), and how far apart they are.
+		constexpr std::int64_t first_run_at{ 1792354020 };
+		constexpr std::int64_t between_runs{ 3 * 86400 + 5040 };
 
 		constexpr std::size_t resets = 37;
 
@@ -42,6 +50,9 @@ namespace p2sr::sandbox {
 		// chapters 1 and 3. --fullgame-menu stats many has 1000 attempts.
 		constexpr std::size_t reached[]{ 0, 2, 0, 1, 2, 0, 3, 2, 0, 5, 1, 2, 0, 7, 2 };
 		constexpr std::size_t many_resets = 997;
+
+		// and as many finished runs, the slowest over ten hours long.
+		constexpr std::size_t many_runs = 70;
 
 		// the made-up board the pages scroll through.
 		constexpr std::int32_t long_board_runs = 250;
@@ -414,7 +425,7 @@ namespace p2sr::sandbox {
 
 	bool SampleFullgameMenu::add_runs( const std::string& stats ) {
 		// the LiveSplit samples start without runs of the client's own.
-		if( livesplit_stage( stats ) )
+		if( livesplit_stage( stats ) || stats == "empty" )
 			return true;
 
 		const fullgame::category_t& category = fullgame::categories[ 0 ];
@@ -422,15 +433,24 @@ namespace p2sr::sandbox {
 		fullgame::store_category( category, key, sizeof( key ) );
 
 		// the resets, then the finished runs.
-		const std::size_t reset_count = stats == "many" ? many_resets : resets;
+		const bool        many        = stats == "many";
+		const std::size_t reset_count = many ? many_resets : resets;
+		const std::size_t run_count   = many ? many_runs : std::size( run_offsets );
 
 		for( std::size_t reset = 0; reset < reset_count; ++reset )
 			record_reset( category, key, reached[ reset % ( sizeof( reached ) / sizeof( reached[ 0 ] ) ) ] );
 
-		for( const auto& offsets : run_offsets )
-			record_run( category, key, offsets );
+		for( std::size_t run = 0; run < run_count; ++run ) {
+			// after the made-up offsets each run is slower than the one before.
+			double offsets[ chapter_count ]{ };
+			std::copy( std::begin( run_offsets[ run % std::size( run_offsets ) ] ),
+			           std::end( run_offsets[ run % std::size( run_offsets ) ] ), offsets );
+			offsets[ chapter_count - 1 ] += static_cast< double >( run / std::size( run_offsets ) ) * 3700.0;
 
-		wait_for_attempts( category.m_first_map, key, static_cast< std::uint32_t >( reset_count + 3 ) );
+			record_run( category, key, offsets, first_run_at + static_cast< std::int64_t >( run ) * between_runs );
+		}
+
+		wait_for_attempts( category.m_first_map, key, static_cast< std::uint32_t >( reset_count + run_count ) );
 
 		return true;
 	}
@@ -457,8 +477,8 @@ namespace p2sr::sandbox {
 	}
 
 	// a finished run, each chapter that far off PB pace.
-	void SampleFullgameMenu::record_run( const fullgame::category_t& category, const char* key,
-	                                     const double ( &offsets )[ chapter_count ] ) {
+	void SampleFullgameMenu::record_run( const fullgame::category_t& category, const char*        key,
+	                                     const double ( &offsets )[ chapter_count ], std::int64_t started_at ) {
 		split_t splits[ chapter_count ]{ };
 		double  total{ };
 
@@ -471,11 +491,10 @@ namespace p2sr::sandbox {
 		attempt_t attempt{ };
 		copy_text( attempt.m_map, category.m_first_map );
 		copy_text( attempt.m_category, key );
-		attempt.m_result = attempt_result_t::finished;
-		attempt.m_ticks  = splits[ chapter_count - 1 ].m_ticks;
+		attempt.m_result     = attempt_result_t::finished;
+		attempt.m_ticks      = splits[ chapter_count - 1 ].m_ticks;
+		attempt.m_started_at = started_at;
 		m_store.record_attempt( attempt, splits, chapter_count );
-
-		// each chapter's time, off by its offset.
 	}
 
 	// the writes land on the store's worker; its cache shows them once it caught up.

@@ -18,15 +18,6 @@ namespace p2sr {
 		    "select map, category, ticks, previous_ticks, set_at, 2, -1 - position from split_import_rows where kind = "
 		    "2" };
 
-		// one split of a row: its name and ticks columns.
-		split_t read_split( const Statement& row, int name, int ticks ) {
-			split_t split{ };
-			copy_text( split.m_name, row.text( name ) );
-			split.m_ticks = static_cast< std::int32_t >( row.integer( ticks ) );
-
-			return split;
-		}
-
 		// a pb_rows row: map, category, ticks, previous_ticks, set_at, source.
 		pb_t read_pb( const Statement& row ) {
 			pb_t pb{ };
@@ -43,41 +34,48 @@ namespace p2sr {
 
 	// when the store opens, and if a commit failed, so the cache never shows what the disk doesn't have.
 	int Store::impl_t::load_cache( ) {
+		// the mods' values are kept apart from the rest.
+		std::map< mod_key_t, std::string > mod_values;
+		int                                result = load_mod_values( mod_values );
+
+		if( result == SQLITE_OK )
+			result = load_records( );
+
+		if( result != SQLITE_OK )
+			return result;
+
+		const std::lock_guard lock{ m_mod_mutex };
+		m_mod_values = std::move( mod_values );
+
+		return SQLITE_OK;
+	}
+
+	// when a run was deleted, too. a mod's value that is still queued stays in memory.
+	int Store::impl_t::load_records( ) {
 		// build a new cache on the side, so readers keep the old one meanwhile.
 		cache_t cache{ };
 		cache.m_session    = { };
 		cache.m_in_session = false;
 
 		for( const auto load :
-		     { &impl_t::load_attempt_counts, &impl_t::load_pbs, &impl_t::load_times, &impl_t::load_resets,
-		       &impl_t::load_golds, &impl_t::load_recent_pbs, &impl_t::load_chamber_pbs, &impl_t::load_board_pbs,
+		     { &impl_t::load_attempt_counts, &impl_t::load_pbs, &impl_t::load_times, &impl_t::load_runs,
+		       &impl_t::load_resets, &impl_t::load_golds, &impl_t::load_recent_pbs, &impl_t::load_chamber_pbs, &impl_t::load_board_pbs,
 		       &impl_t::load_splits_imports, &impl_t::load_demos } ) {
 			const int result = ( this->*load )( cache );
 			if( result != SQLITE_OK )
 				return result;
 		}
 
-		// the mods' values are kept apart from the cache.
-		std::map< mod_key_t, std::string > mod_values;
-		int                                result = load_mod_values( mod_values );
-
 		// a reload in the middle of a session keeps the session's numbers.
-		if( result == SQLITE_OK && m_session_id )
-			result = load_session( cache );
-
-		if( result != SQLITE_OK )
-			return result;
+		if( m_session_id ) {
+			const int result = load_session( cache );
+			if( result != SQLITE_OK )
+				return result;
+		}
 
 		// everything was read: put it in place.
-		{
-			const std::lock_guard lock{ m_cache_mutex };
-			m_cache = std::move( cache );
-		}
-
-		{
-			const std::lock_guard lock{ m_mod_mutex };
-			m_mod_values = std::move( mod_values );
-		}
+		const std::lock_guard lock{ m_cache_mutex };
+		m_cache = std::move( cache );
 
 		return SQLITE_OK;
 	}
@@ -126,6 +124,27 @@ namespace p2sr {
 		while( rows.next( ) ) {
 			chamber_t& chamber = add_chamber( cache, rows.text( 0 ), rows.text( 1 ) );
 			chamber.m_history.push_back( static_cast< std::int32_t >( rows.integer( 2 ) ) );
+		}
+
+		return rows.error( );
+	}
+
+	// a chamber's fastest runs. among equal ones the first is the PB, so it comes first.
+	int Store::impl_t::load_runs( cache_t& cache ) {
+		Statement rows{ m_database, "select r.map, r.category, r.id, r.ticks, r.started_at, p.attempt_id is not null "
+		                            "from ( select *, row_number( ) over ( partition by map, category order by ticks, id ) "
+		                            "as place from attempts where result = 0 and practice = 0 and source = '' ) r "
+		                            "left join pbs p on p.attempt_id = r.id and p.map = r.map and p.category = r.category "
+		                            "where r.place <= ? order by r.map, r.category, r.place" };
+		rows.bind( 1, static_cast< std::int64_t >( max_store_history ) );
+
+		while( rows.next( ) ) {
+			run_t run{ };
+			run.m_id         = rows.integer( 2 );
+			run.m_ticks      = static_cast< std::int32_t >( rows.integer( 3 ) );
+			run.m_started_at = rows.integer( 4 );
+			run.m_pb         = rows.integer( 5 ) != 0;
+			add_chamber( cache, rows.text( 0 ), rows.text( 1 ) ).m_runs.push_back( run );
 		}
 
 		return rows.error( );
@@ -241,6 +260,14 @@ namespace p2sr {
 		}
 
 		return rows.error( );
+	}
+
+	split_t Store::impl_t::read_split( const Statement& row, int name, int ticks ) {
+		split_t split{ };
+		copy_text( split.m_name, row.text( name ) );
+		split.m_ticks = static_cast< std::int32_t >( row.integer( ticks ) );
+
+		return split;
 	}
 
 	// an imported gold: the fastest of its name stays.

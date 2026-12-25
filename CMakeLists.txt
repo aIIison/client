@@ -230,6 +230,7 @@ add_executable(p2sr_tests
   tests/test_client.cpp
   tests/test_boot.cpp
   tests/test_data.cpp
+  tests/test_store_runs.cpp
   tests/test_config.cpp
   tests/test_timer.cpp
   tests/test_timer_comparison.cpp
@@ -307,6 +308,7 @@ add_executable(p2sr_tests
   tests/test_cm_finish.cpp
   tests/test_cm_finish_board.cpp
   tests/test_menus.cpp
+  tests/test_fullgame_runs.cpp
   tests/test_demos_screen.cpp
   tests/test_hud.cpp
   tests/test_hud_layout.cpp

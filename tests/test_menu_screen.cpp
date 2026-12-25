@@ -309,6 +309,45 @@ namespace p2sr::tests {
 			       events.listener_count( event_t::frame ) == 0;
 		}
 
+		// a PB whose run is deleted while the menu is open leaves Recent PBs.
+		bool test_menu_deleted_run( ) {
+			menu_store_t store;
+			if( !store.m_store.open( store.m_folder.path( ) ) )
+				return false;
+
+			std::string  body;
+			std::int64_t fetched_at{ };
+			store.record( "sp_a1_intro2", attempt_result_t::finished, 600, 1000 );
+			store.m_store.cached_response( "flush", body, fetched_at );
+
+			Ui                          ui;
+			Events                      events;
+			menu::MenuScreen            screen;
+			menu::MenuScreen::sources_t sources{ };
+			sources.m_ui     = &ui;
+			sources.m_store  = &store.m_store;
+			sources.m_events = &events;
+
+			// up at the game's menu, with the PB.
+			const game_state_t state{ };
+			if( !screen.install( sources ) )
+				return false;
+
+			events.dispatch( frame_event_t{ 1, 0.01f, &state } );
+			const bool listed = screen.showing( ) && screen.view( ).m_recent_count == 1;
+
+			// its run goes.
+			run_t run{ };
+			store.m_store.runs( "sp_a1_intro2", "cm", &run, 1 );
+			store.m_store.forget_run( run.m_id );
+			store.m_store.cached_response( "flush", body, fetched_at );
+			events.dispatch( frame_event_t{ 2, 0.01f, &state } );
+			const bool gone = screen.view( ).m_recent_count == 0;
+			screen.remove( );
+
+			return listed && gone;
+		}
+
 		// what the import offer's buttons asked for.
 		struct import_answers_t {
 			std::string m_log;
@@ -401,6 +440,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "menu view", test_menu_view },
 		    { "menu screen", test_menu_screen },
+		    { "menu deleted run", test_menu_deleted_run },
 		    { "menu import offer", test_menu_import_offer },
 		};
 	}

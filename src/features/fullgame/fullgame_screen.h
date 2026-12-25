@@ -164,7 +164,8 @@ namespace p2sr::fullgame {
 		void set_badge( const run_mode::badge_t& badge );
 
 		// keyboard: Left/Right the group, Up/Down the category, Enter Play, P Practice, C Continue, B the board,
-		// Tab the next start the client has (while the start choice shows), Escape back to the menu.
+		// Tab the next start the client has (while the start choice shows), Page Up/Down a run, Delete deletes it (it
+		// asks, then confirms), Escape back to the menu.
 		void key( std::int32_t key );
 
 		// a group picks its first offered category.
@@ -196,6 +197,30 @@ namespace p2sr::fullgame {
 
 		const menu_view_t& view( ) const noexcept {
 			return m_view;
+		}
+
+		// -- the player's finished runs (fullgame_screen_runs.cpp) --
+
+		// a run is named by its row. one that is deleted already changes nothing.
+		void select_run( std::int32_t row );
+		void step_run( std::int32_t step );
+
+		// asks before a run goes. only the question's own Delete deletes it, and only while the question is open.
+		void ask_delete( std::int32_t row );
+		void delete_asked( );
+		void keep_asked( );
+
+		const run_rows_t& runs( ) const noexcept {
+			return m_run_rows;
+		}
+
+		// the selected run's row; -1 for none.
+		std::int32_t selected_run( ) const noexcept {
+			return m_run_selected;
+		}
+
+		bool asks_delete( ) const noexcept {
+			return m_run_asks;
 		}
 
 		// the Board tab in place of the category's card; it loads the selected category's board and follows the
@@ -262,6 +287,7 @@ namespace p2sr::fullgame {
 		bool bind_model( );
 		void bind_board( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
+		void bind_runs( model_binder_t& bind );
 
 		// closes the screen when a map runs or it is switched off, and publishes what came in.
 		void on_frame( const frame_event_t& event );
@@ -281,11 +307,19 @@ namespace p2sr::fullgame {
 
 		void refresh( );
 		void refresh_card( const category_t& category );
+		void refresh_runs( const char* map, const char* category );
+
+		// the store's id of the selected run; 0 for none.
+		std::int64_t selected_id( ) const noexcept;
+
 		void publish( );
 		void notice( const char* text );
 
 		// starts the category's run as its start plan says; false, with a notice, when it can't.
 		bool launch( bool practice );
+
+		// the keys of the runs list and its question; false for any other key.
+		bool run_key( std::int32_t key );
 
 		// -- the Board tab --
 
@@ -361,6 +395,12 @@ namespace p2sr::fullgame {
 		attempts::StatsView m_stats;  // read only while the runs page shows
 		screen_badge_t      m_badge;
 		ChamberBackdrop     m_backdrop;  // the picture of the selected category's chapter
+
+		// the finished runs as bound, and the store's revision the card was built from.
+		run_rows_t    m_run_rows{ };
+		std::int32_t  m_run_selected{ -1 };
+		bool          m_run_asks{ };  // the question about the selected run is open
+		std::uint32_t m_built_revision{ };
 
 		// the Board tab as bound.
 		bool           m_board_shown{ };

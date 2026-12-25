@@ -218,8 +218,8 @@ namespace p2sr::sandbox {
 		void read_fullgame_menu( options_t& options, arguments_t& arguments ) {
 			options.m_fullgame_menu = true;
 
-			// --fullgame-menu stats [many]: the runs page's stats; many has 1000 attempts. --fullgame-menu livesplit |
-			// livesplit-one | livesplit-start | imported: the LiveSplit import. --fullgame-menu board | board-sp |
+			// --fullgame-menu stats [many] | empty: the runs page; many has over 1000 attempts, 70 of them finished.
+			// livesplit | livesplit-one | livesplit-start | imported: the LiveSplit import. board | board-sp |
 			// board-download: the Board tab; board-long | board-more | board-more-failed: its pages.
 			const std::string stage = arguments.peek( );
 
@@ -228,7 +228,7 @@ namespace p2sr::sandbox {
 				return;
 			}
 
-			if( arguments.take_one_of( { "livesplit", "livesplit-one", "livesplit-start", "imported" },
+			if( arguments.take_one_of( { "livesplit", "livesplit-one", "livesplit-start", "imported", "empty" },
 			                           options.m_stats ) )
 				return;
 

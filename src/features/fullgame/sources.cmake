@@ -16,4 +16,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/fullgame/fullgame_menu_view.cpp
   src/features/fullgame/fullgame_screen.cpp
   src/features/fullgame/fullgame_screen_board.cpp
+  src/features/fullgame/fullgame_screen_runs.cpp
 )

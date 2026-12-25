@@ -25,8 +25,12 @@
 		(chamber_panel.rcss): its title, the Your runs and Board tabs, a body
 		that scrolls, the start choice in view above the buttons, then Play,
 		Practice and Continue. Your runs shows the PB, sum of best and
-		attempts, then the category's attempt stats (the p2sr-attempt-stats
-		template). Board, offered while board_offered (the
+		attempts, then the player's finished runs played here (runs, fastest
+		first; run.gone folds a deleted one away, run_selected is the
+		keyboard's row), then the category's attempt stats (the
+		p2sr-attempt-stats template). Delete on a run asks first: while
+		run_asks the question stands in place of the buttons. Board,
+		offered while board_offered (the
 		category has a speedrun.com fullgame board) and shown while
 		board_shown, folds those numbers into one line and lists the board in
 		the challenge mode board's rows (theme/board.rcss), through a row
@@ -125,6 +129,73 @@
 			text-align: right;
 		}
 
+		/* the finished runs: five at a time, and their list scrolls, its
+		   scrollbar clear of the body's. */
+		.runs {
+			display: flex;
+			flex-direction: column;
+			flex-shrink: 0;
+			gap: 8dp;
+			padding-top: 18dp;
+			border-top: 1dp #FFFFFF12;
+		}
+
+		.run-list {
+			max-height: 160dp;
+			padding-right: 12dp;
+			overflow-y: auto;
+		}
+
+		.run-row {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			box-sizing: border-box;
+			height: 32dp;
+			gap: 14dp;
+			padding: 0dp 0dp 0dp 8dp;
+			border-radius: 6dp;
+			border: 1dp #FFFFFF00;
+			font-size: 14dp;
+			color: #B4B9C1;
+		}
+
+		/* no place of its own in the row. */
+		.run-row keep-in-view {
+			position: absolute;
+		}
+
+		.run-row:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.run-row.focused {
+			border-color: #5B9DFF;
+			background-color: #5B9DFF0F;
+		}
+
+		.run-row .run-time {
+			flex: 0 0 90dp;
+			color: #ECEDEF;
+		}
+
+		.run-row .run-date {
+			flex: 1 1 0dp;
+		}
+
+		.runs .empty-state {
+			padding: 0dp;
+		}
+
+		.confirm {
+			flex-shrink: 0;
+			gap: 12dp;
+			padding: 16dp;
+			border-radius: 6dp;
+			border: 1dp #FF5C5C59;
+			background-color: #FF5C5C14;
+		}
+
 		.download-fill {
 			transition: width 0.2s quadratic-out;
 		}
@@ -200,6 +271,20 @@
 					</div>
 				</div>
 
+				<div class="runs swap" data-class-hidden="board_shown">
+					<span class="session-line">Your finished runs, fastest first</span>
+					<div class="run-list swap" data-class-hidden="run_count == 0">
+						<div class="run-row swap" data-for="run : runs" data-class-hidden="run.gone" data-class-focused="run.index == run_selected" data-event-click="select_run(run.index)">
+							<keep-in-view data-attrif-on="run.index == run_selected"/>
+							<span class="mono run-time">{{ run.time }}</span>
+							<span class="run-date">{{ run.date }}</span>
+							<span class="badge accent swap" data-class-hidden="!run.pb">PB</span>
+							<div class="icon-slot"><icon-button class="button small icon-button ghost danger" data-event-click="ask_delete(run.index)" tip="Delete (Del)"><img src="../../theme/icons/delete.tga"/></icon-button></div>
+						</div>
+					</div>
+					<div class="empty-state swap" data-class-hidden="run_count != 0">No finished runs yet. The ones you finish with this client show up here.</div>
+				</div>
+
 				<div class="pb-compact swap" data-class-hidden="!board_shown">
 					<span class="compact-stat"><span class="compact-label">PB</span><span class="mono compact-value" data-class-empty="!has_pb">{{ pb }}</span></span>
 					<span class="compact-stat"><span class="compact-label">Sum of best</span><span class="mono compact-value" data-class-empty="!has_sum_of_best">{{ sum_of_best }}</span></span>
@@ -266,7 +351,14 @@
 				<span class="note swap" data-class-hidden="!has_start_note">{{ start_note }}</span>
 			</div>
 			<span class="save-line">Latest save · {{ continue }}</span>
-			<div class="row actions">
+			<div class="column confirm swap" data-class-hidden="!run_asks">
+				<span class="body-s text">Delete this run? Its time, splits and golds go. Its demos stay. This can't be undone.</span>
+				<div class="row" style="gap: 10dp;">
+					<div class="button primary" data-event-click="delete()">Delete<span class="kbd on-accent">Del</span></div>
+					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+				</div>
+			</div>
+			<div class="row actions swap" data-class-hidden="run_asks">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-event-click="practice()">Practice<span class="kbd">P</span></div>
 				<div class="button" data-class-disabled="!has_continue" data-event-click="resume()">Continue<span class="kbd">C</span></div>
@@ -281,6 +373,8 @@
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
 			<span class="hint"><span class="kbd">P</span>Practice</span>
 			<span class="hint"><span class="kbd">C</span>Continue</span>
+			<span class="hint swap" data-class-hidden="board_shown || run_count == 0"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Run</span>
+			<span class="hint swap" data-class-hidden="board_shown || run_selected < 0"><span class="kbd">Del</span>Delete</span>
 			<span class="hint swap" data-class-hidden="!board_offered"><span class="kbd">B</span>Board</span>
 			<span class="hint swap" data-class-hidden="!start_choice"><span class="kbd">Tab</span>Start</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>

@@ -155,6 +155,7 @@ namespace p2sr::fullgame {
 		bind.list( "starts", start_fields, m_view.m_starts.data( ), m_view.m_start_count );
 		bind.also( m_stats.bind( { m_sources.m_ui, m_sources.m_store }, m_model ) );
 
+		bind_runs( bind );
 		bind_board( bind );
 		bind_events( bind );
 
@@ -224,6 +225,10 @@ namespace p2sr::fullgame {
 		m_window      = { };
 		m_board       = { };
 		m_board_shown = false;
+
+		m_run_rows     = { };
+		m_run_selected = -1;
+		m_run_asks     = false;
 
 		// the screen goes.
 		if( m_sources.m_events )
@@ -304,6 +309,7 @@ namespace p2sr::fullgame {
 		hide_screen( m_installed && m_open ? m_sources.m_ui : nullptr, m_sources.m_events, screen_id,
 		             member_callback< &FullgameScreen::on_frame >, this );
 		m_open = false;
+		keep_asked( );
 
 		// the download's thread ends by itself and is joined later, so closing never waits on the network.
 		if( m_fetching )
@@ -350,16 +356,17 @@ namespace p2sr::fullgame {
 		choices.m_save         = m_save;
 		choices.m_betsrighter  = setup_on( betsrighter_setting );
 		choices.m_fly          = setup_on( fly_setting );
+		m_built_revision       = m_sources.m_store->revision( );
 		build_menu_view( *m_sources.m_store, choices, m_view );
 
-		// the stats are read only while the runs page shows, under the key the category's runs are kept
-		// under.
-		if( m_board_shown )
-			return;
-
+		// the runs and the stats, under the key the category's runs are kept under. the stats are read only while the
+		// runs page shows.
 		char key[ max_store_category ]{ };
 		store_category( category, key, sizeof( key ), chapter_setup( category, choices.m_betsrighter, choices.m_fly ) );
-		m_stats.show( category.m_first_map, key );
+		refresh_runs( category.m_first_map, key );
+
+		if( !m_board_shown )
+			m_stats.show( category.m_first_map, key );
 	}
 
 	void FullgameScreen::publish( ) {
@@ -510,6 +517,9 @@ namespace p2sr::fullgame {
 	// -- the keyboard and the frames --
 
 	void FullgameScreen::key( std::int32_t key ) {
+		if( run_key( key ) )
+			return;
+
 		// the selected category's row; past them all when it isn't listed.
 		std::size_t row = 0;
 		while( row < m_view.m_category_count && m_view.m_categories[ row ].m_index != m_view.m_category )
@@ -582,7 +592,12 @@ namespace p2sr::fullgame {
 		const bool board   = poll_board( );
 		const bool fetched = poll_fetch( );
 
-		if( picture || board || fetched )
+		// what the store wrote since: a run that was deleted, or one that just ended.
+		const bool written = m_sources.m_store && m_sources.m_store->revision( ) != m_built_revision;
+		if( written )
+			refresh_card( current( ) );
+
+		if( picture || board || fetched || written )
 			publish( );
 	}
 }

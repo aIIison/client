@@ -274,6 +274,15 @@ none.
   attempt is never counted twice. They count everywhere the player's own attempts do (`chamber( )`'s
   counts, `history( )`, `reset_segments( )`), but never set a PB, a gold or the current session's
   numbers. `history( )` keeps the newest by start time. Any thread may call it.
+- Deleting one of the player's own runs (#1950, appended): `runs( map, category, runs, capacity )`
+  gives the finished run-mode attempts played here as `run_t` records (id, ticks, start, whether it
+  is the local PB), fastest first, at most `max_store_history`. `forget_run( id )` deletes one with
+  its splits, queued like every write and in one transaction. The chamber's PB, its local
+  `pb_history` rows and the golds that the run had set are worked out again from the attempts that
+  are left, resets included, by the code that writes a new attempt's. Imported rows, other golds,
+  other categories and the demo files stay. An id that is gone, or of a reset, a practice or an
+  imported attempt, does nothing. An id is good until the next change of `revision( )`; a run that got
+  the id of a deleted one since is not deleted in its place. No schema change.
 - Leaderboard cache: `cache_response( )` and `cached_response( )`, the latter for the network
   worker only.
 - Each mod's key/value namespace: `mod_set( )`, `mod_get( )`.

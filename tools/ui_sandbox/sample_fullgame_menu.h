@@ -44,7 +44,8 @@ namespace p2sr::sandbox {
 		bool install_screen( );
 		bool add_runs( const std::string& stats );
 		void record_reset( const fullgame::category_t& category, const char* key, std::size_t chapters );
-		void record_run( const fullgame::category_t& category, const char* key, const double ( &offsets )[ 9 ] );
+		void record_run( const fullgame::category_t& category, const char* key, const double ( &offsets )[ 9 ],
+		                 std::int64_t started_at );
 		void wait_for_attempts( const char* map, const char* category, std::uint32_t attempts );
 
 		// the LiveSplit stages.

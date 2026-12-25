@@ -180,6 +180,8 @@ namespace p2sr {
 			return write_demo( job );
 		case job_kind_t::forget_demo:
 			return write_forget_demo( job );
+		case job_kind_t::forget_run:
+			return write_forget_run( job );
 		case job_kind_t::board:
 			return write_board( job );
 		case job_kind_t::mod_value:
@@ -227,8 +229,9 @@ namespace p2sr {
 		// the attempt, then its splits.
 		const attempt_t&  attempt = job.m_attempt;
 		written_attempt_t written{ };
-		written.m_map      = field( attempt.m_map );
-		written.m_category = field( attempt.m_category );
+		written.m_map        = field( attempt.m_map );
+		written.m_category   = field( attempt.m_category );
+		written.m_session_id = m_session_id;
 
 		if( !insert_attempt( job, written ) )
 			return false;
@@ -237,25 +240,15 @@ namespace p2sr {
 		if( !insert_splits( split, written.m_id, job.m_splits.data( ), job.m_splits.size( ) ) )
 			return false;
 
-		// is it a PB? practice mode allows anything (noclip, savestates), so its times never become a PB, a
-		// gold, a session best or a history bar.
-		const chamber_t* chamber = find_chamber( written.m_map.c_str( ), written.m_category.c_str( ) );
-		written.m_previous_pb    = chamber ? chamber->m_stats.m_pb_ticks : no_time;
-		written.m_set_at         = attempt.m_started_at + attempt.m_ticks / store_ticks_per_second;
-
-		const bool counts = attempt.m_result == attempt_result_t::finished && !attempt.m_practice;
-		written.m_pb      = counts && beats( attempt.m_ticks, written.m_previous_pb );
-		if( written.m_pb && !write_pb( written, attempt.m_ticks ) )
-			return false;
-
-		// a reset attempt can have a gold too.
-		if( !attempt.m_practice ) {
-			if( chamber )
-				written.m_golds = chamber->m_golds;
-
-			if( !update_golds( job, written ) )
-				return false;
+		// what it has to beat.
+		written.m_previous_pb = no_time;
+		if( const chamber_t* chamber = find_chamber( written.m_map.c_str( ), written.m_category.c_str( ) ) ) {
+			written.m_previous_pb = chamber->m_stats.m_pb_ticks;
+			written.m_golds       = chamber->m_golds;
 		}
+
+		if( !write_bests( job, written ) )
+			return false;
 
 		// it is on disk: now the cache.
 		if( m_session_id )
@@ -310,6 +303,26 @@ namespace p2sr {
 		return true;
 	}
 
+	// the PB and the golds of an attempt that is on disk, new or read back after another one was deleted.
+	bool Store::impl_t::write_bests( const job_t& job, written_attempt_t& written ) {
+		// practice mode allows anything (noclip, savestates), so its times never become a PB, a gold, a session best or
+		// a history bar.
+		const attempt_t& attempt = job.m_attempt;
+		if( attempt.m_practice )
+			return true;
+
+		// is it a PB?
+		written.m_set_at    = attempt.m_started_at + attempt.m_ticks / store_ticks_per_second;
+		const bool finished = attempt.m_result == attempt_result_t::finished;
+		written.m_pb        = finished && beats( attempt.m_ticks, written.m_previous_pb );
+
+		if( written.m_pb && !write_pb( written, attempt.m_ticks ) )
+			return false;
+
+		// a reset attempt can have a gold too.
+		return update_golds( job, written );
+	}
+
 	bool Store::impl_t::write_pb( const written_attempt_t& written, std::int32_t ticks ) {
 		// the chamber's PB points at this attempt.
 		Statement pb{
@@ -335,8 +348,8 @@ namespace p2sr {
 		history.bind( 4, written.m_previous_pb );
 		history.bind( 5, written.m_set_at );
 
-		if( m_session_id )
-			history.bind( 6, m_session_id );
+		if( written.m_session_id )
+			history.bind( 6, written.m_session_id );
 		else
 			history.bind_null( 6 );
 
@@ -348,9 +361,11 @@ namespace p2sr {
 	bool Store::impl_t::update_golds( const job_t& job, written_attempt_t& written ) {
 		std::vector< split_t >& golds = written.m_golds;
 
-		// a gold this run beat is the player's own from now on, also one that came from the boards.
+		// a gold this run beat is the player's own from now on, also one that came from the boards. a new name goes
+		// after the chamber's other golds.
 		Statement upsert{ m_database,
-		                  "insert into golds ( map, category, name, position, ticks ) values ( ?, ?, ?, ?, ? ) "
+		                  "insert into golds ( map, category, name, position, ticks ) values ( ?1, ?2, ?3, "
+		                  "coalesce( ( select max( position ) + 1 from golds where map = ?1 and category = ?2 ), 0 ), ?4 ) "
 		                  "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 0" };
 
 		std::array< split_t, max_run_segments > segments{ };
@@ -383,8 +398,7 @@ namespace p2sr {
 			upsert.bind( 1, written.m_map );
 			upsert.bind( 2, written.m_category );
 			upsert.bind( 3, name );
-			upsert.bind( 4, static_cast< std::int64_t >( gold - golds.begin( ) ) );
-			upsert.bind( 5, segment );
+			upsert.bind( 4, segment );
 
 			if( upsert.run( ) != SQLITE_OK )
 				return false;
@@ -427,6 +441,8 @@ namespace p2sr {
 			if( entry.m_history.size( ) > max_store_history )
 				entry.m_history.erase( entry.m_history.begin( ) );
 
+			cache_run( job, written, entry );
+
 			if( m_session_id && beats( attempt.m_ticks, stats.m_session_best_ticks ) )
 				stats.m_session_best_ticks = attempt.m_ticks;
 		}
@@ -439,6 +455,29 @@ namespace p2sr {
 
 		if( written.m_golds_changed )
 			entry.m_golds = std::move( written.m_golds );
+	}
+
+	// under the cache lock: it goes behind the runs that are as fast.
+	void Store::impl_t::cache_run( const job_t& job, const written_attempt_t& written, chamber_t& chamber ) {
+		std::vector< run_t >& runs = chamber.m_runs;
+
+		// a new PB takes the mark.
+		if( written.m_pb )
+			for( run_t& run : runs )
+				run.m_pb = false;
+
+		run_t added{ };
+		added.m_id         = written.m_id;
+		added.m_ticks      = job.m_attempt.m_ticks;
+		added.m_started_at = job.m_attempt.m_started_at;
+		added.m_pb         = written.m_pb;
+
+		const auto slower = std::find_if( runs.begin( ), runs.end( ),
+		                                  [ & ]( const run_t& run ) { return run.m_ticks > added.m_ticks; } );
+		runs.insert( slower, added );
+
+		if( runs.size( ) > max_store_history )
+			runs.pop_back( );
 	}
 
 	// under the cache lock.

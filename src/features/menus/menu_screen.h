@@ -214,6 +214,7 @@ namespace p2sr::menu {
 		void mode_changed( const mode_changed_event_t& event );
 		void frame( const frame_event_t& event );
 		bool boards_answered( ) const;
+		bool store_changed( ) const;
 
 		// set_enabled( ): read by the frame handler.
 		std::atomic_bool m_enabled{ true };
@@ -236,6 +237,7 @@ namespace p2sr::menu {
 		std::array< status_row_t, max_status > m_status{ };
 		std::size_t                            m_status_count{ };
 		std::uint32_t                          m_board_revision{ };
+		std::uint32_t                          m_store_revision{ };
 		bool                                   m_waiting{ };       // bound: Continue's times are on their way
 		bool                                   m_confirm_quit{ };  // bound: Quit asks "Quit the game?"
 		bool                                   m_offer_shown{ };   // bound: the import offer's card
