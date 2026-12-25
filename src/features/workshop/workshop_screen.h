@@ -193,6 +193,9 @@ namespace p2sr::workshop {
 		void subscribe( );
 		void vote( vote_t vote );
 
+		// the card's button for the map's file: Delete while it is on this PC, else Download.
+		void press_file( );
+
 		// one step: ask, then delete. for a map in the game's folder the second one opens that folder.
 		void request_delete( );
 		void cancel_delete( );

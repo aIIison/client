@@ -50,7 +50,7 @@ $lines = @(
     'p2sr_wait_event map_loaded 120', 'p2sr_wait_event level_start 60', 'p2sr_expect_state map workshop/1/own_map'
     'p2sr_wait_seconds 2', 'disconnect', 'p2sr_wait 180'
     'echo MARK delete', 'p2sr_ui_probe main_menu "select(3)"', 'p2sr_wait_seconds 2'
-    'p2sr_ui_probe workshop "delete()"', 'p2sr_wait 60', 'p2sr_test_capture workshop_card_delete', 'p2sr_wait 5'
+    'p2sr_ui_probe workshop "press_file()"', 'p2sr_wait 60', 'p2sr_test_capture workshop_card_delete', 'p2sr_wait 5'
     'p2sr_ui_probe workshop "delete()"', 'p2sr_wait_seconds 3', 'p2sr_test_workshop_page'
     'p2sr_test_capture workshop_card_deleted', 'p2sr_wait 5', 'p2sr_pass'
 )
@@ -95,4 +95,4 @@ exit 0
 # What the pictures in <user data>/logs/ have to show (-KeepData):
 # - workshop_card_popular.bmp: the facts, the description and the comments, the map's picture blurred behind the page;
 # - workshop_card_load.bmp: the loading screen over the map's blurred picture, its author under its name;
-# - workshop_card_delete.bmp: the question before deleting; workshop_card_deleted.bmp: the map greyed for Delete.
+# - workshop_card_delete.bmp: the question before deleting; workshop_card_deleted.bmp: Download in the place of Delete.

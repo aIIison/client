@@ -122,6 +122,7 @@ namespace p2sr::workshop {
 		bind.event< &WorkshopScreen::cancel_download >( "cancel_download" );
 		bind.event< &WorkshopScreen::subscribe >( "subscribe" );
 		bind.event< &WorkshopScreen::press_vote >( "vote" );
+		bind.event< &WorkshopScreen::press_file >( "press_file" );
 		bind.event< &WorkshopScreen::request_delete >( "delete" );
 		bind.event< &WorkshopScreen::cancel_delete >( "cancel" );
 		bind.event< &WorkshopScreen::retry >( "retry" );
@@ -757,6 +758,14 @@ namespace p2sr::workshop {
 	}
 
 	// -- deleting --
+
+	// the one button for the marked map's file: Delete while it is on this PC, else Download.
+	void WorkshopScreen::press_file( ) {
+		if( m_card.m_here )
+			request_delete( );
+		else
+			download( );
+	}
 
 	void WorkshopScreen::request_delete( ) {
 		const map_t* chosen = map( m_marked );
