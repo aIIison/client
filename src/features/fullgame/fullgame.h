@@ -192,10 +192,15 @@ namespace p2sr::fullgame {
 			return m_not_legal;
 		}
 
-		// the running (or last) run counts: run mode from start to end, and a legal setup. one without a
-		// legal setup is never stored; a practice one is stored as practice. neither is a PB or gold.
+		// the running (or last) run came to a map without the one before it, by a save or the console.
+		bool skipped_map( ) const noexcept {
+			return m_skipped_map;
+		}
+
+		// the running (or last) run counts: run mode from start to end, a legal setup and every map. one without a
+		// legal setup or with a map left out is never stored; a practice one is stored as practice. none is a PB or gold.
 		bool counts( ) const noexcept {
-			return !m_practice && m_not_legal == 0 && !m_watching;
+			return !m_practice && m_not_legal == 0 && !m_skipped_map && !m_watching;
 		}
 
 		const timer::live_split_t* splits( ) const noexcept {
@@ -493,6 +498,10 @@ namespace p2sr::fullgame {
 
 		// the last of its own maps it was on: another one after it ends the split.
 		char m_run_map[ max_store_map ]{ };
+
+		// how far it got (furthest_map), and whether it left out a map on the way. empty: not known yet.
+		char m_furthest_map[ max_store_map ]{ };
+		bool m_skipped_map{ };
 
 		// where the current split began.
 		char         m_segment_map[ max_store_map ]{ };

@@ -94,16 +94,18 @@ namespace p2sr::tests {
 
 			// the last map, then the moon.
 			rig.level_end( 960 );
+			pass_maps_to( rig, "sp_a4_finale4" );
 			rig.load( "sp_a4_finale4", 0 );
 			rig.input( "@glados", "RunScriptCode", "SomethingElse()", 50 );
 			const bool other_input = rig.m_timer.state( ) == timer::timer_state_t::running;
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 
-			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
-			                      rig.m_timer.ticks( ) == 300 && rig.m_timer.split_count( ) == 3 &&
+			const std::size_t last     = rig.m_timer.split_count( ) - 1;
+			const bool        finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
+			                      rig.m_timer.ticks( ) == 300 &&
 			                      split_is( rig.m_timer, 1, "Portal Carousel", 210 ) &&
 			                      rig.m_timer.splits( )[ 1 ].m_segment == 110 &&
-			                      split_is( rig.m_timer, 2, "Finale 4", 300 ) && rig.m_timer.sum_of_best( ) == 300 &&
+			                      split_is( rig.m_timer, last, "Finale 4", 300 ) && rig.m_timer.sum_of_best( ) == 300 &&
 			                      rig.m_timer.splits( )[ 1 ].m_gold == no_time;
 
 			return waiting && running && split && paused && death && other_input && finished;
@@ -146,6 +148,8 @@ namespace p2sr::tests {
 			if( !first_run_timed( rig ) )
 				return false;
 
+			const std::size_t split_count = rig.m_timer.split_count( );
+
 			if( !rig.flush( folder.path( ) ) )
 				return false;
 
@@ -162,7 +166,7 @@ namespace p2sr::tests {
 			                                                        max_store_splits );
 
 			return rig.m_store.chamber( "sp_a1_intro1", "fullgame:sp", stats ) && stats.m_attempts == 2 &&
-			       stats.m_finished == 1 && stats.m_pb_ticks == 300 && gold_count == 3 &&
+			       stats.m_finished == 1 && stats.m_pb_ticks == 300 && gold_count == split_count &&
 			       timer::find_split( golds, gold_count, "Container Ride" )->m_ticks == 50;
 		}
 
@@ -171,6 +175,7 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro1", 0 );
 			rig.input( "camera_intro", "TeleportToView", "", 10 );
 			rig.level_end( 10 + length );
+			pass_maps_to( rig, "sp_a4_finale4" );
 			rig.load( "sp_a4_finale4", 0 );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 
@@ -223,6 +228,7 @@ namespace p2sr::tests {
 			rig.frame( 20 );
 			rig.m_not_legal = 0;
 			rig.level_end( 210 );
+			pass_maps_to( rig, "sp_a4_finale4" );
 			rig.load( "sp_a4_finale4", 0 );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 
@@ -336,6 +342,7 @@ namespace p2sr::tests {
 
 			const bool faded = !element.flash( ) && element.gold( );
 			rig.level_end( 1110 );
+			pass_maps_to( rig, "sp_a4_finale4" );
 			rig.load( "sp_a4_finale4", 0 );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 			rig.frame( 91 );
@@ -749,6 +756,7 @@ namespace p2sr::tests {
 			rig.level_end( 300 );
 			rig.load( "sp_a1_intro2", 1000 );
 			rig.level_end( 1050 );
+			pass_maps_to( rig, "sp_a4_finale4" );
 			rig.load( "sp_a4_finale4", 0 );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
 

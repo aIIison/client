@@ -909,6 +909,10 @@ namespace p2sr::tests {
 				if( at_menu )
 					( this->*at_menu )( );
 
+				// through every map, as a run that leaves one out doesn't count either.
+				for( std::size_t place = 1; std::strcmp( game_maps( )[ place ].m_file, "sp_a4_finale4" ) != 0; ++place )
+					load_map( m_client.events( ), m_state, m_frame, game_maps( )[ place ].m_file, 0 );
+
 				load_map( m_client.events( ), m_state, m_frame, "sp_a4_finale4", 0 );
 				frame_at( m_client.events( ), m_state, m_frame, ticks );
 				m_client.events( ).dispatch(

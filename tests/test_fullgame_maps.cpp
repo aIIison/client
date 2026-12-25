@@ -90,6 +90,20 @@ namespace p2sr::tests {
 			return run_is( rig, 650, 1 );
 		}
 
+		// the same through all of its maps.
+		bool at_the_end_of_all( fullgame_rig_t& rig ) {
+			if( !rig.m_timer.set_category( "sp_ch3", false ) )
+				return false;
+
+			rig.load( "sp_a2_sphere_peek", 100 );
+			rig.level_end( 700 );
+			pass_maps_to( rig, "sp_a2_pull_the_rug" );
+			rig.load( "sp_a2_pull_the_rug", 50 );
+			rig.level_end( 100 );
+
+			return running( rig ) && rig.m_timer.ticks( ) == 650 && rig.m_timer.counts( );
+		}
+
 		// -- the rules --
 
 		// every official map belongs to the runs of its game mode, and to no others.
@@ -456,7 +470,7 @@ namespace p2sr::tests {
 			for( const bool chamber : { false, true } ) {
 				const TempFolder folder{ "fullgame_maps" };
 				fullgame_rig_t   rig;
-				if( !rig.install( folder.path( ) ) || !at_the_end( rig ) )
+				if( !rig.install( folder.path( ) ) || !at_the_end_of_all( rig ) )
 					return false;
 
 				if( chamber )
@@ -663,7 +677,7 @@ namespace p2sr::tests {
 				return false;
 
 			mode.update( run_mode_t::run, feature_values_t{ }, all_available( ) );
-			const bool open = at_the_end( rig ) && !rig.m_timer.practice( );
+			const bool open = at_the_end_of_all( rig );
 
 			// Practice on a workshop map, and Run mode again before the run goes on.
 			to_menu( rig );
@@ -693,6 +707,157 @@ namespace p2sr::tests {
 			return open && badge && marked && no_pb;
 		}
 
+		// -- maps left out --
+
+		// the maps a run comes to after its start, "" for the menu, and whether it left one out.
+		struct route_t {
+			const char* m_what;
+			const char* m_category;
+			const char* m_maps[ 6 ];
+			bool        m_skipped;
+		};
+
+		constexpr route_t routes[]{
+		    { "in order", "sp_ch3", { "sp_a2_sphere_peek", "sp_a2_ricochet", "sp_a2_bridge_intro" }, false },
+		    { "a save of an earlier map",
+		      "sp_ch3",
+		      { "sp_a2_sphere_peek", "sp_a2_ricochet", "sp_a2_bridge_intro", "sp_a2_sphere_peek" },
+		      false },
+		    { "back, and on from the furthest",
+		      "sp_ch4",
+		      { "sp_a2_column_blocker", "sp_a2_laser_chaining", "sp_a2_triple_laser", "", "sp_a2_laser_chaining", "sp_a2_bts1" },
+		      false },
+		    { "a workshop map in between",
+		      "sp_ch3",
+		      { "sp_a2_sphere_peek", "", "workshop/123/some_map", "", "sp_a2_ricochet" },
+		      false },
+		    { "over the map without challenge mode",
+		      "sp_ch5",
+		      { "sp_a2_bts3", "sp_a2_bts4", "sp_a2_bts5", "sp_a2_bts6", "sp_a2_core" },
+		      false },
+		    { "without that map", "sp_ch5", { "sp_a2_bts3", "sp_a2_bts4", "sp_a2_bts5", "sp_a2_core" }, true },
+		    { "a save of the last map", "sp_ch3", { "sp_a2_sphere_peek", "", "sp_a2_pull_the_rug" }, true },
+		    { "back for the one left out",
+		      "sp_ch3",
+		      { "sp_a2_sphere_peek", "sp_a2_bridge_intro", "sp_a2_ricochet", "sp_a2_bridge_intro" },
+		      true },
+		    { "a course in order", "coop_c1", { "mp_coop_doors", "mp_coop_race_2", "mp_coop_laser_2" }, false },
+		    { "a course over the hub",
+		      "coop_c1",
+		      { "mp_coop_doors", "mp_coop_race_2", "mp_coop_lobby_3", "mp_coop_laser_2" },
+		      false },
+		    { "a course without a level", "coop_c1", { "mp_coop_doors", "mp_coop_laser_2" }, true },
+		    { "its last level picked in the hub",
+		      "coop_c1",
+		      { "mp_coop_doors", "mp_coop_lobby_3", "mp_coop_teambts" },
+		      true },
+		    { "any course from the hub",
+		      "coop_any",
+		      { "mp_coop_start", "mp_coop_lobby_3", "mp_coop_fling_3", "mp_coop_lobby_3", "mp_coop_paint_longjump_intro" },
+		      false },
+		    { "a full run without a level",
+		      "coop_any",
+		      { "mp_coop_start", "mp_coop_lobby_3", "mp_coop_doors", "mp_coop_laser_2" },
+		      true },
+		};
+
+		// each run counts exactly when it left no map out.
+		bool test_fullgame_routes( ) {
+			bool passed = true;
+
+			for( const route_t& route : routes ) {
+				fullgame_rig_t rig;
+				rig.m_events.set_available( event_t::coop_level_resume, false );
+				rig.m_events.set_available( event_t::coop_level_transition, false );
+
+				if( !rig.install( nullptr ) || !rig.m_timer.set_category( route.m_category, false ) )
+					return false;
+
+				if( rig.m_timer.category( ).m_coop )
+					rig.m_state.m_coop_role = coop_role_t::host;
+
+				for( const char* map : route.m_maps ) {
+					if( !map )
+						break;
+
+					if( !map[ 0 ] ) {
+						to_menu( rig );
+						continue;
+					}
+
+					rig.load( map, 10 );
+					rig.input( "teleport_start", "Enable", "", 20 );
+					rig.level_end( 100 );
+				}
+
+				const bool right = running( rig ) && rig.m_timer.skipped_map( ) == route.m_skipped &&
+				                   rig.m_timer.counts( ) != route.m_skipped;
+				if( !right )
+					std::printf( "  %s: state=%d skipped=%d\n", route.m_what, static_cast< int >( rig.m_timer.state( ) ),
+					             rig.m_timer.skipped_map( ) );
+
+				passed = passed && right;
+			}
+
+			return passed;
+		}
+
+		// a run that left maps out finishes and says so, but nothing of it is stored. the next one counts again.
+		bool test_fullgame_skipped_finish( ) {
+			const TempFolder folder{ "fullgame_skipped" };
+			fullgame_rig_t   rig;
+			if( !rig.install( folder.path( ) ) || !at_the_end( rig ) )
+				return false;
+
+			rig.load( "sp_a2_column_blocker", 500 );
+			std::string status;
+			rig.m_timer.print_status( []( void* text, const char* line ) { *static_cast< std::string* >( text ) += line; },
+			                          &status );
+			const bool said = finished_at( rig, 650 ) && status.find( "skipped a map" ) != std::string::npos;
+
+			chamber_stats_t stats{ };
+			const bool      stored = rig.flush( folder.path( ) ) &&
+			                    rig.m_store.chamber( "sp_a2_sphere_peek", "fullgame:sp_ch3_bets", stats );
+
+			// all of its maps.
+			rig.load( "sp_a2_sphere_peek", 100 );
+			rig.level_end( 900 );
+			pass_maps_to( rig, "sp_a2_column_blocker" );
+			rig.load( "sp_a2_column_blocker", 500 );
+			const bool whole = finished_at( rig, 800 ) && rig.m_timer.counts( ) && rig.flush( folder.path( ) ) &&
+			                   rig.m_store.chamber( "sp_a2_sphere_peek", "fullgame:sp_ch3_bets", stats ) &&
+			                   stats.m_pb_ticks == 800;
+
+			if( !( said && !stored && whole ) )
+				std::printf( "  said=%d stored=%d whole=%d\n", said, stored, whole );
+
+			return said && !stored && whole;
+		}
+
+		// a guest checks the maps it sees; one that joins later starts with the map it comes to.
+		bool test_fullgame_skipped_guest( ) {
+			fullgame_rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.load( "mp_coop_race_2", 10 );
+			rig.level_end( 20 );
+			const bool follows = rig.m_timer.follow_start( "coop_c1", 0 );
+			rig.load( "mp_coop_laser_crusher", 10 );
+			const bool joined = follows && !rig.m_timer.skipped_map( );
+
+			rig.load( "mp_coop_teambts", 10 );
+			const bool next = !rig.m_timer.skipped_map( );
+
+			rig.level_end( 20 );
+			const bool again = rig.m_timer.follow_start( "coop_c1", 0 );
+			rig.load( "mp_coop_doors", 10 );
+			rig.load( "mp_coop_laser_2", 10 );
+
+			return joined && next && again && rig.m_timer.skipped_map( ) && rig.m_timer.following( );
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame run maps", test_fullgame_run_maps },
 		    { "fullgame leads to", test_fullgame_leads_to },
@@ -712,6 +877,9 @@ namespace p2sr::tests {
 		    { "fullgame coop workshop", test_fullgame_coop_workshop },
 		    { "fullgame waiting status", test_fullgame_waiting_status },
 		    { "fullgame practice elsewhere", test_fullgame_practice_elsewhere },
+		    { "fullgame routes", test_fullgame_routes },
+		    { "fullgame skipped finish", test_fullgame_skipped_finish },
+		    { "fullgame skipped guest", test_fullgame_skipped_guest },
 		};
 	}
 

@@ -223,6 +223,9 @@ namespace p2sr {
 		// a full game run has no panel, so one that doesn't count says so here.
 		const fullgame::Timer& timer = m_client->run( ).m_fullgame;
 		const char*            why   = cm::not_counted_reason( timer.practice( ), timer.not_legal( ) );
+		if( !why && timer.skipped_map( ) )
+			why = "it skipped a map. Start again on the first one";
+
 		if( !why )
 			return;
 

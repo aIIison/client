@@ -255,6 +255,14 @@ namespace p2sr::fullgame {
 		if( ended )
 			end_fired( m_end_pending_index, m_end_pending_ticks );
 
+		// a followed run is checked by the maps the guest sees.
+		if( running( ) && m_own_map ) {
+			m_skipped_map = m_skipped_map || skips_to( m_furthest_map, m_map );
+
+			if( furthest_map( *m_category, m_furthest_map, m_map ) == m_map )
+				copy_text( m_furthest_map, m_map );
+		}
+
 		if( !own_run( ) || !m_own_map )
 			return;
 
@@ -594,6 +602,7 @@ namespace p2sr::fullgame {
 		m_split_count           = 0;
 		m_ends_fired            = 0;
 		m_not_legal             = 0;
+		m_skipped_map           = false;
 
 		// the rules time a save start, and chapter 6, from a fixed time.
 		m_state       = timer::timer_state_t::running;
@@ -612,6 +621,7 @@ namespace p2sr::fullgame {
 
 		// the first split begins here.
 		copy_text( m_run_map, m_map );
+		copy_text( m_furthest_map, m_map );
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
 
@@ -666,9 +676,9 @@ namespace p2sr::fullgame {
 		m_ticks = ticks;
 		m_state = finished ? timer::timer_state_t::finished : timer::timer_state_t::idle;
 
-		// a run the setup kept from counting is never stored: not as a PB, a gold or an attempt, the same as
-		// a cm attempt.
-		if( m_not_legal == 0 )
+		// a run that the setup or a skipped map kept from counting is never stored: not as a PB, a gold or an attempt,
+		// the same as a cm attempt.
+		if( m_not_legal == 0 && !m_skipped_map )
 			store_run( result, ticks );
 
 		// the other features hear of it.
@@ -740,12 +750,14 @@ namespace p2sr::fullgame {
 			std::snprintf( paused, sizeof( paused ), ", %d paused ticks on Wakeup",
 			               static_cast< int >( wakeup_paused_ticks( ) ) );
 
-		char line[ 448 ];
+		const char* const skipped = m_skipped_map ? ", skipped a map" : "";
+
+		char line[ 464 ];
 		std::snprintf( line, sizeof( line ),
-		               "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s",
+		               "[p2sr]   fullgame: %s (%s)%s, %s, %s (%d ticks), %u splits%s, split per %s, loads %s%s%s",
 		               m_category->m_name, m_category->m_id, starts, state, time, static_cast< int >( m_ticks ),
 		               static_cast< unsigned >( m_split_count ), last, m_chapter_splits ? "chapter" : "map",
-		               m_load_removal ? "removed" : "counted", paused );
+		               m_load_removal ? "removed" : "counted", paused, skipped );
 		print( context, line );
 
 		// what keeps it from working, or from being exact.
