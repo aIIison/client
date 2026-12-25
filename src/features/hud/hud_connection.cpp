@@ -178,17 +178,14 @@ namespace p2sr::hud {
 
 		m_connection.show( sample_connection, m_clock, true );
 		m_connection_sample = m_connection_held;
-		if( m_connection_sample ) {
+		if( m_connection_sample )
 			m_connection.set_status( "Coop only" );
-			m_registry.hold( connection_id, false );
-		}
 
 		push( "connection" );
 		push( "connection_sample" );
 	}
 
-	// the element reads afresh at the next frame it shows, and
-	// is held hidden again outside coop.
+	// the element reads afresh at the next frame it shows.
 	void Hud::end_connection_preview( ) {
 		m_connection_live = false;
 
@@ -196,7 +193,6 @@ namespace p2sr::hud {
 			return;
 
 		m_connection_sample = false;
-		m_registry.hold( connection_id, m_connection_held );
 		push( "connection_sample" );
 	}
 }

@@ -856,6 +856,126 @@ namespace p2sr::tests {
 			return held && asked && kept && on_bar && hidden && discarded && saved && done;
 		}
 
+		// drags an element by this part of its frame and presses a key before the mouse is let go: whether its place and
+		// size are now those it was held at.
+		bool key_lets_go( editor_rig_t& rig, std::size_t element, float part, std::int32_t key ) {
+			hud::HudEditor&  editor = rig.m_editor;
+			const hud::box_t box    = rig.box( element );
+			const float      x      = box.m_x + box.m_width * part;
+			const float      y      = box.m_y + box.m_height * part;
+			editor.select( static_cast< std::int32_t >( element ) );
+			editor.press( x, y );
+
+			// with Alt: by its middle, that is 5 px short of the screen's centre line, where it would snap.
+			editor.move( x + 35.0f, y + 90.0f, true );
+			const hud::box_t held = rig.box( element );
+			editor.key( key, false );
+
+			return !same_box( held, box ) && same_box( rig.measured( element ), held ) && !editor.dragging( );
+		}
+
+		// Tab, Enter and Reset layout in the middle of a drag leave the element where it is held first, by its middle or
+		// by its handle, as letting go of the mouse does.
+		bool test_editor_keys_let_go( ) {
+			editor_rig_t rig;
+
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			const std::size_t chip     = rig.find( "hud_value_chip" );
+			const std::string before   = layouts_text( registry );
+			bool              all      = true;
+
+			for( const float part : { 0.5f, 1.0f } ) {
+				// Tab goes on to another element, and the drag is one step for Undo.
+				const bool tab = key_lets_go( rig, chip, part, ui_key::tab ) &&
+				                 editor.selected( ) != static_cast< std::int32_t >( chip ) && one_step( rig, before );
+
+				// Enter saves it.
+				const bool enter = key_lets_go( rig, chip, part, ui_key::enter ) && !editor.showing( ) && rig.m_saved;
+				registry.reset( chip );
+				all = all && tab && enter && rig.open( );
+
+				if( !( tab && enter ) )
+					std::printf( "  part=%.1f tab=%d enter=%d\n", static_cast< double >( part ), tab, enter );
+			}
+
+			// Reset layout, once the mouse was let go unheard: Undo gives the place it was held at back.
+			const hud::box_t box = rig.box( chip );
+			editor.press( box.m_x + 10.0f, box.m_y + 10.0f );
+			editor.move( 300.0f, 400.0f, true );
+			const hud::box_t held = rig.box( chip );
+			editor.reset_all( );
+			const bool reset  = layouts_text( registry ) == before;
+			const bool undone = editor.undo( ) && same_box( rig.measured( chip ), held ) && one_step( rig, before );
+			editor.cancel( );
+
+			if( !( reset && undone ) )
+				std::printf( "  reset=%d undone=%d\n", reset, undone );
+
+			return all && reset && undone;
+		}
+
+		// a hidden element shows as soon as the editor opens, through an option press and a layout switch, and is hidden
+		// again once it closes.
+		bool shown_while_open( editor_rig_t& rig, std::size_t element ) {
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			const bool        hidden   = !registry.drawn( element );
+
+			if( !rig.open( ) )
+				return false;
+
+			const bool opened = registry.drawn( element );
+
+			// its frame grows with it.
+			editor.select( static_cast< std::int32_t >( element ) );
+			editor.step_option( hud::option_size, 1.0 );
+			rig.settle( );
+			const bool pressed = registry.drawn( element ) && same_box( rig.box( element ), rig.measured( element ) );
+
+			// to another layout and back.
+			editor.pick_layout( hud::layout_id_t::practice );
+			rig.settle( );
+			editor.pick_layout( hud::layout_id_t::challenge_mode );
+			rig.settle( );
+			const bool switched = registry.drawn( element ) && !registry.switching( );
+			editor.cancel( );
+			const bool closed = !registry.drawn( element );
+
+			if( !( hidden && opened && pressed && switched && closed ) )
+				std::printf( "  hidden=%d opened=%d pressed=%d switched=%d closed=%d\n", hidden, opened, pressed, switched,
+				             closed );
+
+			return hidden && opened && pressed && switched && closed;
+		}
+
+		// only the layout hides an element in the editor, not the game, which has nothing to show there, nor the player,
+		// who hid a demo's UI.
+		bool test_editor_shows_held( ) {
+			editor_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			const std::size_t chip     = rig.find( "hud_value_chip" );
+			registry.hold( "hud_value_chip", true );
+			const bool held = shown_while_open( rig, chip );
+			registry.hold( "hud_value_chip", false );
+
+			registry.set_away( true );
+			const bool away = shown_while_open( rig, chip ) && registry.away( );
+			registry.set_away( false );
+
+			if( !( held && away ) )
+				std::printf( "  held=%d away=%d\n", held, away );
+
+			return held && away && registry.drawn( chip );
+		}
+
 		constexpr test_t tests[]{
 		    { "picker_list", test_picker_list },
 		    { "editor_picker", test_editor_picker },
@@ -868,6 +988,8 @@ namespace p2sr::tests {
 		    { "editor_undo_ends", test_editor_undo_ends },
 		    { "editor_cancel_at_once", test_editor_cancel_at_once },
 		    { "editor_cancel_asks", test_editor_cancel_asks },
+		    { "editor_keys_let_go", test_editor_keys_let_go },
+		    { "editor_shows_held", test_editor_shows_held },
 		    { "editor_resize", test_editor_resize },
 		    { "editor_bar", test_editor_bar },
 		};

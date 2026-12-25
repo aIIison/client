@@ -393,6 +393,9 @@ namespace p2sr::hud {
 		void on_release( const char* const* arguments, std::size_t count );
 		void on_key( const char* const* arguments, std::size_t count );
 		void grab_handle( const box_t& box, float x, float y );
+
+		// ends a drag, if there is one, as letting go of the mouse where it is now does.
+		void let_go( );
 		void resize_move( float x, float y, bool free );
 		void select_next( );
 		void nudge( float x, float y );
@@ -518,12 +521,15 @@ namespace p2sr::hud {
 		float m_screen_width{ };
 		float m_screen_height{ };
 
-		// a drag: the grabbed element, where it was pressed, where in it the
-		// pointer holds it, and its layout while it moves (saved on release).
+		// a drag: the grabbed element, where it was pressed, where the pointer is now and whether Alt is held, where in it
+		// the pointer holds it, and its layout while it moves (saved on release).
 		bool         m_dragging{ };
 		std::int32_t m_selected{ -1 };
 		float        m_press_x{ };
 		float        m_press_y{ };
+		float        m_pointer_x{ };
+		float        m_pointer_y{ };
+		bool         m_free{ };
 		float        m_grab_x{ };
 		float        m_grab_y{ };
 		layout_t     m_live{ };

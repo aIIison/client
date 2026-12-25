@@ -193,8 +193,9 @@ namespace p2sr::hud {
 		// demo's hidden UI).
 		void set_away( bool away );
 
+		// are they out now? never while the HUD editor is open.
 		bool away( ) const noexcept {
-			return m_away;
+			return m_away && !m_samples;
 		}
 
 		// the elements at the bottom edge move up, clear of the demo playback bar while it shows, or back in their
@@ -215,7 +216,8 @@ namespace p2sr::hud {
 		// has nothing to show (the fullgame timer while it is off).
 		void hold( const char* id, bool held );
 
-		// the HUD editor opens or closes: every element with nothing of its own shows an example meanwhile.
+		// the HUD editor opens or closes: every element with nothing of its own shows an example meanwhile, and only the
+		// layout hides one, neither hold nor set_away. what is on screen follows with the next select( ) or apply( ).
 		void show_samples( bool on );
 
 		// a layout's name, the one it is shared under; "" for none.
@@ -304,6 +306,7 @@ namespace p2sr::hud {
 		float                  m_scale{ 1.0f };
 		bool                   m_switching{ };
 		bool                   m_away{ };
+		bool                   m_samples{ };  // the HUD editor is open (show_samples)
 		bool                   m_lifted{ };
 		bool                   m_lifting{ };
 		bool                   m_lift_started{ };

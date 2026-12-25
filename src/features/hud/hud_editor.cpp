@@ -357,6 +357,7 @@ namespace p2sr::hud {
 			return;
 
 		// an import not kept isn't saved.
+		let_go( );
 		m_share.close( );
 		registry( ).save_file( );
 		close( true );
@@ -367,6 +368,7 @@ namespace p2sr::hud {
 			return;
 
 		// every layout as it was.
+		let_go( );
 		m_share.close( );
 		restore( m_saved );
 		registry( ).save_file( );
@@ -406,8 +408,6 @@ namespace p2sr::hud {
 			m_sources.m_ui->close( screen_id );
 
 		m_open        = false;
-		m_dragging    = false;
-		m_resizing    = false;
 		m_picker_open = false;
 		m_searching   = false;
 		m_asking      = false;

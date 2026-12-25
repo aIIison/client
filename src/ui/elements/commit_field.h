@@ -44,6 +44,10 @@ namespace p2sr {
 	// key is RmlUi's (ui_key); steps is whether the field takes the step event.
 	field_action_t field_key( std::int32_t key, bool steps ) noexcept;
 
+	// whether a key in the field is the screen's Undo instead: Ctrl+Z while the field has no text that isn't set yet
+	// (edited, as for commit_now).
+	bool screen_undo( std::int32_t key, bool control, bool edited ) noexcept;
+
 	// make the document's commit fields behave so; once per loaded document.
 	void watch_commit_fields( Rml::ElementDocument* document );
 

@@ -636,11 +636,83 @@ namespace p2sr::tests {
 			return all;
 		}
 
+		// a screen that counts the presses of Z it gets, with Ctrl or without.
+		class UndoScreen final : public Rml::EventListener {
+		public:
+			void ProcessEvent( Rml::Event& event ) override {
+				if( event.GetParameter< int >( "key_identifier", 0 ) == Rml::Input::KI_Z )
+					++( event.GetParameter< bool >( "ctrl_key", false ) ? m_undos : m_letters );
+			}
+
+			int m_undos{ };
+			int m_letters{ };
+		};
+
+		// whether Ctrl+Z reaches the screen, once, as the field gets the focus and after Enter, and not while something
+		// typed isn't set yet.
+		bool undo_from_field( Rml::Context& context ) {
+			Rml::ElementDocument* document = context.LoadDocumentFromMemory(
+			    "<rml><head></head><body><input id=\"field\" type=\"text\" data-event-commit=\"set()\"/></body></rml>" );
+			if( !document )
+				return false;
+
+			UndoScreen screen;
+			watch_commit_fields( document );
+			document->AddEventListener( Rml::EventId::Keydown, &screen );
+			document->Show( );
+			document->GetElementById( "field" )->Focus( );
+
+			context.ProcessKeyDown( Rml::Input::KI_Z, Rml::Input::KM_CTRL );
+			const int fresh = screen.m_undos;
+
+			context.ProcessTextInput( '5' );
+			context.ProcessKeyDown( Rml::Input::KI_Z, Rml::Input::KM_CTRL );
+			const int typed = screen.m_undos;
+
+			context.ProcessKeyDown( Rml::Input::KI_RETURN, 0 );
+			context.ProcessKeyDown( Rml::Input::KI_Z, Rml::Input::KM_CTRL );
+			context.ProcessKeyDown( Rml::Input::KI_Z, 0 );
+			const bool entered = context.GetFocusElement( ) == document->GetElementById( "field" );
+
+			document->RemoveEventListener( Rml::EventId::Keydown, &screen );
+			context.UnloadDocument( document );
+			context.Update( );
+
+			if( !( fresh == 1 && typed == 1 && screen.m_undos == 2 && screen.m_letters == 0 && entered ) )
+				std::printf( "  fresh=%d typed=%d entered=%d letters=%d focus=%d\n", fresh, typed, screen.m_undos,
+				             screen.m_letters, entered );
+
+			return fresh == 1 && typed == 1 && screen.m_undos == 2 && screen.m_letters == 0 && entered;
+		}
+
+		// Ctrl+Z in a field is the screen's Undo, but not while something typed there isn't set yet. a plain Z is the
+		// field's.
+		bool test_field_undo( ) {
+			const bool rule = screen_undo( ui_key::z, true, false ) && !screen_undo( ui_key::z, true, true ) &&
+			                  !screen_undo( ui_key::z, false, false ) && !screen_undo( ui_key::v, true, false );
+
+			Rml::SystemInterface system;
+			list_render_t        render;
+			Rml::SetSystemInterface( &system );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			Rml::Context* context = Rml::CreateContext( "field_undo", { 640, 360 } );
+			const bool    field   = context && undo_from_field( *context );
+			Rml::RemoveContext( "field_undo" );
+			Rml::Shutdown( );
+
+			return rule && field;
+		}
+
 		constexpr test_t tests[]{
 		    { "ui keys", test_keys },
 		    { "ui sdl keys", test_sdl_keys },
 		    { "ui sdl events", test_sdl_events },
 		    { "ui find field keys", test_find_field },
+		    { "ui field undo", test_field_undo },
 		    { "ui number steps", test_number_steps },
 		    { "ui scaled steps", test_scaled_steps },
 		    { "settings keys", test_settings_keys },
