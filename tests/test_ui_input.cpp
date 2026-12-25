@@ -550,8 +550,9 @@ namespace p2sr::tests {
 				const auto              key   = static_cast< key_t >( index );
 				const os::input_event_t press = input_event( os::input_kind_t::key_down, key );
 
-				const bool once = key == key_t::enter || key == key_t::numpad_enter || key == key_t::space ||
-				                  key == key_t::delete_key || key == key_t::escape;
+				const bool letter = key >= key_t::a && key <= key_t::z;
+				const bool once   = letter || key == key_t::enter || key == key_t::numpad_enter || key == key_t::space ||
+				                  key == key_t::delete_key || key == key_t::escape || key == key_t::tab;
 
 				if( !reaches_screens( { press, false }, nullptr ) || reaches_screens( { press, true }, nullptr ) == once ) {
 					std::printf( "  key %d\n", static_cast< int >( index ) );
@@ -568,7 +569,18 @@ namespace p2sr::tests {
 			bool m_del{ };
 			bool m_enter{ };
 			bool m_escape{ };
+			bool m_tab{ };
+			bool m_f{ };
+			bool m_h{ };
+			bool m_undo{ };  // Ctrl+Z
 		};
+
+		bool repeats( const Rml::Element* focus, os::key_t key, std::uint32_t modifiers = 0 ) {
+			os::input_event_t press = input_event( os::input_kind_t::key_down, key );
+			press.m_modifiers       = modifiers;
+
+			return reaches_screens( { press, true }, focus );
+		}
 
 		page_repeats_t page_repeats( Rml::Context& context, const std::string& body, const std::string& element ) {
 			const std::string     page     = "<rml><head></head>" + body + element + "</body></rml>";
@@ -579,13 +591,17 @@ namespace p2sr::tests {
 			document->Show( );
 			document->GetElementById( "focus" )->Focus( );
 
-			const Rml::Element* focus   = context.GetFocusElement( );
-			const auto          repeats = [ focus ]( os::key_t key ) {
-                return reaches_screens( { input_event( os::input_kind_t::key_down, key ), true }, focus );
-			};
+			const Rml::Element* const focus = context.GetFocusElement( );
+			page_repeats_t            result{ };
+			result.m_space  = repeats( focus, os::key_t::space );
+			result.m_del    = repeats( focus, os::key_t::delete_key );
+			result.m_enter  = repeats( focus, os::key_t::enter );
+			result.m_escape = repeats( focus, os::key_t::escape );
+			result.m_tab    = repeats( focus, os::key_t::tab );
+			result.m_f      = repeats( focus, os::key_t::f );
+			result.m_h      = repeats( focus, os::key_t::h );
+			result.m_undo   = repeats( focus, os::key_t::z, os::modifier_control );
 
-			const page_repeats_t result{ repeats( os::key_t::space ), repeats( os::key_t::delete_key ),
-			                             repeats( os::key_t::enter ), repeats( os::key_t::escape ) };
 			context.UnloadDocument( document );
 			context.Update( );
 
@@ -601,8 +617,12 @@ namespace p2sr::tests {
 			return from == std::string::npos ? std::string{ } : page.substr( from, page.find( '>', from ) + 1 - from );
 		}
 
-		// held Space and Del go on in a text field, the console and the chat; Enter and Esc act once there too.
-		bool test_held_keys_in_text( ) {
+		// what has the focus on such a page.
+		constexpr const char* focused_row{ "<div id=\"focus\" style=\"tab-index: auto; focus: auto;\">row</div>" };
+		constexpr const char* focused_field{ "<input id=\"focus\" type=\"text\"/>" };
+
+		// runs a check on small pages in RmlUi.
+		bool with_pages( bool ( *check )( Rml::Context& context ) ) {
 			Rml::SystemInterface system;
 			list_render_t        render;
 			Rml::SetSystemInterface( &system );
@@ -611,28 +631,63 @@ namespace p2sr::tests {
 			if( !Rml::Initialise( ) )
 				return false;
 
-			const char* const row   = "<div id=\"focus\" style=\"tab-index: auto; focus: auto;\">row</div>";
-			const char* const field = "<input id=\"focus\" type=\"text\"/>";
-			bool              all   = false;
-
-			if( Rml::Context* context = Rml::CreateContext( "held_keys", { 640, 360 } ) ) {
-				const page_repeats_t in_field = page_repeats( *context, body_tag( "demos" ), field );
-				const page_repeats_t on_row   = page_repeats( *context, body_tag( "demos" ), row );
-				const page_repeats_t console  = page_repeats( *context, body_tag( "console" ), row );
-				const page_repeats_t chat     = page_repeats( *context, body_tag( "chat" ), row );
-
-				const bool typed = in_field.m_space && in_field.m_del && console.m_space && console.m_del && chat.m_space &&
-				                   chat.m_del;
-				const bool acts   = !on_row.m_space && !on_row.m_del;
-				const bool leaves = in_field.m_enter || in_field.m_escape || console.m_enter || console.m_escape ||
-				                    chat.m_enter || chat.m_escape;
-				all = typed && acts && !leaves;
-			}
-
+			Rml::Context* const context = Rml::CreateContext( "held_keys", { 640, 360 } );
+			const bool          holds   = context && check( *context );
 			Rml::RemoveContext( "held_keys" );
 			Rml::Shutdown( );
 
+			return holds;
+		}
+
+		// where a text is edited, held keys go on typing and deleting; Enter, Esc and Ctrl+Z act once there too.
+		bool edits( const page_repeats_t& page ) {
+			const bool typed = page.m_space && page.m_del && page.m_tab && page.m_f && page.m_h;
+			return typed && !page.m_enter && !page.m_escape && !page.m_undo;
+		}
+
+		bool text_pages( Rml::Context& context ) {
+			const page_repeats_t on_row = page_repeats( context, body_tag( "demos" ), focused_row );
+			const bool           once   = !on_row.m_space && !on_row.m_del && !on_row.m_tab && !on_row.m_f && !on_row.m_h && !on_row.m_undo;
+
+			return once && edits( page_repeats( context, body_tag( "demos" ), focused_field ) ) &&
+			       edits( page_repeats( context, body_tag( "console" ), focused_row ) ) &&
+			       edits( page_repeats( context, body_tag( "chat" ), focused_row ) );
+		}
+
+		bool test_held_keys_in_text( ) {
+			return with_pages( &text_pages );
+		}
+
+		// the pages that name a key worth holding: only that one goes on there.
+		bool naming_pages( Rml::Context& context ) {
+			// F steps the playback frame by frame; H and the others switch something.
+			const page_repeats_t playback = page_repeats( context, body_tag( "playback" ), focused_row );
+			bool                 all      = playback.m_f && !playback.m_h && !playback.m_tab && !playback.m_enter;
+
+			// Tab moves the place here.
+			for( const char* screen : { "challenge_mode", "hud_editor", "game_options" } ) {
+				const page_repeats_t page = page_repeats( context, body_tag( screen ), focused_row );
+				const bool           good = page.m_tab && !page.m_f && !page.m_undo;
+				all                       = all && good;
+
+				if( !good )
+					std::printf( "  %s: tab=%d f=%d undo=%d\n", screen, page.m_tab, page.m_f, page.m_undo );
+			}
+
+			// and it switches something here.
+			for( const char* screen : { "main_menu", "coop_lobby", "practice", "fullgame_menu", "cm_finish" } ) {
+				const page_repeats_t page = page_repeats( context, body_tag( screen ), focused_row );
+				all                       = all && !page.m_tab && !page.m_f;
+
+				if( page.m_tab || page.m_f )
+					std::printf( "  %s: tab=%d f=%d\n", screen, page.m_tab, page.m_f );
+			}
+
 			return all;
+		}
+
+		bool test_held_keys_named( ) {
+			return with_pages( &naming_pages );
 		}
 
 		// a screen that counts the presses of Z it gets, with Ctrl or without.
@@ -722,6 +777,7 @@ namespace p2sr::tests {
 		    { "held keys repeat until they are let go", test_key_repeats },
 		    { "held keys act once on a screen", test_held_keys_act_once },
 		    { "held keys repeat in a text", test_held_keys_in_text },
+		    { "held keys repeat where a screen names them", test_held_keys_named },
 		};
 	}
 

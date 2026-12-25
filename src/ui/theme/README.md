@@ -110,6 +110,11 @@ Fluent, launcher and Big Picture menus, and how runners use LiveSplit between at
   with Tab; here only text fields take it, and Tab goes from one to the next (`ui/elements/commit_field.h`).
   So nothing in the client's pages gets `tab-index: auto`. A mod's page that wants RmlUi's keys
   gives it to its own elements, with a `:focus` look.
+- **A held key acts once.** Enter, Esc, Space, Del, Tab and the letters act once per press, however long
+  they are held; while a text is edited, all but Enter, Esc and Ctrl+Z repeat. The arrows and the paging
+  keys always do. A screen where a letter or Tab is worth holding names that key: `<body held-key="f">`
+  in the playback controls, which step frame by frame, and `held-key="tab"` where Tab moves the place
+  (`reaches_screens` in `ui/ui_backend_input.cpp`).
 
 How each screen follows them:
 

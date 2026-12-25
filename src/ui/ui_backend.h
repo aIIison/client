@@ -71,8 +71,9 @@ namespace p2sr {
 		bool              m_repeat;  // the press of a key that was down already (StaleKeys::repeats)
 	};
 
-	// whether the screens get an event. a key that does something there (Enter, Space, Del, Esc) acts once per press,
-	// however long it is held; Space and Del repeat while they edit a text. focus: the element with the focus, or null.
+	// whether the screens get an event. a key that does something there (Enter, Space, Del, Esc, Tab, a letter) acts once
+	// per press, however long it is held. but for Enter, Esc and Ctrl+Z they repeat while they edit a text, and the one a
+	// screen names repeats there (<body held-key="f">). focus: the element with the focus, or null.
 	bool reaches_screens( const queued_input_t& input, const Rml::Element* focus );
 
 	// the pointer's latest position while no screen takes input. a game that owns the mouse re-centres the

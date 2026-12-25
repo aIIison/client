@@ -12,6 +12,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "ui_backend.h"
 #include "ui_sounds.h"
 #include "ui_test_support.h"
 
@@ -1321,6 +1322,33 @@ namespace p2sr::tests {
 			       line->IsClassSet( "turned" ) != turned;
 		}
 
+		// a held Tab switches between Run and Practice once. in the chamber browser it goes on moving the place.
+		bool test_page_held_tab( ) {
+			PausePage page;
+
+			if( !page.open( ) )
+				return false;
+
+			queued_input_t held{ };
+			held.m_event.m_kind = os::input_kind_t::key_down;
+			held.m_event.m_key  = os::key_t::tab;
+			held.m_repeat       = true;
+			const bool menu     = reaches_screens( held, page.context( )->GetFocusElement( ) );
+
+			page.m_picking = true;
+			page.settle( );
+			const bool browser = reaches_screens( held, page.context( )->GetFocusElement( ) );
+
+			page.m_picking = false;
+			page.settle( );
+			const bool back = reaches_screens( held, page.context( )->GetFocusElement( ) );
+
+			if( menu || !browser || back )
+				std::printf( "  menu=%d browser=%d back=%d\n", menu, browser, back );
+
+			return !menu && browser && !back;
+		}
+
 		// the takeover waits for the client module (never loaded in a test)
 		// and hooks nothing until then.
 		bool test_takeover( ) {
@@ -1433,6 +1461,7 @@ namespace p2sr::tests {
 		    { "pause page beside the session panel", &test_page_beside_panel },
 		    { "pause page tags leave the names their room", &test_page_tags },
 		    { "pause page bottom line", &test_page_bottom_line },
+		    { "pause page held Tab", &test_page_held_tab },
 		    { "pause asks before leaving a run", &test_screen_confirm },
 		    { "pause takeover waits for the client", &test_takeover },
 		};

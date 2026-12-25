@@ -103,6 +103,12 @@ namespace p2sr {
 			const Rml::Element* document = focus ? focus->GetOwnerDocument( ) : nullptr;
 			return document && document->HasAttribute( "data-event-textinput" );
 		}
+
+		// the one key that a screen wants again and again while it is held: <body held-key="f">, by key_named's names.
+		bool screen_holds( const Rml::Element* focus, os::key_t key ) {
+			const Rml::Element* document = focus ? focus->GetOwnerDocument( ) : nullptr;
+			return document && key_named( document->GetAttribute< Rml::String >( "held-key", "" ) ) == key;
+		}
 	}
 
 	int rml_key( os::key_t key ) noexcept {
@@ -243,7 +249,9 @@ namespace p2sr {
 		if( !input.m_repeat )
 			return true;
 
-		switch( input.m_event.m_key ) {
+		const os::key_t key = input.m_event.m_key;
+
+		switch( key ) {
 		case os::key_t::enter:
 		case os::key_t::numpad_enter:
 		case os::key_t::escape:
@@ -251,9 +259,18 @@ namespace p2sr {
 		case os::key_t::space:
 		case os::key_t::delete_key:
 			return takes_typing( focus );
+		case os::key_t::z:
+			// no screen can redo, so a held Ctrl+Z undoes one step, also in a field that leaves it to its screen.
+			if( input.m_event.m_modifiers & os::modifier_control )
+				return false;
+
+			break;
 		default:
-			return true;
+			break;
 		}
+
+		const bool acts = key == os::key_t::tab || ( key >= os::key_t::a && key <= os::key_t::z );
+		return !acts || takes_typing( focus ) || screen_holds( focus, key );
 	}
 
 	// the back buffer can differ from the window's client area.

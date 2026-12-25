@@ -42,7 +42,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="cm" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+<body template="p2sr-screen" held-key="tab" data-model="cm" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
 	<div class="backdrop">
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
 		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>

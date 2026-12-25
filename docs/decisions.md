@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A held letter or Tab acts once
+**Decision:** the letters and Tab act once per press on every screen, as Enter, Space, Del and Esc do ("A held key acts
+once", below). A held Ctrl+Z undoes one step, since no screen can redo. While a text is edited, letters and Tab repeat as
+before. A key that is worth holding on a screen goes on there: F in the playback controls, which steps frame by frame,
+and Tab where it moves the place.
+**Means:** issue 1936. The page of such a screen names the key, `<body held-key="f">`. Until now a held letter switched
+things back and forth, and a held Tab in the pause menu answered its own question and left the run for Practice.
+
 ### 2026-12-25 · maintainer · A run keeps up to 256 splits
 **Decision:** a run keeps up to 256 splits, not 64. A category with a split for each finished map, such as RTI, needs
 them: its 2-hour record is 79 maps, and there is a 4-hour one.
