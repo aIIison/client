@@ -138,6 +138,8 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   tick the player came in at.
 - **Everyone hears one start.** While the start is made, the bridge holds the level back (`StartHold`): the game counts as
   loading, and `restart`, `level_start`, `player_spawn` and `cm_timer_start` come once it is kept, as after each load.
+- **The state is asked for in the level's first frame,** before the player is there, and waits for the landing's tick. So
+  the frames the engine's threads need (`drain_frames`) don't make the landing late when frames are slow.
 - **A changed setting doesn't make the state old:** the player's options and binds are put back after every load
   (`put_options_back`), after an instant restart `sv_cheats` and `host_timescale` too, as a real one keeps them. Another
   wait or modpack does.

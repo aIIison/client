@@ -642,7 +642,7 @@ namespace p2sr {
 		if( in_map )
 			wait_for_guest( online, guest, frame );
 
-		// the savestate of a level's start waits for its tick.
+		// the savestate of a level's start waits for its tick, also while the level still comes in.
 		if( m_savestates.op( ) == savestate_op_t::save && m_start_hold.waits( current_tick( ) ) )
 			frame.m_hold = true;
 

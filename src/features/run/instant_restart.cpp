@@ -280,11 +280,12 @@ namespace p2sr::instant_restart {
 
 	// the level loaded: nobody hears it start, and the player's keys do nothing, until its start is kept.
 	void InstantRestart::begin_making( ) {
-		m_step    = step_t::making;
-		m_player  = m_sources.m_player( m_sources.m_context );
-		m_arrived = false;
-		m_waited  = 0.0f;
-		m_angles  = { };
+		m_step      = step_t::making;
+		m_player    = m_sources.m_player( m_sources.m_context );
+		m_requested = false;
+		m_arrived   = false;
+		m_waited    = 0.0f;
+		m_angles    = { };
 
 		m_sources.m_hold( m_sources.m_context );
 		m_sources.m_set_commands( m_sources.m_context, m_player, &stand_still, this );
@@ -308,6 +309,12 @@ namespace p2sr::instant_restart {
 			return;
 		}
 
+		// asked for at once, as it takes a few frames before it can run: they pass before the player arrives.
+		if( !std::exchange( m_requested, true ) && !m_sources.m_save( m_sources.m_context ) ) {
+			give_up( "a savestate is being saved or loaded" );
+			return;
+		}
+
 		if( !m_arrived && event.m_state->m_player.m_known )
 			player_arrived( );
 
@@ -326,9 +333,6 @@ namespace p2sr::instant_restart {
 		m_landing = landing( );
 		m_go_tick = spawn_tick + m_moment.ticks( );
 		m_sources.m_hold_until( m_sources.m_context, spawn_tick + m_landing );
-
-		if( !m_sources.m_save( m_sources.m_context ) )
-			give_up( "a savestate is being saved or loaded" );
 	}
 
 	void InstantRestart::saved( bool worked, const char* why ) {
