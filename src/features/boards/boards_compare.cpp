@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 #include <utility>
 
 // the board run the timer or the panel compares against: which one it is, its
@@ -24,6 +26,38 @@ namespace p2sr::boards {
 			const leaderboard::runner_t* runner = demo_runner( entry );
 			return { static_cast< std::int32_t >( index ), runner ? runner->m_demo_id : 0, source,
 			         runner ? runner->m_changelog_id : 0 };
+		}
+
+		bool holds_demo( const leaderboard::board_entry_t& entry, std::int64_t demo ) noexcept {
+			return demo > 0 && ( entry.m_runners[ 0 ].m_demo_id == demo || entry.m_runners[ 1 ].m_demo_id == demo );
+		}
+
+		bool holds_changelog( const leaderboard::board_entry_t& entry, std::int64_t changelog ) noexcept {
+			return changelog > 0 &&
+			       ( entry.m_runners[ 0 ].m_changelog_id == changelog || entry.m_runners[ 1 ].m_changelog_id == changelog );
+		}
+
+		// a run's ids as the config keeps them: "new 502 7002" for demo 502 and changelog 7002 of the new boards.
+		std::string ids_text( const run_key_t& key ) {
+			const char* board = key.m_source == leaderboard::source_t::old_boards ? "old " : "new ";
+			return board + std::to_string( key.m_demo ) + " " + std::to_string( key.m_changelog );
+		}
+
+		// the ids such a text names; none for any other text, which a damaged file may hold.
+		run_key_t read_ids( const std::string& text ) {
+			constexpr std::size_t prefix{ 4 };  // "new " or "old "
+			run_key_t             key{ };
+			if( text.size( ) < prefix )
+				return key;
+
+			char* rest{ };
+			key.m_source    = starts_with( text, "old " ) ? leaderboard::source_t::old_boards
+			                                              : leaderboard::source_t::new_boards;
+			key.m_demo      = std::strtoll( text.c_str( ) + prefix, &rest, 10 );
+			key.m_changelog = std::strtoll( rest, nullptr, 10 );
+
+			// written again, it has to be the same text.
+			return ids_text( key ) == text ? key : run_key_t{ };
 		}
 
 		// runs without a demo share their key, so their row tells them apart.
@@ -46,29 +80,75 @@ namespace p2sr::boards {
 	}
 
 	bool Boards::compared_run( std::size_t index, timer::comparison_t comparison, picked_run_t& run ) const {
-		const map_board_t&  board  = m_boards[ index ];
+		if( comparison == timer::comparison_t::board_run && chosen_run( index, run ) )
+			return true;
+
+		// "Board run" with no run picked on this chamber, or one its board
+		// doesn't have now, measures against the WR, and says so.
+		if( comparison != timer::comparison_t::world_record && comparison != timer::comparison_t::board_run )
+			return false;
+
+		const map_board_t& board = m_boards[ index ];
+		if( !board.m_known || board.m_entries.empty( ) )
+			return false;
+
+		run                = run_at( index, 0 );
+		run.m_world_record = true;
+
+		return true;
+	}
+
+	// the run picked on the chamber, as its board has it now.
+	bool Boards::chosen_run( std::size_t index, picked_run_t& run ) const {
 		const picked_run_t& chosen = m_chosen[ index ];
-		if( comparison == timer::comparison_t::board_run && chosen.m_set ) {
+		if( chosen.m_session_only ) {
 			run = chosen;
 			return true;
 		}
 
-		// "Board run" with no run picked on this chamber (the pick isn't
-		// kept between starts) measures against the WR, and says so.
-		if( comparison != timer::comparison_t::world_record && comparison != timer::comparison_t::board_run )
+		const std::int32_t place = find_place( index, chosen.m_key );
+		if( place < 0 )
 			return false;
 
-		if( !board.m_known || board.m_entries.empty( ) )
-			return false;
-
-		const leaderboard::board_entry_t& first = board.m_entries.front( );
-
-		run.m_key          = entry_key( index, first, board.m_source );
-		run.m_row          = entry_row( first, 0 );
-		run.m_ticks        = ticks_from_centiseconds( first.m_score, default_interval_per_tick );
-		run.m_world_record = true;
-
+		run = run_at( index, place );
 		return true;
+	}
+
+	Boards::picked_run_t Boards::run_at( std::size_t index, std::int32_t place ) const {
+		const map_board_t&                board = m_boards[ index ];
+		const leaderboard::board_entry_t& entry = board.m_entries[ static_cast< std::size_t >( place ) ];
+
+		picked_run_t run{ };
+		run.m_key   = entry_key( index, entry, board.m_source );
+		run.m_row   = entry_row( entry, place );
+		run.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
+
+		return run;
+	}
+
+	// a demo's id counts on the board it came from, a run's changelog id on both. a coop board gives one changelog id
+	// to every partner who sent nothing in, so one that several runs hold finds none of them.
+	std::int32_t Boards::find_place( std::size_t index, const run_key_t& key ) const {
+		const map_board_t& board = m_boards[ index ];
+		std::int32_t       found{ -1 };
+		bool               several{ };
+
+		for( std::size_t at = 0; at < board.m_entries.size( ); ++at ) {
+			const leaderboard::board_entry_t& entry = board.m_entries[ at ];
+			const std::int32_t                place = static_cast< std::int32_t >( at );
+
+			// either player's demo is the run's own.
+			if( key.m_source == board.m_source && holds_demo( entry, key.m_demo ) )
+				return place;
+
+			if( !holds_changelog( entry, key.m_changelog ) )
+				continue;
+
+			several = found >= 0;
+			found   = place;
+		}
+
+		return several ? -1 : found;
 	}
 
 	// the player's own entry on a known board: found by their Steam ID.
@@ -80,11 +160,7 @@ namespace p2sr::boards {
 		if( you < 0 )
 			return false;
 
-		const leaderboard::board_entry_t& entry = board.m_entries[ static_cast< std::size_t >( you ) ];
-
-		run.m_key          = entry_key( index, entry, board.m_source );
-		run.m_row          = entry_row( entry, you );
-		run.m_ticks        = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
+		run                = run_at( index, you );
 		run.m_world_record = you == 0;
 
 		return true;
@@ -249,11 +325,8 @@ namespace p2sr::boards {
 	}
 
 	leaderboard::board_entry_t* Boards::demo_entry( std::size_t index, std::int64_t demo ) {
-		if( demo <= 0 )
-			return nullptr;
-
 		for( leaderboard::board_entry_t& entry : m_boards[ index ].m_entries ) {
-			if( entry.m_runners[ 0 ].m_demo_id == demo || entry.m_runners[ 1 ].m_demo_id == demo )
+			if( holds_demo( entry, demo ) )
 				return &entry;
 		}
 
@@ -449,15 +522,13 @@ namespace p2sr::boards {
 		if( static_cast< std::size_t >( row ) >= board->m_entries.size( ) )
 			return false;
 
-		// this run is the chamber's pick from now on.
-		const std::size_t                 index  = board_index( *board );
-		const leaderboard::board_entry_t& entry  = board->m_entries[ static_cast< std::size_t >( row ) ];
-		picked_run_t&                     chosen = m_chosen[ index ];
+		// this run is the chamber's pick from now on, for this session only when its ids don't lead back to it.
+		const std::size_t index  = board_index( *board );
+		picked_run_t&     chosen = m_chosen[ index ];
 
-		chosen.m_key   = entry_key( index, entry, board->m_source );
-		chosen.m_row   = entry_row( entry, row );
-		chosen.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
-		chosen.m_set   = true;
+		chosen                = run_at( index, row );
+		chosen.m_session_only = find_place( index, chosen.m_key ) != row;
+		keep_chosen( index );
 
 		// a download that failed is tried again when the run is picked again.
 		const cached_run_t* known = m_runs.find( chosen.m_key );
@@ -471,8 +542,41 @@ namespace p2sr::boards {
 		return true;
 	}
 
+	// the chamber's pick for the next start replaces the one before; one for this session only leaves none.
+	void Boards::keep_chosen( std::size_t index ) {
+		Config* config = m_sources.m_config;
+		if( !config || m_compared_setting == invalid_setting )
+			return;
+
+		const picked_run_t& chosen = m_chosen[ index ];
+		const std::string   ids    = chosen.m_session_only ? std::string{ } : ids_text( chosen.m_key );
+		const std::string   picks  = picks_set( config->text( m_compared_setting ), cm_maps[ index ].m_file, ids );
+		config->set_text( m_compared_setting, picks.c_str( ) );
+	}
+
+	void Boards::load_chosen( ) {
+		const Config* config = m_sources.m_config;
+		if( !config || m_compared_setting == invalid_setting )
+			return;
+
+		const std::string picks = config->text( m_compared_setting );
+
+		for( std::size_t index = 0; index < cm_map_count; ++index ) {
+			run_key_t& key = m_chosen[ index ].m_key;
+			key            = read_ids( picks_get( picks, cm_maps[ index ].m_file ) );
+			key.m_map      = static_cast< std::int32_t >( index );
+		}
+	}
+
 	bool Boards::board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
 		return find_run( map, comparison, run, m_own_fetch, m_compare_fetch );
+	}
+
+	bool Boards::record_stands_in( const char* map ) {
+		const map_board_t* board = enabled_board( map );
+		picked_run_t       run{ };
+
+		return board && compared_run( board_index( *board ), timer::comparison_t::board_run, run ) && run.m_world_record;
 	}
 
 	bool Boards::view_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run ) {
@@ -505,14 +609,16 @@ namespace p2sr::boards {
 		const std::size_t index = board_index( *board );
 		const bool        mine  = comparison == timer::comparison_t::personal_best;
 		picked_run_t      picked{ };
+		const bool        found = mine ? own_run( index, picked ) : compared_run( index, comparison, picked );
 
-		if( !( mine ? own_run( index, picked ) : compared_run( index, comparison, picked ) ) ) {
-			// the board isn't known yet, or has no such run: ask, so the next attempt has it.
-			if( comparison != timer::comparison_t::best_segments )
-				ask( index, false );
+		// the board isn't known yet, or has no such run (the WR stands in for a chosen one): ask, so the next attempt
+		// has it.
+		const bool missing = !found || ( comparison == timer::comparison_t::board_run && picked.m_world_record );
+		if( missing && comparison != timer::comparison_t::best_segments )
+			ask( index, false );
 
+		if( !found )
 			return false;
-		}
 
 		fill_run( picked, run, mine ? own : compared );
 		return true;

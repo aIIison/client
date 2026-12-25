@@ -113,6 +113,7 @@ namespace p2sr::tests {
 		    cvar_rows_tests,
 		    boards_tests,
 		    board_compare_tests,
+		    board_picked_run_tests,
 		    playback_tests,
 		    cm_board_tests,
 		    board_import_tests,

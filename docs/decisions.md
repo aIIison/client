@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The run picked with Compare is kept between starts
+**Decision:** a run picked with *Compare* on a chamber's board is still the picked one after the client starts again, one
+run for each chamber.
+**Means:** issue 1856, from question 5 of issue 1847. `state.ini` keeps the picks (`leaderboards.compared`), a line for
+each chamber: which boards the run was on, its demo id and its changelog id. The client looks the run up on the chamber's
+board as it is now, on the old boards as on the new ones. While the run isn't there, the WR stands in, within a session
+too, and the ghost's label says "WR". The pick stays, so the run is compared again once the board has it. A run without
+an id of its own can't be looked up: it is compared until the client closes.
+
 ### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Loads on Linux don't wait for sleeping threads
 **Decision:** a fix that wakes the game's worker threads when a load pauses them is on by default and allowed in runs.
 Windows has no such wait, and no tick changes. If the ticks of a load ever differ with it, it goes off again.

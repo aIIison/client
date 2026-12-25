@@ -659,6 +659,7 @@ namespace p2sr::tests {
 			std::string         m_path;
 			std::uint32_t       m_revision{ 1 };
 			timer::comparison_t m_asked{ timer::comparison_t::count };
+			bool                m_record_stands_in{ };
 		};
 
 		demo_state_t fake_run_demo( void* context, const char*, timer::comparison_t comparison, robot_t, char* path,
@@ -674,6 +675,10 @@ namespace p2sr::tests {
 
 		std::uint32_t fake_revision( void* context ) {
 			return static_cast< fake_boards_t* >( context )->m_revision;
+		}
+
+		bool fake_record_stands_in( void* context, const char* ) {
+			return static_cast< fake_boards_t* >( context )->m_record_stands_in;
 		}
 
 		// the WR's demo arrives: 30 ticks of walking along x.
@@ -786,6 +791,51 @@ namespace p2sr::tests {
 			return held && pb && missing;
 		}
 
+		// what the ghost's label says on the screen in an attempt from start; empty without one.
+		std::string drawn_label( rig_t& rig, std::int32_t start ) {
+			rig.m_events.dispatch( cm_timer_start_event_t{ start } );
+			rig.m_state.m_tick              = start;
+			rig.m_state.m_player.m_position = { 0, 200, 0 };  // off the ghost's way, or it is faded out
+			rig.frame( );
+
+			// 200 units in front of the view, long enough to fade in.
+			const view_matrix_t view{ { { 0, -1, 0, 0 }, { 0, 0, 1, -40 }, { 1, 0, 0, 200 }, { 1, 0, 0, 200 } } };
+			auto                screen = std::make_unique< screen_frame_t >( );
+			rig.m_draw->frame( *screen, view, 1280, 720, 0.0 );
+			rig.m_draw->frame( *screen, view, 1280, 720, 0.2 );
+			const std::string label = screen->m_label_count == 1 ? screen->m_labels[ 0 ].m_text : "";
+
+			rig.m_events.dispatch( cm_timer_stop_event_t{ start, 0, false } );
+			rig.frame( );
+
+			return label;
+		}
+
+		// the WR races as the WR while it stands in for the chosen run, and the chosen run as itself once the board
+		// has it, though the demo here is the same.
+		bool stand_in_is_the_wr( rig_t& rig, fake_boards_t& boards ) {
+			// the chosen run isn't on the board.
+			boards.m_state            = demo_state_t::ready;
+			boards.m_record_stands_in = true;
+			++boards.m_revision;
+			rig.frame( );
+			rig.settle( );
+			const bool record = rig.m_ghost.race( ) == race_t::world_record &&
+			                    boards.m_asked == timer::comparison_t::world_record &&
+			                    text_is( drawn_label( rig, 3000 ).c_str( ), "WR" );
+
+			// now it is.
+			boards.m_record_stands_in = false;
+			++boards.m_revision;
+			rig.frame( );
+			rig.settle( );
+			const bool chosen = rig.m_ghost.race( ) == race_t::board_run &&
+			                    boards.m_asked == timer::comparison_t::board_run &&
+			                    text_is( drawn_label( rig, 4000 ).c_str( ), "Board run" );
+
+			return record && chosen;
+		}
+
 		// where the run whose way the route line has ends, in ticks; -1 without one.
 		std::int32_t route_end( const rig_t& rig ) {
 			const route_line::route_t* route = rig.m_ghost.route( );
@@ -838,9 +888,10 @@ namespace p2sr::tests {
 			const TempFolder folder{ "ghost_races" };
 			fake_boards_t    boards;
 			ghost_sources_t  sources{ };
-			sources.m_run_demo       = fake_run_demo;
-			sources.m_board_revision = fake_revision;
-			sources.m_context        = &boards;
+			sources.m_run_demo         = fake_run_demo;
+			sources.m_record_stands_in = fake_record_stands_in;
+			sources.m_board_revision   = fake_revision;
+			sources.m_context          = &boards;
 			rig_t rig;
 
 			if( !rig.install( folder.path( ), sources ) )
@@ -850,7 +901,7 @@ namespace p2sr::tests {
 
 			// each step goes on from the one before.
 			return wr_ghost_arrives( rig, boards, folder.path( ) ) && wr_ghost_stays( rig, folder.path( ) ) &&
-			       comparison_changes( rig, boards );
+			       comparison_changes( rig, boards ) && stand_in_is_the_wr( rig, boards );
 		}
 
 		// where the ghost of these samples is along x at a tick; missing when it has no place.

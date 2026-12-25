@@ -127,6 +127,7 @@ namespace p2sr::tests {
 	test_table_t cvar_rows_tests( ) noexcept;
 	test_table_t boards_tests( ) noexcept;
 	test_table_t board_compare_tests( ) noexcept;
+	test_table_t board_picked_run_tests( ) noexcept;
 	test_table_t playback_tests( ) noexcept;
 	test_table_t cm_board_tests( ) noexcept;
 	test_table_t board_import_tests( ) noexcept;

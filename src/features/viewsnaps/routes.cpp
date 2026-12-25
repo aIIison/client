@@ -495,49 +495,6 @@ namespace p2sr::viewsnaps {
 		return at == std::string::npos ? key : key.substr( at + 1 );
 	}
 
-	std::string picks_set( const std::string& text, const std::string& map, const std::string& key ) {
-		// every other map's line stays.
-		std::string result;
-		std::size_t at = 0;
-		while( at < text.size( ) ) {
-			std::size_t end = text.find( '\n', at );
-			if( end == std::string::npos )
-				end = text.size( );
-
-			const std::string line = text.substr( at, end - at );
-			if( !line.empty( ) && line.compare( 0, map.size( ) + 1, map + " " ) != 0 )
-				result += line + "\n";
-
-			at = end + 1;
-		}
-
-		// this map's goes last; an empty key takes its pick back.
-		if( !map.empty( ) && !key.empty( ) )
-			result += map + " " + key + "\n";
-
-		return result;
-	}
-
-	std::string picks_get( const std::string& text, const std::string& map ) {
-		if( map.empty( ) )
-			return { };
-
-		std::size_t at = 0;
-		while( at < text.size( ) ) {
-			std::size_t end = text.find( '\n', at );
-			if( end == std::string::npos )
-				end = text.size( );
-
-			// is this the map's line? its key follows the space.
-			if( text.compare( at, map.size( ) + 1, map + " " ) == 0 )
-				return text.substr( at + map.size( ) + 1, end - at - map.size( ) - 1 );
-
-			at = end + 1;
-		}
-
-		return { };
-	}
-
 	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick ) {
 		if( routes.empty( ) )
 			return { };

@@ -28,19 +28,6 @@
 
 namespace p2sr::tests {
 	namespace {
-		// the board run's splits through Boards::board_run, as the timer asks:
-		// their count, and its time (no_time without a run).
-		std::size_t run_splits( boards::Boards& boards, const char* map, timer::comparison_t comparison,
-		                        std::int32_t& ticks, split_t* splits, std::size_t capacity ) {
-			timer::board_run_t run{ };
-			run.m_splits         = splits;
-			run.m_split_capacity = capacity;
-			boards.board_run( map, comparison, run );
-			ticks = run.m_ticks;
-
-			return run.m_split_count;
-		}
-
 		// picking a run downloads and replays its demo on the worker, and gives the timer its splits.
 		bool compare_replays_the_run( boards_rig_t& rig ) {
 			// every download is a demo that walks through two splits.
@@ -172,23 +159,13 @@ namespace p2sr::tests {
 			rig.m_boards.set_board( "sp_a1_intro3", long_board( 20 ), board_status_t::ok,
 			                        leaderboard::source_t::new_boards, g_board_now );
 
-			// a timer wired to the boards as the client wires it.
-			Events                 events;
-			timer::timer_sources_t sources{ &events, &rig.m_store, nullptr };
-			sources.m_config    = &rig.m_config;
-			sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison,
-			                          timer::board_run_t& run ) {
-				return static_cast< boards::Boards* >( context )->board_run( map, comparison, run );
-			};
-
-			sources.m_context = &rig.m_boards;
+			Events       events;
 			timer::Timer timer;
 
-			if( !timer.install( sources ) )
+			if( !install_timer( rig, events, timer, "sp_a1_intro3" ) )
 				return false;
 
 			// a run is chosen as the comparison, and replays.
-			events.dispatch( map_loaded_event_t{ "sp_a1_intro3" } );
 			rig.m_boards.compare( "sp_a1_intro3", 2 );
 			timer.set_comparison( timer::comparison_t::board_run );
 			std::int32_t ticks{ };
@@ -317,25 +294,6 @@ namespace p2sr::tests {
 
 		bool pill_is( const timer::player_pill_t& pill, const char* name, std::int32_t ticks, std::int32_t compare ) {
 			return std::strcmp( pill.m_split, name ) == 0 && pill.m_ticks == ticks && pill.m_compare == compare;
-		}
-
-		// a timer comparing against the board runs of these boards, on Doors.
-		bool install_doors_timer( boards_rig_t& rig, Events& events, timer::Timer& timer ) {
-			timer::timer_sources_t sources{ &events, &rig.m_store, nullptr };
-			sources.m_config    = &rig.m_config;
-			sources.m_board_run = []( void* context, const char* map, timer::comparison_t comparison,
-			                          timer::board_run_t& run ) {
-				return static_cast< boards::Boards* >( context )->board_run( map, comparison, run );
-			};
-
-			sources.m_context = &rig.m_boards;
-
-			if( !timer.install( sources ) )
-				return false;
-
-			events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
-
-			return true;
 		}
 
 		// what the timer compares against, printed when an expectation fails.
@@ -469,7 +427,7 @@ namespace p2sr::tests {
 			Events       events;
 			timer::Timer timer;
 
-			if( !install_doors_timer( rig, events, timer ) )
+			if( !install_timer( rig, events, timer, "mp_coop_doors" ) )
 				return false;
 
 			const bool current = doors_wr_compares( rig, events, timer );
@@ -663,17 +621,6 @@ namespace p2sr::tests {
 			}
 
 			return single && coop;
-		}
-
-		// a board of runs on new boards' changelogs: place n has changelog
-		// 7000 + n.
-		std::vector< leaderboard::board_entry_t > changelog_board( std::size_t count ) {
-			auto board = long_board( count );
-
-			for( std::size_t place = 0; place < count; ++place )
-				board[ place ].m_runners[ 0 ].m_changelog_id = static_cast< std::int64_t >( 7000 + place );
-
-			return board;
 		}
 
 		// Ricochet's set as the player's own file, so the worker finds it.

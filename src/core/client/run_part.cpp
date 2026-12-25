@@ -247,6 +247,9 @@ namespace p2sr {
 		sources.m_run_demo       = run_callback< &RunPart::ghost_demo >;
 		sources.m_board_revision = boards_callback< &boards::Boards::runs_revision >;
 
+		// whether that is the WR, in place of a chosen run its board doesn't have.
+		sources.m_record_stands_in = boards_callback< &boards::Boards::record_stands_in >;
+
 		return sources;
 	}
 

@@ -304,6 +304,11 @@ namespace p2sr::ghost {
 		demo_state_t state = demo_state_t::unknown;
 		char         path[ 512 ]{ };
 
+		// the WR that stands in for the chosen run races under its own name.
+		if( race == race_t::board_run && m_sources.m_record_stands_in &&
+		    m_sources.m_record_stands_in( m_sources.m_context, m_map ) )
+			race = race_t::world_record;
+
 		if( race != race_t::local_pb && m_sources.m_run_demo )
 			state = m_sources.m_run_demo( m_sources.m_context, m_map, race_comparison( race ), m_robot, path,
 			                              sizeof( path ) );

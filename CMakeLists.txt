@@ -320,6 +320,7 @@ add_executable(p2sr_tests
   tests/test_cvar_rows.cpp
   tests/test_boards.cpp
   tests/test_boards_compare.cpp
+  tests/test_boards_picked_run.cpp
   tests/test_playback.cpp
   tests/test_cm_board.cpp
   tests/test_board_import.cpp

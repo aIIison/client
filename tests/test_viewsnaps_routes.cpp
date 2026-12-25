@@ -3,6 +3,7 @@
 #include "files.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "viewsnaps/routes.h"
 #include "viewsnaps/viewsnaps.h"
 #include "viewsnaps/viewsnaps_base.h"

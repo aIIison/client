@@ -52,7 +52,7 @@ namespace p2sr::boards {
 		if( !m_sources.m_clock )
 			m_sources.m_clock = &unix_time;
 
-		// the two settings that remember the player between starts.
+		// the settings that remember the player and the chosen runs between starts.
 		if( Config* config = m_sources.m_config ) {
 			m_steam_id_setting =
 			    find_or_add( *config, { steam_id_setting, "client", "Leaderboards", "Your Steam ID",
@@ -67,6 +67,12 @@ namespace p2sr::boards {
 			    find_or_add( *config, { imported_setting, "client", "Leaderboards", "Imported Steam ID",
 			                            "The account whose times, golds and PB history were imported from the boards.",
 			                            setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+
+			m_compared_setting =
+			    find_or_add( *config, { compared_setting, "client", "Leaderboards", "Compared runs",
+			                            "The run picked with Compare on each chamber's board.", setting_type_t::text, 0.0,
+			                            0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
+			load_chosen( );
 		}
 
 		// board runs' demos are read on a worker that starts with the first.
@@ -134,6 +140,7 @@ namespace p2sr::boards {
 		m_installed        = false;
 		m_steam_id_setting = invalid_setting;
 		m_imported_setting = invalid_setting;
+		m_compared_setting = invalid_setting;
 		m_profile[ 0 ]     = '\0';
 		m_sources          = { };
 	}
