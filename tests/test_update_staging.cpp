@@ -578,6 +578,28 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// what an older client left in staging/ goes when an update is dropped, as before each download, and at a start
+		// that installs one.
+		bool test_old_staging( ) {
+			TempFolder        client{ "update_old_staging" };
+			const std::string folder{ client.path( ) };
+			const std::string staging = boot::update_folder( folder ) + "/staging";
+			put_file( staging + "/ui/menu.rml", "half of 0.1.5" );
+			boot::discard_staged( folder );
+			const bool dropped = !exists( staging );
+
+			// and again, with a whole update beside it.
+			install_old( folder, client_files( "0.2.0" ) );
+			put_file( staging + "/ui/menu.rml", "half of 0.1.5" );
+
+			std::string version, problem;
+			const bool  installed = boot::mark_staged( folder, "0.2.0" ) &&
+			                       boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			                           boot::apply_t::applied;
+
+			return dropped && installed && !exists( staging );
+		}
+
 		// a swap that fails halfway puts every old file back and keeps the
 		// update staged for the next start; so does a start after a swap
 		// that never finished.
@@ -656,6 +678,7 @@ namespace p2sr::tests {
 		    { "update signatures and hosts", &test_signatures },
 		    { "update staging", &test_staging },
 		    { "update apply", &test_apply },
+		    { "update old staging", &test_old_staging },
 		    { "update rollback", &test_rollback },
 		};
 	}
