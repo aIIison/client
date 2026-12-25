@@ -23,6 +23,11 @@ namespace p2sr::pause {
 
 		constexpr std::int32_t last_entry = static_cast< std::int32_t >( entry_t::count ) - 1;
 
+		// the bottom line of an entry that needs no explaining, and the reasons more than one place gives.
+		constexpr const char* paused_note{ "The game is paused" };
+		constexpr const char* demo_note{ "Not while a demo plays" };
+		constexpr const char* unavailable_note{ "Not available here" };
+
 		// an entry's place in the menu; the end for an unknown one.
 		std::size_t shown_at( std::int32_t entry ) noexcept {
 			std::size_t place{ };
@@ -32,18 +37,33 @@ namespace p2sr::pause {
 			return place;
 		}
 
-		// what Select chamber's subtitle says for each session.
-		const char* select_note( chamber_select_t select, bool challenge ) noexcept {
-			switch( select ) {
+		// what Restart does or why it can't act, going by the map alone.
+		const char* restart_note( const game_state_t& state ) noexcept {
+			if( state.m_demo_playback )
+				return demo_note;
+
+			if( !state.m_map[ 0 ] || !state.m_challenge_mode )
+				return "Only in a challenge mode chamber";
+
+			return state.m_coop_role == coop_role_t::guest ? "The host restarts the chamber"
+			                                               : "A new attempt, like the restart key";
+		}
+
+		// what Select chamber does in this session, or why it can't act.
+		const char* select_note( const game_state_t& state ) noexcept {
+			if( !state.m_map[ 0 ] )
+				return unavailable_note;
+
+			switch( chamber_select( state ) ) {
 			case chamber_select_t::single_player:
-				return challenge ? "Another chamber, still in challenge mode"
-				                 : "Another chamber, outside challenge mode";
+				return state.m_challenge_mode ? "Another chamber, still in challenge mode"
+				                              : "Another chamber, outside challenge mode";
 			case chamber_select_t::coop_host:
 				return "You both move there, no new invite";
 			case chamber_select_t::coop_guest:
 				return "The host picks the chamber";
 			default:
-				return "Not while a demo plays";
+				return demo_note;
 			}
 		}
 
@@ -112,13 +132,12 @@ namespace p2sr::pause {
 		// can the chamber restart? a demo and a host's guest can't.
 		const bool in_control = !state.m_demo_playback && state.m_coop_role != coop_role_t::guest;
 		view.m_can_restart    = state.m_map[ 0 ] && state.m_challenge_mode && in_control;
-		copy_text( view.m_restart_note,
-		           view.m_can_restart ? "A new attempt, like the restart key" : "Only in a challenge mode chamber" );
+		copy_text( view.m_restart_note, restart_note( state ) );
 
 		// can another chamber load in this session?
 		view.m_select     = chamber_select( state );
 		view.m_can_select = state.m_map[ 0 ] && in_control;
-		copy_text( view.m_select_note, select_note( view.m_select, state.m_challenge_mode ) );
+		copy_text( view.m_select_note, select_note( state ) );
 	}
 
 	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view,
@@ -126,12 +145,9 @@ namespace p2sr::pause {
 		// does it start the whole run again?
 		view.m_restart_run = restart::resets_run( plan.m_kind );
 
-		if( state.m_demo_playback ) {
-			view.m_can_restart = false;
-			copy_text( view.m_restart_note, "Not while a demo plays" );
-
+		// in a demo it can't act, as build_view says.
+		if( state.m_demo_playback )
 			return;
-		}
 
 		view.m_can_restart = plan.m_kind != restart::reset_kind_t::unavailable;
 
@@ -197,6 +213,7 @@ namespace p2sr::pause {
 		bind.value( "mode", m_mode );
 		bind.value( "confirm", m_confirm );
 		bind.value( "confirm_switch", m_confirm_switch );
+		bind.value( "bottom_line", m_bottom_line );
 		bind.also( m_badge.bind( ui, m_model ) );
 		bind.also( !m_sources.m_invite_card || m_sources.m_invite_card->bind( ui, m_model ) );
 
@@ -205,7 +222,6 @@ namespace p2sr::pause {
 		bind.value( "detail", m_view.m_detail );
 		bind.value( "can_restart", m_view.m_can_restart );
 		bind.value( "restart_run", m_view.m_restart_run );
-		bind.value( "restart_note", m_view.m_restart_note );
 		bind.value( "can_select", m_view.m_can_select );
 		bind.value( "select_note", m_view.m_select_note );
 
@@ -220,7 +236,6 @@ namespace p2sr::pause {
 		bind.value( "swap_can_act", m_swap.m_can_act );
 		bind.value( "swap_waiting", m_swap.m_waiting );
 		bind.value( "swap_title", m_swap.m_title );
-		bind.value( "swap_note", m_swap.m_note );
 
 		bind.list( "chapters", cm::chapter_tab_fields, m_tabs.data( ), m_tab_count );
 		bind.list( "chambers", cm::chamber_row_fields, m_rows.data( ), m_row_count );
@@ -313,7 +328,7 @@ namespace p2sr::pause {
 		// without the store or the client's load there is nothing to pick from.
 		if( m_view.m_can_select && ( !m_sources.m_store || !actions.m_load_chamber ) ) {
 			m_view.m_can_select = false;
-			copy_text( m_view.m_select_note, "Not available here" );
+			copy_text( m_view.m_select_note, unavailable_note );
 		}
 
 		// a session started from the Practice screen picks its next chamber there; a list that is open stays.
@@ -336,6 +351,12 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::publish( ) {
+		// the bottom line: the question, or the focused entry's note, which the chamber list shows itself.
+		if( m_confirm >= 0 )
+			copy_text( m_bottom_line, "Leave the run? Press it again to confirm" );
+		else
+			copy_text( m_bottom_line, m_picking ? paused_note : entry_note( focus( ) ) );
+
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
@@ -356,15 +377,8 @@ namespace p2sr::pause {
 		if( focus < 0 || focus > last_entry )
 			return;
 
-		// Restart, Select chamber and the swap's entry can't be focused where they can't act.
-		const auto entry = static_cast< entry_t >( focus );
-		if( entry == entry_t::restart && !m_view.m_can_restart )
-			return;
-
-		if( entry == entry_t::select_chamber && !m_view.m_can_select )
-			return;
-
-		if( entry == entry_t::swap_host && !m_swap.m_can_act )
+		// Swap host takes it only while it shows. a greyed entry takes it too: the bottom line says why it can't act.
+		if( static_cast< entry_t >( focus ) == entry_t::swap_host && !m_swap.m_shown )
 			return;
 
 		// another entry drops the question.
@@ -379,7 +393,7 @@ namespace p2sr::pause {
 		const auto count = static_cast< std::int32_t >( std::size( shown ) );
 		const auto start = static_cast< std::int32_t >( shown_at( m_focus ) );
 
-		// the next entry that takes the focus: one that can't act is passed over.
+		// the next entry that shows.
 		for( std::int32_t place = start + step; place >= 0 && place < count; place += step ) {
 			const auto focus = static_cast< std::int32_t >( shown[ place ] );
 			set_focus( focus );
@@ -463,6 +477,14 @@ namespace p2sr::pause {
 		if( ask_first( entry ) )
 			return;
 
+		// a greyed entry only says why it can't act.
+		if( !can_act( entry ) ) {
+			set_focus( static_cast< std::int32_t >( entry ) );
+			notice( entry_note( entry ) );
+
+			return;
+		}
+
 		switch( entry ) {
 		case entry_t::resume:
 			close( );
@@ -518,12 +540,36 @@ namespace p2sr::pause {
 		}
 	}
 
-	void PauseScreen::restart( ) {
-		if( !m_view.m_can_restart ) {
-			notice( m_view.m_restart_note );
-			return;
+	bool PauseScreen::can_act( entry_t entry ) const noexcept {
+		switch( entry ) {
+		case entry_t::restart:
+			return m_view.m_can_restart;
+		case entry_t::select_chamber:
+			return m_view.m_can_select;
+		case entry_t::swap_host:
+			return m_swap.m_can_act;
+		default:
+			return true;
 		}
+	}
 
+	const char* PauseScreen::entry_note( entry_t entry ) const noexcept {
+		const char* note = paused_note;
+
+		if( entry == entry_t::restart )
+			note = m_view.m_restart_note;
+		else if( entry == entry_t::select_chamber )
+			note = m_view.m_select_note;
+		else if( entry == entry_t::swap_host )
+			note = m_swap.m_note;
+		else if( entry == entry_t::session_settings )
+			note = "Run options and in-play tools";
+
+		// it can't act, and nobody said why.
+		return note[ 0 ] ? note : unavailable_note;
+	}
+
+	void PauseScreen::restart( ) {
 		close( );
 
 		const pause_actions_t& actions = m_sources.m_actions;
@@ -532,11 +578,6 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::select_chamber( ) {
-		if( !m_view.m_can_select ) {
-			notice( m_view.m_select_note );
-			return;
-		}
-
 		if( !m_to_practice ) {
 			set_focus( static_cast< std::int32_t >( entry_t::select_chamber ) );
 			open_picker( );
@@ -553,13 +594,6 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::press_swap( ) {
-		if( !m_swap.m_can_act ) {
-			if( m_swap.m_shown )
-				notice( m_swap.m_note );
-
-			return;
-		}
-
 		set_focus( static_cast< std::int32_t >( entry_t::swap_host ) );
 
 		const pause_actions_t& actions = m_sources.m_actions;
@@ -642,10 +676,6 @@ namespace p2sr::pause {
 		if( m_open )
 			read_session( );
 
-		// a Restart that can't act any more gives its focus back to Resume.
-		if( m_focus == static_cast< std::int32_t >( entry_t::restart ) && !m_view.m_can_restart )
-			m_focus = static_cast< std::int32_t >( entry_t::resume );
-
 		publish( );
 	}
 
@@ -690,8 +720,8 @@ namespace p2sr::pause {
 
 		m_swap = view;
 
-		// an entry that can't act any more gives the focus back to Resume.
-		if( m_focus == static_cast< std::int32_t >( entry_t::swap_host ) && !m_swap.m_can_act )
+		// an entry that goes gives the focus back to Resume.
+		if( m_focus == static_cast< std::int32_t >( entry_t::swap_host ) && !m_swap.m_shown )
 			m_focus = static_cast< std::int32_t >( entry_t::resume );
 
 		return true;

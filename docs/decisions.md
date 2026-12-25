@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A greyed entry of the pause menu says why
+**Decision:** an entry of the pause menu that can't act takes the focus like the others, from the keys and the mouse, and
+the bottom line says why it can't act. Pressing it only says so once more.
+**Means:** issue 1858, from question 10 of issue 1847. Until now nobody could read the reason that "Swap host shows greyed
+with its reason instead of vanishing" (2026-12-18, #1379) asked for. The menu greys such an entry with a class of its own
+(`.greyed` in `pause.rml`); the theme's `.disabled` still takes no pointer and no focus on every other screen. When the
+mode changes in the open menu, the focus stays on a Restart that can't act any more and no longer goes to Resume.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A held key acts once
 **Decision:** Enter, keypad Enter, Space, Del and Esc act once per press on every screen, however long they are held.
 Space and Del go on while they edit a text: in a text field, the console and the chat. All other keys repeat as before.
