@@ -35,7 +35,7 @@ namespace p2sr {
 		ok,            // fresh from the network, or from a cache that was still fresh
 		stale,         // the network failed; this is the last cached answer
 		offline,       // the network failed and nothing is cached
-		bad_response,  // the board answered something that isn't what we expect
+		bad_response,  // the board's answer isn't what we expect, or its demo can't be saved
 		cancelled,     // cancel( ) was called first
 	};
 

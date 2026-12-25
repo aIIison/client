@@ -160,8 +160,12 @@ namespace p2sr::tests {
 			return response;
 		}
 
-		// else the whole body at once.
-		request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
+		// else the whole body at once. who doesn't take it stops the download.
+		if( !request.m_sink( request.m_sink_context, body.data( ), body.size( ) ) ) {
+			response.m_status = os::http_status_t::cancelled;
+			return response;
+		}
+
 		response.m_status   = os::http_status_t::ok;
 		response.m_code     = 200;
 		response.m_received = body.size( );

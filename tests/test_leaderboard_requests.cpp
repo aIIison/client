@@ -227,6 +227,19 @@ namespace p2sr::tests {
 			return result.m_status == board_status_t::bad_response && result.m_entries.empty( );
 		}
 
+		// the files in the folder of the demos, half ones too.
+		int demo_files( const Leaderboard& board ) {
+			std::error_code error;
+			int             files{ };
+
+			for( const auto& entry : fs::directory_iterator{ fs::u8path( board.demo_folder( ) ), error } ) {
+				static_cast< void >( entry );
+				++files;
+			}
+
+			return files;
+		}
+
 		bool test_board_demo_download( ) {
 			// a board over the fake network.
 			TempFolder     folder{ "leaderboard_demo" };
@@ -271,14 +284,7 @@ namespace p2sr::tests {
 				return false;
 
 			// only the good demo is in the folder.
-			int files{ };
-
-			for( const auto& entry : fs::directory_iterator{ fs::u8path( board.demo_folder( ) ), error } ) {
-				static_cast< void >( entry );
-				++files;
-			}
-
-			return files == 1;
+			return demo_files( board ) == 1;
 		}
 
 		bool test_board_cancel( ) {
@@ -504,6 +510,65 @@ namespace p2sr::tests {
 			return sent == 2 && ended == rounds;
 		}
 
+		// downloads a demo as a button does, and waits for the answer.
+		board_result_t download_demo( board_rig_t& rig ) {
+			board_result_t result;
+			rig.m_board.forget_tries( );
+			rig.m_board.request_demo( 166711, leaderboard::source_t::new_boards );
+			wait_result( rig.m_board, result );
+
+			return result;
+		}
+
+		// whether a demo that the disk has no room for fails, and leaves no half file.
+		bool fails_on_full_disk( board_rig_t& rig, disk_full_t noticed ) {
+			const FullDisk       disk{ noticed };
+			const board_result_t result = download_demo( rig );
+			const int            files  = demo_files( rig.m_board );
+			const bool           failed = result.m_status == board_status_t::bad_response && result.m_demo_path.empty( );
+
+			if( !failed || files != 0 )
+				std::printf( "  noticed %d: status %d, %d files\n", static_cast< int >( noticed ),
+				             static_cast< int >( result.m_status ), files );
+
+			return failed && files == 0;
+		}
+
+		// a demo whose file can't be written, or not closed, has failed: nobody cancelled it. with room for it, it comes.
+		bool test_board_demo_not_saved( ) {
+			board_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			const bool written = fails_on_full_disk( rig, disk_full_t::on_write );
+			const bool closed  = fails_on_full_disk( rig, disk_full_t::on_close );
+
+			return written && closed && download_demo( rig ).m_status == board_status_t::ok &&
+			       demo_files( rig.m_board ) == 1;
+		}
+
+		// a demo that is cancelled on its way ends as cancelled, and leaves no half file.
+		bool test_board_demo_cancelled( ) {
+			board_rig_t rig;
+			rig.m_network.m_slow = true;
+
+			if( !rig.start( ) )
+				return false;
+
+			const board_request_id_t demo = rig.m_board.request_demo( 166711, leaderboard::source_t::new_boards );
+
+			// it is on its way.
+			for( int attempt = 0; attempt < 500 && rig.m_network.m_requests == 0; ++attempt )
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+
+			rig.m_board.cancel( demo );
+			board_result_t result;
+
+			return wait_result( rig.m_board, result ) && result.m_status == board_status_t::cancelled &&
+			       rig.m_network.m_requests == 1 && demo_files( rig.m_board ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "board cache and ttl", test_board_cache_and_ttl },
 		    { "board old fallback", test_board_old_fallback },
@@ -514,6 +579,8 @@ namespace p2sr::tests {
 		    { "board drops a waiting request that is cancelled", test_board_waiting_ends },
 		    { "board waiting requests share an answer", test_board_waiting_share },
 		    { "board limits requests that are cancelled", test_board_cancelled_asks },
+		    { "board demo that can't be saved", test_board_demo_not_saved },
+		    { "board demo that is cancelled", test_board_demo_cancelled },
 		};
 	}
 
