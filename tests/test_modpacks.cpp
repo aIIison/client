@@ -4,15 +4,21 @@
 
 #include "abi.h"
 #include "assets/asset_mounts.h"
+#include "callback.h"
+#include "config.h"
+#include "events.h"
 #include "files.h"
 #include "filesystem/file_system.h"
+#include "linux_build.h"
 #include "materialsystem/material_system.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
 #include "modpacks/modpacks.h"
+#include "modpacks/modpacks_page.h"
 #include "module.h"
 #include "assets/sound_reload.h"
 #include "text.h"
+#include "ui.h"
 #include "vmt.h"
 
 #include <algorithm>
@@ -20,7 +26,9 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace p2sr::tests {
@@ -31,13 +39,18 @@ namespace p2sr::tests {
 		using modpacks::changes_t;
 		using modpacks::find_packs;
 		using modpacks::format_order;
+		using modpacks::found_packs_t;
 		using modpacks::kept_tail;
+		using modpacks::left_out_text;
 		using modpacks::level_reload;
 		using modpacks::level_reload_command;
 		using modpacks::level_reload_t;
 		using modpacks::merge_order;
 		using modpacks::model_file;
+		using modpacks::Modpacks;
+		using modpacks::ModpacksPage;
 		using modpacks::normalize_path;
+		using modpacks::not_shown_text;
 		using modpacks::pack_order_t;
 		using modpacks::packed_loose;
 		using modpacks::parse_order;
@@ -286,14 +299,17 @@ namespace p2sr::tests {
 			return fs::exists( fs::u8path( path ), error );
 		}
 
-		// alpha has a file of each kind, a hidden pack that doesn't count, and beta its own VPK.
+		// alpha has a file of each kind, and beta its own VPK. HD Textures (v2) has a name the client can't use, and
+		// a hidden folder and a text file don't count.
 		bool write_scan_packs( const TempFolder& folder ) {
 			bool ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
 			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) &&
 			          write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
 			          write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
 			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
-			          write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" );
+			          write_in( folder, "modpacks/HD Textures (v2)/materials/a.vmt", "x" ) &&
+			          write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" ) &&
+			          write_in( folder, "modpacks/notes (old).txt", "x" );
 
 			// beta's own VPK, built the same way, from a folder outside modpacks.
 			std::string     error;
@@ -413,6 +429,7 @@ namespace p2sr::tests {
 			const scan_result_t first = scan( job );
 
 			ok = ok && first_scan_lists_both_packs( first );
+			ok = ok && first.m_left_out == std::vector< std::string >{ "HD Textures (v2)" };
 
 			if( !ok )
 				return false;
@@ -432,7 +449,8 @@ namespace p2sr::tests {
 			job.m_stop = &stop;
 			ok         = ok && scan( job ).m_packs.empty( );
 
-			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1;
+			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1 &&
+			       listed.m_left_out == first.m_left_out;
 		}
 
 		// a version 2 directory of the same files: the header grows by the
@@ -552,6 +570,20 @@ namespace p2sr::tests {
 			return vpk_copies_follow_changes( folder, job, first, cache );
 		}
 
+		// at the top of the modpacks folder: VPKs with a name the client can't use, one of them in three files, a
+		// text file and a hidden VPK.
+		bool write_left_out_vpks( const TempFolder& folder ) {
+			const std::string directory = write_vpk_directory( { { "materials/one.vmt", 1, 3, 0 } } );
+
+			return write_in( folder, "modpacks/Hats (v2).VPK", directory + "one" ) &&
+			       write_in( folder, "modpacks/pack (v2)_dir.vpk", directory ) &&
+			       write_in( folder, "modpacks/pack (v2)_000.vpk", "one" ) &&
+			       write_in( folder, "modpacks/pack (v2)_001.vpk", "more" ) &&
+			       write_in( folder, "modpacks/lost (v2)_000.vpk", directory + "one" ) &&
+			       write_in( folder, "modpacks/notes (v2).txt", "hi" ) &&
+			       write_in( folder, "modpacks/.hidden.vpk", directory + "one" );
+		}
+
 		// a VPK straight in the modpacks folder is a modpack of its own, named as the file is (a single
 		// file, or a directory file with its archives). they list, order and mount like a folder's VPKs.
 		bool test_top_vpks( ) {
@@ -567,13 +599,15 @@ namespace p2sr::tests {
 			          write_in( folder, "modpacks/lost_000.vpk", write_vpk_directory( one ) ) &&
 			          write_in( folder, "modpacks/readme.txt", "hi" ) &&
 			          write_in( folder, "modpacks/bad.vpk", write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) &&
-			          write_in( folder, "modpacks/loose/materials/l.vmt", "\"LightmappedGeneric\" {}" );
+			          write_in( folder, "modpacks/loose/materials/l.vmt", "\"LightmappedGeneric\" {}" ) &&
+			          write_left_out_vpks( folder );
 
 			// the folder and every VPK modpack; pack's archives aren't, an
 			// archive without its directory file is, other files aren't.
-			const std::vector< std::string > names = find_packs( folder.file( "modpacks" ) );
-			ok                                     = ok &&
-			     names == std::vector< std::string >{ "Hats.VPK", "bad.vpk", "loose", "lost_000.vpk", "pack_dir.vpk" };
+			const std::vector< std::string > names{ "Hats.VPK", "bad.vpk", "loose", "lost_000.vpk", "pack_dir.vpk" };
+			const std::vector< std::string > left_out{ "Hats (v2).VPK", "lost (v2)_000.vpk", "pack (v2)_dir.vpk" };
+			const found_packs_t              found = find_packs( folder.file( "modpacks" ) );
+			ok                                     = ok && found.m_names == names && found.m_left_out == left_out;
 
 			// scan with all but lost on.
 			scan_job_t job;
@@ -608,6 +642,185 @@ namespace p2sr::tests {
 
 			return second.m_mounts.size( ) == 4 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
 			       same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == first.m_generation;
+		}
+
+		// a file in the modpacks folder with a path write_in can't take.
+		bool write_wide( const TempFolder& folder, const wchar_t* name ) {
+			const fs::path  file = fs::u8path( folder.file( "modpacks" ) ) / name;
+			std::error_code error;
+			fs::create_directories( file.parent_path( ), error );
+			std::ofstream{ file } << "x";
+
+			return fs::exists( file, error );
+		}
+
+		// Windows takes names no text can hold, here with half of a UTF-16 pair. a modpack with one is left out, shown
+		// with a '?'; a modpack's file with one isn't loaded, only counted. the scan goes on.
+		bool test_broken_names( ) {
+			if( os::linux_build )
+				return true;
+
+			// a modpack in two files and one with a good file. such names next to them, and inside: a file's, a
+			// folder's and a VPK's.
+			const TempFolder folder{ "modpacks_broken_names" };
+
+			bool ok = write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( { { "a.vmt", 1, 3, 0 } } ) ) &&
+			          write_in( folder, "modpacks/pack_000.vpk", "one" ) &&
+			          write_in( folder, "modpacks/loose/materials/good.vmt", "good" );
+
+			for( const wchar_t* name : { L"b\xD800.vpk", L"HD\xD800/a.vmt", L"loose/materials/bad\xD800.vmt",
+			                             L"loose/materials/deep\xD800/inside.vmt", L"loose/own\xD800.vpk" } )
+				ok = ok && write_wide( folder, name );
+
+			scan_job_t job;
+			job.m_packs_folder         = folder.file( "modpacks" );
+			job.m_cache_folder         = folder.file( "cache" );
+			job.m_order                = parse_order( "loose:1,pack_dir.vpk:0" );
+			const scan_result_t result = scan( job );
+			if( !ok || result.m_packs.size( ) != 2 || result.m_mounts.size( ) != 1 )
+				return false;
+
+			// the good file alone is mounted and in the manifest.
+			const pack_info_t& loose = result.m_packs[ 0 ];
+
+			return loose.m_error.empty( ) && loose.m_materials == 1 && loose.m_vpks == 0 && loose.m_unused == 3 &&
+			       loose.m_manifest.size( ) == 1 && loose.m_manifest[ 0 ].m_path == "materials/good.vmt" &&
+			       result.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			       result.m_left_out == std::vector< std::string >{ "HD?", "b?.vpk" };
+		}
+
+		// the line for these names has them as in shown, then what a name may have and what to do.
+		bool names_shown( const std::vector< std::string >& names, const std::string& shown ) {
+			const std::string rule = ". A modpack's name can only have English letters, digits, spaces, _ - and ., 48 characters at most. ";
+			const std::string todo = names.size( ) == 1 ? "Rename it, then press Reload." : "Rename them, then press Reload.";
+			const std::string line = "Not listed: " + shown + rule + todo;
+
+			return text_is( left_out_text( names ).c_str( ), line.c_str( ) );
+		}
+
+		// readable with many names, with long ones and with any character in them.
+		bool test_left_out_text( ) {
+			bool ok = names_shown( { "HD Textures (v2)" }, "HD Textures (v2)" );
+
+			// ten: the first five, and how many more.
+			std::vector< std::string > ten;
+			for( int index = 0; index < 10; ++index )
+				ten.push_back( "pack (" + std::to_string( index ) + ")" );
+
+			ok = ok && names_shown( ten, "pack (0), pack (1), pack (2), pack (3), pack (4) and 5 more" );
+
+			// a name of 200 characters is cut, one with two bytes each after a whole character.
+			std::string accents;
+			for( int index = 0; index < 200; ++index )
+				accents += "\xC3\xA9";
+
+			const std::string dots = "\xE2\x80\xA6";
+			ok                     = ok && names_shown( { std::string( 200, 'x' ) }, std::string( 63, 'x' ) + dots );
+			ok                     = ok && names_shown( { accents }, accents.substr( 0, 62 ) + dots );
+
+			// the UI shows the "&lt;" in any text as "<", so a name's own '&' is escaped; nothing else is read.
+			ok = ok && names_shown( { "<b>{{a}}</b> &lt;c&gt;" }, "<b>{{a}}</b> &amp;lt;c&amp;gt;" );
+
+			// the page has room for the longest line, with up to 10 digits where this one has 3.
+			const std::vector< std::string > longest( 1000, std::string( 200, '&' ) );
+
+			return ok && left_out_text( longest ).size( ) + 7 < ModpacksPage::max_left_out;
+		}
+
+		bool test_not_shown_text( ) {
+			return text_is( not_shown_text( 1 ).c_str( ), "1 more modpack isn't shown: the list ends at 64." ) &&
+			       text_is( not_shown_text( 6 ).c_str( ), "6 more modpacks aren't shown: the list ends at 64." );
+		}
+
+		// the page over a folder's modpacks, none of them mounted.
+		struct page_rig_t {
+			Ui           m_ui;
+			Config       m_config;
+			Events       m_events;
+			Modpacks     m_modpacks;
+			ModpacksPage m_page;
+
+			static AssetMounts* no_mounts( void* ) {
+				return nullptr;
+			}
+
+			static const char* never_off( void* ) {
+				return nullptr;
+			}
+
+			bool install( const char* user_data ) {
+				modpacks::modpacks_sources_t sources{ };
+				sources.m_config          = &m_config;
+				sources.m_events          = &m_events;
+				sources.m_user_data       = user_data;
+				sources.m_mounts          = &no_mounts;
+				sources.m_changed         = member_callback< &ModpacksPage::refresh >;
+				sources.m_changed_context = &m_page;
+
+				modpacks::page_sources_t page{ };
+				page.m_ui         = &m_ui;
+				page.m_modpacks   = &m_modpacks;
+				page.m_off_reason = &never_off;
+
+				return m_modpacks.install( sources ) && m_page.install( page );
+			}
+
+			// frames until the folders are read.
+			bool settle( ) {
+				const game_state_t state{ };
+
+				for( int frame = 0; frame < 5000 && m_modpacks.busy( ); ++frame ) {
+					m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &state } );
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+				}
+
+				return !m_modpacks.busy( );
+			}
+		};
+
+		void keep_line( void* context, const char* line ) {
+			static_cast< std::vector< std::string >* >( context )->emplace_back( line );
+		}
+
+		// the page names what is left out, and says how many modpacks it has no row for. p2sr_modpacks has the same
+		// names.
+		bool test_page( ) {
+			// two modpacks more than the page has rows, and one with a name the client can't use.
+			const TempFolder folder{ "modpacks_page" };
+			bool             ok = write_in( folder, "modpacks/HD Textures (v2)/a.txt", "hi" );
+
+			for( std::size_t index = 0; index < ModpacksPage::max_rows + 2; ++index ) {
+				const std::string file = "modpacks/pack " + std::to_string( index ) + "/a.txt";
+				ok                     = ok && write_in( folder, file.c_str( ), "hi" );
+			}
+
+			page_rig_t          rig;
+			const ModpacksPage& page = rig.m_page;
+			ok                       = ok && rig.install( folder.path( ) ) && rig.settle( );
+
+			// "pack 9" is the last one and has no row, but counts as on.
+			ok = ok && rig.m_modpacks.set_pack_enabled( "pack 9", true ) && rig.settle( );
+			ok = ok && page.row_count( ) == ModpacksPage::max_rows && text_is( page.status( ), "1 of 66 on" );
+			ok = ok && text_is( page.left_out( ), left_out_text( { "HD Textures (v2)" } ).c_str( ) ) &&
+			     text_is( page.not_shown( ), not_shown_text( 2 ).c_str( ) );
+
+			// the command prints the name once.
+			std::vector< std::string > lines;
+			rig.m_modpacks.print( &keep_line, &lines );
+			const std::string left_out = "  not listed because of its name: HD Textures (v2)";
+			ok                         = ok && std::count( lines.begin( ), lines.end( ), left_out ) == 1;
+
+			// renamed, and with three others gone, everything has a row: both lines are empty.
+			std::error_code error;
+			fs::rename( fs::u8path( folder.file( "modpacks/HD Textures (v2)" ) ),
+			            fs::u8path( folder.file( "modpacks/HD Textures v2" ) ), error );
+			for( const char* name : { "modpacks/pack 1", "modpacks/pack 2", "modpacks/pack 3" } )
+				fs::remove_all( fs::u8path( folder.file( name ) ), error );
+
+			rig.m_modpacks.reload( );
+			ok = ok && rig.settle( ) && text_is( page.status( ), "1 of 64 on" );
+
+			return ok && text_is( page.left_out( ), "" ) && text_is( page.not_shown( ), "" );
 		}
 
 		// the IFileList the material system's ReloadFilesInList calls through
@@ -819,6 +1032,10 @@ namespace p2sr::tests {
 		    { "modpacks vpk directory", &test_vpk_directory },
 		    { "modpacks own vpks", &test_pack_vpks },
 		    { "modpacks vpks in the modpacks folder", &test_top_vpks },
+		    { "modpacks names that are no text", &test_broken_names },
+		    { "modpacks left out", &test_left_out_text },
+		    { "modpacks past the end of the list", &test_not_shown_text },
+		    { "modpacks page", &test_page },
 		    { "modpacks names and paths", &test_names_and_paths },
 		    { "modpacks file kinds", &test_classify },
 		    { "modpacks apply rule", &test_apply_wait },

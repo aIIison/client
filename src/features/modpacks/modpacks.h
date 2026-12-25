@@ -119,6 +119,11 @@ namespace p2sr::modpacks {
 			return m_packs;
 		}
 
+		// the modpacks the last scan left out for their names (valid_pack_name), sorted.
+		const std::vector< std::string >& left_out( ) const noexcept {
+			return m_left_out;
+		}
+
 		// "Apply changes on their own": saved, and the watch follows it.
 		bool watch_enabled( ) const noexcept;
 		void set_watch_enabled( bool on );
@@ -149,7 +154,7 @@ namespace p2sr::modpacks {
 
 		std::string folder( ) const;
 
-		// p2sr_modpacks: the state, every modpack and what is mounted.
+		// p2sr_modpacks: the state, every modpack, the ones left out and what is mounted.
 		void print( print_fn_t print, void* context ) const;
 
 	private:
@@ -216,6 +221,7 @@ namespace p2sr::modpacks {
 		setting_id_t                 m_order_setting{ invalid_setting };
 		std::vector< pack_order_t >  m_order;
 		std::vector< pack_info_t >   m_packs;
+		std::vector< std::string >   m_left_out;
 		std::vector< mount_t >       m_mounted;         // what the engine has, first wins
 		std::vector< mount_t >       m_plan;            // what it should have
 		changes_t                    m_changes;         // what the plan changes

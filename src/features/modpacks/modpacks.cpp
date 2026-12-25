@@ -346,6 +346,11 @@ namespace p2sr::modpacks {
 		for( const pack_info_t& pack : m_packs )
 			print_pack( pack, print, context );
 
+		for( const std::string& name : m_left_out ) {
+			const std::string left_out = "  not listed because of its name: " + name;
+			print( context, left_out.c_str( ) );
+		}
+
 		for( const mount_t& mount : m_mounted ) {
 			std::snprintf( line, sizeof( line ), "  mounted %s (%zu files)", mount.m_base.c_str( ),
 			               mount.m_files.size( ) );
@@ -485,6 +490,7 @@ namespace p2sr::modpacks {
 
 		m_order      = std::move( order );
 		m_packs      = std::move( result.m_packs );
+		m_left_out   = std::move( result.m_left_out );
 		m_generation = std::max( m_generation, result.m_generation );
 	}
 
