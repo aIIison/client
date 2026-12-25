@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A full game run counts only its own maps
+**Decision:** a run that is open waits while the player is on a map that isn't one of its own: a map in challenge mode, a
+demo, a workshop map or a map of the other game mode. Nothing there starts, splits or ends it, and no time counts until
+one of its own maps loads. A chapter or course that ends with a map ends only when that map leads on to the next one: the
+next map in play order, or for a course the hub after the level's transition. Leaving to the menu or loading another map
+doesn't finish it, and the run's first map again is a reset.
+**Means:** issue 1948. `run_map` and `leads_to` in `fullgame_categories.*` are the two rules, and a coop host sends its
+guest nothing about a map that isn't the run's. With SLA the menu counts until such a map loads, then only from the
+run's next map on. What marks a run (cheats, a setting outside the rules, Practice) still marks one that waits, as "A
+full game run keeps its marks through chambers" and the run badge have it.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A player's own viewsnap routes are never lost to an edit
 **Decision:** the client changes a player's own viewsnap file only while it is as the client left it. One that can't be
 read stays as it is under every edit, and only an import that says so replaces it; one that changed meanwhile is read in

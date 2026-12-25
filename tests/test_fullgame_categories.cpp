@@ -4,6 +4,7 @@
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "fullgame_test_support.h"
+#include "game_maps.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -24,6 +25,17 @@ namespace p2sr::tests {
 				rig.frame( tick );
 		}
 
+		// the map the game leads on to from map.
+		const char* next_map( const fullgame::category_t& category, const char* map ) {
+			for( std::size_t index = 0; index < game_map_count; ++index ) {
+				const char* next = game_maps( )[ index ].m_file;
+				if( fullgame::leads_to( category, map, next ) )
+					return next;
+			}
+
+			return "";
+		}
+
 		// one category, start to end: true when every step holds; says which didn't.
 		bool plays_through( fullgame_rig_t& rig, const fullgame::category_t& category ) {
 			rig.m_state.m_coop_role = category.m_coop ? coop_role_t::host : coop_role_t::none;
@@ -33,6 +45,7 @@ namespace p2sr::tests {
 			const fullgame::rule_t& end   = category.m_ends[ 0 ];
 			const std::int32_t      at    = fullgame::start_ticks( category, rig.m_timer.start_choice( ) );
 			const char*             away  = category.m_coop ? "mp_coop_lobby_3" : "sp_a3_00";
+			const char*             next  = next_map( category, end.m_map );
 
 			// nowhere else: the start rule on another map starts nothing.
 			rig.load( away, 0 );
@@ -78,7 +91,7 @@ namespace p2sr::tests {
 			}
 			else {
 				rig.level_end( 20 );
-				rig.load( away, 500 );
+				rig.load( next, 500 );
 			}
 
 			rig.frame( 900 );

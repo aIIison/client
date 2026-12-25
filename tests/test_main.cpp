@@ -94,6 +94,7 @@ namespace p2sr::tests {
 		    run_rules_tests,
 		    fullgame_tests,
 		    fullgame_categories_tests,
+		    fullgame_maps_tests,
 		    cm_tests,
 		    cm_finish_tests,
 		    cm_finish_board_tests,

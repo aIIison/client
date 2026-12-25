@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <cstring>
 
-// finding a fullgame category, how its runs start and what its splits are called.
+// finding a fullgame category, how its runs start, which maps are theirs and what its splits are called.
 namespace p2sr::fullgame {
 	const category_t* find_category( const char* id, bool experimental ) noexcept {
 		for( const category_t& category : categories ) {
@@ -83,6 +83,35 @@ namespace p2sr::fullgame {
 
 		std::snprintf( out, size, "fullgame:%s%s%s", category.m_id, setup.m_betsrighter ? "_bets" : "",
 		               setup.m_fly ? "_fly" : "" );
+	}
+
+	// -- a run's maps --
+
+	bool run_map( const category_t& category, const char* map ) noexcept {
+		const cm_mode_t mode = category.m_coop ? cm_mode_t::coop : cm_mode_t::single_player;
+
+		if( const cm_map_t* chamber = find_cm_map( map ) )
+			return chamber->m_mode == mode;
+
+		const transition_map_t* transition = find_transition_map( map );
+
+		return transition && transition->m_mode == mode;
+	}
+
+	bool leads_to( const category_t& category, const char* map, const char* next ) noexcept {
+		// the hub, or the one from before Art Therapy.
+		if( category.m_coop )
+			return std::strcmp( next, "mp_coop_lobby_3" ) == 0 || std::strcmp( next, "mp_coop_lobby_2" ) == 0;
+
+		// the map after it in play order.
+		const cm_map_t* maps = game_maps( );
+
+		for( std::size_t index = 0; index + 1 < game_map_count; ++index ) {
+			if( std::strcmp( maps[ index ].m_file, map ) == 0 )
+				return std::strcmp( maps[ index + 1 ].m_file, next ) == 0;
+		}
+
+		return false;
 	}
 
 	// -- a run's splits and rules --

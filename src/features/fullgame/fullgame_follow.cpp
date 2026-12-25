@@ -20,6 +20,7 @@ namespace p2sr::fullgame {
 
 		if( host_category != m_category ) {
 			m_category = host_category;
+			judge_map( );
 			apply_rules( );
 		}
 
@@ -54,7 +55,7 @@ namespace p2sr::fullgame {
 		m_follow_tick  = tick;
 		copy_text( m_follow_map, map );
 
-		if( m_in_level && !m_transitioned && std::strcmp( m_follow_map, m_map ) == 0 )
+		if( m_in_level && !m_transitioned && host_counted( ) )
 			follow_count( ticks, tick );
 
 		return true;
@@ -100,6 +101,10 @@ namespace p2sr::fullgame {
 		read_settings( );
 
 		return true;
+	}
+
+	bool Timer::host_counted( ) const noexcept {
+		return m_follow_set && std::strcmp( m_follow_map, m_map ) == 0;
 	}
 
 	std::int32_t Timer::followed_ticks( std::int32_t tick ) const noexcept {

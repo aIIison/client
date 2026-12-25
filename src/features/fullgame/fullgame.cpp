@@ -20,6 +20,11 @@ namespace p2sr::fullgame {
 
 			return index;
 		}
+
+		// between two maps with none loading.
+		bool at_menu( const game_state_t& state ) noexcept {
+			return !state.m_map[ 0 ] && !state.m_loading;
+		}
 	}
 
 	Timer::~Timer( ) {
@@ -130,8 +135,19 @@ namespace p2sr::fullgame {
 
 	// -- the rules --
 
+	void Timer::judge_map( ) {
+		m_own_map = plays_run( ) && run_map( *m_category, m_map );
+	}
+
 	// loading a set may allocate, which is fine once per map.
 	void Timer::apply_rules( ) {
+		// no rule holds on a map that isn't the run's.
+		if( !m_own_map ) {
+			m_start_matcher.m_matcher.clear( );
+			m_end_matcher.m_matcher.clear( );
+			return;
+		}
+
 		const category_t& category = *m_category;
 
 		// does the run start on this map?
@@ -222,26 +238,31 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_map_loaded( const char* map ) {
-		// coming back to the same map (a death, a save load) is no map change.
-		const bool changed = std::strcmp( m_map, map ? map : "" ) != 0;
 		copy_text( m_map, map );
+		judge_map( );
 		apply_rules( );
 
 		// a chapter's first map with no run going: the run that starts here gets its setups once the player
 		// spawns in it. never mid-run, and an attempt at that chamber gets none.
 		const bool first_map  = std::strcmp( m_map, m_category->m_first_map ) == 0;
 		const bool run_begins = !running( ) && !m_following && first_map;
-		m_setup_pending       = run_begins && plays_run( ) && setup( ).any( );
+		m_setup_pending       = run_begins && m_own_map && setup( ).any( );
 
-		// the map an end rule waited on ended with a change to another map.
-		const bool ended = m_end_pending && changed && m_map[ 0 ];
+		// did the map an end rule waited on lead on to this one?
+		const bool ended = m_end_pending && m_own_map && leads_to( *m_category, m_run_map, m_map );
 		m_end_pending    = false;
 
 		if( ended )
 			end_fired( m_end_pending_index, m_end_pending_ticks );
 
-		if( !own_run( ) || !changed || !m_map[ 0 ] )
+		if( !own_run( ) || !m_own_map )
 			return;
+
+		// coming back to the run's last map (a death, a save load, a chamber played in between) is no map change.
+		if( std::strcmp( m_run_map, m_map ) == 0 )
+			return;
+
+		copy_text( m_run_map, m_map );
 
 		// a run never comes back to its first map from another one: that is a new game, so the run ends as a
 		// reset and the start rule begins the next one.
@@ -264,13 +285,12 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_level_start( std::int32_t tick ) {
-		// a followed run counts from the host's count for this level when it came during the load, else from
-		// here on the guest's own until it does.
+		// a followed run counts from the host's count for this level when it came during the load, else on one of
+		// the run's maps from here on the guest's own until it does.
 		if( m_following && running( ) ) {
-			const bool host_counted = m_follow_set && std::strcmp( m_follow_map, m_map ) == 0;
-			if( host_counted )
+			if( host_counted( ) )
 				follow_count( m_follow_ticks, m_follow_tick );
-			else
+			else if( m_own_map )
 				follow_count( m_ticks, tick );
 		}
 
@@ -286,9 +306,10 @@ namespace p2sr::fullgame {
 
 	void Timer::on_level_end( std::int32_t tick ) {
 		// the next level gets its own resume and transition. a coop level left without its transition (a
-		// restart, a disconnect) stops counting here, as any level does.
-		m_resumed      = false;
-		m_transitioned = false;
+		// restart, a disconnect) stops counting here, as any level does, and doesn't lead on.
+		const bool led_on = m_transitioned || !coop_rules( );
+		m_resumed         = false;
+		m_transitioned    = false;
 
 		// a followed run stops counting until the next level; the host's count for the level that ended is
 		// done with.
@@ -305,7 +326,7 @@ namespace p2sr::fullgame {
 			return;
 		}
 
-		if( running( ) && m_in_level ) {
+		if( running( ) && m_in_level && m_own_map ) {
 			finish_level( tick );
 
 			// what the run counted paused on Wakeup, for verifiers.
@@ -316,10 +337,10 @@ namespace p2sr::fullgame {
 
 		m_in_level = false;
 
-		if( !running( ) || m_guest )
+		if( !running( ) || !m_own_map || !led_on || m_guest )
 			return;
 
-		// a map end rule's map ended: the run ends here once the next map turns out to be another one
+		// a map end rule's map ended: the run ends here once the next map turns out to be the one it leads to
 		// (on_map_loaded).
 		const std::size_t end = end_rule_on( *m_category, m_map );
 		if( end < m_category->m_end_count && m_category->m_ends[ end ].m_kind == rule_kind_t::end ) {
@@ -361,6 +382,12 @@ namespace p2sr::fullgame {
 			return;
 		}
 
+		// some starts turn challenge mode on only once the level runs.
+		const bool chamber = m_challenge_mode && !state.m_loading && !plays_run( );
+		const bool playing = state.m_map[ 0 ] && !m_transitioned;
+		if( chamber && playing && m_own_map )
+			leave_to_chamber( state.m_tick );
+
 		if( !running( ) )
 			return;
 
@@ -377,6 +404,14 @@ namespace p2sr::fullgame {
 
 			return;
 		}
+
+		// on a map that isn't the run's its time stands still.
+		if( !m_own_map )
+			return;
+
+		// a map left to the menu didn't lead on.
+		if( at_menu( state ) )
+			m_end_pending = false;
 
 		add_frame_time( state, frame_time );
 		m_load_tail = false;
@@ -417,14 +452,15 @@ namespace p2sr::fullgame {
 
 		// a followed level held for its resume counts from here on, unless the host's resume came first.
 		if( m_following ) {
-			const bool held = running( ) && m_in_level;
-			if( held && first && !m_transitioned )
+			const bool held    = running( ) && m_in_level;
+			const bool counted = m_own_map || host_counted( );
+			if( held && counted && first && !m_transitioned )
 				follow_count( m_count_ticks, m_count_tick );
 
 			return;
 		}
 
-		if( m_transitioned || !coop_rules( ) )
+		if( m_transitioned || !m_own_map || !coop_rules( ) )
 			return;
 
 		// a course's load rule starts the run here (start counts from its tick).
@@ -457,7 +493,7 @@ namespace p2sr::fullgame {
 		if( !coop_rules( ) )
 			return;
 
-		if( running( ) && m_in_level )
+		if( running( ) && m_in_level && m_own_map )
 			finish_level( tick );
 
 		m_in_level = false;
@@ -502,8 +538,7 @@ namespace p2sr::fullgame {
 		// between levels nothing counts, unless loads do (load_removal off) or the category times the menu.
 		// the frame after a level start still spans the end of the load.
 		if( !m_in_level || m_load_tail ) {
-			const bool in_menu = !state.m_map[ 0 ] && !state.m_loading;
-			if( !m_load_removal || ( in_menu && m_category->m_menu_timed ) )
+			if( !m_load_removal || ( at_menu( state ) && m_category->m_menu_timed ) )
 				m_extra_seconds += frame_time;
 
 			return;
@@ -526,6 +561,20 @@ namespace p2sr::fullgame {
 		const game_state_t* state = m_sources.m_state;
 
 		return !state || ( !state->m_challenge_mode && !state->m_demo_playback );
+	}
+
+	void Timer::leave_to_chamber( std::int32_t tick ) {
+		// what was played of the level before that is the run's time.
+		if( own_run( ) && m_in_level )
+			finish_level( tick );
+
+		// from here on the map isn't the run's.
+		judge_map( );
+		apply_rules( );
+
+		// a run still on its first map can't be told from one this chamber began.
+		if( own_run( ) && std::strcmp( m_run_map, m_category->m_first_map ) == 0 )
+			end( attempt_result_t::reset, m_ticks );
 	}
 
 	void Timer::start( std::int32_t tick ) {
@@ -562,6 +611,7 @@ namespace p2sr::fullgame {
 		m_started_at = m_sources.m_unix_time ? m_sources.m_unix_time( ) : 0;
 
 		// the first split begins here.
+		copy_text( m_run_map, m_map );
 		copy_text( m_segment_map, m_map );
 		m_segment_chapter = map_chapter( m_map );
 
@@ -649,7 +699,12 @@ namespace p2sr::fullgame {
 
 		// what the run is doing.
 		const char* const states[]{ "idle", "running", "finished" };
-		const char*       state = m_watching ? "watching a run's demos" : states[ static_cast< std::size_t >( m_state ) ];
+		const char*       state = states[ static_cast< std::size_t >( m_state ) ];
+
+		if( m_watching )
+			state = "watching a run's demos";
+		else if( waiting( ) )
+			state = "waiting for one of its maps";
 
 		char time[ 16 ];
 		timer::format_time( m_ticks, time, sizeof( time ), m_interval );

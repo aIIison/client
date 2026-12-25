@@ -539,6 +539,152 @@ namespace p2sr::tests {
 			return fullgame_resume_starts( pair ) && fullgame_resume_line( pair ) && fullgame_resume_own( pair );
 		}
 
+		// the fullgame timer sees the game's state too, as it does in the client.
+		bool follow_state( player_t& player ) {
+			fullgame::fullgame_sources_t sources{ &player.m_events, &player.m_store, nullptr, &player_t::fixed_clock };
+			sources.m_state                 = &player.m_state;
+			player.m_state.m_challenge_mode = false;
+
+			return player.m_fullgame.install( sources );
+		}
+
+		// both go on to the map, a chamber's attempt or the run's.
+		void both_load( pair_t& pair, const char* map, bool challenge ) {
+			for( player_t* player : { &pair.m_host, &pair.m_guest } ) {
+				player->level_end( );
+				player->m_state.m_challenge_mode = challenge;
+				player->m_state.m_tick           = 10;
+				player->load( map );
+			}
+		}
+
+		// a chamber in challenge mode in the middle of a run: the host sends nothing about it and the guest's time
+		// holds, then both go on with the run's next map.
+		bool test_coop_fullgame_foreign( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
+			    !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			// a run, 300 ticks in.
+			both_load( pair, "mp_coop_start", false );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			host.frame( 400 );
+			guest.frame( 400 );
+			const std::size_t sent = host.m_sent.size( );
+
+			// the chamber.
+			both_load( pair, "mp_coop_doors", true );
+			host.frame( 500 );
+			guest.frame( 500 );
+			const bool silent = host.m_sent.size( ) == sent;
+			const bool held   = host.m_fullgame.ticks( ) == 300 && guest.m_fullgame.ticks( ) == 300 &&
+			                  guest.m_fullgame.following( ) && guest.m_fullgame.split_count( ) == 0;
+
+			// the run's next map.
+			both_load( pair, "mp_coop_doors", false );
+			pair.deliver_all( );
+			host.frame( 60 );
+			guest.frame( 60 );
+			const bool on = host.m_fullgame.ticks( ) == 350 && guest.m_fullgame.ticks( ) == 350 &&
+			                host.m_fullgame.split_count( ) == 1 && guest.m_fullgame.split_count( ) == 1;
+
+			if( !( silent && held && on ) )
+				std::printf( "  silent=%d held=%d on=%d guest=%d host=%d\n", silent, held, on,
+				             guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ) );
+
+			return silent && held && on;
+		}
+
+		// an older host counts that chamber as its run's: the guest still goes by the host's count.
+		bool test_coop_fullgame_old_host( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
+			    !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			both_load( pair, "mp_coop_start", false );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			guest.frame( 400 );
+			both_load( pair, "mp_coop_doors", true );
+
+			// what such a host sends about it.
+			const bool taken = pair.deliver_text( "fullgame_split 7 1 0 300 Calibration%20Course" ) &&
+			                   pair.deliver_text( "fullgame_level 7 1 1 300 10 mp_coop_doors" );
+			guest.frame( 60 );
+
+			return taken && guest.m_fullgame.ticks( ) == 350 && guest.m_fullgame.split_count( ) == 1;
+		}
+
+		// a workshop map resumes like the game's own: with coop timed by the rules the guest holds its time there too,
+		// but still goes by what an older host sends about it.
+		bool test_coop_fullgame_foreign_resume( ) {
+			pair_t    pair;
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			if( !pair.install( ) || !follow_state( host ) || !follow_state( guest ) ||
+			    !host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			for( player_t* player : { &host, &guest } ) {
+				player->m_events.set_available( event_t::coop_level_resume, true );
+				player->m_events.set_available( event_t::coop_level_transition, true );
+			}
+
+			// a run, 300 ticks in at its level's end.
+			both_load( pair, "mp_coop_start", false );
+			host.resume( 20 );
+			guest.resume( 20 );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			host.transition( 400 );
+			guest.transition( 400 );
+
+			// the workshop map.
+			const std::size_t sent = host.m_sent.size( );
+			both_load( pair, "workshop/123/some_map", false );
+			host.resume( 30 );
+			guest.resume( 30 );
+			host.frame( 500 );
+			guest.frame( 500 );
+			const bool held = host.m_sent.size( ) == sent && host.m_fullgame.ticks( ) == 300 &&
+			                  guest.m_fullgame.ticks( ) == 300;
+
+			// the run's next map: the guest's own resume counts until the host's lines come.
+			both_load( pair, "mp_coop_doors", false );
+			host.resume( 30 );
+			guest.resume( 30 );
+			guest.frame( 50 );
+			const bool own = guest.m_fullgame.ticks( ) == 320;
+			pair.deliver_all( );
+			host.frame( 80 );
+			guest.frame( 80 );
+			const bool on = host.m_fullgame.ticks( ) == 350 && guest.m_fullgame.ticks( ) == 350;
+
+			// an older host's count for a workshop map.
+			both_load( pair, "workshop/123/some_map", false );
+			const bool taken = pair.deliver_text( "fullgame_split 7 1 1 350 Doors" ) &&
+			                   pair.deliver_text( "fullgame_level 7 1 2 350 10 workshop%2F123%2Fsome_map" );
+			guest.resume( 30 );
+			guest.frame( 90 );
+			const bool older = taken && guest.m_fullgame.ticks( ) == 410;
+
+			if( !( held && own && on && older ) )
+				std::printf( "  held=%d own=%d on=%d older=%d guest=%d host=%d\n", held, own, on, older,
+				             guest.m_fullgame.ticks( ), host.m_fullgame.ticks( ) );
+
+			return held && own && on && older;
+		}
+
 		// a disconnect mid-run ends the guest's followed run as a reset, and
 		// nothing of the host's comes in after it.
 		bool test_coop_fullgame_disconnect( ) {
@@ -611,6 +757,9 @@ namespace p2sr::tests {
 		    { "coop fullgame unreadable", test_coop_fullgame_unreadable },
 		    { "coop fullgame reorder", test_coop_fullgame_reorder },
 		    { "coop fullgame resume", test_coop_fullgame_resume },
+		    { "coop fullgame foreign map", test_coop_fullgame_foreign },
+		    { "coop fullgame old host", test_coop_fullgame_old_host },
+		    { "coop fullgame foreign resume", test_coop_fullgame_foreign_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
 		    { "coop fullgame stock", test_coop_fullgame_stock },
 		};
