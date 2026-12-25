@@ -17,9 +17,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 
-if (-not $Build) {
-    $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 $mod = Join-Path $Build 'mods/livesplit'
 if (-not (Test-Path -LiteralPath $mod)) {
     Write-Host "skipped: no mods/livesplit in $Build; run scripts/build.ps1 first"; exit 2

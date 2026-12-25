@@ -25,9 +25,7 @@ if ($Game) { $common.Game = $Game }
 $console = Join-Path $data 'logs/console.log'
 $log = ''
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
-if (-not $Build) {
-    $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' })
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 if (-not $Game) { $Game = Find-GameRoot }
 

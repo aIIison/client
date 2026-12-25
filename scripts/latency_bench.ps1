@@ -60,6 +60,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'lib/build_folder.ps1')
 
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repo ('artifacts/latency/' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -326,9 +327,7 @@ if (-not $onWindows) {
 }
 
 # the core that ran, told apart by the start of its hash.
-$builtTo = Join-Path $repo 'build/linux-x86'
-if ($onWindows) { $builtTo = Join-Path $repo 'build/vs2022-x86/Release' }
-if ($Build) { $builtTo = $Build }
+$builtTo = if ($Build) { $Build } else { Get-BuildFolder }
 
 $coreName = if ($onWindows) { 'p2sr_core.dll' } else { 'p2sr_core.so' }
 $core = Join-Path $builtTo $coreName

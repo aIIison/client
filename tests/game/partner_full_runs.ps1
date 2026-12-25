@@ -91,7 +91,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) {
-    Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2
+    Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS' -ErrorAction Continue; exit 2
 }
 
 if (-not $PlayerDemos) { $PlayerDemos = $Demos }
@@ -321,9 +321,9 @@ function Get-Games($run) {
 # an id is checked against the whole table: with -Jobs each map's copy is given all of them.
 $known = @($others.Values | ForEach-Object { $_.Blue.Keys; $_.Orange.Keys })
 $unknown = @($Player | Where-Object { $_ -ne 'all' -and $known -notcontains $_ })
-if ($unknown.Count) { Write-Error "no such run in `$others: $($unknown -join ', ')"; exit 2 }
+if ($unknown.Count) { Write-Error "no such run in `$others: $($unknown -join ', ')" -ErrorAction Continue; exit 2 }
 $runs = @($runs | Where-Object { @(Get-Games $_).Count })
-if (-not $runs.Count) { Write-Error 'no run for these maps and sides'; exit 2 }
+if (-not $runs.Count) { Write-Error 'no run for these maps and sides' -ErrorAction Continue; exit 2 }
 
 # several games at once: this script again, once a map, and their tables put together.
 if ($Jobs -gt 1 -and $runs.Count -gt 1 -and -not $RealTime) {
