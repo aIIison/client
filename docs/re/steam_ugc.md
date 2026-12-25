@@ -279,17 +279,20 @@ The client asks Steam's workshop through the C functions of the game's own Steam
   `UGCDownloadToLocation( file, path, priority )` writes it to a UTF-8 path of ours. Both answer with number 1317, 296
   bytes on Windows and 288 on Linux: the result, the size and the file's name on the Workshop.
 - **Used by:** `MapDownload` (`src/features/workshop/map_download.cpp`): the first call for the progress, the second for
-  the file, then `UGCRead` of 0 bytes with the action "close" (2), so Steam may let go of its copy.
+  the file, then `UGCRead` of 0 bytes with the action "close" (2), which didn't make Steam delete its copy.
 - **How found:** the exports by name in both files; the parameters and the struct are the public Steamworks header's.
-- **Confidence:** observed for the exports and `UGCDownloadToLocation`; inferred for `UGCRead`'s close.
-- **Status:** `UGCDownloadToLocation` verified on Windows with a program of its own (a 212 MB map). The two calls after
-  each other only ran over a stand-in in the unit tests; `tests/game/workshop_download.cfg` is their game test.
+- **Confidence:** observed for the exports, both downloads and the progress; inferred for `UGCRead`'s close.
+- **Status:** verified in game on Windows (#1905, `tests/game/workshop_download.cfg`): the two calls after each other
+  brought a 212 MB map in about 4 seconds. On Linux they only ran over a stand-in in the unit tests.
+- **Seen in the game:** `GetUGCDownloadProgress` rises during `UGCDownload`, and counts the packed download: 17,312,702 of
+  63,768,102 bytes for a map of 212,285,836. The client takes that share of the map's own size.
 - **Seen on Windows, `UGCDownloadToLocation` alone:** 212 MB in 3.3 s, with this process's memory at 10.9 MB all the time.
   - `GetUGCDownloadProgress` returned false until the end, and the file only appears once it is whole.
   - The answer's size is 0, so the file is compared with the size the item or the first answer gave.
   - A path with a space and two letters outside ASCII came out right. The file's date is 1 January 1980.
   - Quitting the program doesn't stop Steam: it goes on and writes the file. So a start clears what is left over.
-  - Steam keeps a copy of its own in `<Steam>/userdata/<id>/ugc/referenced/<file>/`. The client never deletes there.
+  - Steam keeps a copy of its own in `<Steam>/userdata/<id>/ugc/referenced/<file>/`, also after the close and the game's
+    end. Whether a restart of Steam deletes it isn't known. The client never deletes there.
 - **Risks:** a call can't be cancelled. The client stops listening and drops the file once Steam has written it.
 
 ### ISteamUGC and ISteamUser, the Workshop page's lists, votes and subscriptions (#1906)

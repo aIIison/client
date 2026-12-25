@@ -281,9 +281,11 @@ namespace p2sr::workshop {
 		const bool   known = ( *m_steam.m_progress )( steam, m_map.m_id, &received, &total );
 		m_next_look        = look_seconds;
 
+		// Steam counts the packed download, so its share is taken of the map's own size.
 		if( known && total > 0 ) {
-			m_shown.m_received = std::clamp( received, 0, total );
-			m_shown.m_total    = total;
+			const std::int64_t size = m_size ? static_cast< std::int64_t >( m_size ) : total;
+			m_shown.m_received      = size * std::clamp( received, 0, total ) / total;
+			m_shown.m_total         = size;
 		}
 
 		if( m_next_line > 0.0f || !console_details( ) )

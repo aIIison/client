@@ -228,10 +228,10 @@ namespace p2sr::tests {
 			check( rig.frames_until( "fetch;" ) && rig.shown( ).m_received == 0 && rig.shown( ).m_total == 5000 );
 
 			// Steam tells how far it is.
-			g_steam.m_received = 1200;
-			g_steam.m_total    = 5000;
+			g_steam.m_received = 300;
+			g_steam.m_total    = 1250;
 			rig.frame( );
-			check( rig.shown( ).m_received == 1200 );
+			check( rig.shown( ).m_received == 1200 && rig.shown( ).m_total == 5000 );
 
 			g_steam.answer( sdk::result_ok, 5000, "mymaps/My Map.bsp" );
 			check( rig.frames_until( "write;" ) && rig.shown( ).m_received == 5000 );
