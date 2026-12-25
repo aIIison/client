@@ -43,7 +43,8 @@ jobs:
     # Portal 2 is an x86 VS 2022 target. windows-latest moved to the VS 2026
     # image in June 2026 and no longer provides CMake's VS 17 generator.
     runs-on: windows-2022
-    timeout-minutes: 15
+    # for a job that hangs. one that has to compile nearly everything again takes 15 minutes.
+    timeout-minutes: 30
 
     steps:
       - name: Check out source
