@@ -78,6 +78,22 @@ namespace p2sr::tests {
 				m_context.Update( );
 			}
 
+			void show( ) {
+				m_document->Show( );
+			}
+
+			void hide( ) {
+				m_document->Hide( );
+			}
+
+			// whether its screen gets a key pressed now.
+			bool takes_key( ) {
+				m_keys = 0;
+				m_context.ProcessKeyDown( Rml::Input::KI_B, 0 );
+
+				return m_keys == 1;
+			}
+
 			~KeyPage( ) override {
 				m_document->RemoveEventListener( Rml::EventId::Keydown, this );
 				m_context.UnloadDocument( m_document );
@@ -203,9 +219,43 @@ namespace p2sr::tests {
 			return all;
 		}
 
+		// a screen that opens again gets the keys back from the one that closes over it, as it does the first time.
+		bool test_focus_comes_back( ) {
+			Rml::SystemInterface system;
+			list_render_t        render;
+			Rml::SetSystemInterface( &system );
+			Rml::SetRenderInterface( &render );
+
+			if( !Rml::Initialise( ) )
+				return false;
+
+			bool back[ 2 ]{ };
+			if( Rml::Context* context = Rml::CreateContext( "focus", { 640, 360 } ) ) {
+				KeyPage over{ *context, "" };
+				over.hide( );
+				KeyPage under{ *context, "" };
+
+				for( bool& opening : back ) {
+					under.show( );
+					over.show( );
+					const bool above = over.takes_key( ) && !under.takes_key( );
+					over.hide( );
+					opening = above && under.takes_key( );
+					under.hide( );
+				}
+			}
+
+			Rml::RemoveContext( "focus" );
+			Rml::Shutdown( );
+			std::printf( "  back the first time=%d, again=%d\n", back[ 0 ], back[ 1 ] );
+
+			return back[ 0 ] && back[ 1 ];
+		}
+
 		constexpr test_t tests[]{
 		    { "ui only text fields take the focus", test_only_fields_take_focus },
 		    { "ui text fields' keys", test_field_keys },
+		    { "ui focus comes back", test_focus_comes_back },
 		};
 	}
 
