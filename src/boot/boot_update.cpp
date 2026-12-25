@@ -277,10 +277,6 @@ namespace p2sr::boot {
 		return client_folder + "/update";
 	}
 
-	std::string staging_folder( const std::string& client_folder ) {
-		return update_folder( client_folder ) + "/staging";
-	}
-
 	std::string staged_folder( const std::string& client_folder ) {
 		return update_folder( client_folder ) + "/staged";
 	}
@@ -311,7 +307,6 @@ namespace p2sr::boot {
 		std::error_code error;
 		fs::remove( fs::u8path( update_folder( client_folder ) + "/staged.txt" ), error );
 		fs::remove_all( fs::u8path( staged_folder( client_folder ) ), error );
-		fs::remove_all( fs::u8path( staging_folder( client_folder ) ), error );
 	}
 
 	apply_t apply_update( const std::string& client_folder, const char* own_version, const char* boot, const char* core,

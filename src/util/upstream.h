@@ -58,10 +58,10 @@ namespace p2sr::upstream {
 	// plain names only, so nothing lands outside it.
 	bool safe_path( const std::string& path );
 
-	// fresh becomes target, the old target moved aside to old first and
-	// put back if that fails; false with the reason.
-	bool replace_folder( const std::string& target, const std::string& fresh, const std::string& old,
-	                     std::string& problem );
+	// fresh's files replace the set in target, one by one: Windows refuses to rename a folder while any program has
+	// something in it open, as an antivirus often does right after it was written. false with the reason: a set that
+	// isn't whole has no manifest, so the next start installs the shipped one.
+	bool replace_set( const std::string& target, const std::string& fresh, std::string& problem );
 
 	// what install did.
 	struct install_t {
@@ -78,7 +78,7 @@ namespace p2sr::upstream {
 		bool        m_checked{ };  // went online this time; false when it did within update_interval
 		bool        m_updated{ };  // a newer commit was installed
 		std::string m_commit;      // the upstream commit installed after the check
-		std::string m_problem;     // why the check or the update failed; the installed set is then as it was
+		std::string m_problem;     // why the check or the update failed
 	};
 
 	// a feature's half of update: latest's files fetched (staging is an empty folder for them) and converted into
@@ -86,9 +86,9 @@ namespace p2sr::upstream {
 	using convert_fn_t = bool ( * )( const options_t& options, const commit_t& latest, const std::string& staging,
 	                                 const std::string& fresh, std::string& problem );
 
-	// at most once per update_interval, failed checks included, asks GitHub for repo's latest commit. when it is
-	// later than the one <folder>/base holds, convert makes the new set beside it, and that replaces
-	// <folder>/base as a whole. any failure leaves the installed set as it was. blocking: call it on a worker.
+	// at most once per update_interval, failed checks included, asks GitHub for repo's latest commit. one later than
+	// <folder>/base's is converted beside it and then replaces it (replace_set); a download that fails leaves the
+	// installed set as it was. blocking: call it on a worker.
 	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options,
 	             result_t& result );
 

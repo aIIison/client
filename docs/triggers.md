@@ -65,17 +65,19 @@ default) is off; then the client makes no request at all.
   category `.cfg` from `raw.githubusercontent.com` at that commit. Paths with anything but
   letters, digits, `_`, `-`, `.` and `/`, or with `..`, are refused.
 - **How it installs.** The files go into `triggers/base.download/`, are converted with
-  `import_upstream` and written with `write_base` into `triggers/base.new/`, which then replaces
-  `triggers/base/` as a whole (the old folder comes back if that rename fails). So a set dropped
-  upstream goes too, and a map loading during the swap of a few milliseconds finds no base file
-  only for that load.
-- **When it fails.** A failed request, an unreadable answer, a file that doesn't convert or a
-  folder that can't be renamed leaves `triggers/base/` exactly as it was, and the temporary
-  folders are removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
+  `import_upstream` and written with `write_base` into `triggers/base.new/`. Its files then replace
+  those in `triggers/base/` one by one (`upstream::replace_set`): the old `upstream.json` goes
+  first, sets dropped upstream go too, and the new `upstream.json` comes last. No folder is
+  renamed, as Windows refuses that while any program has a file in it open, which was so for 1 to
+  2 in 100 folders right after they were written, once for more than half a minute.
+- **When it fails.** A failed request, an unreadable answer or a file that doesn't convert leaves
+  `triggers/base/` exactly as it was. When a file can't be replaced, the folder has no
+  `upstream.json`, and the next start puts the shipped set back. The temporary folders are
+  removed. `p2sr_status` says why on its `triggers update:` line, which otherwise
   reads `up to date`, `updated to <commit>`, `checked within the last day` or `off`.
 - **Stopping.** Quitting cancels a download in flight; the next due check starts over.
 - **Shared.** The request for the latest commit, the daily interval, `update.json`,
-  `upstream.json`, the worker and the folder swap live in `util/upstream.h`; the viewsnap base
+  `upstream.json`, the worker and replacing a set live in `util/upstream.h`; the viewsnap base
   routes use the same (docs/viewsnaps-plan.md).
 
 ## Making and managing sets in game

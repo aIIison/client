@@ -3,6 +3,7 @@
 #include "boot_update.h"
 #include "demos/demo_signature.h"
 #include "files.h"
+#include "linux_build.h"
 #include "sha256.h"
 #include "test_support.h"
 #include "tests.h"
@@ -12,6 +13,7 @@
 
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -264,7 +266,16 @@ namespace p2sr::tests {
 			return check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::newer &&
 			       !result.m_staged_now && result.m_install_problem.find( expect ) != std::string::npos &&
 			       !boot::staged_version( staging.m_client, version ) &&
-			       !exists( boot::staging_folder( staging.m_client ) );
+			       !exists( boot::staged_folder( staging.m_client ) );
+		}
+
+		// an earlier update's mark that can't be deleted: nothing is unpacked beside it, as the boot would take half a
+		// package for a whole one. only Windows keeps a file because it is open.
+		bool unpacks_nothing_marked( staging_t& staging, const fake_release_t& wrong_version ) {
+			boot::mark_staged( staging.m_client, "0.1.5" );
+			const std::ifstream open{ std::filesystem::u8path( boot::update_folder( staging.m_client ) ) / "staged.txt" };
+
+			return open && refused( staging, wrong_version, os::linux_build ? "isn't version" : "can't be written" );
 		}
 
 		// each way a release is refused, at a new start each time.
@@ -286,7 +297,8 @@ namespace p2sr::tests {
 			return refused( staging, bad_sum, "checksum" ) && refused( staging, bad_signature, "signature" ) &&
 			       refused( staging, unsigned_release, "isn't signed" ) &&
 			       refused( staging, elsewhere, "release page" ) &&
-			       refused( staging, wrong_version, "isn't version 0.2.0" );
+			       refused( staging, wrong_version, "isn't version 0.2.0" ) &&
+			       unpacks_nothing_marked( staging, wrong_version );
 		}
 
 		// a fetch that sets the cancel flag when the package is asked for.
@@ -365,6 +377,13 @@ namespace p2sr::tests {
 			fake_releases_t&  host   = staging.m_host;
 			const std::string folder = staging.m_client;
 			serve( host, good, "0.2.0" );
+
+			// what a client left that was closed while it unpacked.
+			std::error_code error;
+			std::filesystem::create_directories( std::filesystem::u8path( boot::staged_folder( folder ) ), error );
+			const std::string half = boot::staged_folder( folder ) + "/half.txt";
+			write_file( half, "x" );
+
 			check_options_t day = staging.m_options;
 			day.m_now           = staging.m_now;
 			check_result_t result;
@@ -373,7 +392,7 @@ namespace p2sr::tests {
 			bool ok = check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
 			          result.m_staged_now && result.m_install_problem.empty( ) &&
 			          boot::staged_version( folder, version ) && version == "0.2.0" &&
-			          text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			          !exists( half ) && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
 			          text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
 			const std::size_t asked = host.m_requests;
 

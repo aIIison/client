@@ -8,8 +8,7 @@ namespace p2sr::boot {
 	// <client>/update.
 	std::string update_folder( const std::string& client_folder );
 
-	// the folder the core unpacks into, and the one it renames to staged/.
-	std::string staging_folder( const std::string& client_folder );
+	// the folder the core unpacks an update into.
 	std::string staged_folder( const std::string& client_folder );
 
 	// marks staged/ complete for version; chosen says the player picked it
@@ -22,7 +21,7 @@ namespace p2sr::boot {
 	// whether the staged update is one the player chose (mark_staged).
 	bool staged_chosen( const std::string& client_folder );
 
-	// drops a staged update: staged/, its mark and a half-made staging/.
+	// drops a staged update, whole or not: staged/ and its mark.
 	void discard_staged( const std::string& client_folder );
 
 	enum class apply_t {

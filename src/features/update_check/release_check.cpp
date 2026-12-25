@@ -363,15 +363,17 @@ namespace p2sr::update_check {
 			       fs::is_regular_file( root / package.m_core, error );
 		}
 
-		// unpacks the package into staging/, then renames it to staged/ and marks it: the boot only ever sees a
-		// whole package. false with the reason, and whatever it wrote still there.
+		// unpacks the package into staged/ and marks it last: the boot takes nothing without the mark, so it only ever
+		// sees a whole package. false with the reason, and whatever it wrote still there.
 		bool unpack_package( const check_options_t& options, const std::string& version, std::string package,
 		                     std::string& problem ) {
 			const std::string folder = options.m_client_folder;
-			fs::path          root   = fs::u8path( boot::staging_folder( folder ) );
+			fs::path          root   = fs::u8path( boot::staged_folder( folder ) );
 			std::error_code   error;
 
-			if( !fs::create_directories( root, error ) ) {
+			// a folder of its own, without an earlier update's mark, which couldn't be deleted then.
+			std::string marked;
+			if( !fs::create_directories( root, error ) || boot::staged_version( folder, marked ) ) {
 				problem = unwritable;
 				return false;
 			}
@@ -392,9 +394,7 @@ namespace p2sr::update_check {
 			}
 
 			// hand it to the boot.
-			fs::rename( root, fs::u8path( boot::staged_folder( folder ) ), error );
-
-			if( error || !boot::mark_staged( folder, version, options.m_chosen ) ) {
+			if( !boot::mark_staged( folder, version, options.m_chosen ) ) {
 				problem = unwritable;
 				return false;
 			}

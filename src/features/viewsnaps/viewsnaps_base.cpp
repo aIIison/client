@@ -186,7 +186,6 @@ namespace p2sr::viewsnaps {
 		// anything else: a copy beside it replaces the installed set as a whole.
 		const fs::path root  = viewsnaps_folder( user_data );
 		const fs::path fresh = root / "base.new";
-		const fs::path old   = root / "base.old";
 		std::string    problem;
 
 		if( !write_fresh( fresh, shipped_files, problem ) ) {
@@ -194,10 +193,11 @@ namespace p2sr::viewsnaps {
 			return false;
 		}
 
-		if( !upstream::replace_folder( to.u8string( ), fresh.u8string( ), old.u8string( ), problem ) ) {
-			fail( result, problem );
-			fs::remove_all( fresh, error_code );
+		const bool replaced = upstream::replace_set( to.u8string( ), fresh.u8string( ), problem );
+		fs::remove_all( fresh, error_code );
 
+		if( !replaced ) {
+			fail( result, problem );
 			return false;
 		}
 
