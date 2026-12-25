@@ -7,12 +7,14 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/workshop/map_files.cpp
   src/features/workshop/map_index.cpp
   src/features/workshop/map_names.cpp
+  src/features/workshop/map_picture.cpp
   src/features/workshop/own_files.cpp
   src/features/workshop/steam_details.cpp
   src/features/workshop/steam_functions.cpp
   src/features/workshop/steam_lists.cpp
   src/features/workshop/steam_names.cpp
   src/features/workshop/stranger_text.cpp
+  src/features/workshop/workshop_account.cpp
   src/features/workshop/workshop_end.cpp
   src/features/workshop/workshop_finish.cpp
   src/features/workshop/workshop_maps.cpp

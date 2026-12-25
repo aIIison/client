@@ -28,9 +28,6 @@ namespace p2sr::workshop {
 		// the rows Page Up and Page Down move by.
 		constexpr std::int32_t page_rows{ 8 };
 
-		// Steam is still busy with the press before, or refused this one.
-		constexpr const char* not_taken{ "Steam didn't take it. Try again in a moment" };
-
 		// longer than a screen takes to fade out.
 		constexpr float fade_seconds{ 0.5f };
 
@@ -51,6 +48,7 @@ namespace p2sr::workshop {
 
 		remove( );
 		m_sources = sources;
+		m_pictures.set_backdrop( &m_backdrop );
 
 		// the document and what it shows.
 		Ui& ui  = *m_sources.m_ui;
@@ -71,6 +69,7 @@ namespace p2sr::workshop {
 	void WorkshopScreen::bind_list( model_binder_t& bind ) {
 		// what stands around the rows.
 		bind.also( m_badge.bind( bind.m_ui, m_model ) );
+		bind.also( m_backdrop.bind( bind.m_ui, m_model ) );
 		bind.value( "list", m_list );
 		bind.value( "search", m_search );
 		bind.value( "subtitle", m_subtitle );
@@ -98,6 +97,8 @@ namespace p2sr::workshop {
 		bind.value( "picture", m_card.m_picture );
 		bind.value( "pictured", m_card.m_pictured );
 		bind.value( "here", m_card.m_here );
+		bind.value( "ours", m_card.m_ours );
+		bind.value( "confirm", m_confirm );
 		bind.value( "known", m_card.m_known );
 		bind.value( "subscribed", m_card.m_subscribed );
 		bind.value( "vote", m_card.m_vote );
@@ -121,6 +122,8 @@ namespace p2sr::workshop {
 		bind.event< &WorkshopScreen::cancel_download >( "cancel_download" );
 		bind.event< &WorkshopScreen::subscribe >( "subscribe" );
 		bind.event< &WorkshopScreen::press_vote >( "vote" );
+		bind.event< &WorkshopScreen::request_delete >( "delete" );
+		bind.event< &WorkshopScreen::cancel_delete >( "cancel" );
 		bind.event< &WorkshopScreen::retry >( "retry" );
 		bind.event< &WorkshopScreen::close >( "back" );
 		bind.event( "key", &on_key );
@@ -128,6 +131,7 @@ namespace p2sr::workshop {
 
 	void WorkshopScreen::remove( ) {
 		m_return.cancel( );
+		m_backdrop.clear( );
 		m_pictures.remove( );
 
 		if( m_sources.m_events )
@@ -182,6 +186,7 @@ namespace p2sr::workshop {
 
 		// a download may have gone on, or ended, since the page was last open.
 		m_searching  = false;
+		m_confirm    = false;
 		m_play_after = 0;
 		m_download   = { };
 
@@ -246,12 +251,13 @@ namespace p2sr::workshop {
 		m_sources.m_ui->close( screen_id );
 	}
 
-	// the rows let go of them first.
+	// the rows, the card and the backdrop let go of them first.
 	void WorkshopScreen::free_pictures( ) {
 		for( row_t& row : m_rows )
 			row.m_picture[ 0 ] = '\0';
 
 		m_card.m_picture[ 0 ] = '\0';
+		m_backdrop.clear( );
 		publish( );
 		m_pictures.release( );
 	}
@@ -302,12 +308,15 @@ namespace p2sr::workshop {
 		const bool download = watch_download( );
 		const bool picture  = m_pictures.tick( );
 
-		if( !download && !picture )
-			return;
+		if( download || picture ) {
+			write_rows( );
+			write_card( );
+			publish( );
+		}
 
-		write_rows( );
-		write_card( );
-		publish( );
+		// a picture that waited until the mark rests.
+		if( m_backdrop.tick( event.m_frame_time ) )
+			publish( );
 	}
 
 	// true once, when the time is over.
@@ -471,8 +480,11 @@ namespace p2sr::workshop {
 
 		complete( here );
 
-		// one that isn't here any more goes from this PC's list.
+		// one that isn't here any more goes from this PC's list, and the mark to the one after it, or before it.
 		if( list( ) == list_t::on_this_pc ) {
+			if( m_total > 1 && !holds( here, m_marked_id ) )
+				set_mark( m_marked + 1 < m_total ? m_marked + 1 : m_marked - 1 );
+
 			const auto gone = [ &here ]( const map_t& shown ) { return !holds( here, shown.m_id ); };
 			m_maps.erase( std::remove_if( m_maps.begin( ), m_maps.end( ), gone ), m_maps.end( ) );
 		}
@@ -595,6 +607,7 @@ namespace p2sr::workshop {
 		// another map: Steam is asked about it once the player rests on it.
 		if( id != m_marked_id ) {
 			m_marked_id   = id;
+			m_confirm     = false;
 			m_card.m_vote = static_cast< std::int32_t >( vote_t::none );
 			m_card_rest   = chosen ? rest_seconds : 0.0f;
 		}
@@ -743,110 +756,53 @@ namespace p2sr::workshop {
 		m_sources.m_cancel( m_sources.m_context );
 	}
 
-	// -- the player's own account --
+	// -- deleting --
 
-	// false, and says why, when Steam can't be asked about this map.
-	bool WorkshopScreen::asks_steam( const map_t* map ) {
-		if( !map )
-			return false;
-
-		if( offline( ) )
-			notify( m_missing, toast_t::info );
-		else if( !map->m_item )
-			notify( "This map's page on the Workshop isn't known", toast_t::info );
-
-		return !offline( ) && map->m_item != 0;
-	}
-
-	void WorkshopScreen::subscribe( ) {
+	void WorkshopScreen::request_delete( ) {
 		const map_t* chosen = map( m_marked );
 
-		if( !asks_steam( chosen ) )
+		if( !chosen || chosen->m_file.empty( ) )
 			return;
 
-		const bool subscribe = !chosen->m_subscribed;
-
-		if( !m_sources.m_subscribe || !m_sources.m_subscribe( m_sources.m_context, chosen->m_item, subscribe ) )
-			warn( not_taken );
-	}
-
-	void WorkshopScreen::press_vote( std::int32_t vote ) {
-		if( vote == static_cast< std::int32_t >( vote_t::up ) || vote == static_cast< std::int32_t >( vote_t::down ) )
-			this->vote( static_cast< vote_t >( vote ) );
-	}
-
-	void WorkshopScreen::vote( vote_t vote ) {
-		const map_t* chosen = map( m_marked );
-
-		// the same vote again changes nothing: Steam takes none back.
-		if( m_card.m_vote == static_cast< std::int32_t >( vote ) || !asks_steam( chosen ) )
+		// its download still works on the file.
+		if( downloading( ) && m_download.m_id == chosen->m_id )
 			return;
 
-		if( !m_sources.m_vote || !m_sources.m_vote( m_sources.m_context, chosen->m_item, vote ) )
-			warn( not_taken );
-	}
-
-	// the vote the player gave the marked map before.
-	void WorkshopScreen::read_vote( ) {
-		const map_t* chosen = map( m_marked );
-
-		if( chosen && chosen->m_item && !offline( ) && m_sources.m_read_vote )
-			m_sources.m_read_vote( m_sources.m_context, chosen->m_item );
-	}
-
-	void WorkshopScreen::read_details( ) {
-		if( m_about.lacks_answers( ) && m_sources.m_read_details )
-			m_sources.m_read_details( m_sources.m_context, map( m_marked )->m_item );
-	}
-
-	// -- what Steam tells --
-
-	// the row stays in Subscribed until the list is opened again, so a wrong press can be taken back.
-	void WorkshopScreen::set_subscribed( std::uint64_t item, bool subscribed ) {
-		for( map_t& map : m_maps ) {
-			if( map.m_item == item )
-				map.m_subscribed = subscribed;
+		// ask first.
+		if( !m_confirm ) {
+			m_confirm = true;
+			publish( );
+			return;
 		}
 
-		write_card( );
+		m_confirm = false;
 		publish( );
-	}
 
-	void WorkshopScreen::set_vote( std::uint64_t item, vote_t vote ) {
-		const map_t* chosen = map( m_marked );
+		// the player deletes one of the game's by hand.
+		if( !m_card.m_ours ) {
+			if( !m_sources.m_open_folder || !m_sources.m_open_folder( m_sources.m_context, chosen->m_id ) )
+				warn( "The folder couldn't be opened" );
 
-		if( !chosen || chosen->m_item != item )
 			return;
-
-		m_card.m_vote = static_cast< std::int32_t >( vote );
-		publish( );
-	}
-
-	void WorkshopScreen::set_author( std::uint64_t author, const std::string& name ) {
-		for( map_t& map : m_maps ) {
-			if( map.m_author_id == author )
-				map.m_author = clean_line( name, "" );
 		}
 
-		m_about.set_author( author, clean_line( name, "" ) );
-		write_rows( );
-		write_card( );
+		if( !m_sources.m_delete || !m_sources.m_delete( m_sources.m_context, chosen->m_id ) )
+			tell_deleted( false );
+	}
+
+	void WorkshopScreen::cancel_delete( ) {
+		if( !m_confirm )
+			return;
+
+		m_confirm = false;
 		publish( );
 	}
 
-	void WorkshopScreen::show_details( map_details_t details ) {
-		m_about.set_details( std::move( details ) );
-		publish( );
-	}
-
-	void WorkshopScreen::show_comments( map_comments_t comments ) {
-		m_about.set_comments( std::move( comments ) );
-		publish( );
-	}
-
-	void WorkshopScreen::fail_details( std::uint64_t item ) {
-		m_about.fail( item );
-		publish( );
+	void WorkshopScreen::tell_deleted( bool deleted ) {
+		if( deleted )
+			notify( "Map deleted", toast_t::success );
+		else
+			warn( "The map couldn't be deleted" );
 	}
 
 	void WorkshopScreen::warn( const char* text ) {
@@ -936,12 +892,19 @@ namespace p2sr::workshop {
 		case ui_key::t:
 			vote( shift ? vote_t::down : vote_t::up );
 			break;
+		case ui_key::del:
+			request_delete( );
+			break;
 
 		case ui_key::r:
 			retry( );
 			break;
 		case ui_key::escape:
-			close( );
+			if( m_confirm )
+				cancel_delete( );
+			else
+				close( );
+
 			break;
 
 		default:

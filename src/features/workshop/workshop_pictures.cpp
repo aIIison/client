@@ -1,12 +1,11 @@
 #include "workshop_pictures.h"
 
 #include "http_body.h"
+#include "map_picture.h"
 #include "text.h"
-#include "render/ui_images.h"
 #include "version.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <iterator>
 #include <utility>
 
@@ -33,15 +32,16 @@ namespace p2sr::workshop {
 		       "?imw=400&imh=400&ima=fit&impolicy=Letterbox&letterbox=false";
 	}
 
-	bool read_picture( const std::string& file, image_t& for_row, image_t& for_card ) {
+	bool read_picture( const std::string& file, picture_sizes_t& sizes ) {
 		const auto* data = reinterpret_cast< const std::uint8_t* >( file.data( ) );
 
 		image_t picture;
 		if( !decode_picture( data, file.size( ), Pictures::max_side, picture ) )
 			return false;
 
-		for_row  = scaled_to_fill( picture, Pictures::row_width, Pictures::row_height );
-		for_card = scaled_to_fill( picture, Pictures::card_width, Pictures::card_height );
+		sizes.m_for_row  = scaled_to_fill( picture, Pictures::row_width, Pictures::row_height );
+		sizes.m_for_card = scaled_to_fill( picture, Pictures::card_width, Pictures::card_height );
+		sizes.m_behind   = picture_behind( picture );
 
 		return true;
 	}
@@ -128,25 +128,17 @@ namespace p2sr::workshop {
 		return entry ? entry->m_for_card : "";
 	}
 
-	// -- the UI's pictures --
-
-	namespace {
-		// what the pictures of a map are called: numbers, so a name is never used again.
-		void add_image( const image_t& image, char ( &source )[ 48 ] ) {
-			static std::uint32_t serial{ };
-
-			char name[ 32 ];
-			std::snprintf( name, sizeof( name ), "workshop-%u", static_cast< unsigned >( ++serial ) );
-
-			if( add_ui_image( name, image.m_width, image.m_height, image.m_pixels.data( ) ) )
-				ui_image_source( name, source, sizeof( source ) );
-		}
-
-		void remove_image( const char* source ) {
-			if( source[ 0 ] )
-				remove_ui_image( without_folders( source ) );
-		}
+	const char* Pictures::behind( std::uint64_t id ) const noexcept {
+		const entry_t* entry = find( id );
+		return entry ? entry->m_behind : "";
 	}
+
+	bool Pictures::missing( const wanted_t& map ) const {
+		const entry_t* entry = find( map.m_id );
+		return entry ? entry->m_behind[ 0 ] == '\0' : small_picture( map.m_address ).empty( );
+	}
+
+	// -- the UI's pictures --
 
 	// a map without a picture gets an entry too, so it isn't asked for again.
 	void Pictures::add( const result_t& result ) {
@@ -154,29 +146,43 @@ namespace p2sr::workshop {
 		entry.m_id     = result.m_id;
 		entry.m_wanted = m_requests;
 
-		if( !result.m_for_row.m_pixels.empty( ) ) {
-			add_image( result.m_for_row, entry.m_for_row );
-			add_image( result.m_for_card, entry.m_for_card );
+		if( !result.m_sizes.m_for_row.m_pixels.empty( ) ) {
+			add_picture( result.m_sizes.m_for_row, entry.m_for_row );
+			add_picture( result.m_sizes.m_for_card, entry.m_for_card );
+			add_picture( result.m_sizes.m_behind, entry.m_behind );
 		}
 
 		m_entries.push_back( entry );
 		free_unwanted( );
 	}
 
-	// past the capacity, the one that wasn't wanted for longest goes; never one of the last request.
+	// past the capacity, the one that wasn't wanted for longest goes; never one of the last request, or one the backdrop
+	// shows.
 	void Pictures::free_unwanted( ) {
 		if( m_entries.size( ) <= capacity )
 			return;
 
-		const auto oldest = std::min_element( m_entries.begin( ), m_entries.end( ),
-		                                      []( const entry_t& left, const entry_t& right ) { return left.m_wanted < right.m_wanted; } );
+		auto oldest = m_entries.end( );
 
-		if( oldest->m_wanted == m_requests )
+		for( auto entry = m_entries.begin( ); entry != m_entries.end( ); ++entry ) {
+			if( entry->m_wanted == m_requests || ( m_backdrop && m_backdrop->holds( entry->m_behind ) ) )
+				continue;
+
+			if( oldest == m_entries.end( ) || entry->m_wanted < oldest->m_wanted )
+				oldest = entry;
+		}
+
+		if( oldest == m_entries.end( ) )
 			return;
 
-		remove_image( oldest->m_for_row );
-		remove_image( oldest->m_for_card );
+		remove_pictures( *oldest );
 		m_entries.erase( oldest );
+	}
+
+	void Pictures::remove_pictures( const entry_t& entry ) {
+		remove_picture( entry.m_for_row );
+		remove_picture( entry.m_for_card );
+		remove_picture( entry.m_behind );
 	}
 
 	void Pictures::release( ) {
@@ -192,10 +198,8 @@ namespace p2sr::workshop {
 			m_arrived.store( false, std::memory_order_relaxed );
 		}
 
-		for( const entry_t& entry : m_entries ) {
-			remove_image( entry.m_for_row );
-			remove_image( entry.m_for_card );
-		}
+		for( const entry_t& entry : m_entries )
+			remove_pictures( entry );
 
 		m_entries.clear( );
 	}
@@ -244,8 +248,8 @@ namespace p2sr::workshop {
 
 			// fetch it without holding the others up.
 			lock.unlock( );
-			result_t result{ job.m_id, job.m_opening, { }, {} };
-			fetch( job, result );
+			result_t result{ job.m_id, job.m_opening, {} };
+			read_picture( fetch_file( m_transport, m_transport_context, job.m_address, m_cancel ), result.m_sizes );
 			lock.lock( );
 
 			// the page may have closed meanwhile.
@@ -257,22 +261,21 @@ namespace p2sr::workshop {
 		}
 	}
 
-	// result keeps its empty pictures when there is none.
-	void Pictures::fetch( const job_t& job, result_t& result ) const {
+	std::string Pictures::fetch_file( transport_fn_t transport, void* context, const std::string& address,
+	                                  const std::atomic_bool& cancel ) {
 		http_body_t body{ max_file_size };
 
 		os::http_request_t request{ };
-		request.m_url          = job.m_address.c_str( );
+		request.m_url          = address.c_str( );
 		request.m_user_agent   = user_agent( );
 		request.m_timeout_ms   = http_timeout_ms;
 		request.m_sink         = &http_body_sink;
 		request.m_sink_context = &body;
-		request.m_cancel       = &m_cancel;
+		request.m_cancel       = &cancel;
 
-		const os::http_response_t response = m_transport ? m_transport( m_transport_context, request )
-		                                                 : os::http_get( request );
+		const os::http_response_t response = transport ? transport( context, request ) : os::http_get( request );
+		const bool                whole    = response.m_status == os::http_status_t::ok && !body.m_too_big;
 
-		if( response.m_status == os::http_status_t::ok && !body.m_too_big )
-			read_picture( body.m_text, result.m_for_row, result.m_for_card );
+		return whole ? std::move( body.m_text ) : std::string{ };
 	}
 }

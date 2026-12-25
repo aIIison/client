@@ -6,6 +6,7 @@
 #include "menus/screen_shared.h"
 #include "ui.h"
 #include "workshop/map_names.h"
+#include "workshop/map_picture.h"
 
 #include <atomic>
 #include <cstddef>
@@ -23,6 +24,10 @@ namespace p2sr::loading {
 	struct map_text_t {
 		char m_name[ workshop::max_shown_name ];  // "Smooth Jazz"; the file for a map that isn't official
 		char m_where[ 64 ];                       // "Chapter 1 · The Courtesy Call"; empty when it has none
+
+		// what stands under the name: a workshop map's author, or an official map's file. empty when there is nothing to add.
+		char m_author[ 128 ];
+		char m_file[ 48 ];
 	};
 
 	// the name and chapter of an official map, else its file. an empty file
@@ -94,7 +99,10 @@ namespace p2sr::loading {
 			// again only once its last step was presented (progress_bar.h). may be null: it steps without waiting.
 			std::uint32_t ( *m_presents_seen )( void* context );
 
+			// the names of workshop maps, and one's picture made for the backdrop, read as its load starts; false for a
+			// map without one. may be null.
 			workshop::map_names_t m_names{ };
+			bool ( *m_picture )( void* context, const char* level, image_t& behind ){ };
 		};
 
 		LoadingScreen( ) = default;
@@ -163,6 +171,10 @@ namespace p2sr::loading {
 			return m_text.m_where;
 		}
 
+		const char* author( ) const noexcept {
+			return m_text.m_author;
+		}
+
 		const char* file( ) const noexcept {
 			return m_file;
 		}
@@ -171,12 +183,17 @@ namespace p2sr::loading {
 			return m_run_time;
 		}
 
+		const ChamberBackdrop& backdrop( ) const noexcept {
+			return m_backdrop;
+		}
+
 	private:
 		void on_frame( const frame_event_t& event );
 		void on_level_start( const level_start_event_t& event );
 
 		// the steps of begin.
 		void describe_load( const char* level );
+		void show_picture( const char* level );
 		void start_bar( bool local_server );
 		void listen( );
 
@@ -219,5 +236,9 @@ namespace p2sr::loading {
 		std::int32_t    m_shown{ };  // the bar, rounded down, for the label
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // the loading map's picture
+
+		// a workshop map's: its number, 0 for any other map, and its source, empty without one.
+		std::uint64_t m_pictured_number{ };
+		char          m_picture[ 48 ]{ };
 	};
 }

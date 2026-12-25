@@ -314,7 +314,9 @@ The client asks Steam's workshop through the C functions of the game's own Steam
   authors' names come within 1.7 s. The pictures were all on `images.steamusercontent.com`, 3 to 28 KB each in the small
   size. A map without a vote of the player answers with result 1 and no vote.
 - **The item of a map on this PC:** the game saves its picture as `maps/workshop/<number>/thumb<item>.jpg`, with the
-  number of the item's page. It was the same as Steam's for 38 of 38 maps compared.
+  number of the item's page. It was the same as Steam's for 38 of 38 maps compared. Of 507 such pictures 483 are 555x312;
+  the largest is 2560x1440, and one is a PNG under that name. The client saves its own maps' pictures under the same name,
+  in Steam's small size.
 
 ### ISteamUGC, what the Workshop page's card says about one map
 

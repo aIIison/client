@@ -118,6 +118,9 @@ namespace p2sr {
 		workshop::page_sources_t workshop_sources( );
 		workshop::map_names_t    workshop_names( ) const;
 
+		// a workshop map's picture for the loading screen, from the disk. false for a map without one.
+		bool workshop_picture( const char* map, image_t& behind ) const;
+
 		std::int32_t workshop_pb( const workshop::map_t& map ) const;
 		std::int64_t workshop_last_played( const std::string& file ) const;
 		bool         ask_workshop_list( const workshop::request_t& request );
@@ -127,6 +130,10 @@ namespace p2sr {
 		// downloads into the client's own folder.
 		std::uint64_t workshop_limit( ) const;
 		bool          use_own_workshop_maps( );
+
+		// false for the map the game is in, and for the game's own ones.
+		bool delete_workshop_map( std::uint64_t number );
+		bool open_workshop_folder( std::uint64_t number ) const;
 
 		bool play_workshop_map( const char* map );
 		bool start_workshop_map( const char* map, const char* );

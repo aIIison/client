@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "console.h"
+#include "files.h"
 #include "text.h"
 
 #include <algorithm>
@@ -48,7 +49,7 @@ namespace p2sr::workshop {
 		const auto      left = std::filesystem::u8path( m_sources.m_folder ) / "downloading";
 
 		if( std::filesystem::exists( left, error ) && m_worker.start( ) )
-			m_worker.post( [ folder = m_sources.m_folder ] { clear_downloads( folder ); } );
+			clear_files( );
 	}
 
 	bool MapDownload::connect( const download_functions_t& steam ) {
@@ -65,7 +66,11 @@ namespace p2sr::workshop {
 	void MapDownload::remove( ) {
 		listen( false );
 		m_call.cancel( );
+
+		// what was posted is still done, but no picture is waited for.
+		m_closing = true;
 		m_worker.stop( );
+		m_closing = false;
 
 		m_step    = step_t::idle;
 		m_again   = false;
@@ -155,6 +160,7 @@ namespace p2sr::workshop {
 			m_call.cancel( );
 			++m_job;
 			m_step = step_t::idle;
+			clear_files( );
 			listen( false );
 			break;
 		}
@@ -184,8 +190,10 @@ namespace p2sr::workshop {
 
 			if( problem )
 				end( problem );
-			else
+			else {
+				post_picture( );
 				fetch( );
+			}
 			break;
 		case step_t::fetching:
 			look( );
@@ -321,6 +329,7 @@ namespace p2sr::workshop {
 		file.m_folder  = m_sources.m_folder;
 		file.m_part    = m_part;
 		file.m_map     = m_map.m_file;
+		file.m_item    = m_map.m_item;
 		file.m_size    = m_size;
 		file.m_limit   = m_sources.m_limit ? m_sources.m_limit( m_sources.m_context ) : UINT64_MAX;
 		file.m_playing = playing;
@@ -332,7 +341,7 @@ namespace p2sr::workshop {
 	// a cancelled one's file goes, and the next one may begin.
 	void MapDownload::drop( ) {
 		m_call.cancel( );
-		m_worker.post( [ folder = m_sources.m_folder ] { clear_downloads( folder ); } );
+		clear_files( );
 		m_step = step_t::idle;
 
 		if( std::exchange( m_again, false ) )
@@ -346,7 +355,7 @@ namespace p2sr::workshop {
 		listen( false );
 
 		if( problem ) {
-			m_worker.post( [ folder = m_sources.m_folder ] { clear_downloads( folder ); } );
+			clear_files( );
 			m_shown.m_state = download_t::state_t::failed;
 			copy_text( m_shown.m_problem, problem );
 
@@ -358,6 +367,10 @@ namespace p2sr::workshop {
 
 		if( m_sources.m_arrived )
 			m_sources.m_arrived( m_sources.m_context, m_map );
+	}
+
+	void MapDownload::clear_files( ) {
+		m_worker.post( [ folder = m_sources.m_folder ] { clear_downloads( folder ); } );
 	}
 
 	// -- the worker --
@@ -372,6 +385,28 @@ namespace p2sr::workshop {
 		m_done_job     = job;
 		m_done_problem = problem;
 		m_done         = true;
+	}
+
+	void MapDownload::post_picture( ) {
+		const std::string address = small_picture( m_map.m_picture );
+
+		// its file is named after the item.
+		if( address.empty( ) || m_map.m_item == 0 )
+			return;
+
+		m_worker.post( [ this, address, file = part_picture( m_sources.m_folder, m_map.m_id ) ] {
+			save_picture( address, file );
+		} );
+	}
+
+	// on the worker. only what the client can show is kept.
+	void MapDownload::save_picture( const std::string& address, const std::string& file ) const {
+		const std::string text = Pictures::fetch_file( m_transport, m_transport_context, address, m_closing );
+		const auto*       data = reinterpret_cast< const std::uint8_t* >( text.data( ) );
+
+		image_t picture;
+		if( decode_picture( data, text.size( ), Pictures::max_side, picture ) )
+			write_file( file, text );
 	}
 
 	// true once the job that is waited for is done. a cancelled one's answer is thrown away.

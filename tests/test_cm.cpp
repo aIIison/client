@@ -618,9 +618,9 @@ namespace p2sr::tests {
 			                            "image( /p2sr/theme/chambers/47458.jpg cover center center )" ) &&
 			                   text_is( backdrop.decorator( 0 ), "none" ) && backdrop.motion( 1 ) == 0;
 			const bool quick = !backdrop.select( "sp_a1_intro4" ) && !backdrop.select( "sp_a1_intro5" ) &&
-			                   text_is( backdrop.map( ), "sp_a1_intro3" ) && !backdrop.tick( 0.1f ) &&
+			                   text_is( backdrop.shown( ), "sp_a1_intro3" ) && !backdrop.tick( 0.1f ) &&
 			                   !backdrop.select( "sp_a1_intro5" );
-			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.map( ), "sp_a1_intro5" ) &&
+			const bool settled = backdrop.tick( 0.1f ) && text_is( backdrop.shown( ), "sp_a1_intro5" ) &&
 			                     backdrop.front( ) == 0 && !backdrop.tick( 1.0f ) && !backdrop.select( "sp_a1_intro5" );
 
 			// show( ) doesn't wait; a map without a picture shows the plain background.
@@ -629,9 +629,9 @@ namespace p2sr::tests {
 			                   !backdrop.show( "sp_a2_bts6" );
 
 			const bool started = backdrop.start_slideshow( "mp_coop_doors", 7u, true ) &&
-			                     text_is( backdrop.map( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
+			                     text_is( backdrop.shown( ), "mp_coop_doors" ) && backdrop.cycling( ) &&
 			                     backdrop.motion( backdrop.front( ) ) == 1;
-			std::string seen   = std::string{ backdrop.map( ) } + ";";
+			std::string seen   = std::string{ backdrop.shown( ) } + ";";
 			bool        unique = true;
 			bool        drifts = true;
 
@@ -642,21 +642,34 @@ namespace p2sr::tests {
 				if( !backdrop.tick( ChamberBackdrop::slide_seconds ) )
 					return false;
 
-				const std::string map = std::string{ backdrop.map( ) } + ";";
+				const std::string map = std::string{ backdrop.shown( ) } + ";";
 				unique                = unique && seen.find( ";" + map ) == std::string::npos && seen.find( map ) != 0;
 				drifts                = drifts && backdrop.front( ) == layer && backdrop.motion( layer ) != before &&
 				         backdrop.motion( layer ) != 0;
 				seen += map;
 			}
 
+			// a picture made at run time shows by its source. it is held until its layer has another, and clear( ) lets go
+			// of all.
+			ChamberBackdrop mixed;
+			const char*     made    = "?p2sr/image/made-1";
+			const bool      sourced = mixed.show( made ) && !mixed.show( made ) && mixed.holds( made ) &&
+			                     text_is( mixed.decorator( mixed.front( ) ), "image( ?p2sr/image/made-1 cover center center )" );
+			const bool held = mixed.show( "sp_a1_intro3" ) && mixed.holds( made ) && mixed.show( "sp_a1_intro4" ) &&
+			                  !mixed.holds( made ) && !mixed.holds( "" );
+			const bool next   = mixed.select( "sp_a1_intro5" ) && !mixed.select( made ) && mixed.holds( made );
+			const bool let_go = mixed.clear( ) && !mixed.holds( made ) && text_is( mixed.shown( ), "" ) &&
+			                    text_is( mixed.decorator( 0 ), "none" ) && text_is( mixed.decorator( 1 ), "none" );
+			const bool run_time = sourced && held && next && let_go;
+
 			// stopped, nothing moves; without cycling a random still picture.
 			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 &&
 			                     !backdrop.tick( 60.0f );
-			const bool still = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.map( ) ) &&
+			const bool still = backdrop.start_slideshow( "sp_a2_bts6", 7u, false ) && find_cm_map( backdrop.shown( ) ) &&
 			                   !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
 			                   !backdrop.tick( 60.0f );
 
-			return first && quick && settled && plain && started && unique && drifts && stopped && still;
+			return first && quick && settled && plain && started && unique && drifts && run_time && stopped && still;
 		}
 
 		// the row is hidden without a timer, and lists the comparisons with one; a pick applies.

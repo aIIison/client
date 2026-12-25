@@ -6,6 +6,7 @@
 	<link type="text/template" href="../../theme/profile_box.rml"/>
 	<link type="text/rcss" href="../../theme/player_card.rcss"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The Workshop page, bound to the 'workshop' data model from
@@ -19,6 +20,9 @@
 		little after the player rests on a map (map_about.h); about_turn counts
 		up when they are another map's. A map's texts are a stranger's: bound
 		as text only, and an address in them is never opened.
+		confirm is the Delete step, and ours whether the client may delete the
+		map, else its folder opens. The marked map's picture sits behind it all
+		(backdrop).
 	-->
 	<style>
 		/* every row is as tall as the pitch the row-window counts with. */
@@ -166,6 +170,14 @@
 			transition: width 0.2s quadratic-out;
 		}
 
+		.confirm {
+			gap: 12dp;
+			padding: 16dp;
+			border-radius: 6dp;
+			border: 1dp #FF5C5C59;
+			background-color: #FF5C5C14;
+		}
+
 		.actions {
 			gap: 10dp;
 			flex-wrap: wrap;
@@ -273,6 +285,11 @@
 	</style>
 </head>
 <body template="p2sr-screen" data-model="workshop" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+	<div class="backdrop">
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 0" data-style-decorator="backdrop_a"/>
+		<div class="backdrop-picture" data-class-shown="backdrop_front == 1" data-style-decorator="backdrop_b"/>
+		<div class="backdrop-shade" data-class-shown="backdrop_pictured"><div class="backdrop-fade-left wide"/><div class="backdrop-fade-bottom"/></div>
+	</div>
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
 			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
@@ -364,12 +381,22 @@
 				</div>
 			</div>
 
-			<div class="row actions">
+			<div class="column confirm swap" data-class-hidden="!confirm">
+				<span class="body-s text swap" data-class-hidden="!ours">Delete this map? The file is removed for good. Your PB and demos stay.</span>
+				<span class="body-s text swap" data-class-hidden="ours">The client never changes the game’s folder, so delete this map there yourself.</span>
+				<div class="row" style="gap: 10dp;">
+					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="!ours">Delete</span><span class="swap" data-class-hidden="ours">Open folder</span><span class="kbd on-accent">Del</span></div>
+					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>
+				</div>
+			</div>
+
+			<div class="row actions swap" data-class-hidden="confirm">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-class-disabled="here || downloading || missing != ''" data-event-click="download()">Download<span class="kbd">D</span></div>
 				<div class="button" data-class-disabled="missing != '' || !known" data-event-click="subscribe()"><span class="subscribe-word">{{ subscribed ? 'Unsubscribe' : 'Subscribe' }}</span><span class="kbd">S</span></div>
 				<icon-button class="button small icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != '' || !known" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
 				<icon-button class="button small icon-button vote down" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
+				<div class="button" data-class-disabled="!here" data-event-click="delete()">Delete</div>
 			</div>
 			<span class="body-s text-3 swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
 
@@ -396,6 +423,7 @@
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
 			<span class="hint"><span class="kbd">D</span>Download, or cancel it</span>
 			<span class="hint"><span class="kbd">S</span>Subscribe</span>
+			<span class="hint"><span class="kbd">Del</span>Delete</span>
 			<span class="hint"><span class="kbd">T</span>Thumbs up</span>
 			<span class="hint"><span class="kbd">Shift+T</span>Thumbs down</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>

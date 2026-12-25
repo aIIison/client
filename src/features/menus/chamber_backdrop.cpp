@@ -1,6 +1,7 @@
 #include "chamber_backdrop.h"
 
 #include "board_maps.h"
+#include "render/ui_images.h"
 #include "text.h"
 #include "ui_bind.h"
 
@@ -47,26 +48,31 @@ namespace p2sr {
 		return bind.m_bound;
 	}
 
-	bool ChamberBackdrop::apply( const char* map, bool force ) {
-		if( !map )
-			map = "";
+	bool ChamberBackdrop::apply( const char* picture, bool force ) {
+		if( !picture )
+			picture = "";
 
-		if( !force && std::strcmp( map, m_map ) == 0 )
+		if( !force && std::strcmp( picture, m_shown ) == 0 )
 			return false;
 
 		// the back layer takes the picture while it is hidden, then fades in
 		// over the front one; the old front keeps drifting as it fades out.
 		layer_t& layer = m_layers[ m_front == 0 ? 1 : 0 ];
-		char     picture[ 48 ];
 
-		m_pictured = chamber_picture( map, picture, sizeof( picture ) );
+		// a picture made at run time is its own source.
+		if( run_time_source( picture ) )
+			copy_text( layer.m_picture, picture );
+		else
+			chamber_picture( picture, layer.m_picture, sizeof( layer.m_picture ) );
+
+		m_pictured = layer.m_picture[ 0 ] != '\0';
 		if( m_pictured )
-			std::snprintf( layer.m_decorator, sizeof( layer.m_decorator ), "image( %s cover center center )", picture );
+			std::snprintf( layer.m_decorator, sizeof( layer.m_decorator ), "image( %s cover center center )", layer.m_picture );
 		else
 			copy_text( layer.m_decorator, "none" );
 
 		// its chamber's name.
-		const cm_map_t* chamber = find_cm_map( map );
+		const cm_map_t* chamber = find_cm_map( picture );
 		copy_text( layer.m_name, chamber ? chamber->m_name : "" );
 
 		// a new value restarts the layer's drift animation from its start.
@@ -77,21 +83,21 @@ namespace p2sr {
 
 		// bring it to the front.
 		m_front = m_front == 0 ? 1 : 0;
-		copy_text( m_map, map );
+		copy_text( m_shown, picture );
 
 		return true;
 	}
 
-	bool ChamberBackdrop::show( const char* map ) {
+	bool ChamberBackdrop::show( const char* picture ) {
 		m_has_pending = false;
-		return apply( map, false );
+		return apply( picture, false );
 	}
 
-	bool ChamberBackdrop::select( const char* map ) {
-		if( !map )
-			map = "";
+	bool ChamberBackdrop::select( const char* picture ) {
+		if( !picture )
+			picture = "";
 
-		if( std::strcmp( map, m_has_pending ? m_pending : m_map ) == 0 )
+		if( std::strcmp( picture, m_has_pending ? m_pending : m_shown ) == 0 )
 			return false;
 
 		// the first change after a quiet moment shows at once, the next ones wait (tick).
@@ -99,12 +105,38 @@ namespace p2sr {
 		m_quiet            = 0.0f;
 
 		if( settled )
-			return show( map );
+			return show( picture );
 
-		copy_text( m_pending, map );
+		copy_text( m_pending, picture );
 		m_has_pending = true;
 
 		return false;
+	}
+
+	bool ChamberBackdrop::clear( ) {
+		for( layer_t& layer : m_layers ) {
+			layer.m_picture[ 0 ] = '\0';
+			layer.m_name[ 0 ]    = '\0';
+			layer.m_motion       = 0;
+			copy_text( layer.m_decorator, "none" );
+		}
+
+		m_shown[ 0 ]  = '\0';
+		m_pictured    = false;
+		m_has_pending = false;
+		m_cycling     = false;
+
+		return true;
+	}
+
+	bool ChamberBackdrop::holds( const char* source ) const noexcept {
+		if( !source[ 0 ] )
+			return false;
+
+		if( m_has_pending && std::strcmp( source, m_pending ) == 0 )
+			return true;
+
+		return std::strcmp( source, m_layers[ 0 ].m_picture ) == 0 || std::strcmp( source, m_layers[ 1 ].m_picture ) == 0;
 	}
 
 	const char* ChamberBackdrop::next_slide( ) noexcept {

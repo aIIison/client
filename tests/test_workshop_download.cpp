@@ -2,8 +2,10 @@
 
 #include "events.h"
 #include "game_state.h"
+#include "http.h"
 #include "abi.h"
 #include "bridge/search_paths.h"
+#include "render/ui_image.h"
 #include "test_support.h"
 #include "text.h"
 #include "workshop/map_download.h"
@@ -116,6 +118,7 @@ namespace p2sr::tests {
 			std::string   m_arrived;
 			std::uint64_t m_limit{ 1 << 20 };
 			bool          m_usable{ true };
+			std::string   m_picture;  // what the picture server sends
 			MapDownload   m_download;
 
 			explicit rig_t( const char* name ) : m_folder( fs::temp_directory_path( ) / "p2sr-tests" / name ) {
@@ -145,10 +148,21 @@ namespace p2sr::tests {
 				steam.m_add      = &wait_for;
 				steam.m_remove   = &forget;
 				m_download.connect( steam );
+				m_download.set_picture_transport( &send_picture, this );
 
 				m_map.m_id   = large_number;
 				m_map.m_name = "Solicitude";
 				m_map.m_size = 5000;
+			}
+
+			static os::http_response_t send_picture( void* context, const os::http_request_t& request ) {
+				const std::string& file = static_cast< rig_t* >( context )->m_picture;
+				request.m_sink( request.m_sink_context, file.data( ), file.size( ) );
+
+				os::http_response_t response;
+				response.m_status = os::http_status_t::ok;
+
+				return response;
 			}
 
 			~rig_t( ) {
@@ -248,6 +262,35 @@ namespace p2sr::tests {
 
 			// nothing runs any more, and the next one may start.
 			check( rig.m_events.listener_count( event_t::frame ) == 0 && rig.m_download.start( rig.m_map ) );
+
+			return check.m_passed;
+		}
+
+		// the map's picture is saved beside it as the game would, and one that can't be shown is left out.
+		bool test_picture_download( ) {
+			checks_t check;
+
+			const std::uint8_t pixel[ 4 ]{ };
+			const std::string  picture = encode_png( pixel, 1, 1, sizeof( pixel ) );
+
+			for( const std::string& sent : { picture, std::string{ "not a picture" } } ) {
+				rig_t rig{ "workshop-picture" };
+				rig.m_picture       = sent;
+				rig.m_map.m_item    = 77;
+				rig.m_map.m_picture = "https://images.steamusercontent.com/ugc/1/";
+				check( rig.to_the_write( ) );
+
+				write_bytes( fs::u8path( g_steam.m_place ), map_bytes( 5000 ) );
+				g_steam.answer( sdk::result_ok );
+				check( rig.frames_until( nullptr ) && rig.shown( ).m_state == state_t::done && !rig.part_left( ) );
+
+				const fs::path folder = rig.m_folder / "maps/workshop" / std::to_string( large_number );
+				check( fs::exists( folder / "My_Map_v2.bsp" ) && fs::exists( folder / "thumb77.jpg" ) == ( sent == picture ) );
+
+				// what makes room for a newer map takes the picture along.
+				keep_within( rig.m_folder.u8string( ), 1, "workshop/9/map", "" );
+				check( !fs::exists( folder ) );
+			}
 
 			return check.m_passed;
 		}
@@ -484,6 +527,7 @@ namespace p2sr::tests {
 		    { "workshop search path", test_search_path },
 		    { "workshop download names", test_names },
 		    { "workshop download whole", test_whole_download },
+		    { "workshop download picture", test_picture_download },
 		    { "workshop download refused", test_refused },
 		    { "workshop download cancelled", test_cancel },
 		    { "workshop download late write", test_late_write },

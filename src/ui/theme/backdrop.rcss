@@ -1,7 +1,9 @@
 /* ---------------------------------------------------------------------
-   The chamber backdrop: a chamber's picture behind a screen,
-   blurred when it was made (scripts/chamber_images.py), fading into the
-   ground. features/menus/chamber_backdrop.h drives it through the model values
+   The backdrop: a blurred picture behind a screen, fading into the
+   ground. A chamber's was blurred when it was made (scripts/chamber_images.py),
+   a workshop map's when it was loaded, and its light parts were dimmed
+   (features/workshop/map_picture.h).
+   features/menus/chamber_backdrop.h drives it through the model values
    backdrop_a / _b, backdrop_front, backdrop_name_a / _b and
    backdrop_motion_a / _b. A screen links this file and puts the backdrop
    first in its body:

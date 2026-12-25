@@ -65,6 +65,10 @@ namespace p2sr {
 		return true;
 	}
 
+	bool run_time_source( const char* source ) noexcept {
+		return source && std::strncmp( source, source_prefix, std::strlen( source_prefix ) ) == 0;
+	}
+
 	bool add_ui_image( const char* name, std::int32_t width, std::int32_t height, const std::uint8_t* rgba,
 	                   bool nearest ) {
 		if( !rgba || width <= 0 || height <= 0 )
@@ -134,7 +138,7 @@ namespace p2sr {
 	}
 
 	bool find_ui_image( const char* source, image_t& out, bool* nearest ) {
-		if( !source || std::strncmp( source, source_prefix, std::strlen( source_prefix ) ) != 0 )
+		if( !run_time_source( source ) )
 			return false;
 
 		// a copy, made under the lock.

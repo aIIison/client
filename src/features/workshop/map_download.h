@@ -6,6 +6,7 @@
 #include "steam/steam_ugc.h"
 #include "steam_call.h"
 #include "workshop_maps.h"
+#include "workshop_pictures.h"
 
 #include <atomic>
 #include <cstdint>
@@ -28,9 +29,9 @@ namespace p2sr::workshop {
 
 	download_functions_t find_download_functions( );
 
-	// fetches one map the player picked into the client's own folder. Steam downloads it into its own folder first, which
-	// tells how far it is, and then writes its copy to ours: the game's memory never holds it. a worker does the rest.
-	// nothing runs per frame while nothing downloads. game thread only.
+	// fetches one map the player picked into the client's own folder. Steam downloads it into its own first, which tells
+	// how far it is, and then writes its copy to ours: the game's memory never holds it. a worker does the rest, the map's
+	// picture too. nothing runs per frame while nothing downloads. game thread only.
 	class MapDownload {
 	public:
 		// how often Steam is asked how far it is.
@@ -65,6 +66,12 @@ namespace p2sr::workshop {
 		// false when a function is missing: then nothing downloads.
 		bool connect( const download_functions_t& steam );
 		void remove( );
+
+		// for the maps' pictures; tests replace it. null: os::http_get.
+		void set_picture_transport( Pictures::transport_fn_t transport, void* context ) noexcept {
+			m_transport         = transport;
+			m_transport_context = context;
+		}
 
 		// -- what the page asks (page_sources_t) --
 
@@ -108,6 +115,7 @@ namespace p2sr::workshop {
 		void drop( );
 		void look( );
 		void end( const char* problem );
+		void clear_files( );
 
 		// the worker's jobs. each leaves its answer for the frame that waits for it.
 		using work_t = const char* (*)( const finished_file_t& file );
@@ -116,12 +124,18 @@ namespace p2sr::workshop {
 		void answer( std::uint32_t job, const char* problem );
 		bool take_answer( const char*& problem );
 
+		// the map's picture, which the finished map takes along. nobody waits for its answer.
+		void post_picture( );
+		void save_picture( const std::string& address, const std::string& file ) const;
+
 		sdk::ISteamRemoteStorage* storage( ) const;
 
-		sources_t             m_sources;
-		download_functions_t  m_steam;
-		SteamCall< result_t > m_call;
-		bool                  m_listening{ };
+		sources_t                m_sources;
+		download_functions_t     m_steam;
+		SteamCall< result_t >    m_call;
+		Pictures::transport_fn_t m_transport{ };
+		void*                    m_transport_context{ };
+		bool                     m_listening{ };
 
 		// the map, and where its download is.
 		map_t         m_map;
@@ -139,6 +153,7 @@ namespace p2sr::workshop {
 		// the number of the job that is waited for, and what the last one said.
 		JobQueue         m_worker;
 		std::uint32_t    m_job{ };
+		std::atomic_bool m_closing{ };  // a picture on its way stops
 		std::atomic_bool m_done{ };
 		std::mutex       m_mutex;
 		std::uint32_t    m_done_job{ };
