@@ -41,21 +41,15 @@ namespace p2sr::hud {
 				continue;
 
 			// only what differs: the registry shows an element again at every write.
-			bool changed = false;
-
 			for( std::size_t at = 0; at < layout_count; ++at ) {
 				const auto layout = static_cast< layout_id_t >( at );
 
 				if( !same_placement( elements.placement( index, layout ), element->m_places[ at ] ) )
-					changed = elements.set_placement( index, layout, element->m_places[ at ] ) || changed;
+					elements.set_placement( index, layout, element->m_places[ at ] );
 
 				if( elements.values( index, layout ) != element->m_values[ at ] )
-					changed = elements.set_values( index, layout, element->m_values[ at ] ) || changed;
+					elements.set_values( index, layout, element->m_values[ at ] );
 			}
-
-			// the editor shows one that the registry holds hidden too, like the full game timer in a demo.
-			if( changed && m_open )
-				show_element( index );
 		}
 
 		for( std::size_t layout = 0; layout < layout_count; ++layout )
@@ -211,8 +205,7 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::reset_all( ) {
-		m_dragging = false;
-		m_resizing = false;
+		let_go( );
 
 		// every element, here and with all layouts on everywhere.
 		for( std::size_t index = 0; index < registry( ).count( ); ++index )

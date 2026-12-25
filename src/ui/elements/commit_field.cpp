@@ -133,9 +133,16 @@ namespace p2sr {
 			}
 
 			static void key( Rml::Element& field, Rml::Event& event ) {
-				const field_action_t action = field_key( event.GetParameter< int >( "key_identifier", 0 ),
-				                                         field.HasAttribute( "data-event-step" ) );
-				const bool           edited = field.HasAttribute( edited_attribute );
+				const int            pressed = event.GetParameter< int >( "key_identifier", 0 );
+				const field_action_t action  = field_key( pressed, field.HasAttribute( "data-event-step" ) );
+				const bool           edited  = field.HasAttribute( edited_attribute );
+
+				// RmlUi's field would keep it, so the screen gets it in the field's place.
+				if( screen_undo( pressed, event.GetParameter< bool >( "ctrl_key", false ), edited ) ) {
+					event.StopPropagation( );
+					field.GetOwnerDocument( )->DispatchEvent( Rml::EventId::Keydown, event.GetParameters( ) );
+					return;
+				}
 
 				// only leaving the field and stepping are handled here.
 				if( action.m_key != field_key_t::cancel && action.m_key != field_key_t::stepped )
@@ -196,6 +203,10 @@ namespace p2sr {
 		default:
 			return { key >= ui_key::f1 ? field_key_t::passed : field_key_t::typing, 0, false };
 		}
+	}
+
+	bool screen_undo( std::int32_t key, bool control, bool edited ) noexcept {
+		return key == ui_key::z && control && !edited;
 	}
 
 	// -- the UI probe --

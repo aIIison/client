@@ -76,6 +76,9 @@ namespace p2sr::hud {
 		const float        handle   = editor_handle_dp * ui_hud_dp_ratio( m_screen_height );
 		m_press_x                   = x;
 		m_press_y                   = y;
+		m_pointer_x                 = x;
+		m_pointer_y                 = y;
+		m_free                      = false;
 
 		if( selected >= 0 && editor_handle_hit( boxes[ static_cast< std::size_t >( selected ) ], x, y, handle ) ) {
 			grab_handle( boxes[ static_cast< std::size_t >( selected ) ], x, y );
@@ -158,6 +161,10 @@ namespace p2sr::hud {
 		if( !m_dragging || m_selected < 0 )
 			return;
 
+		m_pointer_x = x;
+		m_pointer_y = y;
+		m_free      = free;
+
 		if( m_resizing ) {
 			resize_move( x, y, free );
 			return;
@@ -216,6 +223,10 @@ namespace p2sr::hud {
 			commit( index, box, merge_t::none );
 		else
 			show_again( index );
+	}
+
+	void HudEditor::let_go( ) {
+		release( m_pointer_x, m_pointer_y, m_free );
 	}
 
 	// the resize handle held at x, y: the frame and the element take the
@@ -379,6 +390,8 @@ namespace p2sr::hud {
 
 	// the next element drawn, round to the first.
 	void HudEditor::select_next( ) {
+		let_go( );
+
 		const auto first = static_cast< std::size_t >( selected_slot( ) + 1 );
 
 		for( std::size_t offset = 0; offset < m_item_count; ++offset ) {
