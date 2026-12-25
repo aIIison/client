@@ -48,6 +48,10 @@ them **Built in**: they come and go with the client, so the page never offers to
 Their writable folder is still `<user data>/mod_data/<mod id>/`. A mod in `<user data>/mods/`
 with the id of a first-party mod isn't loaded; the Mods & modpacks page shows it with the reason.
 
+On Linux the client is by default installed into the user data folder, so both `mods/` folders are
+one. It is read once, as the player's: all mods in it load in name order, and a copy of a
+first-party mod put there replaces the client's own.
+
 A native mod counts as first-party by what it is, not where it sits (#979). The build writes the
 id and SHA-256 of every first-party library it makes (`cmake/first_party_mods.cmake`) and compiles
 that list into the client, so a development build's list holds its own libraries. At start the

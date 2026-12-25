@@ -146,6 +146,19 @@ namespace p2sr::mods {
 			return names;
 		}
 
+		// whether <client>/mods and <user data>/mods are the same folder, as they are on Linux by default. one that can't
+		// be opened counts as another folder.
+		bool same_mods( const char* client, const char* user_data ) {
+			if( !client || !user_data )
+				return false;
+
+			const fs::path  client_mods = fs::u8path( std::string( client ) + "/mods" );
+			const fs::path  user_mods   = fs::u8path( std::string( user_data ) + "/mods" );
+			std::error_code error;
+
+			return fs::equivalent( client_mods, user_mods, error );
+		}
+
 		// what the log adds for a loaded content mod: its hash, by which it is approved.
 		std::string content_note( const mod_status_t& status, const content_files_t& content ) {
 			if( content.m_hash.empty( ) )
@@ -193,8 +206,11 @@ namespace p2sr::mods {
 
 		m_started = true;
 
-		// every folder in <client>/mods, then in <user data>/mods, each in name order.
-		m_client_mods = mod_folders( services.m_client_folder );
+		// the mods in <client>/mods, then those in <user data>/mods, each in name order. when both are the same folder it
+		// is read once, as the user's: a native mod of ours is still known by its hash.
+		if( !same_mods( services.m_client_folder, services.m_user_data ) )
+			m_client_mods = mod_folders( services.m_client_folder );
+
 		for( const std::string& folder : m_client_mods )
 			load( services.m_client_folder, folder, true );
 
