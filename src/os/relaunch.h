@@ -11,6 +11,10 @@ namespace p2sr::os {
 	// in this process's environment for the core's restart.
 	void remember_boot( const std::string& path, const std::string& command_line );
 
+	// the boot step, after remember_boot: whether this is a restart inside of a container that the first start's
+	// command made around the game. never on Windows, or when the command makes none.
+	bool restarted_in_container( );
+
 	// whether the boot step this game started from can be started again.
 	bool can_relaunch( );
 
