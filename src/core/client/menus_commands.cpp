@@ -161,6 +161,12 @@ namespace p2sr {
 			               static_cast< unsigned >( page.map_count( ) ), marked ? marked->m_name.c_str( ) : "none",
 			               marked ? marked->m_file.c_str( ) : "none", page.card( ).m_pb );
 
+			// what Steam said about the marked one.
+			const workshop::MapAbout::shown_t& about = page.about( );
+
+			console_print( "[p2sr] workshop card: described %d, %u comments, subscribers %s\n", about.m_described ? 1 : 0,
+			               static_cast< unsigned >( about.m_row_count ), about.m_subscribers );
+
 			// the maps on this PC.
 			const std::vector< workshop::workshop_map_t >& here = g_client.menus( ).m_workshop_here.maps( );
 
