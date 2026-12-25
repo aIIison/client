@@ -127,3 +127,13 @@ sets its first key's properties as it starts.
 Why: an animation only moves once time has passed since it was started, so in the frame it starts
 the element was drawn as if it had none. A list that fades in again with its new rows showed them
 in full for that one frame, a flash before the fade.
+
+## The last document to hide lets go of the focus (#1947)
+
+`Source/Core/Context.cpp`, `Context::UnfocusDocument`: when the document that hides has the focus and no other one is
+left to give it to, the context's root gets it.
+
+Why: the context's root starts the list of those that had the focus, and what it leads to is the document that had it
+last. So the focus stayed on the hidden document, though that was off the list. When the document showed
+again, RmlUi saw no change of document and didn't put it back on that list. So the next screen that closed over it gave
+the focus to nobody, and the keys of the one that showed did nothing until a click on it.
