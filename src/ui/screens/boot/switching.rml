@@ -7,7 +7,7 @@
 		model from features/loading: the boot screen's look (boot.rcss) with
 		caption saying what the restart switches to and bar the restart's
 		progress. It fades in over a still of the game (p2sr-open="still");
-		once it is in, its frame is the picture p2sr.exe's cover window shows
+		once it is in, its frame is the picture p2sr's cover window shows
 		while one game closes and the next starts.
 	-->
 	<link type="text/rcss" href="boot.rcss"/>

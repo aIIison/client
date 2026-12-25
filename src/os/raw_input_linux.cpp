@@ -1,8 +1,9 @@
 #include "raw_input.h"
 
+#include "library_functions_linux.h"
+
 #include <cerrno>
 #include <cstdio>
-#include <dlfcn.h>
 #include <poll.h>
 #include <sys/eventfd.h>
 #include <thread>
@@ -124,47 +125,40 @@ namespace p2sr::os {
 			void ( *m_free_device )( device_t* device );
 		};
 
-		template < typename function_t >
-		bool find( void* library, const char* name, function_t& function ) noexcept {
-			function = library ? reinterpret_cast< function_t >( dlsym( library, name ) ) : nullptr;
-			return function != nullptr;
-		}
-
-		// the game keeps these libraries for its whole life, so the reference this takes is never given back.
-		void* loaded_library( const char* name ) noexcept {
-			return dlopen( name, RTLD_NOW | RTLD_NOLOAD );
-		}
-
 		bool load_sdl( sdl_t& sdl ) noexcept {
-			void* const library = loaded_library( "libSDL2-2.0.so.0" );
+			void* const library = loaded_library( sdl_library );
 
-			return find( library, "SDL_GetKeyboardFocus", sdl.m_keyboard_focus ) &&
-			       find( library, "SDL_GetRelativeMouseMode", sdl.m_relative_mode ) &&
-			       find( library, "SDL_GetWindowWMInfo", sdl.m_window_info ) &&
-			       find( library, "SDL_WasInit", sdl.m_was_init );
+			return find_function( library, "SDL_GetKeyboardFocus", sdl.m_keyboard_focus ) &&
+			       find_function( library, "SDL_GetRelativeMouseMode", sdl.m_relative_mode ) &&
+			       find_function( library, "SDL_GetWindowWMInfo", sdl.m_window_info ) &&
+			       find_function( library, "SDL_WasInit", sdl.m_was_init );
 		}
 
 		bool load_xlib( x11_t& x11 ) noexcept {
 			void* const library = loaded_library( "libX11.so.6" );
 
-			return find( library, "XOpenDisplay", x11.m_open ) && find( library, "XCloseDisplay", x11.m_close ) &&
-			       find( library, "XDisplayString", x11.m_name ) && find( library, "XConnectionNumber", x11.m_file ) &&
-			       find( library, "XDefaultRootWindow", x11.m_root ) &&
-			       find( library, "XQueryExtension", x11.m_find_extension ) &&
-			       find( library, "XPending", x11.m_pending ) && find( library, "XNextEvent", x11.m_next_event ) &&
-			       find( library, "XGetEventData", x11.m_event_data ) &&
-			       find( library, "XFreeEventData", x11.m_free_event_data ) && find( library, "XFlush", x11.m_flush ) &&
-			       find( library, "XFree", x11.m_free );
+			return find_function( library, "XOpenDisplay", x11.m_open ) &&
+			       find_function( library, "XCloseDisplay", x11.m_close ) &&
+			       find_function( library, "XDisplayString", x11.m_name ) &&
+			       find_function( library, "XConnectionNumber", x11.m_file ) &&
+			       find_function( library, "XDefaultRootWindow", x11.m_root ) &&
+			       find_function( library, "XQueryExtension", x11.m_find_extension ) &&
+			       find_function( library, "XPending", x11.m_pending ) &&
+			       find_function( library, "XNextEvent", x11.m_next_event ) &&
+			       find_function( library, "XGetEventData", x11.m_event_data ) &&
+			       find_function( library, "XFreeEventData", x11.m_free_event_data ) &&
+			       find_function( library, "XFlush", x11.m_flush ) &&
+			       find_function( library, "XFree", x11.m_free );
 		}
 
 		bool load_xinput( x11_t& x11 ) noexcept {
 			void* const library = loaded_library( "libXi.so.6" );
 
-			return find( library, "XIQueryVersion", x11.m_use_version ) &&
-			       find( library, "XISelectEvents", x11.m_select ) &&
-			       find( library, "XIGetSelectedEvents", x11.m_selected ) &&
-			       find( library, "XIQueryDevice", x11.m_device ) &&
-			       find( library, "XIFreeDeviceInfo", x11.m_free_device );
+			return find_function( library, "XIQueryVersion", x11.m_use_version ) &&
+			       find_function( library, "XISelectEvents", x11.m_select ) &&
+			       find_function( library, "XIGetSelectedEvents", x11.m_selected ) &&
+			       find_function( library, "XIQueryDevice", x11.m_device ) &&
+			       find_function( library, "XIFreeDeviceInfo", x11.m_free_device );
 		}
 
 		// the game's SDL, or null before it is loaded. game thread.
