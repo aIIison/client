@@ -49,7 +49,7 @@ namespace p2sr {
 			return m_held;
 		}
 
-		// held until a chosen tick: what is left of the level's wait from there on is the player's.
+		// held until a chosen tick, not just until the player is in.
 		bool lands( ) const noexcept {
 			return m_held && m_lands;
 		}

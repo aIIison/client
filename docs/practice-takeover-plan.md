@@ -62,7 +62,7 @@ load takes 10 to 24 ms, or 29 to 46 ms when another savestate was the last one s
 
 ### When the state is made
 
-**On every load of a level in Practice, as the player arrives.** (Until #1954: at the first restart, which was a real one.)
+**On every load of a level in Practice, as the player arrives** (#1954; at first it was the first restart, a real one).
 1. **The arrival:** nobody hears the level start until the state of its untouched start is made, behind the loading
    screen. A restart loads it at once, also before anyone knows when the player can go.
 2. **While the level is first played, the client notes when the player could go**, as a server tick from the level's
@@ -122,9 +122,8 @@ new sensitivity. So a change on a settings screen, a modpack change or another r
 restart is a real one and makes a new state.
 
 **Memory.** Each savestate takes 325 to 375 MB on Windows and 490 to 630 MB on Linux in WSL (`docs/re/savestates.md`).
-So on Windows: about 350 MB for restarts, 700 MB with a takeover's state, 1 GB with one slot of the player's as well.
-After the player used a slot of theirs, the next restart takes the 29 to 46 ms. **How long a save takes is written
-nowhere**; issue 2 measures it, as it lengthens the first restart.
+So on Windows: about 350 MB for the arrival, 700 MB with a landing, 1 GB with one slot of the player's as well. After the
+player used a slot of theirs, the next restart takes the 29 to 46 ms.
 
 ### As built
 
@@ -138,29 +137,36 @@ nowhere**; issue 2 measures it, as it lengthens the first restart.
   tick the player came in at.
 - **Everyone hears one start.** While the start is made, the bridge holds the level back (`StartHold`): the game counts as
   loading, and `restart`, `level_start`, `player_spawn` and `cm_timer_start` come once it is kept, as after each load.
-- **The state is asked for in the level's first frame,** before the player is there, and waits for the landing's tick. So
-  the frames the engine's threads need (`drain_frames`) don't make the landing late when frames are slow.
+- **A start is kept on its exact tick, also with slow frames.** It is asked for before the level's first frame. Up to its
+  tick each frame runs the ticks it is told to, however long it takes (`host_framerate`, `Rush::step`), and there the game
+  stands still while the engine's threads go idle (`drain_frames`).
+- **The game's picture is held on screen** while a landing is made without a loading screen, and fades into the game's
+  own at the end (`Ui::hold_picture`). A landing up to 4 ticks after the arrival isn't made: the restart starts at the
+  arrival, as on most elevator maps with 3 s.
+- **An instant restart tells `restart` too when the level had just loaded** (`LevelTracker::restarted`). The folder demos
+  may be written to goes with the state, as the game's search paths do.
 - **A changed setting doesn't make the state old:** the player's options and binds are put back after every load
   (`put_options_back`), after an instant restart `sv_cheats` and `host_timescale` too, as a real one keeps them. Another
   wait or modpack does.
 - **Every load of a level drops the state,** also one of the same map, and its memory is free at once, as when the row
   goes off or Run mode comes on. It could be kept: a savestate works after its level ended (`docs/re/savestates.md`,
   "The paint blobs' threads").
-- **Measured** (`tests/game/instant_restart.ps1`, Release, Windows, 20 restarts each): from the key to playing 54 to
-  80 ms, 57 on average, instead of 511 to 578 with a load; right after a savestate of the player's own 111. The first
-  restart, which keeps the start, takes 0.55 to 0.67 s, 1.7 where 2.5 s of a lift ride are skipped. The door opens the
-  chosen time after the landing to the tick, and a held key counts from the first server tick.
+- **Measured** (`tests/game/instant_restart.ps1`, Release, Windows): from the key to playing 38 to 73 ms, instead of
+  345 to 812 with a load. The restart that makes a landing 2 s into the start takes 0.15 to 0.23 s, or 1.0 s at 28
+  frames a second. The arrival and the landing are on the same tick at 30, 60 and 300 frames a second, and a held key
+  counts from the first server tick.
+- **What it costs a load** (measured with #1954): the save itself 49 to 65 ms and 347 to 365 MB on `sp_a1_intro3`, 58 to
+  63 ms and 408 MB on `sp_a4_finale1`, 54 to 57 ms and 372 MB on `mp_coop_doors`; a landing takes as much once more. A
+  whole reload isn't longer for it: 377 to 422 ms with it, 474 to 538 where the save is refused, one of each.
 - **Solo Co-op:** the moment to go is the drop, with a recorded partner and without one. A start is kept for the run
-  start it was seen with (`EngineBridge::run_start`): another partner's run, or the partner switched off, takes a real
-  restart first. From the landing on, what is left of the wait for the partner's run goes at normal speed.
+  start it was seen with (`EngineBridge::run_start`): with another partner's run, or none, a restart goes to the arrival,
+  and when to go is seen anew. The landing also waits for the run to begin, which isn't on the same tick each time.
 - **The partner starts its run anew** at each landing, as at a real restart, as the landing is always before the drop:
   it needs no clock of its own for the hidden slot, so those stay nine.
-- **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 61 to 80 ms, 68 on
-  average, instead of 850 with a load; the partner starts its run on the run's own tick in 20 of 20. With a partner a
-  real restart reaches the drop after 2.9 s, as it hurries through the wait, and one that lands 3 s before it after
-  3.1: a shorter wait is what saves time there. Without a partner it is 1.35 s instead of 2.3.
-- **Two hidden slots** after the nine, one of them a takeover's lead-in. A takeover keeps no level start, so at most one
-  is in use.
+- **Measured in Solo Co-op** (the same test, `-Partner`): from the key to the landing 41 to 46 ms, 106 to 154 the time
+  it is made, instead of 461 to 536 with a load; the partner starts its run on the run's own tick each time.
+- **Two hidden slots** after the nine: the arrival's, and one that the landing shares with a takeover's lead-in. A
+  takeover keeps no level start.
 
 **New code:** two hidden slots after the nine (`slot_limit` in `savestates.h` to 11; `slot_mask_t` has 32 bits).
 `RecordedPartner`'s nine clocks (`m_saved`) grow too. The player's commands still take 1 to 9.

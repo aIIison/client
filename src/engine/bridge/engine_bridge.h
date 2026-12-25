@@ -778,6 +778,9 @@ namespace p2sr {
 		void finish_cm_timer( );
 
 		std::int32_t hurried_frame_ticks( ) const noexcept;
+
+		// the most ticks the next frame may run towards a held start; 0 when the game is there.
+		std::int32_t ticks_to_start( ) const noexcept;
 		std::int32_t current_tick( ) const noexcept;
 		bool         challenge_mode( ) const noexcept;
 

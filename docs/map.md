@@ -222,9 +222,8 @@ events that belong to an exact tick.
 7. **Restart** calls `RunPart::request_restart( )`, then `Restart::request( )`
    (`src/features/run/restart.cpp`). The level loads again. An attempt still running ends as a reset.
 8. **The Restart key in practice**, in a game with instant savestates, asks `InstantRestart`
-   (`src/features/run/instant_restart.cpp`) first. The first restart loads the level and keeps its start as a
-   savestate while the bridge holds `level_start` back (`src/engine/bridge/start_hold.h`); the later ones load that
-   savestate. Every event comes in the same order as after a load, only `map_loaded` doesn't come.
+   (`src/features/run/instant_restart.cpp`) first. Every load in practice keeps the level's start as a savestate
+   while the bridge holds `level_start` back (`src/engine/bridge/start_hold.h`), and a restart loads it. Every event comes in the same order as after a load, only `map_loaded` doesn't come.
 
 A fullgame run has its own timer, `src/features/fullgame/fullgame.cpp`, and its categories are in
 `fullgame_categories.h` there. It goes on across maps and

@@ -20,7 +20,7 @@ namespace p2sr::tests {
 		using calls_t = std::vector< std::string >;
 
 		constexpr const char* elevator_map{ "sp_a1_intro3" };
-				constexpr const char* coop_map{ "mp_coop_doors" };
+		constexpr const char* coop_map{ "mp_coop_doors" };
 
 		constexpr const char* mute{ "soundfade 100 10 0 0" };
 		constexpr const char* unmute{ "soundfade 100 0 0 0.2" };

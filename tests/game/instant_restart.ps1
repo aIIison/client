@@ -46,13 +46,15 @@ if ($NoMemory) { $lines += 'p2sr_test_no_memory' }
 foreach ($map in $Maps) {
     $start = if ($Partner) { "p2sr_practice_partner $map" } else { "p2sr_practice_start $map cm" }
     $lines += 'p2sr_debug_events 1', $start, 'p2sr_wait_event level_start 180'
-    if ($FrameSleep) { $lines += 'sv_cheats 1', "host_sleep $FrameSleep" }
 
     # at once, before anybody knows when the player can go.
     $lines += "echo FIRST $map", 'p2sr_restart', 'p2sr_wait_event level_start 180'
 
     # that attempt shows it: they walk off, a door opens for them, or they drop.
     $lines += 'p2sr_wait 60', 'p2sr_test_key w down', 'p2sr_wait_seconds 5', 'p2sr_test_key w up'
+
+    # an instant restart would take it back, so it comes before the load that keeps the start.
+    if ($FrameSleep) { $lines += 'sv_cheats 1', "host_sleep $FrameSleep" }
 
     # a real restart to compare with, from which the first one below makes its landing.
     $lines += "echo REAL $map", 'p2sr_restart full', 'p2sr_wait_event level_start 180', $play
@@ -157,8 +159,10 @@ function Test-Map([string]$map, [string[]]$log, [string[]]$times) {
     # map_loaded is the one event an instant restart doesn't have.
     $real = Get-Order (Get-Attempt $log "REAL $map")
 
-    $first = Get-Order (Get-Attempt $log "FIRST $map")
-    $expected = if ($NoMemory) { $real } else { $real -replace 'map_loaded ', '' }
+    # from the level's end on: the loaded attempt's demo and timer may only start after the marker, or not at all.
+    $first = (Get-Order (Get-Attempt $log "FIRST $map")) -replace '^.*(level_end.*),.*', '$1'
+    $expected = $real -replace '^.*(level_end.*),.*', '$1'
+    if (-not $NoMemory) { $expected = $expected -replace 'map_loaded ', '' }
     Test-Check "$map`: the restart right after the load is like a real one" (
         $first -eq $expected
     ) "$first, not $expected"
