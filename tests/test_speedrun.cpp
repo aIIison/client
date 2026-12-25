@@ -136,7 +136,7 @@ namespace p2sr::tests {
 			const std::string solo = board_url( "solo" );
 
 			if( amc != "https://www.speedrun.com/api/v1/leaderboards/om1mw4d2/category/"
-			           "l9kv40kg?top=100&embed=players&var-38dj54e8=mln3x8nq" )
+			           "l9kv40kg?embed=players&var-38dj54e8=mln3x8nq" )
 				return false;
 
 			// other categories, with and without a variable.
@@ -144,11 +144,6 @@ namespace p2sr::tests {
 				return false;
 
 			if( board_url( "sp_sla" ).find( "var-9l7x7xzn=p12r4mdl" ) == std::string::npos )
-				return false;
-
-			// a later page is the board asked deeper.
-			if( board_url( "coop_amc", 200 ).find( "?top=200&" ) == std::string::npos ||
-			    !board_url( "coop_amc", 0 ).empty( ) )
 				return false;
 
 			// chapters and courses are level boards; ids are letters and digits.
@@ -288,21 +283,6 @@ namespace p2sr::tests {
 			return true;
 		}
 
-		// a deeper page is a request and a cache of its own.
-		bool deeper_page_is_its_own( Boards& boards, fake_network_t& network, const TempFolder& folder ) {
-			result_t result;
-
-			const request_id_t page = boards.board( "coop_amc", 200 );
-			if( page == invalid_request || !wait_result( boards, result ) || result.m_id != page ||
-			    result.m_top != 200 || network.requests( ) != 2 ||
-			    network.m_urls.back( ).find( "top=200" ) == std::string::npos ||
-			    boards.board( "coop_amc", 0 ) != invalid_request )
-				return false;
-
-			return std::filesystem::exists( std::filesystem::u8path( folder.path( ) ) / "cache" / "speedrun" /
-			                                "board_coop_amc_200.json" );
-		}
-
 		// offline the cache answers as stale; online again, runs load by id.
 		bool offline_then_online( Boards& boards, fake_network_t& network ) {
 			result_t result;
@@ -312,7 +292,7 @@ namespace p2sr::tests {
 			network.m_down = true;
 
 			if( !ask_board( boards, "coop_amc", result ) || result.m_status != status_t::stale ||
-			    result.m_runs.size( ) != 5 || network.requests( ) != 3 || boards.online( ) )
+			    result.m_runs.size( ) != 5 || network.requests( ) != 2 || boards.online( ) )
 				return false;
 
 			// nothing cached and offline; then back online, a run by id.
@@ -343,7 +323,7 @@ namespace p2sr::tests {
 			if( !start_boards( boards, network, folder ) )
 				return false;
 
-			if( !cached_within_ttl( boards, network ) || !deeper_page_is_its_own( boards, network, folder ) ||
+			if( !cached_within_ttl( boards, network ) ||
 			    !offline_then_online( boards, network ) )
 				return false;
 

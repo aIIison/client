@@ -6,11 +6,9 @@
 #include "text.h"
 #include "run/timer.h"
 
-#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <iterator>
@@ -54,18 +52,17 @@ namespace p2sr::sandbox {
 		// and as many finished runs, the slowest over ten hours long.
 		constexpr std::size_t many_runs = 70;
 
-		// the made-up board the pages scroll through.
+		// how long the made-up board is.
 		constexpr std::int32_t long_board_runs = 250;
 
-		// speedrun.com's answer for a board's top places of the made-up
-		// board: guests with made-up names, every third run with demos on Drive.
-		std::string long_board_answer( std::int32_t top ) {
+		// speedrun.com's answer for the made-up board: guests with made-up names, every third run with demos on Drive.
+		std::string long_board_answer( ) {
 			static const char* const names[]{ "moonlit", "tachyon", "brightlane", "kestrel", "quietfox",
 			                                  "ember", "lumen", "orbit", "sable", "wren" };
 			std::string              runs;
 
 			// one run object per place, as speedrun.com answers.
-			for( std::int32_t place = 1; place <= std::min( top, long_board_runs ); ++place ) {
+			for( std::int32_t place = 1; place <= long_board_runs; ++place ) {
 				// enough for one run object.
 				char run[ 768 ];
 				std::snprintf( run, sizeof( run ),
@@ -299,20 +296,6 @@ namespace p2sr::sandbox {
 		bool report_progress( const os::http_request_t& request, std::uint64_t received, std::uint64_t total ) {
 			return !request.m_progress || request.m_progress( request.m_progress_context, received, total );
 		}
-
-		// three seconds, as a slow page takes; false once the request is cancelled.
-		bool wait_unless_cancelled( const os::http_request_t& request ) {
-			const auto late = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 3 };
-
-			while( std::chrono::steady_clock::now( ) < late ) {
-				if( request.m_cancel && request.m_cancel->load( ) )
-					return false;
-
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
-			}
-
-			return true;
-		}
 	}
 
 	SampleFullgameMenu::SampleFullgameMenu( Ui& ui ) : m_ui( ui ) {
@@ -508,31 +491,14 @@ namespace p2sr::sandbox {
 	}
 
 	os::http_response_t SampleFullgameMenu::board_answer( const os::http_request_t& request ) {
-		// the address says which board and how many places.
+		// the address says which board.
 		const std::string   url  = request.m_url ? request.m_url : "";
 		const char*         name = fixture_name( url );
 		os::http_response_t response;
 		std::string         body;
 
-		// the made-up long board: its second page comes after three seconds
-		// (board-more), or fails (board-more-failed).
-		if( m_stage == "board-long" || m_stage.rfind( "board-more", 0 ) == 0 ) {
-			const std::size_t  top    = url.find( "top=" );
-			const std::int32_t places = top != std::string::npos ? std::atoi( url.c_str( ) + top + 4 ) : 0;
-
-			if( places > 100 && m_stage == "board-more" && !wait_unless_cancelled( request ) ) {
-				response.m_status = os::http_status_t::cancelled;
-				return response;
-			}
-
-			if( places > 100 && m_stage == "board-more-failed" ) {
-				response.m_status = os::http_status_t::http_error;
-				response.m_code   = 500;
-
-				return response;
-			}
-
-			body = long_board_answer( places );
+		if( m_stage == "board-long" ) {
+			body = long_board_answer( );
 			name = nullptr;
 		}
 
@@ -572,7 +538,7 @@ namespace p2sr::sandbox {
 	// the Board tab on a coop or single player category, once its board
 	// is in: the screen picks up the answer on its frames.
 	bool SampleFullgameMenu::start_board( const std::string& stage ) {
-		const bool long_board = stage == "board-long" || stage.rfind( "board-more", 0 ) == 0;
+		const bool long_board = stage == "board-long";
 
 		// a long board is Single Player's; the others are the coop one unless asked.
 		const char* category = stage == "board-sp" || long_board ? "sp" : "coop_amc";
@@ -594,7 +560,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		if( long_board )
-			page_through( stage );
+			m_screen.jump_board( static_cast< std::int32_t >( m_screen.board_runs( ) ) - 1 );
 
 		return stage != "board-download" || start_download( );
 	}
@@ -603,27 +569,6 @@ namespace p2sr::sandbox {
 	void SampleFullgameMenu::board_frame( std::uint64_t frame ) {
 		m_events.dispatch( frame_event_t{ frame, 1.0f / 60.0f, &m_state } );
 		std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-	}
-
-	// scrolled to the last run, which asks the next page: until the board
-	// ends (board-long), or the second page is out (board-more) or failed.
-	void SampleFullgameMenu::page_through( const std::string& stage ) {
-		const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds{ 20 };
-
-		// one jump to the end per page asked for.
-		for( std::uint64_t frame = 2000; std::chrono::steady_clock::now( ) < deadline; ++frame ) {
-			const fullgame::board_pages_t& pages = m_screen.board_pages( );
-
-			// nothing to ask while a page is on its way.
-			if( !pages.m_asking ) {
-				m_screen.jump_board( static_cast< std::int32_t >( m_screen.board_runs( ) ) - 1 );
-
-				if( pages.m_ended || pages.m_failed || stage == "board-more" )
-					break;
-			}
-
-			board_frame( frame );
-		}
 	}
 
 	// start a download and wait for its progress.

@@ -532,27 +532,17 @@ namespace p2sr::tests {
 			return opened && greyed && chapters && chapter && courses && edges && closed && resumable && left;
 		}
 
-		// speedrun.com for the Board tab's pages: a board of 150 runs, any
-		// top; the requests it saw, and whether the next one fails.
+		// speedrun.com for the Board tab: a board of 150 runs, and the requests it saw.
 		struct board_network_t {
-			std::atomic_int  m_requests{ };
-			std::atomic_bool m_fail{ };
+			std::atomic_int m_requests{ };
 
 			static os::http_response_t answer( void* context, const os::http_request_t& request ) {
 				auto* network = static_cast< board_network_t* >( context );
 				++network->m_requests;
 				os::http_response_t response;
+				std::string         body{ "{\"data\":{\"runs\":[" };
 
-				if( network->m_fail.exchange( false ) ) {
-					response.m_status = os::http_status_t::network_error;
-					return response;
-				}
-
-				const std::string url = request.m_url;
-				const int         top = std::atoi( url.c_str( ) + url.find( "top=" ) + 4 );
-				std::string       body{ "{\"data\":{\"runs\":[" };
-
-				for( int place = 1; place <= std::min( top, 150 ); ++place ) {
+				for( int place = 1; place <= 150; ++place ) {
 					body += ( place > 1 ? ",{\"place\":" : "{\"place\":" ) + std::to_string( place ) +
 					        ",\"run\":{\"id\":\"r" + std::to_string( place ) +
 					        "\",\"times\":{\"primary_t\":" + std::to_string( 3000 + place ) +
@@ -569,14 +559,14 @@ namespace p2sr::tests {
 			}
 		};
 
-		// frames until the board's page is in.
-		bool board_page_in( fullgame_screen_t& fixture ) {
+		// frames until the board is in.
+		bool board_in( fullgame_screen_t& fixture ) {
 			const game_state_t state{ };
 
 			for( std::uint64_t frame = 1; frame < 1000; ++frame ) {
 				fixture.m_events.dispatch( frame_event_t{ frame, 0.01f, &state } );
 
-				if( !fixture.m_screen.board_pages( ).m_asking )
+				if( !fixture.m_screen.board( ).m_loading )
 					return true;
 
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 5 } );
@@ -585,10 +575,9 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// the Board tab loads the next page only near the list's end and once at a time; a failed page shows Retry
-		// and waits for it; the board ends without a loading row, the rows keeping their places.
-		bool test_fullgame_board_pages( ) {
-			TempFolder        data{ "fullgame_board_pages" };
+		// the Board tab asks for the whole board once, says how many runs it has, and scrolls to its last one.
+		bool test_fullgame_whole_board( ) {
+			TempFolder        data{ "fullgame_whole_board" };
 			board_network_t   network;
 			fullgame_screen_t fixture;
 			fixture.m_screen.set_board_transport( &board_network_t::answer, &network );
@@ -600,33 +589,8 @@ namespace p2sr::tests {
 			const fullgame::board_view_t& board  = screen.board( );
 			screen.show_board( true );
 
-			if( !board_page_in( fixture ) || screen.board_runs( ) != 100 || network.m_requests != 1 || board.m_more )
-				return false;
-
-			// far from the end, nothing; near it, the next page, which fails.
-			screen.scroll_board( 10 );
-
-			if( network.m_requests != 1 || screen.board_pages( ).m_asking )
-				return false;
-
-			network.m_fail = true;
-			screen.scroll_board( 76 );
-			screen.scroll_board( 76 );
-
-			if( !board.m_more || board.m_more_failed || board.m_more_row != 100 || !board_page_in( fixture ) )
-				return false;
-
-			screen.scroll_board( 76 );
-
-			if( network.m_requests != 2 || !board.m_more || !board.m_more_failed || screen.board_runs( ) != 100 )
-				return false;
-
-			// Retry asks it again: the board's last 50 runs end it, under the
-			// first 100.
-			screen.retry_board( );
-
-			if( !board_page_in( fixture ) || network.m_requests != 3 || screen.board_runs( ) != 150 ||
-			    !screen.board_pages( ).m_ended || board.m_more )
+			if( !board_in( fixture ) || screen.board_runs( ) != 150 ||
+			    !text_is( board.m_head, "150 runs from speedrun.com" ) )
 				return false;
 
 			screen.scroll_board( 140 );
@@ -639,7 +603,7 @@ namespace p2sr::tests {
 				         text_is( row.m_rank, ( "#" + std::to_string( row.m_run + 1 ) ).c_str( ) );
 			}
 
-			return placed && network.m_requests == 3;
+			return placed && network.m_requests == 1;
 		}
 
 		// the stats, on the card's runs page: the selected
@@ -1397,7 +1361,7 @@ namespace p2sr::tests {
 		    { "fullgame menu starts", test_menu_starts },
 		    { "fullgame run saves", test_run_saves },
 		    { "fullgame screen", test_fullgame_screen },
-		    { "fullgame screen board pages", test_fullgame_board_pages },
+		    { "fullgame screen whole board", test_fullgame_whole_board },
 		    { "fullgame stats", test_fullgame_stats },
 		    { "fullgame screen plays and practices", test_fullgame_play },
 		    { "fullgame screen play leaves the run alone", test_fullgame_play_leaves_run },

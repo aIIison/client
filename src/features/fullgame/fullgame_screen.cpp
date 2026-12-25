@@ -176,12 +176,9 @@ namespace p2sr::fullgame {
 		bind.value( "can_practise_run", m_board.m_can_practise_run );
 		bind.value( "can_practise_partner", m_board.m_can_practise_partner );
 
-		// the runs, and the row under them.
+		// the runs.
 		bind.list( "board_rows", board_fields, m_board.m_rows.data( ), m_board.m_count );
 		bind.list( "board_window", window_fields, &m_window, m_window_count );
-		bind.value( "board_more", m_board.m_more );
-		bind.value( "board_more_failed", m_board.m_more_failed );
-		bind.value( "board_more_row", m_board.m_more_row );
 	}
 
 	void FullgameScreen::bind_events( model_binder_t& bind ) {
@@ -200,7 +197,6 @@ namespace p2sr::fullgame {
 		bind.event< &FullgameScreen::watch_video >( "watch_video" );
 		bind.event< &FullgameScreen::practise_run >( "practise_run" );
 		bind.event< &FullgameScreen::scroll_board >( "scroll_board" );
-		bind.event< &FullgameScreen::retry_board >( "retry_board" );
 		bind.event< &FullgameScreen::practise_partner >( "practise_partner" );
 		bind.event< &FullgameScreen::cancel_download >( "cancel_download" );
 
@@ -221,7 +217,6 @@ namespace p2sr::fullgame {
 		m_board_request = speedrun::invalid_request;
 		m_board_category.clear( );
 		m_runs.clear( );
-		m_pages       = { };
 		m_window      = { };
 		m_board       = { };
 		m_board_shown = false;

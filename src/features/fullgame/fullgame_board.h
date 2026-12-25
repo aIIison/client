@@ -60,36 +60,8 @@ namespace p2sr::fullgame {
 	std::size_t fill_board_window( const std::vector< speedrun::run_t >& runs, std::int32_t first, const char* player,
 	                               board_row_t* rows, std::size_t capacity );
 
-	// the line above the rows: "100 runs from speedrun.com", "No runs on this board yet".
+	// the line above the rows: "1,377 runs from speedrun.com", "No runs on this board yet".
 	void format_board_head( std::size_t count, char* buffer, std::size_t size ) noexcept;
-
-	// -- the pages --
-
-	// the list loads the next page as its window comes within this many rows of the end.
-	inline constexpr std::int32_t board_page_margin{ static_cast< std::int32_t >( board_window_rows ) };
-
-	// where the board's pages are. speedrun.com's leaderboard answer has no offset: a page is the board asked
-	// again board_top places deeper, and its runs past the last place held are appended, so the rows held keep
-	// their places.
-	struct board_pages_t {
-		std::int32_t m_top;     // the places held: the last page answered's top
-		bool         m_asking;  // a page is out
-		bool         m_failed;  // the last page couldn't load; retry_page asks it again
-		bool         m_ended;   // the board has no more runs
-	};
-
-	// the top to ask the next page for, now that the list's window ends at window_end (one past its last row)
-	// of held rows; the caller asks it and sets m_asking. 0 for none: a page is out, the last one failed, the
-	// board ended or the window is far from the end.
-	std::int32_t next_page( const board_pages_t& pages, std::size_t held, std::int32_t window_end ) noexcept;
-
-	// a page's answer: runs is the board to the page's top, or null when it couldn't load. appends the runs past
-	// held's last place and returns how many.
-	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs,
-	                       std::vector< speedrun::run_t >& held );
-
-	// Retry: the failed page's top, to ask again; 0 when none failed.
-	std::int32_t retry_page( board_pages_t& pages ) noexcept;
 
 	// -- watching a run --
 

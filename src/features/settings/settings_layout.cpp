@@ -83,6 +83,7 @@ namespace p2sr::settings {
 		constexpr layout_row_t hud_rows[]{
 		    { "feature_hud" },
 		    { "hud_scale", slider },
+		    { "feature_stock_cm_timer", { }, "Game's challenge mode timer" },
 		};
 
 		constexpr layout_row_t crosshair_rows[]{
@@ -103,12 +104,6 @@ namespace p2sr::settings {
 		    { "quickhud_style", { }, "Portal indicator style" },
 		    { "quickhud_blue" },
 		    { "quickhud_orange" },
-		};
-
-		// -- Challenge mode --
-
-		constexpr layout_row_t cm_timer_rows[]{
-		    { "feature_stock_cm_timer", { }, "Game's challenge mode timer" },
 		};
 
 		// -- Full game --
@@ -355,8 +350,6 @@ namespace p2sr::settings {
 		    section( "Crosshair", hud_page, "Crosshair", crosshair_rows,
 		             "Scale with resolution, scaling, size of the game's crosshair" ),
 		    section( indicator_section, hud_page, "Portal indicator", indicator_rows ),
-
-		    section( "Challenge mode timer", challenge_mode_page, "Timer", cm_timer_rows ),
 
 		    section( "Full game timer", fullgame_page, "Timer", fullgame_timer_rows ),
 		    section( "Full game start", fullgame_page, "Where a run starts", fullgame_start_rows,

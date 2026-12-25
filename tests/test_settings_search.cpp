@@ -312,8 +312,8 @@ namespace p2sr::tests {
 			settings::SettingsScreen&       screen = video.m_screen;
 			const settings::SettingsSearch& search = screen.search( );
 
-			// Resolution under Display, Brightness under Picture.
-			screen.set_query( "game" );
+			// by their commands' names: Resolution under Display, Brightness under Picture.
+			screen.set_query( "mat_" );
 			const bool listed = search_outline( search ) == "0:Video|1:Display|2:Resolution|1:Picture|2:Brightness|" &&
 			                    search.chosen( ) == 2;
 			video.press( ui_key::up );
@@ -324,7 +324,7 @@ namespace p2sr::tests {
 			const bool bottom = search.chosen( ) == 4;
 
 			// typing on, and nothing found.
-			screen.set_query( "game " );
+			screen.set_query( "mat_ " );
 			const bool again = search.chosen( ) == 2;
 			screen.set_query( "nothing like this" );
 			video.press( ui_key::down );
@@ -332,7 +332,7 @@ namespace p2sr::tests {
 			const bool none = search.chosen( ) == -1 && search.searching( ) && video.m_shown.m_item == -2;
 
 			// outside the field.
-			screen.set_query( "game" );
+			screen.set_query( "mat_" );
 			screen.key( ui_key::down );
 			screen.key( ui_key::enter );
 			const bool opened = video.m_shown.m_item == 12 && !search.searching( ) && search.chosen( ) == -1;

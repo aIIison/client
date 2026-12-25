@@ -653,12 +653,12 @@ namespace p2sr::tests {
 		// rebuilds; the mouse hides the ring, the next key shows it first.
 		bool test_keyboard_rows( ) {
 			Config             config;
-			const setting_id_t first  = config.add( { "kb_first", "client", "Challenge mode timer", "First", "A toggle.",
+			const setting_id_t first  = config.add( { "kb_first", "client", "Full game timer", "First", "A toggle.",
 			                                          setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
-			const setting_id_t second = config.add( { "kb_second", "client", "Challenge mode timer", "Second",
+			const setting_id_t second = config.add( { "kb_second", "client", "Full game timer", "Second",
 			                                          "A number.", setting_type_t::integer, 3.0, 0.0, 9.0, nullptr } );
 			const setting_id_t third =
-			    config.add( { "kb_third", "client", "Challenge mode timer", "Third", "Another toggle.",
+			    config.add( { "kb_third", "client", "Full game timer", "Third", "Another toggle.",
 			                  setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			config.add( { "kb_other", "client", "HUD", "Other", "Elsewhere.", setting_type_t::toggle, 0.0, 0.0, 0.0,
 			              nullptr } );
@@ -704,16 +704,16 @@ namespace p2sr::tests {
 		// the rest (row_kind_t::none), a longer one lists more.
 		bool test_listed_rows( ) {
 			Config config;
-			config.add( { "pool_a", "client", "Challenge mode timer", "A", "A toggle.", setting_type_t::toggle, 1.0,
+			config.add( { "pool_a", "client", "Full game timer", "A", "A toggle.", setting_type_t::toggle, 1.0,
 			              0.0, 0.0, nullptr } );
-			config.add( { "pool_b", "client", "Challenge mode timer", "B", "A toggle.", setting_type_t::toggle, 1.0,
+			config.add( { "pool_b", "client", "Full game timer", "B", "A toggle.", setting_type_t::toggle, 1.0,
 			              0.0, 0.0, nullptr } );
 			config.add(
 			    { "pool_c", "client", "HUD", "C", "A toggle.", setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 			SettingsModel model( config );
 			model.rebuild( );
 
-			// on Challenge mode every listed row is shown.
+			// on Full game every listed row is shown.
 			model.select_page( 1 );
 			const std::size_t timer = *model.row_count( );
 			const bool        first = timer > 0 && *model.listed_count( ) == timer;
@@ -729,7 +729,7 @@ namespace p2sr::tests {
 				        row.m_index == static_cast< std::int32_t >( index );
 			}
 
-			// back on Challenge mode, every listed row is one of its own again.
+			// back on Full game, every listed row is one of its own again.
 			bool back = model.select_page( 1 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
 
 			// and none of them is blank.
@@ -942,7 +942,7 @@ namespace p2sr::tests {
 				                           "" };
 				remembered.m_store = setting_store_t::state;
 				const setting_id_t timer =
-				    config.add( { "timer_shown", "client", "Challenge mode timer", "Timer", "Shows the timer.",
+				    config.add( { "timer_shown", "client", "Full game timer", "Timer", "Shows the timer.",
 				                  setting_type_t::toggle, 1.0, 0.0, 1.0, nullptr } );
 				const setting_id_t cross =
 				    config.add( { "crosshair_size", "client", "Crosshair", "Size", "The crosshair's size.",
@@ -966,7 +966,7 @@ namespace p2sr::tests {
 			const std::string text   = read_text( folder.file( "settings.ini" ) );
 			const std::size_t video  = text.find( "\n[video]\n# --- Display ---\n" );
 			const std::size_t hud    = text.find( "\n[hud]\n# --- Crosshair ---\n" );
-			const std::size_t timers = text.find( "\n[challenge_mode]\n# --- Timer ---\n" );
+			const std::size_t timers = text.find( "\n[fullgame]\n# --- Timer ---\n" );
 			const std::size_t mods   = text.find( "\n[mod.speedometer]\n# --- HUD ---\n" );
 
 			return video != std::string::npos && hud != std::string::npos && timers != std::string::npos &&

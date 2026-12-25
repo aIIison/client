@@ -78,7 +78,7 @@ namespace p2sr::fullgame {
 	// the board list's row window (ui/elements/row_window.h), bound as board_window.
 	struct board_window_t {
 		std::int32_t m_first;     // the first row bound
-		std::int32_t m_total;     // the rows the list is tall: the runs, and the loading row while it shows
+		std::int32_t m_total;     // the rows the list is tall
 		std::int32_t m_capacity;  // the rows bound at once
 		std::int32_t m_jump;      // the row the list last scrolled to
 		std::int32_t m_serial;    // bumped to scroll there
@@ -88,17 +88,12 @@ namespace p2sr::fullgame {
 	struct board_view_t {
 		bool m_offered;     // the category has a speedrun.com board
 		bool m_loading;     // nothing to show yet
-		char m_head[ 64 ];  // "100 runs from speedrun.com"
+		char m_head[ 64 ];  // "1,377 runs from speedrun.com"
 		char m_note[ 96 ];  // "Offline · last loaded 3 h ago"; empty when fresh
 
 		// the runs from the window's first on, by row_window_slot.
 		std::array< board_row_t, board_window_rows > m_rows;
 		std::size_t                                  m_count;
-
-		// the row under the runs while the next page loads; it stays at its row while it fades out.
-		bool         m_more;
-		bool         m_more_failed;  // the page couldn't load: Retry
-		std::int32_t m_more_row;
 
 		// the download of a run's demos.
 		bool         m_downloading;
@@ -235,23 +230,16 @@ namespace p2sr::fullgame {
 			return m_board;
 		}
 
-		// the board's runs held, and where its pages are.
+		// the board's runs.
 		std::size_t board_runs( ) const noexcept {
 			return m_runs.size( );
 		}
 
-		const board_pages_t& board_pages( ) const noexcept {
-			return m_pages;
-		}
-
-		// the list's row window bound from first on, as it scrolled; the next page loads as it nears the end.
+		// the list's row window bound from first on, as it scrolled.
 		void scroll_board( std::int32_t first );
 
 		// the list scrolls to a run's row (centred).
 		void jump_board( std::int32_t row );
-
-		// asks the page that failed again.
-		void retry_board( );
 
 		// a row's run (a row is its index in the board's runs): Watch downloads its demos and plays them in
 		// order, then the screen comes back; Video opens in the browser; the practise actions as
@@ -331,15 +319,11 @@ namespace p2sr::fullgame {
 
 		// asks for the selected category's board, unless it is the one shown or asked for.
 		void request_board( );
-		void ask_page( std::int32_t top );
 
 		// the answer to the board asked for; older answers are dropped. whether anything changed.
 		bool poll_board( );
 		void take_answer( speedrun::result_t& result );
 		void show_board_note( const speedrun::result_t& result );
-
-		// the row under the runs, while a page after the first is out or failed.
-		void show_more( );
 
 		// the rows of the window, from its first on.
 		void fill_rows( );
@@ -415,7 +399,6 @@ namespace p2sr::fullgame {
 		speedrun::request_id_t           m_board_request{ speedrun::invalid_request };
 		std::string                      m_board_category;  // the client category of m_runs or the request
 		std::vector< speedrun::run_t >   m_runs;
-		board_pages_t                    m_pages{ };
 
 		// a run's demos, fetched on a thread of their own: what it is asked.
 		std::thread               m_fetch;

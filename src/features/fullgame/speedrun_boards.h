@@ -40,7 +40,6 @@ namespace p2sr::speedrun {
 		request_t            m_request{ };
 		status_t             m_status{ };
 		std::string          m_key;            // the client category or the run id asked for
-		std::int32_t         m_top{ };         // board: the places asked for
 		std::int64_t         m_fetched_at{ };  // unix seconds of the answer used; 0 for none
 		std::vector< run_t > m_runs;           // board: by place
 		run_t                m_run;            // run
@@ -87,8 +86,8 @@ namespace p2sr::speedrun {
 		}
 
 		// queue a request; invalid_request when not installed, for a category with no speedrun.com board
-		// (board_key), a bad run id or a bad name. a board's top places, each depth cached on its own.
-		request_id_t board( const char* client_category, std::int32_t top = board_top );
+		// (board_key), a bad run id or a bad name.
+		request_id_t board( const char* client_category );
 		request_id_t run( const char* run_id );
 		request_id_t personal_bests( const char* user_name );
 
@@ -106,7 +105,6 @@ namespace p2sr::speedrun {
 			request_id_t m_id;
 			request_t    m_request;
 			std::string  m_key;
-			std::int32_t m_top;
 		};
 
 		// the cached answer to a job, however old.
@@ -117,7 +115,7 @@ namespace p2sr::speedrun {
 			std::int64_t m_fetched_at{ };
 		};
 
-		request_id_t queue( request_t request, const char* key, std::int32_t top );
+		request_id_t queue( request_t request, const char* key );
 
 		// -- the worker --
 

@@ -16,8 +16,6 @@
 // speedrun.com answers tests/test_speedrun.cpp reads.
 namespace p2sr::tests {
 	namespace {
-		using fullgame::board_page_margin;
-		using fullgame::board_pages_t;
 		using fullgame::board_row;
 		using fullgame::board_row_t;
 		using fullgame::board_window_rows;
@@ -28,9 +26,6 @@ namespace p2sr::tests {
 		using fullgame::find_category;
 		using fullgame::format_board_head;
 		using fullgame::long_fall_ticks;
-		using fullgame::next_page;
-		using fullgame::retry_page;
-		using fullgame::take_page;
 		using fullgame::watch_bounds;
 		using fullgame::watch_bounds_t;
 		using fullgame::watch_paths;
@@ -131,11 +126,11 @@ namespace p2sr::tests {
 
 			// the head line with runs and without.
 			char head[ 64 ];
-			format_board_head( 100, head, sizeof( head ) );
-			const bool hundred = same( head, "100 runs from speedrun.com" );
+			format_board_head( 1377, head, sizeof( head ) );
+			const bool many = same( head, "1,377 runs from speedrun.com" );
 			format_board_head( 0, head, sizeof( head ) );
 
-			return hundred && same( head, "No runs on this board yet" );
+			return many && same( head, "No runs on this board yet" );
 		}
 
 		// the player's own runs are marked, in any case of letters; a name changed while the board is held moves
@@ -179,106 +174,6 @@ namespace p2sr::tests {
 			// past the end, and an empty board.
 			return fill_board_window( runs, 9, "", two, 2 ) == 2 && two[ 1 ].m_run == 3 && two[ 0 ].m_run == 4 &&
 			       fill_board_window( { }, 0, "", two, 2 ) == 0;
-		}
-
-		// runs at these places, as speedrun.com lists a board's top.
-		std::vector< speedrun::run_t > placed( std::int32_t from, std::int32_t to ) {
-			std::vector< speedrun::run_t > runs;
-
-			for( std::int32_t place = from; place <= to; ++place ) {
-				runs.emplace_back( );
-				runs.back( ).m_id    = "run" + std::to_string( place );
-				runs.back( ).m_place = place;
-			}
-
-			return runs;
-		}
-
-		// a page that fails is asked again only on Retry, and then appends its runs.
-		bool failed_page_is_retried( board_pages_t& pages, std::vector< speedrun::run_t >& held ) {
-			std::vector< speedrun::run_t > answer;
-
-			// it fails: no page until Retry, which asks the same one.
-			if( take_page( pages, nullptr, held ) != 0 || !pages.m_failed || held.size( ) != 101 ||
-			    next_page( pages, held.size( ), 101 ) != 0 )
-				return false;
-
-			if( retry_page( pages ) != 200 || pages.m_failed || retry_page( pages ) != 0 )
-				return false;
-
-			pages.m_asking = true;
-
-			// the board to 200 appends the runs past the tie, in place.
-			answer = placed( 1, 100 );
-			answer.push_back( answer.back( ) );
-			const std::vector< speedrun::run_t > deeper = placed( 102, 200 );
-			answer.insert( answer.end( ), deeper.begin( ), deeper.end( ) );
-
-			if( take_page( pages, &answer, held ) != 99 || held.size( ) != 200 || held[ 100 ].m_id != "tied" ||
-			    held[ 101 ].m_place != 102 || pages.m_ended )
-				return false;
-
-			return true;
-		}
-
-		// a short page ends the board, and so does a full one that adds nothing.
-		bool board_end_stops_asking( board_pages_t& pages, std::vector< speedrun::run_t >& held ) {
-			std::vector< speedrun::run_t > answer;
-
-			// a page shorter than its top ends the board: nothing more is asked.
-			pages.m_asking = true;
-			answer         = placed( 1, 250 );
-			if( take_page( pages, &answer, held ) != 50 || !pages.m_ended ||
-			    next_page( pages, held.size( ), 250 ) != 0 )
-				return false;
-
-			// a full page that adds nothing ends it too.
-			board_pages_t                  same_pages{ 100, true, false, false };
-			std::vector< speedrun::run_t > same_held = placed( 1, 100 );
-
-			answer = placed( 1, 200 );
-			for( speedrun::run_t& run : answer )
-				run.m_place = std::min( run.m_place, 100 );
-
-			return take_page( same_pages, &answer, same_held ) == 0 && same_pages.m_ended;
-		}
-
-		// the page cursor: the first page, the next only near the end and
-		// only once, a page that fails and its retry, then the end.
-		bool test_board_pages( ) {
-			board_pages_t                  pages{ };
-			std::vector< speedrun::run_t > held;
-
-			if( next_page( pages, 0, 0 ) != speedrun::board_top )
-				return false;
-
-			pages.m_asking = true;
-
-			if( next_page( pages, 0, 0 ) != 0 || retry_page( pages ) != 0 )
-				return false;
-
-			// the first page, with a tie at its last place.
-			std::vector< speedrun::run_t > answer = placed( 1, 100 );
-			answer.push_back( answer.back( ) );
-			answer.back( ).m_id = "tied";
-
-			if( take_page( pages, &answer, held ) != 101 || pages.m_top != 100 || pages.m_ended || pages.m_asking )
-				return false;
-
-			// far from the end: nothing; near it: the next page, asked once.
-			if( next_page( pages, held.size( ), 20 ) != 0 ||
-			    next_page( pages, held.size( ), 101 - board_page_margin ) != 200 )
-				return false;
-
-			pages.m_asking = true;
-
-			if( next_page( pages, held.size( ), 101 ) != 0 )
-				return false;
-
-			if( !failed_page_is_retried( pages, held ) )
-				return false;
-
-			return board_end_stops_asking( pages, held );
 		}
 
 		run_demos::demo_t demo_of( const char* path, const char* map, robot_t robot ) {
@@ -470,7 +365,6 @@ namespace p2sr::tests {
 		    { "fullgame board links and limits", test_links_and_limits },
 		    { "fullgame board own runs", test_own_runs },
 		    { "fullgame board window", test_board_window },
-		    { "fullgame board pages", test_board_pages },
 		    { "fullgame board watch paths", test_watch_paths },
 		    { "fullgame board watch bounds", test_watch_bounds },
 		    { "fullgame board watch timer count", test_watch_timer_count },

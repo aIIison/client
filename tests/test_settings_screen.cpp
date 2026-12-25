@@ -91,7 +91,7 @@ namespace p2sr::tests {
 			model.rebuild( );
 
 			const bool pages = pages_outline( model ) ==
-			                   "hud:HUD & crosshair|challenge_mode:Challenge mode|general:General|";
+			                   "hud:HUD & crosshair|fullgame:Full game|general:General|";
 			const bool first = model.page( ) == 0 && model.selected( ) == 0 &&
 			                   sections_outline( model ) == "0:HUD|1:Portal indicator|" &&
 			                   settings_outline( model ) == "0:HUD|2:HUD scale|0:Portal indicator|2:Restart early|";
@@ -158,8 +158,8 @@ namespace p2sr::tests {
 			                       settings::off_settings( info );
 
 			info.m_name      = "feature_stock_cm_timer";
-			const bool named = settings::shown_section( info ) == std::string( "Challenge mode timer" ) &&
-			                   settings::shown_page( info ) == settings::challenge_mode_page &&
+			const bool named = settings::shown_section( info ) == std::string( settings::hud_section ) &&
+			                   settings::shown_page( info ) == settings::hud_page &&
 			                   !settings::off_settings( info );
 
 			// one the panel alone has.
@@ -376,7 +376,7 @@ namespace p2sr::tests {
 
 			// each switch with the settings it belongs to.
 			ok = ok && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 &&
-			     std::strcmp( config.info( config.find( "feature_stock_cm_timer" ) )->m_section, "Timer" ) == 0 &&
+			     std::strcmp( config.info( config.find( "feature_stock_cm_timer" ) )->m_section, "HUD" ) == 0 &&
 			     config.find( "feature_cm_timer" ) == invalid_setting &&
 			     config.find( "feature_autosplitter" ) == invalid_setting &&
 			     std::strcmp( config.info( config.find( "feature_trigger_view" ) )->m_section, "Triggers" ) == 0 &&

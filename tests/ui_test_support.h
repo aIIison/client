@@ -45,11 +45,11 @@ namespace p2sr::tests {
 	// a config like a real one: two client sections, a mod registered
 	// before the second client section, every type.
 	inline void add_settings_fixture( Config& config ) {
-		config.add( { "timer_visible", "client", "Challenge mode timer", "Show the timer", "Shows the timer.",
+		config.add( { "timer_visible", "client", "Full game timer", "Show the timer", "Shows the timer.",
 		              setting_type_t::toggle, 1.0, 0.0, 0.0, nullptr } );
 		config.add( { "zeta_enabled", "zeta", "Display", "Show zeta", "A mod setting.", setting_type_t::toggle, 0.0,
 		              0.0, 0.0, nullptr } );
-		config.add( { "timer_digits", "client", "Challenge mode timer", "Decimal places", "Digits after the point.",
+		config.add( { "timer_digits", "client", "Full game timer", "Decimal places", "Digits after the point.",
 		              setting_type_t::integer, 3.0, 0.0, 3.0, nullptr } );
 		config.add( { "sample_scale", "client", "HUD", "HUD scale", "Scales the HUD.", setting_type_t::decimal, 1.0,
 		              0.5, 2.0, nullptr } );

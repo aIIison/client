@@ -18,7 +18,8 @@ namespace p2sr::settings {
 	};
 
 	inline constexpr row_label_t row_labels[]{
-	    { feature_t::stock_cm_timer, "Timer", "Game's own timer", "Also shows the game's Portals and Time panel." },
+	    { feature_t::stock_cm_timer, "HUD", "Game's own timer",
+	      "Also shows the game's Portals and Time panel in challenge mode." },
 	    { feature_t::auto_restart, "Challenge mode", "Restart when behind your PB",
 	      "Restarts the chamber once you fall behind it, whatever you compare against." },
 	    { feature_t::pb_ghost, "Challenge mode", "Ghost",

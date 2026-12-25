@@ -64,7 +64,7 @@ namespace p2sr::fullgame {
 		m_demo_transport_context = context;
 	}
 
-	// -- the board and its pages --
+	// -- the board --
 
 	void FullgameScreen::request_board( ) {
 		const category_t& category = current( );
@@ -82,7 +82,6 @@ namespace p2sr::fullgame {
 		// a new board: no slot holds a run.
 		m_board_category = category.m_id;
 		m_runs.clear( );
-		m_pages             = { };
 		m_board.m_count     = 0;
 		m_board.m_head[ 0 ] = '\0';
 
@@ -93,19 +92,12 @@ namespace p2sr::fullgame {
 		m_window.m_first    = 0;
 		m_window.m_capacity = static_cast< std::int32_t >( board_window_rows );
 		m_window.m_jump     = 0;
+		m_window.m_total    = 0;
 		++m_window.m_serial;
 
-		ask_page( speedrun::board_top );
-
-		m_board.m_loading = m_pages.m_asking;
+		m_board_request   = m_speedrun.board( m_board_category.c_str( ) );
+		m_board.m_loading = m_board_request != speedrun::invalid_request;
 		copy_text( m_board.m_note, m_board.m_loading ? "Loading the board\xE2\x80\xA6" : "The board couldn't load" );
-		show_more( );
-	}
-
-	void FullgameScreen::ask_page( std::int32_t top ) {
-		m_board_request  = m_speedrun.board( m_board_category.c_str( ), top );
-		m_pages.m_asking = m_board_request != speedrun::invalid_request;
-		m_pages.m_failed = !m_pages.m_asking;
 	}
 
 	bool FullgameScreen::poll_board( ) {
@@ -129,22 +121,15 @@ namespace p2sr::fullgame {
 	}
 
 	void FullgameScreen::take_answer( speedrun::result_t& result ) {
-		using speedrun::status_t;
-		const bool loaded     = result.m_status == status_t::ok || result.m_status == status_t::stale;
-		const bool first_page = m_pages.m_top == 0;
-
 		m_board_request   = speedrun::invalid_request;
 		m_board.m_loading = false;
 
-		// a later page appends to the runs held.
-		take_page( m_pages, loaded ? &result.m_runs : nullptr, m_runs );
+		// none when speedrun.com couldn't be asked; the note says why.
+		m_runs           = std::move( result.m_runs );
+		m_window.m_total = static_cast< std::int32_t >( m_runs.size( ) );
 		fill_rows( );
 		format_board_head( m_runs.size( ), m_board.m_head, sizeof( m_board.m_head ) );
-		show_more( );
-
-		// only the first page sets the note.
-		if( first_page )
-			show_board_note( result );
+		show_board_note( result );
 	}
 
 	void FullgameScreen::show_board_note( const speedrun::result_t& result ) {
@@ -172,19 +157,6 @@ namespace p2sr::fullgame {
 		}
 	}
 
-	void FullgameScreen::show_more( ) {
-		const auto runs = static_cast< std::int32_t >( m_runs.size( ) );
-		const bool more = runs > 0 && ( m_pages.m_asking || m_pages.m_failed );
-
-		// it keeps its row while it fades out under the new runs.
-		if( more && !m_board.m_more )
-			m_board.m_more_row = runs;
-
-		m_board.m_more        = more;
-		m_board.m_more_failed = m_pages.m_failed;
-		m_window.m_total      = runs + ( more ? 1 : 0 );
-	}
-
 	// -- scrolling --
 
 	void FullgameScreen::fill_rows( ) {
@@ -204,12 +176,6 @@ namespace p2sr::fullgame {
 		m_window.m_first = std::clamp( first, 0, std::max( 0, total - m_window.m_capacity ) );
 		fill_rows( );
 
-		// does the window come near the end of the runs held?
-		const std::int32_t window_end = m_window.m_first + static_cast< std::int32_t >( m_board.m_count );
-		if( const std::int32_t top = next_page( m_pages, m_runs.size( ), window_end ) )
-			ask_page( top );
-
-		show_more( );
 		publish_rows( );
 	}
 
@@ -223,21 +189,12 @@ namespace p2sr::fullgame {
 		scroll_board( row_window_around( total, m_window.m_capacity, row ) );
 	}
 
-	void FullgameScreen::retry_board( ) {
-		if( const std::int32_t top = retry_page( m_pages ) )
-			ask_page( top );
-
-		show_more( );
-		publish_rows( );
-	}
-
-	// a scroll changes the rows, the window and the loading row only: the
-	// rest of the screen's model isn't read again.
+	// a scroll changes the rows and the window only: the rest of the screen's model isn't read again.
 	void FullgameScreen::publish_rows( ) {
 		if( !m_sources.m_ui || m_model == invalid_model )
 			return;
 
-		for( const char* name : { "board_rows", "board_window", "board_more", "board_more_failed", "board_more_row" } )
+		for( const char* name : { "board_rows", "board_window" } )
 			m_sources.m_ui->dirty( m_model, name );
 	}
 

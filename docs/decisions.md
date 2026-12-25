@@ -24,6 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · No new release until the maintainer asks for one
+**Decision:** no release is published for now, pre-releases included, until the maintainer asks for the next one.
+0.1.0-beta.13 was public for a few minutes and is a draft again.
+**Means:** it replaces the part about releases in "The agent goes ahead without asking" of the same day. The rest of that
+entry stays, and so do the checks before a release.
+
+### 2026-12-25 · maintainer · The Full game board loads whole, and the game's own timer sits under HUD
+**Decision:** the Board tab's head says how many runs speedrun.com has, not how many are loaded, and the credit under the
+list goes, as the head names speedrun.com already. The switch for the game's own challenge mode timer is on Settings >
+HUD & crosshair.
+**Means:** the board is asked for once, with every run: the longest, Single Player with 1,377 runs, is 357 KB and took
+0.5 s. This replaces the pages of "The Full game board scrolls through the whole speedrun.com board" (2026-12-20). The
+Challenge mode page of the settings had only that one row and is gone.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · Workshop maps download into the client's own folder
 **Decision:** a map the player picks on the Workshop page is downloaded through Steam into `<user data>/workshop/`, never
 into the Portal 2 folder. The maps there may take 5 GB at first, which a setting changes: the ones not played for longest

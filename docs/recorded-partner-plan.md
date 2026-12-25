@@ -292,7 +292,7 @@ panel and watch flow, and it is useful on its own, before part 1 lands.
 
   Single Player also has a filter variable `r8rooe08` (Quicksaves). Chapters and courses are
   level boards and stay out of this part.
-- **A board:** `/leaderboards/om1mw4d2/category/<cat>?var-<var>=<value>&top=<n>&embed=players`.
+- **A board:** `/leaderboards/om1mw4d2/category/<cat>?var-<var>=<value>&embed=players`.
   `/runs?game=…&category=…&status=verified` mixes the coop subcategories, so the board endpoint
   is the one to use.
 - **A run:** `id`, `weblink`, `times.primary_t` (seconds), `date`, `players` (a coop run is one

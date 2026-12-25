@@ -143,7 +143,7 @@ namespace p2sr::tests {
 			// the row as it appears.
 			const setting_id_t    setting = config.find( "feature_stock_cm_timer" );
 			const setting_info_t* info    = config.info( setting );
-			if( !( info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "Timer" ) == 0 &&
+			if( !( info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "HUD" ) == 0 &&
 			       std::strcmp( info->m_label, "Game's own timer" ) == 0 && !config.toggle( setting ) &&
 			       client.value == 0 && client.applied == 1 ) )
 				return false;
@@ -172,7 +172,7 @@ namespace p2sr::tests {
 			return held;
 		}
 
-		// the signature against both clients (docs/re/cm_hud.md). the row is off by default, under Timer; switching it
+		// the signature against both clients (docs/re/cm_hud.md). the row is off by default, under HUD; switching it
 		// reaches the client, and the hooked test keeps the game's yes only while it is on.
 		bool test_stock_cm_timer( ) {
 			// CHUDChallengeStats::ShouldDraw, 0x103b1b40, whole.
