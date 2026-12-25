@@ -128,6 +128,7 @@ namespace p2sr::tests {
 		    console_tests,
 		    chat_tests,
 		    modpacks_tests,
+		    modpacks_unread_tests,
 		    modpacks_run_tests,
 		    update_check_tests,
 		    update_staging_tests,

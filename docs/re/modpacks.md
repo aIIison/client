@@ -832,8 +832,8 @@ modpack only when it is approved or every file it supplies is a texture on the r
 list ([Allowed textures in Run mode](#allowed-textures-in-run-mode-1338)). One still mounted in
 Run mode makes the run unverified; it finishes and submits (#1455).
 
-- **Approved by content.** A modpack's manifest is every file in its folder (or the VPK that is
-  the modpack, with its archives), each file's path as `normalize_path` spells it and its
+- **Approved by content.** A modpack's manifest is every file in its folder that the client can
+  list (or the VPK that is the modpack, with its archives), each file's path as `normalize_path` spells it and its
   BLAKE3 hash (`modpack_approval.h`, #1454). It is approved only when that manifest is exactly an entry of
   the list compiled into the client (`approved_modpacks.cpp`, covered by the demos' checksum of
   the client's binaries, like #979's first-party mods), whatever the folder is called. A file

@@ -9,7 +9,6 @@
 #include "events.h"
 #include "files.h"
 #include "filesystem/file_system.h"
-#include "linux_build.h"
 #include "materialsystem/material_system.h"
 #include "modpacks/modpack_files.h"
 #include "modpacks/modpack_scan.h"
@@ -26,7 +25,6 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -644,51 +642,6 @@ namespace p2sr::tests {
 			       same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == first.m_generation;
 		}
 
-		// a file in the modpacks folder with a path write_in can't take.
-		bool write_wide( const TempFolder& folder, const wchar_t* name ) {
-			const fs::path  file = fs::u8path( folder.file( "modpacks" ) ) / name;
-			std::error_code error;
-			fs::create_directories( file.parent_path( ), error );
-			std::ofstream{ file } << "x";
-
-			return fs::exists( file, error );
-		}
-
-		// Windows takes names no text can hold, here with half of a UTF-16 pair. a modpack with one is left out, shown
-		// with a '?'; a modpack's file with one isn't loaded, only counted. the scan goes on.
-		bool test_broken_names( ) {
-			if( os::linux_build )
-				return true;
-
-			// a modpack in two files and one with a good file. such names next to them, and inside: a file's, a
-			// folder's and a VPK's.
-			const TempFolder folder{ "modpacks_broken_names" };
-
-			bool ok = write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( { { "a.vmt", 1, 3, 0 } } ) ) &&
-			          write_in( folder, "modpacks/pack_000.vpk", "one" ) &&
-			          write_in( folder, "modpacks/loose/materials/good.vmt", "good" );
-
-			for( const wchar_t* name : { L"b\xD800.vpk", L"HD\xD800/a.vmt", L"loose/materials/bad\xD800.vmt",
-			                             L"loose/materials/deep\xD800/inside.vmt", L"loose/own\xD800.vpk" } )
-				ok = ok && write_wide( folder, name );
-
-			scan_job_t job;
-			job.m_packs_folder         = folder.file( "modpacks" );
-			job.m_cache_folder         = folder.file( "cache" );
-			job.m_order                = parse_order( "loose:1,pack_dir.vpk:0" );
-			const scan_result_t result = scan( job );
-			if( !ok || result.m_packs.size( ) != 2 || result.m_mounts.size( ) != 1 )
-				return false;
-
-			// the good file alone is mounted and in the manifest.
-			const pack_info_t& loose = result.m_packs[ 0 ];
-
-			return loose.m_error.empty( ) && loose.m_materials == 1 && loose.m_vpks == 0 && loose.m_unused == 3 &&
-			       loose.m_manifest.size( ) == 1 && loose.m_manifest[ 0 ].m_path == "materials/good.vmt" &&
-			       result.m_mounts[ 0 ].m_files.size( ) == 1 &&
-			       result.m_left_out == std::vector< std::string >{ "HD?", "b?.vpk" };
-		}
-
 		// the line for these names has them as in shown, then what a name may have and what to do.
 		bool names_shown( const std::vector< std::string >& names, const std::string& shown ) {
 			const std::string rule = ". A modpack's name can only have English letters, digits, spaces, _ - and ., 48 characters at most. ";
@@ -1032,7 +985,6 @@ namespace p2sr::tests {
 		    { "modpacks vpk directory", &test_vpk_directory },
 		    { "modpacks own vpks", &test_pack_vpks },
 		    { "modpacks vpks in the modpacks folder", &test_top_vpks },
-		    { "modpacks names that are no text", &test_broken_names },
 		    { "modpacks left out", &test_left_out_text },
 		    { "modpacks past the end of the list", &test_not_shown_text },
 		    { "modpacks page", &test_page },

@@ -72,6 +72,15 @@ namespace p2sr::modpacks {
 			return text;
 		}
 
+		// a path for a modpack's row on the page, which holds 255 bytes: a long one is cut, so that what is said about it
+		// still shows.
+		std::string shown_path( const std::string& path ) {
+			char cut[ 160 ];
+			copy_text( cut, path );
+
+			return path.size( ) < sizeof( cut ) ? path : cut + std::string{ "\xE2\x80\xA6" };
+		}
+
 		bool same_files( const std::vector< file_state_t >& left, const std::vector< loose_file_t >& right ) noexcept {
 			if( left.size( ) != right.size( ) )
 				return false;
@@ -229,18 +238,54 @@ namespace p2sr::modpacks {
 			kind.push_back( std::move( file ) );
 		}
 
+		// a folder of a modpack whose files can't be listed, for the modpack's row: the first one is enough.
+		void note_unread( pack_info_t& info, const fs::path& pack, const fs::path& folder, const std::error_code& error ) {
+			if( !info.m_error.empty( ) )
+				return;
+
+			// where it is in the modpack, or the modpack's own folder.
+			std::string path;
+			if( folder == pack || !path_to_text( folder.lexically_relative( pack ), path ) )
+				path = name_text( folder );
+
+			const char* why = error == std::errc::permission_denied ? "the client has no access to it"
+			                                                        : "its path may be too long";
+
+			info.m_error = "the folder " + shown_path( path ) + " isn't loaded: " + why;
+		}
+
+		// whether a folder's files can be listed; when they can't, the modpack's row says so.
+		bool listable( const fs::path& pack, const fs::path& folder, pack_info_t& info ) {
+			std::error_code              error;
+			const fs::directory_iterator first{ folder, error };
+			if( error )
+				note_unread( info, pack, folder, error );
+
+			return !error;
+		}
+
 		// what a modpack's folder holds, counted for its row.
 		pack_files_t list_pack( const fs::path& folder, pack_info_t& info ) {
-			pack_files_t    files;
-			path_list_t     top_vpks;
-			std::error_code error;
+			pack_files_t files;
+			path_list_t  top_vpks;
+			if( !listable( folder, folder, info ) )
+				return files;
 
+			std::error_code                        error;
 			fs::recursive_directory_iterator       it{ folder, fs::directory_options::skip_permission_denied, error };
 			const fs::recursive_directory_iterator end;
 			for( ; !error && it != end; it.increment( error ) ) {
+				// a folder that can't be opened would end the walk: it is passed over.
+				if( it->is_directory( error ) && !listable( folder, it->path( ), info ) )
+					it.disable_recursion_pending( );
+
 				if( it->is_regular_file( error ) )
 					list_file( *it, folder, files, top_vpks, info );
 			}
+
+			// it ended early all the same.
+			if( error && info.m_error.empty( ) )
+				info.m_error = "its folder can't be read to the end";
 
 			sort_loose( files.m_loose );
 			sort_loose( files.m_sounds );
@@ -584,7 +629,7 @@ namespace p2sr::modpacks {
 			// one file after the other, each with its entry in the directory.
 			for( const loose_file_t& file : files ) {
 				if( !read_file( folder + "/" + file.m_source, bytes, max_loose_file ) ) {
-					error = file.m_source + " can't be read";
+					error = shown_path( file.m_source ) + " can't be read";
 					return false;
 				}
 
