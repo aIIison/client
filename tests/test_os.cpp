@@ -285,6 +285,51 @@ namespace p2sr::tests {
 			       os::environment_variable( "P2SR_TEST_NOT_SET_ANYWHERE" ).empty( );
 		}
 
+		// what remember_boot keeps for a restart doesn't stay for the other tests.
+		void forget_boot( ) {
+			for( const char* name : { "P2SR_BOOT_PATH", "P2SR_BOOT_ARGUMENTS", "P2SR_BOOT_COMMAND_LINE" } )
+				os::set_environment_variable( name, "" );
+		}
+
+		// whether a process ("self" for this one) has the file open, as Linux tells it.
+		bool file_open_in( const std::string& process, const std::filesystem::path& file ) {
+			std::error_code error;
+			for( const auto& entry : std::filesystem::directory_iterator{ "/proc/" + process + "/fd", error } ) {
+				if( std::filesystem::read_symlink( entry.path( ), error ) == file )
+					return true;
+			}
+
+			return false;
+		}
+
+		// the program a restart starts has none of the game's files open. on Windows no program gets them unasked.
+		bool test_restart_files( ) {
+			if( !os::linux_build )
+				return true;
+
+			TempFolder        folder{ "restart_files" };
+			const std::string name = folder.file( "game.vpk" );
+			std::ofstream     game{ name };
+
+			// a program that stays for a moment, in p2sr's place.
+			os::remember_boot( "/bin/sleep", "2" );
+			std::uint32_t     started{ };
+			std::string       problem;
+			const bool        starts  = os::relaunch_after_exit( started, problem );
+			const std::string process = std::to_string( started );
+
+			// both have what they print to.
+			const std::filesystem::path file  = std::filesystem::canonical( name );
+			const bool                  here  = file_open_in( "self", file );
+			const bool                  there = file_open_in( process, file );
+			const bool                  runs  = std::filesystem::exists( "/proc/" + process + "/fd/1" );
+
+			game.close( );
+			forget_boot( );
+
+			return starts && runs && here && !there;
+		}
+
 		// a restart is inside a container when the first start saw its files through another mount namespace. only
 		// Linux has them.
 		bool test_restart_in_container( ) {
@@ -303,9 +348,7 @@ namespace p2sr::tests {
 			os::set_environment_variable( first, "" );
 			const bool unknown = os::restarted_in_container( );
 
-			// nothing of it stays for the other tests.
-			for( const char* name : { "P2SR_BOOT_PATH", "P2SR_BOOT_ARGUMENTS", "P2SR_BOOT_COMMAND_LINE" } )
-				os::set_environment_variable( name, "" );
+			forget_boot( );
 
 			return !at_start && inside == os::linux_build && !unknown;
 		}
@@ -871,6 +914,7 @@ namespace p2sr::tests {
 		    { "environment_default", test_environment_default },
 		    { "environment_list", test_environment_list },
 		    { "restart_in_container", test_restart_in_container },
+		    { "restart_files", test_restart_files },
 		    { "sync_file", test_sync_file },
 		    { "open_shared", test_open_shared },
 		    { "shell_refusals", test_shell_refusals },

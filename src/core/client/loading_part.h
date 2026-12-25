@@ -46,11 +46,12 @@ namespace p2sr {
 
 		// -- the boot screen --
 
-		bool start_boot_screen( );
-		bool boot_ready( ) const;
-		void boot_closed( std::int64_t shown_us );
-		void install_startup_picture( );
-		void startup_stage( const char* stage );
+		bool  start_boot_screen( );
+		float cover_percent( ) const;
+		bool  boot_ready( ) const;
+		void  boot_closed( std::int64_t shown_us );
+		void  install_startup_picture( );
+		void  startup_stage( const char* stage );
 
 		// -- the one-click restarts (loading_restart.cpp) --
 
