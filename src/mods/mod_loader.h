@@ -80,7 +80,7 @@ namespace p2sr::mods {
 		const fullgame::Timer* m_fullgame_timer;
 
 		// the client's own folder: first-party mods ship in its mods/ folder and load before the user's.
-		// null loads only the user's.
+		// null loads only the user's. when its mods/ is the user's too, that folder is read once, as the user's.
 		const char* m_client_folder;
 
 		// the native mods that count as first-party, by library hash, ended by a null id. null: the build's
@@ -112,7 +112,7 @@ namespace p2sr::mods {
 		bool         m_practice_only;              // off in Run mode
 		bool         m_enabled;                    // the switch now: what the next start does
 		bool         m_enabled_at_start;           // the switch when this start read it
-		bool         m_first_party;                // native: its library's hash is on the build's list; content: in the client's folder
+		bool         m_first_party;                // native: its library's hash is on the build's list; content: in the client's own mods/, unless that is the user's too
 		std::string  m_sha256;                     // a native mod's library hash, as hex; empty for content or an unreadable library
 
 		std::string m_status_text;  // the loaded mod's own line (set_status); empty when none
@@ -269,7 +269,7 @@ namespace p2sr::mods {
 		mod_services_t                               m_services{ };
 		std::vector< std::unique_ptr< instance_t > > m_mods;
 		std::vector< mod_status_t >                  m_failed;       // folders that never became instances
-		std::vector< std::string >                   m_client_mods;  // the folder names in <client>/mods
+		std::vector< std::string >                   m_client_mods;  // the folder names in <client>/mods, when it isn't the user's
 		run_mode_t                                   m_mode{ run_mode_t::run };
 		p2sr_game_state_t                            m_state{ };
 		bool                                         m_listening_frame{ };

@@ -7,6 +7,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "held_files.h"
+#include "linux_build.h"
 #include "mod_loader.h"
 #include "mod_manifest.h"
 #include "mods_screen.h"
@@ -20,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -1076,6 +1078,61 @@ namespace p2sr::tests {
 			return loaded && refused && switchable && shown && only_user && badge;
 		}
 
+		// with one mods folder for the client and the user, each mod in it loads once, and the native one on the build's
+		// list still counts as first-party.
+		bool loads_once( const std::string& client, const std::string& user, const char* hash ) {
+			const mods::first_party_mod_t list[]{ { "test_mod", hash }, { nullptr, nullptr } };
+			Events                        events;
+			FakeConsole                   console;
+			mods::ModLoader               loader;
+			mods::mod_services_t          services{ };
+			services.m_events           = &events;
+			services.m_console          = &console;
+			services.m_user_data        = user.c_str( );
+			services.m_client_folder    = client.c_str( );
+			services.m_first_party_mods = list;
+
+			if( !loader.start( services ) )
+				return false;
+
+			const std::vector< mods::mod_status_t > all    = loader.status( );
+			const mods::mod_status_t*               own    = find_party( all, "own", false );
+			const mods::mod_status_t*               native = find_party( all, "test_mod", true );
+			const bool                              loaded = own && own->m_loaded && native && native->m_loaded;
+			const bool                              ours   = row_says_built_in( native ) && !loader.unverified_loaded( );
+			const std::size_t                       listed = all.size( );
+			loader.stop( );
+
+			return listed == 2 && loaded && ours;
+		}
+
+		// the client installed into the user data folder, as on Linux by default.
+		bool test_client_in_user_folder( ) {
+			mod_folder_t both;
+			both.write( "own", "mod.json", manifest( "own", "" ) );
+
+			std::string hash;
+			if( !both.install_test_mod( ) || !file_sha256( test_mod_library( both ), hash ) )
+				return false;
+
+			// the client takes its folder from its own path, so the two may be written differently.
+			const std::string user = both.path( );
+			if( !loads_once( user, user, hash.c_str( ) ) || !loads_once( user + "/mods/..", user, hash.c_str( ) ) )
+				return false;
+
+			// or one is a link to the other. Windows makes a link only with extra rights: without them this case is skipped.
+			const TempFolder links{ "mod_links" };
+			const fs::path   link = fs::u8path( links.path( ) ) / "client";
+			std::error_code  error;
+			fs::create_directory_symlink( fs::u8path( user ), link, error );
+			if( error ) {
+				std::printf( "    mod client in user folder: skipped the link (%s)\n", error.message( ).c_str( ) );
+				return !os::linux_build;
+			}
+
+			return loads_once( link.u8string( ), user, hash.c_str( ) );
+		}
+
 		// the one loaded mod is test_mod, first-party or not, and everything that reports it agrees.
 		bool only_test_mod( mods::ModLoader& loader, bool first_party ) {
 			const std::vector< mods::mod_status_t > all    = loader.status( );
@@ -1418,6 +1475,7 @@ namespace p2sr::tests {
 		    { "mod switch", test_switch },
 		    { "mod first party", test_first_party },
 		    { "mod first party by hash", test_first_party_hash },
+		    { "mod client in user folder", test_client_in_user_folder },
 		    { "mod build first party list", test_build_first_party_list },
 		    { "mod content approval", test_content_approval },
 		    { "mod content held", test_content_held },
