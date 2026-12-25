@@ -120,6 +120,23 @@ namespace p2sr {
 	}
 
 	namespace {
+		// over the file that has the name. Windows refuses that while an antivirus still reads that file from the save
+		// before, for some milliseconds, so it is tried again for about a tenth of a second.
+		bool rename_over( const fs::path& from, const fs::path& to ) {
+			constexpr int                       tries{ 10 };
+			constexpr std::chrono::milliseconds pause{ 10 };
+
+			std::error_code error;
+			fs::rename( from, to, error );
+
+			for( int attempt = 1; attempt < tries && error == std::errc::permission_denied; ++attempt ) {
+				std::this_thread::sleep_for( pause );
+				fs::rename( from, to, error );
+			}
+
+			return !error;
+		}
+
 		bool write_replacing( const std::string& path, const std::string& text, bool durable ) {
 			const fs::path target    = fs::u8path( path );
 			fs::path       temporary = target;
@@ -134,18 +151,13 @@ namespace p2sr {
 			file.close( );
 
 			// for a durable write it has to be on the disk before it gets the file's name.
-			std::error_code error;
-			bool            replaced = file && ( !durable || os::sync_file( temporary.u8string( ) ) );
+			const bool written = file && ( !durable || os::sync_file( temporary.u8string( ) ) );
 
-			// put it in the file's place.
-			if( replaced ) {
-				fs::rename( temporary, target, error );
-				replaced = !error;
-			}
+			// put it in the file's place. one that didn't get there doesn't stay.
+			if( !written || !rename_over( temporary, target ) ) {
+				std::error_code ignored;
+				fs::remove( temporary, ignored );
 
-			// one that didn't get there doesn't stay.
-			if( !replaced ) {
-				fs::remove( temporary, error );
 				return false;
 			}
 

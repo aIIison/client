@@ -397,8 +397,13 @@ namespace p2sr::custom_actions {
 	}
 
 	void CustomActions::remove( ) {
+		// a change that didn't get into the file has its last chance now.
+		if( m_unsaved )
+			write( );
+
 		m_path.clear( );
 		m_read_only = false;
+		m_unsaved   = false;
 		m_actions.clear( );
 		m_held_keys.clear( );
 		m_remaps.clear( );
@@ -409,11 +414,14 @@ namespace p2sr::custom_actions {
 	bool CustomActions::changed( ) {
 		++m_serial;
 		follow_filter( m_remaps.active( ) );
-
-		if( !m_path.empty( ) && !m_read_only )
-			write_file_durable( m_path, actions_text( m_actions ) );
+		write( );
 
 		return true;
+	}
+
+	void CustomActions::write( ) {
+		if( !m_path.empty( ) && !m_read_only )
+			m_unsaved = !write_file_durable( m_path, actions_text( m_actions ) );
 	}
 
 	// -- the list --

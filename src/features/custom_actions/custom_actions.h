@@ -241,7 +241,8 @@ namespace p2sr::custom_actions {
 		active_t  apply( const action_t& action, bool keep, std::int32_t key );
 		void      set_value( const step_t& step, std::uint32_t id, bool keep );
 		void      restore( std::uint32_t id );  // and forgets it
-		bool      changed( );                   // writes the file; always true
+		bool      changed( );                   // after every change: writes the file; always true
+		void      write( );
 
 		std::string             m_path;  // the file; empty: in memory only
 		targets_t               m_targets{ };
@@ -255,5 +256,6 @@ namespace p2sr::custom_actions {
 
 		std::uint32_t m_serial{ };
 		bool          m_read_only{ };  // the file is from a newer client or couldn't be read: never written
+		bool          m_unsaved{ };    // the last change couldn't be written
 	};
 }
