@@ -149,8 +149,8 @@ local player (`player_entity( 0 )`). Both fields are found by name
   - `m_flGravity` scales the entity's gravity: the smallest normal float (`FLT_MIN`) is the
     crouch fly's state.
 - **Used by:** `EngineBridge::give_chapter_setup` (#402), through the fullgame timer when the
-  player spawns on the chapter's first map. That is a tick after the level starts: the spawn
-  sets `m_takedamage` afresh, so a write at the level start is undone (seen in game).
+  player spawns on the chapter's first map in a run, never in challenge mode or a demo (#1941).
+  That is a tick after the level starts: the spawn sets `m_takedamage` afresh, so a write at the level start is undone (seen in game).
   `EngineBridge::set_player_damage` writes `m_takedamage` for either robot: the recorded partner's is
   0 while its run plays (#1552), checked every server tick.
 - **Signature (Windows):** n/a (found by name).
@@ -167,7 +167,9 @@ local player (`player_entity( 0 )`). Both fields are found by name
 - **Confidence:** `observed`.
 - **Status:** `verified in game` on Windows (`tests/game/chapter_betsrighter.ps1`): with
   betsrighter, a hit of 1000 leaves the player alive; without it, the same hit kills and the
-  level reloads.
+  level reloads. In challenge mode it kills with the setup picked too.
+- **In a demo:** neither field is in the send tables a demo holds, and the client's stamps don't name the setups. Only
+  their effect shows: health that a hit doesn't lower, or a player who doesn't come down after a jump.
 - **Risks:** an update that renames a field or changes its type: then nothing is written, and
   the console says the setups couldn't be given.
 

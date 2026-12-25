@@ -3,9 +3,11 @@
 # scripts/game_test.ps1, each with a user data folder of its own whose
 # settings.ini picks Chapter 3, once with "Chapter runs start with betsrighter"
 # on and once off, and checks console.log:
-# - on: the fullgame line shows the run with its setup, and after the killing
-#   hit no map_loaded comes (the player lived);
-# - off: the same hit kills, and the death reloads the level (map_loaded).
+# - on: the hit kills in a challenge mode attempt at the chapter's first chamber,
+#   where the death reloads the level (map_loaded). in the run after it the
+#   fullgame line shows the setup, and after the hit no map_loaded comes (the
+#   player lived);
+# - off: the same hit kills in the run too.
 # Exit code 0 when every check holds.
 #
 #   pwsh tests/game/chapter_betsrighter.ps1
@@ -24,7 +26,7 @@ function Invoke-SetupRun([string]$Config) {
     New-Item -ItemType Directory -Force -Path $data | Out-Null
     Write-TestSettings $data $Config
     $arguments = @{
-        Script = (Join-Path $PSScriptRoot 'chapter_betsrighter.cfg'); DataFolder = $data; TimeoutSeconds = 420
+        Script = (Join-Path $PSScriptRoot 'chapter_betsrighter.cfg'); DataFolder = $data; TimeoutSeconds = 600
     }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
@@ -47,13 +49,17 @@ function Get-Between([string[]]$Lines, [string]$From, [string]$To) {
     return ($Lines[($at + 1)..($end - 1)] -join "`n")
 }
 
-$on = Invoke-SetupRun "fullgame_category = `"sp_ch3`"`nfullgame_chapter_betsrighter = true"
-$off = Invoke-SetupRun "fullgame_category = `"sp_ch3`"`nfullgame_chapter_betsrighter = false"
+# without the leaderboards, so nothing is fetched for the challenge mode attempt.
+$settings = "feature_leaderboards = 0`nfullgame_category = `"sp_ch3`"`nfullgame_chapter_betsrighter ="
+$on = Invoke-SetupRun "$settings true"
+$off = Invoke-SetupRun "$settings false"
 
+$onAttempt = Get-Between $on.Lines '[bets] attempt hit' '[bets] attempt after'
 $onStatus = Get-Between $on.Lines '[bets] status' '[bets] hit'
 $onHit = Get-Between $on.Lines '[bets] hit' '[bets] after'
 $offHit = Get-Between $off.Lines '[bets] hit' '[bets] after'
 $checks = [ordered]@{
+    'on: the hit killed in challenge mode (the level reloaded)' = $onAttempt -match 'event map_loaded'
     'on: the Chapter 3 run runs with betsrighter' = $onStatus -match 'fullgame: Chapter 3: The Return \(sp_ch3\), setups betsrighter, running'
     'on: the hit killed nothing (no reload)' = $onHit -and $onHit -notmatch 'event map_loaded'
     'off: the same hit killed (the level reloaded)' = $offHit -match 'event map_loaded'
@@ -66,6 +72,7 @@ foreach ($check in $checks.GetEnumerator()) {
     $failed = $failed -or -not $check.Value
 }
 if ($failed) {
+    Write-Host "on, attempt: $($onAttempt.Substring(0, [Math]::Min(2000, $onAttempt.Length)))"
     Write-Host "on, status: $onStatus"
     Write-Host "on, hit: $($onHit.Substring(0, [Math]::Min(2000, $onHit.Length)))"
     Write-Host "off, hit: $($offHit.Substring(0, [Math]::Min(2000, $offHit.Length)))"

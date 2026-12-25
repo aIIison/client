@@ -336,6 +336,7 @@ namespace p2sr {
 		sources.m_events = &m_client->events( );
 		sources.m_store  = &m_client->store( );
 		sources.m_config = &m_client->config( );
+		sources.m_state  = &m_client->game_state( );
 
 		// what a chapter run starts with.
 		sources.m_give_setup   = run_callback< &RunPart::give_chapter_setup >;
