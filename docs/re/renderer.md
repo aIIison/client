@@ -10,10 +10,15 @@ Task 0.7 (#18). Feeds the render hook #7 and the boot tasks #6 and #19. Format: 
 | Windows | `bin/shaderapivk.dll` | `90dfb4c5427074aa1f3c4c097aa5711d65323c601c28ede9f4cb25bd4400b868` | image base `0x10000000` |
 | Windows | `bin/dxvk_d3d9.dll` as shipped by the game | `7bf7c95d81ff33b951ff985037401ff5a792474f1e3b9c5d2f521affb92b9073` | on this machine kept as `dxvk_d3d9.dll.p2boost-original` |
 | Windows | `bin/dxvk_d3d9.dll` installed by p2boost | `44a2e749694128710cce3a545c954bd9d986dd6a8ea61bb08d931c2ef0190488` | official DXVK 3.0.2 x86 (the hash p2boost accepts) |
+| Windows | `bin/engine.dll`, build 27196539 | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | [quitting](#quitting-who-ends-the-device) |
+| Windows | `bin/launcher.dll`, build 27196539 | `f3c8ef5b713bdc096c788c2987c07418712aa0c601009540f1c13c16952fbce0` | quitting |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | quitting |
 | Linux | `bin/linux32/shaderapivk.so` | `3c498c16a452e834f112bf8de8143443284c041b3bc282b6164a89be3e300a0d` | imports named, internal functions not; has `TEXTREL` |
 | Linux | `bin/linux32/libdxvk_d3d9.so` | `4e85ee635c0cfe804d6e33ba3c2768efae2637c6d54120799c0bd591cd078945` | stripped; DXVK-native, the game's log says `DXVK: v2.0` |
 | Linux | `bin/linux32/materialsystem.so` | `b3926e4624570baccb87e6cf8eae2971c030a666f965a32bf4e3fec086a18458` | only for the `-vulkan` switch |
 | Linux | `bin/linux32/launcher.so` | `279807f46fe2c9cd62b1c1ff6c17118b9b81257f6aeb54874d89c74967c8757b` | window creation |
+
+In build 27196539, `materialsystem.dll` and `shaderapivk.dll` have other hashes but the same code.
 
 The game folder has no `vulkan-1.dll` (checked: install root and `bin/`), so the Vulkan loader
 comes from Windows (`SysWOW64` for this 32-bit process; inferred, standard loader search).
@@ -40,7 +45,8 @@ materialsystem.dll  -vulkan  ->  shaderapivk.dll  --D3D9 API-->  dxvk_d3d9.dll  
    `ev_7ccc267bd028`, `search_strings` `ev_e8f925467c94`.)
 3. **The shipped DXVK links Vulkan statically.** It imports `VULKAN-1.DLL!vkGetInstanceProcAddr`
    and exports `Direct3DCreate9` and `Direct3DCreate9Ex` (`ev_70ec5ca02e75`, strings
-   `ev_24d4ca4f5617`). No version string was found in it; p2boost's docs call it a 2020-era build.
+   `ev_24d4ca4f5617`). It calls itself `native-1.9.1a-4-g37690dde+`, in the file (`0x215c86`) and in its log: a build
+   of August 2021.
 4. **p2boost's DXVK 3.0.2 differs.** It has no static Vulkan import; it loads `vulkan-1.dll`
    with `LoadLibraryA` ("Failed to load vulkan-1 library."), and also exports
    `Direct3DCreate9On12` / `Direct3DCreate9On12Ex` (`ev_2931a5a91cdb`, `ev_8f0c7b2fba9b`). The
@@ -350,6 +356,48 @@ holds for the game's own, older (v2.0) build.
   after `shaderapivk.so` loads. `inferred` from ELF symbol resolution rules; confirm in the game.
 - Test launches can pass `-nomousegrab` (read by `launcher.so`) so the game never grabs the
   cursor.
+
+---
+
+## Quitting: who ends the device
+
+Every D3D9 object holds a reference on its device, so the device ends with the last of them, on the thread that lets go
+of it. The game gets there in this order (#1930; the addresses are those of build 27196539):
+
+1. The engine's `Host_Shutdown` (`engine.dll` `0x101993c0`, `engine.so` `0x484200`) writes the config and disconnects.
+   `Host_Disconnect` (`0x1019a700`, `0x488f50`) calls `IMaterialSystem::AllowThreading( false )`, which waits for the
+   render thread's last frame, and nothing lets that thread work again.
+2. `Host_Shutdown` runs `ClientDLL_Shutdown`. The client's hook there tells its features that the game quits
+   (`client_shutdown`).
+3. After the rest of `Host_Shutdown` (the engine's menus, the sound, the models) the engine destroys the window
+   (`engine.dll` `0x101fdc10`; `engine.so` `0x57d610`, which calls `launcher.so` `0x370c0`).
+4. The launcher shuts the game's systems down (`launcher.dll` `0x100086d0`). In the material system's part
+   (`materialsystem.dll` `0x1000fee0`) shaderapivk lets go of the device (`shaderapivk.dll` `0x100227e0`).
+5. On Linux SDL closes its connection to the X server (`launcher.so` `0x36a20`), and the game's `main` returns. Only then
+   does the client itself stop (`stop_core`).
+
+What the client still held after step 4 used to end the device after step 5. Each system has its own reason why that is
+wrong, and the client does what each needs in step 2 (`GamePart::leave_device`). The render thread has stopped by then:
+no D3D9 call may run beside another ([loading_thread.md](loading_thread.md#the-device-is-not-multithreaded)).
+
+- **Linux: the device has to end before the connection to the X server closes.** After that, the driver closes a swap
+  chain whose connection is gone: 2 of 12 hidden quits from the menu crashed in libxcb, called by Mesa through DXVK. So
+  the client keeps nothing there, and step 4 ends the device, from the menu and from a level.
+- **Windows: the device mustn't end at all while its pipelines are being built.** After every start DXVK's threads build
+  what its state cache names: about a minute for the 14,845 entries on this PC, longer with fewer cores. DXVK before
+  1.9.3 destroys its pipelines first and stops those threads after that
+  ([its fix](https://github.com/doitsujin/dxvk/commit/3e64e1b3f5)), and the game's `dxvk_d3d9.dll` is 1.9.1. The threads
+  then work with freed memory, and one of them crashes, in the driver (`nvoglv32.dll` `+0xbdd62b`, version 32.0.15.9649)
+  or in DXVK. A hidden game can stay for good after that: the thread waits at Windows' error box, and the others spin on
+  its lock. Right after the start, 2 of 22 quits ended like that, and 6 of 8 on two cores. So the client takes one
+  reference on the device and never gives it back; with it, all of 40 were whole.
+  - That is what the game does itself after a level: after `sp_a1_intro3` it leaves 1758 references of its own, with the
+    client's safe mode as without it. Only a quit from the menu ended the device.
+  - The process's end stops the threads and takes the device along. DXVK stays loaded until then
+    (`D3d9RenderInterface::set_device` holds a reference on the module).
+  - Only a client that draws through the game's own DXVK was hit: with *Newer DXVK* off, or without its file, as in a
+    development build. The client's 3.0.2 has the fix. The device is kept with both, as it costs nothing: with either
+    DXVK the hidden game was gone 0.1 to 0.4 s after the client's last line, with the device kept as without.
 
 ---
 

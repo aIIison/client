@@ -244,12 +244,12 @@ namespace p2sr::sandbox {
 		// --pause: draw a stand-in for the game's frame on the back buffer.
 		void paint_game_frame( std::int32_t width, std::int32_t height );
 
-		// print the HUD timing and the UI's warnings, then detach the UI.
+		// print the HUD timing and the UI's warnings, detach the UI, and look whether it left something on the device.
 		void stop( );
 
-		// what --jumps found.
-		std::size_t jumps( ) const noexcept {
-			return m_jump_check.jumps( );
+		// after stop: whether --jumps found one, or the UI kept something on the device.
+		bool failed( ) const noexcept {
+			return m_jump_check.jumps( ) != 0 || m_kept_device;
 		}
 
 		// --probe: the last probe's report, if a frame ran it.
@@ -265,6 +265,9 @@ namespace p2sr::sandbox {
 
 		const options_t&  m_options;
 		IDirect3DDevice9* m_device{ };
+
+		// what the UI made on the device was still there after it let go.
+		bool m_kept_device{ };
 
 		// --dropdown: opens the first choice row's dropdown on the screen showing.
 		void open_dropdown( );

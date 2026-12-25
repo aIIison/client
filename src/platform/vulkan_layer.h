@@ -48,6 +48,9 @@ namespace p2sr {
 			return m_loaded.load( std::memory_order_acquire );
 		}
 
+		// whether a device made through the layer is still there.
+		bool device_alive( ) const noexcept;
+
 		// the game thread, every frame: whether a window's presents wait for the display
 		// (mat_vsync in a window).
 		void set_window_vsync( bool on ) noexcept {

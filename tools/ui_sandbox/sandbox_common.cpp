@@ -517,6 +517,18 @@ namespace p2sr::sandbox {
 
 		print_probe( );
 		std::printf( "ui warnings: %u\n", backend.warnings( ) );
+
+		// as when the game quits: the UI lets go of the device first. each object there holds a reference on it, and
+		// after that only the one of its maker is left.
+		backend.release_device( );
+		m_cursor.release( );
+		m_device->AddRef( );
+		const unsigned long left = m_device->Release( );
+		m_kept_device            = left != 1;
+
+		if( m_kept_device )
+			std::printf( "the UI kept something on the device: %lu references instead of 1\n", left );
+
 		backend.detach( );
 	}
 

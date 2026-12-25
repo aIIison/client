@@ -161,7 +161,7 @@ The comparison p2boost made (above) needs a normal, visible start and is still t
 
 ### Newer DXVK (`newer_dxvk`)
 
-**Problem.** Portal 2 ships a 2020-era DXVK whose per-draw translation cost
+**Problem.** Portal 2 ships a DXVK of 2021 (1.9.1) whose per-draw translation cost
 dominates CPU-bound scenes. GPU utilization stays low while the CPU feeds
 draws.
 

@@ -147,15 +147,19 @@ What `p2sr_status` prints is in `client_status.cpp`.
 
 ### When the game ends
 
-Every way out (Quit in our menu, the game's own `quit`, the window's close button, a restart) ends with
-the game's main returning.
+Every way out (Quit in our menu, the game's own `quit`, the window's close button, a restart) shuts the
+game's client.dll down first and ends with the game's main returning.
 
-1. `boot( )` in `src/boot/main_windows.cpp` then calls `p2sr_core_stop`; on Linux `start_then_main( )` in
-   `src/core/library_entry_linux.cpp` does the same.
-2. `stop_core( )` in `src/core/core_start.cpp` runs `Client::shutdown( )` and waits until the settings are
+1. `EngineBridge::Shutdown( )` (`src/engine/bridge/engine_bridge.cpp`) dispatches `client_shutdown`. The UI lets go
+   of the graphics device here (`GamePart::leave_device`, `src/core/client/game_display.cpp`), not at the end:
+   [renderer.md](re/renderer.md#quitting-who-ends-the-device) says why.
+2. After the game's main, `boot( )` in `src/boot/main_windows.cpp` calls `p2sr_core_stop`; on Linux
+   `start_then_main( )` in `src/core/library_entry_linux.cpp` does the same.
+3. `stop_core( )` in `src/core/core_start.cpp` runs `Client::shutdown( )` and waits until the settings are
    on disk. This has to happen before the process ends: Windows ends all other threads first, the ones
-   that save included. DXVK's threads still run here as well. The log then says `client stopped: everything is saved`.
-3. After a restart, the new `p2sr.exe` waits for the old process to be gone, so whatever the client does
+   that save included. On Windows DXVK's threads still run here as well. The log then says
+   `client stopped: everything is saved`.
+4. After a restart, the new `p2sr.exe` waits for the old process to be gone, so whatever the client does
    here makes a restart longer. A worker that is joined here must stop soon when asked.
 
 ### One frame
