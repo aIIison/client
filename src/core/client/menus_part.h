@@ -107,9 +107,24 @@ namespace p2sr {
 		void board_panel( const char* map, boards::board_panel_t& panel );
 		bool compare_with_run( const char* map, std::int32_t row );
 
-		// -- the Workshop page --
+		// -- the Workshop page and the panel at a workshop map's end (menus_workshop.cpp) --
+
+		workshop::page_sources_t workshop_sources( );
 
 		std::int32_t workshop_pb( const workshop::map_t& map ) const;
+		std::string  workshop_file( std::uint64_t number ) const;
+
+		bool play_workshop_map( const char* map );
+		bool start_workshop_map( const char* map, const char* );
+		bool restart_workshop_map( );
+		bool leave_workshop_map( );
+
+		// the map that runs was started from the page.
+		bool from_workshop_page( ) const;
+
+		void next_workshop_map( workshop::next_map_t& next ) const;
+		bool play_next_workshop_map( );
+		bool start_next_workshop_map( const char* map, const char* );
 
 		// -- the run-finished panel (menus_browser.cpp) --
 
@@ -120,7 +135,6 @@ namespace p2sr {
 
 		void timer_finished( const timer_finish_event_t& event );
 		bool restart_run( );
-		bool restart_workshop_map( );
 		bool next_chamber( const char* map );
 		bool watch_finished_demo( const char* title );
 
@@ -171,6 +185,10 @@ namespace p2sr {
 		bool load_picked_chamber( const char* map, const char* );
 		bool practice_session( ) const;
 		bool back_to_practice( );
+
+		// the screen the session was started from, and leaving the map for it.
+		const char* picker( ) const;
+		bool        back_to_picker( );
 
 		bool start_session_panel( );
 		void read_session_where( settings::session_where_t& where ) const;

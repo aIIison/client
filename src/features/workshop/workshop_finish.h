@@ -14,8 +14,15 @@ namespace p2sr::workshop {
 	// the panel, as RML binds it.
 	struct finish_view_t : cm::finish_result_t {
 		char m_name[ max_map_name ];
-		bool m_can_go_on;  // there is still a picture to go on with, so the panel can be closed
-		bool m_has_next;   // there is a next map
+		bool m_can_go_on;         // there is still a picture to go on with, so the panel can be closed
+		bool m_has_next;          // there is a next map on this PC
+		char m_next_note[ 192 ];  // why Next map can't act when the list goes on; else ""
+	};
+
+	// the map after this one, in the list it was started from.
+	struct next_map_t {
+		bool m_here{ };         // it is on this PC, so it can start
+		char m_note[ 192 ]{ };  // why it can't start; "" when it can, or without a next map
 	};
 
 	void build_finish( const result_t& result, finish_view_t& view );
@@ -26,8 +33,8 @@ namespace p2sr::workshop {
 		bool ( *m_restart )( void* context );
 		bool ( *m_leave )( void* context );
 
-		// the map after this one: whether there is one, and starting it.
-		bool ( *m_has_next )( void* context );
+		// the map after this one, and starting it.
+		void ( *m_read_next )( void* context, next_map_t& next );
 		bool ( *m_next )( void* context );
 	};
 
@@ -74,7 +81,7 @@ namespace p2sr::workshop {
 	private:
 		bool bind_model( );
 		void hide( );
-		void leave( bool ( *action )( void* context ), const char* failed );
+		void read_next( );
 		void notice( const char* text );
 		void on_frame( const frame_event_t& event );
 

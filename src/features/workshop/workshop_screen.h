@@ -2,6 +2,7 @@
 
 #include "elements/row_window.h"
 #include "events.h"
+#include "menus/return_watch.h"
 #include "menus/screen_shared.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -46,6 +47,9 @@ namespace p2sr::workshop {
 		void ( *m_read_download )( void* context, download_t& download ){ };
 		bool ( *m_download )( void* context, const map_t& map ){ };
 		void ( *m_cancel )( void* context ){ };
+
+		// the map_t::m_file of a map on this PC, by its number; empty when it isn't here.
+		std::string ( *m_find_file )( void* context, std::uint64_t id ){ };
 
 		// starts the map: map_t::m_file.
 		bool ( *m_play )( void* context, const char* file ){ };
@@ -104,7 +108,22 @@ namespace p2sr::workshop {
 			return m_open;
 		}
 
+		// right after a map started here was told to end: the page opens over the main menu, with the list, the search and
+		// the marked map it had. false when it can't.
+		bool open_after_leaving( );
+
 		void set_badge( const run_mode::badge_t& badge );
+
+		// -- the map started from here --
+
+		// whether this is the map Play started last.
+		bool played( const char* map ) const noexcept;
+
+		// the one after it in the list. null at the list's end; more: Steam has more maps, which only the open page asks for.
+		const map_t* next( bool& more ) const noexcept;
+
+		// this map of the list was started instead, so it is the marked one when the page comes back.
+		void went_on( const char* map );
 
 		// -- what the sources tell --
 
@@ -217,6 +236,9 @@ namespace p2sr::workshop {
 		void        scroll( std::int32_t first );
 		void        press_vote( std::int32_t vote );
 
+		bool show( bool returning );
+		void on_returned( );
+		void show_again( );
 		void on_frame( const frame_event_t& event );
 		void free_pictures( );
 		bool rested( float& rest, float seconds ) noexcept;
@@ -233,6 +255,8 @@ namespace p2sr::workshop {
 		void   show_mark( );
 		void   start( const char* file );
 		map_t* held( std::uint64_t id ) noexcept;
+
+		std::int32_t row_of( const std::string& file ) const noexcept;
 
 		// the values the document shows.
 		void write_rows( );
@@ -284,6 +308,10 @@ namespace p2sr::workshop {
 		// the download, and the map that starts once it is there; 0 for none.
 		download_t    m_download{ };
 		std::uint64_t m_play_after{ };
+
+		// the map Play started last, and the way back from it.
+		std::string m_played;
+		ReturnWatch m_return;
 
 		Pictures m_pictures;
 

@@ -679,8 +679,12 @@ namespace p2sr::tests {
 			return finish_action( context, "next" );
 		}
 
-		bool there_is_one( void* ) {
-			return true;
+		void next_is_here( void*, workshop::next_map_t& next ) {
+			next.m_here = true;
+		}
+
+		void next_is_away( void*, workshop::next_map_t& next ) {
+			copy_text( next.m_note, "The next map isn't on this PC yet" );
 		}
 
 		bool refuse( void* context ) {
@@ -741,13 +745,18 @@ namespace p2sr::tests {
 			const bool none = !rig.m_panel.view( ).m_has_next && rig.key_does( ui_key::n, "" ) &&
 			                  rig.key_does( ui_key::w, "" ) && rig.m_panel.showing( );
 
-			// a map to go on to.
-			rig.m_actions.m_has_next = there_is_one;
-			rig.m_actions.m_next     = log_next_map;
-			const bool next          = rig.install( ) && rig.key_does( ui_key::n, "next;" ) && rig.m_panel.view( ).m_has_next &&
-			                  !rig.m_panel.showing( );
+			// one that isn't on this PC says so.
+			rig.m_actions.m_read_next = next_is_away;
+			rig.m_actions.m_next      = log_next_map;
+			const bool away           = rig.install( ) && rig.key_does( ui_key::n, "" ) && !rig.m_panel.view( ).m_has_next &&
+			                  text_is( rig.m_panel.view( ).m_next_note, "The next map isn't on this PC yet" );
 
-			return all_checks( "workshop finish keys", { opens, closes, none, next } );
+			// a map to go on to. the panel stays until this one goes.
+			rig.m_actions.m_read_next = next_is_here;
+			const bool next           = rig.install( ) && rig.key_does( ui_key::n, "next;" ) &&
+			                  rig.m_panel.view( ).m_has_next && rig.m_panel.showing( ) && rig.m_panel.holding( );
+
+			return all_checks( "workshop finish keys", { opens, closes, none, away, next } );
 		}
 
 		// nothing behind it but a black picture: only the buttons that do something close it.

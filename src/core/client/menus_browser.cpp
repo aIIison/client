@@ -240,11 +240,6 @@ namespace p2sr {
 		return m_client->run( ).request_restart( );
 	}
 
-	// the panel may still hold the pause.
-	bool MenusPart::restart_workshop_map( ) {
-		return m_client->run( ).request_restart( RunPart::restart_t::resume_and_reload );
-	}
-
 	bool MenusPart::next_chamber( const char* map ) {
 		// leaving to the menu ended the session with a recorded partner: this carries it on.
 		if( m_client->coop( ).m_recorded_partner.left_to_menu( ) )
@@ -278,21 +273,5 @@ namespace p2sr {
 			console_print( "[p2sr] run finished: watch demo couldn't play: %s\n", path.c_str( ) );
 
 		return played;
-	}
-
-	// -- the panel at a workshop map's end --
-
-	void MenusPart::install_workshop_finish( ) {
-		workshop::finish_actions_t actions{ };
-		pause_behind( actions );
-
-		// its buttons. nothing knows a map after this one, so Next map has none.
-		actions.m_restart = menus_callback< &MenusPart::restart_workshop_map >;
-		actions.m_leave   = menus_callback< &MenusPart::leave_map >;
-
-		const bool installed = m_workshop_finish.install( &m_client->ui( ), &m_client->events( ), actions );
-
-		m_client->require( installed,
-		                   "the panel at a workshop map's end couldn't start: the UI refused its document or data" );
 	}
 }

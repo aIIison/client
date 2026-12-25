@@ -9,6 +9,7 @@
 #include "test_support.h"
 #include "text.h"
 #include "ui.h"
+#include "workshop/map_files.h"
 #include "workshop/workshop_maps.h"
 #include "workshop/workshop_pictures.h"
 #include "workshop/workshop_screen.h"
@@ -16,6 +17,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -234,14 +237,15 @@ namespace p2sr::tests {
 			game_state_t   m_state{ };
 			WorkshopScreen m_screen;
 
-			const char* m_missing{ };
-			bool        m_answers{ true };  // at once
-			request_t   m_request{ };
-			std::string m_search;
-			int         m_requests{ };
-			download_t  m_download{ };
-			std::string m_log;
-			server_t    m_server;
+			const char*   m_missing{ };
+			bool          m_answers{ true };  // at once
+			std::uint64_t m_here{ 1 };        // how many of the first maps are on this PC
+			request_t     m_request{ };
+			std::string   m_search;
+			int           m_requests{ };
+			download_t    m_download{ };
+			std::string   m_log;
+			server_t      m_server;
 
 			// a hundred maps a page, two pages.
 			static constexpr std::uint64_t page_size{ 100 };
@@ -281,7 +285,7 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			// the first map is on this PC.
+			// the first maps are on this PC.
 			void answer( std::uint32_t number ) {
 				answer_t answer;
 				answer.m_number = number;
@@ -291,7 +295,8 @@ namespace p2sr::tests {
 
 				for( std::uint64_t id = first; id < first + page_size; ++id ) {
 					const std::string name = "Map " + std::to_string( id );
-					answer.m_maps.push_back( make_map( id, name.c_str( ), "Chell", id == 1 ? "workshop/1/map" : "" ) );
+					const std::string file = "workshop/" + std::to_string( id ) + "/map";
+					answer.m_maps.push_back( make_map( id, name.c_str( ), "Chell", id <= m_here ? file.c_str( ) : "" ) );
 				}
 
 				m_screen.show_answer( std::move( answer ) );
@@ -591,6 +596,109 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// back from a map the page has its list, search and marked map again, without asking for them.
+		bool test_page_return( ) {
+			rig_t rig;
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			checks_t        check;
+			WorkshopScreen& screen = rig.m_screen;
+
+			screen.search( "map 1" );
+			screen.key( ui_key::enter );
+			check( screen.played( "Workshop/1/MAP" ) && !screen.played( "workshop/1/other" ) && !screen.played( "" ) );
+
+			// the map runs, ends, and the menu is there for a frame.
+			copy_text( rig.m_state.m_map, "workshop/1/map" );
+			rig.frame( );
+			rig.frame( 1.0f );
+			check( !screen.showing( ) && screen.open_after_leaving( ) );
+			rig.frame( );
+			rig.m_state.m_map[ 0 ] = '\0';
+			rig.frame( );
+			check( !screen.showing( ) );
+			rig.frame( );
+			check( screen.showing( ) && rig.m_requests == 1 && screen.map_count( ) == 12 && screen.marked( ) == 0 );
+			check( rig.listeners( ) == 1 );
+
+			return check.m_passed;
+		}
+
+		// the map after the one played: here, not here, and at the end of what was loaded.
+		bool test_page_next( ) {
+			rig_t rig;
+			rig.m_here = 2;
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			checks_t        check;
+			WorkshopScreen& screen = rig.m_screen;
+			bool            more{ };
+
+			check( !screen.next( more ) && !more );
+			screen.key( ui_key::enter );
+
+			const map_t* next = screen.next( more );
+			check( next && next->m_file == "workshop/2/map" && !more );
+			screen.went_on( "workshop/2/map" );
+			check( screen.marked( ) == 1 && screen.played( "workshop/2/map" ) );
+
+			next = screen.next( more );
+			check( next && next->m_id == 3 && next->m_file.empty( ) );
+
+			// the last one of the search, in a list that came whole.
+			screen.search( "map 2" );
+			screen.show_list( list_t::popular );
+			screen.search( "" );
+			check( rig.m_requests == 2 );
+			screen.went_on( "workshop/100/map" );
+			check( !screen.next( more ) );
+
+			return check.m_passed;
+		}
+
+		// -- the files --
+
+		// only a name that is one word of a console command may start.
+		bool test_map_names( ) {
+			checks_t check;
+
+			check( plain_map_name( "workshop/1789036384593120/1737396944" ) && plain_map_name( "workshop/1/A_b-3" ) );
+
+			for( const char* name : { "", "workshop/", "workshop/1", "workshop/1/", "workshop/x/map", "workshop/1/a b",
+			                          "workshop/1/a;quit", "workshop/1/../map", "workshop/1/a\"", "sp_a1_intro1" } )
+				check( !plain_map_name( name ) );
+
+			const std::string longest = "workshop/1/" + std::string( max_map_name - 12, 'a' );
+			check( plain_map_name( longest.c_str( ) ) && !plain_map_name( ( longest + "a" ).c_str( ) ) );
+
+			return check.m_passed;
+		}
+
+		// a map is found by its number, and one with a name that can't start isn't.
+		bool test_map_files( ) {
+			const TempFolder folder{ "workshop_files" };
+			const auto       maps = std::filesystem::u8path( folder.path( ) ) / "portal2/maps/workshop";
+
+			for( const char* number : { "11", "12", "13" } )
+				std::filesystem::create_directories( maps / number );
+
+			std::ofstream{ maps / "11/thumb.jpg" } << "picture";
+			std::ofstream{ maps / "11/relay.bsp" } << "map";
+			std::ofstream{ maps / "12/two words.bsp" } << "map";
+
+			const std::string root = folder.path( );
+			checks_t          check;
+
+			check( find_map_file( root, 11 ) == "workshop/11/relay" && map_is_here( root, "workshop/11/relay" ) );
+			check( find_map_file( root, 12 ).empty( ) && !map_is_here( root, "workshop/12/two words" ) );
+			check( find_map_file( root, 13 ).empty( ) && find_map_file( root, 14 ).empty( ) );
+			check( !map_is_here( root, "workshop/11/other" ) && find_map_file( "", 11 ).empty( ) );
+
+			return check.m_passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "workshop clean lines", test_clean_lines },
 		    { "workshop lists", test_lists },
@@ -605,6 +713,10 @@ namespace p2sr::tests {
 		    { "workshop page download", test_page_download },
 		    { "workshop page account", test_page_account },
 		    { "workshop page offline", test_page_offline },
+		    { "workshop page return", test_page_return },
+		    { "workshop page next", test_page_next },
+		    { "workshop map names", test_map_names },
+		    { "workshop map files", test_map_files },
 		};
 	}
 

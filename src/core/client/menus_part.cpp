@@ -5,13 +5,10 @@
 #include "demos_part.h"
 #include "events.h"
 #include "feature_table.h"
-#include "game_modules.h"
 #include "game_part.h"
-#include "os.h"
 #include "run_part.h"
 #include "settings_part.h"
 #include "shell.h"
-#include "text.h"
 #include "triggers/triggers.h"
 #include "ui.h"
 
@@ -143,42 +140,6 @@ namespace p2sr {
 		actions.m_board_pending  = menus_callback< &MenusPart::world_record_pending >;
 
 		return actions;
-	}
-
-	void MenusPart::install_workshop_page( ) {
-		workshop::page_sources_t sources{ };
-		sources.m_ui      = &m_client->ui( );
-		sources.m_events  = &m_client->events( );
-		sources.m_pb      = menus_callback< &MenusPart::workshop_pb >;
-		sources.m_context = m_client;
-
-		// what comes from Steam.
-		using lists_t       = workshop::SteamLists;
-		sources.m_tick      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::tick >;
-		sources.m_stop      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::stop >;
-		sources.m_missing   = menus_callback< &MenusPart::m_workshop_lists, &lists_t::missing >;
-		sources.m_ask       = menus_callback< &MenusPart::m_workshop_lists, &lists_t::ask >;
-		sources.m_subscribe = menus_callback< &MenusPart::m_workshop_lists, &lists_t::subscribe >;
-		sources.m_vote      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::vote >;
-		sources.m_read_vote = menus_callback< &MenusPart::m_workshop_lists, &lists_t::read_vote >;
-
-		const bool installed = m_workshop_page.install( sources );
-
-		m_client->require( installed, "the Workshop page couldn't start: the UI refused its document or data" );
-
-		// without them the page still shows the maps on this PC, and says that Steam can't be reached.
-		const bool lists = m_workshop_lists.install( m_workshop_page, workshop::find_steam_functions( ) );
-		const bool steam = os::find_module( sdk::module_files::steam_api ) != 0;
-
-		m_client->require( lists || !steam, "the Workshop page has no lists: Steam's library lacks a function" );
-	}
-
-	// each version of a map has a PB of its own, under its whole path.
-	std::int32_t MenusPart::workshop_pb( const workshop::map_t& map ) const {
-		chamber_stats_t stats{ };
-		const bool      played = m_client->store( ).chamber( lowercase( map.m_file ).c_str( ), workshop::category, stats );
-
-		return played ? stats.m_pb_ticks : no_time;
 	}
 
 	void MenusPart::install_player_card( ) {

@@ -206,11 +206,11 @@ namespace p2sr::tests {
 			return log_action( context, "session" );
 		}
 
-		bool practice_session_answer( void* context ) {
-			return static_cast< const log_t* >( context )->m_practice;
+		const char* picker_answer( void* context ) {
+			return static_cast< const log_t* >( context )->m_practice ? "Practice screen" : nullptr;
 		}
 
-		bool back_to_practice_action( void* context ) {
+		bool back_to_picker_action( void* context ) {
 			return log_action( context, "practice" );
 		}
 
@@ -276,8 +276,8 @@ namespace p2sr::tests {
 				actions.m_swap             = &swap_action;
 				actions.m_run_going        = &run_going_answer;
 				actions.m_session_settings = &session_settings_action;
-				actions.m_practice_session = &practice_session_answer;
-				actions.m_back_to_practice = &back_to_practice_action;
+				actions.m_picker           = &picker_answer;
+				actions.m_back_to_picker   = &back_to_picker_action;
 				actions.m_clicked          = &clicked_action;
 				actions.m_panel_showing    = &panel_showing_answer;
 				actions.m_restart_plan     = m_log.m_plan ? &restart_plan_answer : nullptr;
@@ -667,13 +667,13 @@ namespace p2sr::tests {
 			const std::int32_t picked = screen.picked( );
 			rig.m_log.m_practice      = true;
 			switch_to( rig, run_mode_t::run, run_plan );
-			const bool listed = screen.picking( ) && screen.picked( ) == picked && !screen.to_practice( );
+			const bool listed = screen.picking( ) && screen.picked( ) == picked && !screen.to_picker( );
 
 			// opened again over the list, or closed and opened again, it reads the session anew.
-			const bool over_list = screen.open( ) && !screen.picking( ) && screen.to_practice( );
+			const bool over_list = screen.open( ) && !screen.picking( ) && screen.to_picker( );
 			screen.key( ui_key::escape );
 			switch_to( rig, run_mode_t::practice, level_plan );
-			const bool anew = over_list && screen.open( ) && screen.to_practice( ) && !screen.view( ).m_restart_run;
+			const bool anew = over_list && screen.open( ) && screen.to_picker( ) && !screen.view( ).m_restart_run;
 
 			screen.remove( );
 
@@ -790,7 +790,7 @@ namespace p2sr::tests {
 			pause::PauseScreen& screen = rig.m_screen;
 			rig.m_log.m_practice       = true;
 			screen.open( );
-			const bool noted = screen.to_practice( ) &&
+			const bool noted = screen.to_picker( ) &&
 			                   text_is( screen.view( ).m_select_note, "Back to the Practice screen" );
 			screen.activate( pause::entry_t::select_chamber );
 			const bool back = !screen.showing( ) && !screen.picking( ) && rig.m_log.m_log == "practice;";
@@ -798,7 +798,7 @@ namespace p2sr::tests {
 			rig.m_log.m_practice = false;
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
-			const bool listed = !screen.to_practice( ) && screen.picking( ) && rig.m_log.m_log == "practice;";
+			const bool listed = !screen.to_picker( ) && screen.picking( ) && rig.m_log.m_log == "practice;";
 
 			screen.remove( );
 			return noted && back && listed;

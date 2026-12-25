@@ -27,6 +27,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client/menus_part.cpp
   src/core/client/menus_pause.cpp
   src/core/client/menus_preflight.cpp
+  src/core/client/menus_workshop.cpp
   src/core/client/mods_commands.cpp
   src/core/client/mods_part.cpp
   src/core/client/run_commands.cpp

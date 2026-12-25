@@ -179,7 +179,7 @@ namespace p2sr::sandbox {
 		// browse|slower|noboard|cheated|unguarded|guest|partner|practice|coop]
 		std::string m_cm_finish_state;
 		bool        m_workshop_finish{ };
-		std::string m_workshop_finish_state;  // --workshop-finish [pb|first|slower|cheated|save|long|black|next]
+		std::string m_workshop_finish_state;  // --workshop-finish [pb|first|slower|cheated|save|long|black|next|away]
 		std::string m_mid;                    // --mid dropdown|toast|hover|close|section|keys: what changes just before --screenshot
 		std::string m_toasts;                 // --toasts [one | long | stack]: toasts at the start (stack: three); --mid toast then adds one
 

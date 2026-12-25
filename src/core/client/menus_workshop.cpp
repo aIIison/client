@@ -1,0 +1,144 @@
+#include "menus_part.h"
+
+#include "game_modules.h"
+#include "os.h"
+#include "run_part.h"
+#include "text.h"
+#include "workshop/map_files.h"
+
+#include <cstdio>
+#include <string>
+
+// workshop maps: what the Workshop page works with, and what the panel at a map's end does.
+namespace p2sr {
+	// -- the page --
+
+	void MenusPart::install_workshop_page( ) {
+		const bool installed = m_workshop_page.install( workshop_sources( ) );
+
+		m_client->require( installed, "the Workshop page couldn't start: the UI refused its document or data" );
+
+		// without them the page still shows the maps on this PC, and says that Steam can't be reached.
+		const bool lists = m_workshop_lists.install( m_workshop_page, workshop::find_steam_functions( ) );
+		const bool steam = os::find_module( sdk::module_files::steam_api ) != 0;
+
+		m_client->require( lists || !steam, "the Workshop page has no lists: Steam's library lacks a function" );
+	}
+
+	workshop::page_sources_t MenusPart::workshop_sources( ) {
+		workshop::page_sources_t sources{ };
+		sources.m_ui      = &m_client->ui( );
+		sources.m_events  = &m_client->events( );
+		sources.m_context = m_client;
+
+		// the maps on this PC.
+		sources.m_pb        = menus_callback< &MenusPart::workshop_pb >;
+		sources.m_find_file = menus_callback< &MenusPart::workshop_file >;
+		sources.m_play      = menus_callback< &MenusPart::play_workshop_map >;
+
+		// what comes from Steam.
+		using lists_t       = workshop::SteamLists;
+		sources.m_tick      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::tick >;
+		sources.m_stop      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::stop >;
+		sources.m_missing   = menus_callback< &MenusPart::m_workshop_lists, &lists_t::missing >;
+		sources.m_ask       = menus_callback< &MenusPart::m_workshop_lists, &lists_t::ask >;
+		sources.m_subscribe = menus_callback< &MenusPart::m_workshop_lists, &lists_t::subscribe >;
+		sources.m_vote      = menus_callback< &MenusPart::m_workshop_lists, &lists_t::vote >;
+		sources.m_read_vote = menus_callback< &MenusPart::m_workshop_lists, &lists_t::read_vote >;
+
+		return sources;
+	}
+
+	// each version of a map has a PB of its own, under its whole path.
+	std::int32_t MenusPart::workshop_pb( const workshop::map_t& map ) const {
+		chamber_stats_t stats{ };
+		const bool      played = m_client->store( ).chamber( lowercase( map.m_file ).c_str( ), workshop::category, stats );
+
+		return played ? stats.m_pb_ticks : no_time;
+	}
+
+	std::string MenusPart::workshop_file( std::uint64_t number ) const {
+		return workshop::find_map_file( Client::game_root( ), number );
+	}
+
+	bool MenusPart::play_workshop_map( const char* map ) {
+		play_in_run_mode( );
+
+		return start_checked( menus_callback< &MenusPart::start_workshop_map >, map );
+	}
+
+	bool MenusPart::start_workshop_map( const char* map, const char* ) {
+		return end_run_after( m_client->run( ).start_map( map, false ) );
+	}
+
+	bool MenusPart::from_workshop_page( ) const {
+		return m_workshop_page.played( m_client->game_state( ).m_map );
+	}
+
+	// -- the panel at a map's end --
+
+	void MenusPart::install_workshop_finish( ) {
+		workshop::finish_actions_t actions{ };
+		pause_behind( actions );
+
+		// its buttons.
+		actions.m_restart   = menus_callback< &MenusPart::restart_workshop_map >;
+		actions.m_leave     = menus_callback< &MenusPart::leave_workshop_map >;
+		actions.m_read_next = menus_callback< &MenusPart::next_workshop_map >;
+		actions.m_next      = menus_callback< &MenusPart::play_next_workshop_map >;
+
+		const bool installed = m_workshop_finish.install( &m_client->ui( ), &m_client->events( ), actions );
+
+		m_client->require( installed,
+		                   "the panel at a workshop map's end couldn't start: the UI refused its document or data" );
+	}
+
+	// the panel may still hold the pause.
+	bool MenusPart::restart_workshop_map( ) {
+		return m_client->run( ).request_restart( RunPart::restart_t::resume_and_reload );
+	}
+
+	// a map started from the page goes back to it, any other to the main menu.
+	bool MenusPart::leave_workshop_map( ) {
+		const bool to_page = from_workshop_page( );
+
+		return leave_map( ) && ( !to_page || m_workshop_page.open_after_leaving( ) );
+	}
+
+	void MenusPart::next_workshop_map( workshop::next_map_t& next ) const {
+		if( !from_workshop_page( ) )
+			return;
+
+		bool                         more{ };
+		const workshop::map_t* const map = m_workshop_page.next( more );
+
+		if( more )
+			copy_text( next.m_note, "The list goes on: press Back and scroll down to load more maps." );
+
+		if( !map )
+			return;
+
+		next.m_here = !map->m_file.empty( );
+
+		if( !next.m_here )
+			std::snprintf( next.m_note, sizeof( next.m_note ), "The next map isn't on this PC yet: %.120s",
+			               map->m_name.c_str( ) );
+	}
+
+	bool MenusPart::play_next_workshop_map( ) {
+		bool                         more{ };
+		const workshop::map_t* const map = m_workshop_page.next( more );
+
+		return map && start_checked( menus_callback< &MenusPart::start_next_workshop_map >, map->m_file.c_str( ) );
+	}
+
+	// it stays in the mode the player is in.
+	bool MenusPart::start_next_workshop_map( const char* map, const char* ) {
+		// the game has to run again before it can change the map.
+		if( !resume_game( ) || !start_workshop_map( map, nullptr ) )
+			return false;
+
+		m_workshop_page.went_on( map );
+		return true;
+	}
+}

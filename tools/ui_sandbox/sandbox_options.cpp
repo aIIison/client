@@ -341,7 +341,7 @@ namespace p2sr::sandbox {
 
 		void read_workshop_finish( options_t& options, arguments_t& arguments ) {
 			options.m_workshop_finish = true;
-			arguments.take_one_of( { "pb", "first", "slower", "cheated", "save", "long", "black", "next" },
+			arguments.take_one_of( { "pb", "first", "slower", "cheated", "save", "long", "black", "next", "away" },
 			                       options.m_workshop_finish_state );
 		}
 
