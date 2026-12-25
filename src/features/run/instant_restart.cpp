@@ -132,10 +132,15 @@ namespace p2sr::instant_restart {
 	}
 
 	bool InstantRestart::load_start( ) {
-		if( !landing_kept( ) && !arrival_kept( ) )
+		const bool lands = landing_kept( );
+		if( !lands && !arrival_kept( ) )
 			return false;
 
-		m_loads = landing_kept( ) ? start_t::landing : start_t::arrival;
+		// a landing that is out of date goes while the level that may come from it still runs.
+		if( !lands )
+			drop_landing( );
+
+		m_loads = lands ? start_t::landing : start_t::arrival;
 		return m_sources.m_load( m_sources.m_context, m_loads );
 	}
 

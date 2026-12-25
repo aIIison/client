@@ -29,6 +29,9 @@ namespace p2sr::savestates {
 	// each object carries the savestates that refer to it and whether the current timeline has it: one the
 	// game destroys goes for good only once no savestate refers to it. a restore makes its savestate's objects live
 	// again and discards the others: discard before the memory is copied back, revive after.
+
+	// part of an object is in the arena. a restore of a savestate without it puts other things there, so until one that
+	// has it is back it can't be destroyed any more: when its last savestate goes, what it has outside stays open.
 	template < std::size_t capacity >
 	class PinSet {
 	public:
@@ -48,7 +51,7 @@ namespace p2sr::savestates {
 			if( index == npos )
 				m_overflow = true;
 			else
-				m_entries[ index ] = entry_t{ object, 0, true };
+				m_entries[ index ] = entry_t{ object, 0, true, true };
 		}
 
 		// the game destroys object: true to destroy it now, false when a
@@ -91,15 +94,24 @@ namespace p2sr::savestates {
 			}
 
 			destroy_unused( destroy );
+
+			std::lock_guard< std::mutex > guard{ m_mutex };
+
+			for( std::size_t index = 0; index < m_count; ++index )
+				if( !( m_entries[ index ].m_mask & slot_bit( slot ) ) )
+					m_entries[ index ].m_intact = false;
 		}
 
 		// after slot was restored: its objects are alive again.
 		void revive( std::size_t slot ) {
 			std::lock_guard< std::mutex > guard{ m_mutex };
 
-			for( std::size_t index = 0; index < m_count; ++index )
-				if( m_entries[ index ].m_mask & slot_bit( slot ) )
-					m_entries[ index ].m_alive = true;
+			for( std::size_t index = 0; index < m_count; ++index ) {
+				if( m_entries[ index ].m_mask & slot_bit( slot ) ) {
+					m_entries[ index ].m_alive  = true;
+					m_entries[ index ].m_intact = true;
+				}
+			}
 		}
 
 		// slot's savestate is gone: destroy what nothing refers to any more.
@@ -120,13 +132,15 @@ namespace p2sr::savestates {
 			void*       m_object;
 			slot_mask_t m_mask;
 			bool        m_alive;
+			bool        m_intact;  // its part of the arena is its own
 		};
 
 		static constexpr std::size_t npos{ static_cast< std::size_t >( -1 ) };
 
+		// another timeline can have had another object at the same address.
 		std::size_t find( void* object ) const noexcept {
 			for( std::size_t index = 0; index < m_count; ++index )
-				if( m_entries[ index ].m_object == object )
+				if( m_entries[ index ].m_object == object && m_entries[ index ].m_intact )
 					return index;
 
 			return npos;
@@ -149,7 +163,9 @@ namespace p2sr::savestates {
 					}
 
 					// the last entry takes its place.
-					doomed[ count++ ]  = entry.m_object;
+					if( entry.m_intact )
+						doomed[ count++ ] = entry.m_object;
+
 					m_entries[ index ] = m_entries[ --m_count ];
 				}
 			}

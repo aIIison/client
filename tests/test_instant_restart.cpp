@@ -486,8 +486,9 @@ namespace p2sr::tests {
 			if( !rig.restarts_at( start_t::landing ) || !rig.starts_from_load( ) )
 				return false;
 
+			// the old one is gone before the arrival loads.
 			rig.set_lead( 2.0f );
-			if( !rig.restarts_at( start_t::arrival ) || !rig.lands_from_load( door_tick - 120 ) )
+			if( !rig.restarts_at( start_t::arrival ) || rig.m_landing || !rig.lands_from_load( door_tick - 120 ) )
 				return false;
 
 			return rig.restarts_at( start_t::landing );
