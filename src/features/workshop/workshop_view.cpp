@@ -94,7 +94,10 @@ namespace p2sr::workshop {
 		// Steam may not have said the size yet.
 		const char* then = m_play_after == m_download.m_id ? ", then it starts" : "";
 
-		if( m_download.m_total > 0 )
+		// or how far it is.
+		if( m_download.m_total > 0 && m_download.m_received == 0 )
+			std::snprintf( m_progress.m_text, sizeof( m_progress.m_text ), "%s%s", total, then );
+		else if( m_download.m_total > 0 )
 			std::snprintf( m_progress.m_text, sizeof( m_progress.m_text ), "%s of %s%s", received, total, then );
 		else
 			std::snprintf( m_progress.m_text, sizeof( m_progress.m_text ), "%s%s", received, then );

@@ -1,17 +1,31 @@
 #include "menus_part.h"
 
+#include "game_part.h"
+#include "part_callbacks.h"
 #include "run_part.h"
 #include "text.h"
+#include "user_data.h"
 #include "workshop/map_files.h"
 
 #include <cstdio>
+#include <filesystem>
 #include <string>
+#include <system_error>
 
 // workshop maps: what the Workshop page works with, and what the panel at a map's end does.
 namespace p2sr {
+	namespace {
+		// how much the client's own workshop maps may take, in GB.
+		constexpr std::int32_t  default_limit{ 5 };
+		constexpr std::int32_t  largest_limit{ 100 };
+		constexpr std::uint64_t gigabyte{ 1024ull * 1024 * 1024 };
+	}
+
 	// -- the page --
 
 	void MenusPart::install_workshop_page( ) {
+		install_workshop_download( );
+
 		const bool installed = m_workshop_page.install( workshop_sources( ) );
 
 		m_client->require( installed, "the Workshop page couldn't start: the UI refused its document or data" );
@@ -24,6 +38,15 @@ namespace p2sr {
 			return;
 
 		connect_workshop_maps( );
+
+		// no map of ours, no search path: a player without one has no lookup more.
+		std::error_code error;
+		if( std::filesystem::exists( std::filesystem::u8path( m_client->user_data( ) ) / "workshop" / "maps", error ) )
+			m_client->require( use_own_workshop_maps( ), "downloaded workshop maps can't be played: the game can't read "
+			                                             "the client's data folder" );
+
+		m_client->require( m_workshop_download.connect( workshop::find_download_functions( ) ),
+		                   "workshop maps can't be downloaded: Steam's library lacks a function" );
 
 		// without them the page still shows the maps on this PC, and says that Steam can't be reached.
 		const bool lists = m_workshop_lists.install( m_workshop_page, m_workshop_here, workshop::find_steam_functions( ) );
@@ -41,6 +64,11 @@ namespace p2sr {
 		sources.m_ui      = &m_client->ui( );
 		sources.m_events  = &m_client->events( );
 		sources.m_context = m_client;
+
+		// downloads.
+		sources.m_download      = menus_callback< &MenusPart::m_workshop_download, &workshop::MapDownload::start >;
+		sources.m_cancel        = menus_callback< &MenusPart::m_workshop_download, &workshop::MapDownload::cancel >;
+		sources.m_read_download = menus_callback< &MenusPart::m_workshop_download, &workshop::MapDownload::read >;
 
 		// the maps on this PC.
 		sources.m_pb        = menus_callback< &MenusPart::workshop_pb >;
@@ -63,6 +91,46 @@ namespace p2sr {
 
 	workshop::map_names_t MenusPart::workshop_names( ) const {
 		return { menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::name >, m_client };
+	}
+
+	// -- downloads --
+
+	void MenusPart::install_workshop_download( ) {
+		setting_info_t limit{ };
+		limit.m_name        = "workshop_maps_gb";
+		limit.m_owner       = "client";
+		limit.m_section     = "Workshop";
+		limit.m_label       = "Downloaded workshop maps (GB)";
+		limit.m_description = "The ones not played for longest go first.";
+		limit.m_type        = setting_type_t::integer;
+		limit.m_default     = default_limit;
+		limit.m_minimum     = 1;
+		limit.m_maximum     = largest_limit;
+		m_workshop_limit    = m_client->config( ).add( limit );
+
+		workshop::MapDownload::sources_t sources{ };
+		sources.m_events  = &m_client->events( );
+		sources.m_folder  = m_client->user_data( ) + "/workshop";
+		sources.m_usable  = menus_callback< &MenusPart::use_own_workshop_maps >;
+		sources.m_limit   = menus_callback< &MenusPart::workshop_limit >;
+		sources.m_arrived = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::arrived >;
+		sources.m_context = m_client;
+		m_workshop_download.install( sources );
+	}
+
+	std::uint64_t MenusPart::workshop_limit( ) const {
+		return static_cast< std::uint64_t >( m_client->config( ).integer( m_workshop_limit ) ) * gigabyte;
+	}
+
+	// false when the game can't open the folder: its path is too long, or has letters the game can't read.
+	bool MenusPart::use_own_workshop_maps( ) {
+		const std::string own = m_client->user_data( ) + "/workshop";
+		std::error_code   error;
+		std::filesystem::create_directories( std::filesystem::u8path( own ), error );
+
+		const std::string folder = os::game_path( own );
+
+		return m_client->game( ).m_engine.search_paths( ).use_workshop( folder.c_str( ) );
 	}
 
 	// each version of a map has a PB of its own, under its whole path.
@@ -104,6 +172,9 @@ namespace p2sr {
 
 	bool MenusPart::play_workshop_map( const char* map ) {
 		play_in_run_mode( );
+
+		// a download that ends now doesn't make room with it.
+		m_workshop_download.played( map );
 
 		return start_checked( menus_callback< &MenusPart::start_workshop_map >, map );
 	}

@@ -107,20 +107,25 @@ closed archive. Materials and textures are read whole when they load, so a VPK h
 those can come out at any time. A sound the game streams keeps its handle open for as long as
 it plays, so a VPK that may hold sounds must not come out while a map is loaded.
 
-### `AddSearchPath` and `RemoveSearchPath` (not used)
+### `AddSearchPath` and `RemoveSearchPath` (not for modpacks)
 
 Slot 10 `AddSearchPath` (`0x1000b330`) and slot 11 `RemoveSearchPath` (`0x10009610`) are what
 the engine itself uses. Both call slot 44 first (below). `AddSearchPath` adds through
 `0x1000b0a0` (at the head for type 0, else the tail; the same path and ID is never listed
 twice). When the path holds `portal2` and the ID is `GAME`, `MOD` or `PLATFORM`, it also mounts
-`xlsppatch`, `update` and every `<base>_dlcN` folder (skipping one with `dlc_disabled.txt`)
-with their `pakNN_dir.vpk`, and then the path's own `pakNN_dir.vpk` through `AddVPKFile` at the
+`xlsppatch`, `update` and every `portal2_dlcN` folder (skipping one with `dlc_disabled.txt`)
+with their `pakNN_dir.vpk`, all looked for in the folder above the path, and then the path's own `pakNN_dir.vpk` through `AddVPKFile` at the
 tail. `RemoveSearchPath` takes none of those VPKs out again.
 
 So a modpack mounted as a search path would either lose to `pak01` (loose files) or drag DLC
 mounting along with it, and its VPKs would stay behind when it is removed. The client doesn't
-call either; the game's own DLC mounting is never touched, as decided for #16 (lean mounts
-dropped). Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3f0b8`,
+call either for one; the game's own DLC mounting is never touched, as decided for #16 (lean mounts
+dropped).
+
+It does call both for `<user data>/workshop`, the client's own workshop maps
+(`SearchPaths::use_workshop`): at the tail of `GAME`, so the game's own copy of a map wins. There is no VPK in
+it and no `portal2_dlcN` beside it, so nothing else mounts, also when the user data's path holds `portal2`. A savestate
+brings the list of search paths back as it was, so the folder is put in again after each one. Evidence: `AddSearchPath` `ev_7f63995d8f9a`, internal add `ev_20e43ce3f0b8`,
 `RemoveSearchPath` `ev_9cc99ef87552`.
 
 ### `IFileSystem::AsyncFinishAll`

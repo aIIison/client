@@ -358,6 +358,8 @@ namespace p2sr {
 			}
 		}
 
+		follow_coop( found );
+
 		// the host decides when to start.
 		hold_auto_start( state.m_role == lobby_role_t::host && m_enabled.load( std::memory_order_relaxed ) );
 
@@ -369,6 +371,20 @@ namespace p2sr {
 
 		if( m_sources.m_changed )
 			m_sources.m_changed( m_sources.m_context );
+	}
+
+	// joining a session counts: its map may load before the session says what it is.
+	void MatchLobby::follow_coop( sdk::IMatchSession* found ) {
+		const char* const mode = found ? sdk::key_text( m_symbols, found->GetSessionSettings( ), "game/mode" ) : nullptr;
+		const bool        coop = m_joining || coop_mode_text( mode );
+
+		if( coop == m_coop_session )
+			return;
+
+		m_coop_session = coop;
+
+		if( m_sources.m_coop )
+			m_sources.m_coop( m_sources.m_context, coop );
 	}
 
 	// once the guest is ready the game starts the map by itself (CBaseModPanel's handler of

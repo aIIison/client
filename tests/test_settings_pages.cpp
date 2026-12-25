@@ -84,6 +84,7 @@ namespace p2sr::tests {
 
 		    // demos, boards and imports.
 		    "demos_keep",
+		    "workshop_maps_gb",
 		    "demo_commands_block",
 		    "demo_commands_blocked",
 		    "cm_finish_board_start",

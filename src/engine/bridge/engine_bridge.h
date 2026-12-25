@@ -32,6 +32,7 @@
 #include "rush.h"
 #include "save_redirect.h"
 #include "savestate_service.h"
+#include "search_paths.h"
 #include "server/entities.h"
 #include "server/global_vars.h"
 #include "server/server_dll.h"
@@ -97,6 +98,11 @@ namespace p2sr {
 		// run_saves, which becomes a search path of its own. from the first frame event on. false,
 		// with the reason in p2sr_status, when the file system isn't found or can't be hooked.
 		bool redirect_saves( const char* run_saves );
+
+		// the client's folders among the game's search paths.
+		SearchPaths& search_paths( ) {
+			return m_search_paths;
+		}
 
 		// modpacks (docs/re/modpacks.md): the file system's VPK list and the material
 		// system's reloads. null before the first frame event, or when either wasn't found.
@@ -740,10 +746,6 @@ namespace p2sr {
 		// VFileSystem017, fetched the first time a feature needs it.
 		sdk::IFileSystem* file_system( );
 
-		// take out the search paths start_recording and redirect_saves added.
-		void remove_demo_search_path( );
-		void remove_save_search_paths( );
-
 		// the per-frame and per-tick work.
 		void on_frame( );
 		void start_pending_challenge( bool at_menu );
@@ -891,8 +893,7 @@ namespace p2sr {
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;
 		sdk::IFileSystem*                   m_file_system{ };
-		char                                m_demo_folder[ 260 ]{ };      // the search path start_recording added
-		char                                m_run_save_folder[ 260 ]{ };  // the search path redirect_saves added
+		SearchPaths                         m_search_paths;
 		SaveRedirect                        m_save_redirect;
 		AssetMounts                         m_asset_mounts;  // the modpacks' VPKs, out before the file system goes
 		sdk::entity_field_t< float >        m_seconds_taken;

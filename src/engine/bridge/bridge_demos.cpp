@@ -15,14 +15,6 @@
 // and the folders demos, run saves and modpacks come from.
 
 namespace p2sr {
-	namespace {
-		// the search path id of the folder demos are recorded into.
-		constexpr const char* demo_path_id{ "P2SR_DEMOS" };
-
-		// and of the folder run saves are kept in.
-		constexpr const char* run_save_path_id{ "P2SR_SAVES" };
-	}
-
 	// SAR may have given the recorder a copy of its method table with functions of its own, so the hooks go into
 	// whatever table it has now, on top of what is there.
 	void EngineBridge::install_demo_recorder( ) {
@@ -80,7 +72,7 @@ namespace p2sr {
 
 		// the folder the demo goes to has to be a search path first.
 		const std::string folder = folder_of( path );
-		if( folder.empty( ) || folder.size( ) >= sizeof( m_demo_folder ) || !allow_writes_to( folder.c_str( ) ) )
+		if( folder.empty( ) || !allow_writes_to( folder.c_str( ) ) )
 			return false;
 
 		// the client may refuse, and says why.
@@ -122,27 +114,14 @@ namespace p2sr {
 	}
 
 	bool EngineBridge::allow_writes_to( const char* folder ) {
-		if( std::strcmp( folder, m_demo_folder ) == 0 )
-			return true;
-
-		if( !file_system( ) )
-			return false;
-
-		// one folder at a time: the previous one goes.
-		if( m_demo_folder[ 0 ] )
-			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
-
-		// at the tail: the game's own files are found first.
-		m_file_system->AddSearchPath( folder, demo_path_id, sdk::PATH_ADD_TO_TAIL );
-		copy_text( m_demo_folder, folder );
-
-		return true;
+		return file_system( ) && m_search_paths.record_into( folder );
 	}
 
 	sdk::IFileSystem* EngineBridge::file_system( ) {
 		if( !m_file_system && !m_hooks_removed ) {
 			const Module module{ sdk::module_files::file_system };
 			m_file_system = module ? sdk::InterfaceFactory{ module }.get< sdk::IFileSystem >( ) : nullptr;
+			m_search_paths.connect( m_file_system );
 		}
 
 		return m_file_system;
@@ -160,18 +139,14 @@ namespace p2sr {
 		if( m_save_redirect.installed( ) )
 			return true;
 
-		const bool fits = run_saves && run_saves[ 0 ] && std::strlen( run_saves ) < sizeof( m_run_save_folder );
-		if( !fits || !file_system( ) ) {
+		// the file system writes only under a search path (docs/re/engine_events.md).
+		if( !file_system( ) || !m_search_paths.save_into( run_saves ) ) {
 			add_problem( "engine bridge: the file system wasn't found; run saves are off" );
 			return false;
 		}
 
-		// the file system writes only under a search path (docs/re/engine_events.md).
-		m_file_system->AddSearchPath( run_saves, run_save_path_id, sdk::PATH_ADD_TO_TAIL );
-		copy_text( m_run_save_folder, run_saves );
-
 		if( !m_save_redirect.install( m_file_system, run_saves ) ) {
-			remove_save_search_paths( );
+			m_search_paths.drop_saves( );
 			add_problem( "engine bridge: the file system's open, size, exists, rename, remove or write couldn't be "
 			             "hooked; run saves are off" );
 
@@ -179,20 +154,6 @@ namespace p2sr {
 		}
 
 		return true;
-	}
-
-	void EngineBridge::remove_demo_search_path( ) {
-		if( m_file_system && m_demo_folder[ 0 ] )
-			m_file_system->RemoveSearchPath( m_demo_folder, demo_path_id );
-
-		m_demo_folder[ 0 ] = '\0';
-	}
-
-	void EngineBridge::remove_save_search_paths( ) {
-		if( m_file_system && m_run_save_folder[ 0 ] )
-			m_file_system->RemoveSearchPath( m_run_save_folder, run_save_path_id );
-
-		m_run_save_folder[ 0 ] = '\0';
 	}
 
 	void EngineBridge::stop_recording( ) {
@@ -213,7 +174,7 @@ namespace p2sr {
 			return;
 
 		// the game's search paths came back too, maybe from before it had the demos' folder.
-		copy_text( m_demo_folder, saved.m_folder );
+		m_search_paths.set_recorded( saved.m_folder );
 
 		copy_text( m_demo_name, saved.m_recording.m_name );
 		m_demo_waiting = saved.m_waiting;

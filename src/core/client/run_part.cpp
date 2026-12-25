@@ -322,6 +322,7 @@ namespace p2sr {
 	}
 
 	void RunPart::on_level_start( const level_start_event_t& event ) {
+		m_client->menus( ).m_workshop_download.played( event.m_map );
 		level_started( event.m_map );
 	}
 

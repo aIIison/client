@@ -10,10 +10,11 @@
 namespace p2sr::settings {
 	namespace {
 		// rows that say how much is kept on disk: a stand-in value, lower than the player's, would delete
-		// demos.
+		// demos or maps.
 		bool keeps_files( const char* setting ) noexcept {
 			return std::strcmp( setting, "demos_keep" ) == 0 ||
-			       std::strcmp( setting, "leaderboard_demo_cache_mb" ) == 0;
+			       std::strcmp( setting, "leaderboard_demo_cache_mb" ) == 0 ||
+			       std::strcmp( setting, "workshop_maps_gb" ) == 0;
 		}
 	}
 

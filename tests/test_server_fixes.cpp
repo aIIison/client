@@ -100,7 +100,7 @@ namespace p2sr::tests {
 			char text[ 64 ]{ };
 			ugc_guard_status( ugc_guard_mode_t::paused, 0, text, sizeof( text ) );
 
-			if( std::strcmp( text, "workshop sync paused, nothing downloads" ) != 0 )
+			if( std::strcmp( text, "the game's own workshop sync is paused" ) != 0 )
 				return false;
 
 			ugc_guard_status( ugc_guard_mode_t::dropped, 3, text, sizeof( text ) );

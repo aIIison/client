@@ -93,6 +93,9 @@ namespace p2sr::workshop {
 		void learn( const map_t& map );
 		void learn_author( std::uint64_t author, const std::string& name );
 
+		// a map was downloaded: what the page knew of it is kept, and the folders are read again.
+		void arrived( const map_t& map );
+
 	private:
 		// what the worker found.
 		struct scan_t {
@@ -123,7 +126,7 @@ namespace p2sr::workshop {
 		bool                          m_unsaved{ };
 		bool                          m_told{ };  // Steam told a name since the last tick
 		std::vector< std::uint64_t >  m_given_out;
-		std::vector< map_t >          m_early;  // what Steam told before the folders were read
+		std::vector< map_t >          m_early;  // what is known of maps the next scan finds
 
 		// the page's request that waits for the folders; 0 for none.
 		std::uint32_t m_asked{ };
@@ -132,6 +135,7 @@ namespace p2sr::workshop {
 		JobQueue                m_worker;
 		std::atomic_bool        m_cancel{ };
 		bool                    m_scanning{ };
+		bool                    m_again{ };  // a map arrived while it scanned
 		std::atomic_bool        m_found{ };
 		std::mutex              m_mutex;
 		std::optional< scan_t > m_scan;

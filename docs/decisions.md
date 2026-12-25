@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · Workshop maps download into the client's own folder
+**Decision:** a map the player picks on the Workshop page is downloaded through Steam into `<user data>/workshop/`, never
+into the Portal 2 folder. The maps there may take 5 GB at first, which a setting changes: the ones not played for longest
+go first, never the one being played. In a coop session the game doesn't see the folder. A zip is refused.
+**Means:** issue 1905. The game's own background sync stays paused (`ugc_download_guard`), and its help text says so.
+The client never deletes a map in the game's folder, nor Steam's own copy of a download.
+
 ### 2026-12-25 · maintainer · The agent goes ahead without asking
 **Decision:** the maintainer's agent doesn't ask before each step any more. It publishes a pre-release when what is on
 `main` is worth one, and runs tests that need the maintainer's Steam account, such as a real download, on its own.

@@ -23,6 +23,10 @@ namespace p2sr::os {
 		return data_switch.empty( ) ? user_data_folder( ) : data_switch;
 	}
 
+	std::string game_path( const std::string& folder ) {
+		return folder;
+	}
+
 	void local_time_text( char ( &out )[ 32 ] ) noexcept {
 		timespec now{ };
 		clock_gettime( CLOCK_REALTIME, &now );

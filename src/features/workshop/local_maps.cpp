@@ -115,6 +115,7 @@ namespace p2sr::workshop {
 		m_index.clear( );
 		m_given_out.clear( );
 		m_early.clear( );
+		m_again    = false;
 		m_revision = 0;
 	}
 
@@ -203,11 +204,16 @@ namespace p2sr::workshop {
 		// what Steam told meanwhile.
 		++m_revision;
 
-		for( const map_t& map : std::exchange( m_early, { } ) )
+		const bool again = std::exchange( m_again, false );
+
+		for( const map_t& map : again ? m_early : std::exchange( m_early, { } ) )
 			learn( map );
 
 		sort( );
 		changed( );
+
+		if( again )
+			refresh( );
 	}
 
 	// -- the page's list --
@@ -352,6 +358,20 @@ namespace p2sr::workshop {
 			m_unsaved = true;
 			m_told    = true;
 		}
+	}
+
+	void LocalMaps::arrived( const map_t& map ) {
+		if( !m_page )
+			return;
+
+		// it isn't among the maps yet, so learn( ) takes it once a scan has found it.
+		m_early.push_back( map );
+
+		// a scan that runs may have passed its folder already.
+		if( m_scanning )
+			m_again = true;
+		else
+			refresh( );
 	}
 
 	// -- the index --

@@ -29,7 +29,7 @@ namespace p2sr {
 		// the mode in words, or nothing while no hook is in.
 		switch( mode ) {
 		case ugc_guard_mode_t::paused:
-			std::snprintf( out, size, "workshop sync paused, nothing downloads" );
+			std::snprintf( out, size, "the game's own workshop sync is paused" );
 			break;
 		case ugc_guard_mode_t::dropped:
 			std::snprintf( out, size, "fallback, %u finished downloads dropped unread", dropped );
@@ -78,8 +78,8 @@ namespace p2sr {
 		UgcDownloadGuard* guard = m_instance;
 		if( guard && guard->m_enabled.load( std::memory_order_relaxed ) ) {
 			if( !guard->m_paused_logged ) {
-				console_detail( "[p2sr] ugc_download_guard: the game's workshop sync is paused; workshop maps don't "
-				                "download while the client runs\n" );
+				console_detail( "[p2sr] ugc_download_guard: the game's own workshop sync is paused; only maps you "
+				                "pick are downloaded\n" );
 				guard->m_paused_logged = true;
 			}
 
@@ -96,8 +96,8 @@ namespace p2sr {
 
 		if( guard && ugc_drop_finished( guard->mode( ), enabled, io_failure ) ) {
 			guard->m_dropped.fetch_add( 1, std::memory_order_relaxed );
-			console_detail( "[p2sr] ugc_download_guard: dropped a finished workshop download unread; workshop maps are "
-			                "paused while the client runs\n" );
+			console_detail( "[p2sr] ugc_download_guard: dropped a finished workshop download of the game's own unread; only maps "
+			                "you pick are downloaded\n" );
 			io_failure = true;
 		}
 

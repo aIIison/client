@@ -56,6 +56,10 @@ thing you see is its own menu.
   the run's timer.
 - **See which chapter ends your runs,** and how far your PB is from your sum of best.
 
+### Workshop maps
+- **Workshop maps from the menu.** Find, download and play single player maps, with a timer and a PB for each, and go
+  straight on to the next one.
+
 ### Timer and HUD
 - **Compare with anyone.** Your splits run against your PB, your golds, the world record or a run from the board.
 - **Draw your own splits.** Place a zone in the level, drag it to size, and it's a split.

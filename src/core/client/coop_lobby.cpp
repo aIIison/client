@@ -126,6 +126,7 @@ namespace p2sr {
 		// what the screen hears.
 		sources.m_changed      = screen_callback< &coop_lobby::CoopLobbyScreen::changed >;
 		sources.m_disconnected = coop_callback< &CoopPart::partner_gone >;
+		sources.m_coop         = engine_callback< &EngineBridge::search_paths, &SearchPaths::set_coop_session >;
 
 		// found out on the game thread: the row goes off, and p2sr_status says why.
 		sources.m_failed = &Client::row_failed< feature_t::coop_lobby >;

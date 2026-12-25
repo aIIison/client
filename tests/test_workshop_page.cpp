@@ -765,8 +765,8 @@ namespace p2sr::tests {
 
 			// only a file that is there may start.
 			const std::string root = rig.m_folder.path( );
-			check( map_is_here( root, "workshop/11/relay" ) && !map_is_here( root, "workshop/11/other" ) &&
-			       !map_is_here( root, "workshop/13/two words" ) );
+			check( map_is_here( root, { }, "workshop/11/relay" ) && !map_is_here( root, { }, "workshop/11/other" ) &&
+			       !map_is_here( root, { }, "workshop/13/two words" ) );
 
 			return check.m_passed;
 		}
@@ -839,6 +839,33 @@ namespace p2sr::tests {
 			return map.m_name == "Laser Relay" && map.m_author == "Chell";
 		}
 
+		// a downloaded map has its page's name, and is a coop map when its file says so.
+		bool test_local_arrival( ) {
+			local_rig_t rig;
+			if( !rig.start( ) || !rig.read( ) )
+				return false;
+
+			// it comes while a scan runs that didn't see it yet.
+			rig.m_maps.refresh( );
+			rig.add( "data/workshop", "20", "new.bsp", make_bsp( "info_coop_spawn" ) );
+			map_t told  = make_map( 20, "A new map", "Chell" );
+			told.m_item = 99;
+			rig.m_maps.arrived( told );
+
+			const auto deadline = std::chrono::steady_clock::now( ) + std::chrono::seconds( 10 );
+			while( rig.m_maps.file( 20 ).empty( ) && std::chrono::steady_clock::now( ) < deadline ) {
+				std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+				rig.m_maps.tick( );
+			}
+
+			for( const workshop_map_t& map : rig.m_maps.maps( ) ) {
+				if( map.m_number == 20 )
+					return map.m_coop && map.m_ours && map.m_name == "A new map" && map.m_item == 99;
+			}
+
+			return false;
+		}
+
 		// On this PC waits for the folders, leaves coop maps out, and takes names where the rows are.
 		bool test_local_page( ) {
 			local_rig_t rig;
@@ -859,6 +886,12 @@ namespace p2sr::tests {
 			rig.m_maps.learn( told );
 			rig.m_maps.tick( );
 			check( screen.map( 1 )->m_name == "A name before the others" && screen.map( 1 )->m_author == "Chell" );
+
+			// one that was deleted goes from the list.
+			rig.add( "data/workshop", "17", "old.bsp", make_bsp( "info_player_start" ) );
+			check( rig.read( ) && screen.map_count( ) == 3 );
+			std::filesystem::remove_all( std::filesystem::u8path( rig.m_folder.path( ) ) / "data/workshop/maps/workshop/17" );
+			check( rig.read( ) && screen.map_count( ) == 2 );
 
 			// a map that came since is added at the end.
 			rig.add( "portal2", "16", "new.bsp", make_bsp( "info_player_start" ) );
@@ -904,6 +937,7 @@ namespace p2sr::tests {
 		    { "workshop page next", test_page_next },
 		    { "workshop map names", test_map_names },
 		    { "workshop local maps", test_local_maps },
+		    { "workshop local arrival", test_local_arrival },
 		    { "workshop local order", test_local_order },
 		    { "workshop local names", test_local_names },
 		    { "workshop early names", test_early_names },
