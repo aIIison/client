@@ -265,6 +265,30 @@ namespace p2sr::tests {
 			       pixels[ 8 ] == 64;
 		}
 
+		// one white pixel spreads evenly to every side, nothing gets lighter or darker as a whole, and a plain picture
+		// stays as it is, up to its edges.
+		bool test_blur( ) {
+			image_t dot;
+			dot.m_width  = 21;
+			dot.m_height = 21;
+			dot.m_pixels.assign( 21 * 21 * 4, 0 );
+			dot.m_pixels[ ( 10 * 21 + 10 ) * 4 ] = 250;
+
+			const image_t soft = blurred( dot, 1 );
+			const auto    red  = [ &soft ]( std::size_t x, std::size_t y ) { return soft.m_pixels[ ( y * 21 + x ) * 4 ]; };
+
+			const bool even = red( 10, 10 ) > red( 11, 10 ) && red( 11, 10 ) > 0 && red( 11, 10 ) == red( 9, 10 ) &&
+			                  red( 11, 10 ) == red( 10, 11 ) && red( 11, 10 ) == red( 10, 9 );
+			const bool ends = red( 14, 10 ) == 0 && red( 10, 14 ) == 0;
+
+			image_t plain;
+			plain.m_width  = 3;
+			plain.m_height = 2;
+			plain.m_pixels.assign( 3 * 2 * 4, 77 );
+
+			return even && ends && blurred( plain, 2 ).m_pixels == plain.m_pixels && blurred( { }, 2 ).m_pixels.empty( );
+		}
+
 		// a picture made at run time: kept premultiplied under its source,
 		// replaced by name, found only by its own source, and dropped.
 		bool test_run_time_images( ) {
@@ -367,6 +391,7 @@ namespace p2sr::tests {
 		    { "ui jpeg restart and grey", test_jpeg_restart_and_grey },
 		    { "ui jpeg rejects", test_jpeg_rejects },
 		    { "ui premultiply", test_premultiply },
+		    { "ui blur", test_blur },
 		    { "ui run time images", test_run_time_images },
 		    { "ui fallback font scripts", test_font_scripts },
 		    { "ui projection", test_projection },

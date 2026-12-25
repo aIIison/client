@@ -313,8 +313,10 @@ add_executable(p2sr_tests
   tests/test_menus.cpp
   tests/test_fullgame_runs.cpp
   tests/test_demos_screen.cpp
+  tests/test_workshop_delete.cpp
   tests/test_workshop_download.cpp
   tests/test_workshop_page.cpp
+  tests/test_workshop_pictures.cpp
   tests/test_workshop_steam.cpp
   tests/test_hud.cpp
   tests/test_hud_layout.cpp

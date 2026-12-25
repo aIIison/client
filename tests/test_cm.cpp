@@ -649,6 +649,19 @@ namespace p2sr::tests {
 				seen += map;
 			}
 
+			// a picture made at run time shows by its source. it is held until its layer has another, and clear( ) lets go
+			// of all.
+			ChamberBackdrop mixed;
+			const char*     made    = "?p2sr/image/made-1";
+			const bool      sourced = mixed.show( made ) && !mixed.show( made ) && mixed.holds( made ) &&
+			                     text_is( mixed.decorator( mixed.front( ) ), "image( ?p2sr/image/made-1 cover center center )" );
+			const bool held = mixed.show( "sp_a1_intro3" ) && mixed.holds( made ) && mixed.show( "sp_a1_intro4" ) &&
+			                  !mixed.holds( made ) && !mixed.holds( "" );
+			const bool next   = mixed.select( "sp_a1_intro5" ) && !mixed.select( made ) && mixed.holds( made );
+			const bool let_go = mixed.clear( ) && !mixed.holds( made ) && text_is( mixed.shown( ), "" ) &&
+			                    text_is( mixed.decorator( 0 ), "none" ) && text_is( mixed.decorator( 1 ), "none" );
+			const bool run_time = sourced && held && next && let_go;
+
 			// stopped, nothing moves; without cycling a random still picture.
 			const bool stopped = backdrop.stop( ) && backdrop.motion( 0 ) == 0 && backdrop.motion( 1 ) == 0 &&
 			                     !backdrop.tick( 60.0f );
@@ -656,7 +669,7 @@ namespace p2sr::tests {
 			                   !backdrop.cycling( ) && backdrop.motion( backdrop.front( ) ) == 0 &&
 			                   !backdrop.tick( 60.0f );
 
-			return first && quick && settled && plain && started && unique && drifts && stopped && still;
+			return first && quick && settled && plain && started && unique && drifts && run_time && stopped && still;
 		}
 
 		// the row is hidden without a timer, and lists the comparisons with one; a pick applies.
