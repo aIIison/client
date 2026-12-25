@@ -24,6 +24,10 @@ namespace p2sr::loading {
 	struct map_text_t {
 		char m_name[ workshop::max_shown_name ];  // "Smooth Jazz"; the file for a map that isn't official
 		char m_where[ 64 ];                       // "Chapter 1 · The Courtesy Call"; empty when it has none
+
+		// what stands under the name: a workshop map's author, or an official map's file. empty when there is nothing to add.
+		char m_author[ 128 ];
+		char m_file[ 48 ];
 	};
 
 	// the name and chapter of an official map, else its file. an empty file
@@ -165,6 +169,10 @@ namespace p2sr::loading {
 
 		const char* where( ) const noexcept {
 			return m_text.m_where;
+		}
+
+		const char* author( ) const noexcept {
+			return m_text.m_author;
 		}
 
 		const char* file( ) const noexcept {

@@ -35,7 +35,8 @@ namespace p2sr::sandbox {
 		if( !picture.empty( ) ) {
 			m_picture         = picture;
 			m_level           = "workshop/3100000000/1737396944";
-			sources.m_names   = { member_callback< &SampleLoading::map_name >, this };
+			sources.m_names   = { member_callback< &SampleLoading::map_name >, this,
+			                      member_callback< &SampleLoading::map_author > };
 			sources.m_picture = member_callback< &SampleLoading::read_picture >;
 			sources.m_context = this;
 		}
@@ -57,6 +58,10 @@ namespace p2sr::sandbox {
 
 	std::string SampleLoading::map_name( const char* ) {
 		return "Laser Relay Yard";
+	}
+
+	std::string SampleLoading::map_author( const char* ) {
+		return "Chell";
 	}
 
 	bool SampleLoading::read_picture( const char*, image_t& behind ) {

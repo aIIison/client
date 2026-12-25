@@ -97,7 +97,10 @@ namespace p2sr {
 	}
 
 	workshop::map_names_t MenusPart::workshop_names( ) const {
-		return { menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::name >, m_client };
+		using maps_t = workshop::LocalMaps;
+
+		return { menus_callback< &MenusPart::m_workshop_here, &maps_t::name >, m_client,
+		         menus_callback< &MenusPart::m_workshop_here, &maps_t::author > };
 	}
 
 	bool MenusPart::workshop_picture( const char* map, image_t& behind ) const {

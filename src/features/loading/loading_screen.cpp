@@ -5,6 +5,7 @@
 #include "game_state.h"
 #include "os.h"
 #include "render/present_trace.h"
+#include "render/ui_fonts.h"
 #include "text.h"
 #include "workshop/map_files.h"
 
@@ -119,6 +120,7 @@ namespace p2sr::loading {
 				continue;
 
 			copy_text( text.m_name, map.m_name );
+			copy_text( text.m_file, file );
 
 			// the coop hubs and the calibration course belong to no course.
 			const transition_map_t* transition = find_transition_map( file );
@@ -190,7 +192,8 @@ namespace p2sr::loading {
 
 		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) &&
 		              text( "where", m_text.m_where, sizeof( m_text.m_where ) ) &&
-		              text( "file", m_file, sizeof( m_file ) ) &&
+		              text( "author", m_text.m_author, sizeof( m_text.m_author ) ) &&
+		              text( "file", m_text.m_file, sizeof( m_text.m_file ) ) &&
 		              text( "run_time", m_run_time, sizeof( m_run_time ) ) && m_badge.bind( ui, m_model ) &&
 		              ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
 		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
@@ -249,9 +252,13 @@ namespace p2sr::loading {
 		level_map( level, m_file, sizeof( m_file ) );
 		describe_map( m_file, m_text );
 
+		// a workshop map by the name Steam gave it, with its author. both are in any alphabet.
 		const std::string name = m_sources.m_names.find( level );
-		if( !name.empty( ) )
+		if( !name.empty( ) ) {
 			copy_text( m_text.m_name, name );
+			copy_text( m_text.m_author, m_sources.m_names.author( level ) );
+			load_fallback_fonts( missing_font_scripts( m_text.m_name ) | missing_font_scripts( m_text.m_author ) );
+		}
 
 		show_picture( level );
 

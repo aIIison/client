@@ -7,7 +7,8 @@
 	<!--
 		The client's loading screen, bound to the 'loading' data model
 		from features/loading. It covers every load: name and where are the
-		map's name and chapter, file its file, bar the load's progress in
+		map's name and chapter, author who made a workshop map, file an
+		official one's file (both empty without), bar the load's progress in
 		percent, eased between the engine's stages, and progress the same
 		rounded; run_time is a fullgame run's time, standing still under load
 		removal, empty without a run. Nothing on it moves by itself: it is
@@ -53,10 +54,14 @@
 		}
 
 		/* a workshop map's name can be a whole sentence. */
-		.map-name {
+		.map-name,
+		.map-author {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+		}
+
+		.map-name {
 			font-size: 36dp;
 			font-weight: 600;
 			color: #ECEDEF;
@@ -95,7 +100,8 @@
 			<div class="column map">
 				<span class="eyebrow" data-if="where != ''">{{ where }}</span>
 				<span class="map-name">{{ name }}</span>
-				<span class="body-s text-4 mono" data-if="file != name">{{ file }}</span>
+				<span class="body-l text-3 map-author" data-if="author != ''">{{ author }}</span>
+				<span class="body-s text-4 mono" data-if="file != ''">{{ file }}</span>
 			</div>
 			<div class="column run" data-if="run_time != ''">
 				<span class="eyebrow">Run time</span>

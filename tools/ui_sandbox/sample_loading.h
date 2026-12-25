@@ -34,6 +34,7 @@ namespace p2sr::sandbox {
 	private:
 		// the loading screen's sources.
 		std::string map_name( const char* level );
+		std::string map_author( const char* level );
 		bool        read_picture( const char* level, image_t& behind );
 
 		Ui&                      m_ui;

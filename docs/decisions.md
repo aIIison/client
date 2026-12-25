@@ -26,8 +26,8 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ### 2026-12-26 · maintainer · Workshop maps show their picture behind the page and the load, and can be deleted
 **Decision:** the Workshop page has the marked map's own picture behind it, blurred like the chambers' on the other pages,
-and a workshop map's loading screen shows it too. A map without a picture gets a chamber's. Maps can be deleted from the
-page, with the same second step as a demo.
+and a workshop map's loading screen shows it too, with the author's name under the map's instead of its file. A map
+without a picture gets a chamber's. Maps can be deleted from the page, with the same second step as a demo.
 **Means:** light parts of a picture are dimmed, so text over an all white one still reads. The client saves the picture of
 a map it downloads beside it. Only the client's own downloads are deleted, with their picture; PBs, demos and names stay.
 For a map in the Portal 2 folder, which the client never changes, the second step opens the folder instead.

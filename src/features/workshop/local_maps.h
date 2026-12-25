@@ -76,6 +76,9 @@ namespace p2sr::workshop {
 		// install on, without the folders.
 		std::string name( const char* map ) const;
 
+		// who made it, known the same way.
+		std::string author( const char* map ) const;
+
 		// has the folders read again.
 		void refresh( );
 
