@@ -142,6 +142,7 @@ namespace p2sr::tests {
 	test_table_t console_tests( ) noexcept;
 	test_table_t chat_tests( ) noexcept;
 	test_table_t modpacks_tests( ) noexcept;
+	test_table_t modpacks_unread_tests( ) noexcept;
 	test_table_t modpacks_run_tests( ) noexcept;
 	test_table_t update_check_tests( ) noexcept;
 	test_table_t update_staging_tests( ) noexcept;

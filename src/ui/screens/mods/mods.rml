@@ -55,8 +55,10 @@
 			color: #B4B9C1;
 		}
 
+		/* a path in it can be longer than the row. */
 		.mod-detail.error {
 			color: #FF5C5C;
+			word-break: break-word;
 		}
 
 		.mod-note {
