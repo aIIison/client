@@ -5,6 +5,7 @@
 #include "challenge_mode/cm_finish_screen.h"
 #include "cm_maps.h"
 #include "events.h"
+#include "files.h"
 #include "leaderboard.h"
 #include "run/timer.h"
 #include "test_demo_files.h"
@@ -12,6 +13,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ticks.h"
+#include "triggers/triggers.h"
 #include "ui.h"
 
 #include <chrono>
@@ -278,20 +280,154 @@ namespace p2sr::tests {
 			return named && rig.m_boards.runs_revision( ) == revision && rig.m_network.m_requests == 0;
 		}
 
-		// Compare on a run whose demo couldn't be downloaded asks for it again at once. the clock stands still.
+		// picks the chamber's run, and waits until the browser says this about it.
+		bool compare_says( boards_rig_t& rig, const char* map, const char* note ) {
+			return rig.m_boards.compare( map, 0 ) && wait_note( rig, map, note );
+		}
+
+		// Compare on a run whose demo couldn't be downloaded, or not saved, asks for it again at once. the clock stands
+		// still.
 		bool test_boards_compare_again( ) {
 			boards_rig_t rig;
 
 			if( !start_two_chambers( rig ) )
 				return false;
 
-			const char* map        = "sp_a1_intro3";
-			const char* failed     = "Final time only: the demo couldn't be downloaded, the boards are offline";
+			const char* map       = "sp_a1_intro3";
+			const char* no_boards = "Final time only: the demo couldn't be downloaded, the boards are offline";
+			const char* no_room   = "Final time only: the run's demo couldn't be downloaded";
+
+			// first the boards are offline.
 			rig.m_network.m_online = false;
-			const bool offline     = rig.m_boards.compare( map, 0 ) && wait_note( rig, map, failed );
+			const bool offline     = compare_says( rig, map, no_boards );
 			rig.m_network.m_online = true;
 
-			return offline && rig.m_boards.compare( map, 0 ) && wait_note( rig, map, demo_splits );
+			// then the disk is full.
+			bool full{ };
+			{
+				const FullDisk disk{ disk_full_t::on_write };
+				full = compare_says( rig, map, no_room );
+			}
+
+			return offline && full && compare_says( rig, map, demo_splits );
+		}
+
+		// Watch on the chamber's run: what the browser says once its download ended.
+		std::string watch_says( boards_rig_t& rig, const char* map ) {
+			if( !rig.m_boards.watch( map, 0, 0 ) )
+				return "it didn't start";
+
+			wait_until( rig.m_boards, [ & ] { return !rig.m_boards.downloading( ); } );
+
+			boards::board_panel_t panel{ };
+			rig.m_boards.panel( map, panel, timer::comparison_t::personal_best );
+
+			return panel.m_download;
+		}
+
+		// Watch on a run whose demo can't be saved says that it won't play, and plays it once there is room.
+		bool test_boards_watch_full_disk( ) {
+			boards_rig_t rig;
+
+			if( !start_two_chambers( rig ) )
+				return false;
+
+			std::string failed;
+			{
+				const FullDisk disk{ disk_full_t::on_write };
+				failed = watch_says( rig, "sp_a1_intro3" );
+			}
+
+			const bool told = failed == "The board didn't send a playable demo" && rig.m_log.m_played.empty( );
+
+			return told && watch_says( rig, "sp_a1_intro3" ).empty( ) &&
+			       rig.m_log.m_played.find( "board_900.dem" ) != std::string::npos;
+		}
+
+		// whether the ghost's demo and the recorded partner's have both failed.
+		bool ghosts_failed( boards_rig_t& rig ) {
+			const auto record = timer::comparison_t::world_record;
+			char       path[ 512 ]{ };
+
+			const auto ghost   = rig.m_boards.run_demo( "sp_a1_intro3", record, robot_t::none, path, sizeof( path ) );
+			const auto partner = rig.m_boards.partner_demo( "sp_a1_intro4", record, robot_t::none, path, sizeof( path ),
+			                                                nullptr );
+
+			return ghost == boards::run_status_t::download_failed && partner == boards::run_status_t::download_failed;
+		}
+
+		// the demo of a ghost or of a recorded partner that can't be saved is asked for once, not over and over.
+		bool test_boards_ghost_full_disk( ) {
+			boards_rig_t rig;
+
+			if( !start_two_chambers( rig ) )
+				return false;
+
+			set_other_board( rig, "sp_a1_intro4", 1, 901 );
+			const FullDisk disk{ disk_full_t::on_write };
+			const bool     failed = wait_until( rig.m_boards, [ & ] { return ghosts_failed( rig ); } );
+
+			// the pause between two requests for the same thing is over.
+			g_board_now += Leaderboard::ask_again_after;
+
+			return failed && ghosts_failed( rig ) && goes_on( rig, 2 );
+		}
+
+		// the player's own set for a map, so long that the reader is busy with it for a while.
+		bool write_long_set( const char* folder, const char* map ) {
+			triggers::trigger_set_t set;
+			set.m_name = "Long";
+			set.m_maps = { map };
+			set.m_rules.resize( 12000 );
+
+			// names of one length: reading the set compares each with all the others.
+			for( std::size_t index = 0; index < set.m_rules.size( ); ++index )
+				set.m_rules[ index ].m_name = std::to_string( 10000 + index );
+
+			return write_file( triggers::user_path( folder, map ), triggers::write_set( set ) );
+		}
+
+		// whether the chamber's demo is with the reader, or read.
+		bool demo_arrived( boards_rig_t& rig, const char* map ) {
+			const std::string note = show_board( rig, map );
+			return note == "Working out the run's splits from its demo" || note == demo_splits;
+		}
+
+		// the browser goes through more chambers while the reader is busy with the first one's run: each run waits for
+		// its turn, and nothing is asked for twice.
+		bool test_boards_runs_wait( ) {
+			boards_rig_t rig;
+
+			if( !start_two_chambers( rig ) || !write_long_set( rig.m_folder.path( ), "sp_a1_intro3" ) )
+				return false;
+
+			bool right = wait_until( rig.m_boards, [ & ] { return demo_arrived( rig, "sp_a1_intro3" ); } );
+
+			// four more runs with a demo to read.
+			constexpr const char* chambers[]{ "sp_a1_intro4", "sp_a1_intro5", "sp_a1_intro6", "sp_a1_intro7" };
+			std::int64_t          number{ };
+
+			for( const char* map : chambers ) {
+				++number;
+				set_other_board( rig, map, number, 900 + number );
+				right = right && write_walk_set( rig.m_folder.path( ), map ) &&
+				        wait_until( rig.m_boards, [ & ] { return demo_arrived( rig, map ); } );
+			}
+
+			// and one with segments to match. all of them get their splits.
+			right = right && wait_note( rig, "sp_a2_ricochet", "4 splits from the board" );
+
+			for( const char* map : chambers )
+				right = right && wait_note( rig, map, demo_splits );
+
+			// six requests for segments went out, and five for demos.
+			rig.m_leaderboard.remove( );
+			const int requests = rig.m_network.m_requests;
+
+			if( !right || requests != 11 )
+				std::printf( "  right=%d requests=%d\n", right, requests );
+
+			return right && requests == 11;
 		}
 
 		// the boards switched off and on: a run that was on its way is asked for again at once. the clock stands still.
@@ -319,6 +455,9 @@ namespace p2sr::tests {
 		    { "boards fetch no run for the finish screen", test_boards_finish_leaderboard },
 		    { "boards fetch nothing for a run's time alone", test_boards_time_only },
 		    { "boards compare again after a failure", test_boards_compare_again },
+		    { "boards watch says that a demo can't be saved", test_boards_watch_full_disk },
+		    { "boards ask once for a ghost that can't be saved", test_boards_ghost_full_disk },
+		    { "boards let runs wait for the reader", test_boards_runs_wait },
 		    { "boards ask again once they are switched on", test_boards_switched_on },
 		};
 	}

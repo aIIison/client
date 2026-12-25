@@ -57,7 +57,7 @@ namespace p2sr::boards {
 
 			return;
 		case run_status_t::download_failed:
-			copy_text( buffer, size, "Final time only: the board didn't send the run's demo" );
+			copy_text( buffer, size, "Final time only: the run's demo couldn't be downloaded" );
 
 			return;
 		case run_status_t::unreadable:
@@ -421,14 +421,7 @@ namespace p2sr::boards {
 			m_worker.join( );
 
 		// nothing it read or was to read is kept.
-		for( job_t& job : m_jobs ) {
-			job.m_state = slot_t::free;
-			job.m_path.clear( );
-			job.m_segments.clear( );
-			job.m_run_path.clear( );
-		}
-
-		m_pending = 0;
+		m_jobs.clear( );
 		m_user_data.clear( );
 	}
 
@@ -457,74 +450,66 @@ namespace p2sr::boards {
 			}
 		}
 
+		// the job waits behind the others.
 		{
 			const std::lock_guard lock{ m_mutex };
 
-			// a job slot that is free; none means the queue is full.
-			const auto job = std::find_if( m_jobs.begin( ), m_jobs.end( ),
-			                               []( const job_t& known ) { return known.m_state == slot_t::free; } );
-			if( job == m_jobs.end( ) )
-				return false;
-
-			job->m_key = key;
-			job->m_path.swap( path );
-			job->m_segments.swap( segments );
-			job->m_final_ticks = final_ticks;
-			job->m_state       = slot_t::queued;
-			job->m_order       = ++m_order;
+			job_t& job        = m_jobs.emplace_back( );
+			job.m_state       = job_state_t::queued;
+			job.m_key         = key;
+			job.m_final_ticks = final_ticks;
+			job.m_path.swap( path );
+			job.m_segments.swap( segments );
 		}
 
 		// wake the worker for it.
-		++m_pending;
 		m_wake.notify_one( );
 
 		return true;
 	}
 
 	bool RunReader::take( RunCache& cache, run_key_t& key ) {
-		if( m_pending == 0 )
+		if( m_jobs.empty( ) )
 			return false;
 
 		// the worker has the queue: try again on the next frame.
-		std::unique_lock lock{ m_mutex, std::try_to_lock };
+		const std::unique_lock lock{ m_mutex, std::try_to_lock };
 		if( !lock.owns_lock( ) )
 			return false;
 
-		job_t* done = oldest_job( slot_t::done );
-		if( !done )
+		// nobody waits for a run that left the cache, and its result would push another one out. the job the worker is
+		// on ends first.
+		m_jobs.remove_if( [ &cache ]( const job_t& job ) {
+			return job.m_state != job_state_t::working && !cache.find( job.m_key );
+		} );
+
+		// the worker takes the oldest first, so that one is done before the others.
+		if( m_jobs.empty( ) || m_jobs.front( ).m_state != job_state_t::done )
 			return false;
 
 		// its splits go into the cache.
-		cached_run_t& run = cache.take( done->m_key );
-		run.m_status      = done->m_status;
-		run.m_count       = done->m_count;
-		run.m_from_board  = done->m_path.empty( );
+		job_t&        done = m_jobs.front( );
+		cached_run_t& run  = cache.take( done.m_key );
+		run.m_status       = done.m_status;
+		run.m_count        = done.m_count;
+		run.m_from_board   = done.m_path.empty( );
+		run.m_path         = std::move( done.m_run_path );
 
-		std::copy_n( done->m_splits.begin( ), done->m_count, run.m_splits.begin( ) );
+		std::copy_n( done.m_splits.begin( ), done.m_count, run.m_splits.begin( ) );
 
-		// the path moves into the cache; the job keeps the cache's old one.
-		run.m_path.swap( done->m_run_path );
-		key = done->m_key;
-
-		// the job's slot is free again.
-		done->m_state = slot_t::free;
-		done->m_path.clear( );
-		done->m_segments.clear( );
-		done->m_run_path.clear( );
-		--m_pending;
+		key = done.m_key;
+		m_jobs.pop_front( );
 
 		return true;
 	}
 
-	RunReader::job_t* RunReader::oldest_job( slot_t state ) noexcept {
-		job_t* oldest = nullptr;
-
+	RunReader::job_t* RunReader::next_job( ) noexcept {
 		for( job_t& job : m_jobs ) {
-			if( job.m_state == state && ( !oldest || job.m_order < oldest->m_order ) )
-				oldest = &job;
+			if( job.m_state == job_state_t::queued )
+				return &job;
 		}
 
-		return oldest;
+		return nullptr;
 	}
 
 	// one job at a time, oldest first; the queue's lock is never held
@@ -536,13 +521,13 @@ namespace p2sr::boards {
 			// wait for a job, and take the oldest.
 			{
 				std::unique_lock lock{ m_mutex };
-				m_wake.wait( lock, [ this ] { return m_stop || oldest_job( slot_t::queued ); } );
+				m_wake.wait( lock, [ this ] { return m_stop || next_job( ); } );
 
 				if( m_stop )
 					return;
 
-				job          = oldest_job( slot_t::queued );
-				job->m_state = slot_t::working;
+				job          = next_job( );
+				job->m_state = job_state_t::working;
 			}
 
 			// work it out; a file too big to hold in memory is one that can't be read.
@@ -561,7 +546,7 @@ namespace p2sr::boards {
 			const std::lock_guard lock{ m_mutex };
 			job->m_status = status;
 			job->m_count  = count;
-			job->m_state  = slot_t::done;
+			job->m_state  = job_state_t::done;
 		}
 	}
 

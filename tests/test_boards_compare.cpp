@@ -3,6 +3,7 @@
 #include "boards/board_runs.h"
 #include "boards/boards.h"
 #include "boards_test_support.h"
+#include "cm_maps.h"
 #include "events.h"
 #include "files.h"
 #include "leaderboard.h"
@@ -17,6 +18,7 @@
 #include "triggers/triggers.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -25,6 +27,7 @@
 #include <initializer_list>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace p2sr::tests {
@@ -926,6 +929,89 @@ namespace p2sr::tests {
 			return timed;
 		}
 
+		// the run at a place of Ricochet's board.
+		boards::run_key_t ricochet_run( std::int64_t place ) {
+			boards::run_key_t key{ };
+			key.m_map       = static_cast< std::int32_t >( find_cm_map( "sp_a2_ricochet" ) - cm_maps );
+			key.m_demo      = 500 + place;
+			key.m_source    = leaderboard::source_t::new_boards;
+			key.m_changelog = 7000 + place;
+
+			return key;
+		}
+
+		// hands the reader the first runs of Ricochet's board, by turns the segments of one and the demo of one: whether
+		// it takes them all.
+		bool queue_runs( boards::RunReader& reader, boards::RunCache& cache, const std::string& demo, std::int64_t runs ) {
+			bool all{ true };
+
+			for( std::int64_t place = 0; place < runs; ++place ) {
+				const boards::run_key_t key      = ricochet_run( place );
+				auto                    segments = ricochet_segments( );
+				std::string             path     = demo;
+
+				// the boards keep a run in the cache from when they ask for it.
+				cache.take( key );
+				const bool queued = place % 2 == 0 ? reader.match( key, segments ) : reader.read( key, path, no_time );
+				all               = all && queued;
+			}
+
+			return all;
+		}
+
+		// waits for the reader's next run, as the game thread does each frame: whether it is this place's, with what its
+		// segments or its demo give.
+		bool next_run_is( boards::RunReader& reader, boards::RunCache& cache, std::int64_t place ) {
+			boards::run_key_t key{ };
+			bool              done{ };
+
+			for( int attempt = 0; attempt < 500 && !done; ++attempt ) {
+				done = reader.take( cache, key );
+
+				if( !done )
+					std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
+			}
+
+			const boards::cached_run_t* run = cache.find( ricochet_run( place ) );
+			if( !done || !run || !same_run( key, run->m_key ) )
+				return false;
+
+			// no demo replays Ricochet's splits, so that one gives its path.
+			if( place % 2 == 0 )
+				return run->m_status == boards::run_status_t::ready && run->m_count == 4;
+
+			return run->m_status == boards::run_status_t::path_only && run->m_path.size( ) == 30;
+		}
+
+		// any number of runs wait for the reader and are done in order. one that left the cache meanwhile is dropped, and
+		// pushes none of the others out.
+		bool test_reader_queue( ) {
+			const TempFolder  folder{ "boards_reader" };
+			const std::string demo = folder.file( "walk.dem" );
+			boards::RunReader reader;
+			boards::RunCache  cache;
+
+			if( !write_ricochet_set( folder.path( ) ) || !write_file( demo, walking_demo( "sp_a2_ricochet" ) ) ||
+			    !reader.start( folder.path( ) ) )
+				return false;
+
+			// four runs more than the cache keeps, so the first four are gone from it.
+			constexpr std::int64_t gone{ 4 };
+			constexpr std::int64_t runs{ gone + static_cast< std::int64_t >( boards::RunCache::capacity ) };
+			bool                   right = queue_runs( reader, cache, demo, runs );
+
+			for( std::int64_t place = gone; place < runs; ++place )
+				right = right && next_run_is( reader, cache, place );
+
+			const bool empty = reader.pending( ) == 0;
+
+			// stopped while runs wait, it keeps none.
+			right = queue_runs( reader, cache, demo, gone ) && right;
+			reader.stop( );
+
+			return right && empty && reader.pending( ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "boards compare against a run", test_boards_compare },
 		    { "boards coop demo splits on the run's clock", test_coop_demo_splits },
@@ -938,6 +1024,7 @@ namespace p2sr::tests {
 		    { "boards view run", test_boards_view_run },
 		    { "boards own run", test_boards_own_run },
 		    { "boards own zones replay the run's demo", test_boards_own_zones },
+		    { "boards reader takes any number of runs", test_reader_queue },
 		};
 	}
 

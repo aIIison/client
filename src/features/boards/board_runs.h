@@ -9,6 +9,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <list>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -35,7 +36,7 @@ namespace p2sr::boards {
 		path_only,        // no splits, but its path: the timer shows the pace
 		no_demo,          // the board has no demo of it
 		offline,          // the demo couldn't be downloaded: the boards are offline
-		download_failed,  // the board didn't send a demo
+		download_failed,  // the board didn't send a demo, or it couldn't be saved
 		unreadable,       // the file isn't a demo that can be read
 		no_triggers,      // the chamber has no split triggers
 		not_replayable,   // its split triggers need more than where the player was
@@ -149,12 +150,10 @@ namespace p2sr::boards {
 	run_status_t replay_demo( const demo_replay_t& demo, replayed_run_t& run );
 
 	// matches the boards' segments and reads and replays downloaded demos
-	// on its own thread, one at a time, in order. the game thread never
-	// waits on it.
+	// on its own thread, one at a time, in order; any number of runs may
+	// wait for their turn. the game thread never waits on it.
 	class RunReader {
 	public:
-		static constexpr std::size_t queue_size = 4;
-
 		RunReader( ) = default;
 		~RunReader( );
 		RunReader( const RunReader& )            = delete;
@@ -166,8 +165,8 @@ namespace p2sr::boards {
 		void stop( );
 
 		// queues a demo of a run; path is swapped into the queue, so it isn't
-		// copied. final_ticks as for replay_demo. false when not started, the
-		// queue is full or the thread can't start.
+		// copied. final_ticks as for replay_demo. false when not started or
+		// the thread can't start.
 		bool read( const run_key_t& key, std::string& path, std::int32_t final_ticks );
 
 		// queues the boards' segments of a run to match with the map's
@@ -175,26 +174,24 @@ namespace p2sr::boards {
 		bool match( const run_key_t& key, std::vector< leaderboard::segment_t >& segments );
 
 		// moves a finished job, oldest first, into its run's cache entry and
-		// says which run it was. false when none is done, or the worker
-		// happens to hold the queue.
+		// says which run it was. drops the jobs of runs that left the cache.
+		// false when none is done, or the worker happens to hold the queue.
 		bool take( RunCache& cache, run_key_t& key );
 
 		// reads queued or running.
 		std::size_t pending( ) const noexcept {
-			return m_pending;
+			return m_jobs.size( );
 		}
 
 	private:
-		enum class slot_t : std::uint8_t {
-			free,
+		enum class job_state_t : std::uint8_t {
 			queued,
 			working,
 			done,
 		};
 
 		struct job_t {
-			slot_t                                  m_state;
-			std::uint32_t                           m_order;
+			job_state_t                             m_state;
 			run_key_t                               m_key;
 			std::string                             m_path;      // a demo to read; empty for segments
 			std::vector< leaderboard::segment_t >   m_segments;  // the boards' segments to match
@@ -209,20 +206,20 @@ namespace p2sr::boards {
 		            std::int32_t final_ticks );
 		void work( );
 
-		// the oldest job in a state; null for none. m_mutex is held.
-		job_t* oldest_job( slot_t state ) noexcept;
+		// the oldest job that waits; null for none. m_mutex is held.
+		job_t* next_job( ) noexcept;
 
 		// the worker's own job, without the lock.
 		run_status_t        read_job( job_t& job, std::size_t& count ) const;
 		static run_status_t unread_status( const job_t& job ) noexcept;
 
-		std::string                     m_user_data;
-		std::thread                     m_worker;
-		std::mutex                      m_mutex;
-		std::condition_variable         m_wake;
-		bool                            m_stop{ };
-		std::uint32_t                   m_order{ };
-		std::size_t                     m_pending{ };  // game thread only
-		std::array< job_t, queue_size > m_jobs{ };
+		std::string             m_user_data;
+		std::thread             m_worker;
+		std::mutex              m_mutex;
+		std::condition_variable m_wake;
+		bool                    m_stop{ };
+
+		// oldest first. a list: the worker's own job stays where it is while the game thread adds and drops others.
+		std::list< job_t > m_jobs;
 	};
 }

@@ -70,9 +70,10 @@ namespace p2sr {
 			       leaderboard::demo_header_valid( head, sizeof( head ) );
 		}
 
-		// how a demo's download went.
+		// how a demo's download went, once its file is closed.
 		board_status_t download_status( const os::http_response_t& response, const demo_sink_t& sink ) {
-			if( sink.m_bad_header )
+			// not a demo, or it couldn't be saved: the answer only says that the download was stopped.
+			if( sink.m_bad_header || !sink.m_file )
 				return board_status_t::bad_response;
 
 			// else the answer says it.
