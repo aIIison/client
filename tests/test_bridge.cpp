@@ -5,6 +5,7 @@
 #include "bridge/coop_logic.h"
 #include "ticks.h"
 #include "detour.h"
+#include "engine/demo.h"
 #include "engine/host.h"
 #include "bridge/held_buttons.h"
 #include "bridge/held_input.h"
@@ -77,7 +78,8 @@ namespace p2sr::tests {
 			const bool calls = holds( sdk::CBaseEntity::SetAbsOrigin.signature( ) ) &&
 			                   holds( sdk::CBaseEntity::SetAbsVelocity.signature( ) ) &&
 			                   holds( sdk::GlobalEntity_GetIndex.signature( ) ) &&
-			                   holds( sdk::GlobalEntity_SetCounter.signature( ) );
+			                   holds( sdk::GlobalEntity_SetCounter.signature( ) ) &&
+			                   holds( sdk::CDemoFile::IsOpen.signature( ) );
 
 			return detours && values && calls;
 		}

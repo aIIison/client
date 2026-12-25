@@ -49,6 +49,12 @@ namespace p2sr {
 		set_hooked( event_t::demo_start );
 		set_hooked( event_t::demo_stop );
 
+		// whether a recording's file really opened.
+		m_knows_open_file = static_cast< bool >( &sdk::CDemoFile::IsOpen );
+
+		if( !m_knows_open_file )
+			add_problem( "engine bridge: CDemoFile::IsOpen wasn't found; a recording without a file shows as one" );
+
 		// custom data for the demo stamps; without it demos are recorded unstamped.
 		if( !m_demo_recorder_data.install( recorder, m_interfaces.cvar( ) ) )
 			add_problem( "engine bridge: the demo recorder's custom data couldn't be hooked; demos aren't stamped" );
@@ -89,6 +95,30 @@ namespace p2sr {
 		m_demo_recorder->StartRecording( path, false );
 
 		return m_demo_recorder->IsRecording( );
+	}
+
+	// the recorder says nothing when its file can't be opened: it goes on without one, and tries again at every full
+	// update.
+	bool EngineBridge::recording_without_file( ) const noexcept {
+		return m_knows_open_file && m_demo_recorder->IsRecording( ) &&
+		       !sdk::CDemoFile::IsOpen( m_demo_recorder->GetDemoFile( ) );
+	}
+
+	void EngineBridge::recording_failed( ) {
+		const std::string path = m_demo_recorder_data.file_path( );
+		console_print( "[p2sr] demos: %s couldn't be opened, so nothing is recorded\n", path.c_str( ) );
+		m_demo_recorder_data.failed( );
+		m_demo_opened = false;
+
+		// one that has files of earlier levels ends like any other.
+		if( !m_demo_waiting ) {
+			stop_recording( );
+			return;
+		}
+
+		// one that has none never started: past our hook, which would tell of a start and a stop.
+		m_demo_waiting = false;
+		m_StopRecording.original( m_demo_recorder );
 	}
 
 	bool EngineBridge::allow_writes_to( const char* folder ) {
@@ -173,6 +203,10 @@ namespace p2sr {
 			m_demo_recorder->StopRecording( );
 	}
 
+	bool EngineBridge::recording( ) const noexcept {
+		return m_engine_client && !m_hooks_removed && m_engine_client->IsRecordingDemo( );
+	}
+
 	// a savestate load put the engine's recorder back: what follows the recording goes back with it.
 	void EngineBridge::follow_recording( const demo_recording_t& saved ) {
 		if( !m_demo_recorder || m_hooks_removed )
@@ -228,11 +262,18 @@ namespace p2sr {
 		if( !bridge || bridge->m_hooks_removed || recorder != bridge->m_demo_recorder )
 			return;
 
+		// the full update opens the recording's file.
+		if( state == sdk::SIGNONSTATE_FULL && bridge->recording_without_file( ) ) {
+			bridge->recording_failed( );
+			return;
+		}
+
 		bridge->m_demo_recorder_data.signon_state( state, recorder->IsRecording( ) );
 
 		// the full update a recording waited for: its first tick.
 		if( state == sdk::SIGNONSTATE_FULL && bridge->m_demo_waiting && recorder->IsRecording( ) ) {
 			bridge->m_demo_waiting = false;
+			bridge->m_demo_opened  = true;
 			bridge->m_events->dispatch( demo_start_event_t{ bridge->m_demo_name, bridge->recording_first_tick( ) } );
 		}
 	}

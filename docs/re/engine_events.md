@@ -166,9 +166,10 @@ minute each. "Verified in game" below means the run printed the event or state d
   of that function (`stop_demos`). It starts with the demo player pointer's address. Bytes 11-12 are
   `8B 0D` (`mov ecx, [imm32]`), and 13 is the recorder pointer's address, where it ends. The code after
   it, `8B 01 8B 50 1C FF D2`, calls slot 7 (`0x1c / 4`).
-- **Recorder slots:** 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
-  7 `StopRecording`. The order follows the public SDK `IDemoRecorder`
-  (`GetDemoFile` 0 and so on). 7 is confirmed by the call above.
+- **Recorder slots:** 0 `GetDemoFile`, 1 `GetRecordingTick`, 2 `StartRecording`, 4 `IsRecording`,
+  7 `StopRecording`. The order follows the public SDK `IDemoRecorder`. 7 is confirmed by the call
+  above, 0 by its code
+  ([below](#a-demo-file-that-cant-be-opened-cdemofileisopen-and-recorder-slot-0-1903)).
 - **Signature (Linux):** see [Linux](#linux) (#61).
 - **Matches:** 1 in `engine.dll` (byte scan of the copy).
 - **How found:** reused from p2boost (copying it is allowed by AGENTS.md). Before use, the
@@ -370,6 +371,43 @@ minute each. "Verified in game" below means the run printed the event or state d
   passed both. The `.ps1` reads Windows paths, so its checks were applied to the kept logs and
   demos by hand.
 - **Confidence:** observed. **Status:** verified in game (Windows and Linux).
+
+### A demo file that can't be opened: `CDemoFile::IsOpen` and recorder slot 0 (#1903)
+
+- **Declared in:** `src/source_sdk/engine/demo.h`.
+- **Module:** `engine.dll` (SHA-256 `a9c3aa41...d713f`), `engine.so` (SHA-256 `1825b391...f79f8`).
+- **Function:** `CDemoFile::IsOpen`, `0x100ca3a0` on Windows and `0x417bb0` on Linux. It reads the
+  file object at `+0x534` of the `CDemoFile`: false when there is none, else what that object says
+  of itself (its slot 3 on Windows, 4 on Linux). The recorder's slot 0, `GetDemoFile`, gives its
+  `CDemoFile`, which lies in it at `+4` (`0x1018ed20`: `lea eax, [ecx+4]; ret`; Linux `0x395aa0`).
+- **What the recorder does when its file can't be opened:** nothing that the client could see. At
+  state 6 the function that opens the file (`0x1007f530`, Linux `0x3987d0`) first asks `IsOpen`,
+  then calls `CDemoFile::Open` (`0x100ca7f0`, Linux `0x417a30`). When that fails, `Open` prints
+  `CDemoFile::Open: couldn't open file %s for %s.`, sets `+0x534` to null and returns false, and
+  the caller returns. The recording flag (`+0x646`) stays set, so `IsRecording`, `IsRecordingDemo`
+  and `record` all say that a demo records, while nothing is written. The next full update tries
+  again. `StartRecording` can't fail on the file, as it opens none (above). With
+  `demo_enabledemos 0` `SetSignonState` does nothing, and there is never a file. So a recording
+  without an open file right after state 6 is one that couldn't open it.
+- **Used by:** `EngineBridge::recording_without_file` (`src/engine/bridge/bridge_demos.cpp`), asked
+  after the recorder's own `SetSignonState` for state 6. Such a recording is stopped, and whoever
+  started it is told (`DemoRecorderData::failed`). `StopRecording` (`0x1007d930`, Linux `0x398180`)
+  only clears the flag then: what closes the file (`0x1007d800`, Linux `0x397e20`) asks `IsOpen`
+  first.
+- **Signature (Windows):** `83 B9 34 05 00`, the `cmp dword ptr [ecx+0x534], 0` it starts with.
+- **Signature (Linux):** `8B 44 24 04 8B 80 34 05 00 00 85 C0 74 12 8B 10 89 44 24 04 FF 62 10`. All
+  of it is needed: `0x417c50` is the same up to the last byte, the slot it jumps to.
+- **What it leads to:** n/a, both start at the function.
+- **Matches:** 1 in `engine.dll`, 1 in `engine.so` (byte scan of the copies, each hit read as code).
+- **How found:** from the string of the message to `CDemoFile::Open`, from there to its caller and
+  to slot 3 of the recorder's vtable, which calls it: both ask the same small function first. IDA
+  (idalib) on the copy of `engine.so`, a script (capstone) on the copy of `engine.dll`.
+- **Evidence:** the disassembly of the functions above, on both systems. The message itself was seen
+  in the game: a workshop map's demo was to go into a folder that isn't there.
+- **Confidence:** observed (static). **Status:** verified on both; not yet seen in the game that the
+  client stops such a recording. `tests/game/workshop_demos.ps1` makes one file fail and checks it.
+- **Risks:** a miss is named in `p2sr_status`. A recording without a file then shows as one, as it
+  did before, and nothing else changes.
 
 ### Recorder slot 14 `RecordCustomData` (#583)
 

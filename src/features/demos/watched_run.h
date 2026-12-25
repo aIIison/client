@@ -88,8 +88,8 @@ namespace p2sr::demos {
 			bool         m_placed{ };  // m_start is known
 		};
 
-		std::int32_t indexed_time( const char* map, const std::string& name ) const;
-		void         start_reading( );
+		demo_t indexed_demo( const std::string& name ) const;
+		void   start_reading( );
 
 		// the worker: the demo's splits, in the run's time.
 		void read( );

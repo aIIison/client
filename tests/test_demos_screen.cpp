@@ -61,7 +61,9 @@ namespace p2sr::tests {
 			// each name and category as the screen says it.
 			return text_is( demos::map_display_name( "sp_a1_intro2" ), "Portal Carousel" ) &&
 			       text_is( demos::map_display_name( "sp_a2_bts6" ), "Tube Ride" ) &&
-			       text_is( demos::map_display_name( "my_workshop_map" ), "my_workshop_map" ) &&
+			       text_is( demos::map_display_name( "workshop/1234567890/my_map" ), "my_map" ) &&
+			       text_is( demos::map_display_name( "my_map" ), "my_map" ) &&
+			       text_is( demos::map_display_name( nullptr ), "" ) &&
 			       text_is( demos::demo_category( chamber ), "Challenge mode" ) &&
 			       text_is( demos::demo_category( coop ), "Coop" ) &&
 			       text_is( demos::demo_category( other ), "Other" ) &&
@@ -158,6 +160,20 @@ namespace p2sr::tests {
 			                   !demos::sorts_descending( demos::sort_t::category );
 
 			return map && kind && time && date && size && first;
+		}
+
+		// workshop maps come after the game's by the name they show, not by the numbers of their folders, and two that
+		// show the same one don't mix.
+		bool test_sort_workshop( ) {
+			const demo_t index[]{ make_demo( "workshop/1/zebra", 690, now, false ),
+			                      make_demo( "workshop/3/apple", 565, now - 60, false ),
+			                      make_demo( "workshop/2/apple", 565, now - 120, false ),
+			                      make_demo( "workshop/3/apple", 700, now - 180, false ),
+			                      make_demo( "sp_a2_bts6", 9000, now - 240, false ) };
+
+			const std::int64_t sizes[]{ 1000, 1000, 1000, 1000, 1000 };
+
+			return sorted_order( index, sizes, demos::sort_t::map, false ) == "42130";
 		}
 
 		// a run's demos are the full game's, whatever map each is of, and an attempt without a time was reset, whatever
@@ -406,6 +422,39 @@ namespace p2sr::tests {
 			return opened && newest && maps && intro2 && intro3 && every && pbs && missing && closed && map_closed;
 		}
 
+		// a workshop map's demos are rows like any other, under its file's name, and the filter lists its maps by it.
+		bool test_screen_workshop( ) {
+			rig_t        rig;
+			const demo_t zebra = make_demo( "workshop/1/zebra", 690, now - 5000, false );
+			const demo_t apple = make_demo( "workshop/2/apple", 565, now - 6000, true );
+
+			if( !rig.start( ) )
+				return false;
+
+			rig.add( zebra, true );
+			rig.add( apple, true );
+			rig.reopen_store( );
+
+			demos::DemosScreen& screen = rig.m_screen;
+			screen.open( );
+			const std::vector< std::string >& maps = screen.maps( );
+
+			const bool listed = maps.size( ) == 5 && maps[ 3 ] == apple.m_map && maps[ 4 ] == zebra.m_map;
+
+			// the last map's only row, and Play on it.
+			screen.select_map( 4 );
+			const bool row = screen.row_count( ) == 1 && text_is( screen.rows( )[ 0 ].m_map, "zebra" ) &&
+			                 !screen.rows( )[ 0 ].m_missing;
+			const bool played = screen.play( ) && rig.m_log == std::string( "play:" ) + zebra.m_file + ";" &&
+			                    rig.m_title == "zebra \xC2\xB7 11.50";
+
+			if( !( listed && row && played ) )
+				std::printf( "  listed=%d row=%d played=%d %s %s\n", listed, row, played, rig.m_log.c_str( ),
+				             rig.m_title.c_str( ) );
+
+			return listed && row && played;
+		}
+
 		// Play plays the demo by its path and steps out of the way; once the
 		// demo played and the game is back at its menu, the screen is back.
 		bool test_screen_play( ) {
@@ -485,7 +534,8 @@ namespace p2sr::tests {
 				return false;
 
 			// demos of three runs, one of them on a workshop map.
-			const std::string workshop = "workshop/1234567890/" + std::string( 60, 'm' );
+			const std::string name     = std::string( 60, 'm' );
+			const std::string workshop = "workshop/1234567890/" + name;
 			const demo_t      run      = make_run_demo( 1, "sp_a1_intro2", 27492, now - 7000, false );
 			const demo_t      pb_run   = make_run_demo( 1, workshop.c_str( ), 27492, now - 8000, true );
 			const demo_t      reset    = make_run_demo( 1, "sp_a1_intro2", -1, now - 9000, false );
@@ -504,7 +554,7 @@ namespace p2sr::tests {
 			// the runs'.
 			const std::string of_run = " \xC2\xB7 in a full game run of 7:38.20";
 			const bool        runs   = played_title( rig, run ) == "Portal Carousel" + of_run &&
-			                  played_title( rig, pb_run ) == workshop + of_run + " \xC2\xB7 personal best" &&
+			                  played_title( rig, pb_run ) == name + of_run + " \xC2\xB7 personal best" &&
 			                  played_title( rig, reset ) == "Portal Carousel \xC2\xB7 in a full game run that was reset";
 
 			if( !( chamber && runs ) )
@@ -1048,12 +1098,14 @@ namespace p2sr::tests {
 		    { "demos screen formats", test_formats },
 		    { "demos screen rows", test_rows },
 		    { "demos screen sort", test_sort },
+		    { "demos screen sort workshop maps", test_sort_workshop },
 		    { "demos screen run rows", test_run_rows },
 		    { "demos screen names", test_names },
 		    { "demos screen sort and search", test_screen_sort_search },
 		    { "demos screen rename", test_screen_rename },
 		    { "demos screen rename while it is read", test_screen_rename_while_read },
 		    { "demos screen list", test_screen_list },
+		    { "demos screen workshop maps", test_screen_workshop },
 		    { "demos screen play", test_screen_play },
 		    { "demos screen titles", test_screen_titles },
 		    { "demos screen play by file name", test_screen_play_file },

@@ -174,17 +174,22 @@ namespace p2sr::demos {
 
 		const bool board_run = final_ticks != no_time;
 
+		// one of the player's own demos: the index has the whole name of its map. the header has only the file's, and a
+		// workshop map's file can be called like a chamber.
+		const demo_t own   = indexed_demo( name );
+		const bool   known = own.m_file[ 0 ] != '\0';
+
 		// another demo plays: whatever was watched ends.
-		if( !read || !challenge_mode_demo( header.m_map, name, board_run ) ) {
+		if( !read || !challenge_mode_demo( known ? own.m_map : header.m_map, name, board_run ) ) {
 			m_sources.m_timer->stop_watching( );
 			return false;
 		}
 
-		// one of the player's own demos: its attempt's time, from the index.
-		if( !name.empty( ) && m_sources.m_store )
-			final_ticks = indexed_time( header.m_map, name );
+		// its attempt's time, from the index too.
+		if( known )
+			final_ticks = own.m_ticks;
 
-		const bool reset = !name.empty( ) && final_ticks == 0;
+		const bool reset = known && reset_demo( own );
 
 		// what the worker reads it with.
 		const cm_map_t* chamber = find_cm_map( header.m_map );
@@ -211,14 +216,17 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	// the time the demo index has for one of the player's demos: 0 for a reset, no_time when it doesn't know the demo.
-	std::int32_t WatchedRun::indexed_time( const char* map, const std::string& name ) const {
-		for( const demo_t& demo : stored_demos( *m_sources.m_store, map ) ) {
+	// what the demo index has for one of the player's demos; an empty one when it doesn't know the demo.
+	demo_t WatchedRun::indexed_demo( const std::string& name ) const {
+		if( name.empty( ) || !m_sources.m_store )
+			return { };
+
+		for( const demo_t& demo : stored_demos( *m_sources.m_store ) ) {
 			if( name == demo.m_file )
-				return reset_demo( demo ) ? 0 : demo.m_ticks;
+				return demo;
 		}
 
-		return no_time;
+		return { };
 	}
 
 	void WatchedRun::start_reading( ) {

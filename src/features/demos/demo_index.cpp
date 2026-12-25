@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "config.h"
+#include "demo_rows.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -34,6 +35,28 @@ namespace p2sr::demos {
 
 			return time;
 		}
+
+		// the longest stamp, "20261225-031800_9999-59-99", with the '_' before it.
+		constexpr std::size_t longest_stamp{ 27 };
+
+		// a map in a demo's name: its file without the folders a workshop map's name holds, so nothing leaves the demos
+		// folder. a long one is cut, so that no name with a stamp is longer than max_demo_name.
+		std::string map_part( const char* map ) {
+			char part[ max_demo_name - longest_stamp + 1 ]{ };
+			copy_text( part, base_name( map ? map : "unknown" ) );
+			std::string name = part;
+
+			// on Windows the game reads a name in the system's code page: only in ASCII it is the same file as ours. a
+			// playdemo line holds no quote or semicolon.
+			for( char& character : name ) {
+				const bool ascii = character >= ' ' && character <= '~';
+
+				if( !ascii || character == '"' || character == ';' )
+					character = '_';
+			}
+
+			return name;
+		}
 	}
 
 	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
@@ -54,8 +77,11 @@ namespace p2sr::demos {
 	}
 
 	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
-		return std::string( map ? map : "unknown" ) + "_" + attempt_stamp( unix_time, ticks, interval_per_tick ) +
-		       ".dem";
+		return map_part( map ) + "_" + attempt_stamp( unix_time, ticks, interval_per_tick ) + ".dem";
+	}
+
+	std::string recording_name( const char* map, std::uint32_t take ) {
+		return "p2sr_" + map_part( map ) + "_" + std::to_string( take );
 	}
 
 	namespace {
@@ -90,7 +116,7 @@ namespace p2sr::demos {
 		char prefix[ 16 ]{ };
 		std::snprintf( prefix, sizeof( prefix ), "%02u_", static_cast< unsigned >( number ) );
 
-		return prefix + base_name( map ? map : "unknown" ) + ".dem";
+		return prefix + map_part( map ) + ".dem";
 	}
 
 	// -- what the index says --
@@ -155,12 +181,11 @@ namespace p2sr::demos {
 			std::vector< folder_t > folders;
 
 			for( std::size_t index = 0; index < count; ++index ) {
-				const std::string name = folder_of( demos[ index ].m_file );
-
-				if( name.empty( ) )
+				if( !run_demo( demos[ index ].m_file ) )
 					continue;
 
-				auto found = find_folder( folders, name );
+				const std::string name  = folder_of( demos[ index ].m_file );
+				auto              found = find_folder( folders, name );
 
 				if( found == folders.end( ) )
 					found = folders.insert( folders.end( ), folder_t{ name } );
@@ -182,11 +207,10 @@ namespace p2sr::demos {
 		std::size_t             kept    = 0;
 
 		for( std::size_t index = 0; index < count; ++index ) {
-			const demo_t&     demo = demos[ index ];
-			const std::string name = folder_of( demo.m_file );
+			const demo_t& demo = demos[ index ];
 
 			// an attempt of its own.
-			if( name.empty( ) ) {
+			if( !run_demo( demo.m_file ) ) {
 				if( demo.m_pb )
 					continue;
 
@@ -198,8 +222,8 @@ namespace p2sr::demos {
 				continue;
 			}
 
-			// a folder counts once, at its newest demo; its other demos follow that.
-			folder_t& folder = *find_folder( folders, name );
+			// a run's folder counts once, at its newest demo; its other demos follow that.
+			folder_t& folder = *find_folder( folders, folder_of( demo.m_file ) );
 
 			if( folder.m_pb )
 				continue;

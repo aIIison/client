@@ -14,6 +14,15 @@
 namespace p2sr::demos {
 	// -- a demo in words --
 
+	namespace {
+		// what comes after a path's last '/'.
+		const char* without_folders( const char* path ) noexcept {
+			const char* slash = std::strrchr( path, '/' );
+
+			return slash ? slash + 1 : path;
+		}
+	}
+
 	const char* map_display_name( const char* map ) noexcept {
 		if( const cm_map_t* chamber = find_cm_map( map ) )
 			return chamber->m_name;
@@ -21,7 +30,7 @@ namespace p2sr::demos {
 		if( const transition_map_t* transition = find_transition_map( map ) )
 			return transition->m_name;
 
-		return map ? map : "";
+		return map ? without_folders( map ) : "";
 	}
 
 	const char* demo_category( const demo_t& demo ) noexcept {
@@ -52,6 +61,12 @@ namespace p2sr::demos {
 			++index;
 
 		return index;
+	}
+
+	int compare_unknown_maps( const char* left, const char* right ) noexcept {
+		const int by_name = std::strcmp( without_folders( left ), without_folders( right ) );
+
+		return by_name != 0 ? by_name : std::strcmp( left, right );
 	}
 
 	// -- building rows --
@@ -135,11 +150,11 @@ namespace p2sr::demos {
 
 				switch( m_sort ) {
 				case sort_t::map:
-					// maps the game doesn't know all have the last place: by name.
+					// maps the game doesn't know all have the last place.
 					if( left.m_map_order != right.m_map_order )
 						return three_way( left.m_map_order, right.m_map_order );
 
-					return three_way( std::strcmp( first.m_map, second.m_map ), 0 );
+					return three_way( compare_unknown_maps( first.m_map, second.m_map ), 0 );
 
 				case sort_t::category:
 					// "Challenge mode", "Coop", "Full game", "Other".
@@ -231,9 +246,7 @@ namespace p2sr::demos {
 		if( !file )
 			return;
 
-		const char* slash = std::strrchr( file, '/' );
-		const char* name  = slash ? slash + 1 : file;
-
+		const char* name = without_folders( file );
 		copy_text( buffer, size, name, length_without_extension( name, std::strlen( name ) ) );
 	}
 

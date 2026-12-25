@@ -105,6 +105,10 @@ namespace p2sr {
 		// stops the current recording, whoever started it; nothing when none runs.
 		void stop_recording( );
 
+		// whether a recording runs, whoever started it. one that still waits for its file may not get it: the game
+		// state shows it only when the last one did.
+		bool recording( ) const noexcept;
+
 		// instant savestates (savestate_service.h): a save or load of slot (0 to savestates::slot_limit - 1) at the
 		// start of a later frame; done runs once it did, on the game thread. the bridge's own level and challenge
 		// mode timer tracking come back with a load. false when one is waiting already or they aren't available.
@@ -721,6 +725,8 @@ namespace p2sr {
 
 		// bridge_demos.cpp
 		void install_demo_recorder( );
+		bool recording_without_file( ) const noexcept;
+		void recording_failed( );
 
 		// VFileSystem017, fetched the first time a feature needs it.
 		sdk::IFileSystem* file_system( );
@@ -936,8 +942,10 @@ namespace p2sr {
 		std::uint32_t    m_buttons_seen[ 2 ]{ };     // every command's buttons since the last snapshot, per player
 		command_source_t m_command_sources[ 2 ]{ };  // set_command_source's, per player
 		char             m_demo_name[ 260 ]{ };
-		bool             m_demo_waiting{ };  // recording, but its first tick isn't recorded yet
-		bool             m_playing_demo{ };  // last frame's IsPlayingDemo
+		bool             m_demo_waiting{ };     // recording, but its first tick isn't recorded yet
+		bool             m_demo_opened{ };      // the last recording got its file
+		bool             m_knows_open_file{ };  // CDemoFile::IsOpen was found
+		bool             m_playing_demo{ };     // last frame's IsPlayingDemo
 
 		// coop (coop_bridge.cpp).
 		CoopPartnerTracker                    m_coop;

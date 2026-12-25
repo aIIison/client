@@ -298,12 +298,15 @@ namespace p2sr::demos {
 	}
 
 	namespace {
-		// maps the game doesn't know come last, by name.
+		// maps the game doesn't know come last.
 		bool plays_before( const std::string& left, const std::string& right ) noexcept {
 			const std::size_t left_order  = game_order( left.c_str( ) );
 			const std::size_t right_order = game_order( right.c_str( ) );
 
-			return left_order != right_order ? left_order < right_order : left < right;
+			if( left_order != right_order )
+				return left_order < right_order;
+
+			return compare_unknown_maps( left.c_str( ), right.c_str( ) ) < 0;
 		}
 	}
 

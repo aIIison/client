@@ -1,5 +1,6 @@
 #pragma once
 
+#include "function.h"
 #include "game_modules.h"
 #include "global.h"
 #include "interface.h"
@@ -9,9 +10,21 @@
 // the engine's demo recorder and player (docs/re/engine_events.md, docs/re/demo_playback.md).
 namespace p2sr::sdk {
 
+	// what the recorder writes a demo with, and the player reads one with.
+	class CDemoFile {
+	public:
+		// opening one says nothing of it when that fails: only this does.
+		static inline Function< bool( CDemoFile* file ) > IsOpen{
+		    engine,
+		    "83 B9 34 05 00",
+		    "8B 44 24 04 8B 80 34 05 00 00 85 C0 74 12 8B 10 89 44 24 04 FF 62 10",
+		};
+	};
+
 	class CDemoRecorder final : public Interface {
 	public:
 		union {
+			Virtual< CDemoFile*( ), 0 >                                               GetDemoFile;
 			Virtual< int( ), 1 >                                                      GetRecordingTick;
 			Virtual< int( const char* name, bool continuously ), 2 >                  StartRecording;
 			Virtual< void( int state ), 3 >                                           SetSignonState;
@@ -21,9 +34,6 @@ namespace p2sr::sdk {
 		};
 	};
 	static_assert( sizeof( CDemoRecorder ) == 1, "nothing may stand before a Virtual" );
-
-	// what it reads a demo with.
-	class CDemoFile;
 
 	class CDemoPlayer final : public Interface {
 	public:

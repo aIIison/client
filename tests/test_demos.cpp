@@ -8,7 +8,10 @@
 #include "demo_files/demo_runner.h"
 #include "demo_files/demo_signals.h"
 #include "demo_files/demo_usercmds.h"
+#include "demo_recorder_data.h"
+#include "demo_recording_test_support.h"
 #include "demos/demo_commands.h"
+#include "demos/demo_rows.h"
 #include "demos/demo_signature.h"
 #include "demos/demo_stamps.h"
 #include "demos/demo_start.h"
@@ -26,10 +29,12 @@
 #include "tests.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -396,6 +401,50 @@ namespace p2sr::tests {
 			       demos::file_name( "sp_a1_intro1", 951782400, 0 ) == "sp_a1_intro1_20000229-000000_0-00.dem";
 		}
 
+		// the folders of a workshop map's name are in none of its demos': each file stays in the folder it goes to.
+		bool test_workshop_names( ) {
+			const char* map = "workshop/2488879006770265357/1715200959";
+
+			return demos::file_name( map, 1700000000, 565 ) == "1715200959_20231114-221320_9-41.dem" &&
+			       demos::file_name( "workshop\\123\\my_map", 1700000000, -1 ) == "my_map_20231114-221320_reset.dem" &&
+			       demos::recording_name( map, 12 ) == "p2sr_1715200959_12" &&
+			       demos::recording_name( "sp_a1_intro2", 1 ) == "p2sr_sp_a1_intro2_1" &&
+			       demos::run_demo_name( 2, "workshop/123/my_map" ) == "02_my_map.dem";
+		}
+
+		// what the game can't open or play a demo by is '_' in every name: a letter outside ASCII, in UTF-8 or a code
+		// page, a quote and a semicolon. a space and a dot stay.
+		bool test_plain_names( ) {
+			return demos::recording_name( "workshop/123/caf\xC3\xA9 2.0", 1 ) == "p2sr_caf__ 2.0_1" &&
+			       demos::file_name( "workshop/123/\"my\";map", 1700000000, 565 ) ==
+			           "_my__map_20231114-221320_9-41.dem" &&
+			       demos::run_demo_name( 2, "caf\xE9" ) == "02_caf_.dem";
+		}
+
+		// a long map name is cut: with the longest time behind it the file still has a name that Rename takes, and the
+		// index holds all of it, also a run's.
+		bool test_long_names( ) {
+			const std::string  map     = "workshop/2488879006770265357/" + std::string( 200, 'm' );
+			const std::int32_t longest = std::numeric_limits< std::int32_t >::max( );
+			const std::string  file    = demos::file_name( map.c_str( ), 1700000000, longest );
+			const std::string  run     = demos::run_folder( "fullgame:sp", 1700000000, longest ) + "/" +
+			                        demos::run_demo_name( 100, map.c_str( ) );
+
+			// the card's field starts out with the file's own name, and takes it back.
+			char name[ demos::max_demo_name + 1 ]{ };
+			char target[ sizeof( demo_t::m_file ) ]{ };
+			demos::demo_name( file.c_str( ), name, sizeof( name ) );
+			const bool renames = demos::rename_target( file.c_str( ), name, target, sizeof( target ) ) &&
+			                     target == file;
+
+			const bool fits = file.size( ) == demos::max_demo_name + 4 && run.size( ) < sizeof( demo_t::m_file );
+
+			if( !( renames && fits ) )
+				std::printf( "  renames=%d fits=%d %s\n", renames, fits, file.c_str( ) );
+
+			return renames && fits;
+		}
+
 		// a run's folder and its demos' names.
 		bool test_run_names( ) {
 			return demos::run_folder( "fullgame:sp", 1700000000, 565 ) == "fullgame/sp/20231114-221320_9-41" &&
@@ -459,33 +508,218 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// all demos of a workshop map are one attempt to the clean-up: a PB among them keeps every one.
-		bool test_workshop_prune( ) {
+		// only a run's folder is one attempt: in any other each demo counts, and a PB there keeps nothing but itself.
+		bool test_folder_prune( ) {
 			demo_t      index[ 6 ]{ };
-			const char* files[]{ "z.dem",
-			                     "workshop/12/map_d.dem",
+			const char* files[]{ "workshop/12/map_d.dem",
+			                     "fullgame/sp/a_reset/02_b.dem",
 			                     "workshop/12/map_c.dem",
-			                     "y.dem",
+			                     "fullgame/sp/a_reset/01_a.dem",
 			                     "workshop/12/map_b.dem",
 			                     "workshop/12/map_a.dem" };  // newest first
 
 			for( int entry = 0; entry < 6; ++entry )
 				copy_text( index[ entry ].m_file, files[ entry ] );
 
-			const std::vector< std::string > only_y{ "y.dem" };
+			index[ 5 ].m_pb = true;
 
-			// without a PB the map counts once, at its newest demo: it stays whole or goes whole.
-			const bool stays = demos::to_prune( index, 6, 2 ) == only_y;
-			const bool goes  = demos::to_prune( index, 6, 1 ).size( ) == 5;
+			// keep two: the map's newest and the run, whose second demo doesn't count again.
+			const std::vector< std::string > two{ "workshop/12/map_c.dem", "workshop/12/map_b.dem" };
 
-			// with one, its four demos stay however small the number is, and don't count.
-			index[ 5 ].m_pb     = true;
-			const bool pb_stays = demos::to_prune( index, 6, 1 ) == only_y && demos::to_prune( index, 6, 2 ).empty( );
+			return demos::to_prune( index, 6, 2 ) == two &&
+			       demos::to_prune( index, 6, 3 ) == std::vector< std::string >{ "workshop/12/map_b.dem" };
+		}
 
-			if( !stays || !goes || !pb_stays )
-				std::printf( "  stays %d, goes %d, with a PB %d\n", stays, goes, pb_stays );
+		// the demos part over the rig's recorder and store; keep is "Demos to keep".
+		bool start( recording_rig_t& rig, std::size_t keep = 0 ) {
+			g_clock = 1700000000;
 
-			return stays && goes && pb_stays;
+			return rig.m_store.open( rig.m_user.c_str( ) ) &&
+			       rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", keep,
+			                              []( ) { return g_clock; } } );
+		}
+
+		// the names of the files and folders in one, in order.
+		std::vector< std::string > names_in( const fs::path& folder ) {
+			std::vector< std::string > names;
+			std::error_code            error;
+
+			for( const fs::directory_entry& entry : fs::directory_iterator( folder, error ) )
+				names.push_back( entry.path( ).filename( ).u8string( ) );
+
+			std::sort( names.begin( ), names.end( ) );
+
+			return names;
+		}
+
+		// a workshop map's attempts leave a demo each, beside the chambers' and under the map's file name, and
+		// "Demos to keep" counts each: the newest stay, and the PB.
+		bool test_workshop_recording( ) {
+			recording_rig_t rig{ "demos_workshop" };
+			const char*     map = "workshop/2488879006770265357/my_map";
+
+			if( !start( rig, 2 ) )
+				return false;
+
+			// finished, then reset three times.
+			rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+			rig.m_recorder.full_update( );
+			const bool recording = rig.m_demos.recording( );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+			rig.m_demos.flush( );
+			const bool watched = base_name( rig.m_demos.finished_demo( ) ) == "my_map_20231114-221320_9-41.dem";
+
+			for( int attempt = 0; attempt < 3; ++attempt ) {
+				++g_clock;
+				rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+				rig.m_recorder.full_update( );
+				rig.m_events.dispatch( restart_event_t{ map, 150 } );
+				rig.m_demos.flush( );
+				rig.reopen_store( );
+			}
+
+			// the files that stayed, and nothing beside them.
+			const std::vector< std::string > expected{ "my_map_20231114-221320_9-41.dem",
+			                                           "my_map_20231114-221322_reset.dem",
+			                                           "my_map_20231114-221323_reset.dem" };
+
+			const bool filed = names_in( rig.m_root / "demos" ) == expected &&
+			                   names_in( rig.m_root / "game" ).empty( );
+
+			// their rows, newest first, know the whole map.
+			const std::vector< demo_t > rows    = demos::stored_demos( rig.m_store, map );
+			bool                        indexed = rows.size( ) == 3 && rows[ 2 ].m_pb;
+
+			for( std::size_t row = 0; indexed && row < rows.size( ); ++row )
+				indexed = rows[ row ].m_file == expected[ 2 - row ];
+
+			if( !( recording && watched && filed && indexed ) )
+				std::printf( "  recording=%d watched=%d filed=%d indexed=%d\n", recording, watched, filed, indexed );
+
+			return recording && watched && filed && indexed;
+		}
+
+		// a recording whose file can't be opened is none: it leaves nothing and has nothing to watch, and the next
+		// level records again.
+		bool test_no_file( ) {
+			recording_rig_t rig{ "demos_no_file" };
+			const fs::path  game  = rig.m_root / "game";
+			demos::Demos&   demos = rig.m_demos;
+			std::error_code error;
+
+			if( !start( rig ) )
+				return false;
+
+			// the folder is gone as the file opens.
+			fs::remove( game, error );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			rig.m_recorder.full_update( );
+			const bool stopped = !demos.recording( );
+			rig.m_events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
+			demos.flush( );
+			const bool nothing = demos.finished_demo( ).empty( ) && names_in( rig.m_root / "demos" ).empty( ) &&
+			                     demos::stored_demos( rig.m_store ).empty( );
+
+			// it is back for the next attempt.
+			fs::create_directory( game, error );
+			++g_clock;
+			rig.m_events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 100 } );
+			rig.m_recorder.full_update( );
+			const bool again = demos.recording( );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro2", 300 } );
+			demos.flush( );
+			const bool filed = names_in( rig.m_root / "demos" ) ==
+			                   std::vector< std::string >{ "sp_a1_intro2_20231114-221321_reset.dem" };
+
+			if( !( stopped && nothing && again && filed ) )
+				std::printf( "  stopped=%d nothing=%d again=%d filed=%d\n", stopped, nothing, again, filed );
+
+			return stopped && nothing && again && filed;
+		}
+
+		// a run's recording that can't open its file for a level: the level's start begins another, the run's as well.
+		bool test_no_file_in_run( ) {
+			recording_rig_t rig{ "demos_no_file_in_run" };
+			const fs::path  game  = rig.m_root / "game";
+			demos::Demos&   demos = rig.m_demos;
+			std::error_code error;
+
+			if( !start( rig ) )
+				return false;
+
+			// the first map's file closes in the load, and the second's can't open.
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
+			rig.m_recorder.sign_on_new( );
+			demos.flush( );
+			fs::remove( game, error );
+			rig.m_recorder.full_update( );
+			const bool stopped = !demos.recording( ) && demos.in_run( );
+
+			// from the level's start on it can again.
+			fs::create_directory( game, error );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 700 } );
+			rig.m_recorder.full_update( );
+			const bool again = demos.recording( );
+			rig.m_events.dispatch(
+			    timer_finish_event_t{ timer_kind_t::fullgame, 1565, 1.0f / 60.0f, 1565.0 / 60.0 } );
+			demos.flush( );
+
+			const fs::path run   = rig.m_root / "demos" / "fullgame" / "sp" / "20231114-221320_26-08";
+			const bool     filed = names_in( run ) ==
+			                   std::vector< std::string >{ "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem" };
+
+			if( !( stopped && again && filed ) )
+				std::printf( "  stopped=%d again=%d filed=%d\n", stopped, again, filed );
+
+			return stopped && again && filed;
+		}
+
+		void tell_undone( void* told, const char* path ) {
+			*static_cast< std::string* >( told ) += "undone:" + std::string( path ) + ";";
+		}
+
+		// what the engine's recorder is followed with: once its file couldn't be opened, nothing records, and whoever
+		// listens is told so without a file.
+		bool test_recorder_failed( ) {
+			DemoRecorderData                  recorder;
+			std::string                       told;
+			DemoRecorderData::file_listener_t listener{ };
+			listener.m_context = &told;
+			listener.m_undone  = &tell_undone;
+			recorder.set_file_listener( listener );
+
+			recorder.started( "p2sr_my_map_1" );
+			const bool runs = recorder.recording( ).m_number == 1 && recorder.file_path( ) == "p2sr_my_map_1.dem";
+			recorder.failed( );
+
+			return runs && told == "undone:;" && recorder.recording( ).m_number == 0 && recorder.file_path( ).empty( );
+		}
+
+		// rows of an earlier version's workshop demos, which were never written, are gone once the part starts; a
+		// chamber's and a run's stay.
+		bool test_unwritten_rows( ) {
+			recording_rig_t rig{ "demos_unwritten" };
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) )
+				return false;
+
+			index_demo( rig.m_store, "sp_a1_intro2_a.dem", "sp_a1_intro2", false );
+			index_demo( rig.m_store, "workshop/12/my_map_a.dem", "workshop/12/my_map", false );
+			index_demo( rig.m_store, "workshop/12/my_map_b.dem", "workshop/12/my_map", true );
+			index_demo( rig.m_store, "fullgame/sp/a_reset/01_my_map.dem", "workshop/12/my_map", false );
+			rig.m_store.close( );
+
+			if( !start( rig ) )
+				return false;
+
+			rig.reopen_store( );
+			const std::vector< demo_t > rows = demos::stored_demos( rig.m_store );
+
+			return rows.size( ) == 2 && std::strcmp( rows[ 0 ].m_file, "fullgame/sp/a_reset/01_my_map.dem" ) == 0 &&
+			       std::strcmp( rows[ 1 ].m_file, "sp_a1_intro2_a.dem" ) == 0;
 		}
 
 		// a user command frame holding its number, tick, pitch and forward move, then the buttons.
@@ -730,11 +964,19 @@ namespace p2sr::tests {
 		    { "demos header", test_header },
 		    { "demos playback ticks", test_playback_ticks },
 		    { "demos names", test_names },
+		    { "demos workshop names", test_workshop_names },
+		    { "demos plain names", test_plain_names },
+		    { "demos long names", test_long_names },
 		    { "demos run names", test_run_names },
 		    { "demos positions", test_positions },
 		    { "demos prune", test_prune },
 		    { "demos run prune", test_run_prune },
-		    { "demos workshop prune", test_workshop_prune },
+		    { "demos folder prune", test_folder_prune },
+		    { "demos workshop recording", test_workshop_recording },
+		    { "demos recording without a file", test_no_file },
+		    { "demos run without a file", test_no_file_in_run },
+		    { "demos recorder failed", test_recorder_failed },
+		    { "demos unwritten rows", test_unwritten_rows },
 		    { "demos even playback", test_even_playback },
 		    { "demos even demo", test_even_demo },
 		};
