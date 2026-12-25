@@ -10,6 +10,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "ui_backend.h"
 
 #include <cstdio>
 #include <cstring>
@@ -634,6 +635,41 @@ namespace p2sr::tests {
 			return renamed && same && taken && listed && missing && index;
 		}
 
+		// Del held on a demo: its presses as the window's input hands them on.
+		void hold_delete( demos::DemosScreen& screen ) {
+			StaleKeys         keys;
+			os::input_event_t press{ };
+			press.m_kind = os::input_kind_t::key_down;
+			press.m_key  = os::key_t::delete_key;
+
+			for( int count = 0; count < 10; ++count ) {
+				const queued_input_t input{ press, keys.repeats( press ) };
+
+				if( !keys.drop( press ) && reaches_screens( input, nullptr ) )
+					screen.key( rml_key( press.m_key ) );
+			}
+		}
+
+		// a held Del asks once and deletes nothing, on a PB and on any other demo.
+		bool test_screen_delete_held( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			demos::DemosScreen& screen = rig.m_screen;
+			screen.open( );
+
+			// the newest is a PB, the one under it isn't.
+			hold_delete( screen );
+			const bool pb_asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask;
+			screen.select( 1 );
+			hold_delete( screen );
+			const bool asked = screen.confirm( ) == demos::DemosScreen::confirm_t::ask;
+
+			return pb_asked && asked && screen.row_count( ) == 4;
+		}
+
 		constexpr test_t tests[]{
 		    { "demos screen formats", test_formats },
 		    { "demos screen rows", test_rows },
@@ -645,6 +681,7 @@ namespace p2sr::tests {
 		    { "demos screen list", test_screen_list },
 		    { "demos screen play", test_screen_play },
 		    { "demos screen delete", test_screen_delete },
+		    { "demos screen delete with a held key", test_screen_delete_held },
 		    { "demos screen delete in another order", test_screen_delete_sorted },
 		};
 	}

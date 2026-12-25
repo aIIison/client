@@ -93,6 +93,19 @@ namespace p2sr {
 		bool numpad_digit( os::key_t key ) noexcept {
 			return ( key >= os::key_t::numpad_0 && key <= os::key_t::numpad_9 ) || key == os::key_t::numpad_decimal;
 		}
+
+		bool text_field( const Rml::Element* element ) {
+			return element && element->GetTagName( ) == "input";
+		}
+
+		// is a text typed here? in a text field, or anywhere on a screen that takes all typing: the console, the chat.
+		bool takes_typing( const Rml::Element* focus ) {
+			if( text_field( focus ) )
+				return true;
+
+			const Rml::Element* document = focus ? focus->GetOwnerDocument( ) : nullptr;
+			return document && document->HasAttribute( "data-event-textinput" );
+		}
 	}
 
 	int rml_key( os::key_t key ) noexcept {
@@ -229,6 +242,23 @@ namespace p2sr {
 		return kind == os::input_kind_t::focus_lost ? input_route_t::queue : input_route_t::game;
 	}
 
+	bool reaches_screens( const queued_input_t& input, const Rml::Element* focus ) {
+		if( !input.m_repeat )
+			return true;
+
+		switch( input.m_event.m_key ) {
+		case os::key_t::enter:
+		case os::key_t::numpad_enter:
+		case os::key_t::escape:
+			return false;
+		case os::key_t::space:
+		case os::key_t::delete_key:
+			return takes_typing( focus );
+		default:
+			return true;
+		}
+	}
+
 	// the back buffer can differ from the window's client area.
 	void UiBackend::to_back_buffer( std::int32_t& x, std::int32_t& y ) const noexcept {
 		std::int32_t client_width{ };
@@ -252,6 +282,7 @@ namespace p2sr {
 			m_sounds.note_press( ui_clock( ) );
 
 		const bool wanted = wants_input( );
+		const bool repeat = m_stale_keys.repeats( event );
 
 		// a key held since before the open screens showed acts on none of them. it was the UI's to swallow
 		// anyway, so the game loses nothing.
@@ -278,14 +309,14 @@ namespace p2sr {
 			m_parked_pointer.clear( );
 
 		// to the next frame: this thread only puts events in, the frame only takes them out.
-		if( os::input_event_t* queued = m_input.reserve( ) ) {
-			*queued = event;
+		if( queued_input_t* queued = m_input.reserve( ) ) {
+			*queued = { event, repeat };
 
 			const bool has_place = event.m_kind == os::input_kind_t::mouse_move ||
 			                       event.m_kind == os::input_kind_t::mouse_down ||
 			                       event.m_kind == os::input_kind_t::mouse_up;
 			if( has_place )
-				to_back_buffer( queued->m_x, queued->m_y );
+				to_back_buffer( queued->m_event.m_x, queued->m_event.m_y );
 
 			m_input.publish( );
 		}
@@ -303,10 +334,12 @@ namespace p2sr {
 		}
 
 		// the window's events, in order.
-		while( const os::input_event_t* next = m_input.front( ) ) {
-			const os::input_event_t event = *next;
+		while( const queued_input_t* next = m_input.front( ) ) {
+			const queued_input_t input = *next;
 			m_input.pop( );
-			deliver_input( event );
+
+			if( reaches_screens( input, m_context->GetFocusElement( ) ) )
+				deliver_input( input.m_event );
 		}
 
 		// p2sr_test_pointer's steps, through the same path.
@@ -366,7 +399,7 @@ namespace p2sr {
 		// a text field in the capture (the colour picker's) takes its own keys while it has the focus, and a
 		// press outside ends its edit before the capture hears of it.
 		Rml::Element* focus = m_context->GetFocusElement( );
-		const bool    typed = focus && focus->GetTagName( ) == "input" && within( focus, element );
+		const bool    typed = text_field( focus ) && within( focus, element );
 		if( typed && capture.m_key_identifier != 0 )
 			return false;
 
