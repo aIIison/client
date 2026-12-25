@@ -27,14 +27,13 @@ namespace p2sr::sandbox {
 		//     the first only; livesplit-start: before a file is in it; imported: the runs page after Import.
 		//   board: the Board tab on Cooperative: All Main Courses; board-sp: on Single Player (No SLA), with
 		//     speedrun.com's recorded answers from tests/fixtures/speedrun; board-download: a run's demos downloading.
-		//   board-long, board-more, board-more-failed: a made-up Single Player board of long_board_runs runs,
-		//     scrolled to its end with every page in, with the second page loading for 3 s, and with it failed.
+		//   board-long: a made-up Single Player board of long_board_runs runs, scrolled to its end.
 		// badge: the --badge state the tag shows; stats: "stats" gives the runs page its stats, "many" with 1000
 		// attempts; "livesplit", "livesplit-one", "livesplit-start" and "imported" the LiveSplit import; empty: none.
 		// clang-format on
 		bool start( const std::string& badge, const std::string& stats );
 
-		// the screen's frame, as the game sends it: the board's pages come in.
+		// the screen's frame, as the game sends it: the board comes in.
 		void frame( );
 
 	private:
@@ -56,7 +55,6 @@ namespace p2sr::sandbox {
 		// the board stages.
 		bool start_board( const std::string& stage );
 		void board_frame( std::uint64_t frame );
-		void page_through( const std::string& stage );
 		bool start_download( );
 
 		// the screen's actions say what the game would do.
@@ -66,8 +64,7 @@ namespace p2sr::sandbox {
 		bool resume( const char* save );
 
 		// speedrun.com's answers from the test fixtures, or the made-up long
-		// board's pages; a demo download that stays at 45% until it is
-		// cancelled.
+		// board; a demo download that stays at 45% until it is cancelled.
 		os::http_response_t        board_answer( const os::http_request_t& request );
 		static os::http_response_t demo_answer( void* context, const os::http_request_t& request );
 

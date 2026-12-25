@@ -27,7 +27,7 @@ namespace p2sr::display {
 	// a place on a board: "#12"; missing_text for 0 or less (unranked).
 	void format_rank( std::int32_t rank, char* buffer, std::size_t size ) noexcept;
 
-	// a board's points, whole and in thousands: "15,828".
+	// a board's points, or its number of runs, whole and in thousands: "15,828".
 	void format_points( float points, char* buffer, std::size_t size ) noexcept;
 
 	// part of a whole: "7 / 12".

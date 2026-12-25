@@ -15,7 +15,7 @@ namespace p2sr::speedrun {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// the largest answer accepted; a board of 100 runs is about 300 KB.
+		// the largest answer accepted; a board of 1400 runs is about 3 MB.
 		constexpr std::size_t max_body{ 8 * 1024 * 1024 };
 
 		// speedrun.com's answer when a client asks too often.
@@ -129,28 +129,28 @@ namespace p2sr::speedrun {
 		m_clock_context = context;
 	}
 
-	request_id_t Boards::board( const char* client_category, std::int32_t top ) {
-		if( !board_key( client_category ) || top <= 0 )
+	request_id_t Boards::board( const char* client_category ) {
+		if( !board_key( client_category ) )
 			return invalid_request;
 
-		return queue( request_t::board, client_category, top );
+		return queue( request_t::board, client_category );
 	}
 
 	request_id_t Boards::run( const char* run_id ) {
 		if( !valid_id( run_id ) )
 			return invalid_request;
 
-		return queue( request_t::run, run_id, 0 );
+		return queue( request_t::run, run_id );
 	}
 
 	request_id_t Boards::personal_bests( const char* user_name ) {
 		if( !valid_user_name( user_name ) )
 			return invalid_request;
 
-		return queue( request_t::personal_bests, user_name, 0 );
+		return queue( request_t::personal_bests, user_name );
 	}
 
-	request_id_t Boards::queue( request_t request, const char* key, std::int32_t top ) {
+	request_id_t Boards::queue( request_t request, const char* key ) {
 		if( !m_installed )
 			return invalid_request;
 
@@ -158,7 +158,6 @@ namespace p2sr::speedrun {
 		job_t job{ };
 		job.m_request = request;
 		job.m_key     = key;
-		job.m_top     = top;
 
 		{
 			const std::lock_guard lock{ m_mutex };
@@ -247,12 +246,7 @@ namespace p2sr::speedrun {
 		if( job.m_request == request_t::personal_bests )
 			return m_cache_folder + "/bests_" + lowercase( job.m_key ) + ".json";
 
-		// each depth is cached on its own; the first page keeps the name it always had.
-		std::string name = "/board_" + job.m_key;
-		if( job.m_top != board_top )
-			name += "_" + std::to_string( job.m_top );
-
-		return m_cache_folder + name + ".json";
+		return m_cache_folder + "/board_" + job.m_key + ".json";
 	}
 
 	result_t Boards::process( const job_t& job ) {
@@ -260,7 +254,6 @@ namespace p2sr::speedrun {
 		result.m_id      = job.m_id;
 		result.m_request = job.m_request;
 		result.m_key     = job.m_key;
-		result.m_top     = job.m_top;
 
 		// a fresh cached answer means no request at all.
 		cached_t cached;
@@ -296,7 +289,7 @@ namespace p2sr::speedrun {
 
 		switch( job.m_request ) {
 		case request_t::board:
-			return board_url( key, job.m_top );
+			return board_url( key );
 		case request_t::run:
 			return run_url( key );
 		default:

@@ -357,55 +357,10 @@ namespace p2sr::fullgame {
 			copy_text( buffer, size, "No runs on this board yet" );
 		else if( count == 1 )
 			copy_text( buffer, size, "1 run from speedrun.com" );
-		else
-			std::snprintf( buffer, size, "%u runs from speedrun.com", static_cast< unsigned >( count ) );
-	}
-
-	// -- the pages --
-
-	std::int32_t next_page( const board_pages_t& pages, std::size_t held, std::int32_t window_end ) noexcept {
-		if( pages.m_asking || pages.m_failed || pages.m_ended )
-			return 0;
-
-		// the window is still far from the end of the rows held.
-		if( window_end + board_page_margin < static_cast< std::int32_t >( held ) )
-			return 0;
-
-		return pages.m_top + speedrun::board_top;
-	}
-
-	std::size_t take_page( board_pages_t& pages, std::vector< speedrun::run_t >* runs,
-	                       std::vector< speedrun::run_t >& held ) {
-		pages.m_asking = false;
-		pages.m_failed = !runs;
-
-		if( !runs )
-			return 0;
-
-		pages.m_top += speedrun::board_top;
-
-		// the runs past the last place held are new.
-		const std::int32_t last   = held.empty( ) ? 0 : held.back( ).m_place;
-		const std::size_t  before = held.size( );
-
-		for( speedrun::run_t& run : *runs ) {
-			if( run.m_place > last )
-				held.push_back( std::move( run ) );
+		else {
+			char runs[ 16 ];
+			display::format_points( static_cast< float >( count ), runs, sizeof( runs ) );
+			std::snprintf( buffer, size, "%s runs from speedrun.com", runs );
 		}
-
-		// a page shorter than its top, or without anything new, is the last one.
-		const std::size_t added = held.size( ) - before;
-		pages.m_ended           = added == 0 || runs->size( ) < static_cast< std::size_t >( pages.m_top );
-
-		return added;
-	}
-
-	std::int32_t retry_page( board_pages_t& pages ) noexcept {
-		if( !pages.m_failed || pages.m_asking )
-			return 0;
-
-		pages.m_failed = false;
-
-		return pages.m_top + speedrun::board_top;
 	}
 }

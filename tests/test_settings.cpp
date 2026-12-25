@@ -713,7 +713,7 @@ namespace p2sr::tests {
 			SettingsModel model( config );
 			model.rebuild( );
 
-			// on Challenge mode every listed row is shown.
+			// on Full game every listed row is shown.
 			model.select_page( 1 );
 			const std::size_t timer = *model.row_count( );
 			const bool        first = timer > 0 && *model.listed_count( ) == timer;
@@ -729,7 +729,7 @@ namespace p2sr::tests {
 				        row.m_index == static_cast< std::int32_t >( index );
 			}
 
-			// back on Challenge mode, every listed row is one of its own again.
+			// back on Full game, every listed row is one of its own again.
 			bool back = model.select_page( 1 ) && *model.row_count( ) == timer && *model.listed_count( ) == timer;
 
 			// and none of them is blank.
@@ -966,7 +966,7 @@ namespace p2sr::tests {
 			const std::string text   = read_text( folder.file( "settings.ini" ) );
 			const std::size_t video  = text.find( "\n[video]\n# --- Display ---\n" );
 			const std::size_t hud    = text.find( "\n[hud]\n# --- Crosshair ---\n" );
-			const std::size_t timers = text.find( "\n[challenge_mode]\n# --- Timer ---\n" );
+			const std::size_t timers = text.find( "\n[fullgame]\n# --- Timer ---\n" );
 			const std::size_t mods   = text.find( "\n[mod.speedometer]\n# --- HUD ---\n" );
 
 			return video != std::string::npos && hud != std::string::npos && timers != std::string::npos &&
