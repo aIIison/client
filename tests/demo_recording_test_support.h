@@ -37,11 +37,7 @@ namespace p2sr::tests {
 
 		void stop( ) override {
 			++m_stops;
-
-			if( m_open )
-				close( false );
-
-			m_recording = false;
+			engine_stop( );
 		}
 
 		void set_recording_listener( const recording_listener_t& listener ) override {
@@ -91,12 +87,14 @@ namespace p2sr::tests {
 			}
 		}
 
-		// the engine stops the recording itself: a disconnect, `stop`.
+		// the engine stops the recording itself: a disconnect, `stop`. one without an open file says so.
 		void engine_stop( ) {
+			const bool without_file = std::exchange( m_recording, false ) && !m_open;
+
 			if( m_open )
 				close( false );
-
-			m_recording = false;
+			else if( without_file && m_listener.m_undone )
+				m_listener.m_undone( m_listener.m_context, "" );
 		}
 
 		std::filesystem::path      m_folder;

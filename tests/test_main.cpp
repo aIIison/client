@@ -33,6 +33,7 @@ namespace p2sr::tests {
 		    demos_tests,
 		    demo_partner_tests,
 		    demo_recording_tests,
+		    demo_folder_tests,
 		    watched_runs_tests,
 		    demo_start_tests,
 		    stamp_reading_tests,

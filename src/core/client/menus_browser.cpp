@@ -259,15 +259,15 @@ namespace p2sr {
 	}
 
 	bool MenusPart::watch_finished_demo( const char* title ) {
-		demos::Demos&     demos = m_client->demos( ).m_demos;
-		const std::string path  = demos.finished_demo( );
+		// wait until the demo is in its folder.
+		demos::Demos& demos = m_client->demos( ).m_demos;
+		demos.flush( );
 
 		// was this run recorded?
+		const std::string path = demos.finished_demo( );
+
 		if( path.empty( ) )
 			return false;
-
-		// wait until the demo is in its folder.
-		demos.flush( );
 
 		// play it, and say in the console whether that worked.
 		const bool played = m_client->demos( ).m_cm_watch.play( path.c_str( ), title );

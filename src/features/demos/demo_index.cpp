@@ -5,6 +5,7 @@
 #include "demo_rows.h"
 #include "text.h"
 #include "ticks.h"
+#include "run/timer.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -36,8 +37,8 @@ namespace p2sr::demos {
 			return time;
 		}
 
-		// the longest stamp, "20261225-031800_9999-59-99", with the '_' before it.
-		constexpr std::size_t longest_stamp{ 27 };
+		// the longest stamp, "20261225-031800_9999-59-99_99", with the '_' before it.
+		constexpr std::size_t longest_stamp{ 30 };
 
 		// a map in a demo's name: its file without the folders a workshop map's name holds, so nothing leaves the demos
 		// folder. a long one is cut, so that no name with a stamp is longer than max_demo_name.
@@ -46,12 +47,8 @@ namespace p2sr::demos {
 			copy_text( part, base_name( map ? map : "unknown" ) );
 			std::string name = part;
 
-			// on Windows the game reads a name in the system's code page: only in ASCII it is the same file as ours. a
-			// playdemo line holds no quote or semicolon.
 			for( char& character : name ) {
-				const bool ascii = character >= ' ' && character <= '~';
-
-				if( !ascii || character == '"' || character == ';' )
+				if( !playable_character( character ) )
 					character = '_';
 			}
 
@@ -81,21 +78,22 @@ namespace p2sr::demos {
 	}
 
 	std::string recording_name( const char* map, std::uint32_t take ) {
-		return "p2sr_" + map_part( map ) + "_" + std::to_string( take );
+		return recording_prefix + map_part( map ) + "_" + std::to_string( take );
 	}
 
 	namespace {
 		// where every fullgame and chapter run's folder is.
 		constexpr const char runs_folder[]{ "fullgame/" };
+
+		// and what every one of their store keys begins with.
+		constexpr const char run_prefix[]{ "fullgame:" };
 	}
 
 	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks,
 	                        float interval_per_tick ) {
-		constexpr const char prefix[]{ "fullgame:" };
-
 		// the store key's id, or the bare id.
-		if( category && std::strncmp( category, prefix, sizeof( prefix ) - 1 ) == 0 )
-			category += sizeof( prefix ) - 1;
+		if( category && std::strncmp( category, run_prefix, sizeof( run_prefix ) - 1 ) == 0 )
+			category += sizeof( run_prefix ) - 1;
 
 		std::string id = category && category[ 0 ] ? category : "unknown";
 
@@ -112,11 +110,122 @@ namespace p2sr::demos {
 		return runs_folder + id + "/" + attempt_stamp( unix_time, ticks, interval_per_tick );
 	}
 
+	std::string run_category( const std::string& file ) {
+		const std::string runs = folder_of( folder_of( file ) );
+
+		return run_prefix + base_name( runs );
+	}
+
 	std::string run_demo_name( std::uint32_t number, const char* map ) {
 		char prefix[ 16 ]{ };
 		std::snprintf( prefix, sizeof( prefix ), "%02u_", static_cast< unsigned >( number ) );
 
 		return prefix + map_part( map ) + ".dem";
+	}
+
+	// -- reading a name --
+
+	namespace {
+		// the number a part of a name is; -1 for anything else.
+		std::int32_t number_at( const std::string& name, std::size_t at, std::size_t length ) noexcept {
+			if( length == 0 || length > 8 || at + length > name.size( ) )
+				return -1;
+
+			std::int32_t number = 0;
+
+			for( std::size_t place = at; place < at + length; ++place ) {
+				if( !decimal_digit( name[ place ] ) )
+					return -1;
+
+				number = number * 10 + ( name[ place ] - '0' );
+			}
+
+			return number;
+		}
+
+		// "20261225-031800" as the clock had it; -1 for anything else.
+		std::int64_t read_start( const std::string& name, std::size_t at ) noexcept {
+			const std::int32_t date = number_at( name, at, 8 );
+			const std::int32_t time = number_at( name, at + 9, 6 );
+
+			if( date < 0 || time < 0 || name[ at + 8 ] != '-' )
+				return -1;
+
+			const auto month = static_cast< unsigned >( date / 100 % 100 );
+			const auto day   = static_cast< unsigned >( date % 100 );
+
+			const std::int64_t days    = civil_days( date / 10000, month, day );
+			const std::int64_t seconds = time / 10000 * 3600 + time / 100 % 100 * 60 + time % 100;
+
+			return days * 86400 + seconds;
+		}
+
+		// "9-42" or "1-35-13" in ticks, -1 for "reset". false for anything else.
+		bool read_mark( const std::string& mark, std::int32_t& ticks ) {
+			ticks = -1;
+
+			if( mark == "reset" )
+				return true;
+
+			// the longest is "9999-59-99", and every one ends with its two hundredths.
+			const std::size_t first = mark.find( '-' );
+			const std::size_t last  = mark.rfind( '-' );
+
+			if( first == std::string::npos || last + 3 != mark.size( ) || mark.size( ) > 10 )
+				return false;
+
+			// a time under a minute has no minutes.
+			const std::size_t  second    = first == last ? 0 : first + 1;
+			const std::int32_t minutes   = first == last ? 0 : number_at( mark, 0, first );
+			const std::int32_t seconds   = number_at( mark, second, last - second );
+			const std::int32_t hundredth = number_at( mark, last + 1, 2 );
+
+			if( minutes < 0 || seconds < 0 || hundredth < 0 )
+				return false;
+
+			const std::int32_t centiseconds = ( minutes * 60 + seconds ) * 100 + hundredth;
+			ticks                           = ticks_from_centiseconds( centiseconds, default_interval_per_tick );
+
+			return true;
+		}
+	}
+
+	bool read_stamp( const std::string& name, name_stamp_t& stamp ) {
+		constexpr std::size_t start_length{ 15 };
+
+		std::size_t end    = name.size( );
+		std::size_t before = name.rfind( '_' );
+
+		// the number of a name that was taken. a mark is never a plain number.
+		if( before != std::string::npos && number_at( name, before + 1, end - before - 1 ) >= 0 ) {
+			end    = before;
+			before = before > 0 ? name.rfind( '_', before - 1 ) : std::string::npos;
+		}
+
+		// the start stands before the mark, and apart from what is before it.
+		if( before == std::string::npos || before < start_length )
+			return false;
+
+		const std::size_t start = before - start_length;
+
+		if( start > 0 && name[ start - 1 ] != '_' && name[ start - 1 ] != '/' )
+			return false;
+
+		stamp.m_started_at  = read_start( name, start );
+		stamp.m_mark        = before + 1;
+		stamp.m_mark_length = end - stamp.m_mark;
+
+		return stamp.m_started_at >= 0 && read_mark( name.substr( stamp.m_mark, stamp.m_mark_length ), stamp.m_ticks );
+	}
+
+	std::string timed_folder( const std::string& folder, std::int32_t ticks, float interval_per_tick ) {
+		std::string  timed = folder;
+		name_stamp_t stamp{ };
+
+		if( read_stamp( folder, stamp ) )
+			timed.replace( stamp.m_mark, stamp.m_mark_length, time_name( ticks, interval_per_tick ) );
+
+		return timed;
 	}
 
 	// -- what the index says --
@@ -130,7 +239,16 @@ namespace p2sr::demos {
 	}
 
 	std::string attempt_of( const char* file ) {
-		return run_demo( file ) ? folder_of( file ) : file;
+		if( !run_demo( file ) )
+			return file;
+
+		std::string  folder = folder_of( file );
+		name_stamp_t stamp{ };
+
+		if( read_stamp( folder, stamp ) )
+			folder.erase( stamp.m_mark, stamp.m_mark_length );
+
+		return folder;
 	}
 
 	std::vector< demo_t > stored_demos( const Store& store, const char* map ) {
@@ -148,9 +266,19 @@ namespace p2sr::demos {
 		return stored;
 	}
 
+	bool holds( const std::vector< demo_t >& demos, const char* file ) noexcept {
+		return std::any_of( demos.begin( ), demos.end( ),
+		                    [ file ]( const demo_t& demo ) { return std::strcmp( demo.m_file, file ) == 0; } );
+	}
+
 	bool find_pb_demo( const Store& store, const char* map, demo_t& pb ) {
+		chamber_stats_t stats{ };
+
+		if( !store.chamber( map, timer::cm_category, stats ) || stats.m_local_pb_ticks == no_time )
+			return false;
+
 		for( const demo_t& demo : stored_demos( store, map ) ) {
-			if( !demo.m_pb || run_demo( demo.m_file ) )
+			if( !demo.m_pb || run_demo( demo.m_file ) || demo.m_ticks != stats.m_local_pb_ticks )
 				continue;
 
 			pb = demo;
@@ -163,37 +291,37 @@ namespace p2sr::demos {
 	// -- what to keep --
 
 	namespace {
-		// each run folder's fate, decided where its newest demo comes.
-		struct folder_t {
+		// each run's fate, decided where its newest demo comes.
+		struct run_t {
 			std::string m_name;
 			bool        m_pb{ };
 			bool        m_seen{ };
 			bool        m_kept{ };
 		};
 
-		std::vector< folder_t >::iterator find_folder( std::vector< folder_t >& folders, const std::string& name ) {
-			return std::find_if( folders.begin( ), folders.end( ),
-			                     [ & ]( const folder_t& folder ) { return folder.m_name == name; } );
+		std::vector< run_t >::iterator find_run( std::vector< run_t >& runs, const std::string& name ) {
+			return std::find_if( runs.begin( ), runs.end( ),
+			                     [ & ]( const run_t& run ) { return run.m_name == name; } );
 		}
 
-		// every run's folder, and whether one of its demos is a PB.
-		std::vector< folder_t > run_folders( const demo_t* demos, std::size_t count ) {
-			std::vector< folder_t > folders;
+		// every run, and whether one of its demos is a PB.
+		std::vector< run_t > find_runs( const demo_t* demos, std::size_t count ) {
+			std::vector< run_t > runs;
 
 			for( std::size_t index = 0; index < count; ++index ) {
 				if( !run_demo( demos[ index ].m_file ) )
 					continue;
 
-				const std::string name  = folder_of( demos[ index ].m_file );
-				auto              found = find_folder( folders, name );
+				const std::string name  = attempt_of( demos[ index ].m_file );
+				auto              found = find_run( runs, name );
 
-				if( found == folders.end( ) )
-					found = folders.insert( folders.end( ), folder_t{ name } );
+				if( found == runs.end( ) )
+					found = runs.insert( runs.end( ), run_t{ name } );
 
 				found->m_pb = found->m_pb || demos[ index ].m_pb;
 			}
 
-			return folders;
+			return runs;
 		}
 	}
 
@@ -203,8 +331,8 @@ namespace p2sr::demos {
 		if( keep == 0 )
 			return prune;
 
-		std::vector< folder_t > folders = run_folders( demos, count );
-		std::size_t             kept    = 0;
+		std::vector< run_t > runs = find_runs( demos, count );
+		std::size_t          kept = 0;
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			const demo_t& demo = demos[ index ];
@@ -222,20 +350,20 @@ namespace p2sr::demos {
 				continue;
 			}
 
-			// a run's folder counts once, at its newest demo; its other demos follow that.
-			folder_t& folder = *find_folder( folders, folder_of( demo.m_file ) );
+			// a run counts once, at its newest demo; its other demos follow that.
+			run_t& run = *find_run( runs, attempt_of( demo.m_file ) );
 
-			if( folder.m_pb )
+			if( run.m_pb )
 				continue;
 
-			if( !folder.m_seen && kept < keep ) {
+			if( !run.m_seen && kept < keep ) {
 				++kept;
-				folder.m_kept = true;
+				run.m_kept = true;
 			}
 
-			folder.m_seen = true;
+			run.m_seen = true;
 
-			if( !folder.m_kept )
+			if( !run.m_kept )
 				prune.emplace_back( demo.m_file );
 		}
 

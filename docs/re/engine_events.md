@@ -333,8 +333,10 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Used by:** `DemoRecorderData` (`engine/demo_recorder_data.*`) follows the files from the
   hooked slots 2, 3 and 7 and tells `DemoStamps` when a file is ready and when it closed, with its
   path (game directory + name for a relative one), so each file gets its own record and its own
-  signature. `EngineBridge::Shutdown` stops a recording before the game quits, so the last file closes
-  while the client is still there to sign it.
+  signature. Slot 7 also runs when no file is open, before the first `SIGNONSTATE_FULL` or between
+  two levels (a disconnect in the load): `Demos` hears that the recording is over all the same.
+  `EngineBridge::Shutdown` stops a recording before the game quits, so the last file closes while
+  the client is still there to sign it.
 - **Signature (Windows):** n/a, vtable slots: `IVEngineClient` 35 (`src/source_sdk/engine/engine_client.h`) and the
   recorder slots above.
 - **Signature (Linux):** the same slots by the public SDK order. The recorder slots (1, 2, 3, 4, 7)

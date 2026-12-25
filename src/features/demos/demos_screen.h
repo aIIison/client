@@ -223,6 +223,7 @@ namespace p2sr::demos {
 		void read_stamp( );
 		void publish( );
 
+		void        set_selected( std::int32_t index );  // -1: none
 		void        move_selection( std::int32_t step );
 		std::size_t selected_row( ) const noexcept;  // m_row_count when it isn't listed
 		void        drop_deleted( );                 // what a delete took, and the next row is selected

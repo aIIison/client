@@ -204,7 +204,7 @@ namespace p2sr {
 
 	// -- the PB demos on this computer --
 
-	// a chamber's newest one. without its file it doesn't count, so the one on the boards can play instead.
+	// the one of a chamber's PB. without its file it doesn't count, so the one on the boards can play instead.
 	bool DemosPart::local_pb( const char* map, demo_t& pb ) const {
 		if( !demos::find_pb_demo( m_client->store( ), map, pb ) )
 			return false;

@@ -79,13 +79,18 @@ namespace p2sr::demos {
 	// -- file names --
 
 	// the longest name the card's field takes, without its ".dem".
-	inline constexpr std::size_t max_demo_name{ 96 };
+	inline constexpr std::size_t max_demo_name{ 99 };
+
+	// may a demo's name have it? on Windows the game reads a name in the system's code page: only in ASCII it is the
+	// same file as ours. a playdemo line holds no quote or semicolon.
+	bool playable_character( char character ) noexcept;
+	bool playable_name( const char* name ) noexcept;
 
 	// the name the card's field shows for a file: its own name without the folder and ".dem".
 	void demo_name( const char* file, char* buffer, std::size_t size ) noexcept;
 
 	// the file a rename makes: name (spaces around it and a ".dem" it ends with dropped) in the folder file is in,
 	// with ".dem". false for a name a file can't have: empty, starting with a dot, ending with one, longer than
-	// max_demo_name, or with a path separator, a control character or any of :*?"<>|.
+	// max_demo_name, or with a path separator or any of :*?<>|, and for one the game can't play a demo by.
 	bool rename_target( const char* file, const char* name, char* target, std::size_t size ) noexcept;
 }

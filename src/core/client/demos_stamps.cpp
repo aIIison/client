@@ -85,7 +85,7 @@ namespace p2sr {
 	void DemosPart::install_stamps( ) {
 		// the client's demos stay in the user data folder.
 		m_demo_folder = ( std::filesystem::u8path( m_client->user_data( ) ) / "demos" ).u8string( );
-		m_demo_recorder.connect( &m_client->game( ).m_engine, m_demo_folder + "/recording" );
+		m_demo_recorder.connect( &m_client->game( ).m_engine, m_demo_folder + "/" + demos::recording_folder );
 
 		// the stamps listen before the demos, so a run's end is in the demo before its recording stops.
 		const bool installed = m_demo_stamps.install( stamp_sources( ) );

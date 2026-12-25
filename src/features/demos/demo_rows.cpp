@@ -14,15 +14,6 @@
 namespace p2sr::demos {
 	// -- a demo in words --
 
-	namespace {
-		// what comes after a path's last '/'.
-		const char* without_folders( const char* path ) noexcept {
-			const char* slash = std::strrchr( path, '/' );
-
-			return slash ? slash + 1 : path;
-		}
-	}
-
 	const char* map_display_name( const char* map ) noexcept {
 		if( const cm_map_t* chamber = find_cm_map( map ) )
 			return chamber->m_name;
@@ -201,6 +192,16 @@ namespace p2sr::demos {
 
 	// -- file names --
 
+	bool playable_character( char character ) noexcept {
+		const bool ascii = character >= ' ' && character <= '~';
+
+		return ascii && character != '"' && character != ';';
+	}
+
+	bool playable_name( const char* name ) noexcept {
+		return std::all_of( name, name + std::strlen( name ), &playable_character );
+	}
+
 	namespace {
 		// a name's length without the ".dem" it may end with. a bare ".dem" stays.
 		std::size_t length_without_extension( const char* name, std::size_t length ) noexcept {
@@ -227,9 +228,7 @@ namespace p2sr::demos {
 				return false;
 
 			for( std::size_t at = 0; at < length; ++at ) {
-				const auto character = static_cast< unsigned char >( name[ at ] );
-
-				if( character < 0x20 || character == 0x7F || std::strchr( "/\\:*?\"<>|", character ) )
+				if( !playable_character( name[ at ] ) || std::strchr( "/\\:*?<>|", name[ at ] ) )
 					return false;
 			}
 

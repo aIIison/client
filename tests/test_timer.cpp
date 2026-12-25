@@ -824,7 +824,13 @@ namespace p2sr::tests {
 			index_demo( store, "fullgame/sp/a_26-08/03_sp_a1_intro3.dem", 1000, true );
 			const std::string run_only = history_line( store );
 
-			// the chamber's, then the resets and another run's.
+			// the chamber's PB and its demo, then the resets and another run's.
+			attempt_t attempt{ };
+			copy_text( attempt.m_map, "sp_a1_intro3" );
+			copy_text( attempt.m_category, "cm" );
+			attempt.m_result = attempt_result_t::finished;
+			attempt.m_ticks  = 468;
+			store.record_attempt( attempt, nullptr, 0 );
 			index_demo( store, "pb.dem", 1001, true );
 
 			for( int reset = 0; reset < 200; ++reset )

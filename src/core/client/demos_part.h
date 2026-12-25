@@ -36,6 +36,9 @@ namespace p2sr {
 		void install_screen( );
 		void add_commands( );
 
+		// whether the map that runs is one of the run going.
+		bool in_run_map( const char* map ) const;
+
 		// demos_play.cpp: play a demo file (an absolute path) with the playback controls showing
 		// title: the Demos screen, the CM browser's PB demo and board runs.
 		bool play_demo( const char* path, const char* title );

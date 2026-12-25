@@ -233,13 +233,12 @@ namespace p2sr::tests {
 			     text_is( target, "My best run.dem" ) &&
 			     demos::rename_target( "run_1/a.dem", "split two.dem", target, sizeof( target ) ) &&
 			     text_is( target, "run_1/split two.dem" ) &&
-			     demos::rename_target( "a.dem", "RÃ©sumÃ©", target, sizeof( target ) ) &&
-			     text_is( target, "RÃ©sumÃ©.dem" ) &&
 			     demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" );
 
-			// names no file may have.
-			const char* refused[]{ "", "   ", ".dem", ".hidden", "a/b", "a\b", "C:x", "what?",
-			                       "a*", "\"q\"", "<a>", "a|b", "tab	here", "ends.", "ends. .dem" };
+			// names no file may have, and two the game can't play a demo by.
+			const char* refused[]{ "", "   ", ".dem", ".hidden", "a/b", "a\b",
+			                       "C:x", "what?", "a*", "\"q\"", "<a>", "a|b",
+			                       "tab	here", "ends.", "ends. .dem", "a;b", "R\xC3\xA9sum\xC3\xA9" };
 
 			for( const char* bad : refused )
 				ok = ok && !demos::rename_target( "a.dem", bad, target, sizeof( target ) );
@@ -366,6 +365,14 @@ namespace p2sr::tests {
 				return m_events.listener_count( event_t::frame );
 			}
 		};
+
+		// adds demos older than the rig's, without their files.
+		void add_older( rig_t& rig, std::size_t count ) {
+			for( std::size_t age = 1; age <= count; ++age ) {
+				const auto recorded_at = now - 5000 - static_cast< std::int64_t >( age );
+				rig.add( make_demo( "sp_a1_intro4", 690, recorded_at, false ), false );
+			}
+		}
 
 		// the list matches the index newest first, the filters work, and a
 		// missing file shows as missing; no frame reaches it while closed.
@@ -571,11 +578,7 @@ namespace p2sr::tests {
 				return false;
 
 			// a full list, and two demos older than it, one without its file.
-			for( std::size_t age = 4; age < demos::max_listed; ++age ) {
-				const auto recorded_at = now - 5000 - static_cast< std::int64_t >( age );
-				rig.add( make_demo( "sp_a1_intro4", 690, recorded_at, false ), false );
-			}
-
+			add_older( rig, demos::max_listed - 4 );
 			const demo_t oldest = make_demo( "sp_a1_intro4", 600, now - 9000, false );
 			const demo_t lost   = make_demo( "sp_a1_intro4", 590, now - 9100, false );
 			rig.add( oldest, true );
@@ -628,10 +631,16 @@ namespace p2sr::tests {
 			if( !client.startup( { temp.path( ), false, false } ) )
 				return false;
 
-			// the PB is in the index; the store answers once it is written.
+			// the PB and its demo are in the store, which answers once they are written.
 			const demo_t pb = make_demo( "sp_a1_intro2", 565, now, true );
+			attempt_t    attempt{ };
 			std::string  body;
 			std::int64_t fetched_at{ };
+			copy_text( attempt.m_map, pb.m_map );
+			copy_text( attempt.m_category, "cm" );
+			attempt.m_result = attempt_result_t::finished;
+			attempt.m_ticks  = pb.m_ticks;
+			client.store( ).record_attempt( attempt, nullptr, 0 );
 			client.store( ).record_demo( pb );
 			client.store( ).cached_response( "flush", body, fetched_at );
 
@@ -714,6 +723,46 @@ namespace p2sr::tests {
 			return asked && asked_pb && cancelled && pb_gone && reselected && gone && forgotten;
 		}
 
+		// what moves the selection while Delete asks closes the question: the next Delete asks about the other demo.
+		bool test_screen_question( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			// the console plays another demo. its file is missing, so the screen stays.
+			using confirm_t            = demos::DemosScreen::confirm_t;
+			demos::DemosScreen& screen = rig.m_screen;
+			screen.open( );
+			screen.select( 1 );
+			screen.request_delete( );
+			const bool asked = screen.confirm( ) == confirm_t::ask;
+			screen.play_file( rig.m_demos[ 1 ].m_file );
+			const bool played = screen.selected( ) == 2 && screen.confirm( ) == confirm_t::none;
+
+			// another demo was recorded meanwhile, so the list that is read again has a different one in that place.
+			screen.open( );
+			screen.select( 1 );
+			screen.request_delete( );
+			rig.add( make_demo( "sp_a1_intro4", 600, now + 10, false ), true );
+			rig.reopen_store( );
+			const bool unknown = !screen.play_file( "nope.dem" ) && screen.confirm( ) == confirm_t::none;
+
+			// a new name hides the demo from the search, and the one below it is selected.
+			screen.open( );
+			screen.search( "sp_a1_intro2" );
+			screen.request_delete( );
+			const bool renamed = screen.rename( "mine" ) && screen.row_count( ) == 1 &&
+			                     text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 0 ].m_file ) &&
+			                     screen.confirm( ) == confirm_t::none;
+			screen.request_delete( );
+
+			if( !( asked && played && unknown && renamed ) )
+				std::printf( "  asked=%d played=%d unknown=%d renamed=%d\n", asked, played, unknown, renamed );
+
+			return asked && played && unknown && renamed && rig.m_log.empty( );
+		}
+
 		// adds a full game run over three maps to the rig, between its two newest demos.
 		std::vector< demo_t > add_run( rig_t& rig, bool pb ) {
 			std::vector< demo_t > run{ make_run_demo( 1, "sp_a1_intro1", 78300, now - 600, pb ),
@@ -733,7 +782,7 @@ namespace p2sr::tests {
 			// the run's folder, and another demo's file.
 			const std::string folder = rig.m_demos_folder + "/";
 			std::error_code   error;
-			const bool        files = !fs::exists( fs::u8path( folder + demos::attempt_of( run[ 0 ].m_file ) ), error ) &&
+			const bool        files = !fs::exists( fs::u8path( folder + folder_of( run[ 0 ].m_file ) ), error ) &&
 			                   fs::exists( fs::u8path( folder + rig.m_demos[ 3 ].m_file ), error );
 
 			// the rows, as read back from disk.
@@ -843,11 +892,7 @@ namespace p2sr::tests {
 			const bool runs = text_is( screen.subtitle( ), "7 demos \xC2\xB7 3 personal bests" );
 
 			// as many as it lists.
-			constexpr auto most = static_cast< std::int64_t >( demos::max_listed );
-
-			for( std::int64_t age = 7; age < most; ++age )
-				rig.add( make_demo( "sp_a1_intro4", 690, now - 5000 - age, false ), false );
-
+			add_older( rig, demos::max_listed - 7 );
 			rig.reopen_store( );
 			screen.open( );
 			const bool full = screen.row_count( ) == demos::max_listed &&
@@ -875,11 +920,7 @@ namespace p2sr::tests {
 			add_run( rig, true );
 
 			// two more than it lists.
-			constexpr auto count = static_cast< std::int64_t >( demos::max_listed ) + 2;
-
-			for( std::int64_t age = 7; age < count; ++age )
-				rig.add( make_demo( "sp_a1_intro4", 690, now - 5000 - age, false ), false );
-
+			add_older( rig, demos::max_listed + 2 - 7 );
 			rig.reopen_store( );
 			screen.open( );
 			const bool full = screen.row_count( ) == demos::max_listed &&
@@ -1059,6 +1100,25 @@ namespace p2sr::tests {
 			return renamed && same && taken && listed && missing && index;
 		}
 
+		// a name is also taken by a demo that the list has no room for and whose file is missing.
+		bool test_screen_rename_unlisted( ) {
+			rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			demo_t unlisted = make_demo( "sp_a1_intro4", 600, now - 9000, false );
+			copy_text( unlisted.m_file, "taken.dem" );
+			add_older( rig, demos::max_listed - 4 );
+			rig.add( unlisted, false );
+			rig.reopen_store( );
+
+			demos::DemosScreen& screen = rig.m_screen;
+
+			return screen.open( ) && !screen.rename( "Taken" ) &&
+			       text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 3 ].m_file );
+		}
+
 		// Del held on a demo: its presses as the window's input hands them on.
 		void hold_delete( demos::DemosScreen& screen ) {
 			StaleKeys         keys;
@@ -1104,6 +1164,7 @@ namespace p2sr::tests {
 		    { "demos screen sort and search", test_screen_sort_search },
 		    { "demos screen rename", test_screen_rename },
 		    { "demos screen rename while it is read", test_screen_rename_while_read },
+		    { "demos screen rename to an unlisted demo's name", test_screen_rename_unlisted },
 		    { "demos screen list", test_screen_list },
 		    { "demos screen workshop maps", test_screen_workshop },
 		    { "demos screen play", test_screen_play },
@@ -1112,6 +1173,7 @@ namespace p2sr::tests {
 		    { "demos PB without its file", test_pb_without_file },
 		    { "demos screen delete", test_screen_delete },
 		    { "demos screen delete with a held key", test_screen_delete_held },
+		    { "demos screen question about another demo", test_screen_question },
 		    { "demos screen delete in another order", test_screen_delete_sorted },
 		    { "demos screen delete a run", test_screen_delete_run },
 		    { "demos screen delete a filtered run", test_screen_delete_filtered },

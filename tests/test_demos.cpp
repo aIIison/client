@@ -426,11 +426,12 @@ namespace p2sr::tests {
 		bool test_long_names( ) {
 			const std::string  map     = "workshop/2488879006770265357/" + std::string( 200, 'm' );
 			const std::int32_t longest = std::numeric_limits< std::int32_t >::max( );
-			const std::string  file    = demos::file_name( map.c_str( ), 1700000000, longest );
+			const std::string  first   = demos::file_name( map.c_str( ), 1700000000, longest );
+			const std::string  file    = first.substr( 0, first.size( ) - 4 ) + "_99.dem";
 			const std::string  run     = demos::run_folder( "fullgame:sp", 1700000000, longest ) + "/" +
 			                        demos::run_demo_name( 100, map.c_str( ) );
 
-			// the card's field starts out with the file's own name, and takes it back.
+			// the card's field starts out with the file's own name, and takes it back, also one with a number.
 			char name[ demos::max_demo_name + 1 ]{ };
 			char target[ sizeof( demo_t::m_file ) ]{ };
 			demos::demo_name( file.c_str( ), name, sizeof( name ) );
@@ -454,6 +455,55 @@ namespace p2sr::tests {
 			       demos::run_demo_name( 1, "sp_a1_intro1" ) == "01_sp_a1_intro1.dem" &&
 			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem" &&
 			       demos::run_demo_name( 2, "workshop/123/my_map" ) == "02_my_map.dem";
+		}
+
+		// does the name have this stamp? the mark is what stands between the start and a number.
+		bool stamped( const char* name, std::int64_t started_at, std::int32_t ticks, const char* mark ) {
+			const std::string   text{ name };
+			demos::name_stamp_t stamp{ };
+
+			const bool read = demos::read_stamp( text, stamp ) && stamp.m_started_at == started_at &&
+			                  stamp.m_ticks == ticks && text.substr( stamp.m_mark, stamp.m_mark_length ) == mark;
+
+			if( !read )
+				std::printf( "  %s was read wrong\n", name );
+
+			return read;
+		}
+
+		// the client reads its own names: when it started, how it ended, and past the number of a name that was taken.
+		bool test_stamps( ) {
+			const bool read = stamped( "sp_a1_intro2_20231114-221320_9-41", 1700000000, 565, "9-41" ) &&
+			                  stamped( "my_map_2_20231114-221320_1-35-13_2", 1700000000, 5708, "1-35-13" ) &&
+			                  stamped( "20231114-221320_reset", 1700000000, -1, "reset" ) &&
+			                  stamped( "fullgame/sp_ch2/20231114-221320_reset_12", 1700000000, -1, "reset" );
+
+			demos::name_stamp_t stamp{ };
+			bool                refused = true;
+
+			for( const char* name : { "", "_", "_2", "reset", "sp_a1_intro2", "x_reset", "20231114-221320", "20231114-221320_2",
+			                          "20231114-221320_9.41", "20231114-221320_9-4", "20231114_221320_9-41",
+			                          "x20231114-221320_9-41", "20231114-221320_9-41_x", "20231114-221320_-41" } ) {
+				if( !demos::read_stamp( name, stamp ) )
+					continue;
+
+				std::printf( "  %s was read\n", name );
+				refused = false;
+			}
+
+			// a run keeps its number when it gets its time, and is one attempt all along.
+			const char* reset = "fullgame/sp/20231114-221320_reset_2";
+			const char* timed = "fullgame/sp/20231114-221320_26-08_2";
+			const bool  named = demos::timed_folder( reset, 1565, 1.0f / 60.0f ) == timed;
+			const bool  one   = demos::attempt_of( ( std::string{ reset } + "/01_a.dem" ).c_str( ) ) ==
+			                 demos::attempt_of( ( std::string{ timed } + "/02_b.dem" ).c_str( ) );
+			const bool apart = demos::attempt_of( "fullgame/sp/20231114-221320_reset/01_a.dem" ) !=
+			                   demos::attempt_of( "fullgame/sp/20231114-221320_reset_2/01_a.dem" );
+
+			if( !( named && one && apart ) )
+				std::printf( "  named=%d one=%d apart=%d\n", named, one, apart );
+
+			return read && refused && named && one && apart;
 		}
 
 		bool test_prune( ) {
@@ -696,6 +746,24 @@ namespace p2sr::tests {
 			recorder.failed( );
 
 			return runs && told == "undone:;" && recorder.recording( ).m_number == 0 && recorder.file_path( ).empty( );
+		}
+
+		// a stop before the recording's first file closes none: whoever listens is told that the recording is over. without a
+		// recording there is nothing to tell.
+		bool test_recorder_stopped( ) {
+			DemoRecorderData                  recorder;
+			std::string                       told;
+			DemoRecorderData::file_listener_t listener{ };
+			listener.m_context = &told;
+			listener.m_undone  = &tell_undone;
+			recorder.set_file_listener( listener );
+
+			recorder.stopped( );
+			const bool quiet = told.empty( );
+			recorder.started( "p2sr_my_map_1" );
+			recorder.stopped( );
+
+			return quiet && told == "undone:;" && recorder.recording( ).m_number == 0;
 		}
 
 		// rows of an earlier version's workshop demos, which were never written, are gone once the part starts; a
@@ -968,6 +1036,7 @@ namespace p2sr::tests {
 		    { "demos plain names", test_plain_names },
 		    { "demos long names", test_long_names },
 		    { "demos run names", test_run_names },
+		    { "demos stamps in names", test_stamps },
 		    { "demos positions", test_positions },
 		    { "demos prune", test_prune },
 		    { "demos run prune", test_run_prune },
@@ -976,6 +1045,7 @@ namespace p2sr::tests {
 		    { "demos recording without a file", test_no_file },
 		    { "demos run without a file", test_no_file_in_run },
 		    { "demos recorder failed", test_recorder_failed },
+		    { "demos recorder stopped without a file", test_recorder_stopped },
 		    { "demos unwritten rows", test_unwritten_rows },
 		    { "demos even playback", test_even_playback },
 		    { "demos even demo", test_even_demo },

@@ -239,6 +239,7 @@ add_executable(p2sr_tests
   tests/test_demos.cpp
   tests/test_demo_partner.cpp
   tests/test_demo_recording.cpp
+  tests/test_demo_folder.cpp
   tests/test_watched_runs.cpp
   tests/test_demo_start.cpp
   tests/test_stamp_reading.cpp
