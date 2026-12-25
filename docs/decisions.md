@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer's agent, on the maintainer's behalf · A workshop map's demo has its attempt's time
+**Decision:** a finished workshop map's demo gets the attempt's time, and the PB mark when it is the PB. A death loads the
+map's last save and starts a new demo, so the last one may show only the end of the attempt: its row and its file's name
+say so. The demos before it are resets, and the clean-up may take them, also those of a PB's attempt.
+**Means:** issue 1967. The name holds `_last-part`, which a rename in the client keeps. Showing an attempt's demos as a
+group, like a full game run's, can come later if players ask for it.
+
 ### 2026-12-25 · maintainer · In coop an instant restart begins where the robots drop
 **Decision:** the savestate a restart in Solo Co-op loads is made where both robots respawn, after the run's timer has
 started, not at the timer's start. Nobody waits in the tube any more.

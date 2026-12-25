@@ -67,7 +67,47 @@ namespace p2sr::tests {
 			       text_is( demos::demo_category( chamber ), "Challenge mode" ) &&
 			       text_is( demos::demo_category( coop ), "Coop" ) &&
 			       text_is( demos::demo_category( other ), "Other" ) &&
+			       text_is( demos::demo_category( make_demo( "workshop/1234567890/my_map", 565, now, false ) ),
+			                "Workshop" ) &&
 			       text_is( demos::demo_category( run ), "Full game" );
+		}
+
+		// an attempt's last part says so in its row, and keeps saying so when it is renamed. a reset has nothing to say.
+		bool test_last_part( ) {
+			const char* map   = "workshop/1234567890/my_map";
+			const auto  named = [ map ]( std::int32_t ticks ) { return demos::last_part_name( map, now, ticks ); };
+
+			demo_t part  = make_demo( map, 565, now, true );
+			demo_t reset = make_demo( map, -1, now, false );
+			copy_text( part.m_file, named( 565 ) );
+			copy_text( reset.m_file, named( -1 ) );
+			const demo_t whole = make_demo( map, 565, now, false );
+
+			// only the first shows it.
+			const demo_t       index[]{ part, reset, whole };
+			const std::int64_t sizes[]{ 1, 1, 1 };
+			demos::demo_row_t  rows[ 3 ]{ };
+
+			checks_t check;
+			check( demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 3 ) == 3 );
+			check( rows[ 0 ].m_last_part && !rows[ 1 ].m_last_part && !rows[ 2 ].m_last_part );
+
+			// its name still has a stamp, and a long map leaves room for both.
+			demos::name_stamp_t stamp{ };
+			check( text_is( part.m_file, "my_map_last-part_20261129-140000_9-41.dem" ) );
+			check( demos::read_stamp( "my_map_last-part_20261129-140000_9-41", stamp ) && stamp.m_ticks == 565 );
+			const std::string longest = demos::last_part_name( std::string( 120, 'a' ).c_str( ), now, 565 );
+			check( longest.size( ) <= demos::max_demo_name + 4 && demos::last_part( longest.c_str( ) ) );
+
+			// a new name.
+			char target[ max_store_path ];
+			check( demos::rename_target( part.m_file, "best", target, sizeof( target ) ) &&
+			       text_is( target, "best_last-part.dem" ) );
+			check( demos::rename_target( "best_last-part.dem", "x_last-part", target, sizeof( target ) ) &&
+			       text_is( target, "x_last-part.dem" ) );
+			check( !demos::rename_target( part.m_file, std::string( 95, 'a' ).c_str( ), target, sizeof( target ) ) );
+
+			return check.m_passed;
 		}
 
 		// the rows keep the index's order and pass the map and PB filters; a
@@ -1184,6 +1224,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "demos screen formats", test_formats },
+		    { "demos screen last part", test_last_part },
 		    { "demos screen rows", test_rows },
 		    { "demos screen workshop names", test_workshop_names },
 		    { "demos screen sort", test_sort },

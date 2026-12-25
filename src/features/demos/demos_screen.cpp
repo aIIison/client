@@ -27,6 +27,7 @@ namespace p2sr::demos {
 		    { "date", ui_value_t::text, offsetof( demo_row_t, m_date ), sizeof( demo_row_t::m_date ) },
 		    { "file_size", ui_value_t::text, offsetof( demo_row_t, m_size ), sizeof( demo_row_t::m_size ) },
 		    { "pb", ui_value_t::toggle, offsetof( demo_row_t, m_pb ), 0 },
+		    { "last_part", ui_value_t::toggle, offsetof( demo_row_t, m_last_part ), 0 },
 		    { "missing", ui_value_t::toggle, offsetof( demo_row_t, m_missing ), 0 },
 		};
 
@@ -405,7 +406,8 @@ namespace p2sr::demos {
 
 		copy_text( m_name, m_sources.m_names.shown( chosen.m_map ) );
 		copy_text( m_file, chosen.m_file );
-		copy_text( m_category, demo_category( chosen ) );
+		std::snprintf( m_category, sizeof( m_category ), "%s%s", demo_category( chosen ),
+		               shows_last_part( chosen ) ? " \xC2\xB7 last part only" : "" );
 		format_demo_time( chosen, m_time, sizeof( m_time ) );
 		display::format_date( chosen.m_recorded_at, m_date, sizeof( m_date ) );
 		display::format_size( size, m_size, sizeof( m_size ) );

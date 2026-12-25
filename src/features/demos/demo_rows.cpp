@@ -31,12 +31,19 @@ namespace p2sr::demos {
 		if( run_demo( demo.m_file ) )
 			return "Full game";
 
+		if( workshop::workshop_map( demo.m_map ) )
+			return "Workshop";
+
 		const cm_map_t* chamber = find_cm_map( demo.m_map );
 
 		if( !chamber )
 			return "Other";
 
 		return chamber->m_mode == cm_mode_t::coop ? "Coop" : "Challenge mode";
+	}
+
+	bool shows_last_part( const demo_t& demo ) noexcept {
+		return !reset_demo( demo ) && last_part( demo.m_file );
 	}
 
 	void format_demo_time( const demo_t& demo, char* buffer, std::size_t size ) noexcept {
@@ -104,6 +111,7 @@ namespace p2sr::demos {
 
 			// and what it is sorted and marked by.
 			row.m_pb        = demo.m_pb;
+			row.m_last_part = shows_last_part( demo );
 			row.m_missing   = sizes[ entry ] == missing_file;
 			row.m_map_order = static_cast< std::uint32_t >( game_order( demo.m_map ) );
 		}
@@ -152,7 +160,7 @@ namespace p2sr::demos {
 					return three_way( std::strcmp( first.m_map, second.m_map ), 0 );
 
 				case sort_t::category:
-					// "Challenge mode", "Coop", "Full game", "Other".
+					// "Challenge mode", "Coop", "Full game", "Other", "Workshop".
 					return three_way( std::strcmp( left.m_category, right.m_category ), 0 );
 				case sort_t::time:
 					return three_way( first.m_ticks, second.m_ticks );
@@ -271,16 +279,25 @@ namespace p2sr::demos {
 		if( !allowed_name( name, length ) )
 			return false;
 
+		// the last part of an attempt keeps saying so: it never looks like all of it.
+		const bool        marked = !last_part( file ) || last_part( name );
+		const char* const mark   = marked ? "" : last_part_mark;
+		const std::size_t marks  = std::strlen( mark );
+
+		if( length + marks > max_demo_name )
+			return false;
+
 		// in the folder the file is in; 5 is ".dem" and the terminator.
 		const char*       slash  = std::strrchr( file, '/' );
 		const std::size_t folder = slash ? static_cast< std::size_t >( slash - file ) + 1 : 0;
 
-		if( folder + length + 5 > size )
+		if( folder + length + marks + 5 > size )
 			return false;
 
 		std::memcpy( target, file, folder );
 		std::memcpy( target + folder, name, length );
-		std::memcpy( target + folder + length, ".dem", 5 );
+		std::memcpy( target + folder + length, mark, marks );
+		std::memcpy( target + folder + length + marks, ".dem", 5 );
 
 		return true;
 	}

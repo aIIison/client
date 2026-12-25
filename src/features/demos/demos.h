@@ -68,6 +68,16 @@ namespace p2sr::demos {
 	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks,
 	                       float interval_per_tick = default_interval_per_tick );
 
+	// the demo of a workshop map's attempt that went on from a save, as after a death: it has the whole attempt's time, but
+	// shows only the part after the last load. its name says so: <map>_last-part_<attempt_stamp>.dem.
+	inline constexpr char last_part_mark[]{ "_last-part" };
+
+	std::string last_part_name( const char* map, std::int64_t unix_time, std::int32_t ticks,
+	                            float interval_per_tick = default_interval_per_tick );
+
+	// true for a file named like that, wherever in its name it is said.
+	bool last_part( const char* file ) noexcept;
+
 	// what a file is called while the game records it: p2sr_<map>_<take>, <map> as in file_name.
 	inline constexpr const char* recording_prefix{ "p2sr_" };
 
@@ -230,6 +240,10 @@ namespace p2sr::demos {
 		// the recording that runs ends, as a reset attempt unless ticks says it finished.
 		void stop_recording( std::int32_t ticks = -1 );
 
+		// a workshop map's attempt finished: its demo ends here, with the attempt's time. pb: it is the new one. last_part:
+		// the attempt went on from a save, so its demo doesn't show all of it.
+		void finish_workshop( std::int32_t ticks, bool pb, bool last_part );
+
 		// a fullgame or chapter run is going: its demos go into its folder.
 		bool in_run( ) const noexcept {
 			return m_run;
@@ -244,12 +258,20 @@ namespace p2sr::demos {
 		}
 
 	private:
+		// how the attempt that is recorded ended, while its recording stops.
+		struct attempt_end_t {
+			std::int32_t m_ticks{ -1 };  // -1: a reset
+			bool         m_pb{ };
+			bool         m_last_part{ };
+		};
+
 		// a recording from its start to its files.
 		void begin_recording( );
 		void file_closed( const char* path, bool continues );
 		void recording_undone( const char* path );
 		bool recording_brought_back( );
-		void file_attempt( const std::string& source, std::int32_t ticks );
+		void file_attempt( const std::string& source );
+		void end_recording( );
 		void file_run_demo( const std::string& source );
 
 		// a run. ticks < 0: it was reset.
@@ -287,9 +309,9 @@ namespace p2sr::demos {
 
 		// the recording that runs.
 		bool          m_recording{ };
-		std::string   m_name;             // what the recorder records under
-		std::uint32_t m_take{ };          // attempts recorded, for m_name
-		std::int32_t  m_end_ticks{ -1 };  // the attempt's time while stop_recording stops it; -1: a reset
+		std::string   m_name;     // what the recorder records under
+		std::uint32_t m_take{ };  // attempts recorded, for m_name
+		attempt_end_t m_end;
 		std::int64_t  m_started_at{ };
 		std::int32_t  m_previous_pb{ no_time };
 		std::string   m_finished;  // finished_demo( )

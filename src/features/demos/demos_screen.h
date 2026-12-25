@@ -280,7 +280,7 @@ namespace p2sr::demos {
 		bool           m_rename_focus{ };                 // F2 put the focus in the name field
 		char           m_name[ workshop::max_shown_name ]{ };
 		char           m_file[ max_store_path ]{ };
-		char           m_category[ 24 ]{ };
+		char           m_category[ 40 ]{ };
 		char           m_time[ 24 ]{ };
 		char           m_date[ 24 ]{ };
 		char           m_size[ 16 ]{ };

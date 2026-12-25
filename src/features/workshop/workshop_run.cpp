@@ -57,8 +57,10 @@ namespace p2sr::workshop {
 		const bool interrupted = m_state == state_t::interrupted && equal_without_case( event.m_map, m_result.m_map );
 
 		// a save from an older attempt can be further on: the level's own clock is the least that it took.
-		if( from_save && interrupted )
-			m_before = std::max( m_before, event.m_tick - m_first_tick );
+		if( from_save && interrupted ) {
+			m_before             = std::max( m_before, event.m_tick - m_first_tick );
+			m_result.m_last_part = true;
+		}
 		else
 			begin( event, from_save );
 
@@ -105,6 +107,7 @@ namespace p2sr::workshop {
 
 		m_result             = { };
 		m_result.m_from_save = from_save;
+		m_result.m_last_part = from_save;
 		copy_text( m_result.m_map, event.m_map );
 
 		// a save doesn't say where its level began, so there every end counts.
@@ -217,6 +220,9 @@ namespace p2sr::workshop {
 
 		console_detail( "[p2sr] workshop map finished: %s in %d ticks, %s\n", m_result.m_map, m_result.m_ticks,
 		                m_result.m_saved ? "saved" : "not saved" );
+
+		if( m_sources.m_finished )
+			m_sources.m_finished( m_sources.m_context, m_result );
 
 		// another level loads at once, so nobody could read it.
 		if( sign != sign_t::change )
