@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · The agent goes ahead without asking
+**Decision:** the maintainer's agent doesn't ask before each step any more. It publishes a pre-release when what is on
+`main` is worth one, and runs tests that need the maintainer's Steam account, such as a real download, on its own.
+**Means:** a release still needs its changelog, a green Release build and one start of the package in a hidden game
+before it is published. What a test downloads is deleted afterwards.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A row on the Demos screen always leads to its demo
 **Decision:** a demo gets its row once its file is in the demos folder, under the name the file really has. A demo that
 can't be moved there yet waits, and has no row until then. Only the maps of a full game run go into its folder: a map

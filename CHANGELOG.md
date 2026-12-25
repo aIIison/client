@@ -6,6 +6,30 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.13
+
+**Check your full game PBs if you played with beta.12.** A full game or chapter run that you left open could be
+finished by another map, such as a chamber in challenge mode, and was saved as a PB no real run can beat. This version
+doesn't do that any more, but it can't tell which saved runs are false. Delete them under *Full game > Your runs*: your
+PB, splits and golds are then worked out again from the runs that are left.
+
+**New**
+- Delete one of your own full game runs. Its demos stay.
+- The end of a workshop map shows your time and PB, with Restart and Back.
+
+**Changed**
+- Instant restarts in Practice are instant from the first one after a load. With *Wait after a restart* set, you can move
+  at the same tick each time, at any frame rate.
+- A full game run that skips one of its maps still runs to its end, but isn't saved. The client says why.
+- Restart and Reload level work in every workshop map you play alone, whatever full game category is picked.
+- The HUD shows the names of chambers without challenge mode.
+
+**Fixed**
+- Only a full game run's own maps count, split and finish it, in single player and coop.
+- Every row on the Demos screen leads to its demo, and a run's folder holds only its own maps.
+- A demo that can't be saved at once is kept, also after a crash, and tried again. A notice says so.
+- A screen's keys work again after you close the one over it, however often you open it.
+
 ## 0.1.0-beta.12
 
 **Two bugs in every version up to beta.11 that you should know about:**
