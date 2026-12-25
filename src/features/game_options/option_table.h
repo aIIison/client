@@ -161,7 +161,7 @@ namespace p2sr::game_options {
 	      "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
 	      "p2sr_switch_robot", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Reload level",
-	      "As Restart, but in Practice too the level loads again instead of going back at once.",
+	      "Loads the level again in challenge mode and Practice, also where Restart goes back at once.",
 	      "p2sr_restart full", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Save bookmark",
 	      "Practice mode: save your position to the bookmark slot set in Session settings.", "p2sr_mark", 0, 0, false, 0, false,

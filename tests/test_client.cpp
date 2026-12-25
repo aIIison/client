@@ -4,6 +4,7 @@
 #include "bundled_dxvk.h"
 #include "client.h"
 #include "client/menus_part.h"
+#include "client/run_part.h"
 #include "clock.h"
 #include "cm_maps.h"
 #include "config_file.h"
@@ -14,14 +15,17 @@
 #include "game_options/remembered_cvar.h"
 #include "menus/menu_screen.h"
 #include "practice/practice_screen.h"
+#include "run_mode_test_support.h"
 #include "screen_input.h"
 #include "settings/settings_model.h"
+#include "store_schema.h"
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "ui_backend.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -756,6 +760,203 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// plays single player runs in a started client, with the game's settings a run is judged by in hand.
+		struct marked_runs_t {
+			using mark_fn_t = void ( marked_runs_t::* )( );
+
+			Client        m_client;
+			game_state_t  m_state{ };
+			std::uint64_t m_frame{ };
+			sdk::ConVar   m_cheats{ variable( "sv_cheats", "0", 0.0f ) };
+			sdk::ConVar   m_timescale{ variable( "host_timescale", "1", 1.0f ) };
+			sdk::ConVar   m_fps_max{ variable( "fps_max", "300", 300.0f ) };
+
+			// the notice is a console detail too, where it can be read.
+			bool start( const char* folder ) {
+				if( !m_client.startup( { folder, false, false } ) )
+					return false;
+
+				m_state.m_interval_per_tick = default_interval_per_tick;
+
+				Config&                                                config = m_client.config( );
+				run_mode::RunMode&                                     badge  = m_client.run( ).m_run_mode;
+				std::array< const sdk::ConVar*, run_mode::rule_count > rules{ &m_fps_max };
+				badge.watch( &m_cheats, &m_timescale );
+				badge.watch_rules( rules.data( ) );
+
+				return config.set_toggle( config.find( "console_details" ), true );
+			}
+
+			// the details are off again for the tests after this one.
+			void stop( ) {
+				Config& config = m_client.config( );
+				config.set_toggle( config.find( "console_details" ), false );
+				m_client.shutdown( );
+			}
+
+			void frame( ) {
+				frame_at( m_client.events( ), m_state, m_frame, m_state.m_tick );
+			}
+
+			// each mark: on for a frame, then back.
+			void visit_practice( ) {
+				m_client.set_mode( run_mode_t::practice );
+				frame( );
+				m_client.set_mode( run_mode_t::run );
+				frame( );
+			}
+
+			void blink_cheats( ) {
+				m_cheats.m_nValue = 1;
+				frame( );
+				m_cheats.m_nValue = 0;
+				frame( );
+			}
+
+			void blink_timescale( ) {
+				m_timescale.m_fValue = 2.0f;
+				frame( );
+				m_timescale.m_fValue = 1.0f;
+				frame( );
+			}
+
+			void blink_fps_max( ) {
+				m_fps_max.m_fValue = 1000.0f;
+				m_client.run( ).m_run_mode.variable_changed( &m_fps_max );
+				frame( );
+				m_fps_max.m_fValue = 300.0f;
+				m_client.run( ).m_run_mode.variable_changed( &m_fps_max );
+				frame( );
+			}
+
+			// a run starts and plays its first map for 100 ticks.
+			void begin( mark_fn_t on_map ) {
+				load_map( m_client.events( ), m_state, m_frame, "sp_a1_intro1", 100 );
+				m_client.events( ).dispatch(
+				    entity_input_event_t{ "camera_intro", "logic_relay", "TeleportToView", "", 100 } );
+				frame( );
+
+				if( on_map )
+					( this->*on_map )( );
+
+				frame_at( m_client.events( ), m_state, m_frame, 200 );
+			}
+
+			// it goes on over the main menu to its last map, and finishes after this many ticks there.
+			void finish( mark_fn_t at_menu, std::int32_t ticks ) {
+				end_level( m_client.events( ), m_state, m_frame, 200 );
+
+				if( at_menu )
+					( this->*at_menu )( );
+
+				load_map( m_client.events( ), m_state, m_frame, "sp_a4_finale4", 0 );
+				frame_at( m_client.events( ), m_state, m_frame, ticks );
+				m_client.events( ).dispatch(
+				    entity_input_event_t{ "@glados", "logic_relay", "RunScriptCode", "BBPortalPlaced()", ticks } );
+			}
+		};
+
+		// what a run goes through, and what its end and the badge say then.
+		struct marked_run_t {
+			const char*              m_name;
+			marked_runs_t::mark_fn_t m_on_map;
+			marked_runs_t::mark_fn_t m_at_menu;
+			const char*              m_why;       // why it doesn't count; null: it does
+			bool                     m_practice;  // the badge says that Practice was on in it
+		};
+
+		constexpr marked_run_t marked_runs[]{
+		    { "nothing", nullptr, nullptr, nullptr, false },
+		    { "Practice on a map", &marked_runs_t::visit_practice, nullptr, "practice mode was on", true },
+		    { "Practice at the main menu", nullptr, &marked_runs_t::visit_practice, "practice mode was on", true },
+		    { "sv_cheats", &marked_runs_t::blink_cheats, nullptr, "cheats were on", false },
+		    { "host_timescale", &marked_runs_t::blink_timescale, nullptr, "the timescale was changed", false },
+		    { "fps_max", &marked_runs_t::blink_fps_max, nullptr, "a setting was outside the rules", false },
+		};
+
+		// the run ends with its notice, or with none when it counts, and the badge says whether Practice was on in it.
+		// the run that counts is the slowest.
+		bool ends_with_notice( marked_runs_t& runs, const marked_run_t& run ) {
+			runs.begin( run.m_on_map );
+			g_console.clear( );
+			runs.finish( run.m_at_menu, run.m_why ? 50 : 90 );
+
+			// other parts of the client may have printed before it.
+			const std::string notice{ "[p2sr] This run doesn't count: " };
+			const std::string expected = run.m_why ? notice + run.m_why + "\n" : "";
+			const std::size_t at       = g_console.find( notice );
+			const std::string printed  = at == std::string::npos ? "" : g_console.substr( at );
+
+			const RunPart& part     = runs.m_client.run( );
+			const bool     finished = part.m_fullgame.state( ) == timer::timer_state_t::finished;
+			const bool     practice = part.m_run_mode.badge( ).has( run_mode::reason_t::practice_earlier );
+			const bool     right    = finished && printed == expected && practice == run.m_practice;
+
+			if( !right )
+				std::printf( "  %s: finished=%d practice=%d console=%s\n", run.m_name, finished, practice,
+				             g_console.c_str( ) );
+
+			return right;
+		}
+
+		// a full game run that doesn't count says so at its end and why, and the badge that Practice was on. one that
+		// counts and a reset say nothing. what is stored: the run that counts, and as a practice run the one that had
+		// Practice on only between its maps.
+		bool test_client_marked_runs( ) {
+			const TempFolder temp{ "client_marked_runs" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			console_connect( &keep_console );
+			bool notices = true;
+
+			for( const marked_run_t& run : marked_runs )
+				notices = ends_with_notice( runs, run ) && notices;
+
+			// a reset, of a run that wouldn't count.
+			g_console.clear( );
+			runs.begin( &marked_runs_t::visit_practice );
+			const bool reset = runs.m_client.run( ).m_fullgame.reset_run( ) &&
+			                   g_console.find( "doesn't count" ) == std::string::npos;
+
+			console_connect( nullptr );
+			runs.stop( );
+
+			const std::string path   = temp.file( store_file_name );
+			const bool        stored = query_number( path, "select count( * ) from attempts" ) == 2 &&
+			                    query_number( path, "select ticks from attempts where practice = 0" ) == 190 &&
+			                    query_number( path, "select ticks from attempts where practice = 1" ) == 150 &&
+			                    query_number( path, "select ticks from pbs" ) == 190;
+
+			if( !( notices && reset && stored ) )
+				std::printf( "  notices=%d reset=%d stored=%d\n", notices, reset, stored );
+
+			return notices && reset && stored;
+		}
+
+		// the Reload level key leaves a full game run going.
+		bool test_client_reload_level( ) {
+			const TempFolder temp{ "client_reload_level" };
+			skip_trigger_update( temp.path( ) );
+			marked_runs_t runs;
+
+			if( !runs.start( temp.path( ) ) )
+				return false;
+
+			runs.begin( nullptr );
+
+			RunPart&   run     = runs.m_client.run( );
+			const bool refused = !run.request_restart( RunPart::restart_t::reload );
+			const bool goes_on = run.m_fullgame.state( ) == timer::timer_state_t::running &&
+			                     run.m_fullgame.ticks( ) == 100 && !runs.m_client.menus( ).m_preflight.showing( );
+			runs.stop( );
+
+			return refused && goes_on;
+		}
+
 		// Practice in the challenge mode browser on this chamber: the Practice screen opens at it in challenge mode,
 		// and Escape shows the browser there again.
 		bool practice_opens_over_browser( Client& client, const char* map ) {
@@ -816,6 +1017,8 @@ namespace p2sr::tests {
 		    { "client_trigger_view_default", test_client_trigger_view_default },
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
+		    { "client_marked_runs", test_client_marked_runs },
+		    { "client_reload_level", test_client_reload_level },
 		    { "client_load_delay_session", test_client_load_delay_session },
 		    { "client_practice_from_browser", test_client_practice_from_browser },
 		};

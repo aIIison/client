@@ -17,6 +17,7 @@ namespace p2sr::run_mode {
 		    "host_timescale isn't 1",
 		    "sv_cheats was on in this run",
 		    "host_timescale wasn't 1 in this run",
+		    "Practice was on during this run",
 		    "sv_cheats or host_timescale can't be read",
 		    "Unverified plugins loaded: a server plugin such as SAR runs in the game",
 		    "Unverified mods loaded",
@@ -41,6 +42,10 @@ namespace p2sr::run_mode {
 			return holds ? bit( reason ) : 0u;
 		}
 
+		constexpr std::uint8_t timer_bit( timer_kind_t timer ) noexcept {
+			return static_cast< std::uint8_t >( 1u << static_cast< std::uint32_t >( timer ) );
+		}
+
 		// one reason is named; several share the general word.
 		const char* unverified_text( std::uint32_t reasons ) noexcept {
 			switch( reasons ) {
@@ -59,13 +64,14 @@ namespace p2sr::run_mode {
 			}
 		}
 
-		// what changes gameplay or can't be vouched for: the game's settings, on now or earlier in the run, a test
-		// run, development commands and settings outside the rules. a content mod or modpack that isn't approved only
-		// makes the run unverified.
+		// what changes gameplay or can't be vouched for: the game's settings, on now or earlier in the run, Practice
+		// earlier in it, a test run, development commands and settings outside the rules. a content mod or modpack that
+		// isn't approved only makes the run unverified.
 		constexpr std::uint32_t not_legal_reasons =
 		    bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) |
-		    bit( reason_t::timescale_earlier ) | bit( reason_t::test_mode ) | bit( reason_t::development ) |
-		    bit( reason_t::rules ) | bit( reason_t::development_build ) | bit( reason_t::instant_savestates );
+		    bit( reason_t::timescale_earlier ) | bit( reason_t::practice_earlier ) | bit( reason_t::test_mode ) |
+		    bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build ) |
+		    bit( reason_t::instant_savestates );
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
@@ -105,6 +111,7 @@ namespace p2sr::run_mode {
 		reasons |= bit_if( game.m_timescale, reason_t::timescale );
 		reasons |= bit_if( game.m_cheats_seen && !game.m_cheats, reason_t::cheats_earlier );
 		reasons |= bit_if( game.m_timescale_seen && !game.m_timescale, reason_t::timescale_earlier );
+		reasons |= bit_if( game.m_practice_seen, reason_t::practice_earlier );
 		reasons |= bit_if( game.m_unknown, reason_t::game_unknown );
 		reasons |= bit_if( game.m_plugins, reason_t::plugins );
 		reasons |= bit_if( unverified_mods, reason_t::mods );
@@ -341,10 +348,12 @@ namespace p2sr::run_mode {
 		m_cheats    = nullptr;
 		m_timescale = nullptr;
 		m_modpack.clear( );
-		m_game    = { };
-		m_badge   = { };
-		m_running = 0;
-		m_playing = false;
+		m_game      = { };
+		m_badge     = { };
+		m_running   = 0;
+		m_playing   = false;
+		m_practised = 0;
+		m_challenge = false;
 		m_rule_variables.fill( nullptr );
 		m_rule_values.fill( 0.0f );
 		m_rule_starts.fill( ( std::numeric_limits< float >::quiet_NaN )( ) );
@@ -352,9 +361,9 @@ namespace p2sr::run_mode {
 	}
 
 	void RunMode::update( run_mode_t mode, const feature_values_t& values, const feature_flags_t& available ) {
-		// another mode starts afresh: what the run had belongs to the old one.
-		// Run mode beginning looks at the rules' settings again, and at
-		// development commands left on from practice.
+		// another mode starts afresh: what the run had belongs to the old one, but a run still going when Run mode
+		// begins had Practice on. Run mode beginning also looks at the rules' settings again, and at development
+		// commands left on from practice.
 		const bool begins = mode != m_mode;
 		if( begins ) {
 			m_game.m_cheats_seen    = false;
@@ -368,6 +377,8 @@ namespace p2sr::run_mode {
 
 		if( begins ) {
 			m_game.m_development = mode == run_mode_t::run && development_on( );
+			m_practised          = mode == run_mode_t::run ? m_running : std::uint8_t{ };
+			check_practice( );
 			check_rules( );
 		}
 
@@ -578,6 +589,17 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
+	// Practice in what the badge is about: the attempt in a challenge mode map, else the full game run.
+	void RunMode::check_practice( ) {
+		const timer_kind_t shown = m_challenge ? timer_kind_t::challenge_mode : timer_kind_t::fullgame;
+		const bool         seen  = ( m_practised & timer_bit( shown ) ) != 0;
+		if( seen == m_game.m_practice_seen )
+			return;
+
+		m_game.m_practice_seen = seen;
+		refresh( );
+	}
+
 	// a new attempt or run, or none going: nothing is remembered but a
 	// development command still on.
 	void RunMode::forget( ) {
@@ -592,6 +614,15 @@ namespace p2sr::run_mode {
 		m_game.m_rules_seen     = 0;
 		m_game.m_development    = development;
 		refresh( );
+	}
+
+	// an attempt or run is over, or a map comes in: its own Practice goes, and the rest once nothing goes on.
+	void RunMode::forget_ended( ) {
+		m_practised &= m_running;
+		check_practice( );
+
+		if( m_running == 0 )
+			forget( );
 	}
 
 	// the first frame: the bridge has reached the console by now. p2sr_mode
@@ -709,6 +740,10 @@ namespace p2sr::run_mode {
 				set_tick_interval( event.m_state->m_interval_per_tick );
 		}
 
+		// a load may turn challenge mode off until the level starts, a restart's too.
+		m_challenge = event.m_state->m_challenge_mode || ( m_challenge && event.m_state->m_loading );
+		check_practice( );
+
 		// the first frame reaches the console.
 		if( !m_connected ) {
 			if( m_sources.m_engine )
@@ -731,8 +766,7 @@ namespace p2sr::run_mode {
 		if( m_connected && m_sources.m_engine )
 			set_plugins( m_sources.m_engine->server_plugins_loaded( ) );
 
-		if( m_running == 0 )
-			forget( );
+		forget_ended( );
 	}
 
 	void RunMode::on_variable( const sdk::ConVar* variable ) {
@@ -741,7 +775,9 @@ namespace p2sr::run_mode {
 
 	// a start begins afresh with what the game has right now.
 	void RunMode::on_timer_start( const timer_start_event_t& event ) {
-		m_running |= static_cast< std::uint8_t >( 1u << static_cast< std::uint32_t >( event.m_timer ) );
+		m_running |= timer_bit( event.m_timer );
+		m_practised &= static_cast< std::uint8_t >( ~timer_bit( event.m_timer ) );
+		check_practice( );
 		forget( );
 		remember_rules( );
 
@@ -752,15 +788,13 @@ namespace p2sr::run_mode {
 	// a reset ends the attempt and what it had, unless the other timer's
 	// run still goes on.
 	void RunMode::on_timer_reset( const timer_reset_event_t& event ) {
-		m_running &= static_cast< std::uint8_t >( ~( 1u << static_cast< std::uint32_t >( event.m_timer ) ) );
-
-		if( m_running == 0 )
-			forget( );
+		m_running &= static_cast< std::uint8_t >( ~timer_bit( event.m_timer ) );
+		forget_ended( );
 	}
 
 	// a finish keeps it, so the badge agrees with the finish panel until the
 	// next start, a map load or a mode switch.
 	void RunMode::on_timer_finish( const timer_finish_event_t& event ) {
-		m_running &= static_cast< std::uint8_t >( ~( 1u << static_cast< std::uint32_t >( event.m_timer ) ) );
+		m_running &= static_cast< std::uint8_t >( ~timer_bit( event.m_timer ) );
 	}
 }

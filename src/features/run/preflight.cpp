@@ -181,7 +181,7 @@ namespace p2sr::preflight {
 				writer.add( fix_t::timescale, true, "Game speed changed",
 				            "The game's host_timescale isn't 1, so no attempt counts.", "Set to 1" );
 
-			// settings already set back still mark the attempt or run they were on in.
+			// settings already set back, and Practice, still mark the attempt or run they were on in.
 			if( badge.has( reason_t::cheats_earlier ) )
 				add_earlier( writer, "Cheats were on",
 				             "sv_cheats was on during this run, so it doesn't count even with cheats off now. Start a "
@@ -193,6 +193,12 @@ namespace p2sr::preflight {
 				    writer, "Game speed was changed",
 				    "host_timescale wasn't 1 during this run, so it doesn't count even at 1 now. Start a new attempt.",
 				    setup.m_run_goes_on );
+
+			if( badge.has( reason_t::practice_earlier ) )
+				add_earlier( writer, "Practice was on",
+				             "Practice mode was on during this run, so it doesn't count even in Run mode now. Start a "
+				             "new attempt.",
+				             setup.m_run_goes_on );
 		}
 
 		// what the game loaded: its settings out of reach, and plugins.

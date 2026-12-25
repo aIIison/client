@@ -113,9 +113,15 @@ namespace p2sr {
 		if( m_instant_restart.busy( ) )
 			return true;
 
+		const restart::reset_kind_t kind = m_restart.plan( ).m_kind;
+
 		// nothing to restart: the restart says why, and nothing waits.
-		if( m_restart.plan( ).m_kind == restart::reset_kind_t::unavailable )
+		if( kind == restart::reset_kind_t::unavailable )
 			return m_restart.request( );
+
+		// Reload level leaves a full game run alone and says so.
+		if( how == restart_t::reload && restart::resets_run( kind ) )
+			return m_restart.request_reload( );
 
 		// the check restarts it once nothing holds the run.
 		preflight::start_t start{ };
@@ -141,7 +147,7 @@ namespace p2sr {
 	}
 
 	bool RunPart::reload_now( const char*, const char* ) {
-		return m_restart.request( );
+		return m_restart.request_reload( );
 	}
 
 	bool RunPart::resume_and_restart( const char*, const char* ) {

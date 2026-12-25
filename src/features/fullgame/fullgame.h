@@ -173,6 +173,11 @@ namespace p2sr::fullgame {
 		// p2sr_status and the log.
 		std::int32_t wakeup_paused_ticks( ) const noexcept;
 
+		// Practice was on at some point of the running (or last) run.
+		bool practice( ) const noexcept {
+			return m_practice;
+		}
+
 		// every reason (m_not_legal's bits) the setup had at any point of the running (or last) run.
 		std::uint32_t not_legal( ) const noexcept {
 			return m_not_legal;

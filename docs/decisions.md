@@ -39,6 +39,26 @@ flood a server that isn't ours.
 a request that comes too early waits there. A feature with a button that asks the boards for something calls
 `Leaderboard::forget_tries` first.
 
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Restart in online coop without a coop category
+**Decision:** when an online coop host presses Restart and their Full game category isn't a coop one, the level restarts
+for both players, as the game's own Restart does, and the session goes on.
+**Means:** issue 1850, from question 1 of issue 1847. `restart::plan_reset` gives `mp_restart_level` there; before, the
+single player run started and the session ended. A coop category still starts its run again for both.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The run badge remembers Practice until the run is over
+**Decision:** a run or attempt that Practice was on in stays "Run · not legal" after the switch back to Run mode, until
+it is over. It only shows: what counts, and what is stored as a practice run, stays as it was.
+**Means:** issue 1850, from question 2 of issue 1847. It changes one line of "A run that had cheats on stays not legal"
+(2026-12-08, #911): the memory still clears when the mode switches, but a run that is going then keeps this one mark,
+"Practice was on during this run", with a line in the pre-run check. It isn't one of `run_mode::counting_reasons`, so a
+run that had Practice on only between its maps is still stored as a practice run. A full game run left open keeps its
+mark through challenge mode attempts: in their maps the badge is about the attempt, anywhere else about the run.
+
+### 2026-12-24 · maintainer's agent, on the maintainer's behalf · Reload level leaves a full game run alone
+**Decision:** in a full game or chapter run the Reload level key does nothing but say on the screen where it works: in
+challenge mode and in Practice. Restart is what starts a run again.
+**Means:** issue 1850, from question 3 of issue 1847. The key's text says where it works.
+
 ### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The HUD editor asks before it throws changes away
 **Decision:** Esc and Cancel in the HUD editor ask once, and only when something really differs from what was saved, as in
 the trigger editor. What was undone, or put back in its place, is no change. Done and Enter never ask.

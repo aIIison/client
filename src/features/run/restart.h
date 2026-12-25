@@ -33,7 +33,7 @@ namespace p2sr::restart {
 
 	// what the Restart key does in this state.
 	enum class reset_kind_t : std::uint8_t {
-		chamber,      // restart the chamber (or in practice the level): m_target is the command
+		chamber,      // restart the chamber or the level: m_target is the command
 		load_save,    // end the fullgame run as a reset, load the run save m_target
 		start_map,    // end it, start the category's first map m_target
 		coop_map,     // a coop host: end it, reset both players' progress, start m_target for both
@@ -58,10 +58,13 @@ namespace p2sr::restart {
 	const char* level_command( const game_state_t& state ) noexcept;
 
 	// in a challenge mode chamber, or in practice in any map, the level restarts; anywhere else the fullgame
-	// category's run starts again (start_plan), a coop one by the host, and a Solo Co-op one not yet. without
-	// a fullgame timer (null category) only chambers restart.
+	// category's run starts again (start_plan), a coop one by the host. an online host with another category
+	// restarts the level. without a fullgame timer (null category) only chambers restart.
 	reset_plan_t plan_reset( const game_state_t& state, const fullgame::category_t* category,
 	                         const fullgame::start_choice_t* choice, bool practice = false ) noexcept;
+
+	// whether it starts the fullgame run again; anything else leaves the run alone.
+	bool resets_run( reset_kind_t kind ) noexcept;
 
 	// ---- the feature --------------------------------------------------------------
 
@@ -112,7 +115,7 @@ namespace p2sr::restart {
 		void* m_taken_over_context{ };
 
 		// a short message for the player (a guest's restart the host didn't
-		// make); null prints it only.
+		// make, where Reload level works); null prints it only.
 		void ( *m_toast )( void* context, const char* text ){ };
 		void* m_toast_context{ };
 
@@ -143,6 +146,10 @@ namespace p2sr::restart {
 		// load the chamber again, or the fullgame run out of challenge mode
 		// (plan_reset). false, with one line saying why, when it can't.
 		bool request( );
+
+		// p2sr_restart full, the Reload level key: as request( ), but a fullgame run goes on, and a toast says where the
+		// key works.
+		bool request_reload( );
 
 		// what request( ) would do now; the pause menu names its entry by it.
 		reset_plan_t plan( ) const noexcept;
