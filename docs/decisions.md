@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A player's own viewsnap routes are never lost to an edit
+**Decision:** the client changes a player's own viewsnap file only while it is as the client left it. One that can't be
+read stays as it is under every edit, and only an import that says so replaces it; one that changed meanwhile is read in
+first. A pick whose route is gone waits for a reset to bring that route back, and never goes to another route made,
+renamed or imported under its name. The Viewsnaps page marks the route that arms where the player is, and no other route
+of that map. A snap that a load armed is for that level only, and a demo's load arms none. The routes of a workshop map
+go by its file name, so a new version of the map keeps them; one named like a chamber doesn't get the chamber's.
+**Means:** issue 1918. It makes "Viewsnap route lists and the snap hint card" (2026-12-18, #1368) more exact: on a map
+that isn't loaded, every route that arms in one way or another it is played is marked as in use. The format of the route
+files and of the picks stays as it is. docs/viewsnaps-plan.md has the rules.
+
 ### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A held letter or Tab acts once
 **Decision:** the letters and Tab act once per press on every screen, as Enter, Space, Del and Esc do ("A held key acts
 once", below). A held Ctrl+Z undoes one step, since no screen can redo. While a text is edited, letters and Tab repeat as

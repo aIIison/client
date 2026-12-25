@@ -159,6 +159,7 @@ namespace p2sr::tests {
 	test_table_t livesplit_import_tests( ) noexcept;
 	test_table_t viewsnaps_tests( ) noexcept;
 	test_table_t viewsnaps_routes_tests( ) noexcept;
+	test_table_t viewsnaps_files_tests( ) noexcept;
 	test_table_t viewsnaps_base_tests( ) noexcept;
 	test_table_t viewsnaps_arm_tests( ) noexcept;
 	test_table_t map_presses_tests( ) noexcept;

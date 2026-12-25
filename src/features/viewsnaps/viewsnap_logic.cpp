@@ -1,10 +1,12 @@
 #include "viewsnap_logic.h"
 
+#include "challenge_mode/cm_model.h"
 #include "custom_actions/custom_actions.h"
 #include "custom_actions/place_keys.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -92,13 +94,84 @@ namespace p2sr::viewsnaps {
 	}
 
 	const snap_route_t* route_for( const std::vector< snap_route_t >& routes, const settings::here_t& here,
-	                               const std::string& category ) {
+	                               const std::string& category, const std::string& pick ) {
+		const snap_route_t* first = nullptr;
+
 		for( const snap_route_t& route : routes ) {
-			if( route_holds( route, here, category ) )
+			if( !route_holds( route, here, category ) )
+				continue;
+
+			if( pick_matches( route, pick ) )
 				return &route;
+
+			if( !first )
+				first = &route;
 		}
 
-		return nullptr;
+		return first;
+	}
+
+	namespace {
+		// who plays a map.
+		struct players_t {
+			bool m_coop;
+			bool m_blue;
+			bool m_orange;
+			bool m_solo_coop;
+		};
+
+		// one player; in coop either robot, or both of them, also in a Solo Co-op run.
+		constexpr players_t every_players[]{
+		    { false, false, false, false },
+		    { true, true, false, false },
+		    { true, false, true, false },
+		    { true, true, true, false },
+		    { true, true, true, true },
+		};
+
+		// how it is played.
+		struct play_mode_t {
+			bool m_challenge_mode;
+			bool m_practice;
+		};
+
+		constexpr play_mode_t every_mode[]{
+		    { false, false },
+		    { false, true },
+		    { true, false },
+		    { true, true },
+		};
+	}
+
+	std::vector< const snap_route_t* > routes_in_use( const std::vector< snap_route_t >& routes, const std::string& map,
+	                                                  const std::string& pick ) {
+		const bool                         coop = cm::coop_map( map.c_str( ) );
+		std::vector< const snap_route_t* > used;
+
+		for( const players_t& players : every_players ) {
+			if( players.m_coop != coop )
+				continue;
+
+			for( const play_mode_t& mode : every_mode ) {
+				settings::play_t play{ };
+				play.m_in_level       = true;
+				play.m_coop           = coop;
+				play.m_blue           = players.m_blue;
+				play.m_orange         = players.m_orange;
+				play.m_challenge_mode = mode.m_challenge_mode;
+				play.m_practice       = mode.m_practice;
+
+				// which route arms then?
+				const settings::here_t here{ route_conditions( play ), map };
+				const std::string      category = srconfigs_category( mode.m_challenge_mode, coop, players.m_solo_coop );
+				const snap_route_t*    route    = route_for( routes, here, category, pick );
+
+				if( route && std::find( used.begin( ), used.end( ), route ) == used.end( ) )
+					used.push_back( route );
+			}
+		}
+
+		return used;
 	}
 
 	std::string player_hint( const std::string& hint ) {

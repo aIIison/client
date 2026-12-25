@@ -122,11 +122,22 @@ namespace p2sr {
 		return path.substr( 0, separator );
 	}
 
-	// the part of a path after its last '/' or '\'; the whole path without one.
-	inline std::string base_name( const std::string& path ) {
-		const std::size_t separator = path.find_last_of( "\\/" );
+	// the part of a path after its last '/' or '\', as a pointer into it; the whole path without one. the game names a
+	// workshop map like a path ("workshop/<number>/<file>"), so this is the map's file.
+	inline const char* without_folders( const char* path ) noexcept {
+		const char* name = path;
 
-		return separator == std::string::npos ? path : path.substr( separator + 1 );
+		for( ; *path; ++path ) {
+			if( *path == '/' || *path == '\\' )
+				name = path + 1;
+		}
+
+		return name;
+	}
+
+	// the same as a text of its own.
+	inline std::string base_name( const std::string& path ) {
+		return without_folders( path.c_str( ) );
 	}
 
 	// -- characters --

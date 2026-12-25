@@ -101,8 +101,7 @@ namespace p2sr::viewsnaps {
 		void cancel_delete( );
 		bool add( );  // a new route for the map loaded
 
-		// Reset to community (Delete all, with no base set): a second press
-		// deletes the player's file for the map.
+		// Reset to community (Delete all, with no base set) asks; a second press deletes the player's file for the map.
 		bool ask_reset( );
 
 		// the open route's editor.
@@ -171,6 +170,7 @@ namespace p2sr::viewsnaps {
 		bool bind_share( );
 
 		// what the panel shows, a part at a time (refresh).
+		void leave_map( const std::string& map );
 		void list_routes( );
 		void describe_set( );
 		void describe_record( );
@@ -212,14 +212,19 @@ namespace p2sr::viewsnaps {
 		bool share_keep( const std::string& name, std::string& error );
 		void share_drop( );
 
+		// what Import does to the player's own routes for the map now, as the preview says it.
+		const char* import_says( ) const;
+
 		panel_sources_t   m_sources{ };
 		ui_model_t        m_model{ invalid_model };
+		std::string       m_shown_map;         // the map whose set shows
 		std::int32_t      m_open_index{ -1 };  // the open route's place in the set; -1 for none
 		share::SharePanel m_share;
 
-		// an import previewed in the list until Import keeps it or Cancel drops it.
+		// an import previewed in the list until Import keeps it or Cancel drops it, and what its preview said that does.
 		std::vector< snap_route_t > m_preview;
 		bool                        m_previewing{ };
+		std::string                 m_preview_said;
 
 		// fixed tables, made at install and never resized, so the UI's
 		// pointers to them stay valid.
@@ -235,11 +240,12 @@ namespace p2sr::viewsnaps {
 		// bound scalars.
 		std::int32_t m_confirm{ -1 };  // the row asking to delete
 		bool         m_confirm_reset{ };
-		bool         m_user_set{ };      // the map's set is the player's file: Reset to community shows
-		char         m_reset[ 24 ]{ };   // "Reset to community", or "Delete all" with no base set
-		char         m_origin[ 96 ]{ };  // "Your own routes", "The community routes: an edit makes them your own"
-		bool         m_editable{ };      // no import is previewed
-		bool         m_open_here{ };     // the open route holds here: its snaps have Try snap
+		bool         m_user_set{ };              // the map's set is the player's file: Reset to community shows
+		char         m_reset[ 24 ]{ };           // "Reset to community", or "Delete all" with no base set
+		char         m_reset_question[ 96 ]{ };  // what the second press does
+		char         m_origin[ 96 ]{ };          // "Your own routes", "The community routes: an edit makes them your own"
+		bool         m_editable{ };              // no import is previewed
+		bool         m_open_here{ };             // the open route holds here: its snaps have Try snap
 		bool         m_may_record{ };
 		bool         m_recording{ };  // a start is kept
 		bool         m_in_map{ };

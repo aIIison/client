@@ -146,8 +146,10 @@ namespace p2sr::viewsnaps {
 			return true;
 		}
 
-		std::vector< snap_route_t > parse_route_items( const json::value_t& root ) {
+		// the routes in a list. whole: none of them, and none of their snaps, had to be left out.
+		std::vector< snap_route_t > parse_route_items( const json::value_t& root, bool& whole ) {
 			std::vector< snap_route_t > routes;
+			whole = true;
 
 			for( const json::value_t& item : root.m_items ) {
 				if( routes.size( ) >= max_player_routes || item.m_type != json::type_t::object )
@@ -160,7 +162,7 @@ namespace p2sr::viewsnaps {
 
 				for( const json::value_t& map : list_items( item, "maps" ) ) {
 					if( map.m_type == json::type_t::string && !map.m_text.empty( ) )
-						route.m_places.m_maps.push_back( map.m_text );
+						route.m_places.m_maps.push_back( route_map( map.m_text ) );
 				}
 
 				route.m_category     = json::text( item, "category" );
@@ -173,18 +175,23 @@ namespace p2sr::viewsnaps {
 				route.m_auto_arm = json::boolean( item, "auto_arm", true );
 
 				// its steps, those that can be read.
-				for( const json::value_t& each : list_items( item, "steps" ) ) {
+				const std::vector< json::value_t >& steps = list_items( item, "steps" );
+
+				for( const json::value_t& each : steps ) {
 					snap_step_t step;
 
 					if( route.m_steps.size( ) < max_steps && parse_step( each, step ) )
 						route.m_steps.push_back( std::move( step ) );
 				}
 
+				whole = whole && route.m_steps.size( ) == steps.size( );
+
 				// a route names a map: one for no map would hold nowhere.
 				if( !route.m_name.empty( ) && !route.m_places.m_maps.empty( ) )
 					routes.push_back( std::move( route ) );
 			}
 
+			whole = whole && routes.size( ) == root.m_items.size( );
 			return routes;
 		}
 
@@ -211,21 +218,6 @@ namespace p2sr::viewsnaps {
 
 			return name.substr( 0, name.size( ) - length );
 		}
-
-		std::vector< fs::path > route_files( const fs::path& folder ) {
-			std::vector< fs::path > files;
-			std::error_code         error_code;
-
-			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
-			     it.increment( error_code ) ) {
-				if( !map_of( it->path( ) ).empty( ) )
-					files.push_back( it->path( ) );
-			}
-
-			// sorted, so routes come in the same order on every OS.
-			std::sort( files.begin( ), files.end( ) );
-			return files;
-		}
 	}
 
 	std::string routes_text( const std::vector< snap_route_t >& routes ) {
@@ -238,7 +230,8 @@ namespace p2sr::viewsnaps {
 		if( !text || !json::parse( text, std::strlen( text ), root ) || root.m_type != json::type_t::array )
 			return { };
 
-		return parse_route_items( root );
+		bool whole{ };
+		return parse_route_items( root, whole );
 	}
 
 	std::string route_file_text( const std::vector< snap_route_t >& routes, const std::string& credit ) {
@@ -273,21 +266,13 @@ namespace p2sr::viewsnaps {
 			}
 
 			const json::value_t* items = json::member( root, "routes" );
-			if( items && items->m_type == json::type_t::array )
-				file.m_routes = parse_route_items( *items );
-
-			return true;
-		}
-
-		bool read_route_file( const std::string& path, route_file_t& file, std::string& error ) {
-			std::string text;
-
-			if( !read_file( path, text ) ) {
-				error = "the file can't be opened";
+			if( !items || items->m_type != json::type_t::array ) {
+				error = "it has no list of routes";
 				return false;
 			}
 
-			return parse_file( text, file, error );
+			file.m_routes = parse_route_items( *items, file.m_whole );
+			return true;
 		}
 	}
 
@@ -306,21 +291,72 @@ namespace p2sr::viewsnaps {
 		return file.m_map + route_extension + " can't be read, so it isn't used: " + file.m_reason + ".";
 	}
 
-	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin,
-	                                              std::vector< broken_file_t >* broken ) {
+	std::string route_map( const std::string& map ) {
+		const std::string file = base_name( map );
+		if( file == map )
+			return map;
+
+		// a map of the game's has a name of its own.
+		const bool chamber = settings::map_label( file ) != file;
+		return chamber ? "workshop_" + file : file;
+	}
+
+	std::vector< std::string > route_maps( const std::string& folder ) {
+		std::vector< std::string > maps;
+		std::error_code            error_code;
+
+		for( fs::directory_iterator it{ fs::u8path( folder ), error_code }, end; !error_code && it != end;
+		     it.increment( error_code ) ) {
+			std::string map = map_of( it->path( ) );
+			if( !map.empty( ) )
+				maps.push_back( std::move( map ) );
+		}
+
+		// sorted, so routes come in the same order on every OS.
+		std::sort( maps.begin( ), maps.end( ) );
+		return maps;
+	}
+
+	own_file_t read_route_file( const std::string& folder, route_file_t& file, std::string& error, bool waits ) {
+		if( !file_name_safe( file.m_map ) )
+			return own_file_t::missing;
+
+		// is it there, and does it open?
+		const std::string path = route_path( folder, file.m_map );
+		std::error_code   error_code;
+		own_file_t        found = own_file_t::read;
+
+		if( waits ) {
+			found = read_own_file( path, file.m_text );
+		}
+		else if( !read_file( path, file.m_text ) ) {
+			const bool there = fs::exists( fs::u8path( path ), error_code ) || error_code;
+			found            = there ? own_file_t::locked : own_file_t::missing;
+		}
+
+		if( found == own_file_t::locked )
+			error = "the file can't be opened";
+
+		if( found != own_file_t::read || !parse_file( file.m_text, file, error ) )
+			return found;
+
+		// the routes are for the map the file is named after, also when a player gave it that name.
+		for( snap_route_t& route : file.m_routes )
+			set_file_map( route, file.m_map );
+
+		return found;
+	}
+
+	std::vector< route_file_t > read_route_files( const std::string& folder, bool builtin ) {
 		std::vector< route_file_t > files;
 
-		for( const fs::path& path : route_files( fs::u8path( folder ) ) ) {
+		for( const std::string& map : route_maps( folder ) ) {
 			route_file_t file;
 			std::string  error;
-			file.m_map = map_of( path );
+			file.m_map = map;
 
-			if( !read_route_file( path.u8string( ), file, error ) ) {
-				if( broken )
-					broken->push_back( { file.m_map, error } );
-
+			if( read_route_file( folder, file, error, false ) != own_file_t::read || !error.empty( ) )
 				continue;
-			}
 
 			for( snap_route_t& route : file.m_routes )
 				route.m_builtin = builtin;
@@ -331,42 +367,37 @@ namespace p2sr::viewsnaps {
 		return files;
 	}
 
-	std::vector< snap_route_t > read_route_folder( const std::string& folder, bool builtin ) {
-		std::vector< snap_route_t > routes;
-
-		for( route_file_t& file : read_route_files( folder, builtin ) ) {
-			for( snap_route_t& route : file.m_routes )
-				routes.push_back( std::move( route ) );
-		}
-
-		return routes;
-	}
-
 	const std::string& file_map( const snap_route_t& route ) noexcept {
 		static const std::string none;
 		return route.m_places.m_maps.empty( ) ? none : route.m_places.m_maps.front( );
 	}
 
-	bool write_route_file( const std::string& folder, const std::string& map,
-	                       const std::vector< snap_route_t >& routes ) {
-		if( !file_name_safe( map ) )
-			return false;
+	void set_file_map( snap_route_t& route, const std::string& map ) {
+		std::vector< std::string >& maps = route.m_places.m_maps;
 
-		const std::string path = route_path( folder, map );
+		// it may be there already, further on or in other letters.
+		const auto others = std::remove_if( maps.begin( ), maps.end( ), [ & ]( const std::string& each ) {
+			return equal_without_case( each, map.c_str( ) );
+		} );
 
-		// what is there now, if anything.
-		std::string  text;
-		route_file_t current;
-		std::string  error;
+		// a route that didn't name it was for another map: the player gave its file this map's name.
+		maps.erase( others == maps.end( ) ? maps.begin( ) : others, maps.end( ) );
+		maps.insert( maps.begin( ), map );
+	}
 
-		// a file with a typo or from a newer version is the player's work: nothing replaces it.
-		if( read_file( path, text ) && !parse_file( text, current, error ) )
+	bool write_route_file( const std::string& folder, route_file_t& file ) {
+		if( !file_name_safe( file.m_map ) )
 			return false;
 
 		std::error_code error_code;
 		fs::create_directories( fs::u8path( folder ), error_code );
 
-		return write_file( path, route_file_text( routes, { } ) );
+		const std::string text = route_file_text( file.m_routes, { } );
+		if( !write_file( route_path( folder, file.m_map ), text ) )
+			return false;
+
+		file.m_text = text;
+		return true;
 	}
 
 	bool remove_route_file( const std::string& folder, const std::string& map ) {
@@ -379,16 +410,10 @@ namespace p2sr::viewsnaps {
 		return !error_code;
 	}
 
-	bool route_file_exists( const std::string& folder, const std::string& map ) {
-		std::error_code error_code;
-		return file_name_safe( map ) && fs::exists( fs::u8path( route_path( folder, map ) ), error_code );
-	}
-
 	bool write_route_folder( const std::string& folder, const std::vector< snap_route_t >& routes,
 	                         const std::string& credit ) {
-		const fs::path  root = fs::u8path( folder );
 		std::error_code error_code;
-		fs::create_directories( root, error_code );
+		fs::create_directories( fs::u8path( folder ), error_code );
 
 		std::vector< std::string > maps;
 		bool                       all_done = true;
@@ -413,9 +438,9 @@ namespace p2sr::viewsnaps {
 		}
 
 		// the files of maps with no routes left go.
-		for( const fs::path& path : route_files( root ) ) {
-			if( std::find( maps.begin( ), maps.end( ), map_of( path ) ) == maps.end( ) )
-				all_done = fs::remove( path, error_code ) && all_done;
+		for( const std::string& map : route_maps( folder ) ) {
+			if( std::find( maps.begin( ), maps.end( ), map ) == maps.end( ) )
+				all_done = remove_route_file( folder, map ) && all_done;
 		}
 
 		return all_done;
@@ -531,17 +556,6 @@ namespace p2sr::viewsnaps {
 	std::string route_choice_id( const std::string& key ) {
 		const std::size_t at = key.find( ':' );
 		return at == std::string::npos ? key : key.substr( at + 1 );
-	}
-
-	std::string used_pick( const std::vector< snap_route_t >& routes, const std::string& pick ) {
-		if( routes.empty( ) )
-			return { };
-
-		const bool held = !pick.empty( ) &&
-		                  std::any_of( routes.begin( ), routes.end( ),
-		                               [ & ]( const snap_route_t& route ) { return pick_matches( route, pick ); } );
-
-		return held ? pick : pick_key( routes.front( ) );
 	}
 
 	std::string route_label( const snap_route_t& route ) {

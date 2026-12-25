@@ -52,7 +52,7 @@ $started = Start-BackgroundGame -GameRoot $Game -Boot (
 } `
     -ArgumentList @('-p2sr_data', $data, '-p2sr_test', (Join-Path $PSScriptRoot 'viewsnaps.cfg'))
 try {
-    $deadline = (Get-Date).AddSeconds(300)
+    $deadline = (Get-Date).AddSeconds(360)
     $text = ''
     while ((Get-Date) -lt $deadline) {
         $file = Join-Path $started.Profile 'console.log'
@@ -92,10 +92,16 @@ function Get-After([string]$Check, [string]$Pattern) {
     if ($match.Success) { $match.Value } else { $null }
 }
 
+# the client's first status line after a check's echo, when it says this; the game may print lines of its own between.
+function Get-Status([string]$Check, [string]$Pattern) {
+    $line = Get-After $Check 'viewsnap: on,[^\r\n]*'
+    if ($line -match $Pattern) { $line } else { $null }
+}
+
 # the compilers round differently: Linux may print 180 for -180 and a yaw of -5e-08 for 0.
 $checks = [ordered]@{
     'turning on leaves raw input'   = Get-After 'rawinput' '"m_rawinput" = "0"'
-    'no key: a CM load arms nothing'= Get-After 'no_key' '\Aviewsnaps check no_key\s+\[p2sr\] viewsnap: on,[^\r\n]* armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0\.022, saved none, divider 1 1,'
+    'no key: a CM load arms nothing'= Get-Status 'no_key' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0\.022, saved none, divider 1 1,'
     'CM load arms Crazy Box'        = Get-After 'cm_armed' 'armed 1 of 1, needs 1 -1 counts, sensitivity [0-9.e+-]+ m_yaw [0-9.e+-]+, saved 2 0\.022 0 0, divider 500 500,'
     'arming sets raw input'         = Get-After 'cm_armed' '"m_rawinput" = "1"'
     'no landing detection: stays armed' = Get-After 'stays_armed' 'armed 1 of 1, needs 1 -1 counts'
@@ -105,6 +111,7 @@ $checks = [ordered]@{
     'reset puts the exact text back'= Get-After 'reset' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0\.022, saved none'
     'reset puts raw input back'     = Get-After 'reset' '"m_rawinput" = "0"'
     'divider 1 passes counts'       = Get-After 'reset' 'divide raw 7 -3 game 7 -3'
+    'a demo''s load arms nothing'    = Get-Status 'demo_load' 'armed 0 of 1, needs 0 0 counts, sensitivity 2 m_yaw 0\.022, saved none, divider 1 1,'
     'mini-snap arms as srconfigs'   = Get-After 'mini_armed' 'route Repulsion Intro, armed 1 of 3, needs 48 -10 counts, sensitivity 90\.48[0-9]* m_yaw [0-9.]+, saved 2 0\.022 0 0, divider 45 45'
     'mini-snap: 22 raw counts give none' = Get-After 'mini_armed' 'divide raw 22 -22 game 0 0'
     'mini-snap: 48 right 10 up lands' = Get-After 'mini_armed' 'divide raw 2160 -450 game 48 -10[\s\S]*?view -19\.906[0-9] 174\.83[0-9]+ target -19\.9065 174\.8310 lands'

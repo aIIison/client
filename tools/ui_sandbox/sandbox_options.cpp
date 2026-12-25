@@ -179,8 +179,9 @@ namespace p2sr::sandbox {
 
 		void read_viewsnaps( options_t& options, arguments_t& arguments ) {
 			options.m_viewsnaps = true;
-			arguments.take_one_of( { "builtin", "edit", "reset", "share", "import", "import-own", "record", "run", "menu",
-			                         "left", "collapsed", "empty", "page", "page-revert", "page-broken" },
+			arguments.take_one_of( { "builtin", "edit", "long", "unread", "reset", "share", "import", "import-own",
+			                         "record", "run", "menu", "left", "collapsed", "empty", "page", "page-revert",
+			                         "page-broken" },
 			                       options.m_viewsnaps_state );
 		}
 

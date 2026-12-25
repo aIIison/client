@@ -850,9 +850,10 @@ namespace p2sr {
 			bridge->m_flags_touched = { };
 			std::memcpy( bridge->m_game_state->m_map, bridge->m_level.map( ), sizeof( bridge->m_game_state->m_map ) );
 
-			// the frames refresh it only once the load is done: map_loaded's
+			// the frames refresh them only once the load is done: map_loaded's
 			// listeners (a challenge mode snap arming) see this load's.
 			bridge->m_game_state->m_challenge_mode = bridge->challenge_mode( );
+			bridge->m_game_state->m_demo_playback  = bridge->m_engine_client->IsPlayingDemo( );
 			bridge->m_events->dispatch( map_loaded_event_t{ bridge->m_level.map( ) } );
 		}
 

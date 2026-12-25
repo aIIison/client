@@ -23,7 +23,8 @@ namespace p2sr::sandbox {
 		// clang-format off
 		// adds the panel and shows the state:
 		//   builtin: the map's base set, its first route open; edit: the set made the player's own by a recorded
-		//   snap; reset: Reset to base asking to confirm; share: the Share panel's export side; import, import-own:
+		//   snap; long: that with the longest name a route takes; unread: the player's own file can't be read;
+		//   reset: Reset to community asking to confirm; share: the Share panel's export side; import, import-own:
 		//   its import side with someone's routes, over the base set or the player's own; record: a snap's start kept
 		//   by Record snap; run: Run mode, where Record snap works too.
 		//   page, page-revert, page-broken: the Viewsnaps page in Settings, over the base routes and a file of the
@@ -61,6 +62,5 @@ namespace p2sr::sandbox {
 		viewsnaps::Viewsnaps      m_viewsnaps;
 		viewsnaps::ViewsnapsPanel m_page;
 		viewsnaps::ViewsnapsPage  m_settings_page;
-		game_state_t              m_state{ };
 	};
 }

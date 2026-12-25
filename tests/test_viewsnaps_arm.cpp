@@ -56,6 +56,7 @@ namespace p2sr::tests {
 			bool                                 m_key_set{ true };  // Arm next snap has a key
 			int                                  m_asked{ };         // how often that was asked
 			std::uint64_t                        m_frame{ };
+			std::string                          m_user;  // the folder of the player's own routes; empty for none
 
 			void run_console( ) {
 				for( const std::string& command : m_commands ) {
@@ -162,6 +163,7 @@ namespace p2sr::tests {
 				sources.m_config      = &m_config;
 				sources.m_context     = this;
 				sources.m_base_folder = routes.c_str( );
+				sources.m_user_folder = m_user.empty( ) ? nullptr : m_user.c_str( );
 				sources.m_run         = run_command;
 				sources.m_cvar        = read_cvar;
 				sources.m_held        = &m_held;
@@ -995,8 +997,8 @@ namespace p2sr::tests {
 					const settings::condition_t possible = route_conditions( chamber( in_practice, in_challenge ) );
 					const std::string           category = srconfigs_category( in_challenge, false, false );
 
-					const bool blocker = route_for( routes, { possible, "sp_a2_column_blocker" }, category );
-					const bool jump    = route_for( routes, { possible, "sp_a3_jump_intro" }, category );
+					const bool blocker = route_for( routes, { possible, "sp_a2_column_blocker" }, category, "" );
+					const bool jump    = route_for( routes, { possible, "sp_a3_jump_intro" }, category, "" );
 					if( blocker != in_challenge || jump == in_challenge )
 						return false;
 				}
@@ -1030,8 +1032,142 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// a player with two routes of their own for a map: Careful for Practice only, then Fast.
+		struct two_routes_rig_t : engine_rig_t {
+			TempFolder m_folder{ "viewsnaps_two_routes" };
+
+			// a route of two snaps, to this yaw and back.
+			static snap_route_t turning( const char* name, settings::condition_t where, float yaw ) {
+				snap_route_t route;
+				route.m_name           = name;
+				route.m_places.m_where = where;
+				route.m_places.m_maps  = { "sp_a3_crazy_box" };
+				route.m_steps          = { step_of( 0.0f, 0.0f, 0.0f, yaw ), step_of( 0.0f, yaw, 0.0f, 0.0f ) };
+
+				return route;
+			}
+
+			// in the map's challenge mode, with the first snap armed.
+			bool start_in( bool in_practice ) {
+				const std::vector< snap_route_t > routes{
+				    turning( "Careful", settings::only_in::practice, 90.0f ), turning( "Fast", anywhere, -45.0f ) };
+				m_user     = m_folder.file( "viewsnaps/user" );
+				m_practice = in_practice;
+				if( !write_route_folder( m_user, routes ) || !start( "0.76" ) )
+					return false;
+
+				load( );
+				return armed( *this, "0.76" );
+			}
+
+			void switch_to( bool in_practice ) {
+				const run_mode_t before = m_practice ? run_mode_t::practice : run_mode_t::run;
+				const run_mode_t now    = in_practice ? run_mode_t::practice : run_mode_t::run;
+
+				m_practice = in_practice;
+				m_events.dispatch( mode_changed_event_t{ now, before } );
+			}
+
+			bool route_is( const char* name ) const {
+				return m_snaps.route( ) && m_snaps.route( )->m_name == name;
+			}
+
+			// the mouse is set for this snap, with the dividers that the rows ask for.
+			bool set_for( const snap_step_t& step ) {
+				run_console( );
+
+				const auto    divider = static_cast< std::uint32_t >( m_config.integer( row( divider_setting ) ) );
+				snap_values_t values;
+				if( !m_snaps.armed( ) || !snap_values( step, 0.76f, divider, values ) )
+					return false;
+
+				const bool            automatic = m_config.toggle( row( auto_divider_setting ) );
+				const axis_dividers_t dividers  = snap_dividers( step, values, 0.76f, 0.022f, automatic );
+
+				return m_cvars[ "sensitivity" ] == value_text( values.m_sensitivity ) &&
+				       m_cvars[ "m_yaw" ] == value_text( values.m_yaw ) && m_divider_x == dividers.m_x &&
+				       m_divider_y == dividers.m_y;
+			}
+		};
+
+		// a route for Practice only is the map's as soon as Practice is on, also in the level, and no longer than that.
+		bool test_practice_switched( ) {
+			two_routes_rig_t rig;
+			if( !rig.start_in( false ) || !rig.route_is( "Fast" ) )
+				return false;
+
+			rig.switch_to( true );
+			if( !rig.route_is( "Careful" ) )
+				return false;
+
+			rig.switch_to( false );
+			return rig.route_is( "Fast" );
+		}
+
+		// the armed snap's route isn't the map's any more: the mouse stays set for that snap, also with another divider,
+		// until the player puts it back or goes on, with the first snap of the route the map has now.
+		bool test_armed_route_gone( ) {
+			const snap_step_t second = two_routes_rig_t::turning( "", anywhere, 90.0f ).m_steps[ 1 ];
+			const snap_step_t first  = two_routes_rig_t::turning( "", anywhere, -45.0f ).m_steps[ 0 ];
+
+			two_routes_rig_t rig;
+			if( !( rig.start_in( true ) && rig.m_snaps.action( "next" ) && rig.set_for( second ) ) )
+				return false;
+
+			// the card only says how to put the mouse back.
+			rig.switch_to( false );
+			const hint_view_t& hint = rig.m_snaps.hint( );
+			if( !( rig.set_for( second ) && hint.m_shown && hint.m_title == "Armed" && hint.m_label == "Reset" &&
+			       hint.m_steps == 0 ) )
+				return false;
+
+			// another divider is for the same snap.
+			if( !( rig.m_config.set_toggle( rig.row( auto_divider_setting ), false ) &&
+			       rig.m_config.set_integer( rig.row( divider_setting ), 750 ) && rig.set_for( second ) &&
+			       rig.m_divider_x == 750 ) )
+				return false;
+
+			// it has none before it here, and the next one is the first.
+			if( !( rig.m_snaps.action( "prev" ) && rig.set_for( second ) ) )
+				return false;
+
+			if( !( rig.m_snaps.action( "next" ) && rig.set_for( first ) && hint.m_step == 1 ) )
+				return false;
+
+			// Reset mouse still gives the player their own.
+			rig.switch_to( true );
+			rig.m_snaps.action( "reset" );
+			rig.run_console( );
+			return !rig.m_snaps.armed( ) && rig.own( "0.76" );
+		}
+
+		// a snap that a load armed is for that level: the next load puts the mouse back when it arms none, as in the full
+		// game or while a demo plays. one the player armed stays until they reset it.
+		bool test_next_load_puts_back( ) {
+			engine_rig_t rig;
+			if( !rig.start( "0.76" ) )
+				return false;
+
+			rig.load( );
+			if( !armed( rig, "0.76" ) )
+				return false;
+
+			rig.m_challenge = false;
+			rig.load( );
+			rig.run_console( );
+			if( rig.m_snaps.armed( ) || !rig.own( "0.76" ) )
+				return false;
+
+			if( !( rig.m_snaps.action( "next" ) && armed( rig, "0.76" ) ) )
+				return false;
+
+			rig.load( );
+			return armed( rig, "0.76" );
+		}
+
 		// a started client, in the chamber as the engine would tell it.
 		struct client_rig_t {
+			bool                      m_demo{ };  // the levels are a demo's
 			TempFolder                m_folder{ "viewsnaps_client" };
 			std::unique_ptr< Client > m_client{ std::make_unique< Client >( ) };
 
@@ -1049,6 +1185,7 @@ namespace p2sr::tests {
 			void load( const char* map, bool in_practice, bool in_challenge ) {
 				auto& state            = const_cast< game_state_t& >( m_client->game_state( ) );
 				state.m_challenge_mode = in_challenge;
+				state.m_demo_playback  = m_demo;
 				copy_text( state.m_map, map );
 
 				m_client->set_mode( in_practice ? run_mode_t::practice : run_mode_t::run );
@@ -1099,6 +1236,31 @@ namespace p2sr::tests {
 			return follow;
 		}
 
+		// a demo's load arms no snap, although the game stays in challenge mode after the player's last session.
+		bool test_demo_in_client( ) {
+			client_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			// as if the game's mouse read were there, which viewsnaps need to be on.
+			Client& client = *rig.m_client;
+			client.events( ).dispatch( frame_event_t{ 1, 1.0f / 60.0f, &client.game_state( ) } );
+			client.available( )[ static_cast< std::size_t >( feature_t::viewsnaps ) ] = true;
+			client.apply_enabled_state( );
+
+			// no key is bound here: a load that would arm says so.
+			const Viewsnaps& snaps = client.tools( ).m_viewsnaps;
+			rig.load( "sp_a3_crazy_box", false, true );
+			const bool would_arm = snaps.hint( ).m_shown && snaps.hint( ).m_title == unarmed_title;
+
+			rig.m_demo = true;
+			rig.load( "sp_a2_bts3", false, true );
+			const bool quiet = snaps.route( ) && !snaps.armed( ) && !snaps.hint( ).m_shown;
+
+			client.shutdown( );
+			return would_arm && quiet;
+		}
+
 		constexpr test_t tests[]{
 		    { "viewsnaps restore the exact sensitivity", test_restore_verbatim },
 		    { "viewsnaps a CM load arms before the first input", test_cm_load_arms_first },
@@ -1113,6 +1275,10 @@ namespace p2sr::tests {
 		    { "viewsnaps routes in Practice", test_practice_routes },
 		    { "viewsnaps a load in Practice", test_practice_load },
 		    { "viewsnaps Practice in the client", test_practice_in_client },
+		    { "viewsnaps Practice switched in the level", test_practice_switched },
+		    { "viewsnaps an armed snap whose route is gone", test_armed_route_gone },
+		    { "viewsnaps the next load puts a load's snap back", test_next_load_puts_back },
+		    { "viewsnaps no snap arms at a demo's load", test_demo_in_client },
 		};
 	}
 
