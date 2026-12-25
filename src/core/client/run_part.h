@@ -43,6 +43,7 @@ namespace p2sr {
 		void follow_levels( );
 		void install_fullgame( );
 		void install_workshop( );
+		void workshop_finished( const workshop::result_t& result );
 		void install_run_mode( );
 		void judge_runs( );
 		void add_commands( );

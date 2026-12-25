@@ -390,10 +390,17 @@ namespace p2sr {
 
 		// it counts as a chamber's attempt does, and its end opens the panel.
 		sources.m_not_legal = run_callback< &RunPart::attempt_not_legal >;
+		sources.m_finished  = run_callback< &RunPart::workshop_finished >;
 		sources.m_show      = menus_callback< &MenusPart::m_workshop_finish, &workshop::FinishScreen::open >;
 
 		m_client->require( m_workshop.install( sources ),
 		                   "workshop maps aren't timed: no room for their event listeners" );
+	}
+
+	// its demo ends with it.
+	void RunPart::workshop_finished( const workshop::result_t& result ) {
+		const bool faster = result.m_previous_pb == no_time || result.m_ticks < result.m_previous_pb;
+		m_client->demos( ).m_demos.finish_workshop( result.m_ticks, result.m_saved && faster, result.m_last_part );
 	}
 
 	// -- run mode --

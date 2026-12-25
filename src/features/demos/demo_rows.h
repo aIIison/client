@@ -18,8 +18,11 @@ namespace p2sr::demos {
 	const char* map_display_name( const char* map ) noexcept;
 
 	// what a demo is: "Full game" for one of a fullgame or chapter run's, "Challenge mode" or "Coop" for a chamber's,
-	// else "Other". the index keeps no category, so it comes from the file and the map.
+	// "Workshop" for a workshop map's, else "Other". the index keeps no category, so it comes from the file and the map.
 	const char* demo_category( const demo_t& demo ) noexcept;
+
+	// true when it has a time but shows only the attempt's last part (last_part_name).
+	bool shows_last_part( const demo_t& demo ) noexcept;
 
 	// its time as every list shows it, or "Reset".
 	void format_demo_time( const demo_t& demo, char* buffer, std::size_t size ) noexcept;
@@ -38,6 +41,7 @@ namespace p2sr::demos {
 		char          m_date[ 24 ];  // "2026-11-29 14:03", UTC like the file names
 		char          m_size[ 16 ];  // "2.4 MB", or "Missing"
 		bool          m_pb;
+		bool          m_last_part;
 		bool          m_missing;
 		std::uint32_t m_map_order;  // not shown: the map's place in the game, for sorting
 	};
@@ -62,7 +66,7 @@ namespace p2sr::demos {
 	// the column the rows are sorted by, in the order of the table's heads.
 	enum class sort_t : std::int32_t {
 		map,       // game order
-		category,  // challenge mode, coop, full game, other
+		category,  // challenge mode, coop, full game, other, workshop
 		time,      // resets last either way
 		date,
 		size,  // a missing file counts as the smallest
@@ -89,8 +93,8 @@ namespace p2sr::demos {
 	// the name the card's field shows for a file: its own name without the folder and ".dem".
 	void demo_name( const char* file, char* buffer, std::size_t size ) noexcept;
 
-	// the file a rename makes: name (spaces around it and a ".dem" it ends with dropped) in the folder file is in,
-	// with ".dem". false for a name a file can't have: empty, starting with a dot, ending with one, longer than
-	// max_demo_name, or with a path separator or any of :*?<>|, and for one the game can't play a demo by.
+	// the file a rename makes: name (spaces around it and a ".dem" it ends with dropped) in the folder file is in, with
+	// ".dem". false for a name a file can't have: empty, with a dot at either end, longer than max_demo_name, with one
+	// of /\:*?<>|, or one the game can't play a demo by. an attempt's last part keeps saying so.
 	bool rename_target( const char* file, const char* name, char* target, std::size_t size ) noexcept;
 }

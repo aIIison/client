@@ -31,6 +31,7 @@ namespace p2sr::workshop {
 		std::int32_t  m_previous_pb;  // no_time without one
 		std::uint32_t m_not_legal;    // what kept it from counting, as run mode's reason bits
 		bool          m_from_save;    // it began from a save, so what came before isn't in its time
+		bool          m_last_part;    // it went on from a save, as after a death: the level that ended is only its last part
 		bool          m_saved;
 		bool          m_can_go_on;  // there is still a picture to go on with
 	};
@@ -46,6 +47,9 @@ namespace p2sr::workshop {
 
 		// what keeps an attempt from counting right now, as run mode's reason bits.
 		std::uint32_t ( *m_not_legal )( void* context ){ };
+
+		// once for each finished attempt, before m_show. may be null.
+		void ( *m_finished )( void* context, const result_t& result ){ };
 
 		// the map is done; and again when its way out left a black picture, or the level after it didn't load.
 		void ( *m_show )( void* context, const result_t& result ){ };

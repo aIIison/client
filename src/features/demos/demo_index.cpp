@@ -77,6 +77,23 @@ namespace p2sr::demos {
 		return map_part( map ) + "_" + attempt_stamp( unix_time, ticks, interval_per_tick ) + ".dem";
 	}
 
+	std::string last_part_name( const char* map, std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
+		// the longest part of a map's name that leaves room for the mark.
+		constexpr std::size_t room{ max_demo_name - longest_stamp - ( sizeof( last_part_mark ) - 1 ) };
+
+		return map_part( map ).substr( 0, room ) + last_part_mark + "_" +
+		       attempt_stamp( unix_time, ticks, interval_per_tick ) + ".dem";
+	}
+
+	bool last_part( const char* file ) noexcept {
+		if( !file )
+			return false;
+
+		const char* const slash = std::strrchr( file, '/' );
+
+		return std::strstr( slash ? slash : file, last_part_mark ) != nullptr;
+	}
+
 	std::string recording_name( const char* map, std::uint32_t take ) {
 		return recording_prefix + map_part( map ) + "_" + std::to_string( take );
 	}

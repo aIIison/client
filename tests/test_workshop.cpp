@@ -41,6 +41,7 @@ namespace p2sr::tests {
 			bool                              m_coop_map{ };
 			std::uint32_t                     m_not_legal{ };
 			std::vector< workshop::result_t > m_shown;
+			std::vector< workshop::result_t > m_finished;
 			workshop::FinishScreen*           m_panel{ };  // opens too, when there is one
 			workshop::WorkshopRun             m_run;
 			bool                              m_installed{ };
@@ -55,6 +56,7 @@ namespace p2sr::tests {
 				sources.m_from_save  = &from_save;
 				sources.m_has_entity = &coop_spawn_there;
 				sources.m_not_legal  = &not_legal;
+				sources.m_finished   = &finished;
 				sources.m_show       = &show;
 				sources.m_context    = this;
 				m_installed          = m_run.install( sources );
@@ -79,6 +81,10 @@ namespace p2sr::tests {
 
 			static std::uint32_t not_legal( void* context ) {
 				return rig( context ).m_not_legal;
+			}
+
+			static void finished( void* context, const workshop::result_t& result ) {
+				rig( context ).m_finished.push_back( result );
 			}
 
 			static void show( void* context, const workshop::result_t& result ) {
@@ -245,7 +251,8 @@ namespace p2sr::tests {
 			rig.relay( 1534 );
 			rig.relay( 1700 );
 			rig.input( 1800, "@changelevel", "point_changelevel", "Changelevel", "next" );
-			const bool once = rig.m_installed && rig.m_shown.size( ) == 1 && rig.last( ).m_ticks == 1464;
+			const bool once = rig.m_installed && rig.m_shown.size( ) == 1 && rig.last( ).m_ticks == 1464 &&
+			                  rig.m_finished.size( ) == 1 && !rig.m_finished[ 0 ].m_last_part;
 			const bool name = std::strcmp( rig.last( ).m_map, first_map ) == 0;
 
 			// the way out alone ends nothing.
@@ -299,7 +306,8 @@ namespace p2sr::tests {
 			death.end( 3070 );
 			death.load_save( 2070 );
 			death.relay( 4070 );
-			const bool tries = death.last( ).m_ticks == 3000 + 2000 && death.last( ).m_saved && !death.last( ).m_from_save;
+			const bool tries = death.last( ).m_ticks == 3000 + 2000 && death.last( ).m_saved && !death.last( ).m_from_save &&
+			                   death.last( ).m_last_part && death.m_finished.size( ) == 1;
 
 			// each load a little past its save: the level's own clock is the least that it took.
 			workshop_rig_t loads;
@@ -535,7 +543,7 @@ namespace p2sr::tests {
 			const bool waits = rig.m_shown.empty( );
 			rig.frame( 1070 + workshop::change_ticks, far_away );
 			rig.frame( 1071 + workshop::change_ticks, far_away );
-			const bool missing = rig.m_shown.size( ) == 1 && !rig.last( ).m_can_go_on && rig.last( ).m_ticks == 1000;
+			const bool missing = rig.m_shown.size( ) == 1 && rig.m_finished.size( ) == 1 && !rig.last( ).m_can_go_on && rig.last( ).m_ticks == 1000;
 
 			const chamber_stats_t stats  = rig.stored( );
 			const bool            stored = stats.m_pb_ticks == 1000 && stats.m_attempts == 1;

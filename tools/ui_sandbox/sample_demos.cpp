@@ -23,6 +23,7 @@ namespace p2sr::sandbox {
 			std::int32_t m_kilobytes;
 			bool         m_pb;
 			bool         m_in_run{ };
+			bool         m_last_part{ };  // a workshop attempt's part after a death
 		};
 
 		// oldest first, as they were recorded: times a few percent off each
@@ -44,6 +45,7 @@ namespace p2sr::sandbox {
 		    { "sp_a1_intro4", 27492, 2570, 1960, true, true },
 		    { "sp_a1_intro4", 1359, 1800, 1400, true },
 		    { "sp_a1_intro2", 1548, 300, 1590, false },
+		    { "workshop/1789036384593120/glass_hop", 9120, 200, 2100, true, false, true },
 		};
 
 		constexpr std::size_t sample_count = sizeof( samples ) / sizeof( samples[ 0 ] );
@@ -106,6 +108,9 @@ namespace p2sr::sandbox {
 
 				file = run + "/" + demos::run_demo_name( ++run_demos, sample.m_map );
 			}
+
+			if( sample.m_last_part )
+				file = demos::last_part_name( sample.m_map, recorded_at, sample.m_ticks );
 
 			// the demo as the recorder writes it.
 			demo_t demo{ };

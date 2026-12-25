@@ -5,6 +5,7 @@
 #include "config.h"
 #include "text.h"
 #include "run/timer.h"
+#include "workshop/workshop_run.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -163,13 +164,29 @@ namespace p2sr::demos {
 	}
 
 	void Demos::stop_recording( std::int32_t ticks ) {
-		if( !m_recording )
+		// only an attempt that counts can be a PB demo.
+		const bool counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
+		const bool faster = m_previous_pb == no_time || ticks < m_previous_pb;
+
+		m_end = { ticks, ticks >= 0 && counts && faster, false };
+		end_recording( );
+	}
+
+	void Demos::finish_workshop( std::int32_t ticks, bool pb, bool last_part ) {
+		if( m_run_recording )
 			return;
 
+		m_finished.clear( );
+		m_end = { ticks, pb, last_part };
+		end_recording( );
+	}
+
+	void Demos::end_recording( ) {
 		// the engine closes its file inside the stop, and file_closed( ) files it.
-		m_end_ticks = ticks;
-		m_sources.m_recorder->stop( );
-		m_end_ticks = -1;
+		if( m_recording )
+			m_sources.m_recorder->stop( );
+
+		m_end = { };
 
 		// whatever the recorder said of it, it is over.
 		m_recording     = false;
@@ -185,7 +202,7 @@ namespace p2sr::demos {
 		if( m_run_recording )
 			file_run_demo( path );
 		else
-			file_attempt( path, m_end_ticks );
+			file_attempt( path );
 
 		if( !continues ) {
 			m_recording     = false;
@@ -231,17 +248,16 @@ namespace p2sr::demos {
 	}
 
 	// an attempt's file moves into the demos folder under its final name, and the index gets it.
-	void Demos::file_attempt( const std::string& source, std::int32_t ticks ) {
-		// only an attempt that counts can be a PB demo.
-		const bool counts = !m_sources.m_counts || m_sources.m_counts( m_sources.m_context );
-		const bool faster = m_previous_pb == no_time || ticks < m_previous_pb;
+	void Demos::file_attempt( const std::string& source ) {
+		const std::int32_t ticks    = m_end.m_ticks;
+		const auto         named_as = m_end.m_last_part ? &last_part_name : &file_name;
 
 		demo_t demo{ };
-		copy_text( demo.m_file, file_name( m_map.c_str( ), m_started_at, ticks, m_interval ) );
+		copy_text( demo.m_file, named_as( m_map.c_str( ), m_started_at, ticks, m_interval ) );
 		copy_text( demo.m_map, m_map );
 		demo.m_ticks       = std::max( ticks, 0 );
 		demo.m_recorded_at = m_started_at;
-		demo.m_pb          = ticks >= 0 && counts && faster;
+		demo.m_pb          = m_end.m_pb;
 
 		if( ticks >= 0 )
 			m_finished = m_sources.m_folder + "/" + demo.m_file;
@@ -331,8 +347,12 @@ namespace p2sr::demos {
 			const auto [ entry, first ] = pbs.try_emplace( attempt_of( demo.m_file ), no_time );
 
 			if( first ) {
-				const std::string category = run_demo( demo.m_file ) ? run_category( demo.m_file ) : timer::cm_category;
-				entry->second              = pb_ticks( demo.m_map, category.c_str( ) );
+				if( run_demo( demo.m_file ) )
+					entry->second = pb_ticks( demo.m_map, run_category( demo.m_file ).c_str( ) );
+				else if( workshop::workshop_map( demo.m_map ) )
+					entry->second = pb_ticks( lowercase( std::string{ demo.m_map } ).c_str( ), workshop::category );
+				else
+					entry->second = pb_ticks( demo.m_map, timer::cm_category );
 			}
 
 			const std::int32_t pb = entry->second;

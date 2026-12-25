@@ -109,6 +109,11 @@
 			margin: 0dp 12dp 0dp 10dp;
 		}
 
+		.part-mark {
+			flex-shrink: 0;
+			margin-right: 12dp;
+		}
+
 		/* the shared detail panel's width (browser.rcss). */
 		.detail {
 			gap: 22dp;
@@ -244,7 +249,7 @@
 			</div>
 			<page-turn class="table grow" data-attr-page="pbs_only">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
-					<span class="col-name marked"><keep-in-view data-attrif-on="row.index == selected"/><span class="map-name">{{ row.map }}</span><span class="badge accent pb-mark swap" data-class-hidden="!row.pb">PB</span></span>
+					<span class="col-name marked"><keep-in-view data-attrif-on="row.index == selected"/><span class="map-name">{{ row.map }}</span><span class="badge accent pb-mark swap" data-class-hidden="!row.pb">PB</span><span class="badge behind part-mark swap" data-class-hidden="!row.last_part">Last part only</span></span>
 					<span class="col-category">{{ row.category }}</span>
 					<span class="col-time lead mono">{{ row.time }}</span>
 					<span class="col-date mono">{{ row.date }}</span>

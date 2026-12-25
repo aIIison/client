@@ -1026,7 +1026,56 @@ namespace p2sr::tests {
 			       refuses_cut_commands( full );
 		}
 
+		// a workshop map's finish ends its demo with the time and the PB mark it is told, and the clean-up spares a PB's.
+		bool test_workshop_finish( ) {
+			recording_rig_t rig{ "demos_workshop_finish" };
+			const char*     map = "workshop/2488879006770265357/My_Map";
+
+			if( !start( rig, 1 ) )
+				return false;
+
+			// the attempt's demos: a reset at a death, then its last part, which is the PB.
+			rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+			rig.m_recorder.full_update( );
+			rig.m_events.dispatch( level_end_event_t{ map, 200 } );
+			++g_clock;
+			rig.m_events.dispatch( level_start_event_t{ map, 150 } );
+			rig.m_recorder.full_update( );
+			rig.m_demos.finish_workshop( 565, true, true );
+			const bool over = !rig.m_demos.recording( );
+			rig.m_demos.flush( );
+
+			// what is played after the end isn't recorded, and a second finish changes nothing.
+			rig.m_demos.finish_workshop( 100, true, false );
+			rig.m_events.dispatch( level_end_event_t{ map, 900 } );
+			rig.m_demos.flush( );
+
+			// two slower ones: the older of them and the reset are over the limit.
+			for( int attempt = 0; attempt < 2; ++attempt ) {
+				++g_clock;
+				rig.reopen_store( );
+				rig.m_events.dispatch( level_start_event_t{ map, 100 } );
+				rig.m_recorder.full_update( );
+				rig.m_demos.finish_workshop( 600, false, false );
+				rig.m_demos.flush( );
+			}
+
+			rig.reopen_store( );
+			const std::vector< std::string > expected{ "My_Map_20231114-221323_10-00.dem",
+			                                           "My_Map_last-part_20231114-221321_9-41.dem" };
+			const std::vector< demo_t >      rows = demos::stored_demos( rig.m_store, map );
+
+			checks_t check;
+			check( over );
+			check( names_in( rig.m_root / "demos" ) == expected );
+			check( rows.size( ) == 2 && !rows[ 0 ].m_pb && rows[ 0 ].m_ticks == 600 );
+			check( rows.size( ) == 2 && rows[ 1 ].m_pb && rows[ 1 ].m_ticks == 565 );
+
+			return check.m_passed;
+		}
+
 		constexpr test_t tests[]{
+		    { "demos workshop finish", test_workshop_finish },
 		    { "demos usercmds", test_usercmds },
 		    { "demos values", test_demo_values },
 		    { "demos header", test_header },
