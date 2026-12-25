@@ -21,8 +21,7 @@ namespace p2sr::settings {
 	    { "audio", "Audio", nullptr },
 	    { "controls", "Keys & mouse", nullptr, true },
 	    { "hud", "HUD & crosshair", nullptr },
-	    { "challenge_mode", "Challenge mode", "Runs & practice" },
-	    { "fullgame", "Full game", nullptr },
+	    { "fullgame", "Full game", "Runs & practice" },
 	    { "coop", "Coop", nullptr },
 	    { "viewsnaps", "Viewsnaps", nullptr, true },
 	    { "triggers", "Split triggers", nullptr, true },
@@ -41,24 +40,23 @@ namespace p2sr::settings {
 	inline constexpr std::size_t audio_page{ 1 };
 	inline constexpr std::size_t controls_page{ 2 };
 	inline constexpr std::size_t hud_page{ 3 };
-	inline constexpr std::size_t challenge_mode_page{ 4 };
-	inline constexpr std::size_t fullgame_page{ 5 };
-	inline constexpr std::size_t coop_page{ 6 };
-	inline constexpr std::size_t viewsnaps_page{ 7 };
-	inline constexpr std::size_t triggers_page{ 8 };
-	inline constexpr std::size_t demos_page{ 9 };
-	inline constexpr std::size_t performance_page{ 10 };
-	inline constexpr std::size_t mods_page{ 11 };
-	inline constexpr std::size_t import_page{ 12 };
-	inline constexpr std::size_t general_page{ 13 };
+	inline constexpr std::size_t fullgame_page{ 4 };
+	inline constexpr std::size_t coop_page{ 5 };
+	inline constexpr std::size_t viewsnaps_page{ 6 };
+	inline constexpr std::size_t triggers_page{ 7 };
+	inline constexpr std::size_t demos_page{ 8 };
+	inline constexpr std::size_t performance_page{ 9 };
+	inline constexpr std::size_t mods_page{ 10 };
+	inline constexpr std::size_t import_page{ 11 };
+	inline constexpr std::size_t general_page{ 12 };
 
 	// the Session settings panel's rows (session_rows.h): a page in the style of those with their own document,
 	// which the pause menu opens.
-	inline constexpr std::size_t session_page{ 14 };
+	inline constexpr std::size_t session_page{ 13 };
 	inline constexpr const char* session_page_id{ "session" };
 
 	// the rows a player sets on the Full game screen, before a run.
-	inline constexpr std::size_t fullgame_screen_page{ 15 };
+	inline constexpr std::size_t fullgame_screen_page{ 14 };
 
 	// how a row shows.
 	enum class shown_as_t {

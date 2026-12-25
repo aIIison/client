@@ -239,7 +239,7 @@ namespace p2sr::tests {
 			                                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 			const setting_id_t sway  = config.add( { "feature_no_weapon_sway", "client", "Portal gun", "No weapon sway",
 			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
-			const setting_id_t timer = config.add( { "feature_stock_cm_timer", "client", "Timer", "Game's own timer",
+			const setting_id_t timer = config.add( { "feature_stock_cm_timer", "client", "HUD", "Game's own timer",
 			                                         "", setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } );
 
 			// the values load, under their new sections and pages.
@@ -247,7 +247,7 @@ namespace p2sr::tests {
 			const bool shown = std::strcmp( settings::shown_section( *config.info( ehm ) ), "EHM" ) == 0 &&
 			                   std::strcmp( settings::shown_section( *config.info( sway ) ), "View" ) == 0 &&
 			                   settings::shown_page( *config.info( ehm ) ) == settings::session_page &&
-			                   settings::shown_page( *config.info( timer ) ) == settings::challenge_mode_page;
+			                   settings::shown_page( *config.info( timer ) ) == settings::hud_page;
 
 			return kept && shown;
 		}
