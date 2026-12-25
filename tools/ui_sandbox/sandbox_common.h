@@ -164,6 +164,7 @@ namespace p2sr::sandbox {
 		std::string m_colour;       // --colour NAME: --settings opens that colour row's picker
 		bool        m_loading{ };
 		bool        m_loading_fullgame{ };  // --loading fullgame: a fullgame run's time on it
+		std::string m_loading_picture;      // --loading workshop: a workshop map's picture
 		std::string m_boot;                 // --boot: the start-up stage its bar is at
 		std::string m_switching;            // --switching: "runs" or "instant"
 		bool        m_coop_lobby{ };

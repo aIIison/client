@@ -6,6 +6,7 @@
 #include "os.h"
 #include "render/present_trace.h"
 #include "text.h"
+#include "workshop/map_files.h"
 
 #include <cstdio>
 #include <cstring>
@@ -208,6 +209,11 @@ namespace p2sr::loading {
 			m_sources.m_ui->destroy_model( m_model );
 		}
 
+		m_backdrop.clear( );
+		workshop::remove_picture( m_picture );
+		m_picture[ 0 ]    = '\0';
+		m_pictured_number = 0;
+
 		m_model         = invalid_model;
 		m_open          = false;
 		m_settle_frames = 0;
@@ -247,12 +253,36 @@ namespace p2sr::loading {
 		if( !name.empty( ) )
 			copy_text( m_text.m_name, name );
 
-		m_backdrop.show( m_file );
+		show_picture( level );
 
 		// no time unless a fullgame run is going.
 		m_run_time[ 0 ] = '\0';
 		if( m_sources.m_run_time && !m_sources.m_run_time( m_sources.m_context, m_run_time, sizeof( m_run_time ) ) )
 			m_run_time[ 0 ] = '\0';
+	}
+
+	// a chamber's picture comes with the client. a workshop map's is read from the disk and stays until another map loads,
+	// so a restart reads nothing.
+	void LoadingScreen::show_picture( const char* level ) {
+		const std::uint64_t number = workshop::map_number( level );
+
+		if( number != m_pictured_number ) {
+			// the document lets go of the last one first.
+			m_backdrop.clear( );
+			m_sources.m_ui->dirty_all( m_model );
+			workshop::remove_picture( m_picture );
+			m_picture[ 0 ]    = '\0';
+			m_pictured_number = number;
+
+			image_t behind;
+			if( number != 0 && m_sources.m_picture && m_sources.m_picture( m_sources.m_context, level, behind ) )
+				workshop::add_picture( behind, m_picture );
+		}
+
+		if( number == 0 )
+			m_backdrop.show( m_file );
+		else
+			m_backdrop.show( m_picture[ 0 ] ? m_picture : workshop::plain_chamber );
 	}
 
 	void LoadingScreen::start_bar( bool local_server ) {

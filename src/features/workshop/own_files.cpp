@@ -70,6 +70,33 @@ namespace p2sr::workshop {
 			return playable_map( part ) ? nullptr : "This isn't a map the game can load";
 		}
 
+		// the file, the picture beside it, and their folder, which only goes when it is empty. false when the file is
+		// still there.
+		bool delete_map_file( const fs::path& file ) {
+			std::error_code error;
+			fs::remove( file, error );
+
+			if( fs::exists( file, error ) || error )
+				return false;
+
+			// listed first: a folder that changes while it is read may skip a file.
+			std::vector< fs::path > pictures;
+			const fs::path          folder = file.parent_path( );
+			fs::directory_iterator  entry{ folder, error };
+
+			for( const fs::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
+				if( picture_file( entry->path( ) ) )
+					pictures.push_back( entry->path( ) );
+			}
+
+			for( const fs::path& picture : pictures )
+				fs::remove( picture, error );
+
+			fs::remove( folder, error );
+
+			return true;
+		}
+
 		bool move_in_place( const fs::path& part, const fs::path& place ) {
 			std::error_code error;
 			fs::create_directories( place.parent_path( ), error );
@@ -102,6 +129,10 @@ namespace p2sr::workshop {
 		return folder + "/downloading/" + std::to_string( number ) + '_' + std::to_string( download ) + ".part";
 	}
 
+	std::string part_picture( const std::string& folder, std::uint64_t number ) {
+		return folder + "/downloading/" + std::to_string( number ) + ".jpg";
+	}
+
 	const char* prepare_download( const std::string& folder, std::uint64_t size ) {
 		clear_downloads( folder );
 
@@ -123,15 +154,23 @@ namespace p2sr::workshop {
 
 	const char* finish_download( const finished_file_t& file ) {
 		const fs::path part    = fs::u8path( file.m_part );
+		const fs::path place   = map_path( file.m_folder, file.m_map );
 		const char*    problem = check_part( part, file.m_size );
 
-		if( !problem && !move_in_place( part, map_path( file.m_folder, file.m_map ) ) )
+		if( !problem && !move_in_place( part, place ) )
 			problem = "The map couldn't be saved";
 
 		if( problem ) {
 			clear_downloads( file.m_folder );
 			return problem;
 		}
+
+		// its picture, named as the game names it. a map is fine without one.
+		const fs::path picture = fs::u8path( part_picture( file.m_folder, map_number( file.m_map.c_str( ) ) ) );
+		std::error_code error;
+
+		if( fs::exists( picture, error ) )
+			move_in_place( picture, place.parent_path( ) / ( "thumb" + std::to_string( file.m_item ) + ".jpg" ) );
 
 		mark_played( file.m_folder, file.m_map );
 		keep_within( file.m_folder, file.m_limit, file.m_map, file.m_playing );
@@ -176,12 +215,13 @@ namespace p2sr::workshop {
 			files.push_back( std::move( file ) );
 		}
 
-		// a file and then its folder, which only goes when it is empty.
-		for( const std::string& path : leaderboard::files_to_evict( std::move( files ), limit, { } ) ) {
-			std::error_code error;
-			fs::remove( fs::u8path( path ), error );
-			fs::remove( fs::u8path( path ).parent_path( ), error );
-		}
+		for( const std::string& path : leaderboard::files_to_evict( std::move( files ), limit, { } ) )
+			delete_map_file( fs::u8path( path ) );
+	}
+
+	bool delete_map( const std::string& folder, const std::string& map ) {
+		// nothing but such a name leads into the maps' own folders.
+		return plain_map_name( map.c_str( ) ) && delete_map_file( map_path( folder, map ) );
 	}
 
 	void mark_played( const std::string& folder, const std::string& map ) {

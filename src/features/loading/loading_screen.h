@@ -6,6 +6,7 @@
 #include "menus/screen_shared.h"
 #include "ui.h"
 #include "workshop/map_names.h"
+#include "workshop/map_picture.h"
 
 #include <atomic>
 #include <cstddef>
@@ -94,7 +95,10 @@ namespace p2sr::loading {
 			// again only once its last step was presented (progress_bar.h). may be null: it steps without waiting.
 			std::uint32_t ( *m_presents_seen )( void* context );
 
+			// the names of workshop maps, and one's picture made for the backdrop, read as its load starts; false for a
+			// map without one. may be null.
 			workshop::map_names_t m_names{ };
+			bool ( *m_picture )( void* context, const char* level, image_t& behind ){ };
 		};
 
 		LoadingScreen( ) = default;
@@ -177,6 +181,7 @@ namespace p2sr::loading {
 
 		// the steps of begin.
 		void describe_load( const char* level );
+		void show_picture( const char* level );
 		void start_bar( bool local_server );
 		void listen( );
 
@@ -219,5 +224,9 @@ namespace p2sr::loading {
 		std::int32_t    m_shown{ };  // the bar, rounded down, for the label
 		screen_badge_t  m_badge;
 		ChamberBackdrop m_backdrop;  // the loading map's picture
+
+		// a workshop map's: its number, 0 for any other map, and its source, empty without one.
+		std::uint64_t m_pictured_number{ };
+		char          m_picture[ 48 ]{ };
 	};
 }

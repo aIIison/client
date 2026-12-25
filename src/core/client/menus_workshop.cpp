@@ -3,9 +3,11 @@
 #include "game_part.h"
 #include "part_callbacks.h"
 #include "run_part.h"
+#include "shell.h"
 #include "text.h"
 #include "user_data.h"
 #include "workshop/map_files.h"
+#include "workshop/map_picture.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -75,6 +77,11 @@ namespace p2sr {
 		sources.m_find_file = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::file >;
 		sources.m_play      = menus_callback< &MenusPart::play_workshop_map >;
 
+		// deleting them.
+		sources.m_ours        = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::ours >;
+		sources.m_delete      = menus_callback< &MenusPart::delete_workshop_map >;
+		sources.m_open_folder = menus_callback< &MenusPart::open_workshop_folder >;
+
 		// what comes from Steam.
 		using lists_t           = workshop::SteamLists;
 		sources.m_tick          = menus_callback< &MenusPart::tick_workshop >;
@@ -91,6 +98,21 @@ namespace p2sr {
 
 	workshop::map_names_t MenusPart::workshop_names( ) const {
 		return { menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::name >, m_client };
+	}
+
+	bool MenusPart::workshop_picture( const char* map, image_t& behind ) const {
+		return workshop::read_picture_behind( Client::game_root( ) + "/portal2", m_client->user_data( ) + "/workshop", map,
+		                                      behind );
+	}
+
+	bool MenusPart::delete_workshop_map( std::uint64_t number ) {
+		const game_state_t& state = m_client->game_state( );
+
+		return !state.m_loading && workshop::map_number( state.m_map ) != number && m_workshop_here.delete_map( number );
+	}
+
+	bool MenusPart::open_workshop_folder( std::uint64_t number ) const {
+		return os::open_folder( m_workshop_here.folder( number ).c_str( ) );
 	}
 
 	// -- downloads --

@@ -1,7 +1,10 @@
 #include "sample_loading.h"
 
+#include "callback.h"
 #include "display_format.h"
+#include "files.h"
 #include "sandbox_common.h"
+#include "workshop/map_picture.h"
 
 namespace p2sr::sandbox {
 	namespace {
@@ -19,7 +22,7 @@ namespace p2sr::sandbox {
 	SampleLoading::SampleLoading( Ui& ui ) : m_ui( ui ) {
 	}
 
-	bool SampleLoading::start( const std::string& badge, bool fullgame ) {
+	bool SampleLoading::start( const std::string& badge, bool fullgame, const std::string& picture ) {
 		// a fullgame load shows the run's time.
 		loading::LoadingScreen::sources_t sources{ };
 		sources.m_ui     = &m_ui;
@@ -28,6 +31,15 @@ namespace p2sr::sandbox {
 		if( fullgame )
 			sources.m_run_time = &run_time;
 
+		// a workshop map has a name and a picture of its own.
+		if( !picture.empty( ) ) {
+			m_picture         = picture;
+			m_level           = "workshop/3100000000/1737396944";
+			sources.m_names   = { member_callback< &SampleLoading::map_name >, this };
+			sources.m_picture = member_callback< &SampleLoading::read_picture >;
+			sources.m_context = this;
+		}
+
 		if( !m_screen.install( sources ) )
 			return false;
 
@@ -35,11 +47,27 @@ namespace p2sr::sandbox {
 		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
 		m_stage = 9;
 
-		if( !m_screen.begin( "sp_a2_laser_over_goo", true ) )
+		if( !m_screen.begin( m_level, true ) )
 			return false;
 
 		m_screen.progress( m_stage );
 
+		return true;
+	}
+
+	std::string SampleLoading::map_name( const char* ) {
+		return "Laser Relay Yard";
+	}
+
+	bool SampleLoading::read_picture( const char*, image_t& behind ) {
+		std::string file;
+		image_t     picture;
+
+		if( !read_file( m_picture, file ) ||
+		    !decode_picture( reinterpret_cast< const std::uint8_t* >( file.data( ) ), file.size( ), max_image_side, picture ) )
+			return false;
+
+		behind = workshop::picture_behind( picture );
 		return true;
 	}
 
@@ -80,7 +108,7 @@ namespace p2sr::sandbox {
 
 		if( ++m_stage > last_stage ) {
 			m_stage = 0;
-			m_screen.begin( "sp_a2_laser_over_goo", true );
+			m_screen.begin( m_level, true );
 		}
 
 		m_screen.progress( m_stage );

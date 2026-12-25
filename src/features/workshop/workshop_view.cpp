@@ -1,6 +1,7 @@
 #include "workshop_screen.h"
 
 #include "display_format.h"
+#include "map_picture.h"
 #include "render/ui_fonts.h"
 #include "text.h"
 
@@ -65,7 +66,9 @@ namespace p2sr::workshop {
 		show_picture( m_pictures.for_card( chosen->m_id ), m_card.m_picture, m_card.m_pictured );
 		m_card.m_known      = chosen->m_item != 0;
 		m_card.m_here       = !chosen->m_file.empty( );
+		m_card.m_ours       = m_sources.m_ours && m_sources.m_ours( m_sources.m_context, chosen->m_id );
 		m_card.m_subscribed = chosen->m_subscribed;
+		m_confirm           = m_confirm && m_card.m_here;
 
 		const std::int32_t pb = m_sources.m_pb ? m_sources.m_pb( m_sources.m_context, *chosen ) : no_time;
 		display::format_time( pb, m_card.m_pb, sizeof( m_card.m_pb ) );
@@ -74,6 +77,30 @@ namespace p2sr::workshop {
 			display::format_size( chosen->m_size, m_card.m_size, sizeof( m_card.m_size ) );
 		else
 			copy_text( m_card.m_size, display::missing_text );
+	}
+
+	// the marked map's picture, or a chamber's when none will come. while either may still come, what shows stays.
+	void WorkshopScreen::write_backdrop( ) {
+		if( !m_open )
+			return;
+
+		const map_t* chosen = map( m_marked );
+
+		if( !chosen ) {
+			if( !m_asking )
+				m_backdrop.select( plain_chamber );
+
+			return;
+		}
+
+		const char* picture = m_pictures.behind( chosen->m_id );
+
+		if( picture[ 0 ] )
+			m_backdrop.select( picture );
+		else if( m_pictures.missing( { chosen->m_id, chosen->m_picture } ) )
+			m_backdrop.select( plain_chamber );
+		else
+			m_backdrop.select( m_backdrop.shown( ) );
 	}
 
 	// one that ended keeps its texts while they fade out.
@@ -176,6 +203,8 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::publish( ) {
+		write_backdrop( );
+
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}

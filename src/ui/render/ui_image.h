@@ -49,8 +49,12 @@ namespace p2sr {
 	bool decode_image( const std::uint8_t* data, std::size_t size, image_t& out );
 
 	// the picture's middle scaled to width x height, so that it fills all of it: what sticks out at two sides is cut.
-	// each pixel is the mean of what it covers.
+	// each pixel is the mean of what it covers, or of an even share of that in a much larger picture.
 	image_t scaled_to_fill( const image_t& picture, std::int32_t width, std::int32_t height );
+
+	// the picture softened: three box blurs that each take radius pixels to every side, which together look like a
+	// Gaussian one. its cost grows with the pixels and the radius, so shrink a large picture first.
+	image_t blurred( image_t picture, std::int32_t radius );
 
 	// premultiply straight-alpha RGBA in place.
 	void premultiply_alpha( std::uint8_t* rgba, std::size_t pixels ) noexcept;

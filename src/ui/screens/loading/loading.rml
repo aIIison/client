@@ -16,9 +16,9 @@
 		the last frame before the load: the frames under it then hold
 		the stock loading screen, so the still stands in for them
 		until it is fully in. z-index keeps it above any screen still open
-		when the load starts. A chamber's picture fills the background at
-		once, without a crossfade, since frames are few during a load
-		(backdrop).
+		when the load starts. The chamber's or workshop map's picture fills
+		the background at once, without a crossfade, since frames are few
+		during a load (backdrop).
 	-->
 	<style>
 		body {
