@@ -77,6 +77,9 @@ namespace p2sr::fullgame {
 		// wall clock for the attempt's start timestamp only, never for times; null uses the system clock.
 		std::int64_t ( *m_unix_time )( );
 
+		// the game as a map loads. null: every map is played as a part of a run.
+		const game_state_t* m_state{ };
+
 		// gives the local player the chapter's setups on the server; null gives nothing. false, with why,
 		// when it couldn't.
 		bool ( *m_give_setup )( void* context, const chapter_setup_t& setup, const char*& why ){ };
@@ -329,6 +332,9 @@ namespace p2sr::fullgame {
 		void apply_rules( );
 
 		// -- the run --
+
+		// is the map that loads played as a part of a run, not as an attempt at a chamber or in a demo?
+		bool plays_run( ) const noexcept;
 
 		bool running( ) const noexcept {
 			return m_state == timer::timer_state_t::running;

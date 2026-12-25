@@ -997,6 +997,48 @@ namespace p2sr::tests {
 			return notices && reset && stored;
 		}
 
+		// Chapter 3's first map is played until its run ends. true when the player was to get the chapter's setups, which
+		// the client says can't be given here, without a game.
+		bool gives_setups( Client& client, bool in_challenge ) {
+			auto& state            = const_cast< game_state_t& >( client.game_state( ) );
+			state.m_challenge_mode = in_challenge;
+			copy_text( state.m_map, "sp_a2_sphere_peek" );
+			g_console.clear( );
+
+			Events& events = client.events( );
+			events.dispatch( map_loaded_event_t{ state.m_map } );
+			events.dispatch( level_start_event_t{ state.m_map, 1 } );
+			events.dispatch( player_spawn_event_t{ 0, 2 } );
+			events.dispatch( level_end_event_t{ state.m_map, 3 } );
+			client.run( ).m_fullgame.reset_run( );
+
+			return g_console.find( "setups couldn't be given" ) != std::string::npos;
+		}
+
+		// with a chapter picked, a challenge mode attempt at its first chamber gets none of its setups. its runs do.
+		bool test_client_chapter_setups( ) {
+			const TempFolder temp{ "client_chapter_setups" };
+			skip_trigger_update( temp.path( ) );
+			Client client;
+
+			if( !client.startup( { temp.path( ), false, false } ) )
+				return false;
+
+			Config&    config = client.config( );
+			const bool chosen = config.set_text( config.find( fullgame::category_setting ), "sp_ch3" );
+
+			console_connect( &keep_console );
+			const bool attempt = gives_setups( client, true );
+			const bool run     = gives_setups( client, false );
+			console_connect( nullptr );
+			client.shutdown( );
+
+			if( !chosen || attempt || !run )
+				std::printf( "  chosen=%d attempt=%d run=%d\n", chosen, attempt, run );
+
+			return chosen && !attempt && run;
+		}
+
 		// is there nothing on the badge but the development build the tests are?
 		bool unmarked( const badge_t& badge ) {
 			const auto build = 1u << static_cast< std::uint32_t >( run_mode::reason_t::development_build );
@@ -1263,6 +1305,7 @@ namespace p2sr::tests {
 		    { "client_challenge_run", test_client_challenge_run },
 		    { "client_crosshair_attempt", test_client_crosshair_attempt },
 		    { "client_marked_runs", test_client_marked_runs },
+		    { "client_chapter_setups", test_client_chapter_setups },
 		    { "client_run_and_chamber", test_client_run_and_chamber },
 		    { "client_play_over_run", test_client_play_over_run },
 		    { "client_lobby_begins_run", test_client_lobby_begins_run },

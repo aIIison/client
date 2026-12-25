@@ -28,6 +28,7 @@ namespace p2sr::tests {
 		bool install( const char* folder, Config* config = nullptr ) {
 			m_state.m_interval_per_tick = default_interval_per_tick;
 			fullgame::fullgame_sources_t sources{ &m_events, folder ? &m_store : nullptr, config, &fixed_clock };
+			sources.m_state     = &m_state;
 			sources.m_not_legal = []( void* context ) {
 				return static_cast< fullgame_rig_t* >( context )->m_not_legal;
 			};
