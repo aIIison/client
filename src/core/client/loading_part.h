@@ -56,7 +56,7 @@ namespace p2sr {
 		// -- the one-click restarts (loading_restart.cpp) --
 
 		// instant savestates are no setting: the badge offers a restart that changes them for one game, which writes
-		// the resume file, starts p2sr.exe again and quits. the next start goes back where the player was
+		// the resume file, starts p2sr again and quits. the next start goes back where the player was
 		// (resume_frame).
 		bool can_restart( ) const;
 		void offer_restart( );

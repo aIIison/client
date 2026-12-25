@@ -1,5 +1,7 @@
 #include "http.h"
 
+#include "library_functions_linux.h"
+
 #include <dlfcn.h>
 #include <strings.h>
 
@@ -65,13 +67,6 @@ namespace p2sr::os {
 		curl_api_t     g_curl{ };
 		bool           g_loaded{ };
 
-		template < typename function_t >
-		bool resolve( void* library, const char* name, function_t& function ) {
-			function = reinterpret_cast< function_t >( dlsym( library, name ) );
-
-			return function != nullptr;
-		}
-
 		// load libcurl and initialize it once per process; curl_global_init
 		// isn't thread-safe, so it runs under the once flag. the library stays
 		// loaded until the process exits.
@@ -90,15 +85,15 @@ namespace p2sr::os {
 			// all of it or nothing.
 			curl_api_t api{ };
 
-			const bool resolved = resolve( library, "curl_global_init", api.m_global_init ) &&
-			                      resolve( library, "curl_easy_init", api.m_easy_init ) &&
-			                      resolve( library, "curl_easy_setopt", api.m_easy_setopt ) &&
-			                      resolve( library, "curl_easy_perform", api.m_easy_perform ) &&
-			                      resolve( library, "curl_easy_getinfo", api.m_easy_getinfo ) &&
-			                      resolve( library, "curl_easy_cleanup", api.m_easy_cleanup ) &&
-			                      resolve( library, "curl_easy_strerror", api.m_easy_strerror ) &&
-			                      resolve( library, "curl_slist_append", api.m_slist_append ) &&
-			                      resolve( library, "curl_slist_free_all", api.m_slist_free_all );
+			const bool resolved = find_function( library, "curl_global_init", api.m_global_init ) &&
+			                      find_function( library, "curl_easy_init", api.m_easy_init ) &&
+			                      find_function( library, "curl_easy_setopt", api.m_easy_setopt ) &&
+			                      find_function( library, "curl_easy_perform", api.m_easy_perform ) &&
+			                      find_function( library, "curl_easy_getinfo", api.m_easy_getinfo ) &&
+			                      find_function( library, "curl_easy_cleanup", api.m_easy_cleanup ) &&
+			                      find_function( library, "curl_easy_strerror", api.m_easy_strerror ) &&
+			                      find_function( library, "curl_slist_append", api.m_slist_append ) &&
+			                      find_function( library, "curl_slist_free_all", api.m_slist_free_all );
 			if( !resolved || api.m_global_init( curl_global_default ) != curle_ok ) {
 				dlclose( library );
 				return;

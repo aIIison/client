@@ -1,5 +1,6 @@
 #include "restart_cover.h"
 
+#include "library_functions_linux.h"
 #include "restart_cover_linux.h"
 #include "restart_cover_picture.h"
 #include "user_data.h"
@@ -46,12 +47,6 @@ namespace p2sr::os {
 		// the core's connection to the cover, which shows as long as this is open.
 		int g_cover{ -1 };
 
-		template < typename function_t >
-		bool find( void* library, const char* name, function_t& function ) noexcept {
-			function = library ? reinterpret_cast< function_t >( dlsym( library, name ) ) : nullptr;
-			return function != nullptr;
-		}
-
 		// true once there is something to read, or nobody is left to write it, within the time.
 		bool readable( int file, int wait_ms ) {
 			pollfd waiting{ file, POLLIN, 0 };
@@ -67,14 +62,13 @@ namespace p2sr::os {
 			void ( *m_window_size )( void* window, int* width, int* height );
 		};
 
-		// the game's own SDL2, found already loaded.
 		bool load_sdl( sdl_t& sdl ) noexcept {
-			void* const library = dlopen( "libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD );
+			void* const library = loaded_library( sdl_library );
 
-			return find( library, "SDL_GetCurrentVideoDriver", sdl.m_video_driver ) &&
-			       find( library, "SDL_GetKeyboardFocus", sdl.m_keyboard_focus ) &&
-			       find( library, "SDL_GetWindowPosition", sdl.m_window_position ) &&
-			       find( library, "SDL_GetWindowSize", sdl.m_window_size );
+			return find_function( library, "SDL_GetCurrentVideoDriver", sdl.m_video_driver ) &&
+			       find_function( library, "SDL_GetKeyboardFocus", sdl.m_keyboard_focus ) &&
+			       find_function( library, "SDL_GetWindowPosition", sdl.m_window_position ) &&
+			       find_function( library, "SDL_GetWindowSize", sdl.m_window_size );
 		}
 
 		// place, size and the bar's percent, as open_restart_cover reads them; or why there is nothing to cover.
@@ -229,16 +223,26 @@ namespace p2sr::os {
 		bool load_x11( x11_t& x11 ) noexcept {
 			void* const library = dlopen( "libX11.so.6", RTLD_NOW );
 
-			return find( library, "XOpenDisplay", x11.m_open_display ) && find( library, "XConnectionNumber", x11.m_connection ) &&
-			       find( library, "XDefaultScreen", x11.m_screen ) && find( library, "XDefaultRootWindow", x11.m_root ) &&
-			       find( library, "XDefaultDepth", x11.m_depth ) && find( library, "XDefaultVisual", x11.m_visual ) &&
-			       find( library, "XDefaultGC", x11.m_context ) && find( library, "XCreatePixmap", x11.m_create_pixmap ) &&
-			       find( library, "XCreateImage", x11.m_create_image ) && find( library, "XPutImage", x11.m_put_image ) &&
-			       find( library, "XCreateWindow", x11.m_create_window ) && find( library, "XInternAtom", x11.m_atom ) &&
-			       find( library, "XChangeProperty", x11.m_change_property ) && find( library, "XStoreName", x11.m_store_name ) &&
-			       find( library, "XSetWindowBackgroundPixmap", x11.m_set_background ) && find( library, "XClearArea", x11.m_clear_area ) &&
-			       find( library, "XMapRaised", x11.m_map_raised ) && find( library, "XRaiseWindow", x11.m_raise ) &&
-			       find( library, "XSync", x11.m_sync ) && find( library, "XFlush", x11.m_flush );
+			return find_function( library, "XOpenDisplay", x11.m_open_display ) &&
+			       find_function( library, "XConnectionNumber", x11.m_connection ) &&
+			       find_function( library, "XDefaultScreen", x11.m_screen ) &&
+			       find_function( library, "XDefaultRootWindow", x11.m_root ) &&
+			       find_function( library, "XDefaultDepth", x11.m_depth ) &&
+			       find_function( library, "XDefaultVisual", x11.m_visual ) &&
+			       find_function( library, "XDefaultGC", x11.m_context ) &&
+			       find_function( library, "XCreatePixmap", x11.m_create_pixmap ) &&
+			       find_function( library, "XCreateImage", x11.m_create_image ) &&
+			       find_function( library, "XPutImage", x11.m_put_image ) &&
+			       find_function( library, "XCreateWindow", x11.m_create_window ) &&
+			       find_function( library, "XInternAtom", x11.m_atom ) &&
+			       find_function( library, "XChangeProperty", x11.m_change_property ) &&
+			       find_function( library, "XStoreName", x11.m_store_name ) &&
+			       find_function( library, "XSetWindowBackgroundPixmap", x11.m_set_background ) &&
+			       find_function( library, "XClearArea", x11.m_clear_area ) &&
+			       find_function( library, "XMapRaised", x11.m_map_raised ) &&
+			       find_function( library, "XRaiseWindow", x11.m_raise ) &&
+			       find_function( library, "XSync", x11.m_sync ) &&
+			       find_function( library, "XFlush", x11.m_flush );
 		}
 
 		// an X11 window with the cover's picture. an X error, or the display's end, ends the process: that is Xlib's own way.

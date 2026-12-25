@@ -1,6 +1,6 @@
 /* The boot screen's look, shared by boot.rml (the start) and
    switching.rml (a restart's last frames in the game it replaces), so both
-   are one picture: the cover window p2sr.exe shows between the two games
+   are one picture: the cover window p2sr shows between the two games
    draws the last of them, and the next game's first continues it.
    The mark sits exactly where the engine draws its startup title
    (docs/re/boot.md): centred, its top at 390/480 of the window's height,

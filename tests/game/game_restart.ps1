@@ -147,7 +147,7 @@ try {
     $coverLines = @('restart: the cover shows; this game quits',
         'restart: the cover window shows the last frame of the game before', $closed)
     $marks = @('instant savestates: this start without them \(the last game ran without them\)',
-        'restart: p2sr.exe \(process \d+\) starts the game again with',
+        'restart: p2sr \(process \d+\) starts the game again with',
         $becomesGame,
             "restart: resumed $map in practice mode$split, instant savestates on",
         'restart: the switching screen is in; its frame is saved for the cover',

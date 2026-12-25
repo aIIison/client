@@ -2,8 +2,7 @@
 
 #include "app_icon.h"
 #include "keyboard_layout_sdl.h"
-
-#include <dlfcn.h>
+#include "library_functions_linux.h"
 
 #include <atomic>
 #include <cstdint>
@@ -45,21 +44,14 @@ namespace p2sr::os {
 		std::atomic_bool  g_active{ };
 		bool              g_subscribed{ };
 
-		template < typename function_t >
-		void find_function( void* library, const char* name, function_t& function ) noexcept {
-			function = reinterpret_cast< function_t >( dlsym( library, name ) );
-		}
-
 		// the process's SDL2, if the game (or the sandbox) loaded one.
 		bool load_sdl( ) noexcept {
 			if( g_sdl.m_set_event_filter )
 				return true;
 
-			void* library = dlopen( "libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD );
-			if( !library )
-				return false;
+			void* const library = loaded_library( sdl_library );
+			sdl_t       sdl{ };
 
-			sdl_t sdl{ };
 			find_function( library, "SDL_SetEventFilter", sdl.m_set_event_filter );
 			find_function( library, "SDL_GetEventFilter", sdl.m_get_event_filter );
 			find_function( library, "SDL_GetWindowID", sdl.m_get_window_id );
@@ -70,8 +62,6 @@ namespace p2sr::os {
 			find_function( library, "SDL_PushEvent", sdl.m_push_event );
 			find_function( library, "SDL_GetKeyFromScancode", sdl.m_key_from_scancode );
 
-			// the game keeps SDL loaded for its whole life, so the reference
-			// NOLOAD took is simply never released.
 			if( !sdl.m_set_event_filter || !sdl.m_get_event_filter || !sdl.m_get_window_id || !sdl.m_get_window_size )
 				return false;
 
