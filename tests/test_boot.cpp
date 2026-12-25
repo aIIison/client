@@ -242,6 +242,27 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// Linux: Steam's container gets the client's two folders after those the player listed, each once.
+		bool test_boot_writable_folders( ) {
+			const std::string client = "/home/player/p2sr-client";
+			const std::string data   = "/mnt/games/p2sr-data";
+			const std::string own    = "/mnt/music";
+
+			// two folders, with and without one of the player's own in front.
+			if( boot::writable_folders( "", client, data ) != client + ":" + data ||
+			    boot::writable_folders( own, client, data ) != own + ":" + client + ":" + data )
+				return false;
+
+			// one folder for both, as by default, and a restart, which finds it listed.
+			if( boot::writable_folders( "", client, client ) != client ||
+			    boot::writable_folders( own + ":" + client, client, client ) != own + ":" + client )
+				return false;
+
+			// no user data folder, and one whose name would count as two.
+			return boot::writable_folders( "", client, "" ) == client &&
+			       boot::writable_folders( own, client, "/mnt/a:b" ) == own + ":" + client;
+		}
+
 		// Steam's library list in the current format (path keys) and the old one
 		// (numbered keys), and the game's folder from its app manifest.
 		bool test_boot_steam_files( ) {
@@ -614,6 +635,7 @@ namespace p2sr::tests {
 		    { "boot_direct_start", test_boot_direct_start },
 		    { "boot_linux_command", test_boot_linux_command },
 		    { "boot_linux_game_part", test_boot_linux_game_part },
+		    { "boot_writable_folders", test_boot_writable_folders },
 		    { "boot_steam_files", test_boot_steam_files },
 		    { "boot_module_path", test_boot_module_path },
 		};

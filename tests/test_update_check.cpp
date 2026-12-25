@@ -340,6 +340,57 @@ namespace p2sr::tests {
 			return ok;
 		}
 
+		// a client folder that can't be written: the update isn't installed, and the game that starts still tells the
+		// player. the next start can write: it installs the update, and the old outcome is gone.
+		bool failed_install_is_told( UpdateCheck::sources_t sources, fake_releases_t& releases, Events& events,
+		                             const settings::AboutRows& about ) {
+			// 0.2.0 waits beside an old client. folders stand where the boot writes its two files.
+			TempFolder        client{ "update_unwritable" }, data{ "update_unwritable_data" };
+			const std::string folder{ client.path( ) };
+			const std::string journal = boot::update_folder( folder ) + "/applying.txt";
+			const std::string outcome = boot::update_folder( folder ) + "/result.txt";
+			install_old( folder, client_files( "0.2.0" ) );
+			put_file( journal + "/taken", "" );
+			put_file( outcome + "/taken", "" );
+
+			std::string version, problem;
+			bool        ok = boot::mark_staged( folder, "0.2.0" ) &&
+			          boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			              boot::apply_t::failed &&
+			          text_of( folder + "/p2sr.exe" ) == "boot 0.1.0";
+
+			// the core: the About line has the reason, and a toast sends the player there.
+			releases.m_body         = release_body( "v0.2.0" );
+			sources.m_user_data     = data.path( );
+			sources.m_client_folder = client.path( );
+			sources.m_package       = &windows_package;
+			UpdateCheck check;
+			ok = ok && check.install( sources );
+
+			if( ok )
+				frames_until_done( events, check );
+
+			ok = ok && check.done( ) &&
+			     std::strcmp( about.update( ),
+			                  "Version 0.2.0 couldn't be installed: the update folder can't be written. It tries again "
+			                  "the next time you start." ) == 0 &&
+			     g_log_lines->back( ) == "[p2sr] update check: toast: Update 0.2.0 couldn't be installed. Settings > "
+			                             "General says why.";
+			check.remove( );
+
+			// nothing is in the way any more.
+			std::error_code error;
+			std::filesystem::remove_all( std::filesystem::u8path( journal ), error );
+			std::filesystem::remove_all( std::filesystem::u8path( outcome ), error );
+			boot::update_result_t last;
+
+			return ok &&
+			       boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::applied &&
+			       boot::take_update_result( folder, last ) && last.m_applied &&
+			       !boot::take_update_result( folder, last );
+		}
+
 		// the client's side: queued on the leaderboard's worker, taken on a
 		// frame, the About line filled, the frame listener gone afterwards;
 		// the setting off and a development build never ask.
@@ -392,6 +443,7 @@ namespace p2sr::tests {
 
 			ok = ok && off_and_dev_never_ask( sources, releases, events, config, about );
 			ok = ok && test_address_replaces_releases( sources, releases, events, config );
+			ok = ok && failed_install_is_told( sources, releases, events, about );
 			board.remove( );
 			about.remove( );
 

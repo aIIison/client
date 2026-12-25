@@ -86,9 +86,10 @@ default):
    starts the new `p2sr` with the same command line (Windows: a child process it waits for,
    tied to it by a job object; Linux: `exec`), so the new boot step runs with the new core. The
    outcome goes into `update/result.txt`: the new client's toast says "Updated to version
-   <version>.", or *Settings > General* says why it couldn't be installed (it tries again at the
-   next start). The game is never restarted for the player, and the Portal 2 folder is never
-   touched.
+   <version>.", or a toast says that it couldn't be installed, and *Settings > General* says why (it
+   tries again at the next start). When the update folder can't be written, neither can `result.txt`:
+   the failure then goes to the core in the environment (`P2SR_UPDATE_RESULT`). The game is never
+   restarted for the player, and the Portal 2 folder is never touched.
 
 With *Install by itself* off, a newer release shows one quiet toast per version and a
 line in *Settings > General* with a button that opens the release's `html_url` in the browser, as

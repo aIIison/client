@@ -3,6 +3,7 @@
 #include "files.h"
 #include "text.h"
 #include "update_check/semver.h"
+#include "user_data.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -12,6 +13,9 @@
 namespace p2sr::boot {
 	namespace {
 		namespace fs = std::filesystem;
+
+		// why this start couldn't install its update, for the core, when result.txt couldn't be written.
+		constexpr const char* result_variable{ "P2SR_UPDATE_RESULT" };
 
 		// one item the swap replaces, relative to the client folder.
 		struct entry_t {
@@ -25,6 +29,10 @@ namespace p2sr::boot {
 
 		std::string journal_path( const std::string& client_folder ) {
 			return update_folder( client_folder ) + "/applying.txt";
+		}
+
+		std::string result_path( const std::string& client_folder ) {
+			return update_folder( client_folder ) + "/result.txt";
 		}
 
 		std::string backup_folder( const std::string& client_folder ) {
@@ -168,10 +176,14 @@ namespace p2sr::boot {
 			return whole;
 		}
 
+		// the outcome, which the core tells the player. when the update folder can't be written, neither can result.txt,
+		// so a failure then goes to the core in the environment.
 		void write_result( const std::string& client_folder, const std::string& version, bool applied,
 		                   const std::string& problem ) {
-			write_file( update_folder( client_folder ) + "/result.txt",
-			            version + "\n" + ( applied ? "applied" : "failed" ) + "\n" + problem + "\n" );
+			const std::string text = version + "\n" + ( applied ? "applied" : "failed" ) + "\n" + problem + "\n";
+
+			if( !write_file( result_path( client_folder ), text ) && !applied )
+				os::set_environment_variable( result_variable, text );
 		}
 
 		// the first line of a small text file, trimmed.
@@ -302,6 +314,9 @@ namespace p2sr::boot {
 		version.clear( );
 		problem.clear( );
 
+		// a restart from the game still has the last start's failure.
+		os::set_environment_variable( result_variable, { } );
+
 		if( !finish_interrupted( client_folder, problem ) ) {
 			const std::string mark = update_folder( client_folder ) + "/staged.txt";
 			write_result( client_folder, first_line( mark ), false, problem );
@@ -346,10 +361,12 @@ namespace p2sr::boot {
 
 	bool take_update_result( const std::string& client_folder, update_result_t& result ) {
 		result                 = { };
-		const std::string path = update_folder( client_folder ) + "/result.txt";
-		std::string       text;
+		const std::string path = result_path( client_folder );
 
-		if( !read_file( path, text, 4096 ) )
+		// the variable is this start's, so a file beside it is an older one.
+		std::string text = os::environment_variable( result_variable );
+
+		if( text.empty( ) && !read_file( path, text, 4096 ) )
 			return false;
 
 		std::error_code error;

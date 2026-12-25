@@ -19,9 +19,11 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ui_backend.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
@@ -64,6 +66,15 @@ namespace p2sr::tests {
 			} );
 		}
 
+		// the toasts that wait for the UI, which a test never draws.
+		std::ptrdiff_t waiting_toasts( ) {
+			const auto commands = UiBackend::instance( ).queued_commands( );
+
+			return std::count_if( commands.begin( ), commands.end( ), []( const auto& command ) {
+				return command.first == ui_command_t::kind_t::toast;
+			} );
+		}
+
 		// a client on a new folder creates it and starts a store session.
 		bool fresh_client_starts( const std::filesystem::path& root ) {
 			namespace fs = std::filesystem;
@@ -72,8 +83,9 @@ namespace p2sr::tests {
 			const auto        fresh  = std::make_unique< Client >( );
 			const std::string folder = ( root / "data" ).u8string( );
 			skip_trigger_update( folder );
-			const bool ok = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
-			                fs::is_directory( root / "data" );
+			const std::ptrdiff_t toasts = waiting_toasts( );
+			const bool           ok     = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
+			                fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
 
 			// a started client has a store session; cached_response waits
 			// for the queued session write to land.
@@ -88,6 +100,23 @@ namespace p2sr::tests {
 			return in_session && ok;
 		}
 
+		// a client whose log can be written, but no new file beside it, says that nothing is kept.
+		bool unwritable_folder_is_told( const std::filesystem::path& root ) {
+			const std::string folder = ( root / "unwritable" ).u8string( );
+			skip_trigger_update( folder );
+
+			// a folder stands where the client tries to write a file.
+			std::error_code error;
+			std::filesystem::create_directories( root / "unwritable" / "write_test.txt" / "taken", error );
+
+			const auto           client = std::make_unique< Client >( );
+			const std::ptrdiff_t toasts = waiting_toasts( );
+			const bool           told   = client->startup( { folder.c_str( ), false, false } ) && waiting_toasts( ) == toasts + 1;
+			client->shutdown( );
+
+			return told;
+		}
+
 		// a client starts only with a user data folder, creates it, lists
 		// failed installs in p2sr_status, refuses to enable what didn't
 		// install, and fires mode_changed.
@@ -99,7 +128,7 @@ namespace p2sr::tests {
 			const TempFolder temp{ "client" };
 			const fs::path   root = fs::u8path( temp.file( "client" ) );
 
-			if( !fresh_client_starts( root ) )
+			if( !fresh_client_starts( root ) || !unwritable_folder_is_told( root ) )
 				return false;
 
 			// a user data path that is a file can't hold anything, so the
@@ -115,17 +144,20 @@ namespace p2sr::tests {
 			if( client.startup( { nullptr, false, false } ) || client.started( ) )
 				return false;
 
+			const std::ptrdiff_t toasts = waiting_toasts( );
 			if( !client.startup( { blocked.c_str( ), false, false } ) || !client.started( ) )
 				return false;
 
-			if( client.errors( ).empty( ) )
+			// a toast says that nothing is kept.
+			if( client.errors( ).empty( ) || waiting_toasts( ) != toasts + 1 )
 				return false;
 
 			// the status names them.
 			std::string status;
 			client.print_status( &collect_line, &status );
 
-			if( status.find( "run history unavailable" ) == std::string::npos ||
+			if( status.find( "the user data folder can't be written" ) == std::string::npos ||
+			    status.find( "run history unavailable" ) == std::string::npos ||
 			    status.find( "frame_limiter" ) == std::string::npos )
 				return false;
 

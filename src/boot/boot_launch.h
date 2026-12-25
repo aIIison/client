@@ -92,6 +92,10 @@ namespace p2sr::boot {
 	// the last word.
 	void add_default_switches( std::vector< std::string >& command, std::size_t game_index );
 
+	// the folders that Steam's container keeps writable, ':' between them: those already listed, then the client's and
+	// the user data folder, each once. one with a ':' in its name can't be listed.
+	std::string writable_folders( std::string listed, const std::string& client_folder, const std::string& data_folder );
+
 	// the library folders listed in Steam's libraryfolders.vdf, both the
 	// current format ("path" keys) and the old one (numbered keys).
 	std::vector< std::string > steam_library_folders( const std::string& library_folders );

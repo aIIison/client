@@ -17,6 +17,7 @@
 #include "core_start.h"
 #include "events.h"
 #include "feature_table.h"
+#include "files.h"
 #include "game_modules.h"
 #include "os.h"
 #include "store_schema.h"
@@ -25,6 +26,7 @@
 #include "user_data.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -32,9 +34,30 @@
 #include <memory>
 #include <string>
 #include <system_error>
+#include <thread>
 
 // the client: its start and install order, the feature rows and the mode.
 namespace p2sr {
+	namespace {
+		// whether the client can write to the user data folder. it does what a save does, for up to half a second: an
+		// antivirus may hold a new file for a moment.
+		bool writable( const std::string& user_data ) {
+			const std::string path = user_data + "/write_test.txt";
+
+			for( int attempt = 0; attempt < 10; ++attempt ) {
+				if( write_file( path, "1" ) ) {
+					std::error_code ignored;
+					std::filesystem::remove( std::filesystem::u8path( path ), ignored );
+
+					return true;
+				}
+
+				std::this_thread::sleep_for( std::chrono::milliseconds{ 50 } );
+			}
+
+			return false;
+		}
+	}
 
 	Client g_client;
 
@@ -181,6 +204,13 @@ namespace p2sr {
 	}
 
 	void Client::install_store( ) {
+		// where the folder can't be written, nothing the player does is kept.
+		if( !writable( m_user_data ) ) {
+			m_errors.emplace_back( "the user data folder can't be written: times and settings aren't saved" );
+			m_ui.toast( "Your times and settings aren't saved: the client can't write to the user data folder",
+			            toast_t::warning );
+		}
+
 		require( m_store.open( m_user_data.c_str( ) ), "run history unavailable" );
 
 		// one session per client start: the menu's "This session" and the chambers' session attempts and best count
