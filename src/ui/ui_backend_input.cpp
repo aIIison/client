@@ -1,6 +1,7 @@
 #include "ui_backend.h"
 
 #include "callback.h"
+#include "elements/commit_field.h"
 #include "elements/find_field.h"
 #include "os.h"
 #include "screen_input.h"
@@ -92,10 +93,6 @@ namespace p2sr {
 		// cursor instead.
 		bool numpad_digit( os::key_t key ) noexcept {
 			return ( key >= os::key_t::numpad_0 && key <= os::key_t::numpad_9 ) || key == os::key_t::numpad_decimal;
-		}
-
-		bool text_field( const Rml::Element* element ) {
-			return element && element->GetTagName( ) == "input";
 		}
 
 		// is a text typed here? in a text field, or anywhere on a screen that takes all typing: the console, the chat.

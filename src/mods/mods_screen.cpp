@@ -377,10 +377,6 @@ namespace p2sr::mods {
 
 	// -- the keys --
 
-	bool ModsScreen::searching( ) const noexcept {
-		return m_sources.m_settings && m_sources.m_settings->search( ).searching( );
-	}
-
 	void ModsScreen::key( std::int32_t key, bool shift, bool control ) {
 		if( key == ui_key::escape ) {
 			escape( );
@@ -401,7 +397,7 @@ namespace p2sr::mods {
 			return;
 		}
 
-		// the search field's keys are its own, and the search lists its matches.
+		// the search field's keys are its own, and so are its matches'.
 		if( m_sources.m_settings && m_sources.m_settings->take_field_key( key ) )
 			return;
 
@@ -409,7 +405,7 @@ namespace p2sr::mods {
 		if( control && m_sources.m_settings )
 			m_sources.m_settings->own_page_key( m_model, page_id, key, shift, control );
 
-		if( control || searching( ) )
+		if( control || ( m_sources.m_settings && m_sources.m_settings->match_key( key ) ) )
 			return;
 
 		if( turning ) {

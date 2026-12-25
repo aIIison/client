@@ -167,7 +167,6 @@ namespace p2sr::mods {
 		void move_focus( std::int32_t key );
 		void act_on_focused( std::int32_t key, bool shift );
 		void modpacks_key( std::int32_t key, bool shift );
-		bool searching( ) const noexcept;
 
 		// whether a mod's row still is the one whose settings show.
 		bool viewed_gone( ) const noexcept;

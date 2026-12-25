@@ -99,7 +99,7 @@ namespace p2sr::game_options {
 		bool select_section( std::int32_t section );
 
 		// a match of Settings' search: the page opens at a section, with its row in view and highlighted until the
-		// page shows something else; a custom action's opens its editor. false for no page.
+		// page shows something else or a key goes on from it; a custom action's opens its editor. false for no page.
 		bool reveal( std::int32_t section, std::int32_t item );
 
 		// the custom actions' section, the page's last.
@@ -188,6 +188,7 @@ namespace p2sr::game_options {
 		void focus_edge( bool last );
 		void focus_section( std::int32_t section );
 		bool settings_focused( ) const noexcept;
+		void take_highlight( );
 		void clear_focused( );
 
 		// the next (1) or previous (-1) section, past the page's ends to the next page.

@@ -149,6 +149,85 @@ namespace p2sr::tests {
 			return unfolded && opened && others && ended;
 		}
 
+		// opens the first match of a search, as its Enter does.
+		bool open_match( settings::SettingsScreen& settings, const char* query ) {
+			settings.set_query( query );
+			const settings::search_result_t* match = settings.search( ).first_match( );
+
+			return match && settings.open_result( static_cast< std::size_t >( match->m_index ) );
+		}
+
+		// on the list the arrows go on from the row a search opened, Left steps it at once, and after a press on another
+		// row they go on from that one.
+		bool keys_follow_list_match( game_pages_t& pages ) {
+			auto& [ ui, config, settings, game, screen ] = pages;
+			const settings::SettingsModel& model         = settings.model( );
+
+			const bool opened = open_match( settings, "fps_max" );
+			settings.key( ui_key::down );
+			const bool next = model.focused( ) == option_row( screen, "cl_fov" ) && settings.highlight( ) == -1;
+			settings.key( ui_key::up );
+			const bool back = model.focused( ) == option_row( screen, "fps_max" );
+
+			const bool scale = open_match( settings, "render scale" );
+			settings.key( ui_key::left );
+			const bool stepped = std::fabs( game.m_variables[ "mat_viewportscale" ] - 0.95f ) < 1e-6f;
+
+			const bool again = open_match( settings, "fps_max" );
+			settings.press_row( option_row( screen, "display_mode" ), 0 );
+			settings.key( ui_key::down );
+			const bool pressed = model.focused( ) == option_row( screen, "display_mode" ) && model.showing_focus( );
+
+			const bool all = opened && next && back && scale && stepped && again && pressed;
+			if( !all )
+				std::printf( "\n  opened=%d next=%d back=%d scale=%d stepped=%d again=%d pressed=%d\n", opened, next, back,
+				             scale, stepped, again, pressed );
+
+			return all;
+		}
+
+		// on Keys & mouse too: from one of Settings' own rows, and from a key row. down and back up ends on the match.
+		bool keys_follow_page_match( game_pages_t& pages ) {
+			auto& [ ui, config, settings, game, screen ] = pages;
+			const settings::SettingsModel& rows          = settings.page_model( );
+
+			const bool own = open_match( settings, "m_rawinput" );
+			screen.key( ui_key::down, false, false );
+			const bool own_next = rows.focused( ) == option_row( screen, "m_pitch" ) && settings.highlight( ) == -1;
+			screen.key( ui_key::up, false, false );
+			const bool own_back = rows.focused( ) == option_row( screen, "m_rawinput" );
+
+			// the keys as a list, not the picture.
+			screen.show_map( false );
+			const auto jump = static_cast< std::int32_t >( screen.model( ).find( "+jump" ) );
+			const bool key  = open_match( settings, "jump" ) && screen.highlight( ) == jump;
+			screen.key( ui_key::down, false, false );
+			const bool onward = screen.focus( ) >= 0 && screen.focus( ) != jump && screen.highlight( ) == -1;
+			screen.key( ui_key::up, false, false );
+			const bool key_back = screen.focus( ) == jump;
+
+			const bool all = own && own_next && own_back && key && onward && key_back;
+			if( !all )
+				std::printf( "\n  own=%d own_next=%d own_back=%d key=%d onward=%d key_back=%d\n", own, own_next, own_back,
+				             key, onward, key_back );
+
+			return all;
+		}
+
+		// the keys go on from the row a search opened.
+		bool test_keys_after_search( ) {
+			game_pages_t pages;
+			if( !pages.install( ) || !pages.m_settings.open( ) )
+				return false;
+
+			pages.m_screen.fill( );
+			const bool list = keys_follow_list_match( pages );
+			const bool page = keys_follow_page_match( pages );
+			pages.m_screen.remove( );
+
+			return list && page;
+		}
+
 		// arrows step Video's Display rows, and Delete resets one.
 		bool keys_step_display_rows( game_pages_t& pages ) {
 			auto& [ ui, config, settings, game, screen ] = pages;
@@ -668,6 +747,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "game options keyboard", test_keyboard },
 		    { "game options keys page focus", test_keys_page_focus },
+		    { "game options keys after search", test_keys_after_search },
 		    { "game options deleted custom action", test_deleted_action },
 		    { "game options late binds", test_late_binds },
 		    { "game options undo restored defaults", test_restore_undo },

@@ -1,15 +1,6 @@
 /* The chamber panel (chamber_panel.rml): the card beside the challenge
    mode browser's table and the pause menu's chamber list. A screen places the
-   card (.detail) and puts its own buttons (.actions) under the panel. The
-   panel's controls never take RmlUi's focus or its Enter: the screen's keys
-   act on the panel's own focus, so nothing is pressed twice. */
-
-.detail .segment,
-.detail .button,
-.detail .toggle,
-.detail .dropdown-button {
-	tab-index: none;
-}
+   card (.detail) and puts its own buttons (.actions) under the panel. */
 
 /* its width is every browser's detail panel's (theme/browser.rcss). */
 .detail {

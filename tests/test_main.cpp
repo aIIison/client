@@ -65,6 +65,7 @@ namespace p2sr::tests {
 		    ui_tests,
 		    ui_images_tests,
 		    ui_input_tests,
+		    ui_focus_tests,
 		    hud_fit_tests,
 		    fold_motion_tests,
 		    hud_updates_tests,

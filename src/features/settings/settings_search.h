@@ -122,6 +122,14 @@ namespace p2sr::settings {
 		const search_result_t* first_match( ) const noexcept;
 		const search_result_t* match( std::size_t index ) const noexcept;
 
+		// the match Enter opens, by its result's index: the first one after a run, -1 without any. choose goes on to
+		// the next (1) or previous (-1) one; false at either end.
+		std::int32_t chosen( ) const noexcept {
+			return m_chosen;
+		}
+
+		bool choose( std::int32_t direction ) noexcept;
+
 		// whether every word of query is in one of the texts (null ones are skipped), without case; an
 		// empty query matches anything.
 		static bool matches( const char* query, const char* const* texts, std::size_t text_count ) noexcept;
@@ -135,7 +143,7 @@ namespace p2sr::settings {
 		// puts a row in place; it fades in again only if it changed.
 		void put( std::size_t index, const search_result_t& row ) noexcept;
 
-		// the count, matches, query and changed back to none; the rows stay.
+		// the count, matches, chosen one, query and changed back to none; the rows stay.
 		void reset( ) noexcept;
 
 		// the kept rows from there on show nothing.
@@ -146,11 +154,12 @@ namespace p2sr::settings {
 		std::size_t                                m_rows{ };
 
 		// what the search was, and what it found.
-		bool        m_changed{ };
-		std::size_t m_matches{ };
-		bool        m_truncated{ };
-		bool        m_by_place{ };
-		char        m_query[ max_query ]{ };
+		bool         m_changed{ };
+		std::size_t  m_matches{ };
+		std::int32_t m_chosen{ -1 };
+		bool         m_truncated{ };
+		bool         m_by_place{ };
+		char         m_query[ max_query ]{ };
 
 		// while run( ) walks a page: which one, and the headings added so far.
 		const search_page_t* m_page{ };

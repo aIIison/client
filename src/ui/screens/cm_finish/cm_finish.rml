@@ -116,7 +116,6 @@
 		.tab-tools { margin-left: auto; }
 		.board-tools { gap: 8dp; }
 		.board-tool.filter { gap: 8dp; margin-right: 6dp; }
-		.filter .toggle { tab-index: none; }
 		.board-tool.active { background-color: #5B9DFF20; color: #78AFFF; }
 		.board .table { gap: 0dp; }
 		/* the Splits tab's rows are the theme's table rows, like the lists
@@ -141,7 +140,6 @@
 		.finish-foot, .buttons { gap: 12dp; }
 		.buttons { flex: 1 1 0dp; flex-wrap: wrap; }
 		.menu { background-color: #00000000; border-color: #00000000; color: #B4B9C1; }
-		.button, .table-row, .dropdown-button, .icon-button { tab-index: none; }
 		@media (max-width: 1100dp) {
 			.finish-window { padding: 24dp; gap: 22dp; }
 			.finish-head, .finish-body { gap: 32dp; }

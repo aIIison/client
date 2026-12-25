@@ -691,17 +691,17 @@ namespace p2sr::tests {
 		}
 
 		// the arrows step through the comparisons; a change elsewhere shows on reopening.
-		bool compare_row_steps( cm::CmScreen& screen, timer::Timer& timer, Config& config ) {
-			const auto owner = static_cast< std::int32_t >( config.find( timer::compare_setting ) );
-			// Right on the closed row steps to the chosen board run, then wraps
-			// to the first entry; Left goes back.
-			screen.panel( ).dropdown( ).key( owner, ui_key::right );
+		bool compare_row_steps( cm::CmScreen& screen, timer::Timer& timer ) {
+			// Tab goes to the row; Right steps to the chosen board run, then
+			// wraps to the first entry; Left goes back.
+			screen.key( ui_key::tab );
+			screen.key( ui_key::right );
 			const bool run = timer.comparison( ) == timer::comparison_t::board_run &&
 			                 std::strcmp( screen.panel( ).comparison_text( ), "Board run" ) == 0;
-			screen.panel( ).dropdown( ).key( owner, ui_key::right );
+			screen.key( ui_key::right );
 			const bool stepped = run && timer.comparison( ) == timer::comparison_t::personal_best &&
 			                     std::strcmp( screen.panel( ).comparison_text( ), "Personal best" ) == 0;
-			screen.panel( ).dropdown( ).key( owner, ui_key::left );
+			screen.key( ui_key::left );
 			const bool back = timer.comparison( ) == timer::comparison_t::board_run &&
 			                  !screen.panel( ).choose_comparison( timer::comparison_count );
 
@@ -740,7 +740,7 @@ namespace p2sr::tests {
 				return false;
 
 			const bool listed  = compare_row_lists_and_picks( screen, events, config, store, timer );
-			const bool stepped = listed && compare_row_steps( screen, timer, config );
+			const bool stepped = listed && compare_row_steps( screen, timer );
 			screen.close( );
 			timer.remove( );
 

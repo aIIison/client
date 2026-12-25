@@ -115,7 +115,6 @@
 		   time and gain read as one line. */
 		.recent-row {
 			margin: 0dp -15dp;
-			tab-index: none;
 		}
 
 		.recent-row .col-num {

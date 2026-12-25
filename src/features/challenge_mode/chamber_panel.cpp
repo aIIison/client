@@ -377,7 +377,7 @@ namespace p2sr::cm {
 		return count > 0;
 	}
 
-	void ChamberPanel::step_comparison( std::int32_t, std::int32_t direction ) {
+	void ChamberPanel::step_comparison( std::int32_t direction ) {
 		setting_id_t          setting{ };
 		const setting_info_t* info = comparison_setting( setting );
 

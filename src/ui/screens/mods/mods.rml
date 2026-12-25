@@ -169,7 +169,7 @@
 
 		<div class="settings-main">
 			<div class="settings-bar">
-				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
+				<input type="text" find-field="" class="text-field search" placeholder="Search all settings" data-attr-value="query" data-attrif-leave-on-enter="chosen &gt;= 0" data-event-change="search(ev.value, ev.linebreak)" data-event-keydown="search_key(ev.key_identifier)"/>
 				<div class="button small" data-class-primary="by_place" data-event-click="by_place()">Changed by place</div>
 				<div class="button small" data-event-click="close()">Close<span class="kbd">Esc</span></div>
 				<div class="bar-layer" data-model="settings"><template src="p2sr-settings-bars"/></div>

@@ -25,7 +25,7 @@
 		<div class="segmented places">
 			<div class="segment" data-for="tab : places" data-class-selected="tab.index == place" data-event-click="set_place(tab.index)">{{ tab.label }}<span class="place-count" data-class-none="tab.count == 0">{{ tab.count }}</span></div>
 		</div>
-		<input type="text" find-field="" class="text-field action-search" style="tab-index: none;" placeholder="Search a key or an action" data-attr-value="action_query" data-event-change="search_actions(ev.value)" data-event-keydown="action_field_key(ev.key_identifier)"/>
+		<input type="text" find-field="" class="text-field action-search" placeholder="Search a key or an action" data-attr-value="action_query" data-event-change="search_actions(ev.value)" data-event-keydown="action_field_key(ev.key_identifier)"/>
 		<div class="segmented">
 			<div class="segment selected">Keyboard</div>
 			<div class="segment" data-event-click="show_list()">List</div>
@@ -110,7 +110,7 @@
 			<!-- the maps the open job works in -->
 			<div class="place-picker map-picker swap" data-class-hidden="!choosing_maps">
 				<keep-in-view data-attrif-on="choosing_maps"/>
-				<input type="text" class="text-field" style="tab-index: none;" placeholder="Search maps and chapters" data-attr-value="map_query" data-event-change="search_maps(ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
+				<input type="text" class="text-field" placeholder="Search maps and chapters" data-attr-value="map_query" data-event-change="search_maps(ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
 				<div class="place-picker-list">
 					<div class="place-pick" data-for="map : maps" data-class-checked="map.checked" data-class-focused="control == map.index + 100000" data-event-click="act(map.index + 100000)"><keep-in-view data-attrif-on="control == map.index + 100000"/><img src="/p2sr/theme/icons/check.tga"/><span>{{ map.name }}</span><span class="place-pick-where">{{ map.where }}</span></div>
 					<div class="empty-state swap" data-class-hidden="maps.size != 0">No map matches.</div>

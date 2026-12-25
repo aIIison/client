@@ -21,7 +21,8 @@
 		to check, history what its attempts bring, skipped_note what stays
 		behind, summary the PB and golds. import() builds every file's import
 		(applying, with progress in percent and progress_text) and closes
-		when it is done; close() goes back. Enter and Escape do the same (key()).
+		when it is done; close() goes back. key(): Enter does the main button
+		(choose, then import) and Escape closes.
 	-->
 	<style>
 		/* Settings stays in view behind it, darkened. */
@@ -216,7 +217,7 @@
 		<div class="column start swap" data-class-hidden="!empty">
 			<span class="text-5">Choose one or more splits files, or let the client find the Portal 2 splits LiveSplit opened lately. You check each file here before anything is imported.</span>
 			<div class="row">
-				<div class="button primary" data-class-disabled="busy" data-event-click="choose()">Choose files…</div>
+				<div class="button primary" data-class-disabled="busy" data-event-click="choose()">Choose files…<span class="kbd">Enter</span></div>
 				<div class="button" data-class-disabled="busy" data-event-click="find()">Find LiveSplit's files</div>
 			</div>
 			<span class="status swap" data-class-hidden="!busy">{{ progress_text }}…</span>

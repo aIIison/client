@@ -235,7 +235,7 @@ namespace p2sr::livesplit_import {
 			return m_skipped;
 		}
 
-		// keyboard: Enter imports, Escape closes.
+		// keyboard: Enter imports, or chooses files before there is one; Escape closes.
 		void key( std::int32_t key );
 
 	private:
@@ -278,7 +278,6 @@ namespace p2sr::livesplit_import {
 		bool        bind_model( );
 		static bool fill_dropdown( void* context, std::int32_t owner, Dropdown& dropdown );
 		static void pick_dropdown( void* context, std::int32_t owner, std::size_t index );
-		static void step_dropdown( void* context, std::int32_t owner, std::int32_t direction );
 
 		// the screen's events that take arguments or flip a value.
 		static void page_event( void* context, const char* const* arguments, std::size_t count );
