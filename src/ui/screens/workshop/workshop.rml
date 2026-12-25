@@ -1,0 +1,288 @@
+<rml>
+<head>
+	<title>Workshop</title>
+	<link type="text/template" href="../../theme/screen.rml"/>
+	<link type="text/template" href="../../theme/player_card.rml"/>
+	<link type="text/template" href="../../theme/profile_box.rml"/>
+	<link type="text/rcss" href="../../theme/player_card.rcss"/>
+	<link type="text/template" href="../../theme/run_badge.rml"/>
+	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<!--
+		The Workshop page, bound to the 'workshop' data model from
+		features/workshop. list is the tab (list_t); turn counts up when the
+		rows are other ones altogether. The rows go through a row-window:
+		only those in view and a few around them are bound, each at its own
+		place (row.index), 56dp apart. marked is the row the card shows; note
+		is what an empty list says, failed whether Retry helps, and missing why Steam's lists aren't there.
+		The texts of a map are a stranger's: they are bound as text only.
+	-->
+	<style>
+		/* every row is as tall as the pitch the row-window counts with. */
+		.map-list {
+			display: block;
+			flex: 1 1 0dp;
+			min-height: 0dp;
+			margin-bottom: 12dp;
+			overflow-y: auto;
+		}
+
+		.map-rows {
+			position: relative;
+		}
+
+		.map-rows .table-row {
+			position: absolute;
+			top: 0dp;
+			left: 0dp;
+			width: 100%;
+			height: 56dp;
+		}
+
+		/* a picture, or the plain box while there is none. */
+		.map-picture {
+			flex-shrink: 0;
+			width: 80dp;
+			height: 45dp;
+			margin-right: 16dp;
+			border-radius: 4dp;
+			overflow: hidden;
+			background-color: #FFFFFF0F;
+		}
+
+		.map-picture img {
+			width: 100%;
+			height: 100%;
+		}
+
+		.map-picture.large {
+			width: 256dp;
+			height: 144dp;
+			margin-right: 0dp;
+			border-radius: 6dp;
+		}
+
+		.picture-head {
+			width: 80dp;
+			margin-right: 16dp;
+			flex-shrink: 0;
+		}
+
+		.col-author,
+		.col-state {
+			flex-shrink: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.col-author {
+			width: 200dp;
+			margin-left: 20dp;
+		}
+
+		.col-state {
+			width: 100dp;
+			margin-left: 20dp;
+		}
+
+		.table-row .col-author,
+		.table-row .col-state {
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.detail {
+			gap: 22dp;
+			margin-bottom: 20dp;
+		}
+
+		.map-head {
+			gap: 20dp;
+			align-items: flex-start;
+		}
+
+		/* a long name takes three lines at most. */
+		.map-title {
+			flex: 1 1 0dp;
+			min-width: 0dp;
+			gap: 6dp;
+		}
+
+		.map-name {
+			max-height: 78dp;
+			line-height: 26dp;
+			overflow: hidden;
+			word-break: break-word;
+		}
+
+		.map-author {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.facts {
+			gap: 48dp;
+		}
+
+		.offline-line {
+			align-items: center;
+			padding: 0dp 15dp 12dp 15dp;
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.map-list .empty-state {
+			align-items: flex-start;
+			gap: 12dp;
+		}
+
+		.download-lines {
+			gap: 8dp;
+		}
+
+		.download-name {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			font-size: 13dp;
+			color: #B4B9C1;
+		}
+
+		.download-fill {
+			transition: width 0.2s quadratic-out;
+		}
+
+		.actions {
+			gap: 10dp;
+			flex-wrap: wrap;
+			align-items: center;
+		}
+
+		/* the vote the player gave. */
+		.vote.on img,
+		.vote.on:hover img {
+			image-color: #5B9DFF;
+		}
+
+		@media (max-aspect-ratio: 3/2) {
+			.col-author {
+				width: 120dp;
+			}
+
+			.map-picture.large {
+				width: 160dp;
+				height: 90dp;
+			}
+		}
+	</style>
+</head>
+<body template="p2sr-screen" data-model="workshop" data-event-keydown="key(ev.key_identifier, ev.shift_key)">
+	<div class="row spread screen-header">
+		<div class="row" style="gap: 16dp;">
+			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
+			<div class="screen-heading">
+				<span class="screen-title">Workshop</span>
+				<span class="screen-subtitle">{{ subtitle }}</span>
+			</div>
+		</div>
+		<div class="screen-actions">
+			<div class="run-badge-at large"><template src="p2sr-run-badge"/></div>
+			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
+		</div>
+	</div>
+
+	<div class="row spread browser-tools screen-body">
+		<div class="search-box">
+			<input type="text" find-field="" class="text-field search-field" placeholder="Search maps" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+			<img class="search-icon" src="../../theme/icons/search.tga"/>
+		</div>
+		<div class="segmented">
+			<div class="segment" data-class-selected="list == 0" data-event-click="list(0)">Subscribed</div>
+			<div class="segment" data-class-selected="list == 1" data-event-click="list(1)">On this PC</div>
+			<div class="segment" data-class-selected="list == 2" data-event-click="list(2)">Popular</div>
+			<div class="segment" data-class-selected="list == 3" data-event-click="list(3)">New</div>
+		</div>
+	</div>
+
+	<div class="row grow main screen-body">
+		<div class="column grow list">
+			<div class="row spread offline-line reveal" data-class-hidden="missing == '' || list != 1">
+				<span>{{ missing }} Only the maps on this PC are here.</span>
+				<div class="button small" data-event-click="retry()">Retry<span class="kbd">R</span></div>
+			</div>
+			<div class="table-head">
+				<span class="picture-head"/>
+				<span class="col-name">Map</span>
+				<span class="col-author">Author</span>
+				<span class="col-state"/>
+				<span class="col-time">PB</span>
+			</div>
+			<page-turn class="map-list" data-attr-page="turn">
+				<row-window data-attr-rows="total" data-attr-first="first" data-attr-capacity="capacity" data-attr-index="marked" data-attr-serial="serial" nearest="" data-event-windowchange="scroll(ev.first)" pitch="56"/>
+				<div class="map-rows">
+					<div class="table-row" data-for="row : rows" p2sr-layout-boundary="1" data-style-top="(row.index * 56) + 'dp'" data-class-selected="row.index == marked" data-event-click="mark(row.index)" data-event-dblclick="play()">
+						<div class="map-picture"><img class="reveal" data-class-hidden="row.picture == ''" data-attr-src="row.picture"/></div>
+						<span class="col-name">{{ row.name }}</span>
+						<span class="col-author">{{ row.author }}</span>
+						<span class="col-state">{{ row.state }}</span>
+						<span class="col-time lead mono" data-class-empty="row.pb == '—'">{{ row.pb }}</span>
+					</div>
+				</div>
+				<div class="column empty-state swap" data-class-hidden="!empty">
+					<span>{{ note }}</span>
+					<div class="button small swap" data-class-hidden="!failed" data-event-click="retry()">Retry<span class="kbd">R</span></div>
+				</div>
+			</page-turn>
+		</div>
+
+		<div class="card detail swap" data-class-hidden="marked &lt; 0">
+			<div class="row map-head">
+				<div class="map-picture large"><img class="reveal" data-class-hidden="picture == ''" data-attr-src="picture"/></div>
+				<div class="column map-title">
+					<span class="card-title map-name">{{ name }}</span>
+					<span class="body-s text-3 map-author">{{ author }}</span>
+				</div>
+			</div>
+
+			<div class="row facts">
+				<div class="stat small"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="pb == '—'">{{ pb }}</div></div>
+				<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-empty="file_size == '—'">{{ file_size }}</div></div>
+			</div>
+
+			<div class="column download-lines swap" data-class-hidden="!downloading">
+				<div class="row spread">
+					<span class="download-name">Downloading {{ download_name }}</span>
+					<span class="caption text-3 mono">{{ download_text }}</span>
+				</div>
+				<div class="download">
+					<div class="download-bar"><div class="download-fill" data-style-width="download_percent + '%'"><span/></div></div>
+					<div class="button small" data-event-click="cancel_download()">Cancel<span class="kbd">D</span></div>
+				</div>
+			</div>
+
+			<div class="row actions">
+				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/><span class="swap" data-class-hidden="!here">Play</span><span class="swap" data-class-hidden="here">Download and play</span><span class="kbd on-accent">Enter</span></div>
+				<div class="button swap" data-class-hidden="here || downloading" data-class-disabled="missing != ''" data-event-click="download()">Download<span class="kbd">D</span></div>
+				<div class="button" data-class-disabled="missing != ''" data-event-click="subscribe()"><span class="swap" data-class-hidden="subscribed">Subscribe</span><span class="swap" data-class-hidden="!subscribed">Unsubscribe</span><span class="kbd">S</span></div>
+				<icon-button class="button medium icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != ''" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
+				<icon-button class="button medium icon-button vote" data-class-on="vote == 2" data-class-disabled="missing != ''" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
+			</div>
+		</div>
+	</div>
+
+	<div class="row spread footer screen-footer">
+		<div class="hints">
+			<span class="hint"><span class="kbd">↑↓</span>Select</span>
+			<span class="hint"><span class="kbd">←→</span>List</span>
+			<span class="hint"><span class="kbd">Ctrl+F</span>Search</span>
+			<span class="hint"><span class="kbd">Enter</span>Play</span>
+			<span class="hint"><span class="kbd">D</span>Download, or cancel it</span>
+			<span class="hint"><span class="kbd">S</span>Subscribe</span>
+			<span class="hint"><span class="kbd">T</span>Thumbs up</span>
+			<span class="hint"><span class="kbd">Shift+T</span>Thumbs down</span>
+			<span class="hint"><span class="kbd">Esc</span>Back</span>
+		</div>
+	</div>
+</body>
+</rml>

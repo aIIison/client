@@ -1,0 +1,87 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// the maps of the Workshop page: what is known of one, what the page asks for and what it is told, and how a map is
+// written in a row. Free of the UI and of Steam.
+namespace p2sr::workshop {
+	// the page's lists, in the order of its tabs.
+	enum class list_t : std::int32_t {
+		subscribed,
+		on_this_pc,
+		popular,  // Steam's trend of the last 7 days
+		newest,
+		count
+	};
+
+	// a list whose maps all come at once, so the page itself searches it.
+	constexpr bool whole_list( list_t list ) noexcept {
+		return list == list_t::subscribed || list == list_t::on_this_pc;
+	}
+
+	enum class vote_t : std::int32_t {
+		none,
+		up,
+		down
+	};
+
+	// one single player map. its texts are as strangers wrote them.
+	struct map_t {
+		std::uint64_t m_id{ };  // its file's number, the one in its path: a new version of a map is another one
+		std::string   m_name;
+		std::string   m_author;
+		std::string   m_picture;  // the address of its picture; empty without one
+		std::string   m_file;     // "workshop/<number>/<file>", as the game starts it; empty while it isn't on this PC
+		std::int64_t  m_size{ };  // in bytes; 0 while unknown
+		bool          m_subscribed{ };
+	};
+
+	// what the page asks for: a page of a list, from 1 on.
+	struct request_t {
+		std::uint32_t m_number;  // the answer carries it back
+		list_t        m_list;
+		const char*   m_search;  // popular and newest: only maps with this text; borrowed, "" for all
+		std::int32_t  m_page;
+	};
+
+	struct answer_t {
+		std::uint32_t        m_number{ };
+		std::vector< map_t > m_maps;     // in the list's order
+		bool                 m_more{ };  // another page follows
+		std::string          m_problem;  // why there are no maps, as the page says it; empty when all went well
+	};
+
+	// the download that runs, or the last one that ended.
+	struct download_t {
+		enum class state_t : std::uint8_t {
+			none,
+			running,
+			done,
+			failed
+		};
+
+		std::uint64_t m_id{ };
+		char          m_name[ 128 ]{ };  // the map's
+		state_t       m_state{ state_t::none };
+		std::int64_t  m_received{ };
+		std::int64_t  m_total{ };         // 0 while unknown
+		char          m_file[ 128 ]{ };   // done: the map_t::m_file it has now
+		char          m_problem[ 96 ]{ };  // failed: why, as the page says it
+	};
+
+	// how much of a download is there, in whole percent.
+	std::int32_t download_percent( const download_t& download ) noexcept;
+
+	// a text from a stranger as one line: no control characters, nothing that turns the direction of what follows, no
+	// broken bytes. instead when nothing is left.
+	std::string clean_line( const std::string& text, const char* instead );
+
+	// adds a page's maps with clean texts, without those already there: a list moves on between two pages.
+	void add_maps( std::vector< map_t >& maps, std::vector< map_t > page );
+
+	// the indexes of the maps whose name, author or number holds the search, in their order.
+	void find_maps( const std::vector< map_t >& maps, const char* search, std::vector< std::size_t >& found );
+}

@@ -59,6 +59,7 @@ src/
     demos/             recording, signing, stamping and playing demos, and the Demos screen
     demo_files/        reading what a demo or a map file holds; changes nothing in the game
     hud/               HUD elements, HUD editor, crosshair, share codes
+    workshop/          the Workshop page: its lists, the pictures and what it asks of Steam
     menus/             main menu, pause menu and what the menu screens share
     loading/           boot, loading and restart screens, and coming back after a restart
     settings/          the Settings screen, its pages' layout (settings_layout.cpp) and its rows
@@ -114,7 +115,7 @@ console commands in `x_commands.cpp`, and a file of its own for each bigger subj
 | `run( )` | timer, restart, instant restart, ghost, route line, fullgame timer, a workshop map's time, Run mode; starting a map | `run_part`, `run_start`, `run_instant` |
 | `tools( )` | practice tools, split triggers, viewsnaps | `tools_part`, `tools_practice`, `tools_viewsnaps` |
 | `hud( )` | HUD, its editor, crosshair | `hud_part` |
-| `menus( )` | main menu, challenge mode browser, leaderboards; Full game and Practice; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
+| `menus( )` | main menu, challenge mode browser, leaderboards; Full game, Practice and Workshop; pause menu; pre-run check; console | `menus_part`, `menus_browser`, `menus_fullgame`, `menus_pause`, `menus_preflight`, `menus_console` |
 | `demos( )` | recording, the Demos screen, playback, watching, what a demo is stamped with | `demos_part`, `demos_play`, `demos_stamps` |
 | `coop( )` | coop link, Solo Co-op, lobby, host swap, chat, recorded partner | `coop_part`, `coop_lobby`, `coop_partner` |
 | `imports( )` | SAR and LiveSplit imports | `import_part` |

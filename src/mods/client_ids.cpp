@@ -33,6 +33,7 @@
 #include "viewsnaps/viewsnaps_page.h"
 #include "viewsnaps/viewsnaps_panel.h"
 #include "workshop/workshop_finish.h"
+#include "workshop/workshop_screen.h"
 
 #include <algorithm>
 
@@ -70,6 +71,7 @@ namespace p2sr::mods {
 		    viewsnaps::ViewsnapsPanel::model_name,
 		    game_options::KeyMapScreen::model_name,
 		    viewsnaps::ViewsnapHud::model_name,
+		    workshop::WorkshopScreen::model_name,
 		    "cm",
 		    "menu",
 		    "game_options",
@@ -104,6 +106,7 @@ namespace p2sr::mods {
 		    settings::SessionPanel::screen_id,
 		    viewsnaps::ViewsnapsPage::screen_id,
 		    viewsnaps::ViewsnapsPanel::screen_id,
+		    workshop::WorkshopScreen::screen_id,
 		};
 
 		return ids;

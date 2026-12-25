@@ -25,6 +25,7 @@ namespace p2sr::menu {
 		challenge_mode,
 		fullgame,
 		practice,
+		workshop,
 		demos,
 		settings,
 		quit,

@@ -364,22 +364,24 @@ namespace p2sr {
 		return data && size >= sizeof( signature ) && std::memcmp( data, signature, sizeof( signature ) ) == 0;
 	}
 
-	bool decode_png( const std::uint8_t* data, std::size_t size, image_t& out, bool premultiplied ) {
+	bool decode_picture( const std::uint8_t* data, std::size_t size, std::int32_t max_side, image_t& out ) {
 		out = { };
 
-		if( !png_file( data, size ) || size > static_cast< std::size_t >( ( std::numeric_limits< int >::max )( ) ) )
+		if( !data || size > static_cast< std::size_t >( ( std::numeric_limits< int >::max )( ) ) )
+			return false;
+
+		// its size stands at the start of the file.
+		const int length   = static_cast< int >( size );
+		int       width    = 0;
+		int       height   = 0;
+		int       channels = 0;
+
+		if( !stbi_info_from_memory( data, length, &width, &height, &channels ) || width > max_side || height > max_side )
 			return false;
 
 		// always as RGBA, whatever the file holds.
-		int width    = 0;
-		int height   = 0;
-		int channels = 0;
-
-		stb_pixels_t pixels{ stbi_load_from_memory( data, static_cast< int >( size ), &width, &height, &channels, 4 ) };
+		const stb_pixels_t pixels{ stbi_load_from_memory( data, length, &width, &height, &channels, 4 ) };
 		if( !pixels.m_pixels || width <= 0 || height <= 0 )
-			return false;
-
-		if( width > max_image_side || height > max_image_side )
 			return false;
 
 		// into the caller's own buffer.
@@ -388,8 +390,17 @@ namespace p2sr {
 		out.m_height            = height;
 		out.m_pixels.assign( pixels.m_pixels, pixels.m_pixels + count * 4 );
 
+		return true;
+	}
+
+	bool decode_png( const std::uint8_t* data, std::size_t size, image_t& out, bool premultiplied ) {
+		out = { };
+
+		if( !png_file( data, size ) || !decode_picture( data, size, max_image_side, out ) )
+			return false;
+
 		if( premultiplied )
-			premultiply_alpha( out.m_pixels.data( ), count );
+			premultiply_alpha( out.m_pixels.data( ), out.m_pixels.size( ) / 4 );
 
 		return true;
 	}

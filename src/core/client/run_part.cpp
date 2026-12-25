@@ -429,6 +429,7 @@ namespace p2sr {
 		menus.m_cm.set_badge( badge );
 		menus.m_fullgame_menu.set_badge( badge );
 		menus.m_practice.set_badge( badge );
+		menus.m_workshop_page.set_badge( badge );
 		m_client->demos( ).m_demos_screen.set_badge( badge );
 		menus.m_pause.set_badge( badge );
 		m_client->loading( ).m_loading.set_badge( badge );

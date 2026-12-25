@@ -103,7 +103,7 @@ namespace p2sr::sandbox {
 	void Sandbox::start_screen( ) {
 		// the screens with the profile box in their top bar.
 		if( m_options.m_cm || m_options.m_fullgame_menu || m_options.m_practice || m_options.m_demos ||
-		    m_options.m_pause || m_options.m_coop_lobby )
+		    m_options.m_pause || m_options.m_coop_lobby || !m_options.m_workshop.empty( ) )
 			start_player( );
 
 		// one screen: the first the options ask for, else the document.
@@ -130,6 +130,10 @@ namespace p2sr::sandbox {
 		else if( m_options.m_demos ) {
 			if( !m_demos.start( m_options.m_badge ) )
 				std::printf( "the Demos screen couldn't start\n" );
+		}
+		else if( !m_options.m_workshop.empty( ) ) {
+			if( !m_workshop.start( m_options.m_badge, m_options.m_workshop ) )
+				std::printf( "the Workshop page couldn't start\n" );
 		}
 		else if( m_options.m_custom_actions )
 			start_custom_actions( );

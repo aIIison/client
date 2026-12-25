@@ -16,6 +16,7 @@
 #include "sample_modpacks.h"
 #include "sample_custom_actions.h"
 #include "sample_viewsnaps.h"
+#include "sample_workshop.h"
 #include "sample_sar_import.h"
 #include "sample_mods.h"
 #include "sample_practice.h"
@@ -135,6 +136,7 @@ namespace p2sr::sandbox {
 		std::string m_practice_partner;
 		std::string m_practice_takeover;
 		bool        m_demos{ };
+		std::string m_workshop;  // --workshop [empty|offline|download]; "full" without a word
 
 		// --gpu nvidia|amd [off|on|boost]: the GPU Video's latency rows pretend the game has; none
 		// without
@@ -429,6 +431,9 @@ namespace p2sr::sandbox {
 
 		// --demos: the Demos screen over a dozen sample demos.
 		SampleDemos m_demos;
+
+		// --workshop: the Workshop page over made-up maps.
+		SampleWorkshop m_workshop;
 
 		// the game's options and Keys & mouse in Settings over a made-up game.
 		SampleGameOptions   m_game_options;

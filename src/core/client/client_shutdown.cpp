@@ -185,6 +185,7 @@ namespace p2sr {
 		demos( ).m_playback.remove( );
 		menus( ).m_fullgame_menu.remove( );
 		menus( ).m_practice.remove( );
+		menus( ).m_workshop_page.remove( );
 
 		// the Demos screen deletes through Demos (removed above); a Delete after that just fails, since it needs
 		// Demos' worker.

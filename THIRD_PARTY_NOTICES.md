@@ -111,9 +111,9 @@ folder's files with the same selection, and update its section here.
 - **SHA-256 of `stb_image.h`:** `dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020`
   (278,442 bytes)
 - **Vendored:** `stb_image.h`, unmodified. `stb_image.c` is ours: it holds the implementation.
-- **Built as:** static library `stb_image` with `STBI_ONLY_PNG`, `STBI_NO_STDIO`, `STBI_NO_HDR`,
-  `STBI_NO_LINEAR`, `STBI_MAX_DIMENSIONS=8192` and `STBI_NO_FAILURE_STRINGS`. Only the
-  crosshair and quickhud images (#781) use it.
+- **Built as:** static library `stb_image` with `STBI_ONLY_PNG`, `STBI_ONLY_JPEG`, `STBI_NO_STDIO`,
+  `STBI_NO_HDR`, `STBI_NO_LINEAR`, `STBI_MAX_DIMENSIONS=8192` and `STBI_NO_FAILURE_STRINGS`. The
+  crosshair and quickhud images (#781) and the Workshop page's pictures (#1906) use it.
 - **License:** the end of `stb_image.h`: public domain (Unlicense) or MIT, at the user's choice.
 
 ## Monocypher 4.0.3

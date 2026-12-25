@@ -25,6 +25,7 @@ namespace p2sr::menu {
 		    { "challenge_mode", "Challenge mode" },
 		    { "fullgame", "Full game" },
 		    { "practice", "Practice" },
+		    { "workshop", "Workshop" },
 		    { "demos", "Demos" },
 		    { "settings", "Settings" },
 		};

@@ -142,6 +142,26 @@ namespace p2sr {
 		return actions;
 	}
 
+	void MenusPart::install_workshop_page( ) {
+		workshop::page_sources_t sources{ };
+		sources.m_ui      = &m_client->ui( );
+		sources.m_events  = &m_client->events( );
+		sources.m_pb      = menus_callback< &MenusPart::workshop_pb >;
+		sources.m_context = m_client;
+
+		const bool installed = m_workshop_page.install( sources );
+
+		m_client->require( installed, "the Workshop page couldn't start: the UI refused its document or data" );
+	}
+
+	// each version of a map has a PB of its own, under its whole path.
+	std::int32_t MenusPart::workshop_pb( const workshop::map_t& map ) const {
+		chamber_stats_t stats{ };
+		const bool      played = m_client->store( ).chamber( lowercase( map.m_file ).c_str( ), workshop::category, stats );
+
+		return played ? stats.m_pb_ticks : no_time;
+	}
+
 	void MenusPart::install_player_card( ) {
 		m_client->require( m_player_card.install( player_card_sources( ) ),
 		                   "player card unavailable: the UI refused its data" );
@@ -210,6 +230,9 @@ namespace p2sr {
 
 		if( wanted == practice::PracticeScreen::screen_id )
 			return m_practice.open( );
+
+		if( wanted == workshop::WorkshopScreen::screen_id )
+			return m_workshop_page.open( );
 
 		if( wanted == demos::DemosScreen::screen_id )
 			return m_client->demos( ).m_demos_screen.open( );

@@ -1,5 +1,6 @@
 #include "ui_image.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace p2sr {
@@ -171,6 +172,87 @@ namespace p2sr {
 			return decode_jpeg( data, size, out );
 
 		return decode_tga( data, size, out );
+	}
+
+	// -- scaling --
+
+	namespace {
+		// the part of a picture one pixel of the scaled one covers, in the picture's pixels.
+		struct area_t {
+			float m_left;
+			float m_top;
+			float m_right;
+			float m_bottom;
+		};
+
+		// how much of the pixel that starts at place lies between from and to.
+		float covered( std::int32_t place, float from, float to ) noexcept {
+			const float start = static_cast< float >( place );
+
+			return std::min( to, start + 1.0f ) - std::max( from, start );
+		}
+
+		// the mean of the pixels in the area, each by how much of it the area covers.
+		void write_mean( const image_t& picture, const area_t& area, std::uint8_t* target ) noexcept {
+			float sums[ 4 ]{ };
+			float weights{ };
+
+			const auto last_row    = std::min( static_cast< std::int32_t >( area.m_bottom ), picture.m_height - 1 );
+			const auto last_column = std::min( static_cast< std::int32_t >( area.m_right ), picture.m_width - 1 );
+
+			for( auto y = static_cast< std::int32_t >( area.m_top ); y <= last_row; ++y ) {
+				const float down = covered( y, area.m_top, area.m_bottom );
+
+				for( auto x = static_cast< std::int32_t >( area.m_left ); x <= last_column; ++x ) {
+					const float       weight = down * covered( x, area.m_left, area.m_right );
+					const std::size_t pixel  = static_cast< std::size_t >( y ) * static_cast< std::size_t >( picture.m_width ) +
+					                          static_cast< std::size_t >( x );
+
+					for( std::size_t channel = 0; channel < 4; ++channel )
+						sums[ channel ] += weight * picture.m_pixels[ pixel * 4 + channel ];
+
+					weights += weight;
+				}
+			}
+
+			for( std::size_t channel = 0; channel < 4; ++channel )
+				target[ channel ] = static_cast< std::uint8_t >( sums[ channel ] / weights + 0.5f );
+		}
+	}
+
+	image_t scaled_to_fill( const image_t& picture, std::int32_t width, std::int32_t height ) {
+		if( picture.m_pixels.empty( ) || width <= 0 || height <= 0 )
+			return { };
+
+		image_t scaled;
+		scaled.m_width  = width;
+		scaled.m_height = height;
+		scaled.m_pixels.resize( static_cast< std::size_t >( width ) * static_cast< std::size_t >( height ) * 4 );
+
+		// how many of the picture's pixels one of the scaled ones is wide: the side that fits tighter decides.
+		const float across = static_cast< float >( picture.m_width ) / static_cast< float >( width );
+		const float down   = static_cast< float >( picture.m_height ) / static_cast< float >( height );
+		const float step   = std::min( across, down );
+
+		// where the part that shows starts.
+		const float left = ( static_cast< float >( picture.m_width ) - step * static_cast< float >( width ) ) * 0.5f;
+		const float top  = ( static_cast< float >( picture.m_height ) - step * static_cast< float >( height ) ) * 0.5f;
+
+		std::uint8_t* target = scaled.m_pixels.data( );
+
+		for( std::int32_t y = 0; y < height; ++y ) {
+			for( std::int32_t x = 0; x < width; ++x, target += 4 ) {
+				area_t area{ };
+				area.m_left   = left + step * static_cast< float >( x );
+				area.m_top    = top + step * static_cast< float >( y );
+				area.m_right  = area.m_left + step;
+				area.m_bottom = area.m_top + step;
+
+				write_mean( picture, area, target );
+			}
+		}
+
+		return scaled;
 	}
 
 	void premultiply_alpha( std::uint8_t* rgba, std::size_t pixels ) noexcept {

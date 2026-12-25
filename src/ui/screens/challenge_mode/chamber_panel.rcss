@@ -392,26 +392,6 @@
 	color: #9BA1AB;
 }
 
-.download {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 12dp;
-}
-
-.download-bar {
-	flex: 1 1 0dp;
-	height: 6dp;
-	border-radius: 3dp;
-	background-color: #2C3038;
-}
-
-.download-fill {
-	height: 6dp;
-	border-radius: 3dp;
-	background-color: #5B9DFF;
-}
-
 /* the attempt stats, under their own heading. */
 .panel-stats {
 	gap: 10dp;

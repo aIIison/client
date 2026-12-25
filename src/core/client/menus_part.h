@@ -15,6 +15,7 @@
 #include "run/preflight_screen.h"
 #include "settings/session_panel.h"
 #include "workshop/workshop_finish.h"
+#include "workshop/workshop_screen.h"
 
 namespace p2sr {
 
@@ -33,6 +34,7 @@ namespace p2sr {
 		void install_workshop_finish( );
 		void install_fullgame( );
 		void install_practice( );
+		void install_workshop_page( );
 		void install_pause( );
 		void install_console( );
 		void install_preflight( );  // after run mode: every run badge opens the check
@@ -105,6 +107,8 @@ namespace p2sr {
 		bool compare_with_run( const char* map, std::int32_t row );
 
 		// -- the run-finished panel (menus_browser.cpp) --
+
+		std::int32_t workshop_pb( const workshop::map_t& map ) const;
 
 		cm::finish_actions_t finish_actions( ) const;
 
@@ -219,6 +223,7 @@ namespace p2sr {
 		workshop::FinishScreen   m_workshop_finish;  // and a workshop map's
 		fullgame::FullgameScreen m_fullgame_menu;    // the Fullgame screen the menu opens
 		practice::PracticeScreen m_practice;         // the Practice screen the menu opens
+		workshop::WorkshopScreen m_workshop_page;    // the Workshop page the menu opens
 
 		// the leaderboards row: the leaderboard client and its worker, and what
 		// the CM browser and the menu show from it.

@@ -30,6 +30,7 @@ practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` re
 choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
 host swap, `warning` something that keeps an attempt from counting, `info` something that only
 keeps it from showing as verified, `reset` a setting back to its default, `friend` a Steam friend, `star` a starred (favourite) friend,
+`workshop` the Workshop page, `thumb-up` and `thumb-down` a vote on a map,
 `edit`, `duplicate`, `delete` (also Remove), `clear` (a key's binding), `export`, `folder`,
 `reload` (read files again: Modpacks' Reload) and `chevron-up` / `chevron-down` (move) a row's
 action; `sliders` beside a row opens that row's settings (a mod's, on Mods). A new meaning gets a new icon.
@@ -127,7 +128,7 @@ How each screen follows them:
 | CM finish | Restart, or move on | Restart (R, Enter) | One window: level select, run summary, board (shared rows) |
 | Workshop map's end | Restart, or leave | Restart (R, Enter) | A 720dp window over the paused map: the time, the PB and the buttons |
 | Fullgame | Pick a category and start | Play (Enter) | 560dp categories, the category card filling the rest |
-| Practice, Demos | Pick a map or demo and act on it | Start / Play (Enter) | The browser layout: list and 680dp panel |
+| Practice, Workshop, Demos | Pick a map or demo and act on it | Start / Play (Enter) | The browser layout: list and 680dp panel |
 | Coop lobby | Pick a course chamber, invite, start | Start (Enter) | The chamber table filling the width, the lobby as a 680dp panel beside it; one compact line per friend with an Invite icon button |
 | Settings, Session settings | Find and change a setting | The row's own control | 280dp navigation at the body-l size on 38dp rows, the page filling the rest; Session settings a 720dp panel beside the pause menu |
 

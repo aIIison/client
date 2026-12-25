@@ -117,6 +117,7 @@ namespace p2sr::tests {
 	test_table_t menus_tests( ) noexcept;
 	test_table_t fullgame_runs_tests( ) noexcept;
 	test_table_t demos_screen_tests( ) noexcept;
+	test_table_t workshop_page_tests( ) noexcept;
 	test_table_t hud_tests( ) noexcept;
 	test_table_t hud_layout_tests( ) noexcept;
 	test_table_t hud_editor_tests( ) noexcept;

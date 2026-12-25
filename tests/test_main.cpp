@@ -104,6 +104,7 @@ namespace p2sr::tests {
 		    menus_tests,
 		    fullgame_runs_tests,
 		    demos_screen_tests,
+		    workshop_page_tests,
 		    hud_tests,
 		    hud_layout_tests,
 		    hud_editor_tests,
