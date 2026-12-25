@@ -1,6 +1,7 @@
 #include "cm_maps.h"
 #include "files.h"
 #include "json.h"
+#include "linux_build.h"
 #include "store.h"
 #include "store_schema.h"
 #include "test_support.h"
@@ -10,13 +11,17 @@
 #include <sqlite3.h>
 
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
+#include <functional>
 #include <set>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <type_traits>
 
 namespace p2sr::tests {
@@ -1174,6 +1179,40 @@ namespace p2sr::tests {
 			return !write_file_durable( folder.file( "missing/state.ini" ), "x" );
 		}
 
+		void let_go_later( std::ifstream& held ) {
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 30 } );
+			held.close( );
+		}
+
+		// saves over a file that another program lets go of a moment later.
+		bool save_while_held( const std::string& path, const char* text ) {
+			std::ifstream held{ fs::u8path( path ) };
+			std::thread   other{ let_go_later, std::ref( held ) };
+			const bool    saved = write_file( path, text );
+			other.join( );
+
+			return saved && read_text( path ) == text;
+		}
+
+		// an antivirus holds a file for a moment after a save. the next save waits for it, and leaves the old file whole
+		// when it stays held, which only Windows cares about.
+		bool test_write_file_held( ) {
+			TempFolder        folder{ "held_file" };
+			const std::string path  = folder.file( "state.ini" );
+			bool              saved = false;
+
+			// a busy PC may let go of it too late, so one of ten is enough.
+			for( int attempt = 0; attempt < 10 && !saved; ++attempt )
+				saved = write_file( path, "old" ) && save_while_held( path, "new" );
+
+			// held for good.
+			std::ifstream held{ fs::u8path( path ) };
+			const bool    replaced = write_file( path, "newer" );
+			const bool    whole    = read_text( path ) == ( replaced ? "newer" : "new" );
+
+			return saved && held && replaced == os::linux_build && whole && folder.count( "state.ini.tmp" ) == 0;
+		}
+
 		constexpr test_t tests[]{
 		    { "store_closed", test_store_closed },
 		    { "store_history", test_store_history },
@@ -1195,6 +1234,7 @@ namespace p2sr::tests {
 		    { "cm_maps", test_cm_maps },
 		    { "json_writer", test_json_writer },
 		    { "write_file_durable", test_write_file_durable },
+		    { "write_file_held", test_write_file_held },
 		};
 	}
 

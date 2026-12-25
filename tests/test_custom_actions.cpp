@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -312,6 +313,26 @@ namespace p2sr::tests {
 			        R"([{ "id": 0, "name": "x", "mode": "press" }, { "id": 4, "name": "ok", "mode": "toggle", "steps": [ { "kind": "game_action", "row": "+duck" }, { "kind": "game_action", "row": "+use" } ] }])",
 			        parsed ) &&
 			    parsed.size( ) == 1 && parsed[ 0 ].m_id == 4 && parsed[ 0 ].m_steps.size( ) == 1;
+
+			return ok;
+		}
+
+		// a change made while another program holds the file, which Windows then refuses to replace, gets into it as the
+		// client ends.
+		bool test_held_file( ) {
+			bool          ok    = false;
+			const auto    bench = make_bench( ok );
+			CustomActions again;
+
+			ok = ok && bench->actions.add( "One" ) == 1;
+			std::ifstream held{ std::filesystem::u8path( bench->folder.file( CustomActions::file_name ) ) };
+			ok = ok && held && bench->actions.add( "Two" ) == 2;
+			held.close( );
+
+			// the next start has both.
+			bench->actions.remove( );
+			ok = ok && again.install( bench->config, bench->folder.path( ) ) && again.actions( ).size( ) == 2;
+			again.remove( );
 
 			return ok;
 		}
@@ -938,6 +959,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "custom actions bind command", &test_bind_command },
 		    { "custom actions storage", &test_storage },
+		    { "custom actions held file", &test_held_file },
 		    { "custom actions migration", &test_migration },
 		    { "custom actions renamed commands", test_renamed_commands },
 		    { "custom actions press toggle hold", &test_modes },
