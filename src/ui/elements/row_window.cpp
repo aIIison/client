@@ -40,6 +40,11 @@ namespace p2sr {
 				const int capacity = GetAttribute< int >( "capacity", 0 );
 
 				m_height = list->GetClientHeight( );
+
+				// the next rows are a new list, also when there are as many as before.
+				if( count <= 0 )
+					m_count = 0;
+
 				if( count <= 0 || capacity <= 0 || m_height <= 0 )
 					return;
 

@@ -37,6 +37,7 @@ namespace p2sr {
 		void install_fullgame( );
 		void install_practice( );
 		void install_workshop_page( );
+		void connect_workshop_page( );
 		void install_pause( );
 		void install_console( );
 		void install_preflight( );  // after run mode: every run badge opens the check

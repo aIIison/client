@@ -708,7 +708,7 @@ namespace p2sr::tests {
 				add( "portal2", "14", "broken.bsp", "not a map" );
 				add( "portal2", "15", "thumb88.jpg", "picture" );
 				add( "portal2", "other", "a.bsp", make_bsp( "info_player_start" ) );
-				add( "data/workshop", "18000000000000000000", "own.bsp", make_bsp( "info_player_start" ) );
+				add( "data/workshop", "18000000000000000000", "1335760908.bsp", make_bsp( "info_player_start" ) );
 				add( "data/workshop", "11", "relay.bsp", make_bsp( "info_player_start" ) );
 
 				m_maps.install( m_page.m_screen, m_folder.file( "portal2" ), m_folder.file( "data" ) );
@@ -741,7 +741,7 @@ namespace p2sr::tests {
 			const auto& maps = rig.m_maps.maps( );
 
 			check( maps[ 0 ].m_name == "both" && maps[ 0 ].m_coop && !maps[ 0 ].m_ours );
-			check( maps[ 1 ].m_name == "own" && maps[ 1 ].m_ours && maps[ 1 ].m_number == 18000000000000000000u );
+			check( maps[ 1 ].m_name == "Map 1335760908" && maps[ 1 ].m_ours && maps[ 1 ].m_number == 18000000000000000000u );
 			check( maps[ 2 ].m_name == "relay" && !maps[ 2 ].m_ours && maps[ 2 ].m_item == 77 && maps[ 2 ].m_size > 0 );
 			check( rig.m_maps.file( 11 ) == "workshop/11/relay" && rig.m_maps.file( 14 ).empty( ) );
 

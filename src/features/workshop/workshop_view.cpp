@@ -114,7 +114,8 @@ namespace p2sr::workshop {
 		case list_t::subscribed:
 			copy_text( m_subtitle, "Your subscribed maps" );
 
-			if( count > 0 )
+			// Steam gives them 50 at a time.
+			if( count > 0 && !m_more )
 				std::snprintf( m_subtitle, sizeof( m_subtitle ), "%u subscribed map%s", count, plural );
 
 			break;

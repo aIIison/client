@@ -42,7 +42,7 @@ namespace p2sr::workshop {
 		// the pictures kept: the rows bound, and some that were scrolled past.
 		static constexpr std::size_t capacity{ 64 };
 
-		static constexpr std::size_t worker_count{ 4 };
+		static constexpr std::size_t worker_count{ 8 };
 
 		// performs one request; tests replace it.
 		using transport_fn_t = os::http_response_t ( * )( void* context, const os::http_request_t& request );

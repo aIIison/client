@@ -327,6 +327,7 @@ namespace p2sr {
 
 		// SDL has the player's layout only once the game's window is there.
 		settings( ).read_keyboard( );
+		menus( ).connect_workshop_page( );
 
 		// did the bridge hook the map loads load_delay waits in?
 		if( !m_events.available( event_t::map_loaded ) )

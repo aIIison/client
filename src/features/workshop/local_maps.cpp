@@ -32,13 +32,20 @@ namespace p2sr::workshop {
 			return map;
 		}
 
+		// the game's own editor names files after a number, which says more with a word before it.
+		std::string file_name( const std::string& file ) {
+			const std::string name = file.substr( file.rfind( '/' ) + 1 );
+
+			return name.find_first_not_of( "0123456789" ) == std::string::npos ? "Map " + name : name;
+		}
+
 		// what the index knows of a map; its file's name while Steam gave none.
 		void tell( workshop_map_t& map, const index_entry_t& known ) {
 			if( map.m_item == 0 )
 				map.m_item = known.m_item;
 
 			map.m_named     = !known.m_name.empty( );
-			map.m_name      = map.m_named ? known.m_name : map.m_file.substr( map.m_file.rfind( '/' ) + 1 );
+			map.m_name      = map.m_named ? known.m_name : file_name( map.m_file );
 			map.m_author_id = known.m_author_id;
 			map.m_author    = known.m_author;
 			map.m_picture   = known.m_picture;
