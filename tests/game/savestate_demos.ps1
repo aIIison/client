@@ -106,7 +106,7 @@ function Test-Whole([IO.FileInfo]$demo) {
 # every filed demo.
 $demos = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Filter '*.dem' -File | Sort-Object LastWriteTime)
 $broken = @($demos | Where-Object { -not (Test-Whole $_) } | ForEach-Object { $_.Name })
-$finished = @($demos | Where-Object { $_.Name -notmatch '_reset\.dem$' })
+$finished = @($demos | Where-Object { $_.Name -notmatch '_reset(_\d+)?\.dem$' })
 Test-Check 'each of the six finishes has a demo of its own' ($finished.Count -eq 6) "$($finished.Count) demos"
 Test-Check 'every filed demo is whole' ($broken.Count -eq 0) "broken: $($broken -join ', ')"
 $left = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos/recording') -File -ErrorAction SilentlyContinue)

@@ -24,6 +24,27 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer's agent, on the maintainer's behalf · A row on the Demos screen always leads to its demo
+**Decision:** a demo gets its row once its file is in the demos folder, under the name the file really has. A demo that
+can't be moved there yet waits, and has no row until then. Only the maps of a full game run go into its folder: a map
+in challenge mode, a workshop map and one of the other game mode have a demo of their own while a run is left open. A PB
+whose demo is gone has none: no older demo stands in for it.
+**Means:** issue 1919. `DemoFolder` (`src/features/demos/demo_folder.*`) names, moves and finds the files; `Demos` says
+what they are.
+- A name that is taken gets a number behind its stamp: `..._9-41_2.dem`, or a run's folder `..._reset_2`, which keeps the
+  number when it gets its time.
+- A finished run's files move one by one into the folder with its time. What can't be moved stays in the `_reset` folder,
+  has its row there, and is tried again at the next start. All that is between a run folder's start and number says only
+  how the run ended, so files in both folders are one attempt.
+- A recording that can't be moved waits in `recording/`, with its name in a note beside it (`<file>.name`). It is tried
+  again with the next recording, when the client closes and at each start. The player gets a notice.
+- At its start the client gives a run's files without rows their rows, and an attempt's when it isn't older than the
+  index. A recording that ended is never deleted from `recording/`: one without a note, after a crash, becomes a reset
+  attempt. Only one that was cut off, or is filed as a copy already, goes.
+- Older clients read these names and rows. They count a run whose files are in two folders as two, and 0.1.0-beta.11 shows
+  a reset demo with a number as 0.00.
+- A renamed demo keeps to printable ASCII without `"` and `;`, the names the game plays on both systems.
+
 ### 2026-12-25 · maintainer · The first restart in Practice is instant too
 **Decision:** with instant savestates, every load of a level in Practice keeps the level's start, as early as it can, so
 a restart is instant from the very first one on. The screen shows the start at once, whatever is still made behind it.

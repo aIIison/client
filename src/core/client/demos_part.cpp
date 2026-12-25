@@ -2,8 +2,10 @@
 
 #include "console.h"
 #include "feature_table.h"
+#include "fullgame/fullgame_categories.h"
 #include "game_part.h"
 #include "menus_part.h"
+#include "part_callbacks.h"
 #include "run_part.h"
 
 // recording demos, and following the ones the client plays.
@@ -21,10 +23,14 @@ namespace p2sr {
 		sources.m_recorder = &m_demo_recorder;
 		sources.m_folder   = m_demo_folder;
 		sources.m_print    = &console_print_line;
+		sources.m_notice   = &show_toast< toast_t::warning >;
 
 		// which ones can be a PB: a chamber's attempt or a run that counts.
 		sources.m_counts     = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::counts >;
 		sources.m_run_counts = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::counts >;
+
+		// which maps are the run's.
+		sources.m_run_map = demos_callback< &DemosPart::in_run_map >;
 
 		const bool installed = m_demos.install( sources );
 
@@ -41,6 +47,13 @@ namespace p2sr {
 			DemoPlayer::set_command_filter( &demos::CommandBlock::filter_command, &m_demo_commands );
 		else
 			m_client->require( false, "demo command block unavailable: the config refused its settings" );
+	}
+
+	// an attempt at a chamber is none of the run's, whatever map it is on.
+	bool DemosPart::in_run_map( const char* map ) const {
+		const fullgame::category_t& category = m_client->run( ).m_fullgame.category( );
+
+		return !m_client->game_state( ).m_challenge_mode && fullgame::run_map( category, map );
 	}
 
 	// -- playing --

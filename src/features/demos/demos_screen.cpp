@@ -222,7 +222,6 @@ namespace p2sr::demos {
 
 		// the list as it is now, with nothing half done.
 		read_index( );
-		ask( confirm_t::none );
 		m_searching    = false;
 		m_rename_focus = false;
 		build( );
@@ -273,6 +272,9 @@ namespace p2sr::demos {
 	// all of it, though the list ends at the newest ones: after a delete, older demos move up.
 	void DemosScreen::read_index( ) {
 		m_index.clear( );
+
+		// the question was about a demo of the last list.
+		ask( confirm_t::none );
 
 		if( m_sources.m_store )
 			m_index = stored_demos( *m_sources.m_store );
@@ -353,7 +355,7 @@ namespace p2sr::demos {
 
 		// the selection stays when it passes the filters, else the top row.
 		if( selected_row( ) == m_row_count )
-			m_selected = m_row_count > 0 ? m_rows[ 0 ].m_index : -1;
+			set_selected( m_row_count > 0 ? m_rows[ 0 ].m_index : -1 );
 
 		write_card( );
 		read_stamp( );
@@ -429,12 +431,20 @@ namespace p2sr::demos {
 
 	// -- the selection --
 
-	void DemosScreen::select( std::int32_t index ) {
-		if( index < 0 || static_cast< std::size_t >( index ) >= m_index_count || index == m_selected )
+	// a question is about the selected demo, so it never outlives the selection.
+	void DemosScreen::set_selected( std::int32_t index ) {
+		if( index == m_selected )
 			return;
 
 		m_selected = index;
 		ask( confirm_t::none );
+	}
+
+	void DemosScreen::select( std::int32_t index ) {
+		if( index < 0 || static_cast< std::size_t >( index ) >= m_index_count || index == m_selected )
+			return;
+
+		set_selected( index );
 		build( );
 	}
 
@@ -602,7 +612,7 @@ namespace p2sr::demos {
 			m_map_filter  = -1;
 			m_pbs_only    = false;
 			m_search[ 0 ] = '\0';
-			m_selected    = static_cast< std::int32_t >( entry );
+			set_selected( static_cast< std::int32_t >( entry ) );
 		}
 
 		build( );

@@ -37,7 +37,7 @@ namespace p2sr::demos {
 			void ( *m_ready )( void* context ){ };
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
-			// a savestate load went back to before the recording.
+			// the recording is over without a file to keep: a savestate load went back to before it, or none was open.
 			void ( *m_undone )( void* context ){ };
 			void* m_context{ };
 		};

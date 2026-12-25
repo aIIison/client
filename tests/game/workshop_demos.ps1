@@ -113,7 +113,7 @@ Test-Check 'only the two others recorded' (
 
 # both demos are in the demos folder itself, by the map's file name, and whole.
 $demos = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Filter '*.dem' -File)
-$named = @($demos | Where-Object { $_.Name -match "^${pattern}_\d{8}-\d{6}_reset\.dem$" })
+$named = @($demos | Where-Object { $_.Name -match "^${pattern}_\d{8}-\d{6}_reset(_\d+)?\.dem$" })
 Test-Check 'each has a demo of its own' ($demos.Count -eq 2 -and $named.Count -eq 2) ($demos.Name -join ', ')
 
 $validator = Join-Path $Build $(if ($onWindows) { 'demo_validator.exe' } else { 'demo_validator' })

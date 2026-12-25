@@ -45,9 +45,13 @@ namespace p2sr::demos {
 		demo_t&    chosen   = m_index[ selected ];
 		char       target[ max_store_path ];
 
-		// a name a file can have, and a new one.
+		// a name the game can play and a file can have, and a new one.
+		if( !playable_name( name ) )
+			return refuse_rename( "The game can't play a demo with \" or ; or a letter like \xC3\xA9 in its name" );
+
 		if( !rename_target( chosen.m_file, name, target, sizeof( target ) ) )
-			return refuse_rename( "A demo's name can't start with a dot or use / \\ : * ? \" < > |" );
+			return refuse_rename( "A demo's name can't have more than 99 letters, start or end with a dot, or "
+			                      "use / \\ : * ? < > |" );
 
 		if( std::strcmp( target, chosen.m_file ) == 0 ) {
 			publish( );
@@ -85,7 +89,7 @@ namespace p2sr::demos {
 		return true;
 	}
 
-	// does another demo than the entry except have that name, in the folder or the list?
+	// does another demo than the entry except have that name, in the folder or the index, listed or not?
 	bool DemosScreen::name_taken( const char* file, std::size_t except ) const {
 		std::error_code error;
 
@@ -94,7 +98,7 @@ namespace p2sr::demos {
 		    fs::exists( fs::u8path( m_folder + "/" + file ), error ) )
 			return true;
 
-		for( std::size_t entry = 0; entry < m_index_count; ++entry ) {
+		for( std::size_t entry = 0; entry < m_index.size( ); ++entry ) {
 			if( entry != except && equal_without_case( m_index[ entry ].m_file, file ) )
 				return true;
 		}
@@ -176,7 +180,7 @@ namespace p2sr::demos {
 		// where is that one now? when no row stayed it is nowhere, and build( ) selects the top row.
 		const auto found = std::find_if( m_index.begin( ), m_index.end( ),
 		                                 [ & ]( const demo_t& entry ) { return next == entry.m_file; } );
-		m_selected       = static_cast< std::int32_t >( found - m_index.begin( ) );
+		set_selected( static_cast< std::int32_t >( found - m_index.begin( ) ) );
 		build( );
 	}
 

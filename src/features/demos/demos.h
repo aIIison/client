@@ -2,15 +2,14 @@
 
 #include "callback.h"
 #include "config.h"
+#include "demo_folder.h"
 #include "events.h"
 #include "job_queue.h"
 #include "store.h"
 #include "ticks.h"
 
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <mutex>
 #include <string>
 #include <vector>
 
@@ -70,6 +69,8 @@ namespace p2sr::demos {
 	                       float interval_per_tick = default_interval_per_tick );
 
 	// what a file is called while the game records it: p2sr_<map>_<take>, <map> as in file_name.
+	inline constexpr const char* recording_prefix{ "p2sr_" };
+
 	std::string recording_name( const char* map, std::uint32_t take );
 
 	// a fullgame or chapter run's demos go into one folder per attempt, relative to the demos folder:
@@ -78,8 +79,25 @@ namespace p2sr::demos {
 	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks,
 	                        float interval_per_tick = default_interval_per_tick );
 
+	// the store key again, from a demo in such a folder. what became '_' stays one: no id has any other character.
+	std::string run_category( const std::string& file );
+
 	// each demo in there is numbered in play order: <nn>_<map>.dem, <map> as in file_name.
 	std::string run_demo_name( std::uint32_t number, const char* map );
+
+	// when a name is taken, a number that sorts behind it follows the stamp: <stamp>_2.
+	struct name_stamp_t {
+		std::int64_t m_started_at;
+		std::int32_t m_ticks;  // -1: a reset
+		std::size_t  m_mark;   // where the time or "reset" is in the name, and how long
+		std::size_t  m_mark_length;
+	};
+
+	// the stamp a demo's name (without ".dem") or a run's folder ends with. false for one without.
+	bool read_stamp( const std::string& name, name_stamp_t& stamp );
+
+	// a reset run's folder with its time in place of "reset", its number kept.
+	std::string timed_folder( const std::string& folder, std::int32_t ticks, float interval_per_tick );
 
 	// -- what the index says (demo_index.cpp) --
 
@@ -89,13 +107,18 @@ namespace p2sr::demos {
 	// true for one of a fullgame or chapter run's demos; file as the index names it.
 	bool run_demo( const char* file ) noexcept;
 
-	// what a demo is counted and deleted with on the Demos screen: its run's folder, or its own file.
+	// what a demo is counted and deleted with: its own file's name, or one that all demos of its run have in common. that
+	// is no folder's: some of a finished run's may still be in the folder of a reset one.
 	std::string attempt_of( const char* file );
 
 	// every demo in the index, newest first; with a map only that map's.
 	std::vector< demo_t > stored_demos( const Store& store, const char* map = nullptr );
 
-	// a chamber's newest PB demo, however many came after it; a run's demos are no chamber's. false without one.
+	// true when one of the demos has that file, as the index names it.
+	bool holds( const std::vector< demo_t >& demos, const char* file ) noexcept;
+
+	// the demo of a chamber's PB as it stands, however many came after it; a run's demos are no chamber's. false when that
+	// PB has none, even if an older one does.
 	bool find_pb_demo( const Store& store, const char* map, demo_t& pb );
 
 	// the demos to delete so at most keep non-PB attempts remain: given the index newest first, the files beyond the
@@ -119,8 +142,9 @@ namespace p2sr::demos {
 		struct recording_listener_t {
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
-			// the recording never happened: a savestate load went back to before it, and path is the file it left
-			// without an end, or the engine couldn't open its file, and path is empty.
+			// the recording is over without a file to keep: a savestate load went back to before it, and path is the
+			// file it left without an end. path is empty when none was open: the engine couldn't open one, or it stopped
+			// before the first or between two levels.
 			void ( *m_undone )( void* context, const char* path ){ };
 
 			// a load went back to a recording of ours that was stopped since. true lets it go on.
@@ -150,10 +174,16 @@ namespace p2sr::demos {
 		// doesn't is never indexed as a PB demo. null: every one counts.
 		bool ( *m_counts )( void* context ){ };
 		bool ( *m_run_counts )( void* context ){ };
+
+		// the map that runs belongs to the run going. null: every one does.
+		bool ( *m_run_map )( void* context, const char* map ){ };
 		void* m_context{ };
 
 		// a line for the console, printed from the worker too. may be null.
 		print_fn_t m_print{ };
+
+		// a line for the player, on the game thread. may be null.
+		void ( *m_notice )( void* context, const char* text ){ };
 	};
 
 	class Demos {
@@ -186,8 +216,8 @@ namespace p2sr::demos {
 		bool delete_demo( const char* file );
 
 		// the demo of the attempt finished in this map, for the run-finished panel's Watch demo: its path, or empty
-		// when none was recorded since the map (or the attempt) started. leaving the map keeps it. the file moves
-		// there on the worker: flush( ) before opening it.
+		// when none was recorded since the map (or the attempt) started. leaving the map keeps it. the worker moves the
+		// file there and may have to give it another name, or none: flush( ) before asking for one to open.
 		const std::string& finished_demo( ) const noexcept {
 			return m_finished;
 		}
@@ -221,19 +251,18 @@ namespace p2sr::demos {
 		bool recording_brought_back( );
 		void file_attempt( const std::string& source, std::int32_t ticks );
 		void file_run_demo( const std::string& source );
-		void move_to_folder( const std::string& source, const std::string& target );
 
-		void end_run( std::int32_t ticks, bool finished );
+		// a run. ticks < 0: it was reset.
+		bool records_run( ) const;
+		void end_run( std::int32_t ticks );
+		void reset_run( );
 
 		// the index.
 		std::int32_t pb_ticks( const char* map, const char* category ) const;
-		void         index_demos( const std::vector< demo_t >& demos );
-		void         prune( const std::vector< demo_t >& fresh );
+		void         read_folder( );
+		void         prune( const demo_t& fresh );
 		void         update_index( );
-
-		// on the worker, which only runs while m_sources is set.
-		void file_finished_run( const std::string& folder, std::vector< demo_t > run );
-		void delete_old( const std::vector< std::string >& files );
+		void         mark_pbs( std::vector< demo_t >& found ) const;
 
 		// the game's events, and the setting's change.
 		void on_frame( const frame_event_t& event );
@@ -265,24 +294,17 @@ namespace p2sr::demos {
 		std::int32_t  m_previous_pb{ no_time };
 		std::string   m_finished;  // finished_demo( )
 
-		// the fullgame or chapter run going: the recording that runs when it starts, and every one after it until it
-		// ends, is its own. each of its files moves into the run's folder as the engine closes it. a finished run's
-		// folder then gets its time, and the index the demos under the name the folder ends up with.
-		bool                  m_run{ };
-		bool                  m_run_recording{ };  // the current recording is the run's
-		std::string           m_run_category;      // the store key, "fullgame:<id>"
-		std::int64_t          m_run_started_at{ };
-		std::int32_t          m_run_previous_pb{ no_time };
-		std::vector< demo_t > m_run_demos;  // filed so far, in play order
+		// the fullgame or chapter run going: the recording that runs when it starts is its own, and so is every one
+		// after it in a map of the run, until it ends. a map in between that isn't the run's has an attempt of its own.
+		bool          m_run{ };
+		bool          m_run_recording{ };  // the current recording is the run's
+		std::string   m_run_category;      // the store key, "fullgame:<id>"
+		std::int64_t  m_run_started_at{ };
+		std::int32_t  m_run_previous_pb{ no_time };
+		std::uint32_t m_run_files{ };  // recorded so far
 
-		// file moves and the pruning run here, never on the game thread.
-		JobQueue m_files;
-
-		// what the worker did and the index doesn't know yet, as only the game thread changes the store: the demos of
-		// finished runs, and the files the pruning deleted.
-		std::mutex                 m_done_mutex;
-		std::vector< demo_t >      m_filed;
-		std::vector< std::string > m_deleted;
-		std::atomic< bool >        m_any_done{ };
+		// the demos folder. what it moves and deletes runs on the worker, never on the game thread.
+		DemoFolder m_demo_folder;
+		JobQueue   m_files;
 	};
 }

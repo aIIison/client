@@ -1,5 +1,6 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_commands.cpp
+  src/features/demos/demo_folder.cpp
   src/features/demos/demo_header.cpp
   src/features/demos/demo_index.cpp
   src/features/demos/demo_rows.cpp

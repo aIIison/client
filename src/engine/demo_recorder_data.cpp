@@ -126,12 +126,17 @@ namespace p2sr {
 	}
 
 	void DemoRecorderData::stopped( ) {
+		// before a recording's first file opens, and between two levels, there is none to close.
+		const bool without_file  = m_recording.m_number && !m_recording.m_file_open;
 		m_recording.m_takes_data = false;
 
 		if( m_recording.m_file_open )
 			close_file( false );
 
 		m_recording = { };
+
+		if( without_file && m_file_listener.m_undone )
+			m_file_listener.m_undone( m_file_listener.m_context, "" );
 	}
 
 	void DemoRecorderData::failed( ) {

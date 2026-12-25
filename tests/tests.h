@@ -46,6 +46,7 @@ namespace p2sr::tests {
 	test_table_t demos_tests( ) noexcept;
 	test_table_t demo_partner_tests( ) noexcept;
 	test_table_t demo_recording_tests( ) noexcept;
+	test_table_t demo_folder_tests( ) noexcept;
 	test_table_t watched_runs_tests( ) noexcept;
 	test_table_t demo_start_tests( ) noexcept;
 	test_table_t stamp_reading_tests( ) noexcept;

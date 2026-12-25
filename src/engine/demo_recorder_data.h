@@ -37,8 +37,9 @@ namespace p2sr {
 			// whether the file is the client's own, which a copy may replace; the player's is never touched.
 			bool ( *m_ours )( void* context, const char* path ){ };
 
-			// the recording never happened: a savestate load went back to before it, and path is the file that stays
-			// without an end, empty when none was open. or the engine couldn't open its file: then path is empty too.
+			// the recording is over without a file to keep: a savestate load went back to before it, and path is the
+			// file that stays without an end. path is empty when none was open: the engine couldn't open one, or it
+			// stopped before the first or between two levels.
 			void ( *m_undone )( void* context, const char* path ){ };
 
 			// a savestate load brought back a recording that was stopped since. true: it goes on, and path is a new
