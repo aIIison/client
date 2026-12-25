@@ -216,7 +216,6 @@ namespace p2sr::tests {
 			                  field_key( ui_key::up, false ).m_key == field_key_t::typing &&
 			                  field_key( ui_key::escape, true ).m_key == field_key_t::cancel &&
 			                  field_key( ui_key::del, true ).m_key == field_key_t::typing &&
-			                  field_key( ui_key::tab, true ).m_key == field_key_t::passed &&
 			                  field_key( ui_key::f1, true ).m_key == field_key_t::passed;
 
 			return asked && plainly && large && fine && keys;

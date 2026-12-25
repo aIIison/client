@@ -205,7 +205,7 @@ namespace p2sr::settings {
 			return;
 		}
 
-		if( field || rows_covered( ) )
+		if( field || rows_covered( ) || match_key( key ) )
 			return;
 
 		if( !control )
@@ -216,7 +216,7 @@ namespace p2sr::settings {
 
 	bool SettingsScreen::rows_covered( ) const noexcept {
 		return m_model.capturing( ) || m_page_model.capturing( ) || m_values.showing( ) || m_places.showing( ) ||
-		       m_colours.showing( ) || m_search.searching( );
+		       m_colours.showing( );
 	}
 
 	// the innermost thing first.
@@ -242,6 +242,8 @@ namespace p2sr::settings {
 	}
 
 	void SettingsScreen::row_key( std::int32_t key, bool shift ) {
+		take_highlight( );
+
 		switch( key ) {
 		case ui_key::up:
 		case ui_key::down:
@@ -400,6 +402,10 @@ namespace p2sr::settings {
 		if( &model == &m_page_model && m_page_press )
 			m_page_press( m_page_press_context, setting );
 
+		// the keys go on from here, not from the row the search opened.
+		if( m_highlight != static_cast< std::int32_t >( setting ) )
+			m_highlight = -1;
+
 		// the wheel may have brought it under a pointer that didn't move.
 		hover_row( setting );
 
@@ -432,12 +438,11 @@ namespace p2sr::settings {
 		return added;
 	}
 
-	// a choice row's dropdown picks and steps through the model, as the rows' other controls do.
+	// a choice row's dropdown picks through the model, as the rows' other controls do.
 	Dropdown::source_t SettingsScreen::dropdown_source( ) {
 		Dropdown::source_t dropdown{ };
 		dropdown.m_fill    = member_callback< &SettingsScreen::fill_choices >;
 		dropdown.m_pick    = member_callback< &SettingsScreen::on_choose >;
-		dropdown.m_step    = member_callback< &SettingsScreen::on_direction >;
 		dropdown.m_context = this;
 
 		return dropdown;
@@ -457,10 +462,6 @@ namespace p2sr::settings {
 	void SettingsScreen::on_choose( std::int32_t owner, std::size_t index ) {
 		m_model.choose( static_cast< setting_id_t >( owner ), index );
 		publish( );
-	}
-
-	void SettingsScreen::on_direction( std::int32_t owner, std::int32_t direction ) {
-		on_step( static_cast< setting_id_t >( owner ), { static_cast< double >( direction ) } );
 	}
 
 	// a colour row's picker reads and stores through the model, as the rows' other controls do.

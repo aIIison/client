@@ -78,6 +78,7 @@ namespace p2sr::tests {
 	test_table_t ui_tests( ) noexcept;
 	test_table_t ui_images_tests( ) noexcept;
 	test_table_t ui_input_tests( ) noexcept;
+	test_table_t ui_focus_tests( ) noexcept;
 	test_table_t hud_fit_tests( ) noexcept;
 	test_table_t fold_motion_tests( ) noexcept;
 	test_table_t hud_updates_tests( ) noexcept;

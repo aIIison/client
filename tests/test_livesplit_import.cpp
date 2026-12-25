@@ -8,6 +8,7 @@
 #include "import/livesplit_file.h"
 #include "import/livesplit_import.h"
 #include "import/livesplit_match.h"
+#include "screen_input.h"
 #include "settings/settings_layout.h"
 #include "store.h"
 #include "store_schema.h"
@@ -519,15 +520,17 @@ namespace p2sr::tests {
 			return screen && timed;
 		}
 
-		// the pick the file dialog hands back.
+		// the pick the file dialog hands back, and how often it opened.
 		std::shared_ptr< os::file_pick_t > g_cancelled_pick;
+		int                                g_picks{ };
 
 		// a file pick the player has already cancelled.
 		std::shared_ptr< const os::file_pick_t > pick_cancelled( const char*, const char*, const char* ) {
+			++g_picks;
 			return g_cancelled_pick;
 		}
 
-		// a pick that comes back cancelled reads nothing.
+		// a pick that comes back cancelled reads nothing. Enter picks too while there is no file.
 		bool cancelled_pick_reads_nothing( Events& events, Store& store, Config& config ) {
 			g_cancelled_pick = std::make_shared< os::file_pick_t >( );
 			g_cancelled_pick->m_status.store( os::pick_status_t::cancelled );
@@ -535,7 +538,11 @@ namespace p2sr::tests {
 			const bool      installed = picking.install( { nullptr, &events, &store, &config, &pick_cancelled } );
 			const bool      picked    = installed && picking.choose_file( ) && !picking.showing( ) && picking.choose_file( );
 
-			return picked;
+			g_picks = 0;
+			picking.key( ui_key::enter );
+			const bool entered = g_picks == 1 && picking.page_count( ) == 0;
+
+			return picked && entered;
 		}
 
 		// the row shows on Settings' Import page, with no import yet.

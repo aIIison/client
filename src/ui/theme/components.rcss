@@ -257,7 +257,6 @@ fit-table.turned {
 	box-sizing: border-box;
 	border-left: 3dp transparent;
 	color: #C9CDD3;
-	tab-index: auto;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
@@ -371,7 +370,6 @@ fit-table.turned {
 	background-color: transparent;
 	border-color: transparent;
 	pointer-events: none;
-	tab-index: none;
 }
 
 /* a plain text entry under the menu, like "Quit to desktop". */
@@ -381,7 +379,6 @@ fit-table.turned {
 	font-size: 14dp;
 	font-weight: 500;
 	color: #9BA1AB;
-	tab-index: auto;
 	transition: color 0.12s quadratic-out;
 }
 
@@ -402,7 +399,6 @@ fit-table.turned {
 .menu-link.disabled {
 	opacity: 0.4;
 	pointer-events: none;
-	tab-index: none;
 }
 
 /* a menu row's state ("Practice only", "Unavailable", a PB) as a short
@@ -654,7 +650,6 @@ rank-label img {
 	font-size: 14dp;
 	font-weight: 500;
 	white-space: nowrap;
-	tab-index: auto;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
@@ -800,7 +795,6 @@ rank-label img {
 .button:disabled {
 	opacity: 0.4;
 	pointer-events: none;
-	tab-index: none;
 }
 
 /* ---------------------------------------------------------------------
@@ -969,7 +963,6 @@ rank-label img {
 	color: #9BA1AB;
 	font-size: 13dp;
 	font-weight: 600;
-	tab-index: auto;
 	transition: background-color color 0.12s quadratic-out;
 }
 
@@ -1019,7 +1012,6 @@ rank-label img {
 .segment.disabled {
 	opacity: 0.4;
 	pointer-events: none;
-	tab-index: none;
 }
 
 /* ---------------------------------------------------------------------
@@ -1039,7 +1031,6 @@ rank-label img {
 	height: 20dp;
 	decorator: image( shapes/toggle-track.tga fill );
 	image-color: #2C3038;
-	tab-index: auto;
 	transition: image-color 0.12s quadratic-out;
 }
 
@@ -1088,7 +1079,6 @@ rank-label img {
 .setting.disabled {
 	opacity: 0.4;
 	pointer-events: none;
-	tab-index: none;
 }
 
 .setting {
@@ -1100,7 +1090,6 @@ rank-label img {
 	/* at least one row tall, taller when the description wraps. */
 	min-height: 40dp;
 	padding: 0dp 4dp;
-	tab-index: auto;
 }
 
 .setting-text {
@@ -1328,7 +1317,6 @@ fold-row {
 	box-sizing: border-box;
 	border-left: 3dp transparent;
 	color: #ECEDEF;
-	tab-index: auto;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
@@ -1448,7 +1436,6 @@ fold-row {
 .table-row.disabled {
 	opacity: 0.4;
 	pointer-events: none;
-	tab-index: none;
 }
 
 /* ---------------------------------------------------------------------
@@ -1477,7 +1464,6 @@ fold-row {
 	font-family: "JetBrains Mono";
 	font-size: 13dp;
 	font-weight: 600;
-	tab-index: auto;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
@@ -1502,7 +1488,6 @@ fold-row {
 .chapter.disabled {
 	opacity: 0.4;
 	pointer-events: none;
-	tab-index: none;
 }
 
 /* ---------------------------------------------------------------------
@@ -2166,7 +2151,6 @@ fold-row {
 	font-size: 14dp;
 	white-space: nowrap;
 	overflow: hidden;
-	tab-index: auto;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 
@@ -2176,8 +2160,7 @@ fold-row {
 	border-color: #FFFFFF1F;
 }
 
-/* the focus ring every control shares: an accent border. */
-.dropdown-button:focus,
+/* open: the accent border every control in use has. */
 .dropdown-button.open {
 	border-color: #5B9DFF;
 }
@@ -2195,7 +2178,6 @@ fold-row {
 .disabled > .dropdown .dropdown-button {
 	opacity: 0.4;
 	pointer-events: none;
-	tab-index: none;
 }
 
 /* the open list: over the rows below it, never clipped by a scrolling
@@ -2300,7 +2282,6 @@ fold-row {
 	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
 	background-color: #0E0F11;
-	tab-index: auto;
 	transition: border-color 0.12s quadratic-out;
 }
 
@@ -2316,8 +2297,6 @@ fold-row {
 	border-color: #FFFFFF3D;
 }
 
-/* the focus ring every control shares. */
-.colour-swatch:focus,
 .colour-swatch.open {
 	border-color: #5B9DFF;
 }

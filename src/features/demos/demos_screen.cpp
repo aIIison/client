@@ -166,7 +166,6 @@ namespace p2sr::demos {
 		Dropdown::source_t maps{ };
 		maps.m_fill    = member_callback< &DemosScreen::fill_maps >;
 		maps.m_pick    = member_callback< &DemosScreen::pick_map >;
-		maps.m_step    = member_callback< &DemosScreen::step_map >;
 		maps.m_context = this;
 
 		bind.list( "map_rows", map_row_fields, &m_map_row, m_map_row_count );
@@ -482,10 +481,6 @@ namespace p2sr::demos {
 	// the list's first entry is All maps.
 	void DemosScreen::pick_map( std::int32_t, std::size_t entry ) {
 		select_map( static_cast< std::int32_t >( entry ) - 1 );
-	}
-
-	void DemosScreen::step_map( std::int32_t, std::int32_t direction ) {
-		key( direction < 0 ? ui_key::left : ui_key::right );
 	}
 
 	void DemosScreen::set_pbs_only( bool pbs_only ) {

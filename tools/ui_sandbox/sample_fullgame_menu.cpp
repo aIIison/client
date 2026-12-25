@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <iterator>
 #include <fstream>
+#include <memory>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -253,6 +254,15 @@ namespace p2sr::sandbox {
 		bool open_url( void*, const char* url ) {
 			std::printf( "[ui_sandbox] would open %s\n", url );
 			return true;
+		}
+
+		std::shared_ptr< const os::file_pick_t > pick_file( const char* title, const char*, const char* ) {
+			std::printf( "[ui_sandbox] would ask for a file: %s\n", title );
+
+			auto pick = std::make_shared< os::file_pick_t >( );
+			pick->m_status.store( os::pick_status_t::cancelled );
+
+			return pick;
 		}
 
 		// the board a category's address asks for, among the tests' recorded ones; null for none.
@@ -614,6 +624,7 @@ namespace p2sr::sandbox {
 		sources.m_events = &m_events;
 		sources.m_store  = &m_store;
 		sources.m_config = &m_config;
+		sources.m_pick   = &pick_file;
 
 		if( !m_import.install( sources ) )
 			return false;

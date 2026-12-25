@@ -114,7 +114,6 @@ namespace p2sr::practice {
 		const setting_info_t* point_info( ) const noexcept;
 		std::size_t           point_index( ) const noexcept;
 		void                  pick_point( std::int32_t row, std::size_t index );
-		void                  step_point_row( std::int32_t row, std::int32_t direction );
 		bool                  fill_points( std::int32_t row, Dropdown& list );
 
 		// what the document's controls do.

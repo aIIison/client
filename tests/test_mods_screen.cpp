@@ -352,6 +352,11 @@ namespace p2sr::tests {
 			                   settings.open_result( static_cast< std::size_t >( match->m_index ) ) &&
 			                   screen.viewing( ) == 0 && settings.highlight( ) == static_cast< std::int32_t >( size ) &&
 			                   ui.showing( mods::ModsScreen::screen_id );
+
+			// the arrows go on from it.
+			screen.key( ui_key::down );
+			const bool onward = settings.page_model( ).focused( ) == page.m_config.find( "jumps_reset" );
+
 			screen.back( );
 			const bool cleared = settings.highlight( ) == -1;
 			settings.show( -1 );
@@ -363,7 +368,7 @@ namespace p2sr::tests {
 			                       ui.showing( mods::ModsScreen::screen_id ) &&
 			                       !ui.showing( settings::SettingsScreen::screen_id );
 
-			return found && cleared && from_list;
+			return found && onward && cleared && from_list;
 		}
 
 		// a mod's settings show on the Mods page: its settings button opens them, Back

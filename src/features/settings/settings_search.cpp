@@ -170,11 +170,15 @@ namespace p2sr::settings {
 		m_page = nullptr;
 		blank( m_count );
 		m_rows = std::max( m_rows, m_count );
+
+		if( const search_result_t* match = first_match( ) )
+			m_chosen = match->m_index;
 	}
 
 	void SettingsSearch::reset( ) noexcept {
 		m_count      = 0;
 		m_matches    = 0;
+		m_chosen     = -1;
 		m_truncated  = false;
 		m_changed    = false;
 		m_by_place   = false;
@@ -211,5 +215,22 @@ namespace p2sr::settings {
 		}
 
 		return nullptr;
+	}
+
+	bool SettingsSearch::choose( std::int32_t direction ) noexcept {
+		if( m_chosen < 0 )
+			return false;
+
+		// headings stand between the matches.
+		const auto   count = static_cast< std::int32_t >( m_count );
+		std::int32_t next  = m_chosen + direction;
+		while( next >= 0 && next < count && !match( static_cast< std::size_t >( next ) ) )
+			next += direction;
+
+		if( next < 0 || next >= count )
+			return false;
+
+		m_chosen = next;
+		return true;
 	}
 }

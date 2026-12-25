@@ -105,6 +105,11 @@ Fluent, launcher and Big Picture menus, and how runners use LiveSplit between at
   and icon buttons. Header, footer, tables, cards, stats and buttons come from the theme.
 - **Same keys everywhere.** Esc goes back, Enter does the primary action, arrows move, Tab moves
   to the next group, letter keys are the panel's actions (P practice, W watch, G ghost, C compare).
+- **A key acts once, where the page shows it.** A screen moves and presses with its own keys and
+  marks the place (`.focused`). RmlUi has a focus too, which presses on Enter and Space and moves
+  with Tab; here only text fields take it, and Tab goes from one to the next (`ui/elements/commit_field.h`).
+  So nothing in the client's pages gets `tab-index: auto`. A mod's page that wants RmlUi's keys
+  gives it to its own elements, with a `:focus` look.
 
 How each screen follows them:
 
@@ -153,7 +158,7 @@ control borders, `#FFFFFF1A` secondary buttons, `#FFFFFF1F` keys, `#FFFFFF24` kb
 Segments, compact buttons, badges and key hints use a 4dp radius; controls, chips (the run
 badge and the HUD's status chips) and input keys 6dp; cards, toasts, dialogs and HUD panels
 8dp. An outline set off a surface by n dp rounds by its radius plus n, so the corners stay
-concentric (the HUD editor's frame: 3dp off, 11dp). A focused control has a 1dp accent border. Menu and table rows have square corners. The
+concentric (the HUD editor's frame: 3dp off, 11dp). An open control and a field you type in have a 1dp accent border. Menu and table rows have square corners. The
 selected row has a 3dp accent line on the left. Chapter tabs and `.tabs` use an underline.
 
 The UI is sized for a desktop at 1920x1080 and above (#1075) and still fits 1280x720 and

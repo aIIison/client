@@ -57,7 +57,6 @@ body {
 	display: block;
 	white-space: nowrap;
 	overflow: hidden;
-	tab-index: auto;
 	transition: background-color border-color color 0.12s quadratic-out;
 }
 
@@ -108,7 +107,6 @@ body {
 }
 
 .nav-blank {
-	tab-index: none;
 	pointer-events: none;
 }
 
@@ -184,7 +182,6 @@ body {
 .search {
 	flex: 1 1 auto;
 	width: auto;
-	nav-down: auto;
 }
 
 /* the sub-section shown, over its rows; while searching, each sub-section
@@ -648,18 +645,12 @@ place-slot {
 	color: #9BA1AB;
 }
 
-/* the search: Down from the field reaches the first match; a
-   match is a row that opens its page (Enter or a click), Up and Down move
-   between matches. It shares the selection mark and the nav's hover. */
-.search-result {
-	nav-up: auto;
-	nav-down: auto;
-}
-
-/* a match lays out as plain blocks, no flex boxes: every key lays the
-   matches out again, and a flex box formats what it holds over and over
-   to measure it, nine times the cost here. Its padding centres the
-   text as the rows' flex box does, with the chevron placed on the right. */
+/* the search: a match is a row that opens its page (a click, or Enter on
+   the one with the selection mark). It lays out as plain blocks, no flex
+   boxes: every key lays the matches out again, and a flex box formats what
+   it holds over and over to measure it, nine times the cost here. Its
+   padding centres the text as the rows' flex box does, with the chevron
+   placed on the right. */
 .setting.search-result {
 	display: block;
 	position: relative;
@@ -699,11 +690,6 @@ place-slot {
 	background-color: #FFFFFF0A;
 }
 
-.search-result:focus {
-	border-left-color: #5B9DFF;
-	background-color: #5B9DFF1F;
-}
-
 .search-result-go {
 	position: absolute;
 	top: 50%;
@@ -720,21 +706,13 @@ place-slot {
 
 /* a setting row: its text grows, its controls keep their size. A row
    opened from the search is highlighted until the page shows something
-   else; the keyboard's row has the selection mark. The row itself never
-   takes RmlUi's focus or its Enter: the screen's keys act on the
-   keyboard's row, so nothing is pressed twice. */
+   else; the keyboard's row has the selection mark. */
 .setting {
 	min-height: 44dp;
 	padding: 6dp 10dp 6dp 12dp;
 	border-bottom: 1dp #FFFFFF0A;
 	border-left: 3dp transparent;
-	tab-index: none;
 	transition: background-color border-color 0.12s quadratic-out;
-}
-
-.setting .toggle,
-.setting .button {
-	tab-index: none;
 }
 
 .setting.highlighted,

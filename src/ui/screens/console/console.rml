@@ -137,9 +137,7 @@
 			color: #FFFFFF;
 		}
 
-		/* not focusable: Space and Enter stay the console's. */
 		.tool {
-			tab-index: none;
 			height: 34dp;
 			line-height: 32dp;
 			padding: 0dp 12dp;

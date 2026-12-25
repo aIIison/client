@@ -31,10 +31,9 @@ namespace p2sr {
 		bind.value( "dropdown_thumb_top", m_thumb_top );
 		bind.value( "dropdown_thumb_size", m_thumb_size );
 
-		// a click on a row's button (or Enter and Space on it) opens its list;
-		// while it is open, a click on the button is outside the list and closes it.
+		// a click on a row's button opens its list; while it is open, a click on the button is outside the list and
+		// closes it.
 		bind.event< &Dropdown::open >( "dropdown_open" );
-		bind.event( "dropdown_key", member_callback< &Dropdown::key_event > );
 
 		// what happens in the open list.
 		bind.event( "dropdown_captured", member_callback< &Dropdown::captured_event > );
@@ -42,13 +41,6 @@ namespace p2sr {
 		bind.event< &Dropdown::pick_event >( "dropdown_pick" );
 
 		return bind.m_bound;
-	}
-
-	void Dropdown::key_event( const char* const* arguments, std::size_t count ) {
-		std::int32_t owner{ };
-		std::int32_t pressed{ };
-		if( argument_number( arguments, count, owner ) && argument_number( arguments, count, pressed, 1 ) )
-			key( owner, pressed );
 	}
 
 	void Dropdown::captured_event( const char* const* arguments, std::size_t count ) {
@@ -120,17 +112,6 @@ namespace p2sr {
 	}
 
 	// -- input --
-
-	void Dropdown::key( std::int32_t owner, std::int32_t key ) {
-		if( key != ui_key::left && key != ui_key::right )
-			return;
-
-		if( owner < 0 || !m_source.m_step )
-			return;
-
-		close( );
-		m_source.m_step( m_source.m_context, owner, key == ui_key::left ? -1 : 1 );
-	}
 
 	void Dropdown::captured( std::int32_t key, std::int32_t button, std::int32_t wheel ) {
 		if( m_owner == no_owner )

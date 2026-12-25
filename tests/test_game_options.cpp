@@ -507,7 +507,7 @@ namespace p2sr::tests {
 		}
 
 		// a choice row on Settings opens the dropdown over the model: the keys
-		// pick what the arrows stepped to, Left and Right still step.
+		// pick what the arrows went to.
 		bool test_screen_dropdown( ) {
 			Ui                       ui;
 			Config                   config;
@@ -532,11 +532,6 @@ namespace p2sr::tests {
 			dropdown.captured( ui_key::enter, -1, 0 );
 			const bool picked = game.m_log == "mat_antialias 8;mat_savechanges;" &&
 			                    value_is( model, "Anti-aliasing", "8x MSAA" ) && !dropdown.showing( );
-			game.m_log.clear( );
-
-			// Left steps the row with the list closed.
-			dropdown.key( antialias, ui_key::left );
-			const bool stepped = game.m_log == "mat_antialias 4;mat_savechanges;";
 
 			// Resolution waits for a display mode; number rows have no list.
 			const auto resolution = static_cast< std::int32_t >( game_row_id( option_of( model, "Resolution" ) ) );
@@ -549,7 +544,7 @@ namespace p2sr::tests {
 			const bool left = !dropdown.showing( );
 			screen.remove( );
 
-			return listed && picked && stepped && closed && left;
+			return listed && picked && closed && left;
 		}
 
 		os::input_event_t key_event( os::key_t key ) {

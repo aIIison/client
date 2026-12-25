@@ -288,7 +288,7 @@ namespace p2sr::cm {
 
 		// Compare against's dropdown.
 		bool fill_comparisons( std::int32_t owner, Dropdown& list );
-		void step_comparison( std::int32_t owner, std::int32_t direction );
+		void step_comparison( std::int32_t direction );
 		void pick_comparison( std::int32_t owner, std::size_t index );
 
 		// what the events with arguments of their own do.

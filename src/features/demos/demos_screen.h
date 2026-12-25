@@ -200,7 +200,6 @@ namespace p2sr::demos {
 		// what the map list calls; it has one row, so the row is never looked at.
 		bool fill_maps( std::int32_t row, Dropdown& list ) const;
 		void pick_map( std::int32_t row, std::size_t entry );
-		void step_map( std::int32_t row, std::int32_t direction );
 
 		// what the watch and the game's frames call.
 		bool play_path( const char* path, const char* title );
