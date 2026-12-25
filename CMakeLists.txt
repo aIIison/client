@@ -293,6 +293,7 @@ add_executable(p2sr_tests
   tests/test_server_fixes.cpp
   tests/test_coop_fixes.cpp
   tests/test_leaderboard.cpp
+  tests/test_leaderboard_requests.cpp
   tests/test_attempts.cpp
   tests/test_run_mode.cpp
   tests/test_run_rules.cpp
@@ -320,6 +321,7 @@ add_executable(p2sr_tests
   tests/test_cvar_rows.cpp
   tests/test_boards.cpp
   tests/test_boards_compare.cpp
+  tests/test_boards_requests.cpp
   tests/test_boards_picked_run.cpp
   tests/test_playback.cpp
   tests/test_cm_board.cpp

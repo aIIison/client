@@ -79,6 +79,8 @@ namespace p2sr::boards {
 		if( downloading( ) || !m_sources.m_leaderboard )
 			return false;
 
+		forget_tries( );
+
 		const map_board_t&                board  = m_boards[ index ];
 		const leaderboard::board_entry_t& entry  = board.m_entries[ static_cast< std::size_t >( which ) ];
 		const board_row_t                 picked = entry_row( entry, which );
@@ -233,6 +235,7 @@ namespace p2sr::boards {
 		// not downloaded yet: switch once it is.
 		if( partner->m_path.empty( ) ) {
 			m_partner_wanted = true;
+			forget_tries( );
 			fetch_partner( );
 			copy_text( m_partner_note, m_partner_download != invalid_board_request
 			                               ? "Downloading the other side's demo"

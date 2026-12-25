@@ -180,60 +180,78 @@ namespace p2sr::boards {
 
 	// a run's splits as far as they got; the first ask starts on them.
 	const cached_run_t* Boards::known_run( const run_key_t& key, run_fetch_t& fetch ) {
+		// another run is shown from now on.
+		if( !same_run( fetch.m_key, key ) ) {
+			release_run( fetch );
+			fetch.m_key = key;
+			m_runs.use( key );
+		}
+
 		if( !m_runs.find( key ) )
-			fetch_run( key, fetch );
+			fetch_run( fetch );
 
 		return m_runs.find( key );
 	}
 
-	// the boards' segments first (new boards only), then the demo.
-	void Boards::fetch_run( const run_key_t& key, run_fetch_t& fetch ) {
-		cached_run_t& run = m_runs.take( key );
-		if( run.m_status != run_status_t::unknown )
+	// this part doesn't show its run any more: the request out for it goes to another part that shows the run, or ends.
+	void Boards::release_run( run_fetch_t& fetch ) {
+		const board_request_id_t request = std::exchange( fetch.m_request, invalid_board_request );
+		if( request == invalid_board_request )
 			return;
+
+		for( run_fetch_t* other : run_fetches( ) ) {
+			if( other != &fetch && same_run( other->m_key, fetch.m_key ) ) {
+				other->m_request = request;
+				return;
+			}
+		}
+
+		// asked for again when it is shown again.
+		if( m_sources.m_leaderboard )
+			m_sources.m_leaderboard->cancel( request );
+
+		m_runs.forget( fetch.m_key );
+	}
+
+	// the boards' segments first (new boards only), then the demo.
+	void Boards::fetch_run( run_fetch_t& fetch ) {
+		// the runs on show count as used, so one that nobody shows makes room.
+		for( const run_fetch_t* shown : run_fetches( ) )
+			m_runs.use( shown->m_key );
 
 		++m_revision;
 		++m_runs_revision;
 
-		const bool has_segments = key.m_changelog > 0 && key.m_source == leaderboard::source_t::new_boards;
-		const bool can_match    = m_sources.m_leaderboard && m_sources.m_user_data;
-		request_run( key, has_segments && can_match, fetch );
+		const bool has_segments = fetch.m_key.m_changelog > 0 &&
+		                          fetch.m_key.m_source == leaderboard::source_t::new_boards;
+		const bool can_match = m_sources.m_leaderboard && m_sources.m_user_data;
+		request_run( fetch, has_segments && can_match );
 	}
 
-	// one fetch per slot at a time: a newer pick replaces one still out.
-	void Boards::request_run( const run_key_t& key, bool segments, run_fetch_t& fetch ) {
-		Leaderboard* source = m_sources.m_leaderboard;
+	void Boards::request_run( run_fetch_t& fetch, bool segments ) {
+		const run_key_t& key    = fetch.m_key;
+		run_status_t&    status = m_runs.take( key ).m_status;
+		Leaderboard*     source = m_sources.m_leaderboard;
 
 		// a run the board has no demo of.
 		if( !segments && key.m_demo == 0 ) {
-			m_runs.take( key ).m_status = run_status_t::no_demo;
+			status = run_status_t::no_demo;
 			return;
 		}
 
 		if( !source || !m_sources.m_user_data ) {
-			m_runs.take( key ).m_status = run_status_t::download_failed;
+			status = run_status_t::download_failed;
 			return;
 		}
 
-		// the newer pick replaces the one still out.
-		if( fetch.m_request != invalid_board_request ) {
-			source->cancel( fetch.m_request );
-
-			if( !same_run( fetch.m_key, key ) )
-				m_runs.forget( fetch.m_key );
-		}
-
-		// taken again: forgetting the replaced run may have freed this entry.
-		fetch.m_request      = segments ? source->request_segments( key.m_changelog )
-		                                : source->request_demo( key.m_demo, key.m_source );
-		fetch.m_key          = key;
-		run_status_t& status = m_runs.take( key ).m_status;
+		fetch.m_request = segments ? source->request_segments( key.m_changelog )
+		                           : source->request_demo( key.m_demo, key.m_source );
 
 		// no segments to be had: the demo is next.
 		if( fetch.m_request != invalid_board_request )
 			status = segments ? run_status_t::fetching : run_status_t::downloading;
 		else if( segments )
-			request_run( key, false, fetch );
+			request_run( fetch, false );
 		else
 			status = run_status_t::download_failed;
 	}
@@ -253,7 +271,7 @@ namespace p2sr::boards {
 		if( holds_data( result.m_status ) && m_reader.match( fetch.m_key, result.m_segments ) )
 			run.m_status = run_status_t::matching;
 		else
-			request_run( fetch.m_key, false, fetch );
+			request_run( fetch, false );
 	}
 
 	void Boards::finish_run_download( board_result_t& result, run_fetch_t& fetch ) {
@@ -278,7 +296,7 @@ namespace p2sr::boards {
 	}
 
 	// a job the worker finished: segments that named none of the split
-	// rules send the run on to its demo, in the slot that fetched it.
+	// rules send the run on to its demo.
 	void Boards::finish_run_job( const run_key_t& key ) {
 		++m_revision;
 		++m_runs_revision;
@@ -287,28 +305,27 @@ namespace p2sr::boards {
 		if( !run || run->m_status != run_status_t::unmatched )
 			return;
 
-		if( same_run( key, m_own_fetch.m_key ) )
-			request_run( key, false, m_own_fetch );
-		else if( same_run( key, m_view_fetch.m_key ) )
-			request_run( key, false, m_view_fetch );
-		else
-			request_run( key, false, m_compare_fetch );
+		for( run_fetch_t* fetch : run_fetches( ) ) {
+			if( !same_run( fetch->m_key, key ) )
+				continue;
+
+			// one that was asked for again meanwhile goes on with that request.
+			if( fetch->m_request == invalid_board_request )
+				request_run( *fetch, false );
+
+			return;
+		}
+
+		// nobody shows it any more: it starts over when someone does.
+		m_runs.forget( key );
 	}
 
 	// every run fetch and the own run's demo stop; a run still out is
 	// asked for again when wanted.
 	void Boards::cancel_runs( ) {
-		Leaderboard* source = m_sources.m_leaderboard;
-
-		for( run_fetch_t* fetch : { &m_compare_fetch, &m_own_fetch, &m_view_fetch } ) {
-			if( fetch->m_request == invalid_board_request )
-				continue;
-
-			if( source )
-				source->cancel( fetch->m_request );
-
-			m_runs.forget( fetch->m_key );
-			fetch->m_request = invalid_board_request;
+		for( run_fetch_t* fetch : run_fetches( ) ) {
+			release_run( *fetch );
+			*fetch = { };
 		}
 
 		cancel_slot( m_ghost_demo );
@@ -404,8 +421,11 @@ namespace p2sr::boards {
 			failed           = true;
 		}
 
-		if( failed )
+		// the next frame asks for them again.
+		if( failed ) {
+			forget_tries( );
 			++m_runs_revision;
+		}
 	}
 
 	run_status_t Boards::slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot,
@@ -535,7 +555,8 @@ namespace p2sr::boards {
 		if( known && ( known->m_status == run_status_t::offline || known->m_status == run_status_t::download_failed ) )
 			m_runs.forget( chosen.m_key );
 
-		fetch_run( chosen.m_key, m_compare_fetch );
+		forget_tries( );
+		known_run( chosen.m_key, m_panel_fetch );
 		++m_revision;
 		++m_runs_revision;
 
@@ -583,11 +604,15 @@ namespace p2sr::boards {
 		return find_run( map, comparison, run, m_view_fetch, m_view_fetch );
 	}
 
+	std::array< Boards::run_fetch_t*, 4 > Boards::run_fetches( ) noexcept {
+		return { &m_compare_fetch, &m_own_fetch, &m_view_fetch, &m_panel_fetch };
+	}
+
 	Boards::run_fetch_t* Boards::run_fetch( board_request_id_t request ) noexcept {
 		if( request == invalid_board_request )
 			return nullptr;
 
-		for( run_fetch_t* fetch : { &m_compare_fetch, &m_own_fetch, &m_view_fetch } ) {
+		for( run_fetch_t* fetch : run_fetches( ) ) {
 			if( fetch->m_request == request )
 				return fetch;
 		}
@@ -630,6 +655,10 @@ namespace p2sr::boards {
 		run.m_ticks = picked.m_ticks;
 		std::snprintf( run.m_label, sizeof( run.m_label ), "%s (%s)", picked.m_row.m_name,
 		               picked.m_world_record ? "WR" : picked.m_row.m_rank );
+
+		// only the time is wanted: nothing is fetched for that.
+		if( !run.m_splits && !run.m_path )
+			return;
 
 		const cached_run_t* cached = known_run( picked.m_key, fetch );
 		if( !cached )
@@ -696,7 +725,7 @@ namespace p2sr::boards {
 		panel.m_comparing = true;
 		std::snprintf( panel.m_compare, sizeof( panel.m_compare ), "Your splits compare against %s \xC2\xB7 %s (%s)",
 		               picked.m_row.m_name, picked.m_row.m_time, picked.m_row.m_rank );
-		run_note( known_run( picked.m_key, m_compare_fetch ), panel.m_compare_note, sizeof( panel.m_compare_note ) );
+		run_note( known_run( picked.m_key, m_panel_fetch ), panel.m_compare_note, sizeof( panel.m_compare_note ) );
 
 		// mark its row.
 		const map_board_t& board = m_boards[ index ];

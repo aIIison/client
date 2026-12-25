@@ -6,6 +6,8 @@
 #include "text.h"
 #include "version.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -40,6 +42,9 @@ namespace p2sr {
 
 		// where a request's address is only checked for a valid id.
 		constexpr const char* any_base{ "x://" };
+
+		// how often the worker looks whether a job that has to wait may go.
+		constexpr std::chrono::milliseconds wait_poll{ 100 };
 	}
 
 	Leaderboard::~Leaderboard( ) {
@@ -135,7 +140,6 @@ namespace p2sr {
 		{
 			const std::lock_guard lock{ m_mutex };
 			m_stop = true;
-			m_jobs.clear( );
 		}
 
 		// the request or task going stops too.
@@ -144,8 +148,10 @@ namespace p2sr {
 		m_worker.join( );
 
 		// nobody asks for these any more.
+		m_jobs.clear( );
 		m_results.clear( );
 		m_validators.clear( );
+		m_tries.clear( );
 		m_installed = false;
 	}
 
@@ -309,14 +315,25 @@ namespace p2sr {
 		if( request == invalid_board_request )
 			return;
 
+		// under the lock the worker can't put the job back between the two looks, so none is missed.
+		const std::lock_guard lock{ m_mutex };
+
 		// the one the worker is on stops.
 		if( !drop_job( request ) && m_current.load( std::memory_order_relaxed ) == request )
 			m_cancel_current.store( true, std::memory_order_relaxed );
 	}
 
-	bool Leaderboard::drop_job( board_request_id_t request ) {
-		const std::lock_guard lock{ m_mutex };
+	void Leaderboard::forget_tries( ) {
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_tries.clear( );
+			m_first_since_press = m_next_id;
+		}
 
+		m_wake.notify_one( );
+	}
+
+	bool Leaderboard::drop_job( board_request_id_t request ) {
 		for( auto it = m_jobs.begin( ); it != m_jobs.end( ); ++it ) {
 			if( it->m_id != request )
 				continue;
@@ -367,27 +384,53 @@ namespace p2sr {
 				continue;
 			}
 
-			// a board request, unless it was cancelled meanwhile.
-			board_result_t result = process( job );
-
-			if( m_cancel_current.load( std::memory_order_relaxed ) )
-				result.m_status = board_status_t::cancelled;
+			// a board request: not done when it is too soon to ask the boards.
+			board_result_t result;
+			const bool     done = process( job, result );
 
 			const std::lock_guard lock{ m_mutex };
 			m_current.store( invalid_board_request, std::memory_order_relaxed );
+
+			const bool cancelled = m_cancel_current.load( std::memory_order_relaxed );
+			if( cancelled )
+				result.m_status = board_status_t::cancelled;
+
+			// it waits in the queue.
+			if( !done && !cancelled ) {
+				job.m_waits = true;
+				m_jobs.push_back( std::move( job ) );
+				continue;
+			}
+
+			// this may be what others wait for: they look in the cache.
+			if( result.m_status == board_status_t::ok ) {
+				for( job_t& other : m_jobs )
+					other.m_waits = false;
+			}
+
 			m_results.push_back( std::move( result ) );
 		}
 	}
 
 	bool Leaderboard::next_job( job_t& job ) {
 		std::unique_lock lock{ m_mutex };
-		m_wake.wait( lock, [ this ] { return m_stop || !m_jobs.empty( ); } );
+		auto             next = due_job( );
+
+		// no job, or only ones that have to wait: nobody wakes the worker when their time comes.
+		while( !m_stop && next == m_jobs.end( ) ) {
+			if( m_jobs.empty( ) )
+				m_wake.wait( lock );
+			else
+				m_wake.wait_for( lock, wait_poll );
+
+			next = due_job( );
+		}
 
 		if( m_stop )
 			return false;
 
-		job = std::move( m_jobs.front( ) );
-		m_jobs.pop_front( );
+		job = std::move( *next );
+		m_jobs.erase( next );
 
 		// cancel( ) reaches it from here on.
 		m_cancel_current.store( false, std::memory_order_relaxed );
@@ -396,19 +439,59 @@ namespace p2sr {
 		return true;
 	}
 
-	board_result_t Leaderboard::process( const job_t& job ) {
-		board_result_t result;
+	std::deque< Leaderboard::job_t >::iterator Leaderboard::due_job( ) {
+		return std::find_if( m_jobs.begin( ), m_jobs.end( ),
+		                     [ this ]( const job_t& job ) { return !job.m_waits || !too_soon( job ); } );
+	}
+
+	bool Leaderboard::same_thing( const try_t& known, const job_t& job ) noexcept {
+		return known.m_request == job.m_request && known.m_key == job.m_key && known.m_source == job.m_source;
+	}
+
+	bool Leaderboard::too_soon( const job_t& job ) const {
+		const auto known = std::find_if( m_tries.begin( ), m_tries.end( ),
+		                                 [ & ]( const try_t& last ) { return same_thing( last, job ); } );
+
+		// its own try is no reason to wait: it asks the old boards after the new ones.
+		if( known == m_tries.end( ) || known->m_id == job.m_id )
+			return false;
+
+		// what a button asked for doesn't wait for a request from before the press.
+		if( known->m_id < m_first_since_press && job.m_id >= m_first_since_press )
+			return false;
+
+		return leaderboard::cache_fresh( known->m_ended_at, now( ), ask_again_after );
+	}
+
+	bool Leaderboard::may_ask( const job_t& job ) {
+		const std::lock_guard lock{ m_mutex };
+		return !too_soon( job );
+	}
+
+	void Leaderboard::remember_try( const job_t& job ) {
+		const std::lock_guard lock{ m_mutex };
+		const std::int64_t    current = now( );
+
+		// it replaces the last try for the same thing. older ones than ask_again_after go too.
+		const auto old = std::remove_if( m_tries.begin( ), m_tries.end( ), [ & ]( const try_t& last ) {
+			return same_thing( last, job ) || !leaderboard::cache_fresh( last.m_ended_at, current, ask_again_after );
+		} );
+		m_tries.erase( old, m_tries.end( ) );
+
+		m_tries.push_back( { job.m_request, job.m_key, job.m_source, current, job.m_id } );
+	}
+
+	bool Leaderboard::process( const job_t& job, board_result_t& result ) {
 		result.m_id      = job.m_id;
 		result.m_request = job.m_request;
 		result.m_key     = job.m_key;
 		result.m_source  = job.m_source;
 
-		if( job.m_request == board_request_t::demo ) {
-			download( job, result );
-			return result;
-		}
+		if( job.m_request == board_request_t::demo )
+			return download( job, result );
 
-		fetch( job, new_boards_query( job ), result );
+		if( !fetch( job, new_boards_query( job ), result ) )
+			return false;
 
 		// the old boards answer single player boards when the new ones can't; coop has no old-board equivalent the
 		// client reads.
@@ -416,7 +499,7 @@ namespace p2sr {
 		if( job.m_request == board_request_t::sp_board && job.m_old_fallback && !usable )
 			fetch_old_board( job, result );
 
-		return result;
+		return true;
 	}
 
 	Leaderboard::query_t Leaderboard::new_boards_query( const job_t& job ) const {
@@ -496,7 +579,7 @@ namespace p2sr {
 			result = std::move( old );
 	}
 
-	void Leaderboard::fetch( const job_t& job, const query_t& query, board_result_t& result ) {
+	bool Leaderboard::fetch( const job_t& job, const query_t& query, board_result_t& result ) {
 		result.m_source = query.m_source;
 
 		// what the store has from last time.
@@ -511,7 +594,7 @@ namespace p2sr {
 			result.m_status     = board_status_t::ok;
 			result.m_fetched_at = cached.m_fetched_at;
 
-			return;
+			return true;
 		}
 
 		// only the cache was asked for: whatever it holds, however old.
@@ -521,10 +604,16 @@ namespace p2sr {
 				result.m_fetched_at = 0;
 			}
 
-			return;
+			return true;
 		}
 
+		if( !may_ask( job ) )
+			return false;
+
 		ask( query, cached, current, result );
+		remember_try( job );
+
+		return true;
 	}
 
 	void Leaderboard::ask( const query_t& query, const cached_t& cached, std::int64_t current,

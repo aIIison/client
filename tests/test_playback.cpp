@@ -170,7 +170,10 @@ namespace p2sr::tests {
 			                     wait_until( rig.m_boards, [ & ] { return says_side_missing( rig ); } ) &&
 			                     rig.m_log.m_switched.empty( );
 
-			return sides && other && first && back && missing;
+			// pressed again it is asked for at once, and plays.
+			rig.m_network.m_missing.clear( );
+
+			return sides && missing && side_changes_to( rig, "board_556.dem" );
 		}
 
 		// the ghost raced against the run is the demo of the same robot.

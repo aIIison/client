@@ -70,8 +70,12 @@ namespace p2sr {
 		// the current time in unix seconds; tests replace it.
 		using clock_fn_t = std::int64_t ( * )( void* context );
 
-		// how long answers stay fresh, in seconds. a board is never asked for the same thing twice within this,
-		// whatever the caller does.
+		// the boards aren't asked for the same thing again within this many seconds of the last try, whoever asks and
+		// however that try ended: the request waits in the queue. so a mistake here that asks over and over reaches
+		// them once in a while, not many times a second.
+		static constexpr std::int64_t ask_again_after{ 5 };
+
+		// how long a cached answer is used without asking the boards, in seconds.
 		static constexpr std::int64_t board_ttl{ 5 * 60 };  // a map's board
 		static constexpr std::int64_t profile_ttl{ 10 * 60 };
 
@@ -136,6 +140,10 @@ namespace p2sr {
 		// drop a queued request or stop the running one; it finishes as cancelled.
 		void cancel( board_request_id_t request );
 
+		// call it when the player presses a button that asks for something: what is asked for next goes out at once, and
+		// so does what the waiting requests want (ask_again_after).
+		void forget_tries( );
+
 		// the next finished request, oldest first. game thread; never waits: false when nothing is ready, or
 		// the worker happens to hold the queue.
 		bool take_result( board_result_t& result );
@@ -166,6 +174,16 @@ namespace p2sr {
 			bool                  m_cache_only;
 			task_fn_t             m_task;  // run_task: runs instead of a board request
 			void*                 m_task_context;
+			bool                  m_waits;  // the same thing was tried a moment ago
+		};
+
+		// the last time a job asked the boards for something.
+		struct try_t {
+			board_request_t       m_request;
+			std::string           m_key;
+			leaderboard::source_t m_source;
+			std::int64_t          m_ended_at;  // unix seconds
+			board_request_id_t    m_id;        // the job's
 		};
 
 		// a validator from an earlier answer, for conditional requests.
@@ -202,7 +220,8 @@ namespace p2sr {
 		board_request_id_t add_job( job_t job );
 		board_request_id_t queue( board_request_t request, std::string key );
 
-		// a job the worker hasn't started finishes as cancelled; false when it isn't waiting.
+		// a job the worker hasn't started finishes as cancelled; false when it isn't in the queue. call it with m_mutex
+		// locked.
 		bool drop_job( board_request_id_t request );
 
 		// -- the worker --
@@ -212,19 +231,33 @@ namespace p2sr {
 		// waits for the next job; false when the worker has to stop.
 		bool next_job( job_t& job );
 
-		board_result_t process( const job_t& job );
-		query_t        new_boards_query( const job_t& job ) const;
-		void           fetch_old_board( const job_t& job, board_result_t& result );
+		// the first job that doesn't have to wait; m_jobs.end( ) for none. call it with m_mutex locked.
+		std::deque< job_t >::iterator due_job( );
+
+		// whether another job asked the boards for what this one wants less than ask_again_after ago. call it with
+		// m_mutex locked; may_ask locks it.
+		bool        too_soon( const job_t& job ) const;
+		bool        may_ask( const job_t& job );
+		static bool same_thing( const try_t& known, const job_t& job ) noexcept;
+
+		// this job just asked the boards.
+		void remember_try( const job_t& job );
+
+		// process, fetch and download are false when it is too soon to ask the boards: the job goes back to the queue.
+		bool process( const job_t& job, board_result_t& result );
 
 		// answers a query from the cache while it is fresh, else from the board.
-		void fetch( const job_t& job, const query_t& query, board_result_t& result );
-		void ask( const query_t& query, const cached_t& cached, std::int64_t current, board_result_t& result );
-		bool use_stale( const query_t& query, const cached_t& cached, board_result_t& result ) const;
-		bool parse( leaderboard::source_t source, const std::string& body, board_result_t& result ) const;
+		bool fetch( const job_t& job, const query_t& query, board_result_t& result );
 
 		// leaderboard_demos.cpp: a demo into the cache, or found there; download_file fetches one file.
-		void           download( const job_t& job, board_result_t& result );
+		bool           download( const job_t& job, board_result_t& result );
 		board_status_t download_file( const std::string& url, const std::string& path );
+
+		query_t new_boards_query( const job_t& job ) const;
+		void    fetch_old_board( const job_t& job, board_result_t& result );
+		void    ask( const query_t& query, const cached_t& cached, std::int64_t current, board_result_t& result );
+		bool    use_stale( const query_t& query, const cached_t& cached, board_result_t& result ) const;
+		bool    parse( leaderboard::source_t source, const std::string& body, board_result_t& result ) const;
 
 		// did the board answer at all?
 		static bool answered( const os::http_response_t& response ) noexcept;
@@ -257,6 +290,11 @@ namespace p2sr {
 		bool                         m_stop{ };
 		board_request_id_t           m_next_id{ 1 };
 		std::thread                  m_worker;
+
+		// under m_mutex too: the last try for each thing, from the last ask_again_after seconds, and the first request
+		// after the last forget_tries.
+		std::vector< try_t > m_tries;
+		board_request_id_t   m_first_since_press{ };
 
 		// the job the worker is on, so cancel( ) can reach it.
 		std::atomic< board_request_id_t > m_current{ invalid_board_request };

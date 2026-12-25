@@ -402,7 +402,8 @@ Endpoints the client reads (checked 2026-11-27):
 - **Never on the game thread.** Requests and downloads run on the network worker; results are
   cached in the store with a time-to-live, so the CM browser opens instantly and works offline.
 - **Good citizen.** `User-Agent: P2SR-Client/<version>`, gzip, conditional requests, no
-  background polling faster than every few minutes, demo cache with a size limit.
+  background polling faster than every few minutes, no second request for the same thing within a few
+  seconds unless a button asks for it, demo cache with a size limit.
 - **HTTP lives in `os/`.** WinHTTP on Windows, libcurl (from the Steam Runtime) on Linux,
   behind `os/http.h`. No TLS or HTTP library gets vendored.
 - **Mods can read boards** through the mod API (read-only, cached).

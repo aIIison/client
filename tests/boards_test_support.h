@@ -3,27 +3,29 @@
 #include "boards/boards.h"
 #include "config.h"
 #include "events.h"
+#include "files.h"
 #include "leaderboard.h"
+#include "leaderboard_test_support.h"
 #include "run/timer.h"
 #include "store.h"
+#include "test_demo_files.h"
 #include "test_support.h"
 #include "triggers/triggers.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
 // what the test files split from test_boards.cpp share.
 namespace p2sr::tests {
-	inline std::string fixture( const char* name ) {
-		return read_text( fixture_path( ( std::string{ "fixtures/leaderboard/" } + name ).c_str( ) ) );
-	}
-
 	// a board of count places, each runner's profile "1000<place>".
 	inline std::vector< leaderboard::board_entry_t > long_board( std::size_t count ) {
 		std::vector< leaderboard::board_entry_t > entries( count );
@@ -87,12 +89,13 @@ namespace p2sr::tests {
 	// --- the boards over the leaderboard, with a fake network ---
 
 	struct fake_boards_network_t {
-		bool        m_online{ true };
-		int         m_requests{ };
-		std::string m_last_url;
-		std::string m_urls;     // every URL asked for, one per line
-		std::string m_demo;     // what a demo download sends; empty: a few bytes that are no demo
-		std::string m_missing;  // a part of the URL no answer exists for
+		bool             m_online{ true };
+		std::atomic_bool m_slow{ };  // an answer stays out until this is off again, or its request is cancelled
+		std::atomic_int  m_requests{ };
+		std::string      m_last_url;
+		std::string      m_urls;     // every URL asked for, one per line
+		std::string      m_demo;     // what a demo download sends; empty: a few bytes that are no demo
+		std::string      m_missing;  // a part of the URL no answer exists for
 
 		// what /changelog/<m_segments_id>/segments sends; every other run's is "null".
 		std::string m_segments;
@@ -106,6 +109,15 @@ namespace p2sr::tests {
 		network->m_urls += std::string{ request.m_url } + "\n";
 
 		os::http_response_t response{ };
+
+		while( network->m_slow ) {
+			if( *request.m_cancel ) {
+				response.m_status = os::http_status_t::cancelled;
+				return response;
+			}
+
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+		}
 
 		if( !network->m_online ) {
 			response.m_status = os::http_status_t::network_error;
@@ -157,7 +169,7 @@ namespace p2sr::tests {
 		return response;
 	}
 
-	inline std::int64_t g_board_now{ };
+	inline std::atomic< std::int64_t > g_board_now{ };
 
 	inline std::int64_t board_clock( void* ) {
 		return g_board_now;
@@ -293,6 +305,10 @@ namespace p2sr::tests {
 			return static_cast< boards::Boards* >( context )->board_run( run_map, comparison, run );
 		};
 
+		sources.m_board_revision = []( void* context ) {
+			return static_cast< boards::Boards* >( context )->runs_revision( );
+		};
+
 		sources.m_context = &rig.m_boards;
 
 		if( !timer.install( sources ) )
@@ -314,4 +330,50 @@ namespace p2sr::tests {
 
 		return triggers::read_set( text.data( ), text.size( ), set, error );
 	}
+
+	// Ricochet's set as the player's own file, so the worker finds it.
+	inline bool write_ricochet_set( const char* folder ) {
+		triggers::trigger_set_t set;
+
+		if( !ricochet_set( set ) )
+			return false;
+
+		const std::string path = triggers::user_path( folder, "sp_a2_ricochet" );
+		std::error_code   error;
+		std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
+
+		return write_file( path, triggers::write_set( set ) );
+	}
+
+	// the network has segments for the changelog of the first place, and a walking demo for every run.
+	inline void serve_ricochet( boards_rig_t& rig ) {
+		rig.m_network.m_segments    = fixture( "segments_264232.json" );
+		rig.m_network.m_segments_id = "7000";
+		rig.m_network.m_demo        = walking_demo( "sp_a2_ricochet" );
+		rig.m_boards.set_board( "sp_a2_ricochet", changelog_board( 20 ), board_status_t::ok,
+		                        leaderboard::source_t::new_boards, g_board_now );
+	}
+
+	// room for what the boards give of a run: its splits and its path.
+	struct run_room_t {
+		split_t             m_splits[ 8 ]{ };
+		timer::path_point_t m_points[ 64 ]{ };
+		timer::board_run_t  m_run{ };
+
+		// empties the run over the room.
+		timer::board_run_t& clear( ) {
+			m_run                  = { };
+			m_run.m_splits         = m_splits;
+			m_run.m_split_capacity = 8;
+			m_run.m_path           = m_points;
+			m_run.m_path_capacity  = 64;
+
+			return m_run;
+		}
+
+		// asks for Ricochet's run of the comparison, the way the timer does.
+		bool ask( boards::Boards& boards, timer::comparison_t comparison ) {
+			return boards.board_run( "sp_a2_ricochet", comparison, clear( ) );
+		}
+	};
 }

@@ -12,6 +12,7 @@
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "ticks.h"
 #include "triggers/triggers.h"
 
@@ -622,52 +623,6 @@ namespace p2sr::tests {
 
 			return single && coop;
 		}
-
-		// Ricochet's set as the player's own file, so the worker finds it.
-		bool write_ricochet_set( const char* folder ) {
-			triggers::trigger_set_t set;
-
-			if( !ricochet_set( set ) )
-				return false;
-
-			const std::string path = triggers::user_path( folder, "sp_a2_ricochet" );
-			std::error_code   error;
-			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
-
-			return write_file( path, triggers::write_set( set ) );
-		}
-
-		// the network has segments for the changelog of the first place, and a walking demo for every run.
-		void serve_ricochet( boards_rig_t& rig ) {
-			rig.m_network.m_segments    = fixture( "segments_264232.json" );
-			rig.m_network.m_segments_id = "7000";
-			rig.m_network.m_demo        = walking_demo( "sp_a2_ricochet" );
-			rig.m_boards.set_board( "sp_a2_ricochet", changelog_board( 20 ), board_status_t::ok,
-			                        leaderboard::source_t::new_boards, g_board_now );
-		}
-
-		// room for what the boards give of a run: its splits and its path.
-		struct run_room_t {
-			split_t             m_splits[ 8 ]{ };
-			timer::path_point_t m_points[ 64 ]{ };
-			timer::board_run_t  m_run{ };
-
-			// empties the run over the room.
-			timer::board_run_t& clear( ) {
-				m_run                  = { };
-				m_run.m_splits         = m_splits;
-				m_run.m_split_capacity = 8;
-				m_run.m_path           = m_points;
-				m_run.m_path_capacity  = 64;
-
-				return m_run;
-			}
-
-			// asks for Ricochet's run of the comparison, the way the timer does.
-			bool ask( boards::Boards& boards, timer::comparison_t comparison ) {
-				return boards.board_run( "sp_a2_ricochet", comparison, clear( ) );
-			}
-		};
 
 		// the WR comes from its segments, without a download.
 		bool wr_comes_from_the_board( boards_rig_t& rig, run_room_t& room ) {

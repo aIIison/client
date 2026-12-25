@@ -360,6 +360,8 @@ namespace p2sr::boards {
 			return true;
 		}
 
+		forget_tries( );
+
 		if( start_import( ) )
 			return true;
 

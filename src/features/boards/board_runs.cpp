@@ -281,6 +281,11 @@ namespace p2sr::boards {
 		return *oldest;
 	}
 
+	void RunCache::use( const run_key_t& key ) noexcept {
+		if( find( key ) )
+			take( key );
+	}
+
 	void RunCache::forget( const run_key_t& key ) noexcept {
 		for( cached_run_t& run : m_runs ) {
 			if( run.m_used != 0 && same_run( run.m_key, key ) )

@@ -1,11 +1,10 @@
 #include "../mods/livesplit/src/livesplit_os.h"
 #include "board.h"
 #include "clock.h"
-#include "config.h"
 #include "http.h"
 #include "json.h"
 #include "leaderboard.h"
-#include "store.h"
+#include "leaderboard_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
@@ -14,7 +13,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -24,11 +22,6 @@
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
-
-		// the recorded answers live next to this file.
-		std::string fixture( const char* name ) {
-			return read_text( fixture_path( ( std::string{ "fixtures/leaderboard/" } + name ).c_str( ) ) );
-		}
 
 		bool parses( const char* text, json::value_t& value ) {
 			return json::parse( text, std::strlen( text ), value );
@@ -437,291 +430,7 @@ namespace p2sr::tests {
 			       leaderboard::files_to_evict( files, 1000, "new" ).empty( );
 		}
 
-		// --- the worker, with a fake network ---
-
-		// answers requests from fixtures by URL and counts them.
-		struct fake_network_t {
-			bool        m_online{ true };
-			bool        m_bad_demo{ };
-			int         m_requests{ };
-			std::string m_last_agent;
-			std::string m_last_etag;
-		};
-
-		os::http_response_t fake_transport( void* context, const os::http_request_t& request ) {
-			auto* network = static_cast< fake_network_t* >( context );
-			++network->m_requests;
-
-			// keep what was asked.
-			network->m_last_agent = request.m_user_agent ? request.m_user_agent : "";
-			network->m_last_etag  = request.m_if_none_match ? request.m_if_none_match : "";
-
-			os::http_response_t response{ };
-
-			if( !network->m_online ) {
-				response.m_status = os::http_status_t::network_error;
-				return response;
-			}
-
-			// answer by address.
-			const std::string url{ request.m_url };
-			std::string       body;
-
-			if( url.find( "board.portal2.sr/chamber/" ) != std::string::npos )
-				body = fixture( "old_chamber_47458.json" );
-			else if( url.find( "/map/sp/" ) != std::string::npos )
-				body = fixture( "map_sp_47458.json" );
-			else if( url.find( "/map/coop/" ) != std::string::npos )
-				body = fixture( "map_coop_47825.json" );
-			else if( url.find( "/demos/" ) != std::string::npos || url.find( "getDemo" ) != std::string::npos )
-				body = network->m_bad_demo ? std::string{ "<html>not a demo</html>" }
-				                           : std::string( "HL2DEMO\0demo body", 17 );
-
-			if( body.empty( ) ) {
-				response.m_status = os::http_status_t::http_error;
-				response.m_code   = 404;
-
-				return response;
-			}
-
-			// deliver in two chunks, as a real transfer would.
-			const std::size_t half = body.size( ) / 2;
-			if( !request.m_sink( request.m_sink_context, body.data( ), half ) ||
-			    !request.m_sink( request.m_sink_context, body.data( ) + half, body.size( ) - half ) ) {
-				response.m_status = os::http_status_t::cancelled;
-				return response;
-			}
-
-			response.m_status   = os::http_status_t::ok;
-			response.m_code     = 200;
-			response.m_received = body.size( );
-			response.m_etag     = "\"v1\"";
-
-			return response;
-		}
-
-		std::int64_t g_now{ };
-
-		std::int64_t fake_clock( void* ) {
-			return g_now;
-		}
-
-		// the game thread's view: poll without blocking until the answer is in.
-		bool wait_result( Leaderboard& board, board_result_t& result ) {
-			for( int attempt = 0; attempt < 500; ++attempt ) {
-				if( board.take_result( result ) )
-					return true;
-
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-
-			return false;
-		}
-
-		bool test_board_cache_and_ttl( ) {
-			// a board over the fake network and clock.
-			TempFolder     folder{ "leaderboard" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-
-			if( !store.open( folder.path( ) ) )
-				return false;
-
-			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
-			Leaderboard board;
-			board.set_transport( fake_transport, &network );
-			board.set_clock( fake_clock, nullptr );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// the first ask goes to the network.
-			board_result_t result;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::ok || result.m_entries.size( ) != 8 ||
-			    result.m_source != leaderboard::source_t::new_boards || network.m_requests != 1 )
-				return false;
-
-			if( network.m_last_agent.rfind( "P2SR-Client/", 0 ) != 0 )
-				return false;
-
-			// asked again within the TTL: served from the store, no request.
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) ||
-			    result.m_status != board_status_t::ok || network.m_requests != 1 )
-				return false;
-
-			// past the TTL the board is asked again, with the ETag it sent.
-			g_now += Leaderboard::board_ttl + 1;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) ||
-			    result.m_status != board_status_t::ok || network.m_requests != 2 )
-				return false;
-
-			if( network.m_last_etag != "\"v1\"" )
-				return false;
-
-			// offline past the TTL: the last answer, marked stale. the old
-			// boards are offline too, so they can't replace it.
-			g_now += Leaderboard::board_ttl + 1;
-			network.m_online = false;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::stale || result.m_entries.size( ) != 8 || board.online( ) )
-				return false;
-
-			// offline with nothing cached: a quiet offline status, no entries.
-			if( board.request_coop_board( "47825" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			return result.m_status == board_status_t::offline && result.m_entries.empty( ) &&
-			       board.request_sp_board( "x" ) == invalid_board_request;
-		}
-
-		// the new boards fail; the old boards answer single player boards.
-		os::http_response_t new_boards_down( void* context, const os::http_request_t& request ) {
-			if( std::strstr( request.m_url, "preview.portal2.sr" ) ) {
-				os::http_response_t response{ };
-				response.m_status = os::http_status_t::http_error;
-				response.m_code   = 502;
-
-				return response;
-			}
-
-			return fake_transport( context, request );
-		}
-
-		bool test_board_old_fallback( ) {
-			// a board whose new server is down.
-			TempFolder     folder{ "leaderboard_old" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-			store.open( folder.path( ) );
-			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
-
-			Leaderboard board;
-			board.set_transport( new_boards_down, &network );
-			board.set_clock( fake_clock, nullptr );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// the old boards answer.
-			board_result_t result;
-
-			if( board.request_sp_board( "47458" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::ok || result.m_source != leaderboard::source_t::old_boards ||
-			    result.m_entries.size( ) != 8 )
-				return false;
-
-			// with the fallback switched off, a broken answer stays broken.
-			const setting_id_t fallback = config.find( "leaderboard_old_fallback" );
-			if( fallback == invalid_setting || !config.set_toggle( fallback, false ) )
-				return false;
-
-			if( board.request_sp_board( "47736" ) == invalid_board_request || !wait_result( board, result ) )
-				return false;
-
-			return result.m_status == board_status_t::bad_response && result.m_entries.empty( );
-		}
-
-		bool test_board_demo_download( ) {
-			// a board over the fake network.
-			TempFolder     folder{ "leaderboard_demo" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-			g_now = static_cast< std::int64_t >( std::time( nullptr ) );
-
-			Leaderboard board;
-			board.set_transport( fake_transport, &network );
-			board.set_clock( fake_clock, nullptr );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// a demo is saved under its id.
-			board_result_t result;
-
-			if( board.request_demo( 166711, leaderboard::source_t::new_boards ) == invalid_board_request ||
-			    !wait_result( board, result ) || result.m_status != board_status_t::ok )
-				return false;
-
-			std::error_code error;
-			const fs::path  path = fs::u8path( result.m_demo_path );
-			if( !fs::exists( path, error ) || fs::file_size( path, error ) != 17 ||
-			    path.filename( ) != "board_166711.dem" )
-				return false;
-
-			// cached: no second download.
-			if( board.request_demo( 166711, leaderboard::source_t::new_boards ) == invalid_board_request ||
-			    !wait_result( board, result ) || result.m_status != board_status_t::ok || network.m_requests != 1 )
-				return false;
-
-			// an HTML page instead of a demo is refused and leaves nothing behind.
-			network.m_bad_demo = true;
-
-			if( board.request_demo( 348449, leaderboard::source_t::old_boards ) == invalid_board_request ||
-			    !wait_result( board, result ) )
-				return false;
-
-			if( result.m_status != board_status_t::bad_response || !result.m_demo_path.empty( ) )
-				return false;
-
-			// only the good demo is in the folder.
-			int files{ };
-
-			for( const auto& entry : fs::directory_iterator{ fs::u8path( board.demo_folder( ) ), error } ) {
-				static_cast< void >( entry );
-				++files;
-			}
-
-			return files == 1;
-		}
-
-		bool test_board_cancel( ) {
-			// a board over the fake network.
-			TempFolder     folder{ "leaderboard_cancel" };
-			Store          store;
-			Config         config;
-			fake_network_t network;
-			Leaderboard    board;
-			board.set_transport( fake_transport, &network );
-
-			if( !board.install( config, store, folder.path( ) ) )
-				return false;
-
-			// queue several; cancel the last before the worker reaches it.
-			board.request_sp_board( "47458" );
-			board.request_sp_board( "47458" );
-			const board_request_id_t last = board.request_coop_board( "47825" );
-			board.cancel( last );
-
-			// all three answer; the last may already have finished.
-			bool           cancelled{ };
-			int            seen{ };
-			board_result_t result;
-			while( seen < 3 && wait_result( board, result ) ) {
-				++seen;
-
-				if( result.m_id == last )
-					cancelled = result.m_status == board_status_t::cancelled || result.m_status == board_status_t::ok;
-			}
-
-			// removed, it takes no requests.
-			board.remove( );
-
-			return seen == 3 && cancelled && !board.installed( ) &&
-			       board.request_sp_board( "47458" ) == invalid_board_request;
-		}
+		// --- real requests ---
 
 		// a request's sink: keeps the reply.
 		bool append_reply( void* context, const void* data, std::size_t size ) {
@@ -905,15 +614,10 @@ namespace p2sr::tests {
 		    { "board urls", test_urls },
 		    { "board demo header", test_demo_header },
 		    { "board cache rules", test_cache_rules },
-		    { "board cache and ttl", test_board_cache_and_ttl },
-		    { "board old fallback", test_board_old_fallback },
-		    { "board demo download", test_board_demo_download },
-		    { "board cancel", test_board_cancel },
 		    { "board live smoke (opt-in)", test_live_smoke },
 		};
 	}
 
-	// leaderboard tests go here, in this file only.
 	test_table_t leaderboard_tests( ) noexcept {
 		return make_table( tests );
 	}

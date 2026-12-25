@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-25 · maintainer · The boards aren't asked for the same thing twice in a row
+**Decision:** the client asks the boards for the same thing again only a few seconds after the last try, whoever asks and
+however that try ended. A button that asks, such as a retry, still works at once. A mistake in the client then can't
+flood a server that isn't ours.
+**Means:** issue 1867. The limit is in the one place that talks to the boards (`Leaderboard::ask_again_after`, 5 seconds):
+a request that comes too early waits there. A feature with a button that asks the boards for something calls
+`Leaderboard::forget_tries` first.
+
 ### 2026-12-24 · maintainer's agent, on the maintainer's behalf · The run picked with Compare is kept between starts
 **Decision:** a run picked with *Compare* on a chamber's board is still the picked one after the client starts again, one
 run for each chamber.

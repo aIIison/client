@@ -102,6 +102,9 @@ namespace p2sr::boards {
 		// unknown) when it isn't kept yet. marks it used.
 		cached_run_t& take( const run_key_t& key ) noexcept;
 
+		// marks a run as used if it is kept, so that others leave the cache before it.
+		void use( const run_key_t& key ) noexcept;
+
 		// forgets one run, or every run.
 		void forget( const run_key_t& key ) noexcept;
 		void clear( ) noexcept;

@@ -277,6 +277,48 @@ namespace p2sr::tests {
 			return screen.open( view, true ) && screen.friends_only( ) && screen.board_cursor( ) == 1;
 		}
 
+		// the footer of the splits names the WR while it stands in for the chamber's picked run, and the picked run
+		// as soon as there is one.
+		bool test_cm_finish_stand_in( ) {
+			auto boards = std::make_unique< boards::Boards >( );
+			if( !boards->install( { } ) )
+				return false;
+
+			boards->set_board( "sp_a1_intro3", { finish_entry( "11", 2300, 1 ), finish_entry( "12", 2400, 2 ) },
+			                   board_status_t::ok, leaderboard::source_t::new_boards, 0 );
+
+			Ui                 ui;
+			Events             events;
+			cm::CmFinishScreen screen;
+			cm::cm_actions_t   browser{ };
+			browser.m_context        = boards.get( );
+			browser.m_board_panel    = finish_tabs_panel;
+			browser.m_board_revision = finish_tabs_revision;
+
+			if( !screen.install( { &ui, &events, { }, nullptr, browser, boards.get( ), nullptr } ) )
+				return false;
+
+			cm::finish_input_t input{ };
+			input.m_map   = "sp_a1_intro3";
+			input.m_ticks = 1320;
+			cm::finish_view_t view{ };
+			cm::build_finish( input, view );
+
+			const bool opened = screen.open( view, true );
+			screen.choose_comparison( static_cast< std::int32_t >( timer::comparison_t::board_run ) );
+			const bool record = text_is( screen.view( ).m_gap_label, "Gap to WR" );
+
+			// the second place is picked.
+			game_state_t state{ };
+			copy_text( state.m_map, input.m_map );
+			const bool picked = boards->compare( "sp_a1_intro3", 1 );
+			step_frame( events, state );
+			const bool named = text_is( screen.view( ).m_gap_label, "Gap to Board run" );
+			screen.close( );
+
+			return opened && record && picked && named;
+		}
+
 		// Doors' board: four runs of two players, the orange one with a demo and a video.
 		void set_doors_board( boards::Boards& boards ) {
 			std::vector< leaderboard::board_entry_t > entries;
@@ -742,6 +784,7 @@ namespace p2sr::tests {
 		    { "cm finish board", test_cm_finish_board },
 		    { "cm finish friends", test_cm_finish_friends },
 		    { "cm finish tabs", test_cm_finish_tabs },
+		    { "cm finish names the WR that stands in", test_cm_finish_stand_in },
 		    { "cm finish columns", test_cm_finish_columns },
 		    { "cm finish coop players", test_cm_finish_coop_players },
 		};
