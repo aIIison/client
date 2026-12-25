@@ -733,7 +733,7 @@ namespace p2sr {
 		state.m_loading        = loading || ( connected && !in_game ) || m_start_hold.held( );
 		state.m_paused         = connected && m_engine_client->IsPaused( );
 		state.m_challenge_mode = connected && challenge_mode( );
-		state.m_demo_recording = m_engine_client->IsRecordingDemo( );
+		state.m_demo_recording = recording( ) && ( !m_demo_waiting || m_demo_opened );
 		state.m_demo_playback  = m_engine_client->IsPlayingDemo( );
 		state.m_server_visible = m_server_active;
 		state.m_coop_role      = role;

@@ -63,10 +63,14 @@ namespace p2sr::demos {
 	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks,
 	                           float interval_per_tick = default_interval_per_tick );
 
-	// <map>_<attempt_stamp>.dem. older demos are named "9.42" or "1-35.13" and still play: the playdemo line keeps
-	// the .dem.
+	// <map>_<attempt_stamp>.dem. <map> is the map's file without a workshop map's folders, cut to fit the index and
+	// max_demo_name, with '_' for what the game can't open a demo by. older demos are named "9.42" or "1-35.13" and
+	// still play: the playdemo line keeps the .dem.
 	std::string file_name( const char* map, std::int64_t unix_time, std::int32_t ticks,
 	                       float interval_per_tick = default_interval_per_tick );
+
+	// what a file is called while the game records it: p2sr_<map>_<take>, <map> as in file_name.
+	std::string recording_name( const char* map, std::uint32_t take );
 
 	// a fullgame or chapter run's demos go into one folder per attempt, relative to the demos folder:
 	// fullgame/<id>/<attempt_stamp>. category is the store key "fullgame:<id>" or the bare id; anything in it but
@@ -74,7 +78,7 @@ namespace p2sr::demos {
 	std::string run_folder( const char* category, std::int64_t unix_time, std::int32_t ticks,
 	                        float interval_per_tick = default_interval_per_tick );
 
-	// each demo in there is numbered in play order: <nn>_<map>.dem, without the folders of a workshop map's name.
+	// each demo in there is numbered in play order: <nn>_<map>.dem, <map> as in file_name.
 	std::string run_demo_name( std::uint32_t number, const char* map );
 
 	// -- what the index says (demo_index.cpp) --
@@ -95,8 +99,8 @@ namespace p2sr::demos {
 	bool find_pb_demo( const Store& store, const char* map, demo_t& pb );
 
 	// the demos to delete so at most keep non-PB attempts remain: given the index newest first, the files beyond the
-	// limit that aren't PBs. a folder (a run's, or all demos of a workshop map) is one attempt: kept or deleted whole,
-	// and kept forever when one of its demos is a PB.
+	// limit that aren't PBs. a run's folder is one attempt: kept or deleted whole, and kept forever when one of its
+	// demos is a PB.
 	std::vector< std::string > to_prune( const demo_t* demos, std::size_t count, std::size_t keep );
 
 	// how many demos that aren't personal bests are kept: the "demos_keep" setting (0 keeps them all), added to
@@ -115,7 +119,8 @@ namespace p2sr::demos {
 		struct recording_listener_t {
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
-			// a savestate load went back to before the recording: path is the file it left without an end, or empty.
+			// the recording never happened: a savestate load went back to before it, and path is the file it left
+			// without an end, or the engine couldn't open its file, and path is empty.
 			void ( *m_undone )( void* context, const char* path ){ };
 
 			// a load went back to a recording of ours that was stopped since. true lets it go on.
@@ -187,6 +192,7 @@ namespace p2sr::demos {
 			return m_finished;
 		}
 
+		// one of ours runs, from its start on. it is over when the engine can't open its file a few ticks later.
 		bool recording( ) const noexcept {
 			return m_recording;
 		}

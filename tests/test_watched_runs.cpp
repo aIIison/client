@@ -56,11 +56,12 @@ namespace p2sr::tests {
 			}
 		};
 
-		// indexes file as a sp_a1_intro3 attempt of 40 ticks, and opens the store again.
-		bool index_walk_demo( Store& store, const std::string& user_data, const std::string& file ) {
+		// indexes file as an attempt of 40 ticks on the map, and opens the store again.
+		bool index_walk_demo( Store& store, const std::string& user_data, const std::string& file,
+		                      const char* map = "sp_a1_intro3" ) {
 			demo_t indexed{ };
 			copy_text( indexed.m_file, file );
-			copy_text( indexed.m_map, "sp_a1_intro3" );
+			copy_text( indexed.m_map, map );
 			indexed.m_ticks = 40;
 			store.record_demo( indexed );
 			store.close( );
@@ -112,10 +113,13 @@ namespace p2sr::tests {
 
 			if( !write_file( demos + "/" + file, walking_demo( "sp_a1_intro3" ) ) ||
 			    !write_file( demos + "/credits.dem", walking_demo( "sp_a5_credits" ) ) ||
+			    !write_file( demos + "/workshop.dem", walking_demo( "sp_a1_intro3" ) ) ||
 			    !write_walk_set( user_data.c_str( ), "sp_a1_intro3" ) || !store.open( user_data.c_str( ) ) )
 				return false;
 
-			if( !index_walk_demo( store, user_data, file ) )
+			// and one of a workshop map whose file is called like the chamber: only the index has its whole name.
+			if( !index_walk_demo( store, user_data, file ) ||
+			    !index_walk_demo( store, user_data, "workshop.dem", "workshop/12/sp_a1_intro3" ) )
 				return false;
 
 			// a timer and the watcher on it.
@@ -128,7 +132,8 @@ namespace p2sr::tests {
 				return false;
 
 			// only a run's demo that exists is watched.
-			const bool other = !watched.watch( ( demos + "/credits.dem" ).c_str( ) ) && !timer.watching( ) &&
+			const bool other = !watched.watch( ( demos + "/credits.dem" ).c_str( ) ) &&
+			                   !watched.watch( ( demos + "/workshop.dem" ).c_str( ) ) && !timer.watching( ) &&
 			                   !watched.watch( ( demos + "/missing.dem" ).c_str( ) );
 			const bool armed = watched.watch( ( demos + "/" + file ).c_str( ) ) && timer.watching( ) &&
 			                   std::strcmp( timer.map( ), "sp_a1_intro3" ) == 0;

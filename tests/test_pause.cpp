@@ -58,7 +58,7 @@ namespace p2sr::tests {
 			ok = ok && text_is( view.m_detail, "Demo" ) && !view.m_can_restart &&
 			     text_is( view.m_restart_note, "Not while a demo plays" );
 
-			copy_text( state.m_map, "my_workshop_map" );
+			copy_text( state.m_map, "workshop/1234567890/my_workshop_map" );
 			state.m_demo_playback  = false;
 			state.m_coop_role      = coop_role_t::host;
 			state.m_challenge_mode = false;

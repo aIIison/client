@@ -13,7 +13,7 @@ namespace p2sr::demos {
 	// the size of a demo's file that is missing.
 	inline constexpr std::int64_t missing_file{ -1 };
 
-	// the map's name for people ("Portal Carousel"), else the file name.
+	// the map's name for people ("Portal Carousel"), else its file's, without the folders of a workshop map's name.
 	const char* map_display_name( const char* map ) noexcept;
 
 	// what a demo is: "Full game" for one of a fullgame or chapter run's, "Challenge mode" or "Coop" for a chamber's,
@@ -25,6 +25,9 @@ namespace p2sr::demos {
 
 	// where a map sits in the game's play order; unknown maps go last.
 	std::size_t game_order( const char* map ) noexcept;
+
+	// the order of two unknown maps, as strcmp says it: by the names they show, and two with the same one stay apart.
+	int compare_unknown_maps( const char* left, const char* right ) noexcept;
 
 	// -- rows --
 

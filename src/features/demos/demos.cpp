@@ -110,6 +110,15 @@ namespace p2sr::demos {
 			for( const std::string& file : files )
 				store.forget_demo( file.c_str( ) );
 		}
+
+		// earlier versions indexed a workshop map's demos in the folders of its name, where the game couldn't write
+		// one: those rows lead nowhere, and each would take the place of a demo that is there.
+		void forget_unwritten( Store& store ) {
+			for( const demo_t& demo : stored_demos( store ) ) {
+				if( !run_demo( demo.m_file ) && !folder_of( demo.m_file ).empty( ) )
+					store.forget_demo( demo.m_file );
+			}
+		}
 	}
 
 	// -- starting and stopping --
@@ -133,6 +142,9 @@ namespace p2sr::demos {
 		fs::create_directories( fs::u8path( m_sources.m_folder ), error );
 
 		m_files.start( );
+
+		if( m_sources.m_store )
+			forget_unwritten( *m_sources.m_store );
 
 		if( m_sources.m_recorder ) {
 			DemoRecorder::recording_listener_t listener{ };
@@ -216,7 +228,7 @@ namespace p2sr::demos {
 		// each one has a name of its own: the worker may still be moving the last file when this one starts, and a
 		// recording under the same name would write over it.
 		m_started_at    = m_sources.m_unix_time( );
-		m_name          = "p2sr_" + m_map + "_" + std::to_string( ++m_take );
+		m_name          = recording_name( m_map.c_str( ), ++m_take );
 		m_recording     = m_sources.m_recorder->start( m_name.c_str( ) );
 		m_run_recording = m_recording && m_run;
 	}
@@ -252,7 +264,8 @@ namespace p2sr::demos {
 		}
 	}
 
-	// a savestate load went back to before the recording: it never happened, and its file has no end.
+	// the recording never happened: a savestate load went back to before it, and its file has no end, or it never got a
+	// file.
 	void Demos::recording_undone( const char* path ) {
 		m_recording     = false;
 		m_run_recording = false;
