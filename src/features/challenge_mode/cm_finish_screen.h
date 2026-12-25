@@ -311,6 +311,9 @@ namespace p2sr::cm {
 		void          compare_splits( );
 		void          refresh_boards( );
 
+		// what the footer names for a comparison: the WR while it stands in for the chamber's picked run.
+		timer::comparison_t measured_against( timer::comparison_t comparison ) const;
+
 		// a board place's row while bound; null outside the window.
 		const finish_board_row_t* bound_place( std::int32_t place ) const noexcept;
 

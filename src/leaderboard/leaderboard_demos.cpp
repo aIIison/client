@@ -124,7 +124,7 @@ namespace p2sr {
 		}
 	}
 
-	void Leaderboard::download( const job_t& job, board_result_t& result ) {
+	bool Leaderboard::download( const job_t& job, board_result_t& result ) {
 		const bool     old    = job.m_source == leaderboard::source_t::old_boards;
 		const fs::path folder = fs::u8path( m_demo_folder );
 		const fs::path target = folder / ( ( old ? "old_" : "board_" ) + job.m_key + ".dem" );
@@ -136,8 +136,11 @@ namespace p2sr {
 			result.m_status    = board_status_t::ok;
 			result.m_demo_path = target.generic_u8string( );
 
-			return;
+			return true;
 		}
+
+		if( !may_ask( job ) )
+			return false;
 
 		// where it comes from.
 		const std::int64_t id   = std::atoll( job.m_key.c_str( ) );
@@ -145,14 +148,18 @@ namespace p2sr {
 		const std::string  url  = old ? leaderboard::old_demo_url( old_base_url, id ) : leaderboard::demo_url( base, id );
 
 		result.m_status = download_file( url, target.generic_u8string( ) );
+		remember_try( job );
+
 		if( result.m_status != board_status_t::ok )
-			return;
+			return true;
 
 		result.m_demo_path = target.generic_u8string( );
 
 		// the new one stays, whatever the limit.
 		trim_demo_cache( folder, job.m_demo_cache_limit, result.m_demo_path );
 		result.m_fetched_at = now( );
+
+		return true;
 	}
 
 	board_status_t Leaderboard::download_file( const std::string& url, const std::string& path ) {

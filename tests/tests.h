@@ -98,6 +98,7 @@ namespace p2sr::tests {
 	test_table_t server_fixes_tests( ) noexcept;
 	test_table_t coop_fixes_tests( ) noexcept;
 	test_table_t leaderboard_tests( ) noexcept;
+	test_table_t leaderboard_request_tests( ) noexcept;
 	test_table_t attempts_tests( ) noexcept;
 	test_table_t run_mode_tests( ) noexcept;
 	test_table_t run_rules_tests( ) noexcept;
@@ -127,6 +128,7 @@ namespace p2sr::tests {
 	test_table_t cvar_rows_tests( ) noexcept;
 	test_table_t boards_tests( ) noexcept;
 	test_table_t board_compare_tests( ) noexcept;
+	test_table_t board_request_tests( ) noexcept;
 	test_table_t board_picked_run_tests( ) noexcept;
 	test_table_t playback_tests( ) noexcept;
 	test_table_t cm_board_tests( ) noexcept;

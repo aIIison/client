@@ -158,6 +158,8 @@ namespace p2sr::boards {
 			// board runs' splits and demos too; they are asked for again when wanted.
 			cancel_runs( );
 		}
+		else
+			forget_tries( );
 
 		// the store's board PBs come and go with the boards.
 		push_pbs( );
@@ -189,6 +191,11 @@ namespace p2sr::boards {
 		}
 
 		first_import( );
+	}
+
+	void Boards::forget_tries( ) const {
+		if( m_sources.m_leaderboard )
+			m_sources.m_leaderboard->forget_tries( );
 	}
 
 	void Boards::toast( const char* text, toast_t kind ) const {
@@ -692,18 +699,18 @@ namespace p2sr::boards {
 		show_progress( *source );
 	}
 
-	bool Boards::fetching_runs( ) const noexcept {
-		const board_request_id_t requests[]{
-		    m_compare_fetch.m_request,
-		    m_own_fetch.m_request,
-		    m_view_fetch.m_request,
-		    m_ghost_demo.m_request,
-		    m_partner_demo[ 0 ].m_request,
-		    m_partner_demo[ 1 ].m_request,
-		    m_watched_fetch,
-		};
+	bool Boards::fetching_runs( ) noexcept {
+		// a run on show?
+		for( const run_fetch_t* fetch : run_fetches( ) ) {
+			if( fetch->m_request != invalid_board_request )
+				return true;
+		}
 
-		for( const board_request_id_t request : requests ) {
+		// the demo of a ghost or a partner, or the watched run's segments?
+		const board_request_id_t others[]{ m_ghost_demo.m_request, m_partner_demo[ 0 ].m_request,
+		                                   m_partner_demo[ 1 ].m_request, m_watched_fetch };
+
+		for( const board_request_id_t request : others ) {
 			if( request != invalid_board_request )
 				return true;
 		}

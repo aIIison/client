@@ -805,6 +805,9 @@ namespace p2sr::tests {
 			                   std::strcmp( panel.m_note, "The boards are offline" ) == 0 &&
 			                   !rig.m_boards.lookup( "sp_a1_intro3", entry );
 
+			// the pause after the failed try is over.
+			g_board_now += Leaderboard::ask_again_after;
+
 			// the cache, however old, is what the menu reads.
 			rig.m_network.m_online         = true;
 			Leaderboard&             board = rig.m_leaderboard;

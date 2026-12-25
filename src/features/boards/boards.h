@@ -157,7 +157,7 @@ namespace p2sr::boards {
 
 		// the board run a comparison measures against on a map: the WR, the run chosen on that chamber (or the WR, see
 		// record_stands_in), or the player's own entry for personal_best. fills its time and label, and its splits or
-		// path once known; the first ask starts fetching them. false without one. never waits.
+		// path once known; the first ask that has room for them starts fetching them. false without one. never waits.
 		bool board_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
 
 		// whether the WR stands in for a chamber's chosen run: none is chosen, or its board doesn't have it now. false
@@ -167,9 +167,8 @@ namespace p2sr::boards {
 		// whether both robots' demos of the player's own run are on the chamber's board.
 		bool own_pair_has_demos( const char* map );
 
-		// the same for a view that only shows a comparison (the finish screen's Splits tab): its splits are fetched in
-		// a slot of their own, so a view's pick never replaces or cancels the run the timer waits for. both wait on
-		// one download when they want the same run.
+		// board_run for a view that only shows a comparison (the finish screen's Splits tab): a view's pick never
+		// replaces or cancels the run the timer waits for. both wait on one download when they want the same run.
 		bool view_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );
 
 		// bumped when a board run's splits or path changed, so the timer
@@ -330,7 +329,7 @@ namespace p2sr::boards {
 		void answer( board_result_t& result );
 
 		// poll( )'s steps.
-		bool fetching_runs( ) const noexcept;
+		bool fetching_runs( ) noexcept;
 		void take_answer( board_result_t& result );
 		void take_demo( board_result_t& result );
 		void take_segments( board_result_t& result );
@@ -349,6 +348,10 @@ namespace p2sr::boards {
 		void cancel_import( );
 		void finish_import( import_state_t state );
 		void toast( const char* text, toast_t kind ) const;
+
+		// call it first when a button asks the boards for something: that goes out at once.
+		void forget_tries( ) const;
+
 		bool start_watch( std::size_t index, std::int32_t entry, std::size_t side, bool own );
 		void finish_download( const board_result_t& result );
 
@@ -360,9 +363,9 @@ namespace p2sr::boards {
 		std::int64_t          now( ) const;
 		bool                  fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const;
 
-		// one run's splits on their way: its segments or demo request, and
-		// the run. the compared run, the player's own and a view's (view_run)
-		// each have one, so none cancels another.
+		// one part of the client that shows a run's splits: which run, and the segments or demo request out for it. when
+		// several show the same run, one of them has the request, and it is cancelled only once none shows the run. a
+		// screen that closed keeps its run until it shows another: its download goes on, since that chamber may be next.
 		struct run_fetch_t {
 			board_request_id_t m_request{ invalid_board_request };
 			run_key_t          m_key{ };
@@ -374,8 +377,9 @@ namespace p2sr::boards {
 		bool                chosen_run( std::size_t index, picked_run_t& run ) const;
 		bool                own_run( std::size_t index, picked_run_t& run ) const;
 		const cached_run_t* known_run( const run_key_t& key, run_fetch_t& fetch );
-		void                fetch_run( const run_key_t& key, run_fetch_t& fetch );
-		void                request_run( const run_key_t& key, bool segments, run_fetch_t& fetch );
+		void                release_run( run_fetch_t& fetch );
+		void                fetch_run( run_fetch_t& fetch );
+		void                request_run( run_fetch_t& fetch, bool segments );
 		void                fill_run( const picked_run_t& picked, timer::board_run_t& run, run_fetch_t& fetch );
 		bool                find_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run, run_fetch_t& own,
 		                              run_fetch_t& compared );
@@ -388,11 +392,12 @@ namespace p2sr::boards {
 		void load_chosen( );
 		void keep_chosen( std::size_t index );
 
-		// the slot a request belongs to; null for none.
-		run_fetch_t* run_fetch( board_request_id_t request ) noexcept;
-		void         finish_run_segments( board_result_t& result, run_fetch_t& fetch );
-		void         finish_run_download( board_result_t& result, run_fetch_t& fetch );
-		void         finish_run_job( const run_key_t& key );
+		// every part that shows a run, and the one with this request; null for none.
+		std::array< run_fetch_t*, 4 > run_fetches( ) noexcept;
+		run_fetch_t*                  run_fetch( board_request_id_t request ) noexcept;
+		void                          finish_run_segments( board_result_t& result, run_fetch_t& fetch );
+		void                          finish_run_download( board_result_t& result, run_fetch_t& fetch );
+		void                          finish_run_job( const run_key_t& key );
 
 		// the board's entry a run's demo belongs to; null when it left the board.
 		leaderboard::board_entry_t* demo_entry( std::size_t index, std::int64_t demo );
@@ -462,15 +467,15 @@ namespace p2sr::boards {
 		bool                                  m_partner_wanted{ };
 		char                                  m_partner_note[ 64 ]{ };
 
-		// board runs to compare against: the run chosen per chamber (its key alone after a start), their splits, the
-		// one run request out (its segments or its demo, beside Watch's download) and the worker that matches and
-		// reads them.
+		// board runs to compare against: the run chosen per chamber (its key alone after a start), their splits, who
+		// shows one now, and the worker that matches and reads them.
 		std::array< picked_run_t, cm_map_count > m_chosen{ };
 		RunCache                                 m_runs;
 		std::uint32_t                            m_runs_revision{ 1 };
-		run_fetch_t                              m_compare_fetch;
-		run_fetch_t                              m_own_fetch;
-		run_fetch_t                              m_view_fetch;
+		run_fetch_t                              m_compare_fetch;  // the run the timer compares against
+		run_fetch_t                              m_own_fetch;      // the player's own run, for the timer
+		run_fetch_t                              m_view_fetch;     // the run a view shows (view_run)
+		run_fetch_t                              m_panel_fetch;    // the Board tab's, and the one picked with Compare
 		RunReader                                m_reader;
 
 		// one board run's demo: the request out, the run, the file once

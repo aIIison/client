@@ -1,5 +1,6 @@
 #include "cm_finish_screen.h"
 
+#include "boards/boards.h"
 #include "callback.h"
 #include "display_format.h"
 #include "elements/row_window.h"
@@ -389,6 +390,14 @@ namespace p2sr::cm {
 		publish( );
 	}
 
+	timer::comparison_t CmFinishScreen::measured_against( timer::comparison_t comparison ) const {
+		if( comparison != timer::comparison_t::board_run || !m_sources.m_boards || m_current < 0 )
+			return comparison;
+
+		const bool record = m_sources.m_boards->record_stands_in( cm_maps[ m_current ].m_file );
+		return record ? timer::comparison_t::world_record : comparison;
+	}
+
 	// the comparison's splits as the timer has them now; a board run's
 	// arrive later, and refresh_boards asks again.
 	void CmFinishScreen::compare_splits( ) {
@@ -401,7 +410,7 @@ namespace p2sr::cm {
 		if( actions.m_comparison )
 			count = actions.m_comparison( actions.m_context, comparison, splits.data( ), splits.size( ), final_ticks );
 
-		compare_finish( comparison, splits.data( ), count, final_ticks, m_view );
+		compare_finish( measured_against( comparison ), splits.data( ), count, final_ticks, m_view );
 
 		// the dropdown's row shows which one it is.
 		m_compare_row.m_entry = m_comparison;
