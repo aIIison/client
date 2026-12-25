@@ -37,7 +37,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) {
-    Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2
+    Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS' -ErrorAction Continue; exit 2
 }
 
 if (-not $Out) {

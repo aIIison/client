@@ -19,10 +19,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 . (Join-Path $repo 'scripts/lib/save_folders.ps1')
 if (-not $Game) { $Game = Find-GameRoot }
-if (-not $Build) {
-    $onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
-    $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 $installBefore = Get-InstallSaveListing $Game
 $saves = New-BuildSaves $Build

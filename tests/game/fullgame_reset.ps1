@@ -26,12 +26,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/build_folder.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 . (Join-Path $repo 'scripts/lib/save_folders.ps1')
-$onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
-if (-not $Build) {
-    $Build = if ($onWindows) { Join-Path $repo 'build/vs2022-x86/Release' } else { Join-Path $repo 'build/linux-x86' }
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 # one run: its own user data with settings.ini, the console log's lines back.
 function Invoke-ResetRun([string]$Script, [string]$Config) {

@@ -15,6 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/build_folder.ps1')
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'fullgame_demos.cfg'); KeepData = $true }
 if ($Build) { $arguments.Build = $Build }
@@ -134,13 +135,7 @@ if ($ticks.Count -eq 2 -and $null -ne $demoStart -and $null -ne $rule -and $null
 
 # each file was signed when the engine closed it, before it moved, and
 # passes the moderators' checks (a development build's signature included).
-$validatorFolder = if ($Build) {
-    $Build
-} elseif ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
-    Join-Path $repo 'build/vs2022-x86/Release'
-} else {
-    Join-Path $repo 'build/linux-x86'
-}
+$validatorFolder = if ($Build) { $Build } else { Get-BuildFolder }
 $validator = @(
     Get-ChildItem -LiteralPath $validatorFolder -Filter 'demo_validator*' -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Extension -in '', '.exe' }

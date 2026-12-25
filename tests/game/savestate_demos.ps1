@@ -15,11 +15,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/build_folder.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
-if (-not $Build) {
-    $Build = Join-Path $repo $(if ($IsLinux) { 'build/linux-x86' } else { 'build/vs2022-x86/Release' })
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 $name = 'p2sr-savestate-demos-' + [guid]::NewGuid().ToString('N')
 $script = Join-Path ([IO.Path]::GetTempPath()) "$name.cfg"

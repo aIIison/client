@@ -25,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) {
-    Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS'; exit 2
+    Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS' -ErrorAction Continue; exit 2
 }
 
 # a demo's map and length, from its header.
@@ -51,7 +51,7 @@ $runs = foreach ($file in Get-ChildItem -LiteralPath $Demos -Filter 'board_*.dem
     elseif ($header.Seconds -gt $LongestSeconds) { continue }
     @{ Id = $id; Map = $header.Map; Seconds = $header.Seconds; Ticks = $header.Ticks; File = $file.FullName }
 }
-if (-not $runs) { Write-Error "no single player demo to play in $Demos"; exit 2 }
+if (-not $runs) { Write-Error "no single player demo to play in $Demos" -ErrorAction Continue; exit 2 }
 
 # one game that plays these runs; returns its console lines. a drive starts with each level start of its map.
 function Read-Plays($Part) {

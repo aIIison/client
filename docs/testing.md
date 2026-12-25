@@ -26,7 +26,7 @@ touch it. The exception is `game_test.ps1 -Fast` on Windows: it plays one server
 busy computer can't change what happens, and it starts beside up to five other `-Fast` runs or
 `coop_test.ps1`'s two copies. Never beside the user's game or a run at the game's own speed.
 
-Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86` on
+Options: `-Build <folder>` (default `build/vs2022-x86/Release` on Windows, `build/linux-x86/Release` on
 Linux), `-Game <Portal 2 folder>` (default: found in Steam's libraries), `-TimeoutSeconds <n>`,
 `-KeepData`, which keeps the run's user data folder (the client's logs, DXVK's
 `portal2_d3d9.log` and the game's `console.log`) and prints where it is, and `-DataFolder <folder>`, which uses and keeps

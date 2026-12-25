@@ -13,6 +13,7 @@
 # a display of its own (Start-HiddenDisplay).
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
+. (Join-Path $PSScriptRoot 'build_folder.ps1')
 . (Join-Path $PSScriptRoot 'test_settings.ps1')
 
 # Windows PowerShell 5.1 has no $IsWindows; it only runs on Windows.

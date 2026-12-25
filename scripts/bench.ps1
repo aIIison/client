@@ -82,9 +82,7 @@ if (-not $GameRoot) {
     $GameRoot = Find-GameRoot
 }
 $GameRoot = [IO.Path]::GetFullPath($GameRoot)
-if (-not $ClientDirectory) {
-    $ClientDirectory = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86' })
-}
+if (-not $ClientDirectory) { $ClientDirectory = Get-BuildFolder }
 # the client folder each target starts from; stock has none.
 $clientFolders = @{ client = [IO.Path]::GetFullPath($ClientDirectory) }
 if ($BaselineClientDirectory) {

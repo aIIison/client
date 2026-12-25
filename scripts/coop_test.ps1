@@ -49,13 +49,11 @@ $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/game_process.ps1')
 
 # find the boot binary, the game and both scripts.
-if (-not $Build) {
-    $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' })
-}
+if (-not $Build) { $Build = Get-BuildFolder }
 
 $boot = Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
 if (-not (Test-Path -LiteralPath $boot)) {
-    Write-Error "no boot binary at $boot; run scripts/build.ps1 first."
+    Write-Error "no boot binary at $boot; run scripts/build.ps1 first." -ErrorAction Continue
     exit 2
 }
 
@@ -63,7 +61,7 @@ if (-not $Game) {
     try {
         $Game = Find-GameRoot
     } catch {
-        Write-Error 'Portal 2 not found; pass -Game <folder>.'
+        Write-Error 'Portal 2 not found; pass -Game <folder>.' -ErrorAction Continue
         exit 2
     }
 }
@@ -209,7 +207,7 @@ try {
     Wait-NoOtherGame
     Wait-SteamReady
 } catch {
-    Write-Error $_.Exception.Message
+    Write-Error $_.Exception.Message -ErrorAction Continue
     exit 2
 }
 $env:SteamAppId = '620'

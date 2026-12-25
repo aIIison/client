@@ -15,9 +15,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-if (-not $Build) {
-    $Build = if ($IsLinux) { Join-Path $repo 'build/linux-x86' } else { Join-Path $repo 'build/vs2022-x86/Release' }
-}
+. (Join-Path $repo 'scripts/lib/build_folder.ps1')
+if (-not $Build) { $Build = Get-BuildFolder }
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'demo_pause_records.cfg'); KeepData = $true; Build = $Build }
 if ($Game) { $arguments.Game = $Game }

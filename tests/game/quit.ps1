@@ -24,7 +24,7 @@ $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 
-if (-not $Build) { $Build = Join-Path $repo $(if ($onWindows) { 'build/vs2022-x86/Release' } else { 'build/linux-x86/Release' }) }
+if (-not $Build) { $Build = Get-BuildFolder }
 $boot = Join-Path $Build $(if ($onWindows) { 'p2sr.exe' } else { 'p2sr' })
 if (-not (Test-Path -LiteralPath $boot)) { Write-Host "no boot binary at $boot; run scripts/build.ps1 first"; exit 2 }
 $boot = (Resolve-Path -LiteralPath $boot).Path
