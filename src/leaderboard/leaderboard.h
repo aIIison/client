@@ -249,9 +249,11 @@ namespace p2sr {
 		// answers a query from the cache while it is fresh, else from the board.
 		bool fetch( const job_t& job, const query_t& query, board_result_t& result );
 
-		// leaderboard_demos.cpp: a demo into the cache, or found there; download_file fetches one file.
+		// leaderboard_demos.cpp: a demo into the cache, or found there; download_file fetches one file, and
+		// delete_half_demos removes those of a client that was closed in the middle of one.
 		bool           download( const job_t& job, board_result_t& result );
 		board_status_t download_file( const std::string& url, const std::string& path );
+		void           delete_half_demos( );
 
 		query_t new_boards_query( const job_t& job ) const;
 		void    fetch_old_board( const job_t& job, board_result_t& result );

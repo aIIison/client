@@ -14,6 +14,10 @@ namespace p2sr::demos {
 		namespace fs = std::filesystem;
 	}
 
+	bool read_demo( const std::string& path, std::string& bytes ) {
+		return read_file( path, bytes, max_demo_size );
+	}
+
 	bool parse_header( const std::uint8_t* bytes, std::size_t size, demo_header_t& header ) noexcept {
 		if( !bytes || size < header_size || std::memcmp( bytes, demo_magic, sizeof( demo_magic ) ) != 0 )
 			return false;
@@ -76,7 +80,7 @@ namespace p2sr::demos {
 	std::int32_t playback_ticks( const std::string& path ) {
 		std::string bytes;
 
-		if( !read_file( path, bytes, 64 * 1024 * 1024 ) )
+		if( !read_demo( path, bytes ) )
 			return 0;
 
 		const auto*   data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );

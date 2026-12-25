@@ -3,7 +3,6 @@
 #include "demo_files/demo_reader.h"
 #include "demo_files/demo_usercmds.h"
 #include "demos.h"
-#include "files.h"
 #include "player_size.h"
 #include "ticks.h"
 
@@ -99,7 +98,7 @@ namespace p2sr::demos {
 		m_last = 0;
 		m_moments.clear( );
 
-		if( read_file( path, bytes ) )
+		if( read_demo( path, bytes ) )
 			read_moments( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), m_moments );
 
 		m_moments.shrink_to_fit( );

@@ -12,9 +12,6 @@
 
 // downloads what one link of a run's comment leads to and keeps the demos in it: a file, a zip or a Drive folder.
 namespace p2sr::run_demos {
-	// a demo bigger than this isn't one a run has.
-	inline constexpr std::uint32_t max_demo{ 64 * 1024 * 1024 };
-
 	// whether the file is called something with this extension (".dem"), upper or lower case.
 	bool extension_is( const std::string& name, const char* extension );
 

@@ -261,13 +261,19 @@ namespace p2sr::os {
 			return headers;
 		}
 
+		// how many bytes the sink will get, from the server; 0 when that isn't known, as for a compressed body, which
+		// comes with its compressed size.
+		std::uint64_t announced_size( HINTERNET request ) {
+			const std::wstring length = query_header( request, WINHTTP_QUERY_CONTENT_LENGTH );
+			const std::wstring coding = query_header( request, WINHTTP_QUERY_CONTENT_ENCODING );
+
+			return length.empty( ) || !coding.empty( ) ? 0 : std::wcstoull( length.c_str( ), nullptr, 10 );
+		}
+
 		// hands the body to the request's sink, piece by piece.
 		http_response_t receive_body( const http_request_t& request, PendingRequest& pending,
 		                              http_response_t response ) {
-			// the declared size is only a hint for progress; a compressed body
-			// declares its compressed size.
-			const std::wstring  length_text = query_header( pending.get( ), WINHTTP_QUERY_CONTENT_LENGTH );
-			const std::uint64_t total       = length_text.empty( ) ? 0 : std::wcstoull( length_text.c_str( ), nullptr, 10 );
+			const std::uint64_t total = announced_size( pending.get( ) );
 
 			for( ;; ) {
 				if( cancelled( request ) ) {
@@ -294,6 +300,16 @@ namespace p2sr::os {
 					response.m_status = http_status_t::cancelled;
 					return response;
 				}
+			}
+
+			// WinHTTP takes a connection that closes too early for the end of the body. only when it unpacks or joins the
+			// body itself does it notice.
+			if( response.m_received < total ) {
+				response.m_status = http_status_t::network_error;
+				response.m_error  = "ended after " + std::to_string( response.m_received ) + " of " +
+				                   std::to_string( total ) + " bytes";
+
+				return response;
 			}
 
 			response.m_status = http_status_t::ok;

@@ -6,6 +6,7 @@
 #include "cm_maps.h"
 #include "events.h"
 #include "files.h"
+#include "folders_test_support.h"
 #include "leaderboard.h"
 #include "run/timer.h"
 #include "test_demo_files.h"

@@ -18,17 +18,28 @@ namespace p2sr {
 	namespace {
 		namespace fs = std::filesystem;
 
-		// writes a download to its .part file and checks the demo magic as soon as the first bytes are in.
+		// a download has this after its name until it is whole, so the cache only holds whole demos.
+		constexpr const char* half_suffix{ ".part" };
+
+		// writes a download to its file and checks the demo magic as soon as the first bytes are in.
 		struct demo_sink_t {
 			std::ofstream m_file;
 			char          m_head[ sizeof( demos::demo_magic ) ]{ };
 			std::size_t   m_head_size{ };
-			bool          m_bad_header{ };
+			std::size_t   m_size{ };
+			bool          m_refused{ };  // not a demo, or larger than any
 		};
 
 		bool write_demo( void* context, const void* data, std::size_t size ) {
 			auto*       sink  = static_cast< demo_sink_t* >( context );
 			const auto* bytes = static_cast< const char* >( data );
+
+			// larger than what the client reads.
+			sink->m_size += size;
+			if( sink->m_size > demos::max_demo_size ) {
+				sink->m_refused = true;
+				return false;
+			}
 
 			// the first bytes, until the magic is complete: not a demo stops the download.
 			if( sink->m_head_size < sizeof( sink->m_head ) ) {
@@ -38,7 +49,7 @@ namespace p2sr {
 
 				const bool whole = sink->m_head_size == sizeof( sink->m_head );
 				if( whole && !leaderboard::demo_header_valid( sink->m_head, sink->m_head_size ) ) {
-					sink->m_bad_header = true;
+					sink->m_refused = true;
 					return false;
 				}
 			}
@@ -73,8 +84,8 @@ namespace p2sr {
 
 		// how a demo's download went, once its file is closed.
 		board_status_t download_status( const os::http_response_t& response, const demo_sink_t& sink ) {
-			// not a demo, or it couldn't be saved: the answer only says that the download was stopped.
-			if( sink.m_bad_header || !sink.m_file )
+			// no demo to have, or it couldn't be saved: the answer only says that the download was stopped.
+			if( sink.m_refused || !sink.m_file )
 				return board_status_t::bad_response;
 
 			// else the answer says it.
@@ -166,8 +177,7 @@ namespace p2sr {
 	}
 
 	board_status_t Leaderboard::download_file( const std::string& url, const std::string& path ) {
-		// into a .part file, so the cache only holds whole demos.
-		const fs::path part = fs::u8path( path + ".part" );
+		const fs::path part = fs::u8path( path + half_suffix );
 		demo_sink_t    sink;
 		sink.m_file.open( part, std::ios::binary | std::ios::trunc );
 
@@ -195,7 +205,7 @@ namespace p2sr {
 
 		const os::http_response_t response = m_transport( m_transport_context, request );
 		sink.m_file.close( );
-		m_online.store( answered( response ), std::memory_order_relaxed );
+		m_online.store( answered( response ) || sink.m_refused, std::memory_order_relaxed );
 
 		// a whole demo gets its name.
 		std::error_code error;
@@ -212,5 +222,16 @@ namespace p2sr {
 		fs::remove( part, error );
 
 		return status;
+	}
+
+	void Leaderboard::delete_half_demos( ) {
+		std::error_code error;
+		std::error_code ignored;
+
+		for( fs::directory_iterator it{ fs::u8path( m_demo_folder ), error }, end; !error && it != end;
+		     it.increment( error ) ) {
+			if( it->path( ).extension( ) == half_suffix )
+				fs::remove( it->path( ), ignored );
+		}
 	}
 }

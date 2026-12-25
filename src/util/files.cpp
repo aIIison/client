@@ -125,32 +125,26 @@ namespace p2sr {
 			fs::path       temporary = target;
 			temporary += ".tmp";
 
-			// write the text beside the file.
-			{
-				std::ofstream file{ temporary, std::ios::binary | std::ios::trunc };
-				if( !file )
-					return false;
+			std::ofstream file{ temporary, std::ios::binary | std::ios::trunc };
+			if( !file )
+				return false;
 
-				file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
-				file.flush( );
-
-				if( !file )
-					return false;
-			}
+			// write the text beside the file. a full disk may show only as it is closed.
+			file.write( text.data( ), static_cast< std::streamsize >( text.size( ) ) );
+			file.close( );
 
 			// for a durable write it has to be on the disk before it gets the file's name.
-			if( durable && !os::sync_file( temporary.u8string( ) ) ) {
-				std::error_code ignored;
-				fs::remove( temporary, ignored );
-
-				return false;
-			}
+			std::error_code error;
+			bool            replaced = file && ( !durable || os::sync_file( temporary.u8string( ) ) );
 
 			// put it in the file's place.
-			std::error_code error;
-			fs::rename( temporary, target, error );
+			if( replaced ) {
+				fs::rename( temporary, target, error );
+				replaced = !error;
+			}
 
-			if( error ) {
+			// one that didn't get there doesn't stay.
+			if( !replaced ) {
 				fs::remove( temporary, error );
 				return false;
 			}

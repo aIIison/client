@@ -2,6 +2,7 @@
 #include "callback.h"
 #include "events.h"
 #include "feature_table.h"
+#include "folders_test_support.h"
 #include "frame_metrics.h"
 #include "job_queue.h"
 #include "sha256.h"
@@ -503,6 +504,35 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// whether a text that the disk has no room for fails, with the old file as it was and nothing beside it.
+		bool leaves_no_half_file( disk_full_t noticed ) {
+			const TempFolder  folder{ "files_full_disk" };
+			const std::string path = folder.file( "a.txt" );
+
+			if( !write_file( path, "old" ) )
+				return false;
+
+			bool written{ };
+			{
+				const FullDisk disk{ noticed };
+				written = write_file( path, "new" );
+			}
+
+			const bool half = std::filesystem::exists( std::filesystem::u8path( path + ".tmp" ) );
+			const bool kept = read_text( path ) == "old";
+			if( written || half || !kept )
+				std::printf( "  noticed %d: written=%d half=%d kept=%d\n", static_cast< int >( noticed ), written, half, kept );
+
+			return !written && !half && kept;
+		}
+
+		bool test_files_full_disk( ) {
+			const bool written = leaves_no_half_file( disk_full_t::on_write );
+			const bool closed  = leaves_no_half_file( disk_full_t::on_close );
+
+			return written && closed;
+		}
+
 		// whole files in a folder with a non-ASCII name: written through a
 		// temporary, read back within a size limit, moved aside under a
 		// fresh name each time.
@@ -887,6 +917,7 @@ namespace p2sr::tests {
 		    { "blake3", test_blake3 },
 		    { "job queue", test_job_queue },
 		    { "files", test_files },
+		    { "files on a full disk", test_files_full_disk },
 		    { "frame_metrics", test_metrics },
 		    { "frame_metrics_dormant", test_metrics_dormant },
 		    { "frame_metrics_latency", test_metrics_latency },

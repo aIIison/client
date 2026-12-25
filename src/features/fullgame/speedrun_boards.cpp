@@ -318,14 +318,14 @@ namespace p2sr::speedrun {
 		request.m_cancel       = &m_cancel;
 
 		const os::http_response_t response = m_transport( m_transport_context, request );
-		if( response.m_status == os::http_status_t::cancelled ) {
+		if( response.m_status == os::http_status_t::cancelled && !received.m_too_big ) {
 			result.m_status = status_t::cancelled;
 			return;
 		}
 
 		// did speedrun.com answer at all?
 		const bool loaded   = response.m_status == os::http_status_t::ok;
-		const bool answered = loaded || response.m_status == os::http_status_t::http_error;
+		const bool answered = loaded || received.m_too_big || response.m_status == os::http_status_t::http_error;
 		m_online.store( answered, std::memory_order_relaxed );
 
 		// a good answer is kept for the next time.

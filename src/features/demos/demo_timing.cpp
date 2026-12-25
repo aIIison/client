@@ -471,7 +471,7 @@ namespace p2sr::demos {
 	std::string even_demo( const std::string& path, const std::string& folder ) {
 		std::string bytes;
 
-		if( !read_file( path, bytes ) )
+		if( !read_demo( path, bytes ) )
 			return path;
 
 		if( !even_playback( reinterpret_cast< std::uint8_t* >( bytes.data( ) ), bytes.size( ) ) )

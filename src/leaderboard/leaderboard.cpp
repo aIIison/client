@@ -374,6 +374,8 @@ namespace p2sr {
 	// -- the worker --
 
 	void Leaderboard::run( ) {
+		delete_half_demos( );
+
 		job_t job;
 
 		while( next_job( job ) ) {
@@ -639,13 +641,14 @@ namespace p2sr {
 		if( !query.m_url.empty( ) )
 			response = m_transport( m_transport_context, request );
 
-		if( response.m_status == os::http_status_t::cancelled ) {
+		if( response.m_status == os::http_status_t::cancelled && !received.m_too_big ) {
 			result.m_status = board_status_t::cancelled;
 			return;
 		}
 
 		const bool unchanged = response.m_status == os::http_status_t::not_modified;
-		m_online.store( answered( response ) || unchanged, std::memory_order_relaxed );
+		const bool online    = answered( response ) || unchanged || received.m_too_big;
+		m_online.store( online, std::memory_order_relaxed );
 
 		// the new answer, or the cached one with its clock restarted.
 		const bool         loaded = response.m_status == os::http_status_t::ok;
@@ -673,7 +676,7 @@ namespace p2sr {
 			return;
 
 		// the board answered, but not with something usable.
-		result.m_status = answered( response ) ? board_status_t::bad_response : board_status_t::offline;
+		result.m_status = online ? board_status_t::bad_response : board_status_t::offline;
 	}
 
 	bool Leaderboard::use_stale( const query_t& query, const cached_t& cached, board_result_t& result ) const {
