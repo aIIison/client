@@ -235,6 +235,8 @@ Use these instead of writing the steps out; `src/features/menus/menu_screen.cpp`
   ```
 - **A setting that may exist already:** `m_start = find_or_add( config, info );` (`find_or_add.h`).
   A place that treats "found" differently from "added" keeps its own code.
+- **Listing a folder:** a file's name comes from `path_text( )` (`util/folders.h`), not from `u8string( )`, which throws
+  on Windows for a name that isn't text. Step with `increment( error )`: a range-for throws when a step fails.
 
 ### Hooks and memory
 - A function of the game is replaced with a `Hook` (`util/memory/typed_hook.h`, below), bytes in the middle of one with a

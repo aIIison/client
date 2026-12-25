@@ -1,6 +1,7 @@
 #include "config.h"
 #include "files.h"
 #include "find_or_add.h"
+#include "folders.h"
 #include "triggers.h"
 
 #include <algorithm>
@@ -29,7 +30,7 @@ namespace p2sr::triggers {
 
 			for( fs::directory_iterator it{ folder, error_code }, end; !error_code && it != end;
 			     it.increment( error_code ) ) {
-				std::string map = map_of_file( it->path( ).filename( ).u8string( ) );
+				std::string map = map_of_file( path_text( it->path( ).filename( ) ) );
 				if( !map.empty( ) )
 					maps.push_back( std::move( map ) );
 			}
@@ -97,7 +98,8 @@ namespace p2sr::triggers {
 
 		for( fs::recursive_directory_iterator it{ root, error_code }, end; !error_code && it != end;
 		     it.increment( error_code ) ) {
-			if( it->path( ).extension( ) == ".cfg" && it->path( ).filename( ) != "mtriggers.cfg" )
+			const bool cfg = it->path( ).extension( ) == ".cfg" && it->path( ).filename( ) != "mtriggers.cfg";
+			if( cfg && !path_text( it->path( ) ).empty( ) )
 				files.push_back( it->path( ) );
 		}
 
@@ -245,7 +247,7 @@ namespace p2sr::triggers {
 		// then each shipped map.
 		for( fs::directory_iterator it{ from, error_code }, end; !error_code && it != end;
 		     it.increment( error_code ) ) {
-			const std::string map = map_of_file( it->path( ).filename( ).u8string( ) );
+			const std::string map = map_of_file( path_text( it->path( ).filename( ) ) );
 			if( map.empty( ) )
 				continue;
 

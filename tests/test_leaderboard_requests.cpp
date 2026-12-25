@@ -1,5 +1,6 @@
 #include "board.h"
 #include "config.h"
+#include "folders_test_support.h"
 #include "http.h"
 #include "leaderboard.h"
 #include "leaderboard_test_support.h"
@@ -548,6 +549,14 @@ namespace p2sr::tests {
 			       demo_files( rig.m_board ) == 1;
 		}
 
+		// a demo in the cache whose name isn't text: the cache's limit passes over it, and the download comes.
+		bool test_board_demo_beside_unnamed( ) {
+			board_rig_t rig;
+
+			return rig.start( ) && write_unnamed( fs::u8path( rig.m_board.demo_folder( ) ), L"board_\xD800.dem" ) &&
+			       download_demo( rig ).m_status == board_status_t::ok;
+		}
+
 		// a demo that is cancelled on its way ends as cancelled, and leaves no half file.
 		bool test_board_demo_cancelled( ) {
 			board_rig_t rig;
@@ -580,6 +589,7 @@ namespace p2sr::tests {
 		    { "board waiting requests share an answer", test_board_waiting_share },
 		    { "board limits requests that are cancelled", test_board_cancelled_asks },
 		    { "board demo that can't be saved", test_board_demo_not_saved },
+		    { "board demo beside one without a name", test_board_demo_beside_unnamed },
 		    { "board demo that is cancelled", test_board_demo_cancelled },
 		};
 	}

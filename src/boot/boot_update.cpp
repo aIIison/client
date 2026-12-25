@@ -1,6 +1,7 @@
 #include "boot_update.h"
 
 #include "files.h"
+#include "folders.h"
 #include "text.h"
 #include "update_check/semver.h"
 #include "user_data.h"
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace p2sr::boot {
@@ -55,8 +57,11 @@ namespace p2sr::boot {
 			std::vector< std::string > names;
 			std::error_code            error;
 
-			for( fs::directory_iterator it{ folder, error }, end; !error && it != end; it.increment( error ) )
-				names.push_back( it->path( ).filename( ).u8string( ) );
+			for( fs::directory_iterator it{ folder, error }, end; !error && it != end; it.increment( error ) ) {
+				std::string name = path_text( it->path( ).filename( ) );
+				if( !name.empty( ) )
+					names.push_back( std::move( name ) );
+			}
 
 			std::sort( names.begin( ), names.end( ) );
 

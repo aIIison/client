@@ -1,6 +1,7 @@
 #include "leaderboard.h"
 
 #include "demos/demos.h"
+#include "folders.h"
 #include "http_body.h"
 #include "version.h"
 
@@ -99,15 +100,16 @@ namespace p2sr {
 				if( !it->is_regular_file( error ) || it->path( ).extension( ) != ".dem" )
 					continue;
 
-				// one that can't be read now is left alone.
-				const auto size = it->file_size( error );
-				const auto used = it->last_write_time( error );
-				if( error )
+				// one that can't be read now is left alone, as is one whose name isn't text.
+				const auto  size = it->file_size( error );
+				const auto  used = it->last_write_time( error );
+				std::string path = path_text( it->path( ) );
+				if( error || path.empty( ) )
 					continue;
 
 				// when it was last watched is when it was last written to (download touches it).
 				leaderboard::cached_file_t file{ };
-				file.m_path = it->path( ).generic_u8string( );
+				file.m_path = std::move( path );
 				file.m_size = size;
 				file.m_used = static_cast< std::int64_t >( used.time_since_epoch( ).count( ) );
 				files.push_back( std::move( file ) );

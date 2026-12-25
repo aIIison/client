@@ -2,6 +2,7 @@
 
 #include "clock.h"
 #include "files.h"
+#include "folders.h"
 
 #include <algorithm>
 #include <cstring>
@@ -52,13 +53,14 @@ namespace p2sr {
 			std::error_code   error;
 
 			// is there a copy with this content already?
-			for( const fs::directory_entry& entry : fs::directory_iterator{ file.parent_path( ), error } ) {
-				const std::string name = entry.path( ).filename( ).u8string( );
+			for( fs::directory_iterator entry{ file.parent_path( ), error }, end; !error && entry != end;
+			     entry.increment( error ) ) {
+				const std::string name = path_text( entry->path( ).filename( ) );
 				if( name.rfind( prefix, 0 ) != 0 )
 					continue;
 
 				std::string other;
-				if( read_file( entry.path( ).u8string( ), other ) && other == text )
+				if( read_file( entry->path( ).u8string( ), other ) && other == text )
 					return name;
 			}
 

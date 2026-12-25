@@ -4,6 +4,7 @@
 #include "client_ids.h"
 #include "demos/plugin_data_host.h"
 #include "files.h"
+#include "folders.h"
 #include "mod_events.h"
 #include "mod_instance.h"
 #include "os.h"
@@ -136,9 +137,10 @@ namespace p2sr::mods {
 			const fs::path             mods = fs::u8path( std::string( root ? root : "" ) + "/mods" );
 
 			if( root && fs::is_directory( mods, error ) ) {
-				for( const fs::directory_entry& entry : fs::directory_iterator( mods, error ) ) {
-					if( entry.is_directory( error ) )
-						names.push_back( entry.path( ).filename( ).u8string( ) );
+				for( fs::directory_iterator entry{ mods, error }, end; !error && entry != end; entry.increment( error ) ) {
+					const std::string name = path_text( entry->path( ).filename( ) );
+					if( !name.empty( ) && entry->is_directory( error ) )
+						names.push_back( name );
 				}
 			}
 

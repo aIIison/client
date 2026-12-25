@@ -1,6 +1,7 @@
 #include "share_code.h"
 
 #include "files.h"
+#include "folders.h"
 #include "text.h"
 
 #include <algorithm>
@@ -351,7 +352,7 @@ namespace p2sr::share {
 			if( !entry->is_regular_file( error ) )
 				continue;
 
-			const std::string name = entry->path( ).filename( ).u8string( );
+			const std::string name = path_text( entry->path( ).filename( ) );
 			if( name.size( ) <= ending.size( ) || !ends_with( name, suffix ) )
 				continue;
 

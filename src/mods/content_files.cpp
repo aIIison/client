@@ -3,6 +3,7 @@
 
 #include "blake3.h"
 #include "files.h"
+#include "folders.h"
 #include "modpacks/modpack_approval.h"
 
 #include <filesystem>
@@ -49,8 +50,11 @@ namespace p2sr::mods {
 			fs::recursive_directory_iterator entry{ root, error };
 
 			for( const fs::recursive_directory_iterator end; !error && entry != end; entry.increment( error ) ) {
-				const std::string path = entry->path( ).lexically_relative( root ).generic_u8string( );
+				const std::string path = path_text( entry->path( ).lexically_relative( root ) );
 				std::error_code   not_known;
+
+				if( path.empty( ) )
+					return "the name of one of its files can't be read";
 
 				if( path == "mod.json" || entry->is_directory( not_known ) )
 					continue;

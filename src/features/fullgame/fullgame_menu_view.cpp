@@ -1,6 +1,7 @@
 #include "fullgame_menu_view.h"
 
 #include "display_format.h"
+#include "folders.h"
 #include "text.h"
 
 #include <chrono>
@@ -38,14 +39,15 @@ namespace p2sr::fullgame {
 			if( !entry->is_regular_file( error ) || entry->path( ).extension( ) != ".sav" )
 				continue;
 
-			// newer than the newest so far?
+			// newer than the newest so far? the game can only load one whose name is text.
 			const fs::file_time_type written = entry->last_write_time( error );
-			if( error || ( save.m_found && written <= newest ) )
+			const std::string        name    = path_text( entry->path( ).stem( ) );
+			if( error || name.empty( ) || ( save.m_found && written <= newest ) )
 				continue;
 
 			save.m_found = true;
 			newest       = written;
-			copy_text( save.m_name, entry->path( ).stem( ).u8string( ) );
+			copy_text( save.m_name, name );
 		}
 
 		// how long ago it was.
