@@ -37,6 +37,13 @@ namespace p2sr::workshop {
 		return file[ 0 ] && file[ std::strspn( file, plain_letters ) ] == '\0';
 	}
 
+	std::uint64_t map_number( const char* map ) noexcept {
+		if( starts_without_case( map, "maps/" ) )
+			map += std::strlen( "maps/" );
+
+		return workshop_map( map ) ? std::strtoull( map + std::strlen( "workshop/" ), nullptr, 10 ) : 0;
+	}
+
 	bool map_is_here( const std::string& game_root, const char* map ) {
 		return plain_map_name( map ) && !demos::map_file( game_root, map ).empty( );
 	}

@@ -42,7 +42,8 @@ namespace p2sr::workshop {
 		// when the player last played a file, in seconds since 1970; 0 for never.
 		using last_played_t = std::int64_t ( * )( void* context, const std::string& file );
 
-		// the page hears of changes. game_folder holds the game's maps, user_data the client's own and the index.
+		// the page hears of changes. game_folder holds the game's maps, user_data the client's own and the
+		// index, which is read here.
 		void install( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data );
 		void set_last_played( last_played_t last_played, void* context ) noexcept;
 		void remove( );
@@ -61,6 +62,10 @@ namespace p2sr::workshop {
 
 		// "workshop/<number>/<file>"; empty when it isn't on this PC.
 		std::string file( std::uint64_t number ) const;
+
+		// the name Steam gave the map the game calls "workshop/<number>/<file>"; empty while it gave none. known from
+		// install on, without the folders.
+		std::string name( const char* map ) const;
 
 		// has the folders read again.
 		void refresh( );
@@ -95,7 +100,7 @@ namespace p2sr::workshop {
 			index_t                       m_index;
 		};
 
-		void scan( const std::optional< index_t >& known );
+		void scan( index_t known );
 		void take( scan_t found );
 		void answer( );
 		void sort( );

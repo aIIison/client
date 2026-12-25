@@ -88,6 +88,10 @@ namespace p2sr::workshop {
 		m_game_folder = game_folder;
 		m_own_folder  = user_data + "/workshop";
 		m_index_file  = m_own_folder + "/index.json";
+
+		std::string text;
+		read_own_file( m_index_file, text );
+		m_index = read_index( text );
 	}
 
 	void LocalMaps::set_last_played( last_played_t last_played, void* context ) noexcept {
@@ -120,27 +124,14 @@ namespace p2sr::workshop {
 		if( !m_page || ( m_scanning && !m_found ) )
 			return;
 
-		// the first time, the worker reads the index too.
-		std::optional< index_t > known;
-		if( m_revision != 0 )
-			known = m_index;
-
 		m_worker.start( );
-		m_scanning = m_worker.post( [ this, known = std::move( known ) ] { scan( known ); } );
+		m_scanning = m_worker.post( [ this, known = m_index ] { scan( known ); } );
 	}
 
 	// on the worker.
-	void LocalMaps::scan( const std::optional< index_t >& known ) {
+	void LocalMaps::scan( index_t known ) {
 		scan_t found;
-
-		if( known ) {
-			found.m_index = *known;
-		}
-		else {
-			std::string text;
-			read_own_file( m_index_file, text );
-			found.m_index = read_index( text );
-		}
+		found.m_index = std::move( known );
 
 		std::set< std::uint64_t > numbers;
 
@@ -281,6 +272,12 @@ namespace p2sr::workshop {
 	}
 
 	// -- the names Steam gives --
+
+	std::string LocalMaps::name( const char* map ) const {
+		const auto known = m_index.find( map_number( map ) );
+
+		return known != m_index.end( ) ? known->second.m_name : std::string{ };
+	}
 
 	std::vector< std::uint64_t > LocalMaps::take_unnamed( std::size_t most ) {
 		std::vector< std::uint64_t > items;

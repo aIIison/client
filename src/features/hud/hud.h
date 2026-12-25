@@ -18,6 +18,7 @@
 #include "triggers/triggers.h"
 #include "ui.h"
 #include "ui_bind.h"
+#include "workshop/map_names.h"
 
 #include <array>
 #include <atomic>
@@ -171,6 +172,8 @@ namespace p2sr::hud {
 		// the user data folder, where hud_layouts.json is; null: the layouts
 		// are never written.
 		const char* m_user_data{ };
+
+		workshop::map_names_t m_names{ };
 	};
 
 	class Hud {
@@ -513,7 +516,7 @@ namespace p2sr::hud {
 		std::size_t                                  m_view_rows{ 1 };
 
 		// timer: the texts as the timer formats them (_full), and as shown.
-		char          m_chamber[ 64 ]{ };
+		char          m_chamber[ workshop::max_shown_name ]{ };
 		bool          m_challenge_mode{ };
 		char          m_time_full[ 16 ]{ "0.00" };
 		char          m_time[ 16 ]{ "0.00" };

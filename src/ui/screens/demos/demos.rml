@@ -91,8 +91,22 @@
 			color: #FF9A4D;
 		}
 
+		/* a workshop map's name can be a whole sentence: it is cut before the PB mark. */
+		.col-name.marked {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+		}
+
+		.map-name {
+			min-width: 0dp;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
 		.pb-mark {
-			margin-left: 10dp;
+			flex-shrink: 0;
+			margin: 0dp 12dp 0dp 10dp;
 		}
 
 		/* the shared detail panel's width (browser.rcss). */
@@ -230,7 +244,7 @@
 			</div>
 			<page-turn class="table grow" data-attr-page="pbs_only">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="play()">
-					<span class="col-name"><keep-in-view data-attrif-on="row.index == selected"/>{{ row.map }}<span class="badge accent pb-mark swap" data-class-hidden="!row.pb">PB</span></span>
+					<span class="col-name marked"><keep-in-view data-attrif-on="row.index == selected"/><span class="map-name">{{ row.map }}</span><span class="badge accent pb-mark swap" data-class-hidden="!row.pb">PB</span></span>
 					<span class="col-category">{{ row.category }}</span>
 					<span class="col-time lead mono">{{ row.time }}</span>
 					<span class="col-date mono">{{ row.date }}</span>

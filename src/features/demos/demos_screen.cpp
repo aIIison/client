@@ -300,16 +300,23 @@ namespace p2sr::demos {
 	}
 
 	namespace {
-		// maps the game doesn't know come last.
-		bool plays_before( const std::string& left, const std::string& right ) noexcept {
-			const std::size_t left_order  = game_order( left.c_str( ) );
-			const std::size_t right_order = game_order( right.c_str( ) );
+		// says which of two maps comes first.
+		struct map_order_t {
+			const workshop::map_names_t& m_names;
 
-			if( left_order != right_order )
-				return left_order < right_order;
+			bool operator( )( const std::string& left, const std::string& right ) const {
+				const std::size_t left_order  = game_order( left.c_str( ) );
+				const std::size_t right_order = game_order( right.c_str( ) );
 
-			return compare_unknown_maps( left.c_str( ), right.c_str( ) ) < 0;
-		}
+				if( left_order != right_order )
+					return left_order < right_order;
+
+				// maps the game doesn't know come last, by the names they show; two with the same one stay apart.
+				const int by_name = m_names.shown( left.c_str( ) ).compare( m_names.shown( right.c_str( ) ) );
+
+				return by_name != 0 ? by_name < 0 : left < right;
+			}
+		};
 	}
 
 	// each listed demo's map once, in the game's order; the map filter stays when its map still has demos.
@@ -325,7 +332,7 @@ namespace p2sr::demos {
 				m_maps.emplace_back( m_index[ entry ].m_map );
 		}
 
-		std::sort( m_maps.begin( ), m_maps.end( ), &plays_before );
+		std::sort( m_maps.begin( ), m_maps.end( ), map_order_t{ m_sources.m_names } );
 
 		const auto found = std::find( m_maps.begin( ), m_maps.end( ), filter );
 		const bool kept  = !filter.empty( ) && found != m_maps.end( );
@@ -343,6 +350,7 @@ namespace p2sr::demos {
 		filter.m_map      = map;
 		filter.m_pbs_only = m_pbs_only;
 		filter.m_search   = m_search;
+		filter.m_names    = m_sources.m_names;
 
 		m_row_count = build_rows( m_index.data( ), m_sizes.data( ), m_index_count, filter, m_rows.data( ),
 		                          m_rows.size( ) );
@@ -350,7 +358,7 @@ namespace p2sr::demos {
 
 		// what stands above them.
 		m_total = static_cast< std::int32_t >( m_index_count );
-		copy_text( m_map_row.m_value, map ? map_display_name( map ) : "All maps" );
+		copy_text( m_map_row.m_value, map ? m_sources.m_names.shown( map ) : "All maps" );
 		write_subtitle( );
 
 		// the selection stays when it passes the filters, else the top row.
@@ -395,7 +403,7 @@ namespace p2sr::demos {
 		const demo_t&      chosen = demo( m_selected );
 		const std::int64_t size   = m_sizes[ static_cast< std::size_t >( m_selected ) ];
 
-		copy_text( m_name, map_display_name( chosen.m_map ) );
+		copy_text( m_name, m_sources.m_names.shown( chosen.m_map ) );
 		copy_text( m_file, chosen.m_file );
 		copy_text( m_category, demo_category( chosen ) );
 		format_demo_time( chosen, m_time, sizeof( m_time ) );
@@ -486,7 +494,7 @@ namespace p2sr::demos {
 		list.add( "All maps", m_map_filter < 0 );
 
 		for( std::size_t map = 0; map < m_maps.size( ); ++map )
-			list.add( map_display_name( m_maps[ map ].c_str( ) ), static_cast< std::int32_t >( map ) == m_map_filter );
+			list.add( m_sources.m_names.shown( m_maps[ map ].c_str( ) ).c_str( ), static_cast< std::int32_t >( map ) == m_map_filter );
 
 		return true;
 	}
@@ -551,11 +559,11 @@ namespace p2sr::demos {
 
 	namespace {
 		// what the playback controls call a demo. a run's has the time of the whole run, not of its map.
-		std::string demo_title( const demo_t& demo ) {
+		std::string demo_title( const demo_t& demo, const std::string& map_name ) {
 			char time[ 24 ];
 			format_demo_time( demo, time, sizeof( time ) );
 
-			std::string title = std::string( map_display_name( demo.m_map ) ) + " \xC2\xB7 ";
+			std::string title = map_name + " \xC2\xB7 ";
 
 			if( !run_demo( demo.m_file ) )
 				title += time;
@@ -580,7 +588,9 @@ namespace p2sr::demos {
 
 		const std::string path = m_folder + "/" + chosen.m_file;
 
-		if( !m_watch.play( path.c_str( ), demo_title( chosen ).c_str( ) ) ) {
+		const std::string title = demo_title( chosen, m_sources.m_names.shown( chosen.m_map ) );
+
+		if( !m_watch.play( path.c_str( ), title.c_str( ) ) ) {
 			notify( "The demo couldn't play", toast_t::info );
 			return false;
 		}

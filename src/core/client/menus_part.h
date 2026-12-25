@@ -113,6 +113,7 @@ namespace p2sr {
 		// -- the Workshop page and the panel at a workshop map's end (menus_workshop.cpp) --
 
 		workshop::page_sources_t workshop_sources( );
+		workshop::map_names_t    workshop_names( ) const;
 
 		std::int32_t workshop_pb( const workshop::map_t& map ) const;
 		std::int64_t workshop_last_played( const std::string& file ) const;

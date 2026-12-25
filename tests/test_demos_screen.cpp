@@ -112,6 +112,34 @@ namespace p2sr::tests {
 			return ok && demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 2 ) == 2;
 		}
 
+		std::string relay_name( void*, const char* map ) {
+			return text_is( map, "workshop/11/relay" ) ? "Laser Relay" : "";
+		}
+
+		// a workshop map shows by the name Steam gave it, and is found and sorted by it; its number finds it too.
+		bool test_workshop_names( ) {
+			const demo_t       index[]{ make_demo( "workshop/12/other", 565, now, false ),
+			                            make_demo( "workshop/11/relay", 601, now - 60, false ) };
+			const std::int64_t sizes[]{ 2048, 2048 };
+			demos::demo_row_t  rows[ 2 ]{ };
+
+			demos::row_filter_t filter{ };
+			filter.m_names.m_find = relay_name;
+
+			bool ok = demos::build_rows( index, sizes, 2, filter, rows, 2 ) == 2 && text_is( rows[ 0 ].m_map, "other" ) &&
+			          text_is( rows[ 1 ].m_map, "Laser Relay" );
+
+			demos::sort_rows( rows, 2, index, sizes, demos::sort_t::map, false );
+			ok = ok && rows[ 0 ].m_index == 1;
+
+			for( const char* search : { "laser", "workshop/11", "relay" } ) {
+				filter.m_search = search;
+				ok              = ok && demos::build_rows( index, sizes, 2, filter, rows, 2 ) == 1 && rows[ 0 ].m_index == 1;
+			}
+
+			return ok;
+		}
+
 		// the five rows' index entries in the order a sort shows them, as digits.
 		std::string sorted_order( const demo_t* index, const std::int64_t* sizes, demos::sort_t sort,
 		                          bool descending ) {
@@ -1157,6 +1185,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "demos screen formats", test_formats },
 		    { "demos screen rows", test_rows },
+		    { "demos screen workshop names", test_workshop_names },
 		    { "demos screen sort", test_sort },
 		    { "demos screen sort workshop maps", test_sort_workshop },
 		    { "demos screen run rows", test_run_rows },

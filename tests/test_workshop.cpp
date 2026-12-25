@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 // a workshop map's ends, what an attempt at one stores, and the panel at its end.
@@ -759,6 +760,23 @@ namespace p2sr::tests {
 			return all_checks( "workshop finish keys", { opens, closes, none, away, next } );
 		}
 
+		std::string relay_name( void*, const char* map ) {
+			return text_is( map, first_map ) ? "Laser Relay" : "";
+		}
+
+		// the panel says the map's name once Steam gave one, else its file's.
+		bool test_workshop_finish_name( ) {
+			panel_rig_t rig;
+			rig.m_actions.m_names.m_find = relay_name;
+
+			workshop::result_t other = finished( );
+			copy_text( other.m_map, "workshop/42/my_map" );
+
+			return rig.install( ) && rig.m_panel.open( finished( ) ) &&
+			       text_is( rig.m_panel.view( ).m_name, "Laser Relay" ) && rig.m_panel.open( other ) &&
+			       text_is( rig.m_panel.view( ).m_name, "my_map" );
+		}
+
 		// nothing behind it but a black picture: only the buttons that do something close it.
 		bool test_workshop_finish_over_black( ) {
 			panel_rig_t rig;
@@ -903,6 +921,7 @@ namespace p2sr::tests {
 		    { "workshop finish times", test_workshop_finish_times },
 		    { "workshop finish not saved", test_workshop_finish_not_saved },
 		    { "workshop finish keys", test_workshop_finish_keys },
+		    { "workshop finish name", test_workshop_finish_name },
 		    { "workshop finish over black", test_workshop_finish_over_black },
 		    { "workshop finish endings", test_workshop_finish_endings },
 		    { "workshop finish comes back", test_workshop_finish_comes_back },

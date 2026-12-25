@@ -12,6 +12,7 @@
 #include "run/restart.h"
 #include "ui.h"
 #include "ui_bind.h"
+#include "workshop/map_names.h"
 #include "screen_shared.h"
 
 #include <array>
@@ -102,16 +103,18 @@ namespace p2sr::pause {
 		// the Session settings panel stands over the menu's right side: what would be cut off at its edge
 		// makes room. null: never.
 		bool ( *m_panel_showing )( void* context ){ };
+
+		workshop::map_names_t m_names{ };
 	};
 
 	// the header: where the player is, and whether Restart and Select
 	// chamber can act.
 	struct pause_view_t {
-		char             m_map[ 64 ];           // the map's display name
-		char             m_detail[ 48 ];        // "Challenge mode", "Coop", "Single player", "Demo"
-		bool             m_can_restart;         // the restart key's path can act (run/restart.h)
-		bool             m_restart_run;         // it restarts the whole run: "Restart run"
-		char             m_restart_note[ 64 ];  // for the bottom line: what it does, or why it can't
+		char             m_map[ workshop::max_shown_name ];  // the map's display name
+		char             m_detail[ 48 ];                     // "Challenge mode", "Coop", "Single player", "Demo"
+		bool             m_can_restart;                      // the restart key's path can act (run/restart.h)
+		bool             m_restart_run;                      // it restarts the whole run: "Restart run"
+		char             m_restart_note[ 64 ];               // for the bottom line: what it does, or why it can't
 		chamber_select_t m_select;
 		bool             m_can_select;         // Select chamber can act
 		char             m_select_note[ 64 ];  // for the bottom line: what it does, or why it can't

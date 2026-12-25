@@ -145,6 +145,7 @@ namespace p2sr {
 		sources.m_store  = &m_client->store( );
 		sources.m_events = &m_client->events( );
 		sources.m_folder = m_demo_folder.c_str( );
+		sources.m_names  = m_client->menus( ).workshop_names( );
 
 		// its buttons.
 		sources.m_actions.m_context     = m_client;

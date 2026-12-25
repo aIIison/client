@@ -808,6 +808,10 @@ namespace p2sr::tests {
 
 			// the next start reads them, and leaves the coop flag as it was read.
 			rig.m_maps.install( rig.m_page.m_screen, rig.m_folder.file( "portal2" ), rig.m_folder.file( "data" ) );
+			check( rig.m_maps.name( "workshop/11/relay" ) == "Laser Relay" );
+			check( rig.m_maps.name( "maps/workshop/11/relay.bsp" ) == "Laser Relay" );
+			check( rig.m_maps.name( "workshop/12/both" ).empty( ) && rig.m_maps.name( "sp_a1_intro2" ).empty( ) );
+
 			check( rig.read( ) && rig.m_maps.maps( ).size( ) == 3 );
 			const workshop_map_t& map = rig.m_maps.maps( )[ 1 ];
 			check( map.m_name == "Laser Relay" && map.m_named && map.m_author == "Chell" && map.m_number == 11 );

@@ -6,9 +6,11 @@
 #include "game_maps.h"
 #include "text.h"
 #include "run/timer.h"
+#include "workshop/workshop_end.h"
 
 #include <algorithm>
 #include <cstring>
+#include <string>
 
 // turns the demo index into the Demos screen's rows, and a typed name into a demo's file name.
 namespace p2sr::demos {
@@ -54,17 +56,11 @@ namespace p2sr::demos {
 		return index;
 	}
 
-	int compare_unknown_maps( const char* left, const char* right ) noexcept {
-		const int by_name = std::strcmp( without_folders( left ), without_folders( right ) );
-
-		return by_name != 0 ? by_name : std::strcmp( left, right );
-	}
-
 	// -- building rows --
 
 	namespace {
-		// does the filter let the demo through?
-		bool passes( const demo_t& demo, const row_filter_t& filter ) noexcept {
+		// does the filter let the demo through? map_name is what its map is called.
+		bool passes( const demo_t& demo, const std::string& map_name, const row_filter_t& filter ) noexcept {
 			const bool by_map = filter.m_map && filter.m_map[ 0 ];
 
 			if( by_map && std::strcmp( demo.m_map, filter.m_map ) != 0 )
@@ -76,8 +72,11 @@ namespace p2sr::demos {
 			if( !filter.m_search || !filter.m_search[ 0 ] )
 				return true;
 
-			// the file's name holds the map's file name.
-			return contains_without_case( map_display_name( demo.m_map ), filter.m_search ) ||
+			// a workshop map's number is only in its path.
+			if( workshop::workshop_map( demo.m_map ) && contains_without_case( demo.m_map, filter.m_search ) )
+				return true;
+
+			return contains_without_case( map_name.c_str( ), filter.m_search ) ||
 			       contains_without_case( demo_category( demo ), filter.m_search ) ||
 			       contains_without_case( demo.m_file, filter.m_search );
 		}
@@ -88,15 +87,16 @@ namespace p2sr::demos {
 		std::size_t built{ };
 
 		for( std::size_t entry = 0; entry < count && built < capacity; ++entry ) {
-			const demo_t& demo = index[ entry ];
+			const demo_t&     demo     = index[ entry ];
+			const std::string map_name = filter.m_names.shown( demo.m_map );
 
-			if( !passes( demo, filter ) )
+			if( !passes( demo, map_name, filter ) )
 				continue;
 
 			// its texts, as the list shows them.
 			demo_row_t& row = rows[ built++ ];
 			row.m_index     = static_cast< std::int32_t >( entry );
-			copy_text( row.m_map, map_display_name( demo.m_map ) );
+			copy_text( row.m_map, map_name );
 			copy_text( row.m_category, demo_category( demo ) );
 			format_demo_time( demo, row.m_time, sizeof( row.m_time ) );
 			display::format_date( demo.m_recorded_at, row.m_date, sizeof( row.m_date ) );
@@ -145,7 +145,11 @@ namespace p2sr::demos {
 					if( left.m_map_order != right.m_map_order )
 						return three_way( left.m_map_order, right.m_map_order );
 
-					return three_way( compare_unknown_maps( first.m_map, second.m_map ), 0 );
+					// by the names they show; two with the same one stay apart.
+					if( const int by_name = std::strcmp( left.m_map, right.m_map ) )
+						return three_way( by_name, 0 );
+
+					return three_way( std::strcmp( first.m_map, second.m_map ), 0 );
 
 				case sort_t::category:
 					// "Challenge mode", "Coop", "Full game", "Other".

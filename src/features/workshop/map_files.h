@@ -11,6 +11,9 @@ namespace p2sr::workshop {
 	// a map's name as the game starts it, "workshop/<number>/<file>", in letters that are one word of a console command.
 	bool plain_map_name( const char* map ) noexcept;
 
+	// the number in it, also with "maps/" before it, as a load names the map; 0 for any other map.
+	std::uint64_t map_number( const char* map ) noexcept;
+
 	// such a name whose file is there.
 	bool map_is_here( const std::string& game_root, const char* map );
 

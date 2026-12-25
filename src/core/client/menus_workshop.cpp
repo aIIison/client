@@ -61,6 +61,10 @@ namespace p2sr {
 		return sources;
 	}
 
+	workshop::map_names_t MenusPart::workshop_names( ) const {
+		return { menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::name >, m_client };
+	}
+
 	// each version of a map has a PB of its own, under its whole path.
 	std::int32_t MenusPart::workshop_pb( const workshop::map_t& map ) const {
 		chamber_stats_t stats{ };
@@ -123,6 +127,7 @@ namespace p2sr {
 		actions.m_leave     = menus_callback< &MenusPart::leave_workshop_map >;
 		actions.m_read_next = menus_callback< &MenusPart::next_workshop_map >;
 		actions.m_next      = menus_callback< &MenusPart::play_next_workshop_map >;
+		actions.m_names     = workshop_names( );
 
 		const bool installed = m_workshop_finish.install( &m_client->ui( ), &m_client->events( ), actions );
 

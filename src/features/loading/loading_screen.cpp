@@ -9,6 +9,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::loading {
 	namespace {
@@ -241,6 +242,11 @@ namespace p2sr::loading {
 	void LoadingScreen::describe_load( const char* level ) {
 		level_map( level, m_file, sizeof( m_file ) );
 		describe_map( m_file, m_text );
+
+		const std::string name = m_sources.m_names.find( level );
+		if( !name.empty( ) )
+			copy_text( m_text.m_name, name );
+
 		m_backdrop.show( m_file );
 
 		// no time unless a fullgame run is going.

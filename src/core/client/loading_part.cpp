@@ -69,6 +69,8 @@ namespace p2sr {
 		sources.m_closed   = loading_callback< &LoadingPart::load_closed >;
 		sources.m_settled  = loading_callback< &LoadingPart::bar_settled >;
 
+		sources.m_names = m_client->menus( ).workshop_names( );
+
 		return m_loading.install( sources );
 	}
 

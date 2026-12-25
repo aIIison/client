@@ -2,6 +2,7 @@
 
 #include "challenge_mode/cm_finish.h"
 #include "events.h"
+#include "map_names.h"
 #include "menus/held_pause.h"
 #include "ui.h"
 #include "workshop_run.h"
@@ -36,6 +37,8 @@ namespace p2sr::workshop {
 		// the map after this one, and starting it.
 		void ( *m_read_next )( void* context, next_map_t& next );
 		bool ( *m_next )( void* context );
+
+		map_names_t m_names{ };
 	};
 
 	class FinishScreen {
