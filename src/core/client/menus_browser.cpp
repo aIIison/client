@@ -12,6 +12,7 @@
 #include "update_check/update_check.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 // the challenge mode browser and the run-finished panel: what their buttons do.
@@ -179,7 +180,7 @@ namespace p2sr {
 		sources.m_boards  = &m_boards;
 		sources.m_config  = &m_client->config( );
 
-		// the panel, then the timer's finish it opens at.
+		// the panel, then the timers' finish: it opens at a challenge mode one.
 		const bool installed = m_cm_finish.install( sources ) &&
 		                       m_client->events( ).add_listener< timer_finish_event_t >(
 		                           menus_callback< &MenusPart::timer_finished >, m_client );
@@ -212,8 +213,22 @@ namespace p2sr {
 	}
 
 	void MenusPart::timer_finished( const timer_finish_event_t& event ) {
-		if( event.m_timer == timer_kind_t::challenge_mode )
+		if( event.m_timer == timer_kind_t::challenge_mode ) {
 			m_client->run( ).finish_opened( );
+			return;
+		}
+
+		// a full game run has no panel, so one that doesn't count says so here.
+		const fullgame::Timer& timer = m_client->run( ).m_fullgame;
+		const char*            why   = cm::not_counted_reason( timer.practice( ), timer.not_legal( ) );
+		if( !why )
+			return;
+
+		char text[ 96 ];
+		std::snprintf( text, sizeof( text ), "This run doesn't count: %s", why );
+
+		m_client->ui( ).toast( text, toast_t::warning );
+		console_detail( "[p2sr] %s\n", text );
 	}
 
 	bool MenusPart::restart_run( ) {

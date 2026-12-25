@@ -206,7 +206,10 @@ namespace p2sr {
 	}
 
 	bool RunPart::start_run_map( const char* map ) {
-		return start_map( map, false );
+		CoopPart& coop = m_client->coop( );
+
+		// a Solo Co-op run starts in splitscreen, as from Play.
+		return coop.solo_category_chosen( ) ? coop.start_solo_coop( map ) : start_map( map, false );
 	}
 
 	// -- the ghost --

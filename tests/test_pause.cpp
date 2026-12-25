@@ -134,6 +134,9 @@ namespace p2sr::tests {
 			// the session started from the Practice screen.
 			bool m_practice{ };
 
+			// what the restart key would do, set before start( ); null: Restart goes by the map alone.
+			const restart::reset_plan_t* m_plan{ };
+
 			// the Session settings panel beside the menu.
 			settings::SessionPanel* m_panel{ };
 		};
@@ -149,6 +152,10 @@ namespace p2sr::tests {
 
 		bool restart_action( void* context ) {
 			return log_action( context, "restart" );
+		}
+
+		restart::reset_plan_t restart_plan_answer( void* context ) {
+			return *static_cast< const log_t* >( context )->m_plan;
 		}
 
 		bool settings_action( void* context ) {
@@ -259,6 +266,7 @@ namespace p2sr::tests {
 				actions.m_practice_session = &practice_session_answer;
 				actions.m_back_to_practice = &back_to_practice_action;
 				actions.m_clicked          = &clicked_action;
+				actions.m_restart_plan     = m_log.m_plan ? &restart_plan_answer : nullptr;
 
 				pause::PauseScreen::sources_t sources{ };
 				sources.m_ui              = &m_ui;
@@ -549,6 +557,108 @@ namespace p2sr::tests {
 			screen.remove( );
 			return restart_focus && restarted && skipped && back && refused && settings && asked && switched &&
 			       bottom && quit && exited;
+		}
+
+		// what the restart key does in a full game run, in Practice and where it can't act.
+		constexpr restart::reset_plan_t run_plan{ restart::reset_kind_t::start_map, "sp_a1_intro1", nullptr };
+		constexpr restart::reset_plan_t level_plan{ restart::reset_kind_t::chamber, "restart_level", nullptr };
+		constexpr restart::reset_plan_t no_plan{ restart::reset_kind_t::unavailable, nullptr, "[p2sr] restart: not available" };
+
+		// the menu is open over a full game map, where Restart starts the run again.
+		bool open_over_run( rig_t& rig ) {
+			rig.m_log.m_plan = &run_plan;
+
+			if( !rig.start( ) )
+				return false;
+
+			copy_text( rig.m_state.m_map, "sp_a2_bts6" );
+			rig.m_state.m_challenge_mode = false;
+
+			return rig.m_screen.open( );
+		}
+
+		// the mode changes to this one, where the restart key has this plan.
+		void switch_to( rig_t& rig, run_mode_t mode, const restart::reset_plan_t& plan ) {
+			const run_mode_t before = mode == run_mode_t::run ? run_mode_t::practice : run_mode_t::run;
+			rig.m_log.m_plan        = &plan;
+			rig.m_events.dispatch( mode_changed_event_t{ mode, before } );
+		}
+
+		// a switch in the open menu: Restart takes the new mode's name and note at once, and gives its focus back to
+		// Resume where it can't act any more. another entry keeps the focus.
+		bool test_switch_renames_restart( ) {
+			rig_t rig;
+
+			if( !open_over_run( rig ) )
+				return false;
+
+			pause::PauseScreen&        screen = rig.m_screen;
+			const pause::pause_view_t& view   = screen.view( );
+			screen.key( ui_key::down );
+			const bool run = screen.focus( ) == pause::entry_t::restart && view.m_restart_run &&
+			                 text_is( view.m_restart_note, "The whole run again from its start" );
+
+			switch_to( rig, run_mode_t::practice, level_plan );
+			const bool level = screen.focus( ) == pause::entry_t::restart && view.m_can_restart &&
+			                   !view.m_restart_run && text_is( view.m_restart_note, "The level again from its start" );
+
+			switch_to( rig, run_mode_t::run, run_plan );
+			const bool back = screen.focus( ) == pause::entry_t::restart && view.m_restart_run &&
+			                  text_is( view.m_restart_note, "The whole run again from its start" );
+
+			// it can't act any more.
+			switch_to( rig, run_mode_t::practice, no_plan );
+			const bool gone = screen.focus( ) == pause::entry_t::resume && !view.m_can_restart &&
+			                  text_is( view.m_restart_note, "Not available" );
+
+			// Settings has the focus.
+			switch_to( rig, run_mode_t::run, run_plan );
+			screen.key( ui_key::f1 );
+			switch_to( rig, run_mode_t::practice, no_plan );
+			const bool stays = screen.focus( ) == pause::entry_t::settings && !view.m_can_restart;
+
+			screen.remove( );
+
+			if( !( run && level && back && gone && stays ) )
+				std::printf( "  run=%d level=%d back=%d gone=%d stays=%d\n", run, level, back, gone, stays );
+
+			return run && level && back && gone && stays;
+		}
+
+		// a switch drops the question Restart asked, and leaves a chamber list that is open as it is, even where Select
+		// chamber goes back to the Practice screen from now on.
+		bool test_switch_in_open_menu( ) {
+			rig_t rig;
+
+			if( !open_over_run( rig ) )
+				return false;
+
+			pause::PauseScreen& screen = rig.m_screen;
+			rig.m_log.m_run            = true;
+			screen.activate( pause::entry_t::restart );
+			const bool asked = screen.confirming( ) == pause::entry_t::restart;
+			switch_to( rig, run_mode_t::practice, level_plan );
+			const bool dropped = screen.confirming( ) == pause::entry_t::count && rig.m_log.m_log.empty( );
+
+			// with the list open.
+			screen.activate( pause::entry_t::select_chamber );
+			const std::int32_t picked = screen.picked( );
+			rig.m_log.m_practice      = true;
+			switch_to( rig, run_mode_t::run, run_plan );
+			const bool listed = screen.picking( ) && screen.picked( ) == picked && !screen.to_practice( );
+
+			// opened again over the list, or closed and opened again, it reads the session anew.
+			const bool over_list = screen.open( ) && !screen.picking( ) && screen.to_practice( );
+			screen.key( ui_key::escape );
+			switch_to( rig, run_mode_t::practice, level_plan );
+			const bool anew = over_list && screen.open( ) && screen.to_practice( ) && !screen.view( ).m_restart_run;
+
+			screen.remove( );
+
+			if( !( asked && dropped && listed && anew ) )
+				std::printf( "  asked=%d dropped=%d listed=%d anew=%d\n", asked, dropped, listed, anew );
+
+			return asked && dropped && listed && anew;
 		}
 
 		// Select chamber per session: single player loads a single
@@ -931,6 +1041,8 @@ namespace p2sr::tests {
 		    { "pause confirm mode switches setting", &test_confirm_setting },
 		    { "pause screen closes with the game", &test_screen_closes },
 		    { "pause screen entries", &test_screen_entries },
+		    { "pause mode switch renames Restart", &test_switch_renames_restart },
+		    { "pause mode switch in the open menu", &test_switch_in_open_menu },
 		    { "pause select chamber per session", &test_chamber_select },
 		    { "pause select chamber in single player", &test_screen_select_single_player },
 		    { "pause select chamber in a practice session", &test_screen_select_practice },

@@ -66,9 +66,11 @@ namespace p2sr::restart {
 		if( guest )
 			return { reset_kind_t::host_run, nullptr, nullptr };
 
-		if( category->m_session == fullgame::session_t::splitscreen )
-			return { reset_kind_t::unavailable, nullptr,
-			         "[p2sr] restart: Solo Co-op runs can't start from the client yet" };
+		// an online host whose category isn't a coop one restarts the level for both, as the game's own Restart
+		// does: any other run would end the session.
+		const bool online_host = state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+		if( online_host && category->m_session != fullgame::session_t::coop )
+			return { reset_kind_t::chamber, level_command( state ), nullptr };
 
 		// the category starts again from its run save or its first map.
 		const fullgame::start_plan_t plan = fullgame::start_plan( *category, *choice );
@@ -84,6 +86,18 @@ namespace p2sr::restart {
 		}
 
 		return { reset_kind_t::start_map, plan.m_map, nullptr };
+	}
+
+	bool resets_run( reset_kind_t kind ) noexcept {
+		switch( kind ) {
+		case reset_kind_t::load_save:
+		case reset_kind_t::start_map:
+		case reset_kind_t::coop_map:
+		case reset_kind_t::host_run:
+			return true;
+		default:
+			return false;
+		}
 	}
 
 	Restart::~Restart( ) {
@@ -175,6 +189,14 @@ namespace p2sr::restart {
 		default:
 			return reset_run( plan );
 		}
+	}
+
+	bool Restart::request_reload( ) {
+		if( !resets_run( plan( ).m_kind ) )
+			return request( );
+
+		tell( "Reload level works in challenge mode and Practice. Restart starts your run again." );
+		return false;
 	}
 
 	// ---- a coop guest's restart -----------------------------------------------------

@@ -51,6 +51,12 @@ namespace p2sr::tests {
 			return preflight::build_lines( setup, lines, preflight::max_lines );
 		}
 
+		// whether an attempt with this reason doesn't count. Practice earlier in it isn't among the counting reasons:
+		// the timers remember it themselves.
+		bool stops_counting( reason_t reason ) {
+			return reason == reason_t::practice_earlier || run_mode::counting_reasons( bit( reason ) ) != 0;
+		}
+
 		// every line of one reason has a title, a note, its place, and a fix or a note on when it clears (but the
 		// fixes' line for what it can't name), and says whether it stops an attempt counting.
 		bool reason_has_usable_line( reason_t reason ) {
@@ -61,7 +67,7 @@ namespace p2sr::tests {
 			for( std::size_t at = 0; at < count; ++at ) {
 				usable = usable && ( lines[ at ].m_can_fix || lines[ at ].m_when[ 0 ] || reason == reason_t::fixes ) &&
 				         lines[ at ].m_title[ 0 ] && lines[ at ].m_note[ 0 ];
-				usable = usable && lines[ at ].m_counts == ( run_mode::counting_reasons( bit( reason ) ) != 0 ) &&
+				usable = usable && lines[ at ].m_counts == stops_counting( reason ) &&
 				         lines[ at ].m_index == static_cast< std::int32_t >( at );
 			}
 
@@ -765,6 +771,8 @@ namespace p2sr::tests {
 			    { reason_t::cheats_earlier, false, false, true, true },
 			    { reason_t::timescale_earlier, false, true, true, false },
 			    { reason_t::timescale_earlier, true, false, false, true },
+			    { reason_t::practice_earlier, false, true, true, false },
+			    { reason_t::practice_earlier, true, false, false, true },
 			    { reason_t::rules, false, true, true, false },
 			    { reason_t::rules, true, false, false, true },
 			    { reason_t::development, false, false, true, false },

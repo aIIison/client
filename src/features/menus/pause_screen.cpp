@@ -123,20 +123,8 @@ namespace p2sr::pause {
 
 	void apply_restart_plan( const game_state_t& state, const restart::reset_plan_t& plan, pause_view_t& view,
 	                         bool instant ) {
-		using restart::reset_kind_t;
-
 		// does it start the whole run again?
-		switch( plan.m_kind ) {
-		case reset_kind_t::load_save:
-		case reset_kind_t::start_map:
-		case reset_kind_t::coop_map:
-		case reset_kind_t::host_run:
-			view.m_restart_run = true;
-			break;
-		default:
-			view.m_restart_run = false;
-			break;
-		}
+		view.m_restart_run = restart::resets_run( plan.m_kind );
 
 		if( state.m_demo_playback ) {
 			view.m_can_restart = false;
@@ -145,7 +133,7 @@ namespace p2sr::pause {
 			return;
 		}
 
-		view.m_can_restart = plan.m_kind != reset_kind_t::unavailable;
+		view.m_can_restart = plan.m_kind != restart::reset_kind_t::unavailable;
 
 		if( view.m_restart_run ) {
 			copy_text( view.m_restart_note, "The whole run again from its start" );
@@ -289,14 +277,14 @@ namespace p2sr::pause {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
 
-		read_session( );
-		read_swap( );
-
 		// it starts on Resume, with no list and no question.
 		m_focus          = static_cast< std::int32_t >( entry_t::resume );
 		m_picking        = false;
 		m_confirm        = -1;
 		m_confirm_switch = false;
+
+		read_session( );
+		read_swap( );
 		publish( );
 
 		if( m_open )
@@ -328,8 +316,8 @@ namespace p2sr::pause {
 			copy_text( m_view.m_select_note, "Not available here" );
 		}
 
-		// a session started from the Practice screen picks its next chamber there.
-		m_to_practice = m_view.m_can_select && actions.m_back_to_practice && actions.m_practice_session &&
+		// a session started from the Practice screen picks its next chamber there; a list that is open stays.
+		m_to_practice = !picking( ) && m_view.m_can_select && actions.m_back_to_practice && actions.m_practice_session &&
 		                actions.m_practice_session( actions.m_context );
 		if( m_to_practice )
 			copy_text( m_view.m_select_note, "Back to the Practice screen" );
@@ -643,12 +631,20 @@ namespace p2sr::pause {
 	// -- events --
 
 	void PauseScreen::mode_changed( const mode_changed_event_t& event ) {
-		m_mode           = event.m_mode == run_mode_t::run ? 0 : 1;
-		m_confirm_switch = false;
+		m_mode = event.m_mode == run_mode_t::run ? 0 : 1;
 		m_panel.set_practice( event.m_mode == run_mode_t::practice );
+		drop_question( );
 
 		if( picking( ) )
 			m_panel.select( m_picked );
+
+		// what Restart and Select chamber do follows the mode; a closed menu reads it when it opens.
+		if( m_open )
+			read_session( );
+
+		// a Restart that can't act any more gives its focus back to Resume.
+		if( m_focus == static_cast< std::int32_t >( entry_t::restart ) && !m_view.m_can_restart )
+			m_focus = static_cast< std::int32_t >( entry_t::resume );
 
 		publish( );
 	}

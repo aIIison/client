@@ -36,6 +36,7 @@ namespace p2sr::run_mode {
 		timescale,
 		cheats_earlier,     // sv_cheats was on earlier in the attempt or run going on
 		timescale_earlier,  // host_timescale wasn't 1 earlier in it
+		practice_earlier,   // Practice mode was on earlier in it
 		game_unknown,
 		plugins,
 		mods,
@@ -61,6 +62,8 @@ namespace p2sr::run_mode {
 		// any point while a map was played.
 		bool m_cheats_seen{ };
 		bool m_timescale_seen{ };
+
+		bool m_practice_seen{ };  // Practice mode was on in it, also between its maps
 
 		bool m_test_mode{ };           // -p2sr_test: for the whole session
 		bool m_development_build{ };   // the client is a development build: for the whole session
@@ -106,11 +109,12 @@ namespace p2sr::run_mode {
 	// "legal", "unverified", "not-legal" or "practice".
 	const char* level_class( badge_level_t level ) noexcept;
 
-	// the reasons that keep an attempt from being saved or submitted. the others only show on the badge:
-	// unverified fixes, content mods and modpacks (the run submits, unverified), test mode (cm::may_upload keeps it
-	// off the boards) and a development build, whose attempts keep saving for whoever builds it.
+	// the reasons that keep an attempt from being saved or submitted. the others only show on the badge: unverified
+	// fixes, content mods and modpacks (the run submits, unverified), test mode (cm::may_upload keeps it off the boards),
+	// a development build, which keeps saving, and Practice earlier in the run, which the timers remember themselves.
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::content_mods ) ) |
+		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::practice_earlier ) ) |
+		                    ( 1u << static_cast< std::uint32_t >( reason_t::content_mods ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) |
 		                    ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
@@ -178,8 +182,8 @@ namespace p2sr::run_mode {
 	class RunMode {
 	public:
 		// sv_cheats and host_timescale are read this often: every frame, so a setting changed for a moment still marks
-		// the running attempt as not counting. each check is two reads of a cvar's value. what an attempt or run had
-		// stays on the badge until it resets or starts again, a map loads outside a run, or the mode switches.
+		// the running attempt; a check is two reads of a cvar. what a run had stays on the badge until it resets or
+		// starts again, a map loads outside a run, or the mode switches, which leaves only that Practice was on in it.
 		static constexpr std::uint32_t check_interval_frames{ 1 };
 
 		struct sources_t {
@@ -311,7 +315,9 @@ namespace p2sr::run_mode {
 		void check_variables( );
 		void check_rules( );
 		void remember_rules( );
+		void check_practice( );
 		void forget( );
+		void forget_ended( );
 		void refresh( );
 
 		// each setting outside the rules on a line of its own, now or earlier in the run.
@@ -334,6 +340,10 @@ namespace p2sr::run_mode {
 		badge_t      m_badge{ };    // no text yet: the first update always hands one out
 		std::uint8_t m_running{ };  // one bit per timer_kind_t with an attempt or run going
 		bool         m_playing{ };  // a map is in play, not loading: only then is a setting remembered
+
+		// Practice is remembered for each timer: a full game run can stay open while challenge mode attempts come and go.
+		std::uint8_t m_practised{ };  // one bit per timer_kind_t whose attempt or run had Practice on
+		bool         m_challenge{ };  // a challenge mode map: the badge is about the attempt, not the full game run
 
 		// the console: p2sr_mode and the two settings, found on the first frame.
 		bool               m_connected{ };

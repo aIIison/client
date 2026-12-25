@@ -7,6 +7,7 @@
 #include "feature_table.h"
 #include "run/run_mode.h"
 
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -18,6 +19,18 @@ namespace p2sr::tests {
 
 	inline void add_line( void* context, const char* line ) {
 		*static_cast< std::string* >( context ) += std::string{ line } + "\n";
+	}
+
+	// what the console was given, instead of tier0's Msg.
+	inline std::string g_console;
+
+	inline void keep_console( const char* format, ... ) {
+		char    text[ 1024 ];
+		va_list arguments;
+		va_start( arguments, format );
+		std::vsnprintf( text, sizeof( text ), format, arguments );
+		va_end( arguments );
+		g_console += text;
 	}
 
 	inline bool shows( const badge_t& badge, badge_level_t level, const char* text ) {

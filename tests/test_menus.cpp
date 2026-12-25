@@ -785,6 +785,30 @@ namespace p2sr::tests {
 			return right;
 		}
 
+		// a Solo Co-op run on its first map ends the same way before the splitscreen game starts.
+		bool solo_run_resets( fullgame_screen_t& fixture, fullgame::Timer& timer ) {
+			fullgame::FullgameScreen& screen = fixture.m_screen;
+			game_state_t              state{ };
+			state.m_interval_per_tick = default_interval_per_tick;
+			state.m_tick              = 400;
+
+			screen.select_category( static_cast< std::int32_t >( category( "solo_c1" ) - fullgame::categories ) );
+			fixture.m_events.dispatch( map_loaded_event_t{ "mp_coop_doors" } );
+			fixture.m_events.dispatch( level_start_event_t{ "mp_coop_doors", 100 } );
+			fixture.m_events.dispatch( coop_level_resume_event_t{ "mp_coop_doors", 100 } );
+			fixture.m_events.dispatch( frame_event_t{ 1, 1.0f / 60.0f, &state } );
+
+			const bool played = timer.ticks( ) == 300 && screen.play( ) && fixture.take( ) == "splitscreen mp_coop_doors;" &&
+			                    timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+
+			timer.start( 200 );
+			fixture.m_events.dispatch( frame_event_t{ 2, 1.0f / 60.0f, &state } );
+
+			return played && timer.ticks( ) == 200 && screen.practice( ) &&
+			       fixture.take( ) == "splitscreen practice mp_coop_doors;" &&
+			       timer.state( ) == timer::timer_state_t::idle && timer.ticks( ) == 0;
+		}
+
 		// Play and Practice from a run save while a run of it goes end that run as a reset before the save loads,
 		// so the next one starts afresh at the save's time; Continue keeps it going.
 		bool test_fullgame_play_resets( ) {
@@ -813,11 +837,12 @@ namespace p2sr::tests {
 			timer.start( 600 );
 			const bool new_game = screen.play( ) && fixture.take( ) == "start sp_a1_intro1;" &&
 			                      timer.state( ) == timer::timer_state_t::idle;
+			const bool solo = solo_run_resets( fixture, timer );
 
 			screen.close( );
 			timer.remove( );
 
-			return all && new_game;
+			return all && new_game && solo;
 		}
 
 		// every coop category (full game and course) goes to the coop lobby
