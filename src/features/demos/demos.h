@@ -23,6 +23,12 @@ namespace p2sr::demos {
 	// every Source demo starts with this 8-byte magic.
 	inline constexpr char demo_magic[ 8 ]{ 'H', 'L', '2', 'D', 'E', 'M', 'O', '\0' };
 
+	// the largest demo the client downloads; no run has one like it.
+	inline constexpr std::size_t max_demo_size{ 64 * 1024 * 1024 };
+
+	// a demo's whole file into bytes; false, with bytes empty, when it can't be read or is larger than that.
+	bool read_demo( const std::string& path, std::string& bytes );
+
 	// the fixed header every Source demo starts with (public file format).
 	struct demo_header_t {
 		std::int32_t m_demo_protocol;

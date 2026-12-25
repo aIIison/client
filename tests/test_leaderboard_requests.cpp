@@ -1,5 +1,7 @@
 #include "board.h"
 #include "config.h"
+#include "demos/demos.h"
+#include "files.h"
 #include "folders_test_support.h"
 #include "http.h"
 #include "leaderboard.h"
@@ -28,11 +30,25 @@ namespace p2sr::tests {
 		struct fake_network_t {
 			bool             m_online{ true };
 			bool             m_bad_demo{ };
-			std::atomic_bool m_slow{ };  // an answer stays out until this is off again, or its request is cancelled
+			bool             m_endless{ };  // every answer is larger than anything the boards have
+			std::atomic_bool m_slow{ };     // an answer stays out until this is off again, or its request is cancelled
 			std::atomic_int  m_requests{ };
 			std::string      m_last_agent;
 			std::string      m_last_etag;
 		};
+
+		// what starts as a demo and is 80 MB large, as far as the request takes it.
+		os::http_status_t send_endless( const os::http_request_t& request ) {
+			std::string piece( 1024 * 1024, ' ' );
+			piece.replace( 0, sizeof( demos::demo_magic ), demos::demo_magic, sizeof( demos::demo_magic ) );
+
+			for( int sent = 0; sent < 80; ++sent ) {
+				if( !request.m_sink( request.m_sink_context, piece.data( ), piece.size( ) ) )
+					return os::http_status_t::cancelled;
+			}
+
+			return os::http_status_t::ok;
+		}
 
 		os::http_response_t fake_transport( void* context, const os::http_request_t& request ) {
 			auto* network = static_cast< fake_network_t* >( context );
@@ -56,6 +72,11 @@ namespace p2sr::tests {
 				}
 
 				std::this_thread::sleep_for( std::chrono::milliseconds{ 1 } );
+			}
+
+			if( network->m_endless ) {
+				response.m_status = send_endless( request );
+				return response;
 			}
 
 			// answer by address.
@@ -549,6 +570,66 @@ namespace p2sr::tests {
 			       demo_files( rig.m_board ) == 1;
 		}
 
+		// asks for a chamber's board as a button does, and waits for the answer.
+		board_result_t ask_board( board_rig_t& rig ) {
+			board_result_t result;
+			rig.m_board.forget_tries( );
+			rig.m_board.request_sp_board( "47458" );
+			wait_result( rig.m_board, result );
+
+			return result;
+		}
+
+		// an answer larger than the client takes is a broken one, not one that somebody cancelled: the last good one stands
+		// in for it, and the next try can bring a new one.
+		bool test_board_answer_too_large( ) {
+			board_rig_t rig;
+			rig.m_network.m_endless = true;
+
+			if( !rig.start( ) )
+				return false;
+
+			// a board and a demo, which leaves no half file.
+			const board_status_t board  = ask_board( rig ).m_status;
+			const board_status_t demo   = download_demo( rig ).m_status;
+			const bool           online = rig.m_board.online( );
+			const int            files  = demo_files( rig.m_board );
+
+			// the next try, and once more when that answer is old.
+			rig.m_network.m_endless    = false;
+			const board_status_t again = ask_board( rig ).m_status;
+			rig.m_network.m_endless    = true;
+			g_now += Leaderboard::board_ttl + 1;
+			const board_result_t stale = ask_board( rig );
+
+			const bool passed = board == board_status_t::bad_response && demo == board_status_t::bad_response && online &&
+			                    files == 0 && again == board_status_t::ok && stale.m_status == board_status_t::stale &&
+			                    stale.m_entries.size( ) == 8;
+			if( !passed )
+				std::printf( "  board=%d demo=%d online=%d files=%d again=%d stale=%d\n", static_cast< int >( board ),
+				             static_cast< int >( demo ), online, files, static_cast< int >( again ),
+				             static_cast< int >( stale.m_status ) );
+
+			return passed;
+		}
+
+		// the half demo of a client that was closed in the middle of the download goes at the next start.
+		bool test_board_half_demo_deleted( ) {
+			board_rig_t       rig;
+			const std::string cache = std::string{ rig.m_folder.path( ) } + "/demo_cache";
+			const std::string half  = cache + "/board_1.dem.part";
+			const std::string whole = cache + "/board_2.dem";
+			std::error_code   error;
+			fs::create_directories( fs::u8path( cache ), error );
+
+			if( !write_file( half, "HL2DEMO" ) || !write_file( whole, "HL2DEMO" ) || !rig.start( ) )
+				return false;
+
+			// the worker looks before its first request.
+			return rig.answers( rig.m_board.request_segments( failing_run ) ) && !fs::exists( fs::u8path( half ), error ) &&
+			       fs::exists( fs::u8path( whole ), error );
+		}
+
 		// a demo in the cache whose name isn't text: the cache's limit passes over it, and the download comes.
 		bool test_board_demo_beside_unnamed( ) {
 			board_rig_t rig;
@@ -588,7 +669,9 @@ namespace p2sr::tests {
 		    { "board drops a waiting request that is cancelled", test_board_waiting_ends },
 		    { "board waiting requests share an answer", test_board_waiting_share },
 		    { "board limits requests that are cancelled", test_board_cancelled_asks },
+		    { "board answer that is too large", test_board_answer_too_large },
 		    { "board demo that can't be saved", test_board_demo_not_saved },
+		    { "board half demo deleted", test_board_half_demo_deleted },
 		    { "board demo beside one without a name", test_board_demo_beside_unnamed },
 		    { "board demo that is cancelled", test_board_demo_cancelled },
 		};

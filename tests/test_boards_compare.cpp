@@ -885,8 +885,9 @@ namespace p2sr::tests {
 		}
 
 		// a coop board run's splits are on the run's clock: blue's demo of a 300 tick run skips 20 ticks and ends
-		// 15 after the finish. walking a unit a tick reaches Door at 90 and Exit at 190, not 14 ticks early.
-		bool test_coop_demo_splits( ) {
+		// 15 after the finish. walking a unit a tick reaches Door at 90 and Exit at 190, not 14 ticks early. the demo has a
+		// console line of that many letters.
+		bool coop_splits_right( std::size_t letters ) {
 			const TempFolder folder{ "boards_coop_splits" };
 			if( !write_walk_set( folder.path( ), "mp_coop_laser_2" ) )
 				return false;
@@ -894,6 +895,9 @@ namespace p2sr::tests {
 			// a coop demo: the run's start, then the host's ticks with a gap for what the demo skips.
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_laser_2", 400 );
 			add_coop_start( bytes, 0 );
+			add_frame( bytes, 4, 0 );
+			add_int( bytes, static_cast< std::int32_t >( letters ) );
+			bytes.insert( bytes.end( ), letters, ' ' );
 
 			for( std::int32_t tick = 0; tick < 140; ++tick )
 				add_walking_tick( bytes, tick, tick + 100 );
@@ -927,6 +931,15 @@ namespace p2sr::tests {
 				             run.m_count, run.m_start, splits[ 0 ].m_ticks, splits[ 1 ].m_ticks );
 
 			return timed;
+		}
+
+		bool test_coop_demo_splits( ) {
+			return coop_splits_right( 1 );
+		}
+
+		// a demo can be larger than the other files that the client reads whole.
+		bool test_large_demo_splits( ) {
+			return coop_splits_right( max_read_size );
 		}
 
 		// the run at a place of Ricochet's board.
@@ -1015,6 +1028,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "boards compare against a run", test_boards_compare },
 		    { "boards coop demo splits on the run's clock", test_coop_demo_splits },
+		    { "boards splits of a large demo", test_large_demo_splits },
 		    { "boards compare feeds the timer", test_boards_compare_timer },
 		    { "boards compare a coop run per player", test_boards_compare_coop },
 		    { "boards match the boards' segments", test_match_segments },

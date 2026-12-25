@@ -4,7 +4,6 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
-#include "files.h"
 #include "server/entities.h"
 #include "ticks.h"
 
@@ -334,7 +333,7 @@ namespace p2sr::demos {
 
 		std::string bytes;
 
-		if( !read_file( path, bytes ) )
+		if( !read_demo( path, bytes ) )
 			return false;
 
 		return read_run_positions( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ), by_timer,

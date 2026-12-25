@@ -1,6 +1,7 @@
 #include "../mods/livesplit/src/livesplit_os.h"
 #include "board.h"
 #include "clock.h"
+#include "files.h"
 #include "http.h"
 #include "json.h"
 #include "leaderboard.h"
@@ -8,6 +9,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
+#include "update_test_support.h"
 
 #include <atomic>
 #include <chrono>
@@ -499,9 +501,10 @@ namespace p2sr::tests {
 			*cancel = true;
 		}
 
-		// a server on this machine for one request: once it has the request it sends reply, and the connection stays
-		// open. an empty reply never answers.
-		void answer_once( livesplit_socket_t listener, const std::string* reply, livesplit_socket_t* connection ) {
+		// a server on this machine for one request: once it has the request it sends reply, and closes the connection if
+		// asked to. an empty reply never answers.
+		void answer_once( livesplit_socket_t listener, const std::string* reply, bool closes,
+		                  livesplit_socket_t* connection ) {
 			for( int step = 0; step < 500 && *connection == LIVESPLIT_NO_SOCKET; ++step ) {
 				*connection = livesplit_os_accept( listener );
 				livesplit_os_sleep( 10 );
@@ -520,6 +523,11 @@ namespace p2sr::tests {
 			}
 
 			livesplit_os_send( *connection, reply->data( ), reply->size( ), 5000 );
+
+			if( closes ) {
+				livesplit_os_close( *connection );
+				*connection = LIVESPLIT_NO_SOCKET;
+			}
 		}
 
 		struct local_answer_t {
@@ -528,7 +536,8 @@ namespace p2sr::tests {
 			std::chrono::milliseconds m_waited{ };
 		};
 
-		// one real request to such a server, cancelled shortly after its start if asked.
+		// one real request to such a server. a request that is to be cancelled is, shortly after its start; for any other
+		// the server closes the connection after its reply.
 		local_answer_t ask_local_server( const std::string& reply, bool cancelled ) {
 			local_answer_t           out;
 			const livesplit_socket_t listener   = livesplit_os_listen( "127.0.0.1", 0 );
@@ -546,7 +555,7 @@ namespace p2sr::tests {
 
 			// ask, with the server and the cancel on threads of their own.
 			const auto  start = std::chrono::steady_clock::now( );
-			std::thread server{ &answer_once, listener, &reply, &connection };
+			std::thread server{ &answer_once, listener, &reply, !cancelled, &connection };
 			std::thread quit{ &cancel_soon, &cancel };
 
 			out.m_response = os::http_get( request );
@@ -576,6 +585,76 @@ namespace p2sr::tests {
 			       answer.m_body == body;
 		}
 
+		// a body as Content-Encoding: gzip has it, here without making it smaller.
+		std::string packed_body( const std::string& body ) {
+			std::string packed( "\x1f\x8b\x08\0\0\0\0\0\0\xff", 10 );
+			packed += deflate_stored( body );
+			put32( packed, crc32( body.data( ), body.size( ) ) );
+			put32( packed, static_cast< std::uint32_t >( body.size( ) ) );
+
+			return packed;
+		}
+
+		// what a server sends before it closes the connection, and how that ends.
+		struct ending_t {
+			const char*       m_name;
+			std::string       m_headers;
+			std::string       m_sent;
+			os::http_status_t m_status;
+		};
+
+		// whether the request ends like that, with body when it is an answer.
+		bool ends_so( const ending_t& ending, const std::string& body ) {
+			const std::string    reply  = "HTTP/1.1 200 OK\r\n" + ending.m_headers + "\r\n" + ending.m_sent;
+			const local_answer_t answer = ask_local_server( reply, false );
+			const bool           whole  = ending.m_status != os::http_status_t::ok || answer.m_body == body;
+
+			const bool right = answer.m_response.m_status == ending.m_status && whole;
+			if( !right )
+				std::printf( "  %s: %s (%s), %zu bytes\n", ending.m_name,
+				             os::http_status_name( answer.m_response.m_status ), answer.m_response.m_error.c_str( ),
+				             answer.m_body.size( ) );
+
+			return right;
+		}
+
+		// an answer that ends before its announced size is none. without a size, or packed, which has the size of the packed
+		// bytes, it arrives whole.
+		bool test_http_ending( ) {
+			if( !os::http_available( ) || !livesplit_os_startup( ) )
+				return true;
+
+			// 1000 bytes, the same packed, and the same packed as small as they get.
+			const std::string body( 1000, 'x' );
+			const std::string packed = packed_body( body );
+			const std::string small( "\x1f\x8b\x08\0\0\0\0\0\x02\xff\xab\xa8\x18\x05\xa3\x60\x14\x0c\x77\0\0\xe6\xc9\x41\x3b\xe8\x03\0\0",
+			                         29 );
+
+			const std::string size        = "Content-Length: ";
+			const std::string packed_size = "Content-Encoding: gzip\r\n" + size;
+			const std::string chunked     = "Transfer-Encoding: chunked\r\n";
+			const auto        whole       = os::http_status_t::ok;
+			const auto        cut         = os::http_status_t::network_error;
+
+			const ending_t endings[]{
+			    { "cut short", size + "1000\r\n", body.substr( 0, 600 ), cut },
+			    { "without a size", "", body, whole },
+			    { "packed", packed_size + std::to_string( packed.size( ) ) + "\r\n", packed, whole },
+			    { "packed small", packed_size + std::to_string( small.size( ) ) + "\r\n", small, whole },
+			    { "packed, cut short", packed_size + std::to_string( packed.size( ) ) + "\r\n", packed.substr( 0, 600 ), cut },
+			    { "in pieces", chunked, "3e8\r\n" + body + "\r\n0\r\n\r\n", whole },
+			    { "in pieces, cut short", chunked, "3e8\r\n" + body + "\r\n", cut },
+			};
+
+			bool passed{ true };
+			for( const ending_t& ending : endings )
+				passed = ends_so( ending, body ) && passed;
+
+			livesplit_os_cleanup( );
+
+			return passed;
+		}
+
 		// a request ends when it is cancelled, not after its timeout, whether the server never answers or stops in the
 		// middle of the body: a game that quits waits for it.
 		bool test_http_cancel_while_waiting( ) {
@@ -596,6 +675,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "http answer", test_http_answer },
+		    { "http ending", test_http_ending },
 		    { "http cancel while waiting", test_http_cancel_while_waiting },
 		    { "json values", test_json_values },
 		    { "json strings", test_json_strings },

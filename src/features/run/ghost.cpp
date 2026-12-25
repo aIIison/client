@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
+#include "demos/demos.h"
 #include "files.h"
 #include "player_size.h"
 #include "text.h"
@@ -202,7 +203,7 @@ namespace p2sr::ghost {
 		                               "'s demo couldn't be read for the ghost";
 		std::string bytes;
 
-		if( !read_file( job.m_path, bytes ) ) {
+		if( !demos::read_demo( job.m_path, bytes ) ) {
 			job.m_error = unreadable;
 			return;
 		}

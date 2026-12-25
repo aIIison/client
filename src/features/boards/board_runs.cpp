@@ -5,7 +5,7 @@
 #include "cm_maps.h"
 #include "demo_rules.h"
 #include "demo_files/demo_runner.h"
-#include "files.h"
+#include "demos/demos.h"
 #include "text.h"
 #include "triggers/triggers.h"
 
@@ -342,7 +342,7 @@ namespace p2sr::boards {
 		// read the demo.
 		std::string bytes;
 
-		if( !read_file( demo.m_path, bytes ) )
+		if( !demos::read_demo( demo.m_path, bytes ) )
 			return run_status_t::unreadable;
 
 		// where was the player on each tick of the run?
