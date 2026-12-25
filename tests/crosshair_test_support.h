@@ -33,6 +33,7 @@ namespace p2sr::tests {
 		bool                         m_quickinfo{ true };
 		int                          m_gun_reads{ };
 		int                          m_stock_changes{ };
+		int                          m_settings_asked{ };  // how often Settings was asked whether it is open
 		float                        m_height{ 1080.0f };
 		std::string                  m_preview;
 		int                          m_previews{ };
@@ -53,6 +54,7 @@ namespace p2sr::tests {
 			sources.m_stock_changed   = count_stock_change;
 			sources.m_window_height   = read_window_height;
 			sources.m_set_preview     = set_preview;
+			sources.m_settings_open   = read_settings_open;
 
 			sources.m_context   = this;
 			sources.m_ui        = m_ui;
@@ -95,6 +97,11 @@ namespace p2sr::tests {
 
 		static void count_stock_change( void* context ) {
 			++static_cast< crosshair_rig_t* >( context )->m_stock_changes;
+		}
+
+		static bool read_settings_open( void* context ) {
+			++static_cast< crosshair_rig_t* >( context )->m_settings_asked;
+			return false;
 		}
 
 		static float read_window_height( void* context ) {

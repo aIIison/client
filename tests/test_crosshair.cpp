@@ -37,6 +37,7 @@ namespace p2sr::tests {
 		using crosshair::crosshair_style_t;
 		using crosshair::hidden_choice;
 		using crosshair::hidden_setting;
+		using crosshair::max_picture_side;
 		using crosshair::migrate_settings;
 		using crosshair::old_thickness_setting;
 		using crosshair::orange_setting;
@@ -60,6 +61,7 @@ namespace p2sr::tests {
 		using crosshair::scaling_setting;
 		using crosshair::scaling_t;
 		using crosshair::section;
+		using crosshair::set_files;
 		using crosshair::settings_version;
 		using crosshair::settings_version_setting;
 		using crosshair::shapes_choice;
@@ -348,6 +350,16 @@ namespace p2sr::tests {
 			for( setting_id_t setting = 0; setting < config.count( ); ++setting )
 				ok = ok &&
 				     std::strlen( config.info( setting )->m_description ) < sizeof( settings::row_t::m_description );
+
+			// the styles say what the player's own pictures have to be.
+			const char* picture = config.info( config.find( style_setting ) )->m_description;
+			const char* set     = config.info( config.find( quickhud_style_setting ) )->m_description;
+			ok                  = ok && std::strstr( picture, std::to_string( max_picture_side ).c_str( ) );
+
+			for( const auto& side : set_files ) {
+				for( const char* file : side )
+					ok = ok && std::strstr( set, file );
+			}
 
 			// the old settings are hidden.
 			const setting_info_t* dot = config.info( config.find( centre_dot_setting ) );

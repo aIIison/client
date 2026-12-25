@@ -7,6 +7,7 @@
 #include <cstring>
 #include <filesystem>
 #include <system_error>
+#include <vector>
 
 namespace p2sr::crosshair {
 	namespace {
@@ -25,31 +26,85 @@ namespace p2sr::crosshair {
 			return letter_or_digit( character ) || std::strchr( " -_.", character );
 		}
 
-		void add_name( picture_names_t& list, const std::string& name ) {
-			if( list.m_count >= max_pictures || !picture_name( name.c_str( ) ) )
-				return;
+		// a picture or a folder the scan found: the name it is listed by, its own, and why it can't be listed ("" when
+		// it can).
+		struct found_t {
+			std::string m_name;
+			std::string m_file;
+			std::string m_why;
+		};
 
-			std::memcpy( list.m_names[ list.m_count ].data( ), name.c_str( ), name.size( ) + 1 );
-			++list.m_count;
-		}
-
-		void sort_names( picture_names_t& list ) {
-			std::sort( list.m_names.begin( ), list.m_names.begin( ) + static_cast< std::ptrdiff_t >( list.m_count ),
-			           []( const auto& a, const auto& b ) { return std::strcmp( a.data( ), b.data( ) ) < 0; } );
-		}
-
-		// whether a folder holds every file of a set.
-		bool complete_set( const fs::path& folder ) {
+		// why a folder can't be listed as a set: a file it misses, or its name. "" when it can.
+		std::string set_problem( const fs::path& folder, const std::string& name ) {
 			std::error_code error;
 
 			for( const auto& side : set_files ) {
 				for( const char* file : side ) {
 					if( !fs::is_regular_file( folder / file, error ) )
-						return false;
+						return std::string{ file } + " is missing";
 				}
 			}
 
-			return true;
+			return name_problem( name );
+		}
+
+		// a name in the line about the ones left out, a long one cut short.
+		std::string short_name( const std::string& name ) {
+			char shown[ 33 ]{ };
+			copy_text( shown, name );
+
+			return name == shown ? name : std::string{ shown } + "\xE2\x80\xA6";
+		}
+
+		// "Not listed: a!.png, b!.png (why); c (why) and 3 more".
+		std::string left_out_text( std::vector< found_t >& left_out ) {
+			std::stable_sort( left_out.begin( ), left_out.end( ),
+			                  []( const found_t& a, const found_t& b ) { return a.m_why < b.m_why; } );
+
+			std::string text;
+
+			for( std::size_t at = 0; at < left_out.size( ); ++at ) {
+				const std::string name = short_name( left_out[ at ].m_file );
+				const std::string why  = " (" + left_out[ at ].m_why + ")";
+
+				// beside the names with the same reason, or after them with its own.
+				std::string longer = text;
+				if( at > 0 && left_out[ at - 1 ].m_why == left_out[ at ].m_why )
+					longer.insert( longer.size( ) - why.size( ), ", " + name );
+				else
+					longer += ( at == 0 ? "Not listed: " : "; " ) + name + why;
+
+				// when it no longer fits with a count after it, the rest is only counted.
+				const std::size_t count_length = at + 1 < left_out.size( ) ? std::strlen( " and 999 more" ) : 0;
+
+				if( longer.size( ) + count_length > max_left_out_text )
+					return text + " and " + std::to_string( left_out.size( ) - at ) + " more";
+
+				text = longer;
+			}
+
+			return text;
+		}
+
+		// what was found into a list, sorted: the first max_pictures that can be listed, and the line about the others.
+		void list_names( std::vector< found_t >& found, picture_names_t& out ) {
+			std::sort( found.begin( ), found.end( ),
+			           []( const found_t& a, const found_t& b ) { return a.m_name < b.m_name; } );
+
+			std::vector< found_t > left_out;
+			out.m_count = 0;
+
+			for( found_t& picture : found ) {
+				if( picture.m_why.empty( ) && out.m_count == max_pictures )
+					picture.m_why = "only the first 24 are listed";
+
+				if( picture.m_why.empty( ) )
+					copy_text( out.m_names[ out.m_count++ ].data( ), max_picture_name + 1, picture.m_name );
+				else
+					left_out.push_back( picture );
+			}
+
+			out.m_left_out = left_out_text( left_out );
 		}
 
 		// pictures stay on whole pixels: their size and place rounded.
@@ -79,7 +134,7 @@ namespace p2sr::crosshair {
 	}
 
 	bool picture_names_t::operator==( const picture_names_t& other ) const noexcept {
-		if( m_count != other.m_count )
+		if( m_count != other.m_count || m_left_out != other.m_left_out )
 			return false;
 
 		for( std::size_t index = 0; index < m_count; ++index ) {
@@ -90,49 +145,46 @@ namespace p2sr::crosshair {
 		return true;
 	}
 
-	bool picture_name( const char* name ) noexcept {
-		if( !name || !name[ 0 ] )
-			return false;
+	const char* name_problem( const std::string& name ) noexcept {
+		if( !std::all_of( name.begin( ), name.end( ), plain_character ) )
+			return "a name can only have A-Z, 0-9, spaces, dots, - and _";
 
-		if( name[ 0 ] == '.' || name[ 0 ] == ' ' )
-			return false;
+		if( name.empty( ) || name[ 0 ] == '.' || name[ 0 ] == ' ' )
+			return "a name can't start with a dot or a space";
 
 		// that name means the shapes.
-		if( std::strcmp( name, shapes_choice ) == 0 )
-			return false;
+		if( name == shapes_choice )
+			return "that name is taken";
 
-		if( std::strlen( name ) > max_picture_name )
-			return false;
+		if( name.size( ) > max_picture_name )
+			return "a name can't be over 47 characters";
 
-		for( const char* at = name; *at; ++at ) {
-			if( !plain_character( *at ) )
-				return false;
-		}
-
-		return true;
+		return "";
 	}
 
 	void scan_pictures( const std::string& folder, picture_names_t& files, picture_names_t& sets ) {
-		files.m_count = 0;
-		sets.m_count  = 0;
+		std::vector< found_t > pictures;
+		std::vector< found_t > folders;
 
 		const fs::path         root = fs::u8path( folder );
 		std::error_code        error;
 		fs::directory_iterator entry{ root, fs::directory_options::skip_permission_denied, error };
 
 		for( const fs::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
-			const std::string name = entry->path( ).filename( ).u8string( );
+			const std::string file = entry->path( ).filename( ).u8string( );
 			std::error_code   kind;
 
-			// a picture, or a folder with a whole set?
-			if( entry->is_regular_file( kind ) && ends_with_png( name ) )
-				add_name( files, name.substr( 0, name.size( ) - png_extension_length ) );
-			else if( entry->is_directory( kind ) && complete_set( entry->path( ) ) )
-				add_name( sets, name );
+			// a picture, or a folder with a set?
+			if( entry->is_regular_file( kind ) && ends_with_png( file ) ) {
+				const std::string name = file.substr( 0, file.size( ) - png_extension_length );
+				pictures.push_back( { name, file, name_problem( name ) } );
+			}
+			else if( entry->is_directory( kind ) )
+				folders.push_back( { file, file, set_problem( entry->path( ), file ) } );
 		}
 
-		sort_names( files );
-		sort_names( sets );
+		list_names( pictures, files );
+		list_names( folders, sets );
 	}
 
 	const char* picture_error_text( picture_error_t error ) noexcept {

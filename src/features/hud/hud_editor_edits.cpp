@@ -1,7 +1,9 @@
 #include "hud_editor.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,9 +13,9 @@
 namespace p2sr::hud {
 	// -- every layout kept, for Cancel and Undo --
 
-	void HudEditor::capture( std::vector< saved_t >& saved ) const {
+	void HudEditor::capture( layouts_t& layouts ) const {
 		const HudRegistry& elements = registry( );
-		saved.clear( );
+		layouts.m_elements.clear( );
 
 		for( std::size_t index = 0; index < elements.count( ); ++index ) {
 			saved_t element{ elements.element( index )->m_id, { }, {} };
@@ -23,39 +25,96 @@ namespace p2sr::hud {
 				element.m_values[ layout ] = elements.values( index, static_cast< layout_id_t >( layout ) );
 			}
 
-			saved.push_back( element );
+			layouts.m_elements.push_back( element );
 		}
+
+		for( std::size_t layout = 0; layout < layout_count; ++layout )
+			layouts.m_names[ layout ] = elements.name( static_cast< layout_id_t >( layout ) );
 	}
 
-	void HudEditor::restore( const std::vector< saved_t >& saved ) {
+	void HudEditor::restore( const layouts_t& layouts ) {
 		HudRegistry& elements = registry( );
 
-		// by id: a mod may have come or gone since.
-		for( const saved_t& element : saved ) {
-			for( std::size_t index = 0; index < elements.count( ); ++index ) {
-				if( elements.element( index )->m_id != element.m_id )
-					continue;
+		for( std::size_t index = 0; index < elements.count( ); ++index ) {
+			const saved_t* element = find( layouts, elements.element( index )->m_id );
+			if( !element )
+				continue;
 
-				for( std::size_t layout = 0; layout < layout_count; ++layout ) {
-					elements.set_placement( index, static_cast< layout_id_t >( layout ), element.m_places[ layout ] );
-					elements.set_values( index, static_cast< layout_id_t >( layout ), element.m_values[ layout ] );
-				}
+			// only what differs: the registry shows an element again at every write.
+			bool changed = false;
+
+			for( std::size_t at = 0; at < layout_count; ++at ) {
+				const auto layout = static_cast< layout_id_t >( at );
+
+				if( !same_placement( elements.placement( index, layout ), element->m_places[ at ] ) )
+					changed = elements.set_placement( index, layout, element->m_places[ at ] ) || changed;
+
+				if( elements.values( index, layout ) != element->m_values[ at ] )
+					changed = elements.set_values( index, layout, element->m_values[ at ] ) || changed;
 			}
+
+			// the editor shows one that the registry holds hidden too, like the full game timer in a demo.
+			if( changed && m_open )
+				show_element( index );
 		}
+
+		for( std::size_t layout = 0; layout < layout_count; ++layout )
+			elements.set_name( static_cast< layout_id_t >( layout ), layouts.m_names[ layout ] );
 	}
 
-	void HudEditor::keep_undo( ) {
-		// the oldest step makes room.
-		if( m_undo.size( ) == max_undo )
+	const HudEditor::saved_t* HudEditor::find( const layouts_t& layouts, const std::string& id ) noexcept {
+		for( const saved_t& element : layouts.m_elements ) {
+			if( element.m_id == id )
+				return &element;
+		}
+
+		return nullptr;
+	}
+
+	bool HudEditor::same_layouts( const layouts_t& a, const layouts_t& b ) noexcept {
+		for( const saved_t& element : a.m_elements ) {
+			const saved_t* other = find( b, element.m_id );
+
+			for( std::size_t layout = 0; other && layout < layout_count; ++layout ) {
+				if( !same_placement( element.m_places[ layout ], other->m_places[ layout ] ) ||
+				    element.m_values[ layout ] != other->m_values[ layout ] )
+					return false;
+			}
+		}
+
+		return std::equal( std::begin( a.m_names ), std::end( a.m_names ), std::begin( b.m_names ) );
+	}
+
+	void HudEditor::keep_undo( merge_t merge, std::size_t option ) {
+		// what is done to a previewed import is one step with it, once it is kept.
+		if( !m_open || m_previewing )
+			return;
+
+		// the same change going on, such as the next press of an arrow?
+		const bool goes_on = merge != merge_t::none && merge == m_merge && option == m_merge_option;
+		if( !goes_on )
+			m_undo.push_back( { std::move( m_now ), m_selected } );
+
+		m_merge        = merge;
+		m_merge_option = option;
+		capture( m_now );
+
+		// everything is as before: that is no step.
+		if( same_layouts( m_now, m_undo.back( ).m_layouts ) ) {
+			m_undo.pop_back( );
+			seal( );
+		}
+
+		// the oldest step goes when there are too many.
+		if( m_undo.size( ) > max_undo )
 			m_undo.erase( m_undo.begin( ) );
 
-		m_undo.push_back( { { }, m_selected } );
-		capture( m_undo.back( ).m_layouts );
-		m_can_undo = true;
+		m_can_undo = !m_undo.empty( );
 	}
 
 	bool HudEditor::undo( ) {
-		if( !m_open || m_dragging || m_undo.empty( ) )
+		// under the Share panel the layout holds still.
+		if( !m_open || m_dragging || m_share.showing( ) || m_undo.empty( ) )
 			return false;
 
 		// take the last step, and put everything back as it says.
@@ -63,7 +122,11 @@ namespace p2sr::hud {
 		m_undo.pop_back( );
 		m_can_undo = !m_undo.empty( );
 		restore( step.m_layouts );
-		show_all( );
+		capture( m_now );
+
+		// the picker, the frames, the selection and the bar follow.
+		sync_picker( );
+		refresh( );
 		select( step.m_selected );
 
 		return true;
@@ -86,6 +149,7 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::shown_changed( std::size_t index, bool shown ) {
+		keep_undo( );
 		show_element( index );
 		m_picker.set_on( index, shown );
 		describe_picker( );
@@ -132,16 +196,8 @@ namespace p2sr::hud {
 	}
 
 	void HudEditor::remove_selected( ) {
-		if( m_selected < 0 || m_dragging )
-			return;
-
-		// nothing to undo when it couldn't be hidden.
-		keep_undo( );
-
-		if( !set_shown( static_cast< std::size_t >( m_selected ), false ) ) {
-			m_undo.pop_back( );
-			m_can_undo = !m_undo.empty( );
-		}
+		if( m_selected >= 0 )
+			set_shown( static_cast< std::size_t >( m_selected ), false );
 	}
 
 	void HudEditor::reset_selected( ) {
@@ -149,19 +205,12 @@ namespace p2sr::hud {
 			return;
 
 		const auto index = static_cast< std::size_t >( m_selected );
-		keep_undo( );
 		reset_element( index );
-		show_element( index );
-		sync_picker( );
-		refresh( );
-		describe( );
-		publish( );
+		keep_undo( );
+		show_again( index );
 	}
 
 	void HudEditor::reset_all( ) {
-		if( m_open )
-			keep_undo( );
-
 		m_dragging = false;
 		m_resizing = false;
 
@@ -169,6 +218,7 @@ namespace p2sr::hud {
 		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			reset_element( index );
 
+		keep_undo( );
 		show_all( );
 	}
 
@@ -181,6 +231,14 @@ namespace p2sr::hud {
 		// with all layouts on, each one's own defaults.
 		for( std::size_t layout = 0; layout < layout_count; ++layout )
 			registry( ).reset( index, static_cast< layout_id_t >( layout ) );
+	}
+
+	void HudEditor::show_again( std::size_t index ) {
+		show_element( index );
+		sync_picker( );
+		refresh( );
+		describe( );
+		publish( );
 	}
 
 	void HudEditor::show_all( ) {
@@ -199,8 +257,9 @@ namespace p2sr::hud {
 		if( !m_open || m_dragging || static_cast< std::size_t >( layout ) >= layout_count )
 			return;
 
-		// an import being previewed belongs to the layout left.
+		// an import being previewed belongs to the layout left, and so does a run of changes.
 		m_share.close( );
+		seal( );
 
 		// the HUD fades to the other one.
 		m_layout = static_cast< std::int32_t >( layout );
@@ -227,6 +286,8 @@ namespace p2sr::hud {
 		if( all == m_all_layouts )
 			return;
 
+		// the next change lands in other layouts than the last, so it isn't more of that one.
+		seal( );
 		m_all_layouts = all;
 
 		if( !m_open )
@@ -280,13 +341,9 @@ namespace p2sr::hud {
 		if( index >= registry( ).count( ) )
 			return false;
 
-		keep_undo( );
 		copy_element( index );
-		show_element( index );
-		sync_picker( );
-		refresh( );
-		describe( );
-		publish( );
+		keep_undo( );
+		show_again( index );
 
 		if( m_sources.m_ui )
 			m_sources.m_ui->toast( "Applied to all three layouts", toast_t::success );
@@ -298,11 +355,10 @@ namespace p2sr::hud {
 		if( !m_open || m_dragging )
 			return false;
 
-		keep_undo( );
-
 		for( std::size_t index = 0; index < registry( ).count( ); ++index )
 			copy_element( index );
 
+		keep_undo( );
 		show_all( );
 
 		if( m_sources.m_ui )

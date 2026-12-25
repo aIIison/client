@@ -392,12 +392,117 @@ namespace p2sr::tests {
 			return exports && previewed && dropped && strict && kept && cancelled;
 		}
 
+		// pastes someone else's layout, the timer at the bottom right, into the Share panel: previewed.
+		bool preview_theirs( editor_rig_t& rig, const char* name ) {
+			hud::shared_layout_t theirs = hud::share_layout( rig.m_hud.registry( ), rig.m_editor.layout( ), name );
+			for( hud::shared_element_t& element : theirs.m_elements ) {
+				if( element.m_id == "timer" )
+					element.m_setting = "1 bottom_right -0.02 -0.05";
+			}
+
+			share::SharePanel& panel = rig.m_editor.share_panel( );
+			g_clipboard              = share::encode( share::kind_t::hud_layout, hud::share_version, hud::write_shared( theirs ) );
+
+			return panel.act( "import" ) && panel.act( "paste" ) && panel.ready( );
+		}
+
+		// an import kept is one step for Undo, which gives back the layout and its name, and what was edited over the
+		// preview too. one that is closed is none.
+		bool import_is_one_step( editor_rig_t& rig ) {
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			const std::string before   = layouts_text( registry );
+
+			// looked at, with a change on top, and closed.
+			bool ok = preview_theirs( rig, "Theirs" );
+			editor.copy_to_all( );
+			ok = ok && layouts_text( registry ) != before && editor.share_panel( ).act( "close" );
+			ok = ok && layouts_text( registry ) == before && !editor.can_undo( );
+
+			// kept, with an option changed on top.
+			ok = ok && preview_theirs( rig, "Theirs" );
+			editor.select( static_cast< std::int32_t >( rig.find( "timer" ) ) );
+			editor.step_option( hud::option_opacity, -1.0 );
+			ok = ok && editor.share_panel( ).act( "keep" ) && editor.can_undo( );
+			ok = ok && registry.name( editor.layout( ) ) == "Theirs" && editor.undo( );
+
+			return ok && layouts_text( registry ) == before && !editor.can_undo( );
+		}
+
+		// while the Share panel shows, Undo waits: the preview and what Close puts back stay as they are.
+		bool undo_waits_for_share( editor_rig_t& rig ) {
+			hud::HudRegistry& registry = rig.m_hud.registry( );
+			hud::HudEditor&   editor   = rig.m_editor;
+			const std::string before   = layouts_text( registry );
+			editor.select( static_cast< std::int32_t >( rig.find( "timer" ) ) );
+			editor.key( ui_key::down, true );
+			const std::string nudged = layouts_text( registry );
+
+			bool              ok        = preview_theirs( rig, "Theirs" );
+			const std::string previewed = layouts_text( registry );
+			editor.key( ui_key::z, false, true );
+			ok = ok && !editor.undo( ) && layouts_text( registry ) == previewed;
+
+			// closed: the nudge is still there, and its step.
+			editor.key( ui_key::escape, false );
+			ok = ok && layouts_text( registry ) == nudged && editor.undo( );
+
+			return ok && layouts_text( registry ) == before && !editor.can_undo( );
+		}
+
+		// an import steps back with Undo as one change; a preview alone is none, so Cancel doesn't ask about it.
+		bool test_editor_share_undo( ) {
+			editor_rig_t rig;
+
+			if( !rig.start( ) || !rig.open( ) )
+				return false;
+
+			hud::HudEditor& editor = rig.m_editor;
+			editor.share_panel( ).set_clipboard( fake_copy, fake_paste );
+			const std::string before = layouts_text( rig.m_hud.registry( ) );
+
+			const bool one_step = import_is_one_step( rig );
+			const bool waits    = undo_waits_for_share( rig );
+
+			// Cancel over a preview closes at once; over an import kept it asks.
+			const bool previewed = preview_theirs( rig, "Theirs" );
+			editor.request_cancel( );
+			const bool at_once = previewed && rig.m_closed == 1 && layouts_text( rig.m_hud.registry( ) ) == before;
+
+			const bool kept = rig.open( ) && preview_theirs( rig, "Theirs" ) && editor.share_panel( ).act( "keep" );
+			editor.request_cancel( );
+			const bool asks = kept && editor.asking( ) && rig.m_closed == 1;
+			editor.cancel( );
+			const bool discarded = layouts_text( rig.m_hud.registry( ) ) == before;
+			g_clipboard.clear( );
+
+			if( !( one_step && waits && at_once && asks && discarded ) )
+				std::printf( "  one_step=%d waits=%d at_once=%d asks=%d discarded=%d\n", one_step, waits, at_once, asks,
+				             discarded );
+
+			return one_step && waits && at_once && asks && discarded;
+		}
+
+		// what does nothing under the Share panel is greyed out in both editors: Undo while it shows, and the trigger
+		// editor's Save and test while it previews an import.
+		bool test_share_greys_buttons( ) {
+			const std::string layouts  = read_text( fixture_path( "../src/ui/screens/hud_editor/hud_editor.rml" ) );
+			const std::string triggers = read_text( fixture_path( "../src/ui/screens/triggers/editor.rml" ) );
+			const std::string undo     = "data-class-disabled=\"!can_undo || share_mode != 0\" data-event-click=\"undo()\"";
+			const std::string save     = "data-class-disabled=\"share_ready\" data-event-click=\"save()\"";
+
+			return layouts.find( undo ) != std::string::npos && triggers.find( undo ) != std::string::npos &&
+			       triggers.find( save ) != std::string::npos;
+		}
+
 		constexpr test_t tests[]{
 		    { "share_code", test_share_code },
 		    { "share_files", test_share_files },
 		    { "hud_share_round_trip", test_hud_share_round_trip },
 		    { "hud_share_refused", test_hud_share_refused },
 		    { "editor_share", test_editor_share },
+		    { "editor_share_undo", test_editor_share_undo },
+		    { "share_greys_buttons", test_share_greys_buttons },
 		};
 	}
 

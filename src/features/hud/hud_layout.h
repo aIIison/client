@@ -155,7 +155,7 @@ namespace p2sr::hud {
 
 	// a box resized by its bottom-right handle held at x, y, its top-left corner staying put. it keeps its shape: the
 	// edge farther past the pointer follows it, or snaps as in snap_box, the other edge with it. the scale stays
-	// between least and most of the box's, and the box on the screen.
+	// between least and most of the box's, and the box on the screen, or as far past its edge as it was.
 	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others,
 	                    std::size_t other_count, float screen_width, float screen_height, float margin,
 	                    float distance ) noexcept;

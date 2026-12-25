@@ -137,6 +137,15 @@ namespace p2sr::hud {
 		void done( );
 		void cancel( );
 
+		// Escape and the bar's Cancel: closes at once when every layout is as it was when the editor opened, else asks
+		// first (asking). done( ), cancel( ) and keep_editing( ) are the answers. nothing while dragging.
+		void request_cancel( );
+		void keep_editing( );
+
+		bool asking( ) const noexcept {
+			return m_asking;
+		}
+
 		bool showing( ) const noexcept {
 			return m_open;
 		}
@@ -148,13 +157,13 @@ namespace p2sr::hud {
 		}
 
 		// input, as the document hands it over: positions in screen pixels. press picks the topmost element under the
-		// point (or none) and starts dragging it, or resizing it by the selected element's handle. free is Alt, which
-		// turns snapping off.
+		// point (or none) and starts dragging it, or resizing it by the selected element's handle; a drag whose release
+		// never came ends first. free is Alt, which turns snapping off.
 		void press( float x, float y );
 		void move( float x, float y, bool free );
 		void release( float x, float y, bool free );
 
-		// the arrows nudge the selected element, by ten pixels with Shift; Ctrl+Z is Undo.
+		// the arrows nudge the selected element, by ten pixels with Shift; Ctrl+Z is Undo, Enter Done and Escape Cancel.
 		void key( std::int32_t key, bool shift, bool control = false );
 
 		// an element by its index in the registry; one not shown selects none.
@@ -169,9 +178,9 @@ namespace p2sr::hud {
 		// Remove: hides the selected element.
 		void remove_selected( );
 
-		// puts back every layout as it was before the last Remove, Reset, Reset layout, Copy to all or Copy to all
-		// layouts, with the element then selected, up to max_undo back. false with nothing to undo or while dragging.
-		// Cleared when the editor opens.
+		// puts back every layout and its name as they were before the last change, with the element then selected, up to
+		// max_undo changes back. arrow presses in a row are one change, and so are one option's; an import is one once it
+		// is kept. false with nothing to undo, while dragging and while the Share panel shows.
 		static constexpr std::size_t max_undo{ 32 };
 		bool                         undo( );
 
@@ -339,27 +348,36 @@ namespace p2sr::hud {
 		}
 
 	private:
-		// an element in every layout when the editor opened, for Cancel.
+		// an element in every layout.
 		struct saved_t {
 			std::string     m_id;
 			placement_t     m_places[ layout_count ]{ };
 			option_values_t m_values[ layout_count ]{ };
 		};
 
-		// an element in the edited layout before an import's preview.
-		struct before_t {
-			placement_t     m_place{ };
-			option_values_t m_values{ };
+		// every element in every layout, and the layouts' names: what Cancel and Undo put back.
+		struct layouts_t {
+			std::vector< saved_t > m_elements;
+			std::string            m_names[ layout_count ];
+		};
+
+		// what the last change was, to fold a run of them into one undo step.
+		enum class merge_t : std::uint8_t {
+			none,
+			nudge,
+			option,
 		};
 
 		HudRegistry& registry( ) const noexcept {
 			return m_sources.m_hud->registry( );
 		}
 
-		// every element in every layout, and putting it back by id (a mod
-		// may have come or gone since): for Cancel and Undo.
-		void capture( std::vector< saved_t >& saved ) const;
-		void restore( const std::vector< saved_t >& saved );
+		// the layouts as they are, and putting them back. elements go by their id, since a mod may have come or gone
+		// since: find is null for one that wasn't there, and same_layouts leaves it out.
+		void                  capture( layouts_t& layouts ) const;
+		void                  restore( const layouts_t& layouts );
+		static const saved_t* find( const layouts_t& layouts, const std::string& id ) noexcept;
+		static bool           same_layouts( const layouts_t& a, const layouts_t& b ) noexcept;
 
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
@@ -384,8 +402,9 @@ namespace p2sr::hud {
 		std::size_t other_boxes( std::size_t frame, boxes_t& others ) const noexcept;
 		void        show_guides( const snap_t& snap ) noexcept;
 
-		// the place that puts a box where it is, from the anchor nearest to it.
-		layout_t place_of( const box_t& box ) const noexcept;
+		// the place that puts an element's box where it is, from the anchor nearest to it. back where it was, now, before
+		// the last change or when the editor opened, it keeps the anchor it had there: that is no change.
+		layout_t place_of( std::size_t index, const box_t& box ) const noexcept;
 
 		// hud_editor_panels.cpp. list_elements: the picker's list for the layout
 		// edited: every element but the practice-only ones outside the practice
@@ -406,8 +425,14 @@ namespace p2sr::hud {
 		void sync_picker( );
 		void list_elements( );
 
-		// what Undo puts back: kept before an edit it can undo.
-		void keep_undo( );
+		// after a change: the layouts before it become a step for Undo, unless nothing changed or the change goes on the
+		// last one (the same option, or another nudge).
+		void keep_undo( merge_t merge = merge_t::none, std::size_t option = 0 );
+
+		// the next change is a step of its own.
+		void seal( ) noexcept {
+			m_merge = merge_t::none;
+		}
 
 		// after an element was shown or hidden: its frame, its switch in the picker and the selection follow.
 		void shown_changed( std::size_t index, bool shown );
@@ -417,7 +442,8 @@ namespace p2sr::hud {
 		void describe( );
 		void show_element( std::size_t index );
 
-		// every element shown again from the registry, after a change to many.
+		// after a change: the element, or every one, shown again from the registry, its frame, the bar and the panels too.
+		void show_again( std::size_t index );
 		void show_all( );
 
 		// with all layouts on: the element's place (not its visibility), or
@@ -430,7 +456,7 @@ namespace p2sr::hud {
 		// the element's place, visibility and options from the edited layout
 		// into the others; hidden where a practice-only element isn't allowed.
 		void copy_element( std::size_t index );
-		void commit( std::size_t index, const box_t& box );
+		void commit( std::size_t index, const box_t& box, merge_t merge );
 		void resize( std::size_t index, float scale_before );
 
 		// frames for the elements shown that have none yet; true when any came. a registry that grew or shrank (a mod
@@ -470,29 +496,34 @@ namespace p2sr::hud {
 		closed_fn_t  m_closed{ };
 		void*        m_closed_context{ };
 
-		std::vector< saved_t > m_saved;
-		std::string            m_saved_names[ layout_count ];
+		// the layouts when the editor opened, and as the last change left them.
+		layouts_t m_saved;
+		layouts_t m_now;
 
 		// Undo's steps, oldest first, each with the element then selected.
 		struct undo_t {
-			std::vector< saved_t > m_layouts;
-			std::int32_t           m_selected{ -1 };
+			layouts_t    m_layouts;
+			std::int32_t m_selected{ -1 };
 		};
 
 		std::vector< undo_t > m_undo;
+		merge_t               m_merge{ merge_t::none };
+		std::size_t           m_merge_option{ };
 
-		// the Share panel and the edited layout before its preview.
-		share::SharePanel       m_share;
-		std::vector< before_t > m_before;
+		// the Share panel. while it previews an import, the elements aren't as in m_now.
+		share::SharePanel m_share;
+		bool              m_previewing{ };
 
 		// the screen in pixels, from the last measure.
 		float m_screen_width{ };
 		float m_screen_height{ };
 
-		// a drag: the grabbed element, where in it the pointer holds it, and
-		// its layout while it moves (saved on release).
+		// a drag: the grabbed element, where it was pressed, where in it the
+		// pointer holds it, and its layout while it moves (saved on release).
 		bool         m_dragging{ };
 		std::int32_t m_selected{ -1 };
+		float        m_press_x{ };
+		float        m_press_y{ };
 		float        m_grab_x{ };
 		float        m_grab_y{ };
 		layout_t     m_live{ };
@@ -542,6 +573,7 @@ namespace p2sr::hud {
 		std::int32_t m_active_layout{ };  // layout_id_t: the one the mode uses
 		bool         m_all_layouts{ };    // Edit all layouts: edits land in every layout
 		bool         m_can_undo{ };
+		bool         m_asking{ };  // Cancel's question shows on the bar
 		char         m_selected_label[ 48 ]{ };
 		char         m_selected_detail[ 64 ]{ };
 
