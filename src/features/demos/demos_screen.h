@@ -134,8 +134,8 @@ namespace p2sr::demos {
 		void cancel_delete( );
 		bool open_folder( );
 
-		// selects a demo by file name and plays it, open or not (the console command); false for a file the index
-		// doesn't hold.
+		// plays any demo of the index by its file name, open or not (the console command), and selects a listed one.
+		// false when the index doesn't hold it or it couldn't play.
 		bool play_file( const char* file );
 
 		// -- what it shows --
@@ -200,6 +200,9 @@ namespace p2sr::demos {
 		// what the map list calls; it has one row, so the row is never looked at.
 		bool fill_maps( std::int32_t row, Dropdown& list ) const;
 		void pick_map( std::int32_t row, std::size_t entry );
+
+		// plays a demo of the index, listed or not.
+		bool play_demo( const demo_t& chosen );
 
 		// what the watch and the game's frames call.
 		bool play_path( const char* path, const char* title );

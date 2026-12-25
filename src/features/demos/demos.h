@@ -49,7 +49,7 @@ namespace p2sr::demos {
 	// 0 when the file isn't a demo. reads the whole file: once per demo played.
 	std::int32_t playback_ticks( const std::string& path );
 
-	// -- names --
+	// -- names (demo_index.cpp) --
 
 	// <yyyymmdd-hhmmss>_<time|reset>: when an attempt started, with the date in UTC, and its time as "9-42" or
 	// "1-35-13": no ':' (not allowed on Windows) and no '.', which playdemo would take as the extension.
@@ -71,7 +71,7 @@ namespace p2sr::demos {
 	// each demo in there is numbered in play order: <nn>_<map>.dem, without the folders of a workshop map's name.
 	std::string run_demo_name( std::uint32_t number, const char* map );
 
-	// -- what the index says --
+	// -- what the index says (demo_index.cpp) --
 
 	// true for a demo of an attempt that was reset: it has no time, whatever its file is called.
 	bool reset_demo( const demo_t& demo ) noexcept;
@@ -85,6 +85,9 @@ namespace p2sr::demos {
 	// every demo in the index, newest first; with a map only that map's.
 	std::vector< demo_t > stored_demos( const Store& store, const char* map = nullptr );
 
+	// a chamber's newest PB demo, however many came after it; a run's demos are no chamber's. false without one.
+	bool find_pb_demo( const Store& store, const char* map, demo_t& pb );
+
 	// the demos to delete so at most keep non-PB attempts remain: given the index newest first, the files beyond the
 	// limit that aren't PBs. a folder (a run's, or all demos of a workshop map) is one attempt: kept or deleted whole,
 	// and kept forever when one of its demos is a PB.
@@ -94,7 +97,7 @@ namespace p2sr::demos {
 	// config when it isn't there yet.
 	std::size_t keep_setting( Config& config );
 
-	// -- recording --
+	// -- recording (demos.cpp) --
 
 	// what the engine bridge provides: start and stop the game's demo recording under a name, and say when the
 	// engine closed one of its files.
@@ -190,7 +193,7 @@ namespace p2sr::demos {
 			return m_run;
 		}
 
-		// waits until the worker finished every move and deletion so far.
+		// waits until the worker finished every move and deletion so far, and tells the index what came of them.
 		void flush( );
 
 		// the worker: the demo stamps append a recording's signature here before Demos moves the file.
@@ -212,9 +215,13 @@ namespace p2sr::demos {
 
 		// the index.
 		std::int32_t pb_ticks( const char* map, const char* category ) const;
-		void         index_and_prune( const demo_t* fresh, std::size_t count );
-		void         delete_old( const std::string& folder, const std::vector< std::string >& files );  // on the worker
-		void         forget_deleted( );
+		void         index_demos( const std::vector< demo_t >& demos );
+		void         prune( const std::vector< demo_t >& fresh );
+		void         update_index( );
+
+		// on the worker, which only runs while m_sources is set.
+		void file_finished_run( const std::string& folder, std::vector< demo_t > run );
+		void delete_old( const std::vector< std::string >& files );
 
 		// the game's events, and the setting's change.
 		void on_frame( const frame_event_t& event );
@@ -247,21 +254,23 @@ namespace p2sr::demos {
 		std::string   m_finished;  // finished_demo( )
 
 		// the fullgame or chapter run going: the recording that runs when it starts, and every one after it until it
-		// ends, is its own. each of its files moves into the run's folder as the engine closes it; the run's end
-		// renames the folder with the time and indexes its demos.
+		// ends, is its own. each of its files moves into the run's folder as the engine closes it. a finished run's
+		// folder then gets its time, and the index the demos under the name the folder ends up with.
 		bool                  m_run{ };
 		bool                  m_run_recording{ };  // the current recording is the run's
 		std::string           m_run_category;      // the store key, "fullgame:<id>"
 		std::int64_t          m_run_started_at{ };
 		std::int32_t          m_run_previous_pb{ no_time };
-		std::vector< demo_t > m_run_demos;  // filed so far; m_file is the name inside the folder
+		std::vector< demo_t > m_run_demos;  // filed so far, in play order
 
 		// file moves and the pruning run here, never on the game thread.
 		JobQueue m_files;
 
-		// what the pruning deleted and the index still has: only the game thread changes the store.
-		std::mutex                 m_deleted_mutex;
+		// what the worker did and the index doesn't know yet, as only the game thread changes the store: the demos of
+		// finished runs, and the files the pruning deleted.
+		std::mutex                 m_done_mutex;
+		std::vector< demo_t >      m_filed;
 		std::vector< std::string > m_deleted;
-		std::atomic< bool >        m_any_deleted{ };
+		std::atomic< bool >        m_any_done{ };
 	};
 }

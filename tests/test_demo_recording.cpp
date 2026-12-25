@@ -27,11 +27,14 @@
 #include "text.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace p2sr::tests {
@@ -396,80 +399,49 @@ namespace p2sr::tests {
 			return ok;
 		}
 
-		// a run's folder and its demos' names.
-		bool test_run_names( ) {
-			return demos::run_folder( "fullgame:sp", 1700000000, 565 ) == "fullgame/sp/20231114-221320_9-41" &&
-			       demos::run_folder( "sp_ch2", 1700000000, -1 ) == "fullgame/sp_ch2/20231114-221320_reset" &&
-			       demos::run_folder( "fullgame:../x y", 1700000000, -1 ) == "fullgame/___x_y/20231114-221320_reset" &&
-			       demos::run_folder( nullptr, 1700000000, -1 ) == "fullgame/unknown/20231114-221320_reset" &&
-			       demos::run_demo_name( 1, "sp_a1_intro1" ) == "01_sp_a1_intro1.dem" &&
-			       demos::run_demo_name( 12, "sp_a2_intro" ) == "12_sp_a2_intro.dem" &&
-			       demos::run_demo_name( 2, "workshop/123/my_map" ) == "02_my_map.dem";
+		// a demo in the index, the newest so far.
+		void index_demo( Store& store, const std::string& file, const char* map, bool pb ) {
+			demo_t demo{ };
+			copy_text( demo.m_file, file );
+			copy_text( demo.m_map, map );
+			demo.m_ticks       = 565;
+			demo.m_recorded_at = ++g_clock;
+			demo.m_pb          = pb;
+			store.record_demo( demo );
 		}
 
-		// a run's folder is one attempt, pruned whole and never when
-		// it holds a PB; loose demos count as before.
-		bool test_run_prune( ) {
-			demo_t      index[ 8 ]{ };
-			const char* files[]{ "fullgame/sp/c_reset/02_b.dem",
-			                     "fullgame/sp/c_reset/01_a.dem",
-			                     "z.dem",
-			                     "fullgame/sp/b_reset/02_b.dem",
-			                     "fullgame/sp/a_9-41/02_b.dem",
-			                     "fullgame/sp/b_reset/01_a.dem",
-			                     "fullgame/sp/a_9-41/01_a.dem",
-			                     "y.dem" };  // newest first
+		// a chamber's newest PB demo is found behind 200 resets, and neither a run's nor another chamber's is taken for
+		// it.
+		bool test_find_pb_demo( ) {
+			recording_rig_t rig{ "demos_find_pb" };
+			Store&          store = rig.m_store;
+			const char*     map   = "sp_a1_intro1";
+			demo_t          pb{ };
 
-			for( int entry = 0; entry < 8; ++entry )
-				copy_text( index[ entry ].m_file, files[ entry ] );
+			if( !store.open( rig.m_user.c_str( ) ) || demos::find_pb_demo( store, map, pb ) )
+				return false;
 
-			index[ 6 ].m_pb = true;  // one PB demo keeps its whole folder
+			// PBs, but none of this chamber.
+			index_demo( store, "other.dem", "sp_a1_intro2", true );
+			index_demo( store, "fullgame/sp/a_26-08/01_sp_a1_intro1.dem", map, true );
+			rig.reopen_store( );
+			const bool none = !demos::find_pb_demo( store, map, pb );
 
-			// keep two: the newest folder and z stay; b's folder goes whole, y goes.
-			const std::vector< std::string > prune    = demos::to_prune( index, 8, 2 );
-			const std::vector< std::string > expected = { "fullgame/sp/b_reset/02_b.dem",
-			                                              "fullgame/sp/b_reset/01_a.dem", "y.dem" };
+			// two of its own, then a run's and the resets.
+			index_demo( store, "first_pb.dem", map, true );
+			index_demo( store, "pb.dem", map, true );
+			index_demo( store, "fullgame/sp/b_25-00/01_sp_a1_intro1.dem", map, true );
 
-			// keep one: z goes too.
-			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
+			for( int reset = 0; reset < 200; ++reset )
+				index_demo( store, "reset_" + std::to_string( reset ) + ".dem", map, false );
 
-			const bool ok = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
-			                demos::to_prune( index, 8, 0 ).empty( );
-			if( !ok ) {
-				for( const std::string& file : prune )
-					std::printf( "  pruned %s\n", file.c_str( ) );
-			}
+			rig.reopen_store( );
+			const bool found = demos::find_pb_demo( store, map, pb ) && std::strcmp( pb.m_file, "pb.dem" ) == 0;
 
-			return ok;
-		}
+			if( !( none && found ) )
+				std::printf( "  none=%d found=%d (%s)\n", none, found, pb.m_file );
 
-		// all demos of a workshop map are one attempt to the clean-up: a PB among them keeps every one.
-		bool test_workshop_prune( ) {
-			demo_t      index[ 6 ]{ };
-			const char* files[]{ "z.dem",
-			                     "workshop/12/map_d.dem",
-			                     "workshop/12/map_c.dem",
-			                     "y.dem",
-			                     "workshop/12/map_b.dem",
-			                     "workshop/12/map_a.dem" };  // newest first
-
-			for( int entry = 0; entry < 6; ++entry )
-				copy_text( index[ entry ].m_file, files[ entry ] );
-
-			const std::vector< std::string > only_y{ "y.dem" };
-
-			// without a PB the map counts once, at its newest demo: it stays whole or goes whole.
-			const bool stays = demos::to_prune( index, 6, 2 ) == only_y;
-			const bool goes  = demos::to_prune( index, 6, 1 ).size( ) == 5;
-
-			// with one, its four demos stay however small the number is, and don't count.
-			index[ 5 ].m_pb     = true;
-			const bool pb_stays = demos::to_prune( index, 6, 1 ) == only_y && demos::to_prune( index, 6, 2 ).empty( );
-
-			if( !stays || !goes || !pb_stays )
-				std::printf( "  stays %d, goes %d, with a PB %d\n", stays, goes, pb_stays );
-
-			return stays && goes && pb_stays;
+			return none && found;
 		}
 
 		std::int64_t g_run_clock{ };
@@ -630,9 +602,17 @@ namespace p2sr::tests {
 			return pruned && chamber;
 		}
 
+		// a run through one map, finished after ticks.
+		void play_run( Events& events, std::int32_t ticks ) {
+			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, 1.0f / 60.0f, ticks / 60.0 } );
+		}
+
 		std::string g_run_line;
 
-		// a finished run's folder that can't get its time keeps its name, and a line says where the demos are.
+		// a finished run's folder that can't get its time keeps its name, and a line says where the demos are. the
+		// index has them there too, so Delete takes them.
 		bool test_run_folder_refused( ) {
 			recording_rig_t rig{ "demos_run_refused" };
 			g_run_clock = 1700000000;
@@ -640,12 +620,13 @@ namespace p2sr::tests {
 
 			demos::demos_sources_t sources{ };
 			sources.m_events    = &rig.m_events;
+			sources.m_store     = &rig.m_store;
 			sources.m_recorder  = &rig.m_recorder;
 			sources.m_folder    = rig.m_user + "/demos";
 			sources.m_unix_time = []( ) { return g_run_clock; };
 			sources.m_print     = []( void*, const char* line ) { g_run_line = line; };
 
-			if( !rig.m_demos.install( sources ) )
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) || !rig.m_demos.install( sources ) )
 				return false;
 
 			// a folder with that time is there already, and not empty.
@@ -653,21 +634,28 @@ namespace p2sr::tests {
 			std::error_code error;
 			fs::create_directories( runs / "20231114-221320_26-08" / "kept", error );
 
-			Events& events = rig.m_events;
-			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
-			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
-			rig.m_recorder.full_update( );
-			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1565, 1.0f / 60.0f, 1565.0 / 60.0 } );
+			play_run( rig.m_events, 1565 );
 			rig.m_demos.flush( );
-			rig.m_demos.remove( );
 
 			const bool said = g_run_line.find( "20231114-221320_reset" ) != std::string::npos;
 			const bool kept = run_holds( runs / "20231114-221320_reset", { "01_sp_a1_intro1.dem" } );
 
-			if( !said )
-				std::printf( "  line: %s\n", g_run_line.c_str( ) );
+			// the index has the run's time under the folder's old name.
+			rig.reopen_store( );
+			const char*                 file    = "fullgame/sp/20231114-221320_reset/01_sp_a1_intro1.dem";
+			const std::vector< demo_t > index   = demos::stored_demos( rig.m_store );
+			const bool                  indexed = index.size( ) == 1 && index[ 0 ].m_ticks == 1565 &&
+			                     std::strcmp( index[ 0 ].m_file, file ) == 0;
 
-			return said && kept;
+			// Delete takes the run, and not the folder in its way.
+			const bool deleted = rig.m_demos.delete_demo( file ) && run_holds( runs, { "20231114-221320_26-08" } );
+			rig.reopen_store( );
+			const bool gone = deleted && demos::stored_demos( rig.m_store ).empty( );
+
+			if( !( said && indexed && gone ) )
+				std::printf( "  indexed=%d gone=%d line: %s\n", indexed, gone, g_run_line.c_str( ) );
+
+			return said && kept && indexed && gone;
 		}
 
 		// a run's recording goes on through a reload of its level; one the engine stops itself (a disconnect)
@@ -752,6 +740,10 @@ namespace p2sr::tests {
 			events.dispatch( map_loaded_event_t{ "sp_a2_dual_lasers" } );
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1000, 1.0f / 60.0f, 1000.0 / 60.0 } );
 
+			// that load has no frame, and the index has the chapter's demos already.
+			store.close( );
+			ok = ok && store.open( user.c_str( ) ) && demos::stored_demos( store, "sp_a2_laser_stairs" ).size( ) == 1;
+
 			// the next map is no part of it.
 			play_level( events, recorder, "sp_a2_dual_lasers", 100 );
 			demos.flush( );
@@ -784,11 +776,8 @@ namespace p2sr::tests {
 			g_run_counts = counts;
 			++g_run_clock;
 
-			Events& events = rig.m_events;
-			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
-			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
-			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, 1.0f / 60.0f, ticks / 60.0 } );
-			events.dispatch( level_end_event_t{ "sp_a1_intro1", 1800 } );
+			play_run( rig.m_events, ticks );
+			rig.m_events.dispatch( level_end_event_t{ "sp_a1_intro1", 1800 } );
 			rig.m_demos.flush( );
 
 			if( counts ) {
@@ -918,13 +907,7 @@ namespace p2sr::tests {
 				std::error_code error;
 				fs::create_directories( path.parent_path( ), error );
 				write_file( path.u8string( ), "demo" );
-
-				demo_t demo{ };
-				copy_text( demo.m_file, file );
-				copy_text( demo.m_map, "sp_a1_intro1" );
-				demo.m_ticks       = 565;
-				demo.m_recorded_at = ++g_clock;
-				rig.m_store.record_demo( demo );
+				index_demo( rig.m_store, file, "sp_a1_intro1", false );
 			}
 
 			rig.reopen_store( );
@@ -1126,6 +1109,95 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( frame_event_t{ 1, 0.0f, &state } );
 
 			return file_gone && index_holds( rig, { "sp_a1_intro2_20231114-221322_reset.dem" } );
+		}
+
+		// a finished run goes into the index once its folder has its name, so a row never leads to a folder that isn't
+		// there.
+		bool test_run_rows( ) {
+			std::mutex         gate;
+			recording_rig_t    rig{ "demos_run_rows" };
+			const game_state_t state{ };
+			g_run_clock = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
+			                            []( ) { return g_run_clock; } } ) )
+				return false;
+
+			// two runs finish while the worker is busy.
+			std::unique_lock busy{ gate };
+			rig.m_demos.files( ).post( [ &gate ] { const std::lock_guard wait{ gate }; } );
+			play_run( rig.m_events, 1565 );
+			++g_run_clock;
+			play_run( rig.m_events, 1200 );
+			rig.m_events.dispatch( frame_event_t{ 1, 0.0f, &state } );
+			const bool none = index_holds( rig, { } );
+
+			// then their folders get their names, and the next frame has both.
+			busy.unlock( );
+			rig.m_demos.files( ).flush( );
+			rig.m_events.dispatch( frame_event_t{ 2, 0.0f, &state } );
+
+			return none && index_holds( rig, { "fullgame/sp/20231114-221321_20-00/01_sp_a1_intro1.dem",
+			                                   "fullgame/sp/20231114-221320_26-08/01_sp_a1_intro1.dem" } );
+		}
+
+		// what is in the way of the folder's new name only for a moment doesn't cost the run its name.
+		bool test_run_folder_held( ) {
+			recording_rig_t rig{ "demos_run_held" };
+			g_run_clock = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 0,
+			                            []( ) { return g_run_clock; } } ) )
+				return false;
+
+			// a folder with that name, which goes while the worker tries.
+			const std::string folder = "fullgame/sp/20231114-221320_26-08";
+			const fs::path    named  = rig.m_root / "demos" / folder;
+			std::error_code   error;
+			fs::create_directories( named / "held", error );
+			play_run( rig.m_events, 1565 );
+			std::this_thread::sleep_for( std::chrono::milliseconds{ 20 } );
+			fs::remove_all( named, error );
+			rig.m_demos.flush( );
+
+			return run_holds( named, { "01_sp_a1_intro1.dem" } ) &&
+			       index_holds( rig, { folder + "/01_sp_a1_intro1.dem" } );
+		}
+
+		// the game quits at a run's finish, without another frame.
+		bool quits_at_finish( bool refused ) {
+			recording_rig_t rig{ "demos_run_quit" };
+			const fs::path  demos = rig.m_root / "demos";
+			g_clock               = 1600000000;
+			g_run_clock           = 1700000000;
+
+			if( !rig.m_store.open( rig.m_user.c_str( ) ) ||
+			    !rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", 1,
+			                            []( ) { return g_run_clock; } } ) )
+				return false;
+
+			// one more than is kept, and maybe a folder in the way of the run's new name.
+			add_demos( rig, { "older.dem", "old.dem" } );
+			std::error_code error;
+
+			if( refused )
+				fs::create_directories( demos / "fullgame/sp/20231114-221320_26-08/kept", error );
+
+			play_run( rig.m_events, 1565 );
+			rig.m_demos.remove( );
+
+			// the index has the run where it is, and the clean-up is done.
+			const std::string folder = refused ? "fullgame/sp/20231114-221320_reset" : "fullgame/sp/20231114-221320_26-08";
+
+			return run_holds( demos / folder, { "01_sp_a1_intro1.dem" } ) && !fs::exists( demos / "older.dem" ) &&
+			       index_holds( rig, { folder + "/01_sp_a1_intro1.dem", "old.dem" } );
+		}
+
+		// quitting right after a finish loses nothing, whether the run's folder could be renamed or not.
+		bool test_run_quit( ) {
+			return quits_at_finish( false ) && quits_at_finish( true );
 		}
 
 		// a reset attempt's demo has no finish to show, whatever the player calls its file.
@@ -1332,9 +1404,7 @@ namespace p2sr::tests {
 		    { "demos recording", test_recording },
 		    { "demos finished demo", test_finished_demo },
 		    { "demos savestate loads", test_savestate_loads },
-		    { "demos run names", test_run_names },
-		    { "demos run prune", test_run_prune },
-		    { "demos workshop prune", test_workshop_prune },
+		    { "demos find the PB demo", test_find_pb_demo },
 		    { "demos run recording", test_run_recording },
 		    { "demos run folder refused", test_run_folder_refused },
 		    { "demos chapter run", test_chapter_run },
@@ -1347,6 +1417,9 @@ namespace p2sr::tests {
 		    { "demos delete refused", test_delete_refused },
 		    { "demos delete outside", test_delete_outside },
 		    { "demos clean-up rows", test_clean_up_rows },
+		    { "demos run rows", test_run_rows },
+		    { "demos run folder held", test_run_folder_held },
+		    { "demos run quit at its finish", test_run_quit },
 		    { "demos watched reset", test_watched_reset },
 		    { "demos command matching", test_command_matching },
 		    { "demos command settings", test_command_settings },
