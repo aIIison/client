@@ -97,7 +97,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
+<body template="p2sr-screen" held-key="tab" screen-group="settings" data-model="game_options" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
 		<div class="settings-nav" shared-part="">
 			<div class="settings-title">Settings</div>

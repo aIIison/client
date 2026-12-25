@@ -571,7 +571,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
+<body template="p2sr-screen" held-key="tab" data-model="hud_editor" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)" data-event-mousemove="move(ev.mouse_x, ev.mouse_y, ev.alt_key)" data-event-mouseup="release(ev.mouse_x, ev.mouse_y, ev.alt_key)">
 	<div class="stage" data-event-mousedown="press(ev.mouse_x, ev.mouse_y)">
 		<div class="slot" data-for="item : items">
 			<div class="item reveal" data-class-hidden="!item.shown || !item.measured" data-class-selected="item.selected" data-style-left="item.left + 'px'" data-style-top="item.top + 'px'" data-style-width="item.width + 'px'" data-style-height="item.height + 'px'">

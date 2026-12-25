@@ -114,7 +114,7 @@
 		}
 	</style>
 </head>
-<body template="p2sr-screen" data-model="pause" data-event-keydown="key(ev.key_identifier, ev.shift_key)" data-event-click="clicked()">
+<body template="p2sr-screen" data-model="pause" data-attr-held-key="picking ? 'tab' : ''" data-event-keydown="key(ev.key_identifier, ev.shift_key)" data-event-click="clicked()">
 	<div class="pause-shade"/>
 	<div class="row spread screen-header">
 		<div class="row swap" style="gap: 16dp;" data-class-hidden="!picking">
