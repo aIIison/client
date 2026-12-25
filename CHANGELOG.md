@@ -6,6 +6,68 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
 with it, and a tag without a section fails the release.
 
+## 0.1.0-beta.12
+
+**Two bugs in every version up to beta.11 that you should know about:**
+- With the default settings, a full game or chapter run over more than one map was marked "not legal"
+  and wasn't saved. Such a run can't be brought back; only its demos are left, with its time in the
+  folder's name.
+- With Chapter 2 to 9 picked as the full game category, a challenge mode attempt at that chapter's first
+  chamber had no damage (and crouch fly in chapter 9), as a chapter run does. The client can't tell which
+  of your saved times had it, so it doesn't change them.
+
+**If you start it on Linux with `p2sr %command%`,** a version up to beta.11 may not be able to update
+itself. Start the client once from the applications menu, or run `install.sh` from this package.
+On Windows, the update to this version can say once that the client's folder can't be written. It tries
+again at the next start.
+
+**New**
+- Instant restarts in Practice: with instant savestates on, Restart puts you back at the start without a
+  loading screen, in single player and Solo Co-op.
+- Takeover in Practice: the WR plays the chamber up to a point you pick, then you play on from there. Set
+  it up on the Practice screen.
+- Savestates in online coop, for host and guest, when both have this version.
+- Route line: a line near the floor shows where the run you compare with goes next (Practice).
+- Key map (Settings > Keys & mouse): a picture of your keyboard and mouse with what each key does, also
+  for one place only, such as coop or challenge mode.
+- Your points, places and best times on the main menu, with your picture.
+- HUD scale from 50 to 200 percent, and up to 9 decimals for position, angles and velocity outside Run mode.
+- Demos of workshop maps are saved.
+- The console completes binds, values and custom actions.
+- Linux: viewsnaps, "Mouse on its own thread", and no drift of the view while the mouse is still.
+
+**Changed**
+- Settings are sorted by what you do, with sliders and an Advanced part. What belongs to a map or a session
+  is on the Practice and Full game screens and in Session settings; the search still finds it.
+- No viewsnap arms until *Arm next snap* has a key. A card says so.
+- The challenge mode timer and the full game autosplitter can't be switched off any more.
+- A held key acts once in the menus.
+- Prevent EHM is on by default.
+- A first start only gives Restart a key, and leaves F7 and F8 alone.
+- A run that doesn't count says why when it ends, and greyed entries of the pause menu say why they can't act.
+- A full game run's demos are one run on the Demos screen, and can be deleted together.
+- The game is silent while the client rushes it, such as in a demo's skips.
+- Export for SAR is gone. The import stays.
+
+**Fixed**
+- No crash while quitting, after loading a savestate, or when `playdemo` is used in a map.
+- A savestate loaded after its level had ended no longer hangs maps with paint.
+- Settings and binds aren't lost after a crash or a savestate load.
+- Cancelling Play on the Full game screen no longer ends the run that is going, and Restart works for
+  Solo Co-op runs.
+- Chambers without end flags, such as Laser Intro and Finale 1, finish at the level's exit.
+- In single player, Run mode after Practice gives results again without leaving the chamber.
+- The run you pick with Compare is still picked after the next start.
+- Your PB demo is found after many resets, and a savestate no longer cuts a finished demo.
+- A download that breaks off isn't kept as a good demo.
+- The client's own update no longer fails when an antivirus reads the new files (from the next update on).
+- Your own viewsnap routes stay when their file can't be read, and moving the mouse during a load no
+  longer shifts the first snap.
+- Sounds of modpacks play, and modpacks, folders and pictures that can't be used are named with the reason.
+- Undo in the HUD editor goes back one step at a time, and in the trigger editor takes back an import.
+- The coop spawn fix works again with the game's December update.
+- Linux: restarts and updates work inside Steam's container, and levels load faster.
+
 ## 0.1.0-beta.11
 
 **Changed**
