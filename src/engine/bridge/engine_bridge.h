@@ -378,8 +378,9 @@ namespace p2sr {
 		bool set_server_global( const char* name, std::int32_t counter );
 
 		// whether the level that runs began from a save, such as the one a death loads. true when the server can't be
-		// read, as then nobody knows.
+		// read, as then nobody knows. a fresh one began by itself: from no save, nor on the way from another level.
 		bool level_from_save( ) const noexcept;
+		bool fresh_level( ) const noexcept;
 
 		// one of the server's entities by its index (its edict), with what its data maps say of its portal, portal gun
 		// or weapon. false for none, or for a coop guest.
@@ -490,11 +491,6 @@ namespace p2sr {
 
 		// the robot the player controls in coop (docs/re/coop.md); none otherwise.
 		robot_t robot( ) const noexcept;
-
-		// the level that runs here was started by itself: not from a save, nor on the way from another level.
-		bool fresh_level( ) const noexcept {
-			return m_server_globals && m_server_globals->eLoadType == sdk::MapLoad_NewGame;
-		}
 
 		// the splitscreen player the keyboard and mouse play: 0 or 1.
 		std::int32_t controlled_slot( ) const noexcept;

@@ -74,7 +74,7 @@ namespace p2sr {
 		}
 
 	private:
-		// what a frame runs at Rush's speed at 60 frames a second.
+		// what a frame runs at Rush's speed at 60 frames a second, and the last ticks that come one at a time.
 		static constexpr std::int32_t hurried_ticks{ 10 };
 		static constexpr std::int32_t single_ticks{ 12 };
 
