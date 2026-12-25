@@ -478,6 +478,35 @@ namespace p2sr::tests {
 			return both && consumed;
 		}
 
+		// a script can wait for each thing the client's own timers do.
+		bool test_test_mode_timers( ) {
+			g_test_commands.clear( );
+			g_test_log.clear( );
+
+			Events       events;
+			TestMode     test;
+			game_state_t state{ };
+
+			if( !test.install_text( events,
+			                        "p2sr_wait_event timer_start 5\np2sr_wait_event timer_split 5\n"
+			                        "p2sr_wait_event timer_reset 5\np2sr_wait_event timer_finish 5\n",
+			                        &record_log, &record_command ) )
+				return false;
+
+			// one of each comes.
+			const frame_event_t frame{ 1, 0.0f, &state };
+			events.dispatch( frame );  // cl_mouseenable 0
+			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 100 } );
+			events.dispatch( timer_split_event_t{ timer_kind_t::fullgame, "Portal Carousel", 0, 200, 200, false } );
+			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 300 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 60, 1.0f / 60.0f, 1.0 } );
+			events.dispatch( frame );
+			const bool passed = test.finished( ) && test.passed( );
+			test.remove( );
+
+			return passed;
+		}
+
 		// a state that doesn't match.
 		bool fails_wrong_map( Events& events ) {
 			game_state_t        state{ };
@@ -627,6 +656,7 @@ namespace p2sr::tests {
 		    { "test script", test_test_script },
 		    { "test mode run", test_test_mode_run },
 		    { "test mode same frame", test_test_mode_same_frame },
+		    { "test mode timers", test_test_mode_timers },
 		    { "test mode failures", test_test_mode_failures },
 		    { "boot_split", test_boot_split },
 		    { "boot_parse_launch", test_boot_parse_launch },

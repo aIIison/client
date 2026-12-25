@@ -79,6 +79,8 @@ namespace p2sr {
 		// coop_lobby.cpp: the lobby screen and the match session behind it.
 		bool                             start_lobby( );
 		coop_lobby::coop_lobby_actions_t lobby_actions( ) const;
+		bool                             start_session( );
+		bool                             begins_run( const lobby_state_t& session ) const;
 		const lobby_state_t*             lobby_state( ) const;
 		MatchLobby::sources_t            match_sources( ) const;
 		void                             partner_gone( disconnect_reason_t reason, const lobby_state_t& before );
