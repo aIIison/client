@@ -47,8 +47,8 @@ table). Players switch them on the *Settings → Performance* page (#1706), but 
 limiter* and *Low latency*, which are in *Settings → Video → Frame rate & latency*. *Speed* has
 *Faster rendering*, which switches `shadow_cache`, `multicore`, `flashlight_flush`,
 `occlusion_skip`, `vgui_shadow_skip` and `shadow_depth_reuse` together, *Faster loads*, which
-switches `load_screen_delays` and `load_uncap` together, *Mouse on its own thread* and *Newer
-DXVK*; its *Advanced* row unfolds the shadow and partner view rates, the render queue depth and
+switches `load_screen_delays`, `load_uncap` and `wake_workers` together, *Mouse on its own thread* and
+*Newer DXVK*; its *Advanced* row unfolds the shadow and partner view rates, the render queue depth and
 *Fewer controller probes*. *Game fixes* has the rest. A group's row is on while
 any of its rows is; each row keeps its own setting and `p2sr_feature` switch. A row whose fix
 didn't install is greyed with the reason (#263); a group's row only when none of its rows
@@ -92,7 +92,7 @@ Performance and Video row, on the numbers already taken (no new runs):
 | Newer DXVK (`newer_dxvk`) | on | 2.03x fps in CPU-bound scenes, unchanged elsewhere; 3.2.1 lost to 3.0.2 (#1183) |
 | Mouse on its own thread (`raw_mouse_thread`) | on (unchanged) | the maintainer's call: no cost and identical input on any mouse, and it removes the frame rate drop of 4000/8000 Hz mice. On Linux 8000 reports a second cost the main thread 2.5 ms/s instead of 14.8 ([re/raw_mouse.md](re/raw_mouse.md)) |
 | Fewer controller probes (`xinput_throttle`) | on | +10.7% fps without a controller; a new one is found within a second |
-| Faster loads (`load_screen_delays`, `load_uncap`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer |
+| Faster loads (`load_screen_delays`, `load_uncap`, `wake_workers`) | on | CM restart 5.8 → 0.6 s, same ticks; lifting the cap confirmed by the maintainer; on Linux another 0.5 to 0.7 s less per load, same ticks |
 | Don't sleep when unfocused (`no_focus_sleep`) | **off** (was on) | full speed in the background costs power; not a win for everyone |
 | Keep partners when Steam logon fails, Real frame time above 1000 fps | on | fixes with no cost: a dropped partner, game time running ahead |
 | NVIDIA Reflex, AMD Anti-Lag 2 (Video) | Off | Reflex lost to Client pacing uncapped and with vsync; Anti-Lag 2 unmeasured |
@@ -753,9 +753,9 @@ module chain and carried no native D3D9 renderer hooks; the client does the same
 
 Task #146: map changes, restarts and save loads as fast as the game allows, with the same
 ticks counted. These rows are the client's own, not p2boost's; they sit in the performance
-group, so `p2sr_performance` switches them too, and all are `allowed`: they match commands the
-rules allow (`ui_loadingscreen_*`, `sar_loads_uncap`). Where the time
-goes, and every signature, is in [re/loads.md](re/loads.md).
+group, so `p2sr_performance` switches them too, and all are `allowed`: two match commands the
+rules allow (`ui_loadingscreen_*`, `sar_loads_uncap`), and the third takes away a wait that only
+Linux has. Where the time goes, and every signature, is in [re/loads.md](re/loads.md).
 
 **Measuring.** `p2sr_loads` prints the last loads the client saw: the time from the command
 (`p2sr_loads mark`, or the level shutting down when nothing marked it) to the level shutting
@@ -813,6 +813,23 @@ cvar for it), during loads too: a hidden test copy ran about 30 to 40 frames per
 about 500 in the bench's focused game, with the row on or off. So a player who alt-tabs during a
 load doesn't gain from the row; skipping that sleep during loads would be a separate fix.
 
+### Sleeping worker threads (`wake_workers`, Linux)
+
+**Problem.** A load pauses the game's worker threads 7 or 8 times. On Linux a thread without a job sleeps for 100 ms at a
+time and looks only in between whether it should pause, so each pause takes up to 100 ms: 0.6 to 0.75 s in one load. An
+instant savestate pauses them four times, and most of its load was that wait. Windows' threads wake up at once.
+
+**Change.** Around the game's own pause the row wakes the sleeping threads, so each finds the request and answers in 2 to
+4 ms. Jobs run as before: one that comes during the pause waits for its end, as it always did. Three signatures check
+that the pools are the ones we know ([re/loads.md](re/loads.md), "The threads that sleep through a pause").
+
+**Timing.** `tests/game/fast_loads.ps1` passes on Linux: a level change, a save load and a CM restart count the same ticks
+with the row on and off. The game also pauses these threads when it writes a save while a level is played, and that
+changes no tick either ([verification.md](verification.md), "Sleeping worker threads").
+
+**Nothing else runs more.** In a quiet level the worker threads use at most 10 ms of the processor in 8 s with the row off
+and on, and the game's busier threads the same as without it (main thread 8 and 9%, render thread 20% both times).
+
 ### Results
 
 Windows, `scripts/bench.ps1 -Preset loads` (own desktop, `fps_max 0`), warm loads, total time from
@@ -829,6 +846,17 @@ These come from a few rounds each, not the usual five: the runs kept ending in a
 unrelated to the client (#193). With `load_screen_delays` on the screen is up for well under a
 second. A row that capped the loading screen's repaints (`load_progress_fps`, #146) made no
 difference above the noise in those runs and was removed (#1240).
+
+Linux (hidden game in WSL, drawn by the processor, `fps_max 60`), the row off and on in turns, every other row at its
+default, medians of 6 loads:
+
+| Load | `wake_workers` off | on |
+|---|---:|---:|
+| `changelevel` sp_a1_intro3 → sp_a1_intro4 | 2.38 s | 1.68 s |
+| `changelevel` sp_a1_intro4 → sp_a1_intro3 | 2.63 s | 2.03 s |
+| save load, sp_a1_intro3 | 1.83 s | 1.37 s |
+
+An instant savestate loads in 89 ms instead of 346 ([re/savestates.md](re/savestates.md#linux)).
 
 **Timing.** `tests/game/fast_loads.ps1` passes: with the row on and off, a changelevel and a CM
 restart count the same ticks (old level after the command, the new level's start, the CM timer's
@@ -980,7 +1008,7 @@ save 1–2%.
   bridge's command; `GamePart::trace` writes the file. `display_handover.h`:
   when the display adjustments' hooks reach the fixes (#511).
 - `src/fixes/loading/load_trace.*`: the load trace behind `p2sr_loads`; `load_screen_delays.*`: the load
-  row (#146); `load_uncap.*`: `load_uncap` (#355).
+  row (#146); `load_uncap.*`: `load_uncap` (#355); `wake_workers.*`: `wake_workers` (#1859).
 - `src/fixes/<fix>.{h,cpp}`: one class per row (`partner_view` serves
   `partner_view_fps`, `queued_frames` `frame_queue_depth`,
   `projected_shadow_cache` `shadow_cache`,

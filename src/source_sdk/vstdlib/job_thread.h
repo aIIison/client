@@ -4,6 +4,9 @@
 #include "game_modules.h"
 #include "interface.h"
 #include "linux_build.h"
+#include "signature.h"
+#include "tier0/threads.h"
+#include "tier1/utl_containers.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -106,5 +109,49 @@ namespace p2sr::sdk {
 
 	inline constexpr Exported< Free< IThreadPool*( ) > >           CreateNewThreadPool{ vstdlib, "CreateNewThreadPool" };
 	inline constexpr Exported< Free< void( IThreadPool* pool ) > > DestroyThreadPool{ vstdlib, "DestroyThreadPool" };
+
+	// -- GCC's build: what a pool's threads sleep on (docs/re/loads.md, "The threads that sleep through a pause") --
+
+	// the jobs that wait for one of a pool's threads.
+	struct job_queue_t {
+		std::uint8_t m_unknown_0000[ 0x80 ];
+		int          m_count;
+		int          m_limit;
+		CThreadMutex m_mutex;
+		std::uint8_t m_unknown_0089[ 0x23 ];  // the rest of it
+		CThreadEvent m_filled;                // set while there are jobs
+	};
+
+	class CJobThread {
+	public:
+		std::uint8_t m_unknown_0000[ 0x2c0 ];
+		job_queue_t* m_shared_queue;  // its pool's
+	};
+
+	// both kinds of pool, the engine's and the others.
+	class CThreadPool {
+	public:
+		std::uint8_t              m_unknown_0000[ 0x114 ];
+		CUtlVector< CJobThread* > m_threads;
+
+		// asks every thread to pause, then waits until each has answered.
+		static inline Function< int( CThreadPool* pool ) > SuspendExecution{
+		    vstdlib, nullptr,
+		    "55 89 E5 57 56 53 | 83 EC 28 8B 5D 08 8D 83 28 01 00 00 50 89 45 E4 E8 ? ? ? ? 8B BB 4C 01 00 00 83 C4 10 85 FF 0F 85 ? ? ? ? 8B 83 20 01 00 00 31 F6 85 C0 0F 8E ? ? ? ? 8D 74 26 00 6A 01 6A 00 6A 01 8B 83 14 01 00 00 FF 34 B0 E8" };
+
+		// where a thread sleeps until there is a job, 100 ms at a time, and where one takes a job.
+		static constexpr Signature thread_sleep{ vstdlib, nullptr, "83 EC 08 6A 64 8B 87 C0 02 00 00 05 AC 00 00 00 50 E8 ? ? ? ? 83 C4 10 84 C0 74 ? 83 EC 08 6A 00 57 E8" };
+		static constexpr Signature take_job{
+		    vstdlib, nullptr,
+		    "55 57 56 53 83 EC 58 8B 44 24 6C 05 88 00 00 00 89 44 24 30 50 E8 ? ? ? ? 8B 44 24 70 83 C4 10 8B 80 80 00 00 00 85 C0 0F 84 ? ? ? ? 8B 7C 24 60 83 E8 01 89 87 80 00 00 00 0F 84" };
+	};
+
+	// the code of the three signatures has these numbers in it, so they don't fit a pool that looks different.
+	static_assert( offsetof( job_queue_t, m_count ) == 0x80, "job_queue_t ABI changed" );
+	static_assert( offsetof( job_queue_t, m_mutex ) == 0x88, "job_queue_t ABI changed" );
+	static_assert( offsetof( job_queue_t, m_filled ) == 0xac, "job_queue_t ABI changed" );
+	static_assert( offsetof( CJobThread, m_shared_queue ) == 0x2c0, "CJobThread ABI changed" );
+	static_assert( offsetof( CThreadPool, m_threads.m_pMemory ) == 0x114, "CThreadPool ABI changed" );
+	static_assert( offsetof( CThreadPool, m_threads.m_Size ) == 0x120, "CThreadPool ABI changed" );
 
 }

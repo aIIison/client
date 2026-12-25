@@ -99,7 +99,7 @@ mirrors one:
 
 All runs were hidden test games (`scripts/game_test.ps1`, 640 × 360, unfocused, fresh user data)
 on Windows, with the client's rows at their defaults unless a step changed them. Linux was not
-measured; see [Linux](#linux).
+measured, except for the row that only Linux has ("Sleeping worker threads"); see [Linux](#linux).
 
 **Timescale** (`tests/game/timescale.ps1`). `sp_a1_intro3`, `fps_max 300`, six 30 s stretches
 in one game: every performance row off, `frame_limiter` alone, off, `frame_limiter` alone, every
@@ -279,6 +279,17 @@ the thread those counts arrive.
 `fps_max 300`, 30 s stretches: off 1802, `frame_limiter` 1802 (299.3 fps), off 1802,
 `frame_limiter` 1802, every row on 1800 (299.7 fps), off 1800 ticks; game / wall 0.99957 to
 1.00071, PASS.
+
+**Sleeping worker threads** (#1859; on Linux, `tests/game/fast_loads.ps1` and `tests/game/physics.ps1 -Script
+tests/game/physics_save.cfg`). `wake_workers` wakes the game's worker threads when the game pauses them. Without it the
+game waits there until they have slept for up to 100 ms. No tick does anything else, only the frame that waits gets
+shorter, as it always was on Windows.
+
+- **Loads:** a level change, a save load and a CM restart count the same ticks with the row off, on and off again.
+- **While a level is played** the game pauses these threads in one case only: twice for each save it writes. The row's own
+  count said so: none in 20 s of a quiet level, while walking and shooting portals, recording a demo or opening the
+  pause menu. With a save in the middle of a slow fall, the player has the same height and speed with the row off, on
+  and off again, on every tick that both falls show (19 with the row on, 15 with it off again).
 
 **Shadows** (`tests/game/shadow_rules.cfg`). Split-screen coop hub and `sp_a1_intro3`, counters
 from `p2sr_feature` over 10 s:
@@ -585,6 +596,7 @@ asked.
 | `frame_queue_depth` | R-gfx | display latency | timescale and physics tests | identical ticks; the display can lag by one frame, never lead; default 1 (#1011) | allowed (maintainer, 2026-12-03) |
 | `load_screen_delays` | R-cmd (`ui_loadingscreen_*`, allowed) | ticks during a load | `tests/game/fast_loads.ps1` | same ticks on and off | allowed (maintainer, 2026-12-03) |
 | `load_uncap` | R-cmd (`sar_loads_uncap`, allowed) | an `fps_max` left at 0 | `tests/game/load_uncap.ps1` | the player's value returns after every kind of load | allowed (maintainer, 2026-12-03) |
+| `wake_workers` | R-ext | ticks during a load or a save | on Linux, the only OS that has it: `tests/game/fast_loads.ps1`; `tests/game/physics.ps1 -Script tests/game/physics_save.cfg` | same ticks on and off for every kind of load; a fall with a save in it is the same on every tick; see "Sleeping worker threads" above | allowed (maintainer's agent, on the maintainer's behalf, 2026-12-24, proof here; on by default) |
 
 ### Frontend
 
@@ -623,7 +635,8 @@ time plus it (`tests/game/demo_pause_records.ps1`).
 
 ## Linux
 
-None of the measurements above was taken on Linux. The frame limiter's host call has had a Linux signature since #594;
+None of the measurements above was taken on Linux, except those of `wake_workers` and the cost of made-up mouse
+reports. The frame limiter's host call has had a Linux signature since #594;
 its hidden run (software rendering, `fps_max 10`) kept game time within 0.01% of wall time with
 the row off and on (docs/re/fixes.md, "The host frame's call"). The other rows' Linux state is
 unchanged by this pass.

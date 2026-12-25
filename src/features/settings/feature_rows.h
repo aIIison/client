@@ -93,6 +93,8 @@ namespace p2sr::settings {
 	      "Skips the loading screen's fade-in and minimum time, so map changes and restarts are quicker." },
 	    { feature_t::load_uncap, "Loading", "Uncapped frame rate during loads",
 	      "Lifts the frame cap while a level loads, so it loads quicker, and puts your cap back after." },
+	    { feature_t::wake_workers, "Loading", "No wait for sleeping threads",
+	      "Wakes the game's worker threads when a load needs them. Windows does so by itself." },
 	    { feature_t::load_delay, "Coop", "Load delay",
 	      "Milliseconds to wait at the end of every coop load, 0 for none." },
 	};
@@ -125,9 +127,9 @@ namespace p2sr::settings {
 	      6 },
 	    { "performance_loading",
 	      "Faster loads",
-	      "Skips the loading screen's fade and lifts the FPS cap while a level loads.",
-	      { feature_t::load_screen_delays, feature_t::load_uncap },
-	      2 },
+	      "Skips the loading screen's fade and other waits, and lifts the FPS cap while a level loads.",
+	      { feature_t::load_screen_delays, feature_t::load_uncap, feature_t::wake_workers },
+	      3 },
 	};
 	static_assert( std::size( group_rows ) <= FeatureSettings::max_groups, "raise max_groups" );
 

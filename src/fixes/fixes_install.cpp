@@ -128,6 +128,13 @@ namespace p2sr {
 		// the frame cap during loads, a cvar too.
 		require( m_load_uncap.install( m_commands, m_interfaces.engine_client( ) ),
 		         "load_uncap: fps_max wasn't found; loads keep the frame cap" );
+
+		// the pauses of the game's worker threads.
+		require( m_wake_workers.install( ),
+		         why( sdk::CThreadPool::SuspendExecution.signature( ).ported( ),
+		              "wake_workers: vstdlib's thread pools aren't the ones we know on this build; loads wait for their "
+		              "sleeping threads",
+		              "wake_workers: not applicable here: this OS's threads answer a pause at once" ) );
 	}
 
 	// what stays on the screen: the fields of view, the console's help text, the
@@ -379,10 +386,11 @@ namespace p2sr {
 	void Fixes::remove_hooks( ) {
 		m_hooks_removed = true;
 
-		// cvars go back to the game's values.
+		// cvars go back to the game's values, and loads to their waits.
 		restore_render_threading( );
 		m_load_screen_delays.remove( );
 		m_load_uncap.remove( );
+		m_wake_workers.remove( );
 
 		// the client's hooks and patches, and those of the input and the texts.
 		m_hold_fov.remove( );

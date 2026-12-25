@@ -453,7 +453,10 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
   driver's) go on; they don't touch the game's memory.
 - **Waits.** A condition variable or semaphore keeps its current state across a load (`waits.h`): a
   restored one would disagree with the thread that waits on it. Windows keeps these in the kernel.
-- **No write watch:** every load copies the whole arena back.
+- **No write watch:** every load copies the whole arena back. From 6.7 on the kernel can list the written pages
+  (`userfaultfd` and `PAGEMAP_SCAN`). That would save about 20 to 40 ms of a load of the last savestate and nothing of
+  another one's, too little for a second way to copy. What would change this: a load on a real graphics card in which
+  the copying is the larger part.
 - **Module data** starts with pages the loader made read-only after relocating them (RELRO). They
   can't change, so they aren't copied.
 - **The memory map** (`/proc/self/maps`) says whether a module's data can be written back. It can be long: WSL's
@@ -479,6 +482,18 @@ Task #706. The design is the same; what it hooks and how differs (the `*_linux.c
   lists those start are in the arena, so after a load the two didn't match: the game crashed (`0x53176b`, called from
   `0x532f30`) or ran in circles in `0x536f20`, sooner or later depending on the projected light in view.
 
+**Where a load's time goes.** One hidden game in sp_a1_intro3 under WSL's software renderer, medians in ms, with
+`wake_workers` ([loads.md](loads.md), "The threads that sleep through a pause") off and on:
+
+| Load of | `wake_workers` | Whole | Waiting for the threads | Copying the arena | The rest |
+|---|---|---|---|---|---|
+| the last savestate, 322 MB of arena | off | 346 | 314 | 22 | 10 |
+| the last savestate | on | 89 | 7 | 31 | 49 |
+| another savestate, 322 and 394 MB in turns | off | 336 | 289 | 24 | 12 |
+| another savestate | on | 91 | 7 | 32 | 50 |
+
+With the row on, the copying and the rest take longer: the software renderer still keeps every core busy then.
+
 Found with the class names GCC keeps: the name, the type_info that points at it and the vtable
 after that. Slots were matched to the Windows ones above by their bodies.
 
@@ -495,5 +510,5 @@ after that. Slots were matched to the Windows ones above by their bodies.
 | Bink | valve_avi, which has Bink built in | `BinkOpen` `0x442b0`, `BinkClose` `0x44bc0`. `engine.so` has a copy too, which plays no video in a level |
 
 - **Status:** verified in game (`tests/game/cm_savestates.cfg`, with and without sound, and in
-  sp_a2_laser_intro with its elevator video playing). Loads take 0.24 to 0.4 s under WSL's software
-  renderer, and a savestate about 490 to 630 MB.
+  sp_a2_laser_intro with its elevator video playing). Loads take 0.1 to 0.4 s under WSL's software
+  renderer, and a savestate about 400 to 630 MB.
