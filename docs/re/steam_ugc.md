@@ -224,3 +224,43 @@ profile's `workshop_log.txt` (copied while the game ran) held the three list que
 `[UGC]` line, and it stopped growing after the lists. The same test with the first approach
 (the subscribed list dropped, every start refused) printed the download error 419 times, and
 a run of a build without this change on the same account, in the same hour, began 237.
+
+## Asking Steam ourselves (#1905)
+
+The client asks Steam's workshop through the C functions of the game's own Steam library, build 27196539: `steam_api.dll`
+(SHA-256 `25a1975363e587f7c64eee7cf2fdcb02eb7511e178f1ae0b38783322a2bd6339`, base `0x3b400000`) and `libsteam_api.so`
+(`43fc556d8255dd17f15d7ce266c7c7bee3075499fdec350af5ed32b9b7cda0ed`).
+
+### SteamAPI_RegisterCallResult, the answer to one call
+
+- **Declared in:** `src/source_sdk/steam/steam_api.h`
+- **Module:** `steam_api.dll` / `libsteam_api.so`
+- **Function:** `SteamAPI_RegisterCallResult( callback, call )` (`+0x9880` / `0x199e0`) and
+  `SteamAPI_UnregisterCallResult( callback, call )` (`+0xa170` / `0x19a60`), `cdecl`, the call a 64-bit value. The library
+  keeps the pair in a map without a lock. Its pump (`0x3b406fd0` / `0x16db0`) hears of a finished call through event 703,
+  whose handler (`0x3b406ed0` / `0x16060`) looks the call up, reads the answer's number and size from the object
+  (`m_iCallback`, `GetCallbackSizeBytes`), calls `Run( data, io_failure, call )` and **only then** takes the pair off.
+  So unregistering the same call from inside `Run` would free the pair twice; registering another one there is fine.
+- **Used by:** `SteamCall` (`src/engine/steam_call.h`)
+- **When:** `engine.dll`'s `CSteam3Client::RunFrame`, called from the host frame, runs the pump. So answers come on the
+  game thread, and none while a level loads.
+- **How found:** exports by name, then the bodies read on copies of both files.
+- **Confidence:** observed. The registering doesn't set `m_nCallbackFlags`, unlike `SteamAPI_RegisterCallback`.
+- **Status:** unverified at runtime: no answer from Steam has come through it yet.
+- **Savestates:** a load withdraws the answers the game waits for that the savestate didn't know
+  (`src/engine/savestates/guard_steam.cpp`). On Windows its hooks see every call to these exports. The client calls them
+  from the game's frame, so they go by who called and leave the client's own objects alone.
+
+### SteamUGCDetails_t, one item
+
+- **Declared in:** `src/source_sdk/steam/steam_ugc.h`
+- **Module:** `steam_api.dll` / `libsteam_api.so`, `SteamAPI_SteamUGC_v016` (`+0x61f0` / `0x23080`)
+- **Function:** `GetQueryUGCResult` (`+0x29e0` / `0x23210`) fills 9776 bytes on Windows and 9764 on Linux: a 64-bit member
+  lies on 8 bytes there and on 4 here, as in Steam's own packing, so the plain struct is right on both. `m_hFile` is the
+  number in `maps/workshop/<number>/`, at `+9216` / `+9208`. A query's answer, `SteamUGCQueryCompleted_t`, is number 3401
+  with 280 bytes on both.
+- **How found:** the public Steamworks header, its offsets checked with compilers for both OSes. The game uses neither
+  struct.
+- **Confidence:** inferred for the layout (from the header), observed for the exports.
+- **Status:** unverified at runtime.
+- **Risks:** Steam writes the whole struct, so one that is too small would be overrun; `static_assert`s hold both sizes.

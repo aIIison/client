@@ -7,6 +7,7 @@
 #include "page_array.h"
 #include "patches.h"
 #include "pin_set.h"
+#include "return_address.h"
 
 #include <cstring>
 #include <mutex>
@@ -92,11 +93,19 @@ namespace p2sr::savestates::guards::steam {
 			return count;
 		}
 
+		// a savestate leaves the client's own objects alone. a call of the client's runs on the game's stack, so the
+		// one who made it is asked first.
+		bool made_by_game( const void* caller ) {
+			static const std::uintptr_t client = os::module_containing( reinterpret_cast< const void* >( &made_by_game ) );
+
+			return os::module_containing( caller ) != client && call_site::game_caller( );
+		}
+
 		void register_callback( void* object, int id ) {
 			reinterpret_cast< register_fn_t >( g_register.original( ) )( object, id );
 
 			// steam_api registers objects of its own too.
-			if( !object || !call_site::game_caller( ) )
+			if( !object || !made_by_game( _ReturnAddress( ) ) )
 				return;
 
 			std::lock_guard< std::mutex > guard{ g_mutex };
@@ -111,7 +120,7 @@ namespace p2sr::savestates::guards::steam {
 		}
 
 		void unregister_callback( void* object ) {
-			if( object && call_site::game_caller( ) ) {
+			if( object && made_by_game( _ReturnAddress( ) ) ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 
 				for( std::size_t index = 0; index < g_callback_count; ) {
@@ -128,7 +137,7 @@ namespace p2sr::savestates::guards::steam {
 		void register_result( void* object, std::uint64_t call ) {
 			reinterpret_cast< call_result_fn_t >( g_register_result.original( ) )( object, call );
 
-			if( !object || !call_site::game_caller( ) )
+			if( !object || !made_by_game( _ReturnAddress( ) ) )
 				return;
 
 			// a full list forgets its oldest.
@@ -142,7 +151,7 @@ namespace p2sr::savestates::guards::steam {
 		}
 
 		void unregister_result( void* object, std::uint64_t call ) {
-			if( object && call_site::game_caller( ) ) {
+			if( object && made_by_game( _ReturnAddress( ) ) ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 				const std::size_t             index = find_result( g_results, g_result_count, object, call );
 				if( index < g_result_count ) {

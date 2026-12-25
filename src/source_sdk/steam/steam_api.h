@@ -5,8 +5,8 @@
 
 #include <cstdint>
 
-// the C functions of the game's own Steam library that the coop lobby uses (docs/re/coop_lobby.md). a call takes the
-// interface first.
+// the C functions of the game's own Steam library that the coop lobby uses (docs/re/coop_lobby.md), and what
+// waits for its answers (docs/re/steam_ugc.md). a call takes the interface first.
 namespace p2sr::sdk {
 
 	// the player's friends, their pictures, and the Steam overlay.
@@ -82,5 +82,9 @@ namespace p2sr::sdk {
 
 	inline constexpr Exported< Free< void( CCallbackBase* callback, std::int32_t event ) > > SteamAPI_RegisterCallback{ steam_api, "SteamAPI_RegisterCallback" };
 	inline constexpr Exported< Free< void( CCallbackBase* callback ) > >                     SteamAPI_UnregisterCallback{ steam_api, "SteamAPI_UnregisterCallback" };
+
+	// the same for the answer to one call.
+	inline constexpr Exported< Free< void( CCallbackBase* callback, std::uint64_t call ) > > SteamAPI_RegisterCallResult{ steam_api, "SteamAPI_RegisterCallResult" };
+	inline constexpr Exported< Free< void( CCallbackBase* callback, std::uint64_t call ) > > SteamAPI_UnregisterCallResult{ steam_api, "SteamAPI_UnregisterCallResult" };
 
 }

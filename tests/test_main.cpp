@@ -13,6 +13,7 @@ namespace p2sr::tests {
 		    memory_tests,
 		    typed_hooks_tests,
 		    engine_tests,
+		    steam_call_tests,
 		    mixer_mute_tests,
 		    bridge_tests,
 		    coop_bridge_tests,
