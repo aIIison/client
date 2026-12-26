@@ -32,6 +32,14 @@ without a picture gets a chamber's. Maps can be deleted from the page, with the 
 a map it downloads beside it. Only the client's own downloads are deleted, with their picture; PBs, demos and names stay.
 For a map in the Portal 2 folder, which the client never changes, the second step opens the folder instead.
 
+### 2026-12-26 · maintainer's agent, on the maintainer's behalf · A precompiled header where no compiler cache is
+**Decision:** a build without a compiler launcher, as on a contributor's PC, precompiles 19 headers of the standard library
+for the core library and the tests. CI stays as it is, with ccache and without them. No unity build of our own code.
+**Means:** issue 1971. With four jobs a whole build took 3:50 instead of 5:33 on Windows, and 2:57 instead of 3:38 in
+WSL. It replaces "no precompiled headers" of 2026-11-30, measured when the project was much smaller. A missing standard
+`#include` fails only in CI, so after a merge with `[skip ci]` the nightly run finds it. None of our own headers go in:
+each change to one would rebuild everything.
+
 ### 2026-12-26 · maintainer's agent, on the maintainer's behalf · A workshop map's demo has its attempt's time
 **Decision:** a finished workshop map's demo gets the attempt's time, and the PB mark when it is the PB. A death loads the
 map's last save and starts a new demo, so the last one may show only the end of the attempt: its row and its file's name
