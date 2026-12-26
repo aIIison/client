@@ -172,13 +172,12 @@ namespace p2sr::tests {
 			       !attempts::chamber_graph( store, "sp_a1_intro4", timer::cm_category, graph );
 		}
 
-		// counts, finish rate, best and median, and resets per segment.
+		// counts, best and median, and resets per segment.
 		bool test_counts( ) {
 			attempts::chamber_session_t chamber;
 
 			// nothing counted yet.
-			const bool none = attempts::finish_rate( chamber.m_counts ) == 0 &&
-			                  attempts::median_ticks( chamber ) == no_time && chamber.m_best_ticks == no_time;
+			const bool none = attempts::median_ticks( chamber ) == no_time && chamber.m_best_ticks == no_time;
 
 			if( !none )
 				return false;
@@ -193,8 +192,7 @@ namespace p2sr::tests {
 			const bool counted = chamber.m_counts.m_attempts == 6 && chamber.m_counts.m_finished == 2 &&
 			                     chamber.m_counts.m_resets[ 0 ] == 1 && chamber.m_counts.m_resets[ 2 ] == 2 &&
 			                     chamber.m_counts.m_resets[ attempts::reset_segment_count - 1 ] == 1 &&
-			                     attempts::finish_rate( chamber.m_counts ) == 33 && chamber.m_best_ticks == 501 &&
-			                     attempts::median_ticks( chamber ) == 551;
+			                     chamber.m_best_ticks == 501 && attempts::median_ticks( chamber ) == 551;
 
 			if( !counted )
 				return false;
@@ -206,8 +204,7 @@ namespace p2sr::tests {
 				attempts::count_attempt( long_session, attempt_result_t::finished, index < 6 ? 10 : 1000 + index, 0 );
 
 			return long_session.m_timed == 70 && long_session.m_best_ticks == 10 &&
-			       attempts::median_ticks( long_session ) == 1038 &&
-			       attempts::finish_rate( long_session.m_counts ) == 100;
+			       attempts::median_ticks( long_session ) == 1038;
 		}
 
 		// a timer and the session stats on the same events, as in the client:
@@ -693,7 +690,7 @@ namespace p2sr::tests {
 			attempts::build_stats( input, view );
 
 			// the numbers above the map.
-			const bool numbers = text_is( view.m_attempts, "1000" ) && text_is( view.m_finished, "3 / 1000" ) &&
+			const bool numbers = text_is( view.m_attempts, "1,000" ) && text_is( view.m_finished, "3 / 1,000" ) &&
 			                     text_is( view.m_rate, "<1%" ) &&
 			                     text_is( view.m_median, shown_time( 1032 ).c_str( ) ) &&
 			                     text_is( view.m_median_note, "Median of the last 64 finished runs" ) &&

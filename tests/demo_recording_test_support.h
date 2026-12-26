@@ -154,15 +154,4 @@ namespace p2sr::tests {
 		FakeRecorder                m_recorder{ m_root / "game" };
 		demos::Demos                m_demos;
 	};
-
-	// a demo in the index, the newest so far.
-	inline void index_demo( Store& store, const std::string& file, const char* map, bool pb ) {
-		demo_t demo{ };
-		copy_text( demo.m_file, file );
-		copy_text( demo.m_map, map );
-		demo.m_ticks       = 565;
-		demo.m_recorded_at = ++g_clock;
-		demo.m_pb          = pb;
-		store.record_demo( demo );
-	}
 }

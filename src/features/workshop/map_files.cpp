@@ -4,12 +4,13 @@
 #include "folders.h"
 #include "game_state.h"
 #include "text.h"
-#include "workshop_end.h"
+#include "workshop_map.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -18,7 +19,10 @@ namespace p2sr::workshop {
 		namespace fs = std::filesystem;
 
 		constexpr const char* digits{ "0123456789" };
-		constexpr const char* plain_letters{ "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" };
+
+		bool plain_letter( char letter ) noexcept {
+			return letter_or_digit( letter ) || letter == '_' || letter == '-';
+		}
 	}
 
 	bool plain_map_name( const char* map ) noexcept {
@@ -32,9 +36,8 @@ namespace p2sr::workshop {
 		if( length == 0 || number[ length ] != '/' )
 			return false;
 
-		const char* const file = number + length + 1;
-
-		return file[ 0 ] && file[ std::strspn( file, plain_letters ) ] == '\0';
+		const std::string_view file = number + length + 1;
+		return !file.empty( ) && std::all_of( file.begin( ), file.end( ), plain_letter );
 	}
 
 	std::uint64_t map_number( const char* map ) noexcept {
@@ -59,9 +62,7 @@ namespace p2sr::workshop {
 	namespace {
 		// a file or folder name that is a number and nothing else; 0 when it isn't one.
 		std::uint64_t read_number( const std::string& text ) {
-			const bool number = !text.empty( ) && text.size( ) <= 20 && text.find_first_not_of( digits ) == std::string::npos;
-
-			return number ? std::strtoull( text.c_str( ), nullptr, 10 ) : 0;
+			return text.size( ) <= 20 && all_digits( text ) ? std::strtoull( text.c_str( ), nullptr, 10 ) : 0;
 		}
 
 		// the game saves an item's picture as "thumb<item>.jpg".

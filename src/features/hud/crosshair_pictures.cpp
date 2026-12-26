@@ -251,6 +251,29 @@ namespace p2sr::crosshair {
 		return { left, -( shown_height / 2 ), shown_width, shown_height };
 	}
 
+	namespace {
+		// a copy of the picture in one colour to each of its eight sides; how many that makes.
+		std::size_t add_outline( const picture_place_t& place, std::int32_t outline, std::uint32_t colour,
+		                         picture_layer_t* out ) noexcept {
+			std::size_t count = 0;
+
+			for( std::int32_t y = -1; y <= 1; ++y ) {
+				for( std::int32_t x = -1; x <= 1; ++x ) {
+					if( x == 0 && y == 0 )
+						continue;
+
+					picture_layer_t& layer = out[ count++ ];
+					layer.m_place          = place;
+					layer.m_place.m_left += x * outline;
+					layer.m_place.m_top += y * outline;
+					layer.m_tint = colour;
+				}
+			}
+
+			return count;
+		}
+	}
+
 	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options,
 	                                      float scale, picture_layer_t* out ) noexcept {
 		const float shown_scale = scale > 0.0f ? scale : 1.0f;
@@ -264,34 +287,20 @@ namespace p2sr::crosshair {
 		const std::uint32_t black   = options.m_colour & 0xFF000000u;  // as opaque as the crosshair
 		std::size_t         count   = 0;
 
-		// the outline: a black copy to each of the eight sides.
-		if( outline > 0 && black != 0 ) {
-			for( std::int32_t y = -1; y <= 1; ++y ) {
-				for( std::int32_t x = -1; x <= 1; ++x ) {
-					if( x == 0 && y == 0 )
-						continue;
-
-					picture_layer_t& layer = out[ count++ ];
-					layer.m_place          = place;
-					layer.m_place.m_left += x * outline;
-					layer.m_place.m_top += y * outline;
-					layer.m_tint = black;
-				}
-			}
-		}
+		if( outline > 0 && black != 0 )
+			count = add_outline( place, outline, black, out );
 
 		// the picture on top.
 		out[ count++ ] = { place, options.m_colour };
 		return count;
 	}
 
-	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height,
-	                   const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
-	                   std::uint32_t tint ) noexcept {
-		if( !picture || !rgba )
+	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, std::int32_t side,
+	                   std::uint8_t* rgba, std::uint32_t tint ) noexcept {
+		if( !picture.m_pixels || !rgba )
 			return;
 
-		if( width <= 0 || height <= 0 || side <= 0 )
+		if( picture.m_width <= 0 || picture.m_height <= 0 || side <= 0 )
 			return;
 
 		if( place.m_width <= 0 || place.m_height <= 0 )
@@ -315,12 +324,12 @@ namespace p2sr::crosshair {
 
 		// each pixel there takes the nearest one of the picture.
 		for( std::int32_t y = top; y < bottom; ++y ) {
-			const std::int32_t source_y = ( y - place_top ) * height / place.m_height;
+			const std::int32_t source_y = ( y - place_top ) * picture.m_height / place.m_height;
 
 			for( std::int32_t x = left; x < right; ++x ) {
-				const std::int32_t source_x = ( x - place_left ) * width / place.m_width;
-				blend_pixel( rgba + pixel_offset( x, y, side ), picture + pixel_offset( source_x, source_y, width ),
-				             times );
+				const std::int32_t source_x = ( x - place_left ) * picture.m_width / place.m_width;
+				const std::size_t  source   = pixel_offset( source_x, source_y, picture.m_width );
+				blend_pixel( rgba + pixel_offset( x, y, side ), picture.m_pixels + source, times );
 			}
 		}
 	}

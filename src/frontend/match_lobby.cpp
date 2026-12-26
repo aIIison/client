@@ -6,6 +6,7 @@
 #include "game_modules.h"
 #include "session_call.h"
 #include "text.h"
+#include "workshop_map.h"
 
 #include <cstdio>
 #include <cstring>
@@ -36,7 +37,7 @@ namespace p2sr {
 			if( !map || !*map || std::strlen( map ) >= sizeof( lobby_state_t::m_map ) )
 				return false;
 
-			if( starts_without_case( map, "workshop/" ) != workshop )
+			if( workshop_map( map ) != workshop )
 				return false;
 
 			// only letters, digits and '_', and in a path '/' and '-'.
@@ -360,9 +361,8 @@ namespace p2sr {
 				state.m_phase = lobby_phase_t::failed;
 				copy_text( state.m_error, m_error );
 			}
-			else if( m_joining ) {
+			else if( m_joining )
 				state.m_phase = lobby_phase_t::joining;
-			}
 		}
 
 		follow_coop( found );

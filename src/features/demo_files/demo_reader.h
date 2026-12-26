@@ -1,5 +1,7 @@
 #pragma once
 
+#include "demofile/demoformat.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -28,11 +30,6 @@ namespace p2sr::demos {
 			return true;
 		}
 
-		// a 260-byte string; false without a terminator inside it.
-		bool read_string( char ( &out )[ 260 ] ) noexcept {
-			return read( out ) && std::memchr( out, '\0', sizeof( out ) ) != nullptr;
-		}
-
 		// an int32 length, then that many bytes; body points at them.
 		bool read_body( const std::uint8_t*& body, std::size_t& length ) noexcept {
 			std::int32_t size{ };
@@ -55,19 +52,6 @@ namespace p2sr::demos {
 
 	// -- frames --
 
-	// the frame commands of demo protocol 4.
-	enum command_t : std::uint8_t {
-		command_signon       = 1,
-		command_packet       = 2,
-		command_sync_tick    = 3,
-		command_console      = 4,
-		command_user_command = 5,
-		command_data_tables  = 6,
-		command_stop         = 7,
-		command_custom_data  = 8,
-		command_string_table = 9,
-	};
-
 	// one frame after the header (docs/re/engine_events.md has the layout):
 	// a command byte, the tick, the split-screen slot, then per command.
 	struct frame_t {
@@ -75,8 +59,8 @@ namespace p2sr::demos {
 		std::int32_t m_tick;
 		std::uint8_t m_slot;
 
-		// a packet's or sign-on's: its first command info (else null), and
-		// the newest command number the server had.
+		// a packet's or sign-on's: its democmdinfo_t (else null), and the
+		// newest command number the server had.
 		const std::uint8_t* m_info;
 		std::int32_t        m_acknowledged;
 
@@ -91,15 +75,20 @@ namespace p2sr::demos {
 		std::size_t m_offset;
 	};
 
-	inline constexpr std::size_t command_info_bytes{ 76 };  // flags, then view origin and angles for two views
-	inline constexpr std::size_t command_infos{ 2 };        // one per split-screen slot
+	// a split-screen slot's view in a packet's or sign-on's command info.
+	inline sdk::democmdinfo_t::Split_t read_view( const frame_t& frame, std::size_t slot ) noexcept {
+		sdk::democmdinfo_t::Split_t view;
+		std::memcpy( &view, frame.m_info + slot * sizeof( view ), sizeof( view ) );
 
-	// a packet's or sign-on's: two command infos (the view origin at +4), two
-	// sequence numbers (the last the server's acknowledgement) and a body.
+		return view;
+	}
+
+	// a packet's or sign-on's: the command info, two sequence numbers (the
+	// last the server's acknowledgement) and a body.
 	inline bool read_packet_frame( reader_t& reader, frame_t& frame ) noexcept {
 		frame.m_info = reader.m_bytes + reader.m_offset;
 
-		if( !reader.skip( command_info_bytes * command_infos ) )
+		if( !reader.skip( sizeof( sdk::democmdinfo_t ) ) )
 			return false;
 
 		if( !reader.skip( 4 ) || !reader.read( frame.m_acknowledged ) )
@@ -118,21 +107,21 @@ namespace p2sr::demos {
 
 		// then what its command has.
 		switch( frame.m_command ) {
-		case command_signon:
-		case command_packet:
+		case sdk::dem_signon:
+		case sdk::dem_packet:
 			return read_packet_frame( reader, frame );
 
-		case command_console:
-		case command_data_tables:
-		case command_string_table:
+		case sdk::dem_consolecmd:
+		case sdk::dem_datatables:
+		case sdk::dem_stringtables:
 			return reader.read_body( frame.m_body, frame.m_body_size );
 
-		case command_user_command:
-		case command_custom_data:
+		case sdk::dem_usercmd:
+		case sdk::dem_customdata:
 			return reader.read( frame.m_number ) && reader.read_body( frame.m_body, frame.m_body_size );
 
-		case command_sync_tick:
-		case command_stop:
+		case sdk::dem_synctick:
+		case sdk::dem_stop:
 			return true;
 
 		default:
@@ -156,7 +145,7 @@ namespace p2sr::demos {
 
 			// the visitor may have seen enough, and most walks end at the stop frame.
 			const bool go_on = visit( frame );
-			const bool last  = frame.m_command == command_stop && !past_stop;
+			const bool last  = frame.m_command == sdk::dem_stop && !past_stop;
 
 			if( !go_on || last )
 				return true;

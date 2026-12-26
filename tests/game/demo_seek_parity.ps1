@@ -17,6 +17,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 # the run's own user data, never the player's. the client's detail lines stay
@@ -42,9 +43,6 @@ if (-not (Test-Path -LiteralPath $console)) {
 }
 $lines = @(Get-Content -LiteralPath $console -Encoding UTF8)
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 $first = $lines |
     ForEach-Object {
@@ -56,7 +54,7 @@ $started = $lines |
     ForEach-Object { [regex]::Match($_, '\[p2sr\] demo: started aligned at tick (\d+)') } |
     Where-Object Success |
     Select-Object -Last 1
-Test-Check 'the demo started aligned' (
+Test-Reading 'the demo started aligned' (
     $null -ne $first -and $null -ne $started
 ) $(
     if ($started) { "$($first.Value); $($started.Value)" } else { 'no line' }
@@ -92,7 +90,7 @@ foreach ($line in $lines) {
     if ($line -match '\[p2sr\] demo: jumped to tick \d+, aligned') { $current.Landed = $true }
 }
 
-Test-Check 'every jump ran' ($jumps.Count -eq 9) "$($jumps.Count) jumps"
+Test-Reading 'every jump ran' ($jumps.Count -eq 9) "$($jumps.Count) jumps"
 foreach ($jump in $jumps) {
     $frames = $jump.Frames
     $targetOk = ($jump.Target % 2) -eq $targetParity
@@ -107,7 +105,7 @@ foreach ($jump in $jumps) {
             $frames.Count -ge 6 -and
             @($frames | Select-Object -Skip 4 | Where-Object { ($_ % 2) -ne $framesParity }).Count -eq 0
     }
-    Test-Check "$($jump.Name) lands aligned" (
+    Test-Reading "$($jump.Name) lands aligned" (
         $targetOk -and $framesOk -and -not $jump.Again
     ) "to $($jump.Target), frames $($frames -join ' '), landed $($jump.Landed), held again $($jump.Again)"
 }

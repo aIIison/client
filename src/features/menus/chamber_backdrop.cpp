@@ -151,7 +151,10 @@ namespace p2sr {
 		for( std::size_t index = 0; index < m_order.size( ); ++index )
 			m_order[ index ] = static_cast< std::uint8_t >( index );
 
-		std::uint32_t state = seed ? seed : 0x9E3779B9u;
+		// xorshift never leaves zero.
+		constexpr std::uint32_t seed_for_zero{ 0x9E3779B9 };
+
+		std::uint32_t state = seed ? seed : seed_for_zero;
 
 		for( std::size_t index = m_order.size( ) - 1; index > 0; --index ) {
 			state ^= state << 13;

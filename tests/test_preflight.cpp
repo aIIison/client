@@ -17,17 +17,14 @@ namespace p2sr::tests {
 	namespace {
 		using preflight::fix_t;
 		using preflight::line_t;
+		using run_mode::reason_bit;
 		using run_mode::reason_t;
-
-		std::uint32_t bit( reason_t reason ) noexcept {
-			return 1u << static_cast< std::uint32_t >( reason );
-		}
 
 		// a Run mode setup with every row installed, at its default, and fps_max at 1000 for the rules reason. no row
 		// is pending approval, so the fixes reason gives the line for what it can't name.
 		preflight::setup_t stock_setup( std::uint32_t reasons ) {
 			preflight::setup_t setup{ };
-			const bool         rules = ( reasons & bit( reason_t::rules ) ) != 0;
+			const bool         rules = ( reasons & reason_bit( reason_t::rules ) ) != 0;
 
 			setup.m_badge  = { reasons ? run_mode::badge_level_t::unverified : run_mode::badge_level_t::legal, "Run",
 			                  reasons, rules ? 1u : 0u, 0u };
@@ -54,14 +51,14 @@ namespace p2sr::tests {
 		// whether an attempt with this reason doesn't count. Practice earlier in it isn't among the counting reasons:
 		// the timers remember it themselves.
 		bool stops_counting( reason_t reason ) {
-			return reason == reason_t::practice_earlier || run_mode::counting_reasons( bit( reason ) ) != 0;
+			return reason == reason_t::practice_earlier || run_mode::counting_reasons( reason_bit( reason ) ) != 0;
 		}
 
 		// every line of one reason has a title, a note, its place, and a fix or a note on when it clears (but the
 		// fixes' line for what it can't name), and says whether it stops an attempt counting.
 		bool reason_has_usable_line( reason_t reason ) {
 			line_t            lines[ preflight::max_lines ]{ };
-			const std::size_t count  = lines_for( stock_setup( bit( reason ) ), lines );
+			const std::size_t count  = lines_for( stock_setup( reason_bit( reason ) ), lines );
 			bool              usable = count > 0;
 
 			for( std::size_t at = 0; at < count; ++at ) {
@@ -78,7 +75,7 @@ namespace p2sr::tests {
 		fix_t fix_of( reason_t reason ) {
 			line_t lines[ preflight::max_lines ]{ };
 
-			if( !lines_for( stock_setup( bit( reason ) ), lines ) )
+			if( !lines_for( stock_setup( reason_bit( reason ) ), lines ) )
 				return fix_t::none;
 
 			return static_cast< fix_t >( lines[ 0 ].m_fix );
@@ -86,19 +83,18 @@ namespace p2sr::tests {
 
 		// every reason the badge can give is a line, with its own fix.
 		bool test_every_reason( ) {
-			bool ok = true;
-
 			for( std::size_t index = 0; index < static_cast< std::size_t >( reason_t::count ); ++index ) {
 				const bool usable = reason_has_usable_line( static_cast< reason_t >( index ) );
 
 				if( !usable )
 					std::printf( "[preflight] reason %zu has no usable line\n", index );
 
-				ok = ok && usable;
+				if( !usable )
+					return false;
 			}
 
 			// each reason's own fix.
-			return ok && fix_of( reason_t::practice ) == fix_t::run_mode &&
+			return fix_of( reason_t::practice ) == fix_t::run_mode &&
 			       fix_of( reason_t::cheats ) == fix_t::cheats && fix_of( reason_t::timescale ) == fix_t::timescale &&
 			       fix_of( reason_t::game_unknown ) == fix_t::none && fix_of( reason_t::plugins ) == fix_t::none &&
 			       fix_of( reason_t::mods ) == fix_t::mods_off && fix_of( reason_t::content_mods ) == fix_t::mods_off &&
@@ -111,7 +107,7 @@ namespace p2sr::tests {
 		// else it waits for the next start.
 		bool test_instant_line( ) {
 			// a restart is offered.
-			preflight::setup_t setup = stock_setup( bit( reason_t::instant_savestates ) );
+			preflight::setup_t setup = stock_setup( reason_bit( reason_t::instant_savestates ) );
 			setup.m_badge.m_restart  = run_mode::restart_offer_t::for_runs;
 			line_t            lines[ preflight::max_lines ]{ };
 			const std::size_t count   = lines_for( setup, lines );
@@ -134,7 +130,7 @@ namespace p2sr::tests {
 			static_assert( run_mode::rules[ 0 ].m_max == 999.0f && run_mode::rules[ 1 ].m_max == 140.0f,
 			               "fps_max, then cl_fov" );
 			// fps_max at 1000 and cl_fov at 150 are both outside.
-			preflight::setup_t setup = stock_setup( bit( reason_t::rules ) );
+			preflight::setup_t setup = stock_setup( reason_bit( reason_t::rules ) );
 			setup.m_badge.m_rules    = 3u;
 			setup.m_rule_values[ 1 ] = 150.0f;
 			line_t            lines[ preflight::max_lines ]{ };
@@ -153,15 +149,15 @@ namespace p2sr::tests {
 
 			line_t            tested[ preflight::max_lines ]{ };
 			line_t            practice[ preflight::max_lines ]{ };
-			const std::size_t alone   = lines_for( stock_setup( bit( reason_t::test_mode ) ), tested );
+			const std::size_t alone   = lines_for( stock_setup( reason_bit( reason_t::test_mode ) ), tested );
 			const bool        no_hold = alone == 1 && !tested[ 0 ].m_holds && !tested[ 0 ].m_can_fix &&
 			                     preflight::problem_key( tested, alone ) == 0;
 			if( !no_hold )
 				return false;
 
-			const std::size_t both      = lines_for( stock_setup( bit( reason_t::test_mode ) | bit( reason_t::practice ) ),
+			const std::size_t both      = lines_for( stock_setup( reason_bit( reason_t::test_mode ) | reason_bit( reason_t::practice ) ),
 			                                         tested );
-			const std::size_t practices = lines_for( stock_setup( bit( reason_t::practice ) ), practice );
+			const std::size_t practices = lines_for( stock_setup( reason_bit( reason_t::practice ) ), practice );
 			const bool        same_key =
 			    both == 2 && preflight::problem_key( tested, both ) == preflight::problem_key( practice, practices ) &&
 			    preflight::problem_key( practice, practices ) != 0;
@@ -187,7 +183,7 @@ namespace p2sr::tests {
 			const std::size_t  sense      = rule_named( "sensitivity" );
 			const std::size_t  tick       = run_mode::tickrate_rule( );
 			const std::size_t  interp     = rule_named( "cl_interp" );
-			preflight::setup_t setup      = stock_setup( bit( reason_t::rules ) );
+			preflight::setup_t setup      = stock_setup( reason_bit( reason_t::rules ) );
 			setup.m_badge.m_rules         = ( 1u << rate ) | ( 1u << sense ) | ( 1u << tick );
 			setup.m_badge.m_rules_earlier = 1u << interp;
 			setup.m_rule_values[ rate ]   = 50000.0f;
@@ -207,7 +203,7 @@ namespace p2sr::tests {
 			const line_t& ticks       = lines[ 3 ];
 
 			// what each line says and does.
-			const bool ok =
+			const bool passed =
 			    text_is( sensitivity.m_title, "sensitivity isn't a number" ) &&
 			    text_is( sensitivity.m_button, "Set to 3" ) && sensitivity.m_value == 3.0f &&
 			    text_is( earlier.m_title, "cl_interp changed in this run" ) && !earlier.m_can_fix &&
@@ -222,12 +218,12 @@ namespace p2sr::tests {
 			        ticks.m_note,
 			        "The game runs at 100 ticks a second; the rules keep it at 60. Start the game without -tickrate." );
 
-			if( !ok )
+			if( !passed )
 				std::printf( "  [%s|%s] [%s] [%s|%s|%s] [%s|%s]\n", sensitivity.m_title, sensitivity.m_button,
 				             earlier.m_title, rates.m_title, rates.m_note, rates.m_button, ticks.m_title,
 				             ticks.m_note );
 
-			return ok;
+			return passed;
 		}
 
 		// a legal setup has no lines; the counting reasons come first, in the badge's order.
@@ -238,8 +234,8 @@ namespace p2sr::tests {
 				return false;
 
 			// a modpack Run mode doesn't allow is named; the attempt still counts.
-			preflight::setup_t setup = stock_setup( bit( reason_t::modpacks ) | bit( reason_t::practice ) |
-			                                        bit( reason_t::fixes ) | bit( reason_t::cheats ) );
+			preflight::setup_t setup = stock_setup( reason_bit( reason_t::modpacks ) | reason_bit( reason_t::practice ) |
+			                                        reason_bit( reason_t::fixes ) | reason_bit( reason_t::cheats ) );
 			copy_text( setup.m_modpack, "textures" );
 			const std::size_t count = lines_for( setup, lines );
 
@@ -255,7 +251,7 @@ namespace p2sr::tests {
 		// row is pending now, so even with every row on it is that line.
 		bool test_fixes_split( ) {
 			// every row at its maximum.
-			preflight::setup_t setup = stock_setup( bit( reason_t::fixes ) );
+			preflight::setup_t setup = stock_setup( reason_bit( reason_t::fixes ) );
 
 			for( std::size_t index = 0; index < feature_count; ++index )
 				setup.m_values[ index ] = feature_table[ index ].m_maximum;
@@ -267,7 +263,7 @@ namespace p2sr::tests {
 				return false;
 
 			// every row at its default.
-			setup = stock_setup( bit( reason_t::fixes ) );
+			setup = stock_setup( reason_bit( reason_t::fixes ) );
 			count = lines_for( setup, lines );
 
 			if( count != 1 || !text_is( lines[ 0 ].m_title, "Unverified fixes on" ) || lines[ 0 ].m_can_fix ||
@@ -275,7 +271,7 @@ namespace p2sr::tests {
 				return false;
 
 			// in practice mode practice_only rows don't count as pending.
-			setup = stock_setup( bit( reason_t::practice ) );
+			setup = stock_setup( reason_bit( reason_t::practice ) );
 			count = lines_for( setup, lines );
 
 			return count == 1 && text_is( lines[ 0 ].m_button, "Switch to Run" );
@@ -283,7 +279,7 @@ namespace p2sr::tests {
 
 		// a fix that holds a while says until when, in place of its button.
 		bool test_waiting( ) {
-			preflight::setup_t setup = stock_setup( bit( reason_t::mods ) | bit( reason_t::modpacks ) );
+			preflight::setup_t setup = stock_setup( reason_bit( reason_t::mods ) | reason_bit( reason_t::modpacks ) );
 			line_t             lines[ preflight::max_lines ]{ };
 			std::size_t        count = lines_for( setup, lines );
 
@@ -303,12 +299,12 @@ namespace p2sr::tests {
 
 			// a content mod alone is said and doesn't keep the run from counting; with a native one it is one line.
 			line_t            content[ preflight::max_lines ]{ };
-			const std::size_t alone = lines_for( stock_setup( bit( reason_t::content_mods ) ), content );
+			const std::size_t alone = lines_for( stock_setup( reason_bit( reason_t::content_mods ) ), content );
 
 			if( alone != 1 || content[ 0 ].m_counts || !content[ 0 ].m_can_fix )
 				return false;
 
-			if( lines_for( stock_setup( bit( reason_t::content_mods ) | bit( reason_t::mods ) ), content ) != 1 ||
+			if( lines_for( stock_setup( reason_bit( reason_t::content_mods ) | reason_bit( reason_t::mods ) ), content ) != 1 ||
 			    !content[ 0 ].m_counts )
 				return false;
 
@@ -339,14 +335,14 @@ namespace p2sr::tests {
 			auto& log = *static_cast< log_t* >( context );
 
 			if( fix == fix_t::run_mode ) {
-				log.m_setup.m_badge.m_reasons &= ~bit( reason_t::practice );
+				log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::practice );
 				log.m_log += "run;";
 
 				return true;
 			}
 
 			if( fix == fix_t::modpacks_off ) {
-				log.m_setup.m_badge.m_reasons &= ~bit( reason_t::modpacks );
+				log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::modpacks );
 				log.m_log += "packs;";
 
 				return true;
@@ -361,7 +357,7 @@ namespace p2sr::tests {
 		bool set_variable( void* context, const char* name, float value ) {
 			auto& log = *static_cast< log_t* >( context );
 			log.m_log += std::string{ name } + " " + std::to_string( static_cast< int >( value ) ) + ";";
-			log.m_setup.m_badge.m_reasons &= ~bit( reason_t::rules );
+			log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::rules );
 			log.m_setup.m_badge.m_rules = 0;
 
 			return true;
@@ -376,7 +372,7 @@ namespace p2sr::tests {
 
 			bool start( ) {
 				m_log.m_setup =
-				    stock_setup( bit( reason_t::practice ) | bit( reason_t::plugins ) | bit( reason_t::modpacks ) );
+				    stock_setup( reason_bit( reason_t::practice ) | reason_bit( reason_t::plugins ) | reason_bit( reason_t::modpacks ) );
 
 				preflight::preflight_actions_t actions{ };
 				actions.m_context      = &m_log;
@@ -451,7 +447,7 @@ namespace p2sr::tests {
 				return false;
 
 			// one rule line, then its fix.
-			rig.m_log.m_setup                  = stock_setup( bit( reason_t::rules ) );
+			rig.m_log.m_setup                  = stock_setup( reason_bit( reason_t::rules ) );
 			preflight::PreflightScreen& screen = rig.m_screen;
 			const bool                  opened = screen.open( ) && screen.line_count( ) == 1 && screen.focus( ) == 0;
 			const bool                  fixed  = screen.fix( 0 ) && rig.m_log.m_log == "fps_max 999;" && screen.legal( );
@@ -503,9 +499,9 @@ namespace p2sr::tests {
 			line_t both[ preflight::max_lines ]{ };
 
 			// cheats, cheats again, and cheats with modpacks.
-			const std::size_t one  = lines_for( stock_setup( bit( reason_t::cheats ) ), cheats );
-			const std::size_t same = lines_for( stock_setup( bit( reason_t::cheats ) ), again );
-			const std::size_t two  = lines_for( stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) ),
+			const std::size_t one  = lines_for( stock_setup( reason_bit( reason_t::cheats ) ), cheats );
+			const std::size_t same = lines_for( stock_setup( reason_bit( reason_t::cheats ) ), again );
+			const std::size_t two  = lines_for( stock_setup( reason_bit( reason_t::cheats ) | reason_bit( reason_t::modpacks ) ),
 			                                    both );
 
 			// the keys.
@@ -559,7 +555,7 @@ namespace p2sr::tests {
 			if( fix != fix_t::cheats )
 				return false;
 
-			log.m_setup.m_badge.m_reasons &= ~bit( reason_t::cheats );
+			log.m_setup.m_badge.m_reasons &= ~reason_bit( reason_t::cheats );
 			log.m_log += "cheats;";
 
 			return true;
@@ -592,7 +588,7 @@ namespace p2sr::tests {
 				return false;
 
 			// installed again, with the gate's actions.
-			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
 			rig.m_screen.remove( );
 
 			preflight::preflight_actions_t actions{ };
@@ -635,7 +631,7 @@ namespace p2sr::tests {
 			                    g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro2;";
 
 			// another problem joins: the check again.
-			rig.m_log.m_setup  = stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) );
+			rig.m_log.m_setup  = stock_setup( reason_bit( reason_t::cheats ) | reason_bit( reason_t::modpacks ) );
 			const bool changed = screen.start( chamber( "sp_a1_intro3" ) ) && screen.holding( ) && screen.showing( );
 			screen.remove( );
 
@@ -652,7 +648,7 @@ namespace p2sr::tests {
 
 			// Practice mode.
 			preflight::PreflightScreen& screen = rig.m_screen;
-			rig.m_log.m_setup                  = stock_setup( bit( reason_t::practice ) | bit( reason_t::cheats ) );
+			rig.m_log.m_setup                  = stock_setup( reason_bit( reason_t::practice ) | reason_bit( reason_t::cheats ) );
 			rig.m_log.m_setup.m_mode           = run_mode_t::practice;
 			const bool practice                = screen.start( chamber( "sp_a1_intro2" ) ) && !screen.showing( ) &&
 			                      g_starts.m_log == "start sp_a1_intro2;";
@@ -663,7 +659,7 @@ namespace p2sr::tests {
 			                   g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;";
 
 			// Cancel: nothing starts, and the next start asks again.
-			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
 			screen.start( chamber( "sp_a1_intro4" ) );
 			screen.key( ui_key::escape );
 			const bool cancelled = !screen.showing( ) && !screen.holding( ) &&
@@ -677,7 +673,7 @@ namespace p2sr::tests {
 			screen.key( ui_key::enter );
 			const bool played = g_starts.m_log == "start sp_a1_intro2;start sp_a1_intro3;start sp_a1_intro4;" &&
 			                    !screen.showing( );
-			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
 			const bool again  = screen.start( chamber( "sp_a1_intro4" ) ) && screen.holding( );
 			screen.remove( );
 
@@ -718,7 +714,7 @@ namespace p2sr::tests {
 			g_starts.m_menu_up   = false;
 			g_starts.m_can_pause = false;
 			rig.m_log.m_paused   = false;
-			rig.m_log.m_setup    = stock_setup( bit( reason_t::cheats ) | bit( reason_t::modpacks ) );
+			rig.m_log.m_setup    = stock_setup( reason_bit( reason_t::cheats ) | reason_bit( reason_t::modpacks ) );
 			const bool runs      = screen.start( chamber( "restart" ) ) && !screen.showing( ) &&
 			                  g_starts.m_log == "start restart;start restart;";
 			screen.remove( );
@@ -736,7 +732,7 @@ namespace p2sr::tests {
 
 		// the case's one line counts, and holds the start or not; it is printed when not.
 		bool holds_as_expected( const clear_case_t& entry ) {
-			preflight::setup_t setup = stock_setup( bit( entry.m_reason ) );
+			preflight::setup_t setup = stock_setup( reason_bit( entry.m_reason ) );
 
 			// for rules, a setting that was outside earlier and none now.
 			if( entry.m_reason == reason_t::rules ) {
@@ -783,20 +779,19 @@ namespace p2sr::tests {
 			    { reason_t::timescale, false, false, false, true },
 			};
 
-			bool ok = true;
-
 			for( const clear_case_t& entry : cases ) {
 				const bool right = holds_as_expected( entry );
-				ok               = ok && right;
+				if( !right )
+					return false;
 			}
 
 			// a setting outside the rules now holds beside one that was earlier.
-			preflight::setup_t both      = stock_setup( bit( reason_t::rules ) );
+			preflight::setup_t both      = stock_setup( reason_bit( reason_t::rules ) );
 			both.m_badge.m_rules_earlier = 2;
 			line_t            lines[ preflight::max_lines ]{ };
 			const std::size_t count = lines_for( both, lines );
 
-			return ok && count == 2 && lines[ 0 ].m_holds && !lines[ 1 ].m_holds;
+			return count == 2 && lines[ 0 ].m_holds && !lines[ 1 ].m_holds;
 		}
 
 		// cheats on earlier: a restart goes straight through while going on with the run waits, and Play anyway counts
@@ -809,7 +804,7 @@ namespace p2sr::tests {
 
 			// a restart.
 			preflight::PreflightScreen& screen = rig.m_screen;
-			rig.m_log.m_setup                  = stock_setup( bit( reason_t::cheats_earlier ) );
+			rig.m_log.m_setup                  = stock_setup( reason_bit( reason_t::cheats_earlier ) );
 			const bool restarted               = screen.start( chamber( "restart" ) ) && !screen.showing( ) &&
 			                       g_starts.m_log == "start restart;";
 			const bool listed = screen.open( ) && screen.line_count( ) == 1 &&
@@ -825,7 +820,7 @@ namespace p2sr::tests {
 			                    g_starts.m_log == "start restart;start save;start save;";
 
 			// cheats still on hold the restart.
-			rig.m_log.m_setup = stock_setup( bit( reason_t::cheats ) );
+			rig.m_log.m_setup = stock_setup( reason_bit( reason_t::cheats ) );
 			const bool on     = screen.start( chamber( "restart" ) ) && screen.holding( );
 			screen.remove( );
 

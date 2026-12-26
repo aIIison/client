@@ -16,7 +16,7 @@ namespace p2sr {
 
 	namespace {
 
-		// console_color's colours, in its order. Portal 2's console panel colours the whole message when it is printed
+		// console_color_t's colours, in its order. Portal 2's console panel colours the whole message when it is printed
 		// through tier0's ConColorMsg export; the inline \x01 to \x05 codes of other Source consoles aren't parsed.
 		constexpr sdk::Color console_palette[]{
 		    { 255, 255, 255, 255 },  // normal
@@ -33,11 +33,11 @@ namespace p2sr {
 		std::atomic< color_msg_fn_t > g_color_msg{ };
 		std::atomic< msg_fn_t >       g_msg{ };
 
-		void emit_now( console_color color, const char* text ) {
+		void emit_now( console_color_t color, const char* text ) {
 			const msg_fn_t       msg       = g_msg.load( std::memory_order_acquire );
 			const color_msg_fn_t color_msg = g_color_msg.load( std::memory_order_acquire );
 
-			if( color != console_color::normal && color_msg )
+			if( color != console_color_t::normal && color_msg )
 				color_msg( console_palette[ static_cast< std::size_t >( color ) - 1 ], "%s", text );
 			else if( msg )
 				msg( "%s", text );
@@ -45,7 +45,7 @@ namespace p2sr {
 			os::debug_print( text );
 		}
 
-		using pending_text_t = std::pair< console_color, std::string >;
+		using pending_text_t = std::pair< console_color_t, std::string >;
 
 		// tier0's console spew is not safe to call while the main thread prints, so text from worker threads waits here
 		// until the main thread prints it.
@@ -61,7 +61,7 @@ namespace p2sr {
 			return g_main_thread == 0 || os::current_thread_id( ) == g_main_thread;
 		}
 
-		void emit( console_color color, const char* text ) {
+		void emit( console_color_t color, const char* text ) {
 			if( on_main_thread( ) ) {
 				emit_now( color, text );
 				return;
@@ -75,7 +75,7 @@ namespace p2sr {
 		void print_arguments( const char* format, va_list arguments ) {
 			char buffer[ 4096 ];
 			std::vsnprintf( buffer, sizeof( buffer ), format, arguments );
-			emit( console_color::normal, buffer );
+			emit( console_color_t::normal, buffer );
 		}
 
 	}

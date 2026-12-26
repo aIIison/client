@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_options.h"
@@ -15,13 +15,13 @@
 #include "ui_sounds.h"
 
 #include <cctype>
-#include <map>
-#include <cstdio>
-#include <string>
-#include <filesystem>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <map>
+#include <string>
 #include <vector>
 
 #include <RmlUi/Core.h>
@@ -166,19 +166,6 @@ namespace p2sr::tests {
 
 			return text;
 		}
-
-		// a clock the test moves, so widths that tween reach their end before they are measured.
-		struct moving_clock_t final : Rml::SystemInterface {
-			double m_time{ };
-
-			double GetElapsedTime( ) override {
-				return m_time;
-			}
-
-			bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
-				return true;
-			}
-		};
 
 		// a class an element binds, with its expression.
 		struct bound_class_t {
@@ -469,9 +456,8 @@ namespace p2sr::tests {
 
 			Rml::Context*           context  = fonts ? Rml::CreateContext( "hud_every_part", { 1280, 720 } ) : nullptr;
 			const hud::HudRegistry& registry = hud.registry( );
-			for( std::size_t index = 0; context && index < registry.count( ); ++index ) {
+			for( std::size_t index = 0; context && index < registry.count( ); ++index )
 				failures += element_keeps_room( *context, log, registry, index, checked );
-			}
 
 			Rml::RemoveContext( "hud_every_part" );
 			Rml::Shutdown( );
@@ -486,9 +472,8 @@ namespace p2sr::tests {
 		// the track's markup with its row once per option; empty when the row isn't there.
 		std::string options_markup( std::string markup, std::size_t rows ) {
 			const std::size_t slot = markup.find( "<div data-for=\"option : options\">" );
-			if( slot == std::string::npos ) {
+			if( slot == std::string::npos )
 				return { };
-			}
 
 			// one slot, without bindings or placeholders.
 			markup.replace( slot, std::strlen( "<div data-for=\"option : options\">" ), "<div class=\"option-slot\">" );
@@ -687,9 +672,8 @@ namespace p2sr::tests {
 			}
 
 			const std::string markup = options_markup( page.substr( track, track_to - track ), table.count( ) );
-			if( markup.empty( ) ) {
+			if( markup.empty( ) )
 				return { };
-			}
 
 			// with the theme's styles and the screen's own.
 			return "<rml><head><style>" + read_text( fixture_path( "../src/ui/theme/theme.rcss" ) ) +

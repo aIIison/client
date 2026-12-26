@@ -2,6 +2,7 @@
 
 #include "d3d9_util.h"
 #include "frame_metrics.h"
+#include "game_modules.h"
 #include "linux_build.h"
 #include "portal2_context.h"
 #include "ui_backend.h"
@@ -21,9 +22,6 @@ namespace p2sr {
 	std::atomic< RenderHook::reset_fn_t >   RenderHook::m_original_reset{ };
 
 	namespace {
-		// the renderer without -vulkan. on Linux it is the OpenGL one.
-		constexpr const char* other_shader_api{ os::linux_build ? "shaderapidx9.so" : "shaderapidx9.dll" };
-
 		// materialsystem picks the shader API; once that is loaded the choice is made, and
 		// only shaderapivk over DXVK is a renderer we draw on.
 		render_state_t check_renderer( const portal2_modules_t& modules ) {
@@ -31,8 +29,8 @@ namespace p2sr {
 				return render_state_t::waiting_for_modules;
 
 			if( !modules.m_shader_api )
-				return Module{ other_shader_api } ? render_state_t::wrong_renderer
-				                                  : render_state_t::waiting_for_modules;
+				return Module{ sdk::module_files::other_shader_api } ? render_state_t::wrong_renderer
+				                                                     : render_state_t::waiting_for_modules;
 
 			const bool dxvk = modules.m_dxvk_d3d9 && modules.m_dxvk_d3d9.export_function< void* >( "Direct3DCreate9" );
 			return dxvk ? render_state_t::waiting_for_device : render_state_t::wrong_renderer;
@@ -98,8 +96,8 @@ namespace p2sr {
 		if( m_watcher.joinable( ) )
 			m_watcher.join( );
 
-		m_present.remove( );
-		m_reset.remove( );
+		m_Present.remove( );
+		m_Reset.remove( );
 
 		if( UiBackend::alive( ) )
 			UiBackend::instance( ).detach( );
@@ -165,7 +163,7 @@ namespace p2sr {
 	void RenderHook::watch( ) {
 		using namespace std::chrono;
 
-		const steady_clock::time_point give_up = steady_clock::now( ) + milliseconds{ give_up_after_ms };
+		const steady_clock::time_point give_up = steady_clock::now( ) + milliseconds{ module_give_up_ms };
 		portal2_modules_t              modules;
 		while( !m_stop.load( std::memory_order_relaxed ) ) {
 			if( steady_clock::now( ) > give_up ) {
@@ -183,7 +181,7 @@ namespace p2sr {
 			if( found != render_state_t::waiting_for_modules && found != render_state_t::waiting_for_device )
 				return;
 
-			std::this_thread::sleep_for( milliseconds{ poll_interval_ms } );
+			std::this_thread::sleep_for( milliseconds{ module_poll_ms } );
 		}
 	}
 
@@ -230,11 +228,11 @@ namespace p2sr {
 		m_original_reset.store( reinterpret_cast< reset_fn_t >( *reset ), std::memory_order_release );
 		m_original_present.store( reinterpret_cast< present_fn_t >( *present ), std::memory_order_release );
 
-		if( !m_reset.install( reset, reinterpret_cast< void* >( &Reset ) ) )
+		if( !m_Reset.install( reset, reinterpret_cast< void* >( &Reset ) ) )
 			return false;
 
-		if( !m_present.install( present, reinterpret_cast< void* >( &Present ) ) ) {
-			m_reset.remove( );
+		if( !m_Present.install( present, reinterpret_cast< void* >( &Present ) ) ) {
+			m_Reset.remove( );
 			return false;
 		}
 
@@ -306,7 +304,7 @@ namespace p2sr {
 		if( m_load_presents.load( std::memory_order_relaxed ) )
 			m_last_present_us.store( steady_us( ), std::memory_order_relaxed );
 
-		// monitor gamma and r_intensity, over the UI too.
+		// monitor gamma and p2sr_intensity, over the UI too.
 		return display && display->draw_final_pass( device );
 	}
 

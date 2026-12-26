@@ -81,40 +81,44 @@ namespace p2sr::tests {
 		bool refuses_damage( const std::vector< packed_t >& files, const std::vector< packed_t >& tar_files ) {
 			std::vector< package_file_t > read;
 			std::string                   problem;
-			bool                          ok = true;
 
 			std::string damaged = make_zip( files, false );
 			damaged[ 40 ] ^= 1;
-			ok = ok && !read_zip( damaged, &collect, &read, problem ) && problem.find( "damaged" ) != std::string::npos;
+			if( !( !read_zip( damaged, &collect, &read, problem ) && problem.find( "damaged" ) != std::string::npos ) )
+				return false;
 
 			// a file said to start near the largest number: the check of its place must not wrap around.
 			damaged                 = make_zip( files, false );
 			const std::size_t entry = damaged.find( "PK\x01\x02" );
 			damaged.replace( entry + 42, 4, "\xF0\xFF\xFF\xFF" );
-			ok = ok && !read_zip( damaged, &collect, &read, problem ) && problem == "the package's entries are broken";
+			if( !( !read_zip( damaged, &collect, &read, problem ) && problem == "the package's entries are broken" ) )
+				return false;
 
 			damaged = make_tar_gz( tar_files );
 			damaged[ 600 ] ^= 1;
-			ok = ok && !read_tar_gz( damaged, &collect, &read, problem ) &&
-			     !read_tar_gz( "junk", &collect, &read, problem ) && !read_zip( "junk", &collect, &read, problem ) &&
-			     !read_zip( make_zip( files ).substr( 0, 100 ), &collect, &read, problem );
+			if( !( !read_tar_gz( damaged, &collect, &read, problem ) &&
+			       !read_tar_gz( "junk", &collect, &read, problem ) && !read_zip( "junk", &collect, &read, problem ) &&
+			       !read_zip( make_zip( files ).substr( 0, 100 ), &collect, &read, problem ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// a path out of the package, absolute, or with a drive is refused.
 		bool refuses_outside_paths( ) {
 			std::vector< package_file_t > read;
 			std::string                   problem;
-			bool                          ok = true;
 
 			for( const char* path : { "../evil.dll", "ui/../../evil.dll", "/etc/evil", "C:/evil.dll", "ui/./x" } ) {
-				ok = ok && !read_zip( make_zip( { { path, "x", false } } ), &collect, &read, problem ) &&
-				     problem.find( "outside" ) != std::string::npos;
-				ok = ok && !read_tar_gz( make_tar_gz( { { path, "x", false } } ), &collect, &read, problem );
+				if( !( !read_zip( make_zip( { { path, "x", false } } ), &collect, &read, problem ) &&
+				       problem.find( "outside" ) != std::string::npos ) )
+					return false;
+
+				if( read_tar_gz( make_tar_gz( { { path, "x", false } } ), &collect, &read, problem ) )
+					return false;
 			}
 
-			return ok;
+			return true;
 		}
 
 		// zip and tarball, both read back file by file; damage and paths
@@ -132,70 +136,76 @@ namespace p2sr::tests {
 			std::string                   problem;
 
 			// a zip reads back, deflated and stored.
-			bool ok = read_zip( make_zip( files ), &collect, &read, problem ) && read.size( ) == 3 &&
-			          read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_data == files[ 0 ].m_data &&
-			          read[ 1 ].m_path == "ui/theme/theme.rcss" && read[ 1 ].m_data == "body { }" &&
-			          read[ 2 ].m_data.empty( ) && !read[ 0 ].m_executable;
+			if( !( read_zip( make_zip( files ), &collect, &read, problem ) && read.size( ) == 3 &&
+			       read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_data == files[ 0 ].m_data &&
+			       read[ 1 ].m_path == "ui/theme/theme.rcss" && read[ 1 ].m_data == "body { }" &&
+			       read[ 2 ].m_data.empty( ) && !read[ 0 ].m_executable ) )
+				return false;
+
 			read.clear( );
-			ok = ok && read_zip( make_zip( files, false ), &collect, &read, problem ) && read.size( ) == 3 &&
-			     read[ 0 ].m_data == files[ 0 ].m_data;
+			if( !( read_zip( make_zip( files, false ), &collect, &read, problem ) && read.size( ) == 3 &&
+			       read[ 0 ].m_data == files[ 0 ].m_data ) )
+				return false;
 
 			// Windows PowerShell's backslashes read as folders.
 			read.clear( );
-			ok = ok && read_zip( make_zip( { { "ui\\menu.rml", "<rml/>", false } } ), &collect, &read, problem ) &&
-			     read.size( ) == 1 && read[ 0 ].m_path == "ui/menu.rml";
+			if( !( read_zip( make_zip( { { "ui\\menu.rml", "<rml/>", false } } ), &collect, &read, problem ) &&
+			       read.size( ) == 1 && read[ 0 ].m_path == "ui/menu.rml" ) )
+				return false;
 
 			// a tarball reads back too, with a long name.
 			std::vector< packed_t > tar_files = files;
 			tar_files.push_back( { long_name, "long", false } );
 			read.clear( );
-			ok = ok && read_tar_gz( make_tar_gz( tar_files ), &collect, &read, problem ) && read.size( ) == 4 &&
-			     read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_executable && read[ 0 ].m_data == files[ 0 ].m_data &&
-			     !read[ 1 ].m_executable && read[ 3 ].m_path == long_name && read[ 3 ].m_data == "long";
+			if( !( read_tar_gz( make_tar_gz( tar_files ), &collect, &read, problem ) && read.size( ) == 4 &&
+			       read[ 0 ].m_path == "p2sr.exe" && read[ 0 ].m_executable && read[ 0 ].m_data == files[ 0 ].m_data &&
+			       !read[ 1 ].m_executable && read[ 3 ].m_path == long_name && read[ 3 ].m_data == "long" ) )
+				return false;
 
 			// damaged and unsafe archives.
-			ok = ok && refuses_damage( files, tar_files );
+			if( !refuses_damage( files, tar_files ) )
+				return false;
 
-			ok = ok && refuses_outside_paths( );
+			if( !refuses_outside_paths( ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// the release workflow's openssl signs the same bytes: its signature with the test seed 0x40..0x5f over these
 		// checksums is ours (Ed25519 is deterministic).
 		bool matches_openssl( const std::string& sums ) {
-			bool ok = true;
-
 			const auto openssl_seed = test_seed( 0x40 );
-			ok                      = ok &&
-			     sign_sums( sums, openssl_seed ) ==
-			         "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287b5d7c0b42"
-			         "0377486423a65dfac322e9ade24480e\n" &&
-			     sums_signed( sums,
-			                  "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287"
-			                  "b5d7c0b420377486423a65dfac322e9ade24480e\n",
-			                  demos::signature::public_key( openssl_seed ).data( ) );
+			if( !( sign_sums( sums, openssl_seed ) ==
+			           "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287b5d7c0b42"
+			           "0377486423a65dfac322e9ade24480e\n" &&
+			       sums_signed( sums,
+			                    "aab281826227088461788cde46b5969ae45ed8249fecc17a4431b733d58c030f03f22b00d977b66dd3b04287"
+			                    "b5d7c0b420377486423a65dfac322e9ade24480e\n",
+			                    demos::signature::public_key( openssl_seed ).data( ) ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// assets come from the repo's release downloads, or a test's 127.0.0.1 origin.
 		bool asset_hosts_checked( ) {
-			bool ok = true;
+			if( !( asset_allowed( "https://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
+			       !asset_allowed( "https://github.com/someone/client/releases/download/v0.2.0/x.zip", nullptr ) &&
+			       !asset_allowed( "https://example.com/aIIison/client/releases/download/x.zip", nullptr ) &&
+			       !asset_allowed( "http://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
+			       !asset_allowed( "http://127.0.0.1:8080/x.zip", nullptr ) &&
+			       asset_allowed( "http://127.0.0.1:8080/x.zip", "http://127.0.0.1:8080/" ) &&
+			       !asset_allowed( "http://127.0.0.1:8081/x.zip", "http://127.0.0.1:8080/" ) ) )
+				return false;
 
-			ok = ok && asset_allowed( "https://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
-			     !asset_allowed( "https://github.com/someone/client/releases/download/v0.2.0/x.zip", nullptr ) &&
-			     !asset_allowed( "https://example.com/aIIison/client/releases/download/x.zip", nullptr ) &&
-			     !asset_allowed( "http://github.com/aIIison/client/releases/download/v0.2.0/x.zip", nullptr ) &&
-			     !asset_allowed( "http://127.0.0.1:8080/x.zip", nullptr ) &&
-			     asset_allowed( "http://127.0.0.1:8080/x.zip", "http://127.0.0.1:8080/" ) &&
-			     !asset_allowed( "http://127.0.0.1:8081/x.zip", "http://127.0.0.1:8080/" );
-			ok = ok && test_origin( "http://127.0.0.1:8080/releases" ) == "http://127.0.0.1:8080/" &&
-			     test_origin( "http://localhost:8080/releases" ).empty( ) &&
-			     test_origin( "https://api.github.com/repos/aIIison/client/releases" ).empty( ) &&
-			     test_origin( "http://127.0.0.1:80a/" ).empty( );
+			if( !( test_origin( "http://127.0.0.1:8080/releases" ) == "http://127.0.0.1:8080/" &&
+			       test_origin( "http://localhost:8080/releases" ).empty( ) &&
+			       test_origin( "https://api.github.com/repos/aIIison/client/releases" ).empty( ) &&
+			       test_origin( "http://127.0.0.1:80a/" ).empty( ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		bool test_signatures( ) {
@@ -206,43 +216,50 @@ namespace p2sr::tests {
 			    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  p2sr-client-0.2.0-win32.zip\n";
 			const std::string good = sign_sums( sums, seed );
 
-			bool ok = sums_signed( sums, good, key.data( ) );
+			if( !sums_signed( sums, good, key.data( ) ) )
+				return false;
 
 			// without the test key only the release key counts; the
 			// development key's seed is public, so its signature never does.
 			const std::string development = sign_sums( sums, demos::signature::development_seed( ) );
 
-			ok = ok && !sums_signed( sums, good, nullptr ) && !sums_signed( sums, development, nullptr ) &&
-			     !sums_signed( sums, development, key.data( ) );
+			if( !( !sums_signed( sums, good, nullptr ) && !sums_signed( sums, development, nullptr ) &&
+			       !sums_signed( sums, development, key.data( ) ) ) )
+				return false;
 
 			// other checksums, a flipped bit, a missing or short signature.
 			std::string flipped = good;
 			flipped[ 0 ]        = flipped[ 0 ] == '0' ? '1' : '0';
 
-			ok = ok && !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) &&
-			     !sums_signed( sums, "", key.data( ) ) && !sums_signed( sums, good.substr( 0, 64 ), key.data( ) );
+			if( !( !sums_signed( sums + " ", good, key.data( ) ) && !sums_signed( sums, flipped, key.data( ) ) &&
+			       !sums_signed( sums, "", key.data( ) ) && !sums_signed( sums, good.substr( 0, 64 ), key.data( ) ) ) )
+				return false;
 
 			// a signature over the same hash without the prefix (a demo's
 			// kind of message) isn't an update's.
 			const std::string bare = sha256_hex( sums.data( ), sums.size( ) );
 			const auto        demo = demos::signature::sign( seed, reinterpret_cast< const std::uint8_t* >( bare.data( ) ),
 			                                                 bare.size( ) );
-			ok                     = ok && !sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) );
+			if( sums_signed( sums, hex_text( demo.data( ), demo.size( ) ), key.data( ) ) )
+				return false;
 
-			ok = ok && matches_openssl( sums );
+			if( !matches_openssl( sums ) )
+				return false;
 
 			// checksums in sha256sum's text and binary forms.
 			std::string hex;
-			ok = ok && find_sum( sums, "p2sr-client-0.2.0-win32.zip", hex ) &&
-			     hex == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" &&
-			     find_sum( "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789 *b.zip\r\n", "b.zip",
-			               hex ) &&
-			     hex == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" &&
-			     !find_sum( sums, "p2sr-client-0.2.0-win32.zip.sig", hex ) && !find_sum( sums, "other.zip", hex );
+			if( !( find_sum( sums, "p2sr-client-0.2.0-win32.zip", hex ) &&
+			       hex == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" &&
+			       find_sum( "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789 *b.zip\r\n", "b.zip",
+			                 hex ) &&
+			       hex == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" &&
+			       !find_sum( sums, "p2sr-client-0.2.0-win32.zip.sig", hex ) && !find_sum( sums, "other.zip", hex ) ) )
+				return false;
 
-			ok = ok && asset_hosts_checked( );
+			if( !asset_hosts_checked( ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// what a staging test needs at each start.
@@ -332,13 +349,15 @@ namespace p2sr::tests {
 			check_result_t result;
 			std::string    version;
 
-			bool ok = check( cancel_data.path( ), stopped, result ) && result.m_state == update_state_t::newer &&
-			          !boot::staged_version( staging.m_client, version );
+			if( !( check( cancel_data.path( ), stopped, result ) && result.m_state == update_state_t::newer &&
+			       !boot::staged_version( staging.m_client, version ) ) )
+				return false;
+
 			cancel.store( false );
 			stopped.m_fetch         = &fake_fetch;
 			stopped.m_fetch_context = &staging.m_host;
 
-			return ok && check( cancel_data.path( ), stopped, result ) && result.m_checked &&
+			return check( cancel_data.path( ), stopped, result ) && result.m_checked &&
 			       result.m_state == update_state_t::staged;
 		}
 
@@ -360,14 +379,16 @@ namespace p2sr::tests {
 			check_result_t result;
 
 			// a good answer, then one cut short.
-			bool ok = check( data.path( ), options, result ) && result.m_problem.empty( );
+			if( !( check( data.path( ), options, result ) && result.m_problem.empty( ) ) )
+				return false;
 
 			options.m_fetch         = &cancel_at_once;
 			options.m_fetch_context = &cancel;
-			ok                      = ok && check( data.path( ), options, result );
+			if( !check( data.path( ), options, result ) )
+				return false;
 
 			// the flag is still set, so this only reads what was kept.
-			return ok && check( data.path( ), options, result ) && !result.m_checked && result.m_problem.empty( ) &&
+			return check( data.path( ), options, result ) && !result.m_checked && result.m_problem.empty( ) &&
 			       result.m_state == update_state_t::newer;
 		}
 
@@ -389,19 +410,22 @@ namespace p2sr::tests {
 			check_result_t result;
 			std::string    version;
 
-			bool ok = check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
-			          result.m_staged_now && result.m_install_problem.empty( ) &&
-			          boot::staged_version( folder, version ) && version == "0.2.0" &&
-			          !exists( half ) && text_of( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
-			          text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
+			if( !( check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
+			       result.m_staged_now && result.m_install_problem.empty( ) &&
+			       boot::staged_version( folder, version ) && version == "0.2.0" &&
+			       !exists( half ) && read_text( boot::staged_folder( folder ) + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			       read_text( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" ) )
+				return false;
+
 			const std::size_t asked = host.m_requests;
 
-			ok = ok && check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
-			     !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
-			     UpdateCheck::about_line( result, true ) ==
-			         "Version 0.2.0 is downloaded: it installs the next time you start.";
+			if( !( check( staging.m_data.c_str( ), day, result ) && result.m_state == update_state_t::staged &&
+			       !result.m_staged_now && !result.m_notify && host.m_requests == asked + 1 &&
+			       UpdateCheck::about_line( result, true ) ==
+			           "Version 0.2.0 is downloaded: it installs the next time you start." ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// download, checks and staging against the fake host: a good
@@ -423,10 +447,13 @@ namespace p2sr::tests {
 
 			staging_t            staging{ host, staged_options, data.path( ), folder };
 			const fake_release_t good = fake_release( "0.2.0", client_files( "0.2.0" ), seed );
-			bool                 ok   = refuses_bad_releases( staging, good, seed );
-			std::string          version;
+			if( !refuses_bad_releases( staging, good, seed ) )
+				return false;
 
-			ok = ok && good_release_stages_once( staging, good );
+			std::string version;
+
+			if( !good_release_stages_once( staging, good ) )
+				return false;
 
 			check_result_t result;
 
@@ -435,24 +462,24 @@ namespace p2sr::tests {
 			check_options_t off = staged_options;
 			off.m_install       = false;
 
-			ok = ok && check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer &&
-			     result.m_notify && result.m_install_problem.empty( );
+			if( !( check( off_data.path( ), off, result ) && result.m_state == update_state_t::newer &&
+			       result.m_notify && result.m_install_problem.empty( ) ) )
+				return false;
 
 			// a staged update no newer than the client is dropped.
 			TempFolder      newer_data{ "update_stage_newer" };
 			check_options_t updated = staged_options;
 			updated.m_current       = "0.2.0";
 
-			ok = ok && check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current &&
-			     !boot::staged_version( folder, version );
+			if( !( check( newer_data.path( ), updated, result ) && result.m_state == update_state_t::current &&
+			       !boot::staged_version( folder, version ) ) )
+				return false;
 
-			return ok && cancel_stages_nothing( staging ) && cancelled_check_is_forgotten( staging );
+			return cancel_stages_nothing( staging ) && cancelled_check_is_forgotten( staging );
 		}
 
 		// the core's side: the boot's outcome reaches the About line and the toast.
 		bool core_reports_update( const std::string& folder ) {
-			bool ok = true;
-
 			TempFolder      data{ "update_apply_data" };
 			fake_releases_t host;
 			host.m_body                = release_body( "v0.2.0" );
@@ -462,11 +489,12 @@ namespace p2sr::tests {
 			installing.m_package       = &windows_package;
 			write_file( boot::update_folder( folder ) + "/result.txt", "0.2.0\napplied\n\n" );
 			check_result_t result;
-			ok = ok && check( data.path( ), installing, result ) && result.m_updated &&
-			     result.m_state == update_state_t::current &&
-			     UpdateCheck::about_line( result, true ) == "Updated to this version. It is the latest.";
+			if( !( check( data.path( ), installing, result ) && result.m_updated &&
+			       result.m_state == update_state_t::current &&
+			       UpdateCheck::about_line( result, true ) == "Updated to this version. It is the latest." ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// the boot's swap: the new files in, the player's own files in mods/ and viewsnaps/ kept, the old ones gone
@@ -485,44 +513,48 @@ namespace p2sr::tests {
 			std::string version, problem;
 
 			// nothing marked staged yet; a development build never installs.
-			bool ok = boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
-			              boot::apply_t::nothing &&
-			          boot::mark_staged( folder, "0.2.0" ) &&
-			          boot::apply_update( folder, "0.0.0-dev.5+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
-			              boot::apply_t::nothing &&
-			          boot::staged_version( folder, version );
+			if( !( boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::nothing &&
+			       boot::mark_staged( folder, "0.2.0" ) &&
+			       boot::apply_update( folder, "0.0.0-dev.5+abc", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::nothing &&
+			       boot::staged_version( folder, version ) ) )
+				return false;
 
-			ok = ok &&
-			     boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
-			         boot::apply_t::applied &&
-			     version == "0.2.0" && text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
-			     text_of( folder + "/p2sr_core.dll" ) == "core 0.2.0" &&
-			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" && !exists( folder + "/ui/old.rml" ) &&
-			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
-			     text_of( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
-			     text_of( folder + "/viewsnaps/base/sp.json" ) == "routes 0.2.0" &&
-			     !exists( folder + "/viewsnaps/base/old.json" ) &&
-			     text_of( folder + "/viewsnaps/user/sp.json" ) == "a player's routes" &&
-			     text_of( folder + "/Uninstall.cmd" ) == "uninstall" && !exists( folder + "/Install.cmd" ) &&
-			     !boot::staged_version( folder, version ) && !exists( boot::update_folder( folder ) + "/backup" ) &&
-			     !exists( boot::update_folder( folder ) + "/applying.txt" );
+			if( !( boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::applied &&
+			       version == "0.2.0" && read_text( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
+			       read_text( folder + "/p2sr_core.dll" ) == "core 0.2.0" &&
+			       read_text( folder + "/ui/menu.rml" ) == "menu 0.2.0" && !exists( folder + "/ui/old.rml" ) &&
+			       read_text( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
+			       read_text( folder + "/mods/mine/mod.json" ) == "a player's mod" &&
+			       read_text( folder + "/viewsnaps/base/sp.json" ) == "routes 0.2.0" &&
+			       !exists( folder + "/viewsnaps/base/old.json" ) &&
+			       read_text( folder + "/viewsnaps/user/sp.json" ) == "a player's routes" &&
+			       read_text( folder + "/Uninstall.cmd" ) == "uninstall" && !exists( folder + "/Install.cmd" ) &&
+			       !boot::staged_version( folder, version ) && !exists( boot::update_folder( folder ) + "/backup" ) &&
+			       !exists( boot::update_folder( folder ) + "/applying.txt" ) ) )
+				return false;
 
 			boot::update_result_t last;
-			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && last.m_applied &&
-			     !boot::take_update_result( folder, last );
+			if( !( boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && last.m_applied &&
+			       !boot::take_update_result( folder, last ) ) )
+				return false;
 
 			// staged again, but not newer than the client that now runs: dropped.
 			for( const packed_t& file : client_files( "0.2.0" ) )
 				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
 
-			ok = ok && boot::mark_staged( folder, "0.2.0" ) &&
-			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
-			         boot::apply_t::nothing &&
-			     !boot::staged_version( folder, version );
+			if( !( boot::mark_staged( folder, "0.2.0" ) &&
+			       boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::nothing &&
+			       !boot::staged_version( folder, version ) ) )
+				return false;
 
-			ok = ok && core_reports_update( folder );
+			if( !core_reports_update( folder ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// moves ui to the backup and the staged ui in, as a swap does.
@@ -540,42 +572,44 @@ namespace p2sr::tests {
 		bool next_start_rolls_back( const std::string& folder ) {
 			std::string     version, problem;
 			std::error_code error;
-			bool            ok = true;
 
 			std::filesystem::remove( std::filesystem::u8path( folder + "/triggers" ), error );
 			put_file( boot::update_folder( folder ) + "/applying.txt", "1 ui\n0 triggers/base\n" );
 			swap_ui_in( folder, error );
-			ok = ok && !error && text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
-			     boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
-			         boot::apply_t::nothing &&
-			     text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
-			     !exists( boot::update_folder( folder ) + "/applying.txt" ) &&
-			     !exists( boot::update_folder( folder ) + "/backup" );
+			if( !( !error && read_text( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
+			       boot::apply_update( folder, "0.2.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::nothing &&
+			       read_text( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
+			       !exists( boot::update_folder( folder ) + "/applying.txt" ) &&
+			       !exists( boot::update_folder( folder ) + "/backup" ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// the same cut-off swap at a start that does install: ui back, then the whole update in.
 		bool rolls_back_then_applies( const std::string& folder, const std::vector< packed_t >& staged ) {
 			std::string     version, problem;
 			std::error_code error;
-			bool            ok = true;
 
 			for( const packed_t& file : staged )
 				put_file( boot::staged_folder( folder ) + "/" + file.m_path, file.m_data );
 
-			ok = ok && boot::mark_staged( folder, "0.2.0" );
+			if( !boot::mark_staged( folder, "0.2.0" ) )
+				return false;
+
 			put_file( boot::update_folder( folder ) + "/applying.txt", "1 ui\n" );
 			swap_ui_in( folder, error );
-			ok = ok && !error &&
-			     boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
-			         boot::apply_t::applied &&
-			     text_of( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
-			     text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
-			     text_of( folder + "/triggers/base/sp.json" ) == "triggers 0.2.0" &&
-			     !exists( boot::update_folder( folder ) + "/applying.txt" );
+			if( !( !error &&
+			       boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::applied &&
+			       read_text( folder + "/ui/menu.rml" ) == "menu 0.2.0" &&
+			       read_text( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
+			       read_text( folder + "/triggers/base/sp.json" ) == "triggers 0.2.0" &&
+			       !exists( boot::update_folder( folder ) + "/applying.txt" ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// what an older client left in staging/ goes when an update is dropped, as before each download, and at a start
@@ -617,27 +651,34 @@ namespace p2sr::tests {
 			put_file( folder + "/triggers", "not a folder" );
 
 			std::string version, problem;
-			bool        ok = boot::mark_staged( folder, "0.2.0" ) &&
-			          boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
-			              boot::apply_t::failed &&
-			          !problem.empty( );
-			ok = ok && text_of( folder + "/p2sr.exe" ) == "boot 0.1.0" &&
-			     text_of( folder + "/p2sr_core.dll" ) == "core 0.1.0" &&
-			     text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.1.0" &&
-			     text_of( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
-			     text_of( folder + "/triggers" ) == "not a folder" && boot::staged_version( folder, version ) &&
-			     version == "0.2.0" && text_of( boot::staged_folder( folder ) + "/p2sr.exe" ) == "boot 0.2.0" &&
-			     text_of( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
-			     !exists( boot::update_folder( folder ) + "/applying.txt" );
+			if( !( boot::mark_staged( folder, "0.2.0" ) &&
+			       boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
+			           boot::apply_t::failed &&
+			       !problem.empty( ) ) )
+				return false;
+
+			if( !( read_text( folder + "/p2sr.exe" ) == "boot 0.1.0" &&
+			       read_text( folder + "/p2sr_core.dll" ) == "core 0.1.0" &&
+			       read_text( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.1.0" &&
+			       read_text( folder + "/ui/menu.rml" ) == "menu 0.1.0" &&
+			       read_text( folder + "/triggers" ) == "not a folder" && boot::staged_version( folder, version ) &&
+			       version == "0.2.0" && read_text( boot::staged_folder( folder ) + "/p2sr.exe" ) == "boot 0.2.0" &&
+			       read_text( boot::staged_folder( folder ) + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0" &&
+			       !exists( boot::update_folder( folder ) + "/applying.txt" ) ) )
+				return false;
+
 			boot::update_result_t last;
-			ok = ok && boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && !last.m_applied &&
-			     !last.m_problem.empty( );
+			if( !( boot::take_update_result( folder, last ) && last.m_version == "0.2.0" && !last.m_applied &&
+			       !last.m_problem.empty( ) ) )
+				return false;
 
-			ok = ok && next_start_rolls_back( folder );
+			if( !next_start_rolls_back( folder ) )
+				return false;
 
-			ok = ok && rolls_back_then_applies( folder, staged );
+			if( !rolls_back_then_applies( folder, staged ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// the files the user data folder's root held move to cache/ once, the
@@ -650,26 +691,30 @@ namespace p2sr::tests {
 			check_result_t result;
 
 			// the first start moves them.
-			bool ok =
-			    write_file( folder.file( "update_check.json" ),
-			                R"({ "checked_at": 10, "reached": true, "latest": "0.2.0", "notified": "0.2.0" })" ) &&
-			    write_file( folder.file( "update_releases.json" ), "[]" );
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) &&
-			     result.m_state == update_state_t::newer && !result.m_notify &&
-			     !exists( folder.file( "update_check.json" ) ) && !exists( folder.file( "update_releases.json" ) ) &&
-			     exists( folder.file( "cache/update_check.json" ) ) &&
-			     exists( folder.file( "cache/update_releases.json" ) );
+			if( !( write_file( folder.file( "update_check.json" ),
+			                   R"({ "checked_at": 10, "reached": true, "latest": "0.2.0", "notified": "0.2.0" })" ) &&
+			       write_file( folder.file( "update_releases.json" ), "[]" ) ) )
+				return false;
+
+			if( !( check( folder.path( ), options( releases, "0.1.0", 1000 ), result ) &&
+			       result.m_state == update_state_t::newer && !result.m_notify &&
+			       !exists( folder.file( "update_check.json" ) ) && !exists( folder.file( "update_releases.json" ) ) &&
+			       exists( folder.file( "cache/update_check.json" ) ) &&
+			       exists( folder.file( "cache/update_releases.json" ) ) ) )
+				return false;
 
 			// the next start finds nothing to move.
-			ok = ok && check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && !result.m_notify &&
-			     !exists( folder.file( "update_check.json" ) );
+			if( !( check( folder.path( ), options( releases, "0.1.0", 1001 ), result ) && !result.m_notify &&
+			       !exists( folder.file( "update_check.json" ) ) ) )
+				return false;
 
 			// a copy an older client wrote beside the cache is dropped, the cache kept.
-			ok = ok && write_file( folder.file( "update_check.json" ), R"({ "notified": "" })" ) &&
-			     check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) && !result.m_notify &&
-			     !exists( folder.file( "update_check.json" ) );
+			if( !( write_file( folder.file( "update_check.json" ), R"({ "notified": "" })" ) &&
+			       check( folder.path( ), options( releases, "0.1.0", 1002 ), result ) && !result.m_notify &&
+			       !exists( folder.file( "update_check.json" ) ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		constexpr test_t tests[]{

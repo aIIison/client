@@ -34,26 +34,22 @@ namespace p2sr::run_mode {
 		                   static_cast< std::size_t >( reason_t::count ),
 		               "every reason needs a text" );
 
-		constexpr std::uint32_t bit( reason_t reason ) noexcept {
-			return 1u << static_cast< std::uint32_t >( reason );
-		}
-
 		constexpr std::uint32_t bit_if( bool holds, reason_t reason ) noexcept {
-			return holds ? bit( reason ) : 0u;
+			return holds ? reason_bit( reason ) : 0u;
 		}
 
 		// one reason is named; several share the general word.
 		const char* unverified_text( std::uint32_t reasons ) noexcept {
 			switch( reasons ) {
-			case bit( reason_t::fixes ):
+			case reason_bit( reason_t::fixes ):
 				return "Run \xC2\xB7 fixes not verified";
-			case bit( reason_t::mods ):
-			case bit( reason_t::content_mods ):
-			case bit( reason_t::mods ) | bit( reason_t::content_mods ):
+			case reason_bit( reason_t::mods ):
+			case reason_bit( reason_t::content_mods ):
+			case reason_bit( reason_t::mods ) | reason_bit( reason_t::content_mods ):
 				return "Run \xC2\xB7 unverified mods";
-			case bit( reason_t::plugins ):
+			case reason_bit( reason_t::plugins ):
 				return "Run \xC2\xB7 unverified plugins";
-			case bit( reason_t::modpacks ):
+			case reason_bit( reason_t::modpacks ):
 				return "Run \xC2\xB7 unverified modpack";
 			default:
 				return "Run \xC2\xB7 unverified";
@@ -64,10 +60,10 @@ namespace p2sr::run_mode {
 		// earlier in it, a test run, development commands and settings outside the rules. a content mod or modpack that
 		// isn't approved only makes the run unverified.
 		constexpr std::uint32_t not_legal_reasons =
-		    bit( reason_t::cheats ) | bit( reason_t::timescale ) | bit( reason_t::cheats_earlier ) |
-		    bit( reason_t::timescale_earlier ) | bit( reason_t::practice_earlier ) | bit( reason_t::test_mode ) |
-		    bit( reason_t::development ) | bit( reason_t::rules ) | bit( reason_t::development_build ) |
-		    bit( reason_t::instant_savestates );
+		    reason_bit( reason_t::cheats ) | reason_bit( reason_t::timescale ) | reason_bit( reason_t::cheats_earlier ) |
+		    reason_bit( reason_t::timescale_earlier ) | reason_bit( reason_t::practice_earlier ) | reason_bit( reason_t::test_mode ) |
+		    reason_bit( reason_t::development ) | reason_bit( reason_t::rules ) | reason_bit( reason_t::development_build ) |
+		    reason_bit( reason_t::instant_savestates );
 	}
 
 	bool same_badge( const badge_t& left, const badge_t& right ) noexcept {
@@ -293,9 +289,7 @@ namespace p2sr::run_mode {
 		return false;
 	}
 
-	// ---- RunMode --------------------------------------------------------------------
-
-	RunMode* RunMode::m_instance{ };
+	// -- RunMode --
 
 	RunMode::~RunMode( ) {
 		remove( );
@@ -319,7 +313,6 @@ namespace p2sr::run_mode {
 			}
 		}
 
-		m_instance  = this;
 		m_installed = true;
 
 		return true;
@@ -333,14 +326,10 @@ namespace p2sr::run_mode {
 		if( m_connected && m_sources.m_engine )
 			m_sources.m_engine->set_variable_listener( nullptr, nullptr );
 
-		if( m_instance == this )
-			m_instance = nullptr;
-
 		// back to how it began.
 		m_sources   = { };
 		m_installed = false;
 		m_connected = false;
-		m_problem   = nullptr;
 		m_frames    = 0;
 		m_cheats    = nullptr;
 		m_timescale = nullptr;
@@ -610,16 +599,9 @@ namespace p2sr::run_mode {
 		refresh( );
 	}
 
-	// the first frame: the bridge has reached the console by now. p2sr_mode
-	// lives in the bridge's registry and goes with its commands at the
-	// game's shutdown; after remove( ) it does nothing.
+	// the first frame: the bridge has reached the console by now.
 	void RunMode::connect( ) {
 		EngineBridge& engine = *m_sources.m_engine;
-		if( !engine.add_word_command( "p2sr_mode",
-		                              "Print the mode and the run badge, or switch between run and practice mode",
-		                              "run|practice", &ModeCommand ) )
-			m_problem = "run mode: the console couldn't be reached; p2sr_mode is missing";
-
 		// the game's two settings and its plugins.
 		watch( engine.find_variable( "sv_cheats" ), engine.find_variable( "host_timescale" ) );
 		set_plugins( engine.server_plugins_loaded( ) );
@@ -687,11 +669,6 @@ namespace p2sr::run_mode {
 
 			print_rules( print, context );
 		}
-
-		if( m_problem ) {
-			std::snprintf( line, sizeof( line ), "[p2sr]     - %s", m_problem );
-			print( context, line );
-		}
 	}
 
 	void RunMode::print_rules( print_fn_t print, void* context ) const {
@@ -707,11 +684,6 @@ namespace p2sr::run_mode {
 			std::snprintf( line, sizeof( line ), "[p2sr]     - %s%s", earlier ? "earlier in this run: " : "", text );
 			print( context, line );
 		}
-	}
-
-	void RunMode::ModeCommand( const sdk::CCommand& command ) {
-		if( RunMode* run_mode = m_instance )
-			run_mode->mode_command( command.ArgC( ), command.Arg( 1 ), &console_print_line, nullptr );
 	}
 
 	void RunMode::on_frame( const frame_event_t& event ) {

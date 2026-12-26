@@ -21,10 +21,10 @@ namespace p2sr::tests {
 		// the legality gate's words and the upload decision: only a
 		// timed attempt that counts goes to the boards, never in test mode.
 		bool test_cm_finish_gate( ) {
-			constexpr std::uint32_t cheats    = 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats );
-			constexpr std::uint32_t timescale = 1u << static_cast< std::uint32_t >( run_mode::reason_t::timescale );
-			constexpr std::uint32_t fixes     = 1u << static_cast< std::uint32_t >( run_mode::reason_t::fixes );
-			constexpr std::uint32_t unknown   = 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
+			constexpr std::uint32_t cheats    = run_mode::reason_bit( run_mode::reason_t::cheats );
+			constexpr std::uint32_t timescale = run_mode::reason_bit( run_mode::reason_t::timescale );
+			constexpr std::uint32_t fixes     = run_mode::reason_bit( run_mode::reason_t::fixes );
+			constexpr std::uint32_t unknown   = run_mode::reason_bit( run_mode::reason_t::game_unknown );
 			const bool              reasons   = !cm::not_counted_reason( false, 0 ) &&
 			                     text_is( cm::not_counted_reason( true, 0 ), "practice mode was on" ) &&
 			                     text_is( cm::not_counted_reason( false, cheats | fixes ), "cheats were on" ) &&
@@ -70,7 +70,8 @@ namespace p2sr::tests {
 			timer::row_players_t      players[ 3 ]{ };
 
 			for( std::size_t index = 0; index < 3; ++index )
-				timer::row_players( splits[ index ].m_split.m_name, rules, 4, hits, 4, compare, 2, players[ index ] );
+				timer::row_players( splits[ index ].m_split.m_name, { rules, 4 }, { hits, 4 }, { compare, 2 },
+				                    players[ index ] );
 
 			cm::finish_input_t input{ };
 			input.m_map         = "mp_coop_doors";
@@ -207,7 +208,7 @@ namespace p2sr::tests {
 			input.m_ticks       = 500;
 			input.m_split_count = 1;
 			input.m_saved       = false;
-			input.m_check       = { false, true, false, 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
+			input.m_check       = { false, true, false, run_mode::reason_bit( run_mode::reason_t::cheats ) };
 			cm::build_finish( input, view );
 			const bool cheated = !view.m_new_pb && !view.m_saved && view.m_has_delta && !view.m_behind &&
 			                     text_is( view.m_pb_label, "PB" ) &&

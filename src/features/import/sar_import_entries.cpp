@@ -1,5 +1,6 @@
 #include "sar_import_screen.h"
 
+#include "display_format.h"
 #include "files.h"
 #include "settings/row_conditions.h"
 #include "settings/settings_keys.h"
@@ -101,8 +102,9 @@ namespace p2sr::sar_import {
 			// every line, trimmed.
 			std::size_t start = 0;
 			while( start <= text.size( ) ) {
-				const std::size_t end = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
-				lines.push_back( trim( text.substr( start, end - start ) ) );
+				const std::size_t end  = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
+				const std::string line = text.substr( start, end - start );
+				lines.push_back( trim( line ) );
 				start = end + 1;
 			}
 
@@ -128,6 +130,21 @@ namespace p2sr::sar_import {
 		list_skipped( lines );
 	}
 
+	namespace {
+		// the first of the files with the name, among the first count of them; -1 without one.
+		std::int32_t index_of_file( const std::vector< cfg_file_t >& files, std::size_t count, const std::string& name ) {
+			if( name.empty( ) )
+				return -1;
+
+			for( std::size_t index = 0; index < count; ++index ) {
+				if( equal_without_case( files[ index ].m_name, name.c_str( ) ) )
+					return static_cast< std::int32_t >( index );
+			}
+
+			return -1;
+		}
+	}
+
 	// the files, each under the one that runs it.
 	void SarImportScreen::list_files( ) {
 		std::vector< entry_t >& files = entries( section_t::files );
@@ -138,12 +155,10 @@ namespace p2sr::sar_import {
 			entry.m_title = file.m_name;
 			entry.m_main  = file.m_note;
 
-			for( const std::string& runner : { file.m_runner, file.m_parent } ) {
-				for( std::size_t index = 0; entry.m_parent < 0 && !runner.empty( ) && index < files.size( ); ++index ) {
-					if( equal_without_case( m_files[ index ].m_name, runner.c_str( ) ) )
-						entry.m_parent = static_cast< std::int32_t >( index );
-				}
-			}
+			entry.m_parent = index_of_file( m_files, files.size( ), file.m_runner );
+
+			if( entry.m_parent < 0 )
+				entry.m_parent = index_of_file( m_files, files.size( ), file.m_parent );
 
 			entry.m_depth = entry.m_parent >= 0 ? files[ static_cast< std::size_t >( entry.m_parent ) ].m_depth + 1 : 0;
 			files.push_back( std::move( entry ) );
@@ -195,7 +210,7 @@ namespace p2sr::sar_import {
 			entry.m_main  = action.m_summary;
 
 			if( action.m_action.m_place.m_where != settings::only_in::anywhere )
-				entry.m_main += middle_dot + std::string{ "only in " } + place_text( action.m_action.m_place.m_where );
+				entry.m_main += display::middle_dot + std::string{ "only in " } + place_text( action.m_action.m_place.m_where );
 
 			entry.m_id = line_id( action );
 			lines.place( entry, action.m_from );
@@ -207,7 +222,7 @@ namespace p2sr::sar_import {
 		for( const triggers::trigger_set_t& set : m_plan.m_triggers ) {
 			entry_t entry;
 			entry.m_title = set.m_name;
-			entry.m_main  = count_text( set.m_rules.size( ), "trigger", "triggers" );
+			entry.m_main  = display::count_text( set.m_rules.size( ), "trigger", "triggers" );
 			entry.m_sub   = first_three( set.m_maps );
 			entry.m_id    = line_id( set );
 			entries( section_t::triggers ).push_back( std::move( entry ) );
@@ -223,7 +238,7 @@ namespace p2sr::sar_import {
 			entry.m_main  = settings::place_label( change.m_place, true ) + ": " + change.m_value_label;
 
 			if( change.m_normal_off )
-				entry.m_main += middle_dot + std::string{ "Off elsewhere" };
+				entry.m_main += display::middle_dot + std::string{ "Off elsewhere" };
 
 			entry.m_sub = first_three( change.m_place.m_maps );
 			entry.m_id  = line_id( change );

@@ -8,7 +8,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 
 // what the challenge mode browser and its panel show: chamber names and places,
 // the table, the PB history and one chamber's numbers.
@@ -80,9 +79,10 @@ namespace p2sr::cm {
 		}
 
 		const cm_map_t& map = cm_maps[ index ];
-		std::snprintf( buffer, size, "Chamber %02u \xC2\xB7 %s %u",
-		               static_cast< unsigned >( chamber_number( static_cast< std::size_t >( index ) ) ),
-		               chapter_kind( map.m_mode ), static_cast< unsigned >( map.m_chapter ) );
+		char            number[ 8 ];
+		display::format_chamber_number( chamber_number( static_cast< std::size_t >( index ) ), number, sizeof( number ) );
+		std::snprintf( buffer, size, "Chamber %s \xC2\xB7 %s %u", number, chapter_kind( map.m_mode ),
+		               static_cast< unsigned >( map.m_chapter ) );
 	}
 
 	bool in_chapter( const cm_map_t& map, std::size_t chapter ) noexcept {
@@ -94,8 +94,9 @@ namespace p2sr::cm {
 	                      std::size_t size ) noexcept {
 		// a search says how many it found.
 		if( search && search[ 0 ] ) {
-			std::snprintf( buffer, size, "%u chamber%s match \xE2\x80\x9C%s\xE2\x80\x9D",
-			               static_cast< unsigned >( matches ), matches == 1 ? "" : "s", search );
+			copy_text( buffer, size,
+			           display::count_text( matches, "chamber", "chambers" ) + " match \xE2\x80\x9C" + search +
+			               "\xE2\x80\x9D" );
 
 			return;
 		}
@@ -149,8 +150,8 @@ namespace p2sr::cm {
 			const chamber_stats_t stats = read_stats( store, map.m_file );
 			const std::int32_t    pb    = stats.m_pb_ticks;
 
-			row.m_has_pb   = pb != no_time;
-			row.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
+			row.m_has_pb = pb != no_time;
+			display::format_number( stats.m_attempts, row.m_attempts, sizeof( row.m_attempts ) );
 			display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
 			display::format_time( entry.m_world_record_ticks, row.m_world_record, sizeof( row.m_world_record ) );
 			row.m_has_gap = display::format_gap( pb, entry.m_world_record_ticks, row.m_gap, sizeof( row.m_gap ),
@@ -354,7 +355,7 @@ namespace p2sr::cm {
 			// its rows.
 			for( std::size_t row = 0; row < detail.m_history_count; ++row ) {
 				history_row_t& out = detail.m_history[ row ];
-				timer::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
+				display::format_time( merged[ row ].m_ticks, out.m_time, sizeof( out.m_time ) );
 				display::format_date( merged[ row ].m_set_at, out.m_date, sizeof( out.m_date ) );
 				copy_text( out.m_source, source_text( merged[ row ] ) );
 			}
@@ -434,7 +435,7 @@ namespace p2sr::cm {
 	}
 
 	bool coop_map( const char* map ) noexcept {
-		return map && std::strncmp( map, "mp_coop_", 8 ) == 0;
+		return map && starts_with( map, "mp_coop_" );
 	}
 
 	bool coop_partner_ready( coop_role_t role, coop_partner_t partner ) noexcept {

@@ -1,17 +1,16 @@
 #include "frame_recorder.h"
 
+#include "bytes.h"
+#include "clock.h"
+#include "files.h"
+
 #include <chrono>
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
+#include <string>
 #include <thread>
 
 namespace p2sr {
 	namespace {
-		double now_seconds( ) noexcept {
-			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
-		}
-
 		// -- the QOI image --
 
 		struct rgb_t {
@@ -23,11 +22,6 @@ namespace p2sr {
 				return m_r == other.m_r && m_g == other.m_g && m_b == other.m_b;
 			}
 		};
-
-		void put_be32( std::vector< std::uint8_t >& out, std::uint32_t value ) {
-			for( int shift = 24; shift >= 0; shift -= 8 )
-				out.push_back( static_cast< std::uint8_t >( value >> shift ) );
-		}
 
 		// writes pixels as QOI chunks, each the shortest that says how it
 		// follows from the ones before it.
@@ -49,9 +43,8 @@ namespace p2sr {
 
 				// seen a while ago: its place in the table. the hash counts alpha as 255.
 				const std::size_t hash = ( pixel.m_r * 3u + pixel.m_g * 5u + pixel.m_b * 7u + 255u * 11u ) % 64u;
-				if( m_seen_set[ hash ] && m_seen[ hash ] == pixel ) {
+				if( m_seen_set[ hash ] && m_seen[ hash ] == pixel )
 					m_out.push_back( static_cast< std::uint8_t >( hash ) );
-				}
 				else {
 					m_seen[ hash ]     = pixel;
 					m_seen_set[ hash ] = true;
@@ -211,7 +204,7 @@ namespace p2sr {
 		}
 
 		if( m_stop && m_recording )
-			end( now_seconds( ) );
+			end( steady_seconds( ) );
 
 		m_stop = false;
 	}
@@ -223,7 +216,7 @@ namespace p2sr {
 
 	void FrameRecorder::record( IDirect3DDevice9* device ) {
 		// was that the last of the seconds asked for?
-		const double now     = now_seconds( );
+		const double now     = steady_seconds( );
 		const double elapsed = now - m_started;
 		if( m_seconds > 0.0 && elapsed >= m_seconds ) {
 			end( now );
@@ -280,7 +273,7 @@ namespace p2sr {
 		m_dropped         = 0;
 		m_skipped         = 0;
 		m_longest         = 0.0;
-		m_started         = now_seconds( );
+		m_started         = steady_seconds( );
 		m_ended           = m_started;
 
 		if( !m_recording ) {
@@ -447,11 +440,8 @@ namespace p2sr {
 
 			// the recording is over; the last writer out leaves its summary.
 			if( shared->m_done.load( std::memory_order_acquire ) ) {
-				if( shared->m_writers.fetch_sub( 1, std::memory_order_acq_rel ) == 1 ) {
-					std::ofstream summary{ std::filesystem::u8path( shared->m_prefix + ".txt" ),
-					                       std::ios::binary | std::ios::trunc };
-					summary << shared->m_summary;
-				}
+				if( shared->m_writers.fetch_sub( 1, std::memory_order_acq_rel ) == 1 )
+					write_file( shared->m_prefix + ".txt", shared->m_summary );
 
 				return;
 			}
@@ -469,7 +459,6 @@ namespace p2sr {
 		char suffix[ 32 ];
 		std::snprintf( suffix, sizeof( suffix ), "_%05lld.qoi", static_cast< long long >( slot.m_step ) );
 
-		std::ofstream file{ std::filesystem::u8path( shared.m_prefix + suffix ), std::ios::binary | std::ios::trunc };
-		file.write( reinterpret_cast< const char* >( image.data( ) ), static_cast< std::streamsize >( image.size( ) ) );
+		write_file( shared.m_prefix + suffix, { image.begin( ), image.end( ) } );
 	}
 }

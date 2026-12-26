@@ -1,4 +1,3 @@
-// the old key settings and commands, moved into the game's binds.
 #include "old_keys.h"
 
 #include "find_or_add.h"
@@ -9,6 +8,7 @@
 #include <cstring>
 #include <string>
 
+// the old key settings and commands, moved into the game's binds.
 namespace p2sr::game_options {
 	std::string current_command( const std::string& command ) {
 		for( const old_command_t& old : old_commands ) {
@@ -91,13 +91,6 @@ namespace p2sr::game_options {
 		bool free_key( const char* held ) noexcept {
 			return !held || !held[ 0 ] || std::strcmp( held, "swap_ss_input" ) == 0;
 		}
-
-		// added (never listed) so the values a file kept are read; state, so the mark and the old values
-		// are written together.
-		setting_id_t add_kept( Config& config, setting_info_t info ) {
-			info.m_store = setting_store_t::state;
-			return find_or_add( config, info );
-		}
 	}
 
 	std::size_t move_old_commands( const sources_t& sources ) {
@@ -108,7 +101,7 @@ namespace p2sr::game_options {
 		if( !sources.m_binding || !sources.m_command )
 			return 0;
 
-		// the mark that the move is done.
+		// the mark that the move is done, kept with the old values so they are written together.
 		setting_info_t mark{ };
 		mark.m_name        = old_keys_moved_setting;
 		mark.m_owner       = "client";
@@ -117,7 +110,7 @@ namespace p2sr::game_options {
 		mark.m_description = "Whether the client's old key settings became game binds.";
 		mark.m_type        = setting_type_t::toggle;
 
-		const setting_id_t moved = add_kept( config, mark );
+		const setting_id_t moved = find_or_add_old( config, mark );
 		if( moved == invalid_setting || config.toggle( moved ) )
 			return 0;
 
@@ -134,8 +127,8 @@ namespace p2sr::game_options {
 			info.m_type        = setting_type_t::key;
 			info.m_default     = static_cast< double >( not_named );
 
-			const setting_id_t setting = add_kept( config, info );
-			const std::int32_t named   = setting != invalid_setting ? config.key( setting ) : settings::key_none;
+			const setting_id_t setting = find_or_add_old( config, info );
+			const std::int32_t named   = setting != invalid_setting ? config.key( setting ) : sdk::KEY_NONE;
 
 			// back to its default, which the file leaves out.
 			config.reset( setting );
@@ -143,7 +136,7 @@ namespace p2sr::game_options {
 			// the key the file names, or else the one a first start may give it.
 			const bool         picked = named != not_named;
 			const std::int32_t code   = picked ? named : old.m_default;
-			if( code == settings::key_none )
+			if( code == sdk::KEY_NONE )
 				continue;
 
 			// bound, unless the key does it already.

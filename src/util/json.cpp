@@ -314,34 +314,6 @@ namespace p2sr::json {
 				return true;
 			}
 
-			static void append_utf8( std::string& out, std::uint32_t code_point ) {
-				// ASCII is one byte.
-				if( code_point < 0x80 ) {
-					out += static_cast< char >( code_point );
-					return;
-				}
-
-				// the lead byte says how many follow, and holds the first bits.
-				int trail{ };
-
-				if( code_point < 0x800 ) {
-					trail = 1;
-					out += static_cast< char >( 0xC0 | ( code_point >> 6 ) );
-				}
-				else if( code_point < 0x10000 ) {
-					trail = 2;
-					out += static_cast< char >( 0xE0 | ( code_point >> 12 ) );
-				}
-				else {
-					trail = 3;
-					out += static_cast< char >( 0xF0 | ( code_point >> 18 ) );
-				}
-
-				// each one that follows holds six more.
-				while( trail-- > 0 )
-					out += static_cast< char >( 0x80 | ( ( code_point >> ( trail * 6 ) ) & 0x3F ) );
-			}
-
 			// -- numbers --
 
 			// parsed by hand: strtod depends on the process locale, which the game may change.
@@ -562,9 +534,8 @@ namespace p2sr::json {
 				std::snprintf( escape, sizeof( escape ), "\\u%04x", byte );
 				out += escape;
 			}
-			else {
+			else
 				out += character;
-			}
 		}
 
 		return out + "\"";
@@ -573,7 +544,7 @@ namespace p2sr::json {
 	// -- the writer --
 
 	// what comes before a value: nothing after its key, else a comma and a line of its own.
-	void writer_t::value_prefix( ) {
+	void Writer::value_prefix( ) {
 		if( m_after_key ) {
 			m_after_key = false;
 			return;
@@ -592,13 +563,13 @@ namespace p2sr::json {
 		m_text.append( m_levels.size( ) * 2, ' ' );
 	}
 
-	void writer_t::open( char bracket ) {
+	void Writer::open( char bracket ) {
 		value_prefix( );
 		m_text += bracket;
 		m_levels.push_back( { false } );
 	}
 
-	void writer_t::close( char bracket ) {
+	void Writer::close( char bracket ) {
 		// an empty container stays on one line.
 		const bool filled = !m_levels.empty( ) && m_levels.back( ).m_filled;
 
@@ -613,39 +584,39 @@ namespace p2sr::json {
 		m_text += bracket;
 	}
 
-	void writer_t::begin_object( ) {
+	void Writer::begin_object( ) {
 		open( '{' );
 	}
 
-	void writer_t::end_object( ) {
+	void Writer::end_object( ) {
 		close( '}' );
 	}
 
-	void writer_t::begin_array( ) {
+	void Writer::begin_array( ) {
 		open( '[' );
 	}
 
-	void writer_t::end_array( ) {
+	void Writer::end_array( ) {
 		close( ']' );
 	}
 
-	void writer_t::key( const std::string& name ) {
+	void Writer::key( const std::string& name ) {
 		value_prefix( );
 		m_text += quoted( name ) + ": ";
 		m_after_key = true;
 	}
 
-	void writer_t::string( const std::string& text ) {
+	void Writer::string( const std::string& text ) {
 		value_prefix( );
 		m_text += quoted( text );
 	}
 
-	void writer_t::integer( std::int64_t value ) {
+	void Writer::integer( std::int64_t value ) {
 		value_prefix( );
 		m_text += std::to_string( value );
 	}
 
-	void writer_t::number( double value ) {
+	void Writer::number( double value ) {
 		value_prefix( );
 
 		// JSON has no infinity and no NaN.
@@ -664,32 +635,32 @@ namespace p2sr::json {
 		m_text += text;
 	}
 
-	void writer_t::boolean( bool flag ) {
+	void Writer::boolean( bool flag ) {
 		value_prefix( );
 		m_text += flag ? "true" : "false";
 	}
 
-	void writer_t::null( ) {
+	void Writer::null( ) {
 		value_prefix( );
 		m_text += "null";
 	}
 
-	void writer_t::member( const std::string& name, const std::string& text ) {
+	void Writer::member( const std::string& name, const std::string& text ) {
 		key( name );
 		string( text );
 	}
 
-	void writer_t::member( const std::string& name, const char* text ) {
+	void Writer::member( const std::string& name, const char* text ) {
 		key( name );
 		string( text );
 	}
 
-	void writer_t::member( const std::string& name, std::int64_t value ) {
+	void Writer::member( const std::string& name, std::int64_t value ) {
 		key( name );
 		integer( value );
 	}
 
-	void writer_t::member( const std::string& name, bool flag ) {
+	void Writer::member( const std::string& name, bool flag ) {
 		key( name );
 		boolean( flag );
 	}

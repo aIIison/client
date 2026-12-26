@@ -1,6 +1,6 @@
-#include "callback.h"
 #include "sample_triggers.h"
 
+#include "callback.h"
 #include "files.h"
 #include "run/ghost.h"
 #include "hud/share_code.h"

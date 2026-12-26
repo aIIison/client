@@ -55,4 +55,4 @@ meets the trigger's; between two demo positions the crossing is placed along the
 them. Checked against Portal Gun's WR (SAR demo, 166711), whose board segments came from SAR's
 own timing: Door Trigger 306 ticks (board 306), Drop Trigger 579 (580), Portal Entry 838 (838),
 Portal Passthrough 898 (898), Orange Portal Trigger 1211 (1212), End Door Trigger 1280 (1280)
-(`tests/test_boards.cpp: test_demo_rules_shipped`, with `P2SR_TEST_GAME` and `P2SR_TEST_DEMOS`).
+(`tests/test_demo_rules.cpp: test_demo_rules_shipped`, with `P2SR_TEST_GAME` and `P2SR_TEST_DEMOS`).

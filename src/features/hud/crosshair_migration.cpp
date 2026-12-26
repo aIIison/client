@@ -3,6 +3,7 @@
 #include "crosshair.h"
 #include "crosshair_shapes.h"
 #include "feature_table.h"
+#include "setting_info.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,10 +27,6 @@ namespace p2sr::crosshair {
 
 		value_t number_value( double number ) {
 			return { number, {} };
-		}
-
-		bool stores_text( const setting_info_t& info ) noexcept {
-			return info.m_type == setting_type_t::text || info.m_type == setting_type_t::choice;
 		}
 
 		// the value where place holds, or the setting's own for none or
@@ -68,19 +65,19 @@ namespace p2sr::crosshair {
 
 		// what the combinations read besides the values: a picture's width.
 		struct picture_widths_t {
-			picture_width_fn m_width;
-			void*            m_context;
+			picture_width_fn_t m_width;
+			void*              m_context;
 		};
 
 		// a new setting's value from its own value and the old ones', in the order
 		// its fold_t lists them.
-		using combine_fn = value_t ( * )( const value_t* values, const picture_widths_t& widths );
+		using combine_fn_t = value_t ( * )( const value_t* values, const picture_widths_t& widths );
 
 		// a new setting and the old ones folded into it; null ends the list early.
 		struct fold_t {
-			const char* m_target;
-			const char* m_sources[ 3 ];
-			combine_fn  m_combine;
+			const char*  m_target;
+			const char*  m_sources[ 3 ];
+			combine_fn_t m_combine;
 		};
 
 		// a number setting set to value by its type; false when it refuses it.
@@ -259,7 +256,9 @@ namespace p2sr::crosshair {
 			if( height > 0.0 )
 				across = across * resolution_height / height;
 
-			return number_value( std::clamp( std::round( across ), 1.0, static_cast< double >( row.m_maximum ) ) );
+			const double most = row.m_maximum;
+
+			return number_value( std::clamp( std::round( across ), 1.0, most ) );
 		}
 
 		// in this order: the size reads the style folded before it.
@@ -273,7 +272,7 @@ namespace p2sr::crosshair {
 		};
 	}
 
-	bool migrate_settings( Config& config, picture_width_fn picture_width, void* context ) {
+	bool migrate_settings( Config& config, picture_width_fn_t picture_width, void* context ) {
 		// was it done before?
 		const setting_id_t version = config.find( settings_version_setting );
 		if( version == invalid_setting || config.integer( version ) >= settings_version )

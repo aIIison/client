@@ -1,4 +1,3 @@
-// the settings screen: its list's document, keyboard and rows, and what a row opens.
 #include "settings_screen.h"
 
 #include "elements/number_steps.h"
@@ -12,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 
+// the settings screen: its list's document, keyboard and rows, and what a row opens.
 namespace p2sr::settings {
 	namespace {
 		// the row fields RML binds: {{ row.label }}, row.on and so on.
@@ -152,7 +152,8 @@ namespace p2sr::settings {
 
 	// the chosen percent, 0 for Auto (atoi of "auto").
 	void SettingsScreen::apply_interface_scale( ) const {
-		ui_scale_percent.store( std::atoi( m_config.text( m_interface_scale ) ), std::memory_order_relaxed );
+		const std::int32_t percent = std::atoi( m_config.text( m_interface_scale ) );
+		g_ui_scale_percent.store( percent, std::memory_order_relaxed );
 	}
 
 	void SettingsScreen::refresh( ) {
@@ -242,18 +243,14 @@ namespace p2sr::settings {
 			shown_model( ).cancel_capture( );
 			publish( );
 		}
-		else if( m_values.showing( ) ) {
+		else if( m_values.showing( ) )
 			m_values.close( );
-		}
-		else if( m_places.showing( ) ) {
+		else if( m_places.showing( ) )
 			m_places.close( );
-		}
-		else if( m_search.searching( ) ) {
+		else if( m_search.searching( ) )
 			end_search( );
-		}
-		else {
+		else
 			return false;
-		}
 
 		return true;
 	}

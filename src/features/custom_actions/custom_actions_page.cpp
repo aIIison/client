@@ -1,4 +1,3 @@
-// Custom actions on Keys & mouse: the list, what its editor shows, and Escape.
 #include "custom_actions_page.h"
 
 #include "callback.h"
@@ -9,10 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstring>
 #include <iterator>
 
+// Custom actions on Keys & mouse: the list, what its editor shows, and Escape.
 namespace p2sr::custom_actions {
 	namespace {
 		// the tables as the screen reads them.
@@ -59,6 +57,7 @@ namespace p2sr::custom_actions {
 	bool CustomActionsPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_actions || !sources.m_rows )
 			return false;
 
@@ -267,7 +266,7 @@ namespace p2sr::custom_actions {
 		if( m_sources.m_keys )
 			keys = m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) );
 
-		copy_text( row.m_keys, keys.empty( ) ? "No key" : keys.c_str( ) );
+		copy_text( row.m_keys, keys.empty( ) ? "Not bound" : keys.c_str( ) );
 	}
 
 	std::string CustomActionsPage::steps_text( std::uint32_t id ) const {
@@ -325,7 +324,7 @@ namespace p2sr::custom_actions {
 		if( !m_where[ 0 ] )
 			copy_text( m_where, "Anywhere" );
 
-		copy_text( m_keys, m_edit_index >= 0 ? m_rows[ static_cast< std::size_t >( m_edit_index ) ].m_keys : "No key" );
+		copy_text( m_keys, m_edit_index >= 0 ? m_rows[ static_cast< std::size_t >( m_edit_index ) ].m_keys : "Not bound" );
 
 		// its steps, and the search when it is open.
 		for( const step_t& step : action->m_steps ) {
@@ -417,6 +416,7 @@ namespace p2sr::custom_actions {
 			const step_row_t& row = m_step_rows[ index ];
 			if( !matches( row ) )
 				continue;
+
 			if( m_pick_count >= m_picks.size( ) ) {
 				m_more = true;
 				break;
@@ -527,22 +527,18 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::escape( ) {
-		if( m_menu.showing( ) ) {
+		if( m_menu.showing( ) )
 			m_menu.close( );
-		}
-		else if( m_picking || m_remap_capture ) {
+		else if( m_picking || m_remap_capture )
 			close_picker( );
-		}
-		else if( m_confirm >= 0 ) {
+		else if( m_confirm >= 0 )
 			cancel_delete( );
-		}
 		else if( m_editing ) {
 			m_editing = 0;
 			publish( );
 		}
-		else {
+		else
 			return false;
-		}
 
 		return true;
 	}

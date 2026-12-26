@@ -21,7 +21,7 @@ namespace p2sr::demos {
 
 		struct reading_t {
 			DemoEntities                   m_entities;
-			laser_t                        m_lasers[ max_entities ]{ };
+			laser_t                        m_lasers[ sdk::MAX_EDICTS ]{ };
 			std::vector< laser_strike_t >* m_out{ };
 			std::int32_t                   m_last{ -1 };  // the tick of the packet before
 		};
@@ -33,7 +33,7 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t index, const send_prop_t& prop, const prop_value_t& value ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
-			if( index < 0 || static_cast< std::size_t >( index ) >= max_entities )
+			if( index < 0 || static_cast< std::size_t >( index ) >= sdk::MAX_EDICTS )
 				return;
 
 			// is it a laser?
@@ -72,7 +72,7 @@ namespace p2sr::demos {
 			// only a packet right after the one before has the think's own tick.
 			const bool next_tick = tick >= 0 && tick == reading.m_last + 1;
 
-			for( std::size_t index = 0; index < max_entities; ++index ) {
+			for( std::size_t index = 0; index < sdk::MAX_EDICTS; ++index ) {
 				laser_t& laser = reading.m_lasers[ index ];
 
 				if( !laser.m_laser )

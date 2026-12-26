@@ -24,8 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include <sqlite3.h>
-
 namespace p2sr::tests {
 	namespace {
 		// --- the first start's import ---
@@ -170,27 +168,7 @@ namespace p2sr::tests {
 			}
 
 			std::int64_t count( const char* sql ) const {
-				sqlite3*      database{ };
-				sqlite3_stmt* statement{ };
-				std::int64_t  value = -1;
-
-				const auto path = m_folder.file( store_file_name );
-				if( sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READONLY, nullptr ) == SQLITE_OK &&
-				    sqlite3_prepare_v2( database, sql, -1, &statement, nullptr ) == SQLITE_OK &&
-				    sqlite3_step( statement ) == SQLITE_ROW )
-					value = sqlite3_column_int64( statement, 0 );
-
-				sqlite3_finalize( statement );
-				sqlite3_close_v2( database );
-
-				return value;
-			}
-
-			// cached_response waits until every queued store write landed.
-			void flush( ) const {
-				std::string  body;
-				std::int64_t fetched_at{ };
-				m_store.cached_response( "flush", body, fetched_at );
+				return query_number( m_folder.file( store_file_name ), sql );
 			}
 		};
 
@@ -270,7 +248,7 @@ namespace p2sr::tests {
 		bool import_repeats_without_doubles( import_rig_t& rig, std::int64_t history_rows ) {
 			const bool again = rig.m_boards.import_again( ) && rig.wait_import( ) &&
 			                   rig.m_boards.board_import( ).state( ) == boards::import_state_t::done;
-			rig.flush( );
+			flush( rig.m_store );
 			const bool once = again && rig.count( "select count( * ) from board_pbs" ) == 3 &&
 			                  rig.count( "select count( * ) from pb_history" ) == history_rows &&
 			                  rig.count( "select count( * ) from golds" ) == 5;
@@ -300,7 +278,7 @@ namespace p2sr::tests {
 			    rig.m_boards.board_import( ).state( ) != boards::import_state_t::done )
 				return false;
 
-			rig.flush( );
+			flush( rig.m_store );
 
 			const bool pbs = imported_pbs( rig );
 
@@ -364,7 +342,7 @@ namespace p2sr::tests {
 			const split_t splits[]{
 			    { "Door Trigger", 360 }, { "Cube Area", 560 }, { "Catapult Trigger", 750 }, { "Ending Area", 900 } };
 			rig.m_store.record_attempt( attempt, splits, 4 );
-			rig.flush( );
+			flush( rig.m_store );
 
 			// the local run is the PB, and its splits the golds.
 			chamber_stats_t stats{ };
@@ -381,7 +359,7 @@ namespace p2sr::tests {
 
 		// the local run is as it was recorded, and nothing of the board's is stored.
 		bool local_run_untouched( import_rig_t& rig ) {
-			rig.flush( );
+			flush( rig.m_store );
 			chamber_stats_t stats{ };
 			pb_t            history[ 4 ]{ };
 
@@ -410,7 +388,7 @@ namespace p2sr::tests {
 			attempt.m_ticks      = 1000;
 			attempt.m_started_at = g_board_now;
 			rig.m_store.record_attempt( attempt, nullptr, 0 );
-			rig.flush( );
+			flush( rig.m_store );
 
 			const auto untouched = [ & ] { return local_run_untouched( rig ); };
 

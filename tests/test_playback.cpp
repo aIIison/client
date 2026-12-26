@@ -560,11 +560,12 @@ namespace p2sr::tests {
 
 		// a demo file that is only a header, saying how many ticks it is long.
 		std::string write_demo_header( const TempFolder& folder, const char* name, std::int32_t ticks ) {
-			std::string header( demos::header_size, '\0' );
-			std::memcpy( &header[ 0 ], demos::demo_magic, sizeof( demos::demo_magic ) );
-			std::memcpy( &header[ 8 + 4 + 4 + 4 * 260 + 4 ], &ticks, sizeof( ticks ) );
+			sdk::demoheader_t header{ };
+			std::memcpy( header.demofilestamp, sdk::DEMO_HEADER_ID, sizeof( header.demofilestamp ) );
+			header.playback_ticks = ticks;
+
 			const std::string path = folder.file( name );
-			write_file( path, header );
+			write_file( path, std::string( reinterpret_cast< const char* >( &header ), sizeof( header ) ) );
 
 			return path;
 		}
@@ -679,10 +680,6 @@ namespace p2sr::tests {
 			std::int32_t  m_demo_tick{ };
 			std::uint32_t m_ends{ };
 		};
-
-		bool accept_command( void*, const char* ) {
-			return true;
-		}
 
 		std::int32_t ending_demo_tick( void* context ) {
 			return static_cast< ending_game_t* >( context )->m_demo_tick;
@@ -1036,7 +1033,7 @@ namespace p2sr::tests {
 		bool leave_question_closes_with_the_demo( playback_rig_t& rig ) {
 			auto& [ ui, events, commands, controls, registry, state ] = rig;
 
-			// the question closes with the demo
+			// the question closes with the demo.
 			state.m_demo_playback = false;
 			rig.frame( );
 			state.m_demo_playback = true;

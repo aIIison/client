@@ -59,6 +59,7 @@ namespace p2sr::os {
 			void give( std::size_t index, std::size_t key ) noexcept {
 				if( key == no_key || m_taken[ key ] || m_places[ index ] != 0 )
 					return;
+
 				if( sdl_places[ index ].m_us == 0 || sdl_places[ key ].m_us == 0 )
 					return;
 

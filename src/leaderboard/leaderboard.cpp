@@ -24,10 +24,6 @@ namespace p2sr {
 		// the largest JSON answer accepted; the biggest board is a few hundred KB.
 		constexpr std::size_t max_body{ 16 * 1024 * 1024 };
 
-		os::http_response_t system_transport( void*, const os::http_request_t& request ) {
-			return os::http_get( request );
-		}
-
 		// only http and https bases are used, with a host after the scheme; anything else falls back.
 		bool usable_base( const std::string& base ) {
 			const bool web = starts_with( base, "https://" ) || starts_with( base, "http://" );
@@ -163,6 +159,10 @@ namespace p2sr {
 	void Leaderboard::set_clock( clock_fn_t clock, void* context ) noexcept {
 		m_clock         = clock;
 		m_clock_context = context;
+	}
+
+	os::http_response_t Leaderboard::system_transport( void*, const os::http_request_t& request ) {
+		return os::http_get( request );
 	}
 
 	// -- asking --

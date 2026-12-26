@@ -2,6 +2,8 @@
 
 #include "demo_reader.h"
 #include "demos/demos.h"
+#include "server/edict.h"
+#include "server/user_command.h"
 
 #include <algorithm>
 #include <cstring>
@@ -9,9 +11,6 @@
 // a demo's user commands, unpacked field by field.
 namespace p2sr::demos {
 	namespace {
-		constexpr std::size_t weapon_bits{ 11 };
-		constexpr std::size_t weapon_subtype_bits{ 6 };
-
 		// a command's bits, lowest first; reading past the end fails.
 		struct command_bits_t {
 			bool read( std::size_t count, std::uint32_t& value ) noexcept {
@@ -75,17 +74,17 @@ namespace p2sr::demos {
 
 			std::uint32_t weapon{ };
 
-			if( !bits.read( weapon_bits, weapon ) )
+			if( !bits.read( sdk::MAX_EDICT_BITS, weapon ) )
 				return false;
 
 			out.m_weapon = static_cast< std::uint16_t >( weapon );
 
-			return bits.field( weapon_subtype_bits, out.m_weapon_subtype );
+			return bits.field( sdk::WEAPON_SUBTYPE_BITS, out.m_weapon_subtype );
 		}
 
 		// false, and not whole, when a command breaks off.
 		bool take_usercmd( const frame_t& frame, std::vector< demo_usercmd_t >& commands, bool& whole ) {
-			if( frame.m_command != command_user_command || frame.m_tick < 0 )
+			if( frame.m_command != sdk::dem_usercmd || frame.m_tick < 0 )
 				return true;
 
 			demo_usercmd_t command{ };
@@ -138,13 +137,13 @@ namespace p2sr::demos {
 	bool read_usercmds( const std::uint8_t* bytes, std::size_t size, std::vector< demo_usercmd_t >& commands ) {
 		commands.clear( );
 
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
 		bool       whole{ true };
-		const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+		const bool walked = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false, [ & ]( const frame_t& frame ) {
 			return take_usercmd( frame, commands, whole );
 		} );
 

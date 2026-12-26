@@ -1,4 +1,4 @@
-﻿#include "toast_stack.h"
+#include "toast_stack.h"
 #include "run/attempts.h"
 #include "display_format.h"
 #include "hud/hud.h"
@@ -23,13 +23,13 @@
 #include "window.h"
 
 #include <cmath>
-#include <cstdio>
-#include <string>
-#include <thread>
-#include <functional>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <functional>
+#include <string>
+#include <thread>
 #include <vector>
 
 #include <RmlUi/Core.h>
@@ -179,18 +179,18 @@ namespace p2sr::tests {
 		// the HUD keeps the height / 900 it always had, whatever the
 		// Interface scale, so players' HUD layouts and sizes don't change.
 		bool test_hud_dp_ratio( ) {
-			const auto close = []( float a, float b ) { return a > b - 0.001f && a < b + 0.001f; };
-			bool       ok    = true;
+			const auto close  = []( float a, float b ) { return a > b - 0.001f && a < b + 0.001f; };
+			bool       passed = true;
 
 			for( const std::int32_t percent : { 0, 80, 150 } ) {
-				ui_scale_percent.store( percent );
-				ok = ok && close( ui_hud_dp_ratio( 900.0f ), 1.0f ) && close( ui_hud_dp_ratio( 1080.0f ), 1.2f ) &&
-				     close( ui_hud_dp_ratio( 1440.0f ), 1.6f ) && close( ui_hud_dp_ratio( 720.0f ), 0.8f ) &&
-				     close( ui_hud_dp_ratio( 0.0f ), 1.0f );
+				g_ui_scale_percent.store( percent );
+				passed = passed && close( ui_hud_dp_ratio( 900.0f ), 1.0f ) && close( ui_hud_dp_ratio( 1080.0f ), 1.2f ) &&
+				         close( ui_hud_dp_ratio( 1440.0f ), 1.6f ) && close( ui_hud_dp_ratio( 720.0f ), 0.8f ) &&
+				         close( ui_hud_dp_ratio( 0.0f ), 1.0f );
 			}
 
-			ui_scale_percent.store( 0 );
-			return ok;
+			g_ui_scale_percent.store( 0 );
+			return passed;
 		}
 
 		bool deviceless_screens( Ui& ui ) {
@@ -1025,16 +1025,17 @@ namespace p2sr::tests {
 		bool test_ui_clock( ) {
 			set_ui_clock( []( ) noexcept { return g_fixed_seconds; } );
 			// the fixed clock is read as it stands, and follows it.
-			g_fixed_seconds = 12.5;
-			bool ok         = ui_clock( ) == 12.5;
-			g_fixed_seconds = 12.5 + 1.0 / 60.0;
-			ok              = ok && ui_clock( ) == 12.5 + 1.0 / 60.0;
+			g_fixed_seconds   = 12.5;
+			const bool stands = ui_clock( ) == 12.5;
+
+			g_fixed_seconds    = 12.5 + 1.0 / 60.0;
+			const bool follows = ui_clock( ) == 12.5 + 1.0 / 60.0;
 
 			// back on the steady clock, time moves forward.
 			set_ui_clock( nullptr );
 			const double first = ui_clock( );
 
-			return ok && first != g_fixed_seconds && ui_clock( ) >= first;
+			return stands && follows && first != g_fixed_seconds && ui_clock( ) >= first;
 		}
 
 		// p2sr_test_pointer's steps: parsed from words, then played on
@@ -1046,22 +1047,27 @@ namespace p2sr::tests {
 
 		// the words become steps; bad words add none.
 		bool test_pointer_parses( std::vector< test_pointer_step_t >& steps ) {
-			bool ok = parse_pointer( { "glide", "100", "200", "500" }, steps ) && parse_pointer( { "click" }, steps ) &&
-			          parse_pointer( { "type", "Landing", "zone" }, steps ) &&
-			          parse_pointer( { "key", "a", "ctrl" }, steps ) &&
-			          parse_pointer( { "glide", "@trigger_editor", "select(rule.index)#2" }, steps );
-			ok = ok && steps.size( ) == 7 && steps[ 0 ].m_seconds == 0.5 &&
-			     steps[ 1 ].m_kind == test_pointer_step_t::kind_t::press &&
-			     steps[ 3 ].m_kind == test_pointer_step_t::kind_t::release && steps[ 4 ].m_text == "Landing zone" &&
-			     steps[ 5 ].m_key == os::key_t::a && steps[ 5 ].m_modifiers == os::modifier_control &&
-			     steps[ 6 ].m_screen == "trigger_editor" && steps[ 6 ].m_text == "select(rule.index)" &&
-			     steps[ 6 ].m_nth == 1;
-			std::vector< test_pointer_step_t > refused;
-			ok = ok && !parse_pointer( { "glide", "1" }, refused ) && !parse_pointer( { "press", "thumb" }, refused ) &&
-			     !parse_pointer( { "fly" }, refused ) && !parse_pointer( { "wait", "-5" }, refused ) &&
-			     refused.empty( );
+			if( !( parse_pointer( { "glide", "100", "200", "500" }, steps ) && parse_pointer( { "click" }, steps ) &&
+			       parse_pointer( { "type", "Landing", "zone" }, steps ) &&
+			       parse_pointer( { "key", "a", "ctrl" }, steps ) &&
+			       parse_pointer( { "glide", "@trigger_editor", "select(rule.index)#2" }, steps ) ) )
+				return false;
 
-			return ok;
+			if( !( steps.size( ) == 7 && steps[ 0 ].m_seconds == 0.5 &&
+			       steps[ 1 ].m_kind == test_pointer_step_t::kind_t::press &&
+			       steps[ 3 ].m_kind == test_pointer_step_t::kind_t::release && steps[ 4 ].m_text == "Landing zone" &&
+			       steps[ 5 ].m_key == os::key_t::a && steps[ 5 ].m_modifiers == os::modifier_control &&
+			       steps[ 6 ].m_screen == "trigger_editor" && steps[ 6 ].m_text == "select(rule.index)" &&
+			       steps[ 6 ].m_nth == 1 ) )
+				return false;
+
+			std::vector< test_pointer_step_t > refused;
+			if( !( !parse_pointer( { "glide", "1" }, refused ) && !parse_pointer( { "press", "thumb" }, refused ) &&
+			       !parse_pointer( { "fly" }, refused ) && !parse_pointer( { "wait", "-5" }, refused ) &&
+			       refused.empty( ) ) )
+				return false;
+
+			return true;
 		}
 
 		// the screen an element is on finds it at 7, nth.
@@ -1087,39 +1093,47 @@ namespace p2sr::tests {
 
 			std::vector< os::input_event_t > events;
 			pointer.advance( 10.0, events );
-			bool ok = events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move &&
-			          events[ 0 ].m_x == 0 && pointer.shown( );
+			if( !( events.size( ) == 1 && events[ 0 ].m_kind == os::input_kind_t::mouse_move &&
+			       events[ 0 ].m_x == 0 && pointer.shown( ) ) )
+				return false;
+
 			events.clear( );
 			pointer.advance( 10.25, events );
-			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 50 && events[ 0 ].m_y == 100;
+			if( !( events.size( ) == 1 && events[ 0 ].m_x == 50 && events[ 0 ].m_y == 100 ) )
+				return false;
 
 			// the glide ends at 10.5: the move there and the press in the same frame.
 			events.clear( );
 			pointer.advance( 10.55, events );
-			ok = ok && events.size( ) == 2 && events[ 0 ].m_x == 100 &&
-			     events[ 1 ].m_kind == os::input_kind_t::mouse_down && events[ 1 ].m_x == 100 &&
-			     events[ 1 ].m_y == 200 && pointer.down( );
+			if( !( events.size( ) == 2 && events[ 0 ].m_x == 100 &&
+			       events[ 1 ].m_kind == os::input_kind_t::mouse_down && events[ 1 ].m_x == 100 &&
+			       events[ 1 ].m_y == 200 && pointer.down( ) ) )
+				return false;
 
 			// the release 0.1 s after the press, then the first character at once.
 			events.clear( );
 			pointer.advance( 10.61, events );
-			ok = ok && events.size( ) == 2 && events[ 0 ].m_kind == os::input_kind_t::mouse_up &&
-			     events[ 1 ].m_kind == os::input_kind_t::text && events[ 1 ].m_character == 'L' && !pointer.down( );
+			if( !( events.size( ) == 2 && events[ 0 ].m_kind == os::input_kind_t::mouse_up &&
+			       events[ 1 ].m_kind == os::input_kind_t::text && events[ 1 ].m_character == 'L' && !pointer.down( ) ) )
+				return false;
+
 			events.clear( );
 			pointer.advance( 20.0, events );
-			ok = ok && events.size( ) == 11 && events.back( ).m_character == 'e' && pointer.idle( );
+			if( !( events.size( ) == 11 && events.back( ).m_character == 'e' && pointer.idle( ) ) )
+				return false;
 
 			// an element target the resolver finds, and one it doesn't.
 			pointer.add( steps[ 6 ] );
 			events.clear( );
 			pointer.advance( 30.0, events, find_pointer_target );
-			ok = ok && events.size( ) == 1 && events[ 0 ].m_x == 7 && events[ 0 ].m_y == 1 && pointer.misses( ) == 0;
+			if( !( events.size( ) == 1 && events[ 0 ].m_x == 7 && events[ 0 ].m_y == 1 && pointer.misses( ) == 0 ) )
+				return false;
 
 			// without a resolver the target is a miss, and the pointer stays.
 			pointer.add( steps[ 6 ] );
 			pointer.advance( 31.0, events );
 
-			return ok && pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
+			return pointer.misses( ) == 1 && pointer.x( ) == 7.0f;
 		}
 
 		// p2sr_test_record: the 1/fps steps of wall time, and the QOI encoding.
@@ -1149,78 +1163,115 @@ namespace p2sr::tests {
 			       record_step( 2.5, 60.0 ) == 150;
 		}
 
-		bool same_text( const char* text, const char* expected ) {
-			return std::strcmp( text, expected ) == 0;
-		}
-
 		// chamber numbers, times and gaps.
 		bool display_times( ) {
 			char text[ 32 ]{ };
 			display::format_chamber_number( 1, text, sizeof( text ) );
-			bool ok = same_text( text, "01" );
+			if( !text_is( text, "01" ) )
+				return false;
+
 			display::format_chamber_number( 12, text, sizeof( text ) );
-			ok = ok && same_text( text, "12" );
+			if( !text_is( text, "12" ) )
+				return false;
+
 			display::format_time( 565, text, sizeof( text ) );
-			ok = ok && same_text( text, "9.41" );
+			if( !text_is( text, "9.41" ) )
+				return false;
+
 			display::format_time( 5708, text, sizeof( text ) );
-			ok = ok && same_text( text, "1:35.13" );
+			if( !text_is( text, "1:35.13" ) )
+				return false;
+
 			display::format_time( no_time, text, sizeof( text ) );
-			ok = ok && same_text( text, display::missing_text ) && same_text( text, "\xE2\x80\x94" );
+			if( !( text_is( text, display::missing_text ) && text_is( text, "\xE2\x80\x94" ) ) )
+				return false;
+
 			bool behind{ };
-			ok = ok && display::format_gap( 565, 530, text, sizeof( text ), behind ) && same_text( text, "+0.58" ) &&
-			     behind;
-			ok = ok && display::format_gap( 530, 565, text, sizeof( text ), behind ) && same_text( text, "-0.58" ) &&
-			     !behind;
-			ok = ok && display::format_gap( 565, 565, text, sizeof( text ), behind ) && same_text( text, "0.00" ) &&
-			     !behind;
-			ok = ok && !display::format_gap( 565, no_time, text, sizeof( text ), behind ) &&
-			     same_text( text, "\xE2\x80\x94" ) && !behind;
-			return ok;
+			if( !( display::format_gap( 565, 530, text, sizeof( text ), behind ) && text_is( text, "+0.58" ) &&
+			       behind ) )
+				return false;
+
+			if( !( display::format_gap( 530, 565, text, sizeof( text ), behind ) && text_is( text, "-0.58" ) &&
+			       !behind ) )
+				return false;
+
+			if( !( display::format_gap( 565, 565, text, sizeof( text ), behind ) && text_is( text, "0.00" ) &&
+			       !behind ) )
+				return false;
+
+			if( !( !display::format_gap( 565, no_time, text, sizeof( text ), behind ) &&
+			       text_is( text, "\xE2\x80\x94" ) && !behind ) )
+				return false;
+
+			return true;
 		}
 
 		// ranks, counts and dates.
 		bool display_ranks_and_dates( ) {
 			char text[ 32 ]{ };
 			display::format_rank( 12, text, sizeof( text ) );
-			bool ok = same_text( text, "#12" );
+			if( !text_is( text, "#12" ) )
+				return false;
+
 			display::format_rank( 0, text, sizeof( text ) );
-			ok = ok && same_text( text, "\xE2\x80\x94" );
+			if( !text_is( text, "\xE2\x80\x94" ) )
+				return false;
+
 			display::format_count( 7, 12, text, sizeof( text ) );
-			ok = ok && same_text( text, "7 / 12" );
+			if( !text_is( text, "7 / 12" ) )
+				return false;
+
+			display::format_count( 7, 1200, text, sizeof( text ) );
+			if( !text_is( text, "7 / 1,200" ) )
+				return false;
+
 			display::format_date( 1795960800 + 59 * 60 + 59, text, sizeof( text ) );
-			ok = ok && same_text( text, "2026-11-29 14:59" );
+			if( !text_is( text, "2026-11-29 14:59" ) )
+				return false;
+
 			display::format_date( 0, text, sizeof( text ) );
-			ok = ok && same_text( text, "1970-01-01 00:00" );
+			if( !text_is( text, "1970-01-01 00:00" ) )
+				return false;
 
 			// local time: the same format, moved by the zone's offset (at most 14 h).
 			const std::int64_t offset = os::local_offset_seconds( 1795960800 );
 			char               utc[ 32 ]{ };
 			display::format_date( 1795960800 + offset, utc, sizeof( utc ) );
 			display::format_local_date( 1795960800, text, sizeof( text ) );
-			ok = ok && same_text( text, utc ) && offset >= -14 * 3600 && offset <= 14 * 3600;
-			return ok;
+			if( !( text_is( text, utc ) && offset >= -14 * 3600 && offset <= 14 * 3600 ) )
+				return false;
+
+			return true;
 		}
 
 		// file sizes and the session line.
 		bool display_sizes( ) {
 			char text[ 32 ]{ };
 			display::format_size( 1500, text, sizeof( text ) );
-			bool ok = same_text( text, "2 KB" );
+			if( !text_is( text, "2 KB" ) )
+				return false;
+
 			display::format_size( 2516582, text, sizeof( text ) );
-			ok = ok && same_text( text, "2.4 MB" );
+			if( !text_is( text, "2.4 MB" ) )
+				return false;
+
 			display::format_size( 1181116006LL, text, sizeof( text ) );
-			ok = ok && same_text( text, "1.1 GB" );
+			if( !text_is( text, "1.1 GB" ) )
+				return false;
+
 			display::format_size( -1, text, sizeof( text ) );
-			ok = ok && same_text( text, "Missing" );
+			if( !text_is( text, "Missing" ) )
+				return false;
 
 			// the HUD's session line counts the same way.
 			attempts::attempt_counts_t counts{ };
 			counts.m_attempts = 12;
 			counts.m_finished = 7;
 			hud::format_finished( counts, text, sizeof( text ) );
-			ok = ok && same_text( text, "7 / 12 \xC2\xB7 58%" );
+			if( !text_is( text, "7 / 12 \xC2\xB7 58%" ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// whether something at a time shows like that at this moment.
@@ -1230,7 +1281,7 @@ namespace p2sr::tests {
 			char text[ 32 ]{ };
 			display::format_when( unix_time, now, text, sizeof( text ) );
 
-			return same_text( text, expected );
+			return text_is( text, expected );
 		}
 
 		// whole numbers, and when others did something.

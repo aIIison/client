@@ -98,10 +98,6 @@ namespace p2sr::recorded_partner {
 
 	// -- gel under a move (gel_links.cpp) --
 
-	// the engine's paint powers (EngineBridge::paint_at): the gel a move needs.
-	inline constexpr std::int32_t bounce_gel{ 0 };
-	inline constexpr std::int32_t speed_gel{ 2 };
-
 	// a move of a robot that only gel makes (kind 11): its first tick, the
 	// robot's feet on the gel, and which gel.
 	struct gel_move_t {

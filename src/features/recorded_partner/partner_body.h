@@ -88,17 +88,17 @@ namespace p2sr::recorded_partner {
 		std::int32_t     m_until;                               // the last
 
 		// in m_gates: a trip's entry and exit, or the pair a floor is seen through, or the first of a door's name; -1
-		// not known
+		// not known.
 		std::int32_t m_gates[ 2 ]{ -1, -1 };
-		// in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge
+		// in m_carriers: a funnel's, or a floor's bridge; -1 not known, or no bridge.
 		std::int32_t m_carrier{ -1 };
 
 		// in m_gate_changes: the one that left the door as it went past it, or that set the moving part of a floor
-		// going
+		// going.
 		std::int32_t m_state{ -1 };
-		// how long it had been so on its flight's first step; 0 or under: it came then or later
+		// how long it had been so on its flight's first step; 0 or under: it came then or later.
 		std::int32_t m_state_age{ };
-		// the tick of the door's next other state; -1 none
+		// the tick of the door's next other state; -1 none.
 		std::int32_t m_state_end{ -1 };
 
 		bool         m_on_runner{ };         // a floor: the runner
@@ -146,6 +146,11 @@ namespace p2sr::recorded_partner {
 	bool on_ground_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
 	// at rest in a funnel at a tick: not on a floor.
 	bool rests_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
+
+	// it stands on a floor, not at rest in a funnel.
+	inline bool on_floor( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+		return on_ground_at( demo, tick ) && !rests_at( demo, tick );
+	}
 	// the last tick of its track.
 	std::int32_t last_tick( const replay_demo_t& demo ) noexcept;
 
@@ -191,9 +196,9 @@ namespace p2sr::recorded_partner {
 		player_state_t m_runner;
 		std::int32_t   m_runner_entity;
 		bool           m_players_collide;
-		// for what they are only about to make: not for getting back on its track
+		// for what they are only about to make: not for getting back on its track.
 		bool m_trusts{ true };
-		// how many ticks of the track's the newest command its player ran is behind
+		// how many ticks of the track's the newest command its player ran is behind.
 		std::int32_t m_behind{ };
 
 		// what may be in the way: the light bridges, and one list for each of the demo's m_gates.

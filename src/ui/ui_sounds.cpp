@@ -1,10 +1,11 @@
 #include "ui_sounds.h"
 
+#include "text.h"
 #include "ui_backend.h"
 
 #include <RmlUi/Core.h>
 
-#include <cstring>
+#include <string_view>
 
 namespace p2sr {
 
@@ -27,16 +28,11 @@ namespace p2sr {
 		constexpr const char* sound_names[ ui_sound_count ]{ "error", "success", "back", "toggle_on", "toggle_off", "click", "step", "open", "close", "hover" };
 
 		// the click actions that leave or cancel.
-		constexpr const char* back_actions[]{ "back", "close", "cancel", "cancel_reset", "cancel_download", "leave" };
+		constexpr const char* back_actions[]{ "back", "leave" };
 
 		// the ones that step a value: a number's - and +, the playback bar's
 		// speed and seek, a choice turned through.
 		constexpr const char* step_actions[]{ "speed", "seek", "rotate" };
-
-		// whether the action's name (up to its '(') is name.
-		bool named( const char* action, std::size_t length, const char* name ) noexcept {
-			return std::strlen( name ) == length && std::strncmp( action, name, length ) == 0;
-		}
 
 		// the element itself or the nearest one around it with a click action.
 		// A screen's body hearing every click (the pause menu's) is no
@@ -139,24 +135,28 @@ namespace p2sr {
 			return ui_sound_t::click;
 
 		// the action's name, up to its '('.
-		const char*       open   = std::strchr( action, '(' );
-		const std::size_t length = open ? static_cast< std::size_t >( open - action ) : std::strlen( action );
+		const std::string_view text{ action };
+		const std::string_view name = text.substr( 0, text.find( '(' ) );
 
-		for( const char* name : back_actions ) {
-			if( named( action, length, name ) )
+		for( const char* back : back_actions ) {
+			if( name == back )
 				return ui_sound_t::back;
 		}
 
+		// cancel_reset, value_close, invite_dismiss.
+		if( starts_with( name, "cancel" ) || ends_with( name, "close" ) || ends_with( name, "dismiss" ) )
+			return ui_sound_t::back;
+
 		// a tool's own close, the console's action('close').
-		if( open && std::strstr( open, "'close'" ) )
+		if( text.find( "'close'" ) != std::string_view::npos )
 			return ui_sound_t::back;
 
 		// step, option_step, map_step.
-		if( length >= 4 && std::strncmp( action + length - 4, "step", 4 ) == 0 )
+		if( ends_with( name, "step" ) )
 			return ui_sound_t::step;
 
-		for( const char* name : step_actions ) {
-			if( named( action, length, name ) )
+		for( const char* step : step_actions ) {
+			if( name == step )
 				return ui_sound_t::step;
 		}
 

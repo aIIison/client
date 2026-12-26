@@ -148,6 +148,9 @@ namespace p2sr::game_options {
 		}
 
 	private:
+		// options_command.cpp: p2sr_options, for tests.
+		// page_setting_binds.cpp: the keys of the client's own settings.
+
 		// install's parts.
 		bool bind_model( );
 		void bind_page_events( model_binder_t& bind );

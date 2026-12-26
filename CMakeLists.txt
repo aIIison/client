@@ -446,8 +446,8 @@ endif()
 # way any mod is; the mod tests load the folders it lays out. They go to
 # example_mods/, not mods/: the client loads every mod in its own mods/ folder
 # as first-party (#174), and that is only the LiveSplit bridge.
-get_property(p2sr_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-if(p2sr_multi_config)
+get_property(P2SR_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(P2SR_MULTI_CONFIG)
   set(P2SR_EXAMPLE_MODS_OUTPUT "${CMAKE_BINARY_DIR}/$<CONFIG>/example_mods")
 else()
   set(P2SR_EXAMPLE_MODS_OUTPUT "${CMAKE_BINARY_DIR}/example_mods")
@@ -483,20 +483,20 @@ target_compile_definitions(p2sr_tests PRIVATE
 # (src/mods/first_party_mods.h), so a development build's list holds its own
 # libraries and the demos' checksum of the client covers it.
 set(P2SR_FIRST_PARTY_MODS livesplit)
-if(p2sr_multi_config)
+if(P2SR_MULTI_CONFIG)
   set(P2SR_FIRST_PARTY_SOURCE "${P2SR_GENERATED_DIR}/$<CONFIG>/first_party_mods.cpp")
 else()
   set(P2SR_FIRST_PARTY_SOURCE "${P2SR_GENERATED_DIR}/first_party_mods.cpp")
 endif()
-set(p2sr_first_party_arguments)
+set(P2SR_FIRST_PARTY_ARGUMENTS)
 foreach(mod IN LISTS P2SR_FIRST_PARTY_MODS)
   # the mod's folder is <output>/<id>.
   get_target_property(mod_folder ${mod} P2SR_MOD_FOLDER)
   get_filename_component(mod_id "${mod_folder}" NAME)
-  list(APPEND p2sr_first_party_arguments "${mod_id}" "$<TARGET_FILE:${mod}>")
+  list(APPEND P2SR_FIRST_PARTY_ARGUMENTS "${mod_id}" "$<TARGET_FILE:${mod}>")
 endforeach()
 add_custom_command(OUTPUT "${P2SR_FIRST_PARTY_SOURCE}"
-  COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${P2SR_FIRST_PARTY_SOURCE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/first_party_mods.cmake" ${p2sr_first_party_arguments}
+  COMMAND ${CMAKE_COMMAND} "-DOUTPUT=${P2SR_FIRST_PARTY_SOURCE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/first_party_mods.cmake" ${P2SR_FIRST_PARTY_ARGUMENTS}
   DEPENDS ${P2SR_FIRST_PARTY_MODS} "${CMAKE_CURRENT_SOURCE_DIR}/cmake/first_party_mods.cmake"
   COMMENT "First-party mod hashes"
   VERBATIM

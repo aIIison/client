@@ -1,5 +1,6 @@
 #include "ui_image.h"
 
+#include "bytes.h"
 #include "files.h"
 
 #include <stb_image.h>
@@ -86,12 +87,6 @@ namespace p2sr {
 
 			bits.code( code, 5 );
 			bits.put( distance - distance_base[ code ], distance_extra[ code ] );
-		}
-
-		// a number with its most significant byte first, as PNG and zlib write them.
-		void put_be32( std::string& out, std::uint32_t value ) {
-			for( int shift = 24; shift >= 0; shift -= 8 )
-				out.push_back( static_cast< char >( value >> shift & 0xFFu ) );
 		}
 
 		// the checksum that ends zlib data.

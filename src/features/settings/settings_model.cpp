@@ -1,8 +1,7 @@
-// the settings screen's list: its pages, their sections and rows, and where the list and the
-// keyboard are.
 #include "settings_model.h"
 
 #include "feature_settings.h"
+#include "setting_info.h"
 #include "text.h"
 
 #include <algorithm>
@@ -10,6 +9,8 @@
 #include <string>
 #include <vector>
 
+// the settings screen's list: its pages, their sections and rows, and where the list and the
+// keyboard are.
 namespace p2sr::settings {
 	namespace {
 		constexpr const char* client_owner = "client";
@@ -250,6 +251,7 @@ namespace p2sr::settings {
 	std::vector< SettingsModel::section_key_t > SettingsModel::sections_on( std::size_t layout ) const {
 		if( layout == session_page )
 			return panel_sections( );
+
 		if( layout == mods_page )
 			return mod_sections( );
 
@@ -616,9 +618,8 @@ namespace p2sr::settings {
 			copy_text( row.m_label, info->m_label );
 			copy_text( row.m_description, info->m_description );
 		}
-		else {
+		else
 			m_game_rows->fill_row( option_of( listed.m_id ), row );
-		}
 
 		// its name, and what it was called before.
 		std::string keywords = info ? info->m_name : row.m_name;

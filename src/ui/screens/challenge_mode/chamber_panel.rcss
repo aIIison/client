@@ -105,9 +105,9 @@
 	top: 0dp;
 	right: 0dp;
 	white-space: nowrap;
-	color: #5E646E;
+	color: #868C96;
 	opacity: 0;
-	transition: opacity 0.15s quadratic-out;
+	transition: opacity 0.12s quadratic-out;
 }
 
 .waiting .pending-text {
@@ -151,8 +151,7 @@
 	border-top: 1dp #FFFFFF12;
 }
 
-.run-compare,
-.run-toggle {
+.run-compare {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -180,34 +179,7 @@
 	gap: 4dp;
 }
 
-.run-toggle {
-	gap: 10dp;
-	height: 36dp;
-	padding: 0dp 8dp;
-	font-size: 14dp;
-	color: #ECEDEF;
-	white-space: nowrap;
-}
-
-.run-toggle:hover {
-	background-color: #FFFFFF0A;
-}
-
-.run-toggle:hover .toggle {
-	image-color: #353A43;
-}
-
-.run-toggle:hover .toggle.on {
-	image-color: #78AFFF;
-}
-
-.run-toggle.disabled {
-	opacity: 0.4;
-	pointer-events: none;
-}
-
-.run-compare.focused,
-.run-toggle.focused {
+.run-compare.focused {
 	border-color: #5B9DFF;
 	background-color: #5B9DFF0F;
 }
@@ -276,8 +248,7 @@
 	box-sizing: border-box;
 	border-radius: 6dp;
 	border: 1dp #FFFFFF1F;
-	font-size: 14dp;
-	color: #868C96;
+	padding: 0dp;
 }
 
 .session-line {

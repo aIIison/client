@@ -20,7 +20,10 @@ namespace p2sr::sdk {
 			TYPE_UINT64  = 7,  // m_sValue points to the 8 bytes
 		};
 
-		// low 24 bits: the name's case-insensitive symbol. high 8 bits: the low byte of its case-sensitive symbol.
+		// the name's case-insensitive symbol in these bits, and the low byte of its case-sensitive one above them. the
+		// mask's name is ours.
+		static constexpr std::uint32_t symbol_mask{ 0x00ffffff };
+
 		std::uint32_t m_key;
 		char*         m_sValue;
 		void*         m_wsValue;

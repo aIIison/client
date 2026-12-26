@@ -1,11 +1,9 @@
-// a Settings row's bind on Keys & mouse: cleared, or a key pressed for it.
 #include "game_options_screen.h"
 
 #include "settings/setting_binds.h"
 #include "text.h"
 
-#include <cstring>
-
+// a Settings row's bind on Keys & mouse: cleared, or a key pressed for it.
 namespace p2sr::game_options {
 	// -- the Settings rows' binds --
 

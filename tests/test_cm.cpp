@@ -60,11 +60,11 @@ namespace p2sr::tests {
 			const bool chapter = count == 9 && rows[ 0 ].m_index == 0 && text_is( rows[ 0 ].m_number, "01" ) &&
 			                     text_is( rows[ 0 ].m_name, "Container Ride" ) && rows[ 0 ].m_has_pb &&
 			                     text_is( rows[ 0 ].m_world_record, dash ) && !rows[ 0 ].m_has_gap &&
-			                     text_is( rows[ 0 ].m_gap, dash ) && rows[ 0 ].m_attempts == 1 &&
+			                     text_is( rows[ 0 ].m_gap, dash ) && text_is( rows[ 0 ].m_attempts, "1" ) &&
 			                     text_is( rows[ 1 ].m_pb, "9.41" ) && text_is( rows[ 1 ].m_world_record, "8.83" ) &&
 			                     rows[ 1 ].m_has_gap && rows[ 1 ].m_gap_behind && text_is( rows[ 1 ].m_gap, "+0.58" ) &&
-			                     rows[ 1 ].m_attempts == 3 && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
-			                     rows[ 7 ].m_attempts == 0 && text_is( rows[ 8 ].m_name, "Incinerator" ) &&
+			                     text_is( rows[ 1 ].m_attempts, "3" ) && !rows[ 7 ].m_has_pb && text_is( rows[ 7 ].m_pb, dash ) &&
+			                     text_is( rows[ 7 ].m_attempts, "0" ) && text_is( rows[ 8 ].m_name, "Incinerator" ) &&
 			                     text_is( rows[ 8 ].m_number, "09" );
 
 			// no boards: every WR and gap is "—".
@@ -267,7 +267,7 @@ namespace p2sr::tests {
 			const bool table = cm::build_rows( store.m_store, 0, "", source, rows, cm::max_rows ) == 9 &&
 			                   text_is( rows[ 0 ].m_pb, board_time ) && text_is( rows[ 1 ].m_pb, "9.41" ) &&
 			                   rows[ 2 ].m_has_pb && text_is( rows[ 2 ].m_pb, board_only ) &&
-			                   text_is( rows[ 2 ].m_world_record, dash ) && rows[ 2 ].m_attempts == 0 &&
+			                   text_is( rows[ 2 ].m_world_record, dash ) && text_is( rows[ 2 ].m_attempts, "0" ) &&
 			                   !rows[ 3 ].m_has_pb;
 
 			cm::summary_t summary{ };

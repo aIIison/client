@@ -107,7 +107,7 @@ namespace p2sr {
 			vector_t     m_origin{ };
 		};
 
-		static void ButtonCommand( const sdk::CCommand& command );
+		static void button_command( const sdk::CCommand& command );
 
 		void report_missing_fields( problem_fn_t problem, void* context ) const;
 		void find_events( problem_fn_t problem, void* context );

@@ -8,6 +8,10 @@
 #include <cstdint>
 
 namespace p2sr {
+	// for D3DRS_COLORWRITEENABLE: a draw writes the colour and the alpha.
+	inline constexpr unsigned long all_colours{ D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN |
+	                                            D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA };
+
 	// an owning COM reference that works on both OSes (WRL's ComPtr exists
 	// only on Windows). Release on destruction or reset.
 	template < typename interface_t >

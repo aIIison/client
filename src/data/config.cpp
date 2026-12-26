@@ -15,11 +15,6 @@ namespace p2sr {
 
 	// -- what a setting can hold --
 
-	// text and choice settings keep a string; the rest a number.
-	bool Config::impl_t::stores_text( const setting_info_t& info ) noexcept {
-		return info.m_type == setting_type_t::text || info.m_type == setting_type_t::choice;
-	}
-
 	// whether the setting's number has a range.
 	bool Config::impl_t::bounded( const setting_info_t& info ) noexcept {
 		return info.m_type == setting_type_t::integer || info.m_type == setting_type_t::decimal;
@@ -218,7 +213,7 @@ namespace p2sr {
 	const char* Config::text( setting_id_t setting ) const noexcept {
 		// is it a setting with text?
 		const impl_t::entry_t* entry = m_impl->find( setting );
-		if( !entry || !impl_t::stores_text( entry->m_info ) )
+		if( !entry || !stores_text( entry->m_info ) )
 			return "";
 
 		// a choice that isn't offered now reads as the default.
@@ -248,7 +243,7 @@ namespace p2sr {
 	bool Config::set_text( setting_id_t setting, const char* value ) {
 		// is it a setting with text?
 		impl_t::entry_t* entry = m_impl->find( setting );
-		if( !entry || !impl_t::stores_text( entry->m_info ) || !value )
+		if( !entry || !stores_text( entry->m_info ) || !value )
 			return false;
 
 		// a choice only takes what its list offers.
@@ -272,7 +267,7 @@ namespace p2sr {
 			return false;
 
 		const setting_info_t& info = entry->m_info;
-		if( impl_t::stores_text( info ) )
+		if( stores_text( info ) )
 			return set_text( setting, impl_t::default_text( info ) );
 
 		return m_impl->set_number( setting, info.m_type, impl_t::default_number( info ) );
@@ -344,7 +339,7 @@ namespace p2sr {
 
 	double Config::saved( setting_id_t setting ) const noexcept {
 		const impl_t::entry_t* entry = m_impl->find( setting );
-		return entry && !impl_t::stores_text( entry->m_info ) ? entry->m_value : 0.0;
+		return entry && !stores_text( entry->m_info ) ? entry->m_value : 0.0;
 	}
 
 	std::size_t Config::variant_count( setting_id_t setting ) const noexcept {
@@ -369,7 +364,7 @@ namespace p2sr {
 			return false;
 
 		// every one has to name a place and fit the setting, or none is set.
-		const bool                       text = impl_t::stores_text( entry->m_info );
+		const bool                       text = stores_text( entry->m_info );
 		std::vector< impl_t::variant_t > variants;
 
 		for( std::size_t index = 0; index < count; ++index ) {

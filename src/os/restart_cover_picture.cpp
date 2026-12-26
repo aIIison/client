@@ -17,9 +17,6 @@ namespace p2sr::os {
 		constexpr float ease_target{ 30.0f };
 		constexpr float ease_seconds{ 2.5f };
 
-		// a BMP's file header and info header.
-		constexpr std::size_t bmp_header_size{ 54 };
-
 		// the largest picture: twice what an 8K monitor has.
 		constexpr std::int32_t max_side{ 16384 };
 		constexpr std::int32_t max_pixels{ 64 * 1024 * 1024 };

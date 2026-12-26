@@ -54,11 +54,6 @@
 			overflow-y: auto;
 		}
 
-		.note {
-			font-size: 13dp;
-			color: #B4B9C1;
-		}
-
 		/* at the card's bottom while the card is on its way to its size. */
 		.actions {
 			margin: auto 28dp 0dp 28dp;
@@ -170,7 +165,7 @@
 					<span class="card-title detail-name">{{ name }}</span>
 					<span class="body-s text-4 mono">{{ file }}</span>
 				</div>
-				<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don’t count as runs.</span>
+				<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don't count as runs.</span>
 				<div class="setting" data-event-click="toggle_challenge()">
 					<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">The chamber timer and splits</span></div>
 					<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
@@ -221,7 +216,7 @@
 				<div class="column partner swap" data-class-hidden="!takeover">
 					<span class="eyebrow">Takeover</span>
 					<div class="setting">
-						<div class="setting-text"><span class="setting-label">Start</span><span class="setting-description">The WR plays up to a point, then you go on</span></div>
+						<div class="setting-text"><span class="setting-label">Start</span><span class="setting-description">The world record plays up to a point, then you go on</span></div>
 						<div class="segmented">
 							<div class="segment" data-class-selected="!take_over" data-event-click="start_at(0)">From the beginning</div>
 							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge" data-event-click="start_at(1)">Take over</div>

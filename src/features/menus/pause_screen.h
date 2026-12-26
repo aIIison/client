@@ -268,6 +268,8 @@ namespace p2sr::pause {
 		void switch_mode( run_mode_t mode, bool ask = true );
 
 	private:
+		// pause_chambers.cpp: the chamber picker.
+
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
@@ -280,7 +282,6 @@ namespace p2sr::pause {
 		// what the buttons and keys send.
 		void entry_pressed( std::int32_t entry );
 		void mode_pressed( std::int32_t mode );
-		void key_pressed( const char* const* arguments, std::size_t count );
 		void entry_key( std::int32_t key );
 		void picker_key( std::int32_t key );
 

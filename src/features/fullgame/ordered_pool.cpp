@@ -16,7 +16,7 @@ namespace p2sr::run_demos {
 		};
 
 		// the jobs, and what the threads share about them. everything but the callbacks is under the mutex.
-		struct pool_t {
+		struct Pool {
 			std::size_t m_count;
 			std::size_t m_width;
 			bool ( *m_work )( void* context, std::size_t index );
@@ -89,7 +89,7 @@ namespace p2sr::run_demos {
 
 	bool run_ordered( std::size_t count, std::size_t              width, bool ( *work )( void*, std::size_t ),
 	                  bool ( *done )( void*, std::size_t ), void* context ) {
-		pool_t pool{ };
+		Pool pool{ };
 		pool.m_count   = count;
 		pool.m_width   = std::max< std::size_t >( width, 1 );
 		pool.m_work    = work;
@@ -101,7 +101,7 @@ namespace p2sr::run_demos {
 		std::vector< std::thread > threads;
 
 		for( std::size_t thread = 0; thread < pool.m_width && thread < count; ++thread )
-			threads.emplace_back( &pool_t::work_on, &pool );
+			threads.emplace_back( &Pool::work_on, &pool );
 
 		pool.take_in_order( );
 

@@ -132,7 +132,7 @@ namespace p2sr::cm {
 
 		// nothing to show: say why.
 		if( !m_board_note[ 0 ] )
-			copy_text( m_board_note, m_panel.m_loading ? "Loading the board" : "No times on this board yet." );
+			copy_text( m_board_note, m_panel.m_loading ? "Loading the board\xE2\x80\xA6" : "No times on this board yet." );
 
 		return nullptr;
 	}

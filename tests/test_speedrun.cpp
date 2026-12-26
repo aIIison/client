@@ -1,6 +1,7 @@
 #include "http.h"
 #include "fullgame/speedrun_board.h"
 #include "fullgame/speedrun_boards.h"
+#include "leaderboard_test_support.h"
 #include "test_support.h"
 #include "tests.h"
 
@@ -30,11 +31,6 @@ namespace p2sr::tests {
 		using speedrun::runner_t;
 		using speedrun::status_t;
 
-		// recorded speedrun.com answers (2026-12-19), cut to a few runs.
-		std::string fixture( const char* name ) {
-			return read_text( fixture_path( ( std::string{ "fixtures/speedrun/" } + name ).c_str( ) ) );
-		}
-
 		bool runner_is( const runner_t& runner, const char* name, bool guest ) {
 			return runner.m_name == name && runner.m_guest == guest && runner.m_user_id.empty( ) == guest &&
 			       runner.m_weblink.empty( ) == guest;
@@ -44,7 +40,7 @@ namespace p2sr::tests {
 
 		bool test_parse_coop_board( ) {
 			// parse the recorded coop board.
-			const std::string    body = fixture( "board_coop_amc.json" );
+			const std::string    body = fixture( "board_coop_amc.json", "speedrun" );
 			std::vector< run_t > runs;
 
 			if( !parse_board( body.data( ), body.size( ), runs ) || runs.size( ) != 5 )
@@ -79,7 +75,7 @@ namespace p2sr::tests {
 
 		bool test_parse_sp_board( ) {
 			// parse the recorded single player board.
-			const std::string    body = fixture( "board_sp.json" );
+			const std::string    body = fixture( "board_sp.json", "speedrun" );
 			std::vector< run_t > runs;
 
 			if( !parse_board( body.data( ), body.size( ), runs ) || runs.size( ) != 3 )
@@ -97,7 +93,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_parse_run( ) {
-			const std::string body = fixture( "run_9me610z7.json" );
+			const std::string body = fixture( "run_9me610z7.json", "speedrun" );
 			run_t             run;
 
 			if( !parse_run( body.data( ), body.size( ), run ) )
@@ -209,11 +205,11 @@ namespace p2sr::tests {
 			std::string body;
 
 			if( url.find( "/category/l9kv40kg" ) != std::string::npos )
-				body = fixture( "board_coop_amc.json" );
+				body = fixture( "board_coop_amc.json", "speedrun" );
 			else if( url.find( "/category/jzd33ndn" ) != std::string::npos )
-				body = fixture( "board_sp.json" );
+				body = fixture( "board_sp.json", "speedrun" );
 			else if( url.find( "/runs/9me610z7" ) != std::string::npos )
-				body = fixture( "run_9me610z7.json" );
+				body = fixture( "run_9me610z7.json", "speedrun" );
 
 			if( body.empty( ) ) {
 				response.m_status = os::http_status_t::http_error;
@@ -234,17 +230,6 @@ namespace p2sr::tests {
 
 		std::int64_t fake_clock( void* ) {
 			return g_now.load( );
-		}
-
-		bool wait_result( Boards& boards, result_t& result ) {
-			for( int attempt = 0; attempt < 500; ++attempt ) {
-				if( boards.take_result( result ) )
-					return true;
-
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-
-			return false;
 		}
 
 		bool ask_board( Boards& boards, const char* category, result_t& result ) {

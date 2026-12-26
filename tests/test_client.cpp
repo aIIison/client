@@ -89,20 +89,17 @@ namespace p2sr::tests {
 			const std::string folder = ( root / "data" ).u8string( );
 			skip_trigger_update( folder );
 			const std::ptrdiff_t toasts = waiting_toasts( );
-			const bool           ok     = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
-			                fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
+			const bool           passed = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
+			                    fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
 
-			// a started client has a store session; cached_response waits
-			// for the queued session write to land.
-			std::string     body;
-			std::int64_t    fetched_at{ };
+			// a started client has a store session.
 			session_stats_t session{ };
-			fresh->store( ).cached_response( "flush", body, fetched_at );
+			flush( fresh->store( ) );
 			const bool in_session = fresh->store( ).session( session ) && session.m_started_at > 0 &&
 			                        session.m_attempts == 0;
 			fresh->shutdown( );
 
-			return in_session && ok;
+			return in_session && passed;
 		}
 
 		// a client whose log can be written, but no new file beside it, says that nothing is kept.
@@ -323,13 +320,13 @@ namespace p2sr::tests {
 				return false;
 
 			// no row and no setting, and the chat is on.
-			const bool ok = !settings::FeatureSettings::listed( feature_t::chat_takeover ) &&
-			                client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
-			                client.feature( feature_t::chat_takeover ) == 1 &&
-			                client.feature_active( feature_t::chat_takeover );
+			const bool passed = !settings::FeatureSettings::listed( feature_t::chat_takeover ) &&
+			                    client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
+			                    client.feature( feature_t::chat_takeover ) == 1 &&
+			                    client.feature_active( feature_t::chat_takeover );
 			client.shutdown( );
 
-			return ok;
+			return passed;
 		}
 
 		// a tool that does nothing until the player uses it has no on/off row: an old saved switch leaves it at its
@@ -348,7 +345,7 @@ namespace p2sr::tests {
 			// the client starts in Run mode.
 			std::string status;
 			client.print_status( &collect_line, &status );
-			bool ok = client.mode( ) == run_mode_t::run;
+			bool passed = client.mode( ) == run_mode_t::run;
 
 			for( const feature_t which : { feature_t::savestates, feature_t::teleports, feature_t::noclip,
 			                               feature_t::timescale, feature_t::custom_ehm, feature_t::trigger_editor,
@@ -369,9 +366,10 @@ namespace p2sr::tests {
 			       settings::FeatureSettings::listed( feature_t::prevent_ehm ) &&
 			       settings::FeatureSettings::listed( feature_t::pb_ghost ) ) )
 				return false;
+
 			client.shutdown( );
 
-			return ok;
+			return passed;
 		}
 
 		// Settings lists player choices only: what the client keeps for itself and the boards' address are off the list
@@ -431,7 +429,7 @@ namespace p2sr::tests {
 		bool test_client_saves_settings( ) {
 			const TempFolder temp{ "client_saves_settings" };
 			skip_trigger_update( temp.path( ) );
-			bool ok{ };
+			bool passed{ };
 			{
 				// a started client, and a way to give it frames.
 				Client client;
@@ -447,7 +445,7 @@ namespace p2sr::tests {
 				};
 
 				// one frame: nothing written yet; the change is still to save.
-				ok = config.set_toggle( setting, true );
+				passed = config.set_toggle( setting, true );
 				frame( 0.016f );
 				if( !( config.save( ) ) )
 					return false;
@@ -455,6 +453,7 @@ namespace p2sr::tests {
 				// a second of frames: the tick saved it, nothing is left.
 				if( !( config.set_toggle( setting, false ) && config.set_toggle( setting, true ) ) )
 					return false;
+
 				frame( 0.5f );
 				frame( 0.6f );
 				if( !( !config.save( ) ) )
@@ -463,12 +462,13 @@ namespace p2sr::tests {
 				// a change the tick hasn't reached goes with the shutdown.
 				if( !( config.set_integer( config.find( "console_height" ), 60 ) ) )
 					return false;
+
 				client.shutdown( );
 			}
 
 			// the file has both changes.
 			const std::string text = read_text( temp.file( settings_file_name ) );
-			return ok && text.find( "console_details = on" ) != std::string::npos &&
+			return passed && text.find( "console_details = on" ) != std::string::npos &&
 			       text.find( "console_height = 60" ) != std::string::npos;
 		}
 
@@ -487,12 +487,12 @@ namespace p2sr::tests {
 			// the good line loaded and the bad one is reported.
 			std::string status;
 			client.print_status( &collect_line, &status );
-			const bool ok = client.config( ).toggle( client.config( ).find( "console_details" ) ) &&
-			                status.find( "settings: skipped settings.ini line 2: no '='" ) != std::string::npos &&
-			                status.find( "kept as settings.ini.bad-" ) != std::string::npos;
+			const bool passed = client.config( ).toggle( client.config( ).find( "console_details" ) ) &&
+			                    status.find( "settings: skipped settings.ini line 2: no '='" ) != std::string::npos &&
+			                    status.find( "kept as settings.ini.bad-" ) != std::string::npos;
 			client.shutdown( );
 
-			return ok;
+			return passed;
 		}
 
 		// Console > Client details: a Console row, off in a fresh
@@ -547,7 +547,6 @@ namespace p2sr::tests {
 		// the practice trigger view is off in a fresh config, and a
 		// config that has it on starts it off again: it is a session row.
 		bool test_client_trigger_view_default( ) {
-
 			const bool fresh = default_features( )[ static_cast< std::size_t >( feature_t::trigger_view ) ] == 0 &&
 			                   trigger_view_default( nullptr ) == 0;
 			const bool kept = trigger_view_default( "version = 2\nfeature_trigger_view = 1\n" ) == 0;
@@ -646,14 +645,15 @@ namespace p2sr::tests {
 			// the bridge hears map loads: the first frame keeps the feature.
 			client.events( ).set_available( event_t::map_loaded, true );
 
-			bool ok = client.set_feature( feature_t::load_delay, 400 ) &&
-			          time_map_load( client, "sp_a1_intro3" ) < wait;
+			bool passed = client.set_feature( feature_t::load_delay, 400 ) &&
+			              time_map_load( client, "sp_a1_intro3" ) < wait;
 
 			// a coop session starts: the value from before it is gone.
 			coop_frame( client, state, coop_role_t::host );
 			if( !( client.feature( feature_t::load_delay ) == 0 && client.set_feature( feature_t::load_delay, 400 ) &&
 			       time_map_load( client, "mp_coop_doors" ) >= wait ) )
 				return false;
+
 			coop_frame( client, state, coop_role_t::host );
 			if( !( time_map_load( client, "mp_coop_doors" ) >= wait &&
 			       client.feature( feature_t::load_delay ) == 400 ) )
@@ -663,9 +663,10 @@ namespace p2sr::tests {
 			coop_frame( client, state, coop_role_t::none );
 			if( !( client.feature( feature_t::load_delay ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait ) )
 				return false;
+
 			client.shutdown( );
 
-			return ok;
+			return passed;
 		}
 
 		// the pause menu's Swap host of a client that can't swap: there is no entry in single player, and in online coop a
@@ -773,8 +774,8 @@ namespace p2sr::tests {
 
 			Config&            config = client.config( );
 			const setting_id_t scale  = config.find( "feature_crosshair_pixels" );
-			bool               ok     = config.integer( scale ) == 32 && config.variant_count( scale ) == 1 &&
-			          client.feature( feature_t::crosshair_pixels ) == 32;
+			bool               passed = config.integer( scale ) == 32 && config.variant_count( scale ) == 1 &&
+			              client.feature( feature_t::crosshair_pixels ) == 32;
 
 			Events&      events = client.events( );
 			game_state_t state{ };
@@ -787,9 +788,11 @@ namespace p2sr::tests {
 			frame_at( events, state, frame, 260 );
 			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 ) )
 				return false;
+
 			end_level( events, state, frame, 300 );
 			if( !( !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
 				return false;
+
 			load_map( events, state, frame, "sp_a1_wakeup", 400 );
 			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
 			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
@@ -801,9 +804,11 @@ namespace p2sr::tests {
 			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
 			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
 				return false;
+
 			load_map( events, state, frame, "sp_a1_intro1", 600 );
 			if( attempt_running( client ) )
 				return false;
+
 			end_level( events, state, frame, 700 );
 			if( !( client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 ) ) )
 				return false;
@@ -812,12 +817,14 @@ namespace p2sr::tests {
 			load_map( events, state, frame, "sp_a1_wakeup", 800 );
 			if( !( client.feature( feature_t::crosshair_pixels ) == 48 ) )
 				return false;
+
 			end_level( events, state, frame, 900 );
 			if( !( client.feature( feature_t::crosshair_pixels ) == 32 ) )
 				return false;
+
 			client.shutdown( );
 
-			return ok;
+			return passed;
 		}
 
 		// plays single player runs in a started client, with the game's settings a run is judged by in hand.
@@ -1045,7 +1052,7 @@ namespace p2sr::tests {
 
 		// is there nothing on the badge but the development build the tests are?
 		bool unmarked( const badge_t& badge ) {
-			const auto build = 1u << static_cast< std::uint32_t >( run_mode::reason_t::development_build );
+			const auto build = run_mode::reason_bit( run_mode::reason_t::development_build );
 			return ( badge.m_reasons & ~build ) == 0;
 		}
 

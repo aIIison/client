@@ -62,30 +62,36 @@ namespace p2sr {
 
 		// for players' scripts and the load benchmark.
 		m_commands.add( "p2sr_performance", "Switch every performance fix on or off: p2sr_performance 0|1.",
-		                &PerformanceCommand );
+		                &performance_command );
 		m_commands.add(
 		    "p2sr_loads",
 		    "Print the last loads' phases: p2sr_loads [last|mark|clear]; mark starts the next load's clock now.",
-		    &LoadsCommand );
+		    &loads_command );
+
+		// what the Set slot serial key runs.
+		m_commands.add( "p2sr_slot_serial",
+		                "Practice: set an entity slot's serial the next time it is removed: p2sr_slot_serial <slot "
+		                "0-8191> <serial 0-32767>.",
+		                &slot_serial_command );
 
 		// for development.
 		m_commands.add( "p2sr_coop_spawn_test",
 		                "Development: treat a split-screen partner as a remote one that follows coop_spawn_fix's "
 		                "schedules: p2sr_coop_spawn_test 0|1.",
-		                &CoopSpawnTestCommand );
+		                &coop_spawn_test_command );
 		m_commands.add( "p2sr_angle_decay_test",
 		                "Development: run the game's ApplyMouse this many times with the mouse still on a view at "
 		                "the pitch clamp, as the angle decay rows have it, and print where the view ends: "
 		                "p2sr_angle_decay_test <passes>.",
-		                &AngleDecayTestCommand );
+		                &angle_decay_test_command );
 		m_commands.add( "p2sr_pacing_test",
 		                "Development: Low latency paces every frame start this many milliseconds apart, whatever "
 		                "the Presents say; 0 gives the pacing back: p2sr_pacing_test <ms>.",
-		                &PacingTestCommand );
+		                &pacing_test_command );
 		m_commands.add( "p2sr_latency_timings",
 		                "Development: collect NVIDIA's own times of each frame (1), stop (0) or print their "
 		                "medians: p2sr_latency_timings [0|1].",
-		                &LatencyTimingsCommand );
+		                &latency_timings_command );
 	}
 
 	// every fix checks its own signatures and stays off when one is wrong, and p2sr_status lists why.
@@ -259,7 +265,7 @@ namespace p2sr {
 		              "keep_steam_logon: not ported to this OS yet" ) );
 
 		// entity slots' serials, which two rows use.
-		const bool serials = m_entity_serials.install( m_commands );
+		const bool serials = m_entity_serials.install( );
 		require( serials, "prevent_ehm: the server's entity removal wasn't found on this build; entity serials count "
 		                  "as the game has them" );
 		require( serials, "custom_ehm: the server's entity removal wasn't found on this build" );

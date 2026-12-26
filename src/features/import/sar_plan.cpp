@@ -9,10 +9,6 @@
 
 namespace p2sr::sar_import {
 	namespace {
-		bool contains( const std::vector< std::string >& texts, const std::string& text ) {
-			return std::find( texts.begin( ), texts.end( ), text ) != texts.end( );
-		}
-
 		bool restarts( const part_t& part ) {
 			return part.m_kind == part_t::kind_t::replace && part.m_text == restart_command;
 		}
@@ -228,10 +224,10 @@ namespace p2sr::sar_import {
 
 		case part_t::kind_t::replace:
 			// two commands that become one ("do_reset; restart_level") are one.
-			if( !contains( change.m_parts, part.m_text ) )
+			if( !listed( change.m_parts, part.m_text ) )
 				change.m_parts.push_back( part.m_text );
 
-			if( !contains( whats, part.m_what ) )
+			if( !listed( whats, part.m_what ) )
 				whats.push_back( part.m_what );
 
 			break;

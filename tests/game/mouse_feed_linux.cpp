@@ -666,9 +666,7 @@ namespace {
 }
 
 // what the game calls in place of the C library's and SDL's.
-#define MOUSE_FEED_EXPORT extern "C" __attribute__( ( visibility( "default" ) ) )
-
-MOUSE_FEED_EXPORT int connect( int file, const sockaddr* address, socklen_t size ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) int connect( int file, const sockaddr* address, socklen_t size ) {
 	static const auto original = next< int ( * )( int, const sockaddr*, socklen_t ) >( "connect" );
 	const int         result   = original( file, address, size );
 	if( result != 0 || !names_x_server( address ) )
@@ -684,7 +682,7 @@ MOUSE_FEED_EXPORT int connect( int file, const sockaddr* address, socklen_t size
 	return result;
 }
 
-MOUSE_FEED_EXPORT int close( int file ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) int close( int file ) {
 	static const auto original = next< int ( * )( int ) >( "close" );
 
 	if( Connection* const connection = find_connection( file ) )
@@ -693,7 +691,7 @@ MOUSE_FEED_EXPORT int close( int file ) {
 	return original( file );
 }
 
-MOUSE_FEED_EXPORT ssize_t writev( int file, const iovec* parts, int count ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) ssize_t writev( int file, const iovec* parts, int count ) {
 	static const auto original = next< ssize_t ( * )( int, const iovec*, int ) >( "writev" );
 
 	if( Connection* const connection = find_connection( file ) ) {
@@ -705,7 +703,7 @@ MOUSE_FEED_EXPORT ssize_t writev( int file, const iovec* parts, int count ) {
 	return original( file, parts, count );
 }
 
-MOUSE_FEED_EXPORT ssize_t recv( int file, void* to, std::size_t size, int flags ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) ssize_t recv( int file, void* to, std::size_t size, int flags ) {
 	static const auto original   = next< ssize_t ( * )( int, void*, std::size_t, int ) >( "recv" );
 	const ssize_t     count      = original( file, to, size, flags );
 	Connection* const connection = find_connection( file );
@@ -716,7 +714,7 @@ MOUSE_FEED_EXPORT ssize_t recv( int file, void* to, std::size_t size, int flags 
 	return count;
 }
 
-MOUSE_FEED_EXPORT ssize_t recvmsg( int file, msghdr* message, int flags ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) ssize_t recvmsg( int file, msghdr* message, int flags ) {
 	static const auto original   = next< ssize_t ( * )( int, msghdr*, int ) >( "recvmsg" );
 	const ssize_t     count      = original( file, message, flags );
 	Connection* const connection = find_connection( file );
@@ -740,7 +738,7 @@ MOUSE_FEED_EXPORT ssize_t recvmsg( int file, msghdr* message, int flags ) {
 	return static_cast< ssize_t >( came + added );
 }
 
-MOUSE_FEED_EXPORT int poll( pollfd* files, nfds_t count, int timeout ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) int poll( pollfd* files, nfds_t count, int timeout ) {
 	static const auto original   = next< int ( * )( pollfd*, nfds_t, int ) >( "poll" );
 	Connection* const connection = count > 0 && ( files->events & POLLIN ) ? find_connection( files->fd ) : nullptr;
 	if( !connection )
@@ -753,7 +751,7 @@ MOUSE_FEED_EXPORT int poll( pollfd* files, nfds_t count, int timeout ) {
 }
 
 // the game takes the mouse once it is in a level.
-MOUSE_FEED_EXPORT int SDL_SetRelativeMouseMode( int on ) {
+extern "C" __attribute__( ( visibility( "default" ) ) ) int SDL_SetRelativeMouseMode( int on ) {
 	static const auto original = sdl< int ( * )( int ) >( "SDL_SetRelativeMouseMode" );
 	const int         result   = original( on );
 	const char* const path     = std::getenv( "P2SR_MOUSE_FEED" );

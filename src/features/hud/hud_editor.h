@@ -217,7 +217,7 @@ namespace p2sr::hud {
 		// edit the elements as with it closed.
 		void open_picker( );
 		void close_picker( );
-		void searching( bool focused ) noexcept {
+		void set_searching( bool focused ) noexcept {
 			m_searching = focused;
 		}
 
@@ -348,6 +348,8 @@ namespace p2sr::hud {
 		}
 
 	private:
+		// hud_editor_edits.cpp: undo, showing and hiding, resetting, and copying between layouts.
+
 		// an element in every layout.
 		struct saved_t {
 			std::string     m_id;

@@ -6,7 +6,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/demos/demo_rows.cpp
   src/features/demos/demo_signature.cpp
   src/features/demos/demo_stamps.cpp
+  src/features/demos/demo_stamps_mods.cpp
   src/features/demos/demo_stamps_record.cpp
+  src/features/demos/demo_stamps_timer.cpp
   src/features/demos/demo_start.cpp
   src/features/demos/demo_timing.cpp
   src/features/demos/demo_values.cpp

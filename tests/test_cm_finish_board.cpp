@@ -72,7 +72,7 @@ namespace p2sr::tests {
 			for( int i = 1; i <= 20; ++i )
 				entries.push_back( finish_entry( std::to_string( i ).c_str( ), 1000 + 100 * i, i ) );
 
-			// Local PB replaces the slower board PB. Ties share a friend rank.
+			// the local PB replaces the slower board PB. ties share a friend rank.
 			const std::vector< std::uint64_t > ids{ 11, 12, 13, 14, 15, 16, 17, 18, 19 };
 			cm::finish_list_t                  list;
 			const auto&                        rows = list.m_places;
@@ -94,7 +94,7 @@ namespace p2sr::tests {
 			if( stranger.m_profile != 1 || stranger.m_friend )
 				return false;
 
-			// Both partners qualify, but a team appears once. Prefer the friend's demo when available.
+			// both partners qualify, but a team appears once, with the friend's demo when there is one.
 			entries             = { finish_entry( "11", 1200, 1 ) };
 			auto& team          = entries.front( );
 			team.m_runner_count = 2;
@@ -207,7 +207,7 @@ namespace p2sr::tests {
 
 		// a chamber with no PB or matching friends still opens the whole board from WR.
 		bool finish_board_without_friends( cm::CmFinishScreen& screen, boards::Boards& boards ) {
-			// No PB or matching friends here. WR still opens the full board.
+			// no PB or matching friends here. the WR still opens the full board.
 			set_finish_board( boards, "sp_a1_intro5", "77" );
 			screen.pick_level( 4 );
 
@@ -592,10 +592,10 @@ namespace p2sr::tests {
 			bare.key( ui_key::right );
 			bare.key( ui_key::right );
 			bare.key( ui_key::enter );
-			const bool bare_ok = none && bare.showing( ) && log.m_log.empty( );
+			const bool bare_holds = none && bare.showing( ) && log.m_log.empty( );
 			bare.remove( );
 
-			return all_checks( "finish columns", { bare_ok } );
+			return all_checks( "finish columns", { bare_holds } );
 		}
 
 		// two chambers with 120 runs, one of them without a demo.
@@ -611,7 +611,7 @@ namespace p2sr::tests {
 				boards.set_board( map, entries, board_status_t::ok, leaderboard::source_t::new_boards, 0 );
 		}
 
-		// Selection, scrolling a full board and watching a demo on another chamber.
+		// selection, scrolling a full board and watching a demo on another chamber.
 		bool test_cm_finish_columns( ) {
 			cm_store_t store;
 

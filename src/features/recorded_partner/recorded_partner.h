@@ -260,18 +260,17 @@ namespace p2sr::recorded_partner {
 
 	private:
 		// the events.
-		static void on_map_loaded( void* context, const map_loaded_event_t& event );
-		static void on_level_start( void* context, const level_start_event_t& event );
-		static void on_timer_start( void* context, const cm_timer_start_event_t& event );
-		static void on_mode( void* context, const mode_changed_event_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_portal( void* context, const portal_placed_event_t& event );
-		static void on_input( void* context, const entity_input_event_t& event );
-		static void on_timer_stop( void* context, const cm_timer_stop_event_t& event );
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_timer_start( const cm_timer_start_event_t& event );
+		void on_mode( const mode_changed_event_t& event );
+		void on_frame( const frame_event_t& event );
+		void on_portal( const portal_placed_event_t& event );
+		void on_input( const entity_input_event_t& event );
+		void on_timer_stop( const cm_timer_stop_event_t& event );
 
 		// set up.
-		setting_id_t find_or_add( const setting_info_t& info );
-		bool         listen( Events& events );
+		bool listen( Events& events );
 
 		// the partner of a map, and its demo.
 		robot_t partner_robot( ) const noexcept;  // as set, not as played (m_robot)

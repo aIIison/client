@@ -21,7 +21,6 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -752,9 +751,7 @@ namespace p2sr::tests {
 			LocalMaps  m_maps;
 
 			void add( const char* folder, const char* number, const char* file, const std::string& text ) {
-				const auto path = std::filesystem::u8path( m_folder.path( ) ) / folder / "maps/workshop" / number;
-				std::filesystem::create_directories( path );
-				std::ofstream{ path / file, std::ios::binary } << text;
+				put_file( m_folder.file( folder ) + "/maps/workshop/" + number + "/" + file, text );
 			}
 
 			bool start( ) {
@@ -858,6 +855,10 @@ namespace p2sr::tests {
 			check( rig.m_maps.name( "workshop/11/relay" ) == "Laser Relay" );
 			check( rig.m_maps.name( "maps/workshop/11/relay.bsp" ) == "Laser Relay" );
 			check( rig.m_maps.name( "workshop/12/both" ).empty( ) && rig.m_maps.name( "sp_a1_intro2" ).empty( ) );
+
+			// what it was told before it stopped announces no list now.
+			rig.m_maps.tick( );
+			check( rig.m_maps.revision( ) == 0 );
 
 			check( rig.read( ) && rig.m_maps.maps( ).size( ) == 3 );
 			const workshop_map_t& map = rig.m_maps.maps( )[ 1 ];

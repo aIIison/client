@@ -16,7 +16,7 @@
 #include <vector>
 
 namespace p2sr {
-	// r_intensity bounds, matching Quake Live's 0.0..2.0 range with 1.0 neutral.
+	// p2sr_intensity bounds, matching Quake Live's 0.0..2.0 range with 1.0 neutral.
 	inline constexpr float min_intensity{ 0.0f };
 	inline constexpr float max_intensity{ 2.0f };
 
@@ -32,7 +32,7 @@ namespace p2sr {
 
 	// the pass for this frame; false when there is nothing to do. in exclusive fullscreen
 	// DXVK applies the game's own gamma ramp (docs/re/display_adjustments.md), so only
-	// r_intensity is left there; a window (borderless included) needs the curve too.
+	// p2sr_intensity is left there; a window (borderless included) needs the curve too.
 	bool final_pass( bool windowed, float monitor_gamma, float intensity, final_pass_t& pass ) noexcept;
 
 	// one low-resolution view and the slot it must fill. Portal 2 keeps split-screen origins
@@ -60,7 +60,7 @@ namespace p2sr {
 
 	// two display controls that Portal 2's DXVK path doesn't finish, after p2boost's class:
 	// render scale (mat_viewportscale) is expanded to its slot before VGUI draws, and monitor
-	// gamma (in a window) and r_intensity are applied after every final UI draw.
+	// gamma (in a window) and p2sr_intensity are applied after every final UI draw.
 	class DisplayAdjustments final : public DisplayHooks {
 	public:
 		~DisplayAdjustments( );
@@ -69,7 +69,7 @@ namespace p2sr {
 		DisplayAdjustments( const DisplayAdjustments& )            = delete;
 		DisplayAdjustments& operator=( const DisplayAdjustments& ) = delete;
 
-		// game thread, at the first frame (the console): the cvars, the r_intensity command,
+		// game thread, at the first frame (the console): the cvars, the p2sr_intensity command,
 		// and mat_viewportscale without its cheat flag, so the Video page's Render scale can
 		// set it. false when a cvar is missing.
 		bool install( sdk::ICvar* cvar );
@@ -112,7 +112,7 @@ namespace p2sr {
 			return m_windowed.load( std::memory_order_relaxed );
 		}
 
-		// Quake-style r_intensity: a linear RGB multiplier applied to the final frame before
+		// Quake-style p2sr_intensity: a linear RGB multiplier applied to the final frame before
 		// the monitor-gamma curve. 1.0 is neutral.
 		float intensity( ) const noexcept {
 			return m_intensity.load( std::memory_order_relaxed );
@@ -156,7 +156,7 @@ namespace p2sr {
 	private:
 		using set_viewport_fn_t = decltype( sdk::d3d9::SetViewport )::function_fn_t;
 
-		static void IntensityCommand( const sdk::CCommand& command );
+		static void intensity_command( const sdk::CCommand& command );
 
 		bool apply_viewport_scale( IDirect3DDevice9* device, const viewport_scale_t& view );
 		bool ensure_upscale_target( IDirect3DDevice9* device, LONG width, LONG height );
@@ -195,7 +195,7 @@ namespace p2sr {
 		bool                                    m_installed{ };
 		std::atomic_bool                        m_attached{ };
 		std::atomic_bool                        m_windowed{ true };
-		VmtHook                                 m_set_viewport;
+		VmtHook                                 m_SetViewport;
 		BytePatch                               m_viewport_commit;
 		void*                                   m_viewport_commit_address{ };
 		std::vector< std::uint8_t >             m_viewport_commit_expected;

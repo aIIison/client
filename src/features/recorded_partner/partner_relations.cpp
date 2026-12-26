@@ -94,11 +94,6 @@ namespace p2sr::recorded_partner {
 			return none;
 		}
 
-		// the partner stands on a floor, not at rest in a funnel.
-		bool on_floor( const replay_demo_t& demo, std::int32_t tick ) noexcept {
-			return on_ground_at( demo, tick ) && !rests_at( demo, tick );
-		}
-
 		// a sync's block: the partner's first tick on a floor in the runner's
 		// flight before its act, else on the flight's takeoff; -1 for neither.
 		std::int32_t sync_block( const touch_scan_t& scan, std::int32_t from, std::int32_t act ) noexcept {
@@ -132,7 +127,7 @@ namespace p2sr::recorded_partner {
 			std::int32_t until = one.m_block;
 
 			if( one.m_kind != tie_kind_t::keep )
-				until = touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( ) : touch.m_end;
+				until = touch.m_end < 0 ? ( std::numeric_limits< std::int32_t >::max )( ) : touch.m_end;
 
 			for( const touch_t& later : scan.m_touches ) {
 				if( touch.m_kind == thing_kind_t::portals && later.m_first <= until && same_thing( later, touch ) )
@@ -207,9 +202,8 @@ namespace p2sr::recorded_partner {
 
 			// keep: does the partner end it after the touch?
 			if( touch.m_end > touch.m_first && !trips.m_since_stand ) {
-				if( stood < touch.m_first ) {
+				if( stood < touch.m_first )
 					flown = touch.m_end;
-				}
 				else if( !trips.m_any ) {
 					tie_t keep  = make_tie( tie_kind_t::keep, touch, stood, touch.m_end );
 					keep.m_uses = trips_until( scan, touch, stood );
@@ -366,7 +360,7 @@ namespace p2sr::recorded_partner {
 
 		case tie_kind_t::ready: {
 			// as much too early as the thing lasted after the touch.
-			const std::int32_t slack = touch.m_end < 0 ? std::numeric_limits< std::int32_t >::max( )
+			const std::int32_t slack = touch.m_end < 0 ? ( std::numeric_limits< std::int32_t >::max )( )
 			                                           : touch.m_end - touch.m_last;
 
 			return !in_time( moments, now, touch.m_last, slack, runner );

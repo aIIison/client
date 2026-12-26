@@ -1,13 +1,11 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 
-// the heap every engine allocation goes to while instant savestates are on: a
-// TLSF allocator in one write-watched reservation, with its bookkeeping inside.
-// what a snapshot asks of it: docs/re/savestates.md, "The arena".
+// the heap every engine allocation goes to while instant savestates are on: a TLSF allocator in one write-watched
+// reservation, with its bookkeeping inside. what a snapshot asks of it: docs/re/savestates.md, "The arena". adapted
+// from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::arena {
 
 	struct range_t {

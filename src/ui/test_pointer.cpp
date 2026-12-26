@@ -1,7 +1,8 @@
 #include "test_pointer.h"
 
+#include "text.h"
+
 #include <algorithm>
-#include <cstdlib>
 
 namespace p2sr {
 	namespace {
@@ -9,10 +10,12 @@ namespace p2sr {
 		constexpr double click_hold{ 0.1 };
 
 		bool number( const std::string& word, float& value ) {
-			char* end{ };
-			value = std::strtof( word.c_str( ), &end );
+			double parsed{ };
+			if( !parse_decimal( word, parsed ) )
+				return false;
 
-			return !word.empty( ) && end && *end == '\0';
+			value = static_cast< float >( parsed );
+			return true;
 		}
 
 		// a button word: left (or none), right or middle; -1 for another.
@@ -155,7 +158,7 @@ namespace p2sr {
 		if( name.size( ) == 1 && name[ 0 ] >= 'a' && name[ 0 ] <= 'z' )
 			return static_cast< key_t >( static_cast< int >( key_t::a ) + ( name[ 0 ] - 'a' ) );
 
-		if( name.size( ) == 1 && name[ 0 ] >= '0' && name[ 0 ] <= '9' )
+		if( name.size( ) == 1 && decimal_digit( name[ 0 ] ) )
 			return static_cast< key_t >( static_cast< int >( key_t::digit_0 ) + ( name[ 0 ] - '0' ) );
 
 		// f1 to f12.

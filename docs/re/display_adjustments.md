@@ -1,4 +1,4 @@
-# Display adjustments: monitor gamma, viewport scale, r_intensity
+# Display adjustments: monitor gamma, viewport scale, p2sr_intensity
 
 Task #497, p2boost's DisplayAdjustments ported to `src/platform/display_adjustments.*`. Format:
 [README](README.md). The D3D9 device, its Present and Reset, their slots and the calling
@@ -130,7 +130,7 @@ Evidence bundle: `research/rea/display_adjustments-497.evidence.json`.
   chain when it attaches (`GetSwapChain( 0 )->GetPresentParameters`) and from every Reset's
   parameters (the render hook's Reset calls `before_reset` first). `final_pass( )` applies
   the curve only when windowed (borderless windowed is a windowed swap chain too); in exclusive
-  fullscreen only `r_intensity`, which nothing else applies, can still run the pass, on a
+  fullscreen only `p2sr_intensity`, which nothing else applies, can still run the pass, on a
   neutral curve. #497.
 - **Signature:** n/a, public D3D9 state.
 - **Matches:** n/a.

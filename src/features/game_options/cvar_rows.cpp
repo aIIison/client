@@ -1,4 +1,3 @@
-// the settings behind the rows, and the cvars each sets and puts back.
 #include "cvar_rows.h"
 
 #include "callback.h"
@@ -7,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+// the settings behind the rows, and the cvars each sets and puts back.
 namespace p2sr::game_options {
 	CvarRows::~CvarRows( ) {
 		remove( );
@@ -35,7 +35,7 @@ namespace p2sr::game_options {
 		speed.m_description = "How fast you walk while the Slow walk key is down. 175 is the game's normal speed.";
 		speed.m_type        = setting_type_t::integer;
 		speed.m_default     = slow_walk_default;
-		speed.m_maximum     = slow_walk_normal;
+		speed.m_maximum     = walk_speed;  // slow walk can only go slower
 		m_slow_speed        = find_or_add( config, speed );
 
 		// Fullbright and its brightness, under Quality on Video.
@@ -136,7 +136,7 @@ namespace p2sr::game_options {
 			return;
 
 		const int  speed = m_config->integer( m_slow_speed );
-		const bool walk  = m_config->toggle( m_slow_walk ) && speed < slow_walk_normal;
+		const bool walk  = m_config->toggle( m_slow_walk ) && static_cast< float >( speed ) < walk_speed;
 		update( m_walk, walk, static_cast< float >( speed ), again );
 		update( m_light, m_config->toggle( m_fullbright ), m_config->decimal( m_brightness ), again );
 		update( m_funnel, m_funnel_off, 0.0f, again );

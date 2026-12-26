@@ -521,7 +521,8 @@ namespace p2sr::hud {
 	// a part turned on, or a graph's length or top changed, shows at once;
 	// the editor's preview shows every part.
 	void Hud::refresh_performance( ) {
-		push_performance( m_performance.refresh( performance_view( m_views[ performance_element ] ), m_preview ) );
+		const perf_view_t view = performance_view( m_views[ performance_element ] );
+		push_performance( m_performance.refresh( view, m_preview ) );
 	}
 
 	void Hud::push_performance( std::uint32_t changed ) {

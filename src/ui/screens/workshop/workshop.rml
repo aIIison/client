@@ -189,14 +189,6 @@
 			transition: width 0.2s quadratic-out;
 		}
 
-		.confirm {
-			gap: 12dp;
-			padding: 16dp;
-			border-radius: 6dp;
-			border: 1dp #FF5C5C59;
-			background-color: #FF5C5C14;
-		}
-
 		.actions {
 			gap: 10dp;
 			flex-wrap: wrap;
@@ -264,7 +256,7 @@
 		}
 
 		.long-text.waiting {
-			animation: 0.8s linear appear-late;
+			animation: 0.8s quadratic-out appear-late;
 		}
 
 		.comments {
@@ -373,7 +365,7 @@
 					<div class="table-row" data-for="row : rows" p2sr-layout-boundary="1" data-style-top="(row.index * 56) + 'dp'" data-class-selected="row.index == marked" data-event-click="mark(row.index)" data-event-dblclick="play()">
 						<div class="map-picture"><img class="reveal" data-class-hidden="!row.pictured" data-attr-src="row.picture"/></div>
 						<span class="col-name">{{ row.name }}</span>
-						<span class="col-coop"><span class="tag reveal" data-class-hidden="!row.coop">Co-op</span></span>
+						<span class="col-coop"><span class="tag reveal" data-class-hidden="!row.coop">Coop</span></span>
 						<span class="col-author">{{ row.author }}</span>
 						<span class="col-state">{{ row.state }}</span>
 						<span class="col-time lead mono" data-class-empty="row.pb == '—'">{{ row.pb }}</span>
@@ -392,7 +384,7 @@
 				<div class="column map-title">
 					<span class="card-title map-name">{{ name }}</span>
 					<span class="body-s text-3 map-author">{{ author }}</span>
-					<span class="tag map-coop reveal" data-class-hidden="!coop">Co-op</span>
+					<span class="tag map-coop reveal" data-class-hidden="!coop">Coop</span>
 				</div>
 			</div>
 
@@ -422,7 +414,7 @@
 
 			<div class="column confirm swap" data-class-hidden="!confirm">
 				<span class="body-s text swap" data-class-hidden="!ours">Delete this map? The file is removed for good. Your PB and demos stay.</span>
-				<span class="body-s text swap" data-class-hidden="ours">The client never changes the game’s folder, so delete this map there yourself.</span>
+				<span class="body-s text swap" data-class-hidden="ours">The client never changes the game's folder, so delete this map there yourself.</span>
 				<div class="row" style="gap: 10dp;">
 					<div class="button primary" data-event-click="delete()"><span class="swap" data-class-hidden="!ours">Delete</span><span class="swap" data-class-hidden="ours">Open folder</span><span class="kbd on-accent">Del</span></div>
 					<div class="button" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>

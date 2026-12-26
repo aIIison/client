@@ -1,4 +1,3 @@
-// the modpacks on the Mods & modpacks page: their rows, controls and keys.
 #include "modpacks_page.h"
 
 #include "callback.h"
@@ -11,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 
+// the modpacks on the Mods & modpacks page: their rows, controls and keys.
 namespace p2sr::modpacks {
 	namespace {
 		// a row as the screen reads it.
@@ -109,6 +109,7 @@ namespace p2sr::modpacks {
 	bool ModpacksPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_modpacks || !sources.m_off_reason )
 			return false;
 

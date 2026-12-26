@@ -17,25 +17,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 if (-not $Build) { $Build = Get-BuildFolder }
 if (-not $Game) {
     try { $Game = Find-GameRoot } catch { Write-Host 'skipped: Portal 2 not found; pass -Game <folder>'; exit 2 }
-}
-
-# a map both players start in has an info_coop_spawn among its entities, its first part.
-function Test-CoopMap([string]$path) {
-    $reader = New-Object IO.BinaryReader ([IO.File]::OpenRead($path))
-    try {
-        $reader.BaseStream.Position = 8
-        $start = $reader.ReadInt32()
-        $length = $reader.ReadInt32()
-        $reader.BaseStream.Position = $start
-        return [Text.Encoding]::ASCII.GetString($reader.ReadBytes($length)) -match 'info_coop_spawn'
-    } finally {
-        $reader.Dispose()
-    }
 }
 
 $workshop = Join-Path $Game 'portal2/maps/workshop'
@@ -108,29 +95,26 @@ $ran = $LASTEXITCODE -eq 0
 Remove-Item -LiteralPath $script -Force
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
-Test-Check 'the game ran the script' $ran "exit code $LASTEXITCODE"
+Test-Reading 'the game ran the script' $ran "exit code $LASTEXITCODE"
 
 # what the search path did, in order: in at the start, out for coop before its map, in after it and after a savestate.
 $log = @(Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8)
 $steps = @($log | Select-String -Pattern "MARK |own maps are |Host_NewGame on map" |
     ForEach-Object { $_.Line })
 $folder = @($log | Select-String -Pattern "own maps are (found|not found)" | ForEach-Object { $_.Matches[0].Groups[1].Value })
-Test-Check 'the folder is out only in an official coop map' (($folder -join ', ') -eq 'found, not found, found, found') ($folder -join ', ')
+Test-Reading 'the folder is out only in an official coop map' (($folder -join ', ') -eq 'found, not found, found, found') ($folder -join ', ')
 
 $savestate = @($log | Where-Object { $_ -match '\[p2sr\] savestate 1 loaded' }).Count
-Test-Check 'the savestate loaded' ($savestate -eq 1) "$savestate of 1"
+Test-Reading 'the savestate loaded' ($savestate -eq 1) "$savestate of 1"
 
 $out = @($log | Select-String -SimpleMatch 'own maps are not found')
 $server = @($log | Select-String -SimpleMatch 'Host_NewGame on map mp_coop_doors')
 $early = $out.Count -eq 1 -and $server.Count -eq 1 -and $out[0].LineNumber -lt $server[0].LineNumber
-Test-Check 'it is out before the coop map loads' $early "line $($out.LineNumber) of the log, the map at $($server.LineNumber)"
+Test-Reading 'it is out before the coop map loads' $early "line $($out.LineNumber) of the log, the map at $($server.LineNumber)"
 
 $after = @(Get-ChildItem -LiteralPath $workshop -Directory -ErrorAction SilentlyContinue).Count
-Test-Check "the game's workshop folder is as it was" ($before -eq $after) "$before folders, then $after"
+Test-Reading "the game's workshop folder is as it was" ($before -eq $after) "$before folders, then $after"
 
 if ($failed -or $KeepData) {
     $steps | ForEach-Object { Write-Host "  $_" }

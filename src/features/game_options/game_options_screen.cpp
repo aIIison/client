@@ -1,4 +1,3 @@
-// Keys & mouse: its document's rows and events, what shows, and opening it.
 #include "game_options_screen.h"
 
 #include "display.h"
@@ -9,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+// Keys & mouse: its document's rows and events, what shows, and opening it.
 namespace p2sr::game_options {
 	namespace {
 		// the row fields RML binds: {{ row.label }}, row.capturing and so on.
@@ -324,6 +324,7 @@ namespace p2sr::game_options {
 	bool GameOptionsScreen::add_to_settings( ) {
 		if( !m_settings->bind_navigation( m_handle ) || !m_settings->bind_search( m_handle ) )
 			return false;
+
 		if( !m_ui->add_screen( screen_id, document ) || !m_settings->add_page( page_id, title, screen_id ) )
 			return false;
 
@@ -477,9 +478,8 @@ namespace p2sr::game_options {
 			else if( name )
 				m_key_map.select_command( name );
 		}
-		else {
+		else
 			m_highlight = item;
-		}
 
 		publish( );
 

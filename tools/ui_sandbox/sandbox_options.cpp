@@ -362,7 +362,6 @@ namespace p2sr::sandbox {
 			options.m_mid = arguments.take( );
 
 			// some changes name what they change.
-			// some changes name what they change.
 			if( options.m_mid == "section" && arguments.more( ) )
 				options.m_mid_section = arguments.take( );
 			else if( options.m_mid == "keys" && arguments.more( ) )

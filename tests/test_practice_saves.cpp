@@ -58,7 +58,7 @@ namespace p2sr::tests {
 				return false;
 
 			practice.savestate( 3, save, &collect, &engine );
-			Practice::instant_done( &practice, instant_done_t{ false, 2, true, 40.0, 1024, "" } );
+			practice.instant_done( instant_done_t{ false, 2, true, 40.0, 1024, "" } );
 			practice.savestate( 3, load, &collect, &engine );
 			if( !( engine.m_commands == std::vector< std::string >{ "instant save 2", "instant load 2" } ) )
 				return false;
@@ -155,7 +155,7 @@ namespace p2sr::tests {
 
 			// one of each is there to load.
 			practice.action( "save_savestate" );
-			Practice::instant_done( &practice, instant_done_t{ false, 1, true, 40.0, 1024, "" } );
+			practice.instant_done( instant_done_t{ false, 1, true, 40.0, 1024, "" } );
 			practice.action( "save_bookmark" );
 			engine.m_commands.clear( );
 			engine.m_toasts.clear( );
@@ -191,7 +191,7 @@ namespace p2sr::tests {
 			    !practice.action( "save_savestate" ) )
 				return false;
 
-			Practice::instant_done( &practice, instant_done_t{ false, 2, true, 40.0, 1024, "" } );
+			practice.instant_done( instant_done_t{ false, 2, true, 40.0, 1024, "" } );
 
 			if( !practice.action( "load_savestate" ) )
 				return false;

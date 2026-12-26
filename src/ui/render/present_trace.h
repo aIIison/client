@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 
+// presented frames while a screen covers a load or the start: how often the UI presented, and whether that screen was
+// drawn on top, fully opaque, every time.
 namespace p2sr {
 	// the clock traces and the loading screen's timing read, in microseconds.
 	inline std::int64_t steady_us( ) noexcept {
@@ -39,9 +41,8 @@ namespace p2sr {
 		std::int64_t m_total_interval_us;  // from the first present to the last
 	};
 
-	// presented frames while a screen covers a load or the start: how often the UI presented, and whether that screen
-	// was drawn on top, fully opaque, every time. Armed and read on the game thread; record( ) runs on whichever thread
-	// presents, so every field is atomic and nothing locks. Times are microseconds of one steady clock.
+	// armed and read on the game thread; record( ) runs on whichever thread presents, so every field is atomic and
+	// nothing locks. times are microseconds of one steady clock.
 	class PresentTrace {
 	public:
 		// the presents kept one by one, from the first.

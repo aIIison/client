@@ -10,6 +10,10 @@
 
 namespace p2sr::sdk {
 
+	// the most networked entities there are, the world among them, and the bits of an index of one (const.h).
+	inline constexpr std::size_t MAX_EDICT_BITS{ 11 };
+	inline constexpr std::size_t MAX_EDICTS{ 1u << MAX_EDICT_BITS };
+
 	class IServerUnknown final : public Interface {
 	public:
 		union {

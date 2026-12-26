@@ -1,5 +1,3 @@
-// the keyboard on the key map: the arrows go over the keys, down into the chosen key's panel and the actions beside it,
-// and any key that has nothing to do here goes to itself.
 #include "key_map_screen.h"
 
 #include "screen_input.h"
@@ -11,6 +9,8 @@
 #include <cstring>
 #include <iterator>
 
+// the keyboard on the key map: the arrows go over the keys, down into the chosen key's panel and the actions beside it,
+// and any key that has nothing to do here goes to itself.
 namespace p2sr::game_options {
 	namespace {
 		// Ctrl, Shift and Alt, which a shortcut starts with.
@@ -82,19 +82,16 @@ namespace p2sr::game_options {
 			return true;
 		}
 
-		if( m_choosing_maps ) {
+		if( m_choosing_maps )
 			m_choosing_maps = false;
-		}
 		else if( m_adding || m_zone != zone_t::board ) {
 			m_adding = false;
 			enter_board( );
 		}
-		else if( m_action_query[ 0 ] ) {
+		else if( m_action_query[ 0 ] )
 			m_action_query[ 0 ] = '\0';
-		}
-		else {
+		else
 			return false;
-		}
 
 		publish( );
 
@@ -132,12 +129,10 @@ namespace p2sr::game_options {
 				publish( );
 			}
 		}
-		else if( m_zone == zone_t::panel ) {
+		else if( m_zone == zone_t::panel )
 			act( m_control );
-		}
-		else if( m_action_focus >= 0 ) {
+		else if( m_action_focus >= 0 )
 			click_action( static_cast< std::size_t >( m_action_focus ) );
-		}
 	}
 
 	// the job the keyboard is on, or all the key does here.

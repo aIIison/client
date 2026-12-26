@@ -232,9 +232,8 @@ namespace p2sr::coop_lobby {
 			if( !open_on( map, campaign, *lobby ) )
 				return false;
 		}
-		else {
+		else
 			follow_session( *lobby );
-		}
 
 		refresh_friends( );
 		refresh( );
@@ -433,7 +432,7 @@ namespace p2sr::coop_lobby {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
 		m_invite_count                      = 0;
 		if( actions.m_invites )
-			m_invite_count = actions.m_invites( actions.m_context, m_invite_ids.data( ), invite_capacity );
+			m_invite_count = actions.m_invites( actions.m_context, m_invite_ids.data( ), max_invites );
 
 		// newest first.
 		std::uint32_t scripts = missing_font_scripts( m_view.m_partner );

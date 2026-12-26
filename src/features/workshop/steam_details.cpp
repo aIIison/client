@@ -46,7 +46,7 @@ namespace p2sr::workshop {
 		m_answered                = false;
 		m_query                   = m_steam.m_query_items( ugc, &item, 1 );
 
-		if( m_query == sdk::no_ugc_handle )
+		if( m_query == sdk::k_UGCQueryHandleInvalid )
 			return false;
 
 		// without it only the description's first words come.
@@ -64,13 +64,7 @@ namespace p2sr::workshop {
 
 	void SteamDetails::drop_query( ) {
 		m_call.cancel( );
-
-		const std::uint64_t query = std::exchange( m_query, sdk::no_ugc_handle );
-		if( query == sdk::no_ugc_handle )
-			return;
-
-		if( sdk::ISteamUGC* const ugc = m_steam.m_ugc( ) )
-			m_steam.m_release( ugc, query );
+		workshop::drop_query( m_steam, m_query );
 	}
 
 	// -- the answers --
@@ -78,7 +72,7 @@ namespace p2sr::workshop {
 	// Steam is in the middle of its own list then, so the answer is only noted.
 	void SteamDetails::on_answer( const answer_t* answer ) {
 		m_answered = true;
-		m_good     = answer && answer->m_eResult == sdk::result_ok && answer->m_unNumResultsReturned == 1;
+		m_good     = found_item( answer );
 	}
 
 	void SteamDetails::tick( float seconds ) {
@@ -86,7 +80,7 @@ namespace p2sr::workshop {
 		if( m_comments.take( comments ) )
 			show_comments( std::move( comments ) );
 
-		if( m_query == sdk::no_ugc_handle )
+		if( m_query == sdk::k_UGCQueryHandleInvalid )
 			return;
 
 		m_waited += seconds;
@@ -103,7 +97,7 @@ namespace p2sr::workshop {
 	// false when Steam has nothing of the item any more.
 	bool SteamDetails::read_details( ) {
 		sdk::ISteamUGC* const ugc = m_steam.m_ugc( );
-		if( !ugc || !m_steam.m_read( ugc, m_query, 0, m_details.get( ) ) || m_details->m_eResult != sdk::result_ok )
+		if( !ugc || !m_steam.m_read( ugc, m_query, 0, m_details.get( ) ) || m_details->m_eResult != sdk::k_EResultOK )
 			return false;
 
 		map_details_t details;
@@ -115,7 +109,7 @@ namespace p2sr::workshop {
 		details.m_votes_down  = m_details->m_unVotesDown;
 
 		std::uint64_t subscribers{ };
-		if( m_steam.m_statistic && m_steam.m_statistic( ugc, m_query, 0, sdk::subscription_count, &subscribers ) )
+		if( m_steam.m_statistic && m_steam.m_statistic( ugc, m_query, 0, sdk::k_EItemStatistic_NumSubscriptions, &subscribers ) )
 			details.m_subscribers = static_cast< std::int64_t >( subscribers );
 
 		m_comments.ask( m_item, details.m_author_id );

@@ -87,9 +87,8 @@ namespace p2sr::pattern {
 			ranges.m_sections[ 0 ].m_size = image_size( module );
 			ranges.m_count                = 1;
 		}
-		else if( !image::sections( module, ranges ) ) {
+		else if( !image::sections( module, ranges ) )
 			return { };
-		}
 
 		const bytes_t signature = parse( text );
 		Address       found{ };

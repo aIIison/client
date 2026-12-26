@@ -1,7 +1,6 @@
 #include "board.h"
 
-#include "clock.h"
-#include "demos/demos.h"
+#include "demofile/demoformat.h"
 #include "json.h"
 #include "text.h"
 
@@ -223,35 +222,6 @@ namespace p2sr::leaderboard {
 		float peak_of( const json::value_t& boards, const char* name ) {
 			const json::value_t* board = json::member( boards, name );
 			return board ? static_cast< float >( json::number( *board, "points" ) ) : 0.0f;
-		}
-
-		// "YYYY-MM-DDTHH:MM:SS", or with a space for the T: digits everywhere but the separators.
-		bool timestamp_shape( const char* text ) noexcept {
-			constexpr const char* shape = "0000-00-00T00:00:00";
-			if( std::strlen( text ) < std::strlen( shape ) )
-				return false;
-
-			// one character after another; longer text is fine.
-			for( std::size_t index = 0; shape[ index ]; ++index ) {
-				// is it what the shape has here?
-				const bool digit     = shape[ index ] == '0';
-				const bool separator = text[ index ] == shape[ index ] ||
-				                       ( shape[ index ] == 'T' && text[ index ] == ' ' );
-				if( digit ? !decimal_digit( text[ index ] ) : !separator )
-					return false;
-			}
-
-			return true;
-		}
-
-		// the number of so many digits.
-		unsigned number_at( const char* text, std::size_t digits ) noexcept {
-			unsigned value{ };
-
-			for( std::size_t index = 0; index < digits; ++index )
-				value = value * 10 + static_cast< unsigned >( text[ index ] - '0' );
-
-			return value;
 		}
 	}
 
@@ -526,27 +496,6 @@ namespace p2sr::leaderboard {
 		return true;
 	}
 
-	std::int64_t timestamp_seconds( const char* timestamp ) noexcept {
-		if( !timestamp || !timestamp_shape( timestamp ) )
-			return 0;
-
-		// the numbers of the date and the time.
-		const unsigned year   = number_at( timestamp, 4 );
-		const unsigned month  = number_at( timestamp + 5, 2 );
-		const unsigned day    = number_at( timestamp + 8, 2 );
-		const unsigned hour   = number_at( timestamp + 11, 2 );
-		const unsigned minute = number_at( timestamp + 14, 2 );
-		const unsigned second = number_at( timestamp + 17, 2 );
-
-		// a real date (0 wraps round to a large number) and time; a leap second counts.
-		const bool date = month - 1 < 12 && day - 1 < 31;
-		const bool time = hour <= 23 && minute <= 59 && second <= 60;
-		if( !date || !time )
-			return 0;
-
-		return civil_days( static_cast< int >( year ), month, day ) * 86400 + hour * 3600 + minute * 60 + second;
-	}
-
 	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out ) {
 		out.clear( );
 
@@ -572,8 +521,8 @@ namespace p2sr::leaderboard {
 	// -- demos and cache --
 
 	bool demo_header_valid( const void* data, std::size_t size ) noexcept {
-		return data && size >= sizeof( demos::demo_magic ) &&
-		       std::memcmp( data, demos::demo_magic, sizeof( demos::demo_magic ) ) == 0;
+		return data && size >= sizeof( sdk::DEMO_HEADER_ID ) &&
+		       std::memcmp( data, sdk::DEMO_HEADER_ID, sizeof( sdk::DEMO_HEADER_ID ) ) == 0;
 	}
 
 	bool cache_fresh( std::int64_t fetched_at, std::int64_t now, std::int64_t ttl ) noexcept {

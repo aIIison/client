@@ -205,7 +205,7 @@ namespace p2sr::tests {
 		// first and the hooks attach frames later, but the hooks can come first or never.
 		bool test_display_handover( ) {
 			// a stand-in for the display hooks.
-			test_display_t display;
+			TestDisplay display;
 
 			// fixes first, hooks later: handed over when the hooks attach.
 			DisplayHandover later;

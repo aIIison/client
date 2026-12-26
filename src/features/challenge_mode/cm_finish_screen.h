@@ -216,7 +216,7 @@ namespace p2sr::cm {
 			return m_first;
 		}
 
-		// Global PB rank for the finished chamber, including a pending local PB.
+		// global PB rank for the finished chamber, including a pending local PB.
 		std::int32_t run_rank( ) const noexcept {
 			return m_run_rank;
 		}
@@ -245,6 +245,8 @@ namespace p2sr::cm {
 		}
 
 	private:
+		// cm_finish_details.cpp: the board, its window, the splits and the graph of PBs.
+
 		// the data model (cm_finish_bind.cpp).
 		bool bind_model( );
 		void bind_columns( model_binder_t& bind );

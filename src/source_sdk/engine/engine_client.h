@@ -3,9 +3,33 @@
 #include "interface.h"
 #include "virtual.h"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace p2sr::sdk {
 
 	class INetChannelInfo;
+
+	inline constexpr std::size_t MAX_PLAYER_NAME_LENGTH{ 32 };
+
+	// what the server tells of each player (cdll_int.h; docs/re/engine_events.md). Portal 2 has the Steam ID in front.
+	struct player_info_t {
+		alignas( 8 ) std::uint64_t xuid;
+		char          name[ MAX_PLAYER_NAME_LENGTH ];
+		std::int32_t  userID;
+		char          guid[ 33 ];
+		std::uint32_t friendsID;  // the Steam account; 0 for a bot
+		char          friendsName[ MAX_PLAYER_NAME_LENGTH ];
+		bool          fakeplayer;
+		bool          ishltv;
+		std::uint32_t customFiles[ 4 ];
+		std::uint8_t  filesDownloaded;
+	};
+
+	static_assert( offsetof( player_info_t, name ) == 8, "player_info_t ABI changed" );
+	static_assert( offsetof( player_info_t, userID ) == 40, "player_info_t ABI changed" );
+	static_assert( offsetof( player_info_t, friendsID ) == 80, "player_info_t ABI changed" );
+	static_assert( sizeof( player_info_t ) == 0x90, "player_info_t ABI changed" );
 
 	// VEngineClient015: the screen's size, the players, key bindings, the level, demos and console commands. Portal 2
 	// has one slot more than the Alien Swarm SDK between IsDrawingLoadingImage and GetLevelName, and one fewer again
@@ -14,16 +38,11 @@ namespace p2sr::sdk {
 	public:
 		static constexpr const char* version{ "VEngineClient015" };
 
-		// the engine's ButtonCode_t count: Key_BindingForKey answers null for a code at or past it
-		// (docs/re/engine_events.md).
-		static constexpr int BUTTON_CODE_COUNT{ 0x2a3 };
-
 		union {
 			Virtual< void( int& width, int& height ), 5 > GetScreenSize;
 
-			// fills info, which is player_info_size bytes (docs/re/engine_events.md). false for a player that isn't
-			// there.
-			Virtual< bool( int player, void* info ), 8 > GetPlayerInfo;
+			// false for a player that isn't there.
+			Virtual< bool( int player, player_info_t* info ), 8 > GetPlayerInfo;
 
 			Virtual< bool( ), 11 > Con_IsVisible;
 			Virtual< int( ), 12 >  GetLocalPlayer;
@@ -35,7 +54,8 @@ namespace p2sr::sdk {
 
 			Virtual< int( ), 20 > GetMaxClients;
 
-			// the command bound to a key code (ButtonCode_t), the engine's own string; null when nothing is bound.
+			// the command bound to a key code (inputsystem/button_code.h), the engine's own string. null when nothing is
+			// bound, and for a code from BUTTON_CODE_COUNT on (docs/re/engine_events.md).
 			Virtual< const char*( int code ), 22 > Key_BindingForKey;
 
 			Virtual< bool( ), 25 > IsInGame;

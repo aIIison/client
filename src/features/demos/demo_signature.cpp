@@ -76,9 +76,8 @@ namespace p2sr::demos::signature {
 
 			return keys.m_has_release && public_key( release_seed( ) ) == keys.m_release;
 		}
-		else {
+		else
 			return true;
-		}
 	}
 
 	public_key_t public_key( const seed_t& seed ) noexcept {

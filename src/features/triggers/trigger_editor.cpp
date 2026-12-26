@@ -3,6 +3,7 @@
 #include "files.h"
 #include "maths.h"
 #include "text.h"
+#include "vector_maths.h"
 
 #include <cmath>
 #include <cstring>
@@ -23,10 +24,6 @@ namespace p2sr::triggers {
 
 		vector_t difference( const vector_t& a, const vector_t& b ) noexcept {
 			return { a.m_x - b.m_x, a.m_y - b.m_y, a.m_z - b.m_z };
-		}
-
-		float dot( const vector_t& a, const vector_t& b ) noexcept {
-			return a.m_x * b.m_x + a.m_y * b.m_y + a.m_z * b.m_z;
 		}
 
 		// a face handle's axis in the world (unit length, pointing out of
@@ -74,7 +71,7 @@ namespace p2sr::triggers {
 		}
 	}
 
-	// ---- zones ------------------------------------------------------------------
+	// -- zones --
 
 	zone_t zone_at( const vector_t& feet ) noexcept {
 		return { { feet.m_x, feet.m_y, feet.m_z + dropped_zone_size.m_z / 2.0f }, dropped_zone_size, 0.0f };
@@ -87,15 +84,15 @@ namespace p2sr::triggers {
 		return add( zone.m_center, scaled( axis, half ) );
 	}
 
-	handle_t pick_handle( const zone_t& zone, const view_matrix_t& view, float width, float height, float x, float y,
-	                      float radius ) noexcept {
+	handle_t pick_handle( const zone_t& zone, const game_view_t& view, float x, float y, float radius ) noexcept {
 		handle_t found   = handle_t::count;
 		float    nearest = radius * radius;
 
 		for( std::size_t index = 0; index < static_cast< std::size_t >( handle_t::count ); ++index ) {
 			const auto handle = static_cast< handle_t >( index );
 			float      screen_x{ }, screen_y{ };
-			if( !world_to_screen( view, handle_point( zone, handle ), width, height, screen_x, screen_y ) )
+			if( !world_to_screen( view.m_matrix, handle_point( zone, handle ), view.m_width, view.m_height, screen_x,
+			                      screen_y ) )
 				continue;
 
 			// the nearest one so far?
@@ -198,7 +195,7 @@ namespace p2sr::triggers {
 		return true;
 	}
 
-	// ---- the inputs that just fired -------------------------------------------------
+	// -- the inputs that just fired --
 
 	void InputLog::add( const entity_input_event_t& event ) noexcept {
 		logged_input_t input{ };
@@ -228,7 +225,7 @@ namespace p2sr::triggers {
 		m_inputs[ 0 ] = input;
 	}
 
-	// ---- the set being edited ---------------------------------------------------
+	// -- the set being edited --
 
 	void Editor::begin( const char* map, const trigger_set_t* set, set_origin_t origin ) {
 		m_map = map ? map : "";
@@ -594,7 +591,7 @@ namespace p2sr::triggers {
 		return candidate;
 	}
 
-	// ---- the world overlay ------------------------------------------------------
+	// -- the world overlay --
 
 	namespace {
 		std::uint32_t colour_of( const rule_t& rule, bool chosen ) noexcept {

@@ -221,9 +221,8 @@ namespace p2sr {
 			sample.m_present_qpc   = present.m_called;
 			sample.m_presented_qpc = present.m_returned;
 		}
-		else {
+		else
 			sample.m_displayed_qpc = present.m_returned;
-		}
 	}
 
 	// the same spans as sample_t's input_to_present_ms and input_to_display_ms.

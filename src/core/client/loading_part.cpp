@@ -275,7 +275,7 @@ namespace p2sr {
 		m_boot.stage( stage );
 
 		// the picture is drawn: say how it went.
-		if( std::strcmp( stage, "DrawStartupGraphic - Finish" ) != 0 )
+		if( std::strcmp( stage, startup_picture_end ) != 0 )
 			return;
 
 		const char* problem = m_startup_picture.problem( );

@@ -101,7 +101,7 @@ namespace p2sr::fullgame {
 		char         m_pb[ 16 ];  // "—" without one
 		bool         m_has_sum_of_best;
 		char         m_sum_of_best[ 16 ];  // "—" without a gold for every split
-		std::int32_t m_attempts;
+		char         m_attempts[ 16 ];
 
 		// the start choice, which shows when the category starts as it says.
 		bool                                          m_start_choice;

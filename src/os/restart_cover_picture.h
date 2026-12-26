@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -7,6 +8,9 @@
 // the picture a restart's cover window shows, on both systems: the file the old game saved, the bar in it, and the picture
 // with that bar moved on. plain code, so its tests run on every OS.
 namespace p2sr::os {
+	// a BMP's file header and info header; the pixels start right after them.
+	inline constexpr std::size_t bmp_header_size{ 54 };
+
 	// how often the cover moves its bar.
 	inline constexpr std::uint32_t cover_frame_ms{ 16 };
 

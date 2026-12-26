@@ -217,8 +217,8 @@ namespace p2sr {
 		// the funnel row works wherever the rows do: the cvar is the game's.
 		m_client->available( )[ static_cast< std::size_t >( feature_t::funnel_into_portals ) ] = true;
 
-		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
-		m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
+		m_settings.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_feature_settings );
+		m_settings.set_heading_state( member_callback< &settings::FeatureSettings::heading_state >, &m_feature_settings );
 		m_settings.set_elsewhere( member_callback< &Client::menus, &MenusPart::open_elsewhere >, m_client );
 
 		// the place editor, where a row's values by place are edited.
@@ -242,7 +242,7 @@ namespace p2sr {
 		menu.m_bound      = settings_callback< &SettingsPart::bound_keys >;
 		menu.m_unbind     = settings_callback< &SettingsPart::unbind_row >;
 
-		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, menu );
+		m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &m_feature_settings, menu );
 	}
 
 	std::uint32_t SettingsPart::row_offers( setting_id_t row ) {
@@ -576,7 +576,7 @@ namespace p2sr {
 		// a game test switched the lock off.
 		if( !m_crosshair_lock ) {
 			stamp_places( rows.release_section_places( ), "crosshair lock off" );
-			rows.lock_section( nullptr, nullptr );
+			rows.set_locked_section( nullptr, nullptr );
 
 			return;
 		}
@@ -591,11 +591,11 @@ namespace p2sr {
 
 		// lock the section, with why, or free it.
 		if( rows.section_places_held( ) )
-			rows.lock_section( crosshair::section, attempt ? crosshair::attempt_lock_note : crosshair::map_lock_note );
+			rows.set_locked_section( crosshair::section, attempt ? crosshair::attempt_lock_note : crosshair::map_lock_note );
 		else if( in_map )
-			rows.lock_section( crosshair::section, crosshair::map_lock_note );
+			rows.set_locked_section( crosshair::section, crosshair::map_lock_note );
 		else
-			rows.lock_section( nullptr, nullptr );
+			rows.set_locked_section( nullptr, nullptr );
 	}
 
 	void SettingsPart::follow_crosshair_lock( ) {

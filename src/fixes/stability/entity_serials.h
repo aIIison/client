@@ -1,8 +1,6 @@
 #pragma once
 
-#include "console_commands.h"
 #include "engine/trace.h"
-#include "tier1/convar.h"
 #include "server/entity_list.h"
 #include "typed_hook.h"
 
@@ -13,11 +11,8 @@
 
 namespace p2sr {
 
-	// a slot of the server's entity list counts its removals in a 15-bit serial number
-	// (docs/re/server_fixes.md).
-	inline constexpr std::int32_t entity_serial_mask{ 0x7fff };
-
-	// at this serial a handle to the slot's entity is misread: entity handle misinterpretation (EHM).
+	// a slot of the server's entity list counts its removals in a serial number. at this one a handle to the slot's
+	// entity is misread: entity handle misinterpretation (EHM; docs/re/server_fixes.md).
 	inline constexpr std::int32_t ehm_serial{ 0x4000 };
 
 	// the serial to store in a slot just before the game's removal adds one to it. with a custom serial,
@@ -26,7 +21,7 @@ namespace p2sr {
 	std::int32_t serial_before_removal( std::int32_t serial, bool prevent, bool custom,
 	                                    std::int32_t custom_serial ) noexcept;
 
-	// a whole number from 0 to maximum, for the command's arguments: digits only, and at most nine, which always fit.
+	// a whole number from 0 to maximum, for p2sr_slot_serial's arguments: digits only, at most nine, which always fit.
 	bool parse_bounded( const char* text, std::int32_t maximum, std::int32_t& value ) noexcept;
 
 	// prevent_ehm and custom_ehm (docs/re/server_fixes.md): the server's entity list calls OnRemoveEntity just before a
@@ -42,9 +37,8 @@ namespace p2sr {
 		EntitySerials( const EntitySerials& )            = delete;
 		EntitySerials& operator=( const EntitySerials& ) = delete;
 
-		// replaces the vtable slot and adds p2sr_slot_serial. false, changing nothing, when the signature doesn't
-		// match.
-		bool install( ConsoleCommandRegistry& commands );
+		// replaces the vtable slot. false, changing nothing, when the signature doesn't match.
+		bool install( );
 		void remove( );
 
 		void set_prevent( bool enabled ) noexcept {
@@ -53,6 +47,10 @@ namespace p2sr {
 
 		// off, as in run mode, drops every request.
 		void set_custom( bool enabled ) noexcept;
+
+		bool custom( ) const noexcept {
+			return m_custom.load( std::memory_order_relaxed );
+		}
 
 		bool installed( ) const noexcept {
 			return m_OnRemoveEntity.installed( );
@@ -78,14 +76,12 @@ namespace p2sr {
 		};
 
 		static void OnRemoveEntity( sdk::CGlobalEntityList* list, sdk::IHandleEntity* entity, sdk::CBaseHandle handle );
-		static void SlotSerialCommand( const sdk::CCommand& command );
 
 		static EntitySerials*                                                                        m_instance;
 		static inline Hook< void( sdk::CGlobalEntityList*, sdk::IHandleEntity*, sdk::CBaseHandle ) > m_OnRemoveEntity;
 
 		// sets the slot's serial, before the game's removal adds one.
 		void removing( sdk::CBaseEntityList& list, std::int32_t slot ) noexcept;
-		void slot_serial_command( const sdk::CCommand& command );
 
 		std::atomic_bool                      m_prevent{ };
 		std::atomic_bool                      m_custom{ };

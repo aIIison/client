@@ -24,10 +24,10 @@ namespace p2sr::savestates::paint_pool {
 			if( !pool )
 				return nullptr;
 
-			sdk::thread_pool_start_t start{ };
-			start.m_threads    = 3;
-			start.m_distribute = 1;
-			start.m_stack_size = 0x8000;
+			sdk::ThreadPoolStartParams_t start{ };
+			start.nThreads    = 3;
+			start.fDistribute = sdk::TRS_TRUE;
+			start.nStackSize  = 0x8000;
 
 			if( pool->Start( start, "BlobulatorJobs" ) )
 				return pool;

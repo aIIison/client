@@ -2,6 +2,7 @@
 
 #include "engine/net_channel.h"
 #include "game_state.h"
+#include "server/entity_list.h"
 
 #include <array>
 #include <cstddef>
@@ -24,12 +25,17 @@ namespace p2sr {
 	// each to "0", none, before it connects, and a host reads them only from a guest of that protocol or later.
 	inline constexpr std::int32_t                 coop_settings_protocol{ 3 };
 	inline constexpr const char*                  coop_setting_none{ "0" };
+	inline constexpr const char*                  coop_pb_setting{ "p2sr_coop_pb" };
+	inline constexpr const char*                  coop_reset_setting{ "p2sr_coop_reset" };
+	inline constexpr const char*                  coop_spawn_setting{ "p2sr_coop_spawn" };
+	inline constexpr const char*                  coop_restart_setting{ "p2sr_coop_restart" };
+	inline constexpr const char*                  coop_swap_setting{ "p2sr_coop_swap" };
 	inline constexpr std::array< const char*, 5 > coop_link_settings{
-	    "p2sr_coop_pb", "p2sr_coop_reset", "p2sr_coop_spawn", "p2sr_coop_restart", "p2sr_coop_swap" };
+	    coop_pb_setting, coop_reset_setting, coop_spawn_setting, coop_restart_setting, coop_swap_setting };
 
 	// a coop guest's bookmarks: only the host's server can move a player, so a guest
 	// asks a host of protocol 4 or later to move its own, with a command the host's
-	// server runs (coop_ask_command). the host's answer.
+	// server runs (coop_ask_name). the host's answer.
 	inline constexpr std::int32_t coop_teleport_protocol{ 4 };
 	enum class coop_teleport_answer_t : std::uint8_t {
 		done,      // the guest's player is at the spot
@@ -75,13 +81,13 @@ namespace p2sr {
 
 	// the guest's commands a P2SR host sends, and only to a guest whose
 	// setting it read: the hello once the host knows, then the sync lines.
-	inline constexpr const char* coop_hello_command{ "p2sr_coop_hello" };
-	inline constexpr const char* coop_sync_command{ "p2sr_coop_sync" };
+	inline constexpr const char* coop_hello_name{ "p2sr_coop_hello" };
+	inline constexpr const char* coop_sync_name{ "p2sr_coop_sync" };
 
 	// the guest's requests to a P2SR host of protocol 4 or later: a command the guest sends with cmd, which
 	// the host's server runs itself (FCVAR_GAMEDLL). a reliable string command, so there is no cap per
 	// connection, only the server's limit of sv_quota_stringcmdspersecond (40) string commands a second.
-	inline constexpr const char* coop_ask_command{ "p2sr_coop_ask" };
+	inline constexpr const char* coop_ask_name{ "p2sr_coop_ask" };
 
 	// the challenge mode end node's model; the node networks as a plain
 	// CBaseAnimating, so a guest finds it by this (server.dll's precache).
@@ -89,10 +95,6 @@ namespace p2sr {
 
 	// the online guest is the server's second client: edict 2.
 	inline constexpr std::int32_t guest_client{ 2 };
-
-	// the two coop teams; the end node keeps one flag per team.
-	inline constexpr std::int32_t coop_team_first{ 2 };
-	inline constexpr std::int32_t coop_team_second{ 3 };
 
 	// who plays with us.
 	enum class coop_partner_t : std::uint8_t {
@@ -157,7 +159,7 @@ namespace p2sr {
 	// an entity handle's entity index: its low 16 bits (docs/re/coop.md,
 	// "Client entities").
 	constexpr std::int32_t handle_index( std::uint32_t handle ) noexcept {
-		return static_cast< std::int32_t >( handle & 0xffffu );
+		return static_cast< std::int32_t >( handle & sdk::ENT_ENTRY_MASK );
 	}
 
 	// the commands and the variable that time a coop level

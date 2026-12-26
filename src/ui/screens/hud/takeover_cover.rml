@@ -20,7 +20,7 @@
 		}
 
 		.point {
-			font-size: 28dp;
+			font-size: 30dp;
 			font-weight: 600;
 			color: #ECEDEF;
 		}

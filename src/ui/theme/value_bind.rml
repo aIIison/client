@@ -23,9 +23,9 @@
 		</div>
 		<div class="value-bind-line">
 			<span>First value</span>
-			<input type="text" class="text-field number" data-attr-value="value_first" data-event-commit="value_set(0, ev.value)"/>
+			<input type="text" class="text-field number compact" data-attr-value="value_first" data-event-commit="value_set(0, ev.value)"/>
 			<span>Second value</span>
-			<input type="text" class="text-field number" data-attr-value="value_second" data-event-commit="value_set(1, ev.value)"/>
+			<input type="text" class="text-field number compact" data-attr-value="value_second" data-event-commit="value_set(1, ev.value)"/>
 			<span class="value-bind-note">{{ value_note }}</span>
 		</div>
 	</div>

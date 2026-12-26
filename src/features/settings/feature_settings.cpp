@@ -1,5 +1,3 @@
-// the features' rows in the settings: adding them, their values, and the switches over several of
-// them.
 #include "feature_settings.h"
 
 #include "callback.h"
@@ -12,24 +10,24 @@
 #include "text.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 
+// the features' rows in the settings: adding them, their values, and the switches over several of
+// them.
 namespace p2sr::settings {
 	namespace {
-
 		// what the config keeps a pointer to for as long as it lives, so it is static: the setting names
 		// ("feature_<row>") and the descriptions (the row's own, or its help as a sentence).
-		char setting_names[ feature_count ][ 48 ]{ };
-		char descriptions[ feature_count ][ 256 ]{ };
+		char g_setting_names[ feature_count ][ 48 ]{ };
+		char g_descriptions[ feature_count ][ 256 ]{ };
 
 		void fill_texts( std::size_t index, const char* description ) noexcept {
 			const feature_info_t& row = feature_table[ index ];
-			std::snprintf( setting_names[ index ], sizeof( setting_names[ index ] ), "feature_%s", row.m_name );
+			std::snprintf( g_setting_names[ index ], sizeof( g_setting_names[ index ] ), "feature_%s", row.m_name );
 
-			char( &text )[ 256 ] = descriptions[ index ];
+			char( &text )[ 256 ] = g_descriptions[ index ];
 			if( description ) {
 				copy_text( text, description );
 				return;
@@ -37,9 +35,8 @@ namespace p2sr::settings {
 
 			// the help as a sentence.
 			std::snprintf( text, sizeof( text ), "%s.", row.m_help );
-			text[ 0 ] = static_cast< char >( std::toupper( static_cast< unsigned char >( text[ 0 ] ) ) );
+			text[ 0 ] = uppercase( text[ 0 ] );
 		}
-
 	}
 
 	int effective_value( feature_t which, int value, const exception_t* place, hold_t hold ) noexcept {
@@ -51,6 +48,7 @@ namespace p2sr::settings {
 		const feature_info_t& row = feature_table[ index ];
 		if( hold == hold_t::on )
 			return row.m_maximum;
+
 		if( hold == hold_t::off )
 			return 0;
 
@@ -208,11 +206,11 @@ namespace p2sr::settings {
 		fill_texts( index, label.m_description );
 
 		setting_info_t info{ };
-		info.m_name        = setting_names[ index ];
+		info.m_name        = g_setting_names[ index ];
 		info.m_owner       = "client";
 		info.m_section     = label.m_section;
 		info.m_label       = label.m_label;
-		info.m_description = descriptions[ index ];
+		info.m_description = g_descriptions[ index ];
 		info.m_type        = toggle ? setting_type_t::toggle : setting_type_t::integer;
 		info.m_default     = row.m_default;
 		info.m_minimum     = row_minimum( label.m_feature );
@@ -293,7 +291,7 @@ namespace p2sr::settings {
 
 	int FeatureSettings::effective( std::size_t index ) const noexcept {
 		const auto         which = static_cast< feature_t >( index );
-		const exception_t* place = holding_of( setting_names[ index ] );
+		const exception_t* place = holding_of( g_setting_names[ index ] );
 
 		return effective_value( which, value( index ), place, m_holds[ index ] );
 	}
@@ -454,6 +452,7 @@ namespace p2sr::settings {
 		const setting_id_t setting = m_ids[ index ];
 		if( m_session && m_session->session( setting ) )
 			return m_session->set( setting, value );
+
 		if( feature_table[ index ].m_maximum <= 1 )
 			return m_config->set_toggle( setting, value != 0 );
 

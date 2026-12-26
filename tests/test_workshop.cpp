@@ -9,6 +9,7 @@
 #include "tests.h"
 #include "text.h"
 #include "ui.h"
+#include "workshop_map.h"
 #include "workshop/workshop_end.h"
 #include "workshop/workshop_finish.h"
 #include "workshop/workshop_run.h"
@@ -25,8 +26,8 @@ namespace p2sr::tests {
 
 		constexpr const char*   first_map{ "workshop/1789036384593120/1737396944" };
 		constexpr const char*   other_version{ "workshop/1789036384593121/1737396944" };
-		constexpr std::uint32_t cheats{ 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats ) };
-		constexpr std::uint32_t practice{ 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice ) };
+		constexpr std::uint32_t cheats{ run_mode::reason_bit( run_mode::reason_t::cheats ) };
+		constexpr std::uint32_t practice{ run_mode::reason_bit( run_mode::reason_t::practice ) };
 
 		// how far the player goes in an attempt: out of reach of the level's start.
 		constexpr float far_away{ 1000.0f };
@@ -233,9 +234,9 @@ namespace p2sr::tests {
 			                    sign_of( "light", "light", "Fade" ) == sign_t::none &&
 			                    sign_of( "", "portal_stats_controller", "Kill" ) == sign_t::none;
 
-			const bool maps = workshop::workshop_map( first_map ) && workshop::workshop_map( "Workshop/1/a" ) &&
-			                  !workshop::workshop_map( "sp_a1_intro1" ) && !workshop::workshop_map( "" ) &&
-			                  !workshop::workshop_map( "puzzlemaker/preview" );
+			const bool maps = workshop_map( first_map ) && workshop_map( "Workshop/1/a" ) &&
+			                  !workshop_map( "sp_a1_intro1" ) && !workshop_map( "" ) &&
+			                  !workshop_map( "puzzlemaker/preview" );
 
 			return all_checks( "workshop other inputs", { scripts, relays, others, maps } );
 		}

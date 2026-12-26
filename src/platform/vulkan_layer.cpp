@@ -1,5 +1,6 @@
 #include "vulkan_layer.h"
 
+#include "game_modules.h"
 #include "hook.h"
 #include "image.h"
 #include "os.h"
@@ -256,11 +257,9 @@ namespace p2sr {
 	}
 
 	void VulkanLayer::probe( ) noexcept {
-		void* library = os::load_library( "vulkan-1.dll" );
-		if( !library )
-			library = os::load_library( "libvulkan.so.1" );
+		void* const    library = os::load_library( sdk::module_files::vulkan );
+		latency_path_t found   = latency_path_t::client;
 
-		latency_path_t found = latency_path_t::client;
 		if( library ) {
 			found = probe_path( reinterpret_cast< PFN_vkGetInstanceProcAddr >(
 			    os::library_symbol( library, "vkGetInstanceProcAddr" ) ) );
@@ -361,9 +360,8 @@ namespace p2sr {
 		// the loader's link to the next layer, which this layer moves on by
 		// one; under the renderer there is none, and the loader comes next.
 		PFN_vkGetInstanceProcAddr next{ };
-		if( !info ) {
+		if( !info )
 			next = g_loader.load( std::memory_order_acquire );
-		}
 		else if( info->u.pLayerInfo ) {
 			next               = info->u.pLayerInfo->pfnNextGetInstanceProcAddr;
 			info->u.pLayerInfo = info->u.pLayerInfo->pNext;

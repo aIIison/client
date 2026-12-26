@@ -1,5 +1,6 @@
 #include "update_check.h"
 
+#include "bytes.h"
 #include "demos/demo_signature.h"
 #include "files.h"
 #include "sha256.h"
@@ -102,7 +103,7 @@ namespace p2sr::update_check {
 
 			// the extra field, behind its length.
 			if( flags & extra_flag )
-				at += 2 + zip::u16_at( archive, at );
+				at += 2 + u16_at( archive, at );
 
 			// the file's name and a comment, each ended by a NUL.
 			for( const unsigned char text_flag : { name_flag, comment_flag } ) {
@@ -125,14 +126,14 @@ namespace p2sr::update_check {
 		bool unzip_gzip( const std::string& archive, std::string& out ) {
 			const std::size_t   start   = gzip_data( archive );
 			const std::size_t   trailer = archive.size( ) - gzip_trailer;
-			const std::uint32_t size    = zip::u32_at( archive, trailer + 4 );
+			const std::uint32_t size    = u32_at( archive, trailer + 4 );
 			if( start > trailer || size > max_entry * 2u )
 				return false;
 
 			if( !zip::inflate_raw( archive.data( ) + start, trailer - start, out, size ) )
 				return false;
 
-			return crc32( out.data( ), out.size( ) ) == zip::u32_at( archive, trailer );
+			return crc32( out.data( ), out.size( ) ) == u32_at( archive, trailer );
 		}
 
 		// POSIX tar: 512-byte headers, each file's data padded to 512, two empty blocks at the end.
@@ -204,7 +205,7 @@ namespace p2sr::update_check {
 		// the port, up to the path.
 		const std::size_t start = std::strlen( loopback );
 		const std::string port  = url.substr( start, url.find( '/', start ) - start );
-		if( port.empty( ) || port.size( ) > 5 || port.find_first_not_of( "0123456789" ) != std::string::npos )
+		if( port.size( ) > 5 || !all_digits( port ) )
 			return { };
 
 		return std::string{ loopback } + port + "/";

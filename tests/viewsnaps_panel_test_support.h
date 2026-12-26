@@ -37,10 +37,6 @@ namespace p2sr::tests {
 	};
 
 	// nothing to read from the console, toasts kept.
-	inline bool accept_command( void*, const char* ) {
-		return true;
-	}
-
 	inline bool no_cvar( void*, const char*, float& ) {
 		return false;
 	}

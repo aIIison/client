@@ -117,9 +117,6 @@ namespace p2sr::crosshair {
 	// has none; false, out unchanged, for anything else.
 	bool parse_colour( const char* text, std::uint32_t& out ) noexcept;
 
-	// the colour with its alpha replaced: 0 to 255.
-	std::uint32_t with_alpha( std::uint32_t colour, std::int32_t alpha ) noexcept;
-
 	// where a pixel starts in an RGBA image width pixels wide.
 	inline std::size_t pixel_offset( std::int32_t x, std::int32_t y, std::int32_t width ) noexcept {
 		return ( static_cast< std::size_t >( y ) * static_cast< std::size_t >( width ) +

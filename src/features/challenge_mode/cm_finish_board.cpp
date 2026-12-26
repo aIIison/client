@@ -201,8 +201,8 @@ namespace p2sr::cm {
 		display::format_rank( place.m_rank, row.m_rank, sizeof( row.m_rank ) );
 		display::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
-		bool behind{ };
-		display::format_gap( row.m_ticks, row.m_you ? no_time : pb, row.m_gap, sizeof( row.m_gap ), behind );
+		row.m_has_gap = display::format_gap( row.m_ticks, row.m_you ? no_time : pb, row.m_gap, sizeof( row.m_gap ),
+		                                     row.m_gap_behind );
 
 		return row;
 	}
@@ -231,7 +231,7 @@ namespace p2sr::cm {
 
 			bars[ bar ].m_height = bar_least + added;
 			bars[ bar ].m_pb     = bar + 1 == shown;
-			timer::format_time( ticks, bars[ bar ].m_time, sizeof( bars[ bar ].m_time ) );
+			display::format_time( ticks, bars[ bar ].m_time, sizeof( bars[ bar ].m_time ) );
 		}
 
 		return shown;

@@ -108,7 +108,7 @@ namespace p2sr::game_options {
 		}
 
 		std::int32_t chosen_code( ) const noexcept {
-			return chosen( ) < m_board.size( ) ? m_board[ chosen( ) ].m_code : settings::key_none;
+			return chosen( ) < m_board.size( ) ? m_board[ chosen( ) ].m_code : sdk::KEY_NONE;
 		}
 
 		std::int32_t control( ) const noexcept {

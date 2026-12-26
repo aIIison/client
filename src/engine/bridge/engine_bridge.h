@@ -71,9 +71,7 @@ namespace p2sr {
 	// commands. everything here is for the game thread, but install( ), state( ) and problem( ).
 	class EngineBridge {
 	public:
-		static constexpr std::uint32_t poll_interval_ms{ 50 };
-		static constexpr std::uint32_t give_up_after_ms{ 10 * 60 * 1000 };
-		static constexpr std::size_t   max_problems{ 16 };
+		static constexpr std::size_t max_problems{ 16 };
 
 		using status_fn_t = void ( * )( void* context, print_fn_t print, void* print_context );
 
@@ -472,7 +470,7 @@ namespace p2sr {
 		// reason, for a coop guest, in the menu or when the fields aren't known.
 		bool map_entities( map_entities_t& entities, const char*& reason ) const;
 
-		// what may hurt a robot of the server: its m_takedamage, 0 for nothing (docs/re/map_triggers.md, "Chapter
+		// what may hurt a robot of the server: its m_takedamage, sdk::DAMAGE_NO for nothing (docs/re/map_triggers.md, "Chapter
 		// setups"). a spawn sets it afresh. false when the server doesn't run here or the field isn't found.
 		bool set_player_damage( std::int32_t player, std::uint8_t mode );
 
@@ -661,27 +659,27 @@ namespace p2sr {
 		static inline Hook< void( sdk::CDemoRecorder* ) >                                     m_StopRecording;
 		static inline Hook< void( sdk::CDemoRecorder*, int state ) >                          m_SetSignonState;
 
-		static void StatusCommand( const sdk::CCommand& command );
+		static void status_command( const sdk::CCommand& command );
 
 		// the completion of every command add_word_command added.
-		static int CompleteWords( const char* line, CompletionLines::lines_t lines );
+		static int complete_words( const char* line, CompletionLines::lines_t lines );
 
-		static void TraceCommand( const sdk::CCommand& command );
-		static void ChallengeModeCommand( const sdk::CCommand& command );
-		static void CoopHelloCommand( const sdk::CCommand& command );
-		static void CoopSyncCommand( const sdk::CCommand& command );
-		static void CoopAskCommand( const sdk::CCommand& command );
-		static void VariableChanged( void* variable, const char* old_text, float old_value );
+		static void trace_command( const sdk::CCommand& command );
+		static void challenge_mode_command( const sdk::CCommand& command );
+		static void coop_hello_command( const sdk::CCommand& command );
+		static void coop_sync_command( const sdk::CCommand& command );
+		static void coop_ask_command( const sdk::CCommand& command );
+		static void variable_changed( void* variable, const char* old_text, float old_value );
 
 		// scene_depth.h's projection: this frame's shapes for its first 3D view, or for each player's view in split
 		// screen.
-		static screen_frame_t* SceneFrame( void* context, const screen_view_t& area );
+		static screen_frame_t* scene_frame( void* context, const screen_view_t& area );
 
 		// coop level timing: the game's transition commands, wrapped, and every ConVar change (coop_bridge.cpp).
-		static void TransitionVideoCommand( const sdk::CCommand& command );
-		static void TransitionFadeoutCommand( const sdk::CCommand& command );
-		static void IntroVideoCommand( const sdk::CCommand& command );
-		static void ConVarChanged( void* variable, const char* old_text, float old_value );
+		static void transition_video_command( const sdk::CCommand& command );
+		static void transition_fadeout_command( const sdk::CCommand& command );
+		static void intro_video_command( const sdk::CCommand& command );
+		static void transition_variable_changed( void* variable, const char* old_text, float old_value );
 
 		// the core loads before the engine: a thread waits for the client module and hooks its FrameStageNotify, whose
 		// first call installs the rest (engine_bridge.cpp).
@@ -693,7 +691,7 @@ namespace p2sr {
 		void print_events_off( print_fn_t print, void* context ) const;
 
 		// the local player's Steam ID from its player info; context is the bridge.
-		static std::uint64_t PlayerInfoSteamId( const void* context );
+		static std::uint64_t player_info_steam_id( const void* context );
 
 		// bridge_install.cpp: install_game_thread and its steps, in their order.
 		void install_game_thread( );
@@ -861,11 +859,11 @@ namespace p2sr {
 		variable_fn_t          m_variable_listener{ };
 		void*                  m_variable_context{ };
 		std::uint32_t          m_variable_thread{ };    // the game thread: the only one the listener hears
-		bool                   m_variable_callback{ };  // VariableChanged is installed
+		bool                   m_variable_callback{ };  // variable_changed is installed
 		ScreenLines*           m_screen_lines{ };       // after m_commands: it removes its commands first
 		SceneDepth             m_scene_depth;
-		std::uint64_t          m_scene_frame{ ~std::uint64_t{} };  // the frame SceneFrame last projected
-		std::uint8_t           m_scene_view{ };                    // the views SceneFrame projected in it
+		std::uint64_t          m_scene_frame{ ~std::uint64_t{} };  // the frame scene_frame last projected
+		std::uint8_t           m_scene_view{ };                    // the views scene_frame projected in it
 		std::uint8_t           m_logged_slots[ 2 ]{ 0xFF, 0xFF };  // split screen: each view's slot as last logged
 		std::uint32_t          m_scene_views{ };                   // SceneDepth::views( ) at the last frame
 		std::uint32_t          m_scene_quiet{ };                   // frames since a view reached it, up to 2
@@ -982,7 +980,7 @@ namespace p2sr {
 		CommandWrap        m_intro_video;         // playvideo_exitcommand_nointerrupt
 		const sdk::ConVar* m_primary_fullscreen{ };
 		sdk::ConVar*       m_force_user{ };       // in_forceuser: the splitscreen player the keyboard and mouse play
-		bool               m_change_callback{ };  // ConVarChanged is installed
+		bool               m_change_callback{ };  // transition_variable_changed is installed
 
 		GameConfig                 m_game_config;
 		std::vector< const char* > m_kept_variables;

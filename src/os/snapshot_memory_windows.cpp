@@ -172,12 +172,6 @@ namespace p2sr::os {
 
 		// everyone watching, in the order they asked. they all ask before the
 		// engine loads, on the thread that starts the client.
-		struct library_watch_t {
-			library_loaded_fn_t m_loaded;
-			void*               m_context;
-		};
-
-		constexpr std::size_t      max_library_watches{ 4 };
 		library_watch_t            g_library_watches[ max_library_watches ]{ };
 		std::atomic< std::size_t > g_library_watch_count{ };
 

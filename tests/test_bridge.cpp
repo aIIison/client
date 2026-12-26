@@ -5,6 +5,7 @@
 #include "bridge/coop_logic.h"
 #include "ticks.h"
 #include "detour.h"
+#include "fixes_test_support.h"
 #include "engine/demo.h"
 #include "engine/host.h"
 #include "bridge/held_buttons.h"
@@ -40,11 +41,6 @@ namespace p2sr::tests {
 			static_assert( offsetof( sdk::CGlobalVars, interval_per_tick ) == 0x1c );
 
 			return true;
-		}
-
-		// whether this OS has a signature and it parses.
-		bool holds( const Signature& signature ) {
-			return signature.ported( ) && !pattern::parse( parse_marks( signature.text( ) ).m_bytes.c_str( ) ).empty( );
 		}
 
 		// one whose function is detoured: enough of its first bytes move for a jump, and not too many.
@@ -85,7 +81,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_ticks_from_seconds( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 
 			// the game adds one interval per tick to a float. over a minute the sum still rounds back to the tick;
 			// longer runs drift, and the event then reports the game's own count, which is what it submits.
@@ -105,7 +101,7 @@ namespace p2sr::tests {
 		// seconds * 100, and the float sum of the intervals may sit just under
 		// a whole cent, one cent short.
 		bool test_ticks_from_centiseconds( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 
 			// every whole tick up to a million, also one cent short where the server's truncation can lose it.
 			for( std::int32_t ticks = 0; ticks <= 1000000; ++ticks ) {
@@ -207,7 +203,7 @@ namespace p2sr::tests {
 
 		// a run from the first counted tick to the flags, then the level end.
 		bool test_cm_timer( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 			CmTimerTracker  timer;
 
 			// outside challenge mode the statistic counts but the timer doesn't.
@@ -250,7 +246,7 @@ namespace p2sr::tests {
 
 		// a chamber ends at its flags or at the level's exit, whichever comes first, and only once.
 		bool test_cm_timer_exit( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 
 			// only the exit's own input ends a level.
 			const bool exit   = ends_level( "portal_stats_controller", "OnLevelEnd" );
@@ -281,7 +277,7 @@ namespace p2sr::tests {
 		// the game's count can drop on the way out of the level: no attempt starts from that, whether the
 		// exit or the flags before it ended the run. the next level's attempt starts as ever.
 		bool test_cm_timer_after_exit( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 
 			for( const bool flags_first : { false, true } ) {
 				CmTimerTracker timer;
@@ -311,7 +307,7 @@ namespace p2sr::tests {
 		// a reset stops the attempt unfinished and starts the next; a level
 		// end mid-attempt stops it unfinished.
 		bool test_cm_timer_reset( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 			CmTimerTracker  timer;
 
 			// two ticks into an attempt.
@@ -340,7 +336,7 @@ namespace p2sr::tests {
 		// a guest's time that drops because its host loaded a savestate goes on in the same attempt: no new
 		// start, also after a finish or when the time jumps up. only the first jump, and only for some seconds.
 		bool test_cm_timer_host_load( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 			CmTimerTracker  timer;
 
 			// two hundred ticks in, back to a hundred.
@@ -391,7 +387,7 @@ namespace p2sr::tests {
 
 		// a coop finish takes the ticks the official result stands for.
 		bool test_cm_timer_finish_ticks( ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 			CmTimerTracker  timer;
 
 			// no attempt, nothing to stop.
@@ -408,7 +404,7 @@ namespace p2sr::tests {
 
 		// a fly is reported once, when it starts: a count of beams without a beam.
 		bool test_crouch_fly_tracker( ) {
-			constexpr std::uint32_t none{ 0xffffffff };
+			constexpr std::uint32_t none{ sdk::INVALID_EHANDLE_INDEX };
 			CrouchFlyTracker        fly;
 
 			// no beam, or a beam behind the count, is no fly.

@@ -1,5 +1,8 @@
 #include "steam_functions.h"
 
+#include <cstdint>
+#include <utility>
+
 namespace p2sr::workshop {
 	steam_functions_t find_steam_functions( ) {
 		steam_functions_t steam;
@@ -55,5 +58,18 @@ namespace p2sr::workshop {
 		                     steam.m_unsubscribe && steam.m_vote && steam.m_read_vote;
 
 		return interfaces && people && queries && reading && account && steam.m_wait && steam.m_forget;
+	}
+
+	void drop_query( const steam_functions_t& steam, std::uint64_t& query ) {
+		const std::uint64_t over = std::exchange( query, sdk::k_UGCQueryHandleInvalid );
+		if( over == sdk::k_UGCQueryHandleInvalid )
+			return;
+
+		if( sdk::ISteamUGC* const ugc = steam.m_ugc( ) )
+			steam.m_release( ugc, over );
+	}
+
+	bool found_item( const sdk::SteamUGCQueryCompleted_t* answer ) noexcept {
+		return answer && answer->m_eResult == sdk::k_EResultOK && answer->m_unNumResultsReturned == 1;
 	}
 }

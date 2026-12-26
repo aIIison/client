@@ -1,8 +1,10 @@
-// the planner behind make_plan, shared by the sar_plan*.cpp files.
 #pragma once
 
 #include "cfg_text.h"
+#include "console/console.h"
+#include "game_options/cvar_rows.h"
 #include "game_options/remembered_cvar.h"
+#include "practice/practice.h"
 #include "sar_condition.h"
 #include "sar_plan.h"
 #include "sar_tables.h"
@@ -13,6 +15,7 @@
 #include <string>
 #include <vector>
 
+// the planner behind make_plan, shared by the sar_plan*.cpp files.
 namespace p2sr::sar_import {
 	using custom_actions::step_kind_t;
 	using custom_actions::step_row_t;
@@ -20,16 +23,15 @@ namespace p2sr::sar_import {
 	using custom_actions::value_kind_t;
 
 	// the client rows' names the import sets.
-	inline constexpr const char* fullbright_row{ "fullbright" };
-	inline constexpr const char* brightness_row{ "fullbright_brightness" };
-	inline constexpr const char* slow_walk_row{ "slow_walk" };
-	inline constexpr const char* slow_speed_row{ "slow_walk_speed" };
+	inline constexpr const char* fullbright_row{ game_options::CvarRows::fullbright_setting };
+	inline constexpr const char* brightness_row{ game_options::CvarRows::brightness_setting };
+	inline constexpr const char* slow_walk_row{ game_options::CvarRows::slow_walk_setting };
+	inline constexpr const char* slow_speed_row{ game_options::CvarRows::slow_speed_setting };
 	inline constexpr const char* funnel_row{ "feature_funnel_into_portals" };
 	inline constexpr const char* dialogue_row{ "feature_dialogue_mute" };
 	inline constexpr const char* split_screen_row{ "feature_ss_fullscreen_active" };
-	inline constexpr const char* notify_row{ "console_notify_lines" };
-	inline constexpr const char* timescale_row{ "practice_timescale" };
-	inline constexpr double      normal_speed{ 175.0 };
+	inline constexpr const char* notify_row{ console::Console::notify_lines_setting };
+	inline constexpr const char* timescale_row{ practice::timescale_setting };
 
 	// a row a step sets, and whether it only goes with the bind's (the
 	// brightness that goes with Fullbright) as a plain setting.
@@ -150,10 +152,16 @@ namespace p2sr::sar_import {
 		// the client's command for an effect, added once; false when there is none.
 		static bool add_client_command( const std::string& command, outcome_t& out );
 
+		// a key bound to another command, as a step of the client's.
+		static void add_rebind( const effect_t& effect, outcome_t& out );
+
 		// a press's effects as the client's steps; the same row set twice
 		// (mat_ambient_light_r, _g and _b) counts once.
 		outcome_t outcome_of( const std::vector< effect_t >& effects ) const;
 		void      plan_cvars( );
+
+		// a cvar without a row: the review says why. srconfigs' own are only counted.
+		void skip_line( const cvar_line_t& line, const std::string& why );
 
 		// srconfigs' svars that set a client row.
 		void plan_svars( );

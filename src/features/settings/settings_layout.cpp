@@ -20,7 +20,7 @@ namespace p2sr::settings {
 		    { "mat_viewportscale", slider },
 		    { "mat_vsync" },
 		    { "mat_monitorgamma", slider },
-		    { "r_intensity", slider },
+		    { "p2sr_intensity", slider },
 		    { "fullbright" },
 		    { "fullbright_brightness", slider },
 		};
@@ -135,7 +135,9 @@ namespace p2sr::settings {
 		    { "chat_line_seconds", slider },
 		};
 
-		// -- Session settings: rows of tools and of a run that are chosen where they are used --
+		// -- Session settings --
+
+		// rows of tools and of a run that are chosen where they are used.
 
 		constexpr layout_row_t savestate_rows[]{
 		    { "instant_restart_lead", slider },

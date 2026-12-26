@@ -13,7 +13,7 @@
 namespace p2sr::coop {
 	// the guest's half of the handshake, a userinfo setting its host reads: one swap message, "."
 	// between the words, or "0".
-	inline constexpr const char* swap_setting{ "p2sr_coop_swap" };
+	inline constexpr const char* swap_setting{ coop_swap_setting };
 
 	// the host's half: a line "swap_host <message>" to its guest, the words separated by spaces.
 	inline constexpr const char* swap_line_kind{ "swap_host" };
@@ -243,6 +243,21 @@ namespace p2sr::coop {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
+		// where hosting and joining are.
+		enum class hosting_step_t : std::uint8_t {
+			create,
+			invite,
+			wait,
+			start,
+			load,
+		};
+
+		enum class joining_step_t : std::uint8_t {
+			invite,
+			session,
+			load,
+		};
+
 		// this player's side in the handshake.
 		swap_asker_t own_side( ) const noexcept {
 			return m_frame.m_role == coop_role_t::host ? swap_asker_t::host : swap_asker_t::guest;
@@ -280,7 +295,7 @@ namespace p2sr::coop {
 
 		// this player hosts: create the session, invite the partner, wait for them, start the map.
 		void step_hosting( );
-		void next_step( std::uint8_t step ) noexcept;
+		void next_step( hosting_step_t step ) noexcept;
 		void create_session( );
 		void invite_partner( );
 		void wait_for_partner( );
@@ -311,21 +326,6 @@ namespace p2sr::coop {
 		void changed( ) const;
 		void blocker_view( swap_view_t& view ) const;
 
-		// where hosting and joining are.
-		enum hosting_step_t : std::uint8_t {
-			hosting_create,
-			hosting_invite,
-			hosting_wait,
-			hosting_start,
-			hosting_load,
-		};
-
-		enum joining_step_t : std::uint8_t {
-			joining_invite,
-			joining_session,
-			joining_load,
-		};
-
 		// the client's side.
 		swap_actions_t m_actions{ };
 		bool           m_enabled{ true };
@@ -354,9 +354,10 @@ namespace p2sr::coop {
 		bool  m_hidden{ };
 		float m_hidden_seconds{ };
 
-		// hosting_step_t or joining_step_t, and the lobby already tried.
-		std::uint8_t  m_step{ };
-		std::uint64_t m_tried{ };
+		// the step of each phase, and the lobby already tried.
+		hosting_step_t m_hosting{ };
+		joining_step_t m_joining{ };
+		std::uint64_t  m_tried{ };
 
 		// the session the new host creates: the map and mode that were played.
 		lobby_mode_t m_mode{ };

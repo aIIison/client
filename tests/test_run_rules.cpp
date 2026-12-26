@@ -5,6 +5,7 @@
 #include "feature_table.h"
 #include "run/run_mode.h"
 #include "run_mode_test_support.h"
+#include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
 
@@ -27,6 +28,7 @@ namespace p2sr::tests {
 		using run_mode::inside_rule;
 		using run_mode::make_badge;
 		using run_mode::nearest_allowed;
+		using run_mode::reason_bit;
 		using run_mode::reason_t;
 		using run_mode::reason_text;
 		using run_mode::rule_count;
@@ -57,7 +59,7 @@ namespace p2sr::tests {
 
 			// test mode: its reason alone, and the attempt counts.
 			if( !shows_not_legal( tested ) || !tested.has( reason_t::test_mode ) ||
-			    tested.m_reasons != ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) ||
+			    tested.m_reasons != reason_bit( reason_t::test_mode ) ||
 			    counting_reasons( tested.m_reasons ) != 0 )
 				return false;
 
@@ -105,14 +107,14 @@ namespace p2sr::tests {
 		    { "developer", 1.0f, 2.0f },
 		    { "mat_fullbright", 0.0f, 2.0f },
 		    { "sensitivity", 2.5f, std::nanf( "" ) },
-		    { "cl_yawspeed", 210.0f, std::numeric_limits< float >::infinity( ) },
-		    { "cl_pitchspeed", 225.0f, -std::numeric_limits< float >::infinity( ) },
+		    { "cl_yawspeed", 210.0f, ( std::numeric_limits< float >::infinity )( ) },
+		    { "cl_pitchspeed", 225.0f, -( std::numeric_limits< float >::infinity )( ) },
 		    { "m_yaw", 0.022f, std::nanf( "" ) },
-		    { "m_pitch", -0.022f, std::numeric_limits< float >::infinity( ) },
+		    { "m_pitch", -0.022f, ( std::numeric_limits< float >::infinity )( ) },
 		    { "m_forward", 1.0f, std::nanf( "" ) },
 		    { "m_side", 0.8f, std::nanf( "" ) },
 		    { "zoom_sensitivity_ratio", 0.5f, std::nanf( "" ) },
-		    { "cl_anglespeedkey", 0.67f, std::numeric_limits< float >::infinity( ) },
+		    { "cl_anglespeedkey", 0.67f, ( std::numeric_limits< float >::infinity )( ) },
 		    { "cl_interp", 0.1f, 0.0f },
 		    { "cl_interp_ratio", 2.0f, 1.0f },
 		    { "rate", 10000.0f, 50000.0f },
@@ -307,7 +309,7 @@ namespace p2sr::tests {
 			fakes.m_fakes[ fps ].m_fValue = 1000.0f;
 			rig.m_run_mode.watch_rules( fakes.m_watched.data( ) );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const bool outside = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			                     rig.m_run_mode.badge( ).has( reason_t::rules ) &&
 			                     rig.m_run_mode.rule_value( fps ) == 1000.0f &&
@@ -338,7 +340,7 @@ namespace p2sr::tests {
 			fakes.m_fakes[ fov ].m_fValue = 150.0f;
 			rig.m_run_mode.variable_changed( &fakes.m_fakes[ fov ] );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const bool fov_named = status.find( "cl_fov is outside the rules (allowed 45\xE2\x80\x93"
 			                                    "140)" ) != std::string::npos &&
 			                       status.find( "fps_max" ) == std::string::npos;
@@ -387,7 +389,7 @@ namespace p2sr::tests {
 			// rate changed, then set back.
 			fakes.set( rig.m_run_mode, "rate", 50000.0f );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const bool changed = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			                     status.find( "rate was changed from the game's 30000 (the rules ban changing it)" ) !=
 			                         std::string::npos;
@@ -423,7 +425,7 @@ namespace p2sr::tests {
 			rig.m_state.m_loading           = false;
 			rig.frames( 2 );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const bool changed = shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			                     std::fabs( rig.m_run_mode.rule_value( tickrate_rule( ) ) - 100.0f ) < 0.01f &&
 			                     status.find( "the tickrate isn't the game's 60 (the rules ban changing it)" ) !=
@@ -435,10 +437,6 @@ namespace p2sr::tests {
 			const bool not_per_frame = rig.m_run_mode.badge( ).has( reason_t::rules );
 
 			return normal && changed && not_per_frame;
-		}
-
-		bool read_flag( void* context ) {
-			return *static_cast< const bool* >( context );
 		}
 
 		// load_uncap's 0 lasts into a new map's first frame and never marks the run. a cap the player lifts does, also
@@ -518,7 +516,7 @@ namespace p2sr::tests {
 			fakes.set( rig.m_run_mode, "cl_interp", 0.0f );
 			fakes.set( rig.m_run_mode, "cl_interp", 0.1f );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const badge_t& badge = rig.m_run_mode.badge( );
 			const bool     remembered =
 			    shows( badge, badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) && badge.has( reason_t::rules ) &&

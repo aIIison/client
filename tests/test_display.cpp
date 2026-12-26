@@ -1,4 +1,4 @@
-﻿#include "render_hook.h"
+#include "render_hook.h"
 #include "display_adjustments.h"
 #include "present_path.h"
 #include "game_profile.h"
@@ -8,11 +8,11 @@
 #include "tests.h"
 
 #include <cmath>
-#include <cstdio>
-#include <string>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace p2sr::tests {
@@ -40,8 +40,8 @@ namespace p2sr::tests {
 			return std::fabs( neutral - 1.0f ) < 0.0001f && bright < neutral && dark > neutral;
 		}
 
-		bool test_r_intensity_clamp( ) {
-			// r_intensity is clamped to Quake Live's 0.0..2.0 range and 1.0 is neutral.
+		bool test_intensity_clamp( ) {
+			// p2sr_intensity is clamped to Quake Live's 0.0..2.0 range and 1.0 is neutral.
 			DisplayAdjustments adjustments;
 			adjustments.set_intensity( 1.25f );
 
@@ -83,7 +83,7 @@ namespace p2sr::tests {
 			if( final_pass( false, 1.8f, 1.0f, pass ) )
 				return false;
 
-			// r_intensity is the client's alone, so it still runs there, on a
+			// p2sr_intensity is the client's alone, so it still runs there, on a
 			// neutral curve.
 			if( !final_pass( false, 1.8f, 1.5f, pass ) || pass.m_curve != 1.0f ||
 			    std::fabs( pass.m_intensity - 1.5f ) > 0.0001f )
@@ -211,7 +211,7 @@ namespace p2sr::tests {
 			    result.m_destination.bottom != 1440 )
 				return false;
 
-			// Player two retains the native half-screen origin instead of moving into
+			// player two retains the native half-screen origin instead of moving into
 			// a globally scaled coordinate space.
 			const D3DVIEWPORT9 player_two{ 1280, 0, 640, 720, 0.0f, 1.0f };
 			if( !scaled_viewport_rect( player_two, target, 0.5f, result ) || result.m_source.left != 1280 ||
@@ -219,7 +219,7 @@ namespace p2sr::tests {
 			    result.m_destination.right != 2560 )
 				return false;
 
-			// Full-screen views use the same calculation and still fill the target.
+			// full-screen views use the same calculation and still fill the target.
 			const D3DVIEWPORT9 full_view{ 0, 0, 1280, 720, 0.0f, 1.0f };
 			if( !scaled_viewport_rect( full_view, target, 0.5f, result ) || result.m_destination.right != 2560 ||
 			    result.m_destination.bottom != 1440 )
@@ -232,7 +232,7 @@ namespace p2sr::tests {
 			    result.m_destination.bottom != 1440 )
 				return false;
 
-			// Tiny engine borders and rectangles that would leave the render target
+			// tiny engine borders and rectangles that would leave the render target
 			// must never be mistaken for scaled gameplay views, and 100% scales nothing.
 			const D3DVIEWPORT9 border{ 0, 0, 1, 1440, 0.0f, 1.0f };
 			const D3DVIEWPORT9 outside{ 1920, 0, 640, 720, 0.0f, 1.0f };
@@ -326,7 +326,7 @@ namespace p2sr::tests {
 		constexpr test_t tests[]{
 		    { "ui render states", test_render_states },
 		    { "display gamma curve", test_monitor_gamma_curve },
-		    { "display intensity", test_r_intensity_clamp },
+		    { "display intensity", test_intensity_clamp },
 		    { "display final pass mode", test_final_pass_display_mode },
 		    { "present path", test_present_path },
 		    { "display viewport scale", test_viewport_scale_rects },

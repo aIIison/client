@@ -58,7 +58,6 @@ namespace p2sr::sandbox {
 		bool start_download( );
 
 		// the screen's actions say what the game would do.
-		bool say( const char* format, const char* name );
 		bool start_map( const char* map, bool practice );
 		bool load( const char* save, bool practice );
 		bool resume( const char* save );

@@ -25,12 +25,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 $failed = $false
-function Test-Check([string]$Name, [bool]$Passed, [string]$Detail) {
-    if ($Passed) { Write-Host "ok: $Name" } else { Write-Host "FAIL: $Name ($Detail)"; $script:failed = $true }
-}
 
 function Get-Script([string]$Map, [string]$With) {
     $lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_mode practice')

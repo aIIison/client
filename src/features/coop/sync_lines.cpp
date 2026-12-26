@@ -5,28 +5,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 
 // the coop link's protocol as text: each line and setting written and read.
 namespace p2sr::coop {
 	namespace {
 		// the characters a token keeps as they are.
-		bool plain_character( unsigned char value ) noexcept {
-			const bool letter = ( value >= 'a' && value <= 'z' ) || ( value >= 'A' && value <= 'Z' );
-			const bool digit  = value >= '0' && value <= '9';
-
-			return letter || digit || value == '_' || value == '.' || value == '-';
-		}
-
-		// a hex digit's value; -1 for anything else.
-		int hex_value( char character ) noexcept {
-			if( character >= '0' && character <= '9' )
-				return character - '0';
-			if( character >= 'A' && character <= 'F' )
-				return character - 'A' + 10;
-			if( character >= 'a' && character <= 'f' )
-				return character - 'a' + 10;
-
-			return -1;
+		bool plain_character( char character ) noexcept {
+			return letter_or_digit( character ) || character == '_' || character == '.' || character == '-';
 		}
 
 		// encode_token that also says whether all of text fit.
@@ -43,14 +29,13 @@ namespace p2sr::coop {
 
 			for( ; *character; ++character ) {
 				const auto        value = static_cast< unsigned char >( *character );
-				const std::size_t need  = plain_character( value ) ? 1 : 3;
+				const std::size_t need  = plain_character( *character ) ? 1 : 3;
 				if( written + need >= size )
 					break;
 
 				// a plain one stays, any other becomes %XX.
-				if( need == 1 ) {
+				if( need == 1 )
 					buffer[ written++ ] = *character;
-				}
 				else {
 					buffer[ written++ ] = '%';
 					buffer[ written++ ] = digits[ value >> 4 ];
@@ -67,28 +52,18 @@ namespace p2sr::coop {
 		// a whole number from minimum to maximum, nothing else around it.
 		bool parse_number( const char* text, std::int64_t minimum, std::int64_t maximum,
 		                   std::int64_t& value ) noexcept {
-			if( !text || !text[ 0 ] )
+			if( !text )
 				return false;
 
 			// a sign, then digits.
-			const bool   negative = text[ 0 ] == '-';
-			const char*  digit    = negative ? text + 1 : text;
-			std::int64_t result{ };
-
-			if( !*digit )
+			const bool    negative = text[ 0 ] == '-';
+			std::uint64_t digits{ };
+			if( !parse_digits( negative ? text + 1 : text, INT64_MAX, digits ) )
 				return false;
 
-			// digit by digit, stopping long before it overflows.
-			for( ; *digit; ++digit ) {
-				if( *digit < '0' || *digit > '9' || result > 10000000000 )
-					return false;
-
-				result = result * 10 + ( *digit - '0' );
-			}
-
 			// is it in range?
-			if( negative )
-				result = -result;
+			const auto         size   = static_cast< std::int64_t >( digits );
+			const std::int64_t result = negative ? -size : size;
 			if( result < minimum || result > maximum )
 				return false;
 
@@ -322,9 +297,8 @@ namespace p2sr::coop {
 				value = static_cast< char >( high * 16 + low );
 				character += 2;
 			}
-			else if( !plain_character( static_cast< unsigned char >( value ) ) ) {
+			else if( !plain_character( value ) )
 				return false;
-			}
 
 			// is there room for it?
 			if( written + 1 >= size || value == '\0' )
@@ -450,6 +424,7 @@ namespace p2sr::coop {
 
 			if( !parse_int( field, -1, time ) )
 				return false;
+
 			if( parsed < max_store_splits + 1 )
 				times[ parsed++ ] = time_from_line( time );
 			if( !cursor[ length ] )
@@ -468,7 +443,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- the restart request ---------------------------------------------------
+	// -- the restart request --
 
 	const char* restart_answer_name( restart_answer_t answer ) noexcept {
 		switch( answer ) {
@@ -496,7 +471,7 @@ namespace p2sr::coop {
 		return false;
 	}
 
-	// ---- the guest's bookmark -------------------------------------------------
+	// -- the guest's bookmark --
 
 	const char* teleport_answer_name( coop_teleport_answer_t answer ) noexcept {
 		switch( answer ) {
@@ -565,12 +540,9 @@ namespace p2sr::coop {
 
 	// digits, one dot, digits.
 	bool request_id( const char* text ) noexcept {
-		const std::size_t before = std::strspn( text, "0123456789" );
-		if( before == 0 || text[ before ] != '.' )
-			return false;
-
-		const char* after = text + before + 1;
-		return after[ 0 ] && std::strspn( after, "0123456789" ) == std::strlen( after );
+		const char* dot = std::strchr( text, '.' );
+		return dot && all_digits( std::string_view{ text, static_cast< std::size_t >( dot - text ) } ) &&
+		       all_digits( dot + 1 );
 	}
 
 	namespace {
@@ -592,7 +564,10 @@ namespace p2sr::coop {
 	bool parse_teleport_request( std::int32_t count, const char* const* arguments, char* id, std::size_t id_size,
 	                             teleport_request_t& request ) noexcept {
 		// the id and nine numbers, nothing else.
-		if( count != 10 || !arguments || !arguments[ 0 ] || !id || id_size == 0 )
+		if( count != 10 || !arguments || !arguments[ 0 ] )
+			return false;
+
+		if( !id || id_size == 0 )
 			return false;
 
 		const std::size_t length = std::strlen( arguments[ 0 ] );

@@ -78,8 +78,9 @@ namespace p2sr::viewsnaps {
 	bool Viewsnaps::install( const sources_t& sources ) {
 		remove( );
 
-		if( !sources.m_events || !sources.m_config || !sources.m_run || !sources.m_cvar || !sources.m_where ||
-		    !sources.m_held )
+		const bool game     = sources.m_run && sources.m_cvar && sources.m_where;
+		const bool complete = game && sources.m_events && sources.m_config && sources.m_held;
+		if( !complete )
 			return false;
 
 		m_sources = sources;
@@ -226,9 +227,9 @@ namespace p2sr::viewsnaps {
 		if( !name )
 			return false;
 
-		const bool next  = std::strcmp( name, "next" ) == 0;
-		const bool prev  = std::strcmp( name, "prev" ) == 0;
-		const bool reset = std::strcmp( name, "reset" ) == 0;
+		const bool next     = std::strcmp( name, "next" ) == 0;
+		const bool previous = std::strcmp( name, "prev" ) == 0;
+		const bool reset    = std::strcmp( name, "reset" ) == 0;
 
 		// recording only reads the view, so it works with viewsnaps off too.
 		if( std::strcmp( name, "record" ) == 0 ) {
@@ -236,7 +237,7 @@ namespace p2sr::viewsnaps {
 			return true;
 		}
 
-		if( !next && !prev && !reset )
+		if( !next && !previous && !reset )
 			return false;
 
 		if( !m_enabled ) {
@@ -461,9 +462,8 @@ namespace p2sr::viewsnaps {
 			view.m_move = player_hint( m_step.m_hint );
 			view.m_aim  = mini_aim( m_step );
 		}
-		else {
+		else
 			view.m_move = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
-		}
 
 		view.m_lock = lock_hint( m_step );
 		view.m_note = note( );
@@ -642,12 +642,10 @@ namespace p2sr::viewsnaps {
 			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: arm %ld %s", step, armed ? "armed" : "refused" );
 			print( context, line );
 		}
-		else if( std::strcmp( what, "divide" ) == 0 && count > 3 ) {
+		else if( std::strcmp( what, "divide" ) == 0 && count > 3 )
 			divide_command( count, arguments, print, context );
-		}
-		else {
+		else
 			print_status( print, context );
-		}
 	}
 
 	void Viewsnaps::divide_command( int count, const char* const* arguments, print_fn_t print, void* context ) const {

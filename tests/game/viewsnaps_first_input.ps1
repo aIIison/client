@@ -14,6 +14,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-viewsnaps-first-' + [guid]::NewGuid().ToString('N'))
 $common = @{ DataFolder = $data }
 if ($Build) { $common.Build = $Build }
@@ -25,23 +26,17 @@ $console = Join-Path $data 'logs/console.log'
 $log = if (Test-Path -LiteralPath $console) { [IO.File]::ReadAllText($console) } else { '' }
 Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 
-function Get-After([string]$Check, [string]$Pattern) {
-    $at = $log.IndexOf("viewsnaps check $Check")
-    if ($at -lt 0) { return $null }
-    [regex]::Match($log.Substring($at), $Pattern)
-}
-
-$level = Get-After 'level' 'count divider: (\d+) (\d+), carry -?\d+ -?\d+, set at read (\d+) of (\d+), map loaded at read (\d+)'
-$armed = Get-After 'level' 'armed 1 of 1, .*, armed at the map load'
-$ok = $level -and $level.Success -and $armed -and $armed.Success
-if ($level -and $level.Success) {
+$level = Get-After $log 'viewsnaps check level' 'count divider: (\d+) (\d+), carry -?\d+ -?\d+, set at read (\d+) of (\d+), map loaded at read (\d+)'
+$armed = Get-After $log 'viewsnaps check level' 'armed 1 of 1, .*, armed at the map load'
+$passed = $level -and $armed
+if ($level) {
     $setAt = [uint64]$level.Groups[3].Value
     $reads = [uint64]$level.Groups[4].Value
     $mapRead = [uint64]$level.Groups[5].Value
-    Write-Host "map loaded at read $mapRead; divider $($level.Groups[1].Value) $($level.Groups[2].Value) set at read $setAt of $reads; armed at the map load: $($armed.Success)"
-    $ok = $ok -and $setAt -le $mapRead
+    Write-Host "map loaded at read $mapRead; divider $($level.Groups[1].Value) $($level.Groups[2].Value) set at read $setAt of $reads; armed at the map load: $([bool]$armed)"
+    $passed = $passed -and $setAt -le $mapRead
 }
-if ($ok) { Write-Host 'PASS: the snap was armed before the first read of the map'; exit 0 }
+if ($passed) { Write-Host 'PASS: the snap was armed before the first read of the map'; exit 0 }
 Write-Host 'FAIL'
 Write-Host $log
 exit 1

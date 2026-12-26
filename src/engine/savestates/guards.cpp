@@ -1,5 +1,3 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
 #include "game_modules.h"
@@ -7,6 +5,7 @@
 
 #include <cstring>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards {
 
 	namespace {
@@ -15,15 +14,12 @@ namespace p2sr::savestates::guards {
 			return name && std::strcmp( name, wanted ) == 0;
 		}
 
-		// the Direct3D 9 runtimes: Windows' own and the DXVK the game renders with.
-		constexpr const char* system_d3d9{ "d3d9.dll" };
-
 	}
 
 	void library_loaded( const char* name, std::uintptr_t base, std::size_t size ) {
 		if( named( name, sdk::module_files::audio ) )
 			sound::hook( base, size );
-		else if( named( name, system_d3d9 ) || named( name, sdk::module_files::dxvk ) )
+		else if( named( name, sdk::module_files::d3d9 ) || named( name, sdk::module_files::dxvk ) )
 			graphics::hook_runtime( base );
 		else if( named( name, sdk::module_files::steam_api ) )
 			steam::hook( base );

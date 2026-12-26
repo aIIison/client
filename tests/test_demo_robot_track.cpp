@@ -60,7 +60,7 @@ namespace p2sr::tests {
 				add_robot_packet( bytes, tick, server, along( static_cast< float >( tick ) * 10.0f ), { }, players );
 			}
 
-			add_frame( bytes, 7, 10 );
+			add_frame( bytes, sdk::dem_stop, 10 );
 			return bytes;
 		}
 
@@ -126,7 +126,7 @@ namespace p2sr::tests {
 				                  { 0.0f, static_cast< float >( tick ) * 3.0f, 0.0f }, players );
 			}
 
-			add_frame( bytes, 7, 5 );
+			add_frame( bytes, sdk::dem_stop, 5 );
 
 			// read the recording and orange's track.
 			const demos::recording_t recording = demos::recording_robot( data( bytes ), bytes.size( ) );

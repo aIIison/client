@@ -92,7 +92,7 @@ namespace p2sr::cm {
 		bool         m_has_pb;
 		bool         m_has_gap;
 		bool         m_gap_behind;
-		std::int32_t m_attempts;
+		char         m_attempts[ 16 ];
 	};
 
 	// one shared dropdown row (chapter selection or split comparison).

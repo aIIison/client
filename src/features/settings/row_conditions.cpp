@@ -1,5 +1,6 @@
 #include "row_conditions.h"
 
+#include "display_format.h"
 #include "text.h"
 
 #include <cstring>
@@ -69,7 +70,7 @@ namespace p2sr::settings {
 			// " and " between groups is a dot.
 			bool first = true;
 			if( !tag.empty( ) )
-				tag += " \xC2\xB7 ";  // U+00B7, the middle dot
+				tag += display::middle_dot;
 
 			// " or " inside one.
 			for( const condition_name_t& name : condition_names ) {

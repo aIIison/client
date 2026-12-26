@@ -1,10 +1,11 @@
 #include "sha256.h"
 
+#include "bytes.h"
+#include "callback.h"
+#include "files.h"
 #include "text.h"
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
 
 // SHA-256. the names and constants are those of FIPS 180-4.
 
@@ -23,10 +24,6 @@ namespace p2sr {
 		    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 		};
 		// clang-format on
-
-		constexpr std::uint32_t rotate( std::uint32_t value, int bits ) noexcept {
-			return ( value >> bits ) | ( value << ( 32 - bits ) );
-		}
 	}
 
 	Sha256::Sha256( ) noexcept
@@ -47,8 +44,8 @@ namespace p2sr {
 		for( int index = 16; index < 64; ++index ) {
 			const std::uint32_t early = words[ index - 15 ];
 			const std::uint32_t late  = words[ index - 2 ];
-			const std::uint32_t low   = rotate( early, 7 ) ^ rotate( early, 18 ) ^ ( early >> 3 );
-			const std::uint32_t high  = rotate( late, 17 ) ^ rotate( late, 19 ) ^ ( late >> 10 );
+			const std::uint32_t low   = rotate_right( early, 7 ) ^ rotate_right( early, 18 ) ^ ( early >> 3 );
+			const std::uint32_t high  = rotate_right( late, 17 ) ^ rotate_right( late, 19 ) ^ ( late >> 10 );
 
 			words[ index ] = words[ index - 16 ] + low + words[ index - 7 ] + high;
 		}
@@ -63,10 +60,10 @@ namespace p2sr {
 		std::uint32_t h = m_state[ 7 ];
 
 		for( int index = 0; index < 64; ++index ) {
-			const std::uint32_t sum1   = rotate( e, 6 ) ^ rotate( e, 11 ) ^ rotate( e, 25 );
+			const std::uint32_t sum1   = rotate_right( e, 6 ) ^ rotate_right( e, 11 ) ^ rotate_right( e, 25 );
 			const std::uint32_t choice = ( e & f ) ^ ( ~e & g );
 			const std::uint32_t first  = h + sum1 + choice + round_constants[ index ] + words[ index ];
-			const std::uint32_t sum0   = rotate( a, 2 ) ^ rotate( a, 13 ) ^ rotate( a, 22 );
+			const std::uint32_t sum0   = rotate_right( a, 2 ) ^ rotate_right( a, 13 ) ^ rotate_right( a, 22 );
 			const std::uint32_t major  = ( a & b ) ^ ( a & c ) ^ ( b & c );
 
 			// every word moves one place on.
@@ -160,18 +157,9 @@ namespace p2sr {
 
 	bool file_sha256( const std::string& path, std::string& hex ) {
 		hex.clear( );
-		std::ifstream file{ std::filesystem::u8path( path ), std::ios::binary };
-		if( !file )
-			return false;
 
 		Sha256 hash;
-		char   buffer[ 64 * 1024 ];
-
-		// piece by piece; the last one isn't full.
-		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 )
-			hash.update( buffer, static_cast< std::size_t >( file.gcount( ) ) );
-
-		if( file.bad( ) )
+		if( !read_pieces( path, member_callback< &Sha256::update >, &hash ) )
 			return false;
 
 		hex = sha256_hex( hash.finish( ) );

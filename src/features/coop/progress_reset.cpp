@@ -8,12 +8,16 @@ namespace p2sr::coop_lobby {
 	const char* reset_status_text( bool resetting, reset_mark_t you, reset_mark_t partner, bool guest ) noexcept {
 		if( resetting )
 			return "Resetting: the run's first map loads, then the lobby comes back";
+
 		if( you == reset_mark_t::reset && partner == reset_mark_t::reset )
 			return guest ? "Reset by the host, for both of you" : "Reset for both of you";
+
 		if( you == reset_mark_t::reset && partner == reset_mark_t::unconfirmed )
 			return "Reset. Your partner's game got it too, but can't confirm it without the client";
+
 		if( you == reset_mark_t::reset )
 			return "Yours is reset. Reset again once your partner is in, for both of you";
+
 		if( guest )
 			return "Not reset: the host resets progress for both of you";
 

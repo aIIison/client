@@ -7,6 +7,7 @@
 #include "render/present_trace.h"
 #include "render/ui_fonts.h"
 #include "text.h"
+#include "ui_bind.h"
 #include "workshop/map_files.h"
 
 #include <cstdio>
@@ -186,18 +187,18 @@ namespace p2sr::loading {
 			return false;
 
 		// everything the document shows.
-		const auto text = [ & ]( const char* name, char* buffer, std::size_t size ) {
-			return ui.bind_text( m_model, name, buffer, size );
-		};
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "name", m_text.m_name );
+		bind.value( "where", m_text.m_where );
+		bind.value( "author", m_text.m_author );
+		bind.value( "file", m_text.m_file );
+		bind.value( "run_time", m_run_time );
+		bind.value( "progress", m_shown );
+		bind.value( "bar", m_bar );
+		bind.also( m_badge.bind( ui, m_model ) );
+		bind.also( m_backdrop.bind( ui, m_model ) );
 
-		m_installed = text( "name", m_text.m_name, sizeof( m_text.m_name ) ) &&
-		              text( "where", m_text.m_where, sizeof( m_text.m_where ) ) &&
-		              text( "author", m_text.m_author, sizeof( m_text.m_author ) ) &&
-		              text( "file", m_text.m_file, sizeof( m_text.m_file ) ) &&
-		              text( "run_time", m_run_time, sizeof( m_run_time ) ) && m_badge.bind( ui, m_model ) &&
-		              ui.bind_integer( m_model, "progress", &m_shown ) && ui.bind_decimal( m_model, "bar", &m_bar ) &&
-		              m_backdrop.bind( ui, m_model ) && ui.add_screen( screen_id, document );
-
+		m_installed = bind.m_bound && ui.add_screen( screen_id, document );
 		return m_installed;
 	}
 
@@ -350,9 +351,8 @@ namespace p2sr::loading {
 			m_bar   = 0.0f;
 			m_shown = 0;
 		}
-		else {
+		else
 			m_motion.carry_on( m_start_us );
-		}
 
 		// head for the first stage.
 		const std::int32_t next = continued_percent( m_base, next_stage_percent( 0, local_server ) );

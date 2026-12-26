@@ -115,9 +115,4 @@ namespace p2sr::tests {
 	inline bool log_paused( void* context ) {
 		return static_cast< finish_log_t* >( context )->m_paused;
 	}
-
-	// one frame with the game in that state.
-	inline void step_frame( Events& events, game_state_t& state ) {
-		events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-	}
 }

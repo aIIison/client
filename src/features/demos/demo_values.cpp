@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 // reads what the recording player did out of a demo, for the HUD while it plays.
 namespace p2sr::demos {
@@ -52,10 +51,11 @@ namespace p2sr::demos {
 				return;
 
 			// where the player was, and how fast they went.
+			const auto    view = read_view( frame, 0 );
 			demo_moment_t moment{ };
-			moment.m_tick = frame.m_tick;
-			std::memcpy( &moment.m_position, frame.m_info + 4, sizeof( moment.m_position ) );
-			std::memcpy( &moment.m_angles, frame.m_info + 16, sizeof( moment.m_angles ) );
+			moment.m_tick     = frame.m_tick;
+			moment.m_position = view.viewOrigin;
+			moment.m_angles   = view.viewAngles;
 
 			if( !moments.empty( ) )
 				moment.m_velocity = velocity( moments.back( ), moment );
@@ -71,9 +71,9 @@ namespace p2sr::demos {
 
 		// always true: every frame is looked at.
 		bool take_frame( const frame_t& frame, buttons_t& buttons, std::vector< demo_moment_t >& moments ) {
-			if( frame.m_command == command_user_command )
+			if( frame.m_command == sdk::dem_usercmd )
 				take_command( frame, buttons );
-			else if( frame.m_command == command_packet )
+			else if( frame.m_command == sdk::dem_packet )
 				take_packet( frame, buttons, moments );
 
 			return true;
@@ -83,13 +83,13 @@ namespace p2sr::demos {
 	void read_moments( const std::uint8_t* bytes, std::size_t size, std::vector< demo_moment_t >& moments ) {
 		moments.clear( );
 
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return;
 
 		buttons_t buttons;
-		walk_frames( bytes, size, header_size, false,
+		walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false,
 		             [ & ]( const frame_t& frame ) { return take_frame( frame, buttons, moments ); } );
 	}
 

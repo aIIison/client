@@ -350,11 +350,14 @@ namespace p2sr::coop_lobby {
 
 		const char* const partner = coop::partner_at_start( lobby.m_partner_name );
 		const char* const inside  = coop::partner_inside( lobby.m_partner_name );
+		char              share[ 8 ];
 
 		// the guest: what is left to do.
 		if( lobby.m_role == lobby_role_t::guest ) {
-			if( m_view.m_getting )
-				std::snprintf( out, size, "Downloading the map: %d%%", static_cast< int >( m_view.m_percent ) );
+			if( m_view.m_getting ) {
+				display::format_share( static_cast< std::uint64_t >( m_view.m_percent ), 100, share, sizeof( share ) );
+				std::snprintf( out, size, "Downloading the map: %s", share );
+			}
 			else if( !m_view.m_here )
 				std::snprintf( out, size, "You don't have this map yet: get it to play with %s", inside );
 
@@ -365,8 +368,10 @@ namespace p2sr::coop_lobby {
 		if( !lobby.m_partner || lobby.m_partner_ready || m_partner_percent < 0 || m_partner_percent >= 100 )
 			return;
 
-		if( m_partner_percent > 0 )
-			std::snprintf( out, size, "%s is downloading the map: %d%%", partner, static_cast< int >( m_partner_percent ) );
+		if( m_partner_percent > 0 ) {
+			display::format_share( static_cast< std::uint64_t >( m_partner_percent ), 100, share, sizeof( share ) );
+			std::snprintf( out, size, "%s is downloading the map: %s", partner, share );
+		}
 		else
 			std::snprintf( out, size, m_partner_stopped ? "%s's download stopped: they can try again" : "%s doesn't have the map yet",
 			               partner );

@@ -1,10 +1,10 @@
-// which job of a key wins where the player is, and what a press and a release of an action's own key do.
 #include "place_keys.h"
 
 #include "custom_actions.h"
 
 #include <algorithm>
 
+// which job of a key wins where the player is, and what a press and a release of an action's own key do.
 namespace p2sr::custom_actions {
 	namespace {
 		bool owns_key( const action_t& action, std::int32_t code ) noexcept {
@@ -70,7 +70,7 @@ namespace p2sr::custom_actions {
 	// -- the keys --
 
 	bool ownable( std::int32_t code ) noexcept {
-		return code != settings::key_escape && settings::engine_key_name( code );
+		return code != sdk::KEY_ESCAPE && settings::engine_key_name( code );
 	}
 
 	bool game_takes_keys( const game_state_t& state, const key_way_t& way ) noexcept {

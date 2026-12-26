@@ -204,7 +204,7 @@ namespace p2sr::boards {
 		// without a demo, or while another download runs.
 		bool watch( const char* map, std::int32_t row, std::int32_t runner );
 
-		// The finish screen filters the full answer locally. Borrowed until the next poll.
+		// the finish screen filters the full answer locally. borrowed until the next poll.
 		const std::vector< leaderboard::board_entry_t >* entries( const char* map );
 		bool                                             watch_demo( const char* map, std::int64_t demo );
 
@@ -484,8 +484,17 @@ namespace p2sr::boards {
 			run_status_t       m_failure{ run_status_t::ready };
 		};
 
-		run_status_t slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot,
-		                        char* path, std::size_t size, std::int32_t* ticks );
+		// which run's demo is wanted, and where its path (size bytes) and time go; ticks may be null.
+		struct wanted_demo_t {
+			const char*         m_map;
+			timer::comparison_t m_comparison;
+			robot_t             m_robot;
+			char*               m_path;
+			std::size_t         m_size;
+			std::int32_t*       m_ticks;
+		};
+
+		run_status_t slot_demo( demo_slot_t& slot, const wanted_demo_t& wanted );
 		void         finish_slot_demo( demo_slot_t& slot, const board_result_t& result );
 		void         cancel_slot( demo_slot_t& slot );
 

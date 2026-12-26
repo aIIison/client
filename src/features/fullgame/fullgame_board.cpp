@@ -45,7 +45,7 @@ namespace p2sr::fullgame {
 			const triggers::trigger_set_t           set = rule_set( rule );
 			std::vector< boards::judgement_t >      judged;
 			std::vector< triggers::replay_event_t > events;
-			boards::demo_rule_events( data, bytes.size( ), positions, set, map, game_root.c_str( ), judged, events );
+			boards::demo_rule_events( { data, bytes.size( ), map, game_root.c_str( ) }, positions, set, judged, events );
 
 			if( judged.empty( ) || judged[ 0 ] != boards::judgement_t::judged )
 				return -1;
@@ -190,9 +190,9 @@ namespace p2sr::fullgame {
 			demo.m_path   = path;
 			demo.m_length = demos::playback_ticks( path );
 
-			demos::demo_header_t header{ };
+			sdk::demoheader_t header{ };
 			if( demos::read_header( path, header ) )
-				demo.m_map = header.m_map;
+				demo.m_map = header.mapname;
 
 			demos.push_back( demo );
 		}

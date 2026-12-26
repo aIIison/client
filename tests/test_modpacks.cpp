@@ -108,7 +108,8 @@ namespace p2sr::tests {
 			const std::string bytes = write_vpk_directory( files );
 
 			std::vector< vpk_file_t > read;
-			bool                      ok = read_vpk_directory( bytes, read ) && read.size( ) == files.size( );
+			if( !( read_vpk_directory( bytes, read ) && read.size( ) == files.size( ) ) )
+				return false;
 
 			for( const vpk_file_t& file : files ) {
 				bool found = false;
@@ -117,7 +118,8 @@ namespace p2sr::tests {
 					found = found || ( other.m_path == file.m_path && other.m_crc == file.m_crc &&
 					                   other.m_size == file.m_size && other.m_offset == file.m_offset );
 
-				ok = ok && found;
+				if( !found )
+					return false;
 			}
 
 			// cut short, not a VPK and bad paths are refused.
@@ -127,7 +129,7 @@ namespace p2sr::tests {
 			                     write_vpk_directory( { { "", 0, 0, 0 } } ).empty( ) &&
 			                     write_vpk_directory( { { "materials/", 0, 0, 0 } } ).empty( );
 
-			return ok && refused;
+			return refused;
 		}
 
 		bool test_names_and_paths( ) {
@@ -300,39 +302,40 @@ namespace p2sr::tests {
 		// alpha has a file of each kind, and beta its own VPK. HD Textures (v2) has a name the client can't use, and
 		// a hidden folder and a text file don't count.
 		bool write_scan_packs( const TempFolder& folder ) {
-			bool ok = write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
-			          write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) &&
-			          write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
-			          write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
-			          write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
-			          write_in( folder, "modpacks/HD Textures (v2)/materials/a.vmt", "x" ) &&
-			          write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" ) &&
-			          write_in( folder, "modpacks/notes (old).txt", "x" );
+			if( !( write_in( folder, "modpacks/alpha/materials/X/Y.vmt", "\"LightmappedGeneric\" {}" ) &&
+			       write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1000, 'z' ) ) &&
+			       write_in( folder, "modpacks/alpha/models/m.mdl", "model" ) &&
+			       write_in( folder, "modpacks/alpha/sound/s.wav", "sound" ) &&
+			       write_in( folder, "modpacks/alpha/readme.txt", "hello" ) &&
+			       write_in( folder, "modpacks/HD Textures (v2)/materials/a.vmt", "x" ) &&
+			       write_in( folder, "modpacks/.hidden/materials/a.vmt", "x" ) &&
+			       write_in( folder, "modpacks/notes (old).txt", "x" ) ) )
+				return false;
 
 			// beta's own VPK, built the same way, from a folder outside modpacks.
 			std::string     error;
 			std::error_code made;
 			fs::create_directories( fs::u8path( folder.file( "modpacks/beta" ) ), made );
-			ok = ok && write_in( folder, "source/materials/beta.vtf", "beta" ) &&
-			     build_vpk( folder.file( "source" ), { { "materials/beta.vtf", { "materials/beta.vtf", 4, 0 } } },
-			                folder.file( "modpacks/beta/pak01" ), error );
+			if( !( write_in( folder, "source/materials/beta.vtf", "beta" ) &&
+			       build_vpk( folder.file( "source" ), { { "materials/beta.vtf", { "materials/beta.vtf", 4, 0 } } },
+			                  folder.file( "modpacks/beta/pak01" ), error ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		bool first_scan_lists_both_packs( const scan_result_t& first ) {
-			bool ok = true;
-
 			// each pack's files, what gets built from them and the generation.
-			ok = ok && first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" &&
-			     first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
-			     first.m_packs[ 0 ].m_models == 1 && first.m_packs[ 0 ].m_sounds == 1 &&
-			     first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 && first.m_mounts.size( ) == 2 &&
-			     first.m_mounts[ 0 ].m_built && !first.m_mounts[ 0 ].m_streams && first.m_mounts[ 1 ].m_built &&
-			     first.m_mounts[ 1 ].m_streams && first.m_mounts[ 1 ].m_files.size( ) == 1 &&
-			     first.m_mounts[ 1 ].m_files[ 0 ].m_path == "sound/s.wav" && first.m_generation == 2;
+			if( !( first.m_error.empty( ) && format_order( first.m_order ) == "alpha:1,beta:0" &&
+			       first.m_packs.size( ) == 2 && first.m_packs[ 0 ].m_materials == 2 &&
+			       first.m_packs[ 0 ].m_models == 1 && first.m_packs[ 0 ].m_sounds == 1 &&
+			       first.m_packs[ 0 ].m_unused == 1 && first.m_packs[ 1 ].m_vpks == 1 && first.m_mounts.size( ) == 2 &&
+			       first.m_mounts[ 0 ].m_built && !first.m_mounts[ 0 ].m_streams && first.m_mounts[ 1 ].m_built &&
+			       first.m_mounts[ 1 ].m_streams && first.m_mounts[ 1 ].m_files.size( ) == 1 &&
+			       first.m_mounts[ 1 ].m_files[ 0 ].m_path == "sound/s.wav" && first.m_generation == 2 ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// the built VPK holds the materials and the models at their game paths, CRCs right.
@@ -341,71 +344,75 @@ namespace p2sr::tests {
 			std::string               archive;
 			std::vector< vpk_file_t > files;
 
-			bool ok = read_file( built.m_base + "_dir.vpk", directory ) &&
-			          read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) &&
-			          files.size( ) == 3 &&
-			          archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" );
+			if( !( read_file( built.m_base + "_dir.vpk", directory ) &&
+			       read_file( built.m_base + "_000.vpk", archive ) && read_vpk_directory( directory, files ) &&
+			       files.size( ) == 3 &&
+			       archive.size( ) == 1000 + std::strlen( "\"LightmappedGeneric\" {}" ) + std::strlen( "model" ) ) )
+				return false;
 
 			for( const vpk_file_t& file : files )
-				ok = ok &&
-				     ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" ||
-				       file.m_path == "models/m.mdl" ) &&
-				     file.m_offset + file.m_size <= archive.size( ) &&
-				     crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc;
+				if( !( ( file.m_path == "materials/x/y.vmt" || file.m_path == "materials/x/z.vtf" ||
+				         file.m_path == "models/m.mdl" ) &&
+				       file.m_offset + file.m_size <= archive.size( ) &&
+				       crc32( archive.data( ) + file.m_offset, file.m_size ) == file.m_crc ) )
+					return false;
 
-			return ok;
+			return true;
 		}
 
 		// unchanged files keep their VPK; a changed texture rebuilds only the materials'.
 		bool rescans_rebuild_what_changed( const TempFolder& folder, scan_job_t& job, const scan_result_t& first,
 		                                   scan_result_t& third ) {
 			const mount_t& built = first.m_mounts[ 0 ];
-			bool           ok    = true;
 
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
 
-			ok = ok && second.m_mounts.size( ) == 2 && same_mount( second.m_mounts[ 0 ], built ) &&
-			     same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == 2;
+			if( !( second.m_mounts.size( ) == 2 && same_mount( second.m_mounts[ 0 ], built ) &&
+			       same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && second.m_generation == 2 ) )
+				return false;
 
 			// one texture changed: a new VPK of the materials, the sounds' kept,
 			// and only that path differs.
-			ok    = ok && write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1200, 'w' ) );
-			third = scan( job );
-			ok    = ok && third.m_mounts.size( ) == 2 && !same_mount( third.m_mounts[ 0 ], built ) &&
-			     same_mount( third.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && third.m_generation == 3 &&
-			     changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" };
+			if( !write_in( folder, "modpacks/alpha/materials/x/z.vtf", std::string( 1200, 'w' ) ) )
+				return false;
 
-			return ok;
+			third = scan( job );
+			if( !( third.m_mounts.size( ) == 2 && !same_mount( third.m_mounts[ 0 ], built ) &&
+			       same_mount( third.m_mounts[ 1 ], first.m_mounts[ 1 ] ) && third.m_generation == 3 &&
+			       changed_paths( first.m_mounts, third.m_mounts ) == std::vector< std::string >{ "materials/x/z.vtf" } ) )
+				return false;
+
+			return true;
 		}
 
 		// beta on, in front: its own VPK, from a copy in the cache; the first build's VPK leaves the cache.
 		bool beta_mounts_in_front( const TempFolder& folder, scan_job_t& job, const mount_t& built,
 		                           const scan_result_t& third ) {
-			bool ok = true;
-
 			job.m_mounted              = third.m_mounts;
 			job.m_generation           = third.m_generation;
 			job.m_order                = parse_order( "beta:1,alpha:1" );
 			const scan_result_t fourth = scan( job );
 
-			ok = ok && fourth.m_mounts.size( ) == 3 && fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
-			     fourth.m_mounts[ 0 ].m_source ==
-			         fs::u8path( folder.file( "modpacks/beta/pak01_dir.vpk" ) ).generic_u8string( ) &&
-			     fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "cache/beta_4" ) ).generic_u8string( ) &&
-			     fourth.m_mounts[ 0 ].m_files.size( ) == 1 &&
-			     fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" &&
-			     same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] ) &&
-			     same_mount( fourth.m_mounts[ 2 ], third.m_mounts[ 1 ] );
+			if( !( fourth.m_mounts.size( ) == 3 && fourth.m_mounts[ 0 ].m_built && fourth.m_mounts[ 0 ].m_streams &&
+			       fourth.m_mounts[ 0 ].m_source ==
+			           fs::u8path( folder.file( "modpacks/beta/pak01_dir.vpk" ) ).generic_u8string( ) &&
+			       fourth.m_mounts[ 0 ].m_base == fs::u8path( folder.file( "cache/beta_4" ) ).generic_u8string( ) &&
+			       fourth.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			       fourth.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/beta.vtf" &&
+			       same_mount( fourth.m_mounts[ 1 ], third.m_mounts[ 0 ] ) &&
+			       same_mount( fourth.m_mounts[ 2 ], third.m_mounts[ 1 ] ) ) )
+				return false;
 
-			ok = ok && !file_exists( built.m_base + "_dir.vpk" ) &&
-			     file_exists( third.m_mounts[ 0 ].m_base + "_000.vpk" ) &&
-			     file_exists( third.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
-			     file_exists( fourth.m_mounts[ 0 ].m_base + "_dir.vpk" ) &&
-			     file_exists( fourth.m_mounts[ 0 ].m_base + "_000.vpk" );
+			if( !( !file_exists( built.m_base + "_dir.vpk" ) &&
+			       file_exists( third.m_mounts[ 0 ].m_base + "_000.vpk" ) &&
+			       file_exists( third.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
+			       file_exists( fourth.m_mounts[ 0 ].m_base + "_dir.vpk" ) &&
+			       file_exists( fourth.m_mounts[ 0 ].m_base + "_000.vpk" ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// a modpack's loose materials and models are built into a VPK in the cache, its loose sounds into
@@ -413,7 +420,7 @@ namespace p2sr::tests {
 		bool test_scan( ) {
 			// the packs on disk.
 			const TempFolder folder{ "modpacks" };
-			bool             ok = write_scan_packs( folder );
+			bool             passed = write_scan_packs( folder );
 
 			// scan with alpha on.
 			scan_job_t job;
@@ -421,22 +428,22 @@ namespace p2sr::tests {
 			job.m_cache_folder = folder.file( "cache" );
 			job.m_order        = parse_order( "alpha:1" );
 
-			ok = ok && write_in( folder, "modpacks/alpha/scripts/x.txt", "script" );
+			passed = passed && write_in( folder, "modpacks/alpha/scripts/x.txt", "script" );
 
 			// each pack's files and hashes, and the hash over them.
 			const scan_result_t first = scan( job );
 
-			ok = ok && first_scan_lists_both_packs( first );
-			ok = ok && first.m_left_out == std::vector< std::string >{ "HD Textures (v2)" };
+			passed = passed && first_scan_lists_both_packs( first );
+			passed = passed && first.m_left_out == std::vector< std::string >{ "HD Textures (v2)" };
 
-			if( !ok )
+			if( !passed )
 				return false;
 
 			const mount_t& built = first.m_mounts[ 0 ];
 			scan_result_t  third;
-			ok = built_vpk_holds_materials_and_models( built ) &&
-			     rescans_rebuild_what_changed( folder, job, first, third ) &&
-			     beta_mounts_in_front( folder, job, built, third );
+			passed = built_vpk_holds_materials_and_models( built ) &&
+			         rescans_rebuild_what_changed( folder, job, first, third ) &&
+			         beta_mounts_in_front( folder, job, built, third );
 
 			// a list-only read builds and mounts nothing.
 			job.m_list_only            = true;
@@ -445,9 +452,9 @@ namespace p2sr::tests {
 			// a game that quits doesn't wait for the modpacks still to read.
 			const std::atomic_bool stop{ true };
 			job.m_stop = &stop;
-			ok         = ok && scan( job ).m_packs.empty( );
+			passed     = passed && scan( job ).m_packs.empty( );
 
-			return ok && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1 &&
+			return passed && listed.m_mounts.empty( ) && listed.m_packs.size( ) == 2 && listed.m_packs[ 0 ].m_vpks == 1 &&
 			       listed.m_left_out == first.m_left_out;
 		}
 
@@ -468,79 +475,80 @@ namespace p2sr::tests {
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
 			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
 
-			bool ok = write_in( folder, "modpacks/single/Keel.VPK", write_vpk_directory( one ) + "one" ) &&
-			          write_in( folder, "modpacks/single/readme.txt", "hi" ) &&
-			          write_in( folder, "modpacks/single/deep/inner.vpk", write_vpk_directory( two ) ) &&
-			          write_in( folder, "modpacks/set/pak01_dir.vpk", write_vpk_directory( two ) ) &&
-			          write_in( folder, "modpacks/set/PAK01_000.vpk", "twooo" ) &&
-			          write_in( folder, "modpacks/set/pak01_001.vpk", "more" ) &&
-			          write_in( folder, "modpacks/set/stray_000.vpk", write_vpk_directory( one ) ) &&
-			          write_in( folder, "modpacks/newer/new.vpk", version_2( write_vpk_directory( one ) ) ) &&
-			          write_in( folder, "modpacks/newphy/new_dir.vpk",
-			                    version_2( write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) );
+			if( !( write_in( folder, "modpacks/single/Keel.VPK", write_vpk_directory( one ) + "one" ) &&
+			       write_in( folder, "modpacks/single/readme.txt", "hi" ) &&
+			       write_in( folder, "modpacks/single/deep/inner.vpk", write_vpk_directory( two ) ) &&
+			       write_in( folder, "modpacks/set/pak01_dir.vpk", write_vpk_directory( two ) ) &&
+			       write_in( folder, "modpacks/set/PAK01_000.vpk", "twooo" ) &&
+			       write_in( folder, "modpacks/set/pak01_001.vpk", "more" ) &&
+			       write_in( folder, "modpacks/set/stray_000.vpk", write_vpk_directory( one ) ) &&
+			       write_in( folder, "modpacks/newer/new.vpk", version_2( write_vpk_directory( one ) ) ) &&
+			       write_in( folder, "modpacks/newphy/new_dir.vpk",
+			                 version_2( write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// single: Keel.VPK alone (the nested VPK isn't one of its own); set: pak01 with both archives,
 		// and stray_000.vpk alone.
 		bool own_vpks_mount_from_copies( const scan_result_t& first, const std::string& cache ) {
-			bool ok = true;
+			if( !( first.m_packs.size( ) == 4 && find_pack( first, "single" ).m_vpks == 1 &&
+			       find_pack( first, "single" ).m_unused == 1 && find_pack( first, "set" ).m_vpks == 2 &&
+			       first.m_mounts.size( ) == 3 && first.m_mounts[ 0 ].m_pack == "single" &&
+			       first.m_mounts[ 0 ].m_base == cache + "/single_1.vpk" && first.m_mounts[ 0 ].m_built &&
+			       first.m_mounts[ 0 ].m_streams && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			       first.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/one.vmt" &&
+			       first.m_mounts[ 1 ].m_base == cache + "/set_2" && first.m_mounts[ 1 ].m_files.size( ) == 2 &&
+			       first.m_mounts[ 2 ].m_base == cache + "/set_3.vpk" && file_exists( cache + "/single_1.vpk" ) &&
+			       file_exists( cache + "/set_2_dir.vpk" ) && file_exists( cache + "/set_2_000.vpk" ) &&
+			       file_exists( cache + "/set_2_001.vpk" ) && file_exists( cache + "/set_3.vpk" ) ) )
+				return false;
 
-			ok = ok && first.m_packs.size( ) == 4 && find_pack( first, "single" ).m_vpks == 1 &&
-			     find_pack( first, "single" ).m_unused == 1 && find_pack( first, "set" ).m_vpks == 2 &&
-			     first.m_mounts.size( ) == 3 && first.m_mounts[ 0 ].m_pack == "single" &&
-			     first.m_mounts[ 0 ].m_base == cache + "/single_1.vpk" && first.m_mounts[ 0 ].m_built &&
-			     first.m_mounts[ 0 ].m_streams && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
-			     first.m_mounts[ 0 ].m_files[ 0 ].m_path == "materials/one.vmt" &&
-			     first.m_mounts[ 1 ].m_base == cache + "/set_2" && first.m_mounts[ 1 ].m_files.size( ) == 2 &&
-			     first.m_mounts[ 2 ].m_base == cache + "/set_3.vpk" && file_exists( cache + "/single_1.vpk" ) &&
-			     file_exists( cache + "/set_2_dir.vpk" ) && file_exists( cache + "/set_2_000.vpk" ) &&
-			     file_exists( cache + "/set_2_001.vpk" ) && file_exists( cache + "/set_3.vpk" );
-
-			return ok;
+			return true;
 		}
 
 		// the game reads version 1 only: version 2 doesn't mount and says why; what it holds still names
 		// the first file that isn't an allowed texture.
 		bool version_2_is_reported( const scan_result_t& first ) {
-			bool ok = true;
+			if( !( find_pack( first, "newer" ).m_error == "new.vpk is a version 2 VPK: the game reads version 1 only" &&
+			       find_pack( first, "newer" ).m_unlisted == "materials/one.vmt" &&
+			       find_pack( first, "newphy" ).m_unlisted == "models/x.phy" ) )
+				return false;
 
-			ok = ok &&
-			     find_pack( first, "newer" ).m_error == "new.vpk is a version 2 VPK: the game reads version 1 only" &&
-			     find_pack( first, "newer" ).m_unlisted == "materials/one.vmt" &&
-			     find_pack( first, "newphy" ).m_unlisted == "models/x.phy";
-
-			return ok;
+			return true;
 		}
 
 		// an unchanged VPK keeps its copy; a changed one gets a new copy and the old one leaves the cache.
 		bool vpk_copies_follow_changes( const TempFolder& folder, scan_job_t& job, const scan_result_t& first,
 		                                const std::string& cache ) {
-			bool ok = true;
-
 			// unchanged: the same copies.
 			job.m_mounted              = first.m_mounts;
 			job.m_generation           = first.m_generation;
 			const scan_result_t second = scan( job );
 
-			ok = ok && second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
-			     same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
-			     same_mount( second.m_mounts[ 2 ], first.m_mounts[ 2 ] ) && second.m_generation == first.m_generation;
+			if( !( second.m_mounts.size( ) == 3 && same_mount( second.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
+			       same_mount( second.m_mounts[ 1 ], first.m_mounts[ 1 ] ) &&
+			       same_mount( second.m_mounts[ 2 ], first.m_mounts[ 2 ] ) && second.m_generation == first.m_generation ) )
+				return false;
 
 			// an archive of the set changed: a new copy of the set; the old
 			// one leaves the cache once nothing mounts it.
-			ok                        = ok && write_in( folder, "modpacks/set/pak01_001.vpk", "more and more" );
+			if( !write_in( folder, "modpacks/set/pak01_001.vpk", "more and more" ) )
+				return false;
+
 			const scan_result_t third = scan( job );
 
-			ok = ok && third.m_mounts.size( ) == 3 && same_mount( third.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
-			     third.m_mounts[ 1 ].m_base == cache + "/set_4" && file_exists( cache + "/set_2_dir.vpk" ) &&
-			     file_exists( cache + "/set_4_001.vpk" );
+			if( !( third.m_mounts.size( ) == 3 && same_mount( third.m_mounts[ 0 ], first.m_mounts[ 0 ] ) &&
+			       third.m_mounts[ 1 ].m_base == cache + "/set_4" && file_exists( cache + "/set_2_dir.vpk" ) &&
+			       file_exists( cache + "/set_4_001.vpk" ) ) )
+				return false;
+
 			job.m_mounted             = third.m_mounts;
 			job.m_generation          = third.m_generation;
 			const scan_result_t after = scan( job );
 
-			return ok && after.m_mounts.size( ) == 3 && !file_exists( cache + "/set_2_dir.vpk" ) &&
+			return after.m_mounts.size( ) == 3 && !file_exists( cache + "/set_2_dir.vpk" ) &&
 			       !file_exists( cache + "/set_2_000.vpk" ) && file_exists( cache + "/set_4_dir.vpk" ) &&
 			       file_exists( cache + "/set_4_000.vpk" ) && file_exists( cache + "/single_1.vpk" );
 		}
@@ -549,7 +557,7 @@ namespace p2sr::tests {
 		// single file VPK. each mounts from a copy in the cache; a version 2 one doesn't mount.
 		bool test_pack_vpks( ) {
 			const TempFolder folder{ "modpacks_vpks" };
-			bool             ok = write_vpk_packs( folder );
+			bool             passed = write_vpk_packs( folder );
 
 			// scan them all on.
 			scan_job_t job;
@@ -560,9 +568,9 @@ namespace p2sr::tests {
 
 			const std::string cache = fs::u8path( folder.file( "cache" ) ).generic_u8string( );
 
-			ok = ok && own_vpks_mount_from_copies( first, cache ) && version_2_is_reported( first );
+			passed = passed && own_vpks_mount_from_copies( first, cache ) && version_2_is_reported( first );
 
-			if( !ok )
+			if( !passed )
 				return false;
 
 			return vpk_copies_follow_changes( folder, job, first, cache );
@@ -590,22 +598,22 @@ namespace p2sr::tests {
 			const std::vector< vpk_file_t > one{ { "materials/one.vmt", 1, 3, 0 } };
 			const std::vector< vpk_file_t > two{ { "materials/two.vtf", 2, 4, 0 }, { "models/two.mdl", 3, 5, 4 } };
 
-			bool ok = write_in( folder, "modpacks/Hats.VPK", write_vpk_directory( one ) + "one" ) &&
-			          write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( two ) ) &&
-			          write_in( folder, "modpacks/pack_000.vpk", "twooo" ) &&
-			          write_in( folder, "modpacks/pack_001.vpk", "more" ) &&
-			          write_in( folder, "modpacks/lost_000.vpk", write_vpk_directory( one ) ) &&
-			          write_in( folder, "modpacks/readme.txt", "hi" ) &&
-			          write_in( folder, "modpacks/bad.vpk", write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) &&
-			          write_in( folder, "modpacks/loose/materials/l.vmt", "\"LightmappedGeneric\" {}" ) &&
-			          write_left_out_vpks( folder );
+			bool passed = write_in( folder, "modpacks/Hats.VPK", write_vpk_directory( one ) + "one" ) &&
+			              write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( two ) ) &&
+			              write_in( folder, "modpacks/pack_000.vpk", "twooo" ) &&
+			              write_in( folder, "modpacks/pack_001.vpk", "more" ) &&
+			              write_in( folder, "modpacks/lost_000.vpk", write_vpk_directory( one ) ) &&
+			              write_in( folder, "modpacks/readme.txt", "hi" ) &&
+			              write_in( folder, "modpacks/bad.vpk", write_vpk_directory( { { "models/x.phy", 1, 1, 0 } } ) ) &&
+			              write_in( folder, "modpacks/loose/materials/l.vmt", "\"LightmappedGeneric\" {}" ) &&
+			              write_left_out_vpks( folder );
 
 			// the folder and every VPK modpack; pack's archives aren't, an
 			// archive without its directory file is, other files aren't.
 			const std::vector< std::string > names{ "Hats.VPK", "bad.vpk", "loose", "lost_000.vpk", "pack_dir.vpk" };
 			const std::vector< std::string > left_out{ "Hats (v2).VPK", "lost (v2)_000.vpk", "pack (v2)_dir.vpk" };
 			const found_packs_t              found = find_packs( folder.file( "modpacks" ) );
-			ok                                     = ok && found.m_names == names && found.m_left_out == left_out;
+			passed                                 = passed && found.m_names == names && found.m_left_out == left_out;
 
 			// scan with all but lost on.
 			scan_job_t job;
@@ -619,18 +627,18 @@ namespace p2sr::tests {
 			// in their order: Hats.VPK, then pack with both archives, then
 			// bad (more than allowed textures, which Practice mode loads),
 			// then the folder's loose file; lost is off.
-			ok = ok && first.m_packs.size( ) == 5 && find_pack( first, "Hats.VPK" ).m_vpks == 1 &&
-			     find_pack( first, "pack_dir.vpk" ).m_vpks == 1 && find_pack( first, "lost_000.vpk" ).m_vpks == 1 &&
-			     find_pack( first, "bad.vpk" ).m_unlisted == "models/x.phy" && first.m_mounts.size( ) == 4 &&
-			     first.m_mounts[ 2 ].m_pack == "bad.vpk" && !first.m_mounts[ 2 ].m_run_allowed &&
-			     first.m_mounts[ 0 ].m_pack == "Hats.VPK" && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
-			     first.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/Hats.VPK" ) ).generic_u8string( ) &&
-			     file_exists( first.m_mounts[ 0 ].m_base ) && first.m_mounts[ 1 ].m_pack == "pack_dir.vpk" &&
-			     first.m_mounts[ 1 ].m_files.size( ) == 2 && file_exists( first.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
-			     file_exists( first.m_mounts[ 1 ].m_base + "_000.vpk" ) &&
-			     file_exists( first.m_mounts[ 1 ].m_base + "_001.vpk" ) && first.m_mounts[ 3 ].m_pack == "loose" &&
-			     first.m_mounts[ 0 ].m_base.compare( 0, cache.size( ), cache ) == 0;
-			if( !ok )
+			passed = passed && first.m_packs.size( ) == 5 && find_pack( first, "Hats.VPK" ).m_vpks == 1 &&
+			         find_pack( first, "pack_dir.vpk" ).m_vpks == 1 && find_pack( first, "lost_000.vpk" ).m_vpks == 1 &&
+			         find_pack( first, "bad.vpk" ).m_unlisted == "models/x.phy" && first.m_mounts.size( ) == 4 &&
+			         first.m_mounts[ 2 ].m_pack == "bad.vpk" && !first.m_mounts[ 2 ].m_run_allowed &&
+			         first.m_mounts[ 0 ].m_pack == "Hats.VPK" && first.m_mounts[ 0 ].m_files.size( ) == 1 &&
+			         first.m_mounts[ 0 ].m_source == fs::u8path( folder.file( "modpacks/Hats.VPK" ) ).generic_u8string( ) &&
+			         file_exists( first.m_mounts[ 0 ].m_base ) && first.m_mounts[ 1 ].m_pack == "pack_dir.vpk" &&
+			         first.m_mounts[ 1 ].m_files.size( ) == 2 && file_exists( first.m_mounts[ 1 ].m_base + "_dir.vpk" ) &&
+			         file_exists( first.m_mounts[ 1 ].m_base + "_000.vpk" ) &&
+			         file_exists( first.m_mounts[ 1 ].m_base + "_001.vpk" ) && first.m_mounts[ 3 ].m_pack == "loose" &&
+			         first.m_mounts[ 0 ].m_base.compare( 0, cache.size( ), cache ) == 0;
+			if( !passed )
 				return false;
 
 			// unchanged: the same copies.
@@ -653,14 +661,16 @@ namespace p2sr::tests {
 
 		// readable with many names, with long ones and with any character in them.
 		bool test_left_out_text( ) {
-			bool ok = names_shown( { "HD Textures (v2)" }, "HD Textures (v2)" );
+			if( !names_shown( { "HD Textures (v2)" }, "HD Textures (v2)" ) )
+				return false;
 
 			// ten: the first five, and how many more.
 			std::vector< std::string > ten;
 			for( int index = 0; index < 10; ++index )
 				ten.push_back( "pack (" + std::to_string( index ) + ")" );
 
-			ok = ok && names_shown( ten, "pack (0), pack (1), pack (2), pack (3), pack (4) and 5 more" );
+			if( !names_shown( ten, "pack (0), pack (1), pack (2), pack (3), pack (4) and 5 more" ) )
+				return false;
 
 			// a name of 200 characters is cut, one with two bytes each after a whole character.
 			std::string accents;
@@ -668,16 +678,20 @@ namespace p2sr::tests {
 				accents += "\xC3\xA9";
 
 			const std::string dots = "\xE2\x80\xA6";
-			ok                     = ok && names_shown( { std::string( 200, 'x' ) }, std::string( 63, 'x' ) + dots );
-			ok                     = ok && names_shown( { accents }, accents.substr( 0, 62 ) + dots );
+			if( !names_shown( { std::string( 200, 'x' ) }, std::string( 63, 'x' ) + dots ) )
+				return false;
+
+			if( !names_shown( { accents }, accents.substr( 0, 62 ) + dots ) )
+				return false;
 
 			// the UI shows the "&lt;" in any text as "<", so a name's own '&' is escaped; nothing else is read.
-			ok = ok && names_shown( { "<b>{{a}}</b> &lt;c&gt;" }, "<b>{{a}}</b> &amp;lt;c&amp;gt;" );
+			if( !names_shown( { "<b>{{a}}</b> &lt;c&gt;" }, "<b>{{a}}</b> &amp;lt;c&amp;gt;" ) )
+				return false;
 
 			// the page has room for the longest line, with up to 10 digits where this one has 3.
 			const std::vector< std::string > longest( 1000, std::string( 200, '&' ) );
 
-			return ok && left_out_text( longest ).size( ) + 7 < ModpacksPage::max_left_out;
+			return left_out_text( longest ).size( ) + 7 < ModpacksPage::max_left_out;
 		}
 
 		bool test_not_shown_text( ) {
@@ -740,28 +754,37 @@ namespace p2sr::tests {
 		bool test_page( ) {
 			// two modpacks more than the page has rows, and one with a name the client can't use.
 			const TempFolder folder{ "modpacks_page" };
-			bool             ok = write_in( folder, "modpacks/HD Textures (v2)/a.txt", "hi" );
+			if( !write_in( folder, "modpacks/HD Textures (v2)/a.txt", "hi" ) )
+				return false;
 
 			for( std::size_t index = 0; index < ModpacksPage::max_rows + 2; ++index ) {
 				const std::string file = "modpacks/pack " + std::to_string( index ) + "/a.txt";
-				ok                     = ok && write_in( folder, file.c_str( ), "hi" );
+				if( !write_in( folder, file.c_str( ), "hi" ) )
+					return false;
 			}
 
 			page_rig_t          rig;
 			const ModpacksPage& page = rig.m_page;
-			ok                       = ok && rig.install( folder.path( ) ) && rig.settle( );
+			if( !( rig.install( folder.path( ) ) && rig.settle( ) ) )
+				return false;
 
 			// "pack 9" is the last one and has no row, but counts as on.
-			ok = ok && rig.m_modpacks.set_pack_enabled( "pack 9", true ) && rig.settle( );
-			ok = ok && page.row_count( ) == ModpacksPage::max_rows && text_is( page.status( ), "1 of 66 on" );
-			ok = ok && text_is( page.left_out( ), left_out_text( { "HD Textures (v2)" } ).c_str( ) ) &&
-			     text_is( page.not_shown( ), not_shown_text( 2 ).c_str( ) );
+			if( !( rig.m_modpacks.set_pack_enabled( "pack 9", true ) && rig.settle( ) ) )
+				return false;
+
+			if( !( page.row_count( ) == ModpacksPage::max_rows && text_is( page.status( ), "1 of 66 on" ) ) )
+				return false;
+
+			if( !( text_is( page.left_out( ), left_out_text( { "HD Textures (v2)" } ).c_str( ) ) &&
+			       text_is( page.not_shown( ), not_shown_text( 2 ).c_str( ) ) ) )
+				return false;
 
 			// the command prints the name once.
 			std::vector< std::string > lines;
 			rig.m_modpacks.print( &keep_line, &lines );
 			const std::string left_out = "  not listed because of its name: HD Textures (v2)";
-			ok                         = ok && std::count( lines.begin( ), lines.end( ), left_out ) == 1;
+			if( std::count( lines.begin( ), lines.end( ), left_out ) != 1 )
+				return false;
 
 			// renamed, and with three others gone, everything has a row: both lines are empty.
 			std::error_code error;
@@ -771,9 +794,10 @@ namespace p2sr::tests {
 				fs::remove_all( fs::u8path( folder.file( name ) ), error );
 
 			rig.m_modpacks.reload( );
-			ok = ok && rig.settle( ) && text_is( page.status( ), "1 of 64 on" );
+			if( !( rig.settle( ) && text_is( page.status( ), "1 of 64 on" ) ) )
+				return false;
 
-			return ok && text_is( page.left_out( ), "" ) && text_is( page.not_shown( ), "" );
+			return text_is( page.left_out( ), "" ) && text_is( page.not_shown( ), "" );
 		}
 
 		// the IFileList the material system's ReloadFilesInList calls through
@@ -803,9 +827,9 @@ namespace p2sr::tests {
 		struct fake_materials_t {
 			void** m_vmt;
 
-			static inline std::string                log;
-			static inline std::vector< std::string > listed;
-			static inline int                        marked[ 3 ]{ };
+			static inline std::string                m_log;
+			static inline std::vector< std::string > m_listed;
+			static inline int                        m_marked[ 3 ]{ };
 
 			struct material_t {
 				void** m_vmt;
@@ -813,33 +837,33 @@ namespace p2sr::tests {
 			};
 
 			static void __fastcall ReportVarChanged( void* self, __edx, void* ) {
-				++marked[ static_cast< material_t* >( self )->m_index ];
-				log += 'm';
+				++m_marked[ static_cast< material_t* >( self )->m_index ];
+				m_log += 'm';
 			}
 
-			static inline void*      material_vmt[ 88 ]{ };
-			static inline material_t materials[ 3 ]{ { material_vmt, 0 }, { material_vmt, 1 }, { material_vmt, 2 } };
+			static inline void*      m_material_vmt[ 88 ]{ };
+			static inline material_t m_materials[ 3 ]{ { m_material_vmt, 0 }, { m_material_vmt, 1 }, { m_material_vmt, 2 } };
 
 			static void __fastcall ReloadFiles( void*, __edx, void* list ) {
-				log += 'r';
+				m_log += 'r';
 
 				for( const char* name :
 				     { "materials/wall.vmt", "materials/p2sr_test/solid.vtf", "materials/other.vtf" } ) {
 					if( call_virtual< bool, const char* >( list, 0, name ) )
-						listed.emplace_back( name );
+						m_listed.emplace_back( name );
 				}
 			}
 
 			static void __fastcall ReloadTextures( void*, __edx ) {
-				log += 't';
+				m_log += 't';
 			}
 
 			static void __fastcall ReloadMaterials( void*, __edx, const char* ) {
-				log += 'a';
+				m_log += 'a';
 			}
 
 			static std::uint16_t __fastcall First( void*, __edx ) {
-				log += 'w';
+				m_log += 'w';
 				return 0;
 			}
 
@@ -852,17 +876,17 @@ namespace p2sr::tests {
 			}
 
 			static void* __fastcall Get( void*, __edx, std::uint16_t handle ) {
-				return &materials[ handle ];
+				return &m_materials[ handle ];
 			}
 
 			static void reset( ) {
-				log.clear( );
-				listed.clear( );
+				m_log.clear( );
+				m_listed.clear( );
 
-				for( int& count : marked )
+				for( int& count : m_marked )
 					count = 0;
 
-				material_vmt[ 87 ] = reinterpret_cast< void* >( &ReportVarChanged );
+				m_material_vmt[ 87 ] = reinterpret_cast< void* >( &ReportVarChanged );
 			}
 		};
 
@@ -905,20 +929,20 @@ namespace p2sr::tests {
 			std::vector< std::string >       changed{ "materials/p2sr_test/solid.vtf", "materials/wall.vmt" };
 			const std::vector< std::string > both{ "materials/wall.vmt", "materials/p2sr_test/solid.vtf" };
 			mounts.reload_files( &in_list, &changed );
-			const bool files = fake_materials_t::log == "rwmmm" && fake_materials_t::listed == both &&
-			                   fake_materials_t::marked[ 0 ] == 1 && fake_materials_t::marked[ 1 ] == 1 &&
-			                   fake_materials_t::marked[ 2 ] == 1;
+			const bool files = fake_materials_t::m_log == "rwmmm" && fake_materials_t::m_listed == both &&
+			                   fake_materials_t::m_marked[ 0 ] == 1 && fake_materials_t::m_marked[ 1 ] == 1 &&
+			                   fake_materials_t::m_marked[ 2 ] == 1;
 
 			// only a material's file: nothing to mark.
 			fake_materials_t::reset( );
 			std::vector< std::string > material_only{ "materials/wall.vmt" };
 			mounts.reload_files( &in_list, &material_only );
-			const bool one_material = fake_materials_t::log == "r";
+			const bool one_material = fake_materials_t::m_log == "r";
 
 			// the full reload: materials, then textures, then the mark.
 			fake_materials_t::reset( );
 			mounts.reload_all( );
-			const bool all = fake_materials_t::log == "atwmmm";
+			const bool all = fake_materials_t::m_log == "atwmmm";
 
 			mounts.remove( );
 			return files && one_material && all;

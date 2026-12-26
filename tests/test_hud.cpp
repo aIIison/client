@@ -1,4 +1,4 @@
-﻿#include "tests.h"
+#include "tests.h"
 
 #include "config.h"
 #include "bridge/coop_logic.h"
@@ -187,21 +187,21 @@ namespace p2sr::tests {
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			const std::size_t inputs   = element_index( registry, "inputs" );
 
-			const std::size_t hold = registry.options( inputs ).find( "hold" );
-			bool              ok   = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			const std::size_t hold   = registry.options( inputs ).find( "hold" );
+			bool              passed = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
 
 			for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
-				ok = ok && registry.values( inputs, static_cast< hud::layout_id_t >( layout ) )[ hold ] == 250;
+				passed = passed && registry.values( inputs, static_cast< hud::layout_id_t >( layout ) )[ hold ] == 250;
 
 			// 250 ms: fifteen frames.
-			ok = ok && lit_frames( rig ) >= 15 && lit_frames( rig ) <= 16;
+			passed = passed && lit_frames( rig ) >= 15 && lit_frames( rig ) <= 16;
 			rig.m_hud.remove( );
 
 			// a second start reads it from hud_layouts.json and moves nothing more.
-			ok = ok && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250 &&
-			     rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			passed = passed && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250 &&
+			         rig.m_config.integer( old ) == hud::default_input_hold_ms;
 
-			return ok;
+			return passed;
 		}
 
 		// held keys show as before, from m_buttons alone (a state without
@@ -319,15 +319,15 @@ namespace p2sr::tests {
 			const bool ticks = !changed[ 0 ] && changed[ 1 ] && !changed[ 2 ] && changed[ 3 ] && !changed[ 4 ] &&
 			                   changed[ 5 ] && live[ 0 ] == -1 && live[ 2 ] == 100 && live[ 3 ] == 67 &&
 			                   live[ 5 ] == 67;
-			const bool stats = tracker.landed( ) && !tracker.jumping( ) && near( jump.m_takeoff_speed, 300.0f ) &&
-			                   near( jump.m_gain, 12.0f ) && near( jump.m_distance, 50.0f ) &&
-			                   near( jump.m_height, 8.0f ) && tracker.sync( ).m_synced == 2 &&
+			const bool stats = tracker.landed( ) && !tracker.jumping( ) && near_to( jump.m_takeoff_speed, 300.0f ) &&
+			                   near_to( jump.m_gain, 12.0f ) && near_to( jump.m_distance, 50.0f ) &&
+			                   near_to( jump.m_height, 8.0f ) && tracker.sync( ).m_synced == 2 &&
 			                   tracker.sync( ).m_counted == 3;
 
 			// the yaw turns the short way round.
-			const bool wrap = near( hud::yaw_turn( 179.0f, -179.0f ), 2.0f ) &&
-			                  near( hud::yaw_turn( -179.0f, 179.0f ), -2.0f ) &&
-			                  near( hud::yaw_turn( 10.0f, 10.0f ), 0.0f );
+			const bool wrap = near_to( hud::yaw_turn( 179.0f, -179.0f ), 2.0f ) &&
+			                  near_to( hud::yaw_turn( -179.0f, 179.0f ), -2.0f ) &&
+			                  near_to( hud::yaw_turn( 10.0f, 10.0f ), 0.0f );
 
 			// off a ledge going down: no jump, the last one's stats stay.
 			hud::JumpTracker ledge;
@@ -401,7 +401,7 @@ namespace p2sr::tests {
 		}
 
 		// the picker lists the two stats in the practice layout only, with sample values.
-		bool movement_picker_ok( editor_rig_t& rig, std::size_t jump, std::size_t sync ) {
+		bool movement_picker_works( editor_rig_t& rig, std::size_t jump, std::size_t sync ) {
 			using hud::layout_id_t;
 			hud::Hud& hud = rig.m_hud;
 
@@ -437,7 +437,7 @@ namespace p2sr::tests {
 			                     !registry.set_placement( sync, layout_id_t::fullgame, { { }, true } ) &&
 			                     !registry.placement( sync, layout_id_t::fullgame ).m_visible;
 
-			const bool listed = movement_picker_ok( rig, jump, sync );
+			const bool listed = movement_picker_works( rig, jump, sync );
 
 			// in Practice, a level running: the recorded jump.
 			rig.m_events.dispatch( mode_changed_event_t{ run_mode_t::practice, run_mode_t::run } );
@@ -542,7 +542,7 @@ namespace p2sr::tests {
 		}
 
 		// the editor's preview shows a sample out of coop, and the element is held hidden after.
-		bool connection_preview_ok( editor_rig_t& rig, std::size_t index ) {
+		bool connection_preview_works( editor_rig_t& rig, std::size_t index ) {
 			hud::Hud&         hud      = rig.m_hud;
 			hud::HudRegistry& registry = hud.registry( );
 
@@ -624,7 +624,7 @@ namespace p2sr::tests {
 			run_frames( rig, 100 );
 			const bool off = hidden && rig.m_connection_reads == 5;
 
-			const bool preview = connection_preview_ok( rig, index );
+			const bool preview = connection_preview_works( rig, index );
 
 			if( !( single && read && waits && again && warns && split && online && left && off && preview ) )
 				std::printf(

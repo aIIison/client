@@ -85,9 +85,9 @@ namespace p2sr {
 
 	void SoundReload::remove( ) noexcept {
 		// what this changed in the header cache isn't for the engine to save.
-		if( sdk::sound_header_cache_t* cache = m_changed_headers ? headers( ) : nullptr ) {
+		if( sdk::CUtlCachedFileData* cache = m_changed_headers ? headers( ) : nullptr ) {
 			set_reads_files( *cache, false );
-			cache->m_flags &= static_cast< std::uint8_t >( ~sdk::sound_header_cache_t::changed );
+			cache->m_bDirty = false;
 		}
 
 		m_reads_files     = false;
@@ -96,36 +96,34 @@ namespace p2sr {
 		m_owner           = { };
 	}
 
-	sdk::sound_header_cache_t* SoundReload::headers( ) const noexcept {
+	sdk::CUtlCachedFileData* SoundReload::headers( ) const noexcept {
 		if( !installed( ) || !m_owner.mapped( ) || !*m_cache )
 			return nullptr;
 
-		using cache_t  = sdk::sound_header_cache_t;
+		using cache_t  = sdk::CUtlCachedFileData;
 		cache_t* cache = ( *m_cache )->master( m_master );
-		if( !cache || cache->m_version != cache_t::expected_version || cache->m_check != cache_t::checks_size )
+		if( !cache || cache->m_nVersion != cache_t::expected_version ||
+		    cache->m_fileCheckType != cache_t::UTL_CACHED_FILE_USE_FILESIZE )
 			return nullptr;
 
 		return cache;
 	}
 
-	void SoundReload::set_reads_files( sdk::sound_header_cache_t& cache, bool on ) noexcept {
+	void SoundReload::set_reads_files( sdk::CUtlCachedFileData& cache, bool on ) noexcept {
 		if( on == m_reads_files )
 			return;
 
 		// the flag comes off, and goes back as it was. a cache the game had to build itself looks at the files already
 		// and never had it.
-		constexpr std::uint8_t never_checks{ sdk::sound_header_cache_t::never_checks_files };
-
 		if( on )
-			m_never_checked = cache.m_flags & never_checks;
+			m_never_checked = cache.m_bNeverCheckDisk;
 
-		const int others = cache.m_flags & ~never_checks;
-		cache.m_flags    = static_cast< std::uint8_t >( others | ( on ? 0 : m_never_checked ) );
-		m_reads_files    = on;
+		cache.m_bNeverCheckDisk = !on && m_never_checked;
+		m_reads_files           = on;
 	}
 
 	void SoundReload::read_files( bool on, sdk::IFileSystem& file_system, const std::vector< std::string >& changed ) {
-		sdk::sound_header_cache_t* cache = on || m_reads_files ? headers( ) : nullptr;
+		sdk::CUtlCachedFileData* cache = on || m_reads_files ? headers( ) : nullptr;
 		if( !cache )
 			return;
 
@@ -148,15 +146,15 @@ namespace p2sr {
 		// their entries get a size no file has and count as not compared yet, so the engine's next lookup reads the
 		// header, also of a file as long as the one before. the engine never takes an entry out, so every node up to
 		// the count is one.
-		auto& entries = cache->m_entries;
+		auto& entries = cache->m_Elements;
 
 		for( std::size_t index = 0; entries.m_pMemory && index < entries.m_NumElements; ++index ) {
 			auto& node = entries.m_pMemory[ index ];
 			if( !std::binary_search( files.begin( ), files.end( ), node.key, std::less< void* >{ } ) )
 				continue;
 
-			node.elem.m_header_size = 0;
-			node.elem.m_file_size   = sdk::sound_header_entry_t::unchecked;
+			node.elem.fileinfo     = 0;
+			node.elem.diskfileinfo = sdk::CUtlCachedFileData::UTL_CACHED_FILE_DATA_UNDEFINED_DISKINFO;
 		}
 	}
 

@@ -7,7 +7,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 
 namespace p2sr::sdk {
 
@@ -58,29 +57,16 @@ namespace p2sr::sdk {
 	// the material system's current video config: only the video mode's size and the flags are read. the
 	// engine's mat_setvideomode sets the windowed and no-border flags, and OverrideConfig copies the whole
 	// config into the material system's own (docs/re/engine_events.md).
-	class MaterialSystem_Config_t final {
-	public:
-		int Width( ) const noexcept {
-			return read< int >( 0x0 );
-		}
-
-		int Height( ) const noexcept {
-			return read< int >( 0x4 );
-		}
-
-		std::uint32_t Flags( ) const noexcept {
-			return read< std::uint32_t >( 0x34 );
-		}
-
-	private:
-		template < typename value_t >
-		value_t read( std::size_t offset ) const noexcept {
-			value_t value{ };
-			std::memcpy( &value, reinterpret_cast< const std::uint8_t* >( this ) + offset, sizeof( value ) );
-
-			return value;
-		}
+	struct MaterialSystem_Config_t {
+		std::int32_t  m_Width;
+		std::int32_t  m_Height;
+		std::uint8_t  m_unknown_08[ 0x2c ];
+		std::uint32_t m_Flags;
 	};
+	static_assert( offsetof( MaterialSystem_Config_t, m_Flags ) == 0x34, "MaterialSystem_Config_t ABI changed" );
+
+	// what the textures of models count as (texture_group_names.h).
+	inline constexpr const char* TEXTURE_GROUP_MODEL{ "Model textures" };
 
 	// a material's place in the material system's list.
 	using MaterialHandle_t = std::uint16_t;

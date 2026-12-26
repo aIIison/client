@@ -17,6 +17,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 if (-not $Build) { $Build = Get-BuildFolder }
 
 $validator = Join-Path $Build $(if ($onWindows) { 'demo_validator.exe' } else { 'demo_validator' })
@@ -90,9 +91,6 @@ Remove-Job -Job $run
 $output | ForEach-Object { Write-Host $_ }
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 Test-Check 'the game test passed' (
     @($output -match 'game test exit 0').Count -eq 1
@@ -132,7 +130,7 @@ $demo = Join-Path $copied 'mpd.dem'
 if (-not (Test-Path -LiteralPath $demo)) {
     Test-Check 'mpd.dem was recorded' $false $demo
 } else {
-    $report = @(& $validator --allow-development --report $demo)
+    $report = @(Get-DemoReport $validator $demo)
     $passed = $LASTEXITCODE -eq 0
     $report | ForEach-Object { Write-Host "  $_" }
     $detail = (@($report -match 'modpack|signature|problem') | Select-Object -First 8) -join ' | '
@@ -151,7 +149,7 @@ if (-not (Test-Path -LiteralPath $demo)) {
 # the level loading again goes on into mpd_2.dem, which starts with both.
 $next = Join-Path $copied 'mpd_2.dem'
 if (Test-Path -LiteralPath $next) {
-    $report = @(& $validator --allow-development --report $next)
+    $report = @(Get-DemoReport $validator $next)
     $passed = $LASTEXITCODE -eq 0
     $detail = (@($report -match 'modpack|signature|problem') | Select-Object -First 8) -join ' | '
     Test-Check 'mpd_2.dem passes the validator and starts with both modpacks' (

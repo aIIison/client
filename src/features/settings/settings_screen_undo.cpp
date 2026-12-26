@@ -1,8 +1,8 @@
-// the bars over the settings list: Undo after Restore defaults, and Keep or Revert for a new video mode.
 #include "settings_screen.h"
 
 #include "screen_input.h"
 
+// the bars over the settings list: Undo after Restore defaults, and Keep or Revert for a new video mode.
 namespace p2sr::settings {
 	void SettingsScreen::bind_bars( model_binder_t& bind ) {
 		bind.value( "undo_shown", m_undo_shown );

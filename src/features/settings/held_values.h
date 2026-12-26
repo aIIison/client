@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+// the values that an armed snap or a custom action sets only for a while, and the player's own to put back.
 namespace p2sr::settings {
 	// what a held value belongs to.
 	enum class held_kind_t : std::uint8_t {

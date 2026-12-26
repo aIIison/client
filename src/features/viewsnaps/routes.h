@@ -14,6 +14,8 @@
 // step says where the view starts and where its counts take it; snap_math.h turns it into settings.
 // Routes live in one <map>.viewsnaps.json per map, the shipped base set's and the player's own.
 namespace p2sr::viewsnaps {
+	inline constexpr const char* degree{ "\xC2\xB0" };
+
 	// what a step does. A snap and a mini-snap go from a view to a view and
 	// take an axis lock; turn and set sensitivity steps come from srconfigs
 	// with values of their own.

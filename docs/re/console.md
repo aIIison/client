@@ -93,7 +93,9 @@ and it hooks two VMT slots.
   new base to `0x133c0`, which stores the old head at `CCvar+0x30` (`a1[12]`) in the base's
   `+4` and makes the base the head. The base's `+8` (registered), `+0x10` (help) and `+0x14`
   (flags) match `ConCommandBase`, so the walk reads the same fields.
-- **How found:** slot 9 (`RegisterConCommand`) of the `CCvar` vtable.
+- **How found:** slot 9 (`RegisterConCommand`) of the `CCvar` vtable. Slot 10 behind it, `UnregisterConCommand`, is
+  declared in `src/source_sdk/vstdlib/cvar.h` in the public SDK's order; its address wasn't read.
+  `src/engine/console_commands.cpp` takes the client's own commands out through it.
 - **Evidence:** `procedure_pseudo_code` ev_c3996d7994de.
 - **Confidence:** observed (Windows).
 - **Status:** verified (Windows, static).
@@ -449,7 +451,7 @@ moving.
   needed.
 - **Used by:** `src/fixes/visuals/help_text.cpp` (`HelpText`), always on.
 - **Signature (Windows):** `25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00`, the whole text with its end.
-  `help_format_text = 8`: from there `help_format_full` (`25 73 0A 00`, `"%s\n"` and its end) replaces
+  `help_format_text = 8`: from there `help_format_full` (`"%s\n"` and its end) replaces
   `%.80`. The new text is shorter, so it stays within the old one.
 - **Signature (Linux):** the same text, once each in `engine.so` (`1825b391…`, `0x7d7b8c`) and `libvstdlib.so`
   (`e75a31dd…`, `0x46955`). One function in each uses it: `0x5b6320`, called by `help` (`0x4060a0`), the list of

@@ -70,9 +70,12 @@ namespace p2sr::hud {
 		}
 
 		// "·" is U+00B7.
-		const int written = std::snprintf(
-		    buffer, size, "%u / %u \xC2\xB7 %u%%", static_cast< unsigned >( counts.m_finished ),
-		    static_cast< unsigned >( counts.m_attempts ), static_cast< unsigned >( attempts::finish_rate( counts ) ) );
+		char finished[ 32 ];
+		char share[ 8 ];
+		display::format_count( counts.m_finished, counts.m_attempts, finished, sizeof( finished ) );
+		display::format_share( counts.m_finished, counts.m_attempts, share, sizeof( share ) );
+
+		const int written = std::snprintf( buffer, size, "%s \xC2\xB7 %s", finished, share );
 		if( written < 0 || static_cast< std::size_t >( written ) >= size ) {
 			buffer[ 0 ] = '\0';
 			return 0;

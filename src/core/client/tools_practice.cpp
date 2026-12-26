@@ -150,25 +150,25 @@ namespace p2sr {
 		const bool        loaded = result.m_op == savestate_op_t::load;
 		const std::size_t slot   = result.m_slot + 1;
 
-		savestate_ran( loaded && result.m_ok );
+		savestate_ran( loaded && result.m_worked );
 
-		if( loaded && result.m_ok )
+		if( loaded && result.m_worked )
 			coop.m_host_swap.savestate_loaded( );
 
 		// the load let go of every held button, the partner view's too.
-		coop.m_remote_view.savestate_done( loaded, result.m_ok );
-		coop.m_recorded_partner.savestate_done( loaded, slot, result.m_ok );
+		coop.m_remote_view.savestate_done( loaded, result.m_worked );
+		coop.m_recorded_partner.savestate_done( loaded, slot, result.m_worked );
 
 		// tell the practice tools how it went.
 		practice::instant_done_t done{ };
-		done.m_load  = loaded;
-		done.m_slot  = slot;
-		done.m_ok    = result.m_ok;
-		done.m_ms    = result.m_ms;
-		done.m_bytes = result.m_bytes;
-		done.m_error = result.m_error;
+		done.m_load   = loaded;
+		done.m_slot   = slot;
+		done.m_worked = result.m_worked;
+		done.m_ms     = result.m_ms;
+		done.m_bytes  = result.m_bytes;
+		done.m_error  = result.m_error;
 
-		practice::Practice::instant_done( &m_practice_tools, done );
+		m_practice_tools.instant_done( done );
 	}
 
 	// after any savestate, the player's or a level's start; loaded: the game is another moment's now.

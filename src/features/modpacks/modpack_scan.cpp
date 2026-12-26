@@ -1,4 +1,3 @@
-// the scan of the modpack folders, and the VPKs it builds and copies into the client's cache.
 #include "modpack_scan.h"
 
 #include "files.h"
@@ -6,13 +5,16 @@
 #include "folders.h"
 #include "text.h"
 #include "vpk.h"
+#include "vpklib/packedstore.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <string_view>
 #include <system_error>
 
+// the scan of the modpack folders, and the VPKs it builds and copies into the client's cache.
 namespace p2sr::modpacks {
 	namespace {
 		namespace fs = std::filesystem;
@@ -20,7 +22,7 @@ namespace p2sr::modpacks {
 		// files by their path as normalize_path spells it, with where they are.
 		using path_list_t = std::vector< std::pair< std::string, fs::path > >;
 
-		constexpr const char* dir_suffix{ "_dir.vpk" };
+		constexpr const char* folder_suffix{ "_dir.vpk" };
 		constexpr const char* archive_suffix{ "_000.vpk" };
 
 		// a VPK's directory lists every file it holds: a big texture pack's is a few megabytes.
@@ -102,12 +104,7 @@ namespace p2sr::modpacks {
 			if( path[ at ] != '_' )
 				return { };
 
-			for( std::size_t digit = at + 1; digit < at + 4; ++digit ) {
-				if( path[ digit ] < '0' || path[ digit ] > '9' )
-					return { };
-			}
-
-			return path.substr( 0, at );
+			return all_digits( std::string_view{ path }.substr( at + 1, 3 ) ) ? path.substr( 0, at ) : std::string{ };
 		}
 
 		bool contains_file( const path_list_t& files, const std::string& path ) {
@@ -119,7 +116,7 @@ namespace p2sr::modpacks {
 		pack_vpk_t directory_vpk( const path_list_t& files, const std::string& path, const fs::path& where ) {
 			pack_vpk_t vpk;
 			vpk.m_file             = where;
-			const std::string base = without_suffix( path, dir_suffix );
+			const std::string base = without_suffix( path, folder_suffix );
 			for( const auto& [ other, other_where ] : files ) {
 				if( archive_base( other ) == base )
 					vpk.m_archives.push_back( other_where );
@@ -134,14 +131,14 @@ namespace p2sr::modpacks {
 			std::sort( files.begin( ), files.end( ) );
 			std::vector< pack_vpk_t > vpks;
 			for( const auto& [ path, where ] : files ) {
-				if( ends_with( path, dir_suffix ) ) {
+				if( ends_with( path, folder_suffix ) ) {
 					vpks.push_back( directory_vpk( files, path, where ) );
 					continue;
 				}
 
 				// an archive without its directory file is a single file VPK of that name.
 				const std::string base = archive_base( path );
-				if( base.empty( ) || !contains_file( files, base + dir_suffix ) )
+				if( base.empty( ) || !contains_file( files, base + folder_suffix ) )
 					vpks.push_back( { where, { }, true } );
 			}
 
@@ -290,15 +287,15 @@ namespace p2sr::modpacks {
 				return false;
 
 			const std::string base = archive_base( path );
-			return base.empty( ) || std::find( top.begin( ), top.end( ), base + dir_suffix ) == top.end( );
+			return base.empty( ) || std::find( top.begin( ), top.end( ), base + folder_suffix ) == top.end( );
 		}
 
 		// a modpack that is one VPK at the top of the modpacks folder: the file, with its archives next to
 		// it when it is a directory file.
 		pack_files_t list_vpk_pack( const fs::path& packs, const fs::path& file, pack_info_t& info ) {
 			const std::string path = normalize_path( file.filename( ).u8string( ).c_str( ) );
-			const bool        set  = ends_with( path, dir_suffix );
-			const std::string base = set ? without_suffix( path, dir_suffix ) : std::string{ };
+			const bool        set  = ends_with( path, folder_suffix );
+			const std::string base = set ? without_suffix( path, folder_suffix ) : std::string{ };
 			path_list_t       top_vpks{ { path, file } };
 
 			if( set ) {
@@ -324,24 +321,19 @@ namespace p2sr::modpacks {
 
 		// a VPK's header and tree, and none of its data: a single file VPK holds its data after the tree.
 		bool read_vpk_tree( const fs::path& path, std::string& bytes, vpk_header_t& header ) {
-			std::ifstream file{ path, std::ios::binary };
-			bytes.assign( vpk_header_max, '\0' );
-			file.read( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
-			bytes.resize( static_cast< std::size_t >( file.gcount( ) ) );
+			const std::string name = path_text( path );
+			if( !read_file_part( name, 0, sdk::vpk_header_v2_size, bytes ) )
+				return false;
 
 			if( !read_vpk_header( bytes, header ) || header.m_tree_size > max_directory )
 				return false;
 
-			// the rest of the tree, past what was read with the header.
+			// the tree goes on past what was read with the header.
 			const std::size_t length = header.m_size + header.m_tree_size;
-			const std::size_t had    = bytes.size( );
-			if( length <= had )
+			if( length <= bytes.size( ) )
 				return true;
 
-			bytes.resize( length );
-			file.read( bytes.data( ) + had, static_cast< std::streamsize >( length - had ) );
-
-			return static_cast< std::size_t >( file.gcount( ) ) == length - had;
+			return read_file_part( name, 0, length, bytes ) && bytes.size( ) == length;
 		}
 
 		// changes when any of a VPK's files does, so it mounts again from a new copy.
@@ -413,7 +405,7 @@ namespace p2sr::modpacks {
 
 			// "_000.vpk" and on, as the directory's tree numbers them.
 			constexpr std::size_t number_length{ std::char_traits< char >::length( archive_suffix ) };
-			bool                  copied = copy_noted( vpk.m_file, base + dir_suffix, made );
+			bool                  copied = copy_noted( vpk.m_file, base + folder_suffix, made );
 			for( const fs::path& archive : vpk.m_archives ) {
 				const std::string name   = normalize_path( archive.filename( ).u8string( ).c_str( ) );
 				const std::string number = name.substr( name.size( ) - number_length );
@@ -521,11 +513,12 @@ namespace p2sr::modpacks {
 		bool cache_file_of( const std::string& path, const std::string& base ) {
 			if( path == base )
 				return true;
+
 			if( path.compare( 0, base.size( ), base ) != 0 )
 				return false;
 
 			const std::string rest = path.substr( base.size( ) );
-			if( rest == dir_suffix )
+			if( rest == folder_suffix )
 				return true;
 
 			return rest.size( ) == std::char_traits< char >::length( archive_suffix ) &&
@@ -610,7 +603,7 @@ namespace p2sr::modpacks {
 					return false;
 				}
 
-				if( offset + bytes.size( ) > std::numeric_limits< std::uint32_t >::max( ) ) {
+				if( offset + bytes.size( ) > ( std::numeric_limits< std::uint32_t >::max )( ) ) {
 					error = "its loose files are more than 4 GB";
 					return false;
 				}
@@ -658,7 +651,7 @@ namespace p2sr::modpacks {
 	bool build_vpk( const std::string& folder, const std::vector< loose_file_t >& files, const std::string& base,
 	                std::string& error ) {
 		const fs::path archive_path   = fs::u8path( base + archive_suffix );
-		const fs::path directory_path = fs::u8path( base + dir_suffix );
+		const fs::path directory_path = fs::u8path( base + folder_suffix );
 		if( write_vpk( folder, files, archive_path, directory_path, error ) )
 			return true;
 

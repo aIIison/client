@@ -6,23 +6,24 @@
 
 namespace p2sr {
 	void HeldStyle::set( Rml::Element& element, Rml::PropertyId id, const Rml::Property& value ) {
-		const auto same = [ id ]( const auto& own ) { return own.first == id; };
+		const auto same = [ id ]( const own_t& own ) { return own.m_id == id; };
 
 		if( std::none_of( m_own.begin( ), m_own.end( ), same ) ) {
 			const Rml::PropertyMap& styled = element.GetLocalStyleProperties( );
 			const auto              own    = styled.find( id );
-			m_own.emplace_back( id, own != styled.end( ) ? std::optional{ own->second } : std::nullopt );
+			const bool              set    = own != styled.end( );
+			m_own.push_back( { id, set, set ? own->second : Rml::Property{} } );
 		}
 
 		element.SetProperty( id, value );
 	}
 
 	void HeldStyle::restore( Rml::Element& element ) {
-		for( const auto& [ id, own ] : m_own ) {
-			if( own )
-				element.SetProperty( id, *own );
+		for( const own_t& own : m_own ) {
+			if( own.m_set )
+				element.SetProperty( own.m_id, own.m_value );
 			else
-				element.RemoveProperty( id );
+				element.RemoveProperty( own.m_id );
 		}
 
 		m_own.clear( );

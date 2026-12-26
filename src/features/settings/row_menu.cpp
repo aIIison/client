@@ -147,9 +147,8 @@ namespace p2sr::settings {
 				std::snprintf( label, sizeof( label ), "%s (%s)", bind_kind_label( kind ), key );
 				++bound_count;
 			}
-			else {
+			else
 				copy_text( label, bind_kind_label( kind ) );
-			}
 
 			add( action_t::bind, label, only_in::anywhere, kind );
 		}
@@ -209,6 +208,7 @@ namespace p2sr::settings {
 		for( std::size_t at = index; at < m_count; at = direction < 0 ? at - 1 : at + 1 ) {
 			if( m_entries[ at ].m_action != action_t::heading )
 				return at;
+
 			if( direction < 0 && at == 0 )
 				break;
 		}
@@ -270,6 +270,7 @@ namespace p2sr::settings {
 	void RowMenu::hover( std::size_t index ) {
 		if( m_owner == no_owner || index >= m_count || index == m_highlighted )
 			return;
+
 		if( m_entries[ index ].m_action == action_t::heading )
 			return;
 

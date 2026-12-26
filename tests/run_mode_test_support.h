@@ -17,8 +17,9 @@ namespace p2sr::tests {
 	using run_mode::badge_t;
 	using run_mode::RunMode;
 
-	inline void add_line( void* context, const char* line ) {
-		*static_cast< std::string* >( context ) += std::string{ line } + "\n";
+	// a yes / no source that reads the bool it was given.
+	inline bool read_flag( void* context ) {
+		return *static_cast< const bool* >( context );
 	}
 
 	// what the console was given, instead of tier0's Msg.

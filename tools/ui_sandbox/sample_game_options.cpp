@@ -117,7 +117,7 @@ namespace p2sr::sandbox {
 		    { "cl_fov", 90.0f },           { "cl_viewmodelfov", 50.0f }, { "volume", 0.35f },
 		    { "snd_musicvolume", 0.0f },   { "voice_scale", 1.0f },      { "snd_mute_losefocus", 1.0f },
 		    { "sensitivity", 0.42f },      { "m_pitch", 0.022f },        { "m_rawinput", 1.0f },
-		    { "mat_viewportscale", 1.0f }, { "r_intensity", 1.0f },
+		    { "mat_viewportscale", 1.0f }, { "p2sr_intensity", 1.0f },
 		};
 		// clang-format on
 	}

@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · All of the code follows the written rules
+**Decision:** every folder is checked against docs/style.md, and what breaks it is fixed. A value of the engine's, such as
+a signon state, is declared in `src/source_sdk/` with Valve's name and used from there.
+**Means:** [#2006](https://github.com/aIIison/client/issues/2006): `scripts/check_style.py` finds more of the rules; the
+intro of `docs/style.md` lists them. Counts have thousands separators everywhere ("3 / 1,200"), and a share that isn't
+nothing or everything never reads 0% or 100%. The client's screen brightness command is `p2sr_intensity` like its other
+commands; `r_intensity` still works in configs and binds.
+
 ### 2026-12-26 · maintainer · Favourites in Settings, and its menu at the mouse
 **Decision:** a setting's right-click menu adds it to the favourites or removes it. The favourites have a page of their
 own, first in Settings' navigation: one plain list without headings, in the order they were added. The menu opens where

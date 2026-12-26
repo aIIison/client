@@ -1,4 +1,6 @@
 #include "stamp_messages.h"
+
+#include "bytes.h"
 #include "text.h"
 
 #include <cstdio>
@@ -21,10 +23,7 @@ namespace p2sr::demos::stamp {
 		if( m_size - m_offset < 4 )
 			return false;
 
-		value = static_cast< std::uint32_t >( m_bytes[ m_offset ] ) |
-		        static_cast< std::uint32_t >( m_bytes[ m_offset + 1 ] ) << 8 |
-		        static_cast< std::uint32_t >( m_bytes[ m_offset + 2 ] ) << 16 |
-		        static_cast< std::uint32_t >( m_bytes[ m_offset + 3 ] ) << 24;
+		value = read_u32( m_bytes + m_offset );
 		m_offset += 4;
 
 		return true;

@@ -16,6 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/build_folder.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 if (-not $Build) { $Build = Get-BuildFolder }
@@ -60,14 +61,11 @@ $ran = $LASTEXITCODE -eq 0
 Remove-Item -LiteralPath $script -Force
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
-Test-Check 'the game ran the script' $ran "exit code $LASTEXITCODE"
+Test-Reading 'the game ran the script' $ran "exit code $LASTEXITCODE"
 $log = @(Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8)
 $loads = @($log | Where-Object { $_ -match 'savestate \d loaded in' }).Count
-Test-Check 'every load worked' ($loads -eq 6) "$loads of 6"
+Test-Reading 'every load worked' ($loads -eq 6) "$loads of 6"
 
 # the ticks a demo's header names, the tick of its last packet, and how many ticks one of its frames took. the
 # header holds the magic, two ints, four 260-byte strings, the playback time, then the ticks and the frames.
@@ -107,10 +105,10 @@ function Test-Whole([IO.FileInfo]$demo) {
 $demos = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Filter '*.dem' -File | Sort-Object LastWriteTime)
 $broken = @($demos | Where-Object { -not (Test-Whole $_) } | ForEach-Object { $_.Name })
 $finished = @($demos | Where-Object { $_.Name -notmatch '_reset(_\d+)?\.dem$' })
-Test-Check 'each of the six finishes has a demo of its own' ($finished.Count -eq 6) "$($finished.Count) demos"
-Test-Check 'every filed demo is whole' ($broken.Count -eq 0) "broken: $($broken -join ', ')"
+Test-Reading 'each of the six finishes has a demo of its own' ($finished.Count -eq 6) "$($finished.Count) demos"
+Test-Reading 'every filed demo is whole' ($broken.Count -eq 0) "broken: $($broken -join ', ')"
 $left = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos/recording') -File -ErrorAction SilentlyContinue)
-Test-Check 'no recording is left without an end' ($left.Count -eq 0) "left: $($left.Name -join ', ')"
+Test-Reading 'no recording is left without an end' ($left.Count -eq 0) "left: $($left.Name -join ', ')"
 
 # the lines after an echo, which ends with a space in the log.
 function Get-Since([string]$marker) {
@@ -121,18 +119,18 @@ function Get-Since([string]$marker) {
 
 # the player's own demo, in the game's folder: as long as at its stop, whole, and nothing else there.
 $own = @(Get-ChildItem -LiteralPath (Join-Path $data 'recorded') -File -ErrorAction SilentlyContinue)
-Test-Check "the player's folder has their demo alone" (($own.Name -join ', ') -eq 'own.dem') ($own.Name -join ', ')
+Test-Reading "the player's folder has their demo alone" (($own.Name -join ', ') -eq 'own.dem') ($own.Name -join ', ')
 $stopped = Get-Since 'STOP own' | Select-String -Pattern 'event demo_stop .*ticks=(\d+)' | Select-Object -First 1
 $ticks = if ($stopped) { [int]$stopped.Matches[0].Groups[1].Value } else { -1 }
 $now = if ($own) { (Get-DemoTicks $own[0].FullName)[0] } else { 0 }
-Test-Check "the player's own demo is as they stopped it" (
+Test-Reading "the player's own demo is as they stopped it" (
     $ticks -gt 200 -and $now -eq $ticks -and (Test-Whole $own[0])
 ) "$ticks ticks at the stop, $now now"
 
 # the savestate that needed the demo's file is gone, and the player is told so once.
 $told = @($log | Where-Object { $_ -match 'savestates saved while .*own\.dem was recording are gone' }).Count
 $after = @(Get-Since 'LOAD own' | Where-Object { $_ -match 'savestate (\d)' } | Select-Object -First 2)
-Test-Check 'the savestate from inside it is gone, the one from before it loads' (
+Test-Reading 'the savestate from inside it is gone, the one from before it loads' (
     $told -eq 1 -and $after.Count -eq 2 -and $after[0] -notmatch 'loaded in' -and $after[1] -match 'savestate 3 loaded in'
 ) "told $told times; $($after -join '; ')"
 

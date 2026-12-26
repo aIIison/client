@@ -8,6 +8,21 @@ namespace p2sr::sdk {
 
 	struct CUserCmd;
 
+	// m_nPlayerCond bits: the player's taunt plays, or it points at the place of a ping. the names are ours
+	// (docs/re/demo_playback.md).
+	inline constexpr std::int64_t condition_taunting{ 1 };
+	inline constexpr std::int64_t condition_pointing{ 2 };
+
+	// m_InAirState of a player who jumped; 0 on the ground, 3 off it without a jump. the name is ours
+	// (docs/re/demo_playback.md).
+	inline constexpr std::int64_t air_jumped{ 1 };
+
+	// the engine's paint powers: which gel is on a surface, and no_gel for none. the names are ours
+	// (docs/re/engine_events.md).
+	inline constexpr std::int32_t bounce_gel{ 0 };
+	inline constexpr std::int32_t speed_gel{ 2 };
+	inline constexpr std::int32_t no_gel{ 4 };
+
 	// the class of Portal 2's players (docs/re/coop_spawn.md). what is in one is CBasePlayer's (server/entities.h).
 	class CPortal_Player {
 	public:

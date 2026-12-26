@@ -137,7 +137,7 @@ binaries; the evidence bundle is `research/rea/fov-210.json` (45 records).
 - **Risks:** a second construction named `cl_fov` in the first `0x400` bytes, or none, leaves the
   row off.
 
-### The write of `cl_fov`: `m_write`, `m_skip` (`src/fixes/visuals/hold_fov.cpp`)
+### The write of `cl_fov`: `m_write`, `skipped_call` (`src/fixes/visuals/hold_fov.cpp`)
 
 - **Module:** `client.dll` (Windows).
 - **Function:** the `SetValue( float )` call through the `cl_fov` ref:

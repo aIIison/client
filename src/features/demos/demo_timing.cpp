@@ -4,6 +4,7 @@
 #include "demo_files/demo_reader.h"
 #include "demos.h"
 #include "files.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <array>
@@ -371,10 +372,7 @@ namespace p2sr::demos {
 				                                    clock[ from + 1 ], tick );
 
 				// one that comes out far from the recording's (a portal in between) stays the recording's.
-				const float apart = std::hypot( view.m_x - packet.m_view.m_x, view.m_y - packet.m_view.m_y,
-				                                view.m_z - packet.m_view.m_z );
-
-				if( apart < view_jump * 2.0f )
+				if( apart( view, packet.m_view ) < view_jump * 2.0f )
 					packet.m_view = view;
 			}
 		}
@@ -397,14 +395,14 @@ namespace p2sr::demos {
 
 			// always true: every frame is looked at.
 			bool take( const frame_t& frame ) {
-				m_synced = m_synced || frame.m_command == command_sync_tick;
+				m_synced = m_synced || frame.m_command == sdk::dem_synctick;
 
 				if( !m_synced || frame.m_tick <= 0 )
 					return true;
 
 				timed_frame_t timed{ frame.m_offset, frame.m_tick, -1 };
 
-				if( frame.m_command == command_packet ) {
+				if( frame.m_command == sdk::dem_packet ) {
 					timed.m_packet = static_cast< std::int32_t >( m_packets.size( ) );
 					add_packet( frame );
 				}
@@ -414,9 +412,8 @@ namespace p2sr::demos {
 				return true;
 			}
 
-			// the view is after the packet's flags.
 			void add_packet( const frame_t& frame ) {
-				const std::uint8_t* view = frame.m_info + 4;
+				const std::uint8_t* view = frame.m_info + offsetof( sdk::democmdinfo_t::Split_t, viewOrigin );
 
 				packet_t packet{ };
 				packet.m_tick        = frame.m_tick;
@@ -448,7 +445,7 @@ namespace p2sr::demos {
 		recording_t demo{ };
 		demo.m_bytes = bytes;
 
-		const bool whole = walk_frames( bytes, size, header_size, false,
+		const bool whole = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false,
 		                                [ & ]( const frame_t& frame ) { return demo.take( frame ); } );
 
 		if( !whole || demo.m_packets.empty( ) )

@@ -318,9 +318,4 @@ namespace p2sr::hud {
 		void ( *m_mods_listener )( void* context ){ };
 		void* m_mods_context{ };
 	};
-
-	// an older setting, registered only to read the file's value for it,
-	// as state so Settings leaves it out; it goes back to its default
-	// once moved (HudRegistry::moved), so it leaves the files.
-	setting_id_t old_setting( Config& config, setting_info_t info );
 }

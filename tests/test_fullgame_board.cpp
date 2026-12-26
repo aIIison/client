@@ -1,6 +1,7 @@
 #include "fullgame/fullgame_board.h"
 #include "fullgame/speedrun_board.h"
 #include "test_demo_files.h"
+#include "leaderboard_test_support.h"
 #include "test_support.h"
 #include "text.h"
 #include "tests.h"
@@ -31,8 +32,7 @@ namespace p2sr::tests {
 		using fullgame::watch_paths;
 
 		std::vector< speedrun::run_t > board( const char* name ) {
-			const std::string body =
-			    read_text( fixture_path( ( std::string{ "fixtures/speedrun/" } + name ).c_str( ) ) );
+			const std::string              body = fixture( name, "speedrun" );
 			std::vector< speedrun::run_t > runs;
 			speedrun::parse_board( body.data( ), body.size( ), runs );
 
@@ -47,10 +47,6 @@ namespace p2sr::tests {
 			return row;
 		}
 
-		bool same( const char* text, const char* expected ) {
-			return std::strcmp( text, expected ) == 0;
-		}
-
 		// a coop board: both runners apart and together, the time in the
 		// timer's format, the date, and the demos linked on Drive.
 		bool test_coop_rows( ) {
@@ -62,12 +58,12 @@ namespace p2sr::tests {
 
 			// the record: rank, both runners, time, date and demos.
 			const board_row_t& first = rows[ 0 ];
-			if( first.m_run != 0 || !same( first.m_rank, "#1" ) || !first.m_coop ||
-			    !same( first.m_runners[ 0 ], "Led_Astray" ) || !same( first.m_runners[ 1 ], "Rattlery" ) )
+			if( first.m_run != 0 || !text_is( first.m_rank, "#1" ) || !first.m_coop ||
+			    !text_is( first.m_runners[ 0 ], "Led_Astray" ) || !text_is( first.m_runners[ 1 ], "Rattlery" ) )
 				return false;
 
-			if( !same( first.m_name, "Led_Astray & Rattlery" ) || !same( first.m_time, "25:00.15" ) ||
-			    !same( first.m_date, "2026-12-17" ) || !first.m_has_video )
+			if( !text_is( first.m_name, "Led_Astray & Rattlery" ) || !text_is( first.m_time, "25:00.15" ) ||
+			    !text_is( first.m_date, "2026-12-17" ) || !first.m_has_video )
 				return false;
 
 			if( first.m_demos != static_cast< std::int32_t >( demo_links_t::downloadable ) || first.m_demos_note[ 0 ] )
@@ -78,10 +74,10 @@ namespace p2sr::tests {
 			const board_row_t& none   = rows[ 4 ];
 
 			return folder.m_demos == static_cast< std::int32_t >( demo_links_t::downloadable ) &&
-			       same( rows[ 3 ].m_rank, "#52" ) && same( none.m_rank, "#303" ) &&
+			       text_is( rows[ 3 ].m_rank, "#52" ) && text_is( none.m_rank, "#303" ) &&
 			       none.m_demos == static_cast< std::int32_t >( demo_links_t::none ) &&
-			       same( none.m_demos_note, "No demos linked" ) && none.m_date[ 0 ] == '\0' &&
-			       same( none.m_time, "38:15.00" );
+			       text_is( none.m_demos_note, "No demos linked" ) && none.m_date[ 0 ] == '\0' &&
+			       text_is( none.m_time, "38:15.00" );
 		}
 
 		// a single player board: one runner, an hour's time.
@@ -94,8 +90,8 @@ namespace p2sr::tests {
 
 			// one runner, so the name is theirs.
 			const board_row_t& first = rows[ 0 ];
-			return !first.m_coop && first.m_runners[ 1 ][ 0 ] == '\0' && same( first.m_name, first.m_runners[ 0 ] ) &&
-			       same( first.m_time, "54:53.23" ) &&
+			return !first.m_coop && first.m_runners[ 1 ][ 0 ] == '\0' && text_is( first.m_name, first.m_runners[ 0 ] ) &&
+			       text_is( first.m_time, "54:53.23" ) &&
 			       rows[ 2 ].m_demos == static_cast< std::int32_t >( demo_links_t::downloadable );
 		}
 
@@ -111,7 +107,7 @@ namespace p2sr::tests {
 			char note[ 96 ];
 
 			if( demo_links( run, note, sizeof( note ) ) != demo_links_t::link_only ||
-			    !same( note, "Demos on a site the client can't fetch" ) )
+			    !text_is( note, "Demos on a site the client can't fetch" ) )
 				return false;
 
 			// a video alone is no demo link.
@@ -121,16 +117,16 @@ namespace p2sr::tests {
 
 			// over an hour, in the slot asked for.
 			const board_row_t row = board_row( run, 3 );
-			if( row.m_run != 3 || !same( row.m_time, "1:02:03.45" ) || !same( row.m_name, "solo" ) || row.m_has_video )
+			if( row.m_run != 3 || !text_is( row.m_time, "1:02:03.45" ) || !text_is( row.m_name, "solo" ) || row.m_has_video )
 				return false;
 
 			// the head line with runs and without.
 			char head[ 64 ];
 			format_board_head( 1377, head, sizeof( head ) );
-			const bool many = same( head, "1,377 runs from speedrun.com" );
+			const bool many = text_is( head, "1,377 runs from speedrun.com" );
 			format_board_head( 0, head, sizeof( head ) );
 
-			return many && same( head, "No runs on this board yet" );
+			return many && text_is( head, "No runs on this board yet" );
 		}
 
 		// the player's own runs are marked, in any case of letters; a name changed while the board is held moves
@@ -161,14 +157,14 @@ namespace p2sr::tests {
 			board_row_t                          two[ 2 ]{ unbound( ), unbound( ) };
 
 			// two slots from the top.
-			if( fill_board_window( runs, 0, "", two, 2 ) != 2 || two[ 0 ].m_run != 0 || !same( two[ 1 ].m_rank, "#2" ) )
+			if( fill_board_window( runs, 0, "", two, 2 ) != 2 || two[ 0 ].m_run != 0 || !text_is( two[ 1 ].m_rank, "#2" ) )
 				return false;
 
 			// slide by one: the slot whose run stays keeps its text.
 			copy_text( two[ 1 ].m_name, "kept" );
 
 			if( fill_board_window( runs, 1, "", two, 2 ) != 2 || two[ 0 ].m_run != 2 || two[ 1 ].m_run != 1 ||
-			    !same( two[ 1 ].m_name, "kept" ) )
+			    !text_is( two[ 1 ].m_name, "kept" ) )
 				return false;
 
 			// past the end, and an empty board.
@@ -224,15 +220,15 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > bytes = demo_bytes( map, 600 );
 
 			for( std::int32_t tick = 0; tick <= 600; tick += 100 )
-				add_packet( bytes, 2, tick, { static_cast< float >( tick ), 0.0f, 0.0f }, 4 );
+				add_packet( bytes, sdk::dem_packet, tick, { static_cast< float >( tick ), 0.0f, 0.0f }, 4 );
 
 			if( command ) {
-				add_frame( bytes, 4, at );
+				add_frame( bytes, sdk::dem_consolecmd, at );
 				add_int( bytes, static_cast< std::int32_t >( std::strlen( command ) + 1 ) );
 				bytes.insert( bytes.end( ), command, command + std::strlen( command ) + 1 );
 			}
 
-			add_frame( bytes, 7, 600 );
+			add_frame( bytes, sdk::dem_stop, 600 );
 			const std::string path = root.file( name );
 
 			return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string{ };
@@ -267,16 +263,16 @@ namespace p2sr::tests {
 			const watch_bounds_t             chapter = watch_bounds( *find_category( "sp_ch6", false ), fall, root.path( ) );
 
 			// the start times and where each run ends.
-			const bool ok = mapped && outro.m_start_ticks == 0 && outro.m_end_demo == 2 && outro.m_end_tick == 450 &&
-			                no_map.m_end_demo == -1 && chapter.m_start_ticks == long_fall_ticks &&
-			                chapter.m_end_demo == 1 && chapter.m_end_tick == 600;
-			if( !ok )
+			const bool passed = mapped && outro.m_start_ticks == 0 && outro.m_end_demo == 2 && outro.m_end_tick == 450 &&
+			                    no_map.m_end_demo == -1 && chapter.m_start_ticks == long_fall_ticks &&
+			                    chapter.m_end_demo == 1 && chapter.m_end_tick == 600;
+			if( !passed )
 				std::printf( "  outro %d/%d (no map %d), chapter from %d to %d/%d\n",
 				             static_cast< int >( outro.m_end_demo ), static_cast< int >( outro.m_end_tick ),
 				             static_cast< int >( no_map.m_end_demo ), static_cast< int >( chapter.m_start_ticks ),
 				             static_cast< int >( chapter.m_end_demo ), static_cast< int >( chapter.m_end_tick ) );
 
-			return ok;
+			return passed;
 		}
 
 		// SAR's custom data (0x0a) holding the timer's counts for two maps, at tick.
@@ -295,7 +291,7 @@ namespace p2sr::tests {
 
 			add_int( body, 1 );
 			add_int( body, 0 );
-			add_frame( bytes, 8, tick );
+			add_frame( bytes, sdk::dem_customdata, tick );
 			add_int( bytes, 0 );
 			add_int( bytes, static_cast< std::int32_t >( body.size( ) ) );
 			bytes.insert( bytes.end( ), body.begin( ), body.end( ) );
@@ -305,19 +301,19 @@ namespace p2sr::tests {
 		std::string count_demo( const TempFolder& root, const char* name, const char* map, std::int32_t header_ticks,
 		                        std::int32_t last, bool counted ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( map, header_ticks );
-			add_packet( bytes, 1, last == 1404 ? 19390 : 0, { }, 4 );
-			const std::int32_t signon = static_cast< std::int32_t >( bytes.size( ) - demos::header_size );
+			add_packet( bytes, sdk::dem_signon, last == 1404 ? 19390 : 0, { }, 4 );
+			const std::int32_t signon = static_cast< std::int32_t >( bytes.size( ) - sizeof( sdk::demoheader_t ) );
 			std::memcpy( bytes.data( ) + 1068, &signon, sizeof( signon ) );
 
 			for( std::int32_t tick = 0; tick < last; tick += 100 )
-				add_packet( bytes, 2, tick, { }, 4 );
+				add_packet( bytes, sdk::dem_packet, tick, { }, 4 );
 
-			add_packet( bytes, 2, last, { }, 4 );
+			add_packet( bytes, sdk::dem_packet, last, { }, 4 );
 
 			if( counted )
 				add_timer_count( bytes, last );
 
-			add_frame( bytes, 7, header_ticks );
+			add_frame( bytes, sdk::dem_stop, header_ticks );
 			const std::string path = root.file( name );
 
 			return write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) ? path : std::string{ };
@@ -344,19 +340,19 @@ namespace p2sr::tests {
 			const watch_bounds_t none    = watch_bounds( sp, { run[ 0 ] }, "" );
 
 			// the count places each demo on the run's clock.
-			const bool ok = board.m_times.size( ) == 2 && board.m_times[ 0 ].m_before == 0 &&
-			                board.m_times[ 0 ].m_skip == 1404 - 20041 && board.m_times[ 0 ].m_ticks == 20041 &&
-			                board.m_times[ 1 ].m_before == 20041 && board.m_times[ 1 ].m_skip == 0 &&
-			                board.m_start_ticks == 0 && board.m_end_demo == 1 && watched_total( board ) == 22308 &&
-			                watched_total( counted ) == 22309 && none.m_times.size( ) == 1 &&
-			                none.m_times[ 0 ].m_ticks == 1404 && none.m_start_ticks == 0;
-			if( !ok )
+			const bool passed = board.m_times.size( ) == 2 && board.m_times[ 0 ].m_before == 0 &&
+			                    board.m_times[ 0 ].m_skip == 1404 - 20041 && board.m_times[ 0 ].m_ticks == 20041 &&
+			                    board.m_times[ 1 ].m_before == 20041 && board.m_times[ 1 ].m_skip == 0 &&
+			                    board.m_start_ticks == 0 && board.m_end_demo == 1 && watched_total( board ) == 22308 &&
+			                    watched_total( counted ) == 22309 && none.m_times.size( ) == 1 &&
+			                    none.m_times[ 0 ].m_ticks == 1404 && none.m_start_ticks == 0;
+			if( !passed )
 				std::printf( "  %zu times, skip %d, totals %d / %d, %zu without a count\n", board.m_times.size( ),
 				             board.m_times.empty( ) ? 0 : static_cast< int >( board.m_times[ 0 ].m_skip ),
 				             static_cast< int >( watched_total( board ) ),
 				             static_cast< int >( watched_total( counted ) ), none.m_times.size( ) );
 
-			return ok;
+			return passed;
 		}
 
 		const test_t tests[]{

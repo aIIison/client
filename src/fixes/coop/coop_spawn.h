@@ -42,10 +42,6 @@ namespace p2sr {
 	// the host's frames between two looks at whether orange follows.
 	inline constexpr std::int32_t spawn_read_frames{ 60 };
 
-	// m_lifeState values (the public SDK's shareddefs.h).
-	inline constexpr std::uint8_t life_alive{ 0 };
-	inline constexpr std::uint8_t life_respawnable{ 3 };
-
 	// orange's commands from m_first_command on run one per server tick, the first on server tick
 	// m_start_tick.
 	struct spawn_schedule_t {

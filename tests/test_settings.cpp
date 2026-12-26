@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "hud/crosshair.h"
 #include "feature_table.h"
 #include "game_options/cvar_rows.h"
@@ -87,34 +87,45 @@ namespace p2sr::tests {
 		bool test_condition_text( ) {
 			char tag[ 96 ];
 			condition_tag( only_in::coop | only_in::orange, tag, sizeof( tag ) );
-			bool ok = text_is( tag, "Coop \xC2\xB7 Orange" );
+			if( !text_is( tag, "Coop \xC2\xB7 Orange" ) )
+				return false;
+
 			condition_tag( only_in::challenge_mode | only_in::practice, tag, sizeof( tag ) );
-			ok = ok && text_is( tag, "Challenge mode or practice" );
+			if( !text_is( tag, "Challenge mode or practice" ) )
+				return false;
+
 			condition_tag( only_in::anywhere, tag, sizeof( tag ) );
-			ok = ok && text_is( tag, "" );
+			if( !text_is( tag, "" ) )
+				return false;
 
 			// every combination comes back from its words.
 			for( condition_t condition = 0; condition <= only_in::every; ++condition )
-				ok = ok && parse_condition( condition_words( condition ).c_str( ) ) == condition;
+				if( parse_condition( condition_words( condition ).c_str( ) ) != condition )
+					return false;
 
 			// the words for combined conditions.
-			ok = ok && condition_words( only_in::coop | only_in::challenge_mode ) == "coop+cm" &&
-			     parse_condition( "coop+nowhere+orange" ) == ( only_in::coop | only_in::orange ) &&
-			     parse_condition( "anywhere" ) == only_in::anywhere && parse_condition( nullptr ) == only_in::anywhere;
+			if( !( condition_words( only_in::coop | only_in::challenge_mode ) == "coop+cm" &&
+			       parse_condition( "coop+nowhere+orange" ) == ( only_in::coop | only_in::orange ) &&
+			       parse_condition( "anywhere" ) == only_in::anywhere && parse_condition( nullptr ) == only_in::anywhere ) )
+				return false;
 
 			// a row's entry is replaced, added and taken out; a longer name
 			// that starts the same is another row.
 			std::string list = with_condition( "", "feature_hud", only_in::coop );
-			ok               = ok && list == "feature_hud=coop";
-			list             = with_condition( list.c_str( ), "feature_hud_x", only_in::practice );
-			list             = with_condition( list.c_str( ), "feature_hud", only_in::blue | only_in::single_player );
-			ok               = ok && list == "feature_hud_x=practice;feature_hud=single_player+blue" &&
-			     find_condition( list.c_str( ), "feature_hud" ) == ( only_in::single_player | only_in::blue ) &&
-			     find_condition( list.c_str( ), "feature_hud_x" ) == only_in::practice &&
-			     find_condition( list.c_str( ), "feature_pb_ghost" ) == only_in::anywhere;
+			if( list != "feature_hud=coop" )
+				return false;
+
+			list = with_condition( list.c_str( ), "feature_hud_x", only_in::practice );
+			list = with_condition( list.c_str( ), "feature_hud", only_in::blue | only_in::single_player );
+			if( !( list == "feature_hud_x=practice;feature_hud=single_player+blue" &&
+			       find_condition( list.c_str( ), "feature_hud" ) == ( only_in::single_player | only_in::blue ) &&
+			       find_condition( list.c_str( ), "feature_hud_x" ) == only_in::practice &&
+			       find_condition( list.c_str( ), "feature_pb_ghost" ) == only_in::anywhere ) )
+				return false;
+
 			list = with_condition( list.c_str( ), "feature_hud_x", only_in::anywhere );
 
-			return ok && list == "feature_hud=single_player+blue";
+			return list == "feature_hud=single_player+blue";
 		}
 
 		// a hold beats an exception, an exception the row's own value; Run
@@ -139,15 +150,15 @@ namespace p2sr::tests {
 
 		// the places the resolution checks share.
 		struct sample_places_t {
-			const place_t cm{ only_in::challenge_mode, {} };
-			const place_t intro{ only_in::anywhere, { "sp_a1_intro3", "SP_A1_INTRO4" } };
-			const place_t both{ only_in::practice, { "sp_a1_intro3" } };
+			const place_t m_cm{ only_in::challenge_mode, {} };
+			const place_t m_intro{ only_in::anywhere, { "sp_a1_intro3", "SP_A1_INTRO4" } };
+			const place_t m_both{ only_in::practice, { "sp_a1_intro3" } };
 
 			// exceptions that overlap on sp_a1_intro3.
-			const std::vector< exception_t > list{ { { only_in::single_player, {} }, 1.0 },
-			                                       { { only_in::fullgame, {} }, 2.0 },
-			                                       { intro, 3.0 },
-			                                       { { only_in::anywhere, { "sp_a1_intro3" } }, 4.0 } };
+			const std::vector< exception_t > m_list{ { { only_in::single_player, {} }, 1.0 },
+			                                         { { only_in::fullgame, {} }, 2.0 },
+			                                         { m_intro, 3.0 },
+			                                         { { only_in::anywhere, { "sp_a1_intro3" } }, 4.0 } };
 		};
 
 		// where each place holds, the menu included.
@@ -159,19 +170,21 @@ namespace p2sr::tests {
 			const auto& [ cm, intro, both, list ] = samples;
 
 			// places over modes and maps.
-			bool ok = !place_holds( cm, single ) && place_holds( cm, coop_cm ) && place_holds( intro, single ) &&
-			          !place_holds( intro, coop_cm ) && !place_holds( both, single ) &&
-			          place_holds( intro, { single.m_possible, "Sp_A1_Intro4" } ) && !place_holds( place_t{ }, single );
+			if( !( !place_holds( cm, single ) && place_holds( cm, coop_cm ) && place_holds( intro, single ) &&
+			       !place_holds( intro, coop_cm ) && !place_holds( both, single ) &&
+			       place_holds( intro, { single.m_possible, "Sp_A1_Intro4" } ) && !place_holds( place_t{ }, single ) ) )
+				return false;
 
 			// at the menu the player is in no place yet.
-			ok = ok && !place_holds( intro, menu ) && !place_holds( cm, menu ) && !holding( { { cm, 1.0 } }, menu );
+			if( !( !place_holds( intro, menu ) && !place_holds( cm, menu ) && !holding( { { cm, 1.0 } }, menu ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// which exception wins where several hold.
 		bool places_overlap( const sample_places_t& samples ) {
-			bool         ok = true;
+			bool         passed = true;
 			const here_t single{ in_level( false, false, false, false, false ), "sp_a1_intro3" };
 			const here_t coop_cm{ in_level( true, true, false, true, false ), "mp_coop_doors" };
 			const auto& [ cm, intro, both, list ] = samples;
@@ -179,15 +192,14 @@ namespace p2sr::tests {
 			// a place with maps beats one without, whatever the order; then the first wins.
 			const exception_t* here = holding( list, single );
 
-			ok = here && here->m_value == 3.0 && holding( list, { single.m_possible, "sp_a2_bts6" } )->m_value == 1.0 &&
-			     !holding( list, coop_cm );
+			passed = here && here->m_value == 3.0 && holding( list, { single.m_possible, "sp_a2_bts6" } )->m_value == 1.0 &&
+			         !holding( list, coop_cm );
 
-			return ok;
+			return passed;
 		}
 
 		// the one text the config keeps them all in.
 		bool places_text_kept( const sample_places_t& samples ) {
-			bool ok                               = true;
 			const auto& [ cm, intro, both, list ] = samples;
 
 			// the text: written, read back the same; junk and empty places are dropped, 8 at most.
@@ -196,48 +208,57 @@ namespace p2sr::tests {
 			rows = with_places( rows, "console_height", one_place( only_in::coop | only_in::orange, 60.0 ) );
 
 			const std::string text = places_text( rows );
-			ok                     = ok && text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" );
+			if( !text_is( text.c_str( ), "feature_hud=single_player:1|fullgame:2|@sp_a1_intro3,SP_A1_INTRO4:3|@sp_a1_intro3:4;console_height=coop+orange:60" ) )
+				return false;
 
 			const std::vector< row_places_t > read = parse_places( text.c_str( ) );
 
-			ok = ok && read.size( ) == 2 && places_text( read ) == text && find_places( read, "console_height" ) &&
-			     !find_places( read, "feature_pb_ghost" );
-			ok = ok && parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) &&
-			     with_places( rows, "feature_hud", { } ).size( ) == 1;
+			if( !( read.size( ) == 2 && places_text( read ) == text && find_places( read, "console_height" ) &&
+			       !find_places( read, "feature_pb_ghost" ) ) )
+				return false;
+
+			if( !( parse_places( "x=:1|cm:|bad;=cm:1;y=@:2" ).empty( ) &&
+			       with_places( rows, "feature_hud", { } ).size( ) == 1 ) )
+				return false;
+
 			std::string many = "z=";
 
 			// more exceptions than the limit are cut off.
 			for( int index = 0; index < 10; ++index )
 				many += std::string{ index ? "|" : "" } + "cm:" + std::to_string( index );
 
-			ok = ok && parse_places( many.c_str( ) ).front( ).m_exceptions.size( ) == max_exceptions;
+			if( parse_places( many.c_str( ) ).front( ).m_exceptions.size( ) != max_exceptions )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// one place as the file writes it, and as a row names it.
 		bool place_words( const sample_places_t& samples ) {
-			bool ok                               = true;
 			const auto& [ cm, intro, both, list ] = samples;
 
 			// a place as the settings file writes it beside the value, and back.
-			ok = ok && text_is( place_text( both ).c_str( ), "practice sp_a1_intro3" ) &&
-			     text_is( place_text( { only_in::coop | only_in::orange, {} } ).c_str( ), "coop orange" ) &&
-			     text_is( place_text( intro ).c_str( ), "sp_a1_intro3 SP_A1_INTRO4" );
+			if( !( text_is( place_text( both ).c_str( ), "practice sp_a1_intro3" ) &&
+			       text_is( place_text( { only_in::coop | only_in::orange, {} } ).c_str( ), "coop orange" ) &&
+			       text_is( place_text( intro ).c_str( ), "sp_a1_intro3 SP_A1_INTRO4" ) ) )
+				return false;
+
 			const place_t parsed = parse_place( " coop  mp_coop_doors orange " );
 
-			ok = ok && parsed.m_where == ( only_in::coop | only_in::orange ) && parsed.m_maps.size( ) == 1 &&
-			     parsed.m_maps[ 0 ] == "mp_coop_doors" && parse_place( "" ).empty( );
+			if( !( parsed.m_where == ( only_in::coop | only_in::orange ) && parsed.m_maps.size( ) == 1 &&
+			       parsed.m_maps[ 0 ] == "mp_coop_doors" && parse_place( "" ).empty( ) ) )
+				return false;
 
 			// the names a row's menu and tag show.
-			ok = ok && text_is( place_label( cm ).c_str( ), "Challenge mode" ) &&
-			     text_is( place_label( cm, true ).c_str( ), "CM" ) &&
-			     text_is( place_label( { only_in::coop | only_in::orange, {} } ).c_str( ), "Coop \xC2\xB7 Orange" ) &&
-			     text_is( place_label( intro ).c_str( ), "2 maps" ) &&
-			     text_is( place_label( both ).c_str( ), "Practice \xC2\xB7 Portal Gun" ) &&
-			     text_is( place_label( { only_in::anywhere, { "my_map" } } ).c_str( ), "my_map" );
+			if( !( text_is( place_label( cm ).c_str( ), "Challenge mode" ) &&
+			       text_is( place_label( cm, true ).c_str( ), "CM" ) &&
+			       text_is( place_label( { only_in::coop | only_in::orange, {} } ).c_str( ), "Coop \xC2\xB7 Orange" ) &&
+			       text_is( place_label( intro ).c_str( ), "2 maps" ) &&
+			       text_is( place_label( both ).c_str( ), "Practice \xC2\xB7 Portal Gun" ) &&
+			       text_is( place_label( { only_in::anywhere, { "my_map" } } ).c_str( ), "my_map" ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// where an exception holds, the overlap rule (maps first, then the
@@ -255,71 +276,88 @@ namespace p2sr::tests {
 
 		// an exception follows the player in and out, on a switch and on a number.
 		bool places_follow( fake_client_t& client, Config& config, FeatureSettings& rows ) {
-			bool       ok    = true;
 			const auto ghost = config.find( "feature_pb_ghost" );
 			const auto rate  = config.find( "feature_partner_view_fps" );
 
 			// on in coop: off in single player, on in coop, and back.
 			setting_variant_t variant{ };
-			ok = ok && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) ) && rows.places( ghost ).size( ) == 1 &&
-			     config.variant_count( ghost ) == 1 && config.variant( ghost, 0, variant ) &&
-			     text_is( variant.m_place, "coop" ) && variant.m_value == 1.0;
+			if( !( rows.set_places( ghost, one_place( only_in::coop, 1.0 ) ) && rows.places( ghost ).size( ) == 1 &&
+			       config.variant_count( ghost ) == 1 && config.variant( ghost, 0, variant ) &&
+			       text_is( variant.m_place, "coop" ) && variant.m_value == 1.0 ) )
+				return false;
+
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
 			char note[ 160 ]{ };
-			ok = ok && client.value( feature_t::pb_ghost ) == 0 &&
-			     stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
-			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && note[ 0 ] == '\0';
+			if( !( client.value( feature_t::pb_ghost ) == 0 &&
+			       stamp_is( client, feature_t::pb_ghost, "0 off allowed" ) &&
+			       !rows.row_state( ghost, note, sizeof( note ) ) && note[ 0 ] == '\0' ) )
+				return false;
+
 			const int applied = client.m_applied;
 
-			ok = ok && rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( );
-			ok = ok && client.m_applied == applied;
+			if( !rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" ).empty( ) )
+				return false;
+
+			if( client.m_applied != applied )
+				return false;
 
 			// entering coop reports the ghost row as changed by the client itself.
 			const auto coop = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_doors" );
-			ok              = ok && coop.size( ) == 1 && coop[ 0 ].m_setting == ghost && coop[ 0 ].m_place &&
-			     rows.acting( ghost ) == 1.0;
-			ok = ok && client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) &&
-			     stamp_is( client, feature_t::pb_ghost, "1 active allowed" ) &&
-			     !FeatureSettings::row_state( &rows, ghost, note, sizeof( note ) ) && text_is( note, "Coop here: On" );
+			if( !( coop.size( ) == 1 && coop[ 0 ].m_setting == ghost && coop[ 0 ].m_place &&
+			       rows.acting( ghost ) == 1.0 ) )
+				return false;
+
+			if( !( client.value( feature_t::pb_ghost ) == 1 && !config.toggle( ghost ) &&
+			       stamp_is( client, feature_t::pb_ghost, "1 active allowed" ) &&
+			       !rows.row_state( ghost, note, sizeof( note ) ) && text_is( note, "Coop here: On" ) ) )
+				return false;
 
 			// a number on one map, and back to its own value on the next.
-			ok = ok && rows.set_places( rate, one_place( only_in::anywhere, 250.0, { "mp_coop_doors" } ) ) &&
-			     client.value( feature_t::partner_view_fps ) == 250;
+			if( !( rows.set_places( rate, one_place( only_in::anywhere, 250.0, { "mp_coop_doors" } ) ) &&
+			       client.value( feature_t::partner_view_fps ) == 250 ) )
+				return false;
+
 			const auto race = rows.set_context( in_level( true, false, true, false, false ), "mp_coop_race_2" );
-			ok              = ok && race.size( ) == 1 && race[ 0 ].m_setting == rate && !race[ 0 ].m_place &&
-			     rows.acting( rate ) == 500.0;
-			ok = ok && client.value( feature_t::partner_view_fps ) == 500 && client.value( feature_t::pb_ghost ) == 1;
+			if( !( race.size( ) == 1 && race[ 0 ].m_setting == rate && !race[ 0 ].m_place &&
+			       rows.acting( rate ) == 500.0 ) )
+				return false;
+
+			if( !( client.value( feature_t::partner_view_fps ) == 500 && client.value( feature_t::pb_ghost ) == 1 ) )
+				return false;
 
 			// set elsewhere (p2sr_feature): the row's own value is saved, the exception still counts.
-			ok = ok && rows.set( feature_t::pb_ghost, 0 ) && client.value( feature_t::pb_ghost ) == 1 &&
-			     config.saved( ghost ) == 0.0;
+			if( !( rows.set( feature_t::pb_ghost, 0 ) && client.value( feature_t::pb_ghost ) == 1 &&
+			       config.saved( ghost ) == 0.0 ) )
+				return false;
 
 			// none again: the entry goes and the row is its own.
-			ok = ok && rows.set_places( ghost, { } ) && client.value( feature_t::pb_ghost ) == 0 &&
-			     config.variant_count( ghost ) == 0 && config.variant( rate, 0, variant ) &&
-			     text_is( variant.m_place, "mp_coop_doors" ) && variant.m_value == 250.0;
+			if( !( rows.set_places( ghost, { } ) && client.value( feature_t::pb_ghost ) == 0 &&
+			       config.variant_count( ghost ) == 0 && config.variant( rate, 0, variant ) &&
+			       text_is( variant.m_place, "mp_coop_doors" ) && variant.m_value == 250.0 ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// exception values are kept in range, and rows that can have none refuse them.
 		bool places_checked( Config& config, FeatureSettings& rows ) {
-			bool       ok    = true;
 			const auto ghost = config.find( "feature_pb_ghost" );
 			const auto rate  = config.find( "feature_partner_view_fps" );
 
 			// values are kept as the row keeps them: a switch's 0 or 1, a number in its range.
-			ok = ok && rows.set_places( rate, one_place( only_in::coop, 1e9 ) ) &&
-			     rows.places( rate )[ 0 ].m_value == feature_info( feature_t::partner_view_fps ).m_maximum &&
-			     rows.set_places( ghost, one_place( only_in::coop, 7.0 ) ) && rows.places( ghost )[ 0 ].m_value == 1.0;
+			if( !( rows.set_places( rate, one_place( only_in::coop, 1e9 ) ) &&
+			       rows.places( rate )[ 0 ].m_value == feature_info( feature_t::partner_view_fps ).m_maximum &&
+			       rows.set_places( ghost, one_place( only_in::coop, 7.0 ) ) && rows.places( ghost )[ 0 ].m_value == 1.0 ) )
+				return false;
 
 			// a row that can't have one: newer_dxvk, settings that aren't rows, too many.
-			ok = ok && !rows.set_places( config.find( "feature_newer_dxvk" ), one_place( only_in::coop, 1.0 ) ) &&
-			     !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
-			     !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1,
-			                                                          exception_t{ { only_in::coop, {} }, 1.0 } ) );
+			if( !( !rows.set_places( config.find( "feature_newer_dxvk" ), one_place( only_in::coop, 1.0 ) ) &&
+			       !rows.set_places( invalid_setting, one_place( only_in::coop, 1.0 ) ) &&
+			       !rows.set_places( ghost, std::vector< exception_t >( max_exceptions + 1,
+			                                                            exception_t{ { only_in::coop, {} }, 1.0 } ) ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// a row's exceptions follow where the player is, say so on the row,
@@ -328,15 +366,15 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok   = rows.install( config, client.sources( ) );
-			const auto      rate = config.find( "feature_partner_view_fps" );
-			ok                   = ok && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 0;
+			bool            passed = rows.install( config, client.sources( ) );
+			const auto      rate   = config.find( "feature_partner_view_fps" );
+			passed                 = passed && config.set_integer( rate, 500 ) && client.value( feature_t::pb_ghost ) == 0;
 
 			// follow the player, then refuse what can't be kept.
-			ok = ok && places_follow( client, config, rows ) && places_checked( config, rows );
+			passed = passed && places_follow( client, config, rows ) && places_checked( config, rows );
 			rows.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// "Only in" kept from before: the row's value moves to an
@@ -351,30 +389,30 @@ namespace p2sr::tests {
 			fake_client_t     client;
 			Config            config;
 			FeatureSettings   rows;
-			bool              ok   = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
-			const auto        rate = config.find( "feature_partner_view_fps" );
-			const auto        only = config.find( FeatureSettings::conditions_setting );
+			bool              passed = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			const auto        rate   = config.find( "feature_partner_view_fps" );
+			const auto        only   = config.find( FeatureSettings::conditions_setting );
 			setting_variant_t variant{ };
-			ok = ok && config.variant( config.find( "feature_pb_ghost" ), 0, variant ) &&
-			     text_is( variant.m_place, "coop orange" ) && variant.m_value == 1.0 &&
-			     config.variant( rate, 0, variant ) && text_is( variant.m_place, "cm" ) && variant.m_value == 500.0 &&
-			     config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 &&
-			     config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
-			     rows.places( config.find( "feature_hud" ) ).empty( );
+			passed = passed && config.variant( config.find( "feature_pb_ghost" ), 0, variant ) &&
+			         text_is( variant.m_place, "coop orange" ) && variant.m_value == 1.0 &&
+			         config.variant( rate, 0, variant ) && text_is( variant.m_place, "cm" ) && variant.m_value == 500.0 &&
+			         config.saved( config.find( "feature_pb_ghost" ) ) == 0.0 &&
+			         config.saved( rate ) == feature_info( feature_t::partner_view_fps ).m_default &&
+			         rows.places( config.find( "feature_hud" ) ).empty( );
 
 			// a row added later converts when it comes; then nothing is left.
-			ok              = ok && text_is( config.text( only ), "late_row=coop" );
+			passed          = passed && text_is( config.text( only ), "late_row=coop" );
 			const auto late = config.add( { "late_row", "client", "Interface", "Late", "Added after the features.",
 			                                setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			rows.rows_added( );
-			ok = ok && text_is( config.text( only ), "" ) && !config.saved( late ) &&
-			     rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
+			passed = passed && text_is( config.text( only ), "" ) && !config.saved( late ) &&
+			         rows.places( late ).size( ) == 1 && rows.places( late )[ 0 ].m_place.m_where == only_in::coop;
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_doors" );
-			ok = ok && client.value( feature_t::pb_ghost ) == 1 && client.value( feature_t::partner_view_fps ) == 500 &&
-			     config.toggle( late );
+			passed = passed && client.value( feature_t::pb_ghost ) == 1 && client.value( feature_t::partner_view_fps ) == 500 &&
+			         config.toggle( late );
 			rows.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// an older file's settings.by_place moves once into each row's
@@ -386,23 +424,23 @@ namespace p2sr::tests {
 			                                         "\"feature_pb_ghost=coop+orange:1|@mp_coop_doors:0;feature_"
 			                                         "partner_view_fps=cm:250;mod_row=coop:1\"\n" );
 			fake_client_t client;
-			bool          ok{ };
+			bool          passed{ };
 			{
 				Config          config;
 				FeatureSettings rows;
-				ok               = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+				passed           = config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
 				const auto ghost = config.find( "feature_pb_ghost" );
 
-				ok = ok && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 &&
-				     rows.places( config.find( "feature_partner_view_fps" ) ).size( ) == 1 &&
-				     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" );
+				passed = passed && rows.places( ghost ).size( ) == 2 && rows.places( ghost )[ 1 ].m_place.m_maps.size( ) == 1 &&
+				         rows.places( config.find( "feature_partner_view_fps" ) ).size( ) == 1 &&
+				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" );
 
 				// the mod's row converts when it comes, and nothing is left.
 				config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.",
 				              setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 				rows.rows_added( );
-				ok = ok && rows.places( config.find( "mod_row" ) ).size( ) == 1 &&
-				     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
+				passed = passed && rows.places( config.find( "mod_row" ) ).size( ) == 1 &&
+				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
 				rows.remove( );
 				config.save( );
 			}
@@ -410,23 +448,23 @@ namespace p2sr::tests {
 			// on disk each place is an "@" line, and no old setting is left.
 			const std::string written = read_text( folder.file( "settings.ini" ) );
 
-			ok = ok && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos &&
-			     written.find( "feature_pb_ghost @ mp_coop_doors = off" ) != std::string::npos &&
-			     written.find( "feature_partner_view_fps @ cm = 250" ) != std::string::npos &&
-			     written.find( "settings." ) == std::string::npos;
+			passed = passed && written.find( "feature_pb_ghost @ coop orange = on" ) != std::string::npos &&
+			         written.find( "feature_pb_ghost @ mp_coop_doors = off" ) != std::string::npos &&
+			         written.find( "feature_partner_view_fps @ cm = 250" ) != std::string::npos &&
+			         written.find( "settings." ) == std::string::npos;
 
 			// a second start reads the "@" lines and changes nothing.
 			Config          config;
 			FeatureSettings rows;
-			ok = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
-			     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" ) &&
-			     text_is( config.text( config.find( FeatureSettings::conditions_setting ) ), "" ) &&
-			     rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
+			passed = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
+			         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" ) &&
+			         text_is( config.text( config.find( FeatureSettings::conditions_setting ) ), "" ) &&
+			         rows.places( config.find( "feature_pb_ghost" ) ).size( ) == 2 && !config.save( );
 			rows.set_context( in_level( true, false, true, true, false ), "mp_coop_race_2" );
-			ok = ok && client.value( feature_t::partner_view_fps ) == 250;
+			passed = passed && client.value( feature_t::partner_view_fps ) == 250;
 			rows.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// a mod's row that isn't loaded at the migration keeps its old value
@@ -436,11 +474,11 @@ namespace p2sr::tests {
 			write_file( folder.file( "config.ini" ),
 			            "version = 2\nsettings.by_place = \"feature_pb_ghost=coop:1;mod_row=coop:1\"\n" );
 			fake_client_t client;
-			bool          ok{ };
+			bool          passed{ };
 			{
 				Config          config;
 				FeatureSettings rows;
-				ok = config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.save( );
+				passed = config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) && config.save( );
 				rows.remove( );
 			}
 
@@ -448,24 +486,24 @@ namespace p2sr::tests {
 				// a start without the mod: the line stays.
 				Config          config;
 				FeatureSettings rows;
-				ok = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
-				     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" ) &&
-				     !config.save( );
+				passed = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) ) &&
+				         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "mod_row=coop:1" ) &&
+				         !config.save( );
 				rows.remove( );
 			}
 
 			// the mod is back: its row gets the value, and nothing is left.
 			Config          config;
 			FeatureSettings rows;
-			ok             = ok && config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
+			passed         = passed && config.load( folder.path( ) ) && rows.install( config, client.sources( ) );
 			const auto mod = config.add( { "mod_row", "client", "Interface", "Mod row", "Added after the features.",
 			                               setting_type_t::toggle, 0.0, 0.0, 0.0, nullptr } );
 			rows.rows_added( );
-			ok = ok && rows.places( mod ).size( ) == 1 &&
-			     text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
+			passed = passed && rows.places( mod ).size( ) == 1 &&
+			         text_is( config.text( config.find( FeatureSettings::places_setting ) ), "" );
 			rows.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// Run mode wins over a hold, and the stamp says what really ran.
@@ -473,23 +511,23 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok   = rows.install( config, client.sources( ) );
-			const auto      view = config.find( "feature_trigger_view" );
-			ok                   = ok && config.set_toggle( view, false ) && rows.hold( view, hold_t::on ) &&
-			     client.value( feature_t::trigger_view ) == 1 &&
-			     stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
+			bool            passed = rows.install( config, client.sources( ) );
+			const auto      view   = config.find( "feature_trigger_view" );
+			passed                 = passed && config.set_toggle( view, false ) && rows.hold( view, hold_t::on ) &&
+			         client.value( feature_t::trigger_view ) == 1 &&
+			         stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			client.m_mode = run_mode_t::practice;
-			ok            = ok && stamp_is( client, feature_t::trigger_view, "1 active practice_only" );
+			passed        = passed && stamp_is( client, feature_t::trigger_view, "1 active practice_only" );
 
 			// an exception doesn't turn it on in Run mode either.
 			client.m_mode = run_mode_t::run;
-			ok            = ok && rows.hold( view, hold_t::none ) && rows.set_places( view, one_place( only_in::practice, 1.0 ) );
+			passed        = passed && rows.hold( view, hold_t::none ) && rows.set_places( view, one_place( only_in::practice, 1.0 ) );
 			rows.set_context( in_level( false, false, false, false, true ), "sp_a1_intro3" );
-			ok = ok && client.value( feature_t::trigger_view ) == 1 &&
-			     stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
+			passed = passed && client.value( feature_t::trigger_view ) == 1 &&
+			         stamp_is( client, feature_t::trigger_view, "1 off practice_only" );
 			rows.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// hold on, hold off and their release; a level's end lets go of all.
@@ -497,32 +535,32 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok    = rows.install( config, client.sources( ) );
-			const auto      ghost = config.find( "feature_pb_ghost" );
-			const auto      hud   = config.find( "feature_hud" );
-			ok                    = ok && !config.toggle( ghost ) && config.toggle( hud );
+			bool            passed = rows.install( config, client.sources( ) );
+			const auto      ghost  = config.find( "feature_pb_ghost" );
+			const auto      hud    = config.find( "feature_hud" );
+			passed                 = passed && !config.toggle( ghost ) && config.toggle( hud );
 
 			// a held bind stands over the saved value.
-			ok = ok && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 &&
-			     !config.toggle( ghost ) && rows.hold( ghost, hold_t::none ) &&
-			     client.value( feature_t::pb_ghost ) == 0;
-			ok = ok && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) &&
-			     rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
+			passed = passed && rows.hold( ghost, hold_t::on ) && client.value( feature_t::pb_ghost ) == 1 &&
+			         !config.toggle( ghost ) && rows.hold( ghost, hold_t::none ) &&
+			         client.value( feature_t::pb_ghost ) == 0;
+			passed = passed && rows.hold( hud, hold_t::off ) && client.value( feature_t::hud ) == 0 && config.toggle( hud ) &&
+			         rows.hold( hud, hold_t::none ) && client.value( feature_t::hud ) == 1;
 
 			// held on where its exception doesn't hold: the hold wins.
-			ok = ok && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) );
+			passed = passed && rows.set_places( ghost, one_place( only_in::coop, 1.0 ) );
 			rows.set_context( in_level( false, false, false, false, false ), "sp_a1_intro3" );
-			ok = ok && client.value( feature_t::pb_ghost ) == 0 && rows.hold( ghost, hold_t::on ) &&
-			     client.value( feature_t::pb_ghost ) == 1 && rows.hold( hud, hold_t::off );
+			passed = passed && client.value( feature_t::pb_ghost ) == 0 && rows.hold( ghost, hold_t::on ) &&
+			         client.value( feature_t::pb_ghost ) == 1 && rows.hold( hud, hold_t::off );
 			rows.release_holds( );
-			ok = ok && client.value( feature_t::pb_ghost ) == 0 && client.value( feature_t::hud ) == 1;
+			passed = passed && client.value( feature_t::pb_ghost ) == 0 && client.value( feature_t::hud ) == 1;
 
 			// a number row has no hold.
-			ok = ok && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) &&
-			     !rows.hold( invalid_setting, hold_t::on );
+			passed = passed && !rows.hold( config.find( "feature_partner_view_fps" ), hold_t::on ) &&
+			         !rows.hold( invalid_setting, hold_t::on );
 			rows.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// the game's crosshair steps by whole pixels, your own by halves; other number rows by their own policy.
@@ -530,67 +568,67 @@ namespace p2sr::tests {
 			fake_client_t   client;
 			Config          config;
 			FeatureSettings rows;
-			bool            ok = rows.install( config, client.sources( ) );
+			bool            passed = rows.install( config, client.sources( ) );
 			SettingsModel   model( config );
 			const auto      size  = config.find( "feature_crosshair_pixels" );
 			const auto      rate  = config.find( "feature_partner_view_fps" );
 			const auto      value = [ & ]( setting_id_t setting ) { return config.saved( setting ); };
-			ok                    = ok && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 &&
-			     model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
+			passed                = passed && value( size ) == 21.0 && model.step( size, 1.0 ) && value( size ) == 22.0 &&
+			         model.step( size, -1.0 ) && model.step( size, -1.0 ) && value( size ) == 20.0;
 
 			// your own crosshair's sizes.
 			const auto gap = config.add( { crosshair::gap_setting, "client", "Test", "Gap", "", setting_type_t::decimal,
 			                               3.0, 0.0, 64.0, nullptr } );
-			ok             = ok && model.step( gap, 1.0 ) && value( gap ) == 3.5 && model.step( gap, -1.0 ) && value( gap ) == 3.0;
+			passed         = passed && model.step( gap, 1.0 ) && value( gap ) == 3.5 && model.step( gap, -1.0 ) && value( gap ) == 3.0;
 
 			// the time before a start goes down to none, by tenths below a second.
 			const auto lead  = config.add( { "instant_restart_lead", "client", "Test", "Lead", "",
 			                                 setting_type_t::decimal, 1.5, 0.0, 15.0, nullptr } );
 			const auto leads = [ & ]( double seconds ) { return std::fabs( value( lead ) - seconds ) < 1e-4; };
 
-			ok = ok && model.step( lead, -1.0 ) && leads( 1.0 ) && model.step( lead, -1.0 ) && leads( 0.9 ) &&
-			     model.set_value( lead, "0.1" ) && model.step( lead, -1.0 ) && leads( 0.0 );
+			passed = passed && model.step( lead, -1.0 ) && leads( 1.0 ) && model.step( lead, -1.0 ) && leads( 0.9 ) &&
+			         model.set_value( lead, "0.1" ) && model.step( lead, -1.0 ) && leads( 0.0 );
 
 			// a slider's drag within one step sets nothing.
 			const auto place = []( double pixels ) { return pixels / 256.0; };
-			ok               = ok && model.slide( size, place( 24.2 ) ) && value( size ) == 24.0 &&
-			     !model.slide( size, place( 24.4 ) ) && model.set_value( size, "20" );
+			passed           = passed && model.slide( size, place( 24.2 ) ) && value( size ) == 24.0 &&
+			         !model.slide( size, place( 24.4 ) ) && model.set_value( size, "20" );
 
 			// a rate row walks the frame rates, its range's ends
 			// included; a row not named steps automatically, by its value's size.
-			ok = ok && row_steps( "feature_partner_view_fps" ).m_values == frame_rates &&
-			     model.set_value( rate, "120" ) && model.step( rate, 1.0 ) && value( rate ) == 144.0 &&
-			     model.set_value( rate, "0" ) && model.step( rate, 1.0 ) && value( rate ) == 30.0 &&
-			     model.step( rate, -1.0 ) && value( rate ) == 0.0 && model.set_value( rate, "500" ) &&
-			     model.step( rate, 1.0 ) && value( rate ) == 1000.0 &&
-			     row_steps( "feature_frame_queue_depth" ).m_rule == step_rule_t::automatic &&
-			     row_steps( nullptr ).m_rule == step_rule_t::automatic;
+			passed = passed && row_steps( "feature_partner_view_fps" ).m_values == frame_rates &&
+			         model.set_value( rate, "120" ) && model.step( rate, 1.0 ) && value( rate ) == 144.0 &&
+			         model.set_value( rate, "0" ) && model.step( rate, 1.0 ) && value( rate ) == 30.0 &&
+			         model.step( rate, -1.0 ) && value( rate ) == 0.0 && model.set_value( rate, "500" ) &&
+			         model.step( rate, 1.0 ) && value( rate ) == 1000.0 &&
+			         row_steps( "feature_frame_queue_depth" ).m_rule == step_rule_t::automatic &&
+			         row_steps( nullptr ).m_rule == step_rule_t::automatic;
 
 			// the table names rows by their settings' own names.
 			const auto named = []( const char* row ) { return row_steps( row ).m_rule != step_rule_t::automatic; };
-			ok               = ok && named( crosshair::size_setting ) && named( crosshair::gap_setting ) &&
-			     named( crosshair::thickness_setting ) && named( game_options::CvarRows::slow_speed_setting ) &&
-			     named( MenuSounds::volume_setting ) && named( game_options::remembered_fov.m_setting ) &&
-			     named( game_options::remembered_viewmodel_fov.m_setting ) &&
-			     named( game_options::remembered_fps_max.m_setting ) &&
-			     named( game_options::remembered_fps_max.m_cvar ) && named( game_options::remembered_fov.m_cvar );
+			passed           = passed && named( crosshair::size_setting ) && named( crosshair::gap_setting ) &&
+			         named( crosshair::thickness_setting ) && named( game_options::CvarRows::slow_speed_setting ) &&
+			         named( MenuSounds::volume_setting ) && named( game_options::remembered_fov.m_setting ) &&
+			         named( game_options::remembered_viewmodel_fov.m_setting ) &&
+			         named( game_options::remembered_fps_max.m_setting ) &&
+			         named( game_options::remembered_fps_max.m_cvar ) && named( game_options::remembered_fov.m_cvar );
 
 			// a row not in the table, from 0 to 1000, steps by its value's size.
 			const auto loading = config.add(
 			    { "test_rate", "client", "Test", "Rate", "", setting_type_t::integer, 0.0, 0.0, 1000.0, nullptr } );
-			ok = ok && model.set_value( loading, "4" ) && model.step( loading, 1.0 ) && value( loading ) == 5.0 &&
-			     model.set_value( loading, "10" ) && model.step( loading, -1.0 ) && value( loading ) == 9.0 &&
-			     model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
+			passed = passed && model.set_value( loading, "4" ) && model.step( loading, 1.0 ) && value( loading ) == 5.0 &&
+			         model.set_value( loading, "10" ) && model.step( loading, -1.0 ) && value( loading ) == 9.0 &&
+			         model.step( loading, 1.0 ) && model.step( loading, 1.0 ) && value( loading ) == 20.0;
 			rows.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// every row Settings shows as a slider has steps chosen for it.
 		bool test_sliders_have_steps( ) {
 			std::size_t                   count{ };
 			const layout_section_t* const sections = layout_sections( count );
-			bool                          ok       = count != 0;
+			bool                          passed   = count != 0;
 
 			for( std::size_t index = 0; index < count; ++index ) {
 				for( const layout_row_t& row : sections[ index ] ) {
@@ -600,11 +638,11 @@ namespace p2sr::tests {
 						continue;
 
 					std::printf( "\n  %s is a slider without steps\n", row.m_name );
-					ok = false;
+					passed = false;
 				}
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// the slider of the practice timescale: its values are evenly far apart, and the keys walk all of them.
@@ -617,23 +655,27 @@ namespace p2sr::tests {
 
 			const step_policy_t steps = row_steps( "practice_timescale" );
 			const double        last  = static_cast< double >( std::size( timescales ) - 1 );
-			bool                ok    = shows( 0.5 );
+			if( !shows( 0.5 ) )
+				return false;
 
 			// normal speed is on the slider, and its ends are the range's.
-			ok = ok && model.slide( timescale, 9.0 / last ) && shows( 1.0 ) && model.slide( timescale, 1.0 ) &&
-			     shows( 10.0 ) && model.slide( timescale, 0.0 ) && shows( 0.1 ) && !model.slide( timescale, 0.01 );
+			if( !( model.slide( timescale, 9.0 / last ) && shows( 1.0 ) && model.slide( timescale, 1.0 ) &&
+			       shows( 10.0 ) && model.slide( timescale, 0.0 ) && shows( 0.1 ) && !model.slide( timescale, 0.01 ) ) )
+				return false;
 
 			for( std::size_t index = 0; index < std::size( timescales ); ++index ) {
 				const double place = slider_place( timescales[ index ], steps, 0.1, 10.0 );
 
-				ok = ok && shows( timescales[ index ] ) &&
-				     std::fabs( place * last - static_cast< double >( index ) ) < 1e-6;
+				if( !( shows( timescales[ index ] ) &&
+				       std::fabs( place * last - static_cast< double >( index ) ) < 1e-6 ) )
+					return false;
+
 				model.step( timescale, 1.0 );
 			}
 
 			// a typed value between two of them stays, with the knob between theirs.
 			const double typed = slider_place( 0.25, steps, 0.1, 10.0 ) * last;
-			return ok && model.set_value( timescale, "0.25" ) && shows( 0.25 ) && typed > 1.4 && typed < 1.6;
+			return model.set_value( timescale, "0.25" ) && shows( 0.25 ) && typed > 1.4 && typed < 1.6;
 		}
 
 		// the one row with the focus ring; invalid_setting for none.
@@ -793,7 +835,7 @@ namespace p2sr::tests {
 			sources.m_reason = []( void*, feature_t ) { return "optional shadow-depth reuse unavailable"; };
 			Config          config;
 			FeatureSettings rows;
-			bool            ok = rows.install( config, sources );
+			bool            passed = rows.install( config, sources );
 
 			// none of which may reach the player.
 			const char* const internal[]{ "fps_max", "O(", "+remote_view", "mat_queue", "VGUI",
@@ -809,25 +851,25 @@ namespace p2sr::tests {
 				if( !info || ( group != feature_group_t::performance && std::strcmp( info->m_section, "Fixes" ) != 0 ) )
 					continue;
 
-				ok = ok && std::strlen( info->m_description ) < sizeof( row_t::m_description );
+				passed = passed && std::strlen( info->m_description ) < sizeof( row_t::m_description );
 
 				for( const char* word : internal ) {
 					if( std::strstr( info->m_description, word ) ) {
 						std::printf( "\n  %s says %s\n", feature_table[ index ].m_name, word );
-						ok = false;
+						passed = false;
 					}
 				}
 			}
 
 			// the rows as Settings shows them.
 			SettingsModel model( config );
-			model.set_row_state( &FeatureSettings::row_state, &rows );
+			model.set_row_state( member_callback< &FeatureSettings::row_state >, &rows );
 			const setting_id_t refresh = config.find( "feature_shadow_depth_fps" );
 			model.rebuild( );
 			model.reveal( refresh );
 			const row_t* row = row_for( model, refresh );
 
-			ok = ok && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
+			passed = passed && row && row->m_locked && text_is( row->m_note, "Unavailable: optional shadow-depth reuse" );
 
 			// a group's row works while any of its rows does: one
 			// missing member leaves it free, and the member has no row.
@@ -835,7 +877,7 @@ namespace p2sr::tests {
 			model.reveal( group );
 			const row_t* faster = row_for( model, group );
 
-			return ok && faster && !faster->m_locked && !faster->m_note[ 0 ] &&
+			return passed && faster && !faster->m_locked && !faster->m_note[ 0 ] &&
 			       !row_for( model, config.find( "feature_shadow_depth_reuse" ) );
 		}
 
@@ -848,36 +890,47 @@ namespace p2sr::tests {
 		bool latency_before_gpu( ) {
 			Config      config;
 			LatencyRows rows;
-			bool        ok = rows.add( config ) && latency_row_shown( config, LatencyRows::reflex_setting ) &&
-			          latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
-			          rows.chosen( config ) == latency_path_t::client && !rows.boost( config );
+			if( !( rows.add( config ) && latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
+			       rows.chosen( config ) == latency_path_t::client && !rows.boost( config ) ) )
+				return false;
 
 			for( const char* name : { LatencyRows::reflex_setting, LatencyRows::anti_lag_setting } ) {
 				const setting_info_t* info = config.info( config.find( name ) );
-				ok                         = ok && info && !std::strstr( info->m_description, "next start" );
+				if( !( info && !std::strstr( info->m_description, "next start" ) ) )
+					return false;
 			}
 
-			return ok;
+			return true;
 		}
 
 		// NVIDIA: Reflex only, Off / On / On + Boost.
 		bool latency_on_nvidia( ) {
 			Config      config;
 			LatencyRows rows;
-			bool        ok = rows.add( config );
+			if( !rows.add( config ) )
+				return false;
+
 			rows.offer( latency_path_t::reflex );
 			SettingsModel      model( config );
 			const setting_id_t reflex = config.find( LatencyRows::reflex_setting );
-			ok                        = ok && latency_row_shown( config, LatencyRows::reflex_setting ) &&
-			     !latency_row_shown( config, LatencyRows::anti_lag_setting ) && model.choice_count( reflex ) == 3 &&
-			     model.choice_label( reflex, 2 ) == "On + Boost" && rows.chosen( config ) == latency_path_t::client;
-			ok = ok && config.set_text( reflex, "on" ) && rows.chosen( config ) == latency_path_t::reflex &&
-			     !rows.boost( config );
-			ok = ok && config.set_text( reflex, "boost" ) && rows.chosen( config ) == latency_path_t::reflex &&
-			     rows.boost( config );
-			ok = ok && !config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" );
+			if( !( latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       !latency_row_shown( config, LatencyRows::anti_lag_setting ) && model.choice_count( reflex ) == 3 &&
+			       model.choice_label( reflex, 2 ) == "On + Boost" && rows.chosen( config ) == latency_path_t::client ) )
+				return false;
 
-			return ok;
+			if( !( config.set_text( reflex, "on" ) && rows.chosen( config ) == latency_path_t::reflex &&
+			       !rows.boost( config ) ) )
+				return false;
+
+			if( !( config.set_text( reflex, "boost" ) && rows.chosen( config ) == latency_path_t::reflex &&
+			       rows.boost( config ) ) )
+				return false;
+
+			if( config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" ) )
+				return false;
+
+			return true;
 		}
 
 		// AMD: Anti-Lag 2 only, Off / On; a Reflex saved on another GPU reads Off.
@@ -885,29 +938,35 @@ namespace p2sr::tests {
 			Config      config;
 			LatencyRows rows;
 
-			bool ok = rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "boost" ) &&
-			          config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" );
+			if( !( rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "boost" ) &&
+			       config.set_text( config.find( LatencyRows::anti_lag_setting ), "on" ) ) )
+				return false;
+
 			rows.offer( latency_path_t::anti_lag );
 			SettingsModel model( config );
-			ok = ok && !latency_row_shown( config, LatencyRows::reflex_setting ) &&
-			     latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
-			     model.choice_count( config.find( LatencyRows::anti_lag_setting ) ) == 2 &&
-			     rows.chosen( config ) == latency_path_t::anti_lag && !rows.boost( config );
+			if( !( !latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
+			       model.choice_count( config.find( LatencyRows::anti_lag_setting ) ) == 2 &&
+			       rows.chosen( config ) == latency_path_t::anti_lag && !rows.boost( config ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// Intel, or a driver without either: no row, the client's pacing.
 		bool latency_without_either( ) {
 			Config      config;
 			LatencyRows rows;
-			bool        ok = rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "on" );
-			rows.offer( latency_path_t::client );
-			ok = ok && !latency_row_shown( config, LatencyRows::reflex_setting ) &&
-			     !latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
-			     rows.chosen( config ) == latency_path_t::client;
+			if( !( rows.add( config ) && config.set_text( config.find( LatencyRows::reflex_setting ), "on" ) ) )
+				return false;
 
-			return ok;
+			rows.offer( latency_path_t::client );
+			if( !( !latency_row_shown( config, LatencyRows::reflex_setting ) &&
+			       !latency_row_shown( config, LatencyRows::anti_lag_setting ) &&
+			       rows.chosen( config ) == latency_path_t::client ) )
+				return false;
+
+			return true;
 		}
 
 		// Reflex and Anti-Lag 2 sit with the Video page's frame cap and default to Off. once the GPU is

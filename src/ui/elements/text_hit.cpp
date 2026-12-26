@@ -1,5 +1,7 @@
 #include "text_hit.h"
 
+#include "text.h"
+
 #include <RmlUi/Core.h>
 
 #include <limits>
@@ -7,11 +9,6 @@
 
 namespace p2sr {
 	namespace {
-		// a byte inside a UTF-8 character, not its first.
-		bool continuation( char byte ) noexcept {
-			return ( static_cast< unsigned char >( byte ) & 0xC0 ) == 0x80;
-		}
-
 		// the best line so far: how far it is from the point (rows first,
 		// then columns) and the offset it gives.
 		struct hit_t {

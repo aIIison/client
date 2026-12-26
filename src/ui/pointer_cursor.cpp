@@ -179,7 +179,7 @@ namespace p2sr {
 		device->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
 		device->SetRenderState( D3DRS_SRCBLEND, D3DBLEND_SRCALPHA );
 		device->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA );
-		device->SetRenderState( D3DRS_COLORWRITEENABLE, 0xf );
+		device->SetRenderState( D3DRS_COLORWRITEENABLE, all_colours );
 
 		// the texture's own colour and alpha.
 		device->SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1 );

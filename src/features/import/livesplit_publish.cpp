@@ -10,17 +10,8 @@
 // what the LiveSplit import's review shows of the page picked.
 namespace p2sr::livesplit_import {
 	namespace {
-		// the date of a unix time in local time: "2026-11-30".
-		// local date and time, cut after the date.
-		void format_day( std::int64_t at, char* out, std::size_t size ) {
-			char date[ 32 ]{ };
-			display::format_local_date( at, date, sizeof( date ) );
-
-			const char* space = std::strchr( date, ' ' );
-			if( space )
-				date[ space - date ] = '\0';
-
-			copy_text( out, size, date );
+		std::string attempts_text( std::uint32_t count ) {
+			return display::count_text( count, "attempt", "attempts" );
 		}
 	}
 
@@ -186,13 +177,15 @@ namespace p2sr::livesplit_import {
 			char pb[ 16 ];
 			display::format_time( page.m_plan.m_import.m_pb_ticks, pb, sizeof( pb ) );
 
-			int written = std::snprintf( m_summary, sizeof( m_summary ), "PB %s · %u golds · %u PBs in its history", pb,
-			                             static_cast< unsigned >( page.m_plan.m_golds.size( ) ),
-			                             static_cast< unsigned >( page.m_plan.m_history.size( ) ) );
-			if( skipped_count && written > 0 && static_cast< std::size_t >( written ) < sizeof( m_summary ) )
-				std::snprintf( m_summary + written, sizeof( m_summary ) - static_cast< std::size_t >( written ),
-				               " · %u segment%s skipped", static_cast< unsigned >( skipped_count ),
-				               plural( static_cast< std::uint32_t >( skipped_count ) ) );
+			std::string summary = std::string{ "PB " } + pb + display::middle_dot +
+			                      display::count_text( page.m_plan.m_golds.size( ), "gold", "golds" ) +
+			                      display::middle_dot +
+			                      display::count_text( page.m_plan.m_history.size( ), "PB", "PBs" ) + " in its history";
+
+			if( skipped_count )
+				summary += display::middle_dot + display::count_text( skipped_count, "segment", "segments" ) + " skipped";
+
+			copy_text( m_summary, summary );
 		}
 		else
 			copy_text( m_summary, display::missing_text );
@@ -209,25 +202,26 @@ namespace p2sr::livesplit_import {
 		const std::uint32_t total = std::max( run.m_attempt_count, listed );
 
 		if( history.m_attempts ) {
-			char first[ 16 ], last[ 16 ];
-			format_day( history.m_first_at, first, sizeof( first ) );
-			format_day( history.m_last_at, last, sizeof( last ) );
+			char first[ 16 ];
+			char last[ 16 ];
+			display::format_local_day( history.m_first_at, first, sizeof( first ) );
+			display::format_local_day( history.m_last_at, last, sizeof( last ) );
 
-			int written = std::snprintf( m_history, sizeof( m_history ),
-			                             "%u attempt%s: %u reset%s and %u finished run%s in %u session%s, %s to %s",
-			                             static_cast< unsigned >( history.m_attempts ), plural( history.m_attempts ),
-			                             static_cast< unsigned >( history.m_resets ), plural( history.m_resets ),
-			                             static_cast< unsigned >( history.m_finished ), plural( history.m_finished ),
-			                             static_cast< unsigned >( history.m_sessions ), plural( history.m_sessions ),
-			                             first, last );
-			if( total > history.m_attempts && written > 0 &&
-			    static_cast< std::size_t >( written ) < sizeof( m_history ) )
-				std::snprintf( m_history + written, sizeof( m_history ) - static_cast< std::size_t >( written ),
-				               " · %u older only counted", static_cast< unsigned >( total - history.m_attempts ) );
+			std::string text = attempts_text( history.m_attempts ) + ": " +
+			                   display::count_text( history.m_resets, "reset", "resets" ) + " and " +
+			                   display::count_text( history.m_finished, "finished run", "finished runs" ) + " in " +
+			                   display::count_text( history.m_sessions, "session", "sessions" ) + ", " + first + " to " + last;
+
+			if( total > history.m_attempts ) {
+				char older[ 16 ];
+				display::format_number( total - history.m_attempts, older, sizeof( older ) );
+				text += std::string{ display::middle_dot } + older + " older only counted";
+			}
+
+			copy_text( m_history, text );
 		}
 		else if( total )
-			std::snprintf( m_history, sizeof( m_history ), "%u attempt%s counted; the file keeps no history of them",
-			               static_cast< unsigned >( total ), plural( total ) );
+			copy_text( m_history, attempts_text( total ) + " counted; the file keeps no history of them" );
 		else
 			copy_text( m_history, "No attempts yet" );
 

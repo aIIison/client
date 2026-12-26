@@ -84,6 +84,7 @@ livesplit_socket_t livesplit_os_connect( const char* host, int32_t port, int32_t
 
 	if( !resolve( host, port, 0, &address ) )
 		return LIVESPLIT_NO_SOCKET;
+
 	connection = socket( AF_INET, SOCK_STREAM, IPPROTO_TCP );
 	if( connection == INVALID_SOCKET )
 		return LIVESPLIT_NO_SOCKET;
@@ -107,6 +108,7 @@ livesplit_socket_t livesplit_os_listen( const char* host, int32_t port ) {
 	// the address to listen on.
 	if( !resolve( host, port, 1, &address ) )
 		return LIVESPLIT_NO_SOCKET;
+
 	listener = socket( AF_INET, SOCK_STREAM, IPPROTO_TCP );
 	if( listener == INVALID_SOCKET )
 		return LIVESPLIT_NO_SOCKET;
@@ -127,6 +129,7 @@ int32_t livesplit_os_bound_port( livesplit_socket_t listener ) {
 
 	if( getsockname( (SOCKET)listener, (struct sockaddr*)&address, &size ) != 0 )
 		return 0;
+
 	return ntohs( address.sin_port );
 }
 
@@ -163,9 +166,8 @@ int livesplit_os_send( livesplit_socket_t socket, const void* data, size_t size,
 			if( !wait_for( (SOCKET)socket, 1, timeout_ms ) )
 				return 0;
 		}
-		else {
+		else
 			return 0;
-		}
 	}
 	return 1;
 }
@@ -176,8 +178,10 @@ int32_t livesplit_os_receive( livesplit_socket_t socket, void* buffer, size_t si
 	// 0 means nothing yet, -1 that the connection is gone.
 	if( received > 0 )
 		return received;
+
 	if( received == SOCKET_ERROR && WSAGetLastError( ) == WSAEWOULDBLOCK )
 		return 0;
+
 	return -1;
 }
 
@@ -209,6 +213,7 @@ int livesplit_os_thread_start( livesplit_thread_fn_t function, void* context ) {
 void livesplit_os_thread_join( void ) {
 	if( !g_thread )
 		return;
+
 	WaitForSingleObject( g_thread, INFINITE );
 	CloseHandle( g_thread );
 	g_thread = NULL;

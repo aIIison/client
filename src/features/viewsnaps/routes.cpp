@@ -326,9 +326,8 @@ namespace p2sr::viewsnaps {
 		std::error_code   error_code;
 		own_file_t        found = own_file_t::read;
 
-		if( waits ) {
+		if( waits )
 			found = read_own_file( path, file.m_text );
-		}
 		else if( !read_file( path, file.m_text ) ) {
 			const bool there = fs::exists( fs::u8path( path ), error_code ) || error_code;
 			found            = there ? own_file_t::locked : own_file_t::missing;
@@ -404,8 +403,9 @@ namespace p2sr::viewsnaps {
 		if( !file_name_safe( map ) )
 			return false;
 
+		const fs::path  file = fs::u8path( route_path( folder, map ) );
 		std::error_code error_code;
-		fs::remove( fs::u8path( route_path( folder, map ) ), error_code );
+		fs::remove( file, error_code );
 
 		return !error_code;
 	}
@@ -513,10 +513,10 @@ namespace p2sr::viewsnaps {
 		std::string aim;
 
 		if( pitch_degrees > 0 )
-			aim = std::to_string( pitch_degrees ) + "\xC2\xB0" + ( pitch < 0.0 ? " up" : " down" );
+			aim = std::to_string( pitch_degrees ) + degree + ( pitch < 0.0 ? " up" : " down" );
 
 		if( yaw_degrees > 0 )
-			aim += ( aim.empty( ) ? "" : " " ) + std::to_string( yaw_degrees ) + "\xC2\xB0" +
+			aim += ( aim.empty( ) ? "" : " " ) + std::to_string( yaw_degrees ) + degree +
 			       ( yaw < 0.0 ? " right" : " left" );
 
 		return ( aim.empty( ) ? std::string{ "aim by eye" } : "about " + aim ) + " \xC2\xB7 keep moving";
@@ -566,10 +566,8 @@ namespace p2sr::viewsnaps {
 		std::string       label    = route.m_variant;
 		const std::size_t capitals = label.size( ) <= 2 ? label.size( ) : 1;
 
-		for( std::size_t at = 0; at < capitals; ++at ) {
-			if( label[ at ] >= 'a' && label[ at ] <= 'z' )
-				label[ at ] = static_cast< char >( label[ at ] - 'a' + 'A' );
-		}
+		for( std::size_t at = 0; at < capitals; ++at )
+			label[ at ] = uppercase( label[ at ] );
 
 		return label;
 	}

@@ -62,7 +62,7 @@
 		.g-swatch {
 			width: 120dp;
 			height: 56dp;
-			border-radius: 10dp;
+			border-radius: 8dp;
 			border: 1dp #FFFFFF14;
 		}
 
@@ -70,7 +70,7 @@
 		.g-game {
 			position: relative;
 			height: 520dp;
-			border-radius: 16dp;
+			border-radius: 8dp;
 			background-color: #2A2E33;
 			decorator: repeating-linear-gradient( 90deg, #22262A 0dp, #22262A 2dp, transparent 2dp, transparent 120dp ), repeating-linear-gradient( 180deg, #22262A 0dp, #22262A 2dp, transparent 2dp, transparent 120dp );
 			overflow: hidden;
@@ -134,7 +134,7 @@
 			<div class="g-cell"><div class="body-s text-4">Chapter 1 · The Courtesy Call</div><div class="g-caption">body-s 14</div></div>
 			<div class="g-cell"><div class="eyebrow">This session</div><div class="g-caption">eyebrow 12</div></div>
 			<div class="g-cell"><div class="mono strong" style="font-size: 56dp; line-height: 1;">9.42</div><div class="g-caption">mono 56</div></div>
-			<div class="g-cell"><div class="mono strong" style="font-size: 26dp;">1:35.13</div><div class="g-caption">mono 26</div></div>
+			<div class="g-cell"><div class="mono strong" style="font-size: 24dp;">1:35.13</div><div class="g-caption">mono 24</div></div>
 		</div>
 	</div>
 
@@ -311,7 +311,7 @@
 				<div class="eyebrow">This session</div>
 				<div class="stat-line"><span>Attempts</span><span class="stat-line-value">64</span></div>
 				<div class="stat-line"><span>New PBs</span><span class="stat-line-value ahead">3</span></div>
-				<div class="stat-line"><span>Play time</span><span class="stat-line-value">1h 12m</span></div>
+				<div class="stat-line"><span>Play time</span><span class="stat-line-value">1 h 12 min</span></div>
 			</div>
 			<div class="card" style="width: 540dp; gap: 22dp;">
 				<div class="card-head" style="gap: 4dp;">

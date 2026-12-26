@@ -1,8 +1,8 @@
-// which keys are remapped now, and what a remapped key runs.
 #include "key_remaps.h"
 
 #include <algorithm>
 
+// which keys are remapped now, and what a remapped key runs.
 namespace p2sr::custom_actions {
 	void KeyRemaps::run( const remap_t& remap, bool pressed ) const {
 		if( !m_sources.m_run )
@@ -60,6 +60,7 @@ namespace p2sr::custom_actions {
 			// a release of a press the game saw is the game's.
 			if( !pressed && !remap->m_down )
 				return false;
+
 			// a repeat of a press.
 			if( pressed == remap->m_down )
 				return true;

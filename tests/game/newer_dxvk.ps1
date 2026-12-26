@@ -71,7 +71,7 @@ foreach ($case in @(@{ Name = 'on'; Value = 1 }, @{ Name = 'off'; Value = 0 })) 
     }
 
     $expected = if ($case.Value) {
-        Join-Path $folder 'client\dxvk\dxvk_d3d9.dll'
+        Join-Path $folder 'client/dxvk/dxvk_d3d9.dll'
     } else {
         Join-Path $bin 'dxvk_d3d9.dll'
     }

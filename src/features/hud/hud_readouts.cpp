@@ -131,9 +131,8 @@ namespace p2sr::hud {
 			fit.m_held      = shown;
 			fit.m_narrow_at = now + fit_hold_seconds;
 		}
-		else {
+		else
 			fit.m_held = std::max< std::int32_t >( fit.m_held, shown );
-		}
 
 		return false;
 	}

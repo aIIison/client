@@ -251,7 +251,7 @@ namespace p2sr {
 		m_device->SetVertexShaderConstantF( 4, no_offset, 1 );
 
 		// the dash in dp, as the world drawing's weights (world_draw.cpp).
-		const float dp = static_cast< float >( m_scene_height ) / 900.0f;
+		const float dp = overlay::dp( static_cast< float >( m_scene_height ) );
 		const float look[ 4 ]{ overlay::dash_period * dp, overlay::dash_length * dp, overlay::hidden_fill,
 		                       overlay::hidden_edge };
 		m_device->SetPixelShaderConstantF( 0, look, 1 );

@@ -53,7 +53,7 @@ namespace p2sr::recorded_partner {
 		                   sweep_t& out );
 		bool ( *m_players_collide )( void* context );
 
-		// a player's m_takedamage (EngineBridge::set_player_damage), 0 while its run plays: a turret's spread is
+		// a player's m_takedamage (EngineBridge::set_player_damage), DAMAGE_NO while its run plays: a turret's spread is
 		// random. optional: without it, or without m_field, the game can kill it.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
 	};

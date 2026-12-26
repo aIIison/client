@@ -438,7 +438,8 @@ namespace p2sr::tests {
 			       match_entity( 104, { }, nullptr, nullptr ) == -1 &&
 			       match_entity( 104, { 0.0f, 0.0f, 400.0f }, drop_entity, &world ) == 104 ) )
 				return false;
-			// its own index farther
+
+			// its own index farther.
 			if( !( carriable( "prop_weighted_cube" ) && carriable( "prop_physics" ) &&
 			       carriable( "npc_portal_turret_floor" ) && carriable( "prop_monster_box" ) &&
 			       !carriable( "prop_floor_button" ) && !carriable( "player" ) && !carriable( nullptr ) ) )

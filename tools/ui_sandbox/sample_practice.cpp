@@ -6,7 +6,6 @@
 #include "takeover/takeover.h"
 #include "text.h"
 
-#include <cstdio>
 #include <iterator>
 #include <utility>
 
@@ -115,24 +114,16 @@ namespace p2sr::sandbox {
 		return actions;
 	}
 
-	bool SamplePractice::say( const char* format, const char* map ) {
-		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), format, map );
-		m_ui.toast( text, toast_t::success );
-
-		return true;
-	}
-
 	bool SamplePractice::edit_triggers( const char* map, bool ) {
-		return say( "The game would start %s in practice and open its trigger editor", map );
+		return say( m_ui, "The game would start %s in practice and open its trigger editor", map );
 	}
 
 	bool SamplePractice::start_map( const char* map, bool ) {
-		return say( "The game would switch to practice and start %s now", map );
+		return say( m_ui, "The game would switch to practice and start %s now", map );
 	}
 
 	bool SamplePractice::start_partner( const char* map ) {
-		return say( "The game would start %s in Solo Co-op with a recorded partner now", map );
+		return say( m_ui, "The game would start %s in Solo Co-op with a recorded partner now", map );
 	}
 
 	// Doors' WR on the public boards (2026-12), as the sandbox's Board tab has it.

@@ -25,22 +25,6 @@ namespace p2sr::tests {
 		constexpr const char* category{ "fullgame/any" };
 		constexpr const char* other_category{ "fullgame/inbounds" };
 
-		bool exec_sql( const std::string& path, const char* sql ) {
-			sqlite3*   database{ };
-			const bool done = sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READWRITE, nullptr ) == SQLITE_OK &&
-			                  sqlite3_exec( database, sql, nullptr, nullptr, nullptr ) == SQLITE_OK;
-			sqlite3_close_v2( database );
-
-			return done;
-		}
-
-		// cached_response waits until every queued write has landed.
-		void flush( const Store& store ) {
-			std::string  body;
-			std::int64_t fetched_at{ };
-			store.cached_response( "flush", body, fetched_at );
-		}
-
 		// an attempt with its splits, kept to record it into more than one store.
 		struct played_t {
 			attempt_t              m_attempt;

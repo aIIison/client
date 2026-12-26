@@ -2,7 +2,6 @@
 #include "maths.h"
 
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -117,7 +116,7 @@ namespace p2sr::triggers {
 		const double x     = static_cast< double >( point.m_x ) - zone.m_center.m_x;
 		const double y     = static_cast< double >( point.m_y ) - zone.m_center.m_y;
 		const double z     = static_cast< double >( point.m_z ) - zone.m_center.m_z;
-		const double angle = -static_cast< double >( zone.m_angle ) * ( pi_v< double > / 180.0 );
+		const double angle = -static_cast< double >( zone.m_angle ) * radians_per_degree_v< double >;
 
 		const double local_x = x * std::cos( angle ) - y * std::sin( angle );
 		const double local_y = x * std::sin( angle ) + y * std::cos( angle );

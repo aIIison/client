@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "config_file.h"
+#include "setting_info.h"
 
 #include <array>
 #include <atomic>
@@ -102,7 +103,6 @@ namespace p2sr {
 		bool   set_number( setting_id_t setting, setting_type_t type, double value );
 		void   notify( setting_id_t setting );
 
-		static bool        stores_text( const setting_info_t& info ) noexcept;
 		static bool        bounded( const setting_info_t& info ) noexcept;
 		static bool        in_range( const setting_info_t& info, double value ) noexcept;
 		static bool        offered( const setting_info_t& info, const char* id ) noexcept;

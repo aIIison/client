@@ -150,6 +150,7 @@ namespace p2sr {
 
 		if( !parent || !document || !parent->IsVisible( true ) )
 			return false;
+
 		if( !m_steady( m_context, document ) && !in_shared_part( *parent ) )
 			return false;
 
@@ -164,12 +165,17 @@ namespace p2sr {
 	}
 
 	bool FoldMotion::carried( const Rml::Element& element, bool closing ) const {
-		const auto carries = [ &element, closing ]( const fold_t& fold ) {
-			return fold.m_element && fold.m_closing == closing && !fold.m_carried && ( closing || !fold.m_measured ) &&
-			       lies_in( element, *fold.m_element.get( ) );
-		};
+		for( const fold_t& fold : m_folds ) {
+			if( !fold.m_element || fold.m_closing != closing || fold.m_carried )
+				continue;
 
-		return std::any_of( m_folds.begin( ), m_folds.end( ), carries );
+			// one that opens carries until its own size is known.
+			const bool moves = closing || !fold.m_measured;
+			if( moves && lies_in( element, *fold.m_element.get( ) ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	// its size is known once it is laid out (update( )).

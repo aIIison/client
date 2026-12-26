@@ -40,7 +40,7 @@ namespace p2sr::tests {
 		// what starts as a demo and is 80 MB large, as far as the request takes it.
 		os::http_status_t send_endless( const os::http_request_t& request ) {
 			std::string piece( 1024 * 1024, ' ' );
-			piece.replace( 0, sizeof( demos::demo_magic ), demos::demo_magic, sizeof( demos::demo_magic ) );
+			piece.replace( 0, sizeof( sdk::DEMO_HEADER_ID ), sdk::DEMO_HEADER_ID, sizeof( sdk::DEMO_HEADER_ID ) );
 
 			for( int sent = 0; sent < 80; ++sent ) {
 				if( !request.m_sink( request.m_sink_context, piece.data( ), piece.size( ) ) )
@@ -120,18 +120,6 @@ namespace p2sr::tests {
 
 		std::int64_t fake_clock( void* ) {
 			return g_now;
-		}
-
-		// the game thread's view: poll without blocking until the answer is in.
-		bool wait_result( Leaderboard& board, board_result_t& result ) {
-			for( int attempt = 0; attempt < 500; ++attempt ) {
-				if( board.take_result( result ) )
-					return true;
-
-				std::this_thread::sleep_for( std::chrono::milliseconds{ 10 } );
-			}
-
-			return false;
 		}
 
 		bool test_board_cache_and_ttl( ) {
@@ -250,16 +238,8 @@ namespace p2sr::tests {
 		}
 
 		// the files in the folder of the demos, half ones too.
-		int demo_files( const Leaderboard& board ) {
-			std::error_code error;
-			int             files{ };
-
-			for( const auto& entry : fs::directory_iterator{ fs::u8path( board.demo_folder( ) ), error } ) {
-				static_cast< void >( entry );
-				++files;
-			}
-
-			return files;
+		std::size_t demo_files( const Leaderboard& board ) {
+			return names_in( fs::u8path( board.demo_folder( ) ) ).size( );
 		}
 
 		bool test_board_demo_download( ) {
@@ -546,11 +526,11 @@ namespace p2sr::tests {
 		bool fails_on_full_disk( board_rig_t& rig, disk_full_t noticed ) {
 			const FullDisk       disk{ noticed };
 			const board_result_t result = download_demo( rig );
-			const int            files  = demo_files( rig.m_board );
+			const std::size_t    files  = demo_files( rig.m_board );
 			const bool           failed = result.m_status == board_status_t::bad_response && result.m_demo_path.empty( );
 
 			if( !failed || files != 0 )
-				std::printf( "  noticed %d: status %d, %d files\n", static_cast< int >( noticed ),
+				std::printf( "  noticed %d: status %d, %zu files\n", static_cast< int >( noticed ),
 				             static_cast< int >( result.m_status ), files );
 
 			return failed && files == 0;
@@ -593,7 +573,7 @@ namespace p2sr::tests {
 			const board_status_t board  = ask_board( rig ).m_status;
 			const board_status_t demo   = download_demo( rig ).m_status;
 			const bool           online = rig.m_board.online( );
-			const int            files  = demo_files( rig.m_board );
+			const std::size_t    files  = demo_files( rig.m_board );
 
 			// the next try, and once more when that answer is old.
 			rig.m_network.m_endless    = false;
@@ -606,7 +586,7 @@ namespace p2sr::tests {
 			                    files == 0 && again == board_status_t::ok && stale.m_status == board_status_t::stale &&
 			                    stale.m_entries.size( ) == 8;
 			if( !passed )
-				std::printf( "  board=%d demo=%d online=%d files=%d again=%d stale=%d\n", static_cast< int >( board ),
+				std::printf( "  board=%d demo=%d online=%d files=%zu again=%d stale=%d\n", static_cast< int >( board ),
 				             static_cast< int >( demo ), online, files, static_cast< int >( again ),
 				             static_cast< int >( stale.m_status ) );
 

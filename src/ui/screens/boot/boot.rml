@@ -19,7 +19,7 @@
 	<link type="text/rcss" href="boot.rcss"/>
 </head>
 <body template="p2sr-screen" data-model="boot" p2sr-open="instant">
-	<span class="caption" data-if="caption != ''">{{ caption }}</span>
+	<span class="boot-caption" data-if="caption != ''">{{ caption }}</span>
 	<div class="mark"><img src="../../theme/icons/p2sr.tga"/><span>P2SR</span></div>
 	<div class="boot-progress">
 		<div class="meter"><div class="meter-fill" data-style-width="bar + '%'"/></div>

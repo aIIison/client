@@ -6,6 +6,7 @@
 #include "sample_settings.h"
 #include "text.h"
 #include "ui_backend.h"
+#include "ui_bind.h"
 #include "update_check/update_check.h"
 #include "version.h"
 
@@ -85,8 +86,6 @@ namespace p2sr::sandbox {
 
 	void Sandbox::bind_sample_model( ) {
 		m_model = m_ui.create_model( "sandbox" );
-		m_ui.bind_text( m_model, "time", m_time, sizeof( m_time ) );
-		m_ui.bind_integer( m_model, "frames", &m_frames );
 
 		const ui_field_t row_fields[]{
 		    { "name", ui_value_t::text, offsetof( row_t, m_name ), sizeof( row_t::m_name ) },
@@ -94,7 +93,10 @@ namespace p2sr::sandbox {
 		    { "on", ui_value_t::toggle, offsetof( row_t, m_on ), 0 },
 		};
 
-		m_ui.bind_list( m_model, "rows", row_fields, 3, m_rows, sizeof( row_t ), &m_row_count );
+		model_binder_t bind{ m_ui, m_model, this };
+		bind.value( "time", m_time );
+		bind.value( "frames", m_frames );
+		bind.list( "rows", row_fields, m_rows, m_row_count );
 	}
 
 	// -- the screen --
@@ -381,8 +383,8 @@ namespace p2sr::sandbox {
 
 	void Sandbox::use_feature_rows( ) {
 		m_feature_settings.rows_added( );
-		m_settings.set_row_state( &settings::FeatureSettings::row_state, &m_feature_settings );
-		m_settings.set_heading_state( &settings::FeatureSettings::heading_state, &m_feature_settings );
+		m_settings.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_feature_settings );
+		m_settings.set_heading_state( member_callback< &settings::FeatureSettings::heading_state >, &m_feature_settings );
 		use_row_menu( );
 	}
 
@@ -390,7 +392,7 @@ namespace p2sr::sandbox {
 	void Sandbox::add_heading_buttons( ) {
 		// --in-map: a map is loaded, so the Crosshair section is locked.
 		if( m_options.m_in_map )
-			m_feature_settings.lock_section( crosshair::section, crosshair::map_lock_note );
+			m_feature_settings.set_locked_section( crosshair::section, crosshair::map_lock_note );
 
 		// a development build's way back, with the client's labels.
 		m_settings.set_heading_button(
@@ -568,7 +570,7 @@ namespace p2sr::sandbox {
 		row_menu.m_edit_place = member_callback< &Sandbox::edit_place >;
 		row_menu.m_bind       = member_callback< &Sandbox::bind_row >;
 		row_menu.m_favourite  = member_callback< &Sandbox::m_settings, &settings::SettingsScreen::turn_favourite >;
-		m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &m_feature_settings, row_menu );
+		m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &m_feature_settings, row_menu );
 
 		// the editor of a setting's per-place values.
 		settings::PlaceEditor::source_t places{ };

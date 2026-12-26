@@ -4,6 +4,7 @@
 #include "demos/demo_start.h"
 #include "demos/demos.h"
 #include "hud/hud.h"
+#include "display_format.h"
 #include "screen_input.h"
 #include "text.h"
 #include "run/timer.h"
@@ -93,7 +94,7 @@ namespace p2sr::boards {
 			copy_text( map.m_name, demos[ first ].m_map );
 
 			if( split != no_time )
-				timer::format_time( split, map.m_time, sizeof( map.m_time ) );
+				display::format_time( split, map.m_time, sizeof( map.m_time ) );
 
 			// under it, a row for each of its demos when it has several.
 			for( std::size_t demo = first; several && demo <= last && written < capacity; ++demo ) {
@@ -103,7 +104,7 @@ namespace p2sr::boards {
 				row.m_demo    = static_cast< std::int32_t >( demo );
 				row.m_current = demo == current;
 				std::snprintf( row.m_name, sizeof( row.m_name ), "Demo %zu", demo - first + 1 );
-				timer::format_time( demos[ demo ].m_ticks, row.m_time, sizeof( row.m_time ) );
+				display::format_time( demos[ demo ].m_ticks, row.m_time, sizeof( row.m_time ) );
 			}
 
 			first = last + 1;
@@ -115,6 +116,8 @@ namespace p2sr::boards {
 	PlaybackControls::~PlaybackControls( ) {
 		remove( );
 	}
+
+	// -- installing it --
 
 	bool PlaybackControls::install( const sources_t& sources ) {
 		if( !sources.m_ui || !sources.m_events )
@@ -231,6 +234,8 @@ namespace p2sr::boards {
 		m_sources = { };
 	}
 
+	// -- the demo and its bar --
+
 	void PlaybackControls::set_demo( const char* path, const char* title ) {
 		m_next_total = path ? demos::playback_ticks( path ) : 0;
 		copy_text( m_next_title, title && title[ 0 ] ? title : "" );
@@ -303,6 +308,8 @@ namespace p2sr::boards {
 		                        sizeof( m_side_note ) );
 		publish( );
 	}
+
+	// -- playing and seeking --
 
 	bool PlaybackControls::run( const char* command ) {
 		return m_sources.m_command && m_sources.m_command( m_sources.m_context, command );
@@ -439,6 +446,8 @@ namespace p2sr::boards {
 		return true;
 	}
 
+	// -- leaving, other demos and the maps --
+
 	bool PlaybackControls::stop( ) {
 		m_seek_frames = 0;
 
@@ -524,6 +533,8 @@ namespace p2sr::boards {
 		publish( );
 		return true;
 	}
+
+	// -- keys and commands --
 
 	void PlaybackControls::key( std::int32_t key ) {
 		// "Leave the demo?" takes only its two answers.
@@ -652,6 +663,8 @@ namespace p2sr::boards {
 		return false;
 	}
 
+	// -- what the bar shows --
+
 	// the demo set_demo named plays now; without one, some demo.
 	void PlaybackControls::take_demo( ) {
 		m_total      = m_next_total;
@@ -663,7 +676,7 @@ namespace p2sr::boards {
 		m_next_path.clear( );
 
 		if( m_has_length )
-			timer::format_time( m_total, m_length, sizeof( m_length ) );
+			display::format_time( m_total, m_length, sizeof( m_length ) );
 		else
 			m_length[ 0 ] = '\0';
 
@@ -773,7 +786,7 @@ namespace p2sr::boards {
 
 	void PlaybackControls::show_position( std::int32_t position ) {
 		m_position = position;
-		timer::format_time( m_position, m_elapsed, sizeof( m_elapsed ) );
+		display::format_time( m_position, m_elapsed, sizeof( m_elapsed ) );
 
 		// the seek bar fills up to it.
 		std::size_t played{ };
@@ -792,6 +805,8 @@ namespace p2sr::boards {
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
 	}
+
+	// -- every frame --
 
 	void PlaybackControls::on_frame( const frame_event_t& event ) {
 		const game_state_t& state = *event.m_state;

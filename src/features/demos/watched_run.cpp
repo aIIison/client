@@ -6,13 +6,13 @@
 #include "console.h"
 #include "demo_files/demo_positions.h"
 #include "demos.h"
+#include "display_format.h"
 #include "text.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstring>
 #include <exception>
-#include <sstream>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -30,10 +30,7 @@ namespace p2sr::demos {
 		if( path[ length ] != '/' && path[ length ] != '\\' )
 			return { };
 
-		std::string name{ path + length + 1 };
-		std::replace( name.begin( ), name.end( ), '\\', '/' );
-
-		return name;
+		return forward_slashes( path + length + 1 );
 	}
 
 	bool challenge_mode_demo( const char* map, const std::string& index_name, bool board_run ) noexcept {
@@ -56,9 +53,8 @@ namespace p2sr::demos {
 			run.m_ticks  = final_ticks;
 			run.m_offset = demo_ticks > 0 ? final_ticks - demo_ticks : 0;
 		}
-		else if( demo_ticks > 0 ) {
+		else if( demo_ticks > 0 )
 			run.m_ticks = demo_ticks;
-		}
 
 		return run;
 	}
@@ -68,13 +64,21 @@ namespace p2sr::demos {
 	namespace {
 		// a split's fields after its timer: its index, the run's time, the segment and the name, which may hold
 		// spaces.
-		bool read_split( std::istringstream& fields, std::int32_t& ticks, std::string& name ) {
-			std::int32_t index{ }, segment{ };
+		bool read_split( std::string_view fields, std::int32_t& ticks, std::string& name ) {
+			const std::string index{ next_word( fields ) };
+			const std::string time{ next_word( fields ) };
+			const std::string segment{ next_word( fields ) };
 
-			if( !( fields >> index >> ticks >> segment ) )
+			std::int32_t ignored{ };
+			if( !parse_whole( index.c_str( ), ignored ) || !parse_whole( time.c_str( ), ticks ) ||
+			    !parse_whole( segment.c_str( ), ignored ) )
 				return false;
 
-			return std::getline( fields >> std::ws, name ) && !name.empty( );
+			// the name is the rest.
+			fields.remove_prefix( std::min( fields.find_first_not_of( ' ' ), fields.size( ) ) );
+			name = fields;
+
+			return !name.empty( );
 		}
 	}
 
@@ -85,17 +89,17 @@ namespace p2sr::demos {
 		std::size_t count = 0;
 
 		for( const stamp::entry_t& entry : report.m_entries ) {
-			// "<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>" (stamp::timer_text)
+			// "<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>" (stamp::timer_text).
 			const std::size_t utc = entry.m_value.find( " UTC " );
 
 			if( entry.m_type != stamp::message_timer || utc == std::string::npos )
 				continue;
 
 			// a start's fields, and a split's, begin with the timer.
-			std::istringstream fields{ entry.m_value.substr( utc + 5 ) };
-			std::string        timer;
+			std::string_view fields{ entry.m_value };
+			fields.remove_prefix( utc + 5 );
 
-			if( !( fields >> timer ) || timer != "cm" )
+			if( next_word( fields ) != "cm" )
 				continue;
 
 			// a new run (a restart in the same demo) begins the splits again.
@@ -160,7 +164,7 @@ namespace p2sr::demos {
 
 		m_reading = false;
 
-		demo_header_t     header{ };
+		sdk::demoheader_t header{ };
 		const std::string name = index_name( path, m_sources.m_folder.c_str( ) );
 		const bool        read = read_header( path, header );
 
@@ -180,7 +184,7 @@ namespace p2sr::demos {
 		const bool   known = own.m_file[ 0 ] != '\0';
 
 		// another demo plays: whatever was watched ends.
-		if( !read || !challenge_mode_demo( known ? own.m_map : header.m_map, name, board_run ) ) {
+		if( !read || !challenge_mode_demo( known ? own.m_map : header.mapname, name, board_run ) ) {
 			m_sources.m_timer->stop_watching( );
 			return false;
 		}
@@ -192,7 +196,7 @@ namespace p2sr::demos {
 		const bool reset = known && reset_demo( own );
 
 		// what the worker reads it with.
-		const cm_map_t* chamber = find_cm_map( header.m_map );
+		const cm_map_t* chamber = find_cm_map( header.mapname );
 		const bool      coop    = chamber && chamber->m_mode == cm_mode_t::coop;
 
 		m_game_root = m_sources.m_game_root ? m_sources.m_game_root( ) : std::string{ };
@@ -201,16 +205,16 @@ namespace p2sr::demos {
 		// the time runs from the first frame the timer follows, start_tick into the demo; the splits follow once
 		// read.
 		m_shift = start_tick > 0 ? start_tick : 0;
-		m_run   = run_times( final_ticks, header.m_ticks, reset );
+		m_run   = run_times( final_ticks, header.playback_ticks, reset );
 		m_run.m_offset += m_shift;
 
-		if( !m_sources.m_timer->watch( header.m_map, member_callback< &WatchedRun::poll >, this ) )
+		if( !m_sources.m_timer->watch( header.mapname, member_callback< &WatchedRun::poll >, this ) )
 			return false;
 
 		m_sources.m_timer->set_watched_run( m_run );
 
 		m_path = path;
-		m_map  = header.m_map;
+		m_map  = header.mapname;
 		start_reading( );
 
 		return true;
@@ -330,10 +334,9 @@ namespace p2sr::demos {
 		if( status != boards::run_status_t::ready )
 			found.m_count = 0;
 
-		const char* plural = found.m_count == 1 ? "" : "s";
-		const char* except = run.m_unjudged.empty( ) ? "" : "; can't judge ";
-		std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the demo%s%s", m_map.c_str( ),
-		               static_cast< unsigned >( found.m_count ), plural, except, run.m_unjudged.c_str( ) );
+		const std::string splits = display::count_text( found.m_count, "split", "splits" );
+		const char*       except = run.m_unjudged.empty( ) ? "" : "; can't judge ";
+		copy_text( m_status, m_map + ": " + splits + " from the demo" + except + run.m_unjudged );
 	}
 
 	// the splits somebody recorded are the run's own, whatever the split set: they win over the replay's. most
@@ -354,7 +357,7 @@ namespace p2sr::demos {
 		// too.
 		if( !stamped && !m_segments.empty( ) ) {
 			const boards::run_status_t status = boards::board_splits( m_sources.m_user_data.c_str( ), m_map.c_str( ),
-			                                                          m_segments.data( ), m_segments.size( ),
+			                                                          { m_segments.data( ), m_segments.size( ) },
 			                                                          own.data( ), own.size( ), count );
 
 			if( status != boards::run_status_t::ready )
@@ -367,10 +370,8 @@ namespace p2sr::demos {
 		std::copy_n( own.begin( ), count, m_splits.begin( ) );
 		found.m_count = count;
 
-		const char* plural = count == 1 ? "" : "s";
-		const char* source = stamped ? "client's stamps" : "board's segments";
-		std::snprintf( m_status, sizeof( m_status ), "%s: %u split%s from the %s", m_map.c_str( ),
-		               static_cast< unsigned >( count ), plural, source );
+		const std::string splits = display::count_text( count, "split", "splits" );
+		copy_text( m_status, m_map + ": " + splits + " from the " + ( stamped ? "client's stamps" : "board's segments" ) );
 	}
 
 	// a coop demo starts long before its run and ends with it, and the partner's has the same server ticks: they say

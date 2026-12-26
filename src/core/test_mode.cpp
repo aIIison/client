@@ -1,5 +1,6 @@
 #include "test_mode.h"
 
+#include "bridge/coop_logic.h"
 #include "callback.h"
 #include "files.h"
 #include "text.h"
@@ -153,24 +154,13 @@ namespace p2sr {
 
 		// -- the game state, as text --
 
-		const char* coop_role_text( coop_role_t role ) {
-			switch( role ) {
-			case coop_role_t::host:
-				return "host";
-			case coop_role_t::guest:
-				return "guest";
-			default:
-				return "none";
-			}
-		}
-
 		// what p2sr_expect_state compares.
 		std::string state_text( const game_state_t& state, const std::string& field ) {
 			if( field == "map" )
 				return state.m_map;
 
 			if( field == "coop_role" )
-				return coop_role_text( state.m_coop_role );
+				return coop_role_name( state.m_coop_role );
 
 			// the rest are on or off.
 			bool on = state.m_loading;

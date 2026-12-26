@@ -30,7 +30,7 @@ namespace p2sr::coop {
 		}
 	}
 
-	// ---- the words -----------------------------------------------------------------
+	// -- the words --
 
 	const char* savestate_news_name( coop_savestate_news_t news ) noexcept {
 		switch( news ) {
@@ -106,7 +106,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- both sides ----------------------------------------------------------------
+	// -- both sides --
 
 	const char* Link::savestate_problem( ) const {
 		if( !m_sources.m_events )
@@ -164,7 +164,7 @@ namespace p2sr::coop {
 		m_partner_split_count = kept.m_partner_split_count;
 	}
 
-	// ---- the host ------------------------------------------------------------------
+	// -- the host --
 
 	bool Link::savestate_done( bool load, std::size_t slot ) {
 		if( !m_sources.m_events || slot < 1 || slot > max_savestate_slot )
@@ -220,6 +220,7 @@ namespace p2sr::coop {
 		request.m_load = std::strcmp( verb, load_word ) == 0;
 		if( !request.m_load && std::strcmp( verb, save_word ) != 0 )
 			return false;
+
 		if( !parse_savestate_slot( arguments[ 2 ], request.m_slot ) )
 			return false;
 
@@ -238,7 +239,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- the guest -----------------------------------------------------------------
+	// -- the guest --
 
 	bool Link::request_savestate( const savestate_request_t& request ) {
 		if( !m_sources.m_events || !m_sources.m_ask || !connected( coop_role_t::guest ) )
@@ -268,6 +269,7 @@ namespace p2sr::coop {
 		coop_savestate_answer_t answer{ };
 		if( count < 2 || count > 3 || !arguments[ 0 ] )
 			return false;
+
 		if( !connected( coop_role_t::guest ) || !parse_savestate_answer( arguments[ 1 ], answer ) )
 			return false;
 
@@ -292,6 +294,7 @@ namespace p2sr::coop {
 		std::size_t           slot{ };
 		if( count < 2 || count > 3 || !connected( coop_role_t::guest ) )
 			return false;
+
 		if( !parse_savestate_news( arguments[ 0 ], news ) || !parse_savestate_slot( arguments[ 1 ], slot ) )
 			return false;
 

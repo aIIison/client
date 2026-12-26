@@ -13,10 +13,8 @@ namespace p2sr {
 	std::atomic< std::uint32_t > StartupPicture::m_redirected{ };
 
 	namespace {
-		// the stages around the picture (docs/re/boot.md): SetupStartupGraphic logs the first before it
-		// reads a file, and the second comes once the picture was drawn and freed.
+		// the stage SetupStartupGraphic logs before it reads a file (docs/re/boot.md).
 		constexpr const char* picture_start{ "CVideoMode_Common::Init  SetupStartupGraphic" };
-		constexpr const char* picture_end{ "DrawStartupGraphic - Finish" };
 
 		// what comes after expected in name, or null when name doesn't start with it. expected is lower
 		// case with '/', while name may have either slash and any case.
@@ -85,7 +83,7 @@ namespace p2sr {
 
 		if( std::strcmp( stage, picture_start ) == 0 && !m_OpenEx.installed( ) )
 			hook( );
-		else if( std::strcmp( stage, picture_end ) == 0 ) {
+		else if( std::strcmp( stage, startup_picture_end ) == 0 ) {
 			m_OpenEx.remove( );
 			m_done = true;
 		}

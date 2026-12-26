@@ -9,16 +9,6 @@
 // the coop lobby's Steam side: the invites friends send, the friends list and their pictures.
 namespace p2sr {
 	namespace {
-		// the callback Steam sends a LobbyInvite_t with (k_iSteamMatchmakingCallbacks + 3).
-		constexpr std::int32_t lobby_invite_callback{ 503 };
-		static_assert( sizeof( MatchLobby::steam_invite_t ) == 24, "Steam's LobbyInvite_t is three 64-bit IDs" );
-
-		// the account type of a lobby's Steam ID (k_EAccountTypeChat), which is in bits 52 to 55.
-		constexpr std::uint64_t account_type_chat{ 8 };
-
-		// only real friends (k_EFriendFlagImmediate).
-		constexpr int friend_flag_immediate{ 0x04 };
-
 		// one of Steam's interfaces, or null. the finish screen compares times with friends even with the
 		// lobby disabled, so not everything here waits for connect_steam( ).
 		template < typename interface_t >
@@ -40,19 +30,14 @@ namespace p2sr {
 			if( !friends || !count || !index )
 				return { -1, index };
 
-			return { count( friends, friend_flag_immediate ), index };
+			return { count( friends, sdk::k_EFriendFlagImmediate ), index };
 		}
 
 		// whether the friend plays Portal 2 now.
 		bool plays_portal2( decltype( &sdk::ISteamFriends::GetFriendGamePlayed ) played, sdk::ISteamFriends* friends,
 		                    std::uint64_t id ) {
-			// Steam's FriendGameInfo_t starts with the game's ID.
-			std::uint8_t  info[ 32 ]{ };
-			std::uint64_t game{ };
-			const bool    playing = played( friends, id, info );
-			std::memcpy( &game, info, sizeof( game ) );
-
-			return playing && MatchLobby::portal2_game( game );
+			sdk::FriendGameInfo_t info{ };
+			return played( friends, id, &info ) && sdk::app_of_game( info.m_gameID ) == sdk::portal2_app;
 		}
 
 		// the players of Portal 2 first, then by name, in any case.
@@ -104,7 +89,7 @@ namespace p2sr {
 		}
 
 		// from here on every invite comes to on_invite( ). Steam sets the callback's flag and its event itself.
-		add( &m_invite_callback, lobby_invite_callback );
+		add( &m_invite_callback, sdk::LobbyInvite_t::k_iCallback );
 	}
 
 	void MatchLobby::disconnect_steam( ) {
@@ -120,12 +105,8 @@ namespace p2sr {
 	// -- the invites that come in --
 
 	void MatchLobby::InviteCallback::Run( void* data ) {
-		if( !data )
-			return;
-
-		steam_invite_t invite{ };
-		std::memcpy( &invite, data, sizeof( invite ) );
-		m_lobby.on_invite( invite );
+		if( data )
+			m_lobby.on_invite( *static_cast< const sdk::LobbyInvite_t* >( data ) );
 	}
 
 	// Steam calls this one only for the results of calls, and an invite isn't one.
@@ -134,31 +115,26 @@ namespace p2sr {
 	}
 
 	int MatchLobby::InviteCallback::GetCallbackSizeBytes( ) {
-		return static_cast< int >( sizeof( steam_invite_t ) );
+		return static_cast< int >( sizeof( sdk::LobbyInvite_t ) );
 	}
 
-	bool MatchLobby::portal2_game( std::uint64_t game ) noexcept {
-		// the app is in the low 24 bits.
-		return ( game & 0xffffff ) == portal2_app_id;
-	}
-
-	const char* MatchLobby::invite_refusal( const steam_invite_t& invite, int relationship ) noexcept {
-		if( !portal2_game( invite.m_game ) )
+	const char* MatchLobby::invite_refusal( const sdk::LobbyInvite_t& invite, int relationship ) noexcept {
+		if( sdk::app_of_game( invite.m_ulGameID ) != sdk::portal2_app )
 			return "it is for another game";
 
-		if( ( ( invite.m_lobby >> 52 ) & 0xf ) != account_type_chat )
+		if( sdk::account_type( invite.m_ulSteamIDLobby ) != sdk::k_EAccountTypeChat )
 			return "it isn't for a Steam lobby";
 
-		if( relationship != friend_relationship )
+		if( relationship != sdk::k_EFriendRelationshipFriend )
 			return "the sender isn't a friend";
 
 		return nullptr;
 	}
 
 	// Steam tells the game of every lobby invite, for other games too, and strangers and bots send those.
-	void MatchLobby::on_invite( const steam_invite_t& steam_invite ) {
+	void MatchLobby::on_invite( const sdk::LobbyInvite_t& steam_invite ) {
 		const auto relation = &sdk::ISteamFriends::GetFriendRelationship;
-		const int  known    = m_friends && relation ? relation( m_friends, steam_invite.m_from ) : -1;
+		const int  known    = m_friends && relation ? relation( m_friends, steam_invite.m_ulSteamIDUser ) : -1;
 
 		// is it one to show?
 		const char* refusal = invite_refusal( steam_invite, known );
@@ -168,7 +144,7 @@ namespace p2sr {
 		}
 
 		// a new invite to the same lobby takes the old one's place, and a full list loses its oldest.
-		forget_invite( steam_invite.m_lobby );
+		forget_invite( steam_invite.m_ulSteamIDLobby );
 
 		if( m_invite_count == max_invites ) {
 			std::memmove( m_invites, m_invites + 1, sizeof( lobby_invite_t ) * ( max_invites - 1 ) );
@@ -177,8 +153,8 @@ namespace p2sr {
 
 		lobby_invite_t& invite = m_invites[ m_invite_count++ ];
 		invite                 = { };
-		invite.m_from          = steam_invite.m_from;
-		invite.m_lobby         = steam_invite.m_lobby;
+		invite.m_from          = steam_invite.m_ulSteamIDUser;
+		invite.m_lobby         = steam_invite.m_ulSteamIDLobby;
 
 		const auto  name_of = &sdk::ISteamFriends::GetFriendPersonaName;
 		const char* name    = m_friends && name_of ? name_of( m_friends, invite.m_from ) : nullptr;
@@ -251,7 +227,7 @@ namespace p2sr {
 		ids.reserve( static_cast< std::size_t >( list.m_count ) );
 
 		for( int at = 0; at < list.m_count; ++at ) {
-			const std::uint64_t id = list.m_index( friends, at, friend_flag_immediate );
+			const std::uint64_t id = list.m_index( friends, at, sdk::k_EFriendFlagImmediate );
 			if( id )
 				ids.push_back( id );
 		}
@@ -270,14 +246,14 @@ namespace p2sr {
 		if( !state || !name || !played )
 			return 0;
 
-		// only friends who are online: state 0 is offline. the players of Portal 2 come in the first pass,
+		// only friends who are online. the players of Portal 2 come in the first pass,
 		// so a full list keeps them.
 		std::size_t found = 0;
 
 		for( int pass = 0; pass < 2; ++pass ) {
 			for( int at = 0; at < list.m_count && found < capacity; ++at ) {
-				const std::uint64_t id = list.m_index( m_friends, at, friend_flag_immediate );
-				if( !id || state( m_friends, id ) == 0 )
+				const std::uint64_t id = list.m_index( m_friends, at, sdk::k_EFriendFlagImmediate );
+				if( !id || state( m_friends, id ) == sdk::k_EPersonaStateOffline )
 					continue;
 
 				const bool in_game = plays_portal2( played, m_friends, id );

@@ -1,10 +1,11 @@
 #include "blake3.h"
 
+#include "bytes.h"
+#include "callback.h"
+#include "files.h"
 #include "text.h"
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
 
 // BLAKE3: the compression function, and the tree of chunks it is used on. the names and constants are the paper's.
 
@@ -26,20 +27,16 @@ namespace p2sr {
 		constexpr std::uint32_t parent{ 1u << 2 };
 		constexpr std::uint32_t root{ 1u << 3 };
 
-		constexpr std::uint32_t rotate( std::uint32_t value, int bits ) noexcept {
-			return ( value >> bits ) | ( value << ( 32 - bits ) );
-		}
-
 		// the quarter round: mixes two message words into four words of the state.
 		void mix( std::uint32_t* state, int a, int b, int c, int d, std::uint32_t x, std::uint32_t y ) noexcept {
 			state[ a ] = state[ a ] + state[ b ] + x;
-			state[ d ] = rotate( state[ d ] ^ state[ a ], 16 );
+			state[ d ] = rotate_right( state[ d ] ^ state[ a ], 16 );
 			state[ c ] = state[ c ] + state[ d ];
-			state[ b ] = rotate( state[ b ] ^ state[ c ], 12 );
+			state[ b ] = rotate_right( state[ b ] ^ state[ c ], 12 );
 			state[ a ] = state[ a ] + state[ b ] + y;
-			state[ d ] = rotate( state[ d ] ^ state[ a ], 8 );
+			state[ d ] = rotate_right( state[ d ] ^ state[ a ], 8 );
 			state[ c ] = state[ c ] + state[ d ];
-			state[ b ] = rotate( state[ b ] ^ state[ c ], 7 );
+			state[ b ] = rotate_right( state[ b ] ^ state[ c ], 7 );
 		}
 
 		// the compression function: the new chaining value, the first 8 words of its output.
@@ -49,11 +46,8 @@ namespace p2sr {
 			// the block as 16 little-endian words.
 			std::uint32_t message[ 16 ];
 
-			for( int index = 0; index < 16; ++index ) {
-				const std::uint8_t* bytes = block + index * 4;
-				message[ index ]          = std::uint32_t{ bytes[ 0 ] } | std::uint32_t{ bytes[ 1 ] } << 8 |
-				                   std::uint32_t{ bytes[ 2 ] } << 16 | std::uint32_t{ bytes[ 3 ] } << 24;
-			}
+			for( int index = 0; index < 16; ++index )
+				message[ index ] = read_u32( block + index * 4 );
 
 			// the state starts as the chaining value, half of the constants, and what the block is.
 			std::uint32_t state[ 16 ]{ chaining[ 0 ],
@@ -212,18 +206,9 @@ namespace p2sr {
 
 	bool file_blake3( const std::string& path, blake3_digest_t& digest ) {
 		digest = { };
-		std::ifstream file{ std::filesystem::u8path( path ), std::ios::binary };
-		if( !file )
-			return false;
 
 		Blake3 hash;
-		char   buffer[ 64 * 1024 ];
-
-		// piece by piece; the last one isn't full.
-		while( file.read( buffer, sizeof( buffer ) ) || file.gcount( ) > 0 )
-			hash.update( buffer, static_cast< std::size_t >( file.gcount( ) ) );
-
-		if( file.bad( ) )
+		if( !read_pieces( path, member_callback< &Blake3::update >, &hash ) )
 			return false;
 
 		digest = hash.finish( );

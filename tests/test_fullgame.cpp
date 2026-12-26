@@ -3,6 +3,7 @@
 #include "fullgame/fullgame.h"
 #include "fullgame/fullgame_hud.h"
 #include "fullgame_test_support.h"
+#include "run/run_mode.h"
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
@@ -218,7 +219,7 @@ namespace p2sr::tests {
 			return first && practiced && counted;
 		}
 
-		constexpr std::uint32_t cheats = 1u << 1;
+		constexpr std::uint32_t cheats = run_mode::reason_bit( run_mode::reason_t::cheats );
 
 		// a whole run, with cheats on for one frame when cheat; true once it finished and was written.
 		bool finish_cheat_run( fullgame_rig_t& rig, const TempFolder& folder, bool cheat ) {
@@ -431,9 +432,8 @@ namespace p2sr::tests {
 				return false;
 
 			// a finished run of each: Single Player in 3.00, AMC in 9.00.
-			for( const auto& [ id, ticks ] : { std::pair{ "sp", 180 }, std::pair{ "coop_amc", 540 } } ) {
+			for( const auto& [ id, ticks ] : { std::pair{ "sp", 180 }, std::pair{ "coop_amc", 540 } } )
 				record_run( rig, id, ticks );
-			}
 
 			if( !rig.flush( folder.path( ) ) )
 				return false;

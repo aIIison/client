@@ -6,8 +6,8 @@
 
 #include <cstdint>
 #include <set>
-#include <vector>
 #include <string>
+#include <vector>
 
 // applying a SAR setup import and taking it back. before Apply changes anything it keeps what each bind, row,
 // value by place and trigger file was in <user data>/sar_import/undo.json; a second import keeps the oldest

@@ -1,15 +1,15 @@
 #include "mouse_message_count.h"
 
-#include "frame_metrics.h"
-
 #include <windows.h>
 
 #include <atomic>
 
-namespace p2sr {
+namespace p2sr::os {
+
 	namespace {
-		// the trace the hook counts into; one hook at a time.
-		std::atomic< FrameMetrics* > g_metrics{ };
+		// what the hook calls, and with what; one hook at a time.
+		MouseMessageCount::counted_fn_t g_counted{ };
+		std::atomic< void* >            g_context{ };
 
 		bool mouse_message( const MSG& message ) noexcept {
 			return message.message == WM_INPUT ||
@@ -19,10 +19,10 @@ namespace p2sr {
 		// every message the game thread takes from its queue with PeekMessage or GetMessage; a
 		// peek that leaves it there doesn't count.
 		LRESULT CALLBACK count_message( int code, WPARAM removed, LPARAM message ) {
-			FrameMetrics* metrics = g_metrics.load( std::memory_order_relaxed );
-			if( metrics && code == HC_ACTION && removed == PM_REMOVE &&
+			void* const context = g_context.load( std::memory_order_acquire );
+			if( context && code == HC_ACTION && removed == PM_REMOVE &&
 			    mouse_message( *reinterpret_cast< const MSG* >( message ) ) )
-				metrics->record_mouse_message( );
+				g_counted( context );
 
 			return CallNextHookEx( nullptr, code, removed, message );
 		}
@@ -32,19 +32,20 @@ namespace p2sr {
 		stop( );
 	}
 
-	bool MouseMessageCount::start( FrameMetrics* metrics ) {
+	bool MouseMessageCount::start( counted_fn_t counted, void* context ) {
 		if( m_hook )
 			return true;
 
-		if( !metrics )
+		if( !counted || !context )
 			return false;
 
-		g_metrics.store( metrics, std::memory_order_relaxed );
+		g_counted = counted;
+		g_context.store( context, std::memory_order_release );
 
 		// a hook on this thread alone, in this process: no DLL is injected anywhere.
 		m_hook = SetWindowsHookExW( WH_GETMESSAGE, &count_message, nullptr, GetCurrentThreadId( ) );
 		if( !m_hook )
-			g_metrics.store( nullptr, std::memory_order_relaxed );
+			g_context.store( nullptr, std::memory_order_relaxed );
 
 		return m_hook != nullptr;
 	}
@@ -55,6 +56,7 @@ namespace p2sr {
 
 		UnhookWindowsHookEx( static_cast< HHOOK >( m_hook ) );
 		m_hook = nullptr;
-		g_metrics.store( nullptr, std::memory_order_relaxed );
+		g_context.store( nullptr, std::memory_order_relaxed );
 	}
+
 }

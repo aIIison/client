@@ -6,7 +6,7 @@
 namespace p2sr::x86 {
 
 	// an instruction's first byte. in the names r is a register, rm a register or memory, imm a number, rel a
-	// distance from the instruction's end and moffs an absolute address.
+	// distance from the instruction's end and moffs an absolute address. plain enums: they are compared with code bytes.
 	enum opcode_t : std::uint8_t {
 		// arithmetic between a register and an operand.
 		add_rm_r = 0x01,
@@ -75,6 +75,9 @@ namespace p2sr::x86 {
 		float_group   = 0xd9,
 		operand_group = 0xff,
 	};
+
+	// endbr32, a mark for the calls and jumps that take their target from a register or memory. it does nothing else.
+	inline constexpr std::uint8_t endbr32[]{ rep_prefix, 0x0f, 0x1e, 0xfb };
 
 	// the byte after it, ModRM: the instruction's operands, or which one of a group it is.
 	enum modrm_t : std::uint8_t {

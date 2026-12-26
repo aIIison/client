@@ -221,13 +221,13 @@ namespace p2sr::tests {
 			put_bits( body, at, 1, 1 ), put_bits( body, at, forward_bits, 32 );
 			put_bits( body, at, 0, 1 ), put_bits( body, at, 0, 1 ), put_bits( body, at, 1, 1 ),
 			    put_bits( body, at, made == 561 || made == 562 ? sdk::IN_ATTACK : 0u, 32 );
-			add_frame( demo, 5, tick );
+			add_frame( demo, sdk::dem_usercmd, tick );
 			add_int( demo, tick );
 			add_int( demo, static_cast< std::int32_t >( body.size( ) ) );
 			demo.insert( demo.end( ), body.begin( ), body.end( ) );
 		}
 
-		add_frame( demo, 7, 101 );
+		add_frame( demo, sdk::dem_stop, 101 );
 		return std::string( demo.begin( ), demo.end( ) );
 	}
 
@@ -262,6 +262,7 @@ namespace p2sr::tests {
 
 			if( rig.m_no_demo == map )
 				return recorded_partner::demo_state_t::no_demo;
+
 			copy_text( path, size,
 			           robot == robot_t::blue && !rig.m_blue_path.empty( ) ? rig.m_blue_path.c_str( )
 			                                                               : rig.m_path.c_str( ) );

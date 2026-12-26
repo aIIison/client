@@ -8,9 +8,6 @@ namespace p2sr {
 		// how many calls pass between two lookups while no group was found.
 		constexpr std::uint32_t retry_interval{ 512 };
 
-		// the mixer's clock, whatever the rate of a sound.
-		constexpr std::int64_t samples_per_second{ 44100 };
-
 		// a rush's sound, from all of it to none and back. the mixer paints it in pieces of about a thousand samples.
 		constexpr float        out_seconds{ 0.04f };
 		constexpr float        back_seconds{ 0.3f };
@@ -36,12 +33,12 @@ namespace p2sr {
 	}
 
 	void MixgroupSet::add( int id ) noexcept {
-		if( id >= 0 && id < capacity )
+		if( id >= 0 && id < sdk::max_mixgroups )
 			m_bits[ static_cast< std::size_t >( id ) / 32 ] |= 1u << ( id % 32 );
 	}
 
 	bool MixgroupSet::contains( int id ) const noexcept {
-		if( id < 0 || id >= capacity )
+		if( id < 0 || id >= sdk::max_mixgroups )
 			return false;
 
 		return ( m_bits[ static_cast< std::size_t >( id ) / 32 ] & ( 1u << ( id % 32 ) ) ) != 0;
@@ -142,8 +139,8 @@ namespace p2sr {
 		m_sample                  = sample;
 
 		// the mixer's clock may start over.
-		const float seconds = static_cast< float >( std::clamp< std::int64_t >( passed, 0, samples_per_second ) ) /
-		                      static_cast< float >( samples_per_second );
+		const float seconds = static_cast< float >( std::clamp< std::int64_t >( passed, 0, sdk::mixer_rate ) ) /
+		                      static_cast< float >( sdk::mixer_rate );
 
 		if( !m_rushes && !m_goes_out ) {
 			m_share = std::min( 1.0f, m_share + seconds / back_seconds );

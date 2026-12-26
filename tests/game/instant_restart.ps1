@@ -36,6 +36,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 . (Join-Path $repo 'scripts/lib/frame_ticks.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 # long enough to hear an elevator's door, 3 s after the landing, or up to a partner's first portal.
 $play = if ($Partner) { 'p2sr_wait_event portal_placed 30' } else { 'p2sr_wait_seconds 4' }
@@ -77,9 +78,6 @@ if ($Partner) { $settings += "recorded_partner_robot = `"$Partner`"" }
 Write-TestSettings $data $settings
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 # the log's lines from a marker the script echoed up to the next one.
 function Get-Attempt([string[]]$log, [string]$marker) {

@@ -154,26 +154,26 @@ namespace p2sr::tests {
 		// (slot 13, FindCommandBase), with callbacks that count their calls.
 		struct popup_cvar_t {
 			void**                     m_vmt;
-			static inline int          open_calls{ };
-			static inline int          show_calls{ };
-			static inline std::uint8_t not_code[ 16 ]{ };
+			static inline int          m_open_calls{ };
+			static inline int          m_show_calls{ };
+			static inline std::uint8_t m_not_code[ 16 ]{ };
 			static void                open( const sdk::CCommand& ) {
-                ++open_calls;
+                ++m_open_calls;
 			}
 
 			static void show( const sdk::CCommand& ) {
-				++show_calls;
+				++m_show_calls;
 			}
 
-			static inline sdk::ConCommand open_command{ "leaderboard_open", "", &open };
-			static inline sdk::ConCommand show_command{ "+leaderboard", "", &show };
+			static inline sdk::ConCommand m_open_command{ "leaderboard_open", "", &open };
+			static inline sdk::ConCommand m_show_command{ "+leaderboard", "", &show };
 
 			static void* __fastcall Find( void*, __edx, const char* name ) {
 				if( std::strcmp( name, "leaderboard_open" ) == 0 )
-					return &open_command;
+					return &m_open_command;
 
 				if( std::strcmp( name, "+leaderboard" ) == 0 )
-					return &show_command;
+					return &m_show_command;
 
 				return nullptr;
 			}
@@ -199,8 +199,8 @@ namespace p2sr::tests {
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &popup_cvar_t::Find );
 			popup_cvar_t cvar{ table };
-			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
-			popup_cvar_t::open_calls = popup_cvar_t::show_calls = 0;
+			auto*        engine_cvar   = reinterpret_cast< sdk::ICvar* >( &cvar );
+			popup_cvar_t::m_open_calls = popup_cvar_t::m_show_calls = 0;
 
 			// wrap them.
 			Events      events;
@@ -212,20 +212,20 @@ namespace p2sr::tests {
 				return false;
 
 			// with the row on, opening is dropped and closing goes through.
-			sdk::ConCommand& open = popup_cvar_t::open_command;
-			sdk::ConCommand& show = popup_cvar_t::show_command;
+			sdk::ConCommand& open = popup_cvar_t::m_open_command;
+			sdk::ConCommand& show = popup_cvar_t::m_show_command;
 			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "1", "0" }.command( ) );
 			show.m_fnCommandCallback( fake_command_t{ "+leaderboard", "4" }.command( ) );
-			const bool dropped = popup_cvar_t::open_calls == 0 && popup_cvar_t::show_calls == 0;
+			const bool dropped = popup_cvar_t::m_open_calls == 0 && popup_cvar_t::m_show_calls == 0;
 			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "0" }.command( ) );
 			show.m_fnCommandCallback( fake_command_t{ "-leaderboard" }.command( ) );
-			const bool closed = popup_cvar_t::open_calls == 1 && popup_cvar_t::show_calls == 1;
+			const bool closed = popup_cvar_t::m_open_calls == 1 && popup_cvar_t::m_show_calls == 1;
 
 			// with the row off everything goes through.
 			popup.set_enabled( false );
 			open.m_fnCommandCallback( fake_command_t{ "leaderboard_open", "1" }.command( ) );
 			show.m_fnCommandCallback( fake_command_t{ "+leaderboard", "4" }.command( ) );
-			const bool off = popup_cvar_t::open_calls == 2 && popup_cvar_t::show_calls == 2;
+			const bool off = popup_cvar_t::m_open_calls == 2 && popup_cvar_t::m_show_calls == 2;
 
 			// removing restores the callbacks.
 			popup.remove( );
@@ -244,9 +244,9 @@ namespace p2sr::tests {
 			popup_cvar_t cvar{ table };
 			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
 
-			sdk::ConCommand& show    = popup_cvar_t::show_command;
+			sdk::ConCommand& show    = popup_cvar_t::m_show_command;
 			show.m_fnCommandCallback = reinterpret_cast< sdk::ConCommand::FnCommandCallback_t >(
-			    reinterpret_cast< std::uintptr_t >( popup_cvar_t::not_code ) );
+			    reinterpret_cast< std::uintptr_t >( popup_cvar_t::m_not_code ) );
 			Events      events;
 			std::string why;
 			HideCmPopup popup;
@@ -255,7 +255,7 @@ namespace p2sr::tests {
 			const auto none    = []( void* ) -> sdk::ICvar* { return nullptr; };
 			const bool refused = popup.install( { &events, none, &keep_reason, nullptr, &why } ) &&
 			                     !popup.hook( engine_cvar ) && !popup.hooked( ) && !why.empty( ) &&
-			                     popup_cvar_t::open_command.m_fnCommandCallback == &popup_cvar_t::open;
+			                     popup_cvar_t::m_open_command.m_fnCommandCallback == &popup_cvar_t::open;
 
 			// so does a missing ICvar.
 			why.clear( );
@@ -325,15 +325,15 @@ namespace p2sr::tests {
 		// the engine's map command as ICvar finds it, with a callback that counts.
 		struct map_cvar_t {
 			void**            m_vmt;
-			static inline int calls{ };
+			static inline int m_calls{ };
 			static void       map( const sdk::CCommand& ) {
-                ++calls;
+                ++m_calls;
 			}
 
-			static inline sdk::ConCommand command{ "map", "", &map };
+			static inline sdk::ConCommand m_command{ "map", "", &map };
 
 			static void* __fastcall Find( void*, __edx, const char* name ) {
-				return std::strcmp( name, "map" ) == 0 ? &command : nullptr;
+				return std::strcmp( name, "map" ) == 0 ? &m_command : nullptr;
 			}
 		};
 
@@ -384,7 +384,7 @@ namespace p2sr::tests {
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &map_cvar_t::Find );
 			map_cvar_t cvar{ table };
-			map_cvar_t::calls = 0;
+			map_cvar_t::m_calls = 0;
 
 			engine_t engine;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
@@ -403,19 +403,19 @@ namespace p2sr::tests {
 			if( !wrap.install( sources ) || !wrap.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
-			sdk::ConCommand& map = map_cvar_t::command;
+			sdk::ConCommand& map = map_cvar_t::m_command;
 			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro4" }.command( ) );
-			const bool forwarded = map_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
+			const bool forwarded = map_cvar_t::m_calls == 0 && engine.m_commands.size( ) == 1 &&
 			                       engine.m_commands[ 0 ] == "disconnect; map sp_a1_intro4" && wrap.forwarded( ) == 1;
 
 			// the forwarded map, while the snapshot still says challenge mode.
 			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro4" }.command( ) );
-			const bool through = map_cvar_t::calls == 1 && engine.m_commands.size( ) == 1;
+			const bool through = map_cvar_t::m_calls == 1 && engine.m_commands.size( ) == 1;
 
 			// outside challenge mode it runs as it was.
 			engine.m_state.m_challenge_mode = false;
 			map.m_fnCommandCallback( fake_command_t{ "map", "sp_a1_intro5" }.command( ) );
-			const bool plain = map_cvar_t::calls == 2 && engine.m_commands.size( ) == 1;
+			const bool plain = map_cvar_t::m_calls == 2 && engine.m_commands.size( ) == 1;
 			wrap.remove( );
 
 			return forwarded && through && plain && map.m_fnCommandCallback == &map_cvar_t::map;
@@ -425,16 +425,16 @@ namespace p2sr::tests {
 		struct playdemo_cvar_t {
 			void** m_vmt;
 
-			static inline int calls{ };
+			static inline int m_calls{ };
 
 			static void playdemo( const sdk::CCommand& ) {
-				++calls;
+				++m_calls;
 			}
 
-			static inline sdk::ConCommand command{ "playdemo", "", &playdemo };
+			static inline sdk::ConCommand m_command{ "playdemo", "", &playdemo };
 
 			static void* __fastcall Find( void*, __edx, const char* name ) {
-				return std::strcmp( name, "playdemo" ) == 0 ? &command : nullptr;
+				return std::strcmp( name, "playdemo" ) == 0 ? &m_command : nullptr;
 			}
 		};
 
@@ -445,7 +445,7 @@ namespace p2sr::tests {
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &playdemo_cvar_t::Find );
 			playdemo_cvar_t cvar{ table };
-			playdemo_cvar_t::calls = 0;
+			playdemo_cvar_t::m_calls = 0;
 
 			engine_t engine;
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
@@ -464,11 +464,11 @@ namespace p2sr::tests {
 				return false;
 
 			// the map is left, and nothing more while it is there.
-			sdk::ConCommand&    playdemo = playdemo_cvar_t::command;
+			sdk::ConCommand&    playdemo = playdemo_cvar_t::m_command;
 			const frame_event_t frame{ 0, 0.0f, &engine.m_state };
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "my runs/a.dem" }.command( ) );
 			events.dispatch( frame );
-			const bool left = playdemo_cvar_t::calls == 0 && engine.m_commands.size( ) == 1 &&
+			const bool left = playdemo_cvar_t::m_calls == 0 && engine.m_commands.size( ) == 1 &&
 			                  engine.m_commands[ 0 ] == "disconnect";
 
 			// at the menu the demo plays, once.
@@ -483,13 +483,13 @@ namespace p2sr::tests {
 			copy_text( engine.m_state.m_map, sizeof( engine.m_state.m_map ), "sp_a1_intro3" );
 			engine.m_state.m_demo_playback = true;
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "b" }.command( ) );
-			const bool through = playdemo_cvar_t::calls == 2;
+			const bool through = playdemo_cvar_t::m_calls == 2;
 
 			// on a map without a name, or with one that would end the line early, too.
 			engine.m_state.m_demo_playback = false;
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo" }.command( ) );
 			playdemo.m_fnCommandCallback( fake_command_t{ "playdemo", "a;quit" }.command( ) );
-			const bool refused = playdemo_cvar_t::calls == 4 && engine.m_commands.size( ) == 2;
+			const bool refused = playdemo_cvar_t::m_calls == 4 && engine.m_commands.size( ) == 2;
 
 			wrap.remove( );
 			return left && plays && through && refused && playdemo.m_fnCommandCallback == &playdemo_cvar_t::playdemo;
@@ -498,15 +498,15 @@ namespace p2sr::tests {
 		// the engine's noclip command as ICvar finds it, with a callback that counts.
 		struct noclip_cvar_t {
 			void**            m_vmt;
-			static inline int calls{ };
+			static inline int m_calls{ };
 			static void       noclip( const sdk::CCommand& ) {
-                ++calls;
+                ++m_calls;
 			}
 
-			static inline sdk::ConCommand command{ "noclip", "", &noclip };
+			static inline sdk::ConCommand m_command{ "noclip", "", &noclip };
 
 			static void* __fastcall Find( void*, __edx, const char* name ) {
-				return std::strcmp( name, "noclip" ) == 0 ? &command : nullptr;
+				return std::strcmp( name, "noclip" ) == 0 ? &m_command : nullptr;
 			}
 		};
 
@@ -515,7 +515,7 @@ namespace p2sr::tests {
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &noclip_cvar_t::Find );
 			noclip_cvar_t cvar{ table };
-			noclip_cvar_t::calls = 0;
+			noclip_cvar_t::m_calls = 0;
 
 			bool   practice = false;
 			Events events;
@@ -530,17 +530,17 @@ namespace p2sr::tests {
 			if( !guard.install( sources ) || !guard.hook( reinterpret_cast< sdk::ICvar* >( &cvar ) ) )
 				return false;
 
-			sdk::ConCommand& noclip = noclip_cvar_t::command;
+			sdk::ConCommand& noclip = noclip_cvar_t::m_command;
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip" }.command( ) );
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip", "1" }.command( ) );
-			const bool refused = noclip_cvar_t::calls == 0;
+			const bool refused = noclip_cvar_t::m_calls == 0;
 
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip", "0" }.command( ) );
-			const bool lands = noclip_cvar_t::calls == 1;
+			const bool lands = noclip_cvar_t::m_calls == 1;
 
 			practice = true;
 			noclip.m_fnCommandCallback( fake_command_t{ "noclip" }.command( ) );
-			const bool flies = noclip_cvar_t::calls == 2;
+			const bool flies = noclip_cvar_t::m_calls == 2;
 
 			guard.remove( );
 
@@ -557,24 +557,24 @@ namespace p2sr::tests {
 
 		struct input_stack_fake_t {
 			void**                                          m_vmt;
-			static inline int                               pushed{ };
-			static inline std::vector< input_stack_call_t > calls;
+			static inline int                               m_pushed{ };
+			static inline std::vector< input_stack_call_t > m_calls;
 
 			static void* __fastcall push( void*, __edx ) {
-				calls.push_back( { 8, nullptr, false } );
-				return &pushed;
+				m_calls.push_back( { 8, nullptr, false } );
+				return &m_pushed;
 			}
 
 			static void __fastcall enable( void*, __edx, void* context, bool value ) {
-				calls.push_back( { 10, context, value } );
+				m_calls.push_back( { 10, context, value } );
 			}
 
 			static void __fastcall cursor_visible( void*, __edx, void* context, bool value ) {
-				calls.push_back( { 11, context, value } );
+				m_calls.push_back( { 11, context, value } );
 			}
 
 			static void __fastcall mouse_capture( void*, __edx, void* context, bool value ) {
-				calls.push_back( { 13, context, value } );
+				m_calls.push_back( { 13, context, value } );
 			}
 		};
 
@@ -587,7 +587,7 @@ namespace p2sr::tests {
 			table[ 11 ] = reinterpret_cast< void* >( &input_stack_fake_t::cursor_visible );
 			table[ 13 ] = reinterpret_cast< void* >( &input_stack_fake_t::mouse_capture );
 			input_stack_fake_t stack{ hidden_table( table ) };
-			input_stack_fake_t::calls.clear( );
+			input_stack_fake_t::m_calls.clear( );
 
 			// make each call.
 			auto* input   = reinterpret_cast< sdk::IInputStackSystem* >( &stack );
@@ -606,9 +606,9 @@ namespace p2sr::tests {
 			    { 10, context, true },
 			};
 
-			const std::vector< input_stack_call_t >& calls = input_stack_fake_t::calls;
+			const std::vector< input_stack_call_t >& calls = input_stack_fake_t::m_calls;
 
-			if( context != &input_stack_fake_t::pushed ||
+			if( context != &input_stack_fake_t::m_pushed ||
 			    calls.size( ) != sizeof( expected ) / sizeof( expected[ 0 ] ) )
 				return false;
 
@@ -645,11 +645,11 @@ namespace p2sr::tests {
 			auto*             panel  = reinterpret_cast< sdk::IPanel* >( &panels );
 			const sdk::VPANEL handle = 7;
 			panel->SetVisible( handle, true );
-			bool ok = panels.called( 1, number );
-			ok      = panel->IsVisible( handle ) && panels.called( 2, number ) && ok;
-			ok      = panel->GetChildCount( handle ) == 7 && panels.called( 3, number ) && ok;
-			ok      = panel->GetChild( handle, 2 ) == 7 && panels.called( 4, number ) && ok;
-			ok      = panel->GetName( handle ) == name && panels.called( 5, number ) && ok;
+			bool passed = panels.called( 1, number );
+			passed      = panel->IsVisible( handle ) && panels.called( 2, number ) && passed;
+			passed      = panel->GetChildCount( handle ) == 7 && panels.called( 3, number ) && passed;
+			passed      = panel->GetChild( handle, 2 ) == 7 && panels.called( 4, number ) && passed;
+			passed      = panel->GetName( handle ) == name && panels.called( 5, number ) && passed;
 
 			// the GameUI interface.
 			fake_object_t vgui;
@@ -657,9 +657,9 @@ namespace p2sr::tests {
 			vgui.m_table[ 2 + further ] = reinterpret_cast< void* >( &note0< 2 > );
 			vgui.m_results[ 1 ]         = number;
 			auto* engine_vgui           = reinterpret_cast< sdk::IEngineVGui* >( &vgui );
-			ok                          = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && ok;
-			ok                          = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && ok;
-			ok                          = ( &engine_vgui->ShowConsole ).m_slot == &vgui.m_table[ 16 + further ] && ok;
+			passed                      = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && passed;
+			passed                      = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && passed;
+			passed                      = ( &engine_vgui->ShowConsole ).m_slot == &vgui.m_table[ 16 + further ] && passed;
 
 			// the game console.
 			fake_object_t stock;
@@ -667,9 +667,9 @@ namespace p2sr::tests {
 			stock.m_table[ 5 + further ] = reinterpret_cast< void* >( &note0< 2 > );
 			auto* console                = reinterpret_cast< sdk::IGameConsole* >( &stock );
 			console->Hide( );
-			ok = stock.called( 1 ) && ok;
+			passed = stock.called( 1 ) && passed;
 
-			return !console->IsConsoleVisible( ) && stock.called( 2 ) && ok;
+			return !console->IsConsoleVisible( ) && stock.called( 2 ) && passed;
 		}
 
 		// what Steam called of a callback: 1 for an event, 2 for a call's result.

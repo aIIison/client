@@ -38,7 +38,7 @@
 				<div class="stat-line"><span>Chambers</span><span class="stat-line-value late">{{ maps_ranked }}</span></div>
 			</div>
 		</div>
-		<span class="body-s text-3 swap" data-class-hidden="standing_known || standing_waiting">Your points and places show here once the boards answer.</span>
+		<div class="empty-state swap" data-class-hidden="standing_known || standing_waiting">Your points and places show here once the boards answer.</div>
 	</div>
 
 	<div class="divider"/>

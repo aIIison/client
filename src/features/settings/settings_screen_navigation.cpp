@@ -1,5 +1,3 @@
-// the navigation every Settings page shows: its pages, the page and sub-section open, and going from
-// one to the next.
 #include "settings_screen.h"
 
 #include "text.h"
@@ -9,6 +7,8 @@
 #include <cstring>
 #include <utility>
 
+// the navigation every Settings page shows: its pages, the page and sub-section open, and going from
+// one to the next.
 namespace p2sr::settings {
 	namespace {
 		const ui_field_t page_fields[]{
@@ -266,6 +266,7 @@ namespace p2sr::settings {
 		navigation_t* slot = slot_of( model );
 		if( !slot || subsection < 0 || m_search.searching( ) )
 			return;
+
 		if( slot->m_subsection == subsection )
 			return;
 
@@ -297,6 +298,14 @@ namespace p2sr::settings {
 
 		page->m_sections = std::max( count, 0 );
 		return true;
+	}
+
+	bool SettingsScreen::add_own_page( ui_model_t model, const char* id, const char* label, const char* screen,
+	                                   std::int32_t sections, const search_source_t& search ) {
+		if( !bind_navigation( model ) || !bind_search( model ) )
+			return false;
+
+		return add_page( id, label, screen ) && set_page_sections( id, sections ) && add_search_source( id, search );
 	}
 
 	// -- going from page to page --
@@ -336,6 +345,7 @@ namespace p2sr::settings {
 	bool SettingsScreen::show_list_end( std::size_t page ) {
 		if( !show_list_page( page ) )
 			return false;
+
 		if( *m_model.section_count( ) == 0 )
 			return true;
 

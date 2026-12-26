@@ -5,6 +5,7 @@
 #include "checkpoints.h"
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
+#include "display_format.h"
 #include "text.h"
 #include "ticks.h"
 
@@ -364,7 +365,7 @@ namespace p2sr::boards {
 
 	run_status_t Boards::run_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
 	                               std::size_t size ) {
-		return slot_demo( m_ghost_demo, map, comparison, robot, path, size, nullptr );
+		return slot_demo( m_ghost_demo, { map, comparison, robot, path, size, nullptr } );
 	}
 
 	run_status_t Boards::partner_demo( const char* map, timer::comparison_t comparison, robot_t robot, char* path,
@@ -388,7 +389,8 @@ namespace p2sr::boards {
 		if( board->m_known && board->m_entries.empty( ) )
 			return run_status_t::no_demo;
 
-		return slot_demo( m_partner_demo[ robot == robot_t::blue ? 0 : 1 ], map, comparison, robot, path, size, ticks );
+		demo_slot_t& slot = m_partner_demo[ robot == robot_t::blue ? 0 : 1 ];
+		return slot_demo( slot, { map, comparison, robot, path, size, ticks } );
 	}
 
 	void Boards::retry_partner_demo( ) {
@@ -416,17 +418,16 @@ namespace p2sr::boards {
 		}
 	}
 
-	run_status_t Boards::slot_demo( demo_slot_t& slot, const char* map, timer::comparison_t comparison, robot_t robot,
-	                                char* path, std::size_t size, std::int32_t* ticks ) {
-		map_board_t* board = enabled_board( map );
-		if( !board || !path || size == 0 )
+	run_status_t Boards::slot_demo( demo_slot_t& slot, const wanted_demo_t& wanted ) {
+		map_board_t* board = enabled_board( wanted.m_map );
+		if( !board || !wanted.m_path || wanted.m_size == 0 )
 			return run_status_t::unknown;
 
 		// which run is compared against?
 		const std::size_t index = board_index( *board );
 		picked_run_t      run{ };
-		const bool        own   = comparison == timer::comparison_t::personal_best;
-		const bool        found = own ? own_run( index, run ) : compared_run( index, comparison, run );
+		const bool        own   = wanted.m_comparison == timer::comparison_t::personal_best;
+		const bool        found = own ? own_run( index, run ) : compared_run( index, wanted.m_comparison, run );
 		if( !found )
 			return run_status_t::unknown;
 
@@ -434,12 +435,12 @@ namespace p2sr::boards {
 
 		// the demo of the player who was the same robot. until a demo of the
 		// run says who was which, either may be the one.
-		const leaderboard::board_entry_t* coop = robot != robot_t::none ? demo_entry( index, key.m_demo ) : nullptr;
+		const leaderboard::board_entry_t* coop = wanted.m_robot != robot_t::none ? demo_entry( index, key.m_demo ) : nullptr;
 		if( coop && coop->m_runner_count < 2 )
 			coop = nullptr;
 
 		if( coop && coop->m_roles )
-			key.m_demo = coop->m_runners[ robot == robot_t::blue ? 0 : 1 ].m_demo_id;
+			key.m_demo = coop->m_runners[ wanted.m_robot == robot_t::blue ? 0 : 1 ].m_demo_id;
 
 		if( key.m_demo == 0 )
 			return run_status_t::no_demo;
@@ -457,10 +458,10 @@ namespace p2sr::boards {
 			if( coop && !coop->m_roles )
 				return run_status_t::no_demo;
 
-			copy_text( path, size, slot.m_path.c_str( ) );
+			copy_text( wanted.m_path, wanted.m_size, slot.m_path.c_str( ) );
 
-			if( ticks )
-				*ticks = run.m_ticks;
+			if( wanted.m_ticks )
+				*wanted.m_ticks = run.m_ticks;
 
 			return run_status_t::ready;
 		}
@@ -686,7 +687,7 @@ namespace p2sr::boards {
 		for( std::size_t split = 0; run && run->m_status == run_status_t::ready && split < run->m_splits.size( ); ++split ) {
 			char       time[ 16 ];
 			const auto used = std::strlen( line );
-			timer::format_time( run->m_splits[ split ].m_ticks, time, sizeof( time ) );
+			display::format_time( run->m_splits[ split ].m_ticks, time, sizeof( time ) );
 			std::snprintf( line + used, size - used, "%s%s %s", split == 0 ? "; " : ", ", run->m_splits[ split ].m_name,
 			               time );
 		}

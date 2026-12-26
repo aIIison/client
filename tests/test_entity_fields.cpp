@@ -102,7 +102,6 @@ namespace p2sr::tests {
 
 		// a field found by name in a data map or its base maps, only with the type asked for.
 		bool test_field_offset( ) {
-
 			// a class with one field and two more in its base.
 			const sdk::typedescription_t root_fields[]{ data_field( "m_takedamage", sdk::FIELD_CHARACTER, 0x23e ),
 			                                            data_field( "m_flGravity", sdk::FIELD_FLOAT, 0x318 ) };
@@ -123,7 +122,6 @@ namespace p2sr::tests {
 		// CBaseEntity's fields are its own map's, whatever a class made from it calls its fields; one that is missing
 		// or of another type stays unknown.
 		bool test_server_entity_fields( ) {
-
 			// the base has its flags, its box in an embedded structure and a name of the wrong type; the class on top
 			// has flags of its own.
 			const sdk::typedescription_t box_fields[]{ data_field( "m_vecMins", sdk::FIELD_VECTOR, 0x8 ),
@@ -154,7 +152,6 @@ namespace p2sr::tests {
 
 		// the player's, a portal's and a portal gun's own fields, read from an entity laid out to match.
 		bool test_server_class_fields( ) {
-
 			// the player's statistics and funnel are in embedded structures.
 			const sdk::typedescription_t stats_fields[]{ data_field( "iNumPortalsPlaced", sdk::FIELD_INTEGER, 0x4 ) };
 			const sdk::datamap_t         stats{ stats_fields, 1, "PortalPlayerStatistics_t", nullptr };
@@ -266,7 +263,6 @@ namespace p2sr::tests {
 		// a server entity's field by name, from a fake data map: int, bool, rounded float and handles, from the class
 		// or its base; false for an unknown field, another type and a null entity.
 		bool test_entity_field( ) {
-
 			// a data map with a base map, and an entity laid out to match.
 			const sdk::typedescription_t root_fields[]{ data_field( "m_bDisabled", sdk::FIELD_BOOLEAN, 0x10 ),
 			                                            data_field( "m_vecOrigin", sdk::FIELD_VECTOR, 0x20 ),
@@ -319,7 +315,6 @@ namespace p2sr::tests {
 		// a dotted name goes through embedded structures, their base maps included; the value is read from the entity's
 		// start.
 		bool test_embedded_field( ) {
-
 			// data maps two structures deep, the middle one reached through a base map.
 			const sdk::typedescription_t deep_fields[]{ data_field( "m_nCount", sdk::FIELD_INTEGER, 0x4 ) };
 			const sdk::datamap_t         deep{ deep_fields, 1, "deep", nullptr };

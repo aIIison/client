@@ -252,9 +252,8 @@ namespace p2sr::tests {
 			run.gate( "one", gate_kind_t::portal, 5, -1, { }, 1, source );
 			run.gate( "two", gate_kind_t::portal, made, -1, { }, 1, source + 1 );
 		}
-		else if( made >= 0 ) {
+		else if( made >= 0 )
 			run.gate( "projector", gate_kind_t::projector, made, -1, { }, 0, 61 );
-		}
 
 		run.m_demo.m_carriers.push_back(
 		    { 40, -1, partner_entity, demos::carrier_kind_t::bridge, bridge_entity, 61, source } );

@@ -147,11 +147,19 @@ namespace p2sr::os {
 		}
 
 		for( HMODULE module : modules ) {
-			const std::string path = file_name( module );
+			// Windows unloads libraries of its own from other threads: held, this one can't go before the callback is done.
+			HMODULE held{ };
+			if( !GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast< LPCWSTR >( module ),
+			                         &held ) )
+				continue;
 
-			const module_info_t information{ reinterpret_cast< std::uintptr_t >( module ), image_size( module ),
+			const std::string   path = file_name( held );
+			const module_info_t information{ reinterpret_cast< std::uintptr_t >( held ), image_size( held ),
 			                                 path.c_str( ) };
-			if( !callback( information, context ) )
+			const bool          goes_on = callback( information, context );
+			FreeLibrary( held );
+
+			if( !goes_on )
 				return;
 		}
 	}

@@ -50,20 +50,20 @@ namespace p2sr {
 		void draw_frame( ) noexcept;
 
 		// what the console calls.
-		static void TeleportCommand( const sdk::CCommand& command );
-		static void DriveCommand( const sdk::CCommand& command );
-		static void ProjectCommand( const sdk::CCommand& command );
-		static void DrawCommand( const sdk::CCommand& command );
-		static void EventsCommand( const sdk::CCommand& command );
-		static void PauseTraceCommand( const sdk::CCommand& command );
-		static void BindsCommand( const sdk::CCommand& command );
-		static void VideoModeCommand( const sdk::CCommand& command );
-		static void AliasCommand( const sdk::CCommand& command );
-		static void EntityFieldCommand( const sdk::CCommand& command );
-		static void PaintCommand( const sdk::CCommand& command );
-		static void SweepCommand( const sdk::CCommand& command );
-		static void CoopCommand( const sdk::CCommand& command );
-		static void ClientPlayerCommand( const sdk::CCommand& command );
+		static void teleport_command( const sdk::CCommand& command );
+		static void drive_command( const sdk::CCommand& command );
+		static void project_command( const sdk::CCommand& command );
+		static void draw_command( const sdk::CCommand& command );
+		static void events_command( const sdk::CCommand& command );
+		static void pause_trace_command( const sdk::CCommand& command );
+		static void binds_command( const sdk::CCommand& command );
+		static void video_mode_command( const sdk::CCommand& command );
+		static void alias_command( const sdk::CCommand& command );
+		static void entity_field_command( const sdk::CCommand& command );
+		static void paint_command( const sdk::CCommand& command );
+		static void sweep_command( const sdk::CCommand& command );
+		static void coop_command( const sdk::CCommand& command );
+		static void client_player_command( const sdk::CCommand& command );
 
 	private:
 		// p2sr_debug_drive's walk.
@@ -73,7 +73,7 @@ namespace p2sr {
 			std::int32_t m_ticks{ };
 		};
 
-		static bool DriveSource( void* context, std::int32_t tick, player_command_t& command );
+		static bool drive_source( void* context, std::int32_t tick, player_command_t& command );
 		static void pause_trace_frame( void* context, const frame_event_t& event );
 
 		// asks the gate: for what changes something, and for what prints live gameplay.

@@ -1,8 +1,7 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "segments.h"
 
 #include "address_space.h"
+#include "memory_page.h"
 #include "module.h"
 #include "os.h"
 #include "snapshot_memory.h"
@@ -10,12 +9,10 @@
 #include <algorithm>
 #include <cstring>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::segments {
 
 	namespace {
-
-		constexpr std::size_t page{ 0x1000 };
-		constexpr std::size_t max_reservations{ 512 };
 
 		struct span_t {
 			std::uintptr_t m_start;
@@ -48,7 +45,7 @@ namespace p2sr::savestates::segments {
 
 				// whole pages, from the first one the game can write.
 				const std::uintptr_t base  = section.m_base.as< std::uintptr_t >( );
-				const std::uintptr_t end   = ( base + section.m_size + page - 1 ) & ~( page - 1 );
+				const std::uintptr_t end   = ( base + section.m_size + os::page_bytes - 1 ) & ~( os::page_bytes - 1 );
 				const std::uintptr_t start = first_writable( base, end );
 				if( start < end )
 					g_sections[ g_section_count++ ] = span_t{ start, end };
@@ -66,7 +63,7 @@ namespace p2sr::savestates::segments {
 		// be stopped.
 		class ReservedRuns {
 		public:
-			ReservedRuns( ) : m_count{ address_space::reservations( m_reservations, max_reservations ) } {
+			ReservedRuns( ) : m_count{ address_space::reservations( m_reservations, address_space::max_reservations ) } {
 			}
 
 			// the next run; false after the last one.
@@ -96,7 +93,7 @@ namespace p2sr::savestates::segments {
 			}
 
 		private:
-			address_space::reservation_t m_reservations[ max_reservations ];
+			address_space::reservation_t m_reservations[ address_space::max_reservations ];
 			std::size_t                  m_count;
 			std::size_t                  m_index{ };
 			std::size_t                  m_done{ };  // how much of the current reservation was walked

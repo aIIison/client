@@ -21,12 +21,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 $script:failed = $false
-function Test-Check([string]$Name, [bool]$Passed, [string]$Detail) {
-    if ($Passed) { Write-Host "ok: $Name" } else { Write-Host "FAIL: $Name ($Detail)"; $script:failed = $true }
-}
 
 function Get-Script {
     # the menu, its Practice screen, and the point from its list, whose entries are counted from 1.

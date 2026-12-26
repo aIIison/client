@@ -41,7 +41,7 @@ namespace p2sr {
 	}
 
 	bool SpawnPacer::tick( std::int32_t tick, std::uint8_t life_state, std::int32_t& next_think ) noexcept {
-		if( life_state == life_alive ) {
+		if( life_state == sdk::LIFE_ALIVE ) {
 			m_held_think = 0;
 			return false;
 		}
@@ -69,7 +69,7 @@ namespace p2sr {
 
 	void SpawnPacer::thought( std::uint8_t life_state, std::int32_t& next_think ) noexcept {
 		// respawned: the drop's commands run on consecutive ticks from here.
-		if( life_state == life_alive ) {
+		if( life_state == sdk::LIFE_ALIVE ) {
 			m_drop_tick_base = m_think_tick;
 			return;
 		}
@@ -84,7 +84,7 @@ namespace p2sr {
 	bool SpawnPacer::announce( std::int32_t tick, std::uint8_t life_state ) noexcept {
 		// the start tick: pace the drop, or let go when the respawn didn't come.
 		if( m_phase == phase_t::hold && tick >= m_schedule.m_start_tick ) {
-			if( life_state == life_alive )
+			if( life_state == sdk::LIFE_ALIVE )
 				m_phase = phase_t::run;
 			else
 				stop( );
@@ -99,7 +99,7 @@ namespace p2sr {
 		if( m_phase != phase_t::none || !m_held_think )
 			return false;
 
-		if( life_state != life_respawnable || m_last_command <= 0 )
+		if( life_state != sdk::LIFE_RESPAWNABLE || m_last_command <= 0 )
 			return false;
 
 		// orange has to hear of it early enough.

@@ -1,18 +1,14 @@
 #include "run/ghost.h"
 
+#include "colour.h"
 #include "maths.h"
+#include "vector_maths.h"
 
 #include <cmath>
 
 // how the ghost looks: the run it stands for, its colour, and the trail, figure, model pose and label in it.
 namespace p2sr::ghost {
-	namespace {
-		// the WR's colour: the theme's gold (#F2C14E, src/ui/theme/README.md),
-		// the colour of a gold split.
-		constexpr std::uint32_t gold_colour{ 0xFFF2C14Eu };
-	}
-
-	// ---- the run it stands for ------------------------------------------------------
+	// -- the run it stands for --
 
 	race_t race_for( timer::comparison_t comparison, bool pb_from_board ) noexcept {
 		switch( comparison ) {
@@ -50,7 +46,7 @@ namespace p2sr::ghost {
 	std::uint32_t race_colour( race_t race ) noexcept {
 		switch( race ) {
 		case race_t::world_record:
-			return gold_colour;
+			return overlay::gold;
 		case race_t::board_run:
 			return overlay::mint;
 		default:
@@ -73,7 +69,7 @@ namespace p2sr::ghost {
 		}
 	}
 
-	// ---- the shapes ------------------------------------------------------------------
+	// -- the shapes --
 
 	namespace {
 		// the figure, in units over the feet: a body as tall as the standing player's shoulders and as wide as its
@@ -97,18 +93,17 @@ namespace p2sr::ghost {
 
 		// in the race's colour (race_colour): a flat fill at half opacity,
 		// an outline halfway to white, and the trail.
-		constexpr std::uint32_t fill_alpha{ 0x80u };
-		constexpr std::uint32_t rim_alpha{ 0xE6u };
-		constexpr std::uint32_t trail_alpha{ 0x80u };
+		constexpr std::int32_t fill_alpha{ 0x80 };
+		constexpr std::int32_t rim_alpha{ 0xE6 };
+		constexpr std::int32_t trail_alpha{ 0x80 };
+
+		// a ghost slower than this stands, in units a second.
+		constexpr float moving_speed{ 15.0f };
 
 		// one channel of a colour (shift 16 red, 8 green, 0 blue) times scale.
 		std::uint32_t channel( std::uint32_t colour, std::uint32_t shift, float scale ) noexcept {
 			return static_cast< std::uint32_t >( static_cast< float >( ( colour >> shift ) & 0xFFu ) * scale + 0.5f )
 			       << shift;
-		}
-
-		std::uint32_t with_alpha( std::uint32_t colour, std::uint32_t alpha ) noexcept {
-			return ( colour & 0x00FFFFFFu ) | ( alpha << 24 );
 		}
 
 		// halfway to white.
@@ -126,24 +121,14 @@ namespace p2sr::ghost {
 		// about half its brightness to look like the trail.
 		std::uint32_t model_colour( race_t race ) noexcept {
 			const std::uint32_t colour = race_colour( race );
-			return ( fill_alpha << 24 ) | channel( colour, 16, 0.5f ) | channel( colour, 8, 0.5f ) |
-			       channel( colour, 0, 0.5f );
+			const std::uint32_t tint   = channel( colour, 16, 0.5f ) | channel( colour, 8, 0.5f ) |
+			                           channel( colour, 0, 0.5f );
+
+			return with_alpha( tint, fill_alpha );
 		}
 
 		vector_t above( const vector_t& feet, float height ) noexcept {
 			return { feet.m_x, feet.m_y, feet.m_z + height };
-		}
-
-		// 0 at from, 1 at to, eased in between.
-		float smooth( float from, float to, float value ) noexcept {
-			float fraction = ( value - from ) / ( to - from );
-
-			if( fraction < 0.0f )
-				fraction = 0.0f;
-			else if( fraction > 1.0f )
-				fraction = 1.0f;
-
-			return fraction * fraction * ( 3.0f - 2.0f * fraction );
 		}
 	}
 
@@ -154,10 +139,10 @@ namespace p2sr::ghost {
 		pose.m_yaw      = sample.m_angles.m_y;
 
 		// which way it moves, seen from where it faces.
-		const float speed  = std::sqrt( velocity.m_x * velocity.m_x + velocity.m_y * velocity.m_y );
-		const bool  moving = speed > 15.0f;
+		const float speed  = across( velocity );
+		const bool  moving = speed > moving_speed;
 		if( moving ) {
-			const float yaw = pose.m_yaw * pi / 180.0f;
+			const float yaw = pose.m_yaw * radians_per_degree;
 			const float x   = velocity.m_x / speed;
 			const float y   = velocity.m_y / speed;
 			pose.m_move_x   = x * std::cos( yaw ) + y * std::sin( yaw );
@@ -198,7 +183,8 @@ namespace p2sr::ghost {
 	float ghost_opacity( float distance ) noexcept {
 		// gone within 32 units (the camera is inside it), whole from 112;
 		// from 768 out it fades to half by 2560.
-		return smooth( 32.0f, 112.0f, distance ) * ( 1.0f - 0.5f * smooth( 768.0f, 2560.0f, distance ) );
+		return overlay::smooth( 32.0f, 112.0f, distance ) *
+		       ( 1.0f - 0.5f * overlay::smooth( 768.0f, 2560.0f, distance ) );
 	}
 
 	void draw_trail( WorldDraw& draw, const vector_t& position, const vector_t* trail, std::size_t trail_count,
@@ -223,7 +209,8 @@ namespace p2sr::ghost {
 	                  race_t race ) noexcept {
 		const std::uint32_t colour = race_colour( race );
 		const std::uint32_t fill   = scale_alpha( with_alpha( colour, fill_alpha ), opacity );
-		const std::uint32_t rim    = scale_alpha( with_alpha( lighter( colour ), rim_alpha ), opacity );
+		const std::uint32_t edge   = with_alpha( lighter( colour ), rim_alpha );
+		const std::uint32_t rim    = scale_alpha( edge, opacity );
 
 		// the body, then the head.
 		const vector_t head = above( position, ducked ? ducked_head_height : head_height );

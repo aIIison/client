@@ -136,11 +136,9 @@ namespace p2sr::cm {
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 
-		// what the events with arguments of their own do.
+		// what the document's events call.
 		void chapter_event( std::int32_t chapter );
-		void search_event( const char* const* arguments, std::size_t count );
-		void searching_event( const char* const* arguments, std::size_t count );
-		void key_event( const char* const* arguments, std::size_t count );
+		void focus_search( bool focused );  // while it has the focus, letters are its own
 
 		// start the selected chamber in the mode the player is in.
 		bool start_selected( );

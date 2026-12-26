@@ -76,6 +76,7 @@ namespace p2sr::coop {
 		// only a host with a run going has a level to send.
 		if( m_role != coop_role_t::host || !m_host_fullgame.m_running )
 			return;
+
 		if( !timer || timer->state( ) != timer::timer_state_t::running )
 			return;
 
@@ -216,6 +217,7 @@ namespace p2sr::coop {
 		const guest_fullgame_t& run = m_guest_fullgame;
 		if( static_cast< std::size_t >( line.m_splits ) < run.m_applied )
 			return true;
+
 		if( !run.m_level )
 			return false;
 

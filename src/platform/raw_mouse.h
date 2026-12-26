@@ -249,19 +249,19 @@ namespace p2sr {
 
 		static RawMouse* m_instance;
 
-		sdk::InputSystemMouse* m_input{ };           // Windows
-		sdk::CSDLMgr*          m_launcher{ };        // Linux
-		sdk::CSDLMgr**         m_launcher_place{ };  // where the engine keeps it
-		sdk::ICvar*            m_cvar{ };
-		const sdk::ConVar*     m_raw_input{ };  // null until the client registers it
-		std::uint32_t          m_lookup_polls{ };
-		os::RawInputThread     m_thread;
-		os::RawMouseDeltas     m_pending;  // the thread adds, PollInputState takes
-		RawMouseLatch          m_latch;
-		CountDivider           m_divider;
-		bool                   m_wanted{ };   // the row is on
-		bool                   m_running{ };  // the thread holds the mouse
-		bool                   m_start_failed{ };
+		sdk::CInputSystem* m_input{ };           // Windows
+		sdk::CSDLMgr*      m_launcher{ };        // Linux
+		sdk::CSDLMgr**     m_launcher_place{ };  // where the engine keeps it
+		sdk::ICvar*        m_cvar{ };
+		const sdk::ConVar* m_raw_input{ };  // null until the client registers it
+		std::uint32_t      m_lookup_polls{ };
+		os::RawInputThread m_thread;
+		os::RawMouseDeltas m_pending;  // the thread adds, PollInputState takes
+		RawMouseLatch      m_latch;
+		CountDivider       m_divider;
+		bool               m_wanted{ };   // the row is on
+		bool               m_running{ };  // the thread holds the mouse
+		bool               m_start_failed{ };
 
 		// where the client's two dropped reads return to (Windows).
 		const void*   m_taken_return{ };

@@ -48,8 +48,8 @@ namespace p2sr::recorded_partner {
 	// the other portal of a portal's owner, open at a tick; null for none.
 	const demos::gate_t* paired( const std::vector< demos::gate_t >& gates, const demos::gate_t& one,
 	                             std::int32_t tick ) noexcept;
-	// the earlier close at or after k of a pair, the gate that closes then; null for none.
-	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept;
+	// the earlier close at or after a tick of a pair, the gate that closes then; null for none.
+	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t tick ) noexcept;
 	// a gate a robot can wait at: a door, fizzler, mover or projector.
 	bool waited_gate( demos::gate_kind_t kind ) noexcept;
 

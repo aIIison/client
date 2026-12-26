@@ -301,18 +301,21 @@ namespace p2sr::workshop {
 		}
 
 	private:
+		// workshop_account.cpp: what needs the player's Steam account: subscribing, voting, a map's details.
+		// workshop_list.cpp: asking for a list, and the search.
+		// workshop_view.cpp: what the page shows.
+
 		// install( )'s steps.
 		void bind_list( model_binder_t& bind );
 		void bind_card( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
 
 		// what the document's events send.
-		static void on_key( void* context, const char* const* arguments, std::size_t count );
-		void        pick_list( std::int32_t list );
-		void        pick_players( std::int32_t players );
-		void        focus_search( std::int32_t focused );
-		void        scroll( std::int32_t first );
-		void        press_vote( std::int32_t vote );
+		void pick_list( std::int32_t list );
+		void pick_players( std::int32_t players );
+		void focus_search( std::int32_t focused );
+		void scroll( std::int32_t first );
+		void press_vote( std::int32_t vote );
 
 		bool show( bool returning );
 		void on_returned( );

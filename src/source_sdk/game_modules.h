@@ -15,6 +15,10 @@ namespace p2sr::sdk {
 		inline constexpr const char* server{ os::linux_build ? "server.so" : "server.dll" };
 		inline constexpr const char* material_system{ os::linux_build ? "materialsystem.so" : "materialsystem.dll" };
 		inline constexpr const char* shader_api{ os::linux_build ? "shaderapivk.so" : "shaderapivk.dll" };
+
+		// the renderer without -vulkan. on Linux it is the OpenGL one.
+		inline constexpr const char* other_shader_api{ os::linux_build ? "shaderapidx9.so" : "shaderapidx9.dll" };
+
 		inline constexpr const char* input_system{ os::linux_build ? "inputsystem.so" : "inputsystem.dll" };
 		inline constexpr const char* tier0{ os::linux_build ? "libtier0.so" : "tier0.dll" };
 		inline constexpr const char* vstdlib{ os::linux_build ? "libvstdlib.so" : "vstdlib.dll" };
@@ -23,6 +27,7 @@ namespace p2sr::sdk {
 		inline constexpr const char* matchmaking{ os::linux_build ? "matchmaking.so" : "matchmaking.dll" };
 		inline constexpr const char* steam_api{ os::linux_build ? "libsteam_api.so" : "steam_api.dll" };
 		inline constexpr const char* dxvk{ os::linux_build ? "libdxvk_d3d9.so" : "dxvk_d3d9.dll" };
+		inline constexpr const char* d3d9{ "d3d9.dll" };  // Windows' own
 		inline constexpr const char* vulkan{ os::linux_build ? "libvulkan.so.1" : "vulkan-1.dll" };
 		inline constexpr const char* audio{ os::linux_build ? "vaudio_miles.so" : "vaudio_miles.dll" };
 		inline constexpr const char* bink{ os::linux_build ? "valve_avi.so" : "binkw32.dll" };
@@ -86,6 +91,11 @@ namespace p2sr::sdk {
 
 	inline Module steam_api( ) {
 		return known( module_files::steam_api );
+	}
+
+	// the videos' decoder: Bink itself on Windows, and the engine's module with it in on Linux.
+	inline Module bink( ) {
+		return known( module_files::bink );
 	}
 
 	// the MP3 decoders.

@@ -1,4 +1,3 @@
-// a row's other values in certain places, and what stands in for a plain row's own.
 #include "feature_rows.h"
 #include "game_options/cvar_rows.h"
 #include "settings_model.h"
@@ -7,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+// a row's other values in certain places, and what stands in for a plain row's own.
 namespace p2sr::settings {
 	namespace {
 		// rows that say how much is kept on disk: a stand-in value, lower than the player's, would delete
@@ -102,6 +102,7 @@ namespace p2sr::settings {
 		// a switch over several rows, or a feature's own row?
 		if( setting == m_performance || group_index( setting ) != max_groups )
 			return false;
+
 		if( feature_of( setting ) != feature_t::count )
 			return false;
 
@@ -375,6 +376,7 @@ namespace p2sr::settings {
 		const setting_info_t& info = *m_config->info( setting );
 		if( info.m_type == setting_type_t::toggle )
 			return m_config->set_toggle( setting, false );
+
 		if( info.m_type == setting_type_t::integer )
 			return m_config->set_integer( setting, static_cast< std::int32_t >( std::lround( info.m_default ) ) );
 

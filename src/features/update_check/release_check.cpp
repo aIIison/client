@@ -92,7 +92,7 @@ namespace p2sr::update_check {
 		}
 
 		bool write_cache( const std::string& path, const cache_t& cache ) {
-			json::writer_t out;
+			json::Writer out;
 
 			// the members read_cache reads.
 			out.begin_object( );
@@ -528,6 +528,44 @@ namespace p2sr::update_check {
 		return true;
 	}
 
+	// -- a start's check --
+
+	namespace {
+		// what the last answer says of the version that runs.
+		void show_answer( const cache_t& cache, bool newer, check_result_t& result ) {
+			if( newer )
+				result.m_state = update_state_t::newer;
+			else
+				result.m_state = cache.m_reached ? update_state_t::current : update_state_t::unreachable;
+
+			result.m_latest  = cache.m_latest;
+			result.m_page    = cache.m_page;
+			result.m_problem = cache.m_reached ? std::string{ } : cache.m_problem;
+		}
+
+		// a newer version installs itself: it is staged already, or it is downloaded now (release, null when this start
+		// has no answer). false when the game closed mid-download.
+		bool install_newer( const check_options_t& options, const release_t* release, bool staged,
+		                    check_result_t& result ) {
+			if( staged ) {
+				result.m_state = update_state_t::staged;
+				return true;
+			}
+
+			bool cancelled = false;
+			if( release && stage_release( options, *release, result.m_install_problem, cancelled ) ) {
+				result.m_state      = update_state_t::staged;
+				result.m_staged_now = true;
+				return true;
+			}
+
+			if( cancelled )
+				result.m_install_problem.clear( );
+
+			return !cancelled;
+		}
+	}
+
 	bool check( const char* user_data, const check_options_t& options, check_result_t& result ) {
 		result = { };
 
@@ -559,14 +597,7 @@ namespace p2sr::update_check {
 		}
 
 		const bool newer = newer_version( cache.m_latest.c_str( ), options.m_current );
-		if( newer )
-			result.m_state = update_state_t::newer;
-		else
-			result.m_state = cache.m_reached ? update_state_t::current : update_state_t::unreachable;
-
-		result.m_latest  = cache.m_latest;
-		result.m_page    = cache.m_page;
-		result.m_problem = cache.m_reached ? std::string{ } : cache.m_problem;
+		show_answer( cache, newer, result );
 
 		// what the boot did at this start, and what is staged for the next.
 		const std::string folder = options.m_client_folder ? options.m_client_folder : "";
@@ -577,24 +608,13 @@ namespace p2sr::update_check {
 			staged = waiting_version( folder, options.m_current );
 		}
 
-		// a newer one installs itself, when it may.
+		// a newer one installs itself, when it may. the game closed mid-download: the next start tries again.
 		const bool may_install = options.m_install && !folder.empty( ) && options.m_package;
 		if( newer && may_install ) {
-			bool cancelled = false;
+			const bool waits = staged == cache.m_latest;
 
-			// it is waiting already, or it is downloaded now.
-			if( staged == cache.m_latest ) {
-				result.m_state = update_state_t::staged;
-			}
-			else if( fetched && stage_release( options, release, result.m_install_problem, cancelled ) ) {
-				result.m_state      = update_state_t::staged;
-				result.m_staged_now = true;
-			}
-			else if( cancelled ) {
-				// the game closed mid-download: the next start tries again.
+			if( !install_newer( options, fetched ? &release : nullptr, waits, result ) )
 				cache.m_checked_at = checked_at;
-				result.m_install_problem.clear( );
-			}
 		}
 
 		result.m_checked_at = cache.m_checked_at;

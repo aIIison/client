@@ -13,9 +13,34 @@ namespace p2sr {
 	std::uint32_t scale_alpha( std::uint32_t colour, float factor ) noexcept;
 
 	namespace overlay {
+		// the overlay's theme colours (src/ui/theme/README.md), 0xAARRGGBB.
+		inline constexpr std::uint32_t accent{ 0xFF5B9DFF };  // the accent, and focus
+		inline constexpr std::uint32_t mint{ 0xFF7FD1B9 };    // success
+		inline constexpr std::uint32_t orange{ 0xFFFF9A4D };  // behind
+		inline constexpr std::uint32_t gold{ 0xFFF2C14E };    // a gold split, and the world record
+		inline constexpr std::uint32_t text{ 0xFFECEDEF };
+
+		// the pixels one dp takes on a screen this high, as on the HUD (ui_hud_dp_ratio, ui/ui_scale.h).
+		constexpr float dp( float screen_height ) noexcept {
+			constexpr float dp_height{ 900.0f };
+			return screen_height > 0.0f ? screen_height / dp_height : 1.0f;
+		}
+
 		// how the UI moves (docs/style.md, Motion): 0.12 s, quadratic-out.
 		inline constexpr float fade_seconds{ 0.12f };
 		float                  ease_out( float progress ) noexcept;
+
+		// the time a fade goes on by, given the time since the last frame: after a pause one frame's worth, so nothing
+		// jumps.
+		constexpr double frame_seconds( double elapsed ) noexcept {
+			constexpr double longest_frame{ 0.25 };
+			constexpr double usual_frame{ 1.0 / 60.0 };
+
+			return elapsed < 0.0 || elapsed > longest_frame ? usual_frame : elapsed;
+		}
+
+		// anything weaker can't be seen: it is less than one step of an 8 bit channel's 255.
+		inline constexpr float least_opacity{ 0.004f };
 
 		// what a wall hides (docs/style.md): fills keep hidden_fill of their strength, edges hidden_edge and dashed,
 		// dash_length dp drawn in every dash_period dp along the edge.

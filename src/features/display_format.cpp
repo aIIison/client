@@ -29,12 +29,12 @@ namespace p2sr::display {
 			timer::format_time( ticks, buffer, size, interval_per_tick );
 	}
 
-	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size,
-	                 bool& behind ) noexcept {
+	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind,
+	                 float interval_per_tick ) noexcept {
 		std::int64_t gap{ };
 		behind = false;
 
-		if( !timer::delta_centiseconds( ticks, reference, gap ) ) {
+		if( !timer::delta_centiseconds( ticks, reference, gap, interval_per_tick ) ) {
 			copy_text( buffer, size, missing_text );
 			return false;
 		}
@@ -74,13 +74,27 @@ namespace p2sr::display {
 		copy_text( buffer, size, grouped, at );
 	}
 
+	std::string count_text( std::size_t count, const char* one, const char* many ) {
+		char number[ 32 ];
+		format_number( static_cast< std::int64_t >( count ), number, sizeof( number ) );
+
+		return std::string{ number } + " " + ( count == 1 ? one : many );
+	}
+
 	void format_points( float points, char* buffer, std::size_t size ) noexcept {
 		format_number( std::lround( points ), buffer, size );
 	}
 
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept {
-		if( buffer && size > 0 )
-			std::snprintf( buffer, size, "%u / %u", static_cast< unsigned >( part ), static_cast< unsigned >( whole ) );
+		if( !buffer || size == 0 )
+			return;
+
+		char part_text[ 32 ];
+		char whole_text[ 32 ];
+		format_number( static_cast< std::int64_t >( part ), part_text, sizeof( part_text ) );
+		format_number( static_cast< std::int64_t >( whole ), whole_text, sizeof( whole_text ) );
+
+		std::snprintf( buffer, size, "%s / %s", part_text, whole_text );
 	}
 
 	void format_share( std::uint64_t part, std::uint64_t whole, char* buffer, std::size_t size ) noexcept {
@@ -117,6 +131,11 @@ namespace p2sr::display {
 
 	void format_local_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept {
 		format_date( unix_time + os::local_offset_seconds( unix_time ), buffer, size );
+	}
+
+	void format_local_day( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept {
+		// the date without its time.
+		format_local_date( unix_time, buffer, std::min( size, sizeof( "2024-03-12" ) ) );
 	}
 
 	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept {

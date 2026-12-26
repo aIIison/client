@@ -11,12 +11,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 $folder = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-run-mode-readouts-' + [guid]::NewGuid().ToString('N'))
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 try {
     $arguments = @{ Script = (Join-Path $PSScriptRoot 'run_mode_readouts.cfg'); DataFolder = $folder }

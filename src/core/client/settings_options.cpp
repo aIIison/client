@@ -354,7 +354,7 @@ namespace p2sr {
 	// what the custom actions did with the event, which has no code any more when they took it.
 	SettingsPart::key_run_t SettingsPart::take_key_run( std::int32_t code, bool pressed ) {
 		for( auto run = m_key_runs.begin( ); run != m_key_runs.end( ); ++run ) {
-			const std::int32_t seen = run->m_taken ? settings::key_none : run->m_code;
+			const std::int32_t seen = run->m_taken ? sdk::KEY_NONE : run->m_code;
 			if( seen != code || run->m_pressed != pressed )
 				continue;
 

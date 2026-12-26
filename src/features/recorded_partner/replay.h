@@ -124,7 +124,7 @@ namespace p2sr::recorded_partner {
 
 		// the other player, whom the partner keeps clear of, looks at while
 		// it stands, and whose state its links read; set before each follow.
-		void watch( const player_state_t& other ) noexcept {
+		void set_watched( const player_state_t& other ) noexcept {
 			m_watched = other;
 		}
 
@@ -298,6 +298,9 @@ namespace p2sr::recorded_partner {
 		void report_outcomes( );
 
 	private:
+		// clock_state.cpp: the clock as a savestate and a hold keep it.
+		// live_lookup.cpp: finding the game's entities that the demo names.
+
 		// -- the demo (replay_load.cpp) --
 
 		// on the loader's thread: a run's demos read into m_load.
@@ -852,7 +855,7 @@ namespace p2sr::recorded_partner {
 
 		std::thread         m_loader;
 		std::atomic< bool > m_loaded{ };
-		bool                m_load_ok{ };
+		bool                m_load_worked{ };
 		replay_demo_t       m_load;
 	};
 }

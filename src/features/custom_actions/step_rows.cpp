@@ -1,7 +1,8 @@
-// the rows a custom action's step can set, and setting them.
 #include "step_rows.h"
 
 #include "elements/number_steps.h"
+#include "display_format.h"
+#include "setting_info.h"
 #include "settings/row_steps.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_layout.h"
@@ -11,19 +12,12 @@
 #include <cmath>
 #include <cstring>
 
+// the rows a custom action's step can set, and setting them.
 namespace p2sr::custom_actions {
 	namespace {
-		std::size_t offered_count( const setting_info_t& info ) noexcept {
-			std::size_t count = 0;
-			while( count < info.m_choice_count && info.m_choices[ count ].m_id )
-				++count;
-
-			return count;
-		}
-
 		// "HUD & crosshair · Crosshair".
 		std::string place_of( std::size_t page, const char* section ) {
-			return std::string{ settings::layout_pages[ page ].m_label } + " \xC2\xB7 " + section;
+			return std::string{ settings::layout_pages[ page ].m_label } + display::middle_dot + section;
 		}
 
 		// a Settings row's place; a mod's is its name.
@@ -31,7 +25,9 @@ namespace p2sr::custom_actions {
 			if( std::strcmp( info.m_owner, "client" ) != 0 )
 				return place_of( settings::mods_page, info.m_owner );
 
-			return place_of( settings::shown_page( info ), settings::section_label( settings::shown_section( info ) ) );
+			const char* section = settings::section_label( settings::shown_section( info ) );
+
+			return place_of( settings::shown_page( info ), section );
 		}
 
 		// the row's saved value, as a step holds it.
@@ -304,6 +300,7 @@ namespace p2sr::custom_actions {
 	                 const step_t& step, const char* value ) {
 		if( !value )
 			return false;
+
 		if( step.m_kind == step_kind_t::option )
 			return options.set_value( options.find( step.m_row.c_str( ) ), value );
 

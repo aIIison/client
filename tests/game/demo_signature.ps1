@@ -13,6 +13,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 # the run's own user data, never the player's.
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
@@ -72,9 +73,6 @@ if (-not (Test-Path -LiteralPath $console)) {
 $lines = @(Get-Content -LiteralPath $console -Encoding UTF8)
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 # the lines one p2sr_demo_verify printed, from its "demo verify:" line on.
 function Get-Report([string]$file) {
     $start = -1

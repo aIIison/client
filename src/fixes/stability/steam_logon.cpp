@@ -7,8 +7,8 @@ namespace p2sr {
 	SteamLogon* SteamLogon::m_instance{ };
 
 	bool steam_logon_kept( std::int32_t reason ) noexcept {
-		return reason == steam_deny_connection_lost || reason == steam_deny_connection_error ||
-		       reason == steam_deny_response_timed_out;
+		return reason == sdk::k_EDenySteamConnectionLost || reason == sdk::k_EDenySteamConnectionError ||
+		       reason == sdk::k_EDenySteamResponseTimedOut;
 	}
 
 	SteamLogon::~SteamLogon( ) {
@@ -23,7 +23,7 @@ namespace p2sr {
 		m_instance = this;
 
 		// the host's side, then the guest's.
-		if( m_server_deny.install< &on_drop_denied >( &sdk::CSteam3Server::DropDenied ) &&
+		if( m_DropDenied.install< &DropDenied >( &sdk::CSteam3Server::DropDenied ) &&
 		    m_Run.install< &Run >( &sdk::CSteam3ClientDenyCallback::table->Run, sdk::engine( ) ) )
 			return true;
 
@@ -36,7 +36,7 @@ namespace p2sr {
 			return;
 
 		m_Run.remove( );
-		m_server_deny.remove( );
+		m_DropDenied.remove( );
 		m_instance = nullptr;
 	}
 
@@ -52,9 +52,9 @@ namespace p2sr {
 		return true;
 	}
 
-	void SteamLogon::on_drop_denied( sdk::CSteam3Server* server, void* client, std::int32_t reason, const char* text ) {
+	void SteamLogon::DropDenied( sdk::CSteam3Server* server, void* client, std::int32_t reason, const char* text ) {
 		if( !m_instance || !m_instance->keep( reason, "the player" ) )
-			m_server_deny.original( server, client, reason, text );
+			m_DropDenied.original( server, client, reason, text );
 	}
 
 	void SteamLogon::Run( sdk::CSteam3ClientDenyCallback* callback, sdk::ClientGameServerDeny_t* deny ) {

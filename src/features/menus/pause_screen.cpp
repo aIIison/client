@@ -9,6 +9,7 @@
 #include "text.h"
 
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 
@@ -96,8 +97,7 @@ namespace p2sr::pause {
 
 			copy_text( text, size, why );
 
-			if( text[ 0 ] >= 'a' && text[ 0 ] <= 'z' )
-				text[ 0 ] = static_cast< char >( text[ 0 ] - 'a' + 'A' );
+			text[ 0 ] = uppercase( text[ 0 ] );
 		}
 	}
 
@@ -264,7 +264,7 @@ namespace p2sr::pause {
 		bind.event< &PauseScreen::set_focus >( "focus" );
 		bind.event< &PauseScreen::entry_pressed >( "select" );
 		bind.event< &PauseScreen::mode_pressed >( "mode" );
-		bind.event( "key", member_callback< &PauseScreen::key_pressed > );
+		bind.event< &PauseScreen::key >( "key" );
 	}
 
 	void PauseScreen::remove( ) {
@@ -416,15 +416,6 @@ namespace p2sr::pause {
 
 	void PauseScreen::mode_pressed( std::int32_t mode ) {
 		switch_mode( mode == 0 ? run_mode_t::run : run_mode_t::practice );
-	}
-
-	void PauseScreen::key_pressed( const char* const* arguments, std::size_t count ) {
-		std::int32_t pressed{ };
-		std::int32_t shift{ };
-		argument_number( arguments, count, shift, 1 );
-
-		if( argument_number( arguments, count, pressed ) )
-			key( pressed, shift != 0 );
 	}
 
 	void PauseScreen::key( std::int32_t key, bool shift ) {

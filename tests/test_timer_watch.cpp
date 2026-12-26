@@ -5,6 +5,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
+#include "ticks.h"
 #include "timer_test_support.h"
 
 #include <cstring>
@@ -246,7 +247,7 @@ namespace p2sr::tests {
 
 		// the engine bridge: one sample per simulated server tick.
 		void server_tick( rig_t& rig, CmTimerTracker& game, std::int32_t base, std::int32_t at, std::int32_t& resets ) {
-			constexpr float         interval = 1.0f / 60.0f;
+			constexpr float         interval = default_interval_per_tick;
 			const cm_timer_change_t change   = game.sample( true, static_cast< float >( at - base ) * interval, at,
 			                                                interval );
 
@@ -264,7 +265,7 @@ namespace p2sr::tests {
 
 		// a hundred ticks, a pause, sixty more; reset has the game count from zero again during the pause.
 		bool attempt_across_pause( bool reset, paused_attempt_t& result ) {
-			constexpr float interval = 1.0f / 60.0f;
+			constexpr float interval = default_interval_per_tick;
 			TempFolder      folder{ "timer" };
 			rig_t           rig;
 			CmTimerTracker  game;
@@ -392,7 +393,7 @@ namespace p2sr::tests {
 			                                  { { "Ground Orange", 152 }, 152, no_time, 128, false },
 			                                  { { "Flags Blue", 370 }, 75, no_time, 75, false } };
 			timer::row_players_t      flags{ };
-			timer::row_players( "Flags", doors_rules, 6, hits, 3, players, count, flags );
+			timer::row_players( "Flags", { doors_rules, 6 }, { hits, 3 }, { players, count }, flags );
 
 			return pill_is( flags.m_players[ 0 ], "Flags Blue", 370, no_time, false ) &&
 			       pill_is( flags.m_players[ 1 ], "Flags Orange", no_time, 360, false );
@@ -449,24 +450,24 @@ namespace p2sr::tests {
 			                                  { { "Ground Orange", 152 }, 152, no_time, 149, false } };
 
 			timer::row_players_t row{ };
-			timer::row_players( "Ground", doors_rules, 6, one, 1, compare, 3, row );
+			timer::row_players( "Ground", { doors_rules, 6 }, { one, 1 }, { compare, 3 }, row );
 			if( !( std::strcmp( row.m_name, "Ground" ) == 0 &&
 			       pill_is( row.m_players[ 0 ], "Ground Blue", 138, 141, true ) &&
 			       pill_is( row.m_players[ 1 ], "Ground Orange", no_time, 149, false ) ) )
 				return false;
 
-			timer::row_players( "Ground", doors_rules, 6, both, 2, compare, 3, row );
+			timer::row_players( "Ground", { doors_rules, 6 }, { both, 2 }, { compare, 3 }, row );
 			if( !( pill_is( row.m_players[ 0 ], "Ground Blue", 138, 141, true ) &&
 			       pill_is( row.m_players[ 1 ], "Ground Orange", 152, 149, false ) ) )
 				return false;
 
 			// Orange's button: one pill, the row named without the colour.
-			timer::row_players( "Button Orange", doors_rules, 6, both, 2, compare, 3, row );
+			timer::row_players( "Button Orange", { doors_rules, 6 }, { both, 2 }, { compare, 3 }, row );
 			if( !( std::strcmp( row.m_name, "Button" ) == 0 && !row.m_players[ 0 ].m_split[ 0 ] &&
 			       pill_is( row.m_players[ 1 ], "Button Orange", no_time, 290, false ) ) )
 				return false;
 
-			timer::row_players( "Portal", doors_rules, 6, both, 2, compare, 3, row );
+			timer::row_players( "Portal", { doors_rules, 6 }, { both, 2 }, { compare, 3 }, row );
 			if( !( std::strcmp( row.m_name, "Portal" ) == 0 && !row.m_players[ 0 ].m_split[ 0 ] &&
 			       !row.m_players[ 1 ].m_split[ 0 ] ) )
 				return false;
@@ -474,7 +475,7 @@ namespace p2sr::tests {
 			// Funnel Catapult's "Blue Gel" is a solo split: no pills, its name kept.
 			const char*               solo_rules[]{ "Blue Gel", "Exit" };
 			const timer::live_split_t solo_hits[]{ { { "Blue Gel", 300 }, 300, no_time, 290, false } };
-			timer::row_players( "Blue Gel", solo_rules, 2, solo_hits, 1, nullptr, 0, row );
+			timer::row_players( "Blue Gel", { solo_rules, 2 }, { solo_hits, 1 }, { }, row );
 
 			return std::strcmp( row.m_name, "Blue Gel" ) == 0 && !row.m_players[ 0 ].m_split[ 0 ] &&
 			       !row.m_players[ 1 ].m_split[ 0 ];

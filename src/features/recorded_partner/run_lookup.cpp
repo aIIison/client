@@ -79,11 +79,11 @@ namespace p2sr::recorded_partner {
 		return nullptr;
 	}
 
-	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t k ) noexcept {
+	const demos::gate_t* closing( const demos::gate_t* entry, const demos::gate_t* exit, std::int32_t tick ) noexcept {
 		const demos::gate_t* first = nullptr;
 
 		for( const demos::gate_t* gate : { entry, exit } ) {
-			if( gate->m_close >= k && ( !first || gate->m_close < first->m_close ) )
+			if( gate->m_close >= tick && ( !first || gate->m_close < first->m_close ) )
 				first = gate;
 		}
 
@@ -256,6 +256,24 @@ namespace p2sr::recorded_partner {
 
 			return false;
 		}
+
+		// the entities not seen yet that send to a name: all of them seen now, and next the ones to go on from.
+		void add_senders( const demos::map_io_t& io, const std::string& name, std::vector< std::size_t >& seen,
+		                  std::vector< std::size_t >& next ) {
+			for( std::size_t owner = 0; owner < io.m_entities.size( ); ++owner ) {
+				const demos::map_io_entity_t& sender = io.m_entities[ owner ];
+				const bool                    known  = std::find( seen.begin( ), seen.end( ), owner ) != seen.end( );
+
+				if( known || !sends_to( io, sender, name ) )
+					continue;
+
+				seen.push_back( owner );
+
+				// a source ends the way.
+				if( !gate_source( sender ) )
+					next.push_back( owner );
+			}
+		}
 	}
 
 	std::vector< std::size_t > behind( const demos::map_io_t& io, const demos::gate_t& gate ) {
@@ -273,23 +291,8 @@ namespace p2sr::recorded_partner {
 		for( int depth = 0; depth <= max_depth && !now.empty( ); ++depth ) {
 			next.clear( );
 
-			for( const std::size_t reached : now ) {
-				const std::string& name = io.m_entities[ reached ].m_target_name;
-
-				for( std::size_t owner = 0; owner < io.m_entities.size( ); ++owner ) {
-					const demos::map_io_entity_t& sender = io.m_entities[ owner ];
-					const bool                    known  = std::find( seen.begin( ), seen.end( ), owner ) != seen.end( );
-
-					if( known || !sends_to( io, sender, name ) )
-						continue;
-
-					seen.push_back( owner );
-
-					// a source ends the way.
-					if( !gate_source( sender ) )
-						next.push_back( owner );
-				}
-			}
+			for( const std::size_t reached : now )
+				add_senders( io, io.m_entities[ reached ].m_target_name, seen, next );
 
 			now.swap( next );
 		}

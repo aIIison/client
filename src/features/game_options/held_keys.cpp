@@ -1,26 +1,18 @@
-// what a key's bind runs as it goes down and up, and the releases the game leaves out.
 #include "held_keys.h"
+
+#include "text.h"
 
 #include <cstdio>
 #include <string_view>
 
+// what a key's bind runs as it goes down and up, and the releases the game leaves out.
 namespace p2sr::game_options {
 	namespace {
-		// a string_view: the parts are slices of the bind, with no copy.
-		std::string_view trimmed( std::string_view text ) noexcept {
-			while( !text.empty( ) && ( text.front( ) == ' ' || text.front( ) == '\t' ) )
-				text.remove_prefix( 1 );
-
-			while( !text.empty( ) && ( text.back( ) == ' ' || text.back( ) == '\t' ) )
-				text.remove_suffix( 1 );
-
-			return text;
-		}
-
-		// the next ';' part of what is left, which it is taken off.
+		// the next ';' part of what is left, which it is taken off. a string_view: the parts are slices of the bind,
+		// with no copy.
 		std::string_view take_part( std::string_view& rest ) noexcept {
 			const std::size_t      end  = rest.find( ';' );
-			const std::string_view part = trimmed( rest.substr( 0, end ) );
+			const std::string_view part = trimmed( rest.substr( 0, end ), " \t" );
 			rest                        = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
 
 			return part;

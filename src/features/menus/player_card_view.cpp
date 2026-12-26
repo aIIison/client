@@ -78,11 +78,6 @@ namespace p2sr::menu {
 			return best_role( standing.m_overall.m_points, standing.m_single_player.m_points,
 			                  standing.m_coop.m_points );
 		}
-
-		template < std::size_t size >
-		void write_number( char ( &text )[ size ], std::int32_t number ) {
-			std::snprintf( text, size, "%d", static_cast< int >( number ) );
-		}
 	}
 
 	void fill_standing( const leaderboard::standing_t* standing, player_card_view_t& view ) {
@@ -103,8 +98,8 @@ namespace p2sr::menu {
 		view.m_board_count = view.m_boards.size( );
 
 		// the maps.
-		write_number( view.m_world_records, shown.m_world_records );
-		write_number( view.m_top_ten, shown.m_top_ten );
+		display::format_number( shown.m_world_records, view.m_world_records, sizeof( view.m_world_records ) );
+		display::format_number( shown.m_top_ten, view.m_top_ten, sizeof( view.m_top_ten ) );
 		display::format_count( static_cast< std::size_t >( shown.m_maps ), cm_map_count, view.m_maps,
 		                       sizeof( view.m_maps ) );
 	}

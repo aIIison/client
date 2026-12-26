@@ -41,7 +41,7 @@ namespace p2sr::demos::stamp {
 	inline constexpr char         client_name[]{ "P2SR" };
 	inline constexpr std::uint8_t format_version{ 1 };
 
-	// the client's messages: their type byte, first in its data.
+	// the client's messages: their type byte, first in its data. a plain enum, as its values are the file's bytes.
 	enum message_t : std::uint8_t {
 		// u8 count, then entries: the loaded-plugin record from here on.
 		message_record = 0x00,
@@ -111,7 +111,8 @@ namespace p2sr::demos::stamp {
 
 	// -- the loaded-plugin record --
 
-	// the record lists every library that can run code in the game. what an entry of it is:
+	// the record lists every library that can run code in the game. what an entry of it is, a
+	// plain enum as its values are the file's bytes:
 	enum kind_t : std::uint8_t {
 		kind_server_plugin = 0,  // plugin_load or an addons/*.vdf: the client blocks these
 		kind_registered    = 1,  // the client's own libraries and native mods, under their names

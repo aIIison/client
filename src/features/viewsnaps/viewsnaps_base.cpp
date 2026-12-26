@@ -78,13 +78,6 @@ namespace p2sr::viewsnaps {
 			return true;
 		}
 
-		void fail( upstream::install_t& result, const std::string& problem ) {
-			++result.m_failed;
-
-			if( result.m_problem.empty( ) )
-				result.m_problem = problem;
-		}
-
 		// the latest commit's viewsnap.cfg converted into fresh; false with the reason.
 		bool download( const upstream::options_t& options, const upstream::commit_t& latest, const std::string&,
 		               const std::string& fresh, std::string& problem ) {
@@ -120,7 +113,8 @@ namespace p2sr::viewsnaps {
 	std::string base_to_read( const char* shipped, const char* user_data ) {
 		const std::string  shipped_folder = shipped ? shipped : "";
 		const std::string  installed      = installed_base( user_data );
-		upstream::commit_t shipped_commit, installed_commit;
+		upstream::commit_t shipped_commit;
+		upstream::commit_t installed_commit;
 
 		// which commit is each set from?
 		upstream::read_manifest( shipped_folder, base_upstream, shipped_commit );
@@ -152,7 +146,8 @@ namespace p2sr::viewsnaps {
 			return false;
 		}
 
-		std::vector< std::pair< std::string, std::string > > shipped_files, installed_files;
+		std::vector< std::pair< std::string, std::string > > shipped_files;
+		std::vector< std::pair< std::string, std::string > > installed_files;
 
 		if( !folder_files( from, shipped_files ) ) {
 			fail( result, "the shipped base set in " + from.u8string( ) + " can't be read" );
@@ -163,7 +158,8 @@ namespace p2sr::viewsnaps {
 		folder_files( to, installed_files );
 
 		// which commit is each set from?
-		upstream::commit_t shipped_commit, installed_commit;
+		upstream::commit_t shipped_commit;
+		upstream::commit_t installed_commit;
 		upstream::read_manifest( from.u8string( ), base_upstream, shipped_commit );
 		const bool installed_known = upstream::read_manifest( to.u8string( ), base_upstream, installed_commit );
 

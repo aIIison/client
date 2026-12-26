@@ -5,6 +5,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <string>
 #include <vector>
@@ -285,7 +286,7 @@ namespace p2sr::tests {
 			}
 
 			bool install( const char* folder ) {
-				m_state.m_interval_per_tick = 1.0f / 60.0f;
+				m_state.m_interval_per_tick = default_interval_per_tick;
 				m_state.m_challenge_mode    = true;
 
 				instant_restart::sources_t sources{ };

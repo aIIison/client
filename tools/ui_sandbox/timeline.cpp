@@ -320,9 +320,9 @@ namespace p2sr::sandbox {
 		for( ; m_next < m_steps.size( ) && m_steps[ m_next ].m_frame <= frame; ++m_next ) {
 			// a step at a time, in order.
 			const timeline_step_t& step = m_steps[ m_next ];
-			float                  x    = step.m_x;
 
 			// where the step points, unless it names an element.
+			float x = step.m_x;
 			float y = step.m_y;
 
 			// a step that aims at a named element asks where it is now.

@@ -18,6 +18,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/workshop/workshop_account.cpp
   src/features/workshop/workshop_end.cpp
   src/features/workshop/workshop_finish.cpp
+  src/features/workshop/workshop_list.cpp
   src/features/workshop/workshop_maps.cpp
   src/features/workshop/workshop_pictures.cpp
   src/features/workshop/workshop_run.cpp

@@ -1,5 +1,4 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
+#include "bink/bink.h"
 #include "guards.h"
 
 #include "abi.h"
@@ -11,6 +10,7 @@
 #include "vaudio/vaudio.h"
 #include "x86.h"
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards {
 
 	// MP3 decoders. each is in the arena, but the Miles stream it wraps is not:
@@ -112,12 +112,8 @@ namespace p2sr::savestates::guards {
 
 		namespace {
 
-			// Bink's exports, __stdcall on Windows: HBINK BinkOpen( name, flags ), void BinkClose( HBINK ).
-			using open_fn_t  = void*(__stdcall*)( const char* name, std::uint32_t flags );
-			using close_fn_t = void( __stdcall* )( void* video );
-
-			constexpr const char* open_export{ os::linux_build ? "BinkOpen" : "_BinkOpen@8" };
-			constexpr const char* close_export{ os::linux_build ? "BinkClose" : "_BinkClose@4" };
+			using open_fn_t  = decltype( &sdk::BinkOpen );
+			using close_fn_t = decltype( &sdk::BinkClose );
 
 			Detour         g_open;
 			Detour         g_close;
@@ -147,8 +143,8 @@ namespace p2sr::savestates::guards {
 			if( g_hooked )
 				return true;
 
-			void* const open_function  = exported( base, open_export );
-			void* const close_function = exported( base, close_export );
+			void* const open_function  = exported( base, sdk::BinkOpen.name( ) );
+			void* const close_function = exported( base, sdk::BinkClose.name( ) );
 			if( !open_function || !close_function )
 				return false;
 

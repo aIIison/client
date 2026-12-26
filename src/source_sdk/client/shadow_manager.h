@@ -4,6 +4,7 @@
 #include "game_modules.h"
 #include "global.h"
 #include "linux_build.h"
+#include "server/entity_list.h"
 #include "tier1/utl_containers.h"
 #include "virtual.h"
 
@@ -32,8 +33,7 @@ namespace p2sr::sdk {
 
 		// with a target, BuildFlashlight walks that entity's live child hierarchy instead of the leaf system.
 		bool targets_entity( ) const noexcept {
-			// no entity's handle.
-			return m_hTargetEntity != 0xffffffffu;
+			return m_hTargetEntity != INVALID_EHANDLE_INDEX;
 		}
 	};
 

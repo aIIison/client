@@ -69,7 +69,7 @@ namespace p2sr::sandbox {
 		void add_run_settings( Config& config ) {
 			const setting_info_t samples[]{
 			    choice( "timer_compare", "Timer", "Compare against",
-			            "What splits are measured against. Board run is the one picked on the Board, else the WR.",
+			            "What splits are measured against. Board run is the one picked on the Board, else the world record.",
 			            "pb", comparisons, std::size( comparisons ) ),
 			    number( "auto_restart_margin", "Challenge mode", "Seconds behind your PB",
 			            "The chamber restarts once you are this far behind.", setting_type_t::decimal, 0.5, 0.0, 60.0 ),
@@ -153,7 +153,8 @@ namespace p2sr::sandbox {
 
 			    // the takeover's.
 			    choice( "takeover_point", "Practice", "Take over at",
-			            "The WR plays up to here, then you play on. Your point is when you press the Take over key.",
+			            "The world record plays up to here, then you play on. Your point is when you press the Take over "
+			            "key.",
 			            "own", points, std::size( points ) ),
 			    number( "takeover_lead_in", "Practice", "Lead-in",
 			            "How many seconds of the run you see before the point.", setting_type_t::decimal, 2.0, 0.0,
@@ -406,7 +407,7 @@ namespace p2sr::sandbox {
 			                         "How fast you walk while the Slow walk key is down. 175 is the game's normal "
 			                         "speed.",
 			                         setting_type_t::integer, game_options::slow_walk_default, 0.0,
-			                         game_options::slow_walk_normal, nullptr },
+			                         walk_speed, nullptr },
 			         setting_info_t{ game_options::CvarRows::fullbright_setting, "client",
 			                         game_options::CvarRows::fullbright_section, "Fullbright",
 			                         "Lights dark rooms a little. Allowed in runs.", setting_type_t::toggle, 0.0, 0.0,

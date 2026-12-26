@@ -173,7 +173,8 @@ namespace p2sr::boards {
 					return false;
 
 				const demos::map_io_entity_t& entity = m_map.m_entities[ relay ];
-				if( !equal_without_case( entity.m_class_name, "logic_relay" ) || ( entity.m_spawnflags & 3 ) != 0 )
+				if( !equal_without_case( entity.m_class_name, "logic_relay" ) ||
+				    ( entity.m_spawnflags & ( sdk::SF_REMOVE_ON_FIRE | sdk::SF_ALLOW_FAST_RETRIGGER ) ) != 0 )
 					return false;
 
 				// so it is as late as its longest delay.
@@ -227,7 +228,7 @@ namespace p2sr::boards {
 
 				// one only some entities touch isn't the player's alone; in
 				// coop the partner touches it too.
-				if( m_coop || !entity.m_filter.empty( ) || ( entity.m_spawnflags & 1 ) == 0 )
+				if( m_coop || !entity.m_filter.empty( ) || ( entity.m_spawnflags & sdk::SF_TRIGGER_ALLOW_CLIENTS ) == 0 )
 					return false;
 
 				// one that can be turned off may be off when touched.
@@ -419,8 +420,8 @@ namespace p2sr::boards {
 		void source_ticks( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows,
 		                   std::vector< std::int32_t >& ticks );
 
-		constexpr std::int32_t always{ std::numeric_limits< std::int32_t >::min( ) };
-		constexpr std::int32_t never{ std::numeric_limits< std::int32_t >::max( ) };
+		constexpr std::int32_t always{ ( std::numeric_limits< std::int32_t >::min )( ) };
+		constexpr std::int32_t never{ ( std::numeric_limits< std::int32_t >::max )( ) };
 
 		// the tick a trigger is on from: the first of what turns it on.
 		std::int32_t turned_on_at( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows ) {
@@ -517,6 +518,17 @@ namespace p2sr::boards {
 			}
 		}
 
+		// does the rule come after one that can't be judged?
+		bool follows_unjudged( const triggers::trigger_set_t& set, const std::vector< judgement_t >& judged,
+		                       const triggers::rule_t& rule ) noexcept {
+			for( std::size_t before = 0; before < set.m_rules.size( ); ++before ) {
+				if( set.m_rules[ before ].m_name == rule.m_after && judged[ before ] == judgement_t::unjudged )
+					return true;
+			}
+
+			return false;
+		}
+
 		// the ticks a source sends its input on.
 		void source_ticks( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows,
 		                   std::vector< std::int32_t >& ticks ) {
@@ -576,11 +588,9 @@ namespace p2sr::boards {
 				if( judged[ index ] != judgement_t::judged || rule.m_after.empty( ) )
 					continue;
 
-				for( std::size_t before = 0; before < set.m_rules.size( ); ++before ) {
-					if( set.m_rules[ before ].m_name == rule.m_after && judged[ before ] == judgement_t::unjudged ) {
-						judged[ index ] = judgement_t::unjudged;
-						changed         = true;
-					}
+				if( follows_unjudged( set, judged, rule ) ) {
+					judged[ index ] = judgement_t::unjudged;
+					changed         = true;
 				}
 			}
 		}
@@ -673,18 +683,17 @@ namespace p2sr::boards {
 		                  } );
 	}
 
-	void demo_rule_events( const std::uint8_t* bytes, std::size_t size,
-	                       const std::vector< demos::demo_position_t >& positions, const triggers::trigger_set_t& set,
-	                       const char* map, const char* game_root, std::vector< judgement_t >& judged,
+	void demo_rule_events( const judged_demo_t& demo, const std::vector< demos::demo_position_t >& positions,
+	                       const triggers::trigger_set_t& set, std::vector< judgement_t >& judged,
 	                       std::vector< triggers::replay_event_t >& events ) {
 		events.clear( );
 
 		// the map's outputs say what the demo's entity data shows of the
 		// set's entity rules; a set of zones needs neither.
-		const bool      coop = demos::recorded_robot( bytes, size ) != robot_t::none;
+		const bool      coop = demos::recorded_robot( demo.m_bytes, demo.m_size ) != robot_t::none;
 		demos::map_io_t io;
-		const bool      read = !triggers::replayable( set ) && game_root &&
-		                  demos::read_map_io( demos::map_file( game_root, map ), io );
+		const bool      read = !triggers::replayable( set ) && demo.m_game_root &&
+		                  demos::read_map_io( demos::map_file( demo.m_game_root, demo.m_map ), io );
 		judge_rules( read ? &io : nullptr, set, coop, judged );
 
 		if( !read )
@@ -695,14 +704,14 @@ namespace p2sr::boards {
 		std::vector< demos::gate_change_t >     gates;
 		std::vector< demos::server_tick_t >     ticks;
 		std::vector< demos::console_command_t > commands;
-		demos::read_presses( bytes, size, presses );
-		demos::read_gate_changes( bytes, size, demos::seen_by_blue, gates );
+		demos::read_presses( demo.m_bytes, demo.m_size, presses );
+		demos::read_gate_changes( demo.m_bytes, demo.m_size, demos::seen_by_blue, gates );
 
 		// a coop run's positions are on the server's clock already.
 		if( !coop )
-			demos::read_server_ticks( bytes, size, ticks );
+			demos::read_server_ticks( demo.m_bytes, demo.m_size, ticks );
 
-		demos::read_console_commands( bytes, size, commands );
+		demos::read_console_commands( demo.m_bytes, demo.m_size, commands );
 
 		demo_shows_t shows{ };
 		shows.m_positions    = &positions;

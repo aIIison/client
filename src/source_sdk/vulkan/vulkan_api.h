@@ -390,9 +390,12 @@ namespace p2sr::vk {
 	using PFN_vkGetLatencyTimingsNV                = void( __stdcall* )( VkDevice, VkSwapchainKHR, VkGetLatencyMarkerInfoNV* );
 	using PFN_vkAntiLagUpdateAMD                   = void( __stdcall* )( VkDevice, const VkAntiLagDataAMD* );
 
+	// Vulkan 1.3: timeline semaphores are core there.
+	inline constexpr std::uint32_t VK_API_VERSION_1_3{ ( 1u << 22 ) | ( 3u << 12 ) };
+
 	// the extensions, as the specification names them.
-	inline constexpr const char* nv_low_latency2_name  = "VK_NV_low_latency2";
-	inline constexpr const char* khr_present_id_name   = "VK_KHR_present_id";
-	inline constexpr const char* khr_present_wait_name = "VK_KHR_present_wait";
-	inline constexpr const char* amd_anti_lag_name     = "VK_AMD_anti_lag";
+	inline constexpr const char* VK_NV_LOW_LATENCY_2_EXTENSION_NAME = "VK_NV_low_latency2";
+	inline constexpr const char* VK_KHR_PRESENT_ID_EXTENSION_NAME   = "VK_KHR_present_id";
+	inline constexpr const char* VK_KHR_PRESENT_WAIT_EXTENSION_NAME = "VK_KHR_present_wait";
+	inline constexpr const char* VK_AMD_ANTI_LAG_EXTENSION_NAME     = "VK_AMD_anti_lag";
 }

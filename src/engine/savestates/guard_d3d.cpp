@@ -1,5 +1,3 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
 #include "abi.h"
@@ -18,6 +16,7 @@
 #include <atomic>
 #include <mutex>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards::graphics {
 
 	// the Direct3D objects are the runtime's, the shader API's tables of them are
@@ -268,33 +267,33 @@ namespace p2sr::savestates::guards::graphics {
 		}
 
 		struct device_hooks_t {
-			static inline decltype( sdk::d3d9::Reset )::function_fn_t                       m_reset{ };
-			static inline decltype( sdk::d3d9::CreateTexture )::function_fn_t               m_texture{ };
-			static inline decltype( sdk::d3d9::CreateVolumeTexture )::function_fn_t         m_volume{ };
-			static inline decltype( sdk::d3d9::CreateCubeTexture )::function_fn_t           m_cube{ };
-			static inline decltype( sdk::d3d9::CreateVertexBuffer )::function_fn_t          m_vertex_buffer{ };
-			static inline decltype( sdk::d3d9::CreateIndexBuffer )::function_fn_t           m_index_buffer{ };
-			static inline decltype( sdk::d3d9::CreateRenderTarget )::function_fn_t          m_render_target{ };
-			static inline decltype( sdk::d3d9::CreateDepthStencilSurface )::function_fn_t   m_depth_stencil{ };
-			static inline decltype( sdk::d3d9::CreateOffscreenPlainSurface )::function_fn_t m_plain_surface{ };
-			static inline decltype( sdk::d3d9::CreateStateBlock )::function_fn_t            m_state_block{ };
-			static inline decltype( sdk::d3d9::EndStateBlock )::function_fn_t               m_end_state_block{ };
-			static inline decltype( sdk::d3d9::CreateVertexDeclaration )::function_fn_t     m_declaration{ };
-			static inline decltype( sdk::d3d9::CreateVertexShader )::function_fn_t          m_vertex_shader{ };
-			static inline decltype( sdk::d3d9::CreatePixelShader )::function_fn_t           m_pixel_shader{ };
-			static inline decltype( sdk::d3d9::CreateQuery )::function_fn_t                 m_query{ };
+			static inline decltype( sdk::d3d9::Reset )::function_fn_t                       m_Reset{ };
+			static inline decltype( sdk::d3d9::CreateTexture )::function_fn_t               m_CreateTexture{ };
+			static inline decltype( sdk::d3d9::CreateVolumeTexture )::function_fn_t         m_CreateVolumeTexture{ };
+			static inline decltype( sdk::d3d9::CreateCubeTexture )::function_fn_t           m_CreateCubeTexture{ };
+			static inline decltype( sdk::d3d9::CreateVertexBuffer )::function_fn_t          m_CreateVertexBuffer{ };
+			static inline decltype( sdk::d3d9::CreateIndexBuffer )::function_fn_t           m_CreateIndexBuffer{ };
+			static inline decltype( sdk::d3d9::CreateRenderTarget )::function_fn_t          m_CreateRenderTarget{ };
+			static inline decltype( sdk::d3d9::CreateDepthStencilSurface )::function_fn_t   m_CreateDepthStencilSurface{ };
+			static inline decltype( sdk::d3d9::CreateOffscreenPlainSurface )::function_fn_t m_CreateOffscreenPlainSurface{ };
+			static inline decltype( sdk::d3d9::CreateStateBlock )::function_fn_t            m_CreateStateBlock{ };
+			static inline decltype( sdk::d3d9::EndStateBlock )::function_fn_t               m_EndStateBlock{ };
+			static inline decltype( sdk::d3d9::CreateVertexDeclaration )::function_fn_t     m_CreateVertexDeclaration{ };
+			static inline decltype( sdk::d3d9::CreateVertexShader )::function_fn_t          m_CreateVertexShader{ };
+			static inline decltype( sdk::d3d9::CreatePixelShader )::function_fn_t           m_CreatePixelShader{ };
+			static inline decltype( sdk::d3d9::CreateQuery )::function_fn_t                 m_CreateQuery{ };
 
 			static HRESULT __stdcall Reset( IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* parameters ) {
 				if( device == g_device )
 					drop_all( );
 
-				return m_reset( device, parameters );
+				return m_Reset( device, parameters );
 			}
 
 			static HRESULT __stdcall CreateTexture( IDirect3DDevice9* device, UINT width, UINT height, UINT levels,
 			                                        DWORD usage, D3DFORMAT format, D3DPOOL pool,
 			                                        IDirect3DTexture9** out, HANDLE* shared ) {
-				const HRESULT result = m_texture( device, width, height, levels, usage, format, pool, out, shared );
+				const HRESULT result = m_CreateTexture( device, width, height, levels, usage, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -304,8 +303,8 @@ namespace p2sr::savestates::guards::graphics {
 			static HRESULT __stdcall CreateVolumeTexture(
 			    IDirect3DDevice9* device, UINT width, UINT height, UINT depth, UINT levels, DWORD usage,
 			    D3DFORMAT format, D3DPOOL pool, IDirect3DVolumeTexture9** out, HANDLE* shared ) {
-				const HRESULT result = m_volume( device, width, height, depth, levels, usage, format, pool, out,
-				                                 shared );
+				const HRESULT result = m_CreateVolumeTexture( device, width, height, depth, levels, usage, format, pool, out,
+				                                              shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -315,7 +314,7 @@ namespace p2sr::savestates::guards::graphics {
 			static HRESULT __stdcall CreateCubeTexture( IDirect3DDevice9* device, UINT edge, UINT levels,
 			                                            DWORD usage, D3DFORMAT format, D3DPOOL pool,
 			                                            IDirect3DCubeTexture9** out, HANDLE* shared ) {
-				const HRESULT result = m_cube( device, edge, levels, usage, format, pool, out, shared );
+				const HRESULT result = m_CreateCubeTexture( device, edge, levels, usage, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -325,7 +324,7 @@ namespace p2sr::savestates::guards::graphics {
 			static HRESULT __stdcall CreateVertexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
 			                                             DWORD fvf, D3DPOOL pool, IDirect3DVertexBuffer9** out,
 			                                             HANDLE* shared ) {
-				const HRESULT result = m_vertex_buffer( device, length, usage, fvf, pool, out, shared );
+				const HRESULT result = m_CreateVertexBuffer( device, length, usage, fvf, pool, out, shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -335,7 +334,7 @@ namespace p2sr::savestates::guards::graphics {
 			static HRESULT __stdcall CreateIndexBuffer( IDirect3DDevice9* device, UINT length, DWORD usage,
 			                                            D3DFORMAT format, D3DPOOL pool, IDirect3DIndexBuffer9** out,
 			                                            HANDLE* shared ) {
-				const HRESULT result = m_index_buffer( device, length, usage, format, pool, out, shared );
+				const HRESULT result = m_CreateIndexBuffer( device, length, usage, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -345,8 +344,8 @@ namespace p2sr::savestates::guards::graphics {
 			static HRESULT __stdcall CreateRenderTarget(
 			    IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE samples,
 			    DWORD quality, BOOL lockable, IDirect3DSurface9** out, HANDLE* shared ) {
-				const HRESULT result = m_render_target( device, width, height, format, samples, quality, lockable, out,
-				                                        shared );
+				const HRESULT result = m_CreateRenderTarget( device, width, height, format, samples, quality, lockable, out,
+				                                             shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -356,8 +355,8 @@ namespace p2sr::savestates::guards::graphics {
 			static HRESULT __stdcall CreateDepthStencilSurface(
 			    IDirect3DDevice9* device, UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE samples,
 			    DWORD quality, BOOL discard, IDirect3DSurface9** out, HANDLE* shared ) {
-				const HRESULT result = m_depth_stencil( device, width, height, format, samples, quality, discard, out,
-				                                        shared );
+				const HRESULT result = m_CreateDepthStencilSurface( device, width, height, format, samples, quality, discard, out,
+				                                                    shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -367,7 +366,7 @@ namespace p2sr::savestates::guards::graphics {
 			static HRESULT __stdcall CreateOffscreenPlainSurface( IDirect3DDevice9* device, UINT width, UINT height,
 			                                                      D3DFORMAT format, D3DPOOL pool,
 			                                                      IDirect3DSurface9** out, HANDLE* shared ) {
-				const HRESULT result = m_plain_surface( device, width, height, format, pool, out, shared );
+				const HRESULT result = m_CreateOffscreenPlainSurface( device, width, height, format, pool, out, shared );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -376,7 +375,7 @@ namespace p2sr::savestates::guards::graphics {
 
 			static HRESULT __stdcall CreateStateBlock( IDirect3DDevice9* device, D3DSTATEBLOCKTYPE type,
 			                                           IDirect3DStateBlock9** out ) {
-				const HRESULT result = m_state_block( device, type, out );
+				const HRESULT result = m_CreateStateBlock( device, type, out );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -384,7 +383,7 @@ namespace p2sr::savestates::guards::graphics {
 			}
 
 			static HRESULT __stdcall EndStateBlock( IDirect3DDevice9* device, IDirect3DStateBlock9** out ) {
-				const HRESULT result = m_end_state_block( device, out );
+				const HRESULT result = m_EndStateBlock( device, out );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -393,7 +392,7 @@ namespace p2sr::savestates::guards::graphics {
 
 			static HRESULT __stdcall CreateVertexDeclaration(
 			    IDirect3DDevice9* device, const D3DVERTEXELEMENT9* elements, IDirect3DVertexDeclaration9** out ) {
-				const HRESULT result = m_declaration( device, elements, out );
+				const HRESULT result = m_CreateVertexDeclaration( device, elements, out );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -402,7 +401,7 @@ namespace p2sr::savestates::guards::graphics {
 
 			static HRESULT __stdcall CreateVertexShader( IDirect3DDevice9* device, const DWORD* code,
 			                                             IDirect3DVertexShader9** out ) {
-				const HRESULT result = m_vertex_shader( device, code, out );
+				const HRESULT result = m_CreateVertexShader( device, code, out );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -411,7 +410,7 @@ namespace p2sr::savestates::guards::graphics {
 
 			static HRESULT __stdcall CreatePixelShader( IDirect3DDevice9* device, const DWORD* code,
 			                                            IDirect3DPixelShader9** out ) {
-				const HRESULT result = m_pixel_shader( device, code, out );
+				const HRESULT result = m_CreatePixelShader( device, code, out );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -421,7 +420,7 @@ namespace p2sr::savestates::guards::graphics {
 			// out is null for a support check.
 			static HRESULT __stdcall CreateQuery( IDirect3DDevice9* device, D3DQUERYTYPE type,
 			                                      IDirect3DQuery9** out ) {
-				const HRESULT result = m_query( device, type, out );
+				const HRESULT result = m_CreateQuery( device, type, out );
 				if( SUCCEEDED( result ) )
 					track( device, _ReturnAddress( ), out );
 
@@ -437,23 +436,23 @@ namespace p2sr::savestates::guards::graphics {
 
 			// every method that makes an object, and Reset. false once one can't be.
 			static bool install( IDirect3DDevice9* device ) {
-				return take( sdk::d3d9::Reset, device, &Reset, m_reset ) &&
-				       take( sdk::d3d9::CreateTexture, device, &CreateTexture, m_texture ) &&
-				       take( sdk::d3d9::CreateVolumeTexture, device, &CreateVolumeTexture, m_volume ) &&
-				       take( sdk::d3d9::CreateCubeTexture, device, &CreateCubeTexture, m_cube ) &&
-				       take( sdk::d3d9::CreateVertexBuffer, device, &CreateVertexBuffer, m_vertex_buffer ) &&
-				       take( sdk::d3d9::CreateIndexBuffer, device, &CreateIndexBuffer, m_index_buffer ) &&
-				       take( sdk::d3d9::CreateRenderTarget, device, &CreateRenderTarget, m_render_target ) &&
+				return take( sdk::d3d9::Reset, device, &Reset, m_Reset ) &&
+				       take( sdk::d3d9::CreateTexture, device, &CreateTexture, m_CreateTexture ) &&
+				       take( sdk::d3d9::CreateVolumeTexture, device, &CreateVolumeTexture, m_CreateVolumeTexture ) &&
+				       take( sdk::d3d9::CreateCubeTexture, device, &CreateCubeTexture, m_CreateCubeTexture ) &&
+				       take( sdk::d3d9::CreateVertexBuffer, device, &CreateVertexBuffer, m_CreateVertexBuffer ) &&
+				       take( sdk::d3d9::CreateIndexBuffer, device, &CreateIndexBuffer, m_CreateIndexBuffer ) &&
+				       take( sdk::d3d9::CreateRenderTarget, device, &CreateRenderTarget, m_CreateRenderTarget ) &&
 				       take( sdk::d3d9::CreateDepthStencilSurface, device, &CreateDepthStencilSurface,
-				             m_depth_stencil ) &&
+				             m_CreateDepthStencilSurface ) &&
 				       take( sdk::d3d9::CreateOffscreenPlainSurface, device, &CreateOffscreenPlainSurface,
-				             m_plain_surface ) &&
-				       take( sdk::d3d9::CreateStateBlock, device, &CreateStateBlock, m_state_block ) &&
-				       take( sdk::d3d9::EndStateBlock, device, &EndStateBlock, m_end_state_block ) &&
-				       take( sdk::d3d9::CreateVertexDeclaration, device, &CreateVertexDeclaration, m_declaration ) &&
-				       take( sdk::d3d9::CreateVertexShader, device, &CreateVertexShader, m_vertex_shader ) &&
-				       take( sdk::d3d9::CreatePixelShader, device, &CreatePixelShader, m_pixel_shader ) &&
-				       take( sdk::d3d9::CreateQuery, device, &CreateQuery, m_query );
+				             m_CreateOffscreenPlainSurface ) &&
+				       take( sdk::d3d9::CreateStateBlock, device, &CreateStateBlock, m_CreateStateBlock ) &&
+				       take( sdk::d3d9::EndStateBlock, device, &EndStateBlock, m_EndStateBlock ) &&
+				       take( sdk::d3d9::CreateVertexDeclaration, device, &CreateVertexDeclaration, m_CreateVertexDeclaration ) &&
+				       take( sdk::d3d9::CreateVertexShader, device, &CreateVertexShader, m_CreateVertexShader ) &&
+				       take( sdk::d3d9::CreatePixelShader, device, &CreatePixelShader, m_CreatePixelShader ) &&
+				       take( sdk::d3d9::CreateQuery, device, &CreateQuery, m_CreateQuery );
 			}
 		};
 

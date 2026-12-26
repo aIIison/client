@@ -2,8 +2,8 @@
 
 #include "routes.h"
 
-#include <cmath>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 // the settings that make a step's mouse counts turn the view exactly to its target
@@ -126,9 +126,8 @@ namespace p2sr::viewsnaps {
 		double horizontal = 1.0;
 
 		// a mini-snap takes several counts, the yaw's in proportion to the pitch's.
-		if( mini && pitch_held ) {
+		if( mini && pitch_held )
 			horizontal = mini_counts( yaw, size );
-		}
 		else if( mini && steps_from != 0.0 ) {
 			vertical   = mini_counts( steps_from, size );
 			horizontal = std::fmax( 1.0, std::round( std::fabs( yaw * vertical / steps_from ) ) );

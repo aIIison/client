@@ -8,6 +8,7 @@
 #include "snap_math.h"
 #include "settings/held_values.h"
 #include "settings/row_places.h"
+#include "settings/session_rows.h"
 #include "viewsnap_logic.h"
 
 #include <cstddef>
@@ -33,7 +34,7 @@ namespace p2sr::viewsnaps {
 	// each map with more than one route has a choice row, "viewsnap_route_<map>", in Settings and, for
 	// the map loaded, Session settings. It reads and writes picks_setting; a choice's id is its route's
 	// pick key after the ':' (route_choice_id).
-	inline constexpr const char* route_row_prefix{ "viewsnap_route_" };
+	inline constexpr const char* route_row_prefix{ settings::route_rows_name };
 
 	// kept, never listed (a '.' in the name). where the player's routes were before their files (routes_text):
 	// a value there moves into the files and the setting empties.
@@ -205,7 +206,7 @@ namespace p2sr::viewsnaps {
 		// when viewsnaps are off, Arm next snap has no key or it couldn't arm.
 		bool try_step( const snap_route_t& route, std::size_t step );
 
-		// ---- the map loaded now's set, as the route editor edits it ----
+		// -- the map loaded now's set, as the route editor edits it --
 
 		// where the map's set is read from, as the trigger editor's set_origin_t.
 		enum class set_origin_t : std::uint8_t {
@@ -300,6 +301,9 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
+		// viewsnaps_sets.cpp: the maps' routes: reading, merging and keeping them, and the one that is picked.
+		// viewsnaps_old_files.cpp: what older versions kept of them.
+
 		// install( )'s steps.
 		void read_sets( );
 		bool add_settings( );

@@ -1,10 +1,10 @@
 #include "ui_fonts.h"
 
+#include "files.h"
 #include "text.h"
 #include "ui_backend.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -108,15 +108,6 @@ namespace p2sr {
 			return font_script_other;
 		}
 
-		bool exists( const std::string& path ) {
-			std::FILE* file = std::fopen( path.c_str( ), "rb" );
-			if( !file )
-				return false;
-
-			std::fclose( file );
-			return true;
-		}
-
 		// the first of the candidates this computer has; empty for none.
 		std::string first_font( const char* const* candidates ) {
 			const char* windows = std::getenv( "WINDIR" );
@@ -132,7 +123,7 @@ namespace p2sr {
 					path.replace( 0, 1, windows );
 				}
 
-				if( exists( path ) )
+				if( file_exists( path ) )
 					return path;
 			}
 

@@ -155,7 +155,7 @@ namespace p2sr::console {
 
 		// UiBackend's shortcut listener: the console key toggles it from anywhere. true keeps the key from
 		// the game and from the screen under it.
-		static bool on_shortcut( void* context, std::int32_t ui_key, bool down );
+		bool on_shortcut( std::int32_t ui_key, bool down );
 
 		// the screen's input, also for the sandbox and p2sr_console. key is RmlUi's key identifier; text is
 		// UTF-8 typed text.
@@ -219,6 +219,8 @@ namespace p2sr::console {
 		void frame( );
 
 	private:
+		// console_view.cpp: what the page shows of the output, the fields and the completions.
+
 		// the line or the filter the keys edit.
 		enum class field_t : std::int32_t {
 			input,
@@ -271,8 +273,6 @@ namespace p2sr::console {
 		bool edit_key( std::int32_t key, bool shift );
 		void submit_line( );  // Enter
 		void leave_field( );  // Escape
-		void press_output( std::size_t row, std::size_t offset, bool extend );
-		bool row_line( std::size_t row, std::uint64_t& line ) const noexcept;
 		void copy_field( bool cut );
 		bool suggesting( ) const;
 		void cycle( bool back );
@@ -366,12 +366,11 @@ namespace p2sr::console {
 		field_t     m_field{ field_t::input };
 
 		// where the output is scrolled to, and what is selected of it.
-		std::size_t     m_scroll{ };
-		std::uint64_t   m_anchor{ };
-		bool            m_anchored{ };
-		OutputSelection m_selection;
-		bool            m_output_focus{ };  // Ctrl+A and Ctrl+C act on the output
-		drag_t          m_drag{ drag_t::none };
+		shown_lines_t< row_capacity > m_shown;
+		std::uint64_t                 m_anchor{ };
+		bool                          m_anchored{ };
+		bool                          m_output_focus{ };  // Ctrl+A and Ctrl+C act on the output
+		drag_t                        m_drag{ drag_t::none };
 
 		// the bottom edge's drag: the height it gives, in percent, the screen's height and dp ratio, and
 		// how far below the edge the mouse held it, in pixels.
@@ -387,10 +386,6 @@ namespace p2sr::console {
 		bool         m_menu{ };
 		std::int32_t m_menu_x{ };
 		std::int32_t m_menu_y{ };
-
-		// the shown rows' lines, for the UI's events.
-		std::uint64_t m_row_lines[ row_capacity ]{ };
-		std::size_t   m_row_line_count{ };
 
 		// what goes on the clipboard at the next frame.
 		std::string m_clipboard;

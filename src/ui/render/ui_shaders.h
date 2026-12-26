@@ -1,6 +1,6 @@
 #pragma once
 
-// Generated from shaders/ui.hlsl with fxc (the commands are at the top of that
+// generated from shaders/ui.hlsl with fxc (the commands are at the top of that
 // file); regenerate rather than edit. Shader model 2.0 bytecode as tokens.
 
 #include <cstdint>

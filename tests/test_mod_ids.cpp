@@ -17,18 +17,21 @@ namespace p2sr::tests {
 		bool test_client_ids( ) {
 			// every listed id is reserved.
 			const std::vector< std::string >& ids = mods::client_ids( );
-			bool                              ok  = ids.size( ) >= 30;
+			if( !( ids.size( ) >= 30 ) )
+				return false;
 
 			for( const std::string& id : ids )
-				ok = ok && mods::client_id( id );
+				if( !mods::client_id( id ) )
+					return false;
 
 			// a mod "main" with a screen "menu" would shadow the main menu, and a mod
 			// "game_options" with "controls" Keys & mouse.
-			ok = ok && mods::client_id( "main_menu" ) && mods::client_id( "game_options_controls" ) &&
-			     mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
-			     mods::client_id( "hud" ) && mods::client_id( "settings" );
+			if( !( mods::client_id( "main_menu" ) && mods::client_id( "game_options_controls" ) &&
+			       mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
+			       mods::client_id( "hud" ) && mods::client_id( "settings" ) ) )
+				return false;
 
-			return ok && !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );
+			return !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );
 		}
 
 		// every quoted name that is set like this in a text, data-model="cm" or screen_id = "cm": is it reserved?

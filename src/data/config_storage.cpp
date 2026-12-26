@@ -60,7 +60,7 @@ namespace p2sr {
 					continue;
 
 				std::string other;
-				if( read_file( entry->path( ).u8string( ), other ) && other == text )
+				if( read_file( path_text( entry->path( ) ), other ) && other == text )
 					return name;
 			}
 
@@ -111,9 +111,8 @@ namespace p2sr {
 		const bool gone   = !fs::exists( impl.m_folder / settings_file_name, error ) && !error;
 		const bool legacy = fs::exists( impl.m_folder / config_file_name, error ) || error;
 
-		if( gone && legacy ) {
+		if( gone && legacy )
 			usable = impl.read_legacy( lines );
-		}
 		else {
 			usable = impl.read_ini( settings_file_name, settings_file_version, impl_t::origin_t::settings, lines );
 			usable = impl.read_ini( state_file_name, state_file_version, impl_t::origin_t::state, lines ) && usable;

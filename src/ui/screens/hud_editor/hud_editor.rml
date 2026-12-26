@@ -141,7 +141,7 @@
 
 		.guide {
 			position: absolute;
-			background-color: #FF5BD1;
+			background-color: #5B9DFF;
 		}
 
 		.guide.vertical {
@@ -441,13 +441,6 @@
 			position: absolute;
 		}
 
-		.options-title {
-			display: block;
-			font-size: 18dp;
-			font-weight: 600;
-			color: #ECEDEF;
-		}
-
 		.options-detail {
 			display: block;
 			margin-top: 2dp;
@@ -612,7 +605,7 @@
 			<span class="hint"><span class="kbd">Tab</span>Next</span>
 			<span class="hint"><span class="kbd">←↑↓→</span>Nudge</span>
 			<span class="hint"><span class="kbd">Alt</span>No snapping</span>
-			<span class="hint"><span class="kbd">Ctrl Z</span>Undo</span>
+			<span class="hint"><span class="kbd">Ctrl+Z</span>Undo</span>
 			<span class="hint"><span class="kbd">Enter</span>Done</span>
 			<span class="hint"><span class="kbd">Esc</span>Cancel</span>
 			<span class="hint"><span class="in-use on"/>In use now</span>
@@ -629,7 +622,7 @@
 		<div class="picker tool-panel reveal" data-class-hidden="!picker_shown" data-event-mousescroll="picker_scroll(ev.wheel_delta_y)">
 			<div class="picker-head">
 				<div class="picker-title">
-					<span class="options-title">Add element</span>
+					<span class="title-s">Add element</span>
 					<span class="mono caption text-4">{{ picker_total }} on<span class="swap" data-class-hidden="!all_layouts"> in all layouts</span></span>
 				</div>
 				<div class="button small" data-event-click="picker('close')">Close<span class="kbd">Esc</span></div>
@@ -648,7 +641,7 @@
 
 	<div class="options-track">
 		<div class="options-row" data-class-left="options_left" data-class-past-picker="picker_shown"><page-turn class="options tool-panel glide reveal" data-attr-page="selected_label" data-class-hidden="!options_shown">
-			<span class="options-title">{{ selected_label }}</span>
+			<span class="title-s">{{ selected_label }}</span>
 			<span class="mono caption text-3 options-detail">{{ selected_detail }}</span>
 			<div class="options-actions">
 				<div class="button small compact" data-event-click="reset()"><span class="kbd">R</span>Reset</div>

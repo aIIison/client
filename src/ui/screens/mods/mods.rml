@@ -151,7 +151,7 @@
 <body template="p2sr-screen" screen-group="settings" data-model="mods" data-event-show="opened()" data-event-hide="left()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
 		<div class="settings-nav" shared-part="">
-			<div class="settings-title">Settings</div>
+			<div class="screen-title settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div data-for="page : pages">
 					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
@@ -194,8 +194,8 @@
 							<div class="button compact primary" data-event-click="quit()">Quit to apply</div>
 						</div>
 						<div class="mods-notice-actions swap" data-class-hidden="!confirm">
-							<div class="button compact primary" data-event-click="quit()"><span class="kbd on-accent">Enter</span>Quit</div>
-							<div class="button compact" data-event-click="cancel_quit()"><span class="kbd">Esc</span>Cancel</div>
+							<div class="button compact primary" data-event-click="quit()">Quit<span class="kbd on-accent">Enter</span></div>
+							<div class="button compact" data-event-click="cancel_quit()">Cancel<span class="kbd">Esc</span></div>
 						</div>
 					</div>
 					<div class="empty-state swap" data-class-hidden="mods.size != 0">No mods yet. To add one, put its folder in {{ folder }}.</div>

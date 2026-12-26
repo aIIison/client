@@ -40,11 +40,6 @@ namespace p2sr::livesplit_import {
 	// what a segment that isn't in the route shows, and picks in its dropdown.
 	inline constexpr const char* skip_label{ "Skip" };
 
-	// "s" for a count other than one.
-	inline const char* plural( std::uint32_t count ) noexcept {
-		return count == 1 ? "" : "s";
-	}
-
 	// the most segments a file may have: twice a full game's maps.
 	inline constexpr std::size_t max_segments{ 128 };
 
@@ -100,7 +95,7 @@ namespace p2sr::livesplit_import {
 		static constexpr std::int32_t category_id{ 0 };
 		static constexpr std::int32_t segment_id_base{ 1 };
 
-		// os::pick_files for the splits files, os::pick_file for LiveSplit's settings.
+		// os::pick_files for the splits files, os::pick_file for LiveSplit's settings; the picker's thread shares the pick.
 		using pick_fn_t = std::shared_ptr< const os::file_pick_t > ( * )( const char* title, const char* filter_label,
 		                                                                  const char* extension );
 
@@ -125,7 +120,7 @@ namespace p2sr::livesplit_import {
 		}
 
 		// the row's buttons: action 0 opens the review, 1 undoes the import.
-		static void row_action( void* context, std::int32_t action );
+		void row_action( std::int32_t action );
 
 		// opens the review: with LiveSplit's recent Portal 2 files when its
 		// folder is known, else empty, offering to choose files or find
@@ -198,6 +193,9 @@ namespace p2sr::livesplit_import {
 		// pending reads are left alone.
 		void finish_apply( );
 
+		// "Building 3 / 12 attempts" in m_progress_text.
+		void write_progress( std::uint32_t built, std::uint32_t total );
+
 		bool showing( ) const noexcept {
 			return m_open;
 		}
@@ -239,6 +237,9 @@ namespace p2sr::livesplit_import {
 		void key( std::int32_t key );
 
 	private:
+		// livesplit_read.cpp: finding and reading the files, on a thread of its own.
+		// livesplit_publish.cpp: what the screen shows.
+
 		// one file read on the read thread.
 		struct read_file_t {
 			std::string m_path;
@@ -259,7 +260,7 @@ namespace p2sr::livesplit_import {
 
 		// an import being built on a thread of its own.
 		struct apply_job_t {
-			std::vector< std::shared_ptr< page_t > > m_pages;  // the ones imported
+			std::vector< std::shared_ptr< page_t > > m_pages;  // the ones imported, shared with the review
 			Store*                                   m_store{ };
 			std::uint32_t                            m_attempts{ };  // brought, for the toast
 			std::uint32_t                            m_sessions{ };
@@ -274,17 +275,16 @@ namespace p2sr::livesplit_import {
 		};
 
 		// install( )'s steps, and the dropdowns' callbacks.
-		void        add_settings( Config& config );
-		bool        bind_model( );
-		static bool fill_dropdown( void* context, std::int32_t owner, Dropdown& dropdown );
-		static void pick_dropdown( void* context, std::int32_t owner, std::size_t index );
+		void add_settings( Config& config );
+		bool bind_model( );
+		bool fill_dropdown( std::int32_t owner, Dropdown& dropdown );
+		void pick_dropdown( std::int32_t owner, std::size_t index );
 
-		// the screen's events that take arguments or flip a value.
-		static void page_event( void* context, const char* const* arguments, std::size_t count );
-		static void toggle_chapters_event( void* context, const char* const* arguments, std::size_t count );
+		// the switch of the splits' chapters.
+		void toggle_chapters( );
 
 		// the frames a pick, a read or an import is waited for on.
-		static void on_frame( void* context, const frame_event_t& event );
+		void        on_frame( const frame_event_t& event );
 		static void build( apply_job_t& job );
 		void        listen( );
 		void        poll( );
@@ -322,6 +322,7 @@ namespace p2sr::livesplit_import {
 		char         m_imported_note[ 48 ]{ };
 		Dropdown     m_dropdown;
 
+		// shared with the threads that fill them: the picker's may still run once this is gone.
 		std::shared_ptr< const os::file_pick_t > m_pick;
 		pick_kind_t                              m_pick_kind{ };
 		std::shared_ptr< read_job_t >            m_read;
@@ -330,7 +331,7 @@ namespace p2sr::livesplit_import {
 		setting_id_t                             m_folder_setting{ invalid_setting };
 		std::string                              m_folder;  // LiveSplit's, "" until the player showed it
 
-		// the review: a page per file.
+		// the review: a page per file, shared with the import that is built of them.
 		std::vector< std::shared_ptr< page_t > > m_pages;
 		std::size_t                              m_page{ };
 		page_t                                   m_empty;  // what the getters give without a page

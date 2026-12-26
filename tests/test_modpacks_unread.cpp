@@ -32,24 +32,24 @@ namespace p2sr::tests {
 			// folder's and a VPK's.
 			const TempFolder folder{ "modpacks_broken_names" };
 
-			bool ok = write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( { { "a.vmt", 1, 3, 0 } } ) ) &&
-			          write_in( folder, "modpacks/pack_000.vpk", "one" ) &&
-			          write_in( folder, "modpacks/loose/materials/good.vmt", "good" );
+			bool passed = write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( { { "a.vmt", 1, 3, 0 } } ) ) &&
+			              write_in( folder, "modpacks/pack_000.vpk", "one" ) &&
+			              write_in( folder, "modpacks/loose/materials/good.vmt", "good" );
 
 			for( const wchar_t* name : { L"b\xD800.vpk", L"HD\xD800/a.vmt", L"loose/materials/bad\xD800.vmt",
 			                             L"loose/materials/deep\xD800/inside.vmt", L"loose/own\xD800.vpk" } )
-				ok = ok && write_unnamed( fs::u8path( folder.file( "modpacks" ) ), name );
+				passed = passed && write_unnamed( fs::u8path( folder.file( "modpacks" ) ), name );
 
 			// and one in the client's own cache, which holds nothing but what it built: it goes.
 			const fs::path cache = fs::u8path( folder.file( "cache" ) );
-			ok                   = ok && write_unnamed( cache, L"old\xD800.vpk" );
+			passed               = passed && write_unnamed( cache, L"old\xD800.vpk" );
 
 			scan_job_t job;
 			job.m_packs_folder         = folder.file( "modpacks" );
 			job.m_cache_folder         = folder.file( "cache" );
 			job.m_order                = parse_order( "loose:1,pack_dir.vpk:0" );
 			const scan_result_t result = scan( job );
-			if( !ok || result.m_packs.size( ) != 2 || result.m_mounts.size( ) != 1 || fs::exists( cache / L"old\xD800.vpk" ) )
+			if( !passed || result.m_packs.size( ) != 2 || result.m_mounts.size( ) != 1 || fs::exists( cache / L"old\xD800.vpk" ) )
 				return false;
 
 			// the good file alone is mounted and in the manifest.

@@ -26,6 +26,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -63,11 +64,11 @@ namespace p2sr::tests {
 			namespace stamp                    = demos::stamp;
 			std::vector< std::uint8_t > bytes  = demo_bytes( "sp_a1_intro3", 60 );
 			const stamp::segment_t      segs[] = { { "Door", 30 }, { "finish", 20 } };
-			add_packet( bytes, 2, 1, { }, 4 );
+			add_packet( bytes, sdk::dem_packet, 1, { }, 4 );
 
 			// the engine's own table of callback names, on callback -1.
 			const char callbacks[] = "\x01\0\0\0RadialMenuMouseCallback";
-			add_frame( bytes, 8, 0 );
+			add_frame( bytes, sdk::dem_customdata, 0 );
 			add_int( bytes, -1 );
 			add_int( bytes, static_cast< std::int32_t >( sizeof( callbacks ) ) );
 			bytes.insert( bytes.end( ), callbacks, callbacks + sizeof( callbacks ) );
@@ -89,7 +90,7 @@ namespace p2sr::tests {
 			stamp::MessageWriter ghost = stamp::plugin_data( "Ghost", 3 );
 			ghost.bytes( "\x01\x02\x03", 3 );
 			add_message( bytes, 50, ghost );
-			add_frame( bytes, 7, 60 );
+			add_frame( bytes, sdk::dem_stop, 60 );
 
 			return bytes;
 		}
@@ -186,7 +187,7 @@ namespace p2sr::tests {
 			for( const stamp::MessageWriter& message : split )
 				add_message( demo, 2, message );
 
-			add_frame( demo, 7, 10 );
+			add_frame( demo, sdk::dem_stop, 10 );
 			stamp::report_t report;
 			stamp::read( demo.data( ), demo.size( ), report );
 			const bool joined = report.m_records.size( ) == 1 && report.m_records[ 0 ].m_entries == many;
@@ -233,7 +234,7 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > edited = plugin_demo( );
 			edited.resize( edited.size( ) - 6 );  // the stop
 			add_custom( edited, tick, bytes, size, callback );
-			add_frame( edited, 7, 60 );
+			add_frame( edited, sdk::dem_stop, 60 );
 
 			return sealed( edited, test_record( ), test_release_key( ) );
 		}
@@ -383,11 +384,11 @@ namespace p2sr::tests {
 
 			// summaries of a development, a release and an unsigned demo.
 			demos::stamp_summary_t summary{ }, release_summary{ }, unsigned_summary{ };
-			demos::summarize( developed, summary, 1.0f / 60.0f );
-			demos::summarize( report, release_summary, 1.0f / 60.0f );
+			demos::summarize( developed, summary, default_interval_per_tick );
+			demos::summarize( report, release_summary, default_interval_per_tick );
 			stamp::report_t unsigned_report;
 			stamp::read( demo.data( ), demo.size( ), unsigned_report, keys );
-			demos::summarize( unsigned_report, unsigned_summary, 1.0f / 60.0f );
+			demos::summarize( unsigned_report, unsigned_summary, default_interval_per_tick );
 
 			// the lines for one edited after signing.
 			std::vector< std::uint8_t > edited = release;
@@ -405,7 +406,7 @@ namespace p2sr::tests {
 			    text_is( release_summary.m_client, "test \xC2\xB7 Run mode \xC2\xB7 Allowed" ) &&
 			    text_is( release_summary.m_settings, "1 at the start \xC2\xB7 1 changes" ) &&
 			    text_is( release_summary.m_files, "1 checked" ) &&
-			    text_is( release_summary.m_timer, "Finished 0.83 \xC2\xB7 0 splits \xC2\xB7 1 pauses" ) &&
+			    text_is( release_summary.m_timer, "Finished 0.83 \xC2\xB7 0 splits \xC2\xB7 1 pause" ) &&
 			    unsigned_summary.m_verdict == static_cast< std::int32_t >( demos::stamp_verdict_t::modified ) &&
 			    text_is( unsigned_summary.m_plugins, "Not signed" ) && !lines.empty( ) &&
 			    lines[ 0 ] == "signature: invalid (edited after signing), client binaries c0ffee00" &&
@@ -443,13 +444,13 @@ namespace p2sr::tests {
 
 			// a demo with that record and why one hash is missing, sealed.
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 20 );
-			add_packet( bytes, 2, 1, { }, 4 );
+			add_packet( bytes, sdk::dem_packet, 1, { }, 4 );
 
 			for( const stamp::MessageWriter& message : stamp::record( record ) )
 				add_message( bytes, 5, message );
 
 			add_message( bytes, 5, stamp::hash_missing( "bin/engine.dll", "the file couldn't be read" ) );
-			add_frame( bytes, 7, 20 );
+			add_frame( bytes, sdk::dem_stop, 20 );
 			const std::vector< std::uint8_t > demo = sealed( bytes, record, test_release_key( ) );
 
 			// read it: valid, with both listed.
@@ -465,7 +466,7 @@ namespace p2sr::tests {
 
 			// the card and the report say which.
 			demos::stamp_summary_t summary{ };
-			demos::summarize( report, summary, 1.0f / 60.0f );
+			demos::summarize( report, summary, default_interval_per_tick );
 			std::vector< std::string > lines;
 			demos::print_report( report, &collect_line, &lines );
 			const auto has = [ & ]( const char* line ) {

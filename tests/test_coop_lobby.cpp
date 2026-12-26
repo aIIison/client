@@ -119,7 +119,7 @@ namespace p2sr::tests {
 			// case-sensitive one split around it.
 			std::int32_t       case_sensitive{ };
 			const std::int32_t symbol = symbol_table_t::find( &table, "network", false, case_sensitive );
-			const bool         bits   = ( network->m_key & 0xffffff ) == static_cast< std::uint32_t >( symbol ) &&
+			const bool         bits   = ( network->m_key & sdk::KeyValues::symbol_mask ) == static_cast< std::uint32_t >( symbol ) &&
 			                  ( ( network->m_key >> 24 ) |
 			                    ( static_cast< std::uint32_t >( network->m_iKeyNameCaseSensitive2 ) << 8 ) ) >= 300;
 
@@ -293,43 +293,32 @@ namespace p2sr::tests {
 			return found && found_0 && unmarked && shape;
 		}
 
-		// one LobbyInvite_t, its bytes as the callback gets them, against a relationship.
+		// one invite against a relationship.
 		const char* refusal( std::uint64_t from, std::uint64_t lobby, std::uint64_t game, int relationship ) {
-			const std::uint64_t        raw[ 3 ]{ from, lobby, game };
-			MatchLobby::steam_invite_t invite{ };
-			std::memcpy( &invite, raw, sizeof( invite ) );
-
-			return MatchLobby::invite_refusal( invite, relationship );
+			return MatchLobby::invite_refusal( { from, lobby, game }, relationship );
 		}
 
 		// Steam hands the game every lobby invite: only a friend's
-		// Portal 2 invite to a lobby is listed. each case is LobbyInvite_t's
-		// bytes as the callback gets them.
+		// Portal 2 invite to a lobby is listed.
 		bool test_invite_filter( ) {
 			// who and what an invite may name.
-			constexpr std::uint64_t user{ 0x0110000100000001ull };   // an individual's Steam ID
+			constexpr std::uint64_t user{ sdk::player_steam_id( 1 ) };
 			constexpr std::uint64_t lobby{ 0x0186000000000001ull };  // a lobby's (account type chat)
-			constexpr int           friends{ MatchLobby::friend_relationship };
+			constexpr int           friends{ sdk::k_EFriendRelationshipFriend };
 			constexpr int           none{ 0 };  // k_EFriendRelationshipNone
 			constexpr int           unknown{ -1 };
 
 			// a good one, then each bad part.
-			const bool valid      = refusal( user, lobby, MatchLobby::portal2_app_id, friends ) == nullptr;
+			const bool valid      = refusal( user, lobby, sdk::portal2_app, friends ) == nullptr;
 			const bool other_game = refusal( user, lobby, 730, friends ) != nullptr &&
 			                        refusal( user, lobby, 0, friends ) != nullptr;
-			const bool stranger = refusal( user, lobby, MatchLobby::portal2_app_id, none ) != nullptr &&
-			                      refusal( user, lobby, MatchLobby::portal2_app_id, unknown ) != nullptr;
-			const bool not_lobby = refusal( user, user, MatchLobby::portal2_app_id, friends ) != nullptr &&
-			                       refusal( user, 0, MatchLobby::portal2_app_id, friends ) != nullptr;
+			const bool stranger = refusal( user, lobby, sdk::portal2_app, none ) != nullptr &&
+			                      refusal( user, lobby, sdk::portal2_app, unknown ) != nullptr;
+			const bool not_lobby = refusal( user, user, sdk::portal2_app, friends ) != nullptr &&
+			                       refusal( user, 0, sdk::portal2_app, friends ) != nullptr;
 			const bool both = refusal( user, lobby, 730, none ) != nullptr;
 
 			return valid && other_game && stranger && not_lobby && both;
-		}
-
-		// what a callback was asked to do, appended to a string.
-		bool append_command( void* context, const char* command ) {
-			*static_cast< std::string* >( context ) += command;
-			return true;
 		}
 
 		// without the game's matchmaking module (never loaded in a test) the
@@ -341,7 +330,7 @@ namespace p2sr::tests {
 			MatchLobby::sources_t sources{ };
 			sources.m_events  = &events;
 			sources.m_context = &commands;
-			sources.m_command = append_command;
+			sources.m_command = log_command;
 
 			// missing callbacks are refused.
 			const bool   refused   = !lobby.install( MatchLobby::sources_t{ } );
@@ -452,12 +441,14 @@ namespace p2sr::tests {
 			if( !( view.m_campaign && !view.m_can_pick &&
 			       text_is( view.m_status, "Create the lobby for the run, then invite a friend" ) ) )
 				return false;
+
 			state.m_role  = lobby_role_t::host;
 			state.m_phase = lobby_phase_t::lobby;
 			coop_lobby::build_view( state, true, view );
 			if( !( view.m_campaign && !view.m_can_pick &&
 			       text_is( view.m_status, "Invite a friend: the run starts once they're in and ready" ) ) )
 				return false;
+
 			state.m_phase = lobby_phase_t::game;
 			coop_lobby::build_view( state, true, view );
 			if( !( text_is( view.m_status, "Starting the run" ) ) )
@@ -472,6 +463,7 @@ namespace p2sr::tests {
 			coop_lobby::build_view( state, false, view );
 			if( !( view.m_campaign && text_is( view.m_status, "Waiting for Wheatley to start the run" ) ) )
 				return false;
+
 			copy_text( state.m_mode, "coop_challenge" );
 			coop_lobby::build_view( state, true, view );
 
@@ -1182,21 +1174,21 @@ namespace p2sr::tests {
 			auto*           match_session = reinterpret_cast< sdk::IMatchSession* >( &rig.m_session );
 			auto*           symbols       = reinterpret_cast< sdk::IKeyValuesSystem* >( &rig.m_keys );
 
-			const bool data_ok     = match_session->GetSessionSystemData( ) == &tree && session.m_slot == 0;
-			const bool settings_ok = match_session->GetSessionSettings( ) == &tree && session.m_slot == 1;
+			const bool data_holds    = match_session->GetSessionSystemData( ) == &tree && session.m_slot == 0;
+			const bool settings_hold = match_session->GetSessionSettings( ) == &tree && session.m_slot == 1;
 			match_session->UpdateSessionSettings( &tree );
 			const bool updated = session.m_slot == 2 && session.m_argument == &tree;
 			match_session->Command( &tree );
-			const bool commanded = session.m_slot == 3 && session.m_argument == &tree;
-			const bool text_ok   = symbols->GetStringForSymbol( 7 ) == name && keys.m_slot == 4 &&
-			                     keys.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 7 ) );
-			const bool symbol_ok = symbols->GetSymbolForString( name, true ) == 42 && keys.m_slot == 3 &&
-			                       keys.m_argument == name;
+			const bool commanded  = session.m_slot == 3 && session.m_argument == &tree;
+			const bool text_holds = symbols->GetStringForSymbol( 7 ) == name && keys.m_slot == 4 &&
+			                        keys.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 7 ) );
+			const bool symbol_holds = symbols->GetSymbolForString( name, true ) == 42 && keys.m_slot == 3 &&
+			                          keys.m_argument == name;
 			std::int32_t case_insensitive{ };
-			const bool   case_ok = symbols->GetSymbolForStringCaseSensitive( case_insensitive, name, true ) == 43 &&
-			                     keys.m_slot == 9 && keys.m_argument == &case_insensitive;
+			const bool   case_holds = symbols->GetSymbolForStringCaseSensitive( case_insensitive, name, true ) == 43 &&
+			                        keys.m_slot == 9 && keys.m_argument == &case_insensitive;
 
-			return data_ok && settings_ok && updated && commanded && text_ok && symbol_ok && case_ok;
+			return data_holds && settings_hold && updated && commanded && text_holds && symbol_holds && case_holds;
 		}
 
 		// the lobby's wrappers make the game's calls: each one lands on its slot with its argument.

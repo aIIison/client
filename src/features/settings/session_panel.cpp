@@ -93,6 +93,7 @@ namespace p2sr::settings {
 	bool SessionPanel::open( ) {
 		if( m_model == invalid_model )
 			return false;
+
 		if( m_open )
 			return true;
 

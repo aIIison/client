@@ -1,5 +1,3 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "address_space.h"
 
 #include "call_site.h"
@@ -9,6 +7,7 @@
 #include <atomic>
 #include <mutex>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::address_space {
 
 	namespace {
@@ -27,14 +26,13 @@ namespace p2sr::savestates::address_space {
 		// reservations under the allocation granularity don't count.
 		constexpr std::size_t min_reservation{ 0x10000 };
 
-		constexpr std::size_t max_reservations{ 512 };
-		reservation_t         g_reservations[ max_reservations ]{ };
-		std::atomic< long >   g_count{ };
-		std::atomic_bool      g_overflow{ };
-		std::mutex            g_writers;  // readers never wait for it
-		Detour                g_allocate;
-		Detour                g_free;
-		bool                  g_installed{ };
+		reservation_t       g_reservations[ max_reservations ]{ };
+		std::atomic< long > g_count{ };
+		std::atomic_bool    g_overflow{ };
+		std::mutex          g_writers;  // readers never wait for it
+		Detour              g_allocate;
+		Detour              g_free;
+		bool                g_installed{ };
 
 		void add( std::uintptr_t base, std::size_t size ) {
 			std::lock_guard< std::mutex > guard{ g_writers };

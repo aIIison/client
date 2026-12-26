@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "run/attempts.h"
 #include "hud/hud.h"
 #include "hud/hud_options.h"
@@ -8,13 +8,13 @@
 #include "tests.h"
 #include "ui.h"
 
-#include <cmath>
-#include <cstdio>
-#include <string>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {

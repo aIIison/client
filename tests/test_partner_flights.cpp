@@ -361,10 +361,10 @@ namespace p2sr::tests {
 			std::vector< std::int32_t > fired;
 
 			for( std::int32_t tick = 1045; tick <= 1060; ++tick ) {
-				rig.m_replay.watch( tick < one.m_through ? one.m_other : gone );
+				rig.m_replay.set_watched( tick < one.m_through ? one.m_other : gone );
 				const player_command_t made = rig.command( tick );
 
-				// a batch's older command again
+				// a batch's older command again.
 				const player_command_t again = rig.command( tick );
 
 				if( ( made.m_buttons & sdk::IN_ATTACK2 ) != 0 && ( again.m_buttons & sdk::IN_ATTACK2 ) != 0 &&
@@ -843,7 +843,6 @@ namespace p2sr::tests {
 		// a player's portal does the run's portal's job when it is on its surface
 		// and over it, wherever the player's aim put it there.
 		bool test_portal_serves( ) {
-
 			// Flings: the wall the partner walks into (blue portal 2, facing +x),
 			// and a player's shot 60 units along it.
 			gate_t wall       = named( "blue portal 2", gate_kind_t::portal );

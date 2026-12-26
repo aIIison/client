@@ -13,7 +13,7 @@
 		<span class="hint"><span class="kbd">←→</span>Change</span>
 		<span class="hint"><span class="kbd">Enter</span>Select</span>
 		<span class="hint"><span class="kbd">Del</span>Reset</span>
-		<span class="hint"><span class="kbd">Right click</span>Favourite, key &amp; conditions</span>
+		<span class="hint"><span class="kbd">Right-click</span>Favourite, key &amp; conditions</span>
 	</div>
 </body>
 </template>

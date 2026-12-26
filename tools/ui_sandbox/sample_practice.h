@@ -26,7 +26,6 @@ namespace p2sr::sandbox {
 		practice::takeover_actions_t takeover_actions( );
 
 		// the screen's actions: each says what the game would do.
-		bool say( const char* format, const char* map );
 		bool edit_triggers( const char* map, bool challenge );
 		bool start_map( const char* map, bool challenge );
 		bool start_partner( const char* map );

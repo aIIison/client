@@ -42,10 +42,6 @@ namespace p2sr {
 			send( std::move( destroy ) );
 		}
 
-		bool listed( const std::vector< std::string >& ids, const char* id ) {
-			return std::find( ids.begin( ), ids.end( ), id ) != ids.end( );
-		}
-
 		void forget( std::vector< std::string >& ids, const char* id ) {
 			ids.erase( std::remove( ids.begin( ), ids.end( ), id ), ids.end( ) );
 		}

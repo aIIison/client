@@ -62,7 +62,7 @@ namespace p2sr {
 			m_coop.store( coop, std::memory_order_relaxed );
 		}
 
-		// whether this trace counts the game thread's mouse messages (platform/mouse_message_count.h); the samples say
+		// whether this trace counts the game thread's mouse messages (os/mouse_message_count.h); the samples say
 		// -1 otherwise. game thread.
 		void set_counting_mouse( bool counting ) noexcept {
 			m_counting_mouse = counting;

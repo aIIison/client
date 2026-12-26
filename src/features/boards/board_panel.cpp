@@ -10,14 +10,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace p2sr::boards {
 	namespace {
 		bool id_character( char character ) noexcept {
-			const bool letter = ( character >= 'a' && character <= 'z' ) || ( character >= 'A' && character <= 'Z' );
-			const bool digit  = character >= '0' && character <= '9';
-
-			return letter || digit || character == '_' || character == '-';
+			return letter_or_digit( character ) || character == '_' || character == '-';
 		}
 
 		// a video id: id characters up to the end or to stop. returns its length, 0 when it isn't one.
@@ -31,18 +29,6 @@ namespace p2sr::boards {
 			}
 
 			return length;
-		}
-
-		bool all_digits( const char* text ) noexcept {
-			if( !text[ 0 ] )
-				return false;
-
-			for( ; *text; ++text ) {
-				if( *text < '0' || *text > '9' )
-					return false;
-			}
-
-			return true;
 		}
 
 		bool run_by( const leaderboard::board_entry_t& entry, const char* profile ) noexcept {
@@ -75,7 +61,7 @@ namespace p2sr::boards {
 
 			// its time.
 			row.m_ticks = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
-			timer::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
+			display::format_time( row.m_ticks, row.m_time, sizeof( row.m_time ) );
 
 			// what each runner has: a demo, a video, a Steam account.
 			char url[ 160 ];
@@ -196,15 +182,14 @@ namespace p2sr::boards {
 
 	void format_rank( std::int32_t rank, std::size_t count, bool known_profile, char* buffer,
 	                  std::size_t size ) noexcept {
-		const auto  runs     = static_cast< unsigned >( count );
-		const char* run_word = count == 1 ? "run" : "runs";
+		const std::string runs = display::count_text( count, "run", "runs" );
 
 		if( !known_profile )
 			copy_text( buffer, size, "Load a map once to show your place" );
 		else if( rank <= 0 )
-			std::snprintf( buffer, size, "%u %s, none of them yours", runs, run_word );
+			copy_text( buffer, size, runs + ", none of them yours" );
 		else
-			std::snprintf( buffer, size, "%u %s on the board", runs, run_word );
+			copy_text( buffer, size, runs + " on the board" );
 	}
 
 	void format_note( board_status_t status, leaderboard::source_t source, bool have_entries, std::int64_t age,
@@ -221,11 +206,11 @@ namespace p2sr::boards {
 			break;
 		case board_status_t::bad_response:
 			copy_text( buffer, size,
-			           have_entries ? "The board answered oddly; showing what it had"
-			                        : "The board can't be read right now" );
+			           have_entries ? "The board answered oddly; showing what it had."
+			                        : "The board can't be read right now." );
 			break;
 		default:
-			copy_text( buffer, size, have_entries ? "Offline" : "The boards are offline" );
+			copy_text( buffer, size, have_entries ? "Offline" : "The boards are offline." );
 			break;
 		}
 	}

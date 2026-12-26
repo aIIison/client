@@ -80,11 +80,13 @@ namespace p2sr::settings {
 		double number{ };
 		if( !m_config || !name || !text )
 			return false;
+
 		if( !parse_decimal( text, number ) )
 			return false;
 
 		if( std::strcmp( name, enabled_command ) == 0 )
 			return m_config->set_toggle( m_enabled, number != 0.0 );
+
 		if( std::strcmp( name, volume_command ) == 0 )
 			return m_config->set_decimal( m_volume, static_cast< float >( std::clamp( number, 0.0, 1.0 ) ) );
 

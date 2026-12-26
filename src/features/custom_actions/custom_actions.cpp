@@ -1,4 +1,3 @@
-// the custom actions: their file, their edits, and what a key press does with one.
 #include "custom_actions.h"
 
 #include "callback.h"
@@ -14,6 +13,7 @@
 #include <cstring>
 #include <iterator>
 
+// the custom actions: their file, their edits, and what a key press does with one.
 namespace p2sr::custom_actions {
 	// the modes and kinds as the file words them.
 	namespace {
@@ -66,7 +66,7 @@ namespace p2sr::custom_actions {
 		// leaves menus) and a game action's command.
 		bool remappable( const std::string& key, const std::string& action ) noexcept {
 			const std::int32_t code = settings::key_named( key.c_str( ) );
-			if( code == settings::key_none || code == settings::key_escape )
+			if( code == sdk::KEY_NONE || code == sdk::KEY_ESCAPE )
 				return false;
 
 			return action.size( ) > 1 && action[ 0 ] == '+';
@@ -81,6 +81,7 @@ namespace p2sr::custom_actions {
 		bool step_fits( const action_t& action, const step_t& step ) noexcept {
 			if( action.m_steps.size( ) >= CustomActions::max_steps )
 				return false;
+
 			if( step.m_kind == step_kind_t::game_action )
 				return game_action_count( action ) == 0;
 
@@ -100,7 +101,7 @@ namespace p2sr::custom_actions {
 				step.m_value     = json::text( each, "value" );
 
 				// a command from before may have another name now.
-				if( step.m_kind == step_kind_t::game_action )
+				if( step.m_kind == step_kind_t::game_action || step.m_kind == step_kind_t::option )
 					step.m_row = game_options::current_command( step.m_row );
 				else if( step.m_kind == step_kind_t::key_remap )
 					step.m_value = game_options::current_command( step.m_value );
@@ -130,12 +131,12 @@ namespace p2sr::custom_actions {
 		void read_keys( const json::value_t& item, action_t& action ) {
 			for( const std::string& name : read_texts( item, "keys" ) ) {
 				const std::int32_t code = settings::key_named( name.c_str( ) );
-				if( code != settings::key_none && ownable( code ) )
+				if( code != sdk::KEY_NONE && ownable( code ) )
 					action.m_keys.push_back( code );
 			}
 		}
 
-		void write_texts( json::writer_t& out, const char* name, const std::vector< std::string >& texts ) {
+		void write_texts( json::Writer& out, const char* name, const std::vector< std::string >& texts ) {
 			if( texts.empty( ) )
 				return;
 
@@ -148,7 +149,7 @@ namespace p2sr::custom_actions {
 		}
 
 		// where an action works, and the keys it has only there.
-		void write_place( json::writer_t& out, const action_t& action ) {
+		void write_place( json::Writer& out, const action_t& action ) {
 			std::vector< std::string > keys;
 			for( const std::int32_t code : action.m_keys )
 				keys.push_back( settings::engine_key_name( code ) );
@@ -190,10 +191,13 @@ namespace p2sr::custom_actions {
 			const bool remap = step.m_kind == step_kind_t::key_remap;
 			if( step.m_kind == step_kind_t::game_action && game_action_count( action ) > 0 )
 				return CustomActions::one_game_action;
+
 			if( action.m_steps.size( ) >= CustomActions::max_steps )
 				return CustomActions::full_steps;
+
 			if( remap && !remappable( step.m_row, step.m_value ) )
 				return CustomActions::no_such_key;
+
 			if( !contains_step( action, step.m_kind, step.m_row ) )
 				return nullptr;
 
@@ -271,7 +275,7 @@ namespace p2sr::custom_actions {
 	// -- the file --
 
 	std::string actions_text( const std::vector< action_t >& actions ) {
-		json::writer_t out;
+		json::Writer out;
 		out.begin_object( );
 		out.member( "version", static_cast< std::int64_t >( CustomActions::file_version ) );
 		out.key( "actions" );
@@ -322,6 +326,7 @@ namespace p2sr::custom_actions {
 			action_t action;
 			if( !read_action( item, action ) || id_taken( actions, action.m_id ) )
 				continue;
+
 			if( actions.size( ) < CustomActions::max_actions )
 				actions.push_back( action );
 		}
@@ -369,9 +374,8 @@ namespace p2sr::custom_actions {
 		m_path = folder.empty( ) ? std::string{ } : folder + "/" + file_name;
 		std::string      text;
 		const own_file_t found = m_path.empty( ) ? own_file_t::missing : read_own_file( m_path, text );
-		if( found == own_file_t::locked ) {
+		if( found == own_file_t::locked )
 			m_read_only = true;
-		}
 		else if( found == own_file_t::read ) {
 			json::value_t root;
 			const bool    parsed = json::parse( text.data( ), text.size( ), root );
@@ -658,6 +662,7 @@ namespace p2sr::custom_actions {
 		step_t& step = action->m_steps[ index ];
 		if( step.m_kind != step_kind_t::key_remap || !remappable( key, step.m_value ) )
 			return false;
+
 		if( contains_step( *action, step_kind_t::key_remap, key ) )
 			return false;
 
@@ -695,7 +700,7 @@ namespace p2sr::custom_actions {
 				std::string command = step.m_row;
 
 				// a "+" command has its key's code after it, as the engine sends a bind's.
-				if( held && key != settings::key_none )
+				if( held && key != sdk::KEY_NONE )
 					command += " " + std::to_string( key );
 
 				const bool sent = m_targets.m_command && m_targets.m_command( m_targets.m_context, command.c_str( ) );
@@ -725,8 +730,8 @@ namespace p2sr::custom_actions {
 			return;
 
 		std::string before;
-		const bool  held = keep && m_targets.m_held && m_targets.m_sent && m_targets.m_read &&
-		                  m_targets.m_read( m_targets.m_context, step, before );
+		const bool  can_hold = m_targets.m_held && m_targets.m_sent && m_targets.m_read;
+		const bool  held     = keep && can_hold && m_targets.m_read( m_targets.m_context, step, before );
 
 		if( !held ) {
 			m_targets.m_write( m_targets.m_context, step, step.m_value.c_str( ) );
@@ -783,6 +788,7 @@ namespace p2sr::custom_actions {
 		// a release with nothing to end, or a second key on an action that is held.
 		if( !pressed || ( on && !once ) )
 			return pressed_t::nothing;
+
 		if( !holds( *action ) )
 			return pressed_t::elsewhere;
 

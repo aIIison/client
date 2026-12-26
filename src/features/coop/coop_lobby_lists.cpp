@@ -20,6 +20,7 @@ namespace p2sr::coop_lobby {
 			for( const cm_chapter_t& chapter : cm_chapters ) {
 				if( chapter.m_mode != cm_mode_t::coop )
 					continue;
+
 				if( at++ == course )
 					return &chapter;
 			}
@@ -33,6 +34,7 @@ namespace p2sr::coop_lobby {
 			for( const cm_chapter_t& chapter : cm_chapters ) {
 				if( chapter.m_mode != cm_mode_t::coop )
 					continue;
+
 				if( chapter.m_number == map.m_chapter )
 					return at;
 
@@ -159,6 +161,7 @@ namespace p2sr::coop_lobby {
 			const std::uint64_t id  = std::strtoull( text, &end, 10 );
 			if( end == text )
 				break;
+
 			if( id != 0 )
 				m_stars.push_back( id );
 

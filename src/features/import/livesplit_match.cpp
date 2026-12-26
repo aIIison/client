@@ -3,9 +3,9 @@
 #include "game_maps.h"
 #include "store_schema.h"
 #include "text.h"
+#include "challenge_mode/cm_model.h"
 #include "run/timer.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -33,21 +33,13 @@ namespace p2sr::livesplit_import {
 		// the hub a coop run comes back to before each course.
 		constexpr const char* coop_hub{ "mp_coop_lobby_3" };
 
-		bool digit( char character ) noexcept {
-			return character >= '0' && character <= '9';
-		}
-
-		bool alphanumeric( char lowercased ) noexcept {
-			return digit( lowercased ) || ( lowercased >= 'a' && lowercased <= 'z' );
-		}
-
 		// lowercase letters and digits only: "Laser vs. Turret" is "laservsturret".
 		std::string folded( const char* text ) {
 			std::string out;
 
 			for( const char* at = text; at && *at; ++at ) {
 				const char character = lowercase( *at );
-				if( alphanumeric( character ) )
+				if( letter_or_digit( character ) )
 					out += character;
 			}
 
@@ -92,15 +84,11 @@ namespace p2sr::livesplit_import {
 				// the word and the number, with no further digit after them.
 				const std::string number = word + std::to_string( chapter );
 				if( starts_with( key, number.c_str( ) ) &&
-				    ( key.size( ) == number.size( ) || !digit( key[ number.size( ) ] ) ) )
+				    ( key.size( ) == number.size( ) || !decimal_digit( key[ number.size( ) ] ) ) )
 					return true;
 			}
 
 			return false;
-		}
-
-		bool coop_map( const char* map ) noexcept {
-			return map && std::strncmp( map, "mp_", 3 ) == 0;
 		}
 
 		void add_map( const char** maps, std::size_t capacity, std::size_t& count, const char* map ) noexcept {
@@ -208,7 +196,7 @@ namespace p2sr::livesplit_import {
 
 			for( const char raw : text ) {
 				const char character = lowercase( raw );
-				if( alphanumeric( character ) ) {
+				if( letter_or_digit( character ) ) {
 					word += character;
 					continue;
 				}
@@ -242,21 +230,17 @@ namespace p2sr::livesplit_import {
 				else if( index + 1 < list.size( ) )
 					rest = list[ index + 1 ];
 
-				if( !rest.empty( ) && rest.size( ) <= 2 && std::all_of( rest.begin( ), rest.end( ), &digit ) )
+				if( rest.size( ) <= 2 && all_digits( rest ) )
 					return std::atoi( rest.c_str( ) );
 			}
 
 			return 0;
 		}
 
-		bool contains_word( const std::vector< std::string >& list, const char* word ) {
-			return std::find( list.begin( ), list.end( ), word ) != list.end( );
-		}
-
 		// a word that only a coop category has.
 		bool names_coop( const std::vector< std::string >& list ) {
 			for( const char* word : { "coop", "cooperative", "amc", "course", "courses" } ) {
-				if( contains_word( list, word ) )
+				if( listed( list, word ) )
 					return true;
 			}
 
@@ -278,16 +262,22 @@ namespace p2sr::livesplit_import {
 			const std::vector< std::string > list = words( name );
 
 			// coop or single player, the glitch rule, and the chapter or course.
-			const bool solo    = contains_word( list, "solo" );
+			const bool solo    = listed( list, "solo" );
 			const bool coop    = solo || names_coop( list ) || joined_words( list, "co", "op" );
-			const bool no_sla  = contains_word( list, "nosla" ) || joined_words( list, "no", "sla" );
-			const bool sla     = !no_sla && contains_word( list, "sla" );
+			const bool no_sla  = listed( list, "nosla" ) || joined_words( list, "no", "sla" );
+			const bool sla     = !no_sla && listed( list, "sla" );
 			int        chapter = number_after( list, "chapter" );
 			const int  course  = number_after( list, "course" );
-			char       id[ 24 ]{ };
+
+			const bool single_player = listed( list, "sp" ) || listed( list, "singleplayer" ) ||
+			                           joined_words( list, "single", "player" );
+			const bool glitch_rule = no_sla || listed( list, "inbounds" ) || listed( list, "glitchless" ) ||
+			                         listed( list, "oob" );
 
 			if( !chapter )
 				chapter = number_after( list, "ch" );
+
+			char id[ 24 ]{ };
 
 			// put the id together from them.
 			if( coop ) {
@@ -295,9 +285,9 @@ namespace p2sr::livesplit_import {
 					std::snprintf( id, sizeof( id ), "%s_c%d", solo ? "solo" : "coop", course );
 				else if( solo )
 					copy_text( id, "solo" );
-				else if( joined_words( list, "all", "courses" ) || contains_word( list, "ac" ) )
+				else if( joined_words( list, "all", "courses" ) || listed( list, "ac" ) )
 					copy_text( id, "coop_all" );
-				else if( contains_word( list, "any" ) && !contains_word( list, "amc" ) )
+				else if( listed( list, "any" ) && !listed( list, "amc" ) )
 					copy_text( id, "coop_any" );
 				else
 					copy_text( id, "coop_amc" );
@@ -306,9 +296,7 @@ namespace p2sr::livesplit_import {
 				std::snprintf( id, sizeof( id ), "%s_ch%d", sla ? "sp_sla" : "sp", chapter );
 			else if( sla )
 				copy_text( id, "sp_sla" );
-			else if( no_sla || contains_word( list, "sp" ) || contains_word( list, "singleplayer" ) ||
-			         joined_words( list, "single", "player" ) || contains_word( list, "inbounds" ) ||
-			         contains_word( list, "glitchless" ) || contains_word( list, "oob" ) )
+			else if( single_player || glitch_rule )
 				copy_text( id, "sp" );
 
 			return id[ 0 ] ? fullgame::find_category( id, true ) : nullptr;
@@ -444,7 +432,7 @@ namespace p2sr::livesplit_import {
 
 		// a chapter split: its number, or a name that starts with it
 		// ("Chapter 2: The Cold Boot").
-		const bool coop = coop_map( split.m_map );
+		const bool coop = cm::coop_map( split.m_map );
 
 		const char* chapter_name = cm_chapter_name( coop ? cm_mode_t::coop : cm_mode_t::single_player,
 		                                            split.m_chapter );

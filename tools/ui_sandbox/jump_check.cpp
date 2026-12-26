@@ -34,7 +34,7 @@ namespace p2sr::sandbox {
 
 		// what a player flips on a screen without leaving it.
 		constexpr const char* switch_classes[]{ "toggle", "segment", "setting", "fold-arrow",
-		                                        "finish-tab", "run-toggle", "place-pick", "review-head",
+		                                        "labelled-toggle", "pick-row", "review-head",
 		                                        "chapter", "nav-page", "nav-section" };
 
 		bool flips( const Rml::Element& element ) {

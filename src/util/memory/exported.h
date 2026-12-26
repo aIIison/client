@@ -17,6 +17,10 @@ namespace p2sr {
 		    : m_module{ module }, m_name{ os::linux_build ? name_on_linux : name_on_windows } {
 		}
 
+		const char* name( ) const noexcept {
+			return m_name;
+		}
+
 	protected:
 		// null when the module doesn't export it, and without a name on this OS.
 		template < typename pointer_t >

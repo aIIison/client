@@ -28,10 +28,6 @@ namespace p2sr::workshop {
 		}
 	}
 
-	bool workshop_map( const char* map ) noexcept {
-		return starts_without_case( map, "workshop/" );
-	}
-
 	// maps and scripts write names and inputs in any case.
 	sign_t read_sign( const entity_input_event_t& event ) noexcept {
 		const char* const input  = event.m_input_name;

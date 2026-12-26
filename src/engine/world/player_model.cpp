@@ -11,13 +11,9 @@
 namespace p2sr {
 
 	namespace {
-		// a temporary model the game never takes away by itself: until its time of death is 0
-		// (docs/re/ghost.md). the time given here also marks it as ours.
-		constexpr int   keep_until_dead{ 0x400000 };
+		// the time of death that marks a temporary model as ours. the game takes one that never dies away only when this
+		// is 0 (docs/re/ghost.md).
 		constexpr float our_time{ 1048577.0f };
-
-		// the normal render mode ignores alpha; the see-through one doesn't.
-		constexpr int see_through_mode{ 2 };
 
 		// the player models' pose parameters that the animations blend by. each is kept as 0 to 1 over its range of -1
 		// to 1.
@@ -38,7 +34,6 @@ namespace p2sr {
 		// the game's own untextured, see-through material: UnlitGeneric in white at half alpha, tinted by the
 		// model's colour and alpha (docs/re/ghost.md).
 		constexpr const char* ghost_material{ "debug/debugtranslucentsinglecolor" };
-		constexpr const char* model_textures{ "Model textures" };
 
 		// what our copy of a renderable's table draws with. one player model is drawn at a time, on the game thread.
 		struct untextured_draw_t {
@@ -97,7 +92,7 @@ namespace p2sr {
 		}
 
 		// drawn untextured, or not at all.
-		sdk::IMaterial* material = sources.m_material_system->FindMaterial( ghost_material, model_textures, false,
+		sdk::IMaterial* material = sources.m_material_system->FindMaterial( ghost_material, sdk::TEXTURE_GROUP_MODEL, false,
 		                                                                    nullptr );
 		if( !material ) {
 			problem = "ghost: the game's untextured material wasn't found; the ghost is drawn as a plain figure";
@@ -241,7 +236,7 @@ namespace p2sr {
 	bool PlayerModel::spawn( const void* model, const vector_t& position, const vector_t& angles ) {
 		// a temporary model that stands still and is marked as ours.
 		const vector_t still{ };
-		m_entity = ( *m_temp_models )->SpawnTempModel( model, position, angles, still, 1.0f, keep_until_dead );
+		m_entity = ( *m_temp_models )->SpawnTempModel( model, position, angles, still, 1.0f, sdk::FTENT_NEVERDIE );
 		m_model  = model;
 		if( !m_entity )
 			return false;
@@ -253,9 +248,8 @@ namespace p2sr {
 			return false;
 		}
 
-		// the render mode that its alpha counts in.
 		if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
-			alpha->SetRenderFX( 0, see_through_mode, std::numeric_limits< float >::max( ), 0.0f );
+			alpha->SetRenderFX( sdk::kRenderFxNone, sdk::kRenderTransTexture, ( std::numeric_limits< float >::max )( ), 0.0f );
 
 		find_sequences( );
 		return true;

@@ -15,6 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 if (-not $Build) { $Build = Get-BuildFolder }
@@ -62,25 +63,22 @@ $ran = $LASTEXITCODE -eq 0
 Remove-Item -LiteralPath $script -Force
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 $log = @(Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8)
 $shown = @($log | Where-Object { $_ -match 'workshop page: (open|closed), list|workshop card:' })
 $cards = @($log | Select-String -Pattern 'workshop card: described (\d), (\d+) comments, subscribers (\S+)')
 
-Test-Check 'the game ran the script' $ran "exit code $LASTEXITCODE"
-Test-Check 'the popular map has a description' ($cards.Count -gt 0 -and $cards[0].Matches[0].Groups[1].Value -eq '1') "$($cards[0])"
-Test-Check 'its subscribers are known' ($cards.Count -gt 0 -and $cards[0].Matches[0].Groups[3].Value -match '^\d') "$($cards[0])"
+Test-Reading 'the game ran the script' $ran "exit code $LASTEXITCODE"
+Test-Reading 'the popular map has a description' ($cards.Count -gt 0 -and $cards[0].Matches[0].Groups[1].Value -eq '1') "$($cards[0])"
+Test-Reading 'its subscribers are known' ($cards.Count -gt 0 -and $cards[0].Matches[0].Groups[3].Value -match '^\d') "$($cards[0])"
 $index = Get-Content -LiteralPath (Join-Path $data 'workshop/index.json') -Raw -Encoding UTF8
-Test-Check 'Steam named the own map' ($index -match '"name": "Solicitude"') 'index.json'
+Test-Reading 'Steam named the own map' ($index -match '"name": "Solicitude"') 'index.json'
 $files = @($log | Select-String -Pattern 'workshop page: .*, marked Map 1, file (\S*), PB' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-Test-Check 'the page has its file, then not any more' (($files -join '|') -eq 'workshop/1/own_map|') ($files -join '|')
-Test-Check 'the map and its picture are deleted' (-not (Test-Path (Join-Path $own '*'))) $own
+Test-Reading 'the page has its file, then not any more' (($files -join '|') -eq 'workshop/1/own_map|') ($files -join '|')
+Test-Reading 'the map and its picture are deleted' (-not (Test-Path (Join-Path $own '*'))) $own
 
 $after = @(Get-ChildItem -LiteralPath $workshop -Recurse -File).Count
-Test-Check "the game's workshop folder is as it was" ($before -eq $after) "$before files, then $after"
+Test-Reading "the game's workshop folder is as it was" ($before -eq $after) "$before files, then $after"
 
 if ($failed -or $KeepData) {
     $shown | ForEach-Object { Write-Host "  $_" }

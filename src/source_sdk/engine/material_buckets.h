@@ -13,6 +13,7 @@ namespace p2sr::sdk {
 		std::uint16_t m_head;
 		std::uint16_t m_padding;
 	};
+	static_assert( sizeof( MaterialSortInfo_t ) == 8, "MaterialSortInfo_t ABI changed" );
 
 	// engine CMaterialsBuckets< SurfaceHandle_t > (MaterialBuckets.h): a flashlight's list of world surfaces, grouped
 	// by material sort id.

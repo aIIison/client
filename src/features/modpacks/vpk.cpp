@@ -1,20 +1,14 @@
-// a VPK's header and tree, read and written.
 #include "vpk.h"
 
 #include "text.h"
+#include "vpklib/packedstore.h"
 
 #include <cstring>
 #include <map>
 
+// a VPK's header and tree, read and written.
 namespace p2sr::modpacks {
 	namespace {
-		constexpr std::uint32_t vpk_signature{ 0x55aa1234 };
-		constexpr std::uint32_t header_v1_size{ 12 };
-		constexpr std::uint32_t header_v2_size{ 28 };
-
-		// ends every entry, after its CRC, preload bytes, archive index, offset and length.
-		constexpr std::uint16_t entry_terminator{ 0xffff };
-
 		// a tree part that is empty (no folder, no extension) is a space.
 		constexpr const char* empty_part{ " " };
 
@@ -79,6 +73,7 @@ namespace p2sr::modpacks {
 			while( read_string( m_bytes, m_at, m_end, extension ) ) {
 				if( extension.empty( ) )
 					return true;
+
 				if( !read_folders( extension ) )
 					return false;
 			}
@@ -91,6 +86,7 @@ namespace p2sr::modpacks {
 			while( read_string( m_bytes, m_at, m_end, folder ) ) {
 				if( folder.empty( ) )
 					return true;
+
 				if( !read_files( extension, folder ) )
 					return false;
 			}
@@ -133,7 +129,7 @@ namespace p2sr::modpacks {
 			whole      = whole && read_value( m_bytes, m_at, file.m_offset );
 			whole      = whole && read_value( m_bytes, m_at, length );
 			whole      = whole && read_value( m_bytes, m_at, terminator );
-			if( !whole || terminator != entry_terminator || preload > m_end - m_at )
+			if( !whole || terminator != sdk::vpk_entry_end || preload > m_end - m_at )
 				return false;
 
 			m_at += preload;
@@ -181,7 +177,7 @@ namespace p2sr::modpacks {
 			write_value< std::uint16_t >( out, 0 );  // archive 0
 			write_value< std::uint32_t >( out, file.m_offset );
 			write_value< std::uint32_t >( out, file.m_size );
-			write_value< std::uint16_t >( out, entry_terminator );
+			write_value< std::uint16_t >( out, sdk::vpk_entry_end );
 		}
 	}
 
@@ -191,12 +187,13 @@ namespace p2sr::modpacks {
 		bool          read = read_value( bytes, at, signature );
 		read               = read && read_value( bytes, at, header.m_version );
 		read               = read && read_value( bytes, at, header.m_tree_size );
-		if( !read || signature != vpk_signature )
+		if( !read || signature != sdk::vpk_mark )
 			return false;
+
 		if( header.m_version != 1 && header.m_version != 2 )
 			return false;
 
-		header.m_size = header.m_version == 1 ? header_v1_size : header_v2_size;
+		header.m_size = header.m_version == 1 ? sdk::vpk_header_v1_size : sdk::vpk_header_v2_size;
 		return true;
 	}
 
@@ -245,7 +242,7 @@ namespace p2sr::modpacks {
 
 		// the header, then the tree.
 		std::string out;
-		write_value< std::uint32_t >( out, vpk_signature );
+		write_value< std::uint32_t >( out, sdk::vpk_mark );
 		write_value< std::uint32_t >( out, 1 );
 		write_value< std::uint32_t >( out, static_cast< std::uint32_t >( body.size( ) ) );
 		out += body;

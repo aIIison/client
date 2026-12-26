@@ -93,15 +93,6 @@ namespace p2sr::boot {
 			return entries;
 		}
 
-		// the line at start, without its end, which start then goes past.
-		std::string next_line( const std::string& text, std::size_t& start ) {
-			const std::size_t end  = std::min( text.find( '\n', start ), text.size( ) );
-			const std::string line = text.substr( start, end - start );
-			start                  = std::min( end + 1, text.size( ) );
-
-			return line;
-		}
-
 		bool write_journal( const std::string& client_folder, const std::vector< entry_t >& entries ) {
 			std::string text;
 

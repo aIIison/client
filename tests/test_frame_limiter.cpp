@@ -360,13 +360,13 @@ namespace p2sr::tests {
 
 		// what the focus sleep row told the client.
 		struct focus_client_t {
-			int value{ -1 };
+			int m_value{ -1 };
 		};
 
 		// keeps the focus sleep row's value.
 		void apply_focus_sleep( void* context, feature_t which, int value, bool ) {
 			if( which == feature_t::no_focus_sleep )
-				static_cast< focus_client_t* >( context )->value = value;
+				static_cast< focus_client_t* >( context )->m_value = value;
 		}
 
 		// off at first, listed under Fixes, and each switch reaches the client.
@@ -376,17 +376,17 @@ namespace p2sr::tests {
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && std::strcmp( info->m_section, "Fixes" ) == 0 &&
 			       std::strcmp( info->m_label, "Full speed in the background" ) == 0 && !config.toggle( setting ) &&
-			       client.value == 0 ) )
+			       client.m_value == 0 ) )
 				return false;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
-			if( settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) ) || note[ 0 ] != '\0' )
+			if( rows.row_state( setting, note, sizeof( note ) ) || note[ 0 ] != '\0' )
 				return false;
 
 			// the setting, then the client.
-			return config.set_toggle( setting, false ) && client.value == 0 && config.set_toggle( setting, true ) &&
-			       client.value == 1;
+			return config.set_toggle( setting, false ) && client.m_value == 0 && config.set_toggle( setting, true ) &&
+			       client.m_value == 1;
 		}
 
 		// the settings row, against a client of its own.
@@ -448,17 +448,16 @@ namespace p2sr::tests {
 
 		// the shared patch helper at an offset: inside, past the end, on a wildcard.
 		bool offset_patch_holds( ) {
-			std::vector< std::uint8_t > original, patched;
+			const std::vector< std::uint8_t > jump{ x86::jmp_rel8, 0 };
+			std::vector< std::uint8_t >       original;
 
-			if( !signature_patch( "55 8B EC 90", 2, "EB 00", original, patched ) ||
-			    original != std::vector< std::uint8_t >{ 0xec, 0x90 } ||
-			    patched != std::vector< std::uint8_t >{ 0xeb, 0x00 } ||
-			    signature_patch( "55 8B EC", 2, "EB 00", original, patched ) ||
-			    signature_patch( "55 8B EC", 4, "C3", original, patched ) ||
-			    signature_patch( "55 ? EC", 1, "C3", original, patched ) || !original.empty( ) || !patched.empty( ) )
+			if( !signature_patch( "55 8B EC 90", 2, jump, original ) ||
+			    original != std::vector< std::uint8_t >{ 0xec, 0x90 } )
 				return false;
 
-			return true;
+			return !signature_patch( "55 8B EC", 2, jump, original ) &&
+			       !signature_patch( "55 8B EC", 4, { x86::ret }, original ) &&
+			       !signature_patch( "55 ? EC", 1, { x86::ret }, original ) && original.empty( );
 		}
 
 		// nothing to patch outside the game: install refuses, frames change nothing.

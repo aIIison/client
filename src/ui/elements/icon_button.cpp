@@ -92,9 +92,8 @@ namespace p2sr {
 				}
 
 				// its tip changed while it shows.
-				else if( changed.count( tip_attribute ) != 0 && g_owner == this ) {
+				else if( changed.count( tip_attribute ) != 0 && g_owner == this )
 					show( );
-				}
 			}
 
 			void OnPseudoClassChange( const Rml::String& pseudo_class, bool activate ) override {

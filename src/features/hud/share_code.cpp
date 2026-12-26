@@ -70,7 +70,7 @@ namespace p2sr::share {
 
 		// a version: digits only, 1 or more, small enough to compare.
 		bool read_version( const std::string& text, std::int32_t& version ) noexcept {
-			if( text.empty( ) || text.size( ) > 6 || text.find_first_not_of( "0123456789" ) != std::string::npos )
+			if( text.size( ) > 6 || !all_digits( text ) )
 				return false;
 
 			version = static_cast< std::int32_t >( std::stol( text ) );
@@ -90,10 +90,7 @@ namespace p2sr::share {
 			std::string code;
 
 			for( const char character : text ) {
-				const bool line_break = character == '\r' || character == '\n';
-				const bool blank      = character == ' ' || character == '\t' || line_break;
-
-				if( !blank && character != '`' )
+				if( !blank( character ) && character != '`' )
 					code += character;
 			}
 
@@ -124,8 +121,8 @@ namespace p2sr::share {
 		}
 
 		std::string upper_first( std::string text ) {
-			if( !text.empty( ) && text[ 0 ] >= 'a' && text[ 0 ] <= 'z' )
-				text[ 0 ] = static_cast< char >( text[ 0 ] - 'a' + 'A' );
+			if( !text.empty( ) )
+				text[ 0 ] = uppercase( text[ 0 ] );
 
 			return text;
 		}

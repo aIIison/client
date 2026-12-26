@@ -7,8 +7,6 @@
 // the server's send tables from a demo's data tables frame, and the order the server sends each class's props in.
 namespace p2sr::demos {
 	namespace {
-		// a prop that changes often goes with the props of this priority.
-		constexpr std::uint32_t often_priority{ 64 };
 		// tables hold each other at most this deep; deeper is a broken file.
 		constexpr int most_depth{ 64 };
 
@@ -172,7 +170,7 @@ namespace p2sr::demos {
 		// often priority's. by swapping: a stable sort would order them differently.
 		void sort_by_priority( std::vector< const send_prop_t* >& flat ) {
 			// which priorities are there?
-			std::set< std::uint32_t > priorities{ often_priority };
+			std::set< std::uint32_t > priorities{ sdk::SENDPROP_CHANGES_OFTEN_PRIORITY };
 
 			for( const send_prop_t* prop : flat )
 				priorities.insert( prop->m_priority );
@@ -183,7 +181,8 @@ namespace p2sr::demos {
 			for( const std::uint32_t priority : priorities ) {
 				for( std::size_t current = start; current < flat.size( ); ++current ) {
 					const send_prop_t& prop  = *flat[ current ];
-					const bool         often = priority == often_priority && ( prop.m_flags & sdk::SPROP_CHANGES_OFTEN );
+					const bool         often = priority == sdk::SENDPROP_CHANGES_OFTEN_PRIORITY &&
+					                   ( prop.m_flags & sdk::SPROP_CHANGES_OFTEN );
 
 					if( prop.m_priority != priority && !often )
 						continue;
@@ -203,7 +202,7 @@ namespace p2sr::demos {
 		m_class_names.clear( );
 		m_flat.clear( );
 		m_flat_built.clear( );
-		m_entity_classes.assign( max_entities, -1 );
+		m_entity_classes.assign( sdk::MAX_EDICTS, -1 );
 
 		message_bits_t bits{ body, size * 8, 0 };
 

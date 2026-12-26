@@ -1,7 +1,9 @@
 #include "run_demos.h"
 
 #include "demo_files/demo_robot_track.h"
+#include "demos/demo_rows.h"
 #include "demos/demos.h"
+#include "folders.h"
 #include "game_maps.h"
 #include "run_fetcher.h"
 #include "text.h"
@@ -15,21 +17,15 @@ namespace p2sr::run_demos {
 	namespace {
 		namespace fs = std::filesystem;
 
-		std::string path_text( const fs::path& path ) {
-			const auto text = path.generic_u8string( );
-
-			return { text.begin( ), text.end( ) };
-		}
-
 		// a demo's map and robot, from the demo itself.
 		void read_demo( demo_t& demo, std::string& bytes ) {
 			if( !demos::read_demo( demo.m_path, bytes ) )
 				return;
 
-			const auto*          data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
-			demos::demo_header_t header{ };
+			const auto*       data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+			sdk::demoheader_t header{ };
 			if( demos::parse_header( data, bytes.size( ), header ) )
-				demo.m_map = header.m_map;
+				demo.m_map = header.mapname;
 
 			demo.m_robot = demos::recording_robot( data, bytes.size( ) ).m_robot;
 		}
@@ -111,16 +107,6 @@ namespace p2sr::run_demos {
 			demo_t        m_demo;
 		};
 
-		// a map's place in the game; past them all when it isn't one of its maps.
-		std::size_t game_order( const std::string& map ) {
-			const cm_map_t* maps = game_maps( );
-			std::size_t     index{ };
-			while( index < game_map_count && map != maps[ index ].m_file )
-				++index;
-
-			return index;
-		}
-
 		// the run of digits at a place in a text, moved past it. leading zeros are left out.
 		std::string take_number( const std::string& text, std::size_t& at ) {
 			std::size_t end = at;
@@ -176,7 +162,7 @@ namespace p2sr::run_demos {
 
 		// reads a number of up to nine digits; false for anything else.
 		bool read_number( const std::string& text, std::uint32_t& number ) {
-			if( text.empty( ) || text.size( ) > 9 || !std::all_of( text.begin( ), text.end( ), decimal_digit ) )
+			if( text.size( ) > 9 || !all_digits( text ) )
 				return false;
 
 			number = static_cast< std::uint32_t >( std::stoul( text ) );
@@ -253,7 +239,7 @@ namespace p2sr::run_demos {
 					first = &other;
 			}
 
-			key.m_order = game_order( first->m_demo.m_map );
+			key.m_order = demos::game_order( first->m_demo.m_map.c_str( ) );
 		}
 
 		// then back into the list.

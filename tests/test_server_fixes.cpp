@@ -310,22 +310,22 @@ namespace p2sr::tests {
 
 		// what one of the server fix rows should be.
 		struct fix_row_t {
-			feature_t       which;
-			int             default_value;
-			run_status_t    status;
-			feature_group_t group;
-			const char*     section;
-			const char*     label;
+			feature_t       m_which;
+			int             m_default_value;
+			run_status_t    m_status;
+			feature_group_t m_group;
+			const char*     m_section;
+			const char*     m_label;
 		};
 
 		// one row's table entry and its setting.
 		bool fix_row_holds( Config& config, const fix_row_t& expected ) {
 			// the table entry.
-			const auto  index = static_cast< std::size_t >( expected.which );
-			const auto& row   = feature_info( expected.which );
-			if( !( row.m_default == expected.default_value && row.m_maximum == 1 &&
-			       row.m_run_status == expected.status && row.m_group == expected.group && fixes_row( index ) &&
-			       !performance_row( index ) && default_features( )[ index ] == expected.default_value ) )
+			const auto  index = static_cast< std::size_t >( expected.m_which );
+			const auto& row   = feature_info( expected.m_which );
+			if( !( row.m_default == expected.m_default_value && row.m_maximum == 1 &&
+			       row.m_run_status == expected.m_status && row.m_group == expected.m_group && fixes_row( index ) &&
+			       !performance_row( index ) && default_features( )[ index ] == expected.m_default_value ) )
 				return false;
 
 			// its setting.
@@ -334,18 +334,17 @@ namespace p2sr::tests {
 			const setting_info_t* info = config.info( config.find( name ) );
 
 			// a row with no section isn't shown.
-			if( !expected.section )
-				return !settings::FeatureSettings::listed( expected.which ) && !info;
+			if( !expected.m_section )
+				return !settings::FeatureSettings::listed( expected.m_which ) && !info;
 
-			return settings::FeatureSettings::listed( expected.which ) && info &&
-			       info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, expected.section ) == 0 &&
-			       std::strcmp( info->m_label, expected.label ) == 0;
+			return settings::FeatureSettings::listed( expected.m_which ) && info &&
+			       info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, expected.m_section ) == 0 &&
+			       std::strcmp( info->m_label, expected.m_label ) == 0;
 		}
 
 		// the five rows: prevent EHM is off; heavy entities and the coop spawn fix (no Settings row) and the Steam
 		// logon fix (under Fixes) are on; custom EHM is a practice tool with no row.
 		bool test_server_fix_rows( ) {
-
 			static constexpr fix_row_t rows[]{
 			    { feature_t::send_heavy_entities, 1, run_status_t::allowed, feature_group_t::client, nullptr, nullptr },
 			    { feature_t::keep_steam_logon, 1, run_status_t::allowed, feature_group_t::client, "Fixes",

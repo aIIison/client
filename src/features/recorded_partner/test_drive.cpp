@@ -1,5 +1,6 @@
 #include "test_drive.h"
 
+#include "callback.h"
 #include "console.h"
 
 #include <cstring>
@@ -43,11 +44,11 @@ namespace p2sr::recorded_partner {
 
 		// the events it follows.
 		Events& events = *sources.m_events;
-		m_installed    = events.add_listener< level_start_event_t >( &on_level_start, this ) &&
-		              events.add_listener< frame_event_t >( &on_frame, this ) &&
-		              events.add_listener< portal_placed_event_t >( &on_portal, this ) &&
-		              events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
-		              events.add_listener< entity_input_event_t >( &on_input, this );
+		m_installed    = events.add_listener< level_start_event_t >( member_callback< &TestDrive::on_level_start >, this ) &&
+		              events.add_listener< frame_event_t >( member_callback< &TestDrive::on_frame >, this ) &&
+		              events.add_listener< portal_placed_event_t >( member_callback< &TestDrive::on_portal >, this ) &&
+		              events.add_listener< cm_timer_start_event_t >( member_callback< &TestDrive::on_timer_start >, this ) &&
+		              events.add_listener< entity_input_event_t >( member_callback< &TestDrive::on_input >, this );
 
 		if( !m_installed )
 			remove( );
@@ -295,21 +296,17 @@ namespace p2sr::recorded_partner {
 
 	// -- the events --
 
-	void TestDrive::on_level_start( void* context, const level_start_event_t& event ) {
-		auto& test_drive = *static_cast< TestDrive* >( context );
-
-		for( drive_t& drive : test_drive.m_drives )
-			test_drive.begin( drive, event );
+	void TestDrive::on_level_start( const level_start_event_t& event ) {
+		for( drive_t& drive : m_drives )
+			begin( drive, event );
 	}
 
-	void TestDrive::on_frame( void* context, const frame_event_t& event ) {
-		auto& test_drive = *static_cast< TestDrive* >( context );
-
+	void TestDrive::on_frame( const frame_event_t& event ) {
 		if( !event.m_state )
 			return;
 
-		for( drive_t& drive : test_drive.m_drives )
-			test_drive.play( drive, *event.m_state, event.m_frame_time );
+		for( drive_t& drive : m_drives )
+			play( drive, *event.m_state, event.m_frame_time );
 	}
 
 	// one frame of a drive.
@@ -341,7 +338,7 @@ namespace p2sr::recorded_partner {
 
 		// its shots wait for the other player going into their pair, as
 		// the partner's do.
-		replay.watch( m_sources.m_player( context, 1 - replay.slot( ) ) );
+		replay.set_watched( m_sources.m_player( context, 1 - replay.slot( ) ) );
 
 		const follow_t followed = replay.follow( state.m_tick, player );
 
@@ -367,27 +364,21 @@ namespace p2sr::recorded_partner {
 	}
 
 	// the run's time is ours: it starts where our timer starts.
-	void TestDrive::on_timer_start( void* context, const cm_timer_start_event_t& event ) {
-		auto& test_drive = *static_cast< TestDrive* >( context );
-
-		for( drive_t& drive : test_drive.m_drives ) {
+	void TestDrive::on_timer_start( const cm_timer_start_event_t& event ) {
+		for( drive_t& drive : m_drives ) {
 			if( drive.m_replay.started( ) && drive.m_replay.ready( ) )
 				drive.m_replay.timer_started( event.m_tick );
 		}
 	}
 
-	void TestDrive::on_portal( void* context, const portal_placed_event_t& event ) {
-		auto& test_drive = *static_cast< TestDrive* >( context );
-
-		for( drive_t& drive : test_drive.m_drives )
+	void TestDrive::on_portal( const portal_placed_event_t& event ) {
+		for( drive_t& drive : m_drives )
 			drive.m_replay.portal( event );
 	}
 
 	// what a driven player's run did, heard in our game.
-	void TestDrive::on_input( void* context, const entity_input_event_t& event ) {
-		auto& test_drive = *static_cast< TestDrive* >( context );
-
-		for( drive_t& drive : test_drive.m_drives )
+	void TestDrive::on_input( const entity_input_event_t& event ) {
+		for( drive_t& drive : m_drives )
 			drive.m_replay.heard( event.m_target_name, event.m_input_name, event.m_parameter, event.m_tick );
 	}
 }

@@ -65,7 +65,6 @@ namespace p2sr {
 
 		// the recorded partner is offered in run mode too: starting it switches to practice.
 		bool partner_offered( ) const;
-		bool partner_here( ) const;  // the coop partner is in the session, ready for a map
 
 		// a chamber started from the browser comes back to the browser.
 		void return_to_browser( );
@@ -94,7 +93,6 @@ namespace p2sr {
 		bool                        open_profile( );
 		bool                        open_browser( );
 		bool                        open_fullgame_board( const char* category );
-		bool                        continue_chamber( const char* map );
 		bool                        world_record( const char* map, std::int32_t& ticks );
 		bool                        world_record_pending( const char* map ) const;
 
@@ -102,7 +100,9 @@ namespace p2sr {
 
 		cm::cm_actions_t browser_actions( ) const;
 
+		// the main menu's Continue card starts its chamber so too.
 		bool play_from_browser( const char* map );
+
 		bool practice_from_browser( const char* map );
 		void hold_boards( bool hold );
 		bool host_in_lobby( const char* map );

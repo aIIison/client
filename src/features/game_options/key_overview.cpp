@@ -1,20 +1,15 @@
-// "Your keys": each key's jobs, read off its bind and the custom actions.
 #include "key_overview.h"
 
+#include "display_format.h"
 #include "game_options_model.h"
 #include "settings/setting_binds.h"
 #include "settings/settings_keys.h"
 
 #include <algorithm>
 
+// "Your keys": each key's jobs, read off its bind and the custom actions.
 namespace p2sr::game_options {
 	namespace {
-		// the engine's codes: digits, letters, the mouse buttons and wheel.
-		constexpr std::int32_t first_digit{ 1 };
-		constexpr std::int32_t last_digit{ 10 };
-		constexpr std::int32_t first_letter{ 11 };
-		constexpr std::int32_t last_letter{ 36 };
-
 		// a job of the key's bind.
 		key_job_t bind_job( const std::string& part, key_text_fn_t text, void* context ) {
 			key_job_t job;
@@ -129,7 +124,7 @@ namespace p2sr::game_options {
 
 				what += job.m_what;
 				if( last )
-					what += " \xC2\xB7 " + job.m_where;
+					what += display::middle_dot + job.m_where;
 				if( more )
 					what += ", ";
 			}
@@ -179,12 +174,13 @@ namespace p2sr::game_options {
 	}
 
 	std::int32_t key_rank( std::int32_t code ) noexcept {
-		if( code >= first_letter && code <= last_letter )
+		if( code >= sdk::KEY_A && code <= sdk::KEY_Z )
 			return 0;
-		if( code >= first_digit && code <= last_digit )
+
+		if( code >= sdk::KEY_0 && code <= sdk::KEY_9 )
 			return 1;
 
-		return code >= settings::key_mouse_1 && code <= settings::key_wheel_down ? 3 : 2;
+		return code >= sdk::MOUSE_LEFT && code <= sdk::MOUSE_WHEEL_DOWN ? 3 : 2;
 	}
 
 	std::vector< bound_key_t > bound_keys( const bind_table_t&                            binds,

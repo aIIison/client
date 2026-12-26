@@ -4,6 +4,7 @@
 #include "custom_actions/step_rows.h"
 #include "feature_table.h"
 #include "game_options/game_options_model.h"
+#include "game_options_test_support.h"
 #include "settings/feature_settings.h"
 #include "settings/row_steps.h"
 #include "settings/settings_keys.h"
@@ -13,13 +14,12 @@
 #include "ui.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace p2sr::tests {
 	namespace {
@@ -51,34 +51,21 @@ namespace p2sr::tests {
 		// rows, Settings' model behind them, a made-up game's options and
 		// binds, and the actions, each step going in as the client's do.
 		struct bench_t {
-			TempFolder                     folder{ "custom_actions" };
-			Config                         config;
-			settings::FeatureSettings      rows;
-			settings::SettingsModel        model{ config };
-			game_options::GameOptionsModel options;
-			settings::HeldValues           held;
-			CustomActions                  actions;
-			std::map< std::string, float > variables{
-			    { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "volume", 0.5f } };
-			std::map< std::int32_t, std::string > binds;
-			std::string                           commands;  // the game actions sent, ';' after each
+			TempFolder                     m_folder{ "custom_actions" };
+			Config                         m_config;
+			settings::FeatureSettings      m_rows;
+			settings::SettingsModel        m_model{ m_config };
+			game_options::GameOptionsModel m_options;
+			settings::HeldValues           m_held;
+			CustomActions                  m_actions;
+			fake_game_t                    m_game;
+			std::string                    m_commands;  // the game actions sent, ';' after each
 
-			int                   remap_changes{ };  // how often the key hook was told a remap came on or went off
-			bool                  remapping{ };
-			settings::here_t      here{ };
-			run_mode_t            mode{ run_mode_t::run };
-			settings::condition_t possible{ settings::only_in::single_player | settings::only_in::practice };
-
-			// the made-up game reads a variable it has.
-			static bool read_variable( void* context, const char* name, float& value ) {
-				auto&      self  = *static_cast< bench_t* >( context );
-				const auto found = self.variables.find( name );
-				if( found == self.variables.end( ) )
-					return false;
-
-				value = found->second;
-				return true;
-			}
+			int                   m_remap_changes{ };  // how often the key hook was told a remap came on or went off
+			bool                  m_remapping{ };
+			settings::here_t      m_here{ };
+			run_mode_t            m_mode{ run_mode_t::run };
+			settings::condition_t m_possible{ settings::only_in::single_player | settings::only_in::practice };
 
 			// a value as the engine or the setting has it, not as a row shows it.
 			static bool read_held( void* context, settings::held_kind_t kind, const char* name, std::string& text ) {
@@ -86,7 +73,7 @@ namespace p2sr::tests {
 					return read_target( context, { step_kind_t::setting, name, "" }, text );
 
 				float value{ };
-				if( !read_variable( context, name, value ) )
+				if( !fake_game_t::read_variable( &static_cast< bench_t* >( context )->m_game, name, value ) )
 					return false;
 
 				char number[ 32 ];
@@ -96,46 +83,20 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			// a command sets a variable, or is a bind.
-			static bool run_game_command( void* context, const char* command ) {
-				auto&       self  = *static_cast< bench_t* >( context );
-				const char* space = std::strchr( command, ' ' );
-				if( space && self.variables.count( std::string( command, space ) ) )
-					self.variables[ std::string( command, space ) ] = std::strtof( space + 1, nullptr );
-				else if( std::strncmp( command, "bind \"", 6 ) == 0 ) {
-					const char*       key_start  = command + 6;
-					const char*       key_end    = std::strchr( key_start, '"' );
-					const char*       bind_start = std::strchr( key_end + 1, '"' ) + 1;
-					const std::string key( key_start, key_end );
-					self.binds[ settings::key_named( key.c_str( ) ) ].assign( bind_start,
-					                                                          std::strchr( bind_start, '"' ) );
-				}
-
-				return true;
-			}
-
-			// what a key is bound to.
-			static const char* read_binding( void* context, std::int32_t code ) {
-				const auto& binds = static_cast< bench_t* >( context )->binds;
-				const auto  found = binds.find( code );
-
-				return found == binds.end( ) ? nullptr : found->second.c_str( );
-			}
-
 			// steps read and write as the client does.
 			static bool read_target( void* context, const step_t& step, std::string& value ) {
 				auto& self = *static_cast< bench_t* >( context );
-				return read_step( self.config, self.options, step, value );
+				return read_step( self.m_config, self.m_options, step, value );
 			}
 
 			static bool write_target( void* context, const step_t& step, const char* value ) {
 				auto& self = *static_cast< bench_t* >( context );
-				return write_step( self.config, self.model, self.options, step, value );
+				return write_step( self.m_config, self.m_model, self.m_options, step, value );
 			}
 
 			static bool sent_target( void* context, const step_t& step, std::string& text ) {
 				auto& self = *static_cast< bench_t* >( context );
-				return custom_actions::sent_text( self.config, self.options, step, text );
+				return custom_actions::sent_text( self.m_config, self.m_options, step, text );
 			}
 
 			static bool send_held( void* context, settings::held_kind_t kind, const char* name, const char* text,
@@ -143,107 +104,106 @@ namespace p2sr::tests {
 				if( kind == settings::held_kind_t::row )
 					return write_target( context, { step_kind_t::setting, name, "" }, text );
 
-				return run_game_command( context, ( std::string{ name } + " " + text ).c_str( ) );
+				auto& self = *static_cast< bench_t* >( context );
+				return fake_game_t::run_command( &self.m_game, ( std::string{ name } + " " + text ).c_str( ) );
 			}
 
 			// game actions sent are recorded.
 			static bool record_command( void* context, const char* command ) {
-				static_cast< bench_t* >( context )->commands += std::string{ command } + ";";
+				static_cast< bench_t* >( context )->m_commands += std::string{ command } + ";";
 				return true;
 			}
 
 			static const settings::here_t& here_now( void* context ) {
-				bench_t& self        = *static_cast< bench_t* >( context );
-				self.here.m_possible = self.possible;
+				bench_t& self          = *static_cast< bench_t* >( context );
+				self.m_here.m_possible = self.m_possible;
 
-				return self.here;
+				return self.m_here;
 			}
 
 			static void count_remapping( void* context, bool active ) {
-				auto& self     = *static_cast< bench_t* >( context );
-				self.remapping = active;
-				++self.remap_changes;
+				auto& self       = *static_cast< bench_t* >( context );
+				self.m_remapping = active;
+				++self.m_remap_changes;
 			}
 
 			// the rows, the made-up game and the actions, wired as the client wires them.
 			bool start( ) {
+				m_game.m_variables = { { "cl_fov", 90.0f }, { "sensitivity", 2.0f }, { "volume", 0.5f } };
+
 				// the feature rows: everything available, the mode the bench's.
 				settings::FeatureSettings::sources_t sources{ };
 				sources.m_context   = this;
-				sources.m_apply     = []( void*, feature_t, int, bool ) {};
-				sources.m_available = []( void*, feature_t ) { return true; };
-				sources.m_mode      = []( void* context ) { return static_cast< bench_t* >( context )->mode; };
+				sources.m_apply     = &apply_nothing;
+				sources.m_available = &always_available;
+				sources.m_mode      = []( void* context ) { return static_cast< bench_t* >( context )->m_mode; };
 
 				// one switch, one number and one choice row of its own.
-				bool ok = rows.install( config, sources );
+				if( !m_rows.install( m_config, sources ) )
+					return false;
 
-				ok = ok && config.add( { "test_switch", "client", "HUD", "Test switch", "A switch.",
-				                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) != invalid_setting;
+				if( m_config.add( { "test_switch", "client", "HUD", "Test switch", "A switch.",
+				                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) == invalid_setting )
+					return false;
 
-				ok = ok && config.add( { "test_size", "client", "HUD", "Test size", "A number.",
-				                         setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) != invalid_setting;
-				ok = ok &&
-				     config.add( { "test_colour", "client", "HUD", "Test colour", "A choice.", setting_type_t::choice,
-				                   0.0, 0.0, 0.0, "red", colours, 2 } ) != invalid_setting;
-				rows.rows_added( );
-				rows.set_context( possible, "sp_a1_intro3" );
-				model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+				if( m_config.add( { "test_size", "client", "HUD", "Test size", "A number.",
+				                    setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) == invalid_setting )
+					return false;
+
+				if( m_config.add( { "test_colour", "client", "HUD", "Test colour", "A choice.", setting_type_t::choice,
+				                    0.0, 0.0, 0.0, "red", colours, 2 } ) == invalid_setting )
+					return false;
+
+				m_rows.rows_added( );
+				m_rows.set_context( m_possible, "sp_a1_intro3" );
+				m_model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &m_rows );
 
 				// the made-up game behind the options.
 				game_options::sources_t game{ };
-				game.m_context  = this;
-				game.m_variable = &read_variable;
+				game.m_context  = &m_game;
+				game.m_variable = &fake_game_t::read_variable;
+				game.m_command  = &fake_game_t::run_command;
+				game.m_binding  = &fake_game_t::read_binding;
+				game.m_actions  = &m_actions;
 
-				game.m_command = &run_game_command;
-
-				game.m_binding = &read_binding;
-
-				game.m_actions = &actions;
-
-				options.set_sources( game );
-				options.refresh( );
+				m_options.set_sources( game );
+				m_options.refresh( );
 
 				// what a step reads, writes and sends.
 				targets_t targets{ };
 				targets.m_context = this;
 				targets.m_read    = &read_target;
-
-				targets.m_write = &write_target;
-
-				targets.m_sent = &sent_target;
-				targets.m_held = &held;
-
+				targets.m_write   = &write_target;
+				targets.m_sent    = &sent_target;
+				targets.m_held    = &m_held;
 				targets.m_command = &record_command;
+				targets.m_filter  = &count_remapping;
+				targets.m_here    = &here_now;
+				m_actions.set_targets( targets );
 
-				targets.m_filter = &count_remapping;
-
-				targets.m_here = &here_now;
-				actions.set_targets( targets );
-
-				return ok && held.install( config, { this, &read_held, &send_held } ) &&
-				       actions.install( config, folder.path( ) );
+				return m_held.install( m_config, { this, &read_held, &send_held } ) &&
+				       m_actions.install( m_config, m_folder.path( ) );
 			}
 
 			bool on( const char* setting ) const {
-				return config.saved( config.find( setting ) ) != 0.0;
+				return m_config.saved( m_config.find( setting ) ) != 0.0;
 			}
 
 			double number( const char* setting ) const {
-				return config.saved( config.find( setting ) );
+				return m_config.saved( m_config.find( setting ) );
 			}
 
 			~bench_t( ) {
-				actions.remove( );
-				rows.remove( );
+				m_actions.remove( );
+				m_rows.remove( );
 			}
 		};
 
 		// the bench is too big for a test's stack.
-		std::unique_ptr< bench_t > make_bench( bool& ok ) {
+		std::unique_ptr< bench_t > make_bench( ) {
 			auto bench = std::make_unique< bench_t >( );
-			ok         = bench->start( );
 
-			return bench;
+			return bench->start( ) ? std::move( bench ) : nullptr;
 		}
 
 		bool test_bind_command( ) {
@@ -260,92 +220,96 @@ namespace p2sr::tests {
 		// the list round-trips through custom_actions.json, and a rename or a
 		// restart keeps an action's id, which its binds name.
 		bool test_storage( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			auto&      list  = bench->actions;
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto& list = bench->m_actions;
 
 			// two actions; a blank name is refused.
 			const std::uint32_t zoom = list.add( "FOV \"zoom\"" );
 			const std::uint32_t duck = list.add( list.free_name( "New action" ).c_str( ) );
 
-			ok = ok && zoom == 1 && duck == 2 && list.free_name( "New action" ) == "New action 2" &&
-			     list.add( "   " ) == 0;
+			bool passed = zoom == 1 && duck == 2 && list.free_name( "New action" ) == "New action 2" &&
+			              list.add( "   " ) == 0;
 
 			// give them a mode, a condition and steps.
-			ok = ok && list.set_mode( zoom, mode_t::hold ) &&
-			     list.set_condition( zoom, settings::only_in::coop | settings::only_in::orange ) &&
-			     list.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     list.add_step( zoom, { step_kind_t::setting, "test_colour", "blue" } ) &&
-			     list.add_step( duck, { step_kind_t::game_action, "+duck", "ignored" } ) &&
-			     list.set_mode( duck, mode_t::toggle );
+			passed = passed && list.set_mode( zoom, mode_t::hold ) &&
+			         list.set_condition( zoom, settings::only_in::coop | settings::only_in::orange ) &&
+			         list.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
+			         list.add_step( zoom, { step_kind_t::setting, "test_colour", "blue" } ) &&
+			         list.add_step( duck, { step_kind_t::game_action, "+duck", "ignored" } ) &&
+			         list.set_mode( duck, mode_t::toggle );
 
 			// rename trims and refuses empty; a game action keeps no value.
-			ok = ok && list.rename( zoom, "  Zoom  " ) && list.find( zoom )->m_name == "Zoom" &&
-			     !list.rename( zoom, "" ) && list.find( duck )->m_steps[ 0 ].m_value.empty( );
+			passed = passed && list.rename( zoom, "  Zoom  " ) && list.find( zoom )->m_name == "Zoom" &&
+			         !list.rename( zoom, "" ) && list.find( duck )->m_steps[ 0 ].m_value.empty( );
 
 			// a copy is a new action with the same steps.
 			const std::uint32_t copy = list.duplicate( zoom );
-			ok                       = ok && copy == 3 && list.find( copy )->m_name == "Zoom copy" &&
-			     list.find( copy )->m_steps.size( ) == 2 && list.find( copy )->m_mode == mode_t::hold;
+			passed                   = passed && copy == 3 && list.find( copy )->m_name == "Zoom copy" &&
+			         list.find( copy )->m_steps.size( ) == 2 && list.find( copy )->m_mode == mode_t::hold;
 
 			// deleting the copy leaves the two.
-			ok = ok && list.erase( copy ) && !list.find( copy ) && list.actions( ).size( ) == 2;
+			passed = passed && list.erase( copy ) && !list.find( copy ) && list.actions( ).size( ) == 2;
 
 			// a restart reads the same list from the config.
 			CustomActions again;
-			ok                    = ok && again.install( bench->config, bench->folder.path( ) );
+			passed                = passed && again.install( bench->m_config, bench->m_folder.path( ) );
 			const action_t* found = again.find( zoom );
-			ok                    = ok && again.actions( ).size( ) == 2 && found && found->m_name == "Zoom" &&
-			     found->m_mode == mode_t::hold &&
-			     found->m_place.m_where == ( settings::only_in::coop | settings::only_in::orange ) &&
-			     found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
-			     found->m_steps[ 1 ].m_value == "blue" && again.find( duck )->m_mode == mode_t::toggle;
+			passed                = passed && again.actions( ).size( ) == 2 && found && found->m_name == "Zoom" &&
+			         found->m_mode == mode_t::hold &&
+			         found->m_place.m_where == ( settings::only_in::coop | settings::only_in::orange ) &&
+			         found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
+			         found->m_steps[ 1 ].m_value == "blue" && again.find( duck )->m_mode == mode_t::toggle;
 
 			// the next new action never takes an id a bind may still name.
-			ok = ok && again.add( "Another" ) == 3;
+			passed = passed && again.add( "Another" ) == 3;
 			again.remove( );
 
 			// broken text is no list; an entry it can't read is skipped.
 			std::vector< action_t > parsed;
-			ok =
-			    ok && !parse_actions( "{", parsed ) && parse_actions( "", parsed ) && parsed.empty( ) &&
+			passed =
+			    passed && !parse_actions( "{", parsed ) && parse_actions( "", parsed ) && parsed.empty( ) &&
 			    parse_actions(
 			        R"([{ "id": 0, "name": "x", "mode": "press" }, { "id": 4, "name": "ok", "mode": "toggle", "steps": [ { "kind": "game_action", "row": "+duck" }, { "kind": "game_action", "row": "+use" } ] }])",
 			        parsed ) &&
 			    parsed.size( ) == 1 && parsed[ 0 ].m_id == 4 && parsed[ 0 ].m_steps.size( ) == 1;
 
-			return ok;
+			return passed;
 		}
 
 		// a change made while another program holds the file, which Windows then refuses to replace, gets into it as the
 		// client ends.
 		bool test_held_file( ) {
-			bool          ok    = false;
-			const auto    bench = make_bench( ok );
+			const auto    bench = make_bench( );
 			CustomActions again;
+			if( !bench )
+				return false;
 
-			ok = ok && bench->actions.add( "One" ) == 1;
-			std::ifstream held{ std::filesystem::u8path( bench->folder.file( CustomActions::file_name ) ) };
-			ok = ok && held && bench->actions.add( "Two" ) == 2;
+			bool          passed = bench->m_actions.add( "One" ) == 1;
+			std::ifstream held{ std::filesystem::u8path( bench->m_folder.file( CustomActions::file_name ) ) };
+			passed = passed && held && bench->m_actions.add( "Two" ) == 2;
 			held.close( );
 
 			// the next start has both.
-			bench->actions.remove( );
-			ok = ok && again.install( bench->config, bench->folder.path( ) ) && again.actions( ).size( ) == 2;
+			bench->m_actions.remove( );
+			passed = passed && again.install( bench->m_config, bench->m_folder.path( ) ) && again.actions( ).size( ) == 2;
 			again.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// a stored command from before it was renamed is read by the name it has now.
 		bool test_renamed_commands( ) {
 			std::vector< action_t > parsed;
 			const bool              read = parse_actions(
-                R"([{ "id": 4, "name": "x", "mode": "press", "steps": [ { "kind": "game_action", "row": "p2sr_practice noclip" }, { "kind": "key_remap", "row": "MWHEELUP", "value": "+jump" } ] }])",
+                R"([{ "id": 4, "name": "x", "mode": "press", "steps": [ { "kind": "game_action", "row": "p2sr_practice noclip" }, { "kind": "key_remap", "row": "MWHEELUP", "value": "+jump" }, { "kind": "option", "row": "r_intensity", "value": "1.5" } ] }])",
                 parsed );
 
-			return read && parsed.size( ) == 1 && parsed[ 0 ].m_steps.size( ) == 2 &&
-			       parsed[ 0 ].m_steps[ 0 ].m_row == "noclip" && parsed[ 0 ].m_steps[ 1 ].m_value == "+jump";
+			return read && parsed.size( ) == 1 && parsed[ 0 ].m_steps.size( ) == 3 &&
+			       parsed[ 0 ].m_steps[ 0 ].m_row == "noclip" && parsed[ 0 ].m_steps[ 1 ].m_value == "+jump" &&
+			       parsed[ 0 ].m_steps[ 2 ].m_row == "p2sr_intensity";
 		}
 
 		// a list the old setting held moves to the file once, and the setting
@@ -356,228 +320,255 @@ namespace p2sr::tests {
 			std::string       old_text, before, after;
 			Config            config;
 			CustomActions     actions;
-			bool              ok = read_file( fixture_path( "fixtures/custom_actions/list_setting.txt" ), old_text ) &&
-			          actions.install( config, folder.path( ) ) &&
-			          config.set_text( config.find( CustomActions::list_setting ), old_text.c_str( ) );
+			bool              passed = read_file( fixture_path( "fixtures/custom_actions/list_setting.txt" ), old_text ) &&
+			              actions.install( config, folder.path( ) ) &&
+			              config.set_text( config.find( CustomActions::list_setting ), old_text.c_str( ) );
 
 			// the start moves it to the file and clears the setting.
 			actions.remove( );
-			ok = ok && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
-			     actions.find( 3 ) && actions.find( 3 )->m_steps.size( ) == 2 &&
-			     config.text( config.find( CustomActions::list_setting ) )[ 0 ] == '\0' && read_file( file, before ) &&
-			     before.find( "\"version\": 2" ) != std::string::npos &&
-			     before.find( "\n    {\n" ) != std::string::npos;
+			passed = passed && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
+			         actions.find( 3 ) && actions.find( 3 )->m_steps.size( ) == 2 &&
+			         config.text( config.find( CustomActions::list_setting ) )[ 0 ] == '\0' && read_file( file, before ) &&
+			         before.find( "\"version\": 2" ) != std::string::npos &&
+			         before.find( "\n    {\n" ) != std::string::npos;
 
 			// a second start changes nothing.
 			actions.remove( );
-			ok = ok && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
-			     read_file( file, after ) && after == before;
+			passed = passed && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
+			         read_file( file, after ) && after == before;
 			actions.remove( );
 
 			// a file from a newer client is read but never written.
-			ok = ok &&
-			     write_file( file, R"({ "version": 3, "actions": [ { "id": 1, "name": "x", "mode": "press" } ] })" ) &&
-			     actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 1 &&
-			     actions.add( "y" ) == 2 && read_file( file, after ) && after.find( "\"y\"" ) == std::string::npos;
+			passed = passed &&
+			         write_file( file, R"({ "version": 3, "actions": [ { "id": 1, "name": "x", "mode": "press" } ] })" ) &&
+			         actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 1 &&
+			         actions.add( "y" ) == 2 && read_file( file, after ) && after.find( "\"y\"" ) == std::string::npos;
 			actions.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// the made-up game and rows as the bench starts them.
 		bool at_start( bench_t& bench ) {
-			return bench.variables[ "cl_fov" ] == 90.0f && bench.variables[ "sensitivity" ] == 2.0f &&
+			return bench.m_game.m_variables[ "cl_fov" ] == 90.0f && bench.m_game.m_variables[ "sensitivity" ] == 2.0f &&
 			       !bench.on( "test_switch" ) &&
-			       std::strcmp( bench.config.text( bench.config.find( "test_colour" ) ), "red" ) == 0;
+			       std::strcmp( bench.m_config.text( bench.m_config.find( "test_colour" ) ), "red" ) == 0;
 		}
 
 		// every step of the zoom action is in.
 		bool applied( bench_t& bench ) {
-			return bench.variables[ "cl_fov" ] == 60.0f && bench.variables[ "sensitivity" ] == 1.5f &&
+			return bench.m_game.m_variables[ "cl_fov" ] == 60.0f && bench.m_game.m_variables[ "sensitivity" ] == 1.5f &&
 			       bench.on( "test_switch" ) &&
-			       std::strcmp( bench.config.text( bench.config.find( "test_colour" ) ), "blue" ) == 0;
+			       std::strcmp( bench.m_config.text( bench.m_config.find( "test_colour" ) ), "blue" ) == 0;
 		}
 
 		// press sets the steps once; toggle sets them and puts them back at the next press;
 		// hold keeps them while the key is down. a game action follows.
 		bool test_modes( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			auto&      list  = bench->actions;
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto& list = bench->m_actions;
 
 			// an action with a step of each kind.
 			const std::uint32_t id = list.add( "Zoom" );
-			ok                     = ok && list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     list.add_step( id, { step_kind_t::option, "sensitivity", "1.5" } ) &&
-			     list.add_step( id, { step_kind_t::setting, "test_switch", "1" } ) &&
-			     list.add_step( id, { step_kind_t::setting, "test_colour", "blue" } ) &&
-			     list.add_step( id, { step_kind_t::game_action, "+duck", "" } );
+			if( !( list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
+			       list.add_step( id, { step_kind_t::option, "sensitivity", "1.5" } ) &&
+			       list.add_step( id, { step_kind_t::setting, "test_switch", "1" } ) &&
+			       list.add_step( id, { step_kind_t::setting, "test_colour", "blue" } ) &&
+			       list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) ) )
+				return false;
 
 			// press: the steps stay after the key comes up; the duck doesn't.
-			ok = ok && at_start( *bench ) && list.press( id, true ) == pressed_t::applied && applied( *bench ) &&
-			     list.press( id, false ) == pressed_t::released && applied( *bench ) &&
-			     bench->commands == "+duck;-duck;";
+			if( !( at_start( *bench ) && list.press( id, true ) == pressed_t::applied && applied( *bench ) &&
+			       list.press( id, false ) == pressed_t::released && applied( *bench ) &&
+			       bench->m_commands == "+duck;-duck;" ) )
+				return false;
 
 			// toggle: the next press puts back what was there before.
-			bench->variables[ "cl_fov" ]      = 90.0f;
-			bench->variables[ "sensitivity" ] = 2.0f;
-			ok                                = ok && bench->model.toggle( bench->config.find( "test_switch" ) ) &&
-			     bench->model.set_value( bench->config.find( "test_colour" ), "red" ) && at_start( *bench );
-			bench->commands.clear( );
-			ok = ok && list.set_mode( id, mode_t::toggle ) && list.press( id, true ) == pressed_t::applied &&
-			     applied( *bench ) && list.active( id ) && list.press( id, false ) == pressed_t::nothing &&
-			     applied( *bench ) && list.press( id, true ) == pressed_t::restored && at_start( *bench ) &&
-			     !list.active( id ) && bench->commands == "+duck;-duck;";
+			bench->m_game.m_variables[ "cl_fov" ]      = 90.0f;
+			bench->m_game.m_variables[ "sensitivity" ] = 2.0f;
+			if( !( bench->m_model.toggle( bench->m_config.find( "test_switch" ) ) &&
+			       bench->m_model.set_value( bench->m_config.find( "test_colour" ), "red" ) && at_start( *bench ) ) )
+				return false;
+
+			bench->m_commands.clear( );
+			if( !( list.set_mode( id, mode_t::toggle ) && list.press( id, true ) == pressed_t::applied &&
+			       applied( *bench ) && list.active( id ) && list.press( id, false ) == pressed_t::nothing &&
+			       applied( *bench ) && list.press( id, true ) == pressed_t::restored && at_start( *bench ) &&
+			       !list.active( id ) && bench->m_commands == "+duck;-duck;" ) )
+				return false;
 
 			// hold: on while the key is down, a second key changes nothing.
-			bench->commands.clear( );
-			ok = ok && list.set_mode( id, mode_t::hold ) && list.press( id, true ) == pressed_t::applied &&
-			     applied( *bench ) && list.press( id, true ) == pressed_t::nothing &&
-			     list.press( id, false ) == pressed_t::restored && at_start( *bench ) &&
-			     list.press( id, false ) == pressed_t::nothing && bench->commands == "+duck;-duck;";
+			bench->m_commands.clear( );
+			if( !( list.set_mode( id, mode_t::hold ) && list.press( id, true ) == pressed_t::applied &&
+			       applied( *bench ) && list.press( id, true ) == pressed_t::nothing &&
+			       list.press( id, false ) == pressed_t::restored && at_start( *bench ) &&
+			       list.press( id, false ) == pressed_t::nothing && bench->m_commands == "+duck;-duck;" ) )
+				return false;
 
 			// an edit while it is on puts the values back first.
-			ok = ok && list.press( id, true ) == pressed_t::applied && list.remove_step( id, 0 ) &&
-			     at_start( *bench ) && !list.active( id );
+			if( !( list.press( id, true ) == pressed_t::applied && list.remove_step( id, 0 ) &&
+			       at_start( *bench ) && !list.active( id ) ) )
+				return false;
 
 			// an unknown action does nothing.
-			ok = ok && list.press( 99, true ) == pressed_t::unknown;
-			return ok;
+			if( list.press( 99, true ) != pressed_t::unknown )
+				return false;
+
+			return true;
 		}
 
 		bool test_one_game_action( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			auto&      list  = bench->actions;
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto& list = bench->m_actions;
 
 			// one game action per action, and a row once.
 			const std::uint32_t id  = list.add( "Crouch toggle" );
 			const char*         why = nullptr;
-			ok                      = ok && list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) &&
-			     !list.add_step( id, { step_kind_t::game_action, "+use", "" }, &why ) &&
-			     why == CustomActions::one_game_action && game_action_count( *list.find( id ) ) == 1;
+			if( !( list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) &&
+			       !list.add_step( id, { step_kind_t::game_action, "+use", "" }, &why ) &&
+			       why == CustomActions::one_game_action && game_action_count( *list.find( id ) ) == 1 ) )
+				return false;
+
 			why = nullptr;
-			ok  = ok && list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row;
+			if( !( list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
+			       !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row ) )
+				return false;
 
 			// with the duck gone, another one fits.
-			ok = ok && list.remove_step( id, 0 ) && list.add_step( id, { step_kind_t::game_action, "+use", "" } );
+			if( !( list.remove_step( id, 0 ) && list.add_step( id, { step_kind_t::game_action, "+use", "" } ) ) )
+				return false;
 
 			// the step picker lists the game's actions, and none of the client's commands.
-			const std::vector< step_row_t > rows = step_rows( bench->config, bench->options );
+			const std::vector< step_row_t > rows = step_rows( bench->m_config, bench->m_options );
 			const step_row_t*               duck = find_row( rows, step_kind_t::game_action, "+duck" );
 
-			ok = ok && duck && duck->m_label == "Duck" && !find_row( rows, step_kind_t::game_action, "p2sr_restart" ) &&
-			     find_row( rows, step_kind_t::option, "cl_fov" ) &&
-			     find_row( rows, step_kind_t::setting, "test_size" ) &&
-			     !find_row( rows, step_kind_t::setting, CustomActions::list_setting );
+			if( !( duck && duck->m_label == "Duck" && !find_row( rows, step_kind_t::game_action, "p2sr_restart" ) &&
+			       find_row( rows, step_kind_t::option, "cl_fov" ) &&
+			       find_row( rows, step_kind_t::setting, "test_size" ) &&
+			       !find_row( rows, step_kind_t::setting, CustomActions::list_setting ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// a step's value stays in its row's range.
 		bool steps_stay_in_range( bench_t& bench ) {
-			auto& list = bench.actions;
-			bool  ok   = true;
+			auto& list = bench.m_actions;
 
 			// each value is cut to its row's range.
 			const std::uint32_t wide = list.add( "Too wide" );
-			ok                       = ok && list.add_step( wide, { step_kind_t::option, "cl_fov", "200" } ) &&
-			     list.add_step( wide, { step_kind_t::setting, "test_size", "50" } ) &&
-			     list.add_step( wide, { step_kind_t::option, "volume", "250" } ) &&
-			     list.press( wide, true ) == pressed_t::applied && bench.variables[ "cl_fov" ] == 140.0f &&
-			     bench.number( "test_size" ) == 10.0 && bench.variables[ "volume" ] == 1.0f;
+			if( !( list.add_step( wide, { step_kind_t::option, "cl_fov", "200" } ) &&
+			       list.add_step( wide, { step_kind_t::setting, "test_size", "50" } ) &&
+			       list.add_step( wide, { step_kind_t::option, "volume", "250" } ) &&
+			       list.press( wide, true ) == pressed_t::applied && bench.m_game.m_variables[ "cl_fov" ] == 140.0f &&
+			       bench.number( "test_size" ) == 10.0 && bench.m_game.m_variables[ "volume" ] == 1.0f ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// a practice_only row refuses the step in Run mode.
 		bool practice_rows_refuse_in_run_mode( bench_t& bench ) {
-			auto& list = bench.actions;
-			bool  ok   = true;
+			auto& list = bench.m_actions;
 
 			// practice_only: funnel's row refuses in Run mode, and nothing is put back.
 			const std::uint32_t funnel = list.add( "Funnel" );
 
-			ok = ok && feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
-			     list.set_mode( funnel, mode_t::toggle ) &&
-			     list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } );
+			if( !( feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
+			       list.set_mode( funnel, mode_t::toggle ) &&
+			       list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } ) ) )
+				return false;
+
 			const bool funnel_before = bench.on( "feature_funnel_into_portals" );
-			ok                       = ok && list.press( funnel, true ) == pressed_t::applied &&
-			     bench.on( "feature_funnel_into_portals" ) == funnel_before &&
-			     list.press( funnel, true ) == pressed_t::restored &&
-			     bench.on( "feature_funnel_into_portals" ) == funnel_before;
+			if( !( list.press( funnel, true ) == pressed_t::applied &&
+			       bench.on( "feature_funnel_into_portals" ) == funnel_before &&
+			       list.press( funnel, true ) == pressed_t::restored &&
+			       bench.on( "feature_funnel_into_portals" ) == funnel_before ) )
+				return false;
 
 			// in Practice mode the same step sets it, and the toggle puts it back.
-			bench.mode = run_mode_t::practice;
+			bench.m_mode = run_mode_t::practice;
 
-			ok = ok && list.press( funnel, true ) == pressed_t::applied && !bench.on( "feature_funnel_into_portals" ) &&
-			     list.press( funnel, true ) == pressed_t::restored &&
-			     bench.on( "feature_funnel_into_portals" ) == funnel_before;
-			bench.mode = run_mode_t::run;
+			if( !( list.press( funnel, true ) == pressed_t::applied && !bench.on( "feature_funnel_into_portals" ) &&
+			       list.press( funnel, true ) == pressed_t::restored &&
+			       bench.on( "feature_funnel_into_portals" ) == funnel_before ) )
+				return false;
 
-			return ok;
+			bench.m_mode = run_mode_t::run;
+
+			return true;
 		}
 
 		// a row off by place still takes the player's own value.
 		bool places_stand_in_for_the_step( bench_t& bench ) {
-			auto& list = bench.actions;
-			bool  ok   = true;
+			auto& list = bench.m_actions;
 
 			// a row off by place here (single player): the step sets the
 			// player's own value, which the place still stands in for, as by hand.
-			const setting_id_t  limited = bench.config.find( "test_switch" );
+			const setting_id_t  limited = bench.m_config.find( "test_switch" );
 			const std::uint32_t lights  = list.add( "Switch" );
-			ok                          = ok &&
-			     bench.rows.set_places( limited,
-			                            { settings::exception_t{ { settings::only_in::single_player, {} }, 0.0 } } ) &&
-			     list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
-			     list.press( lights, true ) == pressed_t::applied && bench.on( "test_switch" ) &&
-			     !bench.config.toggle( limited );
+			if( !( bench.m_rows.set_places( limited,
+			                                { settings::exception_t{ { settings::only_in::single_player, {} }, 0.0 } } ) &&
+			       list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
+			       list.press( lights, true ) == pressed_t::applied && bench.on( "test_switch" ) &&
+			       !bench.m_config.toggle( limited ) ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		// the action's condition decides whether a press acts.
 		bool condition_gates_the_press( bench_t& bench ) {
-			auto& list = bench.actions;
-			bool  ok   = true;
+			auto& list = bench.m_actions;
 
 			// the action's own condition: a press outside it does nothing.
-			const std::uint32_t coop    = list.add( "Coop zoom" );
-			bench.variables[ "cl_fov" ] = 90.0f;
-			ok                          = ok && list.set_condition( coop, settings::only_in::coop ) &&
-			     list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     list.press( coop, true ) == pressed_t::elsewhere && bench.variables[ "cl_fov" ] == 90.0f;
-			bench.possible = settings::only_in::coop | settings::only_in::blue | settings::only_in::practice;
-			ok             = ok && list.press( coop, true ) == pressed_t::applied && bench.variables[ "cl_fov" ] == 60.0f;
+			const std::uint32_t coop             = list.add( "Coop zoom" );
+			bench.m_game.m_variables[ "cl_fov" ] = 90.0f;
+			if( !( list.set_condition( coop, settings::only_in::coop ) &&
+			       list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
+			       list.press( coop, true ) == pressed_t::elsewhere && bench.m_game.m_variables[ "cl_fov" ] == 90.0f ) )
+				return false;
+
+			bench.m_possible = settings::only_in::coop | settings::only_in::blue | settings::only_in::practice;
+			if( !( list.press( coop, true ) == pressed_t::applied && bench.m_game.m_variables[ "cl_fov" ] == 60.0f ) )
+				return false;
 
 			// a hold that came on in coop still ends after the condition stops holding.
-			bench.variables[ "cl_fov" ] = 90.0f;
+			bench.m_game.m_variables[ "cl_fov" ] = 90.0f;
 
-			ok = ok && list.set_mode( coop, mode_t::hold ) && list.press( coop, true ) == pressed_t::applied &&
-			     bench.variables[ "cl_fov" ] == 60.0f;
-			bench.possible = settings::only_in::single_player;
-			ok             = ok && list.press( coop, false ) == pressed_t::restored && bench.variables[ "cl_fov" ] == 90.0f;
+			if( !( list.set_mode( coop, mode_t::hold ) && list.press( coop, true ) == pressed_t::applied &&
+			       bench.m_game.m_variables[ "cl_fov" ] == 60.0f ) )
+				return false;
 
-			return ok;
+			bench.m_possible = settings::only_in::single_player;
+			if( !( list.press( coop, false ) == pressed_t::restored && bench.m_game.m_variables[ "cl_fov" ] == 90.0f ) )
+				return false;
+
+			return true;
 		}
 
 		// a step goes in as the player's own edit: kept in its range, refused
 		// by a practice_only row in Run mode, and still under its row's
 		// condition; the action's condition decides whether a press acts.
 		bool test_rows_rules( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
 
-			return ok && steps_stay_in_range( *bench ) && practice_rows_refuse_in_run_mode( *bench ) &&
+			return steps_stay_in_range( *bench ) && practice_rows_refuse_in_run_mode( *bench ) &&
 			       places_stand_in_for_the_step( *bench ) && condition_gates_the_press( *bench );
 		}
 
 		// the row of a key in Your keys, or of the option waiting: its label and description.
 		std::string row_text( bench_t& bench, const char* label, std::int32_t id_wanted ) {
-			for( std::size_t index = 0; index < *bench.options.row_count( ); ++index ) {
-				const game_options::option_row_t& row = bench.options.rows( )[ index ];
+			for( std::size_t index = 0; index < *bench.m_options.row_count( ); ++index ) {
+				const game_options::option_row_t& row = bench.m_options.rows( )[ index ];
 
 				if( !row.m_heading && ( std::strcmp( row.m_label, label ) == 0 || row.m_id == id_wanted ) )
 					return std::string{ row.m_label } + "|" + row.m_description;
@@ -590,36 +581,43 @@ namespace p2sr::tests {
 		// there stays on the action through a rename, and an action waiting
 		// for its key shows there until it has one.
 		bool test_your_keys( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			auto&      list  = bench->actions;
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto& list = bench->m_actions;
 
 			// one action, not yet bound.
 			const std::uint32_t id = list.add( "Zoom" );
-			bench->options.refresh( );
+			bench->m_options.refresh( );
 
 			// it has an option.
 			const std::string command = action_bind( id );
-			const std::size_t option  = bench->options.find( command.c_str( ) );
-			ok                        = ok && option == game_options::GameOptionsModel::custom_action_base;
+			const std::size_t option  = bench->m_options.find( command.c_str( ) );
+			if( option != game_options::GameOptionsModel::custom_action_base )
+				return false;
 
 			// waiting for a key shows "Not bound"; the key pressed is bound to the action.
-			ok = ok && row_text( *bench, "F", -2 ).empty( ) && bench->options.begin_capture( option ) &&
-			     row_text( *bench, "", static_cast< std::int32_t >( option ) ) ==
-			         "Not bound|Zoom \xC2\xB7 Custom action" &&
-			     bench->options.capture_key( settings::key_named( "f" ) ) &&
-			     bench->binds[ settings::key_named( "f" ) ] == command &&
-			     row_text( *bench, "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
-			     bench->options.key_labels_of( command.c_str( ) ) == "F" &&
-			     bench->options.keys_of( command.c_str( ) ) == "f";
+			if( !( row_text( *bench, "F", -2 ).empty( ) && bench->m_options.begin_capture( option ) &&
+			       row_text( *bench, "", static_cast< std::int32_t >( option ) ) ==
+			           "Not bound|Zoom \xC2\xB7 Custom action" &&
+			       bench->m_options.capture_key( settings::key_named( "f" ) ) &&
+			       bench->m_game.m_binds[ settings::key_named( "f" ) ] == command &&
+			       row_text( *bench, "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
+			       bench->m_options.key_labels_of( command.c_str( ) ) == "F" &&
+			       bench->m_options.keys_of( command.c_str( ) ) == "f" ) )
+				return false;
 
 			// a rename keeps the option and the key.
-			ok = ok && list.rename( id, "FOV zoom" );
-			bench->options.refresh( );
-			ok = ok && bench->options.find( command.c_str( ) ) == option &&
-			     row_text( *bench, "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action";
+			if( !list.rename( id, "FOV zoom" ) )
+				return false;
 
-			return ok;
+			bench->m_options.refresh( );
+			if( !( bench->m_options.find( command.c_str( ) ) == option &&
+			       row_text( *bench, "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action" ) )
+				return false;
+
+			return true;
 		}
 
 		// a percent row's value reads as its row shows it.
@@ -663,8 +661,8 @@ namespace p2sr::tests {
 
 		// whether exactly these commands were sent; forgets them.
 		bool sent( bench_t& bench, const char* expected ) {
-			const bool same = bench.commands == expected;
-			bench.commands.clear( );
+			const bool same = bench.m_commands == expected;
+			bench.m_commands.clear( );
 
 			return same;
 		}
@@ -672,23 +670,23 @@ namespace p2sr::tests {
 		// one of the player's keys going down or up: whether the actions keep it from the game.
 		bool key( bench_t& bench, std::int32_t code, bool pressed ) {
 			std::vector< std::uint32_t > ran;
-			return bench.actions.key_event( code, pressed, ran );
+			return bench.m_actions.key_event( code, pressed, ran );
 		}
 
 		// off the key is the game's; on, it does the action.
 		void remap_takes_the_key( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto&              list  = bench.actions;
-			const std::int32_t wheel = settings::key_wheel_up;
+			auto&              list  = bench.m_actions;
+			const std::int32_t wheel = sdk::MOUSE_WHEEL_UP;
 
 			// off: the key is the game's.
 			expect( !key( bench, wheel, true ) );
 			expect( !key( bench, wheel, false ) );
-			expect( !bench.remapping );
+			expect( !bench.m_remapping );
 			expect( sent( bench, "" ) );
 
 			// on: the key does the action, its release lets go of it.
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( bench.remapping );
+			expect( bench.m_remapping );
 			expect( key( bench, wheel, true ) );
 			expect( sent( bench, "+jump 112;" ) );
 			expect( key( bench, wheel, true ) );
@@ -701,8 +699,8 @@ namespace p2sr::tests {
 
 		// the action or the key let go first, each ends what it started.
 		void remap_releases_in_any_order( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto&              list  = bench.actions;
-			const std::int32_t wheel = settings::key_wheel_up;
+			auto&              list  = bench.m_actions;
+			const std::int32_t wheel = sdk::MOUSE_WHEEL_UP;
 
 			// let go of the action mid-press: the action lets go of its key at once, the key's own release is the
 			// game's.
@@ -710,7 +708,7 @@ namespace p2sr::tests {
 			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, false ) == pressed_t::restored );
 			expect( sent( bench, "-jump 112;" ) );
-			expect( !bench.remapping );
+			expect( !bench.m_remapping );
 			expect( !key( bench, wheel, false ) );
 			expect( !key( bench, wheel, true ) );
 			expect( sent( bench, "" ) );
@@ -724,8 +722,8 @@ namespace p2sr::tests {
 
 		// toggle and press mode: how long the remap lasts.
 		void remap_lasts_as_its_mode_says( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto&              list  = bench.actions;
-			const std::int32_t wheel = settings::key_wheel_up;
+			auto&              list  = bench.m_actions;
+			const std::int32_t wheel = sdk::MOUSE_WHEEL_UP;
 
 			// toggle: on at one press, off at the next.
 			expect( list.set_mode( id, mode_t::toggle ) );
@@ -735,7 +733,7 @@ namespace p2sr::tests {
 			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, true ) == pressed_t::restored );
 			expect( sent( bench, "-jump 112;" ) );
-			expect( !bench.remapping );
+			expect( !bench.m_remapping );
 			expect( !key( bench, wheel, true ) );
 
 			// each press: the remap lasts as long as the key is down.
@@ -745,16 +743,18 @@ namespace p2sr::tests {
 			expect( sent( bench, "+jump 112;" ) );
 			expect( list.press( id, false ) == pressed_t::released );
 			expect( sent( bench, "-jump 112;" ) );
-			expect( !bench.remapping );
+			expect( !bench.m_remapping );
 		}
 
 		// "Key does...": while the action is on, the key runs the game action
 		// and its release lets go, in each mode; a release mid-press lets go.
 		bool test_key_remap( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			auto&      list  = bench->actions;
-			checks_t   expect{ ok };
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto&    list = bench->m_actions;
+			checks_t expect;
 
 			// an action that makes the wheel jump.
 			const std::uint32_t id = list.add( "Scroll jump" );
@@ -767,16 +767,16 @@ namespace p2sr::tests {
 			remap_lasts_as_its_mode_says( expect, *bench, id );
 
 			// the hook was told on and off in pairs, and nothing is ever bound.
-			expect( bench->remap_changes % 2 == 0 );
-			expect( !bench->remapping );
-			expect( bench->binds.empty( ) );
+			expect( bench->m_remap_changes % 2 == 0 );
+			expect( !bench->m_remapping );
+			expect( bench->m_game.m_binds.empty( ) );
 
 			return expect.m_passed;
 		}
 
 		// adds the two remaps and the game action; what is refused and why.
 		void remap_steps_are_added( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto& list = bench.actions;
+			auto& list = bench.m_actions;
 
 			const char* why = nullptr;
 			expect( list.set_mode( id, mode_t::hold ) );
@@ -797,31 +797,30 @@ namespace p2sr::tests {
 
 		// the remaps run beside the game action, and only where the action acts.
 		void remap_steps_run( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto& list = bench.actions;
+			auto& list = bench.m_actions;
 
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( key( bench, settings::key_wheel_up, true ) );
-			expect( key( bench, settings::key_wheel_down, true ) );
-			expect( bench.commands == "+use;+jump 112;+duck 113;" );
-			bench.commands.clear( );
+			expect( key( bench, sdk::MOUSE_WHEEL_UP, true ) );
+			expect( key( bench, sdk::MOUSE_WHEEL_DOWN, true ) );
+			expect( bench.m_commands == "+use;+jump 112;+duck 113;" );
+			bench.m_commands.clear( );
 			expect( list.press( id, false ) == pressed_t::restored );
-			expect( bench.commands == "-jump 112;-duck 113;-use;" );
-			expect( !bench.remapping );
-			bench.commands.clear( );
+			expect( bench.m_commands == "-jump 112;-duck 113;-use;" );
+			expect( !bench.m_remapping );
+			bench.m_commands.clear( );
 
 			// not where it acts: no remap at all.
 			expect( list.set_condition( id, settings::only_in::coop ) );
 			expect( list.press( id, true ) == pressed_t::elsewhere );
-			expect( !bench.remapping );
-			expect( !key( bench, settings::key_wheel_up, true ) );
+			expect( !bench.m_remapping );
+			expect( !key( bench, sdk::MOUSE_WHEEL_UP, true ) );
 			expect( list.set_condition( id, settings::only_in::anywhere ) );
 		}
 
 		// the steps are kept with the list; a step with a key the game doesn't name isn't.
 		void remap_steps_are_kept( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-
 			CustomActions again;
-			expect( again.install( bench.config, bench.folder.path( ) ) );
+			expect( again.install( bench.m_config, bench.m_folder.path( ) ) );
 			const action_t* found = again.find( id );
 			expect( found && found->m_steps.size( ) == 3 );
 			expect( found && found->m_steps[ 0 ].m_kind == step_kind_t::key_remap &&
@@ -837,24 +836,26 @@ namespace p2sr::tests {
 
 		// deleting an action that is on lets go of its keys.
 		void deleted_action_lets_go( checks_t& expect, bench_t& bench, std::uint32_t id ) {
-			auto& list = bench.actions;
+			auto& list = bench.m_actions;
 
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( key( bench, settings::key_wheel_down, true ) );
-			bench.commands.clear( );
+			expect( key( bench, sdk::MOUSE_WHEEL_DOWN, true ) );
+			bench.m_commands.clear( );
 			expect( list.erase( id ) );
-			expect( bench.commands.find( "-duck 113;" ) != std::string::npos );
-			expect( !bench.remapping );
+			expect( bench.m_commands.find( "-duck 113;" ) != std::string::npos );
+			expect( !bench.m_remapping );
 		}
 
 		// what a toggle sets is held while it is on, and the player's own values come back: with a snap over the
 		// same option too, and not over a change of the player's.
 		bool test_held_values_go_back( ) {
-			bool           ok     = false;
-			const auto     bench  = make_bench( ok );
-			CustomActions& list   = bench->actions;
-			Config&        config = bench->config;
-			checks_t       expect{ ok };
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			CustomActions& list   = bench->m_actions;
+			Config&        config = bench->m_config;
+			checks_t       expect;
 
 			// a toggle that sets a client row, a game option, and one whose row shows percents.
 			const setting_id_t  row = config.find( "test_size" );
@@ -867,26 +868,26 @@ namespace p2sr::tests {
 			const double before = config.saved( row );
 			expect( before != 4.0 );
 			expect( list.press( id, true ) == pressed_t::applied );
-			expect( config.saved( row ) == 4.0 && bench->variables[ "sensitivity" ] == 1.0f );
-			expect( bench->variables[ "volume" ] == 0.35f );
+			expect( config.saved( row ) == 4.0 && bench->m_game.m_variables[ "sensitivity" ] == 1.0f );
+			expect( bench->m_game.m_variables[ "volume" ] == 0.35f );
 
 			player_cvars_t held;
-			bench->held.add_held( held );
+			bench->m_held.add_held( held );
 			expect( held.size( ) == 2 && held[ 0 ].m_name == "sensitivity" && held[ 0 ].m_text == "2.000" );
 			expect( held.size( ) == 2 && held[ 1 ].m_name == "volume" && held[ 1 ].m_text == "0.500" );
 
 			// off again.
 			expect( list.press( id, true ) == pressed_t::restored );
-			expect( config.saved( row ) == before && bench->variables[ "sensitivity" ] == 2.0f );
-			expect( bench->variables[ "volume" ] == 0.5f );
+			expect( config.saved( row ) == before && bench->m_game.m_variables[ "sensitivity" ] == 2.0f );
+			expect( bench->m_game.m_variables[ "volume" ] == 0.5f );
 			expect( config.text( config.find( settings::HeldValues::record_setting ) )[ 0 ] == '\0' );
 
 			// a change of the player's while it is on stays.
 			expect( list.press( id, true ) == pressed_t::applied );
-			bench->variables[ "sensitivity" ] = 3.0f;
+			bench->m_game.m_variables[ "sensitivity" ] = 3.0f;
 			expect( config.set_integer( row, 7 ) );
 			expect( list.press( id, true ) == pressed_t::restored );
-			expect( config.saved( row ) == 7.0 && bench->variables[ "sensitivity" ] == 3.0f );
+			expect( config.saved( row ) == 7.0 && bench->m_game.m_variables[ "sensitivity" ] == 3.0f );
 
 			return expect.m_passed;
 		}
@@ -907,12 +908,13 @@ namespace p2sr::tests {
 		// several remaps in one action, beside the action's one game action;
 		// a key twice, Escape and an unknown key are refused; where it acts.
 		bool test_key_remap_steps( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			checks_t   expect{ ok };
+			const auto bench = make_bench( );
+			checks_t   expect;
+			if( !bench )
+				return false;
 
 			// each part goes on from where the one before left the action.
-			const std::uint32_t id = bench->actions.add( "Wheel" );
+			const std::uint32_t id = bench->m_actions.add( "Wheel" );
 			remap_steps_are_added( expect, *bench, id );
 			remap_steps_run( expect, *bench, id );
 			remap_steps_are_kept( expect, *bench, id );
@@ -923,13 +925,15 @@ namespace p2sr::tests {
 
 		// the page's "Only in" menu ticks the action's saved condition, not Anywhere.
 		bool test_page_condition( ) {
-			bool       ok    = false;
-			const auto bench = make_bench( ok );
-			auto&      list  = bench->actions;
+			const auto bench = make_bench( );
+			if( !bench )
+				return false;
+
+			auto& list = bench->m_actions;
 
 			// an action that only works in coop.
 			const std::uint32_t id = list.add( "Zoom" );
-			if( !ok || !list.set_condition( id, settings::only_in::coop ) )
+			if( !list.set_condition( id, settings::only_in::coop ) )
 				return false;
 
 			// its page, with the menu open.

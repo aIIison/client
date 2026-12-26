@@ -1,17 +1,29 @@
-﻿#pragma once
+#pragma once
 
 #include "config.h"
 #include "settings/settings_model.h"
 
-#include <cstdio>
-#include <string>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 #include <RmlUi/Core.h>
 
 namespace p2sr::tests {
+	// a clock the test moves, so that a tween or a fade is over when it is measured. what RmlUi logs isn't shown.
+	struct moving_clock_t final : Rml::SystemInterface {
+		double m_time{ };
+
+		double GetElapsedTime( ) override {
+			return m_time;
+		}
+
+		bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
+			return true;
+		}
+	};
 
 	struct list_render_t final : Rml::RenderInterface {
 		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex >, Rml::Span< const int > ) override {

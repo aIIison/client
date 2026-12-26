@@ -1,4 +1,3 @@
-// taking back an edit of the keys and the custom actions: what it changed, and putting that back.
 #include "game_options_model.h"
 
 #include "option_table.h"
@@ -7,6 +6,7 @@
 #include <cstring>
 #include <utility>
 
+// taking back an edit of the keys and the custom actions: what it changed, and putting that back.
 namespace p2sr::game_options {
 	namespace {
 		const custom_actions::action_t* find_action( const std::vector< custom_actions::action_t >& actions,
@@ -52,7 +52,7 @@ namespace p2sr::game_options {
 	std::vector< GameOptionsModel::bind_change_t > GameOptionsModel::changed_binds( const before_t& before ) const {
 		std::vector< bind_change_t > changes;
 
-		for( std::int32_t code = 1; code < key_end; ++code ) {
+		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
 			const char* const old = before.m_binds->m_commands[ static_cast< std::size_t >( code ) ].data( );
 			const char* const now = command_on( code );
 

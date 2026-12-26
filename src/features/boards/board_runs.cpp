@@ -6,11 +6,11 @@
 #include "demo_rules.h"
 #include "demo_files/demo_runner.h"
 #include "demos/demos.h"
+#include "display_format.h"
 #include "text.h"
 #include "triggers/triggers.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstring>
 #include <new>
 #include <system_error>
@@ -24,9 +24,9 @@ namespace p2sr::boards {
 
 		switch( status ) {
 		case run_status_t::ready: {
-			const char* origin = from_board ? "board" : "run's demo";
-			const char* word   = split_count == 1 ? "split" : "splits";
-			std::snprintf( buffer, size, "%u %s from the %s", static_cast< unsigned >( split_count ), word, origin );
+			copy_text( buffer, size,
+			           display::count_text( split_count, "split", "splits" ) + " from the " +
+			               ( from_board ? "board" : "run's demo" ) );
 
 			return;
 		}
@@ -228,8 +228,8 @@ namespace p2sr::boards {
 		return false;
 	}
 
-	run_status_t board_splits( const char* user_data, const char* map, const leaderboard::segment_t* segments,
-	                           std::size_t count, split_t* splits, std::size_t capacity, std::size_t& split_count ) {
+	run_status_t board_splits( const char* user_data, const char* map, rows_t< leaderboard::segment_t > segments,
+	                           split_t* splits, std::size_t capacity, std::size_t& split_count ) {
 		split_count = 0;
 
 		if( !user_data || !map || !splits )
@@ -241,7 +241,7 @@ namespace p2sr::boards {
 		if( !triggers::load_for_map( user_data, map, set, error ) )
 			return run_status_t::no_triggers;
 
-		split_count = match_segments( set, segments, count, splits, capacity );
+		split_count = match_segments( set, segments.m_data, segments.m_count, splits, capacity );
 		return split_count > 0 ? run_status_t::ready : run_status_t::unmatched;
 	}
 
@@ -367,12 +367,13 @@ namespace p2sr::boards {
 			// when did the rules on buttons, portals and other entities fire?
 			std::vector< triggers::replay_event_t > events;
 			std::vector< judgement_t >              judged;
-			demo_rule_events( data, bytes.size( ), positions, set, demo.m_map, demo.m_game_root, judged, events );
+			demo_rule_events( { data, bytes.size( ), demo.m_map, demo.m_game_root }, positions, set, judged, events );
 
 			// the splits are right only when what starts and pauses the run could be judged.
 			if( judged_enough( set, judged ) )
-				run.m_count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ),
-				                                       events.data( ), events.size( ), demo.m_splits, demo.m_capacity );
+				run.m_count = triggers::replay_splits( set, timer::cm_category, { points.data( ), points.size( ) },
+				                                       { events.data( ), events.size( ) }, demo.m_splits,
+				                                       demo.m_capacity );
 			else
 				judged.assign( set.m_rules.size( ), judgement_t::unjudged );
 
@@ -563,7 +564,7 @@ namespace p2sr::boards {
 
 		// the boards' segments.
 		if( job.m_path.empty( ) )
-			return board_splits( m_user_data.c_str( ), file, job.m_segments.data( ), job.m_segments.size( ),
+			return board_splits( m_user_data.c_str( ), file, { job.m_segments.data( ), job.m_segments.size( ) },
 			                     job.m_splits.data( ), job.m_splits.size( ), count );
 
 		// a demo.

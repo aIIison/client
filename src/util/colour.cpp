@@ -10,10 +10,6 @@
 
 namespace p2sr {
 	namespace {
-		bool blank( char character ) noexcept {
-			return character == ' ' || character == '\t' || character == '\r' || character == '\n';
-		}
-
 		std::uint8_t channel_of( float value ) noexcept {
 			return static_cast< std::uint8_t >( std::lround( std::clamp( value, 0.0f, 1.0f ) * 255.0f ) );
 		}
@@ -25,6 +21,11 @@ namespace p2sr {
 
 			return static_cast< std::uint8_t >( digits[ index * 2 ] * 16 + digits[ index * 2 + 1 ] );
 		}
+	}
+
+	std::uint32_t with_alpha( std::uint32_t colour, std::int32_t alpha ) noexcept {
+		const auto clamped = static_cast< std::uint32_t >( std::clamp( alpha, 0, 255 ) );
+		return ( colour & 0x00FFFFFFu ) | clamped << 24;
 	}
 
 	bool parse_hex_colour( const char* text, rgba_t& out, colour_format_t* format ) noexcept {

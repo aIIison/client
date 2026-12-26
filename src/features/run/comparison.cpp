@@ -8,7 +8,7 @@
 
 // builds what an attempt is measured against: the splits, each coop player's, and the place on a run's path.
 namespace p2sr::timer {
-	// ---- the comparisons by name ----------------------------------------------------
+	// -- the comparisons by name --
 
 	namespace {
 		// in comparison_t order.
@@ -53,7 +53,7 @@ namespace p2sr::timer {
 		return false;
 	}
 
-	// ---- the comparison's splits --------------------------------------------------
+	// -- the comparison's splits --
 
 	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits,
 	                              std::size_t capacity, std::int32_t& final_ticks ) noexcept {
@@ -128,7 +128,7 @@ namespace p2sr::timer {
 		return count;
 	}
 
-	// ---- each coop player -----------------------------------------------------------
+	// -- each coop player --
 
 	namespace {
 		// splits written into a caller's array, dropping what doesn't fit.
@@ -212,27 +212,24 @@ namespace p2sr::timer {
 	namespace {
 		// every split name a row's players can come from: the trigger set's, the attempt's, the comparison's.
 		struct split_names_t {
-			const char* const*  m_rules;
-			std::size_t         m_rule_count;
-			const live_split_t* m_hits;
-			std::size_t         m_hit_count;
-			const split_t*      m_compare;
-			std::size_t         m_compare_count;
+			rows_t< const char* >  m_rules;
+			rows_t< live_split_t > m_hits;
+			rows_t< split_t >      m_compare;
 
 			std::size_t count( ) const noexcept {
-				return m_rule_count + m_hit_count + m_compare_count;
+				return m_rules.m_count + m_hits.m_count + m_compare.m_count;
 			}
 
 			const char* name( std::size_t index ) const noexcept {
-				if( index < m_rule_count )
-					return m_rules[ index ];
+				if( index < m_rules.m_count )
+					return m_rules.m_data[ index ];
 
-				index -= m_rule_count;
+				index -= m_rules.m_count;
 
-				if( index < m_hit_count )
-					return m_hits[ index ].m_split.m_name;
+				if( index < m_hits.m_count )
+					return m_hits.m_data[ index ].m_split.m_name;
 
-				return m_compare[ index - m_hit_count ].m_name;
+				return m_compare.m_data[ index - m_hits.m_count ].m_name;
 			}
 
 			bool contains( const char* wanted ) const noexcept {
@@ -258,9 +255,8 @@ namespace p2sr::timer {
 		}
 	}
 
-	void row_players( const char* row, const char* const* rules, std::size_t rule_count, const live_split_t* hits,
-	                  std::size_t hit_count, const split_t* compare, std::size_t compare_count,
-	                  row_players_t& players ) noexcept {
+	void row_players( const char* row, rows_t< const char* > rules, rows_t< live_split_t > hits,
+	                  rows_t< split_t > compare, row_players_t& players ) noexcept {
 		// nobody yet.
 		players = { };
 		for( player_pill_t& pill : players.m_players ) {
@@ -274,14 +270,7 @@ namespace p2sr::timer {
 		copy_text( players.m_name, row );
 
 		// only a coop chamber has players.
-		split_names_t names{ };
-		names.m_rules         = rules;
-		names.m_rule_count    = rules ? rule_count : 0;
-		names.m_hits          = hits;
-		names.m_hit_count     = hits ? hit_count : 0;
-		names.m_compare       = compare;
-		names.m_compare_count = compare ? compare_count : 0;
-
+		const split_names_t names{ rules, hits, compare };
 		if( !names_a_pair( names ) )
 			return;
 
@@ -309,20 +298,20 @@ namespace p2sr::timer {
 			if( !pill.m_split[ 0 ] )
 				continue;
 
-			const split_t* reference = find_split( compare, compare_count, pill.m_split );
+			const split_t* reference = find_split( compare.m_data, compare.m_count, pill.m_split );
 			pill.m_compare           = reference ? reference->m_ticks : no_time;
 
-			for( std::size_t index = 0; index < names.m_hit_count; ++index ) {
-				if( std::strcmp( hits[ index ].m_split.m_name, pill.m_split ) != 0 )
+			for( const live_split_t& hit : hits ) {
+				if( std::strcmp( hit.m_split.m_name, pill.m_split ) != 0 )
 					continue;
 
-				pill.m_ticks = hits[ index ].m_split.m_ticks;
-				pill.m_gold  = hits[ index ].m_new_gold;
+				pill.m_ticks = hit.m_split.m_ticks;
+				pill.m_gold  = hit.m_new_gold;
 			}
 		}
 	}
 
-	// ---- the place on a run's path ------------------------------------------------
+	// -- the place on a run's path --
 
 	namespace {
 		// what is searched, and from where: the last match, or the path's count without one.

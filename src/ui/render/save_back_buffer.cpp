@@ -1,7 +1,9 @@
 #include "save_back_buffer.h"
 
+#include "bytes.h"
 #include "d3d9_api.h"
 #include "files.h"
+#include "restart_cover_picture.h"
 #include "text.h"
 #include "ui_image.h"
 
@@ -48,29 +50,22 @@ namespace p2sr {
 			return copy;
 		}
 
-		constexpr std::size_t bmp_header_size{ 54 };
-
-		void put_le32( std::uint8_t* out, std::uint32_t value ) noexcept {
-			for( int byte = 0; byte < 4; ++byte )
-				out[ byte ] = static_cast< std::uint8_t >( value >> ( byte * 8 ) );
-		}
-
 		// a 32-bit BMP: 14-byte file header, 40-byte info header.
 		std::string encode_bmp( const D3DLOCKED_RECT& locked, std::uint32_t width, std::uint32_t height ) {
 			const std::uint32_t pixels = width * height * 4;
 
 			// the file header: the file's size, and where the pixels start.
-			std::uint8_t header[ bmp_header_size ]{ 'B', 'M' };
-			put_le32( header + 2, bmp_header_size + pixels );
-			put_le32( header + 10, bmp_header_size );
+			std::uint8_t header[ os::bmp_header_size ]{ 'B', 'M' };
+			put_u32( header + 2, os::bmp_header_size + pixels );
+			put_u32( header + 10, os::bmp_header_size );
 
 			// the info header. a negative height means the top row comes first.
-			put_le32( header + 14, 40 );
-			put_le32( header + 18, width );
-			put_le32( header + 22, static_cast< std::uint32_t >( -static_cast< std::int32_t >( height ) ) );
+			put_u32( header + 14, 40 );
+			put_u32( header + 18, width );
+			put_u32( header + 22, static_cast< std::uint32_t >( -static_cast< std::int32_t >( height ) ) );
 			header[ 26 ] = 1;   // planes
 			header[ 28 ] = 32;  // bits per pixel
-			put_le32( header + 34, pixels );
+			put_u32( header + 34, pixels );
 
 			std::string image( reinterpret_cast< const char* >( header ), sizeof( header ) );
 			image.reserve( sizeof( header ) + pixels );

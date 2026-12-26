@@ -53,6 +53,11 @@ namespace p2sr::sdk {
 	// how many fields map itself has; 0 when that isn't believable, as a data map has a few hundred at most.
 	std::int32_t field_count( const datamap_t* map ) noexcept;
 
+	// where the field is in the object at base: an entity, or a structure embedded in one.
+	inline const void* field_at( const void* base, const typedescription_t& field ) noexcept {
+		return static_cast< const std::uint8_t* >( base ) + field.fieldOffset;
+	}
+
 	// the last of map's base maps, which is CBaseEntity's for every entity. null when there is no end.
 	const datamap_t* root_map( const datamap_t* map ) noexcept;
 

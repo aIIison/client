@@ -1,4 +1,3 @@
-// what Keys & mouse lists of its own: the key rows, and Your keys, made from the binds the model read.
 #include "game_options_model.h"
 
 #include "option_table.h"
@@ -11,6 +10,7 @@
 #include <string>
 #include <vector>
 
+// what Keys & mouse lists of its own: the key rows, and Your keys, made from the binds the model read.
 namespace p2sr::game_options {
 	option_row_t& GameOptionsModel::add_row( std::int32_t id, option_kind_t kind ) {
 		option_row_t& row = m_rows[ m_count++ ];
@@ -57,7 +57,7 @@ namespace p2sr::game_options {
 		const char* command = key_command( option );
 		row.m_capturing     = m_capturing == option;
 
-		for( std::int32_t code = 1; code < key_end; ++code ) {
+		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
 			if( !settings::bind_has( command_on( code ), command ) )
 				continue;
 
@@ -98,7 +98,7 @@ namespace p2sr::game_options {
 		std::vector< other_command_t > others;
 		const char*                    command = key_command( option );
 
-		for( std::int32_t code = 1; command && code < key_end; ++code ) {
+		for( std::int32_t code = 1; command && code < bind_code_end; ++code ) {
 			const char* current = command_on( code );
 			if( !settings::bind_has( current, command ) )
 				continue;
@@ -181,6 +181,7 @@ namespace p2sr::game_options {
 	bool GameOptionsModel::waiting( std::size_t option ) const {
 		if( !key_option( option ) )
 			return false;
+
 		if( m_capturing == option )
 			return true;
 

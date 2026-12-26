@@ -8,8 +8,8 @@
 // a robot's finished track: what it stood on and rode at a tick, and the tracks of two demos of a run made one.
 namespace p2sr::demos {
 	namespace {
-		constexpr std::int32_t earliest_tick{ std::numeric_limits< std::int32_t >::min( ) };
-		constexpr std::int32_t latest_tick{ std::numeric_limits< std::int32_t >::max( ) };
+		constexpr std::int32_t earliest_tick{ ( std::numeric_limits< std::int32_t >::min )( ) };
+		constexpr std::int32_t latest_tick{ ( std::numeric_limits< std::int32_t >::max )( ) };
 	}
 
 	// -- a track at a tick --

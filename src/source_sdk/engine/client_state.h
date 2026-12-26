@@ -9,7 +9,9 @@
 
 namespace p2sr::sdk {
 
-	// a SIGNONSTATE (const.h): the client has the full game state and runs.
+	// how far a client's sign-on is (the Alien Swarm SDK's protocol.h): a level's starts, and the client has the
+	// full game state and runs.
+	inline constexpr int SIGNONSTATE_NEW{ 3 };
 	inline constexpr int SIGNONSTATE_FULL{ 6 };
 
 	// the engine's side of this client's connection (docs/re/coop_spawn.md).

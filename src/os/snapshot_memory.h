@@ -85,7 +85,14 @@ namespace p2sr::os {
 	// load a module or wait for another thread.
 	using library_loaded_fn_t = void ( * )( const char* name, std::uintptr_t base, std::size_t size, void* context );
 
-	// up to four watches, each called in the order it was added; false when there's
+	struct library_watch_t {
+		library_loaded_fn_t m_loaded;
+		void*               m_context;
+	};
+
+	inline constexpr std::size_t max_library_watches{ 4 };
+
+	// each watch is called in the order it was added; false when there's
 	// no room or the OS's notification can't be had. they are added before the
 	// engine loads.
 	bool watch_library_loads( library_loaded_fn_t loaded, void* context ) noexcept;

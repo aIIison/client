@@ -24,7 +24,7 @@ namespace p2sr {
 		// writes a download to its file and checks the demo magic as soon as the first bytes are in.
 		struct demo_sink_t {
 			std::ofstream m_file;
-			char          m_head[ sizeof( demos::demo_magic ) ]{ };
+			char          m_head[ sizeof( sdk::DEMO_HEADER_ID ) ]{ };
 			std::size_t   m_head_size{ };
 			std::size_t   m_size{ };
 			bool          m_refused{ };  // not a demo, or larger than any
@@ -75,7 +75,7 @@ namespace p2sr {
 
 		bool demo_file_valid( const fs::path& path ) {
 			std::ifstream file{ path, std::ios::binary };
-			char          head[ sizeof( demos::demo_magic ) ]{ };
+			char          head[ sizeof( sdk::DEMO_HEADER_ID ) ]{ };
 			file.read( head, sizeof( head ) );
 
 			return file.gcount( ) == static_cast< std::streamsize >( sizeof( head ) ) &&

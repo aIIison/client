@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "hud/share_code.h"
+#include "display_format.h"
 #include "screen_input.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
@@ -185,7 +186,7 @@ namespace p2sr::triggers {
 		bind.event( "key", member_callback< &TriggerTools::on_key > );
 	}
 
-	// ---- its buttons ----------------------------------------------------------------
+	// -- its buttons --
 
 	void TriggerTools::on_select( std::int32_t index ) {
 		if( !m_editor.select( index ) )
@@ -280,7 +281,7 @@ namespace p2sr::triggers {
 		// what is the key bound to in the game?
 		const std::int32_t code    = settings::typed_key( settings::key_from_ui( key ) );
 		const char*        binding = nullptr;
-		if( m_sources.m_binding && code != settings::key_none )
+		if( m_sources.m_binding && code != sdk::KEY_NONE )
 			binding = m_sources.m_binding( m_sources.m_context, code );
 
 		if( control && key == ui_key::z )
@@ -295,7 +296,7 @@ namespace p2sr::triggers {
 			drop_zone( );
 	}
 
-	// ---- opening it and how it shows ---------------------------------------------------
+	// -- opening it and how it shows --
 
 	bool TriggerTools::open( ) {
 		if( m_model == invalid_model || !m_editor.editing( ) )
@@ -345,7 +346,7 @@ namespace p2sr::triggers {
 		m_sources.m_draw->set_label_shade( side, panel_cover );
 	}
 
-	// ---- what it shows ----------------------------------------------------------------
+	// -- what it shows --
 
 	void TriggerTools::dirty( const char* name ) {
 		if( m_model != invalid_model )
@@ -528,13 +529,9 @@ namespace p2sr::triggers {
 			m_sources.m_ui->dirty_all( m_model );
 	}
 
-	// ---- the Share panel ----------------------------------------------------------
+	// -- the Share panel --
 
 	namespace {
-		std::string counted( std::size_t count, const char* one, const char* many ) {
-			return std::to_string( count ) + ( count == 1 ? one : many );
-		}
-
 		// why the set can't be used on this map; empty when it can.
 		std::string import_problem( const trigger_set_t& set, const std::string& map ) {
 			if( set.m_rules.size( ) > Matcher::max_rules )
@@ -614,8 +611,8 @@ namespace p2sr::triggers {
 		                                : "Import saves it as your own set for this map.";
 
 		name    = set.m_name;
-		summary = counted( set.m_rules.size( ), " rule", " rules" ) + " for " + map + ", " +
-		          counted( splits, " split", " splits" ) + ". " + outcome;
+		summary = display::count_text( set.m_rules.size( ), "rule", "rules" ) + " for " + map + ", " +
+		          display::count_text( splits, "split", "splits" ) + ". " + outcome;
 
 		return true;
 	}

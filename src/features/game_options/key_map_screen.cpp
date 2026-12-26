@@ -1,4 +1,3 @@
-// the key map's document: its data model, the picture of the keys, its places, dragging and waiting for a key.
 #include "key_map_screen.h"
 
 #include "callback.h"
@@ -7,8 +6,8 @@
 #include "text.h"
 
 #include <algorithm>
-#include <cstring>
 
+// the key map's document: its data model, the picture of the keys, its places, dragging and waiting for a key.
 namespace p2sr::game_options {
 	namespace {
 		// room for the lists the UI reads: the picture's keys, a bind's jobs, and a column of actions.
@@ -133,7 +132,7 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::make_rows( ) {
-		make_board( settings::key_none );
+		make_board( sdk::KEY_NONE );
 
 		for( std::size_t index = 0; index < map_place_count; ++index ) {
 			m_places[ index ].m_index = static_cast< std::int32_t >( index );
@@ -319,7 +318,7 @@ namespace p2sr::game_options {
 
 	std::size_t KeyMapScreen::board_index( std::int32_t code ) const noexcept {
 		for( std::size_t index = 0; index < m_board.size( ); ++index ) {
-			if( code != settings::key_none && m_board[ index ].m_code == code )
+			if( code != sdk::KEY_NONE && m_board[ index ].m_code == code )
 				return index;
 		}
 
@@ -349,7 +348,7 @@ namespace p2sr::game_options {
 	}
 
 	bool KeyMapScreen::takes_action( ) const noexcept {
-		return chosen_code( ) != settings::key_none && chosen_code( ) != settings::key_escape;
+		return chosen_code( ) != sdk::KEY_NONE && chosen_code( ) != sdk::KEY_ESCAPE;
 	}
 
 	// a key on the picture is the answer while the map waits for one.
@@ -374,7 +373,7 @@ namespace p2sr::game_options {
 	}
 
 	void KeyMapScreen::turn_wheel( float delta ) {
-		select_key( delta < 0.0f ? settings::key_wheel_up : settings::key_wheel_down );
+		select_key( delta < 0.0f ? sdk::MOUSE_WHEEL_UP : sdk::MOUSE_WHEEL_DOWN );
 	}
 
 	void KeyMapScreen::show_pad( bool pad ) {
@@ -412,7 +411,7 @@ namespace p2sr::game_options {
 	// a click beside the picture means none of them: the left button is on the picture too.
 	void KeyMapScreen::on_captured( const char* const* arguments, std::size_t count ) {
 		const std::int32_t code = settings::key_from_capture( arguments, count );
-		captured( code == settings::key_mouse_1 ? settings::key_none : code );
+		captured( code == sdk::MOUSE_LEFT ? sdk::KEY_NONE : code );
 	}
 
 	void KeyMapScreen::captured( std::int32_t code ) {
@@ -420,7 +419,7 @@ namespace p2sr::game_options {
 		m_wait            = wait_t::none;
 
 		// Esc cancels.
-		if( code == settings::key_none || code == settings::key_escape ) {
+		if( code == sdk::KEY_NONE || code == sdk::KEY_ESCAPE ) {
 			publish( );
 			return;
 		}
@@ -458,9 +457,8 @@ namespace p2sr::game_options {
 
 		const std::int32_t code = m_board[ index ].m_code;
 
-		if( m_dragged_action >= 0 ) {
+		if( m_dragged_action >= 0 )
 			give_dragged( code );
-		}
 		else if( m_dragged_key >= 0 && m_dragged_key != static_cast< std::int32_t >( index ) ) {
 			const std::int32_t from = m_board[ static_cast< std::size_t >( m_dragged_key ) ].m_code;
 			const bool         done = m_editor.swap( from, code, place( ) );

@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -209,12 +208,6 @@ namespace p2sr::tests {
 
 		// -- on the loading screen --
 
-		void write_bytes( const std::string& path, const std::string& bytes ) {
-			const auto file = std::filesystem::u8path( path );
-			std::filesystem::create_directories( file.parent_path( ) );
-			std::ofstream{ file, std::ios::binary } << bytes;
-		}
-
 		// the picture beside the map: the game's folder first, then the client's own. what isn't a picture, or a larger
 		// one than a load has time for, is left alone.
 		bool test_saved_picture( ) {
@@ -222,13 +215,13 @@ namespace p2sr::tests {
 			const std::string game = folder.file( "portal2" );
 			const std::string own  = folder.file( "data/workshop" );
 
-			write_bytes( game + "/maps/workshop/1/thumb5.jpg", plain_picture( 32, 18, 10 ) );
-			write_bytes( own + "/maps/workshop/1/thumb5.jpg", plain_picture( 32, 18, 20 ) );
-			write_bytes( own + "/maps/workshop/2/thumb6.jpg", plain_picture( 32, 18, 20 ) );
-			write_bytes( own + "/maps/workshop/3/thumb7.jpg", "not a picture" );
-			write_bytes( own + "/maps/workshop/4/thumb8.jpg", plain_picture( max_saved_side + 1, 1, 20 ) );
-			write_bytes( own + "/maps/workshop/5/thumb9.jpg", std::string( max_saved_size + 1, 'x' ) );
-			write_bytes( own + "/maps/workshop/6/other.jpg", plain_picture( 32, 18, 20 ) );
+			put_file( game + "/maps/workshop/1/thumb5.jpg", plain_picture( 32, 18, 10 ) );
+			put_file( own + "/maps/workshop/1/thumb5.jpg", plain_picture( 32, 18, 20 ) );
+			put_file( own + "/maps/workshop/2/thumb6.jpg", plain_picture( 32, 18, 20 ) );
+			put_file( own + "/maps/workshop/3/thumb7.jpg", "not a picture" );
+			put_file( own + "/maps/workshop/4/thumb8.jpg", plain_picture( max_saved_side + 1, 1, 20 ) );
+			put_file( own + "/maps/workshop/5/thumb9.jpg", std::string( max_saved_size + 1, 'x' ) );
+			put_file( own + "/maps/workshop/6/other.jpg", plain_picture( 32, 18, 20 ) );
 
 			checks_t check;
 			image_t  behind;

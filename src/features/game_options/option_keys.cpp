@@ -1,5 +1,3 @@
-// the key options: the keys the page's actions, the Settings rows' binds and the custom actions are on,
-// and binding, moving and clearing them.
 #include "game_options_model.h"
 
 #include "callback.h"
@@ -14,6 +12,8 @@
 #include <cstring>
 #include <utility>
 
+// the key options: the keys the page's actions, the Settings rows' binds and the custom actions are on,
+// and binding, moving and clearing them.
 namespace p2sr::game_options {
 	namespace {
 		// what a key does with command added: after the rest, but a held command ("+jump") goes last: the
@@ -185,7 +185,7 @@ namespace p2sr::game_options {
 		}
 
 		m_setting_bind_count = count;
-		for( std::int32_t code = 1; code < key_end; ++code )
+		for( std::int32_t code = 1; code < bind_code_end; ++code )
 			read_binds_on( code );
 
 		for( std::size_t index = 0; index < m_setting_bind_count; ++index )
@@ -205,6 +205,7 @@ namespace p2sr::game_options {
 			std::string           setting;
 			if( m_setting_bind_count >= max_setting_binds )
 				return;
+
 			if( !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
 				continue;
 
@@ -269,7 +270,7 @@ namespace p2sr::game_options {
 		if( !m_sources.m_binding )
 			return;
 
-		for( std::int32_t code = 1; code < key_end; ++code )
+		for( std::int32_t code = 1; code < bind_code_end; ++code )
 			set_bind( m_binds, code, m_sources.m_binding( m_sources.m_context, code ) );
 
 		read_setting_binds( );
@@ -393,7 +394,7 @@ namespace p2sr::game_options {
 		if( !capturing( ) )
 			return false;
 
-		if( code == settings::key_escape ) {
+		if( code == sdk::KEY_ESCAPE ) {
 			cancel_capture( );
 			return false;
 		}
@@ -543,7 +544,7 @@ namespace p2sr::game_options {
 
 	// exactly the game's keys: each key has the action when it is one of them.
 	bool GameOptionsModel::keys_at_default( const char* command ) const noexcept {
-		for( std::int32_t code = 1; code < key_end; ++code ) {
+		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
 			bool expected{ };
 			for( const default_bind_t& bind : default_binds ) {
 				if( std::strcmp( bind.m_command, command ) == 0 && settings::key_named( bind.m_key ) == code )
@@ -610,7 +611,7 @@ namespace p2sr::game_options {
 		return done;
 	}
 
-	// the actions that have the key and the "Key does..." steps on it: to another key, or away for settings::key_none.
+	// the actions that have the key and the "Key does..." steps on it: to another key, or away for sdk::KEY_NONE.
 	bool GameOptionsModel::move_actions( const bound_key_t& key, std::int32_t code ) {
 		custom_actions::CustomActions* const actions = m_sources.m_actions;
 		bool                                 done    = true;
@@ -619,15 +620,15 @@ namespace p2sr::game_options {
 			if( job.m_own_key ) {
 				done = actions->remove_key( job.m_action, key.m_code ) && done;
 
-				if( code != settings::key_none )
+				if( code != sdk::KEY_NONE )
 					done = actions->add_key( job.m_action, code ) && done;
 			}
 
-			if( job.m_source == key_source_t::remap && code != settings::key_none )
+			if( job.m_source == key_source_t::remap && code != sdk::KEY_NONE )
 				done = actions->set_remap_key( job.m_action, job.m_step, code ) && done;
 		}
 
-		if( code != settings::key_none )
+		if( code != sdk::KEY_NONE )
 			return done;
 
 		// a step taken away moves the ones after it, so the last goes first.
@@ -665,7 +666,7 @@ namespace p2sr::game_options {
 		const before_t    before = before_edit( );
 
 		bool done = !command_on( key.m_code )[ 0 ] || bind( key.m_code, "" );
-		done      = move_actions( key, settings::key_none ) && done;
+		done      = move_actions( key, sdk::KEY_NONE ) && done;
 
 		keep_undo( before, text.c_str( ) );
 		relist( );
@@ -690,7 +691,7 @@ namespace p2sr::game_options {
 			return false;
 
 		bool found{ };
-		for( std::int32_t code = 1; code < key_end; ++code ) {
+		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
 			// read the engine's bind when it is there: Keys & mouse may never have opened, so m_binds can still
 			// be empty.
 			const char* current = m_sources.m_binding ? m_sources.m_binding( m_sources.m_context, code )
@@ -724,7 +725,7 @@ namespace p2sr::game_options {
 	std::string GameOptionsModel::key_names_of( const char* command,
 	                                            const char* ( *name )( std::int32_t ) noexcept ) const {
 		std::string keys;
-		for( std::int32_t code = 1; code < key_end; ++code ) {
+		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
 			const char* key = name( code );
 			if( !key || !on_key( code, command ) )
 				continue;

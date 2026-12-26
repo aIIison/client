@@ -29,22 +29,22 @@
 			<div data-for="line : place_lines">
 				<!-- one place and its value -->
 				<div class="place-row" data-class-selected="line.selected">
-					<div class="place-where place-pickable" data-class-draft="line.draft" data-event-click="place_pick(line.index)"><img class="place-fold" src="/p2sr/theme/icons/chevron-right.tga"/><img class="place-fold open" src="/p2sr/theme/icons/chevron-down.tga"/><span>{{ line.place }}</span></div>
+					<div class="place-where place-pickable" data-class-draft="line.draft" data-event-click="place_pick(line.index)"><img class="place-fold" src="/p2sr/theme/icons/chevron-right.tga"/><span>{{ line.place }}</span></div>
 					<div class="place-value">
 						<div class="toggle" data-if="place_type == 0" data-class-on="line.on" data-event-click="place_toggle(line.index)"><div class="toggle-knob"/></div>
 						<div class="button small stepper" data-if="place_type != 0" data-class-disabled="line.at_minimum" data-event-click="place_step(line.index, -1, ev.shift_key, ev.alt_key)">−</div>
-						<input type="text" class="text-field number" data-if="place_type != 0" data-attr-value="line.value" data-event-commit="place_set(line.index, ev.value)" data-event-step="place_step(line.index, ev.direction, ev.shift_key, ev.alt_key)"/>
+						<input type="text" class="text-field number compact" data-if="place_type != 0" data-attr-value="line.value" data-event-commit="place_set(line.index, ev.value)" data-event-step="place_step(line.index, ev.direction, ev.shift_key, ev.alt_key)"/>
 						<div class="button small stepper" data-if="place_type != 0" data-class-disabled="line.at_maximum" data-event-click="place_step(line.index, 1, ev.shift_key, ev.alt_key)">+</div>
 					</div>
 					<div class="place-tools">
 						<icon-button class="button small icon-button ghost" data-class-disabled="line.first" data-event-click="place_move(line.index, -1)" tip="Move up"><img src="/p2sr/theme/icons/chevron-up.tga"/></icon-button>
 						<icon-button class="button small icon-button ghost" data-class-disabled="line.last" data-event-click="place_move(line.index, 1)" tip="Move down"><img src="/p2sr/theme/icons/chevron-down.tga"/></icon-button>
-						<icon-button class="button small icon-button ghost" data-event-click="place_remove(line.index)" tip="Remove"><img src="/p2sr/theme/icons/remove.tga"/></icon-button>
+						<icon-button class="button small icon-button ghost danger" data-event-click="place_remove(line.index)" tip="Remove"><img src="/p2sr/theme/icons/remove.tga"/></icon-button>
 					</div>
 				</div>
 
 				<!-- where the picked place is -->
-				<div class="place-detail" data-if="line.selected">
+				<div class="place-detail swap" data-class-hidden="!line.selected">
 					<div class="place-line">
 						<span class="place-name">Where</span>
 						<div class="segmented"><div class="segment" data-for="bit : place_players" data-class-selected="bit.on" data-event-click="place_bit(bit.index)">{{ bit.label }}</div></div>
@@ -57,22 +57,22 @@
 						<div class="button compact" data-event-click="place_maps_open()">Choose maps</div>
 						<div class="button compact swap" data-class-hidden="place_any_map" data-event-click="place_any()">Any map</div>
 					</div>
-					<div class="place-picker" data-if="place_choosing">
-						<div class="place-picker-bar">
-							<input type="text" class="text-field" placeholder="Search maps and chapters" data-attr-value="place_map_query" data-event-change="place_maps_search(ev.value)"/>
+					<div class="picker swap" data-class-hidden="!place_choosing">
+						<div class="picker-bar">
+							<input type="text" class="text-field compact" placeholder="Search maps and chapters" data-attr-value="place_map_query" data-event-change="place_maps_search(ev.value)"/>
 							<div class="button compact" data-event-click="place_maps_close()">Done</div>
 						</div>
-						<div class="place-picker-list">
-							<div class="place-pick" data-for="map : place_maps" data-class-checked="map.checked" data-event-click="place_map_toggle(map.index)"><img src="/p2sr/theme/icons/check.tga"/><span>{{ map.name }}</span><span class="place-pick-where">{{ map.where }}</span></div>
-							<div class="empty-state" data-if="place_maps.size == 0">No map matches.</div>
+						<div class="picker-list">
+							<div class="pick-row" data-for="map : place_maps" data-class-checked="map.checked" data-event-click="place_map_toggle(map.index)"><img src="/p2sr/theme/icons/check.tga"/><span>{{ map.name }}</span><span class="pick-where">{{ map.where }}</span></div>
+							<div class="empty-state swap" data-class-hidden="place_maps.size != 0">No map matches.</div>
 						</div>
 					</div>
-					<div class="place-note" data-if="place_note != ''">{{ place_note }}</div>
+					<div class="place-note swap" data-class-hidden="place_note == ''">{{ place_note }}</div>
 				</div>
 			</div>
 
 			<!-- which of several counts -->
-			<div class="place-note" data-if="place_several">If more than one fits, one with maps counts first, then the higher one.</div>
+			<div class="place-note swap" data-class-hidden="!place_several">If more than one fits, one with maps counts first, then the higher one.</div>
 
 			<!-- add and close -->
 			<div class="place-row place-add">

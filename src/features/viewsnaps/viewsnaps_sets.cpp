@@ -52,10 +52,6 @@ namespace p2sr::viewsnaps {
 				text.m_choices[ index ] = { text.m_ids[ index ].c_str( ), text.m_labels[ index ].c_str( ) };
 		}
 
-		bool contains( const std::vector< std::string >& list, const std::string& text ) {
-			return std::find( list.begin( ), list.end( ), text ) != list.end( );
-		}
-
 		// two pick keys name the same route, "yours:" and "srconfigs:" aside (pick_matches).
 		bool same_pick( const std::string& left, const std::string& right ) {
 			return route_choice_id( left ) == route_choice_id( right );
@@ -98,17 +94,6 @@ namespace p2sr::viewsnaps {
 			}
 
 			return file;
-		}
-
-		// the player's file has this base route already, under the same name and choice.
-		bool replaced_by( const std::vector< snap_route_t >& mine, const snap_route_t& base ) {
-			for( const snap_route_t& route : mine ) {
-				if( route.m_name == base.m_name && route.m_choice == base.m_choice &&
-				    route.m_variant == base.m_variant )
-					return true;
-			}
-
-			return false;
 		}
 
 		// an angle rounded to the decimals a readout may have in Run mode.
@@ -159,6 +144,24 @@ namespace p2sr::viewsnaps {
 		}
 
 		return set;
+	}
+
+	// a map's set gets these routes before its own (the base set's, the first time). false when its file can't take them.
+	bool Viewsnaps::join_set( const std::string& map, std::vector< snap_route_t > routes ) {
+		if( why_kept( map ) )
+			return false;
+
+		const std::vector< snap_route_t > set = set_of( map );
+		routes.insert( routes.end( ), set.begin( ), set.end( ) );
+
+		route_file_t file = own_file( map, std::move( routes ) );
+		if( file.m_routes.size( ) > max_player_routes || !write_route_file( m_sources.m_user_folder, file ) )
+			return false;
+
+		keep_file( std::move( file ) );
+		rebuild( );
+
+		return true;
 	}
 
 	void Viewsnaps::changed_routes( ) {
@@ -271,109 +274,6 @@ namespace p2sr::viewsnaps {
 		return "Your file for this map has changed and was read again. Try once more.";
 	}
 
-	// -- what older versions kept --
-
-	void Viewsnaps::migrate( route_file_t& file ) {
-		if( file.m_version >= file_version )
-			return;
-
-		// a version 1 file sat beside the base routes: those it didn't replace join it once, after its own, so the map
-		// keeps every route it had.
-		const route_file_t* const base = find_file( m_base, file.m_map );
-
-		if( base && file.m_version < 2 ) {
-			for( const snap_route_t& route : base->m_routes ) {
-				if( replaced_by( file.m_routes, route ) || file.m_routes.size( ) >= max_player_routes )
-					continue;
-
-				file.m_routes.push_back( route );
-				file.m_routes.back( ).m_builtin = false;
-			}
-		}
-
-		// written again in this version's format.
-		write_route_file( m_sources.m_user_folder, file );
-	}
-
-	void Viewsnaps::move_config_routes( ) {
-		if( m_routes_setting == invalid_setting || !m_sources.m_user_folder )
-			return;
-
-		const std::vector< snap_route_t > moved = parse_routes( m_sources.m_config->text( m_routes_setting ) );
-		if( moved.empty( ) )
-			return;
-
-		// which maps are they for?
-		std::vector< std::string > maps;
-
-		for( const snap_route_t& route : moved ) {
-			if( !contains( maps, file_map( route ) ) )
-				maps.push_back( file_map( route ) );
-		}
-
-		// those that can't join their map's file wait in the setting for the next start.
-		std::vector< snap_route_t > left;
-
-		for( const std::string& map : maps ) {
-			std::vector< snap_route_t > routes;
-
-			for( const snap_route_t& route : moved ) {
-				if( file_map( route ) == map )
-					routes.push_back( route );
-			}
-
-			if( !join_set( known_map( map ), routes ) )
-				left.insert( left.end( ), routes.begin( ), routes.end( ) );
-		}
-
-		write_setting( m_routes_setting, routes_text( left ) );
-		changed_routes( );
-	}
-
-	// a map's set gets these routes before its own (the base set's, the first time). false when its file can't take them.
-	bool Viewsnaps::join_set( const std::string& map, std::vector< snap_route_t > routes ) {
-		if( why_kept( map ) )
-			return false;
-
-		const std::vector< snap_route_t > set = set_of( map );
-		routes.insert( routes.end( ), set.begin( ), set.end( ) );
-
-		route_file_t file = own_file( map, std::move( routes ) );
-		if( file.m_routes.size( ) > max_player_routes || !write_route_file( m_sources.m_user_folder, file ) )
-			return false;
-
-		keep_file( std::move( file ) );
-		rebuild( );
-
-		return true;
-	}
-
-	void Viewsnaps::migrate_choices( ) {
-		for( const char* name : retired_choice_settings ) {
-			const setting_id_t setting = find_or_add(
-			    *m_sources.m_config, { name, "client", section, "Retired viewsnap route choice", "",
-			                           setting_type_t::text, 0.0, 0.0, 0.0, "", nullptr, 0, setting_store_t::state } );
-
-			const std::string value = setting != invalid_setting ? m_sources.m_config->text( setting ) : "";
-			if( value.empty( ) )
-				continue;
-
-			// it becomes the pick of each map with a route of that choice and variant, unless the map
-			// has a pick.
-			std::string picks = m_sources.m_config->text( m_picks_setting );
-
-			for( const snap_route_t& route : m_routes ) {
-				const bool chosen = route.m_choice == name &&
-				                    equal_without_case( route.m_variant.c_str( ), value.c_str( ) );
-				if( chosen && picks_get( picks, file_map( route ) ).empty( ) )
-					picks = picks_set( picks, file_map( route ), pick_key( route ) );
-			}
-
-			write_setting( m_picks_setting, picks );
-			write_setting( setting, "" );
-		}
-	}
-
 	// -- the route a map arms --
 
 	settings::here_t Viewsnaps::here( std::string* category ) const {
@@ -453,7 +353,8 @@ namespace p2sr::viewsnaps {
 	}
 
 	void Viewsnaps::set_pick( const std::string& map, const std::string& key ) {
-		write_setting( m_picks_setting, picks_set( m_sources.m_config->text( m_picks_setting ), map, key ) );
+		const std::string picks = m_sources.m_config->text( m_picks_setting );
+		write_setting( m_picks_setting, picks_set( picks, map, key ) );
 		update_route( );
 
 		// a snap armed from the route before is put back.
@@ -469,7 +370,7 @@ namespace p2sr::viewsnaps {
 			return m_route;
 
 		for( const snap_route_t& route : m_routes ) {
-			if( pick_matches( route, key ) && contains( route.m_places.m_maps, map ) )
+			if( pick_matches( route, key ) && listed( route.m_places.m_maps, map ) )
 				return &route;
 		}
 
@@ -495,7 +396,7 @@ namespace p2sr::viewsnaps {
 
 		for( const snap_route_t& route : m_routes ) {
 			for( const std::string& map : route.m_places.m_maps ) {
-				if( !contains( maps, map ) )
+				if( !listed( maps, map ) )
 					maps.push_back( map );
 			}
 		}
@@ -511,7 +412,7 @@ namespace p2sr::viewsnaps {
 		// a choice for each route of the map; those with the same pick key share one.
 		for( const snap_route_t& route : m_routes ) {
 			const std::string key = pick_key( route );
-			if( !contains( route.m_places.m_maps, map ) || find_pick( keys, key ) != keys.end( ) )
+			if( !listed( route.m_places.m_maps, map ) || find_pick( keys, key ) != keys.end( ) )
 				continue;
 
 			// the row is labelled with the map, so each choice is the route's own name.
@@ -785,7 +686,7 @@ namespace p2sr::viewsnaps {
 		const float pitch = run_mode ? run_readout( m_from.m_pitch ) : m_from.m_pitch;
 		const float yaw   = run_mode ? run_readout( m_from.m_yaw ) : m_from.m_yaw;
 
-		return format_decimal( pitch ) + "\xC2\xB0, " + format_decimal( yaw ) + "\xC2\xB0";
+		return format_decimal( pitch ) + degree + ", " + format_decimal( yaw ) + degree;
 	}
 
 	std::int32_t Viewsnaps::record_target( std::vector< snap_route_t >& set ) const {

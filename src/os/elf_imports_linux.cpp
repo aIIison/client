@@ -1,5 +1,7 @@
 #include "elf_imports.h"
 
+#include "memory_page.h"
+
 #include <elf.h>
 #include <sys/mman.h>
 
@@ -9,7 +11,7 @@ namespace p2sr::os {
 
 	namespace {
 
-		constexpr std::uintptr_t page_mask{ 0xfff };
+		constexpr std::uintptr_t page_mask{ page_bytes - 1 };
 
 		struct dynamic_t {
 			std::uintptr_t    m_base{ };

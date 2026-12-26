@@ -122,7 +122,7 @@ namespace p2sr::tests {
 			// the game did it, or couldn't.
 			void done( bool load, std::size_t slot, const char* error = "" ) {
 				m_waiting = { };
-				Practice::instant_done( &m_practice, instant_done_t{ load, slot, !error[ 0 ], 12.0, 1024, error } );
+				m_practice.instant_done( instant_done_t{ load, slot, !error[ 0 ], 12.0, 1024, error } );
 			}
 
 			bool reads( const char* text ) const {
@@ -171,6 +171,7 @@ namespace p2sr::tests {
 				const timer::Timer& guest = m_pair.m_guest.m_timer;
 				if( host.ticks( ) != ticks || guest.ticks( ) != ticks || host.state( ) != guest.state( ) )
 					return false;
+
 				if( host.split_count( ) != splits || guest.split_count( ) != splits )
 					return false;
 

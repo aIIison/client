@@ -36,10 +36,6 @@ namespace p2sr {
 	// device. a wrong module chain or no device leaves the game as it is.
 	class RenderHook {
 	public:
-		// how long the watcher waits between looks, and how long in all.
-		static constexpr std::uint32_t poll_interval_ms{ 50 };
-		static constexpr std::uint32_t give_up_after_ms{ 10 * 60 * 1000 };
-
 		~RenderHook( );
 		RenderHook( )                              = default;
 		RenderHook( const RenderHook& )            = delete;
@@ -148,8 +144,8 @@ namespace p2sr {
 		// appends a printf-style line to the log file, if there is one.
 		void log( const char* format, ... );
 
-		VmtHook                            m_present;
-		VmtHook                            m_reset;
+		VmtHook                            m_Present;
+		VmtHook                            m_Reset;
 		std::thread                        m_watcher;
 		std::atomic_bool                   m_stop{ };
 		std::atomic< render_state_t >      m_state{ render_state_t::off };

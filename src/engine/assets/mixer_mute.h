@@ -14,8 +14,6 @@ namespace p2sr {
 	// a set of the mixer's mix group ids (0 to 127, as S_GetMixGroupIndex gives them).
 	class MixgroupSet {
 	public:
-		static constexpr int capacity{ 128 };
-
 		void clear( ) noexcept {
 			m_bits = { };
 		}
@@ -26,7 +24,7 @@ namespace p2sr {
 		bool empty( ) const noexcept;
 
 	private:
-		std::array< std::uint32_t, capacity / 32 > m_bits{ };
+		std::array< std::uint32_t, sdk::max_mixgroups / 32 > m_bits{ };
 	};
 
 	// whether one of the channel's mix groups is in set.

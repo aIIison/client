@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "cm_maps.h"
+#include "display_format.h"
 #include "files.h"
 #include "folders.h"
 #include "game_maps.h"
@@ -11,7 +12,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -146,7 +146,7 @@ namespace p2sr::triggers {
 		copy_text( row.m_confirm, entry.m_base ? "Go back to the community set? Yours is deleted."
 		                                       : "Delete your set? This map has no community set." );
 
-		std::snprintf( row.m_detail, sizeof( row.m_detail ), "%zu %s%s", splits, splits == 1 ? "split." : "splits.",
+		std::snprintf( row.m_detail, sizeof( row.m_detail ), "%s%s", display::count_text( splits, "split.", "splits." ).c_str( ),
 		               entry.m_user && entry.m_base ? " Replaces the community set." : "" );
 	}
 
@@ -222,18 +222,12 @@ namespace p2sr::triggers {
 	// -- in Settings' navigation and search --
 
 	bool TriggersPage::add_to_settings( settings::SettingsScreen& settings ) {
-		if( !settings.bind_navigation( m_model ) || !settings.bind_search( m_model ) )
-			return false;
-		if( !settings.add_page( page_id, "Split triggers", screen_id ) ||
-		    !settings.set_page_sections( page_id, section_count ) )
-			return false;
-
 		settings::search_source_t search{ };
 		search.m_entries = member_callback< &TriggersPage::search_entries >;
 		search.m_show    = member_callback< &TriggersPage::show_search_entry >;
 		search.m_context = this;
 
-		return settings.add_search_source( page_id, search );
+		return settings.add_own_page( m_model, page_id, "Split triggers", screen_id, section_count, search );
 	}
 
 	// its settings, then each map with a set.
@@ -254,15 +248,7 @@ namespace p2sr::triggers {
 	}
 
 	bool TriggersPage::show_search_entry( std::int32_t section, std::int32_t item ) {
-		settings::SettingsScreen& settings = *m_sources.m_settings;
-		if( settings::SettingsScreen::page_row( item ) )
-			return settings.show_page_row( m_model, page_id, section, item );
-
-		if( !settings.show_page( page_id ) )
-			return false;
-
-		settings.set_subsection( m_model, section, item, true );
-		return true;
+		return m_sources.m_settings->show_page_entry( m_model, page_id, section, item );
 	}
 
 	void TriggersPage::remove( ) {

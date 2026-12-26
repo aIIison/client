@@ -196,24 +196,16 @@ namespace p2sr::sandbox {
 		m_events.dispatch( frame_event_t{ ++m_frame, seconds, &at_menu } );
 	}
 
-	bool SampleMenu::say( const char* format, const char* name ) {
-		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), format, name );
-		m_ui.toast( text, toast_t::success );
-
-		return true;
-	}
-
 	bool SampleMenu::resume( const char* map ) {
-		return say( "The game would load %s now", map );
+		return say( m_ui, "The game would load %s now", map );
 	}
 
 	bool SampleMenu::open_chamber( const char* map ) {
-		return say( "The challenge mode browser would open at %s", map );
+		return say( m_ui, "The challenge mode browser would open at %s", map );
 	}
 
 	bool SampleMenu::open_setting( const char* label ) {
-		return say( "Settings would open at %s", label );
+		return say( m_ui, "Settings would open at %s", label );
 	}
 
 	bool SampleMenu::open( const char* screen ) {

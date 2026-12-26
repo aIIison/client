@@ -276,8 +276,8 @@ namespace p2sr {
 	// -- the game's cvars --
 
 	bool GamePart::variable_value( const char* name, float& value ) const {
-		// r_intensity is the display adjustments' command, not a cvar.
-		if( name && std::strcmp( name, "r_intensity" ) == 0 ) {
+		// p2sr_intensity is the display adjustments' command, not a cvar.
+		if( name && std::strcmp( name, "p2sr_intensity" ) == 0 ) {
 			value = m_display.intensity( );
 			return m_display.installed( );
 		}
@@ -315,7 +315,8 @@ namespace p2sr {
 
 		// the game thread's mouse messages are counted only while tracing.
 		if( enabled ) {
-			m_frame_metrics->set_counting_mouse( m_mouse_messages.start( m_frame_metrics.get( ) ) );
+			m_frame_metrics->set_counting_mouse( m_mouse_messages.start(
+			    member_callback< &FrameMetrics::record_mouse_message >, m_frame_metrics.get( ) ) );
 			m_frame_metrics->set_tracing( true );
 
 			console_print( "[p2sr] tracing frames; p2sr_trace 0 writes logs/frame_metrics.csv\n" );

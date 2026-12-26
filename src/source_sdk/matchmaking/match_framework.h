@@ -51,13 +51,30 @@ namespace p2sr::sdk {
 
 	// one value of the match title's player data.
 	struct TitleDataFieldsDescription_t {
-		static constexpr std::int32_t single_bit{ 9 };
+		// which of a player's data blocks holds it.
+		enum DataBlock_t : std::int32_t {
+			DB_TD1 = 0,
+			DB_TD2 = 1,
+			DB_TD3 = 2,
+		};
+
+		// what it is: the numbers are their sizes in bits, but for the float's and the single bit's. the last name is
+		// ours.
+		enum DataType_t : std::int32_t {
+			DT_U8      = 8,
+			DT_U16     = 16,
+			DT_U32     = 32,
+			DT_FLOAT   = 33,
+			DT_U64     = 64,
+			single_bit = 9,
+		};
 
 		const char*  m_szFieldName;
-		std::int32_t m_iTitleDataBlock;  // which of a player's data blocks holds it
-		std::int32_t m_eDataType;        // its size in bits; 9 is a single bit
-		std::int32_t m_numBytesOffset;   // in bits for a single bit, otherwise in bytes
+		DataBlock_t  m_iTitleDataBlock;
+		DataType_t   m_eDataType;
+		std::int32_t m_numBytesOffset;  // in bits for a single bit, otherwise in bytes
 	};
+	static_assert( sizeof( TitleDataFieldsDescription_t ) == 16, "TitleDataFieldsDescription_t ABI changed" );
 
 	// what the game tells the match framework about itself.
 	class IMatchTitle final : public Interface {
@@ -72,10 +89,8 @@ namespace p2sr::sdk {
 	// one player signed in to this game.
 	class IPlayerLocal final : public Interface {
 	public:
-		static constexpr std::int32_t title_data_blocks{ 3 };
-
 		union {
-			// one block of the player's title data; null for a block outside title_data_blocks.
+			// one block of the player's title data; null for any but DB_TD1 to DB_TD3.
 			Virtual< const std::uint8_t*( std::int32_t block ), 5 > GetPlayerTitleData;
 		};
 	};

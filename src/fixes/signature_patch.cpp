@@ -5,32 +5,26 @@
 
 namespace p2sr {
 
-	bool signature_patch( const char* signature, std::size_t offset, const char* replacement,
-	                      std::vector< std::uint8_t >& original, std::vector< std::uint8_t >& patched ) {
-		// whatever goes wrong, both stay empty.
+	bool signature_patch( const char* signature, std::size_t offset, const std::vector< std::uint8_t >& replacement,
+	                      std::vector< std::uint8_t >& original ) {
 		original.clear( );
-		patched.clear( );
 
-		if( !signature || !replacement )
+		if( !signature || replacement.empty( ) )
 			return false;
 
 		// does the replacement fit into the signature there?
-		const pattern::bytes_t site  = pattern::parse( parse_marks( signature ).m_bytes );
-		const pattern::bytes_t bytes = pattern::parse( replacement );
-		if( bytes.empty( ) || offset > site.size( ) || bytes.size( ) > site.size( ) - offset )
+		const pattern::bytes_t site = pattern::parse( parse_marks( signature ).m_bytes );
+		if( offset > site.size( ) || replacement.size( ) > site.size( ) - offset )
 			return false;
 
-		// take both byte by byte. an open byte can't be checked or written.
-		for( std::size_t index = 0; index < bytes.size( ); ++index ) {
-			if( site[ offset + index ].m_wildcard || bytes[ index ].m_wildcard ) {
+		// take what stands there. an open byte can't be checked.
+		for( std::size_t index = 0; index < replacement.size( ); ++index ) {
+			if( site[ offset + index ].m_wildcard ) {
 				original.clear( );
-				patched.clear( );
-
 				return false;
 			}
 
 			original.push_back( site[ offset + index ].m_value );
-			patched.push_back( bytes[ index ].m_value );
 		}
 
 		return true;

@@ -1,15 +1,16 @@
 #include "demo_signals.h"
 
+#include "client/user_messages.h"
 #include "demo_entities.h"
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
+#include "server/portal_player.h"
 #include "text.h"
 #include "ticks.h"
 
 #include <algorithm>
 #include <cstdlib>
-#include <cstring>
 #include <memory>
 
 // a coop demo's pings, pointing and taunts, from its messages and the recording player's entity.
@@ -89,49 +90,33 @@ namespace p2sr::demos {
 			reading.m_entities.follow( reading.m_player, &on_prop, &reading );
 		}
 
-		// false when a packet's entities can't be read.
-		bool read_entities( reading_t& reading, const net_message_t& message ) {
-			// before the player's slot or the tables there is nobody to follow.
-			if( reading.m_player <= 0 || !reading.m_entities.tables_read( ) )
-				return true;
-
-			if( reading.m_entities.read_entities( message ) )
-				return true;
-
-			reading.m_failed = true;
-
-			return false;
-		}
-
 		bool on_message( void* context, const net_message_t& message ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
 			switch( message.m_type ) {
-			case net_tick:
-				reading.m_tick = static_cast< std::int32_t >( message.m_tick );
-				return true;
-
-			case net_server_info:
+			case sdk::svc_ServerInfo:
 				take_server_info( reading, message );
 				return true;
 
-			case net_user_message:
-				if( message.m_user_type == add_locator_message && reading.m_player > 0 && reading.m_tick >= 0 )
+			case sdk::svc_UserMessage:
+				if( message.m_user_type == sdk::AddLocator && reading.m_player > 0 && reading.m_tick >= 0 )
 					read_locator( reading, message.m_data );
 
 				return true;
 
-			case net_create_string_table:
-			case net_update_string_table:
-				reading.m_entities.take_string_table( message );
-				return true;
+			case sdk::svc_PacketEntities:
+				// before the player's slot there is nobody to follow.
+				if( reading.m_player <= 0 )
+					return true;
 
-			case net_packet_entities:
-				return read_entities( reading, message );
+				break;
 
 			default:
-				return true;
+				break;
 			}
+
+			reading.m_failed = !reading.m_entities.take_message( message, reading.m_tick );
+			return !reading.m_failed;
 		}
 
 		// after a packet: what the player started doing in it.
@@ -147,11 +132,11 @@ namespace p2sr::demos {
 			if( reading.m_tick < 0 )
 				return;
 
-			if( started & condition_pointing )
+			if( started & sdk::condition_pointing )
 				reading.m_pointing.push_back( reading.m_tick );
 
 			// a taunt is only one with a name.
-			if( !( started & condition_taunting ) || !signal_name( reading.m_taunt ) )
+			if( !( started & sdk::condition_taunting ) || !signal_name( reading.m_taunt ) )
 				return;
 
 			demo_signal_t taunt{ };
@@ -163,11 +148,11 @@ namespace p2sr::demos {
 		}
 
 		bool read_frame( reading_t& reading, const frame_t& frame ) {
-			if( frame.m_command == command_data_tables ) {
+			if( frame.m_command == sdk::dem_datatables ) {
 				if( !reading.m_entities.read_tables( frame.m_body, frame.m_body_size ) )
 					reading.m_failed = true;
 			}
-			else if( frame.m_command == command_signon || frame.m_command == command_packet ) {
+			else if( frame.m_command == sdk::dem_signon || frame.m_command == sdk::dem_packet ) {
 				if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) )
 					reading.m_failed = true;
 
@@ -201,27 +186,21 @@ namespace p2sr::demos {
 		}
 
 		bool name_letter( char letter ) noexcept {
-			if( letter >= 'a' && letter <= 'z' )
-				return true;
-
-			if( letter >= 'A' && letter <= 'Z' )
-				return true;
-
-			return ( letter >= '0' && letter <= '9' ) || letter == '_';
+			return letter_or_digit( letter ) || letter == '_';
 		}
 	}
 
 	bool read_signals( const std::uint8_t* bytes, std::size_t size, std::vector< demo_signal_t >& signals ) {
 		signals.clear( );
 
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
 		// what the player did, by kind.
 		auto       reading = std::make_unique< reading_t >( );
-		const bool walked  = walk_frames( bytes, size, header_size, false,
+		const bool walked  = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false,
 		                                  [ & ]( const frame_t& frame ) { return read_frame( *reading, frame ); } );
 
 		if( !walked || reading->m_failed || reading->m_player < 0 )

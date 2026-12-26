@@ -19,7 +19,7 @@
 // changed; nothing runs per frame. in coop the server is the host's game: a guest's noclip goes to it, their bookmarks
 // through its P2SR host, and most other tools are unavailable. game thread only.
 namespace p2sr::practice {
-	// ---- settings -------------------------------------------------------------------
+	// -- settings --
 
 	// the bookmark slot and the practice timescale, for the keys on the Keys & mouse page.
 	inline constexpr const char* bookmark_slot_setting{ "bookmark_slot" };
@@ -47,13 +47,13 @@ namespace p2sr::practice {
 	// for its P2SR guest's noclip 0 to arrive (practice_sources_t::m_guest_follows).
 	inline constexpr float cheats_hold_seconds{ 2.0f };
 
-	// ---- what the tools need ----------------------------------------------------------
+	// -- what the tools need --
 
 	// how an instant savestate's save or load went.
 	struct instant_done_t {
 		bool        m_load;
 		std::size_t m_slot;  // 1 to 9
-		bool        m_ok;
+		bool        m_worked;
 		double      m_ms;     // how long it took
 		std::size_t m_bytes;  // the memory the savestate takes
 		const char* m_error;  // why it failed; empty on success
@@ -227,9 +227,12 @@ namespace p2sr::practice {
 
 		// an instant savestate's save or load ran (m_instant): the timer and
 		// the split triggers are kept with it, or put back.
-		static void instant_done( void* context, const instant_done_t& done );
+		void instant_done( const instant_done_t& done );
 
 	private:
+		// practice_actions.cpp: the settings and the key actions.
+		// practice_savestates.cpp: savestates, a coop guest's too.
+
 		// says a line where the command or action wants it; print may be null.
 		static void say( print_fn_t print, void* context, const char* line );
 
@@ -297,7 +300,6 @@ namespace p2sr::practice {
 		const char* savestates_problem( ) const;
 
 		// one ran, here for this player or its guest.
-		void savestate_finished( const instant_done_t& done );
 		void tell_guest( const instant_done_t& done );
 
 		// the one the guest asked for didn't happen. host_says: the host's own words, when there is no reason.

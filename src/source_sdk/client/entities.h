@@ -28,6 +28,10 @@ namespace p2sr::sdk {
 	// looks up every class's fields. classes is the client's list; without one no field is known.
 	void find_client_fields( const ClientClass* classes ) noexcept;
 
+	// m_iTeamNum of coop's two robots. the names are ours.
+	inline constexpr std::int32_t coop_team_first{ 2 };
+	inline constexpr std::int32_t coop_team_second{ 3 };
+
 	class C_BaseEntity : public Interface {
 	public:
 		struct fields_t {

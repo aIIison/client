@@ -134,8 +134,10 @@ namespace p2sr {
 
 	void FlashlightBuckets::ClearAllFlashlightMaterialBuckets( sdk::CShadowMgr* manager ) {
 		FlashlightBuckets* instance = m_instance;
-		if( !instance )
+		if( !instance ) {
+			m_ClearAllFlashlightMaterialBuckets.original( manager );
 			return;
+		}
 
 		// single-pass flashlight mode never fills the per-flashlight buckets.
 		if( manager->m_bSinglePassFlashlight )

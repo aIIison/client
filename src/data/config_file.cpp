@@ -12,9 +12,7 @@
 
 // reading and writing the text of the settings files: values, names, places, whole documents and the
 // comment above a setting.
-
 namespace p2sr {
-
 	namespace {
 		// the blanks around names, values and sections.
 		constexpr const char* blanks = " \t";
@@ -131,18 +129,6 @@ namespace p2sr {
 			return text.compare( 0, 3, "\xEF\xBB\xBF" ) == 0 ? 3 : 0;
 		}
 
-		// the line at position, without its end, and position moved to the next one.
-		std::string next_line( const std::string& text, std::size_t& position ) {
-			std::size_t end = text.find( '\n', position );
-			if( end == std::string::npos )
-				end = text.size( );
-
-			std::string line = text.substr( position, end - position );
-			position         = end + 1;
-
-			return line;
-		}
-
 		// the name in a [section] line; empty when it isn't closed.
 		std::string section_name( const std::string& line ) {
 			return line.back( ) == ']' ? trim( line.substr( 1, line.size( ) - 2 ), blanks ) : std::string{ };
@@ -192,6 +178,57 @@ namespace p2sr {
 
 			version = static_cast< std::uint32_t >( number );
 			return true;
+		}
+
+		bool same_value( const config_line_t& left, const config_line_t& right ) noexcept {
+			return left.m_name == right.m_name;
+		}
+
+		bool same_value( const ini_line_t& left, const ini_line_t& right ) noexcept {
+			return left.m_name == right.m_name && left.m_place == right.m_place;
+		}
+
+		// a later line for the same value replaces the earlier one.
+		template < typename line_t >
+		void keep_line( std::vector< line_t >& lines, line_t line ) {
+			const auto same = std::find_if( lines.begin( ), lines.end( ),
+			                                [ & ]( const line_t& other ) { return same_value( other, line ); } );
+
+			if( same != lines.end( ) )
+				*same = std::move( line );
+			else
+				lines.push_back( std::move( line ) );
+		}
+
+		// name = value, or name @ place = value, of a section. null when it reads, else what is wrong with it.
+		const char* read_entry( const std::string& line, const std::string& section, bool prefixed, ini_line_t& entry ) {
+			const std::size_t equals = line.find( '=' );
+			if( equals == std::string::npos )
+				return "no '='";
+
+			entry.m_section = section;
+			entry.m_name    = trim( line.substr( 0, equals ), blanks );
+
+			// name @ place: a value for one place only.
+			const std::size_t at = entry.m_name.find( '@' );
+			if( at != std::string::npos ) {
+				entry.m_place = entry.m_name.substr( at + 1 );
+				entry.m_name  = trim( entry.m_name.substr( 0, at ), blanks );
+
+				if( !normalize_place( entry.m_place ) )
+					return "not a place after '@'";
+			}
+
+			// in state.ini the section is part of the name.
+			const bool named_section = !section.empty( ) && section != "client";
+			if( prefixed && named_section && entry.m_name != "version" )
+				entry.m_name = section + "." + entry.m_name;
+
+			if( !config_name_valid( entry.m_name.c_str( ) ) )
+				return "not a setting name";
+
+			const std::string raw = trim( line.substr( equals + 1 ), blanks );
+			return read_value( raw, entry.m_quoted, entry.m_value );
 		}
 	}
 
@@ -275,14 +312,7 @@ namespace p2sr {
 			if( skipping || entry.m_name == "profile" )
 				continue;
 
-			// a later line for a name replaces the earlier one.
-			const auto same =
-			    std::find_if( document.m_lines.begin( ), document.m_lines.end( ),
-			                  [ & ]( const config_line_t& other ) { return other.m_name == entry.m_name; } );
-			if( same != document.m_lines.end( ) )
-				*same = std::move( entry );
-			else
-				document.m_lines.push_back( std::move( entry ) );
+			keep_line( document.m_lines, std::move( entry ) );
 		}
 
 		if( versioned && document.m_version > config_file_version )
@@ -385,40 +415,8 @@ namespace p2sr {
 			}
 
 			// everything else is name = value.
-			const std::size_t equals = line.find( '=' );
-			if( equals == std::string::npos ) {
-				document.m_skipped.push_back( { number, "no '='" } );
-				continue;
-			}
-
 			ini_line_t entry{ };
-			entry.m_section = section;
-			entry.m_name    = trim( line.substr( 0, equals ), blanks );
-
-			// name @ place: a value for one place only.
-			const std::size_t at = entry.m_name.find( '@' );
-			if( at != std::string::npos ) {
-				entry.m_place = entry.m_name.substr( at + 1 );
-				entry.m_name  = trim( entry.m_name.substr( 0, at ), blanks );
-
-				if( !normalize_place( entry.m_place ) ) {
-					document.m_skipped.push_back( { number, "not a place after '@'" } );
-					continue;
-				}
-			}
-
-			// in state.ini the section is part of the name.
-			const bool named_section = !section.empty( ) && section != "client";
-			if( prefixed && named_section && entry.m_name != "version" )
-				entry.m_name = section + "." + entry.m_name;
-
-			if( !config_name_valid( entry.m_name.c_str( ) ) ) {
-				document.m_skipped.push_back( { number, "not a setting name" } );
-				continue;
-			}
-
-			const std::string raw = trim( line.substr( equals + 1 ), blanks );
-			if( const char* problem = read_value( raw, entry.m_quoted, entry.m_value ) ) {
+			if( const char* problem = read_entry( line, section, prefixed, entry ) ) {
 				document.m_skipped.push_back( { number, problem } );
 				continue;
 			}
@@ -433,16 +431,7 @@ namespace p2sr {
 				continue;
 			}
 
-			// a later line for a name and place replaces the earlier one.
-			const auto same = std::find_if( document.m_lines.begin( ), document.m_lines.end( ),
-			                                [ & ]( const ini_line_t& other ) {
-				                                return other.m_name == entry.m_name && other.m_place == entry.m_place;
-			                                } );
-
-			if( same != document.m_lines.end( ) )
-				*same = std::move( entry );
-			else
-				document.m_lines.push_back( std::move( entry ) );
+			keep_line( document.m_lines, std::move( entry ) );
 		}
 
 		if( !versioned )

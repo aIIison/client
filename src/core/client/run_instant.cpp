@@ -127,9 +127,9 @@ namespace p2sr {
 		const bool loaded  = result.m_op == savestate_op_t::load;
 		const bool landing = result.m_slot == start_slot( instant_restart::start_t::landing );
 
-		m_client->tools( ).savestate_ran( loaded && result.m_ok );
+		m_client->tools( ).savestate_ran( loaded && result.m_worked );
 
-		if( result.m_ok )
+		if( result.m_worked )
 			console_detail( "[p2sr] instant restart: the level's %s %s in %.0f ms (%u MB)\n",
 			                landing ? "landing" : "arrival", loaded ? "loaded" : "was kept", result.m_ms,
 			                static_cast< unsigned >( result.m_bytes >> 20 ) );
@@ -137,8 +137,8 @@ namespace p2sr {
 		if( result.m_level_gone )
 			m_instant_restart.left( );
 		else if( loaded )
-			m_instant_restart.loaded( result.m_ok, result.m_error );
+			m_instant_restart.loaded( result.m_worked, result.m_error );
 		else
-			m_instant_restart.saved( result.m_ok, result.m_error );
+			m_instant_restart.saved( result.m_worked, result.m_error );
 	}
 }

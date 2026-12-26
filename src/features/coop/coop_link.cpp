@@ -143,7 +143,7 @@ namespace p2sr::coop {
 		m_partner_split_count = 0;
 	}
 
-	// ---- the host ------------------------------------------------------------------
+	// -- the host --
 
 	bool Link::host_send( const sync_line_t& line ) {
 		sync_line_t readable = line;
@@ -242,7 +242,7 @@ namespace p2sr::coop {
 		m_host.m_stop_sent = host_send( line );
 	}
 
-	// ---- the guest -----------------------------------------------------------------
+	// -- the guest --
 
 	bool Link::receive( std::int32_t count, const char* const* arguments ) {
 		if( !m_sources.m_events )
@@ -253,6 +253,7 @@ namespace p2sr::coop {
 		// is it one of the other lines on this channel?
 		if( bool taken{ }; receive_other( count, arguments, taken ) )
 			return taken;
+
 		if( !linked( coop_role_t::guest ) )
 			return false;
 
@@ -455,7 +456,7 @@ namespace p2sr::coop {
 		}
 	}
 
-	// ---- the PB --------------------------------------------------------------------
+	// -- the PB --
 
 	void Link::publish_pb( ) {
 		// is there a chamber and a partner to share it with?
@@ -473,6 +474,7 @@ namespace p2sr::coop {
 		// the partner has this one already.
 		if( std::strcmp( value, m_published ) == 0 )
 			return;
+
 		if( m_sources.m_set_setting( m_sources.m_context, pb_setting, value ) )
 			copy_text( m_published, value );
 	}
@@ -491,12 +493,11 @@ namespace p2sr::coop {
 			m_partner_pb          = pb;
 			m_partner_split_count = count;
 		}
-		else {
+		else
 			clear_partner_pb( );
-		}
 	}
 
-	// ---- events --------------------------------------------------------------------
+	// -- events --
 
 	void Link::on_map_loaded( const map_loaded_event_t& ) {
 		follow_role( );

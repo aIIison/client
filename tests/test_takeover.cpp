@@ -37,7 +37,7 @@ namespace p2sr::tests {
 
 			for( std::int32_t tick = 0; tick <= run_ticks; ++tick ) {
 				const bool  nowhere = broken && tick == 150;
-				const float x       = nowhere ? std::numeric_limits< float >::quiet_NaN( ) : static_cast< float >( tick );
+				const float x       = nowhere ? ( std::numeric_limits< float >::quiet_NaN )( ) : static_cast< float >( tick );
 
 				if( tick % 2 == 0 )
 					add_server_packet( bytes, tick, static_cast< std::uint32_t >( 500 + tick ), { x, 0.0f, 0.0f } );
@@ -45,7 +45,7 @@ namespace p2sr::tests {
 				add_tick_command( bytes, tick, 501 + tick );
 			}
 
-			add_frame( bytes, 7, run_ticks );
+			add_frame( bytes, sdk::dem_stop, run_ticks );
 			return std::string( bytes.begin( ), bytes.end( ) );
 		}
 
@@ -71,8 +71,8 @@ namespace p2sr::tests {
 			bool         m_loads{ true };          // and loads again
 			std::int32_t m_savestate_frames{ 4 };  // how long one takes; the game has it by the next frame
 			float        m_lead_in{ 1.0f };        // a second leaves enough of the short run to hurry through
-			std::int64_t m_life{ };                // the player's m_lifeState: 0 is alive
-			std::int64_t m_damage{ 2 };            // their m_takedamage: at 0 nothing hurts them
+			std::int64_t m_life{ sdk::LIFE_ALIVE };
+			std::int64_t m_damage{ sdk::DAMAGE_YES };
 
 			// the robots it plays, the other one's demo, and whether the level's run is still to start.
 			takeover::robots_t m_robots{ };
@@ -547,7 +547,7 @@ namespace p2sr::tests {
 		}
 
 		void die( game_t& game ) {
-			game.m_life = 1;
+			game.m_life = sdk::LIFE_DYING;
 			game.frame( );
 		}
 
@@ -644,13 +644,13 @@ namespace p2sr::tests {
 				game.frame( );
 
 				// nothing hurts them while the run plays.
-				if( !game.retry( ) || game.m_shown.m_covered || game.m_shown.m_tries != tries || game.m_damage != 0 )
+				if( !game.retry( ) || game.m_shown.m_covered || game.m_shown.m_tries != tries || game.m_damage != sdk::DAMAGE_NO )
 					return false;
 
 				if( !game.play_to_handover( ) || game.m_state.m_tick != tick || game.m_player.m_x != place.m_x )
 					return false;
 
-				if( game.m_damage != 2 )
+				if( game.m_damage != sdk::DAMAGE_YES )
 					return false;
 			}
 
@@ -940,7 +940,7 @@ namespace p2sr::tests {
 			game.m_waits = true;
 			game.start_level( chamber );
 			game.frame( );
-			game.m_life = 2;
+			game.m_life = sdk::LIFE_DEAD;
 			game.frame( );
 
 			if( !game.m_shown.m_covered || !game.m_rushes )
@@ -952,20 +952,20 @@ namespace p2sr::tests {
 			game.frame( );
 
 			// and are dropped in.
-			game.m_life = 0;
+			game.m_life = sdk::LIFE_ALIVE;
 			game.frame( );
 
 			if( !game.m_rushes || !game.play_to_handover( ) || !near( game.m_player, 200.0f ) )
 				return false;
 
 			// a retry back to before the drop doesn't take them for dead either.
-			game.m_life = 2;
+			game.m_life = sdk::LIFE_DEAD;
 
 			if( !game.retry( ) )
 				return false;
 
 			game.frame( );
-			game.m_life = 0;
+			game.m_life = sdk::LIFE_ALIVE;
 
 			return game.play_to_handover( );
 		}

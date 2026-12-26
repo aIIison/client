@@ -7,6 +7,7 @@
 #include "folder_watch.h"
 #include "hook.h"
 #include "linux_build.h"
+#include "memory_page.h"
 #include "os.h"
 #include "raw_input.h"
 #include "relaunch.h"
@@ -17,9 +18,9 @@
 #include "vmt.h"
 #include "window.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
-#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -109,18 +110,18 @@ namespace p2sr::tests {
 			os::protection_t old_protection{ };
 			os::protection_t restored{ };
 			os::region_t     region{ };
-			const bool       ok = os::protect( memory + 1, 1, os::protection_t::read, &old_protection ) &&
-			                old_protection == os::protection_t::read_write && os::query( memory, region ) &&
-			                region.m_protection == os::protection_t::read &&
-			                region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
-			                os::protect( memory, page, old_protection, &restored ) &&
-			                restored == os::protection_t::read && os::query( memory + page - 1, region ) &&
-			                region.m_protection == os::protection_t::read_write && memory[ 0 ] == kept;
+			const bool       passed = os::protect( memory + 1, 1, os::protection_t::read, &old_protection ) &&
+			                    old_protection == os::protection_t::read_write && os::query( memory, region ) &&
+			                    region.m_protection == os::protection_t::read &&
+			                    region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
+			                    os::protect( memory, page, old_protection, &restored ) &&
+			                    restored == os::protection_t::read && os::query( memory + page - 1, region ) &&
+			                    region.m_protection == os::protection_t::read_write && memory[ 0 ] == kept;
 
 			os::flush_instruction_cache( memory, page );
 			os::free_pages( memory, page );
 
-			return ok && !os::protect( nullptr, 1, os::protection_t::read, nullptr ) &&
+			return passed && !os::protect( nullptr, 1, os::protection_t::read, nullptr ) &&
 			       !os::allocate_pages( 0, os::protection_t::read );
 		}
 
@@ -143,6 +144,36 @@ namespace p2sr::tests {
 		bool stop_at_first( const os::module_info_t&, void* count ) {
 			++*static_cast< std::size_t* >( count );
 			return false;
+		}
+
+		// a library of the test's own, which the walk's callback lets go of.
+		struct unloaded_t {
+			void*          m_library;
+			std::uintptr_t m_base;
+			bool           m_stayed;
+		};
+
+		bool unload_meanwhile( const os::module_info_t& module, void* data ) {
+			auto& unloaded = *static_cast< unloaded_t* >( data );
+			if( module.m_base != unloaded.m_base )
+				return true;
+
+			os::free_library( unloaded.m_library );
+			unloaded.m_stayed = os::module_containing( reinterpret_cast< const void* >( module.m_base ) ) == module.m_base;
+
+			return false;
+		}
+
+		// a library that goes while the walk is at it stays until the callback is done, and no longer.
+		bool test_module_walk_holds( ) {
+			void* const library = os::load_library( P2SR_TEST_MOD_LIBRARY );
+			unloaded_t  unloaded{ library, os::module_containing( os::library_symbol( library, "p2sr_mod_init" ) ), false };
+			if( !unloaded.m_base )
+				return false;
+
+			os::for_each_module( &unload_meanwhile, &unloaded );
+
+			return unloaded.m_stayed && !os::module_containing( reinterpret_cast< const void* >( unloaded.m_base ) );
 		}
 
 		// the running executable is found by name, by path and by address.
@@ -294,10 +325,11 @@ namespace p2sr::tests {
 		// whether a process ("self" for this one) has the file open, as Linux tells it.
 		bool file_open_in( const std::string& process, const std::filesystem::path& file ) {
 			std::error_code error;
-			for( const auto& entry : std::filesystem::directory_iterator{ "/proc/" + process + "/fd", error } ) {
-				if( std::filesystem::read_symlink( entry.path( ), error ) == file )
+			const auto      open = std::filesystem::u8path( "/proc/" + process + "/fd" );
+
+			for( const std::string& name : names_in( open ) )
+				if( std::filesystem::read_symlink( open / name, error ) == file )
 					return true;
-			}
 
 			return false;
 		}
@@ -387,7 +419,7 @@ namespace p2sr::tests {
 
 			TempFolder        folder{ "shell" };
 			const std::string file = folder.file( "demo.dem" );
-			std::ofstream{ std::filesystem::u8path( file ) } << "HL2DEMO";
+			write_file( file, "HL2DEMO" );
 
 			return !os::open_folder( nullptr ) && !os::open_folder( "" ) &&
 			       !os::open_folder( folder.file( "missing" ).c_str( ) ) && !os::open_folder( file.c_str( ) );
@@ -878,7 +910,7 @@ namespace p2sr::tests {
 		// a process can have more runs of pages than any list starts with room for: the
 		// last ones are told as well as the first.
 		bool test_query_many_runs( ) {
-			constexpr std::size_t page{ 0x1000 };
+			constexpr std::size_t page{ os::page_bytes };
 			constexpr std::size_t count{ 20'000 };
 
 			auto* const memory = static_cast< std::uint8_t* >( os::reserve_watched( count * page ) );
@@ -907,6 +939,7 @@ namespace p2sr::tests {
 		    { "query", test_query },
 		    { "protect_round_trip", test_protect_round_trip },
 		    { "module_lookup", test_module_lookup },
+		    { "module walk holds a library", test_module_walk_holds },
 		    { "exports_and_libraries", test_exports_and_libraries },
 		    { "thread_id", test_thread_id },
 		    { "member_hook_abi", test_member_hook_abi },

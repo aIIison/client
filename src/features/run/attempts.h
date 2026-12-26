@@ -15,7 +15,7 @@
 // attempts per chamber and altogether. No UI. Every algorithm is a free function, so the tests check it directly.
 // Everything runs on the game thread and nothing runs per frame.
 namespace p2sr::attempts {
-	// ---- the history graph ------------------------------------------------------
+	// -- the history graph --
 
 	// the CM browser shows the last 16 finished attempts.
 	inline constexpr std::size_t max_graph_bars{ 16 };
@@ -48,7 +48,7 @@ namespace p2sr::attempts {
 	// it when the store's revision changes, never per frame.
 	bool chamber_graph( const Store& store, const char* map, const char* category, history_graph_t& graph );
 
-	// ---- session stats ----------------------------------------------------------
+	// -- session stats --
 
 	// where a reset attempt ended: the index of the split it was heading for,
 	// so 0 is the first segment and max_store_splits is after the last split.
@@ -81,10 +81,6 @@ namespace p2sr::attempts {
 	// the same for a chamber, with the final time of a finished attempt.
 	void count_attempt( chamber_session_t& chamber, attempt_result_t result, std::int32_t ticks,
 	                    std::size_t segment ) noexcept;
-
-	// finished attempts in whole percent, rounded down so 100 means every
-	// one; 0 without attempts.
-	std::uint32_t finish_rate( const attempt_counts_t& counts ) noexcept;
 
 	// the median of the newest max_session_times finished times; no_time without one.
 	std::int32_t median_ticks( const chamber_session_t& chamber ) noexcept;

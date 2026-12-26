@@ -2,13 +2,15 @@
 
 #include "callback.h"
 #include "console.h"
+#include "coop/robot_switch.h"
 #include "find_or_add.h"
+#include "practice/practice_logic.h"
+#include "server/entities.h"
 #include "text.h"
 #include "vector_maths.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <utility>
 
 namespace p2sr::takeover {
@@ -28,17 +30,6 @@ namespace p2sr::takeover {
 
 		// what the line says while the player is to pick the moment.
 		constexpr const char* pick_moment{ "Press Take over to take the controls" };
-
-		setting_info_t takeover_setting( const char* name, const char* label, const char* description ) {
-			setting_info_t info{ };
-			info.m_name        = name;
-			info.m_owner       = "client";
-			info.m_section     = "Practice";
-			info.m_label       = label;
-			info.m_description = description;
-
-			return info;
-		}
 	}
 
 	// -- set up --
@@ -75,17 +66,17 @@ namespace p2sr::takeover {
 	}
 
 	bool Takeover::add_settings( ) {
-		setting_info_t point = takeover_setting( point_setting, "Take over at",
-		                                         "The WR plays up to here, then you play on. Your point is when you "
-		                                         "press the Take over key." );
+		setting_info_t point = practice::practice_setting( point_setting, "Take over at",
+		                                                   "The world record plays up to here, then you do. Your point: where you press "
+		                                                   "Take over." );
 		point.m_type         = setting_type_t::choice;
 		point.m_default_text = own_point_id;
 		point.m_choices      = m_points.choices( );
 		point.m_choice_count = PointList::choice_count;
 		m_point_setting      = find_or_add( *m_sources.m_config, point );
 
-		setting_info_t lead_in = takeover_setting( lead_in_setting, "Lead-in",
-		                                           "How many seconds of the run you see before the point." );
+		setting_info_t lead_in = practice::practice_setting( lead_in_setting, "Lead-in",
+		                                                     "How many seconds of the run you see before the point." );
 		lead_in.m_type         = setting_type_t::decimal;
 		lead_in.m_default      = 2.0;
 		lead_in.m_minimum      = 0.0;
@@ -212,7 +203,8 @@ namespace p2sr::takeover {
 	}
 
 	bool Takeover::start_ahead( ) {
-		if( !m_enabled || on( ) || m_problem || m_ahead_map.empty( ) || m_map != m_ahead_map )
+		const bool read = !m_ahead_map.empty( ) && m_map == m_ahead_map && !m_problem;
+		if( !m_enabled || on( ) || !read )
 			return false;
 
 		wait_for_level( );
@@ -316,11 +308,11 @@ namespace p2sr::takeover {
 			return;
 
 		case ghost::demo_state_t::no_demo:
-			no_run( m_robots.m_both ? "The WR doesn't have both robots' demos." : "The WR has no demo." );
+			no_run( m_robots.m_both ? "The world record doesn't have both robots' demos." : "The world record has no demo." );
 			return;
 
 		default:
-			no_run( "There is no run to take over from yet: the boards haven't given this chamber's WR." );
+			no_run( "There is no run to take over from yet: the boards haven't given this chamber's world record." );
 			return;
 		}
 
@@ -398,7 +390,7 @@ namespace p2sr::takeover {
 
 		// a level starts with the first robot. a recorded partner that is that one switches itself.
 		if( m_robots.m_both && m_robots.m_slot == 1 )
-			run( "p2sr_switch_robot" );
+			run( coop::switch_command );
 
 		begin( event.m_tick );
 	}
@@ -565,8 +557,8 @@ namespace p2sr::takeover {
 		const recorded_partner::replay_sources_t& game = m_sources.m_replay;
 		std::int64_t                              life{ };
 
-		// 0 is alive.
-		return game.m_field && game.m_field( game.m_context, slot + 1, "m_lifeState", life ) && life != 0;
+		return game.m_field && game.m_field( game.m_context, slot + 1, "m_lifeState", life ) &&
+		       life != sdk::LIFE_ALIVE;
 	}
 
 	// a frame ran that many of the run's ticks: does the hurry end, and the cover go?

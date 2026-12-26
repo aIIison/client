@@ -3,6 +3,7 @@
 #include "board_maps.h"
 #include "callback.h"
 #include "clock.h"
+#include "display_format.h"
 #include "find_or_add.h"
 #include "text.h"
 #include "ticks.h"
@@ -29,17 +30,11 @@ namespace p2sr::boards {
 
 		// a Steam ID as the boards write it: digits only.
 		bool profile_text( const char* text ) noexcept {
-			if( !text || !text[ 0 ] || std::strlen( text ) >= leaderboard::max_profile )
-				return false;
-
-			for( ; *text; ++text ) {
-				if( *text < '0' || *text > '9' )
-					return false;
-			}
-
-			return true;
+			return text && std::strlen( text ) < leaderboard::max_profile && all_digits( text );
 		}
 	}
+
+	// -- installing it --
 
 	Boards::~Boards( ) {
 		remove( );
@@ -203,6 +198,8 @@ namespace p2sr::boards {
 			m_sources.m_toast( m_sources.m_toast_context, text, kind );
 	}
 
+	// -- the chambers' boards --
+
 	Boards::map_board_t* Boards::find_board( const char* map ) noexcept {
 		const std::size_t index = map_slot( map );
 		return index < cm_map_count ? &m_boards[ index ] : nullptr;
@@ -219,6 +216,8 @@ namespace p2sr::boards {
 	std::int64_t Boards::now( ) const {
 		return m_sources.m_clock ? m_sources.m_clock( ) : unix_time( );
 	}
+
+	// -- asking the boards --
 
 	// asks for a chamber's board, one request at a time and the network at most
 	// once per board_ttl. the first time, the cache is read before the network,
@@ -266,9 +265,8 @@ namespace p2sr::boards {
 
 		++m_pending;
 
-		if( read_cache ) {
+		if( read_cache )
 			board.m_cache_read = true;
-		}
 		else {
 			board.m_asked_at = now( );
 			board.m_wanted   = false;
@@ -405,6 +403,8 @@ namespace p2sr::boards {
 		store->set_board_pbs( timer::cm_category, pbs.data( ), pbs.size( ) );
 	}
 
+	// -- what the screens read --
+
 	bool Boards::fill_entry( const map_board_t& board, cm::board_entry_t& entry ) const {
 		entry = { no_time, 0 };
 
@@ -488,18 +488,19 @@ namespace p2sr::boards {
 			panel.m_downloading      = downloading( );
 			panel.m_download_percent = m_download_percent;
 
-			if( panel.m_downloading )
-				std::snprintf( panel.m_download, sizeof( panel.m_download ),
-				               m_download_percent > 0 ? "Downloading the demo \xC2\xB7 %d%%" : "Downloading the demo",
-				               static_cast< int >( m_download_percent ) );
+			if( panel.m_downloading && m_download_percent > 0 ) {
+				char share[ 8 ];
+				display::format_share( static_cast< std::uint64_t >( m_download_percent ), 100, share, sizeof( share ) );
+				std::snprintf( panel.m_download, sizeof( panel.m_download ), "Downloading the demo \xC2\xB7 %s", share );
+			}
 			else
-				copy_text( panel.m_download, m_download_note );
+				copy_text( panel.m_download, panel.m_downloading ? "Downloading the demo" : m_download_note );
 		}
 
 		// the first answer is still out.
 		if( !board->m_known ) {
 			panel.m_loading = true;
-			copy_text( panel.m_note, "Loading the board" );
+			copy_text( panel.m_note, "Loading the board\xE2\x80\xA6" );
 			compare_panel( index, comparison, panel );
 
 			return;
@@ -532,6 +533,8 @@ namespace p2sr::boards {
 		const map_board_t* board = enabled_board( map );
 		return board && board->m_known ? &board->m_entries : nullptr;
 	}
+
+	// -- the answers --
 
 	// a board's answer arrived: the cache's is followed by the network's, and
 	// while a screen holds the times it shows, it waits.
@@ -819,7 +822,7 @@ namespace p2sr::boards {
 
 			map_board_t& board = m_boards[ static_cast< std::size_t >( index ) ];
 			board.m_pb_ticks   = ticks_from_centiseconds( score.m_score, default_interval_per_tick );
-			board.m_pb_set_at  = leaderboard::timestamp_seconds( score.m_timestamp );
+			board.m_pb_set_at  = parse_utc( score.m_timestamp );
 		}
 
 		m_scores_asked_at  = now( );
@@ -838,7 +841,7 @@ namespace p2sr::boards {
 
 		for( const leaderboard::change_t& change : changes )
 			board->m_changes.push_back( { ticks_from_centiseconds( change.m_score, default_interval_per_tick ),
-			                              leaderboard::timestamp_seconds( change.m_timestamp ), true, false } );
+			                              parse_utc( change.m_timestamp ), true, false } );
 
 		board->m_changes_asked_at = now( );
 		++m_revision;

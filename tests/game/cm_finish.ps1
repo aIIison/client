@@ -16,6 +16,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 # the player's own run history, which a test must never write: its files
@@ -70,9 +71,6 @@ foreach ($script in 'cm_finish.cfg', 'cm_finish_watch.cfg') {
 }
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 $uploads = @($lines | Where-Object { $_ -match 'PlayerLocal::UpdateLeaderboardData for' })
 Test-Check 'the game never uploaded a finish' ($uploads.Count -eq 0) "$($uploads.Count) upload lines"

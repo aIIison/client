@@ -20,18 +20,20 @@ with `-p2sr_ui_test`) to see every component in every state.
 | `shapes/` | The toggle's track and knob, white with soft edges at 2 px a dp, made by `scripts/toggle_shapes.py` (#1404) |
 | `browser.rcss` | Shared filters and list layout for the mode and demo browsers, the coop lobby and the pause menu's chamber list: the list beside the fixed-width detail panel |
 | `board.rcss` | The board's rows (`.board-row`), shared by the chamber panel's Board tab and the CM finish screen |
+| `tool_editor.rcss` | The panel of an editor over the running game: `.track`, `.panel`, `.panel-bar`, `.panel-block`, `.controls`; the trigger editor and the viewsnap editor |
+| `typed_field.rcss` | A field the client types itself: `.field-text`, `.caret`, `.placeholder`, `.marked`, and `.newest`; the console and the chat |
 | `finish.rcss` | A finished attempt's panel over the paused game: the dimmed ground, the name, the status line, the times and the row of buttons (`.chamber-name`, `.result-status`, `.clock`, `.finish-foot`), shared by the CM finish screen and the panel at a workshop map's end |
 | `player_card.rcss` | The player card and the profile box: `player_card.rml` is the card's content, `profile_box.rml` the box in a screen's top bar that shows the card on hover |
 | `backdrop.rcss` | The chamber backdrop: a chamber's or workshop map's picture behind a screen, fading into the ground (#228) |
 | `chambers/` | One blurred 512x133 JPEG per chamber, `<board id>.jpg`, made by `scripts/chamber_images.py` |
 
 Each icon has one meaning everywhere (#877): `timer` challenge mode, `flag` fullgame, `target`
-practice, `demo` demos, `sliders` settings, `play` resume or start, `restart` restart, `chambers`
+practice (on a row: go to what it means), `demo` demos (on a run: its video), `sliders` settings, `play` resume or start, `restart` restart, `chambers`
 choosing a chamber, `layout` the HUD layout editor, `trigger` the trigger editor, `swap` the coop
-host swap, `warning` something that keeps an attempt from counting, `info` something that only
+host swap (on a run: compare with it), `warning` something that keeps an attempt from counting, `info` something that only
 keeps it from showing as verified, `reset` a setting back to its default, `friend` a Steam friend, `star` a starred (favourite) friend,
 `workshop` the Workshop page, `thumb-up` and `thumb-down` a vote on a map,
-`edit`, `duplicate`, `delete` (also Remove), `clear` (a key's binding), `export`, `folder`,
+`edit`, `duplicate`, `delete` (a file or an entry, for good), `remove` (a line out of what is open), `clear` (a key's binding), `export`, `folder`,
 `reload` (read files again: Modpacks' Reload) and `chevron-up` / `chevron-down` (move) a row's
 action; `sliders` beside a row opens that row's settings (a mod's, on Mods). A new meaning gets a new icon.
 
@@ -123,7 +125,7 @@ How each screen follows them:
 | Screen | What the player comes to do | Primary action | Layout |
 |---|---|---|---|
 | Main menu | Get back into a chamber, or pick a mode | Resume (Enter on Continue) | 360dp navigation, 56dp gap, 620dp Continue card (PB at 40dp, recent PBs in fixed columns, the session grouped), centred on the height |
-| Pause | Resume, restart or switch chamber fast | Resume (Esc), Restart | The main menu's 360dp column, centred on the height; the paused game stays in view |
+| Pause | Resume, restart or switch chamber fast | Resume (Esc), Restart | A 440dp column, centred on the height; the paused game stays in view |
 | CM browser, Select chamber | Pick a chamber, check PB and gap, start | Play / Load chamber (Enter) | Table filling the width, 680dp chamber panel; the runs' bars and the board fill the panel's height |
 | CM finish | Restart, or move on | Restart (R, Enter) | One window: level select, run summary, board (shared rows) |
 | Workshop map's end | Restart, or leave | Restart (R, Enter) | A 720dp window over the paused map: the time, the PB and the buttons |
@@ -156,6 +158,7 @@ RCSS has no custom properties, so the tokens are the values below, used as-is in
 | Accent soft | `#5B9DFF1F` | `.bg-accent-soft` | Selected backgrounds |
 | Accent line | `#5B9DFF59` | | Selected borders |
 | Behind | `#FF9A4D` | `.behind` | Behind pace, gaps; the run badge when not legal |
+| Robots | `#5B9DFF`, `#FF9A4D` | `.atlas`, `.pbody` | Atlas and P-body: names on the boards, the chat, the player pills |
 | Warning | `#F2C14E` | | The run badge when unverified |
 | Recording | `#FF5C5C` | `.recording` | The recording dot, errors |
 | Success | `#7FD1B9` | `.success` | Success toasts |
@@ -172,7 +175,7 @@ selected row has a 3dp accent line on the left. Chapter tabs and `.tabs` use an 
 The UI is sized for a desktop at 1920x1080 and above (#1075) and still fits 1280x720 and
 1024x768 through the dp scale: buttons are 40dp, `.medium` 36dp and `.small` 32dp; text fields,
 dropdowns, chips and segmented controls 36dp; table rows 40dp (`.dense` 36dp, `.roomy` 56dp); menu items at
-least 40dp (`.large` 48dp, the main menu's destinations). A chamber list is a `<fit-table rows="…">`
+least 40dp (`.large` 54dp, the main menu's destinations). A chamber list is a `<fit-table rows="…">`
 (`ui/elements/fit_table.h`, #1113): its rows take the tallest of `.roomy`, the default and `.dense` they all fit
 at in the list's measured height, and a list too long even for `.dense` scrolls.
 
@@ -190,7 +193,7 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Menu item | `.menu-item` (`.large` for primary navigation: the main menu's destinations and the pause menu's entries, `.menu-icon`, `.menu-text`, `.menu-title`, `.menu-subtitle`, `.menu-chevron`), `.menu-tag` (`.ask`) for a row's state at its right, `.menu-link`, `.menu-separator`. Menu rows have one line; what a row does goes in the footer for the focused row |
 | Card | `.card` (`.compact`), `.card-head`, `.card-title`, `.card-subtitle`, `.card-section` |
 | Stat | `.stat` (`.large`, `.medium`, `.small`), `.stat-label`, `.stat-value`, `.stat-line`, `.stat-line-value` |
-| Button | `.button.primary`, `.button.secondary`, sizes `.medium`, `.small` and `.compact` |
+| Button | `.button.primary`, `.button.secondary`, `.selected` while the panel it opens is open, sizes `.medium`, `.small` and `.compact` |
 | Segmented control | `.segmented`, `.segment` for a value, add `.tabs` to the group for navigation between views |
 | Floating tools | `.tool-panel` for controls over an editor or game viewport |
 | Board place | `<rank-label data-attr-rank="…"/>` with `display::format_rank`'s text: the boards website's colour for the place, and a trophy for first, or "#1" with `trophy="none"` (`ui/elements/rank_label.h`). Every place on a board goes through it |
@@ -211,7 +214,10 @@ Classes: `.title-xl` 30, `.title-l` 24 (a large heading), `.title-m`
 | Run badge | template `p2sr-run-badge` (`run_badge.rml`) in a `.run-badge-at` (`.large`, `.static`); `.tag.run-badge` (`.run-state` with `.unverified`, `.not-legal`, `.practice`, shared with the HUD status chip), `.run-badge-check`, `.tag-chevron` |
 | HUD panel | `.hud-panel` (`.compact`, `.tight`, `.row`; under a `.hud-bare` body, which the UI sets for Background off, #512, no panel and shadowed text), `.hud-title`, `.hud-time`, `.hud-delta`, `.hud-divider`, `.split` (`.current`, `.gold-flash`; `.split-time` with `.target` for a split not reached yet; `.split-delta` with `.gold`; `.split-label` holds `.split-name` and, on a line under it, the coop `.split-pills`: `.player-pill`s, `.orange`, `.muted`, with `.pill-value`, `.gold`), `.key` (`.down`, `.short`, `.mouse`), `.meter`, `.meter-fill` |
 | Toast | `.toasts`, `.toast-slot`, `.toast` (`.success`, `.warning`, `.error`, `.leaving`), `.toast-mark`, `.toast-text`; the stack rises above the HUD's bottom-right elements and a screen's `.footer`, `.hints` and `.backdrop-caption` |
-| Text field | `.text-field` (`.number`) |
+| Text field | `.text-field` (`.number`, `.compact` 30dp for a denser row) |
+| Note | `.note` (`.problem`): a line of explanation beside a control |
+| Question | `.confirm`: the box that asks before something is deleted; `.behind` for what isn't saved |
+| Labelled toggle | `.labelled-toggle` (`.disabled`, `.focused`): a `.toggle` and its label in one row that takes the click |
 | Empty state | `.empty-state` |
 | Motion | `.reveal`, `.swap` (with `.hidden`), `.appear` |
 

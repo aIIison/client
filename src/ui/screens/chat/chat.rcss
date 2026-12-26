@@ -64,9 +64,3 @@
 .feed-line.faded {
 	opacity: 0;
 }
-
-/* the selected part of a line or of the box's line. */
-.marked {
-	background-color: #5B9DFF66;
-	color: #FFFFFF;
-}

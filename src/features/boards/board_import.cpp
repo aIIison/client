@@ -1,10 +1,12 @@
 #include "board_import.h"
 
+#include "clock.h"
 #include "board_maps.h"
 #include "board_runs.h"
 #include "boards.h"
 #include "checkpoints.h"
 #include "challenge_mode/cm_model.h"
+#include "display_format.h"
 #include "text.h"
 #include "ticks.h"
 #include "run/timer.h"
@@ -40,7 +42,7 @@ namespace p2sr::boards {
 			board_pb_t pb{ };
 			copy_text( pb.m_map, map );
 			pb.m_ticks  = ticks;
-			pb.m_set_at = leaderboard::timestamp_seconds( score.m_timestamp );
+			pb.m_set_at = parse_utc( score.m_timestamp );
 			out.push_back( pb );
 		}
 	}
@@ -68,7 +70,7 @@ namespace p2sr::boards {
 			pb.m_previous_ticks = index + 1 < runs.size( )
 			                          ? ticks_from_centiseconds( runs[ index + 1 ]->m_score, default_interval_per_tick )
 			                          : no_time;
-			pb.m_set_at         = leaderboard::timestamp_seconds( runs[ index ]->m_timestamp );
+			pb.m_set_at         = parse_utc( runs[ index ]->m_timestamp );
 			pb.m_board          = true;
 			out.push_back( pb );
 		}
@@ -125,13 +127,10 @@ namespace p2sr::boards {
 		if( !buffer || size == 0 )
 			return;
 
-		const char* pb_word      = pbs == 1 ? "PB" : "PBs";
-		const char* gold_word    = golds == 1 ? "gold" : "golds";
-		const char* history_word = history == 1 ? "PB history entry" : "PB history entries";
-
-		std::snprintf( buffer, size, "Imported from the boards: %u %s, %u %s and %u %s", static_cast< unsigned >( pbs ),
-		               pb_word, static_cast< unsigned >( golds ), gold_word, static_cast< unsigned >( history ),
-		               history_word );
+		copy_text( buffer, size,
+		           "Imported from the boards: " + display::count_text( pbs, "PB", "PBs" ) + ", " +
+		               display::count_text( golds, "gold", "golds" ) + " and " +
+		               display::count_text( history, "PB history entry", "PB history entries" ) );
 	}
 
 	BoardImport::~BoardImport( ) {
@@ -349,10 +348,11 @@ namespace p2sr::boards {
 		if( m_import.running( ) ) {
 			char text[ 96 ];
 
-			if( m_import.chamber_count( ) > 0 )
-				std::snprintf( text, sizeof( text ), "Importing your times from the boards: %u / %u chambers",
-				               static_cast< unsigned >( m_import.chambers_done( ) ),
-				               static_cast< unsigned >( m_import.chamber_count( ) ) );
+			if( m_import.chamber_count( ) > 0 ) {
+				char done[ 24 ];
+				display::format_count( m_import.chambers_done( ), m_import.chamber_count( ), done, sizeof( done ) );
+				std::snprintf( text, sizeof( text ), "Importing your times from the boards: %s chambers", done );
+			}
 			else
 				copy_text( text, "Importing your times from the boards" );
 

@@ -1,6 +1,6 @@
 #include "livesplit_file.h"
 
-#include "board.h"
+#include "clock.h"
 #include "files.h"
 #include "store.h"
 #include "store_schema.h"
@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
 #include <utility>
 
 namespace p2sr::livesplit_import {
@@ -44,56 +43,46 @@ namespace p2sr::livesplit_import {
 		// deeper than any splits file goes.
 		constexpr int max_depth{ 32 };
 
-		void append_utf8( std::string& out, std::uint32_t code_point ) {
-			// one to four bytes, by the size of the code point; past Unicode's end nothing is written.
-			if( code_point < 0x80 )
-				out += static_cast< char >( code_point );
-			else if( code_point < 0x800 ) {
-				out += static_cast< char >( 0xC0 | ( code_point >> 6 ) );
-				out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-			}
-			else if( code_point < 0x10000 ) {
-				out += static_cast< char >( 0xE0 | ( code_point >> 12 ) );
-				out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
-				out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-			}
-			else if( code_point < 0x110000 ) {
-				out += static_cast< char >( 0xF0 | ( code_point >> 18 ) );
-				out += static_cast< char >( 0x80 | ( ( code_point >> 12 ) & 0x3F ) );
-				out += static_cast< char >( 0x80 | ( ( code_point >> 6 ) & 0x3F ) );
-				out += static_cast< char >( 0x80 | ( code_point & 0x3F ) );
-			}
-		}
+		// LiveSplit's times are in 100 ns.
+		constexpr std::int64_t units_per_second{ 10000000 };
+
+		// the text between these two is read as it is.
+		constexpr std::string_view section_start{ "<![CDATA[" };
+		constexpr std::string_view section_end{ "]]>" };
 
 		class Reader {
 		public:
-			explicit Reader( std::string_view text ) noexcept : m_text{ text } {
+			explicit Reader( std::string_view text ) noexcept : m_start{ text.data( ) }, m_size{ text.size( ) } {
 			}
 
 			// the document's root element.
 			bool root( node_t& out ) {
 				// a UTF-8 byte order mark.
-				if( m_text.substr( 0, 3 ) == "\xEF\xBB\xBF" )
+				if( text( ).substr( 0, 3 ) == "\xEF\xBB\xBF" )
 					m_at = 3;
 
 				if( !skip_misc( ) || !element( out, 0 ) )
 					return false;
 
-				return skip_misc( ) && m_at == m_text.size( );
+				return skip_misc( ) && m_at == text( ).size( );
 			}
 
 		private:
+			std::string_view text( ) const noexcept {
+				return { m_start, m_size };
+			}
+
 			bool starts( std::string_view prefix ) const noexcept {
-				return m_text.substr( m_at, prefix.size( ) ) == prefix;
+				return text( ).substr( m_at, prefix.size( ) ) == prefix;
 			}
 
 			void skip_space( ) noexcept {
-				m_at = std::min( m_text.find_first_not_of( " \t\r\n", m_at ), m_text.size( ) );
+				m_at = std::min( text( ).find_first_not_of( " \t\r\n", m_at ), text( ).size( ) );
 			}
 
 			// past the next end, false when there is none.
 			bool skip_past( std::string_view end ) noexcept {
-				const std::size_t found = m_text.find( end, m_at );
+				const std::size_t found = text( ).find( end, m_at );
 				if( found == std::string_view::npos )
 					return false;
 
@@ -124,30 +113,64 @@ namespace p2sr::livesplit_import {
 			}
 
 			static bool name_character( char character ) noexcept {
-				const char lower  = lowercase( character );
-				const bool letter = lower >= 'a' && lower <= 'z';
-				const bool digit  = character >= '0' && character <= '9';
-
-				return letter || digit || std::string_view{ "_-.:" }.find( character ) != std::string_view::npos;
+				return letter_or_digit( character ) ||
+				       std::string_view{ "_-.:" }.find( character ) != std::string_view::npos;
 			}
 
 			bool name( std::string& out ) {
 				// a name is the longest run of name characters here, and can't be empty.
 				const std::size_t from = m_at;
-				while( m_at < m_text.size( ) && name_character( m_text[ m_at ] ) )
+				while( m_at < text( ).size( ) && name_character( text( )[ m_at ] ) )
 					++m_at;
 
-				out.assign( m_text.substr( from, m_at - from ) );
+				out.assign( text( ).substr( from, m_at - from ) );
 				return !out.empty( );
+			}
+
+			// the character a reference names by its number: "#65", or "#x41" in hex.
+			static bool character_number( std::string_view entity, std::uint32_t& code ) noexcept {
+				const bool hex = entity[ 1 ] == 'x' || entity[ 1 ] == 'X';
+				code           = 0;
+
+				for( const char digit : entity.substr( hex ? 2 : 1 ) ) {
+					const int value = hex || decimal_digit( digit ) ? hex_value( digit ) : -1;
+					if( value < 0 || code > 0x10FFFF )
+						return false;
+
+					code = code * ( hex ? 16 : 10 ) + static_cast< std::uint32_t >( value );
+				}
+
+				return true;
+			}
+
+			// adds what a reference stands for: one of the five named ones, or a character by its number.
+			static bool append_entity( std::string_view entity, std::string& out ) {
+				std::uint32_t code{ };
+
+				if( entity == "lt" )
+					code = '<';
+				else if( entity == "gt" )
+					code = '>';
+				else if( entity == "amp" )
+					code = '&';
+				else if( entity == "quot" )
+					code = '"';
+				else if( entity == "apos" )
+					code = '\'';
+				else if( entity.size( ) < 2 || entity[ 0 ] != '#' || !character_number( entity, code ) )
+					return false;
+
+				append_utf8( out, code );
+				return true;
 			}
 
 			// text up to stop, with its references decoded.
 			bool decoded( char stop, std::string& out ) {
-				while( m_at < m_text.size( ) && m_text[ m_at ] != stop ) {
-					const char character = m_text[ m_at ];
+				while( m_at < text( ).size( ) && text( )[ m_at ] != stop ) {
+					const char character = text( )[ m_at ];
 
 					// a CDATA section ends the plain text; the caller reads it as it is.
-					if( stop == '<' && starts( "<![CDATA[" ) )
+					if( stop == '<' && starts( section_start ) )
 						break;
 
 					// most characters stand for themselves.
@@ -158,52 +181,110 @@ namespace p2sr::livesplit_import {
 					}
 
 					// a reference is short and ends with a semicolon.
-					const std::size_t end = m_text.find( ';', m_at );
+					const std::size_t end = text( ).find( ';', m_at );
 					if( end == std::string_view::npos || end - m_at > 12 )
 						return false;
 
-					const std::string_view entity = m_text.substr( m_at + 1, end - m_at - 1 );
+					const std::string_view entity = text( ).substr( m_at + 1, end - m_at - 1 );
 					m_at                          = end + 1;
 
-					// the five named ones, or a character by its number.
-					if( entity == "lt" )
-						out += '<';
-					else if( entity == "gt" )
-						out += '>';
-					else if( entity == "amp" )
-						out += '&';
-					else if( entity == "quot" )
-						out += '"';
-					else if( entity == "apos" )
-						out += '\'';
-					else if( entity.size( ) > 1 && entity[ 0 ] == '#' ) {
-						const bool    hex  = entity[ 1 ] == 'x' || entity[ 1 ] == 'X';
-						std::uint32_t code = 0;
-
-						for( std::size_t index = hex ? 2 : 1; index < entity.size( ); ++index ) {
-							const char digit = entity[ index ];
-							int        value = -1;
-
-							if( digit >= '0' && digit <= '9' )
-								value = digit - '0';
-							else if( hex && digit >= 'a' && digit <= 'f' )
-								value = digit - 'a' + 10;
-							else if( hex && digit >= 'A' && digit <= 'F' )
-								value = digit - 'A' + 10;
-
-							if( value < 0 || code > 0x10FFFF )
-								return false;
-
-							code = code * ( hex ? 16 : 10 ) + static_cast< std::uint32_t >( value );
-						}
-
-						append_utf8( out, code );
-					}
-					else
+					if( !append_entity( entity, out ) )
 						return false;
 				}
 
-				return m_at < m_text.size( );
+				return m_at < text( ).size( );
+			}
+
+			// name="value", in either kind of quotes.
+			bool attribute( std::pair< std::string, std::string >& out ) {
+				if( !name( out.first ) )
+					return false;
+
+				skip_space( );
+
+				if( !starts( "=" ) )
+					return false;
+
+				++m_at;
+				skip_space( );
+
+				if( !starts( "\"" ) && !starts( "'" ) )
+					return false;
+
+				const char quote = text( )[ m_at++ ];
+				if( !decoded( quote, out.second ) )
+					return false;
+
+				++m_at;
+				return true;
+			}
+
+			// a tag's attributes and its end; closed when the tag closes itself, so nothing is in it.
+			bool attributes( node_t& out, bool& closed ) {
+				for( ;; ) {
+					skip_space( );
+
+					closed = starts( "/>" );
+					if( closed || starts( ">" ) ) {
+						m_at += closed ? 2 : 1;
+						return true;
+					}
+
+					if( !attribute( out.m_attributes.emplace_back( ) ) )
+						return false;
+				}
+			}
+
+			// a CDATA section's text as it is.
+			bool plain_section( std::string& out ) {
+				m_at += section_start.size( );
+				const std::size_t from = m_at;
+				if( !skip_past( section_end ) )
+					return false;
+
+				out.append( text( ).substr( from, m_at - section_end.size( ) - from ) );
+				return true;
+			}
+
+			// an end tag, which has to be the open element's.
+			bool end_tag( const std::string& open ) {
+				m_at += 2;
+
+				std::string closing;
+				if( !name( closing ) || closing != open )
+					return false;
+
+				skip_space( );
+
+				if( !starts( ">" ) )
+					return false;
+
+				++m_at;
+				return true;
+			}
+
+			// text, CDATA, comments and child elements, to the end tag.
+			bool content( node_t& out, int depth ) {
+				for( ;; ) {
+					if( !decoded( '<', out.m_text ) )
+						return false;
+
+					if( starts( "</" ) )
+						return end_tag( out.m_name );
+
+					bool read{ };
+					if( starts( section_start ) )
+						read = plain_section( out.m_text );
+					else if( starts( "<!--" ) )
+						read = skip_past( "-->" );
+					else if( starts( "<?" ) )
+						read = skip_past( "?>" );
+					else
+						read = element( out.m_children.emplace_back( ), depth + 1 );
+
+					if( !read )
+						return false;
+				}
 			}
 
 			bool element( node_t& out, int depth ) {
@@ -213,105 +294,18 @@ namespace p2sr::livesplit_import {
 
 				++m_at;
 
-				if( !name( out.m_name ) )
+				bool closed{ };
+				if( !name( out.m_name ) || !attributes( out, closed ) )
 					return false;
 
-				// its attributes, until the tag closes itself or opens the content.
-				for( ;; ) {
-					skip_space( );
-
-					if( starts( "/>" ) ) {
-						m_at += 2;
-						return true;
-					}
-
-					if( starts( ">" ) ) {
-						++m_at;
-						break;
-					}
-
-					// name="value", in either kind of quotes.
-					std::pair< std::string, std::string > attribute;
-
-					if( !name( attribute.first ) )
-						return false;
-
-					skip_space( );
-
-					if( !starts( "=" ) )
-						return false;
-
-					++m_at;
-					skip_space( );
-
-					if( m_at >= m_text.size( ) || ( m_text[ m_at ] != '"' && m_text[ m_at ] != '\'' ) )
-						return false;
-
-					const char quote = m_text[ m_at++ ];
-					if( !decoded( quote, attribute.second ) )
-						return false;
-
-					++m_at;
-					out.m_attributes.push_back( std::move( attribute ) );
-				}
-
-				// content: text, CDATA, comments and child elements, to the end tag.
-				for( ;; ) {
-					if( !decoded( '<', out.m_text ) )
-						return false;
-
-					if( starts( "<![CDATA[" ) ) {
-						m_at += 9;
-						const std::size_t end = m_text.find( "]]>", m_at );
-						if( end == std::string_view::npos )
-							return false;
-
-						out.m_text.append( m_text.substr( m_at, end - m_at ) );
-						m_at = end + 3;
-					}
-					else if( starts( "<!--" ) ) {
-						if( !skip_past( "-->" ) )
-							return false;
-					}
-					else if( starts( "<?" ) ) {
-						if( !skip_past( "?>" ) )
-							return false;
-					}
-					else if( starts( "</" ) ) {
-						m_at += 2;
-						std::string closing;
-
-						if( !name( closing ) || closing != out.m_name )
-							return false;
-
-						skip_space( );
-
-						if( !starts( ">" ) )
-							return false;
-
-						++m_at;
-						return true;
-					}
-					else {
-						node_t& child = out.m_children.emplace_back( );
-						if( !element( child, depth + 1 ) )
-							return false;
-					}
-				}
+				return closed || content( out, depth );
 			}
 
-			std::string_view m_text;
-			std::size_t      m_at{ };
+			// the document, which outlives its reader.
+			const char* m_start{ };
+			std::size_t m_size{ };
+			std::size_t m_at{ };
 		};
-
-		std::string_view trimmed( std::string_view text ) noexcept {
-			while( !text.empty( ) && static_cast< unsigned char >( text.front( ) ) <= ' ' )
-				text.remove_prefix( 1 );
-			while( !text.empty( ) && static_cast< unsigned char >( text.back( ) ) <= ' ' )
-				text.remove_suffix( 1 );
-
-			return text;
-		}
 
 		// a node's child's text, trimmed; empty without one.
 		std::string_view child_text( const node_t* node, const char* name ) noexcept {
@@ -347,19 +341,14 @@ namespace p2sr::livesplit_import {
 		}
 
 		bool whole( std::string_view text, std::int64_t& value ) noexcept {
-			// 15 digits at most, so the value can't overflow.
-			if( text.empty( ) || text.size( ) > 15 )
+			// 15 digits at most, so nothing made of the value overflows.
+			constexpr std::uint64_t largest{ 999999999999999 };
+
+			std::uint64_t number{ };
+			if( !parse_digits( text, largest, number ) )
 				return false;
 
-			value = 0;
-
-			for( const char digit : text ) {
-				if( digit < '0' || digit > '9' )
-					return false;
-
-				value = value * 10 + ( digit - '0' );
-			}
-
+			value = static_cast< std::int64_t >( number );
 			return true;
 		}
 
@@ -376,6 +365,70 @@ namespace p2sr::livesplit_import {
 			value = negative ? -value : value;
 			return true;
 		}
+
+		// takes the fraction off a time's end, in 100 ns units (LiveSplit writes 7 digits): what follows a dot after the
+		// last colon. 0 without one.
+		bool take_fraction( std::string_view& text, std::int64_t& fraction ) noexcept {
+			const std::size_t colon = text.rfind( ':' );
+			const std::size_t dot   = text.rfind( '.' );
+			fraction                = 0;
+
+			if( dot == std::string_view::npos || ( colon != std::string_view::npos && dot < colon ) )
+				return true;
+
+			const std::string_view digits = text.substr( dot + 1 );
+			if( !all_digits( digits ) )
+				return false;
+
+			std::int64_t scale = units_per_second / 10;
+
+			for( const char digit : digits ) {
+				fraction += ( digit - '0' ) * scale;
+				scale /= 10;
+			}
+
+			text = text.substr( 0, dot );
+			return true;
+		}
+
+		// the seconds of [d.]h:m:s, m:s or s; a day comes before a dot in front of the hours.
+		bool clock_seconds( std::string_view text, std::int64_t& seconds ) noexcept {
+			std::int64_t      days    = 0;
+			const std::size_t day_dot = text.find( '.' );
+
+			if( day_dot != std::string_view::npos ) {
+				if( !whole( text.substr( 0, day_dot ), days ) )
+					return false;
+
+				text = text.substr( day_dot + 1 );
+			}
+
+			// split at the colons, three parts at the most.
+			std::int64_t parts[ 3 ]{ };
+			std::size_t  count = 0;
+
+			for( ;; ) {
+				const std::size_t end = text.find( ':' );
+				if( count == 3 || !whole( text.substr( 0, end ), parts[ count ] ) )
+					return false;
+
+				++count;
+
+				if( end == std::string_view::npos )
+					break;
+
+				text = text.substr( end + 1 );
+			}
+
+			// add the parts up.
+			seconds = 0;
+
+			for( std::size_t index = 0; index < count; ++index )
+				seconds = seconds * 60 + parts[ index ];
+
+			seconds += days * seconds_per_day;
+			return true;
+		}
 	}
 
 	bool parse_time( std::string_view text, std::int32_t& ticks ) noexcept {
@@ -384,78 +437,25 @@ namespace p2sr::livesplit_import {
 		if( negative )
 			text.remove_prefix( 1 );
 
-		// the fraction after the seconds, to 7 digits (LiveSplit's 100 ns).
-		// the fraction is the part after a dot that follows the last colon.
-		std::int64_t      fraction = 0;
-		const std::size_t colon    = text.rfind( ':' );
+		std::int64_t fraction{ };
+		std::int64_t seconds{ };
+		if( !take_fraction( text, fraction ) || !clock_seconds( text, seconds ) )
+			return false;
 
-		const std::size_t dot = text.rfind( '.' );
-		if( dot != std::string_view::npos && ( colon == std::string_view::npos || dot > colon ) ) {
-			const std::string_view digits = text.substr( dot + 1 );
-			if( digits.empty( ) )
-				return false;
-
-			std::int64_t scale = 1000000;
-
-			for( const char digit : digits ) {
-				if( digit < '0' || digit > '9' )
-					return false;
-
-				fraction += ( digit - '0' ) * scale;
-				scale /= 10;
-			}
-
-			text = text.substr( 0, dot );
-		}
-
-		// [d.]h:m:s, m:s or s; a day comes before a dot in front of the hours.
-		std::int64_t      days    = 0;
-		const std::size_t day_dot = text.find( '.' );
-		if( day_dot != std::string_view::npos ) {
-			if( !whole( text.substr( 0, day_dot ), days ) )
-				return false;
-
-			text = text.substr( day_dot + 1 );
-		}
-
-		// split at the colons, three parts at the most.
-		std::int64_t parts[ 3 ]{ };
-		std::size_t  count = 0;
-
-		for( ;; ) {
-			const std::size_t end = text.find( ':' );
-			if( count == 3 || !whole( text.substr( 0, end ), parts[ count ] ) )
-				return false;
-
-			++count;
-
-			if( end == std::string_view::npos )
-				break;
-
-			text = text.substr( end + 1 );
-		}
-
-		// add the parts up, and refuse anything past 24 days.
-		std::int64_t seconds = 0;
-
-		for( std::size_t index = 0; index < count; ++index )
-			seconds = seconds * 60 + parts[ index ];
-
-		seconds += days * 86400;
-
-		if( seconds > 24 * 86400 )
+		// anything past 24 days is no run.
+		if( seconds > 24 * seconds_per_day )
 			return false;
 
 		// in 100 ns units, then to the nearest tick.
-		const std::int64_t units   = seconds * 10000000 + fraction;
-		const std::int64_t rounded = ( units * store_ticks_per_second + 5000000 ) / 10000000;
+		const std::int64_t units   = seconds * units_per_second + fraction;
+		const std::int64_t rounded = ( units * store_ticks_per_second + units_per_second / 2 ) / units_per_second;
 		ticks                      = static_cast< std::int32_t >( negative ? -rounded : rounded );
 
 		return true;
 	}
 
 	bool parse_date( std::string_view text, std::int64_t& seconds ) noexcept {
-		// "MM/dd/yyyy HH:mm:ss" as the leaderboard's "yyyy-MM-dd HH:mm:ss".
+		// "MM/dd/yyyy HH:mm:ss" as "yyyy-MM-dd HH:mm:ss", which parse_utc reads.
 		text = trimmed( text );
 
 		// is it the one shape LiveSplit writes?
@@ -470,7 +470,7 @@ namespace p2sr::livesplit_import {
 		char iso[ 20 ]{ };
 		std::snprintf( iso, sizeof( iso ), "%.4s-%.2s-%.2s %.8s", text.data( ) + 6, text.data( ), text.data( ) + 3,
 		               text.data( ) + 11 );
-		seconds = leaderboard::timestamp_seconds( iso );
+		seconds = parse_utc( iso );
 
 		return seconds > 0;
 	}

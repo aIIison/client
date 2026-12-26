@@ -41,7 +41,7 @@ namespace p2sr::workshop {
 
 		// null while Steam is asked.
 		const item_t* answer( ) const noexcept {
-			return m_query == sdk::no_ugc_handle ? &m_item : nullptr;
+			return m_query == sdk::k_UGCQueryHandleInvalid ? &m_item : nullptr;
 		}
 
 	private:
@@ -52,7 +52,7 @@ namespace p2sr::workshop {
 
 		steam_functions_t     m_steam{ };
 		bool                  m_ready{ };
-		std::uint64_t         m_query{ sdk::no_ugc_handle };
+		std::uint64_t         m_query{ sdk::k_UGCQueryHandleInvalid };
 		float                 m_waited{ };
 		bool                  m_answered{ };
 		bool                  m_good{ };

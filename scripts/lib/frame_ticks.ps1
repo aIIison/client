@@ -3,7 +3,7 @@
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 
 # for a test's script: 30 frames with their ticks in the log.
-$FrameTicksLines = 'p2sr_debug_events 2', 'p2sr_wait 30'
+$frameTicksLines = 'p2sr_debug_events 2', 'p2sr_wait 30'
 
 # from the log of p2sr_debug_events 2, one at least: nine frames in ten run no more.
 function Get-FrameTicks([string[]]$Log) {

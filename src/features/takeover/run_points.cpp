@@ -6,6 +6,7 @@
 #include "recorded_partner/run_lookup.h"
 #include "recorded_partner/run_path.h"
 #include "text.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -166,7 +167,7 @@ namespace p2sr::takeover {
 				const vector_t& from = moments[ start ].m_position;
 				const vector_t& at   = moments[ index ].m_position;
 
-				if( std::hypot( at.m_x - from.m_x, at.m_y - from.m_y ) > start_reach )
+				if( across( from, at ) > start_reach )
 					return index;
 			}
 

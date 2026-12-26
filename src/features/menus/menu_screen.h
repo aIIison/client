@@ -42,7 +42,7 @@ namespace p2sr::menu {
 		void ( *m_quit )( void* context );
 
 		// the chamber's world record in ticks from the boards, which
-		// the Continue card compares the PB with; false shows "-".
+		// the Continue card compares the PB with; false shows display::missing_text.
 		bool ( *m_world_record )( void* context, const char* map, std::int32_t& ticks );
 
 		// bumped when the boards' answers changed, so the card is built again.

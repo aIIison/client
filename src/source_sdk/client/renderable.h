@@ -14,7 +14,9 @@ namespace p2sr::sdk {
 		static constexpr std::size_t slot_count{ 45 };
 
 		// what stands in front of its method table: MSVC's type data, or GCC's and the way to the whole object.
-		static constexpr std::size_t words_before_table{ os::linux_build ? 2 : 1 };
+		static constexpr std::size_t words_before_table( ) noexcept {
+			return os::linux_build ? 2 : 1;
+		}
 
 		union {
 			// the engine's model_t; null without one.

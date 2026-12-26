@@ -5,6 +5,7 @@
 #include "test_mode.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <chrono>
 #include <cstdio>
@@ -499,7 +500,7 @@ namespace p2sr::tests {
 			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 100 } );
 			events.dispatch( timer_split_event_t{ timer_kind_t::fullgame, "Portal Carousel", 0, 200, 200, false } );
 			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 300 } );
-			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 60, 1.0f / 60.0f, 1.0 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 60, default_interval_per_tick, 1.0 } );
 			events.dispatch( frame );
 			const bool passed = test.finished( ) && test.passed( );
 			test.remove( );

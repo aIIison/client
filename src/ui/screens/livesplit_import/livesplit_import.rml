@@ -70,23 +70,6 @@
 			width: 420dp;
 		}
 
-		.chapter-toggle {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 10dp;
-			height: 36dp;
-			padding: 0dp 8dp;
-			border-radius: 6dp;
-			font-size: 14dp;
-			white-space: nowrap;
-			transition: background-color 0.12s quadratic-out;
-		}
-
-		.chapter-toggle:hover {
-			background-color: #FFFFFF0A;
-		}
-
 		.choices .leave-out {
 			margin-left: auto;
 		}
@@ -108,16 +91,12 @@
 			gap: 4dp;
 			padding: 12dp 16dp;
 			border-radius: 6dp;
-			background-color: #FFFFFF08;
+			background-color: #FFFFFF0A;
 			flex-shrink: 0;
 		}
 
 		.history .eyebrow {
 			padding-bottom: 2dp;
-		}
-
-		.history .text-5 {
-			color: #9BA1AB;
 		}
 
 		.segments {
@@ -146,11 +125,6 @@
 			position: absolute;
 			left: 15dp;
 			top: -24dp;
-			font-size: 12dp;
-			font-weight: 600;
-			letter-spacing: 1dp;
-			text-transform: uppercase;
-			color: #868C96;
 		}
 
 		.opens .section-label {
@@ -217,7 +191,7 @@
 		<div class="column start swap" data-class-hidden="!empty">
 			<span class="text-5">Choose one or more splits files, or let the client find the Portal 2 splits LiveSplit opened lately. You check each file here before anything is imported.</span>
 			<div class="row">
-				<div class="button primary" data-class-disabled="busy" data-event-click="choose()">Choose files…<span class="kbd">Enter</span></div>
+				<div class="button primary" data-class-disabled="busy" data-event-click="choose()">Choose files…<span class="kbd on-accent">Enter</span></div>
 				<div class="button" data-class-disabled="busy" data-event-click="find()">Find LiveSplit's files</div>
 			</div>
 			<span class="status swap" data-class-hidden="!busy">{{ progress_text }}…</span>
@@ -230,7 +204,7 @@
 
 		<div class="row choices swap" data-class-hidden="empty">
 			<div class="category-choice" data-for="row : category_rows"><template src="p2sr-dropdown"/></div>
-			<div class="chapter-toggle" data-event-click="toggle_chapters()">
+			<div class="labelled-toggle" data-event-click="toggle_chapters()">
 				<div class="toggle" data-class-on="chapters"><div class="toggle-knob"/></div><span>Splits per chapter</span>
 			</div>
 			<div class="button small leave-out swap" data-class-hidden="pages.size == 0" data-class-disabled="applying" data-event-click="remove_page()">Leave this file out</div>
@@ -244,7 +218,7 @@
 		<div class="column history swap" data-class-hidden="empty">
 			<span class="eyebrow">History</span>
 			<span>{{ history }}</span>
-			<span class="text-5 swap" data-class-hidden="skipped_note == ''">{{ skipped_note }}</span>
+			<span class="text-4 swap" data-class-hidden="skipped_note == ''">{{ skipped_note }}</span>
 		</div>
 
 		<div class="table-head swap" data-class-hidden="empty">
@@ -255,7 +229,7 @@
 		</div>
 		<div class="table segments swap" data-class-hidden="empty">
 			<div class="table-row appear" data-for="row : segments" data-class-opens="row.section != ''">
-				<span class="section-label">{{ row.section }}</span>
+				<span class="eyebrow section-label">{{ row.section }}</span>
 				<span class="col-name">{{ row.name }}</span>
 				<span class="col-time" data-class-empty="row.pb == '—'">{{ row.pb }}</span>
 				<span class="col-time" data-class-empty="row.gold == '—'">{{ row.gold }}</span>
@@ -271,7 +245,7 @@
 			</div>
 			<div class="row" style="gap: 8dp; margin-left: auto;">
 				<div class="button small" data-class-disabled="applying" data-event-click="close()">Cancel<span class="kbd">Esc</span></div>
-				<div class="button small primary swap" data-class-hidden="empty" data-class-disabled="!can_import || busy" data-event-click="import()">{{ import_label }}<span class="kbd">Enter</span></div>
+				<div class="button small primary swap" data-class-hidden="empty" data-class-disabled="!can_import || busy" data-event-click="import()">{{ import_label }}<span class="kbd on-accent">Enter</span></div>
 			</div>
 		</div>
 	</div>

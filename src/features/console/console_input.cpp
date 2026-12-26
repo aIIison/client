@@ -1,10 +1,10 @@
-// what the player does in the console: the mouse, the keys, selections, completion and history.
 #include "console.h"
 
 #include "text.h"
 
 #include <cstring>
 
+// what the player does in the console: the mouse, the keys, selections, completion and history.
 namespace p2sr::console {
 	// -- the mouse --
 
@@ -36,9 +36,8 @@ namespace p2sr::console {
 		m_menu                          = false;
 
 		// past the text there is no offset: the caret goes to the end.
-		if( button == ui_mouse::right ) {
+		if( button == ui_mouse::right )
 			m_paste = true;
-		}
 		else if( button == ui_mouse::left ) {
 			editor( ).place( offset.value_or( LineEditor::capacity ), shift );
 			m_drag = on_filter ? drag_t::filter : drag_t::input;
@@ -70,7 +69,7 @@ namespace p2sr::console {
 			m_menu_y = y;
 		}
 		else if( button == ui_mouse::left ) {
-			press_output( row, offset.value_or( 0 ), shift );
+			m_shown.press( row, offset.value_or( 0 ), shift );
 			m_drag = drag_t::output;
 		}
 
@@ -80,12 +79,8 @@ namespace p2sr::console {
 	void Console::drag_row( std::size_t row, std::size_t offset ) {
 		const std::lock_guard lock{ m_mutex };
 
-		std::uint64_t line{ };
-		if( m_drag != drag_t::output || !row_line( row, line ) )
-			return;
-
-		m_selection.extend( { line, offset } );
-		++m_state_revision;
+		if( m_drag == drag_t::output && m_shown.press( row, offset, true ) )
+			++m_state_revision;
 	}
 
 	// a clicked suggestion goes into the line.
@@ -106,25 +101,20 @@ namespace p2sr::console {
 		const std::lock_guard lock{ m_mutex };
 		m_menu = false;
 
-		if( std::strcmp( action, "copy" ) == 0 ) {
+		if( std::strcmp( action, "copy" ) == 0 )
 			m_copy = true;
-		}
 		else if( std::strcmp( action, "select_all" ) == 0 ) {
-			m_selection.select_all( );
+			m_shown.m_selection.select_all( );
 			m_output_focus = true;
 		}
-		else if( std::strcmp( action, "paste" ) == 0 ) {
+		else if( std::strcmp( action, "paste" ) == 0 )
 			m_paste = true;
-		}
-		else if( std::strcmp( action, "clear" ) == 0 ) {
+		else if( std::strcmp( action, "clear" ) == 0 )
 			m_clear = true;
-		}
-		else if( std::strcmp( action, "close" ) == 0 ) {
+		else if( std::strcmp( action, "close" ) == 0 )
 			m_close = true;
-		}
-		else if( std::strcmp( action, "newest" ) == 0 ) {
-			m_scroll = 0;
-		}
+		else if( std::strcmp( action, "newest" ) == 0 )
+			m_shown.m_scroll = 0;
 
 		++m_state_revision;
 	}
@@ -266,7 +256,7 @@ namespace p2sr::console {
 		// Ctrl+A and Ctrl+C act on the output after a press in it, else on the field; Ctrl+C with nothing
 		// selected there copies the output.
 		if( key == ui_key::a && m_output_focus )
-			m_selection.select_all( );
+			m_shown.m_selection.select_all( );
 		else if( key == ui_key::a )
 			field.select_all( );
 		else if( key == ui_key::c && !m_output_focus && field.selected( ) )
@@ -306,7 +296,7 @@ namespace p2sr::console {
 
 		m_input.clear( );
 		m_draft.clear( );
-		m_scroll = 0;
+		m_shown.m_scroll = 0;
 		input_changed( );
 	}
 
@@ -319,7 +309,7 @@ namespace p2sr::console {
 			else
 				m_field = field_t::input;
 
-			m_scroll = 0;
+			m_shown.m_scroll = 0;
 		}
 		else if( m_cycling ) {
 			m_input.set( m_cycle_prefix.c_str( ) );
@@ -355,7 +345,7 @@ namespace p2sr::console {
 		}
 
 		// the filter shows other lines now: from the newest.
-		m_scroll = 0;
+		m_shown.m_scroll = 0;
 		++m_state_revision;
 	}
 
@@ -366,13 +356,8 @@ namespace p2sr::console {
 		scroll_by( static_cast< std::ptrdiff_t >( -lines ) );
 	}
 
-	// up for more, but never past the newest line.
 	void Console::scroll_by( std::ptrdiff_t lines ) {
-		if( lines < 0 && static_cast< std::size_t >( -lines ) >= m_scroll )
-			m_scroll = 0;
-		else
-			m_scroll += static_cast< std::size_t >( lines );
-
+		m_shown.scroll_by( lines );
 		++m_state_revision;
 	}
 
@@ -386,7 +371,7 @@ namespace p2sr::console {
 	void Console::set_filter( const char* text ) {
 		const std::lock_guard lock{ m_mutex };
 		m_filter.set( text );
-		m_scroll = 0;
+		m_shown.m_scroll = 0;
 		++m_state_revision;
 	}
 
@@ -395,25 +380,6 @@ namespace p2sr::console {
 	}
 
 	// -- selections --
-
-	bool Console::row_line( std::size_t row, std::uint64_t& line ) const noexcept {
-		if( row >= m_row_line_count )
-			return false;
-
-		line = m_row_lines[ row ];
-		return true;
-	}
-
-	void Console::press_output( std::size_t row, std::size_t offset, bool extend ) {
-		std::uint64_t line{ };
-		if( !row_line( row, line ) )
-			return;
-
-		if( extend )
-			m_selection.extend( { line, offset } );
-		else
-			m_selection.start( { line, offset } );
-	}
 
 	// a field's selection goes on the clipboard at the next frame, the game thread's; a cut takes it
 	// out now.
@@ -432,12 +398,8 @@ namespace p2sr::console {
 	void Console::select_output( std::size_t from_row, std::size_t from_offset, std::size_t to_row,
 	                             std::size_t to_offset ) {
 		const std::lock_guard lock{ m_mutex };
-		std::uint64_t         line{ };
-
-		press_output( from_row, from_offset, false );
-
-		if( row_line( to_row, line ) )
-			m_selection.extend( { line, to_offset } );
+		m_shown.press( from_row, from_offset, false );
+		m_shown.press( to_row, to_offset, true );
 
 		m_output_focus = true;
 		++m_state_revision;

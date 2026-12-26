@@ -76,7 +76,7 @@ namespace p2sr::preflight {
 	// badge's reasons; how many were written. none: the setup is Run · legal.
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept;
 
-	// ---- the check before a start --------------------------------------
+	// -- the check before a start --
 
 	// the set of problems these lines name, as one number: the same lines
 	// give the same key, none gives 0. lines that don't hold a start are

@@ -10,10 +10,10 @@ namespace p2sr {
 			return false;
 
 		// the globals are operands in the function, and all of them are in the engine's own image.
-		const Address mutex    = stop_all.operand( sdk::mixer_globals.m_mutex );
-		const Address count    = stop_all.operand( sdk::mixer_globals.m_active );
-		const Address list     = stop_all.operand( sdk::mixer_globals.m_active_indices );
-		const Address channels = stop_all.operand( sdk::mixer_globals.m_channels );
+		const Address mutex    = sdk::mixer_mutex( stop_all );
+		const Address count    = sdk::active_channel_count( stop_all );
+		const Address list     = sdk::active_channel_indices( stop_all );
+		const Address channels = sdk::mixer_channels( stop_all );
 
 		const Module engine = sdk::engine( );
 		if( !engine.contains( mutex ) || !engine.contains( count, sizeof( int ) ) )

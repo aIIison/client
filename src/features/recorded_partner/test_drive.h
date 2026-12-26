@@ -222,11 +222,11 @@ namespace p2sr::recorded_partner {
 		};
 
 		// the events.
-		static void on_level_start( void* context, const level_start_event_t& event );
-		static void on_timer_start( void* context, const cm_timer_start_event_t& event );
-		static void on_frame( void* context, const frame_event_t& event );
-		static void on_portal( void* context, const portal_placed_event_t& event );
-		static void on_input( void* context, const entity_input_event_t& event );
+		void on_level_start( const level_start_event_t& event );
+		void on_timer_start( const cm_timer_start_event_t& event );
+		void on_frame( const frame_event_t& event );
+		void on_portal( const portal_placed_event_t& event );
+		void on_input( const entity_input_event_t& event );
 
 		// a drive.
 		void take( drive_t& drive );

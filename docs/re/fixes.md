@@ -47,7 +47,7 @@ signature they belong to matched, so a Linux build never reads them.
 - `source_sdk/engine/material_buckets.h`: CMaterialsBuckets and CUtlLinkedList node
   layouts, `static_assert`ed (`m_elements` at 0x30, `m_flush_count` at 0x4c).
   The flush algorithm over them is unit-tested against a transcription of the
-  public tier1 list behavior (`tests/test_fixes.cpp`).
+  public tier1 list behavior (`tests/test_fps_fixes.cpp`).
 - `source_sdk/materialsystem/queued_contexts.h` and `end_frame.h`, `vstdlib/job_thread.h` and
   `tier1/memory_stack.h`: CMaterialSystem fields around the queued-context ring, CJob and
   CMemoryStack layouts, internal vtable slots and the operand positions inside EndFrame. Each
@@ -63,7 +63,7 @@ value was found by matching the Windows function in IDA (idalib) on copies of th
 (hashes above) through strings, RTTI names, vtables and code shape. REA's Ghidra provider on
 this host reads only PE files, and its IDA provider isn't set up here, so the Linux evidence is
 IDA's (addresses below) rather than REA evidence IDs. Each Linux signature matches exactly once in
-its module, and `tests/test_fixes.cpp` checks it against the recorded Linux bytes.
+its module, and `tests/test_fixes.cpp` and `tests/test_fps_fixes.cpp` check it against the recorded Linux bytes.
 
 | Row | Linux | Why, or what |
 |---|---|---|
@@ -1116,6 +1116,22 @@ the next frame.
 - **Status:** `verified` in the client (REA and the #201 game runs).
 - **Risks:** a game update moves it; the ring then fails closed (it doesn't install without the detour)
   and is listed in `p2sr_status`.
+
+### Slots taken over from the public SDK
+
+- **Declared in:** `src/source_sdk/engine/shadow_manager.h` and `src/source_sdk/materialsystem/material_system.h`.
+- **Slots, the same on Windows and Linux:**
+
+  | Interface | Slot | Function | Used by |
+  |---|---|---|---|
+  | `IShadowMgr` | 29 | `LeaflessFlashlightMode` | `src/fixes/fps/projected_shadow_cache.cpp` |
+  | `IMaterial` | 12 | `IncrementReferenceCount` | `src/engine/world/player_model.cpp` |
+  | `IMaterial` | 13 | `DecrementReferenceCount` | `src/engine/world/player_model.cpp` |
+  | `IMatRenderContext` | 73 | `ClearColor3ub` | `src/fixes/fps/shadow_depth_reuse.cpp` |
+  | `IMaterialSystem` | 113 | `GetRenderContext` | the render context's holder in `material_system.h` |
+
+- **How found:** the order of the public headers, as p2boost had it. No address was read for this note.
+- **Risks:** a slot that is off by one calls another function: check it in the vtable before anything new relies on it.
 
 ### CacheUsedMaterials (#1462)
 

@@ -3,11 +3,10 @@
 #include "text.h"
 
 #include <algorithm>
-#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstring>
-#include <sstream>
+#include <string_view>
 
 // the keys that switch a Settings row, or a number between two values, as console commands.
 namespace p2sr::settings {
@@ -31,7 +30,7 @@ namespace p2sr::settings {
 		};
 
 		bool setting_character( char character ) noexcept {
-			return std::isalnum( static_cast< unsigned char >( character ) ) || character == '_' || character == '.';
+			return letter_or_digit( character ) || character == '_' || character == '.';
 		}
 
 		bool setting_word( const std::string& word ) noexcept {
@@ -53,18 +52,17 @@ namespace p2sr::settings {
 
 	bool parse_value_pair( const std::string& setting, value_pair_t& pair ) {
 		// exactly three words.
-		std::istringstream words{ setting };
-		std::string        name;
-		std::string        first;
-		std::string        second;
-		std::string        more;
-		if( !( words >> name >> first >> second ) || words >> more )
+		std::string_view  words{ setting };
+		const std::string name{ next_word( words ) };
+		const std::string first{ next_word( words ) };
+		const std::string second{ next_word( words ) };
+		if( second.empty( ) || !next_word( words ).empty( ) )
 			return false;
 
 		// a setting and two numbers.
 		value_pair_t parsed{ };
-		const bool   numbers = parse_decimal( first.c_str( ), parsed.m_first ) &&
-		                     parse_decimal( second.c_str( ), parsed.m_second );
+		const bool   numbers = parse_decimal( first, parsed.m_first ) &&
+		                     parse_decimal( second, parsed.m_second );
 		if( !numbers || !setting_word( name ) )
 			return false;
 
@@ -127,9 +125,8 @@ namespace p2sr::settings {
 
 				word = value_pair( pair );
 			}
-			else if( !setting_word( word ) ) {
+			else if( !setting_word( word ) )
 				return false;
-			}
 
 			kind    = name.m_kind;
 			setting = word;

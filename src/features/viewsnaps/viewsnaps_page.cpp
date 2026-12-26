@@ -1,6 +1,7 @@
 #include "viewsnaps_page.h"
 
 #include "callback.h"
+#include "display_format.h"
 #include "screen_input.h"
 #include "text.h"
 #include "ui_bind.h"
@@ -59,8 +60,7 @@ namespace p2sr::viewsnaps {
 			if( !place.empty( ) )
 				detail = settings::place_label( place ) + ". ";
 
-			const std::size_t snaps = route.m_steps.size( );
-			detail += std::to_string( snaps ) + ( snaps == 1 ? " snap." : " snaps." );
+			detail += display::count_text( route.m_steps.size( ), "snap.", "snaps." );
 
 			if( replaces )
 				detail += " Replaces the community routes.";
@@ -229,18 +229,12 @@ namespace p2sr::viewsnaps {
 
 	// the page sits in Settings' navigation and search, which its document shows too.
 	bool ViewsnapsPage::add_to_settings( settings::SettingsScreen& settings ) {
-		if( !settings.bind_navigation( m_model ) || !settings.bind_search( m_model ) )
-			return false;
-		if( !settings.add_page( page_id, "Viewsnaps", screen_id ) ||
-		    !settings.set_page_sections( page_id, section_count ) )
-			return false;
-
 		settings::search_source_t search{ };
 		search.m_entries = member_callback< &ViewsnapsPage::search_entries >;
 		search.m_show    = member_callback< &ViewsnapsPage::show_search_entry >;
 		search.m_context = this;
 
-		return settings.add_search_source( page_id, search );
+		return settings.add_own_page( m_model, page_id, "Viewsnaps", screen_id, section_count, search );
 	}
 
 	// its settings, then each map with routes.
@@ -261,15 +255,7 @@ namespace p2sr::viewsnaps {
 	}
 
 	bool ViewsnapsPage::show_search_entry( std::int32_t subsection, std::int32_t item ) {
-		settings::SettingsScreen& settings = *m_sources.m_settings;
-		if( settings::SettingsScreen::page_row( item ) )
-			return settings.show_page_row( m_model, page_id, subsection, item );
-
-		if( !settings.show_page( page_id ) )
-			return false;
-
-		settings.set_subsection( m_model, subsection, item, true );
-		return true;
+		return m_sources.m_settings->show_page_entry( m_model, page_id, subsection, item );
 	}
 
 	void ViewsnapsPage::remove( ) {

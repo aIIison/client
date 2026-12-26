@@ -334,10 +334,10 @@ namespace p2sr::settings {
 		if( marked[ 0 ] == row_mark )
 			return true;
 
-		constexpr const char* word{ "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" };
-		double                number{ };
+		const auto in_a_name = []( char character ) { return letter_or_digit( character ) || character == '_'; };
+		double     number{ };
 
-		return marked[ 0 ] == option_mark && left.m_name.find_first_not_of( word ) == std::string::npos &&
+		return marked[ 0 ] == option_mark && std::all_of( left.m_name.begin( ), left.m_name.end( ), in_a_name ) &&
 		       parse_decimal( left.m_own, number );
 	}
 

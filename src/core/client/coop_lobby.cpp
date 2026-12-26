@@ -25,9 +25,6 @@ namespace p2sr {
 
 		template < auto function >
 		constexpr auto screen_callback = coop_callback< &CoopPart::m_coop_lobby, function >;
-
-		template < auto function >
-		constexpr auto link_callback = coop_callback< &CoopPart::m_coop_link, function >;
 	}
 
 	// -- the lobby --

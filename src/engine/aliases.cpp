@@ -25,18 +25,6 @@ namespace p2sr {
 	}
 
 	namespace {
-		std::string_view trimmed( std::string_view text ) noexcept {
-			constexpr std::string_view blanks{ " \t\r\n" };
-
-			while( !text.empty( ) && blanks.find( text.front( ) ) != std::string_view::npos )
-				text.remove_prefix( 1 );
-
-			while( !text.empty( ) && blanks.find( text.back( ) ) != std::string_view::npos )
-				text.remove_suffix( 1 );
-
-			return text;
-		}
-
 		// where the aliases' texts come from and where the commands go.
 		struct expansion_t {
 			alias_value_fn_t m_value;

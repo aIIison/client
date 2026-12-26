@@ -1,5 +1,6 @@
 #include "row_places.h"
 
+#include "display_format.h"
 #include "game_maps.h"
 #include "text.h"
 
@@ -9,8 +10,6 @@
 // a row's values by place: which one holds, and how they are written and read.
 namespace p2sr::settings {
 	namespace {
-		constexpr const char* middle_dot{ " \xC2\xB7 " };  // U+00B7, between a place's parts
-
 		// the text of one part of an entry, up to the first of stops.
 		std::string part( const char*& at, const char* stops ) {
 			const std::size_t length = std::strcspn( at, stops );
@@ -60,6 +59,7 @@ namespace p2sr::settings {
 		// at the menu the player is in no place yet.
 		if( place.empty( ) || here.m_map.empty( ) || !condition_holds( place.m_where, here.m_possible ) )
 			return false;
+
 		if( place.m_maps.empty( ) )
 			return true;
 
@@ -203,7 +203,7 @@ namespace p2sr::settings {
 
 		// the map's name, or how many maps.
 		const std::size_t maps      = place.m_maps.size( );
-		const char*       separator = label.empty( ) ? "" : middle_dot;
+		const char*       separator = label.empty( ) ? "" : display::middle_dot;
 		if( maps == 1 )
 			label += separator + map_label( place.m_maps.front( ) );
 		else if( maps > 1 )

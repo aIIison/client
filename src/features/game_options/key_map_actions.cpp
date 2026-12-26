@@ -1,5 +1,3 @@
-// everything a key can do, beside the chosen key's panel: its search and filters, putting an action on a key, and a
-// new action.
 #include "key_map_screen.h"
 
 #include "screen_input.h"
@@ -8,6 +6,8 @@
 
 #include <algorithm>
 
+// everything a key can do, beside the chosen key's panel: its search and filters, putting an action on a key, and a
+// new action.
 namespace p2sr::game_options {
 	void KeyMapScreen::publish_actions( ) {
 		m_actions      = m_map.actions( place( ), static_cast< map_filter_t >( m_filter ), m_action_query );
@@ -43,6 +43,7 @@ namespace p2sr::game_options {
 	std::string KeyMapScreen::list_title( ) const {
 		if( m_wait == wait_t::action )
 			return "Press a key for " + m_map.name_of( m_wait_command ).m_label + ", or click it above";
+
 		if( !takes_action( ) )
 			return "Everything a key can do";
 

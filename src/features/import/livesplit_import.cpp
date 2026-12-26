@@ -73,8 +73,8 @@ namespace p2sr::livesplit_import {
 		// what the dropdowns ask.
 		Dropdown::source_t source{ };
 		source.m_context = this;
-		source.m_fill    = &fill_dropdown;
-		source.m_pick    = &pick_dropdown;
+		source.m_fill    = member_callback< &LivesplitImport::fill_dropdown >;
+		source.m_pick    = member_callback< &LivesplitImport::pick_dropdown >;
 
 		m_installed = true;
 
@@ -145,33 +145,24 @@ namespace p2sr::livesplit_import {
 		bind.event< &LivesplitImport::choose_file >( "choose" );
 		bind.event< &LivesplitImport::find_files >( "find" );
 		bind.event< &LivesplitImport::remove_page >( "remove_page" );
-		bind.event( "page", &page_event );
-		bind.event( "toggle_chapters", &toggle_chapters_event );
+		bind.event< &LivesplitImport::set_page >( "page" );
+		bind.event< &LivesplitImport::toggle_chapters >( "toggle_chapters" );
 		bind.event< &LivesplitImport::key >( "key" );
 
 		return bind.m_bound;
 	}
 
-	void LivesplitImport::page_event( void* context, const char* const* arguments, std::size_t count ) {
-		std::int32_t index{ };
-
-		if( argument_number( arguments, count, index ) && index >= 0 )
-			static_cast< LivesplitImport* >( context )->set_page( static_cast< std::size_t >( index ) );
-	}
-
-	void LivesplitImport::toggle_chapters_event( void* context, const char* const*, std::size_t ) {
-		auto& screen = *static_cast< LivesplitImport* >( context );
-		screen.set_chapters( !screen.chapters( ) );
+	void LivesplitImport::toggle_chapters( ) {
+		set_chapters( !chapters( ) );
 	}
 
 	// the category's dropdown lists every category; a segment's, Skip and the route.
-	bool LivesplitImport::fill_dropdown( void* context, std::int32_t owner, Dropdown& dropdown ) {
-		auto& screen = *static_cast< LivesplitImport* >( context );
+	bool LivesplitImport::fill_dropdown( std::int32_t owner, Dropdown& dropdown ) {
 		// no page to change, or an import holds them.
-		if( screen.m_pages.empty( ) || screen.m_apply )
+		if( m_pages.empty( ) || m_apply )
 			return false;
 
-		const page_t& page = *screen.m_pages[ screen.m_page ];
+		const page_t& page = *m_pages[ m_page ];
 
 		// the category's own dropdown.
 		if( owner == category_id ) {
@@ -195,15 +186,12 @@ namespace p2sr::livesplit_import {
 		return true;
 	}
 
-	void LivesplitImport::pick_dropdown( void* context, std::int32_t owner, std::size_t index ) {
-		auto& screen = *static_cast< LivesplitImport* >( context );
-
+	void LivesplitImport::pick_dropdown( std::int32_t owner, std::size_t index ) {
 		// a category, or a segment's split; the row before the first split is Skip.
 		if( owner == category_id )
-			screen.set_category( index );
+			set_category( index );
 		else if( owner >= segment_id_base )
-			screen.set_split( static_cast< std::size_t >( owner - segment_id_base ),
-			                  static_cast< std::int32_t >( index ) - 1 );
+			set_split( static_cast< std::size_t >( owner - segment_id_base ), static_cast< std::int32_t >( index ) - 1 );
 	}
 
 	void LivesplitImport::remove( ) {
@@ -233,13 +221,11 @@ namespace p2sr::livesplit_import {
 		m_sources = { };
 	}
 
-	void LivesplitImport::row_action( void* context, std::int32_t action ) {
-		auto& import = *static_cast< LivesplitImport* >( context );
-
+	void LivesplitImport::row_action( std::int32_t action ) {
 		if( action == 0 )
-			import.open( );
+			open( );
 		else
-			import.undo( );
+			undo( );
 	}
 
 	bool LivesplitImport::busy( ) const noexcept {
@@ -270,7 +256,7 @@ namespace p2sr::livesplit_import {
 
 	void LivesplitImport::listen( ) {
 		if( !m_listening && m_sources.m_events )
-			m_listening = m_sources.m_events->add_listener< frame_event_t >( &on_frame, this );
+			m_listening = m_sources.m_events->add_listener< frame_event_t >( member_callback< &LivesplitImport::on_frame >, this );
 	}
 
 	void LivesplitImport::undo( ) {
@@ -284,8 +270,8 @@ namespace p2sr::livesplit_import {
 			m_sources.m_ui->toast( "Every LiveSplit import was taken out. Your own runs stay." );
 	}
 
-	void LivesplitImport::on_frame( void* context, const frame_event_t& ) {
-		static_cast< LivesplitImport* >( context )->poll( );
+	void LivesplitImport::on_frame( const frame_event_t& ) {
+		poll( );
 	}
 
 	// the pick, the read and the import: each checked once a frame until it is done.
@@ -326,8 +312,7 @@ namespace p2sr::livesplit_import {
                 m_apply->m_total ? static_cast< std::int32_t >( std::uint64_t{ built } * 100 / m_apply->m_total ) : 100;
 			if( shown != m_progress ) {
 				m_progress = shown;
-				std::snprintf( m_progress_text, sizeof( m_progress_text ), "Building %u of %u attempts",
-				               static_cast< unsigned >( built ), static_cast< unsigned >( m_apply->m_total ) );
+				write_progress( built, m_apply->m_total );
 
 				if( m_sources.m_ui && m_model != invalid_model )
 					m_sources.m_ui->dirty_all( m_model );
@@ -341,7 +326,7 @@ namespace p2sr::livesplit_import {
 
 		// nothing left to wait for.
 		if( !busy_now && m_listening ) {
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &LivesplitImport::on_frame >, this );
 			m_listening = false;
 		}
 	}
@@ -504,8 +489,7 @@ namespace p2sr::livesplit_import {
 		m_dropdown.close( );
 		m_apply    = job;
 		m_progress = 0;
-		std::snprintf( m_progress_text, sizeof( m_progress_text ), "Building 0 of %u attempts",
-		               static_cast< unsigned >( job->m_total ) );
+		write_progress( 0, job->m_total );
 		try {
 			m_apply_thread = std::thread{ [ job ] { build( *job ); } };
 		} catch( ... ) {
@@ -518,6 +502,12 @@ namespace p2sr::livesplit_import {
 		return true;
 	}
 
+	void LivesplitImport::write_progress( std::uint32_t built, std::uint32_t total ) {
+		char count[ 32 ];
+		display::format_count( built, total, count, sizeof( count ) );
+		std::snprintf( m_progress_text, sizeof( m_progress_text ), "Building %s attempts", count );
+	}
+
 	// the import's thread: every page's attempts, their sessions across the
 	// pages, then the store's writes, each page's splits before the attempts.
 	void LivesplitImport::build( apply_job_t& job ) {
@@ -527,7 +517,7 @@ namespace p2sr::livesplit_import {
 
 		// the attempts of all pages together.
 		for( const std::shared_ptr< page_t >& page : job.m_pages ) {
-			build_attempts( page->m_run, *page->m_category, page->m_key, page->m_route, page->m_match, attempts,
+			build_attempts( { page->m_run, *page->m_category, page->m_key, page->m_route, page->m_match }, attempts,
 			                splits );
 			job.m_built.store( static_cast< std::uint32_t >( attempts.size( ) ), std::memory_order_relaxed );
 		}
@@ -562,23 +552,21 @@ namespace p2sr::livesplit_import {
 
 		// say what came in.
 		if( m_sources.m_ui ) {
-			char text[ 192 ];
+			const std::string attempts = display::count_text( job->m_attempts, "attempt", "attempts" );
+			const std::string sessions = display::count_text( job->m_sessions, "session", "sessions" );
+			char              text[ 192 ];
 
 			if( job->m_pages.size( ) == 1 ) {
-				const page_t& page = *job->m_pages.front( );
-				char          pb[ 16 ];
+				const page_t&     page  = *job->m_pages.front( );
+				const std::string golds = display::count_text( page.m_plan.m_golds.size( ), "gold", "golds" );
+				char              pb[ 16 ];
 				display::format_time( page.m_plan.m_import.m_pb_ticks, pb, sizeof( pb ) );
-				std::snprintf( text, sizeof( text ),
-				               "Imported %s from LiveSplit: PB %s, %u golds, %u attempts in %u session%s.",
-				               page.m_category->m_name, pb, static_cast< unsigned >( page.m_plan.m_golds.size( ) ),
-				               static_cast< unsigned >( job->m_attempts ), static_cast< unsigned >( job->m_sessions ),
-				               plural( job->m_sessions ) );
+				std::snprintf( text, sizeof( text ), "Imported %s from LiveSplit: PB %s, %s, %s in %s.",
+				               page.m_category->m_name, pb, golds.c_str( ), attempts.c_str( ), sessions.c_str( ) );
 			}
 			else
-				std::snprintf(
-				    text, sizeof( text ), "Imported %u categories from LiveSplit: %u attempts in %u session%s.",
-				    static_cast< unsigned >( job->m_pages.size( ) ), static_cast< unsigned >( job->m_attempts ),
-				    static_cast< unsigned >( job->m_sessions ), plural( job->m_sessions ) );
+				std::snprintf( text, sizeof( text ), "Imported %u categories from LiveSplit: %s in %s.",
+				               static_cast< unsigned >( job->m_pages.size( ) ), attempts.c_str( ), sessions.c_str( ) );
 
 			m_sources.m_ui->toast( text, toast_t::success );
 		}

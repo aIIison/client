@@ -51,12 +51,12 @@ namespace p2sr::demos {
 
 		struct reading_t {
 			// the demo, as read so far.
-			DemoEntities                               m_entities;
-			EntityPlaces                               m_places;
-			std::array< entity_state_t, max_entities > m_states{ };
-			std::int32_t                               m_player{ -1 };  // the recording player's entity
-			std::int32_t                               m_tick{ -1 };
-			bool                                       m_failed{ };
+			DemoEntities                                  m_entities;
+			EntityPlaces                                  m_places;
+			std::array< entity_state_t, sdk::MAX_EDICTS > m_states{ };
+			std::int32_t                                  m_player{ -1 };  // the recording player's entity
+			std::int32_t                                  m_tick{ -1 };
+			bool                                          m_failed{ };
 
 			// where the results go; the last two may be null.
 			std::vector< carried_t >*      m_carried{ };
@@ -72,7 +72,7 @@ namespace p2sr::demos {
 
 		// an entity in the table that isn't the world or a player.
 		bool can_be_carried( std::int32_t entity ) noexcept {
-			return entity > players && static_cast< std::size_t >( entity ) < max_entities;
+			return entity > players && static_cast< std::size_t >( entity ) < sdk::MAX_EDICTS;
 		}
 
 		entity_state_t& state_of( reading_t& reading, std::int32_t entity ) noexcept {
@@ -143,7 +143,7 @@ namespace p2sr::demos {
 		}
 
 		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
-			if( entity < 0 || static_cast< std::size_t >( entity ) >= max_entities )
+			if( entity < 0 || static_cast< std::size_t >( entity ) >= sdk::MAX_EDICTS )
 				return;
 
 			auto&           reading    = *static_cast< reading_t* >( context );
@@ -172,7 +172,7 @@ namespace p2sr::demos {
 		void on_leave( void* context, std::int32_t entity, bool deleted ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
-			if( !deleted || entity < 0 || static_cast< std::size_t >( entity ) >= max_entities )
+			if( !deleted || entity < 0 || static_cast< std::size_t >( entity ) >= sdk::MAX_EDICTS )
 				return;
 
 			object_event( reading, entity, object_event_t::gone );
@@ -180,45 +180,18 @@ namespace p2sr::demos {
 			reading.m_places.forget( entity );
 		}
 
-		// false when a packet's entities can't be read.
-		bool read_entities( reading_t& reading, const net_message_t& message ) {
-			// before the player's slot or the tables there is nothing to follow.
-			if( reading.m_player <= 0 || !reading.m_entities.tables_read( ) )
-				return true;
-
-			if( reading.m_entities.read_entities( message ) )
-				return true;
-
-			reading.m_failed = true;
-
-			return false;
-		}
-
 		bool on_message( void* context, const net_message_t& message ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
-			switch( message.m_type ) {
-			case net_tick:
-				reading.m_tick = static_cast< std::int32_t >( message.m_tick );
+			if( message.m_type == sdk::svc_ServerInfo && message.m_slot < message.m_players )
+				reading.m_player = static_cast< std::int32_t >( message.m_slot ) + 1;
+
+			// before the player's slot there is nothing to follow.
+			if( message.m_type == sdk::svc_PacketEntities && reading.m_player <= 0 )
 				return true;
 
-			case net_server_info:
-				if( message.m_slot < message.m_players )
-					reading.m_player = static_cast< std::int32_t >( message.m_slot ) + 1;
-
-				return true;
-
-			case net_create_string_table:
-			case net_update_string_table:
-				reading.m_entities.take_string_table( message );
-				return true;
-
-			case net_packet_entities:
-				return read_entities( reading, message );
-
-			default:
-				return true;
-			}
+			reading.m_failed = !reading.m_entities.take_message( message, reading.m_tick );
+			return !reading.m_failed;
 		}
 
 		// -- the paths --
@@ -429,7 +402,7 @@ namespace p2sr::demos {
 
 		// each entity's last places, for the way it came by when it is taken.
 		void keep_places( reading_t& reading ) {
-			for( std::size_t index = 0; index < max_entities; ++index ) {
+			for( std::size_t index = 0; index < sdk::MAX_EDICTS; ++index ) {
 				const auto      entity = static_cast< std::int32_t >( index );
 				entity_state_t& state  = reading.m_states[ index ];
 				vector_t        at{ };
@@ -474,7 +447,7 @@ namespace p2sr::demos {
 			reading.m_failed = !reading.m_entities.read_table_frame( frame );
 
 			// only these hold messages.
-			if( frame.m_command != command_signon && frame.m_command != command_packet )
+			if( frame.m_command != sdk::dem_signon && frame.m_command != sdk::dem_packet )
 				return !reading.m_failed;
 
 			if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) )
@@ -490,7 +463,7 @@ namespace p2sr::demos {
 		// follows every entity through the demo; false when it isn't a coop one or can't be read to its end.
 		bool walk_demo( reading_t& reading, const std::uint8_t* bytes, std::size_t size ) {
 			reading.m_entities.follow( every_entity, &on_prop, &reading );
-			reading.m_entities.on_leave( &on_leave );
+			reading.m_entities.set_leave( &on_leave );
 
 			// nobody holds anything, and nothing has moved.
 			for( entity_state_t& state : reading.m_states ) {
@@ -499,12 +472,12 @@ namespace p2sr::demos {
 				state.m_last_moved   = -1;
 			}
 
-			demo_header_t header{ };
+			sdk::demoheader_t header{ };
 
 			if( !parse_header( bytes, size, header ) )
 				return false;
 
-			const bool walked = walk_frames( bytes, size, header_size, false,
+			const bool walked = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false,
 			                                 [ & ]( const frame_t& frame ) { return read_frame( reading, frame ); } );
 
 			return walked && !reading.m_failed && reading.m_player >= 0;

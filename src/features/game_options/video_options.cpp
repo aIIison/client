@@ -1,4 +1,3 @@
-// Resolution and Display mode: the sizes they offer, and a new mode on trial until it is kept.
 #include "game_options_model.h"
 
 #include "option_table.h"
@@ -7,6 +6,7 @@
 #include <cstdio>
 #include <iterator>
 
+// Resolution and Display mode: the sizes they offer, and a new mode on trial until it is kept.
 namespace p2sr::game_options {
 	namespace {
 		// the resolutions offered when the display's can't be read; the current one always joins them.

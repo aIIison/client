@@ -9,6 +9,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "ui.h"
+#include "vtf/vtf.h"
 
 #include <chrono>
 #include <cmath>
@@ -107,21 +108,18 @@ namespace p2sr::tests {
 		bool test_startup_vtf( ) {
 			// a two pixel picture.
 			const std::uint8_t rgba[ 8 ]{ 1, 2, 3, 4, 5, 6, 7, 8 };
-			const std::string  vtf    = loading::vtf_from_rgba( rgba, 2, 1 );
-			std::uint32_t      header = 0, format = 0, low_res = 0;
-			std::uint16_t      width = 0, height = 0;
+			const std::string  vtf = loading::vtf_from_rgba( rgba, 2, 1 );
 
 			if( vtf.size( ) != 88 )
 				return false;
 
-			// read the header's fields and the pixels.
-			std::memcpy( &header, vtf.data( ) + 12, 4 );
-			std::memcpy( &width, vtf.data( ) + 16, 2 );
-			std::memcpy( &height, vtf.data( ) + 18, 2 );
-			std::memcpy( &format, vtf.data( ) + 52, 4 );
-			std::memcpy( &low_res, vtf.data( ) + 57, 4 );
-			const bool head = std::memcmp( vtf.data( ), "VTF\0", 4 ) == 0 && header == 80 && width == 2 &&
-			                  height == 1 && format == 12 && vtf[ 56 ] == 1 && low_res == 0xFFFFFFFF;
+			// read the header and the pixels.
+			sdk::VTFFileHeaderV7_2_t header{ };
+			std::memcpy( &header, vtf.data( ), sizeof( header ) );
+			const bool head = std::memcmp( vtf.data( ), "VTF\0", 4 ) == 0 && header.headerSize == 80 &&
+			                  header.width == 2 && header.height == 1 &&
+			                  header.imageFormat == sdk::IMAGE_FORMAT_BGRA8888 && header.numMipLevels == 1 &&
+			                  header.lowResImageFormat == sdk::IMAGE_FORMAT_UNKNOWN;
 			const bool pixels = vtf[ 80 ] == 3 && vtf[ 81 ] == 2 && vtf[ 82 ] == 1 && vtf[ 83 ] == 4 && vtf[ 84 ] == 7;
 
 			return head && pixels && loading::vtf_from_rgba( rgba, 0, 1 ).empty( );
@@ -476,10 +474,6 @@ namespace p2sr::tests {
 			all( !screen.showing( ) && closed == 2 );
 
 			return all.m_passed;
-		}
-
-		std::string relay_name( void*, const char* map ) {
-			return text_is( map, "workshop/11/relay" ) ? "Laser Relay" : "";
 		}
 
 		std::string relay_author( void*, const char* map ) {

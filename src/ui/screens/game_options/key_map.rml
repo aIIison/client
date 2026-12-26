@@ -23,7 +23,7 @@
 	<div class="map-bar">
 		<span class="map-bar-label">Keys in</span>
 		<div class="segmented places">
-			<div class="segment" data-for="tab : places" data-class-selected="tab.index == place" data-event-click="set_place(tab.index)">{{ tab.label }}<span class="place-count" data-class-none="tab.count == 0">{{ tab.count }}</span></div>
+			<div class="segment" data-for="tab : places" data-class-selected="tab.index == place" data-event-click="set_place(tab.index)">{{ tab.label }}<span class="place-count swap" data-class-hidden="tab.count == 0">{{ tab.count }}</span></div>
 		</div>
 		<input type="text" find-field="" class="text-field action-search" placeholder="Search a key or an action" data-attr-value="action_query" data-event-change="search_actions(ev.value)" data-event-keydown="action_field_key(ev.key_identifier)"/>
 		<div class="segmented">
@@ -62,32 +62,32 @@
 	<div class="map-panels">
 		<!-- the chosen key -->
 		<div class="map-panel key-panel">
-			<div class="panel-head"><span class="kbd panel-key" data-class-none="chosen &lt; 0">{{ key_name }}</span><span class="panel-title">{{ title }}</span></div>
+			<div class="panel-head"><span class="kbd panel-key swap" data-class-hidden="chosen &lt; 0">{{ key_name }}</span><span class="panel-title">{{ title }}</span></div>
 
 			<div class="job appear" data-for="job : jobs" data-class-open="job.open">
 				<div class="job-head">
 					<div class="job-text">
 						<keep-in-view data-attrif-on="control &gt;= job.base &amp;&amp; control &lt; job.base + 5"/>
-						<div><span class="job-name">{{ job.name }}</span><span class="badge accent job-place" data-class-none="job.place == ''">{{ job.place }}</span></div>
+						<div><span class="job-name">{{ job.name }}</span><span class="badge accent job-place swap" data-class-hidden="job.place == ''">{{ job.place }}</span></div>
 						<div class="job-detail">{{ job.detail }}</div>
 					</div>
-					<div class="button compact" data-if="job.edit" data-class-focused="control == job.base + 4" data-event-click="act(job.base + 4)">Edit</div>
-					<div class="button compact" data-if="job.go_to" data-class-focused="control == job.base + 3" data-event-click="act(job.base + 3)">Go to</div>
-					<div class="button compact" data-if="job.more" data-class-chosen="job.open" data-class-focused="control == job.base" data-event-click="act(job.base)">More</div>
-					<icon-button class="button small icon-button ghost danger" data-if="job.remove" data-class-focused="control == job.base + 2" data-event-click="act(job.base + 2)" tip="Remove"><img src="/p2sr/theme/icons/remove.tga"/></icon-button>
+					<div class="button compact swap" data-class-hidden="!job.edit" data-class-focused="control == job.base + 4" data-event-click="act(job.base + 4)">Edit</div>
+					<div class="button compact swap" data-class-hidden="!job.go_to" data-class-focused="control == job.base + 3" data-event-click="act(job.base + 3)">Go to</div>
+					<div class="button compact swap" data-class-hidden="!job.more" data-class-chosen="job.open" data-class-focused="control == job.base" data-event-click="act(job.base)">More</div>
+					<icon-button class="button small icon-button ghost danger swap" data-class-hidden="!job.remove" data-class-focused="control == job.base + 2" data-event-click="act(job.base + 2)" tip="Remove"><img src="/p2sr/theme/icons/remove.tga"/></icon-button>
 				</div>
 				<div class="swap" data-class-hidden="!job.open">
 					<div class="job-line swap" data-class-hidden="job.mode &lt; 0">
 						<span class="job-label">Works</span>
 						<div class="segmented">
-							<div class="segment" data-if="job.press" data-class-selected="job.mode == 0" data-class-focused="control == job.base + 10" data-event-click="act(job.base + 10)">Each press</div>
+							<div class="segment swap" data-class-hidden="!job.press" data-class-selected="job.mode == 0" data-class-focused="control == job.base + 10" data-event-click="act(job.base + 10)">Each press</div>
 							<div class="segment" data-class-selected="job.mode == 1" data-class-focused="control == job.base + 11" data-event-click="act(job.base + 11)">Toggle</div>
 							<div class="segment" data-class-selected="job.mode == 2" data-class-focused="control == job.base + 12" data-event-click="act(job.base + 12)">While held</div>
 						</div>
 					</div>
 					<div class="job-line">
 						<span class="job-label">Only for</span>
-						<div class="job-chips" data-if="job.open">
+						<div class="job-chips swap" data-class-hidden="!job.open">
 							<div class="button compact" data-for="chip : chips" data-class-chosen="chip.on" data-class-focused="control == job.base + 20 + chip.index" data-event-click="act(job.base + 20 + chip.index)">{{ chip.label }}</div>
 							<div class="button compact" data-class-chosen="job.maps != ''" data-class-focused="control == job.base + 28" data-event-click="act(job.base + 28)">Maps…</div>
 						</div>
@@ -108,17 +108,17 @@
 			</div>
 
 			<!-- the maps the open job works in -->
-			<div class="place-picker map-picker swap" data-class-hidden="!choosing_maps">
+			<div class="picker map-picker swap" data-class-hidden="!choosing_maps">
 				<keep-in-view data-attrif-on="choosing_maps"/>
-				<input type="text" class="text-field" placeholder="Search maps and chapters" data-attr-value="map_query" data-event-change="search_maps(ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
-				<div class="place-picker-list">
-					<div class="place-pick" data-for="map : maps" data-class-checked="map.checked" data-class-focused="control == map.index + 100000" data-event-click="act(map.index + 100000)"><keep-in-view data-attrif-on="control == map.index + 100000"/><img src="/p2sr/theme/icons/check.tga"/><span>{{ map.name }}</span><span class="place-pick-where">{{ map.where }}</span></div>
+				<input type="text" class="text-field compact" placeholder="Search maps and chapters" data-attr-value="map_query" data-event-change="search_maps(ev.value)" data-event-keydown="field_key(ev.key_identifier)"/>
+				<div class="picker-list">
+					<div class="pick-row" data-for="map : maps" data-class-checked="map.checked" data-class-focused="control == map.index + 100000" data-event-click="act(map.index + 100000)"><keep-in-view data-attrif-on="control == map.index + 100000"/><img src="/p2sr/theme/icons/check.tga"/><span>{{ map.name }}</span><span class="pick-where">{{ map.where }}</span></div>
 					<div class="empty-state swap" data-class-hidden="maps.size != 0">No map matches.</div>
 				</div>
 			</div>
 
-			<div class="panel-note" data-class-none="note == ''">{{ note }}</div>
-			<div class="panel-note" data-class-none="!warns">In a run, one press may only do one game action.</div>
+			<div class="panel-note swap" data-class-hidden="note == ''">{{ note }}</div>
+			<div class="panel-note swap" data-class-hidden="!warns">In a run, one press may only do one game action.</div>
 			<div class="button small swap" data-class-hidden="!can_add" data-class-chosen="adding" data-class-focused="control == 1" data-event-click="act(1)"><keep-in-view data-attrif-on="control == 1"/>+ Add another</div>
 			<div class="panel-help">{{ help }}</div>
 		</div>

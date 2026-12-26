@@ -2,6 +2,7 @@
 
 #include "hud_elements.h"
 #include "text.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,14 +27,6 @@ namespace p2sr::hud {
 		// the sample the editor's preview shows before any jump.
 		constexpr jump_t       sample_jump{ 312.0f, 18.0f, 248.6f, 45.3f };
 		constexpr std::int32_t sample_sync{ 82 };
-
-		float horizontal_speed( const vector_t& velocity ) noexcept {
-			return std::hypot( velocity.m_x, velocity.m_y );
-		}
-
-		float horizontal_distance( const vector_t& from, const vector_t& to ) noexcept {
-			return std::hypot( to.m_x - from.m_x, to.m_y - from.m_y );
-		}
 
 		// a number read again, its width following: true when it reads differently.
 		bool read_number( readout_axis_t& shown, float value, bool known, std::size_t decimals, double now,
@@ -84,7 +77,7 @@ namespace p2sr::hud {
 		const bool     was_on = m_grounded;
 		const vector_t was_at = m_position;
 		const float    turn   = first ? 0.0f : yaw_turn( m_yaw, player.m_angles.m_y );
-		const float    speed  = horizontal_speed( player.m_velocity );
+		const float    speed  = across( player.m_velocity );
 
 		// remember this tick for the next.
 		m_seen     = true;
@@ -104,7 +97,7 @@ namespace p2sr::hud {
 			// what the jump came to.
 			m_last.m_takeoff_speed = m_takeoff_speed;
 			m_last.m_gain          = m_air_speed - m_takeoff_speed;
-			m_last.m_distance      = horizontal_distance( m_takeoff, player.m_position );
+			m_last.m_distance      = across( m_takeoff, player.m_position );
 			m_last.m_height        = std::max( m_peak - m_takeoff.m_z, 0.0f );
 			m_last_sync            = m_sync;
 
@@ -242,9 +235,8 @@ namespace p2sr::hud {
 		std::int32_t  sync = sync_percent( m_jumps.sync( ) );
 
 		// the last jump, or the editor's sample before any.
-		if( m_jumps.landed( ) ) {
+		if( m_jumps.landed( ) )
 			jump = &m_jumps.last( );
-		}
 		else if( sample ) {
 			jump = &sample_jump;
 			sync = sample_sync;

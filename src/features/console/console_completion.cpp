@@ -1,4 +1,3 @@
-// what the console completes: the names, the part of a line that is typed, and the lists of what can follow.
 #include "console_completion.h"
 
 #include "text.h"
@@ -6,6 +5,7 @@
 #include <algorithm>
 #include <cstring>
 
+// what the console completes: the names, the part of a line that is typed, and the lists of what can follow.
 namespace p2sr::console {
 	namespace {
 		// where the first word of typed ends: at the first blank.
@@ -347,6 +347,7 @@ namespace p2sr::console {
 		const auto index = static_cast< std::size_t >( selected );
 		if( index < first )
 			return index;
+
 		if( index >= first + shown )
 			return index - shown + 1;
 

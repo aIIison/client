@@ -41,8 +41,12 @@ namespace p2sr {
 
 	// one pre-transformed, textured vertex for drawing in screen pixels.
 	struct screen_vertex_t {
-		float x, y, z, rhw;
-		float u, v;
+		float m_x;
+		float m_y;
+		float m_z;
+		float m_rhw;
+		float m_u;
+		float m_v;
 	};
 
 	inline constexpr unsigned long screen_vertex_format{ D3DFVF_XYZRHW | D3DFVF_TEX1 };

@@ -4,12 +4,10 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "demos/demos.h"
+#include "files.h"
 
 #include <algorithm>
 #include <cstdlib>
-#include <cstring>
-#include <filesystem>
-#include <fstream>
 
 // where the recording player was on each tick of a demo, and which of the server's ticks its packets hold.
 namespace p2sr::demos {
@@ -20,19 +18,19 @@ namespace p2sr::demos {
 		// the frames of a Portal 2 demo, from after its header.
 		template < typename visit_t >
 		bool walk_demo( const std::uint8_t* bytes, std::size_t size, visit_t&& visit ) {
-			demo_header_t header{ };
-			return parse_header( bytes, size, header ) && walk_frames( bytes, size, header_size, false, visit );
+			sdk::demoheader_t header{ };
+			return parse_header( bytes, size, header ) && walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false, visit );
 		}
 
 		// what the walks below do with each frame: true goes on to the next one.
 
 		bool take_position( const frame_t& frame, std::vector< demo_position_t >& positions ) {
-			if( frame.m_command != command_packet || frame.m_tick < 0 )
+			if( frame.m_command != sdk::dem_packet || frame.m_tick < 0 )
 				return true;
 
 			demo_position_t position{ };
-			position.m_tick = frame.m_tick;
-			std::memcpy( &position.m_origin, frame.m_info + 4, sizeof( position.m_origin ) );
+			position.m_tick   = frame.m_tick;
+			position.m_origin = read_view( frame, 0 ).viewOrigin;
 
 			positions.push_back( position );
 
@@ -42,18 +40,18 @@ namespace p2sr::demos {
 		// the robot whose game made the sign-on, by its player's slot.
 		robot_t signon_robot( const frame_t& frame ) noexcept {
 			message_bits_t message{ frame.m_body, frame.m_body_size * 8, 0 };
-			std::uint32_t  type = message.read( message_type_bits );
+			std::uint32_t  type = message.read( sdk::NETMSG_TYPE_BITS );
 
 			// pass the server's texts.
-			while( type == net_print && message.m_at < message.m_bits ) {
+			while( type == sdk::svc_Print && message.m_at < message.m_bits ) {
 				while( message.read( 8 ) != 0 ) {
 				}
 
-				type = message.read( message_type_bits );
+				type = message.read( sdk::NETMSG_TYPE_BITS );
 			}
 
 			// then its info: the player's slot, and how many there can be.
-			if( type != net_server_info )
+			if( type != sdk::svc_ServerInfo )
 				return robot_t::none;
 
 			message.skip( bits_before_slot );
@@ -69,7 +67,7 @@ namespace p2sr::demos {
 
 		// the first sign-on frame says whose demo it is.
 		bool take_robot( const frame_t& frame, robot_t& robot ) noexcept {
-			if( frame.m_command != command_signon )
+			if( frame.m_command != sdk::dem_signon )
 				return true;
 
 			robot = signon_robot( frame );
@@ -79,7 +77,7 @@ namespace p2sr::demos {
 
 		// the first tick message's tick goes to the context.
 		bool find_tick( void* context, const net_message_t& message ) {
-			if( message.m_type != net_tick )
+			if( message.m_type != sdk::net_Tick )
 				return true;
 
 			*static_cast< std::int32_t* >( context ) = static_cast< std::int32_t >( message.m_tick );
@@ -91,7 +89,7 @@ namespace p2sr::demos {
 		bool any_server_tick( const frame_t& frame, std::int32_t& tick ) {
 			std::int32_t found{ -1 };
 
-			if( frame.m_command == command_packet )
+			if( frame.m_command == sdk::dem_packet )
 				walk_messages( frame.m_body, frame.m_body_size, &find_tick, &found );
 
 			if( found < 0 )
@@ -129,12 +127,12 @@ namespace p2sr::demos {
 
 		// the first packet after the sync gives tick.
 		bool before_first_packet( const frame_t& frame, bool& synced, std::int32_t& tick ) noexcept {
-			if( frame.m_command == command_sync_tick ) {
+			if( frame.m_command == sdk::dem_synctick ) {
 				synced = true;
 				return true;
 			}
 
-			const bool packet = frame.m_command == command_packet || frame.m_command == command_signon;
+			const bool packet = frame.m_command == sdk::dem_packet || frame.m_command == sdk::dem_signon;
 
 			if( !synced || !packet || frame.m_tick <= 0 )
 				return true;
@@ -190,13 +188,10 @@ namespace p2sr::demos {
 	}
 
 	robot_t recorded_robot_file( const std::string& path ) {
-		std::ifstream file{ std::filesystem::u8path( path ), std::ios::binary };
-		std::string   bytes( server_info_reach, '\0' );
+		std::string bytes;
+		read_file_part( path, 0, server_info_reach, bytes );
 
-		file.read( bytes.data( ), static_cast< std::streamsize >( bytes.size( ) ) );
-
-		return recorded_robot( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ),
-		                       static_cast< std::size_t >( file.gcount( ) ) );
+		return recorded_robot( reinterpret_cast< const std::uint8_t* >( bytes.data( ) ), bytes.size( ) );
 	}
 
 	// -- the server's ticks --
@@ -204,7 +199,7 @@ namespace p2sr::demos {
 	bool packet_server_tick( const frame_t& frame, std::int32_t& tick ) noexcept {
 		message_bits_t message{ frame.m_body, frame.m_body_size * 8, 0 };
 
-		if( frame.m_command != command_packet || message.read( message_type_bits ) != net_tick )
+		if( frame.m_command != sdk::dem_packet || message.read( sdk::NETMSG_TYPE_BITS ) != sdk::net_Tick )
 			return false;
 
 		tick = static_cast< std::int32_t >( message.read( 32 ) );

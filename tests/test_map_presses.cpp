@@ -1,10 +1,10 @@
 #include "cm_maps.h"
 #include "demo_files/map_presses.h"
+#include "test_support.h"
 #include "tests.h"
 #include "user_data.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <iterator>
 #include <string>
@@ -22,7 +22,7 @@ namespace p2sr::tests {
 		}
 
 		bool is( const demos::map_press_t& press, const char* entity, const char* hears, float lasts ) {
-			return press.m_entity == entity && press.m_hears == hears && std::fabs( press.m_lasts - lasts ) < 0.01f;
+			return press.m_entity == entity && press.m_hears == hears && near_to( press.m_lasts, lasts );
 		}
 
 		float shortest_of( const demos::press_group_t& group ) {
@@ -120,17 +120,17 @@ namespace p2sr::tests {
 			const std::vector< demos::press_group_t > groups = groups_of( managers_lump, io );
 
 			// down for 150 / 300 s, then the wait and the outputs' delays.
-			const bool ok = groups.size( ) == 2 && groups[ 0 ].m_presses.size( ) == 2 &&
-			                is( groups[ 0 ].m_presses[ 0 ], "lever_1", "levers", 1.1f ) &&
-			                is( groups[ 0 ].m_presses[ 1 ], "lever_2", "levers", 1.7f ) &&
-			                io.m_entities[ groups[ 1 ].m_entity ].m_target_name == "plates" &&
-			                groups[ 1 ].m_presses.size( ) == 2 &&
-			                is( groups[ 1 ].m_presses[ 0 ], "prop_floor_button", "plates", 0.0f ) &&
-			                groups[ 1 ].m_presses[ 1 ].m_position.m_z == 6.0f;
-			if( !ok )
+			const bool passed = groups.size( ) == 2 && groups[ 0 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 0 ].m_presses[ 0 ], "lever_1", "levers", 1.1f ) &&
+			                    is( groups[ 0 ].m_presses[ 1 ], "lever_2", "levers", 1.7f ) &&
+			                    io.m_entities[ groups[ 1 ].m_entity ].m_target_name == "plates" &&
+			                    groups[ 1 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 1 ].m_presses[ 0 ], "prop_floor_button", "plates", 0.0f ) &&
+			                    groups[ 1 ].m_presses[ 1 ].m_position.m_z == 6.0f;
+			if( !passed )
 				std::printf( "  managers: %zu groups\n", groups.size( ) );
 
-			return ok;
+			return passed;
 		}
 
 		// two buttons' branches, then both counters.
@@ -214,18 +214,18 @@ namespace p2sr::tests {
 			const std::vector< demos::press_group_t > groups = groups_of( counters_lump, io );
 
 			// three groups: the listener's branches, the counter and the held plates.
-			const bool ok = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 &&
-			                is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
-			                is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) &&
-			                groups[ 1 ].m_presses.size( ) == 2 &&
-			                is( groups[ 1 ].m_presses[ 0 ], "button_1", "counter", 2.0f ) &&
-			                is( groups[ 1 ].m_presses[ 1 ], "button_2", "counter", 1.5f ) &&
-			                groups[ 2 ].m_presses.size( ) == 2 &&
-			                is( groups[ 2 ].m_presses[ 1 ], "plate_2", "held", 0.0f );
-			if( !ok )
+			const bool passed = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
+			                    is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) &&
+			                    groups[ 1 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 1 ].m_presses[ 0 ], "button_1", "counter", 2.0f ) &&
+			                    is( groups[ 1 ].m_presses[ 1 ], "button_2", "counter", 1.5f ) &&
+			                    groups[ 2 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 2 ].m_presses[ 1 ], "plate_2", "held", 0.0f );
+			if( !passed )
 				std::printf( "  listener and counter: %zu groups\n", groups.size( ) );
 
-			return ok;
+			return passed;
 		}
 
 		// the one group each of these chambers has.
@@ -253,7 +253,7 @@ namespace p2sr::tests {
 		                     float lasts ) {
 			for( const expected_group_t& one : expected_groups ) {
 				if( std::string{ map } == one.m_map && logic == one.m_logic &&
-				    group.m_presses.size( ) == one.m_presses && std::fabs( lasts - one.m_lasts ) < 0.01f )
+				    group.m_presses.size( ) == one.m_presses && near_to( lasts, one.m_lasts ) )
 					return true;
 			}
 
@@ -273,7 +273,6 @@ namespace p2sr::tests {
 
 			// every group of every coop chamber must be one of those.
 			std::size_t found{ }, read{ };
-			bool        ok = true;
 
 			for( const cm_map_t& map : cm_maps ) {
 				demos::map_io_t io;
@@ -292,14 +291,16 @@ namespace p2sr::tests {
 						std::printf( "  %s: %s, %zu presses, %.2f s\n", map.m_file, logic.c_str( ),
 						             group.m_presses.size( ), lasts );
 
-					ok = ok && known;
+					if( !known )
+						return false;
+
 					++found;
 				}
 			}
 
 			// all chambers were read and every expected group was found.
 			std::printf( "    installed maps: %zu press groups in %zu coop chambers\n", found, read );
-			return ok && found == std::size( expected_groups ) && read == 48;
+			return found == std::size( expected_groups ) && read == 48;
 		}
 
 		// the same model twice, the first turned a quarter.
@@ -316,15 +317,11 @@ namespace p2sr::tests {
 }
 )";
 
-		bool close_to( float value, float expected ) {
-			return std::fabs( value - expected ) < 0.01f;
-		}
-
 		// does the entity have this box?
 		bool is( const demos::map_io_entity_t& entity, vector_t mins, vector_t maxs ) {
-			return entity.m_box && close_to( entity.m_mins.m_x, mins.m_x ) && close_to( entity.m_mins.m_y, mins.m_y ) &&
-			       close_to( entity.m_mins.m_z, mins.m_z ) && close_to( entity.m_maxs.m_x, maxs.m_x ) &&
-			       close_to( entity.m_maxs.m_y, maxs.m_y ) && close_to( entity.m_maxs.m_z, maxs.m_z );
+			return entity.m_box && near_to( entity.m_mins.m_x, mins.m_x ) && near_to( entity.m_mins.m_y, mins.m_y ) &&
+			       near_to( entity.m_mins.m_z, mins.m_z ) && near_to( entity.m_maxs.m_x, maxs.m_x ) &&
+			       near_to( entity.m_maxs.m_y, maxs.m_y ) && near_to( entity.m_maxs.m_z, maxs.m_z );
 		}
 
 		// a brush entity's box is its model turned by its angles, as the game
@@ -339,15 +336,15 @@ namespace p2sr::tests {
 			                    io.m_entities.size( ) == 2;
 
 			// the turned one has its sides swapped around the origin.
-			const bool ok = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) &&
-			                is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
-			if( !ok && parsed )
+			const bool passed = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) &&
+			                    is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
+			if( !passed && parsed )
 				std::printf( "  turned %g %g %g .. %g %g %g\n", io.m_entities[ 0 ].m_mins.m_x,
 				             io.m_entities[ 0 ].m_mins.m_y, io.m_entities[ 0 ].m_mins.m_z,
 				             io.m_entities[ 0 ].m_maxs.m_x, io.m_entities[ 0 ].m_maxs.m_y,
 				             io.m_entities[ 0 ].m_maxs.m_z );
 
-			return ok;
+			return passed;
 		}
 
 		constexpr test_t tests[]{

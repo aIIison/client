@@ -14,6 +14,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-' + [guid]::NewGuid().ToString('N'))
@@ -37,9 +38,6 @@ if ($LASTEXITCODE -ne 0) {
 
 $lines = @(Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8)
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 # after each marker: the first getpos line's position, and the buttons of
 # the frame lines up to the next marker.
@@ -68,20 +66,20 @@ function Get-Distance([string]$from, [string]$to) {
 function Test-Buttons([string]$name, [string]$marker, [int]$bit, [bool]$down) {
     $seen = @($buttons[$marker])
     $ok = $seen.Count -gt 0 -and @($seen | Where-Object { (($_ -band $bit) -ne 0) -ne $down }).Count -eq 0
-    Test-Check $name $ok ("buttons " + (($seen | ForEach-Object { '0x{0:x}' -f $_ }) -join ' '))
+    Test-Reading $name $ok ("buttons " + (($seen | ForEach-Object { '0x{0:x}' -f $_ }) -join ' '))
 }
 
 $walked = Get-Distance 'savestate_forward_a' 'savestate_forward_b'
-Test-Check 'savestate: +forward held through the load walks on' ($walked -gt 20) "moved $walked"
+Test-Reading 'savestate: +forward held through the load walks on' ($walked -gt 20) "moved $walked"
 Test-Buttons 'savestate: +forward is down after the load' 'savestate_forward_a' 0x8 $true
 Test-Buttons 'savestate: +duck held only at the save is up' 'savestate_duck' 0x4 $false
 $stood = Get-Distance 'savestate_stand_a' 'savestate_stand_b'
-Test-Check 'savestate: +forward held only at the save stays up (#801)' ($stood -ge 0 -and $stood -lt 1) "moved $stood"
+Test-Reading 'savestate: +forward held only at the save stays up (#801)' ($stood -ge 0 -and $stood -lt 1) "moved $stood"
 $walked = Get-Distance 'bookmark_forward_a' 'bookmark_forward_b'
-Test-Check 'bookmark: +forward held through the load walks on' ($walked -gt 20) "moved $walked"
+Test-Reading 'bookmark: +forward held through the load walks on' ($walked -gt 20) "moved $walked"
 Test-Buttons 'bookmark: +duck held only at the save is up' 'bookmark_duck' 0x4 $false
 $loads = @($lines | Where-Object { $_ -match 'savestate \d loaded in' }).Count
-Test-Check 'every savestate load worked' ($loads -eq 3) "$loads loads"
+Test-Reading 'every savestate load worked' ($loads -eq 3) "$loads loads"
 
 if ($failed) {
     Write-Host "user data kept in $data"

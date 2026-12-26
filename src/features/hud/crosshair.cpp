@@ -4,6 +4,8 @@
 #include "find_or_add.h"
 #include "console.h"
 #include "crosshair_migration.h"
+#include "text.h"
+#include "ui_bind.h"
 
 #include <algorithm>
 #include <cmath>
@@ -104,10 +106,6 @@ namespace p2sr::crosshair {
 			return std::strcmp( text_or( config, scaling_setting, smooth_choice ), point_choice ) == 0
 			           ? scaling_t::point
 			           : scaling_t::smooth;
-		}
-
-		bool starts_with( const char* text, const char* prefix ) noexcept {
-			return std::strncmp( text, prefix, std::strlen( prefix ) ) == 0;
 		}
 
 		// a picture's style reads as the classic shape, which isn't drawn then.
@@ -233,7 +231,7 @@ namespace p2sr::crosshair {
 		const bool settings_added = add_settings( );
 		if( settings_added &&
 		    migrate_settings( *sources.m_config, member_callback< &Crosshair::picture_width >, this ) )
-			console_print( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
+			console_detail( "[p2sr] custom_crosshair: the crosshair settings were folded into the new set\n" );
 
 		// hear of changes, frames and maps.
 		Events& events = *sources.m_events;
@@ -336,9 +334,10 @@ namespace p2sr::crosshair {
 			return;
 
 		// the document draws a list of pictures.
-		if( !ui->bind_list( m_model, "pictures", picture_fields, std::size( picture_fields ), m_rows.data( ),
-		                    sizeof( picture_row_view_t ), &m_row_count ) ||
-		    !ui->add_hud_element( pictures_element, pictures_document ) ) {
+		model_binder_t bind{ *ui, m_model, this };
+		bind.list( "pictures", picture_fields, m_rows.data( ), m_row_count );
+
+		if( !bind.m_bound || !ui->add_hud_element( pictures_element, pictures_document ) ) {
 			ui->destroy_model( m_model );
 			m_model = invalid_model;
 

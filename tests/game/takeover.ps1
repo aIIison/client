@@ -39,7 +39,7 @@ function Read-Takeovers([string]$Map) {
 
     # the player's own moment, five seconds in.
     $lines += 'p2sr_takeover 0', 'echo HANDOVER own', 'restart_level', 'p2sr_wait_event level_start 60'
-    $lines += $FrameTicksLines + 'p2sr_debug_events 0'
+    $lines += $frameTicksLines + 'p2sr_debug_events 0'
     $lines += 'p2sr_wait_seconds 5', 'p2sr_takeover', 'p2sr_wait 10', 'getpos'
 
     # and the same again.

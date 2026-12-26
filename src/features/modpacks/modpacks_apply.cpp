@@ -1,4 +1,3 @@
-// what a change of the modpacks does in the running game: the mounts, what reloads, the level's restart.
 #include "modpacks.h"
 
 #include "assets/asset_mounts.h"
@@ -9,6 +8,7 @@
 #include <cstdio>
 #include <utility>
 
+// what a change of the modpacks does in the running game: the mounts, what reloads, the level's restart.
 namespace p2sr::modpacks {
 	namespace {
 		// the material system asks for "materials/<name>.vmt" and .vtf.
@@ -47,10 +47,13 @@ namespace p2sr::modpacks {
 		const char* level_end_text( level_reload_t reload, bool restart, bool asked ) noexcept {
 			if( !restart )
 				return "Model files change at the next load: a run's timer is going, so the level doesn't restart.";
+
 			if( asked && reload == level_reload_t::chamber )
 				return "Restarting the chamber: model files change as it loads again.";
+
 			if( asked )
 				return "Restarting the level: model files change as it loads again.";
+
 			if( reload == level_reload_t::guest )
 				return "Model files change once the host restarts the level, or when you leave the map.";
 
@@ -150,6 +153,7 @@ namespace p2sr::modpacks {
 
 		if( waiting )
 			return false;
+
 		if( apply( *mounts ) && !hold )
 			reload_level( state );
 		return true;
@@ -160,6 +164,7 @@ namespace p2sr::modpacks {
 	bool Modpacks::must_hold( const game_state_t& state ) const {
 		if( !m_quiet_reload || level_reload( state ) == level_reload_t::none )
 			return false;
+
 		if( changes_nothing( m_mounted, m_plan, m_changes ) )
 			return false;
 

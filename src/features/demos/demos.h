@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "config.h"
 #include "demo_folder.h"
+#include "demofile/demoformat.h"
 #include "events.h"
 #include "job_queue.h"
 #include "store.h"
@@ -19,35 +20,15 @@
 namespace p2sr::demos {
 	// -- the .dem header (demo_header.cpp) --
 
-	// every Source demo starts with this 8-byte magic.
-	inline constexpr char demo_magic[ 8 ]{ 'H', 'L', '2', 'D', 'E', 'M', 'O', '\0' };
-
 	// the largest demo the client downloads; no run has one like it.
 	inline constexpr std::size_t max_demo_size{ 64 * 1024 * 1024 };
 
 	// a demo's whole file into bytes; false, with bytes empty, when it can't be read or is larger than that.
 	bool read_demo( const std::string& path, std::string& bytes );
 
-	// the fixed header every Source demo starts with (public file format).
-	struct demo_header_t {
-		std::int32_t m_demo_protocol;
-		std::int32_t m_network_protocol;
-		char         m_server[ 260 ];
-		char         m_client[ 260 ];
-		char         m_map[ 260 ];
-		char         m_game_directory[ 260 ];
-		float        m_playback_time;  // seconds
-		std::int32_t m_ticks;
-		std::int32_t m_frames;
-		std::int32_t m_signon_length;
-	};
-
-	// the header's size on disk: "HL2DEMO\0", two ints, four 260-byte strings, a float and three ints.
-	inline constexpr std::size_t header_size{ 8 + 4 + 4 + 4 * 260 + 4 + 4 + 4 + 4 };
-
 	// false when the bytes aren't a demo (wrong magic, too short, a string without its terminator).
-	bool parse_header( const std::uint8_t* bytes, std::size_t size, demo_header_t& header ) noexcept;
-	bool read_header( const std::string& path, demo_header_t& header );
+	bool parse_header( const std::uint8_t* bytes, std::size_t size, sdk::demoheader_t& header ) noexcept;
+	bool read_header( const std::string& path, sdk::demoheader_t& header );
 
 	// how many ticks a demo plays: the header's count, or its last frame's tick when that is later. a demo that
 	// pauses for good (as a coop level's transition ends) plays to that tick: its paused tail goes by at once.

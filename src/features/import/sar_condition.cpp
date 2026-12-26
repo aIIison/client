@@ -214,7 +214,7 @@ namespace p2sr::sar_import {
 			return left == right;
 		}
 
-		// ---- scope ------------------------------------------------------------
+		// -- scope --
 
 		// one literal of a condition in disjunctive form.
 		struct literal_t {
@@ -371,9 +371,8 @@ namespace p2sr::sar_import {
 
 					place.m_category = node.m_value;
 				}
-				else if( !literal_bits( literal, bits ) ) {
+				else if( !literal_bits( literal, bits ) )
 					return false;
-				}
 
 				// every group the bits name narrows to them.
 				for( const settings::condition_t group : groups ) {

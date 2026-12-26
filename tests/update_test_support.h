@@ -6,6 +6,7 @@
 #include "demos/demo_signature.h"
 #include "files.h"
 #include "sha256.h"
+#include "test_support.h"
 #include "text.h"
 #include "update_check/update_check.h"
 
@@ -129,16 +130,6 @@ namespace p2sr::tests {
 		std::string m_data;
 		bool        m_executable{ };
 	};
-
-	inline void put16( std::string& out, std::uint32_t value ) {
-		out += static_cast< char >( value & 0xff );
-		out += static_cast< char >( value >> 8 & 0xff );
-	}
-
-	inline void put32( std::string& out, std::uint32_t value ) {
-		put16( out, value & 0xffff );
-		put16( out, value >> 16 );
-	}
 
 	// raw deflate made of stored blocks: valid deflate any reader takes.
 	inline std::string deflate_stored( const std::string& data ) {
@@ -278,19 +269,6 @@ namespace p2sr::tests {
 		         { "ui/menu.rml", std::string{ "menu " } + version, false },
 		         { "mods/livesplit/mod.json", std::string{ "livesplit " } + version, false },
 		         { "Install.cmd", "@echo off", false } };
-	}
-
-	inline std::string text_of( const std::string& path ) {
-		std::string text;
-		read_file( path, text );
-
-		return text;
-	}
-
-	inline void put_file( const std::string& path, const std::string& text ) {
-		std::error_code error;
-		std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ), error );
-		write_file( path, text );
 	}
 
 	inline bool exists( const std::string& path ) {

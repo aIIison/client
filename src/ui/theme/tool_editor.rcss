@@ -1,0 +1,69 @@
+/* the panel of an editor that sits over the running game: the trigger editor's and the viewsnap editor's. */
+
+/* a track places a panel on the screen's right or, with .left, its left. left and margin-left move together, so the
+   panel slides across instead of jumping. it lets the clicks through around the panel. */
+.track {
+	position: absolute;
+	top: 24dp;
+	left: 100%;
+	pointer-events: none;
+	transition: left margin-left 0.2s quadratic-out;
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	padding: 20dp;
+	gap: 14dp;
+	pointer-events: auto;
+}
+
+/* folded: the title bar alone, where the panel's top was. */
+.panel-bar {
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 100%;
+	padding: 12dp 12dp 12dp 20dp;
+	pointer-events: auto;
+}
+
+.panel-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10dp;
+}
+
+.head-tools {
+	display: flex;
+	flex-direction: row;
+	gap: 6dp;
+	margin-left: auto;
+}
+
+/* controls that belong together, raised off the panel, with its rhythm inside. */
+.panel-block {
+	display: flex;
+	flex-direction: column;
+	gap: 10dp;
+	padding: 12dp;
+	background-color: #15171B;
+	border-top: 1dp #FFFFFF1F;
+}
+
+.controls {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8dp;
+}
+
+.message {
+	min-height: 18dp;
+	font-size: 13dp;
+	color: #FF9A4D;
+}

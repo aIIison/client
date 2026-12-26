@@ -15,6 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 if (-not $Build) { $Build = Get-BuildFolder }
 
 $validator = Join-Path $Build $(if ($onWindows) { 'demo_validator.exe' } else { 'demo_validator' })
@@ -24,9 +25,6 @@ foreach ($needed in $validator, $example) {
 }
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 # "record" writes into the test profile, which goes when the game closes: the demos are copied out at the cfg's
 # cmods_copy line. the profile is the one whose console.log names this run.
@@ -78,7 +76,7 @@ function Invoke-Run([string]$name, [scriptblock]$change) {
 
     $demo = Join-Path $data 'recorded/cmods.dem'
     $report = @()
-    if (Test-Path -LiteralPath $demo) { $report = @(& $validator --allow-development --report $demo) }
+    if (Test-Path -LiteralPath $demo) { $report = @(Get-DemoReport $validator $demo) }
     $log = @(Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8 -ErrorAction SilentlyContinue)
     @{ Data = $data; Log = $log; Report = $report }
 }

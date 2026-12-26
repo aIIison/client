@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 #include "colour.h"
@@ -20,62 +20,64 @@ namespace p2sr::tests {
 			rgba_t          colour{ };
 			colour_format_t format{ };
 
-			bool ok = parse_hex_colour( "#40a0FF", colour, &format ) && colour == rgba_t{ 0x40, 0xA0, 0xFF, 0xFF } &&
-			          format == colour_format_t::rgb;
-			ok = ok && parse_hex_colour( " 00ff00 ", colour ) && colour == rgba_t{ 0x00, 0xFF, 0x00, 0xFF };
-			ok = ok && parse_hex_colour( "#F80", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0xFF } &&
-			     format == colour_format_t::rgb;
-			ok = ok && parse_hex_colour( "#F808", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0x88 } &&
-			     format == colour_format_t::rgba;
-			ok = ok && parse_hex_colour( "#11223380", colour, &format ) && colour == rgba_t{ 0x11, 0x22, 0x33, 0x80 } &&
-			     format == colour_format_t::rgba;
+			bool passed = parse_hex_colour( "#40a0FF", colour, &format ) && colour == rgba_t{ 0x40, 0xA0, 0xFF, 0xFF } &&
+			              format == colour_format_t::rgb;
+			passed = passed && parse_hex_colour( " 00ff00 ", colour ) && colour == rgba_t{ 0x00, 0xFF, 0x00, 0xFF };
+			passed = passed && parse_hex_colour( "#F80", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0xFF } &&
+			         format == colour_format_t::rgb;
+			passed = passed && parse_hex_colour( "#F808", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0x88 } &&
+			         format == colour_format_t::rgba;
+			passed = passed && parse_hex_colour( "#11223380", colour, &format ) && colour == rgba_t{ 0x11, 0x22, 0x33, 0x80 } &&
+			         format == colour_format_t::rgba;
 
 			// anything else changes nothing.
 			const rgba_t kept = colour;
 
 			for( const char* wrong : { "", "#", "#12345", "#1234567", "#123456789", "zz0000", "#12 3456", "#ff00gg",
 			                           "rgb(1,2,3)", "##ff0000" } )
-				ok = ok && !parse_hex_colour( wrong, colour ) && colour == kept;
+				passed = passed && !parse_hex_colour( wrong, colour ) && colour == kept;
 
 			// nothing at all, and the format of a setting's default.
-			ok = ok && !parse_hex_colour( nullptr, colour ) && hex_format( "#FFFFFF" ) == colour_format_t::rgb &&
-			     hex_format( "#FFFFFFFF" ) == colour_format_t::rgba && hex_format( "add" ) == colour_format_t::rgb &&
-			     hex_format( "hello" ) == colour_format_t::none;
+			passed = passed && !parse_hex_colour( nullptr, colour ) && hex_format( "#FFFFFF" ) == colour_format_t::rgb &&
+			         hex_format( "#FFFFFFFF" ) == colour_format_t::rgba && hex_format( "add" ) == colour_format_t::rgb &&
+			         hex_format( "hello" ) == colour_format_t::none;
 
 			// written back upper case, in the format asked for.
 			char text[ 12 ]{ };
 			format_hex_colour( { 0xAB, 0x0C, 0xFF, 0x7F }, colour_format_t::rgb, text, sizeof( text ) );
-			ok = ok && std::strcmp( text, "#AB0CFF" ) == 0;
+			passed = passed && std::strcmp( text, "#AB0CFF" ) == 0;
 			format_hex_colour( { 0xAB, 0x0C, 0xFF, 0x7F }, colour_format_t::rgba, text, sizeof( text ) );
-			ok = ok && std::strcmp( text, "#AB0CFF7F" ) == 0;
+			passed = passed && std::strcmp( text, "#AB0CFF7F" ) == 0;
 			format_hex_colour( { }, colour_format_t::none, text, sizeof( text ) );
-			ok = ok && text[ 0 ] == '\0';
+			passed = passed && text[ 0 ] == '\0';
 
 			// every colour reads back as written.
-			for( std::uint32_t value = 0; ok && value <= 0xFFFFFFu; value += 0x010307u ) {
+			for( std::uint32_t value = 0; passed && value <= 0xFFFFFFu; value += 0x010307u ) {
 				const rgba_t written{ static_cast< std::uint8_t >( value >> 16 ),
 				                      static_cast< std::uint8_t >( value >> 8 ), static_cast< std::uint8_t >( value ),
 				                      static_cast< std::uint8_t >( value >> 4 ) };
 				rgba_t       read{ };
 				format_hex_colour( written, colour_format_t::rgba, text, sizeof( text ) );
-				ok = parse_hex_colour( text, read ) && read == written;
+				passed = parse_hex_colour( text, read ) && read == written;
 			}
 
-			return ok;
+			return passed;
 		}
 
 		bool test_colour_channels( ) {
 			// 0 to 255, blanks and leading zeros allowed.
 			std::uint8_t value = 7;
 
-			bool ok = parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
-			          parse_channel( "042", value ) && value == 42;
+			if( !( parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
+			       parse_channel( "042", value ) && value == 42 ) )
+				return false;
 
 			// anything else leaves the value.
 			for( const char* wrong : { "", " ", "256", "-1", "1.5", "0x10", "12a", "1000" } )
-				ok = ok && !parse_channel( wrong, value ) && value == 42;
+				if( !( !parse_channel( wrong, value ) && value == 42 ) )
+					return false;
 
-			return ok && !parse_channel( nullptr, value );
+			return !parse_channel( nullptr, value );
 		}
 
 		bool hsv_is( const hsv_t& hsv, float h, float s, float v ) {
@@ -87,42 +89,42 @@ namespace p2sr::tests {
 			const auto close_to = []( float left, float right ) { return std::fabs( left - right ) < 0.001f; };
 
 			// the primaries, black and grey.
-			bool ok = hsv_is( to_hsv( { 255, 0, 0 } ), 0.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 0, 255, 0 } ), 120.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 0, 0, 255 } ), 240.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 255, 0, 255 } ), 300.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 0, 0, 0 } ), 0.0f, 0.0f, 0.0f ) &&
-			          hsv_is( to_hsv( { 128, 128, 128 } ), 0.0f, 0.0f, 128.0f / 255.0f );
+			bool passed = hsv_is( to_hsv( { 255, 0, 0 } ), 0.0f, 1.0f, 1.0f ) &&
+			              hsv_is( to_hsv( { 0, 255, 0 } ), 120.0f, 1.0f, 1.0f ) &&
+			              hsv_is( to_hsv( { 0, 0, 255 } ), 240.0f, 1.0f, 1.0f ) &&
+			              hsv_is( to_hsv( { 255, 0, 255 } ), 300.0f, 1.0f, 1.0f ) &&
+			              hsv_is( to_hsv( { 0, 0, 0 } ), 0.0f, 0.0f, 0.0f ) &&
+			              hsv_is( to_hsv( { 128, 128, 128 } ), 0.0f, 0.0f, 128.0f / 255.0f );
 			// a colour between them.
 			const hsv_t blue = to_hsv( { 0x40, 0xA0, 0xFF } );
-			ok               = ok && close_to( blue.m_h, 60.0f * ( ( 64.0f - 160.0f ) / 191.0f + 4.0f ) ) &&
-			     close_to( blue.m_s, 191.0f / 255.0f ) && close_to( blue.m_v, 1.0f );
+			passed           = passed && close_to( blue.m_h, 60.0f * ( ( 64.0f - 160.0f ) / 191.0f + 4.0f ) ) &&
+			         close_to( blue.m_s, 191.0f / 255.0f ) && close_to( blue.m_v, 1.0f );
 			// back to colours; hue wraps, the rest is clamped.
-			ok = ok && from_hsv( { 0.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
-			     from_hsv( { 360.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
-			     from_hsv( { -120.0f, 1.0f, 1.0f } ) == rgba_t{ 0, 0, 255, 255 } &&
-			     from_hsv( { 60.0f, 1.0f, 1.0f }, 9 ) == rgba_t{ 255, 255, 0, 9 } &&
-			     from_hsv( { 180.0f, 2.0f, -1.0f } ) == rgba_t{ 0, 0, 0, 255 } &&
-			     from_hsv( { 90.0f, 0.0f, 1.0f } ) == rgba_t{ 255, 255, 255, 255 };
+			passed = passed && from_hsv( { 0.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
+			         from_hsv( { 360.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
+			         from_hsv( { -120.0f, 1.0f, 1.0f } ) == rgba_t{ 0, 0, 255, 255 } &&
+			         from_hsv( { 60.0f, 1.0f, 1.0f }, 9 ) == rgba_t{ 255, 255, 0, 9 } &&
+			         from_hsv( { 180.0f, 2.0f, -1.0f } ) == rgba_t{ 0, 0, 0, 255 } &&
+			         from_hsv( { 90.0f, 0.0f, 1.0f } ) == rgba_t{ 255, 255, 255, 255 };
 
 			// every colour comes back through its hue, saturation and value.
-			for( std::uint32_t value = 0; ok && value <= 0xFFFFFFu; value += 0x010101u * 3u + 0x000100u ) {
+			for( std::uint32_t value = 0; passed && value <= 0xFFFFFFu; value += 0x010101u * 3u + 0x000100u ) {
 				const rgba_t colour{ static_cast< std::uint8_t >( value >> 16 ),
 				                     static_cast< std::uint8_t >( value >> 8 ), static_cast< std::uint8_t >( value ),
 				                     200 };
-				ok = from_hsv( to_hsv( colour ), 200 ) == colour;
+				passed = from_hsv( to_hsv( colour ), 200 ) == colour;
 			}
 
 			// and a grid over all three channels.
-			for( int r = 0; ok && r < 256; r += 5 )
-				for( int g = 0; ok && g < 256; g += 3 )
-					for( int b = 0; ok && b < 256; b += 7 ) {
+			for( int r = 0; passed && r < 256; r += 5 )
+				for( int g = 0; passed && g < 256; g += 3 )
+					for( int b = 0; passed && b < 256; b += 7 ) {
 						const rgba_t colour{ static_cast< std::uint8_t >( r ), static_cast< std::uint8_t >( g ),
 						                     static_cast< std::uint8_t >( b ), 255 };
-						ok = from_hsv( to_hsv( colour ) ) == colour;
+						passed = from_hsv( to_hsv( colour ) ) == colour;
 					}
 
-			return ok;
+			return passed;
 		}
 
 		// a colour row behind a picker, for its tests.

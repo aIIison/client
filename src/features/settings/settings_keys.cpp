@@ -5,7 +5,7 @@
 #include "text.h"
 
 #include <cstddef>
-#include <cstring>
+#include <string_view>
 #include <utility>
 
 // the engine's keys: their codes, their names, and the bind strings they run.
@@ -17,7 +17,7 @@ namespace p2sr::settings {
 		constexpr const char* engine_names[]{
 		    "",
 
-		    // 1-10: digits, 11-36: letters
+		    // 1-10: digits, 11-36: letters.
 		    "0",
 		    "1",
 		    "2",
@@ -55,7 +55,7 @@ namespace p2sr::settings {
 		    "y",
 		    "z",
 
-		    // 37-52: keypad
+		    // 37-52: keypad.
 		    "KP_INS",
 		    "KP_END",
 		    "KP_DOWNARROW",
@@ -73,7 +73,7 @@ namespace p2sr::settings {
 		    "KP_ENTER",
 		    "KP_DEL",
 
-		    // 53-63: punctuation
+		    // 53-63: punctuation.
 		    "[",
 		    "]",
 		    "SEMICOLON",
@@ -86,7 +86,7 @@ namespace p2sr::settings {
 		    "-",
 		    "=",
 
-		    // 64-87: editing and modifiers
+		    // 64-87: editing and modifiers.
 		    "ENTER",
 		    "SPACE",
 		    "BACKSPACE",
@@ -112,7 +112,7 @@ namespace p2sr::settings {
 		    "RWIN",
 		    "APP",
 
-		    // 88-91: arrows, 92-103: function keys
+		    // 88-91: arrows, 92-103: function keys.
 		    "UPARROW",
 		    "LEFTARROW",
 		    "DOWNARROW",
@@ -130,7 +130,7 @@ namespace p2sr::settings {
 		    "F11",
 		    "F12",
 
-		    // 104-106: lock toggles, 107-113: mouse
+		    // 104-106: lock toggles, 107-113: mouse.
 		    "CAPSLOCKTOGGLE",
 		    "NUMLOCKTOGGLE",
 		    "SCROLLLOCKTOGGLE",
@@ -156,33 +156,32 @@ namespace p2sr::settings {
 
 		// clang-format off
 		constexpr display_t display_names[]{
-		    { 37, "Numpad 0" },    { 38, "Numpad 1" },    { 39, "Numpad 2" },     { 40, "Numpad 3" },
-		    { 41, "Numpad 4" },    { 42, "Numpad 5" },    { 43, "Numpad 6" },     { 44, "Numpad 7" },
-		    { 45, "Numpad 8" },    { 46, "Numpad 9" },    { 47, "Numpad /" },     { 48, "Numpad *" },
-		    { 49, "Numpad -" },    { 50, "Numpad +" },    { 51, "Numpad Enter" }, { 52, "Numpad ." },
-		    { 55, ";" },           { 64, "Enter" },       { 65, "Space" },        { 66, "Backspace" },
-		    { 67, "Tab" },         { 68, "Caps Lock" },   { 69, "Num Lock" },     { 70, "Escape" },
-		    { 71, "Scroll Lock" }, { 72, "Insert" },      { 73, "Delete" },       { 74, "Home" },
-		    { 75, "End" },         { 76, "Page Up" },     { 77, "Page Down" },    { 78, "Pause" },
-		    { 79, "Shift" },       { 80, "Right Shift" }, { 81, "Alt" },          { 82, "Right Alt" },
-		    { 83, "Ctrl" },        { 84, "Right Ctrl" },  { 85, "Windows" },      { 86, "Right Windows" },
-		    { 87, "Menu" },        { 88, "Up" },          { 89, "Left" },         { 90, "Down" },
-		    { 91, "Right" },       { 104, "Caps Lock" },  { 105, "Num Lock" },    { 106, "Scroll Lock" },
-		    { 107, "Mouse 1" },    { 108, "Mouse 2" },    { 109, "Mouse 3" },     { 110, "Mouse 4" },
-		    { 111, "Mouse 5" },    { 112, "Wheel Up" },   { 113, "Wheel Down" },
+		    { sdk::KEY_PAD_0, "Numpad 0" },           { sdk::KEY_PAD_1, "Numpad 1" },         { sdk::KEY_PAD_2, "Numpad 2" },
+		    { sdk::KEY_PAD_3, "Numpad 3" },           { sdk::KEY_PAD_4, "Numpad 4" },         { sdk::KEY_PAD_5, "Numpad 5" },
+		    { sdk::KEY_PAD_6, "Numpad 6" },           { sdk::KEY_PAD_7, "Numpad 7" },         { sdk::KEY_PAD_8, "Numpad 8" },
+		    { sdk::KEY_PAD_9, "Numpad 9" },           { sdk::KEY_PAD_DIVIDE, "Numpad /" },    { sdk::KEY_PAD_MULTIPLY, "Numpad *" },
+		    { sdk::KEY_PAD_MINUS, "Numpad -" },       { sdk::KEY_PAD_PLUS, "Numpad +" },      { sdk::KEY_PAD_ENTER, "Numpad Enter" },
+		    { sdk::KEY_PAD_DECIMAL, "Numpad ." },     { sdk::KEY_SEMICOLON, ";" },            { sdk::KEY_ENTER, "Enter" },
+		    { sdk::KEY_SPACE, "Space" },              { sdk::KEY_BACKSPACE, "Backspace" },    { sdk::KEY_TAB, "Tab" },
+		    { sdk::KEY_CAPSLOCK, "Caps Lock" },       { sdk::KEY_NUMLOCK, "Num Lock" },       { sdk::KEY_ESCAPE, "Escape" },
+		    { sdk::KEY_SCROLLLOCK, "Scroll Lock" },   { sdk::KEY_INSERT, "Insert" },          { sdk::KEY_DELETE, "Delete" },
+		    { sdk::KEY_HOME, "Home" },                { sdk::KEY_END, "End" },                { sdk::KEY_PAGEUP, "Page Up" },
+		    { sdk::KEY_PAGEDOWN, "Page Down" },       { sdk::KEY_BREAK, "Pause" },            { sdk::KEY_LSHIFT, "Shift" },
+		    { sdk::KEY_RSHIFT, "Right Shift" },       { sdk::KEY_LALT, "Alt" },               { sdk::KEY_RALT, "Right Alt" },
+		    { sdk::KEY_LCONTROL, "Ctrl" },            { sdk::KEY_RCONTROL, "Right Ctrl" },    { sdk::KEY_LWIN, "Windows" },
+		    { sdk::KEY_RWIN, "Right Windows" },       { sdk::KEY_APP, "Menu" },               { sdk::KEY_UP, "Up" },
+		    { sdk::KEY_LEFT, "Left" },                { sdk::KEY_DOWN, "Down" },              { sdk::KEY_RIGHT, "Right" },
+		    { sdk::KEY_CAPSLOCKTOGGLE, "Caps Lock" }, { sdk::KEY_NUMLOCKTOGGLE, "Num Lock" }, { sdk::KEY_SCROLLLOCKTOGGLE, "Scroll Lock" },
+		    { sdk::MOUSE_LEFT, "Mouse 1" },           { sdk::MOUSE_RIGHT, "Mouse 2" },        { sdk::MOUSE_MIDDLE, "Mouse 3" },
+		    { sdk::MOUSE_4, "Mouse 4" },              { sdk::MOUSE_5, "Mouse 5" },            { sdk::MOUSE_WHEEL_UP, "Wheel Up" },
+		    { sdk::MOUSE_WHEEL_DOWN, "Wheel Down" },
 		};
 		// clang-format on
 
-		// the digits and letters come first. the first byte of a Latin letter's UTF-8 is below 0xCC.
-		constexpr std::int32_t last_letter{ 36 };
-
+		// the first byte of a Latin letter's UTF-8 is below 0xCC.
 		bool latin( const char* label ) noexcept {
 			return static_cast< unsigned char >( label[ 0 ] ) < 0xCC;
 		}
-
-		// the keys that type a sign, which the layouts have in other places: [ to =.
-		constexpr std::int32_t first_sign{ 53 };
-		constexpr std::int32_t last_sign{ 63 };
 
 		constexpr const char* upper_names[]{ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B",
 		                                     "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
@@ -196,16 +195,21 @@ namespace p2sr::settings {
 
 		// clang-format off
 		constexpr ui_key_t ui_keys[]{
-		    { 1, 65 },  // space
-		    { 38, 55 },  { 39, 63 },  { 40, 58 },  { 41, 62 },  { 42, 59 },  { 43, 60 },
-		    { 44, 57 },  { 45, 53 },  { 46, 61 },  { 47, 54 },  { 48, 56 },               // punctuation
-		    { 61, 51 },  { 62, 48 },  { 63, 50 },  { 65, 49 },  { 66, 52 },  { 67, 47 },  // keypad operators
-		    { 69, 66 },  { 70, 67 },  { 72, 64 },  { 73, 78 },  { 74, 68 },  { 81, 70 },  // backspace .. escape
-		    { 86, 76 },  { 87, 77 },  { 88, 75 },  { 89, 74 },  { 90, 89 },  { 91, 88 },
-		    { 92, 91 },  { 93, 90 },                                          // navigation
-		    { 98, 72 },  { 99, 73 },  { 101, 85 }, { 102, 86 }, { 103, 87 },  // insert .. menu
-		    { 131, 69 }, { 132, 71 }, { 138, 79 }, { 139, 80 }, { 140, 83 }, { 141, 84 },
-		    { 142, 81 }, { 143, 82 },  // locks, modifiers
+		    { 1, sdk::KEY_SPACE },      { 38, sdk::KEY_SEMICOLON },    { 39, sdk::KEY_EQUAL },
+		    { 40, sdk::KEY_COMMA },     { 41, sdk::KEY_MINUS },        { 42, sdk::KEY_PERIOD },
+		    { 43, sdk::KEY_SLASH },     { 44, sdk::KEY_BACKQUOTE },    { 45, sdk::KEY_LBRACKET },
+		    { 46, sdk::KEY_BACKSLASH }, { 47, sdk::KEY_RBRACKET },     { 48, sdk::KEY_APOSTROPHE },
+		    { 61, sdk::KEY_PAD_ENTER }, { 62, sdk::KEY_PAD_MULTIPLY }, { 63, sdk::KEY_PAD_PLUS },
+		    { 65, sdk::KEY_PAD_MINUS }, { 66, sdk::KEY_PAD_DECIMAL },  { 67, sdk::KEY_PAD_DIVIDE },
+		    { 69, sdk::KEY_BACKSPACE }, { 70, sdk::KEY_TAB },          { 72, sdk::KEY_ENTER },
+		    { 73, sdk::KEY_BREAK },     { 74, sdk::KEY_CAPSLOCK },     { 81, sdk::KEY_ESCAPE },
+		    { 86, sdk::KEY_PAGEUP },    { 87, sdk::KEY_PAGEDOWN },     { 88, sdk::KEY_END },
+		    { 89, sdk::KEY_HOME },      { 90, sdk::KEY_LEFT },         { 91, sdk::KEY_UP },
+		    { 92, sdk::KEY_RIGHT },     { 93, sdk::KEY_DOWN },         { 98, sdk::KEY_INSERT },
+		    { 99, sdk::KEY_DELETE },    { 101, sdk::KEY_LWIN },        { 102, sdk::KEY_RWIN },
+		    { 103, sdk::KEY_APP },      { 131, sdk::KEY_NUMLOCK },     { 132, sdk::KEY_SCROLLLOCK },
+		    { 138, sdk::KEY_LSHIFT },   { 139, sdk::KEY_RSHIFT },      { 140, sdk::KEY_LCONTROL },
+		    { 141, sdk::KEY_RCONTROL }, { 142, sdk::KEY_LALT },        { 143, sdk::KEY_RALT },
 		};
 		// clang-format on
 	}
@@ -213,26 +217,28 @@ namespace p2sr::settings {
 	// -- codes and names --
 
 	const char* engine_key_name( std::int32_t code ) noexcept {
-		if( code <= key_none || code > key_last )
+		if( code <= sdk::KEY_NONE || code > key_last )
 			return nullptr;
 
 		return engine_names[ code ];
 	}
 
 	const char* key_display_name( std::int32_t code ) noexcept {
-		if( code == key_none )
+		if( code == sdk::KEY_NONE )
 			return "Not bound";
-		if( code < key_none || code > key_last )
+
+		if( code < sdk::KEY_NONE || code > key_last )
 			return nullptr;
 
 		// as the player's keyboard says it. one with another alphabet says the Latin letters too.
-		const bool        letter = code <= last_letter;
-		const char* const typed  = letter || ( code >= first_sign && code <= last_sign ) ? keyboard_label( code )
-		                                                                                 : nullptr;
+		const bool        letter = code <= sdk::KEY_Z;
+		const bool        sign   = code >= sdk::KEY_LBRACKET && code <= sdk::KEY_EQUAL;
+		const char* const typed  = letter || sign ? keyboard_label( code ) : nullptr;
 		if( typed && ( !letter || latin( typed ) ) )
 			return typed;
+
 		if( letter )
-			return upper_names[ code - 1 ];
+			return upper_names[ code - sdk::KEY_0 ];
 
 		// the ones with a name of their own.
 		for( const display_t& display : display_names ) {
@@ -248,13 +254,16 @@ namespace p2sr::settings {
 		// digits (2-11), letters (12-37), keypad digits (51-60) and F1-F12 (107-118) are runs in both
 		// enums.
 		if( key_identifier >= 2 && key_identifier <= 11 )
-			return key_identifier - 1;
+			return sdk::KEY_0 + key_identifier - 2;
+
 		if( key_identifier >= 12 && key_identifier <= 37 )
-			return key_identifier - 1;
+			return sdk::KEY_A + key_identifier - 12;
+
 		if( key_identifier >= 51 && key_identifier <= 60 )
-			return key_identifier - 14;
+			return sdk::KEY_PAD_0 + key_identifier - 51;
+
 		if( key_identifier >= 107 && key_identifier <= 118 )
-			return key_identifier - 15;
+			return sdk::KEY_F1 + key_identifier - 107;
 
 		// the rest one by one.
 		for( const ui_key_t& key : ui_keys ) {
@@ -262,11 +271,11 @@ namespace p2sr::settings {
 				return key.m_code;
 		}
 
-		return key_none;
+		return sdk::KEY_NONE;
 	}
 
 	std::int32_t key_from_mouse_button( std::int32_t button ) noexcept {
-		return button >= 0 && button <= 4 ? key_mouse_1 + button : key_none;
+		return button >= 0 && button <= 4 ? sdk::MOUSE_LEFT + button : sdk::KEY_NONE;
 	}
 
 	std::int32_t key_from_capture( const char* const* arguments, std::size_t count ) noexcept {
@@ -278,7 +287,8 @@ namespace p2sr::settings {
 		argument_number( arguments, count, wheel, 2 );
 
 		if( wheel != 0 )
-			return wheel < 0 ? key_wheel_up : key_wheel_down;
+			return wheel < 0 ? sdk::MOUSE_WHEEL_UP : sdk::MOUSE_WHEEL_DOWN;
+
 		if( button >= 0 )
 			return key_from_mouse_button( button );
 
@@ -291,7 +301,7 @@ namespace p2sr::settings {
 				return code;
 		}
 
-		return key_none;
+		return sdk::KEY_NONE;
 	}
 
 	// -- bind strings --
@@ -300,27 +310,15 @@ namespace p2sr::settings {
 		if( !bind || !command || !command[ 0 ] )
 			return false;
 
-		const std::size_t length = std::strlen( command );
-		const char*       part   = bind;
+		// each part between two semicolons, without the blanks around it.
+		std::string_view rest{ bind };
 
-		while( *part ) {
-			// the part's ends, without spaces.
-			while( *part == ' ' || *part == '\t' )
-				++part;
-
-			const char* end = part;
-			while( *end && *end != ';' )
-				++end;
-
-			const char* last = end;
-			while( last > part && ( last[ -1 ] == ' ' || last[ -1 ] == '\t' ) )
-				--last;
-
-			const auto size = static_cast< std::size_t >( last - part );
-			if( size == length && std::strncmp( part, command, length ) == 0 )
+		while( !rest.empty( ) ) {
+			const std::size_t end = rest.find( ';' );
+			if( trimmed( rest.substr( 0, end ), " \t" ) == command )
 				return true;
 
-			part = *end ? end + 1 : end;
+			rest = end == std::string_view::npos ? std::string_view{ } : rest.substr( end + 1 );
 		}
 
 		return false;

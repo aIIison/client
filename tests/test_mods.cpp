@@ -15,6 +15,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
+#include "ticks.h"
 #include "ui.h"
 #include "ui_backend.h"
 
@@ -367,13 +368,13 @@ namespace p2sr::tests {
 			const std::string    good = manifest(
                 "jump_counter",
                 R"(, "native": { "windows": "bin/a.dll", "linux": "bin/a.so" }, "hud_elements": [ { "id": "count", "document": "count.rml", "label": "Count", "x": 0.5 } ], "stylesheets": ["theme.rcss"])" );
-			const bool ok = mods::parse_manifest( good.data( ), good.size( ), read, error ) &&
-			                read.m_id == "jump_counter" && read.m_api_major == 1 && read.m_windows && read.m_linux &&
-			                read.native( ) && read.m_hud_elements.size( ) == 1 &&
-			                read.m_hud_elements[ 0 ].m_x == 0.5f && read.m_stylesheets.size( ) == 1;
+			const bool passed = mods::parse_manifest( good.data( ), good.size( ), read, error ) &&
+			                    read.m_id == "jump_counter" && read.m_api_major == 1 && read.m_windows && read.m_linux &&
+			                    read.native( ) && read.m_hud_elements.size( ) == 1 &&
+			                    read.m_hud_elements[ 0 ].m_x == 0.5f && read.m_stylesheets.size( ) == 1;
 
 			// each broken one is refused, and says why.
-			return ok && refused_for( manifest( "X", "" ), "\"id\"" ) &&
+			return passed && refused_for( manifest( "X", "" ), "\"id\"" ) &&
 			       refused_for( manifest( "ok_id", R"(, "native": { "windows": "a.dll" })" ), "every OS" ) &&
 			       refused_for( manifest( "ok_id", R"(, "native": { "windows": "../a.dll", "linux": "a.so" })" ),
 			                    "inside the mod folder" ) &&
@@ -387,11 +388,6 @@ namespace p2sr::tests {
 		std::string stored( Store& store, const char* key ) {
 			std::string value;
 			return store.mod_get( "test_mod", key, value ) ? value : std::string( "(none)" );
-		}
-
-		// a log or status callback: adds the line to the string.
-		void append_line( void* context, const char* line ) {
-			*static_cast< std::string* >( context ) += std::string( line ) + "\n";
 		}
 
 		// what p2sr_status prints about the mods.
@@ -570,7 +566,7 @@ namespace p2sr::tests {
 			events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 12 } );
 			events.dispatch( timer_split_event_t{ timer_kind_t::challenge_mode, "Door", 1, 300, 120, true } );
 			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 45 } );
-			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 600, 1.0f / 60.0f, 10.0 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 600, default_interval_per_tick, 10.0 } );
 			events.dispatch( entity_input_event_t{ "door", "prop_door", "Open", "", 33 } );
 			console.run( "test_mod_count", "hello" );
 			config.set_integer( jumps, 7 );
@@ -1053,6 +1049,7 @@ namespace p2sr::tests {
 
 			if( !loader.start( services ) )
 				return false;
+
 			const std::vector< mods::mod_status_t > all     = loader.status( );
 			const mods::mod_status_t*               builtin = find_party( all, "builtin", true );
 			const mods::mod_status_t*               shared  = find_party( all, "shared", true );

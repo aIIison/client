@@ -20,7 +20,7 @@ namespace p2sr::restart {
 	inline constexpr const char* margin_setting{ "auto_restart_margin" };
 	inline constexpr float       default_margin_seconds{ 0.5f };
 
-	// ---- the decision -----------------------------------------------------------
+	// -- the decision --
 
 	// whether an attempt is further behind its PB than margin_ticks: its running time passed the PB's time plus the
 	// margin, or one of its splits came more than the margin after the PB's split of the same name. never without a PB
@@ -39,7 +39,7 @@ namespace p2sr::restart {
 		coop_map,     // a coop host: end it, reset both players' progress, start m_target for both
 		unavailable,  // nothing: m_why says why
 		// a coop guest, whose restart is the host's:
-		// the host's server restarts the level for both: m_target is the command it takes from either player
+		// the host's server restarts the level for both: m_target is the command it takes from either player.
 		host_level,
 		host_run,  // the host's client resets the run for both, asked over the coop link (a stock host can't be)
 	};
@@ -66,7 +66,7 @@ namespace p2sr::restart {
 	// whether it starts the fullgame run again; anything else leaves the run alone.
 	bool resets_run( reset_kind_t kind ) noexcept;
 
-	// ---- the feature --------------------------------------------------------------
+	// -- the feature --
 
 	// how a fullgame run starts again, as the Fullgame screen's Play does
 	// it; the client's own, kept out of the run mode (a reset in

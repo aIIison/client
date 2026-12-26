@@ -15,6 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-by-place-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $data | Out-Null
@@ -59,16 +60,8 @@ if (Test-Path -LiteralPath $console) {
 }
 Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
 
-# the lines between two markers.
-function Get-Between([string]$From, [string]$To) {
-    $at = [array]::IndexOf($log, $From)
-    $end = [array]::IndexOf($log, $To)
-    if ($at -lt 0 -or $end -le $at) { return '' }
-    return ($log[($at + 1)..($end - 1)] -join "`n")
-}
-
-$placeMap = Get-Between 'MARK place map' 'MARK next map'
-$nextMap = Get-Between 'MARK next map' 'MARK end'
+$placeMap = Get-Between $log 'MARK place map' 'MARK next map'
+$nextMap = Get-Between $log 'MARK next map' 'MARK end'
 $checks = [ordered]@{
     'the place holds on its map' = $placeMap -match 'by place: feature_hud is On, Portal Gun: Off; here: Portal Gun: Off'
     'and the HUD row is off there' = $placeMap -match '\bhud\s+0\s+off\b'

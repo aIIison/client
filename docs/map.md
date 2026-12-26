@@ -240,7 +240,7 @@ the result in a category of its own, `workshop` or `workshop_coop`, and `FinishS
 ([re/frontend.md](re/frontend.md), "The end of a workshop map"). A guest's game sees no such input, so the host's client
 tells it over the coop link (`src/features/coop/workshop_partner.cpp`).
 
-The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`; what it shows in `workshop_view.cpp`, subscriptions, votes
+The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`; its lists and search in `workshop_list.cpp`, what it shows in `workshop_view.cpp`, subscriptions, votes
 and Steam's other answers in `workshop_account.cpp`). It holds the list it shows and gets everything from outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
 ([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Once the player rests on a map,
 `SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
@@ -349,7 +349,7 @@ Example: `xinput_throttle`, which stops the game from looking for missing contro
    `src/fixes/fixes_install.cpp`, and `available( )`, `apply( )` and `describe( )` in
    `src/fixes/fixes.cpp`. A row outside the performance group also goes into `fixes_row( )` in
    `src/fixes/fixes.h`.
-5. Tests: `tests/test_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.
+5. Tests: `tests/test_fps_fixes.cpp`. Whether it is fair in a run is recorded in `docs/verification.md`.
 
 ### A screen
 
@@ -397,7 +397,7 @@ in `%LOCALAPPDATA%\CrashDumps` if its local dumps are switched on (they are off 
 - `tests/test_<subject>.cpp` are unit tests without the game, run by `scripts/build.ps1`. A big area has
   several, named after it: `tests/test_timer.cpp` and `tests/test_timer_watch.cpp`. What they share is
   in `<area>_test_support.h`, and what all tests share in `tests/test_support.h`. The client as a whole
-  is in `tests/test_client.cpp`, the bridge and signatures in `tests/test_engine.cpp`.
+  is in `tests/test_client.cpp`, the bridge and signatures in `tests/test_bridge.cpp`.
 - `python scripts/check_jumps.py` finds what moves in a single frame on any screen or on the HUD.
 - `ui_sandbox` shows a screen with sample data. `ui_sandbox --help` lists what it can open. Use it for
   anything about looks, and when a document has an error: it prints RmlUi's warnings, which the game

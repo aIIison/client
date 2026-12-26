@@ -162,7 +162,7 @@ player outside it read -1 (`tests/game/traces.cfg`).
 
 - Unit test `embedded_field`: dotted names, one and two structures deep and from a base map, and
   the ones that must be refused.
-- Unit test `entity_field` (`tests/test_engine.cpp`): a fake entity with a two-level data map
+- Unit test `entity_field` (`tests/test_entity_fields.cpp`): a fake entity with a two-level data map
   returns an integer, a boolean (from the base map), a float rounded (2.6 to 3), a tick and two
   handles (0x0003012a to 298, 0xffffffff to -1). It returns
   false for an unknown name (twice, so the cached miss is checked too), for a vector field, for a

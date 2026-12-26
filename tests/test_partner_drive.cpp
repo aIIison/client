@@ -13,6 +13,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <chrono>
 #include <cmath>
@@ -300,7 +301,7 @@ namespace p2sr::tests {
 			                                                 { 322, 1.0f / 60.0f, true, true },
 			                                                 { 323, -1.0f, true, false },
 			                                                 { 1433, 1112.0f / 60.0f, false, false } };
-			const float                                interval = 1.0f / 60.0f;
+			const float                                interval = default_interval_per_tick;
 
 			// // the timer's first and last tick.
 			if( !( demos::timer_start_tick( single, interval ) == 96 &&
@@ -383,14 +384,14 @@ namespace p2sr::tests {
 			player_state_t other{ };
 			other.m_known    = true;
 			other.m_position = { 10.0f, 4.0f, 0.0f };
-			replay.watch( other );
+			replay.set_watched( other );
 			player.m_position = { 10.0f, 0.0f, 0.0f };
 			replay.follow( 1012, player );
 			if( !( rig.m_placed.size( ) == 2 && std::fabs( rig.m_placed[ 1 ].m_y + 28.05f ) < 0.001f &&
 			       rig.m_placed[ 1 ].m_x == 9.0f ) )
 				return false;
 
-			replay.watch( player_state_t{ } );
+			replay.set_watched( player_state_t{ } );
 
 			return true;
 		}

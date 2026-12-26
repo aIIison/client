@@ -1,6 +1,7 @@
 #include "demo_watch.h"
 
 #include "callback.h"
+#include "display_format.h"
 
 #include <cstdio>
 #include <utility>
@@ -65,8 +66,11 @@ namespace p2sr::boards {
 	}
 
 	bool DemoWatch::play_at( std::size_t index ) {
+		char place[ 24 ];
+		display::format_count( index + 1, m_list.size( ), place, sizeof( place ) );
+
 		char title[ 160 ];
-		std::snprintf( title, sizeof( title ), "%s %zu/%zu", m_title.c_str( ), index + 1, m_list.size( ) );
+		std::snprintf( title, sizeof( title ), "%s %s", m_title.c_str( ), place );
 
 		return m_sources.m_play( m_sources.m_context, m_list[ index ].c_str( ), title );
 	}

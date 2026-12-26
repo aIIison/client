@@ -69,15 +69,14 @@ namespace p2sr::triggers {
 		return true;
 	}
 
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
-	                           std::size_t count, split_t* splits, std::size_t capacity ) {
-		return replayable( set ) ? replay_splits( set, category, points, count, nullptr, 0, splits, capacity ) : 0;
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
+	                           split_t* splits, std::size_t capacity ) {
+		return replayable( set ) ? replay_splits( set, category, points, { }, splits, capacity ) : 0;
 	}
 
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
-	                           std::size_t count, const replay_event_t* events, std::size_t events_count,
-	                           split_t* splits, std::size_t capacity ) {
-		if( !points || count == 0 || !splits || capacity == 0 )
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
+	                           rows_t< replay_event_t > events, split_t* splits, std::size_t capacity ) {
+		if( points.m_count == 0 || !splits || capacity == 0 )
 			return 0;
 
 		// collect what the matcher splits.
@@ -88,29 +87,29 @@ namespace p2sr::triggers {
 		listener.m_split   = member_callback< &collector_t::split >;
 
 		Matcher matcher;
-		matcher.listen( listener );
+		matcher.set_listener( listener );
 
 		if( !matcher.set( set, false, category ) )
 			return 0;
 
 		// the level starts on the first point's tick.
-		const std::int32_t start_tick = points[ 0 ].m_tick;
+		const std::int32_t start_tick = points.m_data[ 0 ].m_tick;
 		matcher.on_level_start( start_tick );
 
 		game_state_t state{ };
-		state.m_player.m_known = true;
-		std::size_t next{ };
+		state.m_player.m_known      = true;
+		const replay_event_t* event = events.begin( );
 
-		for( std::size_t index = 0; index < count; ++index ) {
+		for( const replay_point_t& point : points ) {
 			// first the events up to this point's tick; the ones before the run's start are passed over.
-			for( ; events && next < events_count && events[ next ].m_tick <= points[ index ].m_tick; ++next ) {
-				if( events[ next ].m_tick >= start_tick )
-					send_event( matcher, events[ next ] );
+			for( ; event != events.end( ) && event->m_tick <= point.m_tick; ++event ) {
+				if( event->m_tick >= start_tick )
+					send_event( matcher, *event );
 			}
 
 			// then where the player stood.
-			state.m_tick              = points[ index ].m_tick;
-			state.m_player.m_position = points[ index ].m_position;
+			state.m_tick              = point.m_tick;
+			state.m_player.m_position = point.m_position;
 			matcher.on_state( state );
 		}
 

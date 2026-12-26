@@ -10,9 +10,9 @@ namespace p2sr::preflight {
 		using run_mode::reason_t;
 
 		// fills the lines in order, dropping what doesn't fit.
-		class writer_t {
+		class LineWriter {
 		public:
-			writer_t( line_t* lines, std::size_t capacity ) noexcept
+			LineWriter( line_t* lines, std::size_t capacity ) noexcept
 			    : m_lines( lines ), m_capacity( lines ? capacity : 0 ) {
 			}
 
@@ -65,7 +65,7 @@ namespace p2sr::preflight {
 
 		// a line about the run so far. the next attempt starts without it, so it
 		// holds a start only when that start doesn't clear it (stays).
-		void add_earlier( writer_t& writer, const char* title, const char* note, bool stays ) noexcept {
+		void add_earlier( LineWriter& writer, const char* title, const char* note, bool stays ) noexcept {
 			line_t* line = writer.add( fix_t::none, true, title, "", "" );
 			wait( line, note, next_attempt );
 
@@ -74,7 +74,7 @@ namespace p2sr::preflight {
 		}
 
 		// "Unverified fixes on" is any active pending row.
-		void add_fixes( const setup_t& setup, writer_t& writer ) {
+		void add_fixes( const setup_t& setup, LineWriter& writer ) {
 			const std::size_t before = writer.count( );
 
 			for( std::size_t index = 0; index < feature_count; ++index ) {
@@ -100,7 +100,7 @@ namespace p2sr::preflight {
 
 		// one line per setting outside the rules: its button sets the value fix_value gives. the tickrate is a
 		// launch option, and a setting outside earlier in the run keeps marking it: those wait.
-		void add_rules( const setup_t& setup, writer_t& writer ) {
+		void add_rules( const setup_t& setup, LineWriter& writer ) {
 			for( std::size_t index = 0; index < run_mode::rule_count; ++index ) {
 				const bool now     = ( setup.m_badge.m_rules >> index & 1u ) != 0;
 				const bool earlier = ( setup.m_badge.m_rules_earlier >> index & 1u ) != 0;
@@ -166,7 +166,7 @@ namespace p2sr::preflight {
 		}
 
 		// what the player set in the game: the mode, cheats and the speed.
-		void add_game_settings( const setup_t& setup, writer_t& writer ) {
+		void add_game_settings( const setup_t& setup, LineWriter& writer ) {
 			const run_mode::badge_t& badge = setup.m_badge;
 			if( badge.has( reason_t::practice ) )
 				writer.add( fix_t::run_mode, true, "Practice mode",
@@ -202,7 +202,7 @@ namespace p2sr::preflight {
 		}
 
 		// what the game loaded: its settings out of reach, and plugins.
-		void add_loaded( const setup_t& setup, writer_t& writer ) {
+		void add_loaded( const setup_t& setup, LineWriter& writer ) {
 			const run_mode::badge_t& badge = setup.m_badge;
 			if( badge.has( reason_t::game_unknown ) )
 				wait( writer.add( fix_t::none, true, "Game settings can't be read", "", "" ),
@@ -218,7 +218,7 @@ namespace p2sr::preflight {
 		}
 
 		// mods switch off for the next start; until then the line waits. only a native one keeps a run from counting.
-		void add_mods( const setup_t& setup, writer_t& writer ) {
+		void add_mods( const setup_t& setup, LineWriter& writer ) {
 			const bool native = setup.m_badge.has( reason_t::mods );
 			if( !native && !setup.m_badge.has( reason_t::content_mods ) )
 				return;
@@ -234,7 +234,7 @@ namespace p2sr::preflight {
 
 		// a modpack Run mode doesn't allow, mounted: the run is unverified but
 		// still counts.
-		void add_modpack( const setup_t& setup, writer_t& writer ) {
+		void add_modpack( const setup_t& setup, LineWriter& writer ) {
 			const char* name = setup.m_modpack[ 0 ] ? setup.m_modpack : "A modpack";
 			char        note[ 224 ];
 			std::snprintf( note, sizeof( note ),
@@ -255,7 +255,7 @@ namespace p2sr::preflight {
 
 		// how the game was started: as a test, by a development build, with
 		// instant savestates.
-		void add_session( const setup_t& setup, writer_t& writer ) {
+		void add_session( const setup_t& setup, LineWriter& writer ) {
 			const run_mode::badge_t& badge = setup.m_badge;
 
 			// a game test's session: nothing to fix, and no start waits for it.
@@ -304,7 +304,7 @@ namespace p2sr::preflight {
 	}
 
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept {
-		writer_t                 writer( lines, capacity );
+		LineWriter               writer( lines, capacity );
 		const run_mode::badge_t& badge = setup.m_badge;
 
 		// what the player set, then what the game loaded.
@@ -339,7 +339,10 @@ namespace p2sr::preflight {
 		if( !lines || !count )
 			return 0;
 
-		std::uint64_t key = 14695981039346656037ull;
+		constexpr std::uint64_t fnv_offset{ 14695981039346656037ull };
+		constexpr std::uint64_t fnv_prime{ 1099511628211ull };
+
+		std::uint64_t key = fnv_offset;
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			if( !lines[ index ].m_holds )
@@ -348,16 +351,16 @@ namespace p2sr::preflight {
 			// its title.
 			for( const char* at = lines[ index ].m_title; *at; ++at ) {
 				key ^= static_cast< unsigned char >( *at );
-				key *= 1099511628211ull;
+				key *= fnv_prime;
 			}
 
 			// a line's end, so two titles never run together.
 			key ^= 0xFFu;
-			key *= 1099511628211ull;
+			key *= fnv_prime;
 		}
 
 		// only lines that don't hold: none.
-		if( key == 14695981039346656037ull )
+		if( key == fnv_offset )
 			return 0;
 
 		return key ? key : 1;

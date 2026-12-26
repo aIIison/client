@@ -9,18 +9,18 @@
 
 // the practice tools' settings, and the actions the keys on the Keys & mouse page run.
 namespace p2sr::practice {
+	setting_info_t practice_setting( const char* name, const char* label, const char* description ) {
+		setting_info_t info{ };
+		info.m_name        = name;
+		info.m_owner       = "client";
+		info.m_section     = "Practice";
+		info.m_label       = label;
+		info.m_description = description;
+
+		return info;
+	}
+
 	namespace {
-		setting_info_t practice_setting( const char* name, const char* label, const char* description ) {
-			setting_info_t info{ };
-			info.m_name        = name;
-			info.m_owner       = "client";
-			info.m_section     = "Practice";
-			info.m_label       = label;
-			info.m_description = description;
-
-			return info;
-		}
-
 		setting_info_t toggle_setting( const char* name, const char* label, const char* description ) {
 			setting_info_t info = practice_setting( name, label, description );
 			info.m_type         = setting_type_t::toggle;
@@ -65,7 +65,7 @@ namespace p2sr::practice {
 		}
 	}
 
-	// ---- settings -----------------------------------------------------------------
+	// -- settings --
 
 	// in the order Settings lists them.
 	bool Practice::add_settings( Config& config ) {
@@ -140,7 +140,7 @@ namespace p2sr::practice {
 		m_guest_savestates_setting = find_or_add( config, savestates );
 	}
 
-	// ---- actions ------------------------------------------------------------------
+	// -- actions --
 
 	const print_fn_t Practice::action_print = member_callback< &Practice::action_say >;
 

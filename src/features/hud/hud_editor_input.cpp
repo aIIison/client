@@ -181,8 +181,8 @@ namespace p2sr::hud {
 		const std::size_t other_count = other_boxes( frame, others );
 		const float       margin      = free ? 0.0f : safe_margin_share * m_screen_height;
 		const float       distance    = free ? 0.0f : snap_distance_share * m_screen_height;
-		const snap_t      snap        = snap_box( moved, others.data( ), other_count, m_screen_width, m_screen_height, margin,
-		                                          distance );
+		const snap_t      snap        = snap_box( moved, { others.data( ), other_count, m_screen_width, m_screen_height,
+		                                                   margin, distance } );
 
 		// shown there at once, saved on release.
 		m_live = place_of( index, snap.m_box );
@@ -247,8 +247,9 @@ namespace p2sr::hud {
 		const std::size_t other_count = other_boxes( frame, others );
 		const float       margin      = free ? 0.0f : safe_margin_share * m_screen_height;
 		const float       distance    = free ? 0.0f : snap_distance_share * m_screen_height;
-		const snap_t      snap        = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most, others.data( ),
-		                                             other_count, m_screen_width, m_screen_height, margin, distance );
+		const snap_t      snap        = snap_resize( m_resize_from, x - m_grab_x, y - m_grab_y, least, most,
+		                                             { others.data( ), other_count, m_screen_width, m_screen_height,
+		                                               margin, distance } );
 
 		// on the option's whole percents.
 		const float        resized = m_resize_size * snap.m_box.m_width / m_resize_from.m_width;
@@ -282,7 +283,8 @@ namespace p2sr::hud {
 
 	// saves the place of an element dropped or nudged to a box, kept on the screen.
 	void HudEditor::commit( std::size_t index, const box_t& box, merge_t merge ) {
-		registry( ).set_layout( index, place_of( index, clamp_box( box, m_screen_width, m_screen_height ) ) );
+		const box_t kept = clamp_box( box, m_screen_width, m_screen_height );
+		registry( ).set_layout( index, place_of( index, kept ) );
 		spread_place( index );
 		keep_undo( merge );
 		show_again( index );

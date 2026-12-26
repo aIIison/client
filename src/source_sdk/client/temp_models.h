@@ -15,6 +15,13 @@
 // the client's temporary models (docs/re/ghost.md).
 namespace p2sr::sdk {
 
+	// a model's flags: its time of death doesn't end it (tempent.h).
+	inline constexpr int FTENT_NEVERDIE{ 0x00400000 };
+
+	// the render mode that alpha counts in, unlike in the normal one, and no effect (const.h).
+	inline constexpr int kRenderTransTexture{ 2 };
+	inline constexpr int kRenderFxNone{ 0 };
+
 	// what the client draws an entity's alpha through, as in the public SDK.
 	class IClientAlphaProperty final : public Interface {
 	public:

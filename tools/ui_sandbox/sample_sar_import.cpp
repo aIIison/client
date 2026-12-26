@@ -2,11 +2,11 @@
 
 #include "callback.h"
 #include "custom_actions/step_rows.h"
+#include "files.h"
 #include "settings/settings_keys.h"
 
 #include <cstdio>
 #include <filesystem>
-#include <fstream>
 #include <system_error>
 #include <utility>
 
@@ -30,10 +30,8 @@ namespace p2sr::sandbox {
 			const fs::path  file = fs::u8path( folder ) / name;
 			std::error_code error;
 			fs::create_directories( file.parent_path( ), error );
-			std::ofstream out( file, std::ios::binary );
-			out << text;
 
-			return static_cast< bool >( out );
+			return write_file( file.u8string( ), text );
 		}
 
 		// srconfigs as the tests have it (tests/fixtures/sar_import/srconfigs),

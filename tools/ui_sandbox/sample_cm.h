@@ -86,7 +86,6 @@ namespace p2sr::sandbox {
 		void set_own_times( );
 
 		// the panel's actions; Watch and Video say what the game would do, the toggles switch made-up feature rows.
-		bool          say( const char* format, const char* map );
 		bool          board( const char* map, cm::board_entry_t& entry );
 		int           feature( feature_t which, bool& available ) const;
 		bool          set_feature( feature_t which, int value );

@@ -3,7 +3,9 @@
 #include "display.h"
 #include "key_overview.h"
 #include "settings/game_rows.h"
+#include "settings/settings_keys.h"
 #include "settings/value_bind.h"
+#include "tier1/convar.h"
 
 #include <array>
 #include <cstddef>
@@ -117,8 +119,8 @@ namespace p2sr::game_options {
 	};
 
 	// the binds the page knows, one command per engine key code.
-	inline constexpr std::size_t bind_code_count{ 114 };  // settings::key_last + 1
-	inline constexpr std::size_t max_bind_length{ 512 };  // the longest line the game's console takes
+	inline constexpr std::size_t bind_code_count{ settings::key_last + 1 };
+	inline constexpr std::size_t max_bind_length{ sdk::CCommand::COMMAND_MAX_LENGTH };
 
 	struct bind_table_t {
 		std::array< std::array< char, max_bind_length >, bind_code_count > m_commands{ };
@@ -391,6 +393,8 @@ namespace p2sr::game_options {
 		}
 
 	private:
+		// key_undo.cpp: taking back the last change of the keys.
+
 		struct value_t {
 			bool  m_present;
 			float m_value;

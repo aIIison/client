@@ -236,8 +236,10 @@ namespace p2sr::mods {
 
 			if( !services( instance ).m_config || !valid_name( info->m_name ) )
 				return P2SR_INVALID_SETTING;
+
 			if( !info->m_description || !info->m_description[ 0 ] )
 				return P2SR_INVALID_SETTING;
+
 			if( info->m_type < 0 || info->m_type > P2SR_SETTING_KEY )
 				return P2SR_INVALID_SETTING;
 
@@ -501,6 +503,7 @@ namespace p2sr::mods {
 
 			if( text && text_capacity == 0 )
 				return 0;
+
 			if( type < P2SR_VALUE_TOGGLE || type > P2SR_VALUE_TEXT )
 				return 0;
 
@@ -624,8 +627,10 @@ namespace p2sr::mods {
 			Store*      store    = instance ? services( instance ).m_store : nullptr;
 			if( !store || !key || !key[ 0 ] )
 				return P2SR_FALSE;
+
 			if( std::strlen( key ) > max_store_key || ( value && std::strlen( value ) > max_store_value ) )
 				return P2SR_FALSE;
+
 			if( !store->opened( ) )
 				return P2SR_FALSE;
 
@@ -659,6 +664,7 @@ namespace p2sr::mods {
 			const mod_services_t& sources = services( instance );
 			if( timer == P2SR_TIMER_CHALLENGE_MODE && sources.m_cm_timer )
 				return sources.m_cm_timer->ticks( );
+
 			if( timer == P2SR_TIMER_FULLGAME && sources.m_fullgame_timer )
 				return sources.m_fullgame_timer->ticks( );
 
@@ -682,6 +688,7 @@ namespace p2sr::mods {
 			demos::PluginDataHost* host     = demo_host( instance );
 			if( !host || instance->m_library_path.empty( ) )
 				return P2SR_FALSE;
+
 			if( host->register_name( instance->m_library_path.c_str( ), name, format_version ) )
 				return P2SR_TRUE;
 

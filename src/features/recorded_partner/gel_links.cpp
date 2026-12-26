@@ -2,7 +2,9 @@
 
 #include "maths.h"
 #include "replay.h"
+#include "server/portal_player.h"
 #include "text.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +15,7 @@
 // and portals that brought the gel there (docs/recorded_partner.md, "Links").
 namespace p2sr::recorded_partner {
 	namespace {
-		// faster across than a robot walks (175): speed gel.
+		// faster across than a robot walks (walk_speed): speed gel.
 		constexpr float gel_speed{ 280.0f };
 		constexpr int   speed_moments{ 6 };
 		// a rise this much faster than before: bounce gel. a jump is 222.
@@ -69,10 +71,6 @@ namespace p2sr::recorded_partner {
 		}
 
 		// -- a gel's moves --
-
-		float across( const vector_t& velocity ) noexcept {
-			return std::hypot( velocity.m_x, velocity.m_y );
-		}
 
 		// the moment is one on speed gel: standing (not on a robot, no funnel), faster across than gel_speed and
 		// not slower than the slowest of the last three of its row, which began at first (index: none yet).
@@ -215,13 +213,13 @@ namespace p2sr::recorded_partner {
 			else {
 				// a long enough row was speed gel.
 				if( running >= speed_moments )
-					out.push_back( { moments[ first ].m_tick, moments[ first ].m_position, speed_gel } );
+					out.push_back( { moments[ first ].m_tick, moments[ first ].m_position, sdk::speed_gel } );
 
 				running = 0;
 			}
 
 			if( step && bounce( moments, track, io, index ) )
-				out.push_back( { moments[ index ].m_tick, moments[ index - 1 ].m_position, bounce_gel } );
+				out.push_back( { moments[ index ].m_tick, moments[ index - 1 ].m_position, sdk::bounce_gel } );
 		}
 
 		std::sort( out.begin( ), out.end( ),
@@ -250,7 +248,7 @@ namespace p2sr::recorded_partner {
 		// a sprayer's gel: its PaintType, bounce when unset.
 		std::int32_t sprayer_power( const demos::map_io_entity_t& sprayer ) noexcept {
 			const std::string* type = demos::map_value( sprayer, "PaintType" );
-			return type ? std::atoi( type->c_str( ) ) : bounce_gel;
+			return type ? std::atoi( type->c_str( ) ) : sdk::bounce_gel;
 		}
 
 		// a place in a sprayer's stream: ahead of it, within gate_reach of the line it aims along. shortcut: a

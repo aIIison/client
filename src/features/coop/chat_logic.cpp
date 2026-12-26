@@ -1,5 +1,6 @@
 #include "chat_logic.h"
 
+#include "bridge/bridge_logic.h"
 #include "coop/hide_sar_chat.h"
 #include "text.h"
 
@@ -9,14 +10,6 @@
 // the client's chat as plain data: what shows, what is kept, what is sent.
 namespace p2sr::chat {
 	namespace {
-		// the byte where a cut must stop so it keeps whole characters.
-		std::size_t whole( const char* text, std::size_t length ) noexcept {
-			while( length > 0 && ( static_cast< unsigned char >( text[ length ] ) & 0xC0 ) == 0x80 )
-				--length;
-
-			return length;
-		}
-
 		// text[ from, to ) clamped into out.
 		void part( char* out, std::size_t capacity, const char* text, std::size_t from, std::size_t to ) noexcept {
 			copy_text( out, capacity, text + from, to > from ? to - from : 0 );
@@ -70,9 +63,9 @@ namespace p2sr::chat {
 		const char* at = text;
 
 		for( ; at && *at; ++at ) {
-			const auto byte = static_cast< unsigned char >( *at );
-			if( byte < 0x20u || byte == 0x7Fu )
+			if( control_character( *at ) )
 				continue;
+
 			if( length + 1 >= capacity )
 				break;
 
@@ -80,8 +73,8 @@ namespace p2sr::chat {
 		}
 
 		// a character cut by the end of out goes whole: its bytes kept so far go with it.
-		if( at && ( static_cast< unsigned char >( *at ) & 0xC0 ) == 0x80 ) {
-			while( length > 0 && ( static_cast< unsigned char >( out[ length - 1 ] ) & 0xC0 ) == 0x80 )
+		if( at && continuation( *at ) ) {
+			while( length > 0 && continuation( out[ length - 1 ] ) )
 				--length;
 
 			if( length > 0 )
@@ -122,7 +115,7 @@ namespace p2sr::chat {
 		}
 
 		// a name change the client made.
-		if( filter & filter_name_change ) {
+		if( filter & sdk::CHAT_FILTER_NAMECHANGE ) {
 			for( std::size_t index = 0; index < context.m_client_name_count; ++index ) {
 				const char* name = context.m_client_names[ index ];
 				if( name && name[ 0 ] && text && std::strstr( text, name ) )
@@ -164,8 +157,9 @@ namespace p2sr::chat {
 		const auto  prefix  = std::strlen( command );
 		if( capacity < prefix + 3 )
 			return false;
+
 		if( prefix + ( length - start ) + 2 > capacity )
-			length = start + whole( clean + start, capacity - prefix - 2 );
+			length = start + whole_length( clean + start, capacity - prefix - 2 );
 
 		// say "<text>", its own quotes made single.
 		std::memcpy( out, command, prefix );
@@ -189,8 +183,7 @@ namespace p2sr::chat {
 		std::size_t length{ };
 
 		for( const char* at = name; *at && length + 1 < sizeof( kept ); ++at ) {
-			const auto byte = static_cast< unsigned char >( *at );
-			if( byte >= 0x20u && byte != 0x7Fu && byte != '"' && byte != ';' )
+			if( name_command_holds( *at ) )
 				kept[ length++ ] = *at;
 		}
 

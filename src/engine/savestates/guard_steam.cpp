@@ -1,5 +1,3 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
 #include "call_site.h"
@@ -8,10 +6,12 @@
 #include "patches.h"
 #include "pin_set.h"
 #include "return_address.h"
+#include "steam/steam_api.h"
 
 #include <cstring>
 #include <mutex>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards::steam {
 
 	// steam_api keeps pointers to the game's callback objects on its own heap. so
@@ -19,21 +19,18 @@ namespace p2sr::savestates::guards::steam {
 	// the ones it had again (docs/re/savestates.md, "Guards").
 	namespace {
 
-		// steam_api's flat exports, cdecl; a SteamAPICall_t is a uint64 by value.
-		using register_fn_t    = void ( * )( void* object, int id );
-		using unregister_fn_t  = void ( * )( void* object );
-		using call_result_fn_t = void ( * )( void* object, std::uint64_t call );
-		constexpr const char* exports[]{ "SteamAPI_RegisterCallback", "SteamAPI_UnregisterCallback",
-		                                 "SteamAPI_RegisterCallResult", "SteamAPI_UnregisterCallResult" };
+		using register_fn_t    = decltype( &sdk::SteamAPI_RegisterCallback );
+		using unregister_fn_t  = decltype( &sdk::SteamAPI_UnregisterCallback );
+		using call_result_fn_t = decltype( &sdk::SteamAPI_RegisterCallResult );
 
 		struct callback_t {
-			void* m_object;
-			int   m_id;
+			sdk::CCallbackBase* m_object;
+			int                 m_id;
 		};
 
 		struct call_result_t {
-			void*         m_object;
-			std::uint64_t m_call;
+			sdk::CCallbackBase* m_object;
+			std::uint64_t       m_call;
 		};
 
 		constexpr std::size_t max_callbacks{ 4096 };
@@ -77,7 +74,7 @@ namespace p2sr::savestates::guards::steam {
 		callback_t    g_work_callbacks[ max_callbacks ]{ };
 		call_result_t g_work_results[ max_call_results ]{ };
 
-		bool listed( const callback_t* list, std::size_t count, void* object, int id ) {
+		bool listed( const callback_t* list, std::size_t count, sdk::CCallbackBase* object, int id ) {
 			for( std::size_t index = 0; index < count; ++index )
 				if( list[ index ].m_object == object && list[ index ].m_id == id )
 					return true;
@@ -85,7 +82,7 @@ namespace p2sr::savestates::guards::steam {
 			return false;
 		}
 
-		std::size_t find_result( const call_result_t* list, std::size_t count, void* object, std::uint64_t call ) {
+		std::size_t find_result( const call_result_t* list, std::size_t count, sdk::CCallbackBase* object, std::uint64_t call ) {
 			for( std::size_t index = 0; index < count; ++index )
 				if( list[ index ].m_object == object && list[ index ].m_call == call )
 					return index;
@@ -101,7 +98,7 @@ namespace p2sr::savestates::guards::steam {
 			return os::module_containing( caller ) != client && call_site::game_caller( );
 		}
 
-		void register_callback( void* object, int id ) {
+		void register_callback( sdk::CCallbackBase* object, int id ) {
 			reinterpret_cast< register_fn_t >( g_register.original( ) )( object, id );
 
 			// steam_api registers objects of its own too.
@@ -119,7 +116,7 @@ namespace p2sr::savestates::guards::steam {
 				g_overflow = true;
 		}
 
-		void unregister_callback( void* object ) {
+		void unregister_callback( sdk::CCallbackBase* object ) {
 			if( object && made_by_game( _ReturnAddress( ) ) ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 
@@ -134,7 +131,7 @@ namespace p2sr::savestates::guards::steam {
 			reinterpret_cast< unregister_fn_t >( g_unregister.original( ) )( object );
 		}
 
-		void register_result( void* object, std::uint64_t call ) {
+		void register_result( sdk::CCallbackBase* object, std::uint64_t call ) {
 			reinterpret_cast< call_result_fn_t >( g_register_result.original( ) )( object, call );
 
 			if( !object || !made_by_game( _ReturnAddress( ) ) )
@@ -150,7 +147,7 @@ namespace p2sr::savestates::guards::steam {
 			g_results[ g_result_count++ ] = call_result_t{ object, call };
 		}
 
-		void unregister_result( void* object, std::uint64_t call ) {
+		void unregister_result( sdk::CCallbackBase* object, std::uint64_t call ) {
 			if( object && made_by_game( _ReturnAddress( ) ) ) {
 				std::lock_guard< std::mutex > guard{ g_mutex };
 				const std::size_t             index = find_result( g_results, g_result_count, object, call );
@@ -175,10 +172,14 @@ namespace p2sr::savestates::guards::steam {
 			return true;
 
 		// the hooks made so far only track; nothing acts until all are in.
-		g_hooked = g_register.install( base, exports[ 0 ], reinterpret_cast< void* >( &register_callback ) ) &&
-		           g_unregister.install( base, exports[ 1 ], reinterpret_cast< void* >( &unregister_callback ) ) &&
-		           g_register_result.install( base, exports[ 2 ], reinterpret_cast< void* >( &register_result ) ) &&
-		           g_unregister_result.install( base, exports[ 3 ], reinterpret_cast< void* >( &unregister_result ) );
+		g_hooked = g_register.install( base, sdk::SteamAPI_RegisterCallback.name( ),
+		                               reinterpret_cast< void* >( &register_callback ) ) &&
+		           g_unregister.install( base, sdk::SteamAPI_UnregisterCallback.name( ),
+		                                 reinterpret_cast< void* >( &unregister_callback ) ) &&
+		           g_register_result.install( base, sdk::SteamAPI_RegisterCallResult.name( ),
+		                                      reinterpret_cast< void* >( &register_result ) ) &&
+		           g_unregister_result.install( base, sdk::SteamAPI_UnregisterCallResult.name( ),
+		                                        reinterpret_cast< void* >( &unregister_result ) );
 
 		return g_hooked;
 	}

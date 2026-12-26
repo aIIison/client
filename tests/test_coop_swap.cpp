@@ -292,8 +292,8 @@ namespace p2sr::tests {
 			char                 text[ 64 ];
 			coop::swap_message_t message{ 7, coop::swap_asker_t::guest, coop::swap_step_t::accept,
 			                              76561198000000001ull };
-			const bool           line_ok = coop::format_swap_message( message, ' ', text, sizeof( text ) ) &&
-			                     text_is( text, "7 g accept 76561198000000001" );
+			const bool           line_holds = coop::format_swap_message( message, ' ', text, sizeof( text ) ) &&
+			                        text_is( text, "7 g accept 76561198000000001" );
 
 			// and reads back from its words.
 			const char*          words[]{ "7", "g", "accept", "76561198000000001" };
@@ -304,11 +304,11 @@ namespace p2sr::tests {
 			                         parsed.m_steam_id == 76561198000000001ull;
 
 			// the setting's form, with dots, both ways.
-			message               = { 12, coop::swap_asker_t::host, coop::swap_step_t::go, 5 };
-			const bool setting_ok = coop::format_swap_message( message, '.', text, sizeof( text ) ) &&
-			                        text_is( text, "12.h.go.5" ) && coop::parse_swap_setting( text, parsed ) &&
-			                        parsed.m_request == 12 && parsed.m_asker == coop::swap_asker_t::host &&
-			                        parsed.m_step == coop::swap_step_t::go && parsed.m_steam_id == 5;
+			message                  = { 12, coop::swap_asker_t::host, coop::swap_step_t::go, 5 };
+			const bool setting_holds = coop::format_swap_message( message, '.', text, sizeof( text ) ) &&
+			                           text_is( text, "12.h.go.5" ) && coop::parse_swap_setting( text, parsed ) &&
+			                           parsed.m_request == 12 && parsed.m_asker == coop::swap_asker_t::host &&
+			                           parsed.m_step == coop::swap_step_t::go && parsed.m_steam_id == 5;
 
 			// no request or no Steam account: nothing to send.
 			const bool unsent = !coop::format_swap_message( { 0, coop::swap_asker_t::host, coop::swap_step_t::ask, 5 },
@@ -335,7 +335,7 @@ namespace p2sr::tests {
 			                      !coop::parse_swap_setting( "7.g.ask.5.", parsed ) &&
 			                      !coop::parse_swap_setting( "7 g ask 5", parsed );
 
-			return line_ok && parsed_line && setting_ok && unsent && strict && settings;
+			return line_holds && parsed_line && setting_holds && unsent && strict && settings;
 		}
 
 		// two coop players and the stock session flow between them: the host's lines and the guest's
@@ -985,14 +985,14 @@ namespace p2sr::tests {
 			swap_world_t stock;
 			stock.m_host.m_partner = stock.m_guest.m_partner = coop_partner_t::stock;
 			stock.run( 0.2f );
-			const bool stock_ok = swap_refused( stock, false ) &&
-			                      stock.m_host.m_swap.blocker( ) == coop::swap_blocker_t::stock_partner;
+			const bool stock_holds = swap_refused( stock, false ) &&
+			                         stock.m_host.m_swap.blocker( ) == coop::swap_blocker_t::stock_partner;
 
 			// nor in splitscreen.
 			swap_world_t splitscreen;
 			splitscreen.m_host.m_partner = splitscreen.m_guest.m_partner = coop_partner_t::splitscreen;
 			splitscreen.run( 0.2f );
-			const bool splitscreen_ok = swap_refused( splitscreen, false );
+			const bool splitscreen_holds = swap_refused( splitscreen, false );
 
 			// nor with an older client.
 			swap_world_t older;
@@ -1000,7 +1000,7 @@ namespace p2sr::tests {
 			older.run( 0.2f );
 			coop::swap_view_t older_view{ };
 			older.m_host.m_swap.view( older_view );
-			const bool older_ok =
+			const bool older_holds =
 			    swap_refused( older, true ) &&
 			    text_is( older.m_host.m_swap.unavailable( ), "the partner's client is older and can't swap hosts" ) &&
 			    text_is( older_view.m_note, "Your partner's client is too old to swap hosts: they need to update it" );
@@ -1011,10 +1011,10 @@ namespace p2sr::tests {
 			off.run( 0.2f );
 			coop::swap_view_t off_view{ };
 			off.m_guest.m_swap.view( off_view );
-			const bool off_ok = swap_refused( off, true ) &&
-			                    text_is( off_view.m_note, "Needs Share timer and splits (Settings > Coop)" );
+			const bool off_holds = swap_refused( off, true ) &&
+			                       text_is( off_view.m_note, "Needs Share timer and splits (Settings > Coop)" );
 
-			return stock_ok && splitscreen_ok && older_ok && off_ok;
+			return stock_holds && splitscreen_holds && older_holds && off_holds;
 		}
 
 		// a client that can't swap itself, because its rows are off or because its lobby or link couldn't start, which
@@ -1067,8 +1067,8 @@ namespace p2sr::tests {
 			swap_world_t unknown;
 			unknown.m_host.m_lobby.m_role = unknown.m_guest.m_lobby.m_role = lobby_role_t::none;
 			unknown.run( 0.2f );
-			const bool unknown_ok = swap_refused( unknown, true ) &&
-			                        unknown.m_host.m_swap.blocker( ) == coop::swap_blocker_t::no_session;
+			const bool unknown_holds = swap_refused( unknown, true ) &&
+			                           unknown.m_host.m_swap.blocker( ) == coop::swap_blocker_t::no_session;
 
 			// a partner whose client isn't known yet: greyed while the
 			// client finds out, offered once it knows.
@@ -1081,9 +1081,9 @@ namespace p2sr::tests {
 			checking.run( 0.2f );
 			coop::swap_view_t checked{ };
 			checking.m_guest.m_swap.view( checked );
-			const bool checking_ok = checking_greyed && checked.m_shown && checked.m_can_act;
+			const bool checking_holds = checking_greyed && checked.m_shown && checked.m_can_act;
 
-			return unknown_ok && checking_ok;
+			return unknown_holds && checking_holds;
 		}
 
 		// a stock partner, an older client, splitscreen or the link off: no swap, and an ask is refused. with
@@ -1186,8 +1186,8 @@ namespace p2sr::tests {
 			before.run( 0.5f );
 			before.m_host.m_linked = before.m_guest.m_linked = false;
 			before.run( 0.5f );
-			const bool before_ok = before.idle( ) && before.hosted_by( before.m_host ) &&
-			                       !logged( before.m_guest, "leave" );
+			const bool before_holds = before.idle( ) && before.hosted_by( before.m_host ) &&
+			                          !logged( before.m_guest, "leave" );
 
 			// go is lost: the host leaves anyway and its server takes the guest
 			// out; nobody's session comes, so the former host hosts again and
@@ -1198,9 +1198,9 @@ namespace p2sr::tests {
 			lost.m_guest.m_swap.accept( );
 			lost.m_drop_lines = true;
 			lost.run( coop::HostSwap::handover_seconds + coop::HostSwap::invite_seconds + 10.0f );
-			const bool lost_ok = lost.idle( ) && lost.hosted_by( lost.m_host ) && logged( lost.m_host, "leave" ) &&
-			                     logged( lost.m_guest, "join" ) &&
-			                     !logged( lost.m_guest, "host mp_coop_doors challenge" );
+			const bool lost_holds = lost.idle( ) && lost.hosted_by( lost.m_host ) && logged( lost.m_host, "leave" ) &&
+			                        logged( lost.m_guest, "join" ) &&
+			                        !logged( lost.m_guest, "host mp_coop_doors challenge" );
 
 			// the guest left but can't create the session: the former host
 			// hosts again and invites it back.
@@ -1210,9 +1210,9 @@ namespace p2sr::tests {
 			failed.run( 0.5f );
 			failed.m_guest.m_swap.accept( );
 			failed.run( coop::HostSwap::invite_seconds + 10.0f );
-			const bool failed_ok = failed.idle( ) && failed.hosted_by( failed.m_host ) &&
-			                       logged( failed.m_host, "host mp_coop_doors challenge" ) &&
-			                       logged( failed.m_host, "invite" ) && logged( failed.m_guest, "join" );
+			const bool failed_holds = failed.idle( ) && failed.hosted_by( failed.m_host ) &&
+			                          logged( failed.m_host, "host mp_coop_doors challenge" ) &&
+			                          logged( failed.m_host, "invite" ) && logged( failed.m_guest, "join" );
 
 			// the guest's game stops as it leaves: the former host hosts again,
 			// invites it, and keeps hosting.
@@ -1224,10 +1224,10 @@ namespace p2sr::tests {
 			gone.run( 1.0f );
 			const bool left = !gone.m_guest.in_game( ) && gone.m_guest.m_frozen;
 			gone.run( coop::HostSwap::invite_seconds + coop::HostSwap::join_seconds + 5.0f );
-			const bool gone_ok = left && gone.m_host.m_swap.phase( ) == coop::swap_phase_t::idle &&
-			                     gone.m_host.m_lobby.m_role == lobby_role_t::host && logged( gone.m_host, "invite" );
+			const bool gone_holds = left && gone.m_host.m_swap.phase( ) == coop::swap_phase_t::idle &&
+			                        gone.m_host.m_lobby.m_role == lobby_role_t::host && logged( gone.m_host, "invite" );
 
-			return before_ok && lost_ok && failed_ok && gone_ok;
+			return before_holds && lost_holds && failed_holds && gone_holds;
 		}
 
 		constexpr test_t tests[]{

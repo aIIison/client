@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "config.h"
 #include "bridge/coop_logic.h"
@@ -7,10 +7,10 @@
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_layout.h"
+#include "test_support.h"
 #include "triggers/triggers.h"
 #include "ui.h"
 
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -58,13 +58,9 @@ namespace p2sr::tests {
 		return text;
 	}
 
-	inline bool near( float a, float b, float tolerance = 0.01f ) {
-		return std::fabs( a - b ) <= tolerance;
-	}
-
 	inline bool same_box( const hud::box_t& a, const hud::box_t& b ) {
-		return near( a.m_x, b.m_x ) && near( a.m_y, b.m_y ) && near( a.m_width, b.m_width ) &&
-		       near( a.m_height, b.m_height );
+		return near_to( a.m_x, b.m_x ) && near_to( a.m_y, b.m_y ) && near_to( a.m_width, b.m_width ) &&
+		       near_to( a.m_height, b.m_height );
 	}
 
 	// the UI's measuring on a 1600x900 screen: speed is 320x100, the others 240x100, at the applied size,

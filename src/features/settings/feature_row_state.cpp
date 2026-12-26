@@ -1,4 +1,3 @@
-// what a row says and offers: why it is locked, off or different here, and its menu.
 #include "feature_rows.h"
 #include "game_options/cvar_rows.h"
 #include "settings_layout.h"
@@ -8,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 
+// what a row says and offers: why it is locked, off or different here, and its menu.
 namespace p2sr::settings {
 	namespace {
 		// what an on/off row can be bound to.
@@ -87,6 +87,7 @@ namespace p2sr::settings {
 			const std::size_t length = std::strlen( name );
 			if( std::strncmp( line, name, length ) != 0 )
 				return nullptr;
+
 			if( line[ length ] != ':' && line[ length ] != ' ' )
 				return nullptr;
 
@@ -138,16 +139,15 @@ namespace p2sr::settings {
 		return m_locked_note;
 	}
 
-	void FeatureSettings::heading_state( void* context, const char* section, char* note, std::size_t size ) {
-		const auto& self = *static_cast< const FeatureSettings* >( context );
+	void FeatureSettings::heading_state( const char* section, char* note, std::size_t size ) const {
 		if( !section )
 			return;
 
 		// the crosshair's lock covers the portal indicator, which Settings shows on its own.
 		const bool crosshair = std::strcmp( section, "Crosshair" ) == 0 ||
 		                       std::strcmp( section, indicator_section ) == 0;
-		if( self.m_locked_section && crosshair )
-			copy_text( note, size, self.m_locked_note );
+		if( m_locked_section && crosshair )
+			copy_text( note, size, m_locked_note );
 	}
 
 	bool place_item( const std::vector< exception_t >& exceptions, const setting_info_t& info, std::size_t index,
@@ -208,6 +208,7 @@ namespace p2sr::settings {
 		// a switch over several rows has no value of its own to limit.
 		if( ( setting == m_performance && setting != invalid_setting ) || group_index( setting ) != max_groups )
 			return row_offer::toggle_bind;
+
 		if( !plain_row( setting ) )
 			return 0;
 
@@ -220,33 +221,31 @@ namespace p2sr::settings {
 		return row_offer::places | ( number ? row_offer::value_bind : 0u );
 	}
 
-	std::uint32_t FeatureSettings::row_menu( void* context, setting_id_t setting, char* tag, std::size_t size ) {
-		const auto&                      self       = *static_cast< const FeatureSettings* >( context );
-		const std::vector< exception_t > exceptions = self.places( setting );
+	std::uint32_t FeatureSettings::row_menu( setting_id_t setting, char* tag, std::size_t size ) const {
+		const std::vector< exception_t > exceptions = places( setting );
 
 		std::string shown;
 		if( !exceptions.empty( ) )
-			shown = places_tag( exceptions, *self.m_config->info( setting ) );
+			shown = places_tag( exceptions, *m_config->info( setting ) );
 		copy_text( tag, size, shown );
 
-		return self.offers( setting );
+		return offers( setting );
 	}
 
 	// -- the note under a row --
 
-	bool FeatureSettings::row_state( void* context, setting_id_t setting, char* note, std::size_t size ) {
-		const auto& self = *static_cast< const FeatureSettings* >( context );
-		if( setting == self.m_performance && setting != invalid_setting )
-			return self.performance_state( note, size );
+	bool FeatureSettings::row_state( setting_id_t setting, char* note, std::size_t size ) const {
+		if( setting == m_performance && setting != invalid_setting )
+			return performance_state( note, size );
 
-		if( const std::size_t slot = self.group_index( setting ); slot != max_groups )
-			return self.group_state( slot, note, size );
+		if( const std::size_t slot = group_index( setting ); slot != max_groups )
+			return group_state( slot, note, size );
 
-		const feature_t which = self.feature_of( setting );
+		const feature_t which = feature_of( setting );
 		if( which == feature_t::count )
-			return self.plain_state( setting, note, size );
+			return plain_state( setting, note, size );
 
-		return self.feature_state( which, setting, note, size );
+		return feature_state( which, setting, note, size );
 	}
 
 	// the switch for all of them works while any of them does.
@@ -273,6 +272,7 @@ namespace p2sr::settings {
 
 		if( !works )
 			return note_unavailable( group.m_members[ 0 ], note, size );
+
 		if( pending )
 			copy_text( note, size, pending_note );
 

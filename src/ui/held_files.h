@@ -14,7 +14,7 @@ namespace p2sr {
 	void hold_ui_files( const std::string& folder, held_files_t files );
 	void release_ui_files( const std::string& folder );
 
-	// true for a path in a held folder: its bytes, or null for a file that isn't one of the held ones. asked when the
-	// UI opens a file, never per frame. any thread.
+	// true for a path in a held folder: its bytes, or null for a file that isn't one of the held ones. shared, as the UI
+	// may still read them when the folder is released. asked when the UI opens a file, never per frame. any thread.
 	bool held_ui_file( const std::string& path, std::shared_ptr< const std::string >& bytes );
 }

@@ -17,6 +17,8 @@
 
 namespace p2sr::tests {
 	namespace {
+		namespace fs = std::filesystem;
+
 		// ---- the base set in user data, updated online -------------------------------
 
 		// a GitHub that serves one srconfigs commit: its commit and its
@@ -75,21 +77,10 @@ namespace p2sr::tests {
 			return { &fake_fetch, &github, "P2SR-Client/test", now, nullptr };
 		}
 
-		std::vector< std::string > folder_names( const std::string& folder ) {
-			std::vector< std::string > names;
-			std::error_code            error;
-
-			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ), error ) )
-				names.push_back( entry.path( ).filename( ).u8string( ) );
-
-			std::sort( names.begin( ), names.end( ) );
-			return names;
-		}
-
 		// a shipped base set of srconfigs' routes from commit at committed_at.
 		bool write_shipped( const std::string& folder, const char* commit, std::int64_t committed_at ) {
 			std::error_code error;
-			std::filesystem::remove_all( std::filesystem::u8path( folder ), error );
+			fs::remove_all( fs::u8path( folder ), error );
 
 			return write_base( srconfigs_routes( ), { commit, committed_at }, folder );
 		}
@@ -105,7 +96,7 @@ namespace p2sr::tests {
 			upstream::install_t installed;
 			if( !( install_base( shipped.c_str( ), user_data.c_str( ), installed ) && installed.m_sets >= 15 &&
 			       installed.m_updated == installed.m_sets && installed.m_problem.empty( ) &&
-			       folder_names( base ) == folder_names( shipped ) &&
+			       names_in( fs::u8path( base ) ) == names_in( fs::u8path( shipped ) ) &&
 			       base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base ) )
 				return false;
 
@@ -165,11 +156,11 @@ namespace p2sr::tests {
 			       manifest.m_committed_at == 2000 ) )
 				return false;
 
-			if( !( folder_names( base ) ==
+			if( !( names_in( fs::u8path( base ) ) ==
 			       std::vector< std::string >{ "sp_a2_column_blocker.viewsnaps.json", upstream::manifest_file } ) )
 				return false;
 
-			if( !( folder_names( user_data + "/viewsnaps" ) ==
+			if( !( names_in( fs::u8path( user_data + "/viewsnaps" ) ) ==
 			       std::vector< std::string >{ "base", "update.json", "user" } ) )
 				return false;
 
@@ -222,7 +213,7 @@ namespace p2sr::tests {
 			       installed.m_updated == installed.m_sets &&
 			       upstream::read_manifest( base, base_upstream, manifest ) &&
 			       manifest.m_commit == "3333333333333333333333333333333333333333" &&
-			       folder_names( base ) == folder_names( shipped ) ) )
+			       names_in( fs::u8path( base ) ) == names_in( fs::u8path( shipped ) ) ) )
 				return false;
 
 			return true;
@@ -241,7 +232,7 @@ namespace p2sr::tests {
 			// the player's own routes, which must survive every update.
 			const std::string user_file = user_data + "/viewsnaps/user/sp_a2_bts3.viewsnaps.json";
 			std::error_code   error;
-			std::filesystem::create_directories( std::filesystem::u8path( user_data + "/viewsnaps/user" ), error );
+			fs::create_directories( fs::u8path( user_data + "/viewsnaps/user" ), error );
 			if( !( write_file( user_file, "{ \"version\": 3, \"routes\": [] }\n" ) ) )
 				return false;
 
@@ -255,13 +246,6 @@ namespace p2sr::tests {
 			return read_text( user_file ) == "{ \"version\": 3, \"routes\": [] }\n";
 		}
 
-		os::http_response_t offline_fetch( void*, const os::http_request_t& ) {
-			os::http_response_t response;
-			response.m_status = os::http_status_t::network_error;
-
-			return response;
-		}
-
 		// the update failed saying why, and base/ is the shipped one with nothing left beside it.
 		bool base_unchanged( const upstream::result_t& result, const char* problem, const std::string& user_data,
 		                     const std::string& bts3 ) {
@@ -272,7 +256,7 @@ namespace p2sr::tests {
 			       upstream::read_manifest( base, base_upstream, manifest ) &&
 			       manifest.m_commit == "1111111111111111111111111111111111111111" &&
 			       read_text( base + "/sp_a2_bts3.viewsnaps.json" ) == bts3 &&
-			       folder_names( user_data + "/viewsnaps" ) == std::vector< std::string >{ "base", "update.json" };
+			       names_in( fs::u8path( user_data + "/viewsnaps" ) ) == std::vector< std::string >{ "base", "update.json" };
 		}
 
 		// a download that fails anywhere leaves base/ as it was, says why, and
@@ -337,10 +321,10 @@ namespace p2sr::tests {
 		}
 
 		// a folder with a file in it, which can be listed.
-		std::filesystem::path folder_with_file( const std::string& folder ) {
-			const std::filesystem::path path = std::filesystem::u8path( folder );
-			std::error_code             error;
-			std::filesystem::create_directories( path, error );
+		fs::path folder_with_file( const std::string& folder ) {
+			const fs::path  path = fs::u8path( folder );
+			std::error_code error;
+			fs::create_directories( path, error );
 			write_file( ( path / "inside.txt" ).u8string( ), "x" );
 
 			return path;
@@ -360,16 +344,16 @@ namespace p2sr::tests {
 				return false;
 
 			// an empty folder has the new file's name: a file can't be moved over it, but it can be deleted first.
-			const std::filesystem::path taken = std::filesystem::u8path( base ) / map;
-			std::error_code             error;
-			std::filesystem::remove( taken, error );
-			std::filesystem::create_directory( taken, error );
+			const fs::path  taken = fs::u8path( base ) / map;
+			std::error_code error;
+			fs::remove( taken, error );
+			fs::create_directory( taken, error );
 
 			// a folder in each stays open until the end.
-			const std::filesystem::directory_iterator old_open{ folder_with_file( base + "/old" ) };
-			const std::filesystem::directory_iterator new_open{ folder_with_file( fresh + "/new" ) };
-			std::string                               problem;
-			const bool                                replaced = upstream::replace_set( base, fresh, problem );
+			const fs::directory_iterator old_open{ folder_with_file( base + "/old" ) };
+			const fs::directory_iterator new_open{ folder_with_file( fresh + "/new" ) };
+			std::string                  problem;
+			const bool                   replaced = upstream::replace_set( base, fresh, problem );
 			if( !replaced )
 				std::printf( "  %s\n", problem.c_str( ) );
 
@@ -378,7 +362,7 @@ namespace p2sr::tests {
 
 			return replaced && problem.empty( ) && upstream::read_manifest( base, base_upstream, manifest ) &&
 			       manifest.m_commit == newer && read_text( base + "/" + map ).find( "2222222" ) != std::string::npos &&
-			       folder_names( base ) == std::vector< std::string >{ "new", map, upstream::manifest_file };
+			       names_in( fs::u8path( base ) ) == std::vector< std::string >{ "new", map, upstream::manifest_file };
 		}
 
 		// a set that can't be replaced as a whole has no manifest, so nobody takes it for one: the shipped one is read,
@@ -397,8 +381,8 @@ namespace p2sr::tests {
 			// a folder with something in it has the name of a file of the new set.
 			const std::string name = base + "/sp_a2_column_blocker.viewsnaps.json";
 			std::error_code   error;
-			std::filesystem::remove( std::filesystem::u8path( name ), error );
-			const std::filesystem::path taken = folder_with_file( name );
+			fs::remove( fs::u8path( name ), error );
+			const fs::path taken = folder_with_file( name );
 
 			fake_srconfigs_t   github = make_srconfigs( "2222222222222222222222222222222222222222",
 			                                            "1970-01-01T00:33:20Z", column_blocker_only( ) );
@@ -410,14 +394,14 @@ namespace p2sr::tests {
 
 			const bool none = !upstream::read_manifest( base, base_upstream, manifest ) &&
 			                  base_to_read( shipped.c_str( ), user_data.c_str( ) ) == shipped &&
-			                  folder_names( user_data + "/viewsnaps" ) ==
+			                  names_in( fs::u8path( user_data + "/viewsnaps" ) ) ==
 			                      std::vector< std::string >{ "base", "update.json" };
 
 			// it is gone at the next start.
-			std::filesystem::remove_all( taken, error );
+			fs::remove_all( taken, error );
 			const bool again = install_base( shipped.c_str( ), user_data.c_str( ), installed ) &&
 			                   installed.m_updated == installed.m_sets &&
-			                   folder_names( base ) == folder_names( shipped ) &&
+			                   names_in( fs::u8path( base ) ) == names_in( fs::u8path( shipped ) ) &&
 			                   base_to_read( shipped.c_str( ), user_data.c_str( ) ) == base;
 
 			return refused && none && again;
@@ -475,26 +459,26 @@ namespace p2sr::tests {
 		bool test_base_update_live( ) {
 			std::error_code error;
 
-			if( !std::filesystem::exists( "p2sr_live_tests", error ) )
+			if( !fs::exists( "p2sr_live_tests", error ) )
 				return true;
 
 			// an installed set older than any commit.
 			TempFolder        root{ "viewsnaps_update_live" };
 			const std::string user_data = root.file( "user data" );
 			const std::string base      = installed_base( user_data.c_str( ) );
-			std::filesystem::create_directories( std::filesystem::u8path( base ), error );
+			fs::create_directories( fs::u8path( base ), error );
 			write_file( base + "/" + upstream::manifest_file,
 			            upstream::write_manifest( base_upstream, { "0000000000000000000000000000000000000000", 1 } ) );
 
 			// ask the real GitHub.
 			upstream::result_t        result;
 			const upstream::options_t options{ nullptr, nullptr, "P2SR-Client/live-test", unix_time( ), nullptr };
-			const bool                ok     = update_base( user_data.c_str( ), options, result );
+			const bool                passed = update_base( user_data.c_str( ), options, result );
 			const std::size_t         routes = read_route_folder( base, true ).size( );
-			std::printf( "  live update: %s, %s, %zu routes%s%s\n", ok ? "ok" : "failed", result.m_commit.c_str( ),
+			std::printf( "  live update: %s, %s, %zu routes%s%s\n", passed ? "ok" : "failed", result.m_commit.c_str( ),
 			             routes, result.m_problem.empty( ) ? "" : ": ", result.m_problem.c_str( ) );
 
-			return ok && result.m_updated && routes >= 15;
+			return passed && result.m_updated && routes >= 15;
 		}
 
 		constexpr test_t tests[]{

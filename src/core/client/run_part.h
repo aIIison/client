@@ -155,7 +155,7 @@ namespace p2sr {
 		void                show_takeover_state( );
 
 		// run_start.cpp: the steps of a start, a level start and a map load.
-		bool partner_ready( ) const;
+		bool partner_ready( ) const;  // the coop partner is in the session, ready for a map
 		void forget_start_map( );
 		bool start_chamber( const char* map, const char* );
 		bool restart_now( const char*, const char* );

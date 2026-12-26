@@ -1,24 +1,15 @@
 #include "run/start_moment.h"
 
 #include "text.h"
+#include "vector_maths.h"
 
 #include <algorithm>
-#include <cmath>
 #include <string_view>
 
 namespace p2sr::instant_restart {
 	namespace {
 		// no elevator or lift lets the player this far from the spawn.
 		constexpr float free_distance{ 48.0f };
-
-		// over the ground: an elevator moves the player only up and down.
-		float walked( const vector_t& from, const vector_t& to ) noexcept {
-			return std::hypot( to.m_x - from.m_x, to.m_y - from.m_y );
-		}
-
-		bool ends_with( std::string_view text, std::string_view end ) noexcept {
-			return text.size( ) >= end.size( ) && text.substr( text.size( ) - end.size( ) ) == end;
-		}
 	}
 
 	// the game's maps write an input's name in any case.
@@ -71,8 +62,9 @@ namespace p2sr::instant_restart {
 		if( m_drops )
 			return;
 
-		// that far in one frame is a teleport, which says nothing about this start.
-		if( walked( m_last, player.m_position ) >= free_distance ) {
+		// that far in one frame is a teleport, which says nothing about this start. only what the player moves over the
+		// ground counts: an elevator moves them up and down.
+		if( across( m_last, player.m_position ) >= free_distance ) {
 			stop( );
 			return;
 		}
@@ -80,7 +72,7 @@ namespace p2sr::instant_restart {
 		m_last = player.m_position;
 
 		// they walked away, so nothing held them.
-		if( walked( m_spawn, player.m_position ) >= free_distance )
+		if( across( m_spawn, player.m_position ) >= free_distance )
 			found( 0 );
 	}
 

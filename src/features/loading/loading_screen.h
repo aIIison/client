@@ -56,7 +56,7 @@ namespace p2sr::loading {
 	std::int32_t continued_percent( float base, std::int32_t percent ) noexcept;
 
 	// how often the screen presents during a load at most: 60 a second.
-	inline constexpr std::int64_t present_interval_us{ 16667 };
+	inline constexpr std::int64_t present_interval_us{ step_interval_us };
 
 	// how one load went, in microseconds from its start: the engine's
 	// progress calls, the longest gap between two of them (the longest the

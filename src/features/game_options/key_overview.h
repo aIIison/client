@@ -59,7 +59,7 @@ namespace p2sr::game_options {
 	struct key_text_t {
 		std::string m_label;  // "Jump", "Fullbright: toggle", a custom action's name
 		std::string m_where;  // a setting bind's section; empty for "Settings"
-		// one of the page's own key rows has it (a setting bind with a row of its own, as Slow walk's, is set up there)
+		// one of the page's own key rows has it (a setting bind with a row of its own, as Slow walk's, is set up there).
 		bool m_own{ };
 	};
 

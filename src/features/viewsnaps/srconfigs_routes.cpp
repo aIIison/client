@@ -60,6 +60,18 @@ namespace p2sr::viewsnaps {
 			return titles;
 		}
 
+		// the title of the section a line is in; empty above the first.
+		std::string title_above( const std::vector< std::pair< std::size_t, std::string > >& titles, std::size_t line ) {
+			std::string above;
+
+			for( const auto& [ title_line, title ] : titles ) {
+				if( title_line <= line )
+					above = title;
+			}
+
+			return above;
+		}
+
 		// viewsnap <from pitch> <from yaw> <to pitch> <to yaw> [minisnap=0] [minisnap_size=2].
 		bool read_snap( const std::vector< std::string >& words, snap_step_t& step ) {
 			step.m_kind = snap_kind_t::snap;
@@ -245,9 +257,8 @@ namespace p2sr::viewsnaps {
 
 					at += 2;
 				}
-				else {
+				else
 					break;
-				}
 			}
 
 			return !route.m_places.m_maps.empty( ) && at < words.size( );
@@ -343,11 +354,7 @@ namespace p2sr::viewsnaps {
 
 			// none yet: a new one, named by the section title above the line.
 			if( !into ) {
-				for( const auto& [ title_line, title ] : titles ) {
-					if( title_line <= command.m_line )
-						route.m_name = title;
-				}
-
+				route.m_name    = title_above( titles, command.m_line );
 				route.m_builtin = true;
 				routes.push_back( std::move( route ) );
 				into = &routes.back( );

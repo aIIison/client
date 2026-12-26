@@ -8,6 +8,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -17,6 +18,7 @@
 #include <mutex>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 // the demos folder and the index stay in step: every row leads to a file, and every demo has a row, whatever goes wrong
@@ -90,14 +92,10 @@ namespace p2sr::tests {
 		// every demo in the folder, in order, named as the index names one.
 		std::vector< std::string > files( const recording_rig_t& rig ) {
 			std::vector< std::string > names;
-			std::error_code            error;
 
-			for( const fs::directory_entry& entry : fs::recursive_directory_iterator( demos_folder( rig ), error ) ) {
-				if( entry.is_regular_file( error ) && entry.path( ).extension( ) == ".dem" )
-					names.push_back( entry.path( ).lexically_relative( demos_folder( rig ) ).generic_u8string( ) );
-			}
-
-			std::sort( names.begin( ), names.end( ) );
+			for( std::string& file : files_below( demos_folder( rig ) ) )
+				if( ends_with( file, ".dem" ) )
+					names.push_back( std::move( file ) );
 
 			return names;
 		}
@@ -147,7 +145,7 @@ namespace p2sr::tests {
 		}
 
 		void finish_run( recording_rig_t& rig, std::int32_t ticks ) {
-			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, 1.0f / 60.0f, ticks / 60.0 } );
+			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, ticks, default_interval_per_tick, ticks / 60.0 } );
 			rig.m_demos.flush( );
 		}
 
@@ -519,6 +517,15 @@ namespace p2sr::tests {
 			return along && closed;
 		}
 
+		// the file somebody has open.
+		std::ifstream g_held;
+
+		// Windows opens the file once it is there, and lets nobody rename or delete it.
+		void hold_open( const std::string& file ) {
+			while( !g_held.is_open( ) )
+				g_held.open( fs::u8path( file ), std::ios::binary );
+		}
+
 		// another program has a finished attempt's file open while the client closes and starts again: the demo is there
 		// once, with its row and its time.
 		bool test_held_open( ) {
@@ -530,21 +537,15 @@ namespace p2sr::tests {
 			fs::create_directories( recording, error );
 			rig.m_recorder.m_folder = recording;
 
-			// Windows opens the file once it is there, and lets nobody rename or delete it.
-			static std::ifstream held;
-
 			if( !start_game( rig ) )
 				return false;
 
 			begin_map( rig, second_map );
 			const std::string file = rig.m_recorder.file_path( );
-			rig.m_demos.files( ).post( [ file ] {
-				while( !held.is_open( ) )
-					held.open( fs::u8path( file ), std::ios::binary );
-			} );
+			rig.m_demos.files( ).post( [ file ] { hold_open( file ); } );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 665, 565, true } );
 			const bool closed_held = start_again( rig );
-			held.close( );
+			g_held.close( );
 
 			const bool started = start_again( rig );
 			const bool filed   = holds( rig, { "sp_a1_intro2_20231114-221320_9-41.dem" } );
@@ -694,11 +695,7 @@ namespace p2sr::tests {
 			                                                                              demos::file_name( second_map, now, -1 ) };
 			const std::vector< std::string > named = rows( rig );
 			const bool                       index = named.size( ) == 3;
-			std::error_code                  error;
-			std::size_t                      left = 0;
-
-			for( const fs::directory_entry& entry : fs::directory_iterator( recording, error ) )
-				left += entry.exists( error ) ? 1 : 0;
+			const std::size_t                left  = names_in( recording ).size( );
 
 			if( !( own_name && ended && kept && index && left == 2 ) ) {
 				std::printf( "  own_name=%d ended=%d kept=%d index=%d left=%u\n", own_name, ended, kept, index,

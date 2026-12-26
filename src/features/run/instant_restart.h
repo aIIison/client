@@ -150,7 +150,7 @@ namespace p2sr::instant_restart {
 		void give_up( const char* why );
 		void load_level( );
 
-		static bool stand_still( void* context, std::int32_t tick, player_command_t& command );
+		bool stand_still( std::int32_t tick, player_command_t& command ) const;
 
 		sources_t    m_sources{ };
 		setting_id_t m_lead_setting{ invalid_setting };

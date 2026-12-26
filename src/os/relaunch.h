@@ -23,6 +23,9 @@ namespace p2sr::os {
 	// false with the reason in problem when it couldn't start.
 	bool relaunch_after_exit( std::uint32_t& id, std::string& problem );
 
+	// how long the boot step gives the game before.
+	inline constexpr std::uint32_t previous_game_wait_ms{ 120000 };
+
 	// the boot step: a restart's new process waits here until the game it
 	// replaces has exited, at most timeout_ms. true when none was named or
 	// it exited; false with the reason in problem when it didn't in time.

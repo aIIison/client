@@ -60,9 +60,8 @@ namespace p2sr::sandbox {
 			map.m_size = static_cast< std::int64_t >( 2 + index * 13 % 90 ) * 1024 * 1024;
 
 			// past the first names, two words and a number.
-			if( index < std::size( names ) ) {
+			if( index < std::size( names ) )
 				map.m_name = names[ index ];
-			}
 			else {
 				map.m_name = std::string( first_words[ index % std::size( first_words ) ] ) + " " +
 				             last_words[ index % std::size( last_words ) ] + " " + std::to_string( index );
@@ -301,8 +300,8 @@ namespace p2sr::sandbox {
 	}
 
 	os::http_response_t SampleWorkshop::paint_picture( const os::http_request_t& request ) {
-		constexpr std::int32_t width{ 320 };
-		constexpr std::int32_t height{ 180 };
+		constexpr std::int32_t width{ sample_picture_width };
+		constexpr std::int32_t height{ sample_picture_height };
 
 		const auto  seed = std::strtoull( request.m_url + std::strlen( first_address ), nullptr, 10 );
 		std::string pixels( static_cast< std::size_t >( width * height * 4 ), '\xFF' );

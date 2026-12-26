@@ -1,5 +1,7 @@
 #pragma once
 
+#include "steam/steam_api.h"
+
 #include <cstdint>
 
 // the signed-in Steam account, read at startup through the Steam API's flat exports, so it is known in the main menu
@@ -13,13 +15,12 @@ namespace p2sr {
 
 	class SteamUser {
 	public:
-		// SteamAPI_SteamUser_v021: the ISteamUser021 interface, null until the game has initialised Steam.
-		using user_fn_t = void* (*)( );
+		// null until the game has initialised Steam.
+		using user_fn_t = decltype( &sdk::SteamUser );
 
-		// SteamAPI_ISteamUser_GetSteamID: the CSteamID as a plain 64-bit value in edx:eax. GetSteamID itself returns it
-		// through a hidden pointer that MSVC and GCC place differently. the export makes that call inside steam_api,
-		// built for its own OS, so it is cdecl on Windows and Linux alike.
-		using steam_id_fn_t = std::uint64_t ( * )( void* user );
+		// the flat export and not the interface's own method, which returns the ID through a hidden pointer that MSVC
+		// and GCC place differently.
+		using steam_id_fn_t = decltype( &sdk::ISteamUser::GetSteamID );
 
 		using fallback_fn_t = std::uint64_t ( * )( const void* context );
 

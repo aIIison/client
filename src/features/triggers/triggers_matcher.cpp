@@ -279,7 +279,7 @@ namespace p2sr::triggers {
 		}
 	}
 
-	// ---- the events -----------------------------------------------------------------
+	// -- the events --
 
 	void Matcher::on_level_start( std::int32_t tick ) {
 		if( !m_active )
@@ -348,7 +348,7 @@ namespace p2sr::triggers {
 		fire_kind( rule_kind_t::crouch_fly, player, tick );
 	}
 
-	// ---- savestates -----------------------------------------------------------------
+	// -- savestates --
 
 	void Matcher::save_progress( progress_t& progress ) const noexcept {
 		progress.m_revision = m_revision;
@@ -374,7 +374,7 @@ namespace p2sr::triggers {
 		return true;
 	}
 
-	// ---- every frame ----------------------------------------------------------------
+	// -- every frame --
 
 	void Matcher::on_state( const game_state_t& state ) {
 		if( !m_active )
@@ -402,7 +402,7 @@ namespace p2sr::triggers {
 		}
 	}
 
-	// ---- what the engine sends --------------------------------------------------------
+	// -- what the engine sends --
 
 	void Matcher::on_level_start_event( const level_start_event_t& event ) {
 		on_level_start( event.m_tick );

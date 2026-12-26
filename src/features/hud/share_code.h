@@ -51,7 +51,7 @@ namespace p2sr::share {
 	std::string base64_encode( const std::string& bytes );
 	bool        base64_decode( const std::string& text, std::string& bytes );
 
-	// ---- files ----
+	// -- files --
 
 	// <user data>/shared, where shared files are saved and listed.
 	std::string folder( const char* user_data );

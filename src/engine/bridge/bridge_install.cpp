@@ -114,18 +114,18 @@ namespace p2sr {
 			return;
 		}
 
-		m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &StatusCommand );
+		m_commands.add( "p2sr_status", "Print the client's state, its features and every problem.", &status_command );
 
 		if( m_trace )
 			m_commands.add( "p2sr_trace",
 			                "Record frame times; p2sr_trace 0 writes logs/frame_metrics.csv in the user data folder.",
-			                &TraceCommand );
+			                &trace_command );
 
 		m_debug.add( );
 		m_commands.add( "p2sr_challenge_mode",
 		                "Start a challenge mode run of a chamber the way the game's challenge mode menu does: "
 		                "p2sr_challenge_mode <map>.",
-		                &ChallengeModeCommand );
+		                &challenge_mode_command );
 
 		connect_variables( );
 
@@ -263,7 +263,7 @@ namespace p2sr {
 			SceneDepth::sources_t sources{ };
 			sources.m_materials       = m_material_system;
 			sources.m_lines           = m_screen_lines;
-			sources.m_project         = &SceneFrame;
+			sources.m_project         = &scene_frame;
 			sources.m_project_context = this;
 
 			if( !m_scene_depth.install( sources, problem ) && problem )
@@ -572,7 +572,7 @@ namespace p2sr {
 
 		// the console's callbacks and commands.
 		if( m_variable_callback && m_interfaces.cvar( ) )
-			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &VariableChanged );
+			m_interfaces.cvar( )->RemoveGlobalChangeCallback( &variable_changed );
 
 		m_variable_callback = false;
 		m_variable_listener = nullptr;

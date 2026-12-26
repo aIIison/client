@@ -57,7 +57,7 @@ namespace p2sr::hud {
 
 		// the scalars and objects element_fields builds, and whatever a
 		// kept element holds.
-		void write_value( json::writer_t& writer, const json::value_t& value ) {
+		void write_value( json::Writer& writer, const json::value_t& value ) {
 			switch( value.m_type ) {
 			case json::type_t::null:
 				writer.null( );
@@ -121,7 +121,7 @@ namespace p2sr::hud {
 		}
 
 		// one layout's name and elements, each only when there is one.
-		void write_layout( json::writer_t& writer, const stored_layout_t& layout ) {
+		void write_layout( json::Writer& writer, const stored_layout_t& layout ) {
 			writer.begin_object( );
 
 			if( !layout.m_name.empty( ) )
@@ -197,7 +197,7 @@ namespace p2sr::hud {
 	}
 
 	std::string write_layouts( const stored_layouts_t& layouts ) {
-		json::writer_t writer;
+		json::Writer writer;
 		writer.begin_object( );
 		writer.member( "version", layouts_file_version );
 		writer.key( "layouts" );

@@ -19,17 +19,10 @@ namespace p2sr {
 
 		// a delta or a dash: before the player is there, or without the same player
 		// in the comparison, there is none, and it is never gold.
-		std::int64_t centiseconds{ };
-		const bool   known = view.m_reached &&
-		                   timer::delta_centiseconds( pill.m_ticks, pill.m_compare, centiseconds, interval_per_tick );
-		if( !known ) {
-			copy_text( view.m_text, display::missing_text );
-			return;
-		}
-
-		view.m_gold = pill.m_gold;
-
-		timer::format_delta_centiseconds( centiseconds, view.m_text, sizeof( view.m_text ) );
+		bool behind{ };
+		view.m_gold = display::format_gap( pill.m_ticks, pill.m_compare, view.m_text, sizeof( view.m_text ), behind,
+		                                   interval_per_tick ) &&
+		              pill.m_gold;
 	}
 
 	void pill_fields( std::size_t blue_offset, std::size_t orange_offset, ui_field_t* fields ) noexcept {

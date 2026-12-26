@@ -1,13 +1,12 @@
-// the held folders, and the look-up of a path in them.
 #include "held_files.h"
 
 #include "text.h"
 
-#include <algorithm>
 #include <filesystem>
 #include <mutex>
 #include <utility>
 
+// the held folders, and the look-up of a path in them.
 namespace p2sr {
 	namespace {
 		// a held folder's files by their folded path.
@@ -19,9 +18,7 @@ namespace p2sr {
 		// one spelling for every way to write a path: '/' between its parts, no "..", and no case, which Windows
 		// ignores too.
 		std::string folded( const std::string& path ) {
-			std::string text = lowercase( path );
-			std::replace( text.begin( ), text.end( ), '\\', '/' );
-
+			const std::string text = forward_slashes( lowercase( path ) );
 			return std::filesystem::u8path( text ).lexically_normal( ).generic_u8string( );
 		}
 	}

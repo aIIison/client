@@ -2,6 +2,7 @@
 
 #include "console_commands.h"
 #include "mod_loader.h"
+#include "tier1/convar.h"
 
 #include <cstddef>
 #include <memory>
@@ -15,7 +16,7 @@ namespace p2sr {
 	// sees the engine's ConVar layout or allocator. game thread only.
 	class EngineModConsole final : public mods::ModConsole {
 	public:
-		static constexpr std::size_t max_arguments{ 64 };  // CCommand's own limit
+		static constexpr std::size_t max_arguments{ sdk::CCommand::COMMAND_MAX_ARGC };
 
 		explicit EngineModConsole( ConsoleCommandRegistry& registry ) noexcept;
 		~EngineModConsole( ) override;

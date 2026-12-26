@@ -26,13 +26,12 @@
 		}
 		.left { flex: 0 0 34%; min-width: 0dp; }
 		.right { flex: 1 1 0dp; min-width: 0dp; }
+		.result-status { transition: color 0.12s quadratic-out; }
 		.result-status:hover { color: #FFFFFF; }
 		.finish-head .right { gap: 20dp; align-items: center; }
 		.clock { flex: 1 1 0dp; }
 		.records { gap: 6dp; min-width: 178dp; }
 		.records .stat-line { gap: 12dp; }
-		.note { color: #B4B9C1; font-size: 13dp; gap: 8dp; }
-		.note.problem { color: #FF9A4D; }
 		.finish-tabs, .map-choice { height: 40dp; margin-bottom: 8dp; }
 		.map-choice .dropdown { width: 100%; }
 		.map-choice .dropdown-button {
@@ -48,16 +47,7 @@
 		.map-choice .dropdown-button img { right: -2dp; }
 		.map-choice .dropdown-button:hover, .map-choice .dropdown-button.open { color: #5B9DFF; }
 		.finish-tabs { gap: 28dp; }
-		.finish-tab {
-			color: #9BA1AB;
-			font-size: 16dp;
-			font-weight: 600;
-			line-height: 36dp;
-			border-bottom: 2dp #00000000;
-			transition: color border-color 0.12s quadratic-out;
-		}
-		.finish-tab:hover { color: #FFFFFF; }
-		.finish-tab.active { color: #78AFFF; border-bottom-color: #5B9DFF; }
+		.finish-tabs .tabs { flex: 0 0 180dp; }
 		.scroll { min-height: 0dp; overflow-y: auto; flex: 0 1 auto; }
 		.results { flex: 1 1 0dp; min-height: 0dp; }
 		.table, .table-head { margin: 0dp -10dp; }
@@ -78,23 +68,22 @@
 		.board .col-num { flex-basis: 54dp; }
 		.board .board-rows .board-row { height: 48dp; gap: 0dp; border-top-width: 0dp; border-bottom-width: 0dp; border-right-width: 0dp; }
 		.table-row.picked { background-color: #5B9DFF1F; }
-		.table-row.picked .col-num, .table-row.picked .col-name, .table-row.picked .col-time { color: #78AFFF; }
+		.table-row.picked .col-num, .table-row.picked .col-name, .table-row.picked .col-time { color: #5B9DFF; }
 		.table-row.picked .col-name { font-weight: 600; }
-		.table-row.current .col-num { color: #78AFFF; }
+		.table-row.current .col-num { color: #5B9DFF; }
 		.portrait { position: relative; width: 28dp; height: 28dp; margin-right: 12dp; }
 		.portrait .avatar-pic { width: 28dp; height: 28dp; background-color: #2C3038; border-radius: 4dp; overflow: hidden; }
 		.portrait img { width: 28dp; height: 28dp; }
 		.portrait .friend-badge { width: 11dp; height: 11dp; right: -4dp; bottom: -4dp; border-radius: 7dp; }
 		.portrait .friend-badge img { width: 11dp; height: 11dp; }
 		.watch-slot { flex: 0 0 30dp; margin-left: 12dp; }
-		.watch-slot img { width: 16dp; height: 16dp; image-color: #9BA1AB; }
-		.watch-slot:hover img { image-color: #78AFFF; }
-		.board .note, .split-info { margin-top: 14dp; }
+		.note { gap: 8dp; }
+		.split-info { margin-top: 14dp; }
 		/* either tab's tools: one goes as the other comes, at the right end. */
 		.tab-tools { margin-left: auto; }
 		.board-tools { gap: 8dp; }
 		.board-tool.filter { gap: 8dp; margin-right: 6dp; }
-		.board-tool.active { background-color: #5B9DFF20; color: #78AFFF; }
+		.board-tool.active { background-color: #5B9DFF1F; color: #5B9DFF; }
 		.board .table { gap: 0dp; }
 		/* the Splits tab's rows are the theme's table rows, like the lists
 		   beside them, with the timer's split cells in them. */
@@ -119,7 +108,7 @@
 		@media (max-width: 1100dp) {
 			.finish-window { padding: 24dp; gap: 22dp; }
 			.finish-head, .finish-body { gap: 32dp; }
-			.clock .stat.large .stat-value { font-size: 44dp; }
+			.clock .stat.large .stat-value { font-size: 40dp; }
 			.clock, .finish-head .right { gap: 12dp; }
 			.finish-tabs { gap: 20dp; }
 			.col-time, .col-count { flex-basis: 82dp; }
@@ -132,7 +121,7 @@
 			.board-tool { font-size: 12dp; padding: 0dp 5dp; }
 			.board-tools { gap: 3dp; }
 			.board-tool.filter { margin-right: 0dp; gap: 4dp; }
-			.table-row .col-name, .table-row .col-time, .finish-tab { font-size: 14dp; }
+			.table-row .col-name, .table-row .col-time { font-size: 14dp; }
 			.finish-tabs { gap: 16dp; }
 			.records { min-width: 146dp; }
 			.records .stat-line { font-size: 12dp; gap: 8dp; }
@@ -176,7 +165,7 @@
 					</div>
 				</div>
 				<div class="column records">
-					<div class="stat-line"><span>{{ pb_label }}</span><span class="stat-line-value">{{ pb }}</span></div>
+					<div class="stat-line"><span>{{ pb_label }}</span><span class="stat-line-value" data-class-empty="pb == '—'">{{ pb }}</span></div>
 					<div class="stat-line"><span>World record</span><span class="stat-line-value" data-class-empty="!board_known">{{ world_record }}</span></div>
 					<div class="stat-line"><span>Board rank</span><span class="stat-line-value" data-class-empty="!board_known"><rank-label data-attr-rank="rank"/></span></div>
 				</div>
@@ -204,8 +193,10 @@
 			<div class="column right">
 				<!-- the Leaderboard and Splits tabs, with each one's tools -->
 				<div class="row finish-tabs">
-					<div class="finish-tab" data-class-active="board_tab == 0" data-event-click="tab(0)">Leaderboard</div>
-					<div class="finish-tab" data-class-active="board_tab == 1" data-event-click="tab(1)">Splits</div>
+					<div class="segmented tabs">
+						<div class="segment" data-class-selected="board_tab == 0" data-event-click="tab(0)">Leaderboard</div>
+						<div class="segment" data-class-selected="board_tab == 1" data-event-click="tab(1)">Splits</div>
+					</div>
 					<div class="row tab-tools">
 						<div class="row board-tools swap" data-class-hidden="board_tab != 0">
 							<div class="row board-tool filter" data-class-active="friends_only" data-class-disabled="!steam" data-event-click="friends()">
@@ -252,13 +243,13 @@
 								</div>
 							</div>
 							<span class="col-time lead">{{ entry.time }}</span>
-							<span class="col-count">{{ entry.gap }}</span>
+							<span class="col-count" data-class-behind="entry.has_gap &amp;&amp; entry.gap_behind" data-class-ahead="entry.has_gap &amp;&amp; !entry.gap_behind" data-class-empty="!entry.has_gap">{{ entry.gap }}</span>
 							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.has_demo" data-event-click="watch_board(entry.place)" tip="Watch in-game"><img src="../../theme/icons/play.tga"/></icon-button></div>
 							<div class="watch-slot swap" data-class-hidden="board_coop"><icon-button class="button small icon-button ghost reveal" data-class-hidden="!entry.runner_has_video" data-event-click="video_board(entry.place, 0)" tip="Video"><img src="../../theme/icons/demo.tga"/></icon-button></div>
 						</div>
 						</div>
 					</div>
-					<span class="note swap" data-class-hidden="board_note == ''">{{ board_note }}</span>
+					<span class="empty-state swap" data-class-hidden="board_note == ''">{{ board_note }}</span>
 				</div>
 
 				<!-- the splits -->

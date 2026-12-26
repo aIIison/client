@@ -50,7 +50,7 @@ namespace p2sr::workshop {
 
 		// the question that is out, and how it was answered.
 		std::uint64_t         m_item{ };
-		std::uint64_t         m_query{ sdk::no_ugc_handle };
+		std::uint64_t         m_query{ sdk::k_UGCQueryHandleInvalid };
 		float                 m_waited{ };
 		bool                  m_answered{ };
 		bool                  m_good{ };

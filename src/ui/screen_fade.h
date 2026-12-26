@@ -2,13 +2,14 @@
 
 #include <cmath>
 
+// a screen's opacity as it fades in when it opens and out when it closes.
 namespace p2sr {
 	// how long a screen takes to fade all the way in or out: short
 	// enough that menus still feel instant.
 	inline constexpr double screen_fade_seconds{ 0.12 };
 
-	// a screen's opacity as it fades in when it opens and out when it closes; UiBackend applies it to
-	// the screen's document. times are in seconds. a new fade starts at 0, a closed screen.
+	// UiBackend applies the opacity to the screen's document. times are in seconds. a new fade starts at 0, a closed
+	// screen.
 	struct screen_fade_t {
 		float  m_from{ };
 		float  m_to{ };

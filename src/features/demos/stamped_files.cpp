@@ -11,17 +11,10 @@
 namespace p2sr::demos {
 	namespace {
 		namespace fs = std::filesystem;
-
-		void forward_slashes( std::string& path ) {
-			std::replace( path.begin( ), path.end( ), '\\', '/' );
-		}
 	}
 
 	std::string fold_path( const std::string& path ) {
-		std::string folded = lowercase( path );
-		forward_slashes( folded );
-
-		return folded;
+		return forward_slashes( lowercase( path ) );
 	}
 
 	// -- the game's files --
@@ -110,9 +103,7 @@ namespace p2sr::demos {
 			if( folded.compare( 0, folder.size( ), folder ) != 0 || folded[ folder.size( ) ] != '/' )
 				return false;
 
-			below = std::string( path ).substr( folder.size( ) + 1 );
-			forward_slashes( below );
-
+			below = forward_slashes( std::string( path ).substr( folder.size( ) + 1 ) );
 			return true;
 		}
 

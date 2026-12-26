@@ -230,7 +230,7 @@ namespace p2sr::tests {
 				double       m_track;
 			};
 
-			bool ok = true;
+			bool passed = true;
 
 			// each case: blocked for 5 ticks, then free.
 			for( const case_t& one :
@@ -260,11 +260,11 @@ namespace p2sr::tests {
 				if( !fell || !up ) {
 					std::printf( "    clock brush: %d at %.0f, lands %d: fell %d, track %.2f\n", one.m_entity,
 					             static_cast< double >( one.m_x ), one.m_lands, fell, rig.m_replay.track( ) );
-					ok = false;
+					passed = false;
 				}
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// it lands where the runner's bridge should be by then, and it isn't: released
@@ -505,20 +505,19 @@ namespace p2sr::tests {
 				never = never && exact.m_moved_to.m_y == 0.0f;
 			}
 
-			const bool ok = off > 0.0f && further > off && loaded > off && loaded < further && started == 0.0f && never;
-			if( !ok )
+			const bool passed = off > 0.0f && further > off && loaded > off && loaded < further && started == 0.0f && never;
+			if( !passed )
 				std::printf( "    clock aside: %.2f, on %.2f, loaded %.2f, started %.2f, exact %d\n",
 				             static_cast< double >( off ), static_cast< double >( further ),
 				             static_cast< double >( loaded ), static_cast< double >( started ), never );
 
-			return ok;
+			return passed;
 		}
 
 		// nothing hurts the partner while its run plays, also after a spawn set
 		// its damage afresh and at a track's end; a player it leaves can be hurt
 		// as before.
 		bool test_clock_no_damage( ) {
-
 			// in both modes.
 			for( const bool exact : { false, true } ) {
 				hold_rig_t rig;
@@ -771,13 +770,13 @@ namespace p2sr::tests {
 			const bool    read = replay_of( folder, "97172", "97171", 1, orange );
 			strikes_on_held( orange.m_strikes, orange.m_held );
 			const auto& strikes = orange.m_strikes;
-			const bool  ok      = read && strikes.size( ) >= 2 && strikes[ 0 ].m_tick == 1007 &&
-			                strikes[ 1 ].m_tick == 1010 &&
-			                std::all_of( strikes.begin( ), strikes.end( ), []( const demos::laser_strike_t& strike ) {
-				                return std::strcmp( strike.m_name, "turretLaser_laser_2" ) == 0;
-			                } );
+			const bool  passed  = read && strikes.size( ) >= 2 && strikes[ 0 ].m_tick == 1007 &&
+			                    strikes[ 1 ].m_tick == 1010 &&
+			                    std::all_of( strikes.begin( ), strikes.end( ), []( const demos::laser_strike_t& strike ) {
+				                    return std::strcmp( strike.m_name, "turretLaser_laser_2" ) == 0;
+			                    } );
 
-			if( !ok ) {
+			if( !passed ) {
 				std::printf( "    world record laser strikes: read %d, %zu on what orange held\n", read ? 1 : 0,
 				             strikes.size( ) );
 
@@ -787,13 +786,13 @@ namespace p2sr::tests {
 					             static_cast< double >( strike.m_end.m_z ) );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// a strike on what the run held comes on our laser's think as on the run's: whatever
 		// our laser's phase, the track plays 679 just before one, at most 2 ticks later.
 		bool test_clock_laser_phase( ) {
-			bool ok = true;
+			bool passed = true;
 
 			for( std::int32_t phase = 0; phase < static_cast< std::int32_t >( laser_think_ticks ); ++phase ) {
 				replay_demo_t         demo = walking_run( );
@@ -840,11 +839,11 @@ namespace p2sr::tests {
 				if( !on_think || late < 0.0 || late > 2.0 + 1e-9 ) {
 					std::printf( "    laser phase %d: on its think %d, %.2f ticks later\n", phase, on_think ? 1 : 0,
 					             late );
-					ok = false;
+					passed = false;
 				}
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// a walk with one required item of the body's from tick from to to.
@@ -876,26 +875,26 @@ namespace p2sr::tests {
 			rig->m_runner.m_known    = true;
 			rig->m_runner.m_position = { 1000.0f, 1000.0f, 1000.0f };
 			game.m_world( *rig );
-			bool ok = rig->m_replay.start( 1000 ) && on_time( *rig, 1000, 1049 );
+			bool passed = rig->m_replay.start( 1000 ) && on_time( *rig, 1000, 1049 );
 
 			// blocked at 650.
 			game.m_block( *rig );
 			rig->follow( 1050, 1150 );
-			ok = ok && rig->m_replay.track( ) == 650.0 && rig->m_replay.stand( ) == reason &&
-			     rig->m_replay.stood( ) > 90 && rig->command( 1151 ).m_forward == 0.0f;
+			passed = passed && rig->m_replay.track( ) == 650.0 && rig->m_replay.stand( ) == reason &&
+			         rig->m_replay.stood( ) > 90 && rig->command( 1151 ).m_forward == 0.0f;
 
 			// free again at our 1151.
 			game.m_free( *rig );
 			rig->follow( 1151, 1151 );
-			ok = ok && rig->m_replay.stand( ) == body_reason_t::none && rig->command( 1152 ).m_forward == 1.0f;
+			passed = passed && rig->m_replay.stand( ) == body_reason_t::none && rig->command( 1152 ).m_forward == 1.0f;
 			rig->follow( 1152, 1152 );
-			ok = ok && rig->m_replay.track( ) > 650.0;
+			passed = passed && rig->m_replay.track( ) > 650.0;
 
-			if( !ok )
+			if( !passed )
 				std::printf( "    clock body: %s fails (%s, track %.2f)\n", body_reason_name( reason ),
 				             body_reason_name( rig->m_replay.stand( ) ), rig->m_replay.track( ) );
 
-			return ok;
+			return passed;
 		}
 
 		void leave_world( hold_rig_t& ) {
@@ -1085,10 +1084,10 @@ namespace p2sr::tests {
 		// both, its shot isn't fired again as the partner goes on; a loaded clock fires it again. a step that was free
 		// as its command was given is taken.
 		bool test_clock_command_once( ) {
-			bool ok = true;
+			bool passed = true;
 
 			for( const std::int32_t frame : { 1, 2 } )
-				ok = command_once( frame ) && ok;
+				passed = command_once( frame ) && passed;
 
 			// its own shot on that tick may move its pair before the step is played
 			// (Bridge Gels).
@@ -1098,7 +1097,7 @@ namespace p2sr::tests {
 				std::printf( "    clock command once: with its pair gone %.2f, before %.2f\n",
 				             track_without_pair( 1054 ), track_without_pair( 1053 ) );
 
-			return ok && goes;
+			return passed && goes;
 		}
 
 		// nothing on the per tick path allocates: 1000 ticks standing at a link and

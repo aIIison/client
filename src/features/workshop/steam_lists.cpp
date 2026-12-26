@@ -14,10 +14,10 @@ namespace p2sr::workshop {
 
 		// Steam's results that mean its servers weren't reached: no connection, a timeout, not logged on, busy.
 		bool unreachable( std::int32_t result ) noexcept {
-			return result == 0 || result == 3 || result == 16 || result == 20 || result == 21 || result == 35;
+			return result == sdk::k_EResultNone || result == sdk::k_EResultNoConnection ||
+			       result == sdk::k_EResultTimeout || result == sdk::k_EResultServiceUnavailable ||
+			       result == sdk::k_EResultNotLoggedOn || result == sdk::k_EResultConnectFailed;
 		}
-
-		constexpr std::int32_t too_many_questions{ 84 };
 
 		// whether the tags, "Singleplayer,Puzzle", hold this one.
 		bool tagged( const char* tags, const char* tag ) {
@@ -28,9 +28,10 @@ namespace p2sr::workshop {
 
 		// a map that can be downloaded. not a collection, and nothing taken down.
 		bool playable( const sdk::SteamUGCDetails_t& item ) {
-			const bool there    = item.m_eResult == sdk::result_ok && !item.m_bBanned;
-			const bool map      = item.m_eFileType == 0 && item.m_nConsumerAppID == sdk::portal2_app;
-			const bool has_file = item.m_hFile != 0 && item.m_hFile != sdk::no_ugc_handle;
+			const bool there = item.m_eResult == sdk::k_EResultOK && !item.m_bBanned;
+			const bool map   = item.m_eFileType == sdk::k_EWorkshopFileTypeCommunity &&
+			                 item.m_nConsumerAppID == sdk::portal2_app;
+			const bool has_file = item.m_hFile != 0 && item.m_hFile != sdk::k_UGCHandleInvalid;
 
 			return there && map && has_file;
 		}
@@ -115,7 +116,7 @@ namespace p2sr::workshop {
 		m_waited      = 0.0f;
 		m_answered    = false;
 
-		if( m_query == sdk::no_ugc_handle )
+		if( m_query == sdk::k_UGCQueryHandleInvalid )
 			return false;
 
 		const std::uint64_t call = m_steam.m_send( m_steam.m_ugc( ), m_query );
@@ -135,22 +136,23 @@ namespace p2sr::workshop {
 		if( request.m_list == list_t::subscribed ) {
 			const auto account = static_cast< std::uint32_t >( m_steam.m_steam_id( m_steam.m_user( ) ) );
 
-			return m_steam.m_query_player( ugc, account, sdk::subscribed_items, sdk::items_ready_to_use,
-			                               sdk::newest_subscription_first, 0, sdk::portal2_app, page );
+			return m_steam.m_query_player( ugc, account, sdk::k_EUserUGCList_Subscribed, sdk::k_EUGCMatchingUGCType_Items_ReadyToUse,
+			                               sdk::k_EUserUGCListSortOrder_SubscriptionDateDesc, 0, sdk::portal2_app, page );
 		}
 
 		// everyone's maps: a search ranks them by how well they fit.
 		const bool   searching = request.m_search[ 0 ] != '\0';
-		std::int32_t order     = sdk::ranked_by_publication_date;
+		std::int32_t order     = sdk::k_EUGCQuery_RankedByPublicationDate;
 
 		if( searching )
-			order = sdk::ranked_by_text_search;
+			order = sdk::k_EUGCQuery_RankedByTextSearch;
 		else if( request.m_list == list_t::popular )
-			order = sdk::ranked_by_trend;
+			order = sdk::k_EUGCQuery_RankedByTrend;
 
-		const std::uint64_t query = m_steam.m_query_all( ugc, order, sdk::items_ready_to_use, 0, sdk::portal2_app, page );
+		const std::uint64_t query = m_steam.m_query_all( ugc, order, sdk::k_EUGCMatchingUGCType_Items_ReadyToUse, 0,
+		                                                 sdk::portal2_app, page );
 
-		if( query == sdk::no_ugc_handle )
+		if( query == sdk::k_UGCQueryHandleInvalid )
 			return query;
 
 		// only for one player, or only for two.
@@ -170,16 +172,10 @@ namespace p2sr::workshop {
 		return query;
 	}
 
-	// the question is over: its answer isn't wanted any more, and Steam forgets what it had for it.
+	// the question is over: its answer isn't wanted any more.
 	void SteamLists::drop_query( ) {
 		m_list_call.cancel( );
-
-		const std::uint64_t query = std::exchange( m_query, sdk::no_ugc_handle );
-		if( query == sdk::no_ugc_handle )
-			return;
-
-		if( sdk::ISteamUGC* const ugc = m_steam.m_ugc( ) )
-			m_steam.m_release( ugc, query );
+		workshop::drop_query( m_steam, m_query );
 	}
 
 	void SteamLists::read_subscriptions( ) {
@@ -198,13 +194,13 @@ namespace p2sr::workshop {
 
 	void SteamLists::on_list( const list_answer_t* answer ) {
 		m_answered = true;
-		m_result   = answer ? answer->m_eResult : 0;
+		m_result   = answer ? answer->m_eResult : sdk::k_EResultNone;
 		m_count    = answer ? answer->m_unNumResultsReturned : 0;
 		m_total    = answer ? answer->m_unTotalMatchingResults : 0;
 	}
 
 	void SteamLists::watch_query( float seconds ) {
-		if( m_query == sdk::no_ugc_handle )
+		if( m_query == sdk::k_UGCQueryHandleInvalid )
 			return;
 
 		if( m_answered ) {
@@ -224,12 +220,12 @@ namespace p2sr::workshop {
 			return;
 		}
 
-		if( m_result == too_many_questions ) {
+		if( m_result == sdk::k_EResultRateLimitExceeded ) {
 			fail_page( "Steam got too many questions. Try again in a minute." );
 			return;
 		}
 
-		if( m_result != sdk::result_ok ) {
+		if( m_result != sdk::k_EResultOK ) {
 			fail_page( "Steam didn't give the list (error " + std::to_string( m_result ) + ")." );
 			return;
 		}
@@ -296,7 +292,7 @@ namespace p2sr::workshop {
 
 	void SteamLists::name_local_maps( float seconds ) {
 		// a question that is out.
-		if( m_names_query != sdk::no_ugc_handle ) {
+		if( m_names_query != sdk::k_UGCQueryHandleInvalid ) {
 			m_names_waited += seconds;
 
 			if( m_names_answered )
@@ -340,14 +336,14 @@ namespace p2sr::workshop {
 		m_names_waited            = 0.0f;
 		m_names_answered          = false;
 
-		const bool made = m_names_query != sdk::no_ugc_handle;
+		const bool made = m_names_query != sdk::k_UGCQueryHandleInvalid;
 
 		if( !made || !m_names_call.wait( m_steam.m_send( ugc, m_names_query ), member_callback< &SteamLists::on_names >, this ) )
 			drop_names( true );
 	}
 
 	void SteamLists::on_names( const list_answer_t* answer ) {
-		const bool good = answer && answer->m_eResult == sdk::result_ok;
+		const bool good = answer && answer->m_eResult == sdk::k_EResultOK;
 
 		m_names_answered = true;
 		m_names_failed   = !good;
@@ -360,7 +356,7 @@ namespace p2sr::workshop {
 		for( std::uint32_t index = 0; ugc && index < m_names_count; ++index ) {
 			const bool read = m_steam.m_read( ugc, m_names_query, index, m_details.get( ) );
 
-			if( read && m_details->m_eResult == sdk::result_ok )
+			if( read && m_details->m_eResult == sdk::k_EResultOK )
 				m_here->learn( read_map( m_names_query, index ) );
 		}
 
@@ -379,12 +375,7 @@ namespace p2sr::workshop {
 		}
 
 		m_names_items.clear( );
-
-		const std::uint64_t   query = std::exchange( m_names_query, sdk::no_ugc_handle );
-		sdk::ISteamUGC* const ugc   = query != sdk::no_ugc_handle ? m_steam.m_ugc( ) : nullptr;
-
-		if( ugc )
-			m_steam.m_release( ugc, query );
+		workshop::drop_query( m_steam, m_names_query );
 	}
 
 	// -- the player's own account --
@@ -455,15 +446,15 @@ namespace p2sr::workshop {
 	}
 
 	void SteamLists::on_subscribed( const subscribe_answer_t* answer ) {
-		finish_subscription( answer ? answer->m_eResult : 0, answer ? answer->m_nPublishedFileId : 0, true );
+		finish_subscription( answer ? answer->m_eResult : sdk::k_EResultNone, answer ? answer->m_nPublishedFileId : 0, true );
 	}
 
 	void SteamLists::on_unsubscribed( const remove_answer_t* answer ) {
-		finish_subscription( answer ? answer->m_eResult : 0, answer ? answer->m_nPublishedFileId : 0, false );
+		finish_subscription( answer ? answer->m_eResult : sdk::k_EResultNone, answer ? answer->m_nPublishedFileId : 0, false );
 	}
 
 	void SteamLists::finish_subscription( std::int32_t result, std::uint64_t item, bool subscribed ) {
-		if( result != sdk::result_ok ) {
+		if( result != sdk::k_EResultOK ) {
 			m_page->warn( "Steam didn't change your subscription" );
 			return;
 		}
@@ -481,7 +472,7 @@ namespace p2sr::workshop {
 	}
 
 	void SteamLists::on_voted( const vote_answer_t* answer ) {
-		if( answer && answer->m_eResult == sdk::result_ok )
+		if( answer && answer->m_eResult == sdk::k_EResultOK )
 			m_page->set_vote( answer->m_nPublishedFileId, answer->m_bVoteUp ? vote_t::up : vote_t::down );
 		else
 			m_page->warn( "Steam didn't take your vote" );
@@ -489,7 +480,7 @@ namespace p2sr::workshop {
 
 	// without a vote, or when Steam doesn't say, both thumbs stay off.
 	void SteamLists::on_own_vote( const own_vote_answer_t* answer ) {
-		if( !answer || answer->m_eResult != sdk::result_ok )
+		if( !answer || answer->m_eResult != sdk::k_EResultOK )
 			return;
 
 		if( answer->m_bVotedUp )

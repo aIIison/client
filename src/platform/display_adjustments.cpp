@@ -151,8 +151,11 @@ namespace p2sr {
 		m_instance = this;
 
 		// the Video page's row runs it.
-		m_commands.add( "r_intensity", "Scale final-frame RGB brightness (0.0 to 2.0, 1.0 neutral).",
-		                &IntensityCommand );
+		m_commands.add( "p2sr_intensity", "Scale final-frame RGB brightness (0.0 to 2.0, 1.0 neutral).",
+		                &intensity_command );
+
+		// its old name, in players' configs.
+		m_commands.add( "r_intensity", "Now p2sr_intensity.", &intensity_command, nullptr, sdk::FCVAR_HIDDEN );
 
 		// it only changes how the picture is drawn. remove( ) restores the flag.
 		m_commands.remove_flags( "mat_viewportscale", sdk::FCVAR_CHEAT );
@@ -180,7 +183,7 @@ namespace p2sr {
 			                               std::memory_order_release );
 
 		m_device = device;
-		if( !m_set_viewport.install( set_viewport, reinterpret_cast< void* >( &SetViewport ) ) ) {
+		if( !m_SetViewport.install( set_viewport, reinterpret_cast< void* >( &SetViewport ) ) ) {
 			m_device = nullptr;
 			return false;
 		}
@@ -217,7 +220,7 @@ namespace p2sr {
 	void DisplayAdjustments::remove( ) {
 		m_attached.store( false, std::memory_order_release );
 		m_viewport_commit.remove( );
-		m_set_viewport.remove( );
+		m_SetViewport.remove( );
 		release_resources( );
 		m_commands.disconnect( );
 		m_monitor_gamma           = nullptr;
@@ -234,13 +237,13 @@ namespace p2sr {
 			m_instance = nullptr;
 	}
 
-	void DisplayAdjustments::IntensityCommand( const sdk::CCommand& command ) {
+	void DisplayAdjustments::intensity_command( const sdk::CCommand& command ) {
 		DisplayAdjustments* instance = m_instance;
 		if( !instance )
 			return;
 
 		if( command.ArgC( ) == 1 ) {
-			console_print( "[p2sr] r_intensity = %g (0.0 to 2.0, 1.0 neutral)\n", instance->intensity( ) );
+			console_print( "[p2sr] p2sr_intensity = %g (0.0 to 2.0, 1.0 neutral)\n", instance->intensity( ) );
 			return;
 		}
 
@@ -249,12 +252,12 @@ namespace p2sr {
 		const float value  = std::strtof( command.Arg( 1 ), &end );
 		const bool  number = command.ArgC( ) == 2 && end != command.Arg( 1 ) && *end == '\0';
 		if( !number || !( value >= min_intensity && value <= max_intensity ) ) {
-			console_print( "[p2sr] usage: r_intensity <0.0..2.0>\n" );
+			console_print( "[p2sr] usage: p2sr_intensity <0.0..2.0>\n" );
 			return;
 		}
 
 		instance->set_intensity( value );
-		console_print( "[p2sr] r_intensity = %g\n", instance->intensity( ) );
+		console_print( "[p2sr] p2sr_intensity = %g\n", instance->intensity( ) );
 	}
 
 	bool DisplayAdjustments::ensure_copy_target( IDirect3DDevice9* device, const D3DSURFACE_DESC& description ) {

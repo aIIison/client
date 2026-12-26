@@ -1,6 +1,7 @@
 #include "game_config.h"
 
 #include "engine/host.h"
+#include "inputsystem/button_code.h"
 
 #include <cstddef>
 #include <filesystem>
@@ -13,11 +14,6 @@ namespace p2sr {
 		// no list is longer; a damaged one ends here.
 		constexpr std::size_t max_commands{ 65536 };
 
-		// where a variable's value is.
-		sdk::ConVar* value_of( sdk::ConVar* variable ) noexcept {
-			return variable && variable->m_pParent ? variable->m_pParent : variable;
-		}
-
 		// the player's own values stand in for the held ones while this lives. only the text is swapped, which is
 		// all the config's writer reads: no change callback runs, and the game plays on with the held value.
 		class OwnValues {
@@ -26,10 +22,12 @@ namespace p2sr {
 				m_swapped.reserve( held.size( ) );
 
 				for( player_cvar_t& each : held ) {
-					sdk::ConVar* variable =
-					    value_of( static_cast< sdk::ConVar* >( cvar->FindVar( each.m_name.c_str( ) ) ) );
+					sdk::ConVar* found = cvar->FindVar( each.m_name.c_str( ) );
+					if( !found )
+						continue;
 
-					if( !variable || !variable->m_pszString )
+					sdk::ConVar* variable = &found->holder( );
+					if( !variable->m_pszString )
 						continue;
 
 					m_swapped.push_back( { variable, variable->m_pszString, variable->m_nFlags } );
@@ -139,7 +137,7 @@ namespace p2sr {
 
 	void GameConfig::read( values_t& values ) const {
 		values.m_cvars.resize( m_variables.size( ) );
-		values.m_binds.resize( sdk::IVEngineClient::BUTTON_CODE_COUNT );
+		values.m_binds.resize( sdk::BUTTON_CODE_COUNT );
 
 		for( std::size_t index = 0; index < m_variables.size( ); ++index )
 			values.m_cvars[ index ] = m_variables[ index ]->GetString( );

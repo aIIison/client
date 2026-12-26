@@ -1,4 +1,4 @@
-﻿#include "tests.h"
+#include "tests.h"
 
 #include "events.h"
 #include "game_state.h"
@@ -17,7 +17,7 @@
 namespace p2sr::tests {
 	namespace {
 		// what falls in the five seconds and in the half second the average covers.
-		bool frame_windows_ok( ) {
+		bool frame_windows_work( ) {
 			hud::frame_ring_t frames;
 
 			// 150 frames: the 1% low is the slowest frame alone. a frame 6 s
@@ -31,8 +31,8 @@ namespace p2sr::tests {
 
 			const hud::frame_stats_t window = hud::frame_stats( frames );
 
-			const bool windows = near( window.m_low_fps, 25.0f, 0.01f ) && near( window.m_min_fps, 25.0f, 0.01f ) &&
-			                     near( window.m_fps, 25.0f, 0.01f );
+			const bool windows = near_to( window.m_low_fps, 25.0f, 0.01f ) && near_to( window.m_min_fps, 25.0f, 0.01f ) &&
+			                     near_to( window.m_fps, 25.0f, 0.01f );
 			frames.clear( );
 			frames.push( 0.1f );
 
@@ -40,15 +40,15 @@ namespace p2sr::tests {
 				frames.push( 0.04f );
 
 			const hud::frame_stats_t average = hud::frame_stats( frames );
-			const bool               half    = near( average.m_fps, 11.0f / 0.5f, 0.01f ) &&
-			                  near( average.m_frame_ms, 500.0f / 11.0f, 0.01f ) &&
-			                  near( average.m_min_fps, 10.0f, 0.01f );
+			const bool               half    = near_to( average.m_fps, 11.0f / 0.5f, 0.01f ) &&
+			                  near_to( average.m_frame_ms, 500.0f / 11.0f, 0.01f ) &&
+			                  near_to( average.m_min_fps, 10.0f, 0.01f );
 			frames.clear( );
 
 			for( int frame = 0; frame < 15; ++frame )
 				frames.push( 0.04f );
 
-			const bool crossing = near( hud::frame_stats( frames ).m_fps, 25.0f, 0.01f );
+			const bool crossing = near_to( hud::frame_stats( frames ).m_fps, 25.0f, 0.01f );
 
 			if( !( windows && half && crossing ) )
 				std::printf( "  windows=%d half=%d crossing=%d\n", windows, half, crossing );
@@ -67,9 +67,9 @@ namespace p2sr::tests {
 				frames.push( 0.004f );
 
 			const hud::frame_stats_t steady = hud::frame_stats( frames );
-			const bool               even   = steady.m_known && near( steady.m_fps, 250.0f, 0.1f ) &&
-			                  near( steady.m_frame_ms, 4.0f, 0.001f ) && near( steady.m_low_fps, 250.0f, 0.1f ) &&
-			                  near( steady.m_min_fps, 250.0f, 0.1f ) && near( steady.m_max_fps, 250.0f, 0.1f );
+			const bool               even   = steady.m_known && near_to( steady.m_fps, 250.0f, 0.1f ) &&
+			                  near_to( steady.m_frame_ms, 4.0f, 0.001f ) && near_to( steady.m_low_fps, 250.0f, 0.1f ) &&
+			                  near_to( steady.m_min_fps, 250.0f, 0.1f ) && near_to( steady.m_max_fps, 250.0f, 0.1f );
 
 			// 990 frames of 4 ms and 10 of 20 ms (4.16 s, all in the window):
 			// the 1% low is the ten slow ones' rate, 50; min 50, max 250.
@@ -80,10 +80,10 @@ namespace p2sr::tests {
 
 			const hud::frame_stats_t hitches = hud::frame_stats( frames );
 
-			const bool low = near( hitches.m_low_fps, 50.0f, 0.01f ) && near( hitches.m_min_fps, 50.0f, 0.01f ) &&
-			                 near( hitches.m_max_fps, 250.0f, 0.1f );
+			const bool low = near_to( hitches.m_low_fps, 50.0f, 0.01f ) && near_to( hitches.m_min_fps, 50.0f, 0.01f ) &&
+			                 near_to( hitches.m_max_fps, 250.0f, 0.1f );
 
-			const bool windows = frame_windows_ok( );
+			const bool windows = frame_windows_work( );
 
 			// the ring: the newest max_frames, the oldest dropped.
 			frames.clear( );
@@ -110,8 +110,8 @@ namespace p2sr::tests {
 			const bool points = graph_point( 0.0f ) == graph_lowest && graph_point( -1.0f ) == graph_lowest &&
 			                    graph_point( std::nanf( "" ) ) == graph_lowest &&
 			                    graph_point( 2.0f ) == static_cast< char >( graph_lowest + graph_levels - 1 ) &&
-			                    near( graph_fraction( graph_point( 0.5f ) ), 0.5f ) &&
-			                    near( graph_fraction( graph_point( 1.0f ) ), 1.0f, 0.0001f ) &&
+			                    near_to( graph_fraction( graph_point( 0.5f ) ), 0.5f ) &&
+			                    near_to( graph_fraction( graph_point( 1.0f ) ), 1.0f, 0.0001f ) &&
 			                    graph_fraction( graph_no_point ) < 0.0f;
 
 			// a second at 60 FPS: 30 columns of two frames each.
@@ -122,14 +122,14 @@ namespace p2sr::tests {
 				completed = columns.add( 1.0f / 60.0f ) || completed;
 
 			const bool second = completed && columns.columns( ).count( ) == 30 &&
-			                    near( columns.columns( ).newest( 0 ).m_slowest, 1.0f / 60.0f, 0.0001f );
+			                    near_to( columns.columns( ).newest( 0 ).m_slowest, 1.0f / 60.0f, 0.0001f );
 
 			// a 100 ms frame: three more columns, each with that frame.
 			columns.add( 0.1f );
 			const bool hitch = columns.columns( ).count( ) == 33 &&
-			                   near( columns.columns( ).newest( 0 ).m_slowest, 0.1f ) &&
-			                   near( columns.columns( ).newest( 2 ).m_slowest, 0.1f ) &&
-			                   near( columns.columns( ).newest( 3 ).m_slowest, 1.0f / 60.0f, 0.0001f );
+			                   near_to( columns.columns( ).newest( 0 ).m_slowest, 0.1f ) &&
+			                   near_to( columns.columns( ).newest( 2 ).m_slowest, 0.1f ) &&
+			                   near_to( columns.columns( ).newest( 3 ).m_slowest, 1.0f / 60.0f, 0.0001f );
 
 			// a 5 s graph (150 columns): 117 empty, then the 30 at 16.7 ms of
 			// a 20 ms top and the three at the top; the FPS graph at 120.
@@ -139,9 +139,9 @@ namespace p2sr::tests {
 			                   sizeof( frame_time ) );
 			hud::graph_points( columns.columns( ), 150, hud::graph_kind_t::fps, 120.0f, fps, sizeof( fps ) );
 			const bool drawn = std::strlen( frame_time ) == 150 && frame_time[ 116 ] == graph_no_point &&
-			                   near( graph_fraction( frame_time[ 117 ] ), 1000.0f / 60.0f / 20.0f ) &&
-			                   frame_time[ 149 ] == graph_point( 1.0f ) && near( graph_fraction( fps[ 117 ] ), 0.5f ) &&
-			                   near( graph_fraction( fps[ 149 ] ), 10.0f / 120.0f );
+			                   near_to( graph_fraction( frame_time[ 117 ] ), 1000.0f / 60.0f / 20.0f ) &&
+			                   frame_time[ 149 ] == graph_point( 1.0f ) && near_to( graph_fraction( fps[ 117 ] ), 0.5f ) &&
+			                   near_to( graph_fraction( fps[ 149 ] ), 10.0f / 120.0f );
 
 			// a buffer too small for the length holds what fits.
 			char small[ 8 ];

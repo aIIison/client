@@ -1,5 +1,3 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "savestates.h"
 
 #include "address_space.h"
@@ -15,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates {
 
 	namespace {
@@ -30,12 +29,10 @@ namespace p2sr::savestates {
 				char error[ 128 ];
 				allocator_hook::install_early( base, arena_reserve, error, sizeof( error ) );
 			}
-			else if( std::strcmp( name, sdk::module_files::vstdlib ) == 0 ) {
+			else if( std::strcmp( name, sdk::module_files::vstdlib ) == 0 )
 				g_vstdlib = base;
-			}
-			else if( g_vstdlib && !allocator_hook::key_values_installed( ) ) {
+			else if( g_vstdlib && !allocator_hook::key_values_installed( ) )
 				allocator_hook::install_key_values( g_vstdlib );
-			}
 
 			guards::library_loaded( name, base, size );
 			module_mapped( name, base );
@@ -69,7 +66,7 @@ namespace p2sr::savestates {
 
 		// modules mapped before the watch: the bundled DXVK, an overlay's
 		// Direct3D, Steam.
-		hook_loaded( "d3d9.dll" );
+		hook_loaded( sdk::module_files::d3d9 );
 		hook_loaded( sdk::module_files::dxvk );
 		hook_loaded( sdk::module_files::steam_api );
 		hook_loaded( sdk::module_files::bink );

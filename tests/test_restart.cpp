@@ -10,6 +10,7 @@
 #include "tests.h"
 #include "text.h"
 #include "run/timer.h"
+#include "ticks.h"
 
 #include <cstring>
 #include <filesystem>
@@ -40,14 +41,14 @@ namespace p2sr::tests {
 			const timer::live_split_t behind[]{ split( -10 ), split( 31 ) };
 			const timer::live_split_t unknown[]{ split( no_time ) };
 
-			return !behind_pace( 999999, no_time, behind, 2, 30 )  // never without a PB
-			       && !behind_pace( 630, 600, ahead, 2, 30 )       // exactly PB + margin is still in
-			       && behind_pace( 631, 600, nullptr, 0, 30 )      // past it
-			       && !behind_pace( 100, 600, ahead, 2, 30 )       // splits within the margin
-			       && behind_pace( 100, 600, behind, 2, 30 )       // a split further behind
-			       && !behind_pace( 100, 600, unknown, 1, 30 )     // a split the PB doesn't have
-			       && margin_ticks( 0.5f, 1.0f / 60.0f ) == 30     //
-			       && margin_ticks( -1.0f, 1.0f / 60.0f ) == 0     //
+			return !behind_pace( 999999, no_time, behind, 2, 30 )            // never without a PB
+			       && !behind_pace( 630, 600, ahead, 2, 30 )                 // exactly PB + margin is still in
+			       && behind_pace( 631, 600, nullptr, 0, 30 )                // past it
+			       && !behind_pace( 100, 600, ahead, 2, 30 )                 // splits within the margin
+			       && behind_pace( 100, 600, behind, 2, 30 )                 // a split further behind
+			       && !behind_pace( 100, 600, unknown, 1, 30 )               // a split the PB doesn't have
+			       && margin_ticks( 0.5f, default_interval_per_tick ) == 30  //
+			       && margin_ticks( -1.0f, default_interval_per_tick ) == 0  //
 			       && margin_ticks( 1.0f, 0.0f ) == 0;
 		}
 
@@ -102,12 +103,6 @@ namespace p2sr::tests {
 				       m_timer.install( { &m_events, &m_store, nullptr } ) && m_restart.install( sources );
 			}
 
-			void settle( ) {
-				std::string  body;
-				std::int64_t fetched_at{ };
-				m_store.cached_response( "flush", body, fetched_at );
-			}
-
 			void frames( std::int32_t from, std::int32_t to ) {
 				for( std::int32_t tick = from; tick <= to; ++tick ) {
 					m_state.m_tick = tick;
@@ -159,7 +154,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_timer_start_event_t{ 1000 } );
 			rig.frames( 1000, 1700 );
 			rig.m_events.dispatch( cm_timer_stop_event_t{ 1600, 600, true } );
-			rig.settle( );
+			flush( rig.m_store );
 			rig.m_restart.set_auto( true );
 			rig.m_events.dispatch( cm_timer_start_event_t{ 2000 } );
 			rig.frames( 2000, 2630 );  // PB 600 + 30 ticks of margin: not yet
@@ -253,16 +248,16 @@ namespace p2sr::tests {
 
 		// the fullgame categories and start choices the plans are made from.
 		struct plan_choices_t {
-			const fullgame::category_t*     full    = fullgame::find_category( "sp", false );
-			const fullgame::category_t*     chapter = fullgame::find_category( "sp_ch2", false );
-			const fullgame::category_t*     amc     = fullgame::find_category( "coop_amc", false );
-			const fullgame::category_t*     solo    = fullgame::find_category( "solo", true );
-			const fullgame::start_choice_t* fresh   = fullgame::find_start_choice( "new_game" );
-			const fullgame::start_choice_t* vault   = fullgame::find_start_choice( "vault" );
-			const fullgame::start_choice_t* ride    = fullgame::find_start_choice( "container_ride" );
+			const fullgame::category_t*     m_full    = fullgame::find_category( "sp", false );
+			const fullgame::category_t*     m_chapter = fullgame::find_category( "sp_ch2", false );
+			const fullgame::category_t*     m_amc     = fullgame::find_category( "coop_amc", false );
+			const fullgame::category_t*     m_solo    = fullgame::find_category( "solo", true );
+			const fullgame::start_choice_t* m_fresh   = fullgame::find_start_choice( "new_game" );
+			const fullgame::start_choice_t* m_vault   = fullgame::find_start_choice( "vault" );
+			const fullgame::start_choice_t* m_ride    = fullgame::find_start_choice( "container_ride" );
 
 			bool found( ) const {
-				return full && chapter && amc && solo && fresh && vault && ride;
+				return m_full && m_chapter && m_amc && m_solo && m_fresh && m_vault && m_ride;
 			}
 		};
 
@@ -273,7 +268,7 @@ namespace p2sr::tests {
 			chamber.m_challenge_mode = true;
 
 			// alone.
-			if( !plans( plan_reset( chamber, c.full, c.fresh ), reset_kind_t::chamber, "restart_level" ) )
+			if( !plans( plan_reset( chamber, c.m_full, c.m_fresh ), reset_kind_t::chamber, "restart_level" ) )
 				return false;
 
 			if( !plans( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" ) )
@@ -282,13 +277,13 @@ namespace p2sr::tests {
 			// hosting.
 			chamber.m_coop_role = coop_role_t::host;
 
-			if( !plans( plan_reset( chamber, c.full, c.fresh ), reset_kind_t::chamber, "mp_restart_level" ) )
+			if( !plans( plan_reset( chamber, c.m_full, c.m_fresh ), reset_kind_t::chamber, "mp_restart_level" ) )
 				return false;
 
 			// a guest.
 			chamber.m_coop_role = coop_role_t::guest;
 
-			if( !plans( plan_reset( chamber, c.full, c.fresh ), reset_kind_t::host_level, "mp_restart_level" ) )
+			if( !plans( plan_reset( chamber, c.m_full, c.m_fresh ), reset_kind_t::host_level, "mp_restart_level" ) )
 				return false;
 
 			return plans( plan_reset( chamber, nullptr, nullptr ), reset_kind_t::host_level, "mp_restart_level" );
@@ -301,42 +296,42 @@ namespace p2sr::tests {
 				return false;
 
 			// a new game starts its map; the save starts load their saves.
-			if( !plans( plan_reset( level, c.full, c.fresh ), reset_kind_t::start_map,
-			            fullgame::start_plan( *c.full, *c.fresh ).m_map ) )
+			if( !plans( plan_reset( level, c.m_full, c.m_fresh ), reset_kind_t::start_map,
+			            fullgame::start_plan( *c.m_full, *c.m_fresh ).m_map ) )
 				return false;
 
-			if( !plans( plan_reset( level, c.full, c.vault ), reset_kind_t::load_save, "p2sr_vault" ) )
+			if( !plans( plan_reset( level, c.m_full, c.m_vault ), reset_kind_t::load_save, "p2sr_vault" ) )
 				return false;
 
-			if( !plans( plan_reset( level, c.full, c.ride ), reset_kind_t::load_save, "p2sr_containerride" ) )
+			if( !plans( plan_reset( level, c.m_full, c.m_ride ), reset_kind_t::load_save, "p2sr_containerride" ) )
 				return false;
 
 			// a chapter starts on its first map, whatever the start choice.
-			if( !plans( plan_reset( level, c.chapter, c.vault ), reset_kind_t::start_map, "sp_a2_laser_intro" ) )
+			if( !plans( plan_reset( level, c.m_chapter, c.m_vault ), reset_kind_t::start_map, "sp_a2_laser_intro" ) )
 				return false;
 
 			// in the menu too: the category starts.
 			const game_state_t menu{ };
 
-			return plans( plan_reset( menu, c.chapter, c.fresh ), reset_kind_t::start_map, "sp_a2_laser_intro" );
+			return plans( plan_reset( menu, c.m_chapter, c.m_fresh ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
 		// coop: the host restarts both, a guest asks the host, alone it can't.
 		bool coop_plans( const plan_choices_t& c, game_state_t& coop ) {
-			if( !plans( plan_reset( coop, c.amc, c.fresh ), reset_kind_t::unavailable, nullptr ) )
+			if( !plans( plan_reset( coop, c.m_amc, c.m_fresh ), reset_kind_t::unavailable, nullptr ) )
 				return false;
 
 			// hosting.
 			coop.m_coop_role = coop_role_t::host;
 
-			if( !plans( plan_reset( coop, c.amc, c.fresh ), reset_kind_t::coop_map,
-			            fullgame::start_plan( *c.amc, *c.fresh ).m_map ) )
+			if( !plans( plan_reset( coop, c.m_amc, c.m_fresh ), reset_kind_t::coop_map,
+			            fullgame::start_plan( *c.m_amc, *c.m_fresh ).m_map ) )
 				return false;
 
 			// a guest.
 			coop.m_coop_role = coop_role_t::guest;
 
-			if( !plans( plan_reset( coop, c.amc, c.fresh ), reset_kind_t::host_run, nullptr ) )
+			if( !plans( plan_reset( coop, c.m_amc, c.m_fresh ), reset_kind_t::host_run, nullptr ) )
 				return false;
 
 			return plans( plan_reset( coop, nullptr, nullptr ), reset_kind_t::unavailable, nullptr );
@@ -347,34 +342,34 @@ namespace p2sr::tests {
 			game_state_t hosting = coop;
 			hosting.m_coop_role  = coop_role_t::host;
 
-			return plans( plan_reset( hosting, c.full, c.fresh ), reset_kind_t::chamber, "mp_restart_level" ) &&
-			       plans( plan_reset( hosting, c.full, c.vault ), reset_kind_t::chamber, "mp_restart_level" ) &&
-			       plans( plan_reset( hosting, c.full, c.ride ), reset_kind_t::chamber, "mp_restart_level" ) &&
-			       plans( plan_reset( hosting, c.chapter, c.fresh ), reset_kind_t::chamber, "mp_restart_level" ) &&
-			       plans( plan_reset( hosting, c.solo, c.fresh ), reset_kind_t::chamber, "mp_restart_level" );
+			return plans( plan_reset( hosting, c.m_full, c.m_fresh ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.m_full, c.m_vault ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.m_full, c.m_ride ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.m_chapter, c.m_fresh ), reset_kind_t::chamber, "mp_restart_level" ) &&
+			       plans( plan_reset( hosting, c.m_solo, c.m_fresh ), reset_kind_t::chamber, "mp_restart_level" );
 		}
 
 		// a Solo Co-op run starts its first map again, from the menu, single player and its own splitscreen session.
 		// there this game hosts both robots, and a coop category still resets them both.
 		bool solo_plans( const plan_choices_t& c, const game_state_t& level, const game_state_t& coop ) {
-			const char*        first = fullgame::start_plan( *c.solo, *c.fresh ).m_map;
+			const char*        first = fullgame::start_plan( *c.m_solo, *c.m_fresh ).m_map;
 			const game_state_t menu{ };
 
 			game_state_t split  = coop;
 			split.m_coop_role   = coop_role_t::host;
 			split.m_splitscreen = true;
 
-			if( !plans( plan_reset( menu, c.solo, c.fresh ), reset_kind_t::start_map, first ) ||
-			    !plans( plan_reset( level, c.solo, c.fresh ), reset_kind_t::start_map, first ) ||
-			    !plans( plan_reset( split, c.solo, c.fresh ), reset_kind_t::start_map, first ) )
+			if( !plans( plan_reset( menu, c.m_solo, c.m_fresh ), reset_kind_t::start_map, first ) ||
+			    !plans( plan_reset( level, c.m_solo, c.m_fresh ), reset_kind_t::start_map, first ) ||
+			    !plans( plan_reset( split, c.m_solo, c.m_fresh ), reset_kind_t::start_map, first ) )
 				return false;
 
 			// in practice the level.
-			if( !plans( plan_reset( split, c.solo, c.fresh, true ), reset_kind_t::chamber, "mp_restart_level" ) )
+			if( !plans( plan_reset( split, c.m_solo, c.m_fresh, true ), reset_kind_t::chamber, "mp_restart_level" ) )
 				return false;
 
-			return plans( plan_reset( split, c.amc, c.fresh ), reset_kind_t::coop_map,
-			              fullgame::start_plan( *c.amc, *c.fresh ).m_map );
+			return plans( plan_reset( split, c.m_amc, c.m_fresh ), reset_kind_t::coop_map,
+			              fullgame::start_plan( *c.m_amc, *c.m_fresh ).m_map );
 		}
 
 		// in practice any map restarts as a level, with or without a fullgame timer; the menu has nothing.
@@ -385,35 +380,35 @@ namespace p2sr::tests {
 			chamber.m_coop_role      = coop_role_t::guest;
 
 			// alone, and a guest in a chamber.
-			if( !plans( plan_reset( level, c.full, c.fresh, true ), reset_kind_t::chamber, "restart_level" ) )
+			if( !plans( plan_reset( level, c.m_full, c.m_fresh, true ), reset_kind_t::chamber, "restart_level" ) )
 				return false;
 
 			if( !plans( plan_reset( level, nullptr, nullptr, true ), reset_kind_t::chamber, "restart_level" ) )
 				return false;
 
-			if( !plans( plan_reset( chamber, c.full, c.fresh, true ), reset_kind_t::host_level, "mp_restart_level" ) )
+			if( !plans( plan_reset( chamber, c.m_full, c.m_fresh, true ), reset_kind_t::host_level, "mp_restart_level" ) )
 				return false;
 
 			// a coop host for both, a guest through the host's server.
 			coop.m_coop_role = coop_role_t::host;
 
-			if( !plans( plan_reset( coop, c.amc, c.fresh, true ), reset_kind_t::chamber, "mp_restart_level" ) )
+			if( !plans( plan_reset( coop, c.m_amc, c.m_fresh, true ), reset_kind_t::chamber, "mp_restart_level" ) )
 				return false;
 
 			coop.m_coop_role = coop_role_t::guest;
 
-			if( !plans( plan_reset( coop, c.amc, c.fresh, true ), reset_kind_t::host_level, "mp_restart_level" ) )
+			if( !plans( plan_reset( coop, c.m_amc, c.m_fresh, true ), reset_kind_t::host_level, "mp_restart_level" ) )
 				return false;
 
 			// Solo Co-op restarts its level too.
 			coop.m_coop_role = coop_role_t::none;
 
-			if( !plans( plan_reset( coop, c.solo, c.fresh, true ), reset_kind_t::chamber, "restart_level" ) )
+			if( !plans( plan_reset( coop, c.m_solo, c.m_fresh, true ), reset_kind_t::chamber, "restart_level" ) )
 				return false;
 
 			const game_state_t menu{ };
 
-			return plans( plan_reset( menu, c.chapter, c.fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
+			return plans( plan_reset( menu, c.m_chapter, c.m_fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
 		// a workshop map restarts as a level, alone and in coop, whatever category is picked, also without a fullgame timer.
@@ -421,20 +416,20 @@ namespace p2sr::tests {
 			game_state_t workshop{ };
 			copy_text( workshop.m_map, "workshop/1789036384593120/1737396944" );
 
-			if( !plans( plan_reset( workshop, c.full, c.fresh ), reset_kind_t::chamber, "restart_level" ) ||
-			    !plans( plan_reset( workshop, c.full, c.vault ), reset_kind_t::chamber, "restart_level" ) ||
+			if( !plans( plan_reset( workshop, c.m_full, c.m_fresh ), reset_kind_t::chamber, "restart_level" ) ||
+			    !plans( plan_reset( workshop, c.m_full, c.m_vault ), reset_kind_t::chamber, "restart_level" ) ||
 			    !plans( plan_reset( workshop, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" ) )
 				return false;
 
 			workshop.m_coop_role = coop_role_t::host;
 
-			if( !plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::chamber, "mp_restart_level" ) )
+			if( !plans( plan_reset( workshop, c.m_amc, c.m_fresh ), reset_kind_t::chamber, "mp_restart_level" ) )
 				return false;
 
 			// a guest asks the host for it.
 			workshop.m_coop_role = coop_role_t::guest;
 
-			return plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::host_level, "mp_restart_level" );
+			return plans( plan_reset( workshop, c.m_amc, c.m_fresh ), reset_kind_t::host_level, "mp_restart_level" );
 		}
 
 		// what the restart key does in each place the player can be.

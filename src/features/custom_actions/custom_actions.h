@@ -30,14 +30,14 @@ namespace p2sr::custom_actions {
 		setting,      // a Settings row, by its setting's name
 		option,       // a game option (Video, Audio, Keys & mouse), by its variable
 		game_action,  // one of the game's actions, by its command ("+duck", "p2sr_restart")
-		// a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump")
+		// a key does a game action instead of its bind: the key's engine name and the command ("MWHEELUP", "+jump").
 		key_remap,
 	};
 
 	struct step_t {
 		step_kind_t m_kind{ };
 		std::string m_row;  // the setting, variable or command; for a key remap the key
-		// as the row takes it typed: "1", "60", a choice's id; empty for a game action; a key remap's command
+		// as the row takes it typed: "1", "60", a choice's id; empty for a game action; a key remap's command.
 		std::string m_value;
 	};
 
@@ -210,7 +210,7 @@ namespace p2sr::custom_actions {
 
 		// the action's key going down (pressed) or up. key is that key's code, or none for one that isn't known: the
 		// game needs it to see a press and release within one frame, as the wheel's are.
-		pressed_t press( std::uint32_t id, bool pressed, std::int32_t key = settings::key_none );
+		pressed_t press( std::uint32_t id, bool pressed, std::int32_t key = sdk::KEY_NONE );
 
 		// whether an action's toggle or hold is on, or a press's game action held.
 		bool active( std::uint32_t id ) const noexcept;

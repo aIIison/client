@@ -196,13 +196,13 @@ namespace p2sr::demos {
 			const std::string  field  = timer_field( end, 5 );
 			const auto         ticks  = static_cast< std::int32_t >( std::strtol( field.c_str( ), nullptr, 10 ) );
 			const char*        event  = starts_with( end, "finish " ) ? "Finished" : "Reset";
-			const auto         splits = static_cast< unsigned >( counts.m_splits );
-			const auto         pauses = static_cast< unsigned >( counts.m_pauses );
+			const std::string  splits = display::count_text( counts.m_splits, "split", "splits" );
+			const std::string  pauses = display::count_text( counts.m_pauses, "pause", "pauses" );
 
 			char time[ 24 ]{ };
 			display::format_time( ticks, time, sizeof( time ), interval_per_tick );
-			std::snprintf( summary.m_timer, sizeof( summary.m_timer ), "%s %s \xC2\xB7 %u splits \xC2\xB7 %u pauses",
-			               event, time, splits, pauses );
+			std::snprintf( summary.m_timer, sizeof( summary.m_timer ), "%s %s \xC2\xB7 %s \xC2\xB7 %s", event, time,
+			               splits.c_str( ), pauses.c_str( ) );
 		}
 	}
 

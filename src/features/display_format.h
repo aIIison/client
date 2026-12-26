@@ -4,13 +4,17 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 // how every screen writes numbers, times, dates and counts (docs/style.md, UI): screens and HUD models format through
-// these and never on their own. the times themselves come from the timer. each writes into a caller's buffer, always
-// terminated, and never allocates.
+// these and never on their own. the times themselves come from the timer. all but count_text write into a caller's
+// buffer, always terminated, and never allocate.
 namespace p2sr::display {
 	// a value that isn't there (no PB, no WR, no rank), as the mockups draw it.
 	inline constexpr const char* missing_text{ "\xE2\x80\x94" };
+
+	// between the parts of a line: "Offline · last loaded 3 h ago".
+	inline constexpr const char* middle_dot{ " \xC2\xB7 " };
 
 	// a time as the timer shows it ("9.42", "1:35.13"), or missing_text for no_time.
 	void format_time( std::int32_t ticks, char* buffer, std::size_t size,
@@ -18,8 +22,8 @@ namespace p2sr::display {
 
 	// a time against another ("+0.59", "-0.14"), behind when it is slower; missing_text and false when either
 	// is no_time. the gap to the WR, the delta to the PB.
-	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size,
-	                 bool& behind ) noexcept;
+	bool format_gap( std::int32_t ticks, std::int32_t reference, char* buffer, std::size_t size, bool& behind,
+	                 float interval_per_tick = default_interval_per_tick ) noexcept;
 
 	// a chamber's number within its chapter or course, two digits: "01", "12".
 	void format_chamber_number( std::size_t number, char* buffer, std::size_t size ) noexcept;
@@ -30,10 +34,13 @@ namespace p2sr::display {
 	// a whole number in thousands: "1,234,567".
 	void format_number( std::int64_t number, char* buffer, std::size_t size ) noexcept;
 
+	// a count and what it counts: "1 split", "1,204 splits".
+	std::string count_text( std::size_t count, const char* one, const char* many );
+
 	// a board's points, or its number of runs, whole and in thousands: "15,828".
 	void format_points( float points, char* buffer, std::size_t size ) noexcept;
 
-	// part of a whole: "7 / 12".
+	// part of a whole: "7 / 1,200".
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept;
 
 	// a share of a whole in whole percent, rounded: "34%". a share that rounds to nothing says "<1%", one that
@@ -45,6 +52,9 @@ namespace p2sr::display {
 
 	// the same in the player's local time, for when they did something themselves: "Imported 2026-11-30 15:05".
 	void format_local_date( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
+
+	// only that date's day: "2026-11-30".
+	void format_local_day( std::int64_t unix_time, char* buffer, std::size_t size ) noexcept;
 
 	// how long ago: "just now", "2 min ago", "3 h ago", "yesterday", "5 days ago".
 	void format_ago( std::int64_t seconds, char* buffer, std::size_t size ) noexcept;

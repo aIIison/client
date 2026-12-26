@@ -90,19 +90,19 @@ namespace p2sr::recorded_partner {
 		// one past the partner's last outcome before limit, at least the run's
 		// start.
 		std::int32_t lowest( const replay_demo_t& demo, std::int32_t limit ) noexcept {
-			std::int32_t lo = demo.m_run_start;
+			std::int32_t earliest = demo.m_run_start;
 
 			for( const partner_outcome_t& outcome : demo.m_outcomes ) {
 				if( outcome.m_tick < limit )
-					lo = std::max( lo, outcome.m_tick + 1 );
+					earliest = std::max( earliest, outcome.m_tick + 1 );
 			}
 
-			return lo;
+			return earliest;
 		}
 
-		// the loitering before the block tick: the earliest moment from lo on
+		// the loitering before the block tick: the earliest moment after earliest
 		// from which the partner stays within loiter_reach of its place there.
-		std::int32_t loiter_from( const replay_demo_t& demo, std::int32_t block, std::int32_t lo ) noexcept {
+		std::int32_t loiter_from( const replay_demo_t& demo, std::int32_t block, std::int32_t earliest ) noexcept {
 			path_t at{ };
 
 			if( block < 0 || !path_at( demo.m_moments, block, at ) )
@@ -114,7 +114,7 @@ namespace p2sr::recorded_partner {
 				if( moment->m_tick > block )
 					continue;
 
-				if( moment->m_tick < lo || apart( moment->m_position, at.m_position ) > loiter_reach )
+				if( moment->m_tick < earliest || apart( moment->m_position, at.m_position ) > loiter_reach )
 					break;
 
 				from = moment->m_tick;
@@ -125,7 +125,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	std::int32_t block_tick( const replay_demo_t& demo, std::int32_t limit ) noexcept {
-		const std::int32_t lo = lowest( demo, limit );
+		const std::int32_t earliest = lowest( demo, limit );
 
 		for( std::size_t index = demo.m_moments.size( ); index-- > 0; ) {
 			const std::int32_t tick = demo.m_moments[ index ].m_tick;
@@ -133,7 +133,7 @@ namespace p2sr::recorded_partner {
 			if( tick >= limit )
 				continue;
 
-			if( tick < lo )
+			if( tick < earliest )
 				break;
 
 			if( grounded( demo, index ) )
@@ -214,7 +214,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t first_in( const std::vector< moment_t >& moments,
 		                       const demos::map_io_entity_t&  trigger ) noexcept {
 			const volume_t volume = volume_of_box( trigger.m_mins, trigger.m_maxs );
-			return first_meet( moments, volume, std::numeric_limits< std::int32_t >::min( ), none );
+			return first_meet( moments, volume, ( std::numeric_limits< std::int32_t >::min )( ), none );
 		}
 
 		// a trigger: when each robot's hull was first in it.
@@ -514,9 +514,8 @@ namespace p2sr::recorded_partner {
 					const std::int32_t off = released( runner.m_presses, index );
 					counts                 = off < 0 || off > pressed || pressed - press.m_tick <= seconds_ticks( of_group->m_lasts );
 				}
-				else if( !chosen ) {
+				else if( !chosen )
 					counts = lasts > 0 ? press.m_tick - pressed <= lasts : up < 0 || press.m_tick < up;
-				}
 
 				if( !counts )
 					continue;

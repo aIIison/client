@@ -1,4 +1,5 @@
-// what takes the place of one command of a key's bind.
+#include "player_size.h"
+#include "display_format.h"
 #include "sar_planner.h"
 
 #include "cfg_text.h"
@@ -7,6 +8,7 @@
 
 #include <cmath>
 
+// what takes the place of one command of a key's bind.
 namespace p2sr::sar_import {
 	namespace {
 		// the srconfigs words that run a command in one place only.
@@ -62,7 +64,7 @@ namespace p2sr::sar_import {
 		std::string out = custom_actions::mode_label( action.m_mode );
 
 		for( const step_t& step : action.m_steps ) {
-			out += " \xC2\xB7 ";
+			out += display::middle_dot;
 
 			switch( step.m_kind ) {
 			case step_kind_t::key_remap: {
@@ -100,9 +102,9 @@ namespace p2sr::sar_import {
 		settings::value_pair_t pair;
 
 		if( settings::number_bind( kind ) && settings::parse_value_pair( setting, pair ) )
-			return row_label( pair.m_name ) + " \xC2\xB7 " + settings::values_label( kind, pair );
+			return row_label( pair.m_name ) + display::middle_dot + settings::values_label( kind, pair );
 
-		return row_label( setting ) + " \xC2\xB7 " + settings::bind_kind_label( kind );
+		return row_label( setting ) + display::middle_dot + settings::bind_kind_label( kind );
 	}
 
 	part_t Planner::setting_part( settings::bind_kind_t kind, const std::string& setting ) const {
@@ -379,7 +381,7 @@ namespace p2sr::sar_import {
 			double     speed{ };
 			const bool given = !argument.empty( ) && parse_decimal( argument, speed );
 
-			if( given && speed >= 0.0 && speed < normal_speed )
+			if( given && speed >= 0.0 && speed < walk_speed )
 				side( part, slow_speed_row, settings::value_text( std::round( speed ) ), "the speed in the bind" );
 
 			return part;
@@ -390,7 +392,7 @@ namespace p2sr::sar_import {
 			                    { { step_kind_t::game_action, "+duck", {} } }, "srconfigs' toggleduck" );
 
 		case srconfigs_word_t::swapsplit: {
-			part_t            part       = key_part( switch_robot_command );
+			part_t            part       = key_part( coop::switch_command );
 			const std::string fullscreen = player_svar( solocoop_fullscreen_svar );
 			if( !fullscreen.empty( ) )
 				side( part, split_screen_row, fullscreen == "1" ? "1" : "0", "srconfigs' solocoop_fullscreen" );

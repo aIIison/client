@@ -188,6 +188,69 @@ namespace p2sr::recorded_partner {
 
 	// -- its signals --
 
+	namespace {
+		// a ping where it was in the demo.
+		std::string ping_command( const demos::demo_signal_t& signal, int player ) {
+			char line[ 512 ];
+			std::snprintf( line, sizeof( line ), "cmd%d signify %s -1 %.2f %.2f %.2f %.2f %.3f %.3f %.3f", player,
+			               signal.m_name, static_cast< double >( signal.m_delay ),
+			               static_cast< double >( signal.m_position.m_x ),
+			               static_cast< double >( signal.m_position.m_y ),
+			               static_cast< double >( signal.m_position.m_z ), static_cast< double >( signal.m_normal.m_x ),
+			               static_cast< double >( signal.m_normal.m_y ), static_cast< double >( signal.m_normal.m_z ) );
+
+			return line;
+		}
+
+		// a ping at what the partner of slot looks at now.
+		std::string point_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles ) {
+			// three rays from the eye: along the view, and a little to its side
+			// and above, for the surface's normal (facing the eye).
+			constexpr double radians = radians_per_degree_v< double >;
+			constexpr double side    = 16.0;
+			const double     pitch   = static_cast< double >( angles.m_x ) * radians;
+			const double     yaw     = static_cast< double >( angles.m_y ) * radians;
+			const double     reach   = static_cast< double >( point_reach );
+
+			const double ahead[ 3 ]{ std::cos( pitch ) * std::cos( yaw ) * reach,
+			                         std::cos( pitch ) * std::sin( yaw ) * reach, -std::sin( pitch ) * reach };
+			const double right[ 3 ]{ -std::sin( yaw ) * side, std::cos( yaw ) * side, 0.0 };
+			const double up[ 3 ]{ std::sin( pitch ) * std::cos( yaw ) * side, std::sin( pitch ) * std::sin( yaw ) * side,
+			                      std::cos( pitch ) * side };
+			const char*  partner = player_script( slot );
+			char         line[ 512 ];
+
+			// the player, its eye and the rays. a script statement ends at '}', not ';', which the console takes for
+			// its own.
+			std::snprintf( line, sizeof( line ),
+			               "cmd1 script {::p2sr_e<-%s} {::p2sr_s<-p2sr_e.EyePosition()} {::p2sr_a<-Vector(%.2f,%.2f,%.2f)} "
+			               "{::p2sr_b<-Vector(%.2f,%.2f,%.2f)} "
+			               "{::p2sr_c<-Vector(%.2f,%.2f,%.2f)}\n",
+			               partner, ahead[ 0 ], ahead[ 1 ], ahead[ 2 ], ahead[ 0 ] + right[ 0 ], ahead[ 1 ] + right[ 1 ],
+			               ahead[ 2 ] + right[ 2 ], ahead[ 0 ] + up[ 0 ], ahead[ 1 ] + up[ 1 ], ahead[ 2 ] + up[ 2 ] );
+			std::string command = line;
+
+			// where they meet the world, and the normal there.
+			command += "cmd1 script {::p2sr_p<-p2sr_s+p2sr_a*TraceLine(p2sr_s,p2sr_s+p2sr_a,p2sr_e)} "
+			           "{::p2sr_n<-(p2sr_s+p2sr_b*TraceLine(p2sr_s,p2sr_s+p2sr_b,p2sr_e)-p2sr_p).Cross(p2sr_s+p2sr_c*"
+			           "TraceLine(p2sr_s,p2sr_s+p2sr_c,p2sr_e)-p2sr_p)}\n";
+
+			// the ping goes back through a point_clientcommand aimed at the player: the client doesn't know signify,
+			// so it passes the line on to the server as that splitscreen player's.
+			// (a cmd2 the server sends is refused, docs/re/coop.md.)
+			std::snprintf(
+			    line, sizeof( line ),
+			    "cmd1 script {if(p2sr_n.Norm()<0.001)::p2sr_n=Vector(0,0,1)} {if(p2sr_n.Dot(p2sr_a)>0)::p2sr_n=p2sr_n*-1} "
+			    R"({::p2sr_q<-Entities.CreateByClassname("point_clientcommand")} )"
+			    R"({EntFireByHandle(p2sr_q,"Command","signify %s -1 0 "+p2sr_p.x+" "+p2sr_p.y+" "+p2sr_p.z+" "+p2sr_n.x+" "+p2sr_n.y+" "+p2sr_n.z,0,p2sr_e,p2sr_e)} )"
+			    R"({EntFireByHandle(p2sr_q,"Kill","",0.1,null,null)})",
+			    signal.m_name );
+			command += line;
+
+			return command;
+		}
+	}
+
 	bool signal_command( const demos::demo_signal_t& signal, std::int32_t slot, const vector_t& angles,
 	                     std::string& command ) {
 		command.clear( );
@@ -196,69 +259,18 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		const int player = slot + 1;
-		char      line[ 512 ];
 
 		switch( signal.m_kind ) {
 		case demos::signal_kind_t::taunt:
-			std::snprintf( line, sizeof( line ), "cmd%d taunt %s", player, signal.m_name );
-			command = line;
-			return true;
-
+			command = "cmd" + std::to_string( player ) + " taunt " + signal.m_name;
+			break;
 		case demos::signal_kind_t::ping:
-			std::snprintf( line, sizeof( line ), "cmd%d signify %s -1 %.2f %.2f %.2f %.2f %.3f %.3f %.3f", player,
-			               signal.m_name, static_cast< double >( signal.m_delay ),
-			               static_cast< double >( signal.m_position.m_x ),
-			               static_cast< double >( signal.m_position.m_y ),
-			               static_cast< double >( signal.m_position.m_z ), static_cast< double >( signal.m_normal.m_x ),
-			               static_cast< double >( signal.m_normal.m_y ), static_cast< double >( signal.m_normal.m_z ) );
-			command = line;
-			return true;
-
+			command = ping_command( signal, player );
+			break;
 		case demos::signal_kind_t::point:
+			command = point_command( signal, slot, angles );
 			break;
 		}
-
-		// three rays from the eye: along the view, and a little to its side
-		// and above, for the surface's normal (facing the eye).
-		constexpr double radians = pi_v< double > / 180.0;
-		constexpr double side    = 16.0;
-		const double     pitch   = static_cast< double >( angles.m_x ) * radians;
-		const double     yaw     = static_cast< double >( angles.m_y ) * radians;
-		const double     reach   = static_cast< double >( point_reach );
-
-		const double ahead[ 3 ]{ std::cos( pitch ) * std::cos( yaw ) * reach,
-		                         std::cos( pitch ) * std::sin( yaw ) * reach, -std::sin( pitch ) * reach };
-		const double right[ 3 ]{ -std::sin( yaw ) * side, std::cos( yaw ) * side, 0.0 };
-		const double up[ 3 ]{ std::sin( pitch ) * std::cos( yaw ) * side, std::sin( pitch ) * std::sin( yaw ) * side,
-		                      std::cos( pitch ) * side };
-		const char*  partner = player_script( slot );
-
-		// the player, its eye and the rays. a script statement ends at '}', not ';', which the console takes for
-		// its own.
-		std::snprintf( line, sizeof( line ),
-		               "cmd1 script {::p2sr_e<-%s} {::p2sr_s<-p2sr_e.EyePosition()} {::p2sr_a<-Vector(%.2f,%.2f,%.2f)} "
-		               "{::p2sr_b<-Vector(%.2f,%.2f,%.2f)} "
-		               "{::p2sr_c<-Vector(%.2f,%.2f,%.2f)}\n",
-		               partner, ahead[ 0 ], ahead[ 1 ], ahead[ 2 ], ahead[ 0 ] + right[ 0 ], ahead[ 1 ] + right[ 1 ],
-		               ahead[ 2 ] + right[ 2 ], ahead[ 0 ] + up[ 0 ], ahead[ 1 ] + up[ 1 ], ahead[ 2 ] + up[ 2 ] );
-		command = line;
-
-		// where they meet the world, and the normal there.
-		command += "cmd1 script {::p2sr_p<-p2sr_s+p2sr_a*TraceLine(p2sr_s,p2sr_s+p2sr_a,p2sr_e)} "
-		           "{::p2sr_n<-(p2sr_s+p2sr_b*TraceLine(p2sr_s,p2sr_s+p2sr_b,p2sr_e)-p2sr_p).Cross(p2sr_s+p2sr_c*"
-		           "TraceLine(p2sr_s,p2sr_s+p2sr_c,p2sr_e)-p2sr_p)}\n";
-
-		// the ping goes back through a point_clientcommand aimed at the player: the client doesn't know signify,
-		// so it passes the line on to the server as that splitscreen player's.
-		// (a cmd2 the server sends is refused, docs/re/coop.md.)
-		std::snprintf(
-		    line, sizeof( line ),
-		    "cmd1 script {if(p2sr_n.Norm()<0.001)::p2sr_n=Vector(0,0,1)} {if(p2sr_n.Dot(p2sr_a)>0)::p2sr_n=p2sr_n*-1} "
-		    R"({::p2sr_q<-Entities.CreateByClassname("point_clientcommand")} )"
-		    R"({EntFireByHandle(p2sr_q,"Command","signify %s -1 0 "+p2sr_p.x+" "+p2sr_p.y+" "+p2sr_p.z+" "+p2sr_n.x+" "+p2sr_n.y+" "+p2sr_n.z,0,p2sr_e,p2sr_e)} )"
-		    R"({EntFireByHandle(p2sr_q,"Kill","",0.1,null,null)})",
-		    signal.m_name );
-		command += line;
 
 		return true;
 	}
@@ -268,11 +280,11 @@ namespace p2sr::recorded_partner {
 	bool read_replay( const std::uint8_t* data, std::size_t size, std::int32_t slot, std::int32_t final_ticks,
 	                  replay_demo_t& demo ) {
 		// who recorded it, and where.
-		demos::demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( demos::parse_header( data, size, header ) ) {
-			copy_text( demo.m_runner, sizeof( demo.m_runner ), header.m_client );
-			copy_text( demo.m_map, sizeof( demo.m_map ), header.m_map );
+			copy_text( demo.m_runner, sizeof( demo.m_runner ), header.clientname );
+			copy_text( demo.m_map, sizeof( demo.m_map ), header.mapname );
 		}
 
 		demo.m_robot = demos::recorded_robot( data, size );
@@ -503,7 +515,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::load_on_thread( const run_files_t& files, std::int32_t slot ) {
-		m_load_ok = read_run_demo( files, slot, m_name, m_load );
+		m_load_worked = read_run_demo( files, slot, m_name, m_load );
 		m_loaded.store( true, std::memory_order_release );
 	}
 
@@ -511,7 +523,7 @@ namespace p2sr::recorded_partner {
 		m_loader.join( );
 		m_loaded.store( false, std::memory_order_relaxed );
 
-		if( !m_load_ok ) {
+		if( !m_load_worked ) {
 			m_load = { };
 
 			return false;

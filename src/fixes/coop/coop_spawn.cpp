@@ -161,7 +161,7 @@ namespace p2sr {
 		const std::uint8_t life = player->m_lifeState( );
 		m_pacer.thought( life, player->m_nNextThinkTick( ) );
 
-		if( life != life_alive )
+		if( life != sdk::LIFE_ALIVE )
 			return;
 
 		++m_respawns;
@@ -383,7 +383,7 @@ namespace p2sr {
 			return;
 
 		// the partner is in and has its full update already.
-		if( player->m_lifeState( ) == life_alive && !m_holding && m_noticed < 0 ) {
+		if( player->m_lifeState( ) == sdk::LIFE_ALIVE && !m_holding && m_noticed < 0 ) {
 			m_hold_done = true;
 			return;
 		}

@@ -76,8 +76,8 @@ namespace p2sr::coop {
 		update( false );
 	}
 
-	void RemoteView::savestate_done( bool load, bool ok ) {
-		if( load && ok )
+	void RemoteView::savestate_done( bool load, bool worked ) {
+		if( load && worked )
 			reapply( );
 	}
 
@@ -87,9 +87,8 @@ namespace p2sr::coop {
 
 		// should it be held here? never while a demo plays back.
 		const bool hold = wanted( ) && m_coop_map && !m_sources.m_demo( m_sources.m_context );
-		if( hold && ( again || !m_held ) ) {
+		if( hold && ( again || !m_held ) )
 			m_held = m_sources.m_run( m_sources.m_context, hold_command );
-		}
 		else if( !hold && m_held ) {
 			m_sources.m_run( m_sources.m_context, release_command );
 			m_held = false;
@@ -100,6 +99,7 @@ namespace p2sr::coop {
 	                         std::size_t size ) const {
 		if( !out || !size )
 			return;
+
 		if( !m_installed ) {
 			std::snprintf( out, size, "not installed" );
 			return;

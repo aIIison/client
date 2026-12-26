@@ -1,5 +1,6 @@
 #pragma once
 
+#include "client/hud.h"
 #include "console/console_logic.h"
 
 #include <array>
@@ -12,19 +13,12 @@
 // all of it.
 namespace p2sr::chat {
 
-	// the filter bits a chat line comes with (the public SDK's hud_basechat.h, ChatFilters;
-	// docs/re/chat.md): 0 for a player's line.
-	inline constexpr std::int32_t filter_join_leave{ 0x1 };
-	inline constexpr std::int32_t filter_name_change{ 0x2 };
-	inline constexpr std::int32_t filter_public_chat{ 0x4 };
-	inline constexpr std::int32_t filter_server_message{ 0x8 };
-	inline constexpr std::int32_t filter_team_change{ 0x10 };
-
 	// what Portal 2's ChatPrintf drops whatever cl_chatfilters says.
-	inline constexpr std::int32_t filter_never_shown{ filter_join_leave | filter_team_change };
+	inline constexpr std::int32_t filter_never_shown{ sdk::CHAT_FILTER_JOINLEAVE | sdk::CHAT_FILTER_TEAMCHANGE };
 
-	// cl_chatfilters' default: every bit above.
-	inline constexpr std::int32_t default_filter_flags{ 31 };
+	// cl_chatfilters' default: every line.
+	inline constexpr std::int32_t default_filter_flags{ filter_never_shown | sdk::CHAT_FILTER_NAMECHANGE |
+	                                                    sdk::CHAT_FILTER_PUBLICCHAT | sdk::CHAT_FILTER_SERVERMSG };
 
 	// what becomes of one line.
 	enum class verdict_t : std::uint8_t {

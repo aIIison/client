@@ -1,7 +1,6 @@
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame_screen.h"
-#include "http.h"
 #include "screen_input.h"
 #include "store.h"
 #include "test_support.h"
@@ -41,16 +40,8 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			// speedrun.com can't be reached here.
-			static os::http_response_t no_network( void*, const os::http_request_t& ) {
-				os::http_response_t response;
-				response.m_status = os::http_status_t::network_error;
-
-				return response;
-			}
-
 			bool install( ) {
-				m_screen.set_board_transport( &no_network, nullptr );
+				m_screen.set_board_transport( &offline_fetch, nullptr );
 				m_config.add( { fullgame::category_setting, "client", "Fullgame", "Category", "", setting_type_t::text, 0.0,
 				                0.0, 0.0, fullgame::default_category } );
 
@@ -82,10 +73,8 @@ namespace p2sr::tests {
 
 			// the queued writes land, and the screen has a frame.
 			void frame( ) {
-				std::string        body;
-				std::int64_t       fetched_at{ };
 				const game_state_t state{ };
-				m_store.cached_response( "flush", body, fetched_at );
+				flush( m_store );
 				m_events.dispatch( frame_event_t{ 1, 0.01f, &state } );
 			}
 
@@ -174,7 +163,7 @@ namespace p2sr::tests {
 			                  screen.runs( ).m_rows[ 0 ].m_gone && screen.runs( ).m_left == 2;
 
 			return quiet && asked && waits && closed && gone && text_is( view.m_pb, "20:00.00" ) &&
-			       text_is( view.m_sum_of_best, "20:00.00" ) && view.m_attempts == 2;
+			       text_is( view.m_sum_of_best, "20:00.00" ) && text_is( view.m_attempts, "2" );
 		}
 
 		// Cancel and Escape change nothing; Escape closes the question before the screen.
@@ -289,7 +278,7 @@ namespace p2sr::tests {
 
 			const fullgame::menu_view_t& view = screen.view( );
 			return first && over && last && screen.runs( ).m_left == 0 && screen.selected_run( ) == -1 && !view.m_has_pb &&
-			       !view.m_has_sum_of_best && view.m_attempts == 0;
+			       !view.m_has_sum_of_best && text_is( view.m_attempts, "0" );
 		}
 
 		// a PB from the boards that is faster than every run here is no row's.
@@ -333,7 +322,7 @@ namespace p2sr::tests {
 				screen.key( ui_key::del );
 				screen.key( ui_key::del );
 				fixture.frame( );
-				right = screen.runs( ).m_left == ( run < 86 ? 64 : 149 - run ) && screen.view( ).m_attempts == 149 - run;
+				right = screen.runs( ).m_left == ( run < 86 ? 64 : 149 - run ) && text_is( screen.view( ).m_attempts, std::to_string( 149 - run ).c_str( ) );
 			}
 
 			return full && right;

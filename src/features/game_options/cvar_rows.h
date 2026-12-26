@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "feature_table.h"
+#include "player_size.h"
 
 #include <cstddef>
 
@@ -16,8 +17,6 @@ namespace p2sr::game_options {
 		bool ( *m_command )( void* context, const char* command );
 	};
 
-	// the rules' limit and the game's own speed: slow walk can only go slower.
-	inline constexpr int   slow_walk_normal{ 175 };
 	inline constexpr int   slow_walk_default{ 84 };
 	inline constexpr float fullbright_default{ 0.05f };
 
@@ -107,7 +106,7 @@ namespace p2sr::game_options {
 
 		// the rows' groups.
 
-		group_t m_walk{ { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" }, 3, 175.0f, { }, 0.0f, false };
+		group_t m_walk{ { "cl_forwardspeed", "cl_backspeed", "cl_sidespeed" }, 3, walk_speed, { }, 0.0f, false };
 		group_t m_light{
 		    { "mat_ambient_light_r", "mat_ambient_light_g", "mat_ambient_light_b" }, 3, 0.0f, { }, 0.0f, false };
 		group_t m_funnel{ { "sv_player_funnel_into_portals" }, 1, 1.0f, { }, 0.0f, false };

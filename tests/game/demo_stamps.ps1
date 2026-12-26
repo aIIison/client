@@ -13,6 +13,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'demo_stamps.cfg'); KeepData = $true; TimeoutSeconds = 420 }
 if ($Build) { $arguments.Build = $Build }
@@ -37,9 +38,6 @@ if (-not (Test-Path -LiteralPath $console)) {
 $lines = Get-Content -LiteralPath $console -Encoding UTF8
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 function Find-Lines([string]$pattern) { @($lines | Where-Object { $_ -match $pattern }) }
 

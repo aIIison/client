@@ -51,7 +51,7 @@ namespace p2sr {
 		actions.m_play       = menus_callback< &MenusPart::play_from_browser >;
 		actions.m_practice   = menus_callback< &MenusPart::practice_from_browser >;
 		actions.m_coop_lobby = menus_callback< &MenusPart::host_in_lobby >;
-		actions.m_partner    = menus_callback< &MenusPart::partner_here >;
+		actions.m_partner    = run_callback< &RunPart::partner_ready >;
 		actions.m_watch      = menus_callback< &MenusPart::watch_pb >;
 
 		// the switches under the panel.

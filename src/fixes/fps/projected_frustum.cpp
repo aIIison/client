@@ -92,19 +92,19 @@ namespace p2sr::frustum {
 
 		// a camera whose values make a finite perspective view.
 		bool usable( const camera_view_t& view ) noexcept {
-			if( !view.origin.finite( ) || !view.angles.finite( ) )
+			if( !view.m_origin.finite( ) || !view.m_angles.finite( ) )
 				return false;
 
-			if( !std::isfinite( view.near_z ) || !std::isfinite( view.far_z ) )
+			if( !std::isfinite( view.m_near_z ) || !std::isfinite( view.m_far_z ) )
 				return false;
 
-			if( !std::isfinite( view.fov ) || !std::isfinite( view.aspect_ratio ) )
+			if( !std::isfinite( view.m_fov ) || !std::isfinite( view.m_aspect_ratio ) )
 				return false;
 
-			if( view.near_z <= 0.0f || view.far_z <= view.near_z )
+			if( view.m_near_z <= 0.0f || view.m_far_z <= view.m_near_z )
 				return false;
 
-			return view.fov > 0.0f && view.fov < 179.0f && view.aspect_ratio > 0.0f;
+			return view.m_fov > 0.0f && view.m_fov < 179.0f && view.m_aspect_ratio > 0.0f;
 		}
 	}
 
@@ -113,9 +113,9 @@ namespace p2sr::frustum {
 			return false;
 
 		// how the camera is turned; remote views have roll too.
-		const float pitch        = view.angles.x * pi / 180.0f;
-		const float yaw          = view.angles.y * pi / 180.0f;
-		const float roll         = view.angles.z * pi / 180.0f;
+		const float pitch        = view.m_angles.x * pi / 180.0f;
+		const float yaw          = view.m_angles.y * pi / 180.0f;
+		const float roll         = view.m_angles.z * pi / 180.0f;
 		const float sine_pitch   = std::sin( pitch );
 		const float cosine_pitch = std::cos( pitch );
 		const float sine_yaw     = std::sin( yaw );
@@ -143,15 +143,15 @@ namespace p2sr::frustum {
 		};
 
 		// how far the view opens to each side, per unit of distance.
-		const float tangent_x = std::tan( view.fov * pi / 360.0f );
-		const float tangent_y = tangent_x / view.aspect_ratio;
+		const float tangent_x = std::tan( view.m_fov * pi / 360.0f );
+		const float tangent_y = tangent_x / view.m_aspect_ratio;
 		if( !std::isfinite( tangent_x ) || !std::isfinite( tangent_y ) )
 			return false;
 
 		// the four corners of the near plane, then the far plane's.
 		for( std::size_t z_index = 0; z_index < 2; ++z_index ) {
-			const float  distance = z_index == 0 ? view.near_z : view.far_z;
-			const vec3_t center   = view.origin + forward * distance;
+			const float  distance = z_index == 0 ? view.m_near_z : view.m_far_z;
+			const vec3_t center   = view.m_origin + forward * distance;
 
 			for( std::size_t y_index = 0; y_index < 2; ++y_index ) {
 				const float y_scale = y_index == 0 ? -distance * tangent_y : distance * tangent_y;

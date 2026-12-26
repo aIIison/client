@@ -2,7 +2,9 @@
 
 #include "client/ui_game_data.h"
 #include "console.h"
+#include "engine/server_plugin.h"
 #include "game_modules.h"
+#include "inputsystem/button_code.h"
 #include "interface_factory.h"
 #include "os.h"
 #include "server/edict.h"
@@ -187,7 +189,7 @@ namespace p2sr {
 	void EngineBridge::watch( ) {
 		const auto start = std::chrono::steady_clock::now( );
 		while( !m_stop.load( std::memory_order_relaxed ) ) {
-			if( std::chrono::steady_clock::now( ) - start > std::chrono::milliseconds{ give_up_after_ms } ) {
+			if( std::chrono::steady_clock::now( ) - start > std::chrono::milliseconds{ module_give_up_ms } ) {
 				add_problem( "engine bridge: the client module never loaded; every game event is off" );
 				set_state( bridge_state_t::failed );
 
@@ -198,7 +200,7 @@ namespace p2sr {
 			const Module client{ sdk::module_files::client };
 			auto*        base_client = client ? sdk::InterfaceFactory{ client }.get< sdk::IBaseClientDLL >( ) : nullptr;
 			if( !base_client ) {
-				std::this_thread::sleep_for( std::chrono::milliseconds{ poll_interval_ms } );
+				std::this_thread::sleep_for( std::chrono::milliseconds{ module_poll_ms } );
 				continue;
 			}
 
@@ -248,14 +250,14 @@ namespace p2sr {
 		return true;
 	}
 
-	std::uint64_t EngineBridge::PlayerInfoSteamId( const void* context ) {
+	std::uint64_t EngineBridge::player_info_steam_id( const void* context ) {
 		sdk::IVEngineClient* engine_client = static_cast< const EngineBridge* >( context )->m_engine_client;
 		if( !engine_client )
 			return 0;
 
-		alignas( 8 ) std::uint8_t info[ player_info_size ]{ };
-		const int                 local = engine_client->GetLocalPlayer( );
-		if( local <= 0 || !engine_client->GetPlayerInfo( local, info ) )
+		sdk::player_info_t info{ };
+		const int          local = engine_client->GetLocalPlayer( );
+		if( local <= 0 || !engine_client->GetPlayerInfo( local, &info ) )
 			return 0;
 
 		return steam_id_from_player_info( info );
@@ -267,7 +269,7 @@ namespace p2sr {
 
 		// Steam's answer first; the local player's info, which only exists in
 		// a map, when Steam has none.
-		return m_steam_user.steam_id_or( &PlayerInfoSteamId, this );
+		return m_steam_user.steam_id_or( &player_info_steam_id, this );
 	}
 
 	// ClientCmd_Unrestricted queues the line, so commands like map run where
@@ -329,7 +331,7 @@ namespace p2sr {
 
 	bool EngineBridge::add_word_command( const char* name, const char* help, const char* words,
 	                                     ConsoleCommandRegistry::callback_fn_t callback ) {
-		return !m_hooks_removed && m_commands.add_with_words( name, help, words, callback, &CompleteWords );
+		return !m_hooks_removed && m_commands.add_with_words( name, help, words, callback, &complete_words );
 	}
 
 	bool EngineBridge::add_old_command( const char* name, const char* help,
@@ -337,7 +339,7 @@ namespace p2sr {
 		return add_command( name, help, callback, nullptr, sdk::FCVAR_HIDDEN );
 	}
 
-	int EngineBridge::CompleteWords( const char* line, CompletionLines::lines_t lines ) {
+	int EngineBridge::complete_words( const char* line, CompletionLines::lines_t lines ) {
 		const EngineBridge* bridge = active( );
 
 		return bridge ? bridge->m_commands.complete_words( line, lines ) : 0;
@@ -354,12 +356,12 @@ namespace p2sr {
 
 		if( listener && cvar && !m_variable_callback ) {
 			m_variable_thread = os::current_thread_id( );
-			cvar->InstallGlobalChangeCallback( &VariableChanged );
+			cvar->InstallGlobalChangeCallback( &variable_changed );
 			m_variable_callback = true;
 		}
 		else if( !listener && m_variable_callback ) {
 			if( cvar )
-				cvar->RemoveGlobalChangeCallback( &VariableChanged );
+				cvar->RemoveGlobalChangeCallback( &variable_changed );
 
 			m_variable_callback = false;
 		}
@@ -367,7 +369,7 @@ namespace p2sr {
 
 	// every ConVar set anywhere reaches this, changed or not; the listener
 	// compares a pointer or two.
-	void EngineBridge::VariableChanged( void* variable, const char*, float ) {
+	void EngineBridge::variable_changed( void* variable, const char*, float ) {
 		EngineBridge* bridge = active( );
 		if( !bridge || !bridge->m_variable_listener || !variable )
 			return;
@@ -404,18 +406,12 @@ namespace p2sr {
 		if( !base || base == os::module_containing( reinterpret_cast< const void* >( &bridge_state_text ) ) )
 			return false;
 
-		// a server plugin answers CreateInterface with one of these (Source
-		// SDK 2013, engine/iserverplugin.h); no game module does.
-		const sdk::InterfaceFactory factory{
-		    reinterpret_cast< sdk::create_interface_fn_t >( os::module_export( base, "CreateInterface" ) ) };
+		// a server plugin answers CreateInterface with one of these; no game module does.
+		const sdk::InterfaceFactory factory{ Module{ Address{ base } } };
 
-		for( const char* name :
-		     { "ISERVERPLUGINCALLBACKS003", "ISERVERPLUGINCALLBACKS002", "ISERVERPLUGINCALLBACKS001" } ) {
-			if( factory.get( name ) )
-				return true;
-		}
-
-		return false;
+		return factory.get( sdk::INTERFACEVERSION_ISERVERPLUGINCALLBACKS ) ||
+		       factory.get( sdk::INTERFACEVERSION_ISERVERPLUGINCALLBACKS_VERSION_2 ) ||
+		       factory.get( sdk::INTERFACEVERSION_ISERVERPLUGINCALLBACKS_VERSION_1 );
 	}
 
 	bool EngineBridge::server_plugins_loaded( ) const {
@@ -551,7 +547,7 @@ namespace p2sr {
 	}
 
 	// while the 3D views reach the scene depth's call, the shapes are projected there,
-	// with each view's own matrix (SceneFrame); while they don't (a load, the menu, no
+	// with each view's own matrix (scene_frame); while they don't (a load, the menu, no
 	// call found), here, and drawn whole over the picture.
 	void EngineBridge::draw_overlay_without_views( ) {
 		const std::uint32_t views = m_scene_depth.views( );
@@ -676,7 +672,7 @@ namespace p2sr {
 			return;
 
 		// the bridge's own view of the game goes with the savestate.
-		if( done.m_ok && done.m_op == savestate_op_t::save ) {
+		if( done.m_worked && done.m_op == savestate_op_t::save ) {
 			m_online_guest.saved( online, guest, done.m_slot );
 
 			demo_recording_t demo{ m_demo_recorder_data.recording( ), m_demo_waiting, {} };
@@ -685,7 +681,7 @@ namespace p2sr {
 			m_savestate_trackers[ done.m_slot ] = savestate_trackers_t{ m_level, m_coop_level, m_cm_timer,
 			                                                            m_run_start, m_flags_touched, demo };
 		}
-		else if( done.m_ok ) {
+		else if( done.m_worked ) {
 			if( guest )
 				m_online_guest.loaded( guest, tables );
 
@@ -910,14 +906,14 @@ namespace p2sr {
 		m_LevelShutdown.original( client );
 	}
 
-	void EngineBridge::StatusCommand( const sdk::CCommand& ) {
+	void EngineBridge::status_command( const sdk::CCommand& ) {
 		EngineBridge* bridge = m_instance;
 		if( bridge && bridge->m_status )
 			bridge->m_status( bridge->m_status_context, &console_print_line, nullptr );
 	}
 
 	// p2sr_trace 0|1, a strict 0 or 1 as p2boost's p2boost_trace takes.
-	void EngineBridge::TraceCommand( const sdk::CCommand& command ) {
+	void EngineBridge::trace_command( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge || !bridge->m_trace )
 			return;
@@ -932,7 +928,7 @@ namespace p2sr {
 	}
 
 	const char* EngineBridge::key_binding( std::int32_t code ) const noexcept {
-		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::IVEngineClient::BUTTON_CODE_COUNT )
+		if( !m_engine_client || m_hooks_removed || code < 0 || code >= sdk::BUTTON_CODE_COUNT )
 			return nullptr;
 
 		return m_engine_client->Key_BindingForKey( code );
@@ -955,7 +951,7 @@ namespace p2sr {
 		return m_engine_client && m_engine_client->Con_IsVisible( );
 	}
 
-	void EngineBridge::ChallengeModeCommand( const sdk::CCommand& command ) {
+	void EngineBridge::challenge_mode_command( const sdk::CCommand& command ) {
 		EngineBridge* bridge = m_instance;
 		if( !bridge )
 			return;

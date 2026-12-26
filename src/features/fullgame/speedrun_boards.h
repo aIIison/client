@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 
+// reads speedrun.com's fullgame boards for the client's fullgame categories.
 namespace p2sr::speedrun {
 	enum class request_t : std::uint8_t {
 		board,           // a fullgame category's board
@@ -47,9 +48,8 @@ namespace p2sr::speedrun {
 		std::vector< personal_best_t > m_bests;  // personal_bests
 	};
 
-	// reads speedrun.com's fullgame boards for the client's fullgame categories. one worker thread does every
-	// request and cache read; the game thread only queues and picks up results, and never waits. answers are
-	// cached in <user data>/cache/speedrun/.
+	// one worker thread does every request and cache read; the game thread only queues and picks up results, and never
+	// waits. answers are cached in <user data>/cache/speedrun/.
 	class Boards {
 	public:
 		// performs one request; tests replace it.

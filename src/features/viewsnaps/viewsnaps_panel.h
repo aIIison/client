@@ -163,6 +163,8 @@ namespace p2sr::viewsnaps {
 		}
 
 	private:
+		// viewsnaps_panel_edit.cpp: changing the routes and their steps, and sharing them.
+
 		// install( )'s steps.
 		void list_choices( );
 		bool bind_model( );

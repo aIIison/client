@@ -18,6 +18,15 @@ namespace p2sr::sdk {
 	inline constexpr std::uint32_t ENT_ENTRY_MASK{ 0xffff };
 	inline constexpr std::uint32_t INVALID_EHANDLE_INDEX{ 0xffffffffu };
 
+	// what a serial number wraps at.
+	inline constexpr std::int32_t SERIAL_MASK{ 0x7fff };
+
+	// a handle as a networked value: an index of MAX_EDICT_BITS (server/edict.h), then a few bits of the serial
+	// number. and the one of no entity (const.h).
+	inline constexpr std::size_t   NUM_NETWORKED_EHANDLE_SERIAL_NUMBER_BITS{ 10 };
+	inline constexpr std::size_t   NUM_NETWORKED_EHANDLE_BITS{ 21 };
+	inline constexpr std::uint32_t INVALID_NETWORKED_EHANDLE_VALUE{ ( 1u << NUM_NETWORKED_EHANDLE_BITS ) - 1 };
+
 	struct CEntInfo {
 		CBaseEntity* m_pEntity;
 		std::int32_t m_SerialNumber;

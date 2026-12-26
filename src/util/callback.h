@@ -17,10 +17,10 @@ namespace p2sr {
 	namespace detail {
 		// the class a pointer to member belongs to.
 		template < typename member_t >
-		struct member_owner;
+		struct member_owner_t;
 
 		template < typename type_t, typename owner_t >
-		struct member_owner< type_t owner_t::* > {
+		struct member_owner_t< type_t owner_t::* > {
 			using type = owner_t;
 		};
 
@@ -38,7 +38,7 @@ namespace p2sr {
 
 		template < auto first, auto... rest >
 		struct member_callback_t {
-			using owner_t = typename member_owner< decltype( first ) >::type;
+			using owner_t = typename member_owner_t< decltype( first ) >::type;
 
 			template < typename return_t, typename... args_t >
 			using function_t = return_t ( * )( void*, args_t... );

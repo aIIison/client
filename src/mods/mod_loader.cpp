@@ -323,6 +323,7 @@ namespace p2sr::mods {
 		std::string       error;
 		if( !read_file( folder + "/mod.json", text ) )
 			return refusal_t{ "no mod.json" };
+
 		if( !parse_manifest( text.data( ), text.size( ), manifest, error ) )
 			return refusal_t{ error };
 
@@ -335,6 +336,7 @@ namespace p2sr::mods {
 
 		if( manifest.m_id != folder_name )
 			return refusal_t{ "the folder must be named after the mod id (" + manifest.m_id + ")" };
+
 		if( client_id( manifest.m_id ) )
 			return refusal_t{ "the id \"" + manifest.m_id + "\" is reserved for the client's own screens and data" };
 
@@ -390,6 +392,7 @@ namespace p2sr::mods {
 
 		if( m_services.m_safe_mode )
 			return refusal_t{ "safe mode (-p2sr_safe) loads no mods", false };
+
 		if( !status.m_enabled_at_start )
 			return refusal_t{ "switched off in Settings", false };
 
@@ -465,6 +468,7 @@ namespace p2sr::mods {
 		const auto  init = reinterpret_cast< p2sr_mod_init_fn_t >( symbol );
 		if( init( &api( ), &mod ) == P2SR_FALSE )
 			return P2SR_MOD_INIT_NAME " refused to load (see the log)";
+
 		if( !P2SR_API_COMPATIBLE( P2SR_API_VERSION, mod.m_api_version ) )
 			return "the library was built against another mod API version";
 
@@ -559,6 +563,7 @@ namespace p2sr::mods {
 		hud::HudRegistry* registry = m_services.m_hud;
 		if( registry && registry->remove_element( id.c_str( ) ) )
 			return;
+
 		if( Ui* ui = m_services.m_ui )
 			ui->remove_hud_element( id.c_str( ) );
 	}

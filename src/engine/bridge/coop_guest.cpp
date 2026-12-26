@@ -137,7 +137,7 @@ namespace p2sr {
 		for( std::size_t index = 0; index < client_button_count * 2; ++index ) {
 			char name[ 32 ];
 			std::snprintf( name, sizeof( name ), "%c%s", index % 2 ? '-' : '+', client_buttons[ index / 2 ].m_name );
-			all = m_button_wraps[ index ].install( m_sources.m_cvar, name, &ButtonCommand ) && all;
+			all = m_button_wraps[ index ].install( m_sources.m_cvar, name, &button_command ) && all;
 		}
 
 		m_buttons_wrapped = all;
@@ -157,7 +157,7 @@ namespace p2sr {
 		m_buttons_wrapped = false;
 	}
 
-	void CoopGuest::ButtonCommand( const sdk::CCommand& command ) {
+	void CoopGuest::button_command( const sdk::CCommand& command ) {
 		CoopGuest*  guest = m_instance;
 		std::size_t index{ };
 		bool        down{ };
@@ -403,12 +403,12 @@ namespace p2sr {
 			return false;
 
 		const std::int32_t team = player->m_iTeamNum( );
-		if( team != coop_team_first && team != coop_team_second )
+		if( team != sdk::coop_team_first && team != sdk::coop_team_second )
 			return false;
 
 		// the flags of the guest and of its partner.
-		const bool now[ 2 ]{ team == coop_team_first ? flags.m_first : flags.m_second,
-		                     team == coop_team_first ? flags.m_second : flags.m_first };
+		const bool now[ 2 ]{ team == sdk::coop_team_first ? flags.m_first : flags.m_second,
+		                     team == sdk::coop_team_first ? flags.m_second : flags.m_first };
 		bool changed{ };
 
 		for( std::int32_t number = 0; number < 2; ++number ) {

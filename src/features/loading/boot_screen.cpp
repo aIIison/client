@@ -2,6 +2,8 @@
 
 #include "callback.h"
 #include "loading_screen.h"
+#include "startup_picture.h"
+#include "ui_bind.h"
 #include "render/present_trace.h"
 
 #include <cstdio>
@@ -21,7 +23,7 @@ namespace p2sr::loading {
 		    { "CSourceAppSystemGroup::Create()", 2 },
 		    { "game->Init", 40 },
 		    { "SetMode - Finish", 47 },
-		    { "DrawStartupGraphic - Finish", 50 },
+		    { startup_picture_end, 50 },
 		    { "CModAppSystemGroup::Create() - Finish", 56 },
 		    { "serverGameDLL->DLLInit - Finish", 60 },
 		    { "AttachToWindow", 61 },
@@ -77,10 +79,12 @@ namespace p2sr::loading {
 
 		std::snprintf( m_caption, sizeof( m_caption ), "%s", caption ? caption : "" );
 
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "bar", m_bar );
+		bind.value( "caption", m_caption );
+
 		const bool installed =
-		    ui.bind_decimal( m_model, "bar", &m_bar ) &&
-		    ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
-		    ui.add_screen( screen_id, document ) &&
+		    bind.m_bound && ui.add_screen( screen_id, document ) &&
 		    m_sources.m_events->add_listener< frame_event_t >( member_callback< &BootScreen::on_frame >, this );
 		if( !installed )
 			return false;
@@ -272,9 +276,11 @@ namespace p2sr::loading {
 		if( m_model == invalid_model )
 			return false;
 
-		return ui.bind_decimal( m_model, "bar", &m_bar ) &&
-		       ui.bind_text( m_model, "caption", m_caption, sizeof( m_caption ) ) &&
-		       ui.add_screen( screen_id, document );
+		model_binder_t bind{ ui, m_model, this };
+		bind.value( "bar", m_bar );
+		bind.value( "caption", m_caption );
+
+		return bind.m_bound && ui.add_screen( screen_id, document );
 	}
 
 	void SwitchingScreen::remove( ) {

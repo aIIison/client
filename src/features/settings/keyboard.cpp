@@ -1,28 +1,38 @@
-// the player's keyboard: the engine's keys in their places, with the layout's names.
 #include "keyboard.h"
 
 #include "settings_keys.h"
 #include "text.h"
 
 #include <algorithm>
-#include <cctype>
 
+// the player's keyboard: the engine's keys in their places, with the layout's names.
 namespace p2sr::settings {
 	namespace {
 		// clang-format off
 		// the engine's codes of a US keyboard's keys, in the order of os::typing_places.
 		constexpr std::uint8_t us_codes[]{
-		    57, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 62, 63,  // ` 1 to =
-		    27, 33, 15, 28, 30, 35, 31, 19, 25, 26, 53, 54, 61,  // Q to backslash
-		    11, 29, 14, 16, 17, 18, 20, 21, 22, 55, 56,          // A to '
-		    0, 36, 34, 13, 32, 12, 24, 23, 58, 59, 60,           // no key, then Z to /
+		    // ` 1 to =
+		    sdk::KEY_BACKQUOTE, sdk::KEY_1, sdk::KEY_2, sdk::KEY_3, sdk::KEY_4,
+		    sdk::KEY_5, sdk::KEY_6, sdk::KEY_7, sdk::KEY_8, sdk::KEY_9,
+		    sdk::KEY_0, sdk::KEY_MINUS, sdk::KEY_EQUAL,
+
+		    // Q to backslash
+		    sdk::KEY_Q, sdk::KEY_W, sdk::KEY_E, sdk::KEY_R, sdk::KEY_T,
+		    sdk::KEY_Y, sdk::KEY_U, sdk::KEY_I, sdk::KEY_O, sdk::KEY_P,
+		    sdk::KEY_LBRACKET, sdk::KEY_RBRACKET, sdk::KEY_BACKSLASH,
+
+		    // A to '
+		    sdk::KEY_A, sdk::KEY_S, sdk::KEY_D, sdk::KEY_F, sdk::KEY_G,
+		    sdk::KEY_H, sdk::KEY_J, sdk::KEY_K, sdk::KEY_L, sdk::KEY_SEMICOLON,
+		    sdk::KEY_APOSTROPHE,
+
+		    // no key, then Z to /
+		    sdk::KEY_NONE, sdk::KEY_Z, sdk::KEY_X, sdk::KEY_C, sdk::KEY_V,
+		    sdk::KEY_B, sdk::KEY_N, sdk::KEY_M, sdk::KEY_COMMA, sdk::KEY_PERIOD,
+		    sdk::KEY_SLASH,
 		};
 		// clang-format on
 		static_assert( sizeof( us_codes ) == os::typing_place_count );
-
-		// the last letter or digit; the signs follow. the engine's name for ; is a word.
-		constexpr std::int32_t last_letter{ 36 };
-		constexpr std::int32_t semicolon{ 55 };
 
 		// key_display_name would ask this keyboard, which isn't made yet.
 		std::vector< keyboard_key_t > us_keyboard( ) {
@@ -33,11 +43,11 @@ namespace p2sr::settings {
 				key.m_code    = code;
 				key.m_ui_code = code;
 
-				// the engine's name, a letter as a capital.
-				if( code != key_none )
-					copy_text( key.m_label, code == semicolon ? ";" : engine_key_name( code ) );
-				if( code <= last_letter )
-					key.m_label[ 0 ] = static_cast< char >( std::toupper( key.m_label[ 0 ] ) );
+				// the engine's name, which is a word for the semicolon, and a letter as a capital.
+				if( code != sdk::KEY_NONE )
+					copy_text( key.m_label, code == sdk::KEY_SEMICOLON ? ";" : engine_key_name( code ) );
+				if( code <= sdk::KEY_Z )
+					key.m_label[ 0 ] = uppercase( key.m_label[ 0 ] );
 
 				keys.push_back( key );
 			}
@@ -63,7 +73,7 @@ namespace p2sr::settings {
 					return us_codes[ index ];
 			}
 
-			return key_none;
+			return sdk::KEY_NONE;
 		}
 	}
 
@@ -91,7 +101,7 @@ namespace p2sr::settings {
 	}
 
 	const char* keyboard_label( std::int32_t code ) noexcept {
-		if( !current( ).m_known || code == key_none )
+		if( !current( ).m_known || code == sdk::KEY_NONE )
 			return nullptr;
 
 		// a layout can have the game take two keys for one. the one it moved there counts first.
@@ -111,11 +121,11 @@ namespace p2sr::settings {
 	}
 
 	std::int32_t typed_key( std::int32_t code ) noexcept {
-		if( code == key_none )
+		if( code == sdk::KEY_NONE )
 			return code;
 
 		for( const keyboard_key_t& key : keyboard( ) ) {
-			if( key.m_ui_code == code && key.m_code != key_none )
+			if( key.m_ui_code == code && key.m_code != sdk::KEY_NONE )
 				return key.m_code;
 		}
 

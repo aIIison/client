@@ -12,12 +12,12 @@ namespace p2sr::frustum {
 
 	// a camera, as the engine's view setup has it.
 	struct camera_view_t {
-		vec3_t origin;
-		vec3_t angles;
-		float  near_z{ };
-		float  far_z{ };
-		float  fov{ };
-		float  aspect_ratio{ };
+		vec3_t m_origin;
+		vec3_t m_angles;
+		float  m_near_z{ };
+		float  m_far_z{ };
+		float  m_fov{ };
+		float  m_aspect_ratio{ };
 	};
 
 	// the camera's view as a convex volume in the world; false when its values make none.

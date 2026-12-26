@@ -102,7 +102,9 @@ namespace p2sr::practice {
 	}
 
 	bool Practice::cheats_on( print_fn_t print, void* context ) {
-		float cheats = 0.0f, timescale = 1.0f;
+		float cheats    = 0.0f;
+		float timescale = 1.0f;
+
 		if( !m_sources.m_cvar( m_sources.m_context, "sv_cheats", cheats ) ||
 		    !m_sources.m_cvar( m_sources.m_context, "host_timescale", timescale ) ) {
 			say( print, context,
@@ -116,7 +118,7 @@ namespace p2sr::practice {
 		return cheats != 0.0f || m_sources.m_run( m_sources.m_context, "sv_cheats 1" );
 	}
 
-	// ---- bookmarks ----------------------------------------------------------------
+	// -- bookmarks --
 
 	bool Practice::host_takes_bookmarks( print_fn_t print, void* context ) const {
 		if( m_sources.m_state->m_coop_role != coop_role_t::guest )
@@ -292,7 +294,7 @@ namespace p2sr::practice {
 			say( print, context, "[p2sr] usage: p2sr_bookmark save|load [1-9]" );
 	}
 
-	// ---- noclip and timescale -------------------------------------------------------
+	// -- noclip and timescale --
 
 	void Practice::noclip( int count, const char* const* arguments, print_fn_t print, void* context ) {
 		if( !allowed( feature_t::noclip, "noclip", print, context, true ) )
@@ -310,9 +312,8 @@ namespace p2sr::practice {
 				return;
 			}
 		}
-		else if( !cheats_on( print, context ) ) {
+		else if( !cheats_on( print, context ) )
 			return;
-		}
 
 		// switch it.
 		if( !m_sources.m_run( m_sources.m_context, on ? "noclip 1" : "noclip 0" ) ) {
@@ -421,7 +422,7 @@ namespace p2sr::practice {
 		return m_cheats_failed ? "sv_cheats or host_timescale wasn't found" : nullptr;
 	}
 
-	// ---- events -------------------------------------------------------------------------
+	// -- events --
 
 	void Practice::on_mode( const mode_changed_event_t& event ) {
 		// run mode: nothing of the tools may stay, nor a savestate come after it.

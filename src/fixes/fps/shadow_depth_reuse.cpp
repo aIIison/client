@@ -137,12 +137,12 @@ namespace p2sr {
 
 		// what the light shines on.
 		frustum::camera_view_t camera{ };
-		camera.origin       = light.origin;
-		camera.angles       = light.angles;
-		camera.near_z       = light.zNear;
-		camera.far_z        = light.zFar;
-		camera.fov          = light.fov;
-		camera.aspect_ratio = light.m_flAspectRatio;
+		camera.m_origin       = light.origin;
+		camera.m_angles       = light.angles;
+		camera.m_near_z       = light.zNear;
+		camera.m_far_z        = light.zFar;
+		camera.m_fov          = light.fov;
+		camera.m_aspect_ratio = light.m_flAspectRatio;
 
 		frustum::frustum_t volume{ };
 		if( !frustum::camera_frustum( camera, volume ) )

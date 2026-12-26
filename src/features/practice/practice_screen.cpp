@@ -201,7 +201,7 @@ namespace p2sr::practice {
 		bind.event< &PracticeScreen::key >( "key" );
 	}
 
-	// ---- what the document's buttons do ---------------------------------------------
+	// -- what the document's buttons do --
 
 	void PracticeScreen::pick_chapter( std::int32_t chapter ) {
 		select_chapter( static_cast< std::size_t >( chapter ) );
@@ -257,7 +257,7 @@ namespace p2sr::practice {
 			m_sources.m_ui->toast( text, toast_t::info );
 	}
 
-	// ---- opening and closing --------------------------------------------------------
+	// -- opening and closing --
 
 	void PracticeScreen::remove( ) {
 		if( m_sources.m_events )
@@ -339,13 +339,13 @@ namespace p2sr::practice {
 		run_mode::badge_t shown = badge;
 		shown.m_level           = run_mode::badge_level_t::practice;
 		shown.m_text            = "Practice";
-		shown.m_reasons |= 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice );
+		shown.m_reasons |= run_mode::reason_bit( run_mode::reason_t::practice );
 
 		if( m_badge.set( shown ) )
 			publish( );
 	}
 
-	// ---- the selected chamber -------------------------------------------------------
+	// -- the selected chamber --
 
 	const cm_map_t* PracticeScreen::selected_map( ) const noexcept {
 		return m_selected >= 0 ? &game_maps( )[ m_selected ] : nullptr;
@@ -479,7 +479,7 @@ namespace p2sr::practice {
 		build( );
 	}
 
-	// ---- starting it ----------------------------------------------------------------
+	// -- starting it --
 
 	bool PracticeScreen::start( ) {
 		const bool  take_over = m_takeover.chosen( );
@@ -515,7 +515,7 @@ namespace p2sr::practice {
 		return true;
 	}
 
-	// ---- the card's choices ---------------------------------------------------------
+	// -- the card's choices --
 
 	void PracticeScreen::set_challenge( bool challenge ) {
 		if( challenge == m_challenge )
@@ -685,7 +685,7 @@ namespace p2sr::practice {
 		}
 	}
 
-	// ---- events ---------------------------------------------------------------------
+	// -- events --
 
 	// only while open.
 	void PracticeScreen::on_frame( const frame_event_t& event ) {

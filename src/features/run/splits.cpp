@@ -9,7 +9,7 @@
 
 // times as text, and the arithmetic of splits, segments and golds.
 namespace p2sr::timer {
-	// ---- times ------------------------------------------------------------------
+	// -- times --
 
 	namespace {
 		// a non-negative count of hundredths as text; prefix is "" or a sign.
@@ -127,7 +127,7 @@ namespace p2sr::timer {
 		return nullptr;
 	}
 
-	// ---- golds and the sum of best ----------------------------------------------
+	// -- golds and the sum of best --
 
 	std::int32_t best_segment( const char* name, const split_t* golds, std::size_t gold_count,
 	                           const live_split_t* splits, std::size_t split_count ) noexcept {
@@ -151,7 +151,7 @@ namespace p2sr::timer {
 
 		// a sum too long to hold is no time either.
 		const std::int64_t total = static_cast< std::int64_t >( sum ) + segment;
-		return total > std::numeric_limits< std::int32_t >::max( ) ? no_time : static_cast< std::int32_t >( total );
+		return total > ( std::numeric_limits< std::int32_t >::max )( ) ? no_time : static_cast< std::int32_t >( total );
 	}
 
 	std::int32_t sum_of_best( const split_t* route, std::size_t route_count, const split_t* golds,
@@ -179,16 +179,16 @@ namespace p2sr::timer {
 		return std::strncmp( route[ position - 1 ].m_name, run[ index - 1 ].m_name, max_store_split_name ) == 0;
 	}
 
-	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count,
-	                        std::size_t capacity, const split_t* route, std::size_t route_count ) noexcept {
-		for( std::size_t index = 0; run && index < run_count; ++index ) {
-			const std::int32_t segment = segment_ticks( run, run_count, index );
-			const char*        name    = run[ index ].m_name;
+	std::size_t fold_golds( rows_t< split_t > run, split_t* golds, std::size_t gold_count, std::size_t capacity,
+	                        rows_t< split_t > route ) noexcept {
+		for( std::size_t index = 0; index < run.m_count; ++index ) {
+			const std::int32_t segment = segment_ticks( run.m_data, run.m_count, index );
+			const char*        name    = run.m_data[ index ].m_name;
 			if( segment == no_time || segment < 0 || !name[ 0 ] )
 				continue;
 
 			// a segment over two of the route's is no gold.
-			if( !route_segment( route, route_count, run, index ) )
+			if( !route_segment( route.m_data, route.m_count, run.m_data, index ) )
 				continue;
 
 			// the split's gold, or the place for a new one.
@@ -201,7 +201,7 @@ namespace p2sr::timer {
 
 			// a split without a gold gets a row, still without a time.
 			if( at == gold_count ) {
-				golds[ at ]         = run[ index ];
+				golds[ at ]         = run.m_data[ index ];
 				golds[ at ].m_ticks = no_time;
 				++gold_count;
 			}

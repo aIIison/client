@@ -439,9 +439,8 @@ namespace p2sr::update_check {
 		std::string  problem;
 		bool         cancelled = false;
 
-		if( stage_release( options, m_chosen, problem, cancelled ) ) {
+		if( stage_release( options, m_chosen, problem, cancelled ) )
 			result.m_staged = m_chosen.m_version;
-		}
 		else {
 			const std::string reason = cancelled ? "the download stopped" : problem;
 			result.m_problem         = "Version " + m_chosen.m_version + " couldn't be installed: " + reason;

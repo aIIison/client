@@ -18,7 +18,7 @@ namespace p2sr {
 		}
 
 		Address return_address( ) const noexcept {
-			return m_addr ? Address{ at< std::uintptr_t >( sizeof( std::uintptr_t ) ) } : Address{ };
+			return m_address ? Address{ at< std::uintptr_t >( sizeof( std::uintptr_t ) ) } : Address{ };
 		}
 
 		// the caller's frame.

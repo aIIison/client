@@ -1,4 +1,3 @@
-// the map search of a place: every official map by name, file or chapter, and the others the place names.
 #include "map_search.h"
 
 #include "game_maps.h"
@@ -7,6 +6,7 @@
 
 #include <algorithm>
 
+// the map search of a place: every official map by name, file or chapter, and the others the place names.
 namespace p2sr::settings {
 	namespace {
 		// the maps a text names before it counts the rest.

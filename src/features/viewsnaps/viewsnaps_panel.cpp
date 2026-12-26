@@ -1,6 +1,7 @@
 #include "viewsnaps_panel.h"
 
 #include "callback.h"
+#include "display_format.h"
 #include "screen_input.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
@@ -13,8 +14,6 @@
 
 namespace p2sr::viewsnaps {
 	namespace {
-		constexpr const char* degree{ "\xC2\xB0" };
-		constexpr const char* dot{ " \xC2\xB7 " };
 
 		const ui_field_t route_fields[]{
 		    { "index", ui_value_t::integer, offsetof( route_row_t, m_index ), 0 },
@@ -94,7 +93,7 @@ namespace p2sr::viewsnaps {
 		// adds a part to a line of them, with a dot between.
 		void add_part( std::string& line, const std::string& part ) {
 			if( !line.empty( ) )
-				line += dot;
+				line += display::middle_dot;
 
 			line += part;
 		}
@@ -150,7 +149,7 @@ namespace p2sr::viewsnaps {
 		if( count == 0 )
 			return "No snaps yet";
 
-		return std::to_string( count ) + ( count == 1 ? " snap" : " snaps" );
+		return display::count_text( count, "snap", "snaps" );
 	}
 
 	// -- set-up --
@@ -435,9 +434,8 @@ namespace p2sr::viewsnaps {
 			for( const snap_route_t& route : m_preview )
 				routes.push_back( &route );
 		}
-		else {
+		else
 			routes = m_sources.m_viewsnaps->map_set( );
-		}
 
 		m_count = 0;
 		for( std::size_t index = 0; index < routes.size( ) && m_count < max_rows; ++index ) {
@@ -614,16 +612,14 @@ namespace p2sr::viewsnaps {
 
 		// Escape goes back a step: a question, the open route, then the panel.
 		if( key == ui_key::escape ) {
-			if( m_confirm >= 0 || m_confirm_reset ) {
+			if( m_confirm >= 0 || m_confirm_reset )
 				cancel_delete( );
-			}
 			else if( m_open_index >= 0 ) {
 				set_open( -1 );
 				refresh( );
 			}
-			else {
+			else
 				close( );
-			}
 
 			return;
 		}
@@ -632,7 +628,7 @@ namespace p2sr::viewsnaps {
 		const std::int32_t code    = settings::typed_key( settings::key_from_ui( key ) );
 		const char*        binding = nullptr;
 
-		if( m_sources.m_binding && code != settings::key_none )
+		if( m_sources.m_binding && code != sdk::KEY_NONE )
 			binding = m_sources.m_binding( m_sources.m_context, code );
 
 		if( settings::bind_has( binding, "p2sr_snap edit" ) )

@@ -1,4 +1,3 @@
-// the key map's edits: giving, changing, taking and swapping what keys do, everywhere or in one place.
 #include "key_editor.h"
 
 #include "settings/settings_keys.h"
@@ -6,6 +5,7 @@
 
 #include <algorithm>
 
+// the key map's edits: giving, changing, taking and swapping what keys do, everywhere or in one place.
 namespace p2sr::game_options {
 	namespace {
 		std::string key_name( std::int32_t code ) {
@@ -70,6 +70,7 @@ namespace p2sr::game_options {
 
 		if( jobs.empty( ) )
 			return { };
+
 		if( jobs.size( ) > 1 )
 			return " instead of " + std::to_string( jobs.size( ) ) + " things";
 
@@ -93,6 +94,7 @@ namespace p2sr::game_options {
 	                         bool runs_too ) {
 		if( place.empty( ) )
 			return add_everywhere( code, command );
+
 		if( !m_model.custom_actions( ) )
 			return false;
 
@@ -452,6 +454,7 @@ namespace p2sr::game_options {
 	std::uint32_t KeyEditor::action_of( std::int32_t code, const key_job_t& job ) {
 		if( job.m_source == key_source_t::remap || !m_model.custom_actions( ) )
 			return 0;
+
 		if( job.m_source == key_source_t::action )
 			return job.m_action;
 

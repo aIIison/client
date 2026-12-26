@@ -4,13 +4,14 @@
 #include "portal2_context.h"
 
 #include <cstddef>
+#include <cstdint>
 
 namespace p2sr {
 
-	// the game's format, "%-80s - %.80s\n", where the description starts in it, and what that becomes: "%s\n".
-	inline constexpr const char* help_format{ "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00" };
-	inline constexpr std::size_t help_format_text{ 8 };
-	inline constexpr const char* help_format_full{ "25 73 0A 00" };
+	// the game's format, "%-80s - %.80s\n", where the description starts in it, and what that becomes.
+	inline constexpr const char*  help_format{ "25 2D 38 30 73 20 2D 20 25 2E 38 30 73 0A 00" };
+	inline constexpr std::size_t  help_format_text{ 8 };
+	inline constexpr std::uint8_t help_format_full[]{ '%', 's', '\n', '\0' };
 
 	// a console command's or variable's help text in full (docs/re/console.md). the game prints it with a
 	// format that stops after 80 characters: one copy in the engine (help, a variable typed without a

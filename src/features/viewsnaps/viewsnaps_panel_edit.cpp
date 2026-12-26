@@ -1,5 +1,6 @@
 #include "viewsnaps_panel.h"
 
+#include "display_format.h"
 #include "text.h"
 
 #include <cmath>
@@ -355,10 +356,8 @@ namespace p2sr::viewsnaps {
 		m_sources.m_viewsnaps->read_again( );
 		m_preview_said = import_says( );
 
-		const std::size_t count = routes.size( );
-
-		summary = std::to_string( count ) + ( count == 1 ? " route, " : " routes, " ) + snaps_text( snaps ) + " for " +
-		          label + ". " + m_preview_said;
+		summary = display::count_text( routes.size( ), "route", "routes" ) + ", " + snaps_text( snaps ) + " for " + label +
+		          ". " + m_preview_said;
 
 		// show them in the list until the player keeps or drops them.
 		m_preview    = std::move( routes );

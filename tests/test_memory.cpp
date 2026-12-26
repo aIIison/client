@@ -327,17 +327,17 @@ namespace p2sr::tests {
 
 			os::protection_t old_protection{ };
 			os::region_t     region{ };
-			bool             ok = os::protect( memory, page, os::protection_t::read_execute, &old_protection ) &&
-			          old_protection == os::protection_t::read_write;
+			bool             passed = os::protect( memory, page, os::protection_t::read_execute, &old_protection ) &&
+			              old_protection == os::protection_t::read_write;
 
 			BytePatch patch;
-			ok = ok && patch.install( memory, expected, patched ) && memory[ 0 ] == x86::jmp_rel8 &&
-			     os::query( memory, region ) && region.m_protection == os::protection_t::read_execute;
-			ok = ok && patch.remove( ) && memory[ 0 ] == x86::je_rel8 && os::query( memory, region ) &&
-			     region.m_protection == os::protection_t::read_execute;
+			passed = passed && patch.install( memory, expected, patched ) && memory[ 0 ] == x86::jmp_rel8 &&
+			         os::query( memory, region ) && region.m_protection == os::protection_t::read_execute;
+			passed = passed && patch.remove( ) && memory[ 0 ] == x86::je_rel8 && os::query( memory, region ) &&
+			         region.m_protection == os::protection_t::read_execute;
 
 			os::free_pages( memory, page );
-			return ok;
+			return passed;
 		}
 
 		// hooks and unhooks one method over and over for a moment; false once the entry isn't what it should be. by
@@ -365,19 +365,19 @@ namespace p2sr::tests {
 			table[ 1 ] = reinterpret_cast< void* >( &original );
 
 			os::protection_t ignored{ };
-			bool             ok = os::protect( table, page, os::protection_t::read, &ignored );
+			bool             passed = os::protect( table, page, os::protection_t::read, &ignored );
 			bool             other{ };
 
 			std::thread thread( [ & ] { other = hook_again( &table[ 1 ] ); } );
-			ok = hook_again( &table[ 0 ] ) && ok;
+			passed = hook_again( &table[ 0 ] ) && passed;
 			thread.join( );
 
 			// and the page is read-only again.
 			os::region_t region{ };
-			ok = ok && other && os::query( table, region ) && region.m_protection == os::protection_t::read;
+			passed = passed && other && os::query( table, region ) && region.m_protection == os::protection_t::read;
 
 			os::free_pages( table, page );
-			return ok;
+			return passed;
 		}
 
 		// two slots inside this image's data. unique_slot walks every readable
@@ -464,12 +464,15 @@ namespace p2sr::tests {
 			VmtHook   hook;
 			BytePatch patch;
 
-			bool ok = hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
-			          patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } );
-			os::free_library( library );
-			ok = ok && !os::module_containing( code );
+			if( !( hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
+			       patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } ) ) )
+				return false;
 
-			return ok && hook.remove( ) && !hook.installed( ) && patch.remove( ) && !patch.installed( );
+			os::free_library( library );
+			if( os::module_containing( code ) )
+				return false;
+
+			return hook.remove( ) && !hook.installed( ) && patch.remove( ) && !patch.installed( );
 		}
 
 		constexpr test_t tests[]{

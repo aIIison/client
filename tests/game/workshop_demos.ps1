@@ -18,26 +18,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 if (-not $Build) { $Build = Get-BuildFolder }
 if (-not $Game) {
     try { $Game = Find-GameRoot } catch { Write-Host 'skipped: Portal 2 not found; pass -Game <folder>'; exit 2 }
-}
-
-# whether both players start in this map. its entities, a text, are the first part the file's header names: where it
-# starts and how long it is, after the magic and the version.
-function Test-CoopMap([string]$path) {
-    $reader = New-Object IO.BinaryReader ([IO.File]::OpenRead($path))
-    try {
-        $reader.BaseStream.Position = 8
-        $start = $reader.ReadInt32()
-        $length = $reader.ReadInt32()
-        $reader.BaseStream.Position = $start
-        $entities = [Text.Encoding]::ASCII.GetString($reader.ReadBytes($length))
-    } finally {
-        $reader.Dispose()
-    }
-    return $entities -match 'info_coop_spawn'
 }
 
 # the game's workshop maps, which its test profile sees as its own (scripts/lib/game_process.ps1). only a plain name is
@@ -87,12 +72,9 @@ $ran = $LASTEXITCODE -eq 0
 Remove-Item -LiteralPath $script -Force
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 # the script itself checks that the demo played, and on which map.
-Test-Check 'the game ran the script' $ran "exit code $LASTEXITCODE"
+Test-Reading 'the game ran the script' $ran "exit code $LASTEXITCODE"
 $log = @(Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8)
 
 # each file that failed: the engine says so, and the client once.
@@ -100,33 +82,33 @@ foreach ($file in $blocked, 'missing_folder/own.dem') {
     $path = [regex]::Escape($file).Replace('/', '[\\/]')
     $engine = @($log | Where-Object { $_ -match "CDemoFile::Open: couldn't open file .*$path for writing" }).Count
     $client = @($log | Where-Object { $_ -match "\[p2sr\] demos: .*$path couldn't be opened" }).Count
-    Test-Check "$file couldn't be opened" ($engine -eq 1 -and $client -eq 1) "engine $engine, client $client"
+    Test-Reading "$file couldn't be opened" ($engine -eq 1 -and $client -eq 1) "engine $engine, client $client"
 }
 
 # neither was a recording for anyone, and the two after them are.
 $pattern = [regex]::Escape($leaf)
 $started = @($log | Select-String -Pattern 'event demo_start name=(.+) tick=' |
     ForEach-Object { $_.Matches[0].Groups[1].Value })
-Test-Check 'only the two others recorded' (
+Test-Reading 'only the two others recorded' (
     $started.Count -eq 2 -and $started[0] -match "p2sr_${pattern}_2$" -and $started[1] -match "p2sr_${pattern}_3$"
 ) ($started -join ', ')
 
 # both demos are in the demos folder itself, by the map's file name, and whole.
 $demos = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Filter '*.dem' -File)
 $named = @($demos | Where-Object { $_.Name -match "^${pattern}_\d{8}-\d{6}_reset(_\d+)?\.dem$" })
-Test-Check 'each has a demo of its own' ($demos.Count -eq 2 -and $named.Count -eq 2) ($demos.Name -join ', ')
+Test-Reading 'each has a demo of its own' ($demos.Count -eq 2 -and $named.Count -eq 2) ($demos.Name -join ', ')
 
 $validator = Join-Path $Build $(if ($onWindows) { 'demo_validator.exe' } else { 'demo_validator' })
 foreach ($demo in $demos) {
     $report = @(& $validator --allow-development $demo.FullName)
-    Test-Check "$($demo.Name) is whole and signed" ($LASTEXITCODE -eq 0) ($report -join ' | ')
+    Test-Reading "$($demo.Name) is whole and signed" ($LASTEXITCODE -eq 0) ($report -join ' | ')
 }
 
 # nothing else is left there.
 $folders = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos') -Directory)
-Test-Check 'the map made no folder' ($folders.Count -eq 1) ($folders.Name -join ', ')
+Test-Reading 'the map made no folder' ($folders.Count -eq 1) ($folders.Name -join ', ')
 $left = @(Get-ChildItem -LiteralPath (Join-Path $data 'demos/recording') -Recurse)
-Test-Check 'no recording is left' ($left.Count -eq 1 -and $left[0].Name -eq $blocked) ($left.Name -join ', ')
+Test-Reading 'no recording is left' ($left.Count -eq 1 -and $left[0].Name -eq $blocked) ($left.Name -join ', ')
 
 if ($failed -or $KeepData) {
     Write-Host "user data kept in $data"

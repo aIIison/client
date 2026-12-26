@@ -1,29 +1,16 @@
 #include "zip.h"
 
+#include "bytes.h"
 #include "files.h"
+#include "text.h"
 
 #include <stb_image.h>
 
-#include <algorithm>
 #include <climits>
 #include <cstring>
 
 // reading a zip that is in memory: finding its entries, unpacking them and checking them.
-
 namespace p2sr::zip {
-	std::uint32_t u16_at( const std::string& data, std::size_t at ) noexcept {
-		const auto* bytes = reinterpret_cast< const unsigned char* >( data.data( ) ) + at;
-
-		return static_cast< std::uint32_t >( bytes[ 0 ] | bytes[ 1 ] << 8 );
-	}
-
-	std::uint32_t u32_at( const std::string& data, std::size_t at ) noexcept {
-		const auto* bytes = reinterpret_cast< const unsigned char* >( data.data( ) ) + at;
-
-		return static_cast< std::uint32_t >( bytes[ 0 ] ) | static_cast< std::uint32_t >( bytes[ 1 ] ) << 8 |
-		       static_cast< std::uint32_t >( bytes[ 2 ] ) << 16 | static_cast< std::uint32_t >( bytes[ 3 ] ) << 24;
-	}
-
 	bool inflate_raw( const char* data, std::size_t length, std::string& out, std::uint32_t size ) {
 		out.assign( size, '\0' );
 
@@ -42,7 +29,7 @@ namespace p2sr::zip {
 
 	bool safe_path( std::string path, std::string& out ) {
 		// one kind of separator, and no ./ in front.
-		std::replace( path.begin( ), path.end( ), '\\', '/' );
+		path = forward_slashes( path );
 
 		while( path.compare( 0, 2, "./" ) == 0 )
 			path.erase( 0, 2 );

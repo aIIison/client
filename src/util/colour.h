@@ -29,6 +29,9 @@ namespace p2sr {
 		float m_v{ };
 	};
 
+	// a colour as 0xAARRGGBB with another alpha, clamped to 0 to 255.
+	std::uint32_t with_alpha( std::uint32_t colour, std::int32_t alpha ) noexcept;
+
 	// how a colour is written: "#RRGGBB", or "#RRGGBBAA" with its alpha.
 	enum class colour_format_t : std::uint8_t {
 		none,  // not a colour

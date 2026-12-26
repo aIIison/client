@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <string>
 
 namespace p2sr {
@@ -40,13 +39,13 @@ namespace p2sr {
 
 			// can it start at all?
 			if( idle && why[ 0 ] ) {
-				console_print( "[p2sr] Swap host isn't offered: %s\n", why );
+				console_print( "[p2sr] swap host isn't offered: %s\n", why );
 				return;
 			}
 
 			// press it.
 			if( !swap.act( ) ) {
-				console_print( "[p2sr] Swap host: a swap is already under way\n" );
+				console_print( "[p2sr] swap host: a swap is already under way\n" );
 				return;
 			}
 
@@ -121,24 +120,6 @@ namespace p2sr {
 
 		// -- the chat --
 
-		std::size_t number_argument( const sdk::CCommand& command, int index ) {
-			return std::strtoul( command.Arg( index ), nullptr, 10 );
-		}
-
-		// the arguments from the second on, as one text.
-		std::string text_argument( const sdk::CCommand& command ) {
-			std::string text;
-
-			for( int index = 2; index < command.ArgC( ); ++index ) {
-				if( index > 2 )
-					text += " ";
-
-				text += command.Arg( index );
-			}
-
-			return text;
-		}
-
 		// presses Ctrl with the key, and gives the clipboard back the text it held before.
 		void press_clipboard_key( chat::Chat& chat, std::int32_t key ) {
 			std::string kept;
@@ -172,7 +153,7 @@ namespace p2sr {
 		// the box, the text in it and what is sent. false for any other action.
 		bool act_on_chat_box( chat::Chat& chat, const sdk::CCommand& command ) {
 			// what follows the action.
-			const std::string text = text_argument( command );
+			const std::string text = words_from( command, 2 );
 
 			if( argument_is( command, 1, "open" ) )
 				chat.open( false );
@@ -216,7 +197,7 @@ namespace p2sr {
 				press_clipboard_key( chat, ui_key::x );
 
 			if( argument_is( command, 1, "paste" ) )
-				paste_into_chat( chat, text_argument( command ) );
+				paste_into_chat( chat, words_from( command, 2 ) );
 		}
 
 		unsigned long long judged( const chat::Chat& chat, chat::verdict_t verdict ) {

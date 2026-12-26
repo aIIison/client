@@ -61,7 +61,7 @@ namespace p2sr::demos::stamp {
 		bool signature_frame( const frame_t& frame ) noexcept {
 			const bool placed = frame.m_tick == -1 && frame.m_slot == 0 && frame.m_number == 0;
 
-			return frame.m_command == command_custom_data && placed;
+			return frame.m_command == sdk::dem_customdata && placed;
 		}
 
 		// the block's head up to its spec version: a cursor of 0xFF bytes, then the id.
@@ -391,9 +391,9 @@ namespace p2sr::demos::stamp {
 			bool take( const frame_t& frame ) {
 				if( m_stopped )
 					m_after.push_back( frame );
-				else if( frame.m_command == command_stop )
+				else if( frame.m_command == sdk::dem_stop )
 					m_stopped = true;
-				else if( frame.m_command == command_custom_data )
+				else if( frame.m_command == sdk::dem_customdata )
 					m_data.push_back( frame );
 
 				return true;
@@ -404,14 +404,14 @@ namespace p2sr::demos::stamp {
 	bool read( const std::uint8_t* bytes, std::size_t size, report_t& report, const signature::trusted_keys_t& keys ) {
 		report = { };
 
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
 		// do its frames read to the stop, and to the file's end?
 		sorted_frames_t frames;
-		const bool      whole = walk_frames( bytes, size, header_size, true,
+		const bool      whole = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), true,
 		                                     [ & ]( const frame_t& frame ) { return frames.take( frame ); } );
 
 		report.m_demo = whole && frames.m_stopped;
@@ -532,7 +532,7 @@ namespace p2sr::demos::stamp {
 
 		// a finished run's end, written by SourceAutoRecord or the client: its segments replace ticks.
 		bool read_segments( const frame_t& frame, std::vector< std::int32_t >& ticks ) {
-			if( frame.m_command != command_custom_data || frame.m_number != 0 || frame.m_body_size <= cursor_bytes )
+			if( frame.m_command != sdk::dem_customdata || frame.m_number != 0 || frame.m_body_size <= cursor_bytes )
 				return false;
 
 			message_reader_t reader{ frame.m_body, frame.m_body_size, cursor_bytes };
@@ -575,14 +575,14 @@ namespace p2sr::demos::stamp {
 	bool run_segments( const std::uint8_t* bytes, std::size_t size, std::vector< std::int32_t >& ticks ) {
 		ticks.clear( );
 
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
 		// a demo cut short still has the runs that ended before.
 		run_end_t end{ ticks };
-		walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) { return end.take( frame ); } );
+		walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false, [ & ]( const frame_t& frame ) { return end.take( frame ); } );
 
 		return end.m_found;
 	}

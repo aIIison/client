@@ -27,7 +27,7 @@
 	says which of them still wait for the boards: 1 the PB history, 2
 	the numbers too; a muted dash or line holds their place meanwhile. The
 	run settings stay in view under the body: compare_rows is the one
-	choice row, the timer's Compare against setting, with vs PB and vs WR one
+	choice row, the timer's Compare against setting, with PB and WR one
 	click away (row.entry is the timer::comparison_t it holds) and the
 	theme's dropdown for the rest, then the three toggles. On the
 	board, compare_run(row) makes a run what the splits compare against;
@@ -64,9 +64,9 @@
 			<div class="pb-numbers">
 				<div class="stat large"><div class="stat-label">Personal best</div><div class="stat-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text loading">Loading the board…</span></div></div>
 				<div class="row pb-board">
-					<div class="stat small"><div class="stat-label">World record</div><div class="stat-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></div></div>
+					<div class="stat small"><div class="stat-label">World record</div><div class="stat-value pending" data-class-empty="world_record == '—'"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></div></div>
 					<div class="stat small"><div class="stat-label">Gap to WR</div><div class="stat-value pending" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap"><span class="late">{{ gap }}</span><span class="pending-text">—</span></div></div>
-					<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value pending"><rank-label class="late" data-attr-rank="rank"/><span class="pending-text">—</span></div></div>
+					<div class="stat small"><div class="stat-label">Board rank</div><div class="stat-value pending" data-class-empty="rank &lt;= 0"><rank-label class="late" data-attr-rank="rank"/><span class="pending-text">—</span></div></div>
 				</div>
 			</div>
 			<span class="caption text-5 pb-note late">{{ pb_note }}</span>
@@ -75,9 +75,9 @@
 		<!-- the same numbers in one line, on the board tab -->
 		<div class="pb-compact swap" data-class-hidden="panel_tab != 1" data-class-waiting="panel_waiting == 2">
 			<span class="compact-stat"><span class="compact-label">PB</span><span class="mono compact-value pending" data-class-empty="!has_pb"><span class="late">{{ pb }}</span><span class="pending-text">—</span></span></span>
-			<span class="compact-stat"><span class="compact-label">WR</span><span class="mono compact-value pending"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></span></span>
+			<span class="compact-stat"><span class="compact-label">WR</span><span class="mono compact-value pending" data-class-empty="world_record == '—'"><span class="late">{{ world_record }}</span><span class="pending-text">—</span></span></span>
 			<span class="compact-stat"><span class="compact-label">Gap</span><span class="mono compact-value pending" data-class-behind="has_gap &amp;&amp; gap_behind" data-class-ahead="has_gap &amp;&amp; !gap_behind" data-class-empty="!has_gap"><span class="late">{{ gap }}</span><span class="pending-text">—</span></span></span>
-			<span class="compact-stat"><span class="compact-label">Rank</span><span class="mono compact-value pending"><rank-label class="late" data-attr-rank="rank"/><span class="pending-text">—</span></span></span>
+			<span class="compact-stat"><span class="compact-label">Rank</span><span class="mono compact-value pending" data-class-empty="rank &lt;= 0"><rank-label class="late" data-attr-rank="rank"/><span class="pending-text">—</span></span></span>
 		</div>
 
 		<!-- a demo download, on either tab -->
@@ -151,7 +151,7 @@
 			<div class="bars swap" data-class-hidden="bars.size == 0">
 				<div class="bar" data-for="bar : bars" data-class-pb="bar.pb" data-style-height="bar.height / 0.96 + '%'"><span/></div>
 			</div>
-			<div class="no-history swap" data-class-hidden="bars.size != 0">No finished attempts yet.</div>
+			<div class="empty-state no-history swap" data-class-hidden="bars.size != 0">No finished attempts yet.</div>
 			<span class="session-line swap" data-class-hidden="session == ''">{{ session }}</span>
 			<div class="reset-list swap" data-class-hidden="resets.size == 0">
 				<span data-for="reset : resets"><span class="text-4">{{ reset.name }}</span><span class="mono reset-count">{{ reset.count }}</span></span>
@@ -173,7 +173,7 @@
 				<span class="pb-date">{{ entry.date }}</span>
 				<span class="pb-source">{{ entry.source }}</span>
 			</div>
-			<div class="no-history pending swap" data-class-hidden="pb_history.size != 0"><span class="late">No PB yet.</span><span class="pending-text loading">Loading the board…</span></div>
+			<div class="empty-state no-history pending swap" data-class-hidden="pb_history.size != 0"><span class="late">No PB yet.</span><span class="pending-text loading">Loading the board…</span></div>
 		</div>
 	</page-turn>
 
@@ -181,19 +181,19 @@
 		<div class="run-compare" data-for="row : compare_rows" data-class-focused="panel_focus == 0">
 			<span class="run-label">Compare against</span>
 			<div class="segmented compare-quick">
-				<div class="segment" data-class-selected="row.entry == 0" data-event-click="compare_with(0)">vs PB</div>
-				<div class="segment" data-class-selected="row.entry == 2" data-event-click="compare_with(2)">vs WR</div>
+				<div class="segment" data-class-selected="row.entry == 0" data-event-click="compare_with(0)">PB</div>
+				<div class="segment" data-class-selected="row.entry == 2" data-event-click="compare_with(2)">WR</div>
 			</div>
 			<div class="compare-choice"><template src="p2sr-dropdown"/></div>
 		</div>
 		<div class="run-toggles">
-			<div class="run-toggle" data-class-disabled="!ghost_available" data-class-focused="panel_focus == 1" data-event-click="toggle(0)">
+			<div class="labelled-toggle" data-class-disabled="!ghost_available" data-class-focused="panel_focus == 1" data-event-click="toggle(0)">
 				<div class="toggle" data-class-on="ghost"><div class="toggle-knob"/></div><span>Ghost</span>
 			</div>
-			<div class="run-toggle" data-class-disabled="!auto_restart_available" data-class-focused="panel_focus == 2" data-event-click="toggle(1)">
+			<div class="labelled-toggle" data-class-disabled="!auto_restart_available" data-class-focused="panel_focus == 2" data-event-click="toggle(1)">
 				<div class="toggle" data-class-on="auto_restart"><div class="toggle-knob"/></div><span>Restart when behind your PB</span>
 			</div>
-			<div class="run-toggle" data-class-disabled="!record_demo_available" data-class-focused="panel_focus == 3" data-event-click="toggle(2)">
+			<div class="labelled-toggle" data-class-disabled="!record_demo_available" data-class-focused="panel_focus == 3" data-event-click="toggle(2)">
 				<div class="toggle" data-class-on="record_demo"><div class="toggle-knob"/></div><span>Record every attempt</span>
 			</div>
 		</div>

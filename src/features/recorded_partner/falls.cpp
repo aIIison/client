@@ -1,6 +1,7 @@
 #include "falls.h"
 
 #include "console.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -178,8 +179,7 @@ namespace p2sr::recorded_partner {
 			const float speed = ( from.m_position.m_z - to.m_position.m_z ) /
 			                    static_cast< float >( to.m_tick - from.m_tick );
 
-			if( std::abs( speed - down ) > fall_speed_reach ||
-			    std::hypot( from.m_position.m_x - ours.m_x, from.m_position.m_y - ours.m_y ) > fall_reach )
+			if( std::abs( speed - down ) > fall_speed_reach || across( ours, from.m_position ) > fall_reach )
 				return -1;
 
 			return from.m_tick +
@@ -300,7 +300,7 @@ namespace p2sr::recorded_partner {
 		partner_fall_t* way_from( std::vector< partner_fall_t >& falls, const vector_t& place, float down,
 		                          std::int32_t now, std::int32_t& from ) noexcept {
 			partner_fall_t* way = nullptr;
-			std::int32_t    below{ std::numeric_limits< std::int32_t >::max( ) };
+			std::int32_t    below{ ( std::numeric_limits< std::int32_t >::max )( ) };
 
 			for( partner_fall_t& one : falls ) {
 				if( one.m_ours >= 0 )
@@ -324,7 +324,7 @@ namespace p2sr::recorded_partner {
 				if( one.m_lay || !ends_lower )
 					continue;
 
-				if( std::hypot( first.m_position.m_x - place.m_x, first.m_position.m_y - place.m_y ) <= fall_reach )
+				if( across( place, first.m_position ) <= fall_reach )
 					below = std::min( below, std::abs( first.m_tick - now ) );
 			}
 

@@ -1,15 +1,15 @@
 #include "stamp_format.h"
 
+#include "bytes.h"
 #include "clock.h"
 #include "demo_files/demo_reader.h"
 #include "demos.h"
 #include "files.h"
+#include "user_data.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 
 // writes what the client puts in a demo: its messages, the loaded-plugin record and the signature after the
 // stop. stamp_reading.cpp reads them back.
@@ -25,29 +25,6 @@ namespace p2sr::demos::stamp {
 		constexpr std::size_t signature_size{ 64 };
 		constexpr std::size_t block_tail_size{ 4 + signature_size };
 
-		void put_u32( std::uint8_t* out, std::uint32_t value ) noexcept {
-			for( int shift = 0; shift < 32; shift += 8 )
-				*out++ = static_cast< std::uint8_t >( value >> shift );
-		}
-
-		// a moment in UTC: its date, and the seconds since that day began.
-		struct utc_t {
-			int          m_year{ };
-			unsigned     m_month{ };
-			unsigned     m_day{ };
-			std::int64_t m_seconds{ };
-		};
-
-		utc_t utc( std::int64_t unix_time ) noexcept {
-			// days round down, before 1970 too.
-			const std::int64_t days = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
-
-			utc_t moment{ };
-			moment.m_seconds = unix_time - days * 86400;
-			civil_date( days, moment.m_year, moment.m_month, moment.m_day );
-
-			return moment;
-		}
 	}
 
 	// -- building a message --
@@ -281,7 +258,7 @@ namespace p2sr::demos::stamp {
 		out.byte( static_cast< std::uint8_t >( moment.m_day ) );
 
 		// the time of day.
-		out.byte( static_cast< std::uint8_t >( moment.m_seconds / 3600 ) );
+		out.byte( static_cast< std::uint8_t >( moment.m_seconds / seconds_per_hour ) );
 		out.byte( static_cast< std::uint8_t >( moment.m_seconds / 60 % 60 ) );
 		out.byte( static_cast< std::uint8_t >( moment.m_seconds % 60 ) );
 
@@ -371,7 +348,7 @@ namespace p2sr::demos::stamp {
 
 		const char* separator    = fields && fields[ 0 ] ? " " : "";
 		const utc_t moment       = utc( unix_time );
-		const auto  hours        = static_cast< unsigned >( moment.m_seconds / 3600 );
+		const auto  hours        = static_cast< unsigned >( moment.m_seconds / seconds_per_hour );
 		const auto  minutes      = static_cast< unsigned >( moment.m_seconds / 60 % 60 );
 		const auto  seconds      = static_cast< unsigned >( moment.m_seconds % 60 );
 		const auto  milliseconds = static_cast< unsigned >( unix_milliseconds - unix_time * 1000 );
@@ -408,7 +385,7 @@ namespace p2sr::demos::stamp {
 
 		// the frame: custom data at tick -1, slot 0, callback 0.
 		std::vector< std::uint8_t > tail( frame_head_size );
-		tail[ 0 ] = command_custom_data;
+		tail[ 0 ] = sdk::dem_customdata;
 		put_u32( tail.data( ) + 1, 0xffffffffu );
 		tail[ 5 ] = 0;
 		put_u32( tail.data( ) + 6, 0 );
@@ -435,18 +412,18 @@ namespace p2sr::demos::stamp {
 			// always true: every frame is looked at.
 			bool take( const frame_t& frame ) noexcept {
 				m_more    = m_more || m_stopped;
-				m_stopped = m_stopped || frame.m_command == command_stop;
+				m_stopped = m_stopped || frame.m_command == sdk::dem_stop;
 
 				return true;
 			}
 		};
 
 		bool ends_with_stop( const std::uint8_t* bytes, std::size_t size ) {
-			if( size < header_size )
+			if( size < sizeof( sdk::demoheader_t ) )
 				return false;
 
 			demo_end_t end;
-			const bool walked = walk_frames( bytes, size, header_size, true,
+			const bool walked = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), true,
 			                                 [ & ]( const frame_t& frame ) { return end.take( frame ); } );
 
 			return walked && end.m_stopped && !end.m_more;
@@ -472,9 +449,6 @@ namespace p2sr::demos::stamp {
 		key.m_seed = { };
 
 		// the block goes after the demo's own bytes.
-		std::ofstream file{ std::filesystem::u8path( path ), std::ios::binary | std::ios::app };
-
-		return file && file.write( reinterpret_cast< const char* >( tail.data( ) ),
-		                           static_cast< std::streamsize >( tail.size( ) ) );
+		return os::append_file( path, reinterpret_cast< const char* >( tail.data( ) ), tail.size( ) );
 	}
 }

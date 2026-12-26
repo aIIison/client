@@ -1,6 +1,7 @@
 #include "tests.h"
 #include "bridge/coop_logic.h"
 #include "savestates/arena.h"
+#include "test_support.h"
 #include "world/world_draw.h"
 #include "world/world_view.h"
 
@@ -12,23 +13,11 @@
 
 namespace p2sr::tests {
 	namespace {
-		// a camera at (10, 20, 30) looking along +x with a 90 degree field of
-		// view: Source's view axes (x forward, y left, z up) to the device's
-		// (x right, y up), then a perspective with near 4 and far 4096.
-		view_matrix_t test_view( ) {
-			const float near_plane = 4.0f, far_plane = 4096.0f;
-			const float a = far_plane / ( far_plane - near_plane ),
-			            b = -near_plane * far_plane / ( far_plane - near_plane );
-
-			// rows: right = -y, up = z, depth = x; translated by -camera.
-			return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
-		}
-
 		// projecting and casting back agree, the centre looks straight ahead, and behind the camera there is no screen
 		// point.
 		bool test_world_view( ) {
 			// a point straight ahead is at the centre of the screen.
-			const view_matrix_t view = test_view( );
+			const view_matrix_t view = camera( );
 			float               x = 0, y = 0;
 			if( !world_to_screen( view, { 110, 20, 30 }, 1280, 720, x, y ) || std::fabs( x - 640 ) > 0.01f ||
 			    std::fabs( y - 360 ) > 0.01f )
@@ -69,13 +58,13 @@ namespace p2sr::tests {
 		// segment through the near plane is cut there.
 		bool test_world_depth( ) {
 			// the near plane and the camera come out of the matrix.
-			const view_matrix_t view  = test_view( );
+			const view_matrix_t view  = camera( );
 			const depth_map_t   depth = depth_mapping( view );
 
-			vector_t camera{ };
-			if( std::fabs( near_depth( depth ) - 4.0f ) > 0.01f || !camera_position( view, camera ) ||
-			    std::fabs( camera.m_x - 10 ) > 0.01f || std::fabs( camera.m_y - 20 ) > 0.01f ||
-			    std::fabs( camera.m_z - 30 ) > 0.01f )
+			vector_t place{ };
+			if( std::fabs( near_depth( depth ) - 4.0f ) > 0.01f || !camera_position( view, place ) ||
+			    std::fabs( place.m_x - 10 ) > 0.01f || std::fabs( place.m_y - 20 ) > 0.01f ||
+			    std::fabs( place.m_z - 30 ) > 0.01f )
 				return false;
 
 			// in front: as it is; across the near plane: cut, every point at
@@ -281,7 +270,7 @@ namespace p2sr::tests {
 
 		// three shapes on an empty frame fade in, projected, lit and with a depth.
 		bool check_shapes_fade_in( WorldDraw& draw, screen_frame_t& frame ) {
-			const view_matrix_t view = test_view( );
+			const view_matrix_t view = camera( );
 			std::size_t         triangles{ };
 			std::size_t         labels{ };
 
@@ -326,7 +315,7 @@ namespace p2sr::tests {
 
 		// clearing a layer fades out only its own shapes.
 		bool check_layers_clear( WorldDraw& draw, screen_frame_t& frame ) {
-			const view_matrix_t   view = test_view( );
+			const view_matrix_t   view = camera( );
 			std::size_t           triangles{ };
 			const shape_vertex_t* drawn = frame.m_vertices.data( );
 
@@ -359,7 +348,7 @@ namespace p2sr::tests {
 
 		// a keyed shape drawn again tweens; a new key fades in.
 		bool check_keyed_shapes( WorldDraw& draw, screen_frame_t& frame ) {
-			const view_matrix_t   view = test_view( );
+			const view_matrix_t   view = camera( );
 			std::size_t           triangles{ };
 			const shape_vertex_t* drawn = frame.m_vertices.data( );
 
@@ -391,7 +380,7 @@ namespace p2sr::tests {
 
 		// a panel's shade dims the labels under it, and lets them go again.
 		bool check_label_shade( WorldDraw& draw, screen_frame_t& frame ) {
-			const view_matrix_t view = test_view( );
+			const view_matrix_t view = camera( );
 
 			// a panel over the screen's right dims the labels under it, fading
 			// in; moved to the left, away from the label, it fades out.
@@ -429,7 +418,7 @@ namespace p2sr::tests {
 			auto frame         = std::make_unique< screen_frame_t >( );
 			auto draw          = std::make_unique< WorldDraw >( );
 			frame->m_triangles = 99;
-			draw->frame( *frame, test_view( ), 1280, 720, 0.0 );
+			draw->frame( *frame, camera( ), 1280, 720, 0.0 );
 
 			if( frame->m_triangles != 0 )
 				return false;
@@ -542,7 +531,7 @@ namespace p2sr::tests {
 		bool test_world_draw_split( ) {
 			auto                draw  = std::make_unique< WorldDraw >( );
 			auto                whole = std::make_unique< screen_frame_t >( );
-			const view_matrix_t view  = test_view( );
+			const view_matrix_t view  = camera( );
 
 			if( !draw->add_label( draw_layer_t::debug, { 200, 20, 46 }, "Split", 0xFF7FD1B9u ) ||
 			    !draw->add_line( draw_layer_t::debug, { 100, 0, 30 }, { -100, 0, 30 }, 0xFFFFFFFFu ) )
@@ -597,7 +586,7 @@ namespace p2sr::tests {
 		std::size_t draw_slot( WorldDraw& draw, screen_frame_t& frame, std::uint8_t slot, double& now,
 		                       std::uint32_t& other ) {
 			draw.set_slot( slot );
-			draw.frame_view( frame, test_view( ), { 0, 0, 640, 720 }, slot, 1280, 720, now );
+			draw.frame_view( frame, camera( ), { 0, 0, 640, 720 }, slot, 1280, 720, now );
 			now += 0.2;
 			other = 0;
 
@@ -740,7 +729,7 @@ namespace p2sr::tests {
 		// the camera is in or behind draws nothing; clearing fades out, then publishes one empty frame.
 		bool test_world_draw_shapes( ) {
 			// a point 100 ahead projects with its depth and pixel scale.
-			const view_matrix_t view = test_view( );
+			const view_matrix_t view = camera( );
 			screen_point_t      ahead{ };
 			const bool          projected = world_to_screen( view, { 110, 20, 30 }, 1280, 720, ahead ) &&
 			                       std::fabs( ahead.m_w - 100 ) < 0.01f &&
@@ -782,8 +771,8 @@ namespace p2sr::tests {
 
 		// the triangles of the ribbons in draw, faded in.
 		std::size_t draw_ribbons( WorldDraw& draw, screen_frame_t& frame ) {
-			draw.frame( frame, test_view( ), 1280, 720, 0.0 );
-			draw.frame( frame, test_view( ), 1280, 720, 0.2 );
+			draw.frame( frame, camera( ), 1280, 720, 0.0 );
+			draw.frame( frame, camera( ), 1280, 720, 0.2 );
 
 			return frame.m_triangles;
 		}

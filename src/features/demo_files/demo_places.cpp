@@ -1,5 +1,6 @@
 #include "demo_entities.h"
 #include "map_io.h"
+#include "worldsize.h"
 
 #include <cstring>
 
@@ -36,7 +37,7 @@ namespace p2sr::demos {
 	}
 
 	float cell_coordinate( std::int64_t cell, std::int64_t cell_bits, float offset ) noexcept {
-		return static_cast< float >( cell * ( std::int64_t{ 1 } << ( cell_bits & 31 ) ) ) - cell_origin + offset;
+		return static_cast< float >( cell * ( std::int64_t{ 1 } << ( cell_bits & 31 ) ) ) - sdk::MAX_COORD_FLOAT + offset;
 	}
 
 	// -- one entity's origin --

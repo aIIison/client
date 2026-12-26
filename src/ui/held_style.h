@@ -2,8 +2,6 @@
 
 #include <RmlUi/Core/Property.h>
 
-#include <optional>
-#include <utility>
 #include <vector>
 
 namespace Rml {
@@ -21,6 +19,13 @@ namespace p2sr {
 		void restore( Rml::Element& element );
 
 	private:
-		std::vector< std::pair< Rml::PropertyId, std::optional< Rml::Property > > > m_own;
+		// what the element's style attribute said about one, if it did.
+		struct own_t {
+			Rml::PropertyId m_id;
+			bool            m_set;
+			Rml::Property   m_value;
+		};
+
+		std::vector< own_t > m_own;
 	};
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "partner_body.h"
+#include "player_size.h"
 #include "ticks.h"
 
 #include <cstdint>
@@ -10,7 +11,7 @@
 // no game in here: it asks ours through body_world_t only, and nothing in it allocates.
 namespace p2sr::recorded_partner {
 	// the game's walking speed, a tick.
-	inline constexpr float walk_step{ 175.0f / ticks_per_second };
+	inline constexpr float walk_step{ walk_speed / ticks_per_second };
 	// one that stands before a portal asks for its way again this often, in server ticks.
 	inline constexpr std::int32_t ask_again{ 30 };
 
@@ -35,7 +36,7 @@ namespace p2sr::recorded_partner {
 
 	struct aside_step_t {
 		// the offset from its recorded place after the step: always level, and
-		// walk_step a tick more or less at most
+		// walk_step a tick more or less at most.
 		vector_t m_off;
 		bool     m_walks;  // the track stands and the partner walks: there is too little time on the way
 	};

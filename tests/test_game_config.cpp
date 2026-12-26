@@ -25,28 +25,28 @@ namespace p2sr::tests {
 		// a game in miniature for GameConfig: two archived cvars and one that isn't, the binds, the writer's
 		// command, which records what the file would get, and an engine that runs lines at once.
 		struct fake_game_t {
-			static inline fake_cvar_t      cvars[ 3 ];
-			static inline std::string      binds[ 4 ];
-			static inline std::string      written;  // the last file: the archived cvars, a space after each
-			static inline int              writes{ };
-			static inline sdk::ConCommand* writer{ };
-			static inline std::string      folder;
+			static inline fake_cvar_t      m_cvars[ 3 ];
+			static inline std::string      m_binds[ 4 ];
+			static inline std::string      m_written;  // the last file: the archived cvars, a space after each
+			static inline int              m_writes{ };
+			static inline sdk::ConCommand* m_writer{ };
+			static inline std::string      m_folder;
 
 			static void write( const sdk::CCommand& ) {
-				++writes;
-				written.clear( );
+				++m_writes;
+				m_written.clear( );
 
-				for( const fake_cvar_t& cvar : cvars ) {
-					if( cvar.m_variable.m_nFlags & ( 1 << 7 ) )
-						written += std::string{ cvar.m_variable.m_pszString } + " ";
+				for( const fake_cvar_t& cvar : m_cvars ) {
+					if( cvar.m_variable.m_nFlags & sdk::FCVAR_ARCHIVE )
+						m_written += std::string{ cvar.m_variable.m_pszString } + " ";
 				}
 			}
 
 			static void* __fastcall find( void*, __edx, const char* name ) {
 				if( std::strcmp( name, "host_writeconfig" ) == 0 )
-					return writer;
+					return m_writer;
 
-				for( fake_cvar_t& cvar : cvars ) {
+				for( fake_cvar_t& cvar : m_cvars ) {
 					if( std::strcmp( cvar.m_variable.m_pszName, name ) == 0 )
 						return &cvar.m_variable;
 				}
@@ -55,7 +55,7 @@ namespace p2sr::tests {
 			}
 
 			static const char* __fastcall binding( void*, __edx, int code ) {
-				return code >= 1 && code < 4 ? binds[ code ].c_str( ) : nullptr;
+				return code >= 1 && code < 4 ? m_binds[ code ].c_str( ) : nullptr;
 			}
 
 			// name "value", bind "key" "command" or unbind "key".
@@ -70,12 +70,12 @@ namespace p2sr::tests {
 				}
 
 				if( std::strncmp( line, "bind ", 5 ) == 0 || std::strncmp( line, "unbind ", 7 ) == 0 ) {
-					binds[ words[ 0 ][ 1 ] - '0' ] = words.size( ) > 1 ? words[ 1 ] : "";
+					m_binds[ words[ 0 ][ 1 ] - '0' ] = words.size( ) > 1 ? words[ 1 ] : "";
 					return;
 				}
 
 				const std::string name{ line, std::strchr( line, ' ' ) };
-				for( fake_cvar_t& cvar : cvars ) {
+				for( fake_cvar_t& cvar : m_cvars ) {
 					if( name == cvar.m_variable.m_pszName )
 						cvar.set( words[ 0 ].c_str( ) );
 				}
@@ -92,7 +92,7 @@ namespace p2sr::tests {
 			}
 
 			static const char* __fastcall game_folder( void*, __edx ) {
-				return folder.c_str( );
+				return m_folder.c_str( );
 			}
 
 			// sensitivity and an fps_max that isn't archived, and a name the client keeps out of the config.
@@ -114,19 +114,19 @@ namespace p2sr::tests {
 			// the cvars, linked as the engine's list.
 			constexpr const char* names[]{ "sensitivity", "name2", "fps_max" };
 			for( std::size_t index = 0; index < 3; ++index ) {
-				sdk::ConVar& variable = game_t::cvars[ index ].m_variable;
+				sdk::ConVar& variable = game_t::m_cvars[ index ].m_variable;
 				variable.m_pszName    = names[ index ];
-				variable.m_nFlags     = index < 2 ? 1 << 7 : 0;
+				variable.m_nFlags     = index < 2 ? sdk::FCVAR_ARCHIVE : 0;
 				variable.m_pParent    = &variable;
-				variable.m_pNext      = index < 2 ? &game_t::cvars[ index + 1 ].m_variable : nullptr;
-				game_t::cvars[ index ].set( "1" );
+				variable.m_pNext      = index < 2 ? &game_t::m_cvars[ index + 1 ].m_variable : nullptr;
+				game_t::m_cvars[ index ].set( "1" );
 			}
 
 			void*           command_vmt[ 1 ]{ };
 			sdk::ConCommand writer{ "host_writeconfig", "", &game_t::write };
-			writer.m_vmt   = command_vmt;
-			game_t::writer = &writer;
-			game_t::writes = 0;
+			writer.m_vmt     = command_vmt;
+			game_t::m_writer = &writer;
+			game_t::m_writes = 0;
 
 			// the engine's two interfaces.
 			void*       cvar_table[ 16 ]{ };
@@ -135,7 +135,7 @@ namespace p2sr::tests {
 
 			*( &cvar->FindCommandBase ).m_slot    = reinterpret_cast< void* >( &game_t::find );
 			*( &cvar->FindVar ).m_slot            = reinterpret_cast< void* >( &game_t::find );
-			cvar_object[ 0x30 / sizeof( void* ) ] = &game_t::cvars[ 0 ].m_variable;
+			cvar_object[ 0x30 / sizeof( void* ) ] = &game_t::m_cvars[ 0 ].m_variable;
 
 			std::vector< void* > engine_table( 256 );
 			void**               engine_object = engine_table.data( );
@@ -156,7 +156,7 @@ namespace p2sr::tests {
 			namespace fs = std::filesystem;
 			TempFolder     folder{ "game_config" };
 			const fs::path file = fs::u8path( folder.file( "cfg/config.cfg" ) );
-			game_t::folder      = folder.path( );
+			game_t::m_folder    = folder.path( );
 			fs::create_directories( file.parent_path( ) );
 			expect( write_file( file.u8string( ), "unbindall" ) );
 
@@ -165,45 +165,45 @@ namespace p2sr::tests {
 
 			// nothing changed: no write. a change: once it stood still for a look, and once only.
 			expect( !config.write_changes( false ) );
-			game_t::cvars[ 0 ].set( "3" );
+			game_t::m_cvars[ 0 ].set( "3" );
 			expect( !config.write_changes( true ) );
-			expect( config.write_changes( true ) && game_t::written == "3 1 " );
+			expect( config.write_changes( true ) && game_t::m_written == "3 1 " );
 			expect( !config.write_changes( true ) );
 
 			// a bind counts too; one that isn't archived doesn't.
-			game_t::binds[ 1 ] = "+duck";
+			game_t::m_binds[ 1 ] = "+duck";
 			expect( config.write_changes( false ) );
-			game_t::cvars[ 2 ].set( "90" );
-			expect( !config.write_changes( false ) && game_t::writes == 2 );
+			game_t::m_cvars[ 2 ].set( "90" );
+			expect( !config.write_changes( false ) && game_t::m_writes == 2 );
 
 			// a read-only config isn't written, and the change stays to be written once it can be.
-			game_t::binds[ 1 ]        = "+jump";
+			game_t::m_binds[ 1 ]      = "+jump";
 			constexpr fs::perms write = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
 			fs::permissions( file, write, fs::perm_options::remove );
 			expect( !config.write_changes( false ) && !config.write_changes( false ) );
 			fs::permissions( file, write, fs::perm_options::add );
-			expect( config.write_changes( false ) && game_t::writes == 3 );
+			expect( config.write_changes( false ) && game_t::m_writes == 3 );
 
 			// held values: the writer gets the player's, name2 although it left the config, fps_max still not.
-			game_t::cvars[ 0 ].set( "0.76" );
-			game_t::cvars[ 1 ].set( "runner" );
-			game_t::cvars[ 1 ].m_variable.m_nFlags = 0;
+			game_t::m_cvars[ 0 ].set( "0.76" );
+			game_t::m_cvars[ 1 ].set( "runner" );
+			game_t::m_cvars[ 1 ].m_variable.m_nFlags = 0;
 			config.set_held( &game_t::hold, nullptr );
-			expect( config.write_changes( false ) && game_t::written == "3 2 " );
-			expect( !config.write_changes( false ) && game_t::cvars[ 1 ].m_variable.m_nFlags == 0 );
-			expect( std::strcmp( game_t::cvars[ 0 ].m_variable.GetString( ), "0.76" ) == 0 );
+			expect( config.write_changes( false ) && game_t::m_written == "3 2 " );
+			expect( !config.write_changes( false ) && game_t::m_cvars[ 1 ].m_variable.m_nFlags == 0 );
+			expect( std::strcmp( game_t::m_cvars[ 0 ].m_variable.GetString( ), "0.76" ) == 0 );
 
 			// a savestate's load brings old values and binds back; they go again.
 			config.keep( { "fps_max" } );
-			game_t::cvars[ 0 ].set( "5" );
-			game_t::cvars[ 2 ].set( "60" );
-			game_t::binds[ 1 ] = "";
-			game_t::binds[ 2 ] = "+use";
-			game_t::binds[ 3 ] = "+use";
+			game_t::m_cvars[ 0 ].set( "5" );
+			game_t::m_cvars[ 2 ].set( "60" );
+			game_t::m_binds[ 1 ] = "";
+			game_t::m_binds[ 2 ] = "+use";
+			game_t::m_binds[ 3 ] = "+use";
 			config.put_back( );
-			expect( game_t::cvars[ 0 ].m_text == "0.76" && game_t::cvars[ 1 ].m_text == "runner" );
-			expect( game_t::cvars[ 2 ].m_text == "90" );
-			expect( game_t::binds[ 1 ] == "+jump" && game_t::binds[ 2 ].empty( ) && game_t::binds[ 3 ] == "+use" );
+			expect( game_t::m_cvars[ 0 ].m_text == "0.76" && game_t::m_cvars[ 1 ].m_text == "runner" );
+			expect( game_t::m_cvars[ 2 ].m_text == "90" );
+			expect( game_t::m_binds[ 1 ] == "+jump" && game_t::m_binds[ 2 ].empty( ) && game_t::m_binds[ 3 ] == "+use" );
 
 			return passed;
 		}

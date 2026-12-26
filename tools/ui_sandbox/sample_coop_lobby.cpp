@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "render/ui_image.h"
+#include "sandbox_common.h"
 #include "screen_input.h"
 #include "text.h"
 
@@ -15,9 +16,8 @@ namespace p2sr::sandbox {
 	namespace {
 		// at 60 fps: the friend joins after two seconds, is ready a second
 		// and a half later, and a closed lobby opens again after a second.
-		constexpr int join_frames   = 120;
-		constexpr int ready_frames  = 210;
-		constexpr int reopen_frames = 60;
+		constexpr int join_frames  = 120;
+		constexpr int ready_frames = 210;
 
 		// a reset pass's map takes a second and a half to load for both.
 		constexpr int pass_frames = 90;
@@ -229,8 +229,8 @@ namespace p2sr::sandbox {
 
 	// a floor under a wall, lighter to the right.
 	os::http_response_t SampleCoopLobby::paint_picture( const os::http_request_t& request ) {
-		constexpr std::int32_t width{ 320 };
-		constexpr std::int32_t height{ 180 };
+		constexpr std::int32_t width{ sample_picture_width };
+		constexpr std::int32_t height{ sample_picture_height };
 
 		std::vector< std::uint8_t > pixels( static_cast< std::size_t >( width * height * 4 ), 255 );
 

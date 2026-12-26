@@ -92,13 +92,13 @@ namespace p2sr::cm {
 	void CmScreen::bind_events( model_binder_t& bind ) {
 		bind.event< &CmScreen::chapter_event >( "chapter" );
 		bind.event< &CmScreen::select_chamber >( "pick" );
-		bind.event( "search", member_callback< &CmScreen::search_event > );
-		bind.event( "searching", member_callback< &CmScreen::searching_event > );
+		bind.event< &CmScreen::search >( "search" );
+		bind.event< &CmScreen::focus_search >( "searching" );
 		bind.event< &CmScreen::play >( "play" );
 		bind.event< &CmScreen::practice >( "practice" );
 		bind.event< &CmScreen::watch >( "watch" );
 		bind.event< &CmScreen::close >( "back" );
-		bind.event( "key", member_callback< &CmScreen::key_event > );
+		bind.event< &CmScreen::key >( "key" );
 	}
 
 	void CmScreen::chapter_event( std::int32_t chapter ) {
@@ -106,23 +106,8 @@ namespace p2sr::cm {
 			select_chapter( static_cast< std::size_t >( chapter ) );
 	}
 
-	void CmScreen::search_event( const char* const* arguments, std::size_t count ) {
-		search( count > 0 ? arguments[ 0 ] : "" );
-	}
-
-	void CmScreen::searching_event( const char* const* arguments, std::size_t count ) {
-		std::int32_t focused{ };
-		m_searching = argument_number( arguments, count, focused ) && focused != 0;
-	}
-
-	// key(key, shift).
-	void CmScreen::key_event( const char* const* arguments, std::size_t count ) {
-		std::int32_t pressed{ };
-		std::int32_t shift{ };
-		argument_number( arguments, count, shift, 1 );
-
-		if( argument_number( arguments, count, pressed ) )
-			key( pressed, shift != 0 );
+	void CmScreen::focus_search( bool focused ) {
+		m_searching = focused;
 	}
 
 	void CmScreen::remove( ) {

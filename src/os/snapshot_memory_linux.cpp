@@ -1,5 +1,6 @@
 #include "snapshot_memory.h"
 
+#include "memory_page.h"
 #include "opcodes.h"
 
 #include <dirent.h>
@@ -32,8 +33,6 @@
 namespace p2sr::os {
 
 	namespace {
-
-		constexpr std::size_t page_size{ 0x1000 };
 
 		// ---- the process' memory map -------------------------------------------
 
@@ -407,12 +406,6 @@ namespace p2sr::os {
 
 		// everyone watching, in the order they asked. they all ask before the
 		// engine loads, on the thread that starts the client.
-		struct library_watch_t {
-			library_loaded_fn_t m_loaded;
-			void*               m_context;
-		};
-
-		constexpr std::size_t      max_library_watches{ 4 };
 		library_watch_t            g_library_watches[ max_library_watches ]{ };
 		std::atomic< std::size_t > g_library_watch_count{ };
 		const r_debug*             g_debug{ };
@@ -476,16 +469,14 @@ namespace p2sr::os {
 
 			// it must do nothing but return, after the mark for indirect jumps if it has
 			// one: "ret", or "rep ret".
-			static constexpr std::uint8_t endbr[]{ 0xf3, 0x0f, 0x1e, 0xfb };
-			const bool                    marked = std::memcmp( code, endbr, sizeof( endbr ) ) == 0;
-
-			const std::uint8_t* const body    = code + ( marked ? sizeof( endbr ) : 0 );
+			const bool                marked  = std::memcmp( code, x86::endbr32, sizeof( x86::endbr32 ) ) == 0;
+			const std::uint8_t* const body    = code + ( marked ? sizeof( x86::endbr32 ) : 0 );
 			const bool                returns = body[ 0 ] == x86::ret || ( body[ 0 ] == x86::rep_prefix && body[ 1 ] == x86::ret );
 			if( !returns )
 				return false;
 
-			const std::uintptr_t page = reinterpret_cast< std::uintptr_t >( code ) & ~( page_size - 1 );
-			if( mprotect( reinterpret_cast< void* >( page ), page_size * 2, PROT_READ | PROT_WRITE | PROT_EXEC ) != 0 )
+			const std::uintptr_t page = reinterpret_cast< std::uintptr_t >( code ) & ~( page_bytes - 1 );
+			if( mprotect( reinterpret_cast< void* >( page ), page_bytes * 2, PROT_READ | PROT_WRITE | PROT_EXEC ) != 0 )
 				return false;
 
 			// jmp on_modules_changed
@@ -494,7 +485,7 @@ namespace p2sr::os {
 			const std::int32_t relative = static_cast< std::int32_t >( to - from - 5 );
 			code[ 0 ]                   = x86::jmp_rel32;
 			std::memcpy( code + 1, &relative, sizeof( relative ) );
-			mprotect( reinterpret_cast< void* >( page ), page_size * 2, PROT_READ | PROT_EXEC );
+			mprotect( reinterpret_cast< void* >( page ), page_bytes * 2, PROT_READ | PROT_EXEC );
 
 			return true;
 		}

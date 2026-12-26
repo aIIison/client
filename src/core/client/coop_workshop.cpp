@@ -4,17 +4,12 @@
 #include "menus_part.h"
 #include "part_callbacks.h"
 #include "run_part.h"
-#include "workshop/workshop_end.h"
+#include "workshop_map.h"
 
 #include <string>
 
 // what the coop lobby asks of the client for a workshop map.
 namespace p2sr {
-	namespace {
-		template < auto function >
-		constexpr auto link_callback = coop_callback< &CoopPart::m_coop_link, function >;
-	}
-
 	// at the first frame: the game's modules and Steam's functions are there then.
 	void CoopPart::connect_workshop( ) {
 		const bool held = m_community_hold.install( coop_callback< &CoopPart::m_match_lobby, &MatchLobby::send_history_end >,
@@ -45,7 +40,7 @@ namespace p2sr {
 		const lobby_state_t* const session = lobby_state( );
 		const bool                 joined  = session && session->m_role == lobby_role_t::guest;
 
-		return joined && workshop::workshop_map( session->m_map ) ? session->m_map : nullptr;
+		return joined && workshop_map( session->m_map ) ? session->m_map : nullptr;
 	}
 
 	bool CoopPart::workshop_number_here( std::uint64_t number ) const {

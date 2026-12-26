@@ -71,6 +71,10 @@ namespace p2sr::game_options {
 
 	    // viewsnaps.
 	    { "p2sr_viewsnap ", "p2sr_snap " },
+
+	    // the Intensity row's.
+	    { "r_intensity", "p2sr_intensity" },
+	    { "r_intensity ", "p2sr_intensity " },
 	};
 
 	// what does the same as command now: itself, unless it is an old one.

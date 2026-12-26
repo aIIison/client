@@ -71,7 +71,7 @@ namespace p2sr::tests {
 				return false;
 
 			set.add( -1 );
-			set.add( 128 );
+			set.add( sdk::max_mixgroups );
 
 			if( !set.empty( ) )
 				return false;
@@ -80,7 +80,7 @@ namespace p2sr::tests {
 			set.add( 0 );
 			set.add( 31 );
 			set.add( 32 );
-			set.add( 127 );
+			set.add( sdk::max_mixgroups - 1 );
 
 			// only those are in it.
 			if( set.empty( ) || !set.contains( 0 ) || !set.contains( 31 ) || !set.contains( 32 ) ||

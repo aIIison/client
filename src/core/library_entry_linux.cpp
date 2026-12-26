@@ -1,5 +1,6 @@
 #include "boot_launch.h"
 #include "core_start.h"
+#include "game_modules.h"
 #include "os.h"
 #include "text.h"
 #include "version.h"
@@ -86,7 +87,8 @@ namespace p2sr {
 
 			// loaded by p2sr, engine.so comes much later (LauncherMain); if it is already here, something else loaded
 			// us and the log says so.
-			early_log( os::find_module( "engine.so" ) ? "[p2sr] loaded after engine" : "[p2sr] loaded before engine" );
+			early_log( os::find_module( sdk::module_files::engine ) ? "[p2sr] loaded after engine"
+			                                                        : "[p2sr] loaded before engine" );
 		}
 	}
 }

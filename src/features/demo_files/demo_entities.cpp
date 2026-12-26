@@ -1,4 +1,5 @@
 #include "demo_send_props.h"
+#include "engine/string_tables.h"
 
 #include "demos/demos.h"
 
@@ -9,9 +10,6 @@
 // the entities each packet changes: their classes' baselines, their changed props, and the walk through a demo.
 namespace p2sr::demos {
 	namespace {
-		// the string table that holds each class's baseline.
-		constexpr const char* baseline_table{ "instancebaseline" };
-
 		// an update names a key by one of this many before it, of which it keeps this many letters.
 		constexpr std::size_t history_keys{ 32 };
 		constexpr std::size_t history_letters{ 31 };
@@ -45,10 +43,10 @@ namespace p2sr::demos {
 	}
 
 	bool DemoEntities::read_table_frame( const frame_t& frame ) {
-		if( frame.m_command == command_data_tables )
+		if( frame.m_command == sdk::dem_datatables )
 			return read_tables( frame.m_body, frame.m_body_size );
 
-		if( frame.m_command == command_string_table )
+		if( frame.m_command == sdk::dem_stringtables )
 			return read_string_tables( frame.m_body, frame.m_body_size );
 
 		return true;
@@ -68,7 +66,7 @@ namespace p2sr::demos {
 			bits.read_string( name, sizeof( name ) );
 
 			// the server's strings, then the client's when it has any.
-			read_strings( bits, std::strcmp( name, baseline_table ) == 0 );
+			read_strings( bits, std::strcmp( name, sdk::INSTANCE_BASELINE_TABLENAME ) == 0 );
 
 			if( bits.bit( ) )
 				read_strings( bits, false );
@@ -111,8 +109,8 @@ namespace p2sr::demos {
 
 	void DemoEntities::take_string_table( const net_message_t& message ) {
 		// a new table: is it the baselines'?
-		if( message.m_type == net_create_string_table ) {
-			if( std::strcmp( message.m_table_name, baseline_table ) == 0 && !message.m_fixed_size ) {
+		if( message.m_type == sdk::svc_CreateStringTable ) {
+			if( std::strcmp( message.m_table_name, sdk::INSTANCE_BASELINE_TABLENAME ) == 0 && !message.m_fixed_size ) {
 				m_baseline_table      = m_string_tables;
 				m_baseline_entry_bits = floor_log2( message.m_max_entries );
 			}
@@ -121,7 +119,7 @@ namespace p2sr::demos {
 			return;
 		}
 
-		if( message.m_type != net_update_string_table )
+		if( message.m_type != sdk::svc_UpdateStringTable )
 			return;
 
 		if( static_cast< std::int32_t >( message.m_table ) == m_baseline_table )
@@ -156,8 +154,10 @@ namespace p2sr::demos {
 			const std::string& key = m_baseline_keys[ at ];
 
 			// its baseline, when that changed.
-			if( bits.bit( ) )
-				keep_baseline( key.c_str( ), read_bytes( bits, bits.read( 14 ) ) );
+			if( bits.bit( ) ) {
+				const std::uint32_t length = bits.read( 14 );
+				keep_baseline( key.c_str( ), read_bytes( bits, length ) );
+			}
 
 			// the entries after it can name its key.
 			history.push_back( key.substr( 0, history_letters ) );
@@ -170,7 +170,7 @@ namespace p2sr::demos {
 	// -- the entities in a packet --
 
 	bool DemoEntities::valid( std::int32_t entity ) noexcept {
-		return entity >= 0 && static_cast< std::size_t >( entity ) < max_entities;
+		return entity >= 0 && static_cast< std::size_t >( entity ) < sdk::MAX_EDICTS;
 	}
 
 	bool DemoEntities::read_entities( const net_message_t& message ) {
@@ -216,7 +216,7 @@ namespace p2sr::demos {
 		// its class, then its serial.
 		if( entering ) {
 			entity_class = static_cast< std::int32_t >( bits.read( m_class_bits ) );
-			bits.skip( 10 );
+			bits.skip( sdk::NUM_NETWORKED_EHANDLE_SERIAL_NUMBER_BITS );
 		}
 
 		if( entity_class < 0 )
@@ -297,6 +297,25 @@ namespace p2sr::demos {
 		return m_class_names[ static_cast< std::size_t >( server_class ) ].c_str( );
 	}
 
+	bool DemoEntities::take_message( const net_message_t& message, std::int32_t& tick ) {
+		switch( message.m_type ) {
+		case sdk::net_Tick:
+			tick = static_cast< std::int32_t >( message.m_tick );
+			return true;
+
+		case sdk::svc_CreateStringTable:
+		case sdk::svc_UpdateStringTable:
+			take_string_table( message );
+			return true;
+
+		case sdk::svc_PacketEntities:
+			return !tables_read( ) || read_entities( message );
+
+		default:
+			return true;
+		}
+	}
+
 	// -- the walk through a demo --
 
 	namespace {
@@ -309,36 +328,15 @@ namespace p2sr::demos {
 		bool on_walked_message( void* context, const net_message_t& message ) {
 			auto& walking = *static_cast< walking_t* >( context );
 
-			switch( message.m_type ) {
-			case net_tick:
-				walking.m_tick = static_cast< std::int32_t >( message.m_tick );
-				break;
-
-			case net_create_string_table:
-			case net_update_string_table:
-				walking.m_entities.take_string_table( message );
-				break;
-
-			case net_packet_entities:
-				if( walking.m_entities.tables_read( ) && !walking.m_entities.read_entities( message ) ) {
-					walking.m_failed = true;
-					return false;
-				}
-
-				break;
-
-			default:
-				break;
-			}
-
-			return true;
+			walking.m_failed = !walking.m_entities.take_message( message, walking.m_tick );
+			return !walking.m_failed;
 		}
 
 		bool walk_frame( walking_t& walking, const frame_t& frame, entity_packet_fn_t packet, void* context ) {
 			walking.m_failed = !walking.m_entities.read_table_frame( frame );
 
 			// only these hold messages.
-			if( frame.m_command != command_signon && frame.m_command != command_packet )
+			if( frame.m_command != sdk::dem_signon && frame.m_command != sdk::dem_packet )
 				return !walking.m_failed;
 
 			// a packet counts even when its entities broke off.
@@ -353,13 +351,13 @@ namespace p2sr::demos {
 
 	bool walk_entity_packets( const std::uint8_t* bytes, std::size_t size, DemoEntities& entities,
 	                          entity_packet_fn_t packet, void* context ) {
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
 		walking_t  walking{ entities };
-		const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+		const bool walked = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false, [ & ]( const frame_t& frame ) {
 			return walk_frame( walking, frame, packet, context );
 		} );
 

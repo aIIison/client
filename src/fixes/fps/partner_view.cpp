@@ -199,9 +199,8 @@ namespace p2sr {
 
 		// with mat_queue_mode 0 there is no queue and rendering is immediate, so the call runs right here, at exactly
 		// the same point.
-		if( sdk::ICallQueue* queue = context->GetCallQueue( ) ) {
+		if( sdk::ICallQueue* queue = context->GetCallQueue( ) )
 			queue->QueueFunctor( call );
-		}
 		else {
 			call->Run( );
 			call->Release( );
@@ -361,7 +360,7 @@ namespace p2sr {
 		device->SetRenderState( D3DRS_FOGENABLE, FALSE );
 		device->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
 		device->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
-		device->SetRenderState( D3DRS_COLORWRITEENABLE, 0x0f );
+		device->SetRenderState( D3DRS_COLORWRITEENABLE, all_colours );
 
 		// pixel for pixel.
 		device->SetSamplerState( 0, D3DSAMP_SRGBTEXTURE, 0 );
