@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · The Inputs element shows the use key
+**Decision:** the HUD's Inputs element shows use beside the other keys, with a switch of its own.
+**Means:** [#1990](https://github.com/aIIison/client/issues/1990): an E right of W, on by default, also in layouts and
+share codes from before. The element keeps its size where the movement keys are shown.
+
 ### 2026-12-26 · maintainer · The recorded partner always plays the WR, for now
 **Decision:** the recorded partner plays the world record on every chamber, whatever the splits compare against. A
 player took their partner for the record's, but it played their own PB, which does the chamber another way.

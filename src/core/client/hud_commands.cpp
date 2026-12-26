@@ -196,7 +196,7 @@ namespace p2sr {
 			char keys[ hud::Hud::key_count + 1 ]{ };
 
 			for( std::size_t index = 0; index < hud::Hud::key_count; ++index )
-				keys[ index ] = hud.key( index ) ? "FLBRJDPS"[ index ] : '-';
+				keys[ index ] = hud.key( index ) ? "FLBRJDPSU"[ index ] : '-';
 
 			// the texts that can be empty.
 			const char* delta      = hud.delta_text( )[ 0 ] ? hud.delta_text( ) : "none";
