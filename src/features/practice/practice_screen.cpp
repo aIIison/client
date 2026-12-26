@@ -260,8 +260,6 @@ namespace p2sr::practice {
 	// ---- opening and closing --------------------------------------------------------
 
 	void PracticeScreen::remove( ) {
-		m_return.cancel( );
-
 		if( m_sources.m_events )
 			m_sources.m_events->remove_listeners( this );
 
@@ -306,19 +304,6 @@ namespace p2sr::practice {
 		                      member_callback< &PracticeScreen::on_frame >, this );
 
 		return m_open;
-	}
-
-	bool PracticeScreen::open_after_leaving( const char* map ) {
-		if( !m_installed )
-			return false;
-
-		copy_text( m_return_map, map ? map : "" );
-
-		return m_return.wait( m_sources.m_events, member_callback< &PracticeScreen::on_returned >, this );
-	}
-
-	void PracticeScreen::on_returned( ) {
-		open_at( m_return_map );
 	}
 
 	// the selected map, so the screen opens there again; saved as it

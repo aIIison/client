@@ -11,6 +11,7 @@
 #include "settings_part.h"
 #include "text.h"
 #include "tools_part.h"
+#include "workshop/map_files.h"
 
 // the pause menu: what its entries do, the Session settings panel over it, and how Esc opens it.
 namespace p2sr {
@@ -75,9 +76,9 @@ namespace p2sr {
 		actions.m_run_going = menus_callback< &MenusPart::run_going >;
 
 		// Select chamber.
-		actions.m_load_chamber   = menus_callback< &MenusPart::load_chamber >;
-		actions.m_picker         = menus_callback< &MenusPart::picker >;
-		actions.m_back_to_picker = menus_callback< &MenusPart::back_to_picker >;
+		actions.m_load_chamber = menus_callback< &MenusPart::load_chamber >;
+		actions.m_picker       = menus_callback< &MenusPart::picker >;
+		actions.m_open_picker  = menus_callback< &MenusPart::m_workshop_page, &workshop::WorkshopScreen::open_over_map >;
 
 		// Swap host shows in online coop, greyed with why while it can't act.
 		actions.m_swap_view = host_swap_callback< &coop::HostSwap::view >;
@@ -120,39 +121,17 @@ namespace p2sr {
 		if( !resume_game( ) )
 			return false;
 
+		// a takeover's run is the old chamber's. a recorded partner comes along by itself.
+		m_client->run( ).m_takeover.stop( );
+
 		return m_client->run( ).start_map( map, m_client->game_state( ).m_challenge_mode );
 	}
 
-	// a session started from the Practice screen picks its next chamber there. not an online
-	// coop one: leaving it would end it for the partner too.
-	bool MenusPart::practice_session( ) const {
-		// was it started from the Practice screen?
-		if( m_cm_finish.chamber_list( ) != cm::chamber_list_t::practice )
-			return false;
-
-		// is it still practice, and nobody else's session?
-		return m_client->mode( ) == run_mode_t::practice && !online_coop( );
-	}
-
-	// the Workshop page first: an older Practice session leaves its list behind.
+	// a workshop map isn't in the menu's own list.
 	const char* MenusPart::picker( ) const {
-		if( from_workshop_page( ) )
-			return "Workshop page";
+		const bool workshop = workshop::map_number( m_client->game_state( ).m_map ) != 0;
 
-		return practice_session( ) ? "Practice screen" : nullptr;
-	}
-
-	bool MenusPart::back_to_picker( ) {
-		return from_workshop_page( ) ? leave_workshop_map( ) : back_to_practice( );
-	}
-
-	bool MenusPart::back_to_practice( ) {
-		// remember the chamber: leaving the map clears it.
-		char map[ max_map_name ];
-		copy_text( map, m_client->game_state( ).m_map );
-
-		// the Practice screen opens at it.
-		return leave_map( ) && m_practice.open_after_leaving( map );
+		return workshop && m_workshop_page.available( ) ? "Workshop page" : nullptr;
 	}
 
 	// -- the Session settings panel --

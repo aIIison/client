@@ -56,6 +56,9 @@ namespace p2sr::workshop {
 		// starts the map: map_t::m_file.
 		bool ( *m_play )( void* context, const char* file ){ };
 
+		// whether a running map is paused. null: never.
+		bool ( *m_paused )( void* context ){ };
+
 		// -- deleting, by the map's number --
 
 		// whether the client downloaded the map. the game's folder is never changed, so only these can be deleted.
@@ -139,6 +142,10 @@ namespace p2sr::workshop {
 		// right after a map started here was told to end: the page opens over the main menu, with the list, the search and
 		// the marked map it had. false when it can't.
 		bool open_after_leaving( );
+
+		// over the pause menu of a map, with what it had when that map started. it closes when the pause ends, and what
+		// is played there tells went_on once it starts.
+		bool open_over_map( );
 
 		void set_badge( const run_mode::badge_t& badge );
 
@@ -309,6 +316,7 @@ namespace p2sr::workshop {
 
 		bool show( bool returning );
 		void on_returned( );
+		bool overtaken( const frame_event_t& event ) const;
 		void show_again( );
 		void on_frame( const frame_event_t& event );
 		void free_pictures( );
@@ -361,6 +369,7 @@ namespace p2sr::workshop {
 		ui_model_t     m_model{ invalid_model };
 		bool           m_installed{ };
 		bool           m_open{ };
+		bool           m_over_map{ };
 
 		// the list held, and the indexes of the maps the search leaves.
 		std::vector< map_t >       m_maps;
