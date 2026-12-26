@@ -113,7 +113,7 @@ namespace p2sr::tests {
 			engine.m_rows              = false;
 			practice.bookmark( 3, load, &collect, &engine );
 			if( !( engine.m_teleports.size( ) == 1 &&
-			       engine.said( "switched off or couldn't start in this game session" ) ) )
+			       engine.said( "Can't use bookmarks. The tool is switched off" ) ) )
 				return false;
 
 			practice.remove( );
