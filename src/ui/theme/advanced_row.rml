@@ -12,7 +12,7 @@
 <head>
 </head>
 <body>
-	<div class="setting advanced-row" data-class-open="row.on" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)" data-event-click="toggle(row.id)">
+	<div class="setting advanced-row" data-class-open="row.on" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button, ev.mouse_x)" data-event-click="toggle(row.id)">
 		<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
 		<img src="/p2sr/theme/icons/chevron-right.tga"/>
 		<span class="setting-label">{{ row.label }}</span>

@@ -83,7 +83,7 @@
 			color: #9BA1AB;
 		}
 
-		/* the menu opens under its button, not under a row's controls. */
+		/* the menu opens under its button. */
 		.editor-value .row-menu {
 			position: relative;
 			width: 0dp;

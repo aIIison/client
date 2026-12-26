@@ -13,6 +13,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/settings/place_editor.cpp
   src/features/settings/row_menu.cpp
   src/features/settings/settings_model_edits.cpp
+  src/features/settings/settings_model_favourites.cpp
   src/features/settings/settings_model_rows.cpp
   src/features/settings/settings_model_undo.cpp
   src/features/settings/settings_page_rows.cpp

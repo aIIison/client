@@ -222,7 +222,7 @@ namespace p2sr::game_options {
 		std::size_t find( const char* name ) const noexcept;
 
 		// the other way: what find( ) knows an option by; null for none.
-		const char* name_of( std::size_t option ) const noexcept;
+		const char* name_of( std::size_t option ) const noexcept override;
 
 		// whether the game keeps the option in its video config, which mat_savechanges writes.
 		static bool in_video_config( std::size_t option ) noexcept;

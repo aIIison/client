@@ -277,7 +277,7 @@ namespace p2sr::tests {
 			const bool opened = !screen.open_result( 0 ) && screen.open_result( 2 ) && !screen.search( ).searching( ) &&
 			                    screen.highlight( ) == scale &&
 			                    settings_outline( screen.model( ) ) == "0:HUD|2:HUD scale|" &&
-			                    screen.model( ).page( ) == 0 && screen.model( ).jump_row( ) == 1;
+			                    screen.model( ).page( ) == 1 && screen.model( ).jump_row( ) == 1;
 
 			// a page's match: its source shows it.
 			screen.set_query( "brightness" );
@@ -391,7 +391,10 @@ namespace p2sr::tests {
 			const bool triggers =
 			    found_at( screen, "trigger_view_every_trigger" ) == practice + ", while Show triggers is on";
 
-			return slots && guests && delay && ehm && triggers;
+			// what a row does finds it too, though the search shows where it is.
+			const bool described = found_at( screen, "what it does ehm_serial" ) == practice;
+
+			return slots && guests && delay && ehm && triggers && described;
 		}
 
 		// a choice row shows its label; step wraps around, set takes an id,
