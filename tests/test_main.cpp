@@ -46,6 +46,7 @@ namespace p2sr::tests {
 		    partner_ties_tests,
 		    partner_sync_tests,
 		    partner_recovery_tests,
+		    partner_own_fall_tests,
 		    triggers_tests,
 		    trigger_base_tests,
 		    trigger_editor_tests,

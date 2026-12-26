@@ -553,7 +553,8 @@ namespace p2sr::recorded_partner {
 	// -- what our game says --
 
 	void Replay::portal( const portal_placed_event_t& event ) {
-		m_bridges_looked = -1;
+		m_bridges_looked                  = -1;
+		m_recovery.m_fall.m_portal_placed = true;
 
 		if( !ready( ) || m_start_tick < 0 || event.m_player != m_slot )
 			return;
@@ -569,6 +570,10 @@ namespace p2sr::recorded_partner {
 
 		if( of_pair )
 			m_own_portals[ portal ] = { event.m_position, true };
+
+		// on its way back to its run it does nothing of it.
+		if( m_way.m_phase != way_phase_t::none )
+			return;
 
 		// the run's portal it is: the same one, near its place, near its time.
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
@@ -606,6 +611,10 @@ namespace p2sr::recorded_partner {
 
 		if( m_adapts )
 			hear_links( target, input, parameter, server_tick );
+
+		// what is pressed on its way back isn't its run's.
+		if( m_way.m_phase != way_phase_t::none )
+			return;
 
 		// is it the relay's, about this player?
 		std::int32_t slot{ }, entity{ };

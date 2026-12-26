@@ -17,12 +17,47 @@ namespace p2sr::recorded_partner {
 		std::uint32_t m_kept[ kept_ticks ]{ };  // what was left out on the ticks up to it
 	};
 
+	struct replay_demo_t;
+
+	// -- getting up after its own fall --
+
+	// server ticks: how long it lies still first, so it is seen to miss, and the most since it was released (goo, a
+	// funnel or a loop may never let it rest).
+	inline constexpr std::int32_t settle_ticks{ 30 };
+	inline constexpr std::int32_t fall_most{ 180 };
+
+	// its tries at one thing: the first ones from the same place, the others each one act of its own further back.
+	// then it rests this long, or until something changes, and tries once more.
+	inline constexpr std::int32_t tries_in_place{ 2 };
+	inline constexpr std::int32_t most_tries{ 4 };
+	inline constexpr std::int32_t rest_ticks{ 1800 };
+
+	// the longest a robot that died in the run took to respawn, in ticks.
+	inline constexpr std::int32_t respawn_most{ 600 };
+
+	// it is dead in its run at a tick, up to the respawn: that isn't a fall, and it goes on through it.
+	bool dead_at( const replay_demo_t& demo, std::int32_t tick ) noexcept;
+
+	// the first tick of its run it may go back to from a later one: where it began, or came back from its last death.
+	std::int32_t first_floor( const replay_demo_t& demo, std::int32_t goal ) noexcept;
+
+	// its last fall: the run's tick it was released at, and two server ticks, -1 until counted.
+	struct own_fall_t {
+		std::int32_t m_tick{ -1 };
+		std::int32_t m_since{ -1 };        // it was released
+		std::int32_t m_still_since{ -1 };  // it lies still
+		bool         m_portal_placed{ };   // some portal was placed since
+	};
+
 	struct recovery_t {
 		std::int32_t   m_target{ -1 };      // the run's tick it was asked to go back to, on the next server tick; -1 none
 		std::int32_t   m_redo_until{ -1 };  // the last tick of the run it plays a second time; -1 never went back
 		std::int32_t   m_said_until{ -1 };  // the last one whose pings and deaths were played: the newest command is ahead
 		bool           m_end_told{ };       // its run's end was said (follow_t::ended)
 		done_buttons_t m_done;
+
+		own_fall_t   m_fall;
+		std::int32_t m_tries{ };  // at getting past its last fall
 	};
 
 	// one of the run's buttons in our game, and the animation it rests in.

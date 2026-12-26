@@ -84,8 +84,11 @@ namespace p2sr::recorded_partner {
 		console_detail( "[p2sr] %s: its body is released at track tick %d (server tick %d): %s\n", m_name,
 		                whole_tick( ), server_tick, body_reason_name( reason ) );
 
-		m_fell         = reason;
-		m_placed_known = false;
+		m_fell                    = reason;
+		m_placed_known            = false;
+		m_recovery.m_fall         = { };
+		m_recovery.m_fall.m_tick  = whole_tick( );
+		m_recovery.m_fall.m_since = server_tick;
 
 		hold_view( );
 		set_stand( reason, server_tick );
@@ -143,6 +146,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::load_clock( const clock_save_t& save ) {
+		leave_way( );
+
 		if( !save.m_kept || m_start_tick < 0 )
 			return;
 

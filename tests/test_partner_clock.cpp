@@ -1181,6 +1181,28 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// nor does a partner that fell: lying there, on its way back, and playing on.
+		bool test_clock_fall_no_allocation( ) {
+			const auto rig          = released( );
+			rig->m_loose.m_position = { 60.0f, 0.0f, -900.0f };
+			rig->m_loose.m_grounded = true;
+			rig->m_replay.set_recovers( true );
+			const std::size_t before = allocations( );
+			player_command_t  command{ };
+
+			for( std::int32_t tick = 1061; tick <= 1150; ++tick ) {
+				rig->follow( tick, tick );
+				rig->m_source( rig->m_source_context, tick + 1, command );
+			}
+
+			const std::size_t made = allocations( ) - before;
+
+			if( made != 0 || rig->m_replay.track( ) <= 660.0 )
+				std::printf( "    clock fall no allocation: %zu allocations, track %.2f\n", made, rig->m_replay.track( ) );
+
+			return made == 0 && rig->m_replay.track( ) > 660.0;
+		}
+
 		constexpr test_t tests[]{
 		    { "partner clock back no allocation", test_clock_back_no_allocation },
 		    { "partner clock on time", test_clock_on_time },
@@ -1203,6 +1225,7 @@ namespace p2sr::tests {
 		    { "partner clock body", test_clock_body },
 		    { "partner clock command once", test_clock_command_once },
 		    { "partner clock no allocation", test_clock_no_allocation },
+		    { "partner clock fall no allocation", test_clock_fall_no_allocation },
 		    { "partner clock laser phase", test_clock_laser_phase },
 		    { "partner gates world record laser strikes", test_world_record_laser_strikes },
 		};

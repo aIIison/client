@@ -756,6 +756,8 @@ namespace p2sr::recorded_partner {
 			return "sync";
 		case body_reason_t::aside:
 			return "aside";
+		case body_reason_t::back:
+			return "comes back";
 		}
 
 		return "none";

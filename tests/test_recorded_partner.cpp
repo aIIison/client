@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <thread>
@@ -350,6 +351,101 @@ namespace p2sr::tests {
 			partner.remove( );
 
 			return plays;
+		}
+
+		// a game that can put a light bridge into the partner's way, and keeps what it says in the chat.
+		struct talking_rig_t : partner_rig_t {
+			bool                       m_blocks{ };
+			std::vector< std::string > m_said;
+
+			static talking_rig_t& of( void* context ) {
+				return *static_cast< talking_rig_t* >( static_cast< partner_rig_t* >( context ) );
+			}
+
+			static bool entity( void*, std::int32_t index, server_entity_t& out ) {
+				out         = { };
+				out.m_class = index == 12 ? "projected_wall_entity" : nullptr;
+
+				return index == 12;
+			}
+
+			static bool sweep_bridge( void*               context, const vector_t&, const vector_t&, const vector_t&, const vector_t&,
+			                          const std::int32_t* only, std::size_t, std::int32_t, sweep_t& out ) {
+				out          = { };
+				out.m_hit    = only && of( context ).m_blocks;
+				out.m_entity = 12;
+
+				return true;
+			}
+
+			static void say( void* context, std::int32_t, const char* text ) {
+				of( context ).m_said.emplace_back( text );
+			}
+		};
+
+		bool status_is( const recorded_partner::RecordedPartner& partner, const char* wanted ) {
+			char body[ 48 ]{ };
+			partner.body_status( body, sizeof( body ) );
+
+			if( std::strcmp( body, wanted ) == 0 )
+				return true;
+
+			std::printf( "    recorded partner recovers: its status is \"%s\", not \"%s\"\n", body, wanted );
+			return false;
+		}
+
+		// it falls, says why, says once that it tries again, and is on its track again. the coop demo has a robot, whose
+		// every step is in the air.
+		bool test_recorded_partner_recovers( ) {
+			TempFolder    folder{ "recorded_partner_recovers" };
+			talking_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( true ) );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+
+			if( !config.load( folder.path( ) ) )
+				return false;
+
+			recorded_partner::sources_t sources = rig.sources( events, config );
+			sources.m_entity                    = talking_rig_t::entity;
+			sources.m_sweep                     = talking_rig_t::sweep_bridge;
+			sources.m_chat                      = talking_rig_t::say;
+
+			if( !partner.install( sources ) )
+				return false;
+
+			partner.set_enabled( true );
+			partner.set_recovers( true );
+
+			if( !partner.arm( "mp_coop_doors" ) || !partner_drives( events, rig, "mp_coop_doors", 1000 ) )
+				return false;
+
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			state.m_partner.m_known    = true;
+			state.m_partner.m_position = { 42.0f, 0.0f, -900.0f };
+			play_ticks( events, state, 1001, 1020 );
+			rig.m_blocks = true;
+			play_ticks( events, state, 1021, 1031 );
+			state.m_partner.m_grounded = true;
+			const bool fell            = status_is( partner, "released (bridge)" ) && rig.m_said.size( ) == 1;
+
+			// long enough to lie still, and to come back.
+			play_ticks( events, state, 1032, 1065 );
+			rig.m_blocks     = false;
+			const bool comes = status_is( partner, "comes back (fades)" ) && rig.m_said.size( ) == 2 &&
+			                   rig.m_said.back( ).find( ": Trying that again" ) != std::string::npos;
+			play_ticks( events, state, 1066, 1115 );
+			const bool plays = status_is( partner, "on track" ) && rig.m_said.size( ) == 2;
+			partner.remove( );
+
+			if( !fell || !comes || !plays )
+				std::printf( "    recorded partner recovers: fell %d comes %d plays %d, %zu lines\n", fell, comes, plays,
+				             rig.m_said.size( ) );
+
+			return fell && comes && plays;
 		}
 
 		// the guest's taunt, ping and countdown play as the second player's commands at the run's ticks, each
@@ -823,6 +919,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner signals", test_recorded_partner_signals },
 		    { "practice recorded partner waits", test_recorded_partner_waits },
 		    { "practice recorded partner back", test_recorded_partner_back },
+		    { "practice recorded partner recovers", test_recorded_partner_recovers },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner takeover", test_recorded_partner_takeover },

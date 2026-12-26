@@ -166,9 +166,19 @@ namespace p2sr::tests {
 		player_state_t m_loose{ };
 		bool           m_grounded{ };  // on its run: our body is on the ground
 
-		// holds: the game moves its entities (m_move).
-		explicit hold_rig_t( replay_demo_t demo = walking_run( ), bool holds = false ) {
+		// the player is seen (m_fade), how often it was faded out, whether it was teleported while seen, and
+		// whether the game refuses to place it.
+		bool          m_shown{ true };
+		std::uint32_t m_fades{ };
+		bool          m_pops{ };
+		bool          m_refuses{ };
+
+		// holds: the game moves its entities (m_move). fades: it fades a player (m_fade).
+		explicit hold_rig_t( replay_demo_t demo = walking_run( ), bool holds = false, bool fades = false ) {
 			replay_sources_t sources{ };
+
+			if( fades )
+				sources.m_fade = fade;
 
 			if( holds )
 				sources.m_move = move;
@@ -215,10 +225,23 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		static bool fade( void* context, std::int32_t, bool shown ) {
+			hold_rig_t& rig = of( context );
+			rig.m_shown     = shown;
+			rig.m_fades += shown ? 0u : 1u;
+
+			return true;
+		}
+
 		static bool teleport( void* context, std::int32_t, const vector_t* position, const vector_t*,
 		                      const vector_t* velocity ) {
 			hold_rig_t& rig = of( context );
-			rig.m_moved     = position != nullptr;
+
+			if( rig.m_refuses )
+				return false;
+
+			rig.m_moved = position != nullptr;
+			rig.m_pops  = rig.m_pops || rig.m_shown;
 
 			if( position )
 				rig.m_moved_to = *position;
@@ -231,9 +254,13 @@ namespace p2sr::tests {
 
 		static bool place( void* context, std::int32_t, const vector_t& position, const vector_t& velocity ) {
 			hold_rig_t& rig = of( context );
-			rig.m_moved     = false;
-			rig.m_moved_to  = position;
-			rig.m_velocity  = velocity;
+
+			if( rig.m_refuses )
+				return false;
+
+			rig.m_moved    = false;
+			rig.m_moved_to = position;
+			rig.m_velocity = velocity;
 			++rig.m_placements;
 
 			return true;

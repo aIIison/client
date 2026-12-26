@@ -37,6 +37,14 @@ namespace p2sr::partner_sync {
 	// as a finish row's pill: "Portal", "Door".
 	const char* wait_name( wait_t wait ) noexcept;
 
+	// what it says of getting back to its run after a fall.
+	enum class recovery_line_t : std::uint8_t {
+		again,  // it tries that again
+		rests,  // it tried often enough, and waits for something to change
+	};
+
+	const char* recovery_line( recovery_line_t line ) noexcept;
+
 	// a wait shorter than this isn't said or listed (the plan's 0.10 s).
 	inline constexpr std::int32_t min_wait_ticks{ 6 };
 
@@ -45,7 +53,13 @@ namespace p2sr::partner_sync {
 	public:
 		// a new level, or a savestate's: what was said is over.
 		void clear( ) noexcept {
-			m_said = 0;
+			m_said          = 0;
+			m_recovery_said = 0;
+		}
+
+		// it tries again: what it says of that can come again.
+		void tries( ) noexcept {
+			m_recovery_said = 0;
 		}
 
 		// the partner waits at this server tick. one that went on for less than
@@ -56,8 +70,12 @@ namespace p2sr::partner_sync {
 		// "<runner>: <line>", into text; false when it was said or has no line.
 		bool say( const char* runner, wait_t wait, bool fell, char* text, std::size_t size ) noexcept;
 
+		// the same for a line of its recoveries, once a try.
+		bool say( const char* runner, recovery_line_t line, char* text, std::size_t size ) noexcept;
+
 	private:
-		std::uint32_t m_said{ };  // a bit per line, the falls' from 16 on
+		std::uint32_t m_said{ };           // a bit per line, the falls' from 16 on
+		std::uint32_t m_recovery_said{ };  // a bit per recovery_line_t
 		std::int32_t  m_waited_at{ };
 	};
 

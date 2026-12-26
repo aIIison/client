@@ -1,0 +1,190 @@
+#include "replay.h"
+
+#include "console.h"
+
+#include <algorithm>
+#include <cstdint>
+
+// the way of a partner off its run back to a tick of it, by a fade (docs/recorded_partner.md, "Recoveries").
+namespace p2sr::recorded_partner {
+	namespace {
+		bool ducks_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			const demos::runner_state_t* runner = demos::runner_at( demo.m_runner_states, tick );
+
+			return runner && runner->m_ducked;
+		}
+	}
+
+	// -- seen or not --
+
+	void Replay::show( bool shown ) {
+		if( shown != m_way.m_hidden )
+			return;
+
+		m_way.m_hidden = !shown;
+
+		if( m_sources.m_fade ) {
+			m_sources.m_fade( m_sources.m_context, m_slot, shown );
+			return;
+		}
+
+		if( !m_no_fade )
+			console_detail( "[p2sr] %s: no fade in this client: it teleports\n", m_name );
+
+		m_no_fade = true;
+	}
+
+	// wherever that leaves it, it is seen.
+	void Replay::leave_way( ) {
+		show( true );
+		m_way = { };
+	}
+
+	void Replay::start_phase( way_phase_t phase, std::int32_t server_tick ) noexcept {
+		m_way.m_phase = phase;
+		m_way.m_since = server_tick;
+	}
+
+	// -- each tick of it --
+
+	bool Replay::come_back( std::int32_t server_tick ) {
+		// it plays in Exact since: its fall stays one.
+		if( !recovers( ) ) {
+			leave_way( );
+			return true;
+		}
+
+		const std::int32_t took = server_tick - m_way.m_since;
+
+		switch( m_way.m_phase ) {
+		case way_phase_t::none:
+			return true;
+
+		case way_phase_t::fades_out:
+			return took < fade_ticks || arrive( server_tick );
+
+		case way_phase_t::unseen:
+			if( took >= unseen_ticks && !look_round( server_tick ) )
+				return false;
+
+			break;
+
+		case way_phase_t::waits:
+			make_room( server_tick );
+			break;
+
+		case way_phase_t::fades_in:
+			if( took >= fade_ticks )
+				be_there( server_tick );
+			break;
+
+		case way_phase_t::rests:
+			if( rest_over( server_tick ) ) {
+				++m_way_counts.m_tries;
+				play_on( server_tick );
+			}
+			break;
+		}
+
+		return m_way.m_phase == way_phase_t::none || stay( );
+	}
+
+	// put at its target, looking where the run looked there.
+	bool Replay::arrive( std::int32_t server_tick ) {
+		const vector_t still{ };
+		m_way.m_at = place_at( m_demo, m_way.m_target );
+
+		if( view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), m_way.m_target, m_idle_run ) )
+			m_idle_now = m_idle_run;
+
+		start_phase( way_phase_t::unseen, server_tick );
+		++m_jumps;
+		console_detail( "[p2sr] %s: is put at track tick %d, unseen (server tick %d)\n", m_name, m_way.m_target,
+		                server_tick );
+
+		return m_sources.m_teleport( m_sources.m_context, m_slot, &m_way.m_at, nullptr, &still );
+	}
+
+	// can it still go on from here? its pair may have gone on the way, or a lift left.
+	bool Replay::look_round( std::int32_t server_tick ) {
+		const std::int32_t target = try_target( );
+
+		if( target < m_way.m_target && m_way.m_moves < most_moves ) {
+			++m_way.m_moves;
+			m_way.m_target = target;
+			leave_object( );
+
+			return arrive( server_tick );
+		}
+
+		start_phase( way_phase_t::waits, server_tick );
+		make_room( server_tick );
+
+		return true;
+	}
+
+	// seen again once the runner isn't in its place, or beside them when they stay.
+	void Replay::make_room( std::int32_t server_tick ) {
+		const vector_t beside  = robots_collide( ) ? clear_of( m_way.m_at, ducks_at( m_demo, m_way.m_target ), m_watched )
+		                                           : m_way.m_at;
+		const bool     is_free = apart( beside, m_way.m_at ) == 0.0f;
+
+		if( !is_free && server_tick - m_way.m_since < room_ticks )
+			return;
+
+		// not into a wall.
+		if( !is_free && step_free( m_demo, m_way.m_target, m_way.m_at, beside, body_world( ) ) )
+			m_way.m_at = beside;
+
+		show( true );
+		start_phase( way_phase_t::fades_in, server_tick );
+	}
+
+	void Replay::be_there( std::int32_t server_tick ) {
+		if( !m_way.m_to_rest ) {
+			play_on( server_tick );
+			return;
+		}
+
+		start_phase( way_phase_t::rests, server_tick );
+		m_way.m_missing = still_missing( );
+		console_detail( "[p2sr] %s: rests at track tick %d (server tick %d), it can't go on: %s\n", m_name,
+		                m_way.m_target, server_tick, body_reason_name( m_way.m_missing ) );
+	}
+
+	// only now does its clock go back, and from beside its run's place it walks there.
+	void Replay::play_on( std::int32_t server_tick ) {
+		const vector_t off = offset_by( m_way.m_at, place_at( m_demo, m_way.m_target ), -1.0f );
+
+		++m_recovery.m_tries;
+		m_recovery.m_target = m_way.m_target;
+		leave_way( );
+		start_again( server_tick );
+		set_aside( off, false );
+
+		// what it holds comes with it at once, and nobody watched the runner meanwhile.
+		m_jumped              = true;
+		m_runner_before_known = false;
+	}
+
+	bool Replay::stay( ) {
+		const vector_t still{ };
+		vector_t       to = m_way.m_at;
+
+		// the runner may touch it, as when it stands on its track.
+		if( m_gives_way && robots_collide( ) )
+			to = beside( to, ducks_at( m_demo, m_way.m_target ), m_watched );
+
+		return m_sources.m_place( m_sources.m_context, m_slot, to, still );
+	}
+
+	// the crouch it has on its way: small where it fell, and the run's at its target.
+	std::uint32_t Replay::way_buttons( ) const noexcept {
+		if( m_way.m_phase == way_phase_t::none || m_way.m_phase == way_phase_t::fades_out )
+			return sdk::IN_DUCK;
+
+		const demos::demo_usercmd_t* there = demos::usercmd_at( m_demo.m_commands, m_way.m_target );
+
+		return there ? there->m_command.m_buttons & sdk::IN_DUCK : 0u;
+	}
+}

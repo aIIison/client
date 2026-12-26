@@ -439,7 +439,7 @@ namespace p2sr::recorded_partner {
 		// starts it thinks every 6 (Propulsion Retrieval).
 		const std::int32_t patience = m_floored ? 0 : outcome_late;
 
-		if( m_floorless > patience )
+		if( m_floorless > patience && !( recovers( ) && dead_at( m_demo, at ) ) )
 			let_go( rests_at( m_demo, at ) ? body_reason_t::funnel : body_reason_t::floor, server_tick );
 	}
 
@@ -585,6 +585,10 @@ namespace p2sr::recorded_partner {
 			const tie_t& tie = m_demo.m_ties[ static_cast< std::size_t >( m_stand_tie ) ];
 			return { body_choice_t::stand, tie_reason( tie.m_kind ) };
 		}
+
+		// dead in its run it needs nothing of our game, and that isn't a fall.
+		if( recovers( ) && dead_at( m_demo, here ) )
+			return { body_choice_t::go, body_reason_t::none };
 
 		// through the player's portals where they are.
 		const std::int32_t asked = m_aside.m_asked;

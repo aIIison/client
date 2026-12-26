@@ -192,8 +192,34 @@ namespace p2sr::tests {
 			       std::strcmp( text, "Partner: Fell, no portals" ) == 0;
 		}
 
+		// what it says of its recoveries comes once a try, and doesn't use up a wait's line.
+		bool test_recovery_lines( ) {
+			using partner_sync::recovery_line_t;
+			partner_sync::Lines lines;
+			char                text[ 160 ]{ };
+
+			if( !lines.say( "Nova", recovery_line_t::again, text, sizeof( text ) ) ||
+			    std::strcmp( text, "Nova: Trying that again" ) != 0 ||
+			    lines.say( "Nova", recovery_line_t::again, text, sizeof( text ) ) )
+				return false;
+
+			// one of its waits' and falls' in between.
+			if( !say_at( lines, 1000, wait_t::portal, false, text ) || !say_at( lines, 1001, wait_t::portal, true, text ) )
+				return false;
+
+			if( !lines.say( "", recovery_line_t::rests, text, sizeof( text ) ) ||
+			    std::strcmp( text, "Partner: I can't go on from here. Restart level gets us both going" ) != 0 )
+				return false;
+
+			// the next try.
+			lines.tries( );
+			return lines.say( "Nova", recovery_line_t::again, text, sizeof( text ) ) &&
+			       !say_at( lines, 1002, wait_t::portal, true, text );
+		}
+
 		constexpr test_t tests[]{
 		    { "partner sync words", test_words },
+		    { "partner sync recovery lines", test_recovery_lines },
 		    { "partner sync lines", test_lines },
 		    { "partner sync log", test_log },
 		    { "partner sync finish rows", test_finish_rows },

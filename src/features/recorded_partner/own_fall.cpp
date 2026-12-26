@@ -1,0 +1,285 @@
+#include "replay.h"
+
+#include "console.h"
+#include "live_read.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <string>
+#include <vector>
+
+// a partner that fell gets up and tries again (docs/recorded_partner.md, "Recoveries"): when it sets off, the tick of
+// its run it goes back to, and how often.
+namespace p2sr::recorded_partner {
+	namespace {
+		// the pair of portals an item goes by; null for none, or one not known.
+		struct needed_pair_t {
+			const demos::gate_t* m_entry;
+			const demos::gate_t* m_exit;
+		};
+
+		needed_pair_t pair_of( const replay_demo_t& demo, const body_item_t& item ) noexcept {
+			if( item.m_kind == body_item_kind_t::gate )
+				return { };
+
+			// it goes through them, or stands on what is seen through them.
+			if( item.m_gates[ 0 ] >= 0 )
+				return { &entry_of( demo, item ), item.m_gates[ 1 ] >= 0 ? &exit_of( demo, item ) : nullptr };
+
+			if( item.m_carrier < 0 )
+				return { };
+
+			// a bridge or funnel comes out of one of them.
+			const demos::carrier_use_t& use = demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
+
+			if( use.m_source < 0 )
+				return { };
+
+			const demos::gate_t* out = gate_of( demo.m_gates, demos::gate_kind_t::portal, use.m_source, use.m_tick );
+
+			return { out ? paired( demo.m_gates, *out, use.m_tick ) : nullptr, out };
+		}
+	}
+
+	// -- a death its run has --
+
+	namespace {
+		// the tick its run had it at the respawn: there at once, from wherever it died. the death's when it isn't seen.
+		std::int32_t respawn_after( const replay_demo_t& demo, std::int32_t death ) noexcept {
+			const std::vector< demos::demo_moment_t >& moments = demo.m_moments;
+
+			auto from = std::lower_bound(
+			    moments.begin( ), moments.end( ), death,
+			    []( const demos::demo_moment_t& one, std::int32_t wanted ) { return one.m_tick < wanted; } );
+
+			// the first step from there on that no body walks.
+			for( ; from != moments.end( ) && from + 1 != moments.end( ); ++from ) {
+				if( ( from + 1 )->m_tick > death + respawn_most )
+					break;
+
+				if( !drawn_step( *from, *( from + 1 ) ) )
+					return ( from + 1 )->m_tick;
+			}
+
+			return death;
+		}
+
+		// it holds the object on this tick, picked up before it.
+		bool carries( const partner_held_t& held, std::int32_t tick ) noexcept {
+			return held.m_from < tick && tick < held.m_to;
+		}
+	}
+
+	bool dead_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+		return std::any_of( demo.m_deaths.begin( ), demo.m_deaths.end( ), [ & ]( std::int32_t death ) {
+			return death <= tick && tick < respawn_after( demo, death );
+		} );
+	}
+
+	std::int32_t first_floor( const replay_demo_t& demo, std::int32_t goal ) noexcept {
+		std::int32_t from = demo.m_run_start;
+
+		for( const std::int32_t death : demo.m_deaths ) {
+			if( death <= goal )
+				from = std::max( from, respawn_after( demo, death ) );
+		}
+
+		for( std::int32_t tick = from; tick <= goal; ++tick ) {
+			if( on_floor( demo, tick ) )
+				return tick;
+		}
+
+		return std::min( from, goal );
+	}
+
+	// -- when it sets off --
+
+	void Replay::recover( std::int32_t server_tick, const player_state_t& player ) {
+		if( lies_still( server_tick, player ) )
+			set_off( server_tick );
+	}
+
+	// long enough to be seen to miss; or what it fell into never lets it rest.
+	bool Replay::lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept {
+		own_fall_t& own   = m_recovery.m_fall;
+		const bool  still = player.m_grounded && apart( player.m_velocity, { } ) < standing_speed;
+
+		// after a savestate's load both count from here.
+		if( own.m_since < 0 )
+			own.m_since = server_tick;
+
+		if( !still )
+			own.m_still_since = -1;
+		else if( own.m_still_since < 0 )
+			own.m_still_since = server_tick;
+
+		if( server_tick - own.m_since >= fall_most )
+			return true;
+
+		return still && server_tick - own.m_still_since + 1 >= settle_ticks;
+	}
+
+	void Replay::set_off( std::int32_t server_tick ) {
+		m_way.m_to_rest = m_recovery.m_tries >= most_tries;
+		m_way.m_target  = try_target( );
+
+		console_detail( "[p2sr] %s: gets up after its fall at track tick %d, for track tick %d (server tick %d), %d "
+		                "tries before it\n",
+		                m_name, fell_at( ), m_way.m_target, server_tick, m_recovery.m_tries );
+
+		++m_way_counts.m_set_off;
+
+		if( !m_way.m_to_rest )
+			++m_way_counts.m_tries;
+
+		leave_object( );
+		set_stand( body_reason_t::back, server_tick );
+		start_phase( way_phase_t::fades_out, server_tick );
+		show( false );
+	}
+
+	// what it holds stays here, unless its run holds it at its target too.
+	void Replay::leave_object( ) {
+		if( handle_of( m_slot + 1, touch_field( thing_kind_t::object ) ) < 0 || !m_sources.m_run )
+			return;
+
+		for( const partner_held_t& held : m_demo.m_held ) {
+			if( carries( held, m_way.m_target ) && holds_ours( m_slot, held.m_entity ) )
+				return;
+		}
+
+		partner_outcome_t drop{ };
+		std::string       command;
+		drop.m_kind = outcome_kind_t::drop;
+
+		if( deliver_command( drop, m_slot, nullptr, { }, command ) )
+			m_sources.m_run( m_sources.m_context, command.c_str( ) );
+	}
+
+	// -- its tries --
+
+	// it got past where it fell, onto its feet: the next fall is another one.
+	void Replay::end_tries( std::int32_t tick ) noexcept {
+		if( !redoing( tick ) && on_floor( m_demo, tick ) )
+			m_recovery.m_tries = 0;
+	}
+
+	bool Replay::rest_over( std::int32_t server_tick ) {
+		if( m_recovery.m_fall.m_portal_placed || server_tick - m_way.m_since >= rest_ticks )
+			return true;
+
+		return still_missing( ) != m_way.m_missing;
+	}
+
+	// why it still couldn't take the step it fell on.
+	body_reason_t Replay::still_missing( ) {
+		const std::int32_t  tick   = fell_at( );
+		const body_world_t  world  = body_world( );
+		const body_reason_t reason = step_blocked( m_demo, tick + 1, world );
+
+		if( reason != body_reason_t::none || floor_there( m_demo, tick, world ) )
+			return reason;
+
+		return rests_at( m_demo, tick ) ? body_reason_t::funnel : body_reason_t::floor;
+	}
+
+	// -- where it goes back to --
+
+	// the first tries go where it can last go on from; two more each one act of its own further back, in case that
+	// wants doing again. then it rests at the first place.
+	std::int32_t Replay::try_target( ) {
+		const std::int32_t goal    = fell_at( );
+		std::int32_t       target  = find_target( goal, goal );
+		std::int32_t       further = 0;
+
+		if( m_recovery.m_tries < most_tries )
+			further = m_recovery.m_tries + 1 - tries_in_place;
+
+		const std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
+
+		for( std::size_t index = list.size( ); index-- > 0 && further > 0; ) {
+			const std::int32_t before = list[ index ].m_tick - use_lead;
+
+			if( before >= target )
+				continue;
+
+			target = find_target( goal, before );
+			--further;
+		}
+
+		return target;
+	}
+
+	// from a wanted tick back to one it can go on from up to the goal: with its own portals up, or still to shoot.
+	std::int32_t Replay::find_target( std::int32_t goal, std::int32_t wanted ) {
+		const body_world_t world  = body_world( );
+		const std::int32_t first  = first_floor( m_demo, goal );
+		std::int32_t       target = floor_before( wanted, first, world );
+
+		// each of its portals moves it once at most.
+		for( std::size_t moves = 0; moves < m_demo.m_gates.size( ); ++moves ) {
+			const std::int32_t made = own_pair_made( target, goal );
+
+			if( made < 0 || target <= first )
+				break;
+
+			target = floor_before( std::min( made, target - 1 ), first, world );
+		}
+
+		return target;
+	}
+
+	// the last tick it can stand on in our game now, and not in the middle of a carry whose object it hasn't got.
+	std::int32_t Replay::floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const {
+		for( std::int32_t tick = wanted; tick > first; --tick ) {
+			if( on_floor( m_demo, tick ) && !misses_object( tick ) && floor_there( m_demo, tick, world ) )
+				return tick;
+		}
+
+		return first;
+	}
+
+	bool Replay::misses_object( std::int32_t tick ) const {
+		return std::any_of( m_demo.m_held.begin( ), m_demo.m_held.end( ), [ & ]( const partner_held_t& held ) {
+			return carries( held, tick ) && !holds_ours( m_slot, held.m_entity );
+		} );
+	}
+
+	// when it began to shoot the first of its own portals that its way from a tick to the goal needs, made before
+	// that tick and gone since; none when there is none. the runner's don't count: it can't make those.
+	std::int32_t Replay::own_pair_made( std::int32_t from, std::int32_t goal ) {
+		std::int32_t earliest = none;
+
+		for( const body_item_t& item : m_demo.m_items ) {
+			// the step it fell on is the one after the goal.
+			if( item.m_until <= from || item.m_tick > goal + 1 )
+				continue;
+
+			const needed_pair_t pair = pair_of( m_demo, item );
+
+			if( pair.m_entry && pair.m_exit && pair_serves( *pair.m_entry, *pair.m_exit ) )
+				continue;
+
+			for( const demos::gate_t* gate : { pair.m_entry, pair.m_exit } ) {
+				if( !gate || gate->m_open >= from || !own_portal_gone( *gate ) )
+					continue;
+
+				const std::int32_t shot = shot_act( m_demo, *gate, gate->m_open );
+				earliest                = earliest < 0 ? shot : std::min( earliest, shot );
+			}
+		}
+
+		return earliest;
+	}
+
+	bool Replay::own_portal_gone( const demos::gate_t& gate ) {
+		if( gate.m_owner != portal_owner( m_demo.m_robot ) || ( gate.m_portal != 1 && gate.m_portal != 2 ) )
+			return false;
+
+		server_entity_t found{ };
+
+		return !live_own_portal( gate.m_portal, found ) || !found.m_placed || !serves( gate, found.m_position );
+	}
+}

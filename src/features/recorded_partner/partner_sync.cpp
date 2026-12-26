@@ -60,6 +60,17 @@ namespace p2sr::partner_sync {
 		}
 	}
 
+	const char* recovery_line( recovery_line_t line ) noexcept {
+		switch( line ) {
+		case recovery_line_t::again:
+			return "Trying that again";
+		case recovery_line_t::rests:
+			return "I can't go on from here. Restart level gets us both going";
+		}
+
+		return nullptr;
+	}
+
 	const char* wait_name( wait_t wait ) noexcept {
 		switch( wait ) {
 		case wait_t::portal:
@@ -99,6 +110,12 @@ namespace p2sr::partner_sync {
 
 	// -- which line is said --
 
+	namespace {
+		void write_line( const char* runner, const char* line, char* text, std::size_t size ) noexcept {
+			std::snprintf( text, size, "%s: %s", runner && runner[ 0 ] ? runner : "Partner", line );
+		}
+	}
+
 	void Lines::waits( std::int32_t tick ) noexcept {
 		// a new wait: every line can come again.
 		if( tick - m_waited_at >= min_wait_ticks )
@@ -116,8 +133,19 @@ namespace p2sr::partner_sync {
 			return false;
 
 		m_said |= bit;
+		write_line( runner, line, text, size );
 
-		std::snprintf( text, size, "%s: %s", runner && runner[ 0 ] ? runner : "Partner", line );
+		return true;
+	}
+
+	bool Lines::say( const char* runner, recovery_line_t line, char* text, std::size_t size ) noexcept {
+		const std::uint32_t bit = 1u << static_cast< std::uint32_t >( line );
+
+		if( ( m_recovery_said & bit ) != 0 )
+			return false;
+
+		m_recovery_said |= bit;
+		write_line( runner, recovery_line( line ), text, size );
 
 		return true;
 	}
