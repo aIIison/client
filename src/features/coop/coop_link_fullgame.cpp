@@ -305,10 +305,18 @@ namespace p2sr::coop {
 		if( timer && timer->following( ) && timer->state( ) == timer::timer_state_t::running )
 			timer->follow_stop( timer->ticks( ), false );
 
+		// at a map change the host's own client is off its server for a moment: its run goes on, and all of
+		// it goes out again. a guest that has it already takes only what is new.
+		const host_fullgame_t before   = m_host_fullgame;
+		const bool            same_run = timer && before.m_attempt && timer->run_id( ) == before.m_id;
+		const bool            goes_on  = same_run && timer->state( ) == timer::timer_state_t::running;
+		m_host_fullgame                = { };
+		m_host_fullgame.m_running      = before.m_running && goes_on;
+		m_host_fullgame.m_start_tick   = before.m_start_tick;
+		m_host_fullgame.m_id           = before.m_id;
+
 		// the host's run numbers keep counting up.
-		const std::uint32_t attempt = m_host_fullgame.m_attempt;
-		m_host_fullgame             = { };
-		m_host_fullgame.m_attempt   = attempt;
-		m_guest_fullgame            = { };
+		m_host_fullgame.m_attempt = before.m_attempt;
+		m_guest_fullgame          = { };
 	}
 }

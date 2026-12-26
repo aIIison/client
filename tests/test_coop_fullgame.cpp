@@ -732,6 +732,61 @@ namespace p2sr::tests {
 			return following && ended && refused;
 		}
 
+		// the host's role is gone for a moment, as at each map change of a real game.
+		void host_reconnects( player_t& host ) {
+			host.m_role = coop_role_t::none;
+			host.frame( 0 );
+			host.level_end( );
+			host.m_role = coop_role_t::host;
+		}
+
+		// a run goes on being sent after the host's map change, and one that
+		// ended meanwhile doesn't.
+		bool test_coop_fullgame_map_change( ) {
+			pair_t pair;
+
+			// a new pair.
+			if( !pair.install( ) )
+				return false;
+
+			player_t& host  = pair.m_host;
+			player_t& guest = pair.m_guest;
+
+			// the guest follows a run.
+			host.load( "mp_coop_doors" );
+			guest.load( "mp_coop_doors" );
+			host.m_fullgame.set_category( "coop_c1", false );
+			host.m_fullgame.start( 100 );
+			pair.deliver_all( );
+			guest.frame( 250 );
+			const bool following = guest.m_fullgame.following( );
+
+			// the next map: its split and its level come through.
+			host_reconnects( host );
+			guest.level_end( );
+			host.load( "mp_coop_race_2" );
+			guest.load( "mp_coop_race_2" );
+			pair.deliver_all( );
+			const bool goes_on = guest.m_fullgame.following( ) && host.m_fullgame.split_count( ) == 1 &&
+			                     guest.m_fullgame.split_count( ) == 1 &&
+			                     guest.m_fullgame.run_id( ) == host.m_fullgame.run_id( );
+
+			// the run ends while the host is away: nothing more of it is sent.
+			host.m_role = coop_role_t::none;
+			host.frame( 0 );
+			host.m_fullgame.end_rule( 0, 300 );
+			host.m_role             = coop_role_t::host;
+			const std::size_t sends = host.m_sent.size( );
+			host.load( "mp_coop_race_2" );
+			const bool over = host.m_sent.size( ) == sends;
+
+			if( !( following && goes_on && over ) )
+				std::printf( "  following=%d goes_on=%d over=%d host=%zu guest=%zu\n", following, goes_on, over,
+				             host.m_fullgame.split_count( ), guest.m_fullgame.split_count( ) );
+
+			return following && goes_on && over;
+		}
+
 		// with a stock partner nothing of a fullgame run is sent, and a guest
 		// without the hello takes no fullgame line: its timer stays its own.
 		bool test_coop_fullgame_stock( ) {
@@ -772,6 +827,7 @@ namespace p2sr::tests {
 		    { "coop fullgame old host", test_coop_fullgame_old_host },
 		    { "coop fullgame foreign resume", test_coop_fullgame_foreign_resume },
 		    { "coop fullgame disconnect", test_coop_fullgame_disconnect },
+		    { "coop fullgame map change", test_coop_fullgame_map_change },
 		    { "coop fullgame stock", test_coop_fullgame_stock },
 		};
 	}
