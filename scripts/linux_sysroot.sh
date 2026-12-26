@@ -11,6 +11,6 @@ folder="$1"
 sudo apt-get install -y --no-install-recommends mmdebstrap
 
 # only unpacked, nothing in it is installed or run.
-sudo mmdebstrap --architectures=i386 --variant=extract --include=libc6-dev,libstdc++-12-dev \
+sudo mmdebstrap --architectures=i386 --variant=extract --include=libc6-dev,libstdc++-11-dev \
 	jammy "$folder" http://azure.archive.ubuntu.com/ubuntu
 sudo chown -R "$(id -u):$(id -g)" "$folder"
