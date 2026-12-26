@@ -1033,8 +1033,8 @@ namespace p2sr::tests {
 				std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
 			}
 
-			// set up for the map the screen shows, before it is on.
-			if( game.m_compares || !game.m_takeover.takes( chamber ) )
+			// set up for the map the screen shows, before it is on: the splits don't follow it yet.
+			if( game.m_compares )
 				return false;
 
 			// Start switches to Practice, the level loads and the screen closes.
@@ -1045,10 +1045,6 @@ namespace p2sr::tests {
 
 			game.frame( );
 			game.m_takeover.look_away( );
-
-			if( !game.m_takeover.takes( chamber ) || game.m_takeover.takes( "sp_a1_intro4" ) )
-				return false;
-
 			game.start_level( chamber );
 
 			return game.play_to_handover( ) && near( game.m_player, 200.0f ) && game.m_restarts == 0;

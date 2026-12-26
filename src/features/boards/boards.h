@@ -164,9 +164,6 @@ namespace p2sr::boards {
 		// while the board isn't known.
 		bool record_stands_in( const char* map );
 
-		// whether both robots' demos of the player's own run are on the chamber's board.
-		bool own_pair_has_demos( const char* map );
-
 		// board_run for a view that only shows a comparison (the finish screen's Splits tab): a view's pick never
 		// replaces or cancels the run the timer waits for. both wait on one download when they want the same run.
 		bool view_run( const char* map, timer::comparison_t comparison, timer::board_run_t& run );

@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · The recorded partner always plays the WR, for now
+**Decision:** the recorded partner plays the world record on every chamber, whatever the splits compare against. A
+player took their partner for the record's, but it played their own PB, which does the chamber another way.
+**Means:** Compare on a board row and "Compare against" change only the splits, the ghost and the route line. The
+Practice screen shows the record as the run the partner plays. The wiki's Practice mode page changes with the release
+that has it.
+
 ### 2026-12-26 · maintainer · A rush is as fast as the computer allows, and leaves no sound behind
 **Decision:** whatever the client rushes goes by without the player's frame cap, and none of the sped-up sounds are
 heard, neither when it begins nor after it.

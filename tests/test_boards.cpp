@@ -869,11 +869,6 @@ namespace p2sr::tests {
 			                        leaderboard::source_t::new_boards,
 			                        static_cast< std::int64_t >( std::time( nullptr ) ) );
 
-			// the second run would be yours, with both robots' demos.
-			const bool nobody = !rig.m_boards.own_pair_has_demos( "mp_coop_doors" );
-			const bool yours  = rig.m_boards.be_row( "mp_coop_doors", 1 ) &&
-			                   rig.m_boards.own_pair_has_demos( "mp_coop_doors" );
-
 			// the first player of the second run was blue: they stay first.
 			rig.m_network.m_demo = coop_demo( robot_t::blue );
 			const bool blue      = rig.m_boards.compare( "mp_coop_doors", 1 ) &&
@@ -891,11 +886,10 @@ namespace p2sr::tests {
 			                   rig.m_boards.watch_video( "mp_coop_doors", 2, 0 ) &&
 			                   rig.m_log.m_url == "https://www.youtube.com/watch?v=video3";
 
-			if( !( nobody && yours && blue && orange && stayed && moved ) )
-				std::printf( "  nobody=%d yours=%d blue=%d orange=%d stayed=%d moved=%d\n", nobody, yours, blue, orange,
-				             stayed, moved );
+			if( !( blue && orange && stayed && moved ) )
+				std::printf( "  blue=%d orange=%d stayed=%d moved=%d\n", blue, orange, stayed, moved );
 
-			return nobody && yours && blue && orange && stayed && moved;
+			return blue && orange && stayed && moved;
 		}
 
 		// a partner that can't come says so instead of being waited for: offline with nothing cached, until Retry

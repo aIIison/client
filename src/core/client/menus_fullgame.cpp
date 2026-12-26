@@ -260,7 +260,7 @@ namespace p2sr {
 		return m_client->coop( ).start_partner( map );
 	}
 
-	// the run the partner would play.
+	// the run the partner would play: the WR.
 	void MenusPart::partner_run( const char* map, practice::partner_run_t& run ) {
 		recorded_partner::RecordedPartner& partner = m_client->coop( ).m_recorded_partner;
 
@@ -270,17 +270,14 @@ namespace p2sr {
 
 		// its time and players, once the boards know them.
 		timer::board_run_t board{ };
-		m_boards.board_run( map, m_client->run( ).run_to_play( map ), board );
+		m_boards.board_run( map, timer::comparison_t::world_record, board );
 
 		run.m_ticks = board.m_ticks;
 		copy_text( run.m_runners, board.m_label );
 	}
 
 	std::uint32_t MenusPart::partner_revision( ) const {
-		const RunPart& part = m_client->run( );
-
-		return m_boards.revision( ) + m_boards.runs_revision( ) + part.m_timer.revision( ) +
-		       part.m_takeover.revision( );
+		return m_boards.revision( ) + m_boards.runs_revision( );
 	}
 
 	// in run mode too: starting it switches to practice.

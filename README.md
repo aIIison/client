@@ -69,7 +69,7 @@ thing you see is its own menu.
 Practice mode is where you get better:
 - **Take over the world record.** Watch it play the chamber, then grab the controls wherever you like. Mess it up, and
   Restart puts you right back there.
-- **Play coop with a recorded partner.** Pick a run from the boards and its player joins you. They wait for your
+- **Play coop with a recorded partner.** A player of the world record joins you. They wait for your
   portals, catch you mid-flight and tell you in chat what they need.
 - **Save mid-fling, load mid-fling.** A savestate brings back the whole level, the timer and your splits, with no
   loading screen. It works in online coop too.
