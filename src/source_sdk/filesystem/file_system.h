@@ -62,8 +62,17 @@ namespace p2sr::sdk {
 	static_assert( sizeof( IFileSystem ) == 1, "nothing may stand before a Virtual" );
 
 	// the IFileList the material system's ReloadFilesInList asks (docs/re/modpacks.md). it has no virtual
-	// destructor, which would add a slot, and is final, so nothing deletes it through a base.
-	class FileList final {
+	// destructor, which would add a slot. the caller owns the list.
+	class IFileList {
+	public:
+		virtual bool IsFileInList( const char* name ) = 0;
+		virtual void Release( )                       = 0;
+
+	protected:
+		~IFileList( ) = default;
+	};
+
+	class FileList final : public IFileList {
 	public:
 		using contains_fn_t = bool ( * )( void* context, const char* name );
 
@@ -74,12 +83,12 @@ namespace p2sr::sdk {
 		FileList& operator=( const FileList& ) = delete;
 
 		// slot 0: asked for every material's "materials/<name>.vmt" and every texture's "materials/<name>.vtf".
-		virtual bool IsFileInList( const char* name ) {
+		bool IsFileInList( const char* name ) override {
 			return name && m_contains( m_context, name );
 		}
 
 		// slot 1: the material system never calls it, and the caller owns the list.
-		virtual void Release( ) {
+		void Release( ) override {
 		}
 
 	private:

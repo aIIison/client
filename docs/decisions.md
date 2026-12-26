@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · betsruner · Verify the Linux audit findings against main
+**Decision:** reproduce the reported problems on the current main branch before submitting fixes for review.
+**Means:** the fixes include regression checks where possible. The first, #2022, keeps the build's warning checks on
+with Clang 21.
+
 ### 2026-12-26 · maintainer · A whole AMC run with the recorded partner
 **Decision:** the recorded partner plays whole Cooperative: All Main Courses runs. There it always adapts to the player,
 without the Exact choice, and it behaves like a real coop partner: it recovers from its own mistakes and from the
