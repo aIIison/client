@@ -24,12 +24,27 @@ crashing.
 
 | File | What |
 |---|---|
+| `p2sr-client-<version>-setup.exe` | the Windows setup: the zip's files, installed with a double-click (below) |
+| `Install-P2SR-Client.desktop` | Linux: a double-click runs `scripts/get.sh`, which installs the newest tarball (below). The same file in every release |
 | `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `viewsnaps/`, `dxvk/` (DXVK 3.0.2's `dxvk_d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
 | `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), with DXVK-native's `libdxvk_d3d9.so` in `dxvk/` (#389) and `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
 | `p2sr-sdk-<version>.zip` | `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
 | `SHA256SUMS.txt` | every file's SHA-256, for `sha256sum -c SHA256SUMS.txt` |
 | `SHA256SUMS.txt.sig` | the release key's signature of `SHA256SUMS.txt` (tag builds only), which automatic updates check |
 
+**The Windows setup** (#1986) is made with Inno Setup, which `scripts/lib/inno.ps1` downloads, pinned by its hash, into
+`.tools/inno/`. `scripts/setup.iss` installs what `install.ps1` installs, into the same folder and with the same
+shortcuts, without admin rights, and gives the client an entry in Windows' list of apps. Either one can replace the
+other's install, and the client updates itself after both. The setup asks the player to close a running game, and never
+closes one. A new folder in the package has to be added to its two delete lists. It isn't signed, so Windows
+warns about an unknown publisher. `scripts/test_setup.ps1` checks all of it on the last packed client, under another
+name; the release workflow and its dry run do that too.
+
+**The Linux one-step install** is `scripts/get.sh`, run from `main` with `curl … | sh`. It downloads the newest
+published tarball, pre-releases too, checks it against the release's `SHA256SUMS.txt` and runs its `install.sh`. A change
+to it reaches players with the merge, not with a release. `scripts/test_get.sh` checks it (a unit test on Linux).
+
+The zip and the tarball are what the client's own updates install, so they always stay in a release. By hand,
 `Install.cmd` runs `install.ps1` from the extracted package: it copies the client into
 `%LOCALAPPDATA%\Programs\P2SR Client` (an update replaces the old files in place), unblocks the
 downloaded files and adds a desktop shortcut and a Start menu folder (the client, its safe mode
@@ -214,7 +229,7 @@ Without one, the standard library's headers are precompiled instead (`p2sr_preco
    the tag with the packages, `SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig` and install
    notes (a pre-release when the version has a suffix). Clients see it, and install it, only once
    it is published; a published pre-release reaches every client that includes pre-releases.
-6. Open the draft under *Releases*, download the Windows zip, install it and boot the game once.
+6. Open the draft under *Releases*, download the Windows setup, install it and boot the game once.
    Edit the notes if needed, then *Publish release*.
 
 A tag whose build fails makes no release: fix it on `main`, delete the tag

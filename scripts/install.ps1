@@ -6,6 +6,8 @@
 # Steam, and Portal 2's own Steam entry stays as it was. It installs from the
 # release package it sits in (run Install.cmd, or this script, from the
 # extracted package), or from a build in the repository (scripts/build.ps1).
+# Most players run the setup instead (scripts/setup.iss), which installs the
+# same way.
 # Running it again updates the client in place; the user data folder is never
 # touched. -Uninstall removes the shortcuts and the client folder. Works in
 # Windows PowerShell 5.1 and PowerShell 7.
@@ -95,6 +97,10 @@ if ($Uninstall) {
     } else {
         Remove-Item -LiteralPath (Join-Path $DesktopFolder "$appName.lnk") -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $MenuFolder) { Remove-Item -LiteralPath $MenuFolder -Recurse -Force }
+        # the setup's entry in Windows' list of apps, when it installed this folder first.
+        $entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${appName}_is1"
+        $installed = Get-ItemProperty -LiteralPath $entry -ErrorAction SilentlyContinue
+        if ($installed -and $installed.InstallLocation.TrimEnd('\') -eq $client) { Remove-Item -LiteralPath $entry -Recurse -Force }
     }
     # only a folder that holds the client, never one it was pointed at by
     # mistake, nor the user data folder.

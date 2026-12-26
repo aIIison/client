@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · A setup on Windows, one step on Linux
+**Decision:** players install the client without extracting an archive: with a setup made with Inno Setup on Windows, and
+with one command, or one double-clicked file, on Linux. Neither is signed for now. The zip and the tarball stay, for the
+client's own updates and for installing by hand.
+**Means:** issue 1986: `scripts/setup.iss`, `scripts/get.sh` and `Install-P2SR-Client.desktop`
+([releasing.md](releasing.md), "What a package holds"). AppImage, Flatpak, MSI and distribution packages were left out,
+as they don't fit a client that updates itself.
+
 ### 2026-12-26 · maintainer's agent, on the maintainer's behalf · Coop workshop maps
 **Decision:** the client plays coop workshop maps, alone in split screen and with a partner. The lobby hosts one as the
 game's own `coop_community` session and sends only what a stock host sends, so a stock partner's game gets the map by

@@ -90,11 +90,15 @@ Run mode locks all of it. Before a run starts, it checks your setup against the 
 
 ## Installing
 
-You need Portal 2 on Steam. Download the package for your system from
-[Releases](https://github.com/aIIison/client/releases).
+You need Portal 2 on Steam.
 
-- **Windows:** extract it and double-click `Install.cmd`.
-- **Linux:** extract it and run `install.sh`.
+- **Windows:** download the newest `setup.exe` from [Releases](https://github.com/aIIison/client/releases) and run it. If
+  a release has none, extract its `win32.zip` and double-click `Install.cmd`.
+- **Linux:** run this in a terminal:
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/aIIison/client/main/scripts/get.sh | sh
+  ```
 
 Then start **P2SR Client** from its new shortcut. It keeps itself up to date.
 

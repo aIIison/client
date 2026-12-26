@@ -1,6 +1,7 @@
 # Packs a build into the release packages (docs/releasing.md): the client
 # folder for this OS (a .zip on Windows, a .tar.gz on Linux, which keeps the
-# boot binary executable) and the mod SDK, each with a .sha256 file, named
+# boot binary executable), the easy way to install it (a setup .exe on Windows,
+# a .desktop file on Linux) and the mod SDK, each with a .sha256 file, named
 # after the version the build was made with (version.txt next to the
 # binaries; CMakeLists.txt, P2SR_VERSION). Works in Windows PowerShell 5.1
 # and PowerShell 7.
@@ -12,6 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'lib/dxvk.ps1')
+. (Join-Path $PSScriptRoot 'lib/inno.ps1')
 . (Join-Path $PSScriptRoot 'lib/run_saves.ps1')
 
 $platform = if ($IsLinux) { 'linux-x86' } else { 'win32' }
@@ -100,6 +102,18 @@ if ($IsLinux) {
 Write-Checksum $output
 Write-Host "Packaged $output"
 Write-Host "Contents: $((Get-ChildItem -LiteralPath $stage -Force | Select-Object -ExpandProperty Name) -join ', ')"
+
+# what most players take (#1986): on Windows a setup with the same files, on
+# Linux a file whose double-click downloads the newest tarball and installs it.
+if ($IsLinux) {
+    $easy = Join-Path $OutputDirectory 'Install-P2SR-Client.desktop'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-P2SR-Client.desktop') -Destination $easy -Force
+} else {
+    $easy = Join-Path $OutputDirectory "p2sr-client-$version-setup.exe"
+    New-Setup $repo $stage $version $easy
+}
+Write-Checksum $easy
+Write-Host "Packaged $easy"
 
 # the mod SDK: sdk/, the MIT-licensed example mods and the mod docs, in the
 # repository's layout so the examples' CMake finds sdk/ and the docs' links work.
