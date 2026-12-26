@@ -43,4 +43,5 @@ The game reads `resource/subtitles_<language>.txt`. The HUD's constructor (`0x10
 through `IVEngineClient::GetUILanguage`, vtable slot 93 (`+0x174`).
 
 - **Status:** verified in game on Windows with English. On Linux the slot is assumed: slots 86 and 104 on either side of
-  it are the same on both systems. Checking it there is LINUX_ISSUE.
+  it are the same on both systems. Checking it in the
+  game there is [#2059](https://github.com/aIIison/client/issues/2059).
