@@ -408,7 +408,7 @@ target_link_libraries(p2sr_tests PRIVATE p2sr_core_lib sqlite3)
 # the client tests keep whole Clients (half a megabyte each) on the stack;
 # give Windows the 8 MB a Linux main thread has instead of its 1 MB.
 if(MSVC)
-  target_link_options(p2sr_tests PRIVATE /STACK:8388608)
+  target_link_options(p2sr_tests PRIVATE /STACK:8388608 /DEBUG)
 endif()
 add_test(NAME p2sr_tests COMMAND p2sr_tests)
 
