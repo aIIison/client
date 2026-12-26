@@ -8,6 +8,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/data/config_file.cpp
   src/data/config_storage.cpp
   src/data/game_maps.cpp
+  src/data/partner_segments.cpp
   src/data/store.cpp
   src/data/store_cache.cpp
   src/data/store_database.cpp
