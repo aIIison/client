@@ -221,7 +221,7 @@ namespace p2sr {
 	// the mixer, the frame clock and the workshop downloads.
 	void Fixes::install_engine_fixes( ) {
 		// the voice lines' mix groups, silenced where the engine mixes sound.
-		MixerMute* const mute = m_host.m_mixer_mute;
+		MixerMute* const mute = m_host.m_rush ? &m_host.m_rush->mixer_mute( ) : nullptr;
 		if( mute )
 			mute->set_groups( dialogue_mute::mixgroups, dialogue_mute::mixgroup_count );
 

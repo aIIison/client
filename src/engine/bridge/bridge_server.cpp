@@ -43,9 +43,7 @@ namespace p2sr {
 			m_StartRun.original( static_cast< sdk::CPortalMPGameRules* >( rules ) );
 
 		// the savestate of a level's start comes before the run's.
-		const std::int32_t frame  = hurried_frame_ticks( );
-		const bool         rushes = m_start_hold.held( ) ? m_start_hold.hurries( tick, frame )
-		                                                 : m_run_start.hurries( tick, frame );
+		const bool rushes = m_start_hold.held( ) ? m_start_hold.hurries( tick ) : m_run_start.hurries( tick );
 		m_rush.wait_for_run( { m_start_hold.held( ), m_run_start.waits( ), rushes } );
 		sample_players( tick );
 
@@ -230,17 +228,6 @@ namespace p2sr {
 
 	std::int32_t EngineBridge::run_start( ) const noexcept {
 		return m_run_start.wanted( );
-	}
-
-	// the most ticks a frame may run at that speed, going by the length of the last one.
-	std::int32_t EngineBridge::hurried_frame_ticks( ) const noexcept {
-		constexpr float        some_longer{ 1.25f };
-		constexpr std::int32_t at_least{ 12 };
-
-		const float interval = m_server_globals ? m_server_globals->interval_per_tick : default_interval_per_tick;
-		const float ticks    = m_frame_time * Rush::speed * some_longer / interval;
-
-		return ( std::max )( at_least, static_cast< std::int32_t >( ticks ) );
 	}
 
 	std::int32_t EngineBridge::ticks_to_start( ) const noexcept {

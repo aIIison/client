@@ -142,7 +142,7 @@ namespace p2sr::tests {
 
 			// until the player is there.
 			hold.hold( );
-			if( !hold.held( ) || !hold.waits( 1000 ) || hold.hurries( 1000, 12 ) || hold.step( 1000 ) != 1 )
+			if( !hold.held( ) || !hold.waits( 1000 ) || hold.hurries( 1000 ) || hold.step( 1000 ) != 1 )
 				return false;
 
 			hold.player_came( 90 );
@@ -154,11 +154,7 @@ namespace p2sr::tests {
 			if( !hold.lands( ) || hold.step( 100 ) != 10 || hold.step( 185 ) != 3 || hold.step( 199 ) != 1 || hold.step( 200 ) != 0 )
 				return false;
 
-			if( !hold.hurries( 100, 12 ) || !hold.waits( 195 ) || hold.hurries( 195, 12 ) || hold.waits( 200 ) )
-				return false;
-
-			// a frame of a slow computer could run past it.
-			if( !hold.hurries( 100, 99 ) || hold.hurries( 100, 100 ) )
+			if( !hold.hurries( 100 ) || !hold.waits( 195 ) || hold.hurries( 195 ) || hold.waits( 200 ) )
 				return false;
 
 			hold.let_go( );

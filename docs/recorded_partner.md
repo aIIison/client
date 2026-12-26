@@ -79,7 +79,7 @@ it, as that is what the client had predicted up to. A guest's positions take the
   the run's (Catapult Catch's cubes, 186 ticks). The game starts a coop run once both players are in, in
   Solo Co-op 100 to 120 ticks after the load; the records' second player took 240 to 600. So the start
   is held until the run's tick (`EngineBridge::set_run_start`, [re/coop.md](re/coop.md)), and the wait goes
-  by at ten times the speed. A run that started sooner than ours isn't waited for, nor a demo that is
+  by at ten ticks a frame. A run that started sooner than ours isn't waited for, nor a demo that is
   still being downloaded.
 - **Our game's side:** our timer's start stands for the run's start (`timer_started`). From there each
   tick of the track is where the run's timer had counted as many ticks as ours (`timer_ticks`), less

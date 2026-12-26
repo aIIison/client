@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · A rush is as fast as the computer allows, and leaves no sound behind
+**Decision:** whatever the client rushes goes by without the player's frame cap, and none of the sped-up sounds are
+heard, neither when it begins nor after it.
+**Means:** every rush runs 10 ticks a frame (`host_framerate`) instead of a higher `host_timescale`, which also raised
+the pitch. "Uncapped frame rate during loads" lifts the cap for it too. Sounds that started in a rush are stopped at its
+end, apart from looping ones, long ones and voice lines ([re/dialogue_mute.md](re/dialogue_mute.md), "What the mute
+does").
+
 ### 2026-12-26 · maintainer · Hooks don't make room for other plugins
 **Decision:** the client hooks the game first and doesn't let other plugins load, so its hooks no longer go on top of
 somebody else's.

@@ -148,7 +148,7 @@ namespace p2sr {
 		case feature_t::no_small_angle_decay:
 			return m_angle_decay.installed( );
 		case feature_t::dialogue_mute:
-			return m_host.m_mixer_mute && m_host.m_mixer_mute->installed( );
+			return m_host.m_rush && m_host.m_rush->mixer_mute( ).installed( );
 		case feature_t::frametime_uncap:
 			return m_frametime_uncap.installed( );
 		case feature_t::coop_spawn_fix:
@@ -235,10 +235,10 @@ namespace p2sr {
 	}
 
 	void Fixes::set_dialogue_mute( bool enabled ) {
-		if( !m_host.m_mixer_mute )
+		if( !m_host.m_rush )
 			return;
 
-		MixerMute& mute   = *m_host.m_mixer_mute;
+		MixerMute& mute   = m_host.m_rush->mixer_mute( );
 		const bool before = mute.groups_muted( );
 		mute.mute_groups( enabled );
 
@@ -491,7 +491,8 @@ namespace p2sr {
 		// the menu.
 		const LoadHooks* hooks   = m_host.m_load_hooks;
 		const bool       loading = event.m_state->m_loading || ( hooks && hooks->loading( ) );
-		m_load_uncap.frame( loading, event.m_state->m_demo_playback );
+		const bool       hurries = m_host.m_rush && m_host.m_rush->hurries( );
+		m_load_uncap.frame( loading || hurries, event.m_state->m_demo_playback );
 		m_frametime_uncap.frame( loading );
 
 		// a savestate waits for the engine's threads, so the frame queue hands back what it keeps of them.

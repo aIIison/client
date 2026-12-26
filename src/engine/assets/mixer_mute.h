@@ -118,7 +118,8 @@ namespace p2sr {
 		MixerMute& operator=( const MixerMute& ) = delete;
 
 		// finds the functions, the channels and the mutex, and hooks nothing yet. false when one of them isn't found.
-		bool install( );
+		// without sound, what started in a rush is heard after it.
+		bool install( sdk::IEngineSound* sound );
 		void remove( );
 
 		// the groups to mute, by name; the names must outlive this object. they are looked up when their mute goes on,
@@ -129,7 +130,7 @@ namespace p2sr {
 		// the client rushes the game from now on, or no longer does: the sound comes back smoothly.
 		void mute_rush( bool rushes );
 
-		// each frame, on the thread that mutes: true once, when the sound is back after a rush.
+		// each frame, on the game's thread: true once, when the sound is back after a rush.
 		bool sound_came_back( );
 
 		bool installed( ) const noexcept {
@@ -177,6 +178,11 @@ namespace p2sr {
 		std::size_t lower_painted( const sdk::channel_indices_t& list, std::int64_t end ) noexcept;
 		void        lower_summed( ) noexcept;
 
+		// a rush's end: what started in it would be heard all at once. a sound that goes on stays, such as a hum, the
+		// music or a voice line.
+		void stop_rushed( ) const;
+		bool goes_on( sdk::CSfxTable& sfx ) const;
+
 		// puts the hooks in while something is muted, and takes them out otherwise.
 		void follow( );
 		void install_hooks( );
@@ -187,6 +193,9 @@ namespace p2sr {
 		function_address_t< paint_t >         m_paint_function;
 		function_address_t< Free< void( ) > > m_duck_function;
 
+		sdk::IEngineSound* m_sound{ };
+		int                m_last_heard{ };   // the last sound that started before the rush
+		int                m_last_rushed{ };  // and before its end
 		sound_mixer_t      m_mixer{ };
 		const char* const* m_names{ };
 		std::size_t        m_name_count{ };

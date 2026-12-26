@@ -3,6 +3,7 @@
 #include "console.h"
 #include "demo_player.h"
 #include "console_commands.h"
+#include "ticks.h"
 
 #include <cstdlib>
 
@@ -25,8 +26,8 @@ namespace p2sr {
 		}
 	}
 
-	bool Rush::install( ) {
-		return m_mute.install( );
+	bool Rush::install( sdk::IEngineSound* sound ) {
+		return m_mute.install( sound );
 	}
 
 	void Rush::connect( const speed_variables_t& variables ) noexcept {
@@ -36,8 +37,8 @@ namespace p2sr {
 	void Rush::remove( ) {
 		m_reasons = 0;
 		m_wait    = { };
+		m_step    = 0.0f;
 		follow_speed( );
-		change_frame( 0.0f );
 		m_mute.remove( );
 		connect( { } );
 	}
@@ -70,23 +71,16 @@ namespace p2sr {
 	}
 
 	void Rush::step( std::int32_t ticks, float interval ) noexcept {
-		// host_framerate's 0 is the frame's own time, so standing still is next to nothing.
-		constexpr float nothing{ 0.0001f };
-
 		if( !connected( ) )
 			return;
 
-		// at the speed the player picked.
-		change_speed( false );
-
-		const float picked  = value_of( m_variables.m_timescale ).m_fValue;
-		const float seconds = static_cast< float >( ticks ) * interval;
-
-		change_frame( ticks > 0 && picked > 0.0f ? seconds / picked : nothing );
+		m_step = seconds_of( ticks, interval );
+		follow_speed( );
 	}
 
 	void Rush::frame( const DemoPlayer& demo_player ) {
-		change_frame( 0.0f );
+		m_step = 0.0f;
+		follow_speed( );
 
 		if( goes( rush_t::demo_skip ) && !demo_player.skipping( ) )
 			set( rush_t::demo_skip, false );
@@ -96,33 +90,32 @@ namespace p2sr {
 			                silenced( m_mute ) );
 	}
 
-	void Rush::follow_speed( ) noexcept {
-		// a held start goes by steps instead.
+	bool Rush::hurries( ) const noexcept {
+		// a held start goes by steps of its own.
 		const bool to_start = goes( rush_t::run_start ) && m_wait.m_rushes && !m_wait.m_held;
 		const bool to_point = goes( rush_t::takeover ) && !m_wait.m_waits;
 
-		change_speed( to_start || to_point );
+		return to_start || to_point;
+	}
+
+	void Rush::follow_speed( ) noexcept {
+		const float hurried = hurries( ) ? seconds_of( frame_ticks, default_interval_per_tick ) : 0.0f;
+		change_frame( m_step != 0.0f ? m_step : hurried );
+	}
+
+	// at the speed the player picked.
+	float Rush::seconds_of( std::int32_t ticks, float interval ) const noexcept {
+		// host_framerate's 0 is the frame's own time, so standing still is next to nothing.
+		constexpr float nothing{ 0.0001f };
+
+		const float picked  = value_of( m_variables.m_timescale ).m_fValue;
+		const float seconds = static_cast< float >( ticks ) * interval;
+
+		return ticks > 0 && picked > 0.0f ? seconds / picked : nothing;
 	}
 
 	// the values alone, as sv_bonus_challenge's in LevelInit: nothing is said about them, and they are back before
 	// the player has the game again.
-	void Rush::change_speed( bool fast ) noexcept {
-		if( fast == m_fast )
-			return;
-
-		sdk::ConVar& timescale = value_of( m_variables.m_timescale );
-
-		if( fast )
-			m_speed_before = timescale.m_fValue;
-
-		// one set meanwhile stays.
-		if( fast || timescale.m_fValue == speed )
-			set_value( timescale, fast ? speed : m_speed_before );
-
-		m_fast = fast;
-		allow_changes( );
-	}
-
 	void Rush::change_frame( float seconds ) noexcept {
 		if( seconds == m_frame )
 			return;
@@ -137,15 +130,11 @@ namespace p2sr {
 			set_value( frame, seconds == 0.0f ? m_frame_before : seconds );
 
 		m_frame = seconds;
-		allow_changes( );
-	}
 
-	// the engine heeds them only with sv_cheats, which a challenge mode start has off. its text stays what it was last
-	// set to, also meanwhile.
-	void Rush::allow_changes( ) noexcept {
+		// the engine heeds it only with sv_cheats, which a challenge mode start has off. its text stays what it was last
+		// set to, also meanwhile.
 		sdk::ConVar& cheats = value_of( m_variables.m_cheats );
-
-		set_value( cheats, m_fast || m_frame != 0.0f ? 1.0f : static_cast< float >( std::atoi( cheats.GetString( ) ) ) );
+		set_value( cheats, m_frame != 0.0f ? 1.0f : static_cast< float >( std::atoi( cheats.GetString( ) ) ) );
 	}
 
 }

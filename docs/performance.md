@@ -792,7 +792,7 @@ level shuts down, and from the end of the call until the player is in the new le
 for `fps_max` like any other frame.
 
 **Change.** On a frame where a load runs (the bridge's `loading`, or the load hooks between the
-plaque going up and down) the row keeps the player's `fps_max` as text and sets 0, the uncapped
+plaque going up and down) or the client rushes the game (`Rush::hurries`) the row keeps the player's `fps_max` as text and sets 0, the uncapped
 value the engine accepts without cheats; on the first frame without a load it sets the player's
 exact value back, unless something else set `fps_max` meanwhile. Switching the row off,
 `p2sr_performance 0` and the client's shutdown put it back at once. Demo loads are left alone.
