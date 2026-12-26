@@ -9,6 +9,7 @@ Found with REA. Evidence: `ev_00ad5fb08c281090`, `ev_a80a9653cdbc9159`, `ev_671f
 | OS | File | SHA-256 |
 |---|---|---|
 | Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` |
+| Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` |
 
 ## The CloseCaption message
 
@@ -42,5 +43,15 @@ or unloads, and what it held never reaches the player's config (`Captions::add_h
 The game reads `resource/subtitles_<language>.txt`. The HUD's constructor (`0x10141620`) asks the engine for the language
 through `IVEngineClient::GetUILanguage`, vtable slot 93 (`+0x174`).
 
-- **Status:** verified in game on Windows with English. On Linux the slot is assumed: slots 86 and 104 on either side of
-  it are the same on both systems. The check in the game there is [#2059](https://github.com/aIIison/client/issues/2059).
+- **Linux:** the slot is 93 in `engine.so` too (`0x38c090`). It copies the text of the engine's `cl_language` into the
+  caller's buffer (IDA).
+- **Status:** verified in game on Windows and Linux with English.
+
+## Seen in the game on Linux
+
+A hidden game on `sp_a1_wakeup`, in Practice, at 11 to 20 frames a second:
+
+- Wheatley's lines filled word by word, and nothing of the game's own subtitles showed.
+- `p2sr_status` named 3,037 texts (English), 2,445 of them with word times, and the lines so far.
+- `closecaption` and `cc_subtitles` were 1 while it was on and 0 after. A config the game wrote had both at 0 each time.
+- A savestate load three seconds later went back into the line at the word it was saved at.
