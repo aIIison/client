@@ -32,6 +32,7 @@ namespace p2sr::tests {
 	using recorded_partner::touch_t;
 	using recorded_partner::trip;
 	using recorded_partner::untied_t;
+	using recorded_partner::use_t;
 
 	inline void print( std::string& out, const char* format, ... ) {
 		char    text[ 512 ];

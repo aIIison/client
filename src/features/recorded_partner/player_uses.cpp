@@ -513,8 +513,11 @@ namespace p2sr::recorded_partner {
 	// -- after its run's end --
 
 	follow_t Replay::after_end( std::int32_t server_tick, const vector_t& at ) {
-		if( !recovers( ) )
+		// nobody watches the runner then: where they were is old by the time it does again.
+		if( !recovers( ) ) {
+			m_runner_before_known = false;
 			return follow_t::none;
+		}
 
 		m_player_at = at;
 		look_up_once( );

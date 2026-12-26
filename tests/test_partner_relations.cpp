@@ -4,6 +4,7 @@
 #include "partner_relations_test_support.h"
 #include "recorded_partner/partner_links.h"
 #include "recorded_partner/partner_relations.h"
+#include "recorded_partner/run_lookup.h"
 #include "test_demo_files.h"
 #include "test_partner_run.h"
 #include "tests.h"
@@ -29,6 +30,7 @@ namespace p2sr::tests {
 		using recorded_partner::link_side_t;
 		using recorded_partner::link_t;
 		using recorded_partner::loiter_reach;
+		using recorded_partner::moment_at;
 		using recorded_partner::outcome_early;
 		using recorded_partner::outcome_kind_name;
 		using recorded_partner::outcome_kind_t;
@@ -292,7 +294,9 @@ namespace p2sr::tests {
 			later.build( );
 
 			// only the partner's pair, up by then, is a touch of its thing.
-			const bool passed = run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 &&
+			const bool uses = run.m_demo.m_uses.size( ) == 1 && run.m_demo.m_uses[ 0 ].m_touch.m_first == 49 &&
+			                  others.m_demo.m_uses.empty( );
+			const bool passed = uses && run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 &&
 			                    one->m_end == 100 && one->m_gates[ 1 ].m_entity == exit_entity && !others.touched( ) &&
 			                    !later.touched( );
 			if( !passed ) {
@@ -824,6 +828,21 @@ namespace p2sr::tests {
 					print( out, " a_R %d", tie.m_takeoff );
 				else if( tie.m_kind == tie_kind_t::keep )
 					print( out, " uses %d", tie.m_uses );
+
+				out += '\n';
+			}
+
+			// each use, with where the runner was before it, at it and after it.
+			for( const use_t& use : demo.m_uses ) {
+				print( out, "      use %s: from %d", describe( use.m_touch ).c_str( ), use.m_from );
+
+				for( const std::int32_t tick : { use.m_from, use.m_touch.m_first, use.m_landing } ) {
+					const demos::track_moment_t* at = moment_at( demo.m_runner_moments, tick );
+
+					if( at )
+						print( out, ", %d (%.0f %.0f %.0f)", tick, static_cast< double >( at->m_position.m_x ),
+						       static_cast< double >( at->m_position.m_y ), static_cast< double >( at->m_position.m_z ) );
+				}
 
 				out += '\n';
 			}

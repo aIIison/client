@@ -378,7 +378,7 @@ namespace p2sr::tests {
 			start.m_used_to = off.m_used_to = trip_tick;
 			follow_respawn( demo, before_it, 950, start );
 			follow_respawn( demo, elsewhere, 950, off );
-			follow_respawn( demo, { 1500.0f, 1000.0f, 0.0f }, 950, behind );
+			follow_respawn( demo, { 1560.0f, 1000.0f, 0.0f }, 950, behind );
 
 			return expect_number( start.m_used_to, -1, "back at the start they are done with" ) &&
 			       expect_number( off.m_used_to, -1, "off its way they are done with" ) &&
@@ -585,8 +585,10 @@ namespace p2sr::tests {
 			const bool on_way = rig.phase( ) != way_phase_t::none;
 			rig.at( { 1500.0f, 1000.0f, 0.0f } );
 			rig.play_to( way_phase_t::none, 200 );
-			const bool there = rig.m_replay.track( ) == left && rig.m_shown && rig.m_moved_to.m_x == place.m_x;
-			const bool redo  = rig.m_replay.redo_until( ) >= 0;
+			// the tick it is there it plays on.
+			const bool there = rig.m_shown && rig.m_replay.track( ) >= left && rig.m_replay.track( ) <= left + 1.0 &&
+			                   apart( rig.m_moved_to, place ) <= 1.0f;
+			const bool redo = rig.m_replay.redo_until( ) >= 0;
 			rig.play( 900 );
 
 			return expect( on_way && there, what ) && expect( !redo, "a part of its run comes again" ) &&
@@ -668,22 +670,19 @@ namespace p2sr::tests {
 			       expect_number( rig.went( ), before, "for its body that is there it went back" );
 		}
 
+		// its pair is up all the time, the first portal at x.
+		void pair_at( try_rig_t& rig, float x ) {
+			rig.m_shoots = false;
+			rig.put_portal( 22, { x, entry_at.m_y, 0.0f } );
+			rig.put_portal( 23, exit_at );
+		}
+
 		// a pair a little beside the run's serves, and one much further doesn't.
 		bool test_pair_there( ) {
-			const auto beside = []( try_rig_t& rig ) {
-				rig.m_shoots = false;
-				rig.put_portal( 22, { 20.0f, 500.0f, 0.0f } );
-				rig.put_portal( 23, exit_at );
-			};
-			const auto away = []( try_rig_t& rig ) {
-				rig.m_shoots = false;
-				rig.put_portal( 22, { 400.0f, 500.0f, 0.0f } );
-				rig.put_portal( 23, exit_at );
-			};
 			const touch_t touch = touch_of( thing_kind_t::bridge );
 
-			return expect_number( went_for( touch, beside ), 0, "for a pair beside the run's it went back" ) &&
-			       expect_number( went_for( touch, away ), 1, "for a pair elsewhere it went back" );
+			return expect_number( went_for( touch, []( try_rig_t& rig ) { pair_at( rig, 20.0f ); } ), 0, "for a pair beside the run's it went back" ) &&
+			       expect_number( went_for( touch, []( try_rig_t& rig ) { pair_at( rig, 400.0f ); } ), 1, "for a pair elsewhere it went back" );
 		}
 
 		// ---- a keep about a pair that is gone -------------------------------------------------------
