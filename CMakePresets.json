@@ -19,6 +19,7 @@
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build/linux-x86",
       "cacheVariables": {
+        "CMAKE_SYSROOT": "$env{P2SR_SYSROOT}",
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_C_FLAGS": "-m32",

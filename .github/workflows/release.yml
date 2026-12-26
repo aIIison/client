@@ -105,10 +105,13 @@ jobs:
           $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:TAG -replace '^v', '' } elseif ($env:INPUT_VERSION) { $env:INPUT_VERSION } else { '0.0.0-dryrun' }
           "P2SR_VERSION=$version" >> $env:GITHUB_ENV
 
+      # the 32-bit libraries are an older system's, so that the client starts there too.
       - name: Install 32-bit toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang ninja-build gcc-multilib g++-multilib
+          sudo apt-get install -y --no-install-recommends clang ninja-build
+          sh scripts/linux_sysroot.sh "$RUNNER_TEMP/sysroot"
+          echo "P2SR_SYSROOT=$RUNNER_TEMP/sysroot" >> "$GITHUB_ENV"
 
       # the demo signing key (docs/releasing.md, #980): a tag's build compiles
       # it in from the repository secret and refuses to go on without it; a

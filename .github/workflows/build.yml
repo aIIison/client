@@ -121,16 +121,19 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
+      # the 32-bit libraries are an older system's, so that the client starts there too.
       - name: Install 32-bit toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang ninja-build gcc-multilib g++-multilib ccache
+          sudo apt-get install -y --no-install-recommends clang ninja-build ccache
+          sh scripts/linux_sysroot.sh "$RUNNER_TEMP/sysroot"
+          echo "P2SR_SYSROOT=$RUNNER_TEMP/sysroot" >> "$GITHUB_ENV"
           echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
 
       # Clang, and the GCC whose 32-bit libstdc++ it builds against, for the cache key.
       - name: Compiler version
         id: compiler
-        run: echo "version=clang-$(clang -dumpversion)-gcc-$(gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
+        run: echo "version=clang-$(clang -dumpversion)-gcc-$(ls "$P2SR_SYSROOT/usr/lib/gcc/i686-linux-gnu")" >> "$GITHUB_OUTPUT"
 
       - name: Restore compiler cache
         id: cache
@@ -147,6 +150,20 @@ jobs:
         run: |
           ccache --zero-stats
           ./scripts/build.ps1 -Configuration Release
+
+      # with nothing but the older system's own libraries around it, p2sr gets to its first
+      # message, and the core's and the mod's libraries are all found.
+      - name: Start on the oldest system
+        run: |
+          mkdir "$P2SR_SYSROOT/client"
+          cp -r build/linux-x86/Release/p2sr build/linux-x86/Release/p2sr_core.so build/linux-x86/Release/mods "$P2SR_SYSROOT/client/"
+          sudo mkdir -p "$P2SR_SYSROOT/proc"
+          sudo mount --bind /proc "$P2SR_SYSROOT/proc"
+          for file in p2sr_core.so mods/livesplit/bin/livesplit.so; do
+            sudo chroot "$P2SR_SYSROOT" /lib/ld-linux.so.2 --list "/client/$file"
+          done
+          sudo env HOME=/client chroot "$P2SR_SYSROOT" /client/p2sr 2>&1 | tee start.txt || true
+          grep "Portal 2 wasn't found" start.txt
 
       - name: Compiler cache statistics
         if: ${{ !cancelled() }}
