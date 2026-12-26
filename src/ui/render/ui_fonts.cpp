@@ -4,6 +4,9 @@
 #include "text.h"
 #include "ui_backend.h"
 
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
 #include <algorithm>
 #include <cstdlib>
 #include <string>
@@ -108,7 +111,22 @@ namespace p2sr {
 			return font_script_other;
 		}
 
-		// the first of the candidates this computer has; empty for none.
+		// Some installed collections use outlines our FreeType build cannot read. Probe the same face RmlUi will use.
+		bool supported_font( const std::string& path ) {
+			FT_Library library{ };
+			if( FT_Init_FreeType( &library ) != 0 )
+				return false;
+
+			FT_Face    face{ };
+			const bool opened = FT_New_Face( library, path.c_str( ), 0, &face ) == 0;
+			if( opened )
+				FT_Done_Face( face );
+
+			FT_Done_FreeType( library );
+			return opened;
+		}
+
+		// the first usable candidate on this computer; empty for none.
 		std::string first_font( const char* const* candidates ) {
 			const char* windows = std::getenv( "WINDIR" );
 
@@ -123,7 +141,7 @@ namespace p2sr {
 					path.replace( 0, 1, windows );
 				}
 
-				if( file_exists( path ) )
+				if( file_exists( path ) && supported_font( path ) )
 					return path;
 			}
 
