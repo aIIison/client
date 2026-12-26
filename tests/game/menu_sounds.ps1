@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
-$arguments = @{ Script = (Join-Path $PSScriptRoot 'menu_sounds.cfg'); KeepData = $true; TimeoutSeconds = 360 }
+$arguments = @{ Mixer = $true; Script = (Join-Path $PSScriptRoot 'menu_sounds.cfg'); KeepData = $true; TimeoutSeconds = 360 }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $output = & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 | ForEach-Object { "$_" }

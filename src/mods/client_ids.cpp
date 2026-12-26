@@ -76,6 +76,7 @@ namespace p2sr::mods {
 		    "menu",
 		    "game_options",
 		    "player",
+		    "subtitles",
 		    "takeover",
 		    "crosshair_pictures",
 		    // screens.

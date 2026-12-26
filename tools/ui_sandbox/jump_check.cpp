@@ -50,6 +50,16 @@ namespace p2sr::sandbox {
 			       style.border_bottom_width( ) > 0;
 		}
 
+		// A list can add or drop rows entirely outside its clip, as the console does above its top.
+		bool clipped_out( Rml::Element& element, Rml::Vector2f size ) {
+			Rml::Rectanglei clip;
+			if( !Rml::ElementUtilities::GetClippingRegion( &element, clip ) )
+				return false;
+
+			const auto box = Rml::Rectanglef::FromPositionSize( element.GetAbsoluteOffset( Rml::BoxArea::Border ), size );
+			return !box.Intersects( Rml::Rectanglef( clip ) );
+		}
+
 		// a page that turns fades in as a whole (.page-turn), and so does a document (its body's filter).
 		bool fades_as_a_whole( Rml::Element& element ) {
 			return element.GetProperty( Rml::PropertyId::Filter ) != nullptr &&
@@ -86,7 +96,8 @@ namespace p2sr::sandbox {
 		                               size.x,
 		                               size.y,
 		                               opacity,
-		                               drawn( element ) };
+		                               drawn( element ),
+		                               clipped_out( element, size ) };
 
 		for( int index = 0; index < element.GetNumChildren( ); ++index )
 			collect( *element.GetChild( index ), opacity, places );
@@ -199,14 +210,14 @@ namespace p2sr::sandbox {
 
 			if( was != before.end( ) && place_jumped( element ) )
 				changes[ element ] = "moves or resizes at once";
-			else if( was == before.end( ) && place.m_opacity > seen_opacity && place.fills_space( ) &&
+			else if( was == before.end( ) && place.m_opacity > seen_opacity && place.fills_space( ) && !place.m_clipped &&
 			         before.count( place.m_parent ) != 0 )
 				changes[ element ] = "appears at once";
 		}
 
 		for( const auto& [ element, place ] : before ) {
 			const auto parent = now.find( place.m_parent );
-			if( place.m_opacity <= seen_opacity || !place.fills_space( ) || now.count( element ) != 0 )
+			if( place.m_opacity <= seen_opacity || !place.fills_space( ) || place.m_clipped || now.count( element ) != 0 )
 				continue;
 
 			// its parent still shows, and nothing fades in there in its place.

@@ -83,7 +83,7 @@ package the way a tester would.
      focus would otherwise run at about 20 fps. A test that measures the stock unfocused rate
      turns it off with `p2sr_feature no_focus_sleep 0`.
    - **Linux:** the game runs under `gamescope --backend headless`, or `xvfb-run` when gamescope
-     isn't installed, with no sound (`-nosound`, the SDL dummy audio driver). Nothing appears on
+     isn't installed, with no sound (`-nosound`, and SDL's dummy audio driver with `-Mixer`). Nothing appears on
      the player's screen. Both end with the game they started, so `tests/game/game_restart.ps1`,
      whose game starts itself again, brings an `Xvfb` of its own (`Start-HiddenDisplay`). The
      game's profile is its own too (#868), made by `New-LinuxTestProfile` in

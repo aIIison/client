@@ -87,9 +87,9 @@ way, so its sound plays on underneath too:
   are stopped from the rush's end until the sound is back, which leaves it silent for them. Kept: a looping sound, one
   longer than 10 s (music, ambience), a voice line (the engine tells no length for it) and a menu's. The next section has how they are told apart.
 
-`tests/game/rush_mute.ps1` counts the silenced paints of each. On Linux the test game runs with
-`-nosound`, so its mixer never paints: take that out of the launch line and keep SDL's dummy audio
-driver, as in [menu_sounds.md](menu_sounds.md).
+`tests/game/rush_mute.ps1` counts the silenced paints of each. On Linux it passes
+`-Mixer` to `scripts/game_test.ps1` so the mixer runs with SDL's silent dummy driver.
+Use the same switch when running `tests/game/dialogue_mute.cfg` directly.
 With a software graphics driver (WSL has no other) the textures are in the game's own 4 GB, and the whole script ends
 with a crash in `libvulkan_lvp.so` once they are full (4,004 MB mapped, `observed`). There, run its parts as games of
 their own, on one map each.

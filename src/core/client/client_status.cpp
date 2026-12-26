@@ -5,6 +5,7 @@
 #include "demos_part.h"
 #include "feature_table.h"
 #include "game_part.h"
+#include "hud_part.h"
 #include "hud/hud.h"
 #include "leaderboard.h"
 #include "loading_part.h"
@@ -263,6 +264,13 @@ namespace p2sr {
 				copy_text( route, "0 shapes: off in Run mode" );
 
 			output.line( "[p2sr]   route line: %s", route );
+
+			// the karaoke subtitles.
+			char subtitles[ 160 ]{ "off" };
+			if( client.feature_active( feature_t::karaoke_subtitles ) )
+				client.hud( ).m_subtitles.status( subtitles, sizeof( subtitles ) );
+
+			output.line( "[p2sr]   karaoke subtitles: %s", subtitles );
 
 			// the takeover.
 			const takeover::Takeover& takeover = client.run( ).m_takeover;

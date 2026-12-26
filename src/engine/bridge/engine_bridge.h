@@ -5,6 +5,7 @@
 #include "bridge_logic.h"
 #include "bridge_types.h"
 #include "callback.h"
+#include "captions.h"
 #include "client/client_dll.h"
 #include "console_capture.h"
 #include "console_commands.h"
@@ -47,7 +48,6 @@
 #include "world/world_draw.h"
 #include "world/world_view.h"
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -307,13 +307,16 @@ namespace p2sr {
 		// changes. null for no bind, a code out of range, or before the engine is there.
 		const char* key_binding( std::int32_t code ) const noexcept;
 
-		// what the console alias named name runs, the engine's own string: null for no
-		// such alias, or when the alias list wasn't found (p2sr_status says why).
+		// what a console alias runs, the engine's own string. null without it, or without the alias list (p2sr_status).
 		const char* alias_value( std::string_view name ) const noexcept;
 
 		// the keys that went up since the last frame.
 		KeyReleases& key_releases( ) noexcept {
 			return m_key_releases;
+		}
+
+		Captions& captions( ) noexcept {
+			return m_captions;
 		}
 
 		// the game's own config, and the settings in it.
@@ -885,6 +888,7 @@ namespace p2sr {
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
+		Captions                            m_captions;
 		Aliases                             m_aliases;
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;

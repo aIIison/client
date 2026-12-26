@@ -1122,8 +1122,10 @@ panel `fling_panel_1`:
 
 The panel then moved 3 to 5 units with the portal on it: no event, and the next shot gave only
 its own. An event needs the player's portal count to go up, which only a placement does.
-**Confidence:** observed (in game, Windows). **Linux:** the same property name, read at run time;
-not run.
+**Confidence:** observed in game on Windows and Linux. On Linux both games reported the same
+three places, the two above and then `656.2 677.6 320.0`. The panel moved from x 1252.03 to
+1255.37 without another placement. The guest waits for Practice before running any debug
+commands, since a command discards events that fired before it (#2075).
 
 ### Coop progress reset (#399)
 

@@ -268,6 +268,8 @@ function Start-BackgroundGame {
         # Linux: let the game hold the mouse of its own headless display, as a
         # player's game does (tests/game/mouse_cost.ps1).
         [switch]$HoldMouse,
+        # Linux: let the game mix sounds into the dummy driver.
+        [switch]$Mixer,
         # Linux: the test's own display (Start-HiddenDisplay).
         $Display = $null
     )
@@ -286,7 +288,7 @@ function Start-BackgroundGame {
             $saved[$name] = [Environment]::GetEnvironmentVariable($name)
             [Environment]::SetEnvironmentVariable($name, $Environment[$name])
         }
-        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -OwnDisplay:([bool]$Display)
+        return Start-GameProcess -GameRoot $GameRoot -Boot $Boot -ArgumentList $ArgumentList -Job $Job -SameDesktop:$SameDesktop -ProfileFiles $ProfileFiles -HoldMouse:$HoldMouse -Mixer:$Mixer -OwnDisplay:([bool]$Display)
     } finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
         $turn.ReleaseMutex()
@@ -295,7 +297,7 @@ function Start-BackgroundGame {
 }
 
 # Start-BackgroundGame's launch, once Steam is up and the game's environment is set.
-function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay) {
+function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$ArgumentList, [string]$Job, [switch]$SameDesktop, [string]$ProfileFiles = '', [switch]$HoldMouse, [switch]$OwnDisplay, [switch]$Mixer) {
     # the game's sockets (its server, client and HLTV ports) bind to the ip
     # ConVar's address, or to every address without one (engine
     # NET_OpenSocket). -ip sets it in NET_Init, before any socket opens (+ip
@@ -338,7 +340,8 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
         Join-Path $_ 'ubuntu12_32/steam-runtime/run.sh'
     } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $runtime) { Remove-TestProfile $Job; throw "Steam's Linux runtime (SteamLinuxRuntime) isn't installed; install it in Steam." }
-    $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', $profileFolder, '-novid', '-condebug', '-nosound',
+    if (-not $Mixer) { $ArgumentList = @('-nosound') + $ArgumentList }
+    $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', $profileFolder, '-novid', '-condebug',
         '-windowed', '-w', '640', '-h', '360') + $(if ($HoldMouse) { @() } else { @('-nomousegrab') }) + $ArgumentList
     if ($Boot) {
         $command = @($Boot) + $command

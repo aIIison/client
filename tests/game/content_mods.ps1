@@ -57,6 +57,12 @@ function Invoke-Run([string]$name, [scriptblock]$change) {
 
     $script = Join-Path $data 'content_mods.cfg'
     $text = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'content_mods.cfg') -Raw
+    # The hidden Linux display is half the size of the Windows test window.
+    if ($onWindows) {
+        $text = $text.Replace('{SIZE}', '1280 720').Replace('{DRAG}', '545 30 600 300')
+    } else {
+        $text = $text.Replace('{SIZE}', '640 360').Replace('{DRAG}', '273 15 300 150')
+    }
     [IO.File]::WriteAllText($script, $text.Replace('{LEAF}', $leaf))
 
     $arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 300; Build = $Build }

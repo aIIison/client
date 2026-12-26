@@ -111,7 +111,8 @@ namespace p2sr::sandbox {
 
 			for( const char* state :
 			     { "demo", "nobar", "clean", "leave", "leave-clean", "maps", "present", "coop-splits", "coop-done",
-			       "coop-long", "viewsnap", "viewsnap-no-key", "takeover", "takeover-cover" } )
+			       "coop-long", "viewsnap", "viewsnap-no-key", "takeover", "takeover-cover", "subtitles",
+			       "subtitles-long", "subtitles-two" } )
 				named = named || variant == state;
 
 			// the word is taken only if it named something.

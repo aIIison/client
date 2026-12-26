@@ -5,6 +5,8 @@
 #include "hud/crosshair.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
+#include "subtitles/subtitle_hud.h"
+#include "subtitles/subtitles.h"
 #include "takeover/takeover_hud.h"
 #include "viewsnaps/viewsnap_hud.h"
 
@@ -21,6 +23,8 @@ namespace p2sr {
 		// -- the install steps, in the order Client runs them --
 
 		void install_hud( );
+		void install_subtitles( );
+		void enable_subtitles( bool enabled );
 		void install_editor( );
 		void install_crosshair( );
 		void add_commands( );
@@ -63,6 +67,8 @@ namespace p2sr {
 		fullgame::FullgameHud  m_fullgame_hud;
 		viewsnaps::ViewsnapHud m_viewsnap_hud;
 		takeover::TakeoverHud  m_takeover_hud;
+		subtitles::SubtitleHud m_subtitle_hud;
+		subtitles::Subtitles   m_subtitles;
 
 		// the layout editor, and which screens it closed and brings back.
 		hud::HudEditor m_hud_editor;

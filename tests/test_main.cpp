@@ -59,6 +59,7 @@ namespace p2sr::tests {
 		    ghost_tests,
 		    route_line_tests,
 		    run_points_tests,
+		    subtitle_tests,
 		    takeover_tests,
 		    coop_tests,
 		    coop_fullgame_tests,

@@ -83,7 +83,11 @@ namespace p2sr::sdk {
 			// (docs/re/demo_playback.md, "Starting a demo aligned").
 			Virtual< int( ), 82 > GetDemoPlaybackTick;
 
-			Virtual< bool( ), 86 >                      IsPaused;
+			Virtual< bool( ), 86 > IsPaused;
+
+			// the language Steam runs the game in, such as "english" (docs/re/subtitles.md).
+			Virtual< void( char* dest, int destlen ), 93 > GetUILanguage;
+
 			Virtual< void( const char* command ), 104 > ExecuteClientCmd;
 
 			// queues a command line for the engine's own point in the frame, as if typed into the console

@@ -212,6 +212,9 @@ namespace p2sr {
 		tools( ).m_viewsnaps.remove( );
 		hud( ).m_viewsnap_hud.remove( );
 		hud( ).m_takeover_hud.remove( );
+		game( ).m_engine.captions( ).listen( nullptr, nullptr );
+		hud( ).m_subtitles.remove( );
+		hud( ).m_subtitle_hud.remove( );
 		hud( ).m_hud.remove( );
 	}
 

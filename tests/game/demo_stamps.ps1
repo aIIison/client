@@ -50,9 +50,12 @@ Test-Check 'the demo is signed and follows the format' (
     (Find-Lines '^\[p2sr\]   signature: development build, client binaries [0-9a-f]{8}$').Count -eq 1 -and
         (Find-Lines '^\[p2sr\]   format: follows the Plugin Demo Data format$').Count -eq 1
 ) $detail
+$onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
+$client = if ($onWindows) { 'p2sr_core\.dll' } else { 'p2sr_core\.so' }
+$engine = if ($onWindows) { 'bin/engine\.dll' } else { 'bin/linux32/engine\.so' }
 Test-Check 'the loaded-plugin record lists the client and the game''s engine' (
-    (Find-Lines '^\[p2sr\]   signed library: registered P2SR p2sr_core\.dll [0-9a-f]{64}$').Count -eq 1 -and
-        (Find-Lines '^\[p2sr\]   signed library: first-party bin/engine\.dll [0-9a-f]{64}$').Count -eq 1
+    (Find-Lines "^\[p2sr\]   signed library: registered P2SR $client [0-9a-f]{64}$").Count -eq 1 -and
+        (Find-Lines "^\[p2sr\]   signed library: first-party $engine [0-9a-f]{64}$").Count -eq 1
 ) $detail
 Test-Check 'the client message is there' (
     (Find-Lines '^\[p2sr\]   start, tick -?\d+: client .+ \(development build\), binaries [0-9a-f]{8}$').Count -eq 1

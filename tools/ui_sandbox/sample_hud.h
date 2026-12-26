@@ -10,6 +10,7 @@
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "store.h"
+#include "subtitles/subtitle_hud.h"
 #include "takeover/takeover_hud.h"
 #include "run/timer.h"
 #include "triggers/triggers.h"
@@ -33,6 +34,7 @@
 // leave:       asks "Leave the demo?" half a second in; leave-clean: over the hidden demo UI.
 // maps:        a fullgame run's demo with Previous, Next and the map selector open.
 // takeover:    a run played up to its point, two seconds before it; takeover-cover: while it hurries there.
+// subtitles:   a line half said; subtitles-long: one of more than a page; subtitles-two: two at once, one without times.
 // present:     the input delay to the present alone, as without the client's Vulkan layer, and no render time.
 // clang-format on
 namespace p2sr::sandbox {
@@ -92,6 +94,7 @@ namespace p2sr::sandbox {
 		void show_viewsnap( const std::string& state );
 		void show_every_element( );
 		void show_takeover( bool covered );
+		void show_subtitles( const std::string& state );
 		void set_mode( const std::string& badge, const std::string& layout );
 		void set_up_game( bool coop );
 
@@ -143,6 +146,7 @@ namespace p2sr::sandbox {
 		fullgame::FullgameHud    m_fullgame_hud;
 		viewsnaps::ViewsnapHud   m_viewsnap_hud;
 		takeover::TakeoverHud    m_takeover_hud;
+		subtitles::SubtitleHud   m_subtitle_hud;
 		bool                     m_edit{ };
 		bool                     m_grow{ };
 		bool                     m_clean{ };         // --hud clean
