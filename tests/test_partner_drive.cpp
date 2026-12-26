@@ -15,8 +15,10 @@
 #include "text.h"
 #include "ticks.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -753,10 +755,171 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// ---- a driven player who misses, or dies ---------------------------------------
+
+		struct driven_t {
+			player_state_t m_player;
+			std::int64_t   m_life{ };
+		};
+
+		driven_t g_driven;
+
+		player_state_t driven_player( void*, std::int32_t slot ) {
+			return slot == 0 ? g_driven.m_player : player_state_t{ };
+		}
+
+		bool driven_field( void*, std::int32_t, const char* field, std::int64_t& value ) {
+			value = g_driven.m_life;
+			return std::strcmp( field, "m_lifeState" ) == 0;
+		}
+
+		// blue driven from our 1000 on, the run's 540, standing where it is told.
+		struct driven_rig_t {
+			TempFolder    m_folder{ "test_drive_miss" };
+			partner_rig_t m_rig;
+			Events        m_events;
+			Config        m_config;
+			TestDrive     m_drive;
+			std::int32_t  m_now{ 999 };
+
+			bool begins( ) {
+				g_driven                     = { };
+				g_driven.m_player.m_known    = true;
+				g_driven.m_player.m_position = { 40.0f, 0.0f, 0.0f };
+				m_rig.m_path                 = m_folder.file( "blue.dem" );
+				write_file( m_rig.m_path, partner_demo( ) );
+
+				test_drive_sources_t sources{ };
+				sources.m_events         = &m_events;
+				sources.m_replay         = replay_sources( m_rig.sources( m_events, m_config ) );
+				sources.m_replay.m_field = driven_field;
+				sources.m_player         = driven_player;
+				sources.m_partner_slot   = partner_slot;
+
+				if( !m_drive.install( sources ) || !m_drive.drive( 0, m_rig.m_path, 60 - demo_tail ) )
+					return false;
+
+				for( int wait = 0; wait < 200 && !m_drive.replay( 0 ).done( ); ++wait )
+					std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+
+				m_events.dispatch( level_start_event_t{ "mp_coop_doors", 1000 } );
+
+				return m_drive.replay( 0 ).started( );
+			}
+
+			void play( std::int32_t ticks ) {
+				game_state_t state{ };
+
+				for( std::int32_t count = 0; count < ticks; ++count ) {
+					state.m_tick = ++m_now;
+					m_events.dispatch( frame_event_t{ 1, 0.016f, &state } );
+				}
+			}
+
+			double track( ) const {
+				return m_drive.replay( 0 ).track( );
+			}
+		};
+
+		// let fall on its tick, it lies where it landed, and then stands on its run before going on, once.
+		bool test_drive_miss( ) {
+			driven_rig_t rig;
+
+			if( !rig.begins( ) || rig.m_drive.miss( 0, 10, 20 ) || rig.m_drive.miss( 2, 20, 10 ) ||
+			    !rig.m_drive.miss( 0, 20, 5 ) )
+				return false;
+
+			rig.play( 60 );
+			const bool falls             = rig.m_drive.replay( 0 ).fell( ) != body_reason_t::none && rig.track( ) == 560.0;
+			g_driven.m_player.m_grounded = true;
+			rig.play( lie_ticks );
+			const bool lies = rig.m_drive.replay( 0 ).fell( ) != body_reason_t::none;
+			rig.play( 5 );
+			const bool stands = rig.m_drive.replay( 0 ).fell( ) == body_reason_t::none && rig.track( ) == 545.0;
+			rig.play( stand_ticks - 10 );
+			const bool still = rig.track( ) == 545.0;
+			rig.play( 45 );
+			const bool on = rig.track( ) > 565.0 && rig.m_drive.replay( 0 ).fell( ) == body_reason_t::none;
+
+			// its next try has no miss, so it stands nowhere.
+			g_driven.m_player.m_grounded = false;
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", rig.m_now + 1 } );
+			rig.play( 30 );
+			const bool next = rig.track( ) > 565.0;
+
+			if( !( falls && lies && stands && still && on && next ) )
+				std::printf( "    drive miss: falls %d lies %d stands %d still %d on %d next %d, track %.1f\n", falls, lies,
+				             stands, still, on, next, rig.track( ) );
+
+			return falls && lies && stands && still && on && next;
+		}
+
+		// one who returns to something earlier stands first, and then does more of its run again, once.
+		bool test_drive_miss_further( ) {
+			driven_rig_t rig;
+
+			if( !rig.begins( ) || rig.m_drive.miss( 0, 20, 10, 15 ) || !rig.m_drive.miss( 0, 20, 10, 5 ) )
+				return false;
+
+			rig.play( 60 );
+			g_driven.m_player.m_grounded = true;
+			rig.play( lie_ticks + stand_ticks - 5 );
+			const bool stands = rig.track( ) == 550.0;
+			double     least  = rig.track( );
+
+			for( std::int32_t count = 0; count < 20; ++count ) {
+				rig.play( 1 );
+				least = std::min( least, rig.track( ) );
+			}
+
+			rig.play( 20 );
+			const bool on = rig.track( ) > 560.0;
+
+			if( !( stands && least == 545.0 && on ) )
+				std::printf( "    drive miss further: stands %d least %.1f track %.1f\n", stands, least, rig.track( ) );
+
+			return stands && least == 545.0 && on;
+		}
+
+		// a dead one isn't followed, and goes on from where its run was at its respawn.
+		bool test_drive_dead( ) {
+			driven_rig_t rig;
+
+			if( !rig.begins( ) )
+				return false;
+
+			rig.play( 30 );
+			const double at     = rig.track( );
+			const auto   placed = rig.m_rig.m_placed.size( );
+			g_driven.m_life     = 2;
+			rig.play( 50 );
+			const bool waits             = rig.track( ) == at && rig.m_rig.m_placed.size( ) == placed;
+			g_driven.m_life              = 0;
+			g_driven.m_player.m_grounded = true;
+			rig.play( 5 );
+			const bool back = rig.track( ) == 540.0;
+			rig.play( stand_ticks + 20 );
+
+			// the first tick on the floor near there, not in the air.
+			replay_demo_t demo = straight_run( );
+			demo.m_on_ground.assign( 700, true );
+			std::fill( demo.m_on_ground.begin( ), demo.m_on_ground.begin( ) + 610, false );
+			const bool near_it = tick_near( demo, { 0.0f, 0.0f, 0.0f } ) == 610 &&
+			                     tick_near( demo, { 0.0f, 9000.0f, 0.0f } ) == 600;
+
+			if( !( waits && back && near_it && rig.track( ) > 550.0 ) )
+				std::printf( "    drive dead: waits %d back %d near %d, track %.1f\n", waits, back, near_it, rig.track( ) );
+
+			return waits && back && near_it && rig.track( ) > 550.0;
+		}
+
 		constexpr test_t tests[]{
 		    { "practice replay two slots", test_replay_two_slots },
 		    { "practice replay own velocity", test_replay_own_velocity },
 		    { "practice test drive", test_test_drive },
+		    { "practice test drive miss", test_drive_miss },
+		    { "practice test drive miss further", test_drive_miss_further },
+		    { "practice test drive dead", test_drive_dead },
 		    { "practice test drive run state", test_drive_run_state },
 		    { "practice test drive motion", test_drive_motion },
 		    { "practice recorded partner placed", test_partner_placed },

@@ -1154,6 +1154,32 @@ namespace p2sr::tests {
 			return made == 0 && rig.m_replay.track( ) == 650.0;
 		}
 
+		// nor looking whether the player needs another try, here on for good: they wait before a pair that is there.
+		bool test_clock_uses_no_allocation( ) {
+			replay_demo_t demo = tied_run( { tie_at( thing_kind_t::portals, 650, 610 ) } );
+
+			for( std::int32_t tick = 600; tick < 700; ++tick )
+				demo.m_runner_moments.push_back( { tick, { 300.0f, static_cast< float >( tick ), 0.0f }, { }, false } );
+
+			recorded_partner::find_uses( demo, { demo.m_ties[ 0 ].m_touch }, std::vector< bool >( 700, true ) );
+			hold_rig_t rig( demo );
+			portal_world( rig, { }, { }, true );
+			rig.m_runner.m_position = { 300.0f, 605.0f, 0.0f };
+			rig.m_runner.m_grounded = true;
+			rig.m_replay.set_recovers( true );
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1150 );
+
+			const std::size_t before = allocations( );
+			rig.follow( 1151, 2150 );
+			const std::size_t made = allocations( ) - before;
+
+			if( made != 0 || rig.m_replay.track( ) != 650.0 )
+				std::printf( "    clock uses no allocation: %zu allocations, track %.2f\n", made, rig.m_replay.track( ) );
+
+			return made == 0 && rig.m_replay.track( ) == 650.0;
+		}
+
 		// nor does playing a part of the run a second time, on the tick it goes back or after it.
 		bool test_clock_back_no_allocation( ) {
 			hold_rig_t rig( linked_run( { link_at( link_kind_t::gate, link_side_t::wait, 690 ) } ) );
@@ -1225,6 +1251,7 @@ namespace p2sr::tests {
 		    { "partner clock body", test_clock_body },
 		    { "partner clock command once", test_clock_command_once },
 		    { "partner clock no allocation", test_clock_no_allocation },
+		    { "partner clock uses no allocation", test_clock_uses_no_allocation },
 		    { "partner clock fall no allocation", test_clock_fall_no_allocation },
 		    { "partner clock laser phase", test_clock_laser_phase },
 		    { "partner gates world record laser strikes", test_world_record_laser_strikes },

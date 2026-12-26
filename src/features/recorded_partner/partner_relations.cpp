@@ -33,6 +33,7 @@ namespace p2sr::recorded_partner {
 	void build_relations( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t& runner,
 	                      const demos::robot_track_t& partner, std::vector< untied_t >* untied ) {
 		demo.m_ties.clear( );
+		demo.m_uses.clear( );
 
 		touch_scan_t scan{ demo, runner, partner, portal_owner( demo.m_robot ) };
 
@@ -46,6 +47,7 @@ namespace p2sr::recorded_partner {
 
 		// what do they touch, and what does the partner owe them for it?
 		find_touches( scan, io );
+		find_uses( demo, scan.m_touches, scan.m_runner_stands );
 		std::vector< tie_t > ties;
 
 		for( const touch_t& touch : scan.m_touches )
@@ -296,6 +298,7 @@ namespace p2sr::recorded_partner {
 		// do they touch it?
 		const touch_t& touch = tie.m_touch;
 		state.m_trips += touching && touch.m_kind == thing_kind_t::portals;
+		state.m_starts += touching && !state.m_touching;
 		state.m_touching = touching;
 		state.m_touched  = state.m_touched || touching;
 
@@ -333,7 +336,7 @@ namespace p2sr::recorded_partner {
 
 		switch( tie.m_kind ) {
 		case tie_kind_t::keep:
-			if( !state.m_touched || state.m_trips < tie.m_uses )
+			if( !state.m_touched || state.m_again || state.m_trips < tie.m_uses )
 				return true;
 
 			// off it they are done with it, and what they took is theirs.

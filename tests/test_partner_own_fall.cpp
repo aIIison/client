@@ -558,6 +558,39 @@ namespace p2sr::tests {
 			       expect_tick( trip_target( 2, false ), 650, "for the runner's pair it goes back to" );
 		}
 
+		// where it goes back to with a pair of its own that is gone, shot at 610 and 630, which only the runner needs still.
+		std::int32_t kept_target( bool used ) {
+			replay_demo_t demo = kept_run( thing_kind_t::portals );
+			demo.m_gates       = { pair_gate( "one", 1, 1, 610, 0.0f ), pair_gate( "two", 1, 2, 630, 1000.0f ) };
+
+			tie_t& tie               = demo.m_ties[ 0 ];
+			tie.m_touch.m_gates[ 0 ] = demo.m_gates[ 0 ];
+			tie.m_touch.m_gates[ 1 ] = demo.m_gates[ 1 ];
+			tie.m_touch.m_first      = 670;
+			tie.m_touch.m_last       = 671;
+			tie.m_block              = 661;
+			fall_rig_t rig( demo );
+			rig.play( 1000, released_on );
+
+			if( used )
+				go_through( rig, released_on + 1 );
+
+			rig.m_entities[ 23 ].m_placed = false;
+
+			for( std::int32_t tick = released_on + 3; rig.phase( ) != way_phase_t::fades_out && tick < 1400; ++tick )
+				rig.tick( tick );
+
+			return rig.m_replay.way_back( ).m_target;
+		}
+
+		// it would stand there for nothing, for good.
+		bool test_target_kept_pair( ) {
+			const std::int32_t needed = kept_target( false );
+
+			return expect( needed < 630 && needed >= 610, "it doesn't make a pair again that it keeps for them" ) &&
+			       expect_tick( kept_target( true ), 650, "for a pair they have used it goes back to" );
+		}
+
 		// what is there as it sets off can be gone as it comes: then it goes on to an earlier tick, unseen.
 		bool test_target_moves( ) {
 			replay_demo_t demo = jump_run( );
@@ -842,6 +875,7 @@ namespace p2sr::tests {
 		    { "partner own fall target carry", test_target_carry },
 		    { "partner own fall leaves object", test_leaves_object },
 		    { "partner own fall target pair", test_target_pair },
+		    { "partner own fall target kept pair", test_target_kept_pair },
 		    { "partner own fall target moves", test_target_moves },
 		    { "partner own fall tries", test_tries },
 		    { "partner own fall rest ends", test_rest_ends },

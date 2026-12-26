@@ -369,7 +369,7 @@ namespace p2sr::recorded_partner {
 
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
 		outcome.m_delivered = server_tick;
-		++m_outcomes_delivered;
+		++m_counts.m_delivered;
 
 		// a button pressed in for it has to be let out again.
 		if( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::release )
@@ -446,7 +446,7 @@ namespace p2sr::recorded_partner {
 		// without one to find, or without a way to run the line, it is missed.
 		if( !known || !m_sources.m_run || !place_portal_command( outcome, fallback, ours, linked, command ) ) {
 			outcome.m_missed = true;
-			++m_outcomes_missed;
+			++m_counts.m_missed;
 
 			console_detail(
 			    "[p2sr] %s: its %s at run tick %d (%.0f %.0f %.0f) didn't land in our game, and %s\n", m_name,
@@ -458,7 +458,7 @@ namespace p2sr::recorded_partner {
 
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
 		outcome.m_delivered = server_tick;
-		++m_outcomes_delivered;
+		++m_counts.m_delivered;
 
 		if( console_details( ) )
 			report_placed( outcome, ours, linked, server_tick );
@@ -489,7 +489,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::land( partner_outcome_t& outcome, std::int32_t server_tick, const char* how ) {
 		outcome.m_landed = server_tick;
-		++m_outcomes_landed;
+		++m_counts.m_landed;
 
 		if( outcome.m_kind == outcome_kind_t::release )
 			set_forced( outcome.m_entity, false );
@@ -501,7 +501,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::miss( partner_outcome_t& outcome, const char* why ) {
 		outcome.m_missed = true;
-		++m_outcomes_missed;
+		++m_counts.m_missed;
 
 		console_detail( "[p2sr] %s: its %s of %s at run tick %d (%.0f %.0f %.0f) didn't happen in our game, and %s\n",
 		                m_name, outcome_kind_name( outcome.m_kind ), label( outcome ), outcome.m_tick,
@@ -533,20 +533,20 @@ namespace p2sr::recorded_partner {
 
 	void Replay::pass_over( partner_outcome_t& outcome, std::int32_t tick ) {
 		outcome.m_missed = true;
-		++m_outcomes_missed;
+		++m_counts.m_missed;
 
 		console_detail( "[p2sr] %s: its %s of %s at run tick %d is passed over (run tick %d)\n", m_name,
 		                outcome_kind_name( outcome.m_kind ), label( outcome ), outcome.m_tick, tick );
 	}
 
 	void Replay::report_outcomes( ) {
-		if( m_outcomes_reported || m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
+		if( m_counts.m_reported || m_outcome_tick < 0 || m_demo.m_outcomes.empty( ) )
 			return;
 
-		m_outcomes_reported = true;
+		m_counts.m_reported = true;
 		console_detail( "[p2sr] %s: of its run's %zu outcomes, %u happened in our game, %u were done for it and %u "
 		                "were missed (to run tick %d)\n",
-		                m_name, m_demo.m_outcomes.size( ), m_outcomes_landed, m_outcomes_delivered, m_outcomes_missed,
+		                m_name, m_demo.m_outcomes.size( ), m_counts.m_landed, m_counts.m_delivered, m_counts.m_missed,
 		                m_outcome_tick );
 	}
 

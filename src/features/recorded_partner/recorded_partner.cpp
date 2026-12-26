@@ -148,6 +148,7 @@ namespace p2sr::recorded_partner {
 		                   events.add_listener< frame_event_t >( member_callback< &RecordedPartner::on_frame >, this );
 
 		return level && events.add_listener< portal_placed_event_t >( member_callback< &RecordedPartner::on_portal >, this ) &&
+		       events.add_listener< player_spawn_event_t >( member_callback< &RecordedPartner::on_spawn >, this ) &&
 		       events.add_listener< cm_timer_start_event_t >( member_callback< &RecordedPartner::on_timer_start >, this ) &&
 		       events.add_listener< entity_input_event_t >( member_callback< &RecordedPartner::on_input >, this ) &&
 		       events.add_listener< cm_timer_stop_event_t >( member_callback< &RecordedPartner::on_timer_stop >, this );
@@ -405,6 +406,8 @@ namespace p2sr::recorded_partner {
 			copy_text( text, size, "exact" );
 		else if( m_replay.way_back( ).m_phase == way_phase_t::rests )
 			std::snprintf( text, size, "rests (%s)", body_reason_name( m_replay.way_back( ).m_missing ) );
+		else if( m_replay.way_back( ).m_use >= 0 )
+			copy_text( text, size, "comes back for the player (fades)" );
 		else if( m_replay.way_back( ).m_phase != way_phase_t::none )
 			copy_text( text, size, "comes back (fades)" );
 		else if( m_replay.fell( ) != body_reason_t::none )
@@ -559,6 +562,12 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::on_portal( const portal_placed_event_t& event ) {
 		if( armed( ) )
 			m_replay.portal( event );
+	}
+
+	// the player is back from a death: the partner may have to do something for them again.
+	void RecordedPartner::on_spawn( const player_spawn_event_t& event ) {
+		if( armed( ) )
+			m_replay.respawned( event.m_player );
 	}
 
 	// -- each frame --

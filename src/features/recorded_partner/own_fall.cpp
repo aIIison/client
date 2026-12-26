@@ -100,6 +100,9 @@ namespace p2sr::recorded_partner {
 	bool Replay::recover( std::int32_t server_tick, const player_state_t& player ) {
 		own_fall_t& own = m_recovery.m_fall;
 
+		// nobody asks meanwhile whether the runner still waits for a thing.
+		m_recovery.m_next.m_since = none;
+
 		// what it fell for, to tell once it can't go on any more whether that changed.
 		if( !own.m_looked ) {
 			own.m_missing = still_missing( );
@@ -134,6 +137,9 @@ namespace p2sr::recorded_partner {
 		m_way.m_to_rest          = tries >= most_tries;
 		m_way.m_target           = try_target( );
 
+		m_way.m_use    = none;
+		m_way.m_turned = false;
+
 		console_detail( "[p2sr] %s: gets up after its fall at track tick %d, for track tick %d (server tick %d), %d "
 		                "tries before it\n",
 		                m_name, fell_at( ), m_way.m_target, server_tick, tries );
@@ -143,15 +149,7 @@ namespace p2sr::recorded_partner {
 		if( !m_way.m_to_rest )
 			++m_way_counts.m_tries;
 
-		leave_object( );
-		set_stand( body_reason_t::back, server_tick );
-		start_phase( way_phase_t::fades_out, server_tick );
-		show( false );
-
-		// held from here on, whatever it fell into.
-		m_way.m_at = at;
-
-		return stay( );
+		return begin_way( server_tick, at );
 	}
 
 	// what it holds stays here, unless its run holds it at its target too.
@@ -267,7 +265,8 @@ namespace p2sr::recorded_partner {
 		return target;
 	}
 
-	// from a wanted tick back to one it can go on from up to the goal: with its own portals up, or still to shoot.
+	// from a wanted tick back to one it can go on from up to the goal: with its own portals up, or still to shoot, also
+	// those it keeps for the runner.
 	std::int32_t Replay::find_target( std::int32_t goal, std::int32_t wanted ) {
 		const body_world_t world  = body_world( );
 		const std::int32_t first  = first_floor( m_demo, goal );
@@ -275,7 +274,9 @@ namespace p2sr::recorded_partner {
 
 		// each of its portals moves it once at most.
 		for( std::size_t moves = 0; moves < m_demo.m_gates.size( ); ++moves ) {
-			const std::int32_t made = own_pair_made( target, goal );
+			const std::int32_t needed = own_pair_made( target, goal );
+			const std::int32_t kept   = kept_pair_made( target );
+			const std::int32_t made   = needed < 0 || ( kept >= 0 && kept < needed ) ? kept : needed;
 
 			if( made < 0 || target <= first )
 				break;
@@ -322,6 +323,31 @@ namespace p2sr::recorded_partner {
 					continue;
 
 				const std::int32_t shot = shot_act( m_demo, *gate, gate->m_open );
+				earliest                = earliest < 0 ? shot : std::min( earliest, shot );
+			}
+		}
+
+		return earliest;
+	}
+
+	// the same for the pairs it stands for from a tick on, which the runner hasn't used yet: gone and not made again, it
+	// would keep nothing for them, for good.
+	std::int32_t Replay::kept_pair_made( std::int32_t from ) {
+		std::int32_t earliest = none;
+
+		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
+			const tie_t& tie = m_demo.m_ties[ index ];
+
+			const bool keeps = tie.m_kind == tie_kind_t::keep && tie.m_touch.m_made >= 0 && last_held( tie ) >= from;
+
+			if( !keeps || m_tie_states[ index ].m_touched || tie.m_touch.m_first <= m_recovery.m_next.m_used_to )
+				continue;
+
+			for( const demos::gate_t& gate : tie.m_touch.m_gates ) {
+				if( gate.m_open >= from || !own_portal_gone( gate ) )
+					continue;
+
+				const std::int32_t shot = shot_act( m_demo, gate, gate.m_open );
 				earliest                = earliest < 0 ? shot : std::min( earliest, shot );
 			}
 		}

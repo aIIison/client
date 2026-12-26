@@ -22,16 +22,6 @@ namespace p2sr::recorded_partner {
 
 		// -- the links and ties --
 
-		// a value is one of those the gate was open with in the recording.
-		bool opens_with( const demos::gate_t& gate, std::int64_t value ) noexcept {
-			for( std::int32_t index = 0; index < gate.m_value_count && index < 4; ++index ) {
-				if( gate.m_values[ index ] == value )
-					return true;
-			}
-
-			return false;
-		}
-
 		bool near_place( const player_state_t& runner, const vector_t& place, float reach ) noexcept {
 			return runner.m_known && apart( runner.m_position, place ) <= reach + hull_half;
 		}
@@ -233,6 +223,10 @@ namespace p2sr::recorded_partner {
 			tie_state_t&       state = m_tie_states[ index ];
 			const std::int32_t from  = there_from( m_demo, tie.m_touch );
 
+			// what it does a second time isn't for one who has that behind them by now.
+			if( redoing( tick ) && tie.m_touch.m_first <= m_recovery.m_next.m_used_to )
+				state.m_over = true;
+
 			// is it its turn?
 			if( state.m_over || tick < std::min( tie.m_block, from ) || tick > last_held( tie ) )
 				continue;
@@ -254,6 +248,7 @@ namespace p2sr::recorded_partner {
 			// where are they on it, and do they touch the thing?
 			const bool touching = made && touches( tie.m_touch, state.m_touching, ran );
 			follow_tie( m_demo, tie, m_watched, touching, state );
+			state.m_again = recovers( ) && uses_again( m_demo, m_recovery.m_next, tie, state, m_watched );
 
 			if( touched || ( !state.m_touched && !state.m_over ) )
 				continue;
@@ -563,6 +558,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t behind = m_newest_server < 0 ? 0 : m_last_tick - m_newest_server;
 		world.m_trusts            = m_fell == body_reason_t::none;
 		world.m_behind            = behind >= 0 && behind <= max_step ? behind : 0;
+		world.m_again             = recovers( ) && redoing( tick );
 
 		// the runner, and what may be in its way.
 		world.m_runner          = m_watched;

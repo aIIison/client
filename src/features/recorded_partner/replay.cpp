@@ -110,19 +110,17 @@ namespace p2sr::recorded_partner {
 		m_own_portals[ 1 ] = { };
 
 		// the counts.
-		m_outcomes_landed    = 0;
-		m_outcomes_delivered = 0;
-		m_outcomes_missed    = 0;
-		m_outcomes_reported  = false;
-		m_placed             = 0;
-		m_jumps              = 0;
-		m_jumped             = false;
+		m_counts = { };
+		m_placed = 0;
+		m_jumps  = 0;
+		m_jumped = false;
 
 		// what was found of our game.
 		m_holds.clear( );
 		m_states.clear( );
 		m_live.clear( );
 		m_tie_states.clear( );
+		m_use_live.clear( );
 		m_change_live.clear( );
 		m_gate_live.clear( );
 		m_gate_indices.clear( );
@@ -231,6 +229,11 @@ namespace p2sr::recorded_partner {
 		std::fill( m_states.begin( ), m_states.end( ), link_state_t{ } );
 		std::fill( m_tie_states.begin( ), m_tie_states.end( ), tie_state_t{ } );
 
+		// a test's holds, but for those of the last level alone.
+		const auto over = std::remove_if( m_holds.begin( ), m_holds.end( ),
+		                                  []( const test_hold_t& hold ) { return hold.m_once; } );
+		m_holds.erase( over, m_holds.end( ) );
+
 		for( test_hold_t& hold : m_holds )
 			hold.m_state = { };
 
@@ -239,10 +242,7 @@ namespace p2sr::recorded_partner {
 
 		// how far off its run it was.
 		m_placed_known = false;
-		m_off_total    = 0.0;
-		m_off_ticks    = 0;
-		m_off_trips    = 0;
-		m_off_most     = 0.0f;
+		m_off          = { };
 	}
 
 	void Replay::reset_objects( ) {
@@ -276,13 +276,10 @@ namespace p2sr::recorded_partner {
 		m_next_outcome = 0;
 		m_outcome_tick = -1;
 		m_relayed.clear( );
-		m_own_portals[ 0 ]   = { };
-		m_own_portals[ 1 ]   = { };
-		m_heard_tick         = -1;
-		m_outcomes_landed    = 0;
-		m_outcomes_delivered = 0;
-		m_outcomes_missed    = 0;
-		m_outcomes_reported  = false;
+		m_own_portals[ 0 ] = { };
+		m_own_portals[ 1 ] = { };
+		m_heard_tick       = -1;
+		m_counts           = { };
 	}
 
 	// the timeline starts over from there, as at the level's start: clocks and cursors that kept counting from
@@ -364,17 +361,10 @@ namespace p2sr::recorded_partner {
 			start_again( server_tick );
 
 		if( m_ended )
-			return follow_t::none;
+			return after_end( server_tick, player.m_position );
 
 		m_player_at = player.m_position;
-
-		// our entities its links and its body read, once a level.
-		if( !m_looked_up && m_adapts ) {
-			look_up( m_keep_rest );
-			look_up_body( m_keep_rest );
-			m_looked_up = true;
-		}
-
+		look_up_once( );
 		fall( server_tick, ran );
 		advance( server_tick, player );
 
@@ -402,6 +392,13 @@ namespace p2sr::recorded_partner {
 
 		if( m_recovery.m_goal_count > 0 )
 			end_tries( tick );
+
+		// the player may need another try with what it made.
+		if( recovers( ) && !go_for_player( server_tick, player.m_position ) )
+			return fail( );
+
+		if( m_way.m_phase != way_phase_t::none )
+			return follow_t::none;
 
 		// what the run did up to this tick.
 		signal( tick );
@@ -431,6 +428,16 @@ namespace p2sr::recorded_partner {
 		hold_objects( tick, path );
 
 		return follow_t::none;
+	}
+
+	// our entities its links and its body read, once a level.
+	void Replay::look_up_once( ) {
+		if( m_looked_up || !m_adapts )
+			return;
+
+		look_up( m_keep_rest );
+		look_up_body( m_keep_rest );
+		m_looked_up = true;
 	}
 
 	void Replay::stop_damage( ) {
@@ -540,28 +547,28 @@ namespace p2sr::recorded_partner {
 
 		// a portal the run went through, where ours didn't, is counted apart.
 		if( off > jump_reach ) {
-			++m_off_trips;
+			++m_off.m_trips;
 			return;
 		}
 
-		m_off_total += off;
-		++m_off_ticks;
+		m_off.m_total += off;
+		++m_off.m_ticks;
 
-		if( off > m_off_most ) {
-			m_off_most = off;
-			m_off_at   = at;
+		if( off > m_off.m_most ) {
+			m_off.m_most = off;
+			m_off.m_at   = at;
 		}
 	}
 
 	void Replay::report_off( ) {
-		if( m_off_ticks > 0 )
+		if( m_off.m_ticks > 0 )
 			console_detail( "[p2sr] %s: off its run after each server tick: %.2f units on average over %u ticks, %.1f "
 			                "at most at run tick %d; %u portal trips\n",
-			                m_name, m_off_total / static_cast< double >( m_off_ticks ), m_off_ticks,
-			                static_cast< double >( m_off_most ), m_off_at, m_off_trips );
+			                m_name, m_off.m_total / static_cast< double >( m_off.m_ticks ), m_off.m_ticks,
+			                static_cast< double >( m_off.m_most ), m_off.m_at, m_off.m_trips );
 
-		m_off_ticks = 0;
-		m_off_trips = 0;
+		m_off.m_ticks = 0;
+		m_off.m_trips = 0;
 	}
 
 	// the run's pings, countdowns and taunts up to its tick, each once.
@@ -601,8 +608,16 @@ namespace p2sr::recorded_partner {
 	// the client draws its player between the last two positions it got, a server step behind the newest: the
 	// view goes with it, so the run's turns are as smooth on the screen as its moves.
 	double Replay::view( std::int32_t server_tick, float frame_time ) {
-		if( !ready( ) || m_start_tick < 0 || m_ended )
+		if( !ready( ) || m_start_tick < 0 )
 			return -1.0;
+
+		// after its run's end only its way back has one.
+		if( m_ended ) {
+			if( m_way.m_phase != way_phase_t::none && m_sources.m_set_view )
+				m_sources.m_set_view( m_sources.m_context, m_slot, m_idle_now );
+
+			return -1.0;
+		}
 
 		// did the server send a new position?
 		if( server_tick != m_view_tick ) {
@@ -712,7 +727,7 @@ namespace p2sr::recorded_partner {
 
 		// off its track it makes itself small (no new overlap in the air, no
 		// bounce on repulsion gel) and looks where it looked.
-		if( m_fell != body_reason_t::none ) {
+		if( m_fell != body_reason_t::none || m_way.m_phase != way_phase_t::none ) {
 			command           = { };
 			command.m_angles  = m_idle_now;
 			command.m_buttons = way_buttons( );

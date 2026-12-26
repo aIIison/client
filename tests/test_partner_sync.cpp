@@ -211,8 +211,14 @@ namespace p2sr::tests {
 			    std::strcmp( text, "Partner: I can't go on from here. Restart level gets us both going" ) != 0 )
 				return false;
 
-			// the next try.
+			// the next try, and one for the player.
 			lines.tries( );
+
+			if( !lines.say( "Nova", recovery_line_t::comes, text, sizeof( text ) ) ||
+			    std::strcmp( text, "Nova: Coming back for you" ) != 0 ||
+			    lines.say( "Nova", recovery_line_t::comes, text, sizeof( text ) ) )
+				return false;
+
 			return lines.say( "Nova", recovery_line_t::again, text, sizeof( text ) ) &&
 			       !say_at( lines, 1002, wait_t::portal, true, text );
 		}

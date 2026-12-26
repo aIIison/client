@@ -16,6 +16,7 @@
 #include "partner_body.h"
 #include "partner_links.h"
 #include "partner_relations.h"
+#include "player_uses.h"
 #include "robot.h"
 #include "run_path.h"
 
@@ -106,8 +107,11 @@ namespace p2sr::recorded_partner {
 		std::vector< std::int32_t > m_acts;
 
 		std::vector< tie_t > m_ties;  // by block tick (build_relations, partner_relations.h)
+		std::vector< use_t > m_uses;  // by the runner's first tick of it (find_uses, player_uses.h)
 
-		std::vector< demos::track_moment_t > m_runner_moments;  // where the run's runner was; none without their track
+		// where the run's runner was, and the ticks they died on; none without their track.
+		std::vector< demos::track_moment_t > m_runner_moments;
+		std::vector< std::int32_t >          m_runner_deaths;
 
 		// the run's start: its timer's, when the demo has it.
 		std::int32_t m_run_start{ -1 };

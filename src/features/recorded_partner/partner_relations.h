@@ -97,9 +97,9 @@ namespace p2sr::recorded_partner {
 		const char* m_why;
 	};
 
-	// demo's ties (m_ties), by m_block, from what it holds after build_body, the map's
-	// entities (null: no gates) and both robots' tracks. untied, when given, gets the
-	// touches without one and why. allocates: the loader thread's.
+	// demo's ties (m_ties), by m_block, and the runner's uses of what the partner made (m_uses, player_uses.h), from what
+	// it holds after build_body, the map's entities (null: no gates) and both robots' tracks. untied, when given, gets
+	// the touches without one and why. allocates: the loader thread's.
 	void build_relations( replay_demo_t& demo, const demos::map_io_t* io, const demos::robot_track_t& runner,
 	                      const demos::robot_track_t& partner, std::vector< untied_t >* untied = nullptr );
 
@@ -123,6 +123,10 @@ namespace p2sr::recorded_partner {
 
 		// it holds nothing: they did without the thing, or the game doesn't tell their touch.
 		bool m_over{ };
+
+		// how often they began to touch it; and a keep's: that wasn't the use it is for (uses_again, player_uses.h).
+		std::int32_t m_starts{ };
+		bool         m_again{ };
 	};
 
 	// the runner's own pair of portals, which the partner's shot takes down, or

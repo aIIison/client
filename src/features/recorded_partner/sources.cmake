@@ -20,6 +20,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/outcomes_load.cpp
   src/features/recorded_partner/partner_run.cpp
   src/features/recorded_partner/partner_sync.cpp
+  src/features/recorded_partner/player_uses.cpp
   src/features/recorded_partner/press_ticks.cpp
   src/features/recorded_partner/portal_spots.cpp
   src/features/recorded_partner/presses.cpp

@@ -66,6 +66,8 @@ namespace p2sr::partner_sync {
 			return "Trying that again";
 		case recovery_line_t::rests:
 			return "I can't go on from here. Restart level gets us both going";
+		case recovery_line_t::comes:
+			return "Coming back for you";
 		}
 
 		return nullptr;

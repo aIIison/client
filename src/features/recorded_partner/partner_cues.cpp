@@ -148,7 +148,7 @@ namespace p2sr::recorded_partner {
 		chat( stand_wait( reason ), fell );
 	}
 
-	// it gets back to its run after a fall: what it said of the waits there can come again, and it says so once a try.
+	// it gets back to its run after a fall, or for the player: what it said of the waits there can come again, and it says so once a try.
 	void RecordedPartner::cue_recovery( ) {
 		const way_counts_t& counts = m_replay.way_counts( );
 
@@ -159,6 +159,11 @@ namespace p2sr::recorded_partner {
 		if( counts.m_tries != m_way_counts.m_tries ) {
 			m_lines.tries( );
 			chat( partner_sync::recovery_line_t::again );
+		}
+
+		if( counts.m_for_player != m_way_counts.m_for_player ) {
+			m_lines.tries( );
+			chat( partner_sync::recovery_line_t::comes );
 		}
 
 		m_way_counts = counts;

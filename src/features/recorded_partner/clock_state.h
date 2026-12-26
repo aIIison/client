@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 // the numbers and states of a replay's clock (partner_clock.cpp) and of its waiting shots (shots.cpp).
@@ -34,6 +35,39 @@ namespace p2sr::recorded_partner {
 	// how many server ticks back the track's position is kept (command_for).
 	inline constexpr std::size_t track_history{ 16 };
 
+	// what a tick of following did, for the owner to say.
+	enum class follow_t : std::uint8_t {
+		none,
+		ended,   // the run's last command is past, once
+		failed,  // it can't be placed in this game: it stopped (fail closed)
+	};
+
+	// a start's tick while the run's isn't there yet: its timer's start sets it.
+	inline constexpr std::int32_t starts_later{ ( std::numeric_limits< std::int32_t >::max )( ) };
+
+	// where the track is beside its path at a tick, for the placements: written as the track comes to the
+	// tick and by each walking step.
+	struct aside_at_t {
+		std::int32_t m_tick;
+		vector_t     m_off;
+		vector_t     m_move;  // in its last tick; 0 through a portal
+	};
+
+	// where its clock and its way stood before a tick's steps.
+	struct step_start_t {
+		double        m_into;
+		aside_state_t m_aside;
+	};
+
+	// how far the game's ticks had the player from its run, and at which tick the most.
+	struct off_run_t {
+		double        m_total{ };
+		std::uint32_t m_ticks{ };
+		std::uint32_t m_trips{ };  // portal trips the game made it since its placement
+		float         m_most{ };
+		std::int32_t  m_at{ };
+	};
+
 	// one link of the track in our game, per server tick.
 	struct link_state_t {
 		std::int32_t m_since{ -1 };  // when its live check first passed (an event's tick); -1 not passing
@@ -53,6 +87,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_tick;
 		std::int32_t m_ticks;
 		link_state_t m_state;
+		bool         m_once{ };  // gone at the next level start
 	};
 
 	// the clock, the links' and the ties' states as a savestate saw them, why the partner was off its track (none:

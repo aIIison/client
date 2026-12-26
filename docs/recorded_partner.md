@@ -267,7 +267,8 @@ P stands at the takeoff when
 - a required item isn't there now. A door is, when ours has the recorded state, or when the hull's
   sweeps along the steps past it are free: one that is open already doesn't hold P. A moving part is, when
   ours has been on its way as long as the run's;
-- a trusted item isn't there and R isn't **in time** ("Ties") to make it (reason `ready`). Not asked for
+- a trusted item isn't there and R isn't **in time** ("Ties") to make it (reason `ready`; the item's own, as "Waiting for
+  the door", when P plays this part a second time and R is past every place the run's R had until it made it). Not asked for
   one that needs a portal R only places once P is through another they made for this jump: with that one
   there, R is at it;
 - a light bridge is across the flight that the run's R had ended by then, and ours won't be gone in time;
@@ -365,7 +366,8 @@ neither robot doing anything after it, a bump off P isn't a tie: robots crowd at
 - **A keep of a pair ends** when the pair was up and R's own shot took it down.
 - **A tie ends too** when R did without it: they stand near where the run's R came only after the touch,
   and nowhere near where it was before.
-- **One try.** What P has ended it doesn't put back. In challenge mode the player resets.
+- **One try**, unless P may recover: what it has ended it doesn't put back. In challenge mode the player resets. One
+  that may recover makes it again ("The player's next try").
 - **Not readable in our game** (a field or the sweep missing): its keeps hold nothing, and the log says so.
 - **Logged at load:** a touch that got no tie, with its tick and why. Mostly things made before R's flight
   and not ended after the touch: there is nothing to wait for.
@@ -536,15 +538,16 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 ## Recoveries
 
 `Replay::go_back` puts P where the run was at an earlier tick, and P plays on from there while our game goes
-on. It does so by itself after its own fall (below). Only `p2sr_test_partner_recover` turns this on so far:
+on. It does so by itself after its own fall, and when the player needs another try with something it made (below). Only `p2sr_test_partner_recover` turns this on so far:
 `Replay::set_recovers` is off, and off, P plays as if this section didn't exist. An Exact partner never goes back.
 
 - **The track goes back, our game and our timer don't.** On the next server tick P is put at the target, stands
   there for that tick, and then gets the run's next command. The server tick that stands for the run's start
   stays, so P is as late as it went back. It can also go back from a fall, or after its run's end.
 - **What the run did from the target on is still to come:** its outcomes, what it carried and let go of,
-  its presses made together, and the gates it waits for. What a tie or a press link took from the player
-  once stays as it was.
+  its presses made together, and the gates it waits for. What a press link took from the player once stays as it was.
+  A tie about something they have behind them is over. One about what they haven't used yet holds P as if for the first
+  time; after its own fall one they did use stays used.
 - **What is so already isn't done again** (`already_so.cpp`). It is asked when the run presses the button for
   it, and again when it would be done for P:
   - a portal within `portal_reach` of the run's place isn't shot or placed;
@@ -577,7 +580,8 @@ up again comes first ("The fall").
   (`fall_most`) when it never comes to rest.
 - **Where to** (`find_target`): the last tick up to its fall at which the run stood on a floor that is there in our
   game now. Not in the middle of a carry, unless P holds that object. When its way needs a portal of its own that is
-  gone, from before it shot that one. A missing portal of the player's doesn't move it, as P can't make it. Never
+  gone, from before it shot that one, and the same for a pair it still has to keep for the player: else it would stand
+  for nothing. A missing portal of the player's doesn't move it, as P can't make it. Never
   before the run's last respawn. It is asked once more when P gets there, and P goes on to an earlier tick, unseen, when
   something left meanwhile (`most_moves`, twice).
 - **The way:** 18 ticks fading out where it lies, then the teleport, 6 ticks unseen, and 18 fading in. While the
@@ -600,6 +604,73 @@ up again comes first ("The fall").
 
 `tests/game/partner_recover_fall.cfg` takes a portal from under Orange's jump on Team Retrieval. It goes back, shoots them again
 and finishes.
+
+### The player's next try
+
+`player_uses.{h,cpp}`. The run's uses (`m_uses`) are R's touches of what P made ("Ties"), each with the landing before it
+and the one after it. In play P knows which they are done with (`m_used_to`), and looks at the next one only, with those
+that share its landing.
+
+- **P goes back for them** when that use's thing was made and is gone, and the player waits for it: known,
+  touching nothing of P's, and within `ready_reach` of where the run's R was from the landing before the use to the use.
+  - In the air they still wait (`follow_wait`): one who hops, or hangs in an entry tube after a respawn. The wait begins
+    anew when a flight takes them further than `ready_reach` from their last place on the ground, or from where it last
+    began anew. One in the air since they touched the thing doesn't wait.
+  - For how long: 60 ticks (`need_tried`) in a row when they tried it, died or fell back since it was made, else 300
+    (`need_waited`). A death or a fall back counts for every later use too, until P makes its thing anew. After two goes
+    without such a sign, 30 s (`need_rested`): slower, but never for good.
+  - P finishes the step it is in. It leaves from a floor, with no act of its own in the next 30 ticks (`act_ahead`), or
+    from where it stands: the act it stands before won't come. That says when it leaves, not how long they wait, as a run
+    hops all the time.
+  - Not in the middle of a carry, also where it stands: the object would lie at its feet, where neither its second
+    pickup nor its way back finds it. If they need an earlier thing then, only Restart level helps.
+- **A player who is only late never starts it** where a keep holds P: until they touch the thing P stays before the act
+  that ends it, so it is there, however long they take and whatever they do.
+  - A thing used twice with other ground in between has two keeps. With recovery on, the first touch doesn't end the
+    second one as long as they are on the run's way from the one to the other (`uses_again`).
+  - After a **ready** tie, or none, P can end the thing before they used it: P jumped as they got in place, and they didn't
+    go. They can't make that use without P, so for one who then stands there P does come back, after 300 ticks.
+- **Is it there** (`use_there`): a pair, or the pair a bridge or funnel comes out of, is up where the run had it or within
+  `portal_reach`; a gate reads one of its open values; P's body stands where they used it, also in a rest; the object
+  exists. What can't be read, a moving part too, counts as there.
+- **What they are done with** is asked every 10 ticks they are on the ground, from where the run's R was within
+  `ready_reach`: uses the run had behind it whenever it was there are done, and those it had yet to land from are not, so
+  one who fell back needs them again. Where the run came by before and after a use, it stays as it was. A use they touched
+  is done where they land as the run did (`landing_ticks`, and not from under it, `landing_climb`). On another route
+  nothing changes.
+- **After a death** (`player_spawn_event_t`) they are done with what the run had done when it first came by there, or with
+  nothing. When the run's R died too (`m_runner_deaths`), came back there, and ours had done as much by then, it is the
+  run's own death: they are done with all the run had done by it, and it is no sign that they need anything.
+- **Where to:** 12 ticks (`use_lead`) before the act that made it, of a pair the first shot of a portal that is gone, then
+  as for a fall (`find_target`). Not when P died in its run since: it never goes back past its respawn.
+- **They make it after all:** as long as P is on its way it is asked each tick. When the thing is back, or they are past
+  it, P turns round, comes to the place it left and goes on, and nothing of its run comes again.
+- **There again,** P's keep holds the thing for the next try as for the first, and where they have to be for it is
+  waited for again. That goes on for as long as they try.
+- **What P needs there may be the player's to make again:** a timed door that their button opened, which has shut since.
+  P stands at its takeoff before it. On their way to that button they are told to get in place; past it they are told what
+  is missing ("Waiting for the door"). P goes on as soon as they are back in place for it. No other target helps when that
+  door lies between the act and what made it: seen on Buttons, where Orange has to pass it between the pair's two shots.
+- **They are done with it, and P isn't there yet** (`catch_up`): P stands (not at a tie) or rests before the tick it left.
+  Once the player is past what P went back for, with it or without, and needs nothing else of that part of its run, P
+  goes on after 60 ticks (`need_tried`), by the same fade. One who is only late isn't past it, however long they take.
+  They need something else while the next thing is gone, or a later one stands again and that part would end it
+  (`still_theirs`).
+  - **To where it left,** or the last tick before it that P can stand on. When our game has lost something the run still
+    had there (`lost`: a portal that a shot of the second time took away, a timed button that ran out), only to 12 ticks
+    before that act, and P does it again.
+  - **What it leaves out** counts as done, as it was the first time (`leave_out`). With no place to stand on before a lost
+    act, that act is done for P.
+- **After its run's end** and in a rest P still looks after them. The end is told once. When its way from there is cut
+  short, by a load or because it plays in Exact since, P is put back where its run had ended.
+- **A savestate** keeps what they are done with, their signs and how often P went. The wait begins anew after a load.
+
+**Seen in game** (hidden, Windows, Buttons, Blue driven, the partner Orange), each finished:
+- `tests/game/partner_recover_fling.cfg`: Blue misses and stands past its button. Orange comes back and says "Waiting for
+  the door"; Blue goes back to its button, Orange makes the pair again, and Blue flings through it.
+- `partner_recover_ahead.cfg`: the same, but Blue gets on without the pair. Orange goes on to where it had left.
+- `partner_recover_death.cfg`: Blue dies and hangs in the entry tube. Orange comes back 60 ticks after that, waits for Blue to
+  get in place, and makes the pair again.
 
 ## The session
 
@@ -638,6 +709,7 @@ and finishes.
     door was shut", "Fell, a bridge was in my way", "Fell, nothing to stand on" or "Fell, no funnel";
   - after 10 s at a link (`cue_after`), what for: "Waiting for your portals", "for the fizzler", "for
     your bridge", "for your press", "for the cube", "for you to pass", "for the gel";
+  - as it goes back for the player: "Coming back for you", once each time;
   - as it gets up after a fall: "Trying that again", once a try. When it rests: "I can't go on from here. Restart level
     gets us both going". What is missing is in the "Fell, ..." line before it.
 
@@ -646,7 +718,8 @@ and finishes.
 - **On the run-finished panel** the Splits tab lists P's waits in order: what for, our run's time when
   it was over, how long.
 - **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands
-  (keep: funnel)`), `released (<reason>)`, `comes back (fades)`, `rests (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
+  (keep: funnel)`), `released (<reason>)`, `comes back (fades)`,
+  `comes back for the player (fades)`, `rests (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
   fall and jump taken up again with its track tick and server tick.
 - **Session settings > Recorded partner:** the partner's switch (`tool_recorded_partner`), You play and Partner
   timing.
@@ -663,7 +736,7 @@ and finishes.
 A player driven along the recording P comes from proves little: it is never late on its own, never
 elsewhere, never in the way.
 
-- **Unit tests** (`tests/test_partner_{body,clock,links,own_fall,recovery,relations,sync}.cpp`): each rule on recordings
+- **Unit tests** (`tests/test_partner_{body,clock,links,own_fall,player_uses,recovery,relations,sync}.cpp`): each rule on recordings
   made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
   `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of
   every pair and side, and fails when a link or tie would stand P in the air.
@@ -689,6 +762,7 @@ Practice screen does, the others exist only with `-p2sr_test`:
 |---|---|
 | `p2sr_test_drive <0\|1> <demo> [run ticks] [other demo]`, `off` | drives a player from a demo from the next level start of its map (single player too), with the other robot's demo of the run read too as P's is. A relative path is in the user data folder. Without the run's timer the start comes from `run ticks`, else from P's clock when it is the same run |
 | `p2sr_test_drive_hold <0\|1> <ticks into the run> <ticks>` | makes the driven player wait there |
+| `p2sr_test_drive_miss <0\|1> <ticks into the run> <back to> [then back to]` | lets the driven player (not an adaptive one) fall there, once. 120 ticks after it landed it is on its run again at `back to`, stands there for 300 ticks, in that try only, and goes on, from `then back to` when that is given. One that died goes on from where its run first stood near its respawn, the same way |
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
 | `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |
