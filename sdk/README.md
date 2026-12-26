@@ -28,5 +28,5 @@ Then copy the laid-out folder (`build/hud_value/Release/mods/hud_value` on Windo
 `build/hud_value/mods/hud_value` on Linux) into `<user data>/mods/` and start the game through
 `p2sr`. The Mods page in Settings and `p2sr_status` show whether it loaded.
 
-The release's `p2sr-sdk.zip` (`scripts/package.ps1`) holds this folder, the two examples and the
+The release's `p2sr-sdk-<mod API version>.zip` (`scripts/package.ps1`) holds this folder, the two examples and the
 two docs, in the same layout as the repository.

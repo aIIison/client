@@ -28,7 +28,7 @@ crashing.
 | `Install-P2SR-Client.desktop` | Linux: a double-click runs `scripts/get.sh`, which installs the newest tarball (below). The same file in every release |
 | `p2sr-client-<version>-win32.zip` | `p2sr.exe`, `p2sr_core.dll`, `ui/`, `triggers/`, `mods/`, `viewsnaps/`, `dxvk/` (DXVK 3.0.2's `dxvk_d3d9.dll` with its zlib license, #383), `saves/` (the approved Vault and Container Ride saves, #398), `version.txt`, `README.md`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, `p2sr.png`, `install.ps1` and `Install.cmd` |
 | `p2sr-client-<version>-linux-x86.tar.gz` | the same for Linux (`p2sr`, `p2sr_core.so`, `saves/` too), with DXVK-native's `libdxvk_d3d9.so` in `dxvk/` (#389) and `install.sh` in place of `install.ps1` and `Install.cmd`; a tarball, so `p2sr` and `install.sh` stay executable |
-| `p2sr-sdk-<version>.zip` | `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
+| `p2sr-sdk-<mod API version>.zip` | named after the API in `sdk/p2sr_mod.h`, e.g. 1.2, so the name changes only when that does: `sdk/`, the example mods `hud_theme` and `hud_value`, `docs/modding.md` and `docs/licensing-mods.md` |
 | `SHA256SUMS.txt` | every file's SHA-256, for `sha256sum -c SHA256SUMS.txt` |
 | `SHA256SUMS.txt.sig` | the release key's signature of `SHA256SUMS.txt` (tag builds only), which automatic updates check |
 
