@@ -100,6 +100,7 @@ namespace p2sr::os {
 		struct sdl_t {
 			void* ( *m_keyboard_focus )( );
 			int ( *m_relative_mode )( );
+			int ( *m_show_cursor )( int show );
 			int ( *m_window_info )( void* window, sdl_window_info_t* info );
 			std::uint32_t ( *m_was_init )( std::uint32_t parts );
 		};
@@ -130,6 +131,7 @@ namespace p2sr::os {
 
 			return find_function( library, "SDL_GetKeyboardFocus", sdl.m_keyboard_focus ) &&
 			       find_function( library, "SDL_GetRelativeMouseMode", sdl.m_relative_mode ) &&
+			       find_function( library, "SDL_ShowCursor", sdl.m_show_cursor ) &&
 			       find_function( library, "SDL_GetWindowWMInfo", sdl.m_window_info ) &&
 			       find_function( library, "SDL_WasInit", sdl.m_was_init );
 		}
@@ -491,5 +493,20 @@ namespace p2sr::os {
 		holds_mouse               = window && sdl->m_relative_mode( ) != 0;
 
 		return window;
+	}
+
+	const char* sdl_cursor_state( ) noexcept {
+		const sdl_t* const sdl = game_sdl( );
+		if( !sdl )
+			return "";
+
+		// SDL_QUERY (-1) asks without a change.
+		const bool visible = sdl->m_show_cursor( -1 ) == 1;
+		const bool holds   = sdl->m_relative_mode( ) != 0;
+
+		if( visible )
+			return holds ? ", SDL: visible, mouse held" : ", SDL: visible, mouse free";
+
+		return holds ? ", SDL: hidden, mouse held" : ", SDL: hidden, mouse free";
 	}
 }

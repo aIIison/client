@@ -5,6 +5,7 @@
 #include "global.h"
 #include "interface.h"
 #include "linux_build.h"
+#include "one_system_only.h"
 #include "signature.h"
 #include "virtual.h"
 
@@ -53,6 +54,11 @@ namespace p2sr::sdk {
 
 			// waits for input, at most that long (docs/re/fixes.md). on Linux the launcher's SDL manager does.
 			Virtual< void( int max_sleep_ms ), 33 > SleepUntilInput;
+
+			// tells the launcher to hide the cursor and hold the mouse, or to show it and let go. the launcher does it
+			// at the end of each frame it draws (docs/re/frontend.md, "The menu cursor").
+			Virtual< void( ), linux_only, 49 > HideCursor;
+			Virtual< void( ), linux_only, 50 > ShowCursor;
 
 			// hands out the raw mouse sums and zeroes them. Windows only (docs/re/raw_mouse.md).
 			Virtual< void( int* x, int* y ), 50, windows_only > GetRawMouseAccumulators;

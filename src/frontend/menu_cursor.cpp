@@ -6,6 +6,10 @@
 #include "frontend_interface.h"
 #include "game_modules.h"
 #include "inputsystem/input_stack.h"
+#include "inputsystem/input_system.h"
+#include "linux_build.h"
+#include "raw_input.h"
+#include "vgui/surface.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -59,6 +63,11 @@ namespace p2sr {
 			return false;
 		}
 
+		if constexpr( os::linux_build ) {
+			if( !connect_launcher( ) )
+				return false;
+		}
+
 		m_input_context = m_input_stack->PushInputContext( );
 		if( !m_input_context ) {
 			m_input_stack = nullptr;
@@ -78,11 +87,27 @@ namespace p2sr {
 		return true;
 	}
 
+	bool MenuCursor::connect_launcher( ) noexcept {
+		m_input_system = frontend::find_interface< sdk::IInputSystem >( sdk::input_system( ) );
+		m_surface      = frontend::find_interface< sdk::ISurface >( sdk::vgui_surface( ) );
+
+		if( !m_input_system )
+			m_problem = "the input system's InputSystemVersion001 wasn't found";
+		else if( !m_surface )
+			m_problem = "the game's VGUI_Surface031 wasn't found";
+
+		return !m_problem;
+	}
+
 	void MenuCursor::enable( bool enabled ) noexcept {
 		if( !m_input_context )
 			return;
 
 		m_input_stack->EnableInputContext( m_input_context, enabled );
+
+		// the game's menus tell the launcher only when they change their mind, so it gets their last word back here.
+		if( m_surface && !enabled && !m_surface->IsCursorVisible( ) )
+			m_input_system->HideCursor( );
 
 		// the game's mouse look doesn't know that the cursor was free. it would take its distance from the
 		// window's centre as a turn, and the view would snap. IN_ClearStates throws that away and puts the
@@ -100,7 +125,8 @@ namespace p2sr {
 		else if( !m_events )
 			std::snprintf( buffer, size, "not installed" );
 		else
-			std::snprintf( buffer, size, "%s", m_shown ? "shown for a client screen" : "the game's" );
+			std::snprintf( buffer, size, "%s%s", m_shown ? "shown for a client screen" : "the game's",
+			               os::sdl_cursor_state( ) );
 	}
 
 	void MenuCursor::on_frame( const frame_event_t& ) {
@@ -109,8 +135,13 @@ namespace p2sr {
 
 		// most frames end here, after one call and a compare.
 		const menu_cursor_step_t step = menu_cursor_step( m_wanted( m_wanted_context ), m_shown );
-		if( step == menu_cursor_step_t::keep )
+		if( step == menu_cursor_step_t::keep ) {
+			// Linux: one of the game's menus that closes under a client screen hides the cursor.
+			if( m_shown && m_input_system )
+				m_input_system->ShowCursor( );
+
 			return;
+		}
 
 		// the first screen that wants the cursor connects it.
 		if( !m_input_context && !connect( ) ) {
@@ -120,6 +151,10 @@ namespace p2sr {
 
 		const bool show = step == menu_cursor_step_t::show;
 		enable( show );
+
+		if( show && m_input_system )
+			m_input_system->ShowCursor( );
+
 		m_shown = show;
 		console_detail( show ? "[p2sr] menu cursor: shown\n" : "[p2sr] menu cursor: back to the game\n" );
 	}

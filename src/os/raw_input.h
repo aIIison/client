@@ -390,4 +390,8 @@ namespace p2sr::os {
 	// the launcher asks for that while the game holds the mouse and m_rawinput is 1. always null on Windows, where the
 	// input system knows both. game thread.
 	void* focused_sdl_window( bool& holds_mouse ) noexcept;
+
+	// Linux: what SDL says about the cursor and the mouse, to follow another text: ", SDL: visible, mouse free". empty
+	// on Windows and before the game's window is there. game thread.
+	const char* sdl_cursor_state( ) noexcept;
 }
