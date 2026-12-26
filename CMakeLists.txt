@@ -257,6 +257,7 @@ add_executable(p2sr_tests
   tests/test_held_values.cpp
   tests/test_world_draw.cpp
   tests/test_entity_fields.cpp
+  tests/test_finished_courses.cpp
   tests/test_core.cpp
   tests/test_client.cpp
   tests/test_boot.cpp

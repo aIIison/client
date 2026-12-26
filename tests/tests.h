@@ -34,6 +34,7 @@ namespace p2sr::tests {
 	test_table_t held_values_tests( ) noexcept;
 	test_table_t world_draw_tests( ) noexcept;
 	test_table_t entity_fields_tests( ) noexcept;
+	test_table_t finished_courses_tests( ) noexcept;
 	test_table_t core_tests( ) noexcept;
 	test_table_t client_tests( ) noexcept;
 	test_table_t boot_tests( ) noexcept;

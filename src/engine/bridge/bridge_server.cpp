@@ -1,6 +1,11 @@
 #include "engine_bridge.h"
 
+#include "console.h"
+#include "game_modules.h"
+#include "interface_factory.h"
+#include "matchmaking/match_framework.h"
 #include "player_size.h"
+#include "server/game_rules.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -39,7 +44,7 @@ namespace p2sr {
 		// a coop run's start that was kept back and is due now.
 		const std::int32_t tick = m_server_globals->tickcount;
 		if( void* rules = m_run_start.due( tick ) )
-			m_StartRun.original( static_cast< sdk::CPortalMPGameRules* >( rules ) );
+			start_run( static_cast< sdk::CPortalMPGameRules* >( rules ) );
 
 		// the savestate of a level's start comes before the run's.
 		const bool rushes = m_start_hold.held( ) ? m_start_hold.hurries( tick ) : m_run_start.hurries( tick );
@@ -229,6 +234,14 @@ namespace p2sr {
 		return m_run_start.wanted( );
 	}
 
+	bool EngineBridge::run_start_waits( ) const noexcept {
+		return m_run_start.waits( );
+	}
+
+	player_state_t EngineBridge::server_player( std::int32_t player ) const noexcept {
+		return m_server_active && ( player == 0 || player == 1 ) ? m_server_players[ player ] : player_state_t{ };
+	}
+
 	std::int32_t EngineBridge::ticks_to_start( ) const noexcept {
 		const std::int32_t ticks = m_start_hold.step( current_tick( ) );
 		if( !m_start_hold.lands( ) || m_role == coop_role_t::none )
@@ -246,12 +259,49 @@ namespace p2sr {
 	}
 
 	void EngineBridge::StartRun( sdk::CPortalMPGameRules* rules ) {
-		// kept back: on_game_frame starts it when it is due.
 		EngineBridge* bridge = active( );
-		if( bridge && bridge->m_run_start.keep( rules, bridge->current_tick( ) ) )
+		if( !bridge ) {
+			m_StartRun.original( rules );
+			return;
+		}
+
+		// kept back: on_game_frame starts it when it is due.
+		if( !bridge->m_run_start.keep( rules, bridge->current_tick( ) ) )
+			bridge->start_run( rules );
+	}
+
+	bool EngineBridge::set_finished_courses( std::int32_t count ) {
+		// looked up by the first who asks for it.
+		if( count != FinishedCourses::off && m_StartRun.installed( ) && !m_finished_courses.ready( ) ) {
+			const auto                  offset = sdk::CPortalMPGameRules::IsPlayerLevelComplete.find( ).mark( 1 ).value< std::int32_t >( );
+			const sdk::InterfaceFactory matchmaking{ sdk::matchmaking( ) };
+
+			m_finished_courses.use( offset, matchmaking.get< sdk::IMatchFramework >( ) );
+		}
+
+		return m_finished_courses.want( count );
+	}
+
+	// in split screen the game's start marks every map as finished. the hub's script reads that a second later.
+	void EngineBridge::start_run( sdk::CPortalMPGameRules* rules ) {
+		m_StartRun.original( rules );
+
+		if( !m_finished_courses.on( ) || !FinishedCourses::hub( m_level.map( ) ) )
 			return;
 
-		m_StartRun.original( rules );
+		const bool splitscreen = m_engine_client && m_engine_client->IsSplitScreenActive( );
+		const int  tick        = current_tick( );
+
+		if( const char* why = m_finished_courses.write( rules, { m_level.map( ), server_here( ), splitscreen } ) ) {
+			console_print( "[p2sr] the hub's finished courses weren't set: %s, tick %d\n", why, tick );
+			return;
+		}
+
+		const int count = m_finished_courses.wanted( );
+		if( count == 0 )
+			console_print( "[p2sr] no course counts as finished in this hub, tick %d\n", tick );
+		else
+			console_print( "[p2sr] courses 1 to %d count as finished in this hub, tick %d\n", count, tick );
 	}
 
 	std::int32_t EngineBridge::portals_placed( std::int32_t number ) const noexcept {

@@ -699,6 +699,10 @@ namespace p2sr {
 		              "Game tests: read the player of splitscreen slot <0|1> the way a coop guest does (client "
 		              "entity and button commands) instead of the server's; -1 turns it off.",
 		              &client_player_command );
+		commands.add( "p2sr_debug_finished_courses",
+		              "Practice only: Solo Co-op's hub has courses 1 to <0-4> alone finished from its next start on, for "
+		              "the running game and without a match session; -1 turns it off.",
+		              &finished_courses_command );
 	}
 
 	bool DebugCommands::on( ) const noexcept {
@@ -706,7 +710,7 @@ namespace p2sr {
 	}
 
 	bool DebugCommands::stop( ) {
-		if( !on( ) && !m_event_level && !m_pause_trace )
+		if( !on( ) && !m_event_level && !m_pause_trace && !m_courses )
 			return false;
 
 		// a driven player gets their own inputs back.
@@ -725,7 +729,36 @@ namespace p2sr {
 		set_events( 0 );
 		set_pause_trace( false );
 
+		if( m_courses )
+			m_bridge.set_finished_courses( FinishedCourses::off );
+
+		m_courses = false;
+
 		return true;
+	}
+
+	// tests/game/coop_campaign_courses.ps1 reads what it prints before it loads a map.
+	void DebugCommands::finished_courses_command( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		std::int32_t  count{ };
+
+		if( !bridge || command.ArgC( ) != 2 || !whole_number( command.Arg( 1 ), count ) ) {
+			console_print( "[p2sr] p2sr_debug_finished_courses <0-4>, or -1 for off\n" );
+			return;
+		}
+
+		// off works in every mode.
+		if( count != FinishedCourses::off && !bridge->m_debug.allowed( "p2sr_debug_finished_courses" ) )
+			return;
+
+		const bool set            = bridge->set_finished_courses( count );
+		bridge->m_debug.m_courses = set && count != FinishedCourses::off;
+
+		if( bridge->m_debug.m_courses )
+			console_print( "[p2sr] p2sr_debug_finished_courses: %d from the hub's next start on\n", count );
+		else
+			console_print( set ? "[p2sr] p2sr_debug_finished_courses: off\n"
+			                   : "[p2sr] p2sr_debug_finished_courses: off, that can't be set\n" );
 	}
 
 	void DebugCommands::coop_command( const sdk::CCommand& ) {

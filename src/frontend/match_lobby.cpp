@@ -590,6 +590,46 @@ namespace p2sr {
 		return found ? complete : -1;
 	}
 
+	void MatchLobby::print_saved( print_fn_t print, void* context ) const {
+		sdk::IMatchTitle*    title   = m_framework ? m_framework->GetMatchTitle( ) : nullptr;
+		sdk::IMatchSystem*   system  = m_framework ? m_framework->GetMatchSystem( ) : nullptr;
+		sdk::IPlayerManager* players = system ? system->GetPlayerManager( ) : nullptr;
+
+		if( !print )
+			return;
+
+		if( !title || !players ||
+		    !print_saved( title->DescribeTitleDataStorage( ), players->GetLocalPlayer( 0 ), print, context ) )
+			print( context, "saved values: they can't be read" );
+	}
+
+	bool MatchLobby::print_saved( const sdk::TitleDataFieldsDescription_t* fields, sdk::IPlayerLocal* player,
+	                              print_fn_t print, void* context ) {
+		static constexpr char prefix[]{ "MP." };
+
+		if( !fields || !player )
+			return false;
+
+		for( const sdk::TitleDataFieldsDescription_t* field = fields; field->m_szFieldName; ++field ) {
+			const bool coop = std::strncmp( field->m_szFieldName, prefix, sizeof( prefix ) - 1 ) == 0;
+			if( !coop || field->m_eDataType != sdk::TitleDataFieldsDescription_t::single_bit )
+				continue;
+
+			// its offset counts bits.
+			const std::uint8_t* block = player->GetPlayerTitleData( field->m_iTitleDataBlock );
+			if( !block || field->m_numBytesOffset < 0 )
+				return false;
+
+			const bool set = ( block[ field->m_numBytesOffset / 8 ] & ( 1u << ( field->m_numBytesOffset % 8 ) ) ) != 0;
+
+			char line[ 96 ];
+			std::snprintf( line, sizeof( line ), "saved %s %d", field->m_szFieldName, set ? 1 : 0 );
+			print( context, line );
+		}
+
+		return true;
+	}
+
 	void MatchLobby::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
