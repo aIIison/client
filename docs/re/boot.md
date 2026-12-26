@@ -171,7 +171,10 @@ more when the new game takes its mode back. Borderless and windowed games don't 
   the display hangs.
 - With `-exclusivefs` the display mode ends with the old game, and the cover keeps the old mode's
   size. Without it the game's fullscreen is a borderless window.
-- Checked hidden under Xvfb, without a window manager. Not checked on GNOME, KDE, sway or gamescope.
+- Checked hidden under Xvfb without a window manager. On Ubuntu 26.04,
+  `tests/game/game_restart.ps1` logged the cover opening before exit and closing when the
+  next boot screen appeared. The restart into Practice reached the map in 13.1 seconds.
+  Placement on GNOME, KDE, sway and Gamescope remains unchecked.
 
 The resume (`loading/resume.h`) keeps each player's position, angles and velocity. A switch
 into Practice starts the map and, once the server runs it, teleports the players back with the

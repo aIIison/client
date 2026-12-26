@@ -1173,7 +1173,10 @@ The fields in `server.so`'s data maps are in [entity_fields.md](entity_fields.md
   (`tests/game/world_view.cfg`, Windows, hidden copy at 1280x720), a point 200 units along the
   player's view projected to exactly `640 360`, and the centre's ray started 7 units ahead of the
   eye (the near plane) and pointed along the view.
-- **Status:** verified in the game on Windows; Linux static only.
+- **Linux (#2013).** In a hidden 640×360 game, the same point projected to `320 180`.
+  The centre ray started at `-160 -505 1024`, seven units from the eye at `-160 -512 1024`,
+  and pointed along +Y.
+- **Status:** verified in game on Windows and Linux.
 
 ## Key bindings and the video mode (#154)
 
