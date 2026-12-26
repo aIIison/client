@@ -24,6 +24,16 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · A whole AMC run with the recorded partner
+**Decision:** the recorded partner plays whole Cooperative: All Main Courses runs. There it always adapts to the player,
+without the Exact choice, and it behaves like a real coop partner: it recovers from its own mistakes and from the
+player's. As no AMC run is perfect, it plays each level's best segment out of about the first 10 runs of speedrun.com's
+board, never challenge mode demos, whose routes differ. PortalRex and betsruner build it.
+**Means:** [#2016](https://github.com/aIIison/client/issues/2016), planned in `docs/recorded-partner-plan.md`. It replaces
+"No full coop run (AMC) with the recorded partner for now" (2026-12-21). For AMC it also replaces "A partner that fell
+stays down" and "no second try" (2026-12-22), which stay as they are in challenge mode. The work goes to `main`, not to a
+branch of its own.
+
 ### 2026-12-26 · maintainer · All of the code follows the written rules
 **Decision:** every folder is checked against docs/style.md, and what breaks it is fixed. A value of the engine's, such as
 a signon state, is declared in `src/source_sdk/` with Valve's name and used from there.
@@ -3387,15 +3397,14 @@ replaced decision appears only in its current form.
 - It trusts the player: the measure is the record's pace, a wait ends as soon as what it waits for is there, and none is added for a player who is behind. [12-22](decisions-archive.md#2026-12-22--maintainer--the-partner-trusts-the-player-like-a-challenge-mode-partner-does) (also 12-20)
 - One scan of the run finds what each robot uses of the other's; the partner keeps it, times itself to it or waits until the player is ready. [12-21](decisions-archive.md#2026-12-21--maintainer--one-relation-scan-instead-of-a-hold-per-mechanic) (also 12-21)
 - It plays only the record's route; on another it stands and says what it needs. [12-22](decisions-archive.md#2026-12-22--maintainer--the-partner-only-has-to-play-the-records-route)
-- After a fall it stays down until a run start, a restart or a savestate load; it takes no damage, and no second try is built. [12-22](decisions-archive.md#2026-12-22--maintainer--a-partner-that-fell-stays-down) (also 12-22)
+- In challenge mode it stays down after a fall until a run start, a restart or a savestate load; it takes no damage, and no second try is built. [12-22](decisions-archive.md#2026-12-22--maintainer--a-partner-that-fell-stays-down) (also 12-22)
 - No meeting points, no catch up, no savestates at them; a stuck partner isn't moved on. The chat and the Splits tab show its waits, in Practice mode. [12-22](decisions-archive.md#2026-12-22--maintainer--meeting-points-are-removed) (also 12-21, 12-19)
 - Partner timing is Adaptive (default) or Exact, by those names everywhere (saved as `adaptive`, `strict`); Exact never waits. [12-21](decisions-archive.md#2026-12-21--maintainer--partner-timing-reads-adaptive--exact-setting-rows-grow-to-fit) (also 12-20)
 - A player's portal counts for the partner when its opening overlaps the run's portal, on the same surface. [12-19](decisions-archive.md#2026-12-19--maintainer--a-runners-portal-counts-for-the-partners-wait-anywhere-over-the-runs)
 - Every coop chamber's record pair has to finish with either robot as the partner; stalls are fixed at their cause, never per map or with faked game events. [12-20](decisions-archive.md#2026-12-20--maintainer--recorded-partner-finishes-every-coop-chamber-on-both-sides) (also 12-20)
 - It is tested against more than its own recording: players driven by other people's runs, in the game. The simulator is dropped (#1564, 2026-12-22). [12-21](decisions-archive.md#2026-12-21--maintainer--a-better-way-to-test-the-partner-than-its-own-recording)
 - In Exact it is placed on its run every tick, as p2-practice does, with the game's own movement on; without the placement there is no partner. [12-14](decisions-archive.md#2026-12-14--maintainer--the-recorded-partner-plays-like-p2-practice-with-nothing-left-of-the-old-drive) (also 12-14, 12-12)
-- A full coop run (AMC) with it isn't planned for now; `recorded-partner-plan.md` keeps the start of it (partner sets from speedrun.com, starts at a course or a level). [12-21](decisions-archive.md#2026-12-21--maintainer--no-full-coop-run-amc-with-the-recorded-partner-for-now) (also 12-19)
-- Its work goes on the `recorded-partner` branch, whose PRs merge on a passing local build; it goes to main once the maintainer has tried it. [12-19](decisions-archive.md#2026-12-19--maintainer--the-recorded-partner-work-goes-on-its-own-branch) (also 12-19)
+- A whole AMC run with it is being built: adaptive only, with recoveries, on the best segments of the board's top runs (2026-12-26, above); starts at the Calibration Course, a course or a level. [12-19](decisions-archive.md#2026-12-19--maintainer--full-run-practice-starts-at-a-course-or-a-level-never-in-the-hub) (also 12-19)
 
 ### Demos
 - Demos carry the client's data in the moderators' Plugin Demo Data format, every file signed by the client. A player's `record` file is signed in place (the one write into the game folder). [12-11](#2026-12-11--maintainer--demos-follow-the-moderators-plugin-demo-data-format) (also 12-10, 12-02)
