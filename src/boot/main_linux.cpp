@@ -149,7 +149,7 @@ namespace p2sr::boot {
 				if( game.empty( ) )
 					return false;
 
-				command.insert( command.begin( ), game + "/portal2.sh" );
+				add_linux_game( command, game );
 				game_index = 0;
 				write_log( "[p2sr] game from Steam's libraries: %s", game.c_str( ) );
 

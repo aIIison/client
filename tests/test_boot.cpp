@@ -181,11 +181,18 @@ namespace p2sr::tests {
 			if( boot::linux_game_index( command ) != 1 )
 				return false;
 
-			command.insert( command.begin( ), "/s/Portal 2/portal2.sh" );
+			boot::add_linux_game( command, "/s/Portal 2" );
 			boot::add_default_switches( command, 0 );
 
-			if( command != std::vector< std::string >{ "/s/Portal 2/portal2.sh", "-novid", "-nomenuvid", "-vulkan",
-			                                           "-p2sr_safe" } )
+			if( command != std::vector< std::string >{ "/s/Portal 2/portal2.sh", "-novid", "-nomenuvid", "-vulkan", "-game",
+			                                           "portal2", "-p2sr_safe" } )
+				return false;
+
+			// a game of the player's own choice stays the only one.
+			command = { "-GAME", "a_mod" };
+			boot::add_linux_game( command, "/s/Portal 2" );
+
+			if( command != std::vector< std::string >{ "/s/Portal 2/portal2.sh", "-GAME", "a_mod" } )
 				return false;
 
 			// with Steam's runtime in front, the game is third.

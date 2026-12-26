@@ -292,6 +292,13 @@ launches.
   So the game runs in a container (pressure-vessel) with the soldier runtime and the scout libraries on top. That is
   Steam's default for native games since autumn 2024; its switch `-compat-force-slr off` turns it off. The first `p2sr`
   runs outside of it and becomes this line.
+- **Without `%command%`** (the applications menu, or `p2sr` as a non-Steam game) `p2sr` puts `portal2.sh` in front by
+  itself and adds `-game portal2` (`add_linux_game`, #2009). Without a `-game` the engine ends with "Setup file
+  'GameInfo.txt' doesn't exist in subdirectory 'hl2'" (`observed`, not traced in `launcher.so`); Windows needs none.
+  `-steam` is left out on both. Seen in WSL (2026-12-26, `portal2.sh` unchanged): the menu entry's command and a
+  non-Steam game in Steam, in and out of its container, all reach a level.
+- **Outside of the container** the game uses the system's own 32-bit libraries. Where `libuuid.so.1`, `libpng12.so.0`
+  or `libopenal.so.1` is missing, it ends with "Unable to load module engine.so!" or `vguimatsurface.so`.
 - **In the container:** the processes, the network, `/tmp`, `/dev/shm`, the home folder and the environment are the
   host's, `LD_PRELOAD` included. The file system view (mount namespace) is its own.
 - **A restart from the game** (`src/os/relaunch_linux.cpp`): the core starts `p2sr` again as a child of the game, so that
