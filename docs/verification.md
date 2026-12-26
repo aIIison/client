@@ -337,14 +337,14 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x01` record, continued | u8 count, then entries: more of the record just before | when the record needs more than one message (2048 bytes) |
 | `0x02` variable | name, value (SAR's 0x02) | the variables a demo records that aren't at their default, at the start; each change |
 | `0x08` pause | u32 ticks it lasted, u8 timed (SAR's 0x08), u32 ticks the fullgame timer counted for it (#1341; absent before) | when a pause ends |
-| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment; only its time when they don't fit one message (2048 bytes) | at a finished run |
+| `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end); only its time when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
 | `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
 | `0x20` client | u32 CRC-32 of the client's binaries, build (`release` or `development`), version | at the start |
 | `0x21` mode | `run` or `practice` | at the start; each change |
 | `0x22` run status | the worst status of the rows in effect | at the start; each change |
 | `0x23` feature | row name, `<value> <active\|off\|unavailable> <run status>` | every row at the start; each change |
-| `0x24` timer | `<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>` (start, split, pause, resume, finish, reset) | as they happen; a run's start before the recording waits for it |
+| `0x24` timer | `<event> <yyyy-mm-dd hh:mm:ss.mmm> UTC <fields>` (start, split, pause, resume, finish, reset) | as they happen; one from before the recording, or from between two of its files, waits for the next file. A fullgame run has one finish or reset, its timer's: a level's end or a reload is none |
 | `0x25` badge | the run badge's level class, its reasons (`; ` between them, or `none`) | at the start; each change |
 | `0x26` test mode | `on` in a game test run (`-p2sr_test`), else `off` | at the start |
 | `0x27` setting | name, value (a toggle `0`/`1`, a number, a colour or a choice's id as stored) | every client setting below at the start; each change |

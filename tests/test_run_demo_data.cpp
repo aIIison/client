@@ -1,0 +1,466 @@
+#include "demo_support.h"
+#include "demos/demo_stamps.h"
+#include "demos/demos.h"
+#include "demos/stamp_format.h"
+#include "events.h"
+#include "files.h"
+#include "fullgame/fullgame.h"
+#include "fullgame_test_support.h"
+#include "os.h"
+#include "test_demo_files.h"
+#include "test_support.h"
+#include "tests.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
+
+// what the demos of a whole run say about it: the real timer, recording and demo data on one source of events.
+namespace p2sr::tests {
+	namespace {
+		namespace fs = std::filesystem;
+
+		using entries_t = std::vector< std::string >;
+
+		// -- a game that plays a run --
+
+		// the engine's recorder, for the recording and the data in it: a file per level.
+		class RunRecorder final : public demos::DemoRecorder, public demos::StampSink {
+		public:
+			explicit RunRecorder( std::string folder ) : m_folder( std::move( folder ) ) {
+			}
+
+			bool start( const char* ) override {
+				m_recording = true;
+				return true;
+			}
+
+			void stop( ) override {
+				const bool without_file = m_recording && !m_open;
+				m_recording             = false;
+
+				if( m_open )
+					close( false );
+				else if( without_file )
+					undone( );
+			}
+
+			void set_recording_listener( const recording_listener_t& listener ) override {
+				m_demos = listener;
+			}
+
+			bool ready( ) override {
+				return m_open;
+			}
+
+			bool write( const void* data, std::size_t size ) override {
+				add_custom( m_bytes, m_tick, static_cast< const std::uint8_t* >( data ), size );
+				return true;
+			}
+
+			void visit_variables( variable_fn_t, void* ) override {
+			}
+
+			void set_variable_listener( variable_fn_t, void* ) override {
+			}
+
+			void set_file_listener( const file_listener_t& listener ) override {
+				m_stamps = listener;
+			}
+
+			// the next level's sign-on closes the file.
+			void sign_on_new( ) {
+				if( m_open )
+					close( true );
+			}
+
+			// the full update opens the next one: the data hears of it first, as in the client.
+			void full_update( ) {
+				if( !m_recording || m_open )
+					return;
+
+				m_open  = true;
+				m_bytes = demo_bytes( "sp_a1_intro1", 60 );
+				m_stamps.m_ready( m_stamps.m_context );
+
+				if( m_demos.m_opened )
+					m_demos.m_opened( m_demos.m_context );
+			}
+
+		private:
+			void close( bool continues ) {
+				m_open = false;
+
+				const std::string path = m_folder + "/" + std::to_string( ++m_files ) + ".dem";
+				add_frame( m_bytes, 7, m_tick );
+				write_file( path, std::string( m_bytes.begin( ), m_bytes.end( ) ) );
+
+				if( m_stamps.m_closed )
+					m_stamps.m_closed( m_stamps.m_context, path.c_str( ), continues );
+
+				if( m_demos.m_closed )
+					m_demos.m_closed( m_demos.m_context, path.c_str( ), continues );
+			}
+
+			void undone( ) {
+				if( m_stamps.m_undone )
+					m_stamps.m_undone( m_stamps.m_context );
+
+				if( m_demos.m_undone )
+					m_demos.m_undone( m_demos.m_context, "" );
+			}
+
+			std::string                 m_folder;
+			std::vector< std::uint8_t > m_bytes;
+			std::int32_t                m_tick{ 2 };
+			int                         m_files{ };
+			bool                        m_recording{ };
+			bool                        m_open{ };
+			recording_listener_t        m_demos{ };
+			file_listener_t             m_stamps{ };
+		};
+
+		// when a load's file opens: before the client hears of the map, as in the game, or after.
+		enum class file_opens_t {
+			before_map,
+			after_map
+		};
+
+		std::int64_t g_run_start{ };
+
+		struct played_run_t {
+			explicit played_run_t( const char* name, file_opens_t opens ) : m_folder( name ), m_opens( opens ) {
+			}
+
+			// the demos and their data hear of each event before the timer, as in the client.
+			bool install( const char* category ) {
+				demos::stamps_sources_t data{ };
+				data.m_events         = &m_game.m_events;
+				data.m_sink           = &m_recorder;
+				data.m_client_library = os::executable_path( );
+				data.m_files          = &m_demos.files( );
+				data.m_state          = []( void*, demos::stamp_state_t& ) {};
+
+				demos::demos_sources_t recording{ };
+				recording.m_events    = &m_game.m_events;
+				recording.m_recorder  = &m_recorder;
+				recording.m_folder    = m_folder.file( "demos" );
+				recording.m_unix_time = []( ) { return ++g_run_start; };
+
+				g_run_start = 1700000000;
+
+				return m_data.install( data ) && m_demos.install( recording ) && m_game.install( nullptr ) &&
+				       m_game.m_timer.set_category( category, false );
+			}
+
+			// a load, from the level's sign-on to its first frame.
+			void load( const char* map, std::int32_t tick ) {
+				m_game.m_state.m_loading = true;
+				m_game.frame( 7 );
+				m_recorder.sign_on_new( );
+
+				if( m_opens == file_opens_t::before_map )
+					m_recorder.full_update( );
+
+				std::snprintf( m_game.m_state.m_map, sizeof( m_game.m_state.m_map ), "%s", map );
+				m_game.m_events.dispatch( map_loaded_event_t{ map } );
+				m_recorder.full_update( );
+
+				// the level runs. a recording that starts with it opens its file a few ticks later.
+				m_game.m_state.m_loading = false;
+				m_game.m_events.dispatch( level_start_event_t{ map, tick } );
+				m_recorder.full_update( );
+				m_game.frame( tick );
+			}
+
+			// the run's first map: 100 ticks of Container Ride.
+			void play_ride( ) {
+				load( "sp_a1_intro1", 0 );
+				m_game.input( "camera_intro", "TeleportToView", "", 10 );
+				m_game.level_end( 110 );
+			}
+
+			// each demo's timer entries and result, in play order; "unreadable" for a demo that doesn't verify.
+			std::vector< entries_t > told( );
+
+			// the demos of every run so far, in play order.
+			std::vector< std::string > files( );
+
+			TempFolder        m_folder;
+			file_opens_t      m_opens;
+			fullgame_rig_t    m_game;
+			RunRecorder       m_recorder{ m_folder.path( ) };
+			demos::Demos      m_demos;
+			demos::DemoStamps m_data;
+		};
+
+		// -- what its demos say --
+
+		std::vector< std::string > played_run_t::files( ) {
+			m_data.flush_hashes( );
+			m_demos.flush( );
+
+			std::vector< std::string > found;
+			std::error_code            error;
+			const fs::path             runs = fs::u8path( m_folder.file( "demos" ) ) / "fullgame";
+
+			for( const auto& entry : fs::recursive_directory_iterator( runs, error ) ) {
+				if( entry.path( ).extension( ) == ".dem" )
+					found.push_back( entry.path( ).u8string( ) );
+			}
+
+			std::sort( found.begin( ), found.end( ) );
+
+			return found;
+		}
+
+		// "<event> <date and time> UTC <fields>" without the time.
+		std::string without_time( const std::string& value ) {
+			const std::size_t event = value.find( ' ' );
+			const std::size_t utc   = value.find( " UTC " );
+
+			if( event == std::string::npos || utc == std::string::npos )
+				return value;
+
+			return value.substr( 0, event ) + value.substr( utc + 4 );
+		}
+
+		std::vector< entries_t > played_run_t::told( ) {
+			std::vector< entries_t > demos;
+
+			for( const std::string& file : files( ) ) {
+				entries_t&             entries = demos.emplace_back( );
+				demos::stamp::report_t report;
+
+				if( !demos::stamp::read_file( file, report ) || !demos::stamp::valid( report ) )
+					entries.emplace_back( "unreadable" );
+
+				for( const demos::stamp::entry_t& entry : report.m_entries ) {
+					if( entry.m_type == demos::stamp::message_timer )
+						entries.push_back( without_time( entry.m_value ) );
+					else if( entry.m_type == demos::stamp::message_speedrun )
+						entries.push_back( "result: " + entry.m_value );
+				}
+			}
+
+			return demos;
+		}
+
+		// says what the demos have when it isn't what was expected.
+		bool told_as( const std::vector< entries_t >& told, const std::vector< entries_t >& expected ) {
+			if( told == expected )
+				return true;
+
+			for( std::size_t demo = 0; demo < told.size( ); ++demo ) {
+				for( const std::string& entry : told[ demo ] )
+					std::printf( "  demo %zu: %s\n", demo + 1, entry.c_str( ) );
+			}
+
+			return false;
+		}
+
+		const entries_t ride_demo{ "start fullgame 10 fullgame:sp sp_a1_intro1" };
+
+		// -- the runs --
+
+		// the moon shot ends the run on its last split: that split is in the last demo with the finish and the one
+		// result, which has a time per demo.
+		bool moon_shot_told( file_opens_t opens ) {
+			played_run_t run{ "run_data_moon", opens };
+
+			if( !run.install( "sp" ) )
+				return false;
+
+			run.play_ride( );
+			run.load( "sp_a4_finale4", 0 );
+			run.m_game.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+
+			const entries_t last{ "split fullgame 0 100 100 Container Ride", "split fullgame 1 190 90 Finale 4",
+			                      "finish fullgame 190",
+			                      "result: Container Ride 100, Finale 4 90; total 190 ticks" };
+
+			if( !told_as( run.told( ), { ride_demo, last } ) )
+				return false;
+
+			// playing the run reads its demos' times from that result.
+			const std::string           bytes = read_text( run.files( ).back( ) );
+			const auto*                 data  = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
+			std::vector< std::int32_t > times;
+
+			return demos::stamp::run_segments( data, bytes.size( ), times ) &&
+			       times == std::vector< std::int32_t >{ 100, 90 };
+		}
+
+		bool test_moon_shot_told( ) {
+			return moon_shot_told( file_opens_t::before_map ) && moon_shot_told( file_opens_t::after_map );
+		}
+
+		// a chapter's run is over once the next map loads. a death's reload in it is no reset.
+		bool chapter_told( file_opens_t opens ) {
+			played_run_t run{ "run_data_chapter", opens };
+
+			if( !run.install( "sp_ch2" ) )
+				return false;
+
+			run.load( "sp_a2_laser_intro", 0 );
+			run.m_game.level_end( 20 );
+			run.load( "sp_a2_laser_intro", 0 );
+			run.m_game.level_end( 30 );
+
+			for( const char* map : { "sp_a2_laser_stairs", "sp_a2_dual_lasers", "sp_a2_laser_over_goo",
+			                         "sp_a2_catapult_intro", "sp_a2_trust_fling", "sp_a2_pit_flings",
+			                         "sp_a2_fizzler_intro" } ) {
+				run.load( map, 0 );
+				run.m_game.level_end( 50 );
+			}
+
+			run.load( "sp_a2_sphere_peek", 0 );
+
+			// the timer ended it at 400, and its last demo says so.
+			const std::vector< entries_t > told = run.told( );
+
+			if( run.m_game.m_timer.ticks( ) != 400 || told.size( ) != 10 || told.back( ).size( ) != 3 )
+				return told_as( told, { } );
+
+			const entries_t& last  = told.back( );
+			const bool       ended = last[ 0 ] == "split fullgame 7 400 50 Fizzler Intro" &&
+			                   last[ 1 ] == "finish fullgame 400" &&
+			                   last[ 2 ].find( "Fizzler Intro 50; total 400 ticks" ) != std::string::npos;
+
+			// the demos before it have the start and the other splits, and no end.
+			std::size_t entries = 0;
+
+			for( std::size_t demo = 0; demo + 1 < told.size( ); ++demo )
+				entries += told[ demo ].size( );
+
+			return ( ended && entries == 8 ) || told_as( told, { } );
+		}
+
+		bool test_chapter_told( ) {
+			return chapter_told( file_opens_t::before_map ) && chapter_told( file_opens_t::after_map );
+		}
+
+		// a coop run's level counts to its transition: the end of its video, 150 ticks later, is no reset.
+		bool test_coop_run_told( ) {
+			played_run_t run{ "run_data_coop", file_opens_t::before_map };
+			Events&      events = run.m_game.m_events;
+			events.set_available( event_t::coop_level_resume, true );
+			events.set_available( event_t::coop_level_transition, true );
+			run.m_game.m_state.m_coop_role = coop_role_t::host;
+
+			if( !run.install( "coop_amc" ) )
+				return false;
+
+			// the calibration course, then the vault's film.
+			run.load( "mp_coop_start", 0 );
+			events.dispatch( coop_level_resume_event_t{ "mp_coop_start", 5 } );
+			run.m_game.input( "teleport_start", "Enable", "", 10 );
+			transition( run.m_game, 110 );
+			run.m_game.level_end( 260 );
+
+			run.load( "mp_coop_paint_longjump_intro", 0 );
+			events.dispatch( coop_level_resume_event_t{ "mp_coop_paint_longjump_intro", 10 } );
+			run.m_game.input( "vault-movie_outro", "PlayMovieForAllPlayers", "", 100 );
+
+			return told_as( run.told( ),
+			                { { "start fullgame 10 fullgame:coop_amc mp_coop_start" },
+			                  { "split fullgame 0 100 100 Calibration Course",
+			                    "split fullgame 1 190 90 Vault Entrance", "finish fullgame 190",
+			                    "result: Calibration Course 100, Vault Entrance 90; total 190 ticks" } } );
+		}
+
+		// a reset on the second map is told there, once and without a result, and nothing of the run is in the next one.
+		bool test_reset_told( ) {
+			played_run_t run{ "run_data_reset", file_opens_t::before_map };
+
+			if( !run.install( "sp" ) )
+				return false;
+
+			run.play_ride( );
+			run.load( "sp_a1_intro2", 0 );
+			run.m_game.frame( 90 );
+			run.m_game.m_timer.reset_run( );
+			run.m_game.level_end( 95 );
+
+			// the next attempt, finished.
+			run.play_ride( );
+			run.load( "sp_a4_finale4", 0 );
+			run.m_game.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 40 );
+
+			return told_as( run.told( ),
+			                { ride_demo,
+			                  { "split fullgame 0 100 100 Container Ride", "reset fullgame 190" },
+			                  ride_demo,
+			                  { "split fullgame 0 100 100 Container Ride", "split fullgame 1 140 40 Finale 4",
+			                    "finish fullgame 140",
+			                    "result: Container Ride 100, Finale 4 40; total 140 ticks" } } );
+		}
+
+		// a reset during a load is told by the file the load opens. a load given up has no file for it.
+		bool test_reset_in_load_told( ) {
+			played_run_t run{ "run_data_reset_load", file_opens_t::before_map };
+
+			if( !run.install( "sp" ) )
+				return false;
+
+			run.play_ride( );
+			run.m_recorder.sign_on_new( );
+			run.m_game.m_timer.reset_run( );
+			const bool waits = run.m_demos.in_run( );
+			run.load( "sp_a1_intro2", 0 );
+			const bool over = !run.m_demos.in_run( ) && run.m_demos.recording( );
+			run.m_game.level_end( 50 );
+
+			run.play_ride( );
+			run.m_recorder.sign_on_new( );
+			run.m_game.m_timer.reset_run( );
+			run.m_recorder.stop( );
+			const bool given_up = !run.m_demos.in_run( ) && !run.m_demos.recording( );
+
+			if( !( waits && over && given_up ) )
+				std::printf( "  waits=%d over=%d given_up=%d\n", waits, over, given_up );
+
+			const bool told = told_as( run.told( ), { ride_demo, { "reset fullgame 100" }, ride_demo } );
+
+			return waits && over && given_up && told;
+		}
+
+		// a chamber's attempt in the middle of a run ends with its level, and the run goes on.
+		bool test_attempt_in_run_told( ) {
+			played_run_t run{ "run_data_attempt", file_opens_t::before_map };
+
+			if( !run.install( "sp" ) )
+				return false;
+
+			run.play_ride( );
+			run.load( "sp_a4_finale4", 0 );
+			run.m_game.m_events.dispatch(
+			    timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a4_finale4", "cm", 0 } );
+			run.m_game.level_end( 20 );
+			run.load( "sp_a4_finale4", 0 );
+			run.m_game.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 90 );
+
+			const std::vector< entries_t > told  = run.told( );
+			const bool                     ended = !told.empty( ) && !told.back( ).empty( ) &&
+			                   told.back( ).back( ) == "result: Container Ride 100, Finale 4 110; total 210 ticks";
+
+			return ended || told_as( told, { } );
+		}
+
+		constexpr test_t tests[]{
+		    { "run demo data moon shot", test_moon_shot_told },
+		    { "run demo data chapter", test_chapter_told },
+		    { "run demo data coop", test_coop_run_told },
+		    { "run demo data reset", test_reset_told },
+		    { "run demo data reset in a load", test_reset_in_load_told },
+		    { "run demo data attempt in a run", test_attempt_in_run_told },
+		};
+	}
+
+	test_table_t run_demo_data_tests( ) noexcept {
+		return make_table( tests );
+	}
+}

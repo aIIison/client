@@ -49,6 +49,7 @@ namespace p2sr::demos {
 		if( m_sources.m_recorder ) {
 			DemoRecorder::recording_listener_t listener{ };
 			listener.m_context      = this;
+			listener.m_opened       = member_callback< &Demos::file_opened >;
 			listener.m_closed       = member_callback< &Demos::file_closed >;
 			listener.m_undone       = member_callback< &Demos::recording_undone >;
 			listener.m_brought_back = member_callback< &Demos::recording_brought_back >;
@@ -191,6 +192,18 @@ namespace p2sr::demos {
 		// whatever the recorder said of it, it is over.
 		m_recording     = false;
 		m_run_recording = false;
+		m_between_files = false;
+	}
+
+	// the engine opened a file of the recording that runs. a run that ended before it has its end in this one.
+	void Demos::file_opened( ) {
+		m_between_files = false;
+
+		if( !m_run_ends )
+			return;
+
+		end_recording( );
+		end_run( m_run_end_ticks );
 	}
 
 	// the engine closed one of our recording's files: the level's file of a recording that goes on into the next
@@ -214,9 +227,14 @@ namespace p2sr::demos {
 	void Demos::recording_undone( const char* path ) {
 		m_recording     = false;
 		m_run_recording = false;
+		m_between_files = false;
 
 		if( path[ 0 ] )
 			m_files.post( [ file = std::string{ path } ] { DemoFolder::discard( file ); } );
+
+		// no next file comes for a run that waited for one.
+		if( m_run_ends )
+			end_run( m_run_end_ticks );
 	}
 
 	// a savestate load went back to an attempt whose demo is filed already: from here on it is another attempt, with a
@@ -285,7 +303,8 @@ namespace p2sr::demos {
 
 	// the run ended: its demos go into the index as one attempt, a PB when it beat the last one.
 	void Demos::end_run( std::int32_t ticks ) {
-		m_run = false;
+		m_run      = false;
+		m_run_ends = false;
 
 		if( m_run_files == 0 )
 			return;
@@ -486,6 +505,8 @@ namespace p2sr::demos {
 		// the finished demo stays: Watch demo plays it once the panel left the map.
 		if( !m_run_recording )
 			stop_recording( );
+
+		m_between_files = m_run_recording;
 	}
 
 	// -- a fullgame or chapter run --
@@ -497,8 +518,11 @@ namespace p2sr::demos {
 			return;
 		}
 
-		// a new run without the last one's end: that one was reset.
-		if( m_run )
+		// a new run without the last one's end: that one was reset. one that still waited for its last file leaves the
+		// file to this run, whose start is held for it too.
+		if( m_run_ends )
+			end_run( m_run_end_ticks );
+		else if( m_run )
 			reset_run( );
 
 		m_run            = true;
@@ -518,6 +542,9 @@ namespace p2sr::demos {
 		if( event.m_timer != timer_kind_t::fullgame || !m_run )
 			return;
 
+		if( end_with_next_file( event.m_ticks ) )
+			return;
+
 		if( m_run_recording )
 			stop_recording( );
 
@@ -525,8 +552,22 @@ namespace p2sr::demos {
 	}
 
 	void Demos::on_run_reset( const timer_reset_event_t& event ) {
-		if( event.m_timer == timer_kind_t::fullgame && m_run )
+		if( event.m_timer != timer_kind_t::fullgame || !m_run )
+			return;
+
+		if( !end_with_next_file( -1 ) )
 			reset_run( );
+	}
+
+	// between two files no demo takes the run's end: the recording goes on until the next one has it.
+	bool Demos::end_with_next_file( std::int32_t ticks ) {
+		if( !m_run_recording || !m_between_files )
+			return false;
+
+		m_run_ends      = true;
+		m_run_end_ticks = ticks;
+
+		return true;
 	}
 
 	// a reset run keeps what it recorded until now.

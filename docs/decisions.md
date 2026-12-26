@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · A full game run's demos tell how the run really ended
+**Decision:** a level's end no longer ends a full game or chapter run in its demos' data. The run's finish or reset is
+there once, as the live timer has it, and only a finished run has a result: in its last demo, with the timer's splits and
+nothing after the last one. Challenge Mode attempts end as before. A second change adds the splits so far to each further
+demo and one ID per run, shared by both coop partners.
+**Means:** issue 1974, first part. A run that ends during a load goes on recording until the next level's file opens, so the
+end has a demo to be in. Demos recorded before keep the wrong reset: nothing repairs them.
+
 ### 2026-12-26 · maintainer · The Workshop page's card tells what a map is
 **Decision:** the marked map's card shows more than its name: the author's description, the facts Steam has about the map,
 and what players wrote under it. The player's own thumbs down is orange, so it can't be taken for the blue thumbs up.

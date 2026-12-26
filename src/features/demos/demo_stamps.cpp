@@ -194,11 +194,15 @@ namespace p2sr::demos {
 
 	// -- writing one message --
 
+	bool DemoStamps::takes_data( ) const {
+		return m_recording && m_stamping && m_sources.m_sink->ready( );
+	}
+
 	void DemoStamps::write( const stamp::MessageWriter& message ) {
 		if( !m_recording || !message.ok( ) )
 			return;
 
-		if( m_stamping && m_sources.m_sink->ready( ) )
+		if( takes_data( ) )
 			write_now( message );
 		else
 			hold( message );
@@ -277,14 +281,14 @@ namespace p2sr::demos {
 
 	// what waited for this file.
 	void DemoStamps::write_held( ) {
-		// the timer's entries from before the recording.
+		// the timers' messages from before the recording, or from between two files.
 		for( std::size_t index = 0; index < m_pending_count; ++index )
-			write( stamp::text_message( stamp::message_timer, m_pending[ index ].m_text ) );
+			write_now( m_pending[ index ] );
 
 		m_pending_count = 0;
 
 		// the save the run going started from.
-		if( m_running && m_has_run_save )
+		if( m_fullgame.m_running && m_has_run_save )
 			write( m_run_save );
 
 		// the messages from between two files.
@@ -325,6 +329,11 @@ namespace p2sr::demos {
 
 	void DemoStamps::recording_ended( ) {
 		m_sources.m_sink->set_variable_listener( nullptr, nullptr );
+
+		// what waited for its next file is stale. what waits for a first one stays.
+		if( m_recording )
+			m_pending_count = 0;
+
 		m_recording    = false;
 		m_paused       = false;
 		m_queued_count = 0;
@@ -556,12 +565,21 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::on_restart( const restart_event_t& ) {
-		speedrun( false, m_tick - m_start_tick );
+		attempt_left( );
 	}
 
 	void DemoStamps::on_level_end( const level_end_event_t& ) {
-		speedrun( false, m_tick - m_start_tick );
-		m_pending_count = 0;
+		attempt_left( );
+
+		// a run's messages between two files wait for the next one.
+		if( !m_recording )
+			m_pending_count = 0;
+	}
+
+	// a restart or the level's end is a reset of a chamber's attempt, at the game's tick: the demos feature stops the
+	// recording there, before the timer says so. a fullgame run goes on until its own timer ends it.
+	void DemoStamps::attempt_left( ) {
+		speedrun( timer_kind_t::challenge_mode, false, m_tick - m_challenge.m_start_tick );
 	}
 
 	// the game quits: the engine stopped a recording still running just before, and its signature is appended
@@ -577,20 +595,28 @@ namespace p2sr::demos {
 
 	// -- the timer --
 
-	// a timer entry now, or once a recording takes custom data.
+	// a timer entry.
 	void DemoStamps::timer_entry( const char* event, const char* fields ) {
 		char text[ 256 ]{ };
 		stamp::timer_text( text, sizeof( text ), event, m_sources.m_unix_milliseconds( ), fields );
 
-		if( m_recording ) {
-			write( stamp::text_message( stamp::message_timer, text ) );
+		timer_message( stamp::text_message( stamp::message_timer, text ) );
+	}
+
+	// now, or once a demo takes data. these wait apart from the other messages, whose number could push out a run's end.
+	void DemoStamps::timer_message( const stamp::MessageWriter& message ) {
+		if( !message.ok( ) )
+			return;
+
+		if( takes_data( ) ) {
+			write_now( message );
 			return;
 		}
 
 		if( m_pending_count == max_pending )
 			drop_oldest( m_pending, m_pending_count );
 
-		copy_text( m_pending[ m_pending_count++ ].m_text, text );
+		m_pending[ m_pending_count++ ] = message;
 	}
 
 	void DemoStamps::on_timer_start( const timer_start_event_t& event ) {
@@ -598,11 +624,11 @@ namespace p2sr::demos {
 		if( !m_recording )
 			m_pending_count = 0;
 
-		m_running       = true;
-		m_timer         = event.m_timer;
-		m_segment_count = 0;
-		m_split_ticks   = 0;
-		m_start_tick    = event.m_tick;
+		run_t& run          = event.m_timer == timer_kind_t::fullgame ? m_fullgame : m_challenge;
+		run.m_running       = true;
+		run.m_segment_count = 0;
+		run.m_split_ticks   = 0;
+		run.m_start_tick    = event.m_tick;
 
 		char fields[ 200 ]{ };
 		std::snprintf( fields, sizeof( fields ), "%s %d %s %s", timer_name( event.m_timer ),
@@ -610,14 +636,14 @@ namespace p2sr::demos {
 		               text_or_empty( event.m_map ) );
 		timer_entry( "start", fields );
 
-		run_save_start( );
+		if( event.m_timer == timer_kind_t::fullgame )
+			run_save_start( );
 	}
 
 	// a save start: which, its ticks and the save's hash, here and in every later file of the run.
 	void DemoStamps::run_save_start( ) {
 		stamp_run_save_t save{ };
-		m_has_run_save = m_timer == timer_kind_t::fullgame && m_sources.m_run_save &&
-		                 m_sources.m_run_save( m_sources.m_context, save );
+		m_has_run_save = m_sources.m_run_save && m_sources.m_run_save( m_sources.m_context, save );
 
 		if( !m_has_run_save )
 			return;
@@ -628,18 +654,22 @@ namespace p2sr::demos {
 		const std::string file = fs::u8path( save.m_path ).filename( ).u8string( );
 
 		m_run_save = stamp::run_save( save.m_start, save.m_ticks, file.c_str( ), digest );
-		write( m_run_save );
+
+		// each file's start writes it too.
+		if( takes_data( ) )
+			write_now( m_run_save );
 	}
 
 	void DemoStamps::on_timer_split( const timer_split_event_t& event ) {
 		const char* name = text_or_empty( event.m_name );
+		run_t&      run  = event.m_timer == timer_kind_t::fullgame ? m_fullgame : m_challenge;
 
 		// keep it for the run's result.
-		if( m_running && m_segment_count < max_segments ) {
-			segment_t& segment = m_segments[ m_segment_count++ ];
+		if( run.m_running && run.m_segment_count < max_segments ) {
+			segment_t& segment = run.m_segments[ run.m_segment_count++ ];
 			copy_text( segment.m_name, name );
-			segment.m_ticks = event.m_segment;
-			m_split_ticks   = event.m_ticks;
+			segment.m_ticks   = event.m_segment;
+			run.m_split_ticks = event.m_ticks;
 		}
 
 		char fields[ 160 ]{ };
@@ -650,43 +680,53 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::on_timer_reset( const timer_reset_event_t& event ) {
-		speedrun( false, event.m_ticks );
+		speedrun( event.m_timer, false, event.m_ticks );
 	}
 
 	void DemoStamps::on_timer_finish( const timer_finish_event_t& event ) {
-		speedrun( true, event.m_ticks );
+		speedrun( event.m_timer, true, event.m_ticks );
 	}
 
 	// a challenge mode run ends at the game's own stop, which the demos feature also stops its recording at: the
 	// result goes in first.
 	void DemoStamps::on_cm_timer_stop( const cm_timer_stop_event_t& event ) {
-		if( event.m_finished && m_timer == timer_kind_t::challenge_mode )
-			speedrun( true, event.m_ticks );
+		if( event.m_finished )
+			speedrun( timer_kind_t::challenge_mode, true, event.m_ticks );
 	}
 
-	// the run's end as a timer entry, and a finished one's result. a restart or the level's end is a reset at the
-	// game's tick: the demos feature stops the recording there, before the timer says so.
-	void DemoStamps::speedrun( bool finished, std::int32_t ticks ) {
-		if( !m_running )
+	// the run's end as a timer entry, and a finished one's result.
+	void DemoStamps::speedrun( timer_kind_t timer, bool finished, std::int32_t ticks ) {
+		const bool fullgame = timer == timer_kind_t::fullgame;
+		run_t&     run      = fullgame ? m_fullgame : m_challenge;
+
+		if( !run.m_running )
 			return;
 
-		m_running = false;
+		run.m_running = false;
 
 		char fields[ 64 ]{ };
-		std::snprintf( fields, sizeof( fields ), "%s %d", timer_name( m_timer ), static_cast< int >( ticks ) );
+		std::snprintf( fields, sizeof( fields ), "%s %d", timer_name( timer ), static_cast< int >( ticks ) );
 		timer_entry( finished ? "finish" : "reset", fields );
 
-		if( !finished )
-			return;
+		// the fullgame timer splits as it finishes: its last split is the end.
+		const bool whole = fullgame && run.m_segment_count > 0 && run.m_split_ticks == ticks;
 
+		if( finished )
+			write_result( run, whole, ticks );
+	}
+
+	// a finished run's splits. whole: they reach its end, so nothing comes after the last one.
+	void DemoStamps::write_result( const run_t& run, bool whole, std::int32_t ticks ) {
 		std::array< stamp::segment_t, max_segments + 1 > segments{ };
 		std::size_t                                      count = 0;
 
-		for( ; count < m_segment_count; ++count )
-			segments[ count ] = { m_segments[ count ].m_name, m_segments[ count ].m_ticks };
+		for( ; count < run.m_segment_count; ++count )
+			segments[ count ] = { run.m_segments[ count ].m_name, run.m_segments[ count ].m_ticks };
 
 		// the last segment runs from the last split to the end.
-		segments[ count++ ]         = { "finish", ticks - m_split_ticks };
+		if( !whole )
+			segments[ count++ ] = { "finish", ticks - run.m_split_ticks };
+
 		stamp::MessageWriter result = stamp::speedrun( true, segments.data( ), count );
 
 		// more than one message holds: the run's time alone.
@@ -695,7 +735,7 @@ namespace p2sr::demos {
 			result        = stamp::speedrun( true, segments.data( ), 1 );
 		}
 
-		write( result );
+		timer_message( result );
 	}
 
 	// -- the native mods' data (PluginDataHost) --

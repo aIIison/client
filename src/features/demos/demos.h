@@ -152,6 +152,9 @@ namespace p2sr::demos {
 		struct recording_listener_t {
 			void ( *m_closed )( void* context, const char* path, bool continues ){ };
 
+			// a level's file is open, and has what the stamps held for it.
+			void ( *m_opened )( void* context ){ };
+
 			// the recording is over without a file to keep: a savestate load went back to before it, and path is the
 			// file it left without an end. path is empty when none was open: the engine couldn't open one, or it stopped
 			// before the first or between two levels.
@@ -267,6 +270,7 @@ namespace p2sr::demos {
 
 		// a recording from its start to its files.
 		void begin_recording( );
+		void file_opened( );
 		void file_closed( const char* path, bool continues );
 		void recording_undone( const char* path );
 		bool recording_brought_back( );
@@ -278,6 +282,7 @@ namespace p2sr::demos {
 		bool records_run( ) const;
 		void end_run( std::int32_t ticks );
 		void reset_run( );
+		bool end_with_next_file( std::int32_t ticks );
 
 		// the index.
 		std::int32_t pb_ticks( const char* map, const char* category ) const;
@@ -324,6 +329,12 @@ namespace p2sr::demos {
 		std::int64_t  m_run_started_at{ };
 		std::int32_t  m_run_previous_pb{ no_time };
 		std::uint32_t m_run_files{ };  // recorded so far
+
+		// its recording is between two levels' files, and the run ended there: it is over with the next file, which gets
+		// the end the stamps hold.
+		bool         m_between_files{ };
+		bool         m_run_ends{ };
+		std::int32_t m_run_end_ticks{ };
 
 		// the demos folder. what it moves and deletes runs on the worker, never on the game thread.
 		DemoFolder m_demo_folder;
