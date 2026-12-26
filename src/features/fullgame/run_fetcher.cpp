@@ -78,10 +78,10 @@ namespace p2sr::run_demos {
 		// the reason for an archive the client doesn't open; null for anything else.
 		const char* archive_reason( const std::string& name, kind_t kind = kind_t::other ) {
 			if( kind == kind_t::rar || extension_is( name, ".rar" ) )
-				return "Demos in a .rar: extract them and import the folder";
+				return "The client can't open .rar archives";
 
 			if( kind == kind_t::seven_zip || extension_is( name, ".7z" ) )
-				return "Demos in a .7z: extract them and import the folder";
+				return "The client can't open .7z archives";
 
 			return nullptr;
 		}
@@ -176,8 +176,7 @@ namespace p2sr::run_demos {
 		case host_t::video:
 			break;
 		case host_t::unknown:
-			// the player has to do it.
-			add_problem( link.m_url, "Demos on this site aren't downloaded: download them and import the folder" );
+			add_problem( link.m_url, "Demos on this site aren't downloaded" );
 			break;
 		}
 	}
@@ -221,6 +220,10 @@ namespace p2sr::run_demos {
 			return got_t::cancelled;
 		}
 
+		if( response.m_status == os::http_status_t::network_error || response.m_status == os::http_status_t::timeout ||
+		    response.m_status == os::http_status_t::unavailable )
+			return got_t::offline;
+
 		if( response.m_status != os::http_status_t::ok )
 			return got_t::failed;
 
@@ -232,10 +235,13 @@ namespace p2sr::run_demos {
 
 	const char* Fetcher::missed_reason( got_t got ) {
 		if( got == got_t::too_big )
-			return "The download is too big to open here: download it and import the folder";
+			return "The download is too big to open here";
+
+		if( got == got_t::offline )
+			return "Couldn't connect to the download site";
 
 		if( got == got_t::failed )
-			return "The download didn't come: the link may be gone or private";
+			return "The download link may be gone or private";
 
 		return nullptr;
 	}

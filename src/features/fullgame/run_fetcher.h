@@ -29,6 +29,7 @@ namespace p2sr::run_demos {
 		enum class got_t : std::uint8_t {
 			ok,
 			too_big,
+			offline,
 			failed,
 			cancelled
 		};

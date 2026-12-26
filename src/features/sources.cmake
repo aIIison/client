@@ -18,6 +18,7 @@ foreach(topic IN ITEMS
   loading
   menus
   modpacks
+  partner_sets
   practice
   recorded_partner
   run

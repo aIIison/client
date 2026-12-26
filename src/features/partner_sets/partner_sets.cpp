@@ -1,0 +1,426 @@
+#include "partner_sets.h"
+
+#include "cache.h"
+#include "callback.h"
+#include "takeover/run_loader.h"
+#include "version.h"
+
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <set>
+#include <system_error>
+#include <thread>
+#include <utility>
+
+// the loader owns all file, network and replay work. the session asks for a pair and takes it when ready.
+namespace p2sr::partner_sets {
+	namespace {
+		struct entry_t {
+			const segment_t*                          m_segment{ };
+			const download_t*                         m_download{ };
+			entry_t*                                  m_next{ };
+			std::atomic< const char* >                m_problem{ };
+			std::atomic_bool                          m_downloaded{ };
+			std::atomic_bool                          m_ready{ };
+			std::unique_ptr< takeover::loaded_run_t > m_pair;
+		};
+
+		const download_t* download_for( const sources_t& sources, const std::string& id ) {
+			for( const auto& download : sources.m_downloads ) {
+				if( download.m_run.m_id == id )
+					return &download;
+			}
+
+			return nullptr;
+		}
+	}
+
+	class PartnerSets::Loader {
+	public:
+		explicit Loader( sources_t sources ) : m_sources( std::move( sources ) ) {
+		}
+
+		~Loader( );
+		bool     start( );
+		state_t  state( ) const noexcept;
+		entry_t* find( const char* map, std::int32_t visit ) noexcept;
+		bool     download( );
+		bool     read_ahead( entry_t* entry );
+		bool     take( entry_t* entry, recorded_partner::replay_demo_t& blue, recorded_partner::replay_demo_t& orange );
+
+		std::atomic_bool m_cancel{ };
+
+	private:
+		void work( );
+		void count_missing( );
+		bool needed( const download_t& download ) const;
+		void fetch_missing( );
+		void fetch( const download_t& download );
+		bool progress( std::uint64_t received, std::uint64_t total );
+		void prepare( entry_t* first );
+		void read( entry_t& entry );
+
+		// the list and its lookups stay at fixed addresses until the loader stops.
+		sources_t               m_sources;
+		std::deque< entry_t >   m_entries;
+		std::string             m_folder;
+		std::set< std::string > m_problems;
+
+		// the screen reads these without waiting for a transfer.
+		std::atomic< phase_t > m_phase{ phase_t::checking };
+		std::atomic_size_t     m_downloaded{ };
+		std::atomic_size_t     m_runs{ };
+		std::atomic_size_t     m_finished{ };
+		std::atomic_uint64_t   m_bytes{ };
+		std::atomic_uint64_t   m_received{ };
+		std::atomic_uint64_t   m_total{ };
+
+		// the lock covers requests and the handoff of a replay only.
+		std::thread             m_thread;
+		std::mutex              m_mutex;
+		std::condition_variable m_wake;
+		bool                    m_stop{ };
+		bool                    m_fetch{ };
+		entry_t*                m_requested{ };
+	};
+
+	bool PartnerSets::Loader::start( ) {
+		for( const auto& segment : m_sources.m_segments ) {
+			const auto* download = download_for( m_sources, segment.m_run_id );
+			if( !download || !valid_segment( segment ) || find( segment.m_map.c_str( ), segment.m_visit ) )
+				return false;
+
+			auto* previous   = m_entries.empty( ) ? nullptr : &m_entries.back( );
+			auto& entry      = m_entries.emplace_back( );
+			entry.m_segment  = &segment;
+			entry.m_download = download;
+			if( previous )
+				previous->m_next = &entry;
+		}
+
+		try {
+			m_thread = std::thread( &Loader::work, this );
+		} catch( const std::system_error& ) {
+			return false;
+		}
+
+		return true;
+	}
+
+	PartnerSets::Loader::~Loader( ) {
+		if( !m_thread.joinable( ) )
+			return;
+
+		{
+			const std::lock_guard lock{ m_mutex };
+			m_stop   = true;
+			m_cancel = true;
+		}
+
+		m_wake.notify_one( );
+		m_thread.join( );
+	}
+
+	entry_t* PartnerSets::Loader::find( const char* map, std::int32_t visit ) noexcept {
+		if( !map )
+			return nullptr;
+
+		for( auto& entry : m_entries ) {
+			if( entry.m_segment->m_visit == visit && entry.m_segment->m_map == map )
+				return &entry;
+		}
+
+		return nullptr;
+	}
+
+	state_t PartnerSets::Loader::state( ) const noexcept {
+		state_t result{ };
+		result.m_phase      = m_phase;
+		result.m_levels     = m_entries.size( );
+		result.m_downloaded = m_downloaded;
+		result.m_runs       = m_runs;
+		result.m_finished   = m_finished;
+		result.m_bytes      = m_bytes;
+		result.m_received   = m_received;
+		result.m_total      = m_total;
+
+		return result;
+	}
+
+	bool PartnerSets::Loader::download( ) {
+		const std::lock_guard lock{ m_mutex };
+		if( m_phase == phase_t::checking || m_phase == phase_t::downloading || !m_runs )
+			return false;
+
+		m_cancel   = false;
+		m_finished = 0;
+		m_phase    = phase_t::downloading;
+		m_fetch    = true;
+		m_wake.notify_one( );
+		return true;
+	}
+
+	bool PartnerSets::Loader::read_ahead( entry_t* entry ) {
+		if( !entry || !entry->m_downloaded )
+			return false;
+
+		const std::lock_guard lock{ m_mutex };
+		m_requested = entry;
+		m_wake.notify_one( );
+		return true;
+	}
+
+	bool PartnerSets::Loader::take( entry_t* entry, recorded_partner::replay_demo_t& blue,
+	                                recorded_partner::replay_demo_t& orange ) {
+		if( !entry || !entry->m_ready || &blue == &orange )
+			return false;
+
+		const std::lock_guard lock{ m_mutex };
+		if( !entry->m_ready )
+			return false;
+
+		std::swap( blue, entry->m_pair->m_demo );
+		std::swap( orange, entry->m_pair->m_other );
+		entry->m_ready = false;
+		return true;
+	}
+
+	// -- on the loader --
+
+	void PartnerSets::Loader::work( ) {
+		m_folder = cache_folder( m_sources.m_user_data );
+		for( auto& entry : m_entries ) {
+			if( m_cancel )
+				break;
+
+			if( m_folder.empty( ) )
+				entry.m_problem = "The partner folder couldn't be opened";
+			else if( cached_pair( m_folder, *entry.m_segment ) ) {
+				entry.m_downloaded = true;
+				++m_downloaded;
+			}
+		}
+
+		count_missing( );
+		m_phase = phase_t::idle;
+
+		for( ;; ) {
+			std::unique_lock lock{ m_mutex };
+			m_wake.wait( lock, [ this ] { return m_stop || m_fetch || m_requested; } );
+			if( m_stop )
+				return;
+
+			// a start on an available level comes first.
+			entry_t* requested = std::exchange( m_requested, nullptr );
+			if( !requested )
+				m_fetch = false;
+
+			lock.unlock( );
+			if( requested )
+				prepare( requested );
+			else
+				fetch_missing( );
+		}
+	}
+
+	bool PartnerSets::Loader::needed( const download_t& download ) const {
+		for( const auto& entry : m_entries ) {
+			if( entry.m_download == &download && !entry.m_downloaded )
+				return true;
+		}
+
+		return false;
+	}
+
+	void PartnerSets::Loader::count_missing( ) {
+		std::size_t   count{ };
+		std::uint64_t bytes{ };
+
+		for( const auto& download : m_sources.m_downloads ) {
+			if( needed( download ) ) {
+				++count;
+				bytes += download.m_bytes;
+			}
+		}
+
+		m_runs  = count;
+		m_bytes = bytes;
+	}
+
+	void PartnerSets::Loader::fetch_missing( ) {
+		for( const auto& download : m_sources.m_downloads ) {
+			if( m_cancel )
+				break;
+
+			if( !needed( download ) )
+				continue;
+
+			fetch( download );
+			++m_finished;
+			progress( 0, 0 );
+		}
+
+		count_missing( );
+		m_phase = m_cancel ? phase_t::cancelled : phase_t::idle;
+	}
+
+	bool PartnerSets::Loader::progress( std::uint64_t received, std::uint64_t total ) {
+		m_received = received;
+		m_total    = total;
+		return !m_cancel;
+	}
+
+	void PartnerSets::Loader::fetch( const download_t& download ) {
+		m_folder = cache_folder( m_sources.m_user_data );
+		DownloadFolder       staging{ m_folder };
+		run_demos::options_t options{ };
+		options.m_user_data         = staging.m_path.c_str( );
+		options.m_user_agent        = user_agent( );
+		options.m_transport         = m_sources.m_transport;
+		options.m_transport_context = m_sources.m_transport_context;
+		options.m_cancel            = &m_cancel;
+		options.m_progress          = member_callback< &Loader::progress >;
+		options.m_progress_context  = this;
+
+		auto&      result  = staging.m_result;
+		const bool started = !staging.m_path.empty( ) && run_demos::fetch( download.m_run, options, result );
+		if( result.m_status == run_demos::status_t::cancelled ) {
+			m_cancel = true;
+			return;
+		}
+
+		const char* problem = "The partner folder couldn't be opened";
+		if( !result.m_problems.empty( ) )
+			problem = m_problems.insert( result.m_problems.front( ).m_reason ).first->c_str( );
+		else if( started )
+			problem = "One of this level's demos is missing or couldn't be saved";
+
+		for( auto& entry : m_entries ) {
+			if( entry.m_download != &download || entry.m_downloaded || m_cancel )
+				continue;
+
+			if( !started || !staging.keep( m_folder, *entry.m_segment, robot_t::blue ) ||
+			    !staging.keep( m_folder, *entry.m_segment, robot_t::orange ) ) {
+				entry.m_problem = problem;
+				continue;
+			}
+
+			entry.m_problem    = nullptr;
+			entry.m_downloaded = true;
+			++m_downloaded;
+		}
+	}
+
+	// -- read ahead --
+
+	void PartnerSets::Loader::prepare( entry_t* first ) {
+		// keep two levels in memory, including across the two loads of Hub 5.
+		for( auto& entry : m_entries ) {
+			if( &entry == first || &entry == first->m_next || !entry.m_pair )
+				continue;
+
+			// release the replay after the handoff lock is free.
+			std::unique_ptr< takeover::loaded_run_t > old;
+			const std::lock_guard                     lock{ m_mutex };
+			entry.m_ready = false;
+			old           = std::move( entry.m_pair );
+		}
+
+		read( *first );
+		if( first->m_next )
+			read( *first->m_next );
+	}
+
+	void PartnerSets::Loader::read( entry_t& entry ) {
+		if( !entry.m_downloaded || entry.m_ready )
+			return;
+
+		const auto&          segment = *entry.m_segment;
+		const std::string    base    = m_folder + "/" + segment.m_run_id + "/";
+		takeover::run_file_t file{ };
+		file.m_map               = segment.m_map;
+		file.m_user_data         = m_sources.m_user_data;
+		file.m_files.m_path      = base + segment.m_blue;
+		file.m_files.m_other     = base + segment.m_orange;
+		file.m_files.m_game_root = m_sources.m_game_root;
+		file.m_files.m_ticks     = segment.m_ticks;
+		file.m_robots.m_both     = true;
+
+		auto        pair    = std::make_unique< takeover::loaded_run_t >( );
+		const char* problem = takeover::read_run( file, *pair );
+		if( !problem && ( pair->m_demo.m_robot != robot_t::blue || pair->m_other.m_robot != robot_t::orange ) )
+			problem = "The demos aren't a Blue and Orange pair";
+
+		entry.m_problem = problem;
+		if( !problem ) {
+			entry.m_pair  = std::move( pair );
+			entry.m_ready = true;
+		}
+	}
+
+	// -- the session and screen --
+
+	PartnerSets::PartnerSets( )  = default;
+	PartnerSets::~PartnerSets( ) = default;
+
+	bool PartnerSets::install( sources_t sources ) {
+		remove( );
+
+		// a build without a shipped list has no worker and makes no folders.
+		if( sources.m_segments.empty( ) )
+			return true;
+
+		if( sources.m_user_data.empty( ) )
+			return false;
+
+		auto loader = std::make_unique< Loader >( std::move( sources ) );
+		if( !loader->start( ) )
+			return false;
+
+		m_loader = std::move( loader );
+		return true;
+	}
+
+	void PartnerSets::remove( ) {
+		m_loader.reset( );
+	}
+
+	state_t PartnerSets::state( ) const noexcept {
+		return m_loader ? m_loader->state( ) : state_t{ };
+	}
+
+	bool PartnerSets::download( ) {
+		return m_loader && m_loader->download( );
+	}
+
+	void PartnerSets::cancel( ) noexcept {
+		if( m_loader && m_loader->state( ).m_phase == phase_t::downloading )
+			m_loader->m_cancel = true;
+	}
+
+	level_t PartnerSets::level( const char* map, std::int32_t visit ) const noexcept {
+		const auto* entry = m_loader ? m_loader->find( map, visit ) : nullptr;
+		if( !entry )
+			return { };
+
+		level_t result{ };
+		result.m_segment    = entry->m_segment;
+		result.m_run        = &entry->m_download->m_run;
+		result.m_downloaded = entry->m_downloaded;
+		result.m_ready      = entry->m_ready;
+		result.m_problem    = entry->m_problem;
+
+		return result;
+	}
+
+	bool PartnerSets::read_ahead( const char* map, std::int32_t visit ) {
+		return m_loader && m_loader->read_ahead( m_loader->find( map, visit ) );
+	}
+
+	bool PartnerSets::take( const char* map, std::int32_t visit, recorded_partner::replay_demo_t& blue,
+	                        recorded_partner::replay_demo_t& orange ) {
+		return m_loader && m_loader->take( m_loader->find( map, visit ), blue, orange );
+	}
+}
