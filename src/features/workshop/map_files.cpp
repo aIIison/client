@@ -47,6 +47,23 @@ namespace p2sr::workshop {
 		return workshop_map( map ) ? std::strtoull( map + std::strlen( "workshop/" ), nullptr, 10 ) : 0;
 	}
 
+	// Downloads use .bsp, but an existing file may have another spelling of the extension.
+	fs::path map_path( const std::string& folder, const std::string& map ) {
+		const fs::path  expected = fs::u8path( folder ) / "maps" / fs::u8path( map + ".bsp" );
+		std::error_code error;
+		if( fs::exists( expected, error ) )
+			return expected;
+
+		fs::directory_iterator entry{ expected.parent_path( ), error };
+		for( const fs::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
+			const fs::path& file = entry->path( );
+			if( file.stem( ) == expected.stem( ) && equal_without_case( path_text( file.extension( ) ), ".bsp" ) )
+				return file;
+		}
+
+		return expected;
+	}
+
 	bool map_is_here( const std::string& game_root, const std::string& own_folder, const char* map ) {
 		if( !plain_map_name( map ) )
 			return false;
@@ -56,7 +73,7 @@ namespace p2sr::workshop {
 
 		std::error_code error;
 		return !own_folder.empty( ) &&
-		       fs::is_regular_file( fs::u8path( own_folder ) / "maps" / ( std::string{ map } + ".bsp" ), error );
+		       fs::is_regular_file( map_path( own_folder, map ), error );
 	}
 
 	namespace {

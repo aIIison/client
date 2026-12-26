@@ -16,6 +16,9 @@ namespace p2sr::workshop {
 	// the number in it, also with "maps/" before it, as a load names the map; 0 for any other map.
 	std::uint64_t map_number( const char* map ) noexcept;
 
+	// the path with the extension as it is on disk, or the name to use for a new download.
+	std::filesystem::path map_path( const std::string& folder, const std::string& map );
+
 	// such a name whose file is there, in the game's folders or in the client's own workshop folder.
 	bool map_is_here( const std::string& game_root, const std::string& own_folder, const char* map );
 
