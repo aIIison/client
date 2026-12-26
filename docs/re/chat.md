@@ -150,4 +150,11 @@ Issue #998. `client.so` is stripped, but its RTTI names stay.
 - **Matches:** one `8CHudChat` name, one type_info, one vtable with offset-to-top 0.
 - **Confidence:** observed (Linux) for the vtable, the slots and both functions (Hex-Rays
   pseudocode); inferred for what the object at `0x18af104` is.
-- **Status:** verified (Linux, static); the in-game check is in the PR.
+- **Status:** observed in a hidden Linux game on Doors. With the HUD off, the stock box
+  opened and closed on submit and Escape. The Jump key worked again once it closed.
+  With the client chat on, `tests/game/chat.ps1` checks the two messages in the feed, the
+  partner rename, copy and paste, and the absence of a second copy in the stock feed.
+- **Linux test setup (#2080).** A 32-bit glibc outside its usual installation needs its own
+  character conversion modules. Without them here the game supplied empty text for both
+  messages and the rename. The input box still worked. Pointing `GCONV_PATH` at that
+  glibc's `gconv` directory in the isolated test environment restored all three lines.
