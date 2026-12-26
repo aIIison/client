@@ -1000,6 +1000,37 @@ namespace p2sr::tests {
 			return quiet && out && held && let_in && waits && gave_up && rig.m_boards.revision( ) != revision;
 		}
 
+		bool test_held_board_panel( ) {
+			boards_rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			// the chapter has stopped waiting for its times. both boards come in late.
+			const char*       selected = "sp_a1_intro3";
+			const char*       other    = "sp_a1_intro4";
+			cm::board_entry_t entry{ };
+			rig.m_boards.hold( true );
+			rig.m_boards.lookup( other, entry );
+			boards::board_panel_t panel{ };
+			rig.m_boards.panel( selected, panel );
+			if( !panel.m_loading )
+				return false;
+
+			const bool arrived = wait_until( rig.m_boards, [ & ] {
+				return !rig.m_boards.pending( selected ) && !rig.m_boards.pending( other );
+			} );
+			if( !arrived )
+				return false;
+
+			// only the open tab should get its first answer.
+			rig.m_boards.panel( selected, panel );
+			if( panel.m_loading || panel.m_count != 8 || rig.m_boards.lookup( other, entry ) )
+				return false;
+
+			rig.m_boards.hold( false );
+			return rig.m_boards.lookup( other, entry );
+		}
+
 		constexpr test_t tests[]{
 		    { "boards map ids", test_board_maps },
 		    { "boards panel rows", test_panel_rows },
@@ -1017,6 +1048,7 @@ namespace p2sr::tests {
 		    { "boards run cache", test_run_cache },
 		    { "boards standing", test_boards_standing },
 		    { "boards first answers and hold", test_boards_hold },
+		    { "boards held first answer in an open panel", test_held_board_panel },
 		};
 	}
 

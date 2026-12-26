@@ -324,6 +324,7 @@ namespace p2sr::boards {
 		void push_pbs( );
 		bool waiting_since( std::int64_t first_ask ) const;
 		void answer( board_result_t& result );
+		void show_first_answer( const char* map );
 
 		// poll( )'s steps.
 		bool fetching_runs( ) noexcept;
