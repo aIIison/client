@@ -6,6 +6,31 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 0.1.0-beta.16
+
+**This version is mostly for Linux.** If the client never started for you there, it can't update itself: run the install
+command again. We couldn't try everything, such as NVIDIA cards and two monitors, so please tell us what doesn't work.
+
+**New**
+- **Karaoke subtitles** for practice: the words fill as they are said, so you can hit a dialogue cue without sound. Turn
+  them on in the HUD editor's Practice layout. Only the English voices have times.
+
+**Fixed**
+- Linux: starting from the applications menu starts Portal 2.
+- Linux: the client starts on Ubuntu 22.04, Linux Mint 21, Debian 12 and anything newer.
+- Linux: the mouse cursor shows in the client's menus.
+- Linux: a Steam installed as a Snap is found, and the client's folder may have spaces in its name.
+- Linux: installing into a folder you picked, and removing the client from it, leaves every other folder alone.
+- Linux: a download that hangs can be cancelled.
+- Linux: deleting a workshop map always deletes its file.
+- Linux: Chinese, Japanese and Korean names show with more system fonts.
+- Taking over again after your recorded partner fell no longer crashes the game.
+- A chamber's Board tab no longer stays on "Loading the board" at the first start.
+- In Solo Co-op, the load delay no longer goes back to zero when a level restarts.
+- Deleting a run that beat an imported best segment brings the imported one back.
+- Your brightness still works when the game can't switch to fullscreen.
+- Nothing jumps when you switch the file in the LiveSplit import or the filter in Workshop.
+
 ## 0.1.0-beta.15
 
 **Swapping hosts works differently now and hasn't been tried between two PCs yet.** Both of you need this version.
