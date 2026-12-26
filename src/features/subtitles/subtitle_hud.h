@@ -72,6 +72,9 @@ namespace p2sr::subtitles {
 		bool same_pages( const line_view_t* lines, std::size_t count ) const noexcept;
 		void write_pages( const line_view_t* lines, std::size_t count );
 		void write_line( std::size_t index, const line_view_t& view );
+
+		// on the pages that show, only the word that is being said moves.
+		void move_words( const line_view_t* lines );
 		void show_sample( bool on );
 
 		Ui*               m_ui{ };

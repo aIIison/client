@@ -103,26 +103,10 @@ namespace p2sr::subtitles {
 			return;
 		}
 
-		if( !m_live || !same_pages( lines, count ) ) {
+		if( !m_live || !same_pages( lines, count ) )
 			write_pages( lines, count );
-		}
-		else {
-			// only the word that is being said moves.
-			bool moved = false;
-			for( std::size_t index = 0; index < count; ++index ) {
-				line_row_t&       row = m_lines[ index ];
-				const position_t& at  = lines[ index ].m_at;
-				if( row.m_word == at.m_word && row.m_percent == at.m_percent )
-					continue;
-
-				row.m_word    = at.m_word;
-				row.m_percent = at.m_percent;
-				moved         = true;
-			}
-
-			if( moved )
-				m_ui->dirty( m_model, "lines" );
-		}
+		else
+			move_words( lines );
 
 		if( !m_live ) {
 			m_live = true;
@@ -152,6 +136,24 @@ namespace p2sr::subtitles {
 
 		m_ui->dirty( m_model, "lines" );
 		m_ui->dirty( m_model, "words" );
+	}
+
+	void SubtitleHud::move_words( const line_view_t* lines ) {
+		bool moved = false;
+
+		for( std::size_t index = 0; index < m_line_count; ++index ) {
+			line_row_t&       row = m_lines[ index ];
+			const position_t& at  = lines[ index ].m_at;
+			if( row.m_word == at.m_word && row.m_percent == at.m_percent )
+				continue;
+
+			row.m_word    = at.m_word;
+			row.m_percent = at.m_percent;
+			moved         = true;
+		}
+
+		if( moved )
+			m_ui->dirty( m_model, "lines" );
 	}
 
 	void SubtitleHud::write_line( std::size_t index, const line_view_t& view ) {

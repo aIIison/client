@@ -63,7 +63,7 @@ namespace p2sr {
 		sources.m_hud        = &m_subtitle_hud;
 		sources.m_game_root  = &Client::game_root;
 		sources.m_times_file = m_client->ui_folder( ) + "/screens/hud/subtitle_times.txt";
-		sources.m_language   = engine_callback< &EngineBridge::subtitle_language >;
+		sources.m_language   = engine_callback< &EngineBridge::captions, &Captions::language >;
 		sources.m_context    = m_client;
 
 		const bool installed = m_subtitle_hud.install( m_client->ui( ), m_hud.registry( ) ) &&
@@ -75,11 +75,11 @@ namespace p2sr {
 	void HudPart::enable_subtitles( bool enabled ) {
 		m_subtitles.set_enabled( enabled );
 
-		EngineBridge& engine = m_client->game( ).m_engine;
+		Captions& captions = m_client->game( ).m_engine.captions( );
 		if( enabled )
-			engine.set_caption_listener( member_callback< &subtitles::Subtitles::on_caption >, &m_subtitles );
+			captions.listen( member_callback< &subtitles::Subtitles::on_caption >, &m_subtitles );
 		else
-			engine.set_caption_listener( nullptr, nullptr );
+			captions.listen( nullptr, nullptr );
 	}
 
 	bool HudPart::start_hud( ) {

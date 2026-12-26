@@ -15,8 +15,8 @@ namespace p2sr::subtitles {
 	inline constexpr std::size_t max_page_words{ 48 };
 
 	struct position_t {
-		std::size_t  m_page;     // which of the pages
-		std::size_t  m_first;    // that page's first word and how many it has
+		std::size_t  m_page;   // which of the pages
+		std::size_t  m_first;  // that page's first word and how many it has
 		std::size_t  m_count;
 		std::int32_t m_word;     // of the page: the word being spoken, or the last one that was. those before it are said
 		std::int32_t m_percent;  // how much of that word is said

@@ -36,7 +36,7 @@ namespace p2sr::subtitles {
 		std::size_t before = 0;
 
 		for( std::string_view word = next_word( line ); !word.empty( ); word = next_word( line ) ) {
-			constexpr std::uint64_t most = std::numeric_limits< std::uint16_t >::max( );
+			constexpr std::uint64_t most = ( std::numeric_limits< std::uint16_t >::max )( );
 
 			const std::size_t dash = word.find( '-' );
 			std::uint64_t     start{ };

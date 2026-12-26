@@ -1,6 +1,6 @@
 #pragma once
 
-#include "bridge/caption.h"
+#include "bridge/captions.h"
 #include "events.h"
 #include "spoken_line.h"
 #include "subtitle_hud.h"
@@ -20,7 +20,7 @@ namespace p2sr::subtitles {
 		std::string  m_times_file;  // the shipped times
 
 		// the Portal 2 folder, whose subtitles are read; and the language the game shows them in
-		// (EngineBridge::subtitle_language). both are known once the game's engine is there.
+		// (Captions::language). both are known once the game's engine is there.
 		std::string ( *m_game_root )( );
 		void ( *m_language )( void* context, char* out, std::size_t size );
 		void* m_context;

@@ -1,4 +1,4 @@
-#include "bridge/bridge_logic.h"
+#include "bridge/captions.h"
 #include "events.h"
 #include "files.h"
 #include "hud/hud.h"
@@ -139,7 +139,7 @@ namespace p2sr::tests {
 		bool test_changed_text( ) {
 			constexpr word_time_t times[]{ { 0, 10 }, { 10, 20 } };
 			const SpokenLine      changed{ parse_subtitle( "one two three" ), { times, std::size( times ) } };
-			const SpokenLine      without{ parse_subtitle( "one two" ), { } };
+			const SpokenLine      without{ parse_subtitle( "one two" ), {} };
 
 			return !changed.timed( ) && changed.end( ) == 0.0f && !without.timed( );
 		}

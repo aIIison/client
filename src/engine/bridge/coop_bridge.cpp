@@ -470,7 +470,7 @@ namespace p2sr {
 		}
 
 		// a subtitle that shows elsewhere.
-		if( bridge && message && bridge->take_caption( type, *message ) )
+		if( bridge && message && bridge->m_captions.take( type, *message ) )
 			return true;
 
 		const bool result = m_DispatchUserMessage.original( client, type, data );

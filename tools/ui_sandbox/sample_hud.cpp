@@ -410,16 +410,16 @@ namespace p2sr::sandbox {
 			times.push_back( { static_cast< std::uint16_t >( word * 25 ), static_cast< std::uint16_t >( word * 25 + 24 ) } );
 
 		const subtitles::SpokenLine timed{ std::move( subtitle ), { times.data( ), times.size( ) } };
-		const subtitles::SpokenLine plain{ subtitles::parse_subtitle( "<clr:255,201,4>Defective Turret: Is anyone there?" ), { } };
+		const subtitles::SpokenLine plain{ subtitles::parse_subtitle( "<clr:255,201,4>Defective Turret: Is anyone there?" ), {} };
 
-		subtitles::line_view_t views[ 2 ]{ { 1, &timed, timed.at( 1.4f ) }, { 2, &plain, { } } };
+		subtitles::line_view_t views[ 2 ]{ { 1, &timed, timed.at( 1.4f ) }, { 2, &plain, {} } };
 		m_subtitle_hud.show( views, state == "subtitles-two" ? 2 : 1 );
 	}
 
 	// the badge and its mode. --hud practice and takeover: practice mode, which the badge says too.
 	void SampleHud::set_mode( const std::string& badge, const std::string& layout ) {
-		const bool              practice    = layout == "practice" || layout.rfind( "takeover", 0 ) == 0 ||
-		                         layout.rfind( "subtitles", 0 ) == 0;
+		const bool practice = layout == "practice" || layout.rfind( "takeover", 0 ) == 0 ||
+		                      layout.rfind( "subtitles", 0 ) == 0;
 		const std::string       badge_state = badge.empty( ) && practice ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );

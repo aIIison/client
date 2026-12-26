@@ -46,7 +46,7 @@ namespace p2sr::subtitles {
 
 		Events&    events = *m_sources.m_events;
 		const bool added  = events.add_listener< map_loaded_event_t >( member_callback< &Subtitles::on_map >, this ) &&
-		                    events.add_listener< frame_event_t >( member_callback< &Subtitles::on_frame >, this );
+		                   events.add_listener< frame_event_t >( member_callback< &Subtitles::on_frame >, this );
 		if( !added )
 			remove( );
 

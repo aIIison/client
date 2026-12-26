@@ -10,8 +10,8 @@ namespace p2sr::subtitles {
 	namespace {
 		// who the game's subtitles name before a line. tools/subtitle_times/game_lines.py has the same ones, as the times
 		// it finds are for the words that are left.
-		constexpr std::array speakers{ "GLaDOS", "Wheatley",  "Defective Turret", "Core 1",  "Core 2",
-			                           "Core 3", "Announcer", "Cave Johnson",     "Caroline" };
+		constexpr std::array speakers{ "GLaDOS", "Wheatley", "Defective Turret", "Core 1", "Core 2",
+		                               "Core 3", "Announcer", "Cave Johnson", "Caroline" };
 
 		constexpr std::string_view colour_tag{ "clr:" };
 

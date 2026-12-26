@@ -5,6 +5,7 @@
 #include "bridge_logic.h"
 #include "bridge_types.h"
 #include "callback.h"
+#include "captions.h"
 #include "client/client_dll.h"
 #include "console_capture.h"
 #include "console_commands.h"
@@ -47,7 +48,6 @@
 #include "world/world_draw.h"
 #include "world/world_view.h"
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -64,7 +64,6 @@ namespace p2sr {
 		class CDemoRecorder;
 		class CHUDQuickInfo;
 		class CPortalMPGameRules;
-		struct bf_read;
 	}
 
 	// the engine bridge: fires every event in core/events.h at the engine moment it describes,
@@ -308,13 +307,16 @@ namespace p2sr {
 		// changes. null for no bind, a code out of range, or before the engine is there.
 		const char* key_binding( std::int32_t code ) const noexcept;
 
-		// what the console alias named name runs, the engine's own string: null for no
-		// such alias, or when the alias list wasn't found (p2sr_status says why).
+		// what a console alias runs, the engine's own string. null without it, or without the alias list (p2sr_status).
 		const char* alias_value( std::string_view name ) const noexcept;
 
 		// the keys that went up since the last frame.
 		KeyReleases& key_releases( ) noexcept {
 			return m_key_releases;
+		}
+
+		Captions& captions( ) noexcept {
+			return m_captions;
 		}
 
 		// the game's own config, and the settings in it.
@@ -327,16 +329,10 @@ namespace p2sr {
 			m_kept_variables = std::move( names );
 		}
 
-		// adds name2 while the second player goes by another name, and the subtitle settings while they're on for the
-		// captions' listener.
-		void add_held_variables( player_cvars_t& held ) const {
+		// adds name2 while the second player goes by another name.
+		void add_held_name( player_cvars_t& held ) const {
 			if( m_second_named )
 				held.push_back( { "name2", m_second_name_saved, true } );
-
-			for( const caption_setting_t& setting : m_caption_settings ) {
-				if( setting.m_held )
-					held.push_back( { setting.m_name, "0" } );
-			}
 		}
 
 		// the material system's current video mode: the size, whether the game runs windowed, and whether that window
@@ -560,14 +556,6 @@ namespace p2sr {
 			m_coop_ask_context  = context;
 		}
 
-		// every sound that starts and has a subtitle, whether the player shows subtitles or not. true keeps the game's
-		// own subtitle for it away. null stops.
-		using caption_fn_t = bool ( * )( void* context, const caption_t& caption );
-		void set_caption_listener( caption_fn_t listener, void* context );
-
-		// the language the game shows its subtitles in, such as "english"; empty before the engine is reached.
-		void subtitle_language( char* out, std::size_t size ) const;
-
 		// the guest's half: its host loaded a savestate, so the game's timer goes back with no new attempt.
 		void expect_host_load( ) noexcept {
 			m_cm_timer.expect_load( );
@@ -618,14 +606,6 @@ namespace p2sr {
 	private:
 		// the development commands look at everything here.
 		friend class DebugCommands;
-
-		// one of the player's settings about the game's subtitles. both have to be on for a captions' listener:
-		// closecaption, or the server tells nothing, and cc_subtitles, or the game describes its sounds behind it.
-		struct caption_setting_t {
-			const char*  m_name;
-			sdk::ConVar* m_variable;
-			bool         m_held;  // on for the listener, though the player has it off
-		};
 
 		// the game tick the running recording's first tick is.
 		std::int32_t recording_first_tick( ) const noexcept;
@@ -849,8 +829,6 @@ namespace p2sr {
 		bool act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
 		              void*        context ) noexcept;
 		void on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
-		bool take_caption( int type, const sdk::bf_read& message ) const;
-		void hold_caption_settings( );
 		void print_coop_status( print_fn_t print, void* context ) const;
 		bool set_user_setting( const char* name, const char* value );
 
@@ -910,6 +888,7 @@ namespace p2sr {
 		sdk::CDemoRecorder*                 m_demo_recorder{ };
 		DemoPlayer                          m_demo_player;
 		KeyReleases                         m_key_releases;
+		Captions                            m_captions;
 		Aliases                             m_aliases;
 		PlayerModel                         m_player_model;
 		DemoRecorderData                    m_demo_recorder_data;
@@ -992,9 +971,6 @@ namespace p2sr {
 		void*                                 m_coop_sync_context{ };
 		coop_sync_fn_t                        m_coop_ask_listener{ };
 		void*                                 m_coop_ask_context{ };
-		caption_fn_t                          m_caption_listener{ };
-		void*                                 m_caption_context{ };
-		caption_setting_t                     m_caption_settings[ 2 ]{ { "closecaption" }, { "cc_subtitles" } };
 		sdk::IVEngineServer*                  m_engine_server{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
 		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again
