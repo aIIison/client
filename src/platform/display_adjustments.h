@@ -107,7 +107,7 @@ namespace p2sr {
 			return m_viewport_passes.load( std::memory_order_relaxed );
 		}
 
-		// the swap chain is windowed (borderless included) as of the last Reset.
+		// the swap chain is windowed (borderless included) as of the last successful Reset.
 		bool windowed( ) const noexcept {
 			return m_windowed.load( std::memory_order_relaxed );
 		}
@@ -139,9 +139,13 @@ namespace p2sr {
 		bool draw_final_pass( IDirect3DDevice9* device );
 		void end_present( IDirect3DDevice9* device );
 
-		// before the real Reset: default-pool resources go, and the new parameters say
-		// windowed or fullscreen.
-		void before_reset( const D3DPRESENT_PARAMETERS* parameters );
+		// release default-pool resources before Reset, even when the mode change fails.
+		void before_reset( );
+
+		// only a mode DXVK accepted decides whether the client's brightness pass runs.
+		void set_windowed( bool windowed ) noexcept {
+			m_windowed.store( windowed, std::memory_order_relaxed );
+		}
 
 		// render thread: expands the scaled slot whose final rect is destination now, instead
 		// of at its next unscaled viewport. a feature that copies the slot's final picture

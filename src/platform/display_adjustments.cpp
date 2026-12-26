@@ -174,7 +174,7 @@ namespace p2sr {
 		// the swap chain's mode now; every later change comes through Reset.
 		D3DPRESENT_PARAMETERS parameters{ };
 		if( present_parameters( device, parameters ) )
-			m_windowed.store( parameters.Windowed != FALSE, std::memory_order_relaxed );
+			set_windowed( parameters.Windowed != FALSE );
 
 		// published before the slot changes, so a hooked call never finds it unset.
 		void** const set_viewport = sdk::d3d9::SetViewport.entry( device );
@@ -476,15 +476,10 @@ namespace p2sr {
 		draw_fullscreen_copy( device, 1.0f, 1.0f );
 	}
 
-	void DisplayAdjustments::before_reset( const D3DPRESENT_PARAMETERS* parameters ) {
+	void DisplayAdjustments::before_reset( ) {
 		release_resources( );
 		m_scaled_view         = { };
 		m_scaled_view_pending = false;
-
-		// a switch between a window and exclusive fullscreen is a Reset; DXVK
-		// applies the game's gamma ramp again under the new mode.
-		if( parameters )
-			m_windowed.store( parameters->Windowed != FALSE, std::memory_order_relaxed );
 
 		for( auto& slot : m_reset_listeners )
 			if( const auto listener = slot.m_listener.load( std::memory_order_acquire ) )

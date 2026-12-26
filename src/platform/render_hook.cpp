@@ -240,7 +240,11 @@ namespace p2sr {
 	}
 
 	void RenderHook::set_present_path( const D3DPRESENT_PARAMETERS& parameters ) noexcept {
-		m_present_path.store( pack_present_path( present_path_of( parameters ) ), std::memory_order_relaxed );
+		const present_path_t path = present_path_of( parameters );
+		m_present_path.store( pack_present_path( path ), std::memory_order_relaxed );
+
+		if( DisplayAdjustments* display = m_display.load( std::memory_order_acquire ) )
+			display->set_windowed( path.m_windowed );
 	}
 
 	void RenderHook::read_back_buffer( IDirect3DDevice9* device ) noexcept {
@@ -414,7 +418,7 @@ namespace p2sr {
 		UiBackend::instance( ).device_lost( );
 
 		if( DisplayAdjustments* display = instance->m_display.load( std::memory_order_acquire ) )
-			display->before_reset( parameters );
+			display->before_reset( );
 
 		// a switch into or out of exclusive fullscreen hooks or unhooks DXVK's own window
 		// handler: the UI's input routing steps out for it and comes back first after.
