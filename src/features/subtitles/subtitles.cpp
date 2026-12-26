@@ -94,7 +94,7 @@ namespace p2sr::subtitles {
 		m_times.clear( );
 
 		m_language = language.data( );
-		read_language( m_sources.m_game_root, m_language, m_texts );
+		read_language( m_sources.m_game_root( ), m_language, m_texts );
 
 		std::string times;
 		if( m_language == timed_language && read_file( m_sources.m_times_file, times ) )
@@ -102,10 +102,13 @@ namespace p2sr::subtitles {
 	}
 
 	bool Subtitles::on_caption( const caption_t& caption ) {
-		if( !m_enabled || !m_sources.m_hud->wanted( ) || !m_texts.find( caption.m_key ) )
+		if( !m_enabled || !m_sources.m_hud->wanted( ) || m_texts.size( ) == 0 )
 			return false;
 
-		m_waiting.push_back( caption );
+		// the others are the game's descriptions of sounds, such as a door's. they would show behind the lines.
+		if( m_texts.find( caption.m_key ) )
+			m_waiting.push_back( caption );
+
 		return true;
 	}
 

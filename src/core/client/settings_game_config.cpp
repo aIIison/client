@@ -85,7 +85,7 @@ namespace p2sr {
 	}
 
 	void SettingsPart::add_held_cvars( player_cvars_t& held ) {
-		m_client->game( ).m_engine.add_held_name( held );
+		m_client->game( ).m_engine.add_held_variables( held );
 		m_held_values.add_held( held );
 	}
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "bridge_types.h"
+#include "caption.h"
 #include "engine/engine_client.h"
 #include "engine/trace.h"
 #include "game_state.h"

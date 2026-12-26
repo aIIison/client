@@ -4,35 +4,38 @@
 	<link type="text/rcss" href="../../theme/theme.rcss"/>
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
-	<!-- what is being said (features/subtitles): a row per line, with the
-	     speaker's name in their colour and the words below it. What comes
-	     next is dim, what was said is bright, and the word being said
-	     fills from the left: each word is there twice, the bright one
-	     cut off where the voice is. A line without times is just shown.
-	     The panel's width never changes, so no line breaks anew. The HUD
-	     holds it hidden, faded, while nobody speaks. -->
+	<!-- what is being said (features/subtitles), in the speaker's colour:
+	     a row per line. What comes next is dim, what was said is bright,
+	     and the word being said fills from the left: each word is there
+	     twice, the bright one cut off where the voice is. A line without
+	     times is just shown. The panel's width never changes, so no line
+	     breaks anew. The HUD holds it hidden, faded, while nobody speaks. -->
 	<style>
 		#hud-content {
 			width: 660dp;
 			gap: 12dp;
-			text-align: center;
 			white-space: normal;
 			font-size: 20dp;
-		}
-
-		.speaker {
-			margin-bottom: 4dp;
-			font-size: 14dp;
-			font-weight: 600;
-		}
-
-		.words {
 			line-height: 1.4;
-			color: #FFFFFF;
 		}
 
-		.words.timed {
-			color: #868C96;
+		/* both edges are straight. .rest takes what is left of the last
+		   row, whose words so stay on the left. */
+		.words {
+			display: flex;
+			flex-wrap: wrap;
+			align-content: flex-start;
+			justify-content: space-between;
+			column-gap: 6dp;
+		}
+
+		.rest {
+			flex: 1 1 0;
+		}
+
+		/* some languages have no spaces to break a line at. */
+		.text {
+			word-break: break-word;
 		}
 
 		/* a new page fades in; the second name starts it over. */
@@ -63,9 +66,8 @@
 		}
 
 		.word {
-			display: inline-block;
+			flex: none;
 			position: relative;
-			margin: 0dp 3dp;
 			white-space: nowrap;
 		}
 
@@ -75,16 +77,15 @@
 			top: 0dp;
 			display: block;
 			overflow: hidden;
-			color: #FFFFFF;
 		}
 	</style>
 </head>
 <body data-model="subtitles">
 	<div id="hud-content" class="hud-panel compact glide">
 		<div class="line" data-for="line, at : lines" data-class-turned="line.turned">
-			<div class="speaker" data-if="line.speaker != ''" data-style-color="line.colour">{{ line.speaker }}</div>
-			<div class="words timed" data-if="line.timed"><span class="word" data-for="word : words" data-if="word.line == at"><span>{{ word.text }}</span><span class="said" data-style-color="coloured ? line.colour : '#FFFFFF'" data-style-width="(word.place &lt; line.word ? 100 : word.place == line.word ? line.percent : 0) + '%'">{{ word.text }}</span></span></div>
-			<div class="words" data-if="!line.timed">{{ line.text }}</div>
+			<!-- "8C" is how opaque a word still to come is. -->
+			<div class="words" data-if="line.timed" data-style-color="line.colour + '8C'"><span class="word" data-for="word : words" data-if="word.line == at"><span>{{ word.text }}</span><span class="said" data-style-color="line.colour" data-style-width="(word.place &lt; line.word ? 100 : word.place == line.word ? line.percent : 0) + '%'">{{ word.text }}</span></span><span class="rest"/></div>
+			<div class="text" data-if="!line.timed" data-style-color="line.colour">{{ line.text }}</div>
 		</div>
 	</div>
 </body>

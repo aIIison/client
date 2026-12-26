@@ -398,10 +398,10 @@ namespace p2sr::sandbox {
 	// --hud subtitles: lines of ours, a quarter of a second a word.
 	void SampleHud::show_subtitles( const std::string& state ) {
 		const char* const text = state == "subtitles-long"
-		                             ? "<clr:29,172,214>Guide: This one goes on for longer than a page holds. The page ends "
+		                             ? "<clr:29,172,214>Wheatley: This one goes on for longer than a page holds. The page ends "
 		                               "where a sentence does, so nothing is torn apart in the middle of a thought. What "
 		                               "comes after it waits for its turn, and then it fades in where this one was."
-		                             : "<clr:163,193,173>Guide: The cube is dropped when I say incinerator.";
+		                             : "<clr:163,193,173>GLaDOS: The cube is dropped when I say incinerator.";
 
 		subtitles::subtitle_t subtitle = subtitles::parse_subtitle( text );
 
@@ -410,7 +410,7 @@ namespace p2sr::sandbox {
 			times.push_back( { static_cast< std::uint16_t >( word * 25 ), static_cast< std::uint16_t >( word * 25 + 24 ) } );
 
 		const subtitles::SpokenLine timed{ std::move( subtitle ), { times.data( ), times.size( ) } };
-		const subtitles::SpokenLine plain{ subtitles::parse_subtitle( "Turret: Is anyone there?" ), { } };
+		const subtitles::SpokenLine plain{ subtitles::parse_subtitle( "<clr:255,201,4>Defective Turret: Is anyone there?" ), { } };
 
 		subtitles::line_view_t views[ 2 ]{ { 1, &timed, timed.at( 1.4f ) }, { 2, &plain, { } } };
 		m_subtitle_hud.show( views, state == "subtitles-two" ? 2 : 1 );

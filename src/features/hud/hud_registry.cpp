@@ -572,7 +572,7 @@ namespace p2sr::hud {
 		return index < m_elements.size( ) && placement( index, m_layout ).m_visible;
 	}
 
-	bool HudRegistry::visible( const char* id ) const noexcept {
+	bool HudRegistry::layout_shows( const char* id ) const noexcept {
 		std::size_t index = 0;
 		while( index < m_elements.size( ) && m_elements[ index ].m_element.m_id != id )
 			++index;

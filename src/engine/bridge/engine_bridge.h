@@ -64,6 +64,7 @@ namespace p2sr {
 		class CDemoRecorder;
 		class CHUDQuickInfo;
 		class CPortalMPGameRules;
+		struct bf_read;
 	}
 
 	// the engine bridge: fires every event in core/events.h at the engine moment it describes,
@@ -326,10 +327,16 @@ namespace p2sr {
 			m_kept_variables = std::move( names );
 		}
 
-		// adds name2 while the second player goes by another name.
-		void add_held_name( player_cvars_t& held ) const {
+		// adds name2 while the second player goes by another name, and the subtitle settings while they're on for the
+		// captions' listener.
+		void add_held_variables( player_cvars_t& held ) const {
 			if( m_second_named )
 				held.push_back( { "name2", m_second_name_saved, true } );
+
+			for( const caption_setting_t& setting : m_caption_settings ) {
+				if( setting.m_held )
+					held.push_back( { setting.m_name, "0" } );
+			}
 		}
 
 		// the material system's current video mode: the size, whether the game runs windowed, and whether that window
@@ -556,10 +563,7 @@ namespace p2sr {
 		// every sound that starts and has a subtitle, whether the player shows subtitles or not. true keeps the game's
 		// own subtitle for it away. null stops.
 		using caption_fn_t = bool ( * )( void* context, const caption_t& caption );
-		void set_caption_listener( caption_fn_t listener, void* context ) noexcept {
-			m_caption_listener = listener;
-			m_caption_context  = context;
-		}
+		void set_caption_listener( caption_fn_t listener, void* context );
 
 		// the language the game shows its subtitles in, such as "english"; empty before the engine is reached.
 		void subtitle_language( char* out, std::size_t size ) const;
@@ -614,6 +618,14 @@ namespace p2sr {
 	private:
 		// the development commands look at everything here.
 		friend class DebugCommands;
+
+		// one of the player's settings about the game's subtitles. both have to be on for a captions' listener:
+		// closecaption, or the server tells nothing, and cc_subtitles, or the game describes its sounds behind it.
+		struct caption_setting_t {
+			const char*  m_name;
+			sdk::ConVar* m_variable;
+			bool         m_held;  // on for the listener, though the player has it off
+		};
 
 		// the game tick the running recording's first tick is.
 		std::int32_t recording_first_tick( ) const noexcept;
@@ -838,6 +850,7 @@ namespace p2sr {
 		              void*        context ) noexcept;
 		void on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
 		bool take_caption( int type, const sdk::bf_read& message ) const;
+		void hold_caption_settings( );
 		void print_coop_status( print_fn_t print, void* context ) const;
 		bool set_user_setting( const char* name, const char* value );
 
@@ -981,6 +994,7 @@ namespace p2sr {
 		void*                                 m_coop_ask_context{ };
 		caption_fn_t                          m_caption_listener{ };
 		void*                                 m_caption_context{ };
+		caption_setting_t                     m_caption_settings[ 2 ]{ { "closecaption" }, { "cc_subtitles" } };
 		sdk::IVEngineServer*                  m_engine_server{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
 		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again

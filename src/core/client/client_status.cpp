@@ -5,6 +5,7 @@
 #include "demos_part.h"
 #include "feature_table.h"
 #include "game_part.h"
+#include "hud_part.h"
 #include "hud/hud.h"
 #include "leaderboard.h"
 #include "loading_part.h"

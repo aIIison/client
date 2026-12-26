@@ -37,12 +37,6 @@ namespace p2sr {
 		void*               m_context;
 	};
 
-	// a sound starts that has a subtitle, as the server tells the client (docs/re/subtitles.md).
-	struct caption_t {
-		std::uint32_t m_key;      // a hash of the sound's name
-		float         m_seconds;  // how long it lasts
-	};
-
 	// who touched the end flags in this attempt, the local player first.
 	using player_flags_t = std::array< bool, 2 >;
 

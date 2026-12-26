@@ -283,6 +283,7 @@ add_executable(p2sr_tests
   tests/test_ghost.cpp
   tests/test_route_line.cpp
   tests/test_run_points.cpp
+  tests/test_subtitles.cpp
   tests/test_takeover.cpp
   tests/test_crosshair.cpp
   tests/test_crosshair_pictures.cpp

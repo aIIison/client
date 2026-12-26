@@ -1,9 +1,9 @@
-"""Writes when each word of the game's English lines is spoken: src/features/subtitles/base/word_times.txt.
+"""Writes when each word of the game's English lines is spoken: src/ui/screens/hud/subtitle_times.txt.
 
 Only for whoever makes that file again; the client and its build don't need it. The game has no word times, so a speech
 model (wav2vec 2.0 out of torchaudio) finds each subtitle's words in its voice file.
 
-    pip install torch torchaudio soundfile
+    pip install torch torchaudio soundfile num2words
     python tools/subtitle_times/make_times.py [--game "<Portal 2 folder>"] [--report <file>] [--only <part of a name>]
 """
 
@@ -17,11 +17,12 @@ from pathlib import Path
 import soundfile
 import torch
 import torchaudio
+from num2words import num2words
 
 import game_lines
 
 ROOT = Path(__file__).resolve().parents[2]
-TIMES = ROOT / 'src/features/subtitles/base/word_times.txt'
+TIMES = ROOT / 'src/ui/screens/hud/subtitle_times.txt'
 
 PROCESSES = 3
 THREADS = 6
@@ -32,6 +33,13 @@ MODEL_DELAY = 0.05
 
 # how long a word's last letter sounds after the model has named it.
 LAST_LETTER = 0.12
+
+# a line the model is less sure of than this gets no times: below it are the laughs, the screams and the garbled ones.
+LEAST_SURE = 0.5
+
+HEADING = """# when each word of the game's English lines is spoken, made by tools/subtitle_times/make_times.py: a sound's name, then
+# start-end for each word of its subtitle, in hundredths of a second.
+"""
 
 model = None
 letters = {}
@@ -45,14 +53,32 @@ def load_model():
     letters.update({letter: number for number, letter in enumerate(bundle.get_labels())})
 
 
+def number_words(match):
+    """A number of a subtitle as it's said: '4%' is four percent, '18th' eighteenth, '1968' nineteen sixty-eight."""
+    dollar, digits, ending = match.groups()
+    if ending in ('st', 'nd', 'rd', 'th'):
+        return f' {num2words(int(digits), to="ordinal")} '
+
+    is_year = len(digits) == 4 and digits.startswith('1')
+    said = num2words(digits.replace(',', ''), to='year' if is_year else 'cardinal')
+    return f' {said}{" dollars" if dollar else ""}{" percent" if ending else ""} '
+
+
+def letters_of(word):
+    """The letters of a word that the model listens for, with its mark for a space between the words of a number."""
+    said = re.sub(r'(\$?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(st|nd|rd|th|%)?', number_words, word)
+    said = said if said == word else '|'.join(re.findall(r"[A-Za-z']+", said))
+    return [letters[letter] for letter in said.upper().replace('’', "'") if letter in letters and letter != '-']
+
+
 def is_spoken(words):
-    """Which words are spoken: a [sound], a (sound), a *sound*, a dash and a number in digits have no letters to find."""
+    """Which words are spoken: a [sound], a (sound), a *sound* and a dash have no letters to find."""
     inside = False
     spoken = []
     for word in words:
         opens = word[0] in '[(*' or (word[0] == '"' and word[1:2] == '[')
         inside = inside or opens
-        spoken.append(not inside and re.search(r'[A-Za-z]', word) is not None and not re.search(r'\d', word))
+        spoken.append(not inside and re.search(r'[A-Za-z0-9]', word) is not None)
         if inside and re.search(r'[\])*]\W*$', word) and not (word == '*' and opens):
             inside = False
     return spoken
@@ -77,7 +103,7 @@ def find_words(line):
     targets = []
     owners = []
     for number, (word, spoken) in enumerate(zip(words, is_spoken(words))):
-        known = [letters[letter] for letter in word.upper().replace('’', "'") if letter in letters and letter not in '-|']
+        known = letters_of(word)
         if spoken and known:
             if targets:
                 targets.append(letters['|'])
@@ -128,6 +154,17 @@ def fill_gaps(found, seconds):
     return times
 
 
+def write_times(lines, results):
+    rows = []
+    for (_, _, sound, _), (_, seconds, sure, _, found) in zip(lines, results):
+        if sure >= LEAST_SURE:
+            times = ' '.join(f'{round(start * 100)}-{round(end * 100)}' for start, end in fill_gaps(found, seconds))
+            rows.append(f'{sound} {times}\n')
+
+    TIMES.write_text(HEADING + ''.join(sorted(rows)), encoding='utf-8', newline='\n')
+    print(f'{len(rows)} of {len(lines)} lines have times')
+
+
 def main():
     sys.path.insert(0, str(ROOT / 'scripts'))
     from check_signatures import installed_game
@@ -148,9 +185,8 @@ def main():
             f'{sure:.3f} {name} {seconds:.2f}\n  text:  {" ".join(line[3])}\n  heard: {heard}\n  times: '
             + ' '.join(f'{start:.2f}-{end:.2f}' for start, end in fill_gaps(found, seconds)) + '\n'
             for (name, seconds, sure, heard, found), line in rows), encoding='utf-8')
-    if options.only:
-        return
-    print(len(results), 'lines')
+    if not options.only:
+        write_times(lines, results)
 
 
 if __name__ == '__main__':

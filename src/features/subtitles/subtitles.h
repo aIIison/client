@@ -1,7 +1,7 @@
 #pragma once
 
-#include "bridge/bridge_types.h"
-#include "core/events.h"
+#include "bridge/caption.h"
+#include "events.h"
 #include "spoken_line.h"
 #include "subtitle_hud.h"
 
@@ -17,10 +17,11 @@ namespace p2sr::subtitles {
 	struct subtitle_sources_t {
 		Events*      m_events;
 		SubtitleHud* m_hud;
-		std::string  m_game_root;   // the Portal 2 folder, whose subtitles are read
 		std::string  m_times_file;  // the shipped times
 
-		// the language the game shows its subtitles in (EngineBridge::subtitle_language).
+		// the Portal 2 folder, whose subtitles are read; and the language the game shows them in
+		// (EngineBridge::subtitle_language). both are known once the game's engine is there.
+		std::string ( *m_game_root )( );
 		void ( *m_language )( void* context, char* out, std::size_t size );
 		void* m_context;
 	};
@@ -39,7 +40,7 @@ namespace p2sr::subtitles {
 		// off, a frame costs one branch and the texts aren't kept.
 		void set_enabled( bool enabled );
 
-		// a sound with a subtitle starts. true when its line shows here, so the game's own stays away.
+		// a sound with a subtitle starts. true while lines show here, so the game's own subtitles stay away.
 		bool on_caption( const caption_t& caption );
 
 		// what p2sr_status says: what was read, or why there is nothing.

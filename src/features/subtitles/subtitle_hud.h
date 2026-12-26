@@ -7,9 +7,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
-// the subtitles on the HUD: who speaks, and their line, whose words fill as they are said. a HUD element like the
-// others, so the practice layout places it; the registry holds it hidden while nobody speaks.
+// the subtitles on the HUD: each line in its speaker's colour, whose words fill as they are said. a HUD element like
+// the others, so the practice layout places it; the registry holds it hidden while nobody speaks.
 namespace p2sr::subtitles {
 	// more than this many talking at once is noise.
 	inline constexpr std::size_t max_lines{ 3 };
@@ -37,9 +38,13 @@ namespace p2sr::subtitles {
 		// whether the layout shows the element, once there is a line.
 		bool wanted( ) const noexcept;
 
-		// every frame while somebody speaks, and once with none after that. it allocates nothing, and the UI hears of
-		// it only when a word moved on.
+		// every frame while somebody speaks, and once with none after that. it allocates nothing but for a new line's
+		// text, and the UI hears of it only when a word moved on.
 		void show( const line_view_t* lines, std::size_t count );
+
+		// what is on screen, for the tests: each line up to the word being said and how much of that one is, such as
+		// "one two 50%", or its whole text without times; " | " between two lines.
+		std::string shown_text( ) const;
 
 	private:
 		// a word on screen, and the line it is in.
@@ -50,7 +55,6 @@ namespace p2sr::subtitles {
 		};
 
 		struct line_row_t {
-			char         m_speaker[ 32 ];
 			char         m_colour[ 8 ];
 			char         m_text[ 1024 ];  // of a line without times, whose words don't fill
 			bool         m_timed;
@@ -69,15 +73,13 @@ namespace p2sr::subtitles {
 		void write_pages( const line_view_t* lines, std::size_t count );
 		void write_line( std::size_t index, const line_view_t& view );
 		void show_sample( bool on );
-		void on_options( const char* id, const hud::option_values_t& values );
 
 		Ui*               m_ui{ };
 		hud::HudRegistry* m_registry{ };
 		ui_model_t        m_model{ invalid_model };
 
-		bool m_live{ };      // somebody speaks
-		bool m_sample{ };    // an example shows while nobody does (the HUD editor)
-		bool m_coloured{ };  // what was said is in the speaker's colour
+		bool m_live{ };    // somebody speaks
+		bool m_sample{ };  // an example shows while nobody does (the HUD editor)
 
 		std::array< shown_t, max_lines >                     m_shown{ };
 		std::array< line_row_t, max_lines >                  m_lines{ };

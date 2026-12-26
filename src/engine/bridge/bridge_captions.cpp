@@ -6,6 +6,8 @@
 #include "tier1/bitbuf.h"
 
 #include <cstring>
+#include <string>
+#include <utility>
 
 // the subtitles the server asks for (docs/re/subtitles.md).
 namespace p2sr {
@@ -23,13 +25,40 @@ namespace p2sr {
 		return true;
 	}
 
+	void EngineBridge::set_caption_listener( caption_fn_t listener, void* context ) {
+		m_caption_listener = listener;
+		m_caption_context  = context;
+		if( listener )
+			return;
+
+		for( caption_setting_t& setting : m_caption_settings ) {
+			if( std::exchange( setting.m_held, false ) )
+				run_command( ( std::string{ setting.m_name } + " 0" ).c_str( ) );
+		}
+	}
+
+	// every frame with a listener: the player's settings that are off are on for as long as it listens. the game's
+	// config keeps the player's own (add_held_variables).
+	void EngineBridge::hold_caption_settings( ) {
+		for( caption_setting_t& setting : m_caption_settings ) {
+			if( !setting.m_variable || setting.m_variable->GetInt( ) != 0 )
+				continue;
+
+			setting.m_held = true;
+			run_command( ( std::string{ setting.m_name } + " 1" ).c_str( ) );
+		}
+	}
+
+	// true when the game isn't to show it: the listener does, or the player has the game's subtitles off.
 	bool EngineBridge::take_caption( int type, const sdk::bf_read& message ) const {
 		if( !m_caption_listener || ( type != sdk::CloseCaption && type != sdk::CloseCaptionDirect ) )
 			return false;
 
-		caption_t caption{ };
-		return read_caption( message.m_pData, message.m_nDataBytes, caption ) &&
-		       m_caption_listener( m_caption_context, caption );
+		caption_t  caption{ };
+		const bool taken = read_caption( message.m_pData, message.m_nDataBytes, caption ) &&
+		                   m_caption_listener( m_caption_context, caption );
+
+		return taken || m_caption_settings[ 0 ].m_held;
 	}
 
 	void EngineBridge::subtitle_language( char* out, std::size_t size ) const {

@@ -5,24 +5,19 @@
 #include "ui_bind.h"
 
 #include <cstddef>
-#include <cstring>
 
 namespace p2sr::subtitles {
 	namespace {
-		constexpr setting_choice_t word_colours[]{ { "white", "White" }, { "speaker", "The speaker's" } };
-
-		constexpr hud::option_t options[]{
-		    { "word_colour", "Spoken words", hud::option_type_t::choice, 0, 0, 0, 0, word_colours,
-		      std::size( word_colours ), nullptr, hud::look_group },
-		};
-
-		// a subtitle that names no colour of its own.
-		constexpr const char* plain_colour{ "#C9CDD3" };
+		// for a subtitle that names no colour of its own.
+		constexpr const char* plain_colour{ "#FFFFFF" };
 
 		// what the HUD editor shows while nobody speaks: a line of ours, half said.
 		constexpr word_time_t sample_times[]{ { 0, 20 }, { 20, 40 }, { 40, 80 }, { 80, 120 }, { 120, 150 }, { 150, 180 } };
-		constexpr const char* sample_text{ "<clr:91,157,255>Speaker: Each word fills as it's said." };
 		constexpr float       sample_time{ 0.6f };
+
+		subtitle_t sample_subtitle( ) {
+			return { "", "#5B9DFF", { "Each", "word", "fills", "as", "it's", "said." } };
+		}
 	}
 
 	SubtitleHud::~SubtitleHud( ) {
@@ -38,7 +33,6 @@ namespace p2sr::subtitles {
 			return false;
 
 		static constexpr ui_field_t line_fields[]{
-		    { "speaker", ui_value_t::text, offsetof( line_row_t, m_speaker ), sizeof( line_row_t::m_speaker ) },
 		    { "colour", ui_value_t::text, offsetof( line_row_t, m_colour ), sizeof( line_row_t::m_colour ) },
 		    { "text", ui_value_t::text, offsetof( line_row_t, m_text ), sizeof( line_row_t::m_text ) },
 		    { "timed", ui_value_t::toggle, offsetof( line_row_t, m_timed ), 0 },
@@ -56,7 +50,6 @@ namespace p2sr::subtitles {
 		model_binder_t bind{ ui, m_model };
 		bind.list( "lines", line_fields, m_lines.data( ), m_line_count );
 		bind.list( "words", word_fields, m_words.data( ), m_word_count );
-		bind.value( "coloured", m_coloured );
 
 		// low in the middle, where a film has them, clear of the elements in the corners.
 		hud::hud_element_t element{ };
@@ -66,10 +59,6 @@ namespace p2sr::subtitles {
 		element.m_y              = -0.16f;
 		element.m_anchor         = hud::anchor_t::bottom;
 		element.m_practice_only  = true;
-		element.m_options        = options;
-		element.m_option_count   = std::size( options );
-		element.m_apply          = member_callback< &SubtitleHud::on_options >;
-		element.m_apply_context  = this;
 		element.m_show_sample    = member_callback< &SubtitleHud::show_sample >;
 		element.m_sample_context = this;
 
@@ -99,13 +88,8 @@ namespace p2sr::subtitles {
 		m_word_count = 0;
 	}
 
-	void SubtitleHud::on_options( const char*, const hud::option_values_t& values ) {
-		m_coloured = values[ hud::common_option_count ] != 0;
-		m_ui->dirty( m_model, "coloured" );
-	}
-
 	bool SubtitleHud::wanted( ) const noexcept {
-		return m_registry && m_registry->visible( element_id );
+		return m_registry && m_registry->layout_shows( element_id );
 	}
 
 	void SubtitleHud::show( const line_view_t* lines, std::size_t count ) {
@@ -181,7 +165,6 @@ namespace p2sr::subtitles {
 
 		shown = { view.m_number, view.m_at.m_page };
 
-		copy_text( row.m_speaker, subtitle.m_speaker );
 		copy_text( row.m_colour, subtitle.m_colour.empty( ) ? plain_colour : subtitle.m_colour.c_str( ) );
 		row.m_timed   = view.m_line->timed( );
 		row.m_word    = view.m_at.m_word;
@@ -199,18 +182,34 @@ namespace p2sr::subtitles {
 		}
 
 		// without times: the whole text, as much of it as fits.
-		std::size_t length = 0;
-		for( const std::string& word : subtitle.m_words ) {
-			if( length + word.size( ) + 2 > sizeof( row.m_text ) )
-				break;
+		std::string text;
+		for( const std::string& word : subtitle.m_words )
+			text += ( text.empty( ) ? "" : " " ) + word;
 
-			if( length > 0 )
-				row.m_text[ length++ ] = ' ';
+		copy_text( row.m_text, text );
+	}
 
-			std::memcpy( row.m_text + length, word.data( ), word.size( ) );
-			length += word.size( );
+	std::string SubtitleHud::shown_text( ) const {
+		std::string text;
+
+		for( std::size_t index = 0; m_live && index < m_line_count; ++index ) {
+			const line_row_t& line = m_lines[ index ];
+			text += index > 0 ? " | " : "";
+
+			if( !line.m_timed ) {
+				text += line.m_text;
+				continue;
+			}
+
+			for( std::size_t word = 0; word < m_word_count; ++word ) {
+				if( m_words[ word ].m_line == static_cast< std::int32_t >( index ) && m_words[ word ].m_place <= line.m_word )
+					text += std::string{ m_words[ word ].m_text } + " ";
+			}
+
+			text += std::to_string( line.m_percent ) + "%";
 		}
-		row.m_text[ length ] = '\0';
+
+		return text;
 	}
 
 	void SubtitleHud::show_sample( bool on ) {
@@ -219,7 +218,7 @@ namespace p2sr::subtitles {
 			return;
 
 		if( m_sample ) {
-			const SpokenLine line{ parse_subtitle( sample_text ), { sample_times, std::size( sample_times ) } };
+			const SpokenLine line{ sample_subtitle( ), { sample_times, std::size( sample_times ) } };
 			line_view_t      view{ };
 			view.m_line = &line;
 			view.m_at   = line.at( sample_time );

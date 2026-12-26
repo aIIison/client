@@ -185,6 +185,9 @@ namespace p2sr {
 		m_forward_speed = m_commands.find_variable( "cl_forwardspeed" );
 		m_side_speed    = m_commands.find_variable( "cl_sidespeed" );
 
+		for( caption_setting_t& setting : m_caption_settings )
+			setting.m_variable = m_commands.find_variable( setting.m_name );
+
 		auto* const input_system = sdk::InterfaceFactory{ m_modules.m_input_system }.get< sdk::IInputSystem >( );
 
 		if( !m_game_config.install( m_interfaces.cvar( ), m_engine_client, input_system ) )
@@ -579,7 +582,12 @@ namespace p2sr {
 		m_guest.disconnect( );
 		m_game_config.remove( );
 		name_second_player( nullptr );
+		set_caption_listener( nullptr, nullptr );
 		m_second_name = nullptr;
+
+		for( caption_setting_t& setting : m_caption_settings )
+			setting.m_variable = nullptr;
+
 		m_console_capture.remove( );
 		m_commands.disconnect( );
 		m_interfaces.disconnect( );

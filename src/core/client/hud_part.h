@@ -24,6 +24,7 @@ namespace p2sr {
 
 		void install_hud( );
 		void install_subtitles( );
+		void enable_subtitles( bool enabled );
 		void install_editor( );
 		void install_crosshair( );
 		void add_commands( );
