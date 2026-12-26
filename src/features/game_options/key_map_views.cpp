@@ -103,7 +103,7 @@ namespace p2sr::game_options {
 
 	std::string short_key_name( std::int32_t code ) {
 		if( code >= sdk::MOUSE_LEFT && code <= sdk::MOUSE_5 )
-			return "M" + std::to_string( code - sdk::MOUSE_RIGHT );
+			return "M" + std::to_string( code - sdk::MOUSE_LEFT + 1 );
 
 		if( wheel( code ) )
 			return code == sdk::MOUSE_WHEEL_UP ? "Wheel up" : "Wheel down";

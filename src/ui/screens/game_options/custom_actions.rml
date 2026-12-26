@@ -70,7 +70,7 @@
 				<div class="icon-slot"/>
 			</div>
 		</div>
-		<div class="action-editor swap" data-class-hidden="!action.editing">
+		<div class="action-editor appear" data-if="action.editing">
 			<!-- the editor: name, when, where and key -->
 			<div class="editor-line">
 				<span class="editor-label">Name</span>

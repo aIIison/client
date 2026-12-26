@@ -165,17 +165,17 @@ namespace p2sr {
 	}
 
 	bool FoldMotion::carried( const Rml::Element& element, bool closing ) const {
-		const auto carries = [ &element, closing ]( const fold_t& fold ) {
+		for( const fold_t& fold : m_folds ) {
 			if( !fold.m_element || fold.m_closing != closing || fold.m_carried )
-				return false;
+				continue;
 
 			// one that opens carries until its own size is known.
 			const bool moves = closing || !fold.m_measured;
+			if( moves && lies_in( element, *fold.m_element.get( ) ) )
+				return true;
+		}
 
-			return moves && lies_in( element, *fold.m_element.get( ) );
-		};
-
-		return std::any_of( m_folds.begin( ), m_folds.end( ), carries );
+		return false;
 	}
 
 	// its size is known once it is laid out (update( )).

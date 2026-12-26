@@ -433,9 +433,8 @@ namespace p2sr::settings {
 		}
 
 	private:
-		// settings_page_rows.cpp: the rows of the other models' pages.
-		// settings_screen_navigation.cpp: the list of sections and moving between them.
-		// settings_screen_search.cpp: the search and its results.
+		// settings_page_rows.cpp: the rows of the other models' pages. settings_screen_navigation.cpp: the list of
+		// sections and moving between them. settings_screen_search.cpp: the search and its results.
 		// settings_screen_undo.cpp: Restore defaults, Undo and the trial of a display setting.
 
 		// a page's place in the navigation, and what it opens.

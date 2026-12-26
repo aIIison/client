@@ -690,7 +690,7 @@ namespace p2sr::tests {
 			attempts::build_stats( input, view );
 
 			// the numbers above the map.
-			const bool numbers = text_is( view.m_attempts, "1000" ) && text_is( view.m_finished, "3 / 1000" ) &&
+			const bool numbers = text_is( view.m_attempts, "1,000" ) && text_is( view.m_finished, "3 / 1,000" ) &&
 			                     text_is( view.m_rate, "<1%" ) &&
 			                     text_is( view.m_median, shown_time( 1032 ).c_str( ) ) &&
 			                     text_is( view.m_median_note, "Median of the last 64 finished runs" ) &&

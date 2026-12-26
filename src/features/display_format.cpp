@@ -86,8 +86,15 @@ namespace p2sr::display {
 	}
 
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept {
-		if( buffer && size > 0 )
-			std::snprintf( buffer, size, "%u / %u", static_cast< unsigned >( part ), static_cast< unsigned >( whole ) );
+		if( !buffer || size == 0 )
+			return;
+
+		char part_text[ 32 ];
+		char whole_text[ 32 ];
+		format_number( static_cast< std::int64_t >( part ), part_text, sizeof( part_text ) );
+		format_number( static_cast< std::int64_t >( whole ), whole_text, sizeof( whole_text ) );
+
+		std::snprintf( buffer, size, "%s / %s", part_text, whole_text );
 	}
 
 	void format_share( std::uint64_t part, std::uint64_t whole, char* buffer, std::size_t size ) noexcept {

@@ -72,7 +72,7 @@ namespace p2sr::workshop {
 	// Steam is in the middle of its own list then, so the answer is only noted.
 	void SteamDetails::on_answer( const answer_t* answer ) {
 		m_answered = true;
-		m_good     = has_item( answer );
+		m_good     = found_item( answer );
 	}
 
 	void SteamDetails::tick( float seconds ) {

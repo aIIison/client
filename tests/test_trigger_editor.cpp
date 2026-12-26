@@ -20,8 +20,8 @@ namespace p2sr::tests {
 		// ---- the editor (3.13) ------------------------------------------------------
 
 		bool stands_near( const vector_t& value, const vector_t& expected ) {
-			return is_near( value.m_x, expected.m_x ) && is_near( value.m_y, expected.m_y ) &&
-			       is_near( value.m_z, expected.m_z );
+			return near_to( value.m_x, expected.m_x ) && near_to( value.m_y, expected.m_y ) &&
+			       near_to( value.m_z, expected.m_z );
 		}
 
 		// a dropped zone stands on the ground; handles sit on the faces in the zone's turned axes.
@@ -49,13 +49,13 @@ namespace p2sr::tests {
 
 			zone_t zone = turned;
 			if( !( drag_handle( zone, handle_t::right, { 30.0f, 80.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) &&
-			       is_near( zone.m_size.m_x, 130.0f ) && stands_near( zone.m_center, { 0.0f, 15.0f, 0.0f } ) &&
+			       near_to( zone.m_size.m_x, 130.0f ) && stands_near( zone.m_center, { 0.0f, 15.0f, 0.0f } ) &&
 			       stands_near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } ) ) )
 				return false;
 
 			// past the opposite face the zone keeps min_zone_size.
 			if( !( drag_handle( zone, handle_t::right, { 0.0f, -500.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) &&
-			       is_near( zone.m_size.m_x, min_zone_size ) &&
+			       near_to( zone.m_size.m_x, min_zone_size ) &&
 			       stands_near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } ) ) )
 				return false;
 
@@ -66,7 +66,7 @@ namespace p2sr::tests {
 			// the top face goes up; the centre slides across the floor plane.
 			zone = turned;
 			if( !( drag_handle( zone, handle_t::top, { 50.0f, 0.0f, 40.0f }, { -1.0f, 0.0f, 0.0f } ) &&
-			       is_near( zone.m_size.m_z, 50.0f ) && is_near( zone.m_center.m_z, 15.0f ) ) )
+			       near_to( zone.m_size.m_z, 50.0f ) && near_to( zone.m_center.m_z, 15.0f ) ) )
 				return false;
 
 			if( !( drag_handle( zone, handle_t::centre, { 300.0f, 300.0f, 115.0f }, { 0.0f, 0.0f, -1.0f } ) &&
@@ -99,9 +99,9 @@ namespace p2sr::tests {
 
 			// add, replace and turn a zone.
 			if( !( editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.set_zone( 0, zone_at( { 10.0f, 0.0f, 0.0f } ) ) &&
-			       is_near( editor.set( ).m_rules[ 0 ].m_zone.m_center.m_x, 10.0f ) &&
-			       editor.rotate_zone( 0, -rotate_step ) && is_near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 345.0f ) &&
-			       editor.rotate_zone( 0, 30.0f ) && is_near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 15.0f ) &&
+			       near_to( editor.set( ).m_rules[ 0 ].m_zone.m_center.m_x, 10.0f ) &&
+			       editor.rotate_zone( 0, -rotate_step ) && near_to( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 345.0f ) &&
+			       editor.rotate_zone( 0, 30.0f ) && near_to( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 15.0f ) &&
 			       !editor.set_zone( 0, { { }, { 0.0f, 1.0f, 1.0f }, 0.0f } ) ) )
 				return false;
 
@@ -291,7 +291,7 @@ namespace p2sr::tests {
 
 			if( !( reloaded.m_rules[ added - 1 ].m_name == "Ledge" &&
 			       reloaded.m_rules[ added - 1 ].m_kind == rule_kind_t::zone &&
-			       is_near( reloaded.m_rules[ added - 1 ].m_zone.m_angle, 45.0f ) &&
+			       near_to( reloaded.m_rules[ added - 1 ].m_zone.m_angle, 45.0f ) &&
 			       stands_near( reloaded.m_rules[ added - 1 ].m_zone.m_center, { 10.0f, 20.0f, 70.0f } ) ) )
 				return false;
 
@@ -383,7 +383,7 @@ namespace p2sr::tests {
 			if( !( editor.undo( ) && editor.set( ).m_rules.size( ) == 2 &&
 			       editor.set( ).m_rules[ 0 ].m_name == "Split 1" && editor.selected( ) == 1 &&
 			       editor.undo_label( ) == "Turned Ledge" && editor.undo( ) &&
-			       is_near( editor.set( ).m_rules[ 1 ].m_zone.m_angle, 0.0f ) &&
+			       near_to( editor.set( ).m_rules[ 1 ].m_zone.m_angle, 0.0f ) &&
 			       editor.undo_label( ) == "Renamed Split 2" && editor.undo( ) &&
 			       editor.set( ).m_rules[ 1 ].m_name == "Split 2" && editor.undo_label( ) == "Added Split 2" ) )
 				return false;
@@ -405,8 +405,8 @@ namespace p2sr::tests {
 			editor.seal( );
 			zone.m_center.m_x += 10.0f;
 			if( !( editor.set_zone( 1, zone ) && editor.undo( ) &&
-			       is_near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 130.0f ) && editor.undo( ) &&
-			       is_near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 100.0f ) ) )
+			       near_to( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 130.0f ) && editor.undo( ) &&
+			       near_to( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 100.0f ) ) )
 				return false;
 
 			return true;

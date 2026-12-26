@@ -1,6 +1,7 @@
 #include "game_options/key_board.h"
 #include "game_options/key_editor.h"
 #include "game_options/key_map.h"
+#include "game_options/key_map_views.h"
 #include "game_options_test_support.h"
 #include "game_state.h"
 #include "key_map_test_support.h"
@@ -252,6 +253,10 @@ namespace p2sr::tests {
 
 			editor.give( key( "f" ), "p2sr_restart", cm, false );
 			editor.give( key( "k" ), "+duck", cm, false );
+
+			// the short names of the mouse's buttons.
+			expect( game_options::short_key_name( sdk::MOUSE_LEFT ) == "M1", "the first mouse button" );
+			expect( game_options::short_key_name( sdk::MOUSE_5 ) == "M5", "the last mouse button" );
 
 			// everywhere: the usual job with what is only somewhere counted, or the one place's job with its tag.
 			expect( says( bench, "w", everywhere, "Forward/" ), "forward" );

@@ -406,7 +406,7 @@ namespace p2sr::tests {
 			    text_is( release_summary.m_client, "test \xC2\xB7 Run mode \xC2\xB7 Allowed" ) &&
 			    text_is( release_summary.m_settings, "1 at the start \xC2\xB7 1 changes" ) &&
 			    text_is( release_summary.m_files, "1 checked" ) &&
-			    text_is( release_summary.m_timer, "Finished 0.83 \xC2\xB7 0 splits \xC2\xB7 1 pauses" ) &&
+			    text_is( release_summary.m_timer, "Finished 0.83 \xC2\xB7 0 splits \xC2\xB7 1 pause" ) &&
 			    unsigned_summary.m_verdict == static_cast< std::int32_t >( demos::stamp_verdict_t::modified ) &&
 			    text_is( unsigned_summary.m_plugins, "Not signed" ) && !lines.empty( ) &&
 			    lines[ 0 ] == "signature: invalid (edited after signing), client binaries c0ffee00" &&

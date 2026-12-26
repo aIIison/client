@@ -60,5 +60,5 @@ namespace p2sr::workshop {
 	void drop_query( const steam_functions_t& steam, std::uint64_t& query );
 
 	// whether an answer about one item has it.
-	bool has_item( const sdk::SteamUGCQueryCompleted_t* answer ) noexcept;
+	bool found_item( const sdk::SteamUGCQueryCompleted_t* answer ) noexcept;
 }

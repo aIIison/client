@@ -69,7 +69,7 @@ namespace p2sr::workshop {
 			steam.m_release( ugc, over );
 	}
 
-	bool has_item( const sdk::SteamUGCQueryCompleted_t* answer ) noexcept {
+	bool found_item( const sdk::SteamUGCQueryCompleted_t* answer ) noexcept {
 		return answer && answer->m_eResult == sdk::k_EResultOK && answer->m_unNumResultsReturned == 1;
 	}
 }

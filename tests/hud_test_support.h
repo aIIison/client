@@ -59,8 +59,8 @@ namespace p2sr::tests {
 	}
 
 	inline bool same_box( const hud::box_t& a, const hud::box_t& b ) {
-		return is_near( a.m_x, b.m_x ) && is_near( a.m_y, b.m_y ) && is_near( a.m_width, b.m_width ) &&
-		       is_near( a.m_height, b.m_height );
+		return near_to( a.m_x, b.m_x ) && near_to( a.m_y, b.m_y ) && near_to( a.m_width, b.m_width ) &&
+		       near_to( a.m_height, b.m_height );
 	}
 
 	// the UI's measuring on a 1600x900 screen: speed is 320x100, the others 240x100, at the applied size,

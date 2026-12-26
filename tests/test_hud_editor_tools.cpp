@@ -49,9 +49,9 @@ namespace p2sr::tests {
 			picker.scroll( 1000 );
 			const bool end = picker.first( ) == 154 - hud::ElementPicker::shown_rows &&
 			                 !rows[ hud::ElementPicker::shown_rows - 1 ].m_heading && picker.scrolls( ) &&
-			                 is_near( picker.thumb_top( ) + picker.thumb_size( ), 100.0f, 0.01f );
+			                 near_to( picker.thumb_top( ) + picker.thumb_size( ), 100.0f, 0.01f );
 			picker.scroll( -2000 );
-			const bool top = picker.first( ) == 0 && is_near( picker.thumb_top( ), 0.0f );
+			const bool top = picker.first( ) == 0 && near_to( picker.thumb_top( ), 0.0f );
 
 			// turned on: its row and its heading show it.
 			const auto element = static_cast< std::size_t >( rows[ 1 ].m_element );
@@ -238,8 +238,8 @@ namespace p2sr::tests {
 			const bool none   = !hud::editor_bar_bottom( { }, 1920.0f, 1080.0f );
 			const bool scaled = hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 3840.0f, 2160.0f ) &&
 			                    !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
-			const bool wrapped = is_near( hud::editor_bar_strip( 1920.0f, 1080.0f ), 64.0f ) &&
-			                     is_near( hud::editor_bar_strip( 1440.0f, 1080.0f ), 104.0f ) &&
+			const bool wrapped = near_to( hud::editor_bar_strip( 1920.0f, 1080.0f ), 64.0f ) &&
+			                     near_to( hud::editor_bar_strip( 1440.0f, 1080.0f ), 104.0f ) &&
 			                     hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1440.0f, 1080.0f ) &&
 			                     !hud::editor_bar_bottom( { 0.0f, 80.0f, 50.0f, 50.0f }, 1920.0f, 1080.0f );
 
@@ -267,8 +267,8 @@ namespace p2sr::tests {
 
 			// free: the farther edge follows, the shape stays.
 			const hud::snap_t free     = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } );
-			const bool        followed = is_near( free.m_box.m_x, 100.0f ) && is_near( free.m_box.m_y, 100.0f ) &&
-			                      is_near( free.m_box.m_width, 300.0f ) && is_near( free.m_box.m_height, 150.0f ) &&
+			const bool        followed = near_to( free.m_box.m_x, 100.0f ) && near_to( free.m_box.m_y, 100.0f ) &&
+			                      near_to( free.m_box.m_width, 300.0f ) && near_to( free.m_box.m_height, 150.0f ) &&
 			                      free.m_guide_count == 0;
 
 			// the right edge 4 px short of another box's left edge: onto it, with a guide.
@@ -278,25 +278,25 @@ namespace p2sr::tests {
 
 			for( std::size_t index = 0; index < snapped.m_guide_count; ++index )
 				guide = guide || ( snapped.m_guides[ index ].m_vertical &&
-				                   is_near( snapped.m_guides[ index ].m_position, 500.0f ) );
+				                   near_to( snapped.m_guides[ index ].m_position, 500.0f ) );
 
-			const bool onto = is_near( snapped.m_box.m_width, 400.0f ) && is_near( snapped.m_box.m_height, 200.0f ) && guide;
+			const bool onto = near_to( snapped.m_box.m_width, 400.0f ) && near_to( snapped.m_box.m_height, 200.0f ) && guide;
 
 			// within the range and the screen.
 			const bool least =
-			    is_near( hud::snap_resize( box, 110.0f, 105.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } )
+			    near_to( hud::snap_resize( box, 110.0f, 105.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } )
 			                 .m_box.m_width,
 			             100.0f );
 			const bool most =
-			    is_near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } )
+			    near_to( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } )
 			                 .m_box.m_width,
 			             400.0f );
 			const bool inside =
-			    is_near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 20.0f, { nullptr, 0, 1000.0f, 900.0f, 0.0f, 0.0f } )
+			    near_to( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 20.0f, { nullptr, 0, 1000.0f, 900.0f, 0.0f, 0.0f } )
 			                 .m_box.m_width,
 			             900.0f );
 			const bool past =
-			    is_near( hud::snap_resize( box, 300.0f, 200.0f, 0.5f, 2.0f, { nullptr, 0, 290.0f, 900.0f, 0.0f, 0.0f } )
+			    near_to( hud::snap_resize( box, 300.0f, 200.0f, 0.5f, 2.0f, { nullptr, 0, 290.0f, 900.0f, 0.0f, 0.0f } )
 			                 .m_box.m_width,
 			             200.0f );
 
@@ -338,9 +338,9 @@ namespace p2sr::tests {
 			editor.key( ui_key::right, true );
 			const hud::layout_t moved = registry.layout( chip );
 			editor.reset_selected( );
-			const bool reset = !is_near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
+			const bool reset = !near_to( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
 			editor.key( ui_key::z, false, true );
-			const bool unreset = is_near( registry.layout( chip ).m_x, moved.m_x, 0.0001f ) &&
+			const bool unreset = near_to( registry.layout( chip ).m_x, moved.m_x, 0.0001f ) &&
 			                     editor.selected( ) == selected;
 
 			// Reset layout, then Copy to all layouts: undone in turn.
@@ -349,8 +349,8 @@ namespace p2sr::tests {
 			const bool copied   = registry.placement( chip, layout_id_t::practice ).m_visible;
 			const bool uncopied = editor.undo( ) &&
 			                      hud::same_placement( registry.placement( chip, layout_id_t::practice ), practice ) &&
-			                      !is_near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
-			const bool unreset_all = editor.undo( ) && is_near( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
+			                      !near_to( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
+			const bool unreset_all = editor.undo( ) && near_to( registry.layout( chip ).m_x, moved.m_x, 0.0001f );
 
 			// opening again starts with nothing to undo.
 			editor.cancel( );
@@ -437,7 +437,7 @@ namespace p2sr::tests {
 			for( int press = 0; press < 5; ++press )
 				editor.key( ui_key::right, false );
 
-			const bool nudged = is_near( rig.box( chip ).m_x, box.m_x + 5.0f ) && one_step( rig, before );
+			const bool nudged = near_to( rig.box( chip ).m_x, box.m_x + 5.0f ) && one_step( rig, before );
 
 			for( int press = 0; press < 3; ++press )
 				editor.step_option( hud::option_opacity, -1.0 );
@@ -633,7 +633,7 @@ namespace p2sr::tests {
 			drag( editor, box.m_x + 10.0f, box.m_y + 10.0f, 10.0f, 10.0f );
 			editor.key( ui_key::left, true );
 			editor.key( ui_key::up, false );
-			const bool edge = is_near( rig.box( chip ).m_x, 0.0f ) && is_near( rig.box( chip ).m_y, 0.0f ) &&
+			const bool edge = near_to( rig.box( chip ).m_x, 0.0f ) && near_to( rig.box( chip ).m_y, 0.0f ) &&
 			                  one_step( rig, before );
 
 			// the same again in every layout changes nothing.
@@ -669,14 +669,14 @@ namespace p2sr::tests {
 			const bool resizing = editor.resizing( ) && editor.dragging( );
 			editor.move( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
 			const hud::box_t held  = rig.box( chip );
-			const bool       grown = is_near( held.m_x, box.m_x ) && is_near( held.m_y, box.m_y ) &&
-			                   is_near( held.m_width, box.m_width * 1.5f ) && is_near( held.m_height, box.m_height * 1.5f ) &&
+			const bool       grown = near_to( held.m_x, box.m_x ) && near_to( held.m_y, box.m_y ) &&
+			                   near_to( held.m_width, box.m_width * 1.5f ) && near_to( held.m_height, box.m_height * 1.5f ) &&
 			                   registry.values( chip )[ hud::option_size ] == 100;
 			editor.release( box.m_x + box.m_width * 1.5f, box.m_y + box.m_height * 1.2f, true );
 			rig.settle( );
 			const hud::box_t drawn = rig.measured( chip );
 			const bool       saved = !editor.resizing( ) && registry.values( chip )[ hud::option_size ] == 150 &&
-			                   is_near( drawn.m_x, box.m_x, 1.0f ) && is_near( drawn.m_y, box.m_y, 1.0f );
+			                   near_to( drawn.m_x, box.m_x, 1.0f ) && near_to( drawn.m_y, box.m_y, 1.0f );
 
 			// snapped: the right edge 4 px past the screen's centre line goes onto it.
 			const hud::box_t now = rig.box( chip );
@@ -686,7 +686,7 @@ namespace p2sr::tests {
 
 			for( std::size_t index = 0; index < editor.guide_count( ); ++index )
 				guide = guide || ( editor.guides( )[ index ].m_vertical &&
-				                   is_near( editor.guides( )[ index ].m_position, 800.0f ) );
+				                   near_to( editor.guides( )[ index ].m_position, 800.0f ) );
 
 			editor.release( 804.0f, now.m_y + 10.0f, false );
 			const std::int32_t size    = registry.values( chip )[ hud::option_size ];
@@ -731,7 +731,7 @@ namespace p2sr::tests {
 			editor.move( 800.0f, 50.0f, true );
 			const bool moved = editor.bar_bottom( );
 			editor.release( 800.0f, 50.0f, true );
-			const bool dropped = is_near( rig.box( chip ).m_y, 0.0f ) && editor.bar_bottom( ) && !editor.bar_passive( );
+			const bool dropped = near_to( rig.box( chip ).m_y, 0.0f ) && editor.bar_bottom( ) && !editor.bar_passive( );
 			editor.press( 800.0f, 450.0f );
 			const bool top = editor.bar_bottom( ) && !editor.bar_passive( ) && editor.selected( ) == -1;
 

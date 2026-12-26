@@ -213,7 +213,7 @@ namespace p2sr::tests {
 	// ---- checks ----
 
 	// whether two values are the same to within margin.
-	inline bool is_near( float a, float b, float margin = 0.01f ) {
+	inline bool near_to( float a, float b, float margin = 0.01f ) {
 		return std::fabs( a - b ) <= margin;
 	}
 

@@ -282,15 +282,15 @@ namespace p2sr::tests {
 			const bool ticks = !changed[ 0 ] && changed[ 1 ] && !changed[ 2 ] && changed[ 3 ] && !changed[ 4 ] &&
 			                   changed[ 5 ] && live[ 0 ] == -1 && live[ 2 ] == 100 && live[ 3 ] == 67 &&
 			                   live[ 5 ] == 67;
-			const bool stats = tracker.landed( ) && !tracker.jumping( ) && is_near( jump.m_takeoff_speed, 300.0f ) &&
-			                   is_near( jump.m_gain, 12.0f ) && is_near( jump.m_distance, 50.0f ) &&
-			                   is_near( jump.m_height, 8.0f ) && tracker.sync( ).m_synced == 2 &&
+			const bool stats = tracker.landed( ) && !tracker.jumping( ) && near_to( jump.m_takeoff_speed, 300.0f ) &&
+			                   near_to( jump.m_gain, 12.0f ) && near_to( jump.m_distance, 50.0f ) &&
+			                   near_to( jump.m_height, 8.0f ) && tracker.sync( ).m_synced == 2 &&
 			                   tracker.sync( ).m_counted == 3;
 
 			// the yaw turns the short way round.
-			const bool wrap = is_near( hud::yaw_turn( 179.0f, -179.0f ), 2.0f ) &&
-			                  is_near( hud::yaw_turn( -179.0f, 179.0f ), -2.0f ) &&
-			                  is_near( hud::yaw_turn( 10.0f, 10.0f ), 0.0f );
+			const bool wrap = near_to( hud::yaw_turn( 179.0f, -179.0f ), 2.0f ) &&
+			                  near_to( hud::yaw_turn( -179.0f, 179.0f ), -2.0f ) &&
+			                  near_to( hud::yaw_turn( 10.0f, 10.0f ), 0.0f );
 
 			// off a ledge going down: no jump, the last one's stats stay.
 			hud::JumpTracker ledge;

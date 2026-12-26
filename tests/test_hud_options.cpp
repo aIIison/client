@@ -316,10 +316,10 @@ namespace p2sr::tests {
 
 			const hud::HudRegistry& registry = rig.m_hud.registry( );
 			const setting_id_t      scale    = rig.m_config.find( "hud_scale" );
-			const bool              whole    = is_near( registry.scale( ), 1.0f );
+			const bool              whole    = near_to( registry.scale( ), 1.0f );
 
 			rig.m_config.set_integer( scale, 150 );
-			const bool larger = is_near( registry.scale( ), 1.5f ) && is_near( hud::scale_of( registry.values( 0 ) ), 1.0f );
+			const bool larger = near_to( registry.scale( ), 1.5f ) && near_to( hud::scale_of( registry.values( 0 ) ), 1.0f );
 
 			return whole && larger;
 		}
@@ -362,8 +362,8 @@ namespace p2sr::tests {
 
 			const bool fullgame_style = hud::scale_of( full_shown ) == 1.5f && hud::opacity_of( full_shown ) == 1.0f &&
 			                            !hud::panel_of( full_shown );
-			const bool chip_style = is_near( hud::scale_of( chip_shown ), 0.8f ) &&
-			                        is_near( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
+			const bool chip_style = near_to( hud::scale_of( chip_shown ), 0.8f ) &&
+			                        near_to( hud::opacity_of( chip_shown ), 0.4f ) && hud::panel_of( chip_shown );
 			const bool alone = registry.applied( element_index( registry, "timer" ) ) == timer_before;
 
 			// what the registry hands the UI, the UI takes for these ids.

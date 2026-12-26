@@ -51,19 +51,19 @@ namespace p2sr::tests {
 				// top right, 2.5% in from the right and 4% down: the right edge
 				// stays 2.5% of the width from the screen's right edge.
 				const box_t right = layout_box( { anchor_t::top_right, -0.025f, 0.04f }, w, h, width, height );
-				if( !( is_near( width - ( right.m_x + right.m_width ), 0.025f * width ) &&
-				       is_near( right.m_y, 0.04f * height ) ) )
+				if( !( near_to( width - ( right.m_x + right.m_width ), 0.025f * width ) &&
+				       near_to( right.m_y, 0.04f * height ) ) )
 					return false;
 
 				// bottom centre, 5% up: centred, the bottom edge 5% above the screen's.
 				const box_t bottom = layout_box( { anchor_t::bottom, 0.0f, -0.05f }, w, h, width, height );
-				if( !( is_near( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) &&
-				       is_near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height ) ) )
+				if( !( near_to( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) &&
+				       near_to( height - ( bottom.m_y + bottom.m_height ), 0.05f * height ) ) )
 					return false;
 
 				// top left: the old top-left fractions, unchanged.
 				const box_t left = layout_box( { anchor_t::top_left, 0.025f, 0.044f }, w, h, width, height );
-				if( !( is_near( left.m_x, 0.025f * width ) && is_near( left.m_y, 0.044f * height ) ) )
+				if( !( near_to( left.m_x, 0.025f * width ) && near_to( left.m_y, 0.044f * height ) ) )
 					return false;
 
 				// any anchor gives back the box it was measured from.
@@ -114,8 +114,8 @@ namespace p2sr::tests {
 
 				for( const auto& size : sizes ) {
 					const box_t box = layout_box( layout, size[ 0 ], size[ 1 ], width, height );
-					if( !( is_near( box.m_x + ax * box.m_width, spot_x ) &&
-					       is_near( box.m_y + ay * box.m_height, spot_y ) ) )
+					if( !( near_to( box.m_x + ax * box.m_width, spot_x ) &&
+					       near_to( box.m_y + ay * box.m_height, spot_y ) ) )
 						return false;
 				}
 			}
@@ -127,7 +127,7 @@ namespace p2sr::tests {
 		bool anchored_at( hud::Hud& hud, const char* id, hud::anchor_t anchor, float x, float y ) {
 			const hud::layout_t layout = hud.registry( ).layout( element_index( hud.registry( ), id ) );
 
-			return layout.m_anchor == anchor && is_near( layout.m_x, x, 0.0001f ) && is_near( layout.m_y, y, 0.0001f );
+			return layout.m_anchor == anchor && near_to( layout.m_x, x, 0.0001f ) && near_to( layout.m_y, y, 0.0001f );
 		}
 
 		// the client's elements anchored where they sit, 2.5% and 40 of 900
@@ -375,7 +375,7 @@ namespace p2sr::tests {
 			const hud::placement_t place = registry.placement( index, layout );
 
 			return place.m_visible == visible && place.m_layout.m_anchor == anchor &&
-			       is_near( place.m_layout.m_x, x, 0.0001f ) && is_near( place.m_layout.m_y, y, 0.0001f );
+			       near_to( place.m_layout.m_x, x, 0.0001f ) && near_to( place.m_layout.m_y, y, 0.0001f );
 		}
 
 		// one start on the old config: every layout has what the player changed, and the old settings are gone.
@@ -414,7 +414,7 @@ namespace p2sr::tests {
 			}
 
 			// the first start reset them; the second doesn't register them.
-			const bool reset = first ? is_near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) &&
+			const bool reset = first ? near_to( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) &&
 			                               !config.toggle( config.find( "hud_inputs_visible" ) ) &&
 			                               std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ),
 			                                            "bottom_right" ) == 0
@@ -458,20 +458,20 @@ namespace p2sr::tests {
 
 			// 5 px from the left edge: snaps onto it, with a vertical guide at 0.
 			snap_t     snap = snap_box( { 5.0f, 300.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, margin, distance } );
-			const bool edge = is_near( snap.m_box.m_x, 0.0f ) && is_near( snap.m_box.m_y, 300.0f ) &&
+			const bool edge = near_to( snap.m_box.m_x, 0.0f ) && near_to( snap.m_box.m_y, 300.0f ) &&
 			                  snap.m_guide_count == 1 && snap.m_guides[ 0 ].m_vertical &&
-			                  is_near( snap.m_guides[ 0 ].m_position, 0.0f ) &&
+			                  near_to( snap.m_guides[ 0 ].m_position, 0.0f ) &&
 			                  snap.m_guides[ 0 ].m_source == guide_source_t::screen_edge;
 
 			// centre 6 px right of the screen's centre: centred.
 			snap              = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, margin, distance } );
-			const bool centre = is_near( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 &&
+			const bool centre = near_to( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 &&
 			                    snap.m_guides[ 0 ].m_source == guide_source_t::screen_center;
 
 			// bottom edge 3 px past the safe margin: onto it, horizontal guide at 860.
 			snap              = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, margin, distance } );
-			const bool safety = is_near( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 &&
-			                    !snap.m_guides[ 0 ].m_vertical && is_near( snap.m_guides[ 0 ].m_position, 860.0f ) &&
+			const bool safety = near_to( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 &&
+			                    !snap.m_guides[ 0 ].m_vertical && near_to( snap.m_guides[ 0 ].m_position, 860.0f ) &&
 			                    snap.m_guides[ 0 ].m_source == guide_source_t::safe_margin;
 
 			// another element: its right edge (520) and top (200); both snap.
@@ -482,16 +482,16 @@ namespace p2sr::tests {
 			for( std::size_t index = 0; index < snap.m_guide_count; ++index )
 				both_guides = both_guides && snap.m_guides[ index ].m_source == guide_source_t::element;
 
-			const bool element = is_near( snap.m_box.m_x, 520.0f ) && is_near( snap.m_box.m_y, 200.0f ) && both_guides;
+			const bool element = near_to( snap.m_box.m_x, 520.0f ) && near_to( snap.m_box.m_y, 200.0f ) && both_guides;
 
 			// out of reach of everything: stays, no guides.
 			snap             = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, { other, 1, width, height, margin, distance } );
-			const bool stays = is_near( snap.m_box.m_x, 250.0f ) && is_near( snap.m_box.m_y, 333.0f ) &&
+			const bool stays = near_to( snap.m_box.m_x, 250.0f ) && near_to( snap.m_box.m_y, 333.0f ) &&
 			                   snap.m_guide_count == 0;
 
 			// Alt: no snapping and no guides, even 2 px from an edge.
 			snap            = snap_box( { 2.0f, 300.0f, 200.0f, 100.0f }, { other, 1, width, height, 0.0f, 0.0f } );
-			const bool free = is_near( snap.m_box.m_x, 2.0f ) && snap.m_guide_count == 0;
+			const bool free = near_to( snap.m_box.m_x, 2.0f ) && snap.m_guide_count == 0;
 
 			// dragged past the corner: back on the screen, snapping or not.
 			snap               = snap_box( { 1500.0f, -60.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, 0.0f, 0.0f } );
@@ -524,7 +524,7 @@ namespace p2sr::tests {
 			const bool fresh = added && stored_text( registry, "cm", "timer" ) == "1 top_left 0.025 0.044" &&
 			                   registry.selected( ) == layout_id_t::challenge_mode &&
 			                   registry.layout( 0 ).m_anchor == hud::anchor_t::top_left &&
-			                   is_near( registry.layout( 0 ).m_x, 0.025f );
+			                   near_to( registry.layout( 0 ).m_x, 0.025f );
 
 			// a layout anchored to the bottom right, in this layout alone.
 			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) &&
@@ -544,8 +544,8 @@ namespace p2sr::tests {
 			registry.set_layout( 1, { hud::anchor_t::center, 0.0f, 0.1f } );
 			registry.reset( 1 );
 			const bool reset =
-			    registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && is_near( registry.layout( 1 ).m_x, 0.4f ) &&
-			    is_near( registry.layout( 1 ).m_y, 0.2f ) && registry.visible( 1 ) &&
+			    registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && near_to( registry.layout( 1 ).m_x, 0.4f ) &&
+			    near_to( registry.layout( 1 ).m_y, 0.2f ) && registry.visible( 1 ) &&
 			    registry.placement( 1, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
 
 			// without a config the registry keeps the layouts itself.
@@ -554,7 +554,7 @@ namespace p2sr::tests {
 			const bool kept = bare.add( { "bare", "x.rml", "Bare", 0.1f, 0.1f, true } ) &&
 			                  bare.set_layout( 0, { hud::anchor_t::center, 0.0f, 0.1f } ) &&
 			                  bare.layout( 0 ).m_anchor == hud::anchor_t::center &&
-			                  is_near( bare.layout( 0 ).m_y, 0.1f ) &&
+			                  near_to( bare.layout( 0 ).m_y, 0.1f ) &&
 			                  bare.placement( 0, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left;
 			bare.remove( );
 			registry.remove( );
@@ -582,7 +582,7 @@ namespace p2sr::tests {
 			                   odd );
 			hud::read_fields( odd[ 0 ].m_fields[ 0 ], { sample_options, 4 }, place, values );
 			const bool loose = place.m_visible && place.m_layout.m_anchor == hud::anchor_t::top_left &&
-			                   is_near( place.m_layout.m_x, 0.1f ) &&
+			                   near_to( place.m_layout.m_x, 0.1f ) &&
 			                   values == hud::default_values( { sample_options, 4 } );
 
 			if( !( refused && loose ) )

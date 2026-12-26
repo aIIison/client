@@ -22,7 +22,7 @@ namespace p2sr::tests {
 		}
 
 		bool is( const demos::map_press_t& press, const char* entity, const char* hears, float lasts ) {
-			return press.m_entity == entity && press.m_hears == hears && is_near( press.m_lasts, lasts );
+			return press.m_entity == entity && press.m_hears == hears && near_to( press.m_lasts, lasts );
 		}
 
 		float shortest_of( const demos::press_group_t& group ) {
@@ -253,7 +253,7 @@ namespace p2sr::tests {
 		                     float lasts ) {
 			for( const expected_group_t& one : expected_groups ) {
 				if( std::string{ map } == one.m_map && logic == one.m_logic &&
-				    group.m_presses.size( ) == one.m_presses && is_near( lasts, one.m_lasts ) )
+				    group.m_presses.size( ) == one.m_presses && near_to( lasts, one.m_lasts ) )
 					return true;
 			}
 
@@ -319,9 +319,9 @@ namespace p2sr::tests {
 
 		// does the entity have this box?
 		bool is( const demos::map_io_entity_t& entity, vector_t mins, vector_t maxs ) {
-			return entity.m_box && is_near( entity.m_mins.m_x, mins.m_x ) && is_near( entity.m_mins.m_y, mins.m_y ) &&
-			       is_near( entity.m_mins.m_z, mins.m_z ) && is_near( entity.m_maxs.m_x, maxs.m_x ) &&
-			       is_near( entity.m_maxs.m_y, maxs.m_y ) && is_near( entity.m_maxs.m_z, maxs.m_z );
+			return entity.m_box && near_to( entity.m_mins.m_x, mins.m_x ) && near_to( entity.m_mins.m_y, mins.m_y ) &&
+			       near_to( entity.m_mins.m_z, mins.m_z ) && near_to( entity.m_maxs.m_x, maxs.m_x ) &&
+			       near_to( entity.m_maxs.m_y, maxs.m_y ) && near_to( entity.m_maxs.m_z, maxs.m_z );
 		}
 
 		// a brush entity's box is its model turned by its angles, as the game

@@ -1174,7 +1174,7 @@ namespace p2sr::tests {
                 std::find_if( plan.m_binds.begin( ), plan.m_binds.end( ), &binds_v ) - plan.m_binds.begin( ) );
 			const bool fov = review.m_screen.matches( section_t::binds ) == 1 &&
 			                 review.shown( section_t::binds, &marked ) == 1 && marked &&
-			                 review.count( section_t::binds ) == "1 of " + std::to_string( binds ) &&
+			                 review.count( section_t::binds ) == "1 / " + std::to_string( binds ) &&
 			                 review.m_screen.section( section_t::binds ).m_matched &&
 			                 std::strstr( review.m_screen.line( section_t::binds, v )->m_sub,
 			                              "Was: <span class=\"hit\">fov</span>_flip" );
@@ -1243,7 +1243,7 @@ namespace p2sr::tests {
 			for( std::size_t section = 0; section < section_count; ++section ) {
 				const section_t at = static_cast< section_t >( section );
 				none               = none && review.m_screen.matches( at ) == 0 && review.shown( at ) == 0 &&
-				       review.count( at ) == "0 of " + std::to_string( review.m_screen.total( at ) );
+				       review.count( at ) == "0 / " + std::to_string( review.m_screen.total( at ) );
 			}
 
 			review.m_screen.search( "" );
@@ -1340,7 +1340,7 @@ namespace p2sr::tests {
 			                  screen.section( section_t::skipped ).m_open && !a->m_open;
 			screen.search( "b.cfg" );
 			const bool searched = a->m_open && b->m_shown && top->m_shown && !hand->m_shown &&
-			                      review.count( section_t::files ) == "1 of 4";
+			                      review.count( section_t::files ) == "1 / 4";
 
 			// Escape empties the search first.
 			screen.key( ui_key::escape );

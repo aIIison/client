@@ -40,7 +40,7 @@ namespace p2sr::display {
 	// a board's points, or its number of runs, whole and in thousands: "15,828".
 	void format_points( float points, char* buffer, std::size_t size ) noexcept;
 
-	// part of a whole: "7 / 12".
+	// part of a whole: "7 / 1,200".
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept;
 
 	// a share of a whole in whole percent, rounded: "34%". a share that rounds to nothing says "<1%", one that

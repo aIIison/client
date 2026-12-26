@@ -1221,6 +1221,10 @@ namespace p2sr::tests {
 			if( !text_is( text, "7 / 12" ) )
 				return false;
 
+			display::format_count( 7, 1200, text, sizeof( text ) );
+			if( !text_is( text, "7 / 1,200" ) )
+				return false;
+
 			display::format_date( 1795960800 + 59 * 60 + 59, text, sizeof( text ) );
 			if( !text_is( text, "2026-11-29 14:59" ) )
 				return false;

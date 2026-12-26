@@ -53,17 +53,18 @@ namespace p2sr::tests {
 			if( !bind && std::strncmp( command, "unbind \"", 8 ) != 0 )
 				return;
 
-			const char*       key_start = std::strchr( command, '"' ) + 1;
-			const char*       key_end   = std::strchr( key_start, '"' );
-			const std::string key( key_start, key_end );
-			std::string       bound;
+			const char*        key_start = std::strchr( command, '"' ) + 1;
+			const char*        key_end   = std::strchr( key_start, '"' );
+			const std::string  key( key_start, key_end );
+			const std::int32_t code = settings::key_named( key.c_str( ) );
 
-			if( bind ) {
-				const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
-				bound.assign( bind_start, std::strchr( bind_start, '"' ) );
+			if( !bind ) {
+				m_binds.erase( code );
+				return;
 			}
 
-			m_binds[ settings::key_named( key.c_str( ) ) ] = bound;
+			const char* bind_start = std::strchr( key_end + 1, '"' ) + 1;
+			m_binds[ code ].assign( bind_start, std::strchr( bind_start, '"' ) );
 		}
 
 		static bool read_variable( void* context, const char* name, float& value ) {
