@@ -548,7 +548,8 @@ section didn't exist. An Exact partner never goes back.
   - a portal within `portal_reach` of the run's place isn't shot or placed;
   - a button that is down isn't pressed or used. Down is any animation (`m_nSequence`) but the one it had
     when the level started. One that comes up by itself is timed, so it is used again. One that can't be
-    read is left alone, as a second use could undo the first;
+    read is left alone, as a second use could undo the first. Seen in game: a floor button reads 1 up and 3 stood on, a
+    pedestal's 0 up and 2 or 3 down;
   - a floor button that is still down after the run left it isn't forced up, as it may be the player's, unless the
     game pressed it for P (`PressIn`);
   - an object in P's hands isn't picked up. One that lies where the run's carry took it (within
@@ -560,6 +561,10 @@ section didn't exist. An Exact partner never goes back.
   doesn't take its portals down again. No loitering is skipped there (`m_redo_until`); after it P takes the lateness back
   as always.
 - **A savestate** keeps where P plays a second time and what was done by then, its presses made together too, so a load does nothing twice.
+
+**Seen in game** (`tests/game/partner_recover_back.cfg`, hidden, Windows): on Buttons, Orange went back 224 ticks after both
+of its timed buttons, shot its three portals and used the buttons again, and both finished 225 ticks late. No lever was read
+in game yet.
 
 ## The session
 
