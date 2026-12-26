@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · The mod SDK's package is named after the mod API
+**Decision:** a release's SDK package carries the mod API's version instead of the client's, as that is what a mod is
+built against.
+**Means:** `scripts/package.ps1` reads it from `sdk/p2sr_mod.h`; from the first release after 0.1.0-beta.14 on.
+
 ### 2026-12-26 · maintainer · A setup on Windows, one step on Linux
 **Decision:** players install the client without extracting an archive: with a setup made with Inno Setup on Windows, and
 with one command, or one double-clicked file, on Linux. Neither is signed for now. The zip and the tarball stay, for the

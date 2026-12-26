@@ -1,10 +1,10 @@
 # Packs a build into the release packages (docs/releasing.md): the client
 # folder for this OS (a .zip on Windows, a .tar.gz on Linux, which keeps the
 # boot binary executable), the easy way to install it (a setup .exe on Windows,
-# a .desktop file on Linux) and the mod SDK, each with a .sha256 file, named
-# after the version the build was made with (version.txt next to the
-# binaries; CMakeLists.txt, P2SR_VERSION). Works in Windows PowerShell 5.1
-# and PowerShell 7.
+# a .desktop file on Linux) and the mod SDK, each with a .sha256 file. The client's
+# are named after the version the build was made with (version.txt next to the
+# binaries; CMakeLists.txt, P2SR_VERSION), the SDK after the mod API's. Works in
+# Windows PowerShell 5.1 and PowerShell 7.
 param(
     [ValidateSet('Release','Debug')][string]$Configuration = 'Release',
     [string]$BuildDirectory = '',
@@ -117,8 +117,14 @@ Write-Host "Packaged $easy"
 
 # the mod SDK: sdk/, the MIT-licensed example mods and the mod docs, in the
 # repository's layout so the examples' CMake finds sdk/ and the docs' links work.
-# The same files on every OS, so either build's zip will do.
-$sdkOutput = Join-Path $OutputDirectory "p2sr-sdk-$version.zip"
+# The same files on every OS, so either build's zip will do. A mod works by the API's
+# version, not the client's, so that is the one in its name.
+$header = Get-Content -LiteralPath (Join-Path $repo 'sdk/p2sr_mod.h') -Raw
+$numbers = foreach ($part in 'MAJOR', 'MINOR') {
+    if ($header -notmatch "#define P2SR_API_VERSION_$part +(\d+)") { throw "sdk/p2sr_mod.h has no P2SR_API_VERSION_$part" }
+    $Matches[1]
+}
+$sdkOutput = Join-Path $OutputDirectory "p2sr-sdk-$($numbers -join '.').zip"
 $sdkStage = Join-Path $repo '.tools/package-sdk'
 if (Test-Path -LiteralPath $sdkStage) { Remove-Item -LiteralPath $sdkStage -Recurse -Force }
 foreach ($item in 'sdk', 'examples/mods/hud_theme', 'examples/mods/hud_value', 'docs/modding.md', 'docs/licensing-mods.md') {

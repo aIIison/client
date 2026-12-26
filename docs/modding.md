@@ -318,7 +318,7 @@ after the `add_value` calls its document binds, or it shows the raw `{{ }}` text
 
 ### Building
 
-The SDK (`sdk/`, or the `p2sr-sdk.zip` from a release) comes with a CMake helper,
+The SDK (`sdk/`, or a release's `p2sr-sdk-<mod API version>.zip`) comes with a CMake helper,
 [`sdk/p2sr_mod.cmake`](../sdk/p2sr_mod.cmake). One call builds the library with the right
 flags and lays out the mod folder next to it, ready to copy into `<user data>/mods/`:
 
