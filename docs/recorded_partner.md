@@ -597,8 +597,8 @@ up again comes first ("The fall").
   rests any more, or the floor there left, it fades over to the tick it can.
 - **Its tries are counted for each place it fell at** (falls within `goal_reach`, 6 ticks, are one place), until its track
   is past all it plays a second time.
-- **The fade** is the optional source `m_fade`. The client doesn't bind one yet: P then teleports in the same phases,
-  and the log says so once. Whatever ends the way (a release, a start, a load, a refused teleport) shows P again.
+- **The fade** is the optional source `m_fade`, the client's `EngineBridge::set_player_fade`. Without one P teleports in
+  the same phases, and the log says so once; when the game can't be drawn so (`p2sr_status` says why) it teleports too. Whatever ends the way (a release, a start, a load, a refused teleport) shows P again.
 - **A savestate** made on the way is one of a P that fell: loaded, it lies there and sets off again. Its number of tries
   is kept. One made while it was unseen says so, as the game brings it back unseen: the load shows it.
 
