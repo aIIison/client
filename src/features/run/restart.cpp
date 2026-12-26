@@ -343,10 +343,21 @@ namespace p2sr::restart {
 		if( !m_reset_wait.frame( actions.m_coop_wait, partner, frame_time ) )
 			return;
 
-		// it arrived: the course starts. a run that began meanwhile, on a level that was still loading at the key, ends.
+		// end a run that began on a level still loading when the key was pressed.
 		const char* map = m_reset_map;
 		m_reset_map     = nullptr;
 		m_sources.m_fullgame->reset_run( );
+
+		if( m_reset_wait.progress( ) == coop_lobby::coop_progress_t::kept ) {
+			tell( "Run didn't restart. Progress still shows completed maps. Reset progress and try again" );
+			return;
+		}
+
+		if( m_reset_wait.progress( ) == coop_lobby::coop_progress_t::unknown )
+			tell( "Couldn't confirm your progress reset. Check it before submitting a run" );
+		else if( partner != coop_partner_t::none && partner != coop_partner_t::splitscreen && !m_reset_wait.confirmed( ) )
+			tell( "Couldn't confirm your partner's reset. Ask them to check their progress" );
+
 		start_run( map );
 	}
 

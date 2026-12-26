@@ -515,7 +515,7 @@ namespace p2sr::coop_lobby {
 
 		// it starts anyway: practice needs no reset, an online run does.
 		if( m_view.m_campaign && m_can_reset && m_reset.you( ) != reset_mark_t::reset )
-			notice( "Started without a progress reset: online coop runs need one first" );
+			notice( "Started without a confirmed progress reset. Online coop runs need a reset first" );
 
 		return true;
 	}

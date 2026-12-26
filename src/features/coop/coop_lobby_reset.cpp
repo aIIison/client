@@ -162,11 +162,14 @@ namespace p2sr::coop_lobby {
 			return;
 		}
 
-		notice( m_reset.dialogue_kept( )
-		            ? "Coop progress reset, except GLaDOS's dialogue: the client can't clear it on this system yet"
-		            : reset_notice( m_reset.partner( ), m_reset_partner[ 0 ] != '\0' ) );
+		if( m_reset.you( ) != reset_mark_t::reset )
+			notice( reset_status_text( false, m_reset.you( ), m_reset.partner( ), false ) );
+		else if( m_reset.dialogue_kept( ) )
+			notice( "The client couldn't clear GLaDOS's dialogue flags. Check the reset before starting a run" );
+		else
+			notice( reset_notice( m_reset.partner( ), m_reset_partner[ 0 ] != '\0' ) );
 
-		// back at the menu: host the run again from the reset progress, and invite the partner again.
+		// back at the menu: host again so the players can start or retry the reset.
 		if( m_campaign && m_campaign_map[ 0 ] ) {
 			char map[ 64 ];
 			char name[ 64 ];
