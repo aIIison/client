@@ -465,6 +465,23 @@ namespace p2sr::boards {
 		return fill_entry( *board, entry );
 	}
 
+	// the chapter can stop waiting before a chamber's first answer arrives. an
+	// empty Board tab needs that answer now, even while the other rows stay put.
+	void Boards::show_first_answer( const char* map ) {
+		const char* id = board_map_id( map );
+		if( !id )
+			return;
+
+		for( auto it = m_held.begin( ); it != m_held.end( ); ++it ) {
+			if( it->m_request == board_request_t::scores || it->m_key != id )
+				continue;
+
+			answer( *it );
+			m_held.erase( it );
+			return;
+		}
+	}
+
 	void Boards::panel( const char* map, board_panel_t& panel, timer::comparison_t comparison ) {
 		// start empty, but keep where the panel is scrolled to.
 		const std::int32_t first = panel.m_first;
@@ -479,6 +496,9 @@ namespace p2sr::boards {
 
 			return;
 		}
+
+		if( !board->m_known && !m_held.empty( ) )
+			show_first_answer( map );
 
 		const std::size_t index = board_index( *board );
 		ask( index, false );
