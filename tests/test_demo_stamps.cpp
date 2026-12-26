@@ -690,6 +690,7 @@ namespace p2sr::tests {
 			sink.close( first, true );
 			sink.m_tick = 2;
 			sink.open( );
+			events.dispatch( level_start_event_t{ "sp_a1_intro2", 5 } );
 			sink.m_tick = 20;
 			events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 500 } );
 			sink.close( second, true );

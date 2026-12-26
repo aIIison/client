@@ -11,6 +11,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/util/folders.cpp
   src/util/job_queue.cpp
   src/util/json.cpp
+  src/util/run_id.cpp
   src/util/sha256.cpp
   src/util/upstream.cpp
   src/util/zip.cpp

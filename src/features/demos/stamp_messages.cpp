@@ -1,4 +1,5 @@
 #include "stamp_messages.h"
+#include "text.h"
 
 #include <cstdio>
 #include <cstring>
@@ -371,6 +372,20 @@ namespace p2sr::demos::stamp {
 			return true;
 		}
 
+		// "<id in hex> <category>"
+		bool run_id_entry( message_reader_t& reader, entry_t& entry ) {
+			run_id_t    id{ };
+			std::string category;
+
+			if( !reader.bytes( id.data( ), id.size( ) ) || !reader.text( category ) )
+				return false;
+
+			entry.m_name  = "run id";
+			entry.m_value = hex_text( id.data( ), id.size( ) ) + " " + category;
+
+			return true;
+		}
+
 		// "<start>, <ticks> ticks, <file> <BLAKE3 or unreadable>"
 		bool run_save_entry( message_reader_t& reader, entry_t& entry ) {
 			std::string     start, file;
@@ -432,8 +447,11 @@ namespace p2sr::demos::stamp {
 		case message_speedrun:
 			return speedrun_entry( "finished", reader, entry );
 
-		case message_reset:
-			return speedrun_entry( "reset", reader, entry );
+		case message_splits:
+			return speedrun_entry( "splits so far", reader, entry );
+
+		case message_run_id:
+			return run_id_entry( reader, entry );
 
 		case message_picture:
 			return picture_entry( reader, entry );

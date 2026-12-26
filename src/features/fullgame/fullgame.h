@@ -5,6 +5,7 @@
 #include "events.h"
 #include "fullgame/fullgame_categories.h"
 #include "run/timer.h"
+#include "run_id.h"
 #include "store.h"
 #include "triggers/triggers.h"
 
@@ -237,7 +238,8 @@ namespace p2sr::fullgame {
 
 		// starts a run in the host's category with the category's start time at the host's start tick, ending
 		// any run going as a reset. false for an unknown category and while the timer is off or not installed.
-		bool follow_start( const char* category, std::int32_t tick );
+		// id is the host's run id; zeros from a host that sends none, and the run gets one of its own.
+		bool follow_start( const char* category, std::int32_t tick, const run_id_t& id = { } );
 
 		// the host's count: the run's time is ticks at server tick tick on map, and runs on from there while
 		// the level does. for the level the guest is in, or the one it loads next. false unless a followed
@@ -254,6 +256,11 @@ namespace p2sr::fullgame {
 		// the host's end of the run with its final time; not finished is a reset. the category setting
 		// applies again afterwards.
 		bool follow_stop( std::int32_t ticks, bool finished );
+
+		// the running (or last) run's id: a new one each run, a coop guest's is the host's.
+		const run_id_t& run_id( ) const noexcept {
+			return m_run_id;
+		}
 
 		// the running (or last) run follows a coop host.
 		bool following( ) const noexcept {
@@ -515,6 +522,8 @@ namespace p2sr::fullgame {
 
 		// a followed run: the host's latest count, for the level on m_follow_map.
 		bool         m_following{ };
+		run_id_t     m_host_run_id{ };  // the followed run about to start has this one
+		run_id_t     m_run_id{ };
 		bool         m_follow_set{ };
 		std::int32_t m_follow_ticks{ };
 		std::int32_t m_follow_tick{ };

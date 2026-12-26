@@ -124,6 +124,7 @@ namespace p2sr {
 		sources.m_content_hud  = demos_callback< &DemosPart::stamp_content_hud >;
 
 		// the fullgame run: the save it starts from, and the timer's paused ticks on Wakeup.
+		sources.m_run      = demos_callback< &DemosPart::stamp_run >;
 		sources.m_run_save = demos_callback< &DemosPart::stamp_run_save >;
 		sources.m_timed_pause_ticks =
 		    member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::wakeup_paused_ticks >;
@@ -195,6 +196,14 @@ namespace p2sr {
 			               static_cast< double >( element.m_x ), static_cast< double >( element.m_y ) );
 			elements.push_back( { element.m_id, place } );
 		}
+	}
+
+	// the fullgame timer's run, and whether the level is one of its own.
+	void DemosPart::stamp_run( demos::stamp_run_t& run ) const {
+		const fullgame::Timer& timer = m_client->run( ).m_fullgame;
+
+		run.m_id    = timer.run_id( );
+		run.m_waits = timer.waiting( );
 	}
 
 	// the save a fullgame run starts from; false when it starts from none.

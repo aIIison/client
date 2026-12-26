@@ -108,8 +108,16 @@ namespace p2sr::tests {
 			resume.m_kind            = coop::sync_kind_t::fullgame_resume;
 			resume.m_tick            = 40;
 
+			// the run's id.
+			coop::sync_line_t id{ };
+			id.m_kind        = coop::sync_kind_t::fullgame_id;
+			id.m_session     = 7;
+			id.m_attempt     = 2;
+			id.m_run_id[ 0 ] = 0xab;
+
 			// each line's text.
-			const bool formatted = line_is( start, "fullgame_start 7 2 4410 coop_amc" ) &&
+			const bool formatted = line_is( id, "fullgame_id 7 2 ab000000000000000000000000000000" ) &&
+			                       line_is( start, "fullgame_start 7 2 4410 coop_amc" ) &&
 			                       line_is( split, "fullgame_split 7 2 3 9000 Doors%20%282%29" ) &&
 			                       line_is( level, "fullgame_level 7 2 4 9000 12 mp_coop_race_2" ) &&
 			                       line_is( stop, "fullgame_stop 7 2 99000 1 40" ) &&
@@ -186,7 +194,7 @@ namespace p2sr::tests {
 			                      stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 495;
 
 			// what crossed.
-			const bool counted = host.m_sent.size( ) == 5 && guest.m_link.dropped( ) == 0;
+			const bool counted = host.m_sent.size( ) == 6 && guest.m_link.dropped( ) == 0;
 
 			if( !( finished && counted ) )
 				std::printf( "  finished=%d counted=%d sent=%u\n", finished, counted,
@@ -319,24 +327,26 @@ namespace p2sr::tests {
 			// a whole run on the host, in a category the guest hasn't picked.
 			host.frame( 100 );
 			host.m_fullgame.set_category( "coop_any", false );
-			host.m_fullgame.start( 100 );  // line 0
+			host.m_fullgame.start( 100 );  // lines 0 (id) and 1 (start)
 			host.frame( 300 );
 			host.level_end( );
 			host.m_state.m_tick = 5;
-			host.load( "mp_coop_doors" );        // lines 1 (split) and 2 (level)
-			host.m_fullgame.end_rule( 0, 105 );  // lines 3 (split) and 4 (stop)
+			host.load( "mp_coop_doors" );        // lines 2 (split) and 3 (level)
+			host.m_fullgame.end_rule( 0, 105 );  // lines 4 (split) and 5 (stop)
 			guest.level_end( );
 			guest.m_state.m_tick = 8;
 			guest.load( "mp_coop_doors" );
 
 			// lines arrive in reverse.
-			for( std::size_t index = 4; index > 0; --index )
+			for( std::size_t index = 5; index > 1; --index )
 				pair.deliver( index );
 
-			// all but the start: the guest waits.
+			// all but the id and the start: the guest waits.
 			const bool waiting = guest.m_fullgame.state( ) == timer::timer_state_t::idle;
 			pair.deliver( 0 );
-			const bool applied = guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
+			pair.deliver( 1 );
+			const bool applied = guest.m_fullgame.run_id( ) == host.m_fullgame.run_id( ) &&
+			                     guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
 			                     guest.m_fullgame.ticks( ) == 300 && guest.m_fullgame.split_count( ) == 2 &&
 			                     guest.m_fullgame.splits( )[ 1 ].m_split.m_ticks == 300 &&
 			                     text_is( guest.m_fullgame.category( ).m_id, "coop_any" );
@@ -359,11 +369,12 @@ namespace p2sr::tests {
 			host.load( "mp_coop_start" );
 			guest.load( "mp_coop_start" );
 			host.frame( 200 );
-			host.m_fullgame.start( 200 );  // line 5
-			pair.deliver( 5 );
+			host.m_fullgame.start( 200 );  // lines 6 (id) and 7 (start)
+			pair.deliver( 6 );
+			pair.deliver( 7 );
 			const bool second = guest.m_fullgame.state( ) == timer::timer_state_t::running &&
 			                    guest.m_fullgame.following( ) && guest.m_fullgame.split_count( ) == 0;
-			const bool stale = !pair.deliver( 1 ) && !pair.deliver( 4 ) && guest.m_link.dropped( ) == 2 &&
+			const bool stale = !pair.deliver( 2 ) && !pair.deliver( 5 ) && guest.m_link.dropped( ) == 2 &&
 			                   guest.m_fullgame.split_count( ) == 0;
 
 			if( !( second && stale ) )
@@ -382,14 +393,14 @@ namespace p2sr::tests {
 			guest.frame( 262 );
 			guest.level_end( );
 			host.m_state.m_tick = 3;
-			host.load( "mp_coop_race_2" );  // lines 6 (split) and 7 (level)
+			host.load( "mp_coop_race_2" );  // lines 8 (split) and 9 (level)
 			guest.m_state.m_tick = 30;
 			guest.load( "mp_coop_race_2" );
-			pair.deliver( 7 );
+			pair.deliver( 9 );
 			guest.frame( 40 );
 			const bool held = guest.m_fullgame.split_count( ) == 0 &&
 			                  guest.m_fullgame.ticks( ) == 72;  // its own count: 62 + 10
-			pair.deliver( 6 );
+			pair.deliver( 8 );
 			guest.frame( 40 );
 
 			// then the split arrives and the guest catches up.
@@ -432,7 +443,7 @@ namespace p2sr::tests {
 			host.resume( 20 );
 			guest.resume( 20 );
 			host.frame( 100 );
-			host.m_fullgame.start( 100 );  // line 0: the start input, after the resume
+			host.m_fullgame.start( 100 );  // lines 0 (id) and 1 (start): the start input, after the resume
 			pair.deliver_all( );
 			guest.frame( 130 );
 			const bool started = host.m_fullgame.coop_rules( ) && guest.m_fullgame.following( ) &&
@@ -451,8 +462,8 @@ namespace p2sr::tests {
 			player_t& host  = pair.m_host;
 			player_t& guest = pair.m_guest;
 
-			// the next map starts at tick 5 on the host (lines 1, the split, and
-			// 2, the level), at 8 on the guest; the level resumes at 40.
+			// the next map starts at tick 5 on the host (lines 2, the split, and
+			// 3, the level), at 8 on the guest; the level resumes at 40.
 			host.m_state.m_tick = 5;
 			host.load( "mp_coop_doors" );
 			pair.deliver_all( );
@@ -461,16 +472,16 @@ namespace p2sr::tests {
 			host.frame( 39 );
 			guest.frame( 39 );
 			const bool held = host.m_fullgame.ticks( ) == 300 && guest.m_fullgame.ticks( ) == 300 &&
-			                  host.m_sent.size( ) == 3;
+			                  host.m_sent.size( ) == 4;
 
-			// the host's resume line (3) comes before the guest's own resume.
+			// the host's resume line (4) comes before the guest's own resume.
 			host.resume( 40 );
 			guest.frame( 41 );
 			const bool waiting = guest.m_fullgame.ticks( ) == 300;
 			pair.deliver_all( );
 			host.frame( 50 );
 			guest.frame( 50 );
-			const bool counting = host.m_sent.size( ) == 4 && host.m_fullgame.ticks( ) == 310 &&
+			const bool counting = host.m_sent.size( ) == 5 && host.m_fullgame.ticks( ) == 310 &&
 			                      guest.m_fullgame.ticks( ) == 310;
 			guest.resume( 43 );
 			host.frame( 60 );
@@ -494,17 +505,17 @@ namespace p2sr::tests {
 			host.level_end( );
 			guest.level_end( );
 			host.m_state.m_tick = 5;
-			host.load( "mp_coop_race_2" );  // lines 4 (split) and 5 (level)
+			host.load( "mp_coop_race_2" );  // lines 5 (split) and 6 (level)
 			pair.deliver_all( );
 			guest.m_state.m_tick = 8;
 			guest.load( "mp_coop_race_2" );
-			host.resume( 30 );  // line 6, never delivered
+			host.resume( 30 );  // line 7, never delivered
 			guest.frame( 30 );
 			const bool old_held = guest.m_fullgame.ticks( ) == 360;
 			guest.resume( 30 );
 			host.frame( 80 );
 			guest.frame( 80 );
-			const bool old_host = host.m_sent.size( ) == 7 && host.m_fullgame.ticks( ) == 410 &&
+			const bool old_host = host.m_sent.size( ) == 8 && host.m_fullgame.ticks( ) == 410 &&
 			                      guest.m_fullgame.ticks( ) == 410 && guest.m_link.dropped( ) == 0;
 
 			if( !( old_held && old_host ) )

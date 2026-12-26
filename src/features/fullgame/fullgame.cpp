@@ -603,6 +603,7 @@ namespace p2sr::fullgame {
 		m_ends_fired            = 0;
 		m_not_legal             = 0;
 		m_skipped_map           = false;
+		m_run_id                = m_host_run_id == run_id_t{ } ? new_run_id( ) : m_host_run_id;
 
 		// the rules time a save start, and chapter 6, from a fixed time.
 		m_state       = timer::timer_state_t::running;

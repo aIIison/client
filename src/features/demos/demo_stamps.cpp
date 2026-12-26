@@ -141,6 +141,7 @@ namespace p2sr::demos {
 		if( !events.add_listener< restart_event_t >( member_callback< &DemoStamps::on_restart >, this ) ||
 		    !events.add_listener< client_shutdown_event_t >( member_callback< &DemoStamps::on_client_shutdown >,
 		                                                     this ) ||
+		    !events.add_listener< level_start_event_t >( member_callback< &DemoStamps::on_level_start >, this ) ||
 		    !events.add_listener< level_end_event_t >( member_callback< &DemoStamps::on_level_end >, this ) )
 			return false;
 
@@ -285,11 +286,12 @@ namespace p2sr::demos {
 		for( std::size_t index = 0; index < m_pending_count; ++index )
 			write_now( m_pending[ index ] );
 
-		m_pending_count = 0;
+		m_id_written = m_id_waits;
+		drop_pending( );
 
-		// the save the run going started from.
-		if( m_fullgame.m_running && m_has_run_save )
-			write( m_run_save );
+		// a file that opens during a load is told once its level is known.
+		if( m_in_level )
+			run_so_far( );
 
 		// the messages from between two files.
 		for( std::size_t index = 0; index < m_queued_count; ++index )
@@ -306,7 +308,8 @@ namespace p2sr::demos {
 	}
 
 	void DemoStamps::file_closed( const char* path, bool continues ) {
-		m_stamping = false;
+		m_stamping   = false;
+		m_id_written = false;
 
 		// a library loaded late is in the summary all the same.
 		scan( );
@@ -332,7 +335,7 @@ namespace p2sr::demos {
 
 		// what waited for its next file is stale. what waits for a first one stays.
 		if( m_recording )
-			m_pending_count = 0;
+			drop_pending( );
 
 		m_recording    = false;
 		m_paused       = false;
@@ -564,16 +567,24 @@ namespace p2sr::demos {
 		write( stamp::pause( ticks, static_cast< std::uint32_t >( added ) ) );
 	}
 
+	void DemoStamps::on_level_start( const level_start_event_t& ) {
+		m_in_level = true;
+
+		if( takes_data( ) )
+			run_so_far( );
+	}
+
 	void DemoStamps::on_restart( const restart_event_t& ) {
 		attempt_left( );
 	}
 
 	void DemoStamps::on_level_end( const level_end_event_t& ) {
+		m_in_level = false;
 		attempt_left( );
 
 		// a run's messages between two files wait for the next one.
 		if( !m_recording )
-			m_pending_count = 0;
+			drop_pending( );
 	}
 
 	// a restart or the level's end is a reset of a chamber's attempt, at the game's tick: the demos feature stops the
@@ -619,16 +630,24 @@ namespace p2sr::demos {
 		m_pending[ m_pending_count++ ] = message;
 	}
 
+	void DemoStamps::drop_pending( ) {
+		m_pending_count = 0;
+		m_id_waits      = false;
+	}
+
 	void DemoStamps::on_timer_start( const timer_start_event_t& event ) {
 		// a new run: what an earlier one left waiting is stale.
 		if( !m_recording )
-			m_pending_count = 0;
+			drop_pending( );
 
 		run_t& run          = event.m_timer == timer_kind_t::fullgame ? m_fullgame : m_challenge;
 		run.m_running       = true;
 		run.m_segment_count = 0;
 		run.m_split_ticks   = 0;
 		run.m_start_tick    = event.m_tick;
+
+		if( event.m_timer == timer_kind_t::fullgame )
+			run_id_start( event.m_category );
 
 		char fields[ 200 ]{ };
 		std::snprintf( fields, sizeof( fields ), "%s %d %s %s", timer_name( event.m_timer ),
@@ -638,6 +657,82 @@ namespace p2sr::demos {
 
 		if( event.m_timer == timer_kind_t::fullgame )
 			run_save_start( );
+	}
+
+	// a new run's id goes before its start.
+	void DemoStamps::run_id_start( const char* category ) {
+		stamp_run_t run{ };
+
+		if( m_sources.m_run )
+			m_sources.m_run( m_sources.m_context, run );
+
+		m_run_id     = stamp::run_id( run.m_id, text_or_empty( category ) );
+		m_id_written = false;
+		m_id_waits   = false;
+		say_run_id( );
+	}
+
+	// once in each file.
+	void DemoStamps::say_run_id( ) {
+		if( m_id_written || m_id_waits )
+			return;
+
+		m_id_written = takes_data( );
+		m_id_waits   = !m_id_written;
+
+		if( m_sources.m_run )
+			timer_message( m_run_id );
+	}
+
+	// a further file of the run going: its id, the save it started from and its splits so far. not in a level that isn't
+	// the run's.
+	void DemoStamps::run_so_far( ) {
+		if( !m_fullgame.m_running || m_id_written )
+			return;
+
+		stamp_run_t run{ };
+
+		if( m_sources.m_run )
+			m_sources.m_run( m_sources.m_context, run );
+
+		if( run.m_waits )
+			return;
+
+		say_run_id( );
+
+		if( m_has_run_save )
+			write( m_run_save );
+
+		write( splits_so_far( ) );
+	}
+
+	// every split that fits one message. the first ones are one segment when they don't all fit.
+	stamp::MessageWriter DemoStamps::splits_so_far( ) const {
+		std::array< stamp::segment_t, max_segments > segments{ };
+		std::int32_t                                 left_out = 0;
+
+		for( std::size_t index = 0; index < m_fullgame.m_segment_count; ++index )
+			segments[ index ] = { m_fullgame.m_segments[ index ].m_name, m_fullgame.m_segments[ index ].m_ticks };
+
+		for( std::size_t first = 0; first < m_fullgame.m_segment_count; ++first ) {
+			char name[ 32 ]{ };
+
+			// this one stands for itself and the ones before it.
+			left_out += segments[ first ].m_ticks;
+
+			if( first > 0 ) {
+				std::snprintf( name, sizeof( name ), "the first %u splits", static_cast< unsigned >( first + 1 ) );
+				segments[ first ] = { name, left_out };
+			}
+
+			const stamp::MessageWriter message = stamp::speedrun( false, &segments[ first ],
+			                                                      m_fullgame.m_segment_count - first );
+
+			if( message.ok( ) )
+				return message;
+		}
+
+		return stamp::speedrun( false, segments.data( ), 0 );
 	}
 
 	// a save start: which, its ticks and the save's hash, here and in every later file of the run.
@@ -655,9 +750,7 @@ namespace p2sr::demos {
 
 		m_run_save = stamp::run_save( save.m_start, save.m_ticks, file.c_str( ), digest );
 
-		// each file's start writes it too.
-		if( takes_data( ) )
-			write_now( m_run_save );
+		timer_message( m_run_save );
 	}
 
 	void DemoStamps::on_timer_split( const timer_split_event_t& event ) {
@@ -703,6 +796,10 @@ namespace p2sr::demos {
 			return;
 
 		run.m_running = false;
+
+		// the file with the end is one of the run's, whichever level it is of.
+		if( fullgame )
+			say_run_id( );
 
 		char fields[ 64 ]{ };
 		std::snprintf( fields, sizeof( fields ), "%s %d", timer_name( timer ), static_cast< int >( ticks ) );

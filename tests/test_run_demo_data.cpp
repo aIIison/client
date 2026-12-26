@@ -131,6 +131,14 @@ namespace p2sr::tests {
 
 		std::int64_t g_run_start{ };
 
+		// the timer's run, as the client tells the demo data of it.
+		void run_of( void* timer, demos::stamp_run_t& run ) {
+			const auto* fullgame = static_cast< const fullgame::Timer* >( timer );
+
+			run.m_id    = fullgame->run_id( );
+			run.m_waits = fullgame->waiting( );
+		}
+
 		struct played_run_t {
 			explicit played_run_t( const char* name, file_opens_t opens ) : m_folder( name ), m_opens( opens ) {
 			}
@@ -143,6 +151,8 @@ namespace p2sr::tests {
 				data.m_client_library = os::executable_path( );
 				data.m_files          = &m_demos.files( );
 				data.m_state          = []( void*, demos::stamp_state_t& ) {};
+				data.m_context        = &m_game.m_timer;
+				data.m_run            = &run_of;
 
 				demos::demos_sources_t recording{ };
 				recording.m_events    = &m_game.m_events;
@@ -185,6 +195,9 @@ namespace p2sr::tests {
 
 			// each demo's timer entries and result, in play order; "unreadable" for a demo that doesn't verify.
 			std::vector< entries_t > told( );
+
+			// each demo's run id and splits so far, the same way: "a" for the first id met, "b" for the next.
+			std::vector< entries_t > ids_and_splits( );
 
 			// the demos of every run so far, in play order.
 			std::vector< std::string > files( );
@@ -249,6 +262,36 @@ namespace p2sr::tests {
 			return demos;
 		}
 
+		std::vector< entries_t > played_run_t::ids_and_splits( ) {
+			std::vector< entries_t >   demos;
+			std::vector< std::string > ids;
+
+			for( const std::string& file : files( ) ) {
+				entries_t&             entries = demos.emplace_back( );
+				demos::stamp::report_t report;
+				demos::stamp::read_file( file, report );
+
+				for( const demos::stamp::entry_t& entry : report.m_entries ) {
+					if( entry.m_type == demos::stamp::message_splits )
+						entries.push_back( entry.m_value );
+
+					if( entry.m_type != demos::stamp::message_run_id )
+						continue;
+
+					// "<id> <category>"
+					const std::string id    = entry.m_value.substr( 0, 32 );
+					auto              known = std::find( ids.begin( ), ids.end( ), id );
+
+					if( known == ids.end( ) )
+						known = ids.insert( ids.end( ), id );
+
+					entries.push_back( static_cast< char >( 'a' + ( known - ids.begin( ) ) ) + entry.m_value.substr( 32 ) );
+				}
+			}
+
+			return demos;
+		}
+
 		// says what the demos have when it isn't what was expected.
 		bool told_as( const std::vector< entries_t >& told, const std::vector< entries_t >& expected ) {
 			if( told == expected )
@@ -283,6 +326,12 @@ namespace p2sr::tests {
 			                      "result: Container Ride 100, Finale 4 90; total 190 ticks" };
 
 			if( !told_as( run.told( ), { ride_demo, last } ) )
+				return false;
+
+			// both are the one run's. the splits so far are only in a demo the run goes on in.
+			const entries_t between{ "a fullgame:sp", "Container Ride 100; total 100 ticks" };
+
+			if( !told_as( run.ids_and_splits( ), { { "a fullgame:sp" }, between } ) )
 				return false;
 
 			// playing the run reads its demos' times from that result.
@@ -336,7 +385,24 @@ namespace p2sr::tests {
 			for( std::size_t demo = 0; demo + 1 < told.size( ); ++demo )
 				entries += told[ demo ].size( );
 
-			return ( ended && entries == 8 ) || told_as( told, { } );
+			if( !ended || entries != 8 )
+				return told_as( told, { } );
+
+			// each demo names the run. each one a level began in has the splits before it; the reload's has none yet.
+			const std::vector< entries_t > said = run.ids_and_splits( );
+			bool                           grow = said[ 0 ].size( ) == 1 && said[ 1 ].size( ) == 2;
+
+			for( const entries_t& demo : said )
+				grow = grow && !demo.empty( ) && demo[ 0 ] == said[ 0 ][ 0 ];
+
+			for( std::size_t demo = 2; demo + 1 < said.size( ); ++demo ) {
+				const auto splits = static_cast< std::size_t >( demo - 1 );
+				grow              = grow && said[ demo ].size( ) == 2 &&
+				       std::count( said[ demo ][ 1 ].begin( ), said[ demo ][ 1 ].end( ), ',' ) + 1 ==
+				           static_cast< std::ptrdiff_t >( splits );
+			}
+
+			return ( grow && said.back( ).size( ) == 1 ) || told_as( said, { } );
 		}
 
 		bool test_chapter_told( ) {
@@ -389,6 +455,13 @@ namespace p2sr::tests {
 			run.play_ride( );
 			run.load( "sp_a4_finale4", 0 );
 			run.m_game.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 40 );
+
+			// each attempt has an id of its own, and nothing of the other's splits.
+			const entries_t first{ "a fullgame:sp", "Container Ride 100; total 100 ticks" };
+			const entries_t next{ "b fullgame:sp", "Container Ride 100; total 100 ticks" };
+
+			if( !told_as( run.ids_and_splits( ), { { "a fullgame:sp" }, first, { "b fullgame:sp" }, next } ) )
+				return false;
 
 			return told_as( run.told( ),
 			                { ride_demo,
@@ -450,7 +523,33 @@ namespace p2sr::tests {
 			return ended || told_as( told, { } );
 		}
 
+		// a long run's splits don't fit one message: the first ones are summed up, and the total stays.
+		bool test_many_splits_told( ) {
+			played_run_t run{ "run_data_many", file_opens_t::before_map };
+
+			if( !run.install( "sp" ) )
+				return false;
+
+			run.play_ride( );
+
+			for( int map = 0; map < 97; ++map ) {
+				run.load( map % 2 == 0 ? "sp_a2_laser_over_goo" : "sp_a2_catapult_intro", 0 );
+				run.m_game.level_end( 50 );
+			}
+
+			// the last level's demo is still open: the one before it has every split but the last.
+			const std::string last = run.ids_and_splits( ).back( ).back( );
+			const bool        told = last.find( "the first " ) == 0 && last.find( " splits " ) != std::string::npos &&
+			                  last.find( "; total 4850 ticks" ) != std::string::npos;
+
+			if( !told )
+				std::printf( "  %s\n", last.c_str( ) );
+
+			return told;
+		}
+
 		constexpr test_t tests[]{
+		    { "run demo data many splits", test_many_splits_told },
 		    { "run demo data moon shot", test_moon_shot_told },
 		    { "run demo data chapter", test_chapter_told },
 		    { "run demo data coop", test_coop_run_told },

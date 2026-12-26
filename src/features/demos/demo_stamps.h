@@ -6,6 +6,7 @@
 #include "job_queue.h"
 #include "plugin_data_host.h"
 #include "run/run_mode.h"
+#include "run_id.h"
 #include "setting_stamps.h"
 #include "stamp_format.h"
 #include "stamped_files.h"
@@ -91,6 +92,12 @@ namespace p2sr::demos {
 		std::string m_library;
 	};
 
+	// the fullgame timer's running (or last) run.
+	struct stamp_run_t {
+		run_id_t m_id{ };
+		bool     m_waits{ };  // it stands still: the level isn't one of the run's
+	};
+
 	// every callback with a context gets m_context.
 	struct stamps_sources_t {
 		Events*    m_events{ };
@@ -144,6 +151,9 @@ namespace p2sr::demos {
 		// the save start chosen for fullgame runs: true and save filled when the chosen start loads a save. a run
 		// that starts with it records the start, its ticks and the save's hash in every file. null: none.
 		bool ( *m_run_save )( void* context, stamp_run_save_t& save ){ };
+
+		// which fullgame run it is. null: the demos don't say.
+		void ( *m_run )( void* context, stamp_run_t& run ){ };
 	};
 
 	// a feature row's message value: "<value> <active|off|unavailable> <run status>".
@@ -279,13 +289,18 @@ namespace p2sr::demos {
 		void write_variable( const char* name, const char* value );
 
 		// the timer's entries.
-		void timer_entry( const char* event, const char* fields );
-		void timer_message( const stamp::MessageWriter& message );
-		void speedrun( timer_kind_t timer, bool finished, std::int32_t ticks );
-		void write_result( const run_t& run, bool whole, std::int32_t ticks );
-		void attempt_left( );
-		void run_save_start( );
-		void pause_changed( bool paused );
+		void                 timer_entry( const char* event, const char* fields );
+		void                 timer_message( const stamp::MessageWriter& message );
+		void                 speedrun( timer_kind_t timer, bool finished, std::int32_t ticks );
+		void                 write_result( const run_t& run, bool whole, std::int32_t ticks );
+		void                 attempt_left( );
+		void                 run_save_start( );
+		void                 run_id_start( const char* category );
+		void                 say_run_id( );
+		void                 run_so_far( );
+		stamp::MessageWriter splits_so_far( ) const;
+		void                 drop_pending( );
+		void                 pause_changed( bool paused );
 
 		// demo_stamps_record.cpp: the loaded-plugin record.
 		// the libraries it lists now, each hashed; each also joins m_seen. one that can't be read has a zero hash,
@@ -314,6 +329,7 @@ namespace p2sr::demos {
 		void on_timer_finish( const timer_finish_event_t& event );
 		void on_cm_timer_stop( const cm_timer_stop_event_t& event );
 		void on_restart( const restart_event_t& event );
+		void on_level_start( const level_start_event_t& event );
 		void on_level_end( const level_end_event_t& event );
 		void on_client_shutdown( const client_shutdown_event_t& event );
 		void on_setting( setting_id_t setting );
@@ -350,6 +366,12 @@ namespace p2sr::demos {
 		// the fullgame run's save start, written into every file of the run.
 		stamp::MessageWriter m_run_save{ };
 		bool                 m_has_run_save{ };
+
+		// its id, once in every file of the run: whether this file has it, or the messages waiting for the next one do.
+		stamp::MessageWriter m_run_id{ };
+		bool                 m_id_written{ };
+		bool                 m_id_waits{ };
+		bool                 m_in_level{ };
 
 		// the timers' messages waiting for a recording to start, or for its next file.
 		std::array< stamp::MessageWriter, max_pending > m_pending{ };
