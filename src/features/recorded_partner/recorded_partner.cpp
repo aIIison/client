@@ -96,6 +96,7 @@ namespace p2sr::recorded_partner {
 		out.m_sweep           = sources.m_sweep;
 		out.m_players_collide = sources.m_players_collide;
 		out.m_set_damage      = sources.m_set_damage;
+		out.m_fade            = sources.m_fade;
 
 		return out;
 	}
@@ -402,6 +403,10 @@ namespace p2sr::recorded_partner {
 			copy_text( text, size, "none" );
 		else if( m_replay.exact( ) )
 			copy_text( text, size, "exact" );
+		else if( m_replay.way_back( ).m_phase == way_phase_t::rests )
+			std::snprintf( text, size, "rests (%s)", body_reason_name( m_replay.way_back( ).m_missing ) );
+		else if( m_replay.way_back( ).m_phase != way_phase_t::none )
+			copy_text( text, size, "comes back (fades)" );
 		else if( m_replay.fell( ) != body_reason_t::none )
 			std::snprintf( text, size, "released (%s)", body_reason_name( m_replay.fell( ) ) );
 		else if( m_replay.stand( ) == body_reason_t::none )
@@ -618,6 +623,7 @@ namespace p2sr::recorded_partner {
 		if( m_replay.stand( ) != body_reason_t::none || m_replay.blocked_link( ) >= 0 )
 			m_lines.waits( state.m_tick );
 
+		cue_recovery( );
 		cue_wait( ours );
 		cue_stand( ours );
 

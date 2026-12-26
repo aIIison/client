@@ -11,6 +11,14 @@
 // portals as surfaces: whether one of ours serves for one of the run's, how far
 // beside it stands, and where another can be placed.
 namespace p2sr::recorded_partner {
+	// a player's two live portals, where they stand now; each only when placed.
+	struct live_pair_t {
+		bool     m_has_first;
+		bool     m_has_second;
+		vector_t m_first;
+		vector_t m_second;
+	};
+
 	// how near the run's place a portal must land to be the run's own, in units.
 	inline constexpr float portal_reach{ 48.0f };
 

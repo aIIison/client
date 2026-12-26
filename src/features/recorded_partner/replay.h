@@ -19,6 +19,7 @@
 #include "replay_sources.h"
 #include "run_demo.h"
 #include "run_path.h"
+#include "way_back.h"
 
 #include <algorithm>
 #include <array>
@@ -175,6 +176,14 @@ namespace p2sr::recorded_partner {
 		// the last tick of the run it plays a second time; -1 when it never went back.
 		std::int32_t redo_until( ) const noexcept {
 			return m_recovery.m_redo_until;
+		}
+
+		// how it gets back to its run after a fall, or none; and how often it did (way_back.h).
+		const way_back_t& way_back( ) const noexcept {
+			return m_way;
+		}
+		const way_counts_t& way_counts( ) const noexcept {
+			return m_way_counts;
 		}
 
 		// the tests' slower player: the track stands at its tick for ticks server ticks, as at a link that is
@@ -401,6 +410,48 @@ namespace p2sr::recorded_partner {
 			return tick <= m_recovery.m_redo_until;
 		}
 
+		// -- getting up after a fall (own_fall.cpp) --
+
+		// false when the game refuses to hold it where it fell.
+		bool recover( std::int32_t server_tick, const player_state_t& player );
+		bool lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept;
+		bool set_off( std::int32_t server_tick, const vector_t& at );
+		void leave_object( );
+		void end_tries( std::int32_t tick ) noexcept;
+		bool rest_over( std::int32_t server_tick );
+		bool portal_came( );
+
+		// the run's tick it was released at.
+		std::int32_t fell_at( ) const noexcept {
+			return m_recovery.m_fall.m_tick >= 0 ? m_recovery.m_fall.m_tick : whole_tick( );
+		}
+		body_reason_t still_missing( );
+
+		// the run's tick a try goes back to.
+		std::int32_t try_target( );
+		std::int32_t find_target( std::int32_t goal, std::int32_t wanted );
+		std::int32_t floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const;
+		std::int32_t own_pair_made( std::int32_t from, std::int32_t goal );
+		bool         own_portal_gone( const demos::gate_t& gate );
+		bool         misses_object( std::int32_t tick ) const;
+
+		// -- the way there (way_back.cpp) --
+
+		// a tick of it: false when the game refuses a placement. then each phase's own part.
+		bool          come_back( std::int32_t server_tick );
+		bool          arrive( std::int32_t server_tick );
+		bool          look_round( std::int32_t server_tick );
+		void          make_room( std::int32_t server_tick );
+		void          be_there( std::int32_t server_tick );
+		void          end_rest( std::int32_t server_tick );
+		bool          change_place( std::int32_t server_tick );
+		void          play_on( std::int32_t server_tick );
+		bool          stay( );
+		void          show( bool shown );
+		void          leave_way( );
+		void          start_phase( way_phase_t phase, std::int32_t server_tick ) noexcept;
+		std::uint32_t way_buttons( ) const noexcept;
+
 		// what was done of the run by a savestate.
 		void save_done( clock_save_t& save ) const;
 		void load_done( const clock_save_t& save );
@@ -498,16 +549,6 @@ namespace p2sr::recorded_partner {
 
 		// -- what falls (falls.cpp) --
 
-		// our cubes and balls.
-		struct seen_object_t {
-			std::int32_t m_index;
-			vector_t     m_position;  // a tick ago
-			vector_t     m_rest;      // and where it has been since this server tick
-			std::int32_t m_since;
-			std::int32_t m_left{ -1 };  // the server tick it left the place it lay at
-			bool         m_touched{ };  // a player had it since it lay still
-		};
-
 		// what falls in our game goes on the way the run's did, ran server ticks further.
 		void fall( std::int32_t server_tick, std::int32_t ran );
 
@@ -594,6 +635,11 @@ namespace p2sr::recorded_partner {
 		// the clock's step to the server's tick, in "The partner's clock" order: watch, free, skip loitering,
 		// rate, play.
 		void advance( std::int32_t server_tick, const player_state_t& player );
+
+		// what the runner does about its links and ties, also while it is on its way back; then where the track was on
+		// this tick, and they.
+		void watch_runner( std::int32_t server_tick );
+		void keep_tick( std::int32_t server_tick );
 
 		// 1, 2: watch the links near the track, and free those whose check is
 		// old enough.
@@ -688,13 +734,7 @@ namespace p2sr::recorded_partner {
 		// level; -1 for none.
 		std::int32_t live_portal( std::int32_t slot, std::int32_t portal, std::int32_t server_tick );
 
-		// a player's (0, 1) two live portals, where they stand now; each only when placed.
-		struct live_pair_t {
-			bool     m_has_first;
-			bool     m_has_second;
-			vector_t m_first;
-			vector_t m_second;
-		};
+		// a player's (0, 1) two live portals.
 		live_pair_t live_pair( std::int32_t slot );
 
 		// player slot's two live portals serve an entry and an exit gate,
@@ -763,10 +803,11 @@ namespace p2sr::recorded_partner {
 		replay_sources_t m_sources{ };
 		const char*      m_name{ "replay" };
 
-		// said once per set_sources: what it drops can't be moved, a placement was refused, there is no trace.
+		// said once per set_sources: what it drops can't be moved, a placement was refused, there is no trace, no fade.
 		bool m_move_failed{ };
 		bool m_failed{ };
 		bool m_no_trace{ };
+		bool m_no_fade{ };
 
 		// -- the player and its demo --
 
@@ -850,6 +891,8 @@ namespace p2sr::recorded_partner {
 
 		bool                         m_recovers{ };
 		recovery_t                   m_recovery;
+		way_back_t                   m_way;
+		way_counts_t                 m_way_counts;
 		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
 
 		// -- the body (partner_body.h) --

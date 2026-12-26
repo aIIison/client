@@ -56,5 +56,9 @@ namespace p2sr::recorded_partner {
 		// a player's m_takedamage (EngineBridge::set_player_damage), DAMAGE_NO while its run plays: a turret's spread is
 		// random. optional: without it, or without m_field, the game can kill it.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
+
+		// a player fades out (shown false) or in again, over fade_ticks (way_back.h). optional: without it a partner
+		// that gets back to its run is only teleported.
+		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
 	};
 }

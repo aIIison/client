@@ -138,6 +138,10 @@ namespace p2sr::recorded_partner {
 		// replay_sources_t. optional: without it the game can kill the partner.
 		bool ( *m_set_damage )( void* context, std::int32_t player, std::uint8_t mode );
 
+		// the partner fades out or in, as in replay_sources_t. optional: without it one that gets back to its run is
+		// only teleported.
+		bool ( *m_fade )( void* context, std::int32_t player, bool shown );
+
 		// starts a coop chamber with a partner (Client::start_partner, which
 		// arms it), for a role changed in a session.
 		bool ( *m_start )( void* context, const char* map );
@@ -241,8 +245,8 @@ namespace p2sr::recorded_partner {
 			return armed( ) ? m_replay.waited( ) : 0;
 		}
 
-		// the partner in play for p2sr_status: "on track", "stands (<reason>)" or "released (<reason>)";
-		// "exact" in Exact, "none" without one.
+		// the partner in play for p2sr_status: "on track", "stands (<reason>)", "released (<reason>)", "comes back
+		// (fades)" or "rests (<reason>)"; "exact" in Exact, "none" without one.
 		void body_status( char* text, std::size_t size ) const noexcept;
 
 		// dropped objects put on the run's path since the partner started.
@@ -304,8 +308,11 @@ namespace p2sr::recorded_partner {
 		// what is said of it (the waits: partner_cues.cpp).
 		void cue_wait( std::int32_t ours );
 		void cue_stand( std::int32_t ours );
+		void cue_recovery( );
 		void sync( const partner_sync::event_t& event );
 		void chat( partner_sync::wait_t wait, bool fell );
+		void chat( partner_sync::recovery_line_t line );
+		void send_line( const char* text );
 		void say( const char* text );
 		void say_end( const char* first );
 
@@ -341,7 +348,8 @@ namespace p2sr::recorded_partner {
 		body_reason_t       m_stand_cued{ body_reason_t::none };  // why its body stands, as said
 		bool                m_fell_cued{ };                       // and whether it was said as a fall
 		bool                m_rewound{ };
-		partner_sync::Lines m_lines;  // said in the wait it is in
+		partner_sync::Lines m_lines;          // said in the wait it is in
+		way_counts_t        m_way_counts{ };  // its recoveries, as said
 
 		// the clock as each savestate slot saw it, and its map.
 		clock_save_t m_saved[ saved_slots ]{ };

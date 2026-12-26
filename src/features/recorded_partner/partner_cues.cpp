@@ -45,6 +45,7 @@ namespace p2sr::recorded_partner {
 			switch( reason ) {
 			case body_reason_t::none:
 			case body_reason_t::aside:
+			case body_reason_t::back:
 			case body_reason_t::portals:
 				break;
 			case body_reason_t::runner:
@@ -117,8 +118,11 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::cue_stand( std::int32_t ours ) {
 		const body_reason_t reason = m_replay.stand( );
 
-		// walking isn't waiting.
-		if( reason == body_reason_t::none || reason == body_reason_t::aside ) {
+		// walking isn't waiting, nor is getting back to its run.
+		const bool waits = reason != body_reason_t::none && reason != body_reason_t::aside &&
+		                   reason != body_reason_t::back;
+
+		if( !waits ) {
 			if( m_stand_cued != body_reason_t::none )
 				sync( { partner_sync::kind_t::waited, m_replay.stood( ), ours, stand_wait( m_stand_cued ) } );
 
@@ -144,6 +148,25 @@ namespace p2sr::recorded_partner {
 		chat( stand_wait( reason ), fell );
 	}
 
+	// it gets back to its run after a fall: what it said of the waits there can come again, and it says so once a try.
+	void RecordedPartner::cue_recovery( ) {
+		const way_counts_t& counts = m_replay.way_counts( );
+
+		// what its body stood for is over, and logged, in cue_stand.
+		if( counts.m_set_off != m_way_counts.m_set_off )
+			m_cued = m_wait_link = -1;
+
+		if( counts.m_tries != m_way_counts.m_tries ) {
+			m_lines.tries( );
+			chat( partner_sync::recovery_line_t::again );
+		}
+
+		m_way_counts = counts;
+
+		if( m_replay.way_back( ).m_phase == way_phase_t::rests )
+			chat( partner_sync::recovery_line_t::rests );
+	}
+
 	// -- said and logged --
 
 	void RecordedPartner::sync( const partner_sync::event_t& event ) {
@@ -151,14 +174,23 @@ namespace p2sr::recorded_partner {
 			m_sources.m_sync( m_sources.m_context, event );
 	}
 
-	// the partner says why it waits or fell, under its runner's name for
-	// either robot: each line once a wait.
+	// the partner says why it waits or fell: each line once a wait.
 	void RecordedPartner::chat( partner_sync::wait_t wait, bool fell ) {
 		char text[ 160 ];
 
-		if( !m_lines.say( m_replay.demo( ).m_runner, wait, fell, text, sizeof( text ) ) )
-			return;
+		if( m_lines.say( m_replay.demo( ).m_runner, wait, fell, text, sizeof( text ) ) )
+			send_line( text );
+	}
 
+	void RecordedPartner::chat( partner_sync::recovery_line_t line ) {
+		char text[ 160 ];
+
+		if( m_lines.say( m_replay.demo( ).m_runner, line, text, sizeof( text ) ) )
+			send_line( text );
+	}
+
+	// under its runner's name for either robot.
+	void RecordedPartner::send_line( const char* text ) {
 		console_detail( "[p2sr] recorded_partner: says \"%s\"\n", text );
 
 		if( m_sources.m_chat )

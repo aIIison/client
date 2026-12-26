@@ -45,6 +45,7 @@ namespace p2sr::recorded_partner {
 		m_move_failed = false;
 		m_failed      = false;
 		m_no_trace    = false;
+		m_no_fade     = false;
 	}
 
 	void Replay::set_slot( std::int32_t slot ) {
@@ -56,6 +57,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::release( ) {
 		report_off( );
+		leave_way( );
 
 		if( m_start_tick >= 0 && m_stand != body_reason_t::none )
 			console_detail( "[p2sr] %s: its body still stands at track tick %d after %d ticks (%s)\n", m_name,
@@ -83,6 +85,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::forget( ) {
+		leave_way( );
 		report_outcomes( );
 		m_demo         = { };
 		m_last_command = 0;
@@ -207,6 +210,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::reset_clock( ) {
+		leave_way( );
 		m_into                = 0.0;
 		m_track_tick          = -1;
 		m_rate                = 1.0;
@@ -311,7 +315,8 @@ namespace p2sr::recorded_partner {
 
 		m_start_tick += moved;
 
-		if( m_track_tick >= 0 )
+		// but not of one on its way back: it goes to a tick of its run.
+		if( m_track_tick >= 0 && m_way.m_phase == way_phase_t::none )
 			m_into -= moved;
 	}
 
@@ -340,6 +345,20 @@ namespace p2sr::recorded_partner {
 			return follow_t::none;
 
 		stop_damage( );
+
+		// on its way back only what falls in our game goes on, and what the runner does counts.
+		if( m_way.m_phase != way_phase_t::none ) {
+			watch_runner( server_tick );
+			keep_tick( server_tick );
+
+			if( !come_back( server_tick ) )
+				return fail( );
+		}
+
+		if( m_way.m_phase != way_phase_t::none ) {
+			fall( server_tick, ran );
+			return follow_t::none;
+		}
 
 		if( m_recovery.m_target >= 0 )
 			start_again( server_tick );
@@ -374,8 +393,15 @@ namespace p2sr::recorded_partner {
 		}
 
 		// off its track the game moves it, and nothing of its run plays.
-		if( m_fell != body_reason_t::none )
+		if( m_fell != body_reason_t::none ) {
+			if( recovers( ) && !recover( server_tick, player ) )
+				return fail( );
+
 			return follow_t::none;
+		}
+
+		if( m_recovery.m_goal_count > 0 )
+			end_tries( tick );
 
 		// what the run did up to this tick.
 		signal( tick );
@@ -689,7 +715,7 @@ namespace p2sr::recorded_partner {
 		if( m_fell != body_reason_t::none ) {
 			command           = { };
 			command.m_angles  = m_idle_now;
-			command.m_buttons = sdk::IN_DUCK;
+			command.m_buttons = way_buttons( );
 			return true;
 		}
 

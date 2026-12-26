@@ -289,7 +289,8 @@ released: it stands at its takeoff.
   bridge that came a few ticks late), also when it was released on that landing itself. Two robots that bump lose a few ticks and fly on. Where the run's
   robots touched in the air, R is in nobody's way.
 - **Otherwise it stays down** where it comes to rest, and it says in the chat what was missing. In challenge mode
-  the player resets then anyway. A run start, a restart or a savestate load puts it back on its track.
+  the player resets then anyway. A run start, a restart or a savestate load puts it back on its track. Only a P that
+  may recover gets up by itself ("Recoveries").
 
 On the record's pace P never falls. A late player finds it standing at its takeoff: a fall there is a
 fault of the jump check.
@@ -300,7 +301,8 @@ Its `m_takedamage` is 0 while its run plays (Exact too) and as the game had it o
 (`EngineBridge::set_player_damage`). A turret's spread is random, and a run in which the partner dies is
 a run lost. A run whose partner dies itself is played like any other: P is placed on through it and at the respawn,
 and its portals close as the game closes a dead robot's (`demos::robot_track_t::m_deaths`,
-`close_portal_command`).
+`close_portal_command`). For a P that may recover, that death is no fall: from it to the respawn nothing in our game
+releases it (`dead_at`).
 
 ## Ties
 
@@ -534,8 +536,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 ## Recoveries
 
 `Replay::go_back` puts P where the run was at an earlier tick, and P plays on from there while our game goes
-on. Nothing in the client asks for it yet: `Replay::set_recovers` is off, and off, P plays as if this
-section didn't exist. An Exact partner never goes back.
+on. It does so by itself after its own fall (below). Only `p2sr_test_partner_recover` turns this on so far:
+`Replay::set_recovers` is off, and off, P plays as if this section didn't exist. An Exact partner never goes back.
 
 - **The track goes back, our game and our timer don't.** On the next server tick P is put at the target, stands
   there for that tick, and then gets the run's next command. The server tick that stands for the run's start
@@ -565,6 +567,39 @@ section didn't exist. An Exact partner never goes back.
 **Seen in game** (`tests/game/partner_recover_back.cfg`, hidden, Windows): on Buttons, Orange went back 224 ticks after both
 of its timed buttons, shot its three portals and used the buttons again, and both finished 225 ticks late. No lever was read
 in game yet.
+
+### Its own fall
+
+`own_fall.cpp` says when it gets up, where to and how often; `way_back.{h,cpp}` is the way there. A jump it can take
+up again comes first ("The fall").
+
+- **When:** it lay still on the ground for 30 ticks (`settle_ticks`), or 180 ticks after its release
+  (`fall_most`) when it never comes to rest.
+- **Where to** (`find_target`): the last tick up to its fall at which the run stood on a floor that is there in our
+  game now. Not in the middle of a carry, unless P holds that object. When its way needs a portal of its own that is
+  gone, from before it shot that one. A missing portal of the player's doesn't move it, as P can't make it. Never
+  before the run's last respawn. It is asked once more when P gets there, and P goes on to an earlier tick, unseen, when
+  something left meanwhile (`most_moves`, twice).
+- **The way:** 18 ticks fading out where it lies, then the teleport, 6 ticks unseen, and 18 fading in. While the
+  player stands in its place it waits unseen for up to 60 ticks (`room_ticks`), then comes in beside them. It is held
+  still all the way, also in a funnel or a portal loop. Its clock goes back only at the end, so our timer and what is
+  pressed meanwhile change nothing. What the player does meanwhile counts for its ties and links (`watch_runner`), but
+  not a touch of its body.
+- **What it holds** stays where it fell, unless the run holds it at the target too.
+- **Its tries:** two from the same tick, then two that each begin one more of its own acts further back
+  (`tries_in_place`, `most_tries`). After those it **rests** at the first tick, in sight, and tries once more
+  when a portal of either player's comes up or moves, when what it misses changes, or after 30 s (`rest_ticks`). When
+  what it fell for changed before the rest, it tries at once, but not twice in a row. If it can't go on from where it
+  rests any more, or the floor there left, it fades over to the tick it can.
+- **Its tries are counted for each place it fell at** (falls within `goal_reach`, 6 ticks, are one place), until its track
+  is past all it plays a second time.
+- **The fade** is the optional source `m_fade`. The client doesn't bind one yet: P then teleports in the same phases,
+  and the log says so once. Whatever ends the way (a release, a start, a load, a refused teleport) shows P again.
+- **A savestate** made on the way is one of a P that fell: loaded, it lies there and sets off again. Its number of tries
+  is kept. One made while it was unseen says so, as the game brings it back unseen: the load shows it.
+
+`tests/game/partner_recover_fall.cfg` takes a portal from under Orange's jump on Team Retrieval. It goes back, shoots them again
+and finishes.
 
 ## The session
 
@@ -602,14 +637,16 @@ in game yet.
     three. Once it fell, what was missing: "Fell, no portals", "Fell, you were in my way", "Fell, the
     door was shut", "Fell, a bridge was in my way", "Fell, nothing to stand on" or "Fell, no funnel";
   - after 10 s at a link (`cue_after`), what for: "Waiting for your portals", "for the fizzler", "for
-    your bridge", "for your press", "for the cube", "for you to pass", "for the gel".
+    your bridge", "for your press", "for the cube", "for you to pass", "for the gel";
+  - as it gets up after a fall: "Trying that again", once a try. When it rests: "I can't go on from here. Restart level
+    gets us both going". What is missing is in the "Fell, ..." line before it.
 
   With the client's chat off (its feature or the HUD), the line is only in the console: the client has no
   way to print into the game's own chat.
 - **On the run-finished panel** the Splits tab lists P's waits in order: what for, our run's time when
   it was over, how long.
 - **In `p2sr_status`:** `partner body: on track`, `stands (<reason>)` (a keep with its thing: `stands
-  (keep: funnel)`), `released (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
+  (keep: funnel)`), `released (<reason>)`, `comes back (fades)`, `rests (<reason>)`, `exact`, or `none`. The log's detail lines name each stand,
   fall and jump taken up again with its track tick and server tick.
 - **Session settings > Recorded partner:** the partner's switch (`tool_recorded_partner`), You play and Partner
   timing.
@@ -626,7 +663,7 @@ in game yet.
 A player driven along the recording P comes from proves little: it is never late on its own, never
 elsewhere, never in the way.
 
-- **Unit tests** (`tests/test_partner_{body,clock,links,recovery,relations,sync}.cpp`): each rule on recordings
+- **Unit tests** (`tests/test_partner_{body,clock,links,own_fall,recovery,relations,sync}.cpp`): each rule on recordings
   made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
   `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of
   every pair and side, and fails when a link or tie would stand P in the air.

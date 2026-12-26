@@ -58,6 +58,7 @@ namespace p2sr::recorded_partner {
 		keep,     // Rule 5: the runner hasn't used what its next act ends
 		sync,     // Rule 5: the runner isn't as far on their flight
 		aside,    // it walks beside its path, to where the runner's portal is (partner_aside.h)
+		back,     // it fell, and gets back to its run (way_back.h)
 	};
 
 	const char* body_reason_name( body_reason_t reason ) noexcept;

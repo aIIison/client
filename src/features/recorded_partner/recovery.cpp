@@ -30,6 +30,7 @@ namespace p2sr::recorded_partner {
 		if( tick < m_demo.m_run_start || tick > whole_tick( ) )
 			return false;
 
+		leave_way( );
 		m_recovery.m_target = tick;
 
 		return true;
@@ -221,6 +222,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::save_done( clock_save_t& save ) const {
 		save.m_recovery = m_recovery;
+		save.m_unseen   = m_way.m_hidden || m_way.m_phase == way_phase_t::fades_in;
 		save.m_outcomes.clear( );
 		save.m_pairs.clear( );
 		save.m_buttons.clear( );
@@ -245,6 +247,10 @@ namespace p2sr::recorded_partner {
 	// going back since the save opened again what was done by then, so the outcomes are the save's own.
 	void Replay::load_done( const clock_save_t& save ) {
 		m_recovery = save.m_recovery;
+
+		// one that fell lies there anew.
+		m_recovery.m_fall.m_since       = -1;
+		m_recovery.m_fall.m_still_since = -1;
 
 		// is it of this run, taken while it could go back?
 		const bool same_objects = save.m_carried.size( ) == m_demo.m_held.size( ) &&
