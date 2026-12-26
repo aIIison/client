@@ -748,11 +748,11 @@ namespace p2sr::tests {
 
 			rig.m_entities[ cube ].m_position = taken_at;
 			rig.m_replay.go_back( 620 );
-			const ticks_t second = rig.play( 1142, 1167, sdk::IN_USE );
+			const ticks_t second = rig.play( 1142, 1169, sdk::IN_USE );
 
 			// lost on the way: put back in its hands.
 			rig.m_entities[ cube ].m_position = { 40.0f, -200.0f, 40.0f };
-			rig.play( 1168, 1178, 0 );
+			rig.play( 1170, 1178, 0 );
 
 			return expect_ticks( first, { }, "a cube at its rest, the first time" ) &&
 			       expect_ticks( second, { 638 }, "a cube knocked back" ) &&
