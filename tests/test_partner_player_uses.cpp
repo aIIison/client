@@ -543,7 +543,7 @@ namespace p2sr::tests {
 		// it finishes the step it is in.
 		bool test_finishes_step( ) {
 			replay_demo_t demo = try_run( touch_of( thing_kind_t::portals ), true );
-			demo.m_acts.push_back( 860 );
+			demo.m_acts.push_back( 864 );
 			std::fill( demo.m_on_ground.begin( ) + 865, demo.m_on_ground.begin( ) + 900, false );
 			demo.m_flights.push_back( { 864, 900, 0, 0 } );
 			try_rig_t rig( demo );
