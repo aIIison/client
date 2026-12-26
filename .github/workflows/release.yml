@@ -207,7 +207,10 @@ jobs:
 
           ## What's new
           EOF
-          cat ../changes.md >> ../notes.md
+          # GitHub shows every line break of the notes, so the lines of one paragraph or list item become one.
+          awk '/^$/ || /^- / { if (text) print text; text = $0; if (!text) print ""; next }
+               { sub(/^ +/, ""); text = text ? text " " $0 : $0 }
+               END { if (text) print text }' ../changes.md >> ../notes.md
           ls -l
 
       # the committed release public key, to check the signature below with.
