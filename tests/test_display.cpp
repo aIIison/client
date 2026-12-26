@@ -65,6 +65,25 @@ namespace p2sr::tests {
 			       adjustments.gamma_passes( ) == 0;
 		}
 
+		bool test_reset_keeps_display_mode( ) {
+			DisplayAdjustments display;
+
+			// a rejected Reset releases the resources without publishing a new mode.
+			display.before_reset( );
+			if( !display.windowed( ) )
+				return false;
+
+			// a successful switch to fullscreen, then a failed switch back.
+			display.before_reset( );
+			display.set_windowed( false );
+			display.before_reset( );
+			if( display.windowed( ) )
+				return false;
+
+			display.set_windowed( true );
+			return display.windowed( );
+		}
+
 		bool test_final_pass_display_mode( ) {
 			final_pass_t pass{ };
 
@@ -327,6 +346,7 @@ namespace p2sr::tests {
 		    { "ui render states", test_render_states },
 		    { "display gamma curve", test_monitor_gamma_curve },
 		    { "display intensity", test_intensity_clamp },
+		    { "display mode after reset", test_reset_keeps_display_mode },
 		    { "display final pass mode", test_final_pass_display_mode },
 		    { "present path", test_present_path },
 		    { "display viewport scale", test_viewport_scale_rects },
