@@ -100,9 +100,7 @@ namespace p2sr {
 		bool redirect_saves( const char* run_saves );
 
 		// the client's folders among the game's search paths.
-		SearchPaths& search_paths( ) {
-			return m_search_paths;
-		}
+		SearchPaths& search_paths( );
 
 		// modpacks (docs/re/modpacks.md): the file system's VPK list and the material
 		// system's reloads. null before the first frame event, or when either wasn't found.
@@ -121,23 +119,15 @@ namespace p2sr {
 		bool request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context );
 
 		// the one that waits doesn't run; whoever asked hears why.
-		void drop_savestate( const char* why ) {
-			m_restarts = false;
-			m_savestates.drop( why );
-		}
+		void drop_savestate( const char* why );
 
 		// an instant restart (features/run/instant_restart.h): the load of a savestate made while a level's start was
 		// held. the running level ends first, as its shutdown would end it, and the loaded start is held until let go.
-		bool request_restart( std::size_t slot, savestate_done_fn_t done, void* context ) {
-			m_restarts = request_savestate( savestate_op_t::load, slot, done, context );
-			return m_restarts;
-		}
+		bool request_restart( std::size_t slot, savestate_done_fn_t done, void* context );
 
 		// keeps the loaded level's start back: game_state_t says the level still loads. a save asked for meanwhile runs
 		// at its hold_until's server tick, up to which the game runs faster.
-		StartHold& start_hold( ) noexcept {
-			return m_start_hold;
-		}
+		StartHold& start_hold( ) noexcept;
 
 		// slot holds a savestate of the map that runs.
 		bool savestate_saved( std::size_t slot ) const noexcept {
@@ -201,9 +191,7 @@ namespace p2sr {
 		void set_variable_listener( variable_fn_t listener, void* context );
 
 		// the p2sr_debug_* commands: what they ask before they act, and what they left on.
-		DebugCommands& debug( ) noexcept {
-			return m_debug;
-		}
+		DebugCommands& debug( ) noexcept;
 
 		// puts the engine's sv_cheats_flagged back to 0, which only sv_cheats going on sets (and connect and
 		// disconnect clear): while it is 1 the match session's cheat mark comes back every frame (docs/re/coop.md).
@@ -212,26 +200,18 @@ namespace p2sr {
 
 		// the engine's console (VEngineCvar007), for wrapping one of the
 		// game's own commands (CommandWrap); null before the bridge reached it.
-		sdk::ICvar* cvar( ) const noexcept {
-			return m_interfaces.cvar( );
-		}
+		sdk::ICvar* cvar( ) const noexcept;
 
 		// the console's output from the first frame on: every line the game's console gets. null when the capture
 		// couldn't install (p2sr_status says why). any thread may read it.
-		ConsoleLog* console_log( ) noexcept {
-			return m_console_capture.installed( ) ? m_console_capture.log( ) : nullptr;
-		}
+		ConsoleLog* console_log( ) noexcept;
 
 		// every console command and variable, for the console's completion; false before the console is reached or when
 		// the command list isn't known on this OS. when the console opens, never per frame.
-		bool visit_console_commands( console_command_visit_fn_t visit, void* context ) const {
-			return p2sr::visit_console_commands( m_interfaces.cvar( ), visit, context );
-		}
+		bool visit_console_commands( console_command_visit_fn_t visit, void* context ) const;
 
 		// the game's own completion of a command's arguments; game thread only, when the typed line changes.
-		bool visit_command_arguments( const char* line, console_argument_visit_fn_t visit, void* context ) const {
-			return !m_hooks_removed && p2sr::visit_command_arguments( m_interfaces.cvar( ), line, visit, context );
-		}
+		bool visit_command_arguments( const char* line, console_argument_visit_fn_t visit, void* context ) const;
 
 		// a console variable's value as text; null for a command, an unknown name, or before the console is reached.
 		const char* console_variable( const char* name ) const;
@@ -262,14 +242,10 @@ namespace p2sr {
 
 		// the recorder's custom data and the variables a demo is recorded with, for the demo stamps; null before the
 		// engine is there, after the hooks came out, or where the recorder's slot isn't known.
-		DemoRecorderData* demo_recorder_data( ) noexcept {
-			return m_demo_recorder_data.installed( ) && !m_hooks_removed ? &m_demo_recorder_data : nullptr;
-		}
+		DemoRecorderData* demo_recorder_data( ) noexcept;
 
 		// told of every demo file the engine opens for data and closes; kept from before the recorder is hooked.
-		void set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept {
-			m_demo_recorder_data.set_file_listener( listener );
-		}
+		void set_demo_file_listener( const DemoRecorderData::file_listener_t& listener ) noexcept;
 
 		// the ghost's player model (player_model.h), as the player in control looks;
 		// with no pose it goes. false when it can't be drawn (p2sr_status says why).
@@ -286,20 +262,13 @@ namespace p2sr {
 
 		// null before the engine is there, after the hooks are out, or when it
 		// isn't known on this OS (p2sr_status says why).
-		DemoPlayer* demo_player( ) noexcept {
-			return m_demo_player.installed( ) && !m_hooks_removed ? &m_demo_player : nullptr;
-		}
+		DemoPlayer* demo_player( ) noexcept;
 
 		// why the client rushes the game now, and the mute of the engine's mixer.
-		Rush& rush( ) noexcept {
-			return m_rush;
-		}
+		Rush& rush( ) noexcept;
 
 		// how many demos played to their own end (DemoPlayer::ends).
-		std::uint32_t demo_ends( ) noexcept {
-			const DemoPlayer* player = demo_player( );
-			return player ? player->ends( ) : 0;
-		}
+		std::uint32_t demo_ends( ) noexcept;
 
 		// the command bound to an engine key code (ButtonCode_t): the engine's own string, valid until the bind
 		// changes. null for no bind, a code out of range, or before the engine is there.
@@ -309,23 +278,15 @@ namespace p2sr {
 		const char* alias_value( std::string_view name ) const noexcept;
 
 		// the keys that went up since the last frame.
-		KeyReleases& key_releases( ) noexcept {
-			return m_key_releases;
-		}
+		KeyReleases& key_releases( ) noexcept;
 
-		Captions& captions( ) noexcept {
-			return m_captions;
-		}
+		Captions& captions( ) noexcept;
 
 		// the game's own config, and the settings in it.
-		GameConfig& game_config( ) noexcept {
-			return m_game_config;
-		}
+		GameConfig& game_config( ) noexcept;
 
 		// the cvars a savestate's load leaves as they are besides the archived ones (GameConfig::keep).
-		void set_kept_variables( std::vector< const char* > names ) {
-			m_kept_variables = std::move( names );
-		}
+		void set_kept_variables( std::vector< const char* > names );
 
 		// adds name2 while the second player goes by another name.
 		void add_held_name( player_cvars_t& held ) const;
@@ -339,36 +300,24 @@ namespace p2sr {
 
 		// shapes drawn in the world every frame until cleared (world_draw.h); they reach the screen through lines,
 		// which the UI draws. set it before install( ); null draws nothing.
-		WorldDraw& world_draw( ) noexcept {
-			return m_world_draw;
-		}
+		WorldDraw& world_draw( ) noexcept;
 
-		void set_screen_lines( ScreenLines* lines ) noexcept {
-			m_screen_lines = lines;
-		}
+		void set_screen_lines( ScreenLines* lines ) noexcept;
 
 		// the UI's drawer for the world overlay against the scene's depth (scene_depth.h), called on the render thread.
 		// set it before install( ); without it the overlay is drawn whole.
-		void set_scene_draw( SceneDepth::draw_fn_t draw, void* context ) noexcept {
-			m_scene_depth.set_draw( draw, context );
-		}
+		void set_scene_draw( SceneDepth::draw_fn_t draw, void* context ) noexcept;
 
 		// what a faded player's model is drawn over; before install( ) too.
-		void set_scene_backdrop( ModelBackdrop* backdrop ) noexcept {
-			m_player_fade.set_backdrop( backdrop );
-		}
+		void set_scene_backdrop( ModelBackdrop* backdrop ) noexcept;
 
 		// a game test run (-p2sr_test): the game never copies a config
 		// it writes into the player's Steam Cloud. set it before install( ).
-		void keep_config_out_of_cloud( ) noexcept {
-			m_keep_config_out_of_cloud = true;
-		}
+		void keep_config_out_of_cloud( ) noexcept;
 
 		// the mod API's console (mods/mod_loader.h): mod commands and cvars, registered once the bridge reached the
 		// console. it lives as long as the bridge.
-		mods::ModConsole& mod_console( ) noexcept {
-			return m_mod_console;
-		}
+		mods::ModConsole& mod_console( ) noexcept;
 
 		// moves a player on the server: 0 is the local player (blue), 1 the partner. null
 		// arguments keep that part. false for a coop guest, no such player or an unknown

@@ -10,6 +10,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/bridge_entities.cpp
   src/engine/bridge/bridge_install.cpp
   src/engine/bridge/bridge_logic.cpp
+  src/engine/bridge/bridge_parts.cpp
   src/engine/bridge/bridge_server.cpp
   src/engine/bridge/bridge_views.cpp
   src/engine/bridge/search_paths.cpp
