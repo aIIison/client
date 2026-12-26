@@ -392,6 +392,7 @@ add_executable(p2sr_tests
   tests/test_map_presses.cpp
   tests/test_run_demo_data.cpp
   tests/test_run_demos.cpp
+  tests/test_partner_sets.cpp
   tests/test_speedrun.cpp
   tests/test_fullgame_board.cpp
   tests/test_demo_robot_track.cpp

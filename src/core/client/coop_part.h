@@ -11,6 +11,7 @@
 #include "coop/remote_view.h"
 #include "coop/robot_switch.h"
 #include "match_lobby.h"
+#include "partner_sets/partner_sets.h"
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
 #include "coop/workshop_partner.h"
@@ -143,6 +144,7 @@ namespace p2sr {
 		// practising a coop map with a recorded partner, and its waits in the
 		// level, for the run-finished panel.
 		recorded_partner::RecordedPartner m_recorded_partner;
+		partner_sets::PartnerSets         m_partner_sets;
 		partner_sync::log_t               m_partner_waits;
 
 		// a workshop map in the lobby: the game's own way through one stands still, and Steam says what it is.

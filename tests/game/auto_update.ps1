@@ -38,6 +38,7 @@ $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/build_folder.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
+. (Join-Path $repo 'scripts/lib/test_update_server.ps1')
 if (-not $Build) { $Build = Get-BuildFolder }
 
 $boot = if ($onWindows) { 'p2sr.exe' } else { 'p2sr' }
@@ -129,49 +130,7 @@ Remove-Item -LiteralPath $keyFolder -Recurse -Force
 
 # the fake server: GitHub's releases list at /releases, the assets at /download/<name>.
 $requests = Join-Path $folder 'requests.txt'
-$probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-$probe.Start()
-$port = $probe.LocalEndpoint.Port
-$probe.Stop()
-$origin = "http://127.0.0.1:$port"
-$assets = @(
-    $packageName, 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig' |
-        ForEach-Object { "{ `"name`": `"$_`", `"browser_download_url`": `"$origin/download/$_`" }" }
-) -join ', '
-$list = "[ { `"tag_name`": `"v$newVersion`", `"draft`": false, `"prerelease`": true, `"html_url`": `"https://github.com/aIIison/client/releases/tag/v$newVersion`", `"assets`": [ $assets ] } ]"
-$server = Start-Job -ArgumentList $port, $requests, $files, $list -ScriptBlock {
-    param($port, $requests, $files, $list)
-    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $port)
-    $listener.Start()
-    while ($true) {
-        $client = $listener.AcceptTcpClient()
-        $stream = $client.GetStream()
-        $reader = [IO.StreamReader]::new($stream)
-        $head = @()
-        while (($line = $reader.ReadLine())) { $head += $line }
-        Add-Content -LiteralPath $requests -Value $head[0]
-        $path = ($head[0] -split ' ')[1]
-        $status = '200 OK'
-        if ($path -like '/releases*') {
-            $body = [Text.Encoding]::UTF8.GetBytes($list)
-        } elseif (
-            $path -like '/download/*' -and
-                (Test-Path -LiteralPath (Join-Path $files ($path -replace '^/download/', '')))
-        ) {
-            $body = [IO.File]::ReadAllBytes((Join-Path $files ($path -replace '^/download/', '')))
-        } else {
-            $status = '404 Not Found'
-            $body = [byte[]]@()
-        }
-        $answer = [Text.Encoding]::ASCII.GetBytes(
-            "HTTP/1.1 $status`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n"
-        )
-        $stream.Write($answer, 0, $answer.Length)
-        $stream.Write($body, 0, $body.Length)
-        $stream.Flush()
-        $client.Close()
-    }
-}
+$server = Start-TestReleaseServer $folder $newVersion -Prerelease
 
 $failures = 0
 try {
@@ -183,7 +142,7 @@ try {
     New-Item -ItemType Directory -Force -Path $data | Out-Null
 
     # console_details: the update check's lines (its toasts) are client details.
-    Write-TestSettings $data "console_details = 1`nupdate_check.test_url = `"$origin/releases`"`nupdate_check.test_key = `"$publicKey`"`n"
+    Write-TestSettings $data "console_details = 1`nupdate_check.test_url = `"$($server.Url)`"`nupdate_check.test_key = `"$publicKey`"`n"
     $arguments = @{
         Script = (Join-Path $PSScriptRoot 'auto_update.cfg'); DataFolder = $run; Installed = $true; Build = $Build
     }
@@ -320,14 +279,13 @@ try {
         Write-Host 'FAIL: the update is still staged'; $failures++
     }
 
-    $asked = if (Test-Path -LiteralPath $requests) { @(Get-Content -LiteralPath $requests) } else { @() }
+    $asked = if (Test-Path -LiteralPath $requests) { @(Get-Content -LiteralPath $requests -Encoding UTF8 | Where-Object { $_ -like 'GET *' }) } else { @() }
     Write-Host "requests: $($asked -join '; ')"
     if (@($asked | Where-Object { $_ -like "GET /download/$packageName*" }).Count -ne 1) {
         Write-Host 'FAIL: the package should be downloaded exactly once'; $failures++
     }
 } finally {
-    Stop-Job -Job $server -ErrorAction SilentlyContinue
-    Remove-Job -Job $server -Force -ErrorAction SilentlyContinue
+    Remove-Job -Job $server.Job -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Continue
 }
 

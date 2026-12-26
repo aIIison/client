@@ -73,11 +73,12 @@ try {
         exit 1
     }
 
-    # the default folder under the run's APPDATA, as a player's would be.
+    # Under the run's APPDATA or XDG_DATA_HOME. Linux logs only the arguments.
+    $launch = if ($onWindows) { 'command line: .*client.p2sr' } else { '\[p2sr\] command: .* -p2sr_test ' }
     $boot = Get-Content -LiteralPath (Join-Path $data 'logs/p2sr.log') -ErrorAction SilentlyContinue
     Test-Check 'the installed client used its default user data folder' (
-        [bool]($boot | Where-Object { $_ -match 'command line: .*client.p2sr' -and $_ -notmatch '-p2sr_data' })
-    ) "no boot log in $data"
+        [bool]($boot | Where-Object { $_ -match $launch -and $_ -notmatch '-p2sr_data' })
+    ) "no launch without -p2sr_data in $data/logs/p2sr.log"
 
     $finished = @($first | Where-Object { $_ -match 'run finished: ' })
     Test-Check 'the finish was saved' (
