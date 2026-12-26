@@ -86,6 +86,8 @@ namespace p2sr {
 		actions.m_partner    = engine_callback< &EngineBridge::coop_partner >;
 		actions.m_progress   = coop_callback< &CoopPart::coop_progress >;
 
+		actions.m_workshop = workshop_actions( );
+
 		// and a partner on the client resets with it.
 		if( m_client->feature_available( feature_t::coop_link ) ) {
 			actions.m_send_reset      = link_callback< &coop::Link::send_reset >;

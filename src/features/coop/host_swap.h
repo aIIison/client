@@ -325,7 +325,7 @@ namespace p2sr::coop {
 
 		// the session the new host creates, as the stock "play with a friend" does.
 		lobby_mode_t m_mode{ };
-		char         m_map[ 64 ]{ };
+		char         m_map[ 128 ]{ };
 
 		// the link this side last saw: a new one starts the handshake over.
 		coop_role_t m_link_role{ coop_role_t::none };

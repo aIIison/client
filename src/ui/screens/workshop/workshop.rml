@@ -437,7 +437,7 @@
 				<icon-button class="button small icon-button vote down" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
 			</div>
 			<span class="body-s text-3 swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
-			<span class="body-s text-3 swap" data-class-hidden="!coop">This map is for two: Play starts it in split screen, with you as both robots.</span>
+			<span class="body-s text-3 swap" data-class-hidden="!coop">This map is for two: Play opens the coop lobby, where you invite a partner or play it alone in split screen.</span>
 
 			<div class="column about-box">
 				<page-turn class="about" data-attr-page="about_turn">

@@ -186,6 +186,23 @@ namespace p2sr::sdk {
 		}
 	}
 
+	// 0 when it is missing.
+	float key_float( const key_symbols_t& symbols, const KeyValues* node, const char* path ) noexcept {
+		const KeyValues* key = find_key( symbols, node, path );
+
+		if( key && key->m_iDataType == KeyValues::TYPE_FLOAT ) {
+			float value{ };
+			std::memcpy( &value, &key->m_iValue, sizeof( value ) );
+
+			return value;
+		}
+
+		if( key && key->m_iDataType == KeyValues::TYPE_STRING && key->m_sValue )
+			return std::strtof( key->m_sValue, nullptr );
+
+		return static_cast< float >( key_integer( symbols, node, path ) );
+	}
+
 	char* KeyValuesBuilder::keep( const char* text, std::size_t length ) noexcept {
 		if( m_text_used + length + 1 > max_text )
 			return nullptr;

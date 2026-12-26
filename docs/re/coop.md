@@ -1777,7 +1777,46 @@ server turns the player away with `#Valve_Reject_Server_Full`.
 - **How found:** the strings `mp_coop_`, `Adjusting game players` and the variable's name, and
   their references. Confidence: high.
 - **Checked in game (Windows):** `tests/game/workshop_own_map.ps1`: such a map in the client's
-  folder loads in split screen and restarts.
+  folder loads in split screen and restarts. `tests/game/coop_workshop_host.cfg`: a real guest is let in, and has 1 too.
+
+**A guest gets the text.** `prepare_level` also sets the variable through the console, because the server sends its
+guests the text of a replicated variable, which writing the numbers leaves at 0.
+
+### The lobby of a coop workshop map (`coop_community`)
+
+Checked in IDA on `matchmaking.so` and `client.so` (Dec 2026), and `client.dll` where given. Not seen with two accounts yet.
+
+- **Private:** a session's Steam lobby type comes from `system/access` and `system/lock` alone (`matchmaking.so`
+  `0x52f90`); `game/mode` plays no part. `access private` stays private, and only quick match, which the client never
+  uses, makes a session findable.
+- **Commands:** `run` is `all`, `host`, `clients` or `xuid` (`0x534d0`). A command that is received, or run here, comes
+  back as the event `Command::<name>` (`0x41610`). Numbers may be text: the game reads them with `sscanf` and `strtod`.
+- **What a stock host and its guest say** (`client.so` `0xbe0610`), and what `match_lobby_workshop.cpp` sends:
+  1. the guest: `CommunityCoopPartnerHistoryInfo` for each map it played, then
+     `CommunityCoopPartnerHistoryInfoComplete { run host }`. A guest with the client sends only the second;
+  2. the host: `CommunityCoopStart { mode coop }` and `CommunityCoopStartDownloadingMap { PublishedFileID FileHandle
+     PreviewFileHandle }`, with the numbers from the map's page;
+  3. both: `Portal2::ClientWorkshopDownloadProgress { run all; clxuid; workshop_map_progress }`, from 0 to 1. It is kept in
+     the player's part of the session (`matchmaking.so` `0x22780`), so the last map's 1 has to be set back to 0;
+  4. the guest, once the lowest of the two is exactly 1: `Portal2::ClientReadyToStart { run host; clxuid; clflags }`.
+     A stock host changes to the map on it, so the guest waits for the host's 1 too.
+- **The file's name:** a stock guest saves the map under its name on Steam, with spaces as `_`. Under any other name it
+  can't load the host's map: `LobbyWorkshop` compares them before the start and says so.
+
+#### `C_CommunityCoopManager::Update`
+
+- **Module:** `client.dll` (Windows), `client.so` (Linux)
+- **Function:** goes through the steps above each frame. State (`+52`): 0 idle, 1 waits for the download, 2 for the votes,
+  3 starts the level, 5 waits for the file's details, 6 sends the history. It downloads without a press, and waits for ever
+  while `ugc_download_guard` holds the downloads.
+- **Used by:** `src/frontend/community_coop_hold.cpp`: while the lobby is on, the function doesn't run and the state goes back
+  to 0. The client's lobby does the steps itself.
+- **Prototype:** `void( float frame_time )`, `__thiscall` on Windows
+- **Signature (Windows):** `55 8B EC 51 56 8B F1 E8 ? ? ? ? 8B 80 ? ? ? ? 83 F8 03` (`0x103caee0`)
+- **Signature (Linux):** `55 89 E5 57 56 53 83 EC 1C 8B 5D 08 E8 ? ? ? ? 8B 80 ? ? ? ? 83 E0 FD 83 F8 01` (`0xbe0380`)
+- **How found:** the strings `[CCommunityCoop] Sending Client History` and `CCM_WAITING_FOR_FILE_INFO - Failed`.
+- **Confidence:** high. **Risks:** a missing function takes the workshop maps out of the lobby, and Play starts them in split
+  screen.
 
 ## Solo Co-op's robot switch (#401)
 

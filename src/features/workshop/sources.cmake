@@ -1,5 +1,6 @@
 list(APPEND P2SR_LIBRARY_SOURCES
   src/features/workshop/comments.cpp
+  src/features/workshop/item_query.cpp
   src/features/workshop/local_maps.cpp
   src/features/workshop/map_about.cpp
   src/features/workshop/map_details.cpp

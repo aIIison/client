@@ -8,6 +8,7 @@
 #include "feature_table.h"
 #include "game_state.h"
 #include "invite_card.h"
+#include "lobby_workshop.h"
 #include "match_lobby_state.h"
 #include "partner_return.h"
 #include "progress_reset.h"
@@ -64,6 +65,9 @@ namespace p2sr::coop_lobby {
 
 		// this player's coop progress as the game keeps it.
 		coop_progress_t ( *m_progress )( void* context );
+
+		// a workshop map in place of a chamber.
+		workshop_actions_t m_workshop;
 	};
 
 	// the header and the two player cards.
@@ -83,14 +87,15 @@ namespace p2sr::coop_lobby {
 
 		// what this player may do.
 		bool m_campaign;    // a campaign run, not a chamber: the chamber list makes way
+		bool m_workshop;    // a workshop map, not a chamber: the same
 		bool m_can_pick;    // the chamber list acts: hosting, or no session yet
 		bool m_can_start;   // the host, in the lobby, with a ready partner
 		bool m_can_invite;  // the host, with a Steam lobby to invite to
 	};
 
-	// campaign: the run this game hosts or is about to host is a campaign run; a guest follows the
-	// session's own mode.
-	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view );
+	// campaign: the run this game hosts or is about to host is a campaign run; workshop: it is a workshop map. a guest
+	// follows the session's own mode.
+	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view, bool workshop = false );
 
 	// the coop courses' pills and a course's chambers.
 	struct course_row_t {
@@ -164,8 +169,8 @@ namespace p2sr::coop_lobby {
 		}
 
 		// opens the lobby. map, an official coop map, is hosted: as a campaign run when campaign names one
-		// or it has no challenge mode. false for any other map, or when the session couldn't be created;
-		// the caller says why.
+		// or it has no challenge mode. a workshop map is only picked, for a lobby or for split screen. false for
+		// any other map, or when the session couldn't be created; the caller says why.
 		bool open( const char* map = nullptr, const char* campaign = nullptr );
 		void close( );
 
@@ -187,6 +192,15 @@ namespace p2sr::coop_lobby {
 		// the primary button: create the lobby, or start it. a campaign run without a progress reset says
 		// so, and starts.
 		bool primary( );
+
+		// a workshop map: split screen without a partner, and for a guest getting the map and taking that back.
+		bool play_solo( );
+		bool get_map( );
+		void cancel_get( );
+
+		LobbyWorkshop& workshop( ) noexcept {
+			return m_workshop;
+		}
 
 		// Reset progress: the first press only asks (confirming( )), the second runs it, then the lobby
 		// hosts the run again and invites the partner again. true when it started; a notice says why not.
@@ -302,8 +316,10 @@ namespace p2sr::coop_lobby {
 		// the screen: coop_lobby_screen.cpp.
 		bool                 bind_model( );
 		void                 bind_events( model_binder_t& bind );
+		bool                 open_on( const char* map, const char* campaign, const lobby_state_t& lobby );
 		bool                 host_on( const char* map, const char* campaign );
 		void                 follow_session( const lobby_state_t& lobby );
+		const char*          what( ) const noexcept;  // what is played, inside a sentence
 		void                 refresh( );
 		void                 refresh_invites( );
 		void                 build_campaign_label( bool guest );
@@ -320,6 +336,11 @@ namespace p2sr::coop_lobby {
 		void invite_overlay( );
 		bool friend_key( std::int32_t key );
 		void move_chamber( std::int32_t step );
+
+		// a workshop map: coop_lobby_workshop.cpp.
+		void bind_workshop( model_binder_t& bind );
+		bool pick_workshop( const char* map, const lobby_state_t& lobby );
+		void refresh_workshop( const lobby_state_t& lobby );
 
 		// the friends, the courses and the chambers: coop_lobby_lists.cpp.
 		void refresh_friends( );
@@ -371,6 +392,8 @@ namespace p2sr::coop_lobby {
 		char m_campaign_map[ 64 ]{ };
 		char m_campaign_name[ 64 ]{ };
 
+		LobbyWorkshop m_workshop;
+
 		// the way back to the lobby: the session it had in the map.
 		struct return_t {
 			bool                m_pending;
@@ -378,7 +401,7 @@ namespace p2sr::coop_lobby {
 			disconnect_reason_t m_reason;
 			lobby_role_t        m_role;
 			bool                m_campaign;  // the session played the campaign
-			char                m_map[ 64 ];
+			char                m_map[ 128 ];
 			char                m_partner[ 64 ];
 			std::uint32_t       m_menu_frames;  // frames at the menu so far
 			float               m_elapsed;      // seconds at the menu

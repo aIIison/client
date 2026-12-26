@@ -1,12 +1,15 @@
 #include "sample_coop_lobby.h"
 
 #include "callback.h"
+#include "render/ui_image.h"
 #include "screen_input.h"
 #include "text.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace p2sr::sandbox {
 	namespace {
@@ -45,6 +48,10 @@ namespace p2sr::sandbox {
 		    { 76561190000000019ull, "Weighted Cube", false },
 		    { 76561190000000020ull, "Companion Cube", false },
 		};
+
+		constexpr const char*   workshop_name{ "workshop/913549347290553590/be_coop_triple_laser" };
+		constexpr std::uint64_t workshop_number{ 913549347290553590ull };
+		constexpr std::int64_t  workshop_size{ 3880000 };
 
 		const lobby_invite_t invite{ 76561190000000003ull, 109775241234567890ull, "Wheatley" };
 
@@ -118,6 +125,9 @@ namespace p2sr::sandbox {
 		m_lobby.m_phase = lobby_phase_t::lobby;
 		copy_text( m_lobby.m_map, map );
 		copy_text( m_lobby.m_mode, mode == lobby_mode_t::campaign ? "coop" : "coop_challenge" );
+
+		if( mode == lobby_mode_t::workshop )
+			copy_text( m_lobby.m_mode, "coop_community" );
 	}
 
 	bool SampleCoopLobby::start( const std::string& screen ) {
@@ -125,6 +135,8 @@ namespace p2sr::sandbox {
 
 		if( !m_screen.install( { &m_ui, &m_events, &m_state, actions, &m_config } ) )
 			return false;
+
+		m_screen.workshop( ).set_transport( member_callback< &SampleCoopLobby::paint_picture >, this );
 
 		return open_at( screen );
 	}
@@ -150,8 +162,92 @@ namespace p2sr::sandbox {
 		actions.m_partner         = member_callback< &SampleCoopLobby::partner >;
 		actions.m_send_reset      = &accept_reset;
 		actions.m_reset_confirmed = &accept_reset;
+		actions.m_workshop        = workshop_actions( );
 
 		return actions;
+	}
+
+	coop_lobby::workshop_actions_t SampleCoopLobby::workshop_actions( ) {
+		coop_lobby::workshop_actions_t actions{ };
+		actions.m_context       = this;
+		actions.m_usable        = []( void* ) { return true; };
+		actions.m_file          = member_callback< &SampleCoopLobby::workshop_file >;
+		actions.m_known         = member_callback< &SampleCoopLobby::workshop_map >;
+		actions.m_ask           = []( void*, std::uint64_t ) {};
+		actions.m_answer        = []( void* context, float ) { return &static_cast< const SampleCoopLobby* >( context )->m_item; };
+		actions.m_download      = member_callback< &SampleCoopLobby::download >;
+		actions.m_cancel        = member_callback< &SampleCoopLobby::cancel_download >;
+		actions.m_read_download = member_callback< &SampleCoopLobby::read_download >;
+		actions.m_offer         = []( void*, const workshop_ids_t& ) { return true; };
+		actions.m_send_progress = []( void*, std::int32_t ) { return true; };
+		actions.m_send_ready    = []( void* ) { return true; };
+		actions.m_solo          = member_callback< &SampleCoopLobby::play_solo >;
+
+		return actions;
+	}
+
+	bool SampleCoopLobby::play_solo( const char* ) {
+		say( "The map would start in split screen now" );
+		return true;
+	}
+
+	workshop::map_t SampleCoopLobby::workshop_map( const char* ) const {
+		workshop::map_t map;
+		map.m_id      = workshop_number;
+		map.m_item    = 156180;
+		map.m_name    = "Triple Laser";
+		map.m_author  = "Wheatley";
+		map.m_picture = "https://images.steamusercontent.com/ugc/1/";
+		map.m_size    = workshop_size;
+
+		return map;
+	}
+
+	// a guest gets it with the press.
+	std::string SampleCoopLobby::workshop_file( std::uint64_t ) const {
+		const bool here = m_lobby.m_role != lobby_role_t::guest || m_download.m_state == workshop::download_t::state_t::done;
+
+		return here ? workshop_name : "";
+	}
+
+	bool SampleCoopLobby::download( const workshop::map_t& map ) {
+		m_download         = { };
+		m_download.m_id    = map.m_id;
+		m_download.m_state = workshop::download_t::state_t::running;
+		m_download.m_total = workshop_size;
+
+		return true;
+	}
+
+	void SampleCoopLobby::cancel_download( ) {
+		m_download = { };
+	}
+
+	void SampleCoopLobby::read_download( workshop::download_t& download ) const {
+		download = m_download;
+	}
+
+	// a floor under a wall, lighter to the right.
+	os::http_response_t SampleCoopLobby::paint_picture( const os::http_request_t& request ) {
+		constexpr std::int32_t width{ 320 };
+		constexpr std::int32_t height{ 180 };
+
+		std::vector< std::uint8_t > pixels( static_cast< std::size_t >( width * height * 4 ), 255 );
+
+		for( std::int32_t at = 0; at < width * height; ++at ) {
+			const std::int32_t light = ( at / width > height * 2 / 3 ? 40 : 80 ) + at % width * 60 / width;
+
+			for( std::int32_t channel = 0; channel < 3; ++channel )
+				pixels[ static_cast< std::size_t >( at * 4 + channel ) ] = static_cast< std::uint8_t >( light );
+		}
+
+		const std::string file = encode_png( pixels.data( ), width, height, static_cast< std::size_t >( width ) * 4 );
+		request.m_sink( request.m_sink_context, file.data( ), file.size( ) );
+
+		os::http_response_t response{ };
+		response.m_status = os::http_status_t::ok;
+
+		return response;
 	}
 
 	const lobby_state_t* SampleCoopLobby::lobby_state( ) const {
@@ -267,6 +363,27 @@ namespace p2sr::sandbox {
 			return m_screen.showing( ) || m_screen.open( );
 		}
 
+		if( screen == "workshop" ) {
+			m_item.m_map        = workshop_map( workshop_name );
+			m_item.m_steam_file = "be_coop_triple_laser.bsp";
+
+			return m_screen.open( workshop_name );
+		}
+
+		// a friend's lobby whose map isn't here: the host names it.
+		if( screen == "workshop-guest" ) {
+			m_item.m_map = workshop_map( workshop_name );
+			press_join( invite.m_lobby );
+			m_lobby.m_partner_ready = false;
+			m_lobby.m_offers        = 1;
+			m_lobby.m_offer.m_file  = workshop_number;
+			copy_text( m_lobby.m_mode, "coop_community" );
+			copy_text( m_lobby.m_map, workshop_name );
+			m_screen.changed( );
+
+			return m_screen.open( ) && m_screen.get_map( );
+		}
+
 		// the Fullgame screen's New game on a coop category.
 		if( screen == "campaign" )
 			return m_screen.open( "mp_coop_start", "Cooperative: All Main Courses" );
@@ -290,6 +407,14 @@ namespace p2sr::sandbox {
 	void SampleCoopLobby::frame( ) {
 		// the frame time at 60 fps, so the pictures still on their way are asked for again.
 		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
+
+		// a workshop map downloads in a few seconds.
+		if( m_download.m_state == workshop::download_t::state_t::running ) {
+			m_download.m_received += workshop_size / 900;
+
+			if( m_download.m_received >= workshop_size )
+				m_download.m_state = workshop::download_t::state_t::done;
+		}
 
 		// a map "loads" after a few frames.
 		if( m_screen.progress( ).phase( ) == coop_lobby::reset_phase_t::loading && ++m_pass_frames == pass_frames ) {

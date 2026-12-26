@@ -22,9 +22,9 @@ namespace p2sr::sandbox {
 		SampleCoopLobby( const SampleCoopLobby& )            = delete;
 		SampleCoopLobby& operator=( const SampleCoopLobby& ) = delete;
 
-		// host (the default): the lobby on Doors, a friend joins and gets ready, then Start says what the game would
-		// do. campaign: the same for a coop fullgame run, whose Reset progress runs a pretend pass. guest: a friend's
-		// lobby joined from the Steam overlay. stars: also gives the friends list the keys.
+		// host (the default): the lobby on Doors, a friend joins and gets ready. campaign: the same for a coop fullgame
+		// run, whose Reset progress runs a pretend pass. guest: a friend's lobby, joined. stars: also gives the friends
+		// list the keys. workshop, workshop-guest: see open_at.
 		bool start( const std::string& screen );
 
 		// once per frame: the partner joins and gets ready on a timer, and a
@@ -34,7 +34,10 @@ namespace p2sr::sandbox {
 	private:
 		// the steps of start.
 		coop_lobby::coop_lobby_actions_t make_actions( );
-		bool                             open_at( const std::string& screen );
+
+		// workshop: a workshop map before its lobby is made. workshop-guest: a friend's lobby on one that isn't here yet,
+		// and its download.
+		bool open_at( const std::string& screen );
 
 		// the screen's actions.
 		const lobby_state_t* lobby_state( ) const;
@@ -50,6 +53,16 @@ namespace p2sr::sandbox {
 		bool                 leave_map( );
 		coop_partner_t       partner( ) const;
 
+		// a made-up workshop map.
+		coop_lobby::workshop_actions_t workshop_actions( );
+		workshop::map_t                workshop_map( const char* ) const;
+		std::string                    workshop_file( std::uint64_t ) const;
+		bool                           play_solo( const char* );
+		bool                           download( const workshop::map_t& map );
+		void                           cancel_download( );
+		void                           read_download( workshop::download_t& download ) const;
+		os::http_response_t            paint_picture( const os::http_request_t& request );
+
 		void say( const char* text );
 		void host( const char* map, lobby_mode_t mode );
 
@@ -64,6 +77,8 @@ namespace p2sr::sandbox {
 		int                         m_frames{ };  // since the lobby was created
 		int                         m_closed_frames{ };
 		int                         m_pass_frames{ };  // since a reset pass's map started loading
+		workshop::item_t            m_item;
+		workshop::download_t        m_download{ };
 		std::array< int, 20 >       m_avatar_asks{ };  // per sample friend (friend_count), to answer late
 	};
 }

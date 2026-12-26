@@ -337,6 +337,30 @@ namespace p2sr::workshop {
 		return known != m_index.end( ) ? known->second.m_author : std::string{ };
 	}
 
+	map_t LocalMaps::about( const char* map ) const {
+		const auto known = m_index.find( map_number( map ) );
+		map_t      about;
+
+		if( known == m_index.end( ) )
+			return about;
+
+		about.m_id        = known->first;
+		about.m_item      = known->second.m_item;
+		about.m_author_id = known->second.m_author_id;
+		about.m_name      = known->second.m_name;
+		about.m_author    = known->second.m_author;
+		about.m_picture   = known->second.m_picture;
+		about.m_coop      = known->second.m_coop;
+
+		return about;
+	}
+
+	std::string LocalMaps::file_now( std::uint64_t number ) const {
+		const std::string file = map_of_number( m_game_folder, number );
+
+		return file.empty( ) ? map_of_number( m_own_folder, number ) : file;
+	}
+
 	bool LocalMaps::coop( const char* map ) const {
 		const auto known = m_index.find( map_number( map ) );
 

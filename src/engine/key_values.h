@@ -37,6 +37,7 @@ namespace p2sr::sdk {
 	                           std::int32_t fallback = 0 ) noexcept;
 	std::uint64_t key_uint64( const key_symbols_t& symbols, const KeyValues* node, const char* path,
 	                          std::uint64_t fallback = 0 ) noexcept;
+	float         key_float( const key_symbols_t& symbols, const KeyValues* node, const char* path ) noexcept;
 
 	// a tree the client owns, built from KeyValues text ("system { network LIVE } options { action create }"). it is
 	// what KeyValues::FromString would make, every value a string, but in fixed storage that goes with the builder. it

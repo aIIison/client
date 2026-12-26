@@ -8,6 +8,7 @@
 #include "screen_input.h"
 #include "text.h"
 #include "render/ui_fonts.h"
+#include "workshop/map_files.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -80,6 +81,8 @@ namespace p2sr::coop_lobby {
 		build_chambers( );
 
 		m_avatars.set_source( actions.m_avatar, actions.m_context );
+		m_workshop.install( actions.m_workshop, m_backdrop );
+
 		// the progress reset.
 		reset_actions_t reset{ };
 		reset.m_command    = actions.m_command;
@@ -146,6 +149,8 @@ namespace p2sr::coop_lobby {
 		bind.value( "mode", m_mode );
 		bind.also( m_backdrop.bind( ui, m_model ) );
 
+		bind_workshop( bind );
+
 		// the lists.
 		bind.list( "courses", course_fields, m_courses.data( ), m_course_count );
 		bind.list( "chambers", chamber_fields, m_chambers.data( ), m_chamber_count );
@@ -187,6 +192,7 @@ namespace p2sr::coop_lobby {
 		}
 
 		m_avatars.release( );
+		m_workshop.remove( );
 
 		// no invites without the lobby: the card goes.
 		m_card.set_sources( { } );
@@ -223,9 +229,7 @@ namespace p2sr::coop_lobby {
 
 		// a coop map to play, or the menu's own way in.
 		if( map && map[ 0 ] ) {
-			if( !coop_map_known( map ) )
-				return false;
-			if( lobby->m_role != lobby_role_t::guest && !host_on( map, campaign ) )
+			if( !open_on( map, campaign, *lobby ) )
 				return false;
 		}
 		else {
@@ -247,6 +251,14 @@ namespace p2sr::coop_lobby {
 		return m_open;
 	}
 
+	// a guest's lobby stays on the host's map.
+	bool CoopLobbyScreen::open_on( const char* map, const char* campaign, const lobby_state_t& lobby ) {
+		if( workshop::map_number( map ) != 0 )
+			return pick_workshop( map, lobby );
+
+		return coop_map_known( map ) && ( lobby.m_role == lobby_role_t::guest || host_on( map, campaign ) );
+	}
+
 	// hosts map: a campaign run when campaign names one, or the map has no challenge mode.
 	bool CoopLobbyScreen::host_on( const char* map, const char* campaign ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
@@ -257,6 +269,7 @@ namespace p2sr::coop_lobby {
 			return false;
 
 		// remember what is played.
+		m_workshop.drop( );
 		m_campaign = run;
 		copy_text( m_campaign_map, run ? map : "" );
 		copy_text( m_campaign_name, run && campaign ? campaign : "" );
@@ -269,12 +282,20 @@ namespace p2sr::coop_lobby {
 
 	// the view when no map was asked for: the chambers, or the session this game hosts already.
 	void CoopLobbyScreen::follow_session( const lobby_state_t& lobby ) {
-		if( lobby.m_role == lobby_role_t::none )
+		if( lobby.m_role == lobby_role_t::none ) {
 			m_campaign = false;
+			m_workshop.drop( );
+		}
+
 		if( lobby.m_role != lobby_role_t::host )
 			return;
 
 		// a host swap creates one without the screen: follow its mode and chamber.
+		if( !workshop_session( lobby ) )
+			m_workshop.drop( );
+		else
+			m_workshop.pick( lobby.m_map );
+
 		if( m_campaign != campaign_session( lobby ) ) {
 			m_campaign = !m_campaign;
 			copy_text( m_campaign_map, "" );
@@ -295,12 +316,14 @@ namespace p2sr::coop_lobby {
 			for( std::size_t row = 0; row < m_friend_count; ++row )
 				m_friends[ row ].m_avatar[ 0 ] = '\0';
 
+			m_workshop.drop( );
 			publish( );
 			m_sources.m_ui->close( screen_id );
 		}
 
 		// the pictures go too.
 		m_avatars.release( );
+		m_workshop.release_pictures( );
 		m_open          = false;
 		m_confirm_reset = false;
 	}
@@ -354,12 +377,22 @@ namespace p2sr::coop_lobby {
 			std::snprintf( text, sizeof( text ), "%s joined the lobby", coop::partner_at_start( now.m_partner_name ) );
 			notice( text );
 		}
+
+		// or who went while a map was on its way.
+		if( !m_open || !m_view.m_workshop )
+			return;
+
+		if( now.m_role == lobby_role_t::host && !now.m_partner && m_last_partner )
+			notice( "Your partner left the lobby" );
+		else if( now.m_role == lobby_role_t::none && m_last_role == lobby_role_t::guest )
+			notice( "The host closed the lobby" );
 	}
 
 	// the screen's values, from the session and the invites as they are.
 	void CoopLobbyScreen::refresh( ) {
 		const lobby_state_t* lobby = state( );
-		build_view( lobby ? *lobby : lobby_state_t{ }, m_campaign, m_view );
+		const lobby_state_t  empty{ };
+		refresh_workshop( lobby ? *lobby : empty );
 
 		m_steam = m_sources.m_actions.m_friends != nullptr;
 
@@ -422,8 +455,8 @@ namespace p2sr::coop_lobby {
 
 		// may this player pick?
 		if( !m_view.m_can_pick ) {
-			notice( m_view.m_campaign ? "This lobby is for a campaign run: leave it to play a chamber"
-			                          : "The host picks the chamber" );
+			const bool other = m_view.m_campaign || m_view.m_workshop;
+			notice( other ? "This lobby is for something else: leave it to play a chamber" : "The host picks the chamber" );
 			return false;
 		}
 
@@ -453,9 +486,15 @@ namespace p2sr::coop_lobby {
 			return create_lobby( );
 
 		// only the host starts, with a partner who is ready.
+		char text[ 64 ];
 
 		if( m_view.m_role == static_cast< std::int32_t >( lobby_role_t::guest ) ) {
-			notice( m_view.m_campaign ? "The host starts the run" : "The host starts the chamber" );
+			if( get_map( ) )
+				return true;
+
+			std::snprintf( text, sizeof( text ), "The host starts the %s", what( ) );
+			notice( text );
+
 			return false;
 		}
 
@@ -467,7 +506,9 @@ namespace p2sr::coop_lobby {
 
 		// start it.
 		if( !actions.m_start || !actions.m_start( actions.m_context ) ) {
-			notice( m_view.m_campaign ? "The run couldn't start" : "The chamber couldn't start" );
+			std::snprintf( text, sizeof( text ), "The %s couldn't start", what( ) );
+			notice( text );
+
 			return false;
 		}
 
@@ -481,13 +522,24 @@ namespace p2sr::coop_lobby {
 	// the session on the chamber picked, or on the run's first map.
 	bool CoopLobbyScreen::create_lobby( ) {
 		const coop_lobby_actions_t& actions = m_sources.m_actions;
-		if( !m_campaign && m_selected < 0 ) {
+		const bool                  own_map = !m_campaign && m_workshop.map( )[ 0 ];
+		if( !m_campaign && !own_map && m_selected < 0 ) {
 			notice( "Pick a chamber first" );
 			return false;
 		}
 
-		const char*        map  = m_campaign ? m_campaign_map : cm_maps[ m_selected ].m_file;
-		const lobby_mode_t mode = m_campaign ? lobby_mode_t::campaign : lobby_mode_t::challenge;
+		const char*  map  = m_campaign_map;
+		lobby_mode_t mode = lobby_mode_t::campaign;
+
+		if( own_map ) {
+			map  = m_workshop.map( );
+			mode = lobby_mode_t::workshop;
+		}
+		else if( !m_campaign ) {
+			map  = cm_maps[ m_selected ].m_file;
+			mode = lobby_mode_t::challenge;
+		}
+
 		if( !actions.m_host || !actions.m_host( actions.m_context, map, mode ) ) {
 			notice( "The lobby couldn't be created" );
 			return false;
@@ -597,6 +649,14 @@ namespace p2sr::coop_lobby {
 			switch_mode( );
 			break;
 
+		case ui_key::s:
+			play_solo( );
+			break;
+
+		case ui_key::c:
+			cancel_get( );
+			break;
+
 		default:
 			break;
 		}
@@ -658,9 +718,9 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	// the next chamber of the course, from the selected one; a campaign run has none to pick.
+	// the next chamber of the course, from the selected one; a campaign run or a workshop map has none to pick.
 	void CoopLobbyScreen::move_chamber( std::int32_t step ) {
-		if( m_view.m_campaign )
+		if( m_view.m_campaign || m_view.m_workshop )
 			return;
 
 		std::size_t row = 0;
@@ -689,8 +749,9 @@ namespace p2sr::coop_lobby {
 
 	void CoopLobbyScreen::publish( ) {
 		// the picture follows the selection; a run has none.
-		const bool chamber = !m_view.m_campaign && m_selected >= 0;
-		m_backdrop.select( chamber ? cm_maps[ m_selected ].m_file : nullptr );
+		const bool  chamber = !m_view.m_campaign && !m_view.m_workshop && m_selected >= 0;
+		const char* behind  = chamber ? cm_maps[ m_selected ].m_file : nullptr;
+		m_backdrop.select( m_view.m_workshop ? m_workshop.behind( ) : behind );
 
 		if( m_sources.m_ui && m_model != invalid_model )
 			m_sources.m_ui->dirty_all( m_model );
@@ -714,6 +775,11 @@ namespace p2sr::coop_lobby {
 			close( );
 			return;
 		}
+
+		// a workshop map: the partner's download, and what Steam says.
+		const lobby_state_t* const lobby = state( );
+		if( lobby && m_workshop.tick( event.m_frame_time, *lobby ) )
+			refresh( );
 
 		// the pictures that arrived.
 		const bool arrived = m_avatars.tick( event.m_frame_time );

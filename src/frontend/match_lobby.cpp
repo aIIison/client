@@ -4,6 +4,7 @@
 #include "console.h"
 #include "frontend_interface.h"
 #include "game_modules.h"
+#include "session_call.h"
 #include "text.h"
 
 #include <cstdio>
@@ -15,7 +16,14 @@ namespace p2sr {
 		// game/mode of each kind of session, as the game's own "play online" has them
 		// (docs/re/coop_lobby.md).
 		const char* mode_text( lobby_mode_t mode ) noexcept {
-			return mode == lobby_mode_t::campaign ? "coop" : "coop_challenge";
+			switch( mode ) {
+			case lobby_mode_t::campaign:
+				return "coop";
+			case lobby_mode_t::workshop:
+				return "coop_community";
+			default:
+				return "coop_challenge";
+			}
 		}
 
 		// whether game/mode is a coop session's: coop, coop_challenge or coop_community.
@@ -23,17 +31,21 @@ namespace p2sr {
 			return mode && std::strncmp( mode, "coop", 4 ) == 0;
 		}
 
-		// whether a map's name can go into KeyValues text as one bare word.
-		bool plain_map( const char* map ) noexcept {
+		// whether a map's name can go into KeyValues text as one bare word. a workshop map's is a path.
+		bool plain_map( const char* map, bool workshop ) noexcept {
 			if( !map || !*map || std::strlen( map ) >= sizeof( lobby_state_t::m_map ) )
 				return false;
 
-			// only letters, digits and '_'.
+			if( starts_without_case( map, "workshop/" ) != workshop )
+				return false;
+
+			// only letters, digits and '_', and in a path '/' and '-'.
 			for( const char* at = map; *at; ++at ) {
 				const char character = lowercase( *at );
 				const bool letter    = character >= 'a' && character <= 'z';
 				const bool digit     = character >= '0' && character <= '9';
-				if( !letter && !digit && character != '_' )
+				const bool path      = workshop && ( character == '/' || character == '-' );
+				if( !letter && !digit && !path && character != '_' )
 					return false;
 			}
 
@@ -69,21 +81,6 @@ namespace p2sr {
 		const char* game_symbol_name( void* context, std::int32_t case_sensitive ) {
 			return static_cast< sdk::IKeyValuesSystem* >( context )->GetStringForSymbol( case_sensitive );
 		}
-
-		// builds the KeyValues text into a tree, which the builder keeps alive for the call, and calls one of the
-		// game's methods with it. false when the text doesn't build.
-		template < typename method_t >
-		bool call_with_tree( const method_t& method, const sdk::key_symbols_t& symbols, const char* root,
-		                     const char* text ) {
-			sdk::KeyValuesBuilder builder;
-			sdk::KeyValues*       tree = builder.build( symbols, root, text );
-			if( !tree )
-				return false;
-
-			method( tree );
-			return true;
-		}
-
 	}
 
 	MatchLobby::~MatchLobby( ) {
@@ -127,11 +124,11 @@ namespace p2sr {
 		m_utils             = nullptr;
 		m_state             = { };
 		m_joining           = false;
-		m_partner_ready     = false;
 		m_failed            = false;
 		m_error[ 0 ]        = '\0';
 		m_invite_count      = 0;
 		m_dirty             = false;
+		forget_partner( );
 	}
 
 	void MatchLobby::fail( const char* why ) {
@@ -226,18 +223,23 @@ namespace p2sr {
 			return;
 		}
 
+		if( on_workshop_event( name, event ) )
+			return;
+
 		// the guest's game is ready for the map.
 		if( matches( "Command::Portal2::ClientReadyToStart" ) ) {
-			m_partner_ready = true;
-			m_dirty         = true;
+			m_partner_ready   = true;
+			m_partner_listens = true;
+			m_dirty           = true;
 
 			return;
 		}
 
 		// someone left, came or changed.
 		if( matches( "OnPlayerMachinesDisconnected" ) || matches( "OnPlayerRemoved" ) ) {
-			m_partner_ready = false;
-			m_dirty         = true;
+			m_partner_ready   = false;
+			m_partner_listens = false;
+			m_dirty           = true;
 
 			return;
 		}
@@ -338,15 +340,20 @@ namespace p2sr {
 
 			// in a new lobby, or with the partner gone, the next guest has to say so again.
 			if( !state.m_partner || state.m_lobby != m_state.m_lobby )
-				m_partner_ready = false;
+				forget_partner( );
 
 			// the host is ready by hosting.
 			const bool ready      = m_partner_ready || state.m_role == lobby_role_t::guest;
 			state.m_partner_ready = ready && state.m_partner;
+
+			state.m_partner_listens = m_partner_listens;
+			state.m_partner_percent = m_partner_percent;
+			state.m_offers          = m_offers;
+			state.m_offer           = m_offer;
 		}
 		else {
 			// there is none: did it fail, or is it on its way?
-			m_partner_ready = false;
+			forget_partner( );
 
 			if( m_failed ) {
 				m_joining     = false;
@@ -373,10 +380,20 @@ namespace p2sr {
 			m_sources.m_changed( m_sources.m_context );
 	}
 
-	// joining a session counts: its map may load before the session says what it is.
+	void MatchLobby::forget_partner( ) noexcept {
+		m_partner_ready   = false;
+		m_partner_listens = false;
+		m_partner_percent = -1;
+		m_offers          = 0;
+		m_offer           = { };
+	}
+
+	// joining a session counts: its map may load before the session says what it is. a workshop map's doesn't: its own
+	// folder has to be found.
 	void MatchLobby::follow_coop( sdk::IMatchSession* found ) {
 		const char* const mode = found ? sdk::key_text( m_symbols, found->GetSessionSettings( ), "game/mode" ) : nullptr;
-		const bool        coop = m_joining || coop_mode_text( mode );
+		const bool        own  = mode && std::strcmp( mode, mode_text( lobby_mode_t::workshop ) ) == 0;
+		const bool        coop = m_joining || ( coop_mode_text( mode ) && !own );
 
 		if( coop == m_coop_session )
 			return;
@@ -398,7 +415,7 @@ namespace p2sr {
 	}
 
 	bool MatchLobby::session_text( const char* map, lobby_mode_t mode, bool update, char* out, std::size_t size ) {
-		if( !out || size == 0 || !plain_map( map ) )
+		if( !out || size == 0 || !plain_map( map, mode == lobby_mode_t::workshop ) )
 			return false;
 
 		// an update goes into the session's settings and to the guest. a new session is what the game's own "play
@@ -422,7 +439,7 @@ namespace p2sr {
 		// what to tell the game.
 		sdk::IMatchSession* current = session( );
 		const bool          update  = m_state.m_role == lobby_role_t::host && current;
-		char                text[ 192 ];
+		char                text[ 256 ];
 
 		if( !session_text( map, mode, update, text, sizeof( text ) ) )
 			return false;
@@ -432,12 +449,18 @@ namespace p2sr {
 
 		if( update ) {
 			ran = call_with_tree( current->UpdateSessionSettings, m_symbols, "settings", text );
+
+			// a partner needs nothing for one of the game's own maps.
+			if( ran && ( std::strcmp( map, m_state.m_map ) != 0 || std::strcmp( mode_text( mode ), m_state.m_mode ) != 0 ) ) {
+				m_partner_ready   = m_partner_listens && mode != lobby_mode_t::workshop;
+				m_partner_percent = -1;
+			}
 		}
 		else {
 			hold_auto_start( m_enabled.load( std::memory_order_relaxed ) );
-			m_partner_ready = false;
-			m_failed        = false;
-			ran             = call_with_tree( m_framework->CreateSession, m_symbols, "settings", text );
+			forget_partner( );
+			m_failed = false;
+			ran      = call_with_tree( m_framework->CreateSession, m_symbols, "settings", text );
 		}
 
 		if( !ran )

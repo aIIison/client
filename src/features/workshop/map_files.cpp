@@ -106,6 +106,10 @@ namespace p2sr::workshop {
 		}
 	}
 
+	std::string map_of_number( const std::string& folder, std::uint64_t number ) {
+		return number ? read_map_folder( fs::u8path( folder ) / "maps/workshop" / std::to_string( number ) ).m_file : std::string{ };
+	}
+
 	std::vector< found_map_t > find_map_files( const std::string& folder, const std::atomic_bool& cancel ) {
 		std::vector< found_map_t > found;
 		std::error_code            error;

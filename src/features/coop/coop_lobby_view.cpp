@@ -29,6 +29,8 @@ namespace p2sr::coop_lobby {
 		void build_status( const lobby_state_t& state, lobby_view_t& view ) {
 			// a campaign session plays a run, not a chamber.
 			const char* what = view.m_campaign ? "run" : "chamber";
+			if( view.m_workshop )
+				what = "map";
 
 			switch( state.m_phase ) {
 			case lobby_phase_t::joining:
@@ -48,6 +50,11 @@ namespace p2sr::coop_lobby {
 				return;
 
 			default:
+				if( view.m_workshop ) {
+					copy_text( view.m_status, "Create the lobby and invite a friend, or play it alone in split screen" );
+					return;
+				}
+
 				copy_text( view.m_status, view.m_campaign
 				                              ? "Create the lobby for the run, then invite a friend"
 				                              : "Pick a chamber and create the lobby, or accept a friend's invite" );
@@ -56,7 +63,7 @@ namespace p2sr::coop_lobby {
 		}
 	}
 
-	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view ) {
+	void build_view( const lobby_state_t& state, bool campaign, lobby_view_t& view, bool workshop ) {
 		const lobby_role_t  role  = state.m_role;
 		const lobby_phase_t phase = state.m_phase;
 
@@ -66,6 +73,7 @@ namespace p2sr::coop_lobby {
 		view.m_phase      = static_cast< std::int32_t >( phase );
 		view.m_in_session = role != lobby_role_t::none;
 		view.m_campaign   = role == lobby_role_t::guest ? campaign_session( state ) : campaign;
+		view.m_workshop   = role == lobby_role_t::guest ? workshop_session( state ) : workshop;
 
 		// the two players.
 		view.m_has_partner   = state.m_partner;
@@ -76,7 +84,7 @@ namespace p2sr::coop_lobby {
 		// what this player may do.
 		const bool host_waits = role == lobby_role_t::host && phase == lobby_phase_t::lobby;
 		const bool under_way  = phase == lobby_phase_t::joining || phase == lobby_phase_t::game;
-		view.m_can_pick       = !view.m_campaign && role != lobby_role_t::guest && !under_way;
+		view.m_can_pick       = !view.m_campaign && !view.m_workshop && role != lobby_role_t::guest && !under_way;
 		view.m_can_start      = host_waits && view.m_partner_ready;
 		view.m_can_invite     = host_waits && state.m_lobby != 0;
 

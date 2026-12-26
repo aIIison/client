@@ -245,7 +245,7 @@ and Steam's other answers in `workshop_account.cpp`). It holds the list it shows
 `SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
 comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
-`RunPart::start_map`, or `CoopPart::start_solo_coop` for a map for two; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
+`RunPart::start_map`, or for a map for two to the coop lobby, which also starts `CoopPart::start_solo_coop`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
 
 Behind the page lies the marked map's picture, blurred and with its light parts dimmed (`picture_behind( )` in
 `map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the
@@ -262,6 +262,11 @@ The loading screen, HUD, pause menu, Demos screen and a map's end panel take the
 take more than the setting allows. Meanwhile it fetches the map's picture and saves it beside the map, named as the game
 names its own. The game finds that folder as its last search path, but never in an official coop map
 (`SearchPaths::use_workshop`; `MatchLobby` says when there is a coop session).
+
+The coop lobby on a workshop map is `LobbyWorkshop` (`src/features/coop/lobby_workshop.cpp`): what is shown of the map, the
+guest's download, and what both games tell each other through `MatchLobby` (`match_lobby_workshop.cpp`). `ItemQuery`
+(`item_query.cpp`) asks Steam about that one map, and `CommunityCoopHold` keeps the game's own way through it still
+([re/coop.md](re/coop.md), "The lobby of a coop workshop map").
 
 The page's Delete goes through `LocalMaps::delete_map` to `delete_map( )` in `own_files.cpp`: the map, its picture and
 their folder, if nothing else is in it. A map in the game's folder is never deleted; the page opens its folder instead.

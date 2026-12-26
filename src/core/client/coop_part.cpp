@@ -286,8 +286,12 @@ namespace p2sr {
 	void CoopPart::prepare_level( const char* map ) {
 		const bool coop = m_client->menus( ).m_workshop_here.coop( map );
 
-		if( coop || m_community_coop )
+		if( coop || m_community_coop ) {
 			m_client->game( ).m_engine.set_community_coop( coop );
+
+			// a guest is sent the text, which only the console keeps in step.
+			m_client->run_command( coop ? "cm_is_current_community_map_coop 1" : "cm_is_current_community_map_coop 0" );
+		}
 
 		m_community_coop = coop;
 	}

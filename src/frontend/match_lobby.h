@@ -30,7 +30,7 @@ namespace p2sr {
 		// the engine dropped this game from a map. before is the session as it was in the map.
 		using disconnected_fn_t = void ( * )( void* context, disconnect_reason_t reason, const lobby_state_t& before );
 
-		// a coop session came or went, on this machine alone too. it counts from its lobby on.
+		// a coop session on the game's own maps came or went, on this machine alone too. it counts from its lobby on.
 		using coop_fn_t = void ( * )( void* context, bool coop );
 
 		struct sources_t {
@@ -104,6 +104,20 @@ namespace p2sr {
 		// leaves the session, or closes the hosted one.
 		bool leave( );
 
+		// -- a workshop map's session (match_lobby_workshop.cpp) --
+
+		// the host tells the guest which map to have. false without one who can be told.
+		bool offer_map( const workshop_ids_t& map );
+
+		// how much of the map this player has. a stock partner goes on once both have all of it.
+		bool send_progress( std::int32_t percent );
+
+		// the guest has the map: the host may start.
+		bool send_ready( );
+
+		// the guest: nothing is told of the maps it played, and the host may name one.
+		void send_history_end( );
+
 		// joins a friend's session by its Steam lobby, as the game's own invite does.
 		bool join( std::uint64_t lobby );
 
@@ -133,6 +147,14 @@ namespace p2sr {
 		// the KeyValues text host( ) hands the game: a new session's settings, or with update the change to
 		// the hosted one. false when map isn't one plain word.
 		static bool session_text( const char* map, lobby_mode_t mode, bool update, char* out, std::size_t size );
+
+		// what offer_map( ) and send_progress( ) hand the game.
+		static bool offer_text( const workshop_ids_t& map, char* out, std::size_t size );
+		static bool progress_text( std::uint64_t player, std::int32_t percent, char* out, std::size_t size );
+
+		// a player's SteamID in a session's settings.
+		static std::uint64_t player_id( const sdk::key_symbols_t& symbols, const sdk::KeyValues* settings,
+		                                bool host ) noexcept;
 
 		// reads a session into state. system is its system data and settings its settings, and either may
 		// be null.
@@ -200,6 +222,12 @@ namespace p2sr {
 		void on_frame( const frame_event_t& event );
 		void on_event( const sdk::KeyValues* event );
 
+		// a workshop map's session (match_lobby_workshop.cpp). true for an event of one.
+		bool          on_workshop_event( const char* name, const sdk::KeyValues* event );
+		void          note_progress( std::int32_t percent ) noexcept;
+		bool          send( const char* command, const char* text );
+		std::uint64_t player_id( bool partner ) const;
+
 		// finds the game's match framework. false while matchmaking isn't loaded, or for good (m_gave_up).
 		bool connect( );
 		void fail( const char* why );
@@ -207,6 +235,7 @@ namespace p2sr {
 		// reads the session again, and tells the client when it changed.
 		void refresh( );
 		void follow_coop( sdk::IMatchSession* found );
+		void forget_partner( ) noexcept;
 
 		// sets ui_lobby_noautostart, or puts it back.
 		void hold_auto_start( bool hold );
@@ -253,8 +282,15 @@ namespace p2sr {
 		bool          m_coop_session{ };
 		bool          m_joining{ };        // join( ) asked, and no session is there yet
 		bool          m_partner_ready{ };  // the guest's game said it is ready
-		bool          m_failed{ };         // the session reported an error, and closes in the next frame
-		char          m_error[ 96 ]{ };
+
+		// a workshop map's, as in lobby_state_t.
+		bool           m_partner_listens{ };
+		std::int32_t   m_partner_percent{ -1 };
+		std::uint32_t  m_offers{ };
+		workshop_ids_t m_offer{ };
+
+		bool m_failed{ };  // the session reported an error, and closes in the next frame
+		char m_error[ 96 ]{ };
 
 		lobby_invite_t m_invites[ max_invites ]{ };
 		std::size_t    m_invite_count{ };
