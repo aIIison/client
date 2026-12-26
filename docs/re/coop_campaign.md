@@ -385,6 +385,13 @@ Both systems, 2026-12-26, hidden, Solo Co-op (Linux in WSL without a graphics ca
 - `tests/game/coop_campaign_placed.cfg`: a robot **placed** each tick (`EngineBridge::place_player`), as the recorded partner
   is, counts in an exit. Out of the Calibration Course into the hub, and out of the hub into Doors, each level started with
   both. Whoever places a robot has to stop at the level change: placing goes on in the next level at the old spot.
+- `tests/game/coop_campaign_courses.ps1`: with 1, 2 and 4 courses set (Windows 2 and 4) the hub reveals Course 2, 3 and 5,
+  and `restart_level` then opens it the quick way. The 53 `MP.complete.*` and 16 taunts of both accounts are the same
+  before, in and after the hub and in a new launch, and Steam's own statistics file is too. One account has no coop map
+  finished and neither of the two taunts the reveals ask for, but it has the five course achievements. So for those the log
+  counts: with the setter off the hub asks for them 12 times in the two starts, with it on never.
+- In a build for that alone, which takes tick 200 for the start of a match session, the hub got the game's own marking back
+  at that tick and opened the "all finished" way.
 
 Still open: whether a guest's client gets `FL_FROZEN` for both robots, whether a camera removed while it is on leaves its
 players frozen, and how the robots look dead at a course's end.
