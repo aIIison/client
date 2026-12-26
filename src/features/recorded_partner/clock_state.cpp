@@ -129,6 +129,7 @@ namespace p2sr::recorded_partner {
 			save.m_holds.push_back( hold.m_state );
 
 		save.m_ties = m_tie_states;
+		save_done( save );
 	}
 
 	bool Replay::resume( const clock_save_t& save ) {
@@ -188,13 +189,8 @@ namespace p2sr::recorded_partner {
 
 		// no command was given on it, and no shot waits.
 		m_last_tick     = -1;
-		m_given_tick    = -1;
-		m_given_server  = -1;
 		m_newest_server = -1;
-		m_command_tick  = -1;
-		m_shot_from     = -1;
-		m_shot_fire     = -1;
-		m_shot_decided  = -1;
+		forget_commands( );
 
 		// what it waited for is asked again.
 		m_blocked_link = -1;
@@ -211,6 +207,7 @@ namespace p2sr::recorded_partner {
 		if( m_fell != body_reason_t::none )
 			hold_view( );
 
+		load_done( save );
 		console_detail( "[p2sr] %s: the savestate's clock: track tick %.1f at server tick %d\n", m_name, track( ),
 		                m_track_tick );
 	}

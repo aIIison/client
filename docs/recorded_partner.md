@@ -531,6 +531,41 @@ No board demo with a ping is at hand, so `tests/game/recorded_partner_pings.cfg`
 here: a Solo Co-op run whose recording player is orange and pings and taunts, saved as the file the client
 takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 
+## Recoveries
+
+`Replay::go_back` puts P where the run was at an earlier tick, and P plays on from there while our game goes
+on. Nothing in the client asks for it yet: `Replay::set_recovers` is off, and off, P plays as if this
+section didn't exist. An Exact partner never goes back.
+
+- **The track goes back, our game and our timer don't.** On the next server tick P is put at the target, stands
+  there for that tick, and then gets the run's next command. The server tick that stands for the run's start
+  stays, so P is as late as it went back. It can also go back from a fall, or after its run's end.
+- **What the run did from the target on is still to come:** its outcomes, what it carried and let go of,
+  its presses made together, and the gates it waits for. What a tie or a press link took from the player
+  once stays as it was.
+- **What is so already isn't done again** (`already_so.cpp`). It is asked when the run presses the button for
+  it, and again when it would be done for P:
+  - a portal within `portal_reach` of the run's place isn't shot or placed;
+  - a button that is down isn't pressed or used. Down is any animation (`m_nSequence`) but the one it had
+    when the level started. One that comes up by itself is timed, so it is used again. One that can't be
+    read is left alone, as a second use could undo the first. Seen in game: a floor button reads 1 up and 3 stood on, a
+    pedestal's 0 up and 2 or 3 down;
+  - a floor button that is still down after the run left it isn't forced up, as it may be the player's, unless the
+    game pressed it for P (`PressIn`);
+  - an object in P's hands isn't picked up. One that lies where the run's carry took it (within
+    `match_reach`, and nearer to that than to where it was taken), or that the player holds, isn't
+    carried again. Nor is one that lies where a later carry took it, when that was done before P went back.
+- **A press counts for the first thing it did.** A second tap for the same lever or cube is left out with the
+  first. A batch's newest command is asked for first, so the ticks before it are decided with it, in order.
+- **Up to where it had played it is silent** (`m_said_until`): no ping, taunt or countdown comes twice, and its death
+  doesn't take its portals down again. No loitering is skipped there (`m_redo_until`); after it P takes the lateness back
+  as always.
+- **A savestate** keeps where P plays a second time and what was done by then, its presses made together too, so a load does nothing twice.
+
+**Seen in game** (`tests/game/partner_recover_back.cfg`, hidden, Windows): on Buttons, Orange went back 224 ticks after both
+of its timed buttons, shot its three portals and used the buttons again, and both finished 225 ticks late. No lever was read
+in game yet.
+
 ## The session
 
 - **It starts** on the Practice screen (Solo Co-op, practice mode), where **With recorded partner** is a coop
@@ -591,7 +626,7 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 A player driven along the recording P comes from proves little: it is never late on its own, never
 elsewhere, never in the way.
 
-- **Unit tests** (`tests/test_partner_{body,clock,links,relations,sync}.cpp`): each rule on recordings
+- **Unit tests** (`tests/test_partner_{body,clock,links,recovery,relations,sync}.cpp`): each rule on recordings
   made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
   `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of
   every pair and side, and fails when a link or tie would stand P in the air.
@@ -620,6 +655,8 @@ Practice screen does, the others exist only with `-p2sr_test`:
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
 | `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |
+| `p2sr_test_partner_recover <0\|1>` | P may go back in its run, from the next level start on |
+| `p2sr_test_partner_back <ticks into the run>` | sends P back there |
 | `p2sr_partner_gates` | prints the run's gates |
 
 A drive (`TestDrive`) prints every 5 s how far its player is from the run, compares the drawn view and the

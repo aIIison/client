@@ -1154,7 +1154,35 @@ namespace p2sr::tests {
 			return made == 0 && rig.m_replay.track( ) == 650.0;
 		}
 
+		// nor does playing a part of the run a second time, on the tick it goes back or after it.
+		bool test_clock_back_no_allocation( ) {
+			hold_rig_t rig( linked_run( { link_at( link_kind_t::gate, link_side_t::wait, 690 ) } ) );
+			door_world( rig, 1 );
+			rig.m_replay.set_recovers( true );
+			rig.m_replay.start( 1000 );
+			rig.follow( 1000, 1080 );
+
+			const std::size_t before = allocations( );
+			const bool        back   = rig.m_replay.go_back( 610 );
+			player_command_t  command{ };
+
+			for( std::int32_t tick = 1081; tick <= 1140; ++tick ) {
+				rig.follow( tick, tick );
+				rig.m_source( rig.m_source_context, tick + 1, command );
+			}
+
+			const std::size_t made   = allocations( ) - before;
+			const bool        passed = back && made == 0 && rig.m_replay.track( ) == 669.0;
+
+			if( !passed )
+				std::printf( "    clock back no allocation: back %d, %zu allocations, track %.2f\n", back, made,
+				             rig.m_replay.track( ) );
+
+			return passed;
+		}
+
 		constexpr test_t tests[]{
+		    { "partner clock back no allocation", test_clock_back_no_allocation },
 		    { "partner clock on time", test_clock_on_time },
 		    { "partner clock unfree link", test_clock_unfree },
 		    { "partner clock aging link", test_clock_aging },

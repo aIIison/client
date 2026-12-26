@@ -58,6 +58,7 @@ namespace p2sr::tests {
 	test_table_t partner_flights_tests( ) noexcept;
 	test_table_t partner_ties_tests( ) noexcept;
 	test_table_t partner_sync_tests( ) noexcept;
+	test_table_t partner_recovery_tests( ) noexcept;
 	test_table_t triggers_tests( ) noexcept;
 	test_table_t trigger_base_tests( ) noexcept;
 	test_table_t trigger_editor_tests( ) noexcept;

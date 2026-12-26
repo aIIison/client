@@ -269,6 +269,7 @@ add_executable(p2sr_tests
   tests/test_partner_flights.cpp
   tests/test_partner_ties.cpp
   tests/test_partner_sync.cpp
+  tests/test_partner_recovery.cpp
   tests/test_triggers.cpp
   tests/test_trigger_base.cpp
   tests/test_trigger_editor.cpp

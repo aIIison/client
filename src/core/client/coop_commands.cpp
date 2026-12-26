@@ -324,6 +324,31 @@ namespace p2sr {
 			g_client.coop( ).m_recorded_partner.test_hold( into, ticks );
 		}
 
+		// p2sr_test_partner_recover <0|1>: the partner may go back in its run, from the next level start on.
+		void test_partner_recover_command( const sdk::CCommand& command ) {
+			std::int32_t on{ };
+
+			if( command.ArgC( ) != 2 || !parse_whole( command.Arg( 1 ), on ) ) {
+				console_print( "[p2sr] usage: p2sr_test_partner_recover <0|1>\n" );
+				return;
+			}
+
+			g_client.coop( ).m_recorded_partner.set_recovers( on != 0 );
+		}
+
+		// p2sr_test_partner_back <ticks into the run>: the partner goes back there and plays on
+		// (tests/game/partner_recover_back.cfg).
+		void test_partner_back_command( const sdk::CCommand& command ) {
+			std::int32_t into{ };
+
+			if( command.ArgC( ) != 2 || !parse_whole( command.Arg( 1 ), into ) ) {
+				console_print( "[p2sr] usage: p2sr_test_partner_back <ticks into the run>\n" );
+				return;
+			}
+
+			g_client.coop( ).m_recorded_partner.test_back( into );
+		}
+
 		// -- a player driven from a demo, for the tests --
 
 		// the player, and the run's length when it is given.
@@ -456,5 +481,15 @@ namespace p2sr {
 		    "p2sr_test_partner_hold",
 		    "Make the recorded partner wait (test mode only): p2sr_test_partner_hold <ticks into the run> <ticks>.",
 		    &test_partner_hold_command );
+
+		engine.add_command( "p2sr_test_partner_recover",
+		                    "Let the recorded partner go back in its run, from the next level start (test mode only): "
+		                    "p2sr_test_partner_recover <0|1>.",
+		                    &test_partner_recover_command );
+
+		engine.add_command( "p2sr_test_partner_back",
+		                    "Send the recorded partner back in its run (test mode only): p2sr_test_partner_back <ticks "
+		                    "into the run>.",
+		                    &test_partner_back_command );
 	}
 }

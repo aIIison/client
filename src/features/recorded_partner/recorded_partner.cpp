@@ -692,6 +692,21 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
+	bool RecordedPartner::test_back( std::int32_t into ) {
+		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
+
+		if( !armed( ) || into < 0 || !m_replay.go_back( tick ) ) {
+			console_print( "[p2sr] recorded_partner: can't go back to %d into its run: it may not (set_recovers), or it "
+			               "hasn't played that yet\n",
+			               into );
+			return false;
+		}
+
+		console_print( "[p2sr] recorded_partner: goes back to run tick %d (%d into the run), for a test\n", tick, into );
+
+		return true;
+	}
+
 	// test mode, once a server tick while the run plays: the partner's view on the server (its newest command's) and
 	// as the server sent it, against the run's at the partner's tick; the client's own view of it against the run's
 	// where the client draws it.

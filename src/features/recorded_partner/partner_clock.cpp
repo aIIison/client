@@ -256,6 +256,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::skip_loitering( ) {
+		// what it plays a second time takes as long as in the run.
+		if( redoing( whole_tick( ) ) )
+			return;
+
 		const double start = static_cast< double >( m_demo.m_run_start );
 		const double now   = track( );
 		std::int32_t next  = -1;

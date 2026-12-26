@@ -87,7 +87,9 @@ namespace p2sr::recorded_partner {
 			if( ended < links.size( ) && states[ ended ].m_free && sync_wait( links[ ended ], wait ) )
 				sync( { partner_sync::kind_t::waited, states[ ended ].m_blocked, ours, wait } );
 
+			// one it comes to again after going back in its run is said again.
 			m_wait_link  = -1;
+			m_cued       = -1;
 			m_stand_cued = body_reason_t::none;
 		}
 

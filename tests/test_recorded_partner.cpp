@@ -307,6 +307,51 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// allowed to, the partner in play goes back in its run and plays on from there; else it stays on it.
+		bool test_recorded_partner_back( ) {
+			TempFolder    folder{ "recorded_partner_back" };
+			partner_rig_t rig;
+			rig.m_path = folder.file( "partner.dem" );
+			write_file( rig.m_path, partner_demo( ) );
+			Events                            events;
+			Config                            config;
+			recorded_partner::RecordedPartner partner;
+
+			if( !config.load( folder.path( ) ) || !partner.install( rig.sources( events, config ) ) )
+				return false;
+
+			// without a run to go back in.
+			partner.set_enabled( true );
+			partner.set_recovers( true );
+
+			if( partner.test_back( 50 ) )
+				return false;
+
+			if( !partner.arm( "mp_coop_doors" ) || !partner_drives( events, rig, "mp_coop_doors", 1000 ) )
+				return false;
+
+			game_state_t state{ };
+			copy_text( state.m_map, sizeof( state.m_map ), "mp_coop_doors" );
+			state.m_partner.m_known    = true;
+			state.m_partner.m_position = { 42.0f, 0.0f, 0.0f };
+			play_ticks( events, state, 1001, 1060 );
+
+			// not when it may not, nor ahead of where it is.
+			partner.set_recovers( false );
+			const bool refused = !partner.test_back( 50 );
+			partner.set_recovers( true );
+
+			if( !refused || partner.test_back( 200 ) || !partner.test_back( 50 ) )
+				return false;
+
+			// still on the tick it goes back on, then the run's 51st.
+			play_ticks( events, state, 1061, 1061 );
+			const bool plays = forward_at( rig, 1061 ) == 0.0f && forward_at( rig, 1062 ) == 175.0f;
+			partner.remove( );
+
+			return plays;
+		}
+
 		// the guest's taunt, ping and countdown play as the second player's commands at the run's ticks, each
 		// once; a restart plays them again and a jump ahead skips them.
 		bool test_recorded_partner_signals( ) {
@@ -777,6 +822,7 @@ namespace p2sr::tests {
 		    { "practice recorded partner", test_recorded_partner },
 		    { "practice recorded partner signals", test_recorded_partner_signals },
 		    { "practice recorded partner waits", test_recorded_partner_waits },
+		    { "practice recorded partner back", test_recorded_partner_back },
 		    { "practice recorded partner signal commands", test_partner_signal_commands },
 		    { "practice recorded partner session", test_recorded_partner_session },
 		    { "practice recorded partner takeover", test_recorded_partner_takeover },

@@ -226,6 +226,15 @@ namespace p2sr::recorded_partner {
 		// demo.
 		bool test_hold( std::int32_t into, std::int32_t ticks );
 
+		// the partner may go back in its run (Replay::set_recovers): off by default, set before the level starts.
+		void set_recovers( bool recovers ) noexcept {
+			m_replay.set_recovers( recovers );
+		}
+
+		// test mode: the partner in play goes back to into ticks into its run and plays on from there. false, saying
+		// why, when it can't.
+		bool test_back( std::int32_t into );
+
 		// the server ticks the partner in play stood for the player this
 		// level; 0 without one.
 		std::int32_t waited( ) const noexcept {

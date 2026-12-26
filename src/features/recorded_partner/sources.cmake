@@ -1,4 +1,5 @@
 list(APPEND P2SR_LIBRARY_SOURCES
+  src/features/recorded_partner/already_so.cpp
   src/features/recorded_partner/carried_objects.cpp
   src/features/recorded_partner/clock_state.cpp
   src/features/recorded_partner/drive_report.cpp
@@ -22,6 +23,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/portal_spots.cpp
   src/features/recorded_partner/presses.cpp
   src/features/recorded_partner/recorded_partner.cpp
+  src/features/recorded_partner/recovery.cpp
   src/features/recorded_partner/replay.cpp
   src/features/recorded_partner/replay_load.cpp
   src/features/recorded_partner/run_lookup.cpp
