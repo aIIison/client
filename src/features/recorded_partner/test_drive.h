@@ -36,7 +36,7 @@ namespace p2sr::recorded_partner {
 	// a driven player that was let fall lies where it landed this long, in server ticks, before it is on its run again;
 	// there, and after a death, it stands this long, as one who waits for the partner does.
 	inline constexpr std::int32_t lie_ticks{ 120 };
-	inline constexpr std::int32_t stand_ticks{ 240 };
+	inline constexpr std::int32_t stand_ticks{ 300 };
 
 	// the tick of a run a player who came back from a death at a place goes on from: the first one it stood near there,
 	// else its first.

@@ -371,7 +371,7 @@ namespace p2sr::recorded_partner {
 		const bool waits = use >= 0 && m_watched.m_known &&
 		                   waits_for( m_demo, m_demo.m_uses[ static_cast< std::size_t >( use ) ], m_watched );
 
-		if( waits && !next.m_touching && can_leave( ) && !on_its_things( ) )
+		if( waits && !next.m_touching && !on_its_things( ) )
 			gone = gone_use( use );
 
 		if( gone < 0 ) {
@@ -384,7 +384,11 @@ namespace p2sr::recorded_partner {
 
 		const std::int32_t made = m_demo.m_uses[ static_cast< std::size_t >( gone ) ].m_touch.m_made;
 
-		return server_tick - next.m_since + 1 >= need_ticks( next, made ) ? use : none;
+		const bool long_enough = server_tick - next.m_since + 1 >= need_ticks( next, made );
+
+		// a runner's robot hops and acts nearly all the time, so its step only says when it leaves, not since when they
+		// need it.
+		return long_enough && can_leave( ) ? use : none;
 	}
 
 	// the act of the run that made a thing of its: its shot of the first portal that isn't up now.

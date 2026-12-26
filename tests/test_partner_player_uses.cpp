@@ -551,7 +551,10 @@ namespace p2sr::tests {
 			rig.miss( );
 			rig.play_to( way_phase_t::fades_out, 400 );
 
-			return expect( rig.m_replay.track( ) >= 900.0 + need_tried - 1, "it goes back in the middle of its jump" );
+			const double at = rig.m_replay.track( );
+
+			// they needed it for longer than that by then.
+			return expect( at >= 899.0 && at <= 902.0, "it doesn't go back as it lands from its jump" );
 		}
 
 		// its run was over, and they miss the last one.
