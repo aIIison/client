@@ -71,6 +71,9 @@ namespace p2sr {
 		sources.m_set_view   = engine_callback< &EngineBridge::set_view_angles >;
 		sources.m_set_damage = engine_callback< &EngineBridge::set_player_damage >;
 
+		// it fades where it would pop.
+		sources.m_fade = engine_callback< &EngineBridge::set_player_fade >;
+
 		// what it drops goes where the run's went.
 		sources.m_entity = engine_callback< &EngineBridge::server_entity >;
 		sources.m_move   = engine_callback< &EngineBridge::move_entity >;
