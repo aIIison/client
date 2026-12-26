@@ -520,6 +520,7 @@ namespace p2sr {
 			start_level( connected, in_game, loading );
 		}
 
+		m_captions.on_frame( );
 		m_events->dispatch( frame_event_t{ m_frame++, m_frame_time, m_game_state } );
 		m_savestates.frame_end( );
 

@@ -10,6 +10,8 @@ namespace p2sr::sdk {
 
 	// the types of two user messages: their places in the game's RegisterUserMessages, which the server and the client
 	// share. the SDK has no constants for them, so the names are ours after the messages'.
+	inline constexpr int CloseCaption{ 20 };
+	inline constexpr int CloseCaptionDirect{ 21 };
 	inline constexpr int AddLocator{ 40 };
 	inline constexpr int ScoreboardTempUpdate{ 60 };
 

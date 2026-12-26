@@ -151,6 +151,9 @@ namespace p2sr {
 		// loads don't wait for the game's sleeping worker threads
 		wake_workers,
 
+		// subtitles: the game's subtitles on the HUD, each word filling as it is spoken
+		karaoke_subtitles,
+
 		count
 	};
 
@@ -399,6 +402,9 @@ namespace p2sr {
 	      "wake the game's worker threads when a load pauses them, instead of waiting up to 100 ms each time until they "
 	      "look (Linux; Windows has no such wait)",
 	      run_status_t::allowed, feature_group_t::performance },
+	    { "karaoke_subtitles", 0, 1,
+	      "show who is speaking on the HUD, each word of the subtitle filling as it is spoken, in place of the game's own",
+	      run_status_t::practice_only, feature_group_t::practice },
 	};
 
 	inline constexpr std::size_t feature_count{ static_cast< std::size_t >( feature_t::count ) };

@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · Karaoke subtitles for practice
+**Decision:** a HUD element shows what the characters say and fills it word by word, inside a word too, so a runner can
+do a dialogue cue without sound. It is for practice only until the verifiers say otherwise. Its text is on the left with
+both edges straight, in the speaker's colour and without a name. While it is on, nothing of the game's own subtitles
+shows, its sound descriptions included.
+**Means:** [#2014](https://github.com/aIIison/client/issues/2014). The client ships only the times of the words
+(`src/ui/screens/hud/subtitle_times.txt`, made by `tools/subtitle_times/`); the texts come from the player's game. Only
+the English lines have times. Any other line shows as a plain subtitle.
+
 ### 2026-12-26 · betsruner · Check Linux coverage across the client
 **Decision:** exercise every feature that can be checked on Linux and record gaps that need another setup.
 **Means:** cover the menus, gameplay and test tools on a hidden display, including the hardware Vulkan path

@@ -108,6 +108,7 @@ namespace p2sr::settings {
 	    { "feature_route_line", tools_section, true },
 	    { "feature_trigger_view", tools_section, false },
 	    { "trigger_view_every_trigger", tools_section, false, session_when::always, "feature_trigger_view" },
+	    { "feature_karaoke_subtitles", tools_section, true },
 	    { editors_row, tools_section, true },
 
 	    { "tool_recorded_partner", recorded_partner_section, false },

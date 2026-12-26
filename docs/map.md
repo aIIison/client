@@ -60,6 +60,7 @@ src/
     demos/             recording, signing, stamping and playing demos, and the Demos screen
     demo_files/        reading what a demo or a map file holds; changes nothing in the game
     hud/               HUD elements, HUD editor, crosshair, share codes
+    subtitles/         the karaoke subtitles: the game's texts, when each word is said, and their HUD element
     menus/             main menu, pause menu and what the menu screens share
     loading/           boot, loading and restart screens, and coming back after a restart
     settings/          the Settings screen, its pages' layout (settings_layout.cpp) and its rows

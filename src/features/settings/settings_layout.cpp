@@ -159,6 +159,7 @@ namespace p2sr::settings {
 		    { "feature_route_line" },
 		    { "practice_timescale", slider },
 		    { "feature_trigger_view" },
+		    { "feature_karaoke_subtitles" },
 		};
 
 		constexpr layout_row_t trigger_view_rows[]{

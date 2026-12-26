@@ -20,6 +20,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/debug_commands.cpp
   src/engine/demo_player.cpp
   src/engine/demo_recorder_data.cpp
+  src/engine/bridge/captions.cpp
   src/engine/bridge/coop_bridge.cpp
   src/engine/bridge/coop_guest.cpp
   src/engine/bridge/coop_logic.cpp

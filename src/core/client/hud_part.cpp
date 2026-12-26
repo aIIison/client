@@ -53,6 +53,33 @@ namespace p2sr {
 		const bool line_installed = m_takeover_hud.install( m_client->ui( ), m_hud.registry( ) );
 
 		m_client->require( line_installed, "the takeover's line couldn't start: the UI refused its document or data" );
+
+		install_subtitles( );
+	}
+
+	void HudPart::install_subtitles( ) {
+		subtitles::subtitle_sources_t sources{ };
+		sources.m_events     = &m_client->events( );
+		sources.m_hud        = &m_subtitle_hud;
+		sources.m_game_root  = &Client::game_root;
+		sources.m_times_file = m_client->ui_folder( ) + "/screens/hud/subtitle_times.txt";
+		sources.m_language   = engine_callback< &EngineBridge::captions, &Captions::language >;
+		sources.m_context    = m_client;
+
+		const bool installed = m_subtitle_hud.install( m_client->ui( ), m_hud.registry( ) ) &&
+		                       m_subtitles.install( sources );
+		m_client->require( feature_t::karaoke_subtitles, installed,
+		                   "karaoke_subtitles couldn't start: the UI refused its document or data" );
+	}
+
+	void HudPart::enable_subtitles( bool enabled ) {
+		m_subtitles.set_enabled( enabled );
+
+		Captions& captions = m_client->game( ).m_engine.captions( );
+		if( enabled )
+			captions.listen( member_callback< &subtitles::Subtitles::on_caption >, &m_subtitles );
+		else
+			captions.listen( nullptr, nullptr );
 	}
 
 	bool HudPart::start_hud( ) {

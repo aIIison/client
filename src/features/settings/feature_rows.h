@@ -33,6 +33,8 @@ namespace p2sr::settings {
 	    { feature_t::trigger_view, "Triggers", "Show triggers", "Draws triggers and split zones in the world." },
 	    { feature_t::route_line, "Practice", "Route line",
 	      "In challenge mode, a soft line shows where the run you compare against goes next." },
+	    { feature_t::karaoke_subtitles, "Practice", "Karaoke subtitles",
+	      "Each word fills as it's spoken. Shows in place of the game's subtitles." },
 	    { feature_t::hud, "HUD", "HUD", "Timer, splits, speed, inputs and status while you play." },
 	    { feature_t::custom_crosshair, "Crosshair", "Crosshair",
 	      "Your own crosshair in place of the game's four dots." },
