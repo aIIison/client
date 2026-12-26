@@ -87,7 +87,7 @@ has both players save and load, and compares the timers and splits both games pr
   `coop host swap: idle; not offered: the coop session isn't the game's own online session`. A real
   swap needs two Steam accounts that are friends: two computers, or this computer plus a second
   account signed in to the Linux Steam in WSL (that copy would be the guest). The swap's handshake
-  and session steps are unit-tested over a fake link and session (`tests/test_coop.cpp`). The steps by
+  and session steps are unit-tested over a fake link and session (`tests/test_coop_swap.cpp`). The steps by
   hand are below.
 - **Anything else that goes through Steam matchmaking**: lobby invites, the coop lobby's partner
   card, quickmatch.
@@ -111,8 +111,8 @@ With two computers, both on the client, each with its own Steam account, and the
    back on both sides.
 3. Press **Swap host** again. The other player gets a message, and their pause menu says that you pressed it. Wait a
    minute: the swap lapses, and the chamber goes on with its host.
-4. Press **Swap host** on both sides. Both games leave the chamber. The other player's coop lobby opens with them as
-   the host and you joining. Start the chamber from there.
-5. The lobby card says **You host** on the new host's side and **You joined** on the other, and the new host is Atlas.
+4. Press **Swap host** on both sides. Both of you see the loading screen for this chamber at once, and nothing else
+   until it runs again: no menu, no lobby, no message, and nobody presses Start.
+5. The other player hosts now: they are Atlas, and the pause menu's **Swap host** says so.
 6. Do it again with the guest pressing first, with both pressing at about the same time, with a key bound to
    `p2sr_coop_swap_host`, and once in a campaign session from the Fullgame screen.

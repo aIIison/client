@@ -14,7 +14,7 @@ namespace p2sr::coop {
 		const swap_actions_t& a = m_actions;
 
 		const bool link    = a.m_send && a.m_post && a.m_read;
-		const bool session = a.m_leave && a.m_host && a.m_invite;
+		const bool session = a.m_leave && a.m_host && a.m_invite && a.m_start;
 		const bool joining = a.m_join && a.m_invites;
 
 		return link && session && joining && a.m_steam_id;
@@ -442,6 +442,7 @@ namespace p2sr::coop {
 		// the phase's own step, or its end when nobody answers.
 		m_elapsed += frame.m_frame_time;
 		step( );
+		follow_cover( );
 	}
 
 	void HostSwap::step( ) {
@@ -506,17 +507,73 @@ namespace p2sr::coop {
 		m_step     = 0;
 		copy_text( m_result, text );
 		notice( text );
+		uncover( );
 		changed( );
 	}
 
+	// it is over without the map, so the player has to know.
+	void HostSwap::fail( const char* text ) {
+		show_steps( );
+		finish( text );
+	}
+
 	void HostSwap::notice( const char* text ) const {
-		if( m_actions.m_notice )
+		if( !m_hidden && m_actions.m_notice )
 			m_actions.m_notice( m_actions.m_context, text );
 	}
 
 	void HostSwap::changed( ) const {
 		if( m_actions.m_changed )
 			m_actions.m_changed( m_actions.m_context );
+	}
+
+	// -- the loading screen over the swap --
+	void HostSwap::hide_steps( ) {
+		m_hidden         = m_actions.m_cover && m_actions.m_cover( m_actions.m_context, m_map, steps_done( ) );
+		m_hidden_seconds = 0.0f;
+	}
+
+	// something failed, or it takes long: from here on the player sees where the swap is.
+	void HostSwap::show_steps( ) {
+		if( !m_hidden )
+			return;
+
+		uncover( );
+
+		// a new session that is up has its lobby.
+		if( m_phase == swap_phase_t::hosting && m_step > hosting_invite )
+			open_lobby( );
+	}
+
+	void HostSwap::uncover( ) {
+		if( !m_hidden )
+			return;
+
+		m_hidden = false;
+		if( m_actions.m_uncover )
+			m_actions.m_uncover( m_actions.m_context );
+	}
+
+	// the loading screen's bar follows the steps.
+	void HostSwap::follow_cover( ) {
+		if( !m_hidden )
+			return;
+
+		m_hidden_seconds += m_frame.m_frame_time;
+		const bool late = m_hidden_seconds >= hidden_seconds;
+		if( !late && m_actions.m_cover( m_actions.m_context, m_map, steps_done( ) ) )
+			return;
+
+		show_steps( );
+		notice( "Swapping hosts takes longer than usual" );
+	}
+
+	// both players' steps count up to 4.
+	std::int32_t HostSwap::steps_done( ) const noexcept {
+		if( m_phase == swap_phase_t::hosting )
+			return m_step;
+
+		return m_phase == swap_phase_t::joining ? m_step + 1 : 0;
 	}
 
 	// -- what the player sees --

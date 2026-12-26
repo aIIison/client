@@ -7,9 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// the coop host swap (docs/re/coop.md, "Host swap"): both coop players press Swap host, then the
-// guest leaves, hosts a new session the way a stock player would, and invites the former host.
-// whatever fails half way, both end up with a working session.
+// the coop host swap (docs/re/coop.md, "Coop host swap"): both players press Swap host. the guest leaves, hosts a new
+// session the way a stock player would, and invites the former host. then the same map starts for both, and the loading
+// screen hides everything until then. whatever fails half way, both end up with a working session.
 namespace p2sr::coop {
 	// the guest's half of the handshake, a userinfo setting its host reads: one swap message, "."
 	// between the words, or "0".
@@ -64,8 +64,8 @@ namespace p2sr::coop {
 		asked,         // the partner asked: this player's answer is awaited
 		agreed,        // the guest said yes to its host: the host's go is awaited
 		handing_over,  // the host said go: the guest leaves its server
-		hosting,       // leaving, creating the new session, inviting the partner and waiting for them
-		joining,       // waiting for the partner's invite, then joining its session
+		hosting,       // leaving, creating the new session, inviting the partner, then starting the map
+		joining,       // waiting for the partner's invite, joining its session, then waiting for the map
 	};
 
 	// what the client sees of the game, once per frame.
@@ -100,6 +100,7 @@ namespace p2sr::coop {
 		bool ( *m_host )( void* context, const char* map, lobby_mode_t mode );
 		bool ( *m_invite )( void* context, std::uint64_t friend_id );
 		bool ( *m_join )( void* context, std::uint64_t lobby );
+		bool ( *m_start )( void* context );  // the hosted session's map loads for both
 		std::size_t ( *m_invites )( void* context, lobby_invite_t* out, std::size_t capacity );
 
 		// out of the server (the console's disconnect): closing a guest's session alone leaves it on its
@@ -110,6 +111,11 @@ namespace p2sr::coop {
 		void ( *m_notice )( void* context, const char* text );
 		void ( *m_changed )( void* context );
 		void ( *m_hosting )( void* context );
+
+		// the loading screen for the map, over every step from go on: step says how far the swap is. false
+		// when it can't show. uncover ends it, unless the map's own load has taken it over. both may be null.
+		bool ( *m_cover )( void* context, const char* map, std::int32_t step );
+		void ( *m_uncover )( void* context );
 
 		void* m_context;
 	};
@@ -163,6 +169,12 @@ namespace p2sr::coop {
 		static constexpr float invite_seconds{ 60.0f };
 		static constexpr float join_seconds{ 60.0f };
 
+		// how long the partner's game may take to get ready for the map, and the map to begin to load.
+		static constexpr float start_seconds{ 30.0f };
+
+		// the loading screen hides the swap no longer than this. then the player sees what it waits for.
+		static constexpr float hidden_seconds{ 30.0f };
+
 		// waiting for the old host to host again: longer than every wait of the partner's together.
 		static constexpr float fallback_seconds{ leave_seconds + create_seconds + invite_seconds + 30.0f };
 
@@ -207,6 +219,11 @@ namespace p2sr::coop {
 
 		swap_phase_t phase( ) const noexcept {
 			return m_phase;
+		}
+
+		// whether the loading screen hides the swap now: nothing else may show.
+		bool hidden( ) const noexcept {
+			return m_hidden;
 		}
 
 		// the partner's Steam account, once known.
@@ -261,12 +278,15 @@ namespace p2sr::coop {
 		bool         free_at_menu( ) const noexcept;
 		void         step_handing_over( );
 
-		// this player hosts: create the session, invite the partner, wait for them.
+		// this player hosts: create the session, invite the partner, wait for them, start the map.
 		void step_hosting( );
+		void next_step( std::uint8_t step ) noexcept;
 		void create_session( );
 		void invite_partner( );
 		void wait_for_partner( );
+		void start_map( );
 		void hosting_failed( );
+		void open_lobby( ) const;
 
 		// this player joins: take the partner's invite, get in.
 		void step_joining( );
@@ -277,8 +297,16 @@ namespace p2sr::coop {
 		void step( );
 		void enter( swap_phase_t phase );
 		void finish( const char* text );
+		void fail( const char* text );
 
-		// what the player sees.
+		// the loading screen over the swap.
+		void         hide_steps( );
+		void         show_steps( );
+		void         uncover( );
+		void         follow_cover( );
+		std::int32_t steps_done( ) const noexcept;
+
+		// what the player sees. behind the loading screen nothing is said.
 		void notice( const char* text ) const;
 		void changed( ) const;
 		void blocker_view( swap_view_t& view ) const;
@@ -288,11 +316,14 @@ namespace p2sr::coop {
 			hosting_create,
 			hosting_invite,
 			hosting_wait,
+			hosting_start,
+			hosting_load,
 		};
 
 		enum joining_step_t : std::uint8_t {
 			joining_invite,
 			joining_session,
+			joining_load,
 		};
 
 		// the client's side.
@@ -319,11 +350,15 @@ namespace p2sr::coop {
 		// this player disconnected and closes its session once it is off the server.
 		bool m_closing{ };
 
+		// the loading screen hides the swap, and for how long already.
+		bool  m_hidden{ };
+		float m_hidden_seconds{ };
+
 		// hosting_step_t or joining_step_t, and the lobby already tried.
 		std::uint8_t  m_step{ };
 		std::uint64_t m_tried{ };
 
-		// the session the new host creates, as the stock "play with a friend" does.
+		// the session the new host creates: the map and mode that were played.
 		lobby_mode_t m_mode{ };
 		char         m_map[ 128 ]{ };
 

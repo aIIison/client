@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · A host swap is one loading screen
+**Decision:** once both players press Swap host, the same map loads again in the same mode, with the hosts swapped.
+Neither player sees the steps in between, only the loading screen, and nobody has to press Start.
+**Means:** issue 2000. A campaign session starts on its map again too, instead of the hub. If a step fails or the swap
+takes longer than 30 s, the loading screen goes and the coop lobby shows where things stand, as before
+([re/coop.md](re/coop.md), "Coop host swap").
+
 ### 2026-12-26 · maintainer · The Inputs element shows the use key
 **Decision:** the HUD's Inputs element shows use beside the other keys, with a switch of its own.
 **Means:** [#1990](https://github.com/aIIison/client/issues/1990): an E right of W, on by default, also in layouts and
