@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bridge_types.h"
 #include "engine/engine_client.h"
 #include "engine/trace.h"
 #include "game_state.h"
@@ -23,6 +24,9 @@ namespace p2sr {
 	// the whole ticks a timer value counts, rounded to the nearest tick: the
 	// game adds one interval per tick, so float error never reaches half a tick.
 	std::int32_t ticks_from_seconds( float seconds, float interval ) noexcept;
+
+	// a CloseCaption message's bytes (docs/re/subtitles.md). false when there aren't as many as it has.
+	bool read_caption( const std::uint8_t* data, std::size_t size, caption_t& out ) noexcept;
 
 	// copy a map name the way game_state_t keeps it: without a leading
 	// "maps/" and a trailing ".bsp", with '/' separators, cut to fit.

@@ -553,6 +553,17 @@ namespace p2sr {
 			m_coop_ask_context  = context;
 		}
 
+		// every sound that starts and has a subtitle, whether the player shows subtitles or not. true keeps the game's
+		// own subtitle for it away. null stops.
+		using caption_fn_t = bool ( * )( void* context, const caption_t& caption );
+		void set_caption_listener( caption_fn_t listener, void* context ) noexcept {
+			m_caption_listener = listener;
+			m_caption_context  = context;
+		}
+
+		// the language the game shows its subtitles in, such as "english"; empty before the engine is reached.
+		void subtitle_language( char* out, std::size_t size ) const;
+
 		// the guest's half: its host loaded a savestate, so the game's timer goes back with no new attempt.
 		void expect_host_load( ) noexcept {
 			m_cm_timer.expect_load( );
@@ -826,6 +837,7 @@ namespace p2sr {
 		bool act_for( std::int32_t player, bool ( *act )( sdk::IVEngineClient& engine, void* context ),
 		              void*        context ) noexcept;
 		void on_scoreboard( std::int32_t portals, std::int32_t centiseconds );
+		bool take_caption( int type, const sdk::bf_read& message ) const;
 		void print_coop_status( print_fn_t print, void* context ) const;
 		bool set_user_setting( const char* name, const char* value );
 
@@ -967,6 +979,8 @@ namespace p2sr {
 		void*                                 m_coop_sync_context{ };
 		coop_sync_fn_t                        m_coop_ask_listener{ };
 		void*                                 m_coop_ask_context{ };
+		caption_fn_t                          m_caption_listener{ };
+		void*                                 m_caption_context{ };
 		sdk::IVEngineServer*                  m_engine_server{ };
 		sdk::IVModelInfoClient*               m_model_info{ };
 		std::uint32_t                         m_host_poll{ };              // server ticks until the guest's setting is read again

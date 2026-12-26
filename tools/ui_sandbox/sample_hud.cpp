@@ -102,6 +102,7 @@ namespace p2sr::sandbox {
 		m_playback.remove( );
 		m_editor.remove( );
 		m_fullgame_hud.remove( );
+		m_subtitle_hud.remove( );
 		m_takeover_hud.remove( );
 		m_viewsnap_hud.remove( );
 		m_hud.remove( );
@@ -174,6 +175,9 @@ namespace p2sr::sandbox {
 
 		if( layout == "takeover" || layout == "takeover-cover" )
 			show_takeover( layout == "takeover-cover" );
+
+		if( layout.rfind( "subtitles", 0 ) == 0 )
+			show_subtitles( layout );
 
 		set_mode( badge, layout );
 		set_up_game( coop );
@@ -350,7 +354,8 @@ namespace p2sr::sandbox {
 		                    m_fullgame.install( { &m_events, &m_store, &m_config, nullptr } );
 
 		return timers && m_fullgame_hud.install( m_ui, m_events, m_hud.registry( ), m_fullgame ) &&
-		       m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) && m_takeover_hud.install( m_ui, m_hud.registry( ) );
+		       m_viewsnap_hud.install( m_ui, m_hud.registry( ) ) &&
+		       m_takeover_hud.install( m_ui, m_hud.registry( ) ) && m_subtitle_hud.install( m_ui, m_hud.registry( ) );
 	}
 
 	// --hud viewsnap: Crazy Box's hard route, its first snap armed, its yaw locked and mouse smoothing on.
@@ -390,9 +395,31 @@ namespace p2sr::sandbox {
 		m_takeover_hud.show( view );
 	}
 
+	// --hud subtitles: lines of ours, a quarter of a second a word.
+	void SampleHud::show_subtitles( const std::string& state ) {
+		const char* const text = state == "subtitles-long"
+		                             ? "<clr:29,172,214>Guide: This one goes on for longer than a page holds. The page ends "
+		                               "where a sentence does, so nothing is torn apart in the middle of a thought. What "
+		                               "comes after it waits for its turn, and then it fades in where this one was."
+		                             : "<clr:163,193,173>Guide: The cube is dropped when I say incinerator.";
+
+		subtitles::subtitle_t subtitle = subtitles::parse_subtitle( text );
+
+		std::vector< subtitles::word_time_t > times;
+		for( std::size_t word = 0; word < subtitle.m_words.size( ); ++word )
+			times.push_back( { static_cast< std::uint16_t >( word * 25 ), static_cast< std::uint16_t >( word * 25 + 24 ) } );
+
+		const subtitles::SpokenLine timed{ std::move( subtitle ), { times.data( ), times.size( ) } };
+		const subtitles::SpokenLine plain{ subtitles::parse_subtitle( "Turret: Is anyone there?" ), { } };
+
+		subtitles::line_view_t views[ 2 ]{ { 1, &timed, timed.at( 1.4f ) }, { 2, &plain, { } } };
+		m_subtitle_hud.show( views, state == "subtitles-two" ? 2 : 1 );
+	}
+
 	// the badge and its mode. --hud practice and takeover: practice mode, which the badge says too.
 	void SampleHud::set_mode( const std::string& badge, const std::string& layout ) {
-		const bool              practice    = layout == "practice" || layout.rfind( "takeover", 0 ) == 0;
+		const bool              practice    = layout == "practice" || layout.rfind( "takeover", 0 ) == 0 ||
+		                         layout.rfind( "subtitles", 0 ) == 0;
 		const std::string       badge_state = badge.empty( ) && practice ? "practice" : badge;
 		const run_mode_t        mode        = sample_mode( badge_state );
 		const run_mode::badge_t shown       = sample_badge( badge_state, mode );

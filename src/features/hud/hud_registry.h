@@ -143,6 +143,7 @@ namespace p2sr::hud {
 		const hud_element_t* element( std::size_t index ) const noexcept;
 		layout_t             layout( std::size_t index ) const noexcept;
 		bool                 visible( std::size_t index ) const noexcept;
+		bool                 visible( const char* id ) const noexcept;
 
 		// drawn now: visible, and neither held hidden (hold) nor away.
 		bool drawn( std::size_t index ) const noexcept;

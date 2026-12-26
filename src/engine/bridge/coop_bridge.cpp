@@ -460,14 +460,18 @@ namespace p2sr {
 	// ScoreboardTempUpdate is two longs, portals then centiseconds, in the
 	// bf_read the engine just started on the message's bytes.
 	bool EngineBridge::DispatchUserMessage( sdk::IBaseClientDLL* client, int type, void* data ) {
-		EngineBridge* bridge = active( );
+		EngineBridge* bridge  = active( );
+		const auto*   message = static_cast< const sdk::bf_read* >( data );
 		std::int32_t  values[ 2 ]{ -1, -1 };
 
-		if( bridge && data && type == sdk::ScoreboardTempUpdate ) {
-			const auto* message = static_cast< const sdk::bf_read* >( data );
+		if( bridge && message && type == sdk::ScoreboardTempUpdate ) {
 			if( message->m_pData && message->m_nDataBytes == sizeof( values ) )
 				std::memcpy( values, message->m_pData, sizeof( values ) );
 		}
+
+		// a subtitle that shows elsewhere.
+		if( bridge && message && bridge->take_caption( type, *message ) )
+			return true;
 
 		const bool result = m_DispatchUserMessage.original( client, type, data );
 

@@ -264,6 +264,13 @@ namespace p2sr {
 
 			output.line( "[p2sr]   route line: %s", route );
 
+			// the karaoke subtitles.
+			char subtitles[ 160 ]{ "off" };
+			if( client.feature_active( feature_t::karaoke_subtitles ) )
+				client.hud( ).m_subtitles.status( subtitles, sizeof( subtitles ) );
+
+			output.line( "[p2sr]   karaoke subtitles: %s", subtitles );
+
 			// the takeover.
 			const takeover::Takeover& takeover = client.run( ).m_takeover;
 

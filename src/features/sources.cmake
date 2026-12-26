@@ -22,6 +22,7 @@ foreach(topic IN ITEMS
   recorded_partner
   run
   settings
+  subtitles
   takeover
   triggers
   update_check

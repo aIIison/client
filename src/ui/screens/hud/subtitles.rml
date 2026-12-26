@@ -1,0 +1,91 @@
+<rml>
+<head>
+	<title>Karaoke subtitles</title>
+	<link type="text/rcss" href="../../theme/theme.rcss"/>
+	<link type="text/rcss" href="../../theme/components.rcss"/>
+	<link type="text/rcss" href="hud_element.rcss"/>
+	<!-- what is being said (features/subtitles): a row per line, with the
+	     speaker's name in their colour and the words below it. What comes
+	     next is dim, what was said is bright, and the word being said
+	     fills from the left: each word is there twice, the bright one
+	     cut off where the voice is. A line without times is just shown.
+	     The panel's width never changes, so no line breaks anew. The HUD
+	     holds it hidden, faded, while nobody speaks. -->
+	<style>
+		#hud-content {
+			width: 660dp;
+			gap: 12dp;
+			text-align: center;
+			white-space: normal;
+			font-size: 20dp;
+		}
+
+		.speaker {
+			margin-bottom: 4dp;
+			font-size: 14dp;
+			font-weight: 600;
+		}
+
+		.words {
+			line-height: 1.4;
+			color: #FFFFFF;
+		}
+
+		.words.timed {
+			color: #868C96;
+		}
+
+		/* a new page fades in; the second name starts it over. */
+		.line {
+			animation: 0.16s quadratic-out page-in;
+		}
+
+		.line.turned {
+			animation: 0.16s quadratic-out page-in-again;
+		}
+
+		@keyframes page-in {
+			from {
+				opacity: 0;
+			}
+			to {
+				opacity: 1;
+			}
+		}
+
+		@keyframes page-in-again {
+			from {
+				opacity: 0;
+			}
+			to {
+				opacity: 1;
+			}
+		}
+
+		.word {
+			display: inline-block;
+			position: relative;
+			margin: 0dp 3dp;
+			white-space: nowrap;
+		}
+
+		.said {
+			position: absolute;
+			left: 0dp;
+			top: 0dp;
+			display: block;
+			overflow: hidden;
+			color: #FFFFFF;
+		}
+	</style>
+</head>
+<body data-model="subtitles">
+	<div id="hud-content" class="hud-panel compact glide">
+		<div class="line" data-for="line, at : lines" data-class-turned="line.turned">
+			<div class="speaker" data-if="line.speaker != ''" data-style-color="line.colour">{{ line.speaker }}</div>
+			<div class="words timed" data-if="line.timed"><span class="word" data-for="word : words" data-if="word.line == at"><span>{{ word.text }}</span><span class="said" data-style-color="coloured ? line.colour : '#FFFFFF'" data-style-width="(word.place &lt; line.word ? 100 : word.place == line.word ? line.percent : 0) + '%'">{{ word.text }}</span></span></div>
+			<div class="words" data-if="!line.timed">{{ line.text }}</div>
+		</div>
+	</div>
+</body>
+</rml>
