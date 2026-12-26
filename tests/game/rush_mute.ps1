@@ -6,8 +6,7 @@
 #
 #   pwsh tests/game/rush_mute.ps1 -Demos <folder of board_<id>.dem>
 # The network must reach the boards, for the WR the takeover plays. -Demos holds demos that then needn't be
-# downloaded. On Linux the game needs its sound engine: run it with SDL's dummy audio driver and without -nosound
-# (docs/re/dialogue_mute.md).
+# downloaded. On Linux the game mixes into SDL's silent dummy driver (docs/re/dialogue_mute.md).
 param(
     [string]$Map = 'sp_a2_laser_chaining',
     # one with an arrival elevator: the wait for its door is long enough to hurry.
@@ -66,7 +65,7 @@ try {
     Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
     if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'demo_cache') }
 
-    $arguments = @{ Script = $script; DataFolder = $data; InstantSavestates = $true }
+    $arguments = @{ Mixer = $true; Script = $script; DataFolder = $data; InstantSavestates = $true }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 |
