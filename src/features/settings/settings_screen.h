@@ -56,6 +56,7 @@ namespace p2sr::settings {
 		// Settings > General > Menus > Interface scale: Auto or a percent,
 		// which ui_scale.h's dp ratio follows. The screen adds it on install.
 		static constexpr const char* interface_scale_setting = "interface_scale";
+		static constexpr const char* favourites_setting      = "favourite_settings";
 
 		SettingsScreen( Config& config, Ui& ui );
 		~SettingsScreen( );
@@ -213,9 +214,9 @@ namespace p2sr::settings {
 		// chosen one. false without a search.
 		bool match_key( std::int32_t key );
 
-		// the mouse pressed a row (button as ui_capture's): the keyboard goes
-		// on from there, and the right button opens its menu.
-		void press_row( setting_id_t setting, std::int32_t button );
+		// the mouse pressed a row at x on the screen (button as ui_capture's): the keyboard goes on from there, and
+		// the right button opens its menu.
+		void press_row( setting_id_t setting, std::int32_t button, float x = RowMenu::no_x );
 
 		// a match whose row is on another screen (layout_section_t::m_where): opens that screen by the row's section,
 		// false when it can't. without one, or then, a toast says where the row is.
@@ -263,6 +264,9 @@ namespace p2sr::settings {
 		// the rows on a page with its own document (layout_page_t::m_own), with the list's own events. show_page_rows
 		// takes the add_page id, and owner (a mod's id) for that mod's rows only. false when it has none.
 		bool show_page_rows( const char* id, const char* owner = nullptr );
+
+		// a row goes on the Favourites page, or off it.
+		void turn_favourite( setting_id_t row );
 
 		// whether a mod has rows.
 		bool any_rows( const char* owner ) const {
@@ -626,6 +630,7 @@ namespace p2sr::settings {
 		// bound: where the list is.
 		std::int32_t m_section{ };
 		std::int32_t m_list_page{ };
+		bool         m_empty{ };  // it has no rows
 		std::int32_t m_jump_section{ };
 		std::int32_t m_jump_row{ -1 };
 		std::int32_t m_jump_serial{ };

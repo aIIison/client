@@ -2,7 +2,7 @@
 	Template for one row of a Settings list (p2sr-settings-row): a
 	section's heading (kind 0), a mod's section heading (kind 1), a setting
 	(kind 2) or a section's Advanced row (kind 4), which folds the rows after
-	it away. A setting has its controls, its menu (Key and conditions,
+	it away. A setting has its controls, its menu (Favourites, Key & conditions,
 	features/settings/row_menu.h, whose places open the place editor,
 	settings/place_editor.h) and its Reset, then the room its values by place
 	unfold into (place-slot, ui/elements/place_slot.h). row.mark says that
@@ -45,10 +45,10 @@
 
 	<!-- a setting: its text, its controls, its menu and Reset -->
 	<fold-row data-if="row.kind == 2" data-attr-row="row.id" data-attrif-folded="row.folded">
-		<div class="setting" number-row="" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || (row.place &gt;= 0 &amp;&amp; row.place == place_owner)" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button)">
+		<div class="setting" number-row="" data-class-disabled="row.locked" data-class-highlighted="row.id == highlight || row.id == menu_owner || (row.place &gt;= 0 &amp;&amp; row.place == place_owner)" data-class-focused="row.focused" data-event-mousedown="row_press(row.id, ev.button, ev.mouse_x)">
 			<keep-in-view class="whole-row" data-attrif-on="row.focused"/>
 			<div class="setting-text">
-				<div class="setting-label">{{ row.label }}<span class="badge row-tag swap" data-class-hidden="row.mark == ''">{{ row.mark }}</span><span class="badge accent row-tag swap" data-class-hidden="row.tag == ''">{{ row.tag }}</span></div>
+				<div class="setting-label">{{ row.label }}<img class="row-star swap" data-class-hidden="!row.favourite" src="/p2sr/theme/icons/star.tga"/><span class="badge row-tag swap" data-class-hidden="row.mark == ''">{{ row.mark }}</span><span class="badge accent row-tag swap" data-class-hidden="row.tag == ''">{{ row.tag }}</span></div>
 				<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
 				<div class="setting-note swap" data-class-hidden="row.note == ''" data-class-conflict="row.conflict" data-class-locked="row.locked">{{ row.note }}</div>
 			</div>
@@ -64,17 +64,17 @@
 				<div data-if="row.type == 5"><template src="p2sr-dropdown"/></div>
 				<div class="button small key-button" data-if="row.type == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.value }}</div>
 				<icon-button class="button small icon-button ghost" data-if="row.type == 4" data-event-click="clear(row.id)" tip="Clear"><img src="/p2sr/theme/icons/clear.tga"/></icon-button>
-				<div class="row-menu">
-					<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
-						<keep-on-screen data-attrif-on="menu_owner == row.id"/>
-						<div class="row-menu-about">Other values in certain places, and keys that change it.</div>
-						<div data-for="item : menu_items">
-							<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
-							<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="/p2sr/theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
-						</div>
+				<icon-button class="button small icon-button ghost reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)" tip="Reset (Del)"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
+			</div>
+			<div class="row-menu">
+				<div id="key-capture" class="dropdown-list row-menu-list reveal" data-class-hidden="menu_owner != row.id" data-event-keycapture="menu_captured(ev.key_identifier, ev.button, ev.wheel)">
+					<keep-on-screen data-attrif-on="menu_owner == row.id" data-attr-x="menu_x"/>
+					<div class="row-menu-about" data-if="menu_items.size &gt; 1">Other values in certain places, and keys that change it.</div>
+					<div data-for="item : menu_items">
+						<div class="eyebrow row-menu-heading" data-if="item.heading">{{ item.label }}</div>
+						<div class="dropdown-item row-menu-item" data-if="!item.heading" data-class-current="item.checked" data-class-highlighted="item.highlighted" data-event-mouseover="menu_hover(item.index)" data-event-click="menu_pick(item.index)"><img src="/p2sr/theme/icons/check.tga" data-class-checked="item.checked"/>{{ item.label }}</div>
 					</div>
 				</div>
-				<icon-button class="button small icon-button ghost reset" data-class-unchanged="!row.changed" data-event-click="reset(row.id)" tip="Reset (Del)"><img src="/p2sr/theme/icons/reset.tga"/></icon-button>
 			</div>
 		</div>
 	</fold-row>

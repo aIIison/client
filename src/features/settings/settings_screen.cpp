@@ -41,6 +41,7 @@ namespace p2sr::settings {
 		    { "mark", ui_value_t::text, offsetof( row_t, m_mark ), sizeof( row_t::m_mark ) },
 		    { "folded", ui_value_t::toggle, offsetof( row_t, m_folded ), 0 },
 		    { "slider", ui_value_t::toggle, offsetof( row_t, m_slider ), 0 },
+		    { "favourite", ui_value_t::toggle, offsetof( row_t, m_favourite ), 0 },
 		    { "along", ui_value_t::decimal, offsetof( row_t, m_along ), 0 },
 		    { "place", ui_value_t::integer, offsetof( row_t, m_place ), 0 },
 		    { "tool", ui_value_t::toggle, offsetof( row_t, m_tool ), 0 },
@@ -83,6 +84,21 @@ namespace p2sr::settings {
 		                                               "auto",
 		                                               interface_scales,
 		                                               sizeof( interface_scales ) / sizeof( interface_scales[ 0 ] ) };
+
+		// the names of the rows on the Favourites page.
+		setting_info_t favourites_info( ) {
+			setting_info_t info{ };
+			info.m_name         = SettingsScreen::favourites_setting;
+			info.m_owner        = "client";
+			info.m_section      = "Interface";
+			info.m_label        = "Favourites";
+			info.m_description  = "The settings on the Favourites page.";
+			info.m_type         = setting_type_t::text;
+			info.m_default_text = "";
+			info.m_store        = setting_store_t::state;
+
+			return info;
+		}
 	}
 
 	SettingsScreen::SettingsScreen( Config& config, Ui& ui )
@@ -168,6 +184,7 @@ namespace p2sr::settings {
 		publish_navigation( );
 		m_section      = m_search.searching( ) ? -1 : m_model.selected( );
 		m_list_page    = nav_place( true, m_model.page( ) );
+		m_empty        = m_model.empty( );
 		m_jump_section = m_model.jump_section( );
 		m_jump_row     = m_model.jump_row( );
 		m_jump_serial  = m_model.jump_serial( );
@@ -175,7 +192,7 @@ namespace p2sr::settings {
 		m_capturing    = shown_model( ).capturing( );
 
 		// the serial after where it jumps.
-		constexpr const char* names[]{ "rows", "sections", "section", "list_page",
+		constexpr const char* names[]{ "rows", "sections", "section", "list_page", "empty",
 		                               "jump_section", "jump_row", "jump_instant", "jump_serial", "capturing", "highlight" };
 		for( const char* name : names )
 			m_ui.dirty( m_handle, name );
@@ -392,7 +409,7 @@ namespace p2sr::settings {
 		return true;
 	}
 
-	void SettingsScreen::press_row( setting_id_t setting, std::int32_t button ) {
+	void SettingsScreen::press_row( setting_id_t setting, std::int32_t button, float x ) {
 		// a page's own row: that page's focus moves there too.
 		SettingsModel& model = shown_model( );
 		model.set_focus( setting, false );
@@ -406,8 +423,19 @@ namespace p2sr::settings {
 		// the wheel may have brought it under a pointer that didn't move.
 		hover_row( setting );
 
-		m_menu.press( setting, button );
+		m_menu.press( setting, button, x );
 		publish( );
+	}
+
+	void SettingsScreen::turn_favourite( setting_id_t row ) {
+		m_model.turn_favourite( row );
+
+		// a row leaves the Favourites page: the page fades in without it.
+		if( m_ui.showing( screen_id ) && m_model.page( ) >= 0 &&
+		    m_model.lists_favourites( static_cast< std::size_t >( m_model.page( ) ) ) )
+			turn_page( m_handle );
+
+		publish_when_installed( );
 	}
 
 	// -- installing --
@@ -418,6 +446,10 @@ namespace p2sr::settings {
 
 		m_interface_scale = find_or_add( m_config, interface_scale_info );
 		apply_interface_scale( );
+
+		const setting_id_t favourites = find_or_add( m_config, favourites_info( ) );
+		m_model.set_favourites( favourites );
+		m_page_model.set_favourites( favourites );
 
 		m_model.rebuild( );
 		m_handle = m_ui.create_model( "settings" );
@@ -492,6 +524,7 @@ namespace p2sr::settings {
 		bind.list( "sections", section_fields, m_model.sections( ), *m_model.section_count( ) );
 		bind.value( "section", m_section );
 		bind.value( "list_page", m_list_page );
+		bind.value( "empty", m_empty );
 		bind.value( "jump_section", m_jump_section );
 		bind.value( "jump_row", m_jump_row );
 		bind.value( "jump_serial", m_jump_serial );

@@ -142,7 +142,8 @@ namespace p2sr::sandbox {
 		else if( m_options.m_mid == "section" )
 			m_settings.select_section( m_options.m_mid_section.c_str( ) );
 		else if( m_options.m_mid == "menu" )
-			m_settings.press_row( m_config.find( m_options.m_mid_menu.c_str( ) ), 1 );
+			m_settings.press_row( m_config.find( m_options.m_mid_menu.c_str( ) ), 1,
+			                      static_cast< float >( m_options.m_mid_x ) );
 		else if( m_options.m_mid == "row" ) {
 			// the line under the rows says what that row does.
 			const setting_id_t row = m_config.find( m_options.m_mid_row.c_str( ) );

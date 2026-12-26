@@ -468,7 +468,8 @@ namespace p2sr::game_options {
 
 		// by its name, or by the whole name of a key it is on.
 		bool found_by( const map_action_t& action, const char* query ) {
-			if( contains_without_case( action.m_name.m_label.c_str( ), query ) )
+			if( contains_without_case( action.m_name.m_label.c_str( ), query ) ||
+			    contains_without_case( action.m_description, query ) )
 				return true;
 
 			for( const std::int32_t code : action.m_keys ) {

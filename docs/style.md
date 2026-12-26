@@ -221,7 +221,8 @@ bool MenusPart::watch_pb( const char* map ) {
 ### Shared constants
 - A constant that means the same in two places is defined once, in the lowest header both can use:
   maths in `util/maths.h` (`pi`, `radians_per_degree`), ticks in `util/ticks.h`, an engine value beside its
-  type in `src/source_sdk/`, the player's sizes in `src/engine/player_size.h`. Two constants that only happen to have the same value stay apart.
+  type in `src/source_sdk/`, the player's sizes in `src/engine/player_size.h`. Two constants that only happen to have
+  the same value stay apart.
 - No bare number that needs explaining: give it a name, or a comment where it is used once.
 
 ### Shared helpers

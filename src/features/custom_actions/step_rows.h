@@ -34,6 +34,7 @@ namespace p2sr::custom_actions {
 		std::string                 m_row;    // the setting, variable or command
 		std::string                 m_label;  // as its page names it
 		std::string                 m_where;  // its page and section: "HUD & crosshair · Crosshair"
+		std::string                 m_description;
 		double                      m_minimum{ };
 		double                      m_maximum{ };
 		step_policy_t               m_steps;  // how - and + move it (settings/row_steps.h)

@@ -47,7 +47,7 @@
 		.map-choice .dropdown-button img { right: -2dp; }
 		.map-choice .dropdown-button:hover, .map-choice .dropdown-button.open { color: #5B9DFF; }
 		.finish-tabs { gap: 28dp; }
-		.finish-tabs .tabs { flex: 0 0 240dp; }
+		.finish-tabs .tabs { flex: 0 0 180dp; }
 		.scroll { min-height: 0dp; overflow-y: auto; flex: 0 1 auto; }
 		.results { flex: 1 1 0dp; min-height: 0dp; }
 		.table, .table-head { margin: 0dp -10dp; }

@@ -856,6 +856,10 @@ namespace p2sr::tests {
 			check( rig.m_maps.name( "maps/workshop/11/relay.bsp" ) == "Laser Relay" );
 			check( rig.m_maps.name( "workshop/12/both" ).empty( ) && rig.m_maps.name( "sp_a1_intro2" ).empty( ) );
 
+			// what it was told before it stopped announces no list now.
+			rig.m_maps.tick( );
+			check( rig.m_maps.revision( ) == 0 );
+
 			check( rig.read( ) && rig.m_maps.maps( ).size( ) == 3 );
 			const workshop_map_t& map = rig.m_maps.maps( )[ 1 ];
 			check( map.m_name == "Laser Relay" && map.m_named && map.m_author == "Chell" && map.m_number == 11 );

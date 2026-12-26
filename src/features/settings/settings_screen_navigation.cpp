@@ -343,8 +343,11 @@ namespace p2sr::settings {
 	}
 
 	bool SettingsScreen::show_list_end( std::size_t page ) {
-		if( !show_list_page( page ) || *m_model.section_count( ) == 0 )
+		if( !show_list_page( page ) )
 			return false;
+
+		if( *m_model.section_count( ) == 0 )
+			return true;
 
 		m_model.select( *m_model.section_count( ) - 1, true );
 		m_model.focus_section( static_cast< std::size_t >( m_model.selected( ) ) );

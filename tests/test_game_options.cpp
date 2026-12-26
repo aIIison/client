@@ -694,9 +694,10 @@ namespace p2sr::tests {
 			const settings::SettingsModel& list  = settings.model( );
 			const bool                     pages = settings.page_count( ) == 1 &&
 			                   std::strcmp( settings.pages( )[ 0 ].m_label, "Keys & mouse" ) == 0 &&
-			                   list.page_count( ) == 3 && std::strcmp( list.pages( )[ 0 ].m_label, "Video" ) == 0 &&
-			                   std::strcmp( list.pages( )[ 1 ].m_label, "Audio" ) == 0 &&
-			                   std::strcmp( list.pages( )[ 2 ].m_label, "General" ) == 0;
+			                   list.page_count( ) == 4 && std::strcmp( list.pages( )[ 0 ].m_label, "Favourites" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 1 ].m_label, "Video" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 2 ].m_label, "Audio" ) == 0 &&
+			                   std::strcmp( list.pages( )[ 3 ].m_label, "General" ) == 0;
 
 			std::string printed;
 

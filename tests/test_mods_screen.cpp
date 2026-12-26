@@ -189,19 +189,28 @@ namespace p2sr::tests {
 			return found;
 		}
 
+		// Settings' own list shows, on the page with that label.
+		bool list_shows( mods_page_t& page, const char* label ) {
+			const settings::SettingsModel& list = page.m_settings.model( );
+
+			return page.m_ui.showing( settings::SettingsScreen::screen_id ) &&
+			       !page.m_ui.showing( mods::ModsScreen::screen_id ) &&
+			       std::strcmp( list.pages( )[ list.page( ) ].m_label, label ) == 0;
+		}
+
 		bool page_keys_turn_pages( mods_page_t& page ) {
-			Ui&               ui     = page.m_ui;
-			mods::ModsScreen& screen = page.m_screen;
+			Ui&                       ui       = page.m_ui;
+			settings::SettingsScreen& settings = page.m_settings;
+			mods::ModsScreen&         screen   = page.m_screen;
 
-			// Page Up finds no page before Mods; Page Down turns to General.
+			// Page Up turns to Favourites; Page Down back to Mods, and on to General.
 			screen.key( ui_key::page_up );
-			const bool first = ui.showing( mods::ModsScreen::screen_id ) &&
-			                   !ui.showing( settings::SettingsScreen::screen_id );
+			const bool before = list_shows( page, "Favourites" );
+			settings.key( ui_key::page_down );
+			const bool back = ui.showing( mods::ModsScreen::screen_id );
 			screen.key( ui_key::page_down );
-			const bool turned = first && !ui.showing( mods::ModsScreen::screen_id ) &&
-			                    ui.showing( settings::SettingsScreen::screen_id );
 
-			return turned;
+			return before && back && list_shows( page, "General" );
 		}
 
 		// every mod in one list, its state in words; the keyboard works it as Settings' list does,

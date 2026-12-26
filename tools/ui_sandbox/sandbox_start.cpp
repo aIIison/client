@@ -512,6 +512,9 @@ namespace p2sr::sandbox {
 		if( !m_settings.install( ) || !m_custom_actions.prepare( ) || !m_game_options.start( ) )
 			return false;
 
+		m_config.set_text( m_config.find( settings::SettingsScreen::favourites_setting ),
+		                   "mat_vsync,sensitivity,hud_scale,crosshair_colour,tool_noclip,console_height," );
+
 		if( !m_custom_actions.start( "list" ) || !m_modpacks.start( ) || !m_mods.start( ) )
 			return false;
 
@@ -566,6 +569,7 @@ namespace p2sr::sandbox {
 		row_menu.m_place      = member_callback< &Sandbox::place_label >;
 		row_menu.m_edit_place = member_callback< &Sandbox::edit_place >;
 		row_menu.m_bind       = member_callback< &Sandbox::bind_row >;
+		row_menu.m_favourite  = member_callback< &Sandbox::m_settings, &settings::SettingsScreen::turn_favourite >;
 		m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &m_feature_settings, row_menu );
 
 		// the editor of a setting's per-place values.

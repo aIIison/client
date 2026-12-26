@@ -316,7 +316,12 @@ namespace p2sr::settings {
 
 		// the pages with rows.
 		for( std::size_t layout = 0; layout < layout_page_count; ++layout ) {
-			if( layout_pages[ layout ].m_own != m_own_pages || sections_on( layout ).empty( ) )
+			if( layout_pages[ layout ].m_own != m_own_pages )
+				continue;
+
+			// the Favourites page is there without any too, and says how to add one.
+			const bool stays = layout == favourites_page && m_favourites != invalid_setting;
+			if( !stays && sections_on( layout ).empty( ) )
 				continue;
 
 			list_page_t& page = m_pages[ m_page_count ];
@@ -333,8 +338,10 @@ namespace p2sr::settings {
 				m_page = static_cast< std::int32_t >( index );
 		}
 
+		// an empty Favourites page isn't the one Settings opens on.
+		const bool empty = m_page_count > 1 && lists_favourites( 0 ) && favourite_rows( ).empty( );
 		if( m_page < 0 && !m_own_pages && m_page_count > 0 )
-			m_page = 0;
+			m_page = empty ? 1 : 0;
 		if( m_page >= 0 )
 			m_page_id = m_pages[ static_cast< std::size_t >( m_page ) ].m_id;
 	}
@@ -350,8 +357,13 @@ namespace p2sr::settings {
 		}
 
 		// every section of the page under its heading; on Mods each mod (or the one shown) under its name,
-		// with its sections under theirs.
+		// with its sections under theirs. the favourites have no headings.
 		const std::size_t layout = m_layouts[ static_cast< std::size_t >( m_page ) ];
+		if( layout == favourites_page ) {
+			for( const listed_row_t& row : favourite_rows( ) )
+				add_listed( row );
+		}
+
 		for( const section_key_t& key : sections_on( layout ) ) {
 			if( m_section_count >= max_sections )
 				break;
@@ -470,7 +482,7 @@ namespace p2sr::settings {
 		rebuild( );
 		jump( 0, -1, true );
 
-		return m_page >= 0 && m_section_count > 0;
+		return m_page >= 0 && !empty( );
 	}
 
 	bool SettingsModel::select( std::size_t section, bool instant ) {
@@ -614,13 +626,16 @@ namespace p2sr::settings {
 		if( listed.m_old_names )
 			keywords += std::string{ " " } + listed.m_old_names;
 
+		// what it does, when the entry says something else in its place.
+		if( entry.m_description )
+			keywords += std::string{ " " } + row.m_description;
+		else
+			entry.m_description = row.m_description;
+
 		// its values by place, for the search's "Changed by place".
 		const setting_id_t place = place_setting( listed.m_id );
 		if( m_row_menu && place != invalid_setting && !tool( listed.m_id ) )
 			m_row_menu( m_row_menu_context, place, row.m_tag, sizeof( row.m_tag ) );
-
-		if( !entry.m_description )
-			entry.m_description = row.m_description;
 
 		entry.m_label    = row.m_label;
 		entry.m_keywords = keywords.c_str( );

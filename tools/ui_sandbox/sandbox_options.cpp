@@ -22,7 +22,7 @@ namespace p2sr::sandbox {
 		    "  --wait S, --width W, --height H   capture delay and window size\n"
 		    "  --game DIR                  Portal 2 folder (Linux; also P2SR_GAME)\n"
 		    "  --mid WHAT                  change just before the capture: dropdown|toast|hover X Y|close|section "
-		    "NAME|keys LIST|menu NAME|row NAME\n"
+		    "NAME|keys LIST|menu NAME [X]|row NAME\n"
 		    "  --hud [layout|coop|long]    the HUD; --hud-editor [state]; --hud-option A B C; --hud-element DOC\n"
 		    "  --badge STATE               run badge: legal|fixes|modpacks|mods|both|plugins|cheats|...\n"
 		    "  --compare pb|best|wr        what the HUD splits compare against\n"
@@ -366,8 +366,10 @@ namespace p2sr::sandbox {
 				options.m_mid_section = arguments.take( );
 			else if( options.m_mid == "keys" && arguments.more( ) )
 				options.m_mid_keys = arguments.take( );
-			else if( options.m_mid == "menu" && arguments.more( ) )
+			else if( options.m_mid == "menu" && arguments.more( ) ) {
 				options.m_mid_menu = arguments.take( );
+				options.m_mid_x    = arguments.more( ) && arguments.peek( )[ 0 ] != '-' ? arguments.take_number( ) : -1;
+			}
 			else if( options.m_mid == "row" && arguments.more( ) )
 				options.m_mid_row = arguments.take( );
 			else if( options.m_mid == "hover" && arguments.more( 2 ) ) {

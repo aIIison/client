@@ -398,7 +398,8 @@ namespace p2sr::custom_actions {
 			return false;
 
 		return contains_without_case( row.m_label.c_str( ), m_query ) ||
-		       contains_without_case( row.m_where.c_str( ), m_query );
+		       contains_without_case( row.m_where.c_str( ), m_query ) ||
+		       contains_without_case( row.m_description.c_str( ), m_query );
 	}
 
 	void CustomActionsPage::publish_picks( ) {

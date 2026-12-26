@@ -137,6 +137,7 @@ namespace p2sr::workshop {
 		m_given_out.clear( );
 		m_early.clear( );
 		m_deletion = deletion_t::none;
+		m_told     = false;
 		m_again    = false;
 		m_revision = 0;
 	}

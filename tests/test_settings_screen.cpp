@@ -191,7 +191,10 @@ namespace p2sr::tests {
 			       popup_top( 600.0f, 640.0f, 4.0f, 200.0f, 720.0f, 12.0f ) == 396.0f &&
 			       popup_top( 300.0f, 340.0f, 4.0f, 500.0f, 720.0f, 12.0f ) == 208.0f &&
 			       popup_top( 300.0f, 340.0f, 4.0f, 800.0f, 720.0f, 12.0f ) == 12.0f &&
-			       popup_top( 500.0f, 504.0f, 4.0f, 204.0f, 720.0f, 12.0f ) == 504.0f;
+			       popup_top( 500.0f, 504.0f, 4.0f, 204.0f, 720.0f, 12.0f ) == 504.0f &&
+			       popup_left( 300.0f, 260.0f, 1280.0f, 12.0f ) == 300.0f &&
+			       popup_left( 1200.0f, 260.0f, 1280.0f, 12.0f ) == 1008.0f &&
+			       popup_left( 5.0f, 260.0f, 1280.0f, 12.0f ) == 12.0f;
 		}
 
 		// the scroll spy: which section a scroll position shows, where
@@ -972,11 +975,11 @@ namespace p2sr::tests {
 			if( !screen.install( ) || !about.install( config, screen, version( ), folder ) )
 				return false;
 
-			// both are kept, and the rows are General's.
+			// both are kept, and the rows are General's, the page after the empty Favourites.
 			const bool shown = std::string( about.version( ) ) == std::string{ "P2SR Client " } + version( ) &&
 			                   std::strcmp( about.folder( ), folder ) == 0;
-			screen.show_list_page( 0 );
-			const bool page = screen.model( ).page_count( ) == 1 &&
+			screen.show_list_page( 1 );
+			const bool page = screen.model( ).page_count( ) == 2 &&
 			                  settings_outline( screen.model( ) ).find( "0:About|2:P2SR Client " ) != std::string::npos;
 
 			const std::size_t rows  = *screen.model( ).row_count( );
@@ -1004,23 +1007,24 @@ namespace p2sr::tests {
 			const bool spied = screen.subsection( video ) == 2 && screen.page_jump( video ).m_serial == to.m_serial;
 
 			// Page Up and Page Down past a page's ends: the page before at
-			// its last sub-section (the list's last page before the first
-			// page), the one after at its first; nothing past the last.
+			// its last sub-section (the empty favourites before the first
+			// page), the one after at its first.
 			const bool counted = screen.set_page_sections( "video", 3 ) && !screen.set_page_sections( "none", 1 );
 			const bool back    = screen.turn_from( "audio", -1 ) && ui.showing( "sample_video" ) &&
 			                  !ui.showing( "sample_mods" ) && screen.subsection( video ) == 2 &&
 			                  screen.page_jump( video ).m_section == 2 && screen.page_jump( video ).m_instant;
 			const bool on = screen.turn_from( "video", 1 ) && ui.showing( "sample_mods" ) &&
-			                screen.subsection( mods ) == 0 && !screen.turn_from( "none", 1 ) &&
-			                !screen.turn_from( "video", -1 );
+			                screen.subsection( mods ) == 0 && !screen.turn_from( "none", 1 );
+			const bool top = screen.turn_from( "video", -1 ) && screen.model( ).page( ) == 0 &&
+			                 screen.model( ).lists_favourites( 0 ) && screen.model( ).empty( );
 			const bool list = screen.turn_from( "audio", 1 ) && ui.showing( settings::SettingsScreen::screen_id ) &&
 			                  std::strcmp( screen.model( ).pages( )[ screen.model( ).page( ) ].m_id, "hud" ) == 0 &&
 			                  screen.model( ).selected( ) == 0;
-			const bool walked = jumps && spied && counted && back && on && list;
+			const bool walked = jumps && spied && counted && back && on && top && list;
 
 			if( !walked )
-				std::printf( "\n  jumps=%d spied=%d counted=%d back=%d on=%d list=%d\n", jumps, spied, counted, back,
-				             on, list );
+				std::printf( "\n  jumps=%d spied=%d counted=%d back=%d on=%d top=%d list=%d\n", jumps, spied, counted,
+				             back, on, top, list );
 
 			return walked;
 		}

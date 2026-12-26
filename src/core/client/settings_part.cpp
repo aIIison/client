@@ -237,19 +237,12 @@ namespace p2sr {
 		menu.m_offers     = settings_callback< &SettingsPart::row_offers >;
 		menu.m_place      = settings_callback< &SettingsPart::list_place >;
 		menu.m_edit_place = settings_callback< &SettingsPart::edit_place >;
+		menu.m_favourite  = settings_callback< &SettingsPart::m_settings, &settings::SettingsScreen::turn_favourite >;
 		menu.m_bind       = settings_callback< &SettingsPart::bind_row >;
 		menu.m_bound      = settings_callback< &SettingsPart::bound_keys >;
 		menu.m_unbind     = settings_callback< &SettingsPart::unbind_row >;
 
 		m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &m_feature_settings, menu );
-	}
-
-	std::string SettingsPart::row_name( setting_id_t row ) const {
-		if( settings::game_row( row ) )
-			return m_game_options.model( ).name_of( row - settings::game_row_base );
-
-		const setting_info_t* info = m_client->config( ).info( row );
-		return info ? info->m_name : "";
 	}
 
 	std::uint32_t SettingsPart::row_offers( setting_id_t row ) {
@@ -277,7 +270,7 @@ namespace p2sr {
 			return;
 		}
 
-		const std::string name = row_name( setting );
+		const std::string name = m_settings.model( ).row_name( setting );
 		if( name.empty( ) )
 			return;
 
@@ -286,7 +279,7 @@ namespace p2sr {
 	}
 
 	bool SettingsPart::bound_keys( setting_id_t setting, settings::bind_kind_t kind, char* keys, std::size_t size ) {
-		const std::string name = row_name( setting );
+		const std::string name = m_settings.model( ).row_name( setting );
 		if( name.empty( ) )
 			return false;
 
@@ -302,7 +295,7 @@ namespace p2sr {
 
 	// takes a bind the row's menu made off its keys.
 	bool SettingsPart::unbind_row( setting_id_t setting, settings::bind_kind_t kind ) {
-		const std::string name = row_name( setting );
+		const std::string name = m_settings.model( ).row_name( setting );
 		if( name.empty( ) )
 			return false;
 

@@ -51,11 +51,12 @@ namespace p2sr::custom_actions {
 		// a Settings row a player sets with a switch, a number or a list;
 		// false for any other.
 		bool setting_row( const Config& config, setting_id_t setting, const setting_info_t& info, step_row_t& row ) {
-			row.m_kind  = step_kind_t::setting;
-			row.m_row   = info.m_name;
-			row.m_label = info.m_label;
-			row.m_where = setting_where( info );
-			row.m_value = saved_text( config, setting, info );
+			row.m_kind        = step_kind_t::setting;
+			row.m_row         = info.m_name;
+			row.m_label       = info.m_label;
+			row.m_where       = setting_where( info );
+			row.m_description = info.m_description ? info.m_description : "";
+			row.m_value       = saved_text( config, setting, info );
 
 			// the control its value has; a type without one can't be a step.
 			switch( info.m_type ) {
@@ -98,10 +99,11 @@ namespace p2sr::custom_actions {
 
 			settings::row_t shown{ };
 			options.fill_row( option, shown );
-			row.m_kind  = step_kind_t::option;
-			row.m_row   = name;
-			row.m_label = shown.m_label;
-			row.m_where = place_of( section->m_page, section->m_label );
+			row.m_kind        = step_kind_t::option;
+			row.m_row         = name;
+			row.m_label       = shown.m_label;
+			row.m_where       = place_of( section->m_page, section->m_label );
+			row.m_description = shown.m_description;
 
 			if( shown.m_type == static_cast< std::int32_t >( setting_type_t::toggle ) ) {
 				row.m_value_kind = value_kind_t::toggle;
@@ -129,11 +131,12 @@ namespace p2sr::custom_actions {
 			if( !name || name[ 0 ] != '+' || std::strncmp( name, "+p2sr_", 6 ) == 0 )
 				return false;
 
-			row.m_kind       = step_kind_t::game_action;
-			row.m_value_kind = value_kind_t::game_action;
-			row.m_row        = name;
-			row.m_label      = shown.m_label;
-			row.m_where      = place_of( settings::controls_page, "Game action" );
+			row.m_kind        = step_kind_t::game_action;
+			row.m_value_kind  = value_kind_t::game_action;
+			row.m_row         = name;
+			row.m_label       = shown.m_label;
+			row.m_where       = place_of( settings::controls_page, "Game action" );
+			row.m_description = shown.m_description;
 
 			return true;
 		}

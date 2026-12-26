@@ -21,6 +21,9 @@ namespace p2sr::settings {
 		// an option by its cvar. false when the game doesn't have it.
 		virtual bool find_row( const char* name, std::size_t& option ) const noexcept = 0;
 
+		// its cvar.
+		virtual const char* name_of( std::size_t option ) const noexcept = 0;
+
 		// its texts, its value and how it stands.
 		virtual void fill_row( std::size_t option, row_t& row ) const = 0;
 

@@ -27,14 +27,16 @@ namespace p2sr::settings {
 	};
 
 	// what a row's menu offers, as bits: "only in…" conditions (a custom action's), a toggle bind, binds that hold it
-	// on or off, a number's binds, which toggle between two values or hold one of them, and a Settings row's values by
-	// place (row_places.h).
+	// on or off, a number's binds, which toggle between two values or hold one of them, a Settings row's values by
+	// place (row_places.h), and going on the Favourites page or off it.
 	namespace row_offer {
 		inline constexpr std::uint32_t conditions{ 1u << 0 };
 		inline constexpr std::uint32_t toggle_bind{ 1u << 1 };
 		inline constexpr std::uint32_t hold_binds{ 1u << 2 };
 		inline constexpr std::uint32_t value_bind{ 1u << 3 };
 		inline constexpr std::uint32_t places{ 1u << 4 };
+		inline constexpr std::uint32_t add_favourite{ 1u << 5 };
+		inline constexpr std::uint32_t remove_favourite{ 1u << 6 };
 	}
 
 	// a tool's row: it does what the tool's bind does, so the menu works with nothing bound. switching it runs
@@ -94,6 +96,7 @@ namespace p2sr::settings {
 		bool m_focused;    // the keyboard's row (focus), while the keyboard is in use
 		bool m_folded;     // under an Advanced row that is closed, or under a switch that isn't set for it
 		bool m_slider;     // a number with a slider before its field, in place of - and +
+		bool m_favourite;  // on the Favourites page too: a star beside its label
 
 		// its value as a number.
 		float m_number;
@@ -172,6 +175,24 @@ namespace p2sr::settings {
 		GameRows* game_rows( ) const noexcept {
 			return m_game_rows;
 		}
+
+		// the setting that keeps the favourites' names. until it is set there is no Favourites page. the caller
+		// rebuilds.
+		void set_favourites( setting_id_t setting ) noexcept {
+			m_favourites = setting;
+		}
+
+		// whether a row is a favourite; turn_favourite makes it one, or takes it off the page.
+		bool favourite( setting_id_t row ) const;
+		void turn_favourite( setting_id_t row );
+
+		// the Favourites page, by its place in pages( ): rows of the other pages, without headings.
+		bool lists_favourites( std::size_t page ) const noexcept {
+			return page < m_page_count && m_layouts[ page ] == favourites_page;
+		}
+
+		// a row's setting or cvar by name; "" for an Advanced row.
+		std::string row_name( setting_id_t row ) const;
 
 		// rebuilds the pages, the page's sections and its rows from the
 		// config, the selected page and the capture state.
@@ -257,9 +278,14 @@ namespace p2sr::settings {
 			return m_sections.data( );
 		}
 
-		// the live count RML reads; stable address.
+		// the live count RML reads; stable address. the favourites have rows without sections.
 		const std::size_t* section_count( ) const noexcept {
 			return &m_section_count;
+		}
+
+		// the page has no rows, as the favourites before the first one.
+		bool empty( ) const noexcept {
+			return m_count == 0;
 		}
 
 		// edits; each saves the config. false for an unknown id, a wrong type or a value the setting doesn't accept. a
@@ -502,7 +528,12 @@ namespace p2sr::settings {
 		std::vector< listed_row_t > panel_rows( const std::string& section ) const;
 		std::vector< listed_row_t > layout_rows( const layout_section_t& section ) const;
 		std::vector< listed_row_t > own_rows( const section_key_t& key ) const;  // those no layout names
+		std::vector< listed_row_t > favourite_rows( ) const;                     // every page's
 		bool                        client_row_shown( setting_id_t setting ) const;
+
+		// where a row's name is among the favourites'; npos for one that isn't.
+		std::size_t favourite_place( setting_id_t row ) const;
+		bool        can_be_favourite( setting_id_t row ) const;
 
 		void entries_on( std::size_t layout, search_add_fn_t add, void* sink ) const;
 		void add_entry( const listed_row_t& listed, search_entry_t entry, search_add_fn_t add, void* sink ) const;
@@ -562,6 +593,7 @@ namespace p2sr::settings {
 		session_where_t m_where{ true, true, true, true, true };
 		bool            m_own_pages{ };
 		GameRows*       m_game_rows{ };
+		setting_id_t    m_favourites{ invalid_setting };
 
 		// the rows, and how many the list keeps.
 		std::array< row_t, max_rows > m_rows{ };
