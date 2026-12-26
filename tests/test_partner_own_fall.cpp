@@ -560,12 +560,15 @@ namespace p2sr::tests {
 
 		// where it goes back to with a pair of its own that is gone, shot at 610 and 630, which only the runner needs still.
 		std::int32_t kept_target( bool used ) {
-			replay_demo_t demo                    = kept_run( thing_kind_t::portals );
-			demo.m_ties[ 0 ].m_touch.m_gates[ 0 ] = pair_gate( "one", 1, 1, 610, 0.0f );
-			demo.m_ties[ 0 ].m_touch.m_gates[ 1 ] = pair_gate( "two", 1, 2, 630, 1000.0f );
-			demo.m_ties[ 0 ].m_touch.m_first      = 670;
-			demo.m_ties[ 0 ].m_touch.m_last       = 671;
-			demo.m_ties[ 0 ].m_block              = 661;
+			replay_demo_t demo = kept_run( thing_kind_t::portals );
+			demo.m_gates       = { pair_gate( "one", 1, 1, 610, 0.0f ), pair_gate( "two", 1, 2, 630, 1000.0f ) };
+
+			tie_t& tie               = demo.m_ties[ 0 ];
+			tie.m_touch.m_gates[ 0 ] = demo.m_gates[ 0 ];
+			tie.m_touch.m_gates[ 1 ] = demo.m_gates[ 1 ];
+			tie.m_touch.m_first      = 670;
+			tie.m_touch.m_last       = 671;
+			tie.m_block              = 661;
 			fall_rig_t rig( demo );
 			rig.play( 1000, released_on );
 
