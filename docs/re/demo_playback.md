@@ -659,12 +659,13 @@ The client blocks them the way SourceAutoRecord's `sar_demo_blacklist` does (stu
 - **Signature (Windows / Linux):** none new; it rides on `read_console_command_call`.
 - **How found:** no new analysis; the case's pseudocode from "Starting a demo aligned" (evidence
   `ev_a110d51e582d`, `ev_239fc4da43ff`, `ev_73bbbdca6844`, `ev_335c51140aeb`).
-- **Behaviour in game (Windows):** `tests/game/demo_commands.cfg` records a challenge mode attempt
-  that runs `echo p2sr_demo_commands_allowed` and `sensitivity 7.25`, sets `sensitivity 3` and
-  plays the demo with the default setting. After `Playing demo from …` the log shows the marker
-  again, `[p2sr] demo: blocked its command "sensitivity 7.25"`, and `"sensitivity" = "3"`.
+- **Behaviour in game:** `tests/game/demo_commands.cfg` records a challenge mode attempt that runs
+  `echo p2sr_demo_marker` and `sensitivity 7.25`, sets `sensitivity 3` and plays the demo with the
+  default setting, which blocks every command. After `Playing demo from …` the log shows
+  `[p2sr] demo: blocked its command` once for each of the two, and `"sensitivity" = "3"`. Run on
+  Linux (#2088); the Windows run is from when the default blocked only the list.
 - **Confidence:** static for the call, observed in game for the block.
-- **Status:** Windows done; Linux with #553 (the filter is ready, the call site isn't known there).
+- **Status:** done on Windows and Linux.
 - **Risks:** a line longer than the client's 1 KiB buffer with a blocked statement in it is
   dropped whole rather than run in part; the engine's own buffer is 1 KiB, so this can't happen.
 
