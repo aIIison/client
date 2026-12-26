@@ -453,15 +453,13 @@ namespace p2sr::tests {
 
 		// -- where nothing is timed --
 
-		// any other map, coop, challenge mode and a demo.
+		// any other map, a map for one with a partner, challenge mode and a demo.
 		bool test_workshop_untimed( ) {
 			workshop_rig_t rig;
 			const bool     campaign = rig.untimed( "sp_a1_intro1" );
 
 			rig.m_state.m_coop_role = coop_role_t::host;
 			const bool host         = rig.untimed( );
-			rig.m_state.m_coop_role = coop_role_t::guest;
-			const bool guest        = rig.untimed( );
 			rig.m_state.m_coop_role = coop_role_t::none;
 
 			// a coop map that somebody starts alone.
@@ -483,7 +481,58 @@ namespace p2sr::tests {
 			rig.end( 100 );
 			const bool stops = !rig.listens( );
 
-			return all_checks( "workshop untimed", { campaign, host, guest, alone, challenge, demo, timed, stops } );
+			return all_checks( "workshop untimed", { campaign, host, alone, challenge, demo, timed, stops } );
+		}
+
+		// a map for two: its time begins once both players are there, and it has a PB of its own kind.
+		bool test_workshop_coop_host( ) {
+			workshop_rig_t rig;
+			rig.m_coop_map          = true;
+			rig.m_state.m_coop_role = coop_role_t::host;
+
+			rig.start( 70 );
+			rig.m_events.dispatch( coop_level_resume_event_t{ first_map, 170 } );
+			rig.frame( 180, far_away );
+			rig.relay( 1170 );
+			const bool timed = rig.last( ).m_ticks == 1000 && rig.last( ).m_coop && rig.last( ).m_shown && rig.last( ).m_saved;
+			rig.end( 1300 );
+			rig.reopen_store( );
+
+			chamber_stats_t coop{ };
+			chamber_stats_t alone{ };
+			chamber_stats_t either{ };
+			const bool      kept  = rig.m_store.chamber( first_map, workshop::coop_category, coop ) && coop.m_pb_ticks == 1000;
+			const bool      apart = !rig.m_store.chamber( first_map, workshop::category, alone );
+			const bool      found = workshop::read_stats( rig.m_store, first_map, either ) && either.m_pb_ticks == 1000;
+
+			return all_checks( "workshop coop host", { timed, kept, apart, found } );
+		}
+
+		// a guest's game sees no end, so the host's client says when it was.
+		bool test_workshop_coop_guest( ) {
+			workshop_rig_t             rig;
+			const coop::workshop_end_t end{ 1000, 0, true, true };
+			const bool                 nothing = !rig.m_run.host_finished( end );
+
+			rig.m_state.m_coop_role = coop_role_t::guest;
+			rig.start( 70 );
+			rig.frame( 80, far_away );
+			const bool told  = rig.m_run.host_finished( end ) && rig.m_shown.size( ) == 1;
+			const bool saved = rig.last( ).m_ticks == 1000 && rig.last( ).m_saved && rig.last( ).m_can_go_on;
+			rig.end( 1200 );
+			rig.reopen_store( );
+
+			// what kept the host's attempt from counting keeps this one too.
+			rig.start( 70 );
+			const bool cheated = rig.m_run.host_finished( { 900, 1, true, false } ) && !rig.last( ).m_saved &&
+			                     rig.last( ).m_previous_pb == 1000;
+			rig.end( 1200 );
+
+			// another level loads at once: no panel.
+			rig.start( 70 );
+			const bool hidden = rig.m_run.host_finished( { 1100, 0, false, false } ) && rig.m_shown.size( ) == 2;
+
+			return all_checks( "workshop coop guest", { nothing, told, saved, cheated, hidden } );
 		}
 
 		// a demo of the map doesn't go on with the attempt before it.
@@ -921,6 +970,8 @@ namespace p2sr::tests {
 		    { "workshop not counting", test_workshop_not_counting },
 		    { "workshop pb", test_workshop_pb },
 		    { "workshop untimed", test_workshop_untimed },
+		    { "workshop coop host", test_workshop_coop_host },
+		    { "workshop coop guest", test_workshop_coop_guest },
 		    { "workshop demo between", test_workshop_demo_between },
 		    { "workshop no room", test_workshop_no_room },
 		    { "workshop change of level", test_workshop_change_level },

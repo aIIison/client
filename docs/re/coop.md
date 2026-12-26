@@ -1818,6 +1818,27 @@ Checked in IDA on `matchmaking.so` and `client.so` (Dec 2026), and `client.dll` 
 - **Confidence:** high. **Risks:** a missing function takes the workshop maps out of the lobby, and Play starts them in split
   screen.
 
+### The end of a coop workshop map
+
+- **What the map does** (seen in split screen and with a real guest on the puzzle maker map `1767141050`): with both
+  players at the exit, `coopman_exit_level` triggers `@relay_pti_level_end`, and `@vote` runs `callvote( )`. Once they are
+  sucked in, `rl_start_exit_finished` starts the transition video (`playvideo_end_level_transition`, on both players: our
+  `coop_level_transition`), and its `client_command` runs `cc_playnextcoopmap`, which this build of the game doesn't
+  have ("Unknown command"). So without the match session's own manager nothing leads on.
+- **Only the host sees it:** entity inputs run on the server. `WorkshopRun` finds the end there, and the host's client
+  sends `p2sr_coop_sync workshop end <ticks> <reasons> <shown> <goes on>`: the attempt's time, what kept it from counting
+  (bits of `run_mode::reason_t`), whether the panel opens, and whether there is still a picture to go on with. Both
+  players store that time, each as their own PB, and each one's demo ends there.
+- **The time** begins at `coop_level_resume`, when both players are in, and is the host's.
+- **Next map:** `workshop has <number>` asks whether the guest has the map; it answers
+  `cmd p2sr_coop_ask workshop has <number> <0 or 1>`. The host's Next map works only after a 1, and is a `changelevel`.
+- **The guest acts in its next frame,** not inside the host's line: a command that runs there is refused
+  ("FCVAR_SERVER_CAN_EXECUTE prevented server running command"), and so were its panel's pause and its answer.
+- **A partner on the stock game** is sent neither. The rating window of its own game comes from
+  `Command::ActivateRateMapUI` (read in `client.so` `0x00BE0610`, not tried: it needs two accounts).
+- **Tests:** `tests/game/workshop_finish_coop.cfg` (split screen) and the pair `coop_workshop_end_host.cfg` and
+  `coop_workshop_end_guest.cfg`: the same time and panel for both, Restart by the guest, the next map for both.
+
 ## Solo Co-op's robot switch (#401)
 
 ### `in_forceuser` (client cvar)

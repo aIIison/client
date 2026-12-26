@@ -172,6 +172,7 @@ namespace p2sr {
 		engine.set_coop_ask_listener( &coop::Link::ask_listener, &m_coop_link );
 
 		connect_spawn_fix( );
+		connect_workshop_partner( );
 
 		// the host's mode.
 		m_coop_link.set_mode_listener( member_callback< &Client::apply_mode >, m_client );

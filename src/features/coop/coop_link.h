@@ -8,6 +8,7 @@
 #include "run_id.h"
 #include "store.h"
 #include "run/timer.h"
+#include "workshop_partner.h"
 
 #include <array>
 #include <atomic>
@@ -323,6 +324,15 @@ namespace p2sr::coop {
 			m_swap_context  = context;
 		}
 
+		// a coop workshop map's end and its Next map (workshop_partner.h), with the link's own row on or off: a line to
+		// the guest or to the host, and who takes the other player's.
+		bool send_workshop( const char* message );
+		bool ask_workshop( const char* message );
+
+		void set_workshop_listener( WorkshopPartner* listener ) noexcept {
+			m_workshop = listener;
+		}
+
 		// the coop spawn fix (fixes/coop/coop_spawn.h) rides on it too, with the link's own row on or off:
 		// "spawn <message>" lines from the host, and each side's spawn_setting ("" when unknown).
 		bool        send_spawn( const char* message );
@@ -495,6 +505,7 @@ namespace p2sr::coop {
 		bool receive_other( std::int32_t count, const char* const* arguments, bool& taken );
 		bool guest_take_spawn( std::int32_t count, const char* const* arguments );
 		bool guest_take_swap( std::int32_t count, const char* const* arguments );
+		bool guest_take_workshop( std::int32_t count, const char* const* arguments );
 		void take_reset( const sync_line_t& line );
 		bool guest_attempt_receive( const sync_line_t& line );
 		void guest_take_start( const sync_line_t& line );
@@ -572,14 +583,16 @@ namespace p2sr::coop {
 		link_sources_t   m_sources{ };
 
 		// who is told what the other player asked for.
-		reset_fn_t m_reset_listener{ };
-		void*      m_reset_context{ };
-		swap_fn_t  m_swap_listener{ };
-		void*      m_swap_context{ };
-		swap_fn_t  m_spawn_listener{ };
-		void*      m_spawn_context{ };
-		mode_fn_t  m_mode_listener{ };
-		void*      m_mode_context{ };
+		reset_fn_t       m_reset_listener{ };
+		void*            m_reset_context{ };
+		WorkshopPartner* m_workshop{ };
+
+		swap_fn_t m_swap_listener{ };
+		void*     m_swap_context{ };
+		swap_fn_t m_spawn_listener{ };
+		void*     m_spawn_context{ };
+		mode_fn_t m_mode_listener{ };
+		void*     m_mode_context{ };
 
 		// the restart request: the host's restart, and the guest's taker of the answer.
 		restart_fn_t        m_restart_listener{ };

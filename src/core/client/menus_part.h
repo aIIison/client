@@ -150,6 +150,8 @@ namespace p2sr {
 		bool coop_map( const char* map ) const;
 
 		void next_workshop_map( workshop::next_map_t& next ) const;
+		bool online_host( ) const;
+		void ask_partner_for_next( const workshop::map_t& map, workshop::next_map_t& next ) const;
 		bool play_next_workshop_map( );
 		bool start_next_workshop_map( const char* map, const char* );
 

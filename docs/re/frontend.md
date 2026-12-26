@@ -953,7 +953,8 @@ picture goes black.
 - **Confidence:** observed (static, and in the runs above) on Windows; observed (static) on Linux for the addresses given
   for it.
 - **Status:** verified in game on Windows (`tests/game/workshop_finish.cfg`): the inputs, the times, the pause, the panel,
-  an attempt from a save, and a coop map that is left alone. unverified: Linux in game.
+  an attempt from a save, and a coop map that is started alone. For two players: [coop.md](coop.md), "The end of a
+  coop workshop map". unverified: Linux in game.
 - **Risks:** a map that ends in a way of its own shows no panel, as before. Without the `AcceptInput` hook there is no
   `entity_input`, so no map ends for the client either. When the server's globals can't be read, a level counts as one from
   a save, and its time isn't kept.

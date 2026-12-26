@@ -234,10 +234,11 @@ in challenge mode or in a demo never is one. On any other map a run that is open
 fires, no time counts and nothing splits, until one of its own maps loads. A run that ends with a map ends when the map
 that map leads to (`leads_to`) loads right after it. Leaving to the menu, or loading any other map, doesn't end it.
 
-A workshop map played alone is timed by `WorkshopRun` (`src/features/workshop/workshop_run.cpp`), from the level's start
-to the first input that ends the map (`read_sign( )` in `workshop_end.cpp`). It stores the result in a category of its
-own, and `FinishScreen` (`workshop_finish.cpp`) shows it over the paused map, before the map's own exit fades to black
-([re/frontend.md](re/frontend.md), "The end of a workshop map").
+A workshop map is timed by `WorkshopRun` (`src/features/workshop/workshop_run.cpp`), from the level's start, or in coop
+from when both players are there, to the first input that ends the map (`read_sign( )` in `workshop_end.cpp`). It stores
+the result in a category of its own, `workshop` or `workshop_coop`, and `FinishScreen` (`workshop_finish.cpp`) shows it over the paused map, before the map's own exit fades to black
+([re/frontend.md](re/frontend.md), "The end of a workshop map"). A guest's game sees no such input, so the host's client
+tells it over the coop link (`src/features/coop/workshop_partner.cpp`).
 
 The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`; what it shows in `workshop_view.cpp`, subscriptions, votes
 and Steam's other answers in `workshop_account.cpp`). It holds the list it shows and gets everything from outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions

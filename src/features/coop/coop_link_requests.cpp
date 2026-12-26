@@ -77,6 +77,23 @@ namespace p2sr::coop {
 		return value && std::strcmp( value, answer ) == 0;
 	}
 
+	// ---- a workshop map --------------------------------------------------------------
+
+	bool Link::send_workshop( const char* message ) {
+		return connected( coop_role_t::host ) && send_words( workshop_line_kind, message );
+	}
+
+	bool Link::ask_workshop( const char* message ) {
+		if( !m_sources.m_ask || !connected( coop_role_t::guest ) )
+			return false;
+
+		char      line[ max_coop_line + 1 ];
+		const int written = std::snprintf( line, sizeof( line ), "%s %s", workshop_line_kind, message );
+
+		return written > 0 && static_cast< std::size_t >( written ) < sizeof( line ) &&
+		       m_sources.m_ask( m_sources.m_context, line );
+	}
+
 	// ---- the host swap -------------------------------------------------------------
 
 	bool Link::send_swap( const char* message ) {
@@ -194,6 +211,10 @@ namespace p2sr::coop {
 		// how many requests the guest sent this second.
 		asks_follow_role( );
 		count_asks( event.m_frame_time );
+
+		// what the host said of a workshop map.
+		if( m_workshop )
+			m_workshop->frame( );
 
 		// without a mode to share, only the restart requests are left.
 		if( !m_sources.m_mode ) {
@@ -368,6 +389,8 @@ namespace p2sr::coop {
 			return host_take_teleport( count - 1, arguments + 1 );
 		if( std::strcmp( arguments[ 0 ], savestate_line_kind ) == 0 )
 			return host_take_savestate( count - 1, arguments + 1 );
+		if( std::strcmp( arguments[ 0 ], workshop_line_kind ) == 0 )
+			return m_workshop && m_workshop->take_from_guest( count - 1, arguments + 1 );
 
 		return false;
 	}
