@@ -18,6 +18,7 @@ in the files named in each section.
 | DXVK-native headers | DXVK v3.0.2 | `third_party/dxvk_native_headers/` | zlib (DXVK), LGPL-2.1-or-later (D3D9 headers) |
 | DXVK (binary, Windows) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/` | zlib |
 | DXVK-native (binary, Linux) | 3.0.2 | fetched by `scripts/lib/dxvk.ps1`, never committed; ships as `dxvk/`, its SONAME altered | zlib |
+| Inno Setup (binary, Windows) | 7.1.1 | fetched by `scripts/lib/inno.ps1`, never committed; its installer code is in the setup | Inno Setup License |
 | ChocolateLoading (adapted code) | commit `5a47744` | `src/engine/savestates/` | MIT |
 | Inter (font) | 4.1 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
 | JetBrains Mono (font) | 2.304 | `src/ui/theme/fonts/` | SIL Open Font License 1.1 |
@@ -208,6 +209,20 @@ downloads it when `scripts/install.ps1` or `scripts/package.ps1` runs on Linux.
   DXVK-native"). Nothing else changes. The zlib license allows altered copies when they are
   marked as such, which this entry does.
 - **License:** zlib/libpng license, the same `LICENSE` as the Windows build above.
+
+## Inno Setup 7.1.1 (binary, Windows)
+
+Makes the Windows setup (`scripts/setup.iss`, #1986). Copyright (C) 1997-2026 Jordan Russell, portions
+Copyright (C) 2000-2026 Martijn Laan. https://jrsoftware.org/isinfo.php
+
+- **Fetched from:** https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1, `innosetup-7.1.1-x64.exe`
+  (14,336,568 bytes, SHA-256 `8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0`, which matches the
+  digest GitHub publishes for it).
+- **Verified:** `scripts/lib/inno.ps1` pins the hash and refuses a file that doesn't match.
+- **Bundled:** never committed. The setup and the uninstaller it leaves in the client folder are Inno Setup's own
+  programs around the client's files; the client itself has none of its code.
+- **License:** the Inno Setup License, https://jrsoftware.org/files/is/license.txt: free for any use, with its copyright
+  notice kept.
 
 ## Inter 4.1 (font)
 

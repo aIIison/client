@@ -418,6 +418,11 @@ if(P2SR_POWERSHELL)
     COMMAND ${P2SR_POWERSHELL} -NoProfile -File ${CMAKE_SOURCE_DIR}/scripts/test_install.ps1)
 endif()
 
+# scripts/get.sh installs the newest Linux package and refuses a damaged one (#1986).
+if(UNIX)
+  add_test(NAME get_script COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/test_get.sh)
+endif()
+
 # the native mod the mod loader's tests load (examples/mods/test_mod, task 2.9).
 add_library(test_mod MODULE examples/mods/test_mod/test_mod.c)
 set_target_properties(test_mod PROPERTIES PREFIX "" C_STANDARD 99 C_STANDARD_REQUIRED ON)
