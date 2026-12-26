@@ -217,8 +217,8 @@ Without one, the standard library's headers are precompiled instead (`p2sr_preco
    `release-dry-run-<version>` workflow artifact. Nothing is published.
 3. Write the version's section in `CHANGELOG.md` (`## 0.2.0`, newest first): one short line per
    change a player would notice since the last tag, as **New**, **Changed** and **Fixed**, from
-   `git log --oneline <last tag>..origin/main`. Merge it to `main`; the release notes open with it,
-   and a tag without a section fails the release.
+   `git log --oneline <last tag>..origin/main`. Merge it to `main`; the release notes have it right
+   after the install steps, and a tag without a section fails the release.
 4. Tag `main` and push the tag. The tagged commit's message must not have `[skip ci]` in it, or GitHub
    doesn't start the Release workflow; merge the changelog last, without the mark:
    ```

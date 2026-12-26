@@ -3,8 +3,8 @@
 What changed for players in each release, newest first. Keep it short: one line per change a
 player would notice, grouped as **New**, **Changed** and **Fixed**. Internal work (refactors,
 tests, docs) isn't listed. Whoever cuts a release writes its section from the PRs merged since
-the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes start
-with it, and a tag without a section fails the release.
+the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
+it after the install steps, and a tag without a section fails the release.
 
 ## 0.1.0-beta.13
 

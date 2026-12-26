@@ -191,28 +191,23 @@ jobs:
             case "$GITHUB_REF" in refs/tags/v*) echo "CHANGELOG.md has no section for $version"; exit 1 ;; esac
             echo "(no changelog section for $version)" > ../changes.md
           fi
-          { echo "## What's new"; cat ../changes.md; echo; echo "## Install"; } > ../notes.md
-          cat >> ../notes.md <<EOF
-          P2SR Client $version, a Portal 2 speedrun client for Windows and Linux. Nothing in the Portal 2 folder or in Portal 2's Steam settings is changed: the client runs from its own folder and starts the game itself from its own shortcut.
+          # how to install it comes first and stays this short; the wiki has the rest.
+          cat > ../notes.md <<EOF
+          ## Install
 
-          **Windows:** run \`p2sr-client-$version-setup.exe\`. When Windows says it protected your PC, choose More info, then Run anyway: the file isn't signed. Start the game with the new P2SR Client shortcut.
+          **Windows:** download and run [p2sr-client-$version-setup.exe](https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/p2sr-client-$version-setup.exe). If Windows blocks it, choose **More info**, then **Run anyway**.
 
-          **Linux:** run this in a terminal, or on a Steam Deck (in desktop mode) download \`Install-P2SR-Client.desktop\` and double-click it. Start the game with P2SR Client in the applications menu.
+          **Linux:** run this in a terminal:
 
-              curl -fsSL https://raw.githubusercontent.com/aIIison/client/main/scripts/get.sh | sh
+          \`\`\`sh
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/get.sh | sh
+          \`\`\`
 
-          **By hand:** \`p2sr-client-$version-win32.zip\` and \`p2sr-client-$version-linux-x86.tar.gz\` have the same client. Extract one anywhere, then double-click \`Install.cmd\` or run \`sh install.sh\`.
+          Then start Steam and **P2SR Client**. If you already have the client, it updates itself. [More help](https://github.com/$GITHUB_REPOSITORY/wiki/Install-and-uninstall)
 
-          **In Steam (optional):** add the client to your library with Games > Add a Non-Steam Game to My Library and pick \`p2sr.exe\` (\`p2sr\` on Linux) in the client's folder.
-
-          **Safe mode:** P2SR Client (safe mode), next to the client in the Start menu or applications menu, starts the game with every mod off.
-
-          **Uninstall:** Uninstall P2SR Client in the Start menu (on Linux, \`sh ~/.local/share/p2sr-client/install.sh --uninstall\`). Your settings and runs stay in the user data folder.
-
-          **Mods:** \`p2sr-sdk-$version.zip\` holds the mod SDK, the example mods and their docs.
-
-          **Checksums:** \`sha256sum -c SHA256SUMS.txt\` (or \`Get-FileHash\` on Windows) checks the downloads.
+          ## What's new
           EOF
+          cat ../changes.md >> ../notes.md
           ls -l
 
       # the committed release public key, to check the signature below with.
