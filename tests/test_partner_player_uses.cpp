@@ -784,6 +784,20 @@ namespace p2sr::tests {
 			       expect( rig.went( ) == 1 && rig.m_ends == 1 && !rig.m_failed, "it doesn't end after moving it" );
 		}
 
+		// the same with a pair that its run never takes down, and that only our game had lost.
+		bool test_late_for_lasting( ) {
+			touch_t touch              = touch_of( thing_kind_t::portals );
+			touch.m_end                = -1;
+			touch.m_gates[ 0 ].m_close = -1;
+			try_rig_t rig( door_run( touch, 700, false ) );
+			stand_at_door( rig );
+			const bool waits = rig.went( ) == 1 && stands_at( rig, 700 );
+			rig.make_it( );
+
+			return expect( waits, "it leaves a lasting pair they haven't used yet" ) &&
+			       expect( rig.play_to( way_phase_t::fades_out, 200 ) > 0, "it stands at the door once they used that" );
+		}
+
 		// in the air from the door to past that shot, it can't make it again: the portal is placed for it.
 		bool test_places_lost( ) {
 			replay_demo_t demo = door_run( touch_of( thing_kind_t::portals ), 700, false );
@@ -1202,6 +1216,7 @@ namespace p2sr::tests {
 		    { "partner player uses flies by", test_flies_by },
 		    { "partner player uses got on", test_got_on },
 		    { "partner player uses late again", test_late_again },
+		    { "partner player uses late for lasting", test_late_for_lasting },
 		    { "partner player uses places lost", test_places_lost },
 		    { "partner player uses timed again", test_timed_again },
 		    { "partner player uses still theirs", test_still_theirs },
