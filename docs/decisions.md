@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · betsruner · Follow the Linux audit into the game
+**Decision:** exercise the client in Portal 2 and fix problems the game checks uncover.
+**Means:** use the hidden game runner with Steam signed in. The server plugin check now uses the Linux test profile
+and a temporary probe (#2042).
+
 ### 2026-12-26 · maintainer · A whole AMC run with the recorded partner
 **Decision:** the recorded partner plays whole Cooperative: All Main Courses runs. There it always adapts to the player,
 without the Exact choice, and it behaves like a real coop partner: it recovers from its own mistakes and from the
