@@ -8,12 +8,12 @@
 #include "tests.h"
 
 #include <cmath>
-#include <map>
-#include <cstdio>
-#include <string>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace p2sr::tests {

@@ -59,6 +59,7 @@ namespace p2sr::settings {
 		// a new one, unless there is nothing to show.
 		if( !label || !label[ 0 ] )
 			return true;
+
 		if( !free )
 			return false;
 
@@ -411,6 +412,7 @@ namespace p2sr::settings {
 		const row_tool_t* tool = this->tool( setting );
 		if( !tool || !tool->m_act || locked( setting ) )
 			return false;
+
 		if( action < 0 || action >= static_cast< std::int32_t >( max_row_actions ) )
 			return false;
 
@@ -418,6 +420,7 @@ namespace p2sr::settings {
 		const bool toggles = action == 0 && tool->m_state;
 		if( !toggles && !tool->m_icons[ action ] && !tool->m_labels[ action ] )
 			return false;
+
 		if( action == 1 && tool->m_second_shown && !tool->m_second_shown( tool->m_context ) )
 			return false;
 

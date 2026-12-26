@@ -112,6 +112,7 @@ namespace p2sr::mods {
 			Ui* ui = m_loader->m_services.m_ui;
 			if( !ui )
 				return false;
+
 			if( m_model == invalid_model )
 				m_model = ui->create_model( m_manifest.m_id.c_str( ) );
 

@@ -164,9 +164,8 @@ namespace p2sr::fullgame {
 			m_end_matcher.m_end = end;
 			m_end_matcher.m_matcher.set( rule_set( category.m_ends[ end ] ), m_coop, nullptr );
 		}
-		else {
+		else
 			m_end_matcher.m_matcher.clear( );
-		}
 	}
 
 	void Timer::rule_matcher_t::on_rule( std::int32_t tick ) {
@@ -692,9 +691,8 @@ namespace p2sr::fullgame {
 				finish.m_seconds           = static_cast< double >( ticks ) * static_cast< double >( m_interval );
 				events->dispatch( finish );
 			}
-			else {
+			else
 				events->dispatch( timer_reset_event_t{ timer_kind_t::fullgame, ticks } );
-			}
 		}
 
 		// a reset timer shows zero.

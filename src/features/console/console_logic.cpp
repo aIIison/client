@@ -18,6 +18,7 @@ namespace p2sr::console {
 			const auto byte = static_cast< unsigned char >( lead );
 			if( byte >= 0xF0 )
 				return 4;
+
 			if( byte >= 0xE0 )
 				return 3;
 
@@ -78,6 +79,7 @@ namespace p2sr::console {
 	bool LineEditor::backspace( ) noexcept {
 		if( erase_selection( ) )
 			return true;
+
 		if( m_caret == 0 )
 			return false;
 
@@ -94,6 +96,7 @@ namespace p2sr::console {
 	bool LineEditor::erase( ) noexcept {
 		if( erase_selection( ) )
 			return true;
+
 		if( m_caret >= m_length )
 			return false;
 
@@ -561,6 +564,7 @@ namespace p2sr::console {
 			// the lines below the view, then the view's own.
 			if( walk.m_seen++ < walk.m_request->m_scroll )
 				return true;
+
 			if( walk.m_result.m_rows < walk.m_capacity )
 				format( line, walk.m_rows[ walk.m_result.m_rows++ ] );
 

@@ -58,9 +58,8 @@ namespace p2sr {
 			bridge->m_scene_frame = bridge->m_frame;
 			bridge->m_scene_view  = 0;
 		}
-		else if( !split_screen || bridge->m_scene_view >= 2 ) {
+		else if( !split_screen || bridge->m_scene_view >= 2 )
 			return nullptr;
-		}
 
 		view_matrix_t matrix{ };
 		float         width = 0, height = 0;

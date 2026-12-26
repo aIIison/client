@@ -131,9 +131,8 @@ namespace p2sr::chat {
 		m_history_focus = false;
 
 		// past the text there is no offset: the caret goes to the end.
-		if( button == ui_mouse::right ) {
+		if( button == ui_mouse::right )
 			m_paste = true;
-		}
 		else if( button == ui_mouse::left ) {
 			m_input.place( offset.value_or( console::LineEditor::capacity ), shift );
 			m_drag = drag_t::input;
@@ -157,9 +156,8 @@ namespace p2sr::chat {
 		const std::lock_guard lock{ m_mutex };
 		m_history_focus = true;
 
-		if( button == ui_mouse::right ) {
+		if( button == ui_mouse::right )
 			m_copy = true;
-		}
 		else if( button == ui_mouse::left ) {
 			press_history( row, offset.value_or( 0 ), shift );
 			m_drag = drag_t::history;
@@ -271,6 +269,7 @@ namespace p2sr::chat {
 		Ui& ui = *m_sources.m_ui;
 		if( !ui.available( ) )
 			return false;
+
 		if( !ui.open( screen_id ) && !ui.showing( screen_id ) )
 			return false;
 

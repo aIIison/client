@@ -181,6 +181,7 @@ namespace p2sr::game_options {
 	std::int32_t key_rank( std::int32_t code ) noexcept {
 		if( code >= first_letter && code <= last_letter )
 			return 0;
+
 		if( code >= first_digit && code <= last_digit )
 			return 1;
 

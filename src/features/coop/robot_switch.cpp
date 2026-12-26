@@ -8,8 +8,10 @@ namespace p2sr::coop {
 	const char* switch_refusal( bool splitscreen, bool loading, run_mode_t mode, bool solo_category ) noexcept {
 		if( !splitscreen )
 			return "[p2sr] switch robot: only in splitscreen coop, both robots on this computer";
+
 		if( loading )
 			return "[p2sr] switch robot: not while the level loads";
+
 		if( mode == run_mode_t::run && !solo_category )
 			return "[p2sr] switch robot: in run mode only for Solo Co-op runs; practice mode allows it anywhere";
 

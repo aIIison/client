@@ -347,7 +347,7 @@ namespace p2sr {
 		}
 
 		if( fly )
-			player->m_flGravity( ) = std::numeric_limits< float >::min( );
+			player->m_flGravity( ) = ( std::numeric_limits< float >::min )( );
 
 		return true;
 	}

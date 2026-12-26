@@ -168,9 +168,8 @@ namespace p2sr::recorded_partner {
 			if( m_stand != body_reason_t::none )
 				m_stood += ran;
 		}
-		else {
+		else
 			play_steps( server_tick, ran, player, world );
-		}
 
 		// say what it waits for.
 		if( standing )
@@ -280,7 +279,7 @@ namespace p2sr::recorded_partner {
 			return;
 
 		// are all links there free, and where does the loitering before them begin?
-		std::int32_t loiter = std::numeric_limits< std::int32_t >::min( );
+		std::int32_t loiter = ( std::numeric_limits< std::int32_t >::min )( );
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			if( m_demo.m_links[ index ].m_block != next || m_live[ index ].m_unreadable )
@@ -564,9 +563,8 @@ namespace p2sr::recorded_partner {
 			m_into  = start.m_into;
 			m_aside = start.m_aside;
 		}
-		else {
+		else
 			let_go( step.m_reason, server_tick );
-		}
 
 		return step.m_reason;
 	}

@@ -36,9 +36,8 @@ namespace p2sr::console {
 		m_menu                          = false;
 
 		// past the text there is no offset: the caret goes to the end.
-		if( button == ui_mouse::right ) {
+		if( button == ui_mouse::right )
 			m_paste = true;
-		}
 		else if( button == ui_mouse::left ) {
 			editor( ).place( offset.value_or( LineEditor::capacity ), shift );
 			m_drag = on_filter ? drag_t::filter : drag_t::input;
@@ -106,25 +105,20 @@ namespace p2sr::console {
 		const std::lock_guard lock{ m_mutex };
 		m_menu = false;
 
-		if( std::strcmp( action, "copy" ) == 0 ) {
+		if( std::strcmp( action, "copy" ) == 0 )
 			m_copy = true;
-		}
 		else if( std::strcmp( action, "select_all" ) == 0 ) {
 			m_selection.select_all( );
 			m_output_focus = true;
 		}
-		else if( std::strcmp( action, "paste" ) == 0 ) {
+		else if( std::strcmp( action, "paste" ) == 0 )
 			m_paste = true;
-		}
-		else if( std::strcmp( action, "clear" ) == 0 ) {
+		else if( std::strcmp( action, "clear" ) == 0 )
 			m_clear = true;
-		}
-		else if( std::strcmp( action, "close" ) == 0 ) {
+		else if( std::strcmp( action, "close" ) == 0 )
 			m_close = true;
-		}
-		else if( std::strcmp( action, "newest" ) == 0 ) {
+		else if( std::strcmp( action, "newest" ) == 0 )
 			m_scroll = 0;
-		}
 
 		++m_state_revision;
 	}

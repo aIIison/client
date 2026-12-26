@@ -314,9 +314,8 @@ namespace p2sr::loading {
 			m_bar   = 0.0f;
 			m_shown = 0;
 		}
-		else {
+		else
 			m_motion.carry_on( m_start_us );
-		}
 
 		// head for the first stage.
 		const std::int32_t next = continued_percent( m_base, next_stage_percent( 0, local_server ) );

@@ -56,9 +56,8 @@ namespace p2sr::demos {
 			run.m_ticks  = final_ticks;
 			run.m_offset = demo_ticks > 0 ? final_ticks - demo_ticks : 0;
 		}
-		else if( demo_ticks > 0 ) {
+		else if( demo_ticks > 0 )
 			run.m_ticks = demo_ticks;
-		}
 
 		return run;
 	}

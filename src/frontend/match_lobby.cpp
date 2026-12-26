@@ -360,9 +360,8 @@ namespace p2sr {
 				state.m_phase = lobby_phase_t::failed;
 				copy_text( state.m_error, m_error );
 			}
-			else if( m_joining ) {
+			else if( m_joining )
 				state.m_phase = lobby_phase_t::joining;
-			}
 		}
 
 		follow_coop( found );

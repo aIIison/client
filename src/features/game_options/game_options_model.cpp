@@ -37,8 +37,10 @@ namespace p2sr::game_options {
 
 		if( move == focus_first )
 			return rows[ first ].m_id;
+
 		if( move == focus_last )
 			return rows[ last ].m_id;
+
 		if( at == count )
 			return rows[ move > 0 ? first : last ].m_id;
 
@@ -248,6 +250,7 @@ namespace p2sr::game_options {
 		const option_t& option = options[ index ];
 		if( option.m_kind == option_kind_t::choice )
 			return choose_next( index, steps > 0.0 );
+
 		if( option.m_kind != option_kind_t::number )
 			return false;
 
@@ -454,6 +457,7 @@ namespace p2sr::game_options {
 		float value{ };
 		if( !m_values[ index ].m_present || !default_value( index, value ) )
 			return false;
+
 		if( at_default( index ) )
 			return true;
 

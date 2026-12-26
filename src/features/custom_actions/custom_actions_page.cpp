@@ -59,6 +59,7 @@ namespace p2sr::custom_actions {
 	bool CustomActionsPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_actions || !sources.m_rows )
 			return false;
 
@@ -416,6 +417,7 @@ namespace p2sr::custom_actions {
 			const step_row_t& row = m_step_rows[ index ];
 			if( !matches( row ) )
 				continue;
+
 			if( m_pick_count >= m_picks.size( ) ) {
 				m_more = true;
 				break;
@@ -526,22 +528,18 @@ namespace p2sr::custom_actions {
 	}
 
 	bool CustomActionsPage::escape( ) {
-		if( m_menu.showing( ) ) {
+		if( m_menu.showing( ) )
 			m_menu.close( );
-		}
-		else if( m_picking || m_remap_capture ) {
+		else if( m_picking || m_remap_capture )
 			close_picker( );
-		}
-		else if( m_confirm >= 0 ) {
+		else if( m_confirm >= 0 )
 			cancel_delete( );
-		}
 		else if( m_editing ) {
 			m_editing = 0;
 			publish( );
 		}
-		else {
+		else
 			return false;
-		}
 
 		return true;
 	}

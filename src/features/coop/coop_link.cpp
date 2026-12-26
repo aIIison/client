@@ -253,6 +253,7 @@ namespace p2sr::coop {
 		// is it one of the other lines on this channel?
 		if( bool taken{ }; receive_other( count, arguments, taken ) )
 			return taken;
+
 		if( !linked( coop_role_t::guest ) )
 			return false;
 
@@ -473,6 +474,7 @@ namespace p2sr::coop {
 		// the partner has this one already.
 		if( std::strcmp( value, m_published ) == 0 )
 			return;
+
 		if( m_sources.m_set_setting( m_sources.m_context, pb_setting, value ) )
 			copy_text( m_published, value );
 	}
@@ -491,9 +493,8 @@ namespace p2sr::coop {
 			m_partner_pb          = pb;
 			m_partner_split_count = count;
 		}
-		else {
+		else
 			clear_partner_pb( );
-		}
 	}
 
 	// ---- events --------------------------------------------------------------------

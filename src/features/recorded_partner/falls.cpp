@@ -300,7 +300,7 @@ namespace p2sr::recorded_partner {
 		partner_fall_t* way_from( std::vector< partner_fall_t >& falls, const vector_t& place, float down,
 		                          std::int32_t now, std::int32_t& from ) noexcept {
 			partner_fall_t* way = nullptr;
-			std::int32_t    below{ std::numeric_limits< std::int32_t >::max( ) };
+			std::int32_t    below{ ( std::numeric_limits< std::int32_t >::max )( ) };
 
 			for( partner_fall_t& one : falls ) {
 				if( one.m_ours >= 0 )

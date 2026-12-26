@@ -121,9 +121,8 @@ namespace p2sr::fullgame {
 			copy_text( m_segment_map, map );
 			m_segment_chapter = map_chapter( map );
 		}
-		else if( split ) {
+		else if( split )
 			map_split( map, ticks );
-		}
 
 		copy_text( m_watch_map, map );
 	}

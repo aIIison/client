@@ -222,6 +222,7 @@ namespace p2sr::settings {
 	const char* key_display_name( std::int32_t code ) noexcept {
 		if( code == key_none )
 			return "Not bound";
+
 		if( code < key_none || code > key_last )
 			return nullptr;
 
@@ -231,6 +232,7 @@ namespace p2sr::settings {
 		                                                                                 : nullptr;
 		if( typed && ( !letter || latin( typed ) ) )
 			return typed;
+
 		if( letter )
 			return upper_names[ code - 1 ];
 
@@ -249,10 +251,13 @@ namespace p2sr::settings {
 		// enums.
 		if( key_identifier >= 2 && key_identifier <= 11 )
 			return key_identifier - 1;
+
 		if( key_identifier >= 12 && key_identifier <= 37 )
 			return key_identifier - 1;
+
 		if( key_identifier >= 51 && key_identifier <= 60 )
 			return key_identifier - 14;
+
 		if( key_identifier >= 107 && key_identifier <= 118 )
 			return key_identifier - 15;
 
@@ -279,6 +284,7 @@ namespace p2sr::settings {
 
 		if( wheel != 0 )
 			return wheel < 0 ? key_wheel_up : key_wheel_down;
+
 		if( button >= 0 )
 			return key_from_mouse_button( button );
 

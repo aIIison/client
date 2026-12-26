@@ -472,6 +472,7 @@ namespace p2sr::tests {
 			coop_lobby::build_view( state, false, view );
 			if( !( view.m_campaign && text_is( view.m_status, "Waiting for Wheatley to start the run" ) ) )
 				return false;
+
 			copy_text( state.m_mode, "coop_challenge" );
 			coop_lobby::build_view( state, true, view );
 

@@ -242,9 +242,8 @@ namespace p2sr::hud {
 		std::int32_t  sync = sync_percent( m_jumps.sync( ) );
 
 		// the last jump, or the editor's sample before any.
-		if( m_jumps.landed( ) ) {
+		if( m_jumps.landed( ) )
 			jump = &m_jumps.last( );
-		}
 		else if( sample ) {
 			jump = &sample_jump;
 			sync = sample_sync;

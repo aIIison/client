@@ -249,9 +249,8 @@ namespace p2sr::sar_import {
 
 					skip( line.m_name + " " + line.m_value, why, origin_text( line.m_origin ) );
 				}
-				else {
+				else
 					++m_srconfigs_skipped;
-				}
 
 				continue;
 			}

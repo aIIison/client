@@ -431,9 +431,8 @@ namespace p2sr::tests {
 				return false;
 
 			// a finished run of each: Single Player in 3.00, AMC in 9.00.
-			for( const auto& [ id, ticks ] : { std::pair{ "sp", 180 }, std::pair{ "coop_amc", 540 } } ) {
+			for( const auto& [ id, ticks ] : { std::pair{ "sp", 180 }, std::pair{ "coop_amc", 540 } } )
 				record_run( rig, id, ticks );
-			}
 
 			if( !rig.flush( folder.path( ) ) )
 				return false;

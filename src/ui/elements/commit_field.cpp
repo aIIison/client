@@ -277,9 +277,8 @@ namespace p2sr {
 					event.StopPropagation( );
 					leave_field( target, back );
 				}
-				else if( seen && starts_typing( target, back ) ) {
+				else if( seen && starts_typing( target, back ) )
 					event.StopPropagation( );
-				}
 			}
 
 			// would RmlUi's Tab start typing in a field, from something that isn't a stop itself?

@@ -9,10 +9,10 @@
 #include "ui.h"
 #include "workshop/workshop_run.h"
 
-#include <cstdio>
-#include <string>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {

@@ -23,13 +23,13 @@
 #include "window.h"
 
 #include <cmath>
-#include <cstdio>
-#include <string>
-#include <thread>
-#include <functional>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <functional>
+#include <string>
+#include <thread>
 #include <vector>
 
 #include <RmlUi/Core.h>

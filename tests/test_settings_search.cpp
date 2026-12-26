@@ -8,11 +8,11 @@
 #include "tests.h"
 #include "ui.h"
 
-#include <cstdio>
-#include <string>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace p2sr::tests {
 	namespace {

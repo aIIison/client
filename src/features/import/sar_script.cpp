@@ -125,9 +125,8 @@ namespace p2sr::sar_import {
 				out += '"';
 				++index;
 			}
-			else if( next == '-' ) {
+			else if( next == '-' )
 				++index;
-			}
 			else if( next == '#' ) {
 				out += std::to_string( count );
 				++index;
@@ -341,9 +340,8 @@ namespace p2sr::sar_import {
 			// a SAR alias passes what follows its name on; the game's drops it.
 			body = definition.m_body + " " + join_cfg_words( words, 1 );
 		}
-		else {
+		else
 			body = definition.m_body;
-		}
 
 		m_used_sar    = m_used_sar || definition.m_sar;
 		frame_t inner = frame;

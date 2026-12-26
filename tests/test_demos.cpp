@@ -425,7 +425,7 @@ namespace p2sr::tests {
 		// index holds all of it, also a run's.
 		bool test_long_names( ) {
 			const std::string  map     = "workshop/2488879006770265357/" + std::string( 200, 'm' );
-			const std::int32_t longest = std::numeric_limits< std::int32_t >::max( );
+			const std::int32_t longest = ( std::numeric_limits< std::int32_t >::max )( );
 			const std::string  first   = demos::file_name( map.c_str( ), 1700000000, longest );
 			const std::string  file    = first.substr( 0, first.size( ) - 4 ) + "_99.dem";
 			const std::string  run     = demos::run_folder( "fullgame:sp", 1700000000, longest ) + "/" +

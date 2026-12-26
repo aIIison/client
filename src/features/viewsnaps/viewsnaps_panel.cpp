@@ -435,9 +435,8 @@ namespace p2sr::viewsnaps {
 			for( const snap_route_t& route : m_preview )
 				routes.push_back( &route );
 		}
-		else {
+		else
 			routes = m_sources.m_viewsnaps->map_set( );
-		}
 
 		m_count = 0;
 		for( std::size_t index = 0; index < routes.size( ) && m_count < max_rows; ++index ) {
@@ -614,16 +613,14 @@ namespace p2sr::viewsnaps {
 
 		// Escape goes back a step: a question, the open route, then the panel.
 		if( key == ui_key::escape ) {
-			if( m_confirm >= 0 || m_confirm_reset ) {
+			if( m_confirm >= 0 || m_confirm_reset )
 				cancel_delete( );
-			}
 			else if( m_open_index >= 0 ) {
 				set_open( -1 );
 				refresh( );
 			}
-			else {
+			else
 				close( );
-			}
 
 			return;
 		}

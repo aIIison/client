@@ -40,9 +40,8 @@ namespace p2sr::console {
 			for( std::size_t index = first; index < m_arguments.size( ) && count < suggestion_capacity; ++index )
 				matches[ count++ ] = &m_arguments[ index ];
 		}
-		else {
+		else
 			count = m_completions.match( typed_name( typed ), matches, suggestion_capacity, first );
-		}
 
 		// a row for each; the game's lines are whole, without a value.
 		for( std::size_t index = 0; index < count; ++index ) {

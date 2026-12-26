@@ -232,9 +232,8 @@ namespace p2sr::coop_lobby {
 			if( !open_on( map, campaign, *lobby ) )
 				return false;
 		}
-		else {
+		else
 			follow_session( *lobby );
-		}
 
 		refresh_friends( );
 		refresh( );

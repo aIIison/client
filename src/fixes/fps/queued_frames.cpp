@@ -363,9 +363,8 @@ namespace p2sr {
 		}
 
 		// recording into one of the engine's: that one is current.
-		else if( recording == m_contexts[ 0 ] || recording == m_contexts[ 1 ] ) {
+		else if( recording == m_contexts[ 0 ] || recording == m_contexts[ 1 ] )
 			materials->current_context_index( ) = recording == m_contexts[ 1 ] ? 1 : 0;
-		}
 
 		m_active = false;
 	}

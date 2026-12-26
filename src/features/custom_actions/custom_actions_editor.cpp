@@ -173,6 +173,7 @@ namespace p2sr::custom_actions {
 	bool CustomActionsPage::remap_captured( std::int32_t code ) {
 		if( !m_remap_capture )
 			return false;
+
 		if( code == settings::key_escape ) {
 			end_remap( );
 			m_sources.m_ui->dirty_all( m_model );

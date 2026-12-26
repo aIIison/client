@@ -491,8 +491,10 @@ namespace p2sr::tests {
 		const char* fake_value( void*, const char* name ) {
 			if( equal_without_case( name, "sv_cheats" ) )
 				return "0";
+
 			if( equal_without_case( name, "sv_gravity" ) )
 				return "800";
+
 			if( equal_without_case( name, "name" ) )
 				return "Chell Doe";
 

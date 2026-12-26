@@ -135,6 +135,7 @@ namespace p2sr::modpacks {
 	reload_t reload_kind( const std::string& path ) noexcept {
 		if( in_folder( path, "materials/" ) && ( ends_with( path, ".vmt" ) || ends_with( path, ".vtf" ) ) )
 			return reload_t::material;
+
 		if( sound_file( path ) )
 			return reload_t::sound;
 
@@ -175,6 +176,7 @@ namespace p2sr::modpacks {
 	                   const changes_t& changes, bool loading, bool map_loaded, bool models_reload ) {
 		if( loading )
 			return wait_t::loading;
+
 		if( !map_loaded )
 			return wait_t::none;
 

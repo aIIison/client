@@ -583,9 +583,8 @@ namespace p2sr::update_check {
 			bool cancelled = false;
 
 			// it is waiting already, or it is downloaded now.
-			if( staged == cache.m_latest ) {
+			if( staged == cache.m_latest )
 				result.m_state = update_state_t::staged;
-			}
 			else if( fetched && stage_release( options, release, result.m_install_problem, cancelled ) ) {
 				result.m_state      = update_state_t::staged;
 				result.m_staged_now = true;

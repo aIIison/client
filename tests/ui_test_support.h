@@ -3,11 +3,11 @@
 #include "config.h"
 #include "settings/settings_model.h"
 
-#include <cstdio>
-#include <string>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 #include <RmlUi/Core.h>
 

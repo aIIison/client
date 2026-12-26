@@ -33,24 +33,30 @@ namespace p2sr::coop {
 		// is there a partner on another computer who could swap at all?
 		if( m_frame.m_role == coop_role_t::none )
 			return swap_blocker_t::not_coop;
+
 		if( m_frame.m_partner == coop_partner_t::splitscreen )
 			return swap_blocker_t::splitscreen;
+
 		if( m_frame.m_partner == coop_partner_t::stock )
 			return swap_blocker_t::stock_partner;
 
 		// is this client ready for it?
 		if( !m_enabled )
 			return swap_blocker_t::off;
+
 		if( !complete( ) )
 			return swap_blocker_t::incomplete;
 
 		// can both clients talk about it?
 		if( !m_frame.m_linked )
 			return swap_blocker_t::link_off;
+
 		if( m_frame.m_partner != coop_partner_t::p2sr )
 			return swap_blocker_t::unknown;
+
 		if( m_frame.m_protocol < swap_protocol )
 			return swap_blocker_t::older;
+
 		if( !m_actions.m_steam_id( m_actions.m_context ) )
 			return swap_blocker_t::no_steam_id;
 
@@ -59,12 +65,14 @@ namespace p2sr::coop {
 
 		if( !lobby || lobby->m_role != role )
 			return swap_blocker_t::no_session;
+
 		if( std::strcmp( lobby->m_mode, "coop" ) != 0 && std::strcmp( lobby->m_mode, "coop_challenge" ) != 0 )
 			return swap_blocker_t::wrong_mode;
 
 		// is everyone there, and no swap running?
 		if( m_frame.m_role == coop_role_t::host && !m_frame.m_partner_present )
 			return swap_blocker_t::partner_away;
+
 		if( m_phase != swap_phase_t::idle )
 			return swap_blocker_t::running;
 
@@ -183,9 +191,8 @@ namespace p2sr::coop {
 			notice( "The host swap didn't get through: your partner hosts again and invites you back" );
 			start_joining( true );
 		}
-		else if( waiting || agreed ) {
+		else if( waiting || agreed )
 			finish( "The host swap is off: the coop link to your partner dropped" );
-		}
 
 		// the engine reads a guest's setting only for a name the host has too; a guest clears a value of an
 		// older connection.
@@ -347,9 +354,8 @@ namespace p2sr::coop {
 			m_partner_id = message.m_steam_id;
 			start_hosting( false );
 		}
-		else if( step == swap_step_t::cancel || step == swap_step_t::decline ) {
+		else if( step == swap_step_t::cancel || step == swap_step_t::decline )
 			finish( "The host called the host swap off" );
-		}
 	}
 
 	bool HostSwap::ask( ) {

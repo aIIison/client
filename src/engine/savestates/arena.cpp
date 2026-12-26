@@ -673,9 +673,8 @@ namespace p2sr::savestates::arena {
 				const std::uintptr_t start = address_of( block );
 				g_snapshot_free.push( range_t{ start, start + block_size( block ) } );
 			}
-			else {
+			else
 				block->m_size_flags |= flag_frozen;
-			}
 
 			block = next_block( block );
 		}

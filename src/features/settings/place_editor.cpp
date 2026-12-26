@@ -294,6 +294,7 @@ namespace p2sr::settings {
 		const setting_info_t* row       = info( );
 		if( !exception || !row || m_type == 0 )
 			return;
+
 		if( steps.m_count == 0.0 )
 			return;
 
@@ -353,9 +354,8 @@ namespace p2sr::settings {
 			m_selected = -1;
 			m_choosing = false;
 		}
-		else if( m_selected > static_cast< std::int32_t >( line ) ) {
+		else if( m_selected > static_cast< std::int32_t >( line ) )
 			--m_selected;
-		}
 
 		store( );
 		publish( );

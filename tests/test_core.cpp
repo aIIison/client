@@ -49,6 +49,7 @@ namespace p2sr::tests {
 
 				if( *cursor < '0' || *cursor > '9' )
 					return false;
+
 				while( *cursor >= '0' && *cursor <= '9' )
 					++cursor;
 			}
@@ -130,9 +131,8 @@ namespace p2sr::tests {
 			queue.start( );
 
 			// jobs run in the order they were posted.
-			for( int job = 0; job < 50; ++job ) {
+			for( int job = 0; job < 50; ++job )
 				queue.post( [ &order, job ] { order.push_back( job ); } );
-			}
 
 			queue.flush( );
 			const bool flushed = order.size( ) == 50 && std::is_sorted( order.begin( ), order.end( ) );
@@ -891,9 +891,8 @@ namespace p2sr::tests {
 					shared.pop( );
 					++expected;
 				}
-				else {
+				else
 					std::this_thread::yield( );
-				}
 			}
 
 			producer.join( );

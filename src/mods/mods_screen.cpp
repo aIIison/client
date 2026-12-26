@@ -91,6 +91,7 @@ namespace p2sr::mods {
 	bool ModsScreen::install( const mods_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_status )
 			return false;
 
@@ -184,6 +185,7 @@ namespace p2sr::mods {
 	bool ModsScreen::add_to_settings( settings::SettingsScreen& settings ) {
 		if( !settings.bind_navigation( m_model ) || !settings.bind_search( m_model ) )
 			return false;
+
 		if( !settings.add_page( page_id, "Mods & modpacks", screen_id ) ||
 		    !settings.set_page_sections( page_id, section_count( ) ) )
 			return false;
@@ -312,6 +314,7 @@ namespace p2sr::mods {
 		const auto viewed = static_cast< std::size_t >( m_viewing );
 		if( m_viewing < 0 )
 			return false;
+
 		if( viewed >= m_count || !m_rows[ viewed ].m_settings )
 			return true;
 
@@ -474,6 +477,7 @@ namespace p2sr::mods {
 	void ModsScreen::act_on_focused( std::int32_t key, bool shift ) {
 		if( m_count == 0 )
 			return;
+
 		if( !m_focus_shown ) {
 			focus( m_focus, true );
 			return;
@@ -498,19 +502,16 @@ namespace p2sr::mods {
 	void ModsScreen::escape( ) {
 		settings::SettingsScreen* settings = m_sources.m_settings;
 
-		if( m_confirm ) {
+		if( m_confirm )
 			cancel_quit( );
-		}
-		else if( settings && settings->own_page_key( m_model, page_id, ui_key::escape, false, false ) ) {
+		else if( settings && settings->own_page_key( m_model, page_id, ui_key::escape, false, false ) )
 			return;
-		}
 		else if( m_viewing >= 0 ) {
 			back( );
 			focus( m_focus, true );
 		}
-		else {
+		else
 			close( );
-		}
 	}
 
 	bool ModsScreen::open_settings( std::int32_t index, setting_id_t highlight ) {

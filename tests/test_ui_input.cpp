@@ -14,9 +14,9 @@
 #include <RmlUi/Core/Input.h>
 
 #include <cmath>
-#include <cstdio>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 

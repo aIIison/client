@@ -361,9 +361,8 @@ namespace p2sr {
 		// the loader's link to the next layer, which this layer moves on by
 		// one; under the renderer there is none, and the loader comes next.
 		PFN_vkGetInstanceProcAddr next{ };
-		if( !info ) {
+		if( !info )
 			next = g_loader.load( std::memory_order_acquire );
-		}
 		else if( info->u.pLayerInfo ) {
 			next               = info->u.pLayerInfo->pfnNextGetInstanceProcAddr;
 			info->u.pLayerInfo = info->u.pLayerInfo->pNext;

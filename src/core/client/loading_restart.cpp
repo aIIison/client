@@ -83,24 +83,20 @@ namespace p2sr {
 		void resume_screen( Client& client, game_restart::resume_t& resume ) {
 			const MenusPart& menus = client.menus( );
 
-			if( client.ui( ).showing( settings::SettingsScreen::screen_id ) ) {
+			if( client.ui( ).showing( settings::SettingsScreen::screen_id ) )
 				resume.m_screen = settings::SettingsScreen::screen_id;
-			}
-			else if( client.demos( ).m_demos_screen.showing( ) ) {
+			else if( client.demos( ).m_demos_screen.showing( ) )
 				resume.m_screen = demos::DemosScreen::screen_id;
-			}
 			else if( menus.m_practice.showing( ) ) {
 				resume.m_screen = practice::PracticeScreen::screen_id;
 
 				if( menus.m_practice.selected( ) >= 0 )
 					resume.m_chamber = game_maps( )[ menus.m_practice.selected( ) ].m_file;
 			}
-			else if( menus.m_workshop_page.showing( ) ) {
+			else if( menus.m_workshop_page.showing( ) )
 				resume.m_screen = workshop::WorkshopScreen::screen_id;
-			}
-			else if( menus.m_fullgame_menu.showing( ) ) {
+			else if( menus.m_fullgame_menu.showing( ) )
 				resume.m_screen = fullgame::FullgameScreen::screen_id;
-			}
 			else if( menus.m_cm.showing( ) ) {
 				resume.m_screen = cm::CmScreen::screen_id;
 

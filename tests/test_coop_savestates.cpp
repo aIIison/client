@@ -171,6 +171,7 @@ namespace p2sr::tests {
 				const timer::Timer& guest = m_pair.m_guest.m_timer;
 				if( host.ticks( ) != ticks || guest.ticks( ) != ticks || host.state( ) != guest.state( ) )
 					return false;
+
 				if( host.split_count( ) != splits || guest.split_count( ) != splits )
 					return false;
 

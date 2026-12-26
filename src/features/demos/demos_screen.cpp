@@ -536,9 +536,8 @@ namespace p2sr::demos {
 	}
 
 	void DemosScreen::sort_by( sort_t column ) {
-		if( column == sort( ) ) {
+		if( column == sort( ) )
 			m_descending = !m_descending;
-		}
 		else {
 			m_sort       = static_cast< std::int32_t >( column );
 			m_descending = sorts_descending( column );

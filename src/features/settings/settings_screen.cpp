@@ -225,18 +225,14 @@ namespace p2sr::settings {
 			shown_model( ).cancel_capture( );
 			publish( );
 		}
-		else if( m_values.showing( ) ) {
+		else if( m_values.showing( ) )
 			m_values.close( );
-		}
-		else if( m_places.showing( ) ) {
+		else if( m_places.showing( ) )
 			m_places.close( );
-		}
-		else if( m_search.searching( ) ) {
+		else if( m_search.searching( ) )
 			end_search( );
-		}
-		else {
+		else
 			return false;
-		}
 
 		return true;
 	}

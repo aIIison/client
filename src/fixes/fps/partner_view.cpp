@@ -199,9 +199,8 @@ namespace p2sr {
 
 		// with mat_queue_mode 0 there is no queue and rendering is immediate, so the call runs right here, at exactly
 		// the same point.
-		if( sdk::ICallQueue* queue = context->GetCallQueue( ) ) {
+		if( sdk::ICallQueue* queue = context->GetCallQueue( ) )
 			queue->QueueFunctor( call );
-		}
 		else {
 			call->Run( );
 			call->Release( );

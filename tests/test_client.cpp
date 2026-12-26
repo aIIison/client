@@ -455,6 +455,7 @@ namespace p2sr::tests {
 				// a second of frames: the tick saved it, nothing is left.
 				if( !( config.set_toggle( setting, false ) && config.set_toggle( setting, true ) ) )
 					return false;
+
 				frame( 0.5f );
 				frame( 0.6f );
 				if( !( !config.save( ) ) )
@@ -463,6 +464,7 @@ namespace p2sr::tests {
 				// a change the tick hasn't reached goes with the shutdown.
 				if( !( config.set_integer( config.find( "console_height" ), 60 ) ) )
 					return false;
+
 				client.shutdown( );
 			}
 
@@ -663,6 +665,7 @@ namespace p2sr::tests {
 			coop_frame( client, state, coop_role_t::none );
 			if( !( client.feature( feature_t::load_delay ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait ) )
 				return false;
+
 			client.shutdown( );
 
 			return ok;
@@ -787,9 +790,11 @@ namespace p2sr::tests {
 			frame_at( events, state, frame, 260 );
 			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 ) )
 				return false;
+
 			end_level( events, state, frame, 300 );
 			if( !( !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
 				return false;
+
 			load_map( events, state, frame, "sp_a1_wakeup", 400 );
 			if( !( attempt_running( client ) && client.feature( feature_t::crosshair_pixels ) == 32 &&
 			       !client.set_feature( feature_t::crosshair_pixels, 0 ) ) )
@@ -804,6 +809,7 @@ namespace p2sr::tests {
 			load_map( events, state, frame, "sp_a1_intro1", 600 );
 			if( attempt_running( client ) )
 				return false;
+
 			end_level( events, state, frame, 700 );
 			if( !( client.set_feature( feature_t::crosshair_pixels, 0 ) && config.set_integer( scale, 32 ) ) )
 				return false;
@@ -812,9 +818,11 @@ namespace p2sr::tests {
 			load_map( events, state, frame, "sp_a1_wakeup", 800 );
 			if( !( client.feature( feature_t::crosshair_pixels ) == 48 ) )
 				return false;
+
 			end_level( events, state, frame, 900 );
 			if( !( client.feature( feature_t::crosshair_pixels ) == 32 ) )
 				return false;
+
 			client.shutdown( );
 
 			return ok;

@@ -6,13 +6,13 @@
 #include "screen_input.h"
 #include "text.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <algorithm>
 #include <cstring>
-#include <iterator>
 #include <filesystem>
+#include <iterator>
 #include <system_error>
 
 namespace p2sr::sandbox {

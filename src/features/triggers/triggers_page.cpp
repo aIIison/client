@@ -224,6 +224,7 @@ namespace p2sr::triggers {
 	bool TriggersPage::add_to_settings( settings::SettingsScreen& settings ) {
 		if( !settings.bind_navigation( m_model ) || !settings.bind_search( m_model ) )
 			return false;
+
 		if( !settings.add_page( page_id, "Split triggers", screen_id ) ||
 		    !settings.set_page_sections( page_id, section_count ) )
 			return false;

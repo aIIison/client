@@ -136,9 +136,8 @@ namespace p2sr {
 			enable( nv_low_latency2_name );
 			enable( khr_present_id_name );
 		}
-		else {
+		else
 			enable( amd_anti_lag_name );
-		}
 
 		m_info.enabledExtensionCount   = static_cast< std::uint32_t >( m_extensions.size( ) );
 		m_info.ppEnabledExtensionNames = m_extensions.data( );

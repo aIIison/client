@@ -28,6 +28,7 @@ namespace p2sr::modpacks {
 	bool Modpacks::install( const modpacks_sources_t& sources ) {
 		if( m_installed )
 			return true;
+
 		if( !sources.m_config || !sources.m_events || !sources.m_mounts )
 			return false;
 
@@ -463,6 +464,7 @@ namespace p2sr::modpacks {
 			for( const pack_info_t& before : m_packs ) {
 				if( before.m_name != pack.m_name )
 					continue;
+
 				if( pack.m_error.empty( ) )
 					pack.m_error = before.m_error;
 

@@ -205,6 +205,7 @@ namespace p2sr::game_options {
 			std::string           setting;
 			if( m_setting_bind_count >= max_setting_binds )
 				return;
+
 			if( !settings::parse_setting_bind( part.c_str( ), kind, setting ) )
 				continue;
 

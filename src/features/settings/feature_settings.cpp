@@ -51,6 +51,7 @@ namespace p2sr::settings {
 		const feature_info_t& row = feature_table[ index ];
 		if( hold == hold_t::on )
 			return row.m_maximum;
+
 		if( hold == hold_t::off )
 			return 0;
 
@@ -454,6 +455,7 @@ namespace p2sr::settings {
 		const setting_id_t setting = m_ids[ index ];
 		if( m_session && m_session->session( setting ) )
 			return m_session->set( setting, value );
+
 		if( feature_table[ index ].m_maximum <= 1 )
 			return m_config->set_toggle( setting, value != 0 );
 

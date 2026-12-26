@@ -329,9 +329,8 @@ namespace p2sr::recorded_partner {
 		trip_t     trip  = next_trip( demo, tick, world );
 		const bool moved = trip_moved( trip );
 
-		if( moved ) {
+		if( moved )
 			keep_shifts( state, trip );
-		}
 		else {
 			state.m_item = nullptr;
 			state.m_free = false;

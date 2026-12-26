@@ -45,6 +45,7 @@ namespace p2sr::mods {
 			std::size_t consumed = 0;
 			if( !numbers( version, 3, consumed ) )
 				return false;
+
 			if( consumed == version.size( ) )
 				return true;
 
@@ -65,8 +66,10 @@ namespace p2sr::mods {
 		bool valid_relative_path( const std::string& path ) {
 			if( path.empty( ) || path.size( ) > 200 )
 				return false;
+
 			if( path[ 0 ] == '/' || path.find( '\\' ) != std::string::npos )
 				return false;
+
 			if( path.size( ) >= 2 && path[ 1 ] == ':' )
 				return false;
 
@@ -78,6 +81,7 @@ namespace p2sr::mods {
 				const std::string part  = path.substr( start, slash - start );
 				if( part == ".." )
 					return false;
+
 				if( slash == std::string::npos )
 					break;
 
@@ -202,6 +206,7 @@ namespace p2sr::mods {
 			const json::value_t* list{ };
 			if( !read_list( root, key, list, error ) )
 				return false;
+
 			if( !list )
 				return true;
 
@@ -222,6 +227,7 @@ namespace p2sr::mods {
 			const json::value_t* list{ };
 			if( !read_list( root, key, list, error ) )
 				return false;
+
 			if( !list )
 				return true;
 
@@ -386,6 +392,7 @@ namespace p2sr::mods {
 
 		if( !parse_api_version( api_version, manifest, error ) || !parse_run_status( run_status, manifest, error ) )
 			return false;
+
 		if( !parse_platforms( root, manifest, error ) || !parse_native( root, manifest, error ) )
 			return false;
 

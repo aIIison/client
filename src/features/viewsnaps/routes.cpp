@@ -326,9 +326,8 @@ namespace p2sr::viewsnaps {
 		std::error_code   error_code;
 		own_file_t        found = own_file_t::read;
 
-		if( waits ) {
+		if( waits )
 			found = read_own_file( path, file.m_text );
-		}
 		else if( !read_file( path, file.m_text ) ) {
 			const bool there = fs::exists( fs::u8path( path ), error_code ) || error_code;
 			found            = there ? own_file_t::locked : own_file_t::missing;

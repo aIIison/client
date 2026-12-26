@@ -73,6 +73,7 @@ namespace p2sr::chat {
 			const auto byte = static_cast< unsigned char >( *at );
 			if( byte < 0x20u || byte == 0x7Fu )
 				continue;
+
 			if( length + 1 >= capacity )
 				break;
 
@@ -164,6 +165,7 @@ namespace p2sr::chat {
 		const auto  prefix  = std::strlen( command );
 		if( capacity < prefix + 3 )
 			return false;
+
 		if( prefix + ( length - start ) + 2 > capacity )
 			length = start + whole( clean + start, capacity - prefix - 2 );
 

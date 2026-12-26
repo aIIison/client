@@ -262,6 +262,7 @@ namespace p2sr::tests {
 
 			if( rig.m_no_demo == map )
 				return recorded_partner::demo_state_t::no_demo;
+
 			copy_text( path, size,
 			           robot == robot_t::blue && !rig.m_blue_path.empty( ) ? rig.m_blue_path.c_str( )
 			                                                               : rig.m_path.c_str( ) );

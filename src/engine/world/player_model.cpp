@@ -255,7 +255,7 @@ namespace p2sr {
 
 		// the render mode that its alpha counts in.
 		if( sdk::IClientAlphaProperty* alpha = m_entity->GetClientAlphaProperty( ) )
-			alpha->SetRenderFX( 0, see_through_mode, std::numeric_limits< float >::max( ), 0.0f );
+			alpha->SetRenderFX( 0, see_through_mode, ( std::numeric_limits< float >::max )( ), 0.0f );
 
 		find_sequences( );
 		return true;

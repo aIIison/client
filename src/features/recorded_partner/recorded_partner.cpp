@@ -432,9 +432,8 @@ namespace p2sr::recorded_partner {
 				m_replay.save_clock( kept );
 				copy_text( map, max_map_name, m_map );
 			}
-			else {
+			else
 				kept = { };
-			}
 
 			return;
 		}

@@ -150,6 +150,7 @@ namespace p2sr {
 
 		if( !parent || !document || !parent->IsVisible( true ) )
 			return false;
+
 		if( !m_steady( m_context, document ) && !in_shared_part( *parent ) )
 			return false;
 

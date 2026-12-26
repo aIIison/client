@@ -521,6 +521,7 @@ namespace p2sr::modpacks {
 		bool cache_file_of( const std::string& path, const std::string& base ) {
 			if( path == base )
 				return true;
+
 			if( path.compare( 0, base.size( ), base ) != 0 )
 				return false;
 
@@ -610,7 +611,7 @@ namespace p2sr::modpacks {
 					return false;
 				}
 
-				if( offset + bytes.size( ) > std::numeric_limits< std::uint32_t >::max( ) ) {
+				if( offset + bytes.size( ) > ( std::numeric_limits< std::uint32_t >::max )( ) ) {
 					error = "its loose files are more than 4 GB";
 					return false;
 				}

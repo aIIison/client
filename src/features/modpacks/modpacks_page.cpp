@@ -109,6 +109,7 @@ namespace p2sr::modpacks {
 	bool ModpacksPage::install( const page_sources_t& sources ) {
 		if( m_model != invalid_model )
 			return true;
+
 		if( !sources.m_ui || !sources.m_modpacks || !sources.m_off_reason )
 			return false;
 

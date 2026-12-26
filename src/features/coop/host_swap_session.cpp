@@ -114,6 +114,7 @@ namespace p2sr::coop {
 	bool HostSwap::close_session( ) {
 		if( !m_closing )
 			return false;
+
 		if( m_frame.m_role != coop_role_t::none && m_elapsed < off_server_seconds )
 			return true;
 

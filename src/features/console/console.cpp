@@ -254,8 +254,10 @@ namespace p2sr::console {
 	bool Console::open( ) {
 		if( !m_installed || !m_enabled.load( std::memory_order_relaxed ) )
 			return false;
+
 		if( !m_sources.m_log || !m_sources.m_log( m_sources.m_context ) )
 			return false;
+
 		if( m_open )
 			return true;
 
@@ -263,6 +265,7 @@ namespace p2sr::console {
 		Ui& ui = *m_sources.m_ui;
 		if( !ui.available( ) )
 			return false;
+
 		if( !ui.open( screen_id ) && !ui.showing( screen_id ) )
 			return false;
 
@@ -342,6 +345,7 @@ namespace p2sr::console {
 	bool Console::shortcut( std::int32_t code, bool down ) {
 		if( !m_enabled.load( std::memory_order_relaxed ) || !m_have_log.load( std::memory_order_relaxed ) )
 			return false;
+
 		if( !console_key( code ) )
 			return false;
 
@@ -506,9 +510,8 @@ namespace p2sr::console {
 	// the names Tab completes.
 	void Console::refresh_commands( ) {
 		m_completions.clear( );
-		if( m_sources.m_commands ) {
+		if( m_sources.m_commands )
 			m_sources.m_commands( m_sources.m_context, &add_command, &m_completions );
-		}
 
 		m_completions.finish( );
 	}

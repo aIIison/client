@@ -81,6 +81,7 @@ namespace p2sr::custom_actions {
 		bool step_fits( const action_t& action, const step_t& step ) noexcept {
 			if( action.m_steps.size( ) >= CustomActions::max_steps )
 				return false;
+
 			if( step.m_kind == step_kind_t::game_action )
 				return game_action_count( action ) == 0;
 
@@ -190,10 +191,13 @@ namespace p2sr::custom_actions {
 			const bool remap = step.m_kind == step_kind_t::key_remap;
 			if( step.m_kind == step_kind_t::game_action && game_action_count( action ) > 0 )
 				return CustomActions::one_game_action;
+
 			if( action.m_steps.size( ) >= CustomActions::max_steps )
 				return CustomActions::full_steps;
+
 			if( remap && !remappable( step.m_row, step.m_value ) )
 				return CustomActions::no_such_key;
+
 			if( !contains_step( action, step.m_kind, step.m_row ) )
 				return nullptr;
 
@@ -322,6 +326,7 @@ namespace p2sr::custom_actions {
 			action_t action;
 			if( !read_action( item, action ) || id_taken( actions, action.m_id ) )
 				continue;
+
 			if( actions.size( ) < CustomActions::max_actions )
 				actions.push_back( action );
 		}
@@ -369,9 +374,8 @@ namespace p2sr::custom_actions {
 		m_path = folder.empty( ) ? std::string{ } : folder + "/" + file_name;
 		std::string      text;
 		const own_file_t found = m_path.empty( ) ? own_file_t::missing : read_own_file( m_path, text );
-		if( found == own_file_t::locked ) {
+		if( found == own_file_t::locked )
 			m_read_only = true;
-		}
 		else if( found == own_file_t::read ) {
 			json::value_t root;
 			const bool    parsed = json::parse( text.data( ), text.size( ), root );
@@ -658,6 +662,7 @@ namespace p2sr::custom_actions {
 		step_t& step = action->m_steps[ index ];
 		if( step.m_kind != step_kind_t::key_remap || !remappable( key, step.m_value ) )
 			return false;
+
 		if( contains_step( *action, step_kind_t::key_remap, key ) )
 			return false;
 
@@ -783,6 +788,7 @@ namespace p2sr::custom_actions {
 		// a release with nothing to end, or a second key on an action that is held.
 		if( !pressed || ( on && !once ) )
 			return pressed_t::nothing;
+
 		if( !holds( *action ) )
 			return pressed_t::elsewhere;
 

@@ -159,6 +159,7 @@ namespace p2sr::tests {
 			while( std::chrono::steady_clock::now( ) < deadline ) {
 				if( source.take( comments ) )
 					return true;
+
 				if( server.m_finished == finished )
 					break;
 

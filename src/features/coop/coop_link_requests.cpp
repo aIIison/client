@@ -331,6 +331,7 @@ namespace p2sr::coop {
 		restart_answer_t answer{ };
 		if( count != 2 || !arguments[ 0 ] )
 			return false;
+
 		if( !connected( coop_role_t::guest ) || !parse_restart_answer( arguments[ 1 ], answer ) )
 			return false;
 
@@ -380,6 +381,7 @@ namespace p2sr::coop {
 	bool Link::receive_ask( std::int32_t count, const char* const* arguments ) {
 		if( !m_sources.m_events || !connected( coop_role_t::host ) )
 			return false;
+
 		if( count < 1 || !arguments || !arguments[ 0 ] )
 			return false;
 
@@ -387,8 +389,10 @@ namespace p2sr::coop {
 
 		if( std::strcmp( arguments[ 0 ], teleport_line_kind ) == 0 )
 			return host_take_teleport( count - 1, arguments + 1 );
+
 		if( std::strcmp( arguments[ 0 ], savestate_line_kind ) == 0 )
 			return host_take_savestate( count - 1, arguments + 1 );
+
 		if( std::strcmp( arguments[ 0 ], workshop_line_kind ) == 0 )
 			return m_workshop && m_workshop->take_from_guest( count - 1, arguments + 1 );
 
@@ -401,8 +405,10 @@ namespace p2sr::coop {
 	const char* Link::teleport_problem( ) const {
 		if( !m_sources.m_events || !m_sources.m_ask || !connected( coop_role_t::guest ) )
 			return "your host doesn't run P2SR, and only the host's game can move a player";
+
 		if( partner_protocol( ) < coop_teleport_protocol )
 			return "your host's P2SR is older; both players need this version";
+
 		if( m_ask_window_count >= max_asks_per_second )
 			return "more than 10 requests in one second; wait a moment";
 
@@ -460,6 +466,7 @@ namespace p2sr::coop {
 		coop_teleport_answer_t answer{ };
 		if( count != 2 || !arguments[ 0 ] )
 			return false;
+
 		if( !connected( coop_role_t::guest ) || !parse_teleport_answer( arguments[ 1 ], answer ) )
 			return false;
 

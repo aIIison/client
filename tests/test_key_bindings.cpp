@@ -170,6 +170,7 @@ namespace p2sr::tests {
 			const auto found = rows.find( command );
 			if( found == rows.end( ) )
 				return false;
+
 			named.m_label = found->second;
 			named.m_own   = command == "+p2sr_hold slow_walk";
 			named.m_where = command == "p2sr_toggle fullbright" ? "Practice" : "";

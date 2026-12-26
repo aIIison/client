@@ -60,9 +60,8 @@ namespace p2sr::sandbox {
 			map.m_size = static_cast< std::int64_t >( 2 + index * 13 % 90 ) * 1024 * 1024;
 
 			// past the first names, two words and a number.
-			if( index < std::size( names ) ) {
+			if( index < std::size( names ) )
 				map.m_name = names[ index ];
-			}
 			else {
 				map.m_name = std::string( first_words[ index % std::size( first_words ) ] ) + " " +
 				             last_words[ index % std::size( last_words ) ] + " " + std::to_string( index );

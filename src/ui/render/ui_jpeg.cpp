@@ -601,9 +601,8 @@ namespace p2sr {
 					// grey is the brightness alone.
 					const float luma = sample( decoder, 0, x, y );
 
-					if( decoder.m_component_count == 1 ) {
+					if( decoder.m_component_count == 1 )
 						pixel[ 0 ] = pixel[ 1 ] = pixel[ 2 ] = clamp_byte( luma );
-					}
 					else {
 						// YCbCr to RGB, as JFIF has it.
 						const float blue_difference = sample( decoder, 1, x, y ) - 128.0f;

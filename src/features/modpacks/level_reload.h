@@ -18,8 +18,10 @@ namespace p2sr::modpacks {
 	constexpr level_reload_t level_reload( const game_state_t& state ) noexcept {
 		if( !state.m_map[ 0 ] || state.m_loading || state.m_demo_playback )
 			return level_reload_t::none;
+
 		if( state.m_coop_role == coop_role_t::guest )
 			return level_reload_t::guest;
+
 		if( state.m_challenge_mode )
 			return level_reload_t::chamber;
 

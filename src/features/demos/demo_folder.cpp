@@ -441,9 +441,8 @@ namespace p2sr::demos {
 					if( !run_demo( ( name + "/" ).c_str( ) ) || listing_error( entry->path( ) ) )
 						entry.disable_recursion_pending( );
 				}
-				else if( ends_with( name, ".dem" ) ) {
+				else if( ends_with( name, ".dem" ) )
 					files.push_back( name );
-				}
 			}
 
 			return files;

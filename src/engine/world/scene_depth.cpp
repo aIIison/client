@@ -108,9 +108,8 @@ namespace p2sr {
 		FrameCall& call = m_calls[ index ];
 		call.arm( this, frame );
 
-		if( sdk::ICallQueue* queue = context->GetCallQueue( ) ) {
+		if( sdk::ICallQueue* queue = context->GetCallQueue( ) )
 			queue->QueueFunctor( &call );
-		}
 		else {
 			call.Run( );
 			call.Release( );

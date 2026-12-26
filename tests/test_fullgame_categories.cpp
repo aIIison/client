@@ -86,9 +86,8 @@ namespace p2sr::tests {
 
 			// the end: the input, or the change to the next map; the
 			// time stops at the level's end, whatever the next load takes.
-			if( end.m_kind == fullgame::rule_kind_t::entity ) {
+			if( end.m_kind == fullgame::rule_kind_t::entity )
 				rig.input( end.m_target_name, end.m_input_name, end.m_parameter ? end.m_parameter : "", 20 );
-			}
 			else {
 				rig.level_end( 20 );
 				rig.load( next, 500 );

@@ -15,7 +15,7 @@ namespace p2sr {
 
 	namespace {
 		// a gold that waits for the best segment of the attempts left: slower than any.
-		constexpr std::int32_t open_gold{ std::numeric_limits< std::int32_t >::max( ) };
+		constexpr std::int32_t open_gold{ ( std::numeric_limits< std::int32_t >::max )( ) };
 
 		void bind_chamber( Statement& statement, const std::string& map, const std::string& category ) {
 			statement.bind( 1, map );

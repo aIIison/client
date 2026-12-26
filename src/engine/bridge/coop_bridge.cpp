@@ -131,9 +131,8 @@ namespace p2sr {
 			cvar->InstallGlobalChangeCallback( &ConVarChanged );
 			m_change_callback = true;
 		}
-		else {
+		else
 			m_transition_fadeout.remove( );
-		}
 
 		// say which of the two events are on.
 		if( video )

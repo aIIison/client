@@ -461,9 +461,8 @@ namespace p2sr::viewsnaps {
 			view.m_move = player_hint( m_step.m_hint );
 			view.m_aim  = mini_aim( m_step );
 		}
-		else {
+		else
 			view.m_move = player_hint( m_step.m_hint.empty( ) ? direction_hint( m_step ) : m_step.m_hint );
-		}
 
 		view.m_lock = lock_hint( m_step );
 		view.m_note = note( );
@@ -642,12 +641,10 @@ namespace p2sr::viewsnaps {
 			std::snprintf( line, sizeof( line ), "[p2sr] viewsnap: arm %ld %s", step, armed ? "armed" : "refused" );
 			print( context, line );
 		}
-		else if( std::strcmp( what, "divide" ) == 0 && count > 3 ) {
+		else if( std::strcmp( what, "divide" ) == 0 && count > 3 )
 			divide_command( count, arguments, print, context );
-		}
-		else {
+		else
 			print_status( print, context );
-		}
 	}
 
 	void Viewsnaps::divide_command( int count, const char* const* arguments, print_fn_t print, void* context ) const {

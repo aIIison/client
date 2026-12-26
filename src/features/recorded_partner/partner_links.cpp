@@ -214,7 +214,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t first_in( const std::vector< moment_t >& moments,
 		                       const demos::map_io_entity_t&  trigger ) noexcept {
 			const volume_t volume = volume_of_box( trigger.m_mins, trigger.m_maxs );
-			return first_meet( moments, volume, std::numeric_limits< std::int32_t >::min( ), none );
+			return first_meet( moments, volume, ( std::numeric_limits< std::int32_t >::min )( ), none );
 		}
 
 		// a trigger: when each robot's hull was first in it.
@@ -514,9 +514,8 @@ namespace p2sr::recorded_partner {
 					const std::int32_t off = released( runner.m_presses, index );
 					counts                 = off < 0 || off > pressed || pressed - press.m_tick <= seconds_ticks( of_group->m_lasts );
 				}
-				else if( !chosen ) {
+				else if( !chosen )
 					counts = lasts > 0 ? press.m_tick - pressed <= lasts : up < 0 || press.m_tick < up;
-				}
 
 				if( !counts )
 					continue;

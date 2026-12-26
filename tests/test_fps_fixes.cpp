@@ -171,9 +171,8 @@ namespace p2sr::tests {
 					link_before< sdk::sort_id_node_t >( buckets.m_UsedSortIDs, invalid, used );
 					sort_ids[ used ].m_Element = sort_id;
 				}
-				else {
+				else
 					link_before< sdk::surface_node_t >( buckets.m_elements, infos[ sort_id ].m_head, element );
-				}
 
 				infos[ sort_id ].m_head = element;
 			}

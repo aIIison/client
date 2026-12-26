@@ -169,9 +169,8 @@ namespace p2sr::cm {
 			std::snprintf( result.m_status, sizeof( result.m_status ), "Not saved \xC2\xB7 %s", why );
 			copy_text( result.m_fix, fix );
 		}
-		else {
+		else
 			copy_text( result.m_status, "Not saved" );
-		}
 	}
 
 	namespace {
@@ -181,17 +180,15 @@ namespace p2sr::cm {
 				format_eyebrow( view.m_index, view.m_eyebrow, sizeof( view.m_eyebrow ) );
 				copy_text( view.m_name, cm_maps[ view.m_index ].m_name );
 			}
-			else {
+			else
 				copy_text( view.m_name, map ? map : "" );
-			}
 
 			if( view.m_next >= 0 ) {
 				copy_text( view.m_next_name, cm_maps[ view.m_next ].m_name );
 				std::snprintf( view.m_next_label, sizeof( view.m_next_label ), "Next: %s", view.m_next_name );
 			}
-			else {
+			else
 				copy_text( view.m_next_label, "Next chamber" );
-			}
 		}
 
 		// golds: set only by an attempt that counts. always the golds, then

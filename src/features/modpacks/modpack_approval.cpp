@@ -35,6 +35,7 @@ namespace p2sr::modpacks {
 				const manifest_file_t& file = manifest[ found ];
 				if( file.m_path > want )
 					return want + " is missing from the approved version";
+
 				if( file.m_path < want )
 					return file.m_path + " isn't in the approved version";
 
@@ -45,6 +46,7 @@ namespace p2sr::modpacks {
 
 			if( approved < pack.m_count )
 				return std::string{ pack.m_files[ approved ].m_path } + " is missing from the approved version";
+
 			if( found < manifest.size( ) )
 				return manifest[ found ].m_path + " isn't in the approved version";
 
@@ -83,6 +85,7 @@ namespace p2sr::modpacks {
 		for( const approved_pack_t* pack = list; pack && pack->m_name; ++pack ) {
 			if( same_files( *pack, manifest ) )
 				return true;
+
 			if( name == pack->m_name )
 				named = pack;
 		}

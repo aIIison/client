@@ -458,9 +458,8 @@ namespace p2sr::game_options {
 
 		const std::int32_t code = m_board[ index ].m_code;
 
-		if( m_dragged_action >= 0 ) {
+		if( m_dragged_action >= 0 )
 			give_dragged( code );
-		}
 		else if( m_dragged_key >= 0 && m_dragged_key != static_cast< std::int32_t >( index ) ) {
 			const std::int32_t from = m_board[ static_cast< std::size_t >( m_dragged_key ) ].m_code;
 			const bool         done = m_editor.swap( from, code, place( ) );

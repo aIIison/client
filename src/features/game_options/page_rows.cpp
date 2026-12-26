@@ -181,6 +181,7 @@ namespace p2sr::game_options {
 	bool GameOptionsModel::waiting( std::size_t option ) const {
 		if( !key_option( option ) )
 			return false;
+
 		if( m_capturing == option )
 			return true;
 

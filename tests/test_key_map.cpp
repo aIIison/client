@@ -683,6 +683,7 @@ namespace p2sr::tests {
 
 			if( scancode >= 4 && scancode <= 29 )
 				return 'a' + scancode - 4;
+
 			if( scancode >= 30 && scancode <= 39 )
 				return "1234567890"[ scancode - 30 ];
 

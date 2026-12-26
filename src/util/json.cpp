@@ -562,9 +562,8 @@ namespace p2sr::json {
 				std::snprintf( escape, sizeof( escape ), "\\u%04x", byte );
 				out += escape;
 			}
-			else {
+			else
 				out += character;
-			}
 		}
 
 		return out + "\"";

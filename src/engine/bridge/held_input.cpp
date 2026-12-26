@@ -7,8 +7,8 @@
 #include "inputsystem/input_system.h"
 #include "opcodes.h"
 
-#include <cstdio>
 #include <cstdint>
+#include <cstdio>
 
 namespace p2sr {
 

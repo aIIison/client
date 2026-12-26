@@ -87,6 +87,7 @@ namespace p2sr::settings {
 			const std::size_t length = std::strlen( name );
 			if( std::strncmp( line, name, length ) != 0 )
 				return nullptr;
+
 			if( line[ length ] != ':' && line[ length ] != ' ' )
 				return nullptr;
 
@@ -208,6 +209,7 @@ namespace p2sr::settings {
 		// a switch over several rows has no value of its own to limit.
 		if( ( setting == m_performance && setting != invalid_setting ) || group_index( setting ) != max_groups )
 			return row_offer::toggle_bind;
+
 		if( !plain_row( setting ) )
 			return 0;
 
@@ -273,6 +275,7 @@ namespace p2sr::settings {
 
 		if( !works )
 			return note_unavailable( group.m_members[ 0 ], note, size );
+
 		if( pending )
 			copy_text( note, size, pending_note );
 

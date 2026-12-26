@@ -79,6 +79,7 @@ namespace p2sr::modpacks {
 			while( read_string( m_bytes, m_at, m_end, extension ) ) {
 				if( extension.empty( ) )
 					return true;
+
 				if( !read_folders( extension ) )
 					return false;
 			}
@@ -91,6 +92,7 @@ namespace p2sr::modpacks {
 			while( read_string( m_bytes, m_at, m_end, folder ) ) {
 				if( folder.empty( ) )
 					return true;
+
 				if( !read_files( extension, folder ) )
 					return false;
 			}
@@ -193,6 +195,7 @@ namespace p2sr::modpacks {
 		read               = read && read_value( bytes, at, header.m_tree_size );
 		if( !read || signature != vpk_signature )
 			return false;
+
 		if( header.m_version != 1 && header.m_version != 2 )
 			return false;
 

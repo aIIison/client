@@ -1053,6 +1053,7 @@ namespace p2sr::tests {
 
 			if( !loader.start( services ) )
 				return false;
+
 			const std::vector< mods::mod_status_t > all     = loader.status( );
 			const mods::mod_status_t*               builtin = find_party( all, "builtin", true );
 			const mods::mod_status_t*               shared  = find_party( all, "shared", true );

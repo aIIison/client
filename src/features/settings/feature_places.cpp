@@ -102,6 +102,7 @@ namespace p2sr::settings {
 		// a switch over several rows, or a feature's own row?
 		if( setting == m_performance || group_index( setting ) != max_groups )
 			return false;
+
 		if( feature_of( setting ) != feature_t::count )
 			return false;
 
@@ -375,6 +376,7 @@ namespace p2sr::settings {
 		const setting_info_t& info = *m_config->info( setting );
 		if( info.m_type == setting_type_t::toggle )
 			return m_config->set_toggle( setting, false );
+
 		if( info.m_type == setting_type_t::integer )
 			return m_config->set_integer( setting, static_cast< std::int32_t >( std::lround( info.m_default ) ) );
 

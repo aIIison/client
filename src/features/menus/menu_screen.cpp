@@ -338,9 +338,8 @@ namespace p2sr::menu {
 				m_confirm_quit = false;
 				publish( );
 			}
-			else if( m_offer_shown ) {
+			else if( m_offer_shown )
 				answer_offer( offer_answer_t::not_now );
-			}
 
 			break;
 		case ui_key::tab:

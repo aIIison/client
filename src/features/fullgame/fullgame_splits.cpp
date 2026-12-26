@@ -70,9 +70,8 @@ namespace p2sr::fullgame {
 			segment_split( ticks );
 			m_segment_chapter = chapter;
 		}
-		else {
+		else
 			segment_split( ticks );
-		}
 
 		// the next split begins here.
 		copy_text( m_segment_map, map );

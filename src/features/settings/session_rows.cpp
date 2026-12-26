@@ -142,6 +142,7 @@ namespace p2sr::settings {
 			const setting_id_t setting = m_config.find( row.m_name );
 			if( setting == invalid_setting || !session( setting ) )
 				continue;
+
 			if( m_config.saved( setting ) != m_config.info( setting )->m_default )
 				m_config.reset( setting );
 		}

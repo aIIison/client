@@ -201,6 +201,7 @@ namespace p2sr::game_options {
 	settings::place_t place_without( const settings::place_t& place, map_place_t tab ) {
 		if( tab == map_place_t::everywhere )
 			return { };
+
 		if( !place_in( place, tab ) )
 			return place;
 

@@ -109,9 +109,8 @@ namespace p2sr::recorded_partner {
 				flight.m_landing = none;
 				out.push_back( flight );
 			}
-			else if( !before && now && !out.empty( ) ) {
+			else if( !before && now && !out.empty( ) )
 				out.back( ).m_landing = static_cast< std::int32_t >( tick );
-			}
 		}
 	}
 

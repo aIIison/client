@@ -227,9 +227,8 @@ namespace p2sr {
 		if( layer_device_t* device = enter( ) ) {
 			const VkSwapchainKHR swapchain = device->m_swapchain.load( );
 			const latency_path_t have      = device->m_path.load( std::memory_order_relaxed );
-			if( swapchain && have == latency_path_t::reflex ) {
+			if( swapchain && have == latency_path_t::reflex )
 				slept = reflex_sleep( *device, swapchain );
-			}
 			else if( have == latency_path_t::anti_lag ) {
 				run_anti_lag( *device, VK_ANTI_LAG_STAGE_INPUT_AMD, m_frames.next( ) );
 				slept = true;

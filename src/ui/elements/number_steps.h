@@ -147,6 +147,7 @@ namespace p2sr {
 
 		if( above == 0 )
 			return 0.0;
+
 		if( above > last )
 			return 1.0;
 

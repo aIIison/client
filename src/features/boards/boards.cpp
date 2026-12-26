@@ -266,9 +266,8 @@ namespace p2sr::boards {
 
 		++m_pending;
 
-		if( read_cache ) {
+		if( read_cache )
 			board.m_cache_read = true;
-		}
 		else {
 			board.m_asked_at = now( );
 			board.m_wanted   = false;

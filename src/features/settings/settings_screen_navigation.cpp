@@ -266,6 +266,7 @@ namespace p2sr::settings {
 		navigation_t* slot = slot_of( model );
 		if( !slot || subsection < 0 || m_search.searching( ) )
 			return;
+
 		if( slot->m_subsection == subsection )
 			return;
 

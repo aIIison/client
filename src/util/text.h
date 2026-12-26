@@ -85,9 +85,8 @@ namespace p2sr {
 			trail = 3;
 			value = lead & 0x07;
 		}
-		else {
+		else
 			return 0xFFFD;
-		}
 
 		// each one that follows adds six bits.
 		for( ; trail > 0; --trail ) {

@@ -266,6 +266,7 @@ namespace p2sr::tests {
 			// a new pair.
 			if( !pair.install( ) )
 				return false;
+
 			restart_heard_t heard;
 
 			player_t& host  = pair.m_host;

@@ -43,6 +43,7 @@ namespace p2sr::game_options {
 	std::string KeyMapScreen::list_title( ) const {
 		if( m_wait == wait_t::action )
 			return "Press a key for " + m_map.name_of( m_wait_command ).m_label + ", or click it above";
+
 		if( !takes_action( ) )
 			return "Everything a key can do";
 

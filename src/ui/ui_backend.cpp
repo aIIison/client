@@ -612,9 +612,8 @@ namespace p2sr {
 			m_holding     = true;
 			m_hold.settle( 1.0f, ui_clock( ) );
 		}
-		else if( m_holding ) {
+		else if( m_holding )
 			m_hold.start( 0.0f, ui_clock( ) );
-		}
 	}
 
 	// the held picture over the game's, until it has faded out.

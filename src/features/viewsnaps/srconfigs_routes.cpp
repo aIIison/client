@@ -245,9 +245,8 @@ namespace p2sr::viewsnaps {
 
 					at += 2;
 				}
-				else {
+				else
 					break;
-				}
 			}
 
 			return !route.m_places.m_maps.empty( ) && at < words.size( );

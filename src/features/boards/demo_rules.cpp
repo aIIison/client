@@ -419,8 +419,8 @@ namespace p2sr::boards {
 		void source_ticks( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows,
 		                   std::vector< std::int32_t >& ticks );
 
-		constexpr std::int32_t always{ std::numeric_limits< std::int32_t >::min( ) };
-		constexpr std::int32_t never{ std::numeric_limits< std::int32_t >::max( ) };
+		constexpr std::int32_t always{ ( std::numeric_limits< std::int32_t >::min )( ) };
+		constexpr std::int32_t never{ ( std::numeric_limits< std::int32_t >::max )( ) };
 
 		// the tick a trigger is on from: the first of what turns it on.
 		std::int32_t turned_on_at( const demos::map_io_t& map, const source_t& source, const demo_shows_t& shows ) {

@@ -19,11 +19,11 @@
 #include "version.h"
 
 #include <cmath>
-#include <cstdio>
-#include <string>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace p2sr::tests {

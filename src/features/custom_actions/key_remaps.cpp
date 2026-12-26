@@ -60,6 +60,7 @@ namespace p2sr::custom_actions {
 			// a release of a press the game saw is the game's.
 			if( !pressed && !remap->m_down )
 				return false;
+
 			// a repeat of a press.
 			if( pressed == remap->m_down )
 				return true;

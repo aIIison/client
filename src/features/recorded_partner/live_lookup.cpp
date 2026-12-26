@@ -156,9 +156,8 @@ namespace p2sr::recorded_partner {
 			ours.m_rest       = found.m_position;
 			ours.m_rest_angle = found.m_angles;
 		}
-		else {
+		else
 			watch( ours, name, m_last_tick );
-		}
 
 		// its rest is from the level's start.
 		if( keep_rest && was.m_index >= 0 ) {
@@ -247,7 +246,7 @@ namespace p2sr::recorded_partner {
 
 			// after a loaded savestate, what it is already in is old enough.
 			if( keep_rest && gate_open( change, 0 ) )
-				ours.m_moved = std::numeric_limits< std::int32_t >::min( ) / 2;
+				ours.m_moved = ( std::numeric_limits< std::int32_t >::min )( ) / 2;
 
 			if( item.m_kind != body_item_kind_t::gate )
 				continue;

@@ -263,9 +263,8 @@ namespace p2sr::hud {
 		const timer::Timer& timer = *m_sources.m_timer;
 		shown_delta_t       delta{ };
 
-		if( timer.state( ) == timer::timer_state_t::finished ) {
+		if( timer.state( ) == timer::timer_state_t::finished )
 			delta = delta_of( timer.ticks( ), timer.compare_ticks( ), timer.interval_per_tick( ) );
-		}
 		else if( last ) {
 			const split_t* compare = timer::find_split( timer.compare_splits( ), timer.compare_split_count( ),
 			                                            last->m_split.m_name );

@@ -135,6 +135,7 @@ namespace p2sr::settings {
 
 		if( m_handle == invalid_model )
 			return;
+
 		if( stale ) {
 			publish( );
 			return;
@@ -266,6 +267,7 @@ namespace p2sr::settings {
 		const setting_info_t* info = m_config.info( setting );
 		if( info && off_settings( *info ) )
 			return open_elsewhere( *info );
+
 		if( reveal_on_own_page( setting ) )
 			return true;
 
@@ -276,6 +278,7 @@ namespace p2sr::settings {
 
 		if( !m_model.reveal( setting ) )
 			return false;
+
 		if( m_model.page( ) != page )
 			turn_page( m_handle );
 

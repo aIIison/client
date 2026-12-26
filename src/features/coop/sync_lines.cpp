@@ -21,8 +21,10 @@ namespace p2sr::coop {
 		int hex_value( char character ) noexcept {
 			if( character >= '0' && character <= '9' )
 				return character - '0';
+
 			if( character >= 'A' && character <= 'F' )
 				return character - 'A' + 10;
+
 			if( character >= 'a' && character <= 'f' )
 				return character - 'a' + 10;
 
@@ -48,9 +50,8 @@ namespace p2sr::coop {
 					break;
 
 				// a plain one stays, any other becomes %XX.
-				if( need == 1 ) {
+				if( need == 1 )
 					buffer[ written++ ] = *character;
-				}
 				else {
 					buffer[ written++ ] = '%';
 					buffer[ written++ ] = digits[ value >> 4 ];
@@ -322,9 +323,8 @@ namespace p2sr::coop {
 				value = static_cast< char >( high * 16 + low );
 				character += 2;
 			}
-			else if( !plain_character( static_cast< unsigned char >( value ) ) ) {
+			else if( !plain_character( static_cast< unsigned char >( value ) ) )
 				return false;
-			}
 
 			// is there room for it?
 			if( written + 1 >= size || value == '\0' )
@@ -450,6 +450,7 @@ namespace p2sr::coop {
 
 			if( !parse_int( field, -1, time ) )
 				return false;
+
 			if( parsed < max_store_splits + 1 )
 				times[ parsed++ ] = time_from_line( time );
 			if( !cursor[ length ] )

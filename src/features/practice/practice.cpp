@@ -310,9 +310,8 @@ namespace p2sr::practice {
 				return;
 			}
 		}
-		else if( !cheats_on( print, context ) ) {
+		else if( !cheats_on( print, context ) )
 			return;
-		}
 
 		// switch it.
 		if( !m_sources.m_run( m_sources.m_context, on ? "noclip 1" : "noclip 0" ) ) {

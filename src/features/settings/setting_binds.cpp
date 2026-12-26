@@ -127,9 +127,8 @@ namespace p2sr::settings {
 
 				word = value_pair( pair );
 			}
-			else if( !setting_word( word ) ) {
+			else if( !setting_word( word ) )
 				return false;
-			}
 
 			kind    = name.m_kind;
 			setting = word;

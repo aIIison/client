@@ -198,6 +198,7 @@ namespace p2sr {
 		char test_key_character( const char* key ) {
 			if( std::strcmp( key, "enter" ) == 0 )
 				return os::enter_character;
+
 			if( std::strcmp( key, "escape" ) == 0 )
 				return os::escape_character;
 

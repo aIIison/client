@@ -40,21 +40,16 @@ namespace p2sr::game_options {
 			m_model.cancel_capture( );
 			publish( );
 		}
-		else if( m_settings->values( ).showing( ) ) {
+		else if( m_settings->values( ).showing( ) )
 			m_settings->values( ).close( );
-		}
-		else if( m_settings->places( ).showing( ) ) {
+		else if( m_settings->places( ).showing( ) )
 			m_settings->places( ).close( );
-		}
-		else if( m_settings->search( ).searching( ) ) {
+		else if( m_settings->search( ).searching( ) )
 			m_settings->end_search( );
-		}
-		else if( map_shown( ) && m_key_map.escape( ) ) {
+		else if( map_shown( ) && m_key_map.escape( ) )
 			return;
-		}
-		else if( !m_owners.m_actions_escape || !m_owners.m_actions_escape( m_owners.m_context ) ) {
+		else if( !m_owners.m_actions_escape || !m_owners.m_actions_escape( m_owners.m_context ) )
 			close( );
-		}
 	}
 
 	void GameOptionsScreen::row_key( std::int32_t key, bool shift ) {

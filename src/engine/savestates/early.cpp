@@ -30,12 +30,10 @@ namespace p2sr::savestates {
 				char error[ 128 ];
 				allocator_hook::install_early( base, arena_reserve, error, sizeof( error ) );
 			}
-			else if( std::strcmp( name, sdk::module_files::vstdlib ) == 0 ) {
+			else if( std::strcmp( name, sdk::module_files::vstdlib ) == 0 )
 				g_vstdlib = base;
-			}
-			else if( g_vstdlib && !allocator_hook::key_values_installed( ) ) {
+			else if( g_vstdlib && !allocator_hook::key_values_installed( ) )
 				allocator_hook::install_key_values( g_vstdlib );
-			}
 
 			guards::library_loaded( name, base, size );
 			module_mapped( name, base );

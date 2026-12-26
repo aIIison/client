@@ -301,6 +301,7 @@ namespace p2sr::custom_actions {
 	                 const step_t& step, const char* value ) {
 		if( !value )
 			return false;
+
 		if( step.m_kind == step_kind_t::option )
 			return options.set_value( options.find( step.m_row.c_str( ) ), value );
 

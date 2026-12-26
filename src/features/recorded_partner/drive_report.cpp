@@ -79,9 +79,8 @@ namespace p2sr::recorded_partner {
 			compared.m_height_before = height;
 			compared.m_height_known  = true;
 		}
-		else {
+		else
 			compared.m_height_known = false;
-		}
 
 		if( demo.m_runner_states.empty( ) )
 			return;

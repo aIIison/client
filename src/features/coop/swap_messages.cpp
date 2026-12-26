@@ -38,6 +38,7 @@ namespace p2sr::coop {
 			std::uint64_t steam_id{ };
 			if( !words[ 1 ] || !words[ 2 ] )
 				return false;
+
 			if( !parse_id( words[ 0 ], 0xffffffffu, request ) || !parse_id( words[ 3 ], ~std::uint64_t{ }, steam_id ) )
 				return false;
 
@@ -114,6 +115,7 @@ namespace p2sr::coop {
 		for( char* at = copy;; ++at ) {
 			if( *at != '.' && *at != '\0' )
 				continue;
+
 			if( count == 4 )
 				return false;
 

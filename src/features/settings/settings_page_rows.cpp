@@ -11,6 +11,7 @@ namespace p2sr::settings {
 	void SettingsScreen::publish_page_rows( ) {
 		if( !page_shown( ) )
 			return;
+
 		if( m_handle == invalid_model )
 			return;
 

@@ -577,9 +577,8 @@ namespace p2sr::recorded_partner {
 		watched_t& ours = m_change_live[ static_cast< std::size_t >( &state - m_demo.m_gate_changes.data( ) ) ];
 
 		// a moving part is watched, a door read. one that can't be is no reason to stand.
-		if( state.m_kind == demos::gate_kind_t::mover ) {
+		if( state.m_kind == demos::gate_kind_t::mover )
 			watch( ours, state.m_name, m_last_tick );
-		}
 		else {
 			std::int64_t value{ };
 

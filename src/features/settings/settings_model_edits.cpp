@@ -99,6 +99,7 @@ namespace p2sr::settings {
 		// a choice takes its id; the config refuses one it doesn't offer.
 		if( info->m_type == setting_type_t::text || info->m_type == setting_type_t::choice )
 			return changed( m_config.set_text( setting, text ) );
+
 		if( info->m_type != setting_type_t::integer && info->m_type != setting_type_t::decimal )
 			return false;
 
@@ -118,6 +119,7 @@ namespace p2sr::settings {
 		// a colour's default starts with '#', so a text default such as "add" is never taken for one.
 		if( !info->m_default_text || info->m_default_text[ 0 ] != '#' )
 			return colour_format_t::none;
+
 		return hex_format( info->m_default_text );
 	}
 
@@ -190,6 +192,7 @@ namespace p2sr::settings {
 	bool SettingsModel::set_colour_alpha( const char* colour, const char* alpha ) {
 		if( !colour )
 			return false;
+
 		if( !alpha )
 			alpha = "";
 
@@ -263,6 +266,7 @@ namespace p2sr::settings {
 	bool SettingsModel::choose( setting_id_t setting, std::size_t index ) {
 		if( index >= choice_count( setting ) || locked( setting ) )
 			return false;
+
 		if( game_row( setting ) )
 			return changed( m_game_rows->choose( option_of( setting ), index ) );
 
@@ -367,6 +371,7 @@ namespace p2sr::settings {
 	bool SettingsModel::reset( setting_id_t setting ) {
 		if( game_row( setting ) )
 			return m_game_rows && changed( m_game_rows->reset( option_of( setting ) ) );
+
 		if( locked( setting ) )
 			return false;
 

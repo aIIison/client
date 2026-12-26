@@ -60,6 +60,7 @@ namespace p2sr::settings {
 		// at the menu the player is in no place yet.
 		if( place.empty( ) || here.m_map.empty( ) || !condition_holds( place.m_where, here.m_possible ) )
 			return false;
+
 		if( place.m_maps.empty( ) )
 			return true;
 

@@ -49,9 +49,8 @@ namespace p2sr {
 
 				// seen a while ago: its place in the table. the hash counts alpha as 255.
 				const std::size_t hash = ( pixel.m_r * 3u + pixel.m_g * 5u + pixel.m_b * 7u + 255u * 11u ) % 64u;
-				if( m_seen_set[ hash ] && m_seen[ hash ] == pixel ) {
+				if( m_seen_set[ hash ] && m_seen[ hash ] == pixel )
 					m_out.push_back( static_cast< std::uint8_t >( hash ) );
-				}
 				else {
 					m_seen[ hash ]     = pixel;
 					m_seen_set[ hash ] = true;

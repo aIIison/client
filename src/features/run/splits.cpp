@@ -151,7 +151,7 @@ namespace p2sr::timer {
 
 		// a sum too long to hold is no time either.
 		const std::int64_t total = static_cast< std::int64_t >( sum ) + segment;
-		return total > std::numeric_limits< std::int32_t >::max( ) ? no_time : static_cast< std::int32_t >( total );
+		return total > ( std::numeric_limits< std::int32_t >::max )( ) ? no_time : static_cast< std::int32_t >( total );
 	}
 
 	std::int32_t sum_of_best( const split_t* route, std::size_t route_count, const split_t* golds,

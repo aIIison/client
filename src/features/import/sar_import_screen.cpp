@@ -760,12 +760,10 @@ namespace p2sr::sar_import {
 			if( !chosen.m_places.empty( ) )
 				summary += middle_dot + count_text( chosen.m_places.size( ), "value by place", "values by place" );
 		}
-		else if( m_files.empty( ) ) {
+		else if( m_files.empty( ) )
 			summary = "Nothing to import";
-		}
-		else {
+		else
 			summary = "Nothing to change";
-		}
 
 		// how much of the plan is switched off.
 		const std::size_t left = m_plan.m_binds.size( ) + m_plan.m_settings.size( ) + m_plan.m_actions.size( ) +

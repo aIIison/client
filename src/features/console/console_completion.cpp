@@ -347,6 +347,7 @@ namespace p2sr::console {
 		const auto index = static_cast< std::size_t >( selected );
 		if( index < first )
 			return index;
+
 		if( index >= first + shown )
 			return index - shown + 1;
 

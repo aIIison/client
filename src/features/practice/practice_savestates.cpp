@@ -200,6 +200,7 @@ namespace p2sr::practice {
 		// does this host let its guest use them now?
 		if( m_sources.m_mode( m_sources.m_context ) != run_mode_t::practice )
 			return { coop_savestate_answer_t::run_mode, "" };
+
 		if( !m_sources.m_config->toggle( m_guest_savestates_setting ) )
 			return { coop_savestate_answer_t::refused, "" };
 
