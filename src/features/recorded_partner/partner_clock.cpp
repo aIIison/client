@@ -138,7 +138,8 @@ namespace p2sr::recorded_partner {
 		body_world_t world = m_exact ? body_world_t{ } : body_world( );
 		watch_floor( server_tick, ran, stood, world );
 
-		if( m_fell != body_reason_t::none )
+		// in step with the run again, a savestate puts it back on its track.
+		if( !m_exact && m_fell != body_reason_t::none )
 			take_up_jump( server_tick, player, stop, world );
 
 		if( m_fell != body_reason_t::none )
