@@ -397,14 +397,15 @@ namespace p2sr::tests {
 			Events&         events   = rig.m_events;
 			FakeRecorder&   recorder = rig.m_recorder;
 
-			// two runs reset on their second map.
+			// two runs reset as their second map loads.
 			for( int attempt = 0; attempt < 2; ++attempt ) {
 				++g_run_clock;
 				events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 				events.dispatch( timer_start_event_t{ timer_kind_t::fullgame, "sp_a1_intro1", "fullgame:sp", 160 } );
 				events.dispatch( level_end_event_t{ "sp_a1_intro1", 600 } );
 				recorder.sign_on_new( );
-				play_level( events, recorder, "sp_a1_intro2", 700 );
+				++g_run_clock;
+				recorder.full_update( );
 				events.dispatch( timer_reset_event_t{ timer_kind_t::fullgame, 1040 } );
 				rig.m_demos.flush( );
 				rig.reopen_store( );
@@ -414,7 +415,7 @@ namespace p2sr::tests {
 			const fs::path older = root / "demos" / "fullgame" / "sp" / "20231114-221323_reset";
 			const fs::path newer = root / "demos" / "fullgame" / "sp" / "20231114-221325_reset";
 			const bool     reset = !fs::exists( older ) &&
-			                   run_holds( newer, { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem" } ) &&
+			                   run_holds( newer, { "01_sp_a1_intro1.dem", "02_sp_a1_intro1.dem" } ) &&
 			                   fs::exists( finished / "03_sp_a1_intro3.dem" );
 
 			demo_t            index[ 16 ]{ };
@@ -429,7 +430,7 @@ namespace p2sr::tests {
 
 			const bool indexed = count == 5 && pbs == 3 &&
 			                     std::strcmp( index[ 0 ].m_file,
-			                                  "fullgame/sp/20231114-221325_reset/02_sp_a1_intro2.dem" ) == 0;
+			                                  "fullgame/sp/20231114-221325_reset/02_sp_a1_intro1.dem" ) == 0;
 
 			if( !( reset && indexed ) )
 				std::printf( "  reset=%d indexed=%d (count %zu, pbs %zu)\n", reset, indexed, count, pbs );
@@ -620,12 +621,13 @@ namespace p2sr::tests {
 			events.dispatch( level_end_event_t{ "sp_a2_laser_intro", 600 } );
 			recorder.sign_on_new( );
 			play_level( events, recorder, "sp_a2_laser_stairs", 100 );
+			recorder.full_update( );
 			events.dispatch( map_loaded_event_t{ "sp_a2_dual_lasers" } );
 			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1000, 1.0f / 60.0f, 1000.0 / 60.0 } );
 
 			// that load has no frame, and the index has the chapter's demos already.
 			store.close( );
-			ok = ok && store.open( user.c_str( ) ) && demos::stored_demos( store, "sp_a2_laser_stairs" ).size( ) == 1;
+			ok = ok && store.open( user.c_str( ) ) && demos::stored_demos( store, "sp_a2_laser_stairs" ).size( ) == 2;
 
 			// the next map is no part of it.
 			play_level( events, recorder, "sp_a2_dual_lasers", 100 );
@@ -633,7 +635,7 @@ namespace p2sr::tests {
 
 			const fs::path chapter = root / "demos" / "fullgame" / "sp_ch2" / "20231114-221322_16-66";
 
-			ok = ok && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem" } ) &&
+			ok = ok && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem", "03_sp_a2_laser_stairs.dem" } ) &&
 			     fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) &&
 			     fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
 			store.close( );

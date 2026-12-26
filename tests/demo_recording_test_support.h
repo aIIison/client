@@ -85,6 +85,9 @@ namespace p2sr::tests {
 				m_recording = false;
 				m_listener.m_undone( m_listener.m_context, "" );
 			}
+
+			if( m_open && m_listener.m_opened )
+				m_listener.m_opened( m_listener.m_context );
 		}
 
 		// the engine stops the recording itself: a disconnect, `stop`. one without an open file says so.

@@ -161,7 +161,7 @@ namespace p2sr::demos {
 		// the most splits one run's result lists.
 		static constexpr std::size_t max_segments{ max_store_splits };
 
-		// the timer entries kept for a recording that hasn't started yet.
+		// the timers' messages kept while no demo takes data.
 		static constexpr std::size_t max_pending{ 8 };
 
 		// the messages kept while a recording doesn't take data.
@@ -231,8 +231,13 @@ namespace p2sr::demos {
 			std::int32_t m_ticks;
 		};
 
-		struct pending_t {
-			char m_text[ 256 ];
+		// a timer's run going, for its result message.
+		struct run_t {
+			bool                                  m_running{ };
+			std::array< segment_t, max_segments > m_segments{ };
+			std::size_t                           m_segment_count{ };
+			std::int32_t                          m_split_ticks{ };  // the run's time at its last split
+			std::int32_t                          m_start_tick{ };   // the game tick the run started on
 		};
 
 		struct file_sum_t {
@@ -251,6 +256,7 @@ namespace p2sr::demos {
 		void write( const stamp::MessageWriter& message );
 		void write_now( const stamp::MessageWriter& message );
 		void hold( const stamp::MessageWriter& message );
+		bool takes_data( ) const;
 
 		// a demo file from its start to its end.
 		void file_ready( );
@@ -274,7 +280,10 @@ namespace p2sr::demos {
 
 		// the timer's entries.
 		void timer_entry( const char* event, const char* fields );
-		void speedrun( bool finished, std::int32_t ticks );
+		void timer_message( const stamp::MessageWriter& message );
+		void speedrun( timer_kind_t timer, bool finished, std::int32_t ticks );
+		void write_result( const run_t& run, bool whole, std::int32_t ticks );
+		void attempt_left( );
 		void run_save_start( );
 		void pause_changed( bool paused );
 
@@ -333,22 +342,18 @@ namespace p2sr::demos {
 		std::int32_t m_paused_counted{ };
 		float        m_interval{ default_interval_per_tick };
 
-		// the timer run going, for the result message.
-		bool                                  m_running{ };
-		timer_kind_t                          m_timer{ };
-		std::array< segment_t, max_segments > m_segments{ };
-		std::size_t                           m_segment_count{ };
-		std::int32_t                          m_split_ticks{ };  // the run's time at its last split
-		std::int32_t                          m_start_tick{ };   // the game tick the run started on
-		std::int32_t                          m_tick{ };         // the last frame's
+		// a run per timer: a fullgame run goes on through the loads, and through a chamber's attempt in between.
+		run_t        m_fullgame{ };
+		run_t        m_challenge{ };
+		std::int32_t m_tick{ };  // the last frame's
 
-		// its save start, written into every file of the run.
+		// the fullgame run's save start, written into every file of the run.
 		stamp::MessageWriter m_run_save{ };
 		bool                 m_has_run_save{ };
 
-		// the timer entries waiting for a recording to start.
-		std::array< pending_t, max_pending > m_pending{ };
-		std::size_t                          m_pending_count{ };
+		// the timers' messages waiting for a recording to start, or for its next file.
+		std::array< stamp::MessageWriter, max_pending > m_pending{ };
+		std::size_t                                     m_pending_count{ };
 
 		// what waits for the demo to take data again.
 		std::array< stamp::MessageWriter, max_queued > m_queued{ };

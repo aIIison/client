@@ -163,6 +163,7 @@ namespace p2sr::tests {
 		    viewsnaps_base_tests,
 		    viewsnaps_arm_tests,
 		    map_presses_tests,
+		    run_demo_data_tests,
 		    run_demos_tests,
 		    speedrun_tests,
 		    fullgame_board_tests,

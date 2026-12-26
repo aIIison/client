@@ -67,6 +67,9 @@ namespace p2sr::demos {
 	void EngineDemoRecorder::file_ready( ) const {
 		if( m_stamps.m_ready )
 			m_stamps.m_ready( m_stamps.m_context );
+
+		if( m_demos.m_opened )
+			m_demos.m_opened( m_demos.m_context );
 	}
 
 	void EngineDemoRecorder::file_closed( const char* path, bool continues ) const {

@@ -387,6 +387,7 @@ add_executable(p2sr_tests
   tests/test_viewsnaps_base.cpp
   tests/test_viewsnaps_arm.cpp
   tests/test_map_presses.cpp
+  tests/test_run_demo_data.cpp
   tests/test_run_demos.cpp
   tests/test_speedrun.cpp
   tests/test_fullgame_board.cpp
