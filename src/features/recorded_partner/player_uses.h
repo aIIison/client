@@ -48,6 +48,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_since{ -1 };   // the server tick since which they need it and it is gone; -1 they don't
 		std::int32_t m_tries{ };      // how often the partner went back for them without a sign of theirs since
 
+		// where they wait: their last place on the ground, or where a flight had them come out of its reach.
+		vector_t m_waits_at{ };
+		bool     m_uses_it{ };  // in the air since they touched the thing
+
 		// the track's tick they last died or fell back at, a sign for every use of what was made by then; -1 never.
 		std::int32_t m_lost{ -1 };
 	};
@@ -70,7 +74,10 @@ namespace p2sr::recorded_partner {
 	// they came back from a death at a place: one of their own, or one the run's runner died too.
 	void follow_respawn( const replay_demo_t& demo, const vector_t& place, std::int32_t track, next_try_t& next ) noexcept;
 
-	// they are where the run's was from its landing before a use to the use.
+	// one who hops, or hangs in a tube, still waits: only a flight that takes them away begins the wait anew.
+	void follow_wait( const player_state_t& runner, next_try_t& next ) noexcept;
+
+	// they stand where the run's was from its landing before a use to the use.
 	bool waits_for( const replay_demo_t& demo, const use_t& use, const player_state_t& runner ) noexcept;
 
 	// what they touched of a keep's thing was an earlier use of it, or they fell back since: its own use is still to come,

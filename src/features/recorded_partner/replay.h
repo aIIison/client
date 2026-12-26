@@ -326,9 +326,6 @@ namespace p2sr::recorded_partner {
 		void report_outcomes( );
 
 	private:
-		// clock_state.cpp: the clock as a savestate and a hold keep it.
-		// live_lookup.cpp: finding the game's entities that the demo names.
-
 		// -- the demo (replay_load.cpp) --
 
 		// on the loader's thread: a run's demos read into m_load.
@@ -444,7 +441,7 @@ namespace p2sr::recorded_partner {
 
 		// the use they need another try with, and where in its run it goes back to for that; -1 for none.
 		bool         can_leave( ) const noexcept;
-		std::int32_t gone_use( std::int32_t first );
+		std::int32_t gone_use( std::int32_t first, std::int32_t made_by );
 		std::int32_t needed_use( std::int32_t server_tick );
 		std::int32_t made_by( const touch_t& touch );
 		std::int32_t player_target( std::int32_t first );
@@ -455,6 +452,9 @@ namespace p2sr::recorded_partner {
 		bool     made_it( );
 		bool     turn_back( std::int32_t server_tick );
 		void     go_on( std::int32_t server_tick );
+		bool     stands_for_nobody( );
+		bool     catch_up( std::int32_t server_tick, const vector_t& at );
+		void     leave_out( std::int32_t tick, std::int32_t server_tick );
 		follow_t after_end( std::int32_t server_tick, const vector_t& at );
 
 		// -- the way there (way_back.cpp) --

@@ -216,6 +216,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t now      = whole_tick( );
 		m_recovery.m_next           = { };
 		m_recovery.m_next.m_used_to = done_by( m_demo, now );
+		m_recovery.m_left_tick      = -1;
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t& link = m_demo.m_links[ index ];

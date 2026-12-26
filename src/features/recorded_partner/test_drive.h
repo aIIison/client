@@ -163,10 +163,10 @@ namespace p2sr::recorded_partner {
 		// partner to wait for. set before or after drive( ), for its demo.
 		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
 
-		// player slot's run misses once, at into ticks into it: the game has the player from there until it has lain where
-		// it landed for lie_ticks, and then it goes on from back ticks into the run. only on its run's own clock (not
-		// adapt( )). set before or after drive( ), for its demo.
-		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back );
+		// player slot's run misses once, at into ticks into it, lies where it landed for lie_ticks and stands at back; then
+		// it goes on from there, or from again (-1: not), as one who returns to an earlier button. set before or after
+		// drive( ), for its demo, and only on its run's own clock (not adapt( )).
+		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back, std::int32_t again = -1 );
 
 		// the driven players' two portal buttons exchanged: each
 		// recorded shot fires the other portal of the pair.
@@ -212,12 +212,14 @@ namespace p2sr::recorded_partner {
 			bool m_reported;  // the summary was printed
 		};
 
-		// miss( ): where into the run, and back to where, -1 none; and how it goes.
+		// miss( ): where into the run, and back to where and where then, -1 none; and how it goes.
 		struct miss_t {
 			std::int32_t m_into{ -1 };
 			std::int32_t m_back{ -1 };
+			std::int32_t m_again{ -1 };
 			std::int32_t m_landed{ -1 };  // the server tick it landed on
 			bool         m_falls{ };
+			bool         m_stands{ };  // where it went back to, before it goes back to m_again
 			bool         m_dead{ };
 		};
 

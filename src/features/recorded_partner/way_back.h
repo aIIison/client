@@ -44,6 +44,9 @@ namespace p2sr::recorded_partner {
 		vector_t     m_left{ };
 		vector_t     m_left_view{ };
 
+		// they got on without what it went back for, and it goes on to about where it left (catch_up).
+		bool m_ahead{ };
+
 		// as its rest began: what was missing, and both players' portals.
 		body_reason_t m_missing{ };
 		live_pair_t   m_portals[ 2 ]{ };

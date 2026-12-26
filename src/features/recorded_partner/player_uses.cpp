@@ -239,9 +239,29 @@ namespace p2sr::recorded_partner {
 			next.m_lost = track;
 	}
 
+	void follow_wait( const player_state_t& runner, next_try_t& next ) noexcept {
+		next.m_uses_it = next.m_touching || ( next.m_uses_it && !runner.m_grounded );
+
+		if( runner.m_grounded ) {
+			next.m_waits_at = runner.m_position;
+			return;
+		}
+
+		if( apart( runner.m_position, next.m_waits_at ) <= ready_reach )
+			return;
+
+		next.m_waits_at = runner.m_position;
+		next.m_since    = none;
+	}
+
+	namespace {
+		bool before_use( const replay_demo_t& demo, const use_t& use, const player_state_t& runner ) noexcept {
+			return was_near( demo.m_runner_moments, use.m_from, use.m_touch.m_first, runner.m_position, ready_reach );
+		}
+	}
+
 	bool waits_for( const replay_demo_t& demo, const use_t& use, const player_state_t& runner ) noexcept {
-		return runner.m_grounded &&
-		       was_near( demo.m_runner_moments, use.m_from, use.m_touch.m_first, runner.m_position, ready_reach );
+		return runner.m_grounded && before_use( demo, use, runner );
 	}
 
 	// where it is in doubt whether they still need it they are off that way, and the partner goes.
@@ -301,6 +321,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		watch_next_use( server_tick );
+		follow_wait( m_watched, next );
 
 		// how far are they?
 		if( !m_watched.m_grounded || ( next.m_looked >= 0 && server_tick - next.m_looked < uses_every ) )
@@ -431,14 +452,14 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
-	// the first one that is gone of a use and those that share its landing, of what the run had made by now; -1 none.
-	std::int32_t Replay::gone_use( std::int32_t first ) {
+	// the first one that is gone of a use and those that share its landing, of what the run had made by a tick; -1 none.
+	std::int32_t Replay::gone_use( std::int32_t first, std::int32_t made_by ) {
 		const std::int32_t landing = m_demo.m_uses[ static_cast< std::size_t >( first ) ].m_landing;
 
 		for( std::size_t index = static_cast< std::size_t >( first ); index < m_demo.m_uses.size( ); ++index ) {
 			const use_t& use = m_demo.m_uses[ index ];
 
-			if( use.m_landing == landing && use.m_touch.m_made <= whole_tick( ) && !use_there( index ) )
+			if( use.m_landing == landing && use.m_touch.m_made <= made_by && !use_there( index ) )
 				return static_cast< std::int32_t >( index );
 		}
 
@@ -489,10 +510,10 @@ namespace p2sr::recorded_partner {
 		std::int32_t       gone = none;
 
 		const bool waits = use >= 0 && m_watched.m_known &&
-		                   waits_for( m_demo, m_demo.m_uses[ static_cast< std::size_t >( use ) ], m_watched );
+		                   before_use( m_demo, m_demo.m_uses[ static_cast< std::size_t >( use ) ], m_watched );
 
-		if( waits && !next.m_touching && !on_its_things( ) )
-			gone = gone_use( use );
+		if( waits && !next.m_uses_it && !on_its_things( ) )
+			gone = gone_use( use, whole_tick( ) );
 
 		if( gone < 0 ) {
 			next.m_since = none;
@@ -559,7 +580,7 @@ namespace p2sr::recorded_partner {
 		// one it can't make again is asked for anew later.
 		if( target < 0 ) {
 			m_recovery.m_next.m_since = use >= 0 ? none : m_recovery.m_next.m_since;
-			return true;
+			return catch_up( server_tick, at );
 		}
 
 		const touch_t& touch = m_demo.m_uses[ static_cast< std::size_t >( use ) ].m_touch;
@@ -598,7 +619,7 @@ namespace p2sr::recorded_partner {
 	bool Replay::made_it( ) {
 		const touch_t& touch = m_demo.m_uses[ static_cast< std::size_t >( m_way.m_use ) ].m_touch;
 
-		return m_recovery.m_next.m_used_to >= touch.m_first || gone_use( m_way.m_use ) < 0;
+		return m_recovery.m_next.m_used_to >= touch.m_first || gone_use( m_way.m_use, whole_tick( ) ) < 0;
 	}
 
 	// it gets back to the place it left, and nothing of its run comes again. false when the game refuses that.
@@ -638,6 +659,78 @@ namespace p2sr::recorded_partner {
 
 		m_asked  = -1.0;
 		m_jumped = true;
+	}
+
+	// -- they made it after it went back --
+
+	// it stands, or rests, for a thing of our game's, and of what the runner uses next it has nothing to make again
+	// before the tick it left: nobody needs that part of its run any more.
+	bool Replay::stands_for_nobody( ) {
+		const bool rests  = m_way.m_phase == way_phase_t::rests;
+		const bool stands = m_rate <= 0.0 && m_stand != body_reason_t::aside && stand_tie( ) < 0;
+
+		if( !rests && !stands )
+			return false;
+
+		const std::int32_t use = next_use( m_demo, m_recovery.m_next.m_used_to );
+
+		return use < 0 || gone_use( use, m_recovery.m_left_tick ) < 0;
+	}
+
+	// back to the tick it left for them. false when the game refuses to hold it.
+	bool Replay::catch_up( std::int32_t server_tick, const vector_t& at ) {
+		std::int32_t& since = m_recovery.m_idle_since;
+
+		if( whole_tick( ) >= m_recovery.m_left_tick )
+			m_recovery.m_left_tick = none;
+
+		if( m_recovery.m_left_tick < 0 || !stands_for_nobody( ) ) {
+			since = none;
+			return true;
+		}
+
+		if( since < 0 )
+			since = server_tick;
+
+		if( server_tick - since + 1 < need_tried || !can_leave( ) )
+			return true;
+
+		since                     = none;
+		const std::int32_t target = find_target( m_recovery.m_left_tick, m_recovery.m_left_tick );
+
+		if( target <= whole_tick( ) )
+			return true;
+
+		console_detail( "[p2sr] %s: the runner got on without it, so it goes on from track tick %d to %d (server tick "
+		                "%d)\n",
+		                m_name, whole_tick( ), target, server_tick );
+
+		m_way.m_target  = target;
+		m_way.m_moves   = 0;
+		m_way.m_to_rest = false;
+		m_way.m_turned  = false;
+		m_way.m_ahead   = true;
+		m_blocked_link  = -1;
+		m_placed_known  = false;
+		++m_way_counts.m_set_off;
+
+		if( m_fell == body_reason_t::none )
+			hold_view( );
+
+		return begin_way( server_tick, at );
+	}
+
+	// what it doesn't do again up to a tick was done before it went back.
+	void Replay::leave_out( std::int32_t tick, std::int32_t server_tick ) {
+		for( partner_outcome_t& outcome : m_demo.m_outcomes ) {
+			if( outcome.m_tick < tick && !settled( outcome ) )
+				land_done( outcome, server_tick );
+		}
+
+		for( press_pair_t& pair : m_pairs ) {
+			if( pair.m_use < tick )
+				pair.m_presses = press_most;
+		}
 	}
 
 	// -- after its run's end --

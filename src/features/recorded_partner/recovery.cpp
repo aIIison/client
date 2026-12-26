@@ -320,6 +320,7 @@ namespace p2sr::recorded_partner {
 		m_recovery.m_next.m_since     = -1;
 		m_recovery.m_next.m_looked    = -1;
 		m_recovery.m_next.m_respawned = false;
+		m_recovery.m_idle_since       = -1;
 
 		// is it of this run, taken while it could go back?
 		const bool same_objects = save.m_carried.size( ) == m_demo.m_held.size( ) &&

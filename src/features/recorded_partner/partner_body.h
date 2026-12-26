@@ -199,6 +199,8 @@ namespace p2sr::recorded_partner {
 		bool           m_players_collide;
 		// for what they are only about to make: not for getting back on its track.
 		bool m_trusts{ true };
+		// it plays this part a second time: the runner may be past what they made for it by now.
+		bool m_again{ };
 		// how many ticks of the track's the newest command its player ran is behind.
 		std::int32_t m_behind{ };
 

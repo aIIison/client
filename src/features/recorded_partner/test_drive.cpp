@@ -128,10 +128,10 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	bool TestDrive::miss( std::int32_t slot, std::int32_t into, std::int32_t back ) {
+	bool TestDrive::miss( std::int32_t slot, std::int32_t into, std::int32_t back, std::int32_t again ) {
 		const bool driven = m_installed && ( slot == 0 || slot == 1 );
 
-		if( !driven || back < 0 || back > into ) {
+		if( !driven || back < 0 || back > into || again > back ) {
 			console_print( "[p2sr] test_drive: player %d can't miss at %d into its run and go on from %d\n", slot, into,
 			               back );
 			return false;
@@ -140,6 +140,7 @@ namespace p2sr::recorded_partner {
 		miss_t& miss = m_drives[ slot ].m_miss;
 		miss.m_into  = into;
 		miss.m_back  = back;
+		miss.m_again = again;
 		console_print( "[p2sr] test_drive: player %d will miss at %d into its run, and go on from %d\n", slot, into,
 		               back );
 
@@ -268,13 +269,14 @@ namespace p2sr::recorded_partner {
 		}
 
 		// nothing is measured yet, and it lives.
-		drive.m_miss.m_dead  = false;
-		drive.m_miss.m_falls = false;
-		drive.m_checked      = -1;
-		drive.m_compared     = { };
-		drive.m_time         = 0.0f;
-		drive.m_drawn        = -1.0;
-		drive.m_server_tick  = -1;
+		drive.m_miss.m_dead   = false;
+		drive.m_miss.m_falls  = false;
+		drive.m_miss.m_stands = false;
+		drive.m_checked       = -1;
+		drive.m_compared      = { };
+		drive.m_time          = 0.0f;
+		drive.m_drawn         = -1.0;
+		drive.m_server_tick   = -1;
 		drive.m_frames.clear( );
 		drive.m_frames.reserve( max_frames );
 		console_print( "[p2sr] test_drive: player %d drives from level start tick %d, the run's server tick %d\n", slot,
@@ -345,8 +347,9 @@ namespace p2sr::recorded_partner {
 		if( !drive.m_miss.m_dead )
 			return true;
 
-		drive.m_miss.m_dead  = false;
-		drive.m_miss.m_falls = false;
+		drive.m_miss.m_dead   = false;
+		drive.m_miss.m_falls  = false;
+		drive.m_miss.m_stands = false;
 		stand_again( drive, tick_near( drive.m_replay.demo( ), player.m_position ) );
 
 		return true;
@@ -366,6 +369,15 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
+		// it stood there long enough: back further, once.
+		if( miss.m_stands && drive.m_replay.whole_tick( ) > start + miss.m_back ) {
+			miss.m_stands   = false;
+			const bool back = drive.m_replay.put_back( start + miss.m_again );
+			console_print( "[p2sr] test_drive: player %d %s run tick %d\n", drive.m_replay.slot( ),
+			               back ? "goes back further, to" : "can't go back further, to", start + miss.m_again );
+			return;
+		}
+
 		if( !miss.m_falls || !player.m_grounded )
 			return;
 
@@ -375,7 +387,8 @@ namespace p2sr::recorded_partner {
 		if( server_tick - miss.m_landed < lie_ticks )
 			return;
 
-		miss.m_falls = false;
+		miss.m_falls  = false;
+		miss.m_stands = miss.m_again >= 0;
 		stand_again( drive, start + miss.m_back );
 	}
 

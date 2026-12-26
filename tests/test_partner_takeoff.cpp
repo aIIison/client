@@ -135,6 +135,32 @@ namespace p2sr::tests {
 			return takeoff_reasons_by_kind( );
 		}
 
+		// the run's one flight with the runner at x, for the first time or again.
+		body_reason_t takeoff_at( const body_run_t& run, body_game_t& game, float x, bool again ) {
+			body_world_t world        = game.world( );
+			world.m_runner.m_position = { x, 0.0f, 0.0f };
+			world.m_again             = again;
+
+			return flight_blocked( run.m_demo, run.m_demo.m_flights[ 0 ], world );
+		}
+
+		// a second time, one who is past where they made it is told what is missing, not to get in place. in the first time,
+		// or on their way there, it is where they are.
+		bool test_takeoff_again( ) {
+			body_game_t none;
+			empty_game( none );
+			body_run_t run = jump_through( 1, 25 );
+
+			for( demos::track_moment_t& moment : run.m_demo.m_runner_moments )
+				moment.m_position.m_x = moment.m_tick < 10 ? 0.0f : placing_x( moment.m_tick );
+
+			return takeoff_at( run, none, 1500.0f, true ) == body_reason_t::portals &&
+			       takeoff_at( run, none, 1500.0f, false ) == body_reason_t::ready &&
+			       takeoff_at( run, none, 0.0f, true ) == body_reason_t::ready &&
+			       takeoff_at( run, none, 3000.0f, true ) == body_reason_t::ready &&
+			       takeoff_at( run, none, 1000.0f, true ) == body_reason_t::none;
+		}
+
 		// a step's verdict with the runner away from x 500, this many commands behind the run.
 		body_reason_t step_behind( const body_run_t& run, body_game_t& game, std::int32_t tick, float away,
 		                           std::int32_t behind, bool trusts = true ) {
@@ -549,6 +575,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "partner body takeoff", test_takeoff },
+		    { "partner body takeoff again", test_takeoff_again },
 		    { "partner body takeoff runner", test_takeoff_runner },
 		    { "partner body takeoff bridge", test_takeoff_bridge },
 		    { "partner body takeoff on the way", test_takeoff_on_the_way },

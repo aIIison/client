@@ -558,6 +558,7 @@ namespace p2sr::recorded_partner {
 		const std::int32_t behind = m_newest_server < 0 ? 0 : m_last_tick - m_newest_server;
 		world.m_trusts            = m_fell == body_reason_t::none;
 		world.m_behind            = behind >= 0 && behind <= max_step ? behind : 0;
+		world.m_again             = recovers( ) && redoing( tick );
 
 		// the runner, and what may be in its way.
 		world.m_runner          = m_watched;

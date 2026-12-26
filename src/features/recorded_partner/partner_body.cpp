@@ -511,6 +511,18 @@ namespace p2sr::recorded_partner {
 			return nullptr;
 		}
 
+		// the runner is past every place the run's had up to a tick, and has to come back to make what they made by it.
+		bool past_making( const replay_demo_t& demo, std::int32_t tick, const player_state_t& runner ) noexcept {
+			if( demo.m_runner_moments.empty( ) )
+				return false;
+
+			const std::int32_t first = std::max( demo.m_run_start, demo.m_runner_moments.front( ).m_tick );
+			const std::int32_t last  = demo.m_runner_moments.back( ).m_tick;
+
+			return !was_near( demo.m_runner_moments, first, tick, runner.m_position, ready_reach ) &&
+			       was_near( demo.m_runner_moments, tick, last, runner.m_position, ready_reach );
+		}
+
 		// why it doesn't jump for one need of the flight.
 		body_reason_t need_blocked( const replay_demo_t& demo, const flight_t& flight, const body_item_t& item,
 		                            const body_world_t& world ) noexcept {
@@ -545,7 +557,11 @@ namespace p2sr::recorded_partner {
 			const std::int32_t slack  = item.m_tick - item.m_trusted_until;
 			const bool         intime = in_time( demo.m_runner_moments, now, item.m_trusted_until, slack, world.m_runner );
 
-			return intime ? body_reason_t::none : body_reason_t::ready;
+			if( intime )
+				return body_reason_t::none;
+
+			// one who made it the first time isn't told to get in place, but what is missing now.
+			return world.m_again && past_making( demo, item.m_trusted_until, world.m_runner ) ? reason : body_reason_t::ready;
 		}
 
 		// a bridge went as one of the partner's own portals did.

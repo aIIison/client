@@ -424,22 +424,25 @@ namespace p2sr {
 			g_client.coop( ).m_test_drive.hold( player, into, ticks );
 		}
 
-		// p2sr_test_drive_miss <player> <ticks into the run> <back to>: the player falls there once, and
-		// does it again from an earlier tick of its run (tests/game/partner_recover_fling.cfg).
+		// p2sr_test_drive_miss <player> <ticks into the run> <back to> [then back to]: the player falls there once, stands
+		// on an earlier tick of its run and goes on from there, or from one before that
+		// (tests/game/partner_recover_fling.cfg).
 		void test_drive_miss_command( const sdk::CCommand& command ) {
 			std::int32_t player{ };
 			std::int32_t into{ };
 			std::int32_t back{ };
+			std::int32_t again{ -1 };
 
 			const bool numbers = parse_whole( command.Arg( 1 ), player ) && parse_whole( command.Arg( 2 ), into ) &&
 			                     parse_whole( command.Arg( 3 ), back );
+			const bool further = command.ArgC( ) == 5 && parse_whole( command.Arg( 4 ), again ) && again >= 0;
 
-			if( command.ArgC( ) != 4 || !numbers ) {
-				console_print( "[p2sr] usage: p2sr_test_drive_miss <0|1> <ticks into the run> <back to>\n" );
+			if( !numbers || ( command.ArgC( ) != 4 && !further ) ) {
+				console_print( "[p2sr] usage: p2sr_test_drive_miss <0|1> <ticks into the run> <back to> [then back to]\n" );
 				return;
 			}
 
-			g_client.coop( ).m_test_drive.miss( player, into, back );
+			g_client.coop( ).m_test_drive.miss( player, into, back, again );
 		}
 
 		// p2sr_test_drive_swap_portals <0|1>: each portal comes from the other button, so the
@@ -495,7 +498,7 @@ namespace p2sr {
 
 		engine.add_command( "p2sr_test_drive_miss",
 		                    "Make a driven player miss once (test mode only): p2sr_test_drive_miss <0|1> <ticks into the "
-		                    "run> <back to>.",
+		                    "run> <back to> [then back to].",
 		                    &test_drive_miss_command );
 
 		engine.add_command(

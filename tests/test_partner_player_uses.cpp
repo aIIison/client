@@ -23,6 +23,7 @@ namespace p2sr::tests {
 		using recorded_partner::follow_respawn;
 		using recorded_partner::follow_t;
 		using recorded_partner::follow_uses;
+		using recorded_partner::follow_wait;
 		using recorded_partner::keep_signs_before;
 		using recorded_partner::need_rested;
 		using recorded_partner::need_ticks;
@@ -30,6 +31,7 @@ namespace p2sr::tests {
 		using recorded_partner::need_waited;
 		using recorded_partner::next_try_t;
 		using recorded_partner::next_use;
+		using recorded_partner::outcome_kind_t;
 		using recorded_partner::partner_held_t;
 		using recorded_partner::rest_ticks;
 		using recorded_partner::touch_t;
@@ -649,6 +651,85 @@ namespace p2sr::tests {
 			       expect_number( on, need_tried, "after their death it goes back after" );
 		}
 
+		// one who hops on the spot, or hangs in the entry tube, waits as one who stands.
+		bool test_waits_in_air( ) {
+			try_rig_t hangs( false );
+			hangs.play_until( on_run( 900 ) );
+			hangs.at( { 0.0f, 900.0f, 60.0f } );
+			hangs.m_runner.m_grounded = false;
+			hangs.m_replay.respawned( 1 );
+			const std::int32_t on = hangs.play_to( way_phase_t::fades_out, 200 );
+
+			try_rig_t hops( false );
+			hops.play_until( on_run( 900 ) );
+			hops.m_replay.respawned( 1 );
+
+			for( std::int32_t count = 0; count < need_tried + 5; ++count ) {
+				hops.at( { 0.0f, 1000.0f, static_cast< float >( count % 30 ) } );
+				hops.m_runner.m_grounded = count % 30 == 0;
+				hops.tick( );
+			}
+
+			return expect_number( on, need_tried, "for one who hangs in the air it goes back after" ) &&
+			       expect_number( hops.went( ), 1, "for one who hops it went back" );
+		}
+
+		// one who flies off, or is in the air after a touch, is no one who waits.
+		bool test_flies_by( ) {
+			player_state_t flies = standing( before_it );
+			next_try_t     next{ };
+			follow_wait( flies, next );
+			flies.m_grounded = false;
+			next.m_since     = 100;
+			flies.m_position.m_z += 100.0f;
+			follow_wait( flies, next );
+			const bool near_it = next.m_since == 100;
+			flies.m_position.m_z += 100.0f;
+			follow_wait( flies, next );
+			const bool away = next.m_since == -1;
+
+			next.m_touching = true;
+			follow_wait( flies, next );
+			next.m_touching = false;
+			follow_wait( flies, next );
+			const bool uses = next.m_uses_it;
+			follow_wait( standing( before_it ), next );
+
+			return expect( near_it, "a hop begins the wait anew" ) && expect( away, "a flight goes on with the wait" ) &&
+			       expect( uses, "in the air after a touch they don't use it" ) &&
+			       expect( !next.m_uses_it, "on the ground again they still use it" );
+		}
+
+		// it went back for them and stands for a door that only they had opened. while they need its pair it waits. once
+		// they got on without that, nobody needs it there: it goes on where it left, and ends its run.
+		bool test_got_on( ) {
+			replay_demo_t demo            = try_run( touch_of( thing_kind_t::portals ), false );
+			link_t        door            = link_at( link_kind_t::gate, link_side_t::wait, 640 );
+			demo.m_links                  = { door };
+			demo.m_outcomes               = { outcome( first_up, outcome_kind_t::portal, "one", 22, entry_at ) };
+			demo.m_outcomes[ 0 ].m_portal = 1;
+
+			try_rig_t rig( demo );
+			rig.m_value = 1;
+			rig.play_until( on_run( 900 ) );
+			rig.m_value = 0;
+			rig.m_replay.respawned( 1 );
+			rig.play( 2000 );
+			const bool waits = rig.went( ) == 1 && rig.m_replay.track( ) == 640.0 && rig.phase( ) == way_phase_t::none;
+			rig.at( { 1500.0f, 1000.0f, 0.0f } );
+			const std::int32_t on     = rig.play_to( way_phase_t::fades_out, 200 );
+			const std::int32_t target = rig.m_replay.way_back( ).m_target;
+			rig.play( 60 );
+			const std::uint32_t missed = rig.m_replay.outcomes_missed( );
+			rig.play( 900 );
+
+			return expect( waits, "it doesn't stand at the door while they need it" ) &&
+			       expect( on >= need_tried && on <= need_tried + 12, "it stands at the door for good" ) &&
+			       expect( target >= 955 && target <= 962, "it doesn't go on where it left" ) &&
+			       expect_number( static_cast< std::int32_t >( missed ), 0, "what it did before counts as missed" ) &&
+			       expect( rig.went( ) == 1 && rig.m_ends == 1 && !rig.m_failed, "it doesn't end after that" );
+		}
+
 		// it finishes the step it is in.
 		bool test_finishes_step( ) {
 			replay_demo_t demo = try_run( touch_of( thing_kind_t::portals ), true );
@@ -995,6 +1076,9 @@ namespace p2sr::tests {
 		    { "partner player uses ten misses", test_ten_misses },
 		    { "partner player uses unused", test_unused },
 		    { "partner player uses death", test_death },
+		    { "partner player uses waits in the air", test_waits_in_air },
+		    { "partner player uses flies by", test_flies_by },
+		    { "partner player uses got on", test_got_on },
 		    { "partner player uses finishes step", test_finishes_step },
 		    { "partner player uses after end", test_after_end },
 		    { "partner player uses makes it", test_makes_it },

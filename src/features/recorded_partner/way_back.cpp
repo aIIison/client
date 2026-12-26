@@ -140,6 +140,8 @@ namespace p2sr::recorded_partner {
 
 		if( m_way.m_use >= 0 )
 			target = player_target( m_way.m_use );
+		else if( m_way.m_ahead )
+			target = find_target( m_recovery.m_left_tick, m_recovery.m_left_tick );
 		else if( !m_way.m_turned )
 			target = try_target( );
 
@@ -240,10 +242,13 @@ namespace p2sr::recorded_partner {
 
 		// their next try is a new one too.
 		if( for_player ) {
+			m_recovery.m_left_tick = std::max( m_recovery.m_left_tick, m_way.m_left_tick );
 			++next.m_tries;
 			next.m_touching = false;
 			next.m_touched  = false;
 		}
+		else if( m_way.m_ahead )
+			leave_out( m_way.m_target, server_tick );
 		else
 			++tries_at( m_recovery, fell_at( ) );
 

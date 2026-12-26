@@ -854,6 +854,33 @@ namespace p2sr::tests {
 			return falls && lies && stands && still && on && next;
 		}
 
+		// one who returns to something earlier stands first, and then does more of its run again, once.
+		bool test_drive_miss_further( ) {
+			driven_rig_t rig;
+
+			if( !rig.begins( ) || rig.m_drive.miss( 0, 20, 10, 15 ) || !rig.m_drive.miss( 0, 20, 10, 5 ) )
+				return false;
+
+			rig.play( 60 );
+			g_driven.m_player.m_grounded = true;
+			rig.play( lie_ticks + stand_ticks - 5 );
+			const bool stands = rig.track( ) == 550.0;
+			double     least  = rig.track( );
+
+			for( std::int32_t count = 0; count < 20; ++count ) {
+				rig.play( 1 );
+				least = std::min( least, rig.track( ) );
+			}
+
+			rig.play( 20 );
+			const bool on = rig.track( ) > 560.0;
+
+			if( !( stands && least == 545.0 && on ) )
+				std::printf( "    drive miss further: stands %d least %.1f track %.1f\n", stands, least, rig.track( ) );
+
+			return stands && least == 545.0 && on;
+		}
+
 		// a dead one isn't followed, and goes on from where its run was at its respawn.
 		bool test_drive_dead( ) {
 			driven_rig_t rig;
@@ -891,6 +918,7 @@ namespace p2sr::tests {
 		    { "practice replay own velocity", test_replay_own_velocity },
 		    { "practice test drive", test_test_drive },
 		    { "practice test drive miss", test_drive_miss },
+		    { "practice test drive miss further", test_drive_miss_further },
 		    { "practice test drive dead", test_drive_dead },
 		    { "practice test drive run state", test_drive_run_state },
 		    { "practice test drive motion", test_drive_motion },
