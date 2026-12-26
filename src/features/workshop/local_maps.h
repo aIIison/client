@@ -79,7 +79,7 @@ namespace p2sr::workshop {
 		// who made it, known the same way.
 		std::string author( const char* map ) const;
 
-		// whether it is known to be a map for two players.
+		// whether it is a map for two players. reads the file of one the folders' last look didn't have.
 		bool coop( const char* map ) const;
 
 		// has the folders read again.
@@ -134,7 +134,7 @@ namespace p2sr::workshop {
 		void sort( );
 		void changed( );
 
-		// the rows of the page: the maps for one player.
+		// the rows of the page.
 		std::vector< map_t > rows( ) const;
 
 		WorkshopScreen* m_page{ };

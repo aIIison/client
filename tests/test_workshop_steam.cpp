@@ -282,15 +282,15 @@ namespace p2sr::tests {
 			check( g_steam.log( ) == "player 7 list 6 app 620 page 1;send;" );
 
 			rig.m_screen.show_list( list_t::popular );
-			check( g_steam.log( ) == "all by 3 app 620 page 1;with Singleplayer;without Cooperative;days 7;send;" );
+			check( g_steam.log( ) == "all by 3 app 620 page 1;days 7;send;" );
 			check( g_steam.m_open_queries == 1 && g_steam.m_waiting.size( ) == 1 );
 
 			rig.m_screen.show_list( list_t::newest );
-			check( g_steam.log( ) == "all by 1 app 620 page 1;with Singleplayer;without Cooperative;send;" );
+			check( g_steam.log( ) == "all by 1 app 620 page 1;send;" );
 
 			rig.m_screen.search( "relay" );
 			rig.frame( 1.0f );
-			check( g_steam.log( ) == "all by 11 app 620 page 1;with Singleplayer;without Cooperative;text relay;send;" );
+			check( g_steam.log( ) == "all by 11 app 620 page 1;text relay;send;" );
 
 			// closed, nothing is open or waited for.
 			rig.m_screen.close( );
@@ -299,7 +299,7 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
-		// only maps for one player that can be downloaded, with the player's subscriptions marked.
+		// only maps that can be downloaded, with the player's subscriptions marked.
 		bool test_items( ) {
 			rig_t rig;
 			if( !rig.start( ) )
@@ -326,9 +326,46 @@ namespace p2sr::tests {
 
 			const WorkshopScreen& screen = rig.m_screen;
 
-			return screen.map_count( ) == 2 && screen.map( 0 )->m_item == 1 && screen.map( 0 )->m_id == 1001 &&
-			       !screen.map( 0 )->m_subscribed && screen.map( 1 )->m_subscribed &&
+			return screen.map_count( ) == 3 && screen.map( 0 )->m_coop && !screen.map( 1 )->m_coop &&
+			       screen.map( 1 )->m_item == 1 && screen.map( 1 )->m_id == 1001 &&
+			       !screen.map( 1 )->m_subscribed && screen.map( 2 )->m_subscribed &&
 			       text_is( screen.row( 0 ).m_author, "Chell" ) && g_steam.m_open_queries == 0;
+		}
+
+		// a list that came whole is filtered here, and Steam filters its own. Next map stays with as many players.
+		bool test_players( ) {
+			rig_t rig;
+			if( !rig.start( ) )
+				return false;
+
+			sdk::SteamUGCDetails_t coop = make_item( 2 );
+			copy_text( coop.m_rgchTags, "Cooperative" );
+			g_steam.m_items = { make_item( 1 ), coop, make_item( 3 ) };
+
+			checks_t        check;
+			WorkshopScreen& screen = rig.m_screen;
+			screen.open( );
+			g_steam.answer_list( 3 );
+			rig.frame( );
+			check( screen.map_count( ) == 3 && !screen.row( 0 ).m_coop && screen.row( 1 ).m_coop && !screen.card( ).m_coop );
+
+			// the filter goes round and round.
+			g_steam.log( );
+			screen.key( ui_key::p );
+			check( screen.players( ) == players_t::one && screen.map_count( ) == 2 && screen.map( 1 )->m_item == 3 );
+			screen.key( ui_key::p );
+			check( screen.map_count( ) == 1 && screen.map( 0 )->m_item == 2 && screen.card( ).m_coop );
+			check( g_steam.log( ).find( "send" ) == std::string::npos );
+
+			// Steam's lists.
+			screen.show_list( list_t::newest );
+			check( g_steam.log( ) == "all by 1 app 620 page 1;with Cooperative;send;" );
+			screen.show_players( players_t::one );
+			check( g_steam.log( ) == "all by 1 app 620 page 1;with Singleplayer;without Cooperative;send;" );
+			screen.show_players( players_t::any );
+			check( g_steam.log( ) == "all by 1 app 620 page 1;send;" );
+
+			return check.m_passed;
 		}
 
 		// the next page is asked for near the end, and not over and over when it fails.
@@ -654,6 +691,7 @@ namespace p2sr::tests {
 		    { "workshop steam local names", test_local_names },
 		    { "workshop steam questions", test_questions },
 		    { "workshop steam items", test_items },
+		    { "workshop steam players", test_players },
 		    { "workshop steam pages", test_pages },
 		    { "workshop steam failures", test_failures },
 		    { "workshop steam presses", test_presses },

@@ -22,13 +22,21 @@ namespace p2sr::workshop {
 		return list == list_t::subscribed || list == list_t::on_this_pc;
 	}
 
+	// how many players a map is for, in the order of the page's filter.
+	enum class players_t : std::int32_t {
+		any,
+		one,
+		two,
+		count
+	};
+
 	enum class vote_t : std::int32_t {
 		none,
 		up,
 		down
 	};
 
-	// one single player map. its texts are as strangers wrote them.
+	// one map. its texts are as strangers wrote them.
 	struct map_t {
 		std::uint64_t m_id{ };         // its file's number, the one in its path: a new version of a map is another one
 		std::uint64_t m_item{ };       // its page on the Workshop, which a vote and a subscription are for; 0 while unknown
@@ -39,6 +47,7 @@ namespace p2sr::workshop {
 		std::string   m_file;     // "workshop/<number>/<file>", as the game starts it; empty while it isn't on this PC
 		std::int64_t  m_size{ };  // in bytes; 0 while unknown
 		bool          m_subscribed{ };
+		bool          m_coop{ };  // for two players
 	};
 
 	// what the page asks for: a page of a list, from 1 on.
@@ -47,6 +56,7 @@ namespace p2sr::workshop {
 		list_t        m_list;
 		const char*   m_search;  // popular and newest: only maps with this text; borrowed, "" for all
 		std::int32_t  m_page;
+		players_t     m_players;  // popular and newest: only maps for so many
 	};
 
 	struct answer_t {
@@ -80,6 +90,6 @@ namespace p2sr::workshop {
 	// adds a page's maps with clean texts, without those already there: a list moves on between two pages.
 	void add_maps( std::vector< map_t >& maps, std::vector< map_t > page );
 
-	// the indexes of the maps whose name, author or number holds the search, in their order.
-	void find_maps( const std::vector< map_t >& maps, const char* search, std::vector< std::size_t >& found );
+	// the indexes of the maps for so many players whose name, author or number holds the search, in their order.
+	void find_maps( const std::vector< map_t >& maps, const char* search, players_t players, std::vector< std::size_t >& found );
 }

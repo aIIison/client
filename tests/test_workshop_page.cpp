@@ -55,13 +55,13 @@ namespace p2sr::tests {
 			                   maps[ 1 ].m_author.empty( ) && maps[ 2 ].m_id == 13;
 
 			std::vector< std::size_t > found;
-			find_maps( maps, "relay", found );
+			find_maps( maps, "relay", players_t::any, found );
 			const bool texts = found == std::vector< std::size_t >{ 0, 2 };
 
-			find_maps( maps, "12", found );
+			find_maps( maps, "12", players_t::any, found );
 			const bool number = found == std::vector< std::size_t >{ 1 };
 
-			find_maps( maps, "", found );
+			find_maps( maps, "", players_t::any, found );
 
 			return added && texts && number && found.size( ) == 3;
 		}
@@ -745,13 +745,21 @@ namespace p2sr::tests {
 		// both folders, coop maps marked, with the file's name until Steam gives one; what isn't a map stays out.
 		bool test_local_maps( ) {
 			local_rig_t rig;
-			if( !rig.start( ) || rig.m_maps.revision( ) != 0 || !rig.read( ) || rig.m_maps.maps( ).size( ) != 3 )
+			if( !rig.start( ) || rig.m_maps.revision( ) != 0 )
 				return false;
 
-			checks_t    check;
+			// a file says for how many it is before the folders were read.
+			checks_t check;
+			check( rig.m_maps.coop( "workshop/12/both" ) && !rig.m_maps.coop( "workshop/11/relay" ) &&
+			       !rig.m_maps.coop( "workshop/99/gone" ) && !rig.m_maps.coop( "sp_a1_intro2" ) );
+
+			if( !rig.read( ) || rig.m_maps.maps( ).size( ) != 3 )
+				return false;
+
 			const auto& maps = rig.m_maps.maps( );
 
 			check( maps[ 0 ].m_name == "both" && maps[ 0 ].m_coop && !maps[ 0 ].m_ours );
+			check( rig.m_maps.coop( "workshop/12/both" ) && !rig.m_maps.coop( "workshop/11/relay" ) );
 			check( maps[ 1 ].m_name == "Map 1335760908" && maps[ 1 ].m_ours && maps[ 1 ].m_number == 18000000000000000000u );
 			check( maps[ 2 ].m_name == "relay" && !maps[ 2 ].m_ours && maps[ 2 ].m_item == 77 && maps[ 2 ].m_size > 0 );
 			check( rig.m_maps.file( 11 ) == "workshop/11/relay" && rig.m_maps.file( 14 ).empty( ) );
@@ -859,7 +867,7 @@ namespace p2sr::tests {
 			return false;
 		}
 
-		// On this PC waits for the folders, leaves coop maps out, and takes names where the rows are.
+		// On this PC waits for the folders, has coop maps too, and takes names where the rows are.
 		bool test_local_page( ) {
 			local_rig_t rig;
 			if( !rig.start( ) )
@@ -872,23 +880,23 @@ namespace p2sr::tests {
 			screen.open( );
 			screen.show_list( list_t::on_this_pc );
 			check( screen.map_count( ) == 0 && screen.note( )[ 0 ] );
-			check( rig.read( ) && screen.map_count( ) == 2 && screen.map( 1 )->m_name == "relay" );
+			check( rig.read( ) && screen.map_count( ) == 3 && screen.map( 2 )->m_name == "relay" );
 
 			map_t told  = make_map( 11, "A name before the others", "Chell" );
 			told.m_item = 77;
 			rig.m_maps.learn( told );
 			rig.m_maps.tick( );
-			check( screen.map( 1 )->m_name == "A name before the others" && screen.map( 1 )->m_author == "Chell" );
+			check( screen.map( 2 )->m_name == "A name before the others" && screen.map( 2 )->m_author == "Chell" );
 
 			// one that was deleted goes from the list.
 			rig.add( "data/workshop", "17", "old.bsp", make_bsp( "info_player_start" ) );
-			check( rig.read( ) && screen.map_count( ) == 3 );
+			check( rig.read( ) && screen.map_count( ) == 4 );
 			std::filesystem::remove_all( std::filesystem::u8path( rig.m_folder.path( ) ) / "data/workshop/maps/workshop/17" );
-			check( rig.read( ) && screen.map_count( ) == 2 );
+			check( rig.read( ) && screen.map_count( ) == 3 );
 
 			// a map that came since is added at the end.
 			rig.add( "portal2", "16", "new.bsp", make_bsp( "info_player_start" ) );
-			check( rig.read( ) && screen.map_count( ) == 3 && screen.map( 2 )->m_id == 16 );
+			check( rig.read( ) && screen.map_count( ) == 4 && screen.map( 3 )->m_id == 16 );
 
 			return check.m_passed;
 		}

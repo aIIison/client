@@ -81,6 +81,7 @@ namespace p2sr::sandbox {
 				map.m_file = "workshop/" + std::to_string( map.m_id ) + "/map";
 
 			map.m_subscribed = index % 4 == 0;
+			map.m_coop       = index % 5 == 1 || index % 12 == 0;
 
 			return map;
 		}
@@ -248,7 +249,10 @@ namespace p2sr::sandbox {
 			const bool subscribed = request.m_list != list_t::subscribed || map.m_subscribed;
 			const bool here       = request.m_list != list_t::on_this_pc || !map.m_file.empty( );
 
-			if( subscribed && here && contains_without_case( map.m_name.c_str( ), request.m_search ) )
+			const bool players = request.m_players == workshop::players_t::any ||
+			                     map.m_coop == ( request.m_players == workshop::players_t::two );
+
+			if( subscribed && here && players && contains_without_case( map.m_name.c_str( ), request.m_search ) )
 				maps.push_back( map );
 		}
 

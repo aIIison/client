@@ -26,13 +26,13 @@ namespace p2sr::workshop {
 			return all.find( std::string( "," ) + tag + "," ) != std::string::npos;
 		}
 
-		// a map for one player that can be downloaded. not a collection, and nothing taken down.
+		// a map that can be downloaded. not a collection, and nothing taken down.
 		bool playable( const sdk::SteamUGCDetails_t& item ) {
 			const bool there    = item.m_eResult == sdk::result_ok && !item.m_bBanned;
 			const bool map      = item.m_eFileType == 0 && item.m_nConsumerAppID == sdk::portal2_app;
 			const bool has_file = item.m_hFile != 0 && item.m_hFile != sdk::no_ugc_handle;
 
-			return there && map && has_file && !tagged( item.m_rgchTags, coop_tag );
+			return there && map && has_file;
 		}
 	}
 
@@ -153,9 +153,14 @@ namespace p2sr::workshop {
 		if( query == sdk::no_ugc_handle )
 			return query;
 
-		// only for one player.
-		m_steam.m_require_tag( ugc, query, single_player_tag );
-		m_steam.m_exclude_tag( ugc, query, coop_tag );
+		// only for one player, or only for two.
+		if( request.m_players == players_t::one ) {
+			m_steam.m_require_tag( ugc, query, single_player_tag );
+			m_steam.m_exclude_tag( ugc, query, coop_tag );
+		}
+
+		if( request.m_players == players_t::two )
+			m_steam.m_require_tag( ugc, query, coop_tag );
 
 		if( searching )
 			m_steam.m_search( ugc, query, request.m_search );
@@ -279,6 +284,7 @@ namespace p2sr::workshop {
 		map.m_author    = m_names.name( map.m_author_id );
 		map.m_picture   = picture;
 		map.m_size      = m_details->m_nFileSize;
+		map.m_coop      = tagged( m_details->m_rgchTags, coop_tag );
 
 		if( map.m_author.empty( ) )
 			m_names.await( map.m_author_id );

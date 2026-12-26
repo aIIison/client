@@ -147,7 +147,7 @@ namespace p2sr::workshop {
 		// whether this is the map Play started last.
 		bool played( const char* map ) const noexcept;
 
-		// the one after it in the list. null at the list's end; more: Steam has more maps, which only the open page asks for.
+		// the one after it in the list for as many players. null at the list's end; more: Steam has more maps, which only the open page asks for.
 		const map_t* next( bool& more ) const noexcept;
 
 		// this map of the list was started instead, so it is the marked one when the page comes back.
@@ -177,12 +177,13 @@ namespace p2sr::workshop {
 
 		// -- what the player does --
 
-		// the arrows, Page and Home/End move through the rows and the lists; Enter plays, D downloads or cancels,
+		// the arrows, Page and Home/End move through the rows and the lists; Enter plays, P picks for how many players, D downloads or cancels,
 		// S subscribes, T and Shift+T vote, Delete deletes (again to confirm), R tries a list again that failed, Escape
 		// cancels a deletion or goes back. in the search field only Up, Down, the page keys, Enter and Escape act.
 		void key( std::int32_t key, bool shift = false );
 
 		void show_list( list_t list );
+		void show_players( players_t players );
 		void search( const char* text );
 		void mark( std::int32_t row );
 
@@ -213,6 +214,7 @@ namespace p2sr::workshop {
 			char         m_state[ 32 ];  // "On this PC", "34%" while it downloads
 			char         m_pb[ 24 ];
 			char         m_picture[ 48 ];
+			bool         m_coop;
 			bool         m_pictured;  // else m_picture is an old one that fades out
 		};
 
@@ -224,6 +226,7 @@ namespace p2sr::workshop {
 			char         m_size[ 24 ];
 			char         m_picture[ 48 ];
 			bool         m_pictured;
+			bool         m_coop;
 			bool         m_here;   // on this PC
 			bool         m_ours;   // the client's own, so it can be deleted
 			bool         m_known;  // its page on the Workshop is known, so it takes votes
@@ -241,6 +244,10 @@ namespace p2sr::workshop {
 
 		list_t list( ) const noexcept {
 			return static_cast< list_t >( m_list );
+		}
+
+		players_t players( ) const noexcept {
+			return static_cast< players_t >( m_players );
 		}
 
 		std::size_t map_count( ) const noexcept {
@@ -295,6 +302,7 @@ namespace p2sr::workshop {
 		// what the document's events send.
 		static void on_key( void* context, const char* const* arguments, std::size_t count );
 		void        pick_list( std::int32_t list );
+		void        pick_players( std::int32_t players );
 		void        focus_search( std::int32_t focused );
 		void        scroll( std::int32_t first );
 		void        press_vote( std::int32_t vote );
@@ -384,6 +392,7 @@ namespace p2sr::workshop {
 		// bound: the lists.
 		screen_badge_t                    m_badge;
 		std::int32_t                      m_list{ };
+		std::int32_t                      m_players{ };
 		char                              m_search[ 64 ]{ };
 		bool                              m_searching{ };  // the field has the focus; not bound
 		char                              m_subtitle[ 64 ]{ };

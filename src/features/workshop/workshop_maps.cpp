@@ -35,12 +35,17 @@ namespace p2sr::workshop {
 		}
 	}
 
-	void find_maps( const std::vector< map_t >& maps, const char* search, std::vector< std::size_t >& found ) {
+	void find_maps( const std::vector< map_t >& maps, const char* search, players_t players,
+	                std::vector< std::size_t >& found ) {
 		found.clear( );
 
 		for( std::size_t index = 0; index < maps.size( ); ++index ) {
-			const map_t& map   = maps[ index ];
-			const bool   named = contains_without_case( map.m_name.c_str( ), search ) ||
+			const map_t& map = maps[ index ];
+
+			if( players != players_t::any && map.m_coop != ( players == players_t::two ) )
+				continue;
+
+			const bool named = contains_without_case( map.m_name.c_str( ), search ) ||
 			                   contains_without_case( map.m_author.c_str( ), search );
 
 			if( named || std::to_string( map.m_id ) == search )

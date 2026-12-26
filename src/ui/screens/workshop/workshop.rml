@@ -10,7 +10,8 @@
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<!--
 		The Workshop page, bound to the 'workshop' data model from
-		features/workshop. list is the tab (list_t); turn counts up when the
+		features/workshop. list is the tab (list_t), players the filter beside
+		it (players_t), and coop marks a map for two; turn counts up when the
 		rows are other ones altogether. The rows go through a row-window:
 		only those in view and a few around them are bound, each at its own
 		place (row.index), 56dp apart. marked is the row the card shows.
@@ -83,6 +84,16 @@
 			white-space: nowrap;
 		}
 
+		.col-coop {
+			flex-shrink: 0;
+			width: 64dp;
+			margin-left: 20dp;
+		}
+
+		.map-coop {
+			align-self: flex-start;
+		}
+
 		.col-author {
 			width: 200dp;
 			margin-left: 20dp;
@@ -139,12 +150,20 @@
 			align-items: flex-start;
 		}
 
+		.players {
+			margin-right: auto;
+		}
+
+		.offline-line .button {
+			flex-shrink: 0;
+		}
+
 		.offline-line {
 			flex: 1 1 0dp;
 			align-items: center;
 			justify-content: flex-end;
 			gap: 12dp;
-			margin: 0dp 20dp;
+			margin: 0dp 8dp;
 			font-size: 13dp;
 			color: #B4B9C1;
 		}
@@ -321,6 +340,11 @@
 			<input type="text" find-field="" class="text-field search-field" placeholder="Search maps" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
 			<img class="search-icon" src="../../theme/icons/search.tga"/>
 		</div>
+		<div class="segmented players">
+			<div class="segment" data-class-selected="players == 0" data-event-click="players(0)">All maps</div>
+			<div class="segment" data-class-selected="players == 1" data-event-click="players(1)">1 player</div>
+			<div class="segment" data-class-selected="players == 2" data-event-click="players(2)">2 players</div>
+		</div>
 		<div class="row offline-line reveal" data-class-hidden="missing == '' || list != 1">
 			<span>{{ missing }} Only the maps on this PC are here.</span>
 			<div class="button small" data-event-click="retry()">Retry<span class="kbd">R</span></div>
@@ -338,6 +362,7 @@
 			<div class="table-head">
 				<span class="picture-head"/>
 				<span class="col-name">Map</span>
+				<span class="col-coop"/>
 				<span class="col-author">Author</span>
 				<span class="col-state"/>
 				<span class="col-time">PB</span>
@@ -348,6 +373,7 @@
 					<div class="table-row" data-for="row : rows" p2sr-layout-boundary="1" data-style-top="(row.index * 56) + 'dp'" data-class-selected="row.index == marked" data-event-click="mark(row.index)" data-event-dblclick="play()">
 						<div class="map-picture"><img class="reveal" data-class-hidden="!row.pictured" data-attr-src="row.picture"/></div>
 						<span class="col-name">{{ row.name }}</span>
+						<span class="col-coop"><span class="tag reveal" data-class-hidden="!row.coop">Co-op</span></span>
 						<span class="col-author">{{ row.author }}</span>
 						<span class="col-state">{{ row.state }}</span>
 						<span class="col-time lead mono" data-class-empty="row.pb == '—'">{{ row.pb }}</span>
@@ -366,6 +392,7 @@
 				<div class="column map-title">
 					<span class="card-title map-name">{{ name }}</span>
 					<span class="body-s text-3 map-author">{{ author }}</span>
+					<span class="tag map-coop reveal" data-class-hidden="!coop">Co-op</span>
 				</div>
 			</div>
 
@@ -410,6 +437,7 @@
 				<icon-button class="button small icon-button vote down" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
 			</div>
 			<span class="body-s text-3 swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
+			<span class="body-s text-3 swap" data-class-hidden="!coop">This map is for two: Play starts it in split screen, with you as both robots.</span>
 
 			<div class="column about-box">
 				<page-turn class="about" data-attr-page="about_turn">
@@ -430,6 +458,7 @@
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Select</span>
 			<span class="hint"><span class="kbd">←→</span>List</span>
+			<span class="hint"><span class="kbd">P</span>Players</span>
 			<span class="hint"><span class="kbd">Ctrl+F</span>Search</span>
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
 			<span class="hint"><span class="kbd">D</span>Download, or cancel it</span>
