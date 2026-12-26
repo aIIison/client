@@ -138,10 +138,20 @@ In challenge mode a try that goes wrong is reset, so a partner that fell stays d
 
 - **A segment** is both robots' demos of one level, or one hub visit, from the same run. A level always starts at its
   spawn, so segments of different runs fit together.
-- **Where they come from:** the first 10 runs of the board that link both robots' demos in a form the client opens.
-  Never challenge mode demos: those have other routes and stop at the flags.
-- **Which one is best:** the fastest by the rules' level time, without a death or a restart, that also works in the
-  game with either robot as the partner. When one doesn't, the level's next best takes its place.
+- **Where they come from** is the top ten on speedrun.com's AMC board. Only runs with both robots' demos in
+  a format the client opens count. Challenge mode routes differ and stop at the flags.
+- **Timing** uses the host's first fullscreen reset after the fade and the transition command, or the outro
+  in Vault Entrance. The last demo's timer supplies Calibration and the time up to each restart. All loads
+  together must match the board within 0.1 seconds before the tool compares levels.
+- **Restarts** cost time even when the partner plays only the last load. An earlier load may cover the opening
+  drop (up to two seconds) with no death, press, pickup, portal placement or trip. A restart after play rules
+  out that level. The Hub 5 skip keeps both loads together from one run.
+- **Rat Maze** starts in the same droppers on both loads in all six pairs checked. Over the first 90 ticks
+  players sometimes turn or move differently as they land. Neither recording showed a door animation change.
+  The partner can start with the last pair. The player decides when to restart.
+- **Choosing a pair** starts with the fewest deaths across both robots during the timed level, then the
+  fastest time. Some routes rely on respawning. The tool shows each robot's deaths and flags a pair with
+  more deaths when it beats the pick by over a second. If a pair fails in game, try the next one.
 - **As few runs as possible:** each is an 85 to 160 MB download, so a run is used only when it saves a second or more.
 - **What ships** is a list: level, hub visit, run, file names, time, runners. The demos are never in the repository.
   Each client downloads them from the runners' own links, keeps the ones the list uses and deletes the rest of those
@@ -153,9 +163,8 @@ In challenge mode a try that goes wrong is reset, so a partner that fell stays d
 - Every run's demos could still be downloaded, and 15 of the 16 had both robots' for all 41 maps. The tenth had one
   robot only. Places 5, 7 and 8 have a `.rar` or a `.7z`, which the client doesn't open.
 - A run has 47 to 49 demos a robot: 40 levels, and 6 loads of the hub because of the Hub 5 skip.
-- By a quick count of the levels' times, the best segments of the first 9 runs are 12.6 s faster than the record over
-  the 39 levels of the courses, those of the first 3 runs 10.4 s. The count adds up to 56 to 97 s less than each run's
-  time on the board, so these figures only say that it is worth doing.
+- The six paired runs in the top ten (places 1, 2, 3, 4, 6 and 9) total 90009, 90800, 90992, 91956, 93135
+  and 93511 ticks respectively. The largest difference from the board is under 0.017 seconds.
 
 ## The work
 

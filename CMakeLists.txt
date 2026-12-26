@@ -228,7 +228,22 @@ add_executable(demo_validator tools/demo_validator/main.cpp)
 p2sr_configure_target(demo_validator)
 target_link_libraries(demo_validator PRIVATE p2sr_core_lib)
 
+# chooses the recorded partner's All Main Courses segments from speedrun.com.
+target_sources(p2sr_core_lib PRIVATE src/data/partner_segments.cpp)
+set(PARTNER_SEGMENT_SOURCES
+  tools/partner_segments/picker.cpp
+  tools/partner_segments/writing.cpp
+)
+add_executable(partner_segments tools/partner_segments/main.cpp tools/partner_segments/reading.cpp ${PARTNER_SEGMENT_SOURCES})
+p2sr_configure_target(partner_segments)
+target_link_libraries(partner_segments PRIVATE p2sr_core_lib)
+
 enable_testing()
+add_executable(partner_segments_tests tools/partner_segments/tests.cpp ${PARTNER_SEGMENT_SOURCES})
+p2sr_configure_target(partner_segments_tests)
+target_link_libraries(partner_segments_tests PRIVATE p2sr_core_lib)
+add_test(NAME partner_segments_tests COMMAND partner_segments_tests)
+
 # one file per area, all listed up front, so a task adds tests without editing this list.
 add_executable(p2sr_tests
   tests/test_main.cpp

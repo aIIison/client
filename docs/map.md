@@ -91,6 +91,12 @@ Outside `src/`: `tests/` has the unit tests and `tests/game/` the scripts that r
 `tools/ui_sandbox/` shows screens without the game; `sdk/` is the header for mods; `docs/re/` says
 how each address in the game was found.
 
+`tools/partner_segments/` chooses the recorded partner's All Main Courses demos. From the repository
+root, run `build/vs2022-x86/Release/partner_segments.exe build src/data/partner_segments.cpp` after a
+Windows build. On Linux use `build/linux-x86/partner_segments` with the same arguments. The first folder
+holds the speedrun.com cache. The tool prints the alternatives for each level, removes the downloaded
+demos and writes the list for `partner_sets::amc_sources( )` only after the run times and route check out.
+
 **Includes** start at the area folder, not at `src/`: `src/features/run/timer.h` is
 `#include "run/timer.h"`. A new `.cpp` file must be added to the `sources.cmake` of its area.
 
