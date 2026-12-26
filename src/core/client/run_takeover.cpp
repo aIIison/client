@@ -137,21 +137,6 @@ namespace p2sr {
 		return blue == ghost::demo_state_t::ready ? orange : blue;
 	}
 
-	// a coop run needs both robots' demos: without them the PB leaves the WR.
-	timer::comparison_t RunPart::run_to_play( const char* map ) {
-		if( m_takeover.takes( map ) )
-			return timer::comparison_t::world_record;
-
-		const timer::comparison_t chosen = m_timer.chosen_comparison( );
-
-		// with no run picked on the chamber's board, the boards give the WR for it.
-		if( chosen == timer::comparison_t::world_record || chosen == timer::comparison_t::board_run )
-			return chosen;
-
-		return m_client->menus( ).m_boards.own_pair_has_demos( map ) ? timer::comparison_t::personal_best
-		                                                             : timer::comparison_t::world_record;
-	}
-
 	std::uint32_t RunPart::takeover_revision( ) const {
 		const boards::Boards& boards = m_client->menus( ).m_boards;
 

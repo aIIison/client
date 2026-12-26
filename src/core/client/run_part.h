@@ -74,10 +74,6 @@ namespace p2sr {
 		// the Restart key doesn't load the level here (run/instant_restart.h).
 		bool restarts_instantly( ) const;
 
-		// the run a recorded partner plays on a coop map, loaded or not: the one the player compares with, or the WR
-		// in a takeover.
-		timer::comparison_t run_to_play( const char* map );
-
 		// what decides whether the game may upload a finish: the timer's attempt
 		// and its legality, and test mode.
 		cm::upload_check_t upload_check( ) const noexcept;

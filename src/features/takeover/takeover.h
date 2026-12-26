@@ -150,11 +150,6 @@ namespace p2sr::takeover {
 			return started( ) && m_phase != phase_t::yours;
 		}
 
-		// a takeover is on in this map, or the Practice screen has one set up for the map it shows.
-		bool takes( const char* map ) const noexcept {
-			return started( ) ? m_map == map : !m_ahead_map.empty( );
-		}
-
 		// the player's own robot while it plays both; -1 otherwise.
 		std::int32_t own_slot( ) const noexcept {
 			return on( ) && m_robots.m_both ? m_robots.m_slot : -1;
