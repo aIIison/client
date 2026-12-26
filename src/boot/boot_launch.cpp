@@ -273,6 +273,15 @@ namespace p2sr::boot {
 			return first != '-' && first != '+';
 		}
 
+		// a switch is among the arguments from first on.
+		bool switch_among( const std::vector< std::string >& arguments, std::size_t first, const char* name ) {
+			for( std::size_t index = first; index < arguments.size( ); ++index )
+				if( equal_without_case( arguments[ index ], name ) )
+					return true;
+
+			return false;
+		}
+
 		void add_word( std::string& line, const std::string& word ) {
 			if( !line.empty( ) )
 				line += ' ';
@@ -394,17 +403,19 @@ namespace p2sr::boot {
 		return { command.begin( ) + static_cast< std::ptrdiff_t >( game ), command.end( ) };
 	}
 
+	void add_linux_game( std::vector< std::string >& command, const std::string& game_folder ) {
+		if( !switch_among( command, 0, "-game" ) )
+			command.insert( command.begin( ), { "-game", "portal2" } );
+
+		command.insert( command.begin( ), game_folder + "/portal2.sh" );
+	}
+
 	void add_default_switches( std::vector< std::string >& command, std::size_t game_index ) {
 		std::vector< std::string > missing;
 
-		for( const char* name : default_switches ) {
-			bool present = false;
-			for( std::size_t index = game_index + 1; index < command.size( ) && !present; ++index )
-				present = equal_without_case( command[ index ], name );
-
-			if( !present )
+		for( const char* name : default_switches )
+			if( !switch_among( command, game_index + 1, name ) )
 				missing.emplace_back( name );
-		}
 
 		command.insert( command.begin( ) + static_cast< std::ptrdiff_t >( game_index + 1 ), missing.begin( ),
 		                missing.end( ) );

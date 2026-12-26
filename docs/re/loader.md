@@ -292,6 +292,9 @@ launches.
   So the game runs in a container (pressure-vessel) with the soldier runtime and the scout libraries on top. That is
   Steam's default for native games since autumn 2024; its switch `-compat-force-slr off` turns it off. The first `p2sr`
   runs outside of it and becomes this line.
+- **Without `%command%`** (the applications menu, or `p2sr` as a non-Steam game) `p2sr` puts `portal2.sh` in front by
+  itself and adds `-game portal2` (`add_linux_game`, #2009). Without a `-game`, the game looked for `hl2` on a player's
+  system (`observed` there, not traced in `launcher.so`); Windows needs none. `-steam` is left out on both.
 - **In the container:** the processes, the network, `/tmp`, `/dev/shm`, the home folder and the environment are the
   host's, `LD_PRELOAD` included. The file system view (mount namespace) is its own.
 - **A restart from the game** (`src/os/relaunch_linux.cpp`): the core starts `p2sr` again as a child of the game, so that
