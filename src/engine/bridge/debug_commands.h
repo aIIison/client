@@ -64,6 +64,7 @@ namespace p2sr {
 		static void sweep_command( const sdk::CCommand& command );
 		static void coop_command( const sdk::CCommand& command );
 		static void client_player_command( const sdk::CCommand& command );
+		static void finished_courses_command( const sdk::CCommand& command );
 
 	private:
 		// p2sr_debug_drive's walk.
@@ -104,6 +105,7 @@ namespace p2sr {
 		drive_t               m_drive{ };
 		int                   m_event_level{ };
 		bool                  m_draw{ };
+		bool                  m_courses{ };      // p2sr_debug_finished_courses set the hub's
 		bool                  m_pause_trace{ };  // p2sr_debug_pause_trace: one line per frame
 	};
 

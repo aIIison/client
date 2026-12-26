@@ -1,6 +1,8 @@
 #include "core_start.h"
 
 #include "client.h"
+#include "client/coop_part.h"
+#include "client/game_part.h"
 #include "clock.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
@@ -65,6 +67,14 @@ namespace p2sr {
 			return g_client.run_command( command );
 		}
 
+		// what the game's state doesn't have (TestMode::set_state_source).
+		std::string test_state( const std::string& field ) {
+			if( field == "match_session" )
+				return g_client.coop( ).m_match_lobby.any_session( );
+
+			return std::to_string( g_client.game( ).m_engine.finished_courses( ) );
+		}
+
 		// a scripted in-game check, run from the frame event. the client's start-up made the logs folder.
 		void start_test( const std::string& user_data, const std::string& script ) {
 			g_test_log = user_data + "/logs/test.log";
@@ -72,6 +82,7 @@ namespace p2sr {
 			std::error_code error;
 			std::filesystem::remove( std::filesystem::u8path( g_test_log ), error );
 
+			g_test_mode.set_state_source( &test_state );
 			g_test_mode.install( g_client.events( ), script.c_str( ), &test_log, &run_command );
 		}
 

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <initializer_list>
+#include <iterator>
 #include <utility>
 
 namespace p2sr {
@@ -19,6 +20,13 @@ namespace p2sr {
 
 		// what p2sr_expect_state can check.
 		constexpr const char* state_fields[]{ "map", "challenge_mode", "loading", "demo_playback", "coop_role", "partner" };
+
+		// the same, for what isn't in the game's state (TestMode::set_state_source).
+		constexpr const char* source_fields[]{ "match_session", "finished_courses" };
+
+		bool from_source( const std::string& field ) {
+			return std::find( std::begin( source_fields ), std::end( source_fields ), field ) != std::end( source_fields );
+		}
 
 		float seconds_between( steady_clock_t::time_point from, steady_clock_t::time_point to ) {
 			return std::chrono::duration< float >( to - from ).count( );
@@ -108,7 +116,11 @@ namespace p2sr {
 					return { };
 			}
 
-			return "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role or partner";
+			if( from_source( step.m_text ) )
+				return { };
+
+			return "p2sr_expect_state checks map, challenge_mode, loading, demo_playback, coop_role, partner, match_session "
+			       "or finished_courses";
 		}
 
 		// one line of a script as a step; what is wrong with it, or nothing.
@@ -271,6 +283,10 @@ namespace p2sr {
 		say( "[p2sr] test: " + std::to_string( m_steps.size( ) ) + " steps" );
 
 		return true;
+	}
+
+	void TestMode::set_state_source( state_fn_t state ) noexcept {
+		m_state = state;
 	}
 
 	void TestMode::remove( ) {
@@ -445,7 +461,12 @@ namespace p2sr {
 	}
 
 	bool TestMode::expect_state( const test_step_t& step, const game_state_t& state ) {
-		const std::string actual = state_text( state, step.m_text );
+		std::string actual{ "unknown" };
+
+		if( !from_source( step.m_text ) )
+			actual = state_text( state, step.m_text );
+		else if( m_state )
+			actual = m_state( step.m_text );
 
 		if( actual != step.m_value ) {
 			finish( false,

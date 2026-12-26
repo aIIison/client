@@ -21,6 +21,7 @@ namespace p2sr::tests {
 		    held_values_tests,
 		    world_draw_tests,
 		    entity_fields_tests,
+		    finished_courses_tests,
 		    core_tests,
 		    client_tests,
 		    boot_tests,

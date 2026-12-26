@@ -19,6 +19,7 @@
 #include "engine/net_channel.h"
 #include "entity_field.h"
 #include "events.h"
+#include "finished_courses.h"
 #include "frame_metrics.h"
 #include "game_config.h"
 #include "game_state.h"
@@ -453,15 +454,16 @@ namespace p2sr {
 		std::int32_t run_start( ) const noexcept;
 
 		// and it hasn't started yet, so there is no timer either.
-		bool run_start_waits( ) const noexcept {
-			return m_run_start.waits( );
-		}
+		bool run_start_waits( ) const noexcept;
+
+		// Solo Co-op's hub has only courses 1 to count (0 to 4) finished from its next start on, in the running game alone;
+		// FinishedCourses::off ends that. a match session keeps or puts back the game's own. false: it stays off.
+		bool         set_finished_courses( std::int32_t count );
+		std::int32_t finished_courses( ) const noexcept;
 
 		// one player (0 blue, 1 orange) as the server had it at its last tick, whichever of them the keyboard plays.
 		// m_known is false when that player isn't there or for a coop guest.
-		player_state_t server_player( std::int32_t player ) const noexcept {
-			return m_server_active && ( player == 0 || player == 1 ) ? m_server_players[ player ] : player_state_t{ };
-		}
+		player_state_t server_player( std::int32_t player ) const noexcept;
 
 		// the server's entities that have a collision box or outputs (map_entities.h).
 		// it walks every entity: once per level, never per frame. false, with the
@@ -632,6 +634,8 @@ namespace p2sr {
 		                             int dropped, bool paused );
 		static void PlaceAfterShot( sdk::CProp_Portal* portal );
 		static void StartRun( sdk::CPortalMPGameRules* rules );
+		void        start_run( sdk::CPortalMPGameRules* rules );
+		void        put_back_courses( );
 		static void Touch( sdk::CChallengeModeEndNode* node, sdk::CBaseEntity* other );
 
 		static inline Hook< void( sdk::IServerGameDLL*, bool simulating ) > m_GameFrame;
@@ -908,11 +912,12 @@ namespace p2sr {
 		bool m_hooked[ event_count ]{ };
 
 		// frame and level state.
-		LevelTracker   m_level;
-		CmTimerTracker m_cm_timer;
-		RunStartHold   m_run_start;
-		StartHold      m_start_hold;
-		Rush           m_rush;
+		LevelTracker    m_level;
+		CmTimerTracker  m_cm_timer;
+		RunStartHold    m_run_start;
+		FinishedCourses m_finished_courses;
+		StartHold       m_start_hold;
+		Rush            m_rush;
 
 		// instant savestates, and the trackers as each one saw them.
 		SavestateService                      m_savestates;

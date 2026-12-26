@@ -166,8 +166,19 @@ namespace p2sr {
 		// the same, from what describes the values and the player who has them.
 		static std::int32_t maps_complete( const sdk::TitleDataFieldsDescription_t* fields, sdk::IPlayerLocal* player );
 
+		// one line "saved <name> <0|1>" for each coop map and taunt this player's saved values have. it only reads them.
+		void print_saved( print_fn_t print, void* context ) const;
+
+		// the same, from what describes the values and the player who has them. false when they can't be read.
+		static bool print_saved( const sdk::TitleDataFieldsDescription_t* fields, sdk::IPlayerLocal* player,
+		                         print_fn_t print, void* context );
+
 		// which reason the text of an OnEngineDisconnectReason event means (docs/re/coop_lobby.md).
 		static disconnect_reason_t disconnect_reason( const char* text ) noexcept;
+
+		// whether the match framework has a session of any kind, an offline one too, asked right now: "1" or "0", or
+		// "unknown" until the framework is there. state( ) shows online coop sessions alone.
+		const char* any_session( ) const noexcept;
 
 		// the client's p2sr_status lines.
 		void print_status( print_fn_t print, void* context ) const;

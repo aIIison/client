@@ -533,6 +533,10 @@ namespace p2sr {
 	}
 
 	void EngineBridge::remove_hooks( ) {
+		// nothing watches for a match session from here on.
+		if( m_finished_courses.written( ) && m_level.loaded( ) )
+			put_back_courses( );
+
 		m_hooks_removed = true;
 
 		// the server first: its hooks reach into the client's state.
@@ -546,6 +550,7 @@ namespace p2sr {
 		m_ProcessUsercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_StartRun.remove( );
+		m_finished_courses.want( FinishedCourses::off );
 		m_rush.remove( );
 		m_PlaceAfterShot.remove( );
 		m_AcceptInput.remove( );

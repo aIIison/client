@@ -81,6 +81,13 @@ namespace p2sr {
 				return;
 			}
 
+			// what the player's saved values say of the coop maps and taunts.
+			if( argument_is( command, 1, "saved" ) ) {
+				g_client.coop( ).m_match_lobby.print_saved(
+				    []( void*, const char* line ) { console_print( "[p2sr] %s\n", line ); }, nullptr );
+				return;
+			}
+
 			// the main button.
 			if( argument_is( command, 1, "start" ) )
 				console_print( lobby.primary( ) ? "[p2sr] coop lobby: started\n"
@@ -111,7 +118,7 @@ namespace p2sr {
 			lobby.print_status( &console_print_line, nullptr );
 		}
 
-		// p2sr_coop_lobby [open [map]|close|leave|start]: the action, then the lobby's
+		// p2sr_coop_lobby [open [map]|close|leave|start|saved]: the action, then the lobby's
 		// state (tests/game/coop_lobby.cfg, coop_partner_left.cfg).
 		void coop_lobby_command( const sdk::CCommand& command ) {
 			act_on_lobby( command );
@@ -444,7 +451,7 @@ namespace p2sr {
 		                         &chat_command );
 
 		engine.add_word_command( "p2sr_coop_lobby", "Show the coop lobby's state, or act on it",
-		                         "open [map]|close|leave|start", &coop_lobby_command );
+		                         "open [map]|close|leave|start|saved", &coop_lobby_command );
 
 		engine.add_command( "p2sr_coop_swap_host",
 		                    "Coop: press Swap host (the swap starts once both players pressed it; again to withdraw).",

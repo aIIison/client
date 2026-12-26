@@ -76,7 +76,8 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   15 `CreateSession` (`0x100106e0`), 16 `MatchSession` (`0x10010770`), 17 `AcceptInvite`
   (`0x1001b470`, empty), 18 `CloseSession` (`0x10010830`).
 - **Used by:** `src/frontend/match_lobby.cpp: MatchLobby::connect`, `host`, `join`, `leave`,
-  `session` (#143).
+  `session` (#143); `FinishedCourses::write` asks slot 12
+  ([coop_campaign.md](coop_campaign.md), "The finished courses of a running hub").
 - **Signature (Windows):** n/a: interface name and slots.
 - **Signature (Linux):** the same slots. `CMatchFramework`'s primary vtable is `0x864d4`
   (offset 0, typeinfo `0x864ac`): 10 (`0x3bcc0`) returns the events subscription object, 12

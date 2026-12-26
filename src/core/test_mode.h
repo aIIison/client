@@ -41,6 +41,7 @@ namespace p2sr {
 	public:
 		using log_fn_t     = void ( * )( const char* line );
 		using command_fn_t = bool ( * )( const char* command );
+		using state_fn_t   = std::string ( * )( const std::string& field );
 
 		// the whole run's time limit.
 		static constexpr float default_timeout_seconds{ 300.0f };
@@ -55,6 +56,9 @@ namespace p2sr {
 		bool install( Events& events, const char* script_path, log_fn_t log, command_fn_t run_command );
 		bool install_text( Events& events, const std::string& text, log_fn_t log, command_fn_t run_command );
 		void remove( );
+
+		// who answers p2sr_expect_state for what isn't in the game's state: match_session and finished_courses.
+		void set_state_source( state_fn_t state ) noexcept;
 
 		bool finished( ) const noexcept {
 			return m_finished;
@@ -102,6 +106,7 @@ namespace p2sr {
 		Events*      m_events{ };
 		log_fn_t     m_log{ };
 		command_fn_t m_run_command{ };
+		state_fn_t   m_state{ };
 
 		// where the script is.
 		std::vector< test_step_t > m_steps;

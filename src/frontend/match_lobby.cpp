@@ -590,6 +590,53 @@ namespace p2sr {
 		return found ? complete : -1;
 	}
 
+	void MatchLobby::print_saved( print_fn_t print, void* context ) const {
+		sdk::IMatchTitle*    title   = m_framework ? m_framework->GetMatchTitle( ) : nullptr;
+		sdk::IMatchSystem*   system  = m_framework ? m_framework->GetMatchSystem( ) : nullptr;
+		sdk::IPlayerManager* players = system ? system->GetPlayerManager( ) : nullptr;
+
+		if( !print )
+			return;
+
+		if( !title || !players ||
+		    !print_saved( title->DescribeTitleDataStorage( ), players->GetLocalPlayer( 0 ), print, context ) )
+			print( context, "saved values: they can't be read" );
+	}
+
+	bool MatchLobby::print_saved( const sdk::TitleDataFieldsDescription_t* fields, sdk::IPlayerLocal* player,
+	                              print_fn_t print, void* context ) {
+		static constexpr char prefix[]{ "MP." };
+
+		if( !fields || !player )
+			return false;
+
+		for( const sdk::TitleDataFieldsDescription_t* field = fields; field->m_szFieldName; ++field ) {
+			const bool coop = std::strncmp( field->m_szFieldName, prefix, sizeof( prefix ) - 1 ) == 0;
+			if( !coop || field->m_eDataType != sdk::TitleDataFieldsDescription_t::single_bit )
+				continue;
+
+			// its offset counts bits.
+			const std::uint8_t* block = player->GetPlayerTitleData( field->m_iTitleDataBlock );
+			if( !block || field->m_numBytesOffset < 0 )
+				return false;
+
+			const bool set = ( block[ field->m_numBytesOffset / 8 ] & ( 1u << ( field->m_numBytesOffset % 8 ) ) ) != 0;
+
+			char line[ 96 ];
+			std::snprintf( line, sizeof( line ), "saved %s %d", field->m_szFieldName, set ? 1 : 0 );
+			print( context, line );
+		}
+
+		return true;
+	}
+
+	const char* MatchLobby::any_session( ) const noexcept {
+		if( !m_framework )
+			return "unknown";
+
+		return session( ) ? "1" : "0";
+	}
+
 	void MatchLobby::print_status( print_fn_t print, void* context ) const {
 		if( !print )
 			return;
@@ -610,13 +657,13 @@ namespace p2sr {
 		const char* partner = m_state.m_partner ? m_state.m_partner_name : "none";
 		const char* ready   = m_state.m_partner_ready ? " (ready)" : "";
 
-		char line[ 256 ];
+		char line[ 288 ];
 		std::snprintf( line, sizeof( line ),
 		               "coop lobby: %s, steam %s, holding auto start %s; session %s, %s, mode %s, map %s, steam lobby "
-		               "%s, partner %s%s, cheat mark %s, maps complete %d",
+		               "%s, partner %s%s, cheat mark %s, maps complete %d, any match session %s",
 		               link, yes_no( m_friends != nullptr ), yes_no( m_holding ), role, phase, mode, map,
 		               yes_no( m_state.m_lobby != 0 ), partner, ready, yes_no( cheat_marked( ) ),
-		               static_cast< int >( maps_complete( ) ) );
+		               static_cast< int >( maps_complete( ) ), any_session( ) );
 		print( context, line );
 	}
 
