@@ -58,7 +58,8 @@ $passed = $LASTEXITCODE -eq 0
 
 $console = Join-Path $data 'logs/console.log'
 $lines = if (Test-Path -LiteralPath $console) { @(Get-Content -LiteralPath $console -Encoding utf8) } else { @() }
-$lines | Where-Object { $_ -match 'livesplit|badge:|mods:' } | ForEach-Object { Write-Host $_ }
+$lines | Where-Object { $_ -match 'livesplit|badge:|mods:|- Unverified mods loaded|- Test mode:' } |
+    ForEach-Object { Write-Host $_ }
 
 $checks = @(
     @{ Name = 'the game test passed'; Ok = $passed },
@@ -71,8 +72,12 @@ $checks = @(
         Ok = [bool]($lines | Where-Object { $_ -match 'mods: .*unverified mods loaded' })
     },
     @{
-        Name = 'the run badge says unverified mods'
-        Ok = [bool]($lines | Where-Object { $_ -match 'badge: Run .* unverified mods' })
+        Name = 'the badge rules out a test launch'
+        Ok = ($lines -match 'badge: Run .* not legal') -and ($lines -match ' - Test mode: started with -p2sr_test')
+    },
+    @{
+        Name = 'the badge also lists the unverified mods'
+        Ok = [bool]($lines -match '^\[p2sr\]\s+- Unverified mods loaded$')
     }
 )
 

@@ -164,9 +164,10 @@ on the batch before the original copies it into the player's command context. No
   corrected to the server's each tick. The Solo Co-op player is the first one, whose view isn't
   affected.
 - **Paused:** the original still clears the buttons of a paused batch after the replacement.
-- **In the game (Windows):** `tests/game/player_commands.cfg`: Solo Co-op on Doors,
-  `p2sr_debug_drive 1 120` (forward at walking speed along player 1's view). Player 1 went from
-  `-9760 -1216` to `-9554 -1216`, player 0 stayed at `-9760 -1408`.
-- **Confidence:** observed (static) for the layout on both OSes and for the effect in the game on
-  Windows; inferred that nothing else runs the commands. **Status:** Windows verified in the
-  game; Linux by the static layout and the shared hook, not run in the game.
+- **In the game on Windows and Linux.** In Solo Co-op on Doors, the movement check from
+  `tests/game/player_commands.cfg` sent `p2sr_debug_drive 1 120` to walk player 1 forward for
+  120 ticks. On both systems player 1 went from `-9760 -1216` to `-9554 -1216` and player 0
+  stayed at `-9760 -1408`. The Linux run logged both final positions before a later HUD
+  check timed out.
+- **Confidence.** The layout and the effect in game were observed on both systems. That nothing
+  else runs the commands is inferred.
