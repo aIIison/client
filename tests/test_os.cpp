@@ -146,6 +146,36 @@ namespace p2sr::tests {
 			return false;
 		}
 
+		// a library of the test's own, which the walk's callback lets go of.
+		struct unloaded_t {
+			void*          m_library;
+			std::uintptr_t m_base;
+			bool           m_stayed;
+		};
+
+		bool unload_meanwhile( const os::module_info_t& module, void* data ) {
+			auto& unloaded = *static_cast< unloaded_t* >( data );
+			if( module.m_base != unloaded.m_base )
+				return true;
+
+			os::free_library( unloaded.m_library );
+			unloaded.m_stayed = os::module_containing( reinterpret_cast< const void* >( module.m_base ) ) == module.m_base;
+
+			return false;
+		}
+
+		// a library that goes while the walk is at it stays until the callback is done, and no longer.
+		bool test_module_walk_holds( ) {
+			void* const library = os::load_library( P2SR_TEST_MOD_LIBRARY );
+			unloaded_t  unloaded{ library, os::module_containing( os::library_symbol( library, "p2sr_mod_init" ) ), false };
+			if( !unloaded.m_base )
+				return false;
+
+			os::for_each_module( &unload_meanwhile, &unloaded );
+
+			return unloaded.m_stayed && !os::module_containing( reinterpret_cast< const void* >( unloaded.m_base ) );
+		}
+
 		// the running executable is found by name, by path and by address.
 		bool test_module_lookup( ) {
 			const std::string path = os::executable_path( );
@@ -909,6 +939,7 @@ namespace p2sr::tests {
 		    { "query", test_query },
 		    { "protect_round_trip", test_protect_round_trip },
 		    { "module_lookup", test_module_lookup },
+		    { "module walk holds a library", test_module_walk_holds },
 		    { "exports_and_libraries", test_exports_and_libraries },
 		    { "thread_id", test_thread_id },
 		    { "member_hook_abi", test_member_hook_abi },

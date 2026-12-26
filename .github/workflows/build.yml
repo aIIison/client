@@ -98,20 +98,6 @@ jobs:
           ccache --zero-stats
           ./scripts/build.ps1 -Configuration Release
 
-      # temporary: where the tests crash.
-      - name: Crash place
-        if: ${{ failure() }}
-        shell: pwsh
-        run: |
-          $cdb = 'C:/Program Files (x86)/Windows Kits/10/Debuggers/x86/cdb.exe'
-          Test-Path $cdb
-          $tests = Resolve-Path build/vs2022-x86/Release/p2sr_tests.exe
-          foreach ($name in 'client_marked_runs', 'client_') {
-            & $tests $name | Select-Object -Last 12
-            "$name alone: $LASTEXITCODE"
-          }
-          & $cdb -g -G -xd av -xd eh -c '.lastevent;r;kn 60;u eip-20 L16;q' $tests client_ | Select-Object -Last 120
-
       # entries this run didn't use for a week go, so a saved cache stays about one build.
       - name: Compiler cache statistics
         if: ${{ !cancelled() }}

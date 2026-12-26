@@ -76,7 +76,8 @@ namespace p2sr::os {
 	// called once per module, in load order; return false to stop.
 	using module_fn_t = bool ( * )( const module_info_t& module, void* context );
 
-	// enumerate the mapped modules. the callback must not load or unload one.
+	// enumerate the mapped modules. one that another thread unloads meanwhile stays until its callback is done, or is
+	// left out. the callback must not load or unload one.
 	void for_each_module( module_fn_t callback, void* context );
 
 	// these never load or unload a module, and never change its reference

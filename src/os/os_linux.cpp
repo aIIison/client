@@ -331,8 +331,16 @@ namespace p2sr::os {
 			return;
 
 		for( const object_t& object : objects( ) ) {
+			// held, a library can't go before the callback is done. the executable can't be held, and never goes.
+			void* const held = dlopen( object.m_path.c_str( ), RTLD_LAZY | RTLD_NOLOAD );
+			if( !held && module_containing( reinterpret_cast< const void* >( object.m_base ) ) != object.m_base )
+				continue;
+
 			const module_info_t information{ object.m_base, object.m_size, object.m_path.c_str( ) };
-			if( !callback( information, context ) )
+			const bool          goes_on = callback( information, context );
+			free_library( held );
+
+			if( !goes_on )
 				return;
 		}
 	}
