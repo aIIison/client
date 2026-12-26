@@ -8,8 +8,8 @@ it after the install steps, and a tag without a section fails the release.
 
 ## 0.1.0-beta.15
 
-**Swapping hosts works differently now and hasn't been tried between two PCs yet.** Both of you need this version. Please
-tell us if you don't end up in the same map.
+**Swapping hosts works differently now and hasn't been tried between two PCs yet.** Both of you need this version.
+Please tell us if you don't end up in the same map.
 
 **New**
 - **Favourites** in Settings: right-click a setting and add it. They are on a page of their own, first on the left.
@@ -22,7 +22,7 @@ tell us if you don't end up in the same map.
 - The recorded partner always plays the world record. It used to play the run your splits compare against, which could
   be your own PB.
 - The right-click menu in Settings opens at the mouse and never covers its setting.
-- The search on the keyboard picture, for a custom action's step and in Session settings finds words in descriptions too.
+- The searches on the keyboard picture, for a custom action's step and in Session settings read descriptions too.
 - Rushing to a takeover's point or a coop run's start is faster, also with a frame cap.
 - Numbers and words are written the same way on every screen, such as "3 / 1,200" and "Not bound".
 - Notes and buttons that used to appear or go at once fade.
