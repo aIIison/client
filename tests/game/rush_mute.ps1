@@ -66,7 +66,7 @@ try {
     Set-Content -LiteralPath $script -Value ($lines -join "`n") -Encoding ASCII
     if ($Demos) { Copy-Item -Path (Join-Path $Demos 'board_*.dem') -Destination (Join-Path $data 'demo_cache') }
 
-    $arguments = @{ Script = $script; DataFolder = $data; InstantSavestates = $true }
+    $arguments = @{ Mixer = $true; Script = $script; DataFolder = $data; InstantSavestates = $true }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     & (Join-Path $repo 'scripts/game_test.ps1') @arguments 6>&1 |

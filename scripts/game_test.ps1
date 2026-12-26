@@ -54,6 +54,8 @@ param(
     # Linux: let the game hold the mouse of its own headless display, as a
     # player's game does (tests/game/menu_cursor.ps1).
     [switch]$HoldMouse,
+    # Linux: run the mixer for sound tests. SDL still sends the output to its dummy driver.
+    [switch]$Mixer,
     # the default: a desktop of its own that is never shown. Processes the
     # boot binary starts (an updated p2sr.exe, tests/game/auto_update.ps1)
     # stay on it too. Still accepted so older callers keep working.
@@ -143,7 +145,7 @@ $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse -Mixer:$Mixer
     } catch {
         Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2

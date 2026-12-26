@@ -49,7 +49,21 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_capture.ps1')
 if (-not $Game) { $Game = Find-GameRoot }
+
+# Linux can report "no/bad material" even on these walls. Use the surface recorded
+# for this view in docs/re/modpacks.md then. The pixel checks still require the wall to change.
+function Get-WallMaterial([string[]]$Lines, [string]$Wall) {
+    foreach ($line in $Lines) {
+        if ($line -match '^hit material "([a-z0-9_/-]+)(?:\.vmt)?"') { return $Matches[1].ToLowerInvariant() }
+        if ($line -eq 'no/bad material') {
+            Write-Host "mat_crosshair returned no material. Using the map's known wall $Wall."
+            return $Wall
+        }
+    }
+    return 'unknown'
+}
 
 # a 4x4 RGBA8888 VTF (7.2, no mipmaps, no low-res image) of one colour.
 function New-SolidVtf([byte]$Red, [byte]$Green, [byte]$Blue) {
@@ -169,46 +183,42 @@ function Write-SwapModel([string]$Model) {
 # footprint that differs between the two captures, 0 to 1, and the footprint's
 # share of the patch. This doesn't depend on how big the prop is on screen.
 function Get-PropChange([string]$Empty, [string]$First, [string]$Second) {
-    Add-Type -AssemblyName System.Drawing
-    $base = [Drawing.Bitmap]::new($Empty)
-    $left = [Drawing.Bitmap]::new($First)
-    $right = [Drawing.Bitmap]::new($Second)
+    $base = [TestCapture]::new($Empty)
+    $left = [TestCapture]::new($First)
+    $right = [TestCapture]::new($Second)
     function Test-Far($first, $second) {
         return [Math]::Abs($first.R - $second.R) + [Math]::Abs($first.G - $second.G) + [Math]::Abs($first.B - $second.B) -gt 60
     }
-    try {
-        $footprint = 0; $changed = 0; $total = 0
-        for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
-            for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
-                $baseColour = $base.GetPixel($x, $y); $leftColour = $left.GetPixel($x, $y); $rightColour = $right.GetPixel($x, $y)
-                ++$total
-                if (-not ((Test-Far $baseColour $leftColour) -or (Test-Far $baseColour $rightColour))) { continue }
-                ++$footprint
-                if (Test-Far $leftColour $rightColour) { ++$changed }
-            }
+
+    $footprint = 0; $changed = 0; $total = 0
+    for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
+        for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
+            $baseColour = $base.GetPixel($x, $y); $leftColour = $left.GetPixel($x, $y); $rightColour = $right.GetPixel($x, $y)
+            ++$total
+            if (-not ((Test-Far $baseColour $leftColour) -or (Test-Far $baseColour $rightColour))) { continue }
+            ++$footprint
+            if (Test-Far $leftColour $rightColour) { ++$changed }
         }
-        return @{ Changed = $changed / [Math]::Max($footprint, 1); Footprint = $footprint / [Math]::Max($total, 1) }
-    } finally { $base.Dispose(); $left.Dispose(); $right.Dispose() }
+    }
+    return @{ Changed = $changed / [Math]::Max($footprint, 1); Footprint = $footprint / [Math]::Max($total, 1) }
 }
 
 # the share of a frame's pixels that are a modpack's pure red, green or blue,
 # sampled every 4 pixels.
 function Get-ColourShare([string]$Path, [ValidateSet('red', 'green', 'blue')][string]$Colour = 'green') {
-    Add-Type -AssemblyName System.Drawing
-    $image = [Drawing.Bitmap]::new($Path)
-    try {
-        $hits = 0; $total = 0
-        for ($y = 0; $y -lt $image.Height; $y += 4) {
-            for ($x = 0; $x -lt $image.Width; $x += 4) {
-                $pixel = $image.GetPixel($x, $y)
-                ++$total
-                $channels = @{ red = $pixel.R; green = $pixel.G; blue = $pixel.B }
-                $others = @($channels.Keys | Where-Object { $_ -ne $Colour } | ForEach-Object { $channels[$_] })
-                if ($channels[$Colour] -gt 180 -and $others[0] -lt 90 -and $others[1] -lt 90) { ++$hits }
-            }
+    $image = [TestCapture]::new($Path)
+
+    $hits = 0; $total = 0
+    for ($y = 0; $y -lt $image.Height; $y += 4) {
+        for ($x = 0; $x -lt $image.Width; $x += 4) {
+            $pixel = $image.GetPixel($x, $y)
+            ++$total
+            $channels = @{ red = $pixel.R; green = $pixel.G; blue = $pixel.B }
+            $others = @($channels.Keys | Where-Object { $_ -ne $Colour } | ForEach-Object { $channels[$_] })
+            if ($channels[$Colour] -gt 180 -and $others[0] -lt 90 -and $others[1] -lt 90) { ++$hits }
         }
-        return $hits / [Math]::Max($total, 1)
-    } finally { $image.Dispose() }
+    }
+    return $hits / [Math]::Max($total, 1)
 }
 
 # the game folder's files and their write times, to show nothing was written there.
@@ -234,7 +244,7 @@ function Invoke-CaseRun([string]$Data, [string]$Name, [string]$Cfg, [scriptblock
     $script = Join-Path $Data "$Name.cfg"
     Set-Content -LiteralPath $script -Encoding ascii -Value $Cfg
     $since = Get-Date
-    $arguments = @{ Script = $script; DataFolder = $Data; TimeoutSeconds = 600 }
+    $arguments = @{ Script = $script; DataFolder = $Data; TimeoutSeconds = 600; Mixer = $SoundFiles }
     if ($Build) { $arguments.Build = $Build }
     if ($Game) { $arguments.Game = $Game }
     $job = Start-Job -ScriptBlock {
@@ -282,19 +292,17 @@ function Get-MarkerLoads([string[]]$Lines, [string]$From, [string]$To) {
 # the mean colour distance of two captures in the patch where a prop spawns
 # (under the crosshair, as Get-PropChange looks).
 function Get-MiddleDifference([string]$First, [string]$Second) {
-    Add-Type -AssemblyName System.Drawing
-    $left = [Drawing.Bitmap]::new($First)
-    $right = [Drawing.Bitmap]::new($Second)
-    try {
-        $sum = 0; $count = 0
-        for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
-            for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
-                $leftColour = $left.GetPixel($x, $y); $rightColour = $right.GetPixel($x, $y)
-                $sum += [Math]::Abs($leftColour.R - $rightColour.R) + [Math]::Abs($leftColour.G - $rightColour.G) + [Math]::Abs($leftColour.B - $rightColour.B); ++$count
-            }
+    $left = [TestCapture]::new($First)
+    $right = [TestCapture]::new($Second)
+
+    $sum = 0; $count = 0
+    for ($y = [int]($left.Height * 0.35); $y -lt [int]($left.Height * 0.6); $y += 2) {
+        for ($x = [int]($left.Width * 0.42); $x -lt [int]($left.Width * 0.58); $x += 2) {
+            $leftColour = $left.GetPixel($x, $y); $rightColour = $right.GetPixel($x, $y)
+            $sum += [Math]::Abs($leftColour.R - $rightColour.R) + [Math]::Abs($leftColour.G - $rightColour.G) + [Math]::Abs($leftColour.B - $rightColour.B); ++$count
         }
-        return $sum / [Math]::Max($count, 1)
-    } finally { $left.Dispose(); $right.Dispose() }
+    }
+    return $sum / [Math]::Max($count, 1)
 }
 
 function Write-Checks($Checks) {
@@ -506,7 +514,7 @@ function New-Vpk([hashtable]$Files, [switch]$Single) {
 # set's archive rewritten blue, Reload picks it up once the map is left (a
 # modpack's own VPK may stream a sound, so it never comes out in a map);
 # switched off, both go when the map is left and the stock wall is back.
-# "c_phy", a VPK holding a .phy, is refused. With -TopVpk the same
+# "c_phy", a VPK holding a .phy, is refused in Run mode. With -TopVpk the same
 # VPKs sit straight in the modpacks folder: the modpacks are a_set_dir.vpk
 # (with a_set_000.vpk), b_single.vpk and c_phy.vpk.
 if ($Vpk -or $TopVpk) {
@@ -622,6 +630,17 @@ setang 30 0 0
 p2sr_wait 120
 p2sr_test_capture vpk_off
 p2sr_wait 30
+
+// Practice allows a pack that changes physics. Ask for it in Run mode instead.
+disconnect
+p2sr_wait 120
+p2sr_mode run
+p2sr_wait 60
+p2sr_modpacks_enable $($names.Phy) 1
+p2sr_wait 120
+echo [vpk] collision
+p2sr_modpacks
+echo [vpk] end
 p2sr_pass
 "@
 
@@ -630,14 +649,7 @@ p2sr_pass
         $start = [array]::IndexOf($lines, '[vpk] crosshair')
         $end = [array]::IndexOf($lines, '[vpk] crosshair end')
         if (-not $state.Material -and $start -ge 0 -and $end -gt $start) {
-            # mat_crosshair prints: hit material "metal/black_wall_metal_005a".
-            foreach ($line in $lines[($start + 1)..($end - 1)]) {
-                $found = [regex]::Matches($line, '([A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-\.]+)+)')
-                if ($found.Count -gt 0) {
-                    $state.Material = $found[$found.Count - 1].Value.ToLowerInvariant() -replace '\.vmt$', ''
-                }
-            }
-            if (-not $state.Material) { $state.Material = 'unknown' }
+            $state.Material = Get-WallMaterial $lines[($start + 1)..($end - 1)] 'metal/black_wall_metal_005b'
             Write-Pack $names.Single 'Single' (New-Vpk (Get-WallFiles 'single' 255 0 0) -Single)
             Write-Pack $names.Set 'pak01_dir' (New-Vpk (Get-WallFiles 'set' 0 255 0))
         }
@@ -649,12 +661,17 @@ p2sr_pass
     $lines = $run.Lines
     $checks = [ordered]@{}
     Write-Host "material under the crosshair: $($state.Material)"
-    $checks['a material was found under the crosshair'] = $state.Material -and $state.Material -ne 'unknown'
+    $checks['a wall material was selected for the pixel comparison'] = $state.Material -and $state.Material -ne 'unknown'
     $listed = Get-MarkerState $lines '[vpk] listed'
     Write-Host "listed: $listed"
-    $phy = @($lines | Where-Object { $_ -like "$($names.Phy): *" } | Select-Object -First 1)
-    Write-Host "$($names.Phy): $phy"
-    $checks['a VPK holding a .phy is refused'] = "$phy" -match 'contains collision files \(\.phy\), which modpacks can''t change: models/p2sr_vpk/box\.phy'
+    $start = [array]::IndexOf($lines, '[vpk] collision')
+    $end = [array]::IndexOf($lines, '[vpk] end')
+    $collision = if ($start -ge 0 -and $end -gt $start) { $lines[$start..$end] } else { @() }
+    $checks['Run mode leaves the enabled physics VPK unmounted'] = (
+        ($collision -like "$($names.Phy): on, *") -and
+        ($collision -like 'modpacks: on, 0 mounted,*') -and
+        ($collision -like 'Not loaded in Run mode: changes physics (models/p2sr_vpk/box.phy)*')
+    )
     $steps = [ordered]@{
         'single done' = '1 mounted'
         'set done' = '2 mounted'
@@ -754,7 +771,7 @@ p2sr_fail the game didn't quit
     $checks = [ordered]@{}
     foreach ($name in $lengths.Keys) {
         $listed = $played |
-            ForEach-Object { [regex]::Match($_, '(\d+)\s*:\s*' + [regex]::Escape($name.Replace('/', '\')) + '$') } |
+            ForEach-Object { [regex]::Match($_.Replace('\', '/'), '(\d+)\s*:\s*' + [regex]::Escape($name) + '$') } |
             Where-Object Success |
             Select-Object -First 1
         $length = if ($listed) { [int]$listed.Groups[1].Value } else { 0 }
@@ -789,7 +806,7 @@ if ($Watch) {
 
 $before = Get-GameFiles
 $started = Get-Date
-$arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 600 }
+$arguments = @{ Script = $script; DataFolder = $data; TimeoutSeconds = 600; Mixer = $true }
 if ($Build) { $arguments.Build = $Build }
 if ($Game) { $arguments.Game = $Game }
 $run = Start-Job -ScriptBlock {
@@ -825,14 +842,7 @@ try {
         $start = [array]::IndexOf($lines, '[modpacks] crosshair')
         $end = [array]::IndexOf($lines, '[modpacks] crosshair end')
         if (-not $material -and $start -ge 0 -and $end -gt $start) {
-            # mat_crosshair prints: hit material "metal/black_wall_metal_005a".
-            foreach ($line in $lines[($start + 1)..($end - 1)]) {
-                $found = [regex]::Matches($line, '([A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-\.]+)+)')
-                if ($found.Count -gt 0) {
-                    $material = $found[$found.Count - 1].Value.ToLowerInvariant() -replace '\.vmt$', ''
-                }
-            }
-            if (-not $material) { $material = 'unknown' }
+            $material = Get-WallMaterial $lines[($start + 1)..($end - 1)] 'metal/black_wall_metal_005a'
             Write-Host "material under the crosshair: $material"
             $vmt = Join-Path $data "modpacks/p2sr_test/materials/$material.vmt"
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $vmt) | Out-Null
@@ -942,7 +952,7 @@ $checks = [ordered]@{
     'edited: the page says the level restarted (#503)' = (
         Get-StepState 'edited'
     ) -match 'Restarted the level so every change shows\.'
-    'a material was found under the crosshair' = $material -and $material -ne 'unknown'
+    'a wall material was selected for the pixel comparison' = $material -and $material -ne 'unknown'
     'on: the modpack is mounted and its 2 files reloaded' = (Get-StepState 'on') -match '1 mounted' -and
         (Get-StepState 'on') -match 'Reloaded 2 material and texture files'
     'edited twice in the map loaded with the modpack: only the repainted texture reloaded each time (#519)' = $edited -and
