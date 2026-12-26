@@ -50,7 +50,7 @@ namespace p2sr::boot {
 			if( !home || !home[ 0 ] )
 				return { };
 
-			for( const char* folder : { "/.local/share/Steam", "/.steam/steam", "/.steam/root" } ) {
+			for( const char* folder : { "/.local/share/Steam", "/.steam/steam", "/.steam/root", "/snap/steam/common/.local/share/Steam" } ) {
 				// a missing file reads as empty: no libraries but Steam's own folder.
 				const std::string root = std::string{ home } + folder;
 				std::string       folders;
@@ -246,6 +246,20 @@ namespace p2sr::boot {
 			choose_instant_savestates( data_folder, !options.m_test_script.empty( ) );
 
 			keep_writable( client_folder, data_folder );
+
+			// LD_PRELOAD splits on spaces even inside quotes. The loader's search path accepts spaces.
+			if( client_folder.find_first_of( ":;" ) != std::string::npos )
+				return fail( "Move P2SR Client to a folder without a colon or semicolon in its path." );
+
+			if( client_folder.find_first_of( " \t" ) != std::string::npos ) {
+				const std::string previous = os::environment_variable( "LD_LIBRARY_PATH" );
+				const std::string paths    = previous.empty( ) ? client_folder : client_folder + ":" + previous;
+				if( setenv( "LD_LIBRARY_PATH", paths.c_str( ), 1 ) != 0 )
+					return fail( std::string( "couldn't set LD_LIBRARY_PATH: " ) + std::strerror( errno ) );
+
+				return run_command( command, core_name );
+			}
+
 			return run_command( command, core_path );
 		}
 	}

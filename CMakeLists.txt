@@ -421,6 +421,7 @@ endif()
 
 # scripts/get.sh installs the newest Linux package and refuses a damaged one (#1986).
 if(UNIX)
+  add_test(NAME boot_script COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/test_boot.sh $<TARGET_FILE:p2sr> $<TARGET_FILE:p2sr_core>)
   add_test(NAME get_script COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/test_get.sh)
 endif()
 
