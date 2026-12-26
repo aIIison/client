@@ -444,13 +444,13 @@ namespace p2sr::tests {
 		std::string      g_queue_calls;
 
 		template < char letter >
-		bool __fastcall note_event( sdk::CThreadEvent* event, __edx ) {
+		bool __fastcall note_event( sdk::CThreadEvent* event ) {
 			g_queue_calls += event == &g_queue.m_filled ? letter : '?';
 			return true;
 		}
 
 		template < char letter >
-		void __fastcall note_mutex( sdk::CThreadMutex* mutex, __edx ) {
+		void __fastcall note_mutex( sdk::CThreadMutex* mutex ) {
 			g_queue_calls += mutex == &g_queue.m_mutex ? letter : '?';
 		}
 
