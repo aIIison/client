@@ -337,6 +337,7 @@ namespace p2sr::livesplit_import {
 		page_t                                   m_empty;  // what the getters give without a page
 
 		// bound.
+		std::int32_t                              m_segment_page{ };  // files can share a name or replace one at the same index
 		char                                      m_file[ 96 ]{ };
 		char                                      m_source[ 192 ]{ };
 		char                                      m_summary[ 160 ]{ };

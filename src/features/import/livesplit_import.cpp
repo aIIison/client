@@ -118,6 +118,7 @@ namespace p2sr::livesplit_import {
 		model_binder_t bind{ *m_sources.m_ui, m_model, this };
 
 		// text and state.
+		bind.value( "segment_page", m_segment_page );
 		bind.value( "file", m_file );
 		bind.value( "source", m_source );
 		bind.value( "summary", m_summary );
@@ -378,6 +379,7 @@ namespace p2sr::livesplit_import {
 		m_pages[ index ]  = std::move( page );
 		m_page            = index;
 		m_empty_note[ 0 ] = '\0';
+		++m_segment_page;
 		publish( );
 
 		return show( );
@@ -388,6 +390,9 @@ namespace p2sr::livesplit_import {
 			return false;
 
 		m_dropdown.close( );
+		if( m_page != index )
+			++m_segment_page;
+
 		m_page = index;
 		publish( );
 
@@ -401,6 +406,7 @@ namespace p2sr::livesplit_import {
 		m_dropdown.close( );
 		m_pages.erase( m_pages.begin( ) + static_cast< std::ptrdiff_t >( m_page ) );
 		m_page = std::min( m_page, m_pages.empty( ) ? std::size_t{ 0 } : m_pages.size( ) - 1 );
+		++m_segment_page;
 		publish( );
 	}
 

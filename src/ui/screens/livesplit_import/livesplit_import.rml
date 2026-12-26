@@ -15,6 +15,7 @@
 		For the shown file: file is its name and source what it says about
 		itself; the category's dropdown is the one row of category_rows, and
 		chapters whether its splits are per chapter (toggle_chapters()).
+		segment_page changes when another file takes the table.
 		segments lists its segments (section, name without LiveSplit's
 		subsplit marks), each with its PB split, its best segment and the
 		split it goes to in a dropdown (Skip leaves it out). warning says what
@@ -227,7 +228,7 @@
 			<span class="col-time">Best segment</span>
 			<span class="col-split" style="padding-left: 24dp;">Split here</span>
 		</div>
-		<div class="table segments swap" data-class-hidden="empty">
+		<page-turn class="table segments swap" data-attr-page="segment_page" data-class-hidden="empty">
 			<div class="table-row appear" data-for="row : segments" data-class-opens="row.section != ''">
 				<span class="eyebrow section-label">{{ row.section }}</span>
 				<span class="col-name">{{ row.name }}</span>
@@ -235,7 +236,7 @@
 				<span class="col-time" data-class-empty="row.gold == '—'">{{ row.gold }}</span>
 				<div class="col-split" style="padding-left: 24dp;"><template src="p2sr-dropdown"/></div>
 			</div>
-		</div>
+		</page-turn>
 
 		<div class="row spread review-footer">
 			<span class="status text-5 swap" data-class-hidden="applying || empty">{{ summary }}</span>
