@@ -233,6 +233,7 @@ namespace p2sr {
 		run( ).m_takeover.remove( );
 		coop( ).m_test_drive.remove( );
 		coop( ).m_recorded_partner.remove( );
+		coop( ).m_partner_sets.remove( );
 
 		// the partner view's setting listener goes before the config does.
 		coop( ).m_remote_view.remove( );

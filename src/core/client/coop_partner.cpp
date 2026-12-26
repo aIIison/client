@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 // practising a coop map with a recorded partner, and driving a player from a demo in the tests.
 namespace p2sr {
@@ -23,6 +24,11 @@ namespace p2sr {
 
 		m_client->require( feature_t::recorded_partner, installed,
 		                   "recorded_partner couldn't start: its settings or listeners couldn't be added" );
+
+		partner_sets::sources_t sets{ };
+		sets.m_user_data = m_client->user_data( );
+		sets.m_game_root = Client::game_root( );
+		m_client->require( m_partner_sets.install( std::move( sets ) ), "The AMC partner set couldn't start" );
 
 		if( m_client->test_mode( ) )
 			install_test_drive( sources );

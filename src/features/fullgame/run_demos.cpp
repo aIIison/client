@@ -82,7 +82,7 @@ namespace p2sr::run_demos {
 
 		// a run without a link says so.
 		if( !links_demos )
-			result.m_problems.push_back( { { }, "The run links no demos: import a folder of them instead" } );
+			result.m_problems.push_back( { { }, "The run links no demos" } );
 
 		// put what came into the run's order.
 		std::string bytes;
