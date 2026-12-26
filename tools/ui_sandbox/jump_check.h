@@ -36,6 +36,7 @@ namespace p2sr::sandbox {
 			float         m_height{ };
 			float         m_opacity{ };
 			bool          m_drawn{ };
+			bool          m_clipped{ };
 
 			float left( ) const {
 				return m_left;

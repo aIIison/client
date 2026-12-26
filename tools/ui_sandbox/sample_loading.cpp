@@ -106,16 +106,18 @@ namespace p2sr::sandbox {
 		if( m_last_stage < 0.0 )
 			m_last_stage = seconds;
 
-		if( !m_screen.showing( ) || seconds - m_last_stage < stage_seconds )
+		if( !m_screen.showing( ) )
 			return;
 
-		m_last_stage = seconds;
-
-		if( ++m_stage > last_stage ) {
-			m_stage = 0;
-			m_screen.begin( m_level, true );
+		if( seconds - m_last_stage >= stage_seconds ) {
+			m_last_stage = seconds;
+			if( ++m_stage > last_stage ) {
+				m_stage = 0;
+				m_screen.begin( m_level, true );
+			}
 		}
 
+		// The game calls back between stages too, letting the bar ease towards the next one.
 		m_screen.progress( m_stage );
 	}
 }
