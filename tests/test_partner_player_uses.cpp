@@ -883,10 +883,16 @@ namespace p2sr::tests {
 			return expect( at >= 899.0 && at <= 902.0, "it doesn't go back as it lands from its jump" );
 		}
 
-		// with a cube in its hands it doesn't leave from where it stands, as the cube would lie there.
+		void give_cube( try_rig_t& rig ) {
+			rig.m_entities[ 33 ].m_class  = "prop_weighted_cube";
+			rig.m_entities[ 33 ].m_weapon = -1;
+			rig.set( 1, "m_hAttachedObject", 33 );
+		}
+
+		// with a cube in its hands it finishes a carry it is on, but leaves from where it stands: it puts the cube down, and
+		// takes it up again when it turns back.
 		bool test_carries( ) {
-			replay_demo_t  empty = try_run( touch_of( thing_kind_t::portals ), false );
-			replay_demo_t  full  = empty;
+			replay_demo_t  full = try_run( touch_of( thing_kind_t::portals ), true );
 			partner_held_t held{ };
 			held.m_entity = 33;
 			held.m_from   = 830;
@@ -894,16 +900,31 @@ namespace p2sr::tests {
 			held.m_path.push_back( { 830, { 230.0f, 0.0f, 40.0f }, { }, { }, 0, 0, 830 } );
 			full.m_held.push_back( held );
 
-			try_rig_t leaves( empty );
-			leaves.m_replay.hold( 850, 5000 );
-			leaves.play( 1000 );
+			try_rig_t stands( full );
+			give_cube( stands );
+			stands.m_replay.hold( 850, 5000 );
+			stands.play( 180 );
+			stands.miss( );
+			stands.play_to( way_phase_t::fades_out, 400 );
+			const bool leaves = stands.phase( ) == way_phase_t::fades_out && stands.m_replay.track( ) == 850.0;
+			const bool puts   = stands.m_signals.back( ).find( "ForceDropPhysObjects" ) != std::string::npos;
+			stands.set( 1, "m_hAttachedObject", -1 );
+			stands.put_portal( 22, entry_at );
+			stands.m_signals.clear( );
+			stands.play( 60 );
+			const bool takes_up = stands.phase( ) == way_phase_t::none && !stands.m_signals.empty( ) &&
+			                      stands.m_signals.back( ).find( "\"Use\"" ) != std::string::npos;
 
-			try_rig_t stays( full );
-			stays.m_replay.hold( 850, 5000 );
-			stays.play( 1000 );
+			try_rig_t runs( full );
+			give_cube( runs );
+			runs.play( 240 );
+			runs.miss( );
+			runs.play_to( way_phase_t::fades_out, 400 );
 
-			return expect( leaves.went( ) > 0, "from where it stands it doesn't go back" ) &&
-			       expect( stays.went( ) == 0 && stays.m_replay.track( ) == 850.0, "it goes back in the middle of a carry" );
+			return expect( leaves, "from where it stands in a carry it doesn't go back" ) &&
+			       expect( puts, "it doesn't put its cube down" ) &&
+			       expect( takes_up, "turned back, it doesn't take its cube up again" ) &&
+			       expect( runs.m_replay.track( ) >= 1000.0, "it leaves in the middle of a carry it is on" );
 		}
 
 		// a jump at 1000 that lands at 1030, with a bridge in its way at first.

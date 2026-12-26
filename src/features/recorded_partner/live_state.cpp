@@ -419,6 +419,12 @@ namespace p2sr::recorded_partner {
 	}
 
 	std::int32_t Replay::our_object( std::int32_t entity ) const noexcept {
+		const std::int32_t known = known_object( entity );
+
+		return known >= 0 ? known : entity;
+	}
+
+	std::int32_t Replay::known_object( std::int32_t entity ) const noexcept {
 		// held by the partner,
 		for( const partner_held_t& held : m_demo.m_held ) {
 			if( held.m_entity == entity && held.m_ours >= 0 )
@@ -431,7 +437,7 @@ namespace p2sr::recorded_partner {
 				return drop.m_ours;
 		}
 
-		return entity;
+		return -1;
 	}
 
 	bool Replay::hands_over( std::int32_t entity ) const noexcept {

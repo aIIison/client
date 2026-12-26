@@ -396,6 +396,11 @@ namespace p2sr::recorded_partner {
 		if( ours( outcome.m_entity, outcome.m_position, index, found ) ) {
 			const bool held = holds( m_slot, index );
 
+			if( pickup && !held && !may_take( outcome, index, found.m_position ) ) {
+				miss( outcome, "the runner has it" );
+				return false;
+			}
+
 			if( held != pickup )
 				return true;
 
@@ -409,6 +414,14 @@ namespace p2sr::recorded_partner {
 
 		miss_pickup( outcome );
 		return false;
+	}
+
+	// what the runner holds, or put down elsewhere, stays theirs.
+	bool Replay::may_take( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at ) const {
+		if( !recovers( ) )
+			return true;
+
+		return !holds( 1 - m_slot, index ) && ( !runner_had( index ) || apart( at, outcome.m_position ) <= match_reach );
 	}
 
 	// ours still on its way (a dropper's cube that comes later in our game
@@ -529,6 +542,11 @@ namespace p2sr::recorded_partner {
 			copy_text( why, sizeof( why ), "nothing of ours is near the run's object" );
 
 		miss( outcome, why );
+
+		for( const partner_held_t& held : m_demo.m_held ) {
+			if( held.m_entity == outcome.m_entity && held.m_from == outcome.m_tick && had_object( held ) )
+				lose( held, held.m_from );
+		}
 	}
 
 	void Replay::pass_over( partner_outcome_t& outcome, std::int32_t tick ) {

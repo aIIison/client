@@ -397,6 +397,10 @@ namespace p2sr::recorded_partner {
 		if( recovers( ) && !go_for_player( server_tick, player.m_position ) )
 			return fail( );
 
+		// or what it did itself, or carries, is gone.
+		if( recovers( ) && m_way.m_phase == way_phase_t::none && !go_for_work( server_tick, player.m_position ) )
+			return fail( );
+
 		if( m_way.m_phase != way_phase_t::none )
 			return follow_t::none;
 

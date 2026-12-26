@@ -213,6 +213,8 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the ones on their way go on.
+		const std::int32_t now = run_tick( server_tick );
+
 		for( partner_fall_t& one : falls ) {
 			if( one.m_ours < 0 )
 				continue;
@@ -220,6 +222,10 @@ namespace p2sr::recorded_partner {
 			path_t path{ };
 			one.m_at += ran;
 			one.m_easing = std::max( one.m_easing - ran, 0 );
+
+			// one the partner takes a second time waits for it, on its way.
+			if( awaited( one ) )
+				one.m_at = std::min( one.m_at, std::max( one.m_path.front( ).m_tick, now ) );
 
 			// the game has it again.
 			if( !falling( one, path ) || !m_sources.m_move( m_sources.m_context, one.m_ours, &path.m_position,
@@ -371,6 +377,7 @@ namespace p2sr::recorded_partner {
 		way->m_off    = { found.m_position.m_x - path.m_position.m_x, found.m_position.m_y - path.m_position.m_y,
 		                  found.m_position.m_z - path.m_position.m_z };
 		way->m_easing = fall_look_ticks;
+		know_next( *way );
 
 		console_detail( "[p2sr] %s: ours of %s (%d) falls at run tick %d as the run's %d did at %d: it goes the "
 		                "same way, to %d\n",

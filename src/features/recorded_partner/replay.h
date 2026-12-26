@@ -409,6 +409,7 @@ namespace p2sr::recorded_partner {
 		bool lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept;
 		bool set_off( std::int32_t server_tick, const vector_t& at );
 		void leave_object( );
+		void take_up_object( );
 		void end_tries( std::int32_t tick ) noexcept;
 		bool rest_over( std::int32_t server_tick );
 		bool portal_came( );
@@ -458,6 +459,34 @@ namespace p2sr::recorded_partner {
 		bool     lost( const partner_outcome_t& outcome );
 		follow_t after_end( std::int32_t server_tick, const vector_t& at );
 
+		// -- an object of its that is lost, and what the runner had last (lost_object.cpp) --
+
+		void         watch_hands( );
+		bool         runner_had( std::int32_t index ) const noexcept;
+		bool         theirs( std::int32_t entity ) const;
+		bool         in_no_hands( std::int32_t index ) const;
+		std::int32_t free_near( const vector_t& place, float reach ) const;
+
+		void         lose( const partner_held_t& held, std::int32_t tick );
+		bool         had_object( const partner_held_t& held ) const noexcept;
+		void         forget_gone( );
+		void         forget_object( std::int32_t entity );
+		bool         awaited( const partner_fall_t& fall ) const noexcept;
+		bool         takes_again( const partner_held_t& held ) const noexcept;
+		void         know_next( const partner_fall_t& fall ) noexcept;
+		bool         awaits_object( std::int32_t tick );
+		bool         lies_there( const partner_held_t& held ) const;
+		std::int32_t next_object( const partner_held_t& held ) const;
+		bool         lost_work( std::int32_t server_tick, redo_t& redo );
+
+		// -- its own work that is gone (undone_work.cpp) --
+
+		std::int32_t undone_carry( const partner_outcome_t& outcome ) const;
+		bool         stands_alone( ) const noexcept;
+		bool         may_redo( const partner_outcome_t& outcome );
+		bool         undone_work( std::int32_t server_tick, redo_t& redo );
+		bool         go_for_work( std::int32_t server_tick, const vector_t& at );
+
 		// -- the way there (way_back.cpp) --
 
 		bool begin_way( std::int32_t server_tick, const vector_t& at );
@@ -503,11 +532,10 @@ namespace p2sr::recorded_partner {
 		void remember_objects( );
 
 		// a whole carry of the run: its object is where that, or a later one it did too, took it.
-		bool                  pickup_done( const partner_outcome_t& outcome ) const;
-		const partner_drop_t* drop_of( const partner_held_t& held ) const noexcept;
-		bool                  carry_done( const partner_held_t& held ) const;
-		bool                  rests_after( const partner_held_t& held, const partner_held_t& last ) const;
-		void                  finish_carry( partner_held_t& held );
+		bool pickup_done( const partner_outcome_t& outcome ) const;
+		bool carry_done( const partner_held_t& held ) const;
+		bool rests_after( const partner_held_t& held, const partner_held_t& last ) const;
+		void finish_carry( partner_held_t& held );
 
 		// the run's buttons in our game, and whether one is down; false when that can't be read.
 		void                 look_up_buttons( );
@@ -604,6 +632,8 @@ namespace p2sr::recorded_partner {
 		// ours the outcome is to be done to, false when there is nothing more to do: it already is, or can't be.
 		bool find_delivery( partner_outcome_t& outcome, std::int32_t server_tick, std::int32_t& index,
 		                    server_entity_t& found );
+
+		bool may_take( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at ) const;
 
 		// where ours is picked up: put where the run took it first when it is still on its way.
 		vector_t bring_pickup( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at );
@@ -789,6 +819,7 @@ namespace p2sr::recorded_partner {
 
 		// ours of the run's object of an entity, as the replay found it.
 		std::int32_t our_object( std::int32_t entity ) const noexcept;
+		std::int32_t known_object( std::int32_t entity ) const noexcept;
 
 		// the partner has an object of the run's in its hands for the runner to
 		// take (a keep), and they haven't yet.

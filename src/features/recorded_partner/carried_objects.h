@@ -128,8 +128,30 @@ namespace p2sr::recorded_partner {
 		bool m_flown{ };  // ours was put on its flight this level (Replay::fly)
 		bool m_done{ };   // the run's whole carry is so in our game already: it isn't carried again (Replay::finish_carry)
 
+		// the last tick on a floor before it takes it: where the partner waits for it (find_waits); -1 none.
+		std::int32_t m_wait_at{ -1 };
+
 		std::int32_t m_had{ -1 };  // our index before it was last looked for anew (Replay::remember_objects); -1 none
 	};
+
+	// the partner holds the object on this tick of its run, picked up before it.
+	bool carries( const partner_held_t& held, std::int32_t tick ) noexcept;
+
+	// the run's last fall of what a carry took, with no other carry of the partner's in between; null for none.
+	const partner_fall_t* fall_before( const replay_demo_t& demo, const partner_held_t& held ) noexcept;
+
+	// the drop that ends a carry; null for none.
+	const partner_drop_t* drop_of( const replay_demo_t& demo, const partner_held_t& held ) noexcept;
+
+	// from the carry of a number back to the first of those that brought its object there: the next one begins where that
+	// did. not past a tick, nor one the runner made.
+	std::int32_t first_carry( const replay_demo_t& demo, std::int32_t index, std::int32_t from ) noexcept;
+
+	// the run's object was taken again after a carry, by either player, up to a tick.
+	bool taken_since( const replay_demo_t& demo, const partner_held_t& held, std::int32_t tick ) noexcept;
+
+	// where it waits for the object of each carry (lost_object.cpp).
+	void find_waits( replay_demo_t& demo ) noexcept;
 
 	// ours is looked for anew, and flies again.
 	void look_anew( partner_held_t& held ) noexcept;

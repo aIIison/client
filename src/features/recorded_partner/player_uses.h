@@ -8,6 +8,7 @@
 // what the runner uses of the partner's things, in the run and in our game, and when they need another try with one
 // that is gone (docs/recorded_partner.md, "The player's next try"). nothing but find_uses allocates.
 namespace p2sr::recorded_partner {
+	struct partner_outcome_t;
 	struct replay_demo_t;
 
 	// server ticks our runner has to be where the run's used a thing that is gone before the partner goes back for them:
@@ -87,6 +88,9 @@ namespace p2sr::recorded_partner {
 
 	// the track goes back to a tick: a sign from later is none about what the partner makes from there on.
 	void keep_signs_before( next_try_t& next, std::int32_t tick ) noexcept;
+
+	// what an outcome of the run did still was so at a later tick of it: the portal stood there, or what was used was down.
+	bool lasted( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept;
 
 	// for how many server ticks they have to need a thing made at a tick of the track.
 	std::int32_t need_ticks( const next_try_t& next, std::int32_t made ) noexcept;

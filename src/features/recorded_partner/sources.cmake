@@ -7,6 +7,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/gel_links.cpp
   src/features/recorded_partner/live_lookup.cpp
   src/features/recorded_partner/live_state.cpp
+  src/features/recorded_partner/lost_object.cpp
   src/features/recorded_partner/own_fall.cpp
   src/features/recorded_partner/partner_aside.cpp
   src/features/recorded_partner/partner_body.cpp
@@ -34,6 +35,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/recorded_partner/runner_way.cpp
   src/features/recorded_partner/shots.cpp
   src/features/recorded_partner/test_drive.cpp
+  src/features/recorded_partner/undone_work.cpp
   src/features/recorded_partner/view_check.cpp
   src/features/recorded_partner/way_back.cpp
 )

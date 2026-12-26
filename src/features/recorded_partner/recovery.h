@@ -61,6 +61,30 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_tries;
 	};
 
+	// server ticks the object it carries is gone before it goes back for the next one, and how many of the run's it still
+	// had it for when that counts as lost: a run ends its cubes in fizzlers too.
+	inline constexpr std::int32_t lost_ticks{ 30 };
+
+	// what it carries that is gone: the number of the carry (m_held), and the server tick that was seen on.
+	struct lost_object_t {
+		std::int32_t m_held{ -1 };
+		std::int32_t m_since{ -1 };
+	};
+
+	// an act of its run it does again: the tick its tries are counted at, the act's, and the tick it goes back to at the
+	// latest.
+	struct redo_t {
+		std::int32_t m_goal;
+		std::int32_t m_act;
+		std::int32_t m_wanted;
+	};
+
+	// a carry that is done again, from before what comes first of it.
+	redo_t redo_carry( const partner_held_t& held ) noexcept;
+
+	// as many of our objects the runner had last are known.
+	inline constexpr std::size_t most_runners{ 8 };
+
 	// more places than this, before it got past the furthest, share the last one's.
 	inline constexpr std::size_t most_goals{ 4 };
 
@@ -85,6 +109,9 @@ namespace p2sr::recorded_partner {
 		// it set off for the runner after its run's end, from there, and isn't back yet.
 		bool     m_off_end{ };
 		vector_t m_end_at{ };
+
+		lost_object_t m_lost;
+		std::int32_t  m_runners[ most_runners ]{ -1, -1, -1, -1, -1, -1, -1, -1 };  // our objects, newest first
 
 		next_try_t m_next;        // the runner's
 		bool       m_by_test{ };  // the test drive asked for it (put_back): an Exact run goes back too

@@ -176,6 +176,8 @@ namespace p2sr::recorded_partner {
 		if( !m_adapts )
 			return;
 
+		watch_hands( );
+
 		// first, as a tie may be about what they have behind them by now.
 		watch_uses( server_tick );
 		watch_ties( server_tick );
@@ -603,6 +605,9 @@ namespace p2sr::recorded_partner {
 		// dead in its run it needs nothing of our game, and that isn't a fall.
 		if( recovers( ) && dead_at( m_demo, here ) )
 			return { body_choice_t::go, body_reason_t::none };
+
+		if( recovers( ) && awaits_object( here ) )
+			return { body_choice_t::stand, body_reason_t::object };
 
 		// through the player's portals where they are.
 		const std::int32_t asked = m_aside.m_asked;

@@ -44,6 +44,13 @@ namespace p2sr::recorded_partner {
 		vector_t     m_left{ };
 		vector_t     m_left_view{ };
 
+		// it does an act of its run again (go_for_work): the tick it goes back to for that at the latest, or -1, and the
+		// one its tries are counted at.
+		std::int32_t m_redo{ -1 };
+		std::int32_t m_redo_goal{ -1 };
+
+		std::int32_t m_let_go{ -1 };  // our object it put down as it left; -1 none
+
 		// they are done with what it went back for, and it goes on to about where it left (catch_up).
 		bool m_ahead{ };
 

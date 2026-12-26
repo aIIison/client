@@ -542,6 +542,7 @@ namespace p2sr::recorded_partner {
 		std::swap( m_demo, demo );
 		m_last_command = m_demo.m_commands.empty( ) ? 0 : m_demo.m_commands.back( ).m_tick;
 		press_pairs( m_demo, m_pairs );
+		find_waits( m_demo );
 
 		// a state for each thing it reads of our game.
 		m_states.assign( m_demo.m_links.size( ), { } );

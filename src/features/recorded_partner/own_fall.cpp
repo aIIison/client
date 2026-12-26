@@ -66,11 +66,11 @@ namespace p2sr::recorded_partner {
 
 			return death;
 		}
+	}
 
-		// it holds the object on this tick, picked up before it.
-		bool carries( const partner_held_t& held, std::int32_t tick ) noexcept {
-			return held.m_from < tick && tick < held.m_to;
-		}
+	// it holds the object on this tick, picked up before it.
+	bool carries( const partner_held_t& held, std::int32_t tick ) noexcept {
+		return held.m_from < tick && tick < held.m_to;
 	}
 
 	bool dead_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
@@ -154,7 +154,9 @@ namespace p2sr::recorded_partner {
 
 	// what it holds stays here, unless its run holds it at its target too.
 	void Replay::leave_object( ) {
-		if( handle_of( m_slot + 1, touch_field( thing_kind_t::object ) ) < 0 || !m_sources.m_run )
+		const std::int32_t index = handle_of( m_slot + 1, touch_field( thing_kind_t::object ) );
+
+		if( index < 0 || !m_sources.m_run )
 			return;
 
 		for( const partner_held_t& held : m_demo.m_held ) {
@@ -166,8 +168,46 @@ namespace p2sr::recorded_partner {
 		std::string       command;
 		drop.m_kind = outcome_kind_t::drop;
 
-		if( deliver_command( drop, m_slot, nullptr, { }, command ) )
+		if( !deliver_command( drop, m_slot, nullptr, { }, command ) )
+			return;
+
+		m_sources.m_run( m_sources.m_context, command.c_str( ) );
+		m_way.m_let_go = index;
+	}
+
+	// back where it left with nothing done, it takes up again what it put down there, unless the runner took it since.
+	void Replay::take_up_object( ) {
+		const std::int32_t index = m_way.m_let_go;
+		m_way.m_let_go           = -1;
+
+		if( !in_no_hands( index ) || runner_had( index ) || !m_sources.m_move || !m_sources.m_run )
+			return;
+
+		for( partner_held_t& held : m_demo.m_held ) {
+			if( !carries( held, whole_tick( ) ) || held.m_done )
+				continue;
+
+			// in front of its eye.
+			const vector_t    still{ };
+			const vector_t    forward = forward_of( m_way.m_left_view );
+			const vector_t    eye     = offset_by( m_way.m_at, { 0.0f, 0.0f, eye_height } );
+			const vector_t    at      = offset_by( eye, forward, held_distance );
+			server_entity_t   found{ };
+			partner_outcome_t pickup{ };
+			std::string       command;
+			pickup.m_kind     = outcome_kind_t::pickup;
+			pickup.m_entity   = held.m_entity;
+			pickup.m_position = at;
+
+			if( !read_entity( m_sources, index, found ) ||
+			    !m_sources.m_move( m_sources.m_context, index, &at, nullptr, &still ) ||
+			    !deliver_command( pickup, m_slot, found.m_class, at, command ) )
+				return;
+
+			held.m_ours = index;
 			m_sources.m_run( m_sources.m_context, command.c_str( ) );
+			return;
+		}
 	}
 
 	// -- its tries --
@@ -189,9 +229,9 @@ namespace p2sr::recorded_partner {
 		return added.m_tries;
 	}
 
-	// it got past all it fell at: the next fall is another one.
+	// it got past all it fell at: the next fall is another one. not while its object is lost again.
 	void Replay::end_tries( std::int32_t tick ) noexcept {
-		if( redoing( tick - goal_reach ) )
+		if( redoing( tick - goal_reach ) || m_recovery.m_lost.m_held >= 0 )
 			return;
 
 		m_recovery.m_goal_count = 0;

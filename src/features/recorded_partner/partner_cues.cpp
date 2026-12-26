@@ -64,6 +64,8 @@ namespace p2sr::recorded_partner {
 				return partner_sync::wait_t::come_through;
 			case body_reason_t::sync:
 				return partner_sync::wait_t::jump;
+			case body_reason_t::object:
+				return partner_sync::wait_t::object;
 			}
 
 			return partner_sync::wait_t::portal;

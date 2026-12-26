@@ -103,6 +103,7 @@ namespace p2sr::recorded_partner {
 
 		// and what it did from there on is still to come.
 		reopen_outcomes( target );
+		forget_gone( );
 		reopen_objects( target );
 		ask_again( target );
 		ask_ties_again( target, for_player );
@@ -186,6 +187,12 @@ namespace p2sr::recorded_partner {
 			held.m_done = false;
 		}
 
+		// what it lost it takes again.
+		lost_object_t& lost = m_recovery.m_lost;
+
+		if( lost.m_held >= 0 && m_demo.m_held[ static_cast< std::size_t >( lost.m_held ) ].m_from >= tick )
+			lost = { };
+
 		// one it let go of before isn't moved again, also when it still fell then.
 		for( partner_drop_t& drop : m_demo.m_drops ) {
 			drop.m_left = drop.m_from < tick;
@@ -204,10 +211,9 @@ namespace p2sr::recorded_partner {
 	// which of ours each object of the run was: a player may hold one that is looked for anew.
 	void Replay::remember_objects( ) {
 		for( partner_held_t& held : m_demo.m_held ) {
-			const std::int32_t index = our_object( held.m_entity );
+			const std::int32_t index = known_object( held.m_entity );
 
-			// the run's own index: ours isn't known now.
-			if( index != held.m_entity )
+			if( index >= 0 )
 				held.m_had = index;
 		}
 	}
@@ -315,6 +321,7 @@ namespace p2sr::recorded_partner {
 		// one that fell lies there anew.
 		m_recovery.m_fall.m_since       = -1;
 		m_recovery.m_fall.m_still_since = -1;
+		m_recovery.m_lost.m_since       = -1;
 
 		// and what the runner does counts from now on.
 		m_recovery.m_next.m_since     = -1;

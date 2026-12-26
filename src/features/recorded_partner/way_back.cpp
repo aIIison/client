@@ -143,6 +143,8 @@ namespace p2sr::recorded_partner {
 			target = player_target( m_way.m_use );
 		else if( m_way.m_ahead )
 			target = ahead_target( );
+		else if( m_way.m_redo >= 0 )
+			target = find_target( whole_tick( ), m_way.m_redo );
 		else if( !m_way.m_turned )
 			target = try_target( );
 
@@ -254,7 +256,7 @@ namespace p2sr::recorded_partner {
 		else if( m_way.m_ahead )
 			leave_out( m_way.m_target, server_tick );
 		else
-			++tries_at( m_recovery, fell_at( ) );
+			++tries_at( m_recovery, m_way.m_redo >= 0 ? m_way.m_redo_goal : fell_at( ) );
 
 		m_recovery.m_target = m_way.m_target;
 		leave_way( );
