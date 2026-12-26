@@ -208,7 +208,9 @@ namespace p2sr {
 	}
 
 	void SettingsPart::follow_coop_session( const frame_event_t& event ) {
-		m_session_rows.coop( event.m_state->m_coop_role != coop_role_t::none );
+		// On a split-screen restart the role briefly goes away, but both players are still connected.
+		const game_state_t& state = *event.m_state;
+		m_session_rows.coop( state.m_coop_role != coop_role_t::none || state.m_splitscreen );
 	}
 
 	// -- each row's menu --

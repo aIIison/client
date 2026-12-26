@@ -258,11 +258,15 @@ minute each. "Verified in game" below means the run printed the event or state d
   end of the load (frame 669 at +763.6 ms, frame 670 at +2813.1 ms), then `ForceSpawn` at 72, 373
   and 673 and `level_start` at 105. So the wait happens, and on one machine the whole game,
   server included, waits with it: no ticks are made up afterwards and the ball's cycle stays at
-  the same place relative to the start (267 and 268 ticks). Where the wait moves the cycle is
-  online coop, where only the waiting player's game stops and the host's server, which started
-  the cycle at its own load, runs on. That is inferred, not measured: no two-game run was made.
+  the same place relative to the start (267 and 268 ticks).
+- **Linux split screen (#2071).** On Bridge Testing the host role briefly went away during
+  `restart_level` while split screen stayed active. Clearing the session then lost the delay.
+  With the session kept, the same test showed a 2063.8 ms gap at the end of the second load
+  with 2000 ms selected. The first ball after `level_start` spawned 269 ticks later without
+  the delay and 267 ticks later with it. The delay stayed at 2000 until disconnect, then read 0.
 - **Confidence:** observed (statically for the order, in the game for the wait).
-  **Status:** verified in game (Windows, split screen); online coop and Linux not run.
+  **Status:** verified in split screen on Windows and Linux. In online coop a waiting guest's
+  game should stop while the host's server runs on. That effect on the cycle is unmeasured.
 - **Risks:** a game update that moved `LevelInitPostEntity` out of state 6's handling would
   change only when the wait happens, not whether: `map_loaded` still fires at each load.
 

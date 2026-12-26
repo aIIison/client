@@ -655,12 +655,18 @@ namespace p2sr::tests {
 			       time_map_load( client, "mp_coop_doors" ) >= wait ) )
 				return false;
 
+			// Split screen stays connected through a restart, even during a frame without a role.
+			state.m_splitscreen = true;
+			state.m_loading     = true;
+			coop_frame( client, state, coop_role_t::none );
 			coop_frame( client, state, coop_role_t::host );
+			state.m_loading = false;
 			if( !( time_map_load( client, "mp_coop_doors" ) >= wait &&
 			       client.feature( feature_t::load_delay ) == 400 ) )
 				return false;
 
 			// the client leaves the session (disconnect, Exit to menu, the partner's return to the lobby).
+			state.m_splitscreen = false;
 			coop_frame( client, state, coop_role_t::none );
 			if( !( client.feature( feature_t::load_delay ) == 0 && time_map_load( client, "mp_coop_doors" ) < wait ) )
 				return false;
