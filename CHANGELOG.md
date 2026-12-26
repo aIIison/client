@@ -6,29 +6,45 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
-## 0.1.0-beta.13
+## 0.1.0-beta.14
 
 **Check your full game PBs if you played with beta.12.** A full game or chapter run that you left open could be
 finished by another map, such as a chamber in challenge mode, and was saved as a PB no real run can beat. This version
 doesn't do that any more, but it can't tell which saved runs are false. Delete them under *Full game > Your runs*: your
 PB, splits and golds are then worked out again from the runs that are left.
 
+**Playing workshop maps with a partner over Steam is new and hasn't been tried between two PCs yet.** Please tell us what
+doesn't work.
+
 **New**
+- **Workshop** in the main menu: find, download, play and delete workshop maps for one or two players, without
+  subscribing. Each map shows its description, rating, comments and your PB.
+- Coop workshop maps, in Solo Co-op or online. Your partner sees the map in the lobby and gets it with one press; a
+  partner on the stock game gets it by itself.
+- Workshop maps have a time, a PB, demos, and a panel at the end with Restart and Next map.
+- Workshop maps go by their names everywhere, and the loading screen shows the map's picture and author.
 - Delete one of your own full game runs. Its demos stay.
-- The end of a workshop map shows your time and PB, with Restart and Back.
+- A setup on Windows, and one command on Linux, install the client without extracting anything.
 
 **Changed**
 - Instant restarts in Practice are instant from the first one after a load. With *Wait after a restart* set, you can move
   at the same tick each time, at any frame rate.
+- In Solo Co-op, an instant restart begins where the robots drop, without the wait in the tube.
 - A full game run that skips one of its maps still runs to its end, but isn't saved. The client says why.
-- Restart and Reload level work in every workshop map you play alone, whatever full game category is picked.
+- The full game board loads whole and says how many runs it has.
+- Restart and Reload level work in every workshop map, whatever full game category is picked.
 - The HUD shows the names of chambers without challenge mode.
+- *Game's own timer* is under *Settings > HUD & crosshair*.
+- Every demo of a full game run says which run it belongs to and has the splits so far.
 
 **Fixed**
 - Only a full game run's own maps count, split and finish it, in single player and coop.
+- A full game run's demos have its real finish or reset, once, and no reset at the first map change.
+- In online coop, the guest gets the host's splits and times after the first map change too.
 - Every row on the Demos screen leads to its demo, and a run's folder holds only its own maps.
 - A demo that can't be saved at once is kept, also after a crash, and tried again. A notice says so.
 - A screen's keys work again after you close the one over it, however often you open it.
+- Linux: updating by hand while the game runs can't crash it.
 
 ## 0.1.0-beta.12
 
