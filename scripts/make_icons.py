@@ -1,8 +1,9 @@
 # builds the desktop icons from res/p2sr_mark.png (the transparent mark):
 # the mark on a rounded dark tile, so it reads on light and dark desktops.
 # writes res/p2sr.png (256 px, the Linux .desktop icon), res/p2sr.ico
-# (16 to 256 px, p2sr.exe) and src/os/app_icon.h (64 px RGBA, the game
-# window's icon). The menus' logo (src/ui/theme/icons/p2sr.tga) stays the
+# (16 to 256 px, p2sr.exe), src/os/app_icon.h (64 px RGBA, the game
+# window's icon) and res/setup_side.png (the mark beside the Windows setup's
+# last page, scripts/setup.iss). The menus' logo (src/ui/theme/icons/p2sr.tga) stays the
 # bare mark. Run from the repo root: python scripts/make_icons.py
 import pathlib
 import sys
@@ -44,6 +45,12 @@ sizes = [16, 24, 32, 48, 64, 128, 256]
 dimensions = [(s, s) for s in sizes]
 smaller = [draw_tile(s) for s in sizes[:-1]]
 draw_tile(256).save(root / 'res/p2sr.ico', sizes=dimensions, append_images=smaller)
+
+# the setup's side picture, at twice Inno Setup's size for it (164x314): the mark in the middle.
+side = Image.new('RGBA', (328, 628), tile_color)
+glyph = mark.resize((296, 296), Image.LANCZOS)
+side.alpha_composite(glyph, ((side.width - glyph.width) // 2, (side.height - glyph.height) // 2))
+side.convert('RGB').save(root / 'res/setup_side.png', optimize=True)
 
 # the window icon: the 64 px pixels as C++ bytes, 24 to a line.
 icon = draw_tile(64)
