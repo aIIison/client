@@ -73,8 +73,8 @@ namespace p2sr {
 	// is the official coop result, on the host and on a guest.
 	bool EngineBridge::hook_scoreboard( ) {
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
-		return base_client && m_DispatchUserMessage.install_on_top_in_object< &DispatchUserMessage >(
-		                          &base_client->DispatchUserMessage );
+		return base_client && m_DispatchUserMessage.install< &DispatchUserMessage >( &base_client->DispatchUserMessage,
+		                                                                             m_modules.m_client );
 	}
 
 	void EngineBridge::install_coop( ) {

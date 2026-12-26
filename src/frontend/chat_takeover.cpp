@@ -61,8 +61,8 @@ namespace p2sr {
 		}
 
 		// both hooks or none.
-		if( !m_ChatPrintf.install_on_top< &ChatPrintf >( &chat->ChatPrintf, sdk::client( ) ) ||
-		    !m_StartMessageMode.install_on_top< &StartMessageMode >( &chat->StartMessageMode, sdk::client( ) ) ) {
+		if( !m_ChatPrintf.install< &ChatPrintf >( &chat->ChatPrintf, sdk::client( ) ) ||
+		    !m_StartMessageMode.install< &StartMessageMode >( &chat->StartMessageMode, sdk::client( ) ) ) {
 			m_StartMessageMode.remove( );
 			m_ChatPrintf.remove( );
 			fail( "CHudChat's ChatPrintf or StartMessageMode couldn't be hooked; the game's own chat stays" );

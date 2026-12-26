@@ -552,8 +552,8 @@ namespace p2sr::tests {
 			return g_mix_above_hook.original( panel, value, pointer, reference ) + 5000;
 		}
 
-		// an entry that somebody else hooked holds a function of another module: only install_on_top takes it, and
-		// calls on to theirs.
+		// an entry that is hooked already holds a function of another module: only install_on_top takes it, and calls on
+		// to that hook.
 		bool test_virtual_hook_on_top( ) {
 			game_panel_t panel;
 			const int    five  = 5;
@@ -566,8 +566,8 @@ namespace p2sr::tests {
 			const Module self = Module::containing( entry.m_slot );
 			module.write_jump( FakeModule::free_at, Address{ game } );
 
-			static VmtHook theirs;
-			if( !theirs.install( entry.m_slot, module.at( FakeModule::free_at ) ) ||
+			static VmtHook first;
+			if( !first.install( entry.m_slot, module.at( FakeModule::free_at ) ) ||
 			    g_mix_above_hook.install< &on_mix_above >( entry, self ) )
 				return false;
 
@@ -576,14 +576,10 @@ namespace p2sr::tests {
 			if( !g_mix_above_hook.remove( ) || *entry.m_slot != module.at( FakeModule::free_at ) )
 				return false;
 
-			// the same in a table that the object got from them, which is in no module of the game's.
-			const bool in_object = !g_mix_above_hook.install_in_object< &on_mix_above >( entry, self ) &&
-			                       !g_mix_above_hook.install_on_top_in_object< &on_mix_above >( { } ) &&
-			                       g_mix_above_hook.install_on_top_in_object< &on_mix_above >( entry ) &&
-			                       game_calls_mix( &panel, 2, &five, sum ) == 5017;
+			// a table of an object's own takes one only on top of the game's function.
+			const bool in_object = g_mix_above_hook.install_in_object< &on_mix_above >( entry, self );
 
-			return g_mix_above_hook.remove( ) && *entry.m_slot == module.at( FakeModule::free_at ) &&
-			       theirs.remove( ) && *entry.m_slot == game && above && in_object;
+			return first.remove( ) && *entry.m_slot == game && above && !in_object;
 		}
 
 		Hook< float( IPanel* panel, float factor ) > g_scale_hook;
@@ -624,7 +620,7 @@ namespace p2sr::tests {
 			game_panel_t panel;
 			const auto   entry = &as_panel( panel )->Total;
 			const Module self  = Module::containing( entry.m_slot );
-			if( game_calls_total( &panel ) != 17 || !g_total_hook.install_on_top< &on_total >( entry, self ) )
+			if( game_calls_total( &panel ) != 17 || !g_total_hook.install< &on_total >( entry, self ) )
 				return false;
 
 			return game_calls_total( &panel ) == 115 && g_total_hook.remove( ) && game_calls_total( &panel ) == 17;

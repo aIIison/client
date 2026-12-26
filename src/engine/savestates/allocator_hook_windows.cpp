@@ -284,18 +284,17 @@ namespace p2sr::savestates::allocator_hook {
 		bool hook_methods( const IMemAlloc* allocator, const Module& tier0 ) {
 			using hooks = hooks_t;
 
-			return hooks::m_GetSize.install_on_top< &hooks::GetSize >( &allocator->GetSize, tier0 ) &&
-			       hooks::m_Free.install_on_top< &hooks::Free >( &allocator->Free, tier0 ) &&
-			       hooks::m_FreeDebug.install_on_top< &hooks::FreeDebug >( &allocator->FreeDebug, tier0 ) &&
-			       hooks::m_Alloc.install_on_top< &hooks::Alloc >( &allocator->Alloc, tier0 ) &&
-			       hooks::m_AllocDebug.install_on_top< &hooks::AllocDebug >( &allocator->AllocDebug, tier0 ) &&
-			       hooks::m_Realloc.install_on_top< &hooks::Realloc >( &allocator->Realloc, tier0 ) &&
-			       hooks::m_ReallocDebug.install_on_top< &hooks::ReallocDebug >( &allocator->ReallocDebug, tier0 ) &&
-			       hooks::m_Expand.install_on_top< &hooks::Expand >( &allocator->Expand, tier0 ) &&
-			       hooks::m_ExpandDebug.install_on_top< &hooks::ExpandDebug >( &allocator->ExpandDebug, tier0 ) &&
-			       hooks::m_RegionAlloc.install_on_top< &hooks::RegionAlloc >( &allocator->RegionAlloc, tier0 ) &&
-			       hooks::m_RegionAllocDebug.install_on_top< &hooks::RegionAllocDebug >( &allocator->RegionAllocDebug,
-			                                                                             tier0 );
+			return hooks::m_GetSize.install< &hooks::GetSize >( &allocator->GetSize, tier0 ) &&
+			       hooks::m_Free.install< &hooks::Free >( &allocator->Free, tier0 ) &&
+			       hooks::m_FreeDebug.install< &hooks::FreeDebug >( &allocator->FreeDebug, tier0 ) &&
+			       hooks::m_Alloc.install< &hooks::Alloc >( &allocator->Alloc, tier0 ) &&
+			       hooks::m_AllocDebug.install< &hooks::AllocDebug >( &allocator->AllocDebug, tier0 ) &&
+			       hooks::m_Realloc.install< &hooks::Realloc >( &allocator->Realloc, tier0 ) &&
+			       hooks::m_ReallocDebug.install< &hooks::ReallocDebug >( &allocator->ReallocDebug, tier0 ) &&
+			       hooks::m_Expand.install< &hooks::Expand >( &allocator->Expand, tier0 ) &&
+			       hooks::m_ExpandDebug.install< &hooks::ExpandDebug >( &allocator->ExpandDebug, tier0 ) &&
+			       hooks::m_RegionAlloc.install< &hooks::RegionAlloc >( &allocator->RegionAlloc, tier0 ) &&
+			       hooks::m_RegionAllocDebug.install< &hooks::RegionAllocDebug >( &allocator->RegionAllocDebug, tier0 );
 		}
 
 	}

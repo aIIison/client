@@ -23,8 +23,8 @@ namespace p2sr {
 		m_game_thread = os::current_thread_id( );
 		m_instance    = this;
 
-		if( m_CacheUsedMaterials.install_in_object< &CacheUsedMaterials >( &materials->CacheUsedMaterials,
-		                                                                   modules.m_material_system ) )
+		if( m_CacheUsedMaterials.install< &CacheUsedMaterials >( &materials->CacheUsedMaterials,
+		                                                         modules.m_material_system ) )
 			return true;
 
 		m_instance = nullptr;

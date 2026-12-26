@@ -3,6 +3,7 @@
 #include "engine/client_state.h"
 #include "engine/demo.h"
 #include "engine/engine_client.h"
+#include "game_modules.h"
 #include "rtti.h"
 
 namespace p2sr {
@@ -70,7 +71,7 @@ namespace p2sr {
 		if( !hook_end( ) )
 			problem = "demo player: a demo's own end wasn't found; a run's demo list stops after its first demo";
 
-		m_SkipToTick.install_on_top_in_object< &SkipToTick >( &player->SkipToTick );
+		m_SkipToTick.install< &SkipToTick >( &player->SkipToTick, sdk::engine( ) );
 
 		return true;
 	}

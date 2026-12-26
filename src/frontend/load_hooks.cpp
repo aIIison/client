@@ -76,11 +76,10 @@ namespace p2sr {
 		// all three or none. the hooks find this object through m_instance, so that comes first.
 		m_instance = this;
 
-		if( !m_OnLevelLoadingStarted.install_on_top< &OnLevelLoadingStarted >( &engine_vgui->OnLevelLoadingStarted,
-		                                                                       engine ) ||
-		    !m_OnLevelLoadingFinished.install_on_top< &OnLevelLoadingFinished >( &engine_vgui->OnLevelLoadingFinished,
-		                                                                         engine ) ||
-		    !m_UpdateProgressBar.install_on_top< &UpdateProgressBar >( &engine_vgui->UpdateProgressBar, engine ) ) {
+		if( !m_OnLevelLoadingStarted.install< &OnLevelLoadingStarted >( &engine_vgui->OnLevelLoadingStarted, engine ) ||
+		    !m_OnLevelLoadingFinished.install< &OnLevelLoadingFinished >( &engine_vgui->OnLevelLoadingFinished,
+		                                                                  engine ) ||
+		    !m_UpdateProgressBar.install< &UpdateProgressBar >( &engine_vgui->UpdateProgressBar, engine ) ) {
 			m_UpdateProgressBar.remove( );
 			m_OnLevelLoadingFinished.remove( );
 			m_OnLevelLoadingStarted.remove( );
