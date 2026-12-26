@@ -650,6 +650,8 @@ Practice screen does, the others exist only with `-p2sr_test`:
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
 | `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |
+| `p2sr_test_partner_recover <0\|1>` | P may go back in its run, from the next level start on |
+| `p2sr_test_partner_back <ticks into the run>` | sends P back there |
 | `p2sr_partner_gates` | prints the run's gates |
 
 A drive (`TestDrive`) prints every 5 s how far its player is from the run, compares the drawn view and the
