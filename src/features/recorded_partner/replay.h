@@ -172,11 +172,6 @@ namespace p2sr::recorded_partner {
 		// from there while our game goes on. false when it may not, or the tick isn't one it has played.
 		bool go_back( std::int32_t tick );
 
-		// how many times it went back since the replay was made.
-		std::uint32_t times_back( ) const noexcept {
-			return m_times_back;
-		}
-
 		// the last tick of the run it plays a second time; -1 when it never went back.
 		std::int32_t redo_until( ) const noexcept {
 			return m_recovery.m_redo_until;
@@ -413,11 +408,11 @@ namespace p2sr::recorded_partner {
 		// -- what is so already (already_so.cpp) --
 
 		// the run's command without the shots and uses whose outcome is so already; that outcome lands with them.
-		demos::usercmd_t without_done( const demos::usercmd_t& recorded, const demos::usercmd_t* before,
-		                               std::int32_t tick, std::int32_t server_tick );
-		std::uint32_t    done_buttons( const demos::usercmd_t& recorded, const demos::usercmd_t* before,
-		                               std::int32_t tick, std::int32_t server_tick );
-		bool             skips( std::uint32_t button, std::int32_t tick, std::int32_t server_tick );
+		demos::usercmd_t   without_done( const demos::usercmd_t& recorded, std::int32_t tick, std::int32_t server_tick );
+		std::uint32_t      done_buttons( std::int32_t tick, std::int32_t server_tick );
+		void               decide_buttons( std::int32_t tick, std::int32_t server_tick );
+		bool               skips( std::uint32_t button, std::int32_t tick, std::int32_t server_tick );
+		partner_outcome_t* act_of( std::uint32_t button, std::int32_t tick );
 
 		// an outcome of the second time isn't done for the player: it is so, or can't be forced.
 		bool leaves( partner_outcome_t& outcome, std::int32_t server_tick );
@@ -427,16 +422,24 @@ namespace p2sr::recorded_partner {
 		bool live_own_portal( std::int32_t portal, server_entity_t& found );
 		bool in_its_hands( const partner_outcome_t& outcome ) const;
 
-		// a whole carry of the run: its object is where that took it.
+		// player (0, 1) holds ours of the run's object of an entity, also when that is still looked for anew.
+		bool holds_ours( std::int32_t slot, std::int32_t entity ) const;
+		void remember_objects( );
+
+		// a whole carry of the run: its object is where that, or a later one it did too, took it.
 		bool                  pickup_done( const partner_outcome_t& outcome ) const;
 		const partner_drop_t* drop_of( const partner_held_t& held ) const noexcept;
 		bool                  carry_done( const partner_held_t& held ) const;
+		bool                  rests_after( const partner_held_t& held, const partner_held_t& last ) const;
 		void                  finish_carry( partner_held_t& held );
 
 		// the run's buttons in our game, and whether one is down; false when that can't be read.
 		void                 look_up_buttons( );
 		const button_rest_t* rest_of( std::int32_t entity ) const noexcept;
 		bool                 button_down( std::int32_t entity, bool& down ) const;
+
+		// a button the game pressed for the player (PressIn), until something lets go of it.
+		void set_forced( std::int32_t entity, bool forced ) noexcept;
 
 		// -- its shots and uses (shots.cpp) --
 
@@ -846,7 +849,6 @@ namespace p2sr::recorded_partner {
 		// -- going back --
 
 		bool                         m_recovers{ };
-		std::uint32_t                m_times_back{ };
 		recovery_t                   m_recovery;
 		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
 

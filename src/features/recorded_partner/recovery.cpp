@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 
 // going back in the run while our game goes on (docs/recorded_partner.md, "Recoveries"): the track moves to an
 // earlier tick, and what the run did from there on is still to come again.
@@ -47,6 +48,7 @@ namespace p2sr::recorded_partner {
 
 		// up to where it plays a second time: the newest command it was given is played already.
 		m_recovery.m_redo_until = std::max( { m_recovery.m_redo_until, whole_tick( ), m_given_tick } );
+		m_recovery.m_said_until = std::max( m_recovery.m_said_until, m_signal_tick );
 
 		// nobody watched the player since its run's end.
 		if( m_ended )
@@ -68,13 +70,15 @@ namespace p2sr::recorded_partner {
 
 		// a button the run holds there was pressed before it.
 		const demos::demo_usercmd_t* there = demos::usercmd_at( m_demo.m_commands, target );
-		m_recovery.m_done                  = { there ? there->m_command.m_buttons & fire_buttons : 0u, target };
+		done_buttons_t&              done  = m_recovery.m_done;
+		done.m_buttons                     = there ? there->m_command.m_buttons & fire_buttons : 0u;
+		done.m_decided                     = target;
+		std::fill( std::begin( done.m_kept ), std::end( done.m_kept ), done.m_buttons );
 
 		// and what it did from there on is still to come.
 		reopen_outcomes( target );
 		reopen_objects( target );
 		ask_again( target );
-		++m_times_back;
 	}
 
 	// only the track moves: the start stays our timer's, or its next tick would take the move back.
@@ -141,19 +145,40 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::reopen_objects( std::int32_t tick ) {
+		remember_objects( );
+
 		for( partner_held_t& held : m_demo.m_held ) {
-			if( held.m_from >= tick )
-				look_anew( held );
+			if( held.m_from < tick )
+				continue;
+
+			look_anew( held );
+			held.m_done = false;
 		}
 
 		// one it let go of before isn't moved again, also when it still fell then.
 		for( partner_drop_t& drop : m_demo.m_drops ) {
-			drop.m_ours    = drop.m_from >= tick ? -2 : drop.m_ours;
-			drop.m_checked = drop.m_from < tick;
+			drop.m_left = drop.m_from < tick;
+
+			if( drop.m_left )
+				continue;
+
+			drop.m_ours    = -2;
+			drop.m_checked = false;
 		}
 
 		m_next_drop = first_drop( m_demo.m_drops, tick );
 		m_drop_tick = tick;
+	}
+
+	// which of ours each object of the run was: a player may hold one that is looked for anew.
+	void Replay::remember_objects( ) {
+		for( partner_held_t& held : m_demo.m_held ) {
+			const std::int32_t index = our_object( held.m_entity );
+
+			// the run's own index: ours isn't known now.
+			if( index != held.m_entity )
+				held.m_had = index;
+		}
 	}
 
 	// what it reads of our game counts from now on.
@@ -197,22 +222,35 @@ namespace p2sr::recorded_partner {
 	void Replay::save_done( clock_save_t& save ) const {
 		save.m_recovery = m_recovery;
 		save.m_outcomes.clear( );
+		save.m_pairs.clear( );
+		save.m_buttons.clear( );
 		save.m_carried.clear( );
+		save.m_left.clear( );
 
 		if( !m_recovers )
 			return;
 
 		save.m_outcomes = m_demo.m_outcomes;
+		save.m_pairs    = m_pairs;
+		save.m_buttons  = m_buttons;
+		std::copy( std::begin( m_own_portals ), std::end( m_own_portals ), std::begin( save.m_own_portals ) );
 
 		for( const partner_held_t& held : m_demo.m_held )
 			save.m_carried.push_back( held.m_done );
+
+		for( const partner_drop_t& drop : m_demo.m_drops )
+			save.m_left.push_back( drop.m_left );
 	}
 
 	// going back since the save opened again what was done by then, so the outcomes are the save's own.
 	void Replay::load_done( const clock_save_t& save ) {
 		m_recovery = save.m_recovery;
 
-		if( !m_recovers || save.m_carried.size( ) != m_demo.m_held.size( ) ||
+		// is it of this run, taken while it could go back?
+		const bool same_objects = save.m_carried.size( ) == m_demo.m_held.size( ) &&
+		                          save.m_left.size( ) == m_demo.m_drops.size( );
+
+		if( !m_recovers || !same_objects || save.m_pairs.size( ) != m_pairs.size( ) ||
 		    !same_outcomes( save.m_outcomes, m_demo.m_outcomes ) )
 			return;
 
@@ -220,6 +258,13 @@ namespace p2sr::recorded_partner {
 		m_demo.m_outcomes       = save.m_outcomes;
 		m_next_outcome          = 0;
 		m_outcome_tick          = tick;
+
+		// its presses, the buttons (none before they were looked up) and its portals.
+		m_pairs = save.m_pairs;
+		std::copy( std::begin( save.m_own_portals ), std::end( save.m_own_portals ), std::begin( m_own_portals ) );
+
+		if( save.m_buttons.size( ) == m_buttons.size( ) )
+			m_buttons = save.m_buttons;
 
 		// the entities may have lost the relay's outputs: they are looked for at once.
 		m_relayed.clear( );
@@ -234,18 +279,20 @@ namespace p2sr::recorded_partner {
 		}
 
 		// its signals from there, without those said before it went back.
-		m_next_signal = first_signal( m_demo.m_signals, std::max( tick, m_recovery.m_redo_until ) + 1 );
+		m_next_signal = first_signal( m_demo.m_signals, std::max( tick, m_recovery.m_said_until ) + 1 );
 		m_signal_tick = tick;
 
 		// its objects are looked for anew, but a carry that was done stays done.
+		remember_objects( );
 		open_drops( tick );
 		m_drop_tick = tick;
 
 		for( std::size_t index = 0; index < m_demo.m_held.size( ); ++index ) {
 			look_anew( m_demo.m_held[ index ] );
-
-			if( save.m_carried[ index ] )
-				finish_carry( m_demo.m_held[ index ] );
+			m_demo.m_held[ index ].m_done = save.m_carried[ index ];
 		}
+
+		for( std::size_t index = 0; index < m_demo.m_drops.size( ); ++index )
+			m_demo.m_drops[ index ].m_left = save.m_left[ index ];
 	}
 }

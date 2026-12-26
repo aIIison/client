@@ -58,6 +58,7 @@ namespace p2sr::recorded_partner {
 		std::vector< demos::demo_moment_t > m_path;        // from the last packet in hand on
 		std::int32_t                        m_ours{ -2 };  // our index; -1 none, -2 not looked for yet
 		bool                                m_checked{ };  // its rest compared with the run's
+		bool                                m_left{ };     // it isn't moved: its carry is done, or it fell before the partner went back
 	};
 
 	// the drops of what the demo's player carried, in drop order: one held to
@@ -116,9 +117,11 @@ namespace p2sr::recorded_partner {
 
 		bool m_flown{ };  // ours was put on its flight this level (Replay::fly)
 		bool m_done{ };   // the run's whole carry is so in our game already: it isn't carried again (Replay::finish_carry)
+
+		std::int32_t m_had{ -1 };  // our index before it was last looked for anew (Replay::remember_objects); -1 none
 	};
 
-	// ours is looked for anew, and flies and is carried again.
+	// ours is looked for anew, and flies again.
 	void look_anew( partner_held_t& held ) noexcept;
 
 	// the spans the demo's player held something, in pickup order.

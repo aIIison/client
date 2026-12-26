@@ -98,6 +98,7 @@ namespace p2sr::recorded_partner {
 		outcome.m_shot      = -1;
 		outcome.m_echoed    = false;
 		outcome.m_missed    = false;
+		outcome.m_so        = false;
 		outcome.m_misplaced = false;
 	}
 
@@ -260,7 +261,7 @@ namespace p2sr::recorded_partner {
 				to_run_place( outcome );
 		}
 
-		// what it held is looked for anew, and flies again.
+		// what it held is looked for anew, and flies again. a carry that is done stays done.
 		for( partner_held_t& held : m_demo.m_held )
 			look_anew( held );
 	}
@@ -269,7 +270,7 @@ namespace p2sr::recorded_partner {
 	// next (Propulsion Crushers). where it plays a second time they stay up.
 	void Replay::close_portals( std::int32_t tick, std::int32_t server_tick ) {
 		const bool died = std::any_of( m_demo.m_deaths.begin( ), m_demo.m_deaths.end( ), [ & ]( std::int32_t death ) {
-			return death > m_outcome_tick && death <= tick && !redoing( death );
+			return death > m_outcome_tick && death <= tick && death > m_recovery.m_said_until;
 		} );
 
 		if( !died )
@@ -369,6 +370,10 @@ namespace p2sr::recorded_partner {
 		m_sources.m_run( m_sources.m_context, command.c_str( ) );
 		outcome.m_delivered = server_tick;
 		++m_outcomes_delivered;
+
+		// a button pressed in for it has to be let out again.
+		if( outcome.m_kind == outcome_kind_t::press || outcome.m_kind == outcome_kind_t::release )
+			set_forced( outcome.m_entity, outcome.m_kind == outcome_kind_t::press );
 
 		console_detail(
 		    "[p2sr] %s: its %s of %s at run tick %d didn't happen in our game by run tick %d, so it is done for it\n",
@@ -485,6 +490,9 @@ namespace p2sr::recorded_partner {
 	void Replay::land( partner_outcome_t& outcome, std::int32_t server_tick, const char* how ) {
 		outcome.m_landed = server_tick;
 		++m_outcomes_landed;
+
+		if( outcome.m_kind == outcome_kind_t::release )
+			set_forced( outcome.m_entity, false );
 
 		console_detail( "[p2sr] %s: its %s of %s (run tick %d) happened in our game at run tick %d%s\n", m_name,
 		                outcome_kind_name( outcome.m_kind ), label( outcome ), outcome.m_tick, run_tick( server_tick ),

@@ -338,7 +338,6 @@ namespace p2sr::recorded_partner {
 		std::int32_t        m_cued{ -1 };
 		std::int32_t        m_run_origin{ };
 		std::int32_t        m_wait_link{ -1 };
-		std::uint32_t       m_back_seen{ };                       // Replay::times_back as last seen: what it said was before that
 		body_reason_t       m_stand_cued{ body_reason_t::none };  // why its body stands, as said
 		bool                m_fell_cued{ };                       // and whether it was said as a fall
 		bool                m_rewound{ };

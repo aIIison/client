@@ -43,6 +43,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_delivered{ -1 };  // our server tick it was done for the player; -1 not
 		bool         m_echoed{ };        // what was done was heard back (relay_heard)
 		bool         m_missed{ };        // neither: it couldn't be done
+		bool         m_so{ };            // it landed as it was so already, with no act of the player's (Replay::land_done)
 		std::int32_t m_armed{ -1 };      // the run's tick its relay was last looked for
 
 		// a portal's.

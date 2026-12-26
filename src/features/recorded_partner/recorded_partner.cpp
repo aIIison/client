@@ -605,13 +605,6 @@ namespace p2sr::recorded_partner {
 
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 
-		// it went back: it says again what it waits for.
-		if( m_replay.times_back( ) != m_back_seen ) {
-			m_back_seen = m_replay.times_back( );
-			m_cued = m_wait_link = -1;
-			m_stand_cued         = body_reason_t::none;
-		}
-
 		// our run's time, as the recording's counts from its start.
 		const std::int32_t ours = state.m_tick - m_run_origin;
 

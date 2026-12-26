@@ -245,6 +245,12 @@ namespace p2sr::recorded_partner {
 		for( partner_drop_t& drop : m_demo.m_drops ) {
 			drop.m_ours    = -2;
 			drop.m_checked = false;
+			drop.m_left    = false;
+		}
+
+		for( partner_held_t& held : m_demo.m_held ) {
+			held.m_done = false;
+			held.m_had  = -1;
 		}
 
 		for( partner_fall_t& fall : m_demo.m_falls )
@@ -536,9 +542,9 @@ namespace p2sr::recorded_partner {
 	void Replay::signal( std::int32_t tick ) {
 		const std::vector< partner_signal_t >& signals = m_demo.m_signals;
 
-		// back in time (a savestate, a restart) they come again.
+		// back in time (a savestate, a restart) they come again, without those said before it went back.
 		if( tick < m_signal_tick )
-			m_next_signal = first_signal( signals, tick );
+			m_next_signal = first_signal( signals, std::max( tick, m_recovery.m_said_until + 1 ) );
 
 		m_signal_tick = tick;
 
@@ -710,7 +716,7 @@ namespace p2sr::recorded_partner {
 
 		// the recorded one, with what it uses and shoots fitted to our game.
 		const demos::usercmd_t* before = recorded == commands.data( ) ? nullptr : &( recorded - 1 )->m_command;
-		const demos::usercmd_t  made   = without_done( recorded->m_command, before, track_tick, tick );
+		const demos::usercmd_t  made   = without_done( recorded->m_command, track_tick, tick );
 		command_from( made, command );
 		use_ours( made, track_tick, command );
 		wait_shot( made, before, track_tick, command );

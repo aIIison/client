@@ -549,14 +549,17 @@ section didn't exist. An Exact partner never goes back.
   - a button that is down isn't pressed or used. Down is any animation (`m_nSequence`) but the one it had
     when the level started. One that comes up by itself is timed, so it is used again. One that can't be
     read is left alone, as a second use could undo the first;
-  - a floor button that is still down after the run left it isn't forced up: it may be the player's;
+  - a floor button that is still down after the run left it isn't forced up, as it may be the player's, unless the
+    game pressed it for P (`PressIn`);
   - an object in P's hands isn't picked up. One that lies where the run's carry took it (within
     `match_reach`, and nearer to that than to where it was taken), or that the player holds, isn't
-    carried again.
-- **Up to where it had played it is silent** (`redo_until`): no ping, taunt or countdown comes twice, and its death
-  doesn't take its portals down again. No loitering is skipped there; after it P takes the lateness back
+    carried again. Nor is one that lies where a later carry took it, when that was done before P went back.
+- **A press counts for the first thing it did.** A second tap for the same lever or cube is left out with the
+  first. A batch's newest command is asked for first, so the ticks before it are decided with it, in order.
+- **Up to where it had played it is silent** (`m_said_until`): no ping, taunt or countdown comes twice, and its death
+  doesn't take its portals down again. No loitering is skipped there (`m_redo_until`); after it P takes the lateness back
   as always.
-- **A savestate** keeps where P plays a second time and what was done by then, so a load does nothing twice.
+- **A savestate** keeps where P plays a second time and what was done by then, its presses made together too, so a load does nothing twice.
 
 ## The session
 

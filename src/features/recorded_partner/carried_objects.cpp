@@ -337,7 +337,6 @@ namespace p2sr::recorded_partner {
 		held.m_ours  = -2;
 		held.m_off   = 0;
 		held.m_flown = false;
-		held.m_done  = false;
 	}
 
 	void Replay::hold_object( partner_held_t& held, std::int32_t tick, const path_t& player, bool jumped ) {
@@ -539,7 +538,7 @@ namespace p2sr::recorded_partner {
 		m_drop_tick = tick;
 
 		// the ones at rest are done.
-		while( m_next_drop < drops.size( ) && drops[ m_next_drop ].m_checked )
+		while( m_next_drop < drops.size( ) && ( drops[ m_next_drop ].m_checked || drops[ m_next_drop ].m_left ) )
 			++m_next_drop;
 
 		for( std::size_t index = m_next_drop; index < drops.size( ) && drops[ index ].m_from <= tick; ++index )
@@ -560,7 +559,7 @@ namespace p2sr::recorded_partner {
 	// one dropped object at one tick: on the run's path, with its angles and the path's velocity; still at its
 	// end. a while after that, where it rests is compared with the run's.
 	void Replay::place( partner_drop_t& drop, std::int32_t tick ) {
-		if( drop.m_checked )
+		if( drop.m_checked || drop.m_left )
 			return;
 
 		// what it hands over stays in its hands until the runner takes it, and in theirs from then on.
