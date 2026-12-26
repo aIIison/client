@@ -4,6 +4,7 @@
 #include "feature_table.h"
 #include "game_part.h"
 #include "game_state.h"
+#include "loading_part.h"
 #include "menus_part.h"
 #include "mod_loader.h"
 #include "part_callbacks.h"
@@ -123,7 +124,7 @@ namespace p2sr {
 		sources.m_command = member_callback< &Client::run_command >;
 
 		// what the screen hears.
-		sources.m_changed      = screen_callback< &coop_lobby::CoopLobbyScreen::changed >;
+		sources.m_changed      = coop_callback< &CoopPart::session_changed >;
 		sources.m_disconnected = coop_callback< &CoopPart::partner_gone >;
 		sources.m_coop         = engine_callback< &EngineBridge::search_paths, &SearchPaths::set_coop_session >;
 
@@ -131,6 +132,12 @@ namespace p2sr {
 		sources.m_failed = &Client::row_failed< feature_t::coop_lobby >;
 
 		return sources;
+	}
+
+	// the lobby follows the session, but stays quiet while the loading screen hides a host swap.
+	void CoopPart::session_changed( ) {
+		if( !m_host_swap.hidden( ) )
+			m_coop_lobby.changed( );
 	}
 
 	// takes the player back to the lobby, unless a host swap moves both players itself.
@@ -143,7 +150,7 @@ namespace p2sr {
 	// -- the host swap --
 
 	// both players agree in the pause menu. the guest then hosts a new session and invites the
-	// host, who closes the old one and accepts (coop/host_swap.h).
+	// host, who closes the old one and accepts, and the map starts again (coop/host_swap.h).
 	void CoopPart::install_host_swap( ) {
 		const bool lobby = m_client->feature_available( feature_t::coop_lobby );
 		const bool link  = m_client->feature_available( feature_t::coop_link );
@@ -182,8 +189,11 @@ namespace p2sr {
 		actions.m_invite   = lobby_callback< &MatchLobby::invite >;
 		actions.m_join     = lobby_callback< &MatchLobby::join >;
 		actions.m_invites  = lobby_callback< &MatchLobby::invites >;
+		actions.m_start    = coop_callback< &CoopPart::start_session >;
 
-		// tell the player.
+		// what the player sees: the loading screen, and the rest only when something goes wrong.
+		actions.m_cover   = coop_callback< &CoopPart::cover_swap >;
+		actions.m_uncover = coop_callback< &CoopPart::uncover_swap >;
 		actions.m_notice  = &show_toast< toast_t::info >;
 		actions.m_hosting = coop_callback< &CoopPart::open_new_lobby >;
 
@@ -198,9 +208,30 @@ namespace p2sr {
 		return account ? account : engine.local_steam_id( );
 	}
 
-	// the new host starts the map from there.
+	// where the new host sees a swap that didn't go by itself.
 	void CoopPart::open_new_lobby( ) {
 		m_coop_lobby.open( );
+	}
+
+	// the loading screen from the old map to the new one. the main menu would open under it and take its clicks.
+	bool CoopPart::cover_swap( const char* map, std::int32_t step ) {
+		// the bar's share of a step. the rest is the map's own load.
+		constexpr std::int32_t step_percent{ 8 };
+
+		const std::int32_t percent = step * step_percent;
+		if( !m_client->loading( ).m_loading.hold( map, percent, percent + step_percent ) )
+			return false;
+
+		m_client->menus( ).m_menu.set_enabled( false );
+		return true;
+	}
+
+	void CoopPart::uncover_swap( ) {
+		m_client->loading( ).m_loading.release( );
+		m_client->menus( ).m_menu.set_enabled( m_client->feature_active( feature_t::main_menu ) );
+
+		// the lobby has missed the new session. who joined it is no news by now.
+		m_coop_lobby.changed( false );
 	}
 
 	// what the swap sees of the game each frame: a few fields, no allocation.

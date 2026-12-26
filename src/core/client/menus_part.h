@@ -137,6 +137,11 @@ namespace p2sr {
 
 		bool play_workshop_map( const char* map );
 		bool start_workshop_map( const char* map, const char* );
+
+		// from the pause menu, in the session that runs.
+		bool        change_workshop_map( const char* map );
+		const char* change_problem( const char* map ) const;
+
 		bool restart_workshop_map( );
 		bool leave_workshop_map( );
 
@@ -212,12 +217,9 @@ namespace p2sr {
 		bool run_going( ) const;
 		bool load_chamber( const char* map );
 		bool load_picked_chamber( const char* map, const char* );
-		bool practice_session( ) const;
-		bool back_to_practice( );
 
-		// the screen the session was started from, and leaving the map for it.
+		// the screen the session's next map is picked on; null: in the menu itself.
 		const char* picker( ) const;
-		bool        back_to_picker( );
 
 		bool start_session_panel( );
 		void read_session_where( settings::session_where_t& where ) const;

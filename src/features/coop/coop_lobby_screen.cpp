@@ -328,7 +328,7 @@ namespace p2sr::coop_lobby {
 	}
 
 	// the session moved on: the view follows, and a few moments get a toast.
-	void CoopLobbyScreen::changed( ) {
+	void CoopLobbyScreen::changed( bool tells ) {
 		if( !m_installed )
 			return;
 
@@ -342,7 +342,9 @@ namespace p2sr::coop_lobby {
 
 		// the card on the main menu and the pause menu follows the invites too.
 		m_card.refresh( );
-		notice_changes( now, invites_before );
+
+		if( tells )
+			notice_changes( now, invites_before );
 
 		// a session joined from the Steam overlay opens the lobby at the menu, so the stock lobby is never
 		// needed.

@@ -151,7 +151,13 @@ namespace p2sr::workshop {
 	// -- opening and closing --
 
 	bool WorkshopScreen::open( ) {
+		m_over_map = false;
 		return show( false );
+	}
+
+	bool WorkshopScreen::open_over_map( ) {
+		m_over_map = true;
+		return show( true );
 	}
 
 	bool WorkshopScreen::open_after_leaving( ) {
@@ -159,6 +165,7 @@ namespace p2sr::workshop {
 	}
 
 	void WorkshopScreen::on_returned( ) {
+		m_over_map = false;
 		show( true );
 	}
 
@@ -277,8 +284,8 @@ namespace p2sr::workshop {
 			return;
 		}
 
-		// a map that runs or the switch going off closes it.
-		if( !m_enabled.load( std::memory_order_relaxed ) || map_started( event ) ) {
+		// the game or the switch going off closes it.
+		if( !m_enabled.load( std::memory_order_relaxed ) || overtaken( event ) ) {
 			close( );
 			return;
 		}
@@ -314,6 +321,16 @@ namespace p2sr::workshop {
 		// a picture that waited until the mark rests.
 		if( m_backdrop.tick( event.m_frame_time ) )
 			publish( );
+	}
+
+	// at the menu a map took over. over a map that one ended, or its pause.
+	bool WorkshopScreen::overtaken( const frame_event_t& event ) const {
+		if( !m_over_map )
+			return map_started( event );
+
+		const bool paused = m_sources.m_paused && m_sources.m_paused( m_sources.m_context );
+
+		return !paused || !map_started( event );
 	}
 
 	// true once, when the time is over.
@@ -444,10 +461,10 @@ namespace p2sr::workshop {
 	// -- playing and downloading --
 
 	void WorkshopScreen::start( const char* file ) {
-		if( m_sources.m_play && m_sources.m_play( m_sources.m_context, file ) )
-			m_played = file;
-		else
+		if( !m_sources.m_play || !m_sources.m_play( m_sources.m_context, file ) )
 			notify( "The map couldn't start", toast_t::warning );
+		else if( !m_over_map )
+			m_played = file;
 	}
 
 	// the game may write its name in other capitals.

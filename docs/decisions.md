@@ -24,6 +24,26 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · Select chamber never leaves the map
+**Decision:** the pause menu's Select chamber works everywhere as it does in challenge mode: the next map is picked over
+the paused one. It no longer leaves for the Practice screen or the Workshop page, as it did since 2026-12-10.
+**Means:** [#2002](https://github.com/aIIison/client/issues/2002): in Practice the menu has its own
+chamber list, and a workshop map gets the Workshop page over the pause menu. The pick loads in the same session and mode.
+A map for two needs a coop session: alone it still starts from the main menu, where the partner is picked. The panels at a
+map's end still go back to the Practice screen and the Workshop page.
+
+### 2026-12-26 · maintainer · A host swap is one loading screen
+**Decision:** once both players press Swap host, the same map loads again in the same mode, with the hosts swapped.
+Neither player sees the steps in between, only the loading screen, and nobody has to press Start.
+**Means:** issue 2000. A campaign session starts on its map again too, instead of the hub. If a step fails or the swap
+takes longer than 30 s, the loading screen goes and the coop lobby shows where things stand, as before
+([re/coop.md](re/coop.md), "Coop host swap").
+
+### 2026-12-26 · maintainer · The Inputs element shows the use key
+**Decision:** the HUD's Inputs element shows use beside the other keys, with a switch of its own.
+**Means:** [#1990](https://github.com/aIIison/client/issues/1990): an E right of W, on by default, also in layouts and
+share codes from before. The element keeps its size where the movement keys are shown.
+
 ### 2026-12-26 · maintainer · The recorded partner always plays the WR, for now
 **Decision:** the recorded partner plays the world record on every chamber, whatever the splits compare against. A
 player took their partner for the record's, but it played their own PB, which does the chamber another way.

@@ -1350,9 +1350,9 @@ notice says the dialogue wasn't cleared and Restart prints it once.
 ### Coop host swap (#431)
 
 Can two players on the client swap who hosts so that the result is exactly a session the other
-player created from the stock main menu? Yes: the swap is only the stock leave, create, invite and
-join steps, in the order a stock player takes them, and the client adds no signature, offset, slot
-or export for it (`src/features/coop/host_swap.*`).
+player created from the stock main menu? Yes: the swap is only the stock leave, create, invite, join
+and start steps, in the order a stock player takes them, and the client adds no signature, offset,
+slot or export for it (`src/features/coop/host_swap.*`).
 
 Binaries: `client.dll` as in the table above, and `matchmaking.dll` as in #399 (SHA-256
 `3173517b0fe3055b44ba5d1ca4ecd69ebec1f073bf918d3c615bac625c7a280e`). Copies in
@@ -1464,19 +1464,26 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
    only for a name the host has.
 3. The host's agreement is `go`: its fullgame run ends as a reset (`fullgame::Timer::reset_run`);
    a CM attempt ends with the level, as for any disconnect.
-4. The guest closes its session (the stock Exit to menu), creates the session the stock menu
-   creates (campaign on `default`, or challenge mode on the chamber they were in), invites the
-   former host, and its lobby opens. The new host presses Start, as after any stock create.
-5. The host, once its guest left the server, closes its own session (its listen server shuts
-   down) and joins the session the invite names.
-6. Fallbacks, so neither player ends up without a host: before `go` the swap just stops (a
-   decline, no answer, the link dropping). If the guest doesn't leave within 20 s the host calls
-   it off and keeps hosting. If the new session can't be created, the former host hosts again
-   (the same text) and invites the former guest back, which waits for that invite. If no invite
-   comes within 60 s, the former host hosts again and invites the partner.
+4. The guest closes its session (the stock Exit to menu), creates a session as the stock menu
+   does, on the map and in the mode they were playing (challenge mode or campaign), and invites
+   the former host.
+5. The host, once its guest left the server or after 2 s, closes its own session (its listen
+   server shuts down) and joins the session the invite names.
+6. When the former host's game says that it is ready (`Portal2::ClientReadyToStart`), the new
+   host runs the session's own `Start`, as the lobby's button does. The map loads for both, and
+   the swap is over.
+7. From `go` until the map's load both players see only the loading screen for that map (#2000,
+   `LoadingScreen::hold`). Its bar goes up with the steps, and the load goes on from there. The
+   main menu, the lobby and the swap's messages stay away meanwhile. It hides the swap for at most
+   30 s and never a fallback: then the lobby opens as after any other session.
+8. Fallbacks, so neither player ends up without a host: before `go` the swap just stops (a
+   decline, no answer, the link dropping). If the new session can't be created, the former host
+   hosts again (the same text) and invites the former guest back, which waits for that invite. If
+   no invite comes within 60 s, the former host hosts again and invites the partner.
 - **Confidence:** observed (static) for the stock paths; the client's sequence is unit-tested
   over a fake link and session (`tests/test_coop_swap.cpp`, "coop swap ..."). **Status:** verified
-  (static, Windows). Not run between two machines: this host has one Steam account. Linux: the
+  (static, Windows). The start behind the loading screen (#2000) hasn't run between two Steam
+  accounts yet. Linux: the
   swap uses only framework slots 12, 15, 16 and 18, whose Linux values were verified in #219, and
   Steam's flat API exports, so no Linux-only value is added.
 

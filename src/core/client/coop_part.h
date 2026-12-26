@@ -92,6 +92,7 @@ namespace p2sr {
 		bool                             begins_run( const lobby_state_t& session ) const;
 		const lobby_state_t*             lobby_state( ) const;
 		MatchLobby::sources_t            match_sources( ) const;
+		void                             session_changed( );
 		void                             partner_gone( disconnect_reason_t reason, const lobby_state_t& before );
 
 		// coop_workshop.cpp: a workshop map in the lobby.
@@ -107,6 +108,8 @@ namespace p2sr {
 		coop::swap_actions_t swap_actions( ) const;
 		std::uint64_t        own_steam_id( ) const;
 		void                 open_new_lobby( );
+		bool                 cover_swap( const char* map, std::int32_t step );
+		void                 uncover_swap( );
 
 		// coop_lobby.cpp: the chat.
 		bool         start_chat( );

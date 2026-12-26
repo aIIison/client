@@ -237,6 +237,7 @@ namespace p2sr::tests {
 			std::string   m_details_log;  // the maps whose details were asked for
 			server_t      m_server;
 			LocalMaps*    m_local{ };  // the maps on this PC, in place of made-up ones
+			bool          m_paused{ };
 
 			// a hundred maps a page, two pages.
 			static constexpr std::uint64_t page_size{ 100 };
@@ -251,6 +252,7 @@ namespace p2sr::tests {
 				sources.m_download      = member_callback< &rig_t::download >;
 				sources.m_cancel        = member_callback< &rig_t::cancel >;
 				sources.m_play          = member_callback< &rig_t::play >;
+				sources.m_paused        = member_callback< &rig_t::paused >;
 				sources.m_subscribe     = member_callback< &rig_t::subscribe >;
 				sources.m_vote          = member_callback< &rig_t::vote >;
 				sources.m_read_vote     = member_callback< &rig_t::read_vote >;
@@ -260,6 +262,10 @@ namespace p2sr::tests {
 				m_screen.set_picture_transport( member_callback< &server_t::answer >, &m_server );
 
 				return m_screen.install( sources );
+			}
+
+			bool paused( ) const {
+				return m_paused;
 			}
 
 			const char* missing( ) {
@@ -624,6 +630,46 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		// over a paused map: it has its list again, stays while the pause does, and the map picked there counts as played
+		// once it starts.
+		bool test_page_over_map( ) {
+			rig_t rig;
+			rig.m_here = 2;
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			checks_t        check;
+			WorkshopScreen& screen = rig.m_screen;
+			screen.key( ui_key::enter );
+
+			// the map runs: the page at the menu closes, and doesn't open over it without a pause.
+			copy_text( rig.m_state.m_map, "workshop/1/map" );
+			rig.frame( );
+			rig.frame( 1.0f );
+			check( !screen.showing( ) && screen.open_over_map( ) );
+			rig.frame( );
+			check( !screen.showing( ) );
+
+			rig.m_paused = true;
+			check( screen.open_over_map( ) );
+			rig.frame( );
+			check( screen.showing( ) && rig.m_requests == 1 && screen.marked( ) == 0 );
+
+			// the next one, which the check before a run may still call off.
+			screen.mark( 1 );
+			screen.key( ui_key::enter );
+			check( screen.played( "workshop/1/map" ) );
+			screen.went_on( "workshop/2/map" );
+			check( screen.played( "workshop/2/map" ) );
+
+			// the game goes on.
+			rig.m_paused = false;
+			rig.frame( );
+			check( !screen.showing( ) );
+
+			return check.m_passed;
+		}
+
 		// the map after the one played: here, not here, and at the end of what was loaded.
 		bool test_page_next( ) {
 			rig_t rig;
@@ -982,6 +1028,7 @@ namespace p2sr::tests {
 		    { "workshop page details", test_page_details },
 		    { "workshop page offline", test_page_offline },
 		    { "workshop page return", test_page_return },
+		    { "workshop page over a map", test_page_over_map },
 		    { "workshop page next", test_page_next },
 		    { "workshop map names", test_map_names },
 		    { "workshop local maps", test_local_maps },

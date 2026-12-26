@@ -227,6 +227,43 @@ namespace p2sr::tests {
 			return held && !rig.m_hud.key( 0 ) && !rig.m_hud.key( 5 );
 		}
 
+		// a tap of use lights its key like the others', and a layout saved before the key had an option shows it, with
+		// its other options as they were.
+		bool test_use_key( ) {
+			inputs_rig_t rig;
+
+			if( !rig.start( ) )
+				return false;
+
+			// one frame of use, then nothing.
+			rig.m_state.m_player.m_buttons = sdk::IN_USE;
+			rig.frame( false );
+			const bool pressed = rig.m_hud.key( hud::Hud::key_use ) && !rig.m_hud.key( hud::Hud::key_jump );
+
+			rig.m_state.m_player.m_buttons = 0;
+			rig.frame( false );
+			const bool still_lit = rig.m_hud.key( hud::Hud::key_use );
+
+			for( int frame = 0; frame < 10; ++frame )
+				rig.frame( false );
+
+			const bool released = !rig.m_hud.key( hud::Hud::key_use );
+
+			// the older layout.
+			const hud::HudRegistry&   registry = rig.m_hud.registry( );
+			const hud::option_table_t options  = registry.options( element_index( registry, "inputs" ) );
+			hud::placement_t          placement{ };
+			hud::option_values_t      values{ };
+
+			const bool read = hud::parse_setting( "1 bottom 0 -0.044 movement=0 mouse=0 hold=250", options, placement,
+			                                      values );
+			const bool kept = values[ options.find( "movement" ) ] == 0 && values[ options.find( "mouse" ) ] == 0 &&
+			                  values[ options.find( "hold" ) ] == 250 && values[ options.find( "duck" ) ] == 1;
+			const bool shown = values[ options.find( "use" ) ] == 1;
+
+			return pressed && still_lit && released && read && kept && shown;
+		}
+
 		// one recorded tick of the player for the movement stats.
 		struct recorded_tick_t {
 			std::int32_t m_tick;
@@ -710,6 +747,7 @@ namespace p2sr::tests {
 		    { "connection_element", test_connection_element },
 		    { "hold_key", test_hold_key },
 		    { "one_command_jump", test_one_command_jump },
+		    { "use_key", test_use_key },
 		    { "inputs_hold_moved", test_inputs_hold_moved },
 		    { "held_keys", test_held_keys },
 		    { "hidden_elements_unfed", test_hidden_elements_unfed },

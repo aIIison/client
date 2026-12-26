@@ -334,12 +334,12 @@ namespace p2sr::pause {
 			copy_text( m_view.m_select_note, unavailable_note );
 		}
 
-		// a session started from another screen picks its next map there; a list that is open stays.
-		const bool may_go = !picking( ) && m_view.m_can_select && actions.m_back_to_picker && actions.m_picker;
-		m_picker          = may_go ? actions.m_picker( actions.m_context ) : nullptr;
+		// a map that isn't in the list is on a screen of its own. a list that is open stays.
+		const bool may_open = !picking( ) && m_view.m_can_select && actions.m_open_picker && actions.m_picker;
+		m_picker            = may_open ? actions.m_picker( actions.m_context ) : nullptr;
 
 		if( m_picker )
-			std::snprintf( m_view.m_select_note, sizeof( m_view.m_select_note ), "Back to the %s", m_picker );
+			std::snprintf( m_view.m_select_note, sizeof( m_view.m_select_note ), "Another map from the %s", m_picker );
 	}
 
 	void PauseScreen::close( ) {
@@ -573,18 +573,15 @@ namespace p2sr::pause {
 	}
 
 	void PauseScreen::select_chamber( ) {
-		if( !m_picker ) {
-			set_focus( static_cast< std::int32_t >( entry_t::select_chamber ) );
-			open_picker( );
+		set_focus( static_cast< std::int32_t >( entry_t::select_chamber ) );
 
+		if( !m_picker ) {
+			open_picker( );
 			return;
 		}
 
-		// the session came from another screen, so the next map is picked there.
-		close( );
-
 		const pause_actions_t& actions = m_sources.m_actions;
-		if( actions.m_back_to_picker( actions.m_context ) )
+		if( actions.m_open_picker( actions.m_context ) )
 			return;
 
 		char text[ 64 ];

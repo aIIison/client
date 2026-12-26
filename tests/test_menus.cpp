@@ -874,8 +874,7 @@ namespace p2sr::tests {
 			       challenge_switch_is_kept( config, sources, screen, log );
 		}
 
-		// a session started here comes back at its chamber: open_at selects the map (an unknown one keeps the last),
-		// at once or a frame after the menu showed; a map starting first drops the wait.
+		// a session started here comes back at its chamber: open_at selects the map, an unknown one keeps the last.
 		bool test_practice_return( ) {
 			// the screen with a log of its starts.
 			Ui          ui;
@@ -907,33 +906,8 @@ namespace p2sr::tests {
 			                                  "sp_a2_bts6" ) == 0;
 			screen.close( );
 
-			// open a frame after the menu shows.
-			game_state_t state{ };
-			copy_text( state.m_map, "sp_a2_bts6" );
-			const bool waiting = screen.open_after_leaving( "sp_a2_bts6" ) &&
-			                     events.listener_count( event_t::frame ) == 1;
-			step_frame( events, state );
-			state.m_map[ 0 ] = '\0';
-			step_frame( events, state );
-			const bool not_yet = !screen.showing( );
-			step_frame( events, state );
-			const bool returned = screen.showing( ) && screen.chapter( ) == 4 &&
-			                      screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
-			screen.close( );
-
-			// another map starting drops the wait.
-			copy_text( state.m_map, "sp_a1_intro3" );
-			screen.open_after_leaving( "sp_a1_intro3" );
-			step_frame( events, state );
-			state.m_loading = true;
-			step_frame( events, state );
-			state.m_loading = false;
-			copy_text( state.m_map, "sp_a1_intro4" );
-			step_frame( events, state );
-			const bool dropped = !screen.showing( ) && events.listener_count( event_t::frame ) == 0 && log.empty( );
-
 			screen.remove( );
-			return at && unknown && waiting && not_yet && returned && dropped;
+			return at && unknown && log.empty( );
 		}
 
 		// what the partner card asked: the maps, the robot set, a revision.

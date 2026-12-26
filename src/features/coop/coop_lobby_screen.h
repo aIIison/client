@@ -177,8 +177,8 @@ namespace p2sr::coop_lobby {
 			return m_open;
 		}
 
-		// the lobby's state or its invites changed (MatchLobby's changed).
-		void changed( );
+		// the lobby's state or its invites changed (MatchLobby's changed). tells: messages say what is new.
+		void changed( bool tells = true );
 
 		// keyboard and controller. F moves the keys to the friends list and back; there Up and Down pick a
 		// friend, Enter invites them and S stars them. Escape takes one step back.
