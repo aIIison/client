@@ -83,6 +83,8 @@ if [ "$source" != "$target" ]; then
 			fi
 		done
 	done
+	# written over in place, the binaries would crash a game that is running with them.
+	rm -f "$target/p2sr" "$target/p2sr_core.so"
 	cp -R "$source/." "$target/"
 fi
 chmod +x "$target/p2sr" "$target/install.sh"
