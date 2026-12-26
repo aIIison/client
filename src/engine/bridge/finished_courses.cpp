@@ -65,14 +65,29 @@ namespace p2sr {
 		return true;
 	}
 
-	void FinishedCourses::use( std::int32_t list_offset, sdk::IMatchFramework* framework ) noexcept {
+	bool restore_marked( std::uint8_t* list, std::int32_t count ) noexcept {
+		if( !list || count < 0 || count > FinishedCourses::most )
+			return false;
+
+		const finished_maps_t finished = finished_maps( count );
+		if( std::memcmp( list, finished.data( ), finished.size( ) ) != 0 )
+			return false;
+
+		const finished_maps_t marked = marked_maps( );
+		std::memcpy( list, marked.data( ), marked.size( ) );
+
+		return true;
+	}
+
+	void FinishedCourses::use( void* const* game_rules, std::int32_t list_offset, sdk::IMatchFramework* framework ) noexcept {
+		m_game_rules  = game_rules;
 		m_list_offset = list_offset;
 		m_framework   = framework;
 		m_count       = off;
 	}
 
 	bool FinishedCourses::ready( ) const noexcept {
-		return m_list_offset > 0 && m_framework != nullptr;
+		return m_game_rules && m_list_offset > 0 && m_framework;
 	}
 
 	bool FinishedCourses::want( std::int32_t count ) noexcept {
@@ -92,12 +107,41 @@ namespace p2sr {
 		return map && std::strcmp( map, "mp_coop_lobby_3" ) == 0;
 	}
 
-	const char* FinishedCourses::write( void* rules, const level_t& level ) const noexcept {
+	bool FinishedCourses::in_hub( const level_t& level ) noexcept {
+		return hub( level.m_map ) && level.m_server && level.m_splitscreen;
+	}
+
+	bool FinishedCourses::session( ) const noexcept {
+		return m_framework && m_framework->GetMatchSession( );
+	}
+
+	const char* FinishedCourses::write( void* rules, const level_t& level ) noexcept {
 		if( const char* why = refusal( rules, level ) )
 			return why;
 
 		auto* list = static_cast< std::uint8_t* >( rules ) + m_list_offset;
-		return replace_marked( list, m_count ) ? nullptr : "the game didn't mark every map as finished";
+		if( !replace_marked( list, m_count ) )
+			return "the game didn't mark every map as finished";
+
+		m_written |= 1u << m_count;
+		return nullptr;
+	}
+
+	bool FinishedCourses::put_back( const level_t& level ) const noexcept {
+		// the rules are asked for anew each time: every level load makes new ones.
+		void* const rules = ready( ) && in_hub( level ) ? *m_game_rules : nullptr;
+		if( !rules )
+			return false;
+
+		// a savestate may have brought back the list of an earlier count.
+		auto* list = static_cast< std::uint8_t* >( rules ) + m_list_offset;
+
+		for( std::int32_t count = 0; count <= most; ++count ) {
+			if( ( m_written >> count & 1 ) && restore_marked( list, count ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	const char* FinishedCourses::refusal( const void* rules, const level_t& level ) const noexcept {
@@ -107,15 +151,16 @@ namespace p2sr {
 		if( !ready( ) || !rules )
 			return "the list or the match sessions weren't found";
 
-		if( !hub( level.m_map ) )
-			return "this isn't the hub";
+		// put_back( ) has to find the same ones.
+		if( *m_game_rules != rules )
+			return "these aren't the server's game rules";
 
-		if( !level.m_server || !level.m_splitscreen )
-			return "this isn't split screen on a server of this game";
+		if( !in_hub( level ) )
+			return "this isn't the hub in split screen on a server of this game";
 
 		// asked last, right before the write: without a session the matchmaking saves no statistic and no award, and the
 		// hub asks for a taunt at the reveals of courses 2 and 3.
-		if( m_framework->GetMatchSession( ) )
+		if( session( ) )
 			return "there is a match session";
 
 		return nullptr;

@@ -24,6 +24,9 @@ namespace p2sr {
 	// puts finished_maps( count ) where the list is exactly marked_maps( ). false, with nothing written, anywhere else.
 	bool replace_marked( std::uint8_t* list, std::int32_t count ) noexcept;
 
+	// the way back: marked_maps( ) where the list is exactly finished_maps( count ).
+	bool restore_marked( std::uint8_t* list, std::int32_t count ) noexcept;
+
 	// Solo Co-op's hub with fewer courses finished, for the running game alone. game thread only.
 	class FinishedCourses {
 	public:
@@ -37,8 +40,9 @@ namespace p2sr {
 			bool        m_splitscreen{ };  // orange is a player of this game
 		};
 
-		// where the list is in the game rules, 0 when it wasn't found, and who tells of a match session.
-		void use( std::int32_t list_offset, sdk::IMatchFramework* framework ) noexcept;
+		// the server's pointer to its game rules, where the list is in them (0 when it wasn't found), and who tells of a
+		// match session.
+		void use( void* const* game_rules, std::int32_t list_offset, sdk::IMatchFramework* framework ) noexcept;
 		bool ready( ) const noexcept;
 
 		// 0 to most courses from the next start of the hub on, or off. false, and off, for any other count or while it isn't
@@ -57,15 +61,31 @@ namespace p2sr {
 		static bool hub( const char* map ) noexcept;
 
 		// right after the game marked every map: what kept the list as it is, or null once it is written.
-		const char* write( void* rules, const level_t& level ) const noexcept;
+		const char* write( void* rules, const level_t& level ) noexcept;
+
+		// a list was written in this run of the game. an instant savestate can bring one back later, so this stays.
+		bool written( ) const noexcept {
+			return m_written != 0;
+		}
+
+		// a match session of any kind: from now on the matchmaking may save what the hub asks for.
+		bool session( ) const noexcept;
+
+		// puts the game's own marking back where the hub still has a list of ours. true when it did.
+		bool put_back( const level_t& level ) const noexcept;
 
 	private:
+		// split screen in the hub, on a server of this game.
+		static bool in_hub( const level_t& level ) noexcept;
+
 		// why nothing may be written, or null.
 		const char* refusal( const void* rules, const level_t& level ) const noexcept;
 
+		void* const*          m_game_rules{ };
 		sdk::IMatchFramework* m_framework{ };
 		std::int32_t          m_list_offset{ };
 		std::int32_t          m_count{ off };
+		std::uint32_t         m_written{ };  // one bit for each count whose list was written
 	};
 
 }

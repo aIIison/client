@@ -457,8 +457,9 @@ namespace p2sr {
 		bool run_start_waits( ) const noexcept;
 
 		// Solo Co-op's hub has only courses 1 to count (0 to 4) finished from its next start on, in the running game alone;
-		// FinishedCourses::off ends that. not while there is a match session. false: it stays off.
-		bool set_finished_courses( std::int32_t count );
+		// FinishedCourses::off ends that. a match session keeps or puts back the game's own. false: it stays off.
+		bool         set_finished_courses( std::int32_t count );
+		std::int32_t finished_courses( ) const noexcept;
 
 		// one player (0 blue, 1 orange) as the server had it at its last tick, whichever of them the keyboard plays.
 		// m_known is false when that player isn't there or for a coop guest.
@@ -634,6 +635,7 @@ namespace p2sr {
 		static void PlaceAfterShot( sdk::CProp_Portal* portal );
 		static void StartRun( sdk::CPortalMPGameRules* rules );
 		void        start_run( sdk::CPortalMPGameRules* rules );
+		void        put_back_courses( );
 		static void Touch( sdk::CChallengeModeEndNode* node, sdk::CBaseEntity* other );
 
 		static inline Hook< void( sdk::IServerGameDLL*, bool simulating ) > m_GameFrame;

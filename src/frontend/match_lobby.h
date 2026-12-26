@@ -176,6 +176,10 @@ namespace p2sr {
 		// which reason the text of an OnEngineDisconnectReason event means (docs/re/coop_lobby.md).
 		static disconnect_reason_t disconnect_reason( const char* text ) noexcept;
 
+		// whether the match framework has a session of any kind, an offline one too, asked right now: "1" or "0", or
+		// "unknown" until the framework is there. state( ) shows online coop sessions alone.
+		const char* any_session( ) const noexcept;
+
 		// the client's p2sr_status lines.
 		void print_status( print_fn_t print, void* context ) const;
 

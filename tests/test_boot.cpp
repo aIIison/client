@@ -534,6 +534,36 @@ namespace p2sr::tests {
 			return mismatch;
 		}
 
+		std::string session_answer( const std::string& field ) {
+			return field == "match_session" ? "1" : "0";
+		}
+
+		// a match session stops the script before the command after it, and so does one nobody can tell of.
+		bool stops_at_session( Events& events, TestMode::state_fn_t source, const char* reading ) {
+			game_state_t        state{ };
+			const frame_event_t frame{ 1, 0.0f, &state };
+			g_test_commands.clear( );
+
+			TestMode session;
+			session.set_state_source( source );
+			session.install_text( events, "p2sr_expect_state match_session 0\nss_map mp_coop_lobby_3\n", &record_log,
+			                      &record_command );
+
+			for( int index = 0; index < 4; ++index )
+				events.dispatch( frame );
+
+			const bool stopped = session.finished( ) && !session.passed( ) &&
+			                     g_test_log.back( ).find( reading ) != std::string::npos;
+			session.remove( );
+
+			for( const std::string& command : g_test_commands ) {
+				if( command == "ss_map mp_coop_lobby_3" )
+					return false;
+			}
+
+			return stopped;
+		}
+
 		// demo playback, off in this state.
 		bool fails_demo_playback( Events& events ) {
 			game_state_t        state{ };
@@ -651,6 +681,10 @@ namespace p2sr::tests {
 			Events events;
 
 			// each way a script fails, one after the other on the same events.
+			if( !stops_at_session( events, &session_answer, "match_session is \"1\"" ) ||
+			    !stops_at_session( events, nullptr, "match_session is \"unknown\"" ) )
+				return false;
+
 			if( !fails_wrong_map( events ) || !fails_demo_playback( events ) || !fails_unseen_partner( events ) )
 				return false;
 

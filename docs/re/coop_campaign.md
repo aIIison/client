@@ -228,7 +228,8 @@ a restart should skip it as in an online hub.
 `EngineBridge::set_finished_courses( count )` makes Solo Co-op's hub open as if only courses 1 to `count` (0 to 4) were
 finished, so that it reveals course `count + 1`; 0 is the hub after the Calibration Course. `FinishedCourses::off` (-1) ends
 that. The client changes the running game's list alone, right after `StartRun` marked every map and before the hub's script
-reads it. It calls no function of the game but the one that tells of a match session, and sends nothing.
+reads it. It calls no function of the game but the one that tells of a match session, and sends nothing. When a match
+session opens later, it puts the game's own marking back ("A session that opens later").
 
 **The list.** One byte for each map in the game rules, `[2 players][6 courses][16 maps]`, blue first, course 1 at index 0. The
 maps per course are 6, 8, 8, 9, 8 and 9; course 6 is Art Therapy. `mp_coop_start` isn't in it. The game sends the clients a
@@ -237,7 +238,8 @@ clears the list.
 
 **The order at a level's start.** Each client's `read_stats` answer fills its player's row. After both, the same call runs
 `StartRun`, which in split screen marks everything and lets the robots go 1 s later. `OpenHUBAreas( )` runs once both fell
-through the hub's trigger: tick 274 or 275 on Windows, with `player_spawn` at 201 or 202. Not measured on Linux.
+through the hub's trigger: tick 274 or 275 on Windows, with `player_spawn` at 201 or 202. `coop_man_set_course` gets both
+robots at the floor (353 or 354) and triggers the `relay_glados_...` relays 1.25 s later, at 429. Not measured on Linux.
 
 **What the hub makes of it.** `GetHighestActiveBranch` goes through courses 1 to 5. A course each of whose maps one or the
 other player has makes the next one the highest, one with some of them itself, and with all five it is 7. So the list for
@@ -251,6 +253,11 @@ other player has makes the next one the highest, one with some of them itself, a
 | 3 | `relay_reveal_bridge` | `EarnTaunt(6)`, `teamtease`, from `relay_glados_bridge` |
 | 4 | `relay_reveal_tbeam` | none |
 | 5 | `relay_reveal_paint` | none |
+
+`case_open_course` enables the reveal's relay and GLaDOS's, 10 ticks after `OpenHUBAreas( )`. GLaDOS's scene triggers
+`relay_reveal_paint`. The other four wait for a robot: an unnamed `trigger_once` (hammerid 1674236), a thin wall across the
+hub at x 4224 to 4232, sends `Trigger` to all of them at once, and only the enabled one runs. The robots land at x 3928. An
+input to a disabled relay shows in `p2sr_debug_events` too, so only what the relay does tells that it ran.
 
 **What acts on the list.** The game never copies it into the saved `MP.complete.*` values: every `write_stats` takes its value
 from the function's argument. But `OpenHUBAreas( )` reads it and
@@ -270,8 +277,21 @@ without a session, or with the session's cheat mark, it lets only `GI.lesson.`, 
 says "Stats and achievements are disabled: cheats turned on in this app session" in both cases. The function returns the
 framework's session pointer itself (`0x10019430`, Linux `0x3bef0`), so null is the sure sign. The client asks for it in the
 call that writes the list and writes only on null; without the match framework the setter refuses to go on.
-`MatchLobby::state( )` isn't enough: it is kept from the last event and shows online coop sessions alone. A session that
-began in the 2 s between the write and the script would open the gate again; nothing in a split-screen hub begins one.
+`MatchLobby::state( )` isn't enough: it is kept from the last event and shows online coop sessions alone.
+`MatchLobby::any_session( )` asks the framework as well; `p2sr_coop_lobby` prints it, and `p2sr_expect_state match_session
+0` ends a test script on it.
+
+**A session that opens later.** The write is at about tick 130, `OpenHUBAreas( )` at 274, and the taunts of courses 2 and 3 are
+asked for at 429, so the list matters for 5 s and more, and an instant savestate can bring that time back later. The client
+itself can open a session in the hub: `MatchLobby::join` (an invite) and `MatchLobby::host` (the coop lobby) don't ask what
+is running, and a new session has no cheat mark until `sv_cheats` changes again. So once a list was written, the client asks
+for a session before each server frame, before the script runs. On one it puts the game's own marking back where the list is
+still exactly one of ours, and with every map finished `EarnTaunt` asks for nothing. The same happens when the client's hooks
+come out. The rules are found through the server's own pointer, as each level has new ones.
+
+Two things stay as they are. A taunt the script asked for in the last frame or two before the session opened may still be
+on its way to the client, and can't be called back. And a session that opens before `OpenHUBAreas( )` finds the hub as the
+game leaves it, which then asks for all six awards, as it does without the client.
 
 **What stops a wrong write.** The client writes only on its own server, in split screen, on `mp_coop_lobby_3`, without a match
 session, and only when all 192 bytes are exactly what the game's marking leaves. Otherwise the list stays, and in the hub
@@ -291,11 +311,12 @@ the game's readers, `tests/game/coop_campaign_courses.ps1` the hub and the saved
 - **Module:** `server.dll`, `server.so`
 - **Function:** the script function that says whether a player has finished a course's map; `0x1034e8b0`, Linux `0x55b720`.
 - **Used by:** `EngineBridge::set_finished_courses`, for the list's place. The client never calls it.
-- **Signature:** Windows `55 8B EC 8B 0D ? ? ? ? 85 C9 75 04 32 C0 5D C3 8B 45 08 8B 55 0C 8D 04 40 8D 04 42 C1 E0 04 03 C1 8B 4D
-  10 8A 84 08 [1: ? ? ? ?] 5D C3`; Linux `A1 ? ? ? ? 8B 54 24 04 85 C0 74 23 8D 0C 52 8B 54 24 08 8D 14 4A C1 E2 04 01 D0 8B
+- **Signature:** Windows `55 8B EC 8B 0D [2: ? ? ? ?] 85 C9 75 04 32 C0 5D C3 8B 45 08 8B 55 0C 8D 04 40 8D 04 42 C1 E0 04 03 C1
+  8B 4D 10 8A 84 08 [1: ? ? ? ?] 5D C3`; Linux `A1 [2: ? ? ? ?] 8B 54 24 04 85 C0 74 23 8D 0C 52 8B 54 24 08 8D 14 4A C1 E2 04 01 D0 8B
   54 24 0C 0F B6 84 02 [1: ? ? ? ?] C3`.
 - **What it leads to:** `[1: ]` is the list's offset in the game rules: `0x1bc1`, Linux `0x1bbd`. Orange's row is 96 bytes
-  further. What reads and writes the list:
+  further. `[2: ]` is the server's pointer to its game rules (`0x10845108` on Windows), null without a level. What reads and
+  writes the list:
 
   | Function or field | Windows | Linux |
   |---|---|---|

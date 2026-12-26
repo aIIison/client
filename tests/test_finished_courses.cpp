@@ -151,6 +151,30 @@ namespace p2sr::tests {
 			return true;
 		}
 
+		// the way back: only from the list of this very count.
+		bool test_restore_marked( ) {
+			for( std::int32_t count = 0; count <= FinishedCourses::most; ++count ) {
+				finished_maps_t list = finished_maps( count );
+
+				if( restore_marked( list.data( ), count == 0 ? 4 : count - 1 ) || list != finished_maps( count ) )
+					return false;
+
+				if( !restore_marked( list.data( ), count ) || list != marked_maps( ) )
+					return false;
+
+				// one byte of it changed by the game: it isn't ours any more.
+				list = finished_maps( count );
+				list[ 95 ] ^= 1;
+				const finished_maps_t before = list;
+
+				if( restore_marked( list.data( ), count ) || list != before )
+					return false;
+			}
+
+			finished_maps_t none{ };
+			return !restore_marked( nullptr, 4 ) && !restore_marked( none.data( ), -1 ) && !restore_marked( none.data( ), 5 );
+		}
+
 		// any other list stays as it is.
 		bool test_other_lists( ) {
 			// each byte changed in turn.
@@ -182,7 +206,7 @@ namespace p2sr::tests {
 
 			hub_rig_t( ) {
 				m_framework.m_table[ session_slot ] = reinterpret_cast< void* >( &note0< session_slot > );
-				m_courses.use( offset, reinterpret_cast< sdk::IMatchFramework* >( &m_framework ) );
+				m_courses.use( &m_current, offset, reinterpret_cast< sdk::IMatchFramework* >( &m_framework ) );
 				mark( );
 			}
 
@@ -203,6 +227,7 @@ namespace p2sr::tests {
 			fake_object_t   m_framework;
 			FinishedCourses m_courses;
 			std::uint8_t    m_rules[ 256 ]{ };
+			void*           m_current{ m_rules };  // the server's pointer to its rules
 		};
 
 		constexpr FinishedCourses::level_t hub{ "mp_coop_lobby_3", true, true };
@@ -228,12 +253,15 @@ namespace p2sr::tests {
 
 			// without the list or the match framework it can't go on.
 			FinishedCourses unknown;
-			const bool      never = unknown.want( 4 );
-			unknown.use( hub_rig_t::offset, nullptr );
+			const bool      never     = unknown.want( 4 );
+			auto* const     framework = reinterpret_cast< sdk::IMatchFramework* >( &rig.m_framework );
+			unknown.use( &rig.m_current, hub_rig_t::offset, nullptr );
 			const bool no_framework = unknown.want( 4 );
-			unknown.use( 0, reinterpret_cast< sdk::IMatchFramework* >( &rig.m_framework ) );
+			unknown.use( nullptr, hub_rig_t::offset, framework );
+			const bool no_rules = unknown.want( 4 );
+			unknown.use( &rig.m_current, 0, framework );
 
-			return !never && !no_framework && !unknown.want( 4 ) && !unknown.on( ) &&
+			return !never && !no_framework && !no_rules && !unknown.want( 4 ) && !unknown.on( ) &&
 			       unknown.want( FinishedCourses::off );
 		}
 
@@ -273,6 +301,13 @@ namespace p2sr::tests {
 			if( !rig.m_courses.write( nullptr, hub ) )
 				return false;
 
+			// rules that aren't the server's own: the way back wouldn't find them.
+			rig.m_current         = &rig;
+			const bool other_ones = rig.refuses( hub );
+			rig.m_current         = rig.m_rules;
+			if( !other_ones || rig.m_courses.written( ) )
+				return false;
+
 			// a match session of any kind: its statistics could be saved.
 			rig.m_framework.m_results[ session_slot ] = &rig;
 			if( !rig.refuses( hub ) || !rig.m_framework.called( session_slot ) )
@@ -281,6 +316,72 @@ namespace p2sr::tests {
 			// and without one it is written.
 			rig.m_framework.m_results[ session_slot ] = nullptr;
 			return !rig.m_courses.write( rig.m_rules, hub ) && rig.holds( finished_maps( 4 ) );
+		}
+
+		// a session that opens after the write: the game's own marking comes back.
+		bool test_put_back( ) {
+			for( std::int32_t count = 0; count <= FinishedCourses::most; ++count ) {
+				hub_rig_t        rig;
+				FinishedCourses& courses = rig.m_courses;
+				courses.want( count );
+
+				// nothing of ours is there yet.
+				if( courses.written( ) || courses.put_back( hub ) || courses.write( rig.m_rules, hub ) )
+					return false;
+
+				if( !courses.written( ) || courses.session( ) )
+					return false;
+
+				// a session, also once the setter is off.
+				courses.want( FinishedCourses::off );
+				rig.m_framework.m_results[ session_slot ] = &rig;
+				if( !courses.session( ) || !courses.put_back( hub ) || !rig.holds( marked_maps( ) ) )
+					return false;
+
+				// once is enough.
+				if( courses.put_back( hub ) )
+					return false;
+			}
+
+			return true;
+		}
+
+		// where the list stays: not our level, no rules, or a count that was never written.
+		bool test_put_back_elsewhere( ) {
+			hub_rig_t        rig;
+			FinishedCourses& courses = rig.m_courses;
+			courses.want( 1 );
+			if( courses.write( rig.m_rules, hub ) )
+				return false;
+
+			const bool elsewhere = courses.put_back( { "mp_coop_doors", true, true } ) ||
+			                       courses.put_back( { hub.m_map, false, true } ) ||
+			                       courses.put_back( { hub.m_map, true, false } );
+			if( elsewhere || !rig.holds( finished_maps( 1 ) ) )
+				return false;
+
+			// between two levels.
+			rig.m_current = nullptr;
+			if( courses.put_back( hub ) )
+				return false;
+
+			rig.m_current = rig.m_rules;
+
+			// an empty list is what new rules have too, and 0 courses were never written here.
+			std::memset( rig.m_rules, 0, sizeof( rig.m_rules ) );
+			if( courses.put_back( hub ) )
+				return false;
+
+			// a savestate brings an earlier count's list back.
+			rig.mark( );
+			courses.want( 2 );
+			if( courses.write( rig.m_rules, hub ) )
+				return false;
+
+			const finished_maps_t earlier = finished_maps( 1 );
+			std::memcpy( rig.m_rules + hub_rig_t::offset, earlier.data( ), earlier.size( ) );
+
+			return courses.put_back( hub ) && rig.holds( marked_maps( ) );
 		}
 
 		// -- the saved values --
@@ -330,9 +431,12 @@ namespace p2sr::tests {
 		    { "finished courses for the hub", &test_finished_maps },
 		    { "finished courses replace the marking", &test_replace_marked },
 		    { "finished courses leave other lists", &test_other_lists },
+		    { "finished courses give the marking back", &test_restore_marked },
 		    { "finished courses counts", &test_counts },
 		    { "finished courses at the hub's starts", &test_hub_starts },
 		    { "finished courses refused", &test_refusals },
+		    { "finished courses once a session opens", &test_put_back },
+		    { "finished courses put back nowhere else", &test_put_back_elsewhere },
 		    { "coop saved values", &test_print_saved },
 		};
 	}

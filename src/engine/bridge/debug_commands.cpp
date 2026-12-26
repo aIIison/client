@@ -701,7 +701,7 @@ namespace p2sr {
 		              &client_player_command );
 		commands.add( "p2sr_debug_finished_courses",
 		              "Practice only: Solo Co-op's hub has courses 1 to <0-4> alone finished from its next start on, for "
-		              "the running game and without a match session; -1 turns it off.",
+		              "the running game and only while there is no match session; -1 turns it off.",
 		              &finished_courses_command );
 	}
 

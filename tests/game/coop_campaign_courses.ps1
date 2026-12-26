@@ -7,7 +7,8 @@
 #   A  coop_campaign_courses_saved.cfg, at the menu: what the account has saved
 #      of coop. The test ends here, before any coop map, unless there is no
 #      match session, both readings are the same and every coop map is finished.
-#   B  coop_campaign_courses.cfg: the hub, and its restart.
+#   B  coop_campaign_courses.cfg: the hub, and its restart. It asks for a match
+#      session itself before it starts either.
 #   C  A's script once more: what Steam gives back must be the same.
 #
 # The account is a real one. Run it on the second account first (Linux, with
@@ -35,9 +36,11 @@ $name = 'p2sr-coop-courses-' + [guid]::NewGuid().ToString('N')
 $folder = Join-Path ([IO.Path]::GetTempPath()) $name
 $failed = $false
 
-# the reveal of each course, in the hub's order.
+# the reveal of each course, in the hub's order, and what it alone does. the hub sends Trigger to several of them at
+# once, and the log shows that for a disabled one too, so Trigger alone says nothing.
 $reveals = 'relay_reveal_teambuilding', 'relay_reveal_fling', 'relay_reveal_bridge', 'relay_reveal_tbeam', 'relay_reveal_paint'
 $next = $Courses + 1
+$opened = if ($next -eq 5) { 'panel_5 .*input=SetActive' } else { "track$next-track_door_open_trigger .*input=Enable" }
 
 # the saved coop values: 53 maps, of which nobody finishes the hubs and the credits.
 $mapCount = 53
@@ -81,10 +84,11 @@ function Test-SameSaved([string]$Reading, [string[]]$Before, [string[]]$Now) {
     Test-Reading "$Reading is what the account had before" $same "$($Now.Count) values$(if ($other) { ': ' + ($other -join ', ') })"
 }
 
-# every p2sr_coop_lobby line of a log: no match session, at any time.
+# every p2sr_coop_lobby line of a log: no match session of any kind, at any time. the lobby's own "session none" leaves
+# out all but the online coop ones.
 function Test-NoSession([string]$Stage, [string[]]$Lines, [int]$Readings) {
     $states = @($Lines | Where-Object { $_ -match '^\[p2sr\] coop lobby: ' })
-    $clear = @($states | Where-Object { $_ -match 'steam yes,.*; session none, none, .* cheat mark no, maps complete \d+$' })
+    $clear = @($states | Where-Object { $_ -match 'steam yes,.*; session none, none, .* cheat mark no, maps complete \d+, any match session 0$' })
     Test-Reading "${Stage}: Steam is there, and no match session" (
         $states.Count -eq $Readings -and $clear.Count -eq $Readings
     ) "$($clear.Count) of $Readings readings"
@@ -156,7 +160,7 @@ if ($failed) {
 
 $hubScript = Join-Path $folder 'hub.cfg'
 $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'coop_campaign_courses.cfg'))
-$text = $text -creplace '(?m)^p2sr_debug_finished_courses COUNT', "p2sr_debug_finished_courses $Courses"
+$text = $text -creplace '(?m)^(p2sr_debug_finished_courses|p2sr_expect_state finished_courses) COUNT', "`$1 $Courses"
 [IO.File]::WriteAllText($hubScript, $text, [Text.Encoding]::ASCII)
 
 $hub = @(Get-RunLog $hubScript 'hub')
@@ -181,15 +185,23 @@ function Test-HubStart([string]$Part, [string]$Counter) {
     )
     Test-Reading "${Part}: the hub's script chose $Counter" (($counters -join ', ') -eq $Counter) ($counters -join ', ')
 
-    # the reveals that ran.
-    @(Get-Matches $lines "${fired}(relay_reveal_\w+) .*input=Trigger")
+    # only a reveal that the script enabled can run. the one of Art Therapy is enabled in every hub.
+    $enabled = @(Get-Matches $lines "${fired}(relay_reveal_\w+) .*input=Enable" | ForEach-Object { $_ })
+    $enabled = @($enabled | Where-Object { $_ -ne 'relay_reveal_extra' } | Select-Object -Unique)
+    $expected = if ($Part -eq 'first') { $reveals[$Courses] } else { '' }
+    Test-Reading "${Part}: the reveals it let run" (($enabled -join ', ') -eq $expected) ($enabled -join ', ')
 }
 
-$ran = @(Test-HubStart 'first' "choose_course $next" | ForEach-Object { $_ })
-Test-Reading "first: course $next's reveal" (($ran -join ', ') -eq $reveals[$Courses]) ($ran -join ', ')
+Test-HubStart 'first' "choose_course $next"
 
-$ran = @(Test-HubStart 'restart' "return_to_hub $next" | ForEach-Object { $_ })
-Test-Reading 'restart: no reveal' ($ran.Count -eq 0) ($ran -join ', ')
+# the reveal ran: what it does comes after its Trigger.
+$lines = @(Get-Part $hub '[courses] first')
+$triggers = @(0..($lines.Count) | Where-Object { $lines[$_] -match "${fired}$($reveals[$Courses]) .*input=Trigger" })
+$opens = @(0..($lines.Count) | Where-Object { $lines[$_] -match "$fired$opened" })
+$ran = $triggers.Count -gt 0 -and $opens.Count -gt 0 -and $triggers[0] -lt $opens[0]
+Test-Reading "first: course $next's reveal ran" $ran "$($triggers.Count) triggers, $($opens.Count) opened"
+
+Test-HubStart 'restart' "return_to_hub $next"
 
 # -- what the game tried to save --
 

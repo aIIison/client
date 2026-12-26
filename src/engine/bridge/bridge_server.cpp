@@ -24,10 +24,16 @@ namespace p2sr {
 	}
 
 	void EngineBridge::GameFrame( sdk::IServerGameDLL* server, bool simulating ) {
+		EngineBridge* bridge = active( );
+
+		// before the hub's script runs: a match session opened since our list was written.
+		if( bridge && bridge->m_finished_courses.written( ) && bridge->m_finished_courses.session( ) )
+			bridge->put_back_courses( );
+
 		m_GameFrame.original( server, simulating );
 
 		// a paused server calls GameFrame without simulating; nothing moved.
-		EngineBridge* bridge = active( );
+		bridge = active( );
 		if( bridge && simulating )
 			bridge->on_game_frame( );
 	}
@@ -273,13 +279,27 @@ namespace p2sr {
 	bool EngineBridge::set_finished_courses( std::int32_t count ) {
 		// looked up by the first who asks for it.
 		if( count != FinishedCourses::off && m_StartRun.installed( ) && !m_finished_courses.ready( ) ) {
-			const auto                  offset = sdk::CPortalMPGameRules::IsPlayerLevelComplete.find( ).mark( 1 ).value< std::int32_t >( );
+			const auto                  complete = sdk::CPortalMPGameRules::IsPlayerLevelComplete.find( );
+			const auto                  offset   = complete.mark( 1 ).value< std::int32_t >( );
+			const auto                  rules    = complete.mark( 2 ).lead( ).as< void* const* >( );
 			const sdk::InterfaceFactory matchmaking{ sdk::matchmaking( ) };
 
-			m_finished_courses.use( offset, matchmaking.get< sdk::IMatchFramework >( ) );
+			m_finished_courses.use( rules, offset, matchmaking.get< sdk::IMatchFramework >( ) );
 		}
 
 		return m_finished_courses.want( count );
+	}
+
+	std::int32_t EngineBridge::finished_courses( ) const noexcept {
+		return m_finished_courses.wanted( );
+	}
+
+	// the hub is as the game marked it again. it says so once, as the list isn't ours any more then.
+	void EngineBridge::put_back_courses( ) {
+		const bool splitscreen = m_engine_client && m_engine_client->IsSplitScreenActive( );
+
+		if( m_finished_courses.put_back( { m_level.map( ), server_here( ), splitscreen } ) )
+			console_print( "[p2sr] the hub has every course finished again, tick %d\n", current_tick( ) );
 	}
 
 	// in split screen the game's start marks every map as finished. the hub's script reads that a second later.

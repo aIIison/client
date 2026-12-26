@@ -157,6 +157,8 @@ engine draws its first frame.
 | `p2sr_expect_state demo_playback 0\|1` | fails unless a demo is or isn't playing |
 | `p2sr_expect_state coop_role none\|host\|guest` | fails unless this game is in single player, hosts coop or is a coop guest |
 | `p2sr_expect_state partner 0\|1` | fails unless the coop partner's player is or isn't seen (real coop: [testing-coop.md](testing-coop.md)) |
+| `p2sr_expect_state match_session 0\|1` | fails unless the game's matchmaking has no session or has one, of any kind; `unknown` until the client found it |
+| `p2sr_expect_state finished_courses <count>` | fails unless Solo Co-op's hub is set to have this many courses finished ([re/coop_campaign.md](re/coop_campaign.md)); -1 is off |
 | `p2sr_pass` | ends the test as passed |
 | `p2sr_fail <message>` | ends the test as failed with that message |
 
