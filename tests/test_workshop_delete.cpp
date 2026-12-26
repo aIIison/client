@@ -7,6 +7,7 @@
 #include "test_support.h"
 #include "ui.h"
 #include "workshop/local_maps.h"
+#include "workshop/map_files.h"
 #include "workshop/own_files.h"
 #include "workshop/workshop_screen.h"
 
@@ -193,9 +194,21 @@ namespace p2sr::tests {
 			return check.m_passed;
 		}
 
+		bool test_mixed_case_extension( ) {
+			rig_t rig;
+			rig.add( rig_t::own, "7", "Chamber.BsP", "map" );
+			rig.add( rig_t::own, "7", "thumb1.jpg", "picture" );
+			const std::string own = rig.m_folder.file( rig_t::own );
+			const std::string map = map_of_number( own, 7 );
+
+			return map == "workshop/7/Chamber" && map_is_here( { }, own, map.c_str( ) ) && delete_map( own, map ) &&
+			       !fs::exists( rig.map_folder( rig_t::own, "7" ) );
+		}
+
 		constexpr test_t tests[]{
 		    { "workshop delete own", test_delete_own },
 		    { "workshop delete the game's", test_delete_games },
+		    { "workshop mixed case extension", test_mixed_case_extension },
 		    { "workshop delete files", test_delete_files },
 		};
 	}
