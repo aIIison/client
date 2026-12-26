@@ -714,9 +714,9 @@ namespace p2sr::tests {
 		// Play, Practice and Continue leave a run that is going alone, even on the map it is on: the pre-run check may
 		// still hold what they ask for. the client ends the run once a new one's start worked.
 		bool test_fullgame_play_leaves_run( ) {
-			// a screen with a timer, a run save and a save of the game's.
-			fullgame_screen_t fixture;
+			// a screen with a timer, a run save and a save of the game's. the screen stops the timer when it goes.
 			fullgame::Timer   timer;
+			fullgame_screen_t fixture;
 			fixture.m_screen_timer = &timer;
 
 			if( !fixture.install( ) || !timer.install( { &fixture.m_events, nullptr, &fixture.m_config, nullptr } ) )

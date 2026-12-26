@@ -191,6 +191,9 @@ namespace p2sr::tests {
 
 					const bool holds = test.m_run( );
 					std::printf( "%s=%s ", test.m_name, holds ? "ok" : "FAIL" );
+
+					// a crash in the next one loses nothing.
+					std::fflush( stdout );
 					passed = passed && holds;
 
 					// all tests share the UI's queue of commands: what this one left would fill it up for the others.
