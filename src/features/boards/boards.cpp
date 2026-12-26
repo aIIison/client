@@ -465,7 +465,7 @@ namespace p2sr::boards {
 		return fill_entry( *board, entry );
 	}
 
-	// The chapter can stop waiting before a chamber's first answer arrives. An
+	// the chapter can stop waiting before a chamber's first answer arrives. an
 	// empty Board tab needs that answer now, even while the other rows stay put.
 	void Boards::show_first_answer( const char* map ) {
 		const char* id = board_map_id( map );
