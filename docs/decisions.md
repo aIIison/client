@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · betsruner · Recheck the rules audit on current main
+**Decision:** fix reproducible problems that remain on the latest version and submit the changes for review.
+**Means:** #2095 ties demo alignment to the recording requested at level start and checks the setup at timing
+boundaries. It refines #1958 for Cooperative Any% transitions and checks the required chambers across hub visits.
+The verification notes describe the limits of those checks. This does not decide leaderboard approval.
+
 ### 2026-12-26 · maintainer · beta.16 goes out before the last Linux checks
 **Decision:** the pre-release with the Linux fixes doesn't wait for the checks that are still open.
 **Means:** every Linux bug found so far is fixed in it. [#2013](https://github.com/aIIison/client/issues/2013) stays open

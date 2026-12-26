@@ -63,6 +63,10 @@ namespace p2sr::fullgame {
 		bool      m_experimental;  // offered only with fullgame_experimental on
 		bool      m_menu_timed;    // time spent at the main menu counts (SLA)
 
+		// full coop runs: which courses must be played, or whether a transition may skip maps.
+		std::uint8_t m_required_courses;
+		bool         m_allow_skips;
+
 		// how it starts.
 		bool         m_start_choice;  // as fullgame_start says (single player's three starts); else on m_start
 		rule_t       m_start;
@@ -178,9 +182,11 @@ namespace p2sr::fullgame {
 		}
 
 		// a coop full game category, online or Solo Co-op: from the calibration course on.
-		constexpr category_t coop_run( const char* id, const char* name, bool solo, const rule_t& end ) noexcept {
-			category_t category = course( id, name, solo, "mp_coop_start", end );
-			category.m_start    = coop_start;
+		constexpr category_t coop_run( const char* id, const char* name, bool solo, std::uint8_t courses ) noexcept {
+			category_t category         = course( id, name, solo, "mp_coop_start", coop_course_5_end );
+			category.m_start            = coop_start;
+			category.m_required_courses = courses;
+			category.m_allow_skips      = courses == 0;
 
 			return category;
 		}
@@ -188,7 +194,7 @@ namespace p2sr::fullgame {
 		// All Courses: course 6 may be played at any point of the run, so it ends at the later of the two
 		// outros.
 		constexpr category_t all_courses( const char* id, const char* name ) noexcept {
-			category_t category  = coop_run( id, name, false, coop_course_5_end );
+			category_t category  = coop_run( id, name, false, 6 );
 			category.m_ends      = { coop_course_5_end, coop_course_6_end };
 			category.m_end_count = 2;
 			category.m_every_end = true;
@@ -203,11 +209,11 @@ namespace p2sr::fullgame {
 	// clang-format off
 	inline constexpr category_t categories[]{
 	    detail::sp_run( "sp", "Single Player: No SLA", false, sp_end ),
-	    detail::coop_run( "coop_amc", "Cooperative: All Main Courses", false, coop_course_5_end ),
-	    detail::coop_run( "coop_any", "Cooperative: Any%", false, coop_course_5_end ),
+	    detail::coop_run( "coop_amc", "Cooperative: All Main Courses", false, 5 ),
+	    detail::coop_run( "coop_any", "Cooperative: Any%", false, 0 ),
 	    detail::all_courses( "coop_all", "Cooperative: All Courses" ),
 	    detail::sp_run( "sp_sla", "Single Player: SLA", true, sp_end ),
-	    detail::coop_run( "solo", "Solo Co-op", true, coop_course_5_end ),
+	    detail::coop_run( "solo", "Solo Co-op", true, 5 ),
 
 	    // single player's chapters. chapter 1 starts as the full game does.
 	    detail::sp_run( "sp_ch1", "Chapter 1: The Courtesy Call", false, map_end_rule( "sp_a2_intro" ) ),

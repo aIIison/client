@@ -997,8 +997,8 @@ namespace p2sr::tests {
 
 			// the host's run starts.
 			rig.load( "mp_coop_start", 50 );
-			const bool started = rig.m_timer.follow_start( "coop_amc", 100 ) && rig.m_timer.following( ) &&
-			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0 &&
+			const bool started = rig.m_timer.follow_start( "coop_any", 100 ) && rig.m_timer.following( ) &&
+			                     std::strcmp( rig.m_timer.category( ).m_id, "coop_any" ) == 0 &&
 			                     rig.m_timer.problem( ) == nullptr;
 			rig.frame( 160 );
 			const bool counting = rig.m_timer.ticks( ) == 60;
@@ -1009,7 +1009,7 @@ namespace p2sr::tests {
 			config.set_text( category, "coop_all" );
 			rig.frame( 170 );
 			const bool kept = rig.m_timer.state( ) == timer::timer_state_t::running && rig.m_timer.ticks( ) == 70 &&
-			                  std::strcmp( rig.m_timer.category( ).m_id, "coop_amc" ) == 0;
+			                  std::strcmp( rig.m_timer.category( ).m_id, "coop_any" ) == 0;
 
 			const bool levels = followed_levels_keep_host_time( rig );
 
@@ -1024,7 +1024,7 @@ namespace p2sr::tests {
 			chamber_stats_t stats{ };
 
 			const bool stored = rig.flush( folder.path( ) ) &&
-			                    rig.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) &&
+			                    rig.m_store.chamber( "mp_coop_start", "fullgame:coop_any", stats ) &&
 			                    stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 600;
 			if( !( refused && started && counting && kept && stopped && stored ) )
 				std::printf( "  refused=%d started=%d counting=%d kept=%d stopped=%d stored=%d ticks=%d\n", refused,

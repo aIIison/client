@@ -589,6 +589,25 @@ namespace p2sr::tests {
 			                              []( ) { return g_clock; } } );
 		}
 
+		// only an automatic recording requested at the level start identifies its first demo to the timer.
+		bool test_level_demo( ) {
+			std::string            name;
+			recording_rig_t        rig{ "level_demo" };
+			demos::demos_sources_t sources{ &rig.m_events, nullptr, &rig.m_recorder, rig.m_user + "/demos", 0, &fixed_clock };
+			sources.m_context    = &name;
+			sources.m_level_demo = []( void* context, const char* demo ) { *static_cast< std::string* >( context ) = demo; };
+			if( !rig.m_demos.install( sources ) )
+				return false;
+
+			rig.m_demos.set_enabled( false );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro1", 20 } );
+			const bool disabled = name.empty( );
+			rig.m_demos.set_enabled( true );
+			rig.m_events.dispatch( level_start_event_t{ "sp_a1_intro2", 40 } );
+
+			return disabled && !name.empty( ) && name == rig.m_recorder.m_name;
+		}
+
 		// a workshop map's attempts leave a demo each, beside the chambers' and under the map's file name, and
 		// "Demos to keep" counts each: the newest stay, and the PB.
 		bool test_workshop_recording( ) {
@@ -1077,6 +1096,7 @@ namespace p2sr::tests {
 		    { "demos prune", test_prune },
 		    { "demos run prune", test_run_prune },
 		    { "demos folder prune", test_folder_prune },
+		    { "demos level recording", test_level_demo },
 		    { "demos workshop recording", test_workshop_recording },
 		    { "demos recording without a file", test_no_file },
 		    { "demos run without a file", test_no_file_in_run },

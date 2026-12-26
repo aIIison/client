@@ -1,6 +1,7 @@
 #pragma once
 
 #include "callback.h"
+#include "cm_maps.h"
 #include "config.h"
 #include "events.h"
 #include "fullgame/fullgame_categories.h"
@@ -11,6 +12,7 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -298,7 +300,7 @@ namespace p2sr::fullgame {
 		void on_level_start( std::int32_t tick );
 		void on_player_spawn( std::int32_t player );
 		void on_level_end( std::int32_t tick );
-		void on_demo_start( std::int32_t tick );
+		void expect_level_demo( const char* name );
 		void on_coop_resume( std::int32_t tick );
 		void on_coop_transition( std::int32_t tick );
 		void on_frame( const game_state_t& state, float frame_time );
@@ -337,6 +339,8 @@ namespace p2sr::fullgame {
 		void player_spawn_event( const player_spawn_event_t& event );
 		void level_end_event( const level_end_event_t& event );
 		void demo_start_event( const demo_start_event_t& event );
+		void check_setup( const game_state_t& state );
+		bool missing_chambers( ) const noexcept;
 		void coop_resume_event( const coop_level_resume_event_t& event );
 		void coop_transition_event( const coop_level_transition_event_t& event );
 		void mode_changed_event( const mode_changed_event_t& event );
@@ -477,6 +481,7 @@ namespace p2sr::fullgame {
 
 		// the level, the run's or not: whether it counts now, and the tick its counting starts from (its start, the
 		// start rule's, its resume or its demo's first).
+		std::string  m_level_demo;  // the recording requested with this level, until its first tick
 		bool         m_in_level{ };
 		std::int32_t m_level_base{ };
 		bool         m_load_tail{ };  // the frame after a level start still spans the load
@@ -511,8 +516,10 @@ namespace p2sr::fullgame {
 		char m_run_map[ max_store_map ]{ };
 
 		// how far it got (furthest_map), and whether it left out a map on the way. empty: not known yet.
-		char m_furthest_map[ max_store_map ]{ };
-		bool m_skipped_map{ };
+		char                        m_furthest_map[ max_store_map ]{ };
+		bool                        m_skipped_map{ };
+		bool                        m_from_transition{ };  // the previous level ended with its transition video
+		std::bitset< cm_map_count > m_visited{ };          // required chambers across hub visits
 
 		// where the current split began.
 		char         m_segment_map[ max_store_map ]{ };

@@ -654,9 +654,11 @@ asked.
 through the stock console's own GameUI activation, and closing it (its key, `toggleconsole`,
 Esc or its own close) unpauses through the stock `HideGameUI`, so a pause lands on the same
 tick with either console; tricks that depend on it, such as Betsrighter in `sp_a1_wakeup`,
-behave the same. The parity script compares the two per frame. For verifiers: in a fullgame
-single player run, time spent paused on `sp_a1_wakeup` counts in the timer, as the rules count
-it, and nowhere else (`test_fullgame.cpp`, "fullgame wakeup pause"). The client's log prints
+behave the same. The parity script compares the two per frame. The single player timer adds every
+pause on `sp_a1_wakeup` and none elsewhere (`test_fullgame_categories.cpp`, "fullgame wakeup pause").
+This is an approximation. [Pause abuse](https://rules.portal2.sr/#pause-abuse) depends on how the
+pause helped the run. Where allowed, [time those pauses](https://rules.portal2.sr/#timing) even on
+other maps. Check the video for pauses to add or remove. The client's log prints
 "N paused ticks on sp_a1_wakeup are timed" when Wakeup ends, and `p2sr_status` shows the
 run's paused ticks on Wakeup. Each pause's `0x08` record says how long it lasted and, from the
 timer's own count, whether the timer counted it and how many ticks it added (#1341): one pause
@@ -664,6 +666,20 @@ on Wakeup is timed with its ticks, a pause anywhere else is untimed with none. T
 of every record add up to the run's paused ticks on Wakeup, each pause once, and
 `p2sr_demo_verify` / `demo_validator --report` print that sum, so the timer's time is the demo
 time plus it (`tests/game/demo_pause_records.ps1`).
+
+### Checking fullgame results
+
+Only a recording requested at level start can align the timer to its first recorded tick.
+A later recording cannot discard earlier play. Check that the [required evidence](https://rules.portal2.sr/#proof-standards)
+covers the whole run, including the time before any recording restarted.
+
+For [cooperative categories](https://rules.portal2.sr/#categories), the client checks that every
+chamber in courses 1–5 was visited for All Main Courses and Solo, and 1–6 for All Courses. The
+hub preserves this history. Course 6 can come first. A visit alone cannot prove completion.
+Any% permits glitch skips. The timer accepts a gap after a level transition and still flags
+an unexplained direct jump within a course. Check the recorded route and commands to determine
+how a skip happened, especially if the transition event was unavailable. A counted time alone
+does not establish eligibility.
 
 ### Settings without a row of their own
 
