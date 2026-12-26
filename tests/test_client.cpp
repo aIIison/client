@@ -655,7 +655,7 @@ namespace p2sr::tests {
 			       time_map_load( client, "mp_coop_doors" ) >= wait ) )
 				return false;
 
-			// Split screen stays connected through a restart, even during a frame without a role.
+			// split screen stays connected through a restart, even during a frame without a role.
 			state.m_splitscreen = true;
 			state.m_loading     = true;
 			coop_frame( client, state, coop_role_t::none );
