@@ -398,7 +398,7 @@ namespace p2sr::recorded_partner {
 			std::int64_t         value{ };
 
 			return still_kept( touch ) ||
-			       !read_field( m_sources, m_use_live[ index ].m_index, field_name( gate.m_prop ), value ) ||
+			       !read_field( m_sources, m_game.m_use_live[ index ].m_index, field_name( gate.m_prop ), value ) ||
 			       opens_with( gate, value );
 		}
 		case thing_kind_t::body: {

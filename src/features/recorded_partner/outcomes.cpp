@@ -553,7 +553,7 @@ namespace p2sr::recorded_partner {
 	// -- what our game says --
 
 	void Replay::portal( const portal_placed_event_t& event ) {
-		m_bridges_looked = -1;
+		m_game.m_bridges_looked = -1;
 
 		if( !ready( ) || m_start_tick < 0 || event.m_player != m_slot )
 			return;

@@ -118,14 +118,14 @@ namespace p2sr::recorded_partner {
 		// what was found of our game.
 		m_holds.clear( );
 		m_states.clear( );
-		m_live.clear( );
+		m_game.m_live.clear( );
 		m_tie_states.clear( );
-		m_use_live.clear( );
-		m_change_live.clear( );
-		m_gate_live.clear( );
-		m_gate_indices.clear( );
-		m_gate_entities.clear( );
-		m_bridges.clear( );
+		m_game.m_use_live.clear( );
+		m_game.m_change_live.clear( );
+		m_game.m_gate_live.clear( );
+		m_game.m_gate_indices.clear( );
+		m_game.m_gate_entities.clear( );
+		m_game.m_bridges.clear( );
 		m_buttons.clear( );
 
 		// the clock and the body.
@@ -218,8 +218,8 @@ namespace p2sr::recorded_partner {
 		m_stand               = body_reason_t::none;
 		m_fell                = body_reason_t::none;
 		m_asked               = -1.0;
-		m_looked_up           = false;
-		m_keep_rest           = false;
+		m_game.m_looked_up    = false;
+		m_game.m_keep_rest    = false;
 		m_runner_before_known = false;
 		m_recovery            = { };
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
@@ -260,8 +260,8 @@ namespace p2sr::recorded_partner {
 		for( partner_fall_t& fall : m_demo.m_falls )
 			fall.m_ours = -1;
 
-		m_seen_count  = 0;
-		m_seen_looked = -1;
+		m_game.m_seen_count  = 0;
+		m_game.m_seen_looked = -1;
 
 		// the presses made together.
 		for( press_pair_t& pair : m_pairs ) {
@@ -432,12 +432,12 @@ namespace p2sr::recorded_partner {
 
 	// our entities its links and its body read, once a level.
 	void Replay::look_up_once( ) {
-		if( m_looked_up || !m_adapts )
+		if( m_game.m_looked_up || !m_adapts )
 			return;
 
-		look_up( m_keep_rest );
-		look_up_body( m_keep_rest );
-		m_looked_up = true;
+		look_up( m_game.m_keep_rest );
+		look_up_body( m_game.m_keep_rest );
+		m_game.m_looked_up = true;
 	}
 
 	void Replay::stop_damage( ) {

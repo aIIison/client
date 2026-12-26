@@ -78,8 +78,8 @@ namespace p2sr::recorded_partner {
 	// -- the live portals --
 
 	std::int32_t Replay::live_portal( std::int32_t slot, std::int32_t portal, std::int32_t server_tick ) {
-		std::int32_t& index  = m_portals[ slot ][ portal - 1 ];
-		std::int32_t& looked = m_portals_looked[ slot ][ portal - 1 ];
+		std::int32_t& index  = m_game.m_portals[ slot ][ portal - 1 ];
+		std::int32_t& looked = m_game.m_portals_looked[ slot ][ portal - 1 ];
 
 		// none yet (no portal gun): looked for again once a second.
 		if( index == -2 || ( index < 0 && server_tick - looked >= look_again ) ) {
@@ -327,7 +327,7 @@ namespace p2sr::recorded_partner {
 		std::size_t  count{ };
 
 		// the bridges out of this pair.
-		for( const std::int32_t bridge : m_bridges ) {
+		for( const std::int32_t bridge : m_game.m_bridges ) {
 			if( from_pair( bridge, slot ) )
 				bridges[ count++ ] = bridge;
 		}
@@ -372,15 +372,15 @@ namespace p2sr::recorded_partner {
 			return false;
 
 		// the trigger doesn't know its portal, its stretch does: is it the one found last?
-		const bool known = trigger == m_funnel_ridden &&
-		                   ( m_funnel_stretch < 0 ||
-		                     handle_of( m_funnel_stretch, "m_hTractorBeamTrigger" ) == trigger );
+		const bool known = trigger == m_game.m_funnel_ridden &&
+		                   ( m_game.m_funnel_stretch < 0 ||
+		                     handle_of( m_game.m_funnel_stretch, "m_hTractorBeamTrigger" ) == trigger );
 
 		if( known )
-			return from_pair( m_funnel_stretch, slot );
+			return from_pair( m_game.m_funnel_stretch, slot );
 
-		m_funnel_ridden  = trigger;
-		m_funnel_stretch = -1;
+		m_game.m_funnel_ridden  = trigger;
+		m_game.m_funnel_stretch = -1;
 
 		// look for it.
 		server_entity_t found{ };
@@ -390,12 +390,12 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			if( handle_of( index, "m_hTractorBeamTrigger" ) == trigger ) {
-				m_funnel_stretch = index;
+				m_game.m_funnel_stretch = index;
 				break;
 			}
 		}
 
-		return from_pair( m_funnel_stretch, slot );
+		return from_pair( m_game.m_funnel_stretch, slot );
 	}
 
 	bool Replay::against_partner( bool was ) const {
@@ -464,7 +464,7 @@ namespace p2sr::recorded_partner {
 
 	bool Replay::passes( std::size_t index ) {
 		const link_t& link = m_demo.m_links[ index ];
-		link_live_t&  live = m_live[ index ];
+		link_live_t&  live = m_game.m_live[ index ];
 
 		switch( link.m_kind ) {
 		case link_kind_t::portal:
@@ -565,7 +565,7 @@ namespace p2sr::recorded_partner {
 		world.m_runner_entity   = 2 - m_slot;
 		world.m_players_collide = robots_collide( );
 		world.m_bridges         = bridges( );
-		world.m_gate_entities   = m_gate_entities.data( );
+		world.m_gate_entities   = m_game.m_gate_entities.data( );
 
 		return world;
 	}
@@ -576,7 +576,7 @@ namespace p2sr::recorded_partner {
 	}
 
 	bool Replay::gate_open( const demos::gate_change_t& state, std::int32_t age ) {
-		watched_t& ours = m_change_live[ static_cast< std::size_t >( &state - m_demo.m_gate_changes.data( ) ) ];
+		watched_t& ours = m_game.m_change_live[ static_cast< std::size_t >( &state - m_demo.m_gate_changes.data( ) ) ];
 
 		// a moving part is watched, a door read. one that can't be is no reason to stand.
 		if( state.m_kind == demos::gate_kind_t::mover )
@@ -604,7 +604,7 @@ namespace p2sr::recorded_partner {
 
 		// is its projector on?
 		if( projector ) {
-			const std::int32_t ours = m_gate_live[ static_cast< std::size_t >( projector - gates.data( ) ) ].m_index;
+			const std::int32_t ours = m_game.m_gate_live[ static_cast< std::size_t >( projector - gates.data( ) ) ].m_index;
 			std::int64_t       on{ };
 
 			if( ours >= 0 && read_field( m_sources, ours, field_name( projector->m_prop ), on ) && on == 0 )
@@ -629,19 +629,19 @@ namespace p2sr::recorded_partner {
 	// a bridge that goes is gone from the sweep at once; a new one is looked
 	// for once a second and when a portal is placed.
 	body_entities_t Replay::bridges( ) {
-		if( m_bridges_looked < 0 || m_last_tick - m_bridges_looked >= look_again ) {
-			m_bridges_looked = m_last_tick;
-			m_bridges.clear( );
+		if( m_game.m_bridges_looked < 0 || m_last_tick - m_game.m_bridges_looked >= look_again ) {
+			m_game.m_bridges_looked = m_last_tick;
+			m_game.m_bridges.clear( );
 
 			server_entity_t found{ };
 
 			for( std::int32_t index = 1;
-			     m_sources.m_entity && index < max_entity_index && m_bridges.size( ) < max_bridges; ++index ) {
+			     m_sources.m_entity && index < max_entity_index && m_game.m_bridges.size( ) < max_bridges; ++index ) {
 				if( read_entity( m_sources, index, found ) && of_class( found, "projected_wall_entity" ) )
-					m_bridges.push_back( index );
+					m_game.m_bridges.push_back( index );
 			}
 		}
 
-		return { m_bridges.data( ), m_bridges.size( ) };
+		return { m_game.m_bridges.data( ), m_game.m_bridges.size( ) };
 	}
 }

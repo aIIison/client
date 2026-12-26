@@ -182,8 +182,8 @@ namespace p2sr::recorded_partner {
 		for( partner_fall_t& fall : m_demo.m_falls )
 			fall.m_ours = -1;
 
-		m_seen_count  = 0;
-		m_seen_looked = -1;
+		m_game.m_seen_count  = 0;
+		m_game.m_seen_looked = -1;
 
 		// nothing was played on this clock yet.
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
@@ -191,8 +191,8 @@ namespace p2sr::recorded_partner {
 		set_aside( save.m_off, false );
 
 		// what is heard on the same tick again isn't the last one doubled.
-		m_heard_tick     = -1;
-		m_bridges_looked = -1;
+		m_heard_tick            = -1;
+		m_game.m_bridges_looked = -1;
 
 		// no command was given on it, and no shot waits.
 		m_last_tick     = -1;
@@ -208,8 +208,8 @@ namespace p2sr::recorded_partner {
 
 		// our game's entities are looked up again.
 		m_runner_before_known = false;
-		m_looked_up           = false;
-		m_keep_rest           = true;
+		m_game.m_looked_up    = false;
+		m_game.m_keep_rest    = true;
 
 		if( m_fell != body_reason_t::none )
 			hold_view( );

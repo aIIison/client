@@ -228,9 +228,9 @@ namespace p2sr::recorded_partner {
 		}
 
 		// how long a door is open, or a part on its way.
-		for( std::size_t index = 0; index < m_change_live.size( ); ++index ) {
+		for( std::size_t index = 0; index < m_game.m_change_live.size( ); ++index ) {
 			if( m_demo.m_gate_changes[ index ].m_tick > tick )
-				m_change_live[ index ].m_moving = false;
+				m_game.m_change_live[ index ].m_moving = false;
 		}
 
 		// its portals that are gone.

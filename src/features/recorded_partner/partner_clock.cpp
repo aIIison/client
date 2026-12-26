@@ -244,7 +244,7 @@ namespace p2sr::recorded_partner {
 			const link_t& link  = m_demo.m_links[ index ];
 			link_state_t& state = m_states[ index ];
 
-			if( state.m_free || m_live[ index ].m_unreadable )
+			if( state.m_free || m_game.m_live[ index ].m_unreadable )
 				continue;
 
 			// since when does its check pass? an event already seen isn't asked again.
@@ -281,7 +281,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const std::int32_t block = m_demo.m_links[ index ].m_block;
 
-			if( m_live[ index ].m_unreadable || static_cast< double >( block ) <= now )
+			if( m_game.m_live[ index ].m_unreadable || static_cast< double >( block ) <= now )
 				continue;
 
 			if( next < 0 || block < next )
@@ -295,7 +295,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t loiter = ( std::numeric_limits< std::int32_t >::min )( );
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
-			if( m_demo.m_links[ index ].m_block != next || m_live[ index ].m_unreadable )
+			if( m_demo.m_links[ index ].m_block != next || m_game.m_live[ index ].m_unreadable )
 				continue;
 
 			if( !m_states[ index ].m_free )
@@ -347,7 +347,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < links; ++index ) {
 			const std::int32_t block = m_demo.m_links[ index ].m_block;
 
-			if( m_states[ index ].m_free || m_live[ index ].m_unreadable )
+			if( m_states[ index ].m_free || m_game.m_live[ index ].m_unreadable )
 				continue;
 
 			if( static_cast< double >( block ) < track - same_tick || block >= stop )
@@ -647,7 +647,7 @@ namespace p2sr::recorded_partner {
 		if( !m_sources.m_field )
 			return false;
 
-		const std::size_t count = std::min( m_demo.m_strikes.size( ), m_lasers.size( ) );
+		const std::size_t count = std::min( m_demo.m_strikes.size( ), m_game.m_lasers.size( ) );
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			const demos::laser_strike_t& strike = m_demo.m_strikes[ index ];
@@ -666,9 +666,9 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			// our laser.
-			watch( m_lasers[ index ], strike.m_name, m_last_tick );
+			watch( m_game.m_lasers[ index ], strike.m_name, m_last_tick );
 
-			const std::int32_t laser = m_lasers[ index ].m_index;
+			const std::int32_t laser = m_game.m_lasers[ index ].m_index;
 
 			if( laser < 0 )
 				continue;

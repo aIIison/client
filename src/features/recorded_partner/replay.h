@@ -9,6 +9,7 @@
 #include "demos/demo_values.h"
 #include "events.h"
 #include "game_state.h"
+#include "live_game.h"
 #include "outcomes.h"
 #include "partner_body.h"
 #include "partner_links.h"
@@ -22,7 +23,6 @@
 #include "way_back.h"
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -817,6 +817,7 @@ namespace p2sr::recorded_partner {
 
 		replay_sources_t m_sources{ };
 		const char*      m_name{ "replay" };
+		live_game_t      m_game;  // which of its entities are the run's
 
 		// said once per set_sources: what it drops can't be moved, a placement was refused, there is no trace, no fade.
 		bool m_move_failed{ };
@@ -876,21 +877,14 @@ namespace p2sr::recorded_partner {
 		aside_state_t m_aside;
 		aside_at_t    m_asides[ track_history ]{ };
 
-		// the links: a state for each of m_demo.m_links, what its check found of our game, the one it stands at.
+		// the links: a state for each of m_demo.m_links, and the one it stands at.
 		std::vector< link_state_t > m_states;
-		std::vector< link_live_t >  m_live;
 		std::int32_t                m_blocked_link{ -1 };
-
-		std::vector< watched_t >   m_lasers;  // our laser of each of m_demo.m_strikes
-		std::vector< test_hold_t > m_holds;   // the tests' holds
+		std::vector< test_hold_t >  m_holds;  // the tests' holds
 
 		// the ties: a state for each of m_demo.m_ties, and the one it stands at (stand_tie).
 		std::vector< tie_state_t > m_tie_states;
 		std::int32_t               m_stand_tie{ -1 };
-
-		// the trigger of the funnel the runner was last in, and the stretch it is of.
-		std::int32_t m_funnel_ridden{ -1 };
-		std::int32_t m_funnel_stretch{ -1 };
 
 		std::int32_t m_waited{ };      // server ticks stood since the level's start
 		bool         m_exact{ };       // Exact, this level
@@ -904,8 +898,7 @@ namespace p2sr::recorded_partner {
 		recovery_t                   m_recovery;
 		way_back_t                   m_way;
 		way_counts_t                 m_way_counts;
-		std::vector< button_rest_t > m_buttons;   // one for each button of the outcomes
-		std::vector< watched_t >     m_use_live;  // our gate of each of m_demo.m_uses that is one
+		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
 
 		// -- the body (partner_body.h) --
 
@@ -917,26 +910,6 @@ namespace p2sr::recorded_partner {
 		double       m_asked{ -1.0 };  // m_into when its next step was asked for and its command given; -1 it wasn't
 		bool         m_floored{ };     // what it stands on has been there since it came onto it
 		std::int32_t m_floorless{ };   // server ticks in a row it has stood on nothing
-
-		// ours of the recorded changes it goes past gates in and of the projectors (by m_gate_changes and
-		// m_gates), and the entities of each door and moving part.
-		std::vector< watched_t >       m_change_live;
-		std::vector< watched_t >       m_gate_live;
-		std::vector< std::int32_t >    m_gate_indices;
-		std::vector< body_entities_t > m_gate_entities;
-
-		// the light bridges, and the server tick they were last looked for; -1 look now.
-		std::vector< std::int32_t > m_bridges;
-		std::int32_t                m_bridges_looked{ -1 };
-
-		// our entities are looked up (look_up); a savestate's load keeps the movers' rests.
-		bool m_looked_up{ };
-		bool m_keep_rest{ };
-
-		// live_portal's, by slot and portal, and the server tick each was last looked for: one shared timer
-		// starved the others.
-		std::int32_t m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };
-		std::int32_t m_portals_looked[ 2 ][ 2 ]{ { -1, -1 }, { -1, -1 } };
 
 		// -- the other player --
 
@@ -964,11 +937,6 @@ namespace p2sr::recorded_partner {
 
 		std::uint32_t               m_placed{ };  // the drops put on the run's path
 		std::vector< press_pair_t > m_pairs;
-
-		// our cubes and balls (fall), and the server tick they were last looked for; -1 look now.
-		std::array< seen_object_t, 32 > m_seen_objects{ };
-		std::size_t                     m_seen_count{ };
-		std::int32_t                    m_seen_looked{ -1 };
 
 		// the outcomes: the run's entities whose relay is set up since the level started, and the server tick and
 		// entity (2 x index + down) last heard from it.
