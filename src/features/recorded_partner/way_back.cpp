@@ -3,6 +3,7 @@
 #include "console.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 
 // the way of a partner off its run back to a tick of it, by a fade (docs/recorded_partner.md, "Recoveries").
@@ -141,7 +142,7 @@ namespace p2sr::recorded_partner {
 		if( m_way.m_use >= 0 )
 			target = player_target( m_way.m_use );
 		else if( m_way.m_ahead )
-			target = find_target( m_recovery.m_left_tick, m_recovery.m_left_tick );
+			target = ahead_target( );
 		else if( !m_way.m_turned )
 			target = try_target( );
 
@@ -242,7 +243,10 @@ namespace p2sr::recorded_partner {
 
 		// their next try is a new one too.
 		if( for_player ) {
+			const use_t& use = m_demo.m_uses[ static_cast< std::size_t >( m_way.m_use ) ];
+
 			m_recovery.m_left_tick = std::max( m_recovery.m_left_tick, m_way.m_left_tick );
+			m_recovery.m_left_use  = std::max( m_recovery.m_left_use, use.m_touch.m_first );
 			++next.m_tries;
 			next.m_touching = false;
 			next.m_touched  = false;

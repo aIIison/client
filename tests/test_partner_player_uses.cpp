@@ -33,6 +33,7 @@ namespace p2sr::tests {
 		using recorded_partner::next_use;
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::partner_held_t;
+		using recorded_partner::partner_outcome_t;
 		using recorded_partner::rest_ticks;
 		using recorded_partner::touch_t;
 		using recorded_partner::unseen_ticks;
@@ -54,6 +55,7 @@ namespace p2sr::tests {
 		constexpr vector_t exit_at{ 1000.0f, 500.0f, 0.0f };
 		constexpr vector_t behind_it{ 1400.0f, 1000.0f, 0.0f };
 		constexpr vector_t elsewhere{ 3000.0f, 3000.0f, 0.0f };
+		constexpr vector_t taken_to{ 3000.0f, 500.0f, 0.0f };
 
 		vector_t runner_place( std::int32_t tick ) {
 			if( tick < trip_tick )
@@ -114,7 +116,7 @@ namespace p2sr::tests {
 			demo.m_on_ground.assign( static_cast< std::size_t >( run_end ), true );
 			demo.m_acts  = { first_up - 6, second_up - 6, taken_down - 6 };
 			demo.m_gates = { touch.m_gates[ 0 ], touch.m_gates[ 1 ],
-			                 portal( "one", 1, taken_down, -1, { 3000.0f, 500.0f, 0.0f } ) };
+			                 portal( "one", 1, taken_down, -1, taken_to ) };
 			find_uses( demo, { touch }, stands_in_run( ) );
 
 			if( !keeps )
@@ -181,11 +183,12 @@ namespace p2sr::tests {
 				m_entities[ static_cast< std::size_t >( index ) ].m_position = place;
 			}
 
-			// what its shots make, each time its track comes to them.
+			// what its shots make, each time its track comes to them. put past them it doesn't shoot.
 			void shoot( ) {
 				const std::int32_t is_at = static_cast< std::int32_t >( m_replay.track( ) );
 
-				const auto came_to = [ & ]( std::int32_t tick ) { return m_shoots && m_was_at < tick && is_at >= tick; };
+				const bool plays   = m_shoots && is_at <= m_was_at + 2;
+				const auto came_to = [ & ]( std::int32_t tick ) { return plays && m_was_at < tick && is_at >= tick; };
 
 				if( came_to( first_up ) )
 					put_portal( 22, entry_at );
@@ -194,7 +197,7 @@ namespace p2sr::tests {
 					put_portal( 23, exit_at );
 
 				if( came_to( taken_down ) )
-					put_portal( 22, { 3000.0f, 500.0f, 0.0f } );
+					put_portal( 22, taken_to );
 
 				m_was_at = is_at;
 			}
@@ -730,6 +733,125 @@ namespace p2sr::tests {
 			       expect( rig.went( ) == 1 && rig.m_ends == 1 && !rig.m_failed, "it doesn't end after that" );
 		}
 
+		partner_outcome_t shot_at( std::int32_t tick, std::int32_t number, const vector_t& at ) {
+			partner_outcome_t made = outcome( tick, outcome_kind_t::portal, number == 1 ? "one" : "two", -1, at );
+			made.m_portal          = number;
+
+			return made;
+		}
+
+		// it waits at a door for a while, and shoots its portals.
+		replay_demo_t door_run( const touch_t& touch, std::int32_t door, bool keeps ) {
+			replay_demo_t demo = try_run( touch, keeps );
+			demo.m_links       = { link_at( link_kind_t::gate, link_side_t::wait, door ) };
+			demo.m_outcomes    = { shot_at( first_up, 1, entry_at ), shot_at( second_up, 2, exit_at ),
+			                       shot_at( taken_down, 1, taken_to ) };
+
+			return demo;
+		}
+
+		// it left at about 960 for one who died, made the pair again, and the door is shut now.
+		void stand_at_door( try_rig_t& rig ) {
+			rig.m_value = 1;
+			rig.play( 200 );
+			rig.make_it( );
+			rig.play_until( on_run( 900 ) );
+			rig.m_value = 0;
+			rig.at( before_it );
+			rig.m_replay.respawned( 1 );
+			rig.play( 2000 );
+		}
+
+		bool stands_at( const try_rig_t& rig, std::int32_t tick ) {
+			return rig.m_replay.track( ) == static_cast< double >( tick ) && rig.phase( ) == way_phase_t::none;
+		}
+
+		// the pair is up again, and they are only late: at a door before its keep it waits for them, however long. once
+		// they went through it goes on, but no further than to the shot that takes the pair down again.
+		bool test_late_again( ) {
+			try_rig_t rig( door_run( touch_of( thing_kind_t::portals ), 700, true ) );
+			stand_at_door( rig );
+			const bool waits = rig.went( ) == 1 && stands_at( rig, 700 ) && rig.m_entities[ 22 ].m_position.m_x == entry_at.m_x;
+			rig.make_it( );
+			const std::int32_t on     = rig.play_to( way_phase_t::fades_out, 200 );
+			const std::int32_t target = rig.m_replay.way_back( ).m_target;
+			rig.play( 900 );
+
+			return expect( waits, "it leaves a pair they haven't used yet" ) &&
+			       expect( on > 0, "it stands at the door once they used the pair" ) &&
+			       expect_number( target, taken_down - 12, "with a portal to move again it goes on to" ) &&
+			       expect( rig.m_entities[ 22 ].m_position.m_x == taken_to.m_x, "its portal isn't where its run has it" ) &&
+			       expect( rig.went( ) == 1 && rig.m_ends == 1 && !rig.m_failed, "it doesn't end after moving it" );
+		}
+
+		// in the air from the door to past that shot, it can't make it again: the portal is placed for it.
+		bool test_places_lost( ) {
+			replay_demo_t demo = door_run( touch_of( thing_kind_t::portals ), 700, false );
+			std::fill( demo.m_on_ground.begin( ) + 701, demo.m_on_ground.begin( ) + 800, false );
+			demo.m_flights.push_back( { 700, 800, 0, 0 } );
+
+			try_rig_t rig( demo );
+			stand_at_door( rig );
+			const bool        waits = stands_at( rig, 700 );
+			const std::size_t lines = rig.m_signals.size( );
+			rig.make_it( );
+			rig.play( 200 );
+
+			const auto placed = std::count_if( rig.m_signals.begin( ) + static_cast< std::ptrdiff_t >( lines ),
+			                                   rig.m_signals.end( ), []( const std::string& line ) {
+				                                   return line.find( "NewLocation" ) != std::string::npos;
+			                                   } );
+
+			return expect( waits, "it doesn't stand before its jump" ) &&
+			       expect( rig.m_replay.track( ) > 950.0, "it doesn't go on over its jump" ) &&
+			       expect_number( static_cast< std::int32_t >( placed ), 1, "portals placed for it" );
+		}
+
+		// a timed button of its that ran out since: it goes on to before that, and uses it again.
+		bool test_timed_again( ) {
+			constexpr std::int32_t button{ 9 };
+			replay_demo_t          demo = try_run( touch_of( thing_kind_t::portals ), false );
+			demo.m_links                = { link_at( link_kind_t::gate, link_side_t::wait, 640 ) };
+			demo.m_outcomes             = { outcome( 900, outcome_kind_t::use, "", button ) };
+			demo.m_presses              = { press( 900, true, "", button ), press( 1100, false, "", button ) };
+
+			try_rig_t rig( demo );
+			rig.m_entities[ button ].m_class = "prop_button";
+			rig.set( button, "m_nSequence", 0 );
+			rig.m_value = 1;
+			rig.play_until( on_run( 910 ) );
+			rig.m_value = 0;
+			rig.m_replay.respawned( 1 );
+			rig.play( 500 );
+			const bool waits = rig.went( ) == 1 && stands_at( rig, 640 );
+			rig.at( { 1500.0f, 1000.0f, 0.0f } );
+			rig.play_to( way_phase_t::fades_out, 200 );
+
+			return expect( waits, "it doesn't stand at the door before its button" ) &&
+			       expect_number( rig.m_replay.way_back( ).m_target, 888, "with a button that ran out it goes on to" );
+		}
+
+		// past the first use of the pair, they have a second one to come before it is taken away.
+		bool test_still_theirs( ) {
+			const touch_t first  = touch_of( thing_kind_t::portals );
+			const touch_t second = touch_of( thing_kind_t::portals, second_up, 760 );
+			replay_demo_t demo   = door_run( first, 750, false );
+			find_uses( demo, { first, second }, stands_in_run( ) );
+
+			try_rig_t rig( demo );
+			stand_at_door( rig );
+			const bool stands = stands_at( rig, 750 );
+			rig.make_it( );
+			rig.play( 600 );
+			const bool waits = stands_at( rig, 750 );
+			rig.at( { 1500.0f, 1000.0f, 0.0f } );
+			const std::int32_t on = rig.play_to( way_phase_t::fades_out, 200 );
+
+			return expect( stands, "it doesn't stand at the later door" ) &&
+			       expect( waits, "it leaves the pair before their second use" ) &&
+			       expect( on > 0, "it stands at the door after their second use" );
+		}
+
 		// it finishes the step it is in.
 		bool test_finishes_step( ) {
 			replay_demo_t demo = try_run( touch_of( thing_kind_t::portals ), true );
@@ -1079,6 +1201,10 @@ namespace p2sr::tests {
 		    { "partner player uses waits in the air", test_waits_in_air },
 		    { "partner player uses flies by", test_flies_by },
 		    { "partner player uses got on", test_got_on },
+		    { "partner player uses late again", test_late_again },
+		    { "partner player uses places lost", test_places_lost },
+		    { "partner player uses timed again", test_timed_again },
+		    { "partner player uses still theirs", test_still_theirs },
 		    { "partner player uses finishes step", test_finishes_step },
 		    { "partner player uses after end", test_after_end },
 		    { "partner player uses makes it", test_makes_it },

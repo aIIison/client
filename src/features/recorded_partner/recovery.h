@@ -76,9 +76,10 @@ namespace p2sr::recorded_partner {
 		std::size_t  m_goal_count{ };
 		bool         m_unrested{ };  // its last try came instead of a rest, as something had changed
 
-		// the furthest tick it left for the runner, until its track is there again, and since when it stands before that
-		// for nobody (catch_up); -1 none.
+		// the furthest tick it left for the runner, until its track is there again, the first tick of the last use it left
+		// for, and since when it stands before that for nobody (catch_up); -1 none.
 		std::int32_t m_left_tick{ -1 };
+		std::int32_t m_left_use{ -1 };
 		std::int32_t m_idle_since{ -1 };
 
 		// it set off for the runner after its run's end, from there, and isn't back yet.

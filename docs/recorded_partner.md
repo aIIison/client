@@ -651,10 +651,16 @@ that share its landing.
   P stands at its takeoff before it. On their way to that button they are told to get in place; past it they are told what
   is missing ("Waiting for the door"). P goes on as soon as they are back in place for it. No other target helps when that
   door lies between the act and what made it: seen on Buttons, where Orange has to pass it between the pair's two shots.
-- **They get on without it:** when P stands (not at a tie) or rests before the tick it left, and of what the player uses
-  next nothing made by that tick is gone, nobody needs that part of its run any more. After 60 ticks of that
-  (`need_tried`) P goes on, by the same fade, to where it left, or the last tick before it that it can stand on
-  (`catch_up`). What it leaves out counts as done, as it was the first time (`leave_out`).
+- **They are done with it, and P isn't there yet** (`catch_up`): P stands (not at a tie) or rests before the tick it left.
+  Once the player is past what P went back for, with it or without, and needs nothing else of that part of its run, P
+  goes on after 60 ticks (`need_tried`), by the same fade. One who is only late isn't past it, however long they take.
+  They need something else while the next thing is gone, or a later one stands again and that part would end it
+  (`still_theirs`).
+  - **To where it left,** or the last tick before it that P can stand on. When our game has lost something the run still
+    had there (`lost`: a portal that a shot of the second time took away, a timed button that ran out), only to 12 ticks
+    before that act, and P does it again.
+  - **What it leaves out** counts as done, as it was the first time (`leave_out`). With no place to stand on before a lost
+    act, that act is done for P.
 - **After its run's end** and in a rest P still looks after them. The end is told once. When its way from there is cut
   short, by a load or because it plays in Exact since, P is put back where its run had ended.
 - **A savestate** keeps what they are done with, their signs and how often P went. The wait begins anew after a load.

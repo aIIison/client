@@ -663,26 +663,105 @@ namespace p2sr::recorded_partner {
 
 	// -- they made it after it went back --
 
-	// it stands, or rests, for a thing of our game's, and of what the runner uses next it has nothing to make again
-	// before the tick it left: nobody needs that part of its run any more.
+	// something they have yet to use stands again, and its run ends that before the tick it left.
+	bool Replay::still_theirs( ) {
+		const std::int32_t now   = whole_tick( );
+		const std::int32_t first = next_use( m_demo, m_recovery.m_next.m_used_to );
+
+		if( first < 0 )
+			return false;
+
+		for( std::size_t index = static_cast< std::size_t >( first ); index < m_demo.m_uses.size( ); ++index ) {
+			const touch_t& touch = m_demo.m_uses[ index ].m_touch;
+			const bool     ends  = touch.m_end > now && touch.m_end <= m_recovery.m_left_tick;
+
+			if( touch.m_made <= now && ends && use_there( index ) )
+				return true;
+		}
+
+		return false;
+	}
+
+	// it stands, or rests, for a thing of our game's, and the runner is done with what it went back for and needs nothing
+	// else of its run before the tick it left. one who is only late isn't done with it.
 	bool Replay::stands_for_nobody( ) {
 		const bool rests  = m_way.m_phase == way_phase_t::rests;
 		const bool stands = m_rate <= 0.0 && m_stand != body_reason_t::aside && stand_tie( ) < 0;
 
-		if( !rests && !stands )
+		if( ( !rests && !stands ) || m_recovery.m_next.m_used_to < m_recovery.m_left_use )
 			return false;
 
 		const std::int32_t use = next_use( m_demo, m_recovery.m_next.m_used_to );
 
-		return use < 0 || gone_use( use, m_recovery.m_left_tick ) < 0;
+		return use < 0 || ( gone_use( use, m_recovery.m_left_tick ) < 0 && !still_theirs( ) );
 	}
 
-	// back to the tick it left for them. false when the game refuses to hold it.
+	namespace {
+		// it is the portal of its that an outcome of the run placed.
+		bool placed_by( const demos::gate_t& gate, const partner_outcome_t& outcome, std::int32_t owner ) noexcept {
+			return gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == owner &&
+			       gate.m_portal == outcome.m_portal && gate.m_open == outcome.m_tick;
+		}
+
+		// what the run did still was so at a later tick: its portal stood there, or what it used was down.
+		bool lasted( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept {
+			if( outcome.m_kind == outcome_kind_t::use ) {
+				const std::int32_t up = came_up( demo.m_presses, outcome.m_entity, outcome.m_tick );
+
+				return up < 0 || up > tick;
+			}
+
+			if( outcome.m_kind != outcome_kind_t::portal )
+				return false;
+
+			for( const demos::gate_t& gate : demo.m_gates ) {
+				if( placed_by( gate, outcome, portal_owner( demo.m_robot ) ) )
+					return gate.m_close < 0 || gate.m_close > tick;
+			}
+
+			return false;
+		}
+	}
+
+	// the run still had it where it left, and our game hasn't: a shot it made again took its portal from there, or a
+	// timed button ran out. what it stands on or carries isn't asked for, as its body does that.
+	bool Replay::lost( const partner_outcome_t& outcome ) {
+		const button_rest_t* button = rest_of( outcome.m_entity );
+
+		// one the game pressed for it stays down until it is let out.
+		const bool stuck = outcome.m_kind == outcome_kind_t::release && button && button->m_forced;
+
+		return ( stuck || lasted( m_demo, outcome, m_recovery.m_left_tick ) ) && !already_so( outcome );
+	}
+
+	// the tick it goes on to: where it left, or before the first act since here that it has to do again. with no place to
+	// stand on before that, it is where it left too, and the act is done for it (leave_out).
+	std::int32_t Replay::ahead_target( ) {
+		const std::int32_t left = m_recovery.m_left_tick;
+
+		for( const partner_outcome_t& outcome : m_demo.m_outcomes ) {
+			if( outcome.m_tick <= whole_tick( ) || outcome.m_tick >= left || settled( outcome ) || !lost( outcome ) )
+				continue;
+
+			const std::int32_t target = find_target( left, outcome.m_tick - use_lead );
+
+			if( target > whole_tick( ) )
+				return target;
+
+			break;
+		}
+
+		return find_target( left, left );
+	}
+
+	// back to about the tick it left for them. false when the game refuses to hold it.
 	bool Replay::catch_up( std::int32_t server_tick, const vector_t& at ) {
 		std::int32_t& since = m_recovery.m_idle_since;
 
-		if( whole_tick( ) >= m_recovery.m_left_tick )
+		if( whole_tick( ) >= m_recovery.m_left_tick ) {
 			m_recovery.m_left_tick = none;
+			m_recovery.m_left_use  = none;
+		}
 
 		if( m_recovery.m_left_tick < 0 || !stands_for_nobody( ) ) {
 			since = none;
@@ -696,13 +775,13 @@ namespace p2sr::recorded_partner {
 			return true;
 
 		since                     = none;
-		const std::int32_t target = find_target( m_recovery.m_left_tick, m_recovery.m_left_tick );
+		const std::int32_t target = ahead_target( );
 
 		if( target <= whole_tick( ) )
 			return true;
 
-		console_detail( "[p2sr] %s: the runner got on without it, so it goes on from track tick %d to %d (server tick "
-		                "%d)\n",
+		console_detail( "[p2sr] %s: the runner is done with what it came back for, so it goes on from track tick %d to "
+		                "%d (server tick %d)\n",
 		                m_name, whole_tick( ), target, server_tick );
 
 		m_way.m_target  = target;
@@ -720,10 +799,15 @@ namespace p2sr::recorded_partner {
 		return begin_way( server_tick, at );
 	}
 
-	// what it doesn't do again up to a tick was done before it went back.
+	// what it doesn't do again up to a tick was done before it went back. what our game lost of that since is done for it.
 	void Replay::leave_out( std::int32_t tick, std::int32_t server_tick ) {
 		for( partner_outcome_t& outcome : m_demo.m_outcomes ) {
-			if( outcome.m_tick < tick && !settled( outcome ) )
+			if( outcome.m_tick >= tick || settled( outcome ) )
+				continue;
+
+			if( lost( outcome ) )
+				deliver( outcome, server_tick );
+			else
 				land_done( outcome, server_tick );
 		}
 

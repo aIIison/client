@@ -388,8 +388,7 @@ namespace p2sr::recorded_partner {
 		// -- going back (recovery.cpp) --
 
 		// it goes back to where it was asked to, and what the run did from there on is still to come: its track, its
-		// outcomes and objects, and what it reads of our game.
-		// for_player: they do it again too.
+		// outcomes and objects, and what it reads of our game. for_player: they do it again too.
 		void start_again( std::int32_t server_tick, bool for_player = false );
 		void move_track( std::int32_t tick, std::int32_t server_tick );
 		void reopen_outcomes( std::int32_t tick );
@@ -420,8 +419,7 @@ namespace p2sr::recorded_partner {
 		}
 		body_reason_t still_missing( );
 
-		// the run's tick a try goes back to.
-		std::int32_t try_target( );
+		std::int32_t try_target( );  // the run's tick a try goes back to
 		std::int32_t find_target( std::int32_t goal, std::int32_t wanted );
 		std::int32_t floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const;
 		std::int32_t own_pair_made( std::int32_t from, std::int32_t goal );
@@ -445,6 +443,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t needed_use( std::int32_t server_tick );
 		std::int32_t made_by( const touch_t& touch );
 		std::int32_t player_target( std::int32_t first );
+		std::int32_t ahead_target( );
 
 		// it sets off for them, turns back when they make it after all, and goes on where it was. false when the game
 		// refuses a placement. it does so after its run's end too.
@@ -455,6 +454,8 @@ namespace p2sr::recorded_partner {
 		bool     stands_for_nobody( );
 		bool     catch_up( std::int32_t server_tick, const vector_t& at );
 		void     leave_out( std::int32_t tick, std::int32_t server_tick );
+		bool     still_theirs( );
+		bool     lost( const partner_outcome_t& outcome );
 		follow_t after_end( std::int32_t server_tick, const vector_t& at );
 
 		// -- the way there (way_back.cpp) --
