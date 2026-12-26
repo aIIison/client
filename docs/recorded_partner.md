@@ -598,7 +598,8 @@ up again comes first ("The fall").
 - **A savestate** made on the way is one of a P that fell: loaded, it lies there and sets off again. Its number of tries
   is kept. One made while it was unseen says so, as the game brings it back unseen: the load shows it.
 
-`tests/game/partner_recover_fall.cfg` takes a portal from under Orange's jump on Team Retrieval. It hasn't been run yet.
+`tests/game/partner_recover_fall.cfg` takes a portal from under Orange's jump on Team Retrieval. It goes back, shoots them again
+and finishes.
 
 ## The session
 
