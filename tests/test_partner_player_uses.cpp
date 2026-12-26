@@ -844,7 +844,7 @@ namespace p2sr::tests {
 			rig.make_it( );
 			rig.play( 600 );
 			const bool waits = stands_at( rig, 750 );
-			rig.at( { 1500.0f, 1000.0f, 0.0f } );
+			rig.at( { 1600.0f, 1000.0f, 0.0f } );
 			const std::int32_t on = rig.play_to( way_phase_t::fades_out, 200 );
 
 			return expect( stands, "it doesn't stand at the later door" ) &&
