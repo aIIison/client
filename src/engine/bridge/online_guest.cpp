@@ -81,8 +81,8 @@ namespace p2sr {
 			return "your partner's connection wasn't found";
 
 		if( !m_UpdateAcknowledgedFramecount.installed( ) &&
-		    !m_UpdateAcknowledgedFramecount.install_on_top_in_object< &UpdateAcknowledgedFramecount >(
-		        &guest->UpdateAcknowledgedFramecount ) )
+		    !m_UpdateAcknowledgedFramecount.install< &UpdateAcknowledgedFramecount >(
+		        &guest->UpdateAcknowledgedFramecount, sdk::engine( ) ) )
 			return "your partner's connection couldn't be followed";
 
 		return nullptr;

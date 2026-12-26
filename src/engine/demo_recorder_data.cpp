@@ -7,6 +7,7 @@
 #include "engine/client_state.h"
 #include "engine/demo.h"
 #include "engine/engine.h"
+#include "game_modules.h"
 #include "os.h"
 #include "savestates/savestates.h"
 #include "text.h"
@@ -64,7 +65,7 @@ namespace p2sr {
 		// all the hook needs is there before it goes in.
 		m_instance = this;
 
-		if( !m_RecordCustomData.install_on_top_in_object< &RecordCustomData >( &recorder->RecordCustomData ) ) {
+		if( !m_RecordCustomData.install< &RecordCustomData >( &recorder->RecordCustomData, sdk::engine( ) ) ) {
 			m_instance = nullptr;
 			return false;
 		}

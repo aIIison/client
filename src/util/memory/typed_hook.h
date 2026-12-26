@@ -46,6 +46,11 @@ namespace p2sr {
 			return !next( ) && m_parts.m_detour.install( function.m_address.as< void* >( ), function.m_prologue, ours );
 		}
 
+		// whether an entry of that module's still leads to the module's own function.
+		static bool unhooked( void** entry, const Module& module ) {
+			return module.contains( Address{ entry }, sizeof( void* ) ) && module.contains( Address{ *entry } );
+		}
+
 		// in a method table of that module.
 		bool replace_entry( void** entry, const Module& module, void* ours ) {
 			return module.contains( Address{ entry }, sizeof( void* ) ) && replace_entry( entry, ours );
@@ -122,33 +127,26 @@ namespace p2sr {
 		// the module they belong to.
 		template < callback_fn_t callback >
 		bool install( entry_t entry, const Module& module ) {
-			return unhooked( entry, module ) && install_on_top< callback >( entry, module );
+			return unhooked( entry.m_slot, module ) && install_on_top< callback >( entry, module );
 		}
 
-		// the same for a table whose entry somebody may have hooked before us: ours calls on to theirs.
+		// the same for an entry that another hook of ours has already: this one calls on to it.
 		template < callback_fn_t callback >
 		bool install_on_top( entry_t entry, const Module& module ) {
 			return replace_entry( entry.m_slot, module, reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
-		// in the method table that an object has now, which another plugin may have put there as a copy of its class's:
-		// only the function in it has to be the module's.
+		// in a method table that we made as a copy of its class's: only the function in it has to be the module's.
 		template < callback_fn_t callback >
 		bool install_in_object( entry_t entry, const Module& module ) {
 			return entry && module.contains( entry.function( ) ) &&
 			       replace_entry( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
 		}
 
-		// the same when that plugin may have put a function of its own in it: ours calls on to theirs.
-		template < callback_fn_t callback >
-		bool install_on_top_in_object( entry_t entry ) {
-			return entry && replace_entry( entry.m_slot, reinterpret_cast< void* >( &called_by_game< callback > ) );
-		}
-
-		// the same with a callback that also gets where the game's call of it returns to.
+		// in its class's method table, with a callback that also gets where the game's call of it returns to.
 		template < callback_from_fn_t callback >
 		bool install_with_caller( entry_t entry, const Module& module ) {
-			return unhooked( entry, module ) &&
+			return unhooked( entry.m_slot, module ) &&
 			       replace_entry( entry.m_slot, module, reinterpret_cast< void* >( &called_from< callback > ) );
 		}
 
@@ -173,11 +171,6 @@ namespace p2sr {
 
 	private:
 		using original_fn_t = function_pointer_t< return_t( object_t*, args_t... ) >;
-
-		static bool unhooked( entry_t entry, const Module& module ) {
-			return module.contains( Address{ entry.m_slot }, sizeof( void* ) ) &&
-			       module.contains( Address{ *entry.m_slot } );
-		}
 
 		// what the game calls: its calling convention outside, a plain function inside.
 		template < callback_fn_t callback >
@@ -244,11 +237,12 @@ namespace p2sr {
 		using entry_t       = slot_address_t< return_t( args_t..., ... ) >;
 		using callback_fn_t = function_pointer_t< return_t( object_t*, args_t..., ... ) >;
 
-		// in its class's method table, whose entry somebody may have hooked before us: ours calls on to theirs. false,
-		// changing nothing, when the entry isn't in the module it belongs to.
+		// in its class's method table. false, changing nothing, when the table's entry or the function in it isn't in
+		// the module they belong to.
 		template < callback_fn_t callback >
-		bool install_on_top( entry_t entry, const Module& module ) {
-			return replace_entry( entry.m_slot, module, reinterpret_cast< void* >( callback ) );
+		bool install( entry_t entry, const Module& module ) {
+			return unhooked( entry.m_slot, module ) &&
+			       replace_entry( entry.m_slot, module, reinterpret_cast< void* >( callback ) );
 		}
 
 		// what the function did before. does nothing and returns an empty value once the hook is out.

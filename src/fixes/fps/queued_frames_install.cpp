@@ -213,8 +213,6 @@ namespace p2sr {
 	}
 
 	bool QueuedFrames::hook( Address code, const Module& module ) {
-		// the object's method table may be a copy another plugin installed, so both functions are looked for in the one
-		// the engine actually calls through.
 		void** const methods     = vmt_of( m_materials );
 		const auto   begin_frame = &sdk::CMaterialSystem::BeginFrame;
 		void** const end_entry   = find_method( methods, code );
@@ -222,8 +220,8 @@ namespace p2sr {
 
 		// without the drain before ForceSingleThreaded a save can leave a frame in the private context, so the ring
 		// needs all three.
-		if( m_EndFrame.install_in_object< &EndFrame >( { end_entry }, module ) &&
-		    m_BeginFrame.install_in_object< &BeginFrame >( { begin_entry }, module ) &&
+		if( m_EndFrame.install< &EndFrame >( { end_entry }, module ) &&
+		    m_BeginFrame.install< &BeginFrame >( { begin_entry }, module ) &&
 		    m_ForceSingleThreaded.install< &ForceSingleThreaded >( &sdk::CMaterialSystem::ForceSingleThreaded ) )
 			return true;
 

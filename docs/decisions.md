@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · Hooks don't make room for other plugins
+**Decision:** the client hooks the game first and doesn't let other plugins load, so its hooks no longer go on top of
+somebody else's.
+**Means:** a method table's entry has to lead to the game's own function, or the hook stays out and its feature is off
+with the reason in `p2sr_status`. `install_on_top` stays for the two entries that two hooks of ours share
+([style.md](style.md), "The game's functions in one place").
+
 ### 2026-12-26 · maintainer · The mod SDK's package is named after the mod API
 **Decision:** a release's SDK package carries the mod API's version instead of the client's, as that is what a mod is
 built against.
