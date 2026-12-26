@@ -208,6 +208,20 @@ Locally, `scripts/build.ps1` uses a compiler cache too when `CMAKE_C_COMPILER_LA
 Without one, the standard library's headers are precompiled instead (`p2sr_precompile_headers` in
 `CMakeLists.txt`), which takes a third off a build on Windows and a fifth on Linux.
 
+## The oldest Linux it runs on
+
+The client starts on systems with glibc 2.35 or newer: Ubuntu 22.04, Linux Mint 21, Debian 12, and everything newer.
+A program asks for the glibc it was built against, and an older system's loader refuses it before our first line runs,
+so the player sees nothing at all. That is why CI doesn't build against its own system's libraries (#2012):
+
+- `scripts/linux_sysroot.sh` unpacks the 32-bit C and C++ libraries of Ubuntu 22.04 into a folder. The build takes it
+  from the variable `P2SR_SYSROOT` (`CMakePresets.json`). The compiler stays the CI system's.
+- The CTest `oldest_glibc` (`scripts/check_glibc.sh`) fails when `p2sr`, `p2sr_core.so` or `livesplit.so` asks for a
+  newer glibc, in CI and in a release.
+- CI then starts `p2sr` with nothing but those libraries around it, up to "Portal 2 wasn't found".
+
+Without `P2SR_SYSROOT`, `scripts/build.ps1` builds against the system's own libraries. Such a build is for that system.
+
 ## Cutting a release
 
 1. Make sure `main` has what should ship and its CI passed, and that the demo signing key is set

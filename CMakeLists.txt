@@ -424,6 +424,13 @@ if(UNIX)
   add_test(NAME get_script COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/test_get.sh)
 endif()
 
+# what CI builds starts on systems with this glibc or a newer one (scripts/linux_sysroot.sh). a build
+# against the system's own libraries runs on that system, so it isn't checked.
+if(UNIX AND CMAKE_SYSROOT)
+  add_test(NAME oldest_glibc COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/check_glibc.sh 2.35
+    $<TARGET_FILE:p2sr> $<TARGET_FILE:p2sr_core> $<TARGET_FILE:livesplit>)
+endif()
+
 # the native mod the mod loader's tests load (examples/mods/test_mod, task 2.9).
 add_library(test_mod MODULE examples/mods/test_mod/test_mod.c)
 set_target_properties(test_mod PROPERTIES PREFIX "" C_STANDARD 99 C_STANDARD_REQUIRED ON)
