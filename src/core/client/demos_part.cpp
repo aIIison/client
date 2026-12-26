@@ -29,6 +29,9 @@ namespace p2sr {
 		sources.m_counts     = member_callback< &Client::run, &RunPart::m_timer, &timer::Timer::counts >;
 		sources.m_run_counts = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::counts >;
 
+		// only the demo requested with the level can set its first tick.
+		sources.m_level_demo = member_callback< &Client::run, &RunPart::m_fullgame, &fullgame::Timer::expect_level_demo >;
+
 		// which maps are the run's.
 		sources.m_run_map = demos_callback< &DemosPart::in_run_map >;
 

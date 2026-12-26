@@ -1,3 +1,4 @@
+#include "cm_maps.h"
 #include "coop/coop_link.h"
 #include "coop_test_support.h"
 #include "events.h"
@@ -9,6 +10,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace p2sr::tests {
 	namespace {
@@ -135,7 +137,7 @@ namespace p2sr::tests {
 			player_t& guest = pair.m_guest;
 
 			// the host picks a category.
-			if( !host.m_fullgame.set_category( "coop_amc", false ) )
+			if( !host.m_fullgame.set_category( "coop_any", false ) )
 				return false;
 
 			// both load the first map.
@@ -149,7 +151,7 @@ namespace p2sr::tests {
 			guest.frame( 130 );
 			const bool started = guest.m_fullgame.following( ) &&
 			                     guest.m_fullgame.state( ) == timer::timer_state_t::running &&
-			                     text_is( guest.m_fullgame.category( ).m_id, "coop_amc" ) &&
+			                     text_is( guest.m_fullgame.category( ).m_id, "coop_any" ) &&
 			                     guest.m_fullgame.ticks( ) == 30;
 
 			// the next map: the host is back at tick 5, the guest only at 40.
@@ -190,7 +192,7 @@ namespace p2sr::tests {
 			const bool      finished = guest.m_fullgame.state( ) == timer::timer_state_t::finished &&
 			                      guest.m_fullgame.ticks( ) == 495 && guest.m_fullgame.split_count( ) == 2 &&
 			                      guest.m_fullgame.splits( )[ 1 ].m_split.m_ticks == 495 && guest.flush( ) &&
-			                      guest.m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) &&
+			                      guest.m_store.chamber( "mp_coop_start", "fullgame:coop_any", stats ) &&
 			                      stats.m_attempts == 1 && stats.m_finished == 1 && stats.m_pb_ticks == 495;
 
 			// what crossed.
@@ -228,6 +230,33 @@ namespace p2sr::tests {
 			pair.m_guest.load( map );
 		}
 
+		// jumping from the hub to the outro leaves no saved result for either player.
+		bool test_coop_incomplete_run( ) {
+			pair_t pair;
+			if( !pair.install( ) || !pair.m_host.m_fullgame.set_category( "coop_amc", false ) )
+				return false;
+
+			pair.m_host.load( "mp_coop_start" );
+			pair.m_guest.load( "mp_coop_start" );
+			pair.m_host.m_fullgame.start( 0 );
+			pair.deliver_all( );
+			next_map( pair, "mp_coop_lobby_3" );
+			pair.deliver_all( );
+			next_map( pair, "mp_coop_paint_longjump_intro" );
+			pair.deliver_all( );
+			pair.m_host.m_fullgame.end_rule( 0, 200 );
+			pair.deliver_all( );
+
+			for( player_t* player : { &pair.m_host, &pair.m_guest } ) {
+				chamber_stats_t stats{ };
+				if( player->m_fullgame.state( ) != timer::timer_state_t::finished || !player->m_fullgame.skipped_map( ) ||
+				    !player->flush( ) || player->m_store.chamber( "mp_coop_start", "fullgame:coop_amc", stats ) )
+					return false;
+			}
+
+			return true;
+		}
+
 		// the host's run of 71 splits on a guest of protocol: every line the host sends is one the guest reads. it has
 		// the host's time on each map, and finishes with the host's time and kept splits.
 		bool long_run_follows( std::int32_t protocol, std::size_t kept ) {
@@ -246,11 +275,20 @@ namespace p2sr::tests {
 			host.m_fullgame.start( 100 );
 			pair.deliver_all( );
 
-			// 70 maps more.
-			bool same{ true };
+			// 70 more maps, including every chamber of the main courses. revisit the hub
+			// and Doors before continuing to the last map.
+			std::vector< const char* > route;
+			for( const cm_map_t& map : cm_maps ) {
+				if( map.m_mode == cm_mode_t::coop && map.m_chapter <= 5 )
+					route.push_back( map.m_file );
+			}
 
-			for( std::int32_t map = 0; map < 70; ++map ) {
-				next_map( pair, map % 2 == 0 ? "mp_coop_doors" : "mp_coop_race_2" );
+			while( route.size( ) < 70 )
+				route.insert( route.begin( ), route.size( ) % 2 ? "mp_coop_lobby_3" : "mp_coop_doors" );
+
+			bool same{ true };
+			for( const char* map : route ) {
+				next_map( pair, map );
 				pair.deliver_all( );
 				host.frame( 70 );
 				guest.frame( 70 );
@@ -820,6 +858,7 @@ namespace p2sr::tests {
 		    { "coop fullgame lines", test_coop_fullgame_lines },
 		    { "coop fullgame run", test_coop_fullgame_run },
 		    { "coop fullgame long run", test_coop_fullgame_long_run },
+		    { "coop fullgame incomplete run", test_coop_incomplete_run },
 		    { "coop fullgame unreadable", test_coop_fullgame_unreadable },
 		    { "coop fullgame reorder", test_coop_fullgame_reorder },
 		    { "coop fullgame resume", test_coop_fullgame_resume },

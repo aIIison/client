@@ -178,6 +178,9 @@ namespace p2sr::demos {
 
 		// a line for the player, on the game thread. may be null.
 		void ( *m_notice )( void* context, const char* text ){ };
+
+		// a new recording requested at level start, before its first tick arrives.
+		void ( *m_level_demo )( void* context, const char* name ){ };
 	};
 
 	class Demos {

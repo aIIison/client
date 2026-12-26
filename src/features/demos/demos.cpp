@@ -476,6 +476,9 @@ namespace p2sr::demos {
 
 		if( !m_recording ) {
 			begin_recording( );
+			if( m_recording && m_sources.m_level_demo )
+				m_sources.m_level_demo( m_sources.m_context, m_name.c_str( ) );
+
 			return;
 		}
 

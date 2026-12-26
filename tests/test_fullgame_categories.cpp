@@ -543,6 +543,7 @@ namespace p2sr::tests {
 			// counts from the rule, as the demo's share of the run does.
 			rig.load( "sp_a1_intro1", 98 );
 			rig.frame( 121 );
+			rig.m_timer.expect_level_demo( "intro1" );
 			rig.m_events.dispatch( demo_start_event_t{ "intro1", 102 } );
 			rig.input( "camera_intro", "TeleportToView", "", 184 );
 			rig.level_end( 574 );
@@ -554,11 +555,15 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro2", 94 );
 			rig.frame( 128 );
 			const std::int32_t before = rig.m_timer.ticks( );
+			rig.m_timer.expect_level_demo( "intro2" );
 			rig.m_events.dispatch( demo_start_event_t{ "intro2", 104 } );
 			rig.frame( 129 );
 			const bool held = before == 390 + 34 && rig.m_timer.ticks( ) == before;
 			rig.frame( 140 );
 			const bool counting = rig.m_timer.ticks( ) == 390 + 36;
+			// neither another recording nor a duplicate start can discard elapsed play.
+			rig.m_events.dispatch( demo_start_event_t{ "later", 310 } );
+			rig.m_events.dispatch( demo_start_event_t{ "intro2", 405 } );
 			rig.level_end( 492 );
 			const bool second = rig.m_timer.ticks( ) == 390 + 388;
 
@@ -566,6 +571,7 @@ namespace p2sr::tests {
 			// count from their demos too.
 			rig.load( "sp_a4_finale4", 90 );
 			const bool split = split_is( rig.m_timer, 1, "Portal Carousel", 778 );
+			rig.m_timer.expect_level_demo( "finale4" );
 			rig.m_events.dispatch( demo_start_event_t{ "finale4", 100 } );
 			rig.input( "@glados", "RunScriptCode", "BBPortalPlaced()", 400 );
 			const bool finished = rig.m_timer.state( ) == timer::timer_state_t::finished &&
@@ -582,6 +588,32 @@ namespace p2sr::tests {
 				             static_cast< int >( rig.m_timer.ticks( ) ) );
 
 			return first && held && counting && second && split && finished && idle;
+		}
+
+		// a late first recording, a pending start from the previous level and a recording that arrives
+		// after the start input all leave elapsed ticks alone.
+		bool test_fullgame_late_demo( ) {
+			fullgame_rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			rig.load( "sp_a1_intro1", 98 );
+			rig.m_timer.expect_level_demo( "intro1" );
+			rig.input( "camera_intro", "TeleportToView", "", 184 );
+			rig.m_events.dispatch( demo_start_event_t{ "intro1", 250 } );
+			rig.level_end( 484 );
+			const bool first = rig.m_timer.ticks( ) == 300;
+
+			rig.load( "sp_a1_intro2", 10 );
+			rig.m_timer.expect_level_demo( "pending" );
+			rig.m_events.dispatch( demo_start_event_t{ "other", 80 } );
+			rig.level_end( 110 );
+			rig.load( "sp_a1_intro2", 20 );
+			rig.m_events.dispatch( demo_start_event_t{ "pending", 130 } );
+			rig.m_events.dispatch( demo_start_event_t{ "manual", 200 } );
+			rig.level_end( 220 );
+
+			return first && rig.m_timer.ticks( ) == 600;
 		}
 
 		// the coop level timing events, as the engine bridge fires them.
@@ -976,6 +1008,7 @@ namespace p2sr::tests {
 		    { "fullgame coop course start", test_fullgame_coop_course_start },
 		    { "fullgame coop fallback", test_fullgame_coop_fallback },
 		    { "fullgame demo ticks", test_fullgame_demo_ticks },
+		    { "fullgame late demo", test_fullgame_late_demo },
 		    { "fullgame wakeup pause", test_fullgame_wakeup_pause },
 		    { "fullgame categories", test_fullgame_categories },
 		    { "fullgame table", test_fullgame_table },

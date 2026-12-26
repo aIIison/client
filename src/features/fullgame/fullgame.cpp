@@ -216,8 +216,19 @@ namespace p2sr::fullgame {
 		on_level_end( event.m_tick );
 	}
 
+	void Timer::expect_level_demo( const char* name ) {
+		m_level_demo = name;
+	}
+
 	void Timer::demo_start_event( const demo_start_event_t& event ) {
-		on_demo_start( event.m_tick );
+		// the recorder waits for a full update. only its first file requested at level start
+		// can move the base; a later recording leaves all the play before it on the clock.
+		if( m_level_demo.empty( ) || !event.m_name || m_level_demo != event.m_name )
+			return;
+
+		m_level_demo.clear( );
+		if( own_run( ) && m_in_level && !m_category->m_coop && event.m_tick > m_level_base )
+			m_level_base = event.m_tick;
 	}
 
 	void Timer::coop_resume_event( const coop_level_resume_event_t& event ) {
@@ -237,6 +248,8 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_map_loaded( const char* map ) {
+		m_level_demo.clear( );
+
 		copy_text( m_map, map );
 		judge_map( );
 		apply_rules( );
@@ -254,9 +267,14 @@ namespace p2sr::fullgame {
 		if( ended )
 			end_fired( m_end_pending_index, m_end_pending_ticks );
 
+		// Any% allows glitch skips on a game transition. a direct load is still checked.
+		const bool allow_skip = m_from_transition && m_category->m_allow_skips;
+		m_from_transition     = false;
+
 		// a followed run is checked by the maps the guest sees.
 		if( running( ) && m_own_map ) {
-			m_skipped_map = m_skipped_map || skips_to( m_furthest_map, m_map );
+			if( !allow_skip && skips_to( m_furthest_map, m_map ) )
+				m_skipped_map = true;
 
 			if( furthest_map( *m_category, m_furthest_map, m_map ) == m_map )
 				copy_text( m_furthest_map, m_map );
@@ -292,6 +310,12 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_level_start( std::int32_t tick ) {
+		// a hub visit can start any course. keep the chambers already played across those visits.
+		if( running( ) && m_own_map && m_category->m_required_courses ) {
+			if( const cm_map_t* chamber = find_cm_map( m_map ) )
+				m_visited[ chamber - cm_maps ] = true;
+		}
+
 		// a followed run counts from the host's count for this level when it came during the load, else on one of
 		// the run's maps from here on the guest's own until it does.
 		if( m_following && running( ) ) {
@@ -312,8 +336,11 @@ namespace p2sr::fullgame {
 	}
 
 	void Timer::on_level_end( std::int32_t tick ) {
+		m_level_demo.clear( );
+
 		// the next level gets its own resume and transition. a coop level left without its transition (a
 		// restart, a disconnect) stops counting here, as any level does, and doesn't lead on.
+		m_from_transition = m_transitioned && running( ) && m_own_map;
 		const bool led_on = m_transitioned || !coop_rules( );
 		m_resumed         = false;
 		m_transitioned    = false;
@@ -334,6 +361,9 @@ namespace p2sr::fullgame {
 		}
 
 		if( running( ) && m_in_level && m_own_map ) {
+			if( m_sources.m_state )
+				check_setup( *m_sources.m_state );
+
 			finish_level( tick );
 
 			// what the run counted paused on Wakeup, for verifiers.
@@ -355,17 +385,6 @@ namespace p2sr::fullgame {
 			m_end_pending_index = end;
 			m_end_pending_ticks = m_ticks;
 		}
-	}
-
-	void Timer::on_demo_start( std::int32_t tick ) {
-		// a followed run is the host's time, and a coop level by the rules counts from its resume.
-		if( !own_run( ) || !m_in_level || coop_rules( ) )
-			return;
-
-		// the rules time a run by its demos, and a recording that begins with the level has its first tick a
-		// few ticks after the level start (the recorder waits for a full update): those ticks are in no demo.
-		if( tick > m_level_base )
-			m_level_base = tick;
 	}
 
 	void Timer::on_mode( run_mode_t mode ) {
@@ -400,8 +419,7 @@ namespace p2sr::fullgame {
 
 		// the badge while a map is played; loads are left out, as run mode leaves them out of what a run had
 		// (Solo Co-op's sv_cheats can't be told apart between maps).
-		if( m_sources.m_not_legal && state.m_map[ 0 ] && !state.m_loading )
-			m_not_legal |= m_sources.m_not_legal( m_sources.m_not_legal_context );
+		check_setup( state );
 
 		// a followed run is the host's time: only in-level ticks from its count, whatever the guest's own
 		// loads and settings.
@@ -417,14 +435,16 @@ namespace p2sr::fullgame {
 			return;
 
 		// a map left to the menu didn't lead on.
-		if( at_menu( state ) )
-			m_end_pending = false;
+		if( at_menu( state ) ) {
+			m_end_pending     = false;
+			m_from_transition = false;
+		}
 
 		add_frame_time( state, frame_time );
 		m_load_tail = false;
 
 		// the live time holds still rather than step back when a level's count moves to its demo's first
-		// tick (on_demo_start).
+		// tick (demo_start_event).
 		m_ticks = std::max( m_ticks, run_ticks( state.m_tick ) );
 	}
 
@@ -584,6 +604,12 @@ namespace p2sr::fullgame {
 			end( attempt_result_t::reset, m_ticks );
 	}
 
+	// a start or finish input can arrive between two frame events.
+	void Timer::check_setup( const game_state_t& state ) {
+		if( m_sources.m_not_legal && state.m_map[ 0 ] && !state.m_loading )
+			m_not_legal |= m_sources.m_not_legal( m_sources.m_not_legal_context );
+	}
+
 	void Timer::start( std::int32_t tick ) {
 		// a death or a save reload on the first map fires the start rule again; starting over is the reset
 		// key's.
@@ -602,7 +628,16 @@ namespace p2sr::fullgame {
 		m_ends_fired            = 0;
 		m_not_legal             = 0;
 		m_skipped_map           = false;
-		m_run_id                = m_host_run_id == run_id_t{ } ? new_run_id( ) : m_host_run_id;
+		m_from_transition       = false;
+		m_visited.reset( );
+		m_run_id = m_host_run_id == run_id_t{ } ? new_run_id( ) : m_host_run_id;
+
+		if( m_sources.m_state )
+			check_setup( *m_sources.m_state );
+
+		// an explicit start input takes precedence even if the recorder is still waiting.
+		if( start_rule( *m_category, *m_start_choice ).m_kind == rule_kind_t::entity )
+			m_level_demo.clear( );
 
 		// the rules time a save start, and chapter 6, from a fixed time.
 		m_state       = timer::timer_state_t::running;
@@ -670,8 +705,27 @@ namespace p2sr::fullgame {
 		end( attempt_result_t::finished, ticks );
 	}
 
+	bool Timer::missing_chambers( ) const noexcept {
+		if( !m_category->m_required_courses )
+			return false;
+
+		for( std::size_t i = 0; i < cm_map_count; ++i ) {
+			const cm_map_t& map = cm_maps[ i ];
+			if( map.m_mode == cm_mode_t::coop && map.m_chapter <= m_category->m_required_courses && !m_visited[ i ] )
+				return true;
+		}
+
+		return false;
+	}
+
 	void Timer::end( attempt_result_t result, std::int32_t ticks ) {
 		const bool finished = result == attempt_result_t::finished;
+
+		if( m_in_level && m_sources.m_state )
+			check_setup( *m_sources.m_state );
+
+		if( finished && missing_chambers( ) )
+			m_skipped_map = true;
 
 		m_ticks = ticks;
 		m_state = finished ? timer::timer_state_t::finished : timer::timer_state_t::idle;

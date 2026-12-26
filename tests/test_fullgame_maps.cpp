@@ -858,6 +858,99 @@ namespace p2sr::tests {
 			return joined && next && again && rig.m_timer.skipped_map( ) && rig.m_timer.following( );
 		}
 
+		// a gap after a game's transition, then another after a direct load.
+		bool test_fullgame_any_transition( ) {
+			fullgame_rig_t rig;
+			if( !rig.install( nullptr ) || !rig.m_timer.set_category( "coop_any", false ) )
+				return false;
+
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.load( "mp_coop_start", 0 );
+			rig.input( "teleport_start", "Enable", "", 1 );
+			rig.level_end( 20 );
+			rig.load( "mp_coop_doors", 0 );
+			transition( rig, 30 );
+			rig.level_end( 40 );
+			rig.load( "mp_coop_laser_2", 0 );
+			const bool allowed = running( rig ) && rig.m_timer.counts( );
+			rig.level_end( 50 );
+			rig.load( "mp_coop_teambts", 0 );
+
+			return allowed && rig.m_timer.skipped_map( );
+		}
+
+		// visit a course from the hub and fire either outro on its own map.
+		void play_course( fullgame_rig_t& rig, int course, const char* omit ) {
+			rig.load( "mp_coop_lobby_3", 0 );
+			rig.level_end( 10 );
+			for( const cm_map_t& map : cm_maps ) {
+				if( map.m_mode != cm_mode_t::coop || map.m_chapter != course || std::strcmp( map.m_file, omit ) == 0 )
+					continue;
+
+				rig.load( map.m_file, 0 );
+				rig.input( "movie_outro", "PlayMovieForAllPlayers", "", 10 );
+				rig.input( "vault-movie_outro", "PlayMovieForAllPlayers", "", 20 );
+				rig.level_end( 30 );
+			}
+		}
+
+		bool coop_finish( const char* category, bool six_first, const char* omit ) {
+			fullgame_rig_t rig;
+			rig.m_events.set_available( event_t::coop_level_resume, false );
+			rig.m_events.set_available( event_t::coop_level_transition, false );
+			if( !rig.install( nullptr ) || !rig.m_timer.set_category( category, false ) )
+				return false;
+
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.load( "mp_coop_start", 0 );
+			rig.input( "teleport_start", "Enable", "", 1 );
+			rig.level_end( 20 );
+
+			if( six_first )
+				play_course( rig, 6, omit );
+
+			for( int course = 1; course <= 5; ++course )
+				play_course( rig, course, omit );
+
+			if( !six_first && std::strcmp( category, "coop_all" ) == 0 )
+				play_course( rig, 6, omit );
+
+			const bool skipped = omit[ 0 ] && std::strcmp( category, "coop_any" ) != 0;
+			return rig.m_timer.state( ) == timer_state_t::finished && rig.m_timer.skipped_map( ) == skipped &&
+			       rig.m_timer.counts( ) != skipped;
+		}
+
+		bool test_fullgame_required_courses( ) {
+			// the hub used to hide the missing first chamber of a course.
+			for( const char* id : { "coop_amc", "solo", "coop_any", "coop_all" } )
+				if( !coop_finish( id, false, "" ) || !coop_finish( id, false, "mp_coop_doors" ) )
+					return false;
+
+			return coop_finish( "coop_all", true, "" ) && coop_finish( "coop_all", true, "mp_coop_separation_1" );
+		}
+
+		// the setup can change just for a start or finish input between frames.
+		bool test_fullgame_boundary_checks( ) {
+			fullgame_rig_t rig;
+			if( !rig.install( nullptr ) )
+				return false;
+
+			rig.load( "sp_a1_intro1", 0 );
+			rig.m_not_legal = 1;
+			rig.m_timer.start( 10 );
+			rig.m_not_legal = 0;
+			rig.frame( 20 );
+			const bool start      = rig.m_timer.not_legal( ) == 1;
+			rig.m_state.m_loading = true;
+			rig.m_not_legal       = 2;
+			rig.frame( 30 );
+			rig.m_state.m_loading = false;
+			rig.m_not_legal       = 4;
+			rig.m_timer.end_rule( 0, 40 );
+
+			return start && rig.m_timer.not_legal( ) == 5 && !rig.m_timer.counts( );
+		}
+
 		constexpr test_t tests[]{
 		    { "fullgame run maps", test_fullgame_run_maps },
 		    { "fullgame leads to", test_fullgame_leads_to },
@@ -878,6 +971,9 @@ namespace p2sr::tests {
 		    { "fullgame waiting status", test_fullgame_waiting_status },
 		    { "fullgame practice elsewhere", test_fullgame_practice_elsewhere },
 		    { "fullgame routes", test_fullgame_routes },
+		    { "fullgame any transition", test_fullgame_any_transition },
+		    { "fullgame required courses", test_fullgame_required_courses },
+		    { "fullgame boundary checks", test_fullgame_boundary_checks },
 		    { "fullgame skipped finish", test_fullgame_skipped_finish },
 		    { "fullgame skipped guest", test_fullgame_skipped_guest },
 		};
