@@ -143,6 +143,12 @@ namespace p2sr {
 		// the map that runs was started from the page.
 		bool from_workshop_page( ) const;
 
+		// whether the map is on this PC, by its name as the game starts it.
+		bool workshop_map_here( const char* map ) const;
+
+		// one of the game's coop maps, or a workshop map known to be for two players.
+		bool coop_map( const char* map ) const;
+
 		void next_workshop_map( workshop::next_map_t& next ) const;
 		bool play_next_workshop_map( );
 		bool start_next_workshop_map( const char* map, const char* );

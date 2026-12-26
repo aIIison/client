@@ -252,7 +252,12 @@ namespace p2sr {
 	// -- starting Solo Co-op --
 
 	bool CoopPart::start_solo_coop( const char* map, bool challenge ) {
-		if( !map || !cm::coop_map( map ) )
+		if( !map || !m_client->menus( ).coop_map( map ) )
+			return false;
+
+		// a workshop map has no challenge mode, and its file may be gone.
+		const bool official = cm::coop_map( map );
+		if( !official && ( challenge || !m_client->menus( ).workshop_map_here( map ) ) )
 			return false;
 
 		const game_state_t& state = m_client->game_state( );
@@ -275,6 +280,16 @@ namespace p2sr {
 		m_client->game( ).m_engine.challenge_at_level_init( map, challenge );
 
 		return true;
+	}
+
+	// the game tells a coop map by its name, which a workshop map doesn't have. what was told goes with the next map.
+	void CoopPart::prepare_level( const char* map ) {
+		const bool coop = m_client->menus( ).m_workshop_here.coop( map );
+
+		if( coop || m_community_coop )
+			m_client->game( ).m_engine.set_community_coop( coop );
+
+		m_community_coop = coop;
 	}
 
 	// -- the match session's keeping --

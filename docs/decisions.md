@@ -24,6 +24,17 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer's agent, on the maintainer's behalf · Coop workshop maps
+**Decision:** the client plays coop workshop maps, alone in split screen and with a partner. The lobby hosts one as the
+game's own `coop_community` session and sends only what a stock host sends, so a stock partner's game gets the map by
+itself. The lobby stays private, by invite only. A partner with the client gets the map with one press, and nothing is
+downloaded before it. If the partner leaves, cancels or Steam doesn't deliver, both lobbies say so. The time, PB and
+demos follow the rules of a single player workshop map, in a category of their own.
+**Means:** issue 1909, in four changes: the map's path and Solo Co-op, the Workshop page, the lobby, the end. With the
+last one, "Coop maps have neither a time nor a panel" (2026-12-25) ends. The client's folder of maps stays a search path
+in coop for a workshop map only ([re/coop.md](re/coop.md), rule 6). Restart in a coop workshop map restarts the level,
+whatever Full game category is picked.
+
 ### 2026-12-26 · maintainer · A full game run's demos tell how the run really ended
 **Decision:** a level's end no longer ends a full game or chapter run in its demos' data. The run's finish or reset is
 there once, as the live timer has it, and only a finished run has a result: in its last demo, with the timer's splits and

@@ -416,7 +416,7 @@ namespace p2sr::tests {
 			return plans( plan_reset( menu, c.chapter, c.fresh, true ), reset_kind_t::start_map, "sp_a2_laser_intro" );
 		}
 
-		// a workshop map played alone restarts as a level, whatever category is picked, also without a fullgame timer.
+		// a workshop map restarts as a level, alone and in coop, whatever category is picked, also without a fullgame timer.
 		bool workshop_plans( const plan_choices_t& c ) {
 			game_state_t workshop{ };
 			copy_text( workshop.m_map, "workshop/1789036384593120/1737396944" );
@@ -426,16 +426,15 @@ namespace p2sr::tests {
 			    !plans( plan_reset( workshop, nullptr, nullptr ), reset_kind_t::chamber, "restart_level" ) )
 				return false;
 
-			// in coop the category's run starts again, as in any other map.
 			workshop.m_coop_role = coop_role_t::host;
 
-			if( !plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::coop_map,
-			            fullgame::start_plan( *c.amc, *c.fresh ).m_map ) )
+			if( !plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::chamber, "mp_restart_level" ) )
 				return false;
 
+			// a guest asks the host for it.
 			workshop.m_coop_role = coop_role_t::guest;
 
-			return plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::host_run, nullptr );
+			return plans( plan_reset( workshop, c.amc, c.fresh ), reset_kind_t::host_level, "mp_restart_level" );
 		}
 
 		// what the restart key does in each place the player can be.

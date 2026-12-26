@@ -476,19 +476,19 @@ namespace p2sr {
 		// setups"). a spawn sets it afresh. false when the server doesn't run here or the field isn't found.
 		bool set_player_damage( std::int32_t player, std::uint8_t mode );
 
-		// a chapter run's setups on the server's local player, as srconfigs gives them
-		// through SAR (docs/re/map_triggers.md, "Chapter setups"): betsrighter takes no
-		// damage, the crouch fly has next to no gravity. false, with why, when it can't.
+		// a chapter run's setups on the server's local player, as srconfigs gives them through SAR (docs/re/map_triggers.md,
+		// "Chapter setups"): betsrighter takes no damage, the crouch fly next to no gravity. false, with why, if it can't.
 		bool give_chapter_setup( bool betsrighter, bool fly, const char*& why );
 
-		// starts a challenge mode run of the chamber the way the game's own menu does
-		// (docs/re/engine_events.md). while a map runs it leaves the map first and starts at
-		// the menu, a few frames later. false when that path wasn't found or map is empty.
+		// starts a challenge mode run of the chamber as the game's own menu does (docs/re/engine_events.md), in a map a few
+		// frames later, at the menu. false when that path wasn't found or map is empty.
 		bool start_challenge_mode( const char* map );
 
-		// every level init of map sets sv_bonus_challenge to challenge just before the original runs: a coop map
-		// started outside a challenge mode session has the end flags only if it is on by then. nullptr or "" ends that.
+		// every level init of map sets sv_bonus_challenge first, for a coop map's end flags; nullptr ends that.
 		void challenge_at_level_init( const char* map, bool challenge ) noexcept;
+
+		// the workshop map about to load is for two (docs/re/coop.md, "Coop workshop maps").
+		void set_community_coop( bool coop ) noexcept;
 
 		// start_challenge_mode can run.
 		bool can_start_challenge_mode( ) const noexcept {

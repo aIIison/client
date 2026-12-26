@@ -494,18 +494,47 @@ namespace p2sr::tests {
 			check( logged( ) == "+maps GAME;" );
 
 			// split screen: out with the load, and still out in its map.
-			paths.set_coop_load( true );
+			paths.load_began( "mp_coop_doors", true );
 			check( logged( ) == "-maps GAME;" );
 			state.m_splitscreen = true;
 			paths.follow( state, false );
-			paths.set_coop_load( false );
+			copy_text( state.m_map, "mp_coop_doors" );
+			paths.follow( state, false );
+			paths.load_ended( );
 			check( logged( ).empty( ) );
+
+			// from there to a coop workshop map: in with its load, and it stays through a restart, when no map is known.
+			paths.load_began( "workshop/5/map", false );
+			check( logged( ) == "+maps GAME;" );
+			copy_text( state.m_map, "workshop/5/map" );
+			paths.follow( state, false );
+			paths.load_ended( );
+			state.m_map[ 0 ] = '\0';
+			paths.follow( state, false );
+			check( logged( ).empty( ) );
+
+			// and out again with an official one.
+			copy_text( state.m_map, "mp_coop_race_2" );
+			paths.follow( state, false );
+			check( logged( ) == "-maps GAME;" );
+
+			// a change of level from there finds the map before its load begins.
+			paths.change_level( "mp_coop_doors" );
+			check( logged( ).empty( ) );
+			paths.change_level( "workshop/5/map" );
+			paths.follow( state, false );
+			paths.load_began( "workshop/5/map", false );
+			paths.follow( state, false );
+			check( logged( ) == "+maps GAME;" );
+			paths.load_began( "mp_coop_doors", true );
+			check( logged( ) == "-maps GAME;" );
+			state.m_map[ 0 ]    = '\0';
 			state.m_splitscreen = false;
 			paths.follow( state, true );
 			check( logged( ) == "+maps GAME;" );
 
 			// a coop map that couldn't load.
-			paths.set_coop_load( true );
+			paths.load_began( "mp_coop_doors", true );
 			paths.follow( state, true );
 			check( logged( ) == "-maps GAME;+maps GAME;" );
 

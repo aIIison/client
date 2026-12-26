@@ -1,5 +1,6 @@
 #include "menus_part.h"
 
+#include "challenge_mode/cm_model.h"
 #include "game_part.h"
 #include "part_callbacks.h"
 #include "run_part.h"
@@ -213,6 +214,14 @@ namespace p2sr {
 
 	bool MenusPart::start_workshop_map( const char* map, const char* ) {
 		return end_run_after( m_client->run( ).start_map( map, false ) );
+	}
+
+	bool MenusPart::workshop_map_here( const char* map ) const {
+		return workshop::map_is_here( Client::game_root( ), m_client->user_data( ) + "/workshop", map );
+	}
+
+	bool MenusPart::coop_map( const char* map ) const {
+		return cm::coop_map( map ) || ( map && m_workshop_here.coop( map ) );
 	}
 
 	bool MenusPart::from_workshop_page( ) const {

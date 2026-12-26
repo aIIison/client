@@ -260,8 +260,8 @@ The loading screen, HUD, pause menu, Demos screen and a map's end panel take the
 `MapDownload` (`map_download.cpp`) downloads one map at a time through Steam into `<user data>/workshop/`. Its worker
 (`own_files.cpp`) checks the finished file, gives it its place, and deletes the maps not played for longest once they
 take more than the setting allows. Meanwhile it fetches the map's picture and saves it beside the map, named as the game
-names its own. The game finds that folder as its last search path, but never in a coop session
-(`SearchPaths::use_workshop`; `MatchLobby` says when there is one).
+names its own. The game finds that folder as its last search path, but never in an official coop map
+(`SearchPaths::use_workshop`; `MatchLobby` says when there is a coop session).
 
 The page's Delete goes through `LocalMaps::delete_map` to `delete_map( )` in `own_files.cpp`: the map, its picture and
 their folder, if nothing else is in it. A map in the game's folder is never deleted; the page opens its folder instead.

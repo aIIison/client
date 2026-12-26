@@ -15,7 +15,6 @@
 #include "text.h"
 #include "tools_part.h"
 #include "ui.h"
-#include "workshop/map_files.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -38,12 +37,6 @@ namespace p2sr {
 			return !challenge && find_transition_map( map );
 		}
 
-		// a single player map in a workshop folder; it has no challenge mode either.
-		bool can_start_workshop( const Client& client, const char* map, bool challenge ) {
-			return !challenge &&
-			       workshop::map_is_here( Client::game_root( ), client.user_data( ) + "/workshop", map );
-		}
-
 		bool same_map( const char* map, const char* other ) {
 			return map && std::strcmp( map, other ) == 0;
 		}
@@ -52,12 +45,12 @@ namespace p2sr {
 	// -- starting a map --
 
 	bool RunPart::start_map( const char* map, bool challenge ) {
-		// is it an official map, or a workshop map on this PC?
-		if( !can_start( map, challenge ) && !can_start_workshop( *m_client, map, challenge ) )
+		// is it an official map, or a workshop map on this PC? those have no challenge mode either.
+		if( !can_start( map, challenge ) && ( challenge || !m_client->menus( ).workshop_map_here( map ) ) )
 			return false;
 
 		EngineBridge& engine = m_client->game( ).m_engine;
-		const bool    coop   = cm::coop_map( map );
+		const bool    coop   = m_client->menus( ).coop_map( map );
 
 		// a coop map never starts in single player.
 		if( coop && !partner_ready( ) )
@@ -68,6 +61,10 @@ namespace p2sr {
 			forget_start_map( );
 			return true;
 		}
+
+		// changelevel looks for the map before its load begins.
+		if( coop )
+			engine.search_paths( ).change_level( map );
 
 		// changelevel keeps the partner. alone, the map is left first: a map command
 		// straight from a challenge mode session ends in a fatal error in client.dll.

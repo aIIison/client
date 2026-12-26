@@ -17,6 +17,10 @@ namespace p2sr {
 		bool fits( const char* folder, std::size_t size ) noexcept {
 			return folder && folder[ 0 ] && std::strlen( folder ) < size;
 		}
+
+		bool workshop_map( const char* map ) noexcept {
+			return map && starts_without_case( map, "workshop/" );
+		}
 	}
 
 	void SearchPaths::remove( ) {
@@ -93,18 +97,41 @@ namespace p2sr {
 		place_workshop( );
 	}
 
-	void SearchPaths::set_coop_load( bool coop ) {
-		m_coop_load = coop;
+	void SearchPaths::change_level( const char* map ) {
+		m_own_next = workshop_map( map );
+		place_workshop( );
+	}
+
+	void SearchPaths::load_began( const char* level, bool official_coop ) {
+		m_coop_load = official_coop;
+		m_own_next  = workshop_map( level );
+		place_workshop( );
+	}
+
+	void SearchPaths::load_ended( ) {
+		m_coop_load = false;
 		place_workshop( );
 	}
 
 	void SearchPaths::follow( const game_state_t& state, bool offline ) {
-		m_in_coop = state.m_coop_role != coop_role_t::none || state.m_splitscreen;
-		m_loading = state.m_loading;
+		const bool coop = state.m_coop_role != coop_role_t::none || state.m_splitscreen;
+		m_loading       = state.m_loading;
+
+		// between two maps it stays as it is: a guest learns the map's name only once it is in.
+		if( !coop )
+			m_in_coop = false;
+		else if( state.m_map[ 0 ] )
+			m_in_coop = !workshop_map( state.m_map );
+
+		// the workshop map is in.
+		if( workshop_map( state.m_map ) )
+			m_own_next = false;
 
 		// a load that failed never says that it ended.
-		if( offline )
+		if( offline ) {
 			m_coop_load = false;
+			m_own_next  = false;
+		}
 
 		place_workshop( );
 	}
@@ -120,8 +147,9 @@ namespace p2sr {
 
 	// in or out, as it should be now: out at once, but in only between two loads.
 	void SearchPaths::place_workshop( ) {
-		const bool wanted = !m_in_coop && !m_coop_session && !m_coop_load;
-		const bool waits  = wanted && m_loading;
+		const bool official = m_in_coop || m_coop_session || m_coop_load;
+		const bool wanted   = m_own_next || !official;
+		const bool waits    = wanted && m_loading;
 
 		if( !m_files || !m_workshop[ 0 ] || wanted == m_workshop_found || waits )
 			return;
@@ -132,6 +160,6 @@ namespace p2sr {
 			m_files->RemoveSearchPath( m_workshop, game_id );
 
 		m_workshop_found = wanted;
-		console_detail( "[p2sr] workshop: the client's own maps are %s\n", wanted ? "found" : "not found in coop" );
+		console_detail( "[p2sr] workshop: the client's own maps are %s\n", wanted ? "found" : "not found in the official coop maps" );
 	}
 }
