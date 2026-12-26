@@ -61,9 +61,6 @@ namespace p2sr {
 
 		// -- each row's menu: its values by place and its binds (settings_part.cpp) --
 
-		// what a row's binds call it: the setting's name, or the game option's.
-		std::string row_name( setting_id_t row ) const;
-
 		std::uint32_t row_offers( setting_id_t row );
 		bool          list_place( setting_id_t setting, std::size_t index, char* label, std::size_t size );
 		void          edit_place( setting_id_t setting, std::int32_t index );

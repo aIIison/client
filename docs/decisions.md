@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · Favourites in Settings, and its menu at the mouse
+**Decision:** a setting's right-click menu adds it to the favourites or removes it. The favourites have a page of their
+own, first in Settings' navigation: one plain list without headings, in the order they were added. The menu opens where
+the mouse is and never covers the setting it belongs to. Settings' searches look through descriptions too.
+**Means:** [#2004](https://github.com/aIIison/client/issues/2004): each favourite keeps its place on its own page, where
+the search and links lead. The page is there while it is empty, and says how to fill it. By keyboard the menu opens at
+the row's right end. The search on the keyboard picture, the one for a custom action's step and the one for rows of
+Session settings now read descriptions as well; the others did already.
+
 ### 2026-12-26 · maintainer · Select chamber never leaves the map
 **Decision:** the pause menu's Select chamber works everywhere as it does in challenge mode: the next map is picked over
 the paused one. It no longer leaves for the Practice screen or the Workshop page, as it did since 2026-12-10.

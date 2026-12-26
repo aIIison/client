@@ -74,6 +74,7 @@ namespace p2sr::tests {
 		    hud_updates_tests,
 		    settings_screen_tests,
 		    settings_search_tests,
+		    settings_favourites_tests,
 		    settings_pages_tests,
 		    colour_picker_tests,
 		    menu_screen_tests,

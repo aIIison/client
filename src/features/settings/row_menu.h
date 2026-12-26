@@ -9,9 +9,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// a Settings row's menu, opened by right-click or Shift+Enter: "By place" (place_editor.h), "Only
-// in" (where a custom action acts) and "Bind". the open menu is a key capture (screen_input.h). a
-// condition keeps it open; a place or a bind closes it and hands over. game thread.
+// a Settings row's menu, opened by right-click or Shift+Enter: Favourites, "By place" (place_editor.h), "Only in"
+// (where a custom action acts) and "Bind". the open menu is a key capture (screen_input.h). a condition keeps it open;
+// anything else closes it, and a place or a bind hands over. game thread.
 namespace p2sr::settings {
 	// one entry as RML binds it ({{ item.label }}).
 	struct row_menu_item_t {
@@ -26,6 +26,7 @@ namespace p2sr::settings {
 	public:
 		static constexpr std::size_t  max_items{ 28 };
 		static constexpr std::int32_t no_owner{ -1 };
+		static constexpr float        no_x{ -1.0f };
 
 		// what the rows behind the menu do; setting is the row's id.
 		struct source_t {
@@ -40,6 +41,9 @@ namespace p2sr::settings {
 
 			// one was picked (its index), or Add a place (-1): the place editor opens.
 			void ( *m_edit_place )( void* context, setting_id_t setting, std::int32_t index );
+
+			// the row goes on the Favourites page, or off it.
+			void ( *m_favourite )( void* context, setting_id_t setting );
 
 			// a bind kind was picked: whatever takes its key opens.
 			void ( *m_bind )( void* context, setting_id_t setting, bind_kind_t kind );
@@ -67,12 +71,13 @@ namespace p2sr::settings {
 			m_source = source;
 		}
 
-		// opens a row's menu (closing another one); false for a row without one.
-		bool open( setting_id_t setting );
+		// opens a row's menu (closing another one), its left edge at x on the screen, or under the row's controls;
+		// false for a row without one.
+		bool open( setting_id_t setting, float x = no_x );
 		void close( );
 
-		// a mouse button went down on a row: the right one (1) opens its menu.
-		void press( setting_id_t setting, std::int32_t button );
+		// a mouse button went down on a row at x: the right one (1) opens its menu there.
+		void press( setting_id_t setting, std::int32_t button, float x = no_x );
 
 		// the mouse over an entry highlights it; a click picks it.
 		void hover( std::size_t index );
@@ -105,6 +110,7 @@ namespace p2sr::settings {
 		// what an entry does.
 		enum class action_t : std::uint8_t {
 			heading,
+			favourite,
 			anywhere,
 			condition,
 			place,
@@ -132,6 +138,7 @@ namespace p2sr::settings {
 		bool        checked( const entry_t& entry, condition_t condition ) const noexcept;
 
 		// what a picked entry does.
+		void turn_favourite( );
 		void set_condition( condition_t condition, std::size_t index );
 		void edit_place( std::int32_t place );
 		void bind_key( bind_kind_t kind );
@@ -152,7 +159,8 @@ namespace p2sr::settings {
 		std::size_t                              m_count{ };
 		std::size_t                              m_highlighted{ };
 
-		// the row whose menu is open.
+		// the row whose menu is open, and where the mouse opened it.
 		std::int32_t m_owner{ no_owner };
+		float        m_x{ no_x };
 	};
 }

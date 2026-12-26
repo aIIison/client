@@ -1,8 +1,8 @@
 #pragma once
 
-// two elements that keep something in sight when the on attribute appears. <keep-in-view
-// data-attrif-on="row.selected"/> in a list row scrolls the row into view, smoothly. <keep-on-screen
-// data-attrif-on="open"/> in a popup shows it where it fits beside its button (popup_top), unseen until it is laid out.
+// two elements that act when data-attrif-on appears. <keep-in-view> in a list row scrolls the row into view, smoothly.
+// <keep-on-screen> in a popup shows it where it fits beside its button (popup_top), unseen until it is laid out; with
+// an x attribute that isn't negative, from there on the screen (popup_left).
 namespace p2sr {
 	// updates until something made or changed in this update is laid out: it
 	// has its place only in the next one.
@@ -17,4 +17,7 @@ namespace p2sr {
 	// never above the top margin.
 	float popup_top( float anchor_top, float below_top, float gap, float height, float view_height,
 	                 float margin ) noexcept;
+
+	// where the left edge of a popup opened at x goes: there, or as far right as it fits.
+	float popup_left( float x, float width, float view_width, float margin ) noexcept;
 }

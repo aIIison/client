@@ -111,6 +111,8 @@ namespace p2sr::settings {
 		row.m_kind   = static_cast< std::int32_t >( row_kind_t::setting );
 		row.m_slider = listed.m_shown_as == shown_as_t::slider || listed.m_shown_as == shown_as_t::advanced_slider;
 
+		row.m_favourite = favourite( listed.m_id );
+
 		// a game option, or a setting.
 		if( game_row( listed.m_id ) )
 			add_game_row( row, listed.m_id );
@@ -173,6 +175,8 @@ namespace p2sr::settings {
 		// its menu, or a tool's buttons; both when they stand beside its own switch.
 		if( m_row_menu && ( !tool || tool->m_beside ) )
 			row.m_menu = m_row_menu( m_row_menu_context, setting, row.m_tag, sizeof( row.m_tag ) ) != 0;
+		if( can_be_favourite( setting ) )
+			row.m_menu = true;
 		if( tool )
 			fill_tool( row, *tool );
 
@@ -354,6 +358,10 @@ namespace p2sr::settings {
 
 		tag[ 0 ] = '\0';
 
+		std::uint32_t star{ };
+		if( can_be_favourite( setting ) )
+			star = favourite( setting ) ? row_offer::remove_favourite : row_offer::add_favourite;
+
 		// a game option: two values for a key, and values by place where the client keeps it.
 		if( game_row( setting ) ) {
 			value_row_t         number{ };
@@ -361,10 +369,10 @@ namespace p2sr::settings {
 			const bool          bindable = m_game_rows && m_game_rows->value_row( option_of( setting ), number );
 			const std::uint32_t places   = kept == invalid_setting ? 0 : offers( kept, tag, size ) & row_offer::places;
 
-			return places | ( bindable ? row_offer::value_bind : 0 );
+			return star | places | ( bindable ? row_offer::value_bind : 0 );
 		}
 
-		return m_row_menu ? m_row_menu( m_row_menu_context, setting, tag, size ) : 0;
+		return star | ( m_row_menu ? m_row_menu( m_row_menu_context, setting, tag, size ) : 0 );
 	}
 
 	// -- the tools' rows --

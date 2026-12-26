@@ -779,16 +779,26 @@ place-slot {
 	text-transform: none;
 }
 
-/* a row's menu (Key & conditions): the theme's dropdown list under
-   the row's controls, right-aligned with them; above them when there is no
-   room below (keep-on-screen). Its anchor is an empty box as tall as
-   the controls that takes no place among them. */
-.row-menu {
-	position: absolute;
-	top: 0dp;
-	bottom: 0dp;
-	right: 0dp;
+/* a favourite's star. */
+.row-star {
+	width: 14dp;
+	height: 14dp;
+	margin-left: 8dp;
+	vertical-align: middle;
+	image-color: #5B9DFF;
+}
+
+/* a row's menu (Favourites, Key & conditions): the theme's dropdown list under
+   the row, so the row stays in sight, and over it when there is no room below
+   (keep-on-screen). It opens where the mouse is across the row; by the
+   keyboard, at the row's right end. Its anchor is an empty box as tall as the
+   row, its padding too, that takes no place in it. */
+.setting > .row-menu {
+	position: relative;
+	align-self: stretch;
+	flex: 0 0 0dp;
 	width: 0dp;
+	margin: -6dp 0dp -6dp -16dp;
 }
 
 .row-menu-list {

@@ -39,6 +39,7 @@ namespace p2sr::settings {
 
 		model_binder_t bind{ ui, model, this };
 		bind.value( "menu_owner", m_owner );
+		bind.value( "menu_x", m_x );
 		bind.list( "menu_items", item_fields, m_items.data( ), m_count );
 		bind.event< &RowMenu::captured >( "menu_captured" );
 		bind.event< &RowMenu::hover >( "menu_hover" );
@@ -67,6 +68,10 @@ namespace p2sr::settings {
 		const auto          setting = static_cast< setting_id_t >( m_owner );
 		const std::uint32_t offers  = m_source.m_offers ? m_source.m_offers( m_source.m_context, setting ) : 0;
 		const condition_t   now     = condition( );
+		if( offers & row_offer::add_favourite )
+			add( action_t::favourite, "Add to favourites" );
+		if( offers & row_offer::remove_favourite )
+			add( action_t::favourite, "Remove from favourites" );
 		if( offers & row_offer::places )
 			add_places( );
 		if( offers & row_offer::conditions )
@@ -168,8 +173,9 @@ namespace p2sr::settings {
 
 	// -- opening and closing --
 
-	bool RowMenu::open( setting_id_t setting ) {
+	bool RowMenu::open( setting_id_t setting, float x ) {
 		m_owner = static_cast< std::int32_t >( setting );
+		m_x     = x;
 		fill( );
 		if( m_count == 0 ) {
 			m_owner = no_owner;
@@ -192,9 +198,9 @@ namespace p2sr::settings {
 		publish( );
 	}
 
-	void RowMenu::press( setting_id_t setting, std::int32_t button ) {
+	void RowMenu::press( setting_id_t setting, std::int32_t button, float x ) {
 		if( button == 1 )
-			open( setting );
+			open( setting, x );
 	}
 
 	// -- the keys --
@@ -280,6 +286,10 @@ namespace p2sr::settings {
 		case action_t::heading:
 			return;
 
+		case action_t::favourite:
+			turn_favourite( );
+			return;
+
 		case action_t::anywhere:
 			set_condition( only_in::anywhere, index );
 			return;
@@ -308,6 +318,14 @@ namespace p2sr::settings {
 			unbind( nullptr );
 			return;
 		}
+	}
+
+	void RowMenu::turn_favourite( ) {
+		const auto setting = static_cast< setting_id_t >( m_owner );
+		close( );
+
+		if( m_source.m_favourite )
+			m_source.m_favourite( m_source.m_context, setting );
 	}
 
 	// a condition flips and the menu stays, ticked as the row is now.
@@ -357,6 +375,7 @@ namespace p2sr::settings {
 
 		if( m_ui && m_model != invalid_model ) {
 			m_ui->dirty( m_model, "menu_owner" );
+			m_ui->dirty( m_model, "menu_x" );
 			m_ui->dirty( m_model, "menu_items" );
 		}
 	}

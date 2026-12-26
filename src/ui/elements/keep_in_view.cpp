@@ -24,6 +24,10 @@ namespace p2sr {
 		return std::max( view_height - margin - height, margin );
 	}
 
+	float popup_left( float x, float width, float view_width, float margin ) noexcept {
+		return std::max( std::min( x, view_width - margin - width ), margin );
+	}
+
 	namespace {
 		// a popup shows a little after its on attribute: it is measured in
 		// the first update it has a size, for this many.
@@ -33,6 +37,7 @@ namespace p2sr {
 		constexpr float edge_margin_dp{ 12.0f };
 
 		const Rml::String on_attribute{ "on" };
+		const Rml::String x_attribute{ "x" };
 
 		class KeepInView final : public Rml::Element {
 		public:
@@ -82,6 +87,7 @@ namespace p2sr {
 				// it is in its place, so it never jumps.
 				if( Rml::Element* popup = GetParentNode( ); popup && m_updates != 0 ) {
 					popup->RemoveProperty( Rml::PropertyId::Top );
+					popup->RemoveProperty( Rml::PropertyId::Left );
 					popup->SetProperty( Rml::PropertyId::Visibility, Rml::Property( Rml::Style::Visibility::Hidden ) );
 				}
 			}
@@ -133,6 +139,17 @@ namespace p2sr {
 				if( top != below_top )
 					popup.SetProperty( Rml::PropertyId::Top,
 					                   Rml::Property( popup.GetOffsetTop( ) + top - below_top, Rml::Unit::PX ) );
+
+				// across, where it was opened.
+				const float x = GetAttribute< float >( x_attribute, -1.0f );
+				if( x < 0.0f )
+					return;
+
+				const float width = popup.GetBox( ).GetSize( Rml::BoxArea::Border ).x;
+				const float left  = popup_left( x, width, static_cast< float >( screen->GetDimensions( ).x ), margin );
+				const float shift = left - popup.GetAbsoluteOffset( Rml::BoxArea::Border ).x;
+				popup.SetProperty( Rml::PropertyId::Left,
+				                   Rml::Property( popup.GetOffsetLeft( ) + shift, Rml::Unit::PX ) );
 			}
 
 			int m_updates{ };
