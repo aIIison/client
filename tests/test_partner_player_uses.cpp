@@ -143,6 +143,7 @@ namespace p2sr::tests {
 			std::int32_t m_was_at{ 600 };
 			double       m_blocks_from{ -1.0 };  // a light bridge is in its way for three ticks of its track from there
 			bool         m_flies{ };             // the game has it in the air
+			float        m_falls{ };             // how deep it falls
 
 			explicit try_rig_t( bool keeps, thing_kind_t kind = thing_kind_t::portals )
 			    : try_rig_t( try_run( touch_of( kind ), keeps ) ) {
@@ -204,6 +205,9 @@ namespace p2sr::tests {
 				player.m_grounded = !m_flies;
 				player.m_known    = true;
 				m_replay.set_watched( m_runner );
+
+				if( m_replay.fell( ) != body_reason_t::none && phase( ) == way_phase_t::none )
+					player.m_position.m_z -= m_falls;
 
 				const double beyond = m_replay.track( ) - m_blocks_from;
 				m_in_way            = m_blocks_from >= 0.0 && beyond >= 0.0 && beyond <= 2.0 ? light_bridge : -1;
@@ -732,6 +736,7 @@ namespace p2sr::tests {
 			touch.m_place = { 100.0f, 0.0f, 0.0f };
 			try_rig_t rig( jumping_run( touch ) );
 			block_jump( rig );
+			rig.m_falls = 900.0f;
 			rig.at( elsewhere );
 			const bool rests = rig.play_to( way_phase_t::rests, 3000 ) > 0 && rig.went( ) == 0;
 			rig.at( before_it );
