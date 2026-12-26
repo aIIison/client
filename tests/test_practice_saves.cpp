@@ -242,7 +242,7 @@ namespace p2sr::tests {
 			engine.m_timescale = 1.0f;
 			engine.m_rows      = false;
 			practice.savestate( 3, save, &collect, &engine );
-			if( !( engine.m_commands.empty( ) && engine.said( "savestates is switched off" ) ) )
+			if( !( engine.m_commands.empty( ) && engine.said( "Can't use savestates. The tool is switched off" ) ) )
 				return false;
 
 			engine.m_rows = true;

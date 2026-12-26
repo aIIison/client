@@ -549,7 +549,7 @@ namespace p2sr {
 		const output_t output{ print, context };
 
 		// the client itself.
-		output.line( "[p2sr] p2sr %s: %s, %s mode, run status %s%s", version( ), m_started ? "started" : "not started",
+		output.line( "[p2sr] p2sr %s: %s, %s mode, active features: %s%s", version( ), m_started ? "started" : "not started",
 		             run_mode_name( m_mode ), run_status_name( run_status( ) ), m_safe_mode ? ", safe mode" : "" );
 
 		output.line( "[p2sr]   user data  %s", m_user_data.empty( ) ? "(none)" : m_user_data.c_str( ) );
