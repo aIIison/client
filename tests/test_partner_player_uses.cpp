@@ -737,6 +737,7 @@ namespace p2sr::tests {
 			try_rig_t rig( jumping_run( touch ) );
 			block_jump( rig );
 			rig.m_falls = 900.0f;
+			rig.m_flies = true;
 			rig.at( elsewhere );
 			const bool rests = rig.play_to( way_phase_t::rests, 3000 ) > 0 && rig.went( ) == 0;
 			rig.at( before_it );
