@@ -24,6 +24,15 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · The hub plays as in a real run when practising AMC
+**Decision:** in an AMC practice session with the recorded partner the hub goes as in a real coop run: it reveals each
+course in turn, and the Hub 5 skip works.
+**Means:** Solo Co-op marks every course as finished when a level starts, so its hub shows no reveal. After that the
+session tells the running game which courses the run has finished so far. It changes only the running game, never the
+player's saved coop progress. This replaces the part of 2026-12-19 that ruled out setting coop progress; a session still
+doesn't start in the hub. `docs/recorded-partner-plan.md`, [#1419](https://github.com/aIIison/client/issues/1419) (the
+engine part) and [#1427](https://github.com/aIIison/client/issues/1427) (the session).
+
 ### 2026-12-26 · maintainer · The next pre-release waits for the Linux issues
 **Decision:** the next pre-release is made once every Linux issue is fixed.
 **Means:** the open ones are [#2013](https://github.com/aIIison/client/issues/2013) and
