@@ -377,8 +377,11 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		// never out of the runner's hands.
+		// never out of the runner's hands, nor from where they put it.
 		if( !m_exact && holds( 1 - m_slot, held.m_ours ) )
+			return;
+
+		if( recovers( ) && runner_had( held.m_ours ) )
 			return;
 
 		server_entity_t ours{ };
@@ -587,11 +590,17 @@ namespace p2sr::recorded_partner {
 		if( drop.m_ours == -2 )
 			find_drop( drop, path.m_position );
 
+		// the runner took it since, and put it down elsewhere.
+		if( recovers( ) && runner_had( drop.m_ours ) ) {
+			drop.m_checked = true;
+			return;
+		}
+
 		server_entity_t ours{ };
 		const bool      there = drop.m_ours >= 0 && m_sources.m_entity( m_sources.m_context, drop.m_ours, ours ) &&
 		                   carriable( ours.m_class );
 
-		if( drop.m_ours >= 0 && !there ) {
+		if( recovers( ) && drop.m_ours >= 0 && !there ) {
 			drop.m_ours = -1;
 
 			for( const partner_held_t& held : m_demo.m_held ) {

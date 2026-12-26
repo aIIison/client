@@ -419,6 +419,29 @@ namespace p2sr::tests {
 			       expect( rig.m_hand == next_cube, "it doesn't take the one that fell" ) && finishes( rig, "it doesn't finish" );
 		}
 
+		// one that falls while it is still on its way there waits for it, as far up as the run's was then.
+		bool test_waits_on_its_way( ) {
+			cube_rig_t rig( dropper_run( ) );
+			rig.play_to( 680 );
+			rig.dissolve( cube );
+			rig.m_replay.hold( 610, 400 );
+			rig.m_replay.go_back( 605 );
+			rig.play( 5 );
+			rig.put_cube( next_cube, { lies_at.m_x, lies_at.m_y, lies_at.m_z + 200.0f } );
+
+			for( std::int32_t count = 0; count < 60; ++count ) {
+				if( count < 20 )
+					rig.m_entities[ next_cube ].m_position.m_z -= 5.0f;
+
+				rig.play( 1 );
+			}
+
+			const float up = rig.m_entities[ next_cube ].m_position.m_z - lies_at.m_z;
+
+			return expect_number( rig.m_replay.whole_tick( ), 610, "it isn't on its way" ) &&
+			       expect( up > 100.0f && up < 200.0f, "the next one falls down without it" );
+		}
+
 		// the dropper gives one at its button's press alone: it presses that again, but not while the runner has a cube.
 		bool test_dropper_button( ) {
 			replay_demo_t demo = dropper_run( );
@@ -476,6 +499,22 @@ namespace p2sr::tests {
 			}
 
 			return true;
+		}
+
+		// they take it out of its hands and put it down, and its run carries it on and drops it.
+		bool test_runner_took_it( ) {
+			const vector_t theirs{ 900.0f, 900.0f, 0.0f };
+			cube_rig_t     rig;
+			rig.play_to( 680 );
+			rig.hold( -1 );
+			rig.runner_takes( cube );
+			rig.play( 5 );
+			rig.runner_takes( -1 );
+			rig.m_entities[ cube ].m_position = theirs;
+			rig.play( 900 );
+
+			return expect( apart( rig.m_entities[ cube ].m_position, theirs ) == 0.0f, "what they took is taken back" ) &&
+			       expect( rig.m_ends == 1 && rig.tries( ) == 0, "it goes back for what they took" );
 		}
 
 		// the first time too: they hold the one it is about to pick up.
@@ -759,8 +798,24 @@ namespace p2sr::tests {
 			       expect( apart( rig.m_entities[ next_cube ].m_position, rests_at ) < 1.0f, what );
 		}
 
+		// what it had waited before a save counts for nothing at another server tick.
+		bool loads_anew( ) {
+			cube_rig_t rig;
+			rig.play_to( 680 );
+			rig.dissolve( cube );
+			rig.play( 10 );
+			clock_save_t save{ };
+			rig.m_replay.save_clock( save );
+			rig.play( 100 );
+			rig.m_replay.load_clock( save );
+			rig.m_now += 5000;
+			rig.play( 5 );
+
+			return expect( rig.m_replay.way_back( ).m_phase == way_phase_t::none, "loaded much later, it goes back at once" );
+		}
+
 		bool test_savestates( ) {
-			return loads_at( 10, "saved as its cube is lost" ) && loads_at( 60, "saved on its way" ) &&
+			return loads_anew( ) && loads_at( 10, "saved as its cube is lost" ) && loads_at( 60, "saved on its way" ) &&
 			       loads_at( 150, "saved as it stands for the next one" );
 		}
 
@@ -774,6 +829,8 @@ namespace p2sr::tests {
 		    { "partner lost cube falls in step", test_falls_in_step },
 		    { "partner lost cube dropper button", test_dropper_button },
 		    { "partner lost cube runner has it", test_runner_has_it },
+		    { "partner lost cube runner took it", test_runner_took_it },
+		    { "partner lost cube waits on its way", test_waits_on_its_way },
 		    { "partner lost cube runner first", test_runner_first },
 		    { "partner lost cube runner brings", test_runner_brings },
 		    { "partner lost cube not there yet", test_not_there_yet },
