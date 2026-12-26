@@ -5,7 +5,7 @@
 	<link type="text/rcss" href="../../theme/components.rcss"/>
 	<link type="text/rcss" href="hud_element.rcss"/>
 	<!-- the held keys and buttons. its options show or hide the
-	     movement keys, jump, duck and the mouse buttons. -->
+	     movement keys, use, jump, duck and the mouse buttons. -->
 	<style>
 		#hud-content {
 			display: flex;
@@ -30,12 +30,23 @@
 		.key.space.wide {
 			width: 144dp;
 		}
+
+		/* E stands right of W, as on the keyboard; without the movement
+		   keys it is as wide as Space under it. */
+		.key.use {
+			width: 52dp;
+			transition: opacity width 0.12s quadratic-out;
+		}
+
+		.key.use.narrow {
+			width: 44dp;
+		}
 	</style>
 </head>
 <body data-model="hud">
 	<div id="hud-content" class="hud-panel glide" data-for="view : inputs_view">
-		<div class="column glide swap" style="gap: 6dp;" data-class-hidden="!view.movement &amp;&amp; !view.jump">
-			<div class="row swap" style="gap: 6dp;" data-class-hidden="!view.movement"><div class="spacer"/><div class="key" data-class-down="key_forward">W</div></div>
+		<div class="column glide swap" style="gap: 6dp;" data-class-hidden="!view.movement &amp;&amp; !view.use &amp;&amp; !view.jump">
+			<div class="row swap" style="gap: 6dp;" data-class-hidden="!view.movement &amp;&amp; !view.use"><div class="spacer swap" data-class-hidden="!view.movement"/><div class="key swap" data-class-hidden="!view.movement" data-class-down="key_forward">W</div><div class="key use swap" data-class-hidden="!view.use" data-class-narrow="view.movement" data-class-down="key_use">E</div></div>
 			<div class="row swap" style="gap: 6dp;" data-class-hidden="!view.movement"><div class="key" data-class-down="key_left">A</div><div class="key" data-class-down="key_back">S</div><div class="key" data-class-down="key_right">D</div></div>
 			<div class="key short space swap" data-class-hidden="!view.jump" data-class-wide="view.movement" data-class-down="key_jump">Space</div>
 		</div>

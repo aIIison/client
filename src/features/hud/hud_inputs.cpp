@@ -9,6 +9,7 @@ namespace p2sr::hud {
 		    on( "movement", "Movement keys" ),
 		    on( "jump", "Jump" ),
 		    on( "duck", "Duck" ),
+		    on( "use", "Use" ),
 		    on( "mouse", "Mouse buttons" ),
 		    // the least time a press stays lit (Settings > HUD before).
 		    { "hold", "Shortest press shown", option_type_t::number, default_input_hold_ms, 0, 1000, 10, nullptr, 0,
@@ -16,19 +17,24 @@ namespace p2sr::hud {
 		};
 
 		// the value's index of the option the HUD itself reads.
-		constexpr std::size_t inputs_hold{ common_option_count + 4 };
+		constexpr std::size_t inputs_hold{ common_option_count + 5 };
+		static_assert( inputs_table[ inputs_hold - common_option_count ].m_type == option_type_t::number,
+		               "inputs_hold is the shortest press" );
 
 		// the keys' names in the "hud" model and the game's buttons they show.
 		// clang-format off
 		constexpr const char*   key_names[]{ "key_forward", "key_left", "key_back",    "key_right",
-		                                     "key_jump",    "key_duck", "key_primary", "key_secondary" };
+		                                     "key_jump",    "key_duck", "key_primary", "key_secondary",
+		                                     "key_use" };
 		constexpr std::uint32_t key_buttons[]{ sdk::IN_FORWARD, sdk::IN_MOVELEFT, sdk::IN_BACK,   sdk::IN_MOVERIGHT,
-		                                       sdk::IN_JUMP,    sdk::IN_DUCK,     sdk::IN_ATTACK, sdk::IN_ATTACK2 };
+		                                       sdk::IN_JUMP,    sdk::IN_DUCK,     sdk::IN_ATTACK, sdk::IN_ATTACK2,
+		                                       sdk::IN_USE };
 		// clang-format on
 		static_assert( sizeof( key_names ) / sizeof( key_names[ 0 ] ) == Hud::key_count &&
 		                   sizeof( key_buttons ) / sizeof( key_buttons[ 0 ] ) == Hud::key_count,
 		               "one name and one button per key" );
 		static_assert( key_buttons[ Hud::key_jump ] == sdk::IN_JUMP, "key_jump is the jump key" );
+		static_assert( key_buttons[ Hud::key_use ] == sdk::IN_USE, "key_use is the use key" );
 	}
 
 	const option_table_t inputs_options{ inputs_table, std::size( inputs_table ) };

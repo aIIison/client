@@ -260,10 +260,10 @@ namespace p2sr::hud {
 			return m_speed;
 		}
 
-		// the inputs element's keys: forward, left, back, right, jump, duck,
-		// primary, secondary.
-		static constexpr std::size_t key_count{ 8 };
+		// the inputs element's keys: forward, left, back, right, jump, duck, primary, secondary, use.
+		static constexpr std::size_t key_count{ 9 };
 		static constexpr std::size_t key_jump{ 4 };
+		static constexpr std::size_t key_use{ 8 };
 
 		bool key( std::size_t index ) const noexcept {
 			return index < key_count && m_keys[ index ];
