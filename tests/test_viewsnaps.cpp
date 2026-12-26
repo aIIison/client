@@ -402,7 +402,7 @@ namespace p2sr::tests {
 
 		// whatever the views and sensitivity, what is set is finite and in range, or nothing is set.
 		bool test_finite( ) {
-			constexpr float nan      = std::numeric_limits< float >::quiet_NaN( );
+			constexpr float nan      = ( std::numeric_limits< float >::quiet_NaN )( );
 			constexpr float infinity = ( std::numeric_limits< float >::infinity )( );
 			snap_values_t   values;
 

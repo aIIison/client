@@ -188,6 +188,7 @@ static void handle( worker_t* worker, const record_t* record ) {
 		// the same settings again change nothing; new ones reconnect.
 		if( memcmp( &worker->m_config, &record->m_config, sizeof( livesplit_config_t ) ) == 0 )
 			return;
+
 		close_all( worker );
 		worker->m_config          = record->m_config;
 		worker->m_listen_reported = 0;
@@ -202,6 +203,7 @@ static void handle( worker_t* worker, const record_t* record ) {
 	case RECORD_SPLIT:
 		if( !worker->m_running )
 			return;
+
 		// the exact time first, so the split lands on it.
 		worker->m_sent_ticks = record->m_ticks;
 		if( send_command( worker, LIVESPLIT_SET_GAME_TIME, record->m_ticks ) )
@@ -216,6 +218,7 @@ static void handle( worker_t* worker, const record_t* record ) {
 	case RECORD_FINISH:
 		if( !worker->m_running )
 			return;
+
 		// the run is over: the exact time, then the last split.
 		worker->m_running    = 0;
 		worker->m_interval   = record->m_interval;
@@ -238,6 +241,7 @@ static void poll_server( worker_t* worker ) {
 		// wait between quiet attempts.
 		if( worker->m_retry_ms > 0 )
 			return;
+
 		worker->m_socket = livesplit_os_connect( worker->m_config.m_host, worker->m_config.m_port, CONNECT_TIMEOUT_MS );
 		if( worker->m_socket == LIVESPLIT_NO_SOCKET )
 			worker->m_retry_ms = RETRY_MS;
@@ -251,6 +255,7 @@ static void poll_server( worker_t* worker ) {
 		const int32_t received = livesplit_os_receive( worker->m_socket, buffer, sizeof( buffer ) );
 		if( received == 0 )
 			return;
+
 		if( received < 0 )
 			disconnect( worker, "LiveSplit closed the connection; reconnecting quietly" );
 	}

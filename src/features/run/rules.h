@@ -39,7 +39,7 @@ namespace p2sr::run_mode {
 		// range: what the pre-run check sets a value outside the rules to,
 		// the best one for a run (fps_max 999, full movement speed); NaN for
 		// the allowed value nearest the player's (cl_fov is their choice).
-		float m_best{ std::numeric_limits< float >::quiet_NaN( ) };
+		float m_best{ ( std::numeric_limits< float >::quiet_NaN )( ) };
 	};
 
 	inline constexpr rule_t rules[]{

@@ -278,7 +278,7 @@ namespace p2sr::tests {
 			                     read_coop_connection( coop_role_t::guest, true, nullptr ).m_link == coop_link_t::local;
 
 			// numbers out of range are kept in it.
-			channel                       = { -1.0f, 3.0f, std::numeric_limits< float >::quiet_NaN( ) };
+			channel                       = { -1.0f, 3.0f, ( std::numeric_limits< float >::quiet_NaN )( ) };
 			const coop_connection_t wrong = read_coop_connection( coop_role_t::host, false, info );
 			const bool              kept  = wrong.m_latency == 0.0f && wrong.m_loss == 1.0f && wrong.m_choke == 0.0f;
 

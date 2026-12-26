@@ -88,6 +88,7 @@ livesplit_socket_t livesplit_os_connect( const char* host, int32_t port, int32_t
 
 	if( !resolve( host, port, 0, &address ) )
 		return LIVESPLIT_NO_SOCKET;
+
 	connection = socket( AF_INET, SOCK_STREAM | SOCK_CLOEXEC, IPPROTO_TCP );
 	if( connection < 0 )
 		return LIVESPLIT_NO_SOCKET;
@@ -111,6 +112,7 @@ livesplit_socket_t livesplit_os_listen( const char* host, int32_t port ) {
 	// the address to listen on.
 	if( !resolve( host, port, 1, &address ) )
 		return LIVESPLIT_NO_SOCKET;
+
 	listener = socket( AF_INET, SOCK_STREAM | SOCK_CLOEXEC, IPPROTO_TCP );
 	if( listener < 0 )
 		return LIVESPLIT_NO_SOCKET;
@@ -133,6 +135,7 @@ int32_t livesplit_os_bound_port( livesplit_socket_t listener ) {
 
 	if( getsockname( (int)listener, (struct sockaddr*)&address, &size ) != 0 )
 		return 0;
+
 	return ntohs( address.sin_port );
 }
 
@@ -142,6 +145,7 @@ livesplit_socket_t livesplit_os_accept( livesplit_socket_t listener ) {
 
 	if( connection < 0 )
 		return LIVESPLIT_NO_SOCKET;
+
 	setsockopt( connection, IPPROTO_TCP, TCP_NODELAY, &no_delay, sizeof( no_delay ) );
 	return (livesplit_socket_t)connection;
 }
@@ -162,12 +166,10 @@ int livesplit_os_send( livesplit_socket_t socket, const void* data, size_t size,
 			if( !wait_for( (int)socket, 1, timeout_ms ) )
 				return 0;
 		}
-		else if( sent < 0 && errno == EINTR ) {
+		else if( sent < 0 && errno == EINTR )
 			continue;
-		}
-		else {
+		else
 			return 0;
-		}
 	}
 	return 1;
 }
@@ -178,10 +180,12 @@ int32_t livesplit_os_receive( livesplit_socket_t socket, void* buffer, size_t si
 	// 0 means nothing yet, -1 that the connection is gone.
 	if( received > 0 )
 		return (int32_t)received;
+
 	const int later = errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
 
 	if( received < 0 && later )
 		return 0;
+
 	return -1;
 }
 
@@ -213,6 +217,7 @@ int livesplit_os_thread_start( livesplit_thread_fn_t function, void* context ) {
 void livesplit_os_thread_join( void ) {
 	if( !g_thread_started )
 		return;
+
 	pthread_join( g_thread, NULL );
 	g_thread_started = 0;
 }

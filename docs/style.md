@@ -10,7 +10,10 @@ changes nothing and fails, as CI does, on:
 - what `scripts/check_style.py` finds (needs Python): a function over 100 lines, a file over 1000 (a test
   file 1500), a comment over three lines, an issue number in a comment, a lambda with several steps, a
   `?:` inside another, a function named `is_…` or `has_…`, our old name for an engine type, a forced inline,
-  an `inline` that `constexpr` makes needless, and a header's `constexpr` constant without `inline`.
+  an `inline` that `constexpr` makes needless, a header's `constexpr` constant without `inline`, braces around one
+  statement, a guard clause without a blank line after it, standard headers out of order, a `std::numeric_limits` call
+  without parentheses, `NULL`, `dynamic_cast` and `typeid`, and a value of the engine's outside `src/source_sdk/`: one
+  that is declared there already, or one whose comment names the SDK's header.
 
 It needs clang-format 19.1.5 exactly, the one Visual Studio 2022 brings; anywhere else,
 `pip install clang-format==19.1.5`. Reviewers check everything else in this file.

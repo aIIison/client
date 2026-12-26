@@ -292,13 +292,13 @@ size_t livesplit_ws_frame( int32_t opcode, const void* payload, size_t length, u
 
 	if( !out || length > 0xFFFF || head + length > size )
 		return 0;
+
 	out[ 0 ] = (uint8_t)( 0x80 | ( opcode & 0x0F ) );  // FIN, one frame per message
 
 	// the length, then the payload unmasked: a server never masks.
 
-	if( length < 126 ) {
+	if( length < 126 )
 		out[ 1 ] = (uint8_t)length;
-	}
 	else {
 		out[ 1 ] = 126;
 		out[ 2 ] = (uint8_t)( length >> 8 );
@@ -317,6 +317,7 @@ size_t livesplit_ws_read_frame( const uint8_t* data, size_t length, int32_t* opc
 
 	if( length < 2 )
 		return 0;
+
 	// a client always masks its frames (RFC 6455 section 5.1).
 	if( !( data[ 1 ] & 0x80 ) )
 		return (size_t)-1;
@@ -326,6 +327,7 @@ size_t livesplit_ws_read_frame( const uint8_t* data, size_t length, int32_t* opc
 	if( size == 126 ) {
 		if( length < 4 )
 			return 0;
+
 		size = (uint64_t)data[ 2 ] << 8 | data[ 3 ];
 		head = 4;
 	}
@@ -335,6 +337,7 @@ size_t livesplit_ws_read_frame( const uint8_t* data, size_t length, int32_t* opc
 	}
 	if( size > 0x10000 )
 		return (size_t)-1;
+
 	if( length < head + 4 + (size_t)size )
 		return 0;
 
