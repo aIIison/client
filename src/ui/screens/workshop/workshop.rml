@@ -120,7 +120,7 @@
 			align-items: flex-start;
 		}
 
-		/* a long name takes three lines at most. */
+		/* reserve three lines so the author and coop tag stay in place as the selection changes. */
 		.map-title {
 			flex: 1 1 0dp;
 			min-width: 0dp;
@@ -128,7 +128,7 @@
 		}
 
 		.map-name {
-			max-height: 78dp;
+			height: 78dp;
 			line-height: 26dp;
 			overflow: hidden;
 			word-break: break-word;

@@ -40,10 +40,6 @@ namespace p2sr::workshop {
 			return fs::u8path( folder ) / "downloading";
 		}
 
-		fs::path map_path( const std::string& folder, const std::string& map ) {
-			return fs::u8path( folder ) / "maps" / fs::u8path( map + ".bsp" );
-		}
-
 		// whether the file starts like a map this engine loads.
 		bool playable_map( const fs::path& path ) {
 			// only the numbers in front of its parts.
@@ -75,10 +71,8 @@ namespace p2sr::workshop {
 		// still there.
 		bool delete_map_file( const fs::path& file ) {
 			std::error_code error;
-			fs::remove( file, error );
-
-			if( fs::exists( file, error ) || error )
-				return false;
+			if( !fs::remove( file, error ) )
+				return !error;
 
 			// listed first: a folder that changes while it is read may skip a file.
 			std::vector< fs::path > pictures;

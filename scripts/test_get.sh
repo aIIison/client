@@ -71,3 +71,18 @@ run_get || fail "0.2.0 wasn't installed: $(cat "$root/output.txt")"
 [ -f "$HOME/.local/share/applications/p2sr-client.desktop" ] || fail "the applications menu has no entry"
 
 echo "get.sh installs the newest package and refuses a damaged one: ok"
+
+# a shortcut into a game folder must not get past the check, even when the target is new.
+mkdir -p "$root/game/sub"
+touch "$root/game/portal2.sh"
+ln -s "$root/game/sub" "$root/alias"
+for path in "$root/game/sub/client" "$root/alias/client"; do
+	if sh "$root/package-0.2.0/install.sh" "$path" >"$root/output.txt" 2>&1; then fail "installed inside the game"; fi
+	[ ! -e "$root/game/sub/client" ] || fail "created a folder inside the game"
+done
+
+# follow the printed command for a second installation. the default one stays.
+second="$root/Player's Client"
+sh "$root/package-0.2.0/install.sh" "$second" >"$root/output.txt"
+sed -n 's/^.*To uninstall, run: //p' "$root/output.txt" | sh
+[ ! -e "$second/p2sr" ] && [ -f "$client/p2sr" ] || fail "removed the wrong installation"

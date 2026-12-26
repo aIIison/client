@@ -77,6 +77,9 @@ namespace p2sr {
 		    "alter table attempts add column source text not null default '';"
 		    "alter table sessions add column source text not null default '';"
 		    "create index attempts_by_source on attempts( source, category ) where source <> '';",
+		    // 6: remember a board time even while a local run beats it.
+		    ( "alter table golds add column board_ticks integer;"
+		      "update golds set board_ticks = ticks where source = 1;" ),
 		};
 		static_assert( std::size( migrations ) == store_schema_version, "one migration per schema version" );
 

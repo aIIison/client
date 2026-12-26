@@ -406,7 +406,7 @@ namespace p2sr::tests {
 
 		// an object laid out like an engine one: a vtable pointer first, then the
 		// virtual methods in declaration order from slot 0.
-		class fake_engine_t final {
+		class fake_engine_t {
 		public:
 			virtual int add( int value ) {
 				return m_base + value;
