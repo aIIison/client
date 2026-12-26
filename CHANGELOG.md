@@ -6,6 +6,32 @@ tests, docs) isn't listed. Whoever cuts a release writes its section from the PR
 the last tag, before tagging (docs/releasing.md, "Cutting a release"); the release notes have
 it after the install steps, and a tag without a section fails the release.
 
+## 0.1.0-beta.15
+
+**Swapping hosts works differently now and hasn't been tried between two PCs yet.** Both of you need this version. Please
+tell us if you don't end up in the same map.
+
+**New**
+- **Favourites** in Settings: right-click a setting and add it. They are on a page of their own, first on the left.
+- The Inputs element on the HUD shows your use key.
+
+**Changed**
+- Swapping hosts is one loading screen: the same map starts again with the robots swapped, and nobody presses Start.
+- *Select chamber* in the pause menu stays in the game everywhere: in Practice and in workshop maps too, you pick the
+  next map over the paused one.
+- The recorded partner always plays the world record. It used to play the run your splits compare against, which could
+  be your own PB.
+- The right-click menu in Settings opens at the mouse and never covers its setting.
+- The search on the keyboard picture, for a custom action's step and in Session settings finds words in descriptions too.
+- Rushing to a takeover's point or a coop run's start is faster, also with a frame cap.
+- Numbers and words are written the same way on every screen, such as "3 / 1,200" and "Not bound".
+- Notes and buttons that used to appear or go at once fade.
+
+**Fixed**
+- The game could crash at the start of a map, in rare cases, while the client asked the boards for something.
+- No sped-up sounds at the start of a rush.
+- A finish rate says "<1%" or ">99%" where it used to round to 0% or 100%.
+
 ## 0.1.0-beta.14
 
 **Check your full game PBs if you played with beta.12.** A full game or chapter run that you left open could be
