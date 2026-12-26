@@ -267,6 +267,29 @@ namespace p2sr::tests {
 			return passed;
 		}
 
+		// a takeover starts again while it is down: in step with the run it has no body to ask, so it stays there until
+		// the savestate comes.
+		bool test_clock_fell_in_step( ) {
+			// released, with nothing in its way any more.
+			const auto rig          = released( );
+			rig->m_loose.m_position = { 62.0f, 5.0f, 0.0f };
+
+			// in step before it could take its jump up again.
+			rig->m_replay.keep_in_step( true );
+			rig->follow( 1061, 1065 );
+			const bool down = rig->m_replay.fell( ) == body_reason_t::bridge && rig->m_replay.track( ) == 660.0;
+
+			// by itself again, it does so.
+			rig->m_replay.keep_in_step( false );
+			rig->follow( 1066, 1066 );
+			const bool up = rig->m_replay.fell( ) == body_reason_t::none && rig->m_replay.track( ) > 660.0;
+
+			if( !( down && up ) )
+				std::printf( "    clock fell in step: down %d up %d, track %.2f\n", down, up, rig->m_replay.track( ) );
+
+			return down && up;
+		}
+
 		// it lands where the runner's bridge should be by then, and it isn't: released
 		// there, it takes the end of its jump up again once the bridge came.
 		bool test_clock_landing( ) {
@@ -1137,6 +1160,7 @@ namespace p2sr::tests {
 		    { "partner clock aging link", test_clock_aging },
 		    { "partner clock falls", test_clock_falls },
 		    { "partner clock brush", test_clock_brush },
+		    { "partner clock fell in step", test_clock_fell_in_step },
 		    { "partner clock landing", test_clock_landing },
 		    { "partner clock not off yet", test_clock_not_off_yet },
 		    { "partner clock floor goes", test_clock_floor_goes },
