@@ -64,6 +64,12 @@ namespace p2sr::recorded_partner {
 	// nothing more is to come of it in our game: it happened, was done for the player or was missed.
 	bool settled( const partner_outcome_t& outcome ) noexcept;
 
+	// it is still to come in our game: nothing came of it yet.
+	void still_to_come( partner_outcome_t& outcome ) noexcept;
+
+	// a portal that was to land beside the run's place is to land there again.
+	void to_run_place( partner_outcome_t& outcome ) noexcept;
+
 	// -- what the demo shows (outcomes_load.cpp) --
 
 	// a floor button went down under the run's player when the player's middle

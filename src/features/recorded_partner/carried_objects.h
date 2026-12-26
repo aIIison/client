@@ -115,7 +115,11 @@ namespace p2sr::recorded_partner {
 		bool                                m_guessed{ };
 
 		bool m_flown{ };  // ours was put on its flight this level (Replay::fly)
+		bool m_done{ };   // the run's whole carry is so in our game already: it isn't carried again (Replay::finish_carry)
 	};
+
+	// ours is looked for anew, and flies and is carried again.
+	void look_anew( partner_held_t& held ) noexcept;
 
 	// the spans the demo's player held something, in pickup order.
 	void held_from( const std::vector< demos::carried_t >& carried, std::vector< partner_held_t >& held );

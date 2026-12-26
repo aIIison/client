@@ -69,6 +69,10 @@ namespace p2sr::recorded_partner {
 			                touch_field( tie.m_touch.m_kind ) );
 		}
 
+		// a savestate keeps what the buttons rest in.
+		if( !keep_rest )
+			look_up_buttons( );
+
 		m_lasers.assign( m_demo.m_strikes.size( ), { } );
 
 		// nor is a link that can't be read waited for.

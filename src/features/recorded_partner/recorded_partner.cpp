@@ -605,6 +605,13 @@ namespace p2sr::recorded_partner {
 
 		check_view( state, m_replay.view( state.m_tick, frame_time ) );
 
+		// it went back: it says again what it waits for.
+		if( m_replay.times_back( ) != m_back_seen ) {
+			m_back_seen = m_replay.times_back( );
+			m_cued = m_wait_link = -1;
+			m_stand_cued         = body_reason_t::none;
+		}
+
 		// our run's time, as the recording's counts from its start.
 		const std::int32_t ours = state.m_tick - m_run_origin;
 
@@ -688,6 +695,21 @@ namespace p2sr::recorded_partner {
 		m_replay.hold( tick, ticks );
 		console_print( "[p2sr] recorded_partner: waits %d ticks at run tick %d (%d into the run), for a test\n", ticks,
 		               tick, into );
+
+		return true;
+	}
+
+	bool RecordedPartner::test_back( std::int32_t into ) {
+		const std::int32_t tick = m_replay.demo( ).m_run_start + into;
+
+		if( !armed( ) || into < 0 || !m_replay.go_back( tick ) ) {
+			console_print( "[p2sr] recorded_partner: can't go back to %d into its run: it may not (set_recovers), or it "
+			               "hasn't played that yet\n",
+			               into );
+			return false;
+		}
+
+		console_print( "[p2sr] recorded_partner: goes back to run tick %d (%d into the run), for a test\n", tick, into );
 
 		return true;
 	}

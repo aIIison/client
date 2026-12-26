@@ -91,6 +91,21 @@ namespace p2sr::recorded_partner {
 		return outcome.m_landed >= 0 || outcome.m_delivered >= 0 || outcome.m_missed;
 	}
 
+	void still_to_come( partner_outcome_t& outcome ) noexcept {
+		outcome.m_landed    = -1;
+		outcome.m_delivered = -1;
+		outcome.m_armed     = -1;
+		outcome.m_shot      = -1;
+		outcome.m_echoed    = false;
+		outcome.m_missed    = false;
+		outcome.m_misplaced = false;
+	}
+
+	void to_run_place( partner_outcome_t& outcome ) noexcept {
+		outcome.m_position = offset_by( outcome.m_position, outcome.m_beside, -1.0f );
+		outcome.m_beside   = { };
+	}
+
 	bool portal_lands( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position,
 	                   std::int32_t tick ) noexcept {
 		return in_turn( outcome, portal, tick ) && apart( position, outcome.m_position ) <= portal_reach;
@@ -209,7 +224,7 @@ namespace p2sr::recorded_partner {
 
 			if( tick - due > outcome_late )
 				pass_over( outcome, tick );
-			else
+			else if( !leaves( outcome, server_tick ) )
 				deliver( outcome, server_tick );
 		}
 	}
@@ -238,35 +253,23 @@ namespace p2sr::recorded_partner {
 			if( done_before( outcome, server_tick ) )
 				continue;
 
-			outcome.m_landed    = -1;
-			outcome.m_delivered = -1;
-			outcome.m_armed     = -1;
-			outcome.m_shot      = -1;
+			still_to_come( outcome );
 
 			// a shot from before that tick went where it went.
-			if( outcome.m_tick >= tick ) {
-				outcome.m_position = offset_by( outcome.m_position, outcome.m_beside, -1.0f );
-				outcome.m_beside   = { };
-			}
-
-			outcome.m_echoed    = false;
-			outcome.m_missed    = false;
-			outcome.m_misplaced = false;
+			if( outcome.m_tick >= tick )
+				to_run_place( outcome );
 		}
 
 		// what it held is looked for anew, and flies again.
-		for( partner_held_t& held : m_demo.m_held ) {
-			held.m_ours  = -2;
-			held.m_off   = 0;
-			held.m_flown = false;
-		}
+		for( partner_held_t& held : m_demo.m_held )
+			look_anew( held );
 	}
 
-	// its death took its portals down in the run. ours doesn't die, and one
-	// still up is in the way of the runner's next (Propulsion Crushers).
+	// its death took its portals down in the run. ours doesn't die, and one still up is in the way of the runner's
+	// next (Propulsion Crushers). where it plays a second time they stay up.
 	void Replay::close_portals( std::int32_t tick, std::int32_t server_tick ) {
 		const bool died = std::any_of( m_demo.m_deaths.begin( ), m_demo.m_deaths.end( ), [ & ]( std::int32_t death ) {
-			return death > m_outcome_tick && death <= tick;
+			return death > m_outcome_tick && death <= tick && !redoing( death );
 		} );
 
 		if( !died )

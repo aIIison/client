@@ -333,7 +333,17 @@ namespace p2sr::recorded_partner {
 			hold_object( held, tick, player, jumped );
 	}
 
+	void look_anew( partner_held_t& held ) noexcept {
+		held.m_ours  = -2;
+		held.m_off   = 0;
+		held.m_flown = false;
+		held.m_done  = false;
+	}
+
 	void Replay::hold_object( partner_held_t& held, std::int32_t tick, const path_t& player, bool jumped ) {
+		if( held.m_done )
+			return;
+
 		// from the pickup's turn to be done (outcome_late) on.
 		if( tick <= held.m_from + outcome_late || tick > held_until( held ) || held.m_ours == -1 )
 			return;
@@ -443,7 +453,10 @@ namespace p2sr::recorded_partner {
 
 			held.m_flown = true;
 
-			if( tick - start.m_tick <= outcome_late )
+			// one that is where the run took it already stays there.
+			if( redoing( held.m_from ) && carry_done( held ) )
+				finish_carry( held );
+			else if( tick - start.m_tick <= outcome_late )
 				put_on_flight( held, start, velocity );
 		}
 	}
@@ -520,14 +533,8 @@ namespace p2sr::recorded_partner {
 
 		// back in time (a savestate, a restart) the drops from there come again,
 		// their objects looked for anew.
-		if( tick < m_drop_tick ) {
-			m_next_drop = first_drop( drops, tick );
-
-			for( std::size_t index = m_next_drop; index < drops.size( ); ++index ) {
-				drops[ index ].m_ours    = -2;
-				drops[ index ].m_checked = false;
-			}
-		}
+		if( tick < m_drop_tick )
+			open_drops( tick );
 
 		m_drop_tick = tick;
 
@@ -537,6 +544,17 @@ namespace p2sr::recorded_partner {
 
 		for( std::size_t index = m_next_drop; index < drops.size( ) && drops[ index ].m_from <= tick; ++index )
 			place( drops[ index ], tick );
+	}
+
+	// the drops whose rest isn't checked by a tick are still to come.
+	void Replay::open_drops( std::int32_t tick ) {
+		std::vector< partner_drop_t >& drops = m_demo.m_drops;
+		m_next_drop                          = first_drop( drops, tick );
+
+		for( std::size_t index = m_next_drop; index < drops.size( ); ++index ) {
+			drops[ index ].m_ours    = -2;
+			drops[ index ].m_checked = false;
+		}
 	}
 
 	// one dropped object at one tick: on the run's path, with its angles and the path's velocity; still at its

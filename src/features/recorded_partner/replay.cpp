@@ -90,14 +90,9 @@ namespace p2sr::recorded_partner {
 
 		// the ticks it was followed to.
 		m_last_tick     = -1;
-		m_command_tick  = -1;
-		m_given_tick    = -1;
-		m_given_server  = -1;
 		m_newest_server = -1;
 		m_view_tick     = -1;
-		m_shot_from     = -1;
-		m_shot_fire     = -1;
-		m_shot_decided  = -1;
+		forget_commands( );
 
 		// the run's signals, drops and outcomes.
 		m_signal_tick  = -1;
@@ -130,6 +125,7 @@ namespace p2sr::recorded_partner {
 		m_gate_indices.clear( );
 		m_gate_entities.clear( );
 		m_bridges.clear( );
+		m_buttons.clear( );
 
 		// the clock and the body.
 		m_into         = 0.0;
@@ -140,7 +136,17 @@ namespace p2sr::recorded_partner {
 		m_stand        = body_reason_t::none;
 		m_fell         = body_reason_t::none;
 		m_asked        = -1.0;
+		m_recovery     = { };
 		clear_aside( );
+	}
+
+	void Replay::forget_commands( ) {
+		m_command_tick = -1;
+		m_given_tick   = -1;
+		m_given_server = -1;
+		m_shot_from    = -1;
+		m_shot_fire    = -1;
+		m_shot_decided = -1;
 	}
 
 	// -- a level starts --
@@ -150,12 +156,7 @@ namespace p2sr::recorded_partner {
 		m_last_tick  = -1;
 
 		// its commands, shots, view, signals and drops are all still to come.
-		m_shot_from     = -1;
-		m_shot_fire     = -1;
-		m_shot_decided  = -1;
-		m_command_tick  = -1;
-		m_given_tick    = -1;
-		m_given_server  = -1;
+		forget_commands( );
 		m_newest_server = -1;
 		m_view_tick     = -1;
 		m_signal_tick   = -1;
@@ -218,6 +219,7 @@ namespace p2sr::recorded_partner {
 		m_looked_up           = false;
 		m_keep_rest           = false;
 		m_runner_before_known = false;
+		m_recovery            = { };
 		std::fill( std::begin( m_ring_ticks ), std::end( m_ring_ticks ), -1 );
 		clear_aside( );
 
@@ -253,11 +255,9 @@ namespace p2sr::recorded_partner {
 
 		// the presses made together.
 		for( press_pair_t& pair : m_pairs ) {
-			pair.m_own_mover    = { };
-			pair.m_other_mover  = { };
-			pair.m_pressed_from = -1;
-			pair.m_pressed_at   = -1;
-			pair.m_presses      = 0;
+			not_pressed( pair );
+			pair.m_own_mover   = { };
+			pair.m_other_mover = { };
 		}
 
 		// the outcomes, once the last play's are reported.
@@ -335,6 +335,9 @@ namespace p2sr::recorded_partner {
 
 		stop_damage( );
 
+		if( m_recovery.m_target >= 0 )
+			start_again( server_tick );
+
 		if( m_ended )
 			return follow_t::none;
 
@@ -354,11 +357,14 @@ namespace p2sr::recorded_partner {
 		const std::int32_t tick = whole_tick( );
 
 		if( tick > m_last_command ) {
-			m_ended = true;
+			// said once, also when it goes back from there and ends again.
+			const bool told       = m_recovery.m_end_told;
+			m_ended               = true;
+			m_recovery.m_end_told = true;
 			report_off( );
 			report_outcomes( );
 
-			return follow_t::ended;
+			return told ? follow_t::none : follow_t::ended;
 		}
 
 		// off its track the game moves it, and nothing of its run plays.
@@ -704,9 +710,10 @@ namespace p2sr::recorded_partner {
 
 		// the recorded one, with what it uses and shoots fitted to our game.
 		const demos::usercmd_t* before = recorded == commands.data( ) ? nullptr : &( recorded - 1 )->m_command;
-		command_from( recorded->m_command, command );
-		use_ours( recorded->m_command, track_tick, command );
-		wait_shot( recorded->m_command, before, track_tick, command );
+		const demos::usercmd_t  made   = without_done( recorded->m_command, before, track_tick, tick );
+		command_from( made, command );
+		use_ours( made, track_tick, command );
+		wait_shot( made, before, track_tick, command );
 		spare_portals( track_tick, command );
 
 		// a shot or use aims as in the run and ends the easing back (a portal

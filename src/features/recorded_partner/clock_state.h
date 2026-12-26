@@ -1,9 +1,11 @@
 #pragma once
 
 #include "game_state.h"
+#include "outcomes.h"
 #include "partner_body.h"
 #include "partner_relations.h"
 #include "presses.h"
+#include "recovery.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -69,6 +71,12 @@ namespace p2sr::recorded_partner {
 		std::vector< link_state_t > m_links;
 		std::vector< link_state_t > m_holds;
 		std::vector< tie_state_t >  m_ties;
+
+		// where it plays a second time, and what was done by then: its outcomes and carries, kept only while it may
+		// go back (Replay::set_recovers).
+		recovery_t                       m_recovery;
+		std::vector< partner_outcome_t > m_outcomes;
+		std::vector< bool >              m_carried;
 	};
 
 	// -- a shot that waits for the other player --

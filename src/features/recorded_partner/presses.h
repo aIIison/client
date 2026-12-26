@@ -66,6 +66,9 @@ namespace p2sr::recorded_partner {
 
 	void press_pairs( const replay_demo_t& demo, std::vector< press_pair_t >& pairs );
 
+	// neither is pressed in our game yet: what was found of ours, and where that rests, stays.
+	void not_pressed( press_pair_t& pair ) noexcept;
+
 	// the console line that opens our mover named name; false for a name the
 	// line can't hold.
 	bool press_command( const char* name, std::string& command );

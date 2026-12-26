@@ -15,6 +15,7 @@
 #include "partner_relations.h"
 #include "portal_spots.h"
 #include "presses.h"
+#include "recovery.h"
 #include "replay_sources.h"
 #include "run_demo.h"
 #include "run_path.h"
@@ -155,6 +156,31 @@ namespace p2sr::recorded_partner {
 		// a takeover plays the other half of its run: as long as that lasts, this one is Exact too. from then on it
 		// goes by the timing its level started with, as if it had all along.
 		void keep_in_step( bool in_step );
+
+		// -- going back in its run --
+
+		// it may go back in its run (docs/recorded_partner.md, "Recoveries"): from the next level start on it also reads
+		// what the run's buttons rest in. off by default; an Exact run never does.
+		void set_recovers( bool recovers ) noexcept {
+			m_recovers = recovers;
+		}
+		bool recovers( ) const noexcept {
+			return m_recovers && m_adapts && !m_exact;
+		}
+
+		// on the next server tick it is put where the run was at an earlier tick of it, also after its end, and plays on
+		// from there while our game goes on. false when it may not, or the tick isn't one it has played.
+		bool go_back( std::int32_t tick );
+
+		// how many times it went back since the replay was made.
+		std::uint32_t times_back( ) const noexcept {
+			return m_times_back;
+		}
+
+		// the last tick of the run it plays a second time; -1 when it never went back.
+		std::int32_t redo_until( ) const noexcept {
+			return m_recovery.m_redo_until;
+		}
 
 		// the tests' slower player: the track stands at its tick for ticks server ticks, as at a link that is
 		// freed after that long blocked. kept in both choices of Partner timing; each level start stands again.
@@ -316,6 +342,9 @@ namespace p2sr::recorded_partner {
 		// the demo in play and what following it counted go.
 		void forget( );
 
+		// no command was given yet, and no shot waits.
+		void forget_commands( );
+
 		// a level's start: the track, its stand and the views; then the run's
 		// objects, presses and outcomes, all still to come.
 		void reset_clock( );
@@ -360,6 +389,54 @@ namespace p2sr::recorded_partner {
 		bool command_for( std::int32_t tick, player_command_t& command );
 		bool stands_on( std::int32_t track_tick, std::int32_t tick ) const noexcept;
 		bool still_command( std::int32_t track_tick, player_command_t& command );
+
+		// -- going back (recovery.cpp) --
+
+		// it goes back to where it was asked to, and what the run did from there on is still to come: its track, its
+		// outcomes and objects, and what it reads of our game.
+		void start_again( std::int32_t server_tick );
+		void move_track( std::int32_t tick, std::int32_t server_tick );
+		void reopen_outcomes( std::int32_t tick );
+		void reopen_objects( std::int32_t tick );
+		void ask_again( std::int32_t tick );
+		void count_outcome( const partner_outcome_t& outcome, std::int32_t by ) noexcept;
+
+		// it plays this tick of the run a second time.
+		bool redoing( std::int32_t tick ) const noexcept {
+			return tick <= m_recovery.m_redo_until;
+		}
+
+		// what was done of the run by a savestate.
+		void save_done( clock_save_t& save ) const;
+		void load_done( const clock_save_t& save );
+
+		// -- what is so already (already_so.cpp) --
+
+		// the run's command without the shots and uses whose outcome is so already; that outcome lands with them.
+		demos::usercmd_t without_done( const demos::usercmd_t& recorded, const demos::usercmd_t* before,
+		                               std::int32_t tick, std::int32_t server_tick );
+		std::uint32_t    done_buttons( const demos::usercmd_t& recorded, const demos::usercmd_t* before,
+		                               std::int32_t tick, std::int32_t server_tick );
+		bool             skips( std::uint32_t button, std::int32_t tick, std::int32_t server_tick );
+
+		// an outcome of the second time isn't done for the player: it is so, or can't be forced.
+		bool leaves( partner_outcome_t& outcome, std::int32_t server_tick );
+		void land_done( partner_outcome_t& outcome, std::int32_t server_tick );
+
+		bool already_so( const partner_outcome_t& outcome );
+		bool live_own_portal( std::int32_t portal, server_entity_t& found );
+		bool in_its_hands( const partner_outcome_t& outcome ) const;
+
+		// a whole carry of the run: its object is where that took it.
+		bool                  pickup_done( const partner_outcome_t& outcome ) const;
+		const partner_drop_t* drop_of( const partner_held_t& held ) const noexcept;
+		bool                  carry_done( const partner_held_t& held ) const;
+		void                  finish_carry( partner_held_t& held );
+
+		// the run's buttons in our game, and whether one is down; false when that can't be read.
+		void                 look_up_buttons( );
+		const button_rest_t* rest_of( std::int32_t entity ) const noexcept;
+		bool                 button_down( std::int32_t entity, bool& down ) const;
 
 		// -- its shots and uses (shots.cpp) --
 
@@ -411,6 +488,7 @@ namespace p2sr::recorded_partner {
 
 		// what it let go of, on the run's path.
 		void place_drops( std::int32_t tick );
+		void open_drops( std::int32_t tick );
 		void place( partner_drop_t& drop, std::int32_t tick );
 		void find_drop( partner_drop_t& drop, const vector_t& place );
 		void drop_failed( );
@@ -764,6 +842,13 @@ namespace p2sr::recorded_partner {
 		bool         m_exact_next{ };  // from the next level start
 		bool         m_adapts{ };      // Adaptive was chosen for this level
 		bool         m_in_step{ };     // but it is Exact for now (keep_in_step)
+
+		// -- going back --
+
+		bool                         m_recovers{ };
+		std::uint32_t                m_times_back{ };
+		recovery_t                   m_recovery;
+		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
 
 		// -- the body (partner_body.h) --
 

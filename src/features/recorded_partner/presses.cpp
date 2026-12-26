@@ -144,6 +144,14 @@ namespace p2sr::recorded_partner {
 		}
 	}
 
+	void not_pressed( press_pair_t& pair ) noexcept {
+		pair.m_own_mover.m_moved   = -1;
+		pair.m_other_mover.m_moved = -1;
+		pair.m_pressed_from        = -1;
+		pair.m_pressed_at          = -1;
+		pair.m_presses             = 0;
+	}
+
 	bool press_command( const char* name, std::string& command ) {
 		command.clear( );
 
