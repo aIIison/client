@@ -555,6 +555,7 @@ namespace p2sr::coop {
 		host.m_attempt              = attempt;
 		host.m_running              = true;
 		host.m_start_tick           = tick;
+		host.m_id                   = m_sources.m_fullgame->run_id( );
 		host_fullgame_flush( );
 	}
 

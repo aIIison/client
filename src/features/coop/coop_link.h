@@ -712,6 +712,7 @@ namespace p2sr::coop {
 			std::uint32_t m_attempt;
 			bool          m_running;
 			std::int32_t  m_start_tick;
+			run_id_t      m_id;  // which of the timer's runs it is
 			bool          m_id_sent;
 			bool          m_start_sent;
 			std::size_t   m_splits_sent;
