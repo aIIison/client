@@ -24,6 +24,13 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · The next pre-release waits for the Linux issues
+**Decision:** the next pre-release is made once every Linux issue is fixed.
+**Means:** the open ones are [#2013](https://github.com/aIIison/client/issues/2013) and
+[#1996](https://github.com/aIIison/client/issues/1996), and whatever #2013 still finds counts too. They come before more
+work on the recorded partner. A point of #2013 that can't be tried on anyone's system doesn't hold the release up, once
+the issue says what it needs. The maintainer still gives the word for the release itself.
+
 ### 2026-12-26 · maintainer · Karaoke subtitles for practice
 **Decision:** a HUD element shows what the characters say and fills it word by word, inside a word too, so a runner can
 do a dialogue cue without sound. It is for practice only until the verifiers say otherwise. Its text is on the left with
