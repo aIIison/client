@@ -103,10 +103,13 @@ covers a full run.
 1. **Starting it:** Full game, Cooperative: All Main Courses, **Practise with a recorded partner**. The player picks
    their robot and where to start. The first time, the client downloads the demos.
 2. **Where it starts:** the Calibration Course, a course's first level or any level in a course. Never in the middle of
-   the hub: its state depends on the player's own coop progress, which the client doesn't set.
+   the hub: its visits belong to a run from the Calibration Course.
 3. **Level changes** are the game's own. The next level's partner has been read by then and stands at its spawn.
 4. **The hub** is played only in a run from the Calibration Course. Each visit has its own segment. The Hub 5 skip
    (`restart_level`) loads the hub once more, and that load has its own segment too.
+   - It plays as in a real run, with each course's reveal. Solo Co-op marks every course as finished when a level starts
+     (`docs/re/coop_campaign.md`), so after that the client tells the running game which courses the run has finished.
+   - Only the running game changes. The player's saved coop progress isn't written.
 5. **Cutscenes:** while the game holds a player, the partner isn't placed. It picks its run up when the cutscene ends.
 6. **Trying again:** Restart level, savestates and the pause menu's chamber list, all with the partner.
 7. **The end:** a start at a course or a level ends at that course's last exit, one at the Calibration Course with the
@@ -175,7 +178,7 @@ In challenge mode a try that goes wrong is reset, so a partner that fell stays d
 | [#2017](https://github.com/aIIison/client/issues/2017) | the tool that picks each level's best segment | betsruner | nothing |
 | [#1430](https://github.com/aIIison/client/issues/1430) | the screen | betsruner | the headers of #1424 and #1427 |
 | [#2018](https://github.com/aIIison/client/issues/2018) | recoveries | PortalRex | nothing; #1419 for the fade |
-| [#1419](https://github.com/aIIison/client/issues/1419) | the engine: cutscenes, level changes, the fade | PortalRex | nothing |
+| [#1419](https://github.com/aIIison/client/issues/1419) | the engine: cutscenes, level changes, the hub's progress, the fade | PortalRex | nothing |
 | [#1427](https://github.com/aIIison/client/issues/1427) | the session | PortalRex | #1424, #1419, #2018 |
 | [#2019](https://github.com/aIIison/client/issues/2019) | the whole run in hidden games | betsruner | all of the above |
 
