@@ -24,6 +24,12 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · beta.16 goes out before the last Linux checks
+**Decision:** the pre-release with the Linux fixes doesn't wait for the checks that are still open.
+**Means:** every Linux bug found so far is fixed in it. [#2013](https://github.com/aIIison/client/issues/2013) stays open
+for the rest, and what it finds goes into the release after. This replaces "The next pre-release waits for the Linux
+issues" below.
+
 ### 2026-12-26 · maintainer · The hub plays as in a real run when practising AMC
 **Decision:** in an AMC practice session with the recorded partner the hub goes as in a real coop run: it reveals each
 course in turn, and the Hub 5 skip works.

@@ -26,7 +26,7 @@ command again. We couldn't try everything, such as NVIDIA cards and two monitors
 - Linux: Chinese, Japanese and Korean names show with more system fonts.
 - Taking over again after your recorded partner fell no longer crashes the game.
 - A chamber's Board tab no longer stays on "Loading the board" at the first start.
-- In Solo Co-op, the load delay no longer goes back to zero when a level restarts.
+- In Solo Co-op, *Load delay* no longer goes back to zero when a level restarts.
 - Deleting a run that beat an imported best segment brings the imported one back.
 - Your brightness still works when the game can't switch to fullscreen.
 - Nothing jumps when you switch the file in the LiveSplit import or the filter in Workshop.
