@@ -623,7 +623,11 @@ Both systems, 2026-12-26, hidden, Solo Co-op (Linux in WSL without a graphics ca
 - The glitter of a hat from the player's inventory stays while the robot is gone: a particle effect is none of the entities
   above.
 
-Linux: LINUX_TODO
+Linux, in WSL without a graphics card, the same two tests: whole robots and guns turn see-through and come back in the
+recording, nothing sent or recorded changes, and the restart and the savestate end it as on Windows. Two checks of the
+picture can't pass there. It draws 5 to 7 frames a second, so a fade is two to four of them. And the game keeps
+`r_flashlightdepthtexture` at 0 there, also when set to 1, so no robot has a shadow: that the shadow goes and comes with
+the fade was seen on Windows alone, and its slots for Linux are from the binary.
 
 Still open: whether a guest's client gets `FL_FROZEN` for both robots, whether a camera removed while it is on leaves its
 players frozen, and how the robots look dead at a course's end.
