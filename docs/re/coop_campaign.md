@@ -1,7 +1,8 @@
 # The coop campaign's engine needs
 
 What the recorded partner ([recorded_partner.md](../recorded_partner.md)) needs from the game for a coop campaign
-run (#1419): whether the game holds a player, and what a level change and a restart need of both robots.
+run (#1419): whether the game holds a player, what a level change and a restart need of both robots, and a robot faded out
+and in on this client alone.
 
 | OS | File | SHA-256 | Notes |
 |---|---|---|---|
@@ -9,6 +10,8 @@ run (#1419): whether the game holds a player, and what a level change and a rest
 | Linux | `portal2/bin/linux32/server.so` | `ff9c09b4a49bbd6f4070e1aad97874a84315049384274341cff08ec95baaa15f` | read, and checked in game |
 | Windows | `bin/engine.dll` | `a9c3aa414a063df575a8bc049dfcaf4841a7351089339f7d2c98ed75ef3d713f` | read, and checked in game |
 | Linux | `bin/linux32/engine.so` | `1825b391ab3ac1c91f7e88d85c1c4c89ba86673a853ebe5d51db69bba75f79f8` | read, and checked in game |
+| Windows | `portal2/bin/client.dll` | `643505815f0d6da5cf560cf1e623c42b8f02023f040a232f7d300abcfa7d8a8f` | read with REA, checked in game |
+| Linux | `portal2/bin/linux32/client.so` | `4fac338d52f587c0582eae527e6f1ecb000dbed19d160e75209b60bf3e603d76` | read with IDA, and run with the fade |
 
 No evidence bundle was kept for either system: the addresses given for each fact are where to read it again.
 
@@ -372,6 +375,218 @@ the game's readers, `tests/game/coop_campaign_courses.ps1` the hub and the saved
   `mp_restart_level` on Doors in split screen (`tests/game/coop_guest_restart.cfg`).
 - **Risks:** a second restart during the load does nothing.
 
+## How a player's model is faded
+
+Every client entity has an **alpha property** (`CClientAlphaProperty`): the client's own record of the alpha, render
+mode and render effect it draws the entity with. It isn't networked, and only the client's drawing reads it.
+`PlayerFade` (`src/engine/bridge/player_fade.cpp`) sets that on the entities that draw a player: its model, the portal
+gun it holds, that gun's clone and what it wears, a hat for example. Each gets render mode 2 (see-through, as the
+ghost's) and its own alpha times the fade. `m_clrRender`, `m_nRenderMode` and `m_nRenderFX` are read and never written,
+so the server, its packets, a demo and this client's commands are as without the fade.
+
+**The alpha alone doesn't fade a robot evenly.** In render mode 2 the shader multiplies it by the alpha channel of the
+model's texture. On the robots and their hats that is where the surface shines (`$phong`), not how solid it is: 4 to 12
+of 255 on average for the bodies in every skin, 23 to 191 for the hats, and none at all on the portal gun, which is why
+that one faded well. So a body was almost gone one frame into a fade. The alpha and the mode now only bring the model
+into the see-through pass. `FadedModels` (`src/engine/world/faded_models.cpp`) then has the render thread copy the
+picture, draws the model solid (`IVRenderView::SetBlend( 1 )`), and has the copy laid over it by as much as the model is
+faded (`src/platform/scene_backdrop.cpp`). That is even for any material. When the picture can't be copied the
+fade goes off for good, with both players whole and a `p2sr_status` line. A model drawn between the refusal and the next
+frame is faded by its alpha.
+
+This takes two methods of the model's `IClientRenderable`, in a copy of its class's table that only a faded entity
+points at. Both have to be `client.dll`'s (`client.so`'s) own functions. That is known only once an entity is there, so
+it is checked when a player first fades: if another plugin or a game update changed them, the fade goes off the same way
+in that frame, before anything is drawn. The game's own table stays as it is, and an entity gets it back with its alpha.
+While nobody is faded none of this runs and the copy of the picture is freed.
+
+**A shadow can't be half there.** The one on the floor comes from a light's depth map (an `env_projectedtexture`), whose
+pass knows no alpha: it asks for the model with `STUDIO_SHADOWDEPTHTEXTURE`. A model of which less than half is shown
+isn't drawn there, so the shadow goes and comes halfway through.
+
+Player 0 (blue) is client entity 1 and player 1 (orange) entity 2, in Solo Co-op, for a coop host and for a guest. In a
+single-player map entity 2 is something else, so an entity is read and faded only when its client class is
+`CPortal_Player`, and a gun only when it is `CWeaponPortalgun`. When either class, the client's entity list, a field
+below, the gun's clone, what a player wears or the game's model drawing isn't found, the whole fade is off, with a
+`p2sr_status` line.
+
+The fade is set each frame on whichever entities are there. A gun the player lets go of is given back, and so is
+everything when the fade in ends or the hooks are removed: the property then gets the entity's own effect, mode and alpha,
+as the game's own setters leave it.
+
+**A fade ends with its level.** The client's `LevelShutdown` ([engine_events.md](engine_events.md)) gives everything back
+before the game's own runs, at a coop level change and a restart that loads the level too, and outside a level none
+starts. So none reaches a single-player map or a demo. An instant restart loads no level and has no `LevelShutdown`:
+`EngineBridge::savestate_frame` ends the fade itself, with the attempt and before the load. What wants a player faded in
+the next level asks again once `map_loaded` came, or `restart` after an instant one.
+
+**A savestate holds the alpha properties too**, as part of the client's heap ([savestates.md](savestates.md)), and the
+fade's own state isn't in it. So after each load `PlayerFade::savestate_loaded` gives both players, the guns they hold
+and the clones back once, and a fade that is on sets them again in the same frame. Without that, a gun saved while its
+player was gone would stay unseen: nothing of the game was found that sets a clone's render mode back. It does nothing
+until a player was faded for the first time.
+
+### `C_BaseEntity::GetClientAlphaProperty`
+
+- **Declared in:** `src/source_sdk/client/entities.h`: slot 9 on Windows, 10 on Linux.
+- **Module:** `client.dll` (Windows), `client.so` (Linux)
+- **Function:** returns the entity's alpha property. Windows `0x1006d1f0` (RVA `0x6d1f0`), the pointer at `+0x48c`.
+  Linux `0x993690`, the pointer at `+0x478`.
+- **Used by:** `player_fade.cpp` (#1419) and the ghost ([ghost.md](ghost.md)).
+- **Signature:** none, a slot.
+- **What it leads to:** the property below.
+- **Matches:** n/a, no signature.
+- **How found:** Windows: the slot known from the ghost, then its code. The colour proxy, SetRenderMode, SetRenderFX and
+  the entity's reset all call through `+0x48c`. Linux: slot 10 of the vtables of `C_WeaponPortalgun`
+  (`_ZTV17C_WeaponPortalgun`, `0x12d8720`) and `C_CombatWeaponClone` (`_ZTV19C_CombatWeaponClone`, `0x1229b3c`).
+- **Confidence:** observed. **Status:** Windows verified in game; Linux verified in the binary.
+- **Risks:** a game update that moves the slot breaks the ghost and the fade together.
+
+### `IClientAlphaProperty` slots 1 and 2
+
+- **Declared in:** `src/source_sdk/client/alpha_property.h`.
+- **Module:** `client.dll`, `client.so`
+- **Function:** `CClientAlphaProperty`'s vtable: Windows `0x10768818`, Linux `_ZTV20CClientAlphaProperty` at `0x1219b8c`
+  (slot 0 at `0x1219b94`).
+
+  | Slot | Function | Windows | Linux |
+  |---|---|---|---|
+  | 1 | SetAlphaModulation( alpha ): stores the byte at `+0xe` | `0x100dd470` | `0x9499f0` |
+  | 2 | SetRenderFX( effect, mode, start, duration ): packs the effect (5 bits) and the mode (4 bits) into the word at `+0xa` | `0x100dd4e0` | `0x949a40` |
+
+  Slot 2 keeps the effect's start and duration when the effect is the same and the start is `FLT_MAX`. The fade passes
+  the entity's own effect and `FLT_MAX`, as the game's SetRenderMode does, so an effect never starts again. Both only
+  store into the property.
+- **Used by:** `player_fade.cpp` (#1419), `src/engine/world/player_model.cpp`.
+- **Signature:** none, slots.
+- **What it leads to:** `ComputeRenderAlpha` (Windows `0x100dda40`, Linux `0x94a110` with its helper `0x949cd0`), which
+  is what the entity is drawn with: 255 in render mode 0 whatever the alpha byte is, 0 in modes 6 and 10, the alpha byte
+  in the others. So the alpha alone shows nothing on a model in mode 0. On Windows the leaf system (`0x100e2e30`,
+  `0x100e5de0`) drops an entity whose alpha is 0 and draws one below 255 in the see-through pass.
+- **Matches:** n/a, no signature.
+- **How found:** the class's RTTI name to its vtable on both, then each slot's code.
+- **Confidence:** observed. **Status:** Windows verified in game; Linux verified in the binary.
+- **Risks:** as above.
+
+### `m_clrRender`, `m_nRenderMode` and `m_nRenderFX`
+
+- **Declared in:** `src/source_sdk/client/entities.h`, `C_BaseEntity`, found by name in the client's own tables
+  ([entity_fields.md](entity_fields.md)).
+- **Module:** `client.dll`, `client.so`
+- **Function:** the receive table of `DT_BaseEntity`, built at `0x10075bd0` on Windows and `0x996490` on Linux.
+- **Used by:** `player_fade.cpp` (#1419), which only reads them.
+- **Signature:** none, looked up by name.
+- **What it leads to:**
+
+  | Field | Windows | Linux |
+  |---|---|---|
+  | `m_clrRender` (alpha is the fourth byte) | `+0x6c` | `+0x58` |
+  | `m_nRenderFX` (one byte) | `+0x352` | `+0x33e` |
+  | `m_nRenderMode` (one byte) | `+0x353` | `+0x33f` |
+
+- **Matches:** n/a, no signature.
+- **How found:** the field names to the table.
+- **Confidence:** observed. **Status:** Windows verified in game; Linux verified in the binary.
+- **Risks:** when one isn't found the whole fade is off, with a `p2sr_status` line.
+
+What else writes the alpha property:
+
+- The proxy of `m_clrRender` (Windows `0x10075b80`, Linux `0x994c30`) calls slot 1 only when the alpha it received
+  differs from the field's.
+- SetRenderMode (Windows `0x10070220`, Linux `0x99cf20`) and SetRenderFX (`0x10070270`, `0x99cf70`) write the field and
+  then the property. The entity's reset (`0x100770b0`, `0x999500`) makes a new property.
+- **Seen in game on Windows, its code not found:** inside the client's own `FrameStageNotify( FRAME_RENDER_START )` a
+  player's effect and mode on the property go back to the entity's own each frame. The alpha byte stays. So
+  `EngineBridge::FrameStageNotify` sets the fade **after** the game's own has returned for that stage: nothing is drawn
+  before it. Linux does the same in the same place, whether or not its client sets the mode back.
+
+### `C_BaseCombatWeapon::clone_freed`
+
+- **Declared in:** `src/source_sdk/client/entities.h`, `C_BaseCombatWeapon`.
+- **Module:** `client.dll`, `client.so`
+- **Function:** where a weapon frees its clone, in the function at Windows `0x1006bad0` and Linux `0x992780`. The gun
+  in a robot's hands isn't drawn by the weapon but by a `C_CombatWeaponClone`, an entity of this client alone: with only
+  the weapon faded, the gun stayed. The weapon's data-changed handler (Windows `0x1006c0f0`, Linux `0x9927c0`) makes the
+  clone. The clone's update (Windows `0x10097f70`, Linux `0x9ce5c0`) copies the weapon's alpha byte each frame and never
+  the render mode, so the clone needs a mode of its own.
+- **Used by:** `C_BaseCombatWeapon::find_clone` for `player_fade.cpp` (#1419).
+- **Signature (Windows):** `8B 86 [1: ? ? ? ?] 85 C0 74 0A 8D`, at `0x1006bad3`.
+- **Signature (Linux):** `83 [1: ? ? ? ?] 85 C0 74 0C 8B 10 83 EC 0C 50 FF 52 2C`, at `0x992789`.
+- **What it leads to:** mark 1 is the clone's offset in the weapon, 4 bytes: `0xe4c` on Windows and `0xe34` on Linux. Mark 1
+  is 2 bytes into the Windows signature and 1 byte into the Linux one. The pointer there is null without a clone.
+- **Matches:** one on each OS (`scripts/check_signatures.py`).
+- **How found:** Windows: a listing of every client entity with its RTTI name showed the clone (vtable `0x1074ddd4`), and
+  what makes it (`0x10097dd0`) showed where it is kept. Linux: `_ZTV19C_CombatWeaponClone` to the constructor
+  (`0x9ce550`, which keeps the weapon at `+0xda0`) and its caller, which stores the clone at `+0xe34`. The clone's
+  destructor (`0x9ce3e0`) sets that to 0 through `0x9925f0`.
+- **Confidence:** observed. **Status:** the offset is verified in game on both.
+- **Risks:** when it isn't found the whole fade is off, with a `p2sr_status` line. The clone is read only from an entity
+  whose client class is the portal gun's.
+
+### `C_BasePlayer::wearables_checked`
+
+- **Declared in:** `src/source_sdk/client/entities.h`, `C_BasePlayer`.
+- **Module:** `client.dll`, `client.so`
+- **Function:** where the player's update goes through what it wears. Each hat or flag is a `C_EconWearable`, an entity of
+  this client alone, and the player keeps their handles in a `CUtlVector`, four at most.
+- **Used by:** `C_BasePlayer::find_wearables` for `player_fade.cpp` (#1419).
+- **Signature (Windows):** `48 89 7D F4 89 45 EC 0F 88 ? ? ? ? 8B 8B [1: ? ? ? ?] 8D 04 81`, at `0x1027bca5`.
+- **Signature (Linux):** `8B 83 [1: ? ? ? ?] 8B 0D ? ? ? ? 8B 04 B0 83 F8 FF 74 E7`, at `0xbac709`.
+- **What it leads to:** mark 1 is the list's offset in the player, 4 bytes: `0x12e8` on Windows and `0x12cc` on Linux. Its
+  count is 12 bytes further.
+- **Matches:** one on each OS (`scripts/check_signatures.py`).
+- **How found:** Linux: the function (`0xbac590`) that makes the `C_EconWearable`s (`CEconWearable`) and the loop in it
+  over the list. Windows: the same loop in the same function.
+- **Confidence:** observed. **Status:** the reads run in game on Windows, where the list was empty; Linux verified in the
+  binary.
+- **Risks:** when it isn't found the whole fade is off, with a `p2sr_status` line. A list longer than 8 is left alone.
+
+### How a faded model is drawn
+
+- **Declared in:** `src/source_sdk/client/renderable.h`, `src/source_sdk/client/entity_list.h`,
+  `src/source_sdk/engine/render_view.h`.
+- **Module:** `client.dll`, `client.so`, `engine.dll`, `engine.so`
+- **Function:** the see-through pass (`DrawTranslucentRenderables`) puts a model in a batch when its
+  `GetClientModelRenderable` returns something. Otherwise it sets the blend from the model's alpha and calls its
+  `DrawModel( flags, instance )`. A faded model returns null, so it gets there.
+
+  | Slot | Function | Windows | Linux |
+  |---|---|---|---|
+  | `IClientRenderable` 9 | DrawModel: player, gun's clone, wearable | `0x1027a620`, `0x10098230`, `0x101f9950` | `0xba8cb0`, `0x9cea20`, `0x7b38b0` |
+  | `IClientRenderable` 44 | GetClientModelRenderable: the same three | `0x1027a5e0`, `0x100981e0`, `0x103e18a0` | `0xba8c00`, `0x9ce960`, `0x7b2c60` |
+  | `VEngineRenderView013` 4 | SetBlend( blend ) | `0x10127480` | `0x59df80` |
+  | `VEngineRenderView013` 5 | GetBlend( ) | `0x101274f0` | `0x59dff0` |
+  | `VClientEntityList003` 4 | GetClientEntityFromHandle( handle ), the handle by value on Windows and by its address on Linux | `0x100ddc30` | `0x94a3f0` |
+
+  The renderable's tables are at Windows `0x107bbdf4`, `0x1074dd1c` and `0x107978d4`, and Linux `0x12d4e1c`,
+  `0x1229fc0` and `0x11f6d1c`; every entity has its renderable at `+4`. `STUDIO_RENDER` is `1` and
+  `STUDIO_SHADOWDEPTHTEXTURE` `0x40000000` in `flags`.
+- **Used by:** `faded_models.cpp` and `player_fade.cpp` (#1419).
+- **Signature:** none, slots.
+- **What it leads to:** nothing further.
+- **Matches:** n/a, no signature.
+- **How found:** the classes' RTTI names to their tables on both, then each slot's code; the interfaces by their names.
+- **Confidence:** observed. **Status:** Windows verified in game; Linux verified in the binary.
+- **Risks:** a game update that moves a slot breaks the fade, and the first two the ghost's model as well.
+
+### The player's client class
+
+- **Declared in:** `src/source_sdk/client/entities.h`, `C_Portal_Player::client_class`, found by the name `CPortal_Player`
+  in the client's own list ([entity_fields.md](entity_fields.md)).
+- **Module:** `client.dll`, `client.so`
+- **Function:** what a player entity's `GetClientClass` returns, slot 2 of its `IClientNetworkable`
+  ([coop.md](coop.md)). On Windows the class is `0x1093f3c4` and the function `0x10276880`.
+- **Used by:** `CoopGuest::player_entity`, so everything that reads a player's client entity: a guest's HUD and events, the
+  custom quickhud, the ghost's model and the fade.
+- **Signature:** none, looked up by name.
+- **What it leads to:** nothing further.
+- **Matches:** n/a, no signature.
+- **How found:** Windows: the name to the `ClientClass`, then the one function that returns it. It is in one table alone,
+  that of `C_Portal_Player` at `+8` (RTTI), as the portal gun's is in its class's. Linux: not read; the name is there and
+  the slot is the one the portal gun is told by.
+- **Confidence:** observed. **Status:** verified in the Windows binary and in game on both, where only a player is faded.
+- **Risks:** without the class no player's client entity is read, as none of its fields would be known either.
+
 ## Checked in game
 
 Both systems, 2026-12-26, hidden, Solo Co-op (Linux in WSL without a graphics card; paint_redirect on Windows alone):
@@ -392,6 +607,23 @@ Both systems, 2026-12-26, hidden, Solo Co-op (Linux in WSL without a graphics ca
   counts: with the setter off the hub asks for them 12 times in the two starts, with it on never.
 - In a build for that alone, which takes tick 200 for the start of a match session, the hub got the game's own marking back
   at that tick and opened the "all finished" way.
+
+**The fade.** Windows, the same day, in Solo Co-op on Doors: `tests/game/coop_campaign_fade.ps1` while a demo records, and
+`tests/game/coop_campaign_fade_loads.cfg`.
+
+- Both robots fade out and in a frame at a time over 0.3 s (18 or 19 frames), each with its gun and the gun's clone.
+- In a recording at 60 frames a second the body and the gun change by at most an eighth of themselves in a frame, both
+  ways, and the shadow on the floor goes and comes with them. The test measures that. A hat's model faded the same way,
+  with its shadow, as a prop taken for worn in a build for that alone: the hidden game's robots wear nothing.
+- On every frame the render fields the client received for the robots and their guns, and the server's own for the
+  robots, stay the same. The demo carries the same fields when it is played back, and shows nothing faded, though both
+  robots were faded out when the level before it ended.
+- An instant restart ends a fade. A savestate made while orange was gone brings it back whole, gun and all.
+- Nothing under the game's install changed.
+- The glitter of a hat from the player's inventory stays while the robot is gone: a particle effect is none of the entities
+  above.
+
+Linux: LINUX_TODO
 
 Still open: whether a guest's client gets `FL_FROZEN` for both robots, whether a camera removed while it is on leaves its
 players frozen, and how the robots look dead at a course's end.

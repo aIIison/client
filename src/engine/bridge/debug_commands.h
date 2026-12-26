@@ -36,7 +36,7 @@ namespace p2sr {
 		void add( );
 		void add_coop( );
 
-		// the drawing, a drive or the client player's view is on.
+		// the drawing, a drive, a fade or the client player's view is on.
 		bool on( ) const noexcept;
 
 		// ends those and both logs; false when nothing went on.
@@ -48,6 +48,14 @@ namespace p2sr {
 		}
 
 		void draw_frame( ) noexcept;
+
+		// the fades end with the level.
+		void level_end( ) noexcept {
+			m_faded[ 0 ] = m_faded[ 1 ] = false;
+		}
+
+		// p2sr_debug_fade trace: a line for each player, once the frame's fades are set.
+		void trace_fades( );
 
 		// what the console calls.
 		static void teleport_command( const sdk::CCommand& command );
@@ -65,6 +73,7 @@ namespace p2sr {
 		static void coop_command( const sdk::CCommand& command );
 		static void client_player_command( const sdk::CCommand& command );
 		static void finished_courses_command( const sdk::CCommand& command );
+		static void fade_command( const sdk::CCommand& command );
 
 	private:
 		// p2sr_debug_drive's walk.
@@ -97,6 +106,7 @@ namespace p2sr {
 		void print_coop_sides( );
 		void print_coop_end( );
 		void print_client_player( ) const;
+		void print_fade( std::int32_t player ) const;
 
 		EngineBridge&         m_bridge;
 		development_gate_fn_t m_gate{ };
@@ -107,6 +117,8 @@ namespace p2sr {
 		bool                  m_draw{ };
 		bool                  m_courses{ };      // p2sr_debug_finished_courses set the hub's
 		bool                  m_pause_trace{ };  // p2sr_debug_pause_trace: one line per frame
+		bool                  m_faded[ 2 ]{ };   // the players p2sr_debug_fade faded out
+		bool                  m_fade_trace{ };
 	};
 
 }

@@ -40,7 +40,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/mod_console.cpp
   src/engine/assets/model_reload.cpp
   src/engine/bridge/online_guest.cpp
+  src/engine/bridge/player_fade.cpp
   src/engine/bridge/string_table_copy.cpp
+  src/engine/world/faded_models.cpp
   src/engine/world/player_model.cpp
   src/engine/assets/sound_mixer.cpp
   src/engine/assets/sound_reload.cpp

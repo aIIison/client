@@ -64,7 +64,7 @@ namespace p2sr {
 		const char* held_problem{ };
 		m_held_input.find( cvar( ), input_system, held_problem );
 
-		// where the client's entities have their fields, for a coop guest and the ghost's model.
+		// where the client's entities have their fields, for a coop guest, the players' fade and the ghost's model.
 		sdk::IBaseClientDLL* const base_client = m_interfaces.base_client( );
 		sdk::find_client_fields( base_client ? base_client->GetAllClasses( ) : nullptr );
 
@@ -565,6 +565,7 @@ namespace p2sr {
 		m_demo_player.remove( );
 		m_key_releases.remove( );
 		m_player_model.remove( );
+		m_player_fade.remove( );
 		m_save_redirect.remove( );
 		m_scene_depth.remove( );
 		m_search_paths.remove( );

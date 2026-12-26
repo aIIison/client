@@ -29,6 +29,7 @@
 #include "menu_start.h"
 #include "mod_console.h"
 #include "online_guest.h"
+#include "player_fade.h"
 #include "portal2_context.h"
 #include "robot.h"
 #include "rush.h"
@@ -253,9 +254,7 @@ namespace p2sr {
 		// the signed-in account from the Steam API alone (docs/re/steam_user.md): known
 		// from the first frames at the main menu once the game initialised Steam; 0
 		// before, without the Steam API's exports, or after the hooks are out.
-		std::uint64_t steam_account_id( ) const noexcept {
-			return m_hooks_removed ? 0 : m_steam_user.steam_id( );
-		}
+		std::uint64_t steam_account_id( ) const noexcept;
 
 		// plays a demo from anywhere, the user data folder included. false while a demo records, before the engine is
 		// there, or for a path that isn't a .dem the console line can carry.
@@ -280,6 +279,10 @@ namespace p2sr {
 		bool ghost_model_default( ) const noexcept {
 			return m_player_model.uses_default( );
 		}
+
+		// fades a player's (0 blue, 1 orange) model and gun out on this client alone, or back in, until the level ends
+		// (player_fade.h). false for another player, outside a level, or when it isn't known how (p2sr_status says why).
+		bool set_player_fade( std::int32_t player, bool shown ) noexcept;
 
 		// null before the engine is there, after the hooks are out, or when it
 		// isn't known on this OS (p2sr_status says why).
@@ -348,6 +351,11 @@ namespace p2sr {
 		// set it before install( ); without it the overlay is drawn whole.
 		void set_scene_draw( SceneDepth::draw_fn_t draw, void* context ) noexcept {
 			m_scene_depth.set_draw( draw, context );
+		}
+
+		// what a faded player's model is drawn over; before install( ) too.
+		void set_scene_backdrop( ModelBackdrop* backdrop ) noexcept {
+			m_player_fade.set_backdrop( backdrop );
 		}
 
 		// a game test run (-p2sr_test): the game never copies a config
@@ -966,6 +974,7 @@ namespace p2sr {
 		// coop (coop_bridge.cpp).
 		CoopPartnerTracker                    m_coop;
 		CoopGuest                             m_guest;
+		PlayerFade                            m_player_fade;
 		std::chrono::steady_clock::time_point m_coop_epoch{ };
 		coop_sync_fn_t                        m_coop_sync_listener{ };
 		void*                                 m_coop_sync_context{ };

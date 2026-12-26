@@ -7,6 +7,7 @@
 #include "hook.h"
 #include "present_timing.h"
 #include "present_path.h"
+#include "scene_backdrop.h"
 
 #include <atomic>
 #include <cstdint>
@@ -64,6 +65,11 @@ namespace p2sr {
 		// the device Present and Reset are hooked on; null until drawing( ), and again once the game quits.
 		IDirect3DDevice9* device( ) const noexcept {
 			return m_device.load( std::memory_order_acquire );
+		}
+
+		// draws models partly see-through on that device. it outlives the hook.
+		SceneBackdrop& scene_backdrop( ) noexcept {
+			return m_scene_backdrop;
 		}
 
 		// the present path the game asked for at the device's creation or its last Reset; not
@@ -153,6 +159,7 @@ namespace p2sr {
 		std::atomic< std::int32_t >        m_width{ };
 		std::atomic< std::int32_t >        m_height{ };
 		std::atomic< IDirect3DDevice9* >   m_device{ };
+		SceneBackdrop                      m_scene_backdrop;
 		std::atomic< DisplayAdjustments* > m_display{ };
 		std::atomic< FrameMetrics* >       m_metrics{ };
 		std::atomic< present_timing_t* >   m_timing{ };

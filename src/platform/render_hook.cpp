@@ -106,6 +106,7 @@ namespace p2sr {
 			m_instance = nullptr;
 
 		m_device.store( nullptr, std::memory_order_relaxed );
+		m_scene_backdrop.set_device( nullptr );
 		m_attached.store( false, std::memory_order_relaxed );
 		set_state( render_state_t::off );
 		m_installed = false;
@@ -115,6 +116,7 @@ namespace p2sr {
 		// no device is looked for any more, and Present and Reset go straight through.
 		m_stop.store( true, std::memory_order_relaxed );
 		IDirect3DDevice9* const device = m_device.exchange( nullptr, std::memory_order_acq_rel );
+		m_scene_backdrop.set_device( nullptr );
 
 		// on Windows the device stays until the process ends, as after a level: the game's old DXVK crashes when it ends
 		// a device whose pipelines are still being built (docs/re/renderer.md). the first attempt to attach has made
@@ -218,6 +220,7 @@ namespace p2sr {
 			set_present_path( parameters );
 
 		m_device.store( device, std::memory_order_release );
+		m_scene_backdrop.set_device( device );
 
 		// every device shares its class's vtable.
 		void** reset   = sdk::d3d9::Reset.entry( device );
@@ -416,6 +419,7 @@ namespace p2sr {
 			return original( device, parameters );
 
 		UiBackend::instance( ).device_lost( );
+		instance->m_scene_backdrop.release( );
 
 		if( DisplayAdjustments* display = instance->m_display.load( std::memory_order_acquire ) )
 			display->before_reset( );

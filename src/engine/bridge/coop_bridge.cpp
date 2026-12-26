@@ -97,6 +97,19 @@ namespace p2sr {
 			add_problem( "coop: the client's user messages couldn't be hooked; a coop run never stops finished" );
 
 		connect_guest( scoreboard );
+
+		sdk::C_BaseCombatWeapon::find_clone( sdk::client( ) );
+		sdk::C_BasePlayer::find_wearables( sdk::client( ) );
+
+		FadedModels::sources_t drawing{ };
+		drawing.m_client      = sdk::client( );
+		drawing.m_render_view = m_interfaces.render_view( );
+		drawing.m_materials   = m_interfaces.material_system( );
+
+		const char* fade_problem{ };
+		if( !m_player_fade.install( m_guest, drawing, fade_problem ) )
+			add_problem( fade_problem );
+
 		install_coop_level_timing( );
 	}
 
@@ -233,6 +246,10 @@ namespace p2sr {
 
 		const bool second = m_game_state->m_splitscreen ? controlled_slot( ) == 1 : m_role == coop_role_t::guest;
 		return second ? robot_t::orange : robot_t::blue;
+	}
+
+	bool EngineBridge::set_player_fade( std::int32_t player, bool shown ) noexcept {
+		return !m_hooks_removed && m_level.loaded( ) && m_player_fade.set( player, shown );
 	}
 
 	bool EngineBridge::show_ghost_model( const player_pose_t* pose ) {

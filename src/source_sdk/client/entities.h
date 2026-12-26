@@ -1,12 +1,17 @@
 #pragma once
 
+#include "client/alpha_property.h"
 #include "client/input.h"
 #include "client/recv_tables.h"
+#include "client/renderable.h"
 #include "entity_field.h"
 #include "function.h"
 #include "game_modules.h"
 #include "game_state.h"
 #include "interface.h"
+#include "signature.h"
+#include "tier1/utl_containers.h"
+#include "virtual.h"
 
 #include <array>
 #include <cstddef>
@@ -34,8 +39,27 @@ namespace p2sr::sdk {
 
 	class C_BaseEntity : public Interface {
 	public:
+		union {
+			Virtual< IClientAlphaProperty*( ), 9, 10 > GetClientAlphaProperty;
+		};
+
+		// the part the client draws it through.
+		IClientRenderable& renderable( ) noexcept {
+			return field< IClientRenderable >( 4 );
+		}
+
+		using colour_t = std::array< std::uint8_t, 4 >;
+
 		struct fields_t {
 			entity_field_t< std::int32_t > m_iTeamNum;
+			entity_field_t< colour_t >     m_clrRender;
+			entity_field_t< std::uint8_t > m_nRenderMode;
+			entity_field_t< std::uint8_t > m_nRenderFX;
+
+			// how the server says it is drawn.
+			bool render_known( ) const noexcept {
+				return m_clrRender.known( ) && m_nRenderMode.known( ) && m_nRenderFX.known( );
+			}
 		};
 
 		static const fields_t& fields( ) noexcept {
@@ -46,6 +70,19 @@ namespace p2sr::sdk {
 
 		std::int32_t m_iTeamNum( ) const noexcept {
 			return m_fields.m_iTeamNum.of( this );
+		}
+
+		// red, green, blue and alpha.
+		colour_t& m_clrRender( ) noexcept {
+			return m_fields.m_clrRender.of( this );
+		}
+
+		std::uint8_t m_nRenderMode( ) const noexcept {
+			return m_fields.m_nRenderMode.of( this );
+		}
+
+		std::uint8_t m_nRenderFX( ) const noexcept {
+			return m_fields.m_nRenderFX.of( this );
 		}
 
 		// where the player's ragdoll copy takes the player's place and starts its animation: these two, and the three
@@ -60,21 +97,20 @@ namespace p2sr::sdk {
 	private:
 		static inline fields_t m_fields;
 	};
+	static_assert( sizeof( C_BaseEntity ) == 1, "nothing may stand before a Virtual" );
 
 	class C_BaseAnimating : public C_BaseEntity {
 	public:
-		using colour_t          = std::array< std::uint8_t, 4 >;
 		using pose_parameters_t = std::array< float, 24 >;
 
 		struct fields_t {
 			entity_field_t< std::uint8_t >      m_nSkin;
 			entity_field_t< std::int16_t >      m_nModelIndex;
-			entity_field_t< colour_t >          m_clrRender;
 			entity_field_t< pose_parameters_t > m_flPoseParameter;
 
 			// what a model is chosen, tinted and posed by.
 			bool model_known( ) const noexcept {
-				return m_nModelIndex.known( ) && m_clrRender.known( ) && m_flPoseParameter.known( );
+				return m_nModelIndex.known( ) && C_BaseEntity::fields( ).m_clrRender.known( ) && m_flPoseParameter.known( );
 			}
 		};
 
@@ -97,10 +133,6 @@ namespace p2sr::sdk {
 			return m_fields.m_nModelIndex.of( this );
 		}
 
-		colour_t& m_clrRender( ) noexcept {
-			return m_fields.m_clrRender.of( this );
-		}
-
 		// each 0 to 1 over its range.
 		pose_parameters_t& m_flPoseParameter( ) noexcept {
 			return m_fields.m_flPoseParameter.of( this );
@@ -120,6 +152,32 @@ namespace p2sr::sdk {
 	public:
 		// of a split-screen slot, or of the active one for -1.
 		static inline Function< Free< C_BasePlayer*( int slot ) > > GetLocalPlayer{ C_Paint_Input::ApplyMouse.signature( ).mark( 1 ) };
+
+		// the entity handles of what the player wears, a hat or a flag: each an entity of this client alone, which the
+		// client makes from the player's items (docs/re/coop_campaign.md). only once find_wearables( ) found it.
+		const CUtlVector< std::uint32_t >& m_hMyWearables( ) const noexcept {
+			return m_wearables.of( this );
+		}
+
+		static bool wearables_known( ) noexcept {
+			return m_wearables.known( );
+		}
+
+		// looks in the client's module where a player has them.
+		static void find_wearables( const Module& module ) {
+			m_wearables = wearables_checked.find( module ).mark( 1 ).value< std::int32_t >( );
+		}
+
+		// where the client looks whether a player still has the items it wears. 1 is the list's offset in the player.
+		// the name is ours.
+		static constexpr Signature wearables_checked{
+		    client,
+		    "48 89 7D F4 89 45 EC 0F 88 ? ? ? ? 8B 8B [1: ? ? ? ?] 8D 04 81",
+		    "8B 83 [1: ? ? ? ?] 8B 0D ? ? ? ? 8B 04 B0 83 F8 FF 74 E7",
+		};
+
+	private:
+		static inline entity_field_t< CUtlVector< std::uint32_t > > m_wearables;
 	};
 
 	// what the client knows of its own Portal 2 player alone.
@@ -158,6 +216,10 @@ namespace p2sr::sdk {
 
 		static const fields_t& fields( ) noexcept {
 			return m_fields;
+		}
+
+		static const ClientClass* client_class( ) noexcept {
+			return m_class;
 		}
 
 		static void find_fields( const ClientClass* classes ) noexcept;
@@ -208,10 +270,39 @@ namespace p2sr::sdk {
 		}
 
 	private:
-		static inline fields_t m_fields;
+		static inline fields_t           m_fields;
+		static inline const ClientClass* m_class{ };
 	};
 
-	class C_WeaponPortalgun final : public C_BaseAnimating {
+	class C_BaseCombatWeapon : public C_BaseAnimating {
+	public:
+		// what draws the weapon in a player's hands, the weapon itself being unseen there: an entity of this client
+		// alone (docs/re/coop_campaign.md). null without one. only once find_clone( ) found it.
+		C_BaseAnimating* clone( ) const noexcept {
+			return m_clone.of( this );
+		}
+
+		static bool clone_known( ) noexcept {
+			return m_clone.known( );
+		}
+
+		// looks in the client's module where a weapon has its clone.
+		static void find_clone( const Module& module ) {
+			m_clone = clone_freed.find( module ).mark( 1 ).value< std::int32_t >( );
+		}
+
+		// where a weapon that goes away frees its clone. 1 is the clone's offset in the weapon. the name is ours.
+		static constexpr Signature clone_freed{
+		    client,
+		    "8B 86 [1: ? ? ? ?] 85 C0 74 0A 8D",
+		    "83 [1: ? ? ? ?] 85 C0 74 0C 8B 10 83 EC 0C 50 FF 52 2C",
+		};
+
+	private:
+		static inline entity_field_t< C_BaseAnimating* > m_clone;
+	};
+
+	class C_WeaponPortalgun final : public C_BaseCombatWeapon {
 	public:
 		struct fields_t {
 			entity_field_t< std::uint8_t > m_bCanFirePortal1;

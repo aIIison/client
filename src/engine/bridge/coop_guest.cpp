@@ -250,20 +250,21 @@ namespace p2sr {
 		m_end_node_search = 0;
 	}
 
+	std::int32_t CoopGuest::held_weapon( std::int32_t number ) const noexcept {
+		const sdk::C_Portal_Player* holder = player_entity( number );
+		if( !holder || !sdk::C_Portal_Player::fields( ).m_hActiveWeapon.known( ) )
+			return -1;
+
+		return handle_index( holder->m_hActiveWeapon( ) );
+	}
+
 	bool CoopGuest::portal_gun( std::int32_t number, portal_gun_t& out ) const noexcept {
 		if( !m_sources.m_entities || !gun_known( ) )
 			return false;
 
 		// no gun, unless one is found.
-		out                                = { };
-		const sdk::C_Portal_Player* holder = player_entity( number );
-		if( !holder )
-			return true;
-
-		// no weapon is the invalid handle, whose index is past every entity: the entity list doesn't check it.
-		const std::int32_t index  = handle_index( holder->m_hActiveWeapon( ) );
-		const bool         exists = index > 0 && index <= m_sources.m_entities->GetHighestEntityIndex( );
-		const auto*        weapon = exists ? entity_of_class< sdk::C_WeaponPortalgun >( index ) : nullptr;
+		out                                  = { };
+		const sdk::C_WeaponPortalgun* weapon = portal_gun_at( held_weapon( number ) );
 		if( !weapon )
 			return true;
 

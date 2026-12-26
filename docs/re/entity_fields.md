@@ -61,7 +61,8 @@ variables the client receives them by (the `RecvTable`s, [coop.md](coop.md#the-c
 there without a map.
 
 - **Used by:** a coop guest's own player, portals and end flags (`src/engine/bridge/coop_guest.cpp`),
-  the custom quickhud's portal gun, and the ghost's player model (`src/engine/world/player_model.cpp`).
+  the custom quickhud's portal gun, the ghost's player model (`src/engine/world/player_model.cpp`), and
+  the players' fade (`src/engine/bridge/player_fade.cpp`, [coop_campaign.md](coop_campaign.md)).
 - **The type** is checked as on the server (`RecvProp::m_RecvType`). A flag, a handle and a colour
   are integers. A vector can be sent whole (2), as its first two numbers and the third (3), or as
   three floats named `[0]` to `[2]` (1); the field starts at the first part.
@@ -73,7 +74,9 @@ The offsets, last seen in the December 2026 build. Nothing reads them here eithe
 | Class | Field | Type | Windows | Linux |
 |---|---|---|---|---|
 | `C_BaseEntity` | `m_iTeamNum` | integer (0) | `0xec` | `0xd8` |
-| `C_BaseAnimating` | `m_clrRender` | integer (0) | `0x6c` | `0x58` |
+| `C_BaseEntity` | `m_clrRender` | integer (0) | `0x6c` | `0x58` |
+| `C_BaseEntity` | `m_nRenderFX` | integer (0) | `0x352` | `0x33e` |
+| `C_BaseEntity` | `m_nRenderMode` | integer (0) | `0x353` | `0x33f` |
 | `C_BaseAnimating` | `m_nModelIndex` | integer (0) | `0x350` | `0x33c` |
 | `C_BaseAnimating` | `m_nSkin` | integer (0) | `0xaac` | `0xa98` |
 | `C_BaseAnimating` | `m_flPoseParameter` (24 floats) | table (6) | `0xbac` | `0xb98` |
@@ -95,7 +98,8 @@ The offsets, last seen in the December 2026 build. Nothing reads them here eithe
 - **How found:** the lookup itself, printed in the game on both OSes. On Windows the statistics,
   the portal's fields, the gun's two flags and the player's origin, velocity and flags are the
   ones found earlier in the disassembly ([coop.md](coop.md#the-clients-coop-code-103),
-  [crosshair.md](crosshair.md)).
+  [crosshair.md](crosshair.md)). The two render fields were read in the disassembly only
+  ([coop_campaign.md](coop_campaign.md)).
 - **Confidence:** observed. **Status:** VERIFIED.
 
 ## Any field by name (#1495)

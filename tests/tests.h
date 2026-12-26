@@ -30,6 +30,7 @@ namespace p2sr::tests {
 	test_table_t mixer_mute_tests( ) noexcept;
 	test_table_t bridge_tests( ) noexcept;
 	test_table_t coop_bridge_tests( ) noexcept;
+	test_table_t player_fade_tests( ) noexcept;
 	test_table_t game_config_tests( ) noexcept;
 	test_table_t held_values_tests( ) noexcept;
 	test_table_t world_draw_tests( ) noexcept;

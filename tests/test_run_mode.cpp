@@ -1129,6 +1129,8 @@ namespace p2sr::tests {
 			       printed_by( &commands_t::coop_command, { "" } ) == refusal( "p2sr_debug_coop" ) &&
 			       printed_by( &commands_t::drive_command, { "" } ) == refusal( "p2sr_debug_drive" ) &&
 			       printed_by( &commands_t::drive_command, { "", "0", "60" } ) == refusal( "p2sr_debug_drive" ) &&
+			       printed_by( &commands_t::fade_command, { "", "1", "out" } ) == refusal( "p2sr_debug_fade" ) &&
+			       printed_by( &commands_t::fade_command, { "", "trace", "1" } ) == refusal( "p2sr_debug_fade" ) &&
 			       printed_by( &commands_t::client_player_command, { "" } ) == refusal( "p2sr_debug_client_player" ) &&
 			       printed_by( &commands_t::client_player_command, { "", "0" } ) == refusal( "p2sr_debug_client_player" );
 		}
@@ -1138,6 +1140,7 @@ namespace p2sr::tests {
 			using commands_t = DebugCommands;
 			const bool off   = printed_by( &commands_t::events_command, { "", "0" } ).empty( ) &&
 			                 printed_by( &commands_t::pause_trace_command, { "", "0" } ).empty( ) &&
+			                 printed_by( &commands_t::fade_command, { "", "trace", "0" } ).empty( ) &&
 			                 printed_by( &commands_t::client_player_command, { "", "-1" } ) ==
 			                     "[p2sr] p2sr_debug_client_player: off\n";
 
