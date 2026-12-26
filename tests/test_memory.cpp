@@ -328,13 +328,13 @@ namespace p2sr::tests {
 			os::protection_t old_protection{ };
 			os::region_t     region{ };
 			bool             passed = os::protect( memory, page, os::protection_t::read_execute, &old_protection ) &&
-			          old_protection == os::protection_t::read_write;
+			              old_protection == os::protection_t::read_write;
 
 			BytePatch patch;
 			passed = passed && patch.install( memory, expected, patched ) && memory[ 0 ] == x86::jmp_rel8 &&
-			     os::query( memory, region ) && region.m_protection == os::protection_t::read_execute;
+			         os::query( memory, region ) && region.m_protection == os::protection_t::read_execute;
 			passed = passed && patch.remove( ) && memory[ 0 ] == x86::je_rel8 && os::query( memory, region ) &&
-			     region.m_protection == os::protection_t::read_execute;
+			         region.m_protection == os::protection_t::read_execute;
 
 			os::free_pages( memory, page );
 			return passed;
@@ -465,7 +465,7 @@ namespace p2sr::tests {
 			BytePatch patch;
 
 			if( !( hook.install( reinterpret_cast< void** >( code ), reinterpret_cast< void* >( &replacement ) ) &&
-			          patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } ) ) )
+			       patch.install( code + 8, { code[ 8 ] }, { static_cast< std::uint8_t >( code[ 8 ] ^ 0xff ) } ) ) )
 				return false;
 
 			os::free_library( library );

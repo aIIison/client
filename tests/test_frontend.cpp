@@ -199,7 +199,7 @@ namespace p2sr::tests {
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &popup_cvar_t::Find );
 			popup_cvar_t cvar{ table };
-			auto*        engine_cvar = reinterpret_cast< sdk::ICvar* >( &cvar );
+			auto*        engine_cvar   = reinterpret_cast< sdk::ICvar* >( &cvar );
 			popup_cvar_t::m_open_calls = popup_cvar_t::m_show_calls = 0;
 
 			// wrap them.
@@ -657,9 +657,9 @@ namespace p2sr::tests {
 			vgui.m_table[ 2 + further ] = reinterpret_cast< void* >( &note0< 2 > );
 			vgui.m_results[ 1 ]         = number;
 			auto* engine_vgui           = reinterpret_cast< sdk::IEngineVGui* >( &vgui );
-			passed                          = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && passed;
-			passed                          = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && passed;
-			passed                          = ( &engine_vgui->ShowConsole ).m_slot == &vgui.m_table[ 16 + further ] && passed;
+			passed                      = engine_vgui->GetPanel( 7 ) == 7 && vgui.called( 1, number ) && passed;
+			passed                      = !engine_vgui->IsGameUIVisible( ) && vgui.called( 2 ) && passed;
+			passed                      = ( &engine_vgui->ShowConsole ).m_slot == &vgui.m_table[ 16 + further ] && passed;
 
 			// the game console.
 			fake_object_t stock;

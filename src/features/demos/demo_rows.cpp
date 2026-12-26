@@ -257,7 +257,7 @@ namespace p2sr::demos {
 		if( !file )
 			return;
 
-		const char* name = without_folders( file );
+		const char*       name   = without_folders( file );
 		const std::size_t length = length_without_extension( name, std::strlen( name ) );
 		copy_text( buffer, size, name, length );
 	}

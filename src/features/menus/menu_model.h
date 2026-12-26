@@ -25,15 +25,15 @@ namespace p2sr::menu {
 		static constexpr std::size_t max_recent{ 3 };
 
 		// Continue: the last chamber played, when there is one.
-		bool         m_has_continue;
-		char         m_continue_map[ max_store_map ];  // map file to load
-		char         m_continue_name[ 64 ];            // "Portal Carousel"
-		char         m_continue_detail[ 96 ];          // "Challenge mode · Chapter 1 · last attempt 2 min ago"
-		char         m_pb[ 16 ];                       // "9.42", "—" without one
-		char         m_world_record[ 16 ];             // "—" while the boards don't know it
-		char         m_gap[ 16 ];                      // "+0.59", "—" without both times
-		bool         m_gap_behind;                     // the gap is positive
-		char         m_attempts[ 16 ];
+		bool m_has_continue;
+		char m_continue_map[ max_store_map ];  // map file to load
+		char m_continue_name[ 64 ];            // "Portal Carousel"
+		char m_continue_detail[ 96 ];          // "Challenge mode · Chapter 1 · last attempt 2 min ago"
+		char m_pb[ 16 ];                       // "9.42", "—" without one
+		char m_world_record[ 16 ];             // "—" while the boards don't know it
+		char m_gap[ 16 ];                      // "+0.59", "—" without both times
+		bool m_gap_behind;                     // the gap is positive
+		char m_attempts[ 16 ];
 
 		// This session.
 		char         m_session_attempts[ 16 ];

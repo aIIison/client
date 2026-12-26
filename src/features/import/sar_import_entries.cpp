@@ -102,7 +102,7 @@ namespace p2sr::sar_import {
 			// every line, trimmed.
 			std::size_t start = 0;
 			while( start <= text.size( ) ) {
-				const std::size_t end = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
+				const std::size_t end  = std::min< std::size_t >( text.find( '\n', start ), text.size( ) );
 				const std::string line = text.substr( start, end - start );
 				lines.push_back( trim( line ) );
 				start = end + 1;
@@ -222,7 +222,7 @@ namespace p2sr::sar_import {
 		for( const triggers::trigger_set_t& set : m_plan.m_triggers ) {
 			entry_t entry;
 			entry.m_title = set.m_name;
-			entry.m_main  = count_text( set.m_rules.size( ), "trigger", "triggers" );
+			entry.m_main  = display::count_text( set.m_rules.size( ), "trigger", "triggers" );
 			entry.m_sub   = first_three( set.m_maps );
 			entry.m_id    = line_id( set );
 			entries( section_t::triggers ).push_back( std::move( entry ) );

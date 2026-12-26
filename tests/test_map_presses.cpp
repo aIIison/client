@@ -121,12 +121,12 @@ namespace p2sr::tests {
 
 			// down for 150 / 300 s, then the wait and the outputs' delays.
 			const bool passed = groups.size( ) == 2 && groups[ 0 ].m_presses.size( ) == 2 &&
-			                is( groups[ 0 ].m_presses[ 0 ], "lever_1", "levers", 1.1f ) &&
-			                is( groups[ 0 ].m_presses[ 1 ], "lever_2", "levers", 1.7f ) &&
-			                io.m_entities[ groups[ 1 ].m_entity ].m_target_name == "plates" &&
-			                groups[ 1 ].m_presses.size( ) == 2 &&
-			                is( groups[ 1 ].m_presses[ 0 ], "prop_floor_button", "plates", 0.0f ) &&
-			                groups[ 1 ].m_presses[ 1 ].m_position.m_z == 6.0f;
+			                    is( groups[ 0 ].m_presses[ 0 ], "lever_1", "levers", 1.1f ) &&
+			                    is( groups[ 0 ].m_presses[ 1 ], "lever_2", "levers", 1.7f ) &&
+			                    io.m_entities[ groups[ 1 ].m_entity ].m_target_name == "plates" &&
+			                    groups[ 1 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 1 ].m_presses[ 0 ], "prop_floor_button", "plates", 0.0f ) &&
+			                    groups[ 1 ].m_presses[ 1 ].m_position.m_z == 6.0f;
 			if( !passed )
 				std::printf( "  managers: %zu groups\n", groups.size( ) );
 
@@ -215,13 +215,13 @@ namespace p2sr::tests {
 
 			// three groups: the listener's branches, the counter and the held plates.
 			const bool passed = groups.size( ) == 3 && groups[ 0 ].m_presses.size( ) == 2 &&
-			                is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
-			                is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) &&
-			                groups[ 1 ].m_presses.size( ) == 2 &&
-			                is( groups[ 1 ].m_presses[ 0 ], "button_1", "counter", 2.0f ) &&
-			                is( groups[ 1 ].m_presses[ 1 ], "button_2", "counter", 1.5f ) &&
-			                groups[ 2 ].m_presses.size( ) == 2 &&
-			                is( groups[ 2 ].m_presses[ 1 ], "plate_2", "held", 0.0f );
+			                    is( groups[ 0 ].m_presses[ 0 ], "race_buttons", "branch_1", 8.0f ) &&
+			                    is( groups[ 0 ].m_presses[ 1 ], "race_buttons", "branch_2", 8.0f ) &&
+			                    groups[ 1 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 1 ].m_presses[ 0 ], "button_1", "counter", 2.0f ) &&
+			                    is( groups[ 1 ].m_presses[ 1 ], "button_2", "counter", 1.5f ) &&
+			                    groups[ 2 ].m_presses.size( ) == 2 &&
+			                    is( groups[ 2 ].m_presses[ 1 ], "plate_2", "held", 0.0f );
 			if( !passed )
 				std::printf( "  listener and counter: %zu groups\n", groups.size( ) );
 
@@ -337,7 +337,7 @@ namespace p2sr::tests {
 
 			// the turned one has its sides swapped around the origin.
 			const bool passed = parsed && is( io.m_entities[ 0 ], { -96, 112, 128 }, { 352, 480, 256 } ) &&
-			                is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
+			                    is( io.m_entities[ 1 ], { -56, 72, 128 }, { 312, 520, 256 } );
 			if( !passed && parsed )
 				std::printf( "  turned %g %g %g .. %g %g %g\n", io.m_entities[ 0 ].m_mins.m_x,
 				             io.m_entities[ 0 ].m_mins.m_y, io.m_entities[ 0 ].m_mins.m_z,

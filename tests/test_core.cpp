@@ -551,8 +551,8 @@ namespace p2sr::tests {
 			const std::string path = dir + "/a.txt";
 			std::string       text;
 			if( !( write_file( path, "hello" ) && read_file( path, text ) && text == "hello" &&
-			          write_file( path, "bye" ) && read_text( path ) == "bye" &&
-			          !fs::exists( fs::u8path( path + ".tmp" ), error ) ) )
+			       write_file( path, "bye" ) && read_text( path ) == "bye" &&
+			       !fs::exists( fs::u8path( path + ".tmp" ), error ) ) )
 				return false;
 
 			if( !( !read_file( path, text, 2 ) && text.empty( ) && !read_file( dir + "/missing.txt", text ) &&
@@ -633,8 +633,8 @@ namespace p2sr::tests {
 			// mean 1.18 ms; the squares' sum is 990 * 0.18^2 + 9 * 8.82^2 + 98.82^2.
 			const double sd = std::sqrt( ( 990.0 * 0.18 * 0.18 + 9.0 * 8.82 * 8.82 + 98.82 * 98.82 ) / 1000.0 );
 			if( !( summary.m_frames == 1000 && about( summary.m_average_fps, 1000.0 * 1000.0 / 1180.0 ) &&
-			          about( summary.m_low_1_fps, 1000.0 * 10.0 / 190.0 ) && about( summary.m_low_01_fps, 10.0 ) &&
-			          about( summary.m_frame_sd_ms, sd ) ) )
+			       about( summary.m_low_1_fps, 1000.0 * 10.0 / 190.0 ) && about( summary.m_low_01_fps, 10.0 ) &&
+			       about( summary.m_frame_sd_ms, sd ) ) )
 				return false;
 
 			if( !( summary.m_latency_frames == 100 && summary.m_latency_p50_ms == 50.0 &&
@@ -706,9 +706,9 @@ namespace p2sr::tests {
 			const frame_summary_t summary = metrics->summary( );
 
 			bool passed = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
-			          summary.m_latency_p50_ms >= 1.0 && summary.m_display_frames == 1 &&
-			          summary.m_display_p50_ms >= summary.m_latency_p50_ms + 1.0 && summary.m_mouse_frames == 2 &&
-			          summary.m_mouse_max == 2 && std::fabs( summary.m_mouse_average - 1.0 ) < 1e-9;
+			              summary.m_latency_p50_ms >= 1.0 && summary.m_display_frames == 1 &&
+			              summary.m_display_p50_ms >= summary.m_latency_p50_ms + 1.0 && summary.m_mouse_frames == 2 &&
+			              summary.m_mouse_max == 2 && std::fabs( summary.m_mouse_average - 1.0 ) < 1e-9;
 
 			// a new trace counts only its own frames, and a frame handed over
 			// before it never takes one of its presents.
@@ -768,10 +768,10 @@ namespace p2sr::tests {
 			const std::size_t count   = metrics->take_latencies( readings, FrameMetrics::live_readings );
 			const double      present = Qpc::milliseconds( returned - input );
 			if( !( on && count == 2 && readings[ 0 ].m_kind == latency_kind_t::to_present &&
-			          readings[ 1 ].m_kind == latency_kind_t::to_screen &&
-			          std::fabs( readings[ 0 ].m_ms - present ) < 0.5 && readings[ 0 ].m_ms >= 1.0f &&
-			          readings[ 1 ].m_ms >= readings[ 0 ].m_ms + 1.0f &&
-			          metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0 && metrics->count( ) == 0 ) )
+			       readings[ 1 ].m_kind == latency_kind_t::to_screen &&
+			       std::fabs( readings[ 0 ].m_ms - present ) < 0.5 && readings[ 0 ].m_ms >= 1.0f &&
+			       readings[ 1 ].m_ms >= readings[ 0 ].m_ms + 1.0f &&
+			       metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0 && metrics->count( ) == 0 ) )
 				return false;
 
 			// a trace alongside reads the same frames as the live readers.
@@ -831,10 +831,10 @@ namespace p2sr::tests {
 
 			// callbacks to members of a member and behind an accessor.
 			callback_outer_t outer{ };
-			const add_fn_t      add     = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
-			const drop_fn_t     drop    = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
-			const total_fn_t    total   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
-			const total_fn_t    through = member_callback< &callback_outer_t::inner, &callback_inner_t::total >;
+			const add_fn_t   add     = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const drop_fn_t  drop    = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const total_fn_t total   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
+			const total_fn_t through = member_callback< &callback_outer_t::inner, &callback_inner_t::total >;
 
 			// each call reaches the same object.
 			const empty_fn_t empty = member_callback< &callback_outer_t::empty >;

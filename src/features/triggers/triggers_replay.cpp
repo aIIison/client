@@ -97,7 +97,7 @@ namespace p2sr::triggers {
 		matcher.on_level_start( start_tick );
 
 		game_state_t state{ };
-		state.m_player.m_known = true;
+		state.m_player.m_known      = true;
 		const replay_event_t* event = events.begin( );
 
 		for( const replay_point_t& point : points ) {

@@ -52,13 +52,13 @@ namespace p2sr::tests {
 				// stays 2.5% of the width from the screen's right edge.
 				const box_t right = layout_box( { anchor_t::top_right, -0.025f, 0.04f }, w, h, width, height );
 				if( !( is_near( width - ( right.m_x + right.m_width ), 0.025f * width ) &&
-				     is_near( right.m_y, 0.04f * height ) ) )
+				       is_near( right.m_y, 0.04f * height ) ) )
 					return false;
 
 				// bottom centre, 5% up: centred, the bottom edge 5% above the screen's.
 				const box_t bottom = layout_box( { anchor_t::bottom, 0.0f, -0.05f }, w, h, width, height );
 				if( !( is_near( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) &&
-				     is_near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height ) ) )
+				       is_near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height ) ) )
 					return false;
 
 				// top left: the old top-left fractions, unchanged.
@@ -115,7 +115,7 @@ namespace p2sr::tests {
 				for( const auto& size : sizes ) {
 					const box_t box = layout_box( layout, size[ 0 ], size[ 1 ], width, height );
 					if( !( is_near( box.m_x + ax * box.m_width, spot_x ) &&
-					     is_near( box.m_y + ay * box.m_height, spot_y ) ) )
+					       is_near( box.m_y + ay * box.m_height, spot_y ) ) )
 						return false;
 				}
 			}
@@ -399,18 +399,18 @@ namespace p2sr::tests {
 				return false;
 
 			const hud::HudRegistry& registry = hud.registry( );
-			bool                    passed       = true;
+			bool                    passed   = true;
 
 			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
 				const auto layout  = static_cast< layout_id_t >( index );
 				const bool chamber = layout != layout_id_t::fullgame;
 
 				passed = passed && placed_at( registry, "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
-				     placed_at( registry, "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
-				     placed_at( registry, "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
-				     placed_at( registry, "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
-				     placed_at( registry, "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) &&
-				     placed_at( registry, "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
+				         placed_at( registry, "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
+				         placed_at( registry, "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
+				         placed_at( registry, "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
+				         placed_at( registry, "timer", layout, chamber, hud::anchor_t::top_left, 0.3f, 0.044f ) &&
+				         placed_at( registry, "fullgame", layout, !chamber, hud::anchor_t::top_left, 0.1f, 0.3f );
 			}
 
 			// the first start reset them; the second doesn't register them.
@@ -669,33 +669,33 @@ namespace p2sr::tests {
 				return false;
 
 			const hud::HudRegistry& registry = hud.registry( );
-			bool                    passed       = stored_text( registry, "cm", "timer" ) ==
-			              "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
-			          stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
-			          stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
-			          stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" &&
-			          stored_text( registry, "cm", "inputs" ).find( "hold=250" ) != std::string::npos &&
-			          registry.name( layout_id_t::challenge_mode ) == "Bottom timer";
+			bool                    passed   = stored_text( registry, "cm", "timer" ) ==
+			                  "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
+			              stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
+			              stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
+			              stored_text( registry, "practice", "speed" ) == "1 bottom 0 -0.044" &&
+			              stored_text( registry, "cm", "inputs" ).find( "hold=250" ) != std::string::npos &&
+			              registry.name( layout_id_t::challenge_mode ) == "Bottom timer";
 
 			if( first ) {
 				passed = passed && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 &&
-				     std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
-				     config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms &&
-				     config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
+				         std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
+				         config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms &&
+				         config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
 				passed = passed && config.save( );
 			}
 			else
 				passed = passed && config.find( "hud.cm.timer" ) == invalid_setting &&
-				     config.find( "hud_name.cm" ) == invalid_setting &&
-				     config.find( "hud_inputs_hold" ) == invalid_setting &&
-				     config.find( "hud_timer_x" ) == invalid_setting;
+				         config.find( "hud_name.cm" ) == invalid_setting &&
+				         config.find( "hud_inputs_hold" ) == invalid_setting &&
+				         config.find( "hud_timer_x" ) == invalid_setting;
 			hud.remove( );
 
 			// the file, and the second start leaves it as it was.
 			std::string text;
 			passed = passed && read_file( folder.file( hud::layouts_file_name ), text ) &&
-			     text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
-			     text.find( "\"status\"" ) == std::string::npos && ( first || text == first_text );
+			         text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
+			         text.find( "\"status\"" ) == std::string::npos && ( first || text == first_text );
 			first_text = text;
 
 			return passed;

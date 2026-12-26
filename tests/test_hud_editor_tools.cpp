@@ -266,16 +266,14 @@ namespace p2sr::tests {
 			                 !hud::editor_handle_hit( { }, 0.0f, 0.0f, 18.0f );
 
 			// free: the farther edge follows, the shape stays.
-			const hud::snap_t free     = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f,
-			                                               0.0f, 0.0f } );
+			const hud::snap_t free     = hud::snap_resize( box, 400.0f, 220.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } );
 			const bool        followed = is_near( free.m_box.m_x, 100.0f ) && is_near( free.m_box.m_y, 100.0f ) &&
 			                      is_near( free.m_box.m_width, 300.0f ) && is_near( free.m_box.m_height, 150.0f ) &&
 			                      free.m_guide_count == 0;
 
 			// the right edge 4 px short of another box's left edge: onto it, with a guide.
 			const hud::box_t  other{ 500.0f, 600.0f, 100.0f, 100.0f };
-			const hud::snap_t snapped = hud::snap_resize( box, 496.0f, 150.0f, 0.5f, 2.0f, { &other, 1, 1600.0f, 900.0f,
-			                                              40.0f, 8.0f } );
+			const hud::snap_t snapped = hud::snap_resize( box, 496.0f, 150.0f, 0.5f, 2.0f, { &other, 1, 1600.0f, 900.0f, 40.0f, 8.0f } );
 			bool              guide   = false;
 
 			for( std::size_t index = 0; index < snapped.m_guide_count; ++index )
@@ -287,20 +285,20 @@ namespace p2sr::tests {
 			// within the range and the screen.
 			const bool least =
 			    is_near( hud::snap_resize( box, 110.0f, 105.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } )
-			              .m_box.m_width,
-			          100.0f );
+			                 .m_box.m_width,
+			             100.0f );
 			const bool most =
 			    is_near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 2.0f, { nullptr, 0, 1600.0f, 900.0f, 0.0f, 0.0f } )
-			              .m_box.m_width,
-			          400.0f );
+			                 .m_box.m_width,
+			             400.0f );
 			const bool inside =
 			    is_near( hud::snap_resize( box, 1500.0f, 105.0f, 0.5f, 20.0f, { nullptr, 0, 1000.0f, 900.0f, 0.0f, 0.0f } )
-			              .m_box.m_width,
-			          900.0f );
+			                 .m_box.m_width,
+			             900.0f );
 			const bool past =
 			    is_near( hud::snap_resize( box, 300.0f, 200.0f, 0.5f, 2.0f, { nullptr, 0, 290.0f, 900.0f, 0.0f, 0.0f } )
-			              .m_box.m_width,
-			          200.0f );
+			                 .m_box.m_width,
+			             200.0f );
 
 			return hit && followed && onto && least && most && inside && past;
 		}

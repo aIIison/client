@@ -89,8 +89,8 @@ namespace p2sr::tests {
 			const std::string folder = ( root / "data" ).u8string( );
 			skip_trigger_update( folder );
 			const std::ptrdiff_t toasts = waiting_toasts( );
-			const bool           passed     = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
-			                fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
+			const bool           passed = fresh->startup( { folder.c_str( ), false, false } ) && clean_start( fresh->errors( ) ) &&
+			                    fs::is_directory( root / "data" ) && waiting_toasts( ) == toasts;
 
 			// a started client has a store session.
 			session_stats_t session{ };
@@ -321,9 +321,9 @@ namespace p2sr::tests {
 
 			// no row and no setting, and the chat is on.
 			const bool passed = !settings::FeatureSettings::listed( feature_t::chat_takeover ) &&
-			                client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
-			                client.feature( feature_t::chat_takeover ) == 1 &&
-			                client.feature_active( feature_t::chat_takeover );
+			                    client.config( ).find( "feature_chat_takeover" ) == invalid_setting &&
+			                    client.feature( feature_t::chat_takeover ) == 1 &&
+			                    client.feature_active( feature_t::chat_takeover );
 			client.shutdown( );
 
 			return passed;
@@ -488,8 +488,8 @@ namespace p2sr::tests {
 			std::string status;
 			client.print_status( &collect_line, &status );
 			const bool passed = client.config( ).toggle( client.config( ).find( "console_details" ) ) &&
-			                status.find( "settings: skipped settings.ini line 2: no '='" ) != std::string::npos &&
-			                status.find( "kept as settings.ini.bad-" ) != std::string::npos;
+			                    status.find( "settings: skipped settings.ini line 2: no '='" ) != std::string::npos &&
+			                    status.find( "kept as settings.ini.bad-" ) != std::string::npos;
 			client.shutdown( );
 
 			return passed;
@@ -646,7 +646,7 @@ namespace p2sr::tests {
 			client.events( ).set_available( event_t::map_loaded, true );
 
 			bool passed = client.set_feature( feature_t::load_delay, 400 ) &&
-			          time_map_load( client, "sp_a1_intro3" ) < wait;
+			              time_map_load( client, "sp_a1_intro3" ) < wait;
 
 			// a coop session starts: the value from before it is gone.
 			coop_frame( client, state, coop_role_t::host );
@@ -774,8 +774,8 @@ namespace p2sr::tests {
 
 			Config&            config = client.config( );
 			const setting_id_t scale  = config.find( "feature_crosshair_pixels" );
-			bool               passed     = config.integer( scale ) == 32 && config.variant_count( scale ) == 1 &&
-			          client.feature( feature_t::crosshair_pixels ) == 32;
+			bool               passed = config.integer( scale ) == 32 && config.variant_count( scale ) == 1 &&
+			              client.feature( feature_t::crosshair_pixels ) == 32;
 
 			Events&      events = client.events( );
 			game_state_t state{ };

@@ -693,11 +693,11 @@ namespace p2sr::tests {
 			const std::vector< gate_t > gates = demos::gates_from( changes );
 
 			const bool passed = gates.size( ) == 3 && gates[ 0 ].m_entity == 40 &&
-			                gates[ 0 ].m_prop == demos::gate_prop_t::sequence && gates[ 0 ].m_value_count == 2 &&
-			                gates[ 0 ].m_values[ 0 ] == 3 && gates[ 0 ].m_values[ 1 ] == 4 &&
-			                gates[ 0 ].m_close == 200 && gates[ 1 ].m_entity == 50 && gates[ 1 ].m_value_count == 1 &&
-			                gates[ 1 ].m_values[ 0 ] == 1 && gates[ 2 ].m_kind == gate_kind_t::projector &&
-			                gates[ 2 ].m_prop == demos::gate_prop_t::enabled;
+			                    gates[ 0 ].m_prop == demos::gate_prop_t::sequence && gates[ 0 ].m_value_count == 2 &&
+			                    gates[ 0 ].m_values[ 0 ] == 3 && gates[ 0 ].m_values[ 1 ] == 4 &&
+			                    gates[ 0 ].m_close == 200 && gates[ 1 ].m_entity == 50 && gates[ 1 ].m_value_count == 1 &&
+			                    gates[ 1 ].m_values[ 0 ] == 1 && gates[ 2 ].m_kind == gate_kind_t::projector &&
+			                    gates[ 2 ].m_prop == demos::gate_prop_t::enabled;
 			if( !passed )
 				std::printf( "    gate values: %zu gates\n", gates.size( ) );
 
@@ -838,7 +838,7 @@ namespace p2sr::tests {
 			};
 
 			// every pair that has its demos is checked.
-			int  ran{ };
+			int ran{ };
 
 			for( const pair_t& pair : pairs ) {
 				replay_demo_t        demo;
@@ -912,24 +912,24 @@ namespace p2sr::tests {
 
 		// a bounce: one bounce move, on the floor it left; a gel link with a sprayer in the map, none without.
 		bool gel_bounce( const demos::map_io_t& sprayed ) {
-			bool                 passed   = true;
-			replay_demo_t        demo = partner_demo( );
+			bool                 passed = true;
+			replay_demo_t        demo   = partner_demo( );
 			demos::robot_track_t track;
 			bounce_onto( demo, track );
 			std::vector< gel_move_t > moves;
 			gel_moves( demo.m_moments, track, sprayed, 0, moves );
 			passed = gel_expect( moves.size( ) == 1 && moves[ 0 ].m_tick == 15 && moves[ 0 ].m_power == bounce_gel &&
-			                     moves[ 0 ].m_place.m_z == 0.0f,
-			                 "a bounce off the floor is a bounce gel move" ) &&
-			     passed;
+			                         moves[ 0 ].m_place.m_z == 0.0f,
+			                     "a bounce off the floor is a bounce gel move" ) &&
+			         passed;
 			build_links( demo, &sprayed, nullptr, &track );
 			passed = gel_expect( demo.m_links.size( ) == 1 && demo.m_links[ 0 ].m_kind == link_kind_t::gel &&
-			                     demo.m_links[ 0 ].m_power == bounce_gel &&
-			                     demo.m_links[ 0 ].m_side == link_side_t::wait &&
-			                     !demo.m_links[ 0 ].m_source.m_name[ 0 ],
-			                 "a bounce in a map with a sprayer waits for the gel, with no sprayer switched on: at "
-			                 "its place" ) &&
-			     passed;
+			                         demo.m_links[ 0 ].m_power == bounce_gel &&
+			                         demo.m_links[ 0 ].m_side == link_side_t::wait &&
+			                         !demo.m_links[ 0 ].m_source.m_name[ 0 ],
+			                     "a bounce in a map with a sprayer waits for the gel, with no sprayer switched on: at "
+			                     "its place" ) &&
+			         passed;
 			demos::map_io_t bare;
 			demo.m_links.clear( );
 			build_links( demo, &bare, nullptr, &track );
@@ -985,35 +985,35 @@ namespace p2sr::tests {
 		// a guest's on gel, its server's steps uneven (Vault Entrance's orange, 175095, from 1904):
 		// one move. sliding out of a fling: none.
 		bool gel_uneven_steps( const demos::map_io_t& sprayed ) {
-			bool                            passed    = true;
-			const std::vector< gel_move_t > moves = gel_moves_of( sprayed, { { 1, 0.0f },
-			                                                                 { 3, 35.1f },
-			                                                                 { 3, 21.0f },
-			                                                                 { 3, 43.8f },
-			                                                                 { 3, 23.0f },
-			                                                                 { 4, 48.6f },
-			                                                                 { 2, 26.2f },
-			                                                                 { 4, 57.1f },
-			                                                                 { 2, 31.5f },
-			                                                                 { 3, 68.1f },
-			                                                                 { 3, 35.4f },
-			                                                                 { 3, 71.7f } } );
-			passed                                    = gel_expect( moves.size( ) == 1 && moves[ 0 ].m_power == speed_gel,
-			                                                    "a run on gel in uneven steps is one speed move" ) &&
-			     passed;
+			bool                            passed = true;
+			const std::vector< gel_move_t > moves  = gel_moves_of( sprayed, { { 1, 0.0f },
+			                                                                  { 3, 35.1f },
+			                                                                  { 3, 21.0f },
+			                                                                  { 3, 43.8f },
+			                                                                  { 3, 23.0f },
+			                                                                  { 4, 48.6f },
+			                                                                  { 2, 26.2f },
+			                                                                  { 4, 57.1f },
+			                                                                  { 2, 31.5f },
+			                                                                  { 3, 68.1f },
+			                                                                  { 3, 35.4f },
+			                                                                  { 3, 71.7f } } );
+			passed                                 = gel_expect( moves.size( ) == 1 && moves[ 0 ].m_power == speed_gel,
+			                                                     "a run on gel in uneven steps is one speed move" ) &&
+			         passed;
 			passed = gel_expect( gel_moves_of( sprayed, { { 1, 0.0f },
-			                                          { 3, 60.0f },
-			                                          { 3, 50.0f },
-			                                          { 3, 42.0f },
-			                                          { 3, 35.0f },
-			                                          { 3, 29.0f },
-			                                          { 3, 24.0f },
-			                                          { 3, 20.0f },
-			                                          { 3, 16.0f },
-			                                          { 3, 13.0f } } )
-			                     .empty( ),
-			                 "sliding to a stop is no gel move" ) &&
-			     passed;
+			                                              { 3, 60.0f },
+			                                              { 3, 50.0f },
+			                                              { 3, 42.0f },
+			                                              { 3, 35.0f },
+			                                              { 3, 29.0f },
+			                                              { 3, 24.0f },
+			                                              { 3, 20.0f },
+			                                              { 3, 16.0f },
+			                                              { 3, 13.0f } } )
+			                         .empty( ),
+			                     "sliding to a stop is no gel move" ) &&
+			         passed;
 
 			return passed;
 		}
@@ -1043,19 +1043,19 @@ namespace p2sr::tests {
 			const link_t* link = find_link( demo, link_kind_t::gel, link_side_t::wait );
 
 			bool passed = gel_expect( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 &&
-			                          std::strcmp( link->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
-			                          std::strcmp( link->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 &&
-			                          link->m_made == 12 && link->m_lag == link->m_block - 12,
-			                      "a speed run waits on its sprayer and the runner's pair its stream went through" );
+			                              std::strcmp( link->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
+			                              std::strcmp( link->m_gates[ 1 ].m_name, "blue portal 2" ) == 0 &&
+			                              link->m_made == 12 && link->m_lag == link->m_block - 12,
+			                          "a speed run waits on its sprayer and the runner's pair its stream went through" );
 
 			// the floor portal off the stream: the sprayer alone.
 			demo.m_gates[ 1 ].m_position = { 700.0f, 0.0f, 0.0f };
 			build_links( demo, &io, nullptr, &track );
-			link = find_link( demo, link_kind_t::gel, link_side_t::wait );
-			passed   = gel_expect( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 &&
-			                       !link->m_gates[ 0 ].m_name[ 0 ] && link->m_made == 10,
-			                   "a stream through no portal of the runner's waits on the sprayer alone" ) &&
-			     passed;
+			link   = find_link( demo, link_kind_t::gel, link_side_t::wait );
+			passed = gel_expect( link && std::strcmp( link->m_source.m_name, "speed" ) == 0 &&
+			                         !link->m_gates[ 0 ].m_name[ 0 ] && link->m_made == 10,
+			                     "a stream through no portal of the runner's waits on the sprayer alone" ) &&
+			         passed;
 
 			return passed;
 		}
@@ -1063,8 +1063,8 @@ namespace p2sr::tests {
 		// the partner's press of the sprayer's button at 108 (as Vault Entrance's blue) waits on the
 		// runner's floor portal, the stream's first; or, placed late, on the runner on its path.
 		bool gel_button_press( ) {
-			bool                 passed   = true;
-			replay_demo_t        demo = partner_demo( );
+			bool                 passed = true;
+			replay_demo_t        demo   = partner_demo( );
 			demos::robot_track_t track, runner = runner_track( );
 			walk( demo, 0, 139, { }, { } );
 			walk( demo, 140, 170, { 0.0f, 0.0f, 0.0f }, { 200.0f, 0.0f, 0.0f } );
@@ -1084,27 +1084,27 @@ namespace p2sr::tests {
 			const link_t* before = find_link( demo, link_kind_t::portal, link_side_t::wait );
 
 			passed = gel_expect( before && before->m_used == 108 &&
-			                     std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
-			                     !before->m_gates[ 1 ].m_name[ 0 ] && before->m_made == 105 && before->m_block >= 0 &&
-			                     before->m_block < 108 && before->m_reach < 0.0f,
-			                 "the partner's press of the sprayer's button waits on the runner's first portal of "
-			                 "the stream" ) &&
-			     passed;
+			                         std::strcmp( before->m_gates[ 0 ].m_name, "blue portal 1" ) == 0 &&
+			                         !before->m_gates[ 1 ].m_name[ 0 ] && before->m_made == 105 && before->m_block >= 0 &&
+			                         before->m_block < 108 && before->m_reach < 0.0f,
+			                     "the partner's press of the sprayer's button waits on the runner's first portal of "
+			                     "the stream" ) &&
+			         passed;
 			demo.m_gates[ 0 ].m_open = 109;
 			build_links( demo, &io, &runner, &track );
 			before                     = find_link( demo, link_kind_t::portal, link_side_t::wait );
 			const std::int32_t at      = before ? before->m_block - 24 : 0;
 			const float        on_path = 800.0f - 200.0f * static_cast< float >( at ) / 170.0f;
-			passed                         = gel_expect( before && before->m_made == 109 && before->m_reach == path_reach &&
+			passed                     = gel_expect( before && before->m_made == 109 && before->m_reach == path_reach &&
 			                                             std::fabs( before->m_place.m_x - on_path ) < 1.0f,
 			                                         "a portal placed after the block: the runner that far on its path "
-			                                                                 "frees it too" ) &&
-			     passed;
+			                                                             "frees it too" ) &&
+			         passed;
 			demo.m_gates[ 1 ].m_close = -1;
 			build_links( demo, &io, &runner, &track );
 			passed = gel_expect( !find_link( demo, link_kind_t::portal, link_side_t::wait ),
-			                 "a sprayer that never stops needs no wait before its press" ) &&
-			     passed;
+			                     "a sprayer that never stops needs no wait before its press" ) &&
+			         passed;
 
 			return passed;
 		}
@@ -1176,7 +1176,7 @@ namespace p2sr::tests {
 			    { "175095", speed_gel, 1 },
 			};
 
-			bool passed   = true;
+			bool passed = true;
 			int  read = 0, sprayed = 0;
 
 			// every board demo of the folder.

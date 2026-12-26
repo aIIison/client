@@ -187,8 +187,8 @@ namespace p2sr::tests {
 			hud::HudRegistry& registry = rig.m_hud.registry( );
 			const std::size_t inputs   = element_index( registry, "inputs" );
 
-			const std::size_t hold = registry.options( inputs ).find( "hold" );
-			bool              passed   = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			const std::size_t hold   = registry.options( inputs ).find( "hold" );
+			bool              passed = inputs < registry.count( ) && rig.m_config.integer( old ) == hud::default_input_hold_ms;
 
 			for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
 				passed = passed && registry.values( inputs, static_cast< hud::layout_id_t >( layout ) )[ hold ] == 250;
@@ -199,7 +199,7 @@ namespace p2sr::tests {
 
 			// a second start reads it from hud_layouts.json and moves nothing more.
 			passed = passed && rig.start( ) && registry.values( inputs, hud::layout_id_t::practice )[ hold ] == 250 &&
-			     rig.m_config.integer( old ) == hud::default_input_hold_ms;
+			         rig.m_config.integer( old ) == hud::default_input_hold_ms;
 
 			return passed;
 		}

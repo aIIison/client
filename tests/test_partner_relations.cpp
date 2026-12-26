@@ -158,9 +158,9 @@ namespace p2sr::tests {
 
 			// one stretch for each place it was in.
 			const bool passed = read && uses.empty( ) && boxes.size( ) == 3 &&
-			                box_is( boxes[ 0 ], { 1010, 1020, wall_entity, -1, mins, maxs } ) &&
-			                box_is( boxes[ 1 ], { 1020, 1040, wall_entity, 62, mins, maxs } ) &&
-			                box_is( boxes[ 2 ], { 1040, 1050, wall_entity, 62, mins, up } );
+			                    box_is( boxes[ 0 ], { 1010, 1020, wall_entity, -1, mins, maxs } ) &&
+			                    box_is( boxes[ 1 ], { 1020, 1040, wall_entity, 62, mins, maxs } ) &&
+			                    box_is( boxes[ 2 ], { 1040, 1050, wall_entity, 62, mins, up } );
 			if( !passed ) {
 				std::printf( "    bridge boxes: read %d, %zu boxes\n", read, boxes.size( ) );
 
@@ -293,8 +293,8 @@ namespace p2sr::tests {
 
 			// only the partner's pair, up by then, is a touch of its thing.
 			const bool passed = run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 &&
-			                one->m_end == 100 && one->m_gates[ 1 ].m_entity == exit_entity && !others.touched( ) &&
-			                !later.touched( );
+			                    one->m_end == 100 && one->m_gates[ 1 ].m_entity == exit_entity && !others.touched( ) &&
+			                    !later.touched( );
 			if( !passed ) {
 				run.print( "portals" );
 				others.print( "the runner's" );
@@ -386,7 +386,7 @@ namespace p2sr::tests {
 
 			// only the one out of its portal is a touch.
 			const bool passed = run.touched( thing, false, 40, 60 ) && one->m_made == 24 && one->m_end == 100 &&
-			                !projectors.touched( );
+			                    !projectors.touched( );
 			if( !passed ) {
 				run.print( "carrier" );
 				projectors.print( "the projector's own" );
@@ -453,8 +453,8 @@ namespace p2sr::tests {
 
 			// the touch is where the runner passes through, made by the press.
 			const bool passed = one && one->m_kind == thing_kind_t::gate && one->m_first > 100 && one->m_first < 125 &&
-			                one->m_last > 125 && one->m_last < 145 && one->m_made == 100 && one->m_end > one->m_last &&
-			                one->m_end <= 202;
+			                    one->m_last > 125 && one->m_last < 145 && one->m_made == 100 && one->m_end > one->m_last &&
+			                    one->m_end <= 202;
 			if( !passed )
 				run.print( "gate" );
 
@@ -488,7 +488,7 @@ namespace p2sr::tests {
 			const touch_t* one = run.touched( );
 
 			const bool passed = run.touched( thing_kind_t::body, false, 40, 60 ) && one->m_made > 30 && one->m_made <= 34 &&
-			                one->m_end > 100 && one->m_end < 110 && !way_out.touched( );
+			                    one->m_end > 100 && one->m_end < 110 && !way_out.touched( );
 			if( !passed )
 				run.print( "body" );
 
@@ -514,7 +514,7 @@ namespace p2sr::tests {
 			found.build( );
 
 			const bool passed = run.touched( thing_kind_t::object, false, 100, 100 ) && one->m_entity == ball_entity &&
-			                one->m_made == 30 - outcome_early && !found.touched( );
+			                    one->m_made == 30 - outcome_early && !found.touched( );
 			if( !passed ) {
 				run.print( "object" );
 				found.print( "not its" );

@@ -197,7 +197,7 @@ namespace p2sr::tests {
 			using action_t = demos::start_action_t;
 			demos::begin_start_fix( fix, first );
 			if( !( fix_frame( fix, false, 0, false, true ) == action_t::none &&
-			          fix_frame( fix, false, 0 ) == action_t::none ) )
+			       fix_frame( fix, false, 0 ) == action_t::none ) )
 				return false;
 
 			// play up to first + 3, where it asks for the skip.
@@ -207,14 +207,14 @@ namespace p2sr::tests {
 					return false;
 
 			if( !( fix_frame( fix, true, first + 3 ) == action_t::skip &&
-			     fix.m_phase == demos::start_phase_t::skipping ) )
+			       fix.m_phase == demos::start_phase_t::skipping ) )
 				return false;
 
 			// the command runs next frame; then the reload.
 			if( !( fix_frame( fix, true, first + 4 ) == action_t::none &&
-			     fix_frame( fix, false, 0 ) == action_t::none &&
-			     fix_frame( fix, false, 0, false, true ) == action_t::none &&
-			     fix.m_phase == demos::start_phase_t::settling ) )
+			       fix_frame( fix, false, 0 ) == action_t::none &&
+			       fix_frame( fix, false, 0, false, true ) == action_t::none &&
+			       fix.m_phase == demos::start_phase_t::settling ) )
 				return false;
 
 			// skipping to tick 1 holds the check.

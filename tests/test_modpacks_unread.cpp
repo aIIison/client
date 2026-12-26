@@ -33,8 +33,8 @@ namespace p2sr::tests {
 			const TempFolder folder{ "modpacks_broken_names" };
 
 			bool passed = write_in( folder, "modpacks/pack_dir.vpk", write_vpk_directory( { { "a.vmt", 1, 3, 0 } } ) ) &&
-			          write_in( folder, "modpacks/pack_000.vpk", "one" ) &&
-			          write_in( folder, "modpacks/loose/materials/good.vmt", "good" );
+			              write_in( folder, "modpacks/pack_000.vpk", "one" ) &&
+			              write_in( folder, "modpacks/loose/materials/good.vmt", "good" );
 
 			for( const wchar_t* name : { L"b\xD800.vpk", L"HD\xD800/a.vmt", L"loose/materials/bad\xD800.vmt",
 			                             L"loose/materials/deep\xD800/inside.vmt", L"loose/own\xD800.vpk" } )
@@ -42,7 +42,7 @@ namespace p2sr::tests {
 
 			// and one in the client's own cache, which holds nothing but what it built: it goes.
 			const fs::path cache = fs::u8path( folder.file( "cache" ) );
-			passed                   = passed && write_unnamed( cache, L"old\xD800.vpk" );
+			passed               = passed && write_unnamed( cache, L"old\xD800.vpk" );
 
 			scan_job_t job;
 			job.m_packs_folder         = folder.file( "modpacks" );

@@ -162,12 +162,12 @@ namespace p2sr::tests {
 			}
 
 			void add_element( std::uint16_t sort_id, void* surface ) {
-				const std::uint16_t element   = alloc< sdk::surface_node_t >( m_buckets.m_elements, true );
+				const std::uint16_t element     = alloc< sdk::surface_node_t >( m_buckets.m_elements, true );
 				m_surfaces[ element ].m_Element = surface;
 
 				if( m_infos[ sort_id ].m_flush_count != m_buckets.m_flush_count ) {
 					m_infos[ sort_id ].m_flush_count = m_buckets.m_flush_count;
-					const std::uint16_t used       = alloc< sdk::sort_id_node_t >( m_buckets.m_UsedSortIDs, false );
+					const std::uint16_t used         = alloc< sdk::sort_id_node_t >( m_buckets.m_UsedSortIDs, false );
 					link_before< sdk::sort_id_node_t >( m_buckets.m_UsedSortIDs, invalid, used );
 					m_sort_ids[ used ].m_Element = sort_id;
 				}
@@ -193,7 +193,7 @@ namespace p2sr::tests {
 					if( valid_surface( index ) ) {
 						m_surfaces[ index ].m_Previous = index;
 						m_surfaces[ index ].m_Next     = list.m_FirstFree;
-						list.m_FirstFree             = index;
+						list.m_FirstFree               = index;
 					}
 
 					if( index == list.m_LastAlloc )
@@ -207,10 +207,10 @@ namespace p2sr::tests {
 			void remove_all_sort_ids( ) {
 				sdk::CUtlLinkedList& list = m_buckets.m_UsedSortIDs;
 				for( std::uint16_t index = list.m_Head; index != invalid; ) {
-					const std::uint16_t next = m_sort_ids[ index ].m_Next;
+					const std::uint16_t next   = m_sort_ids[ index ].m_Next;
 					m_sort_ids[ index ].m_Next = list.m_FirstFree;
-					list.m_FirstFree         = index;
-					index                    = next;
+					list.m_FirstFree           = index;
+					index                      = next;
 				}
 
 				list.m_Head = list.m_Tail = invalid;
@@ -465,7 +465,7 @@ namespace p2sr::tests {
 		// listener on the display hooks invalidates them, and remove( ) takes
 		// it back.
 		bool test_shadow_depth_reuse_reset( ) {
-			TestDisplay   display;
+			TestDisplay      display;
 			ShadowDepthReuse reuse;
 
 			// attaching twice leaves one listener.

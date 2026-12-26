@@ -111,12 +111,12 @@ namespace p2sr::tests {
 			os::protection_t restored{ };
 			os::region_t     region{ };
 			const bool       passed = os::protect( memory + 1, 1, os::protection_t::read, &old_protection ) &&
-			                old_protection == os::protection_t::read_write && os::query( memory, region ) &&
-			                region.m_protection == os::protection_t::read &&
-			                region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
-			                os::protect( memory, page, old_protection, &restored ) &&
-			                restored == os::protection_t::read && os::query( memory + page - 1, region ) &&
-			                region.m_protection == os::protection_t::read_write && memory[ 0 ] == kept;
+			                    old_protection == os::protection_t::read_write && os::query( memory, region ) &&
+			                    region.m_protection == os::protection_t::read &&
+			                    region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
+			                    os::protect( memory, page, old_protection, &restored ) &&
+			                    restored == os::protection_t::read && os::query( memory + page - 1, region ) &&
+			                    region.m_protection == os::protection_t::read_write && memory[ 0 ] == kept;
 
 			os::flush_instruction_cache( memory, page );
 			os::free_pages( memory, page );

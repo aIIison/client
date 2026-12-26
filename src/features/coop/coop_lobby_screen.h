@@ -451,7 +451,7 @@ namespace p2sr::coop_lobby {
 		// the invites, newest first.
 		std::array< lobby_invite_t, max_invites > m_invite_ids{ };
 		std::array< invite_row_t, max_invites >   m_invites{ };
-		std::size_t                                   m_invite_count{ };
+		std::size_t                               m_invite_count{ };
 
 		// the invite card, the selected chamber's picture, and the friends' pictures while it is open.
 		InviteCard      m_card;

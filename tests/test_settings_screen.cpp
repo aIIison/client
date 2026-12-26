@@ -363,45 +363,45 @@ namespace p2sr::tests {
 			const setting_id_t rate  = config.find( "feature_partner_view_fps" );
 
 			bool passed = ghost != invalid_setting && config.find( "feature_main_menu" ) == invalid_setting &&
-			          config.find( "feature_settings_screen" ) == invalid_setting &&
-			          config.find( "feature_pause_menu" ) == invalid_setting &&
-			          client.m_applied == static_cast< int >( listed ) && listed == feature_count - 29;
+			              config.find( "feature_settings_screen" ) == invalid_setting &&
+			              config.find( "feature_pause_menu" ) == invalid_setting &&
+			              client.m_applied == static_cast< int >( listed ) && listed == feature_count - 29;
 			const setting_info_t* rate_info = config.info( rate );
 
 			passed = passed && rate_info && rate_info->m_type == setting_type_t::integer && rate_info->m_maximum == 1000.0 &&
-			     std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
-			     std::strcmp( config.info( ghost )->m_description,
-			                  "Races the run you compare against. A PB set while Ghost was off may have none." ) == 0;
+			         std::strcmp( rate_info->m_section, "Rendering" ) == 0 &&
+			         std::strcmp( config.info( ghost )->m_description,
+			                      "Races the run you compare against. A PB set while Ghost was off may have none." ) == 0;
 
 			// each switch with the settings it belongs to.
 			passed = passed && std::strcmp( config.info( ghost )->m_section, "Challenge mode" ) == 0 &&
-			     std::strcmp( config.info( config.find( "feature_stock_cm_timer" ) )->m_section, "HUD" ) == 0 &&
-			     config.find( "feature_cm_timer" ) == invalid_setting &&
-			     config.find( "feature_autosplitter" ) == invalid_setting &&
-			     std::strcmp( config.info( config.find( "feature_trigger_view" ) )->m_section, "Triggers" ) == 0 &&
-			     config.find( "feature_trigger_editor" ) == invalid_setting &&
-			     std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
-			     config.find( "feature_hold_fov" ) == invalid_setting &&
-			     config.find( "feature_hold_viewmodel_fov" ) == invalid_setting &&
-			     config.find( "feature_hide_coop_score" ) == invalid_setting &&
-			     config.find( "feature_hide_sar_chat" ) == invalid_setting &&
-			     config.find( "feature_ugc_download_guard" ) == invalid_setting &&
-			     config.find( "feature_modpacks" ) == invalid_setting &&
-			     config.find( "feature_console" ) == invalid_setting &&
-			     config.find( "feature_chat_takeover" ) == invalid_setting &&
-			     config.find( "feature_hide_stock_menu" ) == invalid_setting &&
-			     config.find( "feature_loading_screen" ) == invalid_setting &&
-			     config.find( "feature_hide_cm_popup" ) == invalid_setting &&
-			     config.find( "feature_coop_lobby" ) == invalid_setting &&
-			     config.find( "feature_fix_viewmodel" ) == invalid_setting &&
-			     config.find( "feature_send_heavy_entities" ) == invalid_setting;
+			         std::strcmp( config.info( config.find( "feature_stock_cm_timer" ) )->m_section, "HUD" ) == 0 &&
+			         config.find( "feature_cm_timer" ) == invalid_setting &&
+			         config.find( "feature_autosplitter" ) == invalid_setting &&
+			         std::strcmp( config.info( config.find( "feature_trigger_view" ) )->m_section, "Triggers" ) == 0 &&
+			         config.find( "feature_trigger_editor" ) == invalid_setting &&
+			         std::strcmp( config.info( config.find( "feature_auto_demos" ) )->m_section, "Demos" ) == 0 &&
+			         config.find( "feature_hold_fov" ) == invalid_setting &&
+			         config.find( "feature_hold_viewmodel_fov" ) == invalid_setting &&
+			         config.find( "feature_hide_coop_score" ) == invalid_setting &&
+			         config.find( "feature_hide_sar_chat" ) == invalid_setting &&
+			         config.find( "feature_ugc_download_guard" ) == invalid_setting &&
+			         config.find( "feature_modpacks" ) == invalid_setting &&
+			         config.find( "feature_console" ) == invalid_setting &&
+			         config.find( "feature_chat_takeover" ) == invalid_setting &&
+			         config.find( "feature_hide_stock_menu" ) == invalid_setting &&
+			         config.find( "feature_loading_screen" ) == invalid_setting &&
+			         config.find( "feature_hide_cm_popup" ) == invalid_setting &&
+			         config.find( "feature_coop_lobby" ) == invalid_setting &&
+			         config.find( "feature_fix_viewmodel" ) == invalid_setting &&
+			         config.find( "feature_send_heavy_entities" ) == invalid_setting;
 
 			// the two fixes the speedrun moderators want switchable.
 			for( const char* fix : { "feature_keep_steam_logon", "feature_frametime_uncap" } ) {
 				const setting_info_t* info = config.info( config.find( fix ) );
 
 				passed = passed && info && info->m_type == setting_type_t::toggle && info->m_default == 1.0 &&
-				     std::strcmp( info->m_section, "Fixes" ) == 0;
+				         std::strcmp( info->m_section, "Fixes" ) == 0;
 			}
 
 			return passed;
@@ -415,22 +415,22 @@ namespace p2sr::tests {
 			// the player's edit, through the settings list.
 			model.reveal( ghost );
 			if( !( model.toggle( ghost ) &&
-			          client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1 ) )
+			       client.m_values[ static_cast< std::size_t >( feature_t::pb_ghost ) ] == 1 ) )
 				return false;
 
 			// p2sr_feature: the setting follows, nothing is applied again.
 			const int applied = client.m_applied;
 
 			if( !( rows.set( feature_t::pb_ghost, 0 ) && !config.toggle( ghost ) && client.m_applied == applied &&
-			     !rows.set( feature_t::main_menu, 0 ) ) )
+			       !rows.set( feature_t::main_menu, 0 ) ) )
 				return false;
 
 			// a row that couldn't start: locked, with why.
 			model.reveal( config.find( "feature_auto_demos" ) );
 			const settings::row_t* demos = settings_row( model, "Record every attempt" );
 			if( !( demos && demos->m_locked &&
-			     std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 &&
-			     !model.toggle( config.find( "feature_auto_demos" ) ) ) )
+			       std::strcmp( demos->m_note, "Unavailable: the demo hook wasn't found" ) == 0 &&
+			       !model.toggle( config.find( "feature_auto_demos" ) ) ) )
 				return false;
 
 			// a practice tool: locked in run mode, free in practice mode.
@@ -441,11 +441,11 @@ namespace p2sr::tests {
 			if( !( funnel && funnel->m_locked ) )
 				return false;
 
-			client.m_mode                 = run_mode_t::practice;
+			client.m_mode = run_mode_t::practice;
 			session.rebuild( );
 			funnel = settings_row( session, "Funnel into portals" );
 			if( !( funnel && !funnel->m_locked && !funnel->m_note[ 0 ] &&
-			     session.toggle( config.find( "feature_funnel_into_portals" ) ) ) )
+			       session.toggle( config.find( "feature_funnel_into_portals" ) ) ) )
 				return false;
 
 			return true;
@@ -456,11 +456,11 @@ namespace p2sr::tests {
 			// (on Video) and the performance fixes.
 			model.reveal( config.find( "feature_no_viewmodel_shadow" ) );
 			const settings::row_t* shadow = settings_row( model, "No shadows on the portal gun" );
-			bool                   passed     = shadow && !shadow->m_locked && !shadow->m_note[ 0 ];
+			bool                   passed = shadow && !shadow->m_locked && !shadow->m_note[ 0 ];
 			model.reveal( config.find( "performance_rendering" ) );
 			const settings::row_t* cache = settings_row( model, "Faster rendering" );
-			passed                           = passed && cache && !cache->m_locked && !cache->m_note[ 0 ] &&
-			     !settings_row( model, "Shadow receiver cache" );
+			passed                       = passed && cache && !cache->m_locked && !cache->m_note[ 0 ] &&
+			         !settings_row( model, "Shadow receiver cache" );
 
 			return passed;
 		}
@@ -476,17 +476,17 @@ namespace p2sr::tests {
 			const setting_id_t loads  = config.find( "performance_loading" );
 
 			if( !( faster != invalid_setting && loads != invalid_setting && config.toggle( faster ) &&
-			          model.toggle( faster ) && !config.toggle( faster ) &&
-			          !config.toggle( config.find( "feature_shadow_cache" ) ) &&
-			          !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
-			          client.m_values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 &&
-			          config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) ) ) )
+			       model.toggle( faster ) && !config.toggle( faster ) &&
+			       !config.toggle( config.find( "feature_shadow_cache" ) ) &&
+			       !config.toggle( config.find( "feature_shadow_depth_reuse" ) ) &&
+			       client.m_values[ static_cast< std::size_t >( feature_t::multicore ) ] == 0 &&
+			       config.toggle( loads ) && config.toggle( config.find( "feature_load_uncap" ) ) ) )
 				return false;
 
 			if( !( rows.set( feature_t::multicore, 1 ) && config.toggle( faster ) &&
-			     rows.set( feature_t::multicore, 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
-			     config.toggle( faster ) &&
-			     client.m_values[ static_cast< std::size_t >( feature_t::occlusion_skip ) ] == 1 ) )
+			       rows.set( feature_t::multicore, 0 ) && !config.toggle( faster ) && model.toggle( faster ) &&
+			       config.toggle( faster ) &&
+			       client.m_values[ static_cast< std::size_t >( feature_t::occlusion_skip ) ] == 1 ) )
 				return false;
 
 			// a locked row can't be reset either.
@@ -501,14 +501,14 @@ namespace p2sr::tests {
 			const settings::row_t* all_row = settings_row( model, "All performance fixes" );
 
 			if( !( all != invalid_setting && all_row && !all_row->m_locked && !all_row->m_note[ 0 ] &&
-			     config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
-			     client.m_values[ rate_at ] == 0 && config.integer( rate ) == 0 &&
-			     !config.toggle( config.find( "feature_shadow_cache" ) ) ) )
+			       config.toggle( all ) && model.toggle( all ) && !config.toggle( all ) &&
+			       client.m_values[ rate_at ] == 0 && config.integer( rate ) == 0 &&
+			       !config.toggle( config.find( "feature_shadow_cache" ) ) ) )
 				return false;
 
 			if( !( rows.set( feature_t::shadow_cache, 1 ) && config.toggle( all ) &&
-			     rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) &&
-			     config.toggle( all ) && client.m_values[ rate_at ] == 120 && config.integer( rate ) == 120 ) )
+			       rows.set( feature_t::shadow_cache, 0 ) && !config.toggle( all ) && model.toggle( all ) &&
+			       config.toggle( all ) && client.m_values[ rate_at ] == 120 && config.integer( rate ) == 120 ) )
 				return false;
 
 			// a rate up to 1000 walks the frame rates and takes a typed value.
@@ -516,8 +516,8 @@ namespace p2sr::tests {
 			const settings::row_t* rate_row = settings_row( model, "Partner view rate" );
 
 			if( !( rate_row && model.step( rate, 1 ) && config.integer( rate ) == 144 &&
-			     model.set_value( rate, "130" ) && config.integer( rate ) == 130 && model.step( rate, -1 ) &&
-			     config.integer( rate ) == 120 && client.m_values[ rate_at ] == 120 ) )
+			       model.set_value( rate, "130" ) && config.integer( rate ) == 130 && model.step( rate, -1 ) &&
+			       config.integer( rate ) == 120 && client.m_values[ rate_at ] == 120 ) )
 				return false;
 
 			return true;
@@ -545,19 +545,19 @@ namespace p2sr::tests {
 			rows.heading_state( "Crosshair", heading_note, sizeof( heading_note ) );
 			rows.heading_state( "HUD", other_note, sizeof( other_note ) );
 			if( !( crosshair_row && crosshair_row->m_locked && !crosshair_row->m_note[ 0 ] && arm_row &&
-			          arm_row->m_locked && !arm_row->m_note[ 0 ] && std::strcmp( heading_note, note ) == 0 &&
-			          !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) &&
-			          config.integer( arm_id ) == 6 && rows.section_lock( feature_t::custom_crosshair ) == note &&
-			          rows.section_lock( feature_t::crosshair_pixels ) == note &&
-			          !rows.section_lock( feature_t::pb_ghost ) && !rows.hold( crosshair, settings::hold_t::on ) &&
-			          model.toggle( ghost ) ) )
+			       arm_row->m_locked && !arm_row->m_note[ 0 ] && std::strcmp( heading_note, note ) == 0 &&
+			       !other_note[ 0 ] && !model.toggle( crosshair ) && !model.set_value( arm_id, "9" ) &&
+			       config.integer( arm_id ) == 6 && rows.section_lock( feature_t::custom_crosshair ) == note &&
+			       rows.section_lock( feature_t::crosshair_pixels ) == note &&
+			       !rows.section_lock( feature_t::pb_ghost ) && !rows.hold( crosshair, settings::hold_t::on ) &&
+			       model.toggle( ghost ) ) )
 				return false;
 
 			rows.set_locked_section( nullptr, nullptr );
 			model.rebuild( );
 			crosshair_row = row_of( model, crosshair );
 			if( !( crosshair_row && !crosshair_row->m_locked && !rows.section_lock( arm_id ) &&
-			     model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 9 ) )
+			       model.set_value( arm_id, "9" ) && config.integer( arm_id ) == 9 ) )
 				return false;
 
 			return true;
@@ -631,8 +631,8 @@ namespace p2sr::tests {
 			TempFolder folder{ "render_queue_minimum" };
 			write_file( folder.file( config_file_name ), "version = 2\nfeature_frame_queue_depth = 0\n" );
 			Config                     config;
-			settings::FeatureSettings& rows = client.m_rows;
-			bool                       passed   = config.load( folder.path( ) ) && client.install( config );
+			settings::FeatureSettings& rows   = client.m_rows;
+			bool                       passed = config.load( folder.path( ) ) && client.install( config );
 
 			// the row runs from 1 to 2, and the 0 loaded as 1.
 			const auto            at   = static_cast< std::size_t >( feature_t::frame_queue_depth );
@@ -641,21 +641,21 @@ namespace p2sr::tests {
 			const setting_info_t* info = config.info( row );
 
 			passed = passed && info && info->m_minimum == 1.0 && info->m_maximum == 2.0 && config.integer( row ) == 1 &&
-			     client.m_values[ at ] == 1;
+			         client.m_values[ at ] == 1;
 
 			// p2sr_feature and the switch for every performance row: 0 is 1,
 			// and the switch reads off with the row at 1.
 			passed = passed && rows.set( feature_t::frame_queue_depth, 2 ) && config.integer( row ) == 2 &&
-			     rows.set( feature_t::frame_queue_depth, 0 ) && config.integer( row ) == 1 &&
-			     client.m_values[ at ] == 1 && !config.set_integer( row, 0 ) && config.integer( row ) == 1;
+			         rows.set( feature_t::frame_queue_depth, 0 ) && config.integer( row ) == 1 &&
+			         client.m_values[ at ] == 1 && !config.set_integer( row, 0 ) && config.integer( row ) == 1;
 			passed = passed && rows.set( feature_t::frame_queue_depth, 2 ) && config.toggle( all ) &&
-			     config.set_toggle( all, false ) && !config.toggle( all ) && config.integer( row ) == 1 &&
-			     client.m_values[ at ] == 1 && config.set_toggle( all, true ) && config.toggle( all ) &&
-			     config.integer( row ) == 1;
+			         config.set_toggle( all, false ) && !config.toggle( all ) && config.integer( row ) == 1 &&
+			         client.m_values[ at ] == 1 && config.set_toggle( all, true ) && config.toggle( all ) &&
+			         config.integer( row ) == 1;
 
 			// Reset goes back to the default, 1.
 			passed = passed && rows.set( feature_t::frame_queue_depth, 2 ) && config.reset( row ) &&
-			     config.integer( row ) == 1 && client.m_values[ at ] == 1;
+			         config.integer( row ) == 1 && client.m_values[ at ] == 1;
 			rows.remove( );
 
 			return passed;

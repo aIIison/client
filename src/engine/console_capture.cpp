@@ -10,10 +10,6 @@ namespace p2sr {
 		// more entries than the game registers (about 3500); a damaged list can't keep the walk going for ever.
 		constexpr std::size_t max_commands{ 32768 };
 
-		bool blank( char character ) noexcept {
-			return character == ' ' || character == '\t';
-		}
-
 		// the game's completion function of the command named name; null for a variable, and for a command without one
 		// or with a callback interface in its place.
 		sdk::ConCommand::FnCommandCompletionCallback completion_of( sdk::ICvar* cvar, const char* name ) {

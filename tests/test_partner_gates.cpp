@@ -161,10 +161,10 @@ namespace p2sr::tests {
 			const gate_t*               stairs = find_gate( gates, "move_stairs1" );
 
 			const bool passed = feed.m_changes.size( ) == 4 && gates.size( ) == 2 && fizz &&
-			                fizz->m_kind == gate_kind_t::fizzler && fizz->m_open == 210 && fizz->m_close == 220 &&
-			                stairs && stairs->m_kind == gate_kind_t::mover && stairs->m_open == 220 &&
-			                stairs->m_close == 250 && !find_gate( gates, "crusher_1_fizzler" ) &&
-			                !find_gate( gates, "" );
+			                    fizz->m_kind == gate_kind_t::fizzler && fizz->m_open == 210 && fizz->m_close == 220 &&
+			                    stairs && stairs->m_kind == gate_kind_t::mover && stairs->m_open == 220 &&
+			                    stairs->m_close == 250 && !find_gate( gates, "crusher_1_fizzler" ) &&
+			                    !find_gate( gates, "" );
 			if( !passed )
 				std::printf( "    fizzler and mover: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
 
@@ -202,9 +202,9 @@ namespace p2sr::tests {
 			const gate_t*               second = find_gate( gates, "orange portal 2", 1 );
 
 			const bool passed = feed.m_changes.size( ) == 3 && gates.size( ) == 2 && first && first->m_open == 310 &&
-			                first->m_close == 330 && first->m_owner == 2 && first->m_position.m_x == 10.0f && second &&
-			                second->m_open == 330 && second->m_close == 340 && second->m_position.m_x == 400.0f &&
-			                second->m_kind == gate_kind_t::portal;
+			                    first->m_close == 330 && first->m_owner == 2 && first->m_position.m_x == 10.0f && second &&
+			                    second->m_open == 330 && second->m_close == 340 && second->m_position.m_x == 400.0f &&
+			                    second->m_kind == gate_kind_t::portal;
 			if( !passed )
 				std::printf( "    portals: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
 
@@ -235,8 +235,8 @@ namespace p2sr::tests {
 			const std::vector< gate_t > gates = demos::gates_from( feed.m_changes );
 
 			const bool passed = gates.size( ) == 1 && gates[ 0 ].m_position.m_x == place.m_x &&
-			                gates[ 0 ].m_position.m_y == place.m_y && gates[ 0 ].m_position.m_z == place.m_z &&
-			                gates[ 0 ].m_angles.m_y == -90.0f;
+			                    gates[ 0 ].m_position.m_y == place.m_y && gates[ 0 ].m_position.m_z == place.m_z &&
+			                    gates[ 0 ].m_angles.m_y == -90.0f;
 			if( !passed )
 				std::printf( "    portal on a panel: %zu gates\n", gates.size( ) );
 
@@ -480,15 +480,15 @@ namespace p2sr::tests {
 			const gate_t*                blue2       = find_gate( gates, "blue portal 2" );
 			const gate_t*                orange1     = find_gate( gates, "orange portal 1" );
 			const std::uint8_t           both        = demos::seen_by_blue | demos::seen_by_orange;
-			const bool                   lasers_hold   = lasers_read && lasers.m_run_start == 321 && door1 &&
-			                       near_tick( door1->m_open, 680 ) && near_tick( door1->m_close, 897 ) &&
-			                       door1->m_seen == both && door2 && near_tick( door2->m_open, 945 ) &&
-			                       door2->m_close == -1 && exit && near_tick( exit->m_open, 1348 ) &&
-			                       exit->m_seen == both && stairs && near_tick( stairs->m_open, 1291 ) && blue1 &&
-			                       near_tick( blue1->m_open, 554 ) && blue1->m_owner == 1 && blue2 &&
-			                       near_tick( blue2->m_open, 604 ) && orange1 && near_tick( orange1->m_open, 520 ) &&
-			                       orange1->m_owner == 2 && count_gates( gates, "airlock_1-door1" ) == 1 &&
-			                       count_gates( gates, "@exit_door" ) == 1;
+			const bool                   lasers_hold = lasers_read && lasers.m_run_start == 321 && door1 &&
+			                         near_tick( door1->m_open, 680 ) && near_tick( door1->m_close, 897 ) &&
+			                         door1->m_seen == both && door2 && near_tick( door2->m_open, 945 ) &&
+			                         door2->m_close == -1 && exit && near_tick( exit->m_open, 1348 ) &&
+			                         exit->m_seen == both && stairs && near_tick( stairs->m_open, 1291 ) && blue1 &&
+			                         near_tick( blue1->m_open, 554 ) && blue1->m_owner == 1 && blue2 &&
+			                         near_tick( blue2->m_open, 604 ) && orange1 && near_tick( orange1->m_open, 520 ) &&
+			                         orange1->m_owner == 2 && count_gates( gates, "airlock_1-door1" ) == 1 &&
+			                         count_gates( gates, "@exit_door" ) == 1;
 
 			// Laser Crusher: Nate (host, blue, 156180) and Lathil (guest,
 			// orange, 156179, without the timer); the partner plays orange.
@@ -497,10 +497,10 @@ namespace p2sr::tests {
 			const gate_t* crusher_exit = find_gate( crusher.m_gates, "@exit_door" );
 
 			const bool crusher_holds = crusher_read && crusher.m_run_start == 384 && crusher_exit &&
-			                        crusher_exit->m_open == 885 && crusher_exit->m_open - crusher.m_run_start == 501 &&
-			                        crusher_exit->m_seen == both && count_gates( crusher.m_gates, "@exit_door" ) == 1 &&
-			                        find_gate( crusher.m_gates, "orange portal 1" ) &&
-			                        !find_gate( crusher.m_gates, "blue portal 1" );
+			                           crusher_exit->m_open == 885 && crusher_exit->m_open - crusher.m_run_start == 501 &&
+			                           crusher_exit->m_seen == both && count_gates( crusher.m_gates, "@exit_door" ) == 1 &&
+			                           find_gate( crusher.m_gates, "orange portal 1" ) &&
+			                           !find_gate( crusher.m_gates, "blue portal 1" );
 			if( !( lasers_hold && crusher_holds ) ) {
 				print_gates( lasers );
 				print_gates( crusher );

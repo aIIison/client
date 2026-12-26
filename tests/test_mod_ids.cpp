@@ -27,8 +27,8 @@ namespace p2sr::tests {
 			// a mod "main" with a screen "menu" would shadow the main menu, and a mod
 			// "game_options" with "controls" Keys & mouse.
 			if( !( mods::client_id( "main_menu" ) && mods::client_id( "game_options_controls" ) &&
-			     mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
-			     mods::client_id( "hud" ) && mods::client_id( "settings" ) ) )
+			       mods::client_id( "cm" ) && mods::client_id( "fullgame_menu" ) && mods::client_id( "trigger_editor" ) &&
+			       mods::client_id( "hud" ) && mods::client_id( "settings" ) ) )
 				return false;
 
 			return !mods::client_id( "theme" ) && !mods::client_id( "theme_about" );

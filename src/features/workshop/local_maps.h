@@ -142,12 +142,12 @@ namespace p2sr::workshop {
 		// the rows of the page.
 		std::vector< map_t > rows( ) const;
 
-		WorkshopScreen* m_page{ };
-		last_played_fn_t   m_last_played{ };
-		void*           m_context{ };
-		std::string     m_game_folder;
-		std::string     m_own_folder;
-		std::string     m_index_file;
+		WorkshopScreen*  m_page{ };
+		last_played_fn_t m_last_played{ };
+		void*            m_context{ };
+		std::string      m_game_folder;
+		std::string      m_own_folder;
+		std::string      m_index_file;
 
 		// the maps, and what is known of them and of earlier ones.
 		std::vector< workshop_map_t > m_maps;
@@ -162,13 +162,13 @@ namespace p2sr::workshop {
 		std::uint32_t m_asked{ };
 
 		// the worker, and what it left to take.
-		JobQueue                m_worker;
-		std::atomic_bool        m_cancel{ };
-		bool                    m_scanning{ };
-		bool                    m_again{ };  // a map arrived or went while it scanned
-		std::atomic_bool        m_found{ };  // m_scan holds what a scan found
-		std::mutex              m_mutex;
-		scan_t                  m_scan;
+		JobQueue         m_worker;
+		std::atomic_bool m_cancel{ };
+		bool             m_scanning{ };
+		bool             m_again{ };  // a map arrived or went while it scanned
+		std::atomic_bool m_found{ };  // m_scan holds what a scan found
+		std::mutex       m_mutex;
+		scan_t           m_scan;
 
 		std::atomic< deletion_t > m_deletion{ deletion_t::none };
 	};

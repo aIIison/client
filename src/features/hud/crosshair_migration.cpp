@@ -66,7 +66,7 @@ namespace p2sr::crosshair {
 		// what the combinations read besides the values: a picture's width.
 		struct picture_widths_t {
 			picture_width_fn_t m_width;
-			void*            m_context;
+			void*              m_context;
 		};
 
 		// a new setting's value from its own value and the old ones', in the order
@@ -75,8 +75,8 @@ namespace p2sr::crosshair {
 
 		// a new setting and the old ones folded into it; null ends the list early.
 		struct fold_t {
-			const char* m_target;
-			const char* m_sources[ 3 ];
+			const char*  m_target;
+			const char*  m_sources[ 3 ];
 			combine_fn_t m_combine;
 		};
 

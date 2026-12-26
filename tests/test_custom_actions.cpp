@@ -143,15 +143,15 @@ namespace p2sr::tests {
 					return false;
 
 				if( m_config.add( { "test_switch", "client", "HUD", "Test switch", "A switch.",
-				                         setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) == invalid_setting )
+				                    setting_type_t::toggle, 0.0, 0.0, 1.0, nullptr } ) == invalid_setting )
 					return false;
 
 				if( m_config.add( { "test_size", "client", "HUD", "Test size", "A number.",
-				                         setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) == invalid_setting )
+				                    setting_type_t::integer, 5.0, 0.0, 10.0, nullptr } ) == invalid_setting )
 					return false;
 
 				if( m_config.add( { "test_colour", "client", "HUD", "Test colour", "A choice.", setting_type_t::choice,
-				                   0.0, 0.0, 0.0, "red", colours, 2 } ) == invalid_setting )
+				                    0.0, 0.0, 0.0, "red", colours, 2 } ) == invalid_setting )
 					return false;
 
 				m_rows.rows_added( );
@@ -224,44 +224,44 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			auto&      list  = bench->m_actions;
+			auto& list = bench->m_actions;
 
 			// two actions; a blank name is refused.
 			const std::uint32_t zoom = list.add( "FOV \"zoom\"" );
 			const std::uint32_t duck = list.add( list.free_name( "New action" ).c_str( ) );
 
 			bool passed = zoom == 1 && duck == 2 && list.free_name( "New action" ) == "New action 2" &&
-			     list.add( "   " ) == 0;
+			              list.add( "   " ) == 0;
 
 			// give them a mode, a condition and steps.
 			passed = passed && list.set_mode( zoom, mode_t::hold ) &&
-			     list.set_condition( zoom, settings::only_in::coop | settings::only_in::orange ) &&
-			     list.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     list.add_step( zoom, { step_kind_t::setting, "test_colour", "blue" } ) &&
-			     list.add_step( duck, { step_kind_t::game_action, "+duck", "ignored" } ) &&
-			     list.set_mode( duck, mode_t::toggle );
+			         list.set_condition( zoom, settings::only_in::coop | settings::only_in::orange ) &&
+			         list.add_step( zoom, { step_kind_t::option, "cl_fov", "60" } ) &&
+			         list.add_step( zoom, { step_kind_t::setting, "test_colour", "blue" } ) &&
+			         list.add_step( duck, { step_kind_t::game_action, "+duck", "ignored" } ) &&
+			         list.set_mode( duck, mode_t::toggle );
 
 			// rename trims and refuses empty; a game action keeps no value.
 			passed = passed && list.rename( zoom, "  Zoom  " ) && list.find( zoom )->m_name == "Zoom" &&
-			     !list.rename( zoom, "" ) && list.find( duck )->m_steps[ 0 ].m_value.empty( );
+			         !list.rename( zoom, "" ) && list.find( duck )->m_steps[ 0 ].m_value.empty( );
 
 			// a copy is a new action with the same steps.
 			const std::uint32_t copy = list.duplicate( zoom );
-			passed                       = passed && copy == 3 && list.find( copy )->m_name == "Zoom copy" &&
-			     list.find( copy )->m_steps.size( ) == 2 && list.find( copy )->m_mode == mode_t::hold;
+			passed                   = passed && copy == 3 && list.find( copy )->m_name == "Zoom copy" &&
+			         list.find( copy )->m_steps.size( ) == 2 && list.find( copy )->m_mode == mode_t::hold;
 
 			// deleting the copy leaves the two.
 			passed = passed && list.erase( copy ) && !list.find( copy ) && list.actions( ).size( ) == 2;
 
 			// a restart reads the same list from the config.
 			CustomActions again;
-			passed                    = passed && again.install( bench->m_config, bench->m_folder.path( ) );
+			passed                = passed && again.install( bench->m_config, bench->m_folder.path( ) );
 			const action_t* found = again.find( zoom );
-			passed                    = passed && again.actions( ).size( ) == 2 && found && found->m_name == "Zoom" &&
-			     found->m_mode == mode_t::hold &&
-			     found->m_place.m_where == ( settings::only_in::coop | settings::only_in::orange ) &&
-			     found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
-			     found->m_steps[ 1 ].m_value == "blue" && again.find( duck )->m_mode == mode_t::toggle;
+			passed                = passed && again.actions( ).size( ) == 2 && found && found->m_name == "Zoom" &&
+			         found->m_mode == mode_t::hold &&
+			         found->m_place.m_where == ( settings::only_in::coop | settings::only_in::orange ) &&
+			         found->m_steps.size( ) == 2 && found->m_steps[ 1 ].m_kind == step_kind_t::setting &&
+			         found->m_steps[ 1 ].m_value == "blue" && again.find( duck )->m_mode == mode_t::toggle;
 
 			// the next new action never takes an id a bind may still name.
 			passed = passed && again.add( "Another" ) == 3;
@@ -287,7 +287,7 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			bool passed = bench->m_actions.add( "One" ) == 1;
+			bool          passed = bench->m_actions.add( "One" ) == 1;
 			std::ifstream held{ std::filesystem::u8path( bench->m_folder.file( CustomActions::file_name ) ) };
 			passed = passed && held && bench->m_actions.add( "Two" ) == 2;
 			held.close( );
@@ -321,28 +321,28 @@ namespace p2sr::tests {
 			Config            config;
 			CustomActions     actions;
 			bool              passed = read_file( fixture_path( "fixtures/custom_actions/list_setting.txt" ), old_text ) &&
-			          actions.install( config, folder.path( ) ) &&
-			          config.set_text( config.find( CustomActions::list_setting ), old_text.c_str( ) );
+			              actions.install( config, folder.path( ) ) &&
+			              config.set_text( config.find( CustomActions::list_setting ), old_text.c_str( ) );
 
 			// the start moves it to the file and clears the setting.
 			actions.remove( );
 			passed = passed && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
-			     actions.find( 3 ) && actions.find( 3 )->m_steps.size( ) == 2 &&
-			     config.text( config.find( CustomActions::list_setting ) )[ 0 ] == '\0' && read_file( file, before ) &&
-			     before.find( "\"version\": 2" ) != std::string::npos &&
-			     before.find( "\n    {\n" ) != std::string::npos;
+			         actions.find( 3 ) && actions.find( 3 )->m_steps.size( ) == 2 &&
+			         config.text( config.find( CustomActions::list_setting ) )[ 0 ] == '\0' && read_file( file, before ) &&
+			         before.find( "\"version\": 2" ) != std::string::npos &&
+			         before.find( "\n    {\n" ) != std::string::npos;
 
 			// a second start changes nothing.
 			actions.remove( );
 			passed = passed && actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 2 &&
-			     read_file( file, after ) && after == before;
+			         read_file( file, after ) && after == before;
 			actions.remove( );
 
 			// a file from a newer client is read but never written.
 			passed = passed &&
-			     write_file( file, R"({ "version": 3, "actions": [ { "id": 1, "name": "x", "mode": "press" } ] })" ) &&
-			     actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 1 &&
-			     actions.add( "y" ) == 2 && read_file( file, after ) && after.find( "\"y\"" ) == std::string::npos;
+			         write_file( file, R"({ "version": 3, "actions": [ { "id": 1, "name": "x", "mode": "press" } ] })" ) &&
+			         actions.install( config, folder.path( ) ) && actions.actions( ).size( ) == 1 &&
+			         actions.add( "y" ) == 2 && read_file( file, after ) && after.find( "\"y\"" ) == std::string::npos;
 			actions.remove( );
 
 			return passed;
@@ -369,48 +369,48 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			auto&      list  = bench->m_actions;
+			auto& list = bench->m_actions;
 
 			// an action with a step of each kind.
 			const std::uint32_t id = list.add( "Zoom" );
 			if( !( list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     list.add_step( id, { step_kind_t::option, "sensitivity", "1.5" } ) &&
-			     list.add_step( id, { step_kind_t::setting, "test_switch", "1" } ) &&
-			     list.add_step( id, { step_kind_t::setting, "test_colour", "blue" } ) &&
-			     list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) ) )
+			       list.add_step( id, { step_kind_t::option, "sensitivity", "1.5" } ) &&
+			       list.add_step( id, { step_kind_t::setting, "test_switch", "1" } ) &&
+			       list.add_step( id, { step_kind_t::setting, "test_colour", "blue" } ) &&
+			       list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) ) )
 				return false;
 
 			// press: the steps stay after the key comes up; the duck doesn't.
 			if( !( at_start( *bench ) && list.press( id, true ) == pressed_t::applied && applied( *bench ) &&
-			     list.press( id, false ) == pressed_t::released && applied( *bench ) &&
-			     bench->m_commands == "+duck;-duck;" ) )
+			       list.press( id, false ) == pressed_t::released && applied( *bench ) &&
+			       bench->m_commands == "+duck;-duck;" ) )
 				return false;
 
 			// toggle: the next press puts back what was there before.
 			bench->m_game.m_variables[ "cl_fov" ]      = 90.0f;
 			bench->m_game.m_variables[ "sensitivity" ] = 2.0f;
 			if( !( bench->m_model.toggle( bench->m_config.find( "test_switch" ) ) &&
-			     bench->m_model.set_value( bench->m_config.find( "test_colour" ), "red" ) && at_start( *bench ) ) )
+			       bench->m_model.set_value( bench->m_config.find( "test_colour" ), "red" ) && at_start( *bench ) ) )
 				return false;
 
 			bench->m_commands.clear( );
 			if( !( list.set_mode( id, mode_t::toggle ) && list.press( id, true ) == pressed_t::applied &&
-			     applied( *bench ) && list.active( id ) && list.press( id, false ) == pressed_t::nothing &&
-			     applied( *bench ) && list.press( id, true ) == pressed_t::restored && at_start( *bench ) &&
-			     !list.active( id ) && bench->m_commands == "+duck;-duck;" ) )
+			       applied( *bench ) && list.active( id ) && list.press( id, false ) == pressed_t::nothing &&
+			       applied( *bench ) && list.press( id, true ) == pressed_t::restored && at_start( *bench ) &&
+			       !list.active( id ) && bench->m_commands == "+duck;-duck;" ) )
 				return false;
 
 			// hold: on while the key is down, a second key changes nothing.
 			bench->m_commands.clear( );
 			if( !( list.set_mode( id, mode_t::hold ) && list.press( id, true ) == pressed_t::applied &&
-			     applied( *bench ) && list.press( id, true ) == pressed_t::nothing &&
-			     list.press( id, false ) == pressed_t::restored && at_start( *bench ) &&
-			     list.press( id, false ) == pressed_t::nothing && bench->m_commands == "+duck;-duck;" ) )
+			       applied( *bench ) && list.press( id, true ) == pressed_t::nothing &&
+			       list.press( id, false ) == pressed_t::restored && at_start( *bench ) &&
+			       list.press( id, false ) == pressed_t::nothing && bench->m_commands == "+duck;-duck;" ) )
 				return false;
 
 			// an edit while it is on puts the values back first.
 			if( !( list.press( id, true ) == pressed_t::applied && list.remove_step( id, 0 ) &&
-			     at_start( *bench ) && !list.active( id ) ) )
+			       at_start( *bench ) && !list.active( id ) ) )
 				return false;
 
 			// an unknown action does nothing.
@@ -425,19 +425,19 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			auto&      list  = bench->m_actions;
+			auto& list = bench->m_actions;
 
 			// one game action per action, and a row once.
 			const std::uint32_t id  = list.add( "Crouch toggle" );
 			const char*         why = nullptr;
 			if( !( list.add_step( id, { step_kind_t::game_action, "+duck", "" } ) &&
-			     !list.add_step( id, { step_kind_t::game_action, "+use", "" }, &why ) &&
-			     why == CustomActions::one_game_action && game_action_count( *list.find( id ) ) == 1 ) )
+			       !list.add_step( id, { step_kind_t::game_action, "+use", "" }, &why ) &&
+			       why == CustomActions::one_game_action && game_action_count( *list.find( id ) ) == 1 ) )
 				return false;
 
 			why = nullptr;
 			if( !( list.add_step( id, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row ) )
+			       !list.add_step( id, { step_kind_t::option, "cl_fov", "70" }, &why ) && why == CustomActions::same_row ) )
 				return false;
 
 			// with the duck gone, another one fits.
@@ -449,9 +449,9 @@ namespace p2sr::tests {
 			const step_row_t*               duck = find_row( rows, step_kind_t::game_action, "+duck" );
 
 			if( !( duck && duck->m_label == "Duck" && !find_row( rows, step_kind_t::game_action, "p2sr_restart" ) &&
-			     find_row( rows, step_kind_t::option, "cl_fov" ) &&
-			     find_row( rows, step_kind_t::setting, "test_size" ) &&
-			     !find_row( rows, step_kind_t::setting, CustomActions::list_setting ) ) )
+			       find_row( rows, step_kind_t::option, "cl_fov" ) &&
+			       find_row( rows, step_kind_t::setting, "test_size" ) &&
+			       !find_row( rows, step_kind_t::setting, CustomActions::list_setting ) ) )
 				return false;
 
 			return true;
@@ -464,10 +464,10 @@ namespace p2sr::tests {
 			// each value is cut to its row's range.
 			const std::uint32_t wide = list.add( "Too wide" );
 			if( !( list.add_step( wide, { step_kind_t::option, "cl_fov", "200" } ) &&
-			     list.add_step( wide, { step_kind_t::setting, "test_size", "50" } ) &&
-			     list.add_step( wide, { step_kind_t::option, "volume", "250" } ) &&
-			     list.press( wide, true ) == pressed_t::applied && bench.m_game.m_variables[ "cl_fov" ] == 140.0f &&
-			     bench.number( "test_size" ) == 10.0 && bench.m_game.m_variables[ "volume" ] == 1.0f ) )
+			       list.add_step( wide, { step_kind_t::setting, "test_size", "50" } ) &&
+			       list.add_step( wide, { step_kind_t::option, "volume", "250" } ) &&
+			       list.press( wide, true ) == pressed_t::applied && bench.m_game.m_variables[ "cl_fov" ] == 140.0f &&
+			       bench.number( "test_size" ) == 10.0 && bench.m_game.m_variables[ "volume" ] == 1.0f ) )
 				return false;
 
 			return true;
@@ -481,23 +481,23 @@ namespace p2sr::tests {
 			const std::uint32_t funnel = list.add( "Funnel" );
 
 			if( !( feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
-			     list.set_mode( funnel, mode_t::toggle ) &&
-			     list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } ) ) )
+			       list.set_mode( funnel, mode_t::toggle ) &&
+			       list.add_step( funnel, { step_kind_t::setting, "feature_funnel_into_portals", "0" } ) ) )
 				return false;
 
 			const bool funnel_before = bench.on( "feature_funnel_into_portals" );
 			if( !( list.press( funnel, true ) == pressed_t::applied &&
-			     bench.on( "feature_funnel_into_portals" ) == funnel_before &&
-			     list.press( funnel, true ) == pressed_t::restored &&
-			     bench.on( "feature_funnel_into_portals" ) == funnel_before ) )
+			       bench.on( "feature_funnel_into_portals" ) == funnel_before &&
+			       list.press( funnel, true ) == pressed_t::restored &&
+			       bench.on( "feature_funnel_into_portals" ) == funnel_before ) )
 				return false;
 
 			// in Practice mode the same step sets it, and the toggle puts it back.
 			bench.m_mode = run_mode_t::practice;
 
 			if( !( list.press( funnel, true ) == pressed_t::applied && !bench.on( "feature_funnel_into_portals" ) &&
-			     list.press( funnel, true ) == pressed_t::restored &&
-			     bench.on( "feature_funnel_into_portals" ) == funnel_before ) )
+			       list.press( funnel, true ) == pressed_t::restored &&
+			       bench.on( "feature_funnel_into_portals" ) == funnel_before ) )
 				return false;
 
 			bench.m_mode = run_mode_t::run;
@@ -514,10 +514,10 @@ namespace p2sr::tests {
 			const setting_id_t  limited = bench.m_config.find( "test_switch" );
 			const std::uint32_t lights  = list.add( "Switch" );
 			if( !( bench.m_rows.set_places( limited,
-			                            { settings::exception_t{ { settings::only_in::single_player, {} }, 0.0 } } ) &&
-			     list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
-			     list.press( lights, true ) == pressed_t::applied && bench.on( "test_switch" ) &&
-			     !bench.m_config.toggle( limited ) ) )
+			                                { settings::exception_t{ { settings::only_in::single_player, {} }, 0.0 } } ) &&
+			       list.add_step( lights, { step_kind_t::setting, "test_switch", "1" } ) &&
+			       list.press( lights, true ) == pressed_t::applied && bench.on( "test_switch" ) &&
+			       !bench.m_config.toggle( limited ) ) )
 				return false;
 
 			return true;
@@ -528,11 +528,11 @@ namespace p2sr::tests {
 			auto& list = bench.m_actions;
 
 			// the action's own condition: a press outside it does nothing.
-			const std::uint32_t coop    = list.add( "Coop zoom" );
+			const std::uint32_t coop             = list.add( "Coop zoom" );
 			bench.m_game.m_variables[ "cl_fov" ] = 90.0f;
 			if( !( list.set_condition( coop, settings::only_in::coop ) &&
-			     list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
-			     list.press( coop, true ) == pressed_t::elsewhere && bench.m_game.m_variables[ "cl_fov" ] == 90.0f ) )
+			       list.add_step( coop, { step_kind_t::option, "cl_fov", "60" } ) &&
+			       list.press( coop, true ) == pressed_t::elsewhere && bench.m_game.m_variables[ "cl_fov" ] == 90.0f ) )
 				return false;
 
 			bench.m_possible = settings::only_in::coop | settings::only_in::blue | settings::only_in::practice;
@@ -543,7 +543,7 @@ namespace p2sr::tests {
 			bench.m_game.m_variables[ "cl_fov" ] = 90.0f;
 
 			if( !( list.set_mode( coop, mode_t::hold ) && list.press( coop, true ) == pressed_t::applied &&
-			     bench.m_game.m_variables[ "cl_fov" ] == 60.0f ) )
+			       bench.m_game.m_variables[ "cl_fov" ] == 60.0f ) )
 				return false;
 
 			bench.m_possible = settings::only_in::single_player;
@@ -585,7 +585,7 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			auto&      list  = bench->m_actions;
+			auto& list = bench->m_actions;
 
 			// one action, not yet bound.
 			const std::uint32_t id = list.add( "Zoom" );
@@ -599,13 +599,13 @@ namespace p2sr::tests {
 
 			// waiting for a key shows "Not bound"; the key pressed is bound to the action.
 			if( !( row_text( *bench, "F", -2 ).empty( ) && bench->m_options.begin_capture( option ) &&
-			     row_text( *bench, "", static_cast< std::int32_t >( option ) ) ==
-			         "Not bound|Zoom \xC2\xB7 Custom action" &&
-			     bench->m_options.capture_key( settings::key_named( "f" ) ) &&
-			     bench->m_game.m_binds[ settings::key_named( "f" ) ] == command &&
-			     row_text( *bench, "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
-			     bench->m_options.key_labels_of( command.c_str( ) ) == "F" &&
-			     bench->m_options.keys_of( command.c_str( ) ) == "f" ) )
+			       row_text( *bench, "", static_cast< std::int32_t >( option ) ) ==
+			           "Not bound|Zoom \xC2\xB7 Custom action" &&
+			       bench->m_options.capture_key( settings::key_named( "f" ) ) &&
+			       bench->m_game.m_binds[ settings::key_named( "f" ) ] == command &&
+			       row_text( *bench, "F", -2 ) == "F|Zoom \xC2\xB7 Custom action" &&
+			       bench->m_options.key_labels_of( command.c_str( ) ) == "F" &&
+			       bench->m_options.keys_of( command.c_str( ) ) == "f" ) )
 				return false;
 
 			// a rename keeps the option and the key.
@@ -614,7 +614,7 @@ namespace p2sr::tests {
 
 			bench->m_options.refresh( );
 			if( !( bench->m_options.find( command.c_str( ) ) == option &&
-			     row_text( *bench, "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action" ) )
+			       row_text( *bench, "F", -2 ) == "F|FOV zoom \xC2\xB7 Custom action" ) )
 				return false;
 
 			return true;
@@ -753,8 +753,8 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			auto&      list  = bench->m_actions;
-			checks_t   expect;
+			auto&    list = bench->m_actions;
+			checks_t expect;
 
 			// an action that makes the wheel jump.
 			const std::uint32_t id = list.add( "Scroll jump" );
@@ -849,7 +849,7 @@ namespace p2sr::tests {
 		// what a toggle sets is held while it is on, and the player's own values come back: with a snap over the
 		// same option too, and not over a change of the player's.
 		bool test_held_values_go_back( ) {
-			const auto     bench  = make_bench( );
+			const auto bench = make_bench( );
 			if( !bench )
 				return false;
 
@@ -929,7 +929,7 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			auto&      list  = bench->m_actions;
+			auto& list = bench->m_actions;
 
 			// an action that only works in coop.
 			const std::uint32_t id = list.add( "Zoom" );

@@ -326,7 +326,7 @@ namespace p2sr::livesplit_import {
 
 		// nothing left to wait for.
 		if( !busy_now && m_listening ) {
-			m_sources.m_events->remove_listener< frame_event_t >( &on_frame, this );
+			m_sources.m_events->remove_listener< frame_event_t >( member_callback< &LivesplitImport::on_frame >, this );
 			m_listening = false;
 		}
 	}

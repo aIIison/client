@@ -46,9 +46,9 @@ namespace p2sr::crosshair {
 			}
 
 			const auto& [ x, y, width, height, colour, key ] = rect;
-			const float right   = x + width - border;
-			const float bottom  = y + height - border;
-			const float between = height - 2 * border;
+			const float right                                = x + width - border;
+			const float bottom                               = y + height - border;
+			const float between                              = height - 2 * border;
 
 			add_rect( out, { x, y, width, border, colour, key } );
 			add_rect( out, { x, bottom, width, border, colour, key + 1 } );
@@ -248,10 +248,10 @@ namespace p2sr::crosshair {
 		// one rect of the crosshair, whose centre is the image's.
 		void fill_rect( const rect_t& rect, std::int32_t side, std::uint8_t* rgba ) noexcept {
 			const std::int32_t centre = side / 2;
-			const float   x0   = rect.m_x + static_cast< float >( centre );
-			const float   y0   = rect.m_y + static_cast< float >( centre );
-			const float   x1   = x0 + rect.m_width;
-			const float   y1   = y0 + rect.m_height;
+			const float        x0     = rect.m_x + static_cast< float >( centre );
+			const float        y0     = rect.m_y + static_cast< float >( centre );
+			const float        x1     = x0 + rect.m_width;
+			const float        y1     = y0 + rect.m_height;
 
 			// the pixels it touches, inside the image.
 			const std::int32_t left   = std::max( static_cast< std::int32_t >( std::floor( x0 ) ), 0 );

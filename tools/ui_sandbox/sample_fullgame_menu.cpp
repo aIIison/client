@@ -637,8 +637,7 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleFullgameMenu::start_map( const char* map, bool practice ) {
-		return say( m_ui, practice ? "The game would switch to practice and start %s now"
-		                     : "The game would start a run at %s now",
+		return say( m_ui, practice ? "The game would switch to practice and start %s now" : "The game would start a run at %s now",
 		            map );
 	}
 

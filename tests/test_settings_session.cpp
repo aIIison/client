@@ -36,26 +36,26 @@ namespace p2sr::tests {
 
 			// the file's values are the start's defaults.
 			if( !( !config.toggle( view ) && client.value( feature_t::trigger_view ) == 0 &&
-			     config.integer( slot ) == 1 && !config.toggle( every ) ) )
+			       config.integer( slot ) == 1 && !config.toggle( every ) ) )
 				return false;
 
 			if( !( session.session( view ) && session.session( slot ) && !session.session( timescale ) &&
-			     session.kept( timescale ) && !session.session( config.find( "feature_stock_cm_timer" ) ) ) )
+			       session.kept( timescale ) && !session.session( config.find( "feature_stock_cm_timer" ) ) ) )
 				return false;
 
 			// an edit is read by the features at once, and the saved value stays.
 			if( !( model.toggle( view ) && config.toggle( view ) && client.value( feature_t::trigger_view ) == 1 &&
-			     config.saved( view ) == 0.0 && model.stored( view ) == 1.0 && model.set_value( slot, "5" ) &&
-			     config.integer( slot ) == 5 && config.saved( slot ) == 1.0 && model.stored( slot ) == 5.0 &&
-			     model.step( slot, 1.0 ) && config.integer( slot ) == 6 ) )
+			       config.saved( view ) == 0.0 && model.stored( view ) == 1.0 && model.set_value( slot, "5" ) &&
+			       config.integer( slot ) == 5 && config.saved( slot ) == 1.0 && model.stored( slot ) == 5.0 &&
+			       model.step( slot, 1.0 ) && config.integer( slot ) == 6 ) )
 				return false;
 
 			if( !( model.changed_from_default( view ) && model.reset( view ) && !config.toggle( view ) &&
-			     client.value( feature_t::trigger_view ) == 0 && !model.changed_from_default( view ) ) )
+			       client.value( feature_t::trigger_view ) == 0 && !model.changed_from_default( view ) ) )
 				return false;
 
 			if( !( model.set_value( slot, "5" ) && !session.set( slot, 12.0 ) && session.set( slot, 3.0 ) &&
-			     config.integer( slot ) == 3 ) )
+			       config.integer( slot ) == 3 ) )
 				return false;
 
 			return true;
@@ -67,8 +67,8 @@ namespace p2sr::tests {
 
 			// a hold bind stands in for the row while the key is down, and the session value is back after.
 			if( !( model.toggle( every ) && config.toggle( every ) && rows.hold( every, hold_t::off ) &&
-			     !config.toggle( every ) && model.stored( every ) == 1.0 && rows.hold( every, hold_t::none ) &&
-			     config.toggle( every ) ) )
+			       !config.toggle( every ) && model.stored( every ) == 1.0 && rows.hold( every, hold_t::none ) &&
+			       config.toggle( every ) ) )
 				return false;
 
 			// so does an exception, and the row is the session's again where it doesn't hold.
@@ -98,15 +98,15 @@ namespace p2sr::tests {
 
 			// a kept row is saved.
 			if( !( model.set_value( timescale, "2" ) && config.saved( timescale ) == 2.0 &&
-			     model.stored( timescale ) == 2.0 ) )
+			       model.stored( timescale ) == 2.0 ) )
 				return false;
 
 			// the load delay starts at 0 whatever the file had, takes no place, and an edit is never saved.
 			const auto delay = config.find( "feature_load_delay" );
 
 			if( !( session.session( delay ) && config.integer( delay ) == 0 && config.variant_count( delay ) == 0 &&
-			     !rows.placeable( delay ) && model.set_value( delay, "2000" ) && config.integer( delay ) == 2000 &&
-			     client.value( feature_t::load_delay ) == 2000 && config.saved( delay ) == 0.0 ) )
+			       !rows.placeable( delay ) && model.set_value( delay, "2000" ) && config.integer( delay ) == 2000 &&
+			       client.value( feature_t::load_delay ) == 2000 && config.saved( delay ) == 0.0 ) )
 				return false;
 
 			return true;
@@ -116,11 +116,11 @@ namespace p2sr::tests {
 		bool session_next_start( TempFolder& folder ) {
 			const std::string text = read_text( folder.file( "settings.ini" ) );
 			if( !( text.find( "feature_trigger_view = 1" ) == std::string::npos &&
-			          text.find( "bookmark_slot = 4" ) == std::string::npos &&
-			          text.find( "bookmark_slot = 3" ) == std::string::npos &&
-			          text.find( "trigger_view_every_trigger = 1" ) == std::string::npos &&
-			          text.find( "practice_timescale = 2" ) != std::string::npos &&
-			          text.find( "feature_load_delay" ) == std::string::npos ) )
+			       text.find( "bookmark_slot = 4" ) == std::string::npos &&
+			       text.find( "bookmark_slot = 3" ) == std::string::npos &&
+			       text.find( "trigger_view_every_trigger = 1" ) == std::string::npos &&
+			       text.find( "practice_timescale = 2" ) != std::string::npos &&
+			       text.find( "feature_load_delay" ) == std::string::npos ) )
 				return false;
 
 			Config config;
@@ -152,10 +152,10 @@ namespace p2sr::tests {
 				SessionRows     session( saved );
 				FeatureSettings rows;
 				rows.use_session( &session );
-				passed               = saved.load( older.path( ) ) && rows.install( saved, client.sources( ) );
+				passed           = saved.load( older.path( ) ) && rows.install( saved, client.sources( ) );
 				const auto delay = saved.find( "feature_load_delay" );
-				passed               = passed && saved.integer( delay ) == 0 && saved.variant_count( delay ) == 0 &&
-				     rows.places( delay ).empty( );
+				passed           = passed && saved.integer( delay ) == 0 && saved.variant_count( delay ) == 0 &&
+				         rows.places( delay ).empty( );
 				rows.remove( );
 				saved.save( );
 			}
@@ -192,7 +192,7 @@ namespace p2sr::tests {
 
 				// this start's edits, holds and kept rows.
 				passed = passed && session_edits( client, config, session, model ) && session_holds( config, rows, model ) &&
-				     session_kept( client, config, session, rows, model );
+				         session_kept( client, config, session, rows, model );
 				rows.remove( );
 				config.save( );
 			}
@@ -207,22 +207,22 @@ namespace p2sr::tests {
 			const setting_id_t ghost   = config.find( "feature_pb_ghost" );
 
 			if( !( session.kept( ghost ) && !session.session( ghost ) && session.kept( compare ) &&
-			     !session.session( compare ) ) )
+			       !session.session( compare ) ) )
 				return false;
 
 			// the chamber panel's switch: the panel shows it, and it is saved.
 			if( !( rows.set( feature_t::pb_ghost, 1 ) && panel.stored( ghost ) == 1.0 &&
-			     config.saved( ghost ) == 1.0 ) )
+			       config.saved( ghost ) == 1.0 ) )
 				return false;
 
 			// the panel's switch: the feature (what the chamber panel reads) follows, saved.
 			if( !( panel.toggle( ghost ) && client.value( feature_t::pb_ghost ) == 0 &&
-			     config.saved( ghost ) == 0.0 ) )
+			       config.saved( ghost ) == 0.0 ) )
 				return false;
 
 			// the comparison: a choice row the panel changes, and the chamber panel's pick shows in it.
 			if( !( panel.step( compare, 1.0 ) && text_is( config.text( compare ), "world_record" ) &&
-			     config.set_text( compare, "personal_best" ) ) )
+			       config.set_text( compare, "personal_best" ) ) )
 				return false;
 
 			panel.rebuild( );
@@ -355,7 +355,7 @@ namespace p2sr::tests {
 
 			SettingsModel panel( config, true );
 			passed = passed && panel.show_page( session_page_id ) && sections_by_context( config, panel ) &&
-			     margin_under_switch( config, panel );
+			         margin_under_switch( config, panel );
 			rows.remove( );
 
 			return passed;
@@ -421,7 +421,7 @@ namespace p2sr::tests {
 			const SettingsModel& page   = rig.m_screen.page_model( );
 
 			if( !( rig.install( ) && !panel.showing( ) && panel.open( ) && panel.showing( ) &&
-			          rig.m_ui.showing( SessionPanel::screen_id ) ) )
+			       rig.m_ui.showing( SessionPanel::screen_id ) ) )
 				return false;
 
 			// the keyboard starts on the first row and shows it.
@@ -436,7 +436,7 @@ namespace p2sr::tests {
 
 			panel.key( ui_key::enter );
 			if( !( config.toggle( ghost ) != before && config.saved( ghost ) == ( before ? 0.0 : 1.0 ) &&
-			     rig.m_client.value( feature_t::pb_ghost ) == ( before ? 0 : 1 ) ) )
+			       rig.m_client.value( feature_t::pb_ghost ) == ( before ? 0 : 1 ) ) )
 				return false;
 
 			panel.key( ui_key::down );
@@ -470,11 +470,11 @@ namespace p2sr::tests {
 				return false;
 
 			if( !( rig.move_down_to( rig.m_config.find( "feature_route_line" ) ) &&
-			     text_is( panel.sentence( ), route_line_sentence ) ) )
+			       text_is( panel.sentence( ), route_line_sentence ) ) )
 				return false;
 
 			if( !( rig.move_down_to( rig.m_config.find( "feature_pb_ghost" ) ) &&
-			     text_is( panel.sentence( ), ghost_sentence ) ) )
+			       text_is( panel.sentence( ), ghost_sentence ) ) )
 				return false;
 
 			rig.m_panel.key( ui_key::end );
@@ -531,7 +531,7 @@ namespace p2sr::tests {
 			                                              setting_type_t::integer, 1.0, 1.0, 9.0, nullptr } );
 
 			bool passed = rig.install( ) && rig.m_panel.open( ) && sentence_follows_keys( rig, bare ) &&
-			          sentence_follows_pointer( rig, bare );
+			              sentence_follows_pointer( rig, bare );
 
 			// closed, it doesn't hear of the rows of other pages.
 			rig.m_screen.hover_row( bare );
@@ -542,7 +542,7 @@ namespace p2sr::tests {
 			// in Run mode the first row is another one. Switch to Practice lays the rows out again, and no row has the
 			// focus then.
 			rig.m_client.m_mode = run_mode_t::run;
-			passed                  = passed && rig.m_panel.open( ) && text_is( rig.m_panel.sentence( ), ghost_sentence );
+			passed              = passed && rig.m_panel.open( ) && text_is( rig.m_panel.sentence( ), ghost_sentence );
 			rig.m_panel.switch_to_practice( );
 
 			return passed && text_is( rig.m_panel.sentence( ), "" ) && sentence_in_the_document( );
@@ -562,7 +562,7 @@ namespace p2sr::tests {
 
 			// is every row of the panel's table there? the maps' route rows have one entry for all of them.
 			const Config& config = client->config( );
-			bool          passed     = true;
+			bool          passed = true;
 
 			for( const session_row_t& row : session_rows ) {
 				if( route_row( row.m_name ) || config.find( row.m_name ) != invalid_setting )

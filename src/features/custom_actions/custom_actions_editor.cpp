@@ -4,7 +4,6 @@
 #include "settings/settings_keys.h"
 #include "text.h"
 
-
 // Custom actions' editor: an action's name, mode, key and steps, and the search that adds a
 // step.
 namespace p2sr::custom_actions {

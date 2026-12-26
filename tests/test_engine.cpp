@@ -498,9 +498,9 @@ namespace p2sr::tests {
 		bool test_mod_console( ) {
 			// a fake engine console with listdemo.
 			void* table[ 14 ]{ };
-			table[ 9 ]                  = reinterpret_cast< void* >( &fake_cvar_t::Register );
-			table[ 10 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
-			table[ 13 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Find );
+			table[ 9 ]                    = reinterpret_cast< void* >( &fake_cvar_t::Register );
+			table[ 10 ]                   = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
+			table[ 13 ]                   = reinterpret_cast< void* >( &fake_cvar_t::Find );
 			fake_cvar_t::m_listdemo.m_vmt = fake_cvar_t::m_fake_vmt;
 			fake_cvar_t::m_registered.clear( );
 			fake_cvar_t cvar{ table };

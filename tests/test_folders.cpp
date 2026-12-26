@@ -78,7 +78,7 @@ namespace p2sr::tests {
 				std::printf( "%s", files.size( ) == 3 ? "" : ( "  " + file + "\n" ).c_str( ) );
 
 			return passed && files == std::vector< std::string >{ "portal2/scripts/a.nut", "portal2/scripts/vscripts/z.nut",
-			                                                  "update/scripts/u.nut" };
+			                                                      "update/scripts/u.nut" };
 		}
 
 		// a mod's folder without a name is passed over. a content mod with such a file in it loads as one with a file

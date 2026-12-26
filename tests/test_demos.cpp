@@ -549,7 +549,7 @@ namespace p2sr::tests {
 			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
 
 			const bool passed = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
-			                demos::to_prune( index, 8, 0 ).empty( );
+			                    demos::to_prune( index, 8, 0 ).empty( );
 			if( !passed ) {
 				for( const std::string& file : prune )
 					std::printf( "  pruned %s\n", file.c_str( ) );

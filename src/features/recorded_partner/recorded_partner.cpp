@@ -482,9 +482,9 @@ namespace p2sr::recorded_partner {
 		m_session_started = true;
 		m_end_said        = false;
 		m_cued = m_wait_link = -1;
-		m_stand_cued                 = body_reason_t::none;
-		m_run_origin                 = event.m_tick;
-		m_rewound                    = false;
+		m_stand_cued         = body_reason_t::none;
+		m_run_origin         = event.m_tick;
+		m_rewound            = false;
 		m_lines.clear( );
 		sync( { partner_sync::kind_t::level } );
 

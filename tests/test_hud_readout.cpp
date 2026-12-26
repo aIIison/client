@@ -78,7 +78,7 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry& registry = rig.m_hud.registry( );
-			bool              passed       = true;
+			bool              passed   = true;
 			const char*       ids[]{ "position", "angles", "velocity" };
 			const char*       axes[][ 3 ]{ { "x", "y", "z" }, { "pitch", "yaw", "roll" }, { "x", "y", "z" } };
 
@@ -95,19 +95,19 @@ namespace p2sr::tests {
 
 				for( std::size_t axis = 0; axis < 3; ++axis ) {
 					const std::size_t option = table.find( axes[ readout ][ axis ] );
-					passed                       = passed && option == hud::common_option_count + axis &&
-					     values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
+					passed                   = passed && option == hud::common_option_count + axis &&
+					         values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
 				}
 
 				// the position alone has a point, its origin by default.
 				const std::size_t point = table.find( "point" );
 
 				passed = passed && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 &&
-				     values[ table.find( "labels" ) ] == 1 && values[ table.find( "layout" ) ] == 0 &&
-				     ( readout == 0
-				           ? point < table.count( ) && table.at( point )->m_type == hud::option_type_t::choice &&
-				                 values[ point ] == 0 && table.count( ) == hud::common_option_count + 8
-				           : point >= table.count( ) && table.count( ) == hud::common_option_count + 7 );
+				         values[ table.find( "labels" ) ] == 1 && values[ table.find( "layout" ) ] == 0 &&
+				         ( readout == 0
+				               ? point < table.count( ) && table.at( point )->m_type == hud::option_type_t::choice &&
+				                     values[ point ] == 0 && table.count( ) == hud::common_option_count + 8
+				               : point >= table.count( ) && table.count( ) == hud::common_option_count + 7 );
 			}
 
 			// a decimals choice is saved by its id.

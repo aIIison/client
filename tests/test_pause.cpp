@@ -35,7 +35,7 @@ namespace p2sr::tests {
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
 			if( !( text_is( view.m_map, "Portal Carousel" ) && text_is( view.m_detail, "Challenge mode" ) &&
-			          view.m_can_restart ) )
+			       view.m_can_restart ) )
 				return false;
 
 			state.m_coop_role = coop_role_t::host;
@@ -54,7 +54,7 @@ namespace p2sr::tests {
 			copy_text( state.m_map, "sp_a2_bts6" );
 			pause::build_view( state, view );
 			if( !( text_is( view.m_map, "Tube Ride" ) && text_is( view.m_detail, "Single player" ) &&
-			     !view.m_can_restart && text_is( view.m_restart_note, "Only in a challenge mode chamber" ) ) )
+			       !view.m_can_restart && text_is( view.m_restart_note, "Only in a challenge mode chamber" ) ) )
 				return false;
 
 			// a demo and a workshop map have their own lines.
@@ -62,7 +62,7 @@ namespace p2sr::tests {
 			state.m_challenge_mode = true;
 			pause::build_view( state, view );
 			if( !( text_is( view.m_detail, "Demo" ) && !view.m_can_restart &&
-			     text_is( view.m_restart_note, "Not while a demo plays" ) ) )
+			       text_is( view.m_restart_note, "Not while a demo plays" ) ) )
 				return false;
 
 			copy_text( state.m_map, "workshop/1234567890/my_workshop_map" );
@@ -86,7 +86,7 @@ namespace p2sr::tests {
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::load_save, "vault", nullptr }, view );
 			if( !( view.m_can_restart && view.m_restart_run &&
-			          text_is( view.m_restart_note, "The whole run again from its start" ) ) )
+			       text_is( view.m_restart_note, "The whole run again from its start" ) ) )
 				return false;
 
 			pause::build_view( state, view );
@@ -100,7 +100,7 @@ namespace p2sr::tests {
 			    { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" },
 			    view );
 			if( !( !view.m_can_restart && !view.m_restart_run &&
-			     text_is( view.m_restart_note, "The host resets the run for both of you" ) ) )
+			       text_is( view.m_restart_note, "The host resets the run for both of you" ) ) )
 				return false;
 
 			// a coop guest's: the host restarts the run, or the level.
@@ -114,7 +114,7 @@ namespace p2sr::tests {
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::host_level, "mp_restart_level", nullptr }, view );
 			if( !( view.m_can_restart && !view.m_restart_run &&
-			     text_is( view.m_restart_note, "A new attempt, like the restart key" ) ) )
+			       text_is( view.m_restart_note, "A new attempt, like the restart key" ) ) )
 				return false;
 
 			state.m_coop_role = coop_role_t::none;
@@ -122,13 +122,13 @@ namespace p2sr::tests {
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
 			if( !( view.m_can_restart && !view.m_restart_run &&
-			     text_is( view.m_restart_note, "A new attempt, like the restart key" ) ) )
+			       text_is( view.m_restart_note, "A new attempt, like the restart key" ) ) )
 				return false;
 
 			// the restart key is instant, this entry isn't.
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view, true );
 			if( !( view.m_can_restart &&
-			     text_is( view.m_restart_note, "Loads the level again; the restart key is instant" ) ) )
+			       text_is( view.m_restart_note, "Loads the level again; the restart key is instant" ) ) )
 				return false;
 
 			state.m_demo_playback = true;
@@ -708,7 +708,7 @@ namespace p2sr::tests {
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
 			if( !( view.m_select == pause::chamber_select_t::single_player && view.m_can_select &&
-			          text_is( view.m_select_note, "Another chamber, outside challenge mode" ) ) )
+			       text_is( view.m_select_note, "Another chamber, outside challenge mode" ) ) )
 				return false;
 
 			state.m_challenge_mode = true;
@@ -717,8 +717,8 @@ namespace p2sr::tests {
 				return false;
 
 			if( !( pause::chamber_fits( view.m_select, "sp_a2_laser_intro" ) &&
-			     !pause::chamber_fits( view.m_select, "mp_coop_doors" ) &&
-			     !pause::chamber_fits( view.m_select, "sp_a2_bts6" ) && !pause::chamber_fits( view.m_select, nullptr ) ) )
+			       !pause::chamber_fits( view.m_select, "mp_coop_doors" ) &&
+			       !pause::chamber_fits( view.m_select, "sp_a2_bts6" ) && !pause::chamber_fits( view.m_select, nullptr ) ) )
 				return false;
 
 			// a coop host.
@@ -726,28 +726,28 @@ namespace p2sr::tests {
 			state.m_coop_role = coop_role_t::host;
 			pause::build_view( state, view );
 			if( !( view.m_select == pause::chamber_select_t::coop_host && view.m_can_select &&
-			     text_is( view.m_select_note, "You both move there, no new invite" ) ) )
+			       text_is( view.m_select_note, "You both move there, no new invite" ) ) )
 				return false;
 
 			if( !( pause::chamber_fits( view.m_select, "mp_coop_race_2" ) &&
-			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) &&
-			     !pause::chamber_fits( view.m_select, "mp_coop_lobby_3" ) ) )
+			       !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) &&
+			       !pause::chamber_fits( view.m_select, "mp_coop_lobby_3" ) ) )
 				return false;
 
 			// a coop guest, then a demo.
 			state.m_coop_role = coop_role_t::guest;
 			pause::build_view( state, view );
 			if( !( view.m_select == pause::chamber_select_t::coop_guest && !view.m_can_select &&
-			     text_is( view.m_select_note, "The host picks the chamber" ) &&
-			     !pause::chamber_fits( view.m_select, "mp_coop_race_2" ) ) )
+			       text_is( view.m_select_note, "The host picks the chamber" ) &&
+			       !pause::chamber_fits( view.m_select, "mp_coop_race_2" ) ) )
 				return false;
 
 			state.m_coop_role     = coop_role_t::none;
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
 			if( !( view.m_select == pause::chamber_select_t::demo && !view.m_can_select &&
-			     text_is( view.m_select_note, "Not while a demo plays" ) &&
-			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) ) )
+			       text_is( view.m_select_note, "Not while a demo plays" ) &&
+			       !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) ) )
 				return false;
 
 			// at the menu there is no session to load into.
@@ -1178,7 +1178,7 @@ namespace p2sr::tests {
 				++m_presses;
 			}
 
-			moving_clock_t          m_clock;
+			moving_clock_t        m_clock;
 			list_render_t         m_render;
 			Rml::Context*         m_context{ };
 			Rml::DataModelHandle  m_model;

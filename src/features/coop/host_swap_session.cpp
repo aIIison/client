@@ -294,7 +294,7 @@ namespace p2sr::coop {
 				continue;
 
 			if( m_actions.m_join( m_actions.m_context, invite.m_lobby ) ) {
-				m_tried = invite.m_lobby;
+				m_tried   = invite.m_lobby;
 				m_joining = joining_step_t::session;
 			}
 

@@ -31,8 +31,8 @@ namespace p2sr::recorded_partner {
 			const float sin_yaw = std::sin( yaw );
 
 			return { { cos_pitch * cos_yaw, cos_pitch * sin_yaw, -sin_pitch },
-				     { -sin_yaw, cos_yaw, 0.0f },
-				     { sin_pitch * cos_yaw, sin_pitch * sin_yaw, cos_pitch } };
+			         { -sin_yaw, cos_yaw, 0.0f },
+			         { sin_pitch * cos_yaw, sin_pitch * sin_yaw, cos_pitch } };
 		}
 
 		// from a gate's middle to a place.

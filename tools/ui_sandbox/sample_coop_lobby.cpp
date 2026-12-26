@@ -16,8 +16,8 @@ namespace p2sr::sandbox {
 	namespace {
 		// at 60 fps: the friend joins after two seconds, is ready a second
 		// and a half later, and a closed lobby opens again after a second.
-		constexpr int join_frames   = 120;
-		constexpr int ready_frames  = 210;
+		constexpr int join_frames  = 120;
+		constexpr int ready_frames = 210;
 
 		// a reset pass's map takes a second and a half to load for both.
 		constexpr int pass_frames = 90;

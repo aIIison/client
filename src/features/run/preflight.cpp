@@ -304,7 +304,7 @@ namespace p2sr::preflight {
 	}
 
 	std::size_t build_lines( const setup_t& setup, line_t* lines, std::size_t capacity ) noexcept {
-		LineWriter                 writer( lines, capacity );
+		LineWriter               writer( lines, capacity );
 		const run_mode::badge_t& badge = setup.m_badge;
 
 		// what the player set, then what the game loaded.

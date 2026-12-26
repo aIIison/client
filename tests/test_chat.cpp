@@ -63,18 +63,18 @@ namespace p2sr::tests {
 
 			// renames to or from the client's name are hidden; others follow the filters.
 			if( judge_line( 0, sdk::CHAT_FILTER_NAMECHANGE, "Player split changed name to RunnerName", named ) !=
-			               verdict_t::client_rename )
+			    verdict_t::client_rename )
 				return false;
 
 			if( judge_line( 0, sdk::CHAT_FILTER_NAMECHANGE, "Player RunnerName changed name to split", named ) !=
-			               verdict_t::client_rename )
+			    verdict_t::client_rename )
 				return false;
 
 			if( judge_line( 0, sdk::CHAT_FILTER_NAMECHANGE, "Player Bob changed name to Carol", named ) != verdict_t::shown )
 				return false;
 
 			if( judge_line( 0, sdk::CHAT_FILTER_NAMECHANGE, "Player Bob changed name to Carol",
-			                       context_with( partner, 1, sdk::CHAT_FILTER_PUBLICCHAT ) ) != verdict_t::game_filter )
+			                context_with( partner, 1, sdk::CHAT_FILTER_PUBLICCHAT ) ) != verdict_t::game_filter )
 				return false;
 
 			if( judge_line( 0, sdk::CHAT_FILTER_JOINLEAVE, "Player Bob left the game", none ) != verdict_t::game_filter )
@@ -113,7 +113,7 @@ namespace p2sr::tests {
 				return false;
 
 			// the sender is the part before the first colon.
-			const sender_t alice  = split_sender( "Alice: hi: there" );
+			const sender_t alice = split_sender( "Alice: hi: there" );
 			if( !( alice.m_name_length == 5 && alice.m_message == 7 ) )
 				return false;
 
@@ -121,7 +121,7 @@ namespace p2sr::tests {
 			if( !( spaced.m_name_length == 3 && spaced.m_message == 6 ) )
 				return false;
 
-			const sender_t none   = split_sender( "no colon here" );
+			const sender_t none = split_sender( "no colon here" );
 			if( !( none.m_name_length == 0 && none.m_message == 0 ) )
 				return false;
 
@@ -132,11 +132,11 @@ namespace p2sr::tests {
 			// quotes and line breaks can't leave the say argument; nothing to say makes no line.
 			char line[ 64 ];
 			if( !( say_line( "  hello \"world\"  ", false, line, sizeof( line ) ) &&
-			          std::strcmp( line, "say \"hello 'world'\"" ) == 0 ) )
+			       std::strcmp( line, "say \"hello 'world'\"" ) == 0 ) )
 				return false;
 
 			if( !( say_line( "go\nnow", true, line, sizeof( line ) ) &&
-			     std::strcmp( line, "say_team \"gonow\"" ) == 0 ) )
+			       std::strcmp( line, "say_team \"gonow\"" ) == 0 ) )
 				return false;
 
 			if( !( !say_line( "   ", false, line, sizeof( line ) ) && line[ 0 ] == '\0' ) )
@@ -192,16 +192,16 @@ namespace p2sr::tests {
 			int     first{ };
 			int     second{ };
 			if( !( history.add( "Alice: hi", 1, 1.0, &first ) && !history.add( "Alice: hi", 1, 1.1, &second ) &&
-			          history.size( ) == 1 ) )
+			       history.size( ) == 1 ) )
 				return false;
 
 			// the same HUD saying it again, or another HUD later, is a new line.
 			if( !( history.add( "Alice: hi", 1, 1.2, &first ) && history.add( "Alice: hi", 1, 2.0, &second ) &&
-			     history.size( ) == 3 ) )
+			       history.size( ) == 3 ) )
 				return false;
 
 			if( !( !history.add( "", 1, 3.0, &first ) && history.at( 0 ).m_name_length == 5 &&
-			     history.at( 0 ).m_message == 7 ) )
+			       history.at( 0 ).m_message == 7 ) )
 				return false;
 
 			if( !( history.newest( ).m_sequence == 3 && history.find( 2 ) == &history.at( 1 ) && !history.find( 4 ) ) )
@@ -216,7 +216,7 @@ namespace p2sr::tests {
 				history.add( ( "line " + std::to_string( index ) ).c_str( ), 1, 10.0 + index, &first );
 
 			if( !( history.size( ) == History::capacity && !history.find( 4 ) &&
-			     std::strcmp( history.newest( ).m_text, "line 63" ) == 0 ) )
+			       std::strcmp( history.newest( ).m_text, "line 63" ) == 0 ) )
 				return false;
 
 			history.clear( );
@@ -239,14 +239,14 @@ namespace p2sr::tests {
 			// each row marks its selected parts.
 			make_row( history.at( 0 ), selection, row );
 			if( !( std::strcmp( row.m_name_before, "Al" ) == 0 && std::strcmp( row.m_name_marked, "ice" ) == 0 &&
-			          row.m_name_after[ 0 ] == '\0' && row.m_before[ 0 ] == '\0' &&
-			          std::strcmp( row.m_marked, ": hello there" ) == 0 && row.m_after[ 0 ] == '\0' &&
-			          row.m_player == 1 && row.m_line == 1 ) )
+			       row.m_name_after[ 0 ] == '\0' && row.m_before[ 0 ] == '\0' &&
+			       std::strcmp( row.m_marked, ": hello there" ) == 0 && row.m_after[ 0 ] == '\0' &&
+			       row.m_player == 1 && row.m_line == 1 ) )
 				return false;
 
 			make_row( history.at( 1 ), selection, row );
 			if( !( std::strcmp( row.m_name_marked, "Bob" ) == 0 && row.m_marked[ 0 ] == '\0' &&
-			     std::strcmp( row.m_after, ": hi" ) == 0 ) )
+			       std::strcmp( row.m_after, ": hi" ) == 0 ) )
 				return false;
 
 			// copying takes only the marked text.
@@ -278,11 +278,11 @@ namespace p2sr::tests {
 				return false;
 
 			if( !( editor.word_left( true ) && editor.selection( ) == "hello big " && editor.word_left( ) &&
-			     !editor.word_left( ) ) )
+			       !editor.word_left( ) ) )
 				return false;
 
 			if( !( editor.word_right( ) && editor.caret( ) == 6 && editor.word_right( true ) &&
-			     editor.selection( ) == "big " ) )
+			       editor.selection( ) == "big " ) )
 				return false;
 
 			editor.end( );

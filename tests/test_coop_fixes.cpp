@@ -275,7 +275,7 @@ namespace p2sr::tests {
 					m_pacer.announce( tick, sdk::LIFE_ALIVE );
 					bool paused{ };
 					m_drop.m_passed = m_drop.m_passed && m_pacer.command( true, m_tick_base, paused ) &&
-					              !m_pacer.simulate( tick, 1, true ).m_hold;
+					                  !m_pacer.simulate( tick, 1, true ).m_hold;
 					m_pacer.ran( tick, m_next_command++, true, ++m_tick_base );
 				}
 			}

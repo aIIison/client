@@ -264,8 +264,8 @@ namespace p2sr::tests {
 
 			// the start times and where each run ends.
 			const bool passed = mapped && outro.m_start_ticks == 0 && outro.m_end_demo == 2 && outro.m_end_tick == 450 &&
-			                no_map.m_end_demo == -1 && chapter.m_start_ticks == long_fall_ticks &&
-			                chapter.m_end_demo == 1 && chapter.m_end_tick == 600;
+			                    no_map.m_end_demo == -1 && chapter.m_start_ticks == long_fall_ticks &&
+			                    chapter.m_end_demo == 1 && chapter.m_end_tick == 600;
 			if( !passed )
 				std::printf( "  outro %d/%d (no map %d), chapter from %d to %d/%d\n",
 				             static_cast< int >( outro.m_end_demo ), static_cast< int >( outro.m_end_tick ),
@@ -341,11 +341,11 @@ namespace p2sr::tests {
 
 			// the count places each demo on the run's clock.
 			const bool passed = board.m_times.size( ) == 2 && board.m_times[ 0 ].m_before == 0 &&
-			                board.m_times[ 0 ].m_skip == 1404 - 20041 && board.m_times[ 0 ].m_ticks == 20041 &&
-			                board.m_times[ 1 ].m_before == 20041 && board.m_times[ 1 ].m_skip == 0 &&
-			                board.m_start_ticks == 0 && board.m_end_demo == 1 && watched_total( board ) == 22308 &&
-			                watched_total( counted ) == 22309 && none.m_times.size( ) == 1 &&
-			                none.m_times[ 0 ].m_ticks == 1404 && none.m_start_ticks == 0;
+			                    board.m_times[ 0 ].m_skip == 1404 - 20041 && board.m_times[ 0 ].m_ticks == 20041 &&
+			                    board.m_times[ 1 ].m_before == 20041 && board.m_times[ 1 ].m_skip == 0 &&
+			                    board.m_start_ticks == 0 && board.m_end_demo == 1 && watched_total( board ) == 22308 &&
+			                    watched_total( counted ) == 22309 && none.m_times.size( ) == 1 &&
+			                    none.m_times[ 0 ].m_ticks == 1404 && none.m_start_ticks == 0;
 			if( !passed )
 				std::printf( "  %zu times, skip %d, totals %d / %d, %zu without a count\n", board.m_times.size( ),
 				             board.m_times.empty( ) ? 0 : static_cast< int >( board.m_times[ 0 ].m_skip ),

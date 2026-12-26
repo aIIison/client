@@ -701,7 +701,7 @@ namespace p2sr::tests {
 			const std::string expected = "vault, 18980 ticks, p2sr_vault.sav " + blake3_hex( save_hash );
 			const int         in_first = saves_at( first, expected, 10 ), in_second = saves_at( second, expected, 2 );
 			const int         in_third = saves_at( third, expected, 2 );
-			const bool        passed       = installed && in_first == 1 && in_second == 1 && in_third == 0;
+			const bool        passed   = installed && in_first == 1 && in_second == 1 && in_third == 0;
 
 			if( !passed )
 				std::printf( "  installed=%d first=%d second=%d third=%d\n", installed, in_first, in_second, in_third );
@@ -762,7 +762,7 @@ namespace p2sr::tests {
 			                  in_third = dropped_entry( third );
 
 			const bool passed = installed && in_first == "none" &&
-			                in_second == "2 8 messages, sp_a1_intro1 to sp_a1_intro2" && in_third == "none";
+			                    in_second == "2 8 messages, sp_a1_intro1 to sp_a1_intro2" && in_third == "none";
 			if( !passed )
 				std::printf( "  installed=%d first=%s second=%s third=%s\n", installed, in_first.c_str( ),
 				             in_second.c_str( ), in_third.c_str( ) );

@@ -280,12 +280,12 @@ namespace p2sr::sar_import {
 		}
 
 		// say what went in, and the first refusal.
-		std::string text = "SAR setup imported: " + count_text( result.m_binds, "key bind", "key binds" ) + ", " +
-		                   count_text( result.m_settings, "setting", "settings" ) + ", " +
-		                   count_text( result.m_actions, "custom action", "custom actions" ) + ".";
+		std::string text = "SAR setup imported: " + display::count_text( result.m_binds, "key bind", "key binds" ) + ", " +
+		                   display::count_text( result.m_settings, "setting", "settings" ) + ", " +
+		                   display::count_text( result.m_actions, "custom action", "custom actions" ) + ".";
 
 		if( !result.m_failed.empty( ) )
-			text += " " + count_text( result.m_failed.size( ), "change was", "changes were" ) +
+			text += " " + display::count_text( result.m_failed.size( ), "change was", "changes were" ) +
 			        " refused: " + result.m_failed[ 0 ];
 
 		m_sources.m_ui->toast( text.c_str( ), result.m_failed.empty( ) ? toast_t::success : toast_t::warning );
@@ -667,7 +667,7 @@ namespace p2sr::sar_import {
 		head.m_matched         = searching( ) && hits > 0;
 		head.m_focused         = m_keyboard && m_cursor.m_section == static_cast< std::int32_t >( section ) &&
 		                 m_cursor.m_line < 0;
-		m_found                 = m_found || hits > 0;
+		m_found = m_found || hits > 0;
 
 		if( searching( ) )
 			display::format_count( hits, entries.size( ), head.m_count, sizeof( head.m_count ) );
@@ -720,7 +720,7 @@ namespace p2sr::sar_import {
 
 			line.m_open = line.m_branch && file_open( index );
 			if( line.m_branch && !line.m_open )
-				copy_text( line.m_folded, count_text( files[ index ].m_below, "file", "files" ) );
+				copy_text( line.m_folded, display::count_text( files[ index ].m_below, "file", "files" ) );
 		}
 	}
 
@@ -732,13 +732,13 @@ namespace p2sr::sar_import {
 
 		// what Apply would change.
 		if( !m_empty ) {
-			summary = count_text( chosen.m_binds.size( ), "key bind", "key binds" ) + display::middle_dot +
-			          count_text( chosen.m_settings.size( ), "setting", "settings" ) + display::middle_dot +
-			          count_text( chosen.m_actions.size( ), "custom action", "custom actions" ) + display::middle_dot +
-			          count_text( chosen.m_triggers.size( ), "trigger set", "trigger sets" );
+			summary = display::count_text( chosen.m_binds.size( ), "key bind", "key binds" ) + display::middle_dot +
+			          display::count_text( chosen.m_settings.size( ), "setting", "settings" ) + display::middle_dot +
+			          display::count_text( chosen.m_actions.size( ), "custom action", "custom actions" ) + display::middle_dot +
+			          display::count_text( chosen.m_triggers.size( ), "trigger set", "trigger sets" );
 
 			if( !chosen.m_places.empty( ) )
-				summary += display::middle_dot + count_text( chosen.m_places.size( ), "value by place", "values by place" );
+				summary += display::middle_dot + display::count_text( chosen.m_places.size( ), "value by place", "values by place" );
 		}
 		else if( m_files.empty( ) )
 			summary = "Nothing to import";

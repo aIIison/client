@@ -144,9 +144,9 @@ namespace p2sr::tests {
 			std::vector< triggers::replay_event_t > events;
 			boards::rule_events( map, set, judged, { &positions, nullptr, &gates, &ticks, false, &commands }, events );
 			const bool passed = judged.size( ) == 2 && judged[ 0 ] == boards::judgement_t::judged &&
-			                judged[ 1 ] == boards::judgement_t::judged && events.size( ) == 2 &&
-			                events[ 0 ].m_tick == 300 && events[ 0 ].m_rule == &set.m_rules[ 0 ] &&
-			                events[ 1 ].m_tick == 350 && events[ 1 ].m_rule == &set.m_rules[ 1 ];
+			                    judged[ 1 ] == boards::judgement_t::judged && events.size( ) == 2 &&
+			                    events[ 0 ].m_tick == 300 && events[ 0 ].m_rule == &set.m_rules[ 0 ] &&
+			                    events[ 1 ].m_tick == 350 && events[ 1 ].m_rule == &set.m_rules[ 1 ];
 
 			const bool file = reads_the_demos_commands( );
 

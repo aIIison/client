@@ -161,12 +161,12 @@ namespace p2sr {
 
 		// tell the practice tools how it went.
 		practice::instant_done_t done{ };
-		done.m_load  = loaded;
-		done.m_slot  = slot;
+		done.m_load   = loaded;
+		done.m_slot   = slot;
 		done.m_worked = result.m_worked;
-		done.m_ms    = result.m_ms;
-		done.m_bytes = result.m_bytes;
-		done.m_error = result.m_error;
+		done.m_ms     = result.m_ms;
+		done.m_bytes  = result.m_bytes;
+		done.m_error  = result.m_error;
 
 		m_practice_tools.instant_done( done );
 	}

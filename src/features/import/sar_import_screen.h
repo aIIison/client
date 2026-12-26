@@ -34,7 +34,6 @@ namespace p2sr::sar_import {
 
 	inline constexpr std::size_t section_count{ 7 };
 
-
 	// one line of a section, as RML binds it. The texts are RML, the
 	// search's matches marked.
 	struct review_line_t {

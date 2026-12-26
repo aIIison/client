@@ -275,13 +275,13 @@ namespace p2sr::chat {
 		// a fresh box.
 		{
 			const std::lock_guard lock{ m_mutex };
-			m_team          = team;
-			m_history_focus = false;
-			m_drag          = drag_t::none;
-			m_shown.m_scroll        = 0;
-			m_close         = false;
-			m_copy          = false;
-			m_paste         = false;
+			m_team           = team;
+			m_history_focus  = false;
+			m_drag           = drag_t::none;
+			m_shown.m_scroll = 0;
+			m_close          = false;
+			m_copy           = false;
+			m_paste          = false;
 			m_input.clear( );
 			m_shown.m_selection.clear( );
 			m_pending.clear( );
@@ -737,7 +737,7 @@ namespace p2sr::chat {
 		const std::size_t end   = size - m_shown.m_scroll;
 		const std::size_t start = end > box_rows ? end - box_rows : 0;
 		m_history_count         = end - start;
-		m_shown.m_count        = m_history_count;
+		m_shown.m_count         = m_history_count;
 
 		for( std::size_t index = 0; index < m_history_count; ++index ) {
 			const line_t& line = m_history.at( start + index );

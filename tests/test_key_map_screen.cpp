@@ -98,7 +98,7 @@ namespace p2sr::tests {
 			page.m_check( page.chosen_job( ) == "Zoom", "zooms in challenge mode" );
 			page.m_check( page.bound( "f" ) == "+use", "the bind stays" );
 			page.m_check( std::string{ page.m_model.undo_text( ) } == "F does Zoom instead of Use in challenge mode",
-			             "says what it replaced" );
+			              "says what it replaced" );
 
 			// Delete takes it off, Undo puts it back.
 			page.press( ui_key::del );
@@ -374,7 +374,7 @@ namespace p2sr::tests {
 			page.m_check( page.m_map.keys( ).data( ) == before, "the list stays where it is" );
 			page.m_check( page.m_map.chosen_code( ) == key( "w" ), "the same key is chosen" );
 			page.m_check( std::string{ page.m_map.keys( )[ page.m_map.chosen( ) ].m_label } == "Z",
-			             "with its new name" );
+			              "with its new name" );
 
 			settings::set_keyboard( nullptr, 0 );
 

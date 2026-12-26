@@ -1174,19 +1174,19 @@ namespace p2sr::tests {
 			auto*           match_session = reinterpret_cast< sdk::IMatchSession* >( &rig.m_session );
 			auto*           symbols       = reinterpret_cast< sdk::IKeyValuesSystem* >( &rig.m_keys );
 
-			const bool data_holds     = match_session->GetSessionSystemData( ) == &tree && session.m_slot == 0;
+			const bool data_holds    = match_session->GetSessionSystemData( ) == &tree && session.m_slot == 0;
 			const bool settings_hold = match_session->GetSessionSettings( ) == &tree && session.m_slot == 1;
 			match_session->UpdateSessionSettings( &tree );
 			const bool updated = session.m_slot == 2 && session.m_argument == &tree;
 			match_session->Command( &tree );
-			const bool commanded = session.m_slot == 3 && session.m_argument == &tree;
-			const bool text_holds   = symbols->GetStringForSymbol( 7 ) == name && keys.m_slot == 4 &&
-			                     keys.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 7 ) );
+			const bool commanded  = session.m_slot == 3 && session.m_argument == &tree;
+			const bool text_holds = symbols->GetStringForSymbol( 7 ) == name && keys.m_slot == 4 &&
+			                        keys.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 7 ) );
 			const bool symbol_holds = symbols->GetSymbolForString( name, true ) == 42 && keys.m_slot == 3 &&
-			                       keys.m_argument == name;
+			                          keys.m_argument == name;
 			std::int32_t case_insensitive{ };
 			const bool   case_holds = symbols->GetSymbolForStringCaseSensitive( case_insensitive, name, true ) == 43 &&
-			                     keys.m_slot == 9 && keys.m_argument == &case_insensitive;
+			                        keys.m_slot == 9 && keys.m_argument == &case_insensitive;
 
 			return data_holds && settings_hold && updated && commanded && text_holds && symbol_holds && case_holds;
 		}

@@ -281,12 +281,12 @@ namespace p2sr::console {
 		// it starts at the newest line, ready to type.
 		{
 			const std::lock_guard lock{ m_mutex };
-			m_field        = field_t::input;
-			m_shown.m_scroll       = 0;
-			m_output_focus = false;
-			m_drag         = drag_t::none;
-			m_resizing     = false;
-			m_menu         = false;
+			m_field          = field_t::input;
+			m_shown.m_scroll = 0;
+			m_output_focus   = false;
+			m_drag           = drag_t::none;
+			m_resizing       = false;
+			m_menu           = false;
 			++m_state_revision;
 		}
 

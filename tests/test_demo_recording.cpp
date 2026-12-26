@@ -67,7 +67,7 @@ namespace p2sr::tests {
 			// the file has the finish's time.
 			sdk::demoheader_t header{ };
 			bool              passed = started && at_stop && !fs::exists( root / "game" / "p2sr_sp_a1_intro2_1.dem" ) &&
-			          demos::read_header( first.u8string( ), header ) && header.playback_ticks == 565;
+			              demos::read_header( first.u8string( ), header ) && header.playback_ticks == 565;
 
 			// the level's end changes nothing.
 			events.dispatch( level_end_event_t{ "sp_a1_intro2", 700 } );
@@ -194,9 +194,9 @@ namespace p2sr::tests {
 			demos.flush( );
 			const fs::path finished = root / "demos" / "sp_a1_intro2_20231114-221321_9-41.dem";
 			const bool     names    = recorder.m_names.size( ) == 2 && recorder.m_names[ 0 ] != recorder.m_names[ 1 ];
-			passed                      = passed && names && !demos.recording( ) && recorder.m_stops == 2 &&
-			     fs::u8path( demos.finished_demo( ) ) == finished && fs::exists( finished ) &&
-			     fs::exists( root / "demos" / "sp_a1_intro2_20231114-221320_reset.dem" );
+			passed                  = passed && names && !demos.recording( ) && recorder.m_stops == 2 &&
+			         fs::u8path( demos.finished_demo( ) ) == finished && fs::exists( finished ) &&
+			         fs::exists( root / "demos" / "sp_a1_intro2_20231114-221320_reset.dem" );
 
 			// Restart on the panel: a new attempt, nothing to watch until it finishes.
 			events.dispatch( restart_event_t{ "sp_a1_intro2", 700 } );
@@ -375,9 +375,9 @@ namespace p2sr::tests {
 
 			// the folder is named by the finish's time.
 			const bool passed = in_run && rolled && stopped && recorder.m_stops == 1 &&
-			                run_holds( finished,
-			                           { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem", "03_sp_a1_intro3.dem" } ) &&
-			                !fs::exists( root / "demos" / "fullgame" / "sp" / "20231114-221320_reset" );
+			                    run_holds( finished,
+			                               { "01_sp_a1_intro1.dem", "02_sp_a1_intro2.dem", "03_sp_a1_intro3.dem" } ) &&
+			                    !fs::exists( root / "demos" / "fullgame" / "sp" / "20231114-221320_reset" );
 
 			if( !passed )
 				std::printf( "  finished run=%d\n", passed );
@@ -562,7 +562,7 @@ namespace p2sr::tests {
 			events.dispatch( restart_event_t{ "sp_a1_intro1", 100 } );
 			events.dispatch( level_start_event_t{ "sp_a1_intro1", 100 } );
 			passed = passed && demos.recording( ) && recorder.m_starts == 1 && recorder.m_stops == 0 &&
-			     recorder.m_continued == 1;
+			         recorder.m_continued == 1;
 
 			// a disconnect: the engine stops the recording; the next level records again, in the run.
 			recorder.engine_stop( );
@@ -602,7 +602,7 @@ namespace p2sr::tests {
 			FakeRecorder recorder( root / "game" );
 			demos::Demos demos;
 			g_run_clock = 1700000000;
-			bool passed     = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0,
+			bool passed = store.open( user.c_str( ) ) && demos.install( { &events, &store, &recorder, user + "/demos", 0,
 			                                                              []( ) { return g_run_clock; } } );
 
 			// the chapter before, then chapter 2 from its first map's load to
@@ -630,8 +630,8 @@ namespace p2sr::tests {
 			const fs::path chapter = root / "demos" / "fullgame" / "sp_ch2" / "20231114-221322_16-66";
 
 			passed = passed && run_holds( chapter, { "01_sp_a2_laser_intro.dem", "02_sp_a2_laser_stairs.dem", "03_sp_a2_laser_stairs.dem" } ) &&
-			     fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) &&
-			     fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
+			         fs::exists( root / "demos" / "sp_a2_intro_20231114-221321_reset.dem" ) &&
+			         fs::exists( root / "demos" / "sp_a2_dual_lasers_20231114-221324_reset.dem" );
 			store.close( );
 			store.open( user.c_str( ) );
 
@@ -705,13 +705,13 @@ namespace p2sr::tests {
 
 		// the setting is added on first use, read as set, and rejects nothing it should keep.
 		bool test_keep_setting( ) {
-			Config             config;
+			Config config;
 			if( demos::keep_setting( config ) != 100 )
 				return false;
 
 			const setting_id_t setting = config.find( "demos_keep" );
 			if( !( setting != invalid_setting && config.set_integer( setting, 7 ) &&
-			     demos::keep_setting( config ) == 7 ) )
+			       demos::keep_setting( config ) == 7 ) )
 				return false;
 
 			return config.set_integer( setting, 0 ) && demos::keep_setting( config ) == 0;

@@ -369,9 +369,9 @@ namespace p2sr::tests {
                 "jump_counter",
                 R"(, "native": { "windows": "bin/a.dll", "linux": "bin/a.so" }, "hud_elements": [ { "id": "count", "document": "count.rml", "label": "Count", "x": 0.5 } ], "stylesheets": ["theme.rcss"])" );
 			const bool passed = mods::parse_manifest( good.data( ), good.size( ), read, error ) &&
-			                read.m_id == "jump_counter" && read.m_api_major == 1 && read.m_windows && read.m_linux &&
-			                read.native( ) && read.m_hud_elements.size( ) == 1 &&
-			                read.m_hud_elements[ 0 ].m_x == 0.5f && read.m_stylesheets.size( ) == 1;
+			                    read.m_id == "jump_counter" && read.m_api_major == 1 && read.m_windows && read.m_linux &&
+			                    read.native( ) && read.m_hud_elements.size( ) == 1 &&
+			                    read.m_hud_elements[ 0 ].m_x == 0.5f && read.m_stylesheets.size( ) == 1;
 
 			// each broken one is refused, and says why.
 			return passed && refused_for( manifest( "X", "" ), "\"id\"" ) &&

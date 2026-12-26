@@ -542,7 +542,7 @@ namespace p2sr::tests {
 			    feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
 			    feature_info( feature_t::funnel_into_portals ).m_default == 1 &&
 			    rows.row_state( config.find( "feature_funnel_into_portals" ), note,
-			                                          sizeof( note ) );
+			                    sizeof( note ) );
 
 			if( !( funnel_kept && funnel_practice && funnel_run && locked ) )
 				std::printf( "  funnel=%d/%d/%d locked=%d\n", funnel_kept, funnel_practice, funnel_run, locked );

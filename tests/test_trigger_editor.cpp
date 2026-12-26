@@ -81,8 +81,8 @@ namespace p2sr::tests {
 		bool picks_on_screen( ) {
 			const game_view_t view{ camera( ), 1280.0f, 720.0f };
 			const zone_t      ahead{ { 110.0f, 20.0f, 30.0f }, { 40.0f, 40.0f, 40.0f }, 0.0f };
-			float               x{ };
-			float               y{ };
+			float             x{ };
+			float             y{ };
 			if( !( world_to_screen( view.m_matrix, handle_point( ahead, handle_t::top ), 1280, 720, x, y ) &&
 			       pick_handle( ahead, view, x + 3.0f, y, 16.0f ) == handle_t::top &&
 			       pick_handle( ahead, view, 640.0f, 360.0f, 16.0f ) == handle_t::centre &&

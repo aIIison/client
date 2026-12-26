@@ -492,7 +492,7 @@ namespace p2sr::tests {
 			                             false,
 			                             false },
 			                           view );
-			const bool screen = view.m_has_pb && std::strcmp( view.m_pb, "2:30.00" ) == 0 && view.m_attempts == 7 &&
+			const bool screen = view.m_has_pb && std::strcmp( view.m_pb, "2:30.00" ) == 0 && std::strcmp( view.m_attempts, "7" ) == 0 &&
 			                    !view.m_has_sum_of_best;
 
 			// a run compares its first split with the imported PB split and gold.

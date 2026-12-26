@@ -288,20 +288,20 @@ namespace p2sr::tests {
 			if( passed ) {
 				passed = server_gets_run( rig, connection );
 				passed = passed &&
-				     livesplit_status_line( rig ) == "connected to LiveSplit at 127.0.0.1:" + std::to_string( port );
+				         livesplit_status_line( rig ) == "connected to LiveSplit at 127.0.0.1:" + std::to_string( port );
 			}
 
 			// the server goes away: the state says so, and the mod comes back by itself.
 			livesplit_os_close( connection );
-			passed         = passed && rig.wait_status( "LiveSplit not connected" );
+			passed     = passed && rig.wait_status( "LiveSplit not connected" );
 			connection = passed ? accept_within( listener ) : LIVESPLIT_NO_SOCKET;
-			passed         = passed && connection != LIVESPLIT_NO_SOCKET && rig.wait_status( "LiveSplit connected" );
+			passed     = passed && connection != LIVESPLIT_NO_SOCKET && rig.wait_status( "LiveSplit connected" );
 
 			// switched off in the settings: it lets go.
 			if( passed ) {
 				const setting_id_t enabled = rig.m_config.find( "livesplit_enabled" );
-				passed                         = enabled != invalid_setting && rig.m_config.set_toggle( enabled, false ) &&
-				     rig.wait_status( "LiveSplit off" );
+				passed                     = enabled != invalid_setting && rig.m_config.set_toggle( enabled, false ) &&
+				         rig.wait_status( "LiveSplit off" );
 			}
 
 			// stop the mod and close both ends.
@@ -415,8 +415,8 @@ namespace p2sr::tests {
 			                            "Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
 
 			passed = passed && connection != LIVESPLIT_NO_SOCKET &&
-			     livesplit_os_send( connection, request.data( ), request.size( ), 500 ) &&
-			     read_bytes( connection, upgrade.size( ) ) == upgrade && rig.wait_status( "LiveSplit One connected" );
+			         livesplit_os_send( connection, request.data( ), request.size( ), 500 ) &&
+			         read_bytes( connection, upgrade.size( ) ) == upgrade && rig.wait_status( "LiveSplit One connected" );
 			// connected: the run is sent, then control frames are answered.
 			if( passed ) {
 				passed = one_gets_run( rig, connection );

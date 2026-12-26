@@ -641,10 +641,10 @@ namespace p2sr::tests {
 			// the boards' splits first: Ricochet's WR comes from its segments without a download; a run without
 			// segments falls back to its demo, whose path paces the entity splits it can't replay.
 			const bool splits_hold = from_board && text_is( splits[ 0 ].m_name, "Door Trigger" ) &&
-			                       splits[ 0 ].m_ticks == 372 && text_is( splits[ 3 ].m_name, "Ending Area" ) &&
-			                       splits[ 3 ].m_ticks == 908 && run.m_path_count == 0 &&
-			                       rig.m_network.m_urls.find( "/changelog/7000/segments" ) != std::string::npos &&
-			                       rig.m_network.m_urls.find( "/demos/" ) == std::string::npos;
+			                         splits[ 0 ].m_ticks == 372 && text_is( splits[ 3 ].m_name, "Ending Area" ) &&
+			                         splits[ 3 ].m_ticks == 908 && run.m_path_count == 0 &&
+			                         rig.m_network.m_urls.find( "/changelog/7000/segments" ) != std::string::npos &&
+			                         rig.m_network.m_urls.find( "/demos/" ) == std::string::npos;
 			boards::board_panel_t panel{ };
 			rig.m_boards.panel( "sp_a2_ricochet", panel, timer::comparison_t::world_record );
 			const bool noted = text_is( panel.m_compare_note, "4 splits from the board" );
@@ -790,10 +790,10 @@ namespace p2sr::tests {
 
 			// asked for side by side, as neither fetch may cancel the other.
 			char       demo[ 512 ]{ };
-			const bool fetched = wait_until( rig.m_boards, [ & ] { return both_runs_arrived( rig, demo ); } );
+			const bool fetched    = wait_until( rig.m_boards, [ & ] { return both_runs_arrived( rig, demo ); } );
 			const bool demo_saved = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) &&
-			                     rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
-			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
+			                        rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
+			                        rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
 
 			// a ghost racing the WR gets the WR's demo, another run's, the same way; best segments race no board run.
 			char       wr_demo[ 512 ]{ };

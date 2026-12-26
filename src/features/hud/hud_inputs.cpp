@@ -59,8 +59,8 @@ namespace p2sr::hud {
 
 		const setting_id_t old =
 		    find_or_add_old( config, { "hud_inputs_hold", "client", "HUD", "Inputs: shortest press shown",
-		                           "Moved to the Inputs element's options in the HUD editor.", setting_type_t::integer,
-		                           static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
+		                               "Moved to the Inputs element's options in the HUD editor.", setting_type_t::integer,
+		                               static_cast< double >( default_input_hold_ms ), 0.0, 1000.0, nullptr } );
 		if( old == invalid_setting || config.integer( old ) == default_input_hold_ms || inputs >= m_registry.count( ) )
 			return;
 

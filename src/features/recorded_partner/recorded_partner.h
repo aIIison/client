@@ -270,7 +270,7 @@ namespace p2sr::recorded_partner {
 		void on_timer_stop( const cm_timer_stop_event_t& event );
 
 		// set up.
-		bool         listen( Events& events );
+		bool listen( Events& events );
 
 		// the partner of a map, and its demo.
 		robot_t partner_robot( ) const noexcept;  // as set, not as played (m_robot)

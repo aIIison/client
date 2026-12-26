@@ -177,8 +177,8 @@ namespace p2sr::tests {
 				chat::History      history;
 				static chat::row_t row{ };
 				if( !( chat::judge_line( player, 0, text, { chat::default_filter_flags, nullptr, 0 } ) ==
-				         chat::verdict_t::shown &&
-				     history.add( text, player, 1.0, nullptr ) ) )
+				           chat::verdict_t::shown &&
+				       history.add( text, player, 1.0, nullptr ) ) )
 					return false;
 
 				chat::make_row( history.newest( ), { }, row );

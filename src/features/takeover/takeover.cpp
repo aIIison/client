@@ -67,8 +67,8 @@ namespace p2sr::takeover {
 
 	bool Takeover::add_settings( ) {
 		setting_info_t point = practice::practice_setting( point_setting, "Take over at",
-		                                         "The world record plays up to here, then you play on. Your point is when you "
-		                                         "press the Take over key." );
+		                                                   "The world record plays up to here, then you play on. Your point is when you "
+		                                                   "press the Take over key." );
 		point.m_type         = setting_type_t::choice;
 		point.m_default_text = own_point_id;
 		point.m_choices      = m_points.choices( );
@@ -76,7 +76,7 @@ namespace p2sr::takeover {
 		m_point_setting      = find_or_add( *m_sources.m_config, point );
 
 		setting_info_t lead_in = practice::practice_setting( lead_in_setting, "Lead-in",
-		                                           "How many seconds of the run you see before the point." );
+		                                                     "How many seconds of the run you see before the point." );
 		lead_in.m_type         = setting_type_t::decimal;
 		lead_in.m_default      = 2.0;
 		lead_in.m_minimum      = 0.0;

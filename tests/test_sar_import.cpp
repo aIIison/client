@@ -86,15 +86,15 @@ namespace p2sr::tests {
 		// rows the import sets, Settings' model, a made-up game's options and binds, and the actions; Apply and Undo
 		// go through it as the client's do.
 		struct bench_t {
-			Config                                m_config;
-			settings::FeatureSettings             m_rows;
-			settings::SettingsModel               m_model{ m_config };
-			game_options::GameOptionsModel        m_options;
-			game_options::RememberedCvar          m_fps;  // the FPS cap's kept setting, which changes by place
-			custom_actions::CustomActions         m_actions;
-			fake_game_t                           m_game;
-			TempFolder                            m_data_folder{ "sar_import" };
-			std::string                           m_user_data{ m_data_folder.path( ) };
+			Config                         m_config;
+			settings::FeatureSettings      m_rows;
+			settings::SettingsModel        m_model{ m_config };
+			game_options::GameOptionsModel m_options;
+			game_options::RememberedCvar   m_fps;  // the FPS cap's kept setting, which changes by place
+			custom_actions::CustomActions  m_actions;
+			fake_game_t                    m_game;
+			TempFolder                     m_data_folder{ "sar_import" };
+			std::string                    m_user_data{ m_data_folder.path( ) };
 
 			// installs the rows, the game's side and the actions; a fresh user data folder.
 			bool start( ) {
@@ -110,7 +110,7 @@ namespace p2sr::tests {
 				sources.m_available = &always_available;
 				sources.m_mode      = &practice_mode;
 				if( !( m_rows.install( m_config, sources ) && add_rows( ) &&
-				          m_fps.install( m_config, game_options::remembered_fps_max ) ) )
+				       m_fps.install( m_config, game_options::remembered_fps_max ) ) )
 					return false;
 
 				m_rows.rows_added( );
@@ -393,11 +393,11 @@ namespace p2sr::tests {
 
 			scope_t scope;
 			if( !( condition_scope( node, world, scope ) && scope.m_maps.size( ) == 2 &&
-			     scope.m_where == settings::only_in::challenge_mode ) )
+			       scope.m_where == settings::only_in::challenge_mode ) )
 				return false;
 
 			if( !( parse_condition( "!coop", node ) && condition_scope( node, world, scope ) &&
-			     scope.m_maps.empty( ) && scope.m_where == settings::only_in::single_player ) )
+			       scope.m_maps.empty( ) && scope.m_where == settings::only_in::single_player ) )
 				return false;
 
 			return !parse_condition( "(cm", node );
@@ -408,7 +408,7 @@ namespace p2sr::tests {
 		// srconfigs as published: its README's scroll binds and a few of
 		// its toggles bound, as a runner has them in config.cfg.
 		bool test_srconfigs( ) {
-			auto bench                                 = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
@@ -424,7 +424,7 @@ namespace p2sr::tests {
 			bench->m_game.m_binds[ settings::key_named( "V" ) ] = "viewsnap_next";
 			bench->m_game.m_binds[ settings::key_named( "N" ) ] = "viewsnap_prev";
 			bench->m_game.m_binds[ settings::key_named( "M" ) ] = "reset_sens";
-			const plan_t plan                          = bench->plan( "srconfigs" );
+			const plan_t plan                                   = bench->plan( "srconfigs" );
 
 			// the scroll wheel jumps; use-swap's toggle sends both wheel keys to Use.
 			const action_plan_t* useswap = action_of( plan, "Use-swap" );
@@ -479,11 +479,11 @@ namespace p2sr::tests {
 		// an alias that rebinds a key while held or switched on is a custom
 		// action that remaps it; one that leaves the key on another bind isn't.
 		bool test_rebind_aliases( ) {
-			auto         bench = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			const plan_t plan  = bench->plan( "rebind" );
+			const plan_t plan = bench->plan( "rebind" );
 
 			// held and toggled rebinds are remaps; one onto another bind isn't.
 			const bool result = remaps( action_of( plan, "jumpscript" ), custom_actions::mode_t::hold ) &&
@@ -502,16 +502,16 @@ namespace p2sr::tests {
 		// switches the speeds, come over as the held key, and the review says so.
 		bool test_slow_walk_import( ) {
 			// srconfigs' held key and its switch.
-			auto bench                                 = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
 			bench->m_game.m_binds[ settings::key_named( "Z" ) ] = "+slowwalk 50";
 			bench->m_game.m_binds[ settings::key_named( "C" ) ] = "slowwalk_toggle";
-			const plan_t         plan                  = bench->plan( "srconfigs" );
-			const bind_change_t* held                  = bind_of( plan, "Z" );
-			const bind_change_t* switched              = bind_of( plan, "C" );
-			const bool           srconfigs             = bound( plan, "Z", "+p2sr_hold slow_walk" ) &&
+			const plan_t         plan                           = bench->plan( "srconfigs" );
+			const bind_change_t* held                           = bind_of( plan, "Z" );
+			const bind_change_t* switched                       = bind_of( plan, "C" );
+			const bool           srconfigs                      = bound( plan, "Z", "+p2sr_hold slow_walk" ) &&
 			                       bound( plan, "C", "+p2sr_hold slow_walk" ) &&
 			                       held->m_what == "Slow walk \xC2\xB7 On while held" &&
 			                       switched->m_what.find( "no switch" ) != std::string::npos &&
@@ -532,12 +532,12 @@ namespace p2sr::tests {
 
 		// a bind through srconfigs' cm_only is a custom action that works only in challenge mode.
 		bool test_cm_only_bind( ) {
-			auto bench                                 = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
 			bench->m_game.m_binds[ settings::key_named( "J" ) ] = "cm_only fullbright_toggle";
-			const plan_t plan                          = bench->plan( "srconfigs" );
+			const plan_t plan                                   = bench->plan( "srconfigs" );
 
 			// the key runs the action, and the action keeps the place.
 			const action_plan_t* fullbright = action_of( plan, "Fullbright" );
@@ -582,7 +582,7 @@ namespace p2sr::tests {
 					return false;
 
 				bench->m_game.m_binds[ settings::key_named( "J" ) ] = each.m_bind;
-				const plan_t plan                          = bench->plan( "srconfigs" );
+				const plan_t plan                                   = bench->plan( "srconfigs" );
 
 				if( own_key( plan, "J" ) && ducks_only_in( plan, each.m_where ) )
 					continue;
@@ -606,7 +606,7 @@ namespace p2sr::tests {
 					return false;
 
 				bench->m_game.m_binds[ settings::key_named( "J" ) ] = bind;
-				const plan_t plan                          = bench->plan( "srconfigs" );
+				const plan_t plan                                   = bench->plan( "srconfigs" );
 
 				if( !bind_of( plan, "J" ) && skipped( plan, bind ) )
 					continue;
@@ -630,11 +630,11 @@ namespace p2sr::tests {
 
 		// every way runners bind a restart is the client's Restart, once on a key; what only looks like one stays.
 		bool test_restart_binds( ) {
-			auto         bench = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			const plan_t plan  = bench->plan( "restart" );
+			const plan_t plan = bench->plan( "restart" );
 
 			// the command by itself, and beside others.
 			const bool commands = bound( plan, "A", "p2sr_restart" ) && bound( plan, "B", "p2sr_restart" ) &&
@@ -673,7 +673,7 @@ namespace p2sr::tests {
 					return false;
 
 				bench->m_game.m_binds[ settings::key_named( "R" ) ] = "cm_only do_reset; cat_only amc stopvideos";
-				const plan_t plan                          = bench->plan( folder );
+				const plan_t plan                                   = bench->plan( folder );
 
 				// the other command stays on the key.
 				const bind_change_t* bind = bind_of( plan, "R" );
@@ -719,7 +719,7 @@ namespace p2sr::tests {
 					return false;
 
 				bench->m_game.m_binds[ settings::key_named( "R" ) ] = each.m_bind;
-				const plan_t plan                          = bench->plan( "game" );
+				const plan_t plan                                   = bench->plan( "game" );
 
 				if( !( each.m_becomes ? bound( plan, "R", each.m_becomes ) : !bind_of( plan, "R" ) ) ) {
 					std::printf( "\n  %s", each.m_bind );
@@ -753,11 +753,11 @@ namespace p2sr::tests {
 
 		// an alias that asks where you play is left out with why, never imported as if it worked everywhere.
 		bool test_places_in_aliases( ) {
-			auto         bench = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			const plan_t plan  = bench->plan( "places" );
+			const plan_t plan = bench->plan( "places" );
 
 			const bool left_out = !bind_of( plan, "Z" ) && skipped( plan, "+fullgame_duck" ) && !bind_of( plan, "X" ) &&
 			                      skipped( plan, "coop_text" ) && !bind_of( plan, "V" ) && skipped( plan, "greet" );
@@ -773,11 +773,11 @@ namespace p2sr::tests {
 
 		// a cfg written by hand: its binds, settings, actions and what is left out.
 		bool test_handmade( ) {
-			auto         bench = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			const plan_t plan  = bench->plan( "handmade" );
+			const plan_t plan = bench->plan( "handmade" );
 
 			// the binds, and the one custom action.
 			const action_plan_t* crouch = action_of( plan, "Duck" );
@@ -836,11 +836,11 @@ namespace p2sr::tests {
 		// files that run each other are read once.
 		bool test_exec_cycle( ) {
 			// every file of a folder that runs itself in a loop.
-			auto         bench = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			const plan_t plan  = bench->plan( "cycle", true );
+			const plan_t plan = bench->plan( "cycle", true );
 
 			// every file once; the loop and the missing file listed; config.cfg never read.
 			bool loop = false;
@@ -872,8 +872,8 @@ namespace p2sr::tests {
 				return false;
 
 			// the client blocks all of a demo's commands by default; a player turned it off.
-			bool passed = bench->m_config.set_text( bench->m_config.find( "demo_commands_block" ), "off" );
-			const plan_t plan = bench->plan( "every" );
+			bool         passed = bench->m_config.set_text( bench->m_config.find( "demo_commands_block" ), "off" );
+			const plan_t plan   = bench->plan( "every" );
 
 			const setting_change_t* fov     = setting_of( plan, "cl_fov" );
 			const bool              options = fov && fov->m_step.m_kind == step_kind_t::option && fov->m_step.m_value == "110" &&
@@ -963,11 +963,11 @@ namespace p2sr::tests {
 			const std::vector< settings::exception_t > caps    = bench.m_rows.places( fps );
 
 			if( !( result.m_places == 4 && shadows.size( ) == 2 && shadows[ 0 ].m_value == 0.0 &&
-			     shadows[ 0 ].m_place.m_maps.size( ) == 2 &&
-			     shadows[ 1 ].m_place.m_where == ( settings::only_in::coop | settings::only_in::fullgame ) &&
-			     bench.m_config.saved( shadow ) == 1.0 && sways.size( ) == 1 && sways[ 0 ].m_value == 1.0 &&
-			     sways[ 0 ].m_place.m_where == settings::only_in::challenge_mode && bench.m_config.saved( sway ) == 0.0 &&
-			     caps.size( ) == 1 && caps[ 0 ].m_value == 60.0 ) )
+			       shadows[ 0 ].m_place.m_maps.size( ) == 2 &&
+			       shadows[ 1 ].m_place.m_where == ( settings::only_in::coop | settings::only_in::fullgame ) &&
+			       bench.m_config.saved( shadow ) == 1.0 && sways.size( ) == 1 && sways[ 0 ].m_value == 1.0 &&
+			       sways[ 0 ].m_place.m_where == settings::only_in::challenge_mode && bench.m_config.saved( sway ) == 0.0 &&
+			       caps.size( ) == 1 && caps[ 0 ].m_value == 60.0 ) )
 				return false;
 
 			return true;
@@ -976,12 +976,12 @@ namespace p2sr::tests {
 		// Apply writes the rows and binds, Undo puts them back.
 		bool test_apply_undo( ) {
 			// a bench with two binds of the player's, and what it looks like before.
-			auto bench                                                 = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			bench->m_game.m_binds[ settings::key_named( "F" ) ]                 = "impulse 101";
-			bench->m_game.m_binds[ settings::key_named( "E" ) ]                 = "+use";
+			bench->m_game.m_binds[ settings::key_named( "F" ) ]        = "impulse 101";
+			bench->m_game.m_binds[ settings::key_named( "E" ) ]        = "+use";
 			const std::map< std::int32_t, std::string > binds_before   = bench->m_game.m_binds;
 			const std::map< std::string, float >        vars_before    = bench->m_game.m_variables;
 			const std::string                           config_before  = settings_text( *bench );
@@ -992,20 +992,20 @@ namespace p2sr::tests {
 			const plan_t plan = bench->plan( "handmade" );
 			applied_t    result;
 			std::string  error;
-			bool passed = apply_plan( plan, bench->targets( ), result, error ) && result.m_failed.empty( ) &&
-			     can_undo( bench->m_user_data );
+			bool         passed = apply_plan( plan, bench->targets( ), result, error ) && result.m_failed.empty( ) &&
+			              can_undo( bench->m_user_data );
 
 			// applied: the binds, a setting, the action and the trigger file are there.
 			std::string text;
 			passed = passed && bench->m_game.m_binds[ settings::key_named( "F" ) ] == "p2sr_toggle fullbright" &&
-			     bench->m_game.m_binds[ sdk::MOUSE_WHEEL_UP ] == "+jump" &&
-			     bench->m_config.saved( bench->m_config.find( "feature_prevent_ehm" ) ) == 1.0 &&
-			     bench->m_actions.actions( ).size( ) == actions_before + 1 && read_file( trigger_file, text ) &&
-			     result.m_binds == plan.m_binds.size( );
+			         bench->m_game.m_binds[ sdk::MOUSE_WHEEL_UP ] == "+jump" &&
+			         bench->m_config.saved( bench->m_config.find( "feature_prevent_ehm" ) ) == 1.0 &&
+			         bench->m_actions.actions( ).size( ) == actions_before + 1 && read_file( trigger_file, text ) &&
+			         result.m_binds == plan.m_binds.size( );
 
 			// the action for a place has its key itself.
 			passed = passed && bench->m_game.m_binds[ settings::key_named( "C" ) ].empty( ) &&
-			     bench->m_actions.actions( ).back( ).m_keys == std::vector< std::int32_t >{ settings::key_named( "C" ) };
+			         bench->m_actions.actions( ).back( ).m_keys == std::vector< std::int32_t >{ settings::key_named( "C" ) };
 
 			passed = passed && places_applied( *bench, result );
 
@@ -1053,14 +1053,14 @@ namespace p2sr::tests {
 		// binds them back, leaves a key the player changed since alone, and
 		// stops once the import is undone.
 		bool test_kept_binds( ) {
-			auto         bench = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			const plan_t plan  = bench->plan( "handmade" );
+			const plan_t plan = bench->plan( "handmade" );
 			applied_t    result;
 			std::string  error;
-			bool passed = apply_plan( plan, bench->targets( ), result, error );
+			bool         passed = apply_plan( plan, bench->targets( ), result, error );
 
 			// one imported bind undone by the game, another changed by the player.
 			const std::int32_t   f     = settings::key_named( "F" );
@@ -1071,11 +1071,11 @@ namespace p2sr::tests {
 			                      []( const bind_change_t& change ) { return !change.m_file.empty( ); } ) );
 			bench->m_game.m_binds[ f ] = bind_of( plan, "F" )->m_before;
 			bench->m_game.m_binds[ v ] = "echo mine";
-			const bool kept   = passed && state.m_undo && state.m_time > 0 && filed > 1 && state.m_keep.size( ) == filed &&
+			const bool kept            = passed && state.m_undo && state.m_time > 0 && filed > 1 && state.m_keep.size( ) == filed &&
 			                  keep_binds( state.m_keep, bench->targets( ) ) == 1 &&
 			                  bench->m_game.m_binds[ f ] == "p2sr_toggle fullbright" && bench->m_game.m_binds[ v ] == "echo mine";
 
-			bench->m_game.m_binds[ f ]           = bind_of( plan, "F" )->m_before;
+			bench->m_game.m_binds[ f ]  = bind_of( plan, "F" )->m_before;
 			const bool           undone = undo_import( bench->targets( ), error );
 			const import_state_t after  = import_state( bench->m_user_data );
 
@@ -1227,10 +1227,10 @@ namespace p2sr::tests {
 			if( !bench )
 				return false;
 
-			bool passed = review.start( bench.get( ), "handmade" );
-			const plan_t      plan  = review.m_screen.plan( );
-			const std::size_t binds = plan.m_binds.size( );
-			const bool        all   = passed && binds > 2 && review.shown( section_t::binds ) == binds &&
+			bool              passed = review.start( bench.get( ), "handmade" );
+			const plan_t      plan   = review.m_screen.plan( );
+			const std::size_t binds  = plan.m_binds.size( );
+			const bool        all    = passed && binds > 2 && review.shown( section_t::binds ) == binds &&
 			                 review.count( section_t::binds ) == std::to_string( binds );
 
 			const bool fov     = search_marks_old_bind( review, plan );
@@ -1415,19 +1415,19 @@ namespace p2sr::tests {
 		// that was applied.
 		bool test_review_choices( ) {
 			// a bench with binds of the player's, and what it looks like before.
-			auto bench                                                = make_bench( );
+			auto bench = make_bench( );
 			if( !bench )
 				return false;
 
-			bench->m_game.m_binds[ settings::key_named( "F" ) ]                = "impulse 101";
-			bench->m_game.m_binds[ settings::key_named( "E" ) ]                = "+use";
+			bench->m_game.m_binds[ settings::key_named( "F" ) ]       = "impulse 101";
+			bench->m_game.m_binds[ settings::key_named( "E" ) ]       = "+use";
 			const std::map< std::int32_t, std::string > binds_before  = bench->m_game.m_binds;
 			const std::map< std::string, float >        vars_before   = bench->m_game.m_variables;
 			const std::string                           config_before = settings_text( *bench );
 
 			const double ehm_before = bench->m_config.saved( bench->m_config.find( "feature_prevent_ehm" ) );
 			review_t     review;
-			bool passed = review.start( bench.get( ), "handmade" );
+			bool         passed = review.start( bench.get( ), "handmade" );
 
 			const plan_t plan = review.m_screen.plan( );
 			// the lines to leave out: F's bind, a setting and the key that starts the action.

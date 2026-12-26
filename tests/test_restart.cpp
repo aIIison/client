@@ -41,14 +41,14 @@ namespace p2sr::tests {
 			const timer::live_split_t behind[]{ split( -10 ), split( 31 ) };
 			const timer::live_split_t unknown[]{ split( no_time ) };
 
-			return !behind_pace( 999999, no_time, behind, 2, 30 )  // never without a PB
-			       && !behind_pace( 630, 600, ahead, 2, 30 )       // exactly PB + margin is still in
-			       && behind_pace( 631, 600, nullptr, 0, 30 )      // past it
-			       && !behind_pace( 100, 600, ahead, 2, 30 )       // splits within the margin
-			       && behind_pace( 100, 600, behind, 2, 30 )       // a split further behind
-			       && !behind_pace( 100, 600, unknown, 1, 30 )     // a split the PB doesn't have
-			       && margin_ticks( 0.5f, default_interval_per_tick ) == 30     //
-			       && margin_ticks( -1.0f, default_interval_per_tick ) == 0     //
+			return !behind_pace( 999999, no_time, behind, 2, 30 )            // never without a PB
+			       && !behind_pace( 630, 600, ahead, 2, 30 )                 // exactly PB + margin is still in
+			       && behind_pace( 631, 600, nullptr, 0, 30 )                // past it
+			       && !behind_pace( 100, 600, ahead, 2, 30 )                 // splits within the margin
+			       && behind_pace( 100, 600, behind, 2, 30 )                 // a split further behind
+			       && !behind_pace( 100, 600, unknown, 1, 30 )               // a split the PB doesn't have
+			       && margin_ticks( 0.5f, default_interval_per_tick ) == 30  //
+			       && margin_ticks( -1.0f, default_interval_per_tick ) == 0  //
 			       && margin_ticks( 1.0f, 0.0f ) == 0;
 		}
 

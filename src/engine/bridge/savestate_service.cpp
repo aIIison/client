@@ -77,11 +77,11 @@ namespace p2sr {
 		result.m_op   = m_op;
 		result.m_slot = m_slot;
 		if( ( !frame.m_in_map && !frame.m_hold ) || frame.m_refusal ) {
-			result.m_worked    = false;
-			result.m_ms    = 0.0;
-			result.m_bytes = 0;
-			result.m_error = frame.m_in_map ? frame.m_refusal : "it only works in a map";
-			m_pending      = false;
+			result.m_worked = false;
+			result.m_ms     = 0.0;
+			result.m_bytes  = 0;
+			result.m_error  = frame.m_in_map ? frame.m_refusal : "it only works in a map";
+			m_pending       = false;
 
 			result.m_level_gone = !frame.m_in_map;
 			force_threading( false );

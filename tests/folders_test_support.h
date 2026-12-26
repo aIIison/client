@@ -86,7 +86,7 @@ namespace p2sr::tests {
 			from_next = from_end;
 			to_next   = std::copy( from, from_end, to );
 
-			return passed;
+			return ok;
 		}
 
 		// what a stream still has to write when it is closed.

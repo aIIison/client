@@ -82,11 +82,11 @@ namespace p2sr::tests {
 				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11,
 				                                  0xf3, 0x0f, 0x10, 0x45, 0xf4, 0x8b, 0x42, 0x08,
 				                                  0x51, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
-				std::memcpy( &bytes[ viewmodel_construct ], tail, sizeof( tail ) );
-				std::memcpy( &bytes[ desired_construct ], tail, sizeof( tail ) );
-				std::memcpy( &bytes[ viewmodel_write ], write_bytes, sizeof( write_bytes ) );
-				std::memcpy( &bytes[ viewmodel_name ], "cl_viewmodelfov", 16 );
-				std::memcpy( &bytes[ viewmodel_name + 0x10 ], "fov_desired", 12 );
+				std::memcpy( &m_bytes[ viewmodel_construct ], tail, sizeof( tail ) );
+				std::memcpy( &m_bytes[ desired_construct ], tail, sizeof( tail ) );
+				std::memcpy( &m_bytes[ viewmodel_write ], write_bytes, sizeof( write_bytes ) );
+				std::memcpy( &m_bytes[ viewmodel_name ], "cl_viewmodelfov", 16 );
+				std::memcpy( &m_bytes[ viewmodel_name + 0x10 ], "fov_desired", 12 );
 				put( viewmodel_construct + 1, address( viewmodel_name ) );
 				put( viewmodel_construct + 6, address( viewmodel_reference ) );
 				put( desired_construct + 1, address( viewmodel_name + 0x10 ) );

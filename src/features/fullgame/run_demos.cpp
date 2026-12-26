@@ -239,7 +239,7 @@ namespace p2sr::run_demos {
 					first = &other;
 			}
 
-			key.m_order = demos::game_order( first->m_demo.m_map );
+			key.m_order = demos::game_order( first->m_demo.m_map.c_str( ) );
 		}
 
 		// then back into the list.

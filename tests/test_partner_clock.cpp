@@ -770,11 +770,11 @@ namespace p2sr::tests {
 			const bool    read = replay_of( folder, "97172", "97171", 1, orange );
 			strikes_on_held( orange.m_strikes, orange.m_held );
 			const auto& strikes = orange.m_strikes;
-			const bool  passed      = read && strikes.size( ) >= 2 && strikes[ 0 ].m_tick == 1007 &&
-			                strikes[ 1 ].m_tick == 1010 &&
-			                std::all_of( strikes.begin( ), strikes.end( ), []( const demos::laser_strike_t& strike ) {
-				                return std::strcmp( strike.m_name, "turretLaser_laser_2" ) == 0;
-			                } );
+			const bool  passed  = read && strikes.size( ) >= 2 && strikes[ 0 ].m_tick == 1007 &&
+			                    strikes[ 1 ].m_tick == 1010 &&
+			                    std::all_of( strikes.begin( ), strikes.end( ), []( const demos::laser_strike_t& strike ) {
+				                    return std::strcmp( strike.m_name, "turretLaser_laser_2" ) == 0;
+			                    } );
 
 			if( !passed ) {
 				std::printf( "    world record laser strikes: read %d, %zu on what orange held\n", read ? 1 : 0,
@@ -881,7 +881,7 @@ namespace p2sr::tests {
 			game.m_block( *rig );
 			rig->follow( 1050, 1150 );
 			passed = passed && rig->m_replay.track( ) == 650.0 && rig->m_replay.stand( ) == reason &&
-			     rig->m_replay.stood( ) > 90 && rig->command( 1151 ).m_forward == 0.0f;
+			         rig->m_replay.stood( ) > 90 && rig->command( 1151 ).m_forward == 0.0f;
 
 			// free again at our 1151.
 			game.m_free( *rig );

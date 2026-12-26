@@ -129,7 +129,7 @@ namespace p2sr::tests {
 			if( which != feature_t::stock_cm_timer )
 				return;
 
-			auto& self = *static_cast< timer_client_t* >( context );
+			auto& self   = *static_cast< timer_client_t* >( context );
 			self.m_value = value;
 			++self.m_applied;
 		}

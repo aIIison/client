@@ -5,6 +5,7 @@
 #include "feature_table.h"
 #include "run/run_mode.h"
 #include "run_mode_test_support.h"
+#include "test_support.h"
 #include "tests.h"
 #include "ticks.h"
 

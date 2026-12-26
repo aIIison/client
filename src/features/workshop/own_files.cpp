@@ -169,7 +169,7 @@ namespace p2sr::workshop {
 		// its picture, named as the game names it. a map is fine without one.
 		const std::uint64_t number  = map_number( file.m_map.c_str( ) );
 		const fs::path      picture = fs::u8path( part_picture( file.m_folder, number ) );
-		std::error_code error;
+		std::error_code     error;
 
 		if( fs::exists( picture, error ) )
 			move_in_place( picture, place.parent_path( ) / ( "thumb" + std::to_string( file.m_item ) + ".jpg" ) );

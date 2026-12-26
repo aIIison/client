@@ -52,8 +52,8 @@ namespace p2sr::tests {
 			const replay_demo_t& demo = run.m_demo;
 
 			const bool passed = demo.m_flights.size( ) == 1 && demo.m_flights[ 0 ].m_item_count == 1 &&
-			                demo.m_items[ demo.m_flights[ 0 ].m_first_item ].m_kind == kind &&
-			                demo.m_items[ demo.m_flights[ 0 ].m_first_item ].m_verdict == verdict;
+			                    demo.m_items[ demo.m_flights[ 0 ].m_first_item ].m_kind == kind &&
+			                    demo.m_items[ demo.m_flights[ 0 ].m_first_item ].m_verdict == verdict;
 			if( !passed )
 				std::printf( "    verdict: wanted item %d with verdict %d, %zu flights, %zu items\n",
 				             static_cast< int >( kind ), static_cast< int >( verdict ), demo.m_flights.size( ),

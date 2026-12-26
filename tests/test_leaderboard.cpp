@@ -707,8 +707,8 @@ namespace p2sr::tests {
 			bool passed = true;
 			for( const char* reply : { "", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello" } ) {
 				const local_answer_t answer = ask_local_server( reply, true );
-				passed                          = passed && answer.m_response.m_status == os::http_status_t::cancelled &&
-				     answer.m_waited < std::chrono::seconds{ 15 };
+				passed                      = passed && answer.m_response.m_status == os::http_status_t::cancelled &&
+				         answer.m_waited < std::chrono::seconds{ 15 };
 			}
 
 			livesplit_os_cleanup( );

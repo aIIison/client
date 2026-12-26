@@ -21,14 +21,14 @@ namespace p2sr::tests {
 			colour_format_t format{ };
 
 			bool passed = parse_hex_colour( "#40a0FF", colour, &format ) && colour == rgba_t{ 0x40, 0xA0, 0xFF, 0xFF } &&
-			          format == colour_format_t::rgb;
+			              format == colour_format_t::rgb;
 			passed = passed && parse_hex_colour( " 00ff00 ", colour ) && colour == rgba_t{ 0x00, 0xFF, 0x00, 0xFF };
 			passed = passed && parse_hex_colour( "#F80", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0xFF } &&
-			     format == colour_format_t::rgb;
+			         format == colour_format_t::rgb;
 			passed = passed && parse_hex_colour( "#F808", colour, &format ) && colour == rgba_t{ 0xFF, 0x88, 0x00, 0x88 } &&
-			     format == colour_format_t::rgba;
+			         format == colour_format_t::rgba;
 			passed = passed && parse_hex_colour( "#11223380", colour, &format ) && colour == rgba_t{ 0x11, 0x22, 0x33, 0x80 } &&
-			     format == colour_format_t::rgba;
+			         format == colour_format_t::rgba;
 
 			// anything else changes nothing.
 			const rgba_t kept = colour;
@@ -39,8 +39,8 @@ namespace p2sr::tests {
 
 			// nothing at all, and the format of a setting's default.
 			passed = passed && !parse_hex_colour( nullptr, colour ) && hex_format( "#FFFFFF" ) == colour_format_t::rgb &&
-			     hex_format( "#FFFFFFFF" ) == colour_format_t::rgba && hex_format( "add" ) == colour_format_t::rgb &&
-			     hex_format( "hello" ) == colour_format_t::none;
+			         hex_format( "#FFFFFFFF" ) == colour_format_t::rgba && hex_format( "add" ) == colour_format_t::rgb &&
+			         hex_format( "hello" ) == colour_format_t::none;
 
 			// written back upper case, in the format asked for.
 			char text[ 12 ]{ };
@@ -69,7 +69,7 @@ namespace p2sr::tests {
 			std::uint8_t value = 7;
 
 			if( !( parse_channel( "0", value ) && value == 0 && parse_channel( " 255 ", value ) && value == 255 &&
-			          parse_channel( "042", value ) && value == 42 ) )
+			       parse_channel( "042", value ) && value == 42 ) )
 				return false;
 
 			// anything else leaves the value.
@@ -90,22 +90,22 @@ namespace p2sr::tests {
 
 			// the primaries, black and grey.
 			bool passed = hsv_is( to_hsv( { 255, 0, 0 } ), 0.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 0, 255, 0 } ), 120.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 0, 0, 255 } ), 240.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 255, 0, 255 } ), 300.0f, 1.0f, 1.0f ) &&
-			          hsv_is( to_hsv( { 0, 0, 0 } ), 0.0f, 0.0f, 0.0f ) &&
-			          hsv_is( to_hsv( { 128, 128, 128 } ), 0.0f, 0.0f, 128.0f / 255.0f );
+			              hsv_is( to_hsv( { 0, 255, 0 } ), 120.0f, 1.0f, 1.0f ) &&
+			              hsv_is( to_hsv( { 0, 0, 255 } ), 240.0f, 1.0f, 1.0f ) &&
+			              hsv_is( to_hsv( { 255, 0, 255 } ), 300.0f, 1.0f, 1.0f ) &&
+			              hsv_is( to_hsv( { 0, 0, 0 } ), 0.0f, 0.0f, 0.0f ) &&
+			              hsv_is( to_hsv( { 128, 128, 128 } ), 0.0f, 0.0f, 128.0f / 255.0f );
 			// a colour between them.
 			const hsv_t blue = to_hsv( { 0x40, 0xA0, 0xFF } );
-			passed               = passed && close_to( blue.m_h, 60.0f * ( ( 64.0f - 160.0f ) / 191.0f + 4.0f ) ) &&
-			     close_to( blue.m_s, 191.0f / 255.0f ) && close_to( blue.m_v, 1.0f );
+			passed           = passed && close_to( blue.m_h, 60.0f * ( ( 64.0f - 160.0f ) / 191.0f + 4.0f ) ) &&
+			         close_to( blue.m_s, 191.0f / 255.0f ) && close_to( blue.m_v, 1.0f );
 			// back to colours; hue wraps, the rest is clamped.
 			passed = passed && from_hsv( { 0.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
-			     from_hsv( { 360.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
-			     from_hsv( { -120.0f, 1.0f, 1.0f } ) == rgba_t{ 0, 0, 255, 255 } &&
-			     from_hsv( { 60.0f, 1.0f, 1.0f }, 9 ) == rgba_t{ 255, 255, 0, 9 } &&
-			     from_hsv( { 180.0f, 2.0f, -1.0f } ) == rgba_t{ 0, 0, 0, 255 } &&
-			     from_hsv( { 90.0f, 0.0f, 1.0f } ) == rgba_t{ 255, 255, 255, 255 };
+			         from_hsv( { 360.0f, 1.0f, 1.0f } ) == rgba_t{ 255, 0, 0, 255 } &&
+			         from_hsv( { -120.0f, 1.0f, 1.0f } ) == rgba_t{ 0, 0, 255, 255 } &&
+			         from_hsv( { 60.0f, 1.0f, 1.0f }, 9 ) == rgba_t{ 255, 255, 0, 9 } &&
+			         from_hsv( { 180.0f, 2.0f, -1.0f } ) == rgba_t{ 0, 0, 0, 255 } &&
+			         from_hsv( { 90.0f, 0.0f, 1.0f } ) == rgba_t{ 255, 255, 255, 255 };
 
 			// every colour comes back through its hue, saturation and value.
 			for( std::uint32_t value = 0; passed && value <= 0xFFFFFFu; value += 0x010101u * 3u + 0x000100u ) {

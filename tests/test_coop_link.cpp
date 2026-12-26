@@ -46,7 +46,7 @@ namespace p2sr::tests {
 			const bool unheard = !pair.deliver( 0 );
 			pair.m_guest.m_link.set_spawn_listener( hear_spawn, &heard );
 			const bool heard_holds = pair.deliver( 0 ) && heard.m_words.size( ) == 3 && heard.m_words[ 0 ] == "schedule" &&
-			                      heard.m_words[ 2 ] == "2000";
+			                         heard.m_words[ 2 ] == "2000";
 
 			// the listener's refusal is the link's.
 			const bool refused = !pair.deliver_text( "spawn hold 1" );

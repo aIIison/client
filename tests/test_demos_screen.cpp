@@ -124,10 +124,10 @@ namespace p2sr::tests {
 			const std::size_t all = demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 4 );
 
 			if( !( all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 &&
-			          rows[ 0 ].m_pb && !rows[ 0 ].m_missing && rows[ 1 ].m_missing &&
-			          text_is( rows[ 0 ].m_map, "Portal Carousel" ) && text_is( rows[ 0 ].m_time, "9.41" ) &&
-			          text_is( rows[ 1 ].m_time, "Reset" ) && text_is( rows[ 1 ].m_size, "Missing" ) &&
-			          text_is( rows[ 2 ].m_size, "3.0 MB" ) && text_is( rows[ 0 ].m_date, "2026-11-29 14:00" ) ) )
+			       rows[ 0 ].m_pb && !rows[ 0 ].m_missing && rows[ 1 ].m_missing &&
+			       text_is( rows[ 0 ].m_map, "Portal Carousel" ) && text_is( rows[ 0 ].m_time, "9.41" ) &&
+			       text_is( rows[ 1 ].m_time, "Reset" ) && text_is( rows[ 1 ].m_size, "Missing" ) &&
+			       text_is( rows[ 2 ].m_size, "3.0 MB" ) && text_is( rows[ 0 ].m_date, "2026-11-29 14:00" ) ) )
 				return false;
 
 			// the map and the PB filters.
@@ -145,17 +145,17 @@ namespace p2sr::tests {
 			if( !( named == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 2 ) )
 				return false;
 
-			const std::size_t file  = demos::build_rows( index, sizes, 3, { nullptr, false, "intro3" }, rows, 4 );
+			const std::size_t file = demos::build_rows( index, sizes, 3, { nullptr, false, "intro3" }, rows, 4 );
 			if( !( file == 1 && rows[ 0 ].m_index == 1 ) )
 				return false;
 
-			const std::size_t kind  = demos::build_rows( index, sizes, 3, { nullptr, false, "challenge" }, rows, 4 );
-			const std::size_t time  = demos::build_rows( index, sizes, 3, { nullptr, false, "9-41" }, rows, 4 );
+			const std::size_t kind = demos::build_rows( index, sizes, 3, { nullptr, false, "challenge" }, rows, 4 );
+			const std::size_t time = demos::build_rows( index, sizes, 3, { nullptr, false, "9-41" }, rows, 4 );
 			if( !( kind == 3 && time == 1 && rows[ 0 ].m_index == 0 ) )
 				return false;
 
-			const std::size_t both  = demos::build_rows( index, sizes, 3, { "sp_a1_intro2", true, "portal" }, rows, 4 );
-			const std::size_t none  = demos::build_rows( index, sizes, 3, { nullptr, false, "doors" }, rows, 4 );
+			const std::size_t both = demos::build_rows( index, sizes, 3, { "sp_a1_intro2", true, "portal" }, rows, 4 );
+			const std::size_t none = demos::build_rows( index, sizes, 3, { nullptr, false, "doors" }, rows, 4 );
 			if( !( both == 1 && rows[ 0 ].m_index == 0 && none == 0 ) )
 				return false;
 
@@ -174,7 +174,7 @@ namespace p2sr::tests {
 			filter.m_names.m_find = relay_name;
 
 			if( !( demos::build_rows( index, sizes, 2, filter, rows, 2 ) == 2 && text_is( rows[ 0 ].m_map, "other" ) &&
-			          text_is( rows[ 1 ].m_map, "Laser Relay" ) ) )
+			       text_is( rows[ 1 ].m_map, "Laser Relay" ) ) )
 				return false;
 
 			demos::sort_rows( rows, 2, index, sizes, demos::sort_t::map, false );
@@ -313,10 +313,10 @@ namespace p2sr::tests {
 			// what a typed name is renamed to.
 			char target[ 128 ]{ };
 			if( !( demos::rename_target( "a.dem", "  My best run  ", target, sizeof( target ) ) &&
-			     text_is( target, "My best run.dem" ) &&
-			     demos::rename_target( "run_1/a.dem", "split two.dem", target, sizeof( target ) ) &&
-			     text_is( target, "run_1/split two.dem" ) &&
-			     demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" ) ) )
+			       text_is( target, "My best run.dem" ) &&
+			       demos::rename_target( "run_1/a.dem", "split two.dem", target, sizeof( target ) ) &&
+			       text_is( target, "run_1/split two.dem" ) &&
+			       demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" ) ) )
 				return false;
 
 			// names no file may have, and two the game can't play a demo by.
@@ -332,9 +332,9 @@ namespace p2sr::tests {
 			const std::string longest( demos::max_demo_name, 'n' );
 			const std::string longer( demos::max_demo_name + 1, 'n' );
 			if( !( demos::rename_target( "a.dem", longest.c_str( ), target, sizeof( target ) ) &&
-			     !demos::rename_target( "a.dem", longer.c_str( ), target, sizeof( target ) ) &&
-			     !demos::rename_target( "a.dem", "fits", target, 8 ) &&
-			     demos::rename_target( "a.dem", "fit", target, 8 ) ) )
+			       !demos::rename_target( "a.dem", longer.c_str( ), target, sizeof( target ) ) &&
+			       !demos::rename_target( "a.dem", "fits", target, 8 ) &&
+			       demos::rename_target( "a.dem", "fit", target, 8 ) ) )
 				return false;
 
 			// lines a read left empty get the dash, filled ones stay.

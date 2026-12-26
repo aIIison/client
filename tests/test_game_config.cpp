@@ -124,7 +124,7 @@ namespace p2sr::tests {
 
 			void*           command_vmt[ 1 ]{ };
 			sdk::ConCommand writer{ "host_writeconfig", "", &game_t::write };
-			writer.m_vmt   = command_vmt;
+			writer.m_vmt     = command_vmt;
 			game_t::m_writer = &writer;
 			game_t::m_writes = 0;
 
@@ -156,7 +156,7 @@ namespace p2sr::tests {
 			namespace fs = std::filesystem;
 			TempFolder     folder{ "game_config" };
 			const fs::path file = fs::u8path( folder.file( "cfg/config.cfg" ) );
-			game_t::m_folder      = folder.path( );
+			game_t::m_folder    = folder.path( );
 			fs::create_directories( file.parent_path( ) );
 			expect( write_file( file.u8string( ), "unbindall" ) );
 
@@ -177,7 +177,7 @@ namespace p2sr::tests {
 			expect( !config.write_changes( false ) && game_t::m_writes == 2 );
 
 			// a read-only config isn't written, and the change stays to be written once it can be.
-			game_t::m_binds[ 1 ]        = "+jump";
+			game_t::m_binds[ 1 ]      = "+jump";
 			constexpr fs::perms write = fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write;
 			fs::permissions( file, write, fs::perm_options::remove );
 			expect( !config.write_changes( false ) && !config.write_changes( false ) );

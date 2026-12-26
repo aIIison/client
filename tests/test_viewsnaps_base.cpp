@@ -322,8 +322,8 @@ namespace p2sr::tests {
 
 		// a folder with a file in it, which can be listed.
 		fs::path folder_with_file( const std::string& folder ) {
-			const fs::path path = fs::u8path( folder );
-			std::error_code             error;
+			const fs::path  path = fs::u8path( folder );
+			std::error_code error;
 			fs::create_directories( path, error );
 			write_file( ( path / "inside.txt" ).u8string( ), "x" );
 
@@ -344,16 +344,16 @@ namespace p2sr::tests {
 				return false;
 
 			// an empty folder has the new file's name: a file can't be moved over it, but it can be deleted first.
-			const fs::path taken = fs::u8path( base ) / map;
-			std::error_code             error;
+			const fs::path  taken = fs::u8path( base ) / map;
+			std::error_code error;
 			fs::remove( taken, error );
 			fs::create_directory( taken, error );
 
 			// a folder in each stays open until the end.
 			const fs::directory_iterator old_open{ folder_with_file( base + "/old" ) };
 			const fs::directory_iterator new_open{ folder_with_file( fresh + "/new" ) };
-			std::string                               problem;
-			const bool                                replaced = upstream::replace_set( base, fresh, problem );
+			std::string                  problem;
+			const bool                   replaced = upstream::replace_set( base, fresh, problem );
 			if( !replaced )
 				std::printf( "  %s\n", problem.c_str( ) );
 
@@ -473,7 +473,7 @@ namespace p2sr::tests {
 			// ask the real GitHub.
 			upstream::result_t        result;
 			const upstream::options_t options{ nullptr, nullptr, "P2SR-Client/live-test", unix_time( ), nullptr };
-			const bool                passed     = update_base( user_data.c_str( ), options, result );
+			const bool                passed = update_base( user_data.c_str( ), options, result );
 			const std::size_t         routes = read_route_folder( base, true ).size( );
 			std::printf( "  live update: %s, %s, %zu routes%s%s\n", passed ? "ok" : "failed", result.m_commit.c_str( ),
 			             routes, result.m_problem.empty( ) ? "" : ": ", result.m_problem.c_str( ) );

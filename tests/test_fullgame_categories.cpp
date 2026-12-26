@@ -294,8 +294,8 @@ namespace p2sr::tests {
 			}
 
 			// what the rows don't show: solo, store keys, SLA chapters and valid rules.
-			const bool  solo   = solo_timed_like_coop( );
-			const bool  keys   = store_keys_kept( );
+			const bool  solo      = solo_timed_like_coop( );
+			const bool  keys      = store_keys_kept( );
 			const bool  sla_holds = sla_chapters_experimental( );
 			std::string error;
 			const bool  valid = rules_valid( error );

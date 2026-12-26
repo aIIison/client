@@ -12,7 +12,7 @@ namespace p2sr {
 			const Rml::PropertyMap& styled = element.GetLocalStyleProperties( );
 			const auto              own    = styled.find( id );
 			const bool              set    = own != styled.end( );
-			m_own.push_back( { id, set, set ? own->second : Rml::Property{ } } );
+			m_own.push_back( { id, set, set ? own->second : Rml::Property{} } );
 		}
 
 		element.SetProperty( id, value );
