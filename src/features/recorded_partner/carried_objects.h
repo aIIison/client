@@ -14,6 +14,16 @@
 // the objects a run's player held, caught and let go of (cubes, balls, turrets): held_from and drops_from
 // take them from what its demo carried, match_entity finds ours for each.
 namespace p2sr::recorded_partner {
+	// one of our cubes and balls, as it is seen from tick to tick (falls.cpp).
+	struct seen_object_t {
+		std::int32_t m_index;
+		vector_t     m_position;  // a tick ago
+		vector_t     m_rest;      // and where it has been since this server tick
+		std::int32_t m_since;
+		std::int32_t m_left{ -1 };  // the server tick it left the place it lay at
+		bool         m_touched{ };  // a player had it since it lay still
+	};
+
 	struct replay_demo_t;
 
 	// -- ours of the run's object --

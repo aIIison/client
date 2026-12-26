@@ -146,6 +146,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::load_clock( const clock_save_t& save ) {
+		// the game may have it back as unseen as it was then.
+		m_way.m_hidden = m_way.m_hidden || save.m_unseen;
 		leave_way( );
 
 		if( !save.m_kept || m_start_tick < 0 )

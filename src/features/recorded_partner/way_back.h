@@ -2,6 +2,7 @@
 
 #include "bridge/bridge_logic.h"
 #include "partner_body.h"
+#include "portal_spots.h"
 
 #include <cstdint>
 
@@ -27,14 +28,17 @@ namespace p2sr::recorded_partner {
 	};
 
 	struct way_back_t {
-		way_phase_t   m_phase{ way_phase_t::none };
-		std::int32_t  m_since{ -1 };   // the server tick the phase began on
-		std::int32_t  m_target{ -1 };  // the run's tick it gets back to
-		std::int32_t  m_moves{ };
-		vector_t      m_at{ };       // where it is put: the run's place, or beside the runner
-		bool          m_hidden{ };   // it was faded out, and not in again
-		bool          m_to_rest{ };  // it rests there instead of playing on
-		body_reason_t m_missing{ };  // what was missing as its rest began
+		way_phase_t  m_phase{ way_phase_t::none };
+		std::int32_t m_since{ -1 };   // the server tick the phase began on
+		std::int32_t m_target{ -1 };  // the run's tick it gets back to
+		std::int32_t m_moves{ };
+		vector_t     m_at{ };       // where it is held: where it fell, then the run's place, or beside the runner
+		bool         m_hidden{ };   // it was faded out, and not in again
+		bool         m_to_rest{ };  // it rests there instead of playing on
+
+		// as its rest began: what was missing, and both players' portals.
+		body_reason_t m_missing{ };
+		live_pair_t   m_portals[ 2 ]{ };
 	};
 
 	// since the client started, for the owner to tell a new one: how often it set off, and tried again.

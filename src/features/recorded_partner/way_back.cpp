@@ -61,7 +61,10 @@ namespace p2sr::recorded_partner {
 			return true;
 
 		case way_phase_t::fades_out:
-			return took < fade_ticks || arrive( server_tick );
+			if( took >= fade_ticks )
+				return arrive( server_tick );
+
+			break;
 
 		case way_phase_t::unseen:
 			if( took >= unseen_ticks && !look_round( server_tick ) )
@@ -79,10 +82,11 @@ namespace p2sr::recorded_partner {
 			break;
 
 		case way_phase_t::rests:
-			if( rest_over( server_tick ) ) {
-				++m_way_counts.m_tries;
-				play_on( server_tick );
-			}
+			// a lift or a bridge it rests on may leave: then it rests elsewhere.
+			if( rest_over( server_tick ) )
+				end_rest( server_tick );
+			else if( !floor_there( m_demo, m_way.m_target, body_world( ) ) )
+				change_place( server_tick );
 			break;
 		}
 
@@ -146,25 +150,65 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		start_phase( way_phase_t::rests, server_tick );
 		m_way.m_missing = still_missing( );
+
+		// what it fell for changed on its way: it tries at once, but not twice in a row without a rest.
+		if( m_way.m_missing != m_recovery.m_fall.m_missing && !m_recovery.m_unrested ) {
+			m_recovery.m_unrested = true;
+			end_rest( server_tick );
+			return;
+		}
+
+		start_phase( way_phase_t::rests, server_tick );
+		m_recovery.m_unrested = false;
+
+		for( std::int32_t slot = 0; slot < 2; ++slot )
+			m_way.m_portals[ slot ] = live_pair( slot );
+
 		console_detail( "[p2sr] %s: rests at track tick %d (server tick %d), it can't go on: %s\n", m_name,
 		                m_way.m_target, server_tick, body_reason_name( m_way.m_missing ) );
+	}
+
+	// it tries once more, from where it can go on now.
+	void Replay::end_rest( std::int32_t server_tick ) {
+		++m_way_counts.m_tries;
+		m_way.m_to_rest = false;
+
+		if( !change_place( server_tick ) )
+			play_on( server_tick );
+	}
+
+	// what changed may have made another tick the one to go on from: it fades over to that. false when none did.
+	bool Replay::change_place( std::int32_t server_tick ) {
+		const std::int32_t target = try_target( );
+
+		if( target == m_way.m_target )
+			return false;
+
+		console_detail( "[p2sr] %s: goes on from its rest at track tick %d to %d (server tick %d)\n", m_name,
+		                m_way.m_target, target, server_tick );
+
+		m_way.m_target = target;
+		m_way.m_moves  = 0;
+		leave_object( );
+		start_phase( way_phase_t::fades_out, server_tick );
+		show( false );
+
+		return true;
 	}
 
 	// only now does its clock go back, and from beside its run's place it walks there.
 	void Replay::play_on( std::int32_t server_tick ) {
 		const vector_t off = offset_by( m_way.m_at, place_at( m_demo, m_way.m_target ), -1.0f );
 
-		++m_recovery.m_tries;
+		++tries_at( m_recovery, fell_at( ) );
 		m_recovery.m_target = m_way.m_target;
 		leave_way( );
 		start_again( server_tick );
 		set_aside( off, false );
 
-		// what it holds comes with it at once, and nobody watched the runner meanwhile.
-		m_jumped              = true;
-		m_runner_before_known = false;
+		// what it holds comes with it at once.
+		m_jumped = true;
 	}
 
 	bool Replay::stay( ) {
@@ -173,7 +217,7 @@ namespace p2sr::recorded_partner {
 
 		// the runner may touch it, as when it stands on its track.
 		if( m_gives_way && robots_collide( ) )
-			to = beside( to, ducks_at( m_demo, m_way.m_target ), m_watched );
+			to = beside( to, ( way_buttons( ) & sdk::IN_DUCK ) != 0, m_watched );
 
 		return m_sources.m_place( m_sources.m_context, m_slot, to, still );
 	}

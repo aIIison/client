@@ -100,7 +100,7 @@ namespace p2sr::recorded_partner {
 		return index;
 	}
 
-	Replay::live_pair_t Replay::live_pair( std::int32_t slot ) {
+	live_pair_t Replay::live_pair( std::int32_t slot ) {
 		const std::int32_t first  = live_portal( slot, 1, m_last_tick );
 		const std::int32_t second = live_portal( slot, 2, m_last_tick );
 		server_entity_t    one{ };
@@ -240,10 +240,12 @@ namespace p2sr::recorded_partner {
 			const bool touched = state.m_touched;
 			const bool made    = tick >= from;
 
-			// its pair was up and the runner's own shot took it down: nothing is left to keep.
+			// its pair was up and the runner's own shot took it down: nothing is left to keep. off its run it may still
+			// make it again.
 			const bool keeps_pair = tie.m_kind == tie_kind_t::keep && made && tie.m_touch.m_gates[ 1 ].m_name[ 0 ];
+			const bool on_way     = m_way.m_phase != way_phase_t::none;
 
-			if( keeps_pair && !of_runner( m_demo, tie.m_touch ) ) {
+			if( keeps_pair && !on_way && !of_runner( m_demo, tie.m_touch ) ) {
 				const bool there = portals_serve( m_slot, tie.m_touch.m_gates[ 0 ], tie.m_touch.m_gates[ 1 ] );
 				state.m_over     = state.m_there && !there;
 				state.m_there    = there;
@@ -289,6 +291,10 @@ namespace p2sr::recorded_partner {
 			return meets( touch.m_volume, m_watched.m_position );
 
 		case thing_kind_t::body:
+			// on its way back it isn't where they would use it.
+			if( m_way.m_phase != way_phase_t::none )
+				return false;
+
 			if( !m_watched.m_grounded )
 				return against_partner( was );
 

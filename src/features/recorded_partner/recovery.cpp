@@ -222,6 +222,7 @@ namespace p2sr::recorded_partner {
 
 	void Replay::save_done( clock_save_t& save ) const {
 		save.m_recovery = m_recovery;
+		save.m_unseen   = m_way.m_hidden || m_way.m_phase == way_phase_t::fades_in;
 		save.m_outcomes.clear( );
 		save.m_pairs.clear( );
 		save.m_buttons.clear( );

@@ -346,9 +346,14 @@ namespace p2sr::recorded_partner {
 
 		stop_damage( );
 
-		// on its way back only what falls in our game goes on.
-		if( m_way.m_phase != way_phase_t::none && !come_back( server_tick ) )
-			return fail( );
+		// on its way back only what falls in our game goes on, and what the runner does counts.
+		if( m_way.m_phase != way_phase_t::none ) {
+			watch_runner( server_tick );
+			keep_tick( server_tick );
+
+			if( !come_back( server_tick ) )
+				return fail( );
+		}
 
 		if( m_way.m_phase != way_phase_t::none ) {
 			fall( server_tick, ran );
@@ -389,13 +394,13 @@ namespace p2sr::recorded_partner {
 
 		// off its track the game moves it, and nothing of its run plays.
 		if( m_fell != body_reason_t::none ) {
-			if( recovers( ) )
-				recover( server_tick, player );
+			if( recovers( ) && !recover( server_tick, player ) )
+				return fail( );
 
 			return follow_t::none;
 		}
 
-		if( m_recovery.m_tries > 0 )
+		if( m_recovery.m_goal_count > 0 )
 			end_tries( tick );
 
 		// what the run did up to this tick.

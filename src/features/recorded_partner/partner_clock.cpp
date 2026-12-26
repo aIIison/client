@@ -112,11 +112,7 @@ namespace p2sr::recorded_partner {
 
 		const std::int32_t ran = std::max( server_tick - m_track_tick, 0 );
 
-		// what the runner did: it frees links and ties.
-		if( m_adapts ) {
-			watch_ties( server_tick );
-			watch_links( server_tick );
-		}
+		watch_runner( server_tick );
 
 		if( !m_exact )
 			skip_loitering( );
@@ -172,8 +168,19 @@ namespace p2sr::recorded_partner {
 			count_wait( server_tick, ran, link, held );
 
 		m_blocked_link = standing && link != no_link ? static_cast< std::int32_t >( link ) : -1;
+		keep_tick( server_tick );
+	}
 
-		// keep where the track was on this tick, and the runner.
+	// it frees links and ties.
+	void Replay::watch_runner( std::int32_t server_tick ) {
+		if( !m_adapts )
+			return;
+
+		watch_ties( server_tick );
+		watch_links( server_tick );
+	}
+
+	void Replay::keep_tick( std::int32_t server_tick ) {
 		const std::size_t slot = static_cast< std::size_t >( server_tick ) % track_history;
 
 		m_track_tick          = server_tick;

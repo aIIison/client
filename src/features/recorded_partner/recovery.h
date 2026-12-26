@@ -1,5 +1,7 @@
 #pragma once
 
+#include "partner_body.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -17,8 +19,6 @@ namespace p2sr::recorded_partner {
 		std::uint32_t m_kept[ kept_ticks ]{ };  // what was left out on the ticks up to it
 	};
 
-	struct replay_demo_t;
-
 	// -- getting up after its own fall --
 
 	// server ticks: how long it lies still first, so it is seen to miss, and the most since it was released (goo, a
@@ -32,6 +32,10 @@ namespace p2sr::recorded_partner {
 	inline constexpr std::int32_t most_tries{ 4 };
 	inline constexpr std::int32_t rest_ticks{ 1800 };
 
+	// falls this near each other in its run, in ticks, are at the same thing: a floor or a bridge goes a little
+	// earlier or later each time.
+	inline constexpr std::int32_t goal_reach{ 6 };
+
 	// the longest a robot that died in the run took to respawn, in ticks.
 	inline constexpr std::int32_t respawn_most{ 600 };
 
@@ -43,11 +47,21 @@ namespace p2sr::recorded_partner {
 
 	// its last fall: the run's tick it was released at, and two server ticks, -1 until counted.
 	struct own_fall_t {
-		std::int32_t m_tick{ -1 };
-		std::int32_t m_since{ -1 };        // it was released
-		std::int32_t m_still_since{ -1 };  // it lies still
-		bool         m_portal_placed{ };   // some portal was placed since
+		std::int32_t  m_tick{ -1 };
+		std::int32_t  m_since{ -1 };        // it was released
+		std::int32_t  m_still_since{ -1 };  // it lies still
+		bool          m_looked{ };          // at what was missing then
+		body_reason_t m_missing{ };
 	};
+
+	// its tries at getting past one place of its run: the tick it fell at there.
+	struct goal_tries_t {
+		std::int32_t m_tick;
+		std::int32_t m_tries;
+	};
+
+	// more places than this, before it got past the furthest, share the last one's.
+	inline constexpr std::size_t most_goals{ 4 };
 
 	struct recovery_t {
 		std::int32_t   m_target{ -1 };      // the run's tick it was asked to go back to, on the next server tick; -1 none
@@ -57,8 +71,13 @@ namespace p2sr::recorded_partner {
 		done_buttons_t m_done;
 
 		own_fall_t   m_fall;
-		std::int32_t m_tries{ };  // at getting past its last fall
+		goal_tries_t m_goals[ most_goals ]{ };
+		std::size_t  m_goal_count{ };
+		bool         m_unrested{ };  // its last try came instead of a rest, as something had changed
 	};
+
+	// its tries at the place of a fall, counted from none for a new one.
+	std::int32_t& tries_at( recovery_t& recovery, std::int32_t tick ) noexcept;
 
 	// one of the run's buttons in our game, and the animation it rests in.
 	struct button_rest_t {

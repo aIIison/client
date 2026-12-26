@@ -75,6 +75,7 @@ namespace p2sr::recorded_partner {
 		// where it plays a second time, and what was done by then, kept only while it may go back
 		// (Replay::set_recovers): its outcomes, presses and portals, the carries done and the drops left alone.
 		recovery_t                       m_recovery;
+		bool                             m_unseen{ };  // it was faded out, or not yet in again
 		std::vector< partner_outcome_t > m_outcomes;
 		std::vector< press_pair_t >      m_pairs;
 		std::vector< button_rest_t >     m_buttons;

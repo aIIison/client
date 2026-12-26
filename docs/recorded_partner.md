@@ -581,17 +581,22 @@ up again comes first ("The fall").
   before the run's last respawn. It is asked once more when P gets there, and P goes on to an earlier tick, unseen, when
   something left meanwhile (`most_moves`, twice).
 - **The way:** 18 ticks fading out where it lies, then the teleport, 6 ticks unseen, and 18 fading in. While the
-  player stands in its place it waits unseen for up to 60 ticks (`room_ticks`), then comes in beside them. It stands
-  still all the way. Its clock goes back only at the end, so our timer and what is pressed meanwhile change nothing.
+  player stands in its place it waits unseen for up to 60 ticks (`room_ticks`), then comes in beside them. It is held
+  still all the way, also in a funnel or a portal loop. Its clock goes back only at the end, so our timer and what is
+  pressed meanwhile change nothing. What the player does meanwhile counts for its ties and links (`watch_runner`), but
+  not a touch of its body.
 - **What it holds** stays where it fell, unless the run holds it at the target too.
 - **Its tries:** two from the same tick, then two that each begin one more of its own acts further back
   (`tries_in_place`, `most_tries`). After those it **rests** at the first tick, in sight, and tries once more
-  when a portal is placed, when what it misses changes, or after 30 s (`rest_ticks`). Past the place it fell and
-  back on a floor, its next fall is a new one.
+  when a portal of either player's comes up or moves, when what it misses changes, or after 30 s (`rest_ticks`). When
+  what it fell for changed before the rest, it tries at once, but not twice in a row. If it can't go on from where it
+  rests any more, or the floor there left, it fades over to the tick it can.
+- **Its tries are counted for each place it fell at** (falls within `goal_reach`, 6 ticks, are one place), until its track
+  is past all it plays a second time.
 - **The fade** is the optional source `m_fade`. The client doesn't bind one yet: P then teleports in the same phases,
   and the log says so once. Whatever ends the way (a release, a start, a load, a refused teleport) shows P again.
 - **A savestate** made on the way is one of a P that fell: loaded, it lies there and sets off again. Its number of tries
-  is kept.
+  is kept. One made while it was unseen says so, as the game brings it back unseen: the load shows it.
 
 `tests/game/partner_recover_fall.cfg` takes a portal from under Orange's jump on Team Retrieval. It hasn't been run yet.
 

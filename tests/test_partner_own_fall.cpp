@@ -1,5 +1,6 @@
 #include "partner_gates_support.h"
 #include "recorded_partner/outcomes.h"
+#include "recorded_partner/partner_relations.h"
 #include "recorded_partner/recovery.h"
 #include "recorded_partner/way_back.h"
 #include "test_partner_run.h"
@@ -21,6 +22,7 @@ namespace p2sr::tests {
 		using recorded_partner::fade_ticks;
 		using recorded_partner::fall_most;
 		using recorded_partner::follow_t;
+		using recorded_partner::goal_reach;
 		using recorded_partner::outcome_kind_t;
 		using recorded_partner::partner_held_t;
 		using recorded_partner::rest_ticks;
@@ -54,9 +56,10 @@ namespace p2sr::tests {
 		// it may recover, in a game with both pairs of portals up. a light bridge comes into its way in the air, and it
 		// falls to where nothing of its run is.
 		struct fall_rig_t : hold_rig_t {
-			bool m_blocks{ true };
-			bool m_ended{ };
-			bool m_failed{ };
+			bool   m_blocks{ true };
+			double m_blocks_from{ 659.0 };  // for three ticks of its track
+			bool   m_ended{ };
+			bool   m_failed{ };
 
 			explicit fall_rig_t( replay_demo_t demo = jump_run( ), bool fades = true )
 			    : hold_rig_t( std::move( demo ), true, fades ) {
@@ -88,7 +91,9 @@ namespace p2sr::tests {
 					player = m_loose;
 
 				player.m_known = true;
-				m_in_way       = m_blocks && m_replay.track( ) >= 659.0 && m_replay.track( ) <= 661.0 ? bridge : -1;
+
+				const double beyond = m_replay.track( ) - m_blocks_from;
+				m_in_way            = m_blocks && beyond >= 0.0 && beyond <= 2.0 ? bridge : -1;
 				m_replay.set_watched( m_runner );
 
 				const follow_t did = m_replay.follow( server_tick, player );
@@ -139,6 +144,23 @@ namespace p2sr::tests {
 			rig.play_to( way_phase_t::fades_out, 1000, released_on + fall_most );
 
 			return rig.m_replay.way_back( ).m_target;
+		}
+
+		// the targets of its ways until it rests, or a number of them.
+		ticks_t targets( fall_rig_t& rig, std::int32_t& now, std::size_t most ) {
+			ticks_t found;
+
+			while( found.size( ) < most && now < 20000 ) {
+				now = rig.play_to( way_phase_t::fades_out, now + 1, now + 1000 );
+
+				if( now < 0 )
+					break;
+
+				found.push_back( rig.m_replay.way_back( ).m_target );
+				now = rig.play_to( way_phase_t::fades_in, now + 1, now + 1000 );
+			}
+
+			return found;
 		}
 
 		// ---- when it sets off ------------------------------------------------------
@@ -289,6 +311,97 @@ namespace p2sr::tests {
 			return expect( waits, "it comes in on the runner" ) && expect( comes, "it doesn't come in once they left" ) &&
 			       expect_tick( seen, since + room_ticks, "with them there it comes in on" ) &&
 			       expect( stays.m_moved_to.m_y >= 22.0f, "it isn't beside them" );
+		}
+
+		// what it fell into doesn't move it on as it fades.
+		bool test_held( ) {
+			fall_rig_t rig;
+			rig.m_loose.m_grounded     = false;
+			rig.m_loose.m_velocity     = { 0.0f, 0.0f, -900.0f };
+			const std::int32_t  off    = rig.play_to( way_phase_t::fades_out, 1000, 1400 );
+			const std::uint32_t placed = rig.m_placements;
+			bool                held   = off > 0 && rig.m_moved_to.m_z == -900.0f && rig.m_velocity.m_z == 0.0f;
+			rig.play( off + 1, off + fade_ticks - 1 );
+			held = held && rig.m_moved_to.m_z == -900.0f && !rig.m_moved &&
+			       rig.m_placements == placed + static_cast< std::uint32_t >( fade_ticks - 1 );
+
+			return expect( held, "it isn't held still as it fades out" );
+		}
+
+		// the runner goes through its pair on two ticks from one on.
+		void go_through( fall_rig_t& rig, std::int32_t first ) {
+			const vector_t away     = rig.m_runner.m_position;
+			rig.m_runner.m_position = { 0.0f, 500.0f, 0.0f };
+			rig.tick( first );
+			rig.m_runner.m_position = { 1000.0f, 500.0f, 0.0f };
+			rig.tick( first + 1 );
+			rig.m_runner.m_position = away;
+		}
+
+		replay_demo_t kept_run( thing_kind_t kind ) {
+			replay_demo_t demo = jump_run( );
+			demo.m_ties        = { tie_at( kind, 685, 610 ) };
+
+			return demo;
+		}
+
+		// what the runner does on its way back or in its rest is done: it doesn't stand for it afterwards.
+		bool test_way_watches( ) {
+			fall_rig_t waits( kept_run( thing_kind_t::portals ) );
+			waits.play( 1000, sets_off_on );
+			waits.m_blocks = false;
+			waits.play( sets_off_on + 1, plays_on + 100 );
+			const bool stands = !waits.m_ended && waits.m_replay.track( ) == 685.0;
+
+			fall_rig_t used( kept_run( thing_kind_t::portals ) );
+			used.play( 1000, sets_off_on );
+			used.m_blocks = false;
+			go_through( used, sets_off_on + 1 );
+			used.play( sets_off_on + 3, plays_on + 100 );
+
+			// as long into its rest as the runner likes.
+			fall_rig_t   rests( kept_run( thing_kind_t::portals ) );
+			std::int32_t now = 999;
+			targets( rests, now, 5 );
+			now = rests.play_to( way_phase_t::rests, now + 1, now + 100 );
+			rests.play( now + 1, now + 200 );
+			const bool still = rests.phase( ) == way_phase_t::rests;
+			go_through( rests, now + 201 );
+			rests.m_blocks = false;
+			rests.play( now + 203, now + 300 );
+
+			return expect( stands, "it doesn't stand for a tie" ) &&
+			       expect( used.m_ended, "it forgets a trip made while it was on its way" ) &&
+			       expect( still && rests.m_ended, "it forgets a trip made in its rest" );
+		}
+
+		// a portal of theirs that was there in the meantime counts too, but not that they stand on it.
+		bool test_way_links( ) {
+			replay_demo_t demo           = jump_run( );
+			link_t        link           = link_at( link_kind_t::portal, link_side_t::wait, 685 );
+			link.m_gates[ 0 ]            = named( "orange portal 1", gate_kind_t::portal );
+			link.m_gates[ 0 ].m_position = { 0.0f, 2000.0f, 0.0f };
+			demo.m_links.push_back( link );
+			fall_rig_t rig( demo );
+			rig.m_entities[ 20 ].m_placed = false;
+			rig.play( 1000, sets_off_on );
+			rig.m_blocks                  = false;
+			rig.m_entities[ 20 ].m_placed = true;
+			rig.play( sets_off_on + 1, sets_off_on + 5 );
+			rig.m_entities[ 20 ].m_placed = false;
+			rig.play( sets_off_on + 6, plays_on + 100 );
+
+			fall_rig_t body( kept_run( thing_kind_t::body ) );
+			body.play( 1000, sets_off_on );
+			body.m_blocks            = false;
+			body.m_runner.m_grounded = true;
+			body.set( 2, "m_hGroundEntity", 1 );
+			body.play( sets_off_on + 1, sets_off_on + 5 );
+			body.set( 2, "m_hGroundEntity", -1 );
+			body.play( sets_off_on + 6, plays_on + 100 );
+
+			return expect( rig.m_ended, "it forgets a portal that was there on its way" ) &&
+			       expect( !body.m_ended && body.m_replay.track( ) == 685.0, "a touch of it on its way counts for its run" );
 		}
 
 		// whatever ends its way, it is seen again.
@@ -445,23 +558,6 @@ namespace p2sr::tests {
 
 		// ---- its tries ---------------------------------------------------------------
 
-		// the targets of its ways until it rests, or a number of them.
-		ticks_t targets( fall_rig_t& rig, std::int32_t& now, std::size_t most ) {
-			ticks_t found;
-
-			while( found.size( ) < most && now < 20000 ) {
-				now = rig.play_to( way_phase_t::fades_out, now + 1, now + 1000 );
-
-				if( now < 0 )
-					break;
-
-				found.push_back( rig.m_replay.way_back( ).m_target );
-				now = rig.play_to( way_phase_t::fades_in, now + 1, now + 1000 );
-			}
-
-			return found;
-		}
-
 		// two at the same place, two more each an act of its own further back, then it rests at the first.
 		bool test_tries( ) {
 			replay_demo_t demo = jump_run( );
@@ -496,40 +592,120 @@ namespace p2sr::tests {
 			       expect( rig.m_ended, "it doesn't get to its end after a rest" );
 		}
 
-		// a portal of either player's that moved ends its rest, also when it was before the rest.
+		// it used up its tries, and rests from the tick given back on.
+		std::int32_t to_rest( fall_rig_t& rig ) {
+			std::int32_t now = 999;
+			targets( rig, now, 5 );
+
+			return rig.play_to( way_phase_t::rests, now + 1, now + 100 );
+		}
+
+		// a portal of either player's that comes up elsewhere ends its rest. one from before it doesn't, nor its own shot
+		// that lands late or once more in its place.
 		bool test_rest_ends( ) {
 			fall_rig_t   rig;
 			std::int32_t now = 999;
 			targets( rig, now, 5 );
+			rig.m_entities[ 20 ].m_position.m_x += 200.0f;
+			rig.m_replay.portal( { 1, 0, rig.m_entities[ 20 ].m_position, now } );
 			now = rig.play_to( way_phase_t::rests, now + 1, now + 100 );
-			rig.play( now + 1, now + 100 );
+			rig.play( now + 1, now + 50 );
+			rig.m_replay.portal( { 0, 0, rig.m_entities[ 22 ].m_position, now + 50 } );
+			rig.play( now + 51, now + 100 );
 			const bool rests = rig.phase( ) == way_phase_t::rests;
-			rig.m_replay.portal( { 1, 0, { 0.0f, 0.0f, 0.0f }, now + 100 } );
+			rig.m_entities[ 21 ].m_position.m_x += 200.0f;
 			rig.tick( now + 101 );
 
 			return expect( rests, "it ends its rest by itself" ) &&
 			       expect( rig.phase( ) == way_phase_t::none && !rig.fell( ), "a moved portal doesn't end its rest" );
 		}
 
-		// past where it fell, back on its feet, the next fall is another one.
+		// what it fell for went away before its rest: it goes on at once. but it rests when that didn't help.
+		bool test_no_rest( ) {
+			fall_rig_t   rig;
+			std::int32_t now = 999;
+			targets( rig, now, 5 );
+			rig.m_blocks    = false;
+			now             = rig.play_to( way_phase_t::none, now + 1, now + fade_ticks );
+			const bool goes = now > 0 && !rig.fell( ) && rig.m_replay.way_counts( ).m_tries == 5;
+			rig.m_blocks    = true;
+			targets( rig, now, 1 );
+			rig.m_blocks             = false;
+			const std::int32_t rests = rig.play_to( way_phase_t::rests, now + 1, now + fade_ticks );
+
+			return expect( goes, "it rests with nothing missing" ) && expect( rests > 0, "it never rests again" );
+		}
+
+		// the lift it rests on leaves: it rests where there is a floor, and is never seen going there.
+		bool test_rest_floor( ) {
+			replay_demo_t demo = jump_run( );
+			demo.m_items.push_back( item_at( body_item_kind_t::floor, 631, 650 ) );
+			fall_rig_t         rig( demo );
+			const std::int32_t now = to_rest( rig );
+			rig.m_floor            = false;
+			rig.m_pops             = false;
+			const std::int32_t put = rig.play_to( way_phase_t::unseen, now + 1, now + 100 );
+			const std::int32_t on  = rig.play_to( way_phase_t::rests, now + 1, now + 100 );
+
+			return expect( now > 0 && put > 0 && on > 0, "it hangs where its lift was" ) &&
+			       expect( !rig.m_pops && rig.m_shown, "it is seen going there" ) &&
+			       expect( rig.m_replay.way_back( ).m_target < 631 && rig.m_moved_to.m_x < 31.0f, "it rests elsewhere" );
+		}
+
+		// its own pair goes as it rests: it goes on from before it shot that.
+		bool test_rest_target( ) {
+			replay_demo_t demo = jump_run( );
+			demo.m_gates       = { pair_gate( "one", 1, 1, 610, 0.0f ), pair_gate( "two", 1, 2, 630, 1000.0f ) };
+			demo.m_items.push_back( item_at( body_item_kind_t::trip, 661, 661, 0, 1 ) );
+			fall_rig_t         rig( demo );
+			const std::int32_t now        = to_rest( rig );
+			const std::int32_t first      = rig.m_replay.way_back( ).m_target;
+			rig.m_entities[ 22 ].m_placed = false;
+			rig.m_entities[ 23 ].m_placed = false;
+			const std::int32_t on         = rig.play_to( way_phase_t::none, now + 1, now + 100 );
+
+			return expect_tick( first, 650, "with its pair up it rests at" ) &&
+			       expect( on > 0 && rig.m_replay.track( ) < 610.0, "it goes on from after its shots" );
+		}
+
+		// each place it falls at has its own tries.
+		bool test_tries_goals( ) {
+			replay_demo_t demo = jump_run( );
+			demo.m_outcomes    = { outcome( 620, outcome_kind_t::drop, "" ), outcome( 640, outcome_kind_t::drop, "" ) };
+			fall_rig_t    rig( demo );
+			std::int32_t  now    = 999;
+			const ticks_t first  = targets( rig, now, 2 );
+			rig.m_blocks_from    = 651.0;
+			const ticks_t before = targets( rig, now, 1 );
+			rig.m_blocks_from    = 659.0;
+			const ticks_t again  = targets( rig, now, 1 );
+
+			// past where it fell, still in the air.
+			fall_rig_t further( demo );
+			now = 999;
+			targets( further, now, 2 );
+			further.m_blocks_from = 670.0;
+			const ticks_t past    = targets( further, now, 1 );
+
+			return expect( first == ticks_t{ 650, 650 } && before == ticks_t{ 650 }, "a fall before it counts for it" ) &&
+			       expect( again == ticks_t{ 628 }, "its tries there are forgotten" ) &&
+			       expect( past == ticks_t{ 650 }, "a fall after it counts for it" );
+		}
+
+		// past where it fell by more than a fall may be off, the next one is another.
 		bool test_tries_over( ) {
 			fall_rig_t rig;
 			rig.play( 1000, sets_off_on );
 			clock_save_t save{ };
 			rig.m_blocks = false;
-			rig.play( sets_off_on + 1, plays_on );
+			rig.play( sets_off_on + 1, plays_on + 10 + goal_reach );
 			rig.m_replay.save_clock( save );
-			const bool counts = save.m_recovery.m_tries == 1;
-
-			// 670 is past it, but in the air.
-			rig.play( plays_on + 1, plays_on + 20 );
-			rig.m_replay.save_clock( save );
-			const bool flies = rig.m_replay.track( ) == 670.0 && save.m_recovery.m_tries == 1;
-			rig.play( plays_on + 21, plays_on + 31 );
+			const bool counts = save.m_recovery.m_goal_count == 1 && save.m_recovery.m_goals[ 0 ].m_tries == 1;
+			rig.tick( plays_on + 11 + goal_reach );
 			rig.m_replay.save_clock( save );
 
-			return expect( counts, "a try isn't counted" ) && expect( flies, "its tries are over in the air" ) &&
-			       expect( save.m_recovery.m_tries == 0, "its tries are never over" );
+			return expect( counts, "a try isn't counted" ) &&
+			       expect( save.m_recovery.m_goal_count == 0, "its tries are never over" );
 		}
 
 		// ---- a death its run has -------------------------------------------------------
@@ -604,6 +780,21 @@ namespace p2sr::tests {
 			return expect( there && rig.m_ended && rig.m_shown && !rig.fell( ), what );
 		}
 
+		// the game has it back as unseen as it was, however it is seen by then.
+		bool test_save_unseen( ) {
+			fall_rig_t rig;
+			rig.play( 1000, sets_off_on + fade_ticks + 2 );
+			clock_save_t save{ };
+			rig.m_replay.save_clock( save );
+			rig.m_blocks = false;
+			rig.play( sets_off_on + fade_ticks + 3, plays_on + 5 );
+			const bool seen = rig.m_shown;
+			rig.m_shown     = false;
+			rig.m_replay.load_clock( save );
+
+			return expect( seen && rig.m_shown, "a save made while it was unseen leaves it so" );
+		}
+
 		bool test_savestates( ) {
 			const std::int32_t put = sets_off_on + fade_ticks;
 
@@ -626,6 +817,9 @@ namespace p2sr::tests {
 		    { "partner own fall way", test_way },
 		    { "partner own fall under way", test_under_way },
 		    { "partner own fall room", test_room },
+		    { "partner own fall held", test_held },
+		    { "partner own fall way watches", test_way_watches },
+		    { "partner own fall way links", test_way_links },
 		    { "partner own fall seen again", test_seen_again },
 		    { "partner own fall target floor", test_target_floor },
 		    { "partner own fall target carry", test_target_carry },
@@ -634,9 +828,14 @@ namespace p2sr::tests {
 		    { "partner own fall target moves", test_target_moves },
 		    { "partner own fall tries", test_tries },
 		    { "partner own fall rest ends", test_rest_ends },
+		    { "partner own fall no rest", test_no_rest },
+		    { "partner own fall rest floor", test_rest_floor },
+		    { "partner own fall rest target", test_rest_target },
+		    { "partner own fall tries goals", test_tries_goals },
 		    { "partner own fall tries over", test_tries_over },
 		    { "partner own fall run death", test_run_death },
 		    { "partner own fall after respawn", test_after_respawn },
+		    { "partner own fall save unseen", test_save_unseen },
 		    { "partner own fall savestates", test_savestates },
 		};
 	}

@@ -357,6 +357,7 @@ namespace p2sr::tests {
 		struct talking_rig_t : partner_rig_t {
 			bool                       m_blocks{ };
 			std::vector< std::string > m_said;
+			std::uint32_t              m_waits{ };  // for a bridge, as the log gets them
 
 			static talking_rig_t& of( void* context ) {
 				return *static_cast< talking_rig_t* >( static_cast< partner_rig_t* >( context ) );
@@ -380,6 +381,11 @@ namespace p2sr::tests {
 
 			static void say( void* context, std::int32_t, const char* text ) {
 				of( context ).m_said.emplace_back( text );
+			}
+
+			static void log( void* context, const partner_sync::event_t& event ) {
+				if( event.m_kind == partner_sync::kind_t::waited && event.m_wait == partner_sync::wait_t::blocked )
+					++of( context ).m_waits;
 			}
 		};
 
@@ -412,6 +418,7 @@ namespace p2sr::tests {
 			sources.m_entity                    = talking_rig_t::entity;
 			sources.m_sweep                     = talking_rig_t::sweep_bridge;
 			sources.m_chat                      = talking_rig_t::say;
+			sources.m_sync                      = talking_rig_t::log;
 
 			if( !partner.install( sources ) )
 				return false;
@@ -438,12 +445,12 @@ namespace p2sr::tests {
 			const bool comes = status_is( partner, "comes back (fades)" ) && rig.m_said.size( ) == 2 &&
 			                   rig.m_said.back( ).find( ": Trying that again" ) != std::string::npos;
 			play_ticks( events, state, 1066, 1115 );
-			const bool plays = status_is( partner, "on track" ) && rig.m_said.size( ) == 2;
+			const bool plays = status_is( partner, "on track" ) && rig.m_said.size( ) == 2 && rig.m_waits == 1;
 			partner.remove( );
 
 			if( !fell || !comes || !plays )
-				std::printf( "    recorded partner recovers: fell %d comes %d plays %d, %zu lines\n", fell, comes, plays,
-				             rig.m_said.size( ) );
+				std::printf( "    recorded partner recovers: fell %d comes %d plays %d, %zu lines, %u waits\n", fell, comes,
+				             plays, rig.m_said.size( ), rig.m_waits );
 
 			return fell && comes && plays;
 		}

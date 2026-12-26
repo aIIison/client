@@ -152,10 +152,9 @@ namespace p2sr::recorded_partner {
 	void RecordedPartner::cue_recovery( ) {
 		const way_counts_t& counts = m_replay.way_counts( );
 
-		if( counts.m_set_off != m_way_counts.m_set_off ) {
+		// what its body stood for is over, and logged, in cue_stand.
+		if( counts.m_set_off != m_way_counts.m_set_off )
 			m_cued = m_wait_link = -1;
-			m_stand_cued         = body_reason_t::none;
-		}
 
 		if( counts.m_tries != m_way_counts.m_tries ) {
 			m_lines.tries( );

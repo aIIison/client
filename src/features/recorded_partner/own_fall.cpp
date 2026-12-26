@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -96,9 +97,16 @@ namespace p2sr::recorded_partner {
 
 	// -- when it sets off --
 
-	void Replay::recover( std::int32_t server_tick, const player_state_t& player ) {
-		if( lies_still( server_tick, player ) )
-			set_off( server_tick );
+	bool Replay::recover( std::int32_t server_tick, const player_state_t& player ) {
+		own_fall_t& own = m_recovery.m_fall;
+
+		// what it fell for, to tell once it can't go on any more whether that changed.
+		if( !own.m_looked ) {
+			own.m_missing = still_missing( );
+			own.m_looked  = true;
+		}
+
+		return !lies_still( server_tick, player ) || set_off( server_tick, player.m_position );
 	}
 
 	// long enough to be seen to miss; or what it fell into never lets it rest.
@@ -121,13 +129,14 @@ namespace p2sr::recorded_partner {
 		return still && server_tick - own.m_still_since + 1 >= settle_ticks;
 	}
 
-	void Replay::set_off( std::int32_t server_tick ) {
-		m_way.m_to_rest = m_recovery.m_tries >= most_tries;
-		m_way.m_target  = try_target( );
+	bool Replay::set_off( std::int32_t server_tick, const vector_t& at ) {
+		const std::int32_t tries = tries_at( m_recovery, fell_at( ) );
+		m_way.m_to_rest          = tries >= most_tries;
+		m_way.m_target           = try_target( );
 
 		console_detail( "[p2sr] %s: gets up after its fall at track tick %d, for track tick %d (server tick %d), %d "
 		                "tries before it\n",
-		                m_name, fell_at( ), m_way.m_target, server_tick, m_recovery.m_tries );
+		                m_name, fell_at( ), m_way.m_target, server_tick, tries );
 
 		++m_way_counts.m_set_off;
 
@@ -138,6 +147,11 @@ namespace p2sr::recorded_partner {
 		set_stand( body_reason_t::back, server_tick );
 		start_phase( way_phase_t::fades_out, server_tick );
 		show( false );
+
+		// held from here on, whatever it fell into.
+		m_way.m_at = at;
+
+		return stay( );
 	}
 
 	// what it holds stays here, unless its run holds it at its target too.
@@ -160,17 +174,60 @@ namespace p2sr::recorded_partner {
 
 	// -- its tries --
 
-	// it got past where it fell, onto its feet: the next fall is another one.
+	std::int32_t& tries_at( recovery_t& recovery, std::int32_t tick ) noexcept {
+		for( std::size_t index = 0; index < recovery.m_goal_count; ++index ) {
+			goal_tries_t& goal = recovery.m_goals[ index ];
+
+			if( std::abs( goal.m_tick - tick ) <= goal_reach )
+				return goal.m_tries;
+		}
+
+		if( recovery.m_goal_count == most_goals )
+			return recovery.m_goals[ most_goals - 1 ].m_tries;
+
+		goal_tries_t& added = recovery.m_goals[ recovery.m_goal_count++ ];
+		added               = { tick, 0 };
+
+		return added.m_tries;
+	}
+
+	// it got past all it fell at: the next fall is another one.
 	void Replay::end_tries( std::int32_t tick ) noexcept {
-		if( !redoing( tick ) && on_floor( m_demo, tick ) )
-			m_recovery.m_tries = 0;
+		if( redoing( tick - goal_reach ) )
+			return;
+
+		m_recovery.m_goal_count = 0;
+		m_recovery.m_unrested   = false;
 	}
 
 	bool Replay::rest_over( std::int32_t server_tick ) {
-		if( m_recovery.m_fall.m_portal_placed || server_tick - m_way.m_since >= rest_ticks )
+		if( server_tick - m_way.m_since >= rest_ticks || portal_came( ) )
 			return true;
 
 		return still_missing( ) != m_way.m_missing;
+	}
+
+	namespace {
+		// a portal is up that wasn't, or stood elsewhere.
+		bool came( bool up, const vector_t& at, bool was_up, const vector_t& was_at ) noexcept {
+			constexpr float same_place{ 1.0f };
+
+			return up && ( !was_up || apart( at, was_at ) > same_place );
+		}
+	}
+
+	// a portal of either player's was placed since its rest began.
+	bool Replay::portal_came( ) {
+		for( std::int32_t slot = 0; slot < 2; ++slot ) {
+			const live_pair_t  now = live_pair( slot );
+			const live_pair_t& was = m_way.m_portals[ slot ];
+
+			if( came( now.m_has_first, now.m_first, was.m_has_first, was.m_first ) ||
+			    came( now.m_has_second, now.m_second, was.m_has_second, was.m_second ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	// why it still couldn't take the step it fell on.
@@ -191,11 +248,9 @@ namespace p2sr::recorded_partner {
 	// wants doing again. then it rests at the first place.
 	std::int32_t Replay::try_target( ) {
 		const std::int32_t goal    = fell_at( );
+		const std::int32_t tries   = tries_at( m_recovery, goal );
 		std::int32_t       target  = find_target( goal, goal );
-		std::int32_t       further = 0;
-
-		if( m_recovery.m_tries < most_tries )
-			further = m_recovery.m_tries + 1 - tries_in_place;
+		std::int32_t       further = tries < most_tries ? tries + 1 - tries_in_place : 0;
 
 		const std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 
