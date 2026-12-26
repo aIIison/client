@@ -37,6 +37,7 @@ namespace p2sr::sdk {
 
 		m_fields.m_hActiveWeapon   = field_offset( map, "m_hActiveWeapon", FIELD_EHANDLE );
 		m_fields.m_hViewModel      = field_offset( map, "m_hViewModel", FIELD_EHANDLE );
+		m_fields.m_hViewEntity     = field_offset( map, "m_hViewEntity", FIELD_EHANDLE );
 		m_fields.iNumPortalsPlaced = field_offset( map, "m_StatsThisLevel.iNumPortalsPlaced", FIELD_INTEGER );
 		m_fields.m_hTractorBeam    = field_offset( map, "m_PortalLocal.m_hTractorBeam", FIELD_EHANDLE );
 	}

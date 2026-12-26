@@ -85,6 +85,11 @@ namespace p2sr {
 		return true;
 	}
 
+	bool EngineBridge::player_held( std::int32_t player ) const noexcept {
+		const sdk::CBasePlayer* entity = server_here( ) ? player_entity( player ) : nullptr;
+		return entity && held_by_game( *m_server_globals, *entity );
+	}
+
 	bool EngineBridge::set_server_global( const char* name, std::int32_t counter ) {
 		if( !server_here( ) || !m_sets_global_states )
 			return false;
@@ -160,10 +165,7 @@ namespace p2sr {
 		if( type == sdk::FIELD_EHANDLE && value >= 0 ) {
 			const std::uint32_t handle = sdk::entity_field_t< std::uint32_t >{ offset }.of( entity );
 
-			auto* const named = reinterpret_cast< sdk::IHandleEntity* >(
-			    sdk::edict_entity( *globals, static_cast< std::int32_t >( value ) ) );
-
-			if( !named || named->GetRefEHandle( ) != handle )
+			if( !handle_entity( *globals, handle ) )
 				value = -1;
 		}
 

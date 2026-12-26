@@ -1,6 +1,7 @@
 #include "bridge_logic.h"
 
 #include "coop_logic.h"
+#include "server/edict.h"
 #include "steam/steam_api.h"
 #include "world/map_entities.h"
 #include "text.h"
@@ -449,6 +450,26 @@ namespace p2sr {
 		default:
 			return false;
 		}
+	}
+
+	sdk::CBaseEntity* handle_entity( const sdk::CGlobalVars& globals, std::uint32_t handle ) noexcept {
+		if( handle == sdk::INVALID_EHANDLE_INDEX )
+			return nullptr;
+
+		sdk::CBaseEntity* const entity = sdk::edict_entity( globals, handle_index( handle ) );
+		if( !entity )
+			return nullptr;
+
+		// the index may be another entity's by now.
+		return reinterpret_cast< sdk::IHandleEntity* >( entity )->GetRefEHandle( ) == handle ? entity : nullptr;
+	}
+
+	bool held_by_game( const sdk::CGlobalVars& globals, const sdk::CBasePlayer& player ) noexcept {
+		if( !sdk::CBaseEntity::fields( ).m_fFlags.known( ) || !sdk::CBasePlayer::fields( ).m_hViewEntity.known( ) )
+			return false;
+
+		const bool frozen = ( player.m_fFlags( ) & sdk::FL_FROZEN ) != 0;
+		return frozen || handle_entity( globals, player.m_hViewEntity( ) );
 	}
 
 	sdk::Ray_t sweep_ray( const vector_t& from, const vector_t& to, const vector_t& mins,

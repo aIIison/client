@@ -320,9 +320,9 @@ namespace p2sr {
 		               position.m_x, position.m_y, position.m_z );
 	}
 
-	// p2sr_debug_drive's source: forward at walking speed along the
-	// player's current view, from the first command it sees for ticks ticks;
-	// then it gives the player its own inputs back.
+	// p2sr_debug_drive's source, from the first command it sees for ticks ticks: forward at walking speed along the
+	// player's current view, or placed on its spot again each tick, as the recorded partner is. then the player gets
+	// its own inputs back.
 	bool DebugCommands::drive_source( void* context, std::int32_t tick, player_command_t& command ) {
 		auto* bridge = static_cast< EngineBridge* >( context );
 		auto& drive  = bridge->m_debug.m_drive;
@@ -340,21 +340,27 @@ namespace p2sr {
 			return false;
 		}
 
-		command.m_angles  = bridge->m_server_players[ drive.m_player ].m_angles;
+		command.m_angles = bridge->m_server_players[ drive.m_player ].m_angles;
+
+		if( drive.m_placed ) {
+			bridge->place_player( drive.m_player, drive.m_place, { } );
+			return true;
+		}
+
 		command.m_forward = walk_speed;
 		command.m_buttons = sdk::IN_FORWARD;
 
 		return true;
 	}
 
-	// where both players are on the server.
+	// where both players are on the server, and whether the game holds them.
 	void DebugCommands::print_places( ) const {
 		for( std::int32_t number = 0; number < 2; ++number ) {
 			const player_state_t& player = m_bridge.m_server_players[ number ];
-			console_print( "[p2sr] p2sr_debug_drive: player %d known %d at %.1f %.1f %.1f\n", number,
+			console_print( "[p2sr] p2sr_debug_drive: player %d known %d at %.1f %.1f %.1f held %d\n", number,
 			               player.m_known ? 1 : 0, static_cast< double >( player.m_position.m_x ),
 			               static_cast< double >( player.m_position.m_y ),
-			               static_cast< double >( player.m_position.m_z ) );
+			               static_cast< double >( player.m_position.m_z ), m_bridge.player_held( number ) ? 1 : 0 );
 		}
 	}
 
@@ -382,8 +388,9 @@ namespace p2sr {
 			return;
 		}
 
-		if( command.ArgC( ) != 3 ) {
-			console_print( "[p2sr] usage: p2sr_debug_drive [<player> <ticks>]\n" );
+		const bool placed = command.ArgC( ) == 6;
+		if( command.ArgC( ) != 3 && !placed ) {
+			console_print( "[p2sr] usage: p2sr_debug_drive [<player> <ticks> [<x> <y> <z>]]\n" );
 			return;
 		}
 
@@ -394,7 +401,7 @@ namespace p2sr {
 			return;
 		}
 
-		bridge->m_debug.m_drive = { player, -1, ticks };
+		bridge->m_debug.m_drive = { player, -1, ticks, placed, placed ? place_argument( command, 3 ) : vector_t{} };
 		console_print( "[p2sr] p2sr_debug_drive: driving player %d for %d ticks\n", player, ticks );
 	}
 
@@ -672,8 +679,9 @@ namespace p2sr {
 		              "Print the video mode the material system holds (checks the game options' display mode).",
 		              &video_mode_command );
 		commands.add( "p2sr_debug_drive",
-		              "Print both players' server positions; p2sr_debug_drive <player> <ticks> makes one walk "
-		              "forward. Needs sv_cheats 1.",
+		              "Print both players' server positions and whether the game holds them (a cutscene's camera); "
+		              "p2sr_debug_drive <player> <ticks> makes one walk forward, with <x> <y> <z> it stands placed "
+		              "there. Needs sv_cheats 1.",
 		              &drive_command );
 		commands.add( "p2sr_debug_teleport",
 		              "Move the local player: p2sr_debug_teleport <x> <y> <z>. Needs sv_cheats 1, as setpos does.",

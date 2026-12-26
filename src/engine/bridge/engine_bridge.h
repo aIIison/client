@@ -371,6 +371,10 @@ namespace p2sr {
 		// smoothly, where teleport stands it still for two ticks. false as teleport.
 		bool place_player( std::int32_t player, const vector_t& position, const vector_t& velocity );
 
+		// whether the game holds a player (0 blue, 1 orange) of the server: frozen, or looking through a camera of the map
+		// (docs/re/coop_campaign.md, "What holds a player"). a movie holds nobody. false for a coop guest or no such player.
+		bool player_held( std::int32_t player ) const noexcept;
+
 		// sets the counter of one of the server's global states, which a changelevel keeps (the coop dialogue flags).
 		// false for a coop guest or when the state doesn't exist.
 		bool set_server_global( const char* name, std::int32_t counter );
