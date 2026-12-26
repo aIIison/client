@@ -219,6 +219,7 @@ namespace p2sr::loading {
 
 		m_model         = invalid_model;
 		m_open          = false;
+		m_held          = false;
 		m_settle_frames = 0;
 		m_installed     = false;
 		m_sources       = { };
@@ -228,12 +229,47 @@ namespace p2sr::loading {
 		if( !m_installed || !enabled( ) )
 			return false;
 
-		// what this load shows.
-		describe_load( level );
+		// what this load shows. a coop guest's load has no name, but a held screen says the map already.
+		const bool named = level && level[ 0 ];
+		if( named || !m_held )
+			describe_load( level );
+
+		m_held = false;
 		start_bar( local_server );
+
+		return show( );
+	}
+
+	bool LoadingScreen::hold( const char* level, std::int32_t percent, std::int32_t next ) {
+		if( !m_installed || !enabled( ) )
+			return false;
+
+		// a load that runs has the screen.
+		if( m_open && !m_held )
+			return true;
+
+		if( !m_held ) {
+			describe_load( level );
+			start_bar( true );
+			m_held = show( );
+		}
+
+		m_motion.reach( static_cast< float >( percent ), static_cast< float >( next ), steady_us( ) );
+		return m_held;
+	}
+
+	void LoadingScreen::release( ) {
+		if( !m_held )
+			return;
+
+		m_held = false;
+		close( );
+	}
+
+	// one load chained to another keeps the screen it has.
+	bool LoadingScreen::show( ) {
 		m_sources.m_ui->dirty_all( m_model );
 
-		// one load chained to another keeps the screen it has.
 		if( m_open )
 			return true;
 
@@ -440,6 +476,9 @@ namespace p2sr::loading {
 
 			return;
 		}
+
+		if( m_held )
+			return;
 
 		// is the load over without a level having started?
 		const bool loading = event.m_state && event.m_state->m_loading;

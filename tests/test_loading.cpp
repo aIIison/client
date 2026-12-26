@@ -443,6 +443,41 @@ namespace p2sr::tests {
 			return opened && moved && ended && later && off;
 		}
 
+		// a held screen stays through frames that load nothing. the map's own load takes it over: the bar goes on, and a
+		// load without a name keeps the map's. without a load it closes when it is let go.
+		bool test_held_screen( ) {
+			checks_t     all;
+			Ui           ui;
+			Events       events;
+			int          closed = 0;
+			game_state_t menu{ };
+
+			loading::LoadingScreen screen;
+			all( screen.install( { &ui, &events, &count_close, &closed, nullptr, nullptr, nullptr, nullptr } ) );
+
+			// held for a while.
+			all( screen.hold( "mp_coop_doors", 0, 8 ) && screen.showing( ) );
+			for( std::uint64_t frame = 1; frame < 20; ++frame )
+				events.dispatch( frame_event_t{ frame, 1.0f, &menu } );
+
+			all( screen.showing( ) && screen.hold( "mp_coop_doors", 8, 16 ) && closed == 0 );
+
+			// the map loads.
+			all( screen.begin( nullptr, false ) && text_is( screen.name( ), "Doors" ) );
+			screen.release( );
+			all( screen.showing( ) );
+			screen.finish( );
+			events.dispatch( level_start_event_t{ } );
+			all( !screen.showing( ) && closed == 1 );
+
+			// it never does.
+			all( screen.hold( "mp_coop_doors", 0, 8 ) );
+			screen.release( );
+			all( !screen.showing( ) && closed == 2 );
+
+			return all.m_passed;
+		}
+
 		std::string relay_name( void*, const char* map ) {
 			return text_is( map, "workshop/11/relay" ) ? "Laser Relay" : "";
 		}
@@ -623,6 +658,7 @@ namespace p2sr::tests {
 		    { "progress_bar", &test_progress_bar },
 		    { "bar_motion", &test_bar_motion },
 		    { "loading_screen", &test_loading_screen },
+		    { "loading_held", &test_held_screen },
 		    { "restart_screens", &test_restart_screens },
 		    { "load_hooks_listeners", &test_load_hooks_listeners },
 		    { "present_trace", &test_present_trace },
