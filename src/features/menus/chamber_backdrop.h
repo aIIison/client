@@ -7,8 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// the chamber pictures behind the menus: a chamber's blurred picture fills the screen, two layers crossfade when the
-// chamber changes, and on the main menu they drift and cycle. a screen binds it to its model, puts
+// the pictures behind the menus: a chamber's blurred picture, or one made at run time, fills the screen. two layers
+// crossfade when it changes, and on the main menu they drift and cycle. a screen binds it to its model, puts
 // theme/backdrop.rcss's markup first in its body and calls tick from its frame listener.
 namespace p2sr {
 	// where a chamber's picture is, as documents load it
@@ -27,14 +27,18 @@ namespace p2sr {
 		// adds the layers' values to the screen's model: "backdrop_front" and the others.
 		bool bind( Ui& ui, ui_model_t model );
 
-		// crossfades to the map's picture now, or to the plain background
-		// for a map without one. true when the model needs publishing.
-		bool show( const char* map );
+		// crossfades to a picture now: a chamber's, by its map, or one made at run time, by its source
+		// (ui_image_source). the plain background for anything else. true when the model needs publishing.
+		bool show( const char* picture );
 
 		// the same for a list's selection: a change right after another
 		// waits until they settle, so scrolling loads only the picture it
 		// stops at. selecting what already shows or waits does nothing.
-		bool select( const char* map );
+		bool select( const char* picture );
+
+		// empties both layers at once, so the pictures made at run time can be removed. for a screen nobody sees.
+		// true: publish.
+		bool clear( );
 
 		// the main menu: every chamber in an order shuffled from seed, the first one first when it has a picture.
 		// cycle moves on every slide_seconds and lets each picture drift; without it the first picture stays still.
@@ -47,10 +51,13 @@ namespace p2sr {
 		// seconds since the last frame; true when the model needs publishing.
 		bool tick( float seconds );
 
-		// the map whose picture shows, empty for none.
-		const char* map( ) const noexcept {
-			return m_map;
+		// what shows: a chamber's map or a picture's source, empty for none.
+		const char* shown( ) const noexcept {
+			return m_shown;
 		}
+
+		// whether a layer has this picture, also while it fades out, or it is the next one.
+		bool holds( const char* source ) const noexcept;
 
 		bool cycling( ) const noexcept {
 			return m_cycling;
@@ -71,25 +78,26 @@ namespace p2sr {
 
 	private:
 		struct layer_t {
-			char         m_decorator[ 80 ];  // its picture, or "none"
+			char         m_picture[ 48 ];    // the file or source it loads; empty for none
+			char         m_decorator[ 80 ];  // how the document draws it, or "none"
 			char         m_name[ 48 ];       // its chamber's name
 			std::int32_t m_motion;           // 0 still, 1 or 2: one of its two drifts
 		};
 
-		// puts map on the back layer and brings it to the front; false when
+		// puts the picture on the back layer and brings it to the front; false when
 		// it already shows, unless force.
-		bool        apply( const char* map, bool force );
+		bool        apply( const char* picture, bool force );
 		const char* next_slide( ) noexcept;
 		void        shuffle( std::uint32_t seed ) noexcept;
 		void        lead_with( const char* map ) noexcept;
 
 		// bound values.
-		std::array< layer_t, 2 > m_layers{ { { "none", "", 0 }, { "none", "", 0 } } };
+		std::array< layer_t, 2 > m_layers{ { { "", "none", "", 0 }, { "", "none", "", 0 } } };
 		std::int32_t             m_front{ };     // the layer shown, 0 or 1
 		bool                     m_pictured{ };  // it has a picture, so the shade over it shows
 
-		// the map shown, and the one selected that waits until the selection settles.
-		char  m_map[ 64 ]{ };
+		// what shows, and what was selected and waits until the selection settles.
+		char  m_shown[ 64 ]{ };
 		char  m_pending[ 64 ]{ };
 		bool  m_has_pending{ };
 		float m_quiet{ settle_seconds };  // since the selection last changed

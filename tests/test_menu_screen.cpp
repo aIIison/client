@@ -224,7 +224,7 @@ namespace p2sr::tests {
 			// the pictures behind it start at the Continue chamber and drift.
 			const ChamberBackdrop& backdrop = screen.backdrop( );
 
-			const bool pictures = std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) &&
+			const bool pictures = std::strcmp( backdrop.shown( ), "sp_a1_intro2" ) == 0 && backdrop.cycling( ) &&
 			                      backdrop.motion( backdrop.front( ) ) != 0;
 			// in a map the menu and its pictures stop.
 			std::snprintf( state.m_map, sizeof( state.m_map ), "sp_a1_intro2" );
@@ -239,7 +239,7 @@ namespace p2sr::tests {
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
 			const bool still = cycle != invalid_setting && screen.showing( ) && !backdrop.cycling( ) &&
 			                   backdrop.motion( backdrop.front( ) ) == 0 &&
-			                   std::strcmp( backdrop.map( ), "sp_a1_intro2" ) == 0;
+			                   std::strcmp( backdrop.shown( ), "sp_a1_intro2" ) == 0;
 
 			return shown && pictures && hidden && still;
 		}

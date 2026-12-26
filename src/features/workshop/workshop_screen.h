@@ -2,6 +2,7 @@
 
 #include "elements/row_window.h"
 #include "events.h"
+#include "menus/chamber_backdrop.h"
 #include "menus/return_watch.h"
 #include "menus/screen_shared.h"
 #include "ui.h"
@@ -53,6 +54,18 @@ namespace p2sr::workshop {
 
 		// starts the map: map_t::m_file.
 		bool ( *m_play )( void* context, const char* file ){ };
+
+		// -- deleting, by the map's number --
+
+		// whether the client downloaded the map. the game's folder is never changed, so only these can be deleted.
+		bool ( *m_ours )( void* context, std::uint64_t id ){ };
+
+		// deletes one of the client's own. tell_deleted hears how it went, and update_maps comes without it. false when it
+		// can't be deleted now.
+		bool ( *m_delete )( void* context, std::uint64_t id ){ };
+
+		// shows the folder of a map on this PC in the file manager.
+		bool ( *m_open_folder )( void* context, std::uint64_t id ){ };
 
 		// -- the player's own account --
 
@@ -144,13 +157,14 @@ namespace p2sr::workshop {
 		void set_subscribed( std::uint64_t item, bool subscribed );
 		void set_vote( std::uint64_t item, vote_t vote );
 		void set_author( std::uint64_t author, const std::string& name );
+		void tell_deleted( bool deleted );
 		void warn( const char* text );
 
 		// -- what the player does --
 
 		// the arrows, Page and Home/End move through the rows and the lists; Enter plays, D downloads or cancels,
-		// S subscribes, T and Shift+T vote, R tries a list again that failed, Escape goes back. in the search field only Up, Down, the page keys, Enter
-		// and Escape act.
+		// S subscribes, T and Shift+T vote, Delete deletes (again to confirm), R tries a list again that failed, Escape
+		// cancels a deletion or goes back. in the search field only Up, Down, the page keys, Enter and Escape act.
 		void key( std::int32_t key, bool shift = false );
 
 		void show_list( list_t list );
@@ -163,6 +177,10 @@ namespace p2sr::workshop {
 		void cancel_download( );
 		void subscribe( );
 		void vote( vote_t vote );
+
+		// one step: ask, then delete. for a map in the game's folder the second one opens that folder.
+		void request_delete( );
+		void cancel_delete( );
 
 		// asks again for a list that couldn't be loaded.
 		void retry( );
@@ -189,6 +207,7 @@ namespace p2sr::workshop {
 			char         m_picture[ 48 ];
 			bool         m_pictured;
 			bool         m_here;   // on this PC
+			bool         m_ours;   // the client's own, so it can be deleted
 			bool         m_known;  // its page on the Workshop is known, so it takes votes
 			bool         m_subscribed;
 			std::int32_t m_vote;  // vote_t
@@ -224,6 +243,15 @@ namespace p2sr::workshop {
 
 		const card_t& card( ) const noexcept {
 			return m_card;
+		}
+
+		// whether Delete waits for its second press.
+		bool confirming( ) const noexcept {
+			return m_confirm;
+		}
+
+		const ChamberBackdrop& backdrop( ) const noexcept {
+			return m_backdrop;
 		}
 
 		const progress_t& progress( ) const noexcept {
@@ -275,6 +303,7 @@ namespace p2sr::workshop {
 		void write_rows( );
 		void write_row( const map_t& map, row_t& row ) const;
 		void write_card( );
+		void write_backdrop( );
 		void write_progress( );
 		void write_subtitle( );
 		void write_note( const char* problem );
@@ -352,6 +381,10 @@ namespace p2sr::workshop {
 		// bound: the card and the download. the marked map by its number: a search moves its row.
 		std::uint64_t m_marked_id{ };
 		card_t        m_card{ };
+		bool          m_confirm{ };
 		progress_t    m_progress{ };
+
+		// bound: the marked map's picture behind the page.
+		ChamberBackdrop m_backdrop;
 	};
 }

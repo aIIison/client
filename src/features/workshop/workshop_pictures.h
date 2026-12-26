@@ -1,6 +1,7 @@
 #pragma once
 
 #include "http.h"
+#include "menus/chamber_backdrop.h"
 #include "render/ui_image.h"
 
 #include <array>
@@ -21,9 +22,16 @@ namespace p2sr::workshop {
 	// the address of a small copy of a picture; empty when it isn't one of Steam's picture servers over HTTPS.
 	std::string small_picture( const std::string& address );
 
-	// decodes a picture of a stranger and cuts it to 16:9, once for its row and once for the card. false for anything
-	// that isn't a picture or has too many pixels.
-	bool read_picture( const std::string& file, image_t& for_row, image_t& for_card );
+	// a map's picture in the sizes the page shows.
+	struct picture_sizes_t {
+		image_t m_for_row;
+		image_t m_for_card;
+		image_t m_behind;  // blurred, behind the whole page
+	};
+
+	// decodes a picture of a stranger and cuts it to 16:9 in each size. false for anything that isn't a picture or has
+	// too many pixels.
+	bool read_picture( const std::string& file, picture_sizes_t& sizes );
 
 	class Pictures {
 	public:
@@ -57,6 +65,15 @@ namespace p2sr::workshop {
 		Pictures( const Pictures& )            = delete;
 		Pictures& operator=( const Pictures& ) = delete;
 
+		// the file at a small_picture address, on a worker; empty when it couldn't be fetched. null: os::http_get.
+		static std::string fetch_file( transport_fn_t transport, void* context, const std::string& address,
+		                               const std::atomic_bool& cancel );
+
+		// the backdrop that shows some of them: those stay, however long ago the list wanted them. null: none.
+		void set_backdrop( const ChamberBackdrop* backdrop ) noexcept {
+			m_backdrop = backdrop;
+		}
+
 		// null: os::http_get. before the first request.
 		void set_transport( transport_fn_t transport, void* context ) noexcept;
 
@@ -69,6 +86,10 @@ namespace p2sr::workshop {
 		// what an img shows; empty until the picture is there.
 		const char* for_row( std::uint64_t id ) const noexcept;
 		const char* for_card( std::uint64_t id ) const noexcept;
+		const char* behind( std::uint64_t id ) const noexcept;
+
+		// whether none will come: it couldn't be fetched, or its address isn't one of Steam's.
+		bool missing( const wanted_t& map ) const;
 
 		// the page closes: stops the transfers and frees every picture. take the sources off the rows first.
 		void release( );
@@ -84,10 +105,9 @@ namespace p2sr::workshop {
 		};
 
 		struct result_t {
-			std::uint64_t m_id;
-			std::uint32_t m_opening;
-			image_t       m_for_row;  // both empty: there is no picture
-			image_t       m_for_card;
+			std::uint64_t   m_id;
+			std::uint32_t   m_opening;
+			picture_sizes_t m_sizes;  // empty ones: there is no picture
 		};
 
 		// a map whose picture was fetched, or couldn't be.
@@ -96,21 +116,23 @@ namespace p2sr::workshop {
 			std::uint32_t m_wanted;  // the request that last wanted it
 			char          m_for_row[ 48 ];
 			char          m_for_card[ 48 ];
+			char          m_behind[ 48 ];
 		};
 
 		const entry_t* find( std::uint64_t id ) const noexcept;
+		static void    remove_pictures( const entry_t& entry );
 
 		void start( );
 		void add( const result_t& result );
 		void free_unwanted( );
 
-		// the workers.
+		// the workers'.
 		void work( );
-		void fetch( const job_t& job, result_t& result ) const;
 
 		// the game thread's.
 		std::vector< entry_t > m_entries;
 		std::uint32_t          m_requests{ };
+		const ChamberBackdrop* m_backdrop{ };
 
 		// where the files come from.
 		transport_fn_t m_transport{ };

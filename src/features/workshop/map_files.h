@@ -2,11 +2,13 @@
 
 #include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
-// the files of workshop maps: maps/workshop/<number>/<file>.bsp, in the game's folder for the ones the stock game
-// downloaded, and in the user data folder for the client's own. they are only read.
+// the files of workshop maps: maps/workshop/<number>/<file>.bsp with the map's picture, thumb<item>.jpg, beside it, in
+// the game's folder for the ones the stock game downloaded, and in the user data folder for the client's own. they are
+// only read.
 namespace p2sr::workshop {
 	// a map's name as the game starts it, "workshop/<number>/<file>", in letters that are one word of a console command.
 	bool plain_map_name( const char* map ) noexcept;
@@ -27,6 +29,12 @@ namespace p2sr::workshop {
 
 	// the maps in a folder that holds maps/workshop. it reads the disk, so on a worker; cancel ends it early.
 	std::vector< found_map_t > find_map_files( const std::string& folder, const std::atomic_bool& cancel );
+
+	// whether a file is the picture beside a map, by its name.
+	bool picture_file( const std::filesystem::path& file );
+
+	// the picture beside the map of this number, in a folder that holds maps/workshop; empty without one.
+	std::string find_picture( const std::string& folder, std::uint64_t number );
 
 	// whether the map is for two players, by its entities. false when the file isn't a map. on a worker too.
 	bool read_coop( const std::string& path, bool& coop );

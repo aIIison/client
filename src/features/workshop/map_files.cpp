@@ -121,6 +121,22 @@ namespace p2sr::workshop {
 		return found;
 	}
 
+	bool picture_file( const fs::path& file ) {
+		return picture_item( file ) != 0 && equal_without_case( path_text( file.extension( ) ), ".jpg" );
+	}
+
+	std::string find_picture( const std::string& folder, std::uint64_t number ) {
+		std::error_code        error;
+		fs::directory_iterator entry{ fs::u8path( folder ) / "maps/workshop" / std::to_string( number ), error };
+
+		for( const fs::directory_iterator end; !error && entry != end; entry.increment( error ) ) {
+			if( picture_file( entry->path( ) ) )
+				return path_text( entry->path( ) );
+		}
+
+		return { };
+	}
+
 	bool read_coop( const std::string& path, bool& coop ) {
 		demos::map_io_t map;
 		if( !demos::read_map_io( path, map ) )

@@ -74,35 +74,6 @@ namespace p2sr::sandbox {
 
 			return map;
 		}
-
-		// a painted picture in a color of its own, in place of the one on Steam's server.
-		os::http_response_t paint_picture( void*, const os::http_request_t& request ) {
-			constexpr std::int32_t width{ 320 };
-			constexpr std::int32_t height{ 180 };
-
-			const auto  seed = std::strtoull( request.m_url + std::strlen( first_address ), nullptr, 10 );
-			std::string pixels( static_cast< std::size_t >( width * height * 4 ), '\0' );
-			std::size_t at{ };
-
-			// a floor under a wall, both lighter to the right.
-			for( std::int32_t y = 0; y < height; ++y ) {
-				for( std::int32_t x = 0; x < width; ++x, at += 4 ) {
-					const std::int32_t light = ( y > height * 2 / 3 ? 30 : 70 ) + x * 60 / width;
-
-					for( std::uint32_t channel = 0; channel < 3; ++channel )
-						pixels[ at + channel ] = static_cast< char >( light + static_cast< std::int32_t >( ( seed >> channel ) % 8 * 10 ) );
-				}
-			}
-
-			const std::string file = encode_png( reinterpret_cast< const std::uint8_t* >( pixels.data( ) ), width, height,
-			                                     static_cast< std::size_t >( width ) * 4 );
-			request.m_sink( request.m_sink_context, file.data( ), file.size( ) );
-
-			os::http_response_t response;
-			response.m_status = os::http_status_t::ok;
-
-			return response;
-		}
 	}
 
 	SampleWorkshop::SampleWorkshop( Ui& ui ) : m_ui( ui ) {
@@ -126,6 +97,10 @@ namespace p2sr::sandbox {
 		sources.m_download      = member_callback< &SampleWorkshop::download >;
 		sources.m_cancel        = member_callback< &SampleWorkshop::cancel >;
 		sources.m_play          = member_callback< &SampleWorkshop::play >;
+		sources.m_find_file     = member_callback< &SampleWorkshop::file >;
+		sources.m_ours          = member_callback< &SampleWorkshop::ours >;
+		sources.m_delete        = member_callback< &SampleWorkshop::delete_map >;
+		sources.m_open_folder   = member_callback< &SampleWorkshop::open_folder >;
 		sources.m_subscribe     = member_callback< &SampleWorkshop::subscribe >;
 		sources.m_vote          = member_callback< &SampleWorkshop::vote >;
 		sources.m_context       = this;
@@ -133,7 +108,7 @@ namespace p2sr::sandbox {
 		if( !m_screen.install( sources ) )
 			return false;
 
-		m_screen.set_picture_transport( &paint_picture, nullptr );
+		m_screen.set_picture_transport( member_callback< &SampleWorkshop::paint_picture >, this );
 		m_screen.set_badge( sample_badge( badge, sample_mode( badge ) ) );
 
 		if( !m_screen.open( ) )
@@ -144,6 +119,13 @@ namespace p2sr::sandbox {
 			m_screen.show_list( list_t::popular );
 			m_screen.mark( 1 );
 			m_screen.play( );
+		}
+
+		// the first map is the client's own, the one after it on this PC the game's.
+		if( m_sample == "delete" || m_sample == "delete-game" ) {
+			m_screen.show_list( list_t::on_this_pc );
+			m_screen.mark( m_sample == "delete" ? 0 : 1 );
+			m_screen.request_delete( );
 		}
 
 		return true;
@@ -224,9 +206,76 @@ namespace p2sr::sandbox {
 		m_download.m_state = download_t::state_t::none;
 	}
 
+	os::http_response_t SampleWorkshop::paint_picture( const os::http_request_t& request ) {
+		constexpr std::int32_t width{ 320 };
+		constexpr std::int32_t height{ 180 };
+
+		const auto  seed = std::strtoull( request.m_url + std::strlen( first_address ), nullptr, 10 );
+		std::string pixels( static_cast< std::size_t >( width * height * 4 ), '\xFF' );
+		std::size_t at{ };
+
+		// a floor under a wall, both lighter to the right.
+		for( std::int32_t y = 0; y < height && m_sample != "white"; ++y ) {
+			for( std::int32_t x = 0; x < width; ++x, at += 4 ) {
+				const std::int32_t light = ( y > height * 2 / 3 ? 30 : 70 ) + x * 60 / width;
+
+				for( std::uint32_t channel = 0; channel < 3; ++channel )
+					pixels[ at + channel ] = static_cast< char >( light + static_cast< std::int32_t >( ( seed >> channel ) % 8 * 10 ) );
+			}
+		}
+
+		const std::string file = encode_png( reinterpret_cast< const std::uint8_t* >( pixels.data( ) ), width, height,
+		                                     static_cast< std::size_t >( width ) * 4 );
+		request.m_sink( request.m_sink_context, file.data( ), file.size( ) );
+
+		os::http_response_t response;
+		response.m_status = os::http_status_t::ok;
+
+		return response;
+	}
+
 	bool SampleWorkshop::play( const char* file ) {
 		char text[ 200 ];
 		std::snprintf( text, sizeof( text ), "The game would load %s now", file );
+		m_ui.toast( text, toast_t::success );
+
+		return true;
+	}
+
+	std::string SampleWorkshop::file( std::uint64_t id ) {
+		for( const map_t& map : m_maps ) {
+			if( map.m_id == id )
+				return map.m_file;
+		}
+
+		return { };
+	}
+
+	// every other map on this PC, the first one among them.
+	bool SampleWorkshop::ours( std::uint64_t id ) {
+		return id % 2 == 0;
+	}
+
+	bool SampleWorkshop::delete_map( std::uint64_t id ) {
+		std::vector< map_t > here;
+
+		for( map_t& map : m_maps ) {
+			if( map.m_id == id )
+				map.m_file.clear( );
+
+			if( !map.m_file.empty( ) )
+				here.push_back( map );
+		}
+
+		m_screen.update_maps( std::move( here ) );
+		m_screen.tell_deleted( true );
+
+		return true;
+	}
+
+	bool SampleWorkshop::open_folder( std::uint64_t id ) {
+		char text[ 200 ];
+		std::snprintf( text, sizeof( text ), "The folder of %s would open now", file( id ).c_str( ) );
 		m_ui.toast( text, toast_t::success );
 
 		return true;

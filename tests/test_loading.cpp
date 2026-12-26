@@ -447,20 +447,28 @@ namespace p2sr::tests {
 			return text_is( map, "workshop/11/relay" ) ? "Laser Relay" : "";
 		}
 
-		// a workshop map by the name Steam gave it, with its file under it.
+		std::string relay_author( void*, const char* map ) {
+			return text_is( map, "workshop/11/relay" ) ? "Chell" : "";
+		}
+
+		// a workshop map by the name Steam gave it, with its author under it.
 		bool test_workshop_name( ) {
 			Ui                                ui;
 			Events                            events;
 			loading::LoadingScreen            screen;
 			loading::LoadingScreen::sources_t sources{ };
-			sources.m_ui           = &ui;
-			sources.m_events       = &events;
-			sources.m_names.m_find = relay_name;
+			sources.m_ui                  = &ui;
+			sources.m_events              = &events;
+			sources.m_names.m_find        = relay_name;
+			sources.m_names.m_find_author = relay_author;
 
 			const bool named = screen.install( sources ) && screen.begin( "workshop/11/relay", true ) &&
-			                   text_is( screen.name( ), "Laser Relay" ) && text_is( screen.file( ), "relay" );
+			                   text_is( screen.name( ), "Laser Relay" ) && text_is( screen.author( ), "Chell" ) &&
+			                   text_is( screen.file( ), "relay" );
 
-			return named && screen.begin( "workshop/12/other", true ) && text_is( screen.name( ), "other" );
+			// nothing of it stays for a map Steam gave no name.
+			return named && screen.begin( "workshop/12/other", true ) && text_is( screen.name( ), "other" ) &&
+			       text_is( screen.author( ), "" );
 		}
 
 		float g_cover_percent{ -1.0f };

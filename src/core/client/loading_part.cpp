@@ -69,7 +69,9 @@ namespace p2sr {
 		sources.m_closed   = loading_callback< &LoadingPart::load_closed >;
 		sources.m_settled  = loading_callback< &LoadingPart::bar_settled >;
 
-		sources.m_names = m_client->menus( ).workshop_names( );
+		// a workshop map's name and picture.
+		sources.m_names   = m_client->menus( ).workshop_names( );
+		sources.m_picture = member_callback< &Client::menus, &MenusPart::workshop_picture >;
 
 		return m_loading.install( sources );
 	}

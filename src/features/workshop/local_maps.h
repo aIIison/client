@@ -63,9 +63,21 @@ namespace p2sr::workshop {
 		// "workshop/<number>/<file>"; empty when it isn't on this PC.
 		std::string file( std::uint64_t number ) const;
 
+		// whether it is one of the client's own, so it can be deleted.
+		bool ours( std::uint64_t number ) const;
+
+		// deletes one of the client's own maps with its picture. the page hears how it went. false for any other map.
+		bool delete_map( std::uint64_t number );
+
+		// the folder a map on this PC is in; empty when it isn't here.
+		std::string folder( std::uint64_t number ) const;
+
 		// the name Steam gave the map the game calls "workshop/<number>/<file>"; empty while it gave none. known from
 		// install on, without the folders.
 		std::string name( const char* map ) const;
+
+		// who made it, known the same way.
+		std::string author( const char* map ) const;
 
 		// has the folders read again.
 		void refresh( );
@@ -103,7 +115,17 @@ namespace p2sr::workshop {
 			index_t                       m_index;
 		};
 
+		// how the worker's last deletion went, until tick( ) tells it.
+		enum class deletion_t : std::uint8_t {
+			none,
+			done,
+			failed
+		};
+
+		const workshop_map_t* find( std::uint64_t number ) const noexcept;
+
 		void scan( index_t known );
+		void scan_again( );
 		void take( scan_t found );
 		void answer( );
 		void sort( );
@@ -135,9 +157,11 @@ namespace p2sr::workshop {
 		JobQueue                m_worker;
 		std::atomic_bool        m_cancel{ };
 		bool                    m_scanning{ };
-		bool                    m_again{ };  // a map arrived while it scanned
+		bool                    m_again{ };  // a map arrived or went while it scanned
 		std::atomic_bool        m_found{ };
 		std::mutex              m_mutex;
 		std::optional< scan_t > m_scan;
+
+		std::atomic< deletion_t > m_deletion{ deletion_t::none };
 	};
 }

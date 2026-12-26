@@ -2,6 +2,7 @@
 
 #include "files.h"
 #include "map_files.h"
+#include "own_files.h"
 #include "text.h"
 #include "workshop_screen.h"
 
@@ -115,6 +116,7 @@ namespace p2sr::workshop {
 		m_index.clear( );
 		m_given_out.clear( );
 		m_early.clear( );
+		m_deletion = deletion_t::none;
 		m_again    = false;
 		m_revision = 0;
 	}
@@ -169,7 +171,19 @@ namespace p2sr::workshop {
 		m_found = true;
 	}
 
+	// a scan that runs may have passed the folder that changed already.
+	void LocalMaps::scan_again( ) {
+		if( m_scanning )
+			m_again = true;
+		else
+			refresh( );
+	}
+
 	void LocalMaps::tick( ) {
+		const deletion_t deletion = m_deletion.exchange( deletion_t::none );
+		if( deletion != deletion_t::none )
+			m_page->tell_deleted( deletion == deletion_t::done );
+
 		if( std::exchange( m_told, false ) )
 			changed( );
 
@@ -268,13 +282,45 @@ namespace p2sr::workshop {
 			m_page->update_maps( rows( ) );
 	}
 
-	std::string LocalMaps::file( std::uint64_t number ) const {
+	const workshop_map_t* LocalMaps::find( std::uint64_t number ) const noexcept {
 		for( const workshop_map_t& map : m_maps ) {
 			if( map.m_number == number )
-				return map.m_file;
+				return &map;
 		}
 
-		return { };
+		return nullptr;
+	}
+
+	std::string LocalMaps::file( std::uint64_t number ) const {
+		const workshop_map_t* map = find( number );
+		return map ? map->m_file : std::string{ };
+	}
+
+	bool LocalMaps::ours( std::uint64_t number ) const {
+		const workshop_map_t* map = find( number );
+		return map && map->m_ours;
+	}
+
+	std::string LocalMaps::folder( std::uint64_t number ) const {
+		const workshop_map_t* map = find( number );
+		if( !map )
+			return { };
+
+		return ( map->m_ours ? m_own_folder : m_game_folder ) + "/maps/workshop/" + std::to_string( number );
+	}
+
+	// -- deleting --
+
+	bool LocalMaps::delete_map( std::uint64_t number ) {
+		if( !ours( number ) || !m_worker.start( ) )
+			return false;
+
+		m_worker.post( [ this, folder = m_own_folder, map = file( number ) ] {
+			m_deletion = workshop::delete_map( folder, map ) ? deletion_t::done : deletion_t::failed;
+		} );
+		scan_again( );
+
+		return true;
 	}
 
 	// -- the names Steam gives --
@@ -283,6 +329,12 @@ namespace p2sr::workshop {
 		const auto known = m_index.find( map_number( map ) );
 
 		return known != m_index.end( ) ? known->second.m_name : std::string{ };
+	}
+
+	std::string LocalMaps::author( const char* map ) const {
+		const auto known = m_index.find( map_number( map ) );
+
+		return known != m_index.end( ) ? known->second.m_author : std::string{ };
 	}
 
 	std::vector< std::uint64_t > LocalMaps::take_unnamed( std::size_t most ) {
@@ -367,11 +419,7 @@ namespace p2sr::workshop {
 		// it isn't among the maps yet, so learn( ) takes it once a scan has found it.
 		m_early.push_back( map );
 
-		// a scan that runs may have passed its folder already.
-		if( m_scanning )
-			m_again = true;
-		else
-			refresh( );
+		scan_again( );
 	}
 
 	// -- the index --

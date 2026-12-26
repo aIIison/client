@@ -7,6 +7,10 @@ namespace p2sr::workshop {
 		return m_find && map ? m_find( m_context, map ) : std::string{ };
 	}
 
+	std::string map_names_t::author( const char* map ) const {
+		return m_find_author && map ? m_find_author( m_context, map ) : std::string{ };
+	}
+
 	std::string map_names_t::shown( const char* map ) const {
 		const std::string name = find( map );
 

@@ -17,6 +17,9 @@ namespace p2sr {
 	// the buffer is too small; the buffer is then empty.
 	bool ui_image_source( const char* name, char* buffer, std::size_t size ) noexcept;
 
+	// whether a document's source names such a picture.
+	bool run_time_source( const char* source ) noexcept;
+
 	// keep a copy of straight-alpha RGBA pixels (rows top first) under name, replacing a picture of the same name.
 	// nearest: drawn scaled nearest pixel, crisp, instead of filtered. any thread; never per frame: it allocates and
 	// locks. false for a bad name or size.

@@ -33,11 +33,11 @@ namespace p2sr::sandbox {
 		    "  --mods [id], --custom-actions [state], --viewsnaps [state], --triggers [screen]\n"
 		    "  --fullgame, --fullgame-menu [stage], --cm [imported|loading|long|play|stats|board [map]], --cm-finish "
 		    "[state], --workshop-finish [state]\n"
-		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --workshop [empty|offline|download], "
+		    "  --practice [partner [state] [orange]] [takeover [state]], --demos, --workshop [empty|offline|download|white|delete|delete-game], "
 		    "--coop-lobby [screen], --session [practice] [place]\n"
 		    "  --pause [chambers|swap|swap-off|demo], --preflight, --chapter N, --gpu "
 		    "nvidia|amd [off|on|boost]\n"
-		    "  --loading [fullgame], --boot [stage], --switching [instant], --console [state], --chat [state], "
+		    "  --loading [fullgame] [workshop FILE], --boot [stage], --switching [instant], --console [state], --chat [state], "
 		    "--toasts [one|long|stack]\n"
 		    "  --stylesheet FILE, --unstyle, --switch N, --probe A B\n" };
 
@@ -257,16 +257,21 @@ namespace p2sr::sandbox {
 			}
 		}
 
-		// --workshop [empty|offline|download]: no maps, no Steam, or a download that runs.
+		// --workshop [empty|offline|download|white|delete|delete-game]: no maps, no Steam, a download that runs, white
+		// pictures, or Delete pressed on a map of the client's own or on one of the game's.
 		void read_workshop( options_t& options, arguments_t& arguments ) {
 			options.m_workshop = "full";
-			arguments.take_one_of( { "empty", "offline", "download" }, options.m_workshop );
+			arguments.take_one_of( { "empty", "offline", "download", "white", "delete-game", "delete" }, options.m_workshop );
 		}
 
-		// --loading [fullgame]: fullgame shows a run's time on it.
+		// --loading [fullgame] [workshop FILE]: fullgame shows a run's time on it, workshop loads a workshop map with this
+		// picture.
 		void read_loading( options_t& options, arguments_t& arguments ) {
 			options.m_loading          = true;
 			options.m_loading_fullgame = arguments.take_word( "fullgame" ) || options.m_loading_fullgame;
+
+			if( arguments.take_word( "workshop" ) )
+				arguments.take_name( options.m_loading_picture );
 		}
 
 		// --boot [stage]: the boot screen with its bar at an engine start-up stage (boot_screen.cpp); "none"
