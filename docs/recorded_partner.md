@@ -267,7 +267,8 @@ P stands at the takeoff when
 - a required item isn't there now. A door is, when ours has the recorded state, or when the hull's
   sweeps along the steps past it are free: one that is open already doesn't hold P. A moving part is, when
   ours has been on its way as long as the run's;
-- a trusted item isn't there and R isn't **in time** ("Ties") to make it (reason `ready`). Not asked for
+- a trusted item isn't there and R isn't **in time** ("Ties") to make it (reason `ready`; the item's own, as "Waiting for
+  the door", when P plays this part a second time and R is past every place the run's R had until it made it). Not asked for
   one that needs a portal R only places once P is through another they made for this jump: with that one
   there, R is at it;
 - a light bridge is across the flight that the run's R had ended by then, and ours won't be gone in time;
@@ -610,8 +611,11 @@ and finishes.
 and the one after it. In play P knows which they are done with (`m_used_to`), and looks at the next one only, with those
 that share its landing.
 
-- **P goes back for them** when that use's thing was made and is gone, and the player waits for it: known, on the ground,
+- **P goes back for them** when that use's thing was made and is gone, and the player waits for it: known,
   touching nothing of P's, and within `ready_reach` of where the run's R was from the landing before the use to the use.
+  - In the air they still wait (`follow_wait`): one who hops, or hangs in an entry tube after a respawn. The wait begins
+    anew when a flight takes them further than `ready_reach` from their last place on the ground, or from where it last
+    began anew. One in the air since they touched the thing doesn't wait.
   - For how long: 60 ticks (`need_tried`) in a row when they tried it, died or fell back since it was made, else 300
     (`need_waited`). A death or a fall back counts for every later use too, until P makes its thing anew. After two goes
     without such a sign, 30 s (`need_rested`): slower, but never for good.
@@ -643,12 +647,24 @@ that share its landing.
   it, P turns round, comes to the place it left and goes on, and nothing of its run comes again.
 - **There again,** P's keep holds the thing for the next try as for the first, and where they have to be for it is
   waited for again. That goes on for as long as they try.
+- **What P needs there may be the player's to make again:** a timed door that their button opened, which has shut since.
+  P stands at its takeoff before it. On their way to that button they are told to get in place; past it they are told what
+  is missing ("Waiting for the door"). P goes on as soon as they are back in place for it. No other target helps when that
+  door lies between the act and what made it: seen on Buttons, where Orange has to pass it between the pair's two shots.
+- **They get on without it:** when P stands (not at a tie) or rests before the tick it left, and of what the player uses
+  next nothing made by that tick is gone, nobody needs that part of its run any more. After 60 ticks of that
+  (`need_tried`) P goes on, by the same fade, to where it left, or the last tick before it that it can stand on
+  (`catch_up`). What it leaves out counts as done, as it was the first time (`leave_out`).
 - **After its run's end** and in a rest P still looks after them. The end is told once. When its way from there is cut
   short, by a load or because it plays in Exact since, P is put back where its run had ended.
 - **A savestate** keeps what they are done with, their signs and how often P went. The wait begins anew after a load.
 
-`tests/game/partner_recover_fling.cfg` lets a driven player miss Orange's fling on Buttons, `partner_recover_death.cfg`
-kills it there. Neither has been run in game yet.
+**Seen in game** (hidden, Windows, Buttons, Blue driven, the partner Orange), each finished:
+- `tests/game/partner_recover_fling.cfg`: Blue misses and stands past its button. Orange comes back and says "Waiting for
+  the door"; Blue goes back to its button, Orange makes the pair again, and Blue flings through it.
+- `partner_recover_ahead.cfg`: the same, but Blue gets on without the pair. Orange goes on to where it had left.
+- `partner_recover_death.cfg`: Blue dies and hangs in the entry tube. Orange comes back 60 ticks after that, waits for Blue to
+  get in place, and makes the pair again.
 
 ## The session
 
@@ -740,7 +756,7 @@ Practice screen does, the others exist only with `-p2sr_test`:
 |---|---|
 | `p2sr_test_drive <0\|1> <demo> [run ticks] [other demo]`, `off` | drives a player from a demo from the next level start of its map (single player too), with the other robot's demo of the run read too as P's is. A relative path is in the user data folder. Without the run's timer the start comes from `run ticks`, else from P's clock when it is the same run |
 | `p2sr_test_drive_hold <0\|1> <ticks into the run> <ticks>` | makes the driven player wait there |
-| `p2sr_test_drive_miss <0\|1> <ticks into the run> <back to>` | lets the driven player (not an adaptive one) fall there, once. 120 ticks after it landed it is on its run again at `back to`, stands there for 300 ticks, in that try only, and goes on. One that died goes on from where its run first stood near its respawn, the same way |
+| `p2sr_test_drive_miss <0\|1> <ticks into the run> <back to> [then back to]` | lets the driven player (not an adaptive one) fall there, once. 120 ticks after it landed it is on its run again at `back to`, stands there for 300 ticks, in that try only, and goes on, from `then back to` when that is given. One that died goes on from where its run first stood near its respawn, the same way |
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
 | `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |

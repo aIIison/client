@@ -71,8 +71,8 @@ namespace p2sr::recorded_partner {
 		if( !goes )
 			return;
 
-		console_detail( "[p2sr] %s: goes back from track tick %d to %d (server tick %d)\n", m_name, whole_tick( ),
-		                target, server_tick );
+		console_detail( "[p2sr] %s: goes %s from track tick %d to %d (server tick %d)\n", m_name,
+		                target > whole_tick( ) ? "on" : "back", whole_tick( ), target, server_tick );
 
 		// up to where it plays a second time: the newest command it was given is played already.
 		m_recovery.m_redo_until = std::max( { m_recovery.m_redo_until, whole_tick( ), m_given_tick } );
