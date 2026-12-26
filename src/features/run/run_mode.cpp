@@ -283,8 +283,8 @@ namespace p2sr::run_mode {
 			return true;
 
 		console_print(
-		    "[p2sr] %s is a practice tool and is off in run mode; switch with Run / Practice in the pause menu\n",
-		    tool ? tool : "this" );
+		    "[p2sr] Run mode blocks %s. Choose Practice in the pause menu.\n",
+		    tool ? tool : "this tool" );
 
 		return false;
 	}

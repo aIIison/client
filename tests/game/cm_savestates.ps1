@@ -65,7 +65,7 @@ $triggers = Get-Matches $lines 'triggers there: (\w+)'
 $loads = Get-Matches $lines 'savestate 1 loaded in (\d+) ms'
 
 Test-Reading 'Run mode refuses' (
-    (Get-Matches $lines '(savestates is a practice tool and is off in run mode)').Count -eq 1
+    (Get-Matches $lines '(Run mode blocks savestates)').Count -eq 1
 ) 'one refusal'
 Test-Reading 'every load worked' ($loads.Count -eq 3) "ms: $($loads -join ', ')"
 if ($times.Count -ge 4 -and $splits.Count -ge 4 -and $places.Count -ge 3 -and $triggers.Count -ge 3) {

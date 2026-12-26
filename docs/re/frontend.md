@@ -312,6 +312,44 @@ test run; hiding its parent covers it whenever it opens.
   (`tests/game/menu_cursor_view.cfg`) logs equal angles around the trigger editor; its test
   mode sets `cl_mouseenable 0`, so the snap itself needs a hand test.
 
+#### The menu cursor on Linux (#2010)
+
+Read in `inputsystem.so` (`68637105…`), `launcher.so` (`279807f4…`) and `vguimatsurface.so` (`b1eee93d…`), and
+logged in the running game.
+
+- **The stack reaches nothing there.** Its recompute (`inputsystem.so` `0xffe0`) calls the input system's slots 44
+  (the icon), 46 (capture) and 47 (let go), and all three are empty functions (`0x10710`, `0x10710`, `0x10760`).
+  So the context of `MenuCursor` was on top, and SDL never heard of it.
+- **What decides instead:** the launcher's SDL manager (`CSDLMgr`, vtable `0x49a24`) keeps whether the cursor is
+  visible (`+0x14`). Slot 33 (`0x367f0`) only stores it. After every frame it draws, the engine calls slot 36
+  (`0x36b70`), which gives SDL the state each time: visible is no window grab, relative mode off and
+  `SDL_ShowCursor( 1 )`; hidden is the grab, relative mode with `m_rawinput` 1, and `SDL_ShowCursor( 0 )`. An SDL call of
+  ours would last one frame.
+- **Why it was missing:** only the surface calls slot 33 (`vguimatsurface.so` `0x69c90`), and only when its own cursor
+  changes. With the stock main menu hidden no vgui popup wants the mouse, so the state stayed at hidden. In a level's
+  pause menu the stock one is open under ours, and the cursor showed.
+- **Fix:** when a client screen opens, and in each frame while one is open, `MenuCursor` calls the input system's
+  slot 50 (`0x104d0`), which calls slot 33 with 1. That stores two bytes. The repeat is for a stock menu that closes
+  under a client screen. When the last client screen closes, it asks the surface's slot 56 (`0x6a760`, whether its
+  cursor isn't "none") and calls slot 49 (`0x104b0`, slot 33 with 0) unless a stock menu wants the cursor: the
+  surface wouldn't say it again.
+- **Never pass the stack's icon on:** the input system's table of standard cursors is empty on Linux, and the
+  launcher's slot 34 takes a null cursor as "hide".
+- **Why no test saw it:** hidden runs start the game with `-nomousegrab`, and slot 36 then returns before its SDL calls.
+  `game_test.ps1 -HoldMouse` leaves it out.
+- **Check:** `tests/game/menu_cursor.ps1` reads what SDL says from `p2sr_status` ("SDL: visible, mouse free"). In the same
+  run the X server's own cursor (`XFixesGetCursorImage`) was the 24x24 `left_ptr` in each menu and empty in the level.
+
+##### `ISurface::IsCursorVisible` (slot 56), `IInputSystem::HideCursor` (49) and `ShowCursor` (50)
+
+- **Declared in:** `src/source_sdk/vgui/surface.h` and `src/source_sdk/inputsystem/input_system.h`.
+- **Module:** `vguimatsurface.so` (`VGUI_Surface031`) and `inputsystem.so` (`InputSystemVersion001`), Linux only. The
+  names of 49 and 50 are ours.
+- **Used by:** `src/frontend/menu_cursor.cpp`.
+- **Signature:** n/a, vtable slots.
+- **Risks:** an update that moves the slots. Without one of the two interfaces the menu cursor is unavailable, and
+  `p2sr_status` says why.
+
 #### `IInputStackSystem`: `PushInputContext`, `EnableInputContext`, `SetCursorVisible` and `SetMouseCapture`
 
 - **Declared in:** `src/source_sdk/inputsystem/input_stack.h`.
@@ -349,8 +387,8 @@ test run; hiding its parent covers it whenever it opens.
   - 13 (`0x100e0`): mouse capture (`+6`).
 
   All four end in the same recompute (`0xffe0`), as on Windows. Read and decompiled in IDA
-  (idalib) on a copy: REA's Ghidra provider on this host reads only PE files. Not run in the
-  game on Linux (game launches are stopped on that machine, decisions log 2026-11-30).
+  (idalib) on a copy: REA's Ghidra provider on this host reads only PE files. What the
+  recompute calls does nothing on Linux (above).
 - **How found:** in `vguimatsurface.dll`, `VGUI_Surface031`'s factory gives the surface
   object and its constructor the vtable (`0x100c4ed4`); `CalculateMouseVisible` was matched by
   its popup walk and its calls to slots 55, 64 and 65; its end calls slot 10 of the global

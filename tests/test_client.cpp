@@ -158,7 +158,8 @@ namespace p2sr::tests {
 			std::string status;
 			client.print_status( &collect_line, &status );
 
-			if( status.find( "the user data folder can't be written" ) == std::string::npos ||
+			if( status.find( "active features: allowed" ) == std::string::npos ||
+			    status.find( "the user data folder can't be written" ) == std::string::npos ||
 			    status.find( "run history unavailable" ) == std::string::npos ||
 			    status.find( "frame_limiter" ) == std::string::npos )
 				return false;

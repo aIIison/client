@@ -62,7 +62,7 @@ namespace p2sr::practice {
 
 		// is the tool there at all?
 		if( !m_installed || !m_sources.m_row( m_sources.m_context, row ) ) {
-			std::snprintf( line, sizeof( line ), "[p2sr] %s is switched off or couldn't start in this game session",
+			std::snprintf( line, sizeof( line ), "[p2sr] Can't use %s. The tool is switched off or couldn't start in this game session.",
 			               tool );
 			say( print, context, line );
 
@@ -84,7 +84,7 @@ namespace p2sr::practice {
 		// a guest's game doesn't run the server.
 		if( !on_guest && m_sources.m_state->m_coop_role == coop_role_t::guest ) {
 			std::snprintf( line, sizeof( line ),
-			               "[p2sr] %s is unavailable on a coop guest: the host's game runs the server", tool );
+			               "[p2sr] You can't use %s as a coop guest. The host runs the server.", tool );
 			say( print, context, line );
 
 			return false;
@@ -92,7 +92,7 @@ namespace p2sr::practice {
 
 		// there has to be a map.
 		if( !m_sources.m_state->m_map[ 0 ] || m_sources.m_state->m_loading ) {
-			std::snprintf( line, sizeof( line ), "[p2sr] %s works in a map", tool );
+			std::snprintf( line, sizeof( line ), "[p2sr] Load a map to use %s.", tool );
 			say( print, context, line );
 
 			return false;
