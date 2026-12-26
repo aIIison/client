@@ -155,6 +155,7 @@ namespace p2sr::tests {
 	test_table_t preflight_tests( ) noexcept;
 	test_table_t loading_tests( ) noexcept;
 	test_table_t coop_lobby_tests( ) noexcept;
+	test_table_t lobby_workshop_tests( ) noexcept;
 	test_table_t coop_reset_tests( ) noexcept;
 	test_table_t console_tests( ) noexcept;
 	test_table_t chat_tests( ) noexcept;

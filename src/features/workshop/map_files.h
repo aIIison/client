@@ -19,6 +19,9 @@ namespace p2sr::workshop {
 	// such a name whose file is there, in the game's folders or in the client's own workshop folder.
 	bool map_is_here( const std::string& game_root, const std::string& own_folder, const char* map );
 
+	// the map with this number, "workshop/<number>/<file>", in a folder that holds maps/workshop; empty without one.
+	std::string map_of_number( const std::string& folder, std::uint64_t number );
+
 	struct found_map_t {
 		std::uint64_t m_number{ };  // the file's own, which the folder is named after
 		std::uint64_t m_item{ };    // its page on the Workshop, by the name of the picture beside it; 0 without one

@@ -23,11 +23,19 @@ namespace p2sr {
 		failed,   // creating or joining failed, and m_error says why
 	};
 
-	// what a coop session plays (game/mode): a challenge mode chamber, or the campaign, outside challenge
-	// mode, which the coop fullgame categories run.
+	// what a coop session plays (game/mode): a challenge mode chamber, the campaign, outside challenge
+	// mode, which the coop fullgame categories run, or a workshop map.
 	enum class lobby_mode_t : std::uint8_t {
 		challenge,  // coop_challenge
 		campaign,   // coop
+		workshop,   // coop_community
+	};
+
+	// a map on the Steam Workshop, by its numbers there. 0: unknown.
+	struct workshop_ids_t {
+		std::uint64_t m_item;     // its page
+		std::uint64_t m_file;     // the one in "workshop/<number>/<file>"
+		std::uint64_t m_picture;  // its picture's file
 	};
 
 	struct lobby_state_t {
@@ -38,14 +46,24 @@ namespace p2sr {
 		bool          m_partner;        // a second computer is in the session
 		bool          m_partner_ready;  // the host has the guest's ClientReadyToStart
 		char          m_partner_name[ 64 ];
-		char          m_map[ 64 ];   // game/map
-		char          m_mode[ 32 ];  // game/mode: coop_challenge, coop
+		char          m_map[ 128 ];  // game/map
+		char          m_mode[ 32 ];  // game/mode: coop_challenge, coop, coop_community
 		char          m_error[ 96 ];
+
+		// a workshop map's session.
+		bool           m_partner_listens;  // the host: the guest's game is in the lobby and can be told the map
+		std::int32_t   m_partner_percent;  // how much of the map the partner has; -1 until they say
+		std::uint32_t  m_offers;           // the guest: how often the host named a map
+		workshop_ids_t m_offer;            // the last one
 	};
 
 	// whether the session plays the campaign.
 	inline bool campaign_session( const lobby_state_t& state ) noexcept {
 		return std::strcmp( state.m_mode, "coop" ) == 0;
+	}
+
+	inline bool workshop_session( const lobby_state_t& state ) noexcept {
+		return std::strcmp( state.m_mode, "coop_community" ) == 0;
 	}
 
 	// why the engine dropped this game from a map, as its OnEngineDisconnectReason event says

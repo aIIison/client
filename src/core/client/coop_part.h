@@ -3,6 +3,7 @@
 #include "callback.h"
 #include "chat_takeover.h"
 #include "client.h"
+#include "community_coop_hold.h"
 #include "coop/chat.h"
 #include "coop/coop_link.h"
 #include "coop/coop_lobby_screen.h"
@@ -12,6 +13,7 @@
 #include "match_lobby.h"
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
+#include "workshop/item_query.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -88,6 +90,12 @@ namespace p2sr {
 		MatchLobby::sources_t            match_sources( ) const;
 		void                             partner_gone( disconnect_reason_t reason, const lobby_state_t& before );
 
+		// coop_workshop.cpp: a workshop map in the lobby.
+		void                           connect_workshop( );
+		coop_lobby::workshop_actions_t workshop_actions( ) const;
+		const workshop::item_t*        workshop_answer( float seconds );
+		bool                           play_workshop_solo( const char* map );
+
 		// coop_lobby.cpp: the host swap. client_shutdown.cpp removes its frame listener.
 		void                 host_swap_frame( const frame_event_t& event );
 		coop::swap_actions_t swap_actions( ) const;
@@ -126,6 +134,10 @@ namespace p2sr {
 		// level, for the run-finished panel.
 		recorded_partner::RecordedPartner m_recorded_partner;
 		partner_sync::log_t               m_partner_waits;
+
+		// a workshop map in the lobby: the game's own way through one stands still, and Steam says what it is.
+		CommunityCoopHold   m_community_hold;
+		workshop::ItemQuery m_workshop_item;
 
 		bool m_community_coop{ };  // the game was told that its workshop map is for two
 

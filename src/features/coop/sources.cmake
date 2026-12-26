@@ -6,7 +6,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop/coop_lobby_return.cpp
   src/features/coop/coop_lobby_screen.cpp
   src/features/coop/coop_lobby_view.cpp
+  src/features/coop/coop_lobby_workshop.cpp
   src/features/coop/invite_card.cpp
+  src/features/coop/lobby_workshop.cpp
   src/features/coop/partner_return.cpp
   src/features/coop/progress_reset.cpp
   src/features/coop/coop_link.cpp

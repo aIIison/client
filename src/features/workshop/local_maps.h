@@ -79,6 +79,12 @@ namespace p2sr::workshop {
 		// who made it, known the same way.
 		std::string author( const char* map ) const;
 
+		// all that is known of it: its name, author, picture and page.
+		map_t about( const char* map ) const;
+
+		// the same as file( ), but from the disk now: a map that just came counts, one that was deleted doesn't.
+		std::string file_now( std::uint64_t number ) const;
+
 		// whether it is a map for two players. reads the file of one the folders' last look didn't have.
 		bool coop( const char* map ) const;
 

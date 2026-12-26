@@ -210,10 +210,15 @@ namespace p2sr {
 		// a download that ends now doesn't make room with it.
 		m_workshop_download.played( map );
 
+		// a map for two goes to the lobby, which has Solo Co-op too.
+		const bool lobby = coop_map( map ) && m_client->feature_active( feature_t::coop_lobby );
+		if( lobby && m_client->coop( ).m_coop_lobby.open( map ) )
+			return true;
+
 		return start_checked( menus_callback< &MenusPart::start_workshop_map >, map );
 	}
 
-	// a map for two starts in split screen.
+	// a map for two starts in split screen; with a partner, the coop lobby starts it.
 	bool MenusPart::start_workshop_map( const char* map, const char* ) {
 		if( coop_map( map ) )
 			return end_run_after( m_client->coop( ).start_solo_coop( map ) );

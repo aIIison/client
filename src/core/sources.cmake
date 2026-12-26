@@ -8,6 +8,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client/coop_lobby.cpp
   src/core/client/coop_part.cpp
   src/core/client/coop_partner.cpp
+  src/core/client/coop_workshop.cpp
   src/core/client/demos_commands.cpp
   src/core/client/demos_part.cpp
   src/core/client/demos_play.cpp

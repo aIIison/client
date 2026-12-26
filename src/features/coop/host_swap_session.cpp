@@ -14,7 +14,7 @@ namespace p2sr::coop {
 	}
 
 	// the session the stock "play with a friend" creates: the campaign on "default" (the title picks
-	// the map from the new host's progress), or challenge mode on this chamber.
+	// the map from the new host's progress), or challenge mode or a workshop map on this one.
 	void HostSwap::set_target( ) {
 		const lobby_state_t* lobby     = m_frame.m_lobby;
 		const bool           challenge = lobby && std::strcmp( lobby->m_mode, "coop_challenge" ) == 0;
@@ -24,8 +24,14 @@ namespace p2sr::coop {
 		if( !map || !map[ 0 ] )
 			map = lobby ? lobby->m_map : "";
 
+		const bool own_map = starts_without_case( map, "workshop/" );
+		const bool keeps   = own_map || ( challenge && map[ 0 ] );
+
 		m_mode = challenge ? lobby_mode_t::challenge : lobby_mode_t::campaign;
-		copy_text( m_map, challenge && map[ 0 ] ? map : "default" );
+		if( own_map )
+			m_mode = lobby_mode_t::workshop;
+
+		copy_text( m_map, keeps ? map : "default" );
 	}
 
 	// the host's agreement: the run ends here, then the guest goes.

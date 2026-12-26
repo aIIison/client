@@ -142,6 +142,7 @@ namespace p2sr::tests {
 		    preflight_tests,
 		    loading_tests,
 		    coop_lobby_tests,
+		    lobby_workshop_tests,
 		    coop_reset_tests,
 		    console_tests,
 		    chat_tests,
