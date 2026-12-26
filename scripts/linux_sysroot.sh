@@ -14,3 +14,9 @@ sudo apt-get install -y --no-install-recommends mmdebstrap
 sudo mmdebstrap --architectures=i386 --variant=extract --include=libc6-dev,libstdc++-11-dev \
 	jammy "$folder" http://azure.archive.ubuntu.com/ubuntu
 sudo chown -R "$(id -u):$(id -g)" "$folder"
+
+# libm.so and others are links to /lib, which would lead to the libraries of the system this runs on
+# or to none; then the linker takes the static ones. each now leads to its file in the folder.
+find "$folder" -type l -lname '/*' | while read -r link; do
+	ln -snfr "$folder$(readlink "$link")" "$link"
+done
