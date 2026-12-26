@@ -59,9 +59,15 @@ namespace p2sr {
 		// a client entity by its index; null for none.
 		sdk::C_BaseEntity* entity( std::int32_t index ) const noexcept;
 
+		// one of this client alone too; null for none.
+		sdk::C_BaseEntity* entity_from_handle( std::uint32_t handle ) const noexcept {
+			return m_sources.m_entities ? m_sources.m_entities->GetClientEntityFromHandle( handle ) : nullptr;
+		}
+
 		// a player's entity: online the host is number 1 and the guest 2, in split screen a slot's number is one more.
+		// null when the entity with that number isn't a player, as 2 in a single-player map.
 		sdk::C_Portal_Player* player_entity( std::int32_t number ) const noexcept {
-			return static_cast< sdk::C_Portal_Player* >( entity( number ) );
+			return entity_of_class< sdk::C_Portal_Player >( number );
 		}
 
 		// the local player's entity; null outside a level.
@@ -73,6 +79,20 @@ namespace p2sr {
 		// the player's view: its eye less its origin, and the angles the server sent. false when not known.
 		bool view_offset( vector_t& offset ) const noexcept;
 		bool sent_angles( vector_t& angles ) const noexcept;
+
+		// the entity index of the weapon the player with that number holds; -1 when it isn't known. nothing says that
+		// an entity is there.
+		std::int32_t held_weapon( std::int32_t number ) const noexcept;
+
+		// the entity at index when it is a portal gun, else null.
+		sdk::C_WeaponPortalgun* portal_gun_at( std::int32_t index ) const noexcept {
+			return entity_of_class< sdk::C_WeaponPortalgun >( index );
+		}
+
+		// whether players and their guns can be told from other entities. without it both of the above are null.
+		bool players_known( ) const noexcept {
+			return m_sources.m_entities && sdk::C_Portal_Player::client_class( ) && sdk::C_WeaponPortalgun::client_class( );
+		}
 
 		// the portal gun of the player with that number. false, out untouched, when the fields aren't known.
 		bool portal_gun( std::int32_t number, portal_gun_t& out ) const noexcept;
@@ -120,12 +140,19 @@ namespace p2sr {
 
 		// the entity at index when it is exactly of that class, else null.
 		template < typename entity_t >
-		const entity_t* entity_of_class( std::int32_t index ) const {
+		entity_t* entity_of_class( std::int32_t index ) const noexcept {
+			if( !m_sources.m_entities || !entity_t::client_class( ) )
+				return nullptr;
+
+			// the list doesn't check an index, and the invalid handle's is past every entity.
+			if( index <= 0 || index > m_sources.m_entities->GetHighestEntityIndex( ) )
+				return nullptr;
+
 			sdk::IClientNetworkable* networkable = m_sources.m_entities->GetClientNetworkable( index );
 			if( !networkable || networkable->GetClientClass( ) != entity_t::client_class( ) )
 				return nullptr;
 
-			return static_cast< const entity_t* >( entity( index ) );
+			return static_cast< entity_t* >( entity( index ) );
 		}
 
 		// the entity index of the player that is read: the local one, or p2sr_debug_client_player's slot's.

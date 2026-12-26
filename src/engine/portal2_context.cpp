@@ -33,6 +33,7 @@ namespace p2sr {
 		m_cvar            = engine.get< sdk::ICvar >( );
 		m_engine_client   = engine.get< sdk::IVEngineClient >( );
 		m_model_render    = engine.get< sdk::IVModelRender >( );
+		m_render_view     = engine.get< sdk::IVRenderView >( );
 		m_base_client     = client.get< sdk::IBaseClientDLL >( );
 		m_material_system = materials.get< sdk::IMaterialSystem >( );
 		m_engine_server   = engine.get< sdk::IVEngineServer >( );
@@ -53,6 +54,7 @@ namespace p2sr {
 		m_cvar            = nullptr;
 		m_engine_client   = nullptr;
 		m_model_render    = nullptr;
+		m_render_view     = nullptr;
 		m_base_client     = nullptr;
 		m_material_system = nullptr;
 		m_engine_server   = nullptr;

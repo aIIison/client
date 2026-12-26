@@ -10,6 +10,7 @@
 #include "text.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -42,6 +43,36 @@ namespace p2sr {
 			std::snprintf( out, sizeof( out ), "%.1f %.1f %.1f", static_cast< double >( vector.m_x ),
 			               static_cast< double >( vector.m_y ), static_cast< double >( vector.m_z ) );
 			return out;
+		}
+
+		// how an entity is drawn, for p2sr_debug_fade; -1 is not known.
+		struct render_t {
+			int m_alpha{ -1 };
+			int m_mode{ -1 };
+			int m_fx{ -1 };
+		};
+
+		// as the client received it.
+		render_t received_render( sdk::C_BaseEntity* entity ) noexcept {
+			if( !entity || !sdk::C_BaseEntity::fields( ).render_known( ) )
+				return { };
+
+			return { entity->m_clrRender( )[ 3 ], entity->m_nRenderMode( ), entity->m_nRenderFX( ) };
+		}
+
+		// as the server has it.
+		render_t server_render( const sdk::CBaseEntity* entity ) noexcept {
+			if( !entity )
+				return { };
+
+			const sdk::datamap_t* const                                map    = entity->GetDataDescMap( );
+			const sdk::entity_field_t< std::array< std::uint8_t, 4 > > colour = field_offset( map, "m_clrRender", sdk::FIELD_COLOR32 );
+			const sdk::entity_field_t< std::uint8_t >                  mode   = field_offset( map, "m_nRenderMode", sdk::FIELD_CHARACTER );
+			const sdk::entity_field_t< std::uint8_t >                  effect = field_offset( map, "m_nRenderFX", sdk::FIELD_CHARACTER );
+			if( !colour.known( ) || !mode.known( ) || !effect.known( ) )
+				return { };
+
+			return { colour.of( entity )[ 3 ], mode.of( entity ), effect.of( entity ) };
 		}
 
 		// p2sr_debug_events: one console line per event.
@@ -703,14 +734,20 @@ namespace p2sr {
 		              "Practice only: Solo Co-op's hub has courses 1 to <0-4> alone finished from its next start on, for "
 		              "the running game and only while there is no match session; -1 turns it off.",
 		              &finished_courses_command );
+		commands.add( "p2sr_debug_fade",
+		              "Game tests: fade a player's model on this client, p2sr_debug_fade <0|1> <out|in>; "
+		              "p2sr_debug_fade trace <0|1> prints both players' fades and render fields every frame.",
+		              &fade_command );
 	}
 
 	bool DebugCommands::on( ) const noexcept {
-		return m_draw || m_drive.m_player >= 0 || m_bridge.m_guest.view_slot( ) >= 0;
+		return m_draw || m_drive.m_player >= 0 || m_faded[ 0 ] || m_faded[ 1 ] || m_bridge.m_guest.view_slot( ) >= 0;
 	}
 
 	bool DebugCommands::stop( ) {
-		if( !on( ) && !m_event_level && !m_pause_trace && !m_courses )
+		const bool traces = m_event_level || m_pause_trace || m_fade_trace;
+
+		if( !on( ) && !traces && !m_courses )
 			return false;
 
 		// a driven player gets their own inputs back.
@@ -728,6 +765,15 @@ namespace p2sr {
 		m_bridge.m_guest.read_slot( -1 );
 		set_events( 0 );
 		set_pause_trace( false );
+		m_fade_trace = false;
+
+		// both players come back.
+		for( std::int32_t player = 0; player < 2; ++player ) {
+			if( m_faded[ player ] )
+				m_bridge.set_player_fade( player, true );
+
+			m_faded[ player ] = false;
+		}
 
 		if( m_courses )
 			m_bridge.set_finished_courses( FinishedCourses::off );
@@ -877,6 +923,74 @@ namespace p2sr {
 			console_print( "[p2sr] server player: known %d at %s velocity %s\n", server.m_known ? 1 : 0,
 			               vector_text( server.m_position, place ), vector_text( server.m_velocity, velocity ) );
 		}
+	}
+
+	void DebugCommands::fade_command( const sdk::CCommand& command ) {
+		EngineBridge* bridge = EngineBridge::m_instance;
+		if( !bridge )
+			return;
+
+		DebugCommands&         debug  = bridge->m_debug;
+		const std::string_view first  = command.ArgC( ) == 3 ? command.Arg( 1 ) : "";
+		const std::string_view second = command.ArgC( ) == 3 ? command.Arg( 2 ) : "";
+
+		// the lines; off works in every mode.
+		if( first == "trace" && ( second == "0" || second == "1" ) ) {
+			debug.m_fade_trace = second == "1" && debug.readable( "p2sr_debug_fade" );
+			return;
+		}
+
+		const bool known_player = first == "0" || first == "1";
+		if( !known_player || ( second != "out" && second != "in" ) ) {
+			console_print( "[p2sr] usage: p2sr_debug_fade <0|1> <out|in>, or p2sr_debug_fade trace <0|1>\n" );
+			return;
+		}
+
+		if( !debug.allowed( "p2sr_debug_fade" ) )
+			return;
+
+		// the fade itself.
+		const std::int32_t player = first[ 0 ] - '0';
+		const bool         out    = second == "out";
+		if( !bridge->set_player_fade( player, !out ) ) {
+			console_print( "[p2sr] p2sr_debug_fade: a player can't be faded outside a level; in one, p2sr_status says why\n" );
+			return;
+		}
+
+		debug.m_faded[ player ] = out;
+		debug.print_fade( player );
+	}
+
+	void DebugCommands::trace_fades( ) {
+		if( !m_fade_trace )
+			return;
+
+		print_fade( 0 );
+		print_fade( 1 );
+	}
+
+	// one player's line for tests/game/coop_campaign_fade.ps1: the fade and the alpha it set, then the render fields
+	// that nothing may change, the client's of the player and of its gun and the server's.
+	void DebugCommands::print_fade( std::int32_t player ) const {
+		// what the client received.
+		const CoopGuest&              client = m_bridge.m_guest;
+		const std::int32_t            held   = client.held_weapon( player + 1 );
+		sdk::C_WeaponPortalgun* const gun    = client.portal_gun_at( held );
+		const render_t                model  = received_render( client.player_entity( player + 1 ) );
+		const render_t                weapon = received_render( gun );
+		const bool                    clone  = gun && m_bridge.m_player_fade.installed( ) && gun->clone( );
+
+		// what the server has.
+		const render_t server = server_render( m_bridge.m_server_active ? m_bridge.player_entity( player ) : nullptr );
+
+		const PlayerFade& fade = m_bridge.m_player_fade;
+		console_print( "[p2sr] fade player %d: shown %.3f set %d; received alpha %d mode %d fx %d; server alpha %d "
+		               "mode %d fx %d; demo %d tick %d; weapon %d faded %d alpha %d mode %d fx %d clone %d; worn %d\n",
+		               player, static_cast< double >( fade.shown( player ) ), fade.alpha( player ), model.m_alpha,
+		               model.m_mode, model.m_fx, server.m_alpha, server.m_mode, server.m_fx,
+		               m_bridge.m_game_state->m_demo_playback ? 1 : 0, m_bridge.current_tick( ), gun ? held : -1,
+		               fade.gun( player ), weapon.m_alpha, weapon.m_mode, weapon.m_fx, clone ? 1 : 0,
+		               fade.worn( player ) );
 	}
 
 }

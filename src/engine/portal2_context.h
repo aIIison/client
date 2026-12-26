@@ -6,6 +6,7 @@
 #include "engine/engine_client.h"
 #include "engine/engine_server.h"
 #include "engine/models.h"
+#include "engine/render_view.h"
 #include "engine/sound.h"
 #include "engine/trace.h"
 #include "materialsystem/material_system.h"
@@ -62,6 +63,10 @@ namespace p2sr {
 			return m_model_render;
 		}
 
+		sdk::IVRenderView* render_view( ) const noexcept {
+			return m_render_view;
+		}
+
 		sdk::IBaseClientDLL* base_client( ) const noexcept {
 			return m_base_client;
 		}
@@ -94,6 +99,7 @@ namespace p2sr {
 		sdk::ICvar*             m_cvar{ };
 		sdk::IVEngineClient*    m_engine_client{ };
 		sdk::IVModelRender*     m_model_render{ };
+		sdk::IVRenderView*      m_render_view{ };
 		sdk::IBaseClientDLL*    m_base_client{ };
 		sdk::IMaterialSystem*   m_material_system{ };
 		sdk::IVEngineServer*    m_engine_server{ };

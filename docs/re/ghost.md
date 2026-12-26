@@ -42,9 +42,9 @@ As in the public Alien Swarm SDK: 9 on Windows
 (`0x1006d420`, returns +0x48c), 10 on Linux (`0x993680`, returns +0x478). Those are the pointers that
 SetRenderMode (Windows `0x100703b0`, Linux `0x99cf10`) calls. The normal render mode ignores alpha, so the model gets mode 2.
 
-`IClientAlphaProperty` itself is declared in `src/source_sdk/client/temp_models.h` in the public Alien Swarm SDK's
-order: `SetAlphaModulation` is slot 1 and `SetRenderFX` slot 2, on both systems. Their addresses weren't read;
-`src/engine/world/player_model.cpp` is what calls them.
+It is declared in `C_BaseEntity` (`src/source_sdk/client/entities.h`), as every client entity has it.
+`IClientAlphaProperty` itself is in `src/source_sdk/client/alpha_property.h`; its two slots are in
+[coop_campaign.md](coop_campaign.md).
 
 ### The functions that pose a model
 - **Function:** the player's ragdoll copy: it takes the player's place and starts the animation

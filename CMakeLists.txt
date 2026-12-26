@@ -253,6 +253,7 @@ add_executable(p2sr_tests
   tests/test_mixer_mute.cpp
   tests/test_bridge.cpp
   tests/test_coop_bridge.cpp
+  tests/test_player_fade.cpp
   tests/test_game_config.cpp
   tests/test_held_values.cpp
   tests/test_world_draw.cpp

@@ -207,8 +207,10 @@ namespace p2sr::tests {
 			// a model's fields are its base's but one; the portal's owner has the wrong type; no portal gun is there.
 			sdk::RecvProp  base_props[]{ networked( "m_nModelIndex", sdk::DPT_Int, 0x10 ),
 			                             networked( "m_clrRender", sdk::DPT_Int, 0x14 ),
-			                             networked( "m_iTeamNum", sdk::DPT_Int, 0x18 ) };
-			sdk::RecvTable base{ base_props, 3, nullptr, "DT_BaseEntity", false, false };
+			                             networked( "m_iTeamNum", sdk::DPT_Int, 0x18 ),
+			                             networked( "m_nRenderMode", sdk::DPT_Int, 0x1c ),
+			                             networked( "m_nRenderFX", sdk::DPT_Int, 0x1d ) };
+			sdk::RecvTable base{ base_props, 5, nullptr, "DT_BaseEntity", false, false };
 			sdk::RecvProp  model_props[]{ networked( "baseclass", sdk::DPT_DataTable, 0, &base ),
 			                              networked( "m_nSkin", sdk::DPT_Int, 0x12 ) };
 			sdk::RecvTable model{ model_props, 2, nullptr, "DT_BaseAnimating", false, false };
@@ -227,6 +229,8 @@ namespace p2sr::tests {
 			put( bytes, 0x12, std::uint8_t{ 2 } );
 			put( bytes, 0x14, std::uint32_t{ 0x04030201 } );
 			put( bytes, 0x18, std::int32_t{ 3 } );
+			put( bytes, 0x1c, std::uint8_t{ 4 } );
+			put( bytes, 0x1d, std::uint8_t{ 5 } );
 			put( bytes, 0x20, vector_t{ 1.0f, 2.0f, 3.0f } );
 			put( bytes, 0x2d, std::uint8_t{ 1 } );
 
@@ -235,6 +239,8 @@ namespace p2sr::tests {
 			auto*      animating = reinterpret_cast< sdk::C_BaseAnimating* >( bytes );
 			const bool read      = animating->m_nModelIndex( ) == 298 && animating->m_nSkin( ) == 2 &&
 			                  animating->m_clrRender( )[ 2 ] == 3 && animating->m_iTeamNum( ) == 3 &&
+			                  sdk::C_BaseEntity::fields( ).render_known( ) && animating->m_nRenderMode( ) == 4 &&
+			                  animating->m_nRenderFX( ) == 5 &&
 			                  !sdk::C_BaseAnimating::fields( ).model_known( ) &&
 			                  sdk::C_BaseAnimating::client_class( ) == &models;
 

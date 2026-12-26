@@ -75,6 +75,7 @@ namespace p2sr {
 		m_engine.set_screen_lines( m_screen_lines.get( ) );
 		UiBackend::instance( ).set_screen_lines( m_screen_lines.get( ) );
 		m_engine.set_scene_draw( member_callback< &UiBackend::draw_scene >, &UiBackend::instance( ) );
+		m_engine.set_scene_backdrop( &m_render.scene_backdrop( ) );
 
 		// a test run never writes the player's own config.
 		if( m_client->test_mode( ) )

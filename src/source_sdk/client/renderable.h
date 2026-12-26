@@ -8,6 +8,10 @@
 
 namespace p2sr::sdk {
 
+	// what DrawModel is asked for (studio.h): the model itself, and into a light's shadow map.
+	inline constexpr int STUDIO_RENDER{ 0x1 };
+	inline constexpr int STUDIO_SHADOWDEPTHTEXTURE{ 0x40000000 };
+
 	// what the client draws an entity through. its slots are the same on both compilers (docs/re/viewmodel.md).
 	class IClientRenderable final : public Interface {
 	public:

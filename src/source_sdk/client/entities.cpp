@@ -102,7 +102,11 @@ namespace p2sr::sdk {
 
 	void C_BaseEntity::find_fields( const ClientClass* classes ) noexcept {
 		const RecvTable* table = table_of( find_client_class( classes, "CBaseEntity" ) );
+
 		m_fields.m_iTeamNum    = recv_prop_offset( table, "m_iTeamNum", DPT_Int );
+		m_fields.m_clrRender   = recv_prop_offset( table, "m_clrRender", DPT_Int );
+		m_fields.m_nRenderMode = recv_prop_offset( table, "m_nRenderMode", DPT_Int );
+		m_fields.m_nRenderFX   = recv_prop_offset( table, "m_nRenderFX", DPT_Int );
 	}
 
 	void C_BaseAnimating::find_fields( const ClientClass* classes ) noexcept {
@@ -111,12 +115,12 @@ namespace p2sr::sdk {
 
 		m_fields.m_nSkin           = recv_prop_offset( table, "m_nSkin", DPT_Int );
 		m_fields.m_nModelIndex     = recv_prop_offset( table, "m_nModelIndex", DPT_Int );
-		m_fields.m_clrRender       = recv_prop_offset( table, "m_clrRender", DPT_Int );
 		m_fields.m_flPoseParameter = recv_prop_offset( table, "m_flPoseParameter", DPT_DataTable );
 	}
 
 	void C_Portal_Player::find_fields( const ClientClass* classes ) noexcept {
-		const RecvTable* table = table_of( find_client_class( classes, "CPortal_Player" ) );
+		m_class                = find_client_class( classes, "CPortal_Player" );
+		const RecvTable* table = table_of( m_class );
 
 		// a vector may be networked in parts: its first two numbers and the third, or each alone. the first part is
 		// where it starts.

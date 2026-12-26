@@ -8,6 +8,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/platform/raw_mouse.cpp
   src/platform/present_path.cpp
   src/platform/render_hook.cpp
+  src/platform/scene_backdrop.cpp
   src/platform/vulkan_layer.cpp
   src/platform/vulkan_layer_device.cpp
   src/platform/vulkan_layer_latency.cpp

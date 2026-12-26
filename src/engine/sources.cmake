@@ -10,6 +10,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/bridge/bridge_entities.cpp
   src/engine/bridge/bridge_install.cpp
   src/engine/bridge/bridge_logic.cpp
+  src/engine/bridge/bridge_parts.cpp
   src/engine/bridge/bridge_server.cpp
   src/engine/bridge/bridge_views.cpp
   src/engine/bridge/search_paths.cpp
@@ -40,7 +41,9 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/engine/mod_console.cpp
   src/engine/assets/model_reload.cpp
   src/engine/bridge/online_guest.cpp
+  src/engine/bridge/player_fade.cpp
   src/engine/bridge/string_table_copy.cpp
+  src/engine/world/faded_models.cpp
   src/engine/world/player_model.cpp
   src/engine/assets/sound_mixer.cpp
   src/engine/assets/sound_reload.cpp

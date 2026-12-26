@@ -263,6 +263,10 @@ namespace p2sr {
 		return steam_id_from_player_info( info );
 	}
 
+	std::uint64_t EngineBridge::steam_account_id( ) const noexcept {
+		return m_hooks_removed ? 0 : m_steam_user.steam_id( );
+	}
+
 	std::uint64_t EngineBridge::local_steam_id( ) const noexcept {
 		if( m_hooks_removed )
 			return 0;
@@ -633,6 +637,8 @@ namespace p2sr {
 		// an instant restart: the level ends a few frames before the load, so its demo is closed by then.
 		if( m_restarts && in_map && m_level.loaded( ) ) {
 			end_level( );
+			m_player_fade.level_end( );
+			m_debug.level_end( );
 			m_start_hold.hold( );
 		}
 
@@ -713,6 +719,7 @@ namespace p2sr {
 		follow_recording( trackers.m_demo );
 
 		m_search_paths.savestate_loaded( );
+		m_player_fade.savestate_loaded( );
 
 		// the load kept the held keys as they are; a button it
 		// couldn't keep is as it was at the save, so it goes up.
@@ -830,6 +837,17 @@ namespace p2sr {
 		}
 
 		m_FrameStageNotify.original( client, stage );
+
+		// the game's own render start is over, and nothing is drawn yet.
+		if( stage != sdk::FRAME_RENDER_START )
+			return;
+
+		if( EngineBridge* bridge = active( ) ) {
+			if( const char* const problem = bridge->m_player_fade.frame( ) )
+				bridge->add_problem( problem );
+
+			bridge->m_debug.trace_fades( );
+		}
 	}
 
 	// the game quits: client_shutdown lets the rest of the client (the
@@ -904,6 +922,8 @@ namespace p2sr {
 			bridge->m_restarts = false;
 			bridge->m_start_hold.let_go( );
 			bridge->m_online_guest.level_shutdown( );
+			bridge->m_player_fade.level_end( );
+			bridge->m_debug.level_end( );
 			bridge->m_guest_wait          = { };
 			bridge->m_server_active       = false;
 			bridge->m_server_players[ 0 ] = bridge->m_server_players[ 1 ] = player_state_t{ };
