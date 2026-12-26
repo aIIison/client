@@ -69,12 +69,41 @@ reads as the game's own.
 
 A value outside makes the badge "Run · not legal" with one line per setting ("rate was changed
 from the game's 30000 (the rules ban changing it)", "fps_max is outside the rules (allowed
-30–999)"), and the pre-run check sets it back with one click: the nearest allowed value for a
-range, the game's own for the rest. The tickrate has no button: the line says to start the game
-without `-tickrate`. A setting outside the rules while an attempt or run is played keeps marking
-it after it is set back, like `sv_cheats` (#911), until the next attempt. The values are read when
-Run mode starts and when one is set (the console's change callback, which every `ConVar` change
-goes through), the tickrate as a map comes in; nothing is read per frame.
+30–999)"), and the pre-run check sets it back with one click: to the best value for a run where the
+rules give a range (`fps_max` 999, the movement speeds 175, `cl_mouselook` 1, `cl_showpos`,
+`developer` and `mat_fullbright` 0), to the nearest allowed one for `cl_fov`, which is the player's
+choice, and to the game's own for the rest. The tickrate has no button: the line says to start the
+game without `-tickrate`. The values are read when Run mode starts and when one is set (the
+console's change callback, which every `ConVar` change goes through), the tickrate as a map comes
+in; nothing is read per frame.
+
+**What the badge remembers.** `sv_cheats`, a `host_timescale` other than 1 and a setting outside the
+rules mark the attempt or run they come up in while a map is played (not during a load), and still
+mark it after they are set back (#911). The mark goes with the next attempt or run, with a reset,
+with a map load outside a run, and with a switch of the mode. After a switch the attempt or run
+itself still counts as practice.
+
+Solo Co-op runs keep `sv_cheats` on for the robot switch, which the rules allow in that category
+only. There the badge doesn't count it.
+
+The game keeps a cheat mark of its own: once `sv_cheats` was on, it sends no result of that session
+to the boards. The client clears it when a challenge mode level starts in Run mode with `sv_cheats`
+off, in single player and for a coop host ([docs/re/coop.md](re/coop.md#the-sessions-cheat-mark-849)).
+
+**What each reason on the badge means for the run.** A run that doesn't count is never a PB, and the
+client blocks the game's upload of it. Some reasons only show (`counting_reasons` in
+`src/features/run/run_mode.h`):
+
+| Reason | Badge | The run counts |
+|---|---|---|
+| Practice mode | Practice | no |
+| `sv_cheats` on, `host_timescale` not 1 or a setting outside the rules, now or earlier in the run | Run · not legal | no |
+| a development command used in Run mode, or on when it began | Run · not legal | no |
+| a game started with instant savestates, which replace its memory allocator until it closes | Run · not legal | no |
+| another server plugin, a native mod other than the client's own, or `sv_cheats` or `host_timescale` that can't be read | Run · unverified, with what it is | no |
+| a content mod or a modpack that isn't approved, or a row still **pending** | Run · unverified, with what it is | yes |
+| a development build, whose demos carry the development key | Run · not legal | yes |
+| a scripted test (`-p2sr_test`) | Run · not legal | saved, never uploaded |
 
 Banned commands: every banned game row on the list is a console variable (`vm_debug` is a client
 cheat ConVar, the `net_fake*` rows cheat ConVars, per the game's own help), so setting one is the
@@ -431,6 +460,13 @@ VPK's directory file and each of its archives are files of their own)
 `p2sr_modpacks` prints it for each mounted modpack. A modpack that is on the
 list or supplies nothing but textures on the rules' allowed list (#1338) leaves the badge alone; any other
 mounted in Run mode stays mounted and shows in the badge (`0x25`) as unverified (#1455), and the run still counts.
+The badge goes by what is mounted now: a modpack switched off during a run leaves it, while the demo
+keeps both lists. The rules' 50 MB cap on custom content isn't checked.
+
+*Packs and scripts in the game's own folders.* A pack in `portal2_dlc3` or a later one, or a `.nut`
+script anywhere in the game's folders, is the game's to load. Neither the badge nor the pre-run
+check names it. Every demo lists these files with their checksums (`0x0C`), and that list is where a
+verifier sees them.
 
 *Content mods* (#1758). Every file lists the loaded content mods and the HUD elements of theirs that
 show, and the elements again at the tick they move, hide, show or another layout takes over. An
@@ -528,6 +564,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `hold_viewmodel_fov` | R-cmd (`sar_force_viewmodel_fov`) | none; the gun model only | `tests/game/viewmodel_fov.cfg` | as SAR | allowed |
 | `hide_coop_score` | R-cmd (`sar_disable_coop_score_hud`) | none | `tests/game/coop_hud.cfg` | as SAR | allowed |
 | `hide_sar_chat` | none | none; chat display only | `tests/game/coop_hud.cfg` | messages still arrive | allowed |
+| `chat_takeover` | none | none; chat display only | `test_chat.cpp`, `tests/game/chat.cfg` | the client's chat feed and box in place of the game's; a message goes out as the game's own `say` | allowed |
 | `ugc_download_guard` | R-cmd (`sar_workshop_*` banned) | none; pauses background downloads, plays no workshop map | `tests/game/ugc_download.cfg` | no gameplay effect | allowed |
 | `newer_dxvk` | R-ext, R-asset (no edited binaries) | rendering differences | `tests/game/newer_dxvk.ps1`; the game's own DXVK file is not touched | loaded from the client's folder at start | allowed (maintainer, 2026-12-04) |
 | `modpacks` | R-asset (modpacks are curated) | uncurated assets | `test_modpacks.cpp`, `tests/game/modpacks.ps1`, `tests/game/modpacks_run_mode.cfg`, `tests/game/modpacks_demo.ps1` | any mounts in both modes, except that one with a `.phy` file isn't mounted in Run mode (#1455); in Run mode one not on the moderators' approved list (by content) and not of allowed textures only (`.vtf` at a path on rules.portal2.sr/textures) makes the badge unverified, the run still counts (#1013, #1338, #1455); the moderators approved the loader as it is (#1455); no pack approved by that | allowed; each pack still checked |
@@ -536,7 +573,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `no_viewmodel_shadow` | R-gfx | none; the gun model only | `tests/game/viewmodel.cfg` | the gun receives no shadows | allowed (maintainer, 2026-12-05) |
 | `fix_viewmodel` | R-misc | a gun the level didn't give | `tests/game/viewmodel.cfg` | restores the gun the spawn gives, only when it is missing at level start | allowed |
 | `send_heavy_entities` | R-coop | network advantage | `tests/game/server_fixes.cfg` | sends the same entities sooner; no loss or lag added | allowed |
-| `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected | allowed |
+| `keep_steam_logon` | R-coop | none | `tests/game/server_fixes.cfg` | keeps the partner connected; one whom Steam reports as not logged on is still dropped, as the moderators asked | allowed (2026-12-11) |
 | `prevent_ehm` | R-misc (`sar_prevent_ehm` recommended) | none | `test_fixes.cpp` | as SAR | allowed (maintainer, 2026-12-03) |
 | `no_focus_sleep` | R-cmd (`sar_disable_no_focus_sleep`) | none | `tests/game/no_focus_sleep.cfg` | as SAR | allowed (off by default since #1180) |
 | `frametime_uncap` | R-misc (tickrate) | none; undoes the stock 1 ms floor above 1000 fps | `tests/game/frametime_uncap.cfg` (#579): off 1.88 × real time, on 658 to 660 ticks in 10.97 s | game time = wall time | allowed |
@@ -545,6 +582,7 @@ numbers above include it: game time = wall time within the noise and identical j
 | `custom_crosshair`, `custom_quickhud` | R-hud | none; draws the crosshair and portal indicator only, from the game's own state | `test_crosshair.cpp`, `test_fixes.cpp`, `tests/game/custom_crosshair.cfg`, `tests/game/custom_quickhud.cfg` (#774), `tests/game/crosshair_pictures.cfg` (#781) | the crosshair and portal indicator in the player's style | allowed |
 | `dialogue_mute` | R-cmd (srconfigs' `snd_setmixer <group>VO vol 0.01` and `snd_disable_mixer_duck 1`) | a scene or trigger that waits on a voice line changes | `test_mixer_mute.cpp`, `test_fixes.cpp`, `tests/game/dialogue_mute.cfg` (#1060): sp_a1_intro1's two announcer scenes start and end at the same times with the row off and on | the lines play on at volume 0 and only voice ducking stops; srconfigs' route plays them at 1% and stops every duck and layer, so the effect isn't the same | allowed (maintainer, 2026-12-14) |
 | `viewsnaps` | R-cmd (`sensitivity` and `m_yaw` non-NaN, `m_customaccel` and `m_rawinput` any, `sar_dpi_scale` any: all Functional), R-misc (scripting: one key press, Functional values only, no delay, no Action command) | a snap that moves the view by itself; a load that arms in a fullgame run; values left changed | `test_viewsnaps.cpp` (every srconfigs snap lands within 0.0001°, values finite, kept values exact, the auto divider per axis, the divider the same however reads split the hand), `tests/game/viewsnaps.ps1` (#1286) | a key sets sensitivity, `m_yaw`, `m_customaccel 0`, `m_rawinput 1` and the raw mouse read's count divider, which does what a mouse DPI change does, X and Y apart (see "Viewsnaps" below); the client never sets the view, `setang` or `+left`/`+right`; a load arms only in challenge mode, and only with *Arm when the map loads* on and a key for *Arm next snap*; Reset mouse and a crash put the values back as their own text | allowed (#1396: the divider is held to a mouse DPI change; verifiers haven't ruled on a per-axis one) |
+| `no_minor_angle_decay`, `no_small_angle_decay` | R-cmd (`sar_patch_minor_angle_decay` and `sar_patch_small_angle_decay`, Functional, any value; the banned `sar_patch_major_angle_decay` has no counterpart here) | a view that holds still where the game lets it drift | `tests/game/angle_decay.cfg`: the game's own mouse code, 18000 passes per view (60 s at 300 fps) | at 60 degrees of pitch the game drifts by 0.000206 degrees, with the first row by 0.000008, with the second not at all; the second leaves a pitch under 15 degrees as it is (docs/re/angle_decay.md) | allowed (maintainer, 2026-12-17) |
 | `load_delay` | R-cmd (`sar_load_delay`, Functional, any value) | a wait that changes where a map's clocks are when the players start (what runners use it for) | `tests/game/load_delay.cfg` (#1460): 2000 ms gives one 2050 ms frame gap at the load's end; in split screen the ball's cycle in Bridge Testing stays where it was relative to the start | as SAR: the same sleep at the same point of the load (docs/re/engine_events.md) | allowed |
 | `ss_fullscreen_active` | R-hud | none; shows less (only the controlled robot), the other still plays | `test_fixes.cpp`, `tests/game/splitscreen_fullscreen.cfg` (#772) | split screen shows the controlled robot full screen | allowed |
 
@@ -564,7 +602,7 @@ asked.
 
 | Row | Rule | Risk | How measured | Result | Status |
 |---|---|---|---|---|---|
-| `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode | practice |
+| `savestates` | R-cmd (`sar_teleport` banned) | moves the player | `tests/game/run_mode.cfg`; stamp test: "1 off" | off in Run mode; a game started with instant savestates is never legal, whatever the mode | practice |
 | `teleports` | R-cmd (`sar_teleport` banned) | moves the player | as above | off in Run mode | practice |
 | `noclip` | R-cmd | changes movement | as above; `tests/game/console_binds.cfg` with cheats on | off in Run mode, the game's own command too | practice |
 | `timescale` | R-misc (tickrate) | changes game speed | as above | off in Run mode | practice |
@@ -626,6 +664,18 @@ on Wakeup is timed with its ticks, a pause anywhere else is untimed with none. T
 of every record add up to the run's paused ticks on Wakeup, each pause once, and
 `p2sr_demo_verify` / `demo_validator --report` print that sum, so the timer's time is the demo
 time plus it (`tests/game/demo_pause_records.ps1`).
+
+### Settings without a row of their own
+
+These settings of the client's pages aren't in the feature table. Each sets something the game has.
+
+| Setting | Rule | Why it may stay on in a run |
+|---|---|---|
+| Render scale (`mat_viewportscale`), Intensity (`r_intensity`) and Brightness | R-gfx | any value: they only change how the finished picture is drawn (maintainer, 2026-12-08) |
+| Fullbright (`mat_ambient_light_r`, `_g` and `_b`) | R-cmd (Non-functional, any value) | as srconfigs sets it (maintainer, 2026-12-12) |
+| Slow walk and its speed (`cl_forwardspeed`, `cl_backspeed`, `cl_sidespeed`) | R-cmd (Functional, 0 to 175) | the speed stops at 175, the game's own; the rules check above covers the cvars (maintainer, 2026-12-12) |
+| Always show partner's view (`+remote_view`) | R-cmd (Non-functional) | the game's own picture of the partner's view, kept open (maintainer, 2026-12-09) |
+| Key binds and custom actions | R-script | up to one Action command per press or release is the player's to keep to; the badge doesn't check it, each demo lists every press that ran one (see *Key presses and releases*) |
 
 ## Open questions for the maintainer and verifiers
 

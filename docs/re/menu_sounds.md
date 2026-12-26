@@ -74,8 +74,7 @@ REA evidence is in `research/rea/menu_sounds-584.evidence.json`.
   `UI/menu_countdown.wav` (strings in the binary); `game_sounds_ui.txt` adds `ui/move.wav`
   (`GameUI.ButtonMoveSound`), `ui/back.wav`, `ui/next.wav`, the coop HUD's
   `ui/ui_coop_hud_activate_01.wav` and `ui/ui_coop_hud_deactivate_01.wav`, and the instructor's
-  `ui/beepclear.wav`. The client's picks per action are in `src/ui/ui_sounds.cpp` and
-  the wiki's [Settings](https://github.com/aIIison/client/wiki/Settings) page.
+  `ui/beepclear.wav`. The client's picks per action are in `src/ui/ui_sounds.cpp`.
 - **How found:** the VPK's directory tree listed read only with a small parser (nothing written
   to the game folder), and a text search of the stock binaries for `ui/*.wav` names.
 - **Status:** `verified` (Windows content; the Linux game ships the same VPK).
