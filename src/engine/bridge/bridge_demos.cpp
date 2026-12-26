@@ -15,8 +15,6 @@
 // and the folders demos, run saves and modpacks come from.
 
 namespace p2sr {
-	// SAR may have given the recorder a copy of its method table with functions of its own, so the hooks go into
-	// whatever table it has now, on top of what is there.
 	void EngineBridge::install_demo_recorder( ) {
 		sdk::CDemoRecorder* const* const found    = &sdk::demorecorder;
 		sdk::CDemoRecorder* const        recorder = found ? *found : nullptr;
@@ -26,9 +24,10 @@ namespace p2sr {
 		}
 
 		// all three or none.
-		if( !m_StartRecording.install_on_top_in_object< &StartRecording >( &recorder->StartRecording ) ||
-		    !m_StopRecording.install_on_top_in_object< &StopRecording >( &recorder->StopRecording ) ||
-		    !m_SetSignonState.install_on_top_in_object< &SetSignonState >( &recorder->SetSignonState ) ) {
+		const Module& engine = m_modules.m_engine;
+		if( !m_StartRecording.install< &StartRecording >( &recorder->StartRecording, engine ) ||
+		    !m_StopRecording.install< &StopRecording >( &recorder->StopRecording, engine ) ||
+		    !m_SetSignonState.install< &SetSignonState >( &recorder->SetSignonState, engine ) ) {
 			m_StartRecording.remove( );
 			m_StopRecording.remove( );
 			m_SetSignonState.remove( );

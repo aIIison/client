@@ -312,9 +312,10 @@ namespace p2sr {
 	// then takes every hook out while the game's modules are still loaded.
 	void EngineBridge::hook_levels( ) {
 		sdk::IBaseClientDLL* base_client = m_interfaces.base_client( );
+		const Module&        client      = m_modules.m_client;
 
 		// at quit the hooks come out.
-		if( m_Shutdown.install_on_top_in_object< &Shutdown >( &base_client->Shutdown ) )
+		if( m_Shutdown.install< &Shutdown >( &base_client->Shutdown, client ) )
 			set_hooked( event_t::client_shutdown );
 		else
 			add_problem( "engine bridge: the client's Shutdown couldn't be hooked; hooks stay in at quit and "
@@ -322,9 +323,8 @@ namespace p2sr {
 
 		// a level needs both of its hooks: one without the other goes again.
 		const bool level_init =
-		    m_LevelInitPostEntity.install_on_top_in_object< &LevelInitPostEntity >( &base_client->LevelInitPostEntity );
-		const bool level_end =
-		    m_LevelShutdown.install_on_top_in_object< &LevelShutdown >( &base_client->LevelShutdown );
+		    m_LevelInitPostEntity.install< &LevelInitPostEntity >( &base_client->LevelInitPostEntity, client );
+		const bool level_end = m_LevelShutdown.install< &LevelShutdown >( &base_client->LevelShutdown, client );
 		if( level_init && level_end ) {
 			for( const event_t event :
 			     { event_t::map_loaded, event_t::level_start, event_t::level_end, event_t::restart } )
@@ -378,7 +378,7 @@ namespace p2sr {
 		}
 
 		// once per server tick: players, spawns and the challenge mode timer.
-		if( !m_GameFrame.install_on_top_in_object< &GameFrame >( &game_dll->GameFrame ) ) {
+		if( !m_GameFrame.install< &GameFrame >( &game_dll->GameFrame, m_modules.m_server ) ) {
 			add_problem( "engine bridge: the server's GameFrame couldn't be hooked; every server event is off" );
 			return;
 		}
@@ -407,7 +407,7 @@ namespace p2sr {
 	// the level's start, before its entities spawn: challenge mode for
 	// a coop map's end flags.
 	void EngineBridge::hook_level_init( sdk::IServerGameDLL& game_dll ) {
-		if( !m_LevelInit.install_on_top_in_object< &LevelInit >( &game_dll.LevelInit ) )
+		if( !m_LevelInit.install< &LevelInit >( &game_dll.LevelInit, m_modules.m_server ) )
 			add_problem( "engine bridge: the server's LevelInit couldn't be hooked; a coop map started in challenge "
 			             "mode has no end flags" );
 	}

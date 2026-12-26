@@ -84,8 +84,8 @@ namespace p2sr {
 	// without these hooks toggleconsole leaves the client's console open, but its own close still ends the
 	// pause.
 	bool ConsoleTakeover::hook_close( sdk::IEngineVGui* engine_vgui ) {
-		if( m_HideConsole.install_on_top< &HideConsole >( &engine_vgui->HideConsole, sdk::engine( ) ) &&
-		    m_IsConsoleVisible.install_on_top< &IsConsoleVisible >( &engine_vgui->IsConsoleVisible, sdk::engine( ) ) )
+		if( m_HideConsole.install< &HideConsole >( &engine_vgui->HideConsole, sdk::engine( ) ) &&
+		    m_IsConsoleVisible.install< &IsConsoleVisible >( &engine_vgui->IsConsoleVisible, sdk::engine( ) ) )
 			return true;
 
 		// both or none.
@@ -106,8 +106,8 @@ namespace p2sr {
 		}
 
 		// both hooks or none.
-		if( !m_ShowConsole.install_on_top< &ShowConsole >( &engine_vgui->ShowConsole, sdk::engine( ) ) ||
-		    !m_Activate.install_on_top< &Activate >( &panel->Activate, sdk::client( ) ) ) {
+		if( !m_ShowConsole.install< &ShowConsole >( &engine_vgui->ShowConsole, sdk::engine( ) ) ||
+		    !m_Activate.install< &Activate >( &panel->Activate, sdk::client( ) ) ) {
 			m_Activate.remove( );
 			m_ShowConsole.remove( );
 			fail(

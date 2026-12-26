@@ -202,7 +202,7 @@ namespace p2sr {
 				continue;
 			}
 
-			if( !m_FrameStageNotify.install_on_top_in_object< &FrameStageNotify >( &base_client->FrameStageNotify ) ) {
+			if( !m_FrameStageNotify.install< &FrameStageNotify >( &base_client->FrameStageNotify, client ) ) {
 				add_problem(
 				    "engine bridge: the client's FrameStageNotify couldn't be hooked; every game event is off" );
 				set_state( bridge_state_t::failed );

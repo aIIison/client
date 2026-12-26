@@ -72,9 +72,9 @@ namespace p2sr::savestates::guards {
 			g_decoders = &decoders;
 
 			// destroy first: it must know the decoders before create tracks them.
-			g_hooked = hooks_t::m_DestroyMP3StreamDecoder.install_on_top< &hooks_t::DestroyMP3StreamDecoder >(
+			g_hooked = hooks_t::m_DestroyMP3StreamDecoder.install< &hooks_t::DestroyMP3StreamDecoder >(
 			               &audio->DestroyMP3StreamDecoder, module ) &&
-			           hooks_t::m_CreateMP3StreamDecoder.install_on_top< &hooks_t::CreateMP3StreamDecoder >(
+			           hooks_t::m_CreateMP3StreamDecoder.install< &hooks_t::CreateMP3StreamDecoder >(
 			               &audio->CreateMP3StreamDecoder, module );
 
 			return g_hooked;
