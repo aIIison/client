@@ -102,6 +102,7 @@ namespace p2sr::tests {
 		    cm_finish_tests,
 		    cm_finish_board_tests,
 		    workshop_tests,
+		    workshop_about_tests,
 		    menus_tests,
 		    fullgame_runs_tests,
 		    demos_screen_tests,

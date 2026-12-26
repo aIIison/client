@@ -1,11 +1,14 @@
 #include "sample_workshop.h"
 
 #include "callback.h"
+#include "clock.h"
 #include "display_format.h"
 #include "http.h"
 #include "render/ui_image.h"
 #include "sandbox_common.h"
 #include "text.h"
+#include "workshop/map_details.h"
+#include "workshop/stranger_text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -21,6 +24,13 @@ namespace p2sr::sandbox {
 
 		constexpr std::size_t map_count{ 4000 };
 		constexpr std::size_t maps_a_page{ 50 };
+
+		// Steam's answers take a moment: the details, and then the comments.
+		constexpr int details_frames{ 12 };
+		constexpr int comments_frames{ 24 };
+
+		constexpr std::uint64_t first_number{ 3100000000 };
+		constexpr std::uint64_t number_step{ 7 };
 
 		constexpr const char* first_address = "https://images.steamusercontent.com/ugc/";
 
@@ -45,7 +55,7 @@ namespace p2sr::sandbox {
 
 		map_t make_map( std::size_t index ) {
 			map_t map;
-			map.m_id   = 3100000000 + index * 7;
+			map.m_id   = first_number + index * number_step;
 			map.m_item = map.m_id;
 			map.m_size = static_cast< std::int64_t >( 2 + index * 13 % 90 ) * 1024 * 1024;
 
@@ -73,6 +83,72 @@ namespace p2sr::sandbox {
 			map.m_subscribed = index % 4 == 0;
 
 			return map;
+		}
+
+		// what strangers write about their maps, with Steam's tags, and without.
+		constexpr const char* descriptions[]{
+		    "[h1]Laser Relay Yard[/h1]\n"
+		    "Two rooms, [b]four relays[/b] and one laser that has to be in all of them at once. Nothing here needs a "
+		    "[i]ninja[/i] jump or a portal while you fall: if it feels like it does, there is another way.\n\n"
+		    "[img]https://example.com/picture.png[/img]\n"
+		    "[h2]What is in it[/h2]\n"
+		    "[list]\n[*]Lasers, relays and a single reflection cube\n[*]A light bridge you can turn around\n"
+		    "[*]About [u]15 to 25 minutes[/u] for a first run\n[/list]\n"
+		    "[h2]Changes[/h2]\n"
+		    "[quote]v1.3: the last door can't be skipped any more. Thanks to everyone who reported it![/quote]\n"
+		    "v1.2: the cube comes back when it falls into the acid.\n"
+		    "v1.1: brighter lights in the second room, because half of you didn't see the panel behind the glass.\n\n\n\n\n"
+		    "The music is my own. More maps are in [url=https://example.com/maps]my collection[/url]. "
+		    "Please rate it, and tell me [spoiler]how long the last room took you[/spoiler].",
+		    "",
+		    "A short one. Get the cube, then think again.",
+		    "[b]Unclosed [i]tags [url=https://example.com and [brackets] that are none",
+		    "\xD0\x9C\xD0\xBE\xD1\x81\xD1\x82. \xE3\x83\x9D\xE3\x83\xBC\xE3\x82\xBF\xE3\x83\xAB",
+		};
+
+		constexpr const char* comment_texts[]{
+		    "Great map! The second relay took me ages.",
+		    "Is there a way back to the first room once the bridge is gone? I had to load my last save.\n\n"
+		    "Everything else worked fine.",
+		    "[b]18:42[/b] on my first try, 3:10 on the third",
+		    "nice",
+		    "\xD0\x9E\xD1\x82\xD0\xBB\xD0\xB8\xD1\x87\xD0\xBD\xD0\xB0\xD1\x8F "
+		    "\xD0\xBA\xD0\xB0\xD1\x80\xD1\x82\xD0\xB0",
+		    "<b>{{ comment.text }}</b> &amp; https://example.com/averylongaddresswithoutanyspacesinitwhichhastobreaksomewhere"
+		    "/averylongaddresswithoutanyspacesinitwhichhastobreaksomewhere",
+		};
+
+		// the lists open with the first map; its description is the longest. every third map has no comments.
+		workshop::map_details_t make_details( std::uint64_t item ) {
+			const auto index = static_cast< std::size_t >( ( item - first_number ) / number_step );
+
+			workshop::map_details_t details;
+			details.m_item        = item;
+			details.m_description = workshop::plain_text( descriptions[ index % std::size( descriptions ) ] );
+			details.m_updated     = unix_time( ) - static_cast< std::int64_t >( index % 11 * index % 900 + 3 ) * 24 * 60 * 60;
+			details.m_votes_up    = static_cast< std::uint32_t >( 1204 + index * 37 % 9000 );
+			details.m_votes_down  = static_cast< std::uint32_t >( 41 + index * 13 % 300 );
+			details.m_subscribers = static_cast< std::int64_t >( 18342 + index * 911 % 90000 );
+
+			return details;
+		}
+
+		workshop::map_comments_t make_comments( std::uint64_t item ) {
+			const auto index = static_cast< std::size_t >( ( item - first_number ) / number_step );
+
+			workshop::map_comments_t comments;
+			comments.m_item  = item;
+			comments.m_total = index % 3 == 1 ? 0 : 287;
+
+			for( std::size_t row = 0; row < workshop::shown_comments && comments.m_total > 0; ++row ) {
+				workshop::comment_t comment;
+				comment.m_author  = workshop::clean_line( authors[ ( index + row ) % std::size( authors ) ], "" );
+				comment.m_written = unix_time( ) - static_cast< std::int64_t >( row * row * row ) * 9 * 60 * 60;
+				comment.m_text    = workshop::plain_text( comment_texts[ row % std::size( comment_texts ) ] );
+				comments.m_newest.push_back( std::move( comment ) );
+			}
+
+			return comments;
 		}
 	}
 
@@ -103,6 +179,7 @@ namespace p2sr::sandbox {
 		sources.m_open_folder   = member_callback< &SampleWorkshop::open_folder >;
 		sources.m_subscribe     = member_callback< &SampleWorkshop::subscribe >;
 		sources.m_vote          = member_callback< &SampleWorkshop::vote >;
+		sources.m_read_details  = member_callback< &SampleWorkshop::read_details >;
 		sources.m_context       = this;
 
 		if( !m_screen.install( sources ) )
@@ -119,6 +196,18 @@ namespace p2sr::sandbox {
 			m_screen.show_list( list_t::popular );
 			m_screen.mark( 1 );
 			m_screen.play( );
+		}
+
+		if( m_sample == "voted" ) {
+			m_screen.show_list( list_t::popular );
+			m_screen.mark( 2 );
+			m_screen.vote( workshop::vote_t::down );
+		}
+
+		// neither a description nor comments.
+		if( m_sample == "plain" ) {
+			m_screen.show_list( list_t::popular );
+			m_screen.mark( 1 );
 		}
 
 		// the first map is the client's own, the one after it on this PC the game's.
@@ -142,6 +231,7 @@ namespace p2sr::sandbox {
 			}
 		}
 
+		answer_details( );
 		m_events.dispatch( frame_event_t{ 0, 1.0f / 60.0f, &m_state } );
 	}
 
@@ -291,5 +381,25 @@ namespace p2sr::sandbox {
 		m_screen.set_vote( item, vote );
 
 		return true;
+	}
+
+	void SampleWorkshop::read_details( std::uint64_t item ) {
+		m_asked_item   = item;
+		m_answer_frame = 0;
+	}
+
+	void SampleWorkshop::answer_details( ) {
+		if( m_asked_item == 0 )
+			return;
+
+		++m_answer_frame;
+
+		if( m_answer_frame == details_frames )
+			m_screen.show_details( make_details( m_asked_item ) );
+
+		if( m_answer_frame < comments_frames )
+			return;
+
+		m_screen.show_comments( make_comments( std::exchange( m_asked_item, 0 ) ) );
 	}
 }

@@ -27,25 +27,12 @@
 #include <utility>
 #include <vector>
 
-// the Workshop page: strangers' texts, the lists, the pictures and what the player presses, all without Steam.
+// the Workshop page: the lists, the pictures and what the player presses, all without Steam.
 namespace p2sr::tests {
 	namespace {
 		using namespace workshop;
 
 		// -- the maps --
-
-		bool test_clean_lines( ) {
-			checks_t check;
-
-			check( clean_line( "  Funnel\nVision\t", "none" ) == "Funnel Vision" );
-			check( clean_line( "<b>{{ name }}</b>", "none" ) == "<b>{{ name }}</b>" );
-			check( clean_line( "\xE2\x80\xAEturned\xE2\x80\x8B", "none" ) == "turned" );
-			check( clean_line( "\xD0\x9B\xE3\x83\x9D", "none" ) == "\xD0\x9B\xE3\x83\x9D" );
-			check( clean_line( "cut\xE3", "none" ) == "cut\xEF\xBF\xBD" );
-			check( clean_line( " \n\xE2\x80\x8B ", "none" ) == "none" );
-
-			return check.m_passed;
-		}
 
 		map_t make_map( std::uint64_t id, const char* name, const char* author, const char* file = "" ) {
 			map_t map;
@@ -248,6 +235,7 @@ namespace p2sr::tests {
 			int           m_requests{ };
 			download_t    m_download{ };
 			std::string   m_log;
+			std::string   m_details_log;  // the maps whose details were asked for
 			server_t      m_server;
 			LocalMaps*    m_local{ };  // the maps on this PC, in place of made-up ones
 
@@ -267,6 +255,7 @@ namespace p2sr::tests {
 				sources.m_subscribe     = member_callback< &rig_t::subscribe >;
 				sources.m_vote          = member_callback< &rig_t::vote >;
 				sources.m_read_vote     = member_callback< &rig_t::read_vote >;
+				sources.m_read_details  = member_callback< &rig_t::read_details >;
 				sources.m_context       = this;
 
 				m_screen.set_picture_transport( member_callback< &server_t::answer >, &m_server );
@@ -346,6 +335,10 @@ namespace p2sr::tests {
 
 			void read_vote( std::uint64_t id ) {
 				m_log += "read_vote:" + std::to_string( id ) + ";";
+			}
+
+			void read_details( std::uint64_t id ) {
+				m_details_log += std::to_string( id ) + ";";
 			}
 
 			void frame( float seconds = 0.01f ) {
@@ -918,9 +911,58 @@ namespace p2sr::tests {
 			       read_index( R"({ "maps": { "x": { }, "0": 1 } })" ).empty( );
 		}
 
+		map_details_t make_details( std::uint64_t item, const char* description ) {
+			map_details_t details;
+			details.m_item        = item;
+			details.m_description = description;
+
+			return details;
+		}
+
+		// the card's texts are asked for once the player rests on a map, once for each, and not without Steam.
+		bool test_page_details( ) {
+			rig_t rig;
+			if( !rig.start( ) || !rig.m_screen.open( ) )
+				return false;
+
+			checks_t        check;
+			WorkshopScreen& screen = rig.m_screen;
+
+			// moving past maps asks nothing.
+			for( int step = 0; step < 5; ++step ) {
+				screen.key( ui_key::down );
+				rig.frame( );
+			}
+
+			check( rig.m_details_log.empty( ) && screen.about( ).m_waiting );
+			rig.frame( WorkshopScreen::rest_seconds );
+			rig.frame( WorkshopScreen::rest_seconds );
+			check( rig.m_details_log == "6;" );
+
+			// the answer comes when the player is on the next map already, which doesn't show it.
+			screen.key( ui_key::down );
+			screen.show_details( make_details( 6, "The sixth" ) );
+			screen.show_comments( { 6, 0, {} } );
+			check( !screen.about( ).m_described && !screen.about( ).m_commented );
+
+			// back on it, nothing is asked again.
+			screen.key( ui_key::up );
+			check( text_is( screen.about( ).m_description, "The sixth" ) && screen.about( ).m_commented );
+			rig.frame( WorkshopScreen::rest_seconds );
+			check( rig.m_details_log == "6;" );
+
+			// without Steam.
+			screen.close( );
+			rig.m_missing = "Steam can't be reached.";
+			screen.open( );
+			rig.frame( WorkshopScreen::rest_seconds );
+			check( rig.m_details_log == "6;" && !screen.about( ).m_waiting && !screen.about( ).m_described );
+
+			return check.m_passed;
+		}
+
 		constexpr test_t tests[]{
 		    { "workshop no download", test_no_download },
-		    { "workshop clean lines", test_clean_lines },
 		    { "workshop lists", test_lists },
 		    { "workshop percent", test_percent },
 		    { "workshop picture addresses", test_picture_addresses },
@@ -932,6 +974,7 @@ namespace p2sr::tests {
 		    { "workshop page answers", test_page_answers },
 		    { "workshop page download", test_page_download },
 		    { "workshop page account", test_page_account },
+		    { "workshop page details", test_page_details },
 		    { "workshop page offline", test_page_offline },
 		    { "workshop page return", test_page_return },
 		    { "workshop page next", test_page_next },

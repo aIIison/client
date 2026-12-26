@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "screen_input.h"
+#include "stranger_text.h"
 #include "text.h"
 
 #include <algorithm>
@@ -26,9 +27,6 @@ namespace p2sr::workshop {
 
 		// the rows Page Up and Page Down move by.
 		constexpr std::int32_t page_rows{ 8 };
-
-		// Steam is still busy with the press before, or refused this one.
-		constexpr const char* not_taken{ "Steam didn't take it. Try again in a moment" };
 
 		// longer than a screen takes to fade out.
 		constexpr float fade_seconds{ 0.5f };
@@ -104,6 +102,7 @@ namespace p2sr::workshop {
 		bind.value( "known", m_card.m_known );
 		bind.value( "subscribed", m_card.m_subscribed );
 		bind.value( "vote", m_card.m_vote );
+		m_about.bind( bind );
 
 		// the download.
 		bind.value( "downloading", m_progress.m_running );
@@ -123,6 +122,7 @@ namespace p2sr::workshop {
 		bind.event< &WorkshopScreen::cancel_download >( "cancel_download" );
 		bind.event< &WorkshopScreen::subscribe >( "subscribe" );
 		bind.event< &WorkshopScreen::press_vote >( "vote" );
+		bind.event< &WorkshopScreen::press_file >( "press_file" );
 		bind.event< &WorkshopScreen::request_delete >( "delete" );
 		bind.event< &WorkshopScreen::cancel_delete >( "cancel" );
 		bind.event< &WorkshopScreen::retry >( "retry" );
@@ -181,6 +181,10 @@ namespace p2sr::workshop {
 		if( offline( ) && !held )
 			m_list = static_cast< std::int32_t >( list_t::on_this_pc );
 
+		// what Steam said about a map may be old by now.
+		if( !held )
+			m_about.clear( );
+
 		// a download may have gone on, or ended, since the page was last open.
 		m_searching  = false;
 		m_confirm    = false;
@@ -216,7 +220,7 @@ namespace p2sr::workshop {
 	void WorkshopScreen::show_again( ) {
 		m_failed       = offline( );
 		m_picture_rest = rest_seconds;
-		m_vote_rest    = rest_seconds;
+		m_card_rest    = rest_seconds;
 
 		show_mark( );
 		write_rows( );
@@ -296,8 +300,10 @@ namespace p2sr::workshop {
 		if( rested( m_picture_rest, event.m_frame_time ) )
 			want_pictures( );
 
-		if( rested( m_vote_rest, event.m_frame_time ) )
+		if( rested( m_card_rest, event.m_frame_time ) ) {
 			read_vote( );
+			read_details( );
+		}
 
 		// the download, and a picture that came in.
 		const bool download = watch_download( );
@@ -599,12 +605,12 @@ namespace p2sr::workshop {
 		const map_t*        chosen = map( row );
 		const std::uint64_t id     = chosen ? chosen->m_id : 0;
 
-		// another map: the vote it got is asked for once the player rests on it.
+		// another map: Steam is asked about it once the player rests on it.
 		if( id != m_marked_id ) {
 			m_marked_id   = id;
 			m_confirm     = false;
 			m_card.m_vote = static_cast< std::int32_t >( vote_t::none );
-			m_vote_rest   = chosen ? rest_seconds : 0.0f;
+			m_card_rest   = chosen ? rest_seconds : 0.0f;
 		}
 
 		m_marked = row;
@@ -753,6 +759,14 @@ namespace p2sr::workshop {
 
 	// -- deleting --
 
+	// the one button for the marked map's file: Delete while it is on this PC, else Download.
+	void WorkshopScreen::press_file( ) {
+		if( m_card.m_here )
+			request_delete( );
+		else
+			download( );
+	}
+
 	void WorkshopScreen::request_delete( ) {
 		const map_t* chosen = map( m_marked );
 
@@ -798,91 +812,6 @@ namespace p2sr::workshop {
 			notify( "Map deleted", toast_t::success );
 		else
 			warn( "The map couldn't be deleted" );
-	}
-
-	// -- the player's own account --
-
-	// false, and says why, when Steam can't be asked about this map.
-	bool WorkshopScreen::asks_steam( const map_t* map ) {
-		if( !map )
-			return false;
-
-		if( offline( ) )
-			notify( m_missing, toast_t::info );
-		else if( !map->m_item )
-			notify( "This map's page on the Workshop isn't known", toast_t::info );
-
-		return !offline( ) && map->m_item != 0;
-	}
-
-	void WorkshopScreen::subscribe( ) {
-		const map_t* chosen = map( m_marked );
-
-		if( !asks_steam( chosen ) )
-			return;
-
-		const bool subscribe = !chosen->m_subscribed;
-
-		if( !m_sources.m_subscribe || !m_sources.m_subscribe( m_sources.m_context, chosen->m_item, subscribe ) )
-			warn( not_taken );
-	}
-
-	void WorkshopScreen::press_vote( std::int32_t vote ) {
-		if( vote == static_cast< std::int32_t >( vote_t::up ) || vote == static_cast< std::int32_t >( vote_t::down ) )
-			this->vote( static_cast< vote_t >( vote ) );
-	}
-
-	void WorkshopScreen::vote( vote_t vote ) {
-		const map_t* chosen = map( m_marked );
-
-		// the same vote again changes nothing: Steam takes none back.
-		if( m_card.m_vote == static_cast< std::int32_t >( vote ) || !asks_steam( chosen ) )
-			return;
-
-		if( !m_sources.m_vote || !m_sources.m_vote( m_sources.m_context, chosen->m_item, vote ) )
-			warn( not_taken );
-	}
-
-	// the vote the player gave the marked map before.
-	void WorkshopScreen::read_vote( ) {
-		const map_t* chosen = map( m_marked );
-
-		if( chosen && chosen->m_item && !offline( ) && m_sources.m_read_vote )
-			m_sources.m_read_vote( m_sources.m_context, chosen->m_item );
-	}
-
-	// -- what Steam tells --
-
-	// the row stays in Subscribed until the list is opened again, so a wrong press can be taken back.
-	void WorkshopScreen::set_subscribed( std::uint64_t item, bool subscribed ) {
-		for( map_t& map : m_maps ) {
-			if( map.m_item == item )
-				map.m_subscribed = subscribed;
-		}
-
-		write_card( );
-		publish( );
-	}
-
-	void WorkshopScreen::set_vote( std::uint64_t item, vote_t vote ) {
-		const map_t* chosen = map( m_marked );
-
-		if( !chosen || chosen->m_item != item )
-			return;
-
-		m_card.m_vote = static_cast< std::int32_t >( vote );
-		publish( );
-	}
-
-	void WorkshopScreen::set_author( std::uint64_t author, const std::string& name ) {
-		for( map_t& map : m_maps ) {
-			if( map.m_author_id == author )
-				map.m_author = clean_line( name, "" );
-		}
-
-		write_rows( );
-		write_card( );
-		publish( );
 	}
 
 	void WorkshopScreen::warn( const char* text ) {

@@ -186,6 +186,7 @@ namespace p2sr {
 		menus( ).m_fullgame_menu.remove( );
 		menus( ).m_practice.remove( );
 		menus( ).m_workshop_page.remove( );
+		menus( ).m_workshop_details.remove( );
 		menus( ).m_workshop_download.remove( );
 		menus( ).m_workshop_here.remove( );
 

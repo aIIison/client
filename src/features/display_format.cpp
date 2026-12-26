@@ -4,6 +4,8 @@
 #include "text.h"
 #include "user_data.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace p2sr::display {
@@ -12,6 +14,7 @@ namespace p2sr::display {
 		constexpr std::int64_t minute{ 60 };
 		constexpr std::int64_t hour{ 60 * minute };
 		constexpr std::int64_t day{ 24 * hour };
+		constexpr std::int64_t recently{ 30 * day };
 
 		// in bytes.
 		constexpr std::int64_t kilobyte{ 1024 };
@@ -54,16 +57,25 @@ namespace p2sr::display {
 			std::snprintf( buffer, size, "#%d", static_cast< int >( rank ) );
 	}
 
+	void format_number( std::int64_t number, char* buffer, std::size_t size ) noexcept {
+		char        digits[ 24 ];
+		const int   length = std::snprintf( digits, sizeof( digits ), "%lld", static_cast< long long >( number ) );
+		char        grouped[ 32 ];
+		std::size_t at{ };
+
+		// a comma goes before every third digit from the end.
+		for( int index = 0; index < length; ++index ) {
+			if( index > 0 && ( length - index ) % 3 == 0 && digits[ index - 1 ] != '-' )
+				grouped[ at++ ] = ',';
+
+			grouped[ at++ ] = digits[ index ];
+		}
+
+		copy_text( buffer, size, grouped, at );
+	}
+
 	void format_points( float points, char* buffer, std::size_t size ) noexcept {
-		if( !buffer || size == 0 )
-			return;
-
-		const long whole = std::lround( points );
-
-		if( whole < 1000 )
-			std::snprintf( buffer, size, "%ld", whole );
-		else
-			std::snprintf( buffer, size, "%ld,%03ld", whole / 1000, whole % 1000 );
+		format_number( std::lround( points ), buffer, size );
 	}
 
 	void format_count( std::size_t part, std::size_t whole, char* buffer, std::size_t size ) noexcept {
@@ -123,6 +135,14 @@ namespace p2sr::display {
 			copy_text( buffer, size, "yesterday" );
 		else
 			std::snprintf( buffer, size, "%lld days ago", static_cast< long long >( seconds / day ) );
+	}
+
+	void format_when( std::int64_t unix_time, std::int64_t now, char* buffer, std::size_t size ) noexcept {
+		// the day is the date without its time.
+		if( now - unix_time < recently )
+			format_ago( now - unix_time, buffer, size );
+		else
+			format_date( unix_time, buffer, std::min( size, sizeof( "2024-03-12" ) ) );
 	}
 
 	void format_duration( std::int64_t seconds, char* buffer, std::size_t size ) noexcept {

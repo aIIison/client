@@ -484,6 +484,9 @@ with its own `snprintf`. Feature models fill their bound strings with it; the RM
 - Chamber numbers have two digits: `01`. Ranks have a hash: `#12`. Counts of a whole have
   spaced slashes: `7 / 12`.
 - Numbers and units have a space between them: `45 s`, `12 min`, `1 h 12 min`, `2.4 MB`.
+- Whole numbers have a comma every three digits: `18,342` (`display::format_number`).
+- When others did something (an update, a comment) is `display::format_when`: relative for a month, then the day alone,
+  `2024-03-12`.
 - Dates are `2026-11-30 14:05` (UTC). Recent times are relative: `just now`, `2 min ago`,
   `3 h ago`, `yesterday`, `5 days ago`. When the player did something themselves (an import),
   the date is in their local time: `display::format_local_date`.

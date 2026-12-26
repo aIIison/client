@@ -29,6 +29,9 @@ namespace p2sr::os {
 		constexpr int  curlopt_httpheader{ 10023 };
 		constexpr int  curlopt_headerdata{ 10029 };
 		constexpr int  curlopt_noprogress{ 43 };
+		constexpr int  curlopt_post{ 47 };
+		constexpr int  curlopt_postfieldsize{ 60 };
+		constexpr int  curlopt_postfields{ 10015 };
 		constexpr int  curlopt_followlocation{ 52 };
 		constexpr int  curlopt_maxredirs{ 68 };
 		constexpr int  curlopt_nosignal{ 99 };
@@ -205,8 +208,8 @@ namespace p2sr::os {
 			return 0;
 		}
 
-		// the headers that make the request conditional; null for none.
-		curl_list_t* request_headers( const http_request_t& request ) {
+		// the headers that make the request conditional, and a POST's; null for none.
+		curl_list_t* request_headers( const http_request_t& request, const http_post_t* post ) {
 			curl_list_t* headers{ };
 
 			if( request.m_if_none_match && request.m_if_none_match[ 0 ] ) {
@@ -219,7 +222,17 @@ namespace p2sr::os {
 				headers                = g_curl.m_slist_append( headers, line.c_str( ) );
 			}
 
-			return headers;
+			if( !post )
+				return headers;
+
+			if( post->m_content_type && post->m_content_type[ 0 ] ) {
+				const std::string line = std::string{ "Content-Type: " } + post->m_content_type;
+				headers                = g_curl.m_slist_append( headers, line.c_str( ) );
+			}
+
+			// libcurl first asks whether the server takes a larger body, and waits. without this header it sends it at once,
+			// as WinHTTP does.
+			return g_curl.m_slist_append( headers, "Expect:" );
 		}
 
 		void set_options( curl_handle_t* handle, const http_request_t& request, transfer_t& transfer,
@@ -252,6 +265,13 @@ namespace p2sr::os {
 				g_curl.m_easy_setopt( handle, curlopt_httpheader, headers );
 		}
 
+		// the size as well, so libcurl never reads the body as a C string.
+		void set_body( curl_handle_t* handle, const http_post_t& post ) {
+			g_curl.m_easy_setopt( handle, curlopt_post, 1L );
+			g_curl.m_easy_setopt( handle, curlopt_postfieldsize, static_cast< long >( post.m_body_size ) );
+			g_curl.m_easy_setopt( handle, curlopt_postfields, post.m_body_size ? post.m_body : "" );
+		}
+
 		// how the transfer ended, from libcurl's result and the server's code.
 		void set_status( http_response_t& response, curl_code_t result, bool stopped ) {
 			const std::int32_t code = response.m_code;
@@ -281,44 +301,71 @@ namespace p2sr::os {
 		return loaded( );
 	}
 
+	namespace {
+		// one request: a POST when post isn't null, with the same request in it.
+		http_response_t perform( const http_request_t& request, const http_post_t* post ) {
+			http_response_t response{ };
+
+			if( !request.m_url || !request.m_sink ) {
+				response.m_error = "no url or sink";
+				return response;
+			}
+
+			if( !loaded( ) ) {
+				response.m_status = http_status_t::unavailable;
+				response.m_error  = "libcurl not found";
+
+				return response;
+			}
+
+			curl_handle_t* handle = g_curl.m_easy_init( );
+			if( !handle ) {
+				response.m_error = "curl_easy_init failed";
+				return response;
+			}
+
+			transfer_t transfer{ };
+			transfer.m_request  = &request;
+			transfer.m_response = &response;
+			transfer.m_handle   = handle;
+
+			curl_list_t* const headers = request_headers( request, post );
+			set_options( handle, request, transfer, headers );
+
+			if( post )
+				set_body( handle, *post );
+
+			const curl_code_t result = g_curl.m_easy_perform( handle );
+
+			long code{ };
+			g_curl.m_easy_getinfo( handle, curlinfo_response_code, &code );
+			response.m_code = static_cast< std::int32_t >( code );
+			set_status( response, result, transfer.m_stopped );
+
+			g_curl.m_slist_free_all( headers );
+			g_curl.m_easy_cleanup( handle );
+
+			return response;
+		}
+	}
+
 	http_response_t http_get( const http_request_t& request ) {
-		http_response_t response{ };
+		return perform( request, nullptr );
+	}
 
-		if( !request.m_url || !request.m_sink ) {
-			response.m_error = "no url or sink";
-			return response;
-		}
-
-		if( !loaded( ) ) {
-			response.m_status = http_status_t::unavailable;
-			response.m_error  = "libcurl not found";
+	http_response_t http_post( const http_post_t& post ) {
+		if( post.m_body_size && !post.m_body ) {
+			http_response_t response{ };
+			response.m_error = "no body";
 
 			return response;
 		}
 
-		curl_handle_t* handle = g_curl.m_easy_init( );
-		if( !handle ) {
-			response.m_error = "curl_easy_init failed";
-			return response;
-		}
+		// the conditional headers belong to a GET.
+		http_request_t request      = post.m_request;
+		request.m_if_none_match     = nullptr;
+		request.m_if_modified_since = nullptr;
 
-		transfer_t transfer{ };
-		transfer.m_request  = &request;
-		transfer.m_response = &response;
-		transfer.m_handle   = handle;
-
-		curl_list_t* const headers = request_headers( request );
-		set_options( handle, request, transfer, headers );
-		const curl_code_t result = g_curl.m_easy_perform( handle );
-
-		long code{ };
-		g_curl.m_easy_getinfo( handle, curlinfo_response_code, &code );
-		response.m_code = static_cast< std::int32_t >( code );
-		set_status( response, result, transfer.m_stopped );
-
-		g_curl.m_slist_free_all( headers );
-		g_curl.m_easy_cleanup( handle );
-
-		return response;
+		return perform( request, &post );
 	}
 }

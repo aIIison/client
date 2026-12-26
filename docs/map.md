@@ -239,9 +239,12 @@ to the first input that ends the map (`read_sign( )` in `workshop_end.cpp`). It 
 own, and `FinishScreen` (`workshop_finish.cpp`) shows it over the paused map, before the map's own exit fades to black
 ([re/frontend.md](re/frontend.md), "The end of a workshop map").
 
-The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`). It holds the list it shows and gets everything from
-outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
-([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Play goes through
+The Workshop page is `WorkshopScreen` (`workshop_screen.cpp`; what it shows in `workshop_view.cpp`, subscriptions, votes
+and Steam's other answers in `workshop_account.cpp`). It holds the list it shows and gets everything from outside through `page_sources_t`: `SteamLists` (`steam_lists.cpp`) asks Steam for the lists, votes and subscriptions
+([re/steam_ugc.md](re/steam_ugc.md)), and `Pictures` (`workshop_pictures.cpp`) loads the rows' pictures on its workers. Once the player rests on a map,
+`SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
+comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
+`stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
 `RunPart::start_map`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
 
 Behind the page lies the marked map's picture, blurred and with its light parts dimmed (`picture_behind( )` in

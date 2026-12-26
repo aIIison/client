@@ -7,6 +7,7 @@
 #include "menus/screen_shared.h"
 #include "ui.h"
 #include "ui_bind.h"
+#include "workshop/map_about.h"
 #include "workshop/workshop_maps.h"
 #include "workshop/workshop_pictures.h"
 
@@ -76,6 +77,12 @@ namespace p2sr::workshop {
 		bool ( *m_subscribe )( void* context, std::uint64_t item, bool subscribe ){ };
 		bool ( *m_vote )( void* context, std::uint64_t item, vote_t vote ){ };
 		void ( *m_read_vote )( void* context, std::uint64_t item ){ };
+
+		// -- what the card says about the marked map --
+
+		// asks for it by its map_t::m_item. the details come with show_details, or fail_details says that they don't, and the
+		// comments with show_comments, if they come.
+		void ( *m_read_details )( void* context, std::uint64_t item ){ };
 
 		void* m_context{ };
 	};
@@ -156,7 +163,15 @@ namespace p2sr::workshop {
 
 		void set_subscribed( std::uint64_t item, bool subscribed );
 		void set_vote( std::uint64_t item, vote_t vote );
+
+		// the name of a map's author, or of someone who commented.
 		void set_author( std::uint64_t author, const std::string& name );
+
+		// what m_read_details asked for.
+		void show_details( map_details_t details );
+		void show_comments( map_comments_t comments );
+		void fail_details( std::uint64_t item );
+
 		void tell_deleted( bool deleted );
 		void warn( const char* text );
 
@@ -177,6 +192,9 @@ namespace p2sr::workshop {
 		void cancel_download( );
 		void subscribe( );
 		void vote( vote_t vote );
+
+		// the card's button for the map's file: Delete while it is on this PC, else Download.
+		void press_file( );
 
 		// one step: ask, then delete. for a map in the game's folder the second one opens that folder.
 		void request_delete( );
@@ -243,6 +261,11 @@ namespace p2sr::workshop {
 
 		const card_t& card( ) const noexcept {
 			return m_card;
+		}
+
+		// the card's facts, description and comments.
+		const MapAbout::shown_t& about( ) const noexcept {
+			return m_about.shown( );
 		}
 
 		// whether Delete waits for its second press.
@@ -318,6 +341,7 @@ namespace p2sr::workshop {
 
 		bool asks_steam( const map_t* map );
 		void read_vote( );
+		void read_details( );
 
 		bool offline( ) const noexcept {
 			return m_missing[ 0 ] != '\0';
@@ -342,7 +366,7 @@ namespace p2sr::workshop {
 		// what waits for the player to rest: seconds left; 0 or less: nothing waits.
 		float m_search_rest{ };
 		float m_picture_rest{ };
-		float m_vote_rest{ };
+		float m_card_rest{ };
 
 		// closed: seconds until its picture is gone from the display.
 		float m_fade_rest{ };
@@ -381,6 +405,7 @@ namespace p2sr::workshop {
 		// bound: the card and the download. the marked map by its number: a search moves its row.
 		std::uint64_t m_marked_id{ };
 		card_t        m_card{ };
+		MapAbout      m_about;
 		bool          m_confirm{ };
 		progress_t    m_progress{ };
 

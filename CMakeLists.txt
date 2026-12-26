@@ -328,6 +328,7 @@ add_executable(p2sr_tests
   tests/test_cm_finish.cpp
   tests/test_cm_finish_board.cpp
   tests/test_workshop.cpp
+  tests/test_workshop_about.cpp
   tests/test_menus.cpp
   tests/test_fullgame_runs.cpp
   tests/test_demos_screen.cpp

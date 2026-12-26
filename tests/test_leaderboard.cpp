@@ -501,24 +501,36 @@ namespace p2sr::tests {
 			*cancel = true;
 		}
 
+		// whether the headers are there, and as much after them as they say.
+		bool whole_request( const std::string& request ) {
+			const std::size_t end = request.find( "\r\n\r\n" );
+			if( end == std::string::npos )
+				return false;
+
+			const std::string length_header = "Content-Length: ";
+			const std::size_t length        = request.find( length_header );
+			const std::size_t size          = length < end ? std::stoul( request.substr( length + length_header.size( ) ) ) : 0;
+
+			return request.size( ) >= end + 4 + size;
+		}
+
 		// a server on this machine for one request: once it has the request it sends reply, and closes the connection if
 		// asked to. an empty reply never answers.
 		void answer_once( livesplit_socket_t listener, const std::string* reply, bool closes,
-		                  livesplit_socket_t* connection ) {
+		                  livesplit_socket_t* connection, std::string* request ) {
 			for( int step = 0; step < 500 && *connection == LIVESPLIT_NO_SOCKET; ++step ) {
 				*connection = livesplit_os_accept( listener );
 				livesplit_os_sleep( 10 );
 			}
 
 			// the whole request first.
-			std::string request;
-			for( int step = 0; step < 500 && request.find( "\r\n\r\n" ) == std::string::npos; ++step ) {
+			for( int step = 0; step < 500 && !whole_request( *request ); ++step ) {
 				char               buffer[ 512 ];
 				const std::int32_t received = livesplit_os_receive( *connection, buffer, sizeof( buffer ) );
 				if( received < 0 )
 					return;
 
-				request.append( buffer, static_cast< std::size_t >( received ) );
+				request->append( buffer, static_cast< std::size_t >( received ) );
 				livesplit_os_sleep( 10 );
 			}
 
@@ -533,12 +545,13 @@ namespace p2sr::tests {
 		struct local_answer_t {
 			os::http_response_t       m_response;
 			std::string               m_body;
+			std::string               m_request;  // as the server got it
 			std::chrono::milliseconds m_waited{ };
 		};
 
 		// one real request to such a server. a request that is to be cancelled is, shortly after its start; for any other
-		// the server closes the connection after its reply.
-		local_answer_t ask_local_server( const std::string& reply, bool cancelled ) {
+		// the server closes the connection after its reply. with a form it is a POST.
+		local_answer_t ask_local_server( const std::string& reply, bool cancelled, const std::string& form = "" ) {
 			local_answer_t           out;
 			const livesplit_socket_t listener   = livesplit_os_listen( "127.0.0.1", 0 );
 			livesplit_socket_t       connection = LIVESPLIT_NO_SOCKET;
@@ -555,10 +568,14 @@ namespace p2sr::tests {
 
 			// ask, with the server and the cancel on threads of their own.
 			const auto  start = std::chrono::steady_clock::now( );
-			std::thread server{ &answer_once, listener, &reply, !cancelled, &connection };
+			std::thread server{ &answer_once, listener, &reply, !cancelled, &connection, &out.m_request };
 			std::thread quit{ &cancel_soon, &cancel };
 
-			out.m_response = os::http_get( request );
+			if( form.empty( ) )
+				out.m_response = os::http_get( request );
+			else
+				out.m_response = os::http_post( { request, "application/x-www-form-urlencoded", form.data( ), form.size( ) } );
+
 			out.m_waited =
 			    std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now( ) - start );
 
@@ -583,6 +600,33 @@ namespace p2sr::tests {
 			return answer.m_response.m_status == os::http_status_t::ok && answer.m_response.m_code == 200 &&
 			       answer.m_response.m_etag == "\"one\"" && answer.m_response.m_received == body.size( ) &&
 			       answer.m_body == body;
+		}
+
+		// a POST sends its body as it is, zeros too, with its type and size, and is answered like a GET.
+		bool test_http_post( ) {
+			if( !os::http_available( ) || !livesplit_os_startup( ) )
+				return true;
+
+			const std::string    form( "steamid=1&\0count=10", 19 );
+			const std::string    reply  = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ndone";
+			const local_answer_t answer = ask_local_server( reply, false, form );
+			livesplit_os_cleanup( );
+
+			const std::string& request = answer.m_request;
+			const std::size_t  end     = request.find( "\r\n\r\n" );
+
+			checks_t check;
+			check( answer.m_response.m_status == os::http_status_t::ok && answer.m_body == "done" );
+			check( request.rfind( "POST / HTTP/1.1\r\n", 0 ) == 0 && request.substr( end + 4 ) == form );
+			check( request.find( "Content-Type: application/x-www-form-urlencoded\r\n" ) < end );
+			check( request.find( "Content-Length: 19\r\n" ) < end );
+
+			// a size without a body isn't sent.
+			os::http_post_t broken{ };
+			broken.m_body_size = 1;
+			check( os::http_post( broken ).m_error == "no body" );
+
+			return check.m_passed;
 		}
 
 		// a body as Content-Encoding: gzip has it, here without making it smaller.
@@ -675,6 +719,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "http answer", test_http_answer },
+		    { "http post", test_http_post },
 		    { "http ending", test_http_ending },
 		    { "http cancel while waiting", test_http_cancel_while_waiting },
 		    { "json values", test_json_values },

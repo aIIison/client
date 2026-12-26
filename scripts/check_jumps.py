@@ -57,6 +57,7 @@ SCREENS = """
 --workshop empty
 --workshop offline
 --workshop download
+--workshop voted
 --menu
 --mods
 --custom-actions edit

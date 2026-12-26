@@ -51,9 +51,13 @@ namespace p2sr {
 		                   "workshop maps can't be downloaded: Steam's library lacks a function" );
 
 		// without them the page still shows the maps on this PC, and says that Steam can't be reached.
-		const bool lists = m_workshop_lists.install( m_workshop_page, m_workshop_here, workshop::find_steam_functions( ) );
+		const workshop::steam_functions_t steam = workshop::find_steam_functions( );
+		const bool                        lists = m_workshop_lists.install( m_workshop_page, m_workshop_here, steam );
 
 		m_client->require( lists, "the Workshop page has no lists: Steam's library lacks a function" );
+
+		if( lists )
+			m_workshop_details.install( m_workshop_page, m_workshop_lists, steam );
 	}
 
 	void MenusPart::connect_workshop_maps( ) {
@@ -92,6 +96,7 @@ namespace p2sr {
 		sources.m_subscribe     = menus_callback< &MenusPart::m_workshop_lists, &lists_t::subscribe >;
 		sources.m_vote          = menus_callback< &MenusPart::m_workshop_lists, &lists_t::vote >;
 		sources.m_read_vote     = menus_callback< &MenusPart::m_workshop_lists, &lists_t::read_vote >;
+		sources.m_read_details  = menus_callback< &MenusPart::m_workshop_details, &workshop::SteamDetails::read >;
 
 		return sources;
 	}
@@ -188,10 +193,12 @@ namespace p2sr {
 	void MenusPart::tick_workshop( float seconds ) {
 		m_workshop_here.tick( );
 		m_workshop_lists.tick( seconds );
+		m_workshop_details.tick( seconds );
 	}
 
 	void MenusPart::stop_workshop( ) {
 		m_workshop_lists.stop( );
+		m_workshop_details.stop( );
 		m_workshop_here.stop( );
 	}
 

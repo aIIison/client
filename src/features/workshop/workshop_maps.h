@@ -77,10 +77,6 @@ namespace p2sr::workshop {
 	// how much of a download is there, in whole percent.
 	std::int32_t download_percent( const download_t& download ) noexcept;
 
-	// a text from a stranger as one line: no control characters, nothing that turns the direction of what follows, no
-	// broken bytes. instead when nothing is left.
-	std::string clean_line( const std::string& text, const char* instead );
-
 	// adds a page's maps with clean texts, without those already there: a list moves on between two pages.
 	void add_maps( std::vector< map_t >& maps, std::vector< map_t > page );
 

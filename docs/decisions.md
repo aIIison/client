@@ -24,10 +24,20 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · The Workshop page's card tells what a map is
+**Decision:** the marked map's card shows more than its name: the author's description, the facts Steam has about the map,
+and what players wrote under it. The player's own thumbs down is orange, so it can't be taken for the blue thumbs up.
+**Means:** rating, votes, subscribers and the last update stand beside the PB and the size; the description and the ten
+newest comments scroll under the buttons. Steam is asked once the player rests on a map, and nothing about the player is
+sent. Strangers' texts show as plain text, and their links are never opened. The comments come from an address Valve
+doesn't document ([re/steam_ugc.md](re/steam_ugc.md)), so they may be missing without anything else suffering.
+`os/http.h` gained `http_post` for them, as approved in issue 939.
+
 ### 2026-12-26 · maintainer · Workshop maps show their picture behind the page and the load, and can be deleted
 **Decision:** the Workshop page has the marked map's own picture behind it, blurred like the chambers' on the other pages,
 and a workshop map's loading screen shows it too, with the author's name under the map's instead of its file. A map
-without a picture gets a chamber's. Maps can be deleted from the page, with the same second step as a demo.
+without a picture gets a chamber's. Maps can be deleted from the page, with the same second step as a demo; Delete takes
+the place of Download once a map is on this PC.
 **Means:** light parts of a picture are dimmed, so text over an all white one still reads. The client saves the picture of
 a map it downloads beside it. Only the client's own downloads are deleted, with their picture; PBs, demos and names stay.
 For a map in the Portal 2 folder, which the client never changes, the second step opens the folder instead.

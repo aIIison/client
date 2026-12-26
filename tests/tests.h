@@ -115,6 +115,7 @@ namespace p2sr::tests {
 	test_table_t cm_finish_tests( ) noexcept;
 	test_table_t cm_finish_board_tests( ) noexcept;
 	test_table_t workshop_tests( ) noexcept;
+	test_table_t workshop_about_tests( ) noexcept;
 	test_table_t menus_tests( ) noexcept;
 	test_table_t fullgame_runs_tests( ) noexcept;
 	test_table_t demos_screen_tests( ) noexcept;

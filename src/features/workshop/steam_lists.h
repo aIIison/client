@@ -1,8 +1,9 @@
 #pragma once
 
 #include "local_maps.h"
-#include "steam/steam_ugc.h"
 #include "steam_call.h"
+#include "steam_functions.h"
+#include "steam_names.h"
 #include "workshop_maps.h"
 
 #include <cstdint>
@@ -16,50 +17,6 @@
 namespace p2sr::workshop {
 	class WorkshopScreen;
 
-	// Steam's functions, as its library exports them. tests pass their own.
-	struct steam_functions_t {
-		// the interfaces: null without Steam.
-		decltype( &sdk::SteamUGC )     m_ugc{ };
-		decltype( &sdk::SteamUser )    m_user{ };
-		decltype( &sdk::SteamFriends ) m_friends{ };
-
-		// the player and the authors.
-		decltype( &sdk::ISteamUser::BLoggedOn )                 m_logged_on{ };
-		decltype( &sdk::ISteamUser::GetSteamID )                m_steam_id{ };
-		decltype( &sdk::ISteamFriends::RequestUserInformation ) m_ask_name{ };
-		decltype( &sdk::ISteamFriends::GetFriendPersonaName )   m_name{ };
-
-		// asking for a page of a list.
-		decltype( &sdk::ISteamUGC::CreateQueryUserUGCRequest )    m_query_player{ };
-		decltype( &sdk::ISteamUGC::CreateQueryAllUGCRequestPage ) m_query_all{ };
-		decltype( &sdk::ISteamUGC::CreateQueryUGCDetailsRequest ) m_query_items{ };
-		decltype( &sdk::ISteamUGC::AddRequiredTag )               m_require_tag{ };
-		decltype( &sdk::ISteamUGC::AddExcludedTag )               m_exclude_tag{ };
-		decltype( &sdk::ISteamUGC::SetSearchText )                m_search{ };
-		decltype( &sdk::ISteamUGC::SetRankedByTrendDays )         m_trend_days{ };
-		decltype( &sdk::ISteamUGC::SendQueryUGCRequest )          m_send{ };
-
-		// reading it.
-		decltype( &sdk::ISteamUGC::GetQueryUGCResult )      m_read{ };
-		decltype( &sdk::ISteamUGC::GetQueryUGCPreviewURL )  m_read_picture{ };
-		decltype( &sdk::ISteamUGC::ReleaseQueryUGCRequest ) m_release{ };
-
-		// the player's own account.
-		decltype( &sdk::ISteamUGC::GetNumSubscribedItems ) m_subscribed_count{ };
-		decltype( &sdk::ISteamUGC::GetSubscribedItems )    m_subscribed{ };
-		decltype( &sdk::ISteamUGC::SubscribeItem )         m_subscribe{ };
-		decltype( &sdk::ISteamUGC::UnsubscribeItem )       m_unsubscribe{ };
-		decltype( &sdk::ISteamUGC::SetUserItemVote )       m_vote{ };
-		decltype( &sdk::ISteamUGC::GetUserItemVote )       m_read_vote{ };
-
-		// how the answers come.
-		decltype( &sdk::SteamAPI_RegisterCallResult )   m_wait{ };
-		decltype( &sdk::SteamAPI_UnregisterCallResult ) m_forget{ };
-	};
-
-	// null where Steam's library doesn't have one.
-	steam_functions_t find_steam_functions( );
-
 	class SteamLists {
 	public:
 		static constexpr std::int32_t page_size{ 50 };
@@ -70,10 +27,6 @@ namespace p2sr::workshop {
 
 		// after this long no answer comes any more.
 		static constexpr float answer_seconds{ 20.0f };
-
-		// an author's name is looked for this often, and this many times.
-		static constexpr float        name_seconds{ 0.5f };
-		static constexpr std::int32_t name_tries{ 20 };
 
 		SteamLists( ) = default;
 		~SteamLists( );
@@ -105,18 +58,17 @@ namespace p2sr::workshop {
 		// nothing is waited for any more. a vote or a subscription on its way still happens.
 		void stop( );
 
+		// for the names of others.
+		SteamNames& names( ) noexcept {
+			return m_names;
+		}
+
 	private:
 		using list_answer_t      = sdk::SteamUGCQueryCompleted_t;
 		using subscribe_answer_t = sdk::RemoteStorageSubscribePublishedFileResult_t;
 		using remove_answer_t    = sdk::RemoteStorageUnsubscribePublishedFileResult_t;
 		using vote_answer_t      = sdk::SetUserItemVoteResult_t;
 		using own_vote_answer_t  = sdk::GetUserItemVoteResult_t;
-
-		// an author whose name Steam doesn't have yet.
-		struct author_t {
-			std::uint64_t m_id;
-			std::int32_t  m_tries;
-		};
 
 		// a list.
 		std::uint64_t make_query( const request_t& request ) const;
@@ -127,9 +79,6 @@ namespace p2sr::workshop {
 		void          fail_page( std::string problem );
 		void          read_page( std::vector< map_t >& maps );
 		map_t         read_map( std::uint64_t query, std::uint32_t index );
-		std::string   author_name( std::uint64_t author ) const;
-		void          await_author( std::uint64_t author );
-		void          watch_names( float seconds );
 
 		// the names of the maps on this PC.
 		void name_local_maps( float seconds );
@@ -154,6 +103,7 @@ namespace p2sr::workshop {
 		steam_functions_t m_steam{ };
 		WorkshopScreen*   m_page{ };  // null while a function is missing
 		LocalMaps*        m_here{ };
+		SteamNames        m_names;
 
 		// the question for a page that is open, and how it was answered.
 		std::uint64_t              m_query{ sdk::no_ugc_handle };
@@ -182,8 +132,6 @@ namespace p2sr::workshop {
 
 		std::vector< std::uint64_t > m_subscriptions;  // sorted
 		bool                         m_subscriptions_read{ };
-		std::vector< author_t >      m_authors;
-		float                        m_name_rest{ };
 
 		// the player's press; one at a time.
 		float                           m_press_waited{ };

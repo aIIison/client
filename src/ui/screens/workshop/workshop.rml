@@ -16,7 +16,10 @@
 		place (row.index), 56dp apart. marked is the row the card shows.
 		note is what an empty list says, failed whether Retry shows under it,
 		and missing why Steam's lists aren't there. pictured is off while a
-		picture fades out. A map's texts are a stranger's: bound as text only.
+		picture fades out. The card's facts, description and comments come a
+		little after the player rests on a map (map_about.h); about_turn counts
+		up when they are another map's. A map's texts are a stranger's: bound
+		as text only, and an address in them is never opened.
 		confirm is the Delete step, and ours whether the client may delete the
 		map, else its folder opens. The marked map's picture sits behind it all
 		(backdrop).
@@ -126,11 +129,13 @@
 			white-space: nowrap;
 		}
 
+		/* two rows of three, so that no fact moves from map to map. */
 		.facts {
-			gap: 48dp;
+			gap: 16dp;
 		}
 
 		.facts .stat {
+			flex: 1 1 0dp;
 			align-items: flex-start;
 		}
 
@@ -179,6 +184,18 @@
 			align-items: center;
 		}
 
+		/* Download, or Delete for a map that is on this PC: they lie on each other, so one fades into the other. */
+		.file-button {
+			position: relative;
+			width: 132dp;
+		}
+
+		.file-button .reveal {
+			position: absolute;
+			left: 0;
+			right: 0;
+		}
+
 		/* as wide with either word. */
 		.subscribe-word {
 			display: inline-block;
@@ -189,6 +206,82 @@
 		.button.vote.on img,
 		.button.vote.on:hover img {
 			image-color: #5B9DFF;
+		}
+
+		.button.vote.down.on img,
+		.button.vote.down.on:hover img {
+			image-color: #FF9A4D;
+		}
+
+		/* what is under the buttons scrolls by itself. the line above it stays while a page turns. */
+		.about-box {
+			flex: 1 1 0dp;
+			min-height: 0dp;
+			border-top: 1dp #FFFFFF12;
+		}
+
+		.about {
+			flex: 1 1 0dp;
+			min-height: 0dp;
+			padding: 18dp 14dp 0dp 0dp;
+			overflow-y: auto;
+		}
+
+		.long-text {
+			display: block;
+			white-space: pre-line;
+			line-height: 20dp;
+			word-break: break-word;
+		}
+
+		/* only an answer that takes long is waited for in words. */
+		@keyframes appear-late {
+			0%, 85% {
+				opacity: 0;
+			}
+			100% {
+				opacity: 1;
+			}
+		}
+
+		.long-text.waiting {
+			animation: 0.8s linear appear-late;
+		}
+
+		.comments {
+			display: block;
+			margin-top: 20dp;
+		}
+
+		.comments-head {
+			gap: 10dp;
+			align-items: baseline;
+			margin-bottom: 12dp;
+		}
+
+		.comment {
+			padding: 12dp 0dp;
+			border-top: 1dp #FFFFFF12;
+		}
+
+		.comment-head {
+			gap: 10dp;
+			align-items: baseline;
+			margin-bottom: 4dp;
+		}
+
+		.comment-author {
+			flex: 0 1 auto;
+			min-width: 0dp;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			font-size: 13dp;
+			font-weight: 600;
+		}
+
+		.comment-written {
+			flex-shrink: 0;
 		}
 
 		@media (max-aspect-ratio: 3/2) {
@@ -276,9 +369,17 @@
 				</div>
 			</div>
 
-			<div class="row facts">
-				<div class="stat small"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="pb == '—'">{{ pb }}</div></div>
-				<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-empty="file_size == '—'">{{ file_size }}</div></div>
+			<div class="column facts">
+				<div class="row">
+					<div class="stat small"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="pb == '—'">{{ pb }}</div></div>
+					<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-empty="file_size == '—'">{{ file_size }}</div></div>
+					<div class="stat small"><div class="stat-label">Updated</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="updated == '—'">{{ updated }}</page-turn></div>
+				</div>
+				<div class="row">
+					<div class="stat small"><div class="stat-label">Rating</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="rating == '—'">{{ rating }}</page-turn></div>
+					<div class="stat small"><div class="stat-label">Votes</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="votes == '—'">{{ votes }}</page-turn></div>
+					<div class="stat small"><div class="stat-label">Subscribers</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="subscribers == '—'">{{ subscribers }}</page-turn></div>
+				</div>
 			</div>
 
 			<div class="column download-lines swap" data-class-hidden="!downloading">
@@ -303,13 +404,25 @@
 
 			<div class="row actions swap" data-class-hidden="confirm">
 				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
-				<div class="button" data-class-disabled="here || downloading || missing != ''" data-event-click="download()">Download<span class="kbd">D</span></div>
+				<div class="button file-button" data-class-disabled="!here &amp;&amp; (downloading || missing != '')" data-event-click="press_file()"><div class="reveal" data-class-hidden="here">Download<span class="kbd">D</span></div><div class="reveal" data-class-hidden="!here">Delete<span class="kbd">Del</span></div></div>
 				<div class="button" data-class-disabled="missing != '' || !known" data-event-click="subscribe()"><span class="subscribe-word">{{ subscribed ? 'Unsubscribe' : 'Subscribe' }}</span><span class="kbd">S</span></div>
 				<icon-button class="button small icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != '' || !known" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
-				<icon-button class="button small icon-button vote" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
-				<div class="button" data-class-disabled="!here" data-event-click="delete()">Delete</div>
+				<icon-button class="button small icon-button vote down" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
 			</div>
 			<span class="body-s text-3 swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
+
+			<div class="column about-box">
+				<page-turn class="about" data-attr-page="about_turn">
+					<div class="body-s long-text" data-class-text-3="!described" data-class-waiting="description_waiting">{{ description }}</div>
+					<div class="comments swap" data-class-hidden="!commented">
+						<div class="row comments-head"><span class="title-s">Comments</span><span class="caption text-3">{{ comment_count }}</span></div>
+						<div class="comment" data-for="comment : comments">
+							<div class="row comment-head"><span class="comment-author">{{ comment.author }}</span><span class="caption text-3 comment-written">{{ comment.written }}</span></div>
+							<div class="body-s long-text">{{ comment.text }}</div>
+						</div>
+					</div>
+				</page-turn>
+			</div>
 		</div>
 	</div>
 
