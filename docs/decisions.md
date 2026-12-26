@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · betsruner · Check Linux coverage across the client
+**Decision:** exercise every feature that can be checked on Linux and record gaps that need another setup.
+**Means:** cover the menus, gameplay and test tools on a hidden display, including the hardware Vulkan path
+where available. Check the assertions against what the client reports in test mode (#2052).
+
 ### 2026-12-26 · betsruner · Follow the Linux audit into the game
 **Decision:** exercise the client in Portal 2 and fix problems the game checks uncover.
 **Means:** use the hidden game runner with Steam signed in. The server plugin check now uses the Linux test profile
