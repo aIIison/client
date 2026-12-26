@@ -256,7 +256,7 @@ namespace p2sr::tests {
 			reset.frame( frame );
 			const bool ran = log == "mp_mark_all_maps_incomplete mp_lock_all_taunts " &&
 			                 reset.phase( ) == coop_lobby::reset_phase_t::settling &&
-			                 reset.you( ) == coop_lobby::reset_mark_t::reset;
+			                 reset.you( ) == coop_lobby::reset_mark_t::none;
 
 			return begun && waits && ran;
 		}
@@ -364,10 +364,9 @@ namespace p2sr::tests {
 			const bool cleared = reset.you( ) == coop_lobby::reset_mark_t::none &&
 			                     reset.partner( ) == coop_lobby::reset_mark_t::none;
 
-			// the words: a stock partner's notice says their game can't confirm it.
+			// a silent partner might run the client too.
 			const bool words = text_is( coop_lobby::reset_notice( coop_lobby::reset_mark_t::unconfirmed, true ),
-			                            "Coop progress reset. Your partner doesn't run the client: the game reset "
-			                            "theirs too, but their game can't confirm it" ) &&
+			                            "Your progress is reset. Couldn't confirm your partner's progress" ) &&
 			                   text_is( coop_lobby::reset_notice( coop_lobby::reset_mark_t::reset, true ),
 			                            "Coop progress reset for both of you" ) &&
 			                   text_is( coop_lobby::reset_status_text( false, coop_lobby::reset_mark_t::none,
@@ -398,6 +397,39 @@ namespace p2sr::tests {
 
 			return bare && reset_waits_and_runs( rig, frame ) && reset_asks_partner( rig, frame ) &&
 			       reset_without_answer( rig ) && reset_fails_without_map( rig ) && reset_marks_and_words( rig );
+		}
+
+		// a timeout ends the pass. only the local readback can confirm this player's progress.
+		bool test_reset_readback( ) {
+			using coop_lobby::coop_progress_t;
+			using coop_lobby::reset_mark_t;
+			reset_rig_t rig;
+			rig.m_actions.m_context   = &rig.m_log;
+			rig.m_actions.m_command   = append_line;
+			rig.m_actions.m_leave_map = append_menu;
+			rig.m_actions.m_progress  = []( void* ) { return coop_progress_t::kept; };
+			rig.m_reset.reset_by_host( );
+
+			for( reset_mark_t expected : { reset_mark_t::kept, reset_mark_t::unconfirmed, reset_mark_t::reset } ) {
+				rig.m_reset.set_actions( rig.m_actions );
+				if( !rig.m_reset.begin( ) || rig.m_reset.you( ) != reset_mark_t::none )
+					return false;
+
+				coop_lobby::reset_frame_t frame{ true, true, false, coop_partner_t::stock, 1.0f };
+				rig.m_reset.frame( frame );
+				rig.m_reset.frame( frame );
+				frame.m_at_menu = true;
+				if( !rig.m_reset.frame( frame ) || rig.m_reset.you( ) != expected ||
+				    rig.m_reset.partner( ) != reset_mark_t::unconfirmed )
+					return false;
+
+				if( expected == reset_mark_t::kept )
+					rig.m_actions.m_progress = nullptr;
+				else
+					rig.m_actions.m_progress = []( void* ) { return coop_progress_t::cleared; };
+			}
+
+			return true;
 		}
 
 		// only a campaign run has the step.
@@ -557,8 +589,10 @@ namespace p2sr::tests {
 		bool test_screen_reset( ) {
 			screen_rig_t rig;
 
-			// install it.
-			if( !rig.install( ) )
+			// this game reports a successful reset.
+			auto actions       = rig.m_log.actions( );
+			actions.m_progress = []( void* ) { return coop_lobby::coop_progress_t::cleared; };
+			if( !rig.m_screen.install( { &rig.m_ui, &rig.m_events, &rig.m_game, actions, nullptr } ) )
 				return false;
 
 			return reset_step_offered( rig ) && reset_asks_first( rig ) && reset_runs_for_both( rig ) &&
@@ -567,6 +601,7 @@ namespace p2sr::tests {
 
 		constexpr test_t tests[]{
 		    { "coop progress reset", &test_progress_reset },
+		    { "coop progress reset readback", &test_reset_readback },
 		    { "coop progress reset wait", &test_reset_wait },
 		    { "coop maps complete", &test_maps_complete },
 		    { "coop progress reset calls", &test_reset_progress_calls },

@@ -9,11 +9,17 @@ namespace p2sr::coop_lobby {
 		if( resetting )
 			return "Resetting: the run's first map loads, then the lobby comes back";
 
+		if( you == reset_mark_t::kept )
+			return "Progress still shows completed maps. Reset again before starting a run";
+
+		if( you == reset_mark_t::unconfirmed )
+			return "Couldn't confirm your progress reset. Check it before starting a run";
+
 		if( you == reset_mark_t::reset && partner == reset_mark_t::reset )
 			return guest ? "Reset by the host, for both of you" : "Reset for both of you";
 
 		if( you == reset_mark_t::reset && partner == reset_mark_t::unconfirmed )
-			return "Reset. Your partner's game got it too, but can't confirm it without the client";
+			return "Yours is reset. Ask your partner to check their progress before starting";
 
 		if( you == reset_mark_t::reset )
 			return "Yours is reset. Reset again once your partner is in, for both of you";
@@ -30,8 +36,7 @@ namespace p2sr::coop_lobby {
 			return online ? "Coop progress reset for both of you" : "Coop progress reset for both players";
 
 		case reset_mark_t::unconfirmed:
-			return "Coop progress reset. Your partner doesn't run the client: the game reset theirs too, but their "
-			       "game can't confirm it";
+			return "Your progress is reset. Couldn't confirm your partner's progress";
 
 		default:
 			return "Your coop progress is reset. Reset again once your partner is in, for both of you";
@@ -64,6 +69,7 @@ namespace p2sr::coop_lobby {
 		m_elapsed   = 0.0f;
 		m_sent      = false;
 		m_confirmed = false;
+		m_progress  = coop_progress_t::unknown;
 	}
 
 	// the link's line follows the commands' messages on the same ordered stream, so the partner's
@@ -84,8 +90,8 @@ namespace p2sr::coop_lobby {
 
 		// is it known to have arrived here?
 		const bool settled = m_elapsed >= settle_seconds;
-		const bool cleared = calls.m_progress && calls.m_progress( calls.m_context ) == coop_progress_t::cleared;
-		if( !cleared && !settled )
+		m_progress         = calls.m_progress ? calls.m_progress( calls.m_context ) : coop_progress_t::unknown;
+		if( m_progress != coop_progress_t::cleared && !settled )
 			return false;
 
 		// and at the partner's?
@@ -106,6 +112,7 @@ namespace p2sr::coop_lobby {
 		if( active( ) || !m_actions.m_command || !m_actions.m_leave_map )
 			return false;
 
+		clear( );
 		m_phase         = reset_phase_t::loading;
 		m_failure       = "";
 		m_elapsed       = 0.0f;
@@ -165,10 +172,8 @@ namespace p2sr::coop_lobby {
 			return;
 		}
 
-		// this player is reset; the partner's side shows soon.
+		// sending the commands alone confirms neither player's progress.
 		m_dialogue_kept = result == reset_result_t::dialogue_kept;
-		m_you           = reset_mark_t::reset;
-		m_partner       = reset_mark_t::none;
 		m_phase         = reset_phase_t::settling;
 		m_wait.begin( );
 	}
@@ -187,8 +192,15 @@ namespace p2sr::coop_lobby {
 		if( frame.m_host_in_map && !arrived )
 			return;
 
+		if( m_wait.progress( ) == coop_progress_t::kept )
+			m_you = reset_mark_t::kept;
+		else
+			m_you = m_wait.progress( ) == coop_progress_t::cleared ? reset_mark_t::reset : reset_mark_t::unconfirmed;
+
 		// what is known of the partner?
-		if( m_wait.confirmed( ) || partner == coop_partner_t::splitscreen )
+		if( partner == coop_partner_t::splitscreen )
+			m_partner = m_you;
+		else if( m_wait.confirmed( ) )
 			m_partner = reset_mark_t::reset;
 		else if( partner != coop_partner_t::none )
 			m_partner = reset_mark_t::unconfirmed;

@@ -55,8 +55,7 @@ namespace p2sr::coop_lobby {
 	};
 
 	// the wait after reset_progress: the commands reach the players' games as messages, which a level
-	// change right behind them drops. it ends once this player's progress reads as cleared and a
-	// partner on the client confirmed.
+	// change right behind them drops. a timeout ends the wait without confirming the reset.
 	class ResetWait {
 	public:
 		// the least it takes: a few server ticks, so the messages are out even when the progress was clear
@@ -73,6 +72,11 @@ namespace p2sr::coop_lobby {
 		// one frame; true once the reset arrived, or its limit passed.
 		bool frame( const reset_wait_calls_t& calls, coop_partner_t partner, float frame_time );
 
+		// the local readback is independent of the partner's answer and either timeout.
+		coop_progress_t progress( ) const noexcept {
+			return m_progress;
+		}
+
 		// a partner on the client said its game has the reset.
 		bool confirmed( ) const noexcept {
 			return m_confirmed;
@@ -85,10 +89,11 @@ namespace p2sr::coop_lobby {
 
 	private:
 		// the request, how long it has waited, and the partner's part.
-		std::uint32_t m_request{ };
-		float         m_elapsed{ };
-		bool          m_sent{ };
-		bool          m_confirmed{ };
+		std::uint32_t   m_request{ };
+		float           m_elapsed{ };
+		bool            m_sent{ };
+		bool            m_confirmed{ };
+		coop_progress_t m_progress{ coop_progress_t::unknown };
 	};
 
 	enum class reset_phase_t : std::uint8_t {
@@ -102,7 +107,8 @@ namespace p2sr::coop_lobby {
 	enum class reset_mark_t : std::uint8_t {
 		none,         // not reset since the last run
 		reset,        // reset: this game, or a partner that confirmed it
-		unconfirmed,  // the host's server sent it, but the partner's game can't say (no client)
+		unconfirmed,  // sent, but no local reading or no answer from the partner
+		kept,         // local progress still shows completed maps
 	};
 
 	// what the pass sees of the game, once per frame.

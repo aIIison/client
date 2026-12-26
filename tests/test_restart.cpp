@@ -856,6 +856,34 @@ namespace p2sr::tests {
 			       rig.m_toasts.size( ) == 2 && rig.m_started.empty( );
 		}
 
+		// a timeout with completed maps must not start the course. an unreadable game gets a warning.
+		bool test_restart_progress_timeout( ) {
+			const TempFolder folder{ "restart_progress_timeout" };
+			reset_rig_t      rig;
+			if( !rig.install( folder.path( ) ) )
+				return false;
+
+			copy_text( rig.m_state.m_map, "mp_coop_doors" );
+			rig.m_state.m_coop_role = coop_role_t::host;
+			rig.m_fullgame.set_category( "coop_c1", false );
+			rig.m_fullgame.set_enabled( true );
+			if( !rig.m_restart.request( ) )
+				return false;
+
+			rig.frames( 90 );
+			if( rig.m_restart.resetting( ) || !rig.m_started.empty( ) || rig.m_toasts.size( ) != 1 ||
+			    rig.m_toasts.back( ).find( "completed maps" ) == std::string::npos )
+				return false;
+
+			rig.m_progress = coop_lobby::coop_progress_t::unknown;
+			if( !rig.m_restart.request( ) )
+				return false;
+
+			rig.frames( 90 );
+			return !rig.m_restart.resetting( ) && rig.m_started.size( ) == 1 && rig.m_toasts.size( ) == 2 &&
+			       rig.m_toasts.back( ).find( "confirm" ) != std::string::npos;
+		}
+
 		// out of challenge mode the key ends the fullgame run and starts the category again.
 		bool test_fullgame_reset( ) {
 			const TempFolder folder{ "restart_fullgame" };
@@ -1118,6 +1146,7 @@ namespace p2sr::tests {
 		    { "restart reset plans", test_reset_plans },
 		    { "restart plans that reset a run", test_resets_run },
 		    { "restart fullgame reset", test_fullgame_reset },
+		    { "restart progress timeout", test_restart_progress_timeout },
 		    { "restart Solo Co-op run", test_solo_reset },
 		    { "restart level as an online host", test_online_host_restart },
 		    { "restart Reload level", test_reload_level },
