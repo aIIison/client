@@ -115,10 +115,11 @@ namespace p2sr {
 	bool Store::impl_t::write_board_golds( const std::string& category, const std::vector< board_gold_t >& golds ) {
 		Statement insert{
 		    m_database,
-		    "insert into golds ( map, category, name, position, ticks, source ) values ( ?1, ?2, ?3, "
-		    "coalesce( ( select max( position ) + 1 from golds where map = ?1 and category = ?2 ), 0 ), ?4, 1 ) "
-		    "on conflict ( map, category, name ) do update set ticks = excluded.ticks, source = 1 where "
-		    "golds.source = 1 or excluded.ticks < golds.ticks" };
+		    "insert into golds ( map, category, name, position, ticks, source, board_ticks ) values ( ?1, ?2, ?3, "
+		    "coalesce( ( select max( position ) + 1 from golds where map = ?1 and category = ?2 ), 0 ), ?4, 1, ?4 ) "
+		    "on conflict ( map, category, name ) do update set board_ticks = ?4, "
+		    "ticks = case when source = 1 then ?4 else min( ticks, ?4 ) end, "
+		    "source = ( source = 1 or ?4 < ticks )" };
 
 		for( const board_gold_t& gold : golds ) {
 			insert.bind( 1, field( gold.m_map ) );

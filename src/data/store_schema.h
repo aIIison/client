@@ -12,7 +12,7 @@ namespace p2sr {
 	// the schema version a store is migrated to when it opens. every version
 	// has one forward migration in store_database.cpp; a file from a newer client is
 	// never touched.
-	inline constexpr std::uint32_t store_schema_version{ 5 };
+	inline constexpr std::uint32_t store_schema_version{ 6 };
 
 	// Portal 2 simulates 60 ticks per second; play time is counted in ticks.
 	inline constexpr std::int64_t store_ticks_per_second{ 60 };

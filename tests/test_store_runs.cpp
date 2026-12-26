@@ -411,6 +411,29 @@ namespace p2sr::tests {
 			       test.number( "select set_at from pbs" ) == 1000 + 700 / store_ticks_per_second;
 		}
 
+		// a faster local run hides an earlier import only as long as the run stays.
+		bool test_restore_board_gold( ) {
+			runs_store_t test{ {} };
+			board_gold_t gold{ };
+			copy_text( gold.m_map, first_map );
+			copy_text( gold.m_segment.m_name, "a" );
+			gold.m_segment.m_ticks = 300;
+			test.m_store.import_board( category, { }, { }, { &gold, 1 } );
+			record( test.m_store, played( 400, 1000, { { "a", 250 } } ) );
+			flush( test.m_store );
+
+			split_t best{ };
+			if( test.m_store.gold_splits( first_map, category, &best, 1 ) != 1 || best.m_ticks != 250 )
+				return false;
+
+			test.forget( 1000 );
+			test.m_store.close( );
+
+			return test.m_store.open( test.m_folder.path( ) ) &&
+			       test.m_store.gold_splits( first_map, category, &best, 1 ) == 1 && best.m_ticks == 300 &&
+			       test.number( "select count( * ) from golds where source = 1" ) == 1;
+		}
+
 		// what came from the boards and from another timer stays, and so does the other category.
 		bool test_imports_stay( ) {
 			played_t other = played( 650, 1500, { { "a", 250 }, { "b", 650 } } );
@@ -653,6 +676,7 @@ namespace p2sr::tests {
 		    { "store_runs_golds_of_resets", test_golds_of_resets },
 		    { "store_runs_other_golds_stay", test_other_golds_stay },
 		    { "store_runs_ties_and_clock", test_ties_and_clock },
+		    { "store_runs_restore_board_gold", test_restore_board_gold },
 		    { "store_runs_imports_stay", test_imports_stay },
 		    { "store_runs_wrong_ids", test_wrong_ids },
 		    { "store_runs_reused_id", test_reused_id },

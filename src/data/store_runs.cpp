@@ -185,6 +185,13 @@ namespace p2sr {
 		if( attempts.error( ) != SQLITE_OK )
 			return false;
 
+		// A board time may have been hidden by the run, and may still beat the remaining attempts.
+		Statement restore{ m_database, "update golds set ticks = board_ticks, source = 1 "
+		                               "where map = ? and category = ? and board_ticks < ticks" };
+		bind_chamber( restore, written.m_map, written.m_category );
+		if( restore.run( ) != SQLITE_OK )
+			return false;
+
 		// what no attempt left has is no gold any more.
 		Statement remove{ m_database, "delete from golds where map = ? and category = ? and ticks = ?" };
 		bind_chamber( remove, written.m_map, written.m_category );
