@@ -217,10 +217,10 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
   callers `ev_514d2e04080e`, `CL_ReadPackets` `ev_d40c954e6c89`, the command and server message
   `ev_44ef20002eb8`), `research/rea/partner-left-1383-server.evidence.json` (`ev_ccf97ede5e8e`,
   `ev_be99f4bf67c6`).
-- **Confidence:** observed (static, Windows and Linux). **Status:** verified (Windows and
-  Linux, static); the
-  command path is checked in game by `tests/game/coop_partner_left.cfg`; a real partner leaving
-  needs two accounts.
+- **Linux (#2013).** In `tests/game/coop_partner_left.cfg` the server shutdown command left the
+  lobby closed. The partner disconnect command reopened it with the player still hosting Doors.
+  These were simulated reasons. A real partner leaving needs two accounts.
+- **Confidence:** observed on Windows and Linux: in the code, and in game for the command path.
 - **Risks:** a reason the game words differently is `other`: the main menu, as before. The
   `client.dll` handling of the event (the stock message box) wasn't analysed: Ghidra times out
   on that file (engine_events.md).

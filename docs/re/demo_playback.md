@@ -456,7 +456,11 @@ buttons), so the HUD's values come from the demo file.
   padding after them were found later (#795, above).
 - **Behaviour in game (Windows):** `tests/game/demo_ui.cfg`: the live run walked back at 185 to
   225 u/s with the back key held; its demo shows 179 u/s and the back key at that moment.
-- **Confidence:** observed. **Status:** Windows done; the same code on Linux, not run there.
+- **Linux (#2013).** The fixed waits in `tests/game/demo_ui.cfg` put the live walk later than
+  the default playback sample. Seeking the same demo to 5.30 and 5.70 s showed Back and 175 u/s,
+  as in the live samples at 5.33 and 5.60 s. At 6.76 s it showed Forward and 175 u/s, as at
+  6.66 s live. Hiding just the bar lowered the HUD lift from 1 to 0 and showing it restored 1.
+- **Confidence:** observed in game on Windows and Linux.
 
 ### The crouch key in the air (`m_InAirState`)
 
@@ -706,8 +710,12 @@ for the recorded partner and a speedrun.com run's demos.
   looked into (its callers read online board demos).
 - **Used by:** `src/features/demo_files/demo_robot_track.cpp`; `DemoEntities::on_leave`
   (`demo_entities.h`) tells it an entity left the view.
-- **Confidence:** observed. **Status:** Windows checked (game and board demos); the format is the
-  same on Linux, not run there.
+- **Linux (#2013).** With the eight board demos in `test_demo_robot_track.cpp`, the four
+  comparisons covered 139, 344, 350 and 248 ticks. They had the same counts over 16 units
+  as above and no gaps. The Bridge Repulsion demo marked Blue's death at tick 681 and none
+  for Orange. A Solo Co-op Buttons demo recorded on Linux gave 1,025 moments and 1,047
+  commands for each robot, both ending on tick 1167.
+- **Confidence:** observed on Windows and Linux with game and board demos.
 
 ### A demo's own end
 

@@ -136,7 +136,10 @@ Found with IDA on copies of the binaries, matched across the OSes by behaviour.
 
 **Checked:** Windows in a hidden game run on 2026-12-07 (`tests/game/ghost_floor.cfg`, WR ghost on
 Ricochet): the ghost ran as Chell, animated, untextured and see-through in the accent, and
-`p2sr_status` said "as the player model". Linux was read in the binaries and built, not run.
+`p2sr_status` said "as the player model". On Linux, `tests/game/ghost_wr.cfg` on Ricochet
+loaded 481 samples over 979 ticks from the record's demo. Before and after the restart,
+`p2sr_status` reported the race in progress and the player model selected. The early
+captures did not establish the model's appearance or animation (#2013).
 
 ### Models and animations
 `GetModel` of `VModelInfoClient004` is the slot before `GetModelIndex` (docs/re/coop.md). The model is

@@ -166,7 +166,10 @@ screen.
   horizontal split on `mp_coop_doors`): each half shows the debug box, line and label and the
   trigger zones from its own robot's camera, against its own depth, cut at the split; the held
   full-screen layout and the switched robot draw as one view; `p2sr_status` counted every frame
-  against the depth, none whole. Linux: the same code and layout; not run in game.
+  against the depth, none whole.
+- **Linux (#2013).** In the same test at 640×360 on Mesa, the debug labels and lines stayed
+  in each half after the robots turned. The held view and the view after switching robots each
+  filled the window. The client counted 404 frames drawn against the scene's depth and zero whole.
 - **Risks:** a picture-in-picture layout (`ss_pipsplit`) puts the second view over the first; its
   rect is cleared before its shapes go in, so the inset shows only its own. Not run in game.
 
