@@ -192,7 +192,7 @@ namespace p2sr::picker {
 		}
 	}
 
-	list_t choose( const std::vector< candidate_t >& runs ) {
+	list_t choose( const std::vector< candidate_t >& runs, bool report ) {
 		const auto levels = route( );
 		if( runs.empty( ) || runs.size( ) > board_depth )
 			return { };
@@ -206,6 +206,9 @@ namespace p2sr::picker {
 		std::vector< order_t > orders;
 		for( std::size_t level = 0; level < levels.size( ); ++level ) {
 			const auto& order = orders.emplace_back( ranked( runs, level ) );
+			if( !report )
+				continue;
+
 			std::printf( "%s", levels[ level ].m_map );
 			if( levels[ level ].m_visit )
 				std::printf( " visit %d", levels[ level ].m_visit );
@@ -237,6 +240,9 @@ namespace p2sr::picker {
 		for( std::size_t level = 0; level < best.m_winners.size( ); ++level ) {
 			const auto& choice = runs[ best.m_winners[ level ] ].m_choices[ level ];
 			set.m_levels.push_back( choice );
+			if( !report )
+				continue;
+
 			std::printf( "Picked %s", choice.m_first.m_map.c_str( ) );
 			if( choice.m_first.m_visit )
 				std::printf( " visit %d", choice.m_first.m_visit );

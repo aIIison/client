@@ -46,6 +46,8 @@ namespace p2sr::picker {
 		std::int32_t m_visit;
 	};
 
+	bool                   transient_failure( const os::http_response_t& response ) noexcept;
+	bool                   reaches_exit( const std::uint8_t* data, std::size_t size, std::int32_t exit_tick );
 	std::vector< level_t > route( );
 	bool                   matches_board( const std::vector< load_t >& loads, std::int64_t milliseconds );
 	bool                   group_levels( const std::vector< load_t >& loads, candidate_t& run );
@@ -57,6 +59,6 @@ namespace p2sr::picker {
 		std::vector< choice_t >                 m_levels;
 	};
 
-	list_t      choose( const std::vector< candidate_t >& runs );
+	list_t      choose( const std::vector< candidate_t >& runs, bool report = false );
 	std::string source( const list_t& list );
 }

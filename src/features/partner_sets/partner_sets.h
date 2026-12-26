@@ -21,7 +21,7 @@ namespace p2sr::partner_sets {
 		std::string  m_run_id;
 		std::string  m_blue;
 		std::string  m_orange;
-		std::int32_t m_ticks{ };
+		std::int32_t m_ticks{ };  // level time, which can include an earlier load
 	};
 
 	// one download can supply several levels. the run's comment holds the runners' links.

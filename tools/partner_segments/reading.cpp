@@ -15,6 +15,19 @@
 
 // time the host's loads. the guest's commands can arrive several ticks later.
 namespace p2sr::picker {
+	bool transient_failure( const os::http_response_t& response ) noexcept {
+		using os::http_status_t;
+		if( response.m_status == http_status_t::http_error )
+			return response.m_code == 429 || ( response.m_code >= 500 && response.m_code < 600 );
+
+		return response.m_status == http_status_t::network_error || response.m_status == http_status_t::timeout ||
+		       response.m_status == http_status_t::unavailable;
+	}
+
+	bool reaches_exit( const std::uint8_t* data, std::size_t size, std::int32_t exit_tick ) {
+		return demos::last_server_tick( data, size ) >= exit_tick;
+	}
+
 	namespace {
 		using sequence_t = std::vector< const run_demos::demo_t* >;
 
@@ -137,6 +150,10 @@ namespace p2sr::picker {
 			const auto* data = reinterpret_cast< const std::uint8_t* >( bytes.data( ) );
 			const bool  blue = demo.m_robot == robot_t::blue;
 			if( blue && !read_window( data, bytes.size( ), restart, load, window ) )
+				return false;
+
+			// a short guest recording could win by leaving out the last deaths.
+			if( !blue && !restart && !reaches_exit( data, bytes.size( ), window.m_end ) )
 				return false;
 
 			// deaths after the transition belong to the game clearing the level.

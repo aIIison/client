@@ -169,6 +169,7 @@ namespace p2sr::tests {
 		    run_demo_data_tests,
 		    run_demos_tests,
 		    partner_sets_tests,
+		    partner_segments_tests,
 		    speedrun_tests,
 		    fullgame_board_tests,
 		    demo_robot_track_tests,

@@ -152,7 +152,8 @@ In challenge mode a try that goes wrong is reset, so a partner that fell stays d
 - **Choosing a pair** starts with the fewest deaths across both robots during the timed level, then the
   fastest time. Some routes rely on respawning. The tool shows each robot's deaths and flags a pair with
   more deaths when it beats the pick by over a second. If a pair fails in game, try the next one.
-- **As few runs as possible:** each is an 85 to 160 MB download, so a run is used only when it saves a second or more.
+- **As few runs as possible:** each run takes 35 to 75 MB to download (85 to 160 MB unpacked), so an extra run
+  has to save at least a second.
 - **What ships** is a list: level, hub visit, run, file names, time, runners. The demos are never in the repository.
   Each client downloads them from the runners' own links, keeps the ones the list uses and deletes the rest of those
   downloads.
@@ -164,7 +165,7 @@ In challenge mode a try that goes wrong is reset, so a partner that fell stays d
   robot only. Places 5, 7 and 8 have a `.rar` or a `.7z`, which the client doesn't open.
 - A run has 47 to 49 demos a robot: 40 levels, and 6 loads of the hub because of the Hub 5 skip.
 - The six paired runs in the top ten (places 1, 2, 3, 4, 6 and 9) total 90009, 90800, 90992, 91956, 93135
-  and 93511 ticks respectively. The largest difference from the board is under 0.017 seconds.
+  and 93511 ticks respectively. The largest difference from the board is 0.017 seconds.
 
 ## The work
 
