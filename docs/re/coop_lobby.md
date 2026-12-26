@@ -220,7 +220,7 @@ handed to calls that read or copy it; see [Who owns the trees](#who-owns-the-tre
 - **Linux (#2013).** In `tests/game/coop_partner_left.cfg` the server shutdown command left the
   lobby closed. The partner disconnect command reopened it with the player still hosting Doors.
   These were simulated reasons. A real partner leaving needs two accounts.
-- **Confidence:** observed in the code on both systems and in game on Linux for the command path.
+- **Confidence:** observed on Windows and Linux: in the code, and in game for the command path.
 - **Risks:** a reason the game words differently is `other`: the main menu, as before. The
   `client.dll` handling of the event (the stock message box) wasn't analysed: Ghidra times out
   on that file (engine_events.md).
