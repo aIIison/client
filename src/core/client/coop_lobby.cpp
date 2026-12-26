@@ -233,8 +233,8 @@ namespace p2sr {
 		m_client->loading( ).m_loading.release( );
 		m_client->menus( ).m_menu.set_enabled( m_client->feature_active( feature_t::main_menu ) );
 
-		// the lobby has missed the new session.
-		m_coop_lobby.changed( );
+		// the lobby has missed the new session. who joined it is no news by now.
+		m_coop_lobby.changed( false );
 	}
 
 	// what the swap sees of the game each frame: a few fields, no allocation.
