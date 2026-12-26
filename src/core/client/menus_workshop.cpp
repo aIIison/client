@@ -1,6 +1,7 @@
 #include "menus_part.h"
 
 #include "challenge_mode/cm_model.h"
+#include "coop_part.h"
 #include "game_part.h"
 #include "part_callbacks.h"
 #include "run_part.h"
@@ -212,7 +213,11 @@ namespace p2sr {
 		return start_checked( menus_callback< &MenusPart::start_workshop_map >, map );
 	}
 
+	// a map for two starts in split screen.
 	bool MenusPart::start_workshop_map( const char* map, const char* ) {
+		if( coop_map( map ) )
+			return end_run_after( m_client->coop( ).start_solo_coop( map ) );
+
 		return end_run_after( m_client->run( ).start_map( map, false ) );
 	}
 

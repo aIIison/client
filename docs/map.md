@@ -245,7 +245,7 @@ and Steam's other answers in `workshop_account.cpp`). It holds the list it shows
 `SteamDetails` (`steam_details.cpp`) asks for its facts and description, then `Comments` (`comments.cpp`) for its newest
 comments, on a worker. `MapAbout` (`map_about.cpp`) keeps the last answers and has what the card shows of them, and
 `stranger_text.cpp` turns Steam's formatting tags into plain text. Play goes through
-`RunPart::start_map`; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
+`RunPart::start_map`, or `CoopPart::start_solo_coop` for a map for two; `menus_workshop.cpp` in `src/core/client/` has what the page and the panel at a map's end do.
 
 Behind the page lies the marked map's picture, blurred and with its light parts dimmed (`picture_behind( )` in
 `map_picture.cpp`), which `Pictures` makes on its workers. The loading screen shows the same for a workshop map: it reads the

@@ -44,6 +44,7 @@ namespace p2sr::workshop {
 	void WorkshopScreen::write_row( const map_t& map, row_t& row ) const {
 		copy_text( row.m_name, map.m_name );
 		copy_text( row.m_author, map.m_author );
+		row.m_coop = map.m_coop;
 		show_picture( m_pictures.for_row( map.m_id ), row.m_picture, row.m_pictured );
 
 		const std::int32_t pb = m_sources.m_pb ? m_sources.m_pb( m_sources.m_context, map ) : no_time;
@@ -66,6 +67,7 @@ namespace p2sr::workshop {
 		copy_text( m_card.m_author, chosen->m_author );
 		show_picture( m_pictures.for_card( chosen->m_id ), m_card.m_picture, m_card.m_pictured );
 		m_card.m_known      = chosen->m_item != 0;
+		m_card.m_coop       = chosen->m_coop;
 		m_card.m_here       = !chosen->m_file.empty( );
 		m_card.m_ours       = m_sources.m_ours && m_sources.m_ours( m_sources.m_context, chosen->m_id );
 		m_card.m_subscribed = chosen->m_subscribed;
@@ -184,6 +186,8 @@ namespace p2sr::workshop {
 			copy_text( m_note, problem );
 		else if( m_search[ 0 ] )
 			copy_text( m_note, "No map matches the search." );
+		else if( players( ) != players_t::any && !m_maps.empty( ) )
+			copy_text( m_note, players( ) == players_t::two ? "No maps for two players here." : "No maps for one player here." );
 		else if( on_this_pc )
 			copy_text( m_note, "No workshop maps on this PC yet. Download one in Popular or New and it shows up here." );
 		else if( list( ) == list_t::subscribed )

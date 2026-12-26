@@ -164,7 +164,7 @@ install, and never touches any other existing file there.
 | User data: `settings.ini` (player choices), `state.ini` (what menus remember), `custom_actions.json` (the player's custom actions), `hud_layouts.json` (the HUD layouts per mode), SQLite store, logs; an older `config.ini` is converted once and kept in `backups/` | `%APPDATA%\P2SR Client` / `$XDG_DATA_HOME/p2sr-client` (`-p2sr_data <path>` overrides, for a portable setup) |
 | Mods | `<user data>/mods/<mod id>/` |
 | Recorded demos, downloaded demos, board and update caches | `<user data>/demos/`, `<user data>/cache/` (`update_check.json`, `update_releases.json` among them) |
-| Workshop maps the player downloaded | `<user data>/workshop/maps/workshop/<number>/<name>.bsp`, a search path outside coop |
+| Workshop maps the player downloaded | `<user data>/workshop/maps/workshop/<number>/<name>.bsp`, a search path except in the official coop maps |
 | Our UI, fonts, client config | The client folder or user data, mounted into the game at runtime as a search path |
 
 Things the game itself needs to see (our demos for `playdemo`, our UI assets) are reached by

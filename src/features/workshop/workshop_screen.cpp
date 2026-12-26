@@ -22,6 +22,7 @@ namespace p2sr::workshop {
 		    { "state", ui_value_t::text, offsetof( row_t, m_state ), sizeof( row_t::m_state ) },
 		    { "pb", ui_value_t::text, offsetof( row_t, m_pb ), sizeof( row_t::m_pb ) },
 		    { "picture", ui_value_t::text, offsetof( row_t, m_picture ), sizeof( row_t::m_picture ) },
+		    { "coop", ui_value_t::toggle, offsetof( row_t, m_coop ), 0 },
 		    { "pictured", ui_value_t::toggle, offsetof( row_t, m_pictured ), 0 },
 		};
 
@@ -71,6 +72,7 @@ namespace p2sr::workshop {
 		bind.also( m_badge.bind( bind.m_ui, m_model ) );
 		bind.also( m_backdrop.bind( bind.m_ui, m_model ) );
 		bind.value( "list", m_list );
+		bind.value( "players", m_players );
 		bind.value( "search", m_search );
 		bind.value( "subtitle", m_subtitle );
 		bind.value( "missing", m_missing );
@@ -96,6 +98,7 @@ namespace p2sr::workshop {
 		bind.value( "file_size", m_card.m_size );
 		bind.value( "picture", m_card.m_picture );
 		bind.value( "pictured", m_card.m_pictured );
+		bind.value( "coop", m_card.m_coop );
 		bind.value( "here", m_card.m_here );
 		bind.value( "ours", m_card.m_ours );
 		bind.value( "confirm", m_confirm );
@@ -113,6 +116,7 @@ namespace p2sr::workshop {
 
 	void WorkshopScreen::bind_events( model_binder_t& bind ) {
 		bind.event< &WorkshopScreen::pick_list >( "list" );
+		bind.event< &WorkshopScreen::pick_players >( "players" );
 		bind.event< &WorkshopScreen::search >( "search" );
 		bind.event< &WorkshopScreen::focus_search >( "searching" );
 		bind.event< &WorkshopScreen::scroll >( "scroll" );
@@ -387,6 +391,29 @@ namespace p2sr::workshop {
 		ask_list( );
 	}
 
+	void WorkshopScreen::pick_players( std::int32_t players ) {
+		if( players >= 0 && players < static_cast< std::int32_t >( players_t::count ) )
+			show_players( static_cast< players_t >( players ) );
+	}
+
+	// Steam picks from its own lists; a whole one is here already.
+	void WorkshopScreen::show_players( players_t players ) {
+		if( players == this->players( ) )
+			return;
+
+		m_players = static_cast< std::int32_t >( players );
+
+		if( !whole_list( list( ) ) ) {
+			ask_list( );
+			return;
+		}
+
+		++m_turn;
+		find( );
+		write_note( nullptr );
+		publish( );
+	}
+
 	// from its first page on, with nothing of the last list left.
 	void WorkshopScreen::ask_list( ) {
 		m_search_rest = 0.0f;
@@ -417,10 +444,11 @@ namespace p2sr::workshop {
 		write_note( nullptr );
 
 		request_t request{ };
-		request.m_number = m_request;
-		request.m_list   = list( );
-		request.m_search = whole_list( list( ) ) ? "" : m_search;
-		request.m_page   = page;
+		request.m_number  = m_request;
+		request.m_list    = list( );
+		request.m_search  = whole_list( list( ) ) ? "" : m_search;
+		request.m_page    = page;
+		request.m_players = whole_list( list( ) ) ? players_t::any : players( );
 
 		if( m_sources.m_ask && m_sources.m_ask( m_sources.m_context, request ) )
 			return;
@@ -499,6 +527,7 @@ namespace p2sr::workshop {
 					continue;
 
 				shown.m_file = map.m_file;
+				shown.m_coop = map.m_coop;
 
 				if( list( ) != list_t::on_this_pc )
 					break;
@@ -560,7 +589,10 @@ namespace p2sr::workshop {
 
 	// the maps the search leaves. the marked one stays marked while it is among them, else the first one is.
 	void WorkshopScreen::find( ) {
-		find_maps( m_maps, whole_list( list( ) ) ? m_search : "", m_found );
+		// Steam's own lists come filtered.
+		const bool whole = whole_list( list( ) );
+		find_maps( m_maps, whole ? m_search : "", whole ? players( ) : players_t::any, m_found );
+
 		m_total = static_cast< std::int32_t >( m_found.size( ) );
 		m_empty = m_found.empty( );
 
@@ -682,9 +714,19 @@ namespace p2sr::workshop {
 
 	const map_t* WorkshopScreen::next( bool& more ) const noexcept {
 		const std::int32_t row = m_played.empty( ) ? -1 : row_of( m_played );
-		more                   = row >= 0 && row + 1 == m_total && m_more;
+		more                   = false;
 
-		return row >= 0 ? map( row + 1 ) : nullptr;
+		if( row < 0 )
+			return nullptr;
+
+		for( std::int32_t after = row + 1; after < m_total; ++after ) {
+			if( map( after )->m_coop == map( row )->m_coop )
+				return map( after );
+		}
+
+		more = m_more;
+
+		return nullptr;
 	}
 
 	void WorkshopScreen::went_on( const char* map ) {
@@ -881,6 +923,9 @@ namespace p2sr::workshop {
 			break;
 		case ui_key::right:
 			pick_list( ( m_list + 1 ) % lists );
+			break;
+		case ui_key::p:
+			pick_players( ( m_players + 1 ) % static_cast< std::int32_t >( players_t::count ) );
 			break;
 
 		// the marked map.

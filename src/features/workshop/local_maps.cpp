@@ -74,6 +74,7 @@ namespace p2sr::workshop {
 			row.m_picture   = map.m_picture;
 			row.m_file      = map.m_file;
 			row.m_size      = map.m_size;
+			row.m_coop      = map.m_coop;
 
 			return row;
 		}
@@ -259,10 +260,8 @@ namespace p2sr::workshop {
 	std::vector< map_t > LocalMaps::rows( ) const {
 		std::vector< map_t > rows;
 
-		for( const workshop_map_t& map : m_maps ) {
-			if( !map.m_coop )
-				rows.push_back( make_row( map ) );
-		}
+		for( const workshop_map_t& map : m_maps )
+			rows.push_back( make_row( map ) );
 
 		return rows;
 	}
@@ -341,7 +340,18 @@ namespace p2sr::workshop {
 	bool LocalMaps::coop( const char* map ) const {
 		const auto known = m_index.find( map_number( map ) );
 
-		return known != m_index.end( ) && known->second.m_coop;
+		if( known != m_index.end( ) )
+			return known->second.m_coop;
+
+		// it started before a scan came to it, so its own file says it.
+		bool is_coop{ };
+
+		for( const std::string& folder : { m_game_folder, m_own_folder } ) {
+			if( map_number( map ) != 0 && read_coop( folder + "/maps/" + map + ".bsp", is_coop ) )
+				return is_coop;
+		}
+
+		return false;
 	}
 
 	std::vector< std::uint64_t > LocalMaps::take_unnamed( std::size_t most ) {
