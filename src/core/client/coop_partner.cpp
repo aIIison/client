@@ -105,13 +105,13 @@ namespace p2sr {
 
 	// -- what it asks of the client --
 
-	// the boards' answer about the partner's demo, as the partner knows it.
+	// the boards' answer about the partner's demo, as the partner knows it. it always plays the WR.
 	recorded_partner::demo_state_t CoopPart::partner_demo( const char* map, robot_t robot, char* path, std::size_t size,
 	                                                       std::int32_t* ticks ) {
-		boards::Boards&           boards     = m_client->menus( ).m_boards;
-		const timer::comparison_t comparison = m_client->run( ).run_to_play( map );
+		constexpr auto  record = timer::comparison_t::world_record;
+		boards::Boards& boards = m_client->menus( ).m_boards;
 
-		switch( boards.partner_demo( map, comparison, robot, path, size, ticks ) ) {
+		switch( boards.partner_demo( map, record, robot, path, size, ticks ) ) {
 		case boards::run_status_t::ready:
 			return recorded_partner::demo_state_t::ready;
 

@@ -166,18 +166,6 @@ namespace p2sr::boards {
 		return true;
 	}
 
-	bool Boards::own_pair_has_demos( const char* map ) {
-		const map_board_t* board = enabled_board( map );
-		picked_run_t       own{ };
-
-		if( !board || !own_run( board_index( *board ), own ) )
-			return false;
-
-		const leaderboard::board_entry_t* entry = demo_entry( own.m_key.m_map, own.m_key.m_demo );
-
-		return entry && entry->m_runners[ 0 ].m_demo_id > 0 && entry->m_runners[ 1 ].m_demo_id > 0;
-	}
-
 	// a run's splits as far as they got; the first ask starts on them.
 	const cached_run_t* Boards::known_run( const run_key_t& key, run_fetch_t& fetch ) {
 		// another run is shown from now on.

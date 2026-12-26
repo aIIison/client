@@ -185,8 +185,7 @@ namespace p2sr::recorded_partner {
 		return arm_map( map );
 	}
 
-	// the partner for one map of the session, its run chosen as for the
-	// first: the one the splits compare against, and in a takeover the takeover's.
+	// the partner for one map of the session, with the WR of that map.
 	bool RecordedPartner::arm_map( const char* map ) {
 		drop( );
 		copy_text( m_map, sizeof( m_map ), map );
@@ -464,7 +463,7 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		// another map, or a takeover of this one began, whose run isn't the one the partner read.
+		// another map, or a takeover of this one began, and the WR was beaten since the partner read it.
 		const bool same_map = std::strcmp( event.m_map, partner.m_map ) == 0;
 
 		if( !same_map || partner.takeover_run_differs( ) ) {
@@ -659,7 +658,8 @@ namespace p2sr::recorded_partner {
 		return m_sources.m_in_step && m_sources.m_in_step( m_sources.m_context );
 	}
 
-	// a takeover starts only once its run's demos are here, so the answer is there at once.
+	// both play the WR, but a new one can come while a chamber is played. a takeover starts only once its run's demos
+	// are here, so the answer is there at once.
 	bool RecordedPartner::takeover_run_differs( ) const {
 		if( !in_step( ) )
 			return false;

@@ -535,10 +535,9 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 
 - **It starts** on the Practice screen (Solo Co-op, practice mode), where **With recorded partner** is a coop
   chamber's default, and belongs to the player, not to one map: every coop map that loads arms the
-  partner for it, with the run the splits compare against on that chamber (the PB, the WR or the Board tab's). A PB
-  without both robots' demos, or no pick there, leaves the WR. In a takeover it plays the takeover's run, the WR:
-  one that began with another run reads the WR as the chamber loads for the takeover (`takeover_run_differs`), and
-  keeps it in that chamber.
+  partner for it. It always plays the WR, whatever the splits compare against, and so does a takeover. When the WR was
+  beaten while the chamber was played, the partner reads the new one as the chamber loads for a takeover
+  (`takeover_run_differs`).
   A chamber without a demo of P's robot says so and plays without a partner.
 - **Next chamber** on the run-finished panel leaves the map for the menu first, which ends a session, so
   it starts the next chamber with a partner again (`left_to_menu`).
@@ -584,8 +583,7 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
   mode off it only says that a partner needs it. Without a demo (none, a failed download, or a board that
   can't be reached) Start plays alone; while the demo is on its way it starts, and P joins once it is there.
   With a partner online there is no recorded one.
-- **Another run's player:** **Compare** on a board row makes that run the chamber's chosen one, which P then
-  plays. Where the board doesn't say who was which robot, the downloaded demo's sign-on does
+- **Who was which robot:** where the board doesn't say it, the downloaded demo's sign-on does
   (`Boards::learn_robots`).
 
 ## Testing
