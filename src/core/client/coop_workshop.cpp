@@ -3,11 +3,18 @@
 #include "game_part.h"
 #include "menus_part.h"
 #include "part_callbacks.h"
+#include "run_part.h"
+#include "workshop/workshop_end.h"
 
 #include <string>
 
 // what the coop lobby asks of the client for a workshop map.
 namespace p2sr {
+	namespace {
+		template < auto function >
+		constexpr auto link_callback = coop_callback< &CoopPart::m_coop_link, function >;
+	}
+
 	// at the first frame: the game's modules and Steam's functions are there then.
 	void CoopPart::connect_workshop( ) {
 		const bool held = m_community_hold.install( coop_callback< &CoopPart::m_match_lobby, &MatchLobby::send_history_end >,
@@ -18,6 +25,31 @@ namespace p2sr {
 
 		m_client->require( m_workshop_item.install( workshop::find_steam_functions( ) ),
 		                   "the coop lobby can't ask Steam about workshop maps: its library lacks a function" );
+	}
+
+	// the map's end and its Next map, over the coop link.
+	void CoopPart::connect_workshop_partner( ) {
+		coop::WorkshopPartner::sources_t sources{ };
+		sources.m_context    = m_client;
+		sources.m_tell_guest = link_callback< &coop::Link::send_workshop >;
+		sources.m_tell_host  = link_callback< &coop::Link::ask_workshop >;
+		sources.m_ended      = run_callback< &RunPart::m_workshop, &workshop::WorkshopRun::host_finished >;
+		sources.m_has_map    = coop_callback< &CoopPart::workshop_number_here >;
+		sources.m_answered   = menus_callback< &MenusPart::m_workshop_finish, &workshop::FinishScreen::next_changed >;
+
+		m_workshop_partner.install( sources );
+		m_coop_link.set_workshop_listener( &m_workshop_partner );
+	}
+
+	const char* CoopPart::session_workshop_map( ) const {
+		const lobby_state_t* const session = lobby_state( );
+		const bool                 joined  = session && session->m_role == lobby_role_t::guest;
+
+		return joined && workshop::workshop_map( session->m_map ) ? session->m_map : nullptr;
+	}
+
+	bool CoopPart::workshop_number_here( std::uint64_t number ) const {
+		return !m_client->menus( ).m_workshop_here.file_now( number ).empty( );
 	}
 
 	coop_lobby::workshop_actions_t CoopPart::workshop_actions( ) const {

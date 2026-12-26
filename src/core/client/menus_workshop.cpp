@@ -168,14 +168,14 @@ namespace p2sr {
 	// each version of a map has a PB of its own, under its whole path.
 	std::int32_t MenusPart::workshop_pb( const workshop::map_t& map ) const {
 		chamber_stats_t stats{ };
-		const bool      played = m_client->store( ).chamber( lowercase( map.m_file ).c_str( ), workshop::category, stats );
+		const bool      played = workshop::read_stats( m_client->store( ), map.m_file.c_str( ), stats );
 
 		return played ? stats.m_pb_ticks : no_time;
 	}
 
 	std::int64_t MenusPart::workshop_last_played( const std::string& file ) const {
 		chamber_stats_t stats{ };
-		const bool      played = m_client->store( ).chamber( lowercase( file ).c_str( ), workshop::category, stats );
+		const bool      played = workshop::read_stats( m_client->store( ), file.c_str( ), stats );
 
 		return played ? stats.m_last_attempt_at : 0;
 	}
@@ -270,6 +270,11 @@ namespace p2sr {
 	}
 
 	void MenusPart::next_workshop_map( workshop::next_map_t& next ) const {
+		if( m_client->game_state( ).m_coop_role == coop_role_t::guest ) {
+			copy_text( next.m_note, "Your host picks the next map." );
+			return;
+		}
+
 		if( !from_workshop_page( ) )
 			return;
 
@@ -287,6 +292,36 @@ namespace p2sr {
 		if( !next.m_here )
 			std::snprintf( next.m_note, sizeof( next.m_note ), "The next map isn't on this PC yet: %.120s",
 			               map->m_name.c_str( ) );
+		else if( online_host( ) )
+			ask_partner_for_next( *map, next );
+	}
+
+	bool MenusPart::online_host( ) const {
+		const game_state_t& state = m_client->game_state( );
+		return state.m_coop_role == coop_role_t::host && !state.m_splitscreen;
+	}
+
+	// it starts for both only when the partner has it too.
+	void MenusPart::ask_partner_for_next( const workshop::map_t& map, workshop::next_map_t& next ) const {
+		const std::uint64_t number = workshop::map_number( map.m_file.c_str( ) );
+		const char*         note{ };
+
+		switch( m_client->coop( ).m_workshop_partner.partner_has( number ) ) {
+		case coop::partner_map_t::here:
+			return;
+		case coop::partner_map_t::unknown:
+			note = "Asking whether your partner has the next map";
+			break;
+		case coop::partner_map_t::missing:
+			note = "Press Back and play the next map from the lobby, your partner doesn't have it yet";
+			break;
+		case coop::partner_map_t::no_client:
+			note = "Press Back and start the next map from the lobby, your partner plays without this client";
+			break;
+		}
+
+		next.m_here = false;
+		std::snprintf( next.m_note, sizeof( next.m_note ), "%s: %.80s", note, map.m_name.c_str( ) );
 	}
 
 	bool MenusPart::play_next_workshop_map( ) {
@@ -299,7 +334,13 @@ namespace p2sr {
 	// it stays in the mode the player is in.
 	bool MenusPart::start_next_workshop_map( const char* map, const char* ) {
 		// the game has to run again before it can change the map.
-		if( !resume_game( ) || !start_workshop_map( map, nullptr ) )
+		if( !resume_game( ) )
+			return false;
+
+		// with a partner the session goes on to it.
+		RunPart&   run     = m_client->run( );
+		const bool started = online_host( ) ? end_run_after( run.start_map( map, false ) ) : start_workshop_map( map, nullptr );
+		if( !started )
 			return false;
 
 		m_workshop_page.went_on( map );

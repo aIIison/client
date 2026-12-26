@@ -118,7 +118,10 @@ namespace p2sr {
 			m_client->coop( ).prepare_level( level );
 
 		const bool hidden = game.m_hide_stock_menu.hiding( );
-		const bool shown  = m_loading.begin( level, local_server );
+
+		// a guest's first load has no name, but its lobby knows the map.
+		const char* const map   = level || local_server ? level : m_client->coop( ).session_workshop_map( );
+		const bool        shown = m_loading.begin( map, local_server );
 
 		// its presents are traced, and the UI presents on its own while the engine runs no frames.
 		UiBackend::instance( ).trace_presents( shown ? loading::LoadingScreen::screen_id : nullptr );

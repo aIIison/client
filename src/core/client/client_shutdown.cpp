@@ -159,6 +159,7 @@ namespace p2sr {
 		m_events.remove_listener< frame_event_t >( &SettingsPart::preload_frame, this );
 		coop( ).m_coop_link.set_swap_listener( nullptr, nullptr );
 		coop( ).m_coop_link.set_spawn_listener( nullptr, nullptr );
+		coop( ).m_coop_link.set_workshop_listener( nullptr );
 		coop( ).m_coop_link.set_mode_listener( nullptr, nullptr );
 		coop( ).m_coop_link.set_restart_listener( nullptr, nullptr );
 		coop( ).m_coop_link.set_restart_answer_listener( nullptr, nullptr );

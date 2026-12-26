@@ -295,6 +295,8 @@ namespace p2sr::coop {
 			taken = guest_take_savestate_answer( count - 1, arguments + 1 );
 		else if( is( spawn_line_kind ) )
 			taken = guest_take_spawn( count - 1, arguments + 1 );
+		else if( is( workshop_line_kind ) )
+			taken = guest_take_workshop( count - 1, arguments + 1 );
 
 		// a host swap line only with the link on.
 		else if( is( swap_line_kind ) )
@@ -313,6 +315,10 @@ namespace p2sr::coop {
 			return false;
 
 		return m_spawn_listener( m_spawn_context, count, arguments );
+	}
+
+	bool Link::guest_take_workshop( std::int32_t count, const char* const* arguments ) {
+		return connected( coop_role_t::guest ) && m_workshop && m_workshop->take_from_host( count, arguments );
 	}
 
 	bool Link::guest_take_swap( std::int32_t count, const char* const* arguments ) {

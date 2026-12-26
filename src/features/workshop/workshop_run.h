@@ -1,5 +1,6 @@
 #pragma once
 
+#include "coop/workshop_partner.h"
 #include "events.h"
 #include "game_state.h"
 #include "store.h"
@@ -7,13 +8,21 @@
 
 #include <cstdint>
 
-// an attempt at a workshop map in single player: its time from the level's start to the map's end, in game ticks, and
-// the PB. a death loads the map's last save and the attempt goes on, so every try adds to its time. game thread only;
-// in any other map nothing listens to the entities or the frames.
+// an attempt at a workshop map: its time from the level's start to the map's end, in game ticks, and the PB. alone, a
+// death loads the map's last save and the attempt goes on, so every try adds to its time. with a partner, time begins
+// once both are there. game thread only; in any other map nothing listens to the entities or the frames.
 namespace p2sr::workshop {
 	// the store's category for them. the map's name there is its whole path in lower case, so each version of a map has
 	// a PB of its own.
 	inline constexpr const char* category{ "workshop" };
+
+	// and for the maps for two.
+	inline constexpr const char* coop_category{ "workshop_coop" };
+
+	bool workshop_category( const char* category ) noexcept;
+
+	// what the store has of a map, in any case: a map is for one player or for two, so it is in one category at most.
+	bool read_stats( const Store& store, const char* map, chamber_stats_t& stats );
 
 	// an end this near to where the level began doesn't count: some maps have a button for the rating beside the start.
 	inline constexpr float start_reach{ 256.0f };
@@ -33,7 +42,9 @@ namespace p2sr::workshop {
 		bool          m_from_save;    // it began from a save, so what came before isn't in its time
 		bool          m_last_part;    // it went on from a save, as after a death: the level that ended is only its last part
 		bool          m_saved;
+		bool          m_shown;      // the panel opens; not when another level loads at once
 		bool          m_can_go_on;  // there is still a picture to go on with
+		bool          m_coop;
 	};
 
 	struct sources_t {
@@ -67,6 +78,9 @@ namespace p2sr::workshop {
 		bool install( const sources_t& sources );
 		void remove( );
 
+		// a coop guest, whose game doesn't see the map's end: the host's client tells it. false without an attempt here.
+		bool host_finished( const coop::workshop_end_t& end );
+
 	private:
 		enum class state_t : std::uint8_t {
 			idle,
@@ -78,6 +92,7 @@ namespace p2sr::workshop {
 		// levels.
 		void on_level_start( const level_start_event_t& event );
 		void on_level_end( const level_end_event_t& event );
+		void on_coop_resume( const coop_level_resume_event_t& event );
 		bool timed( const char* map ) const;
 		void begin( const level_start_event_t& event, bool from_save );
 		bool listen( );
@@ -91,6 +106,7 @@ namespace p2sr::workshop {
 
 		// its end.
 		void finish( sign_t sign, std::int32_t tick );
+		void complete( std::int32_t ticks );
 		void show_again( );
 		bool store_result( const char* map ) const;
 

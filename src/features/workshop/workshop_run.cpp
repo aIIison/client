@@ -7,10 +7,21 @@
 #include "vector_maths.h"
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 
 // timing a workshop map: which level starts go on with the attempt, and what its ends do.
 namespace p2sr::workshop {
+	bool workshop_category( const char* name ) noexcept {
+		return std::strcmp( name, category ) == 0 || std::strcmp( name, coop_category ) == 0;
+	}
+
+	bool read_stats( const Store& store, const char* map, chamber_stats_t& stats ) {
+		const std::string stored = lowercase( std::string{ map } );
+
+		return store.chamber( stored.c_str( ), category, stats ) || store.chamber( stored.c_str( ), coop_category, stats );
+	}
+
 	WorkshopRun::~WorkshopRun( ) {
 		remove( );
 	}
@@ -24,11 +35,12 @@ namespace p2sr::workshop {
 		remove( );
 		m_sources = sources;
 
-		// both of the listeners, or none.
+		// all of the listeners, or none.
 		Events&    events = *sources.m_events;
 		const bool added =
 		    events.add_listener< level_start_event_t >( member_callback< &WorkshopRun::on_level_start >, this ) &&
-		    events.add_listener< level_end_event_t >( member_callback< &WorkshopRun::on_level_end >, this );
+		    events.add_listener< level_end_event_t >( member_callback< &WorkshopRun::on_level_end >, this ) &&
+		    events.add_listener< coop_level_resume_event_t >( member_callback< &WorkshopRun::on_coop_resume >, this );
 
 		if( !added )
 			remove( );
@@ -93,11 +105,26 @@ namespace p2sr::workshop {
 
 		// challenge mode has a timer of its own, and a demo is no attempt.
 		const game_state_t& state = *m_sources.m_state;
-		if( state.m_coop_role != coop_role_t::none || state.m_challenge_mode || state.m_demo_playback )
+		if( state.m_challenge_mode || state.m_demo_playback )
 			return false;
 
-		// a coop map is one too when somebody starts it alone.
-		return !m_sources.m_has_entity( m_sources.m_context, "info_coop_spawn" );
+		// a guest has no server to look into, but no map for one player lets it in either.
+		if( state.m_coop_role == coop_role_t::guest )
+			return true;
+
+		// a map for two that somebody starts alone isn't timed.
+		const bool coop = state.m_coop_role != coop_role_t::none;
+		return m_sources.m_has_entity( m_sources.m_context, "info_coop_spawn" ) == coop;
+	}
+
+	// nobody can move before both players are there.
+	void WorkshopRun::on_coop_resume( const coop_level_resume_event_t& event ) {
+		if( m_state != state_t::running || !m_result.m_coop )
+			return;
+
+		m_first_tick = event.m_tick;
+		m_level_tick = event.m_tick;
+		m_started_at = unix_time( );
 	}
 
 	void WorkshopRun::begin( const level_start_event_t& event, bool from_save ) {
@@ -108,6 +135,7 @@ namespace p2sr::workshop {
 		m_result             = { };
 		m_result.m_from_save = from_save;
 		m_result.m_last_part = from_save;
+		m_result.m_coop      = m_sources.m_state->m_coop_role != coop_role_t::none;
 		copy_text( m_result.m_map, event.m_map );
 
 		// a save doesn't say where its level began, so there every end counts.
@@ -202,21 +230,41 @@ namespace p2sr::workshop {
 	// -- its end --
 
 	void WorkshopRun::finish( sign_t sign, std::int32_t tick ) {
-		check_legal( );
-		m_state    = state_t::finished;
 		m_end_tick = tick;
-
-		// the time of every try, and the PB from before it.
-		const std::string map = lowercase( std::string{ m_result.m_map } );
-		chamber_stats_t   stats{ };
-		const bool        played = m_sources.m_store->chamber( map.c_str( ), category, stats );
-		m_result.m_ticks         = m_before + std::max( tick - m_level_tick, 0 );
-		m_result.m_previous_pb   = played ? stats.m_pb_ticks : no_time;
-		m_result.m_saved         = store_result( map.c_str( ) );
 
 		// a text says that nothing comes any more, and after a fade the picture may be black.
 		const bool faded     = m_fade_tick <= tick && tick < m_fade_tick + fade_ticks;
 		m_result.m_can_go_on = sign == sign_t::vote && !faded;
+
+		// another level loads at once, so nobody could read it.
+		m_result.m_shown = sign != sign_t::change;
+		complete( m_before + std::max( tick - m_level_tick, 0 ) );
+	}
+
+	bool WorkshopRun::host_finished( const coop::workshop_end_t& end ) {
+		const bool guest = m_sources.m_state && m_sources.m_state->m_coop_role == coop_role_t::guest;
+		if( !guest || m_state != state_t::running )
+			return false;
+
+		// what a setting did here counts too.
+		m_result.m_not_legal |= end.m_not_legal;
+		m_result.m_shown     = end.m_shown;
+		m_result.m_can_go_on = end.m_can_go_on;
+		complete( end.m_ticks );
+
+		return true;
+	}
+
+	// the time of every try, and the PB from before it.
+	void WorkshopRun::complete( std::int32_t ticks ) {
+		check_legal( );
+		m_state = state_t::finished;
+
+		chamber_stats_t stats{ };
+		const bool      played = read_stats( *m_sources.m_store, m_result.m_map, stats );
+		m_result.m_ticks       = ticks;
+		m_result.m_previous_pb = played ? stats.m_pb_ticks : no_time;
+		m_result.m_saved       = store_result( lowercase( std::string{ m_result.m_map } ).c_str( ) );
 
 		console_detail( "[p2sr] workshop map finished: %s in %d ticks, %s\n", m_result.m_map, m_result.m_ticks,
 		                m_result.m_saved ? "saved" : "not saved" );
@@ -224,8 +272,7 @@ namespace p2sr::workshop {
 		if( m_sources.m_finished )
 			m_sources.m_finished( m_sources.m_context, m_result );
 
-		// another level loads at once, so nobody could read it.
-		if( sign != sign_t::change )
+		if( m_result.m_shown )
 			m_sources.m_show( m_sources.m_context, m_result );
 	}
 
@@ -242,7 +289,7 @@ namespace p2sr::workshop {
 
 		attempt_t attempt{ };
 		copy_text( attempt.m_map, map );
-		copy_text( attempt.m_category, category );
+		copy_text( attempt.m_category, m_result.m_coop ? coop_category : category );
 		attempt.m_result     = attempt_result_t::finished;
 		attempt.m_ticks      = m_result.m_ticks;
 		attempt.m_started_at = m_started_at;

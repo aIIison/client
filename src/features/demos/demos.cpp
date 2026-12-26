@@ -342,6 +342,13 @@ namespace p2sr::demos {
 		return stats.m_pb_ticks;
 	}
 
+	std::int32_t Demos::workshop_pb_ticks( const char* map ) const {
+		chamber_stats_t stats{ };
+		const bool      played = m_sources.m_store && workshop::read_stats( *m_sources.m_store, map, stats );
+
+		return played ? stats.m_pb_ticks : no_time;
+	}
+
 	// the oldest demos over the limit go, PBs never. fresh is on its way into the index, as the newest.
 	void Demos::prune( const demo_t& fresh ) {
 		if( !m_sources.m_store || m_sources.m_keep == 0 )
@@ -369,7 +376,7 @@ namespace p2sr::demos {
 				if( run_demo( demo.m_file ) )
 					entry->second = pb_ticks( demo.m_map, run_category( demo.m_file ).c_str( ) );
 				else if( workshop::workshop_map( demo.m_map ) )
-					entry->second = pb_ticks( lowercase( std::string{ demo.m_map } ).c_str( ), workshop::category );
+					entry->second = workshop_pb_ticks( demo.m_map );
 				else
 					entry->second = pb_ticks( demo.m_map, timer::cm_category );
 			}

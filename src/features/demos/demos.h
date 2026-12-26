@@ -286,6 +286,7 @@ namespace p2sr::demos {
 
 		// the index.
 		std::int32_t pb_ticks( const char* map, const char* category ) const;
+		std::int32_t workshop_pb_ticks( const char* map ) const;
 		void         read_folder( );
 		void         prune( const demo_t& fresh );
 		void         update_index( );

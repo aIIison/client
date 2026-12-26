@@ -13,6 +13,7 @@
 #include "match_lobby.h"
 #include "recorded_partner/recorded_partner.h"
 #include "recorded_partner/test_drive.h"
+#include "coop/workshop_partner.h"
 #include "workshop/item_query.h"
 
 #include <cstddef>
@@ -60,6 +61,9 @@ namespace p2sr {
 		// session's cheat mark goes.
 		void clear_session_cheats( const char* map );
 
+		// the workshop map of the coop session that this player joins; null without one.
+		const char* session_workshop_map( ) const;
+
 		// this player's coop progress in the game's own keeping, for the reset's wait.
 		coop_lobby::coop_progress_t coop_progress( ) const;
 
@@ -95,6 +99,8 @@ namespace p2sr {
 		coop_lobby::workshop_actions_t workshop_actions( ) const;
 		const workshop::item_t*        workshop_answer( float seconds );
 		bool                           play_workshop_solo( const char* map );
+		void                           connect_workshop_partner( );
+		bool                           workshop_number_here( std::uint64_t number ) const;
 
 		// coop_lobby.cpp: the host swap. client_shutdown.cpp removes its frame listener.
 		void                 host_swap_frame( const frame_event_t& event );
@@ -125,10 +131,11 @@ namespace p2sr {
 		coop_lobby::CoopLobbyScreen m_coop_lobby;
 		MatchLobby                  m_match_lobby;
 
-		coop::Link        m_coop_link;     // a P2SR partner shares the host's timer
-		coop::HostSwap    m_host_swap;     // two P2SR players swap who hosts
-		coop::RobotSwitch m_robot_switch;  // Solo Co-op's Switch robot key
-		coop::RemoteView  m_remote_view;   // co-op's partner view kept open
+		coop::Link            m_coop_link;         // a P2SR partner shares the host's timer
+		coop::WorkshopPartner m_workshop_partner;  // and hears of a workshop map's end
+		coop::HostSwap        m_host_swap;         // two P2SR players swap who hosts
+		coop::RobotSwitch     m_robot_switch;      // Solo Co-op's Switch robot key
+		coop::RemoteView      m_remote_view;       // co-op's partner view kept open
 
 		// practising a coop map with a recorded partner, and its waits in the
 		// level, for the run-finished panel.

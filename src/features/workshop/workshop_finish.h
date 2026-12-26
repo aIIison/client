@@ -59,6 +59,9 @@ namespace p2sr::workshop {
 		// shows a finished attempt; one that is open already changes to it. false when the UI can't show it.
 		bool open( const result_t& result );
 
+		// whether there is a next map has changed.
+		void next_changed( );
+
 		// Keep playing: the map goes on, unless there is only a black picture left.
 		void close( );
 

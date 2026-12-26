@@ -117,6 +117,14 @@ namespace p2sr::workshop {
 		copy_text( m_view.m_next_note, next.m_note );
 	}
 
+	void FinishScreen::next_changed( ) {
+		if( !m_open )
+			return;
+
+		read_next( );
+		m_ui->dirty_all( m_model );
+	}
+
 	void FinishScreen::close( ) {
 		if( m_view.m_can_go_on )
 			hide( );

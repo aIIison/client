@@ -1,4 +1,5 @@
 #include "coop/coop_link.h"
+#include "cm_test_support.h"
 #include "coop_test_support.h"
 #include "test_support.h"
 #include "tests.h"
@@ -474,9 +475,130 @@ namespace p2sr::tests {
 			return passed && teleport_skips_old_hosts( );
 		}
 
+		// ---- a workshop map's end ----------------------------------------------
+
+		// what either side's client is told, and whether the guest has the map.
+		struct workshop_heard_t {
+			std::vector< coop::workshop_end_t > m_ends;
+			std::size_t                         m_answers{ };
+			std::uint64_t                       m_asked{ };
+			bool                                m_here{ };
+		};
+
+		struct workshop_side_t {
+			coop::Link*           m_link{ };
+			workshop_heard_t      m_heard;
+			coop::WorkshopPartner m_partner;
+
+			static workshop_side_t& side( void* context ) {
+				return *static_cast< workshop_side_t* >( context );
+			}
+
+			static bool tell_guest( void* context, const char* message ) {
+				return side( context ).m_link->send_workshop( message );
+			}
+
+			static bool tell_host( void* context, const char* message ) {
+				return side( context ).m_link->ask_workshop( message );
+			}
+
+			static bool ended( void* context, const coop::workshop_end_t& end ) {
+				side( context ).m_heard.m_ends.push_back( end );
+				return true;
+			}
+
+			static bool number_here( void* context, std::uint64_t number ) {
+				side( context ).m_heard.m_asked = number;
+				return side( context ).m_heard.m_here;
+			}
+
+			static void answered( void* context ) {
+				++side( context ).m_heard.m_answers;
+			}
+
+			bool connect( coop::Link& link ) {
+				m_link = &link;
+				link.set_workshop_listener( &m_partner );
+
+				return m_partner.install( { tell_guest, tell_host, ended, number_here, answered, this } );
+			}
+		};
+
+		// the end reaches the guest whole, and a broken line doesn't.
+		bool test_coop_link_workshop_end( ) {
+			pair_t          pair;
+			workshop_side_t host;
+			workshop_side_t guest;
+			if( !pair.install( ) || !host.connect( pair.m_host.m_link ) || !guest.connect( pair.m_guest.m_link ) )
+				return false;
+
+			const bool sent = host.m_partner.tell_end( { 4321, 5, true, false } ) && pair.m_host.m_sent.size( ) == 1 &&
+			                  pair.m_host.m_sent[ 0 ] == "workshop end 4321 5 1 0";
+			const bool taken = pair.deliver( 0 ) && guest.m_heard.m_ends.empty( );
+			pair.m_guest.frame( 10 );
+			if( !sent || !taken || guest.m_heard.m_ends.size( ) != 1 )
+				return false;
+
+			const coop::workshop_end_t& end = guest.m_heard.m_ends[ 0 ];
+
+			const bool whole = end.m_ticks == 4321 && end.m_not_legal == 5 && end.m_shown && !end.m_can_go_on;
+
+			const char* const lines[]{ "workshop end -1 0 1 1", "workshop end 1 0 2 1", "workshop end 1 0 1", "workshop end 1x 0 1 1",
+			                           "workshop", "workshop go 1" };
+			bool              refused = true;
+			for( const char* line : lines )
+				refused = refused && !pair.deliver_text( line );
+
+			// a stock partner is sent nothing.
+			pair.m_host.m_partner = coop_partner_t::stock;
+			const bool stock      = !host.m_partner.tell_end( { 1, 0, true, true } ) && pair.m_host.m_sent.size( ) == 1;
+
+			return all_checks( "coop link workshop end", { whole, refused, guest.m_heard.m_ends.size( ) == 1, stock } );
+		}
+
+		// the host asks once for each map, and only the answer to its last question counts.
+		bool test_coop_link_workshop_next( ) {
+			constexpr std::uint64_t map{ 13794619903973794303ull };
+
+			pair_t          pair;
+			workshop_side_t host;
+			workshop_side_t guest;
+			if( !pair.install( ) || !host.connect( pair.m_host.m_link ) || !guest.connect( pair.m_guest.m_link ) )
+				return false;
+
+			using has_t = coop::partner_map_t;
+
+			const bool asks = host.m_partner.partner_has( map ) == has_t::unknown &&
+			                  host.m_partner.partner_has( map ) == has_t::unknown && pair.m_host.m_sent.size( ) == 1;
+			const bool heard = pair.deliver( 0 ) && pair.m_guest.m_asks.empty( );
+			pair.m_guest.frame( 10 );
+			const bool missing = heard && guest.m_heard.m_asked == map && pair.ask( 0 ) &&
+			                     host.m_heard.m_answers == 1 && host.m_partner.partner_has( map ) == has_t::missing;
+
+			// the guest got it, and the host asks anew at the next end.
+			guest.m_heard.m_here = true;
+			host.m_partner.forget( );
+			const bool late  = !pair.ask( 0 );
+			const bool again = host.m_partner.partner_has( map ) == has_t::unknown && pair.deliver( 1 );
+			pair.m_guest.frame( 11 );
+			const bool here = again && pair.ask( 1 ) &&
+			                  host.m_partner.partner_has( map ) == has_t::here;
+
+			// the answer for the map before it.
+			const bool other = host.m_partner.partner_has( 42 ) == has_t::unknown && !pair.ask( 1 );
+
+			host.m_partner.forget( );
+			pair.m_host.m_partner = coop_partner_t::stock;
+			const bool stock      = host.m_partner.partner_has( map ) == has_t::no_client;
+
+			return all_checks( "coop link workshop next", { asks, missing, late, here, other, stock } );
+		}
+
 		constexpr test_t tests[]{
 		    { "coop link spawn", test_coop_link_spawn },
 		    { "coop link mode", test_coop_link_mode },
+		    { "coop link workshop end", test_coop_link_workshop_end },
+		    { "coop link workshop next", test_coop_link_workshop_next },
 		    { "coop link restart", test_coop_link_restart },
 		    { "coop link teleport", test_coop_link_teleport },
 		};

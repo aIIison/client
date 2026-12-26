@@ -21,4 +21,5 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/features/coop/robot_switch.cpp
   src/features/coop/swap_messages.cpp
   src/features/coop/sync_lines.cpp
+  src/features/coop/workshop_partner.cpp
 )

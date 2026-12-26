@@ -125,7 +125,7 @@ namespace p2sr::menu {
 		for( std::size_t index = 0; index < count && view.m_recent_count < menu_view_t::max_recent; ++index ) {
 			// a row opens its chamber, and a workshop map has no place to open yet.
 			const pb_t& pb = pbs[ index ];
-			if( std::strcmp( pb.m_category, workshop::category ) == 0 )
+			if( workshop::workshop_category( pb.m_category ) )
 				continue;
 
 			// a chamber's older PBs leave its row to the newest.

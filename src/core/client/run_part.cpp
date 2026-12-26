@@ -397,10 +397,18 @@ namespace p2sr {
 		                   "workshop maps aren't timed: no room for their event listeners" );
 	}
 
-	// its demo ends with it.
+	// its demo ends with it, and a partner's client hears of it.
 	void RunPart::workshop_finished( const workshop::result_t& result ) {
 		const bool faster = result.m_previous_pb == no_time || result.m_ticks < result.m_previous_pb;
 		m_client->demos( ).m_demos.finish_workshop( result.m_ticks, result.m_saved && faster, result.m_last_part );
+
+		if( !result.m_coop )
+			return;
+
+		// the next map is asked about when the panel opens.
+		coop::WorkshopPartner& partner = m_client->coop( ).m_workshop_partner;
+		partner.forget( );
+		partner.tell_end( { result.m_ticks, result.m_not_legal, result.m_shown, result.m_can_go_on } );
 	}
 
 	// -- run mode --
