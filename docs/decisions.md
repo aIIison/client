@@ -57,6 +57,12 @@ say so. The demos before it are resets, and the clean-up may take them, also tho
 **Means:** issue 1967. The name holds `_last-part`, which a rename in the client keeps. Showing an attempt's demos as a
 group, like a full game run's, can come later if players ask for it.
 
+### 2026-12-25 · betsruner · The first demo identifies the starting save
+**Decision:** for a fullgame run started from the Vault or Container Ride save, verifiers need the
+`0x2C` run save record in the first demo. Repeating it in later demos of the same run is optional.
+**Means:** #1972 updates docs/verification.md and supersedes the part of the 2026-12-18 entry for
+#1344 that calls for a copy in every file. The record's fields stay the same.
+
 ### 2026-12-25 · maintainer · In coop an instant restart begins where the robots drop
 **Decision:** the savestate a restart in Solo Co-op loads is made where both robots respawn, after the run's timer has
 started, not at the timer's start. Nobody waits in the tube any more.
