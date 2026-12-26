@@ -54,7 +54,7 @@ namespace p2sr::takeover {
 		bool ( *m_run_start_waits )( void* context );
 		void ( *m_set_run_start )( void* context, std::int32_t tick );
 
-		// the game goes ten times as fast, without its sound, until the hurry ends (rush_t::takeover).
+		// the game goes many times as fast, without its sound, until the hurry ends (rush_t::takeover).
 		void ( *m_rush )( void* context, bool rushes );
 
 		// what a hurry needs: sv_cheats on, which leaving Practice puts back, and a HUD that shows the cover.

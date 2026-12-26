@@ -86,8 +86,8 @@ namespace p2sr {
 			set( rush_t::demo_skip, false );
 
 		if( m_mute.sound_came_back( ) )
-			console_detail( "[p2sr] rush: the sound is back, %llu channel paints silenced so far, %u sounds stopped\n",
-			                silenced( m_mute ), m_mute.stopped_count( ) );
+			console_detail( "[p2sr] rush: the sound is back, %llu channel paints silenced so far\n",
+			                silenced( m_mute ) );
 	}
 
 	bool Rush::hurries( ) const noexcept {

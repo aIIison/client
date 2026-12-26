@@ -319,8 +319,9 @@ for its jobs forever.
 
 ### The wait at ten times the speed
 
-Does a start that ran at ten times the speed (`host_timescale`, `Rush`) end like one at normal speed?
-Yes, as far as two normal starts agree with each other.
+Does a start that ran at ten times the speed (`Rush`) end like one at normal speed? Yes, as far as two normal starts agree
+with each other. Checked at `host_timescale` 10 and 60 frames a second, so with the 10 ticks a frame that `Rush` runs
+since #1992, whatever the frame rate.
 
 - **Checked:** 34 single player chambers, each restarted at both speeds without input, and the 8 coop chambers whose
   start waits for something the recorded partner's run needs, held until the run's tick (`RunStartHold`). Compared:
@@ -333,13 +334,13 @@ Yes, as far as two normal starts agree with each other.
   - in coop, a dropper's cube may fall a tick earlier or later (3 of the 8, also between two hurried starts), so it lies
     elsewhere afterwards.
 - **Dialogue** plays the same lines at either speed, up to about 1.5 s further or less far.
-- **How far a frame goes:** ten times its own length: 10 ticks at 60 frames a second, 40 and more at 14 (WSL's software
-  renderer). A frame can't be cut short, so the speed ends as far before the wanted tick as the last frame's length
-  says. With a fixed 12 ticks the landing at 14 frames a second was 20 ticks late, in each of 10 restarts.
-- **How long it takes:** a frame simulates a sixth of a second at 60 frames a second. sp_a1_intro3's
-  start up to the door took 0.34 s at 60 frames a second and 0.29 s uncapped, instead of 3.1. The 8 coop starts, held 168
-  to 494 ticks, took 0.6 to 1.4 s instead of 2.8 to 8.3.
-- **`sv_cheats` has to be on.** The engine heeds `host_timescale` only then. A map started for challenge mode begins
+- **How far a frame goes:** 10 ticks, however long it takes (`host_framerate`). At `host_timescale` 10 it was ten times
+  the frame's own length, 40 ticks and more at 14 frames a second (WSL's software renderer), so a frame could run past
+  the wanted tick.
+- **How long it takes:** as long as the computer needs, as the frame cap is lifted (`load_uncap`). The way to
+  sp_a2_laser_chaining's fifth point, 811 ticks into the run, took 0.26 s, and 0.95 s at `host_timescale` 10. Both end on
+  the same tick and place.
+- **`sv_cheats` has to be on.** The engine heeds `host_framerate` only then. A map started for challenge mode begins
   without it, so `Rush` sets the variable's value alone as well, which nobody is told, and puts it back with the speed.
 - **How found:** hidden runs with a script that printed the entities (`script_execute`) and `snd_dumpclientsounds`, with the
   inputs from `p2sr_debug_events 1`.

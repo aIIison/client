@@ -227,7 +227,6 @@ namespace p2sr {
 
 		if( rushes ) {
 			m_rush_fades = true;
-			m_stopped    = 0;
 			m_back.store( false, std::memory_order_relaxed );
 			m_fade.begin( );
 		}
@@ -241,7 +240,7 @@ namespace p2sr {
 		m_mixer.unlock( );
 	}
 
-	void MixerMute::stop_rushed( ) {
+	void MixerMute::stop_rushed( ) const {
 		struct sound_t {
 			int             m_guid;
 			sdk::CSfxTable* m_sfx;
@@ -260,11 +259,8 @@ namespace p2sr {
 		m_mixer.unlock( );
 
 		for( std::size_t index = 0; index < count; ++index ) {
-			if( goes_on( *rushed[ index ].m_sfx ) )
-				continue;
-
-			m_sound->StopSoundByGuid( rushed[ index ].m_guid, true );
-			++m_stopped;
+			if( !goes_on( *rushed[ index ].m_sfx ) )
+				m_sound->StopSoundByGuid( rushed[ index ].m_guid, true );
 		}
 	}
 
@@ -272,8 +268,12 @@ namespace p2sr {
 		char              buffer[ max_sound_name ];
 		const char* const name = sfx.getname( buffer, static_cast< int >( sizeof( buffer ) ) );
 
-		return sfx.ui_sound( ) || !name || m_sound->IsLoopingSound( name ) ||
-		       m_sound->GetSoundDuration( name ) > long_seconds;
+		if( sfx.ui_sound( ) || !name || m_sound->IsLoopingSound( name ) )
+			return true;
+
+		// a voice line's length isn't known, and it goes on too.
+		const float seconds = m_sound->GetSoundDuration( name );
+		return seconds == 0.0f || seconds > long_seconds;
 	}
 
 	bool MixerMute::sound_came_back( ) {

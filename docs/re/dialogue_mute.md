@@ -81,10 +81,33 @@ way, so its sound plays on underneath too:
   takeover's way to its point, and a demo's skip (`CDemoPlayer::SkipToTick`,
   [demo_playback.md](demo_playback.md)). Each is told by the code that rushes, never read from
   `host_timescale`.
+- **No higher pitch:** a rush runs more ticks in a frame (`host_framerate`). At a higher `host_timescale` the engine
+  also raises every sound's pitch, which was heard for the moment the fade takes.
+- **What started in the rush** would be heard all at once after it: 26 channels at once after a takeover. So these sounds
+  are stopped from the rush's end until the sound is back, which leaves it silent for them. Kept: a looping sound, one
+  longer than 10 s (music, ambience), a voice line (the engine tells no length for it) and a menu's. The next section has how they are told apart.
 
 `tests/game/rush_mute.ps1` counts the silenced paints of each. On Linux the test game runs with
 `-nosound`, so its mixer never paints: take that out of the launch line and keep SDL's dummy audio
 driver, as in [menu_sounds.md](menu_sounds.md).
+
+## The sounds that started in a rush
+
+`IEngineSoundClient003` (Windows vtable `0x1034610c`) has all it takes. Read with REA in the `engine.dll` above.
+
+| Slot | Function | What it does | Evidence |
+|---|---|---|---|
+| 3 | `0x100011d0` IsLoopingSound( name ) | finds the sound by its name and asks its source | `ev_51e21674b207` |
+| 4 | `0x100013f0` GetSoundDuration( name ) | seconds, 0 when it isn't known | `ev_aa2b51e8d730`, `ev_fb3060ac211d` |
+| 14 | `0x10001410` GetGuidForLastSoundEmitted( ) | returns the counter `0x10463820` | `ev_59224591bc25` |
+| 16 | `0x10001440` StopSoundByGuid( guid, force sync ) | frees each channel with the guid (`0x10017540`), at once when the sync is forced | `ev_9971c9be25ca` |
+
+- **The guid** is the first int of a channel: the search for one (`0x1000d310`, `ev_b1e52fceaa9d`) compares it over the
+  active channels, `0x14c` bytes apart. Each sound that starts gets the next number, so the counter's values at a rush's
+  start and end say which sounds are its own.
+- **The slots** are in the public SDK's order (Alien Swarm, `engine/IEngineSound.h`). They are the same on Linux, where
+  the interface has no destructor either; unlike a sound source's slots they aren't shifted.
+- **Confidence:** Windows read and seen in game, Linux not looked at in the binary.
 
 ## Signatures
 

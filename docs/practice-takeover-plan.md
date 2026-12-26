@@ -199,7 +199,7 @@ player used a slot of theirs, the next restart takes the 29 to 46 ms.
 2. **The run plays the player:** a `Replay` in Exact drives them from the run's start, as `TestDrive` does. It shoots
    the run's portals itself, and places one that landed elsewhere. Because the run is really played, the game's own
    timer, our splits, doors and buttons are right by themselves: nothing has to be set to a time.
-3. **Up to the lead-in it goes fast** (10 times), with the picture covered by a page of its own
+3. **Up to the lead-in it goes fast** (10 ticks a frame, uncapped), with the picture covered by a page of its own
    (`src/ui/screens/hud/takeover_cover.rml`).
 4. **At the lead-in** normal speed returns. With instant savestates the state is saved now, in the second hidden slot,
    with the timer, the triggers and the replay's clock.

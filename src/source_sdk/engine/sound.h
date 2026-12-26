@@ -33,7 +33,7 @@ namespace p2sr::sdk {
 			Virtual< void( const char* sample, float volume, int pitch, int flags, float sound_time ), 12 > EmitAmbientSound;
 
 			// each sound that starts gets the next number.
-			Virtual< int( ), 14 >                             GetGuidForLastSoundEmitted;
+			Virtual< int( ), 14 >                            GetGuidForLastSoundEmitted;
 			Virtual< void( int guid, bool force_sync ), 16 > StopSoundByGuid;
 		};
 	};

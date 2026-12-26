@@ -141,11 +141,6 @@ namespace p2sr {
 			return m_groups_muted && m_PaintChannelList.installed( );
 		}
 
-		// the sounds stopped at the last rush's end.
-		std::uint32_t stopped_count( ) const noexcept {
-			return m_stopped;
-		}
-
 		// channel paints silenced since install.
 		std::uint64_t silenced_count( ) const noexcept {
 			return m_silenced.load( std::memory_order_relaxed );
@@ -183,9 +178,9 @@ namespace p2sr {
 		std::size_t lower_painted( const sdk::channel_indices_t& list, std::int64_t end ) noexcept;
 		void        lower_summed( ) noexcept;
 
-		// a rush's end: what started in it would be heard all at once. a sound that goes on stays, such as a hum or the
-		// music.
-		void stop_rushed( );
+		// a rush's end: what started in it would be heard all at once. a sound that goes on stays, such as a hum, the
+		// music or a voice line.
+		void stop_rushed( ) const;
 		bool goes_on( sdk::CSfxTable& sfx ) const;
 
 		// puts the hooks in while something is muted, and takes them out otherwise.
@@ -201,7 +196,6 @@ namespace p2sr {
 		sdk::IEngineSound* m_sound{ };
 		int                m_last_heard{ };   // the last sound that started before the rush
 		int                m_last_rushed{ };  // and before its end
-		std::uint32_t      m_stopped{ };
 		sound_mixer_t      m_mixer{ };
 		const char* const* m_names{ };
 		std::size_t        m_name_count{ };
