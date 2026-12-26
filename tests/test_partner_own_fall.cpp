@@ -491,7 +491,14 @@ namespace p2sr::tests {
 			held.m_entity = 33;
 			held.m_from   = 640;
 			held.m_to     = 670;
-			held.m_path   = { { 640, { 40.0f, 0.0f, 0.0f }, {} }, { 670, { 70.0f, 0.0f, 0.0f }, {} } };
+
+			// it moves along with the run.
+			held.m_path.resize( 2 );
+			held.m_path[ 0 ].m_tick     = 640;
+			held.m_path[ 0 ].m_position = { 40.0f, 0.0f, 0.0f };
+			held.m_path[ 1 ].m_tick     = 670;
+			held.m_path[ 1 ].m_position = { 70.0f, 0.0f, 0.0f };
+
 			demo.m_held.push_back( held );
 
 			fall_rig_t lost( demo );
