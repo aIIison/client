@@ -116,13 +116,7 @@ namespace p2sr {
 		// instant savestates (savestate_service.h): a save or load of slot (0 to savestates::slot_limit - 1) at the
 		// start of a later frame; done runs once it did, on the game thread. the bridge's own level and challenge
 		// mode timer tracking come back with a load. false when one is waiting already or they aren't available.
-		bool request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
-			if( !m_savestates.request( op, slot, done, context ) )
-				return false;
-
-			m_guest_wait = { };
-			return true;
-		}
+		bool request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context );
 
 		// the one that waits doesn't run; whoever asked hears why.
 		void drop_savestate( const char* why ) {
@@ -330,10 +324,7 @@ namespace p2sr {
 		}
 
 		// adds name2 while the second player goes by another name.
-		void add_held_name( player_cvars_t& held ) const {
-			if( m_second_named )
-				held.push_back( { "name2", m_second_name_saved, true } );
-		}
+		void add_held_name( player_cvars_t& held ) const;
 
 		// the material system's current video mode: the size, whether the game runs windowed, and whether that window
 		// has no border. false when it isn't known. never per frame.
@@ -379,6 +370,10 @@ namespace p2sr {
 		// a player put at a position with a velocity, which keeps its interpolation: a placement every tick draws
 		// smoothly, where teleport stands it still for two ticks. false as teleport.
 		bool place_player( std::int32_t player, const vector_t& position, const vector_t& velocity );
+
+		// whether the game holds a player (0 blue, 1 orange) of the server: frozen, or looking through a camera of the map
+		// (docs/re/coop_campaign.md, "What holds a player"). a movie holds nobody. false for a coop guest or no such player.
+		bool player_held( std::int32_t player ) const noexcept;
 
 		// sets the counter of one of the server's global states, which a changelevel keeps (the coop dialogue flags).
 		// false for a coop guest or when the state doesn't exist.

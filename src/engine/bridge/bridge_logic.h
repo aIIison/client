@@ -5,7 +5,9 @@
 #include "game_state.h"
 #include "materialsystem/material_system.h"
 #include "server/datamap.h"
+#include "server/entities.h"
 #include "server/entity_list.h"
+#include "server/global_vars.h"
 #include "server/user_command.h"
 #include "server/variant.h"
 
@@ -351,6 +353,16 @@ namespace p2sr {
 	// its entity's index (-1 for none). false for a null entity or any other type.
 	bool entity_field_value( const void* entity, sdk::fieldtype_t type, std::ptrdiff_t offset,
 	                         std::int64_t& value ) noexcept;
+
+	// ---- what a handle of the server names, and who the game holds -------
+
+	// the entity behind a handle; null for the empty one, and for one whose entity is gone, though another may have
+	// its index by now.
+	sdk::CBaseEntity* handle_entity( const sdk::CGlobalVars& globals, std::uint32_t handle ) noexcept;
+
+	// whether the game holds a player: frozen, or looking through a camera that is still there
+	// (docs/re/coop_campaign.md). false when either field isn't known.
+	bool held_by_game( const sdk::CGlobalVars& globals, const sdk::CBasePlayer& player ) noexcept;
 
 	// ---- a box moved through the world (docs/re/traces.md) ---------------
 

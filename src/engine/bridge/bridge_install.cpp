@@ -523,6 +523,10 @@ namespace p2sr {
 			turn_off( event_t::crouch_fly,
 			          "engine bridge: the player's funnel fields weren't found; crouch_fly is off" );
 
+		if( !entity.m_fFlags.known( ) || !player.m_hViewEntity.known( ) )
+			add_problem( "engine bridge: the player's flags or view entity field wasn't found; a player the game holds "
+			             "counts as free" );
+
 		if( !entity.m_vecViewOffset.known( ) )
 			add_problem(
 			    "engine bridge: the player's view offset field wasn't found; the HUD's position shows no eye" );

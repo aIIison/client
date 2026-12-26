@@ -71,6 +71,8 @@ namespace p2sr {
 			std::int32_t m_player{ -1 };
 			std::int32_t m_first_tick{ -1 };
 			std::int32_t m_ticks{ };
+			bool         m_placed{ };  // stands at m_place instead of walking
+			vector_t     m_place{ };
 		};
 
 		static bool drive_source( void* context, std::int32_t tick, player_command_t& command );

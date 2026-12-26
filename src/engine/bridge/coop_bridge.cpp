@@ -169,6 +169,11 @@ namespace p2sr {
 		return m_force_user && m_force_user->GetInt( ) == 1 ? 1 : 0;
 	}
 
+	void EngineBridge::add_held_name( player_cvars_t& held ) const {
+		if( m_second_named )
+			held.push_back( { "name2", m_second_name_saved, true } );
+	}
+
 	// the game takes the second player's name from name2 only when name2 changes, never when
 	// the player joins (it joins as "split"). while renamed it leaves the game's config, so a
 	// runner's name is never saved there; GameConfig writes the player's own (docs/re/coop.md).

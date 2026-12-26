@@ -20,6 +20,7 @@ namespace p2sr::sdk {
 	// m_fFlags bits (const.h).
 	inline constexpr std::uint32_t FL_ONGROUND{ 1u << 0 };
 	inline constexpr std::uint32_t FL_DUCKING{ 1u << 1 };
+	inline constexpr std::uint32_t FL_FROZEN{ 1u << 5 };
 
 	// m_lifeState values (const.h).
 	inline constexpr std::uint8_t LIFE_ALIVE{ 0 };
@@ -252,6 +253,7 @@ namespace p2sr::sdk {
 		struct fields_t {
 			entity_field_t< std::uint32_t >  m_hActiveWeapon;
 			entity_field_t< std::uint32_t >  m_hViewModel;
+			entity_field_t< std::uint32_t >  m_hViewEntity;
 			entity_field_t< std::int32_t >   iNumPortalsPlaced;
 			entity_field_t< tractor_beam_t > m_hTractorBeam;
 		};
@@ -275,6 +277,11 @@ namespace p2sr::sdk {
 		// the first view model's handle.
 		std::uint32_t m_hViewModel( ) const noexcept {
 			return m_fields.m_hViewModel.of( this );
+		}
+
+		// the camera the player looks through, or the empty handle.
+		std::uint32_t m_hViewEntity( ) const noexcept {
+			return m_fields.m_hViewEntity.of( this );
 		}
 
 		// the portals placed statistic of this level (m_StatsThisLevel).

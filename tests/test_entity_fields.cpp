@@ -2,8 +2,11 @@
 #include "client/entities.h"
 #include "client/recv_tables.h"
 #include "engine/trace.h"
+#include "fake_object.h"
+#include "linux_build.h"
 #include "savestates/arena.h"
 #include "server/datamap.h"
+#include "server/edict.h"
 #include "server/entities.h"
 #include "server/variant.h"
 #include "tests.h"
@@ -354,6 +357,70 @@ namespace p2sr::tests {
 			       entity_field_value( entity, type, at, beam ) && beam == 298;
 		}
 
+		// what held_by_game says of a player with these flags at 0x10 and this view entity at 0x14.
+		bool player_like_this_held( const sdk::CGlobalVars& globals, std::uint32_t flags, std::uint32_t view ) {
+			alignas( 4 ) std::uint8_t bytes[ 0x20 ]{ };
+			put( bytes, 0x10, flags );
+			put( bytes, 0x14, view );
+
+			return held_by_game( globals, *reinterpret_cast< const sdk::CBasePlayer* >( bytes ) );
+		}
+
+		// a player is held while it is frozen or looks through a camera that is still there, and never when a field that
+		// says so is missing.
+		bool test_held_by_game( ) {
+			// the player's two fields.
+			const sdk::typedescription_t root_fields[]{ data_field( "m_fFlags", sdk::FIELD_INTEGER, 0x10 ) };
+			const sdk::datamap_t         root{ root_fields, 1, "CBaseEntity", nullptr };
+			const sdk::typedescription_t own_fields[]{ data_field( "m_hViewEntity", sdk::FIELD_EHANDLE, 0x14 ) };
+			const sdk::datamap_t         own{ own_fields, 1, "CPortal_Player", &root };
+
+			// a camera with serial 3 in edict 2 of three; the others are empty.
+			std::uint32_t         camera_handle{ 0x00030002 };
+			constexpr std::size_t handle_slot = os::linux_build ? 3 : 2;
+			fake_object_t         camera;
+			camera.m_table[ handle_slot ]   = reinterpret_cast< void* >( &note0< handle_slot > );
+			camera.m_results[ handle_slot ] = &camera_handle;
+
+			constexpr std::size_t entity_slot = os::linux_build ? 6 : 5;
+			fake_object_t         unknown;
+			unknown.m_table[ entity_slot ]   = reinterpret_cast< void* >( &note0< entity_slot > );
+			unknown.m_results[ entity_slot ] = &camera;
+
+			sdk::edict_t edicts[ 3 ]{ };
+			edicts[ 2 ].m_pUnk = reinterpret_cast< sdk::IServerUnknown* >( &unknown );
+
+			sdk::CGlobalVars globals{ };
+			globals.maxEntities = 3;
+			globals.pEdicts     = edicts;
+
+			const auto held = [ &globals ]( std::uint32_t flags, std::uint32_t view ) {
+				return player_like_this_held( globals, flags, view );
+			};
+
+			sdk::CBaseEntity::find_fields( &own );
+			sdk::CBasePlayer::find_fields( &own );
+
+			// on the ground and crouched is free; frozen or behind the camera is held.
+			constexpr std::uint32_t moving = sdk::FL_ONGROUND | sdk::FL_DUCKING;
+			const bool              free   = !held( moving, sdk::INVALID_EHANDLE_INDEX );
+			const bool              frozen = held( moving | sdk::FL_FROZEN, sdk::INVALID_EHANDLE_INDEX ) && sdk::FL_FROZEN == 0x20;
+			const bool              views  = held( moving, camera_handle );
+
+			// a camera that is gone holds nobody: its index is another entity's, empty or out of range.
+			const bool stale = !held( moving, 0x00020002 ) && !held( moving, 0x00030001 ) && !held( moving, 0x00030007 );
+
+			// without either field nobody is held, whatever the other one says.
+			sdk::CBasePlayer::find_fields( &root );
+			const bool no_view = !held( sdk::FL_FROZEN, camera_handle );
+			sdk::CBasePlayer::find_fields( &own );
+			sdk::CBaseEntity::find_fields( nullptr );
+			const bool no_flags = !held( sdk::FL_FROZEN, camera_handle );
+			sdk::CBasePlayer::find_fields( nullptr );
+
+			return free && frozen && views && stale && no_view && no_flags;
+		}
+
 		// a sweep meets only the entities listed, or everything but one.
 		bool test_sweep_filter( ) {
 			// a list of two, an empty list, everything but one, and a list with no entities given.
@@ -474,6 +541,7 @@ namespace p2sr::tests {
 		    { "field_offset", test_field_offset },
 		    { "entity_field", test_entity_field },
 		    { "embedded_field", test_embedded_field },
+		    { "held_by_game", test_held_by_game },
 		    { "sweep_filter", test_sweep_filter },
 		    { "sweep_ray", test_sweep_ray },
 		    { "server_entity_fields", test_server_entity_fields },

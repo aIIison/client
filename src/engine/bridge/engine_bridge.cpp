@@ -581,6 +581,14 @@ namespace p2sr {
 		m_screen_lines->publish( frame );
 	}
 
+	bool EngineBridge::request_savestate( savestate_op_t op, std::size_t slot, savestate_done_fn_t done, void* context ) {
+		if( !m_savestates.request( op, slot, done, context ) )
+			return false;
+
+		m_guest_wait = { };
+		return true;
+	}
+
 	// whether the waiting savestate may run in this frame with what is on its
 	// way to an online guest (docs/re/savestates_online.md).
 	void EngineBridge::wait_for_guest( bool online, sdk::INetChannelInfo* guest, SavestateService::frame_t& frame ) {
