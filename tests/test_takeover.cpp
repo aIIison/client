@@ -37,7 +37,7 @@ namespace p2sr::tests {
 
 			for( std::int32_t tick = 0; tick <= run_ticks; ++tick ) {
 				const bool  nowhere = broken && tick == 150;
-				const float x       = nowhere ? std::numeric_limits< float >::quiet_NaN( ) : static_cast< float >( tick );
+				const float x       = nowhere ? ( std::numeric_limits< float >::quiet_NaN )( ) : static_cast< float >( tick );
 
 				if( tick % 2 == 0 )
 					add_server_packet( bytes, tick, static_cast< std::uint32_t >( 500 + tick ), { x, 0.0f, 0.0f } );
