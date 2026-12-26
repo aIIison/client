@@ -1,4 +1,3 @@
-// Custom actions on Keys & mouse: the list, what its editor shows, and Escape.
 #include "custom_actions_page.h"
 
 #include "callback.h"
@@ -9,10 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
-#include <cstring>
 #include <iterator>
 
+// Custom actions on Keys & mouse: the list, what its editor shows, and Escape.
 namespace p2sr::custom_actions {
 	namespace {
 		// the tables as the screen reads them.
@@ -268,7 +266,7 @@ namespace p2sr::custom_actions {
 		if( m_sources.m_keys )
 			keys = m_sources.m_keys( m_sources.m_context, action_bind( action.m_id ).c_str( ) );
 
-		copy_text( row.m_keys, keys.empty( ) ? "No key" : keys.c_str( ) );
+		copy_text( row.m_keys, keys.empty( ) ? "Not bound" : keys.c_str( ) );
 	}
 
 	std::string CustomActionsPage::steps_text( std::uint32_t id ) const {
@@ -326,7 +324,7 @@ namespace p2sr::custom_actions {
 		if( !m_where[ 0 ] )
 			copy_text( m_where, "Anywhere" );
 
-		copy_text( m_keys, m_edit_index >= 0 ? m_rows[ static_cast< std::size_t >( m_edit_index ) ].m_keys : "No key" );
+		copy_text( m_keys, m_edit_index >= 0 ? m_rows[ static_cast< std::size_t >( m_edit_index ) ].m_keys : "Not bound" );
 
 		// its steps, and the search when it is open.
 		for( const step_t& step : action->m_steps ) {

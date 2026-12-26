@@ -183,19 +183,12 @@ namespace p2sr::mods {
 	}
 
 	bool ModsScreen::add_to_settings( settings::SettingsScreen& settings ) {
-		if( !settings.bind_navigation( m_model ) || !settings.bind_search( m_model ) )
-			return false;
-
-		if( !settings.add_page( page_id, "Mods & modpacks", screen_id ) ||
-		    !settings.set_page_sections( page_id, section_count( ) ) )
-			return false;
-
 		settings::search_source_t search{ };
 		search.m_entries = member_callback< &ModsScreen::search_entries >;
 		search.m_show    = member_callback< &ModsScreen::show_result >;
 		search.m_context = this;
 
-		return settings.add_search_source( page_id, search );
+		return settings.add_own_page( m_model, page_id, "Mods & modpacks", screen_id, section_count( ), search );
 	}
 
 	// the search finds each mod, each modpack, and each mod's settings, which open on that mod's.

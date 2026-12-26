@@ -564,4 +564,28 @@ namespace p2sr::sandbox {
 		card.set_sources( sources );
 		card.refresh( );
 	}
+
+	void play_map( Events& events, game_state_t& state, std::uint64_t& frame, const char* map, std::int32_t from,
+	               std::int32_t to ) {
+		// the map loads and the level starts.
+		std::snprintf( state.m_map, sizeof( state.m_map ), "%s", map );
+		events.dispatch( map_loaded_event_t{ map } );
+		events.dispatch( level_start_event_t{ map, from } );
+
+		if( from > 0 )
+			events.dispatch( entity_input_event_t{ "camera_intro", "point_viewcontrol", "TeleportToView", "", from } );
+
+		// then it is played to the end.
+		state.m_tick = to;
+		events.dispatch( frame_event_t{ ++frame, 1.0f / 60.0f, &state } );
+		events.dispatch( level_end_event_t{ map, to } );
+	}
+
+	bool say( Ui& ui, const char* format, const char* name ) {
+		char text[ 160 ];
+		std::snprintf( text, sizeof( text ), format, name );
+		ui.toast( text, toast_t::success );
+
+		return true;
+	}
 }

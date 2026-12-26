@@ -20,22 +20,22 @@
 	<div class="setting option" data-if="!row.heading" data-class-highlighted="row.id == highlight" data-class-focused="row.id == focus &amp;&amp; focus_shown" data-event-mousedown="press_row(row.id, ev.button)">
 		<div class="setting-text">
 			<div class="setting-label"><keep-in-view data-attrif-on="row.id == focus &amp;&amp; focus_shown || row.capturing"/>{{ row.label }}</div>
-			<div class="setting-description" data-if="row.description != ''">{{ row.description }}</div>
-			<div class="setting-note" data-if="row.note != ''" data-class-conflict="row.conflict">{{ row.note }}</div>
-			<div class="key-others" data-if="row.kind == 3 &amp;&amp; row.other_count &gt; 0">
+			<div class="setting-description swap" data-class-hidden="row.description == ''">{{ row.description }}</div>
+			<div class="setting-note swap" data-class-hidden="row.note == ''" data-class-conflict="row.conflict">{{ row.note }}</div>
+			<div class="key-others swap" data-class-hidden="row.kind != 3 || row.other_count == 0">
 				<div class="key-other"><span>{{ row.other0 }}</span><div class="button compact" data-event-click="remove_other(row.id, 0)">Unbind there</div></div>
-				<div class="key-other" data-if="row.other_count &gt; 1"><span>{{ row.other1 }}</span><div class="button compact" data-event-click="remove_other(row.id, 1)">Unbind there</div></div>
-				<div class="key-other" data-if="row.other_count &gt; 2"><span>{{ row.other2 }}</span><div class="button compact" data-event-click="remove_other(row.id, 2)">Unbind there</div></div>
-				<div class="key-more" data-if="row.other_count &gt; 3">and {{ row.other_count - 3 }} more</div>
+				<div class="key-other swap" data-class-hidden="row.other_count &lt; 2"><span>{{ row.other1 }}</span><div class="button compact" data-event-click="remove_other(row.id, 1)">Unbind there</div></div>
+				<div class="key-other swap" data-class-hidden="row.other_count &lt; 3"><span>{{ row.other2 }}</span><div class="button compact" data-event-click="remove_other(row.id, 2)">Unbind there</div></div>
+				<div class="key-more swap" data-class-hidden="row.other_count &lt; 4">and {{ row.other_count - 3 }} more</div>
 			</div>
 		</div>
 		<div class="setting-controls">
-			<span class="key-none" data-if="row.kind == 3 &amp;&amp; row.key_count == 0">Not bound</span>
-			<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
-			<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 1"><span>{{ row.key1 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code1)">&#215;</div></div>
-			<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 2"><span>{{ row.key2 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code2)">&#215;</div></div>
-			<div class="key-chip" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 3"><span>{{ row.key3 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code3)">&#215;</div></div>
-			<span class="key-more" data-if="row.kind == 3 &amp;&amp; row.key_count &gt; 4">+{{ row.key_count - 4 }}</span>
+			<span class="key-none swap" data-class-hidden="row.kind != 3 || row.key_count != 0">Not bound</span>
+			<div class="key-chip swap" data-class-hidden="row.kind != 3 || row.key_count == 0"><span>{{ row.key0 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code0)">&#215;</div></div>
+			<div class="key-chip swap" data-class-hidden="row.kind != 3 || row.key_count &lt; 2"><span>{{ row.key1 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code1)">&#215;</div></div>
+			<div class="key-chip swap" data-class-hidden="row.kind != 3 || row.key_count &lt; 3"><span>{{ row.key2 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code2)">&#215;</div></div>
+			<div class="key-chip swap" data-class-hidden="row.kind != 3 || row.key_count &lt; 4"><span>{{ row.key3 }}</span><div class="key-remove" data-event-click="remove(row.id, row.code3)">&#215;</div></div>
+			<span class="key-more swap" data-class-hidden="row.kind != 3 || row.key_count &lt; 5">+{{ row.key_count - 4 }}</span>
 			<div class="button small key-button" data-if="row.kind == 3" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Add key' }}</div>
 			<icon-button class="button small icon-button ghost" data-if="row.kind == 3" data-class-disabled="row.key_count == 0" data-event-click="clear(row.id)" tip="Clear"><img src="../../theme/icons/clear.tga"/></icon-button>
 			<div class="button small key-button" data-if="row.kind == 4" data-class-capturing="row.capturing" data-event-click="capture(row.id)">{{ row.capturing ? 'Press a key' : 'Change key' }}</div>

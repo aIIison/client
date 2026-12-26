@@ -28,8 +28,8 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -45,13 +45,13 @@ namespace p2sr::tests {
 
 		// sets the header's sign-on length to everything written so far.
 		void end_signon( std::vector< std::uint8_t >& bytes ) {
-			const std::int32_t length = static_cast< std::int32_t >( bytes.size( ) - demos::header_size );
+			const std::int32_t length = static_cast< std::int32_t >( bytes.size( ) - sizeof( sdk::demoheader_t ) );
 			std::memcpy( bytes.data( ) + 16 + 1044 + 8, &length, sizeof( length ) );
 		}
 
 		// adds a console command frame.
 		void add_console_command( std::vector< std::uint8_t >& bytes, std::int32_t tick, const char* line ) {
-			add_frame( bytes, 4, tick );
+			add_frame( bytes, sdk::dem_consolecmd, tick );
 			add_int( bytes, static_cast< std::int32_t >( std::strlen( line ) + 1 ) );
 			bytes.insert( bytes.end( ), line, line + std::strlen( line ) + 1 );
 		}
@@ -64,16 +64,16 @@ namespace p2sr::tests {
 		// a save's or coop transition's demo: only the frames after the sign-on (19388 on its clock) count.
 		std::vector< std::uint8_t > saved_demo( ) {
 			std::vector< std::uint8_t > saved = demo_bytes( "sp_a1_intro1", -19458 );
-			add_packet( saved, 1, 19388, { }, 4 );
-			add_frame( saved, 6, 19390 );
+			add_packet( saved, sdk::dem_signon, 19388, { }, 4 );
+			add_frame( saved, sdk::dem_datatables, 19390 );
 			saved.insert( saved.end( ), 4, 0 );
 			end_signon( saved );
-			add_frame( saved, 3, 0 );
-			add_packet( saved, 2, 0, { }, 4 );
-			add_packet( saved, 2, 1404, { }, 4 );
+			add_frame( saved, sdk::dem_synctick, 0 );
+			add_packet( saved, sdk::dem_packet, 0, { }, 4 );
+			add_packet( saved, sdk::dem_packet, 1404, { }, 4 );
 			add_console_command( saved, -19458, "setpause nomsg" );  // paused and unpaused: plays on
 			add_console_command( saved, -19458, "unpause nomsg" );
-			add_frame( saved, 7, -19458 );
+			add_frame( saved, sdk::dem_stop, -19458 );
 
 			return saved;
 		}
@@ -82,11 +82,11 @@ namespace p2sr::tests {
 		std::vector< std::uint8_t > paused_demo( ) {
 			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_start", 5211 );
 			end_signon( coop );
-			add_frame( coop, 3, 0 );
-			add_packet( coop, 2, 5020, { }, 4 );
+			add_frame( coop, sdk::dem_synctick, 0 );
+			add_packet( coop, sdk::dem_packet, 5020, { }, 4 );
 			add_console_command( coop, 5024, "setpause nomsg" );
-			add_packet( coop, 2, 5070, { }, 4 );
-			add_frame( coop, 7, 5211 );
+			add_packet( coop, sdk::dem_packet, 5070, { }, 4 );
+			add_frame( coop, sdk::dem_stop, 5211 );
 
 			return coop;
 		}
@@ -100,14 +100,14 @@ namespace p2sr::tests {
 			// a demo ended by a map change, and a whole one.
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro6", -552 );
 			end_signon( bytes );
-			add_frame( bytes, 3, 0 );
-			add_packet( bytes, 2, 0, { }, 4 );
-			add_packet( bytes, 2, 1750, { }, 4 );
-			add_frame( bytes, 7, -552 );
+			add_frame( bytes, sdk::dem_synctick, 0 );
+			add_packet( bytes, sdk::dem_packet, 0, { }, 4 );
+			add_packet( bytes, sdk::dem_packet, 1750, { }, 4 );
+			add_frame( bytes, sdk::dem_stop, -552 );
 			std::vector< std::uint8_t > whole = demo_bytes( "sp_a1_intro6", 556 );
 			end_signon( whole );
-			add_packet( whole, 2, 550, { }, 4 );
-			add_frame( whole, 7, 556 );
+			add_packet( whole, sdk::dem_packet, 550, { }, 4 );
+			add_frame( whole, sdk::dem_stop, 556 );
 			const std::string path      = folder.file( "fullgame_7.dem" );
 			const std::string plain     = folder.file( "plain.dem" );
 			const std::string from_save = folder.file( "fullgame.dem" );
@@ -122,18 +122,18 @@ namespace p2sr::tests {
 
 		bool test_header( ) {
 			const std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
-			demos::demo_header_t              header{ };
+			sdk::demoheader_t                 header{ };
 			const bool                        read = demos::parse_header( bytes.data( ), bytes.size( ), header ) &&
-			                  header.m_demo_protocol == 4 && header.m_network_protocol == 2001 &&
-			                  std::strcmp( header.m_map, "sp_a1_intro2" ) == 0 &&
-			                  std::strcmp( header.m_game_directory, "portal2" ) == 0 && header.m_ticks == 565 &&
-			                  header.m_frames == 282 && header.m_signon_length == 12345 &&
-			                  header.m_playback_time > 9.41f && header.m_playback_time < 9.42f;
+			                  header.demoprotocol == sdk::DEMO_PROTOCOL && header.networkprotocol == 2001 &&
+			                  std::strcmp( header.mapname, "sp_a1_intro2" ) == 0 &&
+			                  std::strcmp( header.gamedirectory, "portal2" ) == 0 && header.playback_ticks == 565 &&
+			                  header.playback_frames == 282 && header.signonlength == 12345 &&
+			                  header.playback_time > 9.41f && header.playback_time < 9.42f;
 
 			std::vector< std::uint8_t > wrong        = bytes;
 			wrong[ 0 ]                               = 'X';
 			std::vector< std::uint8_t > unterminated = bytes;
-			std::memset( unterminated.data( ) + 16 + 520, 'a', 260 );
+			std::memset( unterminated.data( ) + offsetof( sdk::demoheader_t, mapname ), 'a', sizeof( header.mapname ) );
 
 			return read && !demos::parse_header( wrong.data( ), wrong.size( ), header ) &&
 			       !demos::parse_header( bytes.data( ), bytes.size( ) - 1, header ) &&
@@ -144,27 +144,27 @@ namespace p2sr::tests {
 		// a demo with every kind of command around four packets, two of them left out.
 		std::vector< std::uint8_t > every_command_demo( ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro2", 565 );
-			add_packet( bytes, 1, -1, { 9.0f, 9.0f, 9.0f }, 40 );  // sign-on
-			add_frame( bytes, 6, -1 );                             // data tables
+			add_packet( bytes, sdk::dem_signon, -1, { 9.0f, 9.0f, 9.0f }, 40 );
+			add_frame( bytes, sdk::dem_datatables, -1 );
 			add_int( bytes, 3 );
 			bytes.insert( bytes.end( ), 3, 0 );
-			add_frame( bytes, 3, 0 );  // sync tick
-			add_packet( bytes, 2, 0, { 1.0f, 2.0f, 64.0f }, 10 );
-			add_frame( bytes, 5, 1 );  // user command
+			add_frame( bytes, sdk::dem_synctick, 0 );
+			add_packet( bytes, sdk::dem_packet, 0, { 1.0f, 2.0f, 64.0f }, 10 );
+			add_frame( bytes, sdk::dem_usercmd, 1 );
 			add_int( bytes, 7 );
 			add_int( bytes, 2 );
 			bytes.insert( bytes.end( ), 2, 0 );
-			add_frame( bytes, 4, 1 );  // console command
+			add_frame( bytes, sdk::dem_consolecmd, 1 );
 			add_int( bytes, 4 );
 			bytes.insert( bytes.end( ), { 'j', 'u', 'm', 0 } );
-			add_frame( bytes, 8, 1 );  // custom data
+			add_frame( bytes, sdk::dem_customdata, 1 );
 			add_int( bytes, 0 );
 			add_int( bytes, 1 );
 			bytes.push_back( 0 );
-			add_frame( bytes, 9, 1 );  // string tables
+			add_frame( bytes, sdk::dem_stringtables, 1 );
 			add_int( bytes, 0 );
-			add_packet( bytes, 2, 1, { 3.0f, 4.0f, 128.0f }, 0 );
-			add_packet( bytes, 2, -5, { 5.0f, 5.0f, 5.0f }, 0 );  // before the run: left out
+			add_packet( bytes, sdk::dem_packet, 1, { 3.0f, 4.0f, 128.0f }, 0 );
+			add_packet( bytes, sdk::dem_packet, -5, { 5.0f, 5.0f, 5.0f }, 0 );  // before the run: left out
 
 			return bytes;
 		}
@@ -180,14 +180,14 @@ namespace p2sr::tests {
 
 			// an unknown command.
 			std::vector< std::uint8_t > unknown = demo_bytes( "sp_a1_intro2", 565 );
-			add_packet( unknown, 2, 0, { 1.0f, 1.0f, 1.0f }, 0 );
+			add_packet( unknown, sdk::dem_packet, 0, { 1.0f, 1.0f, 1.0f }, 0 );
 			add_frame( unknown, 42, 1 );
 			const bool refused = !demos::read_positions( unknown.data( ), unknown.size( ), positions ) &&
 			                     positions.size( ) == 1;
 
 			// a negative length, then bytes that aren't a demo.
 			std::vector< std::uint8_t > negative = demo_bytes( "sp_a1_intro2", 565 );
-			add_frame( negative, 4, 0 );
+			add_frame( negative, sdk::dem_consolecmd, 0 );
 			add_int( negative, -1 );
 			const bool bad_length = !demos::read_positions( negative.data( ), negative.size( ), positions ) &&
 			                        positions.empty( );
@@ -209,8 +209,8 @@ namespace p2sr::tests {
 
 			// one more packet after the stop is never read.
 			const std::vector< std::uint8_t > open = bytes;
-			add_frame( bytes, 7, 2 );                            // stop
-			add_packet( bytes, 2, 3, { 7.0f, 7.0f, 7.0f }, 0 );  // after the stop: never read
+			add_frame( bytes, sdk::dem_stop, 2 );
+			add_packet( bytes, sdk::dem_packet, 3, { 7.0f, 7.0f, 7.0f }, 0 );  // after the stop: never read
 
 			std::vector< demos::demo_position_t > positions;
 
@@ -262,7 +262,7 @@ namespace p2sr::tests {
 		std::vector< std::uint8_t > recorded_start( std::uint32_t players ) {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_doors", 200 );
 			add_player( demo, 0, players );
-			add_frame( demo, 3, 0 );
+			add_frame( demo, sdk::dem_synctick, 0 );
 
 			return demo;
 		}
@@ -274,12 +274,12 @@ namespace p2sr::tests {
 			for( std::int32_t tick = 1; tick <= 200; ++tick ) {
 				add_server_packet( demo, tick + tick % 2, static_cast< std::uint32_t >( 5000 + tick ),
 				                   { static_cast< float >( tick ) * 4.0f, 0.0f, 0.0f } );
-				add_frame( demo, 5, tick + tick % 2 );
+				add_frame( demo, sdk::dem_usercmd, tick + tick % 2 );
 				add_int( demo, tick );
 				add_int( demo, 0 );
 			}
 
-			add_frame( demo, 7, 201 );
+			add_frame( demo, sdk::dem_stop, 201 );
 			return demo;
 		}
 
@@ -300,7 +300,7 @@ namespace p2sr::tests {
 			const auto   check = [ & ]( const demos::frame_t& frame ) {
                 return note_frame_order( frame, last, ordered );
 			};
-			demos::walk_frames( demo.data( ), demo.size( ), demos::header_size, false, check );
+			demos::walk_frames( demo.data( ), demo.size( ), sizeof( sdk::demoheader_t ), false, check );
 
 			return ordered;
 		}
@@ -370,10 +370,10 @@ namespace p2sr::tests {
 			// a short coop demo and a single player one.
 			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_doors", 2 );
 			add_player( coop, 1, 2 );
-			add_frame( coop, 3, 0 );
+			add_frame( coop, sdk::dem_synctick, 0 );
 			add_server_packet( coop, 1, 100, { } );
 			add_server_packet( coop, 2, 101, { } );
-			add_frame( coop, 7, 2 );
+			add_frame( coop, sdk::dem_stop, 2 );
 			const std::string path  = folder.file( "coop.dem" );
 			const std::string alone = folder.file( "alone.dem" );
 			const bool        wrote = write_demo( path, coop ) && write_file( alone, walking_demo( "sp_a1_intro2" ) );
@@ -494,7 +494,7 @@ namespace p2sr::tests {
 			// a run keeps its number when it gets its time, and is one attempt all along.
 			const char* reset = "fullgame/sp/20231114-221320_reset_2";
 			const char* timed = "fullgame/sp/20231114-221320_26-08_2";
-			const bool  named = demos::timed_folder( reset, 1565, 1.0f / 60.0f ) == timed;
+			const bool  named = demos::timed_folder( reset, 1565, default_interval_per_tick ) == timed;
 			const bool  one   = demos::attempt_of( ( std::string{ reset } + "/01_a.dem" ).c_str( ) ) ==
 			                 demos::attempt_of( ( std::string{ timed } + "/02_b.dem" ).c_str( ) );
 			const bool apart = demos::attempt_of( "fullgame/sp/20231114-221320_reset/01_a.dem" ) !=
@@ -548,14 +548,14 @@ namespace p2sr::tests {
 			// keep one: z goes too.
 			const std::vector< std::string > tighter = demos::to_prune( index, 8, 1 );
 
-			const bool ok = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
+			const bool passed = prune == expected && tighter.size( ) == 4 && tighter[ 0 ] == "z.dem" &&
 			                demos::to_prune( index, 8, 0 ).empty( );
-			if( !ok ) {
+			if( !passed ) {
 				for( const std::string& file : prune )
 					std::printf( "  pruned %s\n", file.c_str( ) );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// only a run's folder is one attempt: in any other each demo counts, and a PB there keeps nothing but itself.
@@ -587,19 +587,6 @@ namespace p2sr::tests {
 			return rig.m_store.open( rig.m_user.c_str( ) ) &&
 			       rig.m_demos.install( { &rig.m_events, &rig.m_store, &rig.m_recorder, rig.m_user + "/demos", keep,
 			                              []( ) { return g_clock; } } );
-		}
-
-		// the names of the files and folders in one, in order.
-		std::vector< std::string > names_in( const fs::path& folder ) {
-			std::vector< std::string > names;
-			std::error_code            error;
-
-			for( const fs::directory_entry& entry : fs::directory_iterator( folder, error ) )
-				names.push_back( entry.path( ).filename( ).u8string( ) );
-
-			std::sort( names.begin( ), names.end( ) );
-
-			return names;
 		}
 
 		// a workshop map's attempts leave a demo each, beside the chambers' and under the map's file name, and
@@ -714,7 +701,7 @@ namespace p2sr::tests {
 			rig.m_recorder.full_update( );
 			const bool again = demos.recording( );
 			rig.m_events.dispatch(
-			    timer_finish_event_t{ timer_kind_t::fullgame, 1565, 1.0f / 60.0f, 1565.0 / 60.0 } );
+			    timer_finish_event_t{ timer_kind_t::fullgame, 1565, default_interval_per_tick, 1565.0 / 60.0 } );
 			demos.flush( );
 
 			const fs::path run   = rig.m_root / "demos" / "fullgame" / "sp" / "20231114-221320_26-08";
@@ -774,10 +761,10 @@ namespace p2sr::tests {
 			if( !rig.m_store.open( rig.m_user.c_str( ) ) )
 				return false;
 
-			index_demo( rig.m_store, "sp_a1_intro2_a.dem", "sp_a1_intro2", false );
-			index_demo( rig.m_store, "workshop/12/my_map_a.dem", "workshop/12/my_map", false );
-			index_demo( rig.m_store, "workshop/12/my_map_b.dem", "workshop/12/my_map", true );
-			index_demo( rig.m_store, "fullgame/sp/a_reset/01_my_map.dem", "workshop/12/my_map", false );
+			index_demo( rig.m_store, "sp_a1_intro2_a.dem", "sp_a1_intro2", 565, ++g_clock, false );
+			index_demo( rig.m_store, "workshop/12/my_map_a.dem", "workshop/12/my_map", 565, ++g_clock, false );
+			index_demo( rig.m_store, "workshop/12/my_map_b.dem", "workshop/12/my_map", 565, ++g_clock, true );
+			index_demo( rig.m_store, "fullgame/sp/a_reset/01_my_map.dem", "workshop/12/my_map", 565, ++g_clock, false );
 			rig.m_store.close( );
 
 			if( !start( rig ) )
@@ -804,7 +791,7 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > message = writer.m_bytes;
 			message.resize( 24, 0 );
 
-			add_frame( demo, 5, tick );
+			add_frame( demo, sdk::dem_usercmd, tick );
 			add_int( demo, tick );
 			add_int( demo, static_cast< std::int32_t >( message.size( ) ) );
 			demo.insert( demo.end( ), message.begin( ), message.end( ) );
@@ -814,14 +801,14 @@ namespace p2sr::tests {
 		bool test_demo_values( ) {
 			// forward and jump, a step, a portal, then a fall.
 			std::vector< std::uint8_t > demo = demo_bytes( "sp_a1_intro2", 100 );
-			add_packet( demo, 2, 2, { 0.0f, 0.0f, 0.0f }, 0 );
+			add_packet( demo, sdk::dem_packet, 2, { 0.0f, 0.0f, 0.0f }, 0 );
 			add_button_command( demo, 2, sdk::IN_FORWARD | sdk::IN_JUMP );
 			add_button_command( demo, 3, sdk::IN_FORWARD );
-			add_packet( demo, 2, 4, { 6.0f, 0.0f, 0.0f }, 0 );
-			add_packet( demo, 2, 6, { 900.0f, 0.0f, 0.0f }, 0 );  // through a portal
+			add_packet( demo, sdk::dem_packet, 4, { 6.0f, 0.0f, 0.0f }, 0 );
+			add_packet( demo, sdk::dem_packet, 6, { 900.0f, 0.0f, 0.0f }, 0 );  // through a portal
 			add_button_command( demo, 6, 0 );
-			add_packet( demo, 2, 8, { 900.0f, 0.0f, -3.0f }, 0 );
-			add_frame( demo, 7, 9 );
+			add_packet( demo, sdk::dem_packet, 8, { 900.0f, 0.0f, -3.0f }, 0 );
+			add_frame( demo, sdk::dem_stop, 9 );
 
 			TempFolder        folder{ "demo_values" };
 			const std::string path = folder.file( "run.dem" );
@@ -890,7 +877,7 @@ namespace p2sr::tests {
 
 		void add_command( std::vector< std::uint8_t >& demo, std::int32_t tick, std::uint8_t slot,
 		                  const std::vector< std::uint8_t >& body ) {
-			add_frame( demo, 5, tick );
+			add_frame( demo, sdk::dem_usercmd, tick );
 			demo.back( ) = slot;
 			add_int( demo, tick );
 			add_int( demo, static_cast< std::int32_t >( body.size( ) ) );
@@ -970,9 +957,9 @@ namespace p2sr::tests {
 			add_command( demo, 2, 0, full_command( 2, 2, sdk::IN_FORWARD ) );
 			add_command( demo, 3, 0, full_command( 3, 3, sdk::IN_JUMP ) );
 			add_command( demo, 3, 1, full_command( 4, 3, sdk::IN_USE ) );
-			add_packet( demo, 2, 4, { 1.0f, 1.0f, 1.0f }, 0 );
+			add_packet( demo, sdk::dem_packet, 4, { 1.0f, 1.0f, 1.0f }, 0 );
 			add_command( demo, 6, 0, full_command( 5, 6, 0 ) );
-			add_frame( demo, 7, 7 );
+			add_frame( demo, sdk::dem_stop, 7 );
 			std::vector< demos::demo_usercmd_t > commands;
 
 			const bool read = demos::read_usercmds( demo.data( ), demo.size( ), commands ) && commands.size( ) == 4 &&

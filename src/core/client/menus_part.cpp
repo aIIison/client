@@ -137,7 +137,7 @@ namespace p2sr {
 		actions.m_quit         = menus_callback< &MenusPart::quit_game >;
 
 		// the Continue card, with its WR and gap.
-		actions.m_resume         = menus_callback< &MenusPart::continue_chamber >;
+		actions.m_resume         = menus_callback< &MenusPart::play_from_browser >;
 		actions.m_world_record   = menus_callback< &MenusPart::world_record >;
 		actions.m_board_revision = boards_callback< &boards::Boards::revision >;
 		actions.m_board_pending  = menus_callback< &MenusPart::world_record_pending >;
@@ -282,13 +282,6 @@ namespace p2sr {
 		return true;
 	}
 
-	// Continue starts the chamber in challenge mode.
-	bool MenusPart::continue_chamber( const char* map ) {
-		return_to_browser( );
-
-		return m_client->run( ).play_chamber( map );
-	}
-
 	// what the boards know, else their cache.
 	bool MenusPart::world_record( const char* map, std::int32_t& ticks ) {
 		cm::board_entry_t entry{ no_time, 0 };
@@ -359,13 +352,6 @@ namespace p2sr {
 		return m_client->coop( ).m_recorded_partner.installed( ) &&
 		       m_client->feature_available( feature_t::recorded_partner ) &&
 		       m_client->feature( feature_t::recorded_partner ) != 0;
-	}
-
-	bool MenusPart::partner_here( ) const {
-		const coop_role_t    role    = m_client->game_state( ).m_coop_role;
-		const coop_partner_t partner = m_client->game( ).m_engine.coop_partner( );
-
-		return cm::coop_partner_ready( role, partner );
 	}
 
 	void MenusPart::return_to_browser( ) {

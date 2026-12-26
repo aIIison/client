@@ -1,4 +1,3 @@
-// the game's options: reading them, setting them, their defaults and taking an edit back.
 #include "game_options_model.h"
 
 #include "elements/number_steps.h"
@@ -11,6 +10,7 @@
 #include <cstdio>
 #include <iterator>
 
+// the game's options: reading them, setting them, their defaults and taking an edit back.
 namespace p2sr::game_options {
 	std::int32_t next_focus( const option_row_t* rows, std::size_t count, std::int32_t focus,
 	                         std::int32_t move ) noexcept {
@@ -406,12 +406,14 @@ namespace p2sr::game_options {
 	}
 
 	bool GameOptionsModel::take_off( std::int32_t code, const char* command ) {
-		return bind( code, settings::bind_without( command_on( code ), command ).c_str( ) );
+		const std::string left = settings::bind_without( command_on( code ), command );
+
+		return bind( code, left.c_str( ) );
 	}
 
 	bool GameOptionsModel::take_off_all( const char* command ) {
 		bool done = true;
-		for( std::int32_t code = 1; code < key_end; ++code ) {
+		for( std::int32_t code = 1; code < bind_code_end; ++code ) {
 			if( on_key( code, command ) )
 				done = take_key( code, command ) && done;
 		}
@@ -529,7 +531,7 @@ namespace p2sr::game_options {
 			++count;
 
 		// the binds.
-		for( std::int32_t code = 1; m_sources.m_binding && code < key_end; ++code ) {
+		for( std::int32_t code = 1; m_sources.m_binding && code < bind_code_end; ++code ) {
 			const char* now = m_sources.m_binding( m_sources.m_context, code );
 			if( std::strcmp( now ? now : "", command_on( code ) ) != 0 )
 				++count;

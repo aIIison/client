@@ -1,4 +1,3 @@
-// the rows on a page with its own document and in the Session settings panel: what they show and their focus.
 #include "settings_screen.h"
 
 #include "callback.h"
@@ -7,6 +6,7 @@
 
 #include <cstring>
 
+// the rows on a page with its own document and in the Session settings panel: what they show and their focus.
 namespace p2sr::settings {
 	void SettingsScreen::publish_page_rows( ) {
 		if( !page_shown( ) )
@@ -76,6 +76,17 @@ namespace p2sr::settings {
 		highlight_page_row( setting );
 		dirty( "page_rows" );
 
+		return true;
+	}
+
+	bool SettingsScreen::show_page_entry( ui_model_t model, const char* id, std::int32_t section, std::int32_t item ) {
+		if( page_row( item ) )
+			return show_page_row( model, id, section, item );
+
+		if( !show_page( id ) )
+			return false;
+
+		set_subsection( model, section, item, true );
 		return true;
 	}
 

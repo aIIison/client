@@ -34,12 +34,6 @@
 	margin-bottom: 4dp;
 }
 
-.share-title {
-	font-size: 22dp;
-	font-weight: 600;
-	color: #ECEDEF;
-}
-
 .share-head .tabs {
 	width: 200dp;
 }

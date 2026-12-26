@@ -28,11 +28,6 @@
 // the run's features: what each one is given, and what it asks of the client.
 namespace p2sr {
 
-	namespace {
-		template < auto function >
-		constexpr auto link_callback = member_callback< &Client::coop, &CoopPart::m_coop_link, function >;
-	}
-
 	// -- the challenge mode timer --
 
 	void RunPart::install_attempts( ) {
@@ -71,7 +66,7 @@ namespace p2sr {
 	// why an attempt or a full game run doesn't count. without run mode nothing vouches for one.
 	std::uint32_t RunPart::not_legal( timer_kind_t timer ) const {
 		if( !m_run_mode.installed( ) )
-			return 1u << static_cast< std::uint32_t >( run_mode::reason_t::game_unknown );
+			return run_mode::reason_bit( run_mode::reason_t::game_unknown );
 
 		return m_run_mode.not_counting( timer );
 	}

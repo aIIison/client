@@ -2,7 +2,6 @@
 
 #include "abi.h"
 #include "engine/engine.h"
-#include "linux_build.h"
 #include "stack.h"
 #include "tier0/platform.h"
 
@@ -19,10 +18,7 @@ namespace p2sr {
 	__register_thunk( FrameCompleteHook, p2sr_frame_complete_dispatch )
 
 	extern "C" void p2sr_frame_complete_dispatch( os::registers_t* registers ) {
-		// each compiler has the CEngine in another register there.
-		const std::uint32_t engine = os::linux_build ? registers->m_ebx : registers->m_esi;
-
-		FrameCompleteDispatch( reinterpret_cast< void* >( static_cast< std::uintptr_t >( engine ) ),
+		FrameCompleteDispatch( sdk::CEngine::at_frame_tail( *registers ),
 		                       reinterpret_cast< void* >( static_cast< std::uintptr_t >( registers->m_ebp ) ) );
 	}
 

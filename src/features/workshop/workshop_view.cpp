@@ -51,7 +51,8 @@ namespace p2sr::workshop {
 		display::format_time( pb, row.m_pb, sizeof( row.m_pb ) );
 
 		if( downloading( ) && m_download.m_id == map.m_id )
-			std::snprintf( row.m_state, sizeof( row.m_state ), "%d%%", static_cast< int >( m_progress.m_percent ) );
+			display::format_share( static_cast< std::uint64_t >( m_progress.m_percent ), 100, row.m_state,
+			                       sizeof( row.m_state ) );
 		else
 			copy_text( row.m_state, map.m_file.empty( ) ? "" : "On this PC" );
 	}
@@ -132,14 +133,13 @@ namespace p2sr::workshop {
 		if( m_download.m_total > 0 && m_download.m_received == 0 )
 			std::snprintf( m_progress.m_text, sizeof( m_progress.m_text ), "%s%s", total, then );
 		else if( m_download.m_total > 0 )
-			std::snprintf( m_progress.m_text, sizeof( m_progress.m_text ), "%s of %s%s", received, total, then );
+			std::snprintf( m_progress.m_text, sizeof( m_progress.m_text ), "%s / %s%s", received, total, then );
 		else
 			std::snprintf( m_progress.m_text, sizeof( m_progress.m_text ), "%s%s", received, then );
 	}
 
 	void WorkshopScreen::write_subtitle( ) {
-		const auto  count  = static_cast< unsigned >( m_maps.size( ) );
-		const char* plural = count == 1 ? "" : "s";
+		const std::size_t count = m_maps.size( );
 
 		// Steam orders what it finds by how well it fits, in Popular as in New.
 		if( !whole_list( list( ) ) && m_search[ 0 ] ) {
@@ -153,14 +153,14 @@ namespace p2sr::workshop {
 
 			// Steam gives them 50 at a time.
 			if( count > 0 && !m_more )
-				std::snprintf( m_subtitle, sizeof( m_subtitle ), "%u subscribed map%s", count, plural );
+				copy_text( m_subtitle, display::count_text( count, "subscribed map", "subscribed maps" ) );
 
 			break;
 		case list_t::on_this_pc:
 			copy_text( m_subtitle, "Your maps on this PC" );
 
 			if( count > 0 )
-				std::snprintf( m_subtitle, sizeof( m_subtitle ), "%u map%s on this PC", count, plural );
+				copy_text( m_subtitle, display::count_text( count, "map", "maps" ) + " on this PC" );
 
 			break;
 		case list_t::popular:

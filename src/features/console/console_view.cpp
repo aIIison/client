@@ -1,10 +1,10 @@
-// what the console's screen shows, built by the frame when something changed.
 #include "console.h"
 
 #include "text.h"
 
 #include <cstdio>
 
+// what the console's screen shows, built by the frame when something changed.
 namespace p2sr::console {
 	namespace {
 		// the part of the help a suggestion shows: its first line.
@@ -69,8 +69,8 @@ namespace p2sr::console {
 		{
 			const std::lock_guard lock{ m_mutex };
 			filter    = m_filter.text( );
-			scroll    = m_scroll;
-			selection = m_selection;
+			scroll    = m_shown.m_scroll;
+			selection = m_shown.m_selection;
 		}
 
 		view_request_t request{ };
@@ -94,14 +94,14 @@ namespace p2sr::console {
 			const std::lock_guard lock{ m_mutex };
 
 			// the scroll the view kept: on the same lines, or clamped at the top.
-			if( m_scroll == scroll )
-				m_scroll = view.m_scroll;
+			if( m_shown.m_scroll == scroll )
+				m_shown.m_scroll = view.m_scroll;
 
 			// what a press on a row names, for the UI's events.
 			for( std::size_t row = 0; row < view.m_rows; ++row )
-				m_row_lines[ row ] = m_rows[ row ].m_line;
+				m_shown.m_lines[ row ] = m_rows[ row ].m_line;
 
-			m_row_line_count = view.m_rows;
+			m_shown.m_count = view.m_rows;
 		}
 
 		// how many there are.

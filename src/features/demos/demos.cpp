@@ -4,6 +4,7 @@
 #include "clock.h"
 #include "config.h"
 #include "text.h"
+#include "workshop_map.h"
 #include "run/timer.h"
 #include "workshop/workshop_run.h"
 
@@ -375,7 +376,7 @@ namespace p2sr::demos {
 			if( first ) {
 				if( run_demo( demo.m_file ) )
 					entry->second = pb_ticks( demo.m_map, run_category( demo.m_file ).c_str( ) );
-				else if( workshop::workshop_map( demo.m_map ) )
+				else if( workshop_map( demo.m_map ) )
 					entry->second = workshop_pb_ticks( demo.m_map );
 				else
 					entry->second = pb_ticks( demo.m_map, timer::cm_category );

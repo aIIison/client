@@ -25,10 +25,9 @@ namespace p2sr::crosshair {
 			return colour >> 24;
 		}
 
-		void add_rect( rect_list_t& out, float x, float y, float width, float height, std::uint32_t colour,
-		               std::uint32_t key ) noexcept {
-			if( width > 0.0f && height > 0.0f )
-				out.add( { x, y, width, height, colour, key } );
+		void add_rect( rect_list_t& out, const rect_t& rect ) noexcept {
+			if( rect.m_width > 0.0f && rect.m_height > 0.0f )
+				out.add( rect );
 		}
 
 		// half a length: whole pixels, rounded down, with Point scaling.
@@ -36,21 +35,25 @@ namespace p2sr::crosshair {
 			return scaling == scaling_t::point ? std::floor( length * 0.5f ) : length * 0.5f;
 		}
 
-		// a box's outline as four rects that don't overlap, so a colour
-		// with alpha is even all round.
-		void add_frame( rect_list_t& out, float x, float y, float width, float height, float border, scaling_t scaling,
-		                std::uint32_t colour, std::uint32_t key ) noexcept {
+		// a rect's outline as four rects that don't overlap, so a colour
+		// with alpha is even all round. their keys count up from the rect's.
+		void add_frame( rect_list_t& out, const rect_t& rect, float border, scaling_t scaling ) noexcept {
 			// too small for a hole in it: filled.
-			border = std::min( { border, half( width, scaling ), half( height, scaling ) } );
+			border = std::min( { border, half( rect.m_width, scaling ), half( rect.m_height, scaling ) } );
 			if( border <= 0.0f ) {
-				add_rect( out, x, y, width, height, colour, key );
+				add_rect( out, rect );
 				return;
 			}
 
-			add_rect( out, x, y, width, border, colour, key );
-			add_rect( out, x, y + height - border, width, border, colour, key + 1 );
-			add_rect( out, x, y + border, border, height - 2 * border, colour, key + 2 );
-			add_rect( out, x + width - border, y + border, border, height - 2 * border, colour, key + 3 );
+			const auto& [ x, y, width, height, colour, key ] = rect;
+			const float right   = x + width - border;
+			const float bottom  = y + height - border;
+			const float between = height - 2 * border;
+
+			add_rect( out, { x, y, width, border, colour, key } );
+			add_rect( out, { x, bottom, width, border, colour, key + 1 } );
+			add_rect( out, { x, y + border, border, between, colour, key + 2 } );
+			add_rect( out, { right, y + border, border, between, colour, key + 3 } );
 		}
 
 		// how much of the pixel at a whole coordinate a rect covers along one axis.
@@ -124,7 +127,10 @@ namespace p2sr::crosshair {
 		const float far    = near + thickness;
 
 		struct part_t {
-			float m_x, m_y, m_width, m_height;
+			float m_x;
+			float m_y;
+			float m_width;
+			float m_height;
 			bool  m_shown;
 		};
 
@@ -148,8 +154,8 @@ namespace p2sr::crosshair {
 			for( std::uint32_t index = 0; index < std::size( parts ); ++index ) {
 				const part_t& part = parts[ index ];
 				if( part.m_shown )
-					add_rect( out, part.m_x - outline, part.m_y - outline, part.m_width + 2 * outline,
-					          part.m_height + 2 * outline, edge, outline_key + index );
+					add_rect( out, { part.m_x - outline, part.m_y - outline, part.m_width + 2 * outline,
+					                 part.m_height + 2 * outline, edge, outline_key + index } );
 			}
 		}
 
@@ -157,8 +163,8 @@ namespace p2sr::crosshair {
 		for( std::uint32_t index = 0; index < std::size( parts ); ++index ) {
 			const part_t& part = parts[ index ];
 			if( part.m_shown )
-				add_rect( out, part.m_x, part.m_y, part.m_width, part.m_height, options.m_colour,
-				          crosshair_key + index );
+				add_rect( out, { part.m_x, part.m_y, part.m_width, part.m_height, options.m_colour,
+				                 crosshair_key + index } );
 		}
 	}
 
@@ -203,24 +209,24 @@ namespace p2sr::crosshair {
 
 				// the ticks point in, toward the centre.
 				const float tick_x = left ? x : x + thickness - tick;
-				add_rect( out, x, top, thickness, height, shown, key );
-				add_rect( out, tick_x, top, tick, thickness, shown, key + 1 );
-				add_rect( out, tick_x, top + height - thickness, tick, thickness, shown, key + 2 );
+				add_rect( out, { x, top, thickness, height, shown, key } );
+				add_rect( out, { tick_x, top, tick, thickness, shown, key + 1 } );
+				add_rect( out, { tick_x, top + height - thickness, tick, thickness, shown, key + 2 } );
 				break;
 			}
 			case quickhud_style_t::bars:
 				if( placed )
-					add_rect( out, from( bar ), top, bar, height, colour, key + 4 );
+					add_rect( out, { from( bar ), top, bar, height, colour, key + 4 } );
 				else
-					add_frame( out, from( bar ), top, bar, height, border, scaling, colour, key + 8 );
+					add_frame( out, { from( bar ), top, bar, height, colour, key + 8 }, border, scaling );
 
 				break;
 			case quickhud_style_t::squares:
 				if( placed )
-					add_rect( out, from( square ), -half( square, scaling ), square, square, colour, key + 4 );
+					add_rect( out, { from( square ), -half( square, scaling ), square, square, colour, key + 4 } );
 				else
-					add_frame( out, from( square ), -half( square, scaling ), square, square, border, scaling, colour,
-					           key + 8 );
+					add_frame( out, { from( square ), -half( square, scaling ), square, square, colour, key + 8 }, border,
+					           scaling );
 
 				break;
 			}
@@ -238,19 +244,10 @@ namespace p2sr::crosshair {
 		return true;
 	}
 
-	std::uint32_t with_alpha( std::uint32_t colour, std::int32_t alpha ) noexcept {
-		const auto clamped = static_cast< std::uint32_t >( std::clamp( alpha, 0, 255 ) );
-		return ( colour & 0x00FFFFFFu ) | clamped << 24;
-	}
-
-	void rasterize( const rect_list_t& rects, std::int32_t side, std::uint8_t* rgba ) noexcept {
-		if( !rgba || side <= 0 )
-			return;
-
-		const std::int32_t centre = side / 2;
-
-		for( std::size_t index = 0; index < rects.m_count; ++index ) {
-			const rect_t& rect = rects.m_rects[ index ];
+	namespace {
+		// one rect of the crosshair, whose centre is the image's.
+		void fill_rect( const rect_t& rect, std::int32_t side, std::uint8_t* rgba ) noexcept {
+			const std::int32_t centre = side / 2;
 			const float   x0   = rect.m_x + static_cast< float >( centre );
 			const float   y0   = rect.m_y + static_cast< float >( centre );
 			const float   x1   = x0 + rect.m_width;
@@ -278,5 +275,13 @@ namespace p2sr::crosshair {
 				}
 			}
 		}
+	}
+
+	void rasterize( const rect_list_t& rects, std::int32_t side, std::uint8_t* rgba ) noexcept {
+		if( !rgba || side <= 0 )
+			return;
+
+		for( std::size_t index = 0; index < rects.m_count; ++index )
+			fill_rect( rects.m_rects[ index ], side, rgba );
 	}
 }

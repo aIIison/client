@@ -18,6 +18,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 
 # the player's own user data folder, which a test never writes: every file in
@@ -44,9 +45,6 @@ $playerBefore = Get-PlayerFiles
 $root = Join-Path ([IO.Path]::GetTempPath()) ("p2sr-test-history-" + [guid]::NewGuid().ToString('N'))
 $data = Join-Path $root $(if ($onWindows) { 'P2SR Client' } else { 'p2sr-client' })
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 # one game; its console.log, or null when the run failed.
 function Invoke-Run([string]$script) {

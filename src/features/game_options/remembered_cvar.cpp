@@ -1,4 +1,3 @@
-// one game option the client keeps in a setting of its own.
 #include "remembered_cvar.h"
 
 #include "find_or_add.h"
@@ -6,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+// one game option the client keeps in a setting of its own.
 namespace p2sr::game_options {
 	namespace {
 		bool in_range( const remembered_cvar_t& range, float value ) noexcept {

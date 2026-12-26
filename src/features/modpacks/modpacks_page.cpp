@@ -1,4 +1,3 @@
-// the modpacks on the Mods & modpacks page: their rows, controls and keys.
 #include "modpacks_page.h"
 
 #include "callback.h"
@@ -11,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 
+// the modpacks on the Mods & modpacks page: their rows, controls and keys.
 namespace p2sr::modpacks {
 	namespace {
 		// a row as the screen reads it.

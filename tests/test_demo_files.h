@@ -1,8 +1,15 @@
 #pragma once
 
+#include "client/user_messages.h"
+#include "coordsize.h"
 #include "demos/demos.h"
+#include "dt_common.h"
+#include "engine/protocol.h"
 #include "files.h"
 #include "game_state.h"
+#include "server/edict.h"
+#include "server/entity_list.h"
+#include "ticks.h"
 #include "triggers/triggers.h"
 
 #include <algorithm>
@@ -22,25 +29,23 @@
 namespace p2sr::tests {
 	// a demo file's first bytes, as the game writes them.
 	inline std::vector< std::uint8_t > demo_bytes( const char* map, std::int32_t ticks ) {
-		// the magic and the two protocol numbers.
-		std::vector< std::uint8_t > bytes( demos::header_size, 0 );
-		std::memcpy( bytes.data( ), "HL2DEMO", 8 );
-		const std::int32_t protocols[]{ 4, 2001 };
-		std::memcpy( bytes.data( ) + 8, protocols, sizeof( protocols ) );
+		sdk::demoheader_t header{ };
+		std::memcpy( header.demofilestamp, sdk::DEMO_HEADER_ID, sizeof( header.demofilestamp ) );
+		header.demoprotocol    = sdk::DEMO_PROTOCOL;
+		header.networkprotocol = 2001;
 
-		// the server, player, map and game folder names, 260 bytes each.
-		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16, 260, "localhost:27015" );
-		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16 + 260, 260, "player" );
-		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16 + 520, 260, "%s", map );
-		std::snprintf( reinterpret_cast< char* >( bytes.data( ) ) + 16 + 780, 260, "portal2" );
+		std::snprintf( header.servername, sizeof( header.servername ), "localhost:27015" );
+		std::snprintf( header.clientname, sizeof( header.clientname ), "player" );
+		std::snprintf( header.mapname, sizeof( header.mapname ), "%s", map );
+		std::snprintf( header.gamedirectory, sizeof( header.gamedirectory ), "portal2" );
 
-		// the length in seconds, then ticks, frames and sign-on length.
-		const float        seconds = static_cast< float >( ticks ) / 60.0f;
-		const std::int32_t counts[]{ ticks, ticks / 2, 12345 };
-		std::memcpy( bytes.data( ) + 16 + 1040, &seconds, sizeof( seconds ) );
-		std::memcpy( bytes.data( ) + 16 + 1044, counts, sizeof( counts ) );
+		header.playback_time   = static_cast< float >( ticks ) / 60.0f;
+		header.playback_ticks  = ticks;
+		header.playback_frames = ticks / 2;
+		header.signonlength    = 12345;
 
-		return bytes;
+		const auto* first = reinterpret_cast< const std::uint8_t* >( &header );
+		return { first, first + sizeof( header ) };
 	}
 
 	// one frame: command, tick, slot.
@@ -56,14 +61,21 @@ namespace p2sr::tests {
 		bytes.insert( bytes.end( ), value_bytes, value_bytes + sizeof( value ) );
 	}
 
-	// a packet or sign-on frame: two command infos (the first's view
-	// origin at +4), two sequence numbers, then a body of body_size bytes.
+	// both split-screen slots' views in a packet.
+	inline void add_views( std::vector< std::uint8_t >& bytes, const vector_t& view, const vector_t& second_view ) {
+		sdk::democmdinfo_t info{ };
+		info.u[ 0 ].viewOrigin = view;
+		info.u[ 1 ].viewOrigin = second_view;
+
+		const auto* first = reinterpret_cast< const std::uint8_t* >( &info );
+		bytes.insert( bytes.end( ), first, first + sizeof( info ) );
+	}
+
+	// a packet or sign-on frame: the views, two sequence numbers, then a body of body_size bytes.
 	inline void add_packet( std::vector< std::uint8_t >& bytes, std::uint8_t command, std::int32_t tick,
 	                        const vector_t& origin, std::int32_t body_size ) {
 		add_frame( bytes, command, tick );
-		std::uint8_t info[ 2 * 76 ]{ };
-		std::memcpy( info + 4, &origin, sizeof( origin ) );
-		bytes.insert( bytes.end( ), info, info + sizeof( info ) );
+		add_views( bytes, origin, { } );
 		add_int( bytes, 1 );
 		add_int( bytes, 2 );
 		add_int( bytes, body_size );
@@ -109,7 +121,7 @@ namespace p2sr::tests {
 
 			if( whole != 0 ) {
 				put( value < 0.0f ? 1u : 0u, 1 );
-				put( whole - 1, 14 );
+				put( whole - 1, sdk::COORD_INTEGER_BITS );
 			}
 		}
 
@@ -124,11 +136,11 @@ namespace p2sr::tests {
 	inline void add_player( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
 		// a short string message, then the server's info up to the slot and players.
 		bit_writer_t writer;
-		writer.put( 16, 6 );
+		writer.put( sdk::svc_Print, sdk::NETMSG_TYPE_BITS );
 		writer.put( 'H', 8 );
 		writer.put( 'i', 8 );
 		writer.put( 0, 8 );
-		writer.put( 8, 6 );
+		writer.put( sdk::svc_ServerInfo, sdk::NETMSG_TYPE_BITS );
 		writer.put( 0, 162 );
 		writer.put( slot, 8 );
 		writer.put( players, 8 );
@@ -136,15 +148,16 @@ namespace p2sr::tests {
 		// in a sign-on frame of 64 bytes.
 		std::vector< std::uint8_t > message = writer.m_bytes;
 		message.resize( 64, 0 );
-		add_packet( bytes, 1, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
+		add_packet( bytes, sdk::dem_signon, -1, { }, static_cast< std::int32_t >( message.size( ) ) );
 		std::copy( message.begin( ), message.end( ), bytes.end( ) - static_cast< std::ptrdiff_t >( message.size( ) ) );
 	}
 
 	// a packet that starts with the server's tick.
 	inline void add_server_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick,
 	                               const vector_t& origin ) {
-		add_packet( bytes, 2, tick, origin, 8 );
-		const std::uint64_t message = 4u | static_cast< std::uint64_t >( server_tick ) << 6;
+		add_packet( bytes, sdk::dem_packet, tick, origin, 8 );
+		const std::uint64_t message = sdk::net_Tick |
+		                              static_cast< std::uint64_t >( server_tick ) << sdk::NETMSG_TYPE_BITS;
 
 		for( std::size_t index = 0; index < 8; ++index )
 			bytes[ bytes.size( ) - 8 + index ] = static_cast< std::uint8_t >( message >> ( 8 * index ) );
@@ -159,7 +172,7 @@ namespace p2sr::tests {
 		body.put( 1, 1 );
 		body.put( static_cast< std::uint32_t >( command_tick ), 32 );
 		body.put( 0, 24 );
-		add_frame( bytes, 5, tick );
+		add_frame( bytes, sdk::dem_usercmd, tick );
 		add_int( bytes, tick );
 		add_int( bytes, static_cast< std::int32_t >( body.m_bytes.size( ) ) );
 		bytes.insert( bytes.end( ), body.m_bytes.begin( ), body.m_bytes.end( ) );
@@ -173,20 +186,20 @@ namespace p2sr::tests {
 		           bytes.end( ) - static_cast< std::ptrdiff_t >( body.m_bytes.size( ) ) );
 	}
 
-	// the server's info for two players, the recording one in slot, as a sign-on frame.
-	inline void add_server_info( std::vector< std::uint8_t >& bytes, std::uint32_t slot ) {
+	// the server's info for this many players, the recording one in slot, as a sign-on frame.
+	inline void add_server_info( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players = 2 ) {
 		bit_writer_t info;
-		info.put( 8, 6 );
+		info.put( sdk::svc_ServerInfo, sdk::NETMSG_TYPE_BITS );
 		info.put( 0, 162 );
 		info.put( slot, 8 );
-		info.put( 2, 8 );
-		info.put_float( 1.0f / 60.0f );
+		info.put( players, 8 );
+		info.put_float( default_interval_per_tick );
 		info.put( 'w', 8 );
 
 		for( int text = 0; text < 4; ++text )
 			info.put_string( "" );
 
-		add_message_frame( bytes, 1, -1, { }, info );
+		add_message_frame( bytes, sdk::dem_signon, -1, { }, info );
 	}
 
 	// one networked field of a send table.
@@ -200,24 +213,26 @@ namespace p2sr::tests {
 	inline void add_send_prop( bit_writer_t& tables, const send_prop_t& prop ) {
 		tables.put( prop.m_type, 5 );
 		tables.put_string( prop.m_name );
-		tables.put( prop.m_flags, 19 );
-		tables.put( 128, 8 );
+		tables.put( prop.m_flags, sdk::SPROP_NUMFLAGBITS_NETWORKED );
+		tables.put( sdk::SENDPROP_DEFAULT_PRIORITY, 8 );
 		tables.put_float( 0.0f );
 		tables.put_float( 1.0f );
 		tables.put( prop.m_bits, 7 );
 	}
 
+	// a send table's start: its name and how many fields follow.
+	inline void begin_send_table( bit_writer_t& tables, const char* name, std::uint32_t fields ) {
+		tables.put( 1, 1 );
+		tables.put( 0, 1 );
+		tables.put_string( name );
+		tables.put( fields, 10 );
+	}
+
 	// the world's table, then the player's name and field count; its fields follow.
 	inline void begin_send_tables( bit_writer_t& tables, std::uint32_t player_fields ) {
-		tables.put( 1, 1 );
-		tables.put( 0, 1 );
-		tables.put_string( "DT_World" );
-		tables.put( 1, 10 );
-		add_send_prop( tables, { 0, "m_nWorld", 1, 4 } );
-		tables.put( 1, 1 );
-		tables.put( 0, 1 );
-		tables.put_string( "DT_Portal_Player" );
-		tables.put( player_fields, 10 );
+		begin_send_table( tables, "DT_World", 1 );
+		add_send_prop( tables, { sdk::DPT_Int, "m_nWorld", sdk::SPROP_UNSIGNED, 4 } );
+		begin_send_table( tables, "DT_Portal_Player", player_fields );
 	}
 
 	// the two classes that use the tables, then the whole as a data tables frame.
@@ -230,7 +245,7 @@ namespace p2sr::tests {
 		tables.put( 1, 16 );
 		tables.put_string( "CPortal_Player" );
 		tables.put_string( "DT_Portal_Player" );
-		add_frame( bytes, 6, 0 );
+		add_frame( bytes, sdk::dem_datatables, 0 );
 		add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
 		bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
 	}
@@ -242,10 +257,10 @@ namespace p2sr::tests {
 
 		bit_writer_t tables;
 		begin_send_tables( tables, 4 );
-		add_send_prop( tables, { 1, "m_flOther", 0, 8 } );
-		add_send_prop( tables, { 0, "m_nPlayerCond", 1, 4 } );
-		add_send_prop( tables, { 4, "m_szTauntForce", 0, 0 } );
-		add_send_prop( tables, { 1, "fNumSecondsTaken", 4, 0 } );  // unscaled: the run's timer
+		add_send_prop( tables, { sdk::DPT_Float, "m_flOther", 0, 8 } );
+		add_send_prop( tables, { sdk::DPT_Int, "m_nPlayerCond", sdk::SPROP_UNSIGNED, 4 } );
+		add_send_prop( tables, { sdk::DPT_String, "m_szTauntForce", 0, 0 } );
+		add_send_prop( tables, { sdk::DPT_Float, "fNumSecondsTaken", sdk::SPROP_NOSCALE, 0 } );
 		end_send_tables( bytes, tables );
 	}
 
@@ -289,7 +304,7 @@ namespace p2sr::tests {
 	inline void add_coop_packet( std::vector< std::uint8_t >& bytes, const coop_packet_t& packet ) {
 		// the server's tick.
 		bit_writer_t body;
-		body.put( 4, 6 );
+		body.put( sdk::net_Tick, sdk::NETMSG_TYPE_BITS );
 		body.put( packet.m_server_tick, 32 );
 		body.put( 0, 32 );
 
@@ -297,7 +312,7 @@ namespace p2sr::tests {
 		if( packet.m_ping ) {
 			bit_writer_t locator;
 			locator.put( packet.m_pinger, 16 );
-			locator.put( 0x1FFFFF, 32 );
+			locator.put( sdk::INVALID_NETWORKED_EHANDLE_VALUE, 32 );
 			locator.put_float( static_cast< float >( packet.m_server_tick ) / 60.0f + packet.m_delay );
 			locator.put( 1, 1 );
 			locator.put( 1, 1 );
@@ -307,8 +322,8 @@ namespace p2sr::tests {
 			locator.put_coord( packet.m_ping_at.m_z );
 			locator.put( 0, 3 );  // the normal: straight up
 			locator.put_string( packet.m_ping );
-			body.put( 23, 6 );
-			body.put( 40, 8 );
+			body.put( sdk::svc_UserMessage, sdk::NETMSG_TYPE_BITS );
+			body.put( sdk::AddLocator, 8 );
 			body.put( static_cast< std::uint32_t >( locator.m_bits ), 12 );
 			body.append( locator );
 		}
@@ -358,7 +373,7 @@ namespace p2sr::tests {
 
 			if( packet.m_taunt ) {
 				add_field_index( entity, last, 2 );
-				entity.put( static_cast< std::uint32_t >( std::strlen( packet.m_taunt ) ), 9 );
+				entity.put( static_cast< std::uint32_t >( std::strlen( packet.m_taunt ) ), sdk::DT_MAX_STRING_BITS );
 
 				for( const char* letter = packet.m_taunt; *letter; ++letter )
 					entity.put( static_cast< std::uint8_t >( *letter ), 8 );
@@ -372,16 +387,16 @@ namespace p2sr::tests {
 
 		// the entity message around them.
 		if( updated > 0 ) {
-			body.put( 26, 6 );
-			body.put( 0, 11 );
+			body.put( sdk::svc_PacketEntities, sdk::NETMSG_TYPE_BITS );
+			body.put( 0, sdk::MAX_EDICT_BITS );
 			body.put( 0, 2 );
-			body.put( updated, 11 );
-			body.put( static_cast< std::uint32_t >( entities.m_bits ), 20 );
+			body.put( updated, sdk::MAX_EDICT_BITS );
+			body.put( static_cast< std::uint32_t >( entities.m_bits ), sdk::DELTASIZE_BITS );
 			body.put( 0, 1 );
 			body.append( entities );
 		}
 
-		add_message_frame( bytes, 2, packet.m_tick, packet.m_origin, body );
+		add_message_frame( bytes, sdk::dem_packet, packet.m_tick, packet.m_origin, body );
 	}
 
 	// a demo whose player walks 10 units along x per tick from the
@@ -390,9 +405,9 @@ namespace p2sr::tests {
 		std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
 
 		for( std::int32_t tick = 0; tick < 30; ++tick )
-			add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+			add_packet( bytes, sdk::dem_packet, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
 
-		add_frame( bytes, 7, 30 );
+		add_frame( bytes, sdk::dem_stop, 30 );
 		return std::string( bytes.begin( ), bytes.end( ) );
 	}
 
@@ -417,10 +432,10 @@ namespace p2sr::tests {
 
 		bit_writer_t tables;
 		begin_send_tables( tables, 4 );
-		add_send_prop( tables, { 2, "m_vecOrigin", 4, 0 } );  // unscaled, as portalnonlocaldata's
-		add_send_prop( tables, { 1, "m_angEyeAngles[0]", 4, 0 } );
-		add_send_prop( tables, { 1, "m_angEyeAngles[1]", 4, 0 } );
-		add_send_prop( tables, { 0, "m_fFlags", 1, 10 } );
+		add_send_prop( tables, { sdk::DPT_Vector, "m_vecOrigin", sdk::SPROP_NOSCALE, 0 } );
+		add_send_prop( tables, { sdk::DPT_Float, "m_angEyeAngles[0]", sdk::SPROP_NOSCALE, 0 } );
+		add_send_prop( tables, { sdk::DPT_Float, "m_angEyeAngles[1]", sdk::SPROP_NOSCALE, 0 } );
+		add_send_prop( tables, { sdk::DPT_Int, "m_fFlags", sdk::SPROP_UNSIGNED, 10 } );
 		end_send_tables( bytes, tables );
 	}
 
@@ -436,15 +451,13 @@ namespace p2sr::tests {
 		std::int32_t m_flags;
 	};
 
-	// a packet on a server tick with both split-screen slots' views
-	// (origins at +4 of each command info) and the players' changes, in
-	// entity order.
+	// a packet on a server tick with both split-screen slots' views and the players' changes, in entity order.
 	inline void add_robot_packet( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::uint32_t server_tick,
 	                              const vector_t& view, const vector_t& second_view,
 	                              const std::vector< robot_entity_t >& players ) {
 		// the server's tick.
 		bit_writer_t body;
-		body.put( 4, 6 );
+		body.put( sdk::net_Tick, sdk::NETMSG_TYPE_BITS );
 		body.put( server_tick, 32 );
 		body.put( 0, 32 );
 		bit_writer_t entities;
@@ -487,21 +500,18 @@ namespace p2sr::tests {
 
 		// the entity message around them.
 		if( !players.empty( ) ) {
-			body.put( 26, 6 );
-			body.put( 0, 11 );
+			body.put( sdk::svc_PacketEntities, sdk::NETMSG_TYPE_BITS );
+			body.put( 0, sdk::MAX_EDICT_BITS );
 			body.put( 0, 2 );
-			body.put( static_cast< std::uint32_t >( players.size( ) ), 11 );
-			body.put( static_cast< std::uint32_t >( entities.m_bits ), 20 );
+			body.put( static_cast< std::uint32_t >( players.size( ) ), sdk::MAX_EDICT_BITS );
+			body.put( static_cast< std::uint32_t >( entities.m_bits ), sdk::DELTASIZE_BITS );
 			body.put( 0, 1 );
 			body.append( entities );
 		}
 
 		// the packet frame, with a view origin for each slot.
-		add_frame( bytes, 2, tick );
-		std::uint8_t info[ 2 * 76 ]{ };
-		std::memcpy( info + 4, &view, sizeof( view ) );
-		std::memcpy( info + 76 + 4, &second_view, sizeof( second_view ) );
-		bytes.insert( bytes.end( ), info, info + sizeof( info ) );
+		add_frame( bytes, sdk::dem_packet, tick );
+		add_views( bytes, view, second_view );
 		add_int( bytes, 1 );
 		add_int( bytes, 2 );
 		add_int( bytes, static_cast< std::int32_t >( body.m_bytes.size( ) ) );

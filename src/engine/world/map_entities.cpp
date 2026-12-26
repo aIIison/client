@@ -2,6 +2,7 @@
 
 #include "maths.h"
 #include "text.h"
+#include "worldsize.h"
 
 #include <cmath>
 #include <cstring>
@@ -11,7 +12,7 @@ namespace p2sr {
 		// a box larger than the map's limits on any axis, or flat on one, is no trigger (the world, a sky camera's
 		// leftovers).
 		constexpr float min_box_size{ 0.5f };
-		constexpr float max_box_size{ 32768.0f };
+		constexpr float max_box_size{ sdk::COORD_EXTENT };
 
 		// how many targets one output may have, so a damaged one can't loop.
 		constexpr std::size_t max_actions{ 64 };
@@ -37,18 +38,18 @@ namespace p2sr {
 		}
 
 		// every output field of map and its base maps, at base (the entity, or an embedded field inside it).
-		void add_outputs( const std::uint8_t* base, const sdk::datamap_t* map, const void* outputs,
+		void add_outputs( const void* base, const sdk::datamap_t* map, const void* outputs,
 		                  map_entities_t& entities, std::size_t depth ) {
 			for( ; map && depth < sdk::max_map_depth; map = map->baseMap, ++depth ) {
 				const std::int32_t count = sdk::field_count( map );
 
 				for( std::int32_t index = 0; index < count; ++index ) {
 					const sdk::typedescription_t& field = map->dataDesc[ index ];
-					const std::uint8_t*           at    = base + field.fieldOffset;
+					const void* const             at    = sdk::field_at( base, field );
 
 					// an output, or a structure that may have some inside.
 					if( field.pSaveRestoreOps == outputs )
-						add_actions( *reinterpret_cast< const sdk::CBaseEntityOutput* >( at ), entities );
+						add_actions( *static_cast< const sdk::CBaseEntityOutput* >( at ), entities );
 					else if( field.fieldType == sdk::FIELD_EMBEDDED )
 						add_outputs( at, field.td, outputs, entities, depth + 1 );
 				}
@@ -118,7 +119,7 @@ namespace p2sr {
 		const std::size_t first = entities.m_outputs.size( );
 
 		if( outputs && map )
-			add_outputs( reinterpret_cast< const std::uint8_t* >( entity ), map, outputs, entities, 0 );
+			add_outputs( entity, map, outputs, entities, 0 );
 
 		added.m_first_output = static_cast< std::uint32_t >( first );
 		added.m_output_count = static_cast< std::uint32_t >( entities.m_outputs.size( ) - first );

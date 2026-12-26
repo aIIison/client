@@ -75,7 +75,7 @@ namespace p2sr {
 		                   "the screens take no input: no room for the UI's input listener" );
 
 		// the display adjustments join the render hook once it draws. the first frame comes before the fixes'
-		// (restore_options runs r_intensity, which this registers).
+		// (restore_options runs p2sr_intensity, which this registers).
 		m_client->require( events.add_listener< frame_event_t >( game_callback< &GamePart::attach_display >, m_client ),
 		                   "display adjustments unavailable: no room for their frame listener" );
 

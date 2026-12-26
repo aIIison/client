@@ -12,24 +12,7 @@ namespace p2sr::coop {
 
 		// a whole number from 1 to maximum, digits only.
 		bool parse_id( const char* text, std::uint64_t maximum, std::uint64_t& value ) noexcept {
-			if( !text || !text[ 0 ] || text[ 0 ] == '0' )
-				return false;
-
-			// digit by digit, stopping before it overflows.
-			std::uint64_t result{ };
-			for( const char* digit = text; *digit; ++digit ) {
-				if( *digit < '0' || *digit > '9' )
-					return false;
-
-				const auto next = static_cast< std::uint64_t >( *digit - '0' );
-				if( result > ( maximum - next ) / 10 )
-					return false;
-
-				result = result * 10 + next;
-			}
-
-			value = result;
-			return true;
+			return text && text[ 0 ] != '0' && parse_digits( text, maximum, value );
 		}
 
 		// a message's four words: the request, who asked, the step, the sender's account.

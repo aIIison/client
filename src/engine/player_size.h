@@ -1,6 +1,6 @@
 #pragma once
 
-// how big a Portal 2 player is, in units, measured from the feet, and how fast one can go.
+// how big a Portal 2 player is, in units, measured from the feet, and how fast one can go. the names are ours.
 namespace p2sr {
 	// -- the hull --
 
@@ -20,6 +20,9 @@ namespace p2sr {
 	inline constexpr float middle_height{ 36.0f };
 
 	// -- speed --
+
+	// how fast a player walks: the default of cl_forwardspeed, cl_backspeed and cl_sidespeed.
+	inline constexpr float walk_speed{ 175.0f };
 
 	// faster than the game lets a player move (sv_maxvelocity on each axis): a portal, not a speed.
 	inline constexpr float fastest_player{ 6100.0f };

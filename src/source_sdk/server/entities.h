@@ -21,6 +21,22 @@ namespace p2sr::sdk {
 	inline constexpr std::uint32_t FL_ONGROUND{ 1u << 0 };
 	inline constexpr std::uint32_t FL_DUCKING{ 1u << 1 };
 
+	// m_lifeState values (const.h).
+	inline constexpr std::uint8_t LIFE_ALIVE{ 0 };
+	inline constexpr std::uint8_t LIFE_DYING{ 1 };
+	inline constexpr std::uint8_t LIFE_DEAD{ 2 };
+	inline constexpr std::uint8_t LIFE_RESPAWNABLE{ 3 };
+
+	// m_takedamage values (shareddefs.h).
+	inline constexpr std::uint8_t DAMAGE_NO{ 0 };
+	inline constexpr std::uint8_t DAMAGE_YES{ 2 };
+
+	// spawn flags: a logic_relay that goes once it fired, and one that fires again before its outputs are done
+	// (logicrelay.cpp), and a trigger the players set off (triggers.h).
+	inline constexpr std::uint32_t SF_REMOVE_ON_FIRE{ 0x001 };
+	inline constexpr std::uint32_t SF_ALLOW_FAST_RETRIGGER{ 0x002 };
+	inline constexpr std::uint32_t SF_TRIGGER_ALLOW_CLIENTS{ 0x01 };
+
 	// a MoveType_t (const.h).
 	inline constexpr std::int64_t MOVETYPE_NOCLIP{ 8 };
 
@@ -205,6 +221,7 @@ namespace p2sr::sdk {
 		std::uint32_t m_handle;
 		std::int32_t  m_count;
 	};
+	static_assert( sizeof( tractor_beam_t ) == 8, "tractor_beam_t ABI changed" );
 
 	class CBasePlayer final : public CBaseEntity {
 	public:
@@ -291,6 +308,10 @@ namespace p2sr::sdk {
 		static inline fields_t m_fields;
 		static inline bool     m_looked{ };
 	};
+
+	// a portal's opening, in units. the names are ours.
+	inline constexpr float portal_width{ 64.0f };
+	inline constexpr float portal_height{ 112.0f };
 
 	class CProp_Portal final : public CBaseEntity {
 	public:

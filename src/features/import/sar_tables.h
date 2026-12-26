@@ -1,5 +1,6 @@
 #pragma once
 
+#include "coop/robot_switch.h"
 #include "settings/row_conditions.h"
 
 #include <cstddef>
@@ -16,7 +17,7 @@ namespace p2sr::sar_import {
 		toggle,     // any value but 0 is on
 		positive,   // above 0 is on; 0 and below set nothing (SAR's off and "don't")
 		fast_load,  // a preset (full, normal, sla) is on, none is off
-		// above 0 the number as is, kept in the row's range; 0 and below set nothing (SAR's "not forced")
+		// above 0 the number as is, kept in the row's range; 0 and below set nothing (SAR's "not forced").
 		positive_number,
 		choice,  // value by value through m_values; a value not listed sets nothing
 		skip,    // nothing to set: m_note says why
@@ -55,7 +56,7 @@ namespace p2sr::sar_import {
 	inline constexpr const char* hud_editor{ "The client's HUD is set up in the HUD editor (HUD & crosshair > HUD)." };
 
 	inline constexpr sar_cvar_t sar_cvars[]{
-	    // ---- rows -------------------------------------------------------------
+	    // -- rows --
 	    { "sar_prevent_ehm", "feature_prevent_ehm", value_map_t::toggle, nullptr,
 	      "Prevents Entity Handle Misinterpretation (EHM) from happening." },
 	    { "sar_disable_no_focus_sleep", "feature_no_focus_sleep", value_map_t::toggle, nullptr,
@@ -84,7 +85,7 @@ namespace p2sr::sar_import {
 	    { "sar_demo_blacklist_all", "demo_commands_block", value_map_t::choice, nullptr,
 	      "Stop all commands from being run by demo playback.", demo_block_all, std::size( demo_block_all ) },
 
-	    // ---- nothing to set: the client does it, or has a place for it ---------
+	    // -- nothing to set: the client does it, or has a place for it --
 	    { "sar_load_delay", nullptr, value_map_t::skip,
 	      "Set it for each coop session in Session settings > Coop: the client never saves the load delay.",
 	      "Delay for this number of milliseconds at the end of a load." },
@@ -141,7 +142,7 @@ namespace p2sr::sar_import {
 	    { "sar_dpi_scale", "viewsnap_divider", value_map_t::positive_number, nullptr,
 	      "Fraction to scale mouse DPI down by." },
 
-	    // ---- the crosshair: the client's own, set in its section ---------------
+	    // -- the crosshair: the client's own, set in its section --
 	    { "sar_crosshair_mode", nullptr, value_map_t::skip, "Set your own crosshair in HUD & crosshair > Crosshair.",
 	      "Set the crosshair mode: 0 default, 1 customizable, 2 from a .png." },
 	    { "sar_quickhud_mode", nullptr, value_map_t::skip,
@@ -190,7 +191,7 @@ namespace p2sr::sar_import {
 	    { "cl_quickhudrightcolor_b", nullptr, value_map_t::skip,
 	      "Set Orange portal colour in HUD & crosshair > Portal indicator.", "Changes the color of the right quickhud." },
 
-	    // ---- the HUD: an element of the client's, shown in the HUD editor ------
+	    // -- the HUD: an element of the client's, shown in the HUD editor --
 	    { "sar_hud_position", nullptr, value_map_t::skip,
 	      "Show the Position element in the HUD editor (HUD & crosshair > HUD).",
 	      "Draws absolute position of the client." },
@@ -247,7 +248,7 @@ namespace p2sr::sar_import {
 	      "Overlays a marker with coordinates at the point you're aiming at." },
 	    { "sar_minimap_*", nullptr, value_map_t::skip, "The client has no minimap.", "SAR's minimap." },
 
-	    // ---- SAR's own tools, which the client has nothing like ----------------
+	    // -- SAR's own tools, which the client has nothing like --
 	    { "sar_tas_*", nullptr, value_map_t::skip, "TAS playback is SAR's; the client doesn't play TAS scripts.",
 	      "SAR's TAS player." },
 	    { "sar_cam_*", nullptr, value_map_t::skip, "The client has no free camera or camera paths.",
@@ -322,13 +323,12 @@ namespace p2sr::sar_import {
 	// sar_demo_blacklist_all 0).
 	bool sar_cvar_value( const sar_cvar_t& row, const std::string& value, const row_range_t& range, std::string& out );
 
-	// ---- commands -----------------------------------------------------------
+	// -- commands --
 
 	inline constexpr const char* restart_command{ "p2sr_restart" };
 	inline constexpr const char* bookmark_save_command{ "p2sr_mark" };
 	inline constexpr const char* bookmark_load_command{ "p2sr_goto" };
 	inline constexpr const char* timescale_command{ "p2sr_timescale" };
-	inline constexpr const char* switch_robot_command{ "p2sr_switch_robot" };
 	inline constexpr const char* chat_command{ "say" };
 
 	// srconfigs' word for resetting the run, which each of its categories defines anew.
@@ -342,7 +342,7 @@ namespace p2sr::sar_import {
 
 	inline constexpr client_key_t client_keys[]{
 	    { restart_command, "Restart" },
-	    { switch_robot_command, "Switch robot" },
+	    { coop::switch_command, "Switch robot" },
 	    { bookmark_save_command, "Save bookmark" },
 	    { bookmark_load_command, "Load bookmark" },
 	    { "noclip", "Noclip" },
@@ -373,7 +373,7 @@ namespace p2sr::sar_import {
 	    { "sar_teleport_setpos", bookmark_save_command },
 	    { "sar_teleport", bookmark_load_command },
 	    { "sar_chat", chat_command },
-	    { "incrementvar in_forceuser 0 1 1", switch_robot_command },
+	    { "incrementvar in_forceuser 0 1 1", coop::switch_command },
 	};
 
 	// the client's command for a whole line; null for none.
@@ -382,7 +382,7 @@ namespace p2sr::sar_import {
 	// whether the client's Restart does this by itself: a stop left beside it would cut the client's own demo short.
 	bool part_of_restart( const std::string& command ) noexcept;
 
-	// ---- srconfigs ----------------------------------------------------------
+	// -- srconfigs --
 
 	// what a word srconfigs gives runners to bind does (its README and
 	// srconfigs/aliases.cfg).

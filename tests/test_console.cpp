@@ -11,6 +11,7 @@
 #include "files.h"
 #include "frontend_interface.h"
 #include "game_state.h"
+#include "inputsystem/button_code.h"
 #include "screen_input.h"
 #include "test_support.h"
 #include "tests.h"
@@ -25,6 +26,8 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <RmlUi/Core/Input.h>
 
 namespace p2sr::tests {
 	namespace {
@@ -91,7 +94,8 @@ namespace p2sr::tests {
 			log.append( console_kind_t::normal, 0, "first\nsec" );
 			log.append( console_kind_t::normal, 0, "ond\r\n\n" );
 			log.append( console_kind_t::colored, 0xFF8000, "orange\tline\x01\n" );
-			bool ok = log.count( ) == 4 && newest_lines( log ) == "orange\tline||second|first|";
+			if( !( log.count( ) == 4 && newest_lines( log ) == "orange\tline||second|first|" ) )
+				return false;
 
 			// the open line keeps the colour it started with.
 			const std::uint64_t revision = log.revision( );
@@ -101,8 +105,9 @@ namespace p2sr::tests {
 			log.visit( &keep_newest, &newest );
 
 			// it keeps the colour and kind it started with.
-			ok = ok && log.revision( ) > revision && newest && newest->m_kind == console_kind_t::developer &&
-			     text_is( newest->m_text, "dev still dev" );
+			if( !( log.revision( ) > revision && newest && newest->m_kind == console_kind_t::developer &&
+			     text_is( newest->m_text, "dev still dev" ) ) )
+				return false;
 
 			// ten more lines than the ring holds: the ten oldest are gone.
 			for( std::size_t line = 0; line < ConsoleLog::line_capacity + 10; ++line ) {
@@ -113,11 +118,12 @@ namespace p2sr::tests {
 
 			std::string oldest;
 			log.visit( &keep_text, &oldest );
-			ok = ok && log.count( ) == ConsoleLog::line_capacity && oldest == "line 10";
+			if( !( log.count( ) == ConsoleLog::line_capacity && oldest == "line 10" ) )
+				return false;
 
 			// clear leaves nothing.
 			log.clear( );
-			return ok && log.count( ) == 0 && newest_lines( log ).empty( );
+			return log.count( ) == 0 && newest_lines( log ).empty( );
 		}
 
 		// a line longer than a slot goes on in the next one, a UTF-8
@@ -141,27 +147,39 @@ namespace p2sr::tests {
 		bool test_line_editor( ) {
 			// typing, moving and deleting.
 			console::LineEditor editor;
-			bool                ok = editor.insert( "sv_cheats" ) && editor.caret( ) == 9;
-			ok                     = ok && editor.home( ) && !editor.left( ) && editor.insert( "]" ) &&
-			     text_is( editor.text( ), "]sv_cheats" );
-			ok = ok && editor.end( ) && editor.insert( " 1" ) && editor.backspace( ) &&
-			     text_is( editor.text( ), "]sv_cheats " );
-			ok = ok && editor.home( ) && editor.erase( ) && text_is( editor.text( ), "sv_cheats " ) &&
-			     editor.caret( ) == 0;
+			if( !( editor.insert( "sv_cheats" ) && editor.caret( ) == 9 ) )
+				return false;
+
+			if( !( editor.home( ) && !editor.left( ) && editor.insert( "]" ) &&
+			     text_is( editor.text( ), "]sv_cheats" ) ) )
+				return false;
+
+			if( !( editor.end( ) && editor.insert( " 1" ) && editor.backspace( ) &&
+			     text_is( editor.text( ), "]sv_cheats " ) ) )
+				return false;
+
+			if( !( editor.home( ) && editor.erase( ) && text_is( editor.text( ), "sv_cheats " ) &&
+			     editor.caret( ) == 0 ) )
+				return false;
 
 			// whole UTF-8 characters, no control characters.
 			editor.set( "a\xC3\xA9" );
-			ok = ok && editor.length( ) == 3 && editor.left( ) && editor.caret( ) == 1 && editor.backspace( ) &&
-			     text_is( editor.text( ), "\xC3\xA9" );
-			ok = ok && !editor.insert( "\x01\n" ) && !editor.insert( "\xC3" ) && editor.right( ) &&
-			     editor.caret( ) == 2;
+			if( !( editor.length( ) == 3 && editor.left( ) && editor.caret( ) == 1 && editor.backspace( ) &&
+			     text_is( editor.text( ), "\xC3\xA9" ) ) )
+				return false;
+
+			if( !( !editor.insert( "\x01\n" ) && !editor.insert( "\xC3" ) && editor.right( ) &&
+			     editor.caret( ) == 2 ) )
+				return false;
 
 			// full: what doesn't fit is left out.
 			editor.set( std::string( console::LineEditor::capacity + 20, 'x' ).c_str( ) );
-			ok = ok && editor.length( ) == console::LineEditor::capacity - 1 && !editor.insert( "y" );
+			if( !( editor.length( ) == console::LineEditor::capacity - 1 && !editor.insert( "y" ) ) )
+				return false;
+
 			editor.clear( );
 
-			return ok && editor.length( ) == 0 && editor.caret( ) == 0;
+			return editor.length( ) == 0 && editor.caret( ) == 0;
 		}
 
 		// Shift and the arrows, a drag (place) and Ctrl+A select; typing,
@@ -170,43 +188,57 @@ namespace p2sr::tests {
 			// shift and the left arrow three times selects the number.
 			console::LineEditor editor;
 			editor.set( "sv_gravity 300" );
-			bool ok = !editor.selected( ) && editor.left( true ) && editor.left( true ) && editor.left( true ) &&
-			          editor.selected( ) && editor.selection( ) == "300";
-			ok = ok && editor.selection_start( ) == 11 && editor.selection_end( ) == 14 && editor.caret( ) == 11;
+			if( !( !editor.selected( ) && editor.left( true ) && editor.left( true ) && editor.left( true ) &&
+			          editor.selected( ) && editor.selection( ) == "300" ) )
+				return false;
+
+			if( !( editor.selection_start( ) == 11 && editor.selection_end( ) == 14 && editor.caret( ) == 11 ) )
+				return false;
 
 			// typing replaces it.
-			ok = ok && editor.insert( "600" ) && text_is( editor.text( ), "sv_gravity 600" ) && !editor.selected( ) &&
-			     editor.caret( ) == 14;
+			if( !( editor.insert( "600" ) && text_is( editor.text( ), "sv_gravity 600" ) && !editor.selected( ) &&
+			     editor.caret( ) == 14 ) )
+				return false;
 
 			// a move without Shift collapses it towards its side.
 			editor.home( true );
-			ok = ok && editor.selection( ) == "sv_gravity 600" && editor.right( ) && !editor.selected( ) &&
-			     editor.caret( ) == 14;
+			if( !( editor.selection( ) == "sv_gravity 600" && editor.right( ) && !editor.selected( ) &&
+			     editor.caret( ) == 14 ) )
+				return false;
+
 			editor.place( 3, false );
 			editor.place( 10, true );
-			ok = ok && editor.selection( ) == "gravity" && editor.left( ) && editor.caret( ) == 3 &&
-			     !editor.selected( );
+			if( !( editor.selection( ) == "gravity" && editor.left( ) && editor.caret( ) == 3 &&
+			     !editor.selected( ) ) )
+				return false;
 
 			// cut: its text, then gone; Backspace and Delete take a selection whole.
 			editor.select_all( );
-			ok = ok && editor.selection( ) == "sv_gravity 600" && editor.erase_selection( ) && editor.length( ) == 0 &&
-			     !editor.erase_selection( );
+			if( !( editor.selection( ) == "sv_gravity 600" && editor.erase_selection( ) && editor.length( ) == 0 &&
+			     !editor.erase_selection( ) ) )
+				return false;
+
 			editor.set( "noclip 1" );
 			editor.place( 0, false );
 			editor.place( 7, true );
-			ok = ok && editor.backspace( ) && text_is( editor.text( ), "1" ) && editor.caret( ) == 0;
+			if( !( editor.backspace( ) && text_is( editor.text( ), "1" ) && editor.caret( ) == 0 ) )
+				return false;
+
 			editor.set( "abc" );
 			editor.end( );
 			editor.left( true );
-			ok = ok && editor.erase( ) && text_is( editor.text( ), "ab" );
+			if( !( editor.erase( ) && text_is( editor.text( ), "ab" ) ) )
+				return false;
 
 			// a place inside a UTF-8 character goes to its start; past the end, to the end.
 			editor.set( "a\xC3\xA9z" );
 			editor.place( 2, false );
-			ok = ok && editor.caret( ) == 1;
+			if( editor.caret( ) != 1 )
+				return false;
+
 			editor.place( 99, true );
 
-			return ok && editor.selection( ) == "\xC3\xA9z";
+			return editor.selection( ) == "\xC3\xA9z";
 		}
 
 		// a drag across lines selects from the press to the mouse, whichever
@@ -216,30 +248,42 @@ namespace p2sr::tests {
 			console::OutputSelection selection;
 			std::size_t              from{ };
 			std::size_t              to{ };
-			bool                     ok = selection.empty( ) && !selection.range( 5, 10, from, to );
+			if( !( selection.empty( ) && !selection.range( 5, 10, from, to ) ) )
+				return false;
 
 			// a press alone selects nothing.
 			selection.start( { 7, 4 } );
-			ok = ok && selection.empty( ) && !selection.range( 7, 10, from, to );
+			if( !( selection.empty( ) && !selection.range( 7, 10, from, to ) ) )
+				return false;
 
 			// dragged up to an older line: from there to the press.
 			selection.extend( { 5, 2 } );
-			ok = ok && !selection.empty( ) && selection.range( 5, 10, from, to ) && from == 2 && to == 10;
-			ok = ok && selection.range( 6, 8, from, to ) && from == 0 && to == 8;
-			ok = ok && selection.range( 7, 10, from, to ) && from == 0 && to == 4;
-			ok = ok && !selection.range( 4, 10, from, to ) && !selection.range( 8, 10, from, to );
+			if( !( !selection.empty( ) && selection.range( 5, 10, from, to ) && from == 2 && to == 10 ) )
+				return false;
+
+			if( !( selection.range( 6, 8, from, to ) && from == 0 && to == 8 ) )
+				return false;
+
+			if( !( selection.range( 7, 10, from, to ) && from == 0 && to == 4 ) )
+				return false;
+
+			if( !( !selection.range( 4, 10, from, to ) && !selection.range( 8, 10, from, to ) ) )
+				return false;
 
 			// within one line, the offsets clamped to its length.
 			selection.start( { 3, 9 } );
 			selection.extend( { 3, 2 } );
-			ok = ok && selection.range( 3, 5, from, to ) && from == 2 && to == 5;
+			if( !( selection.range( 3, 5, from, to ) && from == 2 && to == 5 ) )
+				return false;
 
 			selection.select_all( );
-			ok = ok && !selection.empty( ) && selection.range( 0, 6, from, to ) && from == 0 && to == 6 &&
-			     selection.range( 99, 0, from, to );
+			if( !( !selection.empty( ) && selection.range( 0, 6, from, to ) && from == 0 && to == 6 &&
+			     selection.range( 99, 0, from, to ) ) )
+				return false;
+
 			selection.clear( );
 
-			return ok && selection.empty( );
+			return selection.empty( );
 		}
 
 		// the copied text: the selected parts, oldest first, a line each, and
@@ -253,28 +297,31 @@ namespace p2sr::tests {
 
 			console::OutputSelection selection;
 			std::size_t              lines{ };
-			bool                     ok = console::selection_text( log, "", selection, lines ).empty( ) && lines == 0;
+			if( !( console::selection_text( log, "", selection, lines ).empty( ) && lines == 0 ) )
+				return false;
 
 			// from "one" to "th" of three; the tab shows as spaces, as on screen.
 			selection.start( { first + 3, 9 } );
 			selection.extend( { first + 1, 7 } );
-			ok = ok && console::selection_text( log, "", selection, lines ) == "one\ntwo x\nportal th" && lines == 3;
+			if( !( console::selection_text( log, "", selection, lines ) == "one\ntwo x\nportal th" && lines == 3 ) )
+				return false;
 
 			// filtered: the lines between that don't show aren't copied.
-			ok = ok && console::selection_text( log, "PORTAL", selection, lines ) == "one\nportal th" && lines == 2;
+			if( !( console::selection_text( log, "PORTAL", selection, lines ) == "one\nportal th" && lines == 2 ) )
+				return false;
 
 			selection.select_all( );
-			ok = ok &&
-			     console::selection_text( log, nullptr, selection, lines ) ==
+			if( !( console::selection_text( log, nullptr, selection, lines ) ==
 			         "zero\nportal one\ntwo x\nportal three\nfour" &&
-			     lines == 5;
+			     lines == 5 ) )
+				return false;
 
 			// a print longer than a slot comes back as the one line it was.
 			ConsoleLog  long_log;
 			std::string text( console_line_t::text_capacity + 10, 'a' );
 			long_log.append( console_kind_t::normal, 0, ( text + "\nend\n" ).c_str( ) );
 
-			return ok && console::selection_text( long_log, "", selection, lines ) == text + "\nend" && lines == 3;
+			return console::selection_text( long_log, "", selection, lines ) == text + "\nend" && lines == 3;
 		}
 
 		// the screen's rows split around the selection.
@@ -286,24 +333,30 @@ namespace p2sr::tests {
 			const console::view_result_t view = console::build_view( log, { "", 0, 0, false, 5 }, rows, 3 );
 
 			// rows come unmarked; rows[ 0 ] is the newest, charlie.
-			bool ok = view.m_rows == 3 && text_is( rows[ 0 ].m_before, "charlie" ) && rows[ 0 ].m_marked[ 0 ] == '\0';
+			if( !( view.m_rows == 3 && text_is( rows[ 0 ].m_before, "charlie" ) && rows[ 0 ].m_marked[ 0 ] == '\0' ) )
+				return false;
 
 			console::OutputSelection selection;
 			selection.start( { rows[ 2 ].m_line, 2 } );
 			selection.extend( { rows[ 0 ].m_line, 4 } );
 			console::mark_rows( rows, 3, selection );
-			ok = ok && text_is( rows[ 2 ].m_before, "al" ) && text_is( rows[ 2 ].m_marked, "pha" ) &&
-			     text_is( rows[ 2 ].m_after, "" );
-			ok = ok && text_is( rows[ 1 ].m_before, "" ) && text_is( rows[ 1 ].m_marked, "bravo" ) &&
-			     text_is( rows[ 1 ].m_after, "" );
-			ok = ok && text_is( rows[ 0 ].m_before, "" ) && text_is( rows[ 0 ].m_marked, "char" ) &&
-			     text_is( rows[ 0 ].m_after, "lie" );
+			if( !( text_is( rows[ 2 ].m_before, "al" ) && text_is( rows[ 2 ].m_marked, "pha" ) &&
+			     text_is( rows[ 2 ].m_after, "" ) ) )
+				return false;
+
+			if( !( text_is( rows[ 1 ].m_before, "" ) && text_is( rows[ 1 ].m_marked, "bravo" ) &&
+			     text_is( rows[ 1 ].m_after, "" ) ) )
+				return false;
+
+			if( !( text_is( rows[ 0 ].m_before, "" ) && text_is( rows[ 0 ].m_marked, "char" ) &&
+			     text_is( rows[ 0 ].m_after, "lie" ) ) )
+				return false;
 
 			// cleared, the rows are unmarked again.
 			selection.clear( );
 			console::mark_rows( rows, 3, selection );
 
-			return ok && text_is( rows[ 1 ].m_before, "bravo" ) && rows[ 1 ].m_marked[ 0 ] == '\0' &&
+			return text_is( rows[ 1 ].m_before, "bravo" ) && rows[ 1 ].m_marked[ 0 ] == '\0' &&
 			       text_is( rows[ 1 ].m_text, "bravo" );
 		}
 
@@ -314,44 +367,58 @@ namespace p2sr::tests {
 			console::field_view_t view{ };
 			editor.set( "echo hi" );
 			console::view_field( editor, view );
-			bool ok = text_is( view.m_before, "echo hi" ) && text_is( view.m_marked, "" ) &&
-			          text_is( view.m_after, "" ) && !view.m_caret_first;
+			if( !( text_is( view.m_before, "echo hi" ) && text_is( view.m_marked, "" ) &&
+			          text_is( view.m_after, "" ) && !view.m_caret_first ) )
+				return false;
 
 			// selected leftwards the caret comes first, rightwards last.
 			editor.left( true );
 			editor.left( true );
 			console::view_field( editor, view );
-			ok = ok && text_is( view.m_before, "echo " ) && text_is( view.m_marked, "hi" ) &&
-			     text_is( view.m_after, "" ) && view.m_caret_first;
+			if( !( text_is( view.m_before, "echo " ) && text_is( view.m_marked, "hi" ) &&
+			     text_is( view.m_after, "" ) && view.m_caret_first ) )
+				return false;
+
 			editor.place( 1, false );
 			editor.place( 3, true );
 			console::view_field( editor, view );
 
-			return ok && text_is( view.m_before, "e" ) && text_is( view.m_marked, "ch" ) &&
+			return text_is( view.m_before, "e" ) && text_is( view.m_marked, "ch" ) &&
 			       text_is( view.m_after, "o hi" ) && !view.m_caret_first;
 		}
 
 		// clipboard text becomes one line: one line keeps its spacing, several
 		// are trimmed and joined as separate commands, blank ones dropped.
 		bool test_paste_line( ) {
-			bool ok = console::paste_line( nullptr ).empty( ) && console::paste_line( "" ).empty( ) &&
-			          console::paste_line( "\r\n\n  \t\n" ).empty( );
-			ok = ok && console::paste_line( " sv_cheats 1 " ) == " sv_cheats 1 " &&
-			     console::paste_line( "noclip\r\n" ) == "noclip";
-			ok = ok && console::paste_line( "\n\nbind\tf \"+jump\"\n" ) == "bind f \"+jump\"";
-			ok = ok && console::paste_line( "sv_cheats 1\r\n\r\n  noclip  \n\tgod\n" ) == "sv_cheats 1; noclip; god";
+			if( !( console::paste_line( nullptr ).empty( ) && console::paste_line( "" ).empty( ) &&
+			          console::paste_line( "\r\n\n  \t\n" ).empty( ) ) )
+				return false;
+
+			if( !( console::paste_line( " sv_cheats 1 " ) == " sv_cheats 1 " &&
+			     console::paste_line( "noclip\r\n" ) == "noclip" ) )
+				return false;
+
+			if( console::paste_line( "\n\nbind\tf \"+jump\"\n" ) != "bind f \"+jump\"" )
+				return false;
+
+			if( console::paste_line( "sv_cheats 1\r\n\r\n  noclip  \n\tgod\n" ) != "sv_cheats 1; noclip; god" )
+				return false;
+
 			const std::string controls{ 'a', '\x01', 'b', '\x7F', 'c' };
-			ok = ok && console::paste_line( controls.c_str( ) ) == "abc" &&
-			     console::paste_line( "\xC3\xA9t\xC3\xA9" ) == "\xC3\xA9t\xC3\xA9";
+			if( !( console::paste_line( controls.c_str( ) ) == "abc" &&
+			     console::paste_line( "\xC3\xA9t\xC3\xA9" ) == "\xC3\xA9t\xC3\xA9" ) )
+				return false;
 
 			// what goes into a full line is cut there, in whole characters.
 			console::LineEditor editor;
 			editor.set( "echo " );
-			ok = ok && editor.insert( console::paste_line( "one\ntwo" ).c_str( ) ) &&
-			     text_is( editor.text( ), "echo one; two" );
+			if( !( editor.insert( console::paste_line( "one\ntwo" ).c_str( ) ) &&
+			     text_is( editor.text( ), "echo one; two" ) ) )
+				return false;
+
 			editor.set( std::string( console::LineEditor::capacity - 2, 'x' ).c_str( ) );
 
-			return ok && !editor.insert( console::paste_line( "\xC3\xA9" ).c_str( ) ) &&
+			return !editor.insert( console::paste_line( "\xC3\xA9" ).c_str( ) ) &&
 			       editor.length( ) == console::LineEditor::capacity - 2;
 		}
 
@@ -363,24 +430,29 @@ namespace p2sr::tests {
 			history.add( "sv_cheats 1" );
 			history.add( "sv_cheats 1" );
 			history.add( " noclip " );
-			bool ok = history.size( ) == 3 && history.at( 2 ) == "noclip";
+			if( !( history.size( ) == 3 && history.at( 2 ) == "noclip" ) )
+				return false;
 
 			// back from the newest, and forward past it to the draft.
-			ok = ok && text_is( history.older( ), "noclip" ) && text_is( history.older( ), "sv_cheats 1" ) &&
-			     text_is( history.older( ), "map sp_a1_intro1" ) && !history.older( ) && history.browsing( );
-			ok = ok && text_is( history.newer( ), "sv_cheats 1" ) && text_is( history.newer( ), "noclip" ) &&
-			     !history.newer( ) && !history.browsing( ) && !history.newer( );
+			if( !( text_is( history.older( ), "noclip" ) && text_is( history.older( ), "sv_cheats 1" ) &&
+			     text_is( history.older( ), "map sp_a1_intro1" ) && !history.older( ) && history.browsing( ) ) )
+				return false;
+
+			if( !( text_is( history.newer( ), "sv_cheats 1" ) && text_is( history.newer( ), "noclip" ) &&
+			     !history.newer( ) && !history.browsing( ) && !history.newer( ) ) )
+				return false;
 
 			// what is saved loads back.
 			console::History loaded;
 			loaded.load( history.save( ) + "\r\n" );
-			ok = ok && loaded.size( ) == 3 && loaded.at( 0 ) == "map sp_a1_intro1" && loaded.at( 2 ) == "noclip";
+			if( !( loaded.size( ) == 3 && loaded.at( 0 ) == "map sp_a1_intro1" && loaded.at( 2 ) == "noclip" ) )
+				return false;
 
 			// only the newest max_entries stay.
 			for( std::size_t entry = 0; entry < console::History::max_entries + 5; ++entry )
 				loaded.add( std::to_string( entry ).c_str( ) );
 
-			return ok && loaded.size( ) == console::History::max_entries && loaded.at( 0 ) == "5";
+			return loaded.size( ) == console::History::max_entries && loaded.at( 0 ) == "5";
 		}
 
 		console::Completions sample_completions( ) {
@@ -390,8 +462,8 @@ namespace p2sr::tests {
 			completions.add( "cl_showpos", "Draw current position at top of screen", 0 );
 			completions.add( "sv_gravity", "World gravity.", 0 );
 			completions.add( "developer", "Set developer message level", 0 );
-			completions.add( "sv_hidden", "", 1 << 4 );   // FCVAR_HIDDEN
-			completions.add( "sv_devonly", "", 1 << 1 );  // FCVAR_DEVELOPMENTONLY
+			completions.add( "sv_hidden", "", sdk::FCVAR_HIDDEN );
+			completions.add( "sv_devonly", "", sdk::FCVAR_DEVELOPMENTONLY );
 			completions.add( "SV_CHEATS", "a repeat", 0 );
 			completions.add( "cheat_listener", "", 0 );
 			completions.finish( );
@@ -406,22 +478,28 @@ namespace p2sr::tests {
 			// names starting with the word come first, then those containing it.
 			// (SV_CHEATS repeats sv_cheats; the first spelling stays.)
 			std::size_t count = completions.match( "CHEAT", out, 8 );
-			bool        ok    = count == 2 && out[ 0 ]->m_name == "cheat_listener" && out[ 1 ]->m_name == "sv_cheats";
-			count             = completions.match( "sv_", out, 8 );
-			ok                = ok && count == 2 && out[ 0 ]->m_name == "sv_cheats" && out[ 1 ]->m_name == "sv_gravity";
+			if( !( count == 2 && out[ 0 ]->m_name == "cheat_listener" && out[ 1 ]->m_name == "sv_cheats" ) )
+				return false;
 
-			ok = ok && completions.match( "sv_", out, 1 ) == 1 && completions.match( "O", out, 8 ) == 3 &&
-			     out[ 0 ]->m_name == "cl_showpos";
+			count             = completions.match( "sv_", out, 8 );
+			if( !( count == 2 && out[ 0 ]->m_name == "sv_cheats" && out[ 1 ]->m_name == "sv_gravity" ) )
+				return false;
+
+			if( !( completions.match( "sv_", out, 1 ) == 1 && completions.match( "O", out, 8 ) == 3 &&
+			     out[ 0 ]->m_name == "cl_showpos" ) )
+				return false;
 
 			// hidden ones never match; no name at all matches nothing, a blank one everything.
-			ok = ok && completions.match( "hidden", out, 8 ) == 0 && completions.match( "devonly", out, 8 ) == 0 &&
-			     completions.match( nullptr, out, 8 ) == 0 && completions.match( " ", out, 8 ) == 6;
+			if( !( completions.match( "hidden", out, 8 ) == 0 && completions.match( "devonly", out, 8 ) == 0 &&
+			     completions.match( nullptr, out, 8 ) == 0 && completions.match( " ", out, 8 ) == 6 ) )
+				return false;
 
 			// with arguments typed, the command itself stays up with its help.
 			count = completions.match( "noclip 1", out, 8 );
-			ok    = ok && count == 1 && out[ 0 ]->m_name == "noclip" && out[ 0 ]->m_help.find( "Toggle." ) == 0;
+			if( !( count == 1 && out[ 0 ]->m_name == "noclip" && out[ 0 ]->m_help.find( "Toggle." ) == 0 ) )
+				return false;
 
-			return ok && completions.match( "nocli 1", out, 8 ) == 0 && completions.size( ) == 6;
+			return completions.match( "nocli 1", out, 8 ) == 0 && completions.size( ) == 6;
 		}
 
 		// a line, what its end completes, and the line with that picked.
@@ -580,10 +658,11 @@ namespace p2sr::tests {
 			const console::command_entry_t* out[ 8 ]{ };
 
 			// the matches from the first-th on, and how many there are.
-			bool ok = completions.total( "O" ) == 3 && completions.match( "O", out, 8, 1 ) == 2 &&
+			if( !( completions.total( "O" ) == 3 && completions.match( "O", out, 8, 1 ) == 2 &&
 			          out[ 0 ]->m_name == "developer" && completions.match( "O", out, 1, 2 ) == 1 &&
 			          out[ 0 ]->m_name == "noclip" && completions.match( "O", out, 8, 3 ) == 0 &&
-			          completions.total( "noclip 1" ) == 1 && completions.total( "" ) == 6;
+			          completions.total( "noclip 1" ) == 1 && completions.total( "" ) == 6 ) )
+				return false;
 
 			// twenty matches: Tab walks all of them and wraps; Shift+Tab goes back.
 			std::int32_t selected = -1;
@@ -591,16 +670,18 @@ namespace p2sr::tests {
 			for( int press = 0; press < 12; ++press )
 				selected = console::cycle_index( selected, 20, false );
 
-			ok = ok && selected == 11 && console::cycle_index( 19, 20, false ) == 0 &&
+			if( !( selected == 11 && console::cycle_index( 19, 20, false ) == 0 &&
 			     console::cycle_index( -1, 20, true ) == 19 && console::cycle_index( 0, 20, true ) == 19 &&
-			     console::cycle_index( 3, 0, false ) == -1;
+			     console::cycle_index( 3, 0, false ) == -1 ) )
+				return false;
 
 			// eight shown: the window moves only as far as the choice needs.
-			ok = ok && console::shown_first( 0, 7, 8 ) == 0 && console::shown_first( 0, 8, 8 ) == 1 &&
+			if( !( console::shown_first( 0, 7, 8 ) == 0 && console::shown_first( 0, 8, 8 ) == 1 &&
 			     console::shown_first( 1, 11, 8 ) == 4 && console::shown_first( 4, 2, 8 ) == 2 &&
-			     console::shown_first( 4, 6, 8 ) == 4 && console::shown_first( 5, -1, 8 ) == 5;
+			     console::shown_first( 4, 6, 8 ) == 4 && console::shown_first( 5, -1, 8 ) == 5 ) )
+				return false;
 
-			return ok;
+			return true;
 		}
 
 		bool test_view( ) {
@@ -616,14 +697,16 @@ namespace p2sr::tests {
 
 			// the newest first, its colour as text.
 			console::view_result_t view = console::build_view( log, { "", 0, 0, false, 5 }, rows, 8 );
-			bool                   ok   = view.m_rows == 8 && view.m_matching == 50 && view.m_scroll == 0 &&
+			if( !( view.m_rows == 8 && view.m_matching == 50 && view.m_scroll == 0 &&
 			          text_is( rows[ 0 ].m_text, "line 49" ) && text_is( rows[ 7 ].m_text, "line 42" ) &&
-			          text_is( rows[ 0 ].m_color, "#5B9DFF" ) && text_is( rows[ 1 ].m_color, "#C9CDD3" );
+			          text_is( rows[ 0 ].m_color, "#5B9DFF" ) && text_is( rows[ 1 ].m_color, "#C9CDD3" ) ) )
+				return false;
 
 			// the filter, ignoring case.
 			view = console::build_view( log, { "PORTAL", 0, 0, false, 5 }, rows, 8 );
-			ok   = ok && view.m_rows == 5 && view.m_matching == 5 && text_is( rows[ 4 ].m_text, "portal 0" ) &&
-			     text_is( rows[ 0 ].m_text, "portal 40" );
+			if( !( view.m_rows == 5 && view.m_matching == 5 && text_is( rows[ 4 ].m_text, "portal 0" ) &&
+			     text_is( rows[ 0 ].m_text, "portal 40" ) ) )
+				return false;
 
 			// scrolled up, new lines don't move the view; past the top, a page still shows.
 			view                         = console::build_view( log, { "", 10, 0, false, 5 }, rows, 8 );
@@ -631,26 +714,28 @@ namespace p2sr::tests {
 			const bool          scrolled = view.m_scroll == 10 && text_is( rows[ 0 ].m_text, "line 39" );
 			log.append( console_kind_t::normal, 0, "new 1\nnew 2\n" );
 			view = console::build_view( log, { "", 10, anchor, true, 5 }, rows, 8 );
-			ok   = ok && scrolled && view.m_scroll == 12 && text_is( rows[ 0 ].m_text, "line 39" );
+			if( !( scrolled && view.m_scroll == 12 && text_is( rows[ 0 ].m_text, "line 39" ) ) )
+				return false;
+
 			view = console::build_view( log, { "", 1000, 0, false, 5 }, rows, 8 );
-			ok   = ok && view.m_scroll == 47 && view.m_rows == 5 && text_is( rows[ 4 ].m_text, "portal 0" );
+			if( !( view.m_scroll == 47 && view.m_rows == 5 && text_is( rows[ 4 ].m_text, "portal 0" ) ) )
+				return false;
 
 			// tabs to the next multiple of four.
 			log.append( console_kind_t::normal, 0, "a\tb\n" );
 			view = console::build_view( log, { "", 0, 0, false, 5 }, rows, 1 );
 
-			return ok && view.m_rows == 1 && text_is( rows[ 0 ].m_text, "a   b" );
+			return view.m_rows == 1 && text_is( rows[ 0 ].m_text, "a   b" );
 		}
 
 		struct fake_game_t {
-			ConsoleLog                    m_log;
-			bool                          m_have_log{ true };
-			std::string                   m_ran;
-			std::string                   m_applied;          // the console's own settings
-			std::int32_t                  m_also_console{ };  // a second key bound to toggleconsole
-			bool                          m_in_level{ };
-			int                           m_pauses{ };
-			static constexpr std::int32_t grave_code{ 57 };  // the engine's KEY_BACKQUOTE
+			ConsoleLog   m_log;
+			bool         m_have_log{ true };
+			std::string  m_ran;
+			std::string  m_applied;          // the console's own settings
+			std::int32_t m_also_console{ };  // a second key bound to toggleconsole
+			bool         m_in_level{ };
+			int          m_pauses{ };
 		};
 
 		ConsoleLog* fake_log( void* context ) {
@@ -660,7 +745,7 @@ namespace p2sr::tests {
 
 		// the console key and m_also_console open the console; 12 jumps.
 		const char* fake_binding( void* context, std::int32_t code ) {
-			if( code == fake_game_t::grave_code || code == static_cast< fake_game_t* >( context )->m_also_console )
+			if( code == sdk::KEY_BACKQUOTE || code == static_cast< fake_game_t* >( context )->m_also_console )
 				return "toggleconsole";
 
 			return code == 12 ? "+jump" : nullptr;
@@ -711,25 +796,25 @@ namespace p2sr::tests {
 			sources.m_apply                    = &fake_apply;
 
 			game_state_t state{ };
-			bool         ok = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
+			bool         passed = console.install( sources ) && config.find( "console_developer" ) == invalid_setting;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 			const std::string start = "developer 1;phys_penetration_error_time 0;contimes 0;con_notifytime 8;";
-			ok                      = ok && game.m_applied == start && game.m_ran.empty( );
+			passed                      = passed && game.m_applied == start && game.m_ran.empty( );
 
 			// nothing again until a setting changes; then only that one.
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			ok = ok && game.m_applied == start;
-			ok = ok && config.set_integer( config.find( console::Console::notify_lines_setting ), 4 );
+			passed = passed && game.m_applied == start;
+			passed = passed && config.set_integer( config.find( console::Console::notify_lines_setting ), 4 );
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			ok = ok && game.m_applied == start + "contimes 6;";
+			passed = passed && game.m_applied == start + "contimes 6;";
 
 			game.m_applied.clear( );
-			ok = ok && config.set_integer( config.find( console::Console::notify_time_setting ), 3 );
+			passed = passed && config.set_integer( config.find( console::Console::notify_time_setting ), 3 );
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			ok = ok && game.m_applied == "con_notifytime 3;";
+			passed = passed && game.m_applied == "con_notifytime 3;";
 
 			console.remove( );
-			return ok;
+			return passed;
 		}
 
 		// the console key (its toggleconsole bind) and the console's own key
@@ -742,15 +827,15 @@ namespace p2sr::tests {
 			fake_game_t      game;
 			console::Console console;
 			game_state_t     state{ };
-			bool             ok = console.install( fake_sources( ui, events, config, game, "" ) ) &&
+			bool             passed = console.install( fake_sources( ui, events, config, game, "" ) ) &&
 			          events.listener_count( event_t::frame ) == 1;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 
-			constexpr std::int32_t ui_grave{ 44 };  // RmlUi's KI_OEM_3
-			ok = ok && console::Console::on_shortcut( &console, ui_grave, true ) &&
-			     console::Console::on_shortcut( &console, ui_grave, false ) &&
-			     !console::Console::on_shortcut( &console, ui_key::a, true ) &&
-			     !console::Console::on_shortcut( &console, ui_key::f1, true );
+			constexpr std::int32_t ui_grave{ Rml::Input::KI_OEM_3 };
+			passed = passed && console.on_shortcut( ui_grave, true ) &&
+			     console.on_shortcut( ui_grave, false ) &&
+			     !console.on_shortcut( ui_key::a, true ) &&
+			     !console.on_shortcut( ui_key::f1, true );
 
 			// a key bound to toggleconsole later, once the binds are read again.
 			game.m_also_console = 92;  // F1's engine code
@@ -758,26 +843,26 @@ namespace p2sr::tests {
 			for( std::uint32_t frame = 0; frame < console::Console::binding_interval_frames; ++frame )
 				events.dispatch( frame_event_t{ frame, 0.0f, &state } );
 
-			ok = ok && console::Console::on_shortcut( &console, ui_key::f1, true );
+			passed = passed && console.on_shortcut( ui_key::f1, true );
 
 			// no UI here: the toggle can't open it, and nothing breaks.
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			ok = ok && !console.showing( );
+			passed = passed && !console.showing( );
 
 			game.m_have_log = false;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 
 			// without output to show, the console key isn't taken.
-			ok = ok && !console::Console::on_shortcut( &console, ui_grave, true );
+			passed = passed && !console.on_shortcut( ui_grave, true );
 
 			// turned off, with the output back, it isn't taken either.
 			console.set_enabled( false );
 			game.m_have_log = true;
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-			ok = ok && !console::Console::on_shortcut( &console, ui_grave, true ) && !console.open( );
+			passed = passed && !console.on_shortcut( ui_grave, true ) && !console.open( );
 
 			console.remove( );
-			return ok && events.listener_count( event_t::frame ) == 0;
+			return passed && events.listener_count( event_t::frame ) == 0;
 		}
 
 		// in a level the console key's press goes to the game, whose bind opens the console and pauses
@@ -796,27 +881,27 @@ namespace p2sr::tests {
 			sources.m_pause       = &fake_pause;
 
 			game_state_t           state{ };
-			constexpr std::int32_t ui_grave{ 44 };  // RmlUi's KI_OEM_3
-			bool                   ok = console.install( sources );
+			constexpr std::int32_t ui_grave{ Rml::Input::KI_OEM_3 };
+			bool                   passed = console.install( sources );
 			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
 
 			// in a level the press is left to the game.
-			ok = ok && !console::Console::on_shortcut( &console, ui_grave, true ) &&
-			     console::Console::on_shortcut( &console, ui_grave, false );
+			passed = passed && !console.on_shortcut( ui_grave, true ) &&
+			     console.on_shortcut( ui_grave, false );
 			events.dispatch( frame_event_t{ 1, 0.0f, &state } );
-			ok = ok && !console.showing( ) && game.m_pauses == 0;
+			passed = passed && !console.showing( ) && game.m_pauses == 0;
 
 			// at the menu: the shortcut takes the key and toggles it (no UI
 			// here, so it doesn't open, and nothing pauses).
 			game.m_in_level = false;
 			events.dispatch( frame_event_t{ 2, 0.0f, &state } );
-			ok = ok && console::Console::on_shortcut( &console, ui_grave, true ) &&
-			     console::Console::on_shortcut( &console, ui_grave, false );
+			passed = passed && console.on_shortcut( ui_grave, true ) &&
+			     console.on_shortcut( ui_grave, false );
 			events.dispatch( frame_event_t{ 3, 0.0f, &state } );
-			ok = ok && !console.showing( ) && !console.holding_pause( ) && game.m_pauses == 0;
+			passed = passed && !console.showing( ) && !console.holding_pause( ) && game.m_pauses == 0;
 
 			console.remove( );
-			return ok;
+			return passed;
 		}
 
 		// what Enter runs joins the history, which the user data keeps.
@@ -830,28 +915,28 @@ namespace p2sr::tests {
 			fake_game_t       game;
 			{
 				console::Console console;
-				bool             ok = console.install( fake_sources( ui, events, config, game, path ) );
+				bool             passed = console.install( fake_sources( ui, events, config, game, path ) );
 				console.set_input( "sv_cheats 1" );
 				console.submit( );
 				console.text( "noclip" );
 				console.key( ui_key::enter, false, false );
 				console.key( ui_key::enter, false, false );  // blank: not kept
-				ok = ok && console.history_size( ) == 2;
+				passed = passed && console.history_size( ) == 2;
 				console.remove( );
 
-				if( !ok )
+				if( !passed )
 					return false;
 			}
 
 			// the next session reads them back.
 			std::string      saved;
 			console::Console console;
-			const bool       ok = read_file( path, saved ) && saved == "sv_cheats 1\nnoclip\n" &&
+			const bool       passed = read_file( path, saved ) && saved == "sv_cheats 1\nnoclip\n" &&
 			                console.install( fake_sources( ui, events, config, game, path ) ) &&
 			                console.history_size( ) == 2;
 			console.remove( );
 
-			return ok;
+			return passed;
 		}
 
 		// the filter box's text is the Console > Filter setting. the box
@@ -865,38 +950,38 @@ namespace p2sr::tests {
 			{
 				Config           config;
 				console::Console console;
-				bool             ok = config.load( folder.path( ) ) &&
+				bool             passed = config.load( folder.path( ) ) &&
 				          console.install( fake_sources( ui, events, config, game, "" ) );
 				const setting_id_t    filter = config.find( console::Console::filter_setting );
 				const setting_info_t* info   = config.info( filter );
-				ok                           = ok && info && std::string{ info->m_section } == "Console" &&
+				passed                           = passed && info && std::string{ info->m_section } == "Console" &&
 				     info->m_type == setting_type_t::text && console.filter( ).empty( );
 
 				// the Settings row: the box follows at once.
-				ok = ok && config.set_text( filter, "portal" ) && console.filter( ) == "portal";
+				passed = passed && config.set_text( filter, "portal" ) && console.filter( ) == "portal";
 
 				// typed into the box (Ctrl+F, then text): stored as the console goes away.
 				console.key( ui_key::f, true, false );
 				console.text( " gun" );
-				ok = ok && console.filter( ) == "portal gun" && std::string{ config.text( filter ) } == "portal";
+				passed = passed && console.filter( ) == "portal gun" && std::string{ config.text( filter ) } == "portal";
 				console.remove( );
 
-				ok = ok && std::string{ config.text( filter ) } == "portal gun" && config.save( );
-				if( !ok )
+				passed = passed && std::string{ config.text( filter ) } == "portal gun" && config.save( );
+				if( !passed )
 					return false;
 			}
 
 			// the next session: the saved text is in the box; empty is no filter.
 			Config           config;
 			console::Console console;
-			bool             ok = config.load( folder.path( ) ) &&
+			bool             passed = config.load( folder.path( ) ) &&
 			          console.install( fake_sources( ui, events, config, game, "" ) ) &&
 			          console.filter( ) == "portal gun";
 			console.set_filter( "" );
 			console.remove( );
-			ok = ok && config.text( config.find( console::Console::filter_setting ) )[ 0 ] == 0;
+			passed = passed && config.text( config.find( console::Console::filter_setting ) )[ 0 ] == 0;
 
-			return ok;
+			return passed;
 		}
 
 		// the input line's keys: Shift+arrows and Ctrl+A select, Ctrl+X cuts,
@@ -907,7 +992,7 @@ namespace p2sr::tests {
 			Config           config;
 			fake_game_t      game;
 			console::Console console;
-			bool             ok = console.install( fake_sources( ui, events, config, game, "" ) ) &&
+			bool             passed = console.install( fake_sources( ui, events, config, game, "" ) ) &&
 			          config.find( console::Console::height_setting ) != invalid_setting;
 			std::size_t start{ };
 			std::size_t end{ };
@@ -916,30 +1001,30 @@ namespace p2sr::tests {
 			console.set_input( "sv_gravity 300" );
 			console.key( ui_key::left, false, true );
 			console.key( ui_key::left, false, true );
-			ok = ok && console.input_selection( start, end ) && start == 12 && end == 14;
+			passed = passed && console.input_selection( start, end ) && start == 12 && end == 14;
 			console.key( ui_key::x, true, false );
-			ok = ok && console.input( ) == "sv_gravity 3" && !console.input_selection( start, end );
+			passed = passed && console.input( ) == "sv_gravity 3" && !console.input_selection( start, end );
 
 			// select all and type over it.
 			console.key( ui_key::a, true, false );
-			ok = ok && console.input_selection( start, end ) && start == 0 && end == 12;
+			passed = passed && console.input_selection( start, end ) && start == 0 && end == 12;
 			console.text( "noclip" );
-			ok = ok && console.input( ) == "noclip" && !console.input_selection( start, end );
+			passed = passed && console.input( ) == "noclip" && !console.input_selection( start, end );
 
 			// a key without shift drops the selection.
 			console.select_input( 2, 4 );
-			ok = ok && console.input_selection( start, end ) && start == 2 && end == 4;
+			passed = passed && console.input_selection( start, end ) && start == 2 && end == 4;
 			console.key( ui_key::home, false, false );
-			ok = ok && !console.input_selection( start, end );
+			passed = passed && !console.input_selection( start, end );
 
 			// with no rows shown (the console isn't open here) a press in the
 			// output selects nothing, but Ctrl+A goes to the output, not the line.
 			console.select_output( 0, 0, 0, 3 );
 			console.key( ui_key::a, true, false );
-			ok = ok && !console.input_selection( start, end );
+			passed = passed && !console.input_selection( start, end );
 
 			console.remove( );
-			return ok;
+			return passed;
 		}
 
 		bool near_value( float value, float expected ) {

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <string>
 
 // what the run-finished panel says about an attempt, and whether it goes to the
 // boards.
@@ -147,7 +148,7 @@ namespace p2sr::cm {
 		// the time, and the PB from before it.
 		result.m_ticks       = ticks;
 		result.m_previous_pb = previous_pb;
-		timer::format_time( ticks, result.m_time, sizeof( result.m_time ) );
+		display::format_time( ticks, result.m_time, sizeof( result.m_time ) );
 		display::format_time( previous_pb, result.m_pb, sizeof( result.m_pb ) );
 
 		// how far from it? also for an attempt that doesn't count.
@@ -203,21 +204,19 @@ namespace p2sr::cm {
 			for( std::size_t index = 0; input.m_splits && index < input.m_split_count; ++index )
 				golds += input.m_splits[ index ].m_new_gold ? 1u : 0u;
 
-			const char* plural = input.m_split_count == 1 ? "" : "s";
+			const std::string splits = display::count_text( input.m_split_count, "split", "splits" );
 
 			if( input.m_split_count == 0 )
 				copy_text( view.m_golds, "No splits" );
 			else if( !view.m_golds_shown )
-				std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu split%s", input.m_split_count, plural );
+				copy_text( view.m_golds, splits );
 			else if( !view.m_saved )
-				std::snprintf( view.m_golds, sizeof( view.m_golds ), "No golds saved \xC2\xB7 %zu split%s",
-				               input.m_split_count, plural );
+				copy_text( view.m_golds, "No golds saved \xC2\xB7 " + splits );
 			else if( golds == 0 )
-				std::snprintf( view.m_golds, sizeof( view.m_golds ), "No new golds \xC2\xB7 %zu split%s",
-				               input.m_split_count, plural );
+				copy_text( view.m_golds, "No new golds \xC2\xB7 " + splits );
 			else
-				std::snprintf( view.m_golds, sizeof( view.m_golds ), "%zu new gold%s \xC2\xB7 %zu split%s", golds,
-				               golds == 1 ? "" : "s", input.m_split_count, plural );
+				copy_text( view.m_golds,
+				           display::count_text( golds, "new gold", "new golds" ) + display::middle_dot + splits );
 
 			const std::int32_t sum_of_best = view.m_golds_shown ? input.m_sum_of_best : no_time;
 			display::format_time( sum_of_best, view.m_sum_of_best, sizeof( view.m_sum_of_best ) );
@@ -236,7 +235,7 @@ namespace p2sr::cm {
 				copy_text( row.m_name, live.m_split.m_name );
 				copy_text( row.m_split, live.m_split.m_name );
 				row.m_ticks = live.m_split.m_ticks;
-				timer::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
+				display::format_time( live.m_split.m_ticks, row.m_time, sizeof( row.m_time ) );
 
 				const bool golds_count = view.m_golds_shown && view.m_saved;
 				row.m_gold             = live.m_new_gold && golds_count;

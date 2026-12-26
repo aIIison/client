@@ -17,7 +17,7 @@
 		<div class="action-name" data-event-click="click_action(row.index)">{{ row.label }}</div>
 		<div class="action-keys" data-class-waiting="row.waiting" data-event-click="ask_key(row.index)">
 			<span class="action-none" data-if="row.waiting">Press a key</span>
-			<span class="action-none" data-if="!row.waiting &amp;&amp; !row.added &amp;&amp; row.key == ''">No key</span>
+			<span class="action-none" data-if="!row.waiting &amp;&amp; !row.added &amp;&amp; row.key == ''">Not bound</span>
 			<span class="kbd" data-if="row.added">+</span>
 			<span class="kbd" data-if="!row.waiting &amp;&amp; row.key != ''">{{ row.key }}</span>
 			<span class="kbd" data-if="!row.waiting &amp;&amp; row.second_key != ''">{{ row.second_key }}</span>

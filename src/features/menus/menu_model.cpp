@@ -45,7 +45,7 @@ namespace p2sr::menu {
 				return;
 
 			// the player's own numbers there.
-			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
+			display::format_number( stats.m_attempts, view.m_attempts, sizeof( view.m_attempts ) );
 			display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 			display::format_gap( stats.m_pb_ticks, world_record_ticks, view.m_gap, sizeof( view.m_gap ),
 			                     view.m_gap_behind );
@@ -91,7 +91,7 @@ namespace p2sr::menu {
 
 			// when, how fast, and how much better than before.
 			display::format_ago( now - pb.m_set_at, row.m_ago, sizeof( row.m_ago ) );
-			timer::format_time( pb.m_ticks, row.m_time, sizeof( row.m_time ) );
+			display::format_time( pb.m_ticks, row.m_time, sizeof( row.m_time ) );
 
 			std::int64_t delta{ };
 			if( timer::delta_centiseconds( pb.m_ticks, previous, delta ) )
@@ -106,6 +106,8 @@ namespace p2sr::menu {
 		copy_text( view.m_pb, display::missing_text );
 		copy_text( view.m_world_record, display::missing_text );
 		copy_text( view.m_gap, display::missing_text );
+		copy_text( view.m_attempts, "0" );
+		copy_text( view.m_session_attempts, "0" );
 		display::format_duration( 0, view.m_play_time, sizeof( view.m_play_time ) );
 
 		if( last_map && last_map[ 0 ] )
@@ -114,8 +116,8 @@ namespace p2sr::menu {
 		// this session.
 		session_stats_t session{ };
 		if( store.session( session ) ) {
-			view.m_session_attempts = static_cast< std::int32_t >( session.m_attempts );
-			view.m_session_pbs      = static_cast< std::int32_t >( session.m_pbs );
+			view.m_session_pbs = static_cast< std::int32_t >( session.m_pbs );
+			display::format_number( session.m_attempts, view.m_session_attempts, sizeof( view.m_session_attempts ) );
 			display::format_duration( session.m_play_seconds, view.m_play_time, sizeof( view.m_play_time ) );
 		}
 

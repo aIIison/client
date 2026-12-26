@@ -1,4 +1,3 @@
-// what a change of the modpacks does in the running game: the mounts, what reloads, the level's restart.
 #include "modpacks.h"
 
 #include "assets/asset_mounts.h"
@@ -9,6 +8,7 @@
 #include <cstdio>
 #include <utility>
 
+// what a change of the modpacks does in the running game: the mounts, what reloads, the level's restart.
 namespace p2sr::modpacks {
 	namespace {
 		// the material system asks for "materials/<name>.vmt" and .vtf.

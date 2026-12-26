@@ -34,7 +34,7 @@
 <body template="p2sr-screen" screen-group="settings" data-model="viewsnaps" data-event-show="opened()" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
 		<div class="settings-nav" shared-part="">
-			<div class="settings-title">Settings</div>
+			<div class="screen-title settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div data-for="page : pages">
 					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>
@@ -104,7 +104,7 @@
 							<div class="button small" data-if="!route.yours" data-event-click="make_yours(route.index)">Make it yours</div>
 							<div class="icon-slot"/>
 						</div>
-						<div class="setting-controls action-confirm swap" data-class-hidden="confirm != route.index">
+						<div class="setting-controls confirm action-confirm swap" data-class-hidden="confirm != route.index">
 							<span class="body-s text">{{ route.confirm }}</span>
 							<div class="button small primary" data-event-click="revert(route.index)">{{ route.revert }}</div>
 							<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>

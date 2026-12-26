@@ -1,4 +1,3 @@
-// the modpacks' order, their mounts compared, and which kind of file a path is.
 #include "modpack_files.h"
 
 #include "text.h"
@@ -6,6 +5,7 @@
 #include <algorithm>
 #include <unordered_map>
 
+// the modpacks' order, their mounts compared, and which kind of file a path is.
 namespace p2sr::modpacks {
 	namespace {
 		// which mount the game reads a path from, and that file's state.
@@ -245,10 +245,8 @@ namespace p2sr::modpacks {
 			return false;
 
 		for( const char letter : name ) {
-			const bool plain = ( letter >= 'a' && letter <= 'z' ) || ( letter >= 'A' && letter <= 'Z' );
-			const bool digit = letter >= '0' && letter <= '9';
-			const bool mark  = letter == ' ' || letter == '_' || letter == '-' || letter == '.';
-			if( !plain && !digit && !mark )
+			const bool mark = letter == ' ' || letter == '_' || letter == '-' || letter == '.';
+			if( !letter_or_digit( letter ) && !mark )
 				return false;
 		}
 

@@ -1,11 +1,11 @@
 #pragma once
 
+#include "screen_input.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-
-#include "screen_input.h"
 
 // how every number control steps: its - and + buttons, and Up and Down in its field. by default a step suits the value
 // (0.1s below 1, 1s up to 10, 10s up to 100) and crosses the range in 30 presses at most, else it is fixed or from a

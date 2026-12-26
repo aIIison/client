@@ -1,4 +1,4 @@
-﻿#include "tests.h"
+#include "tests.h"
 
 #include "coop/coop_link.h"
 #include "bridge/coop_logic.h"
@@ -9,6 +9,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "run/timer.h"
+#include "ticks.h"
 #include "triggers/triggers.h"
 #include "ui.h"
 
@@ -392,7 +393,7 @@ namespace p2sr::tests {
 		pill_view_t pill_for( std::int32_t ticks, std::int32_t compare, bool gold ) {
 			timer::player_pill_t pill{ "Ground Blue", ticks, compare, gold };
 			pill_view_t          out{ };
-			pill_view( pill, out, 1.0f / 60.0f );
+			pill_view( pill, out, default_interval_per_tick );
 
 			return out;
 		}

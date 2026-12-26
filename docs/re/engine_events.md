@@ -88,6 +88,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 
   | Slot | Function | How it's used | Status |
   |---|---|---|---|
+  | 5 | `GetScreenSize` | the split screen views' size, and the crosshair's scale | the public SDK's order; the address wasn't read |
   | 12 | `GetLocalPlayer` | the coop guest's own player entity (#103) | verified (script) |
   | 18 | `GetViewAngles( QAngle& )` | a coop guest's own view angles (#428); the test drive's view check (#916) | verified (script): `0x10079ea0` reads the active slot's state (`push -1; call 0x1009eac0`) and copies three floats from `+0x4a60` into the argument, `ret 4` |
   | 19 | `SetViewAngles( QAngle& )` | a driven player's view in test mode (#916) | verified (REA, see below) |
@@ -612,7 +613,7 @@ minute each. "Verified in game" below means the run printed the event or state d
 - **Note on ticks:** the game's own count is this float, so `m_ticks` reports
   `lround( seconds / interval )`. Summing a float frame by frame drifts: about 6 ticks short
   over 10 minutes. The value matches what the game itself records, not an exact tick count.
-  `tests/test_engine.cpp` documents this.
+  `tests/test_bridge.cpp` documents this.
 - **Risks:** a miss disables only `cm_timer_start` and `cm_timer_stop` and is listed.
 - **`sv_bonus_challenge` is settable (#80):** the cvar carries `FCVAR_DEVELOPMENTONLY` (1 << 1)
   and `FCVAR_HIDDEN` (1 << 4), the public SDK's values, so the console answered "Unknown
@@ -1087,7 +1088,7 @@ The fields in `server.so`'s data maps are in [entity_fields.md](entity_fields.md
 - **Layout:** `0x90` bytes with `userID` at 40 fits `xuid` (8 bytes), `name[32]`, `userID`,
   `guid[33]`, then `friendsID` at 80 (after padding to 4), `friendsName[32]`, two bools,
   `customFiles[4]` and `filesDownloaded`, padded to 8. The client reads only `friendsID` at
-  80 (`player_info_friends_id`), the Steam account id. The Steam ID is
+  80, the Steam account id. The Steam ID is
   `76561197960265728 + friendsID` (an individual account in the public universe).
 - **Signature (Windows / Linux):** n/a, slot 8 of `VEngineClient015`, the same on both OSes
   (`IVEngineClient` has no virtual destructor). The field offsets are all 4-aligned, so GCC's
@@ -1194,7 +1195,7 @@ height, windowed, borderless )`. Both are public interfaces, no signature. Evide
   `button_code_count`, and before the engine is there) and the debug command
   `p2sr_debug_binds`.
 - **Signature (Windows / Linux):** n/a, slot 22 of `VEngineClient015`. `IVEngineClient` has no
-  virtual destructor, so Linux keeps the Windows index (see [Linux](#vengineclient015-slots-enginesso)).
+  virtual destructor, so Linux keeps the Windows index (see [Linux](#vengineclient015-slots-engineso)).
 - **How found:** the vtable from the `VEngineClient015` note above, read with `read_bytes`;
   slots 21 and 22 disassembled, then their callees decompiled.
 - **Evidence:** `ev_a2bd325f7eae` (vtable), `ev_6a0b9c80bf73` (slot 21), `ev_b62153e958a1`

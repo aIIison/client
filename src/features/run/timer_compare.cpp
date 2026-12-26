@@ -10,7 +10,7 @@
 
 // what the live timer measures an attempt against: the PB, the golds, the route and the chosen comparison.
 namespace p2sr::timer {
-	// ---- the PB, the golds and the route -------------------------------------------
+	// -- the PB, the golds and the route --
 
 	void Timer::load_pb( ) {
 		m_local_pb_ticks       = no_time;
@@ -75,8 +75,8 @@ namespace p2sr::timer {
 		std::array< split_t, max_store_splits > checkpoints{ };
 
 		const std::size_t folded = fold_checkpoints( run, count, checkpoints.data( ), checkpoints.size( ) );
-		m_gold_count             = fold_golds( checkpoints.data( ), folded, m_golds.data( ), m_gold_count, m_golds.size( ),
-		                                       route.data( ), route_count );
+		m_gold_count             = fold_golds( { checkpoints.data( ), folded }, m_golds.data( ), m_gold_count,
+		                                       m_golds.size( ), { route.data( ), route_count } );
 
 		// and the one from the last split to the finish.
 		const std::int32_t finish = finish_segment( checkpoints.data( ), folded, ticks, route.data( ), route_count );
@@ -165,7 +165,7 @@ namespace p2sr::timer {
 		}
 	}
 
-	// ---- what the splits are measured against --------------------------------------
+	// -- what the splits are measured against --
 
 	void Timer::add_compare_setting( Config& config ) {
 		setting_info_t info{ };
@@ -173,7 +173,7 @@ namespace p2sr::timer {
 		info.m_owner        = "client";
 		info.m_section      = "Timer";
 		info.m_label        = "Compare against";
-		info.m_description  = "What splits are measured against. Board run is the one picked on the Board, else the WR.";
+		info.m_description  = "What splits are measured against. Board run is the one picked on the Board, else the world record.";
 		info.m_type         = setting_type_t::choice;
 		info.m_default_text = comparison_id( comparison_t::personal_best );
 		info.m_choices      = comparison_choices( );
@@ -229,7 +229,8 @@ namespace p2sr::timer {
 		// the board run as the boards know it now; asking never waits.
 		const bool board = comparison == comparison_t::world_record || comparison == comparison_t::board_run;
 		const auto ask   = view && m_sources.m_view_board_run ? m_sources.m_view_board_run : m_sources.m_board_run;
-		const bool known = board && ask && m_map[ 0 ] && ask( m_sources.m_context, m_map, comparison, run );
+		const bool asks  = board && ask && m_map[ 0 ];
+		const bool known = asks && ask( m_sources.m_context, m_map, comparison, run );
 
 		if( !known ) {
 			run.m_ticks       = no_time;
@@ -323,7 +324,7 @@ namespace p2sr::timer {
 		++m_revision;
 	}
 
-	// ---- the sum of best ------------------------------------------------------
+	// -- the sum of best --
 
 	std::int32_t Timer::chamber_sum_of_best( ) const noexcept {
 		if( !shows_golds( ) )

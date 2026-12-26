@@ -141,7 +141,6 @@ namespace p2sr::coop_lobby {
 		static constexpr std::size_t course_capacity{ 8 };
 		static constexpr std::size_t chamber_capacity{ 16 };
 		static constexpr std::size_t friend_capacity{ 24 };
-		static constexpr std::size_t invite_capacity{ 8 };
 
 		// the config setting that keeps the starred friends' Steam IDs, comma separated. the '.' keeps it
 		// off the Settings screen; the IDs are never shown or logged.
@@ -450,8 +449,8 @@ namespace p2sr::coop_lobby {
 		setting_id_t                 m_star_setting{ invalid_setting };
 
 		// the invites, newest first.
-		std::array< lobby_invite_t, invite_capacity > m_invite_ids{ };
-		std::array< invite_row_t, invite_capacity >   m_invites{ };
+		std::array< lobby_invite_t, max_invites > m_invite_ids{ };
+		std::array< invite_row_t, max_invites >   m_invites{ };
 		std::size_t                                   m_invite_count{ };
 
 		// the invite card, the selected chamber's picture, and the friends' pictures while it is open.

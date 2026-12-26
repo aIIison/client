@@ -1,5 +1,6 @@
 #pragma once
 
+#include "coordsize.h"
 #include "game_state.h"
 
 #include <algorithm>
@@ -8,9 +9,9 @@
 #include <cstdint>
 #include <cstring>
 
-// a packet's messages, read bit by bit, lowest first, and the game's packed numbers in them (docs/re/coop.md, "Reading
-// a coop demo's messages"); for the files in this folder only. past the end everything reads as zero and over( ) says
-// so.
+// a packet's messages, read bit by bit, lowest first, and the game's packed numbers in them (docs/re/coop.md, "A
+// partner's pings, countdowns and taunts in its demo"); for the files in this folder only. past the end everything
+// reads as zero and over( ) says so.
 namespace p2sr::demos {
 	struct message_bits_t {
 		// -- where the reading is --
@@ -133,7 +134,7 @@ namespace p2sr::demos {
 			return value;
 		}
 
-		// a world coordinate: 14 integer and 5 fraction bits, each part only when not zero.
+		// a world coordinate, each part only when not zero.
 		float read_coord( ) noexcept {
 			// which parts were sent?
 			const bool whole = bit( );
@@ -144,17 +145,17 @@ namespace p2sr::demos {
 
 			// the sign, then those parts.
 			const bool  negative = bit( );
-			const float integer  = whole ? static_cast< float >( read( 14 ) + 1 ) : 0.0f;
+			const float integer  = whole ? static_cast< float >( read( sdk::COORD_INTEGER_BITS ) + 1 ) : 0.0f;
 			const float fraction = part ? read_fraction( false ) : 0.0f;
 
 			return negative ? -( integer + fraction ) : integer + fraction;
 		}
 
-		// the multiplayer coordinate: 11 integer bits in the world's middle, else 14.
+		// the multiplayer coordinate: a shorter integer in the world's middle.
 		float read_coord_mp( bool integral, bool low ) noexcept {
 			const bool        middle = bit( );
 			const bool        whole  = bit( );
-			const std::size_t bits   = middle ? 11 : 14;
+			const std::size_t bits   = middle ? sdk::COORD_INTEGER_BITS_MP : sdk::COORD_INTEGER_BITS;
 
 			// a zero without a fraction has no sign either.
 			if( integral && !whole )
@@ -180,18 +181,19 @@ namespace p2sr::demos {
 			return integer + read_fraction( low );
 		}
 
-		// a coordinate's fraction: 5 bits, or 3 in low precision.
+		// a coordinate's fraction.
 		float read_fraction( bool low ) noexcept {
-			const std::size_t bits  = low ? 3 : 5;
-			const float       steps = low ? 8.0f : 32.0f;
+			const std::size_t bits  = low ? sdk::COORD_FRACTIONAL_BITS_MP_LOWPRECISION : sdk::COORD_FRACTIONAL_BITS;
+			const int         steps = low ? sdk::COORD_DENOMINATOR_LOWPRECISION : sdk::COORD_DENOMINATOR;
 
-			return static_cast< float >( read( bits ) ) / steps;
+			return static_cast< float >( read( bits ) ) / static_cast< float >( steps );
 		}
 
-		// a unit vector's part: a sign and 11 bits.
+		// a unit vector's part, after its sign.
 		float read_normal( ) noexcept {
 			const bool  negative = bit( );
-			const float value    = static_cast< float >( read( 11 ) ) / 2047.0f;
+			const float value    = static_cast< float >( read( sdk::NORMAL_FRACTIONAL_BITS ) ) /
+			                    static_cast< float >( sdk::NORMAL_DENOMINATOR );
 
 			return negative ? -value : value;
 		}

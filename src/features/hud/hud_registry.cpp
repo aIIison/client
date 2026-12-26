@@ -25,7 +25,7 @@ namespace p2sr::hud {
 			info.m_type         = setting_type_t::text;
 			info.m_default_text = "";
 
-			return old_setting( config, info );
+			return find_or_add_old( config, info );
 		}
 
 		// one of the single layout's settings for an element: hud_<id><suffix>.
@@ -50,11 +50,6 @@ namespace p2sr::hud {
 
 			return info;
 		}
-	}
-
-	setting_id_t old_setting( Config& config, setting_info_t info ) {
-		info.m_store = setting_store_t::state;
-		return find_or_add( config, info );
 	}
 
 	HudRegistry::~HudRegistry( ) {
@@ -210,10 +205,10 @@ namespace p2sr::hud {
 		anchor.m_choice_count = anchor_count;
 
 		// registered only to read what the config has for them.
-		const setting_id_t visible_id = old_setting( *m_config, visible );
-		const setting_id_t anchor_id  = old_setting( *m_config, anchor );
-		const setting_id_t x_id       = old_setting( *m_config, single_offset( element, "_x", element.m_x ) );
-		const setting_id_t y_id       = old_setting( *m_config, single_offset( element, "_y", element.m_y ) );
+		const setting_id_t visible_id = find_or_add_old( *m_config, visible );
+		const setting_id_t anchor_id  = find_or_add_old( *m_config, anchor );
+		const setting_id_t x_id       = find_or_add_old( *m_config, single_offset( element, "_x", element.m_x ) );
+		const setting_id_t y_id       = find_or_add_old( *m_config, single_offset( element, "_y", element.m_y ) );
 
 		for( const setting_id_t id : { visible_id, anchor_id, x_id, y_id } ) {
 			if( id == invalid_setting )
@@ -595,10 +590,13 @@ namespace p2sr::hud {
 		const bool listed = !m_elements.empty( ) && &entry >= m_elements.data( ) &&
 		                    &entry < m_elements.data( ) + m_elements.size( );
 
-		if( listed && layout == m_layout && !m_switching )
+		if( !listed || layout != m_layout )
+			return;
+
+		if( !m_switching )
 			apply( entry );
 
-		if( listed && layout == m_layout && !same && !entry.m_element.m_source.empty( ) )
+		if( !same && !entry.m_element.m_source.empty( ) )
 			tell_mods( );
 	}
 

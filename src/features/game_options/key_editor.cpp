@@ -1,4 +1,3 @@
-// the key map's edits: giving, changing, taking and swapping what keys do, everywhere or in one place.
 #include "key_editor.h"
 
 #include "settings/settings_keys.h"
@@ -6,6 +5,7 @@
 
 #include <algorithm>
 
+// the key map's edits: giving, changing, taking and swapping what keys do, everywhere or in one place.
 namespace p2sr::game_options {
 	namespace {
 		std::string key_name( std::int32_t code ) {

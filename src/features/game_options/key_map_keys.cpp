@@ -1,5 +1,3 @@
-// the keyboard on the key map: the arrows go over the keys, down into the chosen key's panel and the actions beside it,
-// and any key that has nothing to do here goes to itself.
 #include "key_map_screen.h"
 
 #include "screen_input.h"
@@ -11,6 +9,8 @@
 #include <cstring>
 #include <iterator>
 
+// the keyboard on the key map: the arrows go over the keys, down into the chosen key's panel and the actions beside it,
+// and any key that has nothing to do here goes to itself.
 namespace p2sr::game_options {
 	namespace {
 		// Ctrl, Shift and Alt, which a shortcut starts with.

@@ -110,7 +110,7 @@
 }
 
 .late {
-	transition: opacity 0.15s quadratic-out;
+	transition: opacity 0.12s quadratic-out;
 }
 
 .waiting .late {
@@ -567,7 +567,7 @@ rank-label img {
 
 @media (max-aspect-ratio: 5/4) {
 	.stat.medium .stat-value {
-		font-size: 28dp;
+		font-size: 30dp;
 	}
 }
 
@@ -686,6 +686,11 @@ rank-label img {
 	color: #0B0C0E;
 	font-size: 14dp;
 	font-weight: 600;
+}
+
+/* the panel it opens is open. */
+.button.selected {
+	border-color: #5B9DFF;
 }
 
 .button.primary img {
@@ -1317,7 +1322,7 @@ fold-row {
 	box-sizing: border-box;
 	border-left: 3dp transparent;
 	color: #ECEDEF;
-	transition: background-color border-color 0.12s quadratic-out;
+	transition: background-color border-color color 0.12s quadratic-out;
 }
 
 .col-num {
@@ -1352,6 +1357,7 @@ fold-row {
 	font-size: 13dp;
 	font-weight: 500;
 	color: #868C96;
+	transition: color 0.12s quadratic-out;
 }
 
 .table-row .col-name {
@@ -1597,7 +1603,7 @@ fold-row {
    practice. Only legal shows the check mark, which fades and folds away
    for the others. It opens the pre-run check: a chevron after the
    text says so, and it lights up under the pointer. In a .run-badge-at
-   element, .large is the 44dp size and .static neither clicks nor shows
+   element, .large is the 36dp size and .static neither clicks nor shows
    the chevron. The level's colours and the check's fold are the
    .run-state rules below, which the HUD's status chip shares. */
 .tag.run-badge {
@@ -1869,6 +1875,13 @@ fold-row {
 /* a segment that beat its gold (best segment), whatever the comparison. */
 .split-delta.gold {
 	color: #F2C14E;
+}
+
+/* a dash for a value that isn't there, on the HUD. */
+.split-time.empty,
+.split-delta.empty,
+.hud-panel .mono.empty {
+	color: #868C96;
 }
 
 /* a split's time not reached yet: the comparison's time there,
@@ -2577,6 +2590,12 @@ fold-row {
 	text-align: center;
 }
 
+/* in a denser row: a value by place, a key's value, a picker's search. */
+.text-field.compact {
+	height: 30dp;
+	padding: 4dp 6dp;
+}
+
 /* ---------------------------------------------------------------------
    Empty state: what a list says when it has nothing to show. One
    sentence, ending with a period ("No mods yet."), lined up with the
@@ -2586,6 +2605,69 @@ fold-row {
 	padding: 12dp 15dp;
 	font-size: 14dp;
 	color: #868C96;
+}
+
+/* a line of explanation beside a control; .problem for what is wrong. */
+.note {
+	font-size: 13dp;
+	color: #B4B9C1;
+}
+
+.note.problem {
+	color: #FF9A4D;
+}
+
+/* the box that asks before something is deleted for good; .behind asks
+   about what isn't saved. */
+.confirm {
+	gap: 12dp;
+	padding: 16dp;
+	border-radius: 6dp;
+	border: 1dp #FF5C5C59;
+	background-color: #FF5C5C14;
+}
+
+.confirm.behind {
+	border-color: #FF9A4D59;
+	background-color: #FF9A4D14;
+}
+
+/* a switch with its label beside it, in one row that takes the click. */
+.labelled-toggle {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10dp;
+	height: 36dp;
+	padding: 0dp 8dp;
+	border-radius: 6dp;
+	border: 1dp #FFFFFF00;
+	font-size: 14dp;
+	color: #ECEDEF;
+	white-space: nowrap;
+	transition: background-color border-color 0.12s quadratic-out;
+}
+
+.labelled-toggle:hover {
+	background-color: #FFFFFF0A;
+}
+
+.labelled-toggle:hover .toggle {
+	image-color: #353A43;
+}
+
+.labelled-toggle:hover .toggle.on {
+	image-color: #78AFFF;
+}
+
+.labelled-toggle.disabled {
+	opacity: 0.4;
+	pointer-events: none;
+}
+
+.labelled-toggle.focused {
+	border-color: #5B9DFF;
+	background-color: #5B9DFF0F;
 }
 
 /* ---------------------------------------------------------------------

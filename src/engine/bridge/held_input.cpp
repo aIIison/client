@@ -4,6 +4,7 @@
 #include "console_commands.h"
 #include "engine/keys.h"
 #include "game_modules.h"
+#include "inputsystem/button_code.h"
 #include "inputsystem/input_system.h"
 #include "opcodes.h"
 
@@ -120,7 +121,7 @@ namespace p2sr {
 
 		// the engine's key table: each key's flags byte.
 		std::uint8_t* const   flags      = &sdk::first_key_flags;
-		constexpr std::size_t flags_span = ( sdk::key_count - 1 ) * sizeof( sdk::KeyInfo_t ) + 1;
+		constexpr std::size_t flags_span = ( sdk::BUTTON_CODE_LAST - 1 ) * sizeof( sdk::KeyInfo_t ) + 1;
 		if( !sdk::engine( ).writable( Address{ flags }, flags_span ) ) {
 			m_count = 0;
 			problem = "savestates: the engine's key table wasn't found; a load lets go of every key";
@@ -128,7 +129,7 @@ namespace p2sr {
 			return false;
 		}
 
-		add( savestates::kept_span_t{ flags, 1, sizeof( sdk::KeyInfo_t ), sdk::key_count } );
+		add( savestates::kept_span_t{ flags, 1, sizeof( sdk::KeyInfo_t ), sdk::BUTTON_CODE_LAST } );
 
 		// the client's buttons.
 		if( !find_buttons( cvar ) ) {

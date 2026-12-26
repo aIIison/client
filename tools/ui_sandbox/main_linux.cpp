@@ -2,6 +2,7 @@
 // it runs on the game's own DXVK-native and the SDL2 the game uses, loaded in place, never copied. run it through
 // ~/.local/share/Steam/ubuntu12_32/steam-runtime/run.sh, which supplies 32-bit SDL2 and the Vulkan loader.
 
+#include "d3d9/d3d9_methods.h"
 #include "os.h"
 #include "sandbox_common.h"
 
@@ -38,8 +39,6 @@ namespace {
 		const char* ( *m_get_error )( );
 		void ( *m_quit )( );
 	};
-
-	using direct3d_create_fn_t = IDirect3D9* (*)( UINT version );
 
 	template < typename function_t >
 	bool bind( void* library, const char* name, function_t& function ) {
@@ -179,7 +178,7 @@ int main( int count, char** arguments ) {
 	if( !dxvk_library )
 		return fail( "couldn't load the game's DXVK-native: %s", dlerror( ) );
 
-	direct3d_create_fn_t create{ };
+	p2sr::sdk::d3d9::Direct3DCreate9_fn_t create{ };
 
 	if( !bind( dxvk_library, "Direct3DCreate9", create ) )
 		return fail( "libdxvk_d3d9.so has no Direct3DCreate9%s", "" );
@@ -188,10 +187,10 @@ int main( int count, char** arguments ) {
 	if( sdl.m_init( sdl_init_video ) != 0 )
 		return fail( "SDL couldn't start video: %s", sdl.m_get_error( ) );
 
+	// hidden or not, as asked.
 	const std::uint32_t flags = sdl_window_vulkan | sdl_window_resizable |
 	                            ( options.m_hidden ? sdl_window_hidden : sdl_window_shown );
 
-	// hidden or not, as asked.
 	void* window = sdl.m_create_window( "P2SR UI sandbox", sdl_position_centered, sdl_position_centered,
 	                                    options.m_width, options.m_height, flags );
 
@@ -221,8 +220,6 @@ int main( int count, char** arguments ) {
 
 	// release everything in the opposite order.
 	sandbox.stop( );
-
-	// release everything in the opposite order.
 	device->Release( );
 	direct3d->Release( );
 	sdl.m_destroy_window( window );

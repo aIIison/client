@@ -17,9 +17,14 @@ namespace p2sr::triggers {
 		// what the practice-only message calls the tools.
 		constexpr const char* editor_tool{ "the trigger editor" };
 
-		// whether a label standing on point covers the screen point x, y: its
-		// pill as the UI draws it (world_labels.cpp) when nothing pushes it up,
-		// its text's width estimated. depth is the point's.
+		// a label's pill as the UI draws it (world_labels.cpp) when nothing pushes it up, in dp: its width without its
+		// text, a letter's on average, and how far above its point it ends and starts.
+		constexpr float pill_width{ 34.0f };
+		constexpr float letter_width{ 7.0f };
+		constexpr float pill_top{ 32.0f };
+		constexpr float pill_bottom{ 6.0f };
+
+		// whether a label standing on point covers the screen point x, y. depth is the point's.
 		bool label_covers( const vector_t& point, const char* text, const game_view_t& view, float x, float y,
 		                   float& depth ) noexcept {
 			screen_point_t at{ };
@@ -28,9 +33,9 @@ namespace p2sr::triggers {
 
 			depth = at.m_w;
 
-			const float dp    = view.m_height / 900.0f;
-			const float width = ( 34.0f + 7.0f * static_cast< float >( std::strlen( text ) ) ) * dp;
-			const bool  above = y >= at.m_y - 32.0f * dp && y <= at.m_y - 6.0f * dp;
+			const float dp    = overlay::dp( view.m_height );
+			const float width = ( pill_width + letter_width * static_cast< float >( std::strlen( text ) ) ) * dp;
+			const bool  above = y >= at.m_y - pill_top * dp && y <= at.m_y - pill_bottom * dp;
 
 			return above && std::fabs( x - at.m_x ) <= width / 2.0f;
 		}
@@ -192,7 +197,7 @@ namespace p2sr::triggers {
 		redraw( );
 	}
 
-	// ---- the session ----------------------------------------------------------------
+	// -- the session --
 
 	bool TriggerTools::view_on( ) const noexcept {
 		return m_view_enabled.load( std::memory_order_relaxed );
@@ -338,8 +343,8 @@ namespace p2sr::triggers {
 
 		// "Removed Split 2" reads "Undone: removed Split 2."
 		std::string label = m_editor.undo_label( );
-		if( !label.empty( ) && label[ 0 ] >= 'A' && label[ 0 ] <= 'Z' )
-			label[ 0 ] = static_cast< char >( label[ 0 ] - 'A' + 'a' );
+		if( !label.empty( ) )
+			label[ 0 ] = lowercase( label[ 0 ] );
 
 		m_editor.undo( );
 		m_drag    = handle_t::count;
@@ -388,7 +393,7 @@ namespace p2sr::triggers {
 		publish( );
 	}
 
-	// ---- the selected rule ------------------------------------------------------------
+	// -- the selected rule --
 
 	bool TriggerTools::rename( const char* name ) {
 		const std::int32_t selected = m_editor.selected( );
@@ -451,7 +456,7 @@ namespace p2sr::triggers {
 		return true;
 	}
 
-	// ---- the inputs that fired, and saving ----------------------------------------------
+	// -- the inputs that fired, and saving --
 
 	bool TriggerTools::inputs_available( const char*& reason ) const noexcept {
 		reason = "";
@@ -509,7 +514,7 @@ namespace p2sr::triggers {
 		return true;
 	}
 
-	// ---- the mouse in the world ---------------------------------------------------------
+	// -- the mouse in the world --
 
 	bool TriggerTools::game_view( game_view_t& view ) const {
 		return m_sources.m_view && m_sources.m_view( m_sources.m_context, view.m_matrix, view.m_width, view.m_height );
@@ -528,7 +533,7 @@ namespace p2sr::triggers {
 
 		// a handle of the selected zone first, else what is there is selected.
 		if( const zone_t* zone = m_editor.selected_zone( ) )
-			m_drag = pick_handle( *zone, view.m_matrix, view.m_width, view.m_height, x, y, handle_pick_radius );
+			m_drag = pick_handle( *zone, view, x, y, handle_pick_radius );
 
 		if( m_drag != handle_t::count )
 			return;
@@ -539,7 +544,7 @@ namespace p2sr::triggers {
 
 		// on the zone's centre, the same press moves it.
 		const zone_t* zone = m_editor.selected_zone( );
-		if( zone && pick_handle( *zone, view.m_matrix, view.m_width, view.m_height, x, y, handle_pick_radius ) ==
+		if( zone && pick_handle( *zone, view, x, y, handle_pick_radius ) ==
 		                handle_t::centre )
 			m_drag = handle_t::centre;
 
@@ -627,7 +632,7 @@ namespace p2sr::triggers {
 		return false;
 	}
 
-	// ---- the overlay ----------------------------------------------------
+	// -- the overlay --
 
 	void TriggerTools::refresh_view( ) {
 		load_view( );
@@ -714,7 +719,7 @@ namespace p2sr::triggers {
 		m_drawn = true;
 	}
 
-	// ---- events ---------------------------------------------------------------------
+	// -- events --
 
 	void TriggerTools::on_map_loaded( const map_loaded_event_t& event ) {
 		const char* map  = event.m_map ? event.m_map : "";

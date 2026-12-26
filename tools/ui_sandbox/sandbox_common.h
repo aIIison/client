@@ -36,12 +36,14 @@
 #include "sample_console.h"
 #include "settings/session_panel.h"
 #include "settings/settings_screen.h"
+#include "ticks.h"
 #include "timeline.h"
 #include "ui.h"
 
 #include <d3d9.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -488,4 +490,30 @@ namespace p2sr::sandbox {
 	// what the game would do.
 	void sample_invite( coop_lobby::InviteCard& card );
 
+	// -- what the samples share --
+
+	// how many ticks these seconds are.
+	inline std::int32_t ticks( double seconds ) {
+		return static_cast< std::int32_t >( std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
+	}
+
+	// a map of a run: loaded, started at from and left at to. the state's map and tick follow it.
+	void play_map( Events& events, game_state_t& state, std::uint64_t& frame, const char* map, std::int32_t from,
+	               std::int32_t to );
+
+	// a toast that says what the game would do now, with the name in it; true, as a button's action answers.
+	bool say( Ui& ui, const char* format, const char* name );
+
+	// a closed screen comes back after about a second at 60 fps.
+	inline constexpr int reopen_frames{ 60 };
+
+	// counts the frames a screen has been closed; true when it opens again now.
+	inline bool reopens( bool showing, int& closed_frames ) {
+		closed_frames = showing ? 0 : closed_frames + 1;
+		return closed_frames >= reopen_frames;
+	}
+
+	// the size of a workshop map's made-up picture.
+	inline constexpr std::int32_t sample_picture_width{ 320 };
+	inline constexpr std::int32_t sample_picture_height{ 180 };
 }

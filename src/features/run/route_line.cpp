@@ -9,7 +9,7 @@
 
 // the route line: the player's place on the compared run's way (route.cpp), and the ribbons ahead of them.
 namespace p2sr::route_line {
-	// ---- following the player ---------------------------------------------------
+	// -- following the player --
 
 	void Follower::leave( ) noexcept {
 		m_away = overlay::fade_seconds;
@@ -49,7 +49,7 @@ namespace p2sr::route_line {
 		return true;
 	}
 
-	// ---- the line ------------------------------------------------------------------
+	// -- the line --
 
 	namespace {
 		// how many ticks after its start the line is whole.
@@ -147,7 +147,7 @@ namespace p2sr::route_line {
 		return drawn;
 	}
 
-	// ---- the feature --------------------------------------------------------------
+	// -- the feature --
 
 	RouteLine::~RouteLine( ) {
 		remove( );
@@ -183,7 +183,7 @@ namespace p2sr::route_line {
 		m_events = nullptr;
 	}
 
-	// ---- the player's place on the route ------------------------------------------------
+	// -- the player's place on the route --
 
 	place_t RouteLine::save_place( ) const noexcept {
 		// no run has the revision 0.
@@ -227,7 +227,7 @@ namespace p2sr::route_line {
 		m_follower.start_at( 0 );
 	}
 
-	// ---- each frame ------------------------------------------------------------------------
+	// -- each frame --
 
 	bool RouteLine::wanted( const game_state_t& state ) noexcept {
 		if( !m_draw )

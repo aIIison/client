@@ -137,7 +137,7 @@ namespace p2sr {
 			m_fade_context = context;
 		}
 
-		// Rml::RenderInterface
+		// Rml::RenderInterface.
 		Rml::CompiledGeometryHandle CompileGeometry( Rml::Span< const Rml::Vertex > vertices,
 		                                             Rml::Span< const int >         indices ) override;
 		void                        RenderGeometry( Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,

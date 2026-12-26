@@ -1,4 +1,3 @@
-// the console's plain data: the line editor, the history, and the output's view and selection.
 #include "console_logic.h"
 
 #include "text.h"
@@ -7,24 +6,9 @@
 #include <cstdio>
 #include <cstring>
 
+// the console's plain data: the line editor, the history, and the output's view and selection.
 namespace p2sr::console {
 	namespace {
-		bool continuation( char byte ) noexcept {
-			return ( static_cast< unsigned char >( byte ) & 0xC0 ) == 0x80;
-		}
-
-		// how many bytes the UTF-8 character starting with lead takes.
-		std::size_t character_size( char lead ) noexcept {
-			const auto byte = static_cast< unsigned char >( lead );
-			if( byte >= 0xF0 )
-				return 4;
-
-			if( byte >= 0xE0 )
-				return 3;
-
-			return byte >= 0xC0 ? 2 : 1;
-		}
-
 		// an empty or null filter lets every line through.
 		bool matches( const console_line_t& line, const char* filter ) noexcept {
 			return !filter || !filter[ 0 ] || contains_without_case( line.m_text, filter );
@@ -59,8 +43,7 @@ namespace p2sr::console {
 				++have;
 
 			// a broken character, a control character or one that doesn't fit is skipped.
-			const bool control = static_cast< unsigned char >( *at ) < 0x20 || *at == 0x7F;
-			if( have == size && !control && m_length + size < capacity ) {
+			if( have == size && !control_character( *at ) && m_length + size < capacity ) {
 				std::memmove( m_text + m_caret + size, m_text + m_caret, m_length - m_caret + 1 );
 				std::memcpy( m_text + m_caret, at, size );
 				m_length += size;
@@ -247,12 +230,11 @@ namespace p2sr::console {
 		// each line with tabs as spaces and other control characters gone.
 		std::vector< std::string > lines( 1 );
 		for( const char* at = text; *at; ++at ) {
-			const auto character = static_cast< unsigned char >( *at );
-			if( character == '\n' || character == '\r' )
+			if( *at == '\n' || *at == '\r' )
 				lines.emplace_back( );
-			else if( character == '\t' )
+			else if( *at == '\t' )
 				lines.back( ) += ' ';
-			else if( character >= 0x20 && character != 0x7F )
+			else if( !control_character( *at ) )
 				lines.back( ) += *at;
 		}
 

@@ -192,11 +192,11 @@ namespace p2sr::tests {
 		bool test_steam_id_conversion( ) {
 			// one account, and the id its player info gives.
 			const std::uint32_t account = 12345678;
-			std::uint8_t        info[ player_info_size ]{ };
-			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+			sdk::player_info_t  info{ };
+			info.friendsID = account;
 
 			// universe 1, individual (type 1), desktop instance 1.
-			const std::uint64_t desktop = 0x0110000100000000ull | account;
+			const std::uint64_t desktop = sdk::player_steam_id( account );
 			if( individual_steam_id( desktop ) != 76561197972611406ull ||
 			    individual_steam_id( desktop ) != steam_id_from_player_info( info ) )
 				return false;
@@ -209,7 +209,7 @@ namespace p2sr::tests {
 			const std::uint64_t anonymous_server = 0x0140000000000000ull | account;  // type 4
 			const std::uint64_t beta_universe    = 0x0210000100000000ull | account;  // universe 2
 
-			return individual_steam_id( 0 ) == 0 && individual_steam_id( 0x0110000100000000ull ) == 0 &&
+			return individual_steam_id( 0 ) == 0 && individual_steam_id( sdk::player_steam_id( 0 ) ) == 0 &&
 			       individual_steam_id( anonymous_server ) == 0 && individual_steam_id( beta_universe ) == 0;
 		}
 
@@ -222,12 +222,12 @@ namespace p2sr::tests {
 			void*         user{ };
 			std::uint64_t raw_id{ };
 
-			void* steam_user( ) {
+			sdk::ISteamUser* steam_user( ) {
 				++users_given;
-				return user;
+				return static_cast< sdk::ISteamUser* >( user );
 			}
 
-			std::uint64_t steam_id( void* asked ) {
+			std::uint64_t steam_id( sdk::ISteamUser* asked ) {
 				++ids_asked;
 				return asked == user ? raw_id : 0;
 			}
@@ -247,7 +247,7 @@ namespace p2sr::tests {
 		bool test_steam_id_fallback( ) {
 			namespace fake                      = steam_fakes;
 			const std::uint64_t from_map        = 76561197960265729ull;
-			const std::uint64_t signed_in       = 0x0110000100000000ull | 12345678u;
+			const std::uint64_t signed_in       = sdk::player_steam_id( 12345678u );
 			const std::uint64_t from_steam      = 76561197972611406ull;
 			int                 steam_interface = 0;
 
@@ -363,31 +363,23 @@ namespace p2sr::tests {
 		// the Steam ID from player_info_t's account id, the playdemo line
 		// for a demo path and the second player's name command.
 		bool test_player_info_and_demos( ) {
-			std::uint8_t        info[ player_info_size ]{ };
-			const std::uint32_t account = 12345678;
-			std::memcpy( info + player_info_friends_id, &account, sizeof( account ) );
+			sdk::player_info_t info{ };
+			info.friendsID = 12345678;
 
-			if( steam_id_from_player_info( info ) != 76561197972611406ull || steam_id_from_player_info( nullptr ) != 0 )
+			if( steam_id_from_player_info( info ) != 76561197972611406ull )
 				return false;
 
 			// no account, no id.
-			std::uint8_t empty[ player_info_size ]{ };
-
-			if( steam_id_from_player_info( empty ) != 0 )
+			if( steam_id_from_player_info( { } ) != 0 )
 				return false;
 
 			return check_play_demo_command( ) && check_second_player_name( );
 		}
 
-		void set_config_word( std::uint8_t* config, std::size_t offset, std::uint32_t value ) {
-			std::memcpy( config + offset, &value, sizeof( value ) );
-		}
-
-		// the video mode from a material system config: the size at 0 and 4,
-		// windowed (bit 0) and no border (bit 17) in the flags at 0x34.
+		// the video mode from a material system config, beside another flag.
 		bool test_video_mode_from_config( ) {
-			alignas( 4 ) std::uint8_t config[ 0x64 ]{ };
-			const auto&               view = *reinterpret_cast< const sdk::MaterialSystem_Config_t* >( config );
+			constexpr std::uint32_t      other{ 0x10 };
+			sdk::MaterialSystem_Config_t config{ };
 
 			std::int32_t width{ };
 			std::int32_t height{ };
@@ -395,32 +387,32 @@ namespace p2sr::tests {
 			bool         borderless{ };
 
 			// an empty config has no size.
-			if( video_mode_from_config( view, width, height, windowed, borderless ) )
+			if( video_mode_from_config( config, width, height, windowed, borderless ) )
 				return false;
 
 			// a fullscreen 1280 by 720.
-			set_config_word( config, 0x0, 1280 );
-			set_config_word( config, 0x4, 720 );
-			set_config_word( config, 0x34, 0x10 );
+			config.m_Width  = 1280;
+			config.m_Height = 720;
+			config.m_Flags  = other;
 
-			if( !video_mode_from_config( view, width, height, windowed, borderless ) || width != 1280 ||
+			if( !video_mode_from_config( config, width, height, windowed, borderless ) || width != 1280 ||
 			    height != 720 || windowed || borderless )
 				return false;
 
 			// windowed, then without a border.
-			set_config_word( config, 0x34, 0x11 );
+			config.m_Flags = other | sdk::MATSYS_VIDCFG_FLAGS_WINDOWED;
 
-			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || borderless )
+			if( !video_mode_from_config( config, width, height, windowed, borderless ) || !windowed || borderless )
 				return false;
 
-			set_config_word( config, 0x34, 0x20011 );
+			config.m_Flags = other | sdk::MATSYS_VIDCFG_FLAGS_WINDOWED | sdk::MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER;
 
-			if( !video_mode_from_config( view, width, height, windowed, borderless ) || !windowed || !borderless )
+			if( !video_mode_from_config( config, width, height, windowed, borderless ) || !windowed || !borderless )
 				return false;
 
 			// fullscreen keeps a no-border flag from before; it means nothing there.
-			set_config_word( config, 0x34, 0x20010 );
-			return video_mode_from_config( view, width, height, windowed, borderless ) && !windowed && !borderless;
+			config.m_Flags = other | sdk::MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER;
+			return video_mode_from_config( config, width, height, windowed, borderless ) && !windowed && !borderless;
 		}
 
 		// a stand-in for the engine's ICvar: slots 9, 10 and 13 (RegisterConCommand,
@@ -428,23 +420,23 @@ namespace p2sr::tests {
 		// command VMT the registry borrows.
 		struct fake_cvar_t {
 			void**                                            m_vmt;
-			static inline std::vector< sdk::ConCommandBase* > registered;
-			static inline sdk::ConCommandBase                 listdemo{ "listdemo", "", 0 };
-			static inline void*                               fake_vmt[ 1 ]{ };
+			static inline std::vector< sdk::ConCommandBase* > m_registered;
+			static inline sdk::ConCommandBase                 m_listdemo{ "listdemo", "", 0 };
+			static inline void*                               m_fake_vmt[ 1 ]{ };
 
 			static void __fastcall Register( void*, __edx, void* command ) {
-				registered.push_back( static_cast< sdk::ConCommandBase* >( command ) );
+				m_registered.push_back( static_cast< sdk::ConCommandBase* >( command ) );
 			}
 
 			static void __fastcall Unregister( void*, __edx, void* command ) {
-				registered.erase( std::remove( registered.begin( ), registered.end( ), command ), registered.end( ) );
+				m_registered.erase( std::remove( m_registered.begin( ), m_registered.end( ), command ), m_registered.end( ) );
 			}
 
 			static void* __fastcall Find( void*, __edx, const char* name ) {
 				if( std::strcmp( name, "listdemo" ) == 0 )
-					return &listdemo;
+					return &m_listdemo;
 
-				for( sdk::ConCommandBase* command : registered ) {
+				for( sdk::ConCommandBase* command : m_registered ) {
 					if( std::strcmp( command->m_pszName, name ) == 0 )
 						return command;
 				}
@@ -474,21 +466,21 @@ namespace p2sr::tests {
 			       !console.add_command( "listdemo", "", &record_mod_call, &calls ) &&
 			       !console.add_command( "", "", &record_mod_call, &calls ) &&
 			       console.add_cvar( "mymod_speed", "how fast", "1" ) && !console.add_cvar( "mymod_hello", "", "0" ) &&
-			       fake_cvar_t::registered.size( ) == 2;
+			       fake_cvar_t::m_registered.size( ) == 2;
 		}
 
 		// the engine runs both, the API reads and sets the cvar, and the command is removed by name.
 		bool use_mod_entries( EngineModConsole& console, const mod_calls_t& calls ) {
 			// the engine calls the command's callback with its arguments.
 			const fake_command_t hello{ "mymod_hello", "world" };
-			static_cast< sdk::ConCommand* >( fake_cvar_t::registered[ 0 ] )->m_fnCommandCallback( hello.command( ) );
+			static_cast< sdk::ConCommand* >( fake_cvar_t::m_registered[ 0 ] )->m_fnCommandCallback( hello.command( ) );
 
 			if( !( calls.m_calls == 1 && calls.m_count == 2 && calls.m_second == "world" ) )
 				return false;
 
 			// the cvar's command sets it; the API reads and sets it too.
 			const fake_command_t speed{ "mymod_speed", "5" };
-			static_cast< sdk::ConCommand* >( fake_cvar_t::registered[ 1 ] )->m_fnCommandCallback( speed.command( ) );
+			static_cast< sdk::ConCommand* >( fake_cvar_t::m_registered[ 1 ] )->m_fnCommandCallback( speed.command( ) );
 
 			if( !( console.cvar_text( "mymod_speed" ) && std::strcmp( console.cvar_text( "mymod_speed" ), "5" ) == 0 &&
 			       console.set_cvar_text( "mymod_speed", "7" ) &&
@@ -498,7 +490,7 @@ namespace p2sr::tests {
 
 			console.remove_command( "mymod_hello" );
 
-			return fake_cvar_t::registered.size( ) == 1;
+			return fake_cvar_t::m_registered.size( ) == 1;
 		}
 
 		// a mod's command and cvar go through the registry and come out by
@@ -509,8 +501,8 @@ namespace p2sr::tests {
 			table[ 9 ]                  = reinterpret_cast< void* >( &fake_cvar_t::Register );
 			table[ 10 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Unregister );
 			table[ 13 ]                 = reinterpret_cast< void* >( &fake_cvar_t::Find );
-			fake_cvar_t::listdemo.m_vmt = fake_cvar_t::fake_vmt;
-			fake_cvar_t::registered.clear( );
+			fake_cvar_t::m_listdemo.m_vmt = fake_cvar_t::m_fake_vmt;
+			fake_cvar_t::m_registered.clear( );
 			fake_cvar_t cvar{ table };
 
 			ConsoleCommandRegistry registry;
@@ -528,7 +520,7 @@ namespace p2sr::tests {
 			}
 
 			// the console going away takes the rest with it.
-			passed = passed && fake_cvar_t::registered.empty( );
+			passed = passed && fake_cvar_t::m_registered.empty( );
 			registry.disconnect( );
 
 			return passed;
@@ -539,7 +531,7 @@ namespace p2sr::tests {
 			// an engine that has only listdemo.
 			void* table[ 14 ]{ };
 			table[ 13 ] = reinterpret_cast< void* >( &fake_cvar_t::Find );
-			fake_cvar_t::registered.clear( );
+			fake_cvar_t::m_registered.clear( );
 			fake_cvar_t cvar{ table };
 
 			CommandWrap wrap;

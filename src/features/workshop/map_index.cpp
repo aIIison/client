@@ -13,7 +13,7 @@ namespace p2sr::workshop {
 	}
 
 	std::string write_index( const index_t& index ) {
-		json::writer_t writer;
+		json::Writer writer;
 		writer.begin_object( );
 		writer.key( "maps" );
 		writer.begin_object( );

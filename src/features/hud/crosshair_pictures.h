@@ -107,10 +107,16 @@ namespace p2sr::crosshair {
 	std::size_t crosshair_picture_layers( std::int32_t width, std::int32_t height, const crosshair_options_t& options,
 	                                      float scale, picture_layer_t* out ) noexcept;
 
-	// a picture (straight-alpha RGBA) multiplied by tint (0xAARRGGBB) and drawn over rgba (side by side pixels) at
+	// a picture's straight-alpha RGBA and its size.
+	struct picture_pixels_t {
+		const std::uint8_t* m_pixels;
+		std::int32_t        m_width;
+		std::int32_t        m_height;
+	};
+
+	// a picture multiplied by tint (0xAARRGGBB) and drawn over rgba (side by side pixels) at
 	// place, the centre pixel at side / 2 each way, nearest pixel when scaled; what falls outside is cut. the
 	// preview's counterpart of rasterize.
-	void draw_picture( const std::uint8_t* picture, std::int32_t width, std::int32_t height,
-	                   const picture_place_t& place, std::int32_t side, std::uint8_t* rgba,
-	                   std::uint32_t tint = 0xFFFFFFFFu ) noexcept;
+	void draw_picture( const picture_pixels_t& picture, const picture_place_t& place, std::int32_t side,
+	                   std::uint8_t* rgba, std::uint32_t tint = 0xFFFFFFFFu ) noexcept;
 }

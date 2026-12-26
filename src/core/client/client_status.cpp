@@ -382,7 +382,7 @@ namespace p2sr {
 			// the gamma pass counts every final-frame pass (Brightness in a window, or Intensity). the commit
 			// patch is on only while Render scale is below 100%.
 			output.line( "[p2sr]   display: %s, gamma passes %llu, viewport passes %llu, viewport commit patch %s, "
-			             "r_intensity %g",
+			             "p2sr_intensity %g",
 			             display.windowed( ) ? "windowed" : "exclusive fullscreen",
 			             static_cast< unsigned long long >( display.gamma_passes( ) ),
 			             static_cast< unsigned long long >( display.viewport_passes( ) ),

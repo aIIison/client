@@ -8,7 +8,7 @@
 
 namespace p2sr::sdk {
 
-	// a key in the engine's table of them, which goes by their codes (docs/re/savestates.md, "Held keys").
+	// a key in the engine's table of them, which goes by their codes up to BUTTON_CODE_LAST (docs/re/savestates.md, "Held keys").
 	struct KeyInfo_t {
 		const char*  m_pKeyBinding;
 		std::uint8_t m_flags;  // whether it is down, and who took its press
@@ -16,8 +16,6 @@ namespace p2sr::sdk {
 	};
 
 	static_assert( sizeof( KeyInfo_t ) == 8, "KeyInfo_t ABI changed" );
-
-	inline constexpr std::size_t key_count{ 674 };
 
 	// the first key's flags, where Key_Event reads a key's.
 	inline Global< std::uint8_t > first_key_flags{

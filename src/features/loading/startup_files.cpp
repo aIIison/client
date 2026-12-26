@@ -2,6 +2,7 @@
 
 #include "files.h"
 #include "render/ui_image.h"
+#include "vtf/vtf.h"
 
 #include <cstdio>
 #include <cstring>
@@ -14,16 +15,6 @@ namespace p2sr::loading {
 		constexpr std::uint8_t background_rgba[ 4 ]{ 0x0E, 0x0F, 0x11, 0xFF };
 		constexpr std::int32_t background_side{ 16 };
 
-		constexpr std::size_t   vtf_header_size{ 80 };
-		constexpr std::uint32_t vtf_bgra8888{ 12 };
-
-		// clamp s and t, no mip levels, no level of detail, 8-bit alpha.
-		constexpr std::uint32_t vtf_flags{ 0x4 | 0x8 | 0x100 | 0x200 | 0x2000 };
-
-		void put( std::string& out, std::size_t at, const void* value, std::size_t size ) {
-			std::memcpy( out.data( ) + at, value, size );
-		}
-
 		// the engine opens it with the C library: plain ASCII only.
 		bool engine_path( const std::string& path ) noexcept {
 			for( const char character : path ) {
@@ -32,11 +23,6 @@ namespace p2sr::loading {
 			}
 
 			return !path.empty( );
-		}
-
-		bool exists( const std::string& path ) {
-			std::error_code error;
-			return std::filesystem::is_regular_file( std::filesystem::u8path( path ), error );
 		}
 	}
 
@@ -48,39 +34,35 @@ namespace p2sr::loading {
 		if( width > 0xFFFF || height > 0xFFFF )
 			return { };
 
+		sdk::VTFFileHeaderV7_2_t header{ };
+		std::memcpy( header.fileTypeString, "VTF", sizeof( header.fileTypeString ) );
+		header.version[ 0 ] = 7;
+		header.version[ 1 ] = 2;
+		header.headerSize   = sizeof( header );
+
+		header.width     = static_cast< std::uint16_t >( width );
+		header.height    = static_cast< std::uint16_t >( height );
+		header.depth     = 1;
+		header.numFrames = 1;
+
+		header.flags = sdk::TEXTUREFLAGS_CLAMPS | sdk::TEXTUREFLAGS_CLAMPT | sdk::TEXTUREFLAGS_NOMIP |
+		               sdk::TEXTUREFLAGS_NOLOD | sdk::TEXTUREFLAGS_EIGHTBITALPHA;
+		header.reflectivity[ 0 ] = 0.5f;
+		header.reflectivity[ 1 ] = 0.5f;
+		header.reflectivity[ 2 ] = 0.5f;
+		header.bumpScale         = 1.0f;
+
+		// one level, and no small picture beside it.
+		header.imageFormat       = sdk::IMAGE_FORMAT_BGRA8888;
+		header.numMipLevels      = 1;
+		header.lowResImageFormat = sdk::IMAGE_FORMAT_UNKNOWN;
+
 		const std::size_t pixels = static_cast< std::size_t >( width ) * static_cast< std::size_t >( height );
-		std::string       out( vtf_header_size + pixels * 4, '\0' );
-
-		// the header's values.
-		const std::uint32_t version[ 2 ]{ 7, 2 };
-		const std::uint32_t header_size = vtf_header_size;
-		const std::uint16_t size[ 2 ]{ static_cast< std::uint16_t >( width ), static_cast< std::uint16_t >( height ) };
-		const std::uint16_t frames       = 1;
-		const float         reflectivity = 0.5f;
-		const float         bump_scale   = 1.0f;
-		const std::uint8_t  mips         = 1;
-		const std::uint32_t no_low_res   = 0xFFFFFFFF;
-		const std::uint16_t depth        = 1;
-
-		// each at its place in the header.
-		put( out, 0, "VTF", 4 );
-		put( out, 4, version, sizeof( version ) );
-		put( out, 12, &header_size, 4 );
-		put( out, 16, size, sizeof( size ) );
-		put( out, 20, &vtf_flags, 4 );
-		put( out, 24, &frames, 2 );
-
-		for( std::size_t index = 0; index < 3; ++index )
-			put( out, 32 + index * 4, &reflectivity, 4 );
-
-		put( out, 48, &bump_scale, 4 );
-		put( out, 52, &vtf_bgra8888, 4 );
-		put( out, 56, &mips, 1 );
-		put( out, 57, &no_low_res, 4 );
-		put( out, 63, &depth, 2 );
+		std::string       out( sizeof( header ) + pixels * 4, '\0' );
+		std::memcpy( out.data( ), &header, sizeof( header ) );
 
 		// the pixels, RGBA to BGRA.
-		char* pixel = out.data( ) + vtf_header_size;
+		char* pixel = out.data( ) + sizeof( header );
 		for( std::size_t index = 0; index < pixels; ++index, pixel += 4, rgba += 4 ) {
 			pixel[ 0 ] = static_cast< char >( rgba[ 2 ] );
 			pixel[ 1 ] = static_cast< char >( rgba[ 1 ] );
@@ -110,7 +92,7 @@ namespace p2sr::loading {
 		std::error_code error;
 		std::filesystem::create_directories( std::filesystem::u8path( folder ), error );
 
-		if( !exists( background ) ) {
+		if( !file_exists( background ) ) {
 			// one colour, all over.
 			std::uint8_t pixels[ background_side * background_side * 4 ];
 
@@ -121,7 +103,7 @@ namespace p2sr::loading {
 				return false;
 		}
 
-		if( !exists( title ) ) {
+		if( !file_exists( title ) ) {
 			const auto* data = reinterpret_cast< const std::uint8_t* >( png.data( ) );
 			image_t     image;
 			if( !decode_png( data, png.size( ), image, false ) )

@@ -1,7 +1,8 @@
 #include "robot_switch.h"
 
+#include "challenge_mode/cm_model.h"
+
 #include <cstdio>
-#include <cstring>
 
 // the Switch robot key of splitscreen coop.
 namespace p2sr::coop {
@@ -116,8 +117,7 @@ namespace p2sr::coop {
 		if( m_sources.m_controlled( m_sources.m_context ) != 0 )
 			m_sources.m_run( m_sources.m_context, "in_forceuser 0" );
 
-		const bool coop = event.m_map && std::strncmp( event.m_map, "mp_coop", 7 ) == 0;
-		if( m_cheats_on && !coop ) {
+		if( m_cheats_on && !cm::coop_map( event.m_map ) ) {
 			m_sources.m_run( m_sources.m_context, "sv_cheats 0" );
 			m_cheats_on = false;
 		}

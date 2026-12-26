@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "menus/menu_model.h"
 #include "menus/menu_screen.h"
 #include "store.h"
@@ -100,12 +100,12 @@ namespace p2sr::tests {
 			store.set_board_pbs( "cm", pbs, 2 );
 			menu::build_view( store, "sp_a1_intro2", 1400 + 125, 530, view );
 			const bool board = std::strcmp( view.m_pb, "9.00" ) == 0 && std::strcmp( view.m_gap, "+0.17" ) == 0 &&
-			                   view.m_gap_behind && view.m_attempts == 3;
+			                   view.m_gap_behind && std::strcmp( view.m_attempts, "3" ) == 0;
 
 			// a chamber with only a board time.
 			menu::build_view( store, "sp_a1_intro3", 0, no_time, view );
 			const bool board_only = view.m_has_continue && std::strcmp( view.m_pb, "6.66" ) == 0 &&
-			                        view.m_attempts == 0;
+			                        std::strcmp( view.m_attempts, "0" ) == 0;
 
 			// Portal Carousel's local PBs are slower than its board time,
 			// so Recent PBs leaves them out; Smooth Jazz's newest stays.
@@ -138,7 +138,7 @@ namespace p2sr::tests {
 			                               "Challenge mode \xC2\xB7 Chapter 1 \xC2\xB7 last attempt 2 min ago" ) == 0 &&
 			                  std::strcmp( view.m_pb, "9.41" ) == 0 &&
 			                  std::strcmp( view.m_world_record, "8.83" ) == 0 &&
-			                  std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && view.m_attempts == 3;
+			                  std::strcmp( view.m_gap, "+0.58" ) == 0 && view.m_gap_behind && std::strcmp( view.m_attempts, "3" ) == 0;
 
 			// recent PBs, newest first, with what each one improved and when:
 			// one row per chamber, its newest PB.
@@ -345,10 +345,8 @@ namespace p2sr::tests {
 			if( !store.m_store.open( store.m_folder.path( ) ) )
 				return false;
 
-			std::string  body;
-			std::int64_t fetched_at{ };
 			store.record( "sp_a1_intro2", attempt_result_t::finished, 600, 1000 );
-			store.m_store.cached_response( "flush", body, fetched_at );
+			flush( store.m_store );
 
 			Ui                          ui;
 			Events                      events;
@@ -370,7 +368,7 @@ namespace p2sr::tests {
 			run_t run{ };
 			store.m_store.runs( "sp_a1_intro2", "cm", &run, 1 );
 			store.m_store.forget_run( run.m_id );
-			store.m_store.cached_response( "flush", body, fetched_at );
+			flush( store.m_store );
 			events.dispatch( frame_event_t{ 2, 0.01f, &state } );
 			const bool gone = screen.view( ).m_recent_count == 0;
 			screen.remove( );

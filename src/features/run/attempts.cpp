@@ -93,20 +93,12 @@ namespace p2sr::attempts {
 			chamber.m_best_ticks = ticks;
 	}
 
-	std::uint32_t finish_rate( const attempt_counts_t& counts ) noexcept {
-		if( counts.m_attempts == 0 )
-			return 0;
-
-		return static_cast< std::uint32_t >( static_cast< std::uint64_t >( counts.m_finished ) * 100 /
-		                                     counts.m_attempts );
-	}
-
 	std::int32_t median_ticks( const chamber_session_t& chamber ) noexcept {
 		// the ring's order doesn't matter to a median.
 		return median_ticks( chamber.m_recent.data( ), std::min< std::size_t >( chamber.m_timed, max_session_times ) );
 	}
 
-	// ---- SessionStats -----------------------------------------------------------
+	// -- SessionStats --
 
 	SessionStats::~SessionStats( ) {
 		remove( );

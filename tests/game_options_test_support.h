@@ -8,6 +8,7 @@
 #include "screen_input.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
+#include "test_support.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -145,7 +146,7 @@ namespace p2sr::tests {
 		game.m_variables = {
 		    { "mat_monitorgamma", 2.2f },
 		    { "mat_viewportscale", 1.0f },
-		    { "r_intensity", 1.0f },
+		    { "p2sr_intensity", 1.0f },
 		    { "fps_max", 300.0f },
 		    { "mat_vsync", 0.0f },
 		    { "mat_antialias", 4.0f },
@@ -237,11 +238,6 @@ namespace p2sr::tests {
 		}
 
 		return true;
-	}
-
-	// keeps what a console command prints, a line each.
-	inline void append_line( void* context, const char* line ) {
-		*static_cast< std::string* >( context ) += std::string( line ) + "\n";
 	}
 
 	// p2sr_options refresh: the pages read the game again.

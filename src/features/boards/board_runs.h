@@ -85,8 +85,8 @@ namespace p2sr::boards {
 
 	// the same with the map's set (user file, else base, as
 	// triggers::load_for_map). reads files: never on the game thread.
-	run_status_t board_splits( const char* user_data, const char* map, const leaderboard::segment_t* segments,
-	                           std::size_t count, split_t* splits, std::size_t capacity, std::size_t& split_count );
+	run_status_t board_splits( const char* user_data, const char* map, rows_t< leaderboard::segment_t > segments,
+	                           split_t* splits, std::size_t capacity, std::size_t& split_count );
 
 	// the runs whose splits are known or on their way, per map and run,
 	// least recently used out first. a fixed table: the paths are moved in,

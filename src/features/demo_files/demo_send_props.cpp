@@ -50,7 +50,7 @@ namespace p2sr::demos {
 
 		// a string's length, then its letters: cut to fit, but all of them read.
 		void read_string_prop( message_bits_t& bits, prop_value_t& value ) noexcept {
-			const std::uint32_t length = bits.read( 9 );
+			const std::uint32_t length = bits.read( sdk::DT_MAX_STRING_BITS );
 			std::uint32_t       kept{ };
 
 			for( std::uint32_t at = 0; at < length; ++at ) {
@@ -167,9 +167,9 @@ namespace p2sr::demos {
 	}
 
 	std::int32_t handle_index( const prop_value_t& value ) noexcept {
-		if( static_cast< std::uint64_t >( value.m_integer ) == no_handle )
+		if( static_cast< std::uint64_t >( value.m_integer ) == sdk::INVALID_NETWORKED_EHANDLE_VALUE )
 			return -1;
 
-		return static_cast< std::int32_t >( value.m_integer & handle_index_mask );
+		return static_cast< std::int32_t >( value.m_integer & ( sdk::MAX_EDICTS - 1 ) );
 	}
 }

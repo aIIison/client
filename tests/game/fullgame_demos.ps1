@@ -16,6 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/build_folder.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 $arguments = @{ Script = (Join-Path $PSScriptRoot 'fullgame_demos.cfg'); KeepData = $true }
 if ($Build) { $arguments.Build = $Build }
@@ -34,9 +35,6 @@ $data = $kept.Groups[1].Value.Trim()
 $lines = Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding UTF8
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name ($detail)" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 # the run's folder and its two demos. a demo's ticks are its last packet's
 # tick: the header's count (after the magic, two ints, four 260-byte strings
@@ -73,7 +71,7 @@ $demos = if ($folders.Count -eq 1) {
 } else {
     @()
 }
-Test-Check 'one run folder with the two maps'' demos' (
+Test-Reading 'one run folder with the two maps'' demos' (
     $demos.Count -eq 2 -and $demos[0].Name -eq '01_sp_a1_intro1.dem' -and $demos[1].Name -eq '02_sp_a1_intro2.dem'
 ) (
     ($demos | ForEach-Object Name) -join ', '
@@ -110,32 +108,32 @@ $levelEnds = Get-Ticks 'event level_end map=sp_a1_intro2 tick=(-?\d+)'
 if ($ticks.Count -eq 2 -and $levelStarts.Count -ge 1 -and $levelEnds.Count -ge 1) {
     $secondFirst = $levelEnds[0] - $ticks[1]
     $gap = $secondFirst - $levelStarts[0]
-    Test-Check 'the run records through the load without a new record request' (
+    Test-Reading 'the run records through the load without a new record request' (
         $starts.Count -eq 2
     ) "$($starts.Count) demo_start lines, the run's and the reset's"
-    Test-Check 'the second map''s demo starts no later than its level start' (
+    Test-Reading 'the second map''s demo starts no later than its level start' (
         $gap -le 0
     ) "first tick $secondFirst, level start $($levelStarts[0]), gap $gap"
 } else {
-    Test-Check 'the log has the second map''s level start and end' $false "demo ticks: $($ticks -join ', ')"
+    Test-Reading 'the log has the second map''s level start and end' $false "demo ticks: $($ticks -join ', ')"
 }
 
 if ($ticks.Count -eq 2 -and $null -ne $demoStart -and $null -ne $rule -and $null -ne $timer -and $null -ne $split) {
     $first = $ticks[0] - ($rule - $demoStart)
     $demoTime = $first + $ticks[1]
-    Test-Check 'the first map''s split is its demo''s ticks from the start rule' (
+    Test-Reading 'the first map''s split is its demo''s ticks from the start rule' (
         $split -eq $first
     ) "split $split, demo $($ticks[0]) from tick $demoStart, rule at $rule"
-    Test-Check 'the timer is the demos'' ticks from the start rule' (
+    Test-Reading 'the timer is the demos'' ticks from the start rule' (
         $timer -eq $demoTime
     ) "timer $timer, demos $first + $($ticks[1]) = $demoTime"
 } else {
-    Test-Check 'the log has the demos'' start, the rule and the run''s time' $false "demo ticks: $($ticks -join ', '), demo start: $demoStart, rule: $rule, timer: $timer, split: $split"
+    Test-Reading 'the log has the demos'' start, the rule and the run''s time' $false "demo ticks: $($ticks -join ', '), demo start: $demoStart, rule: $rule, timer: $timer, split: $split"
 }
 
 # the cap that load_uncap lifts for a load isn't the player's setting.
 $marked = @($lines | Where-Object { $_ -match 'fps_max is outside the rules' })
-Test-Check 'the load''s lifted frame cap doesn''t mark the run' ($marked.Count -eq 0) "$($marked.Count) lines"
+Test-Reading 'the load''s lifted frame cap doesn''t mark the run' ($marked.Count -eq 0) "$($marked.Count) lines"
 
 # each file was signed when the engine closed it, before it moved, and
 # passes the moderators' checks (a development build's signature included).
@@ -148,13 +146,13 @@ $validator = @(
 if ($validator -and $demos.Count -gt 0) {
     $report = & $validator.FullName --allow-development @($demos | ForEach-Object FullName) 2>&1 |
         ForEach-Object { "$_" }
-    Test-Check 'the run''s demos pass demo_validator' (
+    Test-Reading 'the run''s demos pass demo_validator' (
         $LASTEXITCODE -eq 0
     ) (
         ($report | Where-Object { $_ -match '\.dem: ' } | ForEach-Object { Split-Path -Leaf $_ }) -join ', '
     )
 } else {
-    Test-Check 'demo_validator is built' $false "nothing in $validatorFolder"
+    Test-Reading 'demo_validator is built' $false "nothing in $validatorFolder"
 }
 
 if ($failed) { exit 1 }

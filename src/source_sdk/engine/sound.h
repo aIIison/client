@@ -101,37 +101,41 @@ namespace p2sr::sdk {
 	    "FF 52 50 C7 04 24 [? ? ? ?] 83",
 	};
 
-	// one sound file's place in a header cache.
-	struct sound_header_entry_t {
-		static constexpr int unchecked{ -2 };
-
-		int m_header_size;  // of the file its header was read from
-		int m_file_size;    // of the file as it is now
-		int m_header;
-	};
-
 	// the headers of many sound files, kept in one file under maps/soundcache.
-	struct sound_header_cache_t {
-		using entries_t = CUtlMap< void*, sound_header_entry_t >;  // by file name handle
+	struct CUtlCachedFileData {
+		// what an entry has of its file, by the file's name handle: its size when the header was read, and as it is now.
+		struct ElementType_t {
+			int fileinfo;
+			int diskfileinfo;
+			int dataIndex;
+		};
 
-		static constexpr int          expected_version{ 3 };
-		static constexpr int          checks_size{ 1 };
-		static constexpr std::uint8_t never_checks_files{ 1 << 0 };
-		static constexpr std::uint8_t changed{ 1 << 3 };  // the engine writes the file at its shutdown
+		using elements_t = CUtlMap< void*, ElementType_t >;
 
-		void*        m_table;
-		entries_t    m_entries;
+		static constexpr int UTL_CACHED_FILE_DATA_UNDEFINED_DISKINFO{ -2 };  // for a diskfileinfo
+		static constexpr int UTL_CACHED_FILE_USE_FILESIZE{ 1 };              // for the m_fileCheckType
+
+		// the version we know. the name is ours.
+		static constexpr int expected_version{ 3 };
+
+		void*        m_pTable;
+		elements_t   m_Elements;
 		std::uint8_t m_unknown_18[ 0x2c ];
-		int          m_version;
+		int          m_nVersion;
 		std::uint8_t m_unknown_48[ 0x8 ];
-		int          m_check;  // how a file is compared with its entry
-		std::uint8_t m_flags;
+		int          m_fileCheckType;  // how a file is compared with its entry
+
+		std::uint8_t m_bNeverCheckDisk : 1;
+		std::uint8_t m_bReadOnly       : 1;
+		std::uint8_t m_bSaveManifest   : 1;
+		std::uint8_t m_bDirty          : 1;  // the engine writes the file at its shutdown
+		std::uint8_t m_bInitialized    : 1;
 	};
 
-	static_assert( sizeof( *sound_header_cache_t::entries_t::m_pMemory ) == 0x18, "sound_header_entry_t ABI changed" );
-	static_assert( offsetof( sound_header_cache_t, m_version ) == 0x44, "sound_header_cache_t ABI changed" );
-	static_assert( offsetof( sound_header_cache_t, m_check ) == 0x50, "sound_header_cache_t ABI changed" );
-	static_assert( offsetof( sound_header_cache_t, m_flags ) == 0x54, "sound_header_cache_t ABI changed" );
+	static_assert( sizeof( *CUtlCachedFileData::elements_t::m_pMemory ) == 0x18, "ElementType_t ABI changed" );
+	static_assert( offsetof( CUtlCachedFileData, m_nVersion ) == 0x44, "CUtlCachedFileData ABI changed" );
+	static_assert( offsetof( CUtlCachedFileData, m_fileCheckType ) == 0x50, "CUtlCachedFileData ABI changed" );
+	static_assert( sizeof( CUtlCachedFileData ) == 0x58, "CUtlCachedFileData ABI changed" );
 
 	// every sound file's header.
 	class CAudioSourceCache final : public Interface {
@@ -150,8 +154,8 @@ namespace p2sr::sdk {
 		};
 
 		// the game's own cache, used by every map without one of its own.
-		sound_header_cache_t* master( std::ptrdiff_t offset ) noexcept {
-			return field< sound_header_cache_t* >( offset );
+		CUtlCachedFileData* master( std::ptrdiff_t offset ) noexcept {
+			return field< CUtlCachedFileData* >( offset );
 		}
 	};
 	static_assert( sizeof( CAudioSourceCache ) == 1, "nothing may stand before a Virtual" );
@@ -184,6 +188,10 @@ namespace p2sr::sdk {
 
 	inline constexpr std::size_t max_channels{ 128 };
 
+	// its clock, whatever the rate of a sound, and how many mix groups a script can have. the names are ours.
+	inline constexpr std::int64_t mixer_rate{ 44100 };
+	inline constexpr int          max_mixgroups{ 128 };
+
 	// one of the mixer's channels.
 	struct channel_t {
 		static constexpr std::size_t volume_count{ 24 };
@@ -213,24 +221,31 @@ namespace p2sr::sdk {
 		int          m_count;
 		std::int16_t m_indices[ max_channels ];
 	};
+	static_assert( offsetof( channel_indices_t, m_indices ) == 4, "channel_indices_t ABI changed" );
 
-	// its code names the mixer's globals.
+	// its code names the mixer's globals. the names of the functions below it are ours.
 	inline constexpr Signature S_StopAllSounds{
 	    engine,
 	    "55 8B EC 81 EC 8C 02 00 00 B9 ? ? ? ? FF 15 ? ? ? ? 8B",
 	    "55 89 E5 57 56 53 81 EC B8 02",
 	};
 
-	// where it names them, from its start. two are too far into GCC's for the signature's marks.
-	struct mixer_globals_t {
-		std::ptrdiff_t m_mutex;           // a CThreadMutex
-		std::ptrdiff_t m_active;          // how many channels play, an int
-		std::ptrdiff_t m_active_indices;  // which: std::int16_t[ max_channels ]
-		std::ptrdiff_t m_channels;        // all of them: channel_t[ max_channels ]
-	};
+	// where each is, by where the function starts: it names them, two too far into GCC's for the signature's marks.
+	inline Address mixer_mutex( Address stop_all_sounds ) noexcept {
+		return stop_all_sounds.operand( os::linux_build ? 0x10 : 0x0a );  // a CThreadMutex
+	}
 
-	inline constexpr mixer_globals_t mixer_globals = os::linux_build ? mixer_globals_t{ 0x10, 0x77, 0x1c6, 0x129 }
-	                                                                 : mixer_globals_t{ 0x0a, 0x49, 0x64, 0x92 };
+	inline Address active_channel_count( Address stop_all_sounds ) noexcept {
+		return stop_all_sounds.operand( os::linux_build ? 0x77 : 0x49 );  // an int
+	}
+
+	inline Address active_channel_indices( Address stop_all_sounds ) noexcept {
+		return stop_all_sounds.operand( os::linux_build ? 0x1c6 : 0x64 );  // std::int16_t[ max_channels ]
+	}
+
+	inline Address mixer_channels( Address stop_all_sounds ) noexcept {
+		return stop_all_sounds.operand( os::linux_build ? 0x129 : 0x92 );  // channel_t[ max_channels ]
+	}
 
 	// both are called with the mixer's mutex held, and the names are ours. MIX_PaintChannels calls the first for each
 	// kind and rate of channel, up to that sample.

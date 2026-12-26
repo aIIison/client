@@ -13,7 +13,7 @@ body {
 
 /* what a restart switches to: above the mark, so the bar's row
    stays the bar's alone. */
-.caption {
+.boot-caption {
 	position: absolute;
 	left: 0;
 	right: 0;
@@ -21,7 +21,7 @@ body {
 	text-align: center;
 	font-size: 2.6vh;
 	font-weight: 600;
-	color: #A9ADB5;
+	color: #B4B9C1;
 }
 
 .mark {

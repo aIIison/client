@@ -94,11 +94,6 @@ namespace p2sr::recorded_partner {
 			return none;
 		}
 
-		// the partner stands on a floor, not at rest in a funnel.
-		bool on_floor( const replay_demo_t& demo, std::int32_t tick ) noexcept {
-			return on_ground_at( demo, tick ) && !rests_at( demo, tick );
-		}
-
 		// a sync's block: the partner's first tick on a floor in the runner's
 		// flight before its act, else on the flight's takeoff; -1 for neither.
 		std::int32_t sync_block( const touch_scan_t& scan, std::int32_t from, std::int32_t act ) noexcept {

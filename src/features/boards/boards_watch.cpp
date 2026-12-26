@@ -2,11 +2,11 @@
 
 #include "cm_maps.h"
 #include "demo_files/demo_runner.h"
+#include "display_format.h"
 #include "robot.h"
 #include "text.h"
 #include "ticks.h"
 
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -125,7 +125,7 @@ namespace p2sr::boards {
 		m_watched_ticks  = ticks_from_centiseconds( entry.m_score, default_interval_per_tick );
 
 		const char* who = own ? "your PB on the boards" : picked.m_name;
-		m_watched_run   = std::string{ cm_maps[ index ].m_name } + " \xC2\xB7 " + who + " \xC2\xB7 " + picked.m_time +
+		m_watched_run   = std::string{ cm_maps[ index ].m_name } + display::middle_dot + who + display::middle_dot + picked.m_time +
 		                " (" + picked.m_rank + ")";
 
 		// both players' demos of it, in coop.
@@ -194,7 +194,7 @@ namespace p2sr::boards {
 		if( !side.m_name[ 0 ] )
 			return m_watched_run;
 
-		return m_watched_run + " \xC2\xB7 " + side_label( side.m_robot, side.m_name );
+		return m_watched_run + display::middle_dot + side_label( side.m_robot, side.m_name );
 	}
 
 	const Boards::watched_demo_t* Boards::watched_partner( const char* path ) const noexcept {

@@ -1,9 +1,9 @@
-// the keyboard and the mouse on Keys & mouse: the focus, which goes from the key rows on to Settings' own, what a key
-// does to the focused row, and going through the sections and pages.
 #include "game_options_screen.h"
 
 #include "screen_input.h"
 
+// the keyboard and the mouse on Keys & mouse: the focus, which goes from the key rows on to Settings' own, what a key
+// does to the focused row, and going through the sections and pages.
 namespace p2sr::game_options {
 	void GameOptionsScreen::key( std::int32_t key, bool shift, bool control ) {
 		if( key == ui_key::escape ) {

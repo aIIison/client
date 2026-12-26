@@ -32,7 +32,7 @@ namespace p2sr {
 		}
 	}
 
-	screen_frame_t* EngineBridge::SceneFrame( void* context, const screen_view_t& area ) {
+	screen_frame_t* EngineBridge::scene_frame( void* context, const screen_view_t& area ) {
 		// one projection a frame, for its first 3D view; in split screen one
 		// per player's view, each into its own part of the screen.
 		auto*      bridge       = static_cast< EngineBridge* >( context );

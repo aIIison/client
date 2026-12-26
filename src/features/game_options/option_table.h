@@ -1,5 +1,7 @@
 #pragma once
 
+#include "coop/robot_switch.h"
+#include "coop/robot_switch.h"
 #include "game_options_model.h"
 #include "settings/menu_sounds.h"
 #include "settings/settings_keys.h"
@@ -62,7 +64,7 @@ namespace p2sr::game_options {
 	// (settings_layout.h); the keys show in this order. the cvar names were read from the shipped engine.dll's
 	// strings; one the game doesn't have is left out.
 	inline const option_t options[]{
-	    // video
+	    // video.
 	    { option_kind_t::choice, special_t::resolution, nullptr, "Resolution", "The game's size in pixels.",
 	      "resolution", 0, 0, false, 0, true, nullptr, 0 },
 	    { option_kind_t::choice, special_t::display, nullptr, "Display mode",
@@ -76,7 +78,7 @@ namespace p2sr::game_options {
 	    { option_kind_t::number, special_t::none, nullptr, "Brightness", "Lower is brighter.", "mat_monitorgamma", 1.6f,
 	      2.6f, false, 1, false, nullptr, 0 },
 	    { option_kind_t::number, special_t::none, nullptr, "Intensity", "Multiplies every colour on the screen.",
-	      "r_intensity", 0.2f, 2.0f, false, 1, false, nullptr, 0 },
+	      "p2sr_intensity", 0.2f, 2.0f, false, 1, false, nullptr, 0 },
 	    { option_kind_t::number, special_t::none, nullptr, "FPS cap",
 	      "The highest frame rate the game draws at, 30 to 999.", "fps_max", 30.0f, 999.0f, false, 0, false, nullptr,
 	      0 },
@@ -105,7 +107,7 @@ namespace p2sr::game_options {
 	    { option_kind_t::number, special_t::none, nullptr, "Portal gun field of view",
 	      "How wide the portal gun is drawn, 40 to 90 degrees.", "cl_viewmodelfov", 40.0f, 90.0f, false, 0, false,
 	      nullptr, 0 },
-	    // audio
+	    // audio.
 	    { option_kind_t::number, special_t::none, nullptr, "Master volume", "Every sound the game makes.", "volume",
 	      0.0f, 1.0f, true, 0, false, nullptr, 0 },
 	    { option_kind_t::number, special_t::none, nullptr, "Music volume", "The soundtrack.", "snd_musicvolume", 0.0f,
@@ -159,7 +161,7 @@ namespace p2sr::game_options {
 	      "p2sr_restart", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Run", "Switch robot",
 	      "Solo Co-op: hand the keyboard and mouse to the other robot, letting go of held keys first.",
-	      "p2sr_switch_robot", 0, 0, false, 0, false, nullptr, 0 },
+	      coop::switch_command, 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Reload level",
 	      "Loads the level again in challenge mode, workshop maps and Practice, also where Restart goes back at once.",
 	      "p2sr_restart full", 0, 0, false, 0, false, nullptr, 0 },
@@ -181,7 +183,7 @@ namespace p2sr::game_options {
 	      "Practice mode: switch between normal speed and the practice timescale set in Session settings.", "p2sr_timescale", 0,
 	      0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Take over",
-	      "Practice mode: play the WR up to the point picked on the Practice screen, then you play on. "
+	      "Practice mode: play the world record up to the point picked on the Practice screen, then you play on. "
 	      "While the run plays, take the controls at once.",
 	      "p2sr_takeover", 0, 0, false, 0, false, nullptr, 0 },
 	    { option_kind_t::key, special_t::none, "Practice", "Set slot serial",
@@ -257,7 +259,7 @@ namespace p2sr::game_options {
 	inline constexpr value_default_t value_defaults[]{
 	    { "mat_viewportscale", 1.0f },
 	    { "mat_monitorgamma", 2.2f },
-	    { "r_intensity", 1.0f },
+	    { "p2sr_intensity", 1.0f },
 	    { "fps_max", 300.0f },
 	    { "r_portal_use_pvs_optimization", 0.0f },
 	    { "save_screenshot", 0.0f },
@@ -322,11 +324,12 @@ namespace p2sr::game_options {
 		const char* name = settings::key_display_name( code );
 		return name ? name : "?";
 	}
+
 	// the key codes a bind can be on go from 1 to here.
-	inline constexpr std::int32_t key_end{ static_cast< std::int32_t >( bind_code_count ) };
+	inline constexpr std::int32_t bind_code_end{ static_cast< std::int32_t >( bind_code_count ) };
 
 	inline bool bindable( std::int32_t code ) noexcept {
-		return code > settings::key_none && code < key_end;
+		return code > sdk::KEY_NONE && code < bind_code_end;
 	}
 
 	// whether a switch is on at value: Invert mouse by its sign.

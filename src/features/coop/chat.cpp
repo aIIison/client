@@ -159,7 +159,7 @@ namespace p2sr::chat {
 		if( button == ui_mouse::right )
 			m_copy = true;
 		else if( button == ui_mouse::left ) {
-			press_history( row, offset.value_or( 0 ), shift );
+			m_shown.press( row, offset.value_or( 0 ), shift );
 			m_drag = drag_t::history;
 		}
 
@@ -169,12 +169,8 @@ namespace p2sr::chat {
 	void Chat::drag_line( std::size_t row, std::size_t offset ) {
 		const std::lock_guard lock{ m_mutex };
 
-		std::uint64_t line{ };
-		if( m_drag != drag_t::history || !row_line( row, line ) )
-			return;
-
-		m_selection.extend( { line, offset } );
-		++m_state_revision;
+		if( m_drag == drag_t::history && m_shown.press( row, offset, true ) )
+			++m_state_revision;
 	}
 
 	void Chat::action( const char* action ) {
@@ -182,7 +178,7 @@ namespace p2sr::chat {
 		if( std::strcmp( action, "close" ) == 0 )
 			m_close = true;
 		else if( std::strcmp( action, "newest" ) == 0 )
-			m_scroll = 0;
+			m_shown.m_scroll = 0;
 
 		++m_state_revision;
 	}
@@ -282,12 +278,12 @@ namespace p2sr::chat {
 			m_team          = team;
 			m_history_focus = false;
 			m_drag          = drag_t::none;
-			m_scroll        = 0;
+			m_shown.m_scroll        = 0;
 			m_close         = false;
 			m_copy          = false;
 			m_paste         = false;
 			m_input.clear( );
-			m_selection.clear( );
+			m_shown.m_selection.clear( );
 			m_pending.clear( );
 			++m_state_revision;
 		}
@@ -394,7 +390,7 @@ namespace p2sr::chat {
 	void Chat::control_key( std::int32_t key, bool shift ) {
 		// Ctrl+A and Ctrl+C act on the lines above after a press in them.
 		if( key == ui_key::a && m_history_focus )
-			m_selection.select_all( );
+			m_shown.m_selection.select_all( );
 		else if( key == ui_key::a )
 			m_input.select_all( );
 		else if( key == ui_key::c && !m_history_focus )
@@ -436,13 +432,8 @@ namespace p2sr::chat {
 		scroll_by( static_cast< std::ptrdiff_t >( -lines ) );
 	}
 
-	// up for more, but never past the newest line.
 	void Chat::scroll_by( std::ptrdiff_t lines ) {
-		if( lines < 0 && static_cast< std::size_t >( -lines ) >= m_scroll )
-			m_scroll = 0;
-		else
-			m_scroll += static_cast< std::size_t >( lines );
-
+		m_shown.scroll_by( lines );
 		++m_state_revision;
 	}
 
@@ -459,25 +450,6 @@ namespace p2sr::chat {
 
 	// -- selections --
 
-	bool Chat::row_line( std::size_t row, std::uint64_t& line ) const noexcept {
-		if( row >= m_row_line_count )
-			return false;
-
-		line = m_row_lines[ row ];
-		return true;
-	}
-
-	void Chat::press_history( std::size_t row, std::size_t offset, bool extend ) {
-		std::uint64_t line{ };
-		if( !row_line( row, line ) )
-			return;
-
-		if( extend )
-			m_selection.extend( { line, offset } );
-		else
-			m_selection.start( { line, offset } );
-	}
-
 	// the line's selection goes on the clipboard at the next frame, the game thread's; a cut takes it
 	// out now.
 	void Chat::copy_field( bool cut ) {
@@ -493,12 +465,8 @@ namespace p2sr::chat {
 	void Chat::select_history( std::size_t from_row, std::size_t from_offset, std::size_t to_row,
 	                           std::size_t to_offset ) {
 		const std::lock_guard lock{ m_mutex };
-		std::uint64_t         line{ };
-
-		press_history( from_row, from_offset, false );
-
-		if( row_line( to_row, line ) )
-			m_selection.extend( { line, to_offset } );
+		m_shown.press( from_row, from_offset, false );
+		m_shown.press( to_row, to_offset, true );
 
 		m_history_focus = true;
 		++m_state_revision;
@@ -538,7 +506,7 @@ namespace p2sr::chat {
 		console::OutputSelection selection;
 		{
 			const std::lock_guard lock{ m_mutex };
-			selection = m_selection;
+			selection = m_shown.m_selection;
 		}
 
 		if( selection.empty( ) )
@@ -745,7 +713,7 @@ namespace p2sr::chat {
 		}
 	}
 
-	// the box's lines: the newest box_rows (scrolled up by m_scroll), oldest first, and the line being
+	// the box's lines: the newest box_rows (scrolled up by m_shown.m_scroll), oldest first, and the line being
 	// typed.
 	void Chat::build_box( ) {
 		const std::lock_guard lock{ m_mutex };
@@ -762,26 +730,26 @@ namespace p2sr::chat {
 		const std::size_t size      = m_history.size( );
 		const std::size_t max_lines = size > box_rows ? size - box_rows : 0;
 
-		if( m_scroll > max_lines )
-			m_scroll = max_lines;
+		if( m_shown.m_scroll > max_lines )
+			m_shown.m_scroll = max_lines;
 
 		// the lines in view, with what is selected of them.
-		const std::size_t end   = size - m_scroll;
+		const std::size_t end   = size - m_shown.m_scroll;
 		const std::size_t start = end > box_rows ? end - box_rows : 0;
 		m_history_count         = end - start;
-		m_row_line_count        = m_history_count;
+		m_shown.m_count        = m_history_count;
 
 		for( std::size_t index = 0; index < m_history_count; ++index ) {
 			const line_t& line = m_history.at( start + index );
-			make_row( line, m_selection, m_history_rows[ index ] );
-			m_row_lines[ index ] = line.m_sequence;
+			make_row( line, m_shown.m_selection, m_history_rows[ index ] );
+			m_shown.m_lines[ index ] = line.m_sequence;
 		}
 
 		// the line being typed.
 		console::view_field( m_input, m_input_view );
 		m_team_view   = m_team;
 		m_focus_input = !m_history_focus;
-		m_scrolled    = m_scroll > 0;
+		m_scrolled    = m_shown.m_scroll > 0;
 		m_sources.m_ui->dirty_all( m_model );
 	}
 }

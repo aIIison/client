@@ -25,9 +25,9 @@ namespace p2sr::tests {
 			       "&^@$Yes hello I also have \x07SourceAutoRecord\x07 thank you",
 			       "Hello! I have \x07SourceAutoRecord\x07, a plugin mainly used for speedrunning.",
 			       "Hello! I have SourceAutoRecord, a plugin mainly used for speedrunning.\n",
-			       // SAR 1.12.2.2 to 1.12.4: type and payload
+			       // SAR 1.12.2.2 to 1.12.4: type and payload.
 			       "!SAR:srtimer:", "!SAR:srtimer:AB12#00#FF\n", "!SAR:__sync:ready#00", "!SAR:coop-name:Name",
-			       // SAR 1.12.5 to 1.13.0-pre3: sender first, blue and orange
+			       // SAR 1.12.5 to 1.13.0-pre3: sender first, blue and orange.
 			       "!SAR:b:srtimer:x1#2A", "!SAR:o:nettoast:Split#20time#3A", "!SAR:o:teleport:" } ) {
 				if( !sar_chat_line( hidden ) )
 					return false;
@@ -189,7 +189,7 @@ namespace p2sr::tests {
 				std::int32_t respawned{ };
 
 				for( std::int32_t tick = 1000; tick < 1200 && !respawned; ++tick ) {
-					if( !pacer.tick( tick, life_respawnable, think ) ) {
+					if( !pacer.tick( tick, sdk::LIFE_RESPAWNABLE, think ) ) {
 						// held: the game never runs it on orange's clock.
 						if( think != -1 )
 							return false;
@@ -201,7 +201,7 @@ namespace p2sr::tests {
 						return false;
 
 					respawned = tick;
-					pacer.thought( life_alive, think );
+					pacer.thought( sdk::LIFE_ALIVE, think );
 				}
 
 				if( respawned != 1000 + ahead + 120 - spawn_lead_ticks )
@@ -220,18 +220,18 @@ namespace p2sr::tests {
 			// the lead; a think the respawn sets again is held again.
 			SpawnPacer   pacer;
 			std::int32_t think = 50;
-			if( !pacer.tick( 100, life_respawnable, think ) || pacer.think_tick( ) != 106 )
+			if( !pacer.tick( 100, sdk::LIFE_RESPAWNABLE, think ) || pacer.think_tick( ) != 106 )
 				return false;
 
 			think = 300;
-			pacer.thought( life_respawnable, think );
+			pacer.thought( sdk::LIFE_RESPAWNABLE, think );
 
 			if( think != -1 || pacer.held_think( ) != 300 )
 				return false;
 
 			// alive, the partner's own think is left alone.
 			think = 400;
-			return !pacer.tick( 101, life_alive, think ) && think == 400 && pacer.held_think( ) == 0;
+			return !pacer.tick( 101, sdk::LIFE_ALIVE, think ) && think == 400 && pacer.held_think( ) == 0;
 		}
 
 		// how PhysicsSimulate is told to run the oldest commands only.
@@ -248,7 +248,7 @@ namespace p2sr::tests {
 
 		// what one host drop came to.
 		struct spawn_drop_t {
-			bool         m_ok{ true };
+			bool         m_passed{ true };
 			std::int32_t m_announced{ };  // the tick the schedule went out
 			std::int32_t m_respawned{ };  // the server tick of the respawn
 			std::int32_t m_landed{ };     // the server tick of the landing
@@ -271,10 +271,10 @@ namespace p2sr::tests {
 			void run_alive( ) {
 				for( std::int32_t tick = 880; tick < 900; ++tick ) {
 					std::int32_t think = -1;
-					m_pacer.tick( tick, life_alive, think );
-					m_pacer.announce( tick, life_alive );
+					m_pacer.tick( tick, sdk::LIFE_ALIVE, think );
+					m_pacer.announce( tick, sdk::LIFE_ALIVE );
 					bool paused{ };
-					m_drop.m_ok = m_drop.m_ok && m_pacer.command( true, m_tick_base, paused ) &&
+					m_drop.m_passed = m_drop.m_passed && m_pacer.command( true, m_tick_base, paused ) &&
 					              !m_pacer.simulate( tick, 1, true ).m_hold;
 					m_pacer.ran( tick, m_next_command++, true, ++m_tick_base );
 				}
@@ -295,7 +295,7 @@ namespace p2sr::tests {
 					bool paused = true;
 					if( !m_pacer.command( true, m_tick_base, paused ) || paused ||
 					    ( m_ran_in_drop == 0 && m_tick_base != m_drop.m_respawned + spawn_lead_ticks ) )
-						m_drop.m_ok = false;
+						m_drop.m_passed = false;
 
 					++m_tick_base;
 					const bool landed = ++m_ran_in_drop >= drop_commands;
@@ -313,12 +313,12 @@ namespace p2sr::tests {
 
 			// dead at tick 900, its respawn set for tick 1010 on its clock.
 			std::int32_t think = 1010;
-			std::uint8_t life  = life_respawnable;
+			std::uint8_t life  = sdk::LIFE_RESPAWNABLE;
 
 			for( std::int32_t tick = 900, index = 0; tick < 1200 && !server.m_drop.m_landed; ++tick, ++index ) {
 				// the respawn.
 				if( server.m_pacer.tick( tick, life, think ) ) {
-					life = life_alive;
+					life = sdk::LIFE_ALIVE;
 					server.m_pacer.thought( life, think );
 					server.m_drop.m_respawned = tick;
 					server.m_tick_base        = 0;
@@ -337,10 +337,10 @@ namespace p2sr::tests {
 				// held until the start, then one a tick: the buffer from the
 				// dead time keeps it fed.
 				if( server.m_drop.m_respawned && tick >= server.m_drop.m_respawned && run != 1 )
-					server.m_drop.m_ok = false;
+					server.m_drop.m_passed = false;
 
 				if( !server.m_drop.m_respawned && run != 0 )
-					server.m_drop.m_ok = false;
+					server.m_drop.m_passed = false;
 
 				server.run_commands( tick, run );
 			}
@@ -353,12 +353,12 @@ namespace p2sr::tests {
 		bool pause_stops_pacing( ) {
 			SpawnPacer   pacer;
 			std::int32_t think = -1;
-			pacer.tick( 10, life_alive, think );
+			pacer.tick( 10, sdk::LIFE_ALIVE, think );
 			pacer.ran( 10, 40, true, 50 );
 			think = 200;
-			pacer.tick( 11, life_respawnable, think );
+			pacer.tick( 11, sdk::LIFE_RESPAWNABLE, think );
 
-			if( !pacer.announce( 11, life_respawnable ) )
+			if( !pacer.announce( 11, sdk::LIFE_RESPAWNABLE ) )
 				return false;
 
 			pacer.sent( true );
@@ -374,18 +374,18 @@ namespace p2sr::tests {
 		bool unsent_schedule_paces_nothing( ) {
 			SpawnPacer   late;
 			std::int32_t think = -1;
-			late.tick( 10, life_alive, think );
+			late.tick( 10, sdk::LIFE_ALIVE, think );
 			late.ran( 10, 40, true, 50 );
 			think = 18;
-			late.tick( 11, life_respawnable, think );
+			late.tick( 11, sdk::LIFE_RESPAWNABLE, think );
 
-			if( late.announce( 11, life_respawnable ) )
+			if( late.announce( 11, sdk::LIFE_RESPAWNABLE ) )
 				return false;
 
 			think = 200;
-			late.tick( 12, life_respawnable, think );
+			late.tick( 12, sdk::LIFE_RESPAWNABLE, think );
 
-			if( !late.announce( 12, life_respawnable ) )
+			if( !late.announce( 12, sdk::LIFE_RESPAWNABLE ) )
 				return false;
 
 			late.sent( false );
@@ -393,7 +393,7 @@ namespace p2sr::tests {
 			if( late.pacing( ) || late.simulate( 13, 3, true ).m_hold )
 				return false;
 
-			late.announce( 13, life_respawnable );
+			late.announce( 13, sdk::LIFE_RESPAWNABLE );
 			late.sent( true );
 			late.reset( );
 
@@ -410,7 +410,7 @@ namespace p2sr::tests {
 			     { std::pair{ steady, std::size( steady ) }, std::pair{ bursty, std::size( bursty ) },
 			       std::pair{ gaps, std::size( gaps ) } } ) {
 				const spawn_drop_t drop = run_spawn_drop( bursts, count );
-				if( !drop.m_ok || drop.m_announced != 900 || drop.m_first != 520 ||
+				if( !drop.m_passed || drop.m_announced != 900 || drop.m_first != 520 ||
 				    drop.m_respawned != 1010 - spawn_lead_ticks || drop.m_drop_ticks != 71 ||
 				    drop.m_landed != drop.m_respawned + 71 )
 					return false;

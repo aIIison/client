@@ -23,4 +23,9 @@ namespace p2sr::sdk {
 	    "66 0F 2F 0D ? ? ? ? 77 08 [1: F3 0F]",
 	};
 
+	// how far it is from the end of [1: ] to that store.
+	constexpr std::uint8_t frametime_store_distance( ) noexcept {
+		return os::linux_build ? 6 : 16;
+	}
+
 }

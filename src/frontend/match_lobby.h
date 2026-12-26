@@ -44,27 +44,9 @@ namespace p2sr {
 			coop_fn_t         m_coop;  // may be null
 		};
 
-		static constexpr std::size_t max_invites{ 8 };
-
-		// Portal 2's Steam app ID.
-		static constexpr std::uint32_t portal2_app_id{ 620 };
-
-		// Steam's number for a friend (k_EFriendRelationshipFriend).
-		static constexpr int friend_relationship{ 3 };
-
-		// Steam's LobbyInvite_t: who invites, to which lobby, and for which game (a CGameID).
-		struct steam_invite_t {
-			std::uint64_t m_from;
-			std::uint64_t m_lobby;
-			std::uint64_t m_game;
-		};
-
-		// whether this CGameID is Portal 2's.
-		static bool portal2_game( std::uint64_t game ) noexcept;
-
 		// why an invite isn't listed, or null for one that is: for Portal 2, to a Steam lobby, from a
 		// friend. relationship is Steam's EFriendRelationship of the sender.
-		static const char* invite_refusal( const steam_invite_t& invite, int relationship ) noexcept;
+		static const char* invite_refusal( const sdk::LobbyInvite_t& invite, int relationship ) noexcept;
 
 		MatchLobby( ) = default;
 		~MatchLobby( );
@@ -255,7 +237,7 @@ namespace p2sr {
 		// Steam's side (match_lobby_steam.cpp).
 		void connect_steam( );
 		void disconnect_steam( );
-		void on_invite( const steam_invite_t& invite );
+		void on_invite( const sdk::LobbyInvite_t& invite );
 
 		sources_t        m_sources{ };
 		std::atomic_bool m_enabled{ true };

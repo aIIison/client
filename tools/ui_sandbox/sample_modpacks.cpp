@@ -2,9 +2,9 @@
 
 #include "callback.h"
 #include "blake3.h"
+#include "files.h"
 
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <system_error>
 
@@ -26,15 +26,13 @@ namespace p2sr::sandbox {
 			return folder;
 		}
 
-		bool write_file( const char* path, const char* text ) {
+		bool write_sample( const char* path, const char* text ) {
 			const std::filesystem::path file = std::filesystem::u8path( user_data( ) ) / "modpacks" /
 			                                   std::filesystem::u8path( path );
 			std::error_code error;
 			std::filesystem::create_directories( file.parent_path( ), error );
-			std::ofstream out( file, std::ios::binary );
-			out << text;
 
-			return static_cast< bool >( out );
+			return write_file( file.u8string( ), text );
 		}
 	}
 
@@ -72,7 +70,7 @@ namespace p2sr::sandbox {
 
 		// write each, stopping at the first that fails.
 		for( const auto& [ path, contents ] : files ) {
-			if( !write_file( path, contents ) )
+			if( !write_sample( path, contents ) )
 				return false;
 		}
 

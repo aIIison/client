@@ -43,7 +43,6 @@ namespace p2sr::sandbox {
 
 		// the menu's actions: Settings opens the settings screen, the mode switch fires mode_changed, the rest say
 		// what they would do.
-		bool        say( const char* format, const char* name );
 		bool        resume( const char* map );
 		bool        open( const char* screen );
 		bool        open_chamber( const char* map );

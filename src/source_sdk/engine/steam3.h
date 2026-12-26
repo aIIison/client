@@ -11,6 +11,12 @@
 // how the engine takes Steam's answer that a player isn't let in (docs/re/server_fixes.md).
 namespace p2sr::sdk {
 
+	// EDenyReason: the server lost its Steam connection, got an error on it, or Steam didn't answer in time
+	// (steamclientpublic.h).
+	inline constexpr std::int32_t k_EDenySteamConnectionLost{ 11 };
+	inline constexpr std::int32_t k_EDenySteamConnectionError{ 12 };
+	inline constexpr std::int32_t k_EDenySteamResponseTimedOut{ 13 };
+
 	// the public Steam API's callback for a client a server's Steam denied.
 	struct ClientGameServerDeny_t {
 		std::uint32_t m_uAppID;

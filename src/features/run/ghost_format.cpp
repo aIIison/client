@@ -1,6 +1,9 @@
 #include "run/ghost.h"
+
+#include "bytes.h"
 #include "maths.h"
 #include "text.h"
+#include "vector_maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,29 +22,15 @@ namespace p2sr::ghost {
 		constexpr std::uint32_t ducked_bit{ 1 };
 		constexpr std::uint32_t airborne_bit{ 2 };
 
-		// fixed-width little-endian fields, the same bytes on every OS.
-		void put_u32( std::string& out, std::uint32_t value ) {
-			for( int shift = 0; shift < 32; shift += 8 )
-				out.push_back( static_cast< char >( ( value >> shift ) & 0xFF ) );
-		}
-
+		// numbers are little-endian, so the file is the same bytes on every OS.
 		void put_f32( std::string& out, float value ) {
 			std::uint32_t bits{ };
 			std::memcpy( &bits, &value, sizeof( bits ) );
 			put_u32( out, bits );
 		}
 
-		std::uint32_t get_u32( const std::string& in, std::size_t at ) noexcept {
-			std::uint32_t value = 0;
-
-			for( int index = 3; index >= 0; --index )
-				value = ( value << 8 ) | static_cast< std::uint8_t >( in[ at + static_cast< std::size_t >( index ) ] );
-
-			return value;
-		}
-
 		float get_f32( const std::string& in, std::size_t at ) noexcept {
-			const std::uint32_t bits = get_u32( in, at );
+			const std::uint32_t bits = u32_at( in, at );
 			float               value{ };
 			std::memcpy( &value, &bits, sizeof( value ) );
 
@@ -62,10 +51,6 @@ namespace p2sr::ghost {
 
 			copy_text( out, width, in.data( ) + at );
 			return true;
-		}
-
-		float lerp( float a, float b, float fraction ) noexcept {
-			return a + ( b - a ) * fraction;
 		}
 	}
 
@@ -99,82 +84,110 @@ namespace p2sr::ghost {
 		return out;
 	}
 
+	// -- reading one --
+
+	namespace {
+		// a sample's bytes: version 1's have no flags.
+		std::size_t sample_step( std::uint32_t version ) noexcept {
+			return version > 1 ? sample_size : sample_size - 4;
+		}
+
+		// what comes before the samples: the format's version, whose run it is, its times and how many samples follow.
+		bool read_header( const std::string& bytes, std::uint32_t& version, ghost_header_t& header, std::uint32_t& count,
+		                  std::string& error ) {
+			// is it a ghost file at all?
+			if( bytes.size( ) < header_size || std::memcmp( bytes.data( ), magic, sizeof( magic ) ) != 0 ) {
+				error = "not a ghost file";
+				return false;
+			}
+
+			// one this client reads?
+			std::size_t at = sizeof( magic );
+			version        = u32_at( bytes, at );
+			at += 4;
+
+			if( version == 0 || version > format_version ) {
+				error = "ghost format " + std::to_string( version ) + " is newer than this client reads";
+				return false;
+			}
+
+			// whose run it is.
+			const std::uint32_t source = u32_at( bytes, at );
+			at += 4;
+
+			if( source > static_cast< std::uint32_t >( ghost_source_t::demo ) ) {
+				error = "unknown ghost source " + std::to_string( source );
+				return false;
+			}
+
+			header.m_source = static_cast< ghost_source_t >( source );
+
+			if( !get_text( bytes, at, max_store_map, header.m_map ) ||
+			    !get_text( bytes, at + max_store_map, max_store_category, header.m_category ) ) {
+				error = "a damaged map or category name";
+				return false;
+			}
+
+			// its times and how many samples follow.
+			at += max_store_map + max_store_category;
+			header.m_interval_per_tick = get_f32( bytes, at );
+			header.m_ticks             = static_cast< std::int32_t >( u32_at( bytes, at + 4 ) );
+			count                      = u32_at( bytes, at + 8 );
+
+			if( !std::isfinite( header.m_interval_per_tick ) || header.m_interval_per_tick <= 0.0f ||
+			    header.m_ticks < 0 ) {
+				error = "a damaged tick interval or time";
+				return false;
+			}
+
+			return true;
+		}
+
+		// the samples, whose ticks only go up.
+		bool read_samples( const std::string& bytes, std::uint32_t version, std::vector< sample_t >& samples ) {
+			const std::size_t step = sample_step( version );
+			std::size_t       at   = header_size;
+
+			for( std::size_t index = 0; index < samples.size( ); ++index, at += step ) {
+				sample_t& sample  = samples[ index ];
+				sample.m_tick     = static_cast< std::int32_t >( u32_at( bytes, at ) );
+				sample.m_position = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
+				sample.m_angles   = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
+
+				const std::uint32_t flags = version > 1 ? u32_at( bytes, at + 28 ) : 0;
+				sample.m_ducked           = ( flags & ducked_bit ) != 0;
+				sample.m_airborne         = ( flags & airborne_bit ) != 0;
+
+				if( index > 0 && sample.m_tick <= samples[ index - 1 ].m_tick )
+					return false;
+			}
+
+			return true;
+		}
+	}
+
 	bool read_ghost( const std::string& bytes, ghost_header_t& header, std::vector< sample_t >& samples,
 	                 std::string& error ) {
 		header = { };
 		samples.clear( );
 
-		// is it a ghost file at all?
-		if( bytes.size( ) < header_size || std::memcmp( bytes.data( ), magic, sizeof( magic ) ) != 0 ) {
-			error = "not a ghost file";
+		std::uint32_t version{ };
+		std::uint32_t count{ };
+		if( !read_header( bytes, version, header, count, error ) )
 			return false;
-		}
 
-		// one this client reads?
-		std::size_t         at      = sizeof( magic );
-		const std::uint32_t version = get_u32( bytes, at );
-		at += 4;
-
-		if( version == 0 || version > format_version ) {
-			error = "ghost format " + std::to_string( version ) + " is newer than this client reads";
-			return false;
-		}
-
-		// whose run it is.
-		const std::uint32_t source = get_u32( bytes, at );
-		at += 4;
-
-		if( source > static_cast< std::uint32_t >( ghost_source_t::demo ) ) {
-			error = "unknown ghost source " + std::to_string( source );
-			return false;
-		}
-
-		header.m_source = static_cast< ghost_source_t >( source );
-
-		if( !get_text( bytes, at, max_store_map, header.m_map ) ||
-		    !get_text( bytes, at + max_store_map, max_store_category, header.m_category ) ) {
-			error = "a damaged map or category name";
-			return false;
-		}
-
-		// its times and how many samples follow.
-		at += max_store_map + max_store_category;
-		header.m_interval_per_tick = get_f32( bytes, at );
-		header.m_ticks             = static_cast< std::int32_t >( get_u32( bytes, at + 4 ) );
-		const std::uint32_t count  = get_u32( bytes, at + 8 );
-		at += 12;
-
-		if( !std::isfinite( header.m_interval_per_tick ) || header.m_interval_per_tick <= 0.0f || header.m_ticks < 0 ) {
-			error = "a damaged tick interval or time";
-			return false;
-		}
-
-		// version 1 has no flags: its samples stand.
-		const std::size_t step = version > 1 ? sample_size : sample_size - 4;
-		if( count > max_samples || bytes.size( ) != header_size + static_cast< std::size_t >( count ) * step ) {
+		const std::size_t samples_size = static_cast< std::size_t >( count ) * sample_step( version );
+		if( count > max_samples || bytes.size( ) != header_size + samples_size ) {
 			error = "the file's size doesn't match its sample count";
 			return false;
 		}
 
-		// the samples, whose ticks only go up.
 		samples.resize( count );
+		if( !read_samples( bytes, version, samples ) ) {
+			error = "sample ticks go backwards";
+			samples.clear( );
 
-		for( std::uint32_t index = 0; index < count; ++index, at += step ) {
-			sample_t& sample  = samples[ index ];
-			sample.m_tick     = static_cast< std::int32_t >( get_u32( bytes, at ) );
-			sample.m_position = { get_f32( bytes, at + 4 ), get_f32( bytes, at + 8 ), get_f32( bytes, at + 12 ) };
-			sample.m_angles   = { get_f32( bytes, at + 16 ), get_f32( bytes, at + 20 ), get_f32( bytes, at + 24 ) };
-
-			const std::uint32_t flags = version > 1 ? get_u32( bytes, at + 28 ) : 0;
-			sample.m_ducked           = ( flags & ducked_bit ) != 0;
-			sample.m_airborne         = ( flags & airborne_bit ) != 0;
-
-			if( index > 0 && sample.m_tick <= samples[ index - 1 ].m_tick ) {
-				error = "sample ticks go backwards";
-				samples.clear( );
-
-				return false;
-			}
+			return false;
 		}
 
 		return true;
@@ -236,9 +249,7 @@ namespace p2sr::ghost {
 		const sample_t& to = samples[ cursor + 1 ];
 		const float     fraction =
 		    static_cast< float >( ( tick - from.m_tick ) / static_cast< double >( to.m_tick - from.m_tick ) );
-		position = { lerp( from.m_position.m_x, to.m_position.m_x, fraction ),
-		             lerp( from.m_position.m_y, to.m_position.m_y, fraction ),
-		             lerp( from.m_position.m_z, to.m_position.m_z, fraction ) };
+		position = between( from.m_position, to.m_position, fraction );
 		angles   = { lerp_angle( from.m_angles.m_x, to.m_angles.m_x, fraction ),
 		             lerp_angle( from.m_angles.m_y, to.m_angles.m_y, fraction ),
 		             lerp_angle( from.m_angles.m_z, to.m_angles.m_z, fraction ) };
@@ -275,7 +286,7 @@ namespace p2sr::ghost {
 				const float x = samples[ index + 1 ].m_position.m_x - samples[ index ].m_position.m_x;
 				const float y = samples[ index + 1 ].m_position.m_y - samples[ index ].m_position.m_y;
 				if( x * x + y * y >= 1.0f )
-					yaw = std::atan2( y, x ) * 180.0f / pi;
+					yaw = std::atan2( y, x ) * degrees_per_radian;
 			}
 
 			samples[ index ].m_angles = { 0.0f, yaw, 0.0f };

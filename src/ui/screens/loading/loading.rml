@@ -48,7 +48,7 @@
 		}
 
 		.run-time {
-			font-size: 36dp;
+			font-size: 40dp;
 			font-weight: 600;
 			color: #ECEDEF;
 		}
@@ -62,7 +62,7 @@
 		}
 
 		.map-name {
-			font-size: 36dp;
+			font-size: 40dp;
 			font-weight: 600;
 			color: #ECEDEF;
 		}
@@ -98,12 +98,12 @@
 	<div class="column grow main screen-body">
 		<div class="row spread map-row">
 			<div class="column map">
-				<span class="eyebrow" data-if="where != ''">{{ where }}</span>
+				<span class="eyebrow swap" data-class-hidden="where == ''">{{ where }}</span>
 				<span class="map-name">{{ name }}</span>
-				<span class="body-l text-3 map-author" data-if="author != ''">{{ author }}</span>
-				<span class="body-s text-4 mono" data-if="file != ''">{{ file }}</span>
+				<span class="body-l text-3 map-author swap" data-class-hidden="author == ''">{{ author }}</span>
+				<span class="body-s text-4 mono swap" data-class-hidden="file == ''">{{ file }}</span>
 			</div>
-			<div class="column run" data-if="run_time != ''">
+			<div class="column run swap" data-class-hidden="run_time == ''">
 				<span class="eyebrow">Run time</span>
 				<span class="run-time mono">{{ run_time }}</span>
 			</div>

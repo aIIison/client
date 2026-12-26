@@ -160,4 +160,8 @@ namespace p2sr {
 	template < auto... path >
 	inline constexpr auto coop_callback = member_callback< &Client::coop, path... >;
 
+	// one that calls the coop link: link_callback< &coop::Link::send_swap >.
+	template < auto function >
+	inline constexpr auto link_callback = coop_callback< &CoopPart::m_coop_link, function >;
+
 }

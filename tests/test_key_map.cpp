@@ -3,6 +3,7 @@
 #include "game_options/key_map.h"
 #include "game_options_test_support.h"
 #include "game_state.h"
+#include "key_map_test_support.h"
 #include "keyboard_layout_sdl.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
@@ -33,22 +34,6 @@ namespace p2sr::tests {
 		using game_options::map_place_t;
 
 		namespace only_in = settings::only_in;
-
-		// says which check failed.
-		struct named_checks_t {
-			bool m_passed{ true };
-
-			void operator( )( bool passed, const char* what ) {
-				if( !passed )
-					std::printf( "\n  %s\n", what );
-
-				m_passed = m_passed && passed;
-			}
-		};
-
-		std::int32_t key( const char* name ) {
-			return settings::key_named( name );
-		}
 
 		// a made-up game with a runner's keys, and the custom actions with the player somewhere.
 		struct bench_t {
@@ -343,7 +328,7 @@ namespace p2sr::tests {
 			expect( bench.m_model.undo( ) && everything( bench ) == before, "move undone" );
 
 			// Escape takes no job.
-			expect( !editor.swap( key( "f" ), settings::key_escape, cm ), "not Escape" );
+			expect( !editor.swap( key( "f" ), sdk::KEY_ESCAPE, cm ), "not Escape" );
 
 			return expect.m_passed;
 		}
@@ -640,7 +625,7 @@ namespace p2sr::tests {
 			const auto less = labelled( keys, "<" );
 			expect( z && z->m_code == key( "z" ), "Z's code" );
 			expect( z && t && z->m_top == t->m_top && z->m_left > t->m_left, "Z beside T" );
-			expect( less && less->m_code == settings::key_none, "the extra key" );
+			expect( less && less->m_code == sdk::KEY_NONE, "the extra key" );
 
 			// its name, and the code of the key the UI calls `.
 			const std::string name = settings::key_display_name( key( "\\" ) );
@@ -735,7 +720,7 @@ namespace p2sr::tests {
 					const std::int32_t scancode = places.m_typed[ index ];
 					const std::string  name     = "scancode " + std::to_string( scancode );
 
-					expect( code == settings::key_none || captured( layout, scancode, typed ) == code, name.c_str( ) );
+					expect( code == sdk::KEY_NONE || captured( layout, scancode, typed ) == code, name.c_str( ) );
 				}
 			}
 

@@ -60,7 +60,7 @@ namespace p2sr::json {
 	// builds a pretty document, members in the order they are added: two spaces per level, each member or
 	// element on its own line, empty containers as {} and []. the caller keeps the calls balanced and gives every
 	// object member a key( ) first; str( ) is the text once the root value is closed.
-	class writer_t {
+	class Writer {
 	public:
 		void begin_object( );
 		void end_object( );

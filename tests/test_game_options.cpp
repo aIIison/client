@@ -228,7 +228,7 @@ namespace p2sr::tests {
 			// capture, cancel, bind, clear.
 			const std::size_t jump   = model.find( "+jump" );
 			const bool        escape = model.begin_capture( jump ) && row_of( model, "Jump" )->m_capturing &&
-			                    !model.capture_key( settings::key_escape ) && !model.capturing( ) &&
+			                    !model.capture_key( sdk::KEY_ESCAPE ) && !model.capturing( ) &&
 			                    game.m_log.empty( ) && keys_are( model, "+jump", "Space, Wheel Down" );
 
 			// E did Use: it does both now, as one bind, and each row shows the other.
@@ -276,7 +276,7 @@ namespace p2sr::tests {
 			                     game.m_log == "bind \"e\" \"+use\";" &&
 			                     keys_are( model, "+jump", "Space, Wheel Down" ) &&
 			                     !model.remove_key( jump, settings::key_named( "e" ) ) &&
-			                     !model.remove_key( jump, settings::key_none );
+			                     !model.remove_key( jump, sdk::KEY_NONE );
 
 			if( !( cleared && removed ) )
 				std::printf( "\n  cleared=%d removed=%d\n", cleared, removed );

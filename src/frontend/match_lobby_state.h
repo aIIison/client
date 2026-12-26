@@ -7,6 +7,8 @@
 // what the coop lobby knows of the game's match session and of Steam, as plain data without game or Steam
 // types, so a feature may include it. match_lobby.h fills it, and the coop lobby screen shows it.
 namespace p2sr {
+	// how many waiting invites are kept.
+	inline constexpr std::size_t max_invites{ 8 };
 
 	// this game's part in the session.
 	enum class lobby_role_t : std::uint8_t {

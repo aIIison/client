@@ -84,11 +84,6 @@ namespace p2sr::sandbox {
 		constexpr std::size_t finished_count = 16;
 		constexpr std::size_t pb_attempt     = 11;
 
-		std::int32_t ticks( double seconds ) {
-			return static_cast< std::int32_t >(
-			    std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
-		}
-
 		attempt_t attempt( const char* map, attempt_result_t result, std::int32_t ticks, std::int64_t age = 0 ) {
 			attempt_t out{ };
 			copy_text( out.m_map, map );
@@ -419,24 +414,16 @@ namespace p2sr::sandbox {
 		return m_check->start( { member_callback< &SampleChambers::start_chamber >, this, map, nullptr } );
 	}
 
-	bool SampleChambers::say( const char* format, const char* map ) {
-		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), format, map );
-		m_ui.toast( text, toast_t::success );
-
-		return true;
-	}
-
 	bool SampleChambers::start_chamber( const char* map, const char* ) {
-		return say( "The game would start %s in challenge mode now", map );
+		return say( m_ui, "The game would start %s in challenge mode now", map );
 	}
 
 	bool SampleChambers::practice( const char* map ) {
-		return say( "The Practice screen would open at %s now", map );
+		return say( m_ui, "The Practice screen would open at %s now", map );
 	}
 
 	bool SampleChambers::watch( const char* map ) {
-		return say( "The game would play the PB demo of %s now", map );
+		return say( m_ui, "The game would play the PB demo of %s now", map );
 	}
 
 	bool SampleChambers::board( const char* map, cm::board_entry_t& entry ) {
@@ -654,7 +641,7 @@ namespace p2sr::sandbox {
 		if( !picked_row( map, row, runner, picked ) || !picked.m_has_demo[ runner ] )
 			return false;
 
-		return say( "The game would download %s's run and play it now", picked.m_runners[ runner ] );
+		return say( m_ui, "The game would download %s's run and play it now", picked.m_runners[ runner ] );
 	}
 
 	bool SampleChambers::watch_video( const char* map, std::int32_t row, std::int32_t runner ) {
@@ -663,7 +650,7 @@ namespace p2sr::sandbox {
 		if( !picked_row( map, row, runner, picked ) || !picked.m_has_video[ runner ] )
 			return false;
 
-		return say( "The browser would open %s's video now",
+		return say( m_ui, "The browser would open %s's video now",
 		            picked.m_coop ? picked.m_runners[ runner ] : picked.m_name );
 	}
 

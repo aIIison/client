@@ -1,4 +1,4 @@
-// what a SAR setup's cvars, svars and bound effects set in the client.
+#include "player_size.h"
 #include "sar_planner.h"
 
 #include "cfg_text.h"
@@ -10,6 +10,7 @@
 #include <cmath>
 #include <map>
 
+// what a SAR setup's cvars, svars and bound effects set in the client.
 namespace p2sr::sar_import {
 	namespace {
 		// a command or cvar effect as the line that does it.
@@ -86,12 +87,12 @@ namespace p2sr::sar_import {
 
 		// Slow walk has no row of its own, only its key: its step
 		// makes a bind (one_row) and is no plain change.
-		const bool walk_speed = name == "cl_forwardspeed" || name == "cl_backspeed" || name == "cl_sidespeed";
+		const bool walk_cvar = name == "cl_forwardspeed" || name == "cl_backspeed" || name == "cl_sidespeed";
 
-		if( walk_speed && numeric ) {
-			out.push_back( { { step_kind_t::setting, slow_walk_row, number < normal_speed ? "1" : "0" }, false } );
+		if( walk_cvar && numeric ) {
+			out.push_back( { { step_kind_t::setting, slow_walk_row, number < walk_speed ? "1" : "0" }, false } );
 
-			if( number < normal_speed && number >= 0.0 )
+			if( number < walk_speed && number >= 0.0 )
 				out.push_back(
 				    { { step_kind_t::setting, slow_speed_row, settings::value_text( std::round( number ) ) }, true } );
 
@@ -153,6 +154,20 @@ namespace p2sr::sar_import {
 		return true;
 	}
 
+	// a key bound to another command, as a step of the client's.
+	void Planner::add_rebind( const effect_t& effect, outcome_t& out ) {
+		const std::int32_t code = settings::key_named( effect.m_name.c_str( ) );
+		if( code == sdk::KEY_NONE ) {
+			if( out.m_unmapped.empty( ) )
+				out.m_unmapped = "It binds " + effect.m_name + ", a key the client doesn't know.";
+
+			return;
+		}
+
+		const step_t remap{ step_kind_t::key_remap, settings::engine_key_name( code ), trim( effect.m_value ) };
+		merge_steps( { { remap, false } }, out );
+	}
+
 	// a press's effects as the client's steps; the same row set twice
 	// (mat_ambient_light_r, _g and _b) counts once.
 	outcome_t Planner::outcome_of( const std::vector< effect_t >& effects ) const {
@@ -162,17 +177,7 @@ namespace p2sr::sar_import {
 		for( const effect_t& effect : effects ) {
 			// a bind the alias makes: a key to another command, while it lasts.
 			if( effect.m_kind == effect_t::kind_t::rebind ) {
-				const std::int32_t code = settings::key_named( effect.m_name.c_str( ) );
-				if( code == settings::key_none ) {
-					if( out.m_unmapped.empty( ) )
-						out.m_unmapped = "It binds " + effect.m_name + ", a key the client doesn't know.";
-
-					continue;
-				}
-
-				merge_steps( { { { step_kind_t::key_remap, settings::engine_key_name( code ), trim( effect.m_value ) },
-				                 false } },
-				             out );
+				add_rebind( effect, out );
 				continue;
 			}
 
@@ -190,12 +195,15 @@ namespace p2sr::sar_import {
 
 			// a command: held, let go of, one of SAR's, or a plain game command.
 			if( effect.m_kind == effect_t::kind_t::command ) {
+				const bool own_name    = starts_with( effect.m_name, "sar_" ) || starts_with( effect.m_name, "svar_" );
+				const bool sar_command = own_name || starts_with( effect.m_name, "ghost_" ) ||
+				                         starts_with( effect.m_name, "cond" );
+
 				if( effect.m_name[ 0 ] == '+' )
 					out.m_presses.push_back( effect.m_name );
 				else if( effect.m_name[ 0 ] == '-' )
 					out.m_releases.push_back( effect.m_name );
-				else if( starts_with( effect.m_name, "sar_" ) || starts_with( effect.m_name, "svar_" ) ||
-				         starts_with( effect.m_name, "ghost_" ) || starts_with( effect.m_name, "cond" ) )
+				else if( sar_command )
 					out.m_unmapped = "Runs a SAR command the client has nothing like (" + effect.m_name + ").";
 				else if( !cvar_with_more( effect, out ) )
 					out.m_commands.push_back( line );
@@ -225,6 +233,14 @@ namespace p2sr::sar_import {
 		return out;
 	}
 
+	// a cvar without a row: the review says why. srconfigs' own are only counted.
+	void Planner::skip_line( const cvar_line_t& line, const std::string& why ) {
+		if( line.m_srconfigs )
+			++m_srconfigs_skipped;
+		else
+			skip( line.m_name + " " + line.m_value, why, origin_text( line.m_origin ) );
+	}
+
 	void Planner::plan_cvars( ) {
 		std::map< std::string, bool > kept;
 
@@ -243,15 +259,7 @@ namespace p2sr::sar_import {
 			std::string             why;
 
 			if( !map_cvar( line.m_name, line.m_value, steps, why ) ) {
-				if( !line.m_srconfigs ) {
-					if( !sar )
-						why = "Only SAR set this, and SAR doesn't run any more; the client has no row for it.";
-
-					skip( line.m_name + " " + line.m_value, why, origin_text( line.m_origin ) );
-				}
-				else
-					++m_srconfigs_skipped;
-
+				skip_line( line, sar ? why : "Only SAR set this, and SAR doesn't run any more; the client has no row for it." );
 				continue;
 			}
 
@@ -314,8 +322,10 @@ namespace p2sr::sar_import {
 
 			// a number kept in the row's range, or else on and off.
 			std::string text = number != 0.0 ? "1" : "0";
-			if( known.m_number )
-				text = settings::value_text( std::clamp( std::round( number ), found->m_minimum, found->m_maximum ) );
+			if( known.m_number ) {
+				const double kept = std::clamp( std::round( number ), found->m_minimum, found->m_maximum );
+				text              = settings::value_text( kept );
+			}
 
 			setting_change_t change;
 

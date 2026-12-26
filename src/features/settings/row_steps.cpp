@@ -13,7 +13,7 @@ namespace p2sr::settings {
 
 		// every row whose automatic steps don't suit it.
 		constexpr row_policy_t row_policies[]{
-		    // Settings
+		    // Settings.
 		    { "feature_crosshair_pixels", fixed_steps( 1.0 ) },
 		    { "feature_partner_view_fps", listed_steps( frame_rates ) },
 		    { "feature_shadow_depth_fps", listed_steps( frame_rates ) },
@@ -36,10 +36,10 @@ namespace p2sr::settings {
 		    { "game_options.viewmodel_fov", fixed_steps( 1.0 ) },
 		    { "game_options.fps_max", listed_steps( frame_rates ) },
 
-		    // game options, as they show: percents in whole percents
+		    // game options, as they show: percents in whole percents.
 		    { "mat_viewportscale", fixed_steps( 5.0 ) },
 		    { "mat_monitorgamma", fixed_steps( 0.1 ) },
-		    { "r_intensity", fixed_steps( 0.1 ) },
+		    { "p2sr_intensity", fixed_steps( 0.1 ) },
 		    { "fps_max", listed_steps( frame_rates ) },
 		    { "cl_fov", fixed_steps( 1.0 ) },
 		    { "cl_viewmodelfov", fixed_steps( 1.0 ) },

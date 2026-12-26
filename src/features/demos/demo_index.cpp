@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "config.h"
 #include "demo_rows.h"
+#include "find_or_add.h"
 #include "text.h"
 #include "ticks.h"
 #include "run/timer.h"
@@ -22,10 +23,10 @@ namespace p2sr::demos {
 			if( ticks < 0 )
 				return "reset";
 
-			const auto centi     = ticks_to_centiseconds( ticks, interval_per_tick );
-			const auto minutes   = static_cast< unsigned >( centi / 6000 > 9999 ? 9999 : centi / 6000 );
-			const auto seconds   = static_cast< unsigned >( centi / 100 % 60 );
-			const auto hundredth = static_cast< unsigned >( centi % 100 );
+			const auto centiseconds = ticks_to_centiseconds( ticks, interval_per_tick );
+			const auto minutes      = static_cast< unsigned >( centiseconds / 6000 > 9999 ? 9999 : centiseconds / 6000 );
+			const auto seconds      = static_cast< unsigned >( centiseconds / 100 % 60 );
+			const auto hundredth    = static_cast< unsigned >( centiseconds % 100 );
 
 			char time[ 24 ]{ };
 
@@ -57,18 +58,14 @@ namespace p2sr::demos {
 	}
 
 	std::string attempt_stamp( std::int64_t unix_time, std::int32_t ticks, float interval_per_tick ) {
-		// the day, rounded down before 1970 too, and the seconds since it began.
-		const std::int64_t days    = ( unix_time >= 0 ? unix_time : unix_time - 86399 ) / 86400;
-		const std::int64_t seconds = unix_time - days * 86400;
-
-		int      year{ };
-		unsigned month{ }, day{ };
-		civil_date( days, year, month, day );
+		const utc_t moment  = utc( unix_time );
+		const auto  hours   = static_cast< unsigned >( moment.m_seconds / seconds_per_hour );
+		const auto  minutes = static_cast< unsigned >( moment.m_seconds / 60 % 60 );
+		const auto  seconds = static_cast< unsigned >( moment.m_seconds % 60 );
 
 		char stamp[ 32 ]{ };
-		std::snprintf( stamp, sizeof( stamp ), "%04d%02u%02u-%02u%02u%02u", year, month, day,
-		               static_cast< unsigned >( seconds / 3600 ), static_cast< unsigned >( seconds / 60 % 60 ),
-		               static_cast< unsigned >( seconds % 60 ) );
+		std::snprintf( stamp, sizeof( stamp ), "%04d%02u%02u-%02u%02u%02u", moment.m_year, moment.m_month, moment.m_day,
+		               hours, minutes, seconds );
 
 		return std::string( stamp ) + "_" + time_name( ticks, interval_per_tick );
 	}
@@ -116,11 +113,7 @@ namespace p2sr::demos {
 
 		// nothing in it may make another folder.
 		for( char& character : id ) {
-			const char lower  = lowercase( character );
-			const bool letter = lower >= 'a' && lower <= 'z';
-			const bool digit  = character >= '0' && character <= '9';
-
-			if( !letter && !digit && character != '-' )
+			if( !letter_or_digit( character ) && character != '-' )
 				character = '_';
 		}
 
@@ -143,23 +136,6 @@ namespace p2sr::demos {
 	// -- reading a name --
 
 	namespace {
-		// the number a part of a name is; -1 for anything else.
-		std::int32_t number_at( const std::string& name, std::size_t at, std::size_t length ) noexcept {
-			if( length == 0 || length > 8 || at + length > name.size( ) )
-				return -1;
-
-			std::int32_t number = 0;
-
-			for( std::size_t place = at; place < at + length; ++place ) {
-				if( !decimal_digit( name[ place ] ) )
-					return -1;
-
-				number = number * 10 + ( name[ place ] - '0' );
-			}
-
-			return number;
-		}
-
 		// "20261225-031800" as the clock had it; -1 for anything else.
 		std::int64_t read_start( const std::string& name, std::size_t at ) noexcept {
 			const std::int32_t date = number_at( name, at, 8 );
@@ -172,9 +148,9 @@ namespace p2sr::demos {
 			const auto day   = static_cast< unsigned >( date % 100 );
 
 			const std::int64_t days    = civil_days( date / 10000, month, day );
-			const std::int64_t seconds = time / 10000 * 3600 + time / 100 % 100 * 60 + time % 100;
+			const std::int64_t seconds = time / 10000 * seconds_per_hour + time / 100 % 100 * 60 + time % 100;
 
-			return days * 86400 + seconds;
+			return days * seconds_per_day + seconds;
 		}
 
 		// "9-42" or "1-35-13" in ticks, -1 for "reset". false for anything else.
@@ -391,24 +367,19 @@ namespace p2sr::demos {
 		constexpr const char* name{ "demos_keep" };
 		constexpr double      fallback{ 100.0 };
 
-		setting_id_t keep = config.find( name );
+		setting_info_t info{ };
+		info.m_name        = name;
+		info.m_owner       = "client";
+		info.m_section     = "Demos";
+		info.m_label       = "Demos to keep";
+		info.m_description = "The oldest past this many are deleted, PBs never. 0 keeps all. A full run counts as one.";
 
-		if( keep == invalid_setting ) {
-			setting_info_t info{ };
-			info.m_name        = name;
-			info.m_owner       = "client";
-			info.m_section     = "Demos";
-			info.m_label       = "Demos to keep";
-			info.m_description = "The oldest past this many are deleted, PBs never. 0 keeps all. A full run counts as one.";
+		info.m_type    = setting_type_t::integer;
+		info.m_default = fallback;
+		info.m_minimum = 0.0;
+		info.m_maximum = 100000.0;
 
-			info.m_type    = setting_type_t::integer;
-			info.m_default = fallback;
-			info.m_minimum = 0.0;
-			info.m_maximum = 100000.0;
-
-			keep = config.add( info );
-		}
-
+		const setting_id_t keep = find_or_add( config, info );
 		return keep == invalid_setting ? static_cast< std::size_t >( fallback )
 		                               : static_cast< std::size_t >( config.integer( keep ) );
 	}

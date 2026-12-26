@@ -1,4 +1,5 @@
 #include "address.h"
+#include "callback.h"
 #include "client/hud.h"
 #include "client/shadow_manager.h"
 #include "client/split_screen.h"
@@ -37,7 +38,7 @@ namespace p2sr::tests {
 			static constexpr std::size_t name{ 0x500 };
 			static constexpr std::size_t reference{ 0x520 };
 
-			std::vector< std::uint8_t > bytes = std::vector< std::uint8_t >( 0x600, x86::int3 );
+			std::vector< std::uint8_t > m_bytes = std::vector< std::uint8_t >( 0x600, x86::int3 );
 
 			fov_image_t( ) {
 				const std::uint8_t construct_bytes[]{ 0xf6, 0x05, 0, 0, 0, 0, 0x01, 0x75, 0x16,
@@ -46,24 +47,24 @@ namespace p2sr::tests {
 				const std::uint8_t write_bytes[]{ 0x8b, 0x0d, 0, 0, 0, 0, 0x8b, 0x11, 0xf3,
 				                                  0x0f, 0x10, 0x45, 0xf8, 0x8b, 0x42, 0x08, 0x83, 0xc4,
 				                                  0x14, 0xf3, 0x0f, 0x11, 0x04, 0x24, 0xff, 0xd0 };
-				std::memcpy( &bytes[ construct ], construct_bytes, sizeof( construct_bytes ) );
-				std::memcpy( &bytes[ write ], write_bytes, sizeof( write_bytes ) );
-				std::memcpy( &bytes[ name ], "cl_fov", 7 );
+				std::memcpy( &m_bytes[ construct ], construct_bytes, sizeof( construct_bytes ) );
+				std::memcpy( &m_bytes[ write ], write_bytes, sizeof( write_bytes ) );
+				std::memcpy( &m_bytes[ name ], "cl_fov", 7 );
 				put( construct + 17, address( name ) );
 				put( construct + 22, address( reference ) );
 				put( write + 2, address( reference ) );
 			}
 
 			std::uintptr_t address( std::size_t offset ) const noexcept {
-				return reinterpret_cast< std::uintptr_t >( bytes.data( ) + offset );
+				return reinterpret_cast< std::uintptr_t >( m_bytes.data( ) + offset );
 			}
 
 			void put( std::size_t offset, std::uintptr_t value ) noexcept {
-				std::memcpy( &bytes[ offset ], &value, sizeof( value ) );
+				std::memcpy( &m_bytes[ offset ], &value, sizeof( value ) );
 			}
 
 			Address find( const cvar_write_t& wanted ) const noexcept {
-				return cvar_write_call( bytes.data( ), bytes.data( ), bytes.data( ) + bytes.size( ), wanted );
+				return cvar_write_call( m_bytes.data( ), m_bytes.data( ), m_bytes.data( ) + m_bytes.size( ), wanted );
 			}
 		};
 
@@ -108,31 +109,20 @@ namespace p2sr::tests {
 		// the patch swaps the call for as many bytes, on both OSes.
 		bool write_patch_holds( held_cvar_t cvar ) {
 			std::vector< std::uint8_t > original;
-			std::vector< std::uint8_t > skip;
-			if( !cvar_write_patch( held_write( cvar, false ), original, skip ) ||
-			    original != std::vector< std::uint8_t >{ x86::operand_group, x86::call_eax } ||
-			    skip != std::vector< std::uint8_t >{ x86::pop_eax, x86::nop } )
+			if( !cvar_write_patch( held_write( cvar, false ), skipped_call( false ), original ) ||
+			    original != std::vector< std::uint8_t >{ x86::operand_group, x86::call_eax } )
 				return false;
 
-			return cvar_write_patch( held_write( cvar, true ), original, skip ) &&
-			       original == std::vector< std::uint8_t >{ x86::operand_group, x86::call_edx_disp, 4 } &&
-			       skip == std::vector< std::uint8_t >{ x86::nop, x86::nop, x86::nop };
+			return cvar_write_patch( held_write( cvar, true ), skipped_call( true ), original ) &&
+			       original == std::vector< std::uint8_t >{ x86::operand_group, x86::call_edx_disp, 4 };
 		}
 
-		// bytes of another length than the call, or a wildcard in them, are refused.
+		// bytes of another length than the call are refused.
 		bool wrong_skips_refused( ) {
 			std::vector< std::uint8_t > original;
-			std::vector< std::uint8_t > skip;
 
-			for( const char* const wrong : { "90 90 90", "90", "58 ?" } ) {
-				cvar_write_t write = fov_write( );
-				write.m_skip       = wrong;
-
-				if( cvar_write_patch( write, original, skip ) )
-					return false;
-			}
-
-			return true;
+			return !cvar_write_patch( fov_write( ), { x86::nop, x86::nop, x86::nop }, original ) &&
+			       !cvar_write_patch( fov_write( ), { x86::nop }, original );
 		}
 
 		// the write is found in the copy.
@@ -147,9 +137,9 @@ namespace p2sr::tests {
 				// another ConVarRef built in the same copy (cl_viewmodelfov,
 				// fov_desired on Linux) is passed over for the one named cl_fov.
 				fov_image_t image;
-				std::memcpy( &image.bytes[ fov_image_t::construct + 0x60 ], &image.bytes[ fov_image_t::construct ],
+				std::memcpy( &image.m_bytes[ fov_image_t::construct + 0x60 ], &image.m_bytes[ fov_image_t::construct ],
 				             27 );
-				std::memcpy( &image.bytes[ fov_image_t::name + 0x10 ], "cl_viewmodelfov", 16 );
+				std::memcpy( &image.m_bytes[ fov_image_t::name + 0x10 ], "cl_viewmodelfov", 16 );
 				image.put( fov_image_t::construct + 0x60 + 17, image.address( fov_image_t::name + 0x10 ) );
 
 				if( image.find( write ).as< std::uintptr_t >( ) != image.address( fov_image_t::write + 24 ) )
@@ -165,7 +155,7 @@ namespace p2sr::tests {
 			{
 				// another cvar's ref.
 				fov_image_t image;
-				std::memcpy( &image.bytes[ fov_image_t::name ], "cl_fob", 7 );
+				std::memcpy( &image.m_bytes[ fov_image_t::name ], "cl_fob", 7 );
 
 				if( image.find( write ) )
 					return false;
@@ -183,7 +173,7 @@ namespace p2sr::tests {
 			{
 				// a second write in the copy: which one is cl_fov's is unknown.
 				fov_image_t image;
-				std::memcpy( &image.bytes[ fov_image_t::write + 0x80 ], &image.bytes[ fov_image_t::write ], 26 );
+				std::memcpy( &image.m_bytes[ fov_image_t::write + 0x80 ], &image.m_bytes[ fov_image_t::write ], 26 );
 
 				if( image.find( write ) )
 					return false;
@@ -267,7 +257,7 @@ namespace p2sr::tests {
 			{
 				// no construction named cl_viewmodelfov.
 				viewmodel_image_t image;
-				std::memcpy( &image.bytes[ viewmodel_image_t::viewmodel_name ], "cl_viewmodelfob", 16 );
+				std::memcpy( &image.m_bytes[ viewmodel_image_t::viewmodel_name ], "cl_viewmodelfob", 16 );
 
 				if( image.find( write ) )
 					return false;
@@ -378,8 +368,8 @@ namespace p2sr::tests {
 
 		// what the two viewmodel rows told the client.
 		struct viewmodel_client_t {
-			int sway{ -1 };
-			int shadow{ -1 };
+			int m_sway{ -1 };
+			int m_shadow{ -1 };
 		};
 
 		// keeps the viewmodel rows' values.
@@ -387,26 +377,25 @@ namespace p2sr::tests {
 			auto& self = *static_cast< viewmodel_client_t* >( context );
 
 			if( which == feature_t::no_weapon_sway )
-				self.sway = value;
+				self.m_sway = value;
 			else if( which == feature_t::no_viewmodel_shadow )
-				self.shadow = value;
+				self.m_shadow = value;
 		}
 
 		// what the entry patch refuses, and the one byte it swaps.
 		bool entry_patch_edges( ) {
-			std::vector< std::uint8_t > original, patched;
+			const std::vector< std::uint8_t > short_return{ x86::ret };
+			const std::vector< std::uint8_t > long_return{ x86::ret_imm16, 12, 0 };
+			std::vector< std::uint8_t >       original;
 
 			// no signature, no bytes, too long or wildcarded: refused. the marks in one don't count.
-			if( signature_patch( nullptr, 0, "C3", original, patched ) ||
-			    signature_patch( "55 8B", 0, "", original, patched ) ||
-			    signature_patch( "55", 0, "C2 0C 00", original, patched ) ||
-			    signature_patch( "55 ? EC", 0, "C2 0C 00", original, patched ) || !original.empty( ) ||
-			    !patched.empty( ) || !signature_patch( "[1: 55 8B] EC", 0, "C3", original, patched ) ||
-			    original != std::vector< std::uint8_t >{ x86::push_ebp } ||
-			    patched != std::vector< std::uint8_t >{ x86::ret } )
+			if( signature_patch( nullptr, 0, short_return, original ) || signature_patch( "55 8B", 0, { }, original ) ||
+			    signature_patch( "55", 0, long_return, original ) ||
+			    signature_patch( "55 ? EC", 0, long_return, original ) || !original.empty( ) )
 				return false;
 
-			return true;
+			return signature_patch( "[1: 55 8B] EC", 0, short_return, original ) &&
+			       original == std::vector< std::uint8_t >{ x86::push_ebp };
 		}
 
 		// which shadow receivers are skipped, and when the view model is restored.
@@ -459,25 +448,25 @@ namespace p2sr::tests {
 			       std::strcmp( first->m_label, "No weapon sway" ) == 0 &&
 			       std::strcmp( second->m_section, "Portal gun" ) == 0 &&
 			       std::strcmp( second->m_label, "No shadows on the portal gun" ) == 0 && !config.toggle( sway ) &&
-			       !config.toggle( shadow ) && client.sway == 0 && client.shadow == 0 &&
+			       !config.toggle( shadow ) && client.m_sway == 0 && client.m_shadow == 0 &&
 			       config.find( "feature_fix_viewmodel" ) == invalid_setting ) )
 				return false;
 
 			// no note under either row.
 			char sway_note[ 128 ]{ };
 			char shadow_note[ 128 ]{ };
-			if( !( !settings::FeatureSettings::row_state( &rows, sway, sway_note, sizeof( sway_note ) ) &&
+			if( !( !rows.row_state( sway, sway_note, sizeof( sway_note ) ) &&
 			       sway_note[ 0 ] == 0 &&
-			       !settings::FeatureSettings::row_state( &rows, shadow, shadow_note, sizeof( shadow_note ) ) &&
+			       !rows.row_state( shadow, shadow_note, sizeof( shadow_note ) ) &&
 			       shadow_note[ 0 ] == 0 ) )
 				return false;
 
 			// the switches.
 			settings::SettingsModel model( config );
-			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &rows );
 
-			return model.toggle( sway ) && client.sway == 1 && model.toggle( shadow ) && client.shadow == 1 &&
-			       model.toggle( sway ) && client.sway == 0;
+			return model.toggle( sway ) && client.m_sway == 1 && model.toggle( shadow ) && client.m_shadow == 1 &&
+			       model.toggle( sway ) && client.m_sway == 0;
 		}
 
 		// the settings rows, against a client of their own.

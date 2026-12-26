@@ -158,6 +158,8 @@ namespace p2sr::modpacks {
 		void print( print_fn_t print, void* context ) const;
 
 	private:
+		// modpacks_apply.cpp: putting the picked modpacks into the running game and taking them out.
+
 		std::ptrdiff_t place_of( const std::string& name ) const;  // in the player's order
 		void           save_order( );
 		void           changed( );

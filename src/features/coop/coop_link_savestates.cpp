@@ -30,7 +30,7 @@ namespace p2sr::coop {
 		}
 	}
 
-	// ---- the words -----------------------------------------------------------------
+	// -- the words --
 
 	const char* savestate_news_name( coop_savestate_news_t news ) noexcept {
 		switch( news ) {
@@ -106,7 +106,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- both sides ----------------------------------------------------------------
+	// -- both sides --
 
 	const char* Link::savestate_problem( ) const {
 		if( !m_sources.m_events )
@@ -164,7 +164,7 @@ namespace p2sr::coop {
 		m_partner_split_count = kept.m_partner_split_count;
 	}
 
-	// ---- the host ------------------------------------------------------------------
+	// -- the host --
 
 	bool Link::savestate_done( bool load, std::size_t slot ) {
 		if( !m_sources.m_events || slot < 1 || slot > max_savestate_slot )
@@ -239,7 +239,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- the guest -----------------------------------------------------------------
+	// -- the guest --
 
 	bool Link::request_savestate( const savestate_request_t& request ) {
 		if( !m_sources.m_events || !m_sources.m_ask || !connected( coop_role_t::guest ) )

@@ -8,7 +8,7 @@
 // the <map>.triggers.json format: reading a set, writing one, and finding the set for a map.
 namespace p2sr::triggers {
 	namespace {
-		// ---- reading ----
+		// -- reading --
 
 		bool read_string( const json::value_t& object, const char* key, std::string& out, bool required,
 		                  std::string& error ) {
@@ -244,7 +244,7 @@ namespace p2sr::triggers {
 			return true;
 		}
 
-		// ---- writing ----
+		// -- writing --
 
 		std::string vector_text( const vector_t& vector ) {
 			return "[ " + format_decimal( vector.m_x ) + ", " + format_decimal( vector.m_y ) + ", " +

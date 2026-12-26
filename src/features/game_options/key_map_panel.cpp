@@ -1,4 +1,3 @@
-// what the chosen key does: its jobs, each with an x and its rare options under More, and Add another.
 #include "key_map_screen.h"
 
 #include "settings/settings_keys.h"
@@ -7,6 +6,7 @@
 #include <algorithm>
 #include <iterator>
 
+// what the chosen key does: its jobs, each with an x and its rare options under More, and Add another.
 namespace p2sr::game_options {
 	namespace {
 		using custom_actions::mode_t;
@@ -56,9 +56,9 @@ namespace p2sr::game_options {
 
 		if( place( ) != map_place_t::everywhere )
 			title = in_place( place( ) );
-		if( chosen_code( ) == settings::key_escape )
+		if( chosen_code( ) == sdk::KEY_ESCAPE )
 			title = "opens the menu";
-		if( chosen_code( ) == settings::key_none )
+		if( chosen_code( ) == sdk::KEY_NONE )
 			title = "Pick a key";
 
 		copy_text( m_key_name, short_key_name( chosen_code( ) ) );
@@ -89,7 +89,7 @@ namespace p2sr::game_options {
 		if( action[ 0 ] )
 			return action;
 
-		if( chosen_code( ) == settings::key_none )
+		if( chosen_code( ) == sdk::KEY_NONE )
 			return "Click a key or press it, then click what it should do. Or click an action first, then press its "
 			       "key.";
 		if( place( ) != map_place_t::everywhere )

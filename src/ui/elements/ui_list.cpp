@@ -1,5 +1,7 @@
 #include "ui_list.h"
+
 #include <RmlUi/Core/Log.h>
+
 #include <algorithm>
 #include <cstring>
 

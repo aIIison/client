@@ -3,6 +3,8 @@
 #include "steam/steam_api.h"
 #include "steam/steam_ugc.h"
 
+#include <cstdint>
+
 // the functions of Steam's library that the Workshop page works with.
 namespace p2sr::workshop {
 	// Steam's functions, as its library exports them. tests pass their own.
@@ -53,4 +55,10 @@ namespace p2sr::workshop {
 
 	// whether the ones are there that the page can't do without.
 	bool found_all( const steam_functions_t& steam ) noexcept;
+
+	// the question is over, and invalid from now on: Steam forgets what it had for it. nothing without one.
+	void drop_query( const steam_functions_t& steam, std::uint64_t& query );
+
+	// whether an answer about one item has it.
+	bool has_item( const sdk::SteamUGCQueryCompleted_t* answer ) noexcept;
 }

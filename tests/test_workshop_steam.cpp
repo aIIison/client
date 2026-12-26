@@ -15,7 +15,6 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -83,7 +82,7 @@ namespace p2sr::tests {
 			}
 
 			// a page of the items there are, of total ones.
-			bool answer_list( std::uint32_t total, std::int32_t result = sdk::result_ok ) {
+			bool answer_list( std::uint32_t total, std::int32_t result = sdk::k_EResultOK ) {
 				sdk::SteamUGCQueryCompleted_t list{ };
 				list.m_eResult                = result;
 				list.m_unNumResultsReturned   = static_cast< std::uint32_t >( m_items.size( ) );
@@ -149,7 +148,7 @@ namespace p2sr::tests {
 		bool read_statistic( sdk::ISteamUGC*, std::uint64_t, std::uint32_t, std::int32_t statistic, std::uint64_t* value ) {
 			*value = 4200;
 
-			return statistic == sdk::subscription_count;
+			return statistic == sdk::k_EItemStatistic_NumSubscriptions;
 		}
 
 		steam_functions_t fake_functions( ) {
@@ -216,7 +215,7 @@ namespace p2sr::tests {
 		sdk::SteamUGCDetails_t make_item( std::uint64_t item ) {
 			sdk::SteamUGCDetails_t details{ };
 			details.m_nPublishedFileId = item;
-			details.m_eResult          = sdk::result_ok;
+			details.m_eResult          = sdk::k_EResultOK;
 			details.m_nConsumerAppID   = sdk::portal2_app;
 			details.m_hFile            = item + 1000;
 			details.m_ulSteamIDOwner   = 5;
@@ -310,9 +309,9 @@ namespace p2sr::tests {
 			sdk::SteamUGCDetails_t banned     = make_item( 5 );
 			banned.m_bBanned                  = true;
 			sdk::SteamUGCDetails_t collection = make_item( 6 );
-			collection.m_eFileType            = 2;
+			collection.m_eFileType            = sdk::k_EWorkshopFileTypeCollection;
 			sdk::SteamUGCDetails_t no_file    = make_item( 7 );
-			no_file.m_hFile                   = sdk::no_ugc_handle;
+			no_file.m_hFile                   = sdk::k_UGCHandleInvalid;
 			sdk::SteamUGCDetails_t other_game = make_item( 8 );
 			other_game.m_nConsumerAppID       = 440;
 			sdk::SteamUGCDetails_t deleted    = make_item( 9 );
@@ -380,7 +379,7 @@ namespace p2sr::tests {
 			check( g_steam.log( ).find( "page 2" ) != std::string::npos );
 
 			// it fails, and isn't asked for again until the player moves on.
-			g_steam.answer_list( 0, 2 );
+			g_steam.answer_list( 0, sdk::k_EResultFail );
 			rig.frame( );
 			rig.frame( );
 			check( g_steam.log( ).find( "page" ) == std::string::npos && rig.m_screen.map_count( ) == 3 );
@@ -405,12 +404,12 @@ namespace p2sr::tests {
 			check( text_is( screen.note( ), "Steam didn't answer." ) && g_steam.m_waiting.empty( ) );
 
 			screen.key( ui_key::r );
-			g_steam.answer_list( 0, 15 );
+			g_steam.answer_list( 0, sdk::k_EResultAccessDenied );
 			rig.frame( );
 			check( text_is( screen.note( ), "Steam didn't give the list (error 15)." ) );
 
 			screen.key( ui_key::r );
-			g_steam.answer_list( 0, 84 );
+			g_steam.answer_list( 0, sdk::k_EResultRateLimitExceeded );
 			rig.frame( );
 			check( text_is( screen.note( ), "Steam got too many questions. Try again in a minute." ) );
 
@@ -459,7 +458,7 @@ namespace p2sr::tests {
 			screen.key( ui_key::s );
 			screen.key( ui_key::s );
 			check( g_steam.log( ) == "subscribe 1;" && !screen.card( ).m_subscribed );
-			g_steam.answer( sdk::RemoteStorageSubscribePublishedFileResult_t{ sdk::result_ok, 1 } );
+			g_steam.answer( sdk::RemoteStorageSubscribePublishedFileResult_t{ sdk::k_EResultOK, 1 } );
 			check( screen.card( ).m_subscribed );
 
 			// refused, it stays as it was.
@@ -471,7 +470,7 @@ namespace p2sr::tests {
 			// voting.
 			screen.key( ui_key::t, true );
 			check( g_steam.log( ) == "down 1;" && screen.card( ).m_vote == 0 );
-			g_steam.answer( sdk::SetUserItemVoteResult_t{ 1, sdk::result_ok, false } );
+			g_steam.answer( sdk::SetUserItemVoteResult_t{ 1, sdk::k_EResultOK, false } );
 			check( screen.card( ).m_vote == static_cast< std::int32_t >( vote_t::down ) );
 
 			// one that is never answered doesn't block the next.
@@ -491,7 +490,7 @@ namespace p2sr::tests {
 				return false;
 
 			checks_t check;
-			g_steam.answer( sdk::GetUserItemVoteResult_t{ 1, sdk::result_ok, true, false, false } );
+			g_steam.answer( sdk::GetUserItemVoteResult_t{ 1, sdk::k_EResultOK, true, false, false } );
 			check( rig.m_screen.card( ).m_vote == static_cast< std::int32_t >( vote_t::up ) );
 
 			rig.m_screen.key( ui_key::down );
@@ -531,10 +530,9 @@ namespace p2sr::tests {
 			const TempFolder folder{ "workshop_names" };
 
 			for( const char* number : { "1001", "1002", "2003" } ) {
-				const auto path = std::filesystem::u8path( folder.path( ) ) / "maps/workshop" / number;
-				std::filesystem::create_directories( path );
-				std::ofstream{ path / "map.bsp", std::ios::binary } << map_text( "{\n\"classname\" \"info_player_start\"\n}\n" );
-				std::ofstream{ path / ( std::string( "thumb" ) + ( number + 3 ) + ".jpg" ) } << "picture";
+				const std::string path = folder.file( "maps/workshop/" ) + number;
+				put_file( path + "/map.bsp", map_text( "{\n\"classname\" \"info_player_start\"\n}\n" ) );
+				put_file( path + "/thumb" + ( number + 3 ) + ".jpg", "picture" );
 			}
 
 			rig_t rig;
@@ -557,7 +555,7 @@ namespace p2sr::tests {
 			check( g_steam.log( ).find( "items 3;send;" ) != std::string::npos && rig.m_here.maps( )[ 0 ].m_name == "Map 1" );
 
 			// a failure is left alone until the page is opened again.
-			g_steam.answer_list( 0, 16 );
+			g_steam.answer_list( 0, sdk::k_EResultTimeout );
 			rig.m_lists.tick( 0.0f );
 			rig.m_lists.tick( 0.0f );
 			check( g_steam.log( ).empty( ) && g_steam.m_open_queries == 0 );

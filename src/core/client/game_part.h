@@ -113,7 +113,7 @@ namespace p2sr {
 		std::uint32_t      m_latency_frames{ };
 		const sdk::ConVar* m_mat_vsync{ };  // follow_window_vsync's, once the engine has it
 
-		// the display adjustments are mat_monitorgamma, mat_viewportscale and r_intensity under Vulkan; their
+		// the display adjustments are mat_monitorgamma, mat_viewportscale and p2sr_intensity under Vulkan; their
 		// passes run from the render hook's Present.
 		RenderHook                     m_render;
 		DisplayAdjustments             m_display;
@@ -123,7 +123,7 @@ namespace p2sr {
 
 		// p2sr_trace.
 		std::unique_ptr< FrameMetrics > m_frame_metrics;   // the frame trace
-		MouseMessageCount               m_mouse_messages;  // counts into the frame trace while it runs
+		os::MouseMessageCount           m_mouse_messages;  // counts into the frame trace while it runs
 
 		// the front-end trims.
 		HideStockMenu    m_hide_stock_menu;

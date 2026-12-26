@@ -89,7 +89,7 @@
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
 					<span class="col-time lead pending" data-class-empty="!row.has_pb"><span class="late">{{ row.pb }}</span><span class="pending-text">—</span></span>
-					<span class="col-time pending"><span class="late">{{ row.world_record }}</span><span class="pending-text">—</span></span>
+					<span class="col-time pending" data-class-empty="row.world_record == '—'"><span class="late">{{ row.world_record }}</span><span class="pending-text">—</span></span>
 					<span class="col-count col-gap pending" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap"><span class="late">{{ row.gap }}</span><span class="pending-text">—</span></span>
 					<span class="col-count">{{ row.attempts }}</span>
 				</div>
@@ -115,8 +115,8 @@
 			<span class="hint swap" data-class-hidden="!has_board"><span class="kbd">B</span>Board</span>
 			<span class="hint"><span class="kbd">Tab</span>Run settings and board</span>
 			<span class="hint"><span class="kbd">G</span>Ghost</span>
-			<span class="hint"><span class="kbd">C</span>vs PB or WR</span>
-			<span class="hint"><span class="kbd">Ctrl F</span>Search</span>
+			<span class="hint"><span class="kbd">C</span>Compare with PB or WR</span>
+			<span class="hint"><span class="kbd">Ctrl+F</span>Search</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 		<div class="hints swap" data-class-hidden="panel_focus &lt; 0">

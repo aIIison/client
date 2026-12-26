@@ -1,4 +1,3 @@
-// the key map's words: what each key does in a place, what differs there, and everything a key can do.
 #include "key_map.h"
 
 #include "challenge_mode/cm_model.h"
@@ -11,6 +10,7 @@
 #include <cstring>
 #include <iterator>
 
+// the key map's words: what each key does in a place, what differs there, and everything a key can do.
 namespace p2sr::game_options {
 	namespace {
 		struct place_row_t {
@@ -102,9 +102,7 @@ namespace p2sr::game_options {
 				return false;
 
 			const std::string rest = name.substr( label.size( ) );
-
-			return rest.empty( ) ||
-			       ( rest[ 0 ] == ' ' && rest.size( ) > 1 && rest.find_first_not_of( "0123456789", 1 ) == rest.npos );
+			return rest.empty( ) || ( rest[ 0 ] == ' ' && all_digits( rest.substr( 1 ) ) );
 		}
 
 		// a place's name on a key, which is small: "CM", "Coop", "Map".
@@ -454,6 +452,20 @@ namespace p2sr::game_options {
 	}
 
 	namespace {
+		// is it one of those the filter shows?
+		bool passes( const map_action_t& action, map_filter_t filter ) noexcept {
+			switch( filter ) {
+			case map_filter_t::all:
+				return true;
+			case map_filter_t::no_key:
+				return action.m_keys.empty( );
+			case map_filter_t::used_twice:
+				return action.m_keys.size( ) > 1;
+			}
+
+			return false;
+		}
+
 		// by its name, or by the whole name of a key it is on.
 		bool found_by( const map_action_t& action, const char* query ) {
 			if( contains_without_case( action.m_name.m_label.c_str( ), query ) )
@@ -490,11 +502,7 @@ namespace p2sr::game_options {
 
 			found.m_description = row.m_description;
 
-			const bool wanted = filter == map_filter_t::all ||
-			                    ( filter == map_filter_t::no_key && found.m_keys.empty( ) ) ||
-			                    ( filter == map_filter_t::used_twice && found.m_keys.size( ) > 1 );
-
-			if( wanted && found_by( found, query ) )
+			if( passes( found, filter ) && found_by( found, query ) )
 				actions.push_back( std::move( found ) );
 		}
 

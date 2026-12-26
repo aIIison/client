@@ -2,6 +2,7 @@
 
 #include "address.h"
 #include "image.h"
+#include "memory_page.h"
 #include "os.h"
 #include "pattern.h"
 
@@ -117,7 +118,7 @@ namespace p2sr {
 			if( !( *this ) || !function )
 				return nullptr;
 
-			constexpr std::size_t per_page = 0x1000 / sizeof( std::uintptr_t );
+			constexpr std::size_t per_page = os::page_bytes / sizeof( std::uintptr_t );
 			const auto            target   = function.as< std::uintptr_t >( );
 			auto*                 begin    = m_base.as< std::uintptr_t* >( );
 			const std::size_t     count    = m_size / sizeof( std::uintptr_t );

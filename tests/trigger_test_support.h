@@ -3,13 +3,10 @@
 #include "test_support.h"
 #include "text.h"
 #include "triggers/triggers.h"
-#include "world/world_view.h"
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -38,12 +35,11 @@ namespace p2sr::tests {
 	}
 
 	inline std::size_t count_lines( const std::string& text, const char* start ) {
-		std::istringstream stream( text );
-		std::string        line;
-		std::size_t        count = 0;
+		std::size_t position{ };
+		std::size_t count{ };
 
-		while( std::getline( stream, line ) )
-			count += line.rfind( start, 0 ) == 0;
+		while( position < text.size( ) )
+			count += next_line( text, position ).rfind( start, 0 ) == 0;
 
 		return count;
 	}
@@ -147,15 +143,5 @@ namespace p2sr::tests {
 		set.m_rules.push_back( rule_of( name, kind, action ) );
 
 		return set.m_rules.back( );
-	}
-
-	// test_engine.cpp's camera: at (10, 20, 30) looking along +x, 90
-	// degrees wide, near 4 and far 4096, on a 1280 x 720 screen.
-	inline view_matrix_t camera( ) {
-		const float near_plane = 4.0f, far_plane = 4096.0f;
-		const float a = far_plane / ( far_plane - near_plane ),
-		            b = -near_plane * far_plane / ( far_plane - near_plane );
-
-		return { { { 0, -1, 0, 20 }, { 0, 0, 1, -30 }, { a, 0, 0, -10 * a + b }, { 1, 0, 0, -10 } } };
 	}
 }

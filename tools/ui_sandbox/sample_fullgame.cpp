@@ -1,5 +1,7 @@
 #include "sample_fullgame.h"
 
+#include "sandbox_common.h"
+
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -59,30 +61,14 @@ namespace p2sr::sandbox {
 
 		// a run 2.32 behind after Portal Carousel, now in Portal Gun.
 		m_state.m_interval_per_tick = default_interval_per_tick;
-		play( "sp_a1_intro1", 100, 100 + 21150 );
-		play( "sp_a1_intro2", 0, 1657 );
+		play_map( m_events, m_state, m_frame, "sp_a1_intro1", 100, 100 + 21150 );
+		play_map( m_events, m_state, m_frame, "sp_a1_intro2", 0, 1657 );
 		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "sp_a1_intro3" );
 		m_events.dispatch( map_loaded_event_t{ m_state.m_map } );
 		m_events.dispatch( level_start_event_t{ m_state.m_map, 0 } );
 		m_state.m_tick = 0;
 
 		return true;
-	}
-
-	void SampleFullgame::play( const char* map, std::int32_t from, std::int32_t to ) {
-		// the map loads and the level starts.
-		std::snprintf( m_state.m_map, sizeof( m_state.m_map ), "%s", map );
-		m_events.dispatch( map_loaded_event_t{ map } );
-		m_events.dispatch( level_start_event_t{ map, from } );
-
-		if( from > 0 )
-			m_events.dispatch(
-			    entity_input_event_t{ "camera_intro", "point_viewcontrol", "TeleportToView", "", from } );
-
-		// then it is played to the end.
-		m_state.m_tick = to;
-		m_events.dispatch( frame_event_t{ ++m_frame, 1.0f / 60.0f, &m_state } );
-		m_events.dispatch( level_end_event_t{ map, to } );
 	}
 
 	void SampleFullgame::tick( ) {

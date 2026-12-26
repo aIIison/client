@@ -1,5 +1,6 @@
 #include "game_options/key_map_screen.h"
 #include "game_options_test_support.h"
+#include "key_map_test_support.h"
 #include "screen_input.h"
 #include "settings/keyboard.h"
 #include "settings/settings_keys.h"
@@ -8,7 +9,6 @@
 #include "ui.h"
 
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -21,10 +21,6 @@ namespace p2sr::tests {
 
 		namespace map_control = game_options::map_control;
 
-		std::int32_t key( const char* name ) {
-			return settings::key_named( name );
-		}
-
 		// the map over a made-up game with two keys, as the page keeps it.
 		struct map_page_t {
 			fake_game_t                   m_game;
@@ -33,7 +29,7 @@ namespace p2sr::tests {
 			Ui                            m_ui;
 			KeyMapScreen                  m_map{ m_model };
 			std::uint32_t                 m_edited{ };  // the action its editor opened for
-			bool                          m_passed{ true };
+			named_checks_t                m_check;
 
 			map_page_t( ) {
 				m_game.m_binds = { { key( "f" ), "+use" }, { key( "SPACE" ), "+jump" } };
@@ -52,16 +48,9 @@ namespace p2sr::tests {
 					static_cast< map_page_t* >( context )->m_edited = action;
 				};
 
-				expect( m_map.install( m_ui, page ), "installed" );
+				m_check( m_map.install( m_ui, page ), "installed" );
 				m_map.opened( );
 				m_map.publish( );
-			}
-
-			void expect( bool passed, const char* what ) {
-				if( !passed )
-					std::printf( "\n  %s\n", what );
-
-				m_passed = m_passed && passed;
 			}
 
 			void press( std::int32_t pressed, int times = 1 ) {
@@ -99,30 +88,30 @@ namespace p2sr::tests {
 			// a key goes to itself, Tab to challenge mode.
 			page.press( ui_key::f );
 			page.press( ui_key::tab, 3 );
-			page.expect( map.chosen_code( ) == key( "f" ), "F chosen" );
-			page.expect( map.place( ) == map_place_t::challenge_mode, "in challenge mode" );
+			page.m_check( map.chosen_code( ) == key( "f" ), "F chosen" );
+			page.m_check( map.place( ) == map_place_t::challenge_mode, "in challenge mode" );
 
 			// Enter goes to the list, on what it does now: Use, with Zoom under it.
 			page.press( ui_key::enter );
 			page.press( ui_key::down );
 			page.press( ui_key::enter );
-			page.expect( page.chosen_job( ) == "Zoom", "zooms in challenge mode" );
-			page.expect( page.bound( "f" ) == "+use", "the bind stays" );
-			page.expect( std::string{ page.m_model.undo_text( ) } == "F does Zoom instead of Use in challenge mode",
+			page.m_check( page.chosen_job( ) == "Zoom", "zooms in challenge mode" );
+			page.m_check( page.bound( "f" ) == "+use", "the bind stays" );
+			page.m_check( std::string{ page.m_model.undo_text( ) } == "F does Zoom instead of Use in challenge mode",
 			             "says what it replaced" );
 
 			// Delete takes it off, Undo puts it back.
 			page.press( ui_key::del );
-			page.expect( page.chosen_job( ) == "Use", "cleared" );
-			page.expect( page.m_model.undo( ), "undone" );
+			page.m_check( page.chosen_job( ) == "Use", "cleared" );
+			page.m_check( page.m_model.undo( ), "undone" );
 			map.publish( );
-			page.expect( page.chosen_job( ) == "Zoom", "back" );
+			page.m_check( page.chosen_job( ) == "Zoom", "back" );
 
 			// everywhere the key does what it did.
 			page.press( ui_key::tab, 3 );
-			page.expect( map.place( ) == map_place_t::everywhere && page.chosen_job( ) == "Use", "Use everywhere" );
+			page.m_check( map.place( ) == map_place_t::everywhere && page.chosen_job( ) == "Use", "Use everywhere" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// the job that is changed stays open, and the map stays where it shows.
@@ -139,18 +128,18 @@ namespace p2sr::tests {
 			map.select_key( key( "f" ) );
 			map.act( job + map_control::open );
 			map.act( job + blue_chip );
-			page.expect( page.bound( "f" ).empty( ), "no bind left" );
-			page.expect( map.job_count( ) == 1 && map.jobs( )[ 0 ].m_open, "still open" );
-			page.expect( std::strcmp( map.jobs( )[ 0 ].m_place, "Blue" ) == 0, "only for Blue" );
+			page.m_check( page.bound( "f" ).empty( ), "no bind left" );
+			page.m_check( map.job_count( ) == 1 && map.jobs( )[ 0 ].m_open, "still open" );
+			page.m_check( std::strcmp( map.jobs( )[ 0 ].m_place, "Blue" ) == 0, "only for Blue" );
 
 			// a toggle there.
 			map.act( job + toggle );
-			page.expect( map.jobs( )[ 0 ].m_open && map.jobs( )[ 0 ].m_mode == 1, "a toggle" );
+			page.m_check( map.jobs( )[ 0 ].m_open && map.jobs( )[ 0 ].m_mode == 1, "a toggle" );
 
 			// off its place it is a bind again.
 			map.act( job + toggle + 1 );
 			map.act( job + blue_chip );
-			page.expect( page.bound( "f" ) == "+use", "bound again" );
+			page.m_check( page.bound( "f" ) == "+use", "bound again" );
 
 			// letters find a map, and Enter takes the first.
 			map.act( job + map_control::maps );
@@ -158,15 +147,15 @@ namespace p2sr::tests {
 			page.press( ui_key::o );
 			page.press( ui_key::o );
 			page.press( ui_key::enter );
-			page.expect( page.m_actions.actions( )[ 0 ].m_place.m_maps.size( ) == 1, "only on one map" );
+			page.m_check( page.m_actions.actions( )[ 0 ].m_place.m_maps.size( ) == 1, "only on one map" );
 
 			// step by step it is as it was.
 			while( page.m_model.undo( ) )
 				map.publish( );
 
-			page.expect( page.bound( "f" ) == "+use" && page.m_actions.actions( ).empty( ), "all undone" );
+			page.m_check( page.bound( "f" ) == "+use" && page.m_actions.actions( ).empty( ), "all undone" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		std::size_t index_of( const KeyMapScreen& map, const char* name ) {
@@ -184,21 +173,21 @@ namespace p2sr::tests {
 
 			map.drag_key( index_of( map, "F" ) );
 			map.drop( index_of( map, "Space" ) );
-			page.expect( page.bound( "f" ) == "+jump" && page.bound( "SPACE" ) == "+use", "swapped by the mouse" );
-			page.expect( map.chosen_code( ) == key( "SPACE" ), "goes where the key went" );
+			page.m_check( page.bound( "f" ) == "+jump" && page.bound( "SPACE" ) == "+use", "swapped by the mouse" );
+			page.m_check( map.chosen_code( ) == key( "SPACE" ), "goes where the key went" );
 
 			// it waits, and Esc changes nothing.
 			map.act( map_control::swap );
-			page.expect( map.waiting( ), "waits" );
-			map.captured( settings::key_escape );
-			page.expect( !map.waiting( ) && page.bound( "SPACE" ) == "+use", "cancelled" );
+			page.m_check( map.waiting( ), "waits" );
+			map.captured( sdk::KEY_ESCAPE );
+			page.m_check( !map.waiting( ) && page.bound( "SPACE" ) == "+use", "cancelled" );
 
 			map.act( map_control::swap );
 			map.captured( key( "g" ) );
-			page.expect( page.bound( "g" ) == "+use" && page.bound( "SPACE" ).empty( ), "moved" );
-			page.expect( map.chosen_code( ) == key( "g" ), "goes along" );
+			page.m_check( page.bound( "g" ) == "+use" && page.bound( "SPACE" ).empty( ), "moved" );
+			page.m_check( map.chosen_code( ) == key( "g" ), "goes along" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// with a key chosen, a click on an action puts it there at once, instead of what it did.
@@ -208,27 +197,27 @@ namespace p2sr::tests {
 
 			map.click_key( index_of( map, "F" ) );
 			map.click_action( page.action( "+duck" ) );
-			page.expect( page.bound( "f" ) == "+duck" && page.chosen_job( ) == "Duck", "ducks instead" );
-			page.expect( map.keys( )[ map.chosen( ) ].m_flash != 0, "lights up" );
+			page.m_check( page.bound( "f" ) == "+duck" && page.chosen_job( ) == "Duck", "ducks instead" );
+			page.m_check( map.keys( )[ map.chosen( ) ].m_flash != 0, "lights up" );
 
 			// beside it with Add another, once.
 			map.act( map_control::add );
 			map.click_action( page.action( "+use" ) );
-			page.expect( page.bound( "f" ) == "+duck; +use", "both" );
+			page.m_check( page.bound( "f" ) == "+duck; +use", "both" );
 			map.click_action( page.action( "+jump" ) );
-			page.expect( page.bound( "f" ) == "+jump", "instead again" );
-			page.expect( page.bound( "SPACE" ) == "+jump", "its other key keeps it" );
+			page.m_check( page.bound( "f" ) == "+jump", "instead again" );
+			page.m_check( page.bound( "SPACE" ) == "+jump", "its other key keeps it" );
 
 			// the x of its job.
 			map.act( map_control::job_stride + map_control::remove );
-			page.expect( page.bound( "f" ).empty( ) && map.job_count( ) == 0, "removed" );
+			page.m_check( page.bound( "f" ).empty( ) && map.job_count( ) == 0, "removed" );
 
 			// step by step it is as it was.
 			while( page.m_model.undo( ) )
 				map.publish( );
-			page.expect( page.bound( "f" ) == "+use", "all undone" );
+			page.m_check( page.bound( "f" ) == "+use", "all undone" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// under a place, the x of what the key does everywhere only holds it back there.
@@ -239,14 +228,14 @@ namespace p2sr::tests {
 			map.select_key( key( "f" ) );
 			map.set_place( static_cast< std::int32_t >( map_place_t::challenge_mode ) );
 			map.act( map_control::job_stride + map_control::remove );
-			page.expect( page.chosen_job( ) == "Nothing", "nothing in challenge mode" );
-			page.expect( page.bound( "f" ) == "+use", "the bind stays" );
+			page.m_check( page.chosen_job( ) == "Nothing", "nothing in challenge mode" );
+			page.m_check( page.bound( "f" ) == "+use", "the bind stays" );
 
 			// its usual action there again is no job of its own.
 			map.click_action( page.action( "+use" ) );
-			page.expect( page.chosen_job( ) == "Use" && page.m_actions.actions( ).empty( ), "the usual one again" );
+			page.m_check( page.chosen_job( ) == "Use" && page.m_actions.actions( ).empty( ), "the usual one again" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// without a key chosen an action asks for one, and so does its key box with one: a press, or a click on the
@@ -256,17 +245,17 @@ namespace p2sr::tests {
 			KeyMapScreen& map = page.m_map;
 
 			map.click_action( page.action( "+forward" ) );
-			page.expect( map.waiting( ), "waits for a key" );
+			page.m_check( map.waiting( ), "waits for a key" );
 			map.captured( key( "i" ) );
-			page.expect( page.bound( "i" ) == "+forward" && map.chosen_code( ) == key( "i" ), "on I" );
+			page.m_check( page.bound( "i" ) == "+forward" && map.chosen_code( ) == key( "i" ), "on I" );
 
 			map.ask_key( page.action( "+duck" ) );
-			page.expect( map.waiting( ) && page.bound( "i" ) == "+forward", "waits with I chosen" );
+			page.m_check( map.waiting( ) && page.bound( "i" ) == "+forward", "waits with I chosen" );
 			map.click_key( index_of( map, "K" ) );
-			page.expect( !map.waiting( ) && page.bound( "k" ) == "+duck", "on K" );
-			page.expect( page.bound( "i" ) == "+forward", "I stays" );
+			page.m_check( !map.waiting( ) && page.bound( "k" ) == "+duck", "on K" );
+			page.m_check( page.bound( "i" ) == "+forward", "I stays" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// an action's sentence shows while the keyboard is on it, and while it waits for a key.
@@ -281,22 +270,22 @@ namespace p2sr::tests {
 
 			// in the list, on what the key does.
 			map.select_key( key( "r" ) );
-			page.expect( !says_restart( ), "on the picture, what to do next" );
+			page.m_check( !says_restart( ), "on the picture, what to do next" );
 			page.press( ui_key::enter );
-			page.expect( says_restart( ), "in the list, what Restart does" );
+			page.m_check( says_restart( ), "in the list, what Restart does" );
 
 			// the line under it is another action.
 			page.press( ui_key::down );
-			page.expect( !says_restart( ), "one line down, not any more" );
+			page.m_check( !says_restart( ), "one line down, not any more" );
 			map.escape( );
 
 			// its key box asks for a key.
 			map.ask_key( page.action( "p2sr_restart" ) );
-			page.expect( says_restart( ), "waiting for a key, what it is for" );
+			page.m_check( says_restart( ), "waiting for a key, what it is for" );
 			map.stop_waiting( );
-			page.expect( !says_restart( ), "what to do next again" );
+			page.m_check( !says_restart( ), "what to do next again" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// a new action gets the chosen key, and its editor opens.
@@ -311,10 +300,10 @@ namespace p2sr::tests {
 			                      .size( ) );
 
 			const std::uint32_t action = page.m_actions.actions( ).empty( ) ? 0 : page.m_actions.actions( )[ 0 ].m_id;
-			page.expect( action != 0 && page.m_edited == action, "its editor opened" );
-			page.expect( page.bound( "k" ) == custom_actions::action_bind( action ), "on the key" );
+			page.m_check( action != 0 && page.m_edited == action, "its editor opened" );
+			page.m_check( page.bound( "k" ) == custom_actions::action_bind( action ), "on the key" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// the search keeps the keys of what it found bright, by an action's name or a key's; Enter takes the first.
@@ -325,21 +314,21 @@ namespace p2sr::tests {
 			const auto dimmed = [ &map ]( const char* name ) { return map.keys( )[ index_of( map, name ) ].m_dimmed; };
 
 			map.search_actions( "jump" );
-			page.expect( !dimmed( "Space" ) && dimmed( "F" ), "Space jumps" );
+			page.m_check( !dimmed( "Space" ) && dimmed( "F" ), "Space jumps" );
 
 			map.search_actions( "f" );
-			page.expect( !dimmed( "F" ), "F by its name" );
+			page.m_check( !dimmed( "F" ), "F by its name" );
 
 			map.search_actions( "zoom" );
 			map.action_field_key( ui_key::enter );
 			map.captured( key( "g" ) );
-			page.expect( page.bound( "g" ) == "+zoom", "Zoom on G" );
+			page.m_check( page.bound( "g" ) == "+zoom", "Zoom on G" );
 
 			// Esc empties it first.
 			map.escape( );
-			page.expect( map.escape( ) || !dimmed( "F" ), "all bright" );
+			page.m_check( map.escape( ) || !dimmed( "F" ), "all bright" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// the arrows reach the panel, the filters and the list, and Esc comes back to the picture first.
@@ -350,12 +339,12 @@ namespace p2sr::tests {
 			// down past the last row, on the first job.
 			map.select_key( key( "SPACE" ) );
 			page.press( ui_key::down );
-			page.expect( map.control( ) == map_control::job_stride, "on the job's More" );
+			page.m_check( map.control( ) == map_control::job_stride, "on the job's More" );
 
-			page.expect( map.escape( ), "Esc comes back" );
-			page.expect( map.control( ) == map_control::none && !map.escape( ), "and then leaves the page" );
+			page.m_check( map.escape( ), "Esc comes back" );
+			page.m_check( map.control( ) == map_control::none && !map.escape( ), "and then leaves the page" );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		// the layout is known after the page was made: its keys have their names when it opens.
@@ -382,14 +371,14 @@ namespace p2sr::tests {
 			page.m_map.opened( );
 			page.m_map.publish( );
 
-			page.expect( page.m_map.keys( ).data( ) == before, "the list stays where it is" );
-			page.expect( page.m_map.chosen_code( ) == key( "w" ), "the same key is chosen" );
-			page.expect( std::string{ page.m_map.keys( )[ page.m_map.chosen( ) ].m_label } == "Z",
+			page.m_check( page.m_map.keys( ).data( ) == before, "the list stays where it is" );
+			page.m_check( page.m_map.chosen_code( ) == key( "w" ), "the same key is chosen" );
+			page.m_check( std::string{ page.m_map.keys( )[ page.m_map.chosen( ) ].m_label } == "Z",
 			             "with its new name" );
 
 			settings::set_keyboard( nullptr, 0 );
 
-			return page.m_passed;
+			return page.m_check.m_passed;
 		}
 
 		constexpr test_t tests[]{

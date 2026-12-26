@@ -8,6 +8,9 @@
 // how the engine waits for another thread and keeps a value per thread (docs/re/fixes.md, "The OS functions").
 namespace p2sr::sdk {
 
+	// a wait without an end (threadtools.h).
+	inline constexpr std::uint32_t TT_INFINITE{ 0xffffffffu };
+
 	// what CThreadEvent is. MSVC's build waits for the event's handle instead.
 	class CThreadSyncObject {
 	public:

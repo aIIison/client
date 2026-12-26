@@ -2,16 +2,15 @@
 
 #include "callback.h"
 #include "display_format.h"
+#include "files.h"
 #include "sandbox_common.h"
 #include "text.h"
 #include "run/timer.h"
 
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <iterator>
 #include <memory>
 #include <system_error>
@@ -79,11 +78,6 @@ namespace p2sr::sandbox {
 
 			// wrapped as the whole answer.
 			return "{\"data\":{\"runs\":[" + runs + "],\"players\":{\"data\":[]}}}";
-		}
-
-		std::int32_t ticks( double seconds ) {
-			return static_cast< std::int32_t >(
-			    std::lround( seconds / static_cast< double >( default_interval_per_tick ) ) );
 		}
 
 		// a LiveSplit time: "h:mm:ss.fffffff".
@@ -287,9 +281,10 @@ namespace p2sr::sandbox {
 		std::string read_fixture( const char* name ) {
 			const auto file = std::filesystem::path{ __FILE__ }.parent_path( ).parent_path( ).parent_path( ) / "tests" /
 			                  "fixtures" / "speedrun" / name;
-			std::ifstream in{ file, std::ios::binary };
+			std::string text;
+			read_file( file.u8string( ), text );
 
-			return { std::istreambuf_iterator< char >{ in }, std::istreambuf_iterator< char >{} };
+			return text;
 		}
 
 		// false once the download's listener stops it.
@@ -361,8 +356,8 @@ namespace p2sr::sandbox {
 		m_folder    = path.u8string( );
 		m_saves     = ( path / "save" ).u8string( );
 		m_run_saves = ( path / "saves" ).u8string( );
-		std::ofstream{ path / "save" / "12345" / "quick.sav" } << "sample";
-		std::ofstream{ path / "saves" / "p2sr_containerride.sav" } << "sample";
+		write_file( m_saves + "/12345/quick.sav", "sample" );
+		write_file( m_run_saves + "/p2sr_containerride.sav", "sample" );
 	}
 
 	// the fullgame timer's settings, as the client has them.
@@ -642,25 +637,17 @@ namespace p2sr::sandbox {
 	}
 
 	bool SampleFullgameMenu::start_map( const char* map, bool practice ) {
-		return say( practice ? "The game would switch to practice and start %s now"
+		return say( m_ui, practice ? "The game would switch to practice and start %s now"
 		                     : "The game would start a run at %s now",
 		            map );
 	}
 
 	bool SampleFullgameMenu::load( const char* save, bool practice ) {
-		return say( practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
+		return say( m_ui, practice ? "The game would switch to practice and load %s now" : "The game would load %s now",
 		            save );
 	}
 
 	bool SampleFullgameMenu::resume( const char* save ) {
 		return load( save, false );
-	}
-
-	bool SampleFullgameMenu::say( const char* format, const char* name ) {
-		char text[ 160 ];
-		std::snprintf( text, sizeof( text ), format, name );
-		m_ui.toast( text, toast_t::success );
-
-		return true;
 	}
 }

@@ -154,8 +154,8 @@ namespace p2sr::fullgame {
 			copy_text( view.m_name, category.m_name );
 
 			// how its runs went.
-			view.m_attempts = static_cast< std::int32_t >( stats.m_attempts );
-			view.m_has_pb   = stats.m_pb_ticks != no_time;
+			view.m_has_pb = stats.m_pb_ticks != no_time;
+			display::format_number( stats.m_attempts, view.m_attempts, sizeof( view.m_attempts ) );
 			display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 
 			// the golds along the PB's splits, added up.

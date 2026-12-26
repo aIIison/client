@@ -15,6 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 if (-not $Build) { $Build = Get-BuildFolder }
 $validator = Join-Path $Build $(if ($onWindows) { 'demo_validator.exe' } else { 'demo_validator' })
 $library = Join-Path $Build $(if ($onWindows) { 'test_mod.dll' } else { 'test_mod.so' })
@@ -115,9 +116,6 @@ Remove-Job -Job $run
 $output | ForEach-Object { Write-Host $_ }
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 # the cfg ends with "quit" rather than p2sr_pass, so the run reports no PASS:
 # its console.log shows it got there.
 $log = Join-Path $data 'logs/console.log'
@@ -164,7 +162,7 @@ foreach ($demo in $demos) {
 # while it recorded at their ticks; one recorded value edited fails it.
 $stop = Join-Path $copied 'pdd_stop.dem'
 if (Test-Path -LiteralPath $stop) {
-    $report = @(& $validator --allow-development --report $stop)
+    $report = @(Get-DemoReport $validator $stop)
     $detail = (@($report -match 'crosshair|quickhud') | Select-Object -First 8) -join ' | '
     $names = 'crosshair_style', 'crosshair_size', 'crosshair_gap', 'crosshair_line_thickness', 'crosshair_outline',
         'crosshair_resolution_scale', 'crosshair_scaling',
@@ -209,7 +207,7 @@ if (Test-Path -LiteralPath $stop) {
     }
     $edited = Join-Path $copied 'pdd_stop_edited.dem'
     if ($at -ge 0) { $bytes[$at + $pattern.Length - 1] = [byte][char]'8'; [IO.File]::WriteAllBytes($edited, $bytes) }
-    $result = if ($at -ge 0) { @(& $validator --allow-development $edited) } else { @() }
+    $result = if ($at -ge 0) { @(Get-DemoReport $validator $edited) } else { @() }
     Test-Check 'editing a recorded setting fails the signature' (
         $at -ge 0 -and @($result -match '^  signature: invalid').Count -eq 1
     ) (

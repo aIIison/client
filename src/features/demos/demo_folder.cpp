@@ -201,10 +201,10 @@ namespace p2sr::demos {
 		copy_text( demo.m_file, file );
 
 		// an earlier game's note doesn't say the map, its header does.
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( owner == owner_t::last_game && read_header( path( file ), header ) )
-			copy_text( demo.m_map, header.m_map );
+			copy_text( demo.m_map, header.mapname );
 
 		add_row( demo, owner );
 
@@ -325,15 +325,19 @@ namespace p2sr::demos {
 		if( there( path( file ) ) )
 			return std::make_error_code( std::errc::file_exists );
 
+		const fs::path  from       = fs::u8path( path( demo.m_file ) );
+		const fs::path  to         = fs::u8path( path( file ) );
+		const fs::path  new_folder = fs::u8path( path( folder ) );
 		std::error_code error;
-		fs::create_directories( fs::u8path( path( folder ) ), error );
-		fs::rename( fs::u8path( path( demo.m_file ) ), fs::u8path( path( file ) ), error );
+		fs::create_directories( new_folder, error );
+		fs::rename( from, to, error );
 
 		if( error )
 			return error;
 
 		// the folder it left goes with its last file.
-		remove_file( fs::u8path( path( folder_of( demo.m_file ) ) ) );
+		const std::string left = folder_of( demo.m_file );
+		remove_file( fs::u8path( path( left ) ) );
 		copy_text( demo.m_file, file );
 
 		return error;
@@ -473,12 +477,12 @@ namespace p2sr::demos {
 					continue;
 
 				// only now is the file opened: a folder may hold thousands without a row, at every start.
-				demo_header_t header{ };
+				sdk::demoheader_t header{ };
 
 				if( !read_header( folder + "/" + file, header ) )
 					continue;
 
-				copy_text( demo.m_map, header.m_map );
+				copy_text( demo.m_map, header.mapname );
 				found.push_back( demo );
 			}
 
@@ -555,13 +559,13 @@ namespace p2sr::demos {
 
 	namespace {
 		// when a recording without a note began, as far as its file tells.
-		std::int64_t began_at( const std::string& source, const demo_header_t& header ) {
+		std::int64_t began_at( const std::string& source, const sdk::demoheader_t& header ) {
 			std::error_code          error;
 			const fs::file_time_type written = fs::last_write_time( fs::u8path( source ), error );
 			const auto               age     = error ? fs::file_time_type::duration{ } : fs::file_time_type::clock::now( ) - written;
 
 			return unix_time( ) - std::chrono::duration_cast< std::chrono::seconds >( age ).count( ) -
-			       static_cast< std::int64_t >( header.m_playback_time );
+			       static_cast< std::int64_t >( header.playback_time );
 		}
 	}
 
@@ -574,13 +578,15 @@ namespace p2sr::demos {
 
 		// the game ended before the worker got to it. the engine writes the length when a recording ends: one without was
 		// cut off in the middle of an attempt, or a savestate went back to before it.
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
-		if( !read_header( source, header ) || header.m_ticks <= 0 )
+		if( !read_header( source, header ) || header.playback_ticks <= 0 )
 			return false;
 
 		// its time is lost, so it is kept as a reset attempt.
-		return read_name( file_name( header.m_map, began_at( source, header ), -1 ), demo );
+		const std::int64_t began = began_at( source, header );
+
+		return read_name( file_name( header.mapname, began, -1 ), demo );
 	}
 
 	void DemoFolder::file_left( ) {

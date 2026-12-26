@@ -36,7 +36,7 @@
 <body template="p2sr-screen" screen-group="settings" data-model="settings" data-event-keydown="key(ev.key_identifier, ev.shift_key, ev.ctrl_key)">
 	<div class="settings-page">
 		<div class="settings-nav" shared-part="">
-			<div class="settings-title">Settings</div>
+			<div class="screen-title settings-title">Settings</div>
 			<div class="settings-nav-list">
 				<div data-for="page : pages">
 					<div class="nav-group" data-if="page.group != ''">{{ page.group }}</div>

@@ -1,6 +1,6 @@
-#include "callback.h"
 #include "sample_pause.h"
 
+#include "callback.h"
 #include "sandbox_common.h"
 #include "text.h"
 
@@ -8,9 +8,6 @@
 
 namespace p2sr::sandbox {
 	namespace {
-		// about a second at 60 fps.
-		constexpr int reopen_frames = 60;
-
 		// the made-up setup's badge, as run mode works it out.
 		run_mode::badge_t setup_badge( run_mode_t mode, const feature_values_t& values, bool mods, bool modpacks,
 		                               bool cheats, bool plugins, bool development_build, const std::string& state ) {
@@ -327,12 +324,7 @@ namespace p2sr::sandbox {
 	void SamplePause::frame( ) {
 		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
 
-		if( m_screen.showing( ) ) {
-			m_closed_frames = 0;
-			return;
-		}
-
-		if( ++m_closed_frames >= reopen_frames )
+		if( reopens( m_screen.showing( ), m_closed_frames ) )
 			m_screen.open( );
 	}
 }

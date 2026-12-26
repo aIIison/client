@@ -118,9 +118,9 @@ namespace p2sr::workshop {
 		void clear_files( );
 
 		// the worker's jobs. each leaves its answer for the frame that waits for it.
-		using work_t = const char* (*)( const finished_file_t& file );
+		using work_fn_t = const char* (*)( const finished_file_t& file );
 
-		void post( work_t work, finished_file_t file );
+		void post( work_fn_t work, finished_file_t file );
 		void answer( std::uint32_t job, const char* problem );
 		bool take_answer( const char*& problem );
 

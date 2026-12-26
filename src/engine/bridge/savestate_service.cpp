@@ -9,15 +9,13 @@ namespace p2sr {
 		constexpr const char* thread_variables[]{ "mat_queue_mode", "host_thread_mode", "snd_mix_async",
 		                                          "net_queued_packet_thread" };
 
-		sdk::ConVar* value_of( sdk::ConVar* variable ) noexcept {
-			return variable && variable->m_pParent ? variable->m_pParent : variable;
-		}
-
 	}
 
 	bool SavestateService::connect( const ConsoleCommandRegistry& commands, const savestates::engine_t& engine ) {
-		for( std::size_t index = 0; index < thread_variable_count; ++index )
-			m_variables[ index ] = value_of( commands.find_variable( thread_variables[ index ] ) );
+		for( std::size_t index = 0; index < thread_variable_count; ++index ) {
+			sdk::ConVar* const variable = commands.find_variable( thread_variables[ index ] );
+			m_variables[ index ]        = variable ? &variable->holder( ) : nullptr;
+		}
 
 		char error[ 160 ];
 		return savestates::attach( engine, error, sizeof( error ) );
@@ -79,7 +77,7 @@ namespace p2sr {
 		result.m_op   = m_op;
 		result.m_slot = m_slot;
 		if( ( !frame.m_in_map && !frame.m_hold ) || frame.m_refusal ) {
-			result.m_ok    = false;
+			result.m_worked    = false;
 			result.m_ms    = 0.0;
 			result.m_bytes = 0;
 			result.m_error = frame.m_in_map ? frame.m_refusal : "it only works in a map";
@@ -102,9 +100,9 @@ namespace p2sr {
 		// nothing runs any more: save or load.
 		m_pending = false;
 		if( m_op == savestate_op_t::save )
-			result.m_ok = savestates::save( m_slot, frame.m_map, m_outcome );
+			result.m_worked = savestates::save( m_slot, frame.m_map, m_outcome );
 		else
-			result.m_ok = savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
+			result.m_worked = savestates::restore( m_slot, frame.m_map, frame.m_kept, m_outcome );
 
 		force_threading( false );
 		result.m_ms    = m_outcome.m_ms;

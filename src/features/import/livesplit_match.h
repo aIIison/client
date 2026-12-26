@@ -89,7 +89,7 @@ namespace p2sr::livesplit_import {
 	void build_import( const lss_run_t& run, const fullgame::category_t& category, const char* store_key,
 	                   const route_t& route, const std::vector< std::int32_t >& match, import_plan_t& plan );
 
-	// ---- every attempt ----------------------------------------------------
+	// -- every attempt --
 
 	// attempts further apart than this (from one's end to the next one's
 	// start) are in different sessions: the client starts one per game
@@ -112,12 +112,21 @@ namespace p2sr::livesplit_import {
 
 	history_summary_t summarize_history( const lss_run_t& run );
 
+	// a file's history and what it becomes: the category, the store's key for it, and the split of the route each
+	// segment matches (skipped for none).
+	struct history_source_t {
+		const lss_run_t&                   m_run;
+		const fullgame::category_t&        m_category;
+		const char*                        m_store_key;
+		const route_t&                     m_route;
+		const std::vector< std::int32_t >& m_match;
+	};
+
 	// appends the file's dated attempts to attempts and splits, oldest first, with the cumulative time at each
 	// route split reached (no_time for one skipped). a reset attempt reached the segments it has a time for, so
 	// where it ended counts in reset_segments. sessions are left for group_sessions.
-	void build_attempts( const lss_run_t& run, const fullgame::category_t& category, const char* store_key,
-	                     const route_t& route, const std::vector< std::int32_t >& match,
-	                     std::vector< imported_attempt_t >& attempts, std::vector< split_t >& splits );
+	void build_attempts( const history_source_t& source, std::vector< imported_attempt_t >& attempts,
+	                     std::vector< split_t >& splits );
 
 	// sorts attempts by their start and numbers their sessions from 0, a new
 	// one after a break of more than session_gap_seconds; how many there are.

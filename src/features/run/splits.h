@@ -9,7 +9,7 @@
 // times and splits as numbers and text: segments, golds and the sum of best. free functions that never
 // allocate, so the tests check them directly.
 namespace p2sr::timer {
-	// ---- times --------------------------------------------------------------
+	// -- times --
 
 	// times show in hundredths truncated like the game's own result (ticks_to_centiseconds in ticks.h): 565 ticks at
 	// 1/60 s is 941.67, shown 9.41. A tick is 1.67 hundredths, so not every hundredth is a possible time.
@@ -34,7 +34,7 @@ namespace p2sr::timer {
 	std::size_t format_delta( std::int32_t ticks, char* buffer, std::size_t size,
 	                          float interval_per_tick = default_interval_per_tick ) noexcept;
 
-	// ---- splits and segments ---------------------------------------------------
+	// -- splits and segments --
 
 	// current minus reference, or no_time when either is missing. negative
 	// means ahead.
@@ -66,7 +66,7 @@ namespace p2sr::timer {
 		bool         m_new_gold;  // this segment beat it
 	};
 
-	// ---- the PB --------------------------------------------------------------
+	// -- the PB --
 
 	// whether the player's board time is their PB rather than the client's
 	// local PB: a local PB counts only when it beats the board run. a
@@ -75,7 +75,7 @@ namespace p2sr::timer {
 		return board != no_time && ( local == no_time || board < local );
 	}
 
-	// ---- golds and the sum of best ---------------------------------------------
+	// -- golds and the sum of best --
 
 	// a split's best segment: its gold, or the attempt's segment that beat it; no_time without either.
 	std::int32_t best_segment( const char* name, const split_t* golds, std::size_t gold_count,
@@ -99,9 +99,8 @@ namespace p2sr::timer {
 	// the player's own board run as the baseline of the golds: each of its segments becomes the gold of a split that
 	// has none or a slower one. a split without a time, and the one after it, give none, nor does a segment that isn't
 	// one of the route's (route_segment). returns the gold count.
-	std::size_t fold_golds( const split_t* run, std::size_t run_count, split_t* golds, std::size_t gold_count,
-	                        std::size_t capacity, const split_t* route = nullptr,
-	                        std::size_t route_count = 0 ) noexcept;
+	std::size_t fold_golds( rows_t< split_t > run, split_t* golds, std::size_t gold_count, std::size_t capacity,
+	                        rows_t< split_t > route = { } ) noexcept;
 
 	// the segment from a run's last split to its finish; no_time without a split or a time, or when a route is given
 	// and the run's last split isn't the route's last: the rest of the way then holds the route's splits the run

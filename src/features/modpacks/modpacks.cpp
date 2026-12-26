@@ -1,4 +1,3 @@
-// the modpacks' list, order and switches, the scan that reads them and the watch on their folders.
 #include "modpacks.h"
 
 #include "assets/asset_mounts.h"
@@ -10,6 +9,7 @@
 #include <filesystem>
 #include <utility>
 
+// the modpacks' list, order and switches, the scan that reads them and the watch on their folders.
 namespace p2sr::modpacks {
 	namespace {
 

@@ -1,6 +1,7 @@
 #include "partner_aside.h"
 
 #include "replay.h"
+#include "server/entities.h"
 
 #include <algorithm>
 #include <cmath>
@@ -223,7 +224,7 @@ namespace p2sr::recorded_partner {
 			way.m_aside[ 1 ] = step.m_off;
 
 			// can it take it?
-			if( trips && apart( off, trip.m_in ) >= portal_width )
+			if( trips && apart( off, trip.m_in ) >= sdk::portal_width )
 				return stopped( demo, stop, "too far", tick, off );
 
 			std::int32_t met = -1;

@@ -13,53 +13,53 @@ namespace p2sr {
 	// zero), so a chain needs only one check at its end.
 	class Address {
 	public:
-		Address( ) noexcept : m_addr{ } {
+		Address( ) noexcept : m_address{ } {
 		}
 
-		Address( std::uintptr_t address ) noexcept : m_addr{ address } {
+		Address( std::uintptr_t address ) noexcept : m_address{ address } {
 		}
 
 		Address( const void* address ) noexcept
-		    : m_addr{ reinterpret_cast< std::uintptr_t >( address ) } {
+		    : m_address{ reinterpret_cast< std::uintptr_t >( address ) } {
 		}
 
 		template < typename t, std::enable_if_t< std::is_pointer_v< t >, int > = 0 >
-		Address( t address ) noexcept : m_addr{ reinterpret_cast< std::uintptr_t >( address ) } {
+		Address( t address ) noexcept : m_address{ reinterpret_cast< std::uintptr_t >( address ) } {
 		}
 
 		operator bool( ) const noexcept {
-			return m_addr != 0;
+			return m_address != 0;
 		}
 
 		operator std::uintptr_t( ) const noexcept {
-			return m_addr;
+			return m_address;
 		}
 
 		bool operator==( Address address ) const noexcept {
-			return m_addr == address.m_addr;
+			return m_address == address.m_address;
 		}
 
 		bool operator!=( Address address ) const noexcept {
-			return m_addr != address.m_addr;
+			return m_address != address.m_address;
 		}
 
 		// the address as a pointer or a number.
 		template < typename t = Address >
 		t as( ) const noexcept {
 			if constexpr( std::is_same_v< t, Address > )
-				return Address{ m_addr };
+				return Address{ m_address };
 			else if constexpr( std::is_pointer_v< t > )
-				return m_addr ? reinterpret_cast< t >( m_addr ) : nullptr;
+				return m_address ? reinterpret_cast< t >( m_address ) : nullptr;
 			else
-				return static_cast< t >( m_addr );
+				return static_cast< t >( m_address );
 		}
 
 		Address add( std::ptrdiff_t offset ) const noexcept {
-			return m_addr ? Address{ m_addr + static_cast< std::uintptr_t >( offset ) } : Address{ };
+			return m_address ? Address{ m_address + static_cast< std::uintptr_t >( offset ) } : Address{ };
 		}
 
 		Address sub( std::ptrdiff_t offset ) const noexcept {
-			return m_addr ? Address{ m_addr - static_cast< std::uintptr_t >( offset ) } : Address{ };
+			return m_address ? Address{ m_address - static_cast< std::uintptr_t >( offset ) } : Address{ };
 		}
 
 		// the value stored at a byte offset from here; zero for a null address.
@@ -69,7 +69,7 @@ namespace p2sr {
 
 			t out{ };
 
-			if( m_addr )
+			if( m_address )
 				std::memcpy( &out, add( offset ).as< const void* >( ), sizeof( out ) );
 
 			return out;
@@ -90,7 +90,7 @@ namespace p2sr {
 
 		// where the relative operand at a byte offset leads: it counts from the end of its own four bytes.
 		Address rel32( std::ptrdiff_t offset = 0 ) const noexcept {
-			if( !m_addr )
+			if( !m_address )
 				return { };
 
 			Address displacement{ add( offset ) };
@@ -104,6 +104,6 @@ namespace p2sr {
 		}
 
 	protected:
-		std::uintptr_t m_addr;
+		std::uintptr_t m_address;
 	};
 }

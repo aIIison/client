@@ -26,6 +26,7 @@ $ErrorActionPreference = 'Stop'
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 if (-not $Build) { $Build = Get-BuildFolder }
 
@@ -176,11 +177,7 @@ function Invoke-Start([string]$Name, [string[]]$Script, [switch]$InstantSavestat
 
 # -- the checks --
 
-$failures = 0
-function Test-Check([string]$Name, [bool]$Holds, [string]$Detail = '') {
-    Write-Host "$(if ($Holds) { 'ok  ' } else { 'FAIL' }) $Name$(if ($Detail) { " ($Detail)" })"
-    if (-not $Holds) { $script:failures++ }
-}
+$failed = $false
 
 # the value a config.cfg sets a variable to; empty for none.
 function Get-ConfigValue([string]$Name, [string]$Variable) {
@@ -191,12 +188,12 @@ function Get-ConfigValue([string]$Name, [string]$Variable) {
 
 function Test-ConfigValue([string]$What, [string]$Name, [string]$Variable, [string]$Wanted) {
     $value = Get-ConfigValue $Name $Variable
-    Test-Check $What ($value -eq $Wanted) "$Variable is '$value'"
+    Test-Reading $What ($value -eq $Wanted) "$Variable is '$value'"
 }
 
 function Test-ConfigBind([string]$What, [string]$Name, [string]$Key, [string]$Command) {
     $value = Get-ConfigValue $Name "bind `"$Key`""
-    Test-Check $What ($value -eq $Command) "$Key is '$value'"
+    Test-Reading $What ($value -eq $Command) "$Key is '$value'"
 }
 
 # what the game says a variable is, after a marker of the script's.
@@ -231,40 +228,40 @@ try {
     $second = Invoke-Start 'quit' $quit -InstantSavestates
     $cloudAfter = Get-CloudState
 
-    Test-Check 'a custom action holds the option at the crash' ((Get-LiveValue $first 'held' 'sensitivity') -eq '1')
+    Test-Reading 'a custom action holds the option at the crash' ((Get-LiveValue $first 'held' 'sensitivity') -eq '1')
     Test-ConfigValue 'a crash keeps a changed option' 'crash' 'sensitivity' '1.25'
     Test-ConfigBind 'a crash keeps a changed key' 'crash' 'KP_5' '+jump'
-    Test-Check 'the next start has the option' ((Get-LiveValue $second 'restarted' 'sensitivity') -eq '1.25')
+    Test-Reading 'the next start has the option' ((Get-LiveValue $second 'restarted' 'sensitivity') -eq '1.25')
     $music = Get-LiveValue $second 'restarted' 'snd_musicvolume'
-    Test-Check 'the next start puts back what a config kept of a held option' ($own -ne '0.35' -and [double]$music -eq [double]$own) "snd_musicvolume is '$music'"
+    Test-Reading 'the next start puts back what a config kept of a held option' ($own -ne '0.35' -and [double]$music -eq [double]$own) "snd_musicvolume is '$music'"
 
-    Test-Check 'the option changes before the load' ((Get-LiveValue $second 'changed' 'sensitivity') -eq '2.5')
-    Test-Check 'a savestate load leaves the option' ((Get-LiveValue $second 'loaded' 'sensitivity') -eq '2.5')
-    Test-Check 'a savestate load leaves the FPS cap' ((Get-LiveValue $second 'loaded' 'fps_max') -eq '77')
+    Test-Reading 'the option changes before the load' ((Get-LiveValue $second 'changed' 'sensitivity') -eq '2.5')
+    Test-Reading 'a savestate load leaves the option' ((Get-LiveValue $second 'loaded' 'sensitivity') -eq '2.5')
+    Test-Reading 'a savestate load leaves the FPS cap' ((Get-LiveValue $second 'loaded' 'fps_max') -eq '77')
     Test-ConfigBind 'a savestate load leaves the key' 'quit' 'KP_5' '+duck'
     $row = Select-String -LiteralPath (Join-Path $data 'quit-settings.ini') -Pattern '^viewsnap_auto_divider'
-    Test-Check "a savestate load leaves the client's setting" ([bool]$row)
+    Test-Reading "a savestate load leaves the client's setting" ([bool]$row)
 
     $held = Get-LiveValue $second 'hold' 'sensitivity'
-    Test-Check 'a viewsnap holds the sensitivity at the quit' ($held -and $held -ne '2.5') "sensitivity is '$held'"
-    Test-Check 'a custom action holds it over the viewsnap' ((Get-LiveValue $second 'held_twice' 'sensitivity') -eq '1')
+    Test-Reading 'a viewsnap holds the sensitivity at the quit' ($held -and $held -ne '2.5') "sensitivity is '$held'"
+    Test-Reading 'a custom action holds it over the viewsnap' ((Get-LiveValue $second 'held_twice' 'sensitivity') -eq '1')
     Test-ConfigValue "the quit writes the player's sensitivity" 'quit' 'sensitivity' '2.5'
     Test-ConfigValue "the quit writes the player's m_yaw" 'quit' 'm_yaw' '0.022'
 
     $music = Get-LiveValue $second 'loaded' 'snd_musicvolume'
-    Test-Check 'a custom action holds the music volume at the quit' ((Get-LiveValue $second 'hold' 'snd_musicvolume') -eq '0.35')
+    Test-Reading 'a custom action holds the music volume at the quit' ((Get-LiveValue $second 'hold' 'snd_musicvolume') -eq '0.35')
     Test-ConfigValue "the quit writes the player's music volume" 'quit' 'snd_musicvolume' $music
     $row = Select-String -LiteralPath (Join-Path $data 'quit-settings.ini') -Pattern '^viewsnap_hint'
-    Test-Check "a custom action's client setting goes back at the quit" (-not $row)
+    Test-Reading "a custom action's client setting goes back at the quit" (-not $row)
 
-    Test-Check 'no slow walk speed in the config' ((Get-ConfigValue 'quit' 'cl_forwardspeed') -in '', '175')
-    Test-Check 'no Fullbright in the config' ((Get-ConfigValue 'quit' 'mat_ambient_light_r') -in '', '0')
+    Test-Reading 'no slow walk speed in the config' ((Get-ConfigValue 'quit' 'cl_forwardspeed') -in '', '175')
+    Test-Reading 'no Fullbright in the config' ((Get-ConfigValue 'quit' 'mat_ambient_light_r') -in '', '0')
 
-    Test-Check "the player's cloud folder is as it was" ($cloud -eq $cloudAfter)
+    Test-Reading "the player's cloud folder is as it was" ($cloud -eq $cloudAfter)
 } finally {
-    if ($KeepData -or $failures) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
+    if ($KeepData -or $failed) { Write-Host "user data kept in $data" } else { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue }
 }
 
-if ($failures) { Write-Host "FAIL ($failures)"; exit 1 }
+if ($failed) { Write-Host 'FAIL'; exit 1 }
 Write-Host 'PASS'
 exit 0

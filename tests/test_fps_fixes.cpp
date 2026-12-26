@@ -62,29 +62,29 @@ namespace p2sr::tests {
 		struct reference_buckets_t {
 			static constexpr std::uint16_t invalid = sdk::invalid_list_index;
 
-			std::vector< sdk::sort_id_node_t >     sort_ids = std::vector< sdk::sort_id_node_t >( 64 );
-			std::vector< sdk::surface_node_t >     surfaces = std::vector< sdk::surface_node_t >( 512 );
-			std::vector< sdk::MaterialSortInfo_t > infos    = std::vector< sdk::MaterialSortInfo_t >( 16 );
-			sdk::CMaterialsBuckets                 buckets{ };
+			std::vector< sdk::sort_id_node_t >     m_sort_ids = std::vector< sdk::sort_id_node_t >( 64 );
+			std::vector< sdk::surface_node_t >     m_surfaces = std::vector< sdk::surface_node_t >( 512 );
+			std::vector< sdk::MaterialSortInfo_t > m_infos    = std::vector< sdk::MaterialSortInfo_t >( 16 );
+			sdk::CMaterialsBuckets                 m_buckets{ };
 
 			reference_buckets_t( ) {
-				init( buckets.m_UsedSortIDs, sort_ids.data( ), static_cast< int >( sort_ids.size( ) ) );
-				init( buckets.m_elements, surfaces.data( ), static_cast< int >( surfaces.size( ) ) );
+				init( m_buckets.m_UsedSortIDs, m_sort_ids.data( ), static_cast< int >( m_sort_ids.size( ) ) );
+				init( m_buckets.m_elements, m_surfaces.data( ), static_cast< int >( m_surfaces.size( ) ) );
 
-				for( sdk::MaterialSortInfo_t& info : infos )
+				for( sdk::MaterialSortInfo_t& info : m_infos )
 					info = { -1, invalid, 0 };
 
-				buckets.m_sort_info      = infos.data( );
-				buckets.m_sort_info_size = static_cast< int >( infos.size( ) );
-				buckets.m_flush_count    = -1;
+				m_buckets.m_sort_info      = m_infos.data( );
+				m_buckets.m_sort_info_size = static_cast< int >( m_infos.size( ) );
+				m_buckets.m_flush_count    = -1;
 			}
 
 			reference_buckets_t( const reference_buckets_t& other )
-			    : sort_ids( other.sort_ids ), surfaces( other.surfaces ), infos( other.infos ),
-			      buckets( other.buckets ) {
-				buckets.m_UsedSortIDs.m_pMemory = reinterpret_cast< std::uint8_t* >( sort_ids.data( ) );
-				buckets.m_elements.m_pMemory    = reinterpret_cast< std::uint8_t* >( surfaces.data( ) );
-				buckets.m_sort_info             = infos.data( );
+			    : m_sort_ids( other.m_sort_ids ), m_surfaces( other.m_surfaces ), m_infos( other.m_infos ),
+			      m_buckets( other.m_buckets ) {
+				m_buckets.m_UsedSortIDs.m_pMemory = reinterpret_cast< std::uint8_t* >( m_sort_ids.data( ) );
+				m_buckets.m_elements.m_pMemory    = reinterpret_cast< std::uint8_t* >( m_surfaces.data( ) );
+				m_buckets.m_sort_info             = m_infos.data( );
 			}
 
 			template < typename node_t >
@@ -162,37 +162,37 @@ namespace p2sr::tests {
 			}
 
 			void add_element( std::uint16_t sort_id, void* surface ) {
-				const std::uint16_t element   = alloc< sdk::surface_node_t >( buckets.m_elements, true );
-				surfaces[ element ].m_Element = surface;
+				const std::uint16_t element   = alloc< sdk::surface_node_t >( m_buckets.m_elements, true );
+				m_surfaces[ element ].m_Element = surface;
 
-				if( infos[ sort_id ].m_flush_count != buckets.m_flush_count ) {
-					infos[ sort_id ].m_flush_count = buckets.m_flush_count;
-					const std::uint16_t used       = alloc< sdk::sort_id_node_t >( buckets.m_UsedSortIDs, false );
-					link_before< sdk::sort_id_node_t >( buckets.m_UsedSortIDs, invalid, used );
-					sort_ids[ used ].m_Element = sort_id;
+				if( m_infos[ sort_id ].m_flush_count != m_buckets.m_flush_count ) {
+					m_infos[ sort_id ].m_flush_count = m_buckets.m_flush_count;
+					const std::uint16_t used       = alloc< sdk::sort_id_node_t >( m_buckets.m_UsedSortIDs, false );
+					link_before< sdk::sort_id_node_t >( m_buckets.m_UsedSortIDs, invalid, used );
+					m_sort_ids[ used ].m_Element = sort_id;
 				}
 				else
-					link_before< sdk::surface_node_t >( buckets.m_elements, infos[ sort_id ].m_head, element );
+					link_before< sdk::surface_node_t >( m_buckets.m_elements, m_infos[ sort_id ].m_head, element );
 
-				infos[ sort_id ].m_head = element;
+				m_infos[ sort_id ].m_head = element;
 			}
 
 			bool valid_surface( std::uint16_t index ) const {
-				const sdk::CUtlLinkedList& list = buckets.m_elements;
+				const sdk::CUtlLinkedList& list = m_buckets.m_elements;
 				return list.m_LastAlloc != invalid && index <= list.m_LastAlloc &&
-				       ( surfaces[ index ].m_Previous != index || surfaces[ index ].m_Next == index );
+				       ( m_surfaces[ index ].m_Previous != index || m_surfaces[ index ].m_Next == index );
 			}
 
 			// the stock multilist RemoveAll: scan every slot ever allocated.
 			void remove_all_surfaces( ) {
-				sdk::CUtlLinkedList& list = buckets.m_elements;
+				sdk::CUtlLinkedList& list = m_buckets.m_elements;
 				if( list.m_LastAlloc == invalid )
 					return;
 
 				for( std::uint16_t index = 0;; ++index ) {
 					if( valid_surface( index ) ) {
-						surfaces[ index ].m_Previous = index;
-						surfaces[ index ].m_Next     = list.m_FirstFree;
+						m_surfaces[ index ].m_Previous = index;
+						m_surfaces[ index ].m_Next     = list.m_FirstFree;
 						list.m_FirstFree             = index;
 					}
 
@@ -205,10 +205,10 @@ namespace p2sr::tests {
 			}
 
 			void remove_all_sort_ids( ) {
-				sdk::CUtlLinkedList& list = buckets.m_UsedSortIDs;
+				sdk::CUtlLinkedList& list = m_buckets.m_UsedSortIDs;
 				for( std::uint16_t index = list.m_Head; index != invalid; ) {
-					const std::uint16_t next = sort_ids[ index ].m_Next;
-					sort_ids[ index ].m_Next = list.m_FirstFree;
+					const std::uint16_t next = m_sort_ids[ index ].m_Next;
+					m_sort_ids[ index ].m_Next = list.m_FirstFree;
 					list.m_FirstFree         = index;
 					index                    = next;
 				}
@@ -218,9 +218,9 @@ namespace p2sr::tests {
 			}
 
 			void flush( bool used_only ) {
-				++buckets.m_flush_count;
+				++m_buckets.m_flush_count;
 
-				if( !used_only || !release_used_surface_elements( buckets ) )
+				if( !used_only || !release_used_surface_elements( m_buckets ) )
 					remove_all_surfaces( );
 
 				remove_all_sort_ids( );
@@ -230,14 +230,14 @@ namespace p2sr::tests {
 			std::vector< std::vector< void* > > draw_lists( ) {
 				std::vector< std::vector< void* > > out;
 
-				for( std::uint16_t used = buckets.m_UsedSortIDs.m_Head; used != invalid;
-				     used               = sort_ids[ used ].m_Next ) {
+				for( std::uint16_t used = m_buckets.m_UsedSortIDs.m_Head; used != invalid;
+				     used               = m_sort_ids[ used ].m_Next ) {
 					std::vector< void* > list{
-					    reinterpret_cast< void* >( static_cast< std::uintptr_t >( sort_ids[ used ].m_Element ) ) };
+					    reinterpret_cast< void* >( static_cast< std::uintptr_t >( m_sort_ids[ used ].m_Element ) ) };
 
-					for( std::uint16_t element = infos[ sort_ids[ used ].m_Element ].m_head; element != invalid;
-					     element               = surfaces[ element ].m_Next )
-                        list.push_back( surfaces[ element ].m_Element );
+					for( std::uint16_t element = m_infos[ m_sort_ids[ used ].m_Element ].m_head; element != invalid;
+					     element               = m_surfaces[ element ].m_Next )
+                        list.push_back( m_surfaces[ element ].m_Element );
 
 					out.push_back( list );
 				}
@@ -285,7 +285,7 @@ namespace p2sr::tests {
 			       found.mark( 2 ).lead( ) == recorded.add( static_cast< std::ptrdiff_t >( place.m_sort_ids ) );
 		}
 
-		bool test_flashlight_bucket_signature( ) {
+		bool finds_bucket_clear( ) {
 			if( os::linux_build )
 				return clear_holds( sdk::CShadowMgr::first_clear_copy, recorded_linux_clear,
 				                    { 0x005317fb, 0x00538910, 0x005389a0 } );
@@ -398,10 +398,10 @@ namespace p2sr::tests {
 		// a flushed pair released every element, left the same list headers and a free list of every slot.
 		bool flushed_alike( const reference_buckets_t& stock, const reference_buckets_t& fast ) {
 			// the same headers.
-			const sdk::CUtlLinkedList& a = stock.buckets.m_elements;
-			const sdk::CUtlLinkedList& b = fast.buckets.m_elements;
+			const sdk::CUtlLinkedList& a = stock.m_buckets.m_elements;
+			const sdk::CUtlLinkedList& b = fast.m_buckets.m_elements;
 			if( a.m_Head != b.m_Head || a.m_Tail != b.m_Tail || a.m_ElementCount != b.m_ElementCount ||
-			    a.m_LastAlloc != b.m_LastAlloc || stock.buckets.m_flush_count != fast.buckets.m_flush_count )
+			    a.m_LastAlloc != b.m_LastAlloc || stock.m_buckets.m_flush_count != fast.m_buckets.m_flush_count )
 				return false;
 
 			// no element is still in use.
@@ -415,8 +415,8 @@ namespace p2sr::tests {
 			std::size_t free_count = 0;
 
 			for( std::uint16_t index = b.m_FirstFree; index != reference_buckets_t::invalid;
-			     index               = fast.surfaces[ index ].m_Next ) {
-				if( ++free_count > fast.surfaces.size( ) )
+			     index               = fast.m_surfaces[ index ].m_Next ) {
+				if( ++free_count > fast.m_surfaces.size( ) )
 					return false;
 			}
 
@@ -425,7 +425,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_flashlight_bucket_flush( ) {
-			if( !test_flashlight_bucket_signature( ) )
+			if( !finds_bucket_clear( ) )
 				return false;
 
 			reference_buckets_t stock;
@@ -465,7 +465,7 @@ namespace p2sr::tests {
 		// listener on the display hooks invalidates them, and remove( ) takes
 		// it back.
 		bool test_shadow_depth_reuse_reset( ) {
-			test_display_t   display;
+			TestDisplay   display;
 			ShadowDepthReuse reuse;
 
 			// attaching twice leaves one listener.

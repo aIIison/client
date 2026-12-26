@@ -1,5 +1,6 @@
 #include "files.h"
 
+#include "callback.h"
 #include "clock.h"
 #include "file_sync.h"
 
@@ -45,8 +46,7 @@ namespace p2sr {
 		return ~crc;
 	}
 
-	bool file_crc32( const std::string& path, std::uint32_t& crc, std::uint64_t size ) {
-		crc = 0;
+	bool read_pieces( const std::string& path, take_piece_fn_t take, void* context, std::uint64_t size ) {
 		std::ifstream file{ fs::u8path( path ), std::ios::binary };
 		if( !file )
 			return false;
@@ -62,11 +62,29 @@ namespace p2sr {
 			if( count <= 0 )
 				break;
 
-			crc = crc32( buffer, static_cast< std::size_t >( count ), crc );
+			take( context, buffer, static_cast< std::size_t >( count ) );
 			size -= static_cast< std::uint64_t >( count );
 		}
 
 		return !file.bad( );
+	}
+
+	namespace {
+		struct running_crc_t {
+			std::uint32_t m_crc{ };
+
+			void add( const void* data, std::size_t size ) noexcept {
+				m_crc = crc32( data, size, m_crc );
+			}
+		};
+	}
+
+	bool file_crc32( const std::string& path, std::uint32_t& crc, std::uint64_t size ) {
+		running_crc_t running{ };
+		const bool    read = read_pieces( path, member_callback< &running_crc_t::add >, &running, size );
+		crc                = running.m_crc;
+
+		return read;
 	}
 
 	namespace {
@@ -98,6 +116,34 @@ namespace p2sr {
 			out.clear( );
 
 		return whole;
+	}
+
+	bool read_file_part( const std::string& path, std::size_t offset, std::size_t size, std::string& out ) {
+		out.clear( );
+		std::FILE* file = os::open_shared( path );
+		if( !file )
+			return false;
+
+		out.resize( size );
+		const bool there = std::fseek( file, static_cast< long >( offset ), SEEK_SET ) == 0;
+		out.resize( there ? std::fread( out.data( ), 1, size, file ) : 0 );
+
+		const bool read = there && std::ferror( file ) == 0;
+		std::fclose( file );
+
+		return read;
+	}
+
+	bool file_exists( const std::string& path ) {
+		std::error_code error;
+		return fs::is_regular_file( fs::u8path( path ), error );
+	}
+
+	bool remove_file( const std::string& path ) {
+		std::error_code error;
+		fs::remove( fs::u8path( path ), error );
+
+		return !error;
 	}
 
 	own_file_t read_own_file( const std::string& path, std::string& out ) {

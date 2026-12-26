@@ -43,7 +43,7 @@ namespace p2sr::coop {
 
 		// an instant savestate finished: a load that worked lets go of every held button, so the view is
 		// held again.
-		void savestate_done( bool load, bool ok );
+		void savestate_done( bool load, bool worked );
 
 		// the client holds +remote_view now.
 		bool held( ) const noexcept {

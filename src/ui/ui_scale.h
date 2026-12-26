@@ -20,7 +20,7 @@ namespace p2sr {
 
 	// the player's Interface scale (Settings > General) in percent, 80 to 150; 0 for Auto. set on the game
 	// thread, read by the UI's frame.
-	inline std::atomic< std::int32_t > ui_scale_percent{ 0 };
+	inline std::atomic< std::int32_t > g_ui_scale_percent{ 0 };
 
 	// the scale for a screen this high, for that choice.
 	inline float ui_scale_for( float height, std::int32_t percent ) noexcept {
@@ -36,7 +36,7 @@ namespace p2sr {
 
 	// the RmlUi context's dp ratio on a screen this high: pixels per dp.
 	inline float ui_dp_ratio( float height ) noexcept {
-		return ui_scale_for( height, ui_scale_percent.load( std::memory_order_relaxed ) );
+		return ui_scale_for( height, g_ui_scale_percent.load( std::memory_order_relaxed ) );
 	}
 
 	// the HUD's dp ratio, in its own RmlUi context: the screen height / 900

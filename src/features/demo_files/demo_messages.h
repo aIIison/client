@@ -1,27 +1,17 @@
 #pragma once
 
 #include "demo_bits.h"
+#include "engine/protocol.h"
 
 #include <cstddef>
 #include <cstdint>
 
 // the network messages in a demo's packet and sign-on frames, network protocol 2001. each starts with a 6-bit type;
-// docs/re/coop.md ("Reading a coop demo's messages") has every type's layout, from engine.dll's readers. for the files
-// in this folder only.
+// docs/re/coop.md ("A partner's pings, countdowns and taunts in its demo") has every type's layout, from engine.dll's
+// readers. for the files in this folder only.
 namespace p2sr::demos {
-	// the bits of a message's type, and of the server info's fields before the player's slot (docs/re/ghost.md).
-	inline constexpr std::size_t message_type_bits{ 6 };
+	// the bits of the server info's fields before the player's slot (docs/re/ghost.md).
 	inline constexpr std::size_t bits_before_slot{ 162 };
-
-	enum net_message_type_t : std::uint32_t {
-		net_tick                = 4,
-		net_server_info         = 8,
-		net_print               = 16,
-		net_create_string_table = 12,
-		net_update_string_table = 13,
-		net_user_message        = 23,
-		net_packet_entities     = 26,
-	};
 
 	// what a message holds that a reader needs; the rest is skipped.
 	struct net_message_t {

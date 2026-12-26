@@ -60,7 +60,7 @@ namespace p2sr {
 					continue;
 
 				std::string other;
-				if( read_file( entry->path( ).u8string( ), other ) && other == text )
+				if( read_file( path_text( entry->path( ) ), other ) && other == text )
 					return name;
 			}
 

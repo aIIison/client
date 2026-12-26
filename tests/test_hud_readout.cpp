@@ -1,4 +1,4 @@
-﻿#include "tests.h"
+#include "tests.h"
 
 #include "events.h"
 #include "game_state.h"
@@ -78,7 +78,7 @@ namespace p2sr::tests {
 				return false;
 
 			hud::HudRegistry& registry = rig.m_hud.registry( );
-			bool              ok       = true;
+			bool              passed       = true;
 			const char*       ids[]{ "position", "angles", "velocity" };
 			const char*       axes[][ 3 ]{ { "x", "y", "z" }, { "pitch", "yaw", "roll" }, { "x", "y", "z" } };
 
@@ -88,21 +88,21 @@ namespace p2sr::tests {
 					return false;
 
 				for( std::size_t layout = 0; layout < hud::layout_count; ++layout )
-					ok = ok && !registry.placement( index, static_cast< hud::layout_id_t >( layout ) ).m_visible;
+					passed = passed && !registry.placement( index, static_cast< hud::layout_id_t >( layout ) ).m_visible;
 
 				const hud::option_table_t  table  = registry.options( index );
 				const hud::option_values_t values = registry.values( index );
 
 				for( std::size_t axis = 0; axis < 3; ++axis ) {
 					const std::size_t option = table.find( axes[ readout ][ axis ] );
-					ok                       = ok && option == hud::common_option_count + axis &&
+					passed                       = passed && option == hud::common_option_count + axis &&
 					     values[ option ] == ( readout == 1 && axis == 2 ? 0 : 1 );
 				}
 
 				// the position alone has a point, its origin by default.
 				const std::size_t point = table.find( "point" );
 
-				ok = ok && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 &&
+				passed = passed && values[ table.find( "decimals" ) ] == 2 && values[ table.find( "title" ) ] == 1 &&
 				     values[ table.find( "labels" ) ] == 1 && values[ table.find( "layout" ) ] == 0 &&
 				     ( readout == 0
 				           ? point < table.count( ) && table.at( point )->m_type == hud::option_type_t::choice &&
@@ -131,10 +131,10 @@ namespace p2sr::tests {
 				filed = filed && read == stored;
 			}
 
-			if( !( ok && saved && filed ) )
-				std::printf( "ok=%d saved=%d filed=%d\n", ok, saved, filed );
+			if( !( passed && saved && filed ) )
+				std::printf( "ok=%d saved=%d filed=%d\n", passed, saved, filed );
 
-			return ok && saved && filed;
+			return passed && saved && filed;
 		}
 
 		// a readout formats nothing while its element or the axis is hidden,
@@ -324,12 +324,12 @@ namespace p2sr::tests {
 			level.frame( );
 			const bool level_back = std::strcmp( level.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 
-			const bool level_ok = set && level_run && also && level_practice && level_back;
-			if( !level_ok )
+			const bool level_holds = set && level_run && also && level_practice && level_back;
+			if( !level_holds )
 				std::printf( "  set=%d level_run=%d also=%d level_practice=%d level_back=%d (%s)\n", set, level_run,
 				             also, level_practice, level_back, level.m_hud.readout_text( 2, 0 ) );
 
-			return level_ok;
+			return level_holds;
 		}
 
 		// Run mode shows a readout at most 2 decimal places, as the speedrun
@@ -364,13 +364,13 @@ namespace p2sr::tests {
 			rig.frame( );
 			const bool back = std::strcmp( rig.m_hud.readout_text( 2, 0 ), "290.10" ) == 0;
 
-			const bool level_ok = readout_run_mode_in_level( );
+			const bool level_holds = readout_run_mode_in_level( );
 
-			const bool preview_ok = capped && nine && run && practice && back;
-			if( !preview_ok )
+			const bool preview_holds = capped && nine && run && practice && back;
+			if( !preview_holds )
 				std::printf( "  capped=%d nine=%d run=%d practice=%d back=%d\n", capped, nine, run, practice, back );
 
-			return preview_ok && level_ok;
+			return preview_holds && level_holds;
 		}
 
 		constexpr test_t tests[]{

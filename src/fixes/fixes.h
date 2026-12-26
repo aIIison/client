@@ -253,18 +253,16 @@ namespace p2sr {
 		}
 
 		// the console commands (fixes_commands.cpp).
-		static void PerformanceCommand( const sdk::CCommand& command );
-		static void LoadsCommand( const sdk::CCommand& command );
-		static void CoopSpawnTestCommand( const sdk::CCommand& command );
-		static void AngleDecayTestCommand( const sdk::CCommand& command );
-		static void PacingTestCommand( const sdk::CCommand& command );
-		static void LatencyTimingsCommand( const sdk::CCommand& command );
+		static void performance_command( const sdk::CCommand& command );
+		static void loads_command( const sdk::CCommand& command );
+		static void coop_spawn_test_command( const sdk::CCommand& command );
+		static void angle_decay_test_command( const sdk::CCommand& command );
+		static void pacing_test_command( const sdk::CCommand& command );
+		static void latency_timings_command( const sdk::CCommand& command );
+		static void slot_serial_command( const sdk::CCommand& command );
 
 		// whether any performance row does something now.
 		bool any_performance( ) const;
-
-		void performance_command( const sdk::CCommand& command );
-		void loads_command( const sdk::CCommand& command );
 
 		// the instance while its fixes are in the game, else null.
 		static Fixes* running( ) noexcept;

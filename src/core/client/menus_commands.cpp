@@ -1,5 +1,6 @@
 #include "menus_part.h"
 
+#include "command_arguments.h"
 #include "console.h"
 #include "feature_table.h"
 #include "game_part.h"
@@ -404,24 +405,6 @@ namespace p2sr {
 			os::copy_text( had_text ? kept.c_str( ) : "" );
 		}
 
-		// the command's words from first on, with a space between them.
-		std::string words_from( const sdk::CCommand& command, int first ) {
-			std::string text;
-
-			for( int index = first; index < command.ArgC( ); ++index ) {
-				if( index > first )
-					text += " ";
-
-				text += command.Arg( index );
-			}
-
-			return text;
-		}
-
-		std::size_t number_at( const sdk::CCommand& command, int index ) {
-			return std::strtoul( command.Arg( index ), nullptr, 10 );
-		}
-
 		void act_on_console( console::Console& console, const sdk::CCommand& command ) {
 			const std::string_view action = command.Arg( 1 );
 			const std::string      text   = words_from( command, 2 );
@@ -442,10 +425,10 @@ namespace p2sr {
 
 			// select output as a drag does, or part of the input line.
 			else if( action == "select" && command.ArgC( ) == 6 )
-				console.select_output( number_at( command, 2 ), number_at( command, 3 ), number_at( command, 4 ),
-				                       number_at( command, 5 ) );
+				console.select_output( number_argument( command, 2 ), number_argument( command, 3 ), number_argument( command, 4 ),
+				                       number_argument( command, 5 ) );
 			else if( action == "select_input" && command.ArgC( ) == 4 )
-				console.select_input( number_at( command, 2 ), number_at( command, 3 ) );
+				console.select_input( number_argument( command, 2 ), number_argument( command, 3 ) );
 
 			// the clipboard.
 			else if( action == "copy" )

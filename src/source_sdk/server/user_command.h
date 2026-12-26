@@ -8,6 +8,9 @@
 
 namespace p2sr::sdk {
 
+	// the bits of weaponsubtype in a command that is sent (usercmd.cpp).
+	inline constexpr std::size_t WEAPON_SUBTYPE_BITS{ 6 };
+
 	// CUserCmd, the public SDK's layout (usercmd.h) with Portal 2's own fields after it. how the game's code shows the
 	// offsets: docs/re/engine_events.md for the first fields, docs/re/input_hud.md, "Supplying a player's commands",
 	// for the rest.

@@ -7,11 +7,17 @@
 #include "fullgame/fullgame.h"
 #include "game_maps.h"
 #include "store.h"
+#include "test_support.h"
 
 #include <cstdio>
 #include <cstring>
 
 namespace p2sr::tests {
+	// the category by its id, the experimental ones included.
+	inline const fullgame::category_t* any_category( const char* id ) {
+		return fullgame::find_category( id, true );
+	}
+
 	// drives a fullgame Timer with the event sequences the engine bridge
 	// fires in a run: loads, level starts and ends, entity inputs, frames.
 	struct fullgame_rig_t {
@@ -21,10 +27,6 @@ namespace p2sr::tests {
 		game_state_t    m_state{ };
 		std::uint64_t   m_frame{ };
 		std::uint32_t   m_not_legal{ };  // run mode's reasons right now
-
-		static std::int64_t fixed_clock( ) {
-			return 1700000000;
-		}
 
 		bool install( const char* folder, Config* config = nullptr ) {
 			m_state.m_interval_per_tick = default_interval_per_tick;

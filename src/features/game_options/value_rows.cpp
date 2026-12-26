@@ -1,4 +1,3 @@
-// the game's values as rows on Settings' pages.
 #include "game_options_model.h"
 
 #include "option_table.h"
@@ -10,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+// the game's values as rows on Settings' pages.
 namespace p2sr::game_options {
 	namespace {
 		// the control Settings shows a value with.

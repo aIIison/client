@@ -1,4 +1,4 @@
-﻿#include "render/ui_image.h"
+#include "render/ui_image.h"
 #include "render/ui_fonts.h"
 #include "render/ui_images.h"
 #include "render/render_d3d9.h"
@@ -39,7 +39,7 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > file = tga_header( 2, 2, 2, 32, 8 );
 			const std::uint8_t          pixels[]{ // bottom row: blue opaque, white half transparent
                                          255, 0, 0, 255, 255, 255, 255, 128,
-                                         // top row: red opaque, green opaque
+                                         // top row: red opaque, green opaque.
                                          0, 0, 255, 255, 0, 255, 0, 255 };
 			file.insert( file.end( ), std::begin( pixels ), std::end( pixels ) );
 

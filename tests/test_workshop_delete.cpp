@@ -13,7 +13,6 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -35,9 +34,7 @@ namespace p2sr::tests {
 			std::string    m_opened;  // folders shown in the file manager
 
 			void add( const char* folder, const char* number, const char* file, const std::string& text ) {
-				const fs::path path = map_folder( folder, number );
-				fs::create_directories( path );
-				std::ofstream{ path / file, std::ios::binary } << text;
+				put_file( ( map_folder( folder, number ) / file ).u8string( ), text );
 			}
 
 			fs::path map_folder( const char* folder, const char* number ) const {

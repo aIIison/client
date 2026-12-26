@@ -50,8 +50,8 @@ namespace p2sr {
 
 	private:
 		// the game's own header cache; null when it isn't what is expected.
-		sdk::sound_header_cache_t* headers( ) const noexcept;
-		void                       set_reads_files( sdk::sound_header_cache_t& cache, bool on ) noexcept;
+		sdk::CUtlCachedFileData* headers( ) const noexcept;
+		void                     set_reads_files( sdk::CUtlCachedFileData& cache, bool on ) noexcept;
 
 		struct target_t {
 			sdk::CSfxTable* m_sfx;
@@ -72,7 +72,7 @@ namespace p2sr {
 		sdk::CAudioSourceCache* const*  m_cache{ };
 		std::ptrdiff_t                  m_master{ };  // its master cache's offset
 		bool                            m_reads_files{ };
-		std::uint8_t                    m_never_checked{ };  // the cache's own flag while m_reads_files
+		bool                            m_never_checked{ };  // the cache's own flag while m_reads_files
 		bool                            m_changed_headers{ };
 		sdk::CAsyncWavDataCache* const* m_wave_cache{ };
 		ModuleWatch                     m_owner;

@@ -18,10 +18,6 @@
 // one robot's track, read from a coop demo: its own view when it recorded the demo, else what the server sent of it.
 namespace p2sr::demos {
 	namespace {
-		// a view's origin and angles in a command info.
-		constexpr std::size_t info_origin{ 4 };
-		constexpr std::size_t info_angles{ 16 };
-
 		// what the server sent about one player, as the packets left it.
 		struct player_t {
 			// where it is: a player's origin is sent as xy, and its height apart (m_vecOrigin[2]).
@@ -132,8 +128,8 @@ namespace p2sr::demos {
 				player.m_portalled = value.m_integer;
 			}
 			else if( std::strcmp( name, "m_lifeState" ) == 0 ) {
-				player.m_died = player.m_died || ( value.m_integer != 0 && !player.m_dead );
-				player.m_dead = value.m_integer != 0;
+				player.m_died = player.m_died || ( value.m_integer != sdk::LIFE_ALIVE && !player.m_dead );
+				player.m_dead = value.m_integer != sdk::LIFE_ALIVE;
 			}
 		}
 
@@ -182,29 +178,8 @@ namespace p2sr::demos {
 		bool on_message( void* context, const net_message_t& message ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
-			switch( message.m_type ) {
-			case net_tick:
-				reading.m_server_tick = static_cast< std::int32_t >( message.m_tick );
-				break;
-
-			case net_create_string_table:
-			case net_update_string_table:
-				reading.m_entities.take_string_table( message );
-				break;
-
-			case net_packet_entities:
-				if( reading.m_entities.tables_read( ) && !reading.m_entities.read_entities( message ) ) {
-					reading.m_failed = true;
-					return false;
-				}
-
-				break;
-
-			default:
-				break;
-			}
-
-			return true;
+			reading.m_failed = !reading.m_entities.take_message( message, reading.m_server_tick );
+			return !reading.m_failed;
 		}
 
 		// -- the robots after a packet --
@@ -331,12 +306,12 @@ namespace p2sr::demos {
 
 		// both slots' views in a packet.
 		void read_views( reading_t& reading, const frame_t& frame ) {
-			for( std::size_t slot = 0; slot < command_infos; ++slot ) {
-				const std::uint8_t* info = frame.m_info + slot * command_info_bytes;
+			for( std::size_t slot = 0; slot < sdk::MAX_SPLITSCREEN_CLIENTS; ++slot ) {
+				const auto sent = read_view( frame, slot );
 
 				view_t view{ };
-				std::memcpy( &view.m_position, info + info_origin, sizeof( view.m_position ) );
-				std::memcpy( &view.m_angles, info + info_angles, sizeof( view.m_angles ) );
+				view.m_position     = sent.viewOrigin;
+				view.m_angles       = sent.viewAngles;
 				view.m_command_tick = reading.m_command_ticks[ slot ];
 
 				reading.m_views[ slot ].push_back( view );
@@ -355,7 +330,7 @@ namespace p2sr::demos {
 			}
 
 			// a sign-on has no moment of the run.
-			if( frame.m_command != command_packet || frame.m_tick < 0 )
+			if( frame.m_command != sdk::dem_packet || frame.m_tick < 0 )
 				return;
 
 			read_views( reading, frame );
@@ -372,12 +347,12 @@ namespace p2sr::demos {
 
 		bool read_frame( reading_t& reading, const frame_t& frame, both_t& both ) {
 			switch( frame.m_command ) {
-			case command_user_command:
+			case sdk::dem_usercmd:
 				read_command( reading, frame );
 				break;
 
-			case command_signon:
-			case command_packet:
+			case sdk::dem_signon:
+			case sdk::dem_packet:
 				read_packet( reading, frame, both );
 				break;
 
@@ -456,7 +431,7 @@ namespace p2sr::demos {
 		}
 
 		bool read_both( const std::uint8_t* bytes, std::size_t size, both_t& both ) {
-			demo_header_t header{ };
+			sdk::demoheader_t header{ };
 
 			if( !parse_header( bytes, size, header ) )
 				return false;
@@ -464,9 +439,9 @@ namespace p2sr::demos {
 			// what the server sent about both robots.
 			auto reading = std::make_unique< reading_t >( );
 			reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
-			reading->m_entities.on_leave( &on_leave );
+			reading->m_entities.set_leave( &on_leave );
 
-			const bool walked = walk_frames( bytes, size, header_size, false, [ & ]( const frame_t& frame ) {
+			const bool walked = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false, [ & ]( const frame_t& frame ) {
 				return read_frame( *reading, frame, both );
 			} );
 
@@ -591,7 +566,7 @@ namespace p2sr::demos {
 		};
 
 		bool on_server_info( void* context, const net_message_t& message ) {
-			if( message.m_type != net_server_info )
+			if( message.m_type != sdk::svc_ServerInfo )
 				return true;
 
 			auto& found     = *static_cast< server_info_t* >( context );
@@ -603,9 +578,9 @@ namespace p2sr::demos {
 
 		// false once it is known to be a split-screen recording.
 		bool read_recording( const frame_t& frame, server_info_t& info, recording_t& recording ) {
-			if( frame.m_command == command_signon )
+			if( frame.m_command == sdk::dem_signon )
 				walk_messages( frame.m_body, frame.m_body_size, &on_server_info, &info );
-			else if( frame.m_command == command_user_command && frame.m_slot == 1 )
+			else if( frame.m_command == sdk::dem_usercmd && frame.m_slot == 1 )
 				recording.m_split_screen = true;
 
 			return !recording.m_split_screen;
@@ -613,14 +588,14 @@ namespace p2sr::demos {
 	}
 
 	recording_t recording_robot( const std::uint8_t* bytes, std::size_t size ) {
-		recording_t   recording{ };
-		demo_header_t header{ };
+		recording_t       recording{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return recording;
 
 		server_info_t info;
-		walk_frames( bytes, size, header_size, false,
+		walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false,
 		             [ & ]( const frame_t& frame ) { return read_recording( frame, info, recording ); } );
 
 		// only a game for two has robots.

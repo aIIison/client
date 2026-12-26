@@ -31,8 +31,7 @@ namespace p2sr {
 				return false;
 
 			// keep what the game had.
-			const sdk::ConVar* value = cvar->m_pParent ? cvar->m_pParent : cvar;
-			std::snprintf( m_original[ index ], max_cvar_value, "%s", value->m_pszString ? value->m_pszString : "" );
+			std::snprintf( m_original[ index ], max_cvar_value, "%s", cvar->GetString( ) );
 		}
 
 		m_engine_client = engine_client;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config.h"
 #include "game_state.h"
 
 #include <array>
@@ -9,8 +10,10 @@
 // the practice tools' pure logic: bookmark slots and what leaving practice mode puts back. No engine and no
 // allocation: the tests drive it directly.
 namespace p2sr::practice {
+	// a setting in the Practice section, its type still to come: practice_actions.cpp.
+	setting_info_t practice_setting( const char* name, const char* label, const char* description );
 
-	// ---- bookmarks ---------------------------------------------------------------
+	// -- bookmarks --
 
 	inline constexpr std::size_t bookmark_slots{ 9 };
 
@@ -40,7 +43,7 @@ namespace p2sr::practice {
 		std::array< bookmark_t, bookmark_slots > m_slots{ };
 	};
 
-	// ---- what leaving practice puts back ----------------------------------------
+	// -- what leaving practice puts back --
 
 	// the game's settings the tools change, as they were before the first change.
 	class Restore {

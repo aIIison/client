@@ -64,11 +64,6 @@ namespace p2sr::hud {
 		    { "position", ui_value_t::decimal, offsetof( editor_guide_t, m_position ), 0 },
 		};
 
-		bool measure_ui( void* context, const char* id, float& width, float& height, float& screen_width,
-		                 float& screen_height ) {
-			return static_cast< Ui* >( context )->hud_element_size( id, width, height, screen_width, screen_height );
-		}
-
 		bool same( const editor_item_t& a, const editor_item_t& b ) noexcept {
 			const bool same_element = a.m_index == b.m_index && std::strcmp( a.m_label, b.m_label ) == 0;
 			const bool same_place   = a.m_left == b.m_left && a.m_top == b.m_top;
@@ -581,9 +576,15 @@ namespace p2sr::hud {
 		const hud_element_t* element = registry( ).element( index );
 
 		// what the UI says, or a test in its place.
-		const measure_fn_t measure = m_measure ? m_measure : &measure_ui;
+		constexpr measure_fn_t measure_ui{ member_callback< &Ui::hud_element_size > };
+
+		const measure_fn_t measure = m_measure ? m_measure : measure_ui;
 		void* const        context = m_measure ? m_measure_context : m_sources.m_ui;
-		float              width{ }, height{ }, screen_width{ }, screen_height{ };
+
+		float width{ };
+		float height{ };
+		float screen_width{ };
+		float screen_height{ };
 
 		if( !measure( context, element->m_id.c_str( ), width, height, screen_width, screen_height ) )
 			return;

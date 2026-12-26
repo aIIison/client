@@ -33,10 +33,10 @@ namespace p2sr::menu {
 		char         m_world_record[ 16 ];             // "—" while the boards don't know it
 		char         m_gap[ 16 ];                      // "+0.59", "—" without both times
 		bool         m_gap_behind;                     // the gap is positive
-		std::int32_t m_attempts;
+		char         m_attempts[ 16 ];
 
 		// This session.
-		std::int32_t m_session_attempts;
+		char         m_session_attempts[ 16 ];
 		std::int32_t m_session_pbs;
 		char         m_play_time[ 16 ];  // "1 h 12 min"
 

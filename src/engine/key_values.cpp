@@ -5,8 +5,6 @@
 
 namespace p2sr::sdk {
 	namespace {
-		constexpr std::uint32_t symbol_mask{ 0x00ffffff };
-
 		// one token of KeyValues text: a brace, a quoted string or a bare word.
 		struct token_t {
 			const char* m_text;
@@ -83,7 +81,8 @@ namespace p2sr::sdk {
 
 		// whether node's name has this symbol, case aside.
 		bool named( const KeyValues* node, std::int32_t symbol ) noexcept {
-			return ( node->m_key & symbol_mask ) == ( static_cast< std::uint32_t >( symbol ) & symbol_mask );
+			return ( node->m_key & KeyValues::symbol_mask ) ==
+			       ( static_cast< std::uint32_t >( symbol ) & KeyValues::symbol_mask );
 		}
 	}
 
@@ -226,7 +225,7 @@ namespace p2sr::sdk {
 		if( symbol == INVALID_KEY_SYMBOL || case_sensitive == INVALID_KEY_SYMBOL )
 			return nullptr;
 
-		const std::uint32_t any_case = static_cast< std::uint32_t >( symbol ) & symbol_mask;
+		const std::uint32_t any_case = static_cast< std::uint32_t >( symbol ) & KeyValues::symbol_mask;
 		const auto          cased    = static_cast< std::uint32_t >( case_sensitive );
 
 		KeyValues& created               = m_nodes[ m_node_count++ ];

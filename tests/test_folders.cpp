@@ -62,14 +62,14 @@ namespace p2sr::tests {
 			put_file( folder.file( "portal2/scripts/vscripts/z.nut" ), "x" );
 			put_file( folder.file( "update/scripts/u.nut" ), "x" );
 
-			bool ok = true;
+			bool passed = true;
 			for( const wchar_t* name : { L"portal2\xD800/scripts/x.nut", L"portal2/scripts/bad\xD800.nut",
 			                             L"portal2/scripts/deep\xD800/inside.nut" } )
-				ok = ok && write_unnamed( fs::u8path( folder.path( ) ), name );
+				passed = passed && write_unnamed( fs::u8path( folder.path( ) ), name );
 
 			const std::string deep( 100, 'm' );
 			fs::path          closed;
-			ok = make_closed_folder( inside( folder, "portal2/scripts" ) / deep / deep, "inside.nut", closed ) && ok;
+			passed = make_closed_folder( inside( folder, "portal2/scripts" ) / deep / deep, "inside.nut", closed ) && passed;
 
 			const std::vector< std::string > files = demos::run_files( folder.path( ) );
 			delete_closed_folder( closed );
@@ -77,7 +77,7 @@ namespace p2sr::tests {
 			for( const std::string& file : files )
 				std::printf( "%s", files.size( ) == 3 ? "" : ( "  " + file + "\n" ).c_str( ) );
 
-			return ok && files == std::vector< std::string >{ "portal2/scripts/a.nut", "portal2/scripts/vscripts/z.nut",
+			return passed && files == std::vector< std::string >{ "portal2/scripts/a.nut", "portal2/scripts/vscripts/z.nut",
 			                                                  "update/scripts/u.nut" };
 		}
 
@@ -259,12 +259,7 @@ namespace p2sr::tests {
 			}
 
 			// a copy's name has the time it was made at.
-			int             copies{ };
-			std::error_code error;
-			for( const fs::directory_entry& entry : fs::directory_iterator{ fs::u8path( folder.path( ) ), error } )
-				copies += path_text( entry.path( ).filename( ) ).rfind( "settings.ini.bad-", 0 ) == 0;
-
-			return written && copies == 1;
+			return written && folder.count( "settings.ini.bad-" ) == 1;
 		}
 
 		// an update with such files next to its own is installed.
@@ -280,8 +275,8 @@ namespace p2sr::tests {
 			return written && boot::mark_staged( folder, "0.2.0" ) &&
 			       boot::apply_update( folder, "0.1.0", "p2sr.exe", "p2sr_core.dll", version, problem ) ==
 			           boot::apply_t::applied &&
-			       text_of( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
-			       text_of( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
+			       read_text( folder + "/p2sr.exe" ) == "boot 0.2.0" &&
+			       read_text( folder + "/mods/livesplit/mod.json" ) == "livesplit 0.2.0";
 		}
 
 		constexpr test_t tests[]{

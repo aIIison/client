@@ -1,4 +1,4 @@
-﻿#include "run/attempt_stats.h"
+#include "run/attempt_stats.h"
 #include "run/attempts.h"
 #include "config.h"
 #include "display_format.h"
@@ -113,8 +113,9 @@ namespace p2sr::tests {
 			store_plan( store, guessed.m_plan );
 			std::vector< imported_attempt_t > attempts;
 			std::vector< split_t >            splits;
-			build_attempts( run, *guessed.m_category, guessed.m_plan.m_import.m_category, guessed.m_route,
-			                guessed.m_match, attempts, splits );
+			build_attempts( { run, *guessed.m_category, guessed.m_plan.m_import.m_category, guessed.m_route,
+			                  guessed.m_match },
+			                attempts, splits );
 			group_sessions( attempts );
 			store.import_attempts( store_source, attempts.data( ), attempts.size( ), splits.data( ), splits.size( ) );
 		}
@@ -757,7 +758,7 @@ namespace p2sr::tests {
 			// the attempts as the store gets them.
 			std::vector< imported_attempt_t > attempts;
 			std::vector< split_t >            splits;
-			build_attempts( run, *guessed.m_category, "fullgame:sp_ch1", guessed.m_route, guessed.m_match, attempts,
+			build_attempts( { run, *guessed.m_category, "fullgame:sp_ch1", guessed.m_route, guessed.m_match }, attempts,
 			                splits );
 			const std::uint32_t sessions = group_sessions( attempts );
 
@@ -1115,25 +1116,24 @@ namespace p2sr::tests {
 			    !import.install( { nullptr, &events, &store, &config, nullptr } ) )
 				return false;
 
-			using clock       = std::chrono::steady_clock;
-			const auto  start = clock::now( );
+			const auto  start = std::chrono::steady_clock::now( );
 			lss_run_t   run;
 			std::string problem;
 
 			if( !read_lss( file, run, problem ) )
 				return false;
 
-			const auto read = clock::now( );
+			const auto read = std::chrono::steady_clock::now( );
 
 			// the game thread: the review and starting the import.
 			const bool reviewed = import.review( std::move( run ), "big.lss", file.c_str( ) ) && import.apply( );
-			const auto handed   = clock::now( );
+			const auto handed   = std::chrono::steady_clock::now( );
 			import.finish_apply( );
 
 			if( !flush( store, folder.path( ) ) )
 				return false;
 
-			const auto done = clock::now( );
+			const auto done = std::chrono::steady_clock::now( );
 
 			chamber_stats_t stats{ };
 			store.chamber( category.m_first_map, "fullgame:sp", stats );

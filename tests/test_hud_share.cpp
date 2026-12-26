@@ -1,4 +1,4 @@
-﻿#include "tests.h"
+#include "tests.h"
 
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
@@ -21,21 +21,8 @@ namespace p2sr::tests {
 	namespace {
 		// ---- sharing ------------------------------------------------------------
 
-		// what the share tests put on the clipboard, in place of the player's.
-		std::string g_clipboard;
-
-		bool fake_copy( const char* text ) {
-			g_clipboard = text ? text : "";
-			return true;
-		}
-
-		bool fake_paste( std::string& text ) {
-			text = g_clipboard;
-			return !text.empty( );
-		}
-
 		// base64 both ways, and the lengths and characters it refuses.
-		bool base64_ok( ) {
+		bool base64_works( ) {
 			std::string bytes;
 			const bool  base64 = share::base64_encode( "" ).empty( ) && share::base64_encode( "f" ) == "Zg" &&
 			                    share::base64_encode( "fo" ) == "Zm8" && share::base64_encode( "foo" ) == "Zm9v" &&
@@ -75,7 +62,7 @@ namespace p2sr::tests {
 		bool test_share_code( ) {
 			using share::decode_t;
 			using share::kind_t;
-			const bool base64 = base64_ok( );
+			const bool base64 = base64_works( );
 
 			const std::string payload = "Speedrun layout\ntimer 1 top_right -0.025 0.044 size=120\n";
 			const std::string code    = share::encode( kind_t::hud_layout, 1, payload );
@@ -284,7 +271,7 @@ namespace p2sr::tests {
 		}
 
 		// export copies the edited layout's code under a name it needs.
-		bool share_export_ok( editor_rig_t& rig ) {
+		bool share_export_works( editor_rig_t& rig ) {
 			using hud::layout_id_t;
 			share::SharePanel& panel = rig.m_editor.share_panel( );
 
@@ -344,7 +331,7 @@ namespace p2sr::tests {
 			const std::size_t      timer  = rig.find( "timer" );
 			const hud::placement_t before = registry.placement( timer, layout_id_t::challenge_mode );
 
-			const bool exports = share_export_ok( rig );
+			const bool exports = share_export_works( rig );
 
 			// someone else's layout: the timer at the bottom right.
 			hud::shared_layout_t theirs = hud::share_layout( registry, layout_id_t::challenge_mode, "Bottom timer" );
@@ -419,19 +406,29 @@ namespace p2sr::tests {
 			const std::string before   = layouts_text( registry );
 
 			// looked at, with a change on top, and closed.
-			bool ok = preview_theirs( rig, "Theirs" );
+			if( !preview_theirs( rig, "Theirs" ) )
+				return false;
+
 			editor.copy_to_all( );
-			ok = ok && layouts_text( registry ) != before && editor.share_panel( ).act( "close" );
-			ok = ok && layouts_text( registry ) == before && !editor.can_undo( );
+			if( !( layouts_text( registry ) != before && editor.share_panel( ).act( "close" ) ) )
+				return false;
+
+			if( !( layouts_text( registry ) == before && !editor.can_undo( ) ) )
+				return false;
 
 			// kept, with an option changed on top.
-			ok = ok && preview_theirs( rig, "Theirs" );
+			if( !preview_theirs( rig, "Theirs" ) )
+				return false;
+
 			editor.select( static_cast< std::int32_t >( rig.find( "timer" ) ) );
 			editor.step_option( hud::option_opacity, -1.0 );
-			ok = ok && editor.share_panel( ).act( "keep" ) && editor.can_undo( );
-			ok = ok && registry.name( editor.layout( ) ) == "Theirs" && editor.undo( );
+			if( !( editor.share_panel( ).act( "keep" ) && editor.can_undo( ) ) )
+				return false;
 
-			return ok && layouts_text( registry ) == before && !editor.can_undo( );
+			if( !( registry.name( editor.layout( ) ) == "Theirs" && editor.undo( ) ) )
+				return false;
+
+			return layouts_text( registry ) == before && !editor.can_undo( );
 		}
 
 		// while the Share panel shows, Undo waits: the preview and what Close puts back stay as they are.
@@ -443,16 +440,20 @@ namespace p2sr::tests {
 			editor.key( ui_key::down, true );
 			const std::string nudged = layouts_text( registry );
 
-			bool              ok        = preview_theirs( rig, "Theirs" );
+			if( !preview_theirs( rig, "Theirs" ) )
+				return false;
+
 			const std::string previewed = layouts_text( registry );
 			editor.key( ui_key::z, false, true );
-			ok = ok && !editor.undo( ) && layouts_text( registry ) == previewed;
+			if( !( !editor.undo( ) && layouts_text( registry ) == previewed ) )
+				return false;
 
 			// closed: the nudge is still there, and its step.
 			editor.key( ui_key::escape, false );
-			ok = ok && layouts_text( registry ) == nudged && editor.undo( );
+			if( !( layouts_text( registry ) == nudged && editor.undo( ) ) )
+				return false;
 
-			return ok && layouts_text( registry ) == before && !editor.can_undo( );
+			return layouts_text( registry ) == before && !editor.can_undo( );
 		}
 
 		// an import steps back with Undo as one change; a preview alone is none, so Cancel doesn't ask about it.

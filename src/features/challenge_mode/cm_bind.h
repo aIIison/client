@@ -22,7 +22,7 @@ namespace p2sr::cm {
 	    { "has_pb", ui_value_t::toggle, offsetof( chamber_row_t, m_has_pb ), 0 },
 	    { "has_gap", ui_value_t::toggle, offsetof( chamber_row_t, m_has_gap ), 0 },
 	    { "gap_behind", ui_value_t::toggle, offsetof( chamber_row_t, m_gap_behind ), 0 },
-	    { "attempts", ui_value_t::integer, offsetof( chamber_row_t, m_attempts ), 0 },
+	    { "attempts", ui_value_t::text, offsetof( chamber_row_t, m_attempts ), sizeof( chamber_row_t::m_attempts ) },
 	};
 
 	inline const ui_field_t choice_fields[]{

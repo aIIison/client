@@ -1,8 +1,8 @@
-// the console's height: the drag on its bottom edge and the setting it is saved in.
 #include "console.h"
 
 #include <cmath>
 
+// the console's height: the drag on its bottom edge and the setting it is saved in.
 namespace p2sr::console {
 	void Console::resize_press( float y, float screen, float dp ) {
 		if( !( screen > 0.0f ) || !( dp > 0.0f ) )

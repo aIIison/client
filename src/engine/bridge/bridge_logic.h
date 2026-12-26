@@ -1,9 +1,11 @@
 #pragma once
 
+#include "engine/engine_client.h"
 #include "engine/trace.h"
 #include "game_state.h"
 #include "materialsystem/material_system.h"
 #include "server/datamap.h"
+#include "server/entity_list.h"
 #include "server/user_command.h"
 #include "server/variant.h"
 
@@ -182,7 +184,7 @@ namespace p2sr {
 	public:
 		// true on the tick the fly starts.
 		bool sample( std::int32_t beam_count, std::uint32_t beam_handle ) noexcept {
-			const bool flying  = beam_count > 0 && beam_handle == invalid_handle;
+			const bool flying  = beam_count > 0 && beam_handle == sdk::INVALID_EHANDLE_INDEX;
 			const bool started = flying && !m_flying;
 			m_flying           = flying;
 
@@ -190,8 +192,6 @@ namespace p2sr {
 		}
 
 	private:
-		static constexpr std::uint32_t invalid_handle{ 0xffffffff };
-
 		bool m_flying{ };
 	};
 
@@ -242,21 +242,12 @@ namespace p2sr {
 
 	// ---- player info and demos --------------------------------------------
 
-	// Portal 2's player_info_t: 0x90 bytes; the 64-bit xuid first, the Steam
-	// account id (friendsID) at 80 (docs/re/engine_events.md).
-	inline constexpr std::size_t player_info_size{ 0x90 };
-	inline constexpr std::size_t player_info_friends_id{ 80 };
+	// the player's 64-bit Steam ID; 0 when the info has no account.
+	std::uint64_t steam_id_from_player_info( const sdk::player_info_t& info ) noexcept;
 
-	// the 64-bit Steam ID of an individual account in the public universe.
-	inline constexpr std::uint64_t steam_id_base{ 76561197960265728ull };
-
-	// the Steam ID from a filled player_info_t; 0 when it has no account id.
-	std::uint64_t steam_id_from_player_info( const std::uint8_t* info ) noexcept;
-
-	// the player's name in player_info_t: 32 bytes from 8, ending in a zero
-	// (docs/re/engine_events.md).
-	inline constexpr std::size_t player_info_name{ 8 };
-	inline constexpr std::size_t player_info_name_size{ 32 };
+	// whether the name in that line can hold the character: not a control character, a quote or a semicolon, which
+	// would end or split the line.
+	bool name_command_holds( char character ) noexcept;
 
 	// the console line that names Solo Co-op's second splitscreen player (docs/re/coop.md): name2 "<name>". the
 	// name keeps at most 31 bytes, never half a UTF-8 character, and loses the quotes, semicolons and control

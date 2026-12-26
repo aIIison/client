@@ -22,7 +22,7 @@ namespace p2sr::instant_restart {
 		constexpr std::int32_t soon_ticks{ 4 };
 	}
 
-	// ---- set-up ---------------------------------------------------------------------
+	// -- set-up --
 
 	InstantRestart::~InstantRestart( ) {
 		remove( );
@@ -74,7 +74,7 @@ namespace p2sr::instant_restart {
 		m_installed = false;
 	}
 
-	// ---- the restart ----------------------------------------------------------------
+	// -- the restart --
 
 	bool InstantRestart::works( ) const {
 		return m_installed && m_sources.m_works( m_sources.m_context );
@@ -206,7 +206,7 @@ namespace p2sr::instant_restart {
 		m_sources.m_run( m_sources.m_context, restart::level_command( *m_sources.m_state ) );
 	}
 
-	// ---- the events -----------------------------------------------------------------
+	// -- the events --
 
 	void InstantRestart::on_map_loaded( const map_loaded_event_t& event ) {
 		// another map has a start of its own.
@@ -288,7 +288,7 @@ namespace p2sr::instant_restart {
 			stop_watching( );
 	}
 
-	// ---- when the player can go -----------------------------------------------------
+	// -- when the player can go --
 
 	void InstantRestart::watch_start( ) {
 		// what was known, and the landing made for it, is another run's.
@@ -334,7 +334,7 @@ namespace p2sr::instant_restart {
 			m_moment.drop( event.m_tick );
 	}
 
-	// ---- keeping a start ------------------------------------------------------------
+	// -- keeping a start --
 
 	bool InstantRestart::making( ) const noexcept {
 		return m_step == step_t::arriving || m_step == step_t::landing;
@@ -347,7 +347,7 @@ namespace p2sr::instant_restart {
 		m_waited  = 0.0f;
 		m_angles  = { };
 
-		m_sources.m_set_commands( m_sources.m_context, m_player, &stand_still, this );
+		m_sources.m_set_commands( m_sources.m_context, m_player, member_callback< &InstantRestart::stand_still >, this );
 		m_sources.m_run( m_sources.m_context, mute_command );
 	}
 
@@ -472,8 +472,8 @@ namespace p2sr::instant_restart {
 		console_detail( "[p2sr] %s\n", text );
 	}
 
-	bool InstantRestart::stand_still( void* context, std::int32_t, player_command_t& command ) {
-		command.m_angles = static_cast< const InstantRestart* >( context )->m_angles;
+	bool InstantRestart::stand_still( std::int32_t, player_command_t& command ) const {
+		command.m_angles = m_angles;
 		return true;
 	}
 }

@@ -5,6 +5,7 @@
 #include "console.h"
 #include "text.h"
 #include "vector_maths.h"
+#include "workshop_map.h"
 
 #include <algorithm>
 #include <cstring>

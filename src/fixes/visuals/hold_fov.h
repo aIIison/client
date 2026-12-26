@@ -30,9 +30,6 @@ namespace p2sr {
 		// the SetValue( float ) through that ref: 1 is the ref, 2 the call.
 		const char* m_write;
 
-		// what replaces the call. it is as long, and leaves the stack as the call would.
-		const char* m_skip;
-
 		// how far into each copy all of it is.
 		std::size_t m_search_length;
 	};
@@ -40,10 +37,12 @@ namespace p2sr {
 	// the write of one cvar in the client of this OS, or of the other one for the tests.
 	cvar_write_t held_write( held_cvar_t cvar, bool linux_client = os::linux_build ) noexcept;
 
-	// the bytes of the call a HoldFov skips, and what replaces them, as many. false when they don't fit or
-	// one of them is open.
-	bool cvar_write_patch( const cvar_write_t& write, std::vector< std::uint8_t >& original,
-	                       std::vector< std::uint8_t >& skip );
+	// what replaces the call of such a write. it is as long, and leaves the stack as the call would.
+	std::vector< std::uint8_t > skipped_call( bool linux_client = os::linux_build );
+
+	// the bytes of the call a HoldFov skips. false when skip isn't as long, or one of them is open.
+	bool cvar_write_patch( const cvar_write_t& write, const std::vector< std::uint8_t >& skip,
+	                       std::vector< std::uint8_t >& original );
 
 	// the call to skip in one copy of the layout update, which starts at function: m_write, found exactly once in the
 	// copy's first m_search_length bytes, through the one ConVarRef built there with the name m_name. null when any of

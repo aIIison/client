@@ -164,15 +164,12 @@ namespace p2sr::leaderboard {
 	// (the run's demo had no mtrigger data, or the boards haven't read it yet) is an answer: true, out empty.
 	bool parse_segments( const char* body, std::size_t size, std::vector< segment_t >& out );
 
-	// a board timestamp ("2026-06-12T17:42:44", UTC) in unix seconds; 0 when it isn't one.
-	std::int64_t timestamp_seconds( const char* timestamp ) noexcept;
-
 	// the old boards' /chamber/{id}/json, sorted by rank.
 	bool parse_old_chamber( const char* body, std::size_t size, std::vector< board_entry_t >& out );
 
 	// -- demos and cache --
 
-	// whether a download's first bytes are a demo's header (demos::demo_magic).
+	// whether a download's first bytes are a demo's header (sdk::DEMO_HEADER_ID).
 	bool demo_header_valid( const void* data, std::size_t size ) noexcept;
 
 	// whether a cached answer fetched at fetched_at (unix seconds) is still fresh at now for a time-to-live in

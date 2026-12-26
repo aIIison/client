@@ -144,7 +144,7 @@ namespace p2sr {
 		CoopPart& coop = m_client->coop( );
 
 		// without a partner, the coop lobby hosts the campaign on this map. its Start ends a run that is going.
-		if( !partner_here( ) )
+		if( !m_client->run( ).partner_ready( ) )
 			return m_client->feature_active( feature_t::coop_lobby ) && coop.m_coop_lobby.open( map, category );
 
 		// an online session becomes a campaign first: a challenge mode one would load the map in that mode.

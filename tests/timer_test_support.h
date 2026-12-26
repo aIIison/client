@@ -2,6 +2,7 @@
 
 #include "events.h"
 #include "store.h"
+#include "test_support.h"
 #include "run/timer.h"
 
 #include <cstdio>
@@ -26,10 +27,6 @@ namespace p2sr::tests {
 		game_state_t  m_state{ };
 		std::uint64_t m_frame{ };
 		std::uint32_t m_not_legal{ };  // run mode's reasons right now
-
-		static std::int64_t fixed_clock( ) {
-			return 1700000000;
-		}
 
 		static std::uint32_t read_not_legal( void* context ) {
 			return static_cast< rig_t* >( context )->m_not_legal;

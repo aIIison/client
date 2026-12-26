@@ -166,6 +166,11 @@ namespace p2sr::settings {
 		// false for an unknown page.
 		bool add_search_source( const char* id, const search_source_t& source );
 
+		// a page with a document and a data model of its own: into the navigation with its sub-sections, and into the
+		// search, both of which its document shows too. false when one of the calls above refused it.
+		bool add_own_page( ui_model_t model, const char* id, const char* label, const char* screen, std::int32_t sections,
+		                   const search_source_t& search );
+
 		// runs a search (the field's text); an empty one shows the page again,
 		// unless Changed by place is on.
 		void set_query( const char* query );
@@ -277,6 +282,9 @@ namespace p2sr::settings {
 
 		// opens the page at one of them, a match's section and item, highlighted.
 		bool show_page_row( ui_model_t model, const char* id, std::int32_t section, std::int32_t item );
+
+		// the same for a match that may also be an entry of the page's own.
+		bool show_page_entry( ui_model_t model, const char* id, std::int32_t section, std::int32_t item );
 
 		// Restore defaults over them, and taking it back; the serial counts the restores.
 		bool restore_page_rows( );
@@ -425,6 +433,11 @@ namespace p2sr::settings {
 		}
 
 	private:
+		// settings_page_rows.cpp: the rows of the other models' pages.
+		// settings_screen_navigation.cpp: the list of sections and moving between them.
+		// settings_screen_search.cpp: the search and its results.
+		// settings_screen_undo.cpp: Restore defaults, Undo and the trial of a display setting.
+
 		// a page's place in the navigation, and what it opens.
 		struct nav_target_t {
 			bool        m_list;   // a page of the list, else an added one

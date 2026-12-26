@@ -225,7 +225,7 @@ namespace p2sr::demos {
 			m_hashing.flush( );
 		}
 
-		// PluginDataHost: what the native mods write through.
+		// PluginDataHost: what the native mods write through (demo_stamps_mods.cpp).
 		bool register_name( const char* library, const char* name, std::uint8_t version ) override;
 		bool write( const char* library, const void* data, std::size_t size ) override;
 		void set_start_listener( start_fn_t listener, void* context ) override;
@@ -266,6 +266,7 @@ namespace p2sr::demos {
 		void write( const stamp::MessageWriter& message );
 		void write_now( const stamp::MessageWriter& message );
 		void hold( const stamp::MessageWriter& message );
+		void timer_message( const stamp::MessageWriter& message );
 		bool takes_data( ) const;
 
 		// a demo file from its start to its end.
@@ -288,19 +289,16 @@ namespace p2sr::demos {
 		void write_places( );
 		void write_variable( const char* name, const char* value );
 
-		// the timer's entries.
+		// demo_stamps_timer.cpp: the timer's entries.
 		void                 timer_entry( const char* event, const char* fields );
-		void                 timer_message( const stamp::MessageWriter& message );
 		void                 speedrun( timer_kind_t timer, bool finished, std::int32_t ticks );
 		void                 write_result( const run_t& run, bool whole, std::int32_t ticks );
-		void                 attempt_left( );
 		void                 run_save_start( );
 		void                 run_id_start( const char* category );
 		void                 say_run_id( );
 		void                 run_so_far( );
 		stamp::MessageWriter splits_so_far( ) const;
 		void                 drop_pending( );
-		void                 pause_changed( bool paused );
 
 		// demo_stamps_record.cpp: the loaded-plugin record.
 		// the libraries it lists now, each hashed; each also joins m_seen. one that can't be read has a zero hash,
@@ -333,6 +331,8 @@ namespace p2sr::demos {
 		void on_level_end( const level_end_event_t& event );
 		void on_client_shutdown( const client_shutdown_event_t& event );
 		void on_setting( setting_id_t setting );
+		void pause_changed( bool paused );
+		void attempt_left( );
 
 		stamps_sources_t m_sources{ };
 		bool             m_installed{ };

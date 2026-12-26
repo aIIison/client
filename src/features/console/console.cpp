@@ -1,4 +1,3 @@
-// the client's console: opening and closing it, and the frame that runs what was typed.
 #include "console.h"
 
 #include "files.h"
@@ -14,6 +13,7 @@
 #include <cstring>
 #include <iterator>
 
+// the client's console: opening and closing it, and the frame that runs what was typed.
 namespace p2sr::console {
 	namespace {
 		// the console height setting's bounds, in percent of the screen; what shows is kept within limits
@@ -282,7 +282,7 @@ namespace p2sr::console {
 		{
 			const std::lock_guard lock{ m_mutex };
 			m_field        = field_t::input;
-			m_scroll       = 0;
+			m_shown.m_scroll       = 0;
 			m_output_focus = false;
 			m_drag         = drag_t::none;
 			m_resizing     = false;
@@ -330,15 +330,13 @@ namespace p2sr::console {
 		return ( m_keys[ code / 64 ].load( std::memory_order_relaxed ) >> ( code % 64 ) ) & 1u;
 	}
 
-	bool Console::on_shortcut( void* context, std::int32_t ui_key, bool down ) {
-		Console& console = *static_cast< Console* >( context );
-
+	bool Console::on_shortcut( std::int32_t ui_key, bool down ) {
 		// a layout without a ` key as the game counts them opens it with the one the UI calls so, or with what the
 		// game takes that for.
 		const std::int32_t named     = settings::key_from_ui( ui_key );
-		const bool         backquote = named == settings::key_backquote && console.console_key( named );
+		const bool         backquote = named == sdk::KEY_BACKQUOTE && console_key( named );
 
-		return console.shortcut( backquote ? named : settings::typed_key( named ), down );
+		return shortcut( backquote ? named : settings::typed_key( named ), down );
 	}
 
 	// the window thread. true keeps the key from the game.
@@ -480,7 +478,7 @@ namespace p2sr::console {
 		if( now.m_clear ) {
 			log.clear( );
 			const std::lock_guard lock{ m_mutex };
-			m_selection.clear( );
+			m_shown.m_selection.clear( );
 		}
 
 		// the clipboard.
@@ -684,7 +682,7 @@ namespace p2sr::console {
 			return;
 
 		m_filter.set( text );
-		m_scroll = 0;
+		m_shown.m_scroll = 0;
 		++m_state_revision;
 	}
 
@@ -696,7 +694,7 @@ namespace p2sr::console {
 		{
 			const std::lock_guard lock{ m_mutex };
 			filter    = m_filter.text( );
-			selection = m_selection;
+			selection = m_shown.m_selection;
 		}
 
 		if( selection.empty( ) )

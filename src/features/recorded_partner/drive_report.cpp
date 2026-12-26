@@ -109,15 +109,6 @@ namespace p2sr::recorded_partner {
 	}
 
 	namespace {
-		// two places are no further apart than reach, in units.
-		bool within( const vector_t& one, const vector_t& other, float reach ) noexcept {
-			const float x = one.m_x - other.m_x;
-			const float y = one.m_y - other.m_y;
-			const float z = one.m_z - other.m_z;
-
-			return x * x + y * y + z * z <= reach * reach;
-		}
-
 		// seen from above, a place is no further than reach from the line
 		// between two others.
 		bool near_line( const vector_t& place, const vector_t& from, const vector_t& to, float reach ) noexcept {
@@ -178,7 +169,7 @@ namespace p2sr::recorded_partner {
 		// the client draws its player between the last two positions it got;
 		// in Solo Co-op the view drawn last is the other player's. a longer
 		// step (a portal, a slow frame) can't tell them apart.
-		if( !within( drive.m_server_before, player.m_position, portal_step ) ||
+		if( apart( drive.m_server_before, player.m_position ) > portal_step ||
 		    !near_line( frame.m_eye, drive.m_server_before, player.m_position, own_view ) )
 			return;
 
@@ -187,12 +178,12 @@ namespace p2sr::recorded_partner {
 
 		// how far apart are the two views?
 		comparison_t& compared = drive.m_compared;
-		const float   apart    = view_apart( frame.m_view, frame.m_run_view );
+		const float   turned   = view_apart( frame.m_view, frame.m_run_view );
 
 		++compared.m_views;
-		compared.m_view_total += static_cast< double >( apart );
-		compared.m_view_most = std::max( apart, compared.m_view_most );
-		compared.m_views_off += apart > view_tolerance ? 1u : 0u;
+		compared.m_view_total += static_cast< double >( turned );
+		compared.m_view_most = std::max( turned, compared.m_view_most );
+		compared.m_views_off += turned > view_tolerance ? 1u : 0u;
 
 		// and one for the frame log.
 		if( drive.m_frames.size( ) < max_frames )
@@ -211,7 +202,7 @@ namespace p2sr::recorded_partner {
 			if( frame.m_portal || from.m_portal || frame.m_time - from.m_time > 2.0f / motion_rate )
 				return true;
 
-			return !within( frame.m_run, from.m_run, portal_step ) || !within( frame.m_eye, from.m_eye, portal_step );
+			return apart( frame.m_run, from.m_run ) > portal_step || apart( frame.m_eye, from.m_eye ) > portal_step;
 		}
 
 		// in steps of 1/motion_rate s: how far the drawn eye and view moved, against the run's.

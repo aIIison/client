@@ -37,6 +37,9 @@ namespace p2sr::sdk {
 	// a console command as it was typed: Arg( 0 ) is its name. the engine makes it and passes it to the callback.
 	class CCommand {
 	public:
+		static constexpr int COMMAND_MAX_ARGC{ 64 };
+		static constexpr int COMMAND_MAX_LENGTH{ 512 };
+
 		int ArgC( ) const noexcept {
 			return m_nArgc;
 		}
@@ -50,9 +53,9 @@ namespace p2sr::sdk {
 		// ones.
 		int                   m_nArgc;
 		[[maybe_unused]] int  m_nArgv0Size;
-		[[maybe_unused]] char m_pArgSBuffer[ 512 ];
-		[[maybe_unused]] char m_pArgvBuffer[ 512 ];
-		const char*           m_ppArgv[ 64 ];
+		[[maybe_unused]] char m_pArgSBuffer[ COMMAND_MAX_LENGTH ];
+		[[maybe_unused]] char m_pArgvBuffer[ COMMAND_MAX_LENGTH ];
+		const char*           m_ppArgv[ COMMAND_MAX_ARGC ];
 	};
 
 	static_assert( sizeof( CCommand ) == 1288, "Portal 2 CCommand ABI changed" );
@@ -115,23 +118,32 @@ namespace p2sr::sdk {
 			                                          sizeof( ConCommandBase ) );
 		}
 
+		// the variable that holds the value: the parent, or this one without a parent. the name is ours.
+		ConVar& holder( ) noexcept {
+			return m_pParent ? *m_pParent : *this;
+		}
+
+		const ConVar& holder( ) const noexcept {
+			return m_pParent ? *m_pParent : *this;
+		}
+
 		float GetFloat( ) const noexcept {
-			return m_pParent ? m_pParent->m_fValue : m_fValue;
+			return holder( ).m_fValue;
 		}
 
 		int GetInt( ) const noexcept {
-			return m_pParent ? m_pParent->m_nValue : m_nValue;
+			return holder( ).m_nValue;
 		}
 
 		// the value as text; never null.
 		const char* GetString( ) const noexcept {
-			const char* text = m_pParent ? m_pParent->m_pszString : m_pszString;
+			const char* text = holder( ).m_pszString;
 			return text ? text : "";
 		}
 
 		// the value it starts with, as text; never null.
 		const char* GetDefault( ) const noexcept {
-			const char* text = m_pParent ? m_pParent->m_pszDefaultValue : m_pszDefaultValue;
+			const char* text = holder( ).m_pszDefaultValue;
 			return text ? text : "";
 		}
 	};

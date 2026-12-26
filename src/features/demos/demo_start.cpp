@@ -1,13 +1,13 @@
 #include "demo_start.h"
 
 #include "callback.h"
+#include "challenge_mode/cm_model.h"
 #include "console.h"
 #include "demo_files/demo_positions.h"
 #include "demos.h"
 
 #include <algorithm>
 #include <climits>
-#include <cstring>
 #include <iterator>
 
 // starts single-player demos aligned, and keeps them aligned through seeks and jumps.
@@ -21,11 +21,6 @@ namespace p2sr::demos {
 
 		bool odd( std::int32_t tick ) noexcept {
 			return ( static_cast< std::uint32_t >( tick ) & 1u ) != 0;
-		}
-
-		// a coop map: two players, one tick a frame, nothing to align.
-		bool coop_map( const char* map ) noexcept {
-			return std::strncmp( map, "mp_coop", 7 ) == 0;
 		}
 	}
 
@@ -341,9 +336,9 @@ namespace p2sr::demos {
 		const bool        pairs  = !prior.empty( ) && prior != "0";
 
 		// and only in a single-player demo.
-		demo_header_t header{ };
-		std::int32_t  first_tick = -1;
-		const bool    single     = pairs && read_header( path, header ) && !coop_map( header.m_map );
+		sdk::demoheader_t header{ };
+		std::int32_t      first_tick = -1;
+		const bool        single     = pairs && read_header( path, header ) && !cm::coop_map( header.mapname );
 
 		if( !single || !first_packet_tick_file( path, first_tick ) ) {
 			if( m_sources.m_started )
@@ -357,7 +352,7 @@ namespace p2sr::demos {
 		m_prior = prior;
 		begin_start_fix( m_fix, first_tick );
 		block( true );
-		console_detail( "[p2sr] demo: aligning the start of %s (first packet tick %d)\n", header.m_map,
+		console_detail( "[p2sr] demo: aligning the start of %s (first packet tick %d)\n", header.mapname,
 		                static_cast< int >( first_tick ) );
 	}
 

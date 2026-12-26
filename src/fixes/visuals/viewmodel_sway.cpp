@@ -3,13 +3,19 @@
 #include "client/view_model.h"
 #include "console.h"
 #include "linux_build.h"
+#include "opcodes.h"
 #include "signature_patch.h"
 
 namespace p2sr {
 
 	namespace {
 		// a return, which on Windows also takes the three arguments off the stack.
-		constexpr const char* return_code = os::linux_build ? "C3" : "C2 0C 00";
+		std::vector< std::uint8_t > return_code( ) {
+			if( os::linux_build )
+				return { x86::ret };
+
+			return { x86::ret_imm16, 3 * sizeof( void* ), 0 };
+		}
 	}
 
 	ViewmodelSway::~ViewmodelSway( ) {
@@ -21,7 +27,8 @@ namespace p2sr {
 
 		// the return covers whole instructions, and nothing jumps into them (docs/re/viewmodel.md).
 		const Signature& lag = sdk::C_BaseViewModel::CalcViewModelLag.signature( );
-		if( !signature_patch( lag.text( ), 0, return_code, m_original, m_return ) )
+		m_return             = return_code( );
+		if( !signature_patch( lag.text( ), 0, m_return, m_original ) )
 			return false;
 
 		m_function = lag.find( ).m_address;

@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -36,11 +35,6 @@ namespace p2sr::tests {
 			bytes.replace( 0, 8, std::string{ "VBSP" } + version + std::string( 3, '\0' ) );
 
 			return bytes;
-		}
-
-		void write_bytes( const fs::path& path, const std::string& bytes ) {
-			fs::create_directories( path.parent_path( ) );
-			std::ofstream{ path, std::ios::binary } << bytes;
 		}
 
 		// Steam's library, as far as a download uses it.
@@ -97,7 +91,7 @@ namespace p2sr::tests {
 
 		std::int32_t read( sdk::ISteamRemoteStorage*, std::uint64_t, void*, std::int32_t size, std::uint32_t,
 		                   std::int32_t action ) {
-			g_steam.m_log += size == 0 && action == sdk::ugc_read_close ? "close;" : "read;";
+			g_steam.m_log += size == 0 && action == sdk::k_EUGCRead_Close ? "close;" : "read;";
 
 			return 0;
 		}
@@ -111,7 +105,8 @@ namespace p2sr::tests {
 		}
 
 		struct rig_t {
-			fs::path      m_folder;
+			TempFolder    m_temp{ "workshop_download" };
+			fs::path      m_folder{ fs::u8path( m_temp.path( ) ) };
 			Events        m_events;
 			game_state_t  m_state{ };
 			map_t         m_map;
@@ -121,12 +116,11 @@ namespace p2sr::tests {
 			std::string   m_picture;  // what the picture server sends
 			MapDownload   m_download;
 
-			explicit rig_t( const char* name ) : m_folder( fs::temp_directory_path( ) / "p2sr-tests" / name ) {
+			rig_t( ) {
 				g_steam = { };
-				fs::remove_all( m_folder );
 
 				// a download an earlier session broke off.
-				write_bytes( m_folder / "downloading" / "7.part", "half" );
+				put_file( m_temp.file( "downloading/7.part" ), "half" );
 
 				MapDownload::sources_t sources{ };
 				sources.m_events  = &m_events;
@@ -167,8 +161,6 @@ namespace p2sr::tests {
 
 			~rig_t( ) {
 				m_download.remove( );
-				std::error_code error;
-				fs::remove_all( m_folder, error );
 			}
 
 			download_t shown( ) const {
@@ -202,7 +194,7 @@ namespace p2sr::tests {
 				if( !m_download.start( m_map ) || !frames_until( "fetch;" ) )
 					return false;
 
-				g_steam.answer( sdk::result_ok, 5000, "mymaps/My Map.v2.bsp" );
+				g_steam.answer( sdk::k_EResultOK, 5000, "mymaps/My Map.v2.bsp" );
 
 				return frames_until( "write;" );
 			}
@@ -236,7 +228,7 @@ namespace p2sr::tests {
 
 		bool test_whole_download( ) {
 			checks_t check;
-			rig_t    rig{ "workshop-download" };
+			rig_t    rig;
 
 			check( rig.m_download.start( rig.m_map ) && !rig.m_download.start( rig.m_map ) );
 			check( rig.frames_until( "fetch;" ) && rig.shown( ).m_received == 0 && rig.shown( ).m_total == 5000 );
@@ -247,12 +239,12 @@ namespace p2sr::tests {
 			rig.frame( );
 			check( rig.shown( ).m_received == 1200 && rig.shown( ).m_total == 5000 );
 
-			g_steam.answer( sdk::result_ok, 5000, "mymaps/My Map.bsp" );
+			g_steam.answer( sdk::k_EResultOK, 5000, "mymaps/My Map.bsp" );
 			check( rig.frames_until( "write;" ) && rig.shown( ).m_received == 5000 );
 
 			// it writes the file, and lets go of its own.
-			write_bytes( fs::u8path( g_steam.m_place ), map_bytes( 5000 ) );
-			g_steam.answer( sdk::result_ok );
+			put_file( g_steam.m_place, map_bytes( 5000 ) );
+			g_steam.answer( sdk::k_EResultOK );
 			check( rig.frames_until( nullptr ) && rig.shown( ).m_state == state_t::done );
 			check( g_steam.m_log == "fetch;write;close;" );
 
@@ -274,14 +266,14 @@ namespace p2sr::tests {
 			const std::string  picture = encode_png( pixel, 1, 1, sizeof( pixel ) );
 
 			for( const std::string& sent : { picture, std::string{ "not a picture" } } ) {
-				rig_t rig{ "workshop-picture" };
+				rig_t rig;
 				rig.m_picture       = sent;
 				rig.m_map.m_item    = 77;
 				rig.m_map.m_picture = "https://images.steamusercontent.com/ugc/1/";
 				check( rig.to_the_write( ) );
 
-				write_bytes( fs::u8path( g_steam.m_place ), map_bytes( 5000 ) );
-				g_steam.answer( sdk::result_ok );
+				put_file( g_steam.m_place, map_bytes( 5000 ) );
+				g_steam.answer( sdk::k_EResultOK );
 				check( rig.frames_until( nullptr ) && rig.shown( ).m_state == state_t::done && !rig.part_left( ) );
 
 				const fs::path folder = rig.m_folder / "maps/workshop" / std::to_string( large_number );
@@ -297,12 +289,12 @@ namespace p2sr::tests {
 
 		// what Steam wrote, and what the player then reads.
 		bool refused( const std::string& bytes, const char* problem ) {
-			rig_t rig{ "workshop-refused" };
+			rig_t rig;
 			if( !rig.to_the_write( ) )
 				return false;
 
-			write_bytes( fs::u8path( g_steam.m_place ), bytes );
-			g_steam.answer( sdk::result_ok );
+			put_file( g_steam.m_place, bytes );
+			g_steam.answer( sdk::k_EResultOK );
 
 			const bool ended = rig.frames_until( nullptr );
 			const bool clean = !fs::exists( rig.m_folder / "maps" ) && rig.m_arrived.empty( );
@@ -322,7 +314,7 @@ namespace p2sr::tests {
 			check( refused( map_bytes( 5000, 99 ), "another engine's map" ) );
 
 			// Steam says no, at once and at the end.
-			rig_t rig{ "workshop-failed" };
+			rig_t rig;
 			check( rig.m_download.start( rig.m_map ) && rig.frames_until( "fetch;" ) );
 			g_steam.answer( 2 );
 			check( rig.frames_until( nullptr ) && rig.shown( ).m_state == state_t::failed );
@@ -352,7 +344,7 @@ namespace p2sr::tests {
 
 		bool test_cancel( ) {
 			checks_t check;
-			rig_t    rig{ "workshop-cancel" };
+			rig_t    rig;
 
 			// while Steam downloads: at once.
 			check( rig.m_download.start( rig.m_map ) && rig.frames_until( "fetch;" ) );
@@ -369,8 +361,8 @@ namespace p2sr::tests {
 			rig.frame( );
 			check( g_steam.m_log.empty( ) && rig.shown( ).m_state == state_t::running );
 
-			write_bytes( fs::u8path( g_steam.m_place ), map_bytes( 5000 ) );
-			g_steam.answer( sdk::result_ok );
+			put_file( g_steam.m_place, map_bytes( 5000 ) );
+			g_steam.answer( sdk::k_EResultOK );
 			check( rig.frames_until( "fetch;" ) && !rig.part_left( ) );
 
 			// and nothing at all is left once that one is cancelled too.
@@ -384,7 +376,7 @@ namespace p2sr::tests {
 		// Steam takes longer than another map waits: both files are apart, and the late one goes too.
 		bool test_late_write( ) {
 			checks_t check;
-			rig_t    rig{ "workshop-late" };
+			rig_t    rig;
 
 			check( rig.to_the_write( ) );
 			const fs::path late = fs::u8path( g_steam.m_place );
@@ -398,12 +390,12 @@ namespace p2sr::tests {
 			check( rig.m_download.start( rig.m_map ) );
 			rig.frame( 0.0f );
 			check( rig.frames_until( "fetch;" ) );
-			write_bytes( late, map_bytes( 5000 ) );
+			put_file( late.u8string( ), map_bytes( 5000 ) );
 
-			g_steam.answer( sdk::result_ok, 5000, "mymaps/My Map.bsp" );
+			g_steam.answer( sdk::k_EResultOK, 5000, "mymaps/My Map.bsp" );
 			check( rig.frames_until( "write;" ) && fs::u8path( g_steam.m_place ) != late );
-			write_bytes( fs::u8path( g_steam.m_place ), map_bytes( 5000 ) );
-			g_steam.answer( sdk::result_ok );
+			put_file( g_steam.m_place, map_bytes( 5000 ) );
+			g_steam.answer( sdk::k_EResultOK );
 			check( rig.frames_until( nullptr ) && rig.shown( ).m_state == state_t::done );
 
 			// the next download starts with a clean folder.
@@ -416,7 +408,7 @@ namespace p2sr::tests {
 		// a map of 1000 bytes, last played this many hours ago.
 		fs::path own_map( const rig_t& rig, int number, int hours ) {
 			const fs::path path = rig.m_folder / "maps" / "workshop" / std::to_string( number ) / "map.bsp";
-			write_bytes( path, map_bytes( 1000 ) );
+			put_file( path.u8string( ), map_bytes( 1000 ) );
 			fs::last_write_time( path, fs::file_time_type::clock::now( ) - std::chrono::hours{ hours } );
 
 			return path;
@@ -424,7 +416,7 @@ namespace p2sr::tests {
 
 		bool test_size_limit( ) {
 			checks_t       check;
-			rig_t          rig{ "workshop-limit" };
+			rig_t          rig;
 			const fs::path oldest  = own_map( rig, 1, 40 );
 			const fs::path played  = own_map( rig, 2, 30 );
 			const fs::path newer   = own_map( rig, 3, 20 );
@@ -449,21 +441,21 @@ namespace p2sr::tests {
 		struct fake_files_t {
 			void** m_vtable;
 
-			static inline std::string g_log;
+			static inline std::string m_log;
 
 			static void __fastcall AddSearchPath( void*, __edx, const char* path, const char* id, sdk::SearchPathAdd_t place ) {
-				g_log += std::string{ place == sdk::PATH_ADD_TO_TAIL ? "+" : "head " } + path + ' ' + id + ';';
+				m_log += std::string{ place == sdk::PATH_ADD_TO_TAIL ? "+" : "head " } + path + ' ' + id + ';';
 			}
 
 			static bool __fastcall RemoveSearchPath( void*, __edx, const char* path, const char* id ) {
-				g_log += std::string{ "-" } + path + ' ' + id + ';';
+				m_log += std::string{ "-" } + path + ' ' + id + ';';
 				return true;
 			}
 		};
 
 		// what was logged since the last call.
 		std::string logged( ) {
-			return std::exchange( fake_files_t::g_log, { } );
+			return std::exchange( fake_files_t::m_log, { } );
 		}
 
 		bool test_search_path( ) {

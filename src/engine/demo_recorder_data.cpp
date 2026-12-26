@@ -18,10 +18,6 @@ namespace p2sr {
 	DemoRecorderData* DemoRecorderData::m_instance{ };
 
 	namespace {
-		// SIGNONSTATE_NEW in the public SDK's const.h: a level's sign-on starts. a recording that goes on into it
-		// writes its new custom data table only at the full update.
-		constexpr int signon_state_new{ 3 };
-
 		bool recorded( const sdk::ConVar& variable ) noexcept {
 			return variable.m_pszName && ( variable.m_nFlags & sdk::FCVAR_DONTRECORD ) == 0;
 		}
@@ -103,8 +99,9 @@ namespace p2sr {
 	// the engine's SetSignonState closes the open file at SIGNONSTATE_NEW (and counts the next one), and opens the next
 	// at SIGNONSTATE_FULL (docs/re/engine_events.md, "The recorder's files").
 	void DemoRecorderData::signon_state( int state, bool recording ) {
-		// a new level ends the open file.
-		if( state == signon_state_new ) {
+		// a new level ends the open file. a recording that goes on into it writes its new custom data table only at the
+		// full update.
+		if( state == sdk::SIGNONSTATE_NEW ) {
 			m_recording.m_takes_data = false;
 
 			if( m_recording.m_file_open ) {
@@ -254,12 +251,12 @@ namespace p2sr {
 
 		// the engine's own callback is there only while someone listens.
 		if( listener && !m_listening && m_cvar ) {
-			m_cvar->InstallGlobalChangeCallback( &VariableChanged );
+			m_cvar->InstallGlobalChangeCallback( &variable_changed );
 			m_listening = true;
 		}
 		else if( !listener && m_listening ) {
 			if( m_cvar )
-				m_cvar->RemoveGlobalChangeCallback( &VariableChanged );
+				m_cvar->RemoveGlobalChangeCallback( &variable_changed );
 
 			m_listening = false;
 		}
@@ -278,7 +275,7 @@ namespace p2sr {
 		m_RecordCustomData.original( recorder, callback, data, size );
 	}
 
-	void DemoRecorderData::VariableChanged( void* variable, const char* old_text, float ) {
+	void DemoRecorderData::variable_changed( void* variable, const char* old_text, float ) {
 		DemoRecorderData* recorder = m_instance;
 		if( !recorder || !recorder->m_listener || !variable )
 			return;

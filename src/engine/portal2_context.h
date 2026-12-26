@@ -13,11 +13,17 @@
 #include "tier1/convar.h"
 #include "vstdlib/cvar.h"
 
+#include <cstdint>
+
 // only the device pointer is passed around here, so the type stays incomplete and engine/ needs neither the Windows
 // SDK's nor DXVK-native's <d3d9.h>.
 struct IDirect3DDevice9;
 
 namespace p2sr {
+
+	// how long a thread that waits for the game's modules sleeps between looks, and how long it waits in all.
+	inline constexpr std::uint32_t module_poll_ms{ 50 };
+	inline constexpr std::uint32_t module_give_up_ms{ 10 * 60 * 1000 };
 
 	// the game's modules (its loaded .dll or .so files), as they were at the last refresh( ). a Module only refers to
 	// one; it doesn't keep it loaded.

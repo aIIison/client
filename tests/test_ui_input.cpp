@@ -1,4 +1,4 @@
-﻿#include "settings/settings_keys.h"
+#include "settings/settings_keys.h"
 #include "elements/commit_field.h"
 #include "elements/find_field.h"
 #include "elements/number_steps.h"
@@ -236,7 +236,7 @@ namespace p2sr::tests {
 			const step_policy_t scaled = scaled_steps( 0.01 );
 			const step_policy_t fine   = scaled_steps( 0.01, 0.1 );
 			const case_t        cases[]{
-                // the decade edges, both ways
+                // the decade edges, both ways.
                 { 1.0, -1.0, 0.9, scaled, 0.0, 1000.0, 0.01 },
                 { 0.9, 1.0, 1.0, scaled, 0.0, 1000.0, 0.01 },
                 { 1.0, 1.0, 2.0, scaled, 0.0, 1000.0, 0.01 },
@@ -247,11 +247,11 @@ namespace p2sr::tests {
                 { 0.1, -1.0, 0.09, scaled, 0.0, 1000.0, 0.01 },
                 { 0.01, -1.0, 0.0, scaled, 0.0, 1000.0, 0.01 },
                 { 0.0, 1.0, 0.01, scaled, 0.0, 1000.0, 0.01 },
-                // typed values go to the grid of their decade
+                // typed values go to the grid of their decade.
                 { 0.42, 1.0, 0.5, scaled, 0.0, 1000.0, 0.01 },
                 { 15.0, -1.0, 10.0, scaled, 0.0, 1000.0, 0.01 },
                 { 95.0, 1.0, 100.0, scaled, 0.0, 1000.0, 0.01 },
-                // negative values mirror: toward zero takes the smaller decade
+                // negative values mirror: toward zero takes the smaller decade.
                 { -1.0, 1.0, -0.9, scaled, -10.0, 10.0, 0.01 },
                 { -0.9, -1.0, -1.0, scaled, -10.0, 10.0, 0.01 },
                 { -5.0, -1.0, -6.0, scaled, -10.0, 10.0, 0.01 },
@@ -259,12 +259,12 @@ namespace p2sr::tests {
                 { 0.0, 1.0, 1.0, scaled_steps( ), 0.0, 1000.0, 1.0 },
                 { 1.0, -1.0, 0.0, scaled_steps( ), 0.0, 1000.0, 1.0 },
                 { 3.0, 0.1, 4.0, scaled_steps( ), 0.0, 1000.0, 1.0 },
-                // Shift is ten of the scaled step, Alt a tenth
+                // Shift is ten of the scaled step, Alt a tenth.
                 { 5.0, 10.0, 15.0, scaled, 0.0, 1000.0, 0.01 },
                 { 50.0, -10.0, 0.0, scaled, 0.0, 1000.0, 0.01 },
                 { 5.0, 0.1, 5.1, scaled, 0.0, 1000.0, 0.01 },
                 { 0.5, -0.1, 0.49, scaled, 0.0, 1000.0, 0.01 },
-                // the range's ends hold
+                // the range's ends hold.
                 { 900.0, 1.0, 1000.0, scaled, 0.0, 1000.0, 0.01 },
                 { 1000.0, 1.0, 1000.0, scaled, 0.0, 1000.0, 0.01 },
                 { 0.5, -10.0, 0.25, scaled, 0.25, 1.0, 0.01 },
@@ -278,7 +278,7 @@ namespace p2sr::tests {
                 { 1.0, 1.0, 1.05, step_policy_t{ }, 0.5, 2.0, 0.01 },
                 { 3.0, 1.0, 4.0, step_policy_t{ }, 0.0, 16.0, 1.0 },
                 { 12.0, 1.0, 13.0, step_policy_t{ }, 0.0, 16.0, 1.0 },
-                // fixed and listed
+                // fixed and listed.
                 { 90.0, 1.0, 91.0, fixed_steps( 1.0 ), 45.0, 140.0, 1.0 },
                 { 47.0, -1.0, 45.0, fixed_steps( 5.0 ), 45.0, 140.0, 1.0 },
                 { 75.0, 1.0, 120.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
@@ -287,7 +287,7 @@ namespace p2sr::tests {
                 { 999.0, 1.0, 999.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
                 { 30.0, -10.0, 30.0, listed_steps( frame_rates ), 30.0, 999.0, 1.0 },
             };
-			bool ok = true;
+			bool passed = true;
 
 			for( const case_t& each : cases ) {
 				const double to = step_number( each.m_from, each.m_steps, each.m_policy, each.m_minimum, each.m_maximum,
@@ -296,13 +296,13 @@ namespace p2sr::tests {
 				// on the grid: off by no more than a double's rounding.
 				if( to != each.m_to && std::fabs( to - each.m_to ) > 1e-12 * std::max( 1.0, std::fabs( each.m_to ) ) ) {
 					std::printf( "\n  %g by %g: %.17g, not %g", each.m_from, each.m_steps, to, each.m_to );
-					ok = false;
+					passed = false;
 				}
 			}
 
 			const bool presses = steps_run_ends_round( scaled );
 
-			return ok && presses;
+			return passed && presses;
 		}
 
 		// what a pressed key does to a find field that is empty or filled.
@@ -335,29 +335,29 @@ namespace p2sr::tests {
 		// the settings screen's key map: RmlUi key identifiers and mouse
 		// buttons to the engine's codes, and names both ways.
 		bool test_settings_keys( ) {
-			return settings::key_from_ui( 12 ) == 11 && settings::key_from_ui( 37 ) == 36 &&
-			       settings::key_from_ui( 2 ) == 1 && settings::key_from_ui( 1 ) == 65 &&
-			       settings::key_from_ui( 81 ) == settings::key_escape && settings::key_from_ui( 107 ) == 92 &&
-			       settings::key_from_ui( 118 ) == 103 && settings::key_from_ui( 51 ) == 37 &&
-			       settings::key_from_ui( 91 ) == 88 && settings::key_from_ui( 138 ) == 79 &&
-			       settings::key_from_ui( 0 ) == settings::key_none &&
-			       settings::key_from_ui( 200 ) == settings::key_none &&
-			       settings::key_from_mouse_button( 0 ) == settings::key_mouse_1 &&
-			       settings::key_from_mouse_button( 4 ) == settings::key_mouse_5 &&
-			       settings::key_from_mouse_button( 5 ) == settings::key_none &&
-			       std::strcmp( settings::engine_key_name( 11 ), "a" ) == 0 &&
-			       std::strcmp( settings::engine_key_name( 65 ), "SPACE" ) == 0 &&
-			       std::strcmp( settings::engine_key_name( 107 ), "MOUSE1" ) == 0 &&
-			       settings::engine_key_name( settings::key_none ) == nullptr &&
-			       settings::engine_key_name( 114 ) == nullptr &&
-			       std::strcmp( settings::key_display_name( 11 ), "A" ) == 0 &&
-			       std::strcmp( settings::key_display_name( settings::key_none ), "Not bound" ) == 0 &&
-			       std::strcmp( settings::key_display_name( 76 ), "Page Up" ) == 0 &&
-			       std::strcmp( settings::key_display_name( 53 ), "[" ) == 0 && settings::key_named( "SPACE" ) == 65 &&
-			       settings::key_named( "mwheeldown" ) == settings::key_wheel_down &&
-			       settings::key_named( "a" ) == 11 && settings::key_named( "" ) == settings::key_none &&
-			       settings::key_named( "nope" ) == settings::key_none &&
-			       settings::key_named( nullptr ) == settings::key_none;
+			return settings::key_from_ui( 12 ) == sdk::KEY_A && settings::key_from_ui( 37 ) == sdk::KEY_Z &&
+			       settings::key_from_ui( 2 ) == sdk::KEY_0 && settings::key_from_ui( 1 ) == sdk::KEY_SPACE &&
+			       settings::key_from_ui( 81 ) == sdk::KEY_ESCAPE && settings::key_from_ui( 107 ) == sdk::KEY_F1 &&
+			       settings::key_from_ui( 118 ) == sdk::KEY_F12 && settings::key_from_ui( 51 ) == sdk::KEY_PAD_0 &&
+			       settings::key_from_ui( 91 ) == sdk::KEY_UP && settings::key_from_ui( 138 ) == sdk::KEY_LSHIFT &&
+			       settings::key_from_ui( 0 ) == sdk::KEY_NONE &&
+			       settings::key_from_ui( 200 ) == sdk::KEY_NONE &&
+			       settings::key_from_mouse_button( 0 ) == sdk::MOUSE_LEFT &&
+			       settings::key_from_mouse_button( 4 ) == sdk::MOUSE_5 &&
+			       settings::key_from_mouse_button( 5 ) == sdk::KEY_NONE &&
+			       std::strcmp( settings::engine_key_name( sdk::KEY_A ), "a" ) == 0 &&
+			       std::strcmp( settings::engine_key_name( sdk::KEY_SPACE ), "SPACE" ) == 0 &&
+			       std::strcmp( settings::engine_key_name( sdk::MOUSE_LEFT ), "MOUSE1" ) == 0 &&
+			       settings::engine_key_name( sdk::KEY_NONE ) == nullptr &&
+			       settings::engine_key_name( settings::key_last + 1 ) == nullptr &&
+			       std::strcmp( settings::key_display_name( sdk::KEY_A ), "A" ) == 0 &&
+			       std::strcmp( settings::key_display_name( sdk::KEY_NONE ), "Not bound" ) == 0 &&
+			       std::strcmp( settings::key_display_name( sdk::KEY_PAGEUP ), "Page Up" ) == 0 &&
+			       std::strcmp( settings::key_display_name( sdk::KEY_LBRACKET ), "[" ) == 0 && settings::key_named( "SPACE" ) == sdk::KEY_SPACE &&
+			       settings::key_named( "mwheeldown" ) == sdk::MOUSE_WHEEL_DOWN &&
+			       settings::key_named( "a" ) == sdk::KEY_A && settings::key_named( "" ) == sdk::KEY_NONE &&
+			       settings::key_named( "nope" ) == sdk::KEY_NONE &&
+			       settings::key_named( nullptr ) == sdk::KEY_NONE;
 		}
 
 		std::int32_t captured_code( const char* key, const char* button, const char* wheel ) {
@@ -379,12 +379,12 @@ namespace p2sr::tests {
 
 			return captured_code( "1", "-1", "0" ) == 65 &&
 			       captured_code( "1.000000", "-1.000000", "0.000000" ) == 65 &&
-			       captured_code( "0", "0", "0" ) == settings::key_mouse_1 &&
-			       captured_code( "0", "4", "0" ) == settings::key_mouse_5 &&
-			       captured_code( "0", "-1", "-1" ) == settings::key_wheel_up &&
-			       captured_code( "0", "-1", "1" ) == settings::key_wheel_down &&
-			       captured_code( "0", "-1", "0" ) == settings::key_none &&
-			       captured_code( "0", "7", "0" ) == settings::key_none && !capture_input( text, capture ) &&
+			       captured_code( "0", "0", "0" ) == sdk::MOUSE_LEFT &&
+			       captured_code( "0", "4", "0" ) == sdk::MOUSE_5 &&
+			       captured_code( "0", "-1", "-1" ) == sdk::MOUSE_WHEEL_UP &&
+			       captured_code( "0", "-1", "1" ) == sdk::MOUSE_WHEEL_DOWN &&
+			       captured_code( "0", "-1", "0" ) == sdk::KEY_NONE &&
+			       captured_code( "0", "7", "0" ) == sdk::KEY_NONE && !capture_input( text, capture ) &&
 			       !capture_input( unknown, capture ) && !capture_input( still, capture );
 		}
 

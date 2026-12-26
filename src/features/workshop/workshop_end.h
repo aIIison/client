@@ -7,9 +7,6 @@
 // how a workshop map tells that it is over: by the inputs its entities and scripts send each other
 // (docs/re/frontend.md, "The end of a workshop map").
 namespace p2sr::workshop {
-	// a map of the workshop folder, by its name as the events have it.
-	bool workshop_map( const char* map ) noexcept;
-
 	// what an input says about the map's end.
 	enum class sign_t : std::uint8_t {
 		none,

@@ -3,6 +3,7 @@
 	<title>Trigger editor</title>
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="../share/share_panel.rml"/>
+	<link type="text/rcss" href="../../theme/tool_editor.rcss"/>
 	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
 		The trigger editor's panel, bound to the 'trigger_editor'
@@ -37,18 +38,6 @@
 			height: 100%;
 		}
 
-		/* a track places a panel on the screen's right or, with .left, its
-		   left. left and margin-left move together, so the panel slides
-		   across instead of jumping. it lets the clicks through around the
-		   panel. */
-		.track {
-			position: absolute;
-			top: 24dp;
-			left: 100%;
-			pointer-events: none;
-			transition: left margin-left 0.2s quadratic-out;
-		}
-
 		.panel-track {
 			bottom: 24dp;
 			width: 480dp;
@@ -58,46 +47,6 @@
 		.panel-track.left {
 			left: 0%;
 			margin-left: 24dp;
-		}
-
-		.panel {
-			display: flex;
-			flex-direction: column;
-			width: 100%;
-			height: 100%;
-			padding: 20dp;
-			gap: 14dp;
-			pointer-events: auto;
-		}
-
-		/* folded: the title bar alone, where the panel's top was. */
-		.panel-bar {
-			position: absolute;
-			left: 0dp;
-			top: 0dp;
-			width: 100%;
-			padding: 12dp 12dp 12dp 20dp;
-			pointer-events: auto;
-		}
-
-		.panel-head {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 10dp;
-		}
-
-		.panel-title {
-			font-size: 18dp;
-			font-weight: 600;
-			color: #FFFFFF;
-		}
-
-		.head-tools {
-			display: flex;
-			flex-direction: row;
-			gap: 6dp;
-			margin-left: auto;
 		}
 
 		/* the rules take what the rest of the panel leaves, and scroll. */
@@ -129,8 +78,8 @@
 		}
 
 		.rule.selected {
-			background-color: #FFE14D26;
-			border-left-color: #FFE14D;
+			background-color: #5B9DFF1F;
+			border-left-color: #5B9DFF;
 		}
 
 		.rule-name {
@@ -151,25 +100,6 @@
 
 		.text-field {
 			flex: 1 1 auto;
-		}
-
-		/* the selected rule's name, action and zone controls read as one
-		   block, with the panel's rhythm inside it. */
-		.selected-block {
-			display: flex;
-			flex-direction: column;
-			gap: 10dp;
-			padding: 12dp;
-			background-color: #15171B;
-			border-top: 1dp #FFFFFF1F;
-		}
-
-		.controls {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			flex-wrap: wrap;
-			gap: 8dp;
 		}
 
 		/* controls with nothing to change keep their place, so a new
@@ -249,24 +179,9 @@
 			color: #ECEDEF;
 		}
 
-		.message {
-			min-height: 18dp;
-			font-size: 13dp;
-			color: #FF9A4D;
-		}
-
 		.reason {
 			font-size: 13dp;
 			color: #B4B9C1;
-		}
-
-		/* Stop editing's question, in place of the panel's buttons. */
-		.stop-prompt {
-			gap: 12dp;
-			padding: 14dp;
-			border-radius: 6dp;
-			border: 1dp #FF9A4D59;
-			background-color: #FF9A4D14;
 		}
 
 		/* the Share panel sits over the world beside the editor panel (506dp
@@ -297,7 +212,7 @@
 	<div class="track panel-track" data-class-left="panel_left">
 		<div class="panel tool-panel reveal" data-class-hidden="collapsed">
 			<div class="panel-head">
-				<span class="panel-title">Trigger editor</span>
+				<span class="title-s text-strong">Trigger editor</span>
 				<span class="badge behind swap" data-class-hidden="!dirty">Unsaved</span>
 				<div class="head-tools">
 					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
@@ -322,12 +237,12 @@
 			<div class="controls">
 				<icon-button class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="up()" tip="Move up"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
 				<icon-button class="button small icon-button ghost" data-class-disabled="!has_selection" data-event-click="down()" tip="Move down"><img src="../../theme/icons/chevron-down.tga"/></icon-button>
-				<icon-button class="button small icon-button ghost danger" data-class-disabled="!has_selection" data-event-click="remove()" tip="Remove"><img src="../../theme/icons/delete.tga"/></icon-button>
-				<div class="button small" data-class-disabled="!can_undo || share_mode != 0" data-event-click="undo()">Undo<span class="kbd">Ctrl Z</span></div>
+				<icon-button class="button small icon-button ghost danger" data-class-disabled="!has_selection" data-event-click="remove()" tip="Remove"><img src="../../theme/icons/remove.tga"/></icon-button>
+				<div class="button small" data-class-disabled="!can_undo || share_mode != 0" data-event-click="undo()">Undo<span class="kbd">Ctrl+Z</span></div>
 			</div>
 
 			<div class="column">
-				<div class="selected-block">
+				<div class="panel-block">
 					<span class="eyebrow">{{ selected_kind }}</span>
 					<div class="controls part" data-class-off="!has_selection">
 						<input type="text" class="text-field" data-attr-value="selected_name" data-event-change="rename(ev.value)"/>
@@ -358,7 +273,7 @@
 			</div>
 
 			<span class="message">{{ message }}</span>
-			<div class="column stop-prompt swap" data-class-hidden="!stop_prompt">
+			<div class="column confirm behind swap" data-class-hidden="!stop_prompt">
 				<span class="body-s text">Save your changes before you stop editing?</span>
 				<div class="controls">
 					<div class="button small primary" data-event-click="save_stop()">Save and stop</div>
@@ -378,7 +293,7 @@
 
 		<div class="panel-bar tool-panel reveal" data-class-hidden="!collapsed">
 			<div class="panel-head">
-				<span class="panel-title">Trigger editor</span>
+				<span class="title-s text-strong">Trigger editor</span>
 				<span class="badge behind swap" data-class-hidden="!dirty">Unsaved</span>
 				<div class="head-tools">
 					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>

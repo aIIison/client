@@ -54,6 +54,24 @@ namespace p2sr::workshop {
 			map.m_coop      = known.m_coop;
 		}
 
+		// a map's entry, made the first time it is seen; null for a file that isn't a map.
+		const index_entry_t* known_entry( index_t& index, const found_map_t& file ) {
+			const auto known = index.find( file.m_number );
+			if( known != index.end( ) )
+				return &known->second;
+
+			// is it for one player or two?
+			bool coop{ };
+			if( !read_coop( file.m_path, coop ) )
+				return nullptr;
+
+			index_entry_t& entry = index[ file.m_number ];
+			entry.m_item         = file.m_item;
+			entry.m_coop         = coop;
+
+			return &entry;
+		}
+
 		bool sorted( const workshop_map_t& left, const workshop_map_t& right ) {
 			if( left.m_last_played != right.m_last_played )
 				return left.m_last_played > right.m_last_played;
@@ -97,7 +115,7 @@ namespace p2sr::workshop {
 		m_index = read_index( text );
 	}
 
-	void LocalMaps::set_last_played( last_played_t last_played, void* context ) noexcept {
+	void LocalMaps::set_last_played( last_played_fn_t last_played, void* context ) noexcept {
 		m_last_played = last_played;
 		m_context     = context;
 	}
@@ -113,7 +131,7 @@ namespace p2sr::workshop {
 		m_page     = nullptr;
 		m_scanning = false;
 		m_found    = false;
-		m_scan.reset( );
+		m_scan     = { };
 		m_maps.clear( );
 		m_index.clear( );
 		m_given_out.clear( );
@@ -149,21 +167,12 @@ namespace p2sr::workshop {
 				if( !numbers.insert( file.m_number ).second )
 					continue;
 
-				// a map seen for the first time: one player or two? a file that isn't a map is left out.
-				auto entry = found.m_index.find( file.m_number );
-
-				if( entry == found.m_index.end( ) ) {
-					bool coop{ };
-					if( !read_coop( file.m_path, coop ) )
-						continue;
-
-					entry                = found.m_index.emplace( file.m_number, index_entry_t{ } ).first;
-					entry->second.m_item = file.m_item;
-					entry->second.m_coop = coop;
-				}
+				const index_entry_t* entry = known_entry( found.m_index, file );
+				if( !entry )
+					continue;
 
 				workshop_map_t map = make_map( file, ours );
-				tell( map, entry->second );
+				tell( map, *entry );
 				found.m_maps.push_back( std::move( map ) );
 			}
 		}
@@ -192,18 +201,16 @@ namespace p2sr::workshop {
 		if( !m_found )
 			return;
 
-		std::optional< scan_t > found;
+		scan_t found;
 
 		{
 			const std::lock_guard lock{ m_mutex };
-			found   = std::exchange( m_scan, std::nullopt );
+			found   = std::exchange( m_scan, scan_t{ } );
 			m_found = false;
 		}
 
 		m_scanning = false;
-
-		if( found )
-			take( std::move( *found ) );
+		take( std::move( found ) );
 	}
 
 	void LocalMaps::take( scan_t found ) {

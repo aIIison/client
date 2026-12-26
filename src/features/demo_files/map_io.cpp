@@ -1,5 +1,7 @@
 #include "map_io.h"
 
+#include "bspfile.h"
+#include "files.h"
 #include "maths.h"
 #include "text.h"
 
@@ -8,19 +10,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 
 // a map's entities, their outputs and their boxes, read from its BSP file.
 namespace p2sr::demos {
 	namespace {
-		// a Portal 2 map file (docs/re/demo_entity_rules.md): "VBSP", its
-		// version, then 64 lumps of offset, length, version and the size
-		// before compression (0: not compressed).
-		constexpr std::uint32_t bsp_ident{ 0x50534256u };  // "VBSP"
-		constexpr std::size_t   lump_count{ 64 };
-		constexpr std::size_t   lump_entities{ 0 };
-		constexpr std::size_t   lump_models{ 14 };
-		constexpr std::size_t   model_size{ 48 };  // mins, maxs, origin, head node, first face, face count
 		// more than any map's entity lump; a bigger length is a broken file.
 		constexpr std::uint32_t max_lump{ 64u * 1024u * 1024u };
 
@@ -55,7 +48,7 @@ namespace p2sr::demos {
 
 		// an output's key starts with "On".
 		bool names_output( const std::string& key ) noexcept {
-			return key.size( ) > 2 && ( key[ 0 ] | 0x20 ) == 'o' && ( key[ 1 ] | 0x20 ) == 'n';
+			return key.size( ) > 2 && starts_without_case( key.c_str( ), "On" );
 		}
 
 		// an output's value: target, input, parameter, delay and times,
@@ -238,46 +231,25 @@ namespace p2sr::demos {
 
 		// -- the file --
 
-		// one lump's place in the file, as its header has it.
-		struct lump_t {
-			std::uint32_t m_offset;
-			std::uint32_t m_length;
-			std::uint32_t m_version;
-			std::uint32_t m_full_size;  // before compression; 0 when it isn't compressed
-		};
-
-		struct bsp_header_t {
-			std::uint32_t m_ident;
-			std::uint32_t m_version;
-			lump_t        m_lumps[ lump_count ];
-		};
-
-		static_assert( sizeof( bsp_header_t ) == ( 2 + lump_count * 4 ) * sizeof( std::uint32_t ) );
-
 		// a compressed lump isn't read.
-		bool read_lump( std::ifstream& file, const lump_t& lump, std::string& out ) {
-			if( lump.m_length > max_lump || lump.m_full_size != 0 )
+		bool read_lump( const std::string& path, const sdk::lump_t& lump, std::string& out ) {
+			if( lump.filelen > max_lump || lump.uncompressedSize != 0 )
 				return false;
 
-			out.resize( lump.m_length );
+			const std::size_t size = lump.filelen;
+			out.clear( );
 
-			if( out.empty( ) )
-				return true;
-
-			if( !file.seekg( lump.m_offset ) )
-				return false;
-
-			return static_cast< bool >( file.read( out.data( ), static_cast< std::streamsize >( out.size( ) ) ) );
+			return size == 0 || ( read_file_part( path, lump.fileofs, size, out ) && out.size( ) == size );
 		}
 
-		// each brush model's box, the start of its entry in the model lump.
+		// each brush model's box.
 		std::vector< map_model_t > model_boxes( const std::string& models ) {
-			std::vector< map_model_t > boxes( models.size( ) / model_size );
+			std::vector< map_model_t > boxes( models.size( ) / sizeof( sdk::dmodel_t ) );
 
 			for( std::size_t index = 0; index < boxes.size( ); ++index ) {
-				const char* entry = models.data( ) + index * model_size;
-				std::memcpy( &boxes[ index ].m_mins, entry, sizeof( vector_t ) );
-				std::memcpy( &boxes[ index ].m_maxs, entry + sizeof( vector_t ), sizeof( vector_t ) );
+				sdk::dmodel_t model;
+				std::memcpy( &model, models.data( ) + index * sizeof( model ), sizeof( model ) );
+				boxes[ index ] = { model.mins, model.maxs };
 			}
 
 			return boxes;
@@ -289,20 +261,24 @@ namespace p2sr::demos {
 		map.m_outputs.clear( );
 
 		// is it a map?
-		std::ifstream file( std::filesystem::u8path( path ), std::ios::binary );
-		bsp_header_t  header{ };
+		std::string      bytes;
+		sdk::BSPHeader_t header{ };
 
-		if( !file.read( reinterpret_cast< char* >( &header ), sizeof( header ) ) || header.m_ident != bsp_ident )
+		if( !read_file_part( path, 0, sizeof( header ), bytes ) || bytes.size( ) != sizeof( header ) )
+			return false;
+
+		std::memcpy( &header, bytes.data( ), sizeof( header ) );
+		if( header.ident != sdk::IDBSPHEADER )
 			return false;
 
 		// its entities' text, and the boxes of their brush models.
 		std::string entities;
 		std::string models;
 
-		if( !read_lump( file, header.m_lumps[ lump_entities ], entities ) )
+		if( !read_lump( path, header.lumps[ sdk::LUMP_ENTITIES ], entities ) )
 			return false;
 
-		if( !read_lump( file, header.m_lumps[ lump_models ], models ) )
+		if( !read_lump( path, header.lumps[ sdk::LUMP_MODELS ], models ) )
 			return false;
 
 		return parse_map_io( entities.data( ), entities.size( ), model_boxes( models ), map );
@@ -356,16 +332,18 @@ namespace p2sr::demos {
 
 	turn_t turn_of( const vector_t& angles ) noexcept {
 		// the sine and cosine of pitch, yaw and roll.
-		const float sp = std::sin( angles.m_x * radians_per_degree );
-		const float cp = std::cos( angles.m_x * radians_per_degree );
-		const float sy = std::sin( angles.m_y * radians_per_degree );
-		const float cy = std::cos( angles.m_y * radians_per_degree );
-		const float sr = std::sin( angles.m_z * radians_per_degree );
-		const float cr = std::cos( angles.m_z * radians_per_degree );
+		const float sin_pitch = std::sin( angles.m_x * radians_per_degree );
+		const float cos_pitch = std::cos( angles.m_x * radians_per_degree );
+		const float sin_yaw   = std::sin( angles.m_y * radians_per_degree );
+		const float cos_yaw   = std::cos( angles.m_y * radians_per_degree );
+		const float sin_roll  = std::sin( angles.m_z * radians_per_degree );
+		const float cos_roll  = std::cos( angles.m_z * radians_per_degree );
 
-		return { { { cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy },
-		           { cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy },
-		           { -sp, sr * cp, cr * cp } } };
+		return { { { cos_pitch * cos_yaw, sin_roll * sin_pitch * cos_yaw - cos_roll * sin_yaw,
+		             cos_roll * sin_pitch * cos_yaw + sin_roll * sin_yaw },
+		           { cos_pitch * sin_yaw, sin_roll * sin_pitch * sin_yaw + cos_roll * cos_yaw,
+		             cos_roll * sin_pitch * sin_yaw - sin_roll * cos_yaw },
+		           { -sin_pitch, sin_roll * cos_pitch, cos_roll * cos_pitch } } };
 	}
 
 	// -- looking things up --

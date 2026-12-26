@@ -3,6 +3,7 @@
 #include "config.h"
 #include "http.h"
 #include "semver.h"
+#include "settings/settings_layout.h"
 
 #include <array>
 #include <atomic>
@@ -113,7 +114,7 @@ namespace p2sr::update_check {
 		std::string    m_page;           // its release page (https), empty when unknown
 		std::string    m_problem;        // why the releases couldn't be read, for p2sr_status
 
-		// why m_latest isn't installing itself, in the player's words; empty when it is or may not
+		// why m_latest isn't installing itself, in the player's words; empty when it is or may not.
 		std::string m_install_problem;
 
 		// why the boot couldn't install m_latest at this start; it tries again at the next.
@@ -218,7 +219,7 @@ namespace p2sr::update_check {
 	// instead, for the Updates heading's button. game thread, except where it says otherwise.
 	class UpdateCheck {
 	public:
-		static constexpr const char* section{ "Updates" };
+		static constexpr const char* section{ settings::updates_section };
 		static constexpr const char* setting_name{ "update_check" };
 		static constexpr const char* prereleases_setting{ "update_prereleases" };
 		static constexpr const char* install_setting{ "update_install" };

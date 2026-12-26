@@ -1,16 +1,16 @@
-// the custom crosshair's pictures folder: its lists in the settings, and loading the chosen pictures.
 #include "crosshair.h"
 
+#include "clock.h"
 #include "console.h"
 #include "shell.h"
 #include "render/ui_images.h"
 
-#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
 
+// the custom crosshair's pictures folder: its lists in the settings, and loading the chosen pictures.
 namespace p2sr::crosshair {
 	namespace {
 		// the shapes each style lists first, then the pictures.
@@ -31,10 +31,6 @@ namespace p2sr::crosshair {
 
 		// how often the folder is listed again while Settings is open.
 		constexpr double scan_interval{ 1.0 };
-
-		double seconds( ) noexcept {
-			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
-		}
 	}
 
 	// -- the folder --
@@ -64,7 +60,7 @@ namespace p2sr::crosshair {
 		if( m_in_map || !m_sources.m_settings_open || !m_sources.m_settings_open( m_sources.m_context ) )
 			return;
 
-		if( seconds( ) - m_last_scan < scan_interval || !scan( ) )
+		if( steady_seconds( ) - m_last_scan < scan_interval || !scan( ) )
 			return;
 
 		load_pictures( true );
@@ -72,7 +68,7 @@ namespace p2sr::crosshair {
 	}
 
 	bool Crosshair::scan( ) {
-		m_last_scan = seconds( );
+		m_last_scan = steady_seconds( );
 
 		// without the UI no picture can be drawn.
 		if( m_folder.empty( ) || !m_sources.m_ui )

@@ -401,13 +401,13 @@ namespace p2sr::tests {
 
 		// what the raw mouse row told the client.
 		struct raw_mouse_client_t {
-			int value{ -1 };
+			int m_value{ -1 };
 		};
 
 		// keeps the raw mouse thread row's value.
 		void apply_raw_mouse( void* context, feature_t which, int value, bool ) {
 			if( which == feature_t::raw_mouse_thread )
-				static_cast< raw_mouse_client_t* >( context )->value = value;
+				static_cast< raw_mouse_client_t* >( context )->m_value = value;
 		}
 
 		// on at first, listed under Input, and each switch reaches the client.
@@ -417,15 +417,15 @@ namespace p2sr::tests {
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && std::strcmp( info->m_section, "Input" ) == 0 &&
 			       std::strcmp( info->m_label, "Mouse on its own thread" ) == 0 && config.toggle( setting ) &&
-			       client.value == 1 ) )
+			       client.m_value == 1 ) )
 				return false;
 
 			// allowed in runs: no note under the row.
 			char note[ 128 ]{ };
-			settings::FeatureSettings::row_state( &rows, setting, note, sizeof( note ) );
+			rows.row_state( setting, note, sizeof( note ) );
 
-			return note[ 0 ] == '\0' && config.set_toggle( setting, false ) && client.value == 0 &&
-			       config.set_toggle( setting, true ) && client.value == 1;
+			return note[ 0 ] == '\0' && config.set_toggle( setting, false ) && client.m_value == 0 &&
+			       config.set_toggle( setting, true ) && client.m_value == 1;
 		}
 
 		// the settings row, against a client of its own.

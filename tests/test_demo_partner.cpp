@@ -18,6 +18,7 @@
 #include "demos/demos.h"
 #include "demos/stamp_summary.h"
 #include "demos/watched_run.h"
+#include "engine/string_tables.h"
 #include "events.h"
 #include "run/rules.h"
 #include "settings/settings_model.h"
@@ -80,13 +81,13 @@ namespace p2sr::tests {
 			                  demos::demo_tick_at( ticks, 125 ) == 60 && demos::demo_tick_at( ticks, 1 ) == 0 &&
 			                  ticks[ 0 ].m_acknowledged == 2;
 
-			// the last packet's tick is read behind a text (16, "a") too.
-			add_packet( demo, 2, 63, { }, 12 );
+			// the last packet's tick is read behind a text too.
+			add_packet( demo, sdk::dem_packet, 63, { }, 12 );
 			bit_writer_t text;
-			text.put( 16, 6 );
+			text.put( sdk::svc_Print, sdk::NETMSG_TYPE_BITS );
 			text.put( 'a', 8 );
 			text.put( 0, 8 );
-			text.put( 4, 6 );
+			text.put( sdk::net_Tick, sdk::NETMSG_TYPE_BITS );
 			text.put( 133, 32 );
 			std::copy( text.m_bytes.begin( ), text.m_bytes.end( ), demo.end( ) - 12 );
 
@@ -100,7 +101,7 @@ namespace p2sr::tests {
 		robot_t recorded_robot_of( std::uint32_t slot, std::uint32_t players ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
 			add_player( bytes, slot, players );
-			add_frame( bytes, 7, 10 );
+			add_frame( bytes, sdk::dem_stop, 10 );
 
 			return demos::recorded_robot( bytes.data( ), bytes.size( ) );
 		}
@@ -259,7 +260,7 @@ namespace p2sr::tests {
 			other.m_ping        = "look";
 			other.m_pinger      = 1;
 			add_coop_packet( demo, other );
-			add_frame( demo, 7, 400 );
+			add_frame( demo, sdk::dem_stop, 400 );
 
 			return demo;
 		}
@@ -275,12 +276,12 @@ namespace p2sr::tests {
 			bit_writer_t unknown;
 			unknown.put( 60, 6 );
 			unknown.put( 0, 26 );
-			add_message_frame( broken, 2, 350, { }, unknown );
-			add_frame( broken, 7, 400 );
+			add_message_frame( broken, sdk::dem_packet, 350, { }, unknown );
+			add_frame( broken, sdk::dem_stop, 400 );
 			const bool refused = !demos::read_signals( broken.data( ), broken.size( ), signals ) && signals.empty( );
 
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
-			add_frame( single, 7, 10 );
+			add_frame( single, sdk::dem_stop, 10 );
 			const bool alone = !demos::read_signals( single.data( ), single.size( ), signals ) && signals.empty( );
 
 			if( !( refused && alone ) )
@@ -329,74 +330,38 @@ namespace p2sr::tests {
 			return ping && point && taunt && signals_refused( demo ) && signal_names( );
 		}
 
-		// the server's info: two players, the recording one in slot (1: entity 2, whose carrying the packets set).
-		void add_carry_info( std::vector< std::uint8_t >& bytes, std::uint32_t slot, std::uint32_t players ) {
-			bit_writer_t info;
-			info.put( 8, 6 );
-			info.put( 0, 162 );
-			info.put( slot, 8 );  // slot 1: entity 2, whose carrying the packets set
-			info.put( players, 8 );
-			info.put_float( 1.0f / 60.0f );
-			info.put( 'w', 8 );
-
-			for( int text = 0; text < 4; ++text )
-				info.put_string( "" );
-
-			add_message_frame( bytes, 1, -1, { }, info );
-		}
-
 		// creates the two string tables with no entries yet.
 		void add_empty_tables( std::vector< std::uint8_t >& bytes ) {
 			bit_writer_t created;
 
-			for( const char* name : { "downloadables", "instancebaseline" } ) {
-				created.put( 12, 6 );
+			for( const char* name : { "downloadables", sdk::INSTANCE_BASELINE_TABLENAME } ) {
+				created.put( sdk::svc_CreateStringTable, sdk::NETMSG_TYPE_BITS );
 				created.put_string( name );
 				created.put( 1024, 16 );
 				created.put( 0, 11 );
-				created.put( 0, 20 );
+				created.put( 0, sdk::string_table_length_bits );
 				created.put( 0, 1 );
 				created.put( 0, 2 );
 			}
 
-			add_message_frame( bytes, 1, -1, { }, created );
-		}
-
-		// a send prop of this type, name, flags and bits.
-		void add_carry_prop( bit_writer_t& tables, std::uint32_t type, const char* name, std::uint32_t flags,
-		                     std::uint32_t bits ) {
-			tables.put( type, 5 );
-			tables.put_string( name );
-			tables.put( flags, 19 );
-			tables.put( 128, 8 );
-			tables.put_float( 0.0f );
-			tables.put_float( 1.0f );
-			tables.put( bits, 7 );
-		}
-
-		// the start of a send table with this many props.
-		void add_carry_table( bit_writer_t& tables, const char* name, std::uint32_t props ) {
-			tables.put( 1, 1 );
-			tables.put( 0, 1 );
-			tables.put_string( name );
-			tables.put( props, 10 );
+			add_message_frame( bytes, sdk::dem_signon, -1, { }, created );
 		}
 
 		// the world, the player and the cube's send tables and classes.
 		void add_carry_classes( std::vector< std::uint8_t >& bytes ) {
 			bit_writer_t tables;
-			add_carry_table( tables, "DT_World", 1 );
-			add_carry_prop( tables, 0, "m_nWorld", 1, 4 );
-			add_carry_table( tables, "DT_Portal_Player", 1 );
-			add_carry_prop( tables, 0, "m_hAttachedObject", 1, 21 );
-			add_carry_table( tables, "DT_PropWeightedCube", 7 );
-			add_carry_prop( tables, 0, "m_cellbits", 1, 5 );
-			add_carry_prop( tables, 0, "m_cellX", 1, 10 );
-			add_carry_prop( tables, 0, "m_cellY", 1, 10 );
-			add_carry_prop( tables, 0, "m_cellZ", 1, 10 );
-			add_carry_prop( tables, 2, "m_vecOrigin", 1u << 15, 5 );   // the offset in its cell
-			add_carry_prop( tables, 2, "m_angRotation", 1u << 2, 0 );  // whole floats
-			add_carry_prop( tables, 0, "m_bAwake", 1, 1 );
+			begin_send_table( tables, "DT_World", 1 );
+			add_send_prop( tables, { sdk::DPT_Int, "m_nWorld", sdk::SPROP_UNSIGNED, 4 } );
+			begin_send_table( tables, "DT_Portal_Player", 1 );
+			add_send_prop( tables, { sdk::DPT_Int, "m_hAttachedObject", sdk::SPROP_UNSIGNED, sdk::NUM_NETWORKED_EHANDLE_BITS } );
+			begin_send_table( tables, "DT_PropWeightedCube", 7 );
+			add_send_prop( tables, { sdk::DPT_Int, "m_cellbits", sdk::SPROP_UNSIGNED, 5 } );
+			add_send_prop( tables, { sdk::DPT_Int, "m_cellX", sdk::SPROP_UNSIGNED, 10 } );
+			add_send_prop( tables, { sdk::DPT_Int, "m_cellY", sdk::SPROP_UNSIGNED, 10 } );
+			add_send_prop( tables, { sdk::DPT_Int, "m_cellZ", sdk::SPROP_UNSIGNED, 10 } );
+			add_send_prop( tables, { sdk::DPT_Vector, "m_vecOrigin", sdk::SPROP_CELL_COORD, 5 } );
+			add_send_prop( tables, { sdk::DPT_Vector, "m_angRotation", sdk::SPROP_NOSCALE, 0 } );
+			add_send_prop( tables, { sdk::DPT_Int, "m_bAwake", sdk::SPROP_UNSIGNED, 1 } );
 			tables.put( 0, 1 );
 			tables.put( 3, 16 );
 			const char* classes[][ 2 ]{ { "CWorld", "DT_World" },
@@ -409,7 +374,7 @@ namespace p2sr::tests {
 				tables.put_string( classes[ index ][ 1 ] );
 			}
 
-			add_frame( bytes, 6, 0 );
+			add_frame( bytes, sdk::dem_datatables, 0 );
 			add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
 		}
@@ -440,7 +405,7 @@ namespace p2sr::tests {
 			strings.put_string( "downloadables" );
 			strings.put( 0, 16 );
 			strings.put( 0, 1 );
-			strings.put_string( "instancebaseline" );
+			strings.put_string( sdk::INSTANCE_BASELINE_TABLENAME );
 			strings.put( baseline_in_packet ? 0u : 1u, 16 );
 
 			if( !baseline_in_packet ) {
@@ -453,7 +418,7 @@ namespace p2sr::tests {
 			}
 
 			strings.put( 0, 1 );
-			add_frame( bytes, 9, 0 );
+			add_frame( bytes, sdk::dem_stringtables, 0 );
 			add_int( bytes, static_cast< std::int32_t >( strings.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), strings.m_bytes.begin( ), strings.m_bytes.end( ) );
 		}
@@ -481,20 +446,20 @@ namespace p2sr::tests {
 				entries.put( byte, 8 );
 
 			bit_writer_t update;
-			update.put( 13, 6 );
+			update.put( sdk::svc_UpdateStringTable, sdk::NETMSG_TYPE_BITS );
 			update.put( 1, 5 );
 			update.put( 1, 1 );
 			update.put( 2, 16 );
-			update.put( static_cast< std::uint32_t >( entries.m_bits ), 20 );
+			update.put( static_cast< std::uint32_t >( entries.m_bits ), sdk::string_table_length_bits );
 			update.append( entries );
-			add_message_frame( bytes, 2, 50, { }, update );
+			add_message_frame( bytes, sdk::dem_packet, 50, { }, update );
 		}
 
 		// the recording player (entity 2) carries a cube (entity 5) and drops it. baseline_in_packet leaves the
 		// baseline table empty at the start, as for a dropper's cube; a packet's table update adds it.
 		void add_carry_start( std::vector< std::uint8_t >& bytes, std::uint32_t slot = 1,
 		                      bool baseline_in_packet = false, std::uint32_t players = 2 ) {
-			add_carry_info( bytes, slot, players );
+			add_server_info( bytes, slot, players );
 
 			if( baseline_in_packet )
 				add_empty_tables( bytes );
@@ -554,7 +519,8 @@ namespace p2sr::tests {
 			entities.put( 1, 1 );  // the new way of numbering fields
 			std::int32_t last{ -1 };
 			add_carry_field( entities, last, 0 );
-			entities.put( static_cast< std::uint32_t >( packet.m_attached >= 0 ? packet.m_attached : 0x1fffff ), 21 );
+			entities.put( static_cast< std::uint32_t >( packet.m_attached >= 0 ? packet.m_attached : sdk::INVALID_NETWORKED_EHANDLE_VALUE ),
+			              sdk::NUM_NETWORKED_EHANDLE_BITS );
 			end_carry_fields( entities );
 		}
 
@@ -618,23 +584,21 @@ namespace p2sr::tests {
 
 			// the server's tick and the entities.
 			bit_writer_t body;
-			body.put( 4, 6 );
+			body.put( sdk::net_Tick, sdk::NETMSG_TYPE_BITS );
 			body.put( packet.m_server_tick, 32 );
 			body.put( 0, 32 );
-			body.put( 26, 6 );
-			body.put( 0, 11 );
+			body.put( sdk::svc_PacketEntities, sdk::NETMSG_TYPE_BITS );
+			body.put( 0, sdk::MAX_EDICT_BITS );
 			body.put( 0, 2 );
-			body.put( updated, 11 );
-			body.put( static_cast< std::uint32_t >( entities.m_bits ), 20 );
+			body.put( updated, sdk::MAX_EDICT_BITS );
+			body.put( static_cast< std::uint32_t >( entities.m_bits ), sdk::DELTASIZE_BITS );
 			body.put( 0, 1 );
 			body.append( entities );
-			add_message_frame( bytes, 2, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
+			add_message_frame( bytes, sdk::dem_packet, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
 		}
 
-		// the cube's handle, and nothing held.
-		constexpr std::int64_t carried_cube{ 7 << 11 | 5 };
-
-		constexpr std::int64_t carried_none{ 0x1fffff };
+		// the cube's handle.
+		constexpr std::int64_t carried_cube{ 7 << sdk::MAX_EDICT_BITS | 5 };
 
 		// is the carried thing's path there at this tick, place and yaw?
 		bool path_has( const std::vector< demos::carried_t >& carried, std::size_t index, std::int32_t tick, float x,
@@ -651,7 +615,7 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > demo = demo_bytes( "mp_coop_laser_2", 200 );
 			add_carry_start( demo );
 			constexpr std::int64_t cube = carried_cube;
-			constexpr std::int64_t none = carried_none;
+			constexpr std::int64_t none = sdk::INVALID_NETWORKED_EHANDLE_VALUE;
 			add_carry_packet( demo, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
 			add_carry_packet( demo, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
 			add_carry_packet( demo, { 1113, -1, false, 513, { 4.5f, 2.0f, 3.0f }, 95.0f, -1 } );
@@ -661,7 +625,7 @@ namespace p2sr::tests {
 			add_carry_packet( demo, { 1125, -1, false, -1, { 9.0f, 2.0f, 0.0f }, 100.0f, -1 } );
 			add_carry_packet( demo, { 1130, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
 			add_carry_packet( demo, { 1140, -1, false, -1, { 12.0f, 2.0f, 9.0f }, 100.0f, -1 } );
-			add_frame( demo, 7, 200 );
+			add_frame( demo, sdk::dem_stop, 200 );
 
 			return demo;
 		}
@@ -716,8 +680,8 @@ namespace p2sr::tests {
 			add_carry_start( demo, 0, false, 1 );
 			add_carry_packet( demo, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1, 1 } );
 			add_carry_packet( demo, { 1110, carried_cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1, 1 } );
-			add_carry_packet( demo, { 1119, carried_none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1, 1 } );
-			add_frame( demo, 7, 200 );
+			add_carry_packet( demo, { 1119, sdk::INVALID_NETWORKED_EHANDLE_VALUE, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1, 1 } );
+			add_frame( demo, sdk::dem_stop, 200 );
 
 			std::vector< demos::carried_t > carried;
 
@@ -728,7 +692,7 @@ namespace p2sr::tests {
 		// what the other player carried is only reported as taken.
 		bool others_carry_read( ) {
 			constexpr std::int64_t cube = carried_cube;
-			constexpr std::int64_t none = carried_none;
+			constexpr std::int64_t none = sdk::INVALID_NETWORKED_EHANDLE_VALUE;
 
 			// the same carried by the other player (the recording one is player 1 now).
 			std::vector< std::uint8_t > other = demo_bytes( "mp_coop_laser_2", 200 );
@@ -737,7 +701,7 @@ namespace p2sr::tests {
 			add_carry_packet( other, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
 			add_carry_packet( other, { 1119, none, false, -1, { 8.0f, 2.0f, 1.0f }, 100.0f, -1 } );
 			add_carry_packet( other, { 1130, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
-			add_frame( other, 7, 200 );
+			add_frame( other, sdk::dem_stop, 200 );
 			std::vector< demos::carried_t > carried;
 			std::vector< demos::taken_t >   taken;
 
@@ -765,7 +729,7 @@ namespace p2sr::tests {
 			add_carry_packet( later, { 1100, -1, true, -1, { 1.0f, 2.0f, 3.0f }, 90.0f, -1 } );
 			add_carry_packet( later, { 1110, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
 			add_carry_packet( later, { 1116, -1, false, -1, { 8.0f, 2.0f, 3.0f }, 100.0f, -1 } );
-			add_frame( later, 7, 200 );
+			add_frame( later, sdk::dem_stop, 200 );
 			const bool updated = demos::read_carried( later.data( ), later.size( ), carried ) && carried.size( ) == 1 &&
 			                     path_has( carried, 0, 1110, 1.0f, 2.0f, 3.0f, 90.0f ) &&
 			                     path_has( carried, 0, 1116, 8.0f, 2.0f, 3.0f, 100.0f );
@@ -777,13 +741,13 @@ namespace p2sr::tests {
 			add_carry_packet( back, { 1100, -1, true, 513, { 4.5f, 2.0f, 3.0f }, 90.0f, -1 } );
 			add_carry_packet( back, { 1110, -1, true, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
 			add_carry_packet( back, { 1120, cube, false, -1, { -1.0f, 0.0f, 0.0f }, 0.0f, -1 } );
-			add_frame( back, 7, 200 );
+			add_frame( back, sdk::dem_stop, 200 );
 			const bool returned = demos::read_carried( back.data( ), back.size( ), carried ) && carried.size( ) == 1 &&
 			                      path_has( carried, 0, 1120, 36.5f, 2.0f, 3.0f, 90.0f );
 
 			// a single player demo has no partner.
 			std::vector< std::uint8_t > single = demo_bytes( "sp_a1_intro1", 10 );
-			add_frame( single, 7, 10 );
+			add_frame( single, sdk::dem_stop, 10 );
 			const bool alone = !demos::read_carried( single.data( ), single.size( ), carried ) && carried.empty( );
 
 			if( !( updated && returned && alone ) )

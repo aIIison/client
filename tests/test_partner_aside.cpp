@@ -102,7 +102,7 @@ namespace p2sr::tests {
 			};
 
 			// every case gives its answer and its shift.
-			bool ok = true;
+			bool passed = true;
 
 			for( const case_t& one : cases ) {
 				vector_t   shift{ };
@@ -112,10 +112,10 @@ namespace p2sr::tests {
 
 				std::printf( "    portal shift: %d by %.2f %.2f %.2f for %.1f %.1f %.1f\n", there, shift.m_x, shift.m_y,
 				             shift.m_z, one.m_live.m_x, one.m_live.m_y, one.m_live.m_z );
-				ok = false;
+				passed = false;
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// ---- trips ---------------------------------------------------------------------------
@@ -227,7 +227,7 @@ namespace p2sr::tests {
 			};
 
 			// every run has its one trip with those ticks.
-			bool ok = true;
+			bool passed = true;
 
 			for( const auto& one : cases ) {
 				const body_item_t* trip = only_trip( one.m_demo );
@@ -237,10 +237,10 @@ namespace p2sr::tests {
 
 				std::printf( "    clear ticks: trip %d clear %d stand %d after %d\n", trip ? trip->m_tick : -1,
 				             trip ? trip->m_clear : -1, trip ? trip->m_stand : -1, trip ? trip->m_clear_after : -1 );
-				ok = false;
+				passed = false;
 			}
 
-			return ok;
+			return passed;
 		}
 
 		void press( replay_demo_t& demo, std::int32_t tick, std::uint32_t button ) {

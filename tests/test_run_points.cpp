@@ -1,5 +1,6 @@
 #include "files.h"
 #include "takeover/run_points.h"
+#include "test_support.h"
 #include "tests.h"
 #include "text.h"
 #include "user_data.h"
@@ -9,7 +10,6 @@
 #include <cstring>
 #include <filesystem>
 #include <string>
-#include <system_error>
 #include <vector>
 
 // the points of a run a player can take over from: which there are, what they are called, and how many a real demo has.
@@ -340,15 +340,14 @@ namespace p2sr::tests {
 			const std::string folder = os::environment_variable( "P2SR_TEST_DEMOS" );
 			std::size_t       read{ };
 			std::size_t       good{ };
-			std::error_code   error;
 
-			for( const auto& entry : fs::directory_iterator( fs::u8path( folder ), error ) ) {
-				if( entry.path( ).filename( ).u8string( ).rfind( "board_", 0 ) != 0 )
+			for( const std::string& name : names_in( fs::u8path( folder ) ) ) {
+				if( name.rfind( "board_", 0 ) != 0 )
 					continue;
 
 				++read;
 
-				if( demo_has_points( entry.path( ).u8string( ) ) )
+				if( demo_has_points( folder + "/" + name ) )
 					++good;
 			}
 

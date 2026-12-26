@@ -93,13 +93,6 @@ namespace p2sr::triggers {
 	// an action as the panel shows it; inherit is the set's default.
 	const char* action_label( action_t action, action_t fallback ) noexcept;
 
-	// what the player sees now: the engine's view and the screen's size.
-	struct game_view_t {
-		view_matrix_t m_matrix;
-		float         m_width;
-		float         m_height;
-	};
-
 	class TriggerTools {
 	public:
 		static constexpr const char* screen_id  = "trigger_editor";

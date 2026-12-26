@@ -10,14 +10,14 @@
 // what an attempt is measured against: the PB, the best segments, or a run from the boards. free functions
 // that never allocate; Timer hands them what it knows.
 namespace p2sr::timer {
-	// ---- what the splits compare against ------------------------------------
+	// -- what the splits compare against --
 
 	// the setting that picks it (Settings, Timer; the CM browser's panel;
 	// p2sr_compare). its choices are comparison_choices( ), stored by id.
 	inline constexpr const char* compare_setting = "timer_compare";
 
 	enum class comparison_t : std::uint8_t {
-		// the PB run's splits and final time ("pb", the default): the faster of the local PB and the player's board run
+		// the PB run's splits and final time ("pb", the default): the faster of the local PB and the player's board run.
 		personal_best,
 		best_segments,  // the golds added up split by split; the final is the sum of best ("best")
 		world_record,   // the WR on the chamber's board: its time, and its splits from the boards or its demo ("wr")
@@ -64,7 +64,7 @@ namespace p2sr::timer {
 		std::size_t    m_board_run_hit_count{ };
 	};
 
-	// ---- pace against a compared run's path -----------------------------------
+	// -- pace against a compared run's path --
 
 	// where a compared run's player was, m_ticks into the run: from its
 	// demo, for a run whose splits can't be had.
@@ -87,7 +87,7 @@ namespace p2sr::timer {
 	std::size_t match_path( const path_point_t* path, std::size_t count, const vector_t& position,
 	                        std::size_t hint ) noexcept;
 
-	// ---- what the splits compare against, built --------------------------------
+	// -- what the splits compare against, built --
 
 	// the splits (cumulative, route order) and final time an attempt is measured against (comparison_t).
 	// a board run whose splits aren't known names the route's splits (the golds' while no route is known)
@@ -95,7 +95,7 @@ namespace p2sr::timer {
 	std::size_t build_comparison( comparison_t comparison, const comparison_source_t& source, split_t* splits,
 	                              std::size_t capacity, std::int32_t& final_ticks ) noexcept;
 
-	// ---- each coop player against the same player in the comparison ----------
+	// -- each coop player against the same player in the comparison --
 
 	// the comparison's split of each player at a coop checkpoint, under the player's own split name ("Ground Blue");
 	// for best_segments the checkpoint before it plus the player's gold. compare is build_comparison's result. a player
@@ -107,7 +107,7 @@ namespace p2sr::timer {
 	// one player at a split row: their own split, when they reached it and
 	// what they are measured against.
 	struct player_pill_t {
-		// the player's own split ("Ground Orange"); "" when the row has none of theirs
+		// the player's own split ("Ground Orange"); "" when the row has none of theirs.
 		char         m_split[ max_store_split_name ];
 		std::int32_t m_ticks;    // when they reached it; no_time before
 		std::int32_t m_compare;  // the same player's split in the comparison; no_time without one
@@ -117,7 +117,7 @@ namespace p2sr::timer {
 	// a row's players: Blue (Atlas) first, then Orange (P-body). a row of
 	// no player's has neither.
 	struct row_players_t {
-		// the row as it reads: "Button" for one player's "Button Orange", whose pill names the player
+		// the row as it reads: "Button" for one player's "Button Orange", whose pill names the player.
 		char          m_name[ max_store_split_name ];
 		player_pill_t m_players[ 2 ];
 	};
@@ -125,7 +125,6 @@ namespace p2sr::timer {
 	// the players of a split row: a checkpoint ("Ground"), or a split only one player has ("Button Orange"). a player
 	// is there when the rules, the attempt's hits or compare name their split. only a chamber where those name a pair
 	// has players, so a solo chamber's "Blue Gel" stays a split of its own.
-	void row_players( const char* row, const char* const* rules, std::size_t rule_count, const live_split_t* hits,
-	                  std::size_t hit_count, const split_t* compare, std::size_t compare_count,
-	                  row_players_t& players ) noexcept;
+	void row_players( const char* row, rows_t< const char* > rules, rows_t< live_split_t > hits,
+	                  rows_t< split_t > compare, row_players_t& players ) noexcept;
 }

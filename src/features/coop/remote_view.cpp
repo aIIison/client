@@ -76,8 +76,8 @@ namespace p2sr::coop {
 		update( false );
 	}
 
-	void RemoteView::savestate_done( bool load, bool ok ) {
-		if( load && ok )
+	void RemoteView::savestate_done( bool load, bool worked ) {
+		if( load && worked )
 			reapply( );
 	}
 

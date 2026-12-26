@@ -32,13 +32,9 @@ body {
 	min-width: 0dp;
 }
 
-/* a screen's title, as in every other screen's header (.screen-title),
-   lined up with the pages under it. */
+/* the screen's title lines up with the pages under it. */
 .settings-title {
 	flex-shrink: 0;
-	font-size: 22dp;
-	font-weight: 600;
-	color: #FFFFFF;
 	padding-left: 15dp;
 	line-height: 36dp;
 }
@@ -408,8 +404,6 @@ keep-in-view.whole-row {
 
 .value-bind .text-field {
 	width: 72dp;
-	height: 30dp;
-	padding: 4dp 6dp;
 }
 
 .value-bind-note {
@@ -502,15 +496,12 @@ place-slot {
 	width: 14dp;
 	height: 14dp;
 	image-color: #9BA1AB;
+	transition: transform 0.12s quadratic-out;
+	transform: rotate(0deg);
 }
 
-.place-fold.open,
 .place-row.selected .place-fold {
-	display: none;
-}
-
-.place-row.selected .place-fold.open {
-	display: inline-block;
+	transform: rotate(90deg);
 }
 
 /* the values line up under each other, the own one with the fields' text. */
@@ -540,8 +531,6 @@ place-slot {
 
 .place-editor .text-field.number {
 	width: 72dp;
-	height: 30dp;
-	padding: 4dp 6dp;
 }
 
 .place-add {
@@ -583,37 +572,40 @@ place-slot {
 	color: #868C96;
 }
 
-.place-picker {
+/* a list to pick from, with its search: maps, or a custom action's next
+   step. */
+.picker {
 	display: flex;
 	flex-direction: column;
 	gap: 8dp;
-	margin-left: 76dp;
 	padding: 8dp;
 	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
 	background-color: #0E0F11;
 }
 
-.place-picker-bar {
+.picker-bar {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	gap: 12dp;
 }
 
-.place-picker-bar .text-field {
-	flex: 1 1 auto;
-	width: auto;
-	height: 30dp;
-	padding: 4dp 8dp;
+.place-detail .picker {
+	margin-left: 76dp;
 }
 
-.place-picker-list {
+.picker-bar .text-field {
+	flex: 1 1 auto;
+	width: auto;
+}
+
+.picker-list {
 	max-height: 220dp;
 	overflow-y: auto;
 }
 
-.place-pick {
+.pick-row {
 	display: flex;
 	flex-direction: row;
 	align-items: baseline;
@@ -625,22 +617,22 @@ place-slot {
 	transition: background-color 0.12s quadratic-out;
 }
 
-.place-pick:hover {
+.pick-row:hover {
 	background-color: #FFFFFF0A;
 }
 
-.place-pick img {
+.pick-row img {
 	width: 14dp;
 	height: 14dp;
 	opacity: 0;
 	transition: opacity 0.12s quadratic-out;
 }
 
-.place-pick.checked img {
+.pick-row.checked img {
 	opacity: 1;
 }
 
-.place-pick-where {
+.pick-where {
 	font-size: 13dp;
 	color: #9BA1AB;
 }
@@ -827,7 +819,7 @@ place-slot {
 }
 
 .setting-note.conflict {
-	color: #FF8A5B;
+	color: #FF9A4D;
 }
 
 .setting-note.locked {
@@ -925,9 +917,6 @@ scroll-spy {
 	gap: 16dp;
 	margin: -7dp 0dp;
 	padding: 6dp 6dp 6dp 16dp;
-	border-radius: 6dp;
-	border: 1dp #FF5C5C59;
-	background-color: #FF5C5C14;
 }
 
 .action-editor {
@@ -1023,11 +1012,11 @@ scroll-spy {
 	.place-note,
 	.place-where,
 	.place-value-text,
-	.place-pick,
-	.place-pick-where,
+	.pick-row,
+	.pick-where,
 	.place-editor .segment,
 	.place-editor .button.compact,
-	.place-picker-bar .text-field,
+	.picker-bar .text-field,
 	.place-editor .text-field.number,
 	.hint,
 	.search-more,

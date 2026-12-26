@@ -16,14 +16,6 @@ namespace p2sr::demos {
 			std::vector< press_change_t >* m_changes{ };  // where the results go
 		};
 
-		void on_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
-			auto&       reading    = *static_cast< reading_t* >( context );
-			const char* class_name = reading.m_entities.entity_class( entity );
-
-			reading.m_tracker.prop( entity, class_name ? class_name : "", prop, value,
-			                        reading.m_entities.from_baseline( ) );
-		}
-
 		void on_packet( void* context, std::int32_t tick ) {
 			auto& reading = *static_cast< reading_t* >( context );
 			reading.m_tracker.packet( tick, *reading.m_changes );
@@ -153,7 +145,7 @@ namespace p2sr::demos {
 
 		auto reading       = std::make_unique< reading_t >( );
 		reading->m_changes = &changes;
-		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
+		reading->m_entities.follow( every_entity, &track_prop< reading_t >, reading.get( ) );
 
 		const bool walked = walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 

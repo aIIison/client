@@ -72,7 +72,7 @@ namespace p2sr {
 
 	private:
 		// a renderable's method table with the type data in front of it.
-		static constexpr std::size_t type_words{ sdk::IClientRenderable::words_before_table };
+		static constexpr std::size_t type_words{ sdk::IClientRenderable::words_before_table( ) };
 		static constexpr std::size_t renderable_words{ type_words + sdk::IClientRenderable::slot_count };
 
 		// in our copy of that table: the game's own, with every material the model has replaced by ours, and no object

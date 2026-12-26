@@ -622,19 +622,6 @@ namespace p2sr::tests {
 
 		// ---- sharing ------------------------------------------------------------
 
-		// what the share tests put on the clipboard, in place of the player's.
-		std::string g_clipboard;
-
-		bool fake_copy( const char* text ) {
-			g_clipboard = text ? text : "";
-			return true;
-		}
-
-		bool fake_paste( std::string& text ) {
-			text = g_clipboard;
-			return !text.empty( );
-		}
-
 		// a set with a rule of each shape the format writes, for map.
 		trigger_set_t shared_set( const char* name, const char* map ) {
 			trigger_set_t set;

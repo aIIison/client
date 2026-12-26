@@ -3,6 +3,8 @@
 #include "demo_messages.h"
 #include "demo_reader.h"
 #include "dt_common.h"
+#include "server/edict.h"
+#include "server/entity_list.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,8 +13,8 @@
 #include <vector>
 
 // the entities in a demo's packets: one entity's networked values, or every entity's, followed through the demo. set
-// up a DemoEntities with follow( ), then call walk_entity_packets( ). docs/re/coop.md ("A coop demo's entities") has
-// the layouts. for the files in this folder only; never per frame.
+// up a DemoEntities with follow( ), then call walk_entity_packets( ). docs/re/coop.md ("A partner's
+// pings, countdowns and taunts in its demo") has the layouts. for the files in this folder only; never per frame.
 namespace p2sr::demos {
 	// -- the server's send tables --
 
@@ -47,28 +49,17 @@ namespace p2sr::demos {
 		std::int64_t m_integer;
 		float        m_float;
 		vector_t     m_vector;
-		char         m_text[ 512 ];
+		char         m_text[ sdk::DT_MAX_STRING_BUFFERSIZE ];
 	};
 
 	// a vector prop sent as the offset in a cell, whose cell is sent apart
 	// (an entity's m_vecOrigin with m_cellX, m_cellY and m_cellZ).
 	bool cell_coded( const send_prop_t& prop ) noexcept;
 
-	// a networked entity handle's index and the handle of none (11 index
-	// bits and 10 serial bits).
-	inline constexpr std::uint32_t handle_index_mask{ 0x7ff };
-	inline constexpr std::uint32_t no_handle{ 0x1fffff };
-
-	// the most networked entities there are, the world among them.
-	inline constexpr std::size_t max_entities{ handle_index_mask + 1 };
-
 	// a handle prop's entity index; -1 for none.
 	std::int32_t handle_index( const prop_value_t& value ) noexcept;
 
 	// -- places --
-
-	// cell coordinates count from the world's corner, this far from its middle.
-	inline constexpr float cell_origin{ 16384.0f };
 
 	// where a cell-coded origin is in the world: cell times the cell's
 	// width (2 to the cell bits) from the world's corner, plus the offset in
@@ -114,6 +105,8 @@ namespace p2sr::demos {
 		void forget( std::int32_t entity );
 
 	private:
+		// demo_places.cpp: this class.
+
 		struct place_t {
 			// from its parent, when it has one.
 			entity_origin_t m_origin{ };
@@ -157,7 +150,7 @@ namespace p2sr::demos {
 
 		// each entity leaving the view (any entity's, followed or not) is
 		// handed to leave, with follow( )'s context.
-		void on_leave( entity_leave_fn_t leave ) noexcept {
+		void set_leave( entity_leave_fn_t leave ) noexcept {
 			m_leave = leave;
 		}
 
@@ -185,6 +178,10 @@ namespace p2sr::demos {
 		// class with a baseline is handed the baseline's props first.
 		bool read_entities( const net_message_t& message );
 
+		// a message as a reader of entities needs it: the server's tick goes into tick, a string table and a packet's
+		// entities, once the tables are known, into this; other messages are passed by. false when it can't be read.
+		bool take_message( const net_message_t& message, std::int32_t& tick );
+
 		// -- what was read --
 
 		bool tables_read( ) const noexcept {
@@ -207,6 +204,8 @@ namespace p2sr::demos {
 		}
 
 	private:
+		// demo_send_tables.cpp: the send tables and classes that say what an entity's values are.
+
 		static bool valid( std::int32_t entity ) noexcept;
 
 		// the classes after the tables; how many there are.
@@ -253,6 +252,15 @@ namespace p2sr::demos {
 		void*             m_context{ };
 		bool              m_from_baseline{ };
 	};
+
+	// follow( )'s visit for a reading of m_entities with a tracker: m_tracker gets each change with its entity's class.
+	template < typename Reading >
+	void track_prop( void* context, std::int32_t entity, const send_prop_t& prop, const prop_value_t& value ) {
+		auto&             reading    = *static_cast< Reading* >( context );
+		const char* const class_name = reading.m_entities.entity_class( entity );
+
+		reading.m_tracker.prop( entity, class_name ? class_name : "", prop, value, reading.m_entities.from_baseline( ) );
+	}
 
 	// -- the walk --
 

@@ -1,6 +1,7 @@
 #include "match_lobby.h"
 
 #include "session_call.h"
+#include "text.h"
 
 #include <cstdio>
 #include <cstring>
@@ -10,10 +11,6 @@
 namespace p2sr {
 	namespace {
 		constexpr const char* progress_command{ "Portal2::ClientWorkshopDownloadProgress" };
-
-		bool fits( int written, std::size_t size ) noexcept {
-			return written > 0 && static_cast< std::size_t >( written ) < size;
-		}
 	}
 
 	// -- the texts --

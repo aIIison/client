@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
 #include "hud/hud_options.h"
@@ -166,19 +166,6 @@ namespace p2sr::tests {
 
 			return text;
 		}
-
-		// a clock the test moves, so widths that tween reach their end before they are measured.
-		struct moving_clock_t final : Rml::SystemInterface {
-			double m_time{ };
-
-			double GetElapsedTime( ) override {
-				return m_time;
-			}
-
-			bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
-				return true;
-			}
-		};
 
 		// a class an element binds, with its expression.
 		struct bound_class_t {

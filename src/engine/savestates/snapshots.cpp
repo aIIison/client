@@ -1,5 +1,3 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "savestates.h"
 
 #include "address_space.h"
@@ -14,6 +12,7 @@
 #include "guards.h"
 #include "inputsystem/input_system.h"
 #include "kept_memory.h"
+#include "memory_page.h"
 #include "module.h"
 #include "os.h"
 #include "page_array.h"
@@ -31,6 +30,7 @@
 #include <cstring>
 #include <thread>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates {
 
 	namespace {
@@ -41,7 +41,6 @@ namespace p2sr::savestates {
 			return std::chrono::duration< double, std::milli >( clock_t::now( ) - since ).count( );
 		}
 
-		constexpr std::size_t page{ 0x1000 };
 		constexpr std::size_t megabyte{ std::size_t{ 1 } << 20 };
 
 		std::size_t round_up( std::size_t value, std::size_t to ) noexcept {
@@ -282,7 +281,7 @@ namespace p2sr::savestates {
 			if( !list )
 				list = allocate_array< segments::segment_t >( segments::max_segments );
 
-			if( !list || !written_room( arena_room / page + 16 ) )
+			if( !list || !written_room( arena_room / os::page_bytes + 16 ) )
 				return "out of memory";
 
 			return nullptr;
@@ -381,7 +380,7 @@ namespace p2sr::savestates {
 
 			for( std::size_t index = 0; index < count; ++index ) {
 				const std::uintptr_t start = std::max( g_written[ index ], base );
-				const std::uintptr_t end   = std::min( g_written[ index ] + page, slot.m_image_end );
+				const std::uintptr_t end   = std::min( g_written[ index ] + os::page_bytes, slot.m_image_end );
 				if( start >= end )
 					continue;
 
@@ -673,7 +672,7 @@ namespace p2sr::savestates {
 		}
 
 		const slot_t& slot = g_slots[ index ];
-		if( !written_room( ( slot.m_image_end - arena::base( ) ) / page + 16 ) )
+		if( !written_room( ( slot.m_image_end - arena::base( ) ) / os::page_bytes + 16 ) )
 			return fail( outcome, "out of memory" );
 
 		const std::size_t always_kept = g_kept.count( );

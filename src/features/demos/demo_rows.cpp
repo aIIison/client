@@ -5,8 +5,8 @@
 #include "display_format.h"
 #include "game_maps.h"
 #include "text.h"
+#include "workshop_map.h"
 #include "run/timer.h"
-#include "workshop/workshop_end.h"
 
 #include <algorithm>
 #include <cstring>
@@ -31,7 +31,7 @@ namespace p2sr::demos {
 		if( run_demo( demo.m_file ) )
 			return "Full game";
 
-		if( workshop::workshop_map( demo.m_map ) )
+		if( workshop_map( demo.m_map ) )
 			return "Workshop";
 
 		const cm_map_t* chamber = find_cm_map( demo.m_map );
@@ -50,7 +50,7 @@ namespace p2sr::demos {
 		if( reset_demo( demo ) )
 			copy_text( buffer, size, "Reset" );
 		else
-			timer::format_time( demo.m_ticks, buffer, size );
+			display::format_time( demo.m_ticks, buffer, size );
 	}
 
 	std::size_t game_order( const char* map ) noexcept {
@@ -80,7 +80,7 @@ namespace p2sr::demos {
 				return true;
 
 			// a workshop map's number is only in its path.
-			if( workshop::workshop_map( demo.m_map ) && contains_without_case( demo.m_map, filter.m_search ) )
+			if( workshop_map( demo.m_map ) && contains_without_case( demo.m_map, filter.m_search ) )
 				return true;
 
 			return contains_without_case( map_name.c_str( ), filter.m_search ) ||
@@ -258,7 +258,8 @@ namespace p2sr::demos {
 			return;
 
 		const char* name = without_folders( file );
-		copy_text( buffer, size, name, length_without_extension( name, std::strlen( name ) ) );
+		const std::size_t length = length_without_extension( name, std::strlen( name ) );
+		copy_text( buffer, size, name, length );
 	}
 
 	bool rename_target( const char* file, const char* name, char* target, std::size_t size ) noexcept {

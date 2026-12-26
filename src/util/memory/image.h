@@ -1,6 +1,7 @@
 #pragma once
 
 #include "address.h"
+#include "memory_page.h"
 #include "os.h"
 
 #include <array>
@@ -121,9 +122,6 @@ namespace p2sr::image {
 	inline constexpr std::uint32_t elf_write{ 2 };    // PF_W
 	inline constexpr std::uint32_t elf_read{ 4 };     // PF_R
 
-	// the loader maps ELF segments in whole i386 pages.
-	inline constexpr std::uint32_t elf_page_size{ 0x1000 };
-
 	// -- what the client reads from either --
 
 	enum class format_t : std::uint8_t {
@@ -214,7 +212,8 @@ namespace p2sr::image {
 		if( highest <= lowest )
 			return false;
 
-		first = lowest & ~( elf_page_size - 1 );
+		// the loader maps ELF segments in whole pages.
+		first = lowest & ~( os::page_bytes - 1 );
 		end   = highest;
 
 		return true;

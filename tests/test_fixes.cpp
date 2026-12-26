@@ -1,4 +1,5 @@
 #include "tests.h"
+#include "callback.h"
 #include "config.h"
 #include "detour.h"
 #include "dialogue_mute.h"
@@ -31,11 +32,6 @@
 // from the game's builds (docs/re/fixes.md). a null signature is unavailable here, so only filled ones are checked.
 namespace p2sr::tests {
 	namespace {
-		// whether this OS has a signature and it parses.
-		bool holds( const Signature& signature ) {
-			return signature.ported( ) && !pattern::parse( parse_marks( signature.text( ) ).m_bytes.c_str( ) ).empty( );
-		}
-
 		// what the queued frames find by signature: all of it, or they stay off.
 		bool test_queued_frames_signatures( ) {
 			using materials_t = sdk::CMaterialSystem;
@@ -76,7 +72,7 @@ namespace p2sr::tests {
 
 			// display hooks that attach before the fixes install wait: nothing
 			// registers on them, and giving them back is safe.
-			test_display_t display;
+			TestDisplay display;
 			fixes.attach_display( &display );
 			fixes.release_display( );
 
@@ -124,8 +120,8 @@ namespace p2sr::tests {
 
 		// what the stock timer's row told the client.
 		struct timer_client_t {
-			int value{ -1 };
-			int applied{ };
+			int m_value{ -1 };
+			int m_applied{ };
 		};
 
 		// keeps the stock timer row's value and counts the switches.
@@ -134,8 +130,8 @@ namespace p2sr::tests {
 				return;
 
 			auto& self = *static_cast< timer_client_t* >( context );
-			self.value = value;
-			++self.applied;
+			self.m_value = value;
+			++self.m_applied;
 		}
 
 		// off at first, and each switch reaches the client.
@@ -145,15 +141,15 @@ namespace p2sr::tests {
 			const setting_info_t* info    = config.info( setting );
 			if( !( info && info->m_type == setting_type_t::toggle && std::strcmp( info->m_section, "HUD" ) == 0 &&
 			       std::strcmp( info->m_label, "Game's own timer" ) == 0 && !config.toggle( setting ) &&
-			       client.value == 0 && client.applied == 1 ) )
+			       client.m_value == 0 && client.m_applied == 1 ) )
 				return false;
 
 			// on and off again.
 			settings::SettingsModel model( config );
-			model.set_row_state( &settings::FeatureSettings::row_state, &rows );
+			model.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &rows );
 
-			return model.toggle( setting ) && config.toggle( setting ) && client.value == 1 &&
-			       model.toggle( setting ) && !config.toggle( setting ) && client.value == 0 && client.applied == 3;
+			return model.toggle( setting ) && config.toggle( setting ) && client.m_value == 1 &&
+			       model.toggle( setting ) && !config.toggle( setting ) && client.m_value == 0 && client.m_applied == 3;
 		}
 
 		// the settings row, against a client of its own.
@@ -213,10 +209,11 @@ namespace p2sr::tests {
 			static constexpr char stock[]{ "%-80s - %.80s\n" };
 			char                  format[ sizeof( stock ) ];
 			std::memcpy( format, stock, sizeof( stock ) );
-			std::vector< std::uint8_t > original, patched;
 
+			const std::vector< std::uint8_t > full( std::begin( help_format_full ), std::end( help_format_full ) );
+			std::vector< std::uint8_t >       original;
 			if( !matches_recorded( help_format, reinterpret_cast< const std::uint8_t* >( format ), sizeof( format ) ) ||
-			    !signature_patch( help_format, help_format_text, help_format_full, original, patched ) )
+			    !signature_patch( help_format, help_format_text, full, original ) )
 				return false;
 
 			// patched: a short line prints as before, a long one whole.
@@ -225,7 +222,7 @@ namespace p2sr::tests {
 			std::snprintf( before, sizeof( before ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );
 			BytePatch patch;
 
-			if( !patch.install( format + help_format_text, original, patched ) )
+			if( !patch.install( format + help_format_text, original, full ) )
 				return false;
 
 			std::snprintf( after, sizeof( after ), format, "\"sv_cheats\" = \"0\"", "Allow cheats on server" );
@@ -382,18 +379,18 @@ namespace p2sr::tests {
 		// load_uncap: lifted while a load runs, the player's exact value
 		// back when it ends, the row goes off or something else set fps_max.
 		bool test_load_uncap( ) {
-			using action = load_uncap_action_t;
-			if( load_uncap_step( false, true, true, false ) != action::lift ||
-			    load_uncap_step( false, true, false, false ) != action::none ||
-			    load_uncap_step( false, false, true, false ) != action::none ||
-			    load_uncap_step( false, true, true, true ) != action::none )
+			using action_t = load_uncap_action_t;
+			if( load_uncap_step( false, true, true, false ) != action_t::lift ||
+			    load_uncap_step( false, true, false, false ) != action_t::none ||
+			    load_uncap_step( false, false, true, false ) != action_t::none ||
+			    load_uncap_step( false, true, true, true ) != action_t::none )
 				return false;
 
 			// lifted: kept through the load, back at its end or with the row off.
-			if( load_uncap_step( true, true, true, false ) != action::none ||
-			    load_uncap_step( true, true, false, false ) != action::restore ||
-			    load_uncap_step( true, false, true, false ) != action::restore ||
-			    load_uncap_step( true, true, true, true ) != action::none )
+			if( load_uncap_step( true, true, true, false ) != action_t::none ||
+			    load_uncap_step( true, true, false, false ) != action_t::restore ||
+			    load_uncap_step( true, false, true, false ) != action_t::restore ||
+			    load_uncap_step( true, true, true, true ) != action_t::none )
 				return false;
 
 			// the exact text comes back, once.

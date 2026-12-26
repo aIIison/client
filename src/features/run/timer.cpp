@@ -124,7 +124,7 @@ namespace p2sr::timer {
 		++m_revision;
 	}
 
-	// ---- the game's events ---------------------------------------------------------
+	// -- the game's events --
 
 	void Timer::on_mode_changed( const mode_changed_event_t& event ) {
 		// an attempt that touched practice mode is never a PB.
@@ -252,7 +252,7 @@ namespace p2sr::timer {
 			end_running( );
 	}
 
-	// ---- savestates ----------------------------------------------------------------
+	// -- savestates --
 
 	void Timer::save_state( timer_snapshot_t& snapshot ) const {
 		// which attempt, and its time.
@@ -300,7 +300,7 @@ namespace p2sr::timer {
 		return true;
 	}
 
-	// ---- an attempt, from its start to its end -------------------------------------
+	// -- an attempt, from its start to its end --
 
 	void Timer::start( std::int32_t tick ) {
 		// a fresh attempt.
@@ -404,7 +404,7 @@ namespace p2sr::timer {
 			end( attempt_result_t::reset, m_ticks );
 	}
 
-	// ---- splits, the player's own and a coop host's --------------------------------
+	// -- splits, the player's own and a coop host's --
 
 	bool Timer::split( const char* name, std::int32_t tick ) {
 		if( m_state != timer_state_t::running || m_following || m_watching )
@@ -512,8 +512,8 @@ namespace p2sr::timer {
 		const char*       rules[ max_store_splits ]{ };
 		const std::size_t rule_count =
 		    m_sources.m_triggers ? m_sources.m_triggers->split_names( rules, max_store_splits ) : 0;
-		row_players( row, rules, rule_count, m_splits.data( ), m_split_count, m_compare_players.data( ),
-		             m_compare_player_count, players );
+		row_players( row, { rules, rule_count }, { m_splits.data( ), m_split_count },
+		             { m_compare_players.data( ), m_compare_player_count }, players );
 	}
 
 	void Timer::measure( const char* name, std::int32_t ticks, std::int32_t previous, const split_t* pb_splits,

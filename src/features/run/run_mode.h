@@ -51,6 +51,11 @@ namespace p2sr::run_mode {
 		count
 	};
 
+	// a reason's place in a mask of them.
+	constexpr std::uint32_t reason_bit( reason_t reason ) noexcept {
+		return 1u << static_cast< std::uint32_t >( reason );
+	}
+
 	// what an attempt or run had at any point, which marks it also after it was set back.
 	struct run_history_t {
 		// while a map was played: sv_cheats, a host_timescale other than 1, and one bit per entry of rules[] outside it.
@@ -114,12 +119,9 @@ namespace p2sr::run_mode {
 	// fixes, content mods and modpacks (the run submits, unverified), test mode (cm::may_upload keeps it off the boards),
 	// a development build, which keeps saving, and Practice earlier in the run, which the timers remember themselves.
 	constexpr std::uint32_t counting_reasons( std::uint32_t reasons ) noexcept {
-		return reasons & ~( ( 1u << static_cast< std::uint32_t >( reason_t::practice_earlier ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::content_mods ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::fixes ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::modpacks ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::test_mode ) ) |
-		                    ( 1u << static_cast< std::uint32_t >( reason_t::development_build ) ) );
+		return reasons & ~( reason_bit( reason_t::practice_earlier ) | reason_bit( reason_t::content_mods ) |
+		                    reason_bit( reason_t::fixes ) | reason_bit( reason_t::modpacks ) |
+		                    reason_bit( reason_t::test_mode ) | reason_bit( reason_t::development_build ) );
 	}
 
 	// the badge for this mode, these feature values and installs, the native mods and modpacks loaded, and the game's
@@ -188,7 +190,7 @@ namespace p2sr::run_mode {
 		static constexpr std::uint32_t check_interval_frames{ 1 };
 
 		struct sources_t {
-			Events*       m_events;  // null: no game settings, no p2sr_mode
+			Events*       m_events;  // null: no game settings
 			EngineBridge* m_engine;  // null: the same; the console and plugins come from it
 
 			void ( *m_set_mode )( void* context, run_mode_t mode );    // p2sr_mode switches through the client
@@ -201,9 +203,8 @@ namespace p2sr::run_mode {
 		RunMode( const RunMode& )            = delete;
 		RunMode& operator=( const RunMode& ) = delete;
 
-		// listens for the first frame, where it registers p2sr_mode with the engine bridge and starts reading the
-		// game's settings, for map loads, where it asks the bridge about server plugins, and for the timers' starts
-		// and ends, which bound what the badge remembers.
+		// listens for the first frame, where it starts reading the game's settings, for map loads, where it asks the
+		// bridge about server plugins, and for the timers' starts and ends, which bound what the badge remembers.
 		bool install( const sources_t& sources );
 		void remove( );
 
@@ -311,15 +312,12 @@ namespace p2sr::run_mode {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
-		static RunMode* m_instance;
-
-		static void ModeCommand( const sdk::CCommand& command );
-		void        on_frame( const frame_event_t& event );
-		void        on_map_loaded( const map_loaded_event_t& event );
-		void        on_timer_start( const timer_start_event_t& event );
-		void        on_timer_reset( const timer_reset_event_t& event );
-		void        on_timer_finish( const timer_finish_event_t& event );
-		void        on_variable( const sdk::ConVar* variable );
+		void on_frame( const frame_event_t& event );
+		void on_map_loaded( const map_loaded_event_t& event );
+		void on_timer_start( const timer_start_event_t& event );
+		void on_timer_reset( const timer_reset_event_t& event );
+		void on_timer_finish( const timer_finish_event_t& event );
+		void on_variable( const sdk::ConVar* variable );
 
 		void connect( );
 		void check_variables( );
@@ -364,9 +362,8 @@ namespace p2sr::run_mode {
 		std::array< run_t, 2 > m_runs{ };
 		bool                   m_challenge{ };  // a challenge mode map: the badge is about the attempt, not the run
 
-		// the console: p2sr_mode and the two settings, found on the first frame.
+		// the game's two settings, found on the first frame.
 		bool               m_connected{ };
-		const char*        m_problem{ };
 		std::uint32_t      m_frames{ };
 		const sdk::ConVar* m_cheats{ };
 		const sdk::ConVar* m_timescale{ };

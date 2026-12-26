@@ -23,7 +23,7 @@ namespace p2sr::timer {
 	// the category challenge mode attempts are stored under.
 	inline constexpr const char* cm_category = "cm";
 
-	// ---- the console's lines ----------------------------------------------------
+	// -- the console's lines --
 
 	class Timer;
 
@@ -51,7 +51,7 @@ namespace p2sr::timer {
 	std::size_t format_history( const Store& store, const char* map, char* line, std::size_t size,
 	                            float interval_per_tick = default_interval_per_tick );
 
-	// ---- a watched demo's run ------------------------------------------
+	// -- a watched demo's run --
 
 	// the run of a challenge mode demo that plays back, as worked out from its file (features/demos,
 	// watched_run.h). its times count from the demo's own ticks, and a demo starts recording a few ticks
@@ -87,7 +87,7 @@ namespace p2sr::timer {
 	// demo's reader needs no frame listener of its own.
 	using watched_poll_fn_t = bool ( * )( void* context, watched_run_t& run );
 
-	// ---- the live timer -------------------------------------------------------
+	// -- the live timer --
 
 	enum class timer_state_t : std::uint8_t {
 		idle,      // no attempt
@@ -435,6 +435,9 @@ namespace p2sr::timer {
 		bool restore_state( const timer_snapshot_t& snapshot ) noexcept;
 
 	private:
+		// timer_compare.cpp: the PB, the golds and what the splits are measured against.
+		// timer_watch.cpp: an attempt watched in its demo.
+
 		void on_map_loaded( const map_loaded_event_t& event );
 		void on_start( const cm_timer_start_event_t& event );
 		void on_stop( const cm_timer_stop_event_t& event );

@@ -8,16 +8,9 @@
 
 namespace p2sr {
 
-	// the reasons for a deny (Steam's EDenyReason) the client keeps a connection through: the server lost its Steam
-	// connection, got an error on it, or Steam didn't answer in time. all three are failures of Steam's check, not
-	// findings against the player.
-	inline constexpr std::int32_t steam_deny_connection_lost{ 11 };
-	inline constexpr std::int32_t steam_deny_connection_error{ 12 };
-	inline constexpr std::int32_t steam_deny_response_timed_out{ 13 };
-
-	// whether the connection stays for a deny with this reason. every other one drops as the game has it: an old game,
-	// no license, a VAC ban, the account in use elsewhere, a kick, and above all not logged on (3), as the speedrun
-	// moderators can't allow anything that could help a copy without a valid Steam logon.
+	// whether the connection stays for a deny with this reason: the failures of Steam's own check, which aren't
+	// findings against the player. every other one drops as the game has it: an old game, no license, a VAC ban, a kick,
+	// and above all not logged on (3), as the moderators can't allow what could help a copy without a Steam logon.
 	bool steam_logon_kept( std::int32_t reason ) noexcept;
 
 	// keep_steam_logon (docs/re/server_fixes.md): a coop partner isn't dropped when Steam fails to confirm their logon.
@@ -39,7 +32,7 @@ namespace p2sr {
 		}
 
 		bool installed( ) const noexcept {
-			return m_server_deny.installed( ) && m_Run.installed( );
+			return m_DropDenied.installed( ) && m_Run.installed( );
 		}
 
 		// denies ignored so far.
@@ -49,12 +42,12 @@ namespace p2sr {
 
 	private:
 		// the host drops a client, and the guest's own game hears of it.
-		static void on_drop_denied( sdk::CSteam3Server* server, void* client, std::int32_t reason, const char* text );
+		static void DropDenied( sdk::CSteam3Server* server, void* client, std::int32_t reason, const char* text );
 		static void Run( sdk::CSteam3ClientDenyCallback* callback, sdk::ClientGameServerDeny_t* deny );
 
 		static SteamLogon* m_instance;
 
-		static inline Hook< void( sdk::CSteam3Server*, void*, std::int32_t, const char* ) >         m_server_deny;
+		static inline Hook< void( sdk::CSteam3Server*, void*, std::int32_t, const char* ) >         m_DropDenied;
 		static inline Hook< void( sdk::CSteam3ClientDenyCallback*, sdk::ClientGameServerDeny_t* ) > m_Run;
 
 		// whether this deny is ignored, which it logs: the row is on and the reason is one to keep.

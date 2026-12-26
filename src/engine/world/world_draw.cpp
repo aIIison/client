@@ -1,10 +1,11 @@
 #include "world_draw.h"
 
+#include "clock.h"
+#include "hash.h"
 #include "text.h"
 #include "vector_maths.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 
 namespace p2sr {
@@ -25,18 +26,17 @@ namespace p2sr {
 		constexpr float ribbon_gone{ 24.0f };
 		constexpr float ribbon_whole{ 72.0f };
 
-		// how shapes fade with distance: a zone goes down to half its strength at 5000 units, a label is gone there (a
-		// chamber is a few thousand across).
+		// how shapes fade with distance: a zone goes down to half its strength, a label is gone at the end (a chamber is
+		// a few thousand units across).
+		constexpr float fade_from{ 2500.0f };
+		constexpr float fade_to{ 5000.0f };
+
 		float box_fade( float depth ) noexcept {
-			return 1.0f - 0.5f * overlay::smooth( 2500.0f, 5000.0f, depth );
+			return 1.0f - 0.5f * overlay::smooth( fade_from, fade_to, depth );
 		}
 
 		float label_fade( float depth ) noexcept {
-			return 1.0f - overlay::smooth( 2500.0f, 5000.0f, depth );
-		}
-
-		double clock_seconds( ) noexcept {
-			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
+			return 1.0f - overlay::smooth( fade_from, fade_to, depth );
 		}
 
 		shape_vertex_t flat_vertex( float x, float y, float depth, std::uint32_t colour ) noexcept {
@@ -316,12 +316,9 @@ namespace p2sr {
 	}
 
 	float WorldDraw::fade_step( double now ) noexcept {
-		// after a pause (or at the first frame) one frame's worth, so nothing jumps.
-		double elapsed = m_last_frame < 0.0 ? 0.0 : now - m_last_frame;
-		if( elapsed < 0.0 || elapsed > 0.25 )
-			elapsed = 1.0 / 60.0;
+		const double elapsed = overlay::frame_seconds( m_last_frame < 0.0 ? 0.0 : now - m_last_frame );
+		m_last_frame         = now;
 
-		m_last_frame = now;
 		return static_cast< float >( elapsed ) / overlay::fade_seconds;
 	}
 
@@ -369,7 +366,7 @@ namespace p2sr {
 	// -- drawing one view --
 
 	void WorldDraw::frame( screen_frame_t& out, const view_matrix_t& view, float width, float height ) noexcept {
-		frame( out, view, width, height, clock_seconds( ) );
+		frame( out, view, width, height, steady_seconds( ) );
 	}
 
 	void WorldDraw::frame( screen_frame_t& out, const view_matrix_t& view, float width, float height,
@@ -379,7 +376,7 @@ namespace p2sr {
 
 	void WorldDraw::frame_view( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area,
 	                            std::uint8_t index, float screen_width, float screen_height ) noexcept {
-		frame_view( out, view, area, index, screen_width, screen_height, clock_seconds( ) );
+		frame_view( out, view, area, index, screen_width, screen_height, steady_seconds( ) );
 	}
 
 	void WorldDraw::frame_view( screen_frame_t& out, const view_matrix_t& view, const screen_view_t& area,
@@ -393,7 +390,7 @@ namespace p2sr {
 	struct WorldDraw::projection_t {
 		projection_t( screen_frame_t& out, const view_matrix_t& view, const view_place_t& place ) noexcept
 		    : m_view{ view }, m_area{ place.m_area }, m_tag{ place.m_tag }, m_screen_width{ place.m_screen_width },
-		      m_dp{ place.m_screen_height > 0.0f ? place.m_screen_height / 900.0f : 1.0f },
+		      m_dp{ overlay::dp( place.m_screen_height ) },
 		      m_scale{ pixel_scale( view, m_area.m_width, m_area.m_height ) }, m_map{ depth_mapping( view ) },
 		      m_near{ std::fmax( near_depth( m_map ), 1.0f ) }, m_has_camera{ camera_position( view, m_camera ) },
 		      m_weight{ std::fmax( edge_weight * m_dp, 1.25f ) },
@@ -485,12 +482,12 @@ namespace p2sr {
 		// weaker with distance and under a panel.
 		const float shade   = owner.label_shade( m_area.m_x + at.m_x, m_screen_width, m_dp );
 		const float opacity = alpha * label_fade( at.m_w ) * shade;
-		if( opacity <= 0.004f )
+		if( opacity <= overlay::least_opacity )
 			return;
 
 		// each layer's labels are keyed apart, and so are the two split-screen views'.
 		const std::uint32_t own_key = shape.m_key ? shape.m_key : text_key( shape.m_text );
-		const std::uint32_t key     = ( own_key ^ static_cast< std::uint32_t >( shape.m_layer ) ) + m_tag * 0x9E3779B9u;
+		const std::uint32_t key     = ( own_key ^ static_cast< std::uint32_t >( shape.m_layer ) ) + spread( m_tag );
 
 		screen_label_t& label = m_labels[ m_label_count++ ];
 		label                 = { };

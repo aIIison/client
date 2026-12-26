@@ -27,12 +27,12 @@
 		<keep-in-view data-attrif-on="route.open"/>
 		<div class="route-text">
 			<span class="route-name">{{ route.name }}</span>
-			<span class="caption text-3" data-if="route.where != ''">{{ route.where }}</span>
+			<span class="caption text-3 swap" data-class-hidden="route.where == ''">{{ route.where }}</span>
 			<span class="caption text-3">{{ route.summary }}</span>
 		</div>
 		<div class="route-tools swap" data-class-hidden="confirm == route.index">
 			<icon-button class="button small icon-button ghost" data-class-on="route.open" data-event-click="open(route.index)" data-attr-tip="route.open ? 'Close' : editable ? 'Edit' : 'Show its snaps'"><img data-attr-src="editable ? '../../theme/icons/edit.tga' : '../../theme/icons/chevron-down.tga'"/></icon-button>
-			<icon-button class="button small icon-button ghost danger" data-if="editable" data-event-click="delete(route.index)" tip="Delete"><img src="../../theme/icons/delete.tga"/></icon-button>
+			<icon-button class="button small icon-button ghost danger swap" data-class-hidden="!editable" data-event-click="delete(route.index)" tip="Delete"><img src="../../theme/icons/delete.tga"/></icon-button>
 		</div>
 		<div class="route-tools swap" data-class-hidden="confirm != route.index">
 			<div class="button small primary" data-event-click="delete(route.index)">Delete</div>
@@ -41,8 +41,8 @@
 	</div>
 
 	<!-- its snaps, while open -->
-	<div class="route-editor appear" data-if="route.open">
-		<div class="controls name-line" data-if="editable">
+	<div class="route-editor swap" data-class-hidden="!route.open">
+		<div class="controls name-line swap" data-class-hidden="!editable">
 			<span class="eyebrow">Name</span>
 			<input type="text" class="text-field" maxlength="47" data-attr-value="name" data-event-commit="rename(ev.value)"/>
 		</div>
@@ -51,9 +51,9 @@
 			<keep-in-view data-attrif-on="step.fresh"/>
 			<div class="snap-head">
 				<span class="text-strong">{{ step.label }}</span>
-				<div class="button small" data-if="open_here" data-event-click="try(step.index)">Try snap</div>
-				<span class="badge accent" data-if="!step.pickable">{{ step.kind_label }}</span>
-				<div class="route-tools" data-if="editable">
+				<div class="button small swap" data-class-hidden="!open_here" data-event-click="try(step.index)">Try snap</div>
+				<span class="badge accent swap" data-class-hidden="step.pickable">{{ step.kind_label }}</span>
+				<div class="route-tools swap" data-class-hidden="!editable">
 					<icon-button class="button small icon-button ghost" data-class-disabled="step.first" data-event-click="up(step.index)" tip="Move up"><img src="../../theme/icons/chevron-up.tga"/></icon-button>
 					<icon-button class="button small icon-button ghost" data-class-disabled="step.last" data-event-click="down(step.index)" tip="Move down"><img src="../../theme/icons/chevron-down.tga"/></icon-button>
 					<icon-button class="button small icon-button ghost danger" data-event-click="remove(step.index)" tip="Remove snap"><img src="../../theme/icons/remove.tga"/></icon-button>
@@ -61,7 +61,7 @@
 			</div>
 
 			<!-- the snap's kind and axis lock -->
-			<div class="snap-choices" data-if="step.pickable">
+			<div class="snap-choices swap" data-class-hidden="!step.pickable">
 				<div class="segmented">
 					<div class="segment" data-for="choice : kinds" data-class-selected="step.kind == choice.kind" data-event-click="kind(step.index, choice.kind)">{{ choice.label }}</div>
 				</div>
@@ -73,7 +73,7 @@
 			<span class="caption text-3 glide">{{ step.hint }} &#183; {{ step.detail }}</span>
 
 			<!-- its angles and hint -->
-			<div class="snap-fields" data-if="editable">
+			<div class="snap-fields swap" data-class-hidden="!editable">
 				<span class="snap-field swap" data-class-hidden="!step.angles"><span>From</span><input type="text" class="text-field" data-attr-value="step.from_pitch" data-event-commit="field(step.index, 0, ev.value)"/><input type="text" class="text-field" data-attr-value="step.from_yaw" data-event-commit="field(step.index, 1, ev.value)"/></span>
 				<span class="snap-field swap" data-class-hidden="!step.angles"><span>To</span><input type="text" class="text-field" data-attr-value="step.to_pitch" data-event-commit="field(step.index, 2, ev.value)"/><input type="text" class="text-field" data-attr-value="step.to_yaw" data-event-commit="field(step.index, 3, ev.value)"/></span>
 				<span class="snap-field hint"><span>Hint</span><input type="text" class="text-field" maxlength="90" placeholder="As it moves" data-attr-value="step.hint_text" data-event-commit="field(step.index, 4, ev.value)"/></span>

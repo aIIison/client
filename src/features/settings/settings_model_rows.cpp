@@ -1,4 +1,3 @@
-// one row of the settings list: a heading, a setting with its value, its state, its menu and its tool.
 #include "settings_model.h"
 
 #include "elements/number_steps.h"
@@ -10,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+// one row of the settings list: a heading, a setting with its value, its state, its menu and its tool.
 namespace p2sr::settings {
 	// -- headings --
 
@@ -223,7 +223,7 @@ namespace p2sr::settings {
 			if( row.m_capturing )
 				copy_text( row.m_value, "Press a key" );
 
-			if( code != key_none )
+			if( code != sdk::KEY_NONE )
 				note_same_key( row, setting, code );
 
 			break;

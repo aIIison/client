@@ -48,9 +48,13 @@ SCREENS = """
 --cm-finish
 --workshop-finish
 --fullgame-menu
+--fullgame-menu livesplit
+--fullgame-menu board
+--fullgame-menu stats
 --pause
 --pause chambers
 --pause swap
+--pause demo
 --coop-lobby
 --demos
 --workshop
@@ -59,14 +63,29 @@ SCREENS = """
 --workshop download
 --workshop voted
 --menu
+--menu --invite
+--import-offer
 --mods
---custom-actions edit
+--custom-actions editor
+--custom-actions map
+--by-place editor
+--by-place maps
 --viewsnaps page
 --viewsnaps edit
 --viewsnaps menu
+--viewsnaps share
 --triggers
+--triggers editor
+--triggers share
+--triggers inputs
 --sar-import
 --preflight
+--console
+--console complete
+--chat box
+--loading
+--boot
+--switching
 --hud-editor options
 --hud-editor picker
 --hud-editor share

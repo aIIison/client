@@ -1,4 +1,4 @@
-﻿#include "tests.h"
+#include "tests.h"
 
 #include "hud/hud.h"
 #include "hud/hud_editor.h"
@@ -76,21 +76,21 @@ namespace p2sr::tests {
 			const bool grabbed = editor.dragging( ) && editor.selected( ) == static_cast< std::int32_t >( chip );
 			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, false );
 			const hud::box_t snapped = rig.box( chip );
-			const bool       snap    = near( snapped.m_x + snapped.m_width, 1600.0f ) && editor.guide_count( ) >= 1 &&
-			                  editor.guides( )[ 0 ].m_vertical && near( editor.guides( )[ 0 ].m_position, 1600.0f );
+			const bool       snap    = is_near( snapped.m_x + snapped.m_width, 1600.0f ) && editor.guide_count( ) >= 1 &&
+			                  editor.guides( )[ 0 ].m_vertical && is_near( editor.guides( )[ 0 ].m_position, 1600.0f );
 
 			// with Alt, 5 px short stays 5 px short; past the edge stays on screen.
 			editor.move( 1600.0f - 5.0f - 120.0f, 400.0f, true );
-			const bool free = near( rig.box( chip ).m_x + 240.0f, 1595.0f ) && editor.guide_count( ) == 0;
+			const bool free = is_near( rig.box( chip ).m_x + 240.0f, 1595.0f ) && editor.guide_count( ) == 0;
 			editor.move( 2400.0f, -300.0f, true );
-			const bool inside = near( rig.box( chip ).m_x, 1360.0f ) && near( rig.box( chip ).m_y, 0.0f );
+			const bool inside = is_near( rig.box( chip ).m_x, 1360.0f ) && is_near( rig.box( chip ).m_y, 0.0f );
 
 			// dropped at the top right: saved anchored there, the right edge on the screen's.
 			editor.release( 2400.0f, -300.0f, true );
 			const hud::layout_t saved   = rig.m_hud.registry( ).layout( chip );
 			const bool          dropped = !editor.dragging( ) && editor.guide_count( ) == 0 &&
-			                     saved.m_anchor == hud::anchor_t::top_right && near( saved.m_x, 0.0f, 0.0001f ) &&
-			                     near( saved.m_y, 0.0f, 0.0001f ) &&
+			                     saved.m_anchor == hud::anchor_t::top_right && is_near( saved.m_x, 0.0f, 0.0001f ) &&
+			                     is_near( saved.m_y, 0.0f, 0.0001f ) &&
 			                     std::strncmp( stored_text( rig.m_hud.registry( ), "cm", "hud_value_chip" ).c_str( ),
 			                                   "1 top_right ", 12 ) == 0;
 
@@ -99,8 +99,8 @@ namespace p2sr::tests {
 			editor.key( ui_key::down, true );
 			const hud::box_t nudged = rig.box( chip );
 			editor.key( ui_key::right, true );
-			const bool nudge = near( nudged.m_x, 1359.0f ) && near( nudged.m_y, 10.0f ) &&
-			                   near( rig.box( chip ).m_x, 1360.0f );
+			const bool nudge = is_near( nudged.m_x, 1359.0f ) && is_near( nudged.m_y, 10.0f ) &&
+			                   is_near( rig.box( chip ).m_x, 1360.0f );
 
 			// a click on nothing selects nothing and drags nothing.
 			editor.press( 800.0f, 450.0f );
@@ -146,28 +146,28 @@ namespace p2sr::tests {
 
 			for( std::size_t index = 0; index < rig.m_editor.guide_count( ); ++index )
 				guide = guide || ( rig.m_editor.guides( )[ index ].m_vertical &&
-				                   near( rig.m_editor.guides( )[ index ].m_position, target.m_x ) );
+				                   is_near( rig.m_editor.guides( )[ index ].m_position, target.m_x ) );
 
-			const bool aligned = near( rig.box( chip ).m_x, target.m_x ) && guide;
+			const bool aligned = is_near( rig.box( chip ).m_x, target.m_x ) && guide;
 			rig.m_editor.release( target.m_x + 4.0f + 10.0f, 500.0f, false );
 
 			// Reset puts the selected element back.
 			rig.m_editor.reset_selected( );
 			const bool reset = registry.layout( chip ).m_anchor == hud::anchor_t::top_left &&
-			                   near( registry.layout( chip ).m_x, 0.4f );
+			                   is_near( registry.layout( chip ).m_x, 0.4f );
 
 			// move the timer, remove it (Delete), then Cancel: as it was, hidden attempt included.
 			rig.m_editor.select( static_cast< std::int32_t >( timer ) );
 			rig.m_editor.key( ui_key::down, true );
 			rig.m_editor.key( ui_key::del, false );
-			const bool moved = !near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) &&
+			const bool moved = !is_near( registry.layout( timer ).m_y, before.m_y, 0.0001f ) &&
 			                   !registry.visible( timer ) && rig.m_editor.selected( ) == -1 &&
 			                   !rig.m_editor.item( timer )->m_shown;
 			rig.m_editor.cancel( );
 			const hud::layout_t after     = registry.layout( timer );
 			const bool          cancelled = !rig.m_editor.showing( ) && rig.m_closed == 1 && !rig.m_saved &&
-			                       after.m_anchor == before.m_anchor && near( after.m_x, before.m_x, 0.0001f ) &&
-			                       near( after.m_y, before.m_y, 0.0001f ) && registry.visible( timer ) &&
+			                       after.m_anchor == before.m_anchor && is_near( after.m_x, before.m_x, 0.0001f ) &&
+			                       is_near( after.m_y, before.m_y, 0.0001f ) && registry.visible( timer ) &&
 			                       !registry.visible( rig.find( "attempt" ) );
 
 			// Reset all, then Enter keeps it.
@@ -176,7 +176,7 @@ namespace p2sr::tests {
 			rig.m_editor.reset_all( );
 			rig.m_editor.key( ui_key::enter, false );
 			const bool all = again && registry.layout( timer ).m_anchor == hud::anchor_t::top_left &&
-			                 near( registry.layout( timer ).m_x, 0.025f ) &&
+			                 is_near( registry.layout( timer ).m_x, 0.025f ) &&
 			                 !registry.visible( rig.find( "attempt" ) ) && rig.m_closed == 2 && rig.m_saved;
 
 			return listed && unselected && aligned && reset && moved && cancelled && all;
@@ -225,7 +225,7 @@ namespace p2sr::tests {
 			editor.done( );
 			const bool done = !editor.showing( ) && registry.selected( ) == layout_id_t::challenge_mode &&
 			                  !registry.switching( ) &&
-			                  !near( registry.placement( chip, layout_id_t::fullgame ).m_layout.m_x, 0.4f, 0.0001f );
+			                  !is_near( registry.placement( chip, layout_id_t::fullgame ).m_layout.m_x, 0.4f, 0.0001f );
 
 			// Cancel after editing the practice layout: every layout as it was.
 			const hud::placement_t before = registry.placement( chip, layout_id_t::practice );
@@ -287,8 +287,8 @@ namespace p2sr::tests {
 			const hud::placement_t full   = registry.placement( timer, layout_id_t::fullgame );
 			const hud::placement_t cm     = registry.placement( timer, layout_id_t::challenge_mode );
 			const bool             edited = hidden_there && added && full.m_visible &&
-			                    !near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible &&
-			                    near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
+			                    !is_near( full.m_layout.m_y, 0.044f, 0.0001f ) && cm.m_visible &&
+			                    is_near( cm.m_layout.m_y, 0.044f, 0.0001f ) &&
 			                    std::strncmp( stored_text( rig.m_hud.registry( ), "fullgame", "timer" ).c_str( ),
 			                                  "1 top_left ", 11 ) == 0;
 
@@ -328,8 +328,8 @@ namespace p2sr::tests {
 
 			const bool moved = !hud::same_placement( cm, cm_before ) && hud::same_placement( full, cm ) &&
 			                   practice.m_layout.m_anchor == cm.m_layout.m_anchor &&
-			                   near( practice.m_layout.m_x, cm.m_layout.m_x, 0.0001f ) &&
-			                   near( practice.m_layout.m_y, cm.m_layout.m_y, 0.0001f ) && !practice.m_visible;
+			                   is_near( practice.m_layout.m_x, cm.m_layout.m_x, 0.0001f ) &&
+			                   is_near( practice.m_layout.m_y, cm.m_layout.m_y, 0.0001f ) && !practice.m_visible;
 
 			// the size in every layout; fullgame keeps its own opacity.
 			editor.set_option( hud::option_size, 120 );
@@ -491,7 +491,7 @@ namespace p2sr::tests {
 			rig.m_editor.step_option( table.find( "pace" ), 1 );
 			rig.settle( );
 			const bool stepped = registry.values( timer )[ hud::option_size ] == 120 &&
-			                     near( rig.box( timer ).m_width, 288.0f ) &&
+			                     is_near( rig.box( timer ).m_width, 288.0f ) &&
 			                     registry.values( timer )[ decimals ] == 0 &&
 			                     registry.values( timer )[ table.find( "pace" ) ] == 0 &&
 			                     std::strcmp( rig.m_editor.options( )[ hud::option_size ].m_value, "120%" ) == 0;
@@ -561,9 +561,9 @@ namespace p2sr::tests {
 			rig.settle( );
 			const bool grown = same_box( start, small ) && between.m_width > small.m_width &&
 			                   between.m_width < end.m_width &&
-			                   near( between.m_x + between.m_width, end.m_x + end.m_width ) &&
-			                   near( between.m_y, end.m_y ) && same_box( rig.box( status ), end ) &&
-			                   near( end.m_width, 360.0f ) && rig.m_editor.bar_bottom( );
+			                   is_near( between.m_x + between.m_width, end.m_x + end.m_width ) &&
+			                   is_near( between.m_y, end.m_y ) && same_box( rig.box( status ), end ) &&
+			                   is_near( end.m_width, 360.0f ) && rig.m_editor.bar_bottom( );
 
 			if( !( fits && chips && grown ) )
 				std::printf( "fits=%d chips=%d grown=%d\n", fits, chips, grown );
@@ -592,7 +592,7 @@ namespace p2sr::tests {
 			editor.release( 1700.0f, 1000.0f, true );
 			rig.settle( );
 			const hud::box_t dropped = rig.box( chip );
-			const bool       drop    = near( dropped.m_x, 1240.0f ) && near( dropped.m_y, 750.0f ) &&
+			const bool       drop    = is_near( dropped.m_x, 1240.0f ) && is_near( dropped.m_y, 750.0f ) &&
 			                  same_box( dropped, rig.measured( chip ) );
 
 			// top-left anchored, 10 px from the right edge at 100%: grown to
@@ -613,13 +613,13 @@ namespace p2sr::tests {
 			const hud::layout_t place = registry.layout( chip );
 			const hud::box_t    grown = rig.box( chip );
 			const bool          kept  = inside && place.m_anchor == hud::anchor_t::top_left &&
-			                  near( grown.m_x + grown.m_width, 1600.0f ) && near( grown.m_width, 480.0f ) &&
-			                  near( grown.m_y, 360.0f ) && same_box( grown, rig.measured( chip ) );
+			                  is_near( grown.m_x + grown.m_width, 1600.0f ) && is_near( grown.m_width, 480.0f ) &&
+			                  is_near( grown.m_y, 360.0f ) && same_box( grown, rig.measured( chip ) );
 
 			// shrunk again it stays where it was moved to.
 			editor.step_option( hud::option_size, -1 );
 			rig.settle( );
-			const bool shrunk = near( rig.box( chip ).m_x, grown.m_x ) && near( rig.box( chip ).m_width, 456.0f );
+			const bool shrunk = is_near( rig.box( chip ).m_x, grown.m_x ) && is_near( rig.box( chip ).m_width, 456.0f );
 
 			if( !( drop && kept && shrunk ) )
 				std::printf( "drop=%d kept=%d shrunk=%d\n", drop, kept, shrunk );

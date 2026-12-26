@@ -1,14 +1,17 @@
 #include "own_files.h"
 
 #include "board.h"
+#include "bspfile.h"
+#include "files.h"
+#include "folders.h"
 #include "map_files.h"
 #include "text.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -20,10 +23,6 @@ namespace p2sr::workshop {
 		// the engine's server keeps 63 characters of a map's name, its folders included.
 		constexpr std::size_t longest_name{ 63 };
 
-		// the versions of a map the engine loads (docs/re/steam_ugc.md).
-		constexpr std::int32_t oldest_version{ 19 };
-		constexpr std::int32_t newest_version{ 21 };
-
 		// Windows opens a device for these, whatever comes after them.
 		bool device_name( const std::string& name ) {
 			const std::string low = lowercase( name );
@@ -34,7 +33,7 @@ namespace p2sr::workshop {
 			}
 
 			const bool port = starts_with( low, "com" ) || starts_with( low, "lpt" );
-			return port && low.size( ) == 4 && low[ 3 ] >= '0' && low[ 3 ] <= '9';
+			return port && low.size( ) == 4 && decimal_digit( low[ 3 ] );
 		}
 
 		fs::path downloading_folder( const std::string& folder ) {
@@ -47,16 +46,18 @@ namespace p2sr::workshop {
 
 		// whether the file starts like a map this engine loads.
 		bool playable_map( const fs::path& path ) {
-			char          head[ 8 ]{ };
-			std::ifstream file{ path, std::ios::binary };
+			// only the numbers in front of its parts.
+			constexpr std::size_t numbers{ offsetof( sdk::BSPHeader_t, lumps ) };
 
-			if( !file.read( head, sizeof( head ) ) || std::memcmp( head, "VBSP", 4 ) != 0 )
+			std::string bytes;
+			if( !read_file_part( path_text( path ), 0, numbers, bytes ) || bytes.size( ) != numbers )
 				return false;
 
-			std::int32_t version{ };
-			std::memcpy( &version, head + 4, sizeof( version ) );
+			sdk::BSPHeader_t header{ };
+			std::memcpy( &header, bytes.data( ), numbers );
 
-			return version >= oldest_version && version <= newest_version;
+			return header.ident == sdk::IDBSPHEADER && header.m_nVersion >= sdk::MINBSPVERSION &&
+			       header.m_nVersion <= sdk::BSPVERSION;
 		}
 
 		// null, or what is wrong with what Steam wrote.
@@ -166,7 +167,8 @@ namespace p2sr::workshop {
 		}
 
 		// its picture, named as the game names it. a map is fine without one.
-		const fs::path  picture = fs::u8path( part_picture( file.m_folder, map_number( file.m_map.c_str( ) ) ) );
+		const std::uint64_t number  = map_number( file.m_map.c_str( ) );
+		const fs::path      picture = fs::u8path( part_picture( file.m_folder, number ) );
 		std::error_code error;
 
 		if( fs::exists( picture, error ) )

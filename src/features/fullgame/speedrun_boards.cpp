@@ -3,6 +3,7 @@
 #include "clock.h"
 #include "files.h"
 #include "http_body.h"
+#include "leaderboard.h"
 #include "text.h"
 #include "version.h"
 
@@ -21,10 +22,6 @@ namespace p2sr::speedrun {
 		// speedrun.com's answer when a client asks too often.
 		constexpr std::int32_t too_many_requests{ 420 };
 		constexpr std::int32_t unknown_page{ 404 };
-
-		os::http_response_t system_transport( void*, const os::http_request_t& request ) {
-			return os::http_get( request );
-		}
 
 		std::int64_t system_clock( void* ) {
 			return unix_time( );
@@ -68,7 +65,7 @@ namespace p2sr::speedrun {
 
 		// the real network and clock, unless a test set its own.
 		if( !m_transport )
-			m_transport = system_transport;
+			m_transport = Leaderboard::system_transport;
 
 		if( !m_clock )
 			m_clock = system_clock;

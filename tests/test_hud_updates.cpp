@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "run/attempts.h"
 #include "hud/hud.h"
 #include "hud/hud_options.h"

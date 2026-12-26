@@ -360,7 +360,7 @@ namespace p2sr {
 		device->SetRenderState( D3DRS_FOGENABLE, FALSE );
 		device->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
 		device->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
-		device->SetRenderState( D3DRS_COLORWRITEENABLE, 0x0f );
+		device->SetRenderState( D3DRS_COLORWRITEENABLE, all_colours );
 
 		// pixel for pixel.
 		device->SetSamplerState( 0, D3DSAMP_SRGBTEXTURE, 0 );

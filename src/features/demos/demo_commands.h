@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bridge/coop_logic.h"
 #include "config.h"
 
 #include <cstddef>
@@ -29,8 +30,8 @@ namespace p2sr::demos {
 	    "toggleconsole, showconsole, con_enable, sv_cheats" };
 
 	// the commands that run whatever is blocked, as SourceAutoRecord keeps them: coop timing needs them.
-	inline constexpr const char* kept_commands[]{ "playvideo_end_level_transition", "stop_transition_videos_fadeout",
-	                                              "ss_force_primary_fullscreen" };
+	inline constexpr const char* kept_commands[]{ coop_transition_video_command, coop_transition_fadeout_command,
+	                                              coop_primary_fullscreen_variable };
 
 	// a +/- command (+forward, -jump): a key's press or release. it always runs.
 	bool input_command( std::string_view statement ) noexcept;

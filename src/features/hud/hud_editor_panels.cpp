@@ -55,7 +55,7 @@ namespace p2sr::hud {
 		}
 	}
 
-	// ---- the picker ---------------------------------------------------------------
+	// -- the picker --
 
 	void HudEditor::bind_picker_events( model_binder_t& bind ) {
 		bind.event( "picker", member_callback< &HudEditor::on_picker > );
@@ -78,7 +78,7 @@ namespace p2sr::hud {
 	// picker_searching(focused): the picker's search took the focus (1) or lost it (0).
 	void HudEditor::on_picker_searching( const char* const* arguments, std::size_t count ) {
 		std::int32_t focused{ };
-		searching( argument_number( arguments, count, focused ) && focused != 0 );
+		set_searching( argument_number( arguments, count, focused ) && focused != 0 );
 	}
 
 	void HudEditor::on_picker_search( const char* const* arguments, std::size_t count ) {
@@ -189,7 +189,7 @@ namespace p2sr::hud {
 		publish( );
 	}
 
-	// ---- the selected element's options ---------------------------------------------
+	// -- the selected element's options --
 
 	void HudEditor::bind_option_events( model_binder_t& bind ) {
 		bind.event< &HudEditor::on_option_focus >( "option_focus" );
@@ -320,7 +320,7 @@ namespace p2sr::hud {
 		publish( );
 	}
 
-	// ---- the Share panel ----------------------------------------------------------
+	// -- the Share panel --
 
 	void HudEditor::share_name( std::string& name ) const {
 		name = layout_name_text( layout( ) );
@@ -354,7 +354,7 @@ namespace p2sr::hud {
 
 		// and what of it doesn't show.
 		if( result.m_unknown > 0 )
-			summary += " " + std::to_string( result.m_unknown ) + ( result.m_unknown == 1 ? " element" : " elements" ) +
+			summary += " " + display::count_text( result.m_unknown, "element", "elements" ) +
 			           " from mods you don't have are left out.";
 
 		if( result.m_held > 0 )

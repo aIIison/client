@@ -73,6 +73,9 @@ namespace p2sr::upstream {
 		std::string m_problem;        // the first failure; empty when every set is current
 	};
 
+	// one more that failed. the first one's problem is the one told.
+	void fail( install_t& result, const std::string& problem );
+
 	// what update did.
 	struct result_t {
 		bool        m_checked{ };  // went online this time; false when it did within update_interval

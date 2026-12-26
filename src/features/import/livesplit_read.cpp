@@ -1,4 +1,3 @@
-// the review's files: picked with the system's picker or from LiveSplit's recent list, read on their own thread.
 #include "livesplit_import.h"
 
 #include "files.h"
@@ -10,6 +9,7 @@
 #include <system_error>
 #include <utility>
 
+// the review's files: picked with the system's picker or from LiveSplit's recent list, read on their own thread.
 namespace p2sr::livesplit_import {
 	namespace {
 		// LiveSplit's settings file, in its folder.

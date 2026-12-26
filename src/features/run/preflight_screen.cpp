@@ -126,7 +126,7 @@ namespace p2sr::preflight {
 		return state && state->m_map[ 0 ] != '\0' && !state->m_loading;
 	}
 
-	// ---- a start the check holds ----------------------------------------------------
+	// -- a start the check holds --
 
 	bool PreflightScreen::start( const start_t& start ) {
 		if( !start.m_run )
@@ -253,7 +253,7 @@ namespace p2sr::preflight {
 		return actions.m_fix && actions.m_fix( actions.m_context, fix, feature );
 	}
 
-	// ---- the keyboard and the focus -------------------------------------------------
+	// -- the keyboard and the focus --
 
 	void PreflightScreen::focus_line( std::int32_t index ) {
 		if( index == m_focus )

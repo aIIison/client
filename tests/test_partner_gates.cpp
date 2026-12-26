@@ -160,15 +160,15 @@ namespace p2sr::tests {
 			const gate_t*               fizz   = find_gate( gates, "fizzler_2" );
 			const gate_t*               stairs = find_gate( gates, "move_stairs1" );
 
-			const bool ok = feed.m_changes.size( ) == 4 && gates.size( ) == 2 && fizz &&
+			const bool passed = feed.m_changes.size( ) == 4 && gates.size( ) == 2 && fizz &&
 			                fizz->m_kind == gate_kind_t::fizzler && fizz->m_open == 210 && fizz->m_close == 220 &&
 			                stairs && stairs->m_kind == gate_kind_t::mover && stairs->m_open == 220 &&
 			                stairs->m_close == 250 && !find_gate( gates, "crusher_1_fizzler" ) &&
 			                !find_gate( gates, "" );
-			if( !ok )
+			if( !passed )
 				std::printf( "    fizzler and mover: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
 
-			return ok;
+			return passed;
 		}
 
 		// a portal placed, placed again elsewhere while up, and gone: each
@@ -176,12 +176,12 @@ namespace p2sr::tests {
 		bool test_portals( ) {
 			feed_t      feed;
 			const char* portal = "CProp_Portal";
-			const auto  handle = []( std::int64_t index ) { return index | ( std::int64_t{ 5 } << 11 ); };
+			const auto  handle = []( std::int64_t index ) { return index | ( std::int64_t{ 5 } << sdk::MAX_EDICT_BITS ); };
 
 			// a portal not up yet.
 			feed.prop( 50, portal, "m_bActivated", sdk::DPT_Int, 0 );
 			feed.prop( 50, portal, "m_bIsPortal2", sdk::DPT_Int, 1 );
-			feed.prop( 50, portal, "m_hFiredByPlayer", sdk::DPT_Int, static_cast< std::int64_t >( demos::no_handle ) );
+			feed.prop( 50, portal, "m_hFiredByPlayer", sdk::DPT_Int, static_cast< std::int64_t >( sdk::INVALID_NETWORKED_EHANDLE_VALUE ) );
 			feed.packet( 300 );
 
 			// placed, nudged, placed elsewhere and gone.
@@ -201,14 +201,14 @@ namespace p2sr::tests {
 			const gate_t*               first  = find_gate( gates, "orange portal 2" );
 			const gate_t*               second = find_gate( gates, "orange portal 2", 1 );
 
-			const bool ok = feed.m_changes.size( ) == 3 && gates.size( ) == 2 && first && first->m_open == 310 &&
+			const bool passed = feed.m_changes.size( ) == 3 && gates.size( ) == 2 && first && first->m_open == 310 &&
 			                first->m_close == 330 && first->m_owner == 2 && first->m_position.m_x == 10.0f && second &&
 			                second->m_open == 330 && second->m_close == 340 && second->m_position.m_x == 400.0f &&
 			                second->m_kind == gate_kind_t::portal;
-			if( !ok )
+			if( !passed )
 				std::printf( "    portals: %zu changes, %zu gates\n", feed.m_changes.size( ), gates.size( ) );
 
-			return ok;
+			return passed;
 		}
 
 		// a portal on a panel: its origin and rotation are from the
@@ -234,13 +234,13 @@ namespace p2sr::tests {
 			// one gate, at its place in the world.
 			const std::vector< gate_t > gates = demos::gates_from( feed.m_changes );
 
-			const bool ok = gates.size( ) == 1 && gates[ 0 ].m_position.m_x == place.m_x &&
+			const bool passed = gates.size( ) == 1 && gates[ 0 ].m_position.m_x == place.m_x &&
 			                gates[ 0 ].m_position.m_y == place.m_y && gates[ 0 ].m_position.m_z == place.m_z &&
 			                gates[ 0 ].m_angles.m_y == -90.0f;
-			if( !ok )
+			if( !passed )
 				std::printf( "    portal on a panel: %zu gates\n", gates.size( ) );
 
-			return ok;
+			return passed;
 		}
 
 		// a fizzler on a moving parent, disabled.
@@ -298,7 +298,7 @@ namespace p2sr::tests {
 			add_child_gate( feed, 11, "on_arm", 98, 1 );
 			feed.origin( 98, mover, { 576.0f, 640.0f, 384.0f } );
 			feed.origin( 98, mover, { 0.0f, 90.0f, 0.0f }, "m_angRotation" );
-			feed.prop( 98, mover, "moveparent", sdk::DPT_Int, demos::no_handle );
+			feed.prop( 98, mover, "moveparent", sdk::DPT_Int, sdk::INVALID_NETWORKED_EHANDLE_VALUE );
 			feed.origin( 99, mover, { 0.0f, 10.0f, 0.0f } );
 			feed.origin( 99, mover, { 0.0f, 90.0f, 0.0f }, "m_angRotation" );
 			feed.prop( 99, mover, "moveparent", sdk::DPT_Int, 98 );
@@ -312,12 +312,12 @@ namespace p2sr::tests {
 			// each change is where the parents put it then; on an attachment, nowhere.
 			const std::vector< gate_t > gates = demos::gates_from( feed.m_changes );
 
-			bool ok = gate_at( gates, "on_mover", 0, { 576.0f, 832.0f, 380.0f } );
-			ok      = gate_at( gates, "on_mover", 1, { 576.0f, 832.0f, 310.0f } ) && ok;
-			ok      = gate_at( gates, "on_both", 0, { 374.0f, 640.0f, 380.0f } ) && ok;
-			ok      = gate_at( gates, "on_both", 1, { 374.0f, 640.0f, 310.0f } ) && ok;
+			bool passed = gate_at( gates, "on_mover", 0, { 576.0f, 832.0f, 380.0f } );
+			passed      = gate_at( gates, "on_mover", 1, { 576.0f, 832.0f, 310.0f } ) && passed;
+			passed      = gate_at( gates, "on_both", 0, { 374.0f, 640.0f, 380.0f } ) && passed;
+			passed      = gate_at( gates, "on_both", 1, { 374.0f, 640.0f, 310.0f } ) && passed;
 
-			return gate_at( gates, "on_arm", 0, { } ) && ok;
+			return gate_at( gates, "on_arm", 0, { } ) && passed;
 		}
 
 		// one int or vector prop of an entity, fed to a PressTracker.
@@ -428,7 +428,7 @@ namespace p2sr::tests {
 			packet.m_enters      = true;
 			packet.m_conditions  = 0;
 			add_coop_packet( demo, packet );
-			add_frame( demo, 7, 200 );
+			add_frame( demo, sdk::dem_stop, 200 );
 			std::vector< gate_change_t > changes;
 
 			const bool read = demos::read_gate_changes( demo.data( ), demo.size( ), demos::seen_by_blue, changes ) &&
@@ -436,7 +436,7 @@ namespace p2sr::tests {
 
 			std::vector< std::uint8_t > broken = demo_bytes( "mp_coop_doors", 200 );
 			add_coop_start( broken, 1 );
-			add_frame( broken, 2, 100 );
+			add_frame( broken, sdk::dem_packet, 100 );
 			add_int( broken, 1000 );  // a packet longer than the file
 			const bool refused = !demos::read_gate_changes( broken.data( ), broken.size( ), demos::seen_by_blue,
 			                                                changes );
@@ -480,7 +480,7 @@ namespace p2sr::tests {
 			const gate_t*                blue2       = find_gate( gates, "blue portal 2" );
 			const gate_t*                orange1     = find_gate( gates, "orange portal 1" );
 			const std::uint8_t           both        = demos::seen_by_blue | demos::seen_by_orange;
-			const bool                   lasers_ok   = lasers_read && lasers.m_run_start == 321 && door1 &&
+			const bool                   lasers_hold   = lasers_read && lasers.m_run_start == 321 && door1 &&
 			                       near_tick( door1->m_open, 680 ) && near_tick( door1->m_close, 897 ) &&
 			                       door1->m_seen == both && door2 && near_tick( door2->m_open, 945 ) &&
 			                       door2->m_close == -1 && exit && near_tick( exit->m_open, 1348 ) &&
@@ -496,17 +496,17 @@ namespace p2sr::tests {
 			const bool    crusher_read = replay_of( folder, "156179", "156180", 1, crusher );
 			const gate_t* crusher_exit = find_gate( crusher.m_gates, "@exit_door" );
 
-			const bool crusher_ok = crusher_read && crusher.m_run_start == 384 && crusher_exit &&
+			const bool crusher_holds = crusher_read && crusher.m_run_start == 384 && crusher_exit &&
 			                        crusher_exit->m_open == 885 && crusher_exit->m_open - crusher.m_run_start == 501 &&
 			                        crusher_exit->m_seen == both && count_gates( crusher.m_gates, "@exit_door" ) == 1 &&
 			                        find_gate( crusher.m_gates, "orange portal 1" ) &&
 			                        !find_gate( crusher.m_gates, "blue portal 1" );
-			if( !( lasers_ok && crusher_ok ) ) {
+			if( !( lasers_hold && crusher_holds ) ) {
 				print_gates( lasers );
 				print_gates( crusher );
 			}
 
-			return lasers_ok && crusher_ok;
+			return lasers_hold && crusher_holds;
 		}
 
 		// the run of a level still to start (held until the recorded one's tick): the

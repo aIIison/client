@@ -18,6 +18,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/game_process.ps1')
 . (Join-Path $repo 'scripts/lib/save_folders.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 if (-not $Game) { $Game = Find-GameRoot }
 if (-not $Build) { $Build = Get-BuildFolder }
 
@@ -59,9 +60,6 @@ if (-not (Test-Path -LiteralPath $console)) {
 $lines = Get-Content -LiteralPath $console -Encoding UTF8
 
 $failed = $false
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    if ($ok) { Write-Host "ok: $name" } else { Write-Host "FAIL: $name ($detail)"; $script:failed = $true }
-}
 
 Write-Host "files in the build's saves folder: $($stored -join ', ')"
 Test-Check "the Vault save is in the client's folder" ($stored -contains 'p2sr_vault.sav') ($stored -join ', ')

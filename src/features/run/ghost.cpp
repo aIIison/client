@@ -86,7 +86,7 @@ namespace p2sr::ghost {
 
 		// queued writes still land: a PB set just before quitting keeps its ghost.
 		{
-			std::lock_guard lock{ m_mutex };
+			const std::lock_guard lock{ m_mutex };
 			m_stop = true;
 		}
 
@@ -105,14 +105,14 @@ namespace p2sr::ghost {
 
 	void Ghost::post( job_t&& job ) {
 		{
-			std::lock_guard lock{ m_mutex };
+			const std::lock_guard lock{ m_mutex };
 			m_jobs.push_back( std::move( job ) );
 		}
 
 		m_wake.notify_one( );
 	}
 
-	// ---- the file worker ----------------------------------------------------------
+	// -- the file worker --
 
 	// one job at a time, in the order they were posted.
 	void Ghost::work( ) {
@@ -231,7 +231,7 @@ namespace p2sr::ghost {
 	// load or a new PB made it stale. copying into the reserved buffer never
 	// allocates.
 	void Ghost::take_loaded( ) {
-		std::lock_guard lock{ m_mutex };
+		const std::lock_guard lock{ m_mutex };
 		m_load_done.store( false, std::memory_order_relaxed );
 
 		if( m_loaded.m_path.empty( ) || m_loaded.m_serial != m_load_serial.load( std::memory_order_relaxed ) )
@@ -268,7 +268,7 @@ namespace p2sr::ghost {
 			take_loaded( );
 	}
 
-	// ---- which run races ------------------------------------------------------------
+	// -- which run races --
 
 	// the chamber's ghost file loads on the worker; the newest request wins.
 	void Ghost::load_file( ) {
@@ -367,7 +367,7 @@ namespace p2sr::ghost {
 		pick_ghost( );
 	}
 
-	// ---- the game's events ----------------------------------------------------------
+	// -- the game's events --
 
 	void Ghost::on_map_loaded( const map_loaded_event_t& event ) {
 		m_recording          = false;
@@ -437,6 +437,16 @@ namespace p2sr::ghost {
 		header.m_interval_per_tick = m_interval;
 		header.m_ticks             = event.m_ticks;
 
+		save_recording( header, races );
+
+		if( races )
+			race_recording( header );
+		else
+			m_record.clear( );
+	}
+
+	// a new PB's recording goes to the worker, which writes its file.
+	void Ghost::save_recording( const ghost_header_t& header, bool races ) {
 		// once per PB, not per frame: the write gets its own copy.
 		job_t job;
 		job.m_write  = true;
@@ -457,12 +467,10 @@ namespace p2sr::ghost {
 
 		if( !job.m_samples.empty( ) )
 			post( std::move( job ) );
+	}
 
-		if( !races ) {
-			m_record.clear( );
-			return;
-		}
-
+	// the recording is the ghost from now on.
+	void Ghost::race_recording( const ghost_header_t& header ) {
 		// both buffers are reserved to max_samples, so swapping keeps that.
 		m_record.swap( m_ghost );
 		m_record.clear( );
@@ -526,7 +534,7 @@ namespace p2sr::ghost {
 		frame( *event.m_state, event.m_frame_time );
 	}
 
-	// ---- each frame -------------------------------------------------------------------
+	// -- each frame --
 
 	std::int32_t Ghost::attempt_ticks( const game_state_t& state ) const noexcept {
 		// a coop guest's starts at the host's tick, a savestate takes it back, and a watched demo's run seeks.

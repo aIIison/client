@@ -3,15 +3,13 @@
 #include "callback.h"
 #include "run/run_mode.h"
 #include "sample_coop_lobby.h"
+#include "sandbox_common.h"
 #include "text.h"
 
 #include <cstdio>
 
 namespace p2sr::sandbox {
 	namespace {
-		// about a second at 60 fps.
-		constexpr int reopen_frames = 60;
-
 		// what one sample attempt did: the segments, the golds before it and the final time, which ends the last
 		// segment. the WR and the rank a PB that fast has are the public boards' (2026-12).
 		struct sample_t {
@@ -120,7 +118,7 @@ namespace p2sr::sandbox {
 
 			// who reached each checkpoint.
 			for( std::size_t index = 0; index < 5; ++index )
-				timer::row_players( checkpoints[ index ].m_split.m_name, rules, 8, hits, 8, compare, 7,
+				timer::row_players( checkpoints[ index ].m_split.m_name, { rules, 8 }, { hits, 8 }, { compare, 7 },
 				                    players[ index ] );
 
 			// then the run's totals over those checkpoints.
@@ -149,7 +147,7 @@ namespace p2sr::sandbox {
 			                                                     : run_mode::reason_t::fixes;
 			input.m_saved                   = false;
 			input.m_guarded                 = state == "cheated";
-			input.m_check.m_not_legal       = 1u << static_cast< std::uint32_t >( reason );
+			input.m_check.m_not_legal       = run_mode::reason_bit( reason );
 		}
 
 		// the sample board assigns these profiles by place, including runners far outside both the top ten and
@@ -359,12 +357,7 @@ namespace p2sr::sandbox {
 	void SampleCmFinish::frame( ) {
 		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
 
-		if( m_screen.showing( ) ) {
-			m_closed_frames = 0;
-			return;
-		}
-
-		if( ++m_closed_frames >= reopen_frames )
+		if( reopens( m_screen.showing( ), m_closed_frames ) )
 			m_screen.open( m_view, m_can_watch );
 	}
 

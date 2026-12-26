@@ -323,10 +323,10 @@ namespace p2sr::tests {
 			trigger_set_t unstarted = set;
 			unstarted.m_rules.erase( unstarted.m_rules.begin( ) );
 
-			if( !( replay_splits( entity, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
-			       replay_splits( flags, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
-			       replay_splits( unstarted, "cm", points.data( ), points.size( ), splits, 4 ) == 0 &&
-			       replay_splits( set, "cm", nullptr, 0, splits, 4 ) == 0 ) )
+			if( !( replay_splits( entity, "cm", { points.data( ), points.size( ) }, splits, 4 ) == 0 &&
+			       replay_splits( flags, "cm", { points.data( ), points.size( ) }, splits, 4 ) == 0 &&
+			       replay_splits( unstarted, "cm", { points.data( ), points.size( ) }, splits, 4 ) == 0 &&
+			       replay_splits( set, "cm", { }, splits, 4 ) == 0 ) )
 				return false;
 
 			return true;
@@ -341,12 +341,12 @@ namespace p2sr::tests {
 
 			// x = tick - 80 enters (90, 110) at tick 171 and (190, 210) at 271.
 			split_t           splits[ 4 ]{ };
-			const std::size_t count = replay_splits( set, "cm", points.data( ), points.size( ), splits, 4 );
+			const std::size_t count = replay_splits( set, "cm", { points.data( ), points.size( ) }, splits, 4 );
 			if( !( count == 2 && std::strcmp( splits[ 0 ].m_name, "First" ) == 0 && splits[ 0 ].m_ticks == 121 &&
 			       std::strcmp( splits[ 1 ].m_name, "Second" ) == 0 && splits[ 1 ].m_ticks == 221 ) )
 				return false;
 
-			if( !( replay_splits( set, "cm", points.data( ), points.size( ), splits, 1 ) == 1 &&
+			if( !( replay_splits( set, "cm", { points.data( ), points.size( ) }, splits, 1 ) == 1 &&
 			       splits[ 0 ].m_ticks == 121 ) )
 				return false;
 

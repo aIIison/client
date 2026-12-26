@@ -16,13 +16,6 @@ namespace p2sr::triggers {
 		// the base sets' online update; on by default.
 		constexpr const char* update_setting{ "triggers_base_updates" };
 
-		void fail( base_install_t& result, const std::string& problem ) {
-			++result.m_failed;
-
-			if( result.m_problem.empty( ) )
-				result.m_problem = problem;
-		}
-
 		// the maps whose files are in folder.
 		std::vector< std::string > maps_in( const fs::path& folder ) {
 			std::vector< std::string > maps;
@@ -98,8 +91,8 @@ namespace p2sr::triggers {
 
 		for( fs::recursive_directory_iterator it{ root, error_code }, end; !error_code && it != end;
 		     it.increment( error_code ) ) {
-			const bool cfg = it->path( ).extension( ) == ".cfg" && it->path( ).filename( ) != "mtriggers.cfg";
-			if( cfg && !path_text( it->path( ) ).empty( ) )
+			const bool config_file = it->path( ).extension( ) == ".cfg" && it->path( ).filename( ) != "mtriggers.cfg";
+			if( config_file && !path_text( it->path( ) ).empty( ) )
 				files.push_back( it->path( ) );
 		}
 
@@ -227,7 +220,8 @@ namespace p2sr::triggers {
 		}
 
 		// an online update from a later commit than the shipped one stays.
-		upstream_commit_t shipped_commit, installed_commit;
+		upstream_commit_t shipped_commit;
+		upstream_commit_t installed_commit;
 		const bool        shipped_known   = read_upstream( from.u8string( ), shipped_commit );
 		const bool        installed_known = read_upstream( to.u8string( ), installed_commit );
 		const bool        other_commit    = installed_commit.m_commit != shipped_commit.m_commit;

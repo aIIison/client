@@ -25,54 +25,6 @@ namespace p2sr::upstream {
 		// far more than an upstream file, the commit or a tree answer needs.
 		constexpr std::size_t max_body{ 4 * 1024 * 1024 };
 
-		// the digits at [ at, at + count ) as a number; -1 when any isn't a digit.
-		int read_digits( const std::string& text, std::size_t at, std::size_t count ) noexcept {
-			int value = 0;
-
-			for( std::size_t index = at; index < at + count; ++index ) {
-				if( !decimal_digit( text[ index ] ) )
-					return -1;
-
-				value = value * 10 + ( text[ index ] - '0' );
-			}
-
-			return value;
-		}
-
-		bool within( int value, int minimum, int maximum ) noexcept {
-			return value >= minimum && value <= maximum;
-		}
-
-		// "2025-05-27T11:56:07Z" (GitHub's UTC dates) in unix seconds; 0 when it isn't one.
-		std::int64_t parse_utc( const std::string& text ) noexcept {
-			// the separators have to be where they belong.
-			constexpr char form[]{ "0000-00-00T00:00:00Z" };
-			if( text.size( ) != sizeof( form ) - 1 )
-				return 0;
-
-			for( std::size_t index = 0; index < text.size( ); ++index )
-				if( form[ index ] != '0' && text[ index ] != form[ index ] )
-					return 0;
-
-			// the date.
-			const int year  = read_digits( text, 0, 4 );
-			const int month = read_digits( text, 5, 2 );
-			const int day   = read_digits( text, 8, 2 );
-			if( year < 1970 || !within( month, 1, 12 ) || !within( day, 1, 31 ) )
-				return 0;
-
-			// the time of day; a leap second is second 60.
-			const int hour   = read_digits( text, 11, 2 );
-			const int minute = read_digits( text, 14, 2 );
-			const int second = read_digits( text, 17, 2 );
-			if( !within( hour, 0, 23 ) || !within( minute, 0, 59 ) || !within( second, 0, 60 ) )
-				return 0;
-
-			const std::int64_t days = civil_days( year, static_cast< unsigned >( month ),
-			                                      static_cast< unsigned >( day ) );
-			return days * 86400 + hour * 3600 + minute * 60 + second;
-		}
-
 		// when GitHub was asked last; 0 for never.
 		std::int64_t last_check( const fs::path& state ) {
 			std::string   text;
@@ -96,8 +48,11 @@ namespace p2sr::upstream {
 			const json::value_t* details   = parsed ? json::member( answer, "commit" ) : nullptr;
 			const json::value_t* committer = details ? json::member( *details, "committer" ) : nullptr;
 
+			// GitHub's dates are UTC and say so.
+			const std::string date = committer ? json::text( *committer, "date" ) : std::string{ };
+
 			latest.m_commit       = json::text( answer, "sha" );
-			latest.m_committed_at = committer ? parse_utc( json::text( *committer, "date" ) ) : 0;
+			latest.m_committed_at = ends_with( date, "Z" ) ? parse_utc( date ) : 0;
 
 			if( !valid_commit( latest.m_commit ) || latest.m_committed_at <= 0 ) {
 				problem = "GitHub's answer about the latest upstream commit is unreadable";
@@ -276,6 +231,13 @@ namespace p2sr::upstream {
 
 		problem = "can't replace the set in " + target + ": " + error_code.message( );
 		return false;
+	}
+
+	void fail( install_t& result, const std::string& problem ) {
+		++result.m_failed;
+
+		if( result.m_problem.empty( ) )
+			result.m_problem = problem;
 	}
 
 	bool update( const std::string& folder, const char* repo, convert_fn_t convert, const options_t& options,

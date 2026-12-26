@@ -3,6 +3,7 @@
 #include "hud/share_code.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "trigger_test_support.h"
 #include "triggers/triggers.h"
 
@@ -39,7 +40,6 @@ namespace p2sr::tests {
 		bool test_base_shipped( ) {
 			std::size_t       files = 0;
 			std::string       commit;
-			std::error_code   error_code;
 			upstream_commit_t manifest;
 
 			if( !read_upstream( shipped_folder( ).u8string( ), manifest ) ) {
@@ -48,14 +48,13 @@ namespace p2sr::tests {
 			}
 
 			// each file is its map's, from one upstream commit.
-			for( const fs::directory_entry& entry : fs::directory_iterator( shipped_folder( ), error_code ) ) {
-				const std::string name = entry.path( ).filename( ).u8string( );
-				const std::string map  = name.substr( 0, name.find( '.' ) );
+			for( const std::string& name : names_in( shipped_folder( ) ) ) {
+				const std::string map = name.substr( 0, name.find( '.' ) );
 
 				if( name == upstream_file )
 					continue;
 
-				const std::string text = read_text( entry.path( ).u8string( ) );
+				const std::string text = read_text( ( shipped_folder( ) / fs::u8path( name ) ).u8string( ) );
 				trigger_set_t     set;
 				std::string       error;
 
@@ -256,14 +255,14 @@ namespace p2sr::tests {
 			// every .cfg round-trips.
 			std::size_t files = 0, failed = 0;
 
-			for( const fs::directory_entry& entry : fs::recursive_directory_iterator( folder, error_code ) ) {
-				if( entry.path( ).extension( ) != ".cfg" || entry.path( ).filename( ) == "mtriggers.cfg" )
+			for( const std::string& file : files_below( folder ) ) {
+				const std::string name = file.substr( file.find_last_of( '/' ) + 1 );
+				if( !ends_with( file, ".cfg" ) || name == "mtriggers.cfg" )
 					continue;
 
 				++files;
 
-				if( !round_trips( read_text( entry.path( ).u8string( ) ),
-				                  entry.path( ).filename( ).u8string( ).c_str( ) ) )
+				if( !round_trips( read_text( folder.u8string( ) + "/" + file ), name.c_str( ) ) )
 					++failed;
 			}
 
@@ -364,18 +363,9 @@ namespace p2sr::tests {
 			return { &fake_fetch, &github, "P2SR-Client/test", now, nullptr };
 		}
 
-		bool same_folder_files( const std::string& folder, const std::vector< std::string >& names ) {
-			std::vector< std::string > found;
-			std::error_code            error_code;
-
-			for( const fs::directory_entry& entry : fs::directory_iterator( fs::u8path( folder ), error_code ) )
-				found.push_back( entry.path( ).filename( ).u8string( ) );
-
-			std::sort( found.begin( ), found.end( ) );
-			std::vector< std::string > wanted = names;
-			std::sort( wanted.begin( ), wanted.end( ) );
-
-			return found == wanted;
+		bool same_folder_files( const std::string& folder, std::vector< std::string > names ) {
+			std::sort( names.begin( ), names.end( ) );
+			return names_in( fs::u8path( folder ) ) == names;
 		}
 
 		// upstream's newer commit replaces base/; user/ is untouched.
@@ -516,13 +506,6 @@ namespace p2sr::tests {
 			                 { { "portal2/coop/doors.cfg", read_text( trigger_fixture( "doors.cfg" ) ) } } );
 			return downloads_newer( root, github, user_file, user_text ) && asks_once_a_day( root, github ) &&
 			       keeps_newer_download( root, github ) && takes_later_shipped( root, github, user_file, user_text );
-		}
-
-		os::http_response_t offline_fetch( void*, const os::http_request_t& ) {
-			os::http_response_t response;
-			response.m_status = os::http_status_t::network_error;
-
-			return response;
 		}
 
 		// the update failed for this reason and left the 1111 base set as it was, with nothing behind.
@@ -704,8 +687,8 @@ namespace p2sr::tests {
 			read_upstream( base, manifest );
 			std::size_t maps = 0;
 
-			for( const fs::directory_entry& entry : fs::directory_iterator( fs::u8path( base ), error_code ) )
-				maps += entry.path( ).filename( ).u8string( ) != upstream_file;
+			for( const std::string& name : names_in( fs::u8path( base ) ) )
+				maps += name != upstream_file;
 
 			std::printf( "  live update: %s, %s at %lld, %zu map files%s%s\n", updated ? "ok" : "failed",
 			             manifest.m_commit.c_str( ), static_cast< long long >( manifest.m_committed_at ), maps,

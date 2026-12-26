@@ -14,6 +14,7 @@
 #include "elements/row_window.h"
 #include "elements/scroll_spy.h"
 #include "callback.h"
+#include "clock.h"
 #include "files.h"
 #include "held_files.h"
 #include "mouse_events.h"
@@ -148,10 +149,6 @@ namespace p2sr {
 
 		// false once the backend's static instance is destroyed at process exit.
 		std::atomic_bool g_backend_alive{ true };
-
-		double steady_seconds( ) noexcept {
-			return std::chrono::duration< double >( std::chrono::steady_clock::now( ).time_since_epoch( ) ).count( );
-		}
 
 		std::atomic< ui_clock_fn_t > g_ui_clock{ &steady_seconds };
 
@@ -713,7 +710,9 @@ namespace p2sr {
 		// the fast path: nothing queued and nothing on screen.
 		const bool has_commands = m_has_commands.load( std::memory_order_acquire );
 		const bool has_world    = m_screen_lines && m_screen_lines->pending( );
-		if( !has_commands && !has_world && !visible( ) && !m_shaded && !m_holding && m_input.empty( ) )
+		const bool shade_up     = m_shaded || m_holding;
+		const bool queued       = has_commands || has_world || !m_input.empty( );
+		if( !queued && !shade_up && !visible( ) )
 			return 0;
 
 		const std::unique_lock frame{ m_frame_mutex, std::try_to_lock };

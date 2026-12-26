@@ -27,6 +27,8 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/os/folder_watch_linux.cpp
   src/os/raw_input_windows.cpp
   src/os/raw_input_linux.cpp
+  src/os/mouse_message_count_windows.cpp
+  src/os/mouse_message_count_linux.cpp
   src/os/precise_wait_windows.cpp
   src/os/precise_wait_linux.cpp
   src/os/dxvk_windows.cpp

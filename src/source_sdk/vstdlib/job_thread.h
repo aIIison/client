@@ -73,21 +73,32 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( CJob ) == 1, "nothing may stand before a Virtual" );
 
-	// ThreadPoolStartParams_t.
-	struct thread_pool_start_t {
-		int           m_threads;
-		int           m_distribute;  // over the processors: 0 no, 1 yes, 2 as the pool likes
-		int           m_stack_size;
-		int           m_priority;
-		int           m_affinity[ 64 ];  // unused without its flag
-		std::uint32_t m_flags;
+	// a yes, a no, or as the other side likes (basetypes.h).
+	enum ThreeState_t : int {
+		TRS_FALSE = 0,
+		TRS_TRUE  = 1,
+		TRS_NONE  = 2,
 	};
+
+	inline constexpr std::size_t TP_MAX_POOL_THREADS{ 64 };
+
+	struct ThreadPoolStartParams_t {
+		int           nThreads;
+		ThreeState_t  fDistribute;  // over the processors
+		int           nStackSize;
+		int           iThreadPriority;
+		int           iAffinityTable[ TP_MAX_POOL_THREADS ];
+		std::uint32_t bIOThreads        : 1;
+		std::uint32_t bUseAffinityTable : 1;
+	};
+	static_assert( offsetof( ThreadPoolStartParams_t, iAffinityTable ) == 0x10, "ThreadPoolStartParams_t ABI changed" );
+	static_assert( sizeof( ThreadPoolStartParams_t ) == 0x114, "ThreadPoolStartParams_t ABI changed" );
 
 	class IThreadPool final : public Interface {
 	public:
 		union {
 			// name: its threads', for debuggers.
-			Virtual< bool( const thread_pool_start_t& start, const char* name ), 3, 23 > Start;
+			Virtual< bool( const ThreadPoolStartParams_t& start, const char* name ), 3, 23 > Start;
 
 			// ends its threads, once they are through with their jobs. -1: however long that takes.
 			Virtual< bool( int timeout ), 5 > Stop;

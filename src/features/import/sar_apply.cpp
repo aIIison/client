@@ -299,12 +299,14 @@ namespace p2sr::sar_import {
 	}
 
 	bool can_undo( const std::string& user_data ) {
+		const fs::path  file = fs::u8path( undo_path( user_data ) );
 		std::error_code error;
-		return !user_data.empty( ) && fs::is_regular_file( fs::u8path( undo_path( user_data ) ), error );
+
+		return !user_data.empty( ) && fs::is_regular_file( file, error );
 	}
 
 	namespace {
-		// ---- what the snapshot remembers before anything changes ----
+		// -- what the snapshot remembers before anything changes --
 
 		void remember_row( const step_t& step, const apply_targets_t& targets, snapshot_t& snapshot ) {
 			for( const setting_before_t& row : snapshot.m_settings ) {
@@ -375,7 +377,7 @@ namespace p2sr::sar_import {
 			}
 		}
 
-		// ---- what Apply changes ----
+		// -- what Apply changes --
 
 		// the actions first: the binds name their ids. 0 for one that was refused.
 		void add_actions( const plan_t& plan, const apply_targets_t& targets, std::vector< std::uint32_t >& ids,
@@ -682,8 +684,9 @@ namespace p2sr::sar_import {
 		}
 
 		// and the snapshot itself.
+		const fs::path  snapshot_file = fs::u8path( undo_path( targets.m_user_data ) );
 		std::error_code remove_error;
-		fs::remove( fs::u8path( undo_path( targets.m_user_data ) ), remove_error );
+		fs::remove( snapshot_file, remove_error );
 
 		return true;
 	}

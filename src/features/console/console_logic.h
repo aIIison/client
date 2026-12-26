@@ -190,6 +190,36 @@ namespace p2sr::console {
 		bool        m_all{ };
 	};
 
+	// the rows that show part of a log: how far they are scrolled, which line each has, and what is selected.
+	template < std::size_t rows >
+	struct shown_lines_t {
+		std::size_t     m_scroll{ };  // lines up from the newest
+		std::uint64_t   m_lines[ rows ]{ };
+		std::size_t     m_count{ };
+		OutputSelection m_selection;
+
+		// up for more, but never past the newest line.
+		void scroll_by( std::ptrdiff_t lines ) noexcept {
+			if( lines < 0 && static_cast< std::size_t >( -lines ) >= m_scroll )
+				m_scroll = 0;
+			else
+				m_scroll += static_cast< std::size_t >( lines );
+		}
+
+		// a press on a row starts a selection there, or takes the one there is up to it. false below the last row.
+		bool press( std::size_t row, std::size_t offset, bool extend ) noexcept {
+			if( row >= m_count )
+				return false;
+
+			if( extend )
+				m_selection.extend( { m_lines[ row ], offset } );
+			else
+				m_selection.start( { m_lines[ row ], offset } );
+
+			return true;
+		}
+	};
+
 	// the selected text of the lines that match filter (empty or null: every line), oldest first, and
 	// how many lines into lines. a long print's continuation follows the slot before it without a new
 	// line.

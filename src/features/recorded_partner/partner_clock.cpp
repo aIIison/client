@@ -26,11 +26,6 @@ namespace p2sr::recorded_partner {
 			} );
 		}
 
-		// it comes onto a floor there, and doesn't just rest in a funnel.
-		bool lands_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
-			return on_ground_at( demo, tick ) && !rests_at( demo, tick );
-		}
-
 		// an event is kept once seen; a state is read again each tick.
 		bool kept( const link_t& link ) noexcept {
 			// a gel link's source having run, and the runner's portal before a sprayer
@@ -458,11 +453,11 @@ namespace p2sr::recorded_partner {
 		if( m_fell == body_reason_t::floor ) {
 			const std::int32_t earliest = std::max( at - max_step, 0 );
 
-			while( from > earliest && lands_at( m_demo, from ) && floor_there( m_demo, at, world ) )
+			while( from > earliest && on_floor( m_demo, from ) && floor_there( m_demo, at, world ) )
 				--from;
 		}
 
-		if( lands_at( m_demo, from ) )
+		if( on_floor( m_demo, from ) )
 			from = at;
 
 		// where can it go on?

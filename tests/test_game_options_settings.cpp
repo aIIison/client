@@ -583,8 +583,8 @@ namespace p2sr::tests {
 			page.m_settings.places( ).set_source( places );
 
 			// with the rows' state.
-			page.m_settings.set_row_state( &settings::FeatureSettings::row_state, &page.m_rows );
-			page.m_settings.set_row_menu( &settings::FeatureSettings::row_menu, &page.m_rows, menu );
+			page.m_settings.set_row_state( member_callback< &settings::FeatureSettings::row_state >, &page.m_rows );
+			page.m_settings.set_row_menu( member_callback< &settings::FeatureSettings::row_menu >, &page.m_rows, menu );
 
 			// a sample game.
 			page.m_game.m_variables[ "cl_viewmodelfov" ]      = 50.0f;

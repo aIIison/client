@@ -907,7 +907,7 @@ Linux, 2 on Windows.
 - **Used by:** `EngineBridge::DispatchUserMessage` (a vtable hook): for `ScoreboardTempUpdate`
   with exactly 8 bytes it copies portals and centiseconds before calling the game, then
   finishes the coop CM timer (`on_scoreboard`). It never changes the message.
-- **Signature (Windows):** none; interface slot. `sdk::scoreboard_message` is 60: the client's
+- **Signature (Windows):** none; interface slot. `sdk::ScoreboardTempUpdate` is 60: the client's
   user message registrations (`0x101c3e10`, 63 call sites from `0x102b4dcd`) register
   `ScoreboardTempUpdate` 61st (`0x102b5205`, name `0x107c6a6c`), in the same order as the
   server's `RegisterUserMessages` (`0x10375550`, 61st entry `0x10375990`, size 8). The type
@@ -1475,7 +1475,7 @@ calls Steam's `InviteUserToLobby` for the former host, the former host's game ge
    (the same text) and invites the former guest back, which waits for that invite. If no invite
    comes within 60 s, the former host hosts again and invites the partner.
 - **Confidence:** observed (static) for the stock paths; the client's sequence is unit-tested
-  over a fake link and session (`tests/test_coop.cpp`, "coop swap ..."). **Status:** verified
+  over a fake link and session (`tests/test_coop_swap.cpp`, "coop swap ..."). **Status:** verified
   (static, Windows). Not run between two machines: this host has one Steam account. Linux: the
   swap uses only framework slots 12, 15, 16 and 18, whose Linux values were verified in #219, and
   Steam's flat API exports, so no Linux-only value is added.
@@ -1514,7 +1514,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   data description `0x10749af4`, script) formats `"%s %s %f"` with this command name and sends
   it to every player `1..maxclients` through `VEngineServer022` slot 39 (`ClientCommand`, see
   [above](#vengineserver022-slots-39-and-55-clientcommand-getclientconvarvalue)).
-- **Used by:** `CommandWrap m_transition_video` → `EngineBridge::TransitionVideoCommand`, which
+- **Used by:** `CommandWrap m_transition_video` → `EngineBridge::transition_video_command`, which
   dispatches `coop_level_transition` before calling the game's callback.
 - **Not every one is a level's end (#827):** in online coop, `CPortal_Player::Spawn` also sends
   it, with `coop_bluebot_load` or `coop_orangebot_load`, to a player who spawns while the
@@ -1547,7 +1547,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   `0x1035ad80`, script) sends `"stop_transition_videos_fadeout %f"` to that player's own client
   only. It arrives on every level load, including the first one loaded with `map` / `ss_map`
   (seen in the game run below).
-- **Used by:** `CommandWrap m_transition_fadeout` → `TransitionFadeoutCommand`: it only arms the
+- **Used by:** `CommandWrap m_transition_fadeout` → `transition_fadeout_command`: it only arms the
   tracker (`CoopLevelTracker::fadeout`) and calls the game's callback.
 - **Evidence:** `ev_b2dd3bc0` (xref), `ev_484ce74e` (registration bytes).
 - **Confidence:** observed. **Status:** verified in game on Windows (the resume below needs it).
@@ -1567,7 +1567,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
   Its one caller is `0x1027f958` in `0x1027f8d0`, slot 5 of `C_Portal_Player`'s secondary
   vtable `0x107bcd84` (a data-update handler, inferred). So each client sets it itself, on a
   guest too.
-- **Used by:** `EngineBridge::ConVarChanged`, a global change callback; it matches the
+- **Used by:** `EngineBridge::transition_variable_changed`, a global change callback; it matches the
   variable by its `IConVar` address (`ConVar::of`, 24 bytes into the ConVar from
   `ICvar::FindVar`) and fires `coop_level_resume` the first time it reads 0 after the
   fadeout in this level.
@@ -1636,7 +1636,7 @@ a hidden Linux copy (virtual X display, `-ip 127.0.0.1`, 2026-12-01) and passed:
 
 The bink movies the stock game plays over a coop load: while the host waits for its partner, while
 a guest joins, and at a level's end while the next map loads. The client's loading screen covers
-the load, so `EngineBridge::TransitionVideoCommand` (the `playvideo_end_level_transition` wrap
+the load, so `EngineBridge::transition_video_command` (the `playvideo_end_level_transition` wrap
 from [Coop level timing](#coop-level-timing-395)) returns without calling the game's callback when
 the video is one of the four in `coop_loading_videos` (`src/engine/bridge/coop_logic.h`) and logs
 `[p2sr] coop: kept the loading video <name> off`. Any other video goes to the game as before.
@@ -1682,7 +1682,7 @@ the video is one of the four in `coop_loading_videos` (`src/engine/bridge/coop_l
 ## The AMC intro (#1474)
 
 The cutscene (`media/coop_intro.bik`) that opens a coop campaign run on `mp_coop_start`. Runners
-skip it with `stopvideos`; `EngineBridge::IntroVideoCommand` (`src/engine/bridge/coop_bridge.cpp`) does
+skip it with `stopvideos`; `EngineBridge::intro_video_command` (`src/engine/bridge/coop_bridge.cpp`) does
 the same the moment it opens, live and in demo playback, and logs
 `[p2sr] coop: stopped the intro video coop_intro`.
 

@@ -433,12 +433,12 @@ namespace p2sr::tests {
 			cvars.remove( );
 
 			// every step held.
-			const bool ok = moved && shown && captured && switched_off;
-			if( !ok )
+			const bool passed = moved && shown && captured && switched_off;
+			if( !passed )
 				std::printf( "  moved=%d shown=%d captured=%d switched_off=%d\n", moved, shown, captured,
 				             switched_off );
 
-			return ok;
+			return passed;
 		}
 
 		run_mode_t mode_of( void* context ) {
@@ -491,12 +491,12 @@ namespace p2sr::tests {
 			move_player( rows, false, false, false );
 			const bool fullgame_sp = !walking( game );
 
-			const bool ok = limited && start && fullgame_kept && cm_acts && fullgame_coop && fullgame_sp;
-			if( !ok )
+			const bool passed = limited && start && fullgame_kept && cm_acts && fullgame_coop && fullgame_sp;
+			if( !passed )
 				std::printf( "  limited=%d start=%d fullgame_kept=%d cm_acts=%d coop=%d sp=%d\n", limited, start,
 				             fullgame_kept, cm_acts, fullgame_coop, fullgame_sp );
 
-			return ok;
+			return passed;
 		}
 
 		// a key press always works, and Practice mode follows the places freely.
@@ -541,7 +541,7 @@ namespace p2sr::tests {
 			const bool locked =
 			    feature_info( feature_t::funnel_into_portals ).m_run_status == run_status_t::practice_only &&
 			    feature_info( feature_t::funnel_into_portals ).m_default == 1 &&
-			    settings::FeatureSettings::row_state( &rows, config.find( "feature_funnel_into_portals" ), note,
+			    rows.row_state( config.find( "feature_funnel_into_portals" ), note,
 			                                          sizeof( note ) );
 
 			if( !( funnel_kept && funnel_practice && funnel_run && locked ) )
@@ -561,7 +561,7 @@ namespace p2sr::tests {
 			config.set_toggle( slow, false );
 			const bool dependent = !settings::SettingsModel::listed( *config.info( slow ) ) &&
 			                       settings::SettingsModel::listed( *config.info( sp ) ) &&
-			                       !settings::FeatureSettings::row_state( &rows, sp, note, sizeof( note ) );
+			                       !rows.row_state( sp, note, sizeof( note ) );
 
 			return dependent;
 		}
@@ -640,15 +640,14 @@ namespace p2sr::tests {
 
 			// the row: free in a challenge mode run, locked with a note in a fullgame one.
 			char       note[ 160 ]{ };
-			const bool cm_free         = !settings::FeatureSettings::row_state( &rows, funnel, note, sizeof( note ) );
+			const bool cm_free         = !rows.row_state( funnel, note, sizeof( note ) );
 			place.m_challenge_mode     = false;
-			const bool fullgame_locked = settings::FeatureSettings::row_state( &rows, funnel, note, sizeof( note ) ) &&
+			const bool fullgame_locked = rows.row_state( funnel, note, sizeof( note ) ) &&
 			                             std::strstr( note, "full game run keeps the funnel on" );
 
 			// no other practice_only row gets the exception.
 			place.m_challenge_mode   = true;
-			const bool others_locked = settings::FeatureSettings::row_state(
-			    &rows, config.find( "feature_trigger_view" ), note, sizeof( note ) );
+			const bool others_locked = rows.row_state( config.find( "feature_trigger_view" ), note, sizeof( note ) );
 
 			if( !( cm_free && fullgame_locked && others_locked ) )
 				std::printf( "  cm_free=%d fullgame_locked=%d others=%d\n", cm_free, fullgame_locked, others_locked );

@@ -1,8 +1,12 @@
 #include "recorded_partner.h"
 
+#include "callback.h"
 #include "console.h"
 #include "display_format.h"
+#include "find_or_add.h"
 #include "text.h"
+#include "challenge_mode/cm_model.h"
+#include "coop/robot_switch.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -27,7 +31,7 @@ namespace p2sr::recorded_partner {
 
 		// a map the partner can play: coop, and its name fits.
 		bool partner_map( const char* map ) noexcept {
-			return map && std::strncmp( map, "mp_coop", 7 ) == 0 && std::strlen( map ) < max_map_name;
+			return cm::coop_map( map ) && std::strlen( map ) < max_map_name;
 		}
 
 		// You play.
@@ -119,9 +123,9 @@ namespace p2sr::recorded_partner {
 		m_replay.set_sources( replay_sources( sources ), "recorded_partner" );
 
 		// its settings.
-		m_robot_setting  = find_or_add( robot_setting_info( ) );
-		m_timing_setting = find_or_add( timing_setting_info( ) );
-		m_row_setting    = find_or_add( row_setting_info( ) );
+		m_robot_setting  = find_or_add( *m_sources.m_config, robot_setting_info( ) );
+		m_timing_setting = find_or_add( *m_sources.m_config, timing_setting_info( ) );
+		m_row_setting    = find_or_add( *m_sources.m_config, row_setting_info( ) );
 
 		const bool added = m_robot_setting != invalid_setting && m_timing_setting != invalid_setting &&
 		                   m_row_setting != invalid_setting;
@@ -136,23 +140,16 @@ namespace p2sr::recorded_partner {
 		return listening;
 	}
 
-	setting_id_t RecordedPartner::find_or_add( const setting_info_t& info ) {
-		Config&            config  = *m_sources.m_config;
-		const setting_id_t setting = config.find( info.m_name );
-
-		return setting != invalid_setting ? setting : config.add( info );
-	}
-
 	bool RecordedPartner::listen( Events& events ) {
-		const bool level = events.add_listener< map_loaded_event_t >( &on_map_loaded, this ) &&
-		                   events.add_listener< level_start_event_t >( &on_level_start, this ) &&
-		                   events.add_listener< mode_changed_event_t >( &on_mode, this ) &&
-		                   events.add_listener< frame_event_t >( &on_frame, this );
+		const bool level = events.add_listener< map_loaded_event_t >( member_callback< &RecordedPartner::on_map_loaded >, this ) &&
+		                   events.add_listener< level_start_event_t >( member_callback< &RecordedPartner::on_level_start >, this ) &&
+		                   events.add_listener< mode_changed_event_t >( member_callback< &RecordedPartner::on_mode >, this ) &&
+		                   events.add_listener< frame_event_t >( member_callback< &RecordedPartner::on_frame >, this );
 
-		return level && events.add_listener< portal_placed_event_t >( &on_portal, this ) &&
-		       events.add_listener< cm_timer_start_event_t >( &on_timer_start, this ) &&
-		       events.add_listener< entity_input_event_t >( &on_input, this ) &&
-		       events.add_listener< cm_timer_stop_event_t >( &on_timer_stop, this );
+		return level && events.add_listener< portal_placed_event_t >( member_callback< &RecordedPartner::on_portal >, this ) &&
+		       events.add_listener< cm_timer_start_event_t >( member_callback< &RecordedPartner::on_timer_start >, this ) &&
+		       events.add_listener< entity_input_event_t >( member_callback< &RecordedPartner::on_input >, this ) &&
+		       events.add_listener< cm_timer_stop_event_t >( member_callback< &RecordedPartner::on_timer_stop >, this );
 	}
 
 	void RecordedPartner::remove( ) {
@@ -450,128 +447,113 @@ namespace p2sr::recorded_partner {
 
 	// in a session every coop map arms the partner for it (the same map, a restart, keeps it unless a takeover plays
 	// another run); any other map ends the session.
-	void RecordedPartner::on_map_loaded( void* context, const map_loaded_event_t& event ) {
-		auto& partner          = *static_cast< RecordedPartner* >( context );
-		partner.m_left_to_menu = false;
+	void RecordedPartner::on_map_loaded( const map_loaded_event_t& event ) {
+		m_left_to_menu = false;
 
-		if( !partner.m_session )
+		if( !m_session )
 			return;
 
 		if( !partner_map( event.m_map ) ) {
-			partner.stop( );
+			stop( );
 			return;
 		}
 
 		// another map, or a takeover of this one began, and the WR was beaten since the partner read it.
-		const bool same_map = std::strcmp( event.m_map, partner.m_map ) == 0;
+		const bool same_map = std::strcmp( event.m_map, m_map ) == 0;
 
-		if( !same_map || partner.takeover_run_differs( ) ) {
+		if( !same_map || takeover_run_differs( ) ) {
 			console_detail( "[p2sr] recorded_partner: %s %s\n",
 			                same_map ? "it plays the takeover's run on" : "the session goes on to", event.m_map );
-			partner.arm_map( event.m_map );
+			arm_map( event.m_map );
 			return;
 		}
 
 		// the run is still to come. level_start can be a long way off, while an instant restart's start is kept.
-		partner.m_replay.start( starts_later );
+		m_replay.start( starts_later );
 	}
 
 	// the level's start is the timeline's: the run's start in the demo. the
 	// player takes the other robot (a map load gives the first one back).
-	void RecordedPartner::on_level_start( void* context, const level_start_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-
-		if( !partner.armed( ) || !event.m_map || std::strcmp( event.m_map, partner.m_map ) != 0 )
+	void RecordedPartner::on_level_start( const level_start_event_t& event ) {
+		if( !armed( ) || !event.m_map || std::strcmp( event.m_map, m_map ) != 0 )
 			return;
 
 		// nothing was said in this level yet.
-		partner.m_session_started = true;
-		partner.m_end_said        = false;
-		partner.m_cued = partner.m_wait_link = -1;
-		partner.m_stand_cued                 = body_reason_t::none;
-		partner.m_run_origin                 = event.m_tick;
-		partner.m_rewound                    = false;
-		partner.m_lines.clear( );
-		partner.sync( { partner_sync::kind_t::level } );
+		m_session_started = true;
+		m_end_said        = false;
+		m_cued = m_wait_link = -1;
+		m_stand_cued                 = body_reason_t::none;
+		m_run_origin                 = event.m_tick;
+		m_rewound                    = false;
+		m_lines.clear( );
+		sync( { partner_sync::kind_t::level } );
 
 		// the player's robot, and the run from here or from where our timer starts.
-		if( partner.m_robot == robot_t::blue )
-			partner.m_sources.m_run( partner.m_sources.m_context, "p2sr_switch_robot" );
+		if( m_robot == robot_t::blue )
+			m_sources.m_run( m_sources.m_context, coop::switch_command );
 
-		partner.m_replay.set_exact( partner.strict_timing( ) );
-		partner.m_replay.keep_in_step( partner.in_step( ) );
+		m_replay.set_exact( strict_timing( ) );
+		m_replay.keep_in_step( in_step( ) );
 
-		const bool waits = partner.m_sources.m_run_start_waits &&
-		                   partner.m_sources.m_run_start_waits( partner.m_sources.m_context );
+		const bool waits = m_sources.m_run_start_waits &&
+		                   m_sources.m_run_start_waits( m_sources.m_context );
 
-		if( !partner.m_replay.start( waits ? starts_later : event.m_tick ) ) {
-			partner.say( "The partner can't be played in this game, so there is no recorded partner" );
-			partner.stop( );
+		if( !m_replay.start( waits ? starts_later : event.m_tick ) ) {
+			say( "The partner can't be played in this game, so there is no recorded partner" );
+			stop( );
 			return;
 		}
 
-		partner.name_partner( );
+		name_partner( );
 	}
 
 	// the run's time is ours: it starts where our timer starts.
-	void RecordedPartner::on_timer_start( void* context, const cm_timer_start_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-
-		if( !partner.armed( ) )
+	void RecordedPartner::on_timer_start( const cm_timer_start_event_t& event ) {
+		if( !armed( ) )
 			return;
 
-		partner.m_replay.timer_started( event.m_tick );
-		partner.m_run_origin = event.m_tick;
+		m_replay.timer_started( event.m_tick );
+		m_run_origin = event.m_tick;
 	}
 
-	void RecordedPartner::on_mode( void* context, const mode_changed_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-
+	void RecordedPartner::on_mode( const mode_changed_event_t& event ) {
 		if( event.m_mode != run_mode_t::practice )
-			partner.stop( );
+			stop( );
 	}
 
-	void RecordedPartner::on_frame( void* context, const frame_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-
-		if( partner.m_session && event.m_state )
-			partner.frame( *event.m_state, event.m_frame_time );
+	void RecordedPartner::on_frame( const frame_event_t& event ) {
+		if( m_session && event.m_state )
+			frame( *event.m_state, event.m_frame_time );
 	}
 
 	// the chamber is done: how long the partner waited for the player,
 	// when it did, if its run's end didn't say so already (the run's demo
 	// goes on a little past the finish).
-	void RecordedPartner::on_timer_stop( void* context, const cm_timer_stop_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-
-		if( !partner.armed( ) || !event.m_finished )
+	void RecordedPartner::on_timer_stop( const cm_timer_stop_event_t& event ) {
+		if( !armed( ) || !event.m_finished )
 			return;
 
-		if( !partner.m_end_said && partner.m_replay.waited( ) > 0 )
-			partner.say_end( "The run is done" );
+		if( !m_end_said && m_replay.waited( ) > 0 )
+			say_end( "The run is done" );
 	}
 
 	// one of its run's outcomes happened in our game.
-	void RecordedPartner::on_input( void* context, const entity_input_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-
-		if( !partner.armed( ) )
+	void RecordedPartner::on_input( const entity_input_event_t& event ) {
+		if( !armed( ) )
 			return;
 
 		if( !event.m_target_name || !event.m_class_name || !event.m_input_name )
 			return;
 
 		const char* parameter = event.m_parameter ? event.m_parameter : "";
-		partner.m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
+		m_replay.heard( event.m_target_name, event.m_input_name, parameter, event.m_tick );
 	}
 
 	// where the partner's portals land, to compare with the run's; the
 	// player's, for the links and ties on them.
-	void RecordedPartner::on_portal( void* context, const portal_placed_event_t& event ) {
-		auto& partner = *static_cast< RecordedPartner* >( context );
-
-		if( partner.armed( ) )
-			partner.m_replay.portal( event );
+	void RecordedPartner::on_portal( const portal_placed_event_t& event ) {
+		if( armed( ) )
+			m_replay.portal( event );
 	}
 
 	// -- each frame --
@@ -610,7 +592,7 @@ namespace p2sr::recorded_partner {
 		// Partner timing, for the next level start.
 		m_replay.set_exact( strict_timing( ) );
 		m_replay.keep_in_step( in_step( ) );
-		m_replay.watch( state.m_player );
+		m_replay.set_watched( state.m_player );
 
 		// once per server tick it follows its run; a placement the game refuses ends the partner.
 		const follow_t did = m_replay.follow( state.m_tick, state.m_partner );

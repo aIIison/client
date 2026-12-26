@@ -1,6 +1,6 @@
 #include "run_path.h"
-#include "maths.h"
 
+#include "maths.h"
 #include "run_demo.h"
 
 #include <algorithm>
@@ -19,7 +19,9 @@ namespace p2sr::recorded_partner {
 	}
 
 	vector_t facing( const vector_t& from, const vector_t& to ) noexcept {
-		const float x = to.m_x - from.m_x, y = to.m_y - from.m_y, z = to.m_z - from.m_z;
+		const float x = to.m_x - from.m_x;
+		const float y = to.m_y - from.m_y;
+		const float z = to.m_z - from.m_z;
 
 		return { -std::atan2( z, std::sqrt( x * x + y * y ) ) * degrees_per_radian,
 		         std::atan2( y, x ) * degrees_per_radian, 0.0f };

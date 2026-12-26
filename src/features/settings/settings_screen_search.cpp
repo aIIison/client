@@ -1,5 +1,3 @@
-// the search over every Settings page: what is typed, the matches each page's document shows, and
-// opening one.
 #include "settings_screen.h"
 
 #include "callback.h"
@@ -11,6 +9,8 @@
 #include <cstddef>
 #include <string>
 
+// the search over every Settings page: what is typed, the matches each page's document shows, and
+// opening one.
 namespace p2sr::settings {
 	namespace {
 		const ui_field_t result_fields[]{

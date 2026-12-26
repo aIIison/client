@@ -300,8 +300,8 @@ namespace p2sr::sandbox {
 	}
 
 	os::http_response_t SampleWorkshop::paint_picture( const os::http_request_t& request ) {
-		constexpr std::int32_t width{ 320 };
-		constexpr std::int32_t height{ 180 };
+		constexpr std::int32_t width{ sample_picture_width };
+		constexpr std::int32_t height{ sample_picture_height };
 
 		const auto  seed = std::strtoull( request.m_url + std::strlen( first_address ), nullptr, 10 );
 		std::string pixels( static_cast< std::size_t >( width * height * 4 ), '\xFF' );

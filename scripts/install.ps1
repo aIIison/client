@@ -71,7 +71,7 @@ if (-not $Destination) {
         $base = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $HOME '.local/share' }
         Join-Path $base 'p2sr-client'
     } else {
-        Join-Path $env:LOCALAPPDATA 'Programs\P2SR Client'
+        Join-Path $env:LOCALAPPDATA 'Programs/P2SR Client'
     }
 }
 

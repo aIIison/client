@@ -295,7 +295,7 @@ namespace p2sr::crosshair {
 		void install_pictures( );
 		void read_options( );
 
-		// migrate_settings' picture_width_fn.
+		// migrate_settings' picture_width_fn_t.
 		std::int32_t picture_width( const char* name ) const;
 
 		// the steps of a frame while a row is on or shapes are shown.

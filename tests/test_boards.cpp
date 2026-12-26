@@ -3,6 +3,7 @@
 #include "boards/board_runs.h"
 #include "boards/boards.h"
 #include "boards_test_support.h"
+#include "clock.h"
 #include "cm_maps.h"
 #include "config.h"
 #include "elements/fit_table.h"
@@ -22,7 +23,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -47,7 +47,7 @@ namespace p2sr::tests {
 		std::string coop_demo( robot_t robot ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_doors", 10 );
 			add_player( bytes, robot == robot_t::blue ? 0 : 1, 2 );
-			add_frame( bytes, 7, 10 );
+			add_frame( bytes, sdk::dem_stop, 10 );
 
 			return { bytes.begin( ), bytes.end( ) };
 		}
@@ -57,7 +57,7 @@ namespace p2sr::tests {
 
 			for( ; *name; ++name ) {
 				if( *name != ' ' )
-					out += static_cast< char >( std::tolower( static_cast< unsigned char >( *name ) ) );
+					out += lowercase( *name );
 			}
 
 			return out;
@@ -291,7 +291,6 @@ namespace p2sr::tests {
 
 		// 64 new runners: no frame asks Steam for more than the budget, and the list updates once.
 		bool loads_are_paced( paced_log_t& log, AvatarCache& cache, const std::array< std::uint64_t, 256 >& ids ) {
-
 			// asking only queues them.
 			cache.request( ids.data( ), 64 );
 			bool paced = log.asks( ) == 0;
@@ -501,9 +500,9 @@ namespace p2sr::tests {
 			char rank[ 48 ];
 			char note[ 96 ];
 			boards::format_rank( 142, 2311, true, rank, sizeof( rank ) );
-			const bool ranked = std::strcmp( rank, "2311 runs on the board" ) == 0;
+			const bool ranked = std::strcmp( rank, "2,311 runs on the board" ) == 0;
 			boards::format_rank( 0, 2311, true, rank, sizeof( rank ) );
-			bool unranked = std::strcmp( rank, "2311 runs, none of them yours" ) == 0;
+			bool unranked = std::strcmp( rank, "2,311 runs, none of them yours" ) == 0;
 			boards::format_rank( 0, 1, false, rank, sizeof( rank ) );
 			unranked = unranked && std::strcmp( rank, "Load a map once to show your place" ) == 0;
 
@@ -516,7 +515,7 @@ namespace p2sr::tests {
 			const bool stale = std::strstr( note, "Offline" ) && std::strstr( note, "3 h ago" );
 			boards::format_note( board_status_t::offline, leaderboard::source_t::new_boards, false, 0, note,
 			                     sizeof( note ) );
-			const bool offline = std::strcmp( note, "The boards are offline" ) == 0;
+			const bool offline = std::strcmp( note, "The boards are offline." ) == 0;
 
 			return ranked && unranked && fresh && stale && offline;
 		}
@@ -647,7 +646,7 @@ namespace p2sr::tests {
 			cm::pb_record_t   records[ 64 ]{ };
 			const std::size_t first = rig.m_boards.history( "sp_a2_turret_intro", records, 64 );
 			const bool        now   = first == 1 && records[ 0 ].m_ticks == turret && records[ 0 ].m_board &&
-			                 records[ 0 ].m_set_at == leaderboard::timestamp_seconds( "2026-10-24T14:48:15" );
+			                 records[ 0 ].m_set_at == parse_utc( "2026-10-24T14:48:15" );
 
 			// then the changelog with it (19 runs, the banned one left out).
 			const auto history = [ & ] { return rig.m_boards.history( "sp_a2_turret_intro", records, 64 ); };
@@ -802,7 +801,7 @@ namespace p2sr::tests {
 			const bool answered = wait_revision( rig.m_boards, revision );
 			rig.m_boards.panel( "sp_a1_intro3", panel );
 			const bool quiet = answered && !panel.m_loading && panel.m_count == 0 &&
-			                   std::strcmp( panel.m_note, "The boards are offline" ) == 0 &&
+			                   std::strcmp( panel.m_note, "The boards are offline." ) == 0 &&
 			                   !rig.m_boards.lookup( "sp_a1_intro3", entry );
 
 			// the pause after the failed try is over.

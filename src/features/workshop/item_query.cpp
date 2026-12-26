@@ -46,7 +46,7 @@ namespace p2sr::workshop {
 		m_answered = false;
 		m_query    = m_steam.m_query_items( ugc, &item, 1 );
 
-		const bool made = m_query != sdk::no_ugc_handle;
+		const bool made = m_query != sdk::k_UGCQueryHandleInvalid;
 
 		if( !made || !m_call.wait( m_steam.m_send( ugc, m_query ), member_callback< &ItemQuery::on_answer >, this ) )
 			stop( );
@@ -55,22 +55,17 @@ namespace p2sr::workshop {
 	void ItemQuery::stop( ) {
 		m_call.cancel( );
 		m_item = { };
-
-		const std::uint64_t   query = std::exchange( m_query, sdk::no_ugc_handle );
-		sdk::ISteamUGC* const ugc   = query != sdk::no_ugc_handle ? m_steam.m_ugc( ) : nullptr;
-
-		if( ugc )
-			m_steam.m_release( ugc, query );
+		drop_query( m_steam, m_query );
 	}
 
 	// Steam is in the middle of its own list then, so the answer is only noted.
 	void ItemQuery::on_answer( const answer_t* answer ) {
 		m_answered = true;
-		m_good     = answer && answer->m_eResult == sdk::result_ok && answer->m_unNumResultsReturned == 1;
+		m_good     = has_item( answer );
 	}
 
 	void ItemQuery::tick( float seconds ) {
-		if( m_query == sdk::no_ugc_handle )
+		if( m_query == sdk::k_UGCQueryHandleInvalid )
 			return;
 
 		m_waited += seconds;
@@ -86,7 +81,7 @@ namespace p2sr::workshop {
 		item_t                item;
 
 		// a map that was taken down has no file any more.
-		if( read && m_details->m_eResult == sdk::result_ok && m_details->m_hFile != sdk::no_ugc_handle ) {
+		if( read && m_details->m_eResult == sdk::k_EResultOK && m_details->m_hFile != sdk::k_UGCHandleInvalid ) {
 			char picture[ 512 ]{ };
 			m_steam.m_read_picture( ugc, m_query, 0, picture, sizeof( picture ) );
 

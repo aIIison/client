@@ -36,10 +36,10 @@ namespace p2sr::game_options {
 	                                                       30.0f, 999.0f };
 
 	// the display adjustments' rows: mat_viewportscale has no archive
-	// flag either, and r_intensity is the client's own command.
+	// flag either, and p2sr_intensity is the client's own command.
 	inline constexpr remembered_cvar_t remembered_render_scale{ "mat_viewportscale", "game_options.render_scale",
 	                                                            "Remembered render scale", 0.25f, 1.0f };
-	inline constexpr remembered_cvar_t remembered_intensity{ "r_intensity", "game_options.intensity",
+	inline constexpr remembered_cvar_t remembered_intensity{ "p2sr_intensity", "game_options.intensity",
 	                                                         "Remembered intensity", 0.2f, 2.0f };
 
 	// the game's stock values (portal visibility sets on, a screenshot with

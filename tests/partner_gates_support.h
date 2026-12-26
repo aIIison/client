@@ -339,7 +339,7 @@ namespace p2sr::tests {
 
 				player.m_known = true;
 				if( m_runner.m_known )
-					m_replay.watch( m_runner );
+					m_replay.set_watched( m_runner );
 
 				m_replay.follow( tick, player );
 			}

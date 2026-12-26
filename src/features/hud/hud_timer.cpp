@@ -100,7 +100,7 @@ namespace p2sr::hud {
 
 		// the digits after the point, then whatever follows them.
 		std::size_t digits = 0;
-		while( point[ 1 + digits ] >= '0' && point[ 1 + digits ] <= '9' )
+		while( decimal_digit( point[ 1 + digits ] ) )
 			++digits;
 
 		if( digits <= decimals )
@@ -243,7 +243,7 @@ namespace p2sr::hud {
 
 		// what is compared and its final time: "vs AngerySnek (WR) 16.31".
 		char target[ 16 ];
-		timer::format_time( timer.compare_ticks( ), target, sizeof( target ), timer.interval_per_tick( ) );
+		display::format_time( timer.compare_ticks( ), target, sizeof( target ), timer.interval_per_tick( ) );
 		trim_decimals( target, decimals( ) );
 
 		if( timer.compare_ticks( ) == no_time )
@@ -335,7 +335,7 @@ namespace p2sr::hud {
 			return;
 
 		m_last_ticks = ticks;
-		timer::format_time( ticks, m_time_full, sizeof( m_time_full ), timer.interval_per_tick( ) );
+		display::format_time( ticks, m_time_full, sizeof( m_time_full ), timer.interval_per_tick( ) );
 		trim_into( m_time, sizeof( m_time ), m_time_full );
 		push( "time" );
 	}
@@ -430,7 +430,7 @@ namespace p2sr::hud {
 		}
 
 		// reached: this attempt's time, and whether it set a gold.
-		timer::format_time( live->m_split.m_ticks, out.m_time, sizeof( out.m_time ), interval );
+		display::format_time( live->m_split.m_ticks, out.m_time, sizeof( out.m_time ), interval );
 		out.m_gold  = live->m_new_gold;
 		out.m_flash = m_flashing && live_index == m_flash_split;
 

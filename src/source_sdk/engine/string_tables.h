@@ -5,6 +5,9 @@
 
 namespace p2sr::sdk {
 
+	// the table with the values each class's entities start from.
+	inline constexpr const char* INSTANCE_BASELINE_TABLENAME{ "instancebaseline" };
+
 	// names (models, sounds, entity classes, ...) that the server and its clients refer to by index, each with a little
 	// data. the server only ever adds to one (docs/re/savestates_online.md, "The string tables").
 	class INetworkStringTable final : public Interface {

@@ -1,6 +1,7 @@
 #include "bridge_logic.h"
 
 #include "coop_logic.h"
+#include "steam/steam_api.h"
 #include "world/map_entities.h"
 #include "text.h"
 
@@ -252,47 +253,29 @@ namespace p2sr {
 		return true;
 	}
 
-	std::uint64_t steam_id_from_player_info( const std::uint8_t* info ) noexcept {
-		if( !info )
-			return 0;
-
-		std::uint32_t account{ };
-		std::memcpy( &account, info + player_info_friends_id, sizeof( account ) );
-
-		return account ? steam_id_base + account : 0;
+	std::uint64_t steam_id_from_player_info( const sdk::player_info_t& info ) noexcept {
+		return info.friendsID ? sdk::player_steam_id( info.friendsID ) : 0;
 	}
 
-	namespace {
-
-		// a UTF-8 character's bytes, from its lead byte.
-		std::size_t utf8_length( unsigned char lead ) noexcept {
-			if( lead >= 0xF0u )
-				return 4;
-
-			if( lead >= 0xE0u )
-				return 3;
-
-			return lead >= 0xC0u ? 2 : 1;
-		}
-
+	bool name_command_holds( char character ) noexcept {
+		return !control_character( character ) && character != '"' && character != ';';
 	}
 
 	bool second_player_name_command( const char* name, char* out, std::size_t size ) noexcept {
 		if( !name || !out || size == 0 )
 			return false;
 
-		char        kept[ player_info_name_size ]{ };
+		char        kept[ sdk::MAX_PLAYER_NAME_LENGTH ]{ };
 		std::size_t length{ };
 		for( const char* at = name; *at; ) {
 			// what the console line can't hold is left out.
-			const auto byte = static_cast< unsigned char >( *at );
-			if( byte < 0x20u || byte == 0x7Fu || byte == '"' || byte == ';' ) {
+			if( !name_command_holds( *at ) ) {
 				++at;
 				continue;
 			}
 
 			// whole characters only.
-			const std::size_t bytes = utf8_length( byte );
+			const std::size_t bytes = character_size( *at );
 			if( strnlen( at, bytes ) < bytes || length + bytes >= sizeof( kept ) )
 				break;
 
@@ -372,12 +355,12 @@ namespace p2sr {
 
 	bool video_mode_from_config( const sdk::MaterialSystem_Config_t& config, std::int32_t& width, std::int32_t& height,
 	                             bool& windowed, bool& borderless ) noexcept {
-		if( config.Width( ) <= 0 || config.Height( ) <= 0 )
+		if( config.m_Width <= 0 || config.m_Height <= 0 )
 			return false;
 
-		const std::uint32_t flags = config.Flags( );
-		width                     = config.Width( );
-		height                    = config.Height( );
+		const std::uint32_t flags = config.m_Flags;
+		width                     = config.m_Width;
+		height                    = config.m_Height;
 		windowed                  = ( flags & sdk::MATSYS_VIDCFG_FLAGS_WINDOWED ) != 0;
 		borderless                = windowed && ( flags & sdk::MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER ) != 0;
 
@@ -435,43 +418,31 @@ namespace p2sr {
 		if( !entity || offset < 0 )
 			return false;
 
-		const std::uint8_t* at = static_cast< const std::uint8_t* >( entity ) + offset;
-
 		switch( type ) {
 		case sdk::FIELD_INTEGER:
-		case sdk::FIELD_TICK: {
-			std::int32_t read;
-			std::memcpy( &read, at, sizeof( read ) );
-			value = read;
-
+		case sdk::FIELD_TICK:
+			value = sdk::entity_field_t< std::int32_t >{ offset }.of( entity );
 			return true;
-		}
-		case sdk::FIELD_SHORT: {
-			std::int16_t read;
-			std::memcpy( &read, at, sizeof( read ) );
-			value = read;
 
+		case sdk::FIELD_SHORT:
+			value = sdk::entity_field_t< std::int16_t >{ offset }.of( entity );
 			return true;
-		}
+
 		case sdk::FIELD_BOOLEAN:
-			value = *at != 0 ? 1 : 0;
-
+			value = sdk::entity_field_t< std::uint8_t >{ offset }.of( entity ) != 0 ? 1 : 0;
 			return true;
+
 		case sdk::FIELD_CHARACTER:
-			value = *at;
-
+			value = sdk::entity_field_t< std::uint8_t >{ offset }.of( entity );
 			return true;
-		case sdk::FIELD_FLOAT: {
-			float read;
-			std::memcpy( &read, at, sizeof( read ) );
-			value = static_cast< std::int64_t >( std::llround( read ) );
 
+		case sdk::FIELD_FLOAT:
+			value = static_cast< std::int64_t >( std::llround( sdk::entity_field_t< float >{ offset }.of( entity ) ) );
 			return true;
-		}
+
 		case sdk::FIELD_EHANDLE: {
-			std::uint32_t read;
-			std::memcpy( &read, at, sizeof( read ) );
-			value = read == 0xffffffffu ? -1 : handle_index( read );
+			const std::uint32_t handle = sdk::entity_field_t< std::uint32_t >{ offset }.of( entity );
+			value                      = handle == sdk::INVALID_EHANDLE_INDEX ? -1 : handle_index( handle );
 
 			return true;
 		}

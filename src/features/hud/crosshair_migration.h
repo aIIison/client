@@ -15,6 +15,6 @@ namespace p2sr::crosshair {
 	// folds the old settings into the new ones; true when it ran. every setting it names must be added: a fold with
 	// one missing is skipped. a choice the Config refuses (a picture no longer in the folder) keeps the setting's own
 	// value. picture_width: a crosshair picture's width by name, 0 when it can't be read; null: none can.
-	using picture_width_fn = std::int32_t ( * )( void* context, const char* name );
-	bool migrate_settings( Config& config, picture_width_fn picture_width = nullptr, void* context = nullptr );
+	using picture_width_fn_t = std::int32_t ( * )( void* context, const char* name );
+	bool migrate_settings( Config& config, picture_width_fn_t picture_width = nullptr, void* context = nullptr );
 }

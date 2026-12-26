@@ -1,4 +1,3 @@
-// a row's other values in certain places, and what stands in for a plain row's own.
 #include "feature_rows.h"
 #include "game_options/cvar_rows.h"
 #include "settings_model.h"
@@ -7,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+// a row's other values in certain places, and what stands in for a plain row's own.
 namespace p2sr::settings {
 	namespace {
 		// rows that say how much is kept on disk: a stand-in value, lower than the player's, would delete

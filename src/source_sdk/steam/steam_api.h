@@ -9,6 +9,76 @@
 // waits for its answers (docs/re/steam_ugc.md). a call takes the interface first.
 namespace p2sr::sdk {
 
+	// Portal 2's app.
+	inline constexpr std::uint32_t portal2_app{ 620 };
+
+	// -- IDs (steamclientpublic.h) --
+
+	// a Steam ID (CSteamID) has the account in its low 32 bits, then 20 bits of instance, 4 of an EAccountType and 8 of
+	// an EUniverse.
+	inline constexpr std::uint64_t k_EUniversePublic{ 1 };
+	inline constexpr std::uint64_t k_EAccountTypeIndividual{ 1 };
+	inline constexpr std::uint64_t k_EAccountTypeChat{ 8 };
+
+	constexpr std::uint64_t account_type( std::uint64_t id ) noexcept {
+		return ( id >> 52 ) & 0xf;
+	}
+
+	constexpr std::uint64_t universe( std::uint64_t id ) noexcept {
+		return id >> 56;
+	}
+
+	// a player's ID. they all are of instance 1.
+	constexpr std::uint64_t player_steam_id( std::uint32_t account ) noexcept {
+		return k_EUniversePublic << 56 | k_EAccountTypeIndividual << 52 | std::uint64_t{ 1 } << 32 | account;
+	}
+
+	// a game's ID (CGameID) starts with its app.
+	constexpr std::uint32_t app_of_game( std::uint64_t game ) noexcept {
+		return static_cast< std::uint32_t >( game & 0xffffff );
+	}
+
+	// -- answers --
+
+	// EResult.
+	inline constexpr std::int32_t k_EResultNone{ 0 };
+	inline constexpr std::int32_t k_EResultOK{ 1 };
+	inline constexpr std::int32_t k_EResultFail{ 2 };
+	inline constexpr std::int32_t k_EResultNoConnection{ 3 };
+	inline constexpr std::int32_t k_EResultAccessDenied{ 15 };
+	inline constexpr std::int32_t k_EResultTimeout{ 16 };
+	inline constexpr std::int32_t k_EResultServiceUnavailable{ 20 };
+	inline constexpr std::int32_t k_EResultNotLoggedOn{ 21 };
+	inline constexpr std::int32_t k_EResultConnectFailed{ 35 };
+	inline constexpr std::int32_t k_EResultRateLimitExceeded{ 84 };
+
+	// -- friends (isteamfriends.h, isteammatchmaking.h) --
+
+	// an EFriendRelationship, an EFriendFlags and an EPersonaState: a real friend, only those, and offline.
+	inline constexpr int k_EFriendRelationshipFriend{ 3 };
+	inline constexpr int k_EFriendFlagImmediate{ 0x04 };
+	inline constexpr int k_EPersonaStateOffline{ 0 };
+
+	// someone invites the player to a lobby.
+	struct LobbyInvite_t {
+		static constexpr int k_iCallback{ 503 };
+
+		std::uint64_t m_ulSteamIDUser;
+		std::uint64_t m_ulSteamIDLobby;
+		std::uint64_t m_ulGameID;
+	};
+	static_assert( sizeof( LobbyInvite_t ) == 24, "LobbyInvite_t ABI changed" );
+
+	// what a friend plays.
+	struct FriendGameInfo_t {
+		std::uint64_t m_gameID;
+		std::uint32_t m_unGameIP;
+		std::uint16_t m_usGamePort;
+		std::uint16_t m_usQueryPort;
+		std::uint64_t m_steamIDLobby;
+	};
+	static_assert( sizeof( FriendGameInfo_t ) == 24, "FriendGameInfo_t ABI changed" );
+
 	// the player's friends, their pictures, and the Steam overlay.
 	class ISteamFriends {
 	public:
@@ -21,11 +91,11 @@ namespace p2sr::sdk {
 
 		static constexpr Exported< Free< const char*( ISteamFriends* friends, std::uint64_t id ) > > GetFriendPersonaName{ steam_api, "SteamAPI_ISteamFriends_GetFriendPersonaName" };
 
-		// an EPersonaState: 0 is offline.
+		// an EPersonaState.
 		static constexpr Exported< Free< int( ISteamFriends* friends, std::uint64_t id ) > > GetFriendPersonaState{ steam_api, "SteamAPI_ISteamFriends_GetFriendPersonaState" };
 
-		// false when the friend plays nothing. info is a FriendGameInfo_t, which starts with the game's ID.
-		static constexpr Exported< Free< bool( ISteamFriends* friends, std::uint64_t id, void* info ) > > GetFriendGamePlayed{ steam_api, "SteamAPI_ISteamFriends_GetFriendGamePlayed" };
+		// false when the friend plays nothing.
+		static constexpr Exported< Free< bool( ISteamFriends* friends, std::uint64_t id, FriendGameInfo_t* info ) > > GetFriendGamePlayed{ steam_api, "SteamAPI_ISteamFriends_GetFriendGamePlayed" };
 
 		static constexpr Exported< Free< void( ISteamFriends* friends, std::uint64_t lobby ) > > ActivateGameOverlayInviteDialog{ steam_api, "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog" };
 

@@ -313,6 +313,11 @@ namespace p2sr::fullgame {
 		bool coop_rules( ) const noexcept;
 
 	private:
+		// fullgame_settings.cpp: the settings, and the run they set up.
+		// fullgame_splits.cpp: the splits and their comparison.
+		// fullgame_follow.cpp: a coop guest's timer, which follows the host's.
+		// fullgame_watch.cpp: a run watched in its demos.
+
 		// one matcher per rule: a fullgame run spans maps, while a matcher's run lasts one set. so each holds
 		// the one rule the current map has and reports it through its start call.
 		struct rule_matcher_t {

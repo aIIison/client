@@ -3,8 +3,11 @@
 # them and looks for them afterwards, and that the client's own entries were
 # replaced. Everything happens in a temp folder; nothing real is touched.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
+param( )
+
 $ErrorActionPreference = 'Stop'
-$installer = Join-Path $PSScriptRoot 'install.ps1'
+$repo = Split-Path -Parent $PSScriptRoot
+$installer = Join-Path $repo 'scripts/install.ps1'
 $linux = [bool](Get-Variable IsLinux -ValueOnly -ErrorAction SilentlyContinue)
 $boot = if ($linux) { 'p2sr' } else { 'p2sr.exe' }
 $core = if ($linux) { 'p2sr_core.so' } else { 'p2sr_core.dll' }

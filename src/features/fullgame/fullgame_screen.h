@@ -272,6 +272,8 @@ namespace p2sr::fullgame {
 		void set_demo_transport( run_demos::transport_fn_t transport, void* context ) noexcept;
 
 	private:
+		// fullgame_screen_board.cpp: the category's board, its rows and their runs.
+
 		bool bind_model( );
 		void bind_board( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );

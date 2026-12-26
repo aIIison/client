@@ -10,12 +10,12 @@
 #include "test_demo_files.h"
 #include "test_support.h"
 #include "tests.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <string>
-#include <system_error>
 #include <vector>
 
 // what the demos of a whole run say about it: the real timer, recording and demo data on one source of events.
@@ -95,7 +95,7 @@ namespace p2sr::tests {
 				m_open = false;
 
 				const std::string path = m_folder + "/" + std::to_string( ++m_files ) + ".dem";
-				add_frame( m_bytes, 7, m_tick );
+				add_frame( m_bytes, sdk::dem_stop, m_tick );
 				write_file( path, std::string( m_bytes.begin( ), m_bytes.end( ) ) );
 
 				if( m_stamps.m_closed )
@@ -217,15 +217,11 @@ namespace p2sr::tests {
 			m_demos.flush( );
 
 			std::vector< std::string > found;
-			std::error_code            error;
-			const fs::path             runs = fs::u8path( m_folder.file( "demos" ) ) / "fullgame";
+			const std::string          runs = m_folder.file( "demos/fullgame/" );
 
-			for( const auto& entry : fs::recursive_directory_iterator( runs, error ) ) {
-				if( entry.path( ).extension( ) == ".dem" )
-					found.push_back( entry.path( ).u8string( ) );
-			}
-
-			std::sort( found.begin( ), found.end( ) );
+			for( const std::string& file : files_below( fs::u8path( runs ) ) )
+				if( ends_with( file, ".dem" ) )
+					found.push_back( runs + file );
 
 			return found;
 		}

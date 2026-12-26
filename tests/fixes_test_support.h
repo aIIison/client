@@ -13,8 +13,13 @@
 #include <cstddef>
 #include <cstdint>
 
-// what the test files split from test_fixes.cpp share.
+// what the tests of the fixes and of signatures share.
 namespace p2sr::tests {
+	// whether this OS has a signature and it parses.
+	inline bool holds( const Signature& signature ) {
+		return signature.ported( ) && !pattern::parse( parse_marks( signature.text( ) ).m_bytes.c_str( ) ).empty( );
+	}
+
 	// whether a pattern matches the bytes one build recorded, at their start.
 	inline bool matches_recorded( const char* bytes, const std::uint8_t* recorded, std::size_t size ) {
 		return bytes && pattern::find( Address( recorded ), size, pattern::parse( bytes ) ) == Address( recorded );
@@ -38,7 +43,7 @@ namespace p2sr::tests {
 
 	// a DisplayHooks that keeps its Reset listeners as DisplayAdjustments
 	// does (two slots, one per context) and runs them at reset( ).
-	class test_display_t final : public DisplayHooks {
+	class TestDisplay final : public DisplayHooks {
 	public:
 		bool add_reset_listener( reset_listener_fn_t listener, void* context ) noexcept override {
 			for( listener_t& slot : m_listeners ) {

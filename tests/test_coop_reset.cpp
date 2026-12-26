@@ -188,11 +188,12 @@ namespace p2sr::tests {
 			auto* local           = reinterpret_cast< sdk::IPlayerLocal* >( &player );
 
 			// save fields with the coop ones.
-			const sdk::TitleDataFieldsDescription_t fields[]{ { "CFG.sys.volume", 0, 8, 0 },
-			                                                  { "MP.complete.mp_coop_start", 1, 9, 8 },
-			                                                  { "MP.complete.mp_coop_doors", 1, 9, 17 },
-			                                                  { "MP.taunt", 1, 9, 9 },
-			                                                  {} };
+			using field_t = sdk::TitleDataFieldsDescription_t;
+			const field_t fields[]{ { "CFG.sys.volume", field_t::DB_TD1, field_t::DT_U8, 0 },
+			                        { "MP.complete.mp_coop_start", field_t::DB_TD2, field_t::single_bit, 8 },
+			                        { "MP.complete.mp_coop_doors", field_t::DB_TD2, field_t::single_bit, 17 },
+			                        { "MP.taunt", field_t::DB_TD2, field_t::single_bit, 9 },
+			                        {} };
 
 			const bool none = MatchLobby::maps_complete( fields, local ) == 0 && player.m_slot == 5 &&
 			                  player.m_argument == reinterpret_cast< void* >( static_cast< std::uintptr_t >( 1 ) );
@@ -203,9 +204,9 @@ namespace p2sr::tests {
 			const bool both  = MatchLobby::maps_complete( fields, local ) == 2;
 
 			// no description, player or fields: unknown.
-			const sdk::TitleDataFieldsDescription_t without[]{ { "CFG.sys.volume", 0, 8, 0 }, {} };
-			const sdk::TitleDataFieldsDescription_t wide[]{ { "MP.complete.mp_coop_start", 1, 8, 1 }, {} };
-			const bool                              unknown = MatchLobby::maps_complete( nullptr, local ) == -1 &&
+			const field_t without[]{ { "CFG.sys.volume", field_t::DB_TD1, field_t::DT_U8, 0 }, {} };
+			const field_t wide[]{ { "MP.complete.mp_coop_start", field_t::DB_TD2, field_t::DT_U8, 1 }, {} };
+			const bool    unknown = MatchLobby::maps_complete( nullptr, local ) == -1 &&
 			                     MatchLobby::maps_complete( fields, nullptr ) == -1 &&
 			                     MatchLobby::maps_complete( without, local ) == -1 &&
 			                     MatchLobby::maps_complete( wide, local ) == -1;

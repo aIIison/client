@@ -14,7 +14,7 @@
 // the route line: a soft line near the floor shows where the run you compare against goes next, from where you are on
 // its way. the ghost has the run; the line starts at the player, not at the run's clock.
 namespace p2sr::route_line {
-	// ---- following the player ---------------------------------------------------
+	// -- following the player --
 
 	// where on the way the line starts. it glides after the player; when they are somewhere else at once (a restart,
 	// a savestate, a shortcut) the line fades out and comes back there.
@@ -52,7 +52,7 @@ namespace p2sr::route_line {
 		float       m_away{ };  // seconds until the line comes back
 	};
 
-	// ---- the line ------------------------------------------------------------------
+	// -- the line --
 
 	// over how many ticks the line fades out at its end.
 	inline constexpr float fade_ticks{ 3.0f * ticks_per_second };
@@ -68,7 +68,7 @@ namespace p2sr::route_line {
 		std::size_t   m_match;
 	};
 
-	// ---- the feature --------------------------------------------------------------
+	// -- the feature --
 
 	class RouteLine {
 	public:

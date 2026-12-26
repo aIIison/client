@@ -1,5 +1,6 @@
 #include "boot_launch.h"
 #include "core_start.h"
+#include "game_modules.h"
 #include "os.h"
 #include "text_windows.h"
 #include "version.h"
@@ -61,8 +62,8 @@ BOOL WINAPI DllMain( HINSTANCE instance, DWORD reason, LPVOID reserved ) {
 
 		// p2sr.exe loads the core before launcher.dll; if engine.dll is already here, something else loaded us and the
 		// log says so.
-		p2sr::early_log( p2sr::os::find_module( "engine.dll" ) ? "[p2sr] loaded after engine"
-		                                                       : "[p2sr] loaded before engine" );
+		p2sr::early_log( p2sr::os::find_module( p2sr::sdk::module_files::engine ) ? "[p2sr] loaded after engine"
+		                                                                          : "[p2sr] loaded before engine" );
 	}
 
 	return TRUE;

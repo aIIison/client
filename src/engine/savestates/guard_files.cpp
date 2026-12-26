@@ -1,5 +1,3 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "guards.h"
 
 #include "call_site.h"
@@ -14,6 +12,7 @@
 #include <mutex>
 #include <utility>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::guards::files {
 
 	// the engine's file and wait objects are in the arena, their OS handles are not. so a handle a savestate needs

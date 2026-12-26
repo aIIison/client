@@ -3,6 +3,7 @@
 #include "console.h"
 #include "game_state.h"
 #include "text.h"
+#include "workshop_map.h"
 
 #include <cstring>
 
@@ -16,10 +17,6 @@ namespace p2sr {
 
 		bool fits( const char* folder, std::size_t size ) noexcept {
 			return folder && folder[ 0 ] && std::strlen( folder ) < size;
-		}
-
-		bool workshop_map( const char* map ) noexcept {
-			return map && starts_without_case( map, "workshop/" );
 		}
 	}
 

@@ -25,7 +25,7 @@
 // or a board run's demo, as the player model or a flat figure with a short trail. files live in <user data>/ghosts/ and
 // are read and written on a worker; the game thread never allocates for it.
 namespace p2sr::ghost {
-	// ---- the recording ----------------------------------------------------------
+	// -- the recording --
 
 	// one tick of the player: the tick counts from the attempt's start.
 	struct sample_t {
@@ -56,7 +56,7 @@ namespace p2sr::ghost {
 	};
 
 	// clang-format off
-	// ---- the file format --------------------------------------------------------
+	// -- the file format --
 	// little endian: "P2SRGHST", u32 version, u32 source, map and category as
 	// fixed, zero-padded fields, f32 interval per tick, i32 final ticks, u32
 	// sample count, then the samples (i32 tick, 3 f32 position, 3 f32 angles, and
@@ -86,7 +86,7 @@ namespace p2sr::ghost {
 	std::size_t demo_samples( const demos::demo_position_t* positions, std::size_t count,
 	                          std::vector< sample_t >& samples );
 
-	// ---- replay -----------------------------------------------------------------
+	// -- replay --
 
 	// the ghost at tick, interpolated between samples, which are sorted by tick. cursor is the caller's hint from the
 	// previous call: playing forward is constant time, and a jump is still found. before the first sample the ghost
@@ -97,7 +97,7 @@ namespace p2sr::ghost {
 	// an angle in degrees between a and b by the shorter way round.
 	float lerp_angle( float a, float b, float fraction ) noexcept;
 
-	// ---- which run races -----------------------------------------------------------
+	// -- which run races --
 
 	// the run the ghost races: the one the splits compare against.
 	enum class race_t : std::uint8_t {
@@ -135,7 +135,7 @@ namespace p2sr::ghost {
 		failed,       // its demo couldn't be downloaded
 	};
 
-	// ---- the look -------------------------------------------------------------------
+	// -- the look --
 
 	// the most points of the trail behind the ghost, and how many ticks apart.
 	inline constexpr std::size_t  trail_points{ 8 };
@@ -179,7 +179,7 @@ namespace p2sr::ghost {
 	inline constexpr float label_off{ 0.5f };
 	bool                   label_shown( bool shown, float opacity ) noexcept;
 
-	// ---- the feature --------------------------------------------------------------
+	// -- the feature --
 
 	struct ghost_sources_t {
 		Events* m_events;
@@ -316,6 +316,10 @@ namespace p2sr::ghost {
 		void on_level_end( const level_end_event_t& event );
 		void on_mode_changed( const mode_changed_event_t& event );
 		void on_frame( const frame_event_t& event );
+
+		// a new PB's recording: its file, and the ghost that races from now on.
+		void save_recording( const ghost_header_t& header, bool races );
+		void race_recording( const ghost_header_t& header );
 
 		void work( );
 		void post( job_t&& job );

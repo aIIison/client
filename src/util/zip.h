@@ -33,8 +33,4 @@ namespace p2sr::zip {
 
 	// raw deflate data into exactly size bytes; false unless it fills them.
 	bool inflate_raw( const char* data, std::size_t length, std::string& out, std::uint32_t size );
-
-	// little-endian reads; the caller checks at + 2 or at + 4 fits.
-	std::uint32_t u16_at( const std::string& data, std::size_t at ) noexcept;
-	std::uint32_t u32_at( const std::string& data, std::size_t at ) noexcept;
 }

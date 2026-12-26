@@ -6,16 +6,11 @@
 
 #include <array>
 #include <cstdint>
-#include <functional>
 #include <vector>
 
 // portals as surfaces: whether one of ours serves for one of the run's, how far
 // beside it stands, and where another can be placed.
 namespace p2sr::recorded_partner {
-	// a portal's opening, in units.
-	inline constexpr float portal_width{ 64.0f };
-	inline constexpr float portal_height{ 112.0f };
-
 	// how near the run's place a portal must land to be the run's own, in units.
 	inline constexpr float portal_reach{ 48.0f };
 
@@ -45,6 +40,7 @@ namespace p2sr::recorded_partner {
 	// the place nearest to a portal's of the run's on its surface where it takes down none of the live ones:
 	// itself, or right beside, over or under one of them. false when there is none.
 	// usable says whether a portal can stand at a place.
-	bool place_clear( const demos::gate_t& gate, const std::vector< vector_t >& live,
-	                  const std::function< bool( const vector_t& ) >& usable, vector_t& place );
+	using usable_fn_t = bool ( * )( void* context, const vector_t& at );
+	bool place_clear( const demos::gate_t& gate, const std::vector< vector_t >& live, usable_fn_t usable, void* context,
+	                  vector_t& place );
 }

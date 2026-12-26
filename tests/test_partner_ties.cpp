@@ -31,9 +31,12 @@ namespace p2sr::tests {
 		// surface under usable_from along y?
 		bool placed_at_spot( const gate_t& gate, const std::vector< vector_t >& live, float usable_from,
 		                     const vector_t& wanted ) {
-			const auto usable = [ & ]( const vector_t& at ) { return at.m_y >= usable_from; };
+			const auto usable = []( void* context, const vector_t& at ) {
+				return at.m_y >= *static_cast< const float* >( context );
+			};
+
 			vector_t   place{ };
-			const bool found = place_clear( gate, live, usable, place );
+			const bool found = place_clear( gate, live, usable, &usable_from, place );
 
 			return found && apart( place, wanted ) < 0.1f;
 		}
@@ -56,8 +59,8 @@ namespace p2sr::tests {
 			                                    { 896.0f, 429.8f, -208.7f } );
 
 			// and nowhere when no surface takes it.
-			const auto nowhere = []( const vector_t& ) { return false; };
-			const bool no_way  = !place_clear( gate, { theirs }, nowhere, none );
+			const auto nowhere = []( void*, const vector_t& ) { return false; };
+			const bool no_way  = !place_clear( gate, { theirs }, nowhere, nullptr, none );
 			if( !( stays && beside && other && no_way ) )
 				std::printf( "    place clear: stays %d beside %d other %d no way %d\n", stays, beside, other, no_way );
 
@@ -386,12 +389,12 @@ namespace p2sr::tests {
 			      []( hold_rig_t& rig ) { rig.set( 2, "m_hAttachedObject", 7 ); } },
 			};
 
-			bool ok = true;
+			bool passed = true;
 
 			for( const touch_case_t& one : cases )
-				ok = touch_is_kept( one ) && ok;
+				passed = touch_is_kept( one ) && passed;
 
-			return ok;
+			return passed;
 		}
 
 		// where the runner is each time through the partner's pair.
@@ -519,7 +522,7 @@ namespace p2sr::tests {
 		// what it hands over: the run's flight of the object isn't played before
 		// the runner has it, nor out of their hands after.
 		bool test_clock_tie_hands_over( ) {
-			bool ok = true;
+			bool passed = true;
 
 			// the run drops object 7, with and without a tie for it.
 			for( const bool tied : { true, false } ) {
@@ -554,11 +557,11 @@ namespace p2sr::tests {
 				const bool theirs = rig.m_entities[ 7 ].m_position.m_y == 0.0f && rig.m_replay.track( ) > 660.0;
 				if( ( stays && theirs ) != tied ) {
 					std::printf( "    clock tie hands over: tied %d stays %d theirs %d\n", tied, stays, theirs );
-					ok = false;
+					passed = false;
 				}
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// gate waits by a field's value and by m_bDisabled; a field the game

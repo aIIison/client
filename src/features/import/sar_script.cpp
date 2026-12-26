@@ -5,7 +5,6 @@
 #include "sar_tables.h"
 #include "text.h"
 
-#include <cctype>
 #include <cmath>
 
 namespace p2sr::sar_import {
@@ -48,19 +47,15 @@ namespace p2sr::sar_import {
 			return true;
 		}
 
-		bool digit( char value ) noexcept {
-			return value >= '0' && value <= '9';
-		}
-
 		// a character an svar's name can have after a $.
 		bool svar_character( char value ) noexcept {
-			return std::isalnum( static_cast< unsigned char >( value ) ) || value == '_' || value == '-';
+			return letter_or_digit( value ) || value == '_' || value == '-';
 		}
 
 		// the number written at at, which is left past it.
 		std::size_t read_number( const std::string& body, std::size_t& at ) noexcept {
 			std::size_t number = 0;
-			while( at < body.size( ) && digit( body[ at ] ) )
+			while( at < body.size( ) && decimal_digit( body[ at ] ) )
 				number = number * 10 + static_cast< std::size_t >( body[ at++ ] - '0' );
 
 			return number;
@@ -131,7 +126,7 @@ namespace p2sr::sar_import {
 				out += std::to_string( count );
 				++index;
 			}
-			else if( next == '+' && index + 2 < body.size( ) && digit( body[ index + 2 ] ) ) {
+			else if( next == '+' && index + 2 < body.size( ) && decimal_digit( body[ index + 2 ] ) ) {
 				std::size_t       at     = index + 2;
 				const std::size_t number = read_number( body, at );
 
@@ -140,7 +135,7 @@ namespace p2sr::sar_import {
 
 				index = at - 1;
 			}
-			else if( digit( next ) ) {
+			else if( decimal_digit( next ) ) {
 				std::size_t       at     = index + 1;
 				const std::size_t number = read_number( body, at );
 

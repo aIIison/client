@@ -6,6 +6,7 @@
 #include "tests.h"
 #include "text.h"
 #include "run/timer.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -120,7 +121,7 @@ namespace p2sr::tests {
 			// reads back the same.
 			if( !read_ghost( bytes, read, samples, error ) || std::strcmp( read.m_map, "sp_a1_intro3" ) != 0 ||
 			    std::strcmp( read.m_category, "cm" ) != 0 || read.m_ticks != 600 ||
-			    !near( read.m_interval_per_tick, 1.0f / 60.0f ) || read.m_source != ghost_source_t::attempt ||
+			    !near( read.m_interval_per_tick, default_interval_per_tick ) || read.m_source != ghost_source_t::attempt ||
 			    samples.size( ) != 4 || samples[ 3 ].m_tick != 10 || !near( samples[ 3 ].m_position.m_z, 5.0f ) ||
 			    !near( samples[ 1 ].m_angles.m_y, -170.0f ) )
 				return false;
@@ -213,9 +214,7 @@ namespace p2sr::tests {
 
 			// the store's worker has the attempt: the next start reads the PB.
 			void settle( ) {
-				std::string  body;
-				std::int64_t fetched_at{ };
-				m_store.cached_response( "flush", body, fetched_at );
+				flush( m_store );
 				m_ghost.flush( );
 			}
 
@@ -637,7 +636,7 @@ namespace p2sr::tests {
 		// the drawn tick moves on by the frame's time between the game's ticks, stays within the tick before the
 		// attempt's, and starts again at the attempt's tick when it jumps.
 		bool test_ghost_clock( ) {
-			constexpr float tick     = 1.0f / 60.0f;
+			constexpr float tick     = default_interval_per_tick;
 			const double    first    = ghost_clock( -1.0e9, 100, tick, tick );        // starts at the tick
 			const double    between  = ghost_clock( 100.0, 100, tick * 0.4f, tick );  // ahead of the tick: held
 			const double    next     = ghost_clock( 100.0, 101, tick * 0.4f, tick );  // moves 0.4 of a tick
@@ -686,9 +685,9 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a2_ricochet", 30 );
 
 			for( std::int32_t tick = 0; tick < 30; ++tick )
-				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 64.0f }, 0 );
+				add_packet( bytes, sdk::dem_packet, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 64.0f }, 0 );
 
-			add_frame( bytes, 7, 30 );
+			add_frame( bytes, sdk::dem_stop, 30 );
 			boards.m_path = std::string{ folder } + "/wr.dem";
 
 			if( !write_file( boards.m_path, std::string( bytes.begin( ), bytes.end( ) ) ) )
@@ -1108,7 +1107,7 @@ namespace p2sr::tests {
 
 		void add_coop_tick( std::vector< std::uint8_t >& bytes, std::int32_t tick, std::int32_t command ) {
 			add_tick_command( bytes, tick, command );
-			add_packet( bytes, 2, tick, { static_cast< float >( command + 1 - 150 ), 0.0f, 0.0f }, 0 );
+			add_packet( bytes, sdk::dem_packet, tick, { static_cast< float >( command + 1 - 150 ), 0.0f, 0.0f }, 0 );
 		}
 
 		// blue's demo of a 300 tick run from server tick 150, x the run's tick. its own ticks skip 20 at 70 ticks into
@@ -1123,7 +1122,7 @@ namespace p2sr::tests {
 			for( std::int32_t tick = 140; tick + 80 < 450; ++tick )
 				add_coop_tick( bytes, tick, tick + 80 );
 
-			add_frame( bytes, 7, 370 );
+			add_frame( bytes, sdk::dem_stop, 370 );
 
 			return bytes;
 		}

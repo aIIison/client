@@ -1,4 +1,3 @@
-// the sar_on_load rules as plain changes and values by place.
 #include "sar_planner.h"
 
 #include "cfg_text.h"
@@ -6,6 +5,7 @@
 
 #include <algorithm>
 
+// the sar_on_load rules as plain changes and values by place.
 namespace p2sr::sar_import {
 	void Planner::plan_loads( ) {
 		loads_t loads;

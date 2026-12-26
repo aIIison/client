@@ -552,7 +552,7 @@ namespace p2sr::tests {
 
 		// the fullgame timer sees the game's state too, as it does in the client.
 		bool follow_state( player_t& player ) {
-			fullgame::fullgame_sources_t sources{ &player.m_events, &player.m_store, nullptr, &player_t::fixed_clock };
+			fullgame::fullgame_sources_t sources{ &player.m_events, &player.m_store, nullptr, &fixed_clock };
 			sources.m_state                 = &player.m_state;
 			player.m_state.m_challenge_mode = false;
 

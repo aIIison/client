@@ -18,6 +18,8 @@ namespace p2sr::cm {
 
 		const ui_field_t board_fields[]{
 		    { "gap", ui_value_t::text, offsetof( finish_board_row_t, m_gap ), sizeof( finish_board_row_t::m_gap ) },
+		    { "has_gap", ui_value_t::toggle, offsetof( finish_board_row_t, m_has_gap ), 0 },
+		    { "gap_behind", ui_value_t::toggle, offsetof( finish_board_row_t, m_gap_behind ), 0 },
 		    { "avatar", ui_value_t::text, offsetof( finish_board_row_t, m_avatar ),
 		      sizeof( finish_board_row_t::m_avatar ) },
 		    { "runner_friend", ui_value_t::toggle, offsetof( finish_board_row_t, m_friends[ 0 ] ), 0 },

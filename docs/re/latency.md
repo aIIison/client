@@ -98,7 +98,7 @@ Windows, `CLOCK_MONOTONIC` on Linux) and does nothing but one relaxed load while
 
 - **Module:** n/a: `user32`'s `SetWindowsHookExW( WH_GETMESSAGE, ..., nullptr, <game thread> )`,
   a hook on that one thread of the game's own process.
-- **Used by:** `MouseMessageCount` (`src/platform/mouse_message_count_windows.cpp`), installed by
+- **Used by:** `MouseMessageCount` (`src/os/mouse_message_count_windows.cpp`), installed by
   `p2sr_trace 1` and removed by `p2sr_trace 0`. It counts every `WM_INPUT` and
   `WM_MOUSEFIRST`..`WM_MOUSELAST` message the game thread removes from its queue, which is what
   `inputsystem`'s pump dispatches one by one (#1158 section 4).

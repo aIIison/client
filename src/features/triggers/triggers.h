@@ -105,7 +105,7 @@ namespace p2sr::triggers {
 		std::vector< rule_t >      m_rules;
 	};
 
-	// ---- names ------------------------------------------------------------------
+	// -- names --
 
 	// our names ("crouch_fly", "force_start"); null for count.
 	const char* kind_name( rule_kind_t kind ) noexcept;
@@ -115,7 +115,7 @@ namespace p2sr::triggers {
 	bool parse_kind( const char* name, rule_kind_t& kind, bool sar = false ) noexcept;
 	bool parse_action( const char* name, action_t& action ) noexcept;
 
-	// ---- matching helpers -------------------------------------------------------
+	// -- matching helpers --
 
 	// what a rule does in its set: its own action, or the set's default one.
 	action_t action_of( const trigger_set_t& set, const rule_t& rule ) noexcept;
@@ -132,7 +132,7 @@ namespace p2sr::triggers {
 	// exact, or the pattern's text before a trailing '*' starts the name.
 	bool name_matches( const std::string& pattern, const char* name ) noexcept;
 
-	// ---- the file format --------------------------------------------------------
+	// -- the file format --
 
 	// read a set from <map>.triggers.json text. false with a message for bad
 	// JSON, a newer version, unknown names or a rule missing what its kind needs.
@@ -144,14 +144,14 @@ namespace p2sr::triggers {
 	// check what read_set checks, for sets built in code or imported.
 	bool validate( const trigger_set_t& set, std::string& error );
 
-	// ---- SAR's syntax -----------------------------------------------------------
+	// -- SAR's syntax --
 
 	// read a SAR cfg: sar_speedrun_cc_start / _rule / _finish blocks and the
 	// sar_on_load category hookups. A file may hold several categories. false
 	// with a message (file line included) for anything not understood.
 	bool import_sar( const char* text, std::size_t size, std::vector< trigger_set_t >& sets, std::string& error );
 
-	// ---- where sets live --------------------------------------------------------
+	// -- where sets live --
 
 	// what a set's file is called after its map.
 	inline constexpr std::string_view set_extension{ ".triggers.json" };
@@ -174,7 +174,7 @@ namespace p2sr::triggers {
 	// can't be used (then the other is not tried, so a broken edit shows).
 	bool load_for_map( const char* user_data, const char* map, trigger_set_t& set, std::string& error );
 
-	// ---- the base set -----------------------------------------------------------
+	// -- the base set --
 
 	// the community set the client ships, converted from this upstream.
 	inline constexpr const char* base_upstream{ "p2sr/portal2-mtriggers" };
@@ -209,7 +209,7 @@ namespace p2sr::triggers {
 	// when anything couldn't be read or written; result says what.
 	bool install_base( const char* shipped, const char* user_data, base_install_t& result );
 
-	// ---- online updates -----------------------------------------------------------
+	// -- online updates --
 
 	using fetch_fn_t            = upstream::fetch_fn_t;
 	using base_update_options_t = upstream::options_t;
@@ -237,7 +237,7 @@ namespace p2sr::triggers {
 		}
 	};
 
-	// ---- the matcher ------------------------------------------------------------
+	// -- the matcher --
 
 	// what the matcher calls when rules fire. any may be null.
 	struct listener_t {
@@ -253,7 +253,7 @@ namespace p2sr::triggers {
 	// resume stay with the game's own CM timer there.
 	listener_t timer_listener( timer::Timer& timer ) noexcept;
 
-	// ---- replaying a recorded run ------------------------------------------------
+	// -- replaying a recorded run --
 
 	// where the player stood on one tick of a recorded run (feet, as
 	// player_state_t::m_position).
@@ -265,8 +265,8 @@ namespace p2sr::triggers {
 	// the split times a set gives a recorded run, counted from the set's start. positions are all a recording gives
 	// here, so a set that isn't replayable( ) gives 0. returns the split count, 0 when the set never starts. loads the
 	// set: not for the frame path.
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
-	                           std::size_t count, split_t* splits, std::size_t capacity );
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
+	                           split_t* splits, std::size_t capacity );
 
 	// whether replay_splits can judge every rule of the set from positions,
 	// so a run's demo gives its exact split times.
@@ -285,9 +285,8 @@ namespace p2sr::triggers {
 	// replay_splits with the run's events, in tick order, matched before the point of their tick. every rule is
 	// matched: a rule nothing judges (judged_rule) never fires, so the caller decides whether that leaves the splits
 	// right (demo_rules.h).
-	std::size_t replay_splits( const trigger_set_t& set, const char* category, const replay_point_t* points,
-	                           std::size_t count, const replay_event_t* events, std::size_t events_count,
-	                           split_t* splits, std::size_t capacity );
+	std::size_t replay_splits( const trigger_set_t& set, const char* category, rows_t< replay_point_t > points,
+	                           rows_t< replay_event_t > events, split_t* splits, std::size_t capacity );
 
 	// whether positions alone judge rule: a load or zone rule, or a flags
 	// or end rule that only stops the run (skipped: the boards have the
@@ -364,7 +363,7 @@ namespace p2sr::triggers {
 		void crouch_fly( std::int32_t player, std::int32_t tick );
 
 		// for tests and tools: listen without an Events table (replay_splits).
-		void listen( const listener_t& listener ) noexcept {
+		void set_listener( const listener_t& listener ) noexcept {
 			m_listener = listener;
 		}
 

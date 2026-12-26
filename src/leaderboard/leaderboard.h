@@ -67,6 +67,9 @@ namespace p2sr {
 		// performs one request; tests replace it to answer from fixtures.
 		using transport_fn_t = os::http_response_t ( * )( void* context, const os::http_request_t& request );
 
+		// os::http_get as a transport: what sends the requests until a test sets its own.
+		static os::http_response_t system_transport( void* context, const os::http_request_t& request );
+
 		// the current time in unix seconds; tests replace it.
 		using clock_fn_t = std::int64_t ( * )( void* context );
 

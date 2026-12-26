@@ -38,7 +38,6 @@ namespace p2sr::demos {
 		};
 
 		// the rows Page Up and Page Down move by.
-		constexpr std::int32_t page_rows{ 8 };
 	}
 
 	// -- the card's verification lines --
@@ -175,14 +174,10 @@ namespace p2sr::demos {
 
 	void DemosScreen::bind_events( model_binder_t& bind ) {
 		bind.event< &DemosScreen::select >( "pick" );
-		bind.event( "search", []( void* context, const char* const* arguments, std::size_t count ) {
-			static_cast< DemosScreen* >( context )->search( count > 0 ? arguments[ 0 ] : "" );
-		} );
+		bind.event< &DemosScreen::search >( "search" );
 		bind.event< &DemosScreen::focus_search >( "searching" );
 		bind.event< &DemosScreen::sort_column >( "sort" );
-		bind.event( "rename", []( void* context, const char* const* arguments, std::size_t count ) {
-			static_cast< DemosScreen* >( context )->rename( count > 0 ? arguments[ 0 ] : "" );
-		} );
+		bind.event< &DemosScreen::rename >( "rename" );
 		bind.event< &DemosScreen::leave_rename >( "rename_left" );
 		bind.event< &DemosScreen::show_pbs_only >( "pbs_only" );
 		bind.event< &DemosScreen::play >( "play" );
@@ -190,7 +185,7 @@ namespace p2sr::demos {
 		bind.event< &DemosScreen::cancel_delete >( "cancel" );
 		bind.event< &DemosScreen::open_folder >( "folder" );
 		bind.event< &DemosScreen::close >( "back" );
-		bind.event( "key", &on_key );
+		bind.event< &DemosScreen::key >( "key" );
 	}
 
 	void DemosScreen::remove( ) {
@@ -387,10 +382,8 @@ namespace p2sr::demos {
 		}
 
 		const char* newest = m_index.size( ) > m_index_count ? "The newest " : "";
-		const char* demos  = m_index_count == 1 ? "demo" : "demos";
-		const char* plural = pbs.size( ) == 1 ? "" : "s";
-		std::snprintf( m_subtitle, sizeof( m_subtitle ), "%s%u %s \xC2\xB7 %u personal best%s", newest,
-		               static_cast< unsigned >( m_index_count ), demos, static_cast< unsigned >( pbs.size( ) ), plural );
+		copy_text( m_subtitle, newest + display::count_text( m_index_count, "demo", "demos" ) + display::middle_dot +
+		                           display::count_text( pbs.size( ), "personal best", "personal bests" ) );
 	}
 
 	// the selected demo's card; empty without one.
@@ -564,7 +557,7 @@ namespace p2sr::demos {
 			char time[ 24 ];
 			format_demo_time( demo, time, sizeof( time ) );
 
-			std::string title = map_name + " \xC2\xB7 ";
+			std::string title = map_name + display::middle_dot;
 
 			if( !run_demo( demo.m_file ) )
 				title += time;
@@ -632,34 +625,6 @@ namespace p2sr::demos {
 	}
 
 	// -- the keyboard --
-
-	namespace {
-		// the keys that act while the search field has the focus: its letters and caret keys are its own.
-		bool acts_in_search( std::int32_t key ) noexcept {
-			switch( key ) {
-			case ui_key::up:
-			case ui_key::down:
-			case ui_key::page_up:
-			case ui_key::page_down:
-			case ui_key::enter:
-			case ui_key::numpad_enter:
-			case ui_key::escape:
-				return true;
-			default:
-				return false;
-			}
-		}
-	}
-
-	void DemosScreen::on_key( void* context, const char* const* arguments, std::size_t count ) {
-		std::int32_t key{ };
-		std::int32_t shift{ };
-
-		argument_number( arguments, count, shift, 1 );
-
-		if( argument_number( arguments, count, key ) )
-			static_cast< DemosScreen* >( context )->key( key, shift != 0 );
-	}
 
 	void DemosScreen::key( std::int32_t key, bool shift ) {
 		if( m_searching && !acts_in_search( key ) )

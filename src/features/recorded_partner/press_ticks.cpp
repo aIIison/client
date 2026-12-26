@@ -466,7 +466,8 @@ namespace p2sr::recorded_partner {
 		std::int32_t leaves_ground( const replay_demo_t& demo, packet_t to, std::int32_t off_tick ) noexcept {
 			// the game has a player on the ground who is no further over it and
 			// rises no faster (CategorizePosition, Source SDK 2013).
-			constexpr float ground_reach{ 2.0f }, ground_rise{ 140.0f };
+			constexpr float ground_reach{ 2.0f };
+			constexpr float ground_rise{ 140.0f };
 			std::int32_t    made = ( to - 1 )->m_server - 1;
 			path_t          path{ };
 			float           floor{ ( std::numeric_limits< float >::max )( ) };

@@ -1,7 +1,11 @@
 #pragma once
 
+#include "player_size.h"
+#include "text.h"
+
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <string_view>
 
@@ -46,9 +50,9 @@ namespace p2sr::run_mode {
 	    // the first: frame_cap_rule( ).
 	    { "fps_max", rule_kind_t::range, 30.0f, 999.0f, 0.0f, false, 999.0f },
 	    { "cl_fov", rule_kind_t::range, 45.0f, 140.0f, 0.0f, false },
-	    { "cl_forwardspeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false, 175.0f },
-	    { "cl_backspeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false, 175.0f },
-	    { "cl_sidespeed", rule_kind_t::range, 0.0f, 175.0f, 0.0f, false, 175.0f },
+	    { "cl_forwardspeed", rule_kind_t::range, 0.0f, walk_speed, 0.0f, false, walk_speed },
+	    { "cl_backspeed", rule_kind_t::range, 0.0f, walk_speed, 0.0f, false, walk_speed },
+	    { "cl_sidespeed", rule_kind_t::range, 0.0f, walk_speed, 0.0f, false, walk_speed },
 	    { "cl_mouselook", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 1.0f },
 	    { "cl_showpos", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
 	    { "developer", rule_kind_t::range, 0.0f, 1.0f, 0.0f, true, 0.0f },
@@ -123,15 +127,7 @@ namespace p2sr::run_mode {
 
 		for( const char* action : action_commands ) {
 			// the same length, and the same letters?
-			const std::string_view text{ action };
-			if( text.size( ) != name.size( ) )
-				continue;
-
-			std::size_t index = 0;
-			while( index < name.size( ) && ( name[ index ] | 0x20 ) == ( text[ index ] | 0x20 ) )
-				++index;
-
-			if( index == name.size( ) )
+			if( std::strlen( action ) == name.size( ) && starts_without_case( name.data( ), action, name.size( ) ) )
 				return true;
 		}
 

@@ -1,4 +1,3 @@
-// the key map's rows for its document: the keys of the picture, and the actions by kind in their columns.
 #include "key_map_views.h"
 
 #include "settings/settings_keys.h"
@@ -7,6 +6,7 @@
 #include <algorithm>
 #include <iterator>
 
+// the key map's rows for its document: the keys of the picture, and the actions by kind in their columns.
 namespace p2sr::game_options {
 	namespace {
 		struct kind_t {
@@ -44,7 +44,7 @@ namespace p2sr::game_options {
 		}
 
 		bool wheel( std::int32_t code ) noexcept {
-			return code == settings::key_wheel_up || code == settings::key_wheel_down;
+			return code == sdk::MOUSE_WHEEL_UP || code == sdk::MOUSE_WHEEL_DOWN;
 		}
 
 		// the names of the keys that do an action. both ways of the wheel are one.
@@ -102,11 +102,11 @@ namespace p2sr::game_options {
 	}
 
 	std::string short_key_name( std::int32_t code ) {
-		if( code >= settings::key_mouse_1 && code <= settings::key_mouse_5 )
-			return "M" + std::to_string( code - settings::key_mouse_1 + 1 );
+		if( code >= sdk::MOUSE_LEFT && code <= sdk::MOUSE_5 )
+			return "M" + std::to_string( code - sdk::MOUSE_RIGHT );
 
 		if( wheel( code ) )
-			return code == settings::key_wheel_up ? "Wheel up" : "Wheel down";
+			return code == sdk::MOUSE_WHEEL_UP ? "Wheel up" : "Wheel down";
 
 		const char* const name = settings::key_display_name( code );
 
@@ -119,11 +119,11 @@ namespace p2sr::game_options {
 		key_view_t view{ };
 		view.m_index = static_cast< std::int32_t >( index );
 		view.m_part  = static_cast< std::int32_t >( key.m_part );
-		view.m_known = key.m_code != settings::key_none;
+		view.m_known = key.m_code != sdk::KEY_NONE;
 
 		// the mouse's two big buttons.
-		if( key.m_code == settings::key_mouse_1 || key.m_code == settings::key_mouse_1 + 1 )
-			view.m_shape = key.m_code - settings::key_mouse_1 + 1;
+		if( key.m_code == sdk::MOUSE_LEFT || key.m_code == sdk::MOUSE_RIGHT )
+			view.m_shape = key.m_code - sdk::MOUSE_LEFT + 1;
 
 		view.m_left   = key.m_left / board_width * 100.0f;
 		view.m_top    = key.m_top / board_height * 100.0f;
@@ -154,7 +154,7 @@ namespace p2sr::game_options {
 		key_face_t face = map.face( key.m_code, place );
 
 		// the game keeps Esc for its menu.
-		if( key.m_code == settings::key_escape ) {
+		if( key.m_code == sdk::KEY_ESCAPE ) {
 			face.m_job  = "Menu";
 			face.m_kind = job_kind_t::game;
 		}

@@ -2,10 +2,9 @@
 
 #include "callback.h"
 #include "find_or_add.h"
-#include "workshop/workshop_end.h"
+#include "workshop_map.h"
 
 #include <cmath>
-#include <cstdio>
 
 // restarting the chamber or the fullgame run, by key or once the attempt is too far behind.
 namespace p2sr::restart {
@@ -47,7 +46,7 @@ namespace p2sr::restart {
 
 		// in practice the level restarts as a chamber does, whatever the map, and so does a workshop map.
 		// the same commands restart a level out of challenge mode (docs/re/restart.md).
-		const bool in_workshop = workshop::workshop_map( state.m_map );
+		const bool in_workshop = workshop_map( state.m_map );
 		const bool level       = state.m_map[ 0 ] && ( state.m_challenge_mode || practice || in_workshop );
 		if( level || !category || !choice ) {
 			if( !level )
@@ -106,8 +105,9 @@ namespace p2sr::restart {
 	}
 
 	bool Restart::install( const restart_sources_t& sources ) {
-		if( m_installed || !sources.m_events || !sources.m_config || !sources.m_timer || !sources.m_state ||
-		    !sources.m_run )
+		const bool parts    = sources.m_events && sources.m_config && sources.m_timer;
+		const bool complete = parts && sources.m_state && sources.m_run;
+		if( m_installed || !complete )
 			return false;
 
 		m_sources = sources;
@@ -200,7 +200,7 @@ namespace p2sr::restart {
 		return false;
 	}
 
-	// ---- a coop guest's restart -----------------------------------------------------
+	// -- a coop guest's restart --
 
 	// a guest's restart is the host's: a level through the host's
 	// server, a run through the host's client. either shows within about a
@@ -265,7 +265,7 @@ namespace p2sr::restart {
 		m_reset_map = nullptr;
 	}
 
-	// ---- the chamber and the run ----------------------------------------------------
+	// -- the chamber and the run --
 
 	bool Restart::restart_quickly( ) {
 		if( !m_sources.m_instant || !m_sources.m_instant( m_sources.m_instant_context ) )
@@ -350,7 +350,7 @@ namespace p2sr::restart {
 		start_run( map );
 	}
 
-	// ---- auto-restart ---------------------------------------------------------------
+	// -- auto-restart --
 
 	// an attempt starts: the comparison is read once, here.
 	void Restart::on_start( const cm_timer_start_event_t& ) {

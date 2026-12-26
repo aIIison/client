@@ -31,6 +31,7 @@
 #include <utility>
 #include <vector>
 
+// the RmlUi host: it takes the game thread's commands and the input, and draws the documents.
 namespace Rml {
 	class Context;
 	class DataModelConstructor;
@@ -240,7 +241,7 @@ namespace p2sr {
 		// may call it any more.
 		static bool alive( ) noexcept;
 
-		// --- the presenting thread ---
+		// -- the presenting thread --
 
 		// start RmlUi on this device, loading documents relative to ui_folder; false when it can't start.
 		// calling again with the same device only adds the window's input when it had none: the boot screen
@@ -267,7 +268,7 @@ namespace p2sr {
 		// nothing draws after this. the game thread, once the engine has stopped its render thread.
 		void release_device( );
 
-		// --- any thread ---
+		// -- any thread --
 
 		void queue( ui_command_t command );
 
@@ -293,9 +294,10 @@ namespace p2sr {
 		void mark_dirty( ui_model_t model, const char* name ) noexcept;
 		void mark_all_dirty( ui_model_t model ) noexcept;
 
-		// --- bound events --- RmlUi raises a screen's events where it handles input, on the thread that presents; Ui
-		// promises them on the game thread. so raising one only queues it, and the game thread runs the queue once a
-		// frame, oldest first.
+		// -- bound events --
+
+		// RmlUi raises a screen's events where it handles input, on the thread that presents; Ui promises them on the
+		// game thread. so raising one only queues it, and the game thread runs the queue once a frame, oldest first.
 
 		// the game thread: the generation a bind_event records for model.
 		// destroying the model moves it on.

@@ -15,11 +15,6 @@ namespace p2sr {
 			return mute.silenced_count( );
 		}
 
-		// where its value is.
-		sdk::ConVar& value_of( sdk::ConVar* variable ) noexcept {
-			return variable->m_pParent ? *variable->m_pParent : *variable;
-		}
-
 		void set_value( sdk::ConVar& variable, float value ) noexcept {
 			variable.m_fValue = value;
 			variable.m_nValue = static_cast< int >( value );
@@ -108,7 +103,7 @@ namespace p2sr {
 		// host_framerate's 0 is the frame's own time, so standing still is next to nothing.
 		constexpr float nothing{ 0.0001f };
 
-		const float picked  = value_of( m_variables.m_timescale ).m_fValue;
+		const float picked  = m_variables.m_timescale->holder( ).m_fValue;
 		const float seconds = static_cast< float >( ticks ) * interval;
 
 		return ticks > 0 && picked > 0.0f ? seconds / picked : nothing;
@@ -120,7 +115,7 @@ namespace p2sr {
 		if( seconds == m_frame )
 			return;
 
-		sdk::ConVar& frame = value_of( m_variables.m_frame );
+		sdk::ConVar& frame = m_variables.m_frame->holder( );
 
 		if( m_frame == 0.0f )
 			m_frame_before = frame.m_fValue;
@@ -133,7 +128,7 @@ namespace p2sr {
 
 		// the engine heeds it only with sv_cheats, which a challenge mode start has off. its text stays what it was last
 		// set to, also meanwhile.
-		sdk::ConVar& cheats = value_of( m_variables.m_cheats );
+		sdk::ConVar& cheats = m_variables.m_cheats->holder( );
 		set_value( cheats, m_frame != 0.0f ? 1.0f : static_cast< float >( std::atoi( cheats.GetString( ) ) ) );
 	}
 

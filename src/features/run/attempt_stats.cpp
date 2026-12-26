@@ -99,7 +99,7 @@ namespace p2sr::attempts {
 				reset_map_row_t&    row    = view.m_reset_rows[ index ];
 				const std::uint64_t resets = static_cast< std::uint64_t >( named[ index ].m_count );
 				copy_text( row.m_name, named[ index ].m_name );
-				std::snprintf( row.m_count, sizeof( row.m_count ), "%u", static_cast< unsigned >( resets ) );
+				display::format_number( named[ index ].m_count, row.m_count, sizeof( row.m_count ) );
 				display::format_share( resets, total, row.m_share, sizeof( row.m_share ) );
 
 				// a bar always shows, however short next to the longest.
@@ -122,8 +122,7 @@ namespace p2sr::attempts {
 		// attempts, finishes and the rate, run and practice alike.
 		const chamber_stats_t& chamber = input.m_chamber;
 		view.m_has_attempts            = chamber.m_attempts > 0;
-		std::snprintf( view.m_attempts, sizeof( view.m_attempts ), "%u",
-		               static_cast< unsigned >( chamber.m_attempts ) );
+		display::format_number( chamber.m_attempts, view.m_attempts, sizeof( view.m_attempts ) );
 
 		if( view.m_has_attempts ) {
 			display::format_count( chamber.m_finished, chamber.m_attempts, view.m_finished, sizeof( view.m_finished ) );

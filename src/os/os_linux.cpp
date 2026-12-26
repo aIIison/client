@@ -1,5 +1,7 @@
 #include "os.h"
 
+#include "memory_page.h"
+
 #include <dlfcn.h>
 #include <link.h>
 #include <sys/mman.h>
@@ -215,7 +217,7 @@ namespace p2sr::os {
 
 		std::size_t read_page_size( ) noexcept {
 			const long value = sysconf( _SC_PAGESIZE );
-			return value > 0 ? static_cast< std::size_t >( value ) : std::size_t{ 0x1000 };
+			return value > 0 ? static_cast< std::size_t >( value ) : page_bytes;
 		}
 
 	}

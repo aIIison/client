@@ -7,6 +7,7 @@
 #include "game_maps.h"
 #include "practice/practice_screen.h"
 #include "elements/row_window.h"
+#include "fullgame_test_support.h"
 #include "screen_input.h"
 #include "store.h"
 #include "takeover/takeover.h"
@@ -179,10 +180,6 @@ namespace p2sr::tests {
 			}
 		};
 
-		const fullgame::category_t* category( const char* id ) {
-			return fullgame::find_category( id, true );
-		}
-
 		// the ids of a view's category rows, joined by spaces.
 		std::string row_ids( const fullgame::menu_view_t& view ) {
 			std::string ids;
@@ -200,7 +197,7 @@ namespace p2sr::tests {
 			const fullgame::save_t        save{ };
 			const fullgame::saves_found_t found{ true, true, true };
 			fullgame::build_menu_view(
-			    store.m_store, { category( id ), experimental, &fullgame::start_choices[ 0 ], found, save }, view );
+			    store.m_store, { any_category( id ), experimental, &fullgame::start_choices[ 0 ], found, save }, view );
 
 			return row_ids( view );
 		}
@@ -254,20 +251,20 @@ namespace p2sr::tests {
 
 			// Chapter 3 with betsrighter: no run under fullgame:sp_ch3_bets.
 			fullgame::build_menu_view(
-			    store.m_store, { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save }, view );
+			    store.m_store, { any_category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save }, view );
 			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, "No PB yet" );
 
 			// without it: its own run only, under fullgame:sp_ch3.
 			fullgame::build_menu_view(
 			    store.m_store,
-			    { category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save, false, false }, view );
+			    { any_category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save, false, false }, view );
 			char chapter_pb[ 16 ]{ };
 			timer::format_time( 3000, chapter_pb, sizeof( chapter_pb ) );
 			char chapter_row[ 24 ]{ };
 			std::snprintf( chapter_row, sizeof( chapter_row ), "PB %s", chapter_pb );
 			const bool chapter = text_is( view.m_name, "Chapter 3: The Return" ) && view.m_has_pb &&
 			                     text_is( view.m_pb, chapter_pb ) && view.m_has_sum_of_best &&
-			                     text_is( view.m_sum_of_best, chapter_pb ) && view.m_attempts == 1 &&
+			                     text_is( view.m_sum_of_best, chapter_pb ) && text_is( view.m_attempts, "1" ) &&
 			                     text_is( view.m_categories[ 2 ].m_pb, chapter_row ) &&
 			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && variant;
 
@@ -314,16 +311,16 @@ namespace p2sr::tests {
 			char row_pb[ 24 ]{ };
 			std::snprintf( row_pb, sizeof( row_pb ), "PB %s", pb );
 			const bool sp = view.m_category == 0 && view.m_has_pb && text_is( view.m_pb, pb ) &&
-			                view.m_has_sum_of_best && text_is( view.m_sum_of_best, sum ) && view.m_attempts == 3 &&
+			                view.m_has_sum_of_best && text_is( view.m_sum_of_best, sum ) && text_is( view.m_attempts, "3" ) &&
 			                text_is( view.m_categories[ 0 ].m_pb, row_pb ) &&
 			                text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && !view.m_has_continue &&
 			                text_is( view.m_continue, "No save yet" );
 
 			// a coop category has no runs.
 			fullgame::build_menu_view(
-			    store.m_store, { category( "coop_all" ), true, &fullgame::start_choices[ 0 ], found, save }, view );
+			    store.m_store, { any_category( "coop_all" ), true, &fullgame::start_choices[ 0 ], found, save }, view );
 			const bool coop = view.m_category == 3 && !view.m_has_pb && text_is( view.m_pb, dash ) &&
-			                  !view.m_has_sum_of_best && text_is( view.m_sum_of_best, dash ) && view.m_attempts == 0;
+			                  !view.m_has_sum_of_best && text_is( view.m_sum_of_best, dash ) && text_is( view.m_attempts, "0" );
 
 			return sp && coop && chapter_three_view( store ) && continue_names_save( store );
 		}
@@ -352,9 +349,9 @@ namespace p2sr::tests {
 			                   text_is( view.m_starts[ 1 ].m_name, "Container Ride save" ) && view.m_has_start_note &&
 			                   text_is( view.m_start_note, note );
 
-			fullgame::build_menu_view( store.m_store, { category( "sp_ch1" ), false, &vault, found, save }, view );
+			fullgame::build_menu_view( store.m_store, { any_category( "sp_ch1" ), false, &vault, found, save }, view );
 			const bool chapter_one = view.m_start_choice && view.m_has_start_note;
-			fullgame::build_menu_view( store.m_store, { category( "sp_ch2" ), false, &vault, found, save }, view );
+			fullgame::build_menu_view( store.m_store, { any_category( "sp_ch2" ), false, &vault, found, save }, view );
 			const bool chapter_two = !view.m_start_choice && !view.m_has_start_note;
 
 			return shown && chapter_one && chapter_two;
@@ -624,8 +621,8 @@ namespace p2sr::tests {
 			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
 			// a chapter's runs are kept under its setups, as the card says.
-			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
-			const bool chapter = text_is( stats.m_attempts, std::to_string( screen.view( ).m_attempts ).c_str( ) );
+			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch3" ) - fullgame::categories ) );
+			const bool chapter = text_is( stats.m_attempts, screen.view( ).m_attempts );
 
 			screen.key( 81 );  // Escape: the screen
 
@@ -672,18 +669,18 @@ namespace p2sr::tests {
 			fullgame::FullgameScreen& screen = fixture.m_screen;
 
 			// a chapter starts on its first map; chapter 1 from the save.
-			screen.select_category( static_cast< std::int32_t >( category( "sp_ch3" ) - fullgame::categories ) );
+			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch3" ) - fullgame::categories ) );
 			const bool chapter = screen.play( ) && screen.practice( ) &&
 			                     fixture.take( ) == "start sp_a2_sphere_peek;practice sp_a2_sphere_peek;";
-			screen.select_category( static_cast< std::int32_t >( category( "sp_ch1" ) - fullgame::categories ) );
+			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch1" ) - fullgame::categories ) );
 			const bool chapter_one = screen.play( ) && fixture.take( ) == "load p2sr_vault;";
 
-			screen.select_category( static_cast< std::int32_t >( category( "solo" ) - fullgame::categories ) );
+			screen.select_category( static_cast< std::int32_t >( any_category( "solo" ) - fullgame::categories ) );
 			const std::string solo_map =
-			    fullgame::start_plan( *category( "solo" ), *fullgame::find_start_choice( "new_game" ) ).m_map;
+			    fullgame::start_plan( *any_category( "solo" ), *fullgame::find_start_choice( "new_game" ) ).m_map;
 			const bool solo = screen.play( ) && screen.practice( ) &&
 			                  fixture.take( ) == "splitscreen " + solo_map + ";splitscreen practice " + solo_map + ";";
-			screen.select_category( static_cast< std::int32_t >( category( "solo_c1" ) - fullgame::categories ) );
+			screen.select_category( static_cast< std::int32_t >( any_category( "solo_c1" ) - fullgame::categories ) );
 			const bool solo_course = screen.play( ) && fixture.take( ) == "splitscreen mp_coop_doors;";
 
 			return chapter && chapter_one && solo && solo_course;
@@ -877,10 +874,6 @@ namespace p2sr::tests {
 			       challenge_switch_is_kept( config, sources, screen, log );
 		}
 
-		void send_frame( Events& events, const game_state_t& state ) {
-			events.dispatch( frame_event_t{ 0, 0.0f, &state } );
-		}
-
 		// a session started here comes back at its chamber: open_at selects the map (an unknown one keeps the last),
 		// at once or a frame after the menu showed; a map starting first drops the wait.
 		bool test_practice_return( ) {
@@ -919,11 +912,11 @@ namespace p2sr::tests {
 			copy_text( state.m_map, "sp_a2_bts6" );
 			const bool waiting = screen.open_after_leaving( "sp_a2_bts6" ) &&
 			                     events.listener_count( event_t::frame ) == 1;
-			send_frame( events, state );
+			step_frame( events, state );
 			state.m_map[ 0 ] = '\0';
-			send_frame( events, state );
+			step_frame( events, state );
 			const bool not_yet = !screen.showing( );
-			send_frame( events, state );
+			step_frame( events, state );
 			const bool returned = screen.showing( ) && screen.chapter( ) == 4 &&
 			                      screen.selected( ) == static_cast< std::int32_t >( game_index( "sp_a2_bts6" ) );
 			screen.close( );
@@ -931,12 +924,12 @@ namespace p2sr::tests {
 			// another map starting drops the wait.
 			copy_text( state.m_map, "sp_a1_intro3" );
 			screen.open_after_leaving( "sp_a1_intro3" );
-			send_frame( events, state );
+			step_frame( events, state );
 			state.m_loading = true;
-			send_frame( events, state );
+			step_frame( events, state );
 			state.m_loading = false;
 			copy_text( state.m_map, "sp_a1_intro4" );
-			send_frame( events, state );
+			step_frame( events, state );
 			const bool dropped = !screen.showing( ) && events.listener_count( event_t::frame ) == 0 && log.empty( );
 
 			screen.remove( );

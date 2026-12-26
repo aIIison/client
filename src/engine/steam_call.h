@@ -11,7 +11,7 @@ namespace p2sr {
 	template < typename answer_t >
 	class SteamCall final : public sdk::CCallbackBase {
 	public:
-		using register_fn_t = void ( * )( sdk::CCallbackBase* callback, std::uint64_t call );
+		using register_fn_t = decltype( &sdk::SteamAPI_RegisterCallResult );
 
 		// answer is null when the call broke, and gone once this returns.
 		using answered_fn_t = void ( * )( void* context, const answer_t* answer );

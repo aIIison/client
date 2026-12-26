@@ -143,7 +143,7 @@ namespace p2sr::coop {
 		m_partner_split_count = 0;
 	}
 
-	// ---- the host ------------------------------------------------------------------
+	// -- the host --
 
 	bool Link::host_send( const sync_line_t& line ) {
 		sync_line_t readable = line;
@@ -242,7 +242,7 @@ namespace p2sr::coop {
 		m_host.m_stop_sent = host_send( line );
 	}
 
-	// ---- the guest -----------------------------------------------------------------
+	// -- the guest --
 
 	bool Link::receive( std::int32_t count, const char* const* arguments ) {
 		if( !m_sources.m_events )
@@ -456,7 +456,7 @@ namespace p2sr::coop {
 		}
 	}
 
-	// ---- the PB --------------------------------------------------------------------
+	// -- the PB --
 
 	void Link::publish_pb( ) {
 		// is there a chamber and a partner to share it with?
@@ -497,7 +497,7 @@ namespace p2sr::coop {
 			clear_partner_pb( );
 	}
 
-	// ---- events --------------------------------------------------------------------
+	// -- events --
 
 	void Link::on_map_loaded( const map_loaded_event_t& ) {
 		follow_role( );

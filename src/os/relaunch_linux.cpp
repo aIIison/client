@@ -1,5 +1,7 @@
 #include "relaunch.h"
 
+#include "user_data.h"
+
 #include <fcntl.h>
 #include <linux/close_range.h>
 #include <signal.h>
@@ -33,11 +35,6 @@ namespace p2sr::os {
 		// between the arguments in boot_arguments_variable: an argument can
 		// hold blanks and quotes, never this.
 		constexpr char argument_separator = '\x1f';
-
-		std::string variable( const char* name ) {
-			const char* value = std::getenv( name );
-			return value ? value : "";
-		}
 
 		// the name of the file system view (mount namespace) this process has, such as "mnt:[4026531841]". every
 		// container has one of its own. empty when the kernel doesn't say.
@@ -151,25 +148,25 @@ namespace p2sr::os {
 	}
 
 	bool restarted_in_container( ) {
-		const std::string first = variable( boot_mounts_variable );
+		const std::string first = environment_variable( boot_mounts_variable );
 		const std::string own   = mount_namespace( );
 		return !first.empty( ) && !own.empty( ) && own != first;
 	}
 
 	bool can_relaunch( ) {
-		const std::string path = variable( boot_path_variable );
+		const std::string path = environment_variable( boot_path_variable );
 		return !path.empty( ) && std::getenv( boot_arguments_variable ) && access( path.c_str( ), X_OK ) == 0;
 	}
 
 	bool relaunch_after_exit( std::uint32_t& id, std::string& problem ) {
-		const std::string path = variable( boot_path_variable );
+		const std::string path = environment_variable( boot_path_variable );
 		if( path.empty( ) || !std::getenv( boot_arguments_variable ) ) {
 			problem = "the game wasn't started through p2sr";
 			return false;
 		}
 
 		// everything the child needs is made before the fork.
-		std::vector< std::string > arguments = split_arguments( variable( boot_arguments_variable ) );
+		std::vector< std::string > arguments = split_arguments( environment_variable( boot_arguments_variable ) );
 		arguments.insert( arguments.begin( ), path );
 
 		std::vector< char* > argv;
@@ -218,7 +215,7 @@ namespace p2sr::os {
 	}
 
 	bool wait_for_previous_game( std::uint32_t timeout_ms, std::string& problem ) {
-		const std::string named = variable( wait_variable );
+		const std::string named = environment_variable( wait_variable );
 		if( named.empty( ) )
 			return true;
 

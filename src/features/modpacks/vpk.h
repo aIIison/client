@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -17,15 +16,12 @@ namespace p2sr::modpacks {
 		std::uint32_t m_offset{ };  // in archive 0, for the writer
 	};
 
-	// a VPK's header: its version, and its tree's size in bytes, which
-	// follows the header (12 bytes in version 1, 28 in version 2).
+	// a VPK's header: its version, and its tree's size in bytes, which follows the header.
 	struct vpk_header_t {
 		std::uint32_t m_version{ };
 		std::uint32_t m_size{ };       // the header's
 		std::uint32_t m_tree_size{ };  // the tree's, after the header
 	};
-
-	inline constexpr std::size_t vpk_header_max{ 28 };
 
 	// false for bytes that don't start with a version 1 or 2 VPK header. the game reads version 1 only:
 	// its file system stops the game with an error on any other (docs/re/modpacks.md "A modpack's own

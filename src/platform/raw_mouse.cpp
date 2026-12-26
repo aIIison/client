@@ -87,7 +87,7 @@ namespace p2sr {
 		// may come after this, so it is looked up again until it is there.
 		m_cvar      = cvar;
 		m_raw_input = static_cast< const sdk::ConVar* >( cvar->FindVar( "m_rawinput" ) );
-		m_input     = reinterpret_cast< sdk::InputSystemMouse* >( input );
+		m_input     = reinterpret_cast< sdk::CInputSystem* >( input );
 
 		m_taken_return   = sdk::mouse_taken.find( ).mark( 1 ).m_start.as< const void* >( );
 		m_cleared_return = sdk::mouse_cleared.find( ).mark( 1 ).m_start.as< const void* >( );

@@ -34,30 +34,36 @@ namespace p2sr::tests {
 			state.m_challenge_mode = true;
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
-			bool ok = text_is( view.m_map, "Portal Carousel" ) && text_is( view.m_detail, "Challenge mode" ) &&
-			          view.m_can_restart;
+			if( !( text_is( view.m_map, "Portal Carousel" ) && text_is( view.m_detail, "Challenge mode" ) &&
+			          view.m_can_restart ) )
+				return false;
 
 			state.m_coop_role = coop_role_t::host;
 			pause::build_view( state, view );
-			ok                = ok && view.m_can_restart;
+			if( !view.m_can_restart )
+				return false;
+
 			state.m_coop_role = coop_role_t::guest;
 			pause::build_view( state, view );
-			ok = ok && !view.m_can_restart && text_is( view.m_restart_note, "The host restarts the chamber" );
+			if( !( !view.m_can_restart && text_is( view.m_restart_note, "The host restarts the chamber" ) ) )
+				return false;
 
 			// outside challenge mode it doesn't.
 			state                  = { };
 			state.m_challenge_mode = false;
 			copy_text( state.m_map, "sp_a2_bts6" );
 			pause::build_view( state, view );
-			ok = ok && text_is( view.m_map, "Tube Ride" ) && text_is( view.m_detail, "Single player" ) &&
-			     !view.m_can_restart && text_is( view.m_restart_note, "Only in a challenge mode chamber" );
+			if( !( text_is( view.m_map, "Tube Ride" ) && text_is( view.m_detail, "Single player" ) &&
+			     !view.m_can_restart && text_is( view.m_restart_note, "Only in a challenge mode chamber" ) ) )
+				return false;
 
 			// a demo and a workshop map have their own lines.
 			state.m_demo_playback  = true;
 			state.m_challenge_mode = true;
 			pause::build_view( state, view );
-			ok = ok && text_is( view.m_detail, "Demo" ) && !view.m_can_restart &&
-			     text_is( view.m_restart_note, "Not while a demo plays" );
+			if( !( text_is( view.m_detail, "Demo" ) && !view.m_can_restart &&
+			     text_is( view.m_restart_note, "Not while a demo plays" ) ) )
+				return false;
 
 			copy_text( state.m_map, "workshop/1234567890/my_workshop_map" );
 			state.m_demo_playback  = false;
@@ -65,7 +71,7 @@ namespace p2sr::tests {
 			state.m_challenge_mode = false;
 			pause::build_view( state, view );
 
-			return ok && text_is( view.m_map, "my_workshop_map" ) && text_is( view.m_detail, "Coop" );
+			return text_is( view.m_map, "my_workshop_map" ) && text_is( view.m_detail, "Coop" );
 		}
 
 		// out of challenge mode Restart follows the restart key's plan: a
@@ -79,48 +85,57 @@ namespace p2sr::tests {
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::load_save, "vault", nullptr }, view );
-			bool ok = view.m_can_restart && view.m_restart_run &&
-			          text_is( view.m_restart_note, "The whole run again from its start" );
+			if( !( view.m_can_restart && view.m_restart_run &&
+			          text_is( view.m_restart_note, "The whole run again from its start" ) ) )
+				return false;
 
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::start_map, "sp_a1_intro1", nullptr }, view );
-			ok = ok && view.m_can_restart && view.m_restart_run;
+			if( !( view.m_can_restart && view.m_restart_run ) )
+				return false;
 
 			pause::build_view( state, view );
 			pause::apply_restart_plan(
 			    state,
 			    { reset_kind_t::unavailable, nullptr, "[p2sr] restart: the host resets the run for both of you" },
 			    view );
-			ok = ok && !view.m_can_restart && !view.m_restart_run &&
-			     text_is( view.m_restart_note, "The host resets the run for both of you" );
+			if( !( !view.m_can_restart && !view.m_restart_run &&
+			     text_is( view.m_restart_note, "The host resets the run for both of you" ) ) )
+				return false;
 
 			// a coop guest's: the host restarts the run, or the level.
 			state.m_coop_role = coop_role_t::guest;
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::host_run, nullptr, nullptr }, view );
-			ok                     = ok && view.m_can_restart && view.m_restart_run;
+			if( !( view.m_can_restart && view.m_restart_run ) )
+				return false;
+
 			state.m_challenge_mode = true;
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::host_level, "mp_restart_level", nullptr }, view );
-			ok = ok && view.m_can_restart && !view.m_restart_run &&
-			     text_is( view.m_restart_note, "A new attempt, like the restart key" );
+			if( !( view.m_can_restart && !view.m_restart_run &&
+			     text_is( view.m_restart_note, "A new attempt, like the restart key" ) ) )
+				return false;
+
 			state.m_coop_role = coop_role_t::none;
 
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
-			ok = ok && view.m_can_restart && !view.m_restart_run &&
-			     text_is( view.m_restart_note, "A new attempt, like the restart key" );
+			if( !( view.m_can_restart && !view.m_restart_run &&
+			     text_is( view.m_restart_note, "A new attempt, like the restart key" ) ) )
+				return false;
 
 			// the restart key is instant, this entry isn't.
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view, true );
-			ok = ok && view.m_can_restart &&
-			     text_is( view.m_restart_note, "Loads the level again; the restart key is instant" );
+			if( !( view.m_can_restart &&
+			     text_is( view.m_restart_note, "Loads the level again; the restart key is instant" ) ) )
+				return false;
 
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
 			pause::apply_restart_plan( state, { reset_kind_t::chamber, "restart_level", nullptr }, view );
 
-			return ok && !view.m_can_restart && text_is( view.m_restart_note, "Not while a demo plays" );
+			return !view.m_can_restart && text_is( view.m_restart_note, "Not while a demo plays" );
 		}
 
 		// what the menu's actions did, in order, and whether the game's UI is up.
@@ -692,44 +707,54 @@ namespace p2sr::tests {
 			copy_text( state.m_map, "sp_a1_intro2" );
 			pause::pause_view_t view{ };
 			pause::build_view( state, view );
-			bool ok = view.m_select == pause::chamber_select_t::single_player && view.m_can_select &&
-			          text_is( view.m_select_note, "Another chamber, outside challenge mode" );
+			if( !( view.m_select == pause::chamber_select_t::single_player && view.m_can_select &&
+			          text_is( view.m_select_note, "Another chamber, outside challenge mode" ) ) )
+				return false;
+
 			state.m_challenge_mode = true;
 			pause::build_view( state, view );
-			ok = ok && view.m_can_select && text_is( view.m_select_note, "Another chamber, still in challenge mode" );
-			ok = ok && pause::chamber_fits( view.m_select, "sp_a2_laser_intro" ) &&
+			if( !( view.m_can_select && text_is( view.m_select_note, "Another chamber, still in challenge mode" ) ) )
+				return false;
+
+			if( !( pause::chamber_fits( view.m_select, "sp_a2_laser_intro" ) &&
 			     !pause::chamber_fits( view.m_select, "mp_coop_doors" ) &&
-			     !pause::chamber_fits( view.m_select, "sp_a2_bts6" ) && !pause::chamber_fits( view.m_select, nullptr );
+			     !pause::chamber_fits( view.m_select, "sp_a2_bts6" ) && !pause::chamber_fits( view.m_select, nullptr ) ) )
+				return false;
 
 			// a coop host.
 			copy_text( state.m_map, "mp_coop_doors" );
 			state.m_coop_role = coop_role_t::host;
 			pause::build_view( state, view );
-			ok = ok && view.m_select == pause::chamber_select_t::coop_host && view.m_can_select &&
-			     text_is( view.m_select_note, "You both move there, no new invite" );
-			ok = ok && pause::chamber_fits( view.m_select, "mp_coop_race_2" ) &&
+			if( !( view.m_select == pause::chamber_select_t::coop_host && view.m_can_select &&
+			     text_is( view.m_select_note, "You both move there, no new invite" ) ) )
+				return false;
+
+			if( !( pause::chamber_fits( view.m_select, "mp_coop_race_2" ) &&
 			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) &&
-			     !pause::chamber_fits( view.m_select, "mp_coop_lobby_3" );
+			     !pause::chamber_fits( view.m_select, "mp_coop_lobby_3" ) ) )
+				return false;
 
 			// a coop guest, then a demo.
 			state.m_coop_role = coop_role_t::guest;
 			pause::build_view( state, view );
-			ok = ok && view.m_select == pause::chamber_select_t::coop_guest && !view.m_can_select &&
+			if( !( view.m_select == pause::chamber_select_t::coop_guest && !view.m_can_select &&
 			     text_is( view.m_select_note, "The host picks the chamber" ) &&
-			     !pause::chamber_fits( view.m_select, "mp_coop_race_2" );
+			     !pause::chamber_fits( view.m_select, "mp_coop_race_2" ) ) )
+				return false;
 
 			state.m_coop_role     = coop_role_t::none;
 			state.m_demo_playback = true;
 			pause::build_view( state, view );
-			ok = ok && view.m_select == pause::chamber_select_t::demo && !view.m_can_select &&
+			if( !( view.m_select == pause::chamber_select_t::demo && !view.m_can_select &&
 			     text_is( view.m_select_note, "Not while a demo plays" ) &&
-			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" );
+			     !pause::chamber_fits( view.m_select, "sp_a1_intro2" ) ) )
+				return false;
 
 			// at the menu there is no session to load into.
 			state = { };
 			pause::build_view( state, view );
 
-			return ok && !view.m_can_select && text_is( view.m_select_note, "Not available here" );
+			return !view.m_can_select && text_is( view.m_select_note, "Not available here" );
 		}
 
 		// single player: the list opens on the chamber the player is in,
@@ -1053,20 +1078,6 @@ namespace p2sr::tests {
 			return restart && swap;
 		}
 
-		// a clock the test moves, so that a fade is over when its colours are read.
-		struct page_clock_t final : Rml::SystemInterface {
-			double m_time{ };
-
-			double GetElapsedTime( ) override {
-				return m_time;
-			}
-
-			// the page reads more values than the test gives it.
-			bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
-				return true;
-			}
-		};
-
 		// pause.rml in RmlUi itself, over the values the tests below need of its model.
 		class PausePage {
 		public:
@@ -1167,7 +1178,7 @@ namespace p2sr::tests {
 				++m_presses;
 			}
 
-			page_clock_t          m_clock;
+			moving_clock_t          m_clock;
 			list_render_t         m_render;
 			Rml::Context*         m_context{ };
 			Rml::DataModelHandle  m_model;

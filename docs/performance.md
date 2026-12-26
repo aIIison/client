@@ -1023,5 +1023,5 @@ save 1–2%.
 - `src/core/client.cpp` and `client_status.cpp`: the rows and `p2sr_feature` (`Client::feature_command`).
 - `src/boot/bundled_dxvk.*`, `GamePart::install_bundled_dxvk` (`game_display.cpp`) and
   `scripts/lib/dxvk.ps1`: `newer_dxvk`.
-- `tests/test_fixes.cpp`: p2boost's tests for the exact algorithms and the
-  signature shapes.
+- `tests/test_fixes.cpp`, `tests/test_fps_fixes.cpp` and `tests/test_frame_limiter.cpp`: p2boost's tests for the
+  exact algorithms and the signature shapes.

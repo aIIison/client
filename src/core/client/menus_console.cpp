@@ -52,7 +52,7 @@ namespace p2sr {
 			return false;
 
 		// its key opens it over every screen.
-		UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &m_console );
+		UiBackend::instance( ).set_shortcut_listener( member_callback< &console::Console::on_shortcut >, &m_console );
 
 		return start_console_takeover( );
 	}

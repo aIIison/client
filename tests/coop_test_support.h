@@ -75,11 +75,6 @@ namespace p2sr::tests {
 		bool                       m_share_mode{ };  // the link shares the mode
 		run_mode_t                 m_mode{ run_mode_t::run };
 
-		// a fixed time for the store.
-		static std::int64_t fixed_clock( ) {
-			return 1700000000;
-		}
-
 		// as the engine bridge: only a host whose guest runs P2SR sends.
 		static bool send_line( void* context, const char* line ) {
 			auto& player = *static_cast< player_t* >( context );

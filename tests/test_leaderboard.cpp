@@ -322,13 +322,12 @@ namespace p2sr::tests {
 			const bool round_trip = year == 2024 && month == 2 && day == 29 && civil_days( 1970, 1, 1 ) == 0 &&
 			                        civil_days( 1969, 12, 31 ) == -1;
 
-			return round_trip && leaderboard::timestamp_seconds( "2026-10-24T14:48:15" ) == 1792853295 &&
-			       leaderboard::timestamp_seconds( "1970-01-01T00:00:00" ) == 0 &&
-			       leaderboard::timestamp_seconds( "2026-10-24 14:48:15" ) == 1792853295 &&
-			       leaderboard::timestamp_seconds( "2026-13-01T00:00:00" ) == 0 &&
-			       leaderboard::timestamp_seconds( "2026-10-24" ) == 0 &&
-			       leaderboard::timestamp_seconds( "2026-1x-24T14:48:15" ) == 0 &&
-			       leaderboard::timestamp_seconds( nullptr ) == 0;
+			return round_trip && parse_utc( "2026-10-24T14:48:15" ) == 1792853295 &&
+			       parse_utc( "1970-01-01T00:00:00" ) == 0 &&
+			       parse_utc( "2026-10-24 14:48:15" ) == 1792853295 &&
+			       parse_utc( "2026-13-01T00:00:00" ) == 0 &&
+			       parse_utc( "2026-10-24" ) == 0 &&
+			       parse_utc( "2026-1x-24T14:48:15" ) == 0;
 		}
 
 		bool test_parse_old_chamber( ) {
@@ -705,16 +704,16 @@ namespace p2sr::tests {
 			if( !os::http_available( ) || !livesplit_os_startup( ) )
 				return true;
 
-			bool ok = true;
+			bool passed = true;
 			for( const char* reply : { "", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello" } ) {
 				const local_answer_t answer = ask_local_server( reply, true );
-				ok                          = ok && answer.m_response.m_status == os::http_status_t::cancelled &&
+				passed                          = passed && answer.m_response.m_status == os::http_status_t::cancelled &&
 				     answer.m_waited < std::chrono::seconds{ 15 };
 			}
 
 			livesplit_os_cleanup( );
 
-			return ok;
+			return passed;
 		}
 
 		constexpr test_t tests[]{

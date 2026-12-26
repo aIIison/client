@@ -28,6 +28,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -39,11 +40,6 @@
 
 namespace p2sr::tests {
 	namespace {
-		// a report's lines, joined into the text context points at.
-		void append_line( void* context, const char* line ) {
-			*static_cast< std::string* >( context ) += std::string( line ) + "\n";
-		}
-
 		// what the stamps write, kept as the frames of one demo file at a time.
 		class FakeSink final : public demos::StampSink {
 		public:
@@ -80,7 +76,7 @@ namespace p2sr::tests {
 
 			// the engine writes its stop and closes the file at path.
 			void close( const std::string& path, bool continues ) {
-				add_frame( m_bytes, 7, m_tick );
+				add_frame( m_bytes, sdk::dem_stop, m_tick );
 				write_file( path, std::string( m_bytes.begin( ), m_bytes.end( ) ) );
 				m_files.m_closed( m_files.m_context, path.c_str( ), continues );
 			}
@@ -134,7 +130,7 @@ namespace p2sr::tests {
 			state.m_run_status  = practice ? run_status_t::practice_only : run_status_t::allowed;
 
 			state.m_badge = { practice ? run_mode::badge_level_t::practice : run_mode::badge_level_t::legal, "Run",
-			                  practice ? 1u << static_cast< std::uint32_t >( run_mode::reason_t::practice ) : 0u };
+			                  practice ? run_mode::reason_bit( run_mode::reason_t::practice ) : 0u };
 
 			for( std::size_t index = 0; index < feature_count; ++index )
 				state.m_features[ index ] = { feature_table[ index ].m_default, true,
@@ -281,7 +277,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_stop_event_t{ 150, 50, true } );
 			sink.close( second, false );
 			const std::size_t after_stop = sink.m_writes;
-			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 50, 1.0f / 60.0f, 50.0 / 60.0 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::challenge_mode, 50, default_interval_per_tick, 50.0 / 60.0 } );
 			const bool stopped = !stamps.stamping( ) && !stamps.recording( ) && sink.m_writes == after_stop &&
 			                     !sink.m_listener;
 			stamps.flush_hashes( );
@@ -338,7 +334,7 @@ namespace p2sr::tests {
 			                     resume && resume->m_value == "resume 2023-11-14 22:13:21.500 UTC 60" && timed;
 
 			demos::stamp_summary_t summary{ };
-			demos::summarize( first_report, summary, 1.0f / 60.0f );
+			demos::summarize( first_report, summary, default_interval_per_tick );
 			const bool summarized =
 			    text_is( summary.m_client, "test \xC2\xB7 Practice mode \xC2\xB7 Practice only" ) &&
 			    text_is( summary.m_plugins,
@@ -440,7 +436,7 @@ namespace p2sr::tests {
 				events.dispatch( timer_split_event_t{ timer_kind_t::fullgame, split_name.c_str( ), split,
 				                                      10 * ( split + 1 ), 10, false } );
 
-			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1005, 1.0f / 60.0f, 1005.0 / 60.0 } );
+			events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 1005, default_interval_per_tick, 1005.0 / 60.0 } );
 			sink.close( file, false );
 			stamps.flush_hashes( );
 
@@ -705,12 +701,12 @@ namespace p2sr::tests {
 			const std::string expected = "vault, 18980 ticks, p2sr_vault.sav " + blake3_hex( save_hash );
 			const int         in_first = saves_at( first, expected, 10 ), in_second = saves_at( second, expected, 2 );
 			const int         in_third = saves_at( third, expected, 2 );
-			const bool        ok       = installed && in_first == 1 && in_second == 1 && in_third == 0;
+			const bool        passed       = installed && in_first == 1 && in_second == 1 && in_third == 0;
 
-			if( !ok )
+			if( !passed )
 				std::printf( "  installed=%d first=%d second=%d third=%d\n", installed, in_first, in_second, in_third );
 
-			return ok;
+			return passed;
 		}
 
 		// a level change that holds this many variable changes while no file takes data.
@@ -765,13 +761,13 @@ namespace p2sr::tests {
 			const std::string in_first = dropped_entry( first ), in_second = dropped_entry( second ),
 			                  in_third = dropped_entry( third );
 
-			const bool ok = installed && in_first == "none" &&
+			const bool passed = installed && in_first == "none" &&
 			                in_second == "2 8 messages, sp_a1_intro1 to sp_a1_intro2" && in_third == "none";
-			if( !ok )
+			if( !passed )
 				std::printf( "  installed=%d first=%s second=%s third=%s\n", installed, in_first.c_str( ),
 				             in_second.c_str( ), in_third.c_str( ) );
 
-			return ok;
+			return passed;
 		}
 
 		// a mounted modpack whose manifest's hash is all one byte.

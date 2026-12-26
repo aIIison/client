@@ -7,9 +7,6 @@ namespace p2sr::sdk {
 
 	struct ClientClass;
 
-	// ScoreboardTempUpdate's type: its place in the game's RegisterUserMessages, which server and client share.
-	inline constexpr int scoreboard_message{ 60 };
-
 	// the stages of a frame that FrameStageNotify tells of, each as it begins (the public SDK's cdll_int.h).
 	enum ClientFrameStage_t : int {
 		FRAME_START            = 0,

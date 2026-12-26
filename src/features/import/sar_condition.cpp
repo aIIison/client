@@ -214,7 +214,7 @@ namespace p2sr::sar_import {
 			return left == right;
 		}
 
-		// ---- scope ------------------------------------------------------------
+		// -- scope --
 
 		// one literal of a condition in disjunctive form.
 		struct literal_t {

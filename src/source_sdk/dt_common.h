@@ -38,4 +38,13 @@ namespace p2sr::sdk {
 	// how many of these flags network protocol 2001 sends.
 	inline constexpr std::size_t SPROP_NUMFLAGBITS_NETWORKED{ 19 };
 
+	// the bits of a string's length, and the most letters it can have with its nul.
+	inline constexpr std::size_t DT_MAX_STRING_BITS{ 9 };
+	inline constexpr std::size_t DT_MAX_STRING_BUFFERSIZE{ 1u << DT_MAX_STRING_BITS };
+
+	// where a variable stands in its class's order, the lowest first: any one, and one that changes often (the Alien
+	// Swarm SDK's dt_send.h).
+	inline constexpr std::uint32_t SENDPROP_DEFAULT_PRIORITY{ 128 };
+	inline constexpr std::uint32_t SENDPROP_CHANGES_OFTEN_PRIORITY{ 64 };
+
 }

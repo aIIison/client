@@ -1,4 +1,5 @@
 #include "events.h"
+#include "run/run_mode.h"
 #include "run/timer.h"
 #include "store.h"
 #include "test_support.h"
@@ -357,21 +358,21 @@ namespace p2sr::tests {
 			const split_t faster[]{ { "a", 310 }, { "b", 500 }, { "c", 900 } };
 			split_t       golds[ 4 ]{ { "b", 200 }, { "a", 320 } };
 
-			std::size_t count = timer::fold_golds( nullptr, 0, golds, 2, 4 );
+			std::size_t count = timer::fold_golds( { }, golds, 2, 4 );
 			if( !( count == 2 && golds[ 1 ].m_ticks == 320 ) )
 				return false;
 
-			count = timer::fold_golds( run, 3, golds, count, 4 );
+			count = timer::fold_golds( { run, 3 }, golds, count, 4 );
 			if( !( count == 3 && golds[ 0 ].m_ticks == 200 && golds[ 1 ].m_ticks == 300 &&
 			       std::strcmp( golds[ 2 ].m_name, "c" ) == 0 && golds[ 2 ].m_ticks == 350 ) )
 				return false;
 
-			count = timer::fold_golds( gaps, 4, golds, count, 4 );
+			count = timer::fold_golds( { gaps, 4 }, golds, count, 4 );
 			if( !( count == 4 && golds[ 1 ].m_ticks == 290 && golds[ 2 ].m_ticks == 350 && golds[ 3 ].m_ticks == 100 ) )
 				return false;
 
 			// a new PB's faster segment replaces the old one's.
-			count = timer::fold_golds( faster, 3, golds, count, 4 );
+			count = timer::fold_golds( { faster, 3 }, golds, count, 4 );
 			if( !( count == 4 && golds[ 0 ].m_ticks == 190 && golds[ 1 ].m_ticks == 290 ) )
 				return false;
 
@@ -381,9 +382,9 @@ namespace p2sr::tests {
 			const split_t route[]{ { "a", no_time }, { "b", no_time }, { "c", no_time } };
 			const split_t skipped[]{ { "b", 100 }, { "c", 150 } };
 			split_t       fresh[ 4 ]{ };
-			count = timer::fold_golds( skipped, 2, fresh, 0, 4, route, 3 );
+			count = timer::fold_golds( { skipped, 2 }, fresh, 0, 4, { route, 3 } );
 			if( !( count == 1 && std::strcmp( fresh[ 0 ].m_name, "c" ) == 0 && fresh[ 0 ].m_ticks == 50 &&
-			       timer::fold_golds( skipped, 2, fresh, 0, 4 ) == 2 ) )
+			       timer::fold_golds( { skipped, 2 }, fresh, 0, 4 ) == 2 ) )
 				return false;
 
 			if( !( timer::route_segment( route, 3, run, 0 ) && timer::route_segment( route, 3, run, 2 ) &&
@@ -686,8 +687,8 @@ namespace p2sr::tests {
 			rig.load( "sp_a1_intro3" );
 
 			// cheats on for one frame in the middle, off again before the end.
-			constexpr std::uint32_t cheats    = 1u << 1;
-			constexpr std::uint32_t timescale = 1u << 2;
+			constexpr std::uint32_t cheats    = run_mode::reason_bit( run_mode::reason_t::cheats );
+			constexpr std::uint32_t timescale = run_mode::reason_bit( run_mode::reason_t::timescale );
 			rig.start( 100 );
 			rig.m_timer.split( "a", 150 );
 			rig.m_not_legal = cheats;
@@ -736,17 +737,6 @@ namespace p2sr::tests {
 			       stats.m_finished == 1 && stats.m_pb_ticks == 400 && gold_count == 0;
 		}
 
-		// a demo of sp_a1_intro3 in the index.
-		void index_demo( Store& store, const std::string& file, std::int64_t recorded_at, bool pb ) {
-			demo_t demo{ };
-			copy_text( demo.m_file, file );
-			copy_text( demo.m_map, "sp_a1_intro3" );
-			demo.m_ticks       = 468;
-			demo.m_recorded_at = recorded_at;
-			demo.m_pb          = pb;
-			store.record_demo( demo );
-		}
-
 		// p2sr_status's run history line: what the store holds for the
 		// session and the chamber. a store that isn't open is said plainly,
 		// and the timer never claims it saved an attempt into one.
@@ -757,20 +747,17 @@ namespace p2sr::tests {
 			if( !rig.install( folder.path( ) ) )
 				return false;
 
-			rig.m_store.begin_session( rig_t::fixed_clock( ) );
+			rig.m_store.begin_session( fixed_clock( ) );
 			rig.load( "sp_a1_intro3" );
 			rig.start( 100 );
 			rig.m_timer.split( "Portal Entry", 300 );
 			rig.m_timer.split( "Portal Passthrough", 400 );
 			rig.stop( 568, 468, true );
-			index_demo( rig.m_store, "sp_a1_intro3_20261201-113522_7-80.dem", rig_t::fixed_clock( ), true );
+			index_demo( rig.m_store, "sp_a1_intro3_20261201-113522_7-80.dem", "sp_a1_intro3", 468, fixed_clock( ), true );
 			if( !( rig.m_timer.saved( ) ) )
 				return false;
 
-			// cached_response returns once every queued write has landed.
-			std::string  body;
-			std::int64_t fetched_at{ };
-			rig.m_store.cached_response( "flush", body, fetched_at );
+			flush( rig.m_store );
 
 			char              line[ 512 ]{ };
 			const std::size_t length = timer::format_history( rig.m_store, "sp_a1_intro3", line, sizeof( line ) );
@@ -803,9 +790,7 @@ namespace p2sr::tests {
 
 		// the history line of sp_a1_intro3, once every queued write has landed.
 		std::string history_line( Store& store ) {
-			std::string  body;
-			std::int64_t fetched_at{ };
-			store.cached_response( "flush", body, fetched_at );
+			flush( store );
 
 			char line[ 512 ]{ };
 			timer::format_history( store, "sp_a1_intro3", line, sizeof( line ) );
@@ -821,7 +806,7 @@ namespace p2sr::tests {
 			if( !store.open( folder.path( ) ) )
 				return false;
 
-			index_demo( store, "fullgame/sp/a_26-08/03_sp_a1_intro3.dem", 1000, true );
+			index_demo( store, "fullgame/sp/a_26-08/03_sp_a1_intro3.dem", "sp_a1_intro3", 468, 1000, true );
 			const std::string run_only = history_line( store );
 
 			// the chamber's PB and its demo, then the resets and another run's.
@@ -831,12 +816,12 @@ namespace p2sr::tests {
 			attempt.m_result = attempt_result_t::finished;
 			attempt.m_ticks  = 468;
 			store.record_attempt( attempt, nullptr, 0 );
-			index_demo( store, "pb.dem", 1001, true );
+			index_demo( store, "pb.dem", "sp_a1_intro3", 468, 1001, true );
 
 			for( int reset = 0; reset < 200; ++reset )
-				index_demo( store, "reset_" + std::to_string( reset ) + ".dem", 1002 + reset, false );
+				index_demo( store, "reset_" + std::to_string( reset ) + ".dem", "sp_a1_intro3", 468, 1002 + reset, false );
 
-			index_demo( store, "fullgame/sp/b_25-00/03_sp_a1_intro3.dem", 2000, true );
+			index_demo( store, "fullgame/sp/b_25-00/03_sp_a1_intro3.dem", "sp_a1_intro3", 468, 2000, true );
 			const std::string both = history_line( store );
 
 			const bool passed = run_only.find( "PB demo none" ) != std::string::npos &&

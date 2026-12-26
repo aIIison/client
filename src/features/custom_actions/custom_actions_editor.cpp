@@ -1,14 +1,12 @@
-// Custom actions' editor: an action's name, mode, key and steps, and the search that adds a
-// step.
 #include "custom_actions_page.h"
 
 #include "elements/number_steps.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
-#include <cstdio>
-#include <cstring>
 
+// Custom actions' editor: an action's name, mode, key and steps, and the search that adds a
+// step.
 namespace p2sr::custom_actions {
 	// -- the editor's controls --
 
@@ -174,14 +172,14 @@ namespace p2sr::custom_actions {
 		if( !m_remap_capture )
 			return false;
 
-		if( code == settings::key_escape ) {
+		if( code == sdk::KEY_ESCAPE ) {
 			end_remap( );
 			m_sources.m_ui->dirty_all( m_model );
 
 			return false;
 		}
 
-		const char* name = code != settings::key_none ? settings::key_display_name( code ) : nullptr;
+		const char* name = code != sdk::KEY_NONE ? settings::key_display_name( code ) : nullptr;
 		if( !name )
 			return false;
 

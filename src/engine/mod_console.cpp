@@ -149,7 +149,7 @@ namespace p2sr {
 		// "name" = "value" - help.
 		if( command.ArgC( ) < 2 ) {
 			const char* separator = cvar->m_help.empty( ) ? "" : " - ";
-			console_print( "\"%s\" = \"%s\"%s%s\n", cvar->m_name.c_str( ), cvar->m_value.c_str( ), separator,
+			console_print( "[p2sr] \"%s\" = \"%s\"%s%s\n", cvar->m_name.c_str( ), cvar->m_value.c_str( ), separator,
 			               cvar->m_help.c_str( ) );
 
 			return;

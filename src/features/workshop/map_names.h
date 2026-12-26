@@ -3,11 +3,11 @@
 #include <cstddef>
 #include <string>
 
+// the names Steam gave the workshop maps and their authors, for the screens that say which map it is. LocalMaps has them.
 namespace p2sr::workshop {
 	// room for the longest name Steam gives.
 	inline constexpr std::size_t max_shown_name{ 129 };
 
-	// the names Steam gave the workshop maps and their authors, for the screens that say which map it is. LocalMaps has them.
 	struct map_names_t {
 		// empty for a map without one; null: no map has one.
 		std::string ( *m_find )( void* context, const char* map ){ };

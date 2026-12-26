@@ -1,6 +1,7 @@
 // ui_sandbox: the client's UI in a plain window with fake data, so screens and HUD elements can be built without the
 // game (ui_sandbox --help lists its flags). same UiBackend and D3D9 render interface as in game, on the system's D3D9.
 
+#include "d3d9/d3d9_methods.h"
 #include "os.h"
 #include "sandbox_common.h"
 
@@ -10,8 +11,6 @@
 #include <cstdio>
 
 namespace {
-
-	using direct3d_create_fn_t = IDirect3D9*(WINAPI*)( UINT version );
 
 	bool g_resized{ };
 	bool g_quit{ };
@@ -60,7 +59,7 @@ namespace {
 	IDirect3D9* create_direct3d( ) {
 		void*      d3d9 = p2sr::os::load_library( "d3d9.dll" );
 		const auto create =
-		    reinterpret_cast< direct3d_create_fn_t >( p2sr::os::library_symbol( d3d9, "Direct3DCreate9" ) );
+		    reinterpret_cast< p2sr::sdk::d3d9::Direct3DCreate9_fn_t >( p2sr::os::library_symbol( d3d9, "Direct3DCreate9" ) );
 
 		return create ? create( D3D_SDK_VERSION ) : nullptr;
 	}

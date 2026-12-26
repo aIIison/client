@@ -114,7 +114,6 @@ namespace p2sr::tests {
 			};
 
 			// every row of the table is checked, and each wrong one named.
-			bool ok = true;
 
 			for( const auto& word : words ) {
 				const char* fell = partner_sync::fell_line( word.m_wait );
@@ -125,10 +124,11 @@ namespace p2sr::tests {
 				if( !same )
 					std::printf( "    words: %s\n", word.m_name );
 
-				ok = ok && same;
+				if( !same )
+					return false;
 			}
 
-			return ok;
+			return true;
 		}
 
 		// the line the partner says for a wait at a tick, if it says one.
@@ -169,23 +169,26 @@ namespace p2sr::tests {
 
 			// after a restart it may say it again.
 			lines.clear( );
-			bool ok = says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0;
+			if( !( says( 10, wait_t::way, true ) && std::strcmp( text, "Nova: Fell, you were in my way" ) == 0 ) )
+				return false;
 
 			// the chat shows it as the runner's own line.
 			for( const std::int32_t player : { 1, 2 } ) {
 				chat::History      history;
 				static chat::row_t row{ };
-				ok = ok &&
-				     chat::judge_line( player, 0, text, { chat::default_filter_flags, nullptr, 0 } ) ==
+				if( !( chat::judge_line( player, 0, text, { chat::default_filter_flags, nullptr, 0 } ) ==
 				         chat::verdict_t::shown &&
-				     history.add( text, player, 1.0, nullptr );
+				     history.add( text, player, 1.0, nullptr ) ) )
+					return false;
+
 				chat::make_row( history.newest( ), { }, row );
-				ok = ok && std::strcmp( row.m_name_before, "Nova" ) == 0 && row.m_player == player;
+				if( !( std::strcmp( row.m_name_before, "Nova" ) == 0 && row.m_player == player ) )
+					return false;
 			}
 
 			// without a name it is just the partner.
 			lines.clear( );
-			return ok && lines.say( "", wait_t::portal, true, text, sizeof( text ) ) &&
+			return lines.say( "", wait_t::portal, true, text, sizeof( text ) ) &&
 			       std::strcmp( text, "Partner: Fell, no portals" ) == 0;
 		}
 

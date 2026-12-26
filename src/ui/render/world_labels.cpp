@@ -35,10 +35,8 @@ namespace p2sr {
 		// the theme's colours (src/ui/theme/README.md), 0xAARRGGBB.
 		constexpr std::uint32_t hud_ground{ 0xCC0C0D0Fu };     // .bg-hud
 		constexpr std::uint32_t hairline{ 0x14FFFFFFu };       // a control's border
-		constexpr std::uint32_t text_colour{ 0xFFECEDEFu };    // .text
 		constexpr std::uint32_t strong_colour{ 0xFFFFFFFFu };  // .text-strong
 		constexpr std::uint32_t accent_soft{ 0x2E5B9DFFu };    // a selected background
-		constexpr std::uint32_t accent{ 0xFF5B9DFFu };         // focus
 		constexpr std::uint32_t leader_colour{ 0x66ECEDEFu };
 
 		// the atlas: a white block for flat shapes at its top left (so u and
@@ -270,11 +268,8 @@ namespace p2sr {
 	                        std::int32_t height ) {
 		// after a pause the fades go on as from one frame to the next.
 		const double now     = ui_clock( );
-		float        elapsed = static_cast< float >( now - m_last );
+		const float  elapsed = static_cast< float >( overlay::frame_seconds( now - m_last ) );
 		m_last               = now;
-
-		if( elapsed < 0.0f || elapsed > 0.25f )
-			elapsed = 1.0f / 60.0f;
 
 		if( !labels || count == 0 ) {
 			m_states.fill( { } );
@@ -282,7 +277,7 @@ namespace p2sr {
 		}
 
 		// 13 dp, never smaller than 11 pixels; the atlas follows the size.
-		const float dp     = height > 0 ? static_cast< float >( height ) / 900.0f : 1.0f;
+		const float dp     = overlay::dp( static_cast< float >( height ) );
 		const int   pixels = static_cast< int >( std::fmax( std::round( text_size * dp ), 11.0f ) );
 		if( !prepare( render, pixels ) )
 			return;
@@ -416,7 +411,7 @@ namespace p2sr {
 
 			const state_t* state   = layout.m_followed[ place ];
 			const float    opacity = state ? label.m_opacity * overlay::ease_out( state->m_shown ) : 0.0f;
-			if( opacity > 0.004f )
+			if( opacity > overlay::least_opacity )
 				add_label( sink, layout, place, opacity );
 		}
 
@@ -446,7 +441,7 @@ namespace p2sr {
 
 		// the pill, with the focus ring or a hairline around it.
 		const std::uint32_t   ground = label.m_focus ? overlay::over( accent_soft, hud_ground ) : hud_ground;
-		const std::uint32_t   border = label.m_focus ? accent : overlay::over( hairline, ground );
+		const std::uint32_t   border = label.m_focus ? overlay::accent : overlay::over( hairline, ground );
 		const float           weight = label.m_focus ? std::fmax( std::round( 1.5f * scale ), 1.0f ) : 1.0f;
 		overlay::edge_point_t outline[ overlay::rounded_points ];
 		overlay::rounded_outline( left, top, right, bottom, pill_radius * scale, outline );
@@ -460,7 +455,7 @@ namespace p2sr {
 			m_vertices[ vertex ].m_u = m_vertices[ vertex ].m_v = 0.0f;
 
 		add_text( sink, label.m_text, left + layout.m_padding + layout.m_dot + layout.m_gap, middle + m_baseline,
-		          scale_alpha( label.m_focus ? strong_colour : text_colour, opacity ) );
+		          scale_alpha( label.m_focus ? strong_colour : overlay::text, opacity ) );
 	}
 
 	void WorldLabels::add_text( overlay::triangle_sink_t& sink, const char* text, float pen, float baseline,

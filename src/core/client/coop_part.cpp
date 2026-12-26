@@ -16,11 +16,6 @@
 // Solo Co-op, the partner view, and the link to a partner's client.
 namespace p2sr {
 
-	namespace {
-		template < auto function >
-		constexpr auto link_callback = coop_callback< &CoopPart::m_coop_link, function >;
-	}
-
 	// -- Solo Co-op's Switch robot key --
 
 	void CoopPart::install_robot_switch( ) {
@@ -168,8 +163,8 @@ namespace p2sr {
 		EngineBridge& engine = m_client->game( ).m_engine;
 
 		// the bridge hands its lines to the link.
-		engine.set_coop_sync_listener( &coop::Link::sync_listener, &m_coop_link );
-		engine.set_coop_ask_listener( &coop::Link::ask_listener, &m_coop_link );
+		engine.set_coop_sync_listener( member_callback< &coop::Link::receive >, &m_coop_link );
+		engine.set_coop_ask_listener( member_callback< &coop::Link::receive_ask >, &m_coop_link );
 
 		connect_spawn_fix( );
 		connect_workshop_partner( );

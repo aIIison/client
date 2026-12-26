@@ -654,6 +654,8 @@ namespace p2sr::tests {
 			    { "p2sr_setting_toggle fullbright", "p2sr_toggle fullbright" },
 			    { "p2sr_setting_toggle slow_walk", "+p2sr_hold slow_walk" },
 			    { "+p2sr_setting_on feature_hud", "+p2sr_hold feature_hud" },
+			    { "r_intensity", "p2sr_intensity" },
+			    { "r_intensity 1.5", "p2sr_intensity 1.5" },
 
 			    // these have no other name.
 			    { "p2sr_practice slot_serial", "p2sr_practice slot_serial" },
@@ -747,11 +749,6 @@ namespace p2sr::tests {
 				return "+jump; +use";
 
 			return code == 21 ? "+duck" : "";
-		}
-
-		bool log_command( void* context, const char* command ) {
-			*static_cast< std::string* >( context ) += command;
-			return true;
 		}
 
 		// the releases the game leaves out when a key runs several

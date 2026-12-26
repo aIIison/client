@@ -75,8 +75,6 @@
 		}
 
 		.note {
-			font-size: 13dp;
-			color: #868C96;
 			padding: 0dp 9dp;
 		}
 
@@ -142,6 +140,7 @@
 			border: 1dp #FFFFFF00;
 			font-size: 14dp;
 			color: #B4B9C1;
+			transition: background-color border-color 0.12s quadratic-out;
 		}
 
 		/* no place of its own in the row. */
@@ -173,11 +172,6 @@
 
 		.confirm {
 			flex-shrink: 0;
-			gap: 12dp;
-			padding: 16dp;
-			border-radius: 6dp;
-			border: 1dp #FF5C5C59;
-			background-color: #FF5C5C14;
 		}
 
 		.download-fill {

@@ -35,6 +35,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 if (-not $Demos -or -not (Test-Path -LiteralPath $Demos)) {
     Write-Error 'no demo folder: pass -Demos or set P2SR_TEST_DEMOS' -ErrorAction Continue; exit 2
@@ -62,11 +63,6 @@ function Find-Line([string[]]$lines, [string]$pattern, [int]$from) {
         if ($match.Success) { return @{ Index = $index; Match = $match } }
     }
     return $null
-}
-
-function Test-Check([string]$name, [bool]$ok, [string]$detail) {
-    Write-Host "  $(if ($ok) { 'pass' } else { 'FAIL' }): $name$(if ($detail) { " ($detail)" })"
-    if (-not $ok) { $script:failed = $true }
 }
 
 # a player's place at each p2sr_debug_drive line from $from on.
@@ -107,14 +103,14 @@ foreach ($scenario in $scenarios.Keys) {
     $lines |
         Where-Object { $_ -match 'recorded_partner|test teleport|run finished' } |
         Set-Content -LiteralPath (Join-Path $Out "$scenario.log") -Encoding UTF8
-    Test-Check 'the run ended with its script' $ran ''
+    Test-Reading 'the run ended with its script' $ran ''
 
     # each scenario's own checks.
     if ($scenario -eq 'in_the_way') {
         $put = Find-Line $lines 'test teleport: moved' 0
         $from = if ($put) { $put.Index } else { $lines.Count }
         $stand = Find-Line $lines 'recorded_partner: its body stands at track tick (\d+) .*: runner' $from
-        Test-Check 'its body stands against the player' (
+        Test-Reading 'its body stands against the player' (
             $null -ne $stand
         ) $(
             if ($stand) { "track tick $($stand.Match.Groups[1].Value)" }
@@ -127,7 +123,7 @@ foreach ($scenario in $scenarios.Keys) {
                 $apart = @(0..2 | ForEach-Object { [math]::Abs($blue[$index][$_] - $orange[$index][$_]) })
                 if ($apart[0] -lt 31.9 -and $apart[1] -lt 31.9 -and $apart[2] -lt 71.9) { $index }
             })
-        Test-Check 'the boxes never overlap' (
+        Test-Reading 'the boxes never overlap' (
             $blue.Count -gt 0 -and $inside.Count -eq 0
         ) "$($inside.Count) of $($blue.Count) places"
         $on = if ($stand) {
@@ -135,21 +131,21 @@ foreach ($scenario in $scenarios.Keys) {
         } else {
             $null
         }
-        Test-Check 'goes on once the player is away' (
+        Test-Reading 'goes on once the player is away' (
             $null -ne $on
         ) $(
             if ($on) { "after $($on.Match.Groups[1].Value) ticks" }
         )
         $portals = if ($on) { Find-Line $lines 'partner body: stands \(portals\)' $on.Index } else { $null }
-        Test-Check 'then stands for the portals for good' ($null -ne $portals) ''
+        Test-Reading 'then stands for the portals for good' ($null -ne $portals) ''
 
         # the airlock is past the pair, at 128 up.
-        Test-Check 'on the floor, short of the airlock' (
+        Test-Reading 'on the floor, short of the airlock' (
             $blue.Count -gt 0 -and [math]::Abs($blue[-1][2]) -lt 1
         ) "at $($blue[-1] -join ' ')"
     } elseif ($scenario -eq 'no_shot') {
         $released = Find-Line $lines 'recorded_partner: its body is released at track tick (\d+) .*: portals' 0
-        Test-Check 'released in its jump' (
+        Test-Reading 'released in its jump' (
             $null -ne $released
         ) $(
             if ($released) { "track tick $($released.Match.Groups[1].Value)" }
@@ -162,24 +158,24 @@ foreach ($scenario in $scenarios.Keys) {
         )
         $first = [array]::IndexOf($status, 'released (portals)')
         $after = if ($first -ge 0) { @($status[$first..($status.Count - 1)] | Select-Object -Unique) } else { @() }
-        Test-Check 'the status says so to the end' ($after.Count -eq 1) ($after -join ', ')
+        Test-Reading 'the status says so to the end' ($after.Count -eq 1) ($after -join ', ')
         $places = @(Get-Places $lines 0 0)
-        Test-Check 'at rest where it fell' (
+        Test-Reading 'at rest where it fell' (
             $places.Count -gt 5 -and ($places[-1] -join ' ') -eq ($places[-5] -join ' ')
         ) "at $($places[-1] -join ' ')"
 
         # the floor it took off from is at -192.
         $under = @($places | Where-Object { $_[2] -lt -193 })
-        Test-Check 'never in the floor' ($released -and $under.Count -eq 0) "$($under.Count) places"
+        Test-Reading 'never in the floor' ($released -and $under.Count -eq 0) "$($under.Count) places"
     } else {
         $stand = Find-Line $lines 'recorded_partner: its body stands at track tick 726 \(server tick \d+\): sync' 0
-        Test-Check "waits at 726 for the player's jump" ($null -ne $stand) ''
+        Test-Reading "waits at 726 for the player's jump" ($null -ne $stand) ''
         $on = if ($stand) {
             Find-Line $lines 'recorded_partner: its body goes on from track tick 726 after (\d+) ticks \(sync\)' $stand.Index
         } else {
             $null
         }
-        Test-Check 'goes on with the player' ($null -ne $on) $(if ($on) { "after $($on.Match.Groups[1].Value) ticks" })
+        Test-Reading 'goes on with the player' ($null -ne $on) $(if ($on) { "after $($on.Match.Groups[1].Value) ticks" })
     }
     Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Continue
 }

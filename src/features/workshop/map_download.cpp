@@ -102,7 +102,7 @@ namespace p2sr::workshop {
 	bool MapDownload::start( const map_t& map ) {
 		const bool drops = m_step == step_t::dropping || m_step == step_t::dropped;
 		const bool free  = m_step == step_t::idle || ( drops && !m_again );
-		if( !free || !map.m_id || map.m_id == sdk::no_ugc_handle || !storage( ) || !m_worker.start( ) )
+		if( !free || !map.m_id || map.m_id == sdk::k_UGCHandleInvalid || !storage( ) || !m_worker.start( ) )
 			return false;
 
 		// a map the game couldn't open isn't worth the wait.
@@ -230,7 +230,7 @@ namespace p2sr::workshop {
 
 	// Steam's answer. what follows waits for the next frame: Steam takes the call off its list only after this.
 	void MapDownload::on_answer( const result_t* answer ) {
-		m_answered_well = answer && answer->m_eResult == sdk::result_ok;
+		m_answered_well = answer && answer->m_eResult == sdk::k_EResultOK;
 
 		switch( m_step ) {
 		case step_t::fetching:
@@ -322,7 +322,7 @@ namespace p2sr::workshop {
 		// Steam's own copy isn't needed any more.
 		if( sdk::ISteamRemoteStorage* const steam = storage( ) ) {
 			char none{ };
-			( *m_steam.m_read )( steam, m_map.m_id, &none, 0, 0, sdk::ugc_read_close );
+			( *m_steam.m_read )( steam, m_map.m_id, &none, 0, 0, sdk::k_EUGCRead_Close );
 		}
 
 		finished_file_t file;
@@ -375,13 +375,13 @@ namespace p2sr::workshop {
 
 	// -- the worker --
 
-	void MapDownload::post( work_t work, finished_file_t file ) {
+	void MapDownload::post( work_fn_t work, finished_file_t file ) {
 		m_worker.post( [ this, work, file = std::move( file ), job = ++m_job ] { answer( job, work( file ) ); } );
 	}
 
 	// on the worker.
 	void MapDownload::answer( std::uint32_t job, const char* problem ) {
-		std::lock_guard< std::mutex > lock{ m_mutex };
+		const std::lock_guard lock{ m_mutex };
 		m_done_job     = job;
 		m_done_problem = problem;
 		m_done         = true;
@@ -414,7 +414,7 @@ namespace p2sr::workshop {
 		if( !m_done )
 			return false;
 
-		std::lock_guard< std::mutex > lock{ m_mutex };
+		const std::lock_guard lock{ m_mutex };
 		m_done  = false;
 		problem = m_done_problem;
 

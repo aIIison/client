@@ -26,11 +26,12 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 . (Join-Path $repo 'scripts/lib/frame_ticks.ps1')
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 
 $lines = @('p2sr_wait 30', 'engine_no_focus_sleep 0', 'p2sr_mode practice')
 if ($NoMemory) { $lines += 'p2sr_test_no_memory' }
 $lines += "p2sr_practice_start $Map cm", 'p2sr_wait_event level_start 180'
-$lines += $FrameTicksLines + 'p2sr_debug_events 1'
+$lines += $frameTicksLines + 'p2sr_debug_events 1'
 
 # the pause menu fetches the WR's demo and reads its points.
 $lines += 'p2sr_wait_seconds 5', 'gameui_activate', 'p2sr_wait_seconds 20', 'gameui_hide', 'p2sr_wait 30'
@@ -54,9 +55,6 @@ $lines += @('p2sr_wait_seconds 12', 'echo OTHER again', 'p2sr_takeover') + $wait
 $lines += 'echo DONE', 'p2sr_status', 'p2sr_pass'
 
 $failed = $false
-function Test-Check([string]$Name, [bool]$Passed, [string]$Detail) {
-    if ($Passed) { Write-Host "ok: $Name" } else { Write-Host "FAIL: $Name ($Detail)"; $script:failed = $true }
-}
 
 # what the log has between an echoed marker and the next one: its handover, and whether the chamber loaded.
 function Read-Attempt([string[]]$Log, [string]$Marker) {
@@ -104,8 +102,8 @@ function Test-OneMoment([string[]]$Handovers) {
     if ($places.Count -eq 0 -or $ticks.Count -ne $places.Count) { return $false }
 
     $range = $ticks | Measure-Object -Minimum -Maximum
-    $one_place = @($ticks | Select-Object -Unique).Count -eq $ticks.Count
-    return $one_place -and $range.Maximum - $range.Minimum -lt $frame
+    $onePlace = @($ticks | Select-Object -Unique).Count -eq $ticks.Count
+    return $onePlace -and $range.Maximum - $range.Minimum -lt $frame
 }
 
 $frame = Get-FrameTicks $log

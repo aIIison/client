@@ -27,7 +27,7 @@ namespace p2sr::recorded_partner {
 	inline constexpr float own_reach{ 512.0f };
 
 	// the edicts looked through for it.
-	inline constexpr std::int32_t max_entity_index{ demos::max_entities };
+	inline constexpr std::int32_t max_entity_index{ sdk::MAX_EDICTS };
 
 	// one of our server's entities by index; false for none.
 	using entity_fn_t = bool ( * )( void* context, std::int32_t index, server_entity_t& entity );

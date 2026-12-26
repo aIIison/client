@@ -76,7 +76,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 ### IInputSystem::GetAttachedWindow (slot 41)
 
 - **Declared in:** `src/source_sdk/inputsystem/input_system.h` has the field,
-  `InputSystemMouse::m_hAttachedWnd` (`+0x990`). The function isn't declared: nothing calls it.
+  `CInputSystem::m_hAttachedWnd` (`+0x990`). The function isn't declared: nothing calls it.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `GetAttachedWindow`, `0x10001360` (RVA `0x1360`): `mov eax, [ecx+0x990] ; ret`.
 - **Used by:** `RawMouse::game_window` reads the field; the thread posts the legacy messages
@@ -96,7 +96,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 ### IInputSystem::SetCursorIcon (slot 44)
 
 - **Declared in:** `src/source_sdk/inputsystem/input_system.h` has the field,
-  `InputSystemMouse::m_hCursor` (`+0x3e60`), and not the function.
+  `CInputSystem::m_hCursor` (`+0x3e60`), and not the function.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `SetCursorIcon(HCURSOR)`, `0x100019f0` (RVA `0x19f0`): stores the cursor at
   `+0x3e60` and calls `SetCursor`. The input stack (`0x100010b0`) calls it with 0 when the cursor
@@ -117,7 +117,7 @@ REA `read_bytes`, evidence `ev_0a96df759129`) are `0x100014d0 0x10001520 0x10002
 ### IInputSystem::SetMouseCapture (slot 46)
 
 - **Declared in:** `src/source_sdk/inputsystem/input_system.h` has the field,
-  `InputSystemMouse::m_hCaptureWnd` (`+0x3dc4`), and not the function.
+  `CInputSystem::m_hCaptureWnd` (`+0x3dc4`), and not the function.
 - **Module:** `inputsystem.dll` (Windows).
 - **Function:** `SetMouseCapture(HWND)`, `0x10001a30` (RVA `0x1a30`): compares and stores the
   window at `+0x3dc4`; `SetCapture` only when the game's window is in the foreground,

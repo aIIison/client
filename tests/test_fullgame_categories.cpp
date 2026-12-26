@@ -140,46 +140,46 @@ namespace p2sr::tests {
 		};
 
 		// one row per category.
-		using kind    = fullgame::rule_kind_t;
-		using session = fullgame::session_t;
+		using kind_t    = fullgame::rule_kind_t;
+		using session_t = fullgame::session_t;
 		constexpr category_row_t category_rows[]{
-		    { "sp", kind::entity, "sp_a1_intro1", 0, kind::entity, "sp_a4_finale4", "@glados", session::single_player },
-		    { "sp_ch1", kind::entity, "sp_a1_intro1", 0, kind::end, "sp_a2_intro", nullptr, session::single_player },
-		    { "sp_ch2", kind::load, "sp_a2_laser_intro", 0, kind::end, "sp_a2_fizzler_intro", nullptr,
-		      session::single_player },
-		    { "sp_ch3", kind::load, "sp_a2_sphere_peek", 0, kind::end, "sp_a2_pull_the_rug", nullptr,
-		      session::single_player },
-		    { "sp_ch4", kind::load, "sp_a2_column_blocker", 0, kind::end, "sp_a2_bts2", nullptr,
-		      session::single_player },
-		    { "sp_ch5", kind::load, "sp_a2_bts3", 0, kind::end, "sp_a2_core", nullptr, session::single_player },
-		    { "sp_ch6", kind::load, "sp_a3_01", 4666, kind::end, "sp_a3_transition01", nullptr,
-		      session::single_player },
-		    { "sp_ch7", kind::load, "sp_a3_speed_ramp", 0, kind::end, "sp_a3_end", nullptr, session::single_player },
-		    { "sp_ch8", kind::load, "sp_a4_intro", 0, kind::end, "sp_a4_jump_polarity", nullptr,
-		      session::single_player },
-		    { "sp_ch9", kind::load, "sp_a4_finale1", 0, kind::entity, "sp_a4_finale4", "@glados",
-		      session::single_player },
-		    { "coop_amc", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro",
-		      "vault-movie_outro", session::coop },
-		    { "coop_any", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro",
-		      "vault-movie_outro", session::coop },
-		    { "solo", kind::entity, "mp_coop_start", 0, kind::entity, "mp_coop_paint_longjump_intro",
-		      "vault-movie_outro", session::splitscreen },
-		    { "coop_c1", kind::load, "mp_coop_doors", 0, kind::end, "mp_coop_teambts", nullptr, session::coop },
-		    { "coop_c2", kind::load, "mp_coop_fling_3", 0, kind::end, "mp_coop_fan", nullptr, session::coop },
-		    { "coop_c3", kind::load, "mp_coop_wall_intro", 0, kind::end, "mp_coop_wall_5", nullptr, session::coop },
-		    { "coop_c4", kind::load, "mp_coop_tbeam_redirect", 0, kind::end, "mp_coop_tbeam_end", nullptr,
-		      session::coop },
-		    { "coop_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro",
-		      "vault-movie_outro", session::coop },
-		    { "coop_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box", "movie_outro",
-		      session::coop },
-		    { "solo_c3", kind::load, "mp_coop_wall_intro", 0, kind::end, "mp_coop_wall_5", nullptr,
-		      session::splitscreen },
-		    { "solo_c5", kind::load, "mp_coop_paint_come_along", 0, kind::entity, "mp_coop_paint_longjump_intro",
-		      "vault-movie_outro", session::splitscreen },
-		    { "solo_c6", kind::load, "mp_coop_separation_1", 0, kind::entity, "mp_coop_paint_crazy_box", "movie_outro",
-		      session::splitscreen },
+		    { "sp", kind_t::entity, "sp_a1_intro1", 0, kind_t::entity, "sp_a4_finale4", "@glados", session_t::single_player },
+		    { "sp_ch1", kind_t::entity, "sp_a1_intro1", 0, kind_t::end, "sp_a2_intro", nullptr, session_t::single_player },
+		    { "sp_ch2", kind_t::load, "sp_a2_laser_intro", 0, kind_t::end, "sp_a2_fizzler_intro", nullptr,
+		      session_t::single_player },
+		    { "sp_ch3", kind_t::load, "sp_a2_sphere_peek", 0, kind_t::end, "sp_a2_pull_the_rug", nullptr,
+		      session_t::single_player },
+		    { "sp_ch4", kind_t::load, "sp_a2_column_blocker", 0, kind_t::end, "sp_a2_bts2", nullptr,
+		      session_t::single_player },
+		    { "sp_ch5", kind_t::load, "sp_a2_bts3", 0, kind_t::end, "sp_a2_core", nullptr, session_t::single_player },
+		    { "sp_ch6", kind_t::load, "sp_a3_01", 4666, kind_t::end, "sp_a3_transition01", nullptr,
+		      session_t::single_player },
+		    { "sp_ch7", kind_t::load, "sp_a3_speed_ramp", 0, kind_t::end, "sp_a3_end", nullptr, session_t::single_player },
+		    { "sp_ch8", kind_t::load, "sp_a4_intro", 0, kind_t::end, "sp_a4_jump_polarity", nullptr,
+		      session_t::single_player },
+		    { "sp_ch9", kind_t::load, "sp_a4_finale1", 0, kind_t::entity, "sp_a4_finale4", "@glados",
+		      session_t::single_player },
+		    { "coop_amc", kind_t::entity, "mp_coop_start", 0, kind_t::entity, "mp_coop_paint_longjump_intro",
+		      "vault-movie_outro", session_t::coop },
+		    { "coop_any", kind_t::entity, "mp_coop_start", 0, kind_t::entity, "mp_coop_paint_longjump_intro",
+		      "vault-movie_outro", session_t::coop },
+		    { "solo", kind_t::entity, "mp_coop_start", 0, kind_t::entity, "mp_coop_paint_longjump_intro",
+		      "vault-movie_outro", session_t::splitscreen },
+		    { "coop_c1", kind_t::load, "mp_coop_doors", 0, kind_t::end, "mp_coop_teambts", nullptr, session_t::coop },
+		    { "coop_c2", kind_t::load, "mp_coop_fling_3", 0, kind_t::end, "mp_coop_fan", nullptr, session_t::coop },
+		    { "coop_c3", kind_t::load, "mp_coop_wall_intro", 0, kind_t::end, "mp_coop_wall_5", nullptr, session_t::coop },
+		    { "coop_c4", kind_t::load, "mp_coop_tbeam_redirect", 0, kind_t::end, "mp_coop_tbeam_end", nullptr,
+		      session_t::coop },
+		    { "coop_c5", kind_t::load, "mp_coop_paint_come_along", 0, kind_t::entity, "mp_coop_paint_longjump_intro",
+		      "vault-movie_outro", session_t::coop },
+		    { "coop_c6", kind_t::load, "mp_coop_separation_1", 0, kind_t::entity, "mp_coop_paint_crazy_box", "movie_outro",
+		      session_t::coop },
+		    { "solo_c3", kind_t::load, "mp_coop_wall_intro", 0, kind_t::end, "mp_coop_wall_5", nullptr,
+		      session_t::splitscreen },
+		    { "solo_c5", kind_t::load, "mp_coop_paint_come_along", 0, kind_t::entity, "mp_coop_paint_longjump_intro",
+		      "vault-movie_outro", session_t::splitscreen },
+		    { "solo_c6", kind_t::load, "mp_coop_separation_1", 0, kind_t::entity, "mp_coop_paint_crazy_box", "movie_outro",
+		      session_t::splitscreen },
 		};
 
 		// true when the category is in the table as the row says; says what isn't.
@@ -200,7 +200,7 @@ namespace p2sr::tests {
 			                     std::strcmp( end.m_map, row.m_end_map ) == 0 &&
 			                     ( !row.m_end_target || std::strcmp( end.m_target_name, row.m_end_target ) == 0 ) &&
 			                     category->m_session == row.m_session &&
-			                     category->m_coop == ( row.m_session != session::single_player );
+			                     category->m_coop == ( row.m_session != session_t::single_player );
 			if( !matches ) {
 				std::printf( "  %s doesn't match the table\n", row.m_id );
 				return false;
@@ -296,14 +296,14 @@ namespace p2sr::tests {
 			// what the rows don't show: solo, store keys, SLA chapters and valid rules.
 			const bool  solo   = solo_timed_like_coop( );
 			const bool  keys   = store_keys_kept( );
-			const bool  sla_ok = sla_chapters_experimental( );
+			const bool  sla_holds = sla_chapters_experimental( );
 			std::string error;
 			const bool  valid = rules_valid( error );
 
-			if( !( solo && keys && sla_ok && valid ) )
-				std::printf( "  solo=%d keys=%d sla=%d valid=%d %s\n", solo, keys, sla_ok, valid, error.c_str( ) );
+			if( !( solo && keys && sla_holds && valid ) )
+				std::printf( "  solo=%d keys=%d sla=%d valid=%d %s\n", solo, keys, sla_holds, valid, error.c_str( ) );
 
-			return solo && keys && sla_ok && valid;
+			return solo && keys && sla_holds && valid;
 		}
 
 		// each start, in a full game and in a chapter: only its own input starts the run, at its time.
@@ -827,11 +827,6 @@ namespace p2sr::tests {
 			return setup.m_betsrighter == betsrighter && setup.m_fly == fly;
 		}
 
-		// the category by its id, the experimental ones included.
-		const fullgame::category_t* any_category( const char* id ) {
-			return fullgame::find_category( id, true );
-		}
-
 		// which chapters get which setups, and the store key of each
 		// variant.
 		bool test_chapter_setups( ) {
@@ -887,7 +882,7 @@ namespace p2sr::tests {
 			if( !config.load( folder.path( ) ) || !rig.m_store.open( folder.path( ) ) )
 				return false;
 
-			fullgame::fullgame_sources_t sources{ &rig.m_events, &rig.m_store, &config, &fullgame_rig_t::fixed_clock };
+			fullgame::fullgame_sources_t sources{ &rig.m_events, &rig.m_store, &config, &fixed_clock };
 			sources.m_give_setup = &take_setup;
 
 			sources.m_give_context          = &given;
@@ -949,7 +944,7 @@ namespace p2sr::tests {
 			std::vector< fullgame::chapter_setup_t > given;
 			fullgame_rig_t                           rig;
 
-			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, nullptr, &fullgame_rig_t::fixed_clock };
+			fullgame::fullgame_sources_t sources{ &rig.m_events, nullptr, nullptr, &fixed_clock };
 			sources.m_state        = &rig.m_state;
 			sources.m_give_setup   = &take_setup;
 			sources.m_give_context = &given;

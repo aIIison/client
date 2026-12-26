@@ -15,6 +15,7 @@
 #include "store.h"
 #include "test_support.h"
 #include "tests.h"
+#include "ticks.h"
 #include "ui.h"
 #include "update_check/semver.h"
 #include "version.h"
@@ -34,6 +35,7 @@ namespace p2sr::tests {
 		using run_mode::level_class;
 		using run_mode::make_badge;
 		using run_mode::parse_mode;
+		using run_mode::reason_bit;
 		using run_mode::reason_t;
 		using run_mode::reason_text;
 		using run_mode::require_practice;
@@ -43,11 +45,6 @@ namespace p2sr::tests {
 
 		bool shows_legal( const badge_t& badge ) {
 			return shows( badge, badge_level_t::legal, "Run \xC2\xB7 legal" );
-		}
-
-		// a yes / no source that reads the bool it was given.
-		bool read_flag( void* context ) {
-			return *static_cast< bool* >( context );
 		}
 
 		// the game's own settings (sv_cheats, host_timescale, plugins) and what each makes of the badge.
@@ -98,7 +95,7 @@ namespace p2sr::tests {
 		// keep a run from being stored.
 		bool shows_earlier_practice( const badge_t& badge ) {
 			return shows_not_legal( badge ) &&
-			       badge.m_reasons == 1u << static_cast< std::uint32_t >( reason_t::practice_earlier ) &&
+			       badge.m_reasons == reason_bit( reason_t::practice_earlier ) &&
 			       counting_reasons( badge.m_reasons ) == 0;
 		}
 
@@ -218,7 +215,7 @@ namespace p2sr::tests {
 
 			if( !shows( both, badge_level_t::unverified, "Run \xC2\xB7 unverified" ) || !both.has( reason_t::mods ) ||
 			    !both.has( reason_t::modpacks ) ||
-			    counting_reasons( both.m_reasons ) != ( 1u << static_cast< std::uint32_t >( reason_t::mods ) ) )
+			    counting_reasons( both.m_reasons ) != reason_bit( reason_t::mods ) )
 				return false;
 
 			// with cheats on the run is not legal whatever the modpack.
@@ -289,7 +286,7 @@ namespace p2sr::tests {
 			rig.m_run_mode.set_unapproved_modpack( "textures" );
 
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 
 			if( rig.m_badges != unmounted + 1 ||
 			    !shows( rig.m_run_mode.badge( ), badge_level_t::unverified, "Run \xC2\xB7 unverified modpack" ) ||
@@ -303,7 +300,7 @@ namespace p2sr::tests {
 
 		// unverified for the content mod alone, which doesn't keep the run from counting.
 		bool marked_by_content( const badge_t& badge ) {
-			return badge.m_reasons == ( 1u << static_cast< std::uint32_t >( reason_t::content_mods ) ) &&
+			return badge.m_reasons == reason_bit( reason_t::content_mods ) &&
 			       counting_reasons( badge.m_reasons ) == 0 &&
 			       shows( badge, badge_level_t::unverified, "Run \xC2\xB7 unverified mods" );
 		}
@@ -477,7 +474,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_start );
 			blink( rig, cheats );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const bool remembered = shows_not_legal( badge ) && badge.has( reason_t::cheats_earlier ) &&
 			                        !badge.has( reason_t::cheats ) && counting_reasons( badge.m_reasons ) != 0 &&
 			                        status.find( "sv_cheats was on in this run" ) != std::string::npos;
@@ -499,7 +496,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( cm_start );
 			blink( rig, timescale );
 			rig.m_events.dispatch(
-			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, default_interval_per_tick, 100.0 / 60.0 } );
 			const bool finished = shows_not_legal( badge ) && badge.has( reason_t::timescale_earlier );
 			rig.m_events.dispatch( cm_start );
 			const bool started = shows_legal( badge );
@@ -507,7 +504,7 @@ namespace p2sr::tests {
 			// a map loaded after a finish forgets it.
 			blink( rig, cheats );
 			rig.m_events.dispatch(
-			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, default_interval_per_tick, 100.0 / 60.0 } );
 			rig.m_events.dispatch( map_loaded_event_t{ "sp_a1_intro4" } );
 			const bool loaded = shows_legal( badge );
 
@@ -672,7 +669,7 @@ namespace p2sr::tests {
 
 			visit_practice( rig );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const bool after = shows_earlier_practice( badge ) &&
 			                   status.find( "Practice was on during this run" ) != std::string::npos;
 
@@ -704,7 +701,7 @@ namespace p2sr::tests {
 			rig.frames( 3 );
 			const bool map = shows_earlier_practice( badge );
 
-			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			rig.m_events.dispatch( timer_finish_event_t{ timer_kind_t::fullgame, 100, default_interval_per_tick, 100.0 / 60.0 } );
 			const bool finished = shows_earlier_practice( badge );
 			rig.m_events.dispatch( start );
 			const bool next = shows_legal( badge );
@@ -783,7 +780,7 @@ namespace p2sr::tests {
 			rig.m_events.dispatch( attempt );
 			visit_practice( rig );
 			rig.m_events.dispatch(
-			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, 1.0f / 60.0f, 100.0 / 60.0 } );
+			    timer_finish_event_t{ timer_kind_t::challenge_mode, 100, default_interval_per_tick, 100.0 / 60.0 } );
 			const bool finished = shows_earlier_practice( badge );
 			go_to( rig, "sp_a1_intro4", true );
 			const bool next = shows_legal( badge );
@@ -864,16 +861,16 @@ namespace p2sr::tests {
 
 			// switch to practice, ask, two wrong forms, and back.
 			std::string practice;
-			rig.m_run_mode.mode_command( 2, "practice", &add_line, &practice );
+			rig.m_run_mode.mode_command( 2, "practice", &append_line, &practice );
 			std::string current;
-			rig.m_run_mode.mode_command( 1, "", &add_line, &current );
+			rig.m_run_mode.mode_command( 1, "", &append_line, &current );
 			std::string wrong;
-			rig.m_run_mode.mode_command( 2, "walk", &add_line, &wrong );
+			rig.m_run_mode.mode_command( 2, "walk", &append_line, &wrong );
 			std::string extra;
-			rig.m_run_mode.mode_command( 3, "run", &add_line, &extra );
+			rig.m_run_mode.mode_command( 3, "run", &append_line, &extra );
 			const bool  stayed = rig.m_run_mode.badge( ).m_level == badge_level_t::practice;
 			std::string run;
-			rig.m_run_mode.mode_command( 2, "run", &add_line, &run );
+			rig.m_run_mode.mode_command( 2, "run", &append_line, &run );
 
 			const char* usage = "[p2sr] usage: p2sr_mode run|practice\n";
 
@@ -949,7 +946,7 @@ namespace p2sr::tests {
 
 			rig.m_run_mode.set_test_mode( true );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 			const bool tested = rig.m_run_mode.test_mode( ) &&
 			                    shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			                    status.find( "Test mode: started with -p2sr_test" ) != std::string::npos;
@@ -988,7 +985,7 @@ namespace p2sr::tests {
 
 			rig.m_run_mode.set_development_build( true );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 
 			return pure && shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			       status.find( "Development build" ) != std::string::npos;
@@ -1034,7 +1031,7 @@ namespace p2sr::tests {
 
 			rig.m_run_mode.set_instant_savestates( true, true );
 			std::string status;
-			rig.m_run_mode.print_status( &add_line, &status );
+			rig.m_run_mode.print_status( &append_line, &status );
 
 			return badges && offered &&
 			       shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
@@ -1051,7 +1048,7 @@ namespace p2sr::tests {
 				return false;
 
 			std::string status;
-			client.print_status( &add_line, &status );
+			client.print_status( &append_line, &status );
 
 			return status.find( "[p2sr]   instant savestates: off this start" ) != std::string::npos &&
 			       status.find( "none of their hooks is installed" ) != std::string::npos &&
@@ -1071,13 +1068,13 @@ namespace p2sr::tests {
 			rig.m_state.m_challenge_mode = true;
 			rig.frames( 1 );
 			std::string printed;
-			const bool  refused = !rig.m_run_mode.allow_development( "p2sr_debug_draw", &add_line, &printed ) &&
+			const bool  refused = !rig.m_run_mode.allow_development( "p2sr_debug_draw", &append_line, &printed ) &&
 			                     printed == "[p2sr] p2sr_debug_draw is a development command and is off in run mode; "
 			                                "switch with Run / Practice in the pause menu\n" &&
 			                     shows( rig.m_run_mode.badge( ), badge_level_t::not_legal, "Run \xC2\xB7 not legal" ) &&
 			                     rig.m_run_mode.badge( ).has( reason_t::development ) &&
 			                     rig.m_run_mode.badge( ).m_reasons ==
-			                         ( 1u << static_cast< std::uint32_t >( reason_t::development ) );
+			                         reason_bit( reason_t::development );
 
 			// the next attempt starts afresh.
 			rig.m_events.dispatch( timer_start_event_t{ timer_kind_t::challenge_mode, "sp_a1_intro3", "cm", 0 } );
@@ -1086,7 +1083,7 @@ namespace p2sr::tests {
 			// practice: it acts, nothing printed.
 			rig.m_run_mode.update( run_mode_t::practice, rig.m_values, rig.m_available );
 			printed.clear( );
-			const bool acts = rig.m_run_mode.allow_development( "p2sr_debug_draw", &add_line, &printed ) &&
+			const bool acts = rig.m_run_mode.allow_development( "p2sr_debug_draw", &append_line, &printed ) &&
 			                  printed.empty( );
 
 			// still on as Run mode begins, and through a new attempt, until off.
@@ -1126,29 +1123,29 @@ namespace p2sr::tests {
 		// what prints live gameplay says only that it is off, asked or told to act.
 		bool readouts_refused( ) {
 			using commands_t = DebugCommands;
-			return printed_by( &commands_t::EventsCommand, { "", "1" } ) == refusal( "p2sr_debug_events" ) &&
-			       printed_by( &commands_t::PauseTraceCommand, { "" } ) == refusal( "p2sr_debug_pause_trace" ) &&
-			       printed_by( &commands_t::ProjectCommand, { "" } ) == refusal( "p2sr_debug_project" ) &&
-			       printed_by( &commands_t::CoopCommand, { "" } ) == refusal( "p2sr_debug_coop" ) &&
-			       printed_by( &commands_t::DriveCommand, { "" } ) == refusal( "p2sr_debug_drive" ) &&
-			       printed_by( &commands_t::DriveCommand, { "", "0", "60" } ) == refusal( "p2sr_debug_drive" ) &&
-			       printed_by( &commands_t::ClientPlayerCommand, { "" } ) == refusal( "p2sr_debug_client_player" ) &&
-			       printed_by( &commands_t::ClientPlayerCommand, { "", "0" } ) == refusal( "p2sr_debug_client_player" );
+			return printed_by( &commands_t::events_command, { "", "1" } ) == refusal( "p2sr_debug_events" ) &&
+			       printed_by( &commands_t::pause_trace_command, { "" } ) == refusal( "p2sr_debug_pause_trace" ) &&
+			       printed_by( &commands_t::project_command, { "" } ) == refusal( "p2sr_debug_project" ) &&
+			       printed_by( &commands_t::coop_command, { "" } ) == refusal( "p2sr_debug_coop" ) &&
+			       printed_by( &commands_t::drive_command, { "" } ) == refusal( "p2sr_debug_drive" ) &&
+			       printed_by( &commands_t::drive_command, { "", "0", "60" } ) == refusal( "p2sr_debug_drive" ) &&
+			       printed_by( &commands_t::client_player_command, { "" } ) == refusal( "p2sr_debug_client_player" ) &&
+			       printed_by( &commands_t::client_player_command, { "", "0" } ) == refusal( "p2sr_debug_client_player" );
 		}
 
 		// turning something off says nothing of the player, and the client's settings still print.
 		bool settings_print( ) {
 			using commands_t = DebugCommands;
-			const bool off   = printed_by( &commands_t::EventsCommand, { "", "0" } ).empty( ) &&
-			                 printed_by( &commands_t::PauseTraceCommand, { "", "0" } ).empty( ) &&
-			                 printed_by( &commands_t::ClientPlayerCommand, { "", "-1" } ) ==
+			const bool off   = printed_by( &commands_t::events_command, { "", "0" } ).empty( ) &&
+			                 printed_by( &commands_t::pause_trace_command, { "", "0" } ).empty( ) &&
+			                 printed_by( &commands_t::client_player_command, { "", "-1" } ) ==
 			                     "[p2sr] p2sr_debug_client_player: off\n";
 
 			// this process has no game, so each answers that it found nothing.
 			return off &&
-			       printed_by( &commands_t::BindsCommand, { "" } ).find( "engine client" ) != std::string::npos &&
-			       printed_by( &commands_t::AliasCommand, { "", "a" } ).find( "no such alias" ) != std::string::npos &&
-			       printed_by( &commands_t::VideoModeCommand, { "" } ).find( "unknown" ) != std::string::npos;
+			       printed_by( &commands_t::binds_command, { "" } ).find( "engine client" ) != std::string::npos &&
+			       printed_by( &commands_t::alias_command, { "", "a" } ).find( "no such alias" ) != std::string::npos &&
+			       printed_by( &commands_t::video_mode_command, { "" } ).find( "unknown" ) != std::string::npos;
 		}
 
 		// practice prints; the switch to run mode ends both logs and the slot's reading, which has marked the run.
@@ -1157,12 +1154,12 @@ namespace p2sr::tests {
 			const std::size_t quiet = log_listeners( client );
 
 			client.set_mode( run_mode_t::practice );
-			const bool logs = printed_by( &commands_t::EventsCommand, { "", "2" } ).empty( ) &&
-			                  printed_by( &commands_t::PauseTraceCommand, { "", "1" } ).empty( ) &&
+			const bool logs = printed_by( &commands_t::events_command, { "", "2" } ).empty( ) &&
+			                  printed_by( &commands_t::pause_trace_command, { "", "1" } ).empty( ) &&
 			                  log_listeners( client ) == quiet + 3;
 			const bool prints =
-			    printed_by( &commands_t::DriveCommand, { "" } ).find( "player 1 known 0 at" ) != std::string::npos &&
-			    printed_by( &commands_t::ClientPlayerCommand, { "", "0" } ).find( "known 0 at" ) != std::string::npos;
+			    printed_by( &commands_t::drive_command, { "" } ).find( "player 1 known 0 at" ) != std::string::npos &&
+			    printed_by( &commands_t::client_player_command, { "", "0" } ).find( "known 0 at" ) != std::string::npos;
 
 			g_console.clear( );
 			client.set_mode( run_mode_t::run );
@@ -1170,7 +1167,7 @@ namespace p2sr::tests {
 			                   g_console == "[p2sr] run mode: what development commands left on is off\n";
 
 			std::string status;
-			client.print_status( &add_line, &status );
+			client.print_status( &append_line, &status );
 
 			return logs && prints && ended && status.find( reason_text( reason_t::development ) ) != std::string::npos;
 		}
@@ -1243,16 +1240,16 @@ namespace p2sr::tests {
 
 			console_connect( &keep_console );
 			const std::size_t quiet  = log_listeners( client );
-			const bool        prints = printed_by( &commands_t::EventsCommand, { "", "1" } ).empty( ) &&
+			const bool        prints = printed_by( &commands_t::events_command, { "", "1" } ).empty( ) &&
 			                    log_listeners( client ) == quiet + 1 &&
-			                    printed_by( &commands_t::DriveCommand, { "" } ).find( "known 0 at" ) !=
+			                    printed_by( &commands_t::drive_command, { "" } ).find( "known 0 at" ) !=
 			                        std::string::npos;
 			const bool refused =
-			    printed_by( &commands_t::DriveCommand, { "", "0", "60" } ) == refusal( "p2sr_debug_drive" ) &&
-			    printed_by( &commands_t::ClientPlayerCommand, { "", "0" } ) == refusal( "p2sr_debug_client_player" );
+			    printed_by( &commands_t::drive_command, { "", "0", "60" } ) == refusal( "p2sr_debug_drive" ) &&
+			    printed_by( &commands_t::client_player_command, { "", "0" } ) == refusal( "p2sr_debug_client_player" );
 
 			std::string status;
-			client.print_status( &add_line, &status );
+			client.print_status( &append_line, &status );
 			client.shutdown( );
 			console_connect( nullptr );
 
@@ -1298,7 +1295,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 100 } );
 			client.set_mode( run_mode_t::practice );
 			std::string status;
-			client.print_status( &add_line, &status );
+			client.print_status( &append_line, &status );
 			const bool listed = status.find( "[p2sr]   badge: Practice\n[p2sr]     - Practice mode" ) !=
 			                    std::string::npos;
 			client.set_mode( run_mode_t::run );
@@ -1319,7 +1316,7 @@ namespace p2sr::tests {
 			events.dispatch( cm_timer_start_event_t{ 2000 } );
 			events.dispatch( cm_timer_stop_event_t{ 2200, 200, true } );
 			std::string status;
-			client.print_status( &add_line, &status );
+			client.print_status( &append_line, &status );
 			return status.find( "sv_cheats or host_timescale can't be read" ) != std::string::npos &&
 			       status.find( "this attempt: sv_cheats and host_timescale couldn't be read" ) != std::string::npos;
 		}
@@ -1337,7 +1334,7 @@ namespace p2sr::tests {
 				return false;
 
 			std::string status;
-			client.print_status( &add_line, &status );
+			client.print_status( &append_line, &status );
 
 			// a development build is never legal; a release build (built with P2SR_VERSION) is, with nothing else on.
 			const bool development = update_check::dev_build( version( ) );
@@ -1392,7 +1389,7 @@ namespace p2sr::tests {
 				return false;
 
 			std::string status;
-			client.print_status( &add_line, &status );
+			client.print_status( &append_line, &status );
 			client.shutdown( );
 
 			// a release build's badge only names the mod; a development build is also not legal.

@@ -1,15 +1,13 @@
 #include "sample_workshop_finish.h"
 
 #include "run/run_mode.h"
+#include "sandbox_common.h"
 #include "text.h"
 
 #include <cstdio>
 
 namespace p2sr::sandbox {
 	namespace {
-		// about a second at 60 fps.
-		constexpr int reopen_frames = 60;
-
 		constexpr const char* short_map{ "workshop/1789036384593120/gel_and_lasers" };
 		constexpr const char* long_map{
 		    "workshop/11265193750823940116/the_long_way_around_the_old_enrichment_center_part_two_final_v3" };
@@ -17,7 +15,7 @@ namespace p2sr::sandbox {
 		// the attempt as the client would hand it over: 24.40 against a PB of 24.85, or what the state changes.
 		workshop::result_t make_result( const std::string& state ) {
 			const bool    cheated = state == "cheated";
-			std::uint32_t cheats  = 1u << static_cast< std::uint32_t >( run_mode::reason_t::cheats );
+			std::uint32_t cheats  = run_mode::reason_bit( run_mode::reason_t::cheats );
 
 			workshop::result_t result{ };
 			copy_text( result.m_map, state == "long" ? long_map : short_map );
@@ -74,12 +72,7 @@ namespace p2sr::sandbox {
 	void SampleWorkshopFinish::frame( ) {
 		m_events.dispatch( frame_event_t{ 0, 0.0f, &m_state } );
 
-		if( m_screen.showing( ) ) {
-			m_closed_frames = 0;
-			return;
-		}
-
-		if( ++m_closed_frames >= reopen_frames )
+		if( reopens( m_screen.showing( ), m_closed_frames ) )
 			m_screen.open( m_result );
 	}
 }

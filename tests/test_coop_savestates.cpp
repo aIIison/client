@@ -122,7 +122,7 @@ namespace p2sr::tests {
 			// the game did it, or couldn't.
 			void done( bool load, std::size_t slot, const char* error = "" ) {
 				m_waiting = { };
-				Practice::instant_done( &m_practice, instant_done_t{ load, slot, !error[ 0 ], 12.0, 1024, error } );
+				m_practice.instant_done( instant_done_t{ load, slot, !error[ 0 ], 12.0, 1024, error } );
 			}
 
 			bool reads( const char* text ) const {

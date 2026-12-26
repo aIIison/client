@@ -23,6 +23,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 $fixture = (Join-Path $repo 'tests/fixtures/sar_import/game') -replace '\\', '/'
 
 $data = Join-Path ([IO.Path]::GetTempPath()) ('p2sr-test-data-sar-' + [guid]::NewGuid().ToString('N'))
@@ -63,6 +64,7 @@ $lines = @(
     'cl_forwardspeed'
     'echo MARK keep'
     'bind j +scroll'
+    '+p2sr_hold console_details'
     'p2sr_import_sar keep'
     'bind j'
     'echo MARK undo'
@@ -87,21 +89,13 @@ if (Test-Path -LiteralPath $console) {
 
 Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
 
-# the lines between two markers.
-function Get-Between([string]$From, [string]$To) {
-    $at = [array]::IndexOf($log, $From)
-    $end = [array]::IndexOf($log, $To)
-    if ($at -lt 0 -or $end -le $at) { return '' }
-    return ($log[($at + 1)..($end - 1)] -join "`n")
-}
-
-$binds = Get-Between 'MARK binds' 'MARK jump'
-$jump = Get-Between 'MARK jump' 'MARK walk'
-$walk = Get-Between 'MARK walk' 'MARK walk on'
-$on = Get-Between 'MARK walk on' 'MARK walk off'
-$off = Get-Between 'MARK walk off' 'MARK keep'
-$keep = Get-Between 'MARK keep' 'MARK undo'
-$undo = Get-Between 'MARK undo' 'MARK end'
+$binds = Get-Between $log 'MARK binds' 'MARK jump'
+$jump = Get-Between $log 'MARK jump' 'MARK walk'
+$walk = Get-Between $log 'MARK walk' 'MARK walk on'
+$on = Get-Between $log 'MARK walk on' 'MARK walk off'
+$off = Get-Between $log 'MARK walk off' 'MARK keep'
+$keep = Get-Between $log 'MARK keep' 'MARK undo'
+$undo = Get-Between $log 'MARK undo' 'MARK end'
 
 # cl_forwardspeed's value as the game prints it.
 function Get-Speed([string]$Text) {
@@ -113,7 +107,7 @@ $walkSpeed = Get-Speed $walk
 $onSpeed = Get-Speed $on
 $offSpeed = Get-Speed $off
 $checks = [ordered]@{
-    'the import applied' = (Get-Between 'MARK apply' 'MARK binds') -match 'sar import: applied'
+    'the import applied' = (Get-Between $log 'MARK apply' 'MARK binds') -match 'sar import: applied'
     'the scroll wheel jumps' = $binds -match '"mwheelup" = "\+jump"'
     'J jumps through the same bind' = $jump -match 'seen=0x[0-9a-f]*[2367abef]\b'
     'K held walks slowly (the forward speed drops)' = $walkSpeed -and
@@ -133,7 +127,7 @@ foreach ($check in $checks.GetEnumerator()) {
 }
 
 if ($failed) {
-    Write-Host "plan, apply, binds:`n$(Get-Between 'MARK plan' 'MARK jump')"
+    Write-Host "plan, apply, binds:`n$(Get-Between $log 'MARK plan' 'MARK jump')"
     Write-Host "jump: $($jump.Substring(0, [Math]::Min(1500, $jump.Length)))"
     Write-Host "walk:`n$walk`n$on`n$off`nkeep:`n$keep`nundo:`n$undo"
     exit 1

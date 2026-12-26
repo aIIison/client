@@ -2,7 +2,7 @@
 	Template for the run badge (p2sr-run-badge): Run · legal, unverified, not
 	legal or Practice, as every screen shows it. Inject it with an inline
 	template element whose src is p2sr-run-badge, inside an element with the
-	run-badge-at class (add large for the 44dp size, static where a click
+	run-badge-at class (add large for the 36dp size, static where a click
 	shouldn't open the pre-run check), in a document that links this file
 	with a template link and binds a screen_badge_t (features/menus/screen_shared.h)
 	into its model: badge is the text, badge_level the level's class. The

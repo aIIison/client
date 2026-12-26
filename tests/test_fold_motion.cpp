@@ -12,18 +12,6 @@
 // glides to its new size (src/ui/size_motion.h).
 namespace p2sr::tests {
 	namespace {
-		struct moving_clock_t final : Rml::SystemInterface {
-			double m_time{ };
-
-			double GetElapsedTime( ) override {
-				return m_time;
-			}
-
-			bool LogMessage( Rml::Log::Type, const Rml::String& ) override {
-				return true;
-			}
-		};
-
 		constexpr const char* page_rml{
 		    "<rml><head><style>"
 		    "body { width: 600px; height: 400px; }"

@@ -1,6 +1,5 @@
-// Adapted from ChocolateLoading (https://github.com/Blenderiste09/ChocolateLoading).
-// Copyright (c) 2026 Blenderiste09. MIT License: see THIRD_PARTY_NOTICES.md for the full notice.
 #include "call_site.h"
+#include "game_modules.h"
 
 #include "os.h"
 #include "pattern.h"
@@ -12,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 
+// adapted from ChocolateLoading (MIT, Copyright (c) 2026 Blenderiste09; see THIRD_PARTY_NOTICES.md).
 namespace p2sr::savestates::call_site {
 
 	namespace {
@@ -70,7 +70,7 @@ namespace p2sr::savestates::call_site {
 			if( !std::strcmp( name, "gameoverlayrenderer.dll" ) )
 				return kind_t::hooker;
 
-			if( !std::strcmp( name, "tier0.dll" ) )
+			if( !std::strcmp( name, sdk::module_files::tier0 ) )
 				return kind_t::tier0;
 
 			return game_module( name ) ? kind_t::game : kind_t::other;

@@ -1,4 +1,3 @@
-// the key map's picture: the keys' boxes, row by row, and the way from one to the next.
 #include "key_board.h"
 
 #include "settings/keyboard.h"
@@ -7,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+// the key map's picture: the keys' boxes, row by row, and the way from one to the next.
 namespace p2sr::game_options {
 	namespace {
 		constexpr float key_pitch{ 66.0f };
@@ -248,7 +248,7 @@ namespace p2sr::game_options {
 
 		for( std::size_t index = 0; index < keys.size( ); ++index ) {
 			const board_key_t& key = keys[ index ];
-			if( index == from || key.m_part == hidden || key.m_code == settings::key_none )
+			if( index == from || key.m_part == hidden || key.m_code == sdk::KEY_NONE )
 				continue;
 
 			const float right = key.m_left + key.m_width / 2.0f - start_across;

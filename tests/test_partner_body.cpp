@@ -4,7 +4,9 @@
 #include "partner_body_test_support.h"
 #include "recorded_partner/partner_body.h"
 #include "recorded_partner/partner_links.h"
+#include "test_support.h"
 #include "tests.h"
+#include "text.h"
 #include "user_data.h"
 
 #include <algorithm>
@@ -49,15 +51,15 @@ namespace p2sr::tests {
 		bool verdict_is( const body_run_t& run, body_item_kind_t kind, body_verdict_t verdict ) {
 			const replay_demo_t& demo = run.m_demo;
 
-			const bool ok = demo.m_flights.size( ) == 1 && demo.m_flights[ 0 ].m_item_count == 1 &&
+			const bool passed = demo.m_flights.size( ) == 1 && demo.m_flights[ 0 ].m_item_count == 1 &&
 			                demo.m_items[ demo.m_flights[ 0 ].m_first_item ].m_kind == kind &&
 			                demo.m_items[ demo.m_flights[ 0 ].m_first_item ].m_verdict == verdict;
-			if( !ok )
+			if( !passed )
 				std::printf( "    verdict: wanted item %d with verdict %d, %zu flights, %zu items\n",
 				             static_cast< int >( kind ), static_cast< int >( verdict ), demo.m_flights.size( ),
 				             demo.m_items.size( ) );
 
-			return ok;
+			return passed;
 		}
 
 		// ---- steps -----------------------------------------------------------------------
@@ -906,16 +908,15 @@ namespace p2sr::tests {
 				return true;
 			}
 
-			bool     ok = true;
+			bool     passed = true;
 			totals_t totals;
 
 			// every board demo with its other one.
-			for( const auto& entry : std::filesystem::directory_iterator( folder, error ) ) {
-				const std::string name = entry.path( ).filename( ).string( );
-				std::string       bytes, other;
+			for( const std::string& name : names_in( std::filesystem::u8path( folder ) ) ) {
+				std::string bytes, other;
 
-				if( name.rfind( "board_", 0 ) != 0 || entry.path( ).extension( ) != ".dem" ||
-				    !read_file( entry.path( ).string( ), bytes, 64u << 20 ) )
+				if( name.rfind( "board_", 0 ) != 0 || !ends_with( name, ".dem" ) ||
+				    !read_file( folder + "/" + name, bytes, 64u << 20 ) )
 					continue;
 
 				// the run's other demo is the next or the one before, by id.
@@ -931,8 +932,8 @@ namespace p2sr::tests {
 					const replay_demo_t& demo = run.m_demo;
 					++totals.m_runs;
 
-					ok &= steps_are_free( demo, name );
-					ok &= jumps_are_free( demo, name, totals );
+					passed &= steps_are_free( demo, name );
+					passed &= jumps_are_free( demo, name, totals );
 					count_trips( demo, totals );
 
 					break;
@@ -950,7 +951,7 @@ namespace p2sr::tests {
 				             totals.m_verdicts[ kind ][ 0 ], totals.m_verdicts[ kind ][ 1 ],
 				             totals.m_verdicts[ kind ][ 2 ] );
 
-			return ok;
+			return passed;
 		}
 
 		constexpr test_t tests[]{

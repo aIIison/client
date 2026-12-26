@@ -23,6 +23,8 @@ $clangFormatPath = $null
 $found = @()
 foreach ($candidate in $candidates) {
     $reported = "$(& $candidate --version)"
+    if ($LASTEXITCODE) { continue }
+
     if ($reported -match "version $([regex]::Escape($version))(\s|$)") {
         $clangFormatPath = $candidate
         break
@@ -38,7 +40,7 @@ if (-not $clangFormatPath) {
 $roots = 'src', 'sdk', 'tests', 'tools', 'examples' |
     ForEach-Object { Join-Path $repo $_ } |
     Where-Object { Test-Path -LiteralPath $_ }
-$files = @(Get-ChildItem $roots -Recurse -File |
+$files = @(Get-ChildItem -LiteralPath $roots -Recurse -File |
     Where-Object { $_.Extension -in '.c', '.cpp', '.hpp', '.h' })
 if (-not $files) { return }
 

@@ -7,6 +7,7 @@
 #include "folder_watch.h"
 #include "hook.h"
 #include "linux_build.h"
+#include "memory_page.h"
 #include "os.h"
 #include "raw_input.h"
 #include "relaunch.h"
@@ -109,7 +110,7 @@ namespace p2sr::tests {
 			os::protection_t old_protection{ };
 			os::protection_t restored{ };
 			os::region_t     region{ };
-			const bool       ok = os::protect( memory + 1, 1, os::protection_t::read, &old_protection ) &&
+			const bool       passed = os::protect( memory + 1, 1, os::protection_t::read, &old_protection ) &&
 			                old_protection == os::protection_t::read_write && os::query( memory, region ) &&
 			                region.m_protection == os::protection_t::read &&
 			                region.m_base <= reinterpret_cast< std::uintptr_t >( memory ) &&
@@ -120,7 +121,7 @@ namespace p2sr::tests {
 			os::flush_instruction_cache( memory, page );
 			os::free_pages( memory, page );
 
-			return ok && !os::protect( nullptr, 1, os::protection_t::read, nullptr ) &&
+			return passed && !os::protect( nullptr, 1, os::protection_t::read, nullptr ) &&
 			       !os::allocate_pages( 0, os::protection_t::read );
 		}
 
@@ -294,10 +295,11 @@ namespace p2sr::tests {
 		// whether a process ("self" for this one) has the file open, as Linux tells it.
 		bool file_open_in( const std::string& process, const std::filesystem::path& file ) {
 			std::error_code error;
-			for( const auto& entry : std::filesystem::directory_iterator{ "/proc/" + process + "/fd", error } ) {
-				if( std::filesystem::read_symlink( entry.path( ), error ) == file )
+			const auto      open = std::filesystem::u8path( "/proc/" + process + "/fd" );
+
+			for( const std::string& name : names_in( open ) )
+				if( std::filesystem::read_symlink( open / name, error ) == file )
 					return true;
-			}
 
 			return false;
 		}
@@ -387,7 +389,7 @@ namespace p2sr::tests {
 
 			TempFolder        folder{ "shell" };
 			const std::string file = folder.file( "demo.dem" );
-			std::ofstream{ std::filesystem::u8path( file ) } << "HL2DEMO";
+			write_file( file, "HL2DEMO" );
 
 			return !os::open_folder( nullptr ) && !os::open_folder( "" ) &&
 			       !os::open_folder( folder.file( "missing" ).c_str( ) ) && !os::open_folder( file.c_str( ) );
@@ -878,7 +880,7 @@ namespace p2sr::tests {
 		// a process can have more runs of pages than any list starts with room for: the
 		// last ones are told as well as the first.
 		bool test_query_many_runs( ) {
-			constexpr std::size_t page{ 0x1000 };
+			constexpr std::size_t page{ os::page_bytes };
 			constexpr std::size_t count{ 20'000 };
 
 			auto* const memory = static_cast< std::uint8_t* >( os::reserve_watched( count * page ) );

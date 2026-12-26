@@ -1,10 +1,9 @@
-// a modpack's manifest compared with the approved list.
 #include "modpack_approval.h"
 
 #include "blake3.h"
+#include "text.h"
 
-#include <cctype>
-
+// a modpack's manifest compared with the approved list.
 namespace p2sr::modpacks {
 	namespace {
 		// what an approved modpack's file is, as a manifest file.
@@ -56,10 +55,8 @@ namespace p2sr::modpacks {
 		// a C++ name made of a modpack's name: letters and digits, the rest '_'.
 		std::string identifier( const std::string& name ) {
 			std::string out = "pack_";
-			for( const char letter : name ) {
-				const auto code = static_cast< unsigned char >( letter );
-				out += std::isalnum( code ) ? static_cast< char >( std::tolower( code ) ) : '_';
-			}
+			for( const char letter : name )
+				out += letter_or_digit( letter ) ? lowercase( letter ) : '_';
 
 			return out;
 		}

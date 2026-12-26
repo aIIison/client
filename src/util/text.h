@@ -12,10 +12,38 @@
 #include <deque>
 #include <mutex>
 #include <string>
+#include <string_view>
+#include <vector>
 
 // the text helpers every area shares. header-only, so the boot executable, which doesn't link the core library,
 // uses them too. text is UTF-8; case rules are ASCII only and never touch the bytes of other characters.
 namespace p2sr {
+	// -- UTF-8 --
+
+	// a byte of a UTF-8 character after its first one.
+	inline bool continuation( char byte ) noexcept {
+		return ( static_cast< unsigned char >( byte ) & 0xC0 ) == 0x80;
+	}
+
+	// how many bytes the UTF-8 character starting with lead takes.
+	inline std::size_t character_size( char lead ) noexcept {
+		const auto byte = static_cast< unsigned char >( lead );
+		if( byte >= 0xF0 )
+			return 4;
+
+		if( byte >= 0xE0 )
+			return 3;
+
+		return byte >= 0xC0 ? 2 : 1;
+	}
+
+	// how much of text's first length bytes to keep, so a cut there leaves whole characters.
+	inline std::size_t whole_length( const char* text, std::size_t length ) noexcept {
+		while( length > 0 && continuation( text[ length ] ) )
+			--length;
+
+		return length;
+	}
 
 	// copies length bytes of text into out, which holds capacity bytes with the terminator, cutting at a whole
 	// UTF-8 character when it doesn't fit.
@@ -27,12 +55,8 @@ namespace p2sr {
 			length = 0;
 
 		// too long: go back to where a character starts.
-		if( length >= capacity ) {
-			length = capacity - 1;
-
-			while( length > 0 && ( static_cast< unsigned char >( text[ length ] ) & 0xC0 ) == 0x80 )
-				--length;
-		}
+		if( length >= capacity )
+			length = whole_length( text, capacity - 1 );
 
 		if( length > 0 )
 			std::memcpy( out, text, length );
@@ -99,6 +123,40 @@ namespace p2sr {
 		return value;
 	}
 
+	// adds a code point to out as one to four bytes; one past Unicode's end adds nothing.
+	inline void append_utf8( std::string& out, std::uint32_t code_point ) {
+		if( code_point >= 0x110000 )
+			return;
+
+		// ASCII is one byte.
+		if( code_point < 0x80 ) {
+			out += static_cast< char >( code_point );
+			return;
+		}
+
+		// the lead byte says how many follow, and holds the first bits.
+		int trail{ };
+
+		if( code_point < 0x800 ) {
+			trail = 1;
+			out += static_cast< char >( 0xC0 | ( code_point >> 6 ) );
+		}
+		else if( code_point < 0x10000 ) {
+			trail = 2;
+			out += static_cast< char >( 0xE0 | ( code_point >> 12 ) );
+		}
+		else {
+			trail = 3;
+			out += static_cast< char >( 0xF0 | ( code_point >> 18 ) );
+		}
+
+		// each one that follows holds six more.
+		while( trail-- > 0 )
+			out += static_cast< char >( 0x80 | ( ( code_point >> ( trail * 6 ) ) & 0x3F ) );
+	}
+
+	// -- texts that stay --
+
 	// a copy of text that lives for the whole process, for the pointers a Config keeps (setting names, labels),
 	// which may outlive their owner.
 	inline const char* keep_text( const std::string& text ) {
@@ -139,6 +197,13 @@ namespace p2sr {
 		return without_folders( path.c_str( ) );
 	}
 
+	// a path with '/' between its parts, whatever it had.
+	inline std::string forward_slashes( std::string path ) {
+		std::replace( path.begin( ), path.end( ), '\\', '/' );
+
+		return path;
+	}
+
 	// -- characters --
 
 	inline bool decimal_digit( char character ) noexcept {
@@ -151,6 +216,21 @@ namespace p2sr {
 		const bool upper = character >= 'A' && character <= 'Z';
 
 		return lower || upper || decimal_digit( character );
+	}
+
+	// a space, a tab or a line break.
+	inline bool blank( char character ) noexcept {
+		return character == ' ' || character == '\t' || character == '\r' || character == '\n';
+	}
+
+	// an ASCII control character, tabs and line breaks included.
+	inline bool control_character( char character ) noexcept {
+		return static_cast< unsigned char >( character ) < 0x20 || character == 0x7F;
+	}
+
+	// digits and nothing else; an empty text isn't a number.
+	inline bool all_digits( std::string_view text ) noexcept {
+		return !text.empty( ) && std::all_of( text.begin( ), text.end( ), decimal_digit );
 	}
 
 	// what a hex digit (either case) stands for; -1 for any other character.
@@ -171,6 +251,10 @@ namespace p2sr {
 
 	inline char lowercase( char value ) noexcept {
 		return value >= 'A' && value <= 'Z' ? static_cast< char >( value - 'A' + 'a' ) : value;
+	}
+
+	inline char uppercase( char value ) noexcept {
+		return value >= 'a' && value <= 'z' ? static_cast< char >( value - 'a' + 'A' ) : value;
 	}
 
 	// ASCII letters folded; other bytes as they are.
@@ -246,24 +330,41 @@ namespace p2sr {
 		return prefix && starts_without_case( text, prefix, std::strlen( prefix ) );
 	}
 
-	inline bool starts_with( const std::string& text, const char* prefix ) noexcept {
-		return prefix && text.compare( 0, std::strlen( prefix ), prefix ) == 0;
+	inline bool starts_with( std::string_view text, std::string_view prefix ) noexcept {
+		return text.substr( 0, prefix.size( ) ) == prefix;
 	}
 
-	inline bool ends_with( const std::string& text, const char* suffix ) noexcept {
-		const std::size_t length = suffix ? std::strlen( suffix ) : 0;
-
-		return text.size( ) >= length && text.compare( text.size( ) - length, length, suffix ? suffix : "" ) == 0;
+	inline bool ends_with( std::string_view text, std::string_view suffix ) noexcept {
+		return text.size( ) >= suffix.size( ) && text.substr( text.size( ) - suffix.size( ) ) == suffix;
 	}
 
-	// text without the blanks at either end.
-	inline std::string trim( const std::string& text, const char* blanks = " \t\r\n" ) {
+	// whether one of texts is this one.
+	inline bool listed( const std::vector< std::string >& texts, std::string_view text ) noexcept {
+		return std::find( texts.begin( ), texts.end( ), text ) != texts.end( );
+	}
+
+	// the part of text without the blanks at either end.
+	inline std::string_view trimmed( std::string_view text, std::string_view blanks = " \t\r\n" ) noexcept {
 		const std::size_t first = text.find_first_not_of( blanks );
-		if( first == std::string::npos )
+		if( first == std::string_view::npos )
 			return { };
 
-		const std::size_t last = text.find_last_not_of( blanks );
-		return text.substr( first, last - first + 1 );
+		return text.substr( first, text.find_last_not_of( blanks ) - first + 1 );
+	}
+
+	// the same as a text of its own.
+	inline std::string trim( const std::string& text, const char* blanks = " \t\r\n" ) {
+		return std::string{ trimmed( text, blanks ) };
+	}
+
+	// the line at position, without its end, and position moved to the next one: past the text's end after the last
+	// line, and empty from there on.
+	inline std::string next_line( const std::string& text, std::size_t& position ) {
+		const std::size_t start = std::min( position, text.size( ) );
+		const std::size_t end   = std::min( text.find( '\n', start ), text.size( ) );
+		position                = end + 1;
+
+		return text.substr( start, end - start );
 	}
 
 	// an id or name the client accepts from data and mods: a lowercase letter, then lowercase letters, digits
@@ -375,6 +476,53 @@ namespace p2sr {
 
 		value = parsed;
 		return true;
+	}
+
+	// whether snprintf's text fitted a buffer of size bytes; written is what it returned.
+	inline bool fits( int written, std::size_t size ) noexcept {
+		return written > 0 && static_cast< std::size_t >( written ) < size;
+	}
+
+	// a whole number of digits and nothing else, up to maximum. false, leaving value as it was, for any other text.
+	inline bool parse_digits( std::string_view text, std::uint64_t maximum, std::uint64_t& value ) noexcept {
+		if( !all_digits( text ) )
+			return false;
+
+		// digit by digit, stopping before it overflows.
+		std::uint64_t parsed{ };
+
+		for( const char digit : text ) {
+			const auto next = static_cast< std::uint64_t >( digit - '0' );
+			if( next > maximum || parsed > ( maximum - next ) / 10 )
+				return false;
+
+			parsed = parsed * 10 + next;
+		}
+
+		value = parsed;
+		return true;
+	}
+
+	// the number that count digits of text make from at on, eight of them at most; -1 when the text ends before that or
+	// has anything else there.
+	inline std::int32_t number_at( std::string_view text, std::size_t at, std::size_t count ) noexcept {
+		if( count > 8 || at > text.size( ) || count > text.size( ) - at )
+			return -1;
+
+		std::uint64_t number{ };
+		return parse_digits( text.substr( at, count ), 99999999, number ) ? static_cast< std::int32_t >( number ) : -1;
+	}
+
+	// a text's next word, up to white space; text goes on behind it. empty at the text's end.
+	inline std::string_view next_word( std::string_view& text ) noexcept {
+		constexpr const char* white_space{ " \t\n\v\f\r" };
+
+		text.remove_prefix( std::min( text.find_first_not_of( white_space ), text.size( ) ) );
+
+		const std::string_view word = text.substr( 0, text.find_first_of( white_space ) );
+		text.remove_prefix( word.size( ) );
+
+		return word;
 	}
 
 	// a number as a player types it in a field: a decimal comma is a point.

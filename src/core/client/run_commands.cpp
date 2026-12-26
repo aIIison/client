@@ -20,6 +20,11 @@ namespace p2sr {
 			g_client.run( ).request_restart( reload ? RunPart::restart_t::reload : RunPart::restart_t::quick );
 		}
 
+		void mode_command( const sdk::CCommand& command ) {
+			run_mode::RunMode& run_mode = g_client.run( ).m_run_mode;
+			run_mode.mode_command( command.ArgC( ), command.Arg( 1 ), &console_print_line, nullptr );
+		}
+
 		// p2sr_takeover: what the Take over bind runs. game tests also print the points, and pick one by its number.
 		void takeover_command( const sdk::CCommand& command ) {
 			takeover::Takeover& takeover = g_client.run( ).m_takeover;
@@ -146,6 +151,10 @@ namespace p2sr {
 		                         "game run. In Practice it goes back to the start without a load where it can; full always "
 		                         "loads the level, and leaves a full game run alone",
 		                         "full", &restart_command );
+
+		engine.add_word_command( "p2sr_mode",
+		                         "Print the mode and the run badge, or switch between run and practice mode",
+		                         "run|practice", &mode_command );
 
 		engine.add_word_command( "p2sr_takeover",
 		                         "Practice: start a takeover, take the controls, or play up to the point again; with "

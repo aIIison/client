@@ -8,7 +8,8 @@
 #include <vector>
 
 // what the player who recorded a coop demo said without words: their pings, countdowns and taunts, on the server's
-// clock. call read_signals( ). docs/re/coop.md ("A recorded partner's pings and taunts") has where each comes from.
+// clock. call read_signals( ). docs/re/coop.md ("A partner's pings, countdowns and taunts in its demo")
+// has where each comes from.
 namespace p2sr::demos {
 	enum class signal_kind_t : std::uint8_t {
 		ping,   // a ping the demo has whole: a countdown, or one with a delay
@@ -26,13 +27,6 @@ namespace p2sr::demos {
 		vector_t m_position;
 		vector_t m_normal;
 	};
-
-	// the AddLocator user message's type: the order server.dll registers it.
-	inline constexpr std::uint32_t add_locator_message{ 40 };
-
-	// the recording player's conditions: taunting and pointing.
-	inline constexpr std::int64_t condition_taunting{ 1 };
-	inline constexpr std::int64_t condition_pointing{ 2 };
 
 	// a ping the demo has whole is the pointing within this many ticks.
 	inline constexpr std::int32_t ping_window{ 6 };

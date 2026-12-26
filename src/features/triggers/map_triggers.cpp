@@ -1,5 +1,6 @@
 #include "map_triggers.h"
 
+#include "hash.h"
 #include "text.h"
 
 #include <cstring>
@@ -185,7 +186,7 @@ namespace p2sr::triggers {
 			// the entity's place in the list and its name: the same from one
 			// read of the level to the next, so a redraw keeps its fade.
 			const char*         name  = entity.m_target_name[ 0 ] ? entity.m_target_name : entity.m_class_name;
-			const std::uint32_t place = static_cast< std::uint32_t >( pick.m_entity ) * 2654435761u;
+			const std::uint32_t place = spread( static_cast< std::uint32_t >( pick.m_entity ) );
 			const std::uint32_t key   = ( text_key( name ) ^ place ) | 1u;
 
 			if( !draw.add_box( draw_layer_t::triggers, { entity.m_center, entity.m_size, entity.m_yaw },

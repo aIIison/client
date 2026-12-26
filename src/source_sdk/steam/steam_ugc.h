@@ -3,6 +3,7 @@
 #include "exported.h"
 #include "game_modules.h"
 #include "linux_build.h"
+#include "steam/steam_api.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -75,29 +76,32 @@ namespace p2sr::sdk {
 	};
 	static_assert( sizeof( RemoteStorageDownloadUGCResult_t ) == ( os::linux_build ? 288 : 296 ) );
 
-	// Steam's numbers for what a query asks.
-	inline constexpr std::int32_t  result_ok{ 1 };
-	inline constexpr std::uint32_t portal2_app{ 620 };
-	inline constexpr std::uint64_t no_ugc_handle{ 0xFFFFFFFFFFFFFFFF };  // of a query or a file
+	// no query, and no file (isteamugc.h, isteamremotestorage.h).
+	inline constexpr std::uint64_t k_UGCQueryHandleInvalid{ 0xFFFFFFFFFFFFFFFF };
+	inline constexpr std::uint64_t k_UGCHandleInvalid{ 0xFFFFFFFFFFFFFFFF };
 
 	// EUGCQuery.
-	inline constexpr std::int32_t ranked_by_publication_date{ 1 };
-	inline constexpr std::int32_t ranked_by_trend{ 3 };
-	inline constexpr std::int32_t ranked_by_text_search{ 11 };
+	inline constexpr std::int32_t k_EUGCQuery_RankedByPublicationDate{ 1 };
+	inline constexpr std::int32_t k_EUGCQuery_RankedByTrend{ 3 };
+	inline constexpr std::int32_t k_EUGCQuery_RankedByTextSearch{ 11 };
 
 	// EUserUGCList, EUserUGCListSortOrder and EUGCMatchingUGCType.
-	inline constexpr std::int32_t subscribed_items{ 6 };
-	inline constexpr std::int32_t newest_subscription_first{ 4 };
-	inline constexpr std::int32_t items_ready_to_use{ 2 };
+	inline constexpr std::int32_t k_EUserUGCList_Subscribed{ 6 };
+	inline constexpr std::int32_t k_EUserUGCListSortOrder_SubscriptionDateDesc{ 4 };
+	inline constexpr std::int32_t k_EUGCMatchingUGCType_Items_ReadyToUse{ 2 };
+
+	// EWorkshopFileType: an item, and a collection of them.
+	inline constexpr std::int32_t k_EWorkshopFileTypeCommunity{ 0 };
+	inline constexpr std::int32_t k_EWorkshopFileTypeCollection{ 2 };
 
 	// EItemStatistic: how many are subscribed now.
-	inline constexpr std::int32_t subscription_count{ 0 };
+	inline constexpr std::int32_t k_EItemStatistic_NumSubscriptions{ 0 };
 
 	// one item of a query. its texts are UTF-8.
 	struct SteamUGCDetails_t {
 		std::uint64_t m_nPublishedFileId;
 		std::int32_t  m_eResult;
-		std::int32_t  m_eFileType;  // 0 is an item, 2 a collection
+		std::int32_t  m_eFileType;  // an EWorkshopFileType
 		std::uint32_t m_nCreatorAppID;
 		std::uint32_t m_nConsumerAppID;
 		char          m_rgchTitle[ 129 ];
@@ -178,7 +182,7 @@ namespace p2sr::sdk {
 		// how far UGCDownload is. false, or 0 of 0, while Steam doesn't say.
 		static constexpr Exported< Free< bool( ISteamRemoteStorage* storage, std::uint64_t file, std::int32_t* downloaded, std::int32_t* expected ) > > GetUGCDownloadProgress{ steam_api, "SteamAPI_ISteamRemoteStorage_GetUGCDownloadProgress" };
 
-		// reads Steam's copy. ugc_read_close with nothing to read only lets go of it.
+		// reads Steam's copy. k_EUGCRead_Close with nothing to read only lets go of it.
 		static constexpr Exported< Free< std::int32_t( ISteamRemoteStorage* storage, std::uint64_t file, void* data, std::int32_t size, std::uint32_t offset, std::int32_t action ) > > UGCRead{ steam_api, "SteamAPI_ISteamRemoteStorage_UGCRead" };
 	};
 
@@ -186,7 +190,7 @@ namespace p2sr::sdk {
 	inline constexpr Exported< Free< ISteamRemoteStorage*( ) > > SteamRemoteStorage{ steam_api, "SteamAPI_SteamRemoteStorage_v016" };
 
 	// EUGCReadAction.
-	inline constexpr std::int32_t ugc_read_close{ 2 };
+	inline constexpr std::int32_t k_EUGCRead_Close{ 2 };
 
 	// null without Steam.
 	inline constexpr Exported< Free< ISteamUGC*( ) > > SteamUGC{ steam_api, "SteamAPI_SteamUGC_v016" };

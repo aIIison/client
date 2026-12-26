@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "config.h"
 #include "demos/demo_stamps.h"

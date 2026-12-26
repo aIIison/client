@@ -163,7 +163,7 @@ bool MenusPart::watch_pb( const char* map ) {
 - **Header-only:** small primitives and ABI wrappers (memory, interfaces, tables).
   **Split `.h`/`.cpp`:** every feature. Trivial accessors stay inline as three-line bodies.
 - **Put testable logic in free functions declared in the feature's header**, so tests can call
-  them without the game. Example: `split_delta( ... )`, `format_time( ... )`.
+  them without the game. Example: `margin_ticks( ... )`, `format_time( ... )`.
 - When a class is split across files, comment the private section with the file that implements it:
   `// settings_pages.cpp`.
 - No file headers and no license headers. A file starts with `#pragma once` or `#include`.
@@ -177,7 +177,7 @@ bool MenusPart::watch_pb( const char* map ) {
 | Root namespace | `p2sr` | `namespace p2sr { }` |
 | Sub-namespaces | snake_case, nested C++17 syntax | `p2sr::sdk`, `p2sr::game`, `p2sr::pattern` |
 | File-local code | anonymous namespace inside `p2sr` | |
-| Classes that own hooks or state | PascalCase | `Client`, `CmTimer`, `DemoRecorder`, `UiLayer`, `VmtHook` |
+| Classes that own hooks or state | PascalCase | `Client`, `Timer`, `DemoRecorder`, `UiBackend`, `VmtHook` |
 | Plain data, ABI layouts, enums, results | snake_case + `_t` | `attempt_t`, `split_t`, `feature_info_t`, `write_result_t` |
 | Type aliases | `_t`; function pointers `_fn_t` | `tick_t`, `present_fn_t`, `listener_fn_t` |
 | Source SDK mirror types | Valve's names and PascalCase methods, for the engine's own types; generic maths types (`vec3_t`, `vector_t`, `view_matrix_t`) keep ours | `sdk::IVEngineClient`, `ConVar`, `GetLevelName( )` |
@@ -189,8 +189,8 @@ bool MenusPart::watch_pb( const char* map ) {
 | Members (also statics and struct fields) | `m_` + snake_case | `m_attempts`, `static Client* m_instance;` |
 | Game-owned fields (typed in `src/source_sdk/`) | the SDK's spelling; a plain name where the SDK has no prefix | `m_vecOrigin`, `m_fFlags`, `tickcount` |
 | Globals | `g_` + snake_case | `g_client` |
-| Constants | snake_case `constexpr`, no `k` prefix, no caps | `max_splits`, `present_slot` |
-| Enums | `enum class`, snake_case values | `mode_t::practice` |
+| Constants | snake_case `constexpr`, no `k` prefix, no caps | `max_splits`, `default_interval_per_tick` |
+| Enums | `enum class`, snake_case values | `run_mode_t::practice` |
 | Template parameters | snake_case `_t` | `template < typename function_t >` |
 | Macros | avoid them; build defines are `P2SR_` upper snake | `P2SR_VERSION` |
 | Console commands and cvars | `p2sr_` + snake_case | `p2sr_status`, `p2sr_restart` |
@@ -221,7 +221,7 @@ bool MenusPart::watch_pb( const char* map ) {
 ### Shared constants
 - A constant that means the same in two places is defined once, in the lowest header both can use:
   maths in `util/maths.h` (`pi`, `radians_per_degree`), ticks in `util/ticks.h`, an engine value beside its
-  type in `src/source_sdk/`. Two constants that only happen to have the same value stay apart.
+  type in `src/source_sdk/`, the player's sizes in `src/engine/player_size.h`. Two constants that only happen to have the same value stay apart.
 - No bare number that needs explaining: give it a name, or a comment where it is used once.
 
 ### Shared helpers
@@ -422,7 +422,8 @@ P2SR Client targets 32-bit Windows (MSVC) and 32-bit Linux (Clang or GCC, `-m32`
   it goes into `os/` through an issue. The only other per-OS files are the program entry
   points (`boot/main_<os>.cpp`, `core/library_entry_<os>.cpp`) and, as a documented
   exception, the boot files that run before the client exists: `boot/boot_hooks_windows.cpp` (patches kernelbase) and
-  `boot/boot_log_<os>.cpp`.
+  `boot/boot_log_<os>.cpp`, and the savestates' `engine/savestates/<name>_<os>.cpp`, which hook the system itself
+  with `Hook` and the game's types, which `os/` may not include.
 - **Same exception for renderer types.** `<d3d9.h>` comes from the Windows SDK on Windows and
   from DXVK-native's headers (vendored) on Linux, so D3D9-facing code itself has no `#ifdef`.
 - **Calling conventions** need no thought outside `util/memory/`: `Function`, `Virtual` and `Hook` have the right one, and
@@ -484,8 +485,10 @@ with its own `snprintf`. Feature models fill their bound strings with it; the RM
 - A missing value is an em dash (`display::missing_text`), coloured with `.empty`. Never `-`,
   `None`, `N/A` or an empty cell.
 - Chamber numbers have two digits: `01`. Ranks have a hash: `#12`. Counts of a whole have
-  spaced slashes: `7 / 12`.
-- Numbers and units have a space between them: `45 s`, `12 min`, `1 h 12 min`, `2.4 MB`.
+  spaced slashes: `7 / 12` (`display::format_count`). A count and its noun are
+  `display::count_text`: `1 split`, `1,204 splits`.
+- Numbers and units have a space between them: `45 s`, `12 min`, `1 h 12 min`, `2.4 MB`. A
+  percent sign has none: `34%`.
 - Whole numbers have a comma every three digits: `18,342` (`display::format_number`).
 - When others did something (an update, a comment) is `display::format_when`: relative for a month, then the day alone,
   `2024-03-12`.
@@ -503,8 +506,9 @@ They are recorded while you play and show up here."
 `.number` for a short number) for every input, `.empty-state` for empty lists, `.button`,
 `.dropdown`, `.toggle`, `.segment`, and the `p2sr-colour-picker` template for every colour. A field you type in and an open control use the shared ring `#5B9DFF`.
 A screen's own `<style>` only places things (width, margin, gap), it doesn't restyle a component.
-Sizes come from the theme's type scale (11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 30, 44, 56 and
-its classes): screen titles are 26dp/600, section headings 22dp/600.
+Sizes come from the theme's type scale (11, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 30, 32, 40, 56
+and its classes): screen and card titles are 20dp/600 (`.screen-title`, `.card-title`), section
+headings 18dp/600 (`.title-s`).
 
 **Motion.** Anything that appears, disappears, moves or changes colour fades or tweens.
 - Durations are 0.12 s (hover, focus, select, show and hide) and 0.2 s (toasts, larger panels),
@@ -519,8 +523,8 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
 - Never show or hide with `data-if`, it can't transition. Bind `data-class-hidden="!shown"` on an
   element with `.reveal` (overlays: fades in and out) or `.swap` (content among other content: it
   fades while the space it takes opens or closes, `ui/fold_motion.h`). `.appear` fades an element
-  in when it is created. In a list whose elements are reused, a `data-if` that picks the kind of row
-  is fine.
+  in when it is created. A `data-if` is fine where it picks the kind of row in a list whose elements
+  are reused, or shows what can't change while the document is open.
 - A box whose content changes its size (a HUD panel, a card, a row with a note that wraps) has
   `.glide`: it grows or shrinks to the new size (`ui/size_motion.h`).
 - C++ that moves a length and later puts it back, or sets it at once in between, uses `LengthMotion`
@@ -540,8 +544,8 @@ its classes): screen titles are 26dp/600, section headings 22dp/600.
 
 **Sound.** Screens never play sounds themselves (#584): `ui/ui_sounds.h` hears every element with
 a `data-event-click` and picks the sound from it. A `.toggle` (or an element holding one) sounds as
-a switch; a click action named `back`, `close`, `cancel`, `cancel_reset`, `cancel_download` or
-`leave` sounds as going back; one ending in `step` (and `speed`, `seek`, `rotate`) as a step;
+a switch; a click action named `back` or `leave`, starting with `cancel` or ending in `close` or
+`dismiss` sounds as going back; one ending in `step` (and `speed`, `seek`, `rotate`) as a step;
 anything else as a confirm. Name a new screen's actions that way and it sounds right. An element with
 the `greyed` class can't act now but still takes the click, to say why: it sounds as something that
 can't be done.
@@ -549,7 +553,7 @@ can't be done.
 **World overlay.** Everything drawn in the game's world (trigger zones and labels, the ghost,
 practice markers, debug drawing) goes through `engine/world/world_draw.h` and looks like the menus.
 Features never draw their own lines or text.
-- Colours are theme tokens (`overlay::accent`, `mint`, `orange`, `text` in `world_draw.h`): split
+- Colours are theme tokens (`overlay::accent`, `mint`, `orange`, `gold`, `text` in `core/overlay_shapes.h`): split
   zones mint, portal zones orange, the selected thing accent `#5B9DFF` with a heavier
   edge and a stronger fill, the same as UI focus. Map triggers a split is tied to are accent,
   every other map trigger Text 4 `#9BA1AB` at 55% without a label.

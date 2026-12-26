@@ -46,14 +46,6 @@
 			align-items: flex-start;
 		}
 
-		.confirm {
-			gap: 12dp;
-			padding: 16dp;
-			border-radius: 6dp;
-			border: 1dp #FF5C5C59;
-			background-color: #FF5C5C14;
-		}
-
 		/* a workshop map: its picture and what is known of it. */
 		.map-head {
 			align-items: flex-start;
@@ -96,7 +88,7 @@
 		}
 
 		.problem {
-			color: #FF8A8A;
+			color: #FF5C5C;
 		}
 
 		.table-row.locked {
@@ -229,8 +221,8 @@
 			width: 22dp;
 			height: 22dp;
 			flex-shrink: 0;
-			border-radius: 5dp;
-			background-color: #262A31;
+			border-radius: 4dp;
+			background-color: #2C3038;
 		}
 
 		.friend-avatar img {
@@ -420,12 +412,12 @@
 						</div>
 						<div class="icon-slots">
 							<div class="icon-slot star-slot"><icon-button class="button small icon-button ghost" data-class-on="entry.starred" data-class-is-hover="friend_focus == entry.place" data-event-click="star(entry.index)" data-attr-tip="entry.starred ? 'Unstar (S)' : 'Star (S)'"><img src="../../theme/icons/star.tga"/></icon-button></div>
-							<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/chevron-right.tga"/></icon-button></div>
+							<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/friend.tga"/></icon-button></div>
 						</div>
 					</div>
 					</div>
 				</div>
-				<span class="caption text-5 swap" data-class-hidden="friends.size != 0">No friend online: invite through the Steam overlay</span>
+				<div class="empty-state swap" data-class-hidden="friends.size != 0">No friends online. Invite one through the Steam overlay.</div>
 			</div>
 
 			<div class="row actions">

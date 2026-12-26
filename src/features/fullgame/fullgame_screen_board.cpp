@@ -16,7 +16,7 @@ namespace p2sr::fullgame {
 		// the row's runners and time, which name a watched run on the
 		// playback controls: "a & b · 1:02:03.45".
 		std::string run_title( const board_row_t& row ) {
-			return std::string{ row.m_name } + " \xC2\xB7 " + row.m_time;
+			return std::string{ row.m_name } + display::middle_dot + row.m_time;
 		}
 	}
 

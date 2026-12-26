@@ -1,4 +1,5 @@
 #include "engine_bridge.h"
+#include "server/portal_player.h"
 
 #include "engine/trace.h"
 #include "server/edict.h"
@@ -157,8 +158,7 @@ namespace p2sr {
 
 		// a handle outlives its entity, and the entity's index may be another's by now.
 		if( type == sdk::FIELD_EHANDLE && value >= 0 ) {
-			const auto* const   bytes  = reinterpret_cast< const std::uint8_t* >( entity );
-			const std::uint32_t handle = *reinterpret_cast< const std::uint32_t* >( bytes + offset );
+			const std::uint32_t handle = sdk::entity_field_t< std::uint32_t >{ offset }.of( entity );
 
 			auto* const named = reinterpret_cast< sdk::IHandleEntity* >(
 			    sdk::edict_entity( *globals, static_cast< std::int32_t >( value ) ) );
@@ -170,22 +170,17 @@ namespace p2sr {
 		return true;
 	}
 
-	namespace {
-		// what paint_at says where there is no gel; the gels are numbered below it.
-		constexpr std::int32_t no_gel{ 4 };
-	}
-
 	std::int32_t EngineBridge::most_painted( ) const noexcept {
-		std::int32_t counts[ no_gel ]{ };
+		std::int32_t counts[ sdk::no_gel ]{ };
 
 		for( int at = 0; at < m_paint_colors.m_Size; ++at ) {
-			if( m_paint_colors.m_pMemory[ at ] < no_gel )
+			if( m_paint_colors.m_pMemory[ at ] < sdk::no_gel )
 				++counts[ m_paint_colors.m_pMemory[ at ] ];
 		}
 
-		std::int32_t most = 0, found = no_gel;
+		std::int32_t most = 0, found = sdk::no_gel;
 
-		for( std::int32_t gel = 0; gel < no_gel; ++gel ) {
+		for( std::int32_t gel = 0; gel < sdk::no_gel; ++gel ) {
 			if( counts[ gel ] > most ) {
 				most  = counts[ gel ];
 				found = gel;
@@ -208,9 +203,10 @@ namespace p2sr {
 		// the first floor met is the one under place.
 		constexpr float    radius{ 24.0f };
 		constexpr float    step{ 16.0f };
+		constexpr float    deepest{ 72.0f };
 		constexpr vector_t up{ 0.0f, 0.0f, 1.0f };
 
-		for( float below = 0.0f; below <= 72.0f; below += step ) {
+		for( float below = 0.0f; below <= deepest; below += step ) {
 			m_paint_colors.m_Size = 0;  // the engine empties it only where it has a paint map
 			m_engine_server->SphereTracePaintSurface( world, { place.m_x, place.m_y, place.m_z - below }, up, radius,
 			                                          m_paint_colors );
@@ -221,7 +217,7 @@ namespace p2sr {
 			return true;
 		}
 
-		power = no_gel;
+		power = sdk::no_gel;
 		return true;
 	}
 

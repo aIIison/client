@@ -1,8 +1,8 @@
-// what the player changes in the settings list: switches, numbers, choices, colours and keys.
 #include "settings_model.h"
 
 #include "elements/number_steps.h"
 #include "row_steps.h"
+#include "setting_info.h"
 #include "settings_keys.h"
 #include "text.h"
 
@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+// what the player changes in the settings list: switches, numbers, choices, colours and keys.
 namespace p2sr::settings {
 	namespace {
 		// a decimal setting's value in its range, as the float the config stores: one that rounds past an
@@ -218,15 +219,6 @@ namespace p2sr::settings {
 	}
 
 	// -- choices --
-
-	// a choice setting's list as offered now: up to the first null id.
-	std::size_t SettingsModel::offered_count( const setting_info_t& info ) noexcept {
-		std::size_t count = 0;
-		while( count < info.m_choice_count && info.m_choices[ count ].m_id )
-			++count;
-
-		return count;
-	}
 
 	std::size_t SettingsModel::choice_count( setting_id_t setting ) const noexcept {
 		if( game_row( setting ) )
@@ -453,7 +445,7 @@ namespace p2sr::settings {
 		if( !capturing( ) )
 			return false;
 
-		if( engine_code == key_escape ) {
+		if( engine_code == sdk::KEY_ESCAPE ) {
 			cancel_capture( );
 			return false;
 		}
@@ -481,6 +473,6 @@ namespace p2sr::settings {
 		if( m_capturing == setting )
 			m_capturing = invalid_setting;
 
-		return changed( m_config.set_key( setting, key_none ) );
+		return changed( m_config.set_key( setting, sdk::KEY_NONE ) );
 	}
 }

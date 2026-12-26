@@ -59,7 +59,7 @@
 			z-index: -1;
 		}
 
-		/* the entries are the main menu's column (360dp), centred on
+		/* the entries are a column as the main menu's, centred on
 		   the screen's height at its left, so the paused game stays in view
 		   beside them. */
 		.entries {
@@ -212,7 +212,7 @@
 						<span class="col-num">{{ row.number }}</span>
 						<span class="col-name">{{ row.name }}</span>
 						<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
-						<span class="col-time">{{ row.world_record }}</span>
+						<span class="col-time" data-class-empty="row.world_record == '—'">{{ row.world_record }}</span>
 						<span class="col-count col-gap" data-class-behind="row.has_gap &amp;&amp; row.gap_behind" data-class-ahead="row.has_gap &amp;&amp; !row.gap_behind" data-class-empty="!row.has_gap">{{ row.gap }}</span>
 						<span class="col-count">{{ row.attempts }}</span>
 					</div>
@@ -246,7 +246,7 @@
 				<span class="hint swap" data-class-hidden="!has_board"><span class="kbd">B</span>Board</span>
 				<span class="hint"><span class="kbd">Tab</span>Run settings and board</span>
 				<span class="hint"><span class="kbd">G</span>Ghost</span>
-				<span class="hint"><span class="kbd">C</span>vs PB or WR</span>
+				<span class="hint"><span class="kbd">C</span>Compare with PB or WR</span>
 				<span class="hint"><span class="kbd">Esc</span>Back</span>
 			</div>
 			<div class="hints swap" data-class-hidden="!picking || panel_focus &lt; 0">

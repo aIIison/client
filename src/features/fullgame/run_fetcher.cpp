@@ -50,7 +50,7 @@ namespace p2sr::run_demos {
 		}
 
 		bool looks_like_demo( const std::string& body ) {
-			return starts_with_bytes( body, demos::demo_magic, sizeof( demos::demo_magic ) );
+			return starts_with_bytes( body, sdk::DEMO_HEADER_ID, sizeof( sdk::DEMO_HEADER_ID ) );
 		}
 
 		kind_t sniff( const std::string& body ) {
@@ -286,8 +286,10 @@ namespace p2sr::run_demos {
 			return private_page;
 
 		// the page says the file's name.
-		if( name.empty( ) )
-			name = html_text( between( body, body.find( "uc-name-size" ), "\">", "</a>" ) );
+		if( name.empty( ) ) {
+			const std::size_t link = body.find( "uc-name-size" );
+			name                   = html_text( between( body, link, "\">", "</a>" ) );
+		}
 
 		if( const char* reason = archive_reason( name ) )
 			return reason;

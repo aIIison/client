@@ -66,15 +66,15 @@ namespace p2sr::recorded_partner {
 	struct tie_t {
 		tie_kind_t m_kind;
 		touch_t    m_touch;
-		// b: where the partner stands; a sync's first such tick
+		// b: where the partner stands; a sync's first such tick.
 		std::int32_t m_block;
-		// what it stands before: e of a keep, the touch of a sync, the act of a ready
+		// what it stands before: e of a keep, the touch of a sync, the act of a ready.
 		std::int32_t m_end;
-		// a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest
+		// a sync's a_R: the run's runner's last tick on the ground before the touch; -1 for the rest.
 		std::int32_t m_takeoff;
-		// the run's runner's first tick on the ground after the touch; -1 never
+		// the run's runner's first tick on the ground after the touch; -1 never.
 		std::int32_t m_landing;
-		// a keep's of portals: the runner's trips through them up to b; 0 for the rest
+		// a keep's of portals: the runner's trips through them up to b; 0 for the rest.
 		std::int32_t m_uses;
 	};
 
@@ -113,15 +113,15 @@ namespace p2sr::recorded_partner {
 
 	// what our runner has done about a tie.
 	struct tie_state_t {
-		// through its portals
+		// through its portals.
 		std::int32_t m_trips{ };
-		// u: the track's tick they are at on the run's way: a sync's flight, or a keep's thing; -1 not on it
+		// u: the track's tick they are at on the run's way: a sync's flight, or a keep's thing; -1 not on it.
 		std::int32_t m_along{ -1 };
 		bool         m_touching{ };  // its thing, now
 		bool         m_touched{ };   // and ever
 		bool         m_there{ };     // a keep's pair is up
 
-		// it holds nothing: they did without the thing, or the game doesn't tell their touch
+		// it holds nothing: they did without the thing, or the game doesn't tell their touch.
 		bool m_over{ };
 	};
 

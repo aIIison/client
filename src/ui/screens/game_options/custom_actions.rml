@@ -25,47 +25,12 @@
 			color: #ECEDEF;
 		}
 
-		.picker {
-			display: flex;
-			flex-direction: column;
-			gap: 8dp;
+		.editor-steps .picker {
 			margin-top: 12dp;
-			padding: 12dp;
-			border-radius: 6dp;
-			border: 1dp #FFFFFF14;
-			background-color: #0E0F11;
 		}
 
-		.picker-bar {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 12dp;
-		}
-
-		.picker-bar .text-field {
-			flex: 1 1 auto;
-		}
-
-		.picker-list {
+		.editor-steps .picker-list {
 			max-height: 280dp;
-			overflow-y: auto;
-		}
-
-		.pick-row {
-			display: flex;
-			flex-direction: row;
-			align-items: baseline;
-			gap: 12dp;
-			padding: 8dp 12dp;
-			border-radius: 8dp;
-			font-size: 15dp;
-			color: #ECEDEF;
-			transition: background-color 0.12s quadratic-out;
-		}
-
-		.pick-row:hover {
-			background-color: #FFFFFF0A;
 		}
 
 		.pick-row.refused {
@@ -76,11 +41,6 @@
 			flex: 0 0 auto;
 			font-size: 15dp;
 			color: #ECEDEF;
-		}
-
-		.pick-where {
-			font-size: 13dp;
-			color: #9BA1AB;
 		}
 
 		/* the menu opens under its button, not under a row's controls. */
@@ -94,13 +54,6 @@
 			top: 24dp;
 			left: -200dp;
 		}
-
-		/* small screens: the small text stays readable. */
-		@media (max-height: 860px) {
-			.pick-where {
-				font-size: 16.5dp;
-			}
-		}
 	</style>
 </head>
 <body>
@@ -112,12 +65,12 @@
 				<div class="setting-description">{{ action.summary }}</div>
 			</div>
 			<div class="setting-controls">
-				<span class="key-none" data-class-kbd="action.keys != 'No key'">{{ action.keys }}</span>
+				<span class="key-none" data-class-kbd="action.keys != 'Not bound'">{{ action.keys }}</span>
 				<div class="button small" data-event-click="edit(action.index)">{{ action.editing ? 'Done' : 'Edit' }}</div>
 				<div class="icon-slot"/>
 			</div>
 		</div>
-		<div class="action-editor appear" data-if="action.editing">
+		<div class="action-editor swap" data-class-hidden="!action.editing">
 			<!-- the editor: name, when, where and key -->
 			<div class="editor-line">
 				<span class="editor-label">Name</span>
@@ -131,9 +84,7 @@
 						<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Toggle</div>
 						<div class="segment" data-class-selected="mode == 2" data-event-click="mode(2)">While held</div>
 					</div>
-					<span class="setting-description" data-if="mode == 0">Sets the steps at each press.</span>
-					<span class="setting-description" data-if="mode == 1">The next press puts the values from before back.</span>
-					<span class="setting-description" data-if="mode == 2">Puts the values from before back when you let go.</span>
+					<span class="setting-description">{{ mode == 0 ? 'Sets the steps at each press.' : mode == 1 ? 'The next press puts the values from before back.' : 'Puts the values from before back when you let go.' }}</span>
 				</div>
 			</div>
 			<div class="editor-line">
@@ -168,7 +119,7 @@
 					<div class="setting-text">
 						<div class="setting-label">{{ step.label }}</div>
 						<div class="setting-description">{{ step.where }}</div>
-						<div class="setting-range" data-if="step.range != ''">{{ step.range }}</div>
+						<div class="setting-range swap" data-class-hidden="step.range == ''">{{ step.range }}</div>
 					</div>
 					<div class="setting-controls">
 						<div class="toggle" data-if="step.kind == 0" data-class-on="step.on" data-event-click="step_toggle(step.index)"><div class="toggle-knob"/></div>
@@ -197,14 +148,14 @@
 				<!-- the search that adds a step -->
 				<div class="picker reveal" data-class-hidden="!picking">
 					<div class="picker-bar">
-						<span class="pick-prompt" data-if="prompt != ''">{{ prompt }}</span>
+						<span class="pick-prompt swap" data-class-hidden="prompt == ''">{{ prompt }}</span>
 						<input type="text" class="text-field" placeholder="Search settings, game options and game actions" data-attr-value="pick_query" data-event-change="pick_search(ev.value)"/>
 						<div class="button small" data-event-click="pick_close()">Cancel</div>
 					</div>
 					<div class="picker-list">
 						<div class="pick-row" data-for="pick : picks" data-class-refused="pick.refused" data-event-click="pick(pick.index)"><span>{{ pick.label }}</span><span class="pick-where">{{ pick.where }}</span></div>
-						<div class="empty-state" data-if="picks.size == 0">Nothing matches.</div>
-						<div class="pick-where" data-if="more">More match: type to narrow them down.</div>
+						<div class="empty-state swap" data-class-hidden="picks.size != 0">Nothing matches.</div>
+						<div class="pick-where swap" data-class-hidden="!more">More match: type to narrow them down.</div>
 					</div>
 				</div>
 			</div>
@@ -214,7 +165,7 @@
 				<div class="button small" data-class-disabled="full" data-event-click="duplicate(action.index)">Duplicate</div>
 				<div class="button small" data-event-click="delete(action.index)">Delete</div>
 			</div>
-			<div class="editor-buttons action-confirm swap" data-class-hidden="confirm != action.index">
+			<div class="editor-buttons confirm action-confirm swap" data-class-hidden="confirm != action.index">
 				<span class="body-s text">Delete {{ action.name }} and take it off its keys?</span>
 				<div class="button small primary" data-event-click="delete(action.index)">Delete</div>
 				<div class="button small" data-event-click="cancel()">Cancel<span class="kbd">Esc</span></div>

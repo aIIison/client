@@ -7,7 +7,7 @@
 namespace p2sr {
 
 	// the colours a message can have in the console; the console panel shows the whole message in one.
-	enum class console_color : std::uint8_t {
+	enum class console_color_t : std::uint8_t {
 		normal = 0x01,  // default text color
 		red    = 0x02,  // error
 		green  = 0x03,  // success

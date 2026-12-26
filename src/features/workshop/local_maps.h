@@ -7,7 +7,6 @@
 #include <atomic>
 #include <cstdint>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,12 +39,12 @@ namespace p2sr::workshop {
 		LocalMaps& operator=( const LocalMaps& ) = delete;
 
 		// when the player last played a file, in seconds since 1970; 0 for never.
-		using last_played_t = std::int64_t ( * )( void* context, const std::string& file );
+		using last_played_fn_t = std::int64_t ( * )( void* context, const std::string& file );
 
 		// the page hears of changes. game_folder holds the game's maps, user_data the client's own and the
 		// index, which is read here.
 		void install( WorkshopScreen& page, const std::string& game_folder, const std::string& user_data );
-		void set_last_played( last_played_t last_played, void* context ) noexcept;
+		void set_last_played( last_played_fn_t last_played, void* context ) noexcept;
 		void remove( );
 
 		// -- the maps --
@@ -144,7 +143,7 @@ namespace p2sr::workshop {
 		std::vector< map_t > rows( ) const;
 
 		WorkshopScreen* m_page{ };
-		last_played_t   m_last_played{ };
+		last_played_fn_t   m_last_played{ };
 		void*           m_context{ };
 		std::string     m_game_folder;
 		std::string     m_own_folder;
@@ -167,9 +166,9 @@ namespace p2sr::workshop {
 		std::atomic_bool        m_cancel{ };
 		bool                    m_scanning{ };
 		bool                    m_again{ };  // a map arrived or went while it scanned
-		std::atomic_bool        m_found{ };
+		std::atomic_bool        m_found{ };  // m_scan holds what a scan found
 		std::mutex              m_mutex;
-		std::optional< scan_t > m_scan;
+		scan_t                  m_scan;
 
 		std::atomic< deletion_t > m_deletion{ deletion_t::none };
 	};

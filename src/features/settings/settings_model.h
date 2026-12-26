@@ -464,6 +464,8 @@ namespace p2sr::settings {
 		static bool listed( const setting_info_t& info ) noexcept;
 
 	private:
+		// settings_model_undo.cpp: a row's default, and taking back a change.
+
 		// a section entry's owner, and its section ("" for a whole mod).
 		struct section_key_t {
 			std::string m_owner;
@@ -535,9 +537,8 @@ namespace p2sr::settings {
 
 		// what an edit does: a switch or number row's new value, saved unless it is a session row's, and the
 		// rows again. settings_model_edits.cpp.
-		bool               put( setting_id_t setting, double value );
-		bool               changed( bool result );
-		static std::size_t offered_count( const setting_info_t& info ) noexcept;
+		bool put( setting_id_t setting, double value );
+		bool changed( bool result );
 
 		// a game option's place among the game's rows, for a row that is one.
 		static std::size_t option_of( setting_id_t row ) noexcept {

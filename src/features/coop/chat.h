@@ -175,8 +175,6 @@ namespace p2sr::chat {
 		// the box's state, under m_mutex.
 		void control_key( std::int32_t key, bool shift );
 		void copy_field( bool cut );
-		void press_history( std::size_t row, std::size_t offset, bool extend );
-		bool row_line( std::size_t row, std::uint64_t& line ) const noexcept;
 		void scroll_by( std::ptrdiff_t lines );
 		void insert( const char* text );
 
@@ -232,16 +230,11 @@ namespace p2sr::chat {
 		bool          m_feed_flushing{ };  // full: every row fades, then the feed starts over
 
 		// the box's own state, changed by the UI's events: the line typed, and the lines selected.
-		mutable std::mutex       m_mutex;
-		console::LineEditor      m_input;
-		console::OutputSelection m_selection;
-		bool                     m_history_focus{ };  // Ctrl+A and Ctrl+C act on the lines above
-		drag_t                   m_drag{ drag_t::none };
-
-		// where it is scrolled to, and the lines its rows show.
-		std::size_t   m_scroll{ };  // lines up from the newest
-		std::uint64_t m_row_lines[ box_rows ]{ };
-		std::size_t   m_row_line_count{ };
+		mutable std::mutex                 m_mutex;
+		console::LineEditor                m_input;
+		console::shown_lines_t< box_rows > m_shown;
+		bool                               m_history_focus{ };  // Ctrl+A and Ctrl+C act on the lines above
+		drag_t                             m_drag{ drag_t::none };
 
 		// what the next frame does with the clipboard, the box and the say lines.
 		std::string                m_clipboard;  // goes on the clipboard at the next frame

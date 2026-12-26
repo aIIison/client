@@ -22,7 +22,7 @@ namespace p2sr::custom_actions {
 		bool         m_editing;  // its editor is open under it
 		char         m_name[ CustomActions::max_name + 1 ];
 		char         m_summary[ 160 ];  // "Field of view 60, Duck. While held, only in Coop."
-		char         m_keys[ 64 ];      // "F, Mouse 4", or "No key"
+		char         m_keys[ 64 ];      // "F, Mouse 4", or "Not bound"
 	};
 
 	// one step of the action being edited.
@@ -170,6 +170,8 @@ namespace p2sr::custom_actions {
 		}
 
 	private:
+		// custom_actions_editor.cpp: changing the open action, its steps and its key.
+
 		bool bind_model( );
 		void bind_events( model_binder_t& bind );
 		void captured( const char* const* arguments, std::size_t count );

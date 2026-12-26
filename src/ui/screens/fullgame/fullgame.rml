@@ -19,6 +19,6 @@
 		<span class="split-name">{{ split }}</span>
 		<span class="split-delta" data-class-ahead="delta_ahead" data-class-behind="delta_behind" data-class-gold="gold">{{ delta }}</span>
 	</div>
-	<div class="split swap" data-class-hidden="!show_sum_of_best"><span class="split-name">Sum of best</span><span class="split-time">{{ sum_of_best }}</span></div>
+	<div class="split swap" data-class-hidden="!show_sum_of_best"><span class="split-name">Sum of best</span><span class="split-time" data-class-empty="sum_of_best == '—'">{{ sum_of_best }}</span></div>
 </body>
 </rml>

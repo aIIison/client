@@ -26,14 +26,6 @@ namespace p2sr {
 		count
 	};
 
-	// the overlay's theme colours (src/ui/theme/README.md), 0xAARRGGBB.
-	namespace overlay {
-		inline constexpr std::uint32_t accent{ 0xFF5B9DFF };  // the accent, and focus
-		inline constexpr std::uint32_t mint{ 0xFF7FD1B9 };    // success
-		inline constexpr std::uint32_t orange{ 0xFFFF9A4D };  // behind
-		inline constexpr std::uint32_t text{ 0xFFECEDEF };
-	}
-
 	// a side of the screen a panel lies over (set_label_shade).
 	enum class shade_side_t : std::uint8_t {
 		none,

@@ -7,9 +7,6 @@ namespace p2sr {
 	using namespace vk;
 
 	namespace {
-		// Vulkan 1.3, as DXVK asks for: timeline semaphores are core there.
-		constexpr std::uint32_t vulkan_1_3{ ( 1u << 22 ) | ( 3u << 12 ) };
-
 		template < typename function_t >
 		void find_function( const layer_device_t& device, function_t& function, const char* name ) noexcept {
 			function = reinterpret_cast< function_t >( device.m_next( device.m_device, name ) );
@@ -67,8 +64,8 @@ namespace p2sr {
 		// the two vendors' features, asked for only where the extension is there.
 		void read_features( const layer_instance_t& instance, VkPhysicalDevice physical,
 		                    const std::vector< VkExtensionProperties >& extensions, latency_device_t& device ) {
-			const bool id_listed  = lists_extension( extensions, khr_present_id_name );
-			const bool lag_listed = lists_extension( extensions, amd_anti_lag_name );
+			const bool id_listed  = lists_extension( extensions, VK_KHR_PRESENT_ID_EXTENSION_NAME );
+			const bool lag_listed = lists_extension( extensions, VK_AMD_ANTI_LAG_EXTENSION_NAME );
 			if( !instance.m_features || ( !id_listed && !lag_listed ) )
 				return;
 
@@ -133,11 +130,11 @@ namespace p2sr {
 		VkStructureType feature = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD;
 		if( path == latency_path_t::reflex ) {
 			feature = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
-			enable( nv_low_latency2_name );
-			enable( khr_present_id_name );
+			enable( VK_NV_LOW_LATENCY_2_EXTENSION_NAME );
+			enable( VK_KHR_PRESENT_ID_EXTENSION_NAME );
 		}
 		else
-			enable( amd_anti_lag_name );
+			enable( VK_AMD_ANTI_LAG_EXTENSION_NAME );
 
 		m_info.enabledExtensionCount   = static_cast< std::uint32_t >( m_extensions.size( ) );
 		m_info.ppEnabledExtensionNames = m_extensions.data( );
@@ -211,7 +208,7 @@ namespace p2sr {
 			device.m_vendor = read_properties( instance, physical ).vendorID;
 
 		const std::vector< VkExtensionProperties > extensions = read_extensions( instance, physical );
-		device.m_low_latency2                                 = lists_extension( extensions, nv_low_latency2_name );
+		device.m_low_latency2                                 = lists_extension( extensions, VK_NV_LOW_LATENCY_2_EXTENSION_NAME );
 		read_features( instance, physical, extensions, device );
 
 		return device;
@@ -227,10 +224,10 @@ namespace p2sr {
 
 	bool waits_for_presents( const VkDeviceCreateInfo& made ) noexcept {
 		// DXVK turns both on where the driver has them (it waits for its own FIFO presents).
-		const bool ids = enables_extension( made, khr_present_id_name ) &&
+		const bool ids = enables_extension( made, VK_KHR_PRESENT_ID_EXTENSION_NAME ) &&
 		                 enables_feature( made, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR );
 
-		return ids && enables_extension( made, khr_present_wait_name ) &&
+		return ids && enables_extension( made, VK_KHR_PRESENT_WAIT_EXTENSION_NAME ) &&
 		       enables_feature( made, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR );
 	}
 
@@ -273,7 +270,7 @@ namespace p2sr {
 		application.applicationVersion = 1;
 		application.pEngineName        = "p2sr";
 		application.engineVersion      = 1;
-		application.apiVersion         = vulkan_1_3;
+		application.apiVersion         = VK_API_VERSION_1_3;  // as DXVK asks for
 
 		VkInstanceCreateInfo info{ };
 		info.sType            = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;

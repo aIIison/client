@@ -34,12 +34,6 @@ namespace p2sr::sar_import {
 
 	inline constexpr std::size_t section_count{ 7 };
 
-	inline constexpr const char* middle_dot{ " \xC2\xB7 " };
-
-	// "3 key binds"; "1 key bind".
-	inline std::string count_text( std::size_t count, const char* one, const char* many ) {
-		return std::to_string( count ) + " " + ( count == 1 ? one : many );
-	}
 
 	// one line of a section, as RML binds it. The texts are RML, the
 	// search's matches marked.
@@ -50,7 +44,7 @@ namespace p2sr::sar_import {
 		bool         m_on{ };      // its switch, or the one it follows
 		bool         m_switch{ };  // it has a switch
 
-		// that switch is another's: a file under the one that runs it, a key whose custom action is left out
+		// that switch is another's: a file under the one that runs it, a key whose custom action is left out.
 		bool m_follows{ };
 		bool m_branch{ };  // a file that runs others: it folds
 		bool m_open{ };
@@ -70,7 +64,7 @@ namespace p2sr::sar_import {
 		bool         m_open{ };
 		bool         m_matched{ };  // the search finds something in it
 		bool         m_focused{ };
-		char         m_count[ 32 ]{ };  // "12", "3 of 12" while searching
+		char         m_count[ 32 ]{ };  // "12", "3 / 12" while searching
 	};
 
 	struct import_sources_t {
@@ -167,6 +161,8 @@ namespace p2sr::sar_import {
 		void search_key( std::int32_t key );
 
 	private:
+		// sar_import_entries.cpp: the list's rows.
+
 		// a line of a section before it is bound: its plain texts, for the
 		// search, and how it hangs together with the others.
 		struct entry_t {
@@ -197,6 +193,7 @@ namespace p2sr::sar_import {
 
 		void replan( );
 		void run_search( );
+		void open_to_matches( );
 
 		std::vector< entry_t >& entries( section_t section ) {
 			return m_entries[ static_cast< std::size_t >( section ) ];
@@ -240,20 +237,20 @@ namespace p2sr::sar_import {
 		void                   act( std::int32_t key );
 
 		// the document's events that come with arguments.
-		static bool event_section( const char* const* arguments, std::size_t count, section_t& section );
-		static void toggle_line_event( void* context, const char* const* arguments, std::size_t count );
-		static void fold_event( void* context, const char* const* arguments, std::size_t count );
-		static void fold_line_event( void* context, const char* const* arguments, std::size_t count );
-		static void search_event( void* context, const char* const* arguments, std::size_t count );
+		void toggle_line_event( std::size_t section, std::int32_t index );
+		void fold_event( std::size_t section );
+		void fold_line_event( std::size_t section, std::int32_t index );
 
-		static void on_frame( void* context, const frame_event_t& event );
+		void on_frame( const frame_event_t& event );
 
-		import_sources_t                         m_sources{ };
-		ui_model_t                               m_model{ invalid_model };
-		bool                                     m_installed{ };
-		bool                                     m_open{ };
-		std::vector< cfg_file_t >                m_files;
-		plan_t                                   m_plan;
+		import_sources_t          m_sources{ };
+		ui_model_t                m_model{ invalid_model };
+		bool                      m_installed{ };
+		bool                      m_open{ };
+		std::vector< cfg_file_t > m_files;
+		plan_t                    m_plan;
+
+		// shared with the picker's thread, which may still run once this is gone.
 		std::shared_ptr< const os::file_pick_t > m_pick;
 
 		std::array< std::vector< entry_t >, section_count > m_entries;

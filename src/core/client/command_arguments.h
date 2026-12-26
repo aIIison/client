@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -24,6 +25,24 @@ namespace p2sr {
 
 	inline bool argument_is( const sdk::CCommand& command, int index, const char* text ) {
 		return std::strcmp( command.Arg( index ), text ) == 0;
+	}
+
+	inline std::size_t number_argument( const sdk::CCommand& command, int index ) {
+		return std::strtoul( command.Arg( index ), nullptr, 10 );
+	}
+
+	// the command's words from first on, with a space between them.
+	inline std::string words_from( const sdk::CCommand& command, int first ) {
+		std::string text;
+
+		for( int index = first; index < command.ArgC( ); ++index ) {
+			if( index > first )
+				text += " ";
+
+			text += command.Arg( index );
+		}
+
+		return text;
 	}
 
 	// a file argument's path: one that isn't absolute is in the folder.

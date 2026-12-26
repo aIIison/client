@@ -169,7 +169,7 @@ namespace p2sr::fullgame {
 
 		if( timer.ticks( ) != m_last_ticks ) {
 			m_last_ticks = timer.ticks( );
-			timer::format_time( m_last_ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
+			display::format_time( m_last_ticks, m_time, sizeof( m_time ), timer.interval_per_tick( ) );
 			push( "time" );
 		}
 

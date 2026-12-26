@@ -9,15 +9,6 @@ namespace p2sr::update_check {
 		// the most digits that always fit a number.
 		constexpr std::size_t max_digits{ 9 };
 
-		bool all_digits( const std::string& text ) {
-			for( const char character : text ) {
-				if( !decimal_digit( character ) )
-					return false;
-			}
-
-			return !text.empty( );
-		}
-
 		// digits only, no leading zero but "0" itself, and no overflow.
 		bool parse_number( const std::string& text, std::uint32_t& out ) {
 			const bool leading_zero = text.size( ) > 1 && text[ 0 ] == '0';

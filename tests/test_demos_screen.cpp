@@ -123,37 +123,44 @@ namespace p2sr::tests {
 			// all of them, as the rows write them.
 			const std::size_t all = demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 4 );
 
-			bool ok = all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 &&
+			if( !( all == 3 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 1 && rows[ 2 ].m_index == 2 &&
 			          rows[ 0 ].m_pb && !rows[ 0 ].m_missing && rows[ 1 ].m_missing &&
 			          text_is( rows[ 0 ].m_map, "Portal Carousel" ) && text_is( rows[ 0 ].m_time, "9.41" ) &&
 			          text_is( rows[ 1 ].m_time, "Reset" ) && text_is( rows[ 1 ].m_size, "Missing" ) &&
-			          text_is( rows[ 2 ].m_size, "3.0 MB" ) && text_is( rows[ 0 ].m_date, "2026-11-29 14:00" );
+			          text_is( rows[ 2 ].m_size, "3.0 MB" ) && text_is( rows[ 0 ].m_date, "2026-11-29 14:00" ) ) )
+				return false;
 
 			// the map and the PB filters.
 			const std::size_t map = demos::build_rows( index, sizes, 3, { "sp_a1_intro2", false, nullptr }, rows, 4 );
-			ok                    = ok && map == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 2;
+			if( !( map == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 2 ) )
+				return false;
+
 			const std::size_t pbs = demos::build_rows( index, sizes, 3, { "", true, "" }, rows, 4 );
-			ok                    = ok && pbs == 1 && rows[ 0 ].m_index == 0;
+			if( !( pbs == 1 && rows[ 0 ].m_index == 0 ) )
+				return false;
 
 			// a search matches the map's name, its file name, the
 			// category and the file, ignoring case, and works with the filters.
 			const std::size_t named = demos::build_rows( index, sizes, 3, { nullptr, false, "carOUSel" }, rows, 4 );
-			ok                      = ok && named == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 2;
+			if( !( named == 2 && rows[ 0 ].m_index == 0 && rows[ 1 ].m_index == 2 ) )
+				return false;
+
 			const std::size_t file  = demos::build_rows( index, sizes, 3, { nullptr, false, "intro3" }, rows, 4 );
-			ok                      = ok && file == 1 && rows[ 0 ].m_index == 1;
+			if( !( file == 1 && rows[ 0 ].m_index == 1 ) )
+				return false;
+
 			const std::size_t kind  = demos::build_rows( index, sizes, 3, { nullptr, false, "challenge" }, rows, 4 );
 			const std::size_t time  = demos::build_rows( index, sizes, 3, { nullptr, false, "9-41" }, rows, 4 );
-			ok                      = ok && kind == 3 && time == 1 && rows[ 0 ].m_index == 0;
+			if( !( kind == 3 && time == 1 && rows[ 0 ].m_index == 0 ) )
+				return false;
+
 			const std::size_t both  = demos::build_rows( index, sizes, 3, { "sp_a1_intro2", true, "portal" }, rows, 4 );
 			const std::size_t none  = demos::build_rows( index, sizes, 3, { nullptr, false, "doors" }, rows, 4 );
-			ok                      = ok && both == 1 && rows[ 0 ].m_index == 0 && none == 0;
+			if( !( both == 1 && rows[ 0 ].m_index == 0 && none == 0 ) )
+				return false;
 
 			// no more rows than there is room for.
-			return ok && demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 2 ) == 2;
-		}
-
-		std::string relay_name( void*, const char* map ) {
-			return text_is( map, "workshop/11/relay" ) ? "Laser Relay" : "";
+			return demos::build_rows( index, sizes, 3, { nullptr, false, nullptr }, rows, 2 ) == 2;
 		}
 
 		// a workshop map shows by the name Steam gave it, and is found and sorted by it; its number finds it too.
@@ -166,18 +173,21 @@ namespace p2sr::tests {
 			demos::row_filter_t filter{ };
 			filter.m_names.m_find = relay_name;
 
-			bool ok = demos::build_rows( index, sizes, 2, filter, rows, 2 ) == 2 && text_is( rows[ 0 ].m_map, "other" ) &&
-			          text_is( rows[ 1 ].m_map, "Laser Relay" );
+			if( !( demos::build_rows( index, sizes, 2, filter, rows, 2 ) == 2 && text_is( rows[ 0 ].m_map, "other" ) &&
+			          text_is( rows[ 1 ].m_map, "Laser Relay" ) ) )
+				return false;
 
 			demos::sort_rows( rows, 2, index, sizes, demos::sort_t::map, false );
-			ok = ok && rows[ 0 ].m_index == 1;
+			if( rows[ 0 ].m_index != 1 )
+				return false;
 
 			for( const char* search : { "laser", "workshop/11", "relay" } ) {
 				filter.m_search = search;
-				ok              = ok && demos::build_rows( index, sizes, 2, filter, rows, 2 ) == 1 && rows[ 0 ].m_index == 1;
+				if( !( demos::build_rows( index, sizes, 2, filter, rows, 2 ) == 1 && rows[ 0 ].m_index == 1 ) )
+					return false;
 			}
 
-			return ok;
+			return true;
 		}
 
 		// the five rows' index entries in the order a sort shows them, as digits.
@@ -289,19 +299,25 @@ namespace p2sr::tests {
 			// a file's name without its folder and ending.
 			char name[ 128 ]{ };
 			demos::demo_name( "sp_a1_intro2_20261129-140000_9-41.dem", name, sizeof( name ) );
-			bool ok = text_is( name, "sp_a1_intro2_20261129-140000_9-41" );
+			if( !text_is( name, "sp_a1_intro2_20261129-140000_9-41" ) )
+				return false;
+
 			demos::demo_name( "run_20261129/sp_a1_intro2.DEM", name, sizeof( name ) );
-			ok = ok && text_is( name, "sp_a1_intro2" );
+			if( !text_is( name, "sp_a1_intro2" ) )
+				return false;
+
 			demos::demo_name( nullptr, name, sizeof( name ) );
-			ok = ok && text_is( name, "" );
+			if( !text_is( name, "" ) )
+				return false;
 
 			// what a typed name is renamed to.
 			char target[ 128 ]{ };
-			ok = ok && demos::rename_target( "a.dem", "  My best run  ", target, sizeof( target ) ) &&
+			if( !( demos::rename_target( "a.dem", "  My best run  ", target, sizeof( target ) ) &&
 			     text_is( target, "My best run.dem" ) &&
 			     demos::rename_target( "run_1/a.dem", "split two.dem", target, sizeof( target ) ) &&
 			     text_is( target, "run_1/split two.dem" ) &&
-			     demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" );
+			     demos::rename_target( "a.dem", "x .dem", target, sizeof( target ) ) && text_is( target, "x.dem" ) ) )
+				return false;
 
 			// names no file may have, and two the game can't play a demo by.
 			const char* refused[]{ "", "   ", ".dem", ".hidden", "a/b", "a\b",
@@ -309,22 +325,24 @@ namespace p2sr::tests {
 			                       "tab	here", "ends.", "ends. .dem", "a;b", "R\xC3\xA9sum\xC3\xA9" };
 
 			for( const char* bad : refused )
-				ok = ok && !demos::rename_target( "a.dem", bad, target, sizeof( target ) );
+				if( demos::rename_target( "a.dem", bad, target, sizeof( target ) ) )
+					return false;
 
 			// the longest name, and a target too small for one.
 			const std::string longest( demos::max_demo_name, 'n' );
 			const std::string longer( demos::max_demo_name + 1, 'n' );
-			ok = ok && demos::rename_target( "a.dem", longest.c_str( ), target, sizeof( target ) ) &&
+			if( !( demos::rename_target( "a.dem", longest.c_str( ), target, sizeof( target ) ) &&
 			     !demos::rename_target( "a.dem", longer.c_str( ), target, sizeof( target ) ) &&
 			     !demos::rename_target( "a.dem", "fits", target, 8 ) &&
-			     demos::rename_target( "a.dem", "fit", target, 8 );
+			     demos::rename_target( "a.dem", "fit", target, 8 ) ) )
+				return false;
 
 			// lines a read left empty get the dash, filled ones stay.
 			demos::stamp_summary_t summary{ };
 			copy_text( summary.m_plugins, "Not a demo the client can read" );
 			demos::fill_missing_lines( summary );
 
-			return ok && text_is( summary.m_plugins, "Not a demo the client can read" ) &&
+			return text_is( summary.m_plugins, "Not a demo the client can read" ) &&
 			       text_is( summary.m_client, display::missing_text ) &&
 			       text_is( summary.m_settings, display::missing_text ) &&
 			       text_is( summary.m_files, display::missing_text ) &&
@@ -702,15 +720,13 @@ namespace p2sr::tests {
 			// the PB and its demo are in the store, which answers once they are written.
 			const demo_t pb = make_demo( "sp_a1_intro2", 565, now, true );
 			attempt_t    attempt{ };
-			std::string  body;
-			std::int64_t fetched_at{ };
 			copy_text( attempt.m_map, pb.m_map );
 			copy_text( attempt.m_category, "cm" );
 			attempt.m_result = attempt_result_t::finished;
 			attempt.m_ticks  = pb.m_ticks;
 			client.store( ).record_attempt( attempt, nullptr, 0 );
 			client.store( ).record_demo( pb );
-			client.store( ).cached_response( "flush", body, fetched_at );
+			flush( client.store( ) );
 
 			// without its file, and with it.
 			demo_t     found{ };

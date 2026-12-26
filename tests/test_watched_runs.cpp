@@ -226,7 +226,7 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
 
 			for( std::int32_t tick = 0; tick < 30; ++tick ) {
-				add_packet( bytes, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+				add_packet( bytes, sdk::dem_packet, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
 
 				if( tick == 0 )
 					add_message( bytes, tick,
@@ -244,7 +244,7 @@ namespace p2sr::tests {
 					                                  "split 2026-12-14 10:00:00.400 UTC cm 1 31 10 Exit" ) );
 			}
 
-			add_frame( bytes, 7, 30 );
+			add_frame( bytes, sdk::dem_stop, 30 );
 
 			return bytes;
 		}
@@ -407,16 +407,16 @@ namespace p2sr::tests {
 			std::vector< std::uint8_t > solo = demo_bytes( "sp_a1_intro3", 30 );
 
 			for( std::int32_t tick = 0; tick < 30; ++tick )
-				add_packet( solo, 2, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
+				add_packet( solo, sdk::dem_packet, tick, { static_cast< float >( tick ) * 10.0f, 0.0f, 0.0f }, 0 );
 
-			add_frame( solo, 7, 30 );
+			add_frame( solo, sdk::dem_stop, 30 );
 			std::vector< std::uint8_t > coop = demo_bytes( "mp_coop_doors", 300 );
 			add_player( coop, 0, 2 );
 
 			for( std::int32_t tick = 0; tick < 300; ++tick )
 				add_server_packet( coop, tick, static_cast< std::uint32_t >( 1000 + tick ), { 500.0f, 0.0f, 0.0f } );
 
-			add_frame( coop, 7, 300 );
+			add_frame( coop, sdk::dem_stop, 300 );
 
 			return write_file( solo_path, std::string( solo.begin( ), solo.end( ) ) ) &&
 			       write_file( unknown, std::string( solo.begin( ), solo.end( ) ) ) &&

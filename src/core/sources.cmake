@@ -18,6 +18,7 @@ list(APPEND P2SR_LIBRARY_SOURCES
   src/core/client/game_part.cpp
   src/core/client/hud_commands.cpp
   src/core/client/hud_part.cpp
+  src/core/client/import_commands.cpp
   src/core/client/import_part.cpp
   src/core/client/loading_part.cpp
   src/core/client/loading_restart.cpp

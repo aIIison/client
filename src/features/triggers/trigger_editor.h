@@ -15,7 +15,7 @@
 // back, saved to the user's own file only. Pure logic with no UI or engine, so the tests drive it; trigger_tools.h
 // puts it on the screen and in the world.
 namespace p2sr::triggers {
-	// ---- zones ------------------------------------------------------------------
+	// -- zones --
 
 	// a zone dropped where the player stands: a little wider than the
 	// player, from the feet up to above the head.
@@ -47,10 +47,16 @@ namespace p2sr::triggers {
 	// where a handle is in the world.
 	vector_t handle_point( const zone_t& zone, handle_t handle ) noexcept;
 
+	// what the player sees now: the engine's view and the screen's size.
+	struct game_view_t {
+		view_matrix_t m_matrix;
+		float         m_width;
+		float         m_height;
+	};
+
 	// the handle nearest the screen point x, y within radius pixels, as the
 	// view projects them; handle_t::count when none is that close.
-	handle_t pick_handle( const zone_t& zone, const view_matrix_t& view, float width, float height, float x, float y,
-	                      float radius ) noexcept;
+	handle_t pick_handle( const zone_t& zone, const game_view_t& view, float x, float y, float radius ) noexcept;
 
 	// how far along the ray (unit direction) the zone's box is, for picking it with the mouse: where the ray enters
 	// it, or where it leaves one the ray starts in, so a room-sized zone never hides what stands in it. negative when
@@ -63,7 +69,7 @@ namespace p2sr::triggers {
 	bool drag_handle( zone_t& zone, handle_t handle, const vector_t& ray_origin,
 	                  const vector_t& ray_direction ) noexcept;
 
-	// ---- the inputs that just fired -------------------------------------------------
+	// -- the inputs that just fired --
 
 	// one entity input as the editor lists it; fixed buffers, so logging
 	// one never allocates.
@@ -102,7 +108,7 @@ namespace p2sr::triggers {
 		std::size_t    m_count{ };
 	};
 
-	// ---- the set being edited ---------------------------------------------------
+	// -- the set being edited --
 
 	// where the edited set was read from.
 	enum class set_origin_t : std::uint8_t {
@@ -199,7 +205,7 @@ namespace p2sr::triggers {
 		// afterwards the origin is user, nothing is dirty, and one undo takes back an import that was previewed.
 		bool save( const char* user_data, std::string& error );
 
-		// ---- undo -----------------------------------------------------------------
+		// -- undo --
 
 		// how many changes undo can take back; the oldest go first.
 		static constexpr std::size_t undo_depth{ 64 };
@@ -275,7 +281,7 @@ namespace p2sr::triggers {
 		undo_step_t m_before{ };
 	};
 
-	// ---- the world overlay ------------------------------------------------------
+	// -- the world overlay --
 
 	// the overlay's theme colours (docs/style.md, World overlay): split zones
 	// mint, portal zones orange, the selected one in the focus accent.

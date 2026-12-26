@@ -33,12 +33,12 @@
 				<div class="player-row" data-for="board : standing_boards"><span class="row-name">{{ board.name }}</span><span class="row-value late" data-style-color="board.colour">{{ board.points }}</span><rank-label class="row-rank late" trophy="none" data-attr-rank="board.rank"/></div>
 			</div>
 			<div class="row player-counts">
-				<div class="stat-line"><span>WRs</span><span class="stat-line-value first-places late">{{ world_records }}</span></div>
+				<div class="stat-line"><span>World records</span><span class="stat-line-value first-places late">{{ world_records }}</span></div>
 				<div class="stat-line"><span>Top 10</span><span class="stat-line-value late">{{ top_ten }}</span></div>
 				<div class="stat-line"><span>Chambers</span><span class="stat-line-value late">{{ maps_ranked }}</span></div>
 			</div>
 		</div>
-		<span class="body-s text-3 swap" data-class-hidden="standing_known || standing_waiting">Your points and places show here once the boards answer.</span>
+		<div class="empty-state swap" data-class-hidden="standing_known || standing_waiting">Your points and places show here once the boards answer.</div>
 	</div>
 
 	<div class="divider"/>

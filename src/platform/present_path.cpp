@@ -1,5 +1,7 @@
 #include "present_path.h"
 
+#include "vulkan/vulkan_api.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
@@ -114,7 +116,7 @@ namespace p2sr {
 		constexpr const char* names[]{ "IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED" };
 		const char*           name = mode < static_cast< std::int32_t >( std::size( names ) ) ? names[ mode ] : "another mode";
 
-		if( window_vsync && mode == 2 )
+		if( window_vsync && mode == vk::VK_PRESENT_MODE_FIFO_KHR )
 			std::snprintf( text, size, "presented in %s (mat_vsync in a window, through the client's Vulkan layer)",
 			               name );
 		else if( window_vsync && !fifo_possible )

@@ -159,7 +159,8 @@ namespace p2sr::menu {
 
 		m_avatars.tick( seconds );
 		if( m_avatars.take_arrivals( ) ) {
-			copy_text( m_avatar, m_avatars.source( m_sources.m_steam_id( m_sources.m_context ) ) );
+			const std::uint64_t steam_id = m_sources.m_steam_id( m_sources.m_context );
+			copy_text( m_avatar, m_avatars.source( steam_id ) );
 			changed = true;
 		}
 

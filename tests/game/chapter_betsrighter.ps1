@@ -18,6 +18,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $repo 'scripts/lib/test_checks.ps1')
 . (Join-Path $repo 'scripts/lib/test_settings.ps1')
 
 # one run: its own user data with settings.ini, the console log's lines back.
@@ -39,14 +40,6 @@ function Invoke-SetupRun([string]$Config) {
     }
     Remove-Item -Recurse -Force -LiteralPath $data -ErrorAction Continue
     return @{ Passed = (($output | Select-Object -Last 1) -eq 'PASS'); Lines = $lines }
-}
-
-# the lines between two markers.
-function Get-Between([string[]]$Lines, [string]$From, [string]$To) {
-    $at = [array]::IndexOf($Lines, $From)
-    $end = [array]::IndexOf($Lines, $To)
-    if ($at -lt 0 -or $end -le $at) { return '' }
-    return ($Lines[($at + 1)..($end - 1)] -join "`n")
 }
 
 # without the leaderboards, so nothing is fetched for the challenge mode attempt.

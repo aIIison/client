@@ -8,6 +8,8 @@
 #include <cstdint>
 
 namespace p2sr {
+	// the stage the engine logs once its startup picture was drawn and freed (docs/re/boot.md).
+	inline constexpr const char* startup_picture_end{ "DrawStartupGraphic - Finish" };
 
 	// which of the client's two pictures stands in for a file that the engine reads for its startup
 	// picture.

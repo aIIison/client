@@ -40,11 +40,6 @@ namespace p2sr::tests {
 			return route_file_text( routes, { } );
 		}
 
-		bool put_file( const std::string& path, const std::string& text ) {
-			std::filesystem::create_directories( std::filesystem::u8path( path ).parent_path( ) );
-			return write_file( path, text );
-		}
-
 		// the names in the player's file for a map.
 		names_t saved_names( const panel_rig_t& rig, const char* map ) {
 			std::vector< snap_route_t > routes;

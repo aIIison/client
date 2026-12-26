@@ -1,6 +1,9 @@
 #pragma once
 
+#include "exported.h"
+#include "game_modules.h"
 #include "interface.h"
+#include "interface_factory.h"
 #include "virtual.h"
 
 #include <cstddef>
@@ -59,5 +62,8 @@ namespace p2sr::sdk {
 		}
 	};
 	static_assert( sizeof( ICvar ) == 1, "nothing may stand before a Virtual" );
+
+	// older Source branches also give out the ICvar through this.
+	inline constexpr Exported< Free< create_interface_fn_t( ) > > VStdLib_GetICVarFactory{ vstdlib, "VStdLib_GetICVarFactory" };
 
 }

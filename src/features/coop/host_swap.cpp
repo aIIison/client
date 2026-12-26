@@ -509,7 +509,6 @@ namespace p2sr::coop {
 		m_phase    = swap_phase_t::idle;
 		m_elapsed  = 0.0f;
 		m_fallback = false;
-		m_step     = 0;
 		copy_text( m_result, text );
 		notice( text );
 		changed( );

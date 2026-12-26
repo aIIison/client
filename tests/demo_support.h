@@ -37,7 +37,7 @@ namespace p2sr::tests {
 	// cursor, then the message.
 	inline void add_custom( std::vector< std::uint8_t >& bytes, std::int32_t tick, const std::uint8_t* data,
 	                        std::size_t size, std::int32_t callback = 0 ) {
-		add_frame( bytes, 8, tick );
+		add_frame( bytes, sdk::dem_customdata, tick );
 		add_int( bytes, callback );
 		add_int( bytes, static_cast< std::int32_t >( demos::stamp::cursor_bytes + size ) );
 		bytes.insert( bytes.end( ), demos::stamp::cursor_bytes, 0 );

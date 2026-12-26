@@ -1,5 +1,7 @@
 #include "engine_bridge.h"
 
+#include "player_size.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -9,12 +11,9 @@
 
 namespace p2sr {
 	namespace {
-		// Portal 2's default cl_forwardspeed and cl_sidespeed, used when the
-		// cvars can't be read.
-		constexpr float default_move_speed{ 175.0f };
-
 		float normalised_move( float move, const sdk::ConVar* speed ) noexcept {
-			const float maximum = speed && speed->GetFloat( ) > 0.0f ? speed->GetFloat( ) : default_move_speed;
+			// the game's own speed when the cvar can't be read.
+			const float maximum = speed && speed->GetFloat( ) > 0.0f ? speed->GetFloat( ) : walk_speed;
 			return std::clamp( move / maximum, -1.0f, 1.0f );
 		}
 	}
@@ -106,7 +105,7 @@ namespace p2sr {
 			m_buttons_seen[ number ] |= player.m_buttons;
 
 			// a spawn is the step from not alive (or not there) to alive; one of a start kept back is told after it.
-			const bool alive = entity->m_lifeState( ) == 0 && !m_start_hold.held( );
+			const bool alive = entity->m_lifeState( ) == sdk::LIFE_ALIVE && !m_start_hold.held( );
 			if( alive && !m_alive[ number ] )
 				m_events->dispatch( player_spawn_event_t{ number, tick } );
 
@@ -139,9 +138,9 @@ namespace p2sr {
 			if( !variable )
 				return;
 
-			sdk::ConVar* value = variable->m_pParent ? variable->m_pParent : variable;
-			value->m_nValue    = on ? 1 : 0;
-			value->m_fValue    = on ? 1.0f : 0.0f;
+			sdk::ConVar& holder = variable->holder( );
+			holder.m_nValue     = on ? 1 : 0;
+			holder.m_fValue     = on ? 1.0f : 0.0f;
 		}
 	}
 
@@ -241,7 +240,7 @@ namespace p2sr {
 
 		// the drop follows it, so that isn't on the same tick each time either. until then the robots aren't alive.
 		sdk::CBasePlayer* const robot   = player_entity( 0 );
-		const bool              dropped = robot && robot->m_lifeState( ) == 0;
+		const bool              dropped = robot && robot->m_lifeState( ) == sdk::LIFE_ALIVE;
 
 		return dropped ? 0 : ( std::max )( ticks, 1 );
 	}

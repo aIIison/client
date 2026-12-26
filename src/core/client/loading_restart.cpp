@@ -298,7 +298,7 @@ namespace p2sr {
 		early_log( "[p2sr] restart: p2sr (process %u) starts the game again %s instant savestates once this one "
 		           "has closed",
 		           static_cast< unsigned >( process ), instant ? "with" : "without" );
-		console_print( "[p2sr] restarting the game %s instant savestates\n", instant ? "with" : "without" );
+		console_detail( "[p2sr] restarting the game %s instant savestates\n", instant ? "with" : "without" );
 
 		// no cover to wait for.
 		if( picture.empty( ) )

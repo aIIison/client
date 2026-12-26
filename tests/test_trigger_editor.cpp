@@ -8,7 +8,6 @@
 #include "triggers/triggers_page.h"
 #include "ui.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -20,29 +19,25 @@ namespace p2sr::tests {
 	namespace {
 		// ---- the editor (3.13) ------------------------------------------------------
 
-		bool near( float value, float expected ) {
-			return std::fabs( value - expected ) < 0.01f;
-		}
-
-		bool near( const vector_t& value, const vector_t& expected ) {
-			return near( value.m_x, expected.m_x ) && near( value.m_y, expected.m_y ) &&
-			       near( value.m_z, expected.m_z );
+		bool stands_near( const vector_t& value, const vector_t& expected ) {
+			return is_near( value.m_x, expected.m_x ) && is_near( value.m_y, expected.m_y ) &&
+			       is_near( value.m_z, expected.m_z );
 		}
 
 		// a dropped zone stands on the ground; handles sit on the faces in the zone's turned axes.
 		bool drops_and_places_handles( ) {
 			const zone_t dropped = zone_at( { 100.0f, 200.0f, 0.0f } );
-			if( !( near( dropped.m_center, { 100.0f, 200.0f, 40.0f } ) && near( dropped.m_size, dropped_zone_size ) &&
+			if( !( stands_near( dropped.m_center, { 100.0f, 200.0f, 40.0f } ) && stands_near( dropped.m_size, dropped_zone_size ) &&
 			       dropped.m_angle == 0.0f && in_zone( dropped, { 100.0f, 200.0f, 1.0f } ) &&
 			       in_zone( dropped, { 100.0f, 200.0f, 72.0f } ) ) )
 				return false;
 
 			// handles sit on the faces, in the zone's own turned axes.
 			const zone_t turned{ { 0.0f, 0.0f, 0.0f }, { 100.0f, 50.0f, 20.0f }, 90.0f };
-			if( !( near( handle_point( turned, handle_t::right ), { 0.0f, 50.0f, 0.0f } ) &&
-			       near( handle_point( turned, handle_t::front ), { -25.0f, 0.0f, 0.0f } ) &&
-			       near( handle_point( turned, handle_t::top ), { 0.0f, 0.0f, 10.0f } ) &&
-			       near( handle_point( turned, handle_t::centre ), { 0.0f, 0.0f, 0.0f } ) ) )
+			if( !( stands_near( handle_point( turned, handle_t::right ), { 0.0f, 50.0f, 0.0f } ) &&
+			       stands_near( handle_point( turned, handle_t::front ), { -25.0f, 0.0f, 0.0f } ) &&
+			       stands_near( handle_point( turned, handle_t::top ), { 0.0f, 0.0f, 10.0f } ) &&
+			       stands_near( handle_point( turned, handle_t::centre ), { 0.0f, 0.0f, 0.0f } ) ) )
 				return false;
 
 			return true;
@@ -54,14 +49,14 @@ namespace p2sr::tests {
 
 			zone_t zone = turned;
 			if( !( drag_handle( zone, handle_t::right, { 30.0f, 80.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) &&
-			       near( zone.m_size.m_x, 130.0f ) && near( zone.m_center, { 0.0f, 15.0f, 0.0f } ) &&
-			       near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } ) ) )
+			       is_near( zone.m_size.m_x, 130.0f ) && stands_near( zone.m_center, { 0.0f, 15.0f, 0.0f } ) &&
+			       stands_near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } ) ) )
 				return false;
 
 			// past the opposite face the zone keeps min_zone_size.
 			if( !( drag_handle( zone, handle_t::right, { 0.0f, -500.0f, 100.0f }, { 0.0f, 0.0f, -1.0f } ) &&
-			       near( zone.m_size.m_x, min_zone_size ) &&
-			       near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } ) ) )
+			       is_near( zone.m_size.m_x, min_zone_size ) &&
+			       stands_near( handle_point( zone, handle_t::left ), { 0.0f, -50.0f, 0.0f } ) ) )
 				return false;
 
 			// a ray along the axis can't say where the face goes.
@@ -71,11 +66,11 @@ namespace p2sr::tests {
 			// the top face goes up; the centre slides across the floor plane.
 			zone = turned;
 			if( !( drag_handle( zone, handle_t::top, { 50.0f, 0.0f, 40.0f }, { -1.0f, 0.0f, 0.0f } ) &&
-			       near( zone.m_size.m_z, 50.0f ) && near( zone.m_center.m_z, 15.0f ) ) )
+			       is_near( zone.m_size.m_z, 50.0f ) && is_near( zone.m_center.m_z, 15.0f ) ) )
 				return false;
 
 			if( !( drag_handle( zone, handle_t::centre, { 300.0f, 300.0f, 115.0f }, { 0.0f, 0.0f, -1.0f } ) &&
-			       near( zone.m_center, { 300.0f, 300.0f, 15.0f } ) &&
+			       stands_near( zone.m_center, { 300.0f, 300.0f, 15.0f } ) &&
 			       !drag_handle( zone, handle_t::centre, { 0.0f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } ) ) )
 				return false;
 
@@ -84,14 +79,14 @@ namespace p2sr::tests {
 
 		// on screen: the handle nearest the click, within the radius.
 		bool picks_on_screen( ) {
-			const view_matrix_t view = camera( );
-			const zone_t        ahead{ { 110.0f, 20.0f, 30.0f }, { 40.0f, 40.0f, 40.0f }, 0.0f };
+			const game_view_t view{ camera( ), 1280.0f, 720.0f };
+			const zone_t      ahead{ { 110.0f, 20.0f, 30.0f }, { 40.0f, 40.0f, 40.0f }, 0.0f };
 			float               x{ };
 			float               y{ };
-			if( !( world_to_screen( view, handle_point( ahead, handle_t::top ), 1280, 720, x, y ) &&
-			       pick_handle( ahead, view, 1280, 720, x + 3.0f, y, 16.0f ) == handle_t::top &&
-			       pick_handle( ahead, view, 1280, 720, 640.0f, 360.0f, 16.0f ) == handle_t::centre &&
-			       pick_handle( ahead, view, 1280, 720, 10.0f, 10.0f, 16.0f ) == handle_t::count ) )
+			if( !( world_to_screen( view.m_matrix, handle_point( ahead, handle_t::top ), 1280, 720, x, y ) &&
+			       pick_handle( ahead, view, x + 3.0f, y, 16.0f ) == handle_t::top &&
+			       pick_handle( ahead, view, 640.0f, 360.0f, 16.0f ) == handle_t::centre &&
+			       pick_handle( ahead, view, 10.0f, 10.0f, 16.0f ) == handle_t::count ) )
 				return false;
 
 			return true;
@@ -104,9 +99,9 @@ namespace p2sr::tests {
 
 			// add, replace and turn a zone.
 			if( !( editor.add_zone( { 0.0f, 0.0f, 0.0f } ) && editor.set_zone( 0, zone_at( { 10.0f, 0.0f, 0.0f } ) ) &&
-			       near( editor.set( ).m_rules[ 0 ].m_zone.m_center.m_x, 10.0f ) &&
-			       editor.rotate_zone( 0, -rotate_step ) && near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 345.0f ) &&
-			       editor.rotate_zone( 0, 30.0f ) && near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 15.0f ) &&
+			       is_near( editor.set( ).m_rules[ 0 ].m_zone.m_center.m_x, 10.0f ) &&
+			       editor.rotate_zone( 0, -rotate_step ) && is_near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 345.0f ) &&
+			       editor.rotate_zone( 0, 30.0f ) && is_near( editor.set( ).m_rules[ 0 ].m_zone.m_angle, 15.0f ) &&
 			       !editor.set_zone( 0, { { }, { 0.0f, 1.0f, 1.0f }, 0.0f } ) ) )
 				return false;
 
@@ -296,8 +291,8 @@ namespace p2sr::tests {
 
 			if( !( reloaded.m_rules[ added - 1 ].m_name == "Ledge" &&
 			       reloaded.m_rules[ added - 1 ].m_kind == rule_kind_t::zone &&
-			       near( reloaded.m_rules[ added - 1 ].m_zone.m_angle, 45.0f ) &&
-			       near( reloaded.m_rules[ added - 1 ].m_zone.m_center, { 10.0f, 20.0f, 70.0f } ) ) )
+			       is_near( reloaded.m_rules[ added - 1 ].m_zone.m_angle, 45.0f ) &&
+			       stands_near( reloaded.m_rules[ added - 1 ].m_zone.m_center, { 10.0f, 20.0f, 70.0f } ) ) )
 				return false;
 
 			return true;
@@ -388,7 +383,7 @@ namespace p2sr::tests {
 			if( !( editor.undo( ) && editor.set( ).m_rules.size( ) == 2 &&
 			       editor.set( ).m_rules[ 0 ].m_name == "Split 1" && editor.selected( ) == 1 &&
 			       editor.undo_label( ) == "Turned Ledge" && editor.undo( ) &&
-			       near( editor.set( ).m_rules[ 1 ].m_zone.m_angle, 0.0f ) &&
+			       is_near( editor.set( ).m_rules[ 1 ].m_zone.m_angle, 0.0f ) &&
 			       editor.undo_label( ) == "Renamed Split 2" && editor.undo( ) &&
 			       editor.set( ).m_rules[ 1 ].m_name == "Split 2" && editor.undo_label( ) == "Added Split 2" ) )
 				return false;
@@ -410,8 +405,8 @@ namespace p2sr::tests {
 			editor.seal( );
 			zone.m_center.m_x += 10.0f;
 			if( !( editor.set_zone( 1, zone ) && editor.undo( ) &&
-			       near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 130.0f ) && editor.undo( ) &&
-			       near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 100.0f ) ) )
+			       is_near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 130.0f ) && editor.undo( ) &&
+			       is_near( editor.set( ).m_rules[ 1 ].m_zone.m_center.m_x, 100.0f ) ) )
 				return false;
 
 			return true;

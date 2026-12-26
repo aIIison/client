@@ -13,7 +13,7 @@
 namespace p2sr::coop {
 	// the guest's half of the handshake, a userinfo setting its host reads: one swap message, "."
 	// between the words, or "0".
-	inline constexpr const char* swap_setting{ "p2sr_coop_swap" };
+	inline constexpr const char* swap_setting{ coop_swap_setting };
 
 	// the host's half: a line "swap_host <message>" to its guest, the words separated by spaces.
 	inline constexpr const char* swap_line_kind{ "swap_host" };
@@ -284,15 +284,15 @@ namespace p2sr::coop {
 		void blocker_view( swap_view_t& view ) const;
 
 		// where hosting and joining are.
-		enum hosting_step_t : std::uint8_t {
-			hosting_create,
-			hosting_invite,
-			hosting_wait,
+		enum class hosting_step_t : std::uint8_t {
+			create,
+			invite,
+			wait,
 		};
 
-		enum joining_step_t : std::uint8_t {
-			joining_invite,
-			joining_session,
+		enum class joining_step_t : std::uint8_t {
+			invite,
+			session,
 		};
 
 		// the client's side.
@@ -319,9 +319,10 @@ namespace p2sr::coop {
 		// this player disconnected and closes its session once it is off the server.
 		bool m_closing{ };
 
-		// hosting_step_t or joining_step_t, and the lobby already tried.
-		std::uint8_t  m_step{ };
-		std::uint64_t m_tried{ };
+		// the step of each phase, and the lobby already tried.
+		hosting_step_t m_hosting{ };
+		joining_step_t m_joining{ };
+		std::uint64_t  m_tried{ };
 
 		// the session the new host creates, as the stock "play with a friend" does.
 		lobby_mode_t m_mode{ };

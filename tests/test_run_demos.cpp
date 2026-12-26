@@ -43,19 +43,9 @@ namespace p2sr::tests {
 		std::string coop_demo( const char* map, std::uint32_t slot ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( map, 600 );
 			add_player( bytes, slot, 2 );
-			add_frame( bytes, 7, 600 );
+			add_frame( bytes, sdk::dem_stop, 600 );
 
 			return { bytes.begin( ), bytes.end( ) };
-		}
-
-		void put16( std::string& out, std::uint32_t value ) {
-			out += static_cast< char >( value & 0xFF );
-			out += static_cast< char >( ( value >> 8 ) & 0xFF );
-		}
-
-		void put32( std::string& out, std::uint32_t value ) {
-			put16( out, value & 0xFFFF );
-			put16( out, value >> 16 );
 		}
 
 		// the fields a zip repeats for an entry, in its own header and in the directory.

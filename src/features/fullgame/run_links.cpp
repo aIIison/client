@@ -26,7 +26,9 @@ namespace p2sr::run_demos {
 			if( scheme != "https" && scheme != "http" )
 				return { };
 
-			return lowercase( piece( url, separator + std::strlen( "://" ), "/?#:" ) );
+			const std::size_t host = separator + std::strlen( "://" );
+
+			return lowercase( piece( url, host, "/?#:" ) );
 		}
 
 		// the domain itself, or a name under it.

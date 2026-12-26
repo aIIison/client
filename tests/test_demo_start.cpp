@@ -26,6 +26,7 @@
 #include "test_support.h"
 #include "tests.h"
 #include "text.h"
+#include "ticks.h"
 
 #include <cstdio>
 #include <cstring>
@@ -37,7 +38,7 @@ namespace p2sr::tests {
 		// where the run starts on a demo's ticks, from the run's timer and the server's ticks.
 		bool run_start_tick_found( ) {
 			// the timer, and the server's ticks beside the demo's.
-			const float                                interval = 1.0f / 60.0f;
+			const float                                interval = default_interval_per_tick;
 			const std::vector< demos::runner_state_t > timer{ { 100, 4.0f / 60.0f, false, true },
 			                                                  { 102, 6.0f / 60.0f, false, true },
 			                                                  { 129, 33.0f / 60.0f, false, true } };
@@ -106,8 +107,8 @@ namespace p2sr::tests {
 				points.push_back( { position.m_tick, position.m_origin } );
 
 			split_t           splits[ 4 ]{ };
-			const std::size_t count = triggers::replay_splits( set, timer::cm_category, points.data( ), points.size( ),
-			                                                   splits, 4 );
+			const std::size_t count = triggers::replay_splits( set, timer::cm_category,
+			                                                   { points.data( ), points.size( ) }, splits, 4 );
 			const bool        zones = count == 2 && std::strcmp( splits[ 0 ].m_name, "Door" ) == 0 &&
 			                   splits[ 0 ].m_ticks == 13 && splits[ 1 ].m_ticks == 23;
 
@@ -161,22 +162,22 @@ namespace p2sr::tests {
 		// sign-on frames, packets before the sync and tick 0 don't count.
 		bool test_first_packet_tick( ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "sp_a1_intro3", 30 );
-			add_packet( bytes, 1, 0, { }, 8 );  // sign-on
-			add_packet( bytes, 2, 4, { }, 0 );  // before the sync tick
-			add_frame( bytes, 3, 0 );           // sync tick
-			add_packet( bytes, 2, 0, { }, 0 );
-			add_frame( bytes, 4, 1 );  // console command
+			add_packet( bytes, sdk::dem_signon, 0, { }, 8 );
+			add_packet( bytes, sdk::dem_packet, 4, { }, 0 );  // before the sync tick
+			add_frame( bytes, sdk::dem_synctick, 0 );
+			add_packet( bytes, sdk::dem_packet, 0, { }, 0 );
+			add_frame( bytes, sdk::dem_consolecmd, 1 );
 			add_int( bytes, 4 );
 			bytes.insert( bytes.end( ), { 'j', 'u', 'm', 0 } );
-			add_packet( bytes, 2, 3, { }, 0 );
-			add_packet( bytes, 2, 5, { }, 0 );
+			add_packet( bytes, sdk::dem_packet, 3, { }, 0 );
+			add_packet( bytes, sdk::dem_packet, 5, { }, 0 );
 
 			std::int32_t tick{ };
 			const bool   found = demos::first_packet_tick( bytes.data( ), bytes.size( ), tick ) && tick == 3;
 
 			std::vector< std::uint8_t > none = demo_bytes( "sp_a1_intro3", 30 );
-			add_frame( none, 3, 0 );
-			add_packet( none, 2, 0, { }, 0 );
+			add_frame( none, sdk::dem_synctick, 0 );
+			add_packet( none, sdk::dem_packet, 0, { }, 0 );
 			const bool missing = !demos::first_packet_tick( none.data( ), none.size( ), tick ) && tick == -1 &&
 			                     !demos::first_packet_tick( nullptr, 0, tick );
 
@@ -195,25 +196,29 @@ namespace p2sr::tests {
 			// load.
 			using action_t = demos::start_action_t;
 			demos::begin_start_fix( fix, first );
-			bool ok = fix_frame( fix, false, 0, false, true ) == action_t::none &&
-			          fix_frame( fix, false, 0 ) == action_t::none;
+			if( !( fix_frame( fix, false, 0, false, true ) == action_t::none &&
+			          fix_frame( fix, false, 0 ) == action_t::none ) )
+				return false;
 
 			// play up to first + 3, where it asks for the skip.
 
 			for( std::int32_t tick = 0; tick < first + 3; ++tick )
-				ok = ok && fix_frame( fix, true, tick ) == action_t::none;
+				if( fix_frame( fix, true, tick ) != action_t::none )
+					return false;
 
-			ok = ok && fix_frame( fix, true, first + 3 ) == action_t::skip &&
-			     fix.m_phase == demos::start_phase_t::skipping;
+			if( !( fix_frame( fix, true, first + 3 ) == action_t::skip &&
+			     fix.m_phase == demos::start_phase_t::skipping ) )
+				return false;
 
 			// the command runs next frame; then the reload.
-			ok = ok && fix_frame( fix, true, first + 4 ) == action_t::none &&
+			if( !( fix_frame( fix, true, first + 4 ) == action_t::none &&
 			     fix_frame( fix, false, 0 ) == action_t::none &&
 			     fix_frame( fix, false, 0, false, true ) == action_t::none &&
-			     fix.m_phase == demos::start_phase_t::settling;
+			     fix.m_phase == demos::start_phase_t::settling ) )
+				return false;
 
 			// skipping to tick 1 holds the check.
-			return ok && fix_frame( fix, true, 0, true ) == action_t::none &&
+			return fix_frame( fix, true, 0, true ) == action_t::none &&
 			       fix.m_phase == demos::start_phase_t::settling;
 		}
 
@@ -244,12 +249,12 @@ namespace p2sr::tests {
 			const bool aligned = fix_to_check( fix, 2 ) && fix_frame( fix, true, 3 ) == action_t::finish;
 			const bool odd     = fix_to_check( fix, 7 ) && fix_frame( fix, true, 1 ) == action_t::hold &&
 			                 fix_frame( fix, true, 2 ) == action_t::finish;
-			const bool odd_ok = fix_to_check( fix, 7 ) && fix_frame( fix, true, 4 ) == action_t::finish;
+			const bool odd_holds = fix_to_check( fix, 7 ) && fix_frame( fix, true, 4 ) == action_t::finish;
 
-			if( !( off && held && aligned && odd && odd_ok ) )
-				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_ok=%d\n", off, held, aligned, odd, odd_ok );
+			if( !( off && held && aligned && odd && odd_holds ) )
+				std::printf( "  off=%d held=%d aligned=%d odd=%d odd_holds=%d\n", off, held, aligned, odd, odd_holds );
 
-			return off && held && aligned && odd && odd_ok;
+			return off && held && aligned && odd && odd_holds;
 		}
 
 		// a paused demo, and one that never shows the held tick.
@@ -563,10 +568,10 @@ namespace p2sr::tests {
 		// a 30 tick demo of the map in the folder; its path, empty when it can't be written.
 		std::string write_started_demo( const TempFolder& folder, const char* map ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( map, 30 );
-			add_frame( bytes, 3, 0 );
+			add_frame( bytes, sdk::dem_synctick, 0 );
 
 			for( std::int32_t tick = 2; tick < 30; ++tick )
-				add_packet( bytes, 2, tick, { }, 0 );
+				add_packet( bytes, sdk::dem_packet, tick, { }, 0 );
 
 			const std::string path = std::string( folder.path( ) ) + "/" + map + ".dem";
 

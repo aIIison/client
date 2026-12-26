@@ -22,15 +22,15 @@
 namespace p2sr::coop {
 	// the userinfo setting a player shares its PB in: "<map>,<pb>,<split 0>,<split 1>,...", ticks, -1
 	// for none. set once per change: a connection takes at most 1000 settings (docs/re/coop.md).
-	inline constexpr const char* pb_setting{ "p2sr_coop_pb" };
+	inline constexpr const char* pb_setting{ coop_pb_setting };
 	inline constexpr std::size_t max_pb_setting{ 200 };
 
 	// the guest's answer to a progress reset: "<session>.<request>" of the host's line it took.
-	inline constexpr const char* reset_setting{ "p2sr_coop_reset" };
+	inline constexpr const char* reset_setting{ coop_reset_setting };
 
 	// the coop spawn fix: "1" while this player's fix follows the host's schedules, and the kind of the
 	// host's lines for it.
-	inline constexpr const char* spawn_setting{ "p2sr_coop_spawn" };
+	inline constexpr const char* spawn_setting{ coop_spawn_setting };
 	inline constexpr const char* spawn_line_kind{ "spawn" };
 
 	// the host's mode, "mode run" or "mode practice": sent when the guest is new and on every switch,
@@ -43,7 +43,7 @@ namespace p2sr::coop {
 	// a guest's restart request, for a coop fullgame run, which only the host's client can reset
 	// (docs/re/restart.md). the setting is "<session>.<request>"; the host answers "restart
 	// <session>.<request> <answer>".
-	inline constexpr const char* restart_setting{ "p2sr_coop_restart" };
+	inline constexpr const char* restart_setting{ coop_restart_setting };
 	inline constexpr const char* restart_line_kind{ "restart" };
 
 	// frames between two looks of the host at its guest's setting.
@@ -124,7 +124,7 @@ namespace p2sr::coop {
 	// a slot as text; false unless it is a number from 1 to max_savestate_slot.
 	bool parse_savestate_slot( const char* text, std::size_t& slot ) noexcept;
 
-	// ---- sync lines ----------------------------------------------------------
+	// -- sync lines --
 
 	// a host line, after "p2sr_coop_sync ": its kind, the session (new each time the host's client
 	// starts), the attempt (counted up, so an older one's line is dropped) and the kind's own values.
@@ -215,7 +215,7 @@ namespace p2sr::coop {
 	// wrong count or a bad number.
 	bool parse_sync_line( std::int32_t count, const char* const* arguments, sync_line_t& line ) noexcept;
 
-	// ---- the PB setting --------------------------------------------------------
+	// -- the PB setting --
 
 	// a PB for pb_setting: the chamber, its time and as many of its splits' times as fit. 0 when even
 	// the map doesn't fit.
@@ -227,7 +227,7 @@ namespace p2sr::coop {
 	bool parse_pb_setting( const char* value, const char* map, std::int32_t& pb_ticks, std::int32_t* splits,
 	                       std::size_t capacity, std::size_t& count ) noexcept;
 
-	// ---- the link ----------------------------------------------------------------
+	// -- the link --
 
 	// what the link uses: the engine bridge's coop channel in the client, fakes in the tests.
 	struct link_sources_t {
@@ -289,10 +289,6 @@ namespace p2sr::coop {
 		// the guest's half: one host line, its arguments after the command name. false when it wasn't
 		// taken: not a linked guest, a bad line or an older attempt's.
 		bool receive( std::int32_t count, const char* const* arguments );
-
-		static void sync_listener( void* context, std::int32_t count, const char* const* arguments ) {
-			static_cast< Link* >( context )->receive( count, arguments );
-		}
 
 		// the host's half of a progress reset: asks its guest to confirm request, after the game's own
 		// reset ran. false unless the guest runs P2SR and the line went out.
@@ -393,10 +389,6 @@ namespace p2sr::coop {
 		// it wasn't taken: a guest without the teleport protocol, or a bad line.
 		bool receive_ask( std::int32_t count, const char* const* arguments );
 
-		static void ask_listener( void* context, std::int32_t count, const char* const* arguments ) {
-			static_cast< Link* >( context )->receive_ask( count, arguments );
-		}
-
 		// the host's half: what a request does. null answers every request with off.
 		using teleport_fn_t = coop_teleport_answer_t ( * )( void* context, const teleport_request_t& request );
 		void set_teleport_listener( teleport_fn_t listener, void* context ) noexcept {
@@ -475,6 +467,10 @@ namespace p2sr::coop {
 		void print_status( print_fn_t print, void* context ) const;
 
 	private:
+		// coop_link_requests.cpp: what the players ask each other for: a restart, a mode, a map, a teleport, a host swap.
+		// coop_link_savestates.cpp: savestates in coop.
+		// coop_link_fullgame.cpp: a fullgame run on both screens.
+
 		bool listen( Events& events );
 
 		// print_status's lines.

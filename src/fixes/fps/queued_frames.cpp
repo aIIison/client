@@ -18,9 +18,6 @@ namespace p2sr {
 		// what the engine's own queued contexts are aligned to.
 		constexpr std::align_val_t context_alignment{ 16 };
 
-		// WaitForSingleObject's INFINITE and the thread pool's TT_INFINITE.
-		constexpr std::uint32_t wait_forever{ 0xffffffffu };
-
 		// a job's order counts up from 1: these come before and after every job.
 		constexpr int before_all{ -1 };
 		constexpr int after_all{ ( std::numeric_limits< int >::max )( ) };
@@ -604,7 +601,7 @@ namespace p2sr {
 
 		// MSVC's calls the job's own WaitForFinish.
 		if( m_job_wait ) {
-			m_job_wait( job, wait_forever );
+			m_job_wait( job, sdk::TT_INFINITE );
 			return;
 		}
 
@@ -615,7 +612,7 @@ namespace p2sr {
 			return;
 		}
 
-		pool->YieldWait( &job, 1, true, wait_forever );
+		pool->YieldWait( &job, 1, true, sdk::TT_INFINITE );
 
 		while( !job_finished( job ) )
 			std::this_thread::yield( );
@@ -627,9 +624,9 @@ namespace p2sr {
 		void* event = job->m_CompleteEvent( );
 
 		if( m_event_wait )
-			m_event_wait( event, wait_forever );
+			m_event_wait( event, sdk::TT_INFINITE );
 		else if( void* handle = *static_cast< void** >( event ) )
-			m_wait_for_object( handle, wait_forever );
+			m_wait_for_object( handle, sdk::TT_INFINITE );
 
 		while( !job_finished( job ) )
 			std::this_thread::yield( );

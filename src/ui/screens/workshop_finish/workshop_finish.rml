@@ -64,10 +64,10 @@
 					<div class="stat-value" data-class-behind="has_delta &amp;&amp; behind" data-class-ahead="saved &amp;&amp; has_delta &amp;&amp; !behind" data-class-empty="!has_delta">{{ delta }}</div>
 				</div>
 			</div>
-			<div class="stat-line"><span>{{ pb_label }}</span><span class="stat-line-value">{{ pb }}</span></div>
+			<div class="stat-line"><span>{{ pb_label }}</span><span class="stat-line-value" data-class-empty="pb == '—'">{{ pb }}</span></div>
 		</div>
 
-		<span class="next-note" data-if="next_note != ''">{{ next_note }}</span>
+		<span class="next-note swap" data-class-hidden="next_note == ''">{{ next_note }}</span>
 
 		<div class="row spread finish-foot">
 			<div class="row buttons">

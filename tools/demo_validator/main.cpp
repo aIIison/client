@@ -2,6 +2,7 @@
 #include "demos/stamp_format.h"
 #include "demos/stamp_summary.h"
 #include "files.h"
+#include "text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -21,10 +22,6 @@ namespace {
 		std::string m_hash;
 		std::string m_file;
 	};
-
-	char lower_hex( unsigned char character ) noexcept {
-		return static_cast< char >( character >= 'A' && character <= 'F' ? character - 'A' + 'a' : character );
-	}
 
 	// one "<blake3 hex> <file name>" per line; '#' starts a comment.
 	bool read_approved( const char* path, std::vector< approved_t >& approved ) {
@@ -47,7 +44,7 @@ namespace {
 
 			// hashes compare in lower case.
 			std::getline( fields >> std::ws, entry.m_file );
-			std::transform( entry.m_hash.begin( ), entry.m_hash.end( ), entry.m_hash.begin( ), lower_hex );
+			entry.m_hash = lowercase( std::move( entry.m_hash ) );
 			approved.push_back( std::move( entry ) );
 		}
 

@@ -188,9 +188,9 @@ namespace p2sr::tests {
 					if( !std::strstr( test.m_name, wanted ) )
 						continue;
 
-					const bool ok = test.m_run( );
-					std::printf( "%s=%s ", test.m_name, ok ? "ok" : "FAIL" );
-					passed = passed && ok;
+					const bool holds = test.m_run( );
+					std::printf( "%s=%s ", test.m_name, holds ? "ok" : "FAIL" );
+					passed = passed && holds;
 
 					// all tests share the UI's queue of commands: what this one left would fill it up for the others.
 					UiBackend::instance( ).drop_commands( );

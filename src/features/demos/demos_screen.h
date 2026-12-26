@@ -187,18 +187,19 @@ namespace p2sr::demos {
 		}
 
 	private:
+		// demos_screen_files.cpp: renaming and deleting a demo, and opening its folder.
+
 		void bind_values( model_binder_t& bind );
 		void bind_card( model_binder_t& bind );
 		void bind_map_list( model_binder_t& bind );
 		void bind_events( model_binder_t& bind );
 
 		// what the document's events call.
-		void        focus_search( std::int32_t focused );  // while it has the focus, letters are its own
-		void        sort_column( std::int32_t column );
-		void        show_pbs_only( std::int32_t on );
-		void        start_rename( );  // F2: the name field gets the focus
-		void        leave_rename( );  // it lost it: F2 can put it back
-		static void on_key( void* context, const char* const* arguments, std::size_t count );
+		void focus_search( std::int32_t focused );  // while it has the focus, letters are its own
+		void sort_column( std::int32_t column );
+		void show_pbs_only( std::int32_t on );
+		void start_rename( );  // F2: the name field gets the focus
+		void leave_rename( );  // it lost it: F2 can put it back
 
 		// what the map list calls; it has one row, so the row is never looked at.
 		bool fill_maps( std::int32_t row, Dropdown& list ) const;

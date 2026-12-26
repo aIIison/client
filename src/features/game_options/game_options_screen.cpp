@@ -1,4 +1,3 @@
-// Keys & mouse: its document's rows and events, what shows, and opening it.
 #include "game_options_screen.h"
 
 #include "display.h"
@@ -9,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+// Keys & mouse: its document's rows and events, what shows, and opening it.
 namespace p2sr::game_options {
 	namespace {
 		// the row fields RML binds: {{ row.label }}, row.capturing and so on.

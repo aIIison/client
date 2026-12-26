@@ -19,7 +19,7 @@
 <body>
 	<div class="share-panel tool-panel reveal" data-class-hidden="share_mode == 0">
 		<div class="share-head">
-			<span class="share-title">Share</span>
+			<span class="card-title">Share</span>
 			<div class="segmented tabs">
 				<div class="segment" data-class-selected="share_mode == 1" data-event-click="share('export')">Export</div>
 				<div class="segment" data-class-selected="share_mode == 2" data-event-click="share('import')">Import</div>
@@ -52,8 +52,8 @@
 			<div class="share-preview swap" data-class-hidden="!share_ready">
 				<span class="eyebrow">Preview</span>
 				<span class="caption text-3 glide">{{ share_summary }}</span>
-				<span class="eyebrow" data-if="!share_unnamed">Name</span>
-				<input type="text" class="text-field" data-if="!share_unnamed" data-attr-value="share_name" data-event-change="share_rename(ev.value)"/>
+				<span class="eyebrow swap" data-class-hidden="share_unnamed">Name</span>
+				<input type="text" class="text-field swap" data-class-hidden="share_unnamed" data-attr-value="share_name" data-event-change="share_rename(ev.value)"/>
 			</div>
 		</div>
 

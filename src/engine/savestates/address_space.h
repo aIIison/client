@@ -18,6 +18,9 @@ namespace p2sr::savestates::address_space {
 		std::size_t    m_size;
 	};
 
+	// how many are recorded at most.
+	inline constexpr std::size_t max_reservations{ 512 };
+
 	// up to max of the recorded reservations. safe while the other threads
 	// are stopped.
 	std::size_t reservations( reservation_t* out, std::size_t max );

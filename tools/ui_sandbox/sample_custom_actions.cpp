@@ -177,17 +177,17 @@ namespace p2sr::sandbox {
 		const std::uint32_t ghost = m_actions.add( "Ghost on/off" );
 		m_actions.add_step( ghost, { custom_actions::step_kind_t::setting, "ghost_enabled", "1" } );
 
-		constexpr const char* keys[]{ "x", "c", "n", nullptr, "g" };
+		constexpr const char* place_keys[]{ "x", "c", "n", nullptr, "g" };
 
-		for( std::size_t index = 0; index < m_actions.actions( ).size( ) && index < std::size( keys ); ++index ) {
+		for( std::size_t index = 0; index < m_actions.actions( ).size( ) && index < std::size( place_keys ); ++index ) {
 			const std::uint32_t id = m_actions.actions( )[ index ].m_id;
-			if( !keys[ index ] )
+			if( !place_keys[ index ] )
 				continue;
 
 			if( index != 2 )
 				m_actions.set_condition( id, settings::only_in::challenge_mode );
 
-			m_actions.add_key( id, settings::key_named( keys[ index ] ) );
+			m_actions.add_key( id, settings::key_named( place_keys[ index ] ) );
 		}
 
 		if( !page.open( ) )

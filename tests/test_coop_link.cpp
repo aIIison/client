@@ -45,7 +45,7 @@ namespace p2sr::tests {
 			                  pair.m_host.m_sent[ 0 ] == "spawn schedule 501 2000";
 			const bool unheard = !pair.deliver( 0 );
 			pair.m_guest.m_link.set_spawn_listener( hear_spawn, &heard );
-			const bool heard_ok = pair.deliver( 0 ) && heard.m_words.size( ) == 3 && heard.m_words[ 0 ] == "schedule" &&
+			const bool heard_holds = pair.deliver( 0 ) && heard.m_words.size( ) == 3 && heard.m_words[ 0 ] == "schedule" &&
 			                      heard.m_words[ 2 ] == "2000";
 
 			// the listener's refusal is the link's.
@@ -66,7 +66,7 @@ namespace p2sr::tests {
 
 			// unsubscribed again.
 			pair.m_guest.m_link.set_spawn_listener( nullptr, nullptr );
-			return sent && unheard && heard_ok && refused && posted && stock;
+			return sent && unheard && heard_holds && refused && posted && stock;
 		}
 
 		// ---- the host's mode -------------------------------------------------

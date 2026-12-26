@@ -51,7 +51,7 @@ namespace p2sr::cm {
 		std::int32_t                m_sum_of_best;  // the chamber's, with this attempt's golds when it counts
 		upload_check_t              m_check;
 
-		// this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result
+		// this game's server has the session marked as cheated (MatchLobby::cheat_marked): it sends no result.
 		bool          m_cheat_session;
 		bool          m_saved;        // the timer stored the attempt
 		bool          m_guarded;      // the game's upload goes through the guard
@@ -69,7 +69,7 @@ namespace p2sr::cm {
 	struct finish_split_t {
 		char m_name[ max_store_split_name ];
 
-		// the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button")
+		// the checkpoint's own name, which the comparison has ("Button Orange" for a row that reads "Button").
 		char         m_split[ max_store_split_name ];
 		std::int32_t m_ticks;  // this attempt's time at it
 		char         m_time[ 16 ];

@@ -37,7 +37,7 @@ namespace p2sr::practice {
 		}
 	}
 
-	// ---- what a savestate brings back ---------------------------------------------------
+	// -- what a savestate brings back --
 
 	// the attempt, the split triggers and the place on the route line as they are at the copy.
 	void Practice::keep_with_savestate( instant_slot_t& kept ) {
@@ -67,7 +67,7 @@ namespace p2sr::practice {
 			m_sources.m_route_line->restore_place( kept.m_route_place );
 	}
 
-	// ---- a save or load -----------------------------------------------------------------
+	// -- a save or load --
 
 	// this game and a partner's on another computer.
 	bool Practice::online( ) const {
@@ -155,18 +155,16 @@ namespace p2sr::practice {
 			say( print, context, "[p2sr] usage: p2sr_savestate save|load [1-9]" );
 	}
 
-	void Practice::instant_done( void* context, const instant_done_t& done ) {
-		if( done.m_slot >= 1 && done.m_slot <= bookmark_slots )
-			static_cast< Practice* >( context )->savestate_finished( done );
-	}
+	void Practice::instant_done( const instant_done_t& done ) {
+		if( done.m_slot < 1 || done.m_slot > bookmark_slots )
+			return;
 
-	void Practice::savestate_finished( const instant_done_t& done ) {
 		const unsigned    slot = static_cast< unsigned >( done.m_slot );
 		const char* const whom = m_instant_for_guest ? " for your coop guest" : "";
 		instant_slot_t&   kept = m_instant_slots[ done.m_slot - 1 ];
 		char              line[ 256 ];
 
-		if( !done.m_ok ) {
+		if( !done.m_worked ) {
 			std::snprintf( line, sizeof( line ), "[p2sr] savestate %u couldn't %s%s: %s", slot,
 			               done.m_load ? "load" : "be saved", whom, done.m_error );
 		}
@@ -188,7 +186,7 @@ namespace p2sr::practice {
 		m_instant_for_guest = false;
 	}
 
-	// ---- online coop, the host ----------------------------------------------------------
+	// -- online coop, the host --
 
 	coop_savestate_reply_t Practice::guest_savestate( bool load, std::size_t slot ) {
 		const game_state_t& state = *m_sources.m_state;
@@ -227,11 +225,11 @@ namespace p2sr::practice {
 
 	// the guest hears of each savestate that ran, and of a failed one only when it asked for it.
 	void Practice::tell_guest( const instant_done_t& done ) {
-		if( !m_sources.m_tell_guest || ( !done.m_ok && !m_instant_for_guest ) )
+		if( !m_sources.m_tell_guest || ( !done.m_worked && !m_instant_for_guest ) )
 			return;
 
 		coop_savestate_news_t news = coop_savestate_news_t::failed;
-		if( done.m_ok )
+		if( done.m_worked )
 			news = done.m_load ? coop_savestate_news_t::loaded : coop_savestate_news_t::saved;
 
 		if( !m_sources.m_tell_guest( m_sources.m_context, news, done.m_slot, done.m_error ) )
@@ -239,7 +237,7 @@ namespace p2sr::practice {
 			     "[p2sr] your coop guest couldn't be told: its timer is wrong until the next attempt" );
 	}
 
-	// ---- online coop, the guest ---------------------------------------------------------
+	// -- online coop, the guest --
 
 	bool Practice::ask_host_for( bool load, std::size_t slot, print_fn_t print, void* context ) {
 		// can the host do it now?

@@ -215,7 +215,7 @@ namespace p2sr::boot {
 			// and Steam's launch until it has exited.
 			std::string waited;
 
-			if( !os::wait_for_previous_game( 120000, waited ) )
+			if( !os::wait_for_previous_game( os::previous_game_wait_ms, waited ) )
 				return fail( "P2SR Client couldn't restart the game: " + waited +
 				             ". Close Portal 2, then start P2SR Client again." );
 

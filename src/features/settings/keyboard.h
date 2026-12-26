@@ -1,5 +1,6 @@
 #pragma once
 
+#include "inputsystem/button_code.h"
 #include "keyboard_layout.h"
 
 #include <cstddef>
@@ -10,7 +11,7 @@
 // what that key is called on the player's layout. a US keyboard until set_keyboard.
 namespace p2sr::settings {
 	struct keyboard_key_t {
-		std::int32_t m_code{ };     // the engine's code (settings_keys.h); key_none for a key the game doesn't know
+		std::int32_t m_code{ };     // the engine's code (settings_keys.h); sdk::KEY_NONE for a key the game doesn't know
 		std::int32_t m_ui_code{ };  // the code of the key the UI says it is
 		char         m_label[ 8 ]{ };
 	};

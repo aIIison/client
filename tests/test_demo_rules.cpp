@@ -81,11 +81,11 @@ namespace p2sr::tests {
 		// the demo's commands as the file has them.
 		bool reads_the_demos_commands( ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_paint_longjump_intro", 400 );
-			add_frame( bytes, 4, 350 );
+			add_frame( bytes, sdk::dem_consolecmd, 350 );
 			const char line[]{ "playvideo_exitcommand_nointerrupt coop_outro end_movie movie_outro" };
 			add_int( bytes, static_cast< std::int32_t >( sizeof( line ) ) );
 			bytes.insert( bytes.end( ), line, line + sizeof( line ) );
-			add_frame( bytes, 7, 400 );
+			add_frame( bytes, sdk::dem_stop, 400 );
 			std::vector< demos::console_command_t > read;
 
 			const bool file = demos::read_console_commands( bytes.data( ), bytes.size( ), read ) && read.size( ) == 1 &&
@@ -143,17 +143,17 @@ namespace p2sr::tests {
 			boards::judge_rules( &map, set, false, judged );
 			std::vector< triggers::replay_event_t > events;
 			boards::rule_events( map, set, judged, { &positions, nullptr, &gates, &ticks, false, &commands }, events );
-			const bool ok = judged.size( ) == 2 && judged[ 0 ] == boards::judgement_t::judged &&
+			const bool passed = judged.size( ) == 2 && judged[ 0 ] == boards::judgement_t::judged &&
 			                judged[ 1 ] == boards::judgement_t::judged && events.size( ) == 2 &&
 			                events[ 0 ].m_tick == 300 && events[ 0 ].m_rule == &set.m_rules[ 0 ] &&
 			                events[ 1 ].m_tick == 350 && events[ 1 ].m_rule == &set.m_rules[ 1 ];
 
 			const bool file = reads_the_demos_commands( );
 
-			if( !ok )
+			if( !passed )
 				std::printf( "    portal and movie: judged %zu events %zu\n", judged.size( ), events.size( ) );
 
-			return ok && file;
+			return passed && file;
 		}
 
 		// the rules of rules_map's entities, one of each way of judging.
@@ -226,8 +226,8 @@ namespace p2sr::tests {
 
 			split_t splits[ 8 ]{ };
 			count = boards::judged_enough( set, judged )
-			            ? triggers::replay_splits( set, "cm", points.data( ), points.size( ), events.data( ),
-			                                       events.size( ), splits, 8 )
+			            ? triggers::replay_splits( set, "cm", { points.data( ), points.size( ) },
+			                                       { events.data( ), events.size( ) }, splits, 8 )
 			            : 0;
 
 			return count == 7 && split_is( splits, count, 0, "Door", 85 ) &&
@@ -278,14 +278,14 @@ namespace p2sr::tests {
 			const bool no_map = judged[ 1 ] == boards::judgement_t::unjudged &&
 			                    judged[ 5 ] == boards::judgement_t::judged;
 
-			const bool ok = parsed && read && judging && coop && unstarted && no_map;
-			if( !ok )
+			const bool passed = parsed && read && judging && coop && unstarted && no_map;
+			if( !passed )
 				std::printf( "    demo rules: parsed %d read %d judging %d (%u splits, unjudged %s) coop %d unstarted "
 				             "%d no map %d\n",
 				             parsed, read, judging, static_cast< unsigned >( count ),
 				             boards::unjudged_names( set, judged ).c_str( ), coop, unstarted, no_map );
 
-			return ok;
+			return passed;
 		}
 
 		// how many of the shipped sets can be judged how far.
@@ -379,10 +379,10 @@ namespace p2sr::tests {
 
 			shipped_counts_t counts;
 			std::error_code  error;
+			const fs::path   base = fs::u8path( fixture_path( "../src/features/triggers/base" ) );
 
-			for( const auto& entry :
-			     fs::directory_iterator( fs::u8path( fixture_path( "../src/features/triggers/base" ) ), error ) )
-				count_shipped_set( entry.path( ), game, counts );
+			for( const std::string& name : names_in( base ) )
+				count_shipped_set( base / fs::u8path( name ), game, counts );
 
 			const auto [ sets, full, replayable, enough ] = counts;
 

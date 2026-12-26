@@ -47,6 +47,8 @@ namespace p2sr::cm {
 		char          m_time[ 16 ];
 		std::int32_t  m_ticks;
 		char          m_gap[ 16 ];
+		bool          m_has_gap;
+		bool          m_gap_behind;  // slower than the PB
 		std::uint64_t m_profile;
 		std::int64_t  m_demo;
 		char          m_avatar[ 48 ];

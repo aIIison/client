@@ -200,9 +200,9 @@ namespace p2sr {
 	void RunPart::lead_in_done( const savestate_done_t& result ) {
 		const bool load = result.m_op == savestate_op_t::load;
 
-		m_client->tools( ).savestate_ran( load && result.m_ok );
+		m_client->tools( ).savestate_ran( load && result.m_worked );
 
-		if( result.m_ok )
+		if( result.m_worked )
 			console_detail( "[p2sr] takeover: the lead-in %s in %.0f ms (%u MB)\n", load ? "loaded" : "was kept",
 			                result.m_ms, static_cast< unsigned >( result.m_bytes >> 20 ) );
 
@@ -212,22 +212,22 @@ namespace p2sr {
 
 		// the load let go of every held button, the partner view's too, and took the partner back.
 		CoopPart& coop = m_client->coop( );
-		coop.m_remote_view.savestate_done( load, result.m_ok );
-		coop.m_recorded_partner.savestate_done( load, recorded_partner::lead_in_slot, result.m_ok );
+		coop.m_remote_view.savestate_done( load, result.m_worked );
+		coop.m_recorded_partner.savestate_done( load, recorded_partner::lead_in_slot, result.m_worked );
 
 		// the timer, the split triggers and the place on the route line go with it.
 		practice::Practice& practice = m_client->tools( ).m_practice_tools;
 
-		if( load && result.m_ok )
+		if( load && result.m_worked )
 			practice.bring_back( m_lead_in_attempt );
-		else if( result.m_ok )
+		else if( result.m_worked )
 			practice.keep_with_savestate( m_lead_in_attempt );
 
 		// and the run follows.
 		if( load )
-			m_takeover.loaded( result.m_ok, result.m_error );
+			m_takeover.loaded( result.m_worked, result.m_error );
 		else
-			m_takeover.kept( result.m_ok, result.m_error );
+			m_takeover.kept( result.m_worked, result.m_error );
 	}
 
 	void RunPart::show_takeover_state( ) {

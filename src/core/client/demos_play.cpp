@@ -3,6 +3,7 @@
 #include "cm_maps.h"
 #include "demo_files/demo_positions.h"
 #include "demos/demo_timing.h"
+#include "display_format.h"
 #include "feature_table.h"
 #include "game_part.h"
 #include "hud_part.h"
@@ -227,7 +228,7 @@ namespace p2sr {
 		const char*     name    = chamber ? chamber->m_name : map;
 
 		char time[ 24 ];
-		timer::format_time( demo.m_ticks, time, sizeof( time ) );
+		display::format_time( demo.m_ticks, time, sizeof( time ) );
 
 		// the title on the playback controls.
 		char title[ 128 ];

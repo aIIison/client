@@ -1,4 +1,3 @@
-// p2sr_options: the game's options read and set from the console, for the game tests.
 #include "game_options_screen.h"
 
 #include "settings/settings_keys.h"
@@ -6,6 +5,7 @@
 
 #include <string>
 
+// p2sr_options: the game's options read and set from the console, for the game tests.
 namespace p2sr::game_options {
 	namespace {
 		// a place of the key map by its name; Everywhere for one it doesn't know.

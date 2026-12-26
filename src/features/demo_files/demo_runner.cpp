@@ -5,6 +5,7 @@
 #include "demo_reader.h"
 #include "demos/demos.h"
 #include "server/entities.h"
+#include "server/portal_player.h"
 #include "ticks.h"
 
 #include <algorithm>
@@ -17,10 +18,6 @@ namespace p2sr::demos {
 	namespace {
 		// the first player, whose timer the board's time is: the host in coop.
 		constexpr std::int32_t first_player{ 1 };
-
-		// m_InAirState of a player who jumped (docs/re/demo_playback.md); 0 on
-		// the ground, 3 off it without a jump.
-		constexpr std::int64_t air_jumped{ 1 };
 
 		struct reading_t {
 			DemoEntities m_entities;
@@ -59,7 +56,7 @@ namespace p2sr::demos {
 			else if( std::strcmp( name, "m_bDucked" ) == 0 )
 				reading.m_ducked = value.m_integer != 0;
 			else if( std::strcmp( name, "m_InAirState" ) == 0 )
-				reading.m_jumped = value.m_integer == air_jumped;
+				reading.m_jumped = value.m_integer == sdk::air_jumped;
 			else if( std::strcmp( name, "m_vecVelocity[0]" ) == 0 )
 				reading.m_velocity.m_x = value.m_float;
 			else if( std::strcmp( name, "m_vecVelocity[1]" ) == 0 )
@@ -71,35 +68,12 @@ namespace p2sr::demos {
 		bool on_message( void* context, const net_message_t& message ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
-			switch( message.m_type ) {
-			case net_tick:
-				reading.m_tick = static_cast< std::int32_t >( message.m_tick );
-				break;
+			const bool told = message.m_type == sdk::svc_ServerInfo && message.m_players == 2 && message.m_slot < 2;
+			if( told )
+				reading.m_player = static_cast< std::int32_t >( message.m_slot ) + 1;
 
-			case net_server_info:
-				if( message.m_players == 2 && message.m_slot < 2 )
-					reading.m_player = static_cast< std::int32_t >( message.m_slot ) + 1;
-
-				break;
-
-			case net_create_string_table:
-			case net_update_string_table:
-				reading.m_entities.take_string_table( message );
-				break;
-
-			case net_packet_entities:
-				if( reading.m_entities.tables_read( ) && !reading.m_entities.read_entities( message ) ) {
-					reading.m_failed = true;
-					return false;
-				}
-
-				break;
-
-			default:
-				break;
-			}
-
-			return true;
+			reading.m_failed = !reading.m_entities.take_message( message, reading.m_tick );
+			return !reading.m_failed;
 		}
 
 		// after a packet: its tick's state, one a tick. a guest's demo is
@@ -132,13 +106,13 @@ namespace p2sr::demos {
 			reading.m_failed = !reading.m_entities.read_table_frame( frame );
 
 			// only these hold messages.
-			if( frame.m_command != command_signon && frame.m_command != command_packet )
+			if( frame.m_command != sdk::dem_signon && frame.m_command != sdk::dem_packet )
 				return !reading.m_failed;
 
 			// a sign-on has no state of the run.
 			if( !walk_messages( frame.m_body, frame.m_body_size, &on_message, &reading ) )
 				reading.m_failed = true;
-			else if( frame.m_command == command_packet )
+			else if( frame.m_command == sdk::dem_packet )
 				take_packet( reading );
 
 			return !reading.m_failed;
@@ -163,12 +137,12 @@ namespace p2sr::demos {
 		reading->m_states = &states;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
 
-		demo_header_t header{ };
+		sdk::demoheader_t header{ };
 
 		if( !parse_header( bytes, size, header ) )
 			return false;
 
-		const bool walked = walk_frames( bytes, size, header_size, false,
+		const bool walked = walk_frames( bytes, size, sizeof( sdk::demoheader_t ), false,
 		                                 [ & ]( const frame_t& frame ) { return read_frame( *reading, frame ); } );
 
 		std::stable_sort(

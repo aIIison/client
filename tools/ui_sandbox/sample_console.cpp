@@ -63,7 +63,7 @@ namespace p2sr::sandbox {
 
 		// a few keys that do something, the console's as in the game's default binds.
 		const char* key_binding( void*, std::int32_t code ) {
-			if( code == settings::key_backquote )
+			if( code == sdk::KEY_BACKQUOTE )
 				return "toggleconsole";
 
 			if( code == settings::key_named( "e" ) )
@@ -181,7 +181,7 @@ namespace p2sr::sandbox {
 			return false;
 
 		// ` closes and opens it, as in the game.
-		UiBackend::instance( ).set_shortcut_listener( &console::Console::on_shortcut, &m_console );
+		UiBackend::instance( ).set_shortcut_listener( member_callback< &console::Console::on_shortcut >, &m_console );
 		show_state( state );
 
 		return true;

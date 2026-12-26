@@ -21,7 +21,6 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -706,9 +705,7 @@ namespace p2sr::tests {
 			LocalMaps  m_maps;
 
 			void add( const char* folder, const char* number, const char* file, const std::string& text ) {
-				const auto path = std::filesystem::u8path( m_folder.path( ) ) / folder / "maps/workshop" / number;
-				std::filesystem::create_directories( path );
-				std::ofstream{ path / file, std::ios::binary } << text;
+				put_file( m_folder.file( folder ) + "/maps/workshop/" + number + "/" + file, text );
 			}
 
 			bool start( ) {

@@ -39,7 +39,7 @@ namespace p2sr::demos {
 
 		struct reading_t {
 			DemoEntities m_entities;
-			entity_t     m_states[ max_entities ]{ };
+			entity_t     m_states[ sdk::MAX_EDICTS ]{ };
 
 			// where the results go.
 			std::vector< carrier_use_t >* m_uses{ };
@@ -73,7 +73,7 @@ namespace p2sr::demos {
 		void on_prop( void* context, std::int32_t index, const send_prop_t& prop, const prop_value_t& value ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
-			if( index < 0 || static_cast< std::size_t >( index ) >= max_entities )
+			if( index < 0 || static_cast< std::size_t >( index ) >= sdk::MAX_EDICTS )
 				return;
 
 			// is it one of ours?
@@ -110,7 +110,7 @@ namespace p2sr::demos {
 		void on_leave( void* context, std::int32_t index, bool deleted ) {
 			auto& reading = *static_cast< reading_t* >( context );
 
-			if( index < 0 || static_cast< std::size_t >( index ) >= max_entities )
+			if( index < 0 || static_cast< std::size_t >( index ) >= sdk::MAX_EDICTS )
 				return;
 
 			entity_t& entity = reading.m_states[ index ];
@@ -167,7 +167,7 @@ namespace p2sr::demos {
 
 			reading.m_gone.clear( );
 
-			for( std::size_t index = 0; index < max_entities; ++index ) {
+			for( std::size_t index = 0; index < sdk::MAX_EDICTS; ++index ) {
 				const entity_t& entity = reading.m_states[ index ];
 
 				if( entity.m_class == class_t::wall && entity.m_in_view )
@@ -199,7 +199,7 @@ namespace p2sr::demos {
 				return false;
 
 			// which beam has the trigger it is in?
-			for( std::size_t index = 0; index < max_entities; ++index ) {
+			for( std::size_t index = 0; index < sdk::MAX_EDICTS; ++index ) {
 				const entity_t& one = reading.m_states[ index ];
 
 				if( one.m_class != class_t::beam || one.m_trigger != player.m_funnel )
@@ -277,7 +277,7 @@ namespace p2sr::demos {
 		reading->m_uses  = &out;
 		reading->m_boxes = &boxes;
 		reading->m_entities.follow( every_entity, &on_prop, reading.get( ) );
-		reading->m_entities.on_leave( &on_leave );
+		reading->m_entities.set_leave( &on_leave );
 
 		return walk_entity_packets( bytes, size, reading->m_entities, &on_packet, reading.get( ) );
 	}

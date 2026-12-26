@@ -920,10 +920,10 @@ namespace p2sr::tests {
 
 			std::size_t files{ };
 
-			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ) ) )
-				files += entry.path( ).filename( ).u8string( ).find( ".viewsnaps.json" ) != std::string::npos ? 1 : 0;
+			for( const std::string& name : names_in( std::filesystem::u8path( folder ) ) )
+				files += name.find( ".viewsnaps.json" ) != std::string::npos;
 
-			if( !( files == 1 ) )
+			if( files != 1 )
 				return false;
 
 			// a map name that isn't a plain file name is never a path.
@@ -950,26 +950,16 @@ namespace p2sr::tests {
 				return false;
 
 			// every shipped file is what was made, and nothing more was made.
-			std::size_t     files{ };
-			std::error_code error;
+			const std::vector< std::string > files = names_in( std::filesystem::u8path( base_folder( ) ) );
 
-			for( const auto& entry :
-			     std::filesystem::directory_iterator( std::filesystem::u8path( base_folder( ) ), error ) ) {
-				const std::string name = entry.path( ).filename( ).u8string( );
-				++files;
-
-				if( read_text( entry.path( ).u8string( ) ) != read_text( folder + "/" + name ) ) {
+			for( const std::string& name : files ) {
+				if( read_text( base_folder( ) + "/" + name ) != read_text( folder + "/" + name ) ) {
 					std::printf( "    %s differs from what viewsnaps_import makes\n", name.c_str( ) );
 					return false;
 				}
 			}
 
-			std::size_t made{ };
-
-			for( const auto& entry : std::filesystem::directory_iterator( std::filesystem::u8path( folder ), error ) )
-				made += entry.is_regular_file( ) ? 1 : 0;
-
-			return files == made && files >= 15 &&
+			return files_below( std::filesystem::u8path( folder ) ) == files && files.size( ) >= 15 &&
 			       read_route_folder( base_folder( ), true ).size( ) == srconfigs_routes( ).size( );
 		}
 

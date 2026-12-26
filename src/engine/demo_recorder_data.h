@@ -125,7 +125,7 @@ namespace p2sr {
 
 		static inline Hook< void( sdk::CDemoRecorder*, int callback, const void* data, unsigned long size ) > m_RecordCustomData;
 
-		static void VariableChanged( void* variable, const char* old_text, float old_value );
+		static void variable_changed( void* variable, const char* old_text, float old_value );
 
 		static DemoRecorderData* m_instance;
 

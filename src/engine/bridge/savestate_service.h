@@ -19,7 +19,7 @@ namespace p2sr {
 	struct savestate_done_t {
 		savestate_op_t m_op;
 		std::size_t    m_slot;  // 0 to savestates::slot_limit - 1
-		bool           m_ok;
+		bool           m_worked;
 		double         m_ms;     // the operation itself, in milliseconds
 		std::size_t    m_bytes;  // the savestate's memory
 		const char*    m_error;  // why it failed; empty on success

@@ -4,6 +4,7 @@
 	<link type="text/template" href="../../theme/screen.rml"/>
 	<link type="text/template" href="route.rml"/>
 	<link type="text/template" href="../share/share_panel.rml"/>
+	<link type="text/rcss" href="../../theme/tool_editor.rcss"/>
 	<link type="text/rcss" href="../share/share_panel.rcss"/>
 	<!--
 		The viewsnap route editor's panel (docs/viewsnaps-plan.md, V7), bound
@@ -29,73 +30,15 @@
 			background-color: transparent;
 		}
 
-		/* a track places the panel on the screen's right or, with .left, its
-		   left. left and margin-left move together, so the panel slides
-		   across instead of jumping. it lets the clicks through around it. */
 		.track {
-			position: absolute;
-			top: 24dp;
 			bottom: 24dp;
-			left: 100%;
 			width: 480dp;
 			margin-left: -504dp;
-			pointer-events: none;
-			transition: left margin-left 0.2s quadratic-out;
 		}
 
 		.track.left {
 			left: 0%;
 			margin-left: 24dp;
-		}
-
-		.panel {
-			display: flex;
-			flex-direction: column;
-			width: 100%;
-			height: 100%;
-			padding: 20dp;
-			gap: 14dp;
-			pointer-events: auto;
-		}
-
-		/* folded: the title bar alone, where the panel's top was. */
-		.panel-bar {
-			position: absolute;
-			left: 0dp;
-			top: 0dp;
-			width: 100%;
-			padding: 12dp 12dp 12dp 20dp;
-			pointer-events: auto;
-		}
-
-		.panel-head {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			gap: 10dp;
-		}
-
-		.panel-title {
-			font-size: 18dp;
-			font-weight: 600;
-			color: #FFFFFF;
-		}
-
-		.head-tools {
-			display: flex;
-			flex-direction: row;
-			gap: 6dp;
-			margin-left: auto;
-		}
-
-		/* Record snap from this view, as the trigger editor's selected block. */
-		.record-block {
-			display: flex;
-			flex-direction: column;
-			gap: 10dp;
-			padding: 12dp;
-			background-color: #15171B;
-			border-top: 1dp #FFFFFF1F;
 		}
 
 		/* the panel's buttons stay at its foot, with or without the list. */
@@ -105,12 +48,7 @@
 
 		/* the first route on a map: the panel's whole content until there is one. */
 		.first-route {
-			display: flex;
-			flex-direction: column;
 			gap: 12dp;
-			padding: 12dp;
-			background-color: #15171B;
-			border-top: 1dp #FFFFFF1F;
 		}
 
 		/* where the set comes from, or what its reset asks, and Reset to community: high enough for two lines of text. */
@@ -145,14 +83,6 @@
 			border-left-color: #5B9DFF;
 		}
 
-		.controls {
-			display: flex;
-			flex-direction: row;
-			align-items: center;
-			flex-wrap: wrap;
-			gap: 8dp;
-		}
-
 		/* the routes take what the rest of the panel leaves, and scroll. */
 		.routes {
 			display: flex;
@@ -185,8 +115,8 @@
 		}
 
 		.route.open {
-			background-color: #FFE14D1A;
-			border-left-color: #FFE14D;
+			background-color: #5B9DFF1F;
+			border-left-color: #5B9DFF;
 		}
 
 		/* the buttons keep their width: the text gets the rest, and a long name ends in an ellipsis. */
@@ -221,7 +151,7 @@
 			flex: 0 0 auto;
 			gap: 8dp;
 			padding: 4dp 0dp 10dp 13dp;
-			border-left: 3dp #FFE14D;
+			border-left: 3dp #5B9DFF;
 		}
 
 		.snap {
@@ -288,12 +218,6 @@
 			flex: 1 1 auto;
 		}
 
-		.message {
-			min-height: 18dp;
-			font-size: 13dp;
-			color: #FF9A4D;
-		}
-
 		/* small screens: the small text stays readable. */
 		@media (max-height: 860px) {
 			.snap-field {
@@ -306,7 +230,7 @@
 	<div class="track" data-class-left="panel_left">
 		<div class="panel tool-panel reveal" data-class-hidden="collapsed">
 			<div class="panel-head">
-				<span class="panel-title">Viewsnap routes</span>
+				<span class="title-s text-strong">Viewsnap routes</span>
 				<div class="head-tools">
 					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>
 					<div class="button compact" data-event-click="collapse()">Collapse</div>
@@ -325,7 +249,7 @@
 			</div>
 
 			<!-- a map with no route: one line, New route and Record snap, nothing else. -->
-			<div class="first-route swap" data-class-hidden="!in_map || routes.size != 0">
+			<div class="panel-block first-route swap" data-class-hidden="!in_map || routes.size != 0">
 				<span class="body-s text">{{ recording ? record_note : map }}</span>
 				<div class="controls">
 					<div class="button small" data-event-click="add()">New route</div>
@@ -334,7 +258,7 @@
 				</div>
 			</div>
 
-			<div class="record-block swap" data-class-hidden="!in_map || routes.size == 0 || previewing">
+			<div class="panel-block swap" data-class-hidden="!in_map || routes.size == 0 || previewing">
 				<div class="controls">
 					<div class="button small primary" data-class-disabled="!may_record" data-event-click="record()">Record snap from this view</div>
 					<span class="badge accent reveal" data-class-hidden="!recording">Start kept</span>
@@ -358,7 +282,7 @@
 
 		<div class="panel-bar tool-panel reveal" data-class-hidden="!collapsed">
 			<div class="panel-head">
-				<span class="panel-title">Viewsnap routes</span>
+				<span class="title-s text-strong">Viewsnap routes</span>
 				<span class="badge accent swap" data-class-hidden="!recording">Start kept</span>
 				<div class="head-tools">
 					<div class="button compact" data-event-click="side()"><span class="swap" data-class-hidden="panel_left">Move left</span><span class="swap" data-class-hidden="!panel_left">Move right</span></div>

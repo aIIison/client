@@ -151,7 +151,7 @@ screen.
   `src/source_sdk/client/view.h` asserts the layout, the same on both OSes). These are the rect
   before Render scale (`mat_viewportscale`) shrinks the view, so they are in the back buffer's
   pixels.
-- **What the client does with it.** `EngineBridge::SceneFrame` projects each view on the screen
+- **What the client does with it.** `EngineBridge::scene_frame` projects each view on the screen
   into its own frame (`WorldDraw::frame_view`) with that view's matrix; a view not on the screen
   (the other robot's, past the corner, while `ss_fullscreen_active` holds one full screen,
   [splitscreen.md](splitscreen.md)) is skipped, and one covering the screen is drawn as the only
@@ -172,7 +172,7 @@ screen.
 
 ### A view's centre (#1412)
 
-No new signature. `SceneFrame` gets each view's rect before it projects anything; in split screen
+No new signature. `scene_frame` gets each view's rect before it projects anything; in split screen
 it also notes, for the active slot, the rect's centre from the screen's (`view_centre`, the pixel
 screen rects are centred on) and the frame it was on the screen in. `EngineBridge::split_view_centre`
 answers for a slot seen in this frame or the one before; the view past the corner (the other robot
@@ -188,7 +188,7 @@ No new signature: `IVEngineClient::GetActiveSplitScreenPlayerSlot` (slot 127, al
 [engine_events.md](engine_events.md)).
 
 - **What happens.** While RenderView draws a player's view, the engine's active split-screen slot
-  is that view's own, so `SceneFrame` reads it to tell the views apart (`view_slot`,
+  is that view's own, so `scene_frame` reads it to tell the views apart (`view_slot`,
   `src/engine/bridge/coop_logic.h`). Counting the calls wouldn't do: a view not on the screen is skipped,
   and with orange held full screen the only view drawn is slot 1's.
 - **What the client does with it.** `WorldDraw::set_slot` before the view is projected; a screen

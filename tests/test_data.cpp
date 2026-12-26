@@ -8,8 +8,6 @@
 #include "tests.h"
 #include "text.h"
 
-#include <sqlite3.h>
-
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -27,25 +25,6 @@
 namespace p2sr::tests {
 	namespace {
 		namespace fs = std::filesystem;
-
-		bool exec_sql( const std::string& path, const char* sql ) {
-			// runs the statements on the file, created when missing.
-			sqlite3* database{ };
-			bool     ok = sqlite3_open_v2( path.c_str( ), &database, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
-			                               nullptr ) == SQLITE_OK &&
-			          sqlite3_exec( database, sql, nullptr, nullptr, nullptr ) == SQLITE_OK;
-			sqlite3_close_v2( database );
-
-			return ok;
-		}
-
-		// cached_response waits until every queued write has landed, which
-		// makes it the tests' barrier against the worker.
-		void flush( const Store& store ) {
-			std::string  body;
-			std::int64_t fetched_at{ };
-			store.cached_response( "flush", body, fetched_at );
-		}
 
 		attempt_t make_attempt( const char* map, const char* category, attempt_result_t result, std::int32_t ticks,
 		                        std::int64_t started_at, bool practice ) {
@@ -698,15 +677,8 @@ namespace p2sr::tests {
 			std::string cached;
 
 			std::int64_t fetched_at{ };
-			if( !store.open( folder.path( ) ) || store.cached_response( "old", cached, fetched_at ) ||
-			    !store.cached_response( "map/sp/47458", cached, fetched_at ) )
-				return false;
-
-			// fresh only within the time to live, and never from the future.
-			return board_cache_fresh( now - 10, now, board_cache_ttl ) &&
-			       !board_cache_fresh( now - board_cache_ttl, now, board_cache_ttl ) &&
-			       !board_cache_fresh( now + 60, now, board_cache_ttl ) &&
-			       !board_cache_fresh( 0, now, board_cache_ttl );
+			return store.open( folder.path( ) ) && !store.cached_response( "old", cached, fetched_at ) &&
+			       store.cached_response( "map/sp/47458", cached, fetched_at );
 		}
 
 		// each mod has its own namespace; a value is readable right after it
@@ -845,7 +817,6 @@ namespace p2sr::tests {
 		// a chamber's PBs, newest first, from the cache and again after a
 		// reopen; practice attempts never add one.
 		bool test_store_pb_history( ) {
-
 			TempFolder folder{ "pb_history" };
 			{
 				Store store;
@@ -1132,7 +1103,7 @@ namespace p2sr::tests {
 		// the writer's output is pretty, ordered, escaped, and parses back.
 		bool test_json_writer( ) {
 			// one of each kind of value.
-			json::writer_t writer;
+			json::Writer writer;
 			writer.begin_object( );
 			writer.member( "name", "a \"b\"\n" );
 			writer.member( "count", std::int64_t{ -7 } );

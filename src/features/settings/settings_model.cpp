@@ -1,8 +1,7 @@
-// the settings screen's list: its pages, their sections and rows, and where the list and the
-// keyboard are.
 #include "settings_model.h"
 
 #include "feature_settings.h"
+#include "setting_info.h"
 #include "text.h"
 
 #include <algorithm>
@@ -10,6 +9,8 @@
 #include <string>
 #include <vector>
 
+// the settings screen's list: its pages, their sections and rows, and where the list and the
+// keyboard are.
 namespace p2sr::settings {
 	namespace {
 		constexpr const char* client_owner = "client";

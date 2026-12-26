@@ -82,10 +82,6 @@
 			align-items: flex-start;
 		}
 
-		.continue-head .card-title {
-			font-size: 26dp;
-		}
-
 		.resume {
 			position: relative;
 			flex-shrink: 0;
@@ -264,7 +260,7 @@
 				<div class="menu-text"><div class="menu-title">Practice</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
 			</div>
-			<div class="menu-item large" data-if="workshop" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
+			<div class="menu-item large swap" data-class-hidden="!workshop" data-class-selected="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">
 				<div class="menu-icon"><img src="../../theme/icons/workshop.tga"/></div>
 				<div class="menu-text"><div class="menu-title">Workshop</div></div>
 				<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
@@ -289,7 +285,7 @@
 				<div class="row spread continue-head">
 					<div class="card-head grow">
 						<div class="eyebrow">Continue</div>
-						<div class="card-title">{{ continue_name }}</div>
+						<div class="title-l">{{ continue_name }}</div>
 						<div class="card-subtitle">{{ continue_detail }}</div>
 					</div>
 					<div class="row resume">

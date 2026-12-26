@@ -1,8 +1,8 @@
 #include "boards/roles.h"
 #include "display_format.h"
+#include "leaderboard_test_support.h"
 #include "menus/player_card.h"
 #include "rank_colour.h"
-
 #include "test_support.h"
 #include "tests.h"
 
@@ -18,14 +18,6 @@
 // the main menu's player card: rank colours, roles, and both sites' recorded answers as the card's text.
 namespace p2sr::tests {
 	namespace {
-		std::string fixture( const char* name ) {
-			return read_text( fixture_path( ( std::string{ "fixtures/" } + name ).c_str( ) ) );
-		}
-
-		bool same( const char* text, const char* wanted ) {
-			return std::strcmp( text, wanted ) == 0;
-		}
-
 		// the boards' website on a dark background: the stops of its scale, places between them, and beyond it.
 		bool test_rank_colours( ) {
 			struct place_t {
@@ -50,7 +42,7 @@ namespace p2sr::tests {
 				char colour[ 10 ];
 				format_hex_colour( rank_colour( place.m_rank ), colour_format_t::rgb, colour, sizeof( colour ) );
 
-				if( !same( colour, place.m_colour ) ) {
+				if( !text_is( colour, place.m_colour ) ) {
 					std::printf( "  place %d is %s, not %s\n", place.m_rank, colour, place.m_colour );
 					return false;
 				}
@@ -70,9 +62,9 @@ namespace p2sr::tests {
 			const boards::role_t* legends  = role_for( points_board_t::overall, 21000.0f );
 
 			// each board's own points.
-			const bool roles = expert && same( expert->m_name, "Expert" ) && advanced &&
-			                   same( advanced->m_name, "Advanced" ) && pro && same( pro->m_name, "Professional" ) &&
-			                   legends && same( legends->m_name, "Legends" );
+			const bool roles = expert && text_is( expert->m_name, "Expert" ) && advanced &&
+			                   text_is( advanced->m_name, "Advanced" ) && pro && text_is( pro->m_name, "Professional" ) &&
+			                   legends && text_is( legends->m_name, "Legends" );
 
 			// overall points below Expert's give none, and neither do a beginner's first.
 			const bool none = !role_for( points_board_t::overall, 12499.0f ) &&
@@ -85,7 +77,7 @@ namespace p2sr::tests {
 
 		// the recorded profile of a player on every board.
 		bool test_standing( ) {
-			const std::string       body = fixture( "leaderboard/profile_standing.json" );
+			const std::string       body = fixture( "profile_standing.json" );
 			leaderboard::standing_t standing{ };
 
 			if( !leaderboard::parse_standing( body.data( ), body.size( ), standing ) )
@@ -95,18 +87,18 @@ namespace p2sr::tests {
 			menu::fill_standing( &standing, view );
 
 			// who, and Professional for their coop points.
-			const bool player = same( view.m_name, "Runner" ) && same( view.m_role, "Professional" ) &&
-			                    same( view.m_role_colour, "#73FAFF" );
+			const bool player = text_is( view.m_name, "Runner" ) && text_is( view.m_role, "Professional" ) &&
+			                    text_is( view.m_role_colour, "#73FAFF" );
 
 			// the points in each board's role, and the places.
-			const bool overall = same( view.m_overall.m_points, "15,828" ) && same( view.m_overall.m_rank, "#19" ) &&
-			                     same( view.m_overall.m_colour, "#CD01EC" );
-			const bool single = same( view.m_boards[ 0 ].m_points, "7,597" ) &&
-			                    same( view.m_boards[ 0 ].m_rank, "#29" ) &&
-			                    same( view.m_boards[ 0 ].m_colour, "#CD01EC" );
-			const bool coop = same( view.m_boards[ 1 ].m_points, "8,231" ) && same( view.m_boards[ 1 ].m_rank, "#13" );
-			const bool maps = same( view.m_world_records, "16" ) && same( view.m_top_ten, "47" ) &&
-			                  same( view.m_maps, "108 / 108" );
+			const bool overall = text_is( view.m_overall.m_points, "15,828" ) && text_is( view.m_overall.m_rank, "#19" ) &&
+			                     text_is( view.m_overall.m_colour, "#CD01EC" );
+			const bool single = text_is( view.m_boards[ 0 ].m_points, "7,597" ) &&
+			                    text_is( view.m_boards[ 0 ].m_rank, "#29" ) &&
+			                    text_is( view.m_boards[ 0 ].m_colour, "#CD01EC" );
+			const bool coop = text_is( view.m_boards[ 1 ].m_points, "8,231" ) && text_is( view.m_boards[ 1 ].m_rank, "#13" );
+			const bool maps = text_is( view.m_world_records, "16" ) && text_is( view.m_top_ten, "47" ) &&
+			                  text_is( view.m_maps, "108 / 108" );
 
 			return player && overall && single && coop && maps;
 		}
@@ -120,20 +112,20 @@ namespace p2sr::tests {
 
 			menu::player_card_view_t view{ };
 			menu::fill_standing( &standing, view );
-			const bool elite = same( view.m_role, "Elite" );
+			const bool elite = text_is( view.m_role, "Elite" );
 
 			// a peak below Legends changes nothing.
 			standing.m_overall.m_points = 17500.0f;
 			standing.m_peak.m_overall   = 20931.0f;
 			menu::fill_standing( &standing, view );
-			const bool lost = same( view.m_role, "Professional" );
+			const bool lost = text_is( view.m_role, "Professional" );
 
 			// any board's peak keeps it, and the points have the colour of their own role.
 			if( !leaderboard::parse_peak_points( body.data( ), body.size( ), standing.m_peak ) )
 				return false;
 
 			menu::fill_standing( &standing, view );
-			const bool kept = same( view.m_role, "Legends" ) && same( view.m_overall.m_colour, "#73FAFF" );
+			const bool kept = text_is( view.m_role, "Legends" ) && text_is( view.m_overall.m_colour, "#73FAFF" );
 
 			// a player without points has no peak.
 			const bool none = leaderboard::parse_peak_points( "{}", 2, standing.m_peak ) &&
@@ -153,20 +145,20 @@ namespace p2sr::tests {
 
 			menu::player_card_view_t view{ };
 			menu::fill_standing( &standing, view );
-			const bool empty = same( view.m_overall.m_points, display::missing_text ) &&
-			                   same( view.m_overall.m_rank, display::missing_text ) && same( view.m_role, "" );
+			const bool empty = text_is( view.m_overall.m_points, display::missing_text ) &&
+			                   text_is( view.m_overall.m_rank, display::missing_text ) && text_is( view.m_role, "" );
 
 			// before any answer it is the same.
 			menu::fill_standing( nullptr, view );
 
-			return empty && same( view.m_overall.m_rank, display::missing_text ) &&
+			return empty && text_is( view.m_overall.m_rank, display::missing_text ) &&
 			       !leaderboard::parse_standing( "[]", 2, standing ) &&
 			       !leaderboard::parse_standing( "{\"points\"", 9, standing );
 		}
 
 		// the recorded runs: the client's categories in its order, the faster of two Coop AMC runs, no level run.
 		bool test_personal_bests( ) {
-			const std::string                        body = fixture( "speedrun/personal_bests.json" );
+			const std::string                        body = fixture( "personal_bests.json", "speedrun" );
 			std::vector< speedrun::personal_best_t > bests;
 
 			if( !speedrun::parse_personal_bests( body.data( ), body.size( ), bests ) || bests.size( ) != 5 )
@@ -179,10 +171,10 @@ namespace p2sr::tests {
 			const menu::card_run_t& single = view.m_runs[ 0 ];
 			const menu::card_run_t& sla    = view.m_runs[ 1 ];
 			const menu::card_run_t& amc    = view.m_runs[ 2 ];
-			const bool              rows   = view.m_run_count == 5 && same( single.m_name, "Single player" ) &&
-			                  same( single.m_time, "55:53.71" ) && same( single.m_rank, "#5" ) &&
-			                  same( sla.m_category, "sp_sla" ) && same( sla.m_rank, "#1" ) &&
-			                  same( amc.m_name, "Coop AMC" ) && same( amc.m_rank, "#14" ) && amc.m_index == 2;
+			const bool              rows   = view.m_run_count == 5 && text_is( single.m_name, "Single player" ) &&
+			                  text_is( single.m_time, "55:53.71" ) && text_is( single.m_rank, "#5" ) &&
+			                  text_is( sla.m_category, "sp_sla" ) && text_is( sla.m_rank, "#1" ) &&
+			                  text_is( amc.m_name, "Coop AMC" ) && text_is( amc.m_rank, "#14" ) && amc.m_index == 2;
 
 			// a player without a run, and something that isn't an answer.
 			const bool none = speedrun::parse_personal_bests( "{\"data\":[]}", 11, bests ) && bests.empty( );
@@ -208,7 +200,7 @@ namespace p2sr::tests {
 			response.m_code   = 404;
 
 			if( std::strstr( request.m_url, "/users/Runner/" ) ) {
-				const std::string body = fixture( "speedrun/personal_bests.json" );
+				const std::string body = fixture( "personal_bests.json", "speedrun" );
 				request.m_sink( request.m_sink_context, body.data( ), body.size( ) );
 				response.m_status = os::http_status_t::ok;
 				response.m_code   = 200;
@@ -263,7 +255,7 @@ namespace p2sr::tests {
 			config.set_text( name, "Nobody" );
 			card.refresh( 1070 );
 			const bool unknown = wait_for_card( card ) && card.view( ).m_run_count == 0 &&
-			                     same( card.runs_note( ), "speedrun.com has no player called Nobody." );
+			                     text_is( card.runs_note( ), "speedrun.com has no player called Nobody." );
 			card.remove( );
 
 			return invited && !half && !early && asked && shown && once && unknown;
@@ -275,7 +267,7 @@ namespace p2sr::tests {
 			display::format_points( 999.4f, small, sizeof( small ) );
 			display::format_points( 21000.6f, large, sizeof( large ) );
 
-			return same( small, "999" ) && same( large, "21,001" );
+			return text_is( small, "999" ) && text_is( large, "21,001" );
 		}
 
 		constexpr test_t tests[]{

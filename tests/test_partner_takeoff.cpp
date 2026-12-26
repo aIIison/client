@@ -161,18 +161,18 @@ namespace p2sr::tests {
 			// a bridge and a pair that come as it lands on or goes into them.
 			const body_run_t onto = jump_onto( 70, 40 ), through = jump_through( 1, 30 );
 
-			const bool ok =
+			const bool passed =
 			    at( onto, 39, 0.0f, 0 ) == body_reason_t::none && at( onto, 40, 0.0f, 0 ) == body_reason_t::floor &&
 			    at( onto, 40, 0.0f, 1 ) == body_reason_t::none && at( onto, 40, 1000.0f, 1 ) == body_reason_t::floor &&
 			    at( onto, 40, 0.0f, 1, false ) == body_reason_t::floor &&
 			    at( onto, 41, 0.0f, 1 ) == body_reason_t::floor && at( through, 31, 0.0f, 2 ) == body_reason_t::portals;
-			if( !ok )
+			if( !passed )
 				std::printf( "    onto later: %d %d %d, through %d\n", static_cast< int >( at( onto, 40, 0.0f, 0 ) ),
 				             static_cast< int >( at( onto, 40, 0.0f, 1 ) ),
 				             static_cast< int >( at( onto, 41, 0.0f, 1 ) ),
 				             static_cast< int >( at( through, 31, 0.0f, 2 ) ) );
 
-			return ok;
+			return passed;
 		}
 
 		// a jump through a pair of the runner's and, once they moved one of it at 25,

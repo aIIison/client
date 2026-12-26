@@ -97,7 +97,6 @@ namespace p2sr::sandbox {
 
 		// the run each layout shows.
 		bool start_fullgame_run( );
-		void play_map( const char* map, std::int32_t from, std::int32_t to );
 		void start_chamber_run( const char* map, const std::string& compare );
 		bool start_coop_splits( const std::string& compare, bool done );
 		bool start_coop_long( );

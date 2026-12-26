@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abi.h"
 #include "game_modules.h"
 #include "linux_build.h"
 #include "method_table.h"
@@ -28,6 +29,11 @@ namespace p2sr::sdk {
 		    "[1: 0F 57 C0 F3 0F 11 46 18]",
 		    "[1: C7 43 18 00 00 00 00] 8D 65",
 		};
+
+		// the engine at that place, where each compiler has it in another register.
+		static CEngine* at_frame_tail( const os::registers_t& registers ) noexcept {
+			return reinterpret_cast< CEngine* >( os::linux_build ? registers.m_ebx : registers.m_esi );
+		}
 
 		// Frame's call of the host frame, given that time as the frame's.
 		static constexpr Signature host_frame_call{

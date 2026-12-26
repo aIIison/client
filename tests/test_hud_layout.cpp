@@ -1,4 +1,4 @@
-﻿#include "tests.h"
+#include "tests.h"
 
 #include "config.h"
 #include "config_file.h"
@@ -40,7 +40,6 @@ namespace p2sr::tests {
 			using hud::layout_t;
 			using hud::nearest_anchor;
 			const float screens[][ 2 ]{ { 1600.0f, 900.0f }, { 2560.0f, 1080.0f }, { 1280.0f, 1024.0f } };
-			bool        ok = true;
 
 			for( const auto& screen : screens ) {
 				const float width  = screen[ 0 ];
@@ -52,23 +51,27 @@ namespace p2sr::tests {
 				// top right, 2.5% in from the right and 4% down: the right edge
 				// stays 2.5% of the width from the screen's right edge.
 				const box_t right = layout_box( { anchor_t::top_right, -0.025f, 0.04f }, w, h, width, height );
-				ok                = ok && near( width - ( right.m_x + right.m_width ), 0.025f * width ) &&
-				     near( right.m_y, 0.04f * height );
+				if( !( is_near( width - ( right.m_x + right.m_width ), 0.025f * width ) &&
+				     is_near( right.m_y, 0.04f * height ) ) )
+					return false;
 
 				// bottom centre, 5% up: centred, the bottom edge 5% above the screen's.
 				const box_t bottom = layout_box( { anchor_t::bottom, 0.0f, -0.05f }, w, h, width, height );
-				ok                 = ok && near( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) &&
-				     near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height );
+				if( !( is_near( bottom.m_x + bottom.m_width * 0.5f, width * 0.5f ) &&
+				     is_near( height - ( bottom.m_y + bottom.m_height ), 0.05f * height ) ) )
+					return false;
 
 				// top left: the old top-left fractions, unchanged.
 				const box_t left = layout_box( { anchor_t::top_left, 0.025f, 0.044f }, w, h, width, height );
-				ok               = ok && near( left.m_x, 0.025f * width ) && near( left.m_y, 0.044f * height );
+				if( !( is_near( left.m_x, 0.025f * width ) && is_near( left.m_y, 0.044f * height ) ) )
+					return false;
 
 				// any anchor gives back the box it was measured from.
 				for( std::size_t anchor = 0; anchor < anchor_count; ++anchor ) {
 					const box_t    box{ 0.3f * width, 0.6f * height, w, h };
 					const layout_t layout = box_layout( box, static_cast< anchor_t >( anchor ), width, height );
-					ok                    = ok && same_box( layout_box( layout, w, h, width, height ), box );
+					if( !same_box( layout_box( layout, w, h, width, height ), box ) )
+						return false;
 				}
 			}
 
@@ -85,7 +88,7 @@ namespace p2sr::tests {
 			    nearest_anchor( { 700.0f, 800.0f, 200.0f, 60.0f }, 1600.0f, 900.0f ) == anchor_t::bottom &&
 			    nearest_anchor( { 40.0f, 400.0f, 100.0f, 100.0f }, 1600.0f, 900.0f ) == anchor_t::left;
 
-			return ok && names && thirds;
+			return names && thirds;
 		}
 
 		// a growing element stays on its anchor: small and large ones at one layout put their anchor point on
@@ -100,7 +103,6 @@ namespace p2sr::tests {
 			using hud::layout_t;
 			const float sizes[][ 2 ]{ { 120.0f, 40.0f }, { 360.0f, 130.0f }, { 0.0f, 0.0f } };
 			const float width = 1600.0f, height = 900.0f;
-			bool        ok = true;
 
 			for( std::size_t index = 0; index < anchor_count; ++index ) {
 				const auto     anchor = static_cast< anchor_t >( index );
@@ -112,19 +114,20 @@ namespace p2sr::tests {
 
 				for( const auto& size : sizes ) {
 					const box_t box = layout_box( layout, size[ 0 ], size[ 1 ], width, height );
-					ok              = ok && near( box.m_x + ax * box.m_width, spot_x ) &&
-					     near( box.m_y + ay * box.m_height, spot_y );
+					if( !( is_near( box.m_x + ax * box.m_width, spot_x ) &&
+					     is_near( box.m_y + ay * box.m_height, spot_y ) ) )
+						return false;
 				}
 			}
 
-			return ok;
+			return true;
 		}
 
 		// does this element sit at that anchor and offset in the selected layout?
 		bool anchored_at( hud::Hud& hud, const char* id, hud::anchor_t anchor, float x, float y ) {
 			const hud::layout_t layout = hud.registry( ).layout( element_index( hud.registry( ), id ) );
 
-			return layout.m_anchor == anchor && near( layout.m_x, x, 0.0001f ) && near( layout.m_y, y, 0.0001f );
+			return layout.m_anchor == anchor && is_near( layout.m_x, x, 0.0001f ) && is_near( layout.m_y, y, 0.0001f );
 		}
 
 		// the client's elements anchored where they sit, 2.5% and 40 of 900
@@ -153,7 +156,7 @@ namespace p2sr::tests {
 		}
 
 		// each mode and map picks its layout, and the layouts' names read back.
-		bool layout_names_ok( ) {
+		bool layout_names_work( ) {
 			using hud::layout_id_t;
 
 			const bool choose = hud::choose_layout( run_mode_t::run, true ) == layout_id_t::challenge_mode &&
@@ -177,7 +180,7 @@ namespace p2sr::tests {
 		}
 
 		// a placement's setting text, written and read.
-		bool placement_text_ok( ) {
+		bool placement_text_works( ) {
 			const hud::placement_t placement{ { hud::anchor_t::top_right, -0.025f, 0.044f }, true };
 			hud::placement_t       read{ };
 			const bool             text =
@@ -204,7 +207,7 @@ namespace p2sr::tests {
 		bool test_layout_choice( ) {
 			using hud::layout_id_t;
 
-			const bool names = layout_names_ok( ) && placement_text_ok( );
+			const bool names = layout_names_work( ) && placement_text_works( );
 
 			// a coop host in a challenge mode map: the challenge mode layout.
 			Events             events;
@@ -372,7 +375,7 @@ namespace p2sr::tests {
 			const hud::placement_t place = registry.placement( index, layout );
 
 			return place.m_visible == visible && place.m_layout.m_anchor == anchor &&
-			       near( place.m_layout.m_x, x, 0.0001f ) && near( place.m_layout.m_y, y, 0.0001f );
+			       is_near( place.m_layout.m_x, x, 0.0001f ) && is_near( place.m_layout.m_y, y, 0.0001f );
 		}
 
 		// one start on the old config: every layout has what the player changed, and the old settings are gone.
@@ -396,13 +399,13 @@ namespace p2sr::tests {
 				return false;
 
 			const hud::HudRegistry& registry = hud.registry( );
-			bool                    ok       = true;
+			bool                    passed       = true;
 
 			for( std::size_t index = 0; index < hud::layout_count; ++index ) {
 				const auto layout  = static_cast< layout_id_t >( index );
 				const bool chamber = layout != layout_id_t::fullgame;
 
-				ok = ok && placed_at( registry, "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
+				passed = passed && placed_at( registry, "status", layout, true, hud::anchor_t::top_right, -0.025f, 0.044f ) &&
 				     placed_at( registry, "speed", layout, true, hud::anchor_t::bottom, 0.0f, -0.044f ) &&
 				     placed_at( registry, "inputs", layout, false, hud::anchor_t::bottom_left, 0.025f, -0.044f ) &&
 				     placed_at( registry, "attempt", layout, chamber, hud::anchor_t::top_left, 0.5f, 0.5f ) &&
@@ -411,7 +414,7 @@ namespace p2sr::tests {
 			}
 
 			// the first start reset them; the second doesn't register them.
-			const bool reset = first ? near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) &&
+			const bool reset = first ? is_near( config.decimal( config.find( "hud_timer_x" ) ), 0.025f ) &&
 			                               !config.toggle( config.find( "hud_inputs_visible" ) ) &&
 			                               std::strcmp( config.text( config.find( "hud_attempt_anchor" ) ),
 			                                            "bottom_right" ) == 0
@@ -425,7 +428,7 @@ namespace p2sr::tests {
 			timer.remove( );
 			hud.remove( );
 
-			return ok && reset;
+			return passed && reset;
 		}
 
 		// a one-layout config moves once: what the player changed goes into every layout it is right for,
@@ -454,44 +457,44 @@ namespace p2sr::tests {
 			const float width = 1600.0f, height = 900.0f, margin = 40.0f, distance = 8.0f;
 
 			// 5 px from the left edge: snaps onto it, with a vertical guide at 0.
-			snap_t     snap = snap_box( { 5.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
-			const bool edge = near( snap.m_box.m_x, 0.0f ) && near( snap.m_box.m_y, 300.0f ) &&
+			snap_t     snap = snap_box( { 5.0f, 300.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, margin, distance } );
+			const bool edge = is_near( snap.m_box.m_x, 0.0f ) && is_near( snap.m_box.m_y, 300.0f ) &&
 			                  snap.m_guide_count == 1 && snap.m_guides[ 0 ].m_vertical &&
-			                  near( snap.m_guides[ 0 ].m_position, 0.0f ) &&
+			                  is_near( snap.m_guides[ 0 ].m_position, 0.0f ) &&
 			                  snap.m_guides[ 0 ].m_source == guide_source_t::screen_edge;
 
 			// centre 6 px right of the screen's centre: centred.
-			snap              = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
-			const bool centre = near( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 &&
+			snap              = snap_box( { 706.0f, 300.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, margin, distance } );
+			const bool centre = is_near( snap.m_box.m_x, 700.0f ) && snap.m_guide_count == 1 &&
 			                    snap.m_guides[ 0 ].m_source == guide_source_t::screen_center;
 
 			// bottom edge 3 px past the safe margin: onto it, horizontal guide at 860.
-			snap              = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, nullptr, 0, width, height, margin, distance );
-			const bool safety = near( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 &&
-			                    !snap.m_guides[ 0 ].m_vertical && near( snap.m_guides[ 0 ].m_position, 860.0f ) &&
+			snap              = snap_box( { 300.0f, 763.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, margin, distance } );
+			const bool safety = is_near( snap.m_box.m_y, 760.0f ) && snap.m_guide_count == 1 &&
+			                    !snap.m_guides[ 0 ].m_vertical && is_near( snap.m_guides[ 0 ].m_position, 860.0f ) &&
 			                    snap.m_guides[ 0 ].m_source == guide_source_t::safe_margin;
 
 			// another element: its right edge (520) and top (200); both snap.
 			const box_t other[]{ { 300.0f, 200.0f, 220.0f, 80.0f } };
-			snap             = snap_box( { 524.0f, 202.0f, 150.0f, 60.0f }, other, 1, width, height, margin, distance );
+			snap             = snap_box( { 524.0f, 202.0f, 150.0f, 60.0f }, { other, 1, width, height, margin, distance } );
 			bool both_guides = snap.m_guide_count == 2;
 
 			for( std::size_t index = 0; index < snap.m_guide_count; ++index )
 				both_guides = both_guides && snap.m_guides[ index ].m_source == guide_source_t::element;
 
-			const bool element = near( snap.m_box.m_x, 520.0f ) && near( snap.m_box.m_y, 200.0f ) && both_guides;
+			const bool element = is_near( snap.m_box.m_x, 520.0f ) && is_near( snap.m_box.m_y, 200.0f ) && both_guides;
 
 			// out of reach of everything: stays, no guides.
-			snap             = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, other, 1, width, height, margin, distance );
-			const bool stays = near( snap.m_box.m_x, 250.0f ) && near( snap.m_box.m_y, 333.0f ) &&
+			snap             = snap_box( { 250.0f, 333.0f, 200.0f, 100.0f }, { other, 1, width, height, margin, distance } );
+			const bool stays = is_near( snap.m_box.m_x, 250.0f ) && is_near( snap.m_box.m_y, 333.0f ) &&
 			                   snap.m_guide_count == 0;
 
 			// Alt: no snapping and no guides, even 2 px from an edge.
-			snap            = snap_box( { 2.0f, 300.0f, 200.0f, 100.0f }, other, 1, width, height, 0.0f, 0.0f );
-			const bool free = near( snap.m_box.m_x, 2.0f ) && snap.m_guide_count == 0;
+			snap            = snap_box( { 2.0f, 300.0f, 200.0f, 100.0f }, { other, 1, width, height, 0.0f, 0.0f } );
+			const bool free = is_near( snap.m_box.m_x, 2.0f ) && snap.m_guide_count == 0;
 
 			// dragged past the corner: back on the screen, snapping or not.
-			snap               = snap_box( { 1500.0f, -60.0f, 200.0f, 100.0f }, nullptr, 0, width, height, 0.0f, 0.0f );
+			snap               = snap_box( { 1500.0f, -60.0f, 200.0f, 100.0f }, { nullptr, 0, width, height, 0.0f, 0.0f } );
 			const bool clamped = same_box( snap.m_box, { 1400.0f, 0.0f, 200.0f, 100.0f } ) &&
 			                     same_box( clamp_box( { -50.0f, 870.0f, 200.0f, 100.0f }, width, height ),
 			                               { 0.0f, 800.0f, 200.0f, 100.0f } ) &&
@@ -521,7 +524,7 @@ namespace p2sr::tests {
 			const bool fresh = added && stored_text( registry, "cm", "timer" ) == "1 top_left 0.025 0.044" &&
 			                   registry.selected( ) == layout_id_t::challenge_mode &&
 			                   registry.layout( 0 ).m_anchor == hud::anchor_t::top_left &&
-			                   near( registry.layout( 0 ).m_x, 0.025f );
+			                   is_near( registry.layout( 0 ).m_x, 0.025f );
 
 			// a layout anchored to the bottom right, in this layout alone.
 			const bool set = registry.set_layout( 1, { hud::anchor_t::bottom_right, -0.02f, -0.05f } ) &&
@@ -541,8 +544,8 @@ namespace p2sr::tests {
 			registry.set_layout( 1, { hud::anchor_t::center, 0.0f, 0.1f } );
 			registry.reset( 1 );
 			const bool reset =
-			    registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && near( registry.layout( 1 ).m_x, 0.4f ) &&
-			    near( registry.layout( 1 ).m_y, 0.2f ) && registry.visible( 1 ) &&
+			    registry.layout( 1 ).m_anchor == hud::anchor_t::top_left && is_near( registry.layout( 1 ).m_x, 0.4f ) &&
+			    is_near( registry.layout( 1 ).m_y, 0.2f ) && registry.visible( 1 ) &&
 			    registry.placement( 1, layout_id_t::challenge_mode ).m_layout.m_anchor == hud::anchor_t::bottom_right;
 
 			// without a config the registry keeps the layouts itself.
@@ -551,7 +554,7 @@ namespace p2sr::tests {
 			const bool kept = bare.add( { "bare", "x.rml", "Bare", 0.1f, 0.1f, true } ) &&
 			                  bare.set_layout( 0, { hud::anchor_t::center, 0.0f, 0.1f } ) &&
 			                  bare.layout( 0 ).m_anchor == hud::anchor_t::center &&
-			                  near( bare.layout( 0 ).m_y, 0.1f ) &&
+			                  is_near( bare.layout( 0 ).m_y, 0.1f ) &&
 			                  bare.placement( 0, layout_id_t::fullgame ).m_layout.m_anchor == hud::anchor_t::top_left;
 			bare.remove( );
 			registry.remove( );
@@ -579,7 +582,7 @@ namespace p2sr::tests {
 			                   odd );
 			hud::read_fields( odd[ 0 ].m_fields[ 0 ], { sample_options, 4 }, place, values );
 			const bool loose = place.m_visible && place.m_layout.m_anchor == hud::anchor_t::top_left &&
-			                   near( place.m_layout.m_x, 0.1f ) &&
+			                   is_near( place.m_layout.m_x, 0.1f ) &&
 			                   values == hud::default_values( { sample_options, 4 } );
 
 			if( !( refused && loose ) )
@@ -666,7 +669,7 @@ namespace p2sr::tests {
 				return false;
 
 			const hud::HudRegistry& registry = hud.registry( );
-			bool                    ok       = stored_text( registry, "cm", "timer" ) ==
+			bool                    passed       = stored_text( registry, "cm", "timer" ) ==
 			              "1 bottom 0 -0.10416669 splits=0 sum_of_best=0 gold_flash=0" &&
 			          stored_text( registry, "fullgame", "timer" ) == "0 top_left 0.025 0.044" &&
 			          stored_text( registry, "cm", "status" ) == "1 top_right -0.025 0.044" &&
@@ -675,14 +678,14 @@ namespace p2sr::tests {
 			          registry.name( layout_id_t::challenge_mode ) == "Bottom timer";
 
 			if( first ) {
-				ok = ok && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 &&
+				passed = passed && std::strcmp( config.text( config.find( "hud.cm.timer" ) ), "" ) == 0 &&
 				     std::strcmp( config.text( config.find( "hud_name.cm" ) ), "" ) == 0 &&
 				     config.integer( config.find( "hud_inputs_hold" ) ) == hud::default_input_hold_ms &&
 				     config.info( config.find( "hud.cm.timer" ) )->m_store == setting_store_t::state;
-				ok = ok && config.save( );
+				passed = passed && config.save( );
 			}
 			else
-				ok = ok && config.find( "hud.cm.timer" ) == invalid_setting &&
+				passed = passed && config.find( "hud.cm.timer" ) == invalid_setting &&
 				     config.find( "hud_name.cm" ) == invalid_setting &&
 				     config.find( "hud_inputs_hold" ) == invalid_setting &&
 				     config.find( "hud_timer_x" ) == invalid_setting;
@@ -690,12 +693,12 @@ namespace p2sr::tests {
 
 			// the file, and the second start leaves it as it was.
 			std::string text;
-			ok = ok && read_file( folder.file( hud::layouts_file_name ), text ) &&
+			passed = passed && read_file( folder.file( hud::layouts_file_name ), text ) &&
 			     text.find( "\"name\": \"Bottom timer\"" ) != std::string::npos &&
 			     text.find( "\"status\"" ) == std::string::npos && ( first || text == first_text );
 			first_text = text;
 
-			return ok;
+			return passed;
 		}
 
 		// the per-mode config values from before hud_layouts.json move into the file at the first start and

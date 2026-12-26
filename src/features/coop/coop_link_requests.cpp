@@ -34,7 +34,7 @@ namespace p2sr::coop {
 			++m_lines;
 	}
 
-	// ---- the progress reset --------------------------------------------------------
+	// -- the progress reset --
 
 	// a request's id as text.
 	void Link::format_id( std::uint32_t session, std::uint32_t request, char* buffer, std::size_t size ) const {
@@ -77,7 +77,7 @@ namespace p2sr::coop {
 		return value && std::strcmp( value, answer ) == 0;
 	}
 
-	// ---- a workshop map --------------------------------------------------------------
+	// -- a workshop map --
 
 	bool Link::send_workshop( const char* message ) {
 		return connected( coop_role_t::host ) && send_words( workshop_line_kind, message );
@@ -94,7 +94,7 @@ namespace p2sr::coop {
 		       m_sources.m_ask( m_sources.m_context, line );
 	}
 
-	// ---- the host swap -------------------------------------------------------------
+	// -- the host swap --
 
 	bool Link::send_swap( const char* message ) {
 		if( !m_sources.m_events || !message )
@@ -125,7 +125,7 @@ namespace p2sr::coop {
 		return value ? value : "";
 	}
 
-	// ---- the host's mode ------------------------------------------------------------
+	// -- the host's mode --
 
 	// a new coop session starts over.
 	void Link::mode_follow_role( ) {
@@ -246,7 +246,7 @@ namespace p2sr::coop {
 		m_ask_window_count = 0;
 	}
 
-	// ---- the guest's restart request ----------------------------------------------
+	// -- the guest's restart request --
 
 	bool Link::request_restart( ) {
 		if( !m_sources.m_events || !connected( coop_role_t::guest ) )
@@ -346,7 +346,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- the guest's requests to its host -------------------------------------------
+	// -- the guest's requests to its host --
 
 	// the version the partner speaks; 0 without P2SR.
 	std::int32_t Link::partner_protocol( ) const {
@@ -399,7 +399,7 @@ namespace p2sr::coop {
 		return false;
 	}
 
-	// ---- the guest's bookmark ------------------------------------------------------
+	// -- the guest's bookmark --
 
 	// why the guest can't ask now, for the player; null when it can.
 	const char* Link::teleport_problem( ) const {
@@ -482,7 +482,7 @@ namespace p2sr::coop {
 		return true;
 	}
 
-	// ---- the coop spawn fix --------------------------------------------------------
+	// -- the coop spawn fix --
 
 	bool Link::send_spawn( const char* message ) {
 		if( !m_sources.m_events || !message )

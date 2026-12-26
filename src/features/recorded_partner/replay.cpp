@@ -2,6 +2,7 @@
 
 #include "console.h"
 #include "demos/demos.h"
+#include "server/entities.h"
 
 #include <algorithm>
 #include <cmath>
@@ -400,11 +401,12 @@ namespace p2sr::recorded_partner {
 		if( !m_sources.m_set_damage || !m_sources.m_field )
 			return;
 
-		if( !m_sources.m_field( m_sources.m_context, m_slot + 1, "m_takedamage", damage ) || damage == 0 )
+		if( !m_sources.m_field( m_sources.m_context, m_slot + 1, "m_takedamage", damage ) ||
+		    damage == sdk::DAMAGE_NO )
 			return;
 
 		// kept for the end of the run (release).
-		if( m_sources.m_set_damage( m_sources.m_context, m_slot, 0 ) )
+		if( m_sources.m_set_damage( m_sources.m_context, m_slot, sdk::DAMAGE_NO ) )
 			m_damage = static_cast< std::uint8_t >( damage );
 	}
 

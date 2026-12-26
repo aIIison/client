@@ -149,23 +149,6 @@
 			color: #868C96;
 		}
 
-		.note {
-			font-size: 13dp;
-			color: #B4B9C1;
-		}
-
-		.note.warning {
-			color: #FF9A4D;
-		}
-
-		.confirm {
-			gap: 12dp;
-			padding: 16dp;
-			border-radius: 6dp;
-			border: 1dp #FF5C5C59;
-			background-color: #FF5C5C14;
-		}
-
 		.actions {
 			margin-top: auto;
 			padding-top: 16dp;
@@ -287,9 +270,9 @@
 				<div class="stat-line"><span>Timer</span><span class="body-s text verdict" data-class-empty="stamp_timer == '—' || stamp_timer == 'Checking…'">{{ stamp_timer }}</span></div>
 			</div>
 
-			<span class="note warning swap" data-class-hidden="!missing || in_run">The file isn't in the demos folder any more. Delete removes it from this list.</span>
-			<span class="note warning swap" data-class-hidden="!missing || !in_run">The file isn't in the demos folder any more. Delete removes the whole run.</span>
-			<span class="note swap" data-class-hidden="missing">You’ll return here after playback.</span>
+			<span class="note problem swap" data-class-hidden="!missing || in_run">The file isn't in the demos folder any more. Delete removes it from this list.</span>
+			<span class="note problem swap" data-class-hidden="!missing || !in_run">The file isn't in the demos folder any more. Delete removes the whole run.</span>
+			<span class="note swap" data-class-hidden="missing">You'll return here after playback.</span>
 
 			<div class="column confirm swap" data-class-hidden="confirm == 0">
 				<span class="body-s text swap" data-class-hidden="confirm != 1 || in_run">Delete this demo? The file is removed for good.</span>
@@ -304,7 +287,7 @@
 
 			<div class="row actions swap" data-class-hidden="confirm != 0">
 				<div class="button primary" data-class-disabled="missing" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
-				<div class="button" data-if="can_open_folder" data-event-click="folder()">Open folder</div>
+				<div class="button swap" data-class-hidden="!can_open_folder" data-event-click="folder()">Open folder</div>
 				<div class="button" data-event-click="delete()">Delete</div>
 			</div>
 		</div>
@@ -321,7 +304,7 @@
 			<span class="hint"><span class="kbd">F2</span>Rename</span>
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
 			<span class="hint"><span class="kbd">Del</span>Delete</span>
-			<span class="hint" data-if="can_open_folder"><span class="kbd">O</span>Open folder</span>
+			<span class="hint swap" data-class-hidden="!can_open_folder"><span class="kbd">O</span>Open folder</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

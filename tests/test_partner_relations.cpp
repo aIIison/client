@@ -43,59 +43,22 @@ namespace p2sr::tests {
 			std::uint32_t m_server_tick;
 			bool          m_enters;
 			bool          m_leaves;
-			std::uint32_t m_source;  // a handle; no_source from the projector itself
+			std::uint32_t m_source;  // a handle; the invalid one from the projector itself
 			vector_t      m_mins;
 			vector_t      m_maxs;
 		};
 
-		constexpr std::int32_t  wall_entity{ 5 };
-		constexpr std::uint32_t no_source{ 0x1fffff };
-
-		// one prop of a send table, with a range of 0 to 1.
-		void put_prop( bit_writer_t& tables, std::uint32_t type, const char* name, std::uint32_t flags,
-		               std::uint32_t bits ) {
-			tables.put( type, 5 );
-			tables.put_string( name );
-			tables.put( flags, 19 );
-			tables.put( 128, 8 );
-			tables.put_float( 0.0f );
-			tables.put_float( 1.0f );
-			tables.put( bits, 7 );
-		}
-
-		// a send table's start, naming how many props follow.
-		void put_table( bit_writer_t& tables, const char* name, std::uint32_t props ) {
-			tables.put( 1, 1 );
-			tables.put( 0, 1 );
-			tables.put_string( name );
-			tables.put( props, 10 );
-		}
-
-		// the header frame, naming the map.
-		void add_wall_header( std::vector< std::uint8_t >& bytes ) {
-			bit_writer_t info;
-			info.put( 8, 6 );
-			info.put( 0, 162 );
-			info.put( 0, 8 );
-			info.put( 2, 8 );
-			info.put_float( 1.0f / 60.0f );
-			info.put( 'w', 8 );
-
-			for( int text = 0; text < 4; ++text )
-				info.put_string( "" );
-
-			add_message_frame( bytes, 1, -1, { }, info );
-		}
+		constexpr std::int32_t wall_entity{ 5 };
 
 		// the send tables: the world's and the projected wall's.
 		void add_wall_tables( std::vector< std::uint8_t >& bytes ) {
 			bit_writer_t tables;
-			put_table( tables, "DT_World", 1 );
-			put_prop( tables, 0, "m_nWorld", 1, 4 );
-			put_table( tables, "DT_ProjectedWallEntity", 3 );
-			put_prop( tables, 0, "m_hSourcePortal", 1, 21 );
-			put_prop( tables, 2, "m_vWorldSpace_WallMins", 1u << 2, 0 );  // whole floats
-			put_prop( tables, 2, "m_vWorldSpace_WallMaxs", 1u << 2, 0 );
+			begin_send_table( tables, "DT_World", 1 );
+			add_send_prop( tables, { sdk::DPT_Int, "m_nWorld", sdk::SPROP_UNSIGNED, 4 } );
+			begin_send_table( tables, "DT_ProjectedWallEntity", 3 );
+			add_send_prop( tables, { sdk::DPT_Int, "m_hSourcePortal", sdk::SPROP_UNSIGNED, sdk::NUM_NETWORKED_EHANDLE_BITS } );
+			add_send_prop( tables, { sdk::DPT_Vector, "m_vWorldSpace_WallMins", sdk::SPROP_NOSCALE, 0 } );
+			add_send_prop( tables, { sdk::DPT_Vector, "m_vWorldSpace_WallMaxs", sdk::SPROP_NOSCALE, 0 } );
 			tables.put( 0, 1 );
 			tables.put( 2, 16 );
 			tables.put( 0, 16 );
@@ -104,7 +67,7 @@ namespace p2sr::tests {
 			tables.put( 1, 16 );
 			tables.put_string( "CProjectedWallEntity" );
 			tables.put_string( "DT_ProjectedWallEntity" );
-			add_frame( bytes, 6, 0 );
+			add_frame( bytes, sdk::dem_datatables, 0 );
 			add_int( bytes, static_cast< std::int32_t >( tables.m_bytes.size( ) ) );
 			bytes.insert( bytes.end( ), tables.m_bytes.begin( ), tables.m_bytes.end( ) );
 		}
@@ -126,7 +89,7 @@ namespace p2sr::tests {
 			if( !packet.m_leaves ) {
 				entity.put( 1, 1 );
 				entity.put( 1, 1 );
-				entity.put( packet.m_source, 21 );
+				entity.put( packet.m_source, sdk::NUM_NETWORKED_EHANDLE_BITS );
 
 				for( const vector_t& corner : { packet.m_mins, packet.m_maxs } ) {
 					entity.put( 1, 1 );
@@ -142,23 +105,23 @@ namespace p2sr::tests {
 
 			// the message around it.
 			bit_writer_t body;
-			body.put( 4, 6 );
+			body.put( sdk::net_Tick, sdk::NETMSG_TYPE_BITS );
 			body.put( packet.m_server_tick, 32 );
 			body.put( 0, 32 );
-			body.put( 26, 6 );
-			body.put( 0, 11 );
+			body.put( sdk::svc_PacketEntities, sdk::NETMSG_TYPE_BITS );
+			body.put( 0, sdk::MAX_EDICT_BITS );
 			body.put( 0, 2 );
-			body.put( 1, 11 );
-			body.put( static_cast< std::uint32_t >( entity.m_bits ), 20 );
+			body.put( 1, sdk::MAX_EDICT_BITS );
+			body.put( static_cast< std::uint32_t >( entity.m_bits ), sdk::DELTASIZE_BITS );
 			body.put( 0, 1 );
 			body.append( entity );
-			add_message_frame( bytes, 2, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
+			add_message_frame( bytes, sdk::dem_packet, static_cast< std::int32_t >( packet.m_server_tick ) - 1000, { }, body );
 		}
 
 		// a demo of one wall: a packet for each of its states.
 		std::vector< std::uint8_t > wall_demo( const std::vector< wall_packet_t >& packets ) {
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_wall_intro", 200 );
-			add_wall_header( bytes );
+			add_server_info( bytes, 0 );
 			add_wall_tables( bytes );
 
 			for( const wall_packet_t& packet : packets )
@@ -181,7 +144,7 @@ namespace p2sr::tests {
 
 			constexpr std::uint32_t           source{ 3u << 11 | 62u };  // a serial number over the index
 			const std::vector< std::uint8_t > demo = wall_demo( {
-			    { 1010, true, false, no_source, mins, maxs },
+			    { 1010, true, false, sdk::INVALID_NETWORKED_EHANDLE_VALUE, mins, maxs },
 			    { 1020, false, false, source, mins, maxs },
 			    { 1030, false, false, source, mins, maxs },
 			    { 1040, false, false, source, mins, up },
@@ -194,11 +157,11 @@ namespace p2sr::tests {
 			const bool                          read = demos::read_carriers( demo.data( ), demo.size( ), uses, boxes );
 
 			// one stretch for each place it was in.
-			const bool ok = read && uses.empty( ) && boxes.size( ) == 3 &&
+			const bool passed = read && uses.empty( ) && boxes.size( ) == 3 &&
 			                box_is( boxes[ 0 ], { 1010, 1020, wall_entity, -1, mins, maxs } ) &&
 			                box_is( boxes[ 1 ], { 1020, 1040, wall_entity, 62, mins, maxs } ) &&
 			                box_is( boxes[ 2 ], { 1040, 1050, wall_entity, 62, mins, up } );
-			if( !ok ) {
+			if( !passed ) {
 				std::printf( "    bridge boxes: read %d, %zu boxes\n", read, boxes.size( ) );
 
 				for( const demos::bridge_box_t& box : boxes )
@@ -206,7 +169,7 @@ namespace p2sr::tests {
 					             box.m_projected, box.m_source, box.m_maxs.m_z );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// ---- hits ---------------------------------------------------------------------------
@@ -250,14 +213,14 @@ namespace p2sr::tests {
 			walking.build( );
 
 			// only the one into it is a touch.
-			const bool ok = stopped && !past.touched( ) && !walking.touched( );
-			if( !ok ) {
+			const bool passed = stopped && !past.touched( ) && !walking.touched( );
+			if( !passed ) {
 				rising.print( "rising" );
 				past.print( "past" );
 				walking.print( "walking" );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		bool test_hit_body( ) {
@@ -302,15 +265,15 @@ namespace p2sr::tests {
 			beside.build( );
 
 			// none of the others is a touch.
-			const bool ok = stopped && !way_out.touched( ) && !leaving.touched( ) && !beside.touched( );
-			if( !ok ) {
+			const bool passed = stopped && !way_out.touched( ) && !leaving.touched( ) && !beside.touched( );
+			if( !passed ) {
 				flying.print( "flying" );
 				way_out.print( "way out" );
 				leaving.print( "leaving" );
 				beside.print( "side by side" );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		bool test_touch_portals( ) {
@@ -329,16 +292,16 @@ namespace p2sr::tests {
 			later.build( );
 
 			// only the partner's pair, up by then, is a touch of its thing.
-			const bool ok = run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 &&
+			const bool passed = run.touched( thing_kind_t::portals, false, 49, 49 ) && one->m_made == 24 &&
 			                one->m_end == 100 && one->m_gates[ 1 ].m_entity == exit_entity && !others.touched( ) &&
 			                !later.touched( );
-			if( !ok ) {
+			if( !passed ) {
 				run.print( "portals" );
 				others.print( "the runner's" );
 				later.print( "not up" );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// the runner's own pair is a thing of the partner's from its portal
@@ -394,8 +357,8 @@ namespace p2sr::tests {
 			const bool   rides = stood && bridge.touched( thing_kind_t::bridge, false, 40, 60 ) && stood->m_end == 100;
 
 			// a portal beside the pair, or after it is gone, is no touch.
-			const bool ok = kept && later && rides && !beside.touched( ) && !gone.touched( );
-			if( !ok ) {
+			const bool passed = kept && later && rides && !beside.touched( ) && !gone.touched( );
+			if( !passed ) {
 				run.print( "own pair" );
 				beside.print( "beside" );
 				gone.print( "gone before" );
@@ -403,7 +366,7 @@ namespace p2sr::tests {
 				bridge.print( "own bridge" );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// on its bridge, or in its funnel, from 40 to 60.
@@ -422,14 +385,14 @@ namespace p2sr::tests {
 			const touch_t* one = run.touched( );
 
 			// only the one out of its portal is a touch.
-			const bool ok = run.touched( thing, false, 40, 60 ) && one->m_made == 24 && one->m_end == 100 &&
+			const bool passed = run.touched( thing, false, 40, 60 ) && one->m_made == 24 && one->m_end == 100 &&
 			                !projectors.touched( );
-			if( !ok ) {
+			if( !passed ) {
 				run.print( "carrier" );
 				projectors.print( "the projector's own" );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		bool test_touch_bridge( ) {
@@ -489,13 +452,13 @@ namespace p2sr::tests {
 			const touch_t* one = run.touched( );
 
 			// the touch is where the runner passes through, made by the press.
-			const bool ok = one && one->m_kind == thing_kind_t::gate && one->m_first > 100 && one->m_first < 125 &&
+			const bool passed = one && one->m_kind == thing_kind_t::gate && one->m_first > 100 && one->m_first < 125 &&
 			                one->m_last > 125 && one->m_last < 145 && one->m_made == 100 && one->m_end > one->m_last &&
 			                one->m_end <= 202;
-			if( !ok )
+			if( !passed )
 				run.print( "gate" );
 
-			return ok;
+			return passed;
 		}
 
 		// the runner on the partner's head from 40 to 60; the partner came there
@@ -524,12 +487,12 @@ namespace p2sr::tests {
 			way_out.build( );
 			const touch_t* one = run.touched( );
 
-			const bool ok = run.touched( thing_kind_t::body, false, 40, 60 ) && one->m_made > 30 && one->m_made <= 34 &&
+			const bool passed = run.touched( thing_kind_t::body, false, 40, 60 ) && one->m_made > 30 && one->m_made <= 34 &&
 			                one->m_end > 100 && one->m_end < 110 && !way_out.touched( );
-			if( !ok )
+			if( !passed )
 				run.print( "body" );
 
-			return ok;
+			return passed;
 		}
 
 		// both stand, the runner takes the ball out of the partner's hands.
@@ -550,14 +513,14 @@ namespace p2sr::tests {
 			found.m_demo.m_held.clear( );
 			found.build( );
 
-			const bool ok = run.touched( thing_kind_t::object, false, 100, 100 ) && one->m_entity == ball_entity &&
+			const bool passed = run.touched( thing_kind_t::object, false, 100, 100 ) && one->m_entity == ball_entity &&
 			                one->m_made == 30 - outcome_early && !found.touched( );
-			if( !ok ) {
+			if( !passed ) {
 				run.print( "object" );
 				found.print( "not its" );
 			}
 
-			return ok;
+			return passed;
 		}
 
 		// ---- the tie table ------------------------------------------------------------------------

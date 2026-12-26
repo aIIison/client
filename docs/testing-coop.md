@@ -87,7 +87,7 @@ has both players save and load, and compares the timers and splits both games pr
   `coop host swap: idle; not offered: the coop session isn't the game's own online session`. A real
   swap needs two Steam accounts that are friends: two computers, or this computer plus a second
   account signed in to the Linux Steam in WSL (that copy would be the guest). The swap's handshake
-  and session steps are unit-tested over a fake link and session (`tests/test_coop.cpp`). The steps by
+  and session steps are unit-tested over a fake link and session (`tests/test_coop_swap.cpp`). The steps by
   hand are below.
 - **Anything else that goes through Steam matchmaking**: lobby invites, the coop lobby's partner
   card, quickmatch.

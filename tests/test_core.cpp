@@ -450,7 +450,7 @@ namespace p2sr::tests {
 
 		// the numbers read and write '.' in any locale: the game may switch
 		// the C library to one with a ',' decimal point.
-		bool test_parse_whole( ) {
+		bool parses_whole_numbers( ) {
 			// whole numbers, also written with zero decimals.
 			std::int32_t value{ 7 };
 			if( !parse_whole( "42", value ) || value != 42 || !parse_whole( "-5", value ) || value != -5 ||
@@ -475,7 +475,7 @@ namespace p2sr::tests {
 		}
 
 		bool test_text_numbers( ) {
-			if( !numbers_round_trip( ) || !test_parse_whole( ) )
+			if( !numbers_round_trip( ) || !parses_whole_numbers( ) )
 				return false;
 
 			// find a locale with a comma.
@@ -550,9 +550,11 @@ namespace p2sr::tests {
 			// write, read back and overwrite.
 			const std::string path = dir + "/a.txt";
 			std::string       text;
-			bool              ok = write_file( path, "hello" ) && read_file( path, text ) && text == "hello" &&
+			if( !( write_file( path, "hello" ) && read_file( path, text ) && text == "hello" &&
 			          write_file( path, "bye" ) && read_text( path ) == "bye" &&
-			          !fs::exists( fs::u8path( path + ".tmp" ), error );
+			          !fs::exists( fs::u8path( path + ".tmp" ), error ) ) )
+				return false;
+
 			if( !( !read_file( path, text, 2 ) && text.empty( ) && !read_file( dir + "/missing.txt", text ) &&
 			       move_aside( dir + "/missing.txt" ).empty( ) ) )
 				return false;
@@ -562,12 +564,13 @@ namespace p2sr::tests {
 			if( !( !first.empty( ) && first.find( ".corrupt-" ) != std::string::npos &&
 			       !fs::exists( fs::u8path( path ), error ) && read_text( first ) == "bye" ) )
 				return false;
+
 			const std::string second = write_file( path, "again" ) ? move_aside( path ) : std::string{ };
 			if( !( !second.empty( ) && second != first && read_text( second ) == "again" &&
 			       read_text( first ) == "bye" ) )
 				return false;
 
-			return ok;
+			return true;
 		}
 
 		void wait_a_millisecond( ) {
@@ -629,16 +632,20 @@ namespace p2sr::tests {
 
 			// mean 1.18 ms; the squares' sum is 990 * 0.18^2 + 9 * 8.82^2 + 98.82^2.
 			const double sd = std::sqrt( ( 990.0 * 0.18 * 0.18 + 9.0 * 8.82 * 8.82 + 98.82 * 98.82 ) / 1000.0 );
-			bool         ok = summary.m_frames == 1000 && about( summary.m_average_fps, 1000.0 * 1000.0 / 1180.0 ) &&
+			if( !( summary.m_frames == 1000 && about( summary.m_average_fps, 1000.0 * 1000.0 / 1180.0 ) &&
 			          about( summary.m_low_1_fps, 1000.0 * 10.0 / 190.0 ) && about( summary.m_low_01_fps, 10.0 ) &&
-			          about( summary.m_frame_sd_ms, sd );
+			          about( summary.m_frame_sd_ms, sd ) ) )
+				return false;
+
 			if( !( summary.m_latency_frames == 100 && summary.m_latency_p50_ms == 50.0 &&
 			       summary.m_latency_p90_ms == 90.0 && summary.m_latency_p99_ms == 99.0 &&
 			       summary.m_latency_max_ms == 100.0 ) )
 				return false;
+
 			if( !( summary.m_display_frames == 100 && summary.m_display_p50_ms == 50.0 &&
 			       summary.m_display_p99_ms == 99.0 && summary.m_display_max_ms == 100.0 ) )
 				return false;
+
 			if( !( summary.m_mouse_frames == 3 && about( summary.m_mouse_average, 2.0 ) && summary.m_mouse_max == 4 ) )
 				return false;
 
@@ -648,12 +655,13 @@ namespace p2sr::tests {
 			       about( one.m_low_01_fps, 250.0 ) && one.m_frame_sd_ms == 0.0 && one.m_latency_p99_ms == 2.5 &&
 			       one.m_display_frames == 0 && one.m_mouse_frames == 0 ) )
 				return false;
+
 			const frame_summary_t none = summarize_frames( { }, { }, { }, { } );
 			if( !( none.m_frames == 0 && none.m_average_fps == 0.0 && none.m_low_1_fps == 0.0 &&
 			       none.m_latency_frames == 0 && none.m_latency_p50_ms == 0.0 ) )
 				return false;
 
-			return ok && percentile( { }, 0.5 ) == 0.0 && percentile( { 1.0, 2.0, 3.0, 4.0 }, 0.5 ) == 2.0 &&
+			return percentile( { }, 0.5 ) == 0.0 && percentile( { 1.0, 2.0, 3.0, 4.0 }, 0.5 ) == 2.0 &&
 			       percentile( { 1.0, 2.0, 3.0, 4.0 }, 0.0 ) == 1.0 &&
 			       slowest_frames_fps( { 1.0, 2.0, 4.0 }, 0.01 ) == 250.0;
 		}
@@ -697,7 +705,7 @@ namespace p2sr::tests {
 			// only the first frame has a latency.
 			const frame_summary_t summary = metrics->summary( );
 
-			bool ok = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
+			bool passed = none && shown != 0 && summary.m_frames == 2 && summary.m_latency_frames == 1 &&
 			          summary.m_latency_p50_ms >= 1.0 && summary.m_display_frames == 1 &&
 			          summary.m_display_p50_ms >= summary.m_latency_p50_ms + 1.0 && summary.m_mouse_frames == 2 &&
 			          summary.m_mouse_max == 2 && std::fabs( summary.m_mouse_average - 1.0 ) < 1e-9;
@@ -720,7 +728,7 @@ namespace p2sr::tests {
 			const std::string path = folder.file( "metrics.csv" );
 			const std::string text = metrics->dump( path ) ? read_text( path ) : std::string{ };
 
-			return ok &&
+			return passed &&
 			       text.find( ",input_to_present_ms,mouse_messages,displayed_qpc,input_to_display_ms" ) !=
 			           std::string::npos &&
 			       std::count( text.begin( ), text.end( ), '\n' ) == 4;
@@ -759,11 +767,12 @@ namespace p2sr::tests {
 			latency_reading_t readings[ FrameMetrics::live_readings ]{ };
 			const std::size_t count   = metrics->take_latencies( readings, FrameMetrics::live_readings );
 			const double      present = Qpc::milliseconds( returned - input );
-			bool              ok      = on && count == 2 && readings[ 0 ].m_kind == latency_kind_t::to_present &&
+			if( !( on && count == 2 && readings[ 0 ].m_kind == latency_kind_t::to_present &&
 			          readings[ 1 ].m_kind == latency_kind_t::to_screen &&
 			          std::fabs( readings[ 0 ].m_ms - present ) < 0.5 && readings[ 0 ].m_ms >= 1.0f &&
 			          readings[ 1 ].m_ms >= readings[ 0 ].m_ms + 1.0f &&
-			          metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0 && metrics->count( ) == 0;
+			          metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0 && metrics->count( ) == 0 ) )
+				return false;
 
 			// a trace alongside reads the same frames as the live readers.
 			metrics->set_tracing( true );
@@ -775,6 +784,7 @@ namespace p2sr::tests {
 			       std::fabs( summary.m_latency_p50_ms - readings[ 0 ].m_ms ) < 1e-3 && summary.m_display_frames == 1 &&
 			       std::fabs( summary.m_display_p50_ms - readings[ 1 ].m_ms ) < 1e-3 ) )
 				return false;
+
 			metrics->set_tracing( false );
 
 			// stopped: dormant again, and a frame then gives nothing.
@@ -782,7 +792,7 @@ namespace p2sr::tests {
 			timed_frame( *metrics, input );
 			metrics->record_frame( );
 
-			return ok && !metrics->collecting( ) &&
+			return !metrics->collecting( ) &&
 			       metrics->take_latencies( readings, FrameMetrics::live_readings ) == 0;
 		}
 
@@ -814,20 +824,20 @@ namespace p2sr::tests {
 		};
 
 		bool test_member_callback( ) {
-			using add_t   = int ( * )( void*, int );
-			using drop_t  = void ( * )( void*, int );
-			using total_t = int ( * )( void* );
-			using empty_t = bool ( * )( void* );
+			using add_fn_t   = int ( * )( void*, int );
+			using drop_fn_t  = void ( * )( void*, int );
+			using total_fn_t = int ( * )( void* );
+			using empty_fn_t = bool ( * )( void* );
 
 			// callbacks to members of a member and behind an accessor.
 			callback_outer_t outer{ };
-			const add_t      add     = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
-			const drop_t     drop    = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
-			const total_t    total   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
-			const total_t    through = member_callback< &callback_outer_t::inner, &callback_inner_t::total >;
+			const add_fn_t      add     = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const drop_fn_t     drop    = member_callback< &callback_outer_t::m_inner, &callback_inner_t::add >;
+			const total_fn_t    total   = member_callback< &callback_outer_t::m_inner, &callback_inner_t::total >;
+			const total_fn_t    through = member_callback< &callback_outer_t::inner, &callback_inner_t::total >;
 
 			// each call reaches the same object.
-			const empty_t empty = member_callback< &callback_outer_t::empty >;
+			const empty_fn_t empty = member_callback< &callback_outer_t::empty >;
 			if( !empty( &outer ) || add( &outer, 2 ) != 2 )
 				return false;
 

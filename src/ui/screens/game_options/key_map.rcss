@@ -65,12 +65,8 @@
 	transition: color opacity 0.12s quadratic-out;
 }
 
-.place-count.none {
-	display: none;
-}
-
 .segment.selected .place-count {
-	color: #2A63B8;
+	color: #0B0C0E;
 }
 
 /* -- the picture -- */
@@ -83,7 +79,7 @@
 .map-key {
 	position: absolute;
 	box-sizing: border-box;
-	border-radius: 5dp;
+	border-radius: 6dp;
 	border: 1dp #FFFFFF14;
 	background-color: #15171B;
 	drag: none;
@@ -115,11 +111,11 @@
 
 /* the mouse's two big buttons follow its body. */
 .map-key.left-button {
-	border-radius: 80dp 5dp 5dp 5dp;
+	border-radius: 80dp 6dp 6dp 6dp;
 }
 
 .map-key.right-button {
-	border-radius: 5dp 80dp 5dp 5dp;
+	border-radius: 6dp 80dp 6dp 6dp;
 }
 
 .key-label {
@@ -183,7 +179,7 @@
 }
 
 .map-key.faded .key-job {
-	color: #6D737D;
+	color: #868C96;
 }
 
 .map-key.lit .key-job {
@@ -218,11 +214,11 @@
 	height: 1.35em;
 	line-height: 1.35em;
 	padding: 0em 0.35em;
-	border-radius: 3dp;
+	border-radius: 4dp;
 	background-color: #5B9DFF2E;
 	font-size: 0.92em;
 	font-weight: 700;
-	color: #78AFFF;
+	color: #5B9DFF;
 }
 
 .key-tag.warning {
@@ -328,7 +324,7 @@
 	box-sizing: border-box;
 	border-radius: 110dp;
 	border: 1dp #FFFFFF1F;
-	background-color: #111316;
+	background-color: #0E0F11;
 }
 
 .mouse-speed {
@@ -420,11 +416,7 @@
 }
 
 .panel-title.asking {
-	color: #78AFFF;
-}
-
-.panel-key.none {
-	display: none;
+	color: #5B9DFF;
 }
 
 .panel-key {
@@ -440,7 +432,7 @@
 .job {
 	margin-bottom: 10dp;
 	padding: 9dp 13dp;
-	border-radius: 5dp;
+	border-radius: 4dp;
 	border: 1dp #FFFFFF14;
 	background-color: #0E0F11;
 	transition: background-color border-color 0.12s quadratic-out;
@@ -477,10 +469,6 @@
 	text-transform: none;
 	font-size: 12dp;
 	font-weight: 600;
-}
-
-.job-place.none {
-	display: none;
 }
 
 .job-detail {
@@ -523,7 +511,7 @@
 /* the keyboard's place in the panel. */
 .map-panel .button.focused,
 .map-panel .segment.focused,
-.map-panel .place-pick.focused {
+.map-panel .pick-row.focused {
 	border-color: #5B9DFF;
 }
 
@@ -534,17 +522,13 @@
 
 .map-panel .button.chosen.focused {
 	border-color: #5B9DFF;
-	background-color: #CFE1FF;
+	background-color: #FFFFFF;
 }
 
 .panel-note {
 	margin-bottom: 10dp;
 	font-size: 13dp;
 	color: #FF9A4D;
-}
-
-.panel-note.none {
-	display: none;
 }
 
 .map-picker {
@@ -593,7 +577,7 @@
 	box-sizing: border-box;
 	border: 1dp transparent;
 	border-bottom: 1dp #FFFFFF0A;
-	border-radius: 3dp;
+	border-radius: 4dp;
 	font-size: 14dp;
 	color: #ECEDEF;
 	drag: clone;
@@ -639,7 +623,7 @@
 	padding: 0dp 4dp;
 	box-sizing: border-box;
 	border: 1dp transparent;
-	border-radius: 3dp;
+	border-radius: 4dp;
 	transition: background-color border-color 0.12s quadratic-out;
 }
 

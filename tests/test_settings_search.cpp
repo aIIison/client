@@ -1,4 +1,4 @@
-﻿#include "config.h"
+#include "config.h"
 #include "settings/settings_model.h"
 #include "settings/settings_screen.h"
 #include "elements/dropdown.h"
@@ -69,7 +69,6 @@ namespace p2sr::tests {
 
 		bool search_knows_its_matches( settings::SettingsSearch& search, const settings::search_page_t* pages,
 		                               const Config& config ) {
-
 			// the results know where each match is.
 			run_search( search, pages, "brightness" );
 			const settings::search_result_t* first = search.first_match( );

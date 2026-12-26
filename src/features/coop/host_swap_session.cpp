@@ -2,17 +2,13 @@
 
 #include "partner_name.h"
 #include "text.h"
+#include "workshop_map.h"
 
 #include <cstdio>
 #include <cstring>
 
 // the host swap between two sessions: this player leaves one, then hosts or joins the next.
 namespace p2sr::coop {
-	namespace {
-		// how many waiting invites are looked at.
-		constexpr std::size_t invite_capacity{ 8 };
-	}
-
 	// the session the stock "play with a friend" creates: the campaign on "default" (the title picks
 	// the map from the new host's progress), or challenge mode or a workshop map on this one.
 	void HostSwap::set_target( ) {
@@ -24,7 +20,7 @@ namespace p2sr::coop {
 		if( !map || !map[ 0 ] )
 			map = lobby ? lobby->m_map : "";
 
-		const bool own_map = starts_without_case( map, "workshop/" );
+		const bool own_map = workshop_map( map );
 		const bool keeps   = own_map || ( challenge && map[ 0 ] );
 
 		m_mode = challenge ? lobby_mode_t::challenge : lobby_mode_t::campaign;
@@ -74,7 +70,7 @@ namespace p2sr::coop {
 
 		// leave the old session first.
 		m_fallback = fallback;
-		m_step     = 0;
+		m_hosting  = hosting_step_t::create;
 		enter( swap_phase_t::hosting );
 		leave( );
 
@@ -90,7 +86,7 @@ namespace p2sr::coop {
 	// this player waits for the partner's invite; fallback: back to the old host.
 	void HostSwap::start_joining( bool fallback ) {
 		m_fallback = fallback;
-		m_step     = 0;
+		m_joining  = joining_step_t::invite;
 		m_tried    = 0;
 		enter( swap_phase_t::joining );
 		leave( );
@@ -140,12 +136,12 @@ namespace p2sr::coop {
 		if( close_session( ) )
 			return;
 
-		switch( m_step ) {
-		case hosting_create:
+		switch( m_hosting ) {
+		case hosting_step_t::create:
 			create_session( );
 			return;
 
-		case hosting_invite:
+		case hosting_step_t::invite:
 			invite_partner( );
 			return;
 
@@ -178,7 +174,7 @@ namespace p2sr::coop {
 			return;
 		}
 
-		m_step    = hosting_invite;
+		m_hosting = hosting_step_t::invite;
 		m_elapsed = 0.0f;
 	}
 
@@ -196,7 +192,7 @@ namespace p2sr::coop {
 
 		// it is up: ask the partner in.
 		const bool invited = m_actions.m_invite( m_actions.m_context, m_partner_id );
-		m_step             = hosting_wait;
+		m_hosting          = hosting_step_t::wait;
 		m_elapsed          = 0.0f;
 
 		// its lobby opens.
@@ -261,9 +257,9 @@ namespace p2sr::coop {
 		if( close_session( ) )
 			return;
 
-		if( m_step == joining_invite && free_at_menu( ) )
+		if( m_joining == joining_step_t::invite && free_at_menu( ) )
 			take_invite( );
-		else if( m_step == joining_session && follow_join( ) )
+		else if( m_joining == joining_step_t::session && follow_join( ) )
 			return;
 
 		// no session yet: how long is that fine?
@@ -288,8 +284,8 @@ namespace p2sr::coop {
 
 	// joins the newest invite from the partner that wasn't tried.
 	void HostSwap::take_invite( ) {
-		lobby_invite_t    invites[ invite_capacity ]{ };
-		const std::size_t count = m_actions.m_invites( m_actions.m_context, invites, invite_capacity );
+		lobby_invite_t    invites[ max_invites ]{ };
+		const std::size_t count = m_actions.m_invites( m_actions.m_context, invites, max_invites );
 
 		// newest last.
 		for( std::size_t index = count; index-- > 0; ) {
@@ -299,7 +295,7 @@ namespace p2sr::coop {
 
 			if( m_actions.m_join( m_actions.m_context, invite.m_lobby ) ) {
 				m_tried = invite.m_lobby;
-				m_step  = joining_session;
+				m_joining = joining_step_t::session;
 			}
 
 			return;
@@ -324,7 +320,7 @@ namespace p2sr::coop {
 
 		// the join failed: a newer invite may still come.
 		if( m_frame.m_lobby && m_frame.m_lobby->m_phase == lobby_phase_t::failed )
-			m_step = joining_invite;
+			m_joining = joining_step_t::invite;
 
 		return false;
 	}

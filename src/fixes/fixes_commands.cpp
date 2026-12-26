@@ -78,9 +78,13 @@ namespace p2sr {
 	}
 
 	void Fixes::performance_command( const sdk::CCommand& command ) {
+		Fixes* fixes = m_instance;
+		if( !fixes || !fixes->m_host.m_client )
+			return;
+
 		// without an argument it only answers.
 		if( command.ArgC( ) == 1 ) {
-			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", any_performance( ) ? "on" : "off" );
+			console_print( "[p2sr] performance fixes %s (p2sr_performance 0|1)\n", fixes->any_performance( ) ? "on" : "off" );
 			return;
 		}
 
@@ -91,31 +95,35 @@ namespace p2sr {
 			return;
 		}
 
-		set_performance( on );
+		fixes->set_performance( on );
 		console_print( "[p2sr] performance fixes %s; run status %s\n", on ? "on" : "off",
-		               run_status_name( m_host.m_client->run_status( ) ) );
+		               run_status_name( fixes->m_host.m_client->run_status( ) ) );
 	}
 
 	// p2sr_loads prints the kept loads or the last one. the load benchmark sends "p2sr_loads mark;
 	// restart_level", so the next load counts from the command.
 	void Fixes::loads_command( const sdk::CCommand& command ) {
+		Fixes* fixes = running( );
+		if( !fixes )
+			return;
+
 		const char* what = command.ArgC( ) > 1 ? command.Arg( 1 ) : "";
 
 		// the two that print no loads.
 		if( !std::strcmp( what, "mark" ) ) {
-			m_load_trace.mark( load_clock_ms( ), m_state ? m_state->m_tick : -1 );
+			fixes->m_load_trace.mark( load_clock_ms( ), fixes->m_state ? fixes->m_state->m_tick : -1 );
 			return;
 		}
 
 		if( !std::strcmp( what, "clear" ) ) {
-			m_load_trace.clear( );
+			fixes->m_load_trace.clear( );
 			console_print( "[p2sr] loads cleared\n" );
 
 			return;
 		}
 
 		const bool        last  = !std::strcmp( what, "last" );
-		const std::size_t count = m_load_trace.count( );
+		const std::size_t count = fixes->m_load_trace.count( );
 
 		// anything but "last" is a mistake.
 		if( what[ 0 ] && !last ) {
@@ -123,7 +131,7 @@ namespace p2sr {
 			return;
 		}
 
-		const std::size_t finished = m_load_trace.finished( );
+		const std::size_t finished = fixes->m_load_trace.finished( );
 		console_print( "[p2sr] loads finished: %u\n", static_cast< unsigned >( finished ) );
 
 		// a line for each, numbered from the first load of the session.
@@ -131,23 +139,12 @@ namespace p2sr {
 
 		for( std::size_t index = first; index < count; ++index ) {
 			char line[ 256 ];
-			format_load_record( m_load_trace.record( index ), finished - count + index + 1, line, sizeof( line ) );
+			format_load_record( fixes->m_load_trace.record( index ), finished - count + index + 1, line, sizeof( line ) );
 			console_print( "[p2sr] %s\n", line );
 		}
 	}
 
-	void Fixes::LoadsCommand( const sdk::CCommand& command ) {
-		if( Fixes* fixes = running( ) )
-			fixes->loads_command( command );
-	}
-
-	void Fixes::PerformanceCommand( const sdk::CCommand& command ) {
-		Fixes* fixes = m_instance;
-		if( fixes && fixes->m_host.m_client )
-			fixes->performance_command( command );
-	}
-
-	void Fixes::PacingTestCommand( const sdk::CCommand& command ) {
+	void Fixes::pacing_test_command( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;
@@ -163,7 +160,7 @@ namespace p2sr {
 		               fixes->m_frame_limiter.forced_pace_interval( ) * 1000.0 );
 	}
 
-	void Fixes::LatencyTimingsCommand( const sdk::CCommand& command ) {
+	void Fixes::latency_timings_command( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;
@@ -190,7 +187,7 @@ namespace p2sr {
 			               "p2sr_latency_timings 1)\n" );
 	}
 
-	void Fixes::CoopSpawnTestCommand( const sdk::CCommand& command ) {
+	void Fixes::coop_spawn_test_command( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;
@@ -204,7 +201,7 @@ namespace p2sr {
 		               fixes->m_coop_spawn.test( ) ? "on" : "off" );
 	}
 
-	void Fixes::AngleDecayTestCommand( const sdk::CCommand& command ) {
+	void Fixes::angle_decay_test_command( const sdk::CCommand& command ) {
 		Fixes* fixes = running( );
 		if( !fixes )
 			return;
@@ -233,4 +230,39 @@ namespace p2sr {
 		    fixes->m_angle_decay.minor_enabled( ) ? "on" : "off",
 		    fixes->m_angle_decay.small_enabled( ) ? "on" : "off" );
 	}
+
+	// asks for a slot's serial. the Set slot serial key runs it (practice/practice_actions.cpp).
+	void Fixes::slot_serial_command( const sdk::CCommand& command ) {
+		Fixes* fixes = running( );
+		if( !fixes )
+			return;
+
+		std::int32_t slot{ };
+		std::int32_t serial{ };
+
+		// both numbers, and nothing else.
+		if( command.ArgC( ) != 3 || !parse_bounded( command.Arg( 1 ), sdk::NUM_ENT_ENTRIES - 1, slot ) ||
+		    !parse_bounded( command.Arg( 2 ), sdk::SERIAL_MASK, serial ) ) {
+			console_print( "[p2sr] usage: p2sr_slot_serial <slot 0-8191> <serial 0-32767>\n" );
+			return;
+		}
+
+		// does the row let it, and is there room?
+		EntitySerials& serials = fixes->m_entity_serials;
+		if( !serials.custom( ) ) {
+			console_print( "[p2sr] custom_ehm is off: it works in Practice mode\n" );
+			return;
+		}
+
+		if( !serials.request( slot, serial ) ) {
+			console_print( "[p2sr] custom_ehm: %u slots already wait for their removal\n",
+			               static_cast< unsigned >( EntitySerials::max_requests ) );
+
+			return;
+		}
+
+		console_print( "[p2sr] custom_ehm: entity slot %d's serial becomes %d the next time its entity is removed\n",
+		               slot, serial );
+	}
+
 }

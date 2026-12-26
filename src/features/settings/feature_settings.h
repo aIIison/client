@@ -161,7 +161,7 @@ namespace p2sr::settings {
 
 		// every row of one section locked, with a note, until it is called again with null (the Crosshair
 		// section while a map is loaded). the section and the note are kept, so they must outlive it.
-		void lock_section( const char* section, const char* note ) noexcept {
+		void set_locked_section( const char* section, const char* note ) noexcept {
 			m_locked_section = section;
 			m_locked_note    = note;
 		}
@@ -186,17 +186,17 @@ namespace p2sr::settings {
 		void release_holds( );
 
 		// what a settings row's menu offers (row_offer bits in settings_model.h) and the row's tag ("CM: 60
-		// · +2": its first exception, and how many more); context is this (SettingsModel::set_row_menu).
-		static std::uint32_t row_menu( void* context, setting_id_t setting, char* tag, std::size_t size );
-		std::uint32_t        offers( setting_id_t setting ) const;
+		// · +2": its first exception, and how many more): SettingsModel::set_row_menu.
+		std::uint32_t row_menu( setting_id_t setting, char* tag, std::size_t size ) const;
+		std::uint32_t offers( setting_id_t setting ) const;
 
 		// the settings model's row state (SettingsModel::set_row_state): the note under a row and whether
-		// it is locked. context is this.
-		static bool row_state( void* context, setting_id_t setting, char* note, std::size_t size );
+		// it is locked.
+		bool row_state( setting_id_t setting, char* note, std::size_t size ) const;
 
 		// the settings model's heading state (SettingsModel::set_heading_state): a locked section's note,
 		// once under its heading; its rows only fade.
-		static void heading_state( void* context, const char* section, char* note, std::size_t size );
+		void heading_state( const char* section, char* note, std::size_t size ) const;
 
 		// the feature a setting belongs to without being its row: a tool's row and its tuning;
 		// feature_t::count for none.

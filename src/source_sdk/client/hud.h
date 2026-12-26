@@ -37,6 +37,16 @@ namespace p2sr::sdk {
 		};
 	};
 
+	// what a chat line is, for cl_chatfilters (hud_basechat.h). a player's line comes with none.
+	enum ChatFilters : std::int32_t {
+		CHAT_FILTER_NONE       = 0,
+		CHAT_FILTER_JOINLEAVE  = 0x1,
+		CHAT_FILTER_NAMECHANGE = 0x2,
+		CHAT_FILTER_PUBLICCHAT = 0x4,
+		CHAT_FILTER_SERVERMSG  = 0x8,
+		CHAT_FILTER_TEAMCHANGE = 0x10,
+	};
+
 	// the chat (docs/re/chat.md). GCC has three more slots before its methods.
 	class CHudChat final : public Interface {
 	public:

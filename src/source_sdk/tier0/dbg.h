@@ -14,6 +14,7 @@ namespace p2sr::sdk {
 		std::uint8_t b;
 		std::uint8_t a;
 	};
+	static_assert( sizeof( Color ) == 4, "Color ABI changed" );
 
 	inline constexpr Exported< Free< void( const char* format, ... ) > > Msg{ tier0, "Msg" };
 

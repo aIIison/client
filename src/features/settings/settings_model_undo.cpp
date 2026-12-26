@@ -1,4 +1,3 @@
-// Restore defaults on a page of the settings list, and taking it back.
 #include "settings_model.h"
 
 #include "text.h"
@@ -7,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+// Restore defaults on a page of the settings list, and taking it back.
 namespace p2sr::settings {
 	bool SettingsModel::read_text( setting_id_t row, std::string& text ) const {
 		if( game_row( row ) )

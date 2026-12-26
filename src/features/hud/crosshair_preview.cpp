@@ -61,7 +61,7 @@ namespace p2sr::crosshair {
 		for( int side = 0; side < 2; ++side ) {
 			const picture_t&      picture = m_set[ side ][ example.m_placed[ side ] ? 1 : 0 ];
 			const picture_place_t place   = side_place( side, picture.m_width, picture.m_height, preview_scale );
-			draw_picture( picture.m_pixels.data( ), picture.m_width, picture.m_height, place, preview_side, pixels );
+			draw_picture( { picture.m_pixels.data( ), picture.m_width, picture.m_height }, place, preview_side, pixels );
 		}
 	}
 
@@ -78,7 +78,7 @@ namespace p2sr::crosshair {
 		                                                          preview_scale, layers );
 
 		for( std::size_t index = 0; index < layer_count; ++index )
-			draw_picture( m_picture.m_pixels.data( ), m_picture.m_width, m_picture.m_height, layers[ index ].m_place,
+			draw_picture( { m_picture.m_pixels.data( ), m_picture.m_width, m_picture.m_height }, layers[ index ].m_place,
 			              preview_side, pixels, layers[ index ].m_tint );
 	}
 

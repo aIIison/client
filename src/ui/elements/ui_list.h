@@ -1,7 +1,9 @@
 #pragma once
 
 #include "ui.h"
+
 #include <RmlUi/Core/DataVariable.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <memory>

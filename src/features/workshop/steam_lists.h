@@ -106,7 +106,7 @@ namespace p2sr::workshop {
 		SteamNames        m_names;
 
 		// the question for a page that is open, and how it was answered.
-		std::uint64_t              m_query{ sdk::no_ugc_handle };
+		std::uint64_t              m_query{ sdk::k_UGCQueryHandleInvalid };
 		std::uint32_t              m_number{ };
 		std::int32_t               m_page_number{ };
 		float                      m_waited{ };
@@ -120,7 +120,7 @@ namespace p2sr::workshop {
 		std::unique_ptr< sdk::SteamUGCDetails_t > m_details;
 
 		// the names of maps on this PC: the items asked about, and whether there may be more to ask for.
-		std::uint64_t                m_names_query{ sdk::no_ugc_handle };
+		std::uint64_t                m_names_query{ sdk::k_UGCQueryHandleInvalid };
 		std::vector< std::uint64_t > m_names_items;
 		float                        m_names_waited{ };
 		bool                         m_names_answered{ };

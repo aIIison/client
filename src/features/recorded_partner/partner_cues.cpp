@@ -157,7 +157,7 @@ namespace p2sr::recorded_partner {
 		if( !m_lines.say( m_replay.demo( ).m_runner, wait, fell, text, sizeof( text ) ) )
 			return;
 
-		console_print( "[p2sr] recorded_partner: says \"%s\"\n", text );
+		console_detail( "[p2sr] recorded_partner: says \"%s\"\n", text );
 
 		if( m_sources.m_chat )
 			m_sources.m_chat( m_sources.m_context, slot( ) + 1, text );

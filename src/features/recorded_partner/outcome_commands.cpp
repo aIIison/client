@@ -36,11 +36,6 @@ namespace p2sr::recorded_partner {
 			return !text.empty( ) && std::all_of( text.begin( ), text.end( ), &harmless );
 		}
 
-		// what snprintf wrote is the whole text.
-		bool fits( int written, std::size_t size ) noexcept {
-			return written > 0 && static_cast< std::size_t >( written ) < size;
-		}
-
 		// the VScript expression for our entity of an outcome.
 		bool find_script( const partner_outcome_t& outcome, const char* class_name, const vector_t& at, char* text,
 		                  std::size_t size ) {

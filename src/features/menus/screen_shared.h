@@ -3,6 +3,7 @@
 #include "events.h"
 #include "game_state.h"
 #include "run/run_mode.h"
+#include "screen_input.h"
 #include "text.h"
 #include "ui.h"
 #include "ui_bind.h"
@@ -76,6 +77,25 @@ namespace p2sr {
 			return true;
 		}
 	};
+
+	// how far Page Up and Page Down move the selection in a list of runs or maps.
+	inline constexpr std::int32_t page_rows{ 8 };
+
+	// the keys that act while a search field has the focus: its letters and caret keys are its own.
+	inline bool acts_in_search( std::int32_t key ) noexcept {
+		switch( key ) {
+		case ui_key::up:
+		case ui_key::down:
+		case ui_key::page_up:
+		case ui_key::page_down:
+		case ui_key::enter:
+		case ui_key::numpad_enter:
+		case ui_key::escape:
+			return true;
+		default:
+			return false;
+		}
+	}
 
 	// a map is running and loaded: the game has taken over from the menus.
 	inline bool map_started( const frame_event_t& event ) noexcept {

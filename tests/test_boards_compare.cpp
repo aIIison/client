@@ -640,7 +640,7 @@ namespace p2sr::tests {
 			} );
 			// the boards' splits first: Ricochet's WR comes from its segments without a download; a run without
 			// segments falls back to its demo, whose path paces the entity splits it can't replay.
-			const bool splits_ok = from_board && text_is( splits[ 0 ].m_name, "Door Trigger" ) &&
+			const bool splits_hold = from_board && text_is( splits[ 0 ].m_name, "Door Trigger" ) &&
 			                       splits[ 0 ].m_ticks == 372 && text_is( splits[ 3 ].m_name, "Ending Area" ) &&
 			                       splits[ 3 ].m_ticks == 908 && run.m_path_count == 0 &&
 			                       rig.m_network.m_urls.find( "/changelog/7000/segments" ) != std::string::npos &&
@@ -649,11 +649,11 @@ namespace p2sr::tests {
 			rig.m_boards.panel( "sp_a2_ricochet", panel, timer::comparison_t::world_record );
 			const bool noted = text_is( panel.m_compare_note, "4 splits from the board" );
 
-			if( !( asked && splits_ok && noted ) )
-				std::printf( "  asked=%d splits=%d noted=%d note='%s'\n", asked, splits_ok, noted,
+			if( !( asked && splits_hold && noted ) )
+				std::printf( "  asked=%d splits=%d noted=%d note='%s'\n", asked, splits_hold, noted,
 				             panel.m_compare_note );
 
-			return asked && splits_ok && noted;
+			return asked && splits_hold && noted;
 		}
 
 		// a run without segments falls back to its demo, whose path paces the splits it can't replay.
@@ -791,7 +791,7 @@ namespace p2sr::tests {
 			// asked for side by side, as neither fetch may cancel the other.
 			char       demo[ 512 ]{ };
 			const bool fetched = wait_until( rig.m_boards, [ & ] { return both_runs_arrived( rig, demo ); } );
-			const bool demo_ok = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) &&
+			const bool demo_saved = fetched && std::filesystem::exists( std::filesystem::u8path( demo ) ) &&
 			                     rig.m_network.m_urls.find( "/changelog/7002/segments" ) != std::string::npos &&
 			                     rig.m_network.m_urls.find( "/demos/502/file" ) != std::string::npos;
 
@@ -820,10 +820,10 @@ namespace p2sr::tests {
 			                                         robot_t::none, demo,
 			                                         sizeof( demo ) ) == boards::run_status_t::unknown;
 
-			if( !( fetched && demo_ok && wr && none ) )
-				std::printf( "  fetched=%d demo=%d wr=%d none=%d\n", fetched, demo_ok, wr, none );
+			if( !( fetched && demo_saved && wr && none ) )
+				std::printf( "  fetched=%d demo=%d wr=%d none=%d\n", fetched, demo_saved, wr, none );
 
-			return fetched && demo_ok && wr && none;
+			return fetched && demo_saved && wr && none;
 		}
 
 		// your PB is your board run and the set your own zones: the boards' segments name other rules that
@@ -895,7 +895,7 @@ namespace p2sr::tests {
 			// a coop demo: the run's start, then the host's ticks with a gap for what the demo skips.
 			std::vector< std::uint8_t > bytes = demo_bytes( "mp_coop_laser_2", 400 );
 			add_coop_start( bytes, 0 );
-			add_frame( bytes, 4, 0 );
+			add_frame( bytes, sdk::dem_consolecmd, 0 );
 			add_int( bytes, static_cast< std::int32_t >( letters ) );
 			bytes.insert( bytes.end( ), letters, ' ' );
 
@@ -905,7 +905,7 @@ namespace p2sr::tests {
 			for( std::int32_t tick = 160; tick + 81 <= 465; ++tick )
 				add_walking_tick( bytes, tick, tick + 80 );
 
-			add_frame( bytes, 7, 385 );
+			add_frame( bytes, sdk::dem_stop, 385 );
 			const std::string path = std::string{ folder.path( ) } + "/coop.dem";
 			if( !write_file( path, std::string( bytes.begin( ), bytes.end( ) ) ) )
 				return false;

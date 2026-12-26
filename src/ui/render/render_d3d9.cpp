@@ -307,7 +307,7 @@ namespace p2sr {
 		device->SetRenderState( D3DRS_SLOPESCALEDEPTHBIAS, 0 );
 		device->SetRenderState( D3DRS_MULTISAMPLEANTIALIAS, TRUE );
 		device->SetRenderState( D3DRS_MULTISAMPLEMASK, 0xFFFFFFFF );
-		device->SetRenderState( D3DRS_COLORWRITEENABLE, 0xF );
+		device->SetRenderState( D3DRS_COLORWRITEENABLE, all_colours );
 		device->SetRenderState( D3DRS_SRGBWRITEENABLE, FALSE );
 		device->SetRenderState( D3DRS_SCISSORTESTENABLE, FALSE );
 

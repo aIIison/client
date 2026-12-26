@@ -1,5 +1,6 @@
 #include "stranger_text.h"
 
+#include "display_format.h"
 #include "text.h"
 
 #include <algorithm>
@@ -123,7 +124,7 @@ namespace p2sr::workshop {
 			}
 
 			void next_cell( ) {
-				m_between = " \xC2\xB7 ";
+				m_between = display::middle_dot;
 			}
 
 			// a break of the text itself: two make an empty line, more add nothing. one right after a tag that starts a line

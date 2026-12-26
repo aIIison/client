@@ -1,10 +1,10 @@
-// the player's own aliases and functions, pressed to see what they do.
 #include "sar_planner.h"
 
 #include "cfg_text.h"
 #include "settings/settings_keys.h"
 #include "text.h"
 
+// the player's own aliases and functions, pressed to see what they do.
 namespace p2sr::sar_import {
 	namespace {
 		// an outcome's steps without the plain settings that only go with them.
@@ -111,7 +111,7 @@ namespace p2sr::sar_import {
 
 		// which of the two robots the keyboard and mouse play.
 		if( one.m_name == "in_forceuser" )
-			return key_part( switch_robot_command );
+			return key_part( coop::switch_command );
 
 		return one.m_name == "host_timescale" ? timescale_part( from, to ) : part_t{ };
 	}

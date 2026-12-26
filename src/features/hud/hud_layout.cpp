@@ -360,30 +360,28 @@ namespace p2sr::hud {
 		return -1;
 	}
 
-	snap_t snap_box( const box_t& box, const box_t* others, std::size_t other_count, float screen_width,
-	                 float screen_height, float margin, float distance ) noexcept {
+	snap_t snap_box( const box_t& box, const snap_area_t& area ) noexcept {
 		snap_t snap{ box };
 
 		// each axis by itself, then back inside the screen.
-		if( distance > 0.0f ) {
-			snap.m_box.m_x = snap_axis( across( box, screen_width ), others, other_count, margin, distance );
-			snap.m_box.m_y = snap_axis( down( box, screen_height ), others, other_count, margin, distance );
+		if( area.m_distance > 0.0f ) {
+			snap.m_box.m_x = snap_axis( across( box, area.m_width ), area.m_others, area.m_other_count, area.m_margin, area.m_distance );
+			snap.m_box.m_y = snap_axis( down( box, area.m_height ), area.m_others, area.m_other_count, area.m_margin, area.m_distance );
 		}
 
-		snap.m_box = clamp_box( snap.m_box, screen_width, screen_height );
+		snap.m_box = clamp_box( snap.m_box, area.m_width, area.m_height );
 
 		// the guides show what the final box lines up with, clamping included.
-		if( distance > 0.0f ) {
-			add_guides( across( snap.m_box, screen_width ), others, other_count, margin, snap );
-			add_guides( down( snap.m_box, screen_height ), others, other_count, margin, snap );
+		if( area.m_distance > 0.0f ) {
+			add_guides( across( snap.m_box, area.m_width ), area.m_others, area.m_other_count, area.m_margin, snap );
+			add_guides( down( snap.m_box, area.m_height ), area.m_others, area.m_other_count, area.m_margin, snap );
 		}
 
 		return snap;
 	}
 
-	snap_t snap_resize( const box_t& box, float x, float y, float least, float most, const box_t* others,
-	                    std::size_t other_count, float screen_width, float screen_height, float margin,
-	                    float distance ) noexcept {
+	snap_t snap_resize( const box_t& box, float x, float y, float least, float most,
+	                    const snap_area_t& area ) noexcept {
 		snap_t snap{ box };
 
 		if( !( box.m_width > 0.0f ) || !( box.m_height > 0.0f ) )
@@ -392,16 +390,16 @@ namespace p2sr::hud {
 		// the edge farther past the pointer follows it.
 		float scale = std::max( ( x - box.m_x ) / box.m_width, ( y - box.m_y ) / box.m_height );
 
-		if( distance > 0.0f ) {
+		if( area.m_distance > 0.0f ) {
 			const box_t scaled{ box.m_x, box.m_y, box.m_width * scale, box.m_height * scale };
 
 			// the nearest target to either moving edge, on its own side of the corner kept.
-			closest_t snapped{ distance, scale };
+			closest_t snapped{ area.m_distance, scale };
 
 			for( const bool vertical : { true, false } ) {
-				const axis_t axis   = vertical ? across( scaled, screen_width ) : down( scaled, screen_height );
+				const axis_t axis   = vertical ? across( scaled, area.m_width ) : down( scaled, area.m_height );
 				const float  length = vertical ? box.m_width : box.m_height;
-				for_each_target( axis, others, other_count, margin, [ & ]( float target, guide_source_t ) {
+				for_each_target( axis, area.m_others, area.m_other_count, area.m_margin, [ & ]( float target, guide_source_t ) {
 					offer_scale( snapped, axis, length, target );
 				} );
 			}
@@ -410,14 +408,14 @@ namespace p2sr::hud {
 		}
 
 		// within its range, and never past the screen's right or bottom edge. one that is past it already can stay so.
-		const float room = std::min( ( screen_width - box.m_x ) / box.m_width,
-		                             ( screen_height - box.m_y ) / box.m_height );
+		const float room = std::min( ( area.m_width - box.m_x ) / box.m_width,
+		                             ( area.m_height - box.m_y ) / box.m_height );
 		scale            = std::max( least, std::min( { scale, most, std::max( room, 1.0f ) } ) );
 		snap.m_box       = { box.m_x, box.m_y, box.m_width * scale, box.m_height * scale };
 
-		if( distance > 0.0f ) {
-			add_guides( across( snap.m_box, screen_width ), others, other_count, margin, snap );
-			add_guides( down( snap.m_box, screen_height ), others, other_count, margin, snap );
+		if( area.m_distance > 0.0f ) {
+			add_guides( across( snap.m_box, area.m_width ), area.m_others, area.m_other_count, area.m_margin, snap );
+			add_guides( down( snap.m_box, area.m_height ), area.m_others, area.m_other_count, area.m_margin, snap );
 		}
 
 		return snap;

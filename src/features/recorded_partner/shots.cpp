@@ -263,10 +263,20 @@ namespace p2sr::recorded_partner {
 			return;
 
 		// is there room beside them?
-		vector_t   place{ };
-		const auto usable = [ & ]( const vector_t& at ) { return can_stand( outcome, gate, at ); };
+		struct surface_t {
+			const Replay&            m_replay;
+			const partner_outcome_t& m_outcome;
+			const demos::gate_t&     m_gate;
 
-		if( !place_clear( gate, live, usable, place ) )
+			bool usable( const vector_t& at ) const {
+				return m_replay.can_stand( m_outcome, m_gate, at );
+			}
+		};
+
+		surface_t surface{ *this, outcome, gate };
+		vector_t  place{ };
+
+		if( !place_clear( gate, live, member_callback< &surface_t::usable >, &surface, place ) )
 			return;
 
 		outcome.m_beside   = offset_by( place, outcome.m_position, -1.0f );
