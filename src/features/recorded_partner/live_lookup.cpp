@@ -75,6 +75,14 @@ namespace p2sr::recorded_partner {
 
 		m_lasers.assign( m_demo.m_strikes.size( ), { } );
 
+		// a gate it holds open for the runner, to tell whether it still is.
+		for( std::size_t index = 0; m_recovers && index < m_demo.m_uses.size( ); ++index ) {
+			const touch_t& touch = m_demo.m_uses[ index ].m_touch;
+
+			if( touch.m_kind == thing_kind_t::gate && touch.m_gates[ 0 ].m_kind != demos::gate_kind_t::mover )
+				find_ours( m_use_live[ index ], touch.m_gates[ 0 ].m_entity, touch.m_gates[ 0 ].m_name, keep_rest );
+		}
+
 		// nor is a link that can't be read waited for.
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t&     link = m_demo.m_links[ index ];

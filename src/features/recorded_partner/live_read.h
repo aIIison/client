@@ -49,6 +49,16 @@ namespace p2sr::recorded_partner {
 		return nullptr;
 	}
 
+	// a value is one of those the gate was open with in the recording.
+	inline bool opens_with( const demos::gate_t& gate, std::int64_t value ) noexcept {
+		for( std::int32_t index = 0; index < gate.m_value_count && index < 4; ++index ) {
+			if( gate.m_values[ index ] == value )
+				return true;
+		}
+
+		return false;
+	}
+
 	// the runner's field that says they touch a thing of a kind; null for
 	// one told by their place alone.
 	inline const char* touch_field( thing_kind_t kind ) noexcept {

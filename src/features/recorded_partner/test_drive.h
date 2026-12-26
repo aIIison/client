@@ -31,6 +31,17 @@ namespace p2sr::recorded_partner {
 	// the frames of a drive kept for its frame log: a minute at 1000 fps.
 	inline constexpr std::size_t max_frames{ 60000 };
 
+	// -- a player who misses --
+
+	// a driven player that was let fall lies where it landed this long, in server ticks, before it is on its run again;
+	// there, and after a death, it stands this long, as one who waits for the partner does.
+	inline constexpr std::int32_t lie_ticks{ 120 };
+	inline constexpr std::int32_t stand_ticks{ 240 };
+
+	// the tick of a run a player who came back from a death at a place goes on from: the first one it stood near there,
+	// else its first.
+	std::int32_t tick_near( const replay_demo_t& demo, const vector_t& place ) noexcept;
+
 	// -- its drawn motion --
 
 	// how often a drive's drawn motion is compared with the run's: the
@@ -152,6 +163,11 @@ namespace p2sr::recorded_partner {
 		// partner to wait for. set before or after drive( ), for its demo.
 		bool hold( std::int32_t slot, std::int32_t into, std::int32_t ticks );
 
+		// player slot's run misses once, at into ticks into it: the game has the player from there until it has lain where
+		// it landed for lie_ticks, and then it goes on from back ticks into the run. only on its run's own clock (not
+		// adapt( )). set before or after drive( ), for its demo.
+		bool miss( std::int32_t slot, std::int32_t into, std::int32_t back );
+
 		// the driven players' two portal buttons exchanged: each
 		// recorded shot fires the other portal of the pair.
 		void swap_portals( bool swap );
@@ -196,6 +212,15 @@ namespace p2sr::recorded_partner {
 			bool m_reported;  // the summary was printed
 		};
 
+		// miss( ): where into the run, and back to where, -1 none; and how it goes.
+		struct miss_t {
+			std::int32_t m_into{ -1 };
+			std::int32_t m_back{ -1 };
+			std::int32_t m_landed{ -1 };  // the server tick it landed on
+			bool         m_falls{ };
+			bool         m_dead{ };
+		};
+
 		struct drive_t {
 			Replay       m_replay;
 			std::int32_t m_run_ticks{ };
@@ -204,6 +229,7 @@ namespace p2sr::recorded_partner {
 			// hold( ): where into the run, -1 none.
 			std::int32_t m_hold_into{ -1 };
 			std::int32_t m_hold_ticks{ };
+			miss_t       m_miss;
 
 			// the player on the server, now and the tick before.
 			std::int32_t m_server_tick{ -1 };  // the server tick of m_server_now
@@ -233,6 +259,9 @@ namespace p2sr::recorded_partner {
 		void apply_hold( drive_t& drive );
 		void begin( drive_t& drive, const level_start_event_t& event );
 		void share_clock( drive_t& drive, const char* map );
+		bool lives( drive_t& drive, const player_state_t& player );
+		void fall( drive_t& drive, std::int32_t server_tick, const player_state_t& player );
+		void stand_again( drive_t& drive, std::int32_t tick );
 		void play( drive_t& drive, const game_state_t& state, float frame_time );
 
 		// how it is measured (drive_report.cpp).

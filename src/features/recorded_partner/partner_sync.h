@@ -37,10 +37,11 @@ namespace p2sr::partner_sync {
 	// as a finish row's pill: "Portal", "Door".
 	const char* wait_name( wait_t wait ) noexcept;
 
-	// what it says of getting back to its run after a fall.
+	// what it says of getting back to its run after a fall, or for the player.
 	enum class recovery_line_t : std::uint8_t {
 		again,  // it tries that again
 		rests,  // it tried often enough, and waits for something to change
+		comes,  // the player needs another try with what it made
 	};
 
 	const char* recovery_line( recovery_line_t line ) noexcept;

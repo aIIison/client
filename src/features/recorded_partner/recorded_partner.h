@@ -246,7 +246,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the partner in play for p2sr_status: "on track", "stands (<reason>)", "released (<reason>)", "comes back
-		// (fades)" or "rests (<reason>)"; "exact" in Exact, "none" without one.
+		// (fades)", "comes back for the player (fades)" or "rests (<reason>)"; "exact" in Exact, "none" without one.
 		void body_status( char* text, std::size_t size ) const noexcept;
 
 		// dropped objects put on the run's path since the partner started.
@@ -279,6 +279,7 @@ namespace p2sr::recorded_partner {
 		void on_mode( const mode_changed_event_t& event );
 		void on_frame( const frame_event_t& event );
 		void on_portal( const portal_placed_event_t& event );
+		void on_spawn( const player_spawn_event_t& event );
 		void on_input( const entity_input_event_t& event );
 		void on_timer_stop( const cm_timer_stop_event_t& event );
 

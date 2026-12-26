@@ -45,6 +45,17 @@ namespace p2sr::recorded_partner {
 		m_way.m_since = server_tick;
 	}
 
+	// what it holds stays here, and so does it until it is gone: it is held from now on, whatever it is in.
+	bool Replay::begin_way( std::int32_t server_tick, const vector_t& at ) {
+		leave_object( );
+		set_stand( body_reason_t::back, server_tick );
+		start_phase( way_phase_t::fades_out, server_tick );
+		show( false );
+		m_way.m_at = at;
+
+		return stay( );
+	}
+
 	// -- each tick of it --
 
 	bool Replay::come_back( std::int32_t server_tick ) {
@@ -53,6 +64,9 @@ namespace p2sr::recorded_partner {
 			leave_way( );
 			return true;
 		}
+
+		if( m_way.m_use >= 0 && made_it( ) && !turn_back( server_tick ) )
+			return false;
 
 		const std::int32_t took = server_tick - m_way.m_since;
 
@@ -82,6 +96,12 @@ namespace p2sr::recorded_partner {
 			break;
 
 		case way_phase_t::rests:
+			if( !go_for_player( server_tick, m_way.m_at ) )
+				return false;
+
+			if( m_way.m_phase != way_phase_t::rests )
+				break;
+
 			// a lift or a bridge it rests on may leave: then it rests elsewhere.
 			if( rest_over( server_tick ) )
 				end_rest( server_tick );
@@ -98,7 +118,12 @@ namespace p2sr::recorded_partner {
 		const vector_t still{ };
 		m_way.m_at = place_at( m_demo, m_way.m_target );
 
-		if( view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), m_way.m_target, m_idle_run ) )
+		if( m_way.m_turned ) {
+			m_way.m_at = m_way.m_left;
+			m_idle_now = m_way.m_left_view;
+		}
+		else if( view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), m_way.m_target,
+		                  m_idle_run ) )
 			m_idle_now = m_idle_run;
 
 		start_phase( way_phase_t::unseen, server_tick );
@@ -111,9 +136,14 @@ namespace p2sr::recorded_partner {
 
 	// can it still go on from here? its pair may have gone on the way, or a lift left.
 	bool Replay::look_round( std::int32_t server_tick ) {
-		const std::int32_t target = try_target( );
+		std::int32_t target = m_way.m_target;
 
-		if( target < m_way.m_target && m_way.m_moves < most_moves ) {
+		if( m_way.m_use >= 0 )
+			target = player_target( m_way.m_use );
+		else if( !m_way.m_turned )
+			target = try_target( );
+
+		if( target >= 0 && target < m_way.m_target && m_way.m_moves < most_moves ) {
 			++m_way.m_moves;
 			m_way.m_target = target;
 			leave_object( );
@@ -145,6 +175,11 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::be_there( std::int32_t server_tick ) {
+		if( m_way.m_turned ) {
+			go_on( server_tick );
+			return;
+		}
+
 		if( !m_way.m_to_rest ) {
 			play_on( server_tick );
 			return;
@@ -199,12 +234,22 @@ namespace p2sr::recorded_partner {
 
 	// only now does its clock go back, and from beside its run's place it walks there.
 	void Replay::play_on( std::int32_t server_tick ) {
-		const vector_t off = offset_by( m_way.m_at, place_at( m_demo, m_way.m_target ), -1.0f );
+		const vector_t off        = offset_by( m_way.m_at, place_at( m_demo, m_way.m_target ), -1.0f );
+		const bool     for_player = m_way.m_use >= 0;
+		next_try_t&    next       = m_recovery.m_next;
 
-		++tries_at( m_recovery, fell_at( ) );
+		// their next try is a new one too.
+		if( for_player ) {
+			++next.m_tries;
+			next.m_touching = false;
+			next.m_touched  = false;
+		}
+		else
+			++tries_at( m_recovery, fell_at( ) );
+
 		m_recovery.m_target = m_way.m_target;
 		leave_way( );
-		start_again( server_tick );
+		start_again( server_tick, for_player );
 		set_aside( off, false );
 
 		// what it holds comes with it at once.
@@ -222,12 +267,15 @@ namespace p2sr::recorded_partner {
 		return m_sources.m_place( m_sources.m_context, m_slot, to, still );
 	}
 
-	// the crouch it has on its way: small where it fell, and the run's at its target.
+	// the crouch it has on its way: small where it fell, else the run's where it is.
 	std::uint32_t Replay::way_buttons( ) const noexcept {
-		if( m_way.m_phase == way_phase_t::none || m_way.m_phase == way_phase_t::fades_out )
+		const bool leaves = m_way.m_phase == way_phase_t::none || m_way.m_phase == way_phase_t::fades_out;
+
+		if( leaves && m_fell != body_reason_t::none )
 			return sdk::IN_DUCK;
 
-		const demos::demo_usercmd_t* there = demos::usercmd_at( m_demo.m_commands, m_way.m_target );
+		const std::int32_t           at    = leaves ? whole_tick( ) : m_way.m_target;
+		const demos::demo_usercmd_t* there = demos::usercmd_at( m_demo.m_commands, at );
 
 		return there ? there->m_command.m_buttons & sdk::IN_DUCK : 0u;
 	}

@@ -26,7 +26,7 @@ namespace p2sr::recorded_partner {
 		m_aside.m_off = off;
 	}
 
-	Replay::aside_at_t Replay::aside_at( std::int32_t tick ) const noexcept {
+	aside_at_t Replay::aside_at( std::int32_t tick ) const noexcept {
 		const aside_at_t& kept = m_asides[ static_cast< std::size_t >( std::max( tick, 0 ) ) % track_history ];
 
 		if( kept.m_tick == tick )

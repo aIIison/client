@@ -27,7 +27,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <string>
 #include <thread>
 #include <vector>
@@ -35,16 +34,6 @@
 // one player driven from a demo's recorded inputs (the recorded partner, or the test mode's
 // p2sr_test_drive): set_sources, load the demo, take it once done, start with the level, follow every tick.
 namespace p2sr::recorded_partner {
-	// what a tick of following did, for the owner to say.
-	enum class follow_t : std::uint8_t {
-		none,
-		ended,   // the run's last command is past, once
-		failed,  // it can't be placed in this game: it stopped (fail closed)
-	};
-
-	// a start's tick while the run's isn't there yet: its timer's start sets it.
-	inline constexpr std::int32_t starts_later{ ( std::numeric_limits< std::int32_t >::max )( ) };
-
 	// -- the replay --
 
 	// as p2-practice plays a partner, the player is placed on its run every tick; from there the game runs its
@@ -178,7 +167,15 @@ namespace p2sr::recorded_partner {
 			return m_recovery.m_redo_until;
 		}
 
-		// how it gets back to its run after a fall, or none; and how often it did (way_back.h).
+		// player (0, 1) came back from a death.
+		void respawned( std::int32_t slot ) noexcept;
+
+		// the test drive's runner misses: it falls from where it is, and is put on its run again at an earlier tick of
+		// it, also in Exact. false as for go_back.
+		bool let_fall( std::int32_t server_tick );
+		bool put_back( std::int32_t tick );
+
+		// how it gets back to its run, or none; and how often it did (way_back.h).
 		const way_back_t& way_back( ) const noexcept {
 			return m_way;
 		}
@@ -314,13 +311,13 @@ namespace p2sr::recorded_partner {
 		// the run's outcomes since the level started: those that happened in our game on their own, those done
 		// for the player, and those that couldn't be done.
 		std::uint32_t outcomes_landed( ) const noexcept {
-			return m_outcomes_landed;
+			return m_counts.m_landed;
 		}
 		std::uint32_t outcomes_delivered( ) const noexcept {
-			return m_outcomes_delivered;
+			return m_counts.m_delivered;
 		}
 		std::uint32_t outcomes_missed( ) const noexcept {
-			return m_outcomes_missed;
+			return m_counts.m_missed;
 		}
 
 		// the counts' line, once for each play of the run that got to an
@@ -336,10 +333,6 @@ namespace p2sr::recorded_partner {
 		// on the loader's thread: a run's demos read into m_load.
 		void load_on_thread( const run_files_t& files, std::int32_t slot );
 		void join_loader( );
-
-		// -- the takeover's end (partner_clock.cpp) --
-
-		void settle_the_past( );
 
 		// -- each tick (replay.cpp) --
 
@@ -398,11 +391,13 @@ namespace p2sr::recorded_partner {
 
 		// it goes back to where it was asked to, and what the run did from there on is still to come: its track, its
 		// outcomes and objects, and what it reads of our game.
-		void start_again( std::int32_t server_tick );
+		// for_player: they do it again too.
+		void start_again( std::int32_t server_tick, bool for_player = false );
 		void move_track( std::int32_t tick, std::int32_t server_tick );
 		void reopen_outcomes( std::int32_t tick );
 		void reopen_objects( std::int32_t tick );
 		void ask_again( std::int32_t tick );
+		void ask_ties_again( std::int32_t tick, bool for_player );
 		void count_outcome( const partner_outcome_t& outcome, std::int32_t by ) noexcept;
 
 		// it plays this tick of the run a second time.
@@ -432,10 +427,38 @@ namespace p2sr::recorded_partner {
 		std::int32_t find_target( std::int32_t goal, std::int32_t wanted );
 		std::int32_t floor_before( std::int32_t wanted, std::int32_t first, const body_world_t& world ) const;
 		std::int32_t own_pair_made( std::int32_t from, std::int32_t goal );
+		std::int32_t kept_pair_made( std::int32_t from );
 		bool         own_portal_gone( const demos::gate_t& gate );
 		bool         misses_object( std::int32_t tick ) const;
 
+		// -- the player's next try (player_uses.cpp) --
+
+		// what the runner did with its things, each server tick, and whether a use of the demo's (m_uses) can be made now.
+		void watch_uses( std::int32_t server_tick );
+		void watch_next_use( std::int32_t server_tick );
+		bool use_there( std::size_t index );
+		bool pair_there( const touch_t& touch );
+		bool still_kept( const touch_t& touch ) const noexcept;
+		bool on_its_things( );
+
+		// the use they need another try with, and where in its run it goes back to for that; -1 for none.
+		bool         can_leave( ) const noexcept;
+		std::int32_t gone_use( std::int32_t first );
+		std::int32_t needed_use( std::int32_t server_tick );
+		std::int32_t made_by( const touch_t& touch );
+		std::int32_t player_target( std::int32_t first );
+
+		// it sets off for them, turns back when they make it after all, and goes on where it was. false when the game
+		// refuses a placement. it does so after its run's end too.
+		bool     go_for_player( std::int32_t server_tick, const vector_t& at );
+		bool     made_it( );
+		bool     turn_back( std::int32_t server_tick );
+		void     go_on( std::int32_t server_tick );
+		follow_t after_end( std::int32_t server_tick, const vector_t& at );
+
 		// -- the way there (way_back.cpp) --
+
+		bool begin_way( std::int32_t server_tick, const vector_t& at );
 
 		// a tick of it: false when the game refuses a placement. then each phase's own part.
 		bool          come_back( std::int32_t server_tick );
@@ -618,20 +641,6 @@ namespace p2sr::recorded_partner {
 
 		// -- the clock (partner_clock.cpp) --
 
-		// where the track is beside its path at a tick, for the placements: written as the track comes to the
-		// tick and by each walking step.
-		struct aside_at_t {
-			std::int32_t m_tick;
-			vector_t     m_off;
-			vector_t     m_move;  // in its last tick; 0 through a portal
-		};
-
-		// where its clock and its way stood before a tick's steps.
-		struct step_start_t {
-			double        m_into;
-			aside_state_t m_aside;
-		};
-
 		// the clock's step to the server's tick, in "The partner's clock" order: watch, free, skip loitering,
 		// rate, play.
 		void advance( std::int32_t server_tick, const player_state_t& player );
@@ -640,6 +649,9 @@ namespace p2sr::recorded_partner {
 		// this tick, and they.
 		void watch_runner( std::int32_t server_tick );
 		void keep_tick( std::int32_t server_tick );
+
+		// a takeover's end: what both robots did by then is done.
+		void settle_the_past( );
 
 		// 1, 2: watch the links near the track, and free those whose check is
 		// old enough.
@@ -708,6 +720,7 @@ namespace p2sr::recorded_partner {
 
 		// our entities the links read, looked up at the level's start and after a savestate load (a mover's rest
 		// kept from the level's start); a link that can't be read is never waited for.
+		void look_up_once( );
 		void look_up( bool keep_rest );
 
 		// the same for the body: the doors and moving parts on the path, their
@@ -841,12 +854,8 @@ namespace p2sr::recorded_partner {
 
 		// the last placement was on its run's place, and how far the game's
 		// tick had it from its run's next one (report_off).
-		bool          m_placed_known{ };
-		double        m_off_total{ };
-		std::uint32_t m_off_ticks{ };
-		std::uint32_t m_off_trips{ };  // portal trips the game made it since its placement
-		float         m_off_most{ };
-		std::int32_t  m_off_at{ };
+		bool      m_placed_known{ };
+		off_run_t m_off;
 
 		// -- the clock --
 
@@ -893,7 +902,8 @@ namespace p2sr::recorded_partner {
 		recovery_t                   m_recovery;
 		way_back_t                   m_way;
 		way_counts_t                 m_way_counts;
-		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
+		std::vector< button_rest_t > m_buttons;   // one for each button of the outcomes
+		std::vector< watched_t >     m_use_live;  // our gate of each of m_demo.m_uses that is one
 
 		// -- the body (partner_body.h) --
 
@@ -963,11 +973,7 @@ namespace p2sr::recorded_partner {
 		std::vector< std::int32_t > m_relayed;
 		std::int32_t                m_heard_tick{ -1 };
 		std::int32_t                m_heard_key{ -1 };
-
-		std::uint32_t m_outcomes_landed{ };
-		std::uint32_t m_outcomes_delivered{ };
-		std::uint32_t m_outcomes_missed{ };
-		bool          m_outcomes_reported{ };
+		outcome_counts_t            m_counts;
 
 		// -- its portals and shots --
 

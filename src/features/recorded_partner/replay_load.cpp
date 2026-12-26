@@ -546,6 +546,7 @@ namespace p2sr::recorded_partner {
 		m_states.assign( m_demo.m_links.size( ), { } );
 		m_live.assign( m_demo.m_links.size( ), { } );
 		m_tie_states.assign( m_demo.m_ties.size( ), { } );
+		m_use_live.assign( m_demo.m_uses.size( ), { } );
 		m_change_live.assign( m_demo.m_gate_changes.size( ), { } );
 		m_gate_live.assign( m_demo.m_gates.size( ), { } );
 		m_looked_up = false;

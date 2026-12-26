@@ -22,16 +22,6 @@ namespace p2sr::recorded_partner {
 
 		// -- the links and ties --
 
-		// a value is one of those the gate was open with in the recording.
-		bool opens_with( const demos::gate_t& gate, std::int64_t value ) noexcept {
-			for( std::int32_t index = 0; index < gate.m_value_count && index < 4; ++index ) {
-				if( gate.m_values[ index ] == value )
-					return true;
-			}
-
-			return false;
-		}
-
 		bool near_place( const player_state_t& runner, const vector_t& place, float reach ) noexcept {
 			return runner.m_known && apart( runner.m_position, place ) <= reach + hull_half;
 		}
@@ -232,6 +222,10 @@ namespace p2sr::recorded_partner {
 			const tie_t&       tie   = m_demo.m_ties[ index ];
 			tie_state_t&       state = m_tie_states[ index ];
 			const std::int32_t from  = there_from( m_demo, tie.m_touch );
+
+			// what it does a second time isn't for one who has that behind them by now.
+			if( redoing( tick ) && tie.m_touch.m_first <= m_recovery.m_next.m_used_to )
+				state.m_over = true;
 
 			// is it its turn?
 			if( state.m_over || tick < std::min( tie.m_block, from ) || tick > last_held( tie ) )

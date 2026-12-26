@@ -1,6 +1,7 @@
 #pragma once
 
 #include "partner_body.h"
+#include "player_uses.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -74,6 +75,9 @@ namespace p2sr::recorded_partner {
 		goal_tries_t m_goals[ most_goals ]{ };
 		std::size_t  m_goal_count{ };
 		bool         m_unrested{ };  // its last try came instead of a rest, as something had changed
+
+		next_try_t m_next;        // the runner's
+		bool       m_by_test{ };  // the test drive asked for it (put_back): an Exact run goes back too
 	};
 
 	// its tries at the place of a fall, counted from none for a new one.

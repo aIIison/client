@@ -36,12 +36,39 @@ namespace p2sr::recorded_partner {
 		return true;
 	}
 
-	void Replay::start_again( std::int32_t server_tick ) {
+	bool Replay::let_fall( std::int32_t server_tick ) {
+		const bool plays = m_source_set && m_exact && m_track_tick >= 0 && !m_ended;
+
+		if( !plays || m_fell != body_reason_t::none )
+			return false;
+
+		// straight down: what the run's speed is worth is a hit or a miss by chance.
+		if( !m_sources.m_place( m_sources.m_context, m_slot, m_player_at, { } ) )
+			return false;
+
+		let_go( body_reason_t::floor, server_tick );
+
+		return true;
+	}
+
+	bool Replay::put_back( std::int32_t tick ) {
+		if( !m_source_set || m_track_tick < 0 || tick < m_demo.m_run_start || tick > whole_tick( ) )
+			return false;
+
+		m_recovery.m_target  = tick;
+		m_recovery.m_by_test = true;
+
+		return true;
+	}
+
+	void Replay::start_again( std::int32_t server_tick, bool for_player ) {
 		const std::int32_t target = m_recovery.m_target;
+		const bool         goes   = recovers( ) || m_recovery.m_by_test;
 		m_recovery.m_target       = -1;
+		m_recovery.m_by_test      = false;
 
 		// it plays in Exact since it was asked.
-		if( !recovers( ) )
+		if( !goes )
 			return;
 
 		console_detail( "[p2sr] %s: goes back from track tick %d to %d (server tick %d)\n", m_name, whole_tick( ),
@@ -50,10 +77,6 @@ namespace p2sr::recorded_partner {
 		// up to where it plays a second time: the newest command it was given is played already.
 		m_recovery.m_redo_until = std::max( { m_recovery.m_redo_until, whole_tick( ), m_given_tick } );
 		m_recovery.m_said_until = std::max( m_recovery.m_said_until, m_signal_tick );
-
-		// nobody watched the player since its run's end.
-		if( m_ended )
-			m_runner_before_known = false;
 
 		// it stands there, on its track.
 		forget_commands( );
@@ -80,6 +103,12 @@ namespace p2sr::recorded_partner {
 		reopen_outcomes( target );
 		reopen_objects( target );
 		ask_again( target );
+		ask_ties_again( target, for_player );
+
+		// the runner hasn't tried what it makes from there on.
+		next_try_t& next = m_recovery.m_next;
+		next.m_since     = -1;
+		next.m_sign      = next.m_sign >= target ? -1 : next.m_sign;
 	}
 
 	// only the track moves: the start stays our timer's, or its next tick would take the move back.
@@ -135,12 +164,12 @@ namespace p2sr::recorded_partner {
 		if( !settled( outcome ) )
 			return;
 
-		std::uint32_t* count = &m_outcomes_missed;
+		std::uint32_t* count = &m_counts.m_missed;
 
 		if( outcome.m_delivered >= 0 )
-			count = &m_outcomes_delivered;
+			count = &m_counts.m_delivered;
 		else if( outcome.m_landed >= 0 )
-			count = &m_outcomes_landed;
+			count = &m_counts.m_landed;
 
 		*count += static_cast< std::uint32_t >( by );
 	}
@@ -197,12 +226,6 @@ namespace p2sr::recorded_partner {
 				m_states[ index ] = { };
 		}
 
-		// a pair it keeps isn't gone before it made it again.
-		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
-			if( last_held( m_demo.m_ties[ index ] ) >= tick )
-				m_tie_states[ index ].m_there = false;
-		}
-
 		// how long a door is open, or a part on its way.
 		for( std::size_t index = 0; index < m_change_live.size( ); ++index ) {
 			if( m_demo.m_gate_changes[ index ].m_tick > tick )
@@ -215,6 +238,46 @@ namespace p2sr::recorded_partner {
 
 			if( live_own_portal( portal, found ) && !found.m_placed )
 				m_own_portals[ portal - 1 ].m_known = false;
+		}
+	}
+
+	// what the runner has behind them holds it no more. what is still ahead of them holds it as if for the first time,
+	// when it goes back for them, or when they hadn't come to it yet.
+	void Replay::ask_ties_again( std::int32_t tick, bool for_player ) {
+		const std::int32_t used_to = m_recovery.m_next.m_used_to;
+
+		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
+			const tie_t& tie   = m_demo.m_ties[ index ];
+			tie_state_t& state = m_tie_states[ index ];
+
+			if( last_held( tie ) < tick )
+				continue;
+
+			// a pair it keeps isn't gone before it made it again.
+			state.m_there = false;
+
+			if( tie.m_touch.m_first <= used_to ) {
+				state.m_over = true;
+				continue;
+			}
+
+			// their own pair they don't make again for its fall.
+			const bool anew = for_player || ( recovers( ) && tie.m_touch.m_made >= 0 && !state.m_touched );
+
+			if( !anew )
+				continue;
+
+			state        = { };
+			state.m_over = !readable( tie );
+		}
+
+		// and where they have to be for it.
+		for( std::size_t index = 0; for_player && index < m_demo.m_links.size( ); ++index ) {
+			const link_t& link = m_demo.m_links[ index ];
+
+			if( link.m_side == link_side_t::ready && link.m_reach >= 0.0f && link.m_block >= tick &&
+			    link.m_used > used_to )
+				m_states[ index ] = { };
 		}
 	}
 
@@ -252,6 +315,11 @@ namespace p2sr::recorded_partner {
 		m_recovery.m_fall.m_since       = -1;
 		m_recovery.m_fall.m_still_since = -1;
 
+		// and what the runner does counts from now on.
+		m_recovery.m_next.m_since     = -1;
+		m_recovery.m_next.m_looked    = -1;
+		m_recovery.m_next.m_respawned = false;
+
 		// is it of this run, taken while it could go back?
 		const bool same_objects = save.m_carried.size( ) == m_demo.m_held.size( ) &&
 		                          save.m_left.size( ) == m_demo.m_drops.size( );
@@ -275,9 +343,9 @@ namespace p2sr::recorded_partner {
 		// the entities may have lost the relay's outputs: they are looked for at once.
 		m_relayed.clear( );
 
-		m_outcomes_landed    = 0;
-		m_outcomes_delivered = 0;
-		m_outcomes_missed    = 0;
+		m_counts.m_landed    = 0;
+		m_counts.m_delivered = 0;
+		m_counts.m_missed    = 0;
 
 		for( partner_outcome_t& outcome : m_demo.m_outcomes ) {
 			outcome.m_armed = -1;

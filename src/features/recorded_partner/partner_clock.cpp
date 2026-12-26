@@ -176,6 +176,8 @@ namespace p2sr::recorded_partner {
 		if( !m_adapts )
 			return;
 
+		// first, as a tie may be about what they have behind them by now.
+		watch_uses( server_tick );
 		watch_ties( server_tick );
 		watch_links( server_tick );
 	}
@@ -211,7 +213,8 @@ namespace p2sr::recorded_partner {
 	// both robots were on the run up to here, so what the runner had done by now is done, also where a hurried frame
 	// ran past it.
 	void Replay::settle_the_past( ) {
-		const std::int32_t now = whole_tick( );
+		const std::int32_t now      = whole_tick( );
+		m_recovery.m_next.m_used_to = done_by( m_demo, now );
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t& link = m_demo.m_links[ index ];

@@ -53,6 +53,14 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_shot{ -1 };    // the run's tick our shot of it was made on; -1 not yet
 	};
 
+	// what became of a play's outcomes: they happened in our game on their own, were done for the player, or couldn't be.
+	struct outcome_counts_t {
+		std::uint32_t m_landed{ };
+		std::uint32_t m_delivered{ };
+		std::uint32_t m_missed{ };
+		bool          m_reported{ };  // said in the log
+	};
+
 	// the outcome's kind as a word: press, release, use, pickup, drop, portal.
 	const char* outcome_kind_name( outcome_kind_t kind ) noexcept;
 
