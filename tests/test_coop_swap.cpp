@@ -363,6 +363,10 @@ namespace p2sr::tests {
 			bool                          m_frozen{ };  // its game stopped: no frames, no answers
 			bool                          m_freeze_on_leave{ };
 			bool                          m_lingers{ };  // its player stays on the host's server after it left
+			bool                          m_slow{ };     // its game never gets ready for a map
+			bool                          m_bare{ };     // its loading screen can't show
+			bool                          m_covered{ };  // its loading screen is up
+			std::vector< std::int32_t >   m_steps;       // the steps the loading screen's bar went through
 
 			// join a game in a role.
 			void connect( coop_role_t role, std::uint64_t lobby, const char* map, const char* mode ) {
@@ -596,12 +600,50 @@ namespace p2sr::tests {
 			if( other.m_frozen || other.m_lobby.m_role != lobby_role_t::host || other.m_lobby.m_lobby != lobby )
 				return false;
 
-			side.m_lobby            = other.m_lobby;
-			side.m_lobby.m_role     = lobby_role_t::guest;
-			side.m_lobby.m_partner  = true;
-			other.m_lobby.m_partner = true;
+			side.m_lobby                  = other.m_lobby;
+			side.m_lobby.m_role           = lobby_role_t::guest;
+			side.m_lobby.m_partner        = true;
+			other.m_lobby.m_partner       = true;
+			other.m_lobby.m_partner_ready = !side.m_slow;
 
 			return true;
+		}
+
+		// the hosted session's map: both are in it, as the game does it.
+		bool start_session( void* context ) {
+			auto& side = *static_cast< swap_side_t* >( context );
+			side.m_log.push_back( std::string( "start " ) + side.m_lobby.m_map );
+
+			if( side.m_lobby.m_role != lobby_role_t::host || !side.m_lobby.m_partner_ready )
+				return false;
+
+			const lobby_state_t lobby = side.m_lobby;
+			side.connect( coop_role_t::host, lobby.m_lobby, lobby.m_map, lobby.m_mode );
+			side.m_other->connect( coop_role_t::guest, lobby.m_lobby, lobby.m_map, lobby.m_mode );
+
+			return true;
+		}
+
+		// the loading screen comes up, and its bar follows the steps.
+		bool cover_side( void* context, const char* map, std::int32_t step ) {
+			auto& side = *static_cast< swap_side_t* >( context );
+			if( side.m_bare )
+				return false;
+
+			if( !side.m_covered )
+				side.m_log.push_back( std::string( "cover " ) + map );
+
+			if( side.m_steps.empty( ) || side.m_steps.back( ) != step )
+				side.m_steps.push_back( step );
+
+			side.m_covered = true;
+			return true;
+		}
+
+		void uncover_side( void* context ) {
+			auto& side     = *static_cast< swap_side_t* >( context );
+			side.m_covered = false;
+			side.m_log.emplace_back( side.in_game( ) ? "uncover in the map" : "uncover" );
 		}
 
 		// the invites waiting.
@@ -640,6 +682,12 @@ namespace p2sr::tests {
 			actions.m_join = join_session;
 
 			actions.m_invites = waiting_invites;
+
+			actions.m_start = start_session;
+
+			actions.m_cover = cover_side;
+
+			actions.m_uncover = uncover_side;
 
 			// notices are kept.
 			actions.m_notice = []( void* context, const char* text ) {
@@ -695,7 +743,7 @@ namespace p2sr::tests {
 			const bool stock = logged( world.m_host, "end run" ) && logged( world.m_host, "leave" ) &&
 			                   logged( world.m_host, "join" ) && logged( world.m_guest, "leave" ) &&
 			                   logged( world.m_guest, "host mp_coop_doors challenge" ) &&
-			                   logged( world.m_guest, "invite" ) && logged( world.m_guest, "lobby" ) &&
+			                   logged( world.m_guest, "invite" ) && logged( world.m_guest, "start mp_coop_doors" ) &&
 			                   !logged( world.m_host, "host mp_coop_doors challenge" );
 			const bool ids = world.m_host.m_swap.partner_id( ) == world.m_guest.m_id &&
 			                 world.m_guest.m_swap.partner_id( ) == world.m_host.m_id;
@@ -743,9 +791,83 @@ namespace p2sr::tests {
 			return taken && waiting && off && closed;
 		}
 
+		// whether the loading screen was up from before this side left until the map, with its lobby closed and its bar
+		// only going up.
+		bool saw_only_loading( const swap_side_t& side ) {
+			const auto& log    = side.m_log;
+			const auto  cover  = std::find( log.begin( ), log.end( ), "cover mp_coop_doors" );
+			const auto  off    = std::find( log.begin( ), log.end( ), "disconnect" );
+			const bool  before = cover < off && off != log.end( );
+
+			const auto& steps = side.m_steps;
+			const bool  rose  = !steps.empty( ) && steps.front( ) == 0 && steps.back( ) >= 3 &&
+			                  std::is_sorted( steps.begin( ), steps.end( ) );
+
+			return before && log.back( ) == "uncover in the map" && !side.m_covered && !logged( side, "lobby" ) && rose;
+		}
+
+		// once both pressed, each sees one loading screen until the map runs again: no lobby and no word in between.
+		bool test_swap_is_one_load( ) {
+			checks_t     all;
+			swap_world_t world;
+			world.m_host.m_swap.act( );
+			world.run( 0.5f );
+
+			world.m_host.m_notices.clear( );
+			world.m_guest.m_notices.clear( );
+			world.m_guest.m_swap.act( );
+			world.run( 5.0f );
+
+			all( world.idle( ) && world.hosted_by( world.m_guest ) );
+			all( world.m_host.in_game( ) && world.m_guest.in_game( ) );
+			all( saw_only_loading( world.m_host ) && saw_only_loading( world.m_guest ) );
+			all( world.m_host.m_notices.empty( ) && world.m_guest.m_notices.empty( ) );
+			all( text_is( world.m_guest.m_swap.result( ), "You host now and Host joined you" ) );
+
+			return all.m_passed;
+		}
+
+		// without the client's loading screen both hear what goes on, and the map still starts by itself.
+		bool test_swap_without_cover( ) {
+			swap_world_t world;
+			world.m_host.m_bare = world.m_guest.m_bare = true;
+			world.m_host.m_swap.act( );
+			world.run( 0.5f );
+			world.m_guest.m_swap.act( );
+			world.run( 5.0f );
+
+			const bool told = world.m_guest.m_notices.back( ) == "You host now and Host joined you" &&
+			                  world.m_host.m_notices.back( ) == "Guest hosts now and you joined them";
+
+			return told && world.idle( ) && world.hosted_by( world.m_guest ) && world.m_guest.in_game( ) &&
+			       logged( world.m_guest, "lobby" );
+		}
+
+		// the partner's game never gets ready: the loading screen goes, the lobby is there, and the player reads why.
+		bool test_swap_never_starts( ) {
+			checks_t     all;
+			swap_world_t world;
+			world.m_host.m_slow = true;
+			world.m_host.m_swap.act( );
+			world.run( 0.5f );
+			world.m_guest.m_swap.act( );
+
+			world.run( coop::HostSwap::hidden_seconds - 1.0f );
+			all( world.m_host.m_covered && world.m_guest.m_covered && !logged( world.m_guest, "lobby" ) );
+
+			world.run( 3.0f );
+			all( !world.m_host.m_covered && !world.m_guest.m_covered && logged( world.m_guest, "lobby" ) );
+
+			world.run( coop::HostSwap::start_seconds );
+			all( world.idle( ) && world.hosted_by( world.m_guest ) && !world.m_guest.in_game( ) );
+			all( world.m_guest.m_notices.back( ).find( "start it from the coop lobby" ) != std::string::npos );
+			all( world.m_host.m_notices.back( ) == "Guest hosts now and you joined them" );
+
+			return all.m_passed;
+		}
+
 		// the guest asks for a campaign session, the host accepts: the new
-		// session is what the stock "play with a friend" creates ("default",
-		// so the title picks the map from the new host's progress).
+		// session plays the same map, in the campaign.
 		bool test_swap_guest_asks( ) {
 			swap_world_t world( "coop", "mp_coop_paint_conversion" );
 			// the guest asks and the host is prompted.
@@ -764,11 +886,12 @@ namespace p2sr::tests {
 
 			// the guest hosts the new session.
 			const bool swapped = world.idle( ) && world.hosted_by( world.m_guest ) &&
-			                     std::string( world.m_guest.m_lobby.m_map ) == "default" &&
+			                     std::string( world.m_guest.m_lobby.m_map ) == "mp_coop_paint_conversion" &&
 			                     std::string( world.m_guest.m_lobby.m_mode ) == "coop";
 
 			return offered && asked && prompt && once && accepted && swapped &&
-			       logged( world.m_guest, "host default campaign" ) && logged( world.m_host, "end run" );
+			       logged( world.m_guest, "host mp_coop_paint_conversion campaign" ) &&
+			       logged( world.m_host, "end run" );
 		}
 
 		// both ask at once: that is both agreeing, and one swap runs.
@@ -1112,6 +1235,9 @@ namespace p2sr::tests {
 		    { "coop remote view", test_remote_view },
 		    { "coop swap messages", test_swap_messages },
 		    { "coop swap host asks", test_swap_host_asks },
+		    { "coop swap is one load", test_swap_is_one_load },
+		    { "coop swap without cover", test_swap_without_cover },
+		    { "coop swap never starts", test_swap_never_starts },
 		    { "coop swap line heard next frame", test_swap_line_heard_next_frame },
 		    { "coop swap host leaves without drop", test_swap_host_leaves_without_drop },
 		    { "coop swap guest asks", test_swap_guest_asks },

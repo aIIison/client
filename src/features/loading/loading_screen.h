@@ -126,6 +126,14 @@ namespace p2sr::loading {
 		// on), false when the stock loading screen should.
 		bool begin( const char* level, bool local_server );
 
+		// the screen is up for a map that the engine loads only later (a host swap), and no frame closes it. the bar
+		// stands at percent and heads for next, which may move on with each call. that map's load takes it over. false
+		// when it can't show.
+		bool hold( const char* level, std::int32_t percent, std::int32_t next );
+
+		// no map comes after all: a screen that is still held closes.
+		void release( );
+
 		// the load reached an engine progress stage.
 		void progress( std::int32_t stage );
 
@@ -195,6 +203,7 @@ namespace p2sr::loading {
 		void describe_load( const char* level );
 		void show_picture( const char* level );
 		void start_bar( bool local_server );
+		bool show( );
 		void listen( );
 
 		void close( );
@@ -209,6 +218,7 @@ namespace p2sr::loading {
 		// where the screen is.
 		bool          m_installed{ };
 		bool          m_open{ };
+		bool          m_held{ };       // up for a map that doesn't load yet
 		bool          m_listening{ };  // to frames and level starts
 		std::uint32_t m_settle_frames{ };
 
