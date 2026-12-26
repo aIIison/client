@@ -24,7 +24,7 @@ read. Evidence bundles: `research/rea/savestates-208-engine.json` and
 
 ## The game's commands
 
-Checked in game (Windows, `tests/game/practice.cfg`):
+Checked in game on Windows and Linux with `tests/game/practice.cfg`.
 
 - **`noclip 1` / `noclip 0`.** The game's noclip takes an explicit state as well as toggling.
   The log shows `noclip ON` and `noclip OFF`. The tools always send the explicit state, so
@@ -34,7 +34,7 @@ Checked in game (Windows, `tests/game/practice.cfg`):
   `noclip` in `server.dll` (`012cfbc8…`, `0x10118f90`) does the same: it compares the player's byte at `0xda` with 8,
   returns at once while `sv_cheats` is 0, and with `0` does nothing unless the byte is 8 (off is `0x10118e80`). The
   field is found by its name in the player's data map (`EngineBridge::server_entity_field`; the string is at `0x105bb514`), so there is no
-  signature and no offset for either OS. On Linux the same lookup is used and untested. Evidence: `ev_e666c72ae3ec`,
+  signature and no offset for either OS. Evidence: `ev_e666c72ae3ec`,
   `ev_d64cb045d4d6`, `ev_999ee2369769`. A coop guest has no server to read: leaving Practice always sends its host
   `noclip 0` while the host has cheats on.
 - **`host_timescale`.** A cheat ConVar (`"host_timescale" = "2.000" ( def. "1.0" ) cheat
@@ -44,6 +44,10 @@ Checked in game (Windows, `tests/game/practice.cfg`):
 - **Bookmarks and segment loops.** They move the local player through the bridge's teleport
   (position, angles, velocity), which doesn't need cheats. The game test uses `setpos` only to
   move the player for the test.
+
+On Linux, the test turned on noclip with the game's own command on Portal Gun. Bookmark 1
+returned the player from `-1344 3760 -32` to `-160 -512 1024` (rounded). Switching back to Run
+printed `noclip OFF` and restored `sv_cheats` from 1 to 0 and `host_timescale` from 2 to 1.
 
 ## Savestates: why a write-path redirect doesn't work (#97)
 

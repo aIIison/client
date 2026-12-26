@@ -180,7 +180,11 @@ held full screen) is never noted. The crosshair's pictures, drawn by a HUD docum
 screen, are placed from there. Outside split screen nothing is noted or read.
 - **Status:** verified in game on Windows (`tests/game/split_pictures.cfg`, Solo Co-op on
   `mp_coop_doors`, 1280x720): each half shows its own ring and pads at its own centre; one gun gone
-  takes the pads from that half only. Linux: the same code path; not run in game.
+  takes the pads from that half only.
+- **Linux.** A hidden 640×360 run of `tests/game/split_pictures.cfg` with shorter waits
+  showed the ring and both pads at each view's centre, (320, 90) and (320, 270).
+  After slot 1 lost its gun, the lower view kept the ring and lost both pads.
+  The upper view kept all three pictures.
 
 ### Which slot a view is (#1399)
 
@@ -196,5 +200,8 @@ No new signature: `IVEngineClient::GetActiveSplitScreenPlayerSlot` (slot 127, al
   projection outside the views (a load, no depth call) uses the controlled slot (`in_forceuser`).
 - **Status:** verified in game on Windows (`tests/game/split_quickhud.cfg`, Solo Co-op on
   `mp_coop_doors`): with both views shown, view 0 logs slot 0 and view 1 slot 1; held full screen,
-  the one view logs slot 0, then slot 1 after Switch robot. Linux: the same engine call; not run in
-  game.
+  the one view logs slot 0, then slot 1 after Switch robot.
+- **Linux.** The picture check above included a robot switch. With the view held full screen,
+  the ring and pads were centred at (320, 180). Switching to the robot without a gun left
+  just the ring there. The console logged the gun change for slot 1. This checked the result
+  on screen, without a separate log of the engine's view slots.
