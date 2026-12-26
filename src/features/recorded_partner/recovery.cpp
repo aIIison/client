@@ -82,7 +82,9 @@ namespace p2sr::recorded_partner {
 		forget_commands( );
 		move_track( target, server_tick );
 		clear_aside( );
-		m_ended        = false;
+		m_ended              = false;
+		m_recovery.m_off_end = false;
+
 		m_fell         = body_reason_t::none;
 		m_asked        = -1.0;
 		m_floored      = false;
@@ -106,9 +108,8 @@ namespace p2sr::recorded_partner {
 		ask_ties_again( target, for_player );
 
 		// the runner hasn't tried what it makes from there on.
-		next_try_t& next = m_recovery.m_next;
-		next.m_since     = -1;
-		next.m_sign      = next.m_sign >= target ? -1 : next.m_sign;
+		m_recovery.m_next.m_since = -1;
+		keep_signs_before( m_recovery.m_next, target );
 	}
 
 	// only the track moves: the start stays our timer's, or its next tick would take the move back.

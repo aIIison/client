@@ -229,6 +229,11 @@ namespace p2sr::recorded_partner {
 		std::fill( m_states.begin( ), m_states.end( ), link_state_t{ } );
 		std::fill( m_tie_states.begin( ), m_tie_states.end( ), tie_state_t{ } );
 
+		// a test's holds, but for those of the last level alone.
+		const auto over = std::remove_if( m_holds.begin( ), m_holds.end( ),
+		                                  []( const test_hold_t& hold ) { return hold.m_once; } );
+		m_holds.erase( over, m_holds.end( ) );
+
 		for( test_hold_t& hold : m_holds )
 			hold.m_state = { };
 

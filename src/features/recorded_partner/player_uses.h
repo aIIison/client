@@ -44,9 +44,12 @@ namespace p2sr::recorded_partner {
 		bool         m_touching{ };
 		bool         m_touched{ };
 		bool         m_respawned{ };  // they came back from a death, not looked at yet
-		std::int32_t m_sign{ -1 };    // the track's tick they last tried it, died or fell back at; -1 not since its last try
+		std::int32_t m_sign{ -1 };    // the track's tick they last tried it at; -1 they didn't
 		std::int32_t m_since{ -1 };   // the server tick since which they need it and it is gone; -1 they don't
-		std::int32_t m_tries{ };      // how often the partner went back for them since such a sign
+		std::int32_t m_tries{ };      // how often the partner went back for them without a sign of theirs since
+
+		// the track's tick they last died or fell back at, a sign for every use of what was made by then; -1 never.
+		std::int32_t m_lost{ -1 };
 	};
 
 	// a demo's uses (m_uses), by their first tick, from its touches. allocates: the loader thread's.
@@ -64,11 +67,19 @@ namespace p2sr::recorded_partner {
 	void follow_uses( const replay_demo_t& demo, const player_state_t& runner, std::int32_t track,
 	                  next_try_t& next ) noexcept;
 
-	// they came back from a death at a place.
+	// they came back from a death at a place: one of their own, or one the run's runner died too.
 	void follow_respawn( const replay_demo_t& demo, const vector_t& place, std::int32_t track, next_try_t& next ) noexcept;
 
 	// they are where the run's was from its landing before a use to the use.
 	bool waits_for( const replay_demo_t& demo, const use_t& use, const player_state_t& runner ) noexcept;
+
+	// what they touched of a keep's thing was an earlier use of it, or they fell back since: its own use is still to come,
+	// and they are on their way to it.
+	bool uses_again( const replay_demo_t& demo, const next_try_t& next, const tie_t& tie, const tie_state_t& state,
+	                 const player_state_t& runner ) noexcept;
+
+	// the track goes back to a tick: a sign from later is none about what the partner makes from there on.
+	void keep_signs_before( next_try_t& next, std::int32_t tick ) noexcept;
 
 	// for how many server ticks they have to need a thing made at a tick of the track.
 	std::int32_t need_ticks( const next_try_t& next, std::int32_t made ) noexcept;

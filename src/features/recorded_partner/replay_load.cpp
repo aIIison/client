@@ -448,7 +448,8 @@ namespace p2sr::recorded_partner {
 			if( tracks.m_has_runner )
 				mark_trips( tracks.m_runner, demo.m_gates );
 
-			demo.m_deaths = tracks.m_partner.m_deaths;
+			demo.m_deaths        = tracks.m_partner.m_deaths;
+			demo.m_runner_deaths = tracks.m_runner.m_deaths;
 			strikes_on_held( demo.m_strikes, demo.m_held );
 			demos::take_grounds( guest ? tracks.m_partner : tracks.m_runner,
 			                     guest ? tracks.m_host_view : tracks.m_seen );

@@ -87,6 +87,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_tick;
 		std::int32_t m_ticks;
 		link_state_t m_state;
+		bool         m_once{ };  // gone at the next level start
 	};
 
 	// the clock, the links' and the ties' states as a savestate saw them, why the partner was off its track (none:

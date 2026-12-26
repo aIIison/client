@@ -184,8 +184,9 @@ namespace p2sr::recorded_partner {
 		}
 
 		// the tests' slower player: the track stands at its tick for ticks server ticks, as at a link that is
-		// freed after that long blocked. kept in both choices of Partner timing; each level start stands again.
-		void hold( std::int32_t tick, std::int32_t ticks );
+		// freed after that long blocked. kept in both choices of Partner timing; each level start stands again,
+		// but for one that is only for this level (once).
+		void hold( std::int32_t tick, std::int32_t ticks, bool once = false );
 
 		// the test drive's runner shoots each portal with the other button (p2sr_test_drive_swap_portals): its
 		// recorded attack and attack2 exchanged, and its portals the other of its pair.

@@ -100,6 +100,9 @@ namespace p2sr::recorded_partner {
 	bool Replay::recover( std::int32_t server_tick, const player_state_t& player ) {
 		own_fall_t& own = m_recovery.m_fall;
 
+		// nobody asks meanwhile whether the runner still waits for a thing.
+		m_recovery.m_next.m_since = none;
+
 		// what it fell for, to tell once it can't go on any more whether that changed.
 		if( !own.m_looked ) {
 			own.m_missing = still_missing( );

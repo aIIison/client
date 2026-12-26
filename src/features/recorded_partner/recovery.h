@@ -76,6 +76,10 @@ namespace p2sr::recorded_partner {
 		std::size_t  m_goal_count{ };
 		bool         m_unrested{ };  // its last try came instead of a rest, as something had changed
 
+		// it set off for the runner after its run's end, from there, and isn't back yet.
+		bool     m_off_end{ };
+		vector_t m_end_at{ };
+
 		next_try_t m_next;        // the runner's
 		bool       m_by_test{ };  // the test drive asked for it (put_back): an Exact run goes back too
 	};

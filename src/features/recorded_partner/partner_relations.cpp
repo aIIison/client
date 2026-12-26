@@ -298,6 +298,7 @@ namespace p2sr::recorded_partner {
 		// do they touch it?
 		const touch_t& touch = tie.m_touch;
 		state.m_trips += touching && touch.m_kind == thing_kind_t::portals;
+		state.m_starts += touching && !state.m_touching;
 		state.m_touching = touching;
 		state.m_touched  = state.m_touched || touching;
 
@@ -335,7 +336,7 @@ namespace p2sr::recorded_partner {
 
 		switch( tie.m_kind ) {
 		case tie_kind_t::keep:
-			if( !state.m_touched || state.m_trips < tie.m_uses )
+			if( !state.m_touched || state.m_again || state.m_trips < tie.m_uses )
 				return true;
 
 			// off it they are done with it, and what they took is theirs.

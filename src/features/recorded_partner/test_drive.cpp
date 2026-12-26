@@ -383,7 +383,7 @@ namespace p2sr::recorded_partner {
 		const bool back = drive.m_replay.put_back( tick );
 
 		if( back )
-			drive.m_replay.hold( tick, stand_ticks );
+			drive.m_replay.hold( tick, stand_ticks, true );
 
 		console_print( "[p2sr] test_drive: player %d %s run tick %d\n", drive.m_replay.slot( ),
 		               back ? "stands on its run again, at" : "can't go on from", tick );

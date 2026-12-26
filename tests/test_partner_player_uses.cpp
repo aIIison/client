@@ -23,12 +23,14 @@ namespace p2sr::tests {
 		using recorded_partner::follow_respawn;
 		using recorded_partner::follow_t;
 		using recorded_partner::follow_uses;
+		using recorded_partner::keep_signs_before;
 		using recorded_partner::need_rested;
 		using recorded_partner::need_ticks;
 		using recorded_partner::need_tried;
 		using recorded_partner::need_waited;
 		using recorded_partner::next_try_t;
 		using recorded_partner::next_use;
+		using recorded_partner::partner_held_t;
 		using recorded_partner::rest_ticks;
 		using recorded_partner::touch_t;
 		using recorded_partner::unseen_ticks;
@@ -130,6 +132,8 @@ namespace p2sr::tests {
 			return tick + 400;
 		}
 
+		constexpr std::int32_t light_bridge{ 12 };
+
 		struct try_rig_t : hold_rig_t {
 			std::int32_t m_now{ 999 };  // the last tick played
 			std::int32_t m_ends{ };
@@ -137,6 +141,8 @@ namespace p2sr::tests {
 			bool         m_shoots{ true };
 			bool         m_failed{ };
 			std::int32_t m_was_at{ 600 };
+			double       m_blocks_from{ -1.0 };  // a light bridge is in its way for three ticks of its track from there
+			bool         m_flies{ };             // the game has it in the air
 
 			explicit try_rig_t( bool keeps, thing_kind_t kind = thing_kind_t::portals )
 			    : try_rig_t( try_run( touch_of( kind ), keeps ) ) {
@@ -195,9 +201,12 @@ namespace p2sr::tests {
 
 				player_state_t player{ };
 				player.m_position = m_now == 1000 ? vector_t{ } : m_moved_to;
-				player.m_grounded = true;
+				player.m_grounded = !m_flies;
 				player.m_known    = true;
 				m_replay.set_watched( m_runner );
+
+				const double beyond = m_replay.track( ) - m_blocks_from;
+				m_in_way            = m_blocks_from >= 0.0 && beyond >= 0.0 && beyond <= 2.0 ? light_bridge : -1;
 
 				const follow_t did = m_replay.follow( m_now, player );
 				m_ends += did == follow_t::ended ? 1 : 0;
@@ -400,6 +409,58 @@ namespace p2sr::tests {
 			       expect_number( need_ticks( next, second_up ), need_tried, "with a new sign it needs" );
 		}
 
+		// a death or a fall back is a sign for every use of what was made by then, not only for the next one.
+		bool test_sign_lasts( ) {
+			const replay_demo_t demo = try_run( touch_of( thing_kind_t::portals ), false );
+			next_try_t          next{ };
+			follow_respawn( demo, before_it, 950, next );
+			follow_uses( demo, standing( { 1500.0f, 1000.0f, 0.0f } ), 960, next );
+
+			return expect_number( next.m_used_to, trip_tick, "past the use they are done with" ) &&
+			       expect_number( need_ticks( next, 940 ), need_tried, "of a thing from before their death it needs" ) &&
+			       expect_number( need_ticks( next, 955 ), need_waited, "of a thing made after their death it needs" );
+		}
+
+		// going back it makes some things anew, and the sign is about the others still.
+		bool test_sign_kept( ) {
+			next_try_t tried{ };
+			next_try_t died{ };
+			tried.m_sign = 950;
+			died.m_lost  = 950;
+			keep_signs_before( tried, 800 );
+			keep_signs_before( died, 800 );
+
+			return expect_number( need_ticks( tried, 660 ), need_tried, "tried, of a thing that stays it needs" ) &&
+			       expect_number( need_ticks( died, 660 ), need_tried, "dead since, of a thing that stays it needs" ) &&
+			       expect_number( need_ticks( tried, 800 ), need_waited, "tried, of a thing made anew it needs" ) &&
+			       expect_number( need_ticks( died, 800 ), need_waited, "dead since, of a thing made anew it needs" );
+		}
+
+		// the run's runner died too, and came back where they had been before the use: as they do, nothing is open again.
+		bool test_run_death( ) {
+			replay_demo_t demo   = returning_run( );
+			demo.m_runner_deaths = { 890 };
+			next_try_t as_run{ };
+			as_run.m_used_to = trip_tick;
+			follow_respawn( demo, before_it, 950, as_run );
+
+			// dead before they did what the run had done by its death, they need it all.
+			next_try_t early{ };
+			follow_respawn( demo, before_it, 950, early );
+
+			// from the use into the death, with no landing.
+			demo.m_runner_deaths = { trip_tick + 10 };
+			next_try_t used{ };
+			used.m_touched = true;
+			follow_respawn( demo, before_it, 950, used );
+
+			return expect_number( as_run.m_used_to, trip_tick, "after the run's death they are done with" ) &&
+			       expect_number( need_ticks( as_run, second_up ), need_waited, "after the run's death it needs" ) &&
+			       expect_number( early.m_used_to, -1, "after an earlier death they are done with" ) &&
+			       expect_number( need_ticks( early, second_up ), need_tried, "after an earlier death it needs" ) &&
+			       expect_number( used.m_used_to, trip_tick, "after a use into the run's death they are done with" );
+		}
+
 		// ---- only late --------------------------------------------------------------------
 
 		// the pair stands until they went through, so however long they take, and whatever they do, it stays.
@@ -457,6 +518,50 @@ namespace p2sr::tests {
 			rig.play( 3000 );
 
 			return expect( rig.went( ) == 0 && rig.m_ends == 1, "it goes back for one who skipped it" );
+		}
+
+		// the partner's bridge, stood on twice with a floor in between, and then taken away.
+		replay_demo_t twice_run( ) {
+			const touch_t first  = touch_of( thing_kind_t::bridge );
+			const touch_t second = touch_of( thing_kind_t::bridge, second_up, 760 );
+			replay_demo_t demo   = try_run( first, true );
+			tie_t         tie    = demo.m_ties[ 0 ];
+			tie.m_touch          = second;
+			demo.m_ties.push_back( tie );
+			find_uses( demo, { first, second }, stands_in_run( ) );
+
+			return demo;
+		}
+
+		void stand_on_bridge( try_rig_t& rig, const vector_t& place ) {
+			rig.at( place );
+			rig.set( 2, "m_hGroundEntity", light_bridge );
+			rig.play( 20 );
+			rig.set( 2, "m_hGroundEntity", -1 );
+		}
+
+		// off it once they have it still to come, however long that takes; and after the second time it goes.
+		bool test_twice( ) {
+			try_rig_t rig( twice_run( ) );
+			rig.m_entities[ light_bridge ].m_class = "projected_wall_entity";
+			rig.set( light_bridge, "m_hSourcePortal", 22 );
+			rig.play( 400 );
+			stand_on_bridge( rig, exit_at );
+
+			// a jump off it, which lands a little later.
+			rig.m_runner.m_grounded = false;
+			rig.m_runner.m_position = { 1300.0f, 900.0f, 80.0f };
+			rig.play( 15 );
+			const bool flies = rig.m_replay.track( ) == 779.0;
+			rig.at( behind_it );
+			rig.play( 3000 );
+			const bool waits = rig.m_replay.track( ) == 779.0 && rig.went( ) == 0;
+			stand_on_bridge( rig, { 1430.0f, 1000.0f, 0.0f } );
+			rig.play( 900 );
+
+			return expect( flies, "it takes the bridge away as they jump off it for the first time" ) &&
+			       expect( waits, "it takes the bridge away before the second time" ) &&
+			       expect( rig.m_ends == 1 && rig.went( ) == 0, "after the second time it doesn't go" );
 		}
 
 		// ---- their next try -----------------------------------------------------------------
@@ -555,6 +660,87 @@ namespace p2sr::tests {
 
 			// they needed it for longer than that by then.
 			return expect( at >= 899.0 && at <= 902.0, "it doesn't go back as it lands from its jump" );
+		}
+
+		// with a cube in its hands it doesn't leave from where it stands, as the cube would lie there.
+		bool test_carries( ) {
+			replay_demo_t  empty = try_run( touch_of( thing_kind_t::portals ), false );
+			replay_demo_t  full  = empty;
+			partner_held_t held{ };
+			held.m_entity = 33;
+			held.m_from   = 830;
+			held.m_to     = 1000;
+			held.m_path.push_back( { 830, { 230.0f, 0.0f, 40.0f }, { }, { }, 0, 0, 830 } );
+			full.m_held.push_back( held );
+
+			try_rig_t leaves( empty );
+			leaves.m_replay.hold( 850, 5000 );
+			leaves.play( 1000 );
+
+			try_rig_t stays( full );
+			stays.m_replay.hold( 850, 5000 );
+			stays.play( 1000 );
+
+			return expect( leaves.went( ) > 0, "from where it stands it doesn't go back" ) &&
+			       expect( stays.went( ) == 0 && stays.m_replay.track( ) == 850.0, "it goes back in the middle of a carry" );
+		}
+
+		// a jump at 1000 that lands at 1030, with a bridge in its way at first.
+		replay_demo_t jumping_run( const touch_t& touch ) {
+			replay_demo_t demo = try_run( touch, false );
+			std::fill( demo.m_on_ground.begin( ) + 1001, demo.m_on_ground.begin( ) + 1030, false );
+			demo.m_flights.push_back( { 1000, 1030, 0, 0 } );
+
+			return demo;
+		}
+
+		void block_jump( try_rig_t& rig ) {
+			rig.m_entities[ light_bridge ].m_class = "projected_wall_entity";
+			rig.m_blocks_from                      = 1010.0;
+		}
+
+		// while it is off its track nobody looks whether they wait: that begins anew.
+		bool test_waits_anew( ) {
+			try_rig_t rig( jumping_run( touch_of( thing_kind_t::portals ) ) );
+			block_jump( rig );
+			rig.at( elsewhere );
+			rig.play_until( on_run( 1003 ) );
+			rig.at( before_it );
+			rig.m_replay.respawned( 1 );
+			rig.m_flies = true;
+			rig.play( 12 );
+			const bool fell = rig.m_replay.fell( ) != body_reason_t::none;
+			rig.at( elsewhere );
+			rig.play( 100 );
+			rig.m_blocks_from = -1.0;
+			rig.at( before_it );
+			rig.play( 5 );
+			const bool on = rig.m_replay.fell( ) == body_reason_t::none;
+			rig.m_flies   = false;
+			rig.play( 40 );
+			const std::int32_t soon = rig.went( );
+			rig.play( need_tried );
+
+			return expect( fell, "it doesn't fall" ) && expect( on, "it doesn't take its jump up again" ) &&
+			       expect_number( soon, 0, "before they waited in a row it went back" ) &&
+			       expect_number( rig.went( ), 1, "after they waited in a row it went back" );
+		}
+
+		// they used it as a step, and need that again while it rests elsewhere.
+		bool test_body_from_rest( ) {
+			touch_t touch = touch_of( thing_kind_t::body );
+			touch.m_place = { 100.0f, 0.0f, 0.0f };
+			try_rig_t rig( jumping_run( touch ) );
+			block_jump( rig );
+			rig.at( elsewhere );
+			const bool rests = rig.play_to( way_phase_t::rests, 3000 ) > 0 && rig.went( ) == 0;
+			rig.at( before_it );
+			const std::int32_t on = rig.play_to( way_phase_t::fades_out, need_waited + 5 );
+			rig.play( 60 );
+			const bool goes = rig.phase( ) == way_phase_t::none && rig.m_replay.track( ) < 780.0;
+
+			return expect( rests, "it doesn't rest" ) && expect( on >= need_waited && rig.went( ) == 1, "it stays at its rest" ) &&
+			       expect( goes, "it doesn't play on for them" );
 		}
 
 		// its run was over, and they miss the last one.
@@ -750,6 +936,36 @@ namespace p2sr::tests {
 			       loads_at( gone + unseen_ticks + fade_ticks + 40, "saved as it does that part again" );
 		}
 
+		// it set off after its run's end, and is put far back, unseen.
+		void set_off_after_end( try_rig_t& rig ) {
+			rig.at( elsewhere );
+			rig.play( 1000 );
+			rig.at( before_it );
+			rig.play_to( way_phase_t::unseen, need_waited + 100 );
+		}
+
+		// whatever cuts its way short then, it stands where its run ended.
+		bool test_end_cut_short( ) {
+			try_rig_t loads( false );
+			set_off_after_end( loads );
+			const float  far = loads.m_moved_to.m_x;
+			clock_save_t save{ };
+			loads.m_replay.save_clock( save );
+			loads.play( 3 );
+			loads.m_replay.load_clock( save );
+			loads.at( { 1500.0f, 1000.0f, 0.0f } );
+			loads.play( 100 );
+
+			try_rig_t exact( false );
+			set_off_after_end( exact );
+			exact.m_replay.keep_in_step( true );
+			exact.play( 5 );
+
+			return expect( far < 100.0f, "it isn't on its way" ) &&
+			       expect( loads.m_moved_to.m_x > 890.0f && loads.m_shown, "loaded, it stays far from its end" ) &&
+			       expect( exact.m_moved_to.m_x > 890.0f && exact.m_shown, "in Exact, it stays far from its end" );
+		}
+
 		constexpr test_t tests[]{
 		    { "partner player uses found", test_found },
 		    { "partner player uses used to", test_used_to },
@@ -757,6 +973,14 @@ namespace p2sr::tests {
 		    { "partner player uses landed", test_landed },
 		    { "partner player uses respawn", test_respawn },
 		    { "partner player uses needs", test_needs },
+		    { "partner player uses sign lasts", test_sign_lasts },
+		    { "partner player uses sign kept", test_sign_kept },
+		    { "partner player uses run death", test_run_death },
+		    { "partner player uses twice", test_twice },
+		    { "partner player uses carries", test_carries },
+		    { "partner player uses waits anew", test_waits_anew },
+		    { "partner player uses body from rest", test_body_from_rest },
+		    { "partner player uses end cut short", test_end_cut_short },
 		    { "partner player uses late", test_late },
 		    { "partner player uses behind", test_behind },
 		    { "partner player uses skipped", test_skipped },

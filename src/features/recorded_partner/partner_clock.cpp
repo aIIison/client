@@ -214,6 +214,7 @@ namespace p2sr::recorded_partner {
 	// ran past it.
 	void Replay::settle_the_past( ) {
 		const std::int32_t now      = whole_tick( );
+		m_recovery.m_next           = { };
 		m_recovery.m_next.m_used_to = done_by( m_demo, now );
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
@@ -396,10 +397,11 @@ namespace p2sr::recorded_partner {
 		hold.m_state.m_free = hold.m_state.m_blocked >= hold.m_ticks;
 	}
 
-	void Replay::hold( std::int32_t tick, std::int32_t ticks ) {
+	void Replay::hold( std::int32_t tick, std::int32_t ticks, bool once ) {
 		test_hold_t added{ };
 		added.m_tick  = tick;
 		added.m_ticks = ticks;
+		added.m_once  = once;
 
 		m_holds.push_back( added );
 	}

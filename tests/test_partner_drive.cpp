@@ -841,11 +841,17 @@ namespace p2sr::tests {
 			rig.play( 45 );
 			const bool on = rig.track( ) > 565.0 && rig.m_drive.replay( 0 ).fell( ) == body_reason_t::none;
 
-			if( !( falls && lies && stands && still && on ) )
-				std::printf( "    drive miss: falls %d lies %d stands %d still %d on %d, track %.1f\n", falls, lies, stands,
-				             still, on, rig.track( ) );
+			// its next try has no miss, so it stands nowhere.
+			g_driven.m_player.m_grounded = false;
+			rig.m_events.dispatch( level_start_event_t{ "mp_coop_doors", rig.m_now + 1 } );
+			rig.play( 30 );
+			const bool next = rig.track( ) > 565.0;
 
-			return falls && lies && stands && still && on;
+			if( !( falls && lies && stands && still && on && next ) )
+				std::printf( "    drive miss: falls %d lies %d stands %d still %d on %d next %d, track %.1f\n", falls, lies,
+				             stands, still, on, next, rig.track( ) );
+
+			return falls && lies && stands && still && on && next;
 		}
 
 		// a dead one isn't followed, and goes on from where its run was at its respawn.

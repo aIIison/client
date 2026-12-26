@@ -4,6 +4,7 @@
 
 #include "console.h"
 #include "live_read.h"
+#include "runner_touches.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -125,13 +126,67 @@ namespace p2sr::recorded_partner {
 		}
 
 		// what is known of the next use is about another one now.
-		void set_used_to( next_try_t& next, std::int32_t used_to, std::int32_t sign ) noexcept {
+		void set_used_to( next_try_t& next, std::int32_t used_to ) noexcept {
 			next.m_used_to  = used_to;
 			next.m_touching = false;
 			next.m_touched  = false;
-			next.m_sign     = sign;
+			next.m_sign     = none;
 			next.m_since    = none;
 			next.m_tries    = 0;
+		}
+
+		// the last use the run's runner had begun by a tick; -1 for none.
+		std::int32_t begun_by( const replay_demo_t& demo, std::int32_t tick ) noexcept {
+			std::int32_t begun = none;
+
+			for( const use_t& use : demo.m_uses ) {
+				if( use.m_touch.m_first <= tick )
+					begun = std::max( begun, use.m_touch.m_first );
+			}
+
+			return begun;
+		}
+
+		// the last use ours has begun: of the next ones too, once they touched them.
+		std::int32_t begun( const replay_demo_t& demo, const next_try_t& next ) noexcept {
+			const std::int32_t index = next.m_touched ? next_use( demo, next.m_used_to ) : none;
+
+			return index < 0 ? next.m_used_to
+			                 : uses_of_landing( demo, demo.m_uses[ static_cast< std::size_t >( index ) ] ).m_first;
+		}
+
+		constexpr std::int32_t never{ -2 };
+
+		bool back_there( const replay_demo_t& demo, std::int32_t death, const vector_t& place ) noexcept {
+			return std::any_of( demo.m_runner_moments.begin( ), demo.m_runner_moments.end( ),
+			                    [ & ]( const demos::track_moment_t& moment ) {
+				                    return moment.m_tick > death && moment.m_tick <= death + respawn_most &&
+				                           apart( moment.m_position, place ) <= ready_reach;
+			                    } );
+		}
+
+		// the run's runner came back there from a death of their own, with no more behind them than ours: the last use
+		// they had begun by it, or -1 for none; never when they didn't.
+		std::int32_t died_there( const replay_demo_t& demo, const vector_t& place, std::int32_t most ) noexcept {
+			std::int32_t found = never;
+
+			for( const std::int32_t death : demo.m_runner_deaths ) {
+				const std::int32_t done = begun_by( demo, death );
+
+				if( done <= most && back_there( demo, death, place ) )
+					found = std::max( found, done );
+			}
+
+			return found;
+		}
+
+		// how often the run's runner had touched a thing by one of its touches.
+		std::int32_t touches_until( const replay_demo_t& demo, const touch_t& touch ) noexcept {
+			const auto count = std::count_if( demo.m_uses.begin( ), demo.m_uses.end( ), [ & ]( const use_t& use ) {
+				return use.m_touch.m_first <= touch.m_first && same_thing( use.m_touch, touch );
+			} );
+
+			return static_cast< std::int32_t >( count );
 		}
 	}
 
@@ -160,18 +215,28 @@ namespace p2sr::recorded_partner {
 		// but the run never came back here after those.
 		const std::int32_t most = done_by( demo, at.m_last );
 
-		if( most < next.m_used_to )
-			set_used_to( next, most, track );
+		if( most < next.m_used_to ) {
+			set_used_to( next, most );
+			next.m_lost = track;
+		}
 		else if( std::min( done, most ) > next.m_used_to )
-			set_used_to( next, std::min( done, most ), none );
+			set_used_to( next, std::min( done, most ) );
 	}
 
 	// the earliest time the run was there: one that is too early costs nothing, as only the next use that is gone counts.
 	void follow_respawn( const replay_demo_t& demo, const vector_t& place, std::int32_t track,
 	                     next_try_t& next ) noexcept {
-		const near_ticks_t at = near_ticks( demo, place );
+		const near_ticks_t at    = near_ticks( demo, place );
+		const std::int32_t first = at.m_first < 0 ? none : done_by( demo, at.m_first );
+		const std::int32_t had   = begun( demo, next );
+		const std::int32_t died  = died_there( demo, place, had );
 
-		set_used_to( next, at.m_first < 0 ? none : done_by( demo, at.m_first ), track );
+		// a death as in the run costs them nothing.
+		const bool as_run = died == had;
+		set_used_to( next, std::max( first, died ) );
+
+		if( !as_run )
+			next.m_lost = track;
 	}
 
 	bool waits_for( const replay_demo_t& demo, const use_t& use, const player_state_t& runner ) noexcept {
@@ -179,8 +244,36 @@ namespace p2sr::recorded_partner {
 		       was_near( demo.m_runner_moments, use.m_from, use.m_touch.m_first, runner.m_position, ready_reach );
 	}
 
+	// where it is in doubt whether they still need it they are off that way, and the partner goes.
+	bool uses_again( const replay_demo_t& demo, const next_try_t& next, const tie_t& tie, const tie_state_t& state,
+	                 const player_state_t& runner ) noexcept {
+		const touch_t&     touch = tie.m_touch;
+		const std::int32_t index = next_use( demo, next.m_used_to );
+
+		if( index < 0 || tie.m_kind != tie_kind_t::keep || !state.m_touched )
+			return false;
+
+		// is it the next one?
+		const use_t& use = demo.m_uses[ static_cast< std::size_t >( index ) ];
+
+		if( use.m_touch.m_first == touch.m_first && use.m_touch.m_kind == touch.m_kind )
+			return !next.m_touched && waits_for( demo, use, runner );
+
+		// or one after it, past a landing? a pair counts its trips itself.
+		if( use.m_landing > touch.m_first || touch.m_kind == thing_kind_t::portals )
+			return false;
+
+		return state.m_starts < touches_until( demo, touch ) &&
+		       was_near( demo.m_runner_moments, use.m_from, touch.m_first, runner.m_position, ready_reach );
+	}
+
+	void keep_signs_before( next_try_t& next, std::int32_t tick ) noexcept {
+		next.m_sign = std::min( next.m_sign, tick - 1 );
+		next.m_lost = std::min( next.m_lost, tick - 1 );
+	}
+
 	std::int32_t need_ticks( const next_try_t& next, std::int32_t made ) noexcept {
-		if( next.m_sign >= made )
+		if( std::max( next.m_sign, next.m_lost ) >= made )
 			return need_tried;
 
 		return next.m_tries < player_tries ? need_waited : need_rested;
@@ -252,6 +345,22 @@ namespace p2sr::recorded_partner {
 
 	// -- is it there? --
 
+	namespace {
+		// the tick of its track the partner stands at, and where.
+		struct stand_at_t {
+			std::int32_t m_tick;
+			vector_t     m_at;
+		};
+
+		// at rest, on its way for them where it left, else on its track.
+		stand_at_t stands_at( const way_back_t& way, const stand_at_t& on_track ) noexcept {
+			if( way.m_phase == way_phase_t::rests )
+				return { way.m_target, way.m_at };
+
+			return way.m_use >= 0 ? stand_at_t{ way.m_left_tick, way.m_left } : on_track;
+		}
+	}
+
 	// one that can't be read counts as there: the partner never goes back for that.
 	bool Replay::use_there( std::size_t index ) {
 		const touch_t& touch = m_demo.m_uses[ index ].m_touch;
@@ -272,10 +381,14 @@ namespace p2sr::recorded_partner {
 			       opens_with( gate, value );
 		}
 		case thing_kind_t::body: {
-			const bool stays = touch.m_end < 0 || whole_tick( ) < touch.m_end;
+			// while it lies where it fell nobody knows where it will be.
+			const bool       lies  = m_fell != body_reason_t::none && m_way.m_use < 0 && m_way.m_phase != way_phase_t::rests;
+			const stand_at_t stand = stands_at( m_way, { whole_tick( ), m_player_at } );
+			const bool       stays = touch.m_end < 0 || stand.m_tick < touch.m_end;
 
-			return m_fell != body_reason_t::none || still_kept( touch ) ||
-			       ( stays && apart( m_player_at, touch.m_place ) <= hull_half );
+			const bool there = stays && apart( stand.m_at, touch.m_place ) <= hull_half;
+
+			return lies || there || still_kept( touch );
 		}
 		case thing_kind_t::object: {
 			server_entity_t found{ };
@@ -309,7 +422,9 @@ namespace p2sr::recorded_partner {
 			const tie_state_t& state = m_tie_states[ index ];
 			const bool         about = tie.m_touch.m_kind == touch.m_kind && tie.m_touch.m_first == touch.m_first;
 
-			if( about && !state.m_touched && !state.m_over && whole_tick( ) <= last_held( tie ) )
+			const bool open = !state.m_over && ( !state.m_touched || state.m_again );
+
+			if( about && open && whole_tick( ) <= last_held( tie ) )
 				return true;
 		}
 
@@ -332,27 +447,32 @@ namespace p2sr::recorded_partner {
 
 	// -- when it goes back for them --
 
-	// it may leave its run here: it finishes the step it is in, but where it stands it may stand for good.
+	// it may leave its run here: it finishes the step it is in, but where it stands it may stand for good, also just
+	// before an act. what it holds would lie at its feet, where neither its run nor its way back finds it.
 	bool Replay::can_leave( ) const noexcept {
 		const std::int32_t tick = whole_tick( );
 
-		if( m_ended || m_way.m_phase == way_phase_t::rests )
+		if( m_ended )
 			return true;
 
-		if( dead_at( m_demo, tick ) )
+		if( m_way.m_phase == way_phase_t::rests )
+			return handle_of( m_slot + 1, touch_field( thing_kind_t::object ) ) < 0;
+
+		const bool carries = std::any_of(
+		    m_demo.m_held.begin( ), m_demo.m_held.end( ),
+		    [ & ]( const partner_held_t& held ) { return held.m_from <= tick && tick <= held.m_to; } );
+
+		if( carries || dead_at( m_demo, tick ) )
 			return false;
 
 		if( m_rate <= 0.0 )
 			return on_ground_at( m_demo, tick );
 
-		const bool acts    = std::any_of( m_demo.m_acts.begin( ), m_demo.m_acts.end( ), [ & ]( std::int32_t act ) {
-            return act >= tick && act <= tick + act_ahead;
-        } );
-		const bool carries = std::any_of(
-		    m_demo.m_held.begin( ), m_demo.m_held.end( ),
-		    [ & ]( const partner_held_t& held ) { return held.m_from <= tick && tick <= held.m_to; } );
+		const bool acts = std::any_of( m_demo.m_acts.begin( ), m_demo.m_acts.end( ), [ & ]( std::int32_t act ) {
+			return act >= tick && act <= tick + act_ahead;
+		} );
 
-		return on_floor( m_demo, tick ) && !acts && !carries;
+		return on_floor( m_demo, tick ) && !acts;
 	}
 
 	// they stand on it, or on or in what comes out of its pair.
@@ -455,6 +575,10 @@ namespace p2sr::recorded_partner {
 		m_way.m_moves     = 0;
 		m_way.m_to_rest   = false;
 
+		// nothing of its run would put it back there after that's end.
+		m_recovery.m_off_end = m_ended;
+		m_recovery.m_end_at  = at;
+
 		++m_way_counts.m_set_off;
 		++m_way_counts.m_for_player;
 		m_recovery.m_next.m_since = none;
@@ -510,6 +634,8 @@ namespace p2sr::recorded_partner {
 
 		leave_way( );
 		set_stand( body_reason_t::none, server_tick );
+		m_recovery.m_off_end = false;
+
 		m_asked  = -1.0;
 		m_jumped = true;
 	}
@@ -517,6 +643,18 @@ namespace p2sr::recorded_partner {
 	// -- after its run's end --
 
 	follow_t Replay::after_end( std::int32_t server_tick, const vector_t& at ) {
+		// its way from there was cut short, by a savestate's load or as it plays in Exact since.
+		if( m_recovery.m_off_end ) {
+			const vector_t still{ };
+			m_recovery.m_off_end  = false;
+			m_player_at           = m_recovery.m_end_at;
+			m_runner_before_known = false;
+			console_detail( "[p2sr] %s: is put back where its run had ended (server tick %d)\n", m_name, server_tick );
+
+			return m_sources.m_teleport( m_sources.m_context, m_slot, &m_player_at, nullptr, &still ) ? follow_t::none
+			                                                                                          : fail( );
+		}
+
 		// nobody watches the runner then: where they were is old by the time it does again.
 		if( !recovers( ) ) {
 			m_runner_before_known = false;

@@ -248,6 +248,7 @@ namespace p2sr::recorded_partner {
 			// where are they on it, and do they touch the thing?
 			const bool touching = made && touches( tie.m_touch, state.m_touching, ran );
 			follow_tie( m_demo, tie, m_watched, touching, state );
+			state.m_again = recovers( ) && uses_again( m_demo, m_recovery.m_next, tie, state, m_watched );
 
 			if( touched || ( !state.m_touched && !state.m_over ) )
 				continue;

@@ -612,29 +612,39 @@ that share its landing.
 
 - **P goes back for them** when that use's thing was made and is gone, and the player waits for it: known, on the ground,
   touching nothing of P's, and within `ready_reach` of where the run's R was from the landing before the use to the use.
-  - For how long: 60 ticks (`need_tried`) when they tried it, died or fell back since it was made, else 300
-    (`need_waited`). After two goes without such a sign, 30 s (`need_rested`): slower, but never for good.
-  - P finishes the step it is in. It leaves from a floor, with nothing in its hands and no act of its own in the next 30
-    ticks (`act_ahead`), or from where it stands. That says when it leaves, not how long they wait: a run hops all the time.
-- **A player who is only late never starts it.** Until they touch the thing its keep holds P before the act that ends it,
-  so it is there, however long they take and whatever they do. No timer alone starts anything.
+  - For how long: 60 ticks (`need_tried`) in a row when they tried it, died or fell back since it was made, else 300
+    (`need_waited`). A death or a fall back counts for every later use too, until P makes its thing anew. After two goes
+    without such a sign, 30 s (`need_rested`): slower, but never for good.
+  - P finishes the step it is in. It leaves from a floor, with no act of its own in the next 30 ticks (`act_ahead`), or
+    from where it stands: the act it stands before won't come. That says when it leaves, not how long they wait, as a run
+    hops all the time.
+  - Not in the middle of a carry, also where it stands: the object would lie at its feet, where neither its second
+    pickup nor its way back finds it. If they need an earlier thing then, only Restart level helps.
+- **A player who is only late never starts it** where a keep holds P: until they touch the thing P stays before the act
+  that ends it, so it is there, however long they take and whatever they do.
+  - A thing used twice with other ground in between has two keeps. With recovery on, the first touch doesn't end the
+    second one as long as they are on the run's way from the one to the other (`uses_again`).
+  - After a **ready** tie, or none, P can end the thing before they used it: P jumped as they got in place, and they didn't
+    go. They can't make that use without P, so for one who then stands there P does come back, after 300 ticks.
 - **Is it there** (`use_there`): a pair, or the pair a bridge or funnel comes out of, is up where the run had it or within
-  `portal_reach`; a gate reads one of its open values; P's body stands where they used it; the object exists. What can't
-  be read, a moving part too, counts as there.
+  `portal_reach`; a gate reads one of its open values; P's body stands where they used it, also in a rest; the object
+  exists. What can't be read, a moving part too, counts as there.
 - **What they are done with** is asked every 10 ticks they are on the ground, from where the run's R was within
   `ready_reach`: uses the run had behind it whenever it was there are done, and those it had yet to land from are not, so
   one who fell back needs them again. Where the run came by before and after a use, it stays as it was. A use they touched
   is done where they land as the run did (`landing_ticks`, and not from under it, `landing_climb`). On another route
   nothing changes.
 - **After a death** (`player_spawn_event_t`) they are done with what the run had done when it first came by there, or with
-  nothing.
+  nothing. When the run's R died too (`m_runner_deaths`), came back there, and ours had done as much by then, it is the
+  run's own death: they are done with all the run had done by it, and it is no sign that they need anything.
 - **Where to:** 12 ticks (`use_lead`) before the act that made it, of a pair the first shot of a portal that is gone, then
   as for a fall (`find_target`). Not when P died in its run since: it never goes back past its respawn.
 - **They make it after all:** as long as P is on its way it is asked each tick. When the thing is back, or they are past
   it, P turns round, comes to the place it left and goes on, and nothing of its run comes again.
 - **There again,** P's keep holds the thing for the next try as for the first, and where they have to be for it is
   waited for again. That goes on for as long as they try.
-- **After its run's end** and in a rest P still looks after them. The end is told once.
+- **After its run's end** and in a rest P still looks after them. The end is told once. When its way from there is cut
+  short, by a load or because it plays in Exact since, P is put back where its run had ended.
 - **A savestate** keeps what they are done with, their signs and how often P went. The wait begins anew after a load.
 
 `tests/game/partner_recover_fling.cfg` lets a driven player miss Orange's fling on Buttons, `partner_recover_death.cfg`
@@ -730,7 +740,7 @@ Practice screen does, the others exist only with `-p2sr_test`:
 |---|---|
 | `p2sr_test_drive <0\|1> <demo> [run ticks] [other demo]`, `off` | drives a player from a demo from the next level start of its map (single player too), with the other robot's demo of the run read too as P's is. A relative path is in the user data folder. Without the run's timer the start comes from `run ticks`, else from P's clock when it is the same run |
 | `p2sr_test_drive_hold <0\|1> <ticks into the run> <ticks>` | makes the driven player wait there |
-| `p2sr_test_drive_miss <0\|1> <ticks into the run> <back to>` | lets the driven player (not an adaptive one) fall there, once. 120 ticks after it landed it is on its run again at `back to`, stands there for 300 ticks and goes on. One that died goes on from where its run first stood near its respawn, the same way |
+| `p2sr_test_drive_miss <0\|1> <ticks into the run> <back to>` | lets the driven player (not an adaptive one) fall there, once. 120 ticks after it landed it is on its run again at `back to`, stands there for 300 ticks, in that try only, and goes on. One that died goes on from where its run first stood near its respawn, the same way |
 | `p2sr_test_drive_adaptive <0\|1>` | the driven players have a body, as P has |
 | `p2sr_test_drive_swap_portals <0\|1>` | they shoot each portal with the other button |
 | `p2sr_test_partner_hold <ticks into the run> <ticks>` | makes P stand there |
