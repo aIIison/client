@@ -52,7 +52,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'scripts/lib/test_capture.ps1')
 if (-not $Game) { $Game = Find-GameRoot }
 
-# Linux can report "no/bad material" even on these walls. Use the surface recorded
+# on Linux mat_crosshair can report "no/bad material" even on these walls. Use the surface recorded
 # for this view in docs/re/modpacks.md then. The pixel checks still require the wall to change.
 function Get-WallMaterial([string[]]$Lines, [string]$Wall) {
     foreach ($line in $Lines) {
@@ -631,7 +631,7 @@ p2sr_wait 120
 p2sr_test_capture vpk_off
 p2sr_wait 30
 
-// Practice allows a pack that changes physics. Ask for it in Run mode instead.
+// practice allows a pack that changes physics. ask for it in Run mode instead.
 disconnect
 p2sr_wait 120
 p2sr_mode run
