@@ -51,6 +51,16 @@ namespace p2sr::coop {
 		if( !m_host_fullgame.m_running )
 			return false;
 
+		// the id goes before it: the guest's run starts with it.
+		if( !m_host_fullgame.m_id_sent ) {
+			sync_line_t id = fullgame_line( sync_kind_t::fullgame_id );
+			id.m_run_id    = timer.run_id( );
+
+			m_host_fullgame.m_id_sent = host_send( id );
+			if( !m_host_fullgame.m_id_sent )
+				return false;
+		}
+
 		sync_line_t line = fullgame_line( sync_kind_t::fullgame_start );
 		line.m_tick      = m_host_fullgame.m_start_tick;
 		copy_text( line.m_name, timer.category( ).m_id );
@@ -154,6 +164,10 @@ namespace p2sr::coop {
 
 		// note what the line says.
 		switch( line.m_kind ) {
+		case sync_kind_t::fullgame_id:
+			run.m_id = line.m_run_id;
+			break;
+
 		case sync_kind_t::fullgame_start:
 			run.m_start      = true;
 			run.m_start_tick = line.m_tick;
@@ -232,7 +246,7 @@ namespace p2sr::coop {
 
 		// the start.
 		if( run.m_start && !run.m_start_applied ) {
-			if( !timer.follow_start( run.m_category, run.m_start_tick ) )
+			if( !timer.follow_start( run.m_category, run.m_start_tick, run.m_id ) )
 				return;
 
 			run.m_start_applied = true;

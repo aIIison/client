@@ -2,6 +2,7 @@
 
 #include "blake3.h"
 #include "demo_signature.h"
+#include "run_id.h"
 
 #include <array>
 #include <cstddef>
@@ -56,8 +57,10 @@ namespace p2sr::demos::stamp {
 		message_timestamp = 0x0b,
 		// u32 CRC-32, path: a game file runs depend on (SAR's 0x0c).
 		message_file = 0x0c,
-		// a run that didn't finish, as 0x0a (SAR's 0x12).
-		message_reset = 0x12,
+		// a fullgame run's splits so far, as 0x0a (SAR's 0x12).
+		message_splits = 0x12,
+		// the fullgame run's id (16 bytes, SAR's 0x13), its store category.
+		message_run_id = 0x13,
 
 		// u32 the binaries' CRC-32, build ("release" or "development"), version.
 		message_client = 0x20,
@@ -213,6 +216,9 @@ namespace p2sr::demos::stamp {
 	// ticks, the save's file name and its BLAKE3 (zeros when it couldn't be read).
 	MessageWriter run_save( const char* start, std::int32_t ticks, const char* file,
 	                        const blake3_digest_t& digest ) noexcept;
+
+	// which fullgame run the demo is of, and its category ("fullgame:sp").
+	MessageWriter run_id( const run_id_t& id, const char* category ) noexcept;
 
 	// a Settings row's value by place: each one holding at a file's start, and each start and end of one as
 	// the client changes the row by itself.

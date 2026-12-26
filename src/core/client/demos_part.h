@@ -59,6 +59,7 @@ namespace p2sr {
 		void stamp_state( demos::stamp_state_t& state ) const;
 		void stamp_native_mods( std::vector< demos::stamp_mod_t >& loaded ) const;
 		bool stamp_run_save( demos::stamp_run_save_t& save ) const;
+		void stamp_run( demos::stamp_run_t& run ) const;
 		void stamp_modpacks( std::vector< demos::stamp::modpack_t >& packs ) const;
 		void stamp_content_mods( std::vector< demos::stamp::content_mod_t >& content ) const;
 		void stamp_content_hud( std::vector< demos::stamp::content_element_t >& elements ) const;

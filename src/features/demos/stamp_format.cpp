@@ -333,8 +333,16 @@ namespace p2sr::demos::stamp {
 		return out;
 	}
 
+	MessageWriter run_id( const run_id_t& id, const char* category ) noexcept {
+		MessageWriter out = message( message_run_id );
+		out.bytes( id.data( ), id.size( ) );
+		out.text( category );
+
+		return out;
+	}
+
 	MessageWriter speedrun( bool finished, const segment_t* segments, std::size_t count ) noexcept {
-		MessageWriter out = message( finished ? message_speedrun : message_reset );
+		MessageWriter out = message( finished ? message_speedrun : message_splits );
 		out.u32( static_cast< std::uint32_t >( count ) );
 
 		// a split each, with one segment of the same name.

@@ -29,8 +29,10 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 there once, as the live timer has it, and only a finished run has a result: in its last demo, with the timer's splits and
 nothing after the last one. Challenge Mode attempts end as before. A second change adds the splits so far to each further
 demo and one ID per run, shared by both coop partners.
-**Means:** issue 1974, first part. A run that ends during a load goes on recording until the next level's file opens, so the
+**Means:** issue 1974, two changes. A run that ends during a load goes on recording until the next level's file opens, so the
 end has a demo to be in. Demos recorded before keep the wrong reset: nothing repairs them.
+The host sends its run's ID on a coop line of its own (`fullgame_id`) that older clients ignore; a guest of an older host
+gets an ID of its own.
 
 ### 2026-12-26 · maintainer · The Workshop page's card tells what a map is
 **Decision:** the marked map's card shows more than its name: the author's description, the facts Steam has about the map,

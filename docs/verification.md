@@ -340,6 +340,8 @@ zero-terminated UTF-8, numbers little-endian:
 | `0x0A` speedrun | SAR's 0x0A layout: the run's splits, each one segment, and a `finish` segment for the time after the last one (none in a fullgame run, whose last split is its end); only its time when they don't fit one message (2048 bytes) | at a finished run, in its last demo |
 | `0x0B` timestamp | u16 year, u8 month (0 to 11), day, hour, minute, second, UTC (SAR's 0x0B) | at the start |
 | `0x0C` file | u32 CRC-32, path relative to the game folder (SAR's 0x0C) | at the start, or once the client has hashed them |
+| `0x12` splits so far | SAR's 0x12 layout, as `0x0A`: a fullgame run's splits until now. When they don't all fit one message, the first segment is `the first <n> splits` with their time together, so the total stays right | at the start of the level in each further demo of a running run; not in a demo of a level the run stands still in |
+| `0x13` run ID | 16 random bytes (SAR's 0x13), the run's category (`fullgame:<id>`) | once in every demo of a fullgame run, the last one too; a coop guest's demos have the host's, unless one of the two clients is older than the message |
 | `0x20` client | u32 CRC-32 of the client's binaries, build (`release` or `development`), version | at the start |
 | `0x21` mode | `run` or `practice` | at the start; each change |
 | `0x22` run status | the worst status of the rows in effect | at the start; each change |

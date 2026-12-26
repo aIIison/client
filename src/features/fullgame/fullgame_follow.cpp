@@ -7,7 +7,7 @@
 
 // a coop guest's run: the host's, as the coop link sends it.
 namespace p2sr::fullgame {
-	bool Timer::follow_start( const char* category, std::int32_t tick ) {
+	bool Timer::follow_start( const char* category, std::int32_t tick, const run_id_t& id ) {
 		const category_t* host_category = find_category( category, true );
 		if( !host_category || !installed( ) || !enabled( ) )
 			return false;
@@ -26,7 +26,9 @@ namespace p2sr::fullgame {
 
 		// start( ) takes the run to begin in a level, as a rule fires in one; the guest may still be loading.
 		const bool in_level = m_in_level;
+		m_host_run_id       = id;
 		start( tick );
+		m_host_run_id = { };
 
 		if( !running( ) )
 			return false;

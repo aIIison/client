@@ -5,6 +5,7 @@
 #include "events.h"
 #include "fullgame/fullgame.h"
 #include "game_state.h"
+#include "run_id.h"
 #include "store.h"
 #include "run/timer.h"
 
@@ -158,6 +159,10 @@ namespace p2sr::coop {
 		// as fullgame_level, at the coop_level_resume of a host that times by the rules
 		// (Timer::coop_rules): the level counts from there. new kinds are only appended.
 		fullgame_resume,
+
+		// "fullgame_id <session> <attempt> <id>", the run's id as 32 hex digits: just before the start line, for both
+		// players' demos. an older client ignores it.
+		fullgame_id,
 	};
 
 	struct sync_line_t {
@@ -189,6 +194,9 @@ namespace p2sr::coop {
 
 		// a level line's map.
 		char m_map[ max_store_map ];
+
+		// fullgame_id: the run's id.
+		run_id_t m_run_id;
 	};
 
 	// text as one console token: letters, digits, '_', '.' and '-' stay, every other byte is %XX. a
@@ -704,6 +712,7 @@ namespace p2sr::coop {
 			std::uint32_t m_attempt;
 			bool          m_running;
 			std::int32_t  m_start_tick;
+			bool          m_id_sent;
 			bool          m_start_sent;
 			std::size_t   m_splits_sent;
 			host_level_t  m_level;
@@ -724,6 +733,7 @@ namespace p2sr::coop {
 
 			// its start, and whether the timer has it.
 			bool         m_start;
+			run_id_t     m_id;  // zeros: its host sends none
 			std::int32_t m_start_tick;
 			char         m_category[ max_store_split_name ];
 			bool         m_start_applied;
