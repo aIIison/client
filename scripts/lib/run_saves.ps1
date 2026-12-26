@@ -35,25 +35,12 @@ $runSaves = @(
     }
 )
 
-# downloads one asset of the release into $Folder. The repository is
-# private: gh when it is there, else the API with $env:GITHUB_TOKEN (the
-# release workflow passes its own).
+# The public release has stable download links. Check each file against its pinned hash below.
 function Get-RunSaveAsset([string]$Asset, [string]$Folder) {
-    if (Get-Command gh -ErrorAction SilentlyContinue) {
-        & gh release download $runSavesRelease -R $runSavesRepository -p $Asset -D $Folder --clobber
-        if ($LASTEXITCODE -ne 0) { throw "gh couldn't download $Asset from the $runSavesRelease release" }
-        return
-    }
-    if (-not $env:GITHUB_TOKEN) { throw "$Asset needs gh or GITHUB_TOKEN: the $runSavesRelease release is in a private repository" }
-
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
-    $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; 'X-GitHub-Api-Version' = '2022-11-28' }
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$runSavesRepository/releases/tags/$runSavesRelease" -Headers $headers -UseBasicParsing
-    $entry = @($release.assets | Where-Object { $_.name -eq $Asset }) | Select-Object -First 1
-    if (-not $entry) { throw "the $runSavesRelease release has no $Asset" }
-    $headers.Accept = 'application/octet-stream'
-    Invoke-WebRequest -Uri $entry.url -Headers $headers -OutFile (Join-Path $Folder $Asset) -UseBasicParsing
+    $url = "https://github.com/$runSavesRepository/releases/download/$runSavesRelease/$Asset"
+    Invoke-WebRequest -Uri $url -OutFile (Join-Path $Folder $Asset) -UseBasicParsing
 }
 
 # the one .sav in a downloaded zip, extracted into $Folder.

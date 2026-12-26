@@ -90,6 +90,9 @@ way, so its sound plays on underneath too:
 `tests/game/rush_mute.ps1` counts the silenced paints of each. On Linux the test game runs with
 `-nosound`, so its mixer never paints: take that out of the launch line and keep SDL's dummy audio
 driver, as in [menu_sounds.md](menu_sounds.md).
+With a software graphics driver (WSL has no other) the textures are in the game's own 4 GB, and the whole script ends
+with a crash in `libvulkan_lvp.so` once they are full (4,004 MB mapped, `observed`). There, run its parts as games of
+their own, on one map each.
 
 ## The sounds that started in a rush
 
@@ -105,9 +108,23 @@ driver, as in [menu_sounds.md](menu_sounds.md).
 - **The guid** is the first int of a channel: the search for one (`0x1000d310`, `ev_b1e52fceaa9d`) compares it over the
   active channels, `0x14c` bytes apart. Each sound that starts gets the next number, so the counter's values at a rush's
   start and end say which sounds are its own.
-- **The slots** are in the public SDK's order (Alien Swarm, `engine/IEngineSound.h`). They are the same on Linux, where
-  the interface has no destructor either; unlike a sound source's slots they aren't shifted.
-- **Confidence:** Windows read and seen in game, Linux not looked at in the binary.
+- **The slots** are in the public SDK's order (Alien Swarm, `engine/IEngineSound.h`), on Linux too: its destructors
+  come after them (24 and 25), so unlike a sound source's slots they aren't shifted.
+- **Linux** (`engine.so`, vtable `0x7972dc`, static object `0xaafc3c`): the same four slots do the same.
+
+  | Slot | Function | Evidence |
+  |---|---|---|
+  | 3 | `0x441180` | finds the sound by name (`0x2d83d0`), then jumps to its source's slot 13 (`+0x34`), the loop query |
+  | 4 | `0x441380` to `0x3414f0` | samples by rate, as a float in `st0` |
+  | 14 | `0x441390` to `0x2d1f10` | returns the counter `0x9fb9fc` |
+  | 16 | `0x4413b0` to `0x2d6950` | compares channel `+0x0` over the active channels (`imul 14Ch`), frees them (`0x2fcad0`) |
+
+- **On Linux also:** a start writes the counter's new value to the channel's first int (`0x2d8d70`). Starts can skip
+  numbers (`0x2da3b0` counts once more on entry), so a number may belong to no channel. A channel with a sound operator
+  stack isn't freed in the call but told to stop (`0x322be0`). An `.mp3` of unknown length counts as 60 s, not 0, so it
+  is kept as a long sound.
+- **Confidence:** read and seen in game on both. Linux: IDA and `objdump` readings that agree (2026-12-26), and every
+  part of `tests/game/rush_mute.ps1` in WSL.
 
 ## Signatures
 

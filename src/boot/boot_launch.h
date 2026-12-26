@@ -87,6 +87,10 @@ namespace p2sr::boot {
 	// front of it. a command without either stays whole.
 	std::vector< std::string > linux_game_part( const std::vector< std::string >& command );
 
+	// puts the start script of the game in game_folder in front of switches alone, and tells it which game to start, as
+	// Steam's own line does: on Linux the engine starts "hl2" without a -game.
+	void add_linux_game( std::vector< std::string >& command, const std::string& game_folder );
+
 	// inserts the default switches the game's arguments (those after
 	// game_index) lack right after the game, so the user's own arguments keep
 	// the last word.

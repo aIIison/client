@@ -26,19 +26,28 @@ case "${XDG_DATA_HOME:-}" in /*) data="$XDG_DATA_HOME" ;; esac
 # by default the client folder is also the user data folder, whose mods/ and
 # triggers/ hold the player's own files next to the client's.
 user_data="$data/p2sr-client"
-target="${1:-$user_data}"
+# Resolve links before checking parents, even when the last folders don't exist yet.
+target="$(realpath -m -- "${1:-$user_data}")"
 applications="${P2SR_APPLICATIONS:-$data/applications}"
-source="$(cd "$(dirname "$0")" && pwd)"
+source="$(realpath -- "$(dirname -- "$0")")"
 entry="$applications/p2sr-client.desktop"
 safe_entry="$applications/p2sr-client-safe.desktop"
+
+folder="$target"
+while [ -n "$folder" ] && [ "$folder" != "/" ]; do
+	if [ -e "$folder/portal2.sh" ] || [ -e "$folder/portal2_linux" ] || [ -e "$folder/portal2.exe" ]; then
+		echo "$target is inside the Portal 2 install at $folder; install the client outside the game." >&2
+		exit 1
+	fi
+	folder="$(dirname "$folder")"
+done
 
 if [ "$uninstall" = 1 ]; then
 	rm -f "$entry" "$safe_entry"
 	# only a folder that holds the client, never one it was pointed at by mistake.
 	if [ -f "$target/p2sr" ]; then
-		target="$(cd "$target" && pwd)"
 		cd /
-		if [ "$target" = "$(cd "$user_data" 2>/dev/null && pwd)" ]; then
+		if [ "$target" = "$(realpath -m -- "$user_data")" ]; then
 			# the client's own files; the player's settings, runs, mods and triggers stay.
 			for name in p2sr p2sr_core.so version.txt README.md LICENSE.txt THIRD_PARTY_NOTICES.md p2sr.png install.sh ui viewsnaps/base dxvk saves; do
 				rm -rf "${target:?}/$name"
@@ -57,18 +66,7 @@ if [ ! -f "$source/p2sr" ] || [ ! -f "$source/p2sr_core.so" ]; then
 	exit 1
 fi
 
-# refuse any folder inside the game.
-mkdir -p "$target"
-target="$(cd "$target" && pwd)"
-folder="$target"
-while [ -n "$folder" ] && [ "$folder" != "/" ]; do
-	if [ -e "$folder/portal2.sh" ] || [ -e "$folder/portal2_linux" ] || [ -e "$folder/portal2.exe" ]; then
-		echo "$target is inside the Portal 2 install at $folder; install the client outside the game." >&2
-		exit 1
-	fi
-	folder="$(dirname "$folder")"
-done
-
+mkdir -p -- "$target"
 if [ "$source" != "$target" ]; then
 	# the package's folders replace the ones an older install left; in mods/
 	# triggers/ and viewsnaps/, which may be the player's too, only what the
@@ -115,4 +113,6 @@ fi
 echo "Installed P2SR Client$version into $target."
 echo "Start it with P2SR Client in your applications menu; P2SR Client (safe mode) starts it with every mod off."
 echo "To have it in your Steam library too, add $target/p2sr in Steam with Games > Add a Non-Steam Game to My Library."
-echo "Portal 2 and Steam weren't changed. To uninstall, run: sh \"$target/install.sh\" --uninstall"
+# quote the folder for the shell, including any single quotes in its name.
+quoted="$(printf '%s' "$target" | sed "s/'/'\\\\''/g")"
+printf "Portal 2 and Steam weren't changed. To uninstall, run: sh '%s/install.sh' --uninstall '%s'\n" "$quoted" "$quoted"
