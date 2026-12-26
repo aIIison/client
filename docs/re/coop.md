@@ -135,8 +135,10 @@ What the client must never do, so a stock partner keeps working:
 5. **No server-side gameplay changes in Run mode** (plan section 1): the host's server is shared
    with the partner, so anything `practice_only` changes the partner's game too.
 6. **Same files and mounts.** Maps are CRC-checked on connect and a different map disconnects;
-   `sv_pure` and file consistency exist. The client only changes memory, never files, and must
-   not add search paths or content in coop that a stock partner lacks.
+   `sv_pure` and file consistency exist. The client only changes memory, never files. Its own
+   folder of workshop maps is a search path in coop only for a workshop map: both sides then have
+   the same file at the same path, and the engine compares its checksum. The official coop maps
+   keep it out ([coop workshop maps](#coop-workshop-maps-1909)).
 7. **Stay under the userinfo budget.** A server stores at most 1000 userinfo pairs per
    connection and drops the rest silently ([userinfo](#userinfo-settings-what-a-server-does-with-a-key-it-doesnt-know)),
    so the userinfo setting is for detection, not for a stream of updates.
@@ -1757,6 +1759,25 @@ The HUD's **Coop connection** reads what the engine's own net channel measures. 
   does. Unverified between two machines. `p2sr_debug_coop` prints the numbers.
 
 ---
+
+## Coop workshop maps (#1909)
+
+**What makes a map coop.** When a map starts, `server.dll` sets the number of players
+(`members/numSlots`) by the map's name: two for `mp_coop_...`, one for anything else, unless
+`cm_is_current_community_map_coop` is 1. The game rules ask the same variable. So `ss_map
+workshop/<number>/<file>` alone starts a coop map as a single player game (`mode SP`), and its
+server turns the player away with `#Valve_Reject_Server_Full`.
+- The stock client sets the variable from the map's Workshop tags before it starts one, and
+  resets it, with `cm_current_community_map`, once no map runs. It is `FCVAR_HIDDEN` and
+  `FCVAR_REPLICATED`, with one instance in each of the two modules.
+- **What the client does:** `CoopPart::prepare_level` writes the numbers of it as a load of its
+  own server starts, 1 for a workshop map known to be for two, and 0 with the next other map.
+- **Where (Linux, Dec 2026):** `server.so` `0x8074a0` (the slots), `0x55b780` (the game rules),
+  `0x3ac2a0` (the variable); `client.so` `0x8781e0`, `0xc3e700` and `0xc40290` (the reset).
+- **How found:** the strings `mp_coop_`, `Adjusting game players` and the variable's name, and
+  their references. Confidence: high.
+- **Checked in game (Windows):** `tests/game/workshop_own_map.ps1`: such a map in the client's
+  folder loads in split screen and restarts.
 
 ## Solo Co-op's robot switch (#401)
 

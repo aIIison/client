@@ -135,6 +135,22 @@ namespace p2sr {
 			m_events->dispatch( cm_timer_start_event_t{ change.m_start_tick } );
 	}
 
+	namespace {
+		// only the numbers: the game reads those, and the text stays as it was.
+		void write_switch( sdk::ConVar* variable, bool on ) noexcept {
+			if( !variable )
+				return;
+
+			sdk::ConVar* value = variable->m_pParent ? variable->m_pParent : variable;
+			value->m_nValue    = on ? 1 : 0;
+			value->m_fValue    = on ? 1.0f : 0.0f;
+		}
+	}
+
+	void EngineBridge::set_community_coop( bool coop ) noexcept {
+		write_switch( m_commands.find_variable( "cm_is_current_community_map_coop" ), coop );
+	}
+
 	void EngineBridge::challenge_at_level_init( const char* map, bool challenge ) noexcept {
 		std::snprintf( m_challenge_map, sizeof( m_challenge_map ), "%s", map ? map : "" );
 		m_challenge_at_init = challenge;
@@ -147,13 +163,8 @@ namespace p2sr {
 	                              const char* old_level, const char* landmark, bool load_game, bool background ) {
 		EngineBridge* bridge = active( );
 		const bool    named  = bridge && map && bridge->m_challenge_map[ 0 ];
-		if( named && std::strcmp( map, bridge->m_challenge_map ) == 0 ) {
-			if( sdk::ConVar* variable = bridge->m_commands.find_variable( "sv_bonus_challenge" ) ) {
-				sdk::ConVar* value = variable->m_pParent ? variable->m_pParent : variable;
-				value->m_nValue    = bridge->m_challenge_at_init ? 1 : 0;
-				value->m_fValue    = bridge->m_challenge_at_init ? 1.0f : 0.0f;
-			}
-		}
+		if( named && std::strcmp( map, bridge->m_challenge_map ) == 0 )
+			write_switch( bridge->m_commands.find_variable( "sv_bonus_challenge" ), bridge->m_challenge_at_init );
 
 		return m_LevelInit.original( server, map, entities, old_level, landmark, load_game, background );
 	}

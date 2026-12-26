@@ -79,6 +79,9 @@ namespace p2sr::workshop {
 		// who made it, known the same way.
 		std::string author( const char* map ) const;
 
+		// whether it is known to be a map for two players.
+		bool coop( const char* map ) const;
+
 		// has the folders read again.
 		void refresh( );
 

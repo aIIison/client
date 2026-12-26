@@ -1,12 +1,14 @@
 #!/usr/bin/env pwsh
 # A workshop map in the client's own folder, <user data>/workshop: it loads, its save, its demo and an instant savestate load, it is out of
-# the game's reach in split screen coop and back after it. Copies the smallest single player workshop map of this PC's
-# game, or the file of -Map, under a number the game doesn't have. The folder's path holds "portal2", which the game's
+# the game's reach in an official coop map and back after it. A coop workshop map there loads and restarts in split
+# screen. Copies the smallest workshop maps of this PC's game, or the single player one of -Map and the coop one of
+# -CoopMap, under numbers the game doesn't have. The folder's path holds "portal2", which the game's
 # file system looks for. Exit code 0 on PASS, 2 when there is no map.
 #
-#   pwsh tests/game/workshop_own_map.ps1 [-Map <file.bsp>]
+#   pwsh tests/game/workshop_own_map.ps1 [-Map <file.bsp>] [-CoopMap <file.bsp>]
 param(
     [string]$Map = '',
+    [string]$CoopMap = '',
     [string]$Build = '',
     [string]$Game = '',
     [switch]$KeepData
@@ -45,13 +47,27 @@ if ($Map) {
 }
 if (-not $source) { Write-Host "skipped: no single player workshop map in $workshop; subscribe to one"; exit 2 }
 
+if ($CoopMap) {
+    $coopSource = Get-Item -LiteralPath $CoopMap
+} else {
+    $coopSource = Get-ChildItem -LiteralPath $workshop -Filter '*.bsp' -Recurse -File -ErrorAction SilentlyContinue |
+        Sort-Object Length | Where-Object { Test-CoopMap $_.FullName } | Select-Object -First 1
+}
+if (-not $coopSource) { Write-Host "skipped: no coop workshop map in $workshop; subscribe to one"; exit 2 }
+
 # the client's folder as a download leaves it.
 $own = 'workshop/1/Own_Map'
+$coop = 'workshop/2/Own_Coop_Map'
 $name = 'p2sr-portal2-own-map-' + [guid]::NewGuid().ToString('N')
 $script = Join-Path ([IO.Path]::GetTempPath()) "$name.cfg"
 $data = Join-Path ([IO.Path]::GetTempPath()) $name
 New-Item -ItemType Directory -Force -Path (Join-Path $data 'workshop/maps/workshop/1') | Out-Null
 Copy-Item -LiteralPath $source.FullName -Destination (Join-Path $data "workshop/maps/$own.bsp")
+New-Item -ItemType Directory -Force -Path (Join-Path $data 'workshop/maps/workshop/2') | Out-Null
+Copy-Item -LiteralPath $coopSource.FullName -Destination (Join-Path $data "workshop/maps/$coop.bsp")
+
+# the client's index of the maps it has seen, which knows the second one as a coop map.
+Set-Content -LiteralPath (Join-Path $data 'workshop/index.json') -Value '{"maps":{"2":{"coop":true}}}' -Encoding ASCII
 Write-TestSettings $data @('console_details = 1', 'feature_leaderboards = 0', 'feature_auto_demos = 0')
 
 $loaded = 'p2sr_wait_event map_loaded 120', 'p2sr_wait_event level_start 60', "p2sr_expect_state map $own"
@@ -69,6 +85,13 @@ $lines += 'stopdemo', 'p2sr_wait 120', 'disconnect', 'p2sr_wait 120'
 # coop on this machine, and single player again.
 $lines += 'echo MARK coop', 'ss_map mp_coop_doors', 'p2sr_wait_event map_loaded 180', 'p2sr_wait_seconds 5'
 $lines += 'path', 'disconnect', 'p2sr_wait 180'
+$lines += 'echo MARK own coop map', "ss_map $coop", 'p2sr_wait_event map_loaded 180', 'p2sr_wait_event level_start 120'
+$lines += "p2sr_expect_state map $coop", 'p2sr_expect_state coop_role host', 'p2sr_wait_seconds 5'
+
+# its restart, past the pre-run check, which asks about the instant savestates.
+$lines += 'echo MARK its restart', 'p2sr_restart', 'p2sr_wait 30', 'p2sr_ui_probe preflight "play()"'
+$lines += 'p2sr_wait_event level_start 120', "p2sr_expect_state map $coop"
+$lines += 'p2sr_wait_seconds 5', 'disconnect', 'p2sr_wait 180'
 $lines += 'echo MARK after coop', "map $own"
 $lines += $loaded
 
@@ -96,7 +119,7 @@ $log = @(Get-Content -LiteralPath (Join-Path $data 'logs/console.log') -Encoding
 $steps = @($log | Select-String -Pattern "MARK |own maps are |Host_NewGame on map" |
     ForEach-Object { $_.Line })
 $folder = @($log | Select-String -Pattern "own maps are (found|not found)" | ForEach-Object { $_.Matches[0].Groups[1].Value })
-Test-Check 'the folder is out only in coop' (($folder -join ', ') -eq 'found, not found, found, found') ($folder -join ', ')
+Test-Check 'the folder is out only in an official coop map' (($folder -join ', ') -eq 'found, not found, found, found') ($folder -join ', ')
 
 $savestate = @($log | Where-Object { $_ -match '\[p2sr\] savestate 1 loaded' }).Count
 Test-Check 'the savestate loaded' ($savestate -eq 1) "$savestate of 1"

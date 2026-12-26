@@ -45,9 +45,9 @@ namespace p2sr::restart {
 	                         const fullgame::start_choice_t* choice, bool practice ) noexcept {
 		const bool guest = state.m_coop_role == coop_role_t::guest;
 
-		// in practice the level restarts as a chamber does, whatever the map, and so does a workshop map played alone.
+		// in practice the level restarts as a chamber does, whatever the map, and so does a workshop map.
 		// the same commands restart a level out of challenge mode (docs/re/restart.md).
-		const bool in_workshop = state.m_coop_role == coop_role_t::none && workshop::workshop_map( state.m_map );
+		const bool in_workshop = workshop::workshop_map( state.m_map );
 		const bool level       = state.m_map[ 0 ] && ( state.m_challenge_mode || practice || in_workshop );
 		if( level || !category || !choice ) {
 			if( !level )

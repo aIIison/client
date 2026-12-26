@@ -2,6 +2,7 @@
 
 #include "callback.h"
 #include "console.h"
+#include "coop_part.h"
 #include "core_start.h"
 #include "display_format.h"
 #include "feature_table.h"
@@ -111,7 +112,10 @@ namespace p2sr {
 		// opaque on the same frame the boot screen fades under it.
 		m_boot.hand_over( );
 
-		game.m_engine.search_paths( ).set_coop_load( cm::coop_map( level ) );
+		game.m_engine.search_paths( ).load_began( level, cm::coop_map( level ) );
+
+		if( local_server && level )
+			m_client->coop( ).prepare_level( level );
 
 		const bool hidden = game.m_hide_stock_menu.hiding( );
 		const bool shown  = m_loading.begin( level, local_server );
@@ -135,7 +139,7 @@ namespace p2sr {
 
 	void LoadingPart::load_finished( ) {
 		m_loading.finish( );
-		m_client->game( ).m_engine.search_paths( ).set_coop_load( false );
+		m_client->game( ).m_engine.search_paths( ).load_ended( );
 		m_client->game( ).m_render.set_load_presents( false );
 		console_detail( "[p2sr] loading: finished\n" );
 	}

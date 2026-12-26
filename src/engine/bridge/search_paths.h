@@ -33,15 +33,20 @@ namespace p2sr {
 
 		// -- workshop maps --
 
-		// a folder whose maps the game finds too, behind its own. it is a search path only outside a coop session, where
-		// both players have to have the same (docs/re/coop.md). false when its path is too long.
+		// a folder whose maps the game finds too, behind its own. in coop it is a search path only for a workshop map: the
+		// official maps' files have to be both players' (docs/re/coop.md). false when its path is too long.
 		bool use_workshop( const char* folder );
 
 		// whether the matchmaking has a coop session, from its lobby on. the game's state only shows one in a map.
 		void set_coop_session( bool coop );
 
-		// a load of a coop map began, or a load ended. split screen has no session, and shows only once its map is in.
-		void set_coop_load( bool coop );
+		// a coop session is about to change to this map, which the game looks for before its load begins.
+		void change_level( const char* map );
+
+		// a load began; official_coop: of one of the game's coop maps. split screen has no session, and shows only once its
+		// map is in.
+		void load_began( const char* level, bool official_coop );
+		void load_ended( );
 
 		// the game's state, every frame. offline: no map, and none on its way.
 		void follow( const game_state_t& state, bool offline );
@@ -65,7 +70,8 @@ namespace p2sr {
 		bool              m_workshop_found{ };  // it is a search path now
 		bool              m_coop_session{ };
 		bool              m_coop_load{ };
-		bool              m_in_coop{ };
+		bool              m_own_next{ };  // a workshop map comes next, until it is in
+		bool              m_in_coop{ };   // on a map that isn't a workshop map
 		bool              m_loading{ };
 	};
 }

@@ -47,6 +47,9 @@ namespace p2sr {
 		// Practice screen's coop maps without a partner.
 		bool start_solo_coop( const char* map, bool challenge = false );
 
+		// a level of this game's own server is about to load.
+		void prepare_level( const char* map );
+
 		// starts a coop map in Practice with a recorded partner.
 		bool start_partner( const char* map );
 
@@ -123,6 +126,8 @@ namespace p2sr {
 		// level, for the run-finished panel.
 		recorded_partner::RecordedPartner m_recorded_partner;
 		partner_sync::log_t               m_partner_waits;
+
+		bool m_community_coop{ };  // the game was told that its workshop map is for two
 
 		// a player driven from a demo's inputs, test mode only.
 		recorded_partner::TestDrive m_test_drive;

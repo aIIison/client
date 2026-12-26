@@ -338,6 +338,12 @@ namespace p2sr::workshop {
 		return known != m_index.end( ) ? known->second.m_author : std::string{ };
 	}
 
+	bool LocalMaps::coop( const char* map ) const {
+		const auto known = m_index.find( map_number( map ) );
+
+		return known != m_index.end( ) && known->second.m_coop;
+	}
+
 	std::vector< std::uint64_t > LocalMaps::take_unnamed( std::size_t most ) {
 		std::vector< std::uint64_t > items;
 
