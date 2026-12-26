@@ -87,7 +87,10 @@ namespace p2sr::tests {
 	// the method table of what the client draws an entity through, with room for the type data in front.
 	class game_renderable_methods_t {
 	public:
-		explicit game_renderable_methods_t( void* draw_model = reinterpret_cast< void* >( &draw ) ) {
+		game_renderable_methods_t( ) : game_renderable_methods_t( reinterpret_cast< void* >( &draw ) ) {
+		}
+
+		explicit game_renderable_methods_t( void* draw_model ) {
 			table( )[ 9 ]  = draw_model;
 			table( )[ 44 ] = reinterpret_cast< void* >( &batched_as );
 		}
