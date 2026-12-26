@@ -56,6 +56,36 @@ function Get-RunningGame {
     })
 }
 
+function Get-LinuxSteamRoots {
+    foreach ($path in '.local/share/Steam', '.steam/steam', '.steam/root', 'snap/steam/common/.local/share/Steam') {
+        Join-Path $HOME $path
+    }
+}
+
+# Steam records the connection state and account on each line. Ignore a previous session's last sign-in.
+function Test-SteamConnection([string]$Log, [datetime]$Started) {
+    $line = Get-Content -LiteralPath $Log -Tail 64 -ErrorAction SilentlyContinue |
+        Where-Object { $_ -match '^\[\d{4}-.*?\] \[[^\]]+, \d+, \d+\] \[U:' } |
+        Select-Object -Last 1
+    if (-not $line -or $line -notmatch '^\[(.{19})\] \[Logged On, .*?\] \[U:1:[1-9]\d*\]') { return $false }
+    $at = [datetime]::MinValue
+    return [datetime]::TryParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture,
+        [Globalization.DateTimeStyles]::None, [ref]$at) -and $at.AddSeconds(1) -gt $Started
+}
+
+function Test-LinuxSteamReady {
+    foreach ($base in $HOME, (Join-Path $HOME 'snap/steam/common')) {
+        $pidFile = Join-Path $base '.steam/steam.pid'
+        $steamId = 0
+        if (-not [int]::TryParse((Get-Content -LiteralPath $pidFile -Raw -ErrorAction SilentlyContinue), [ref]$steamId)) { continue }
+        $process = Get-Process -Id $steamId -ErrorAction SilentlyContinue
+        if ($process.ProcessName -ne 'steam') { continue }
+        $log = Join-Path $base '.steam/steam/logs/connection_log.txt'
+        if (Test-SteamConnection $log $process.StartTime) { return $true }
+    }
+    return $false
+}
+
 # the Portal 2 folder: $env:P2SR_GAME_ROOT, else the Steam library that has
 # it. Only reads Steam's files.
 function Find-GameRoot {
@@ -66,7 +96,7 @@ function Find-GameRoot {
     $steams = if ($onWindows) {
         @((Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue).SteamPath, 'C:/Program Files (x86)/Steam')
     } else {
-        @((Join-Path $HOME '.local/share/Steam'), (Join-Path $HOME '.steam/steam'))
+        Get-LinuxSteamRoots
     }
     foreach ($steam in @($steams | Where-Object { $_ })) {
         $libraries = @($steam)
@@ -135,7 +165,7 @@ function Wait-NoOtherGame([int]$TimeoutSeconds = 900, [int]$Beside = 0) {
 function Wait-SteamReady([int]$TimeoutSeconds = 180) {
     $running = { [bool](Get-Process -Name 'steam' -ErrorAction SilentlyContinue) }
     $signedIn = {
-        if (-not $onWindows) { return $true }
+        if (-not $onWindows) { return Test-LinuxSteamReady }
         $active = Get-ItemProperty 'HKCU:\Software\Valve\Steam\ActiveProcess' -ErrorAction SilentlyContinue
         return [bool]($active -and $active.ActiveUser)
     }
@@ -158,6 +188,7 @@ function Wait-SteamReady([int]$TimeoutSeconds = 180) {
     # a Steam that just started keeps loading for a while after sign-in; a game
     # started too early asks it to start the game again.
     Start-Sleep -Seconds 10
+    if (-not ((& $running) -and (& $signedIn))) { throw 'Steam exited or signed out while starting. Sign in and try again.' }
 }
 
 # the settings a background game's user data folder starts with, where they
@@ -302,8 +333,10 @@ function Start-GameProcess([string]$GameRoot, [string]$Boot, [string[]]$Argument
     # Steam's scout runtime, the one Portal 2 runs in. Steam has moved it into
     # the SteamLinuxRuntime tool; its old place is now a stub that runs the
     # game on the host's libraries.
-    $runtime = @((Join-Path $HOME '.local/share/Steam/steamapps/common/SteamLinuxRuntime/steam-runtime/run.sh'),
-        (Join-Path $HOME '.local/share/Steam/ubuntu12_32/steam-runtime/run.sh')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $runtime = Get-LinuxSteamRoots | ForEach-Object {
+        Join-Path $_ 'steamapps/common/SteamLinuxRuntime/steam-runtime/run.sh'
+        Join-Path $_ 'ubuntu12_32/steam-runtime/run.sh'
+    } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $runtime) { Remove-TestProfile $Job; throw "Steam's Linux runtime (SteamLinuxRuntime) isn't installed; install it in Steam." }
     $command = @($runtime, (Join-Path $GameRoot 'portal2.sh'), '-game', $profileFolder, '-novid', '-condebug', '-nosound',
         '-windowed', '-w', '640', '-h', '360') + $(if ($HoldMouse) { @() } else { @('-nomousegrab') }) + $ArgumentList
