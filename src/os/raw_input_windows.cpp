@@ -555,4 +555,8 @@ namespace p2sr::os {
 
 		return nullptr;
 	}
+
+	const char* sdl_cursor_state( ) noexcept {
+		return "";
+	}
 }

@@ -20,11 +20,13 @@ namespace p2sr {
 	namespace sdk {
 		class IBaseClientDLL;
 		class IInputStackSystem;
+		class IInputSystem;
+		class ISurface;
 	}
 
 	// menu_cursor: the OS cursor in the client's menus (docs/re/frontend.md). the topmost enabled context of the game's
-	// input stack decides whether the cursor shows and the mouse is captured, so this puts one of its own on top, with
-	// a visible cursor and a free mouse, enabled only while a client screen is open.
+	// input stack decides about the cursor and the mouse, so this puts one of its own on top, enabled while a client
+	// screen is open. on Linux that stack reaches nothing, and the launcher is told instead.
 	class MenuCursor {
 	public:
 		// whether a client screen takes mouse input, asked once a frame.
@@ -59,6 +61,9 @@ namespace p2sr {
 		// puts our context on the stack. false, with the problem set, when it can't, and then this stays off.
 		bool connect( ) noexcept;
 
+		// Linux: what tells the launcher, and the game's menus. false, with the problem set, without them.
+		bool connect_launcher( ) noexcept;
+
 		// hands the mouse to the client's screens, or back to the game.
 		void enable( bool enabled ) noexcept;
 
@@ -70,6 +75,10 @@ namespace p2sr {
 		sdk::IInputStackSystem* m_input_stack{ };
 		sdk::IBaseClientDLL*    m_client{ };
 		void*                   m_input_context{ };
+
+		// Linux only, null on Windows.
+		sdk::IInputSystem* m_input_system{ };
+		sdk::ISurface*     m_surface{ };
 
 		const char* m_problem{ };
 		bool        m_shown{ };

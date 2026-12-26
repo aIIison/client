@@ -51,6 +51,9 @@ param(
     # practice mode (sv_cheats is on there) and waits for its level_start.
     # up to six fast runs go beside each other; any other run goes alone.
     [switch]$Fast,
+    # Linux: let the game hold the mouse of its own headless display, as a
+    # player's game does (tests/game/menu_cursor.ps1).
+    [switch]$HoldMouse,
     # the default: a desktop of its own that is never shown. Processes the
     # boot binary starts (an updated p2sr.exe, tests/game/auto_update.ps1)
     # stay on it too. Still accepted so older callers keep working.
@@ -140,7 +143,7 @@ $started = $null
 $result = $null
 try {
     try {
-        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop
+        $started = Start-BackgroundGame -GameRoot $Game -Boot $boot -ArgumentList $gameArgs -Job $job -Beside $(if ($Fast) { 6 } else { 0 }) -Environment $gameEnvironment -ProfileFiles $ProfileFiles -SameDesktop:$SameDesktop -HoldMouse:$HoldMouse
     } catch {
         Write-Error $_.Exception.Message -ErrorAction Continue
         exit 2
