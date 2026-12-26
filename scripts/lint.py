@@ -61,7 +61,9 @@ def build_commands(ninja, files):
         path = same_path(os.path.join(command["directory"], command["file"]))
 
         if path in wanted:
-            commands.setdefault(path, {**command, "file": path})
+            # clang can't read MSVC's precompiled header; it reads the header itself instead.
+            arguments = re.sub(r"\s[/-](Yu|Fp)\S+", "", command["command"])
+            commands.setdefault(path, {**command, "command": arguments, "file": path})
 
     return commands
 
