@@ -24,6 +24,11 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · betsruner · Follow the Linux audit into the game
+**Decision:** exercise the client in Portal 2 and fix problems the game checks uncover.
+**Means:** use the hidden game runner with Steam signed in. The server plugin check now uses the Linux test profile
+and a temporary probe (#2042).
+
 ### 2026-12-26 · betsruner · Verify the Linux audit findings against main
 **Decision:** reproduce the reported problems on the current main branch before submitting fixes for review.
 **Means:** the fixes include regression checks where possible. The first, #2022, keeps the build's warning checks on

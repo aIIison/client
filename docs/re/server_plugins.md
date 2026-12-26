@@ -136,13 +136,12 @@ serverplugin_empty (…)` in `p2sr_status`, `Unknown command "empty_version"`, n
 plugin, and no plugin reason on the run badge. The listed file proves LoadPlugins read the vdf
 and reached the call; no run without the block was made.
 
-Linux (#942), one hidden run of `tests/game/plugin_block.cfg` in WSL (Ubuntu 24.04, Xvfb,
-Steam signed in, muted, `-ip 127.0.0.1`, no file transfers), Portal 2 build 27196539. Linux runs
-have no test profile of their own yet (#868), so the run used a hand-made profile under `/tmp`
-(a `gameinfo.txt` mounting the game's folders by absolute path) holding
-`addons/p2sr_test_plugin.vdf`. Linux ships no `serverplugin_empty`, so the vdf named a test
-plugin built for the run, whose constructor writes a marker file when the module is opened. The
-game's console showed the client's line for that file and `server plugins: blocked 1:
-p2sr_test_plugin (…)` in `p2sr_status`, the run badge had no plugin reason, and the marker was
-never written: the module was never opened. The client was built with g++ 10 for that run (WSL
-has no clang); CI builds and tests it with clang.
+Linux (#942, #2042), Ubuntu 26.04, Steam signed in, a hidden Xvfb display and software Vulkan.
+`pwsh tests/game/plugin_block.ps1` now uses the same temporary profile as other Linux tests.
+Linux ships no `serverplugin_empty`, so the test compiles a 32-bit module in its own temporary
+folder. Its constructor leaves a marker beside the source copy if the module opens, even if the
+engine then rejects it. A separate load outside the game confirmed the marker works.
+
+In the game the console named the probe as blocked, `p2sr_status` listed exactly one blocked
+plugin (`p2sr_test_plugin`), the badge had no plugin reason and no marker appeared. This matches
+the earlier WSL run with a hand-made profile.
