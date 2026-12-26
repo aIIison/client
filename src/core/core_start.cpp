@@ -1,6 +1,8 @@
 #include "core_start.h"
 
 #include "client.h"
+#include "client/coop_part.h"
+#include "client/game_part.h"
 #include "clock.h"
 #include "loading/instant_launch.h"
 #include "loading/resume.h"
