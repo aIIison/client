@@ -400,7 +400,17 @@ namespace p2sr::tests {
 			body.set( 2, "m_hGroundEntity", -1 );
 			body.play( sets_off_on + 6, plays_on + 100 );
 
+			// a pair of its own that goes meanwhile, and that it makes again, is kept for them all the same.
+			fall_rig_t pair( kept_run( thing_kind_t::portals ) );
+			pair.play( 1000, sets_off_on );
+			pair.m_blocks                  = false;
+			pair.m_entities[ 22 ].m_placed = false;
+			pair.play( sets_off_on + 1, sets_off_on + 5 );
+			pair.m_entities[ 22 ].m_placed = true;
+			pair.play( sets_off_on + 6, plays_on + 100 );
+
 			return expect( rig.m_ended, "it forgets a portal that was there on its way" ) &&
+			       expect( !pair.m_ended && pair.m_replay.track( ) == 685.0, "it doesn't keep a pair that went" ) &&
 			       expect( !body.m_ended && body.m_replay.track( ) == 685.0, "a touch of it on its way counts for its run" );
 		}
 
