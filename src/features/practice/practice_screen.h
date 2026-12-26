@@ -10,7 +10,6 @@
 #include "robot.h"
 #include "ui.h"
 #include "ui_bind.h"
-#include "menus/return_watch.h"
 #include "menus/screen_shared.h"
 #include "takeover_card.h"
 
@@ -129,10 +128,6 @@ namespace p2sr::practice {
 		// session started here comes back to its chamber list.
 		bool open_at( const char* map );
 
-		// open_at once the game is at its menu, a frame after the main menu
-		// opened there so it sits above it, for a client that is
-		// leaving the map; a map starting first drops it. false without events.
-		bool open_after_leaving( const char* map );
 		void close( );
 		bool showing( ) const noexcept {
 			return m_open;
@@ -252,7 +247,6 @@ namespace p2sr::practice {
 		void edit_triggers( );
 
 		void on_frame( const frame_event_t& event );
-		void on_returned( );
 
 		sources_t        m_sources{ };
 		ui_model_t       m_model{ invalid_model };
@@ -265,10 +259,6 @@ namespace p2sr::practice {
 		setting_id_t m_challenge_setting{ invalid_setting };
 		setting_id_t m_with_partner_setting{ invalid_setting };
 		bool         m_prefer_partner{ };  // the start choice the player made, kept while the partner can't be chosen
-
-		// open_after_leaving.
-		ReturnWatch m_return;
-		char        m_return_map[ 48 ]{ };
 
 		// bound values: the chapter tabs and the chapter's maps.
 		std::array< map_row_t, max_rows >                  m_rows{ };

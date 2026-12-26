@@ -82,6 +82,7 @@ namespace p2sr {
 		sources.m_pb        = menus_callback< &MenusPart::workshop_pb >;
 		sources.m_find_file = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::file >;
 		sources.m_play      = menus_callback< &MenusPart::play_workshop_map >;
+		sources.m_paused    = menus_callback< &MenusPart::over_pause >;
 
 		// deleting them.
 		sources.m_ours        = menus_callback< &MenusPart::m_workshop_here, &workshop::LocalMaps::ours >;
@@ -205,6 +206,9 @@ namespace p2sr {
 	}
 
 	bool MenusPart::play_workshop_map( const char* map ) {
+		if( m_client->game_state( ).m_map[ 0 ] )
+			return change_workshop_map( map );
+
 		play_in_run_mode( );
 
 		// a download that ends now doesn't make room with it.
@@ -216,6 +220,43 @@ namespace p2sr {
 			return true;
 
 		return start_checked( menus_callback< &MenusPart::start_workshop_map >, map );
+	}
+
+	// from the pause menu of a map: in its session and mode, as Select chamber's official ones.
+	bool MenusPart::change_workshop_map( const char* map ) {
+		if( const char* const problem = change_problem( map ) ) {
+			m_workshop_page.warn( problem );
+			return true;
+		}
+
+		m_workshop_download.played( map );
+
+		return start_checked( menus_callback< &MenusPart::start_next_workshop_map >, map );
+	}
+
+	// why the map can't start in this session; null when it can.
+	const char* MenusPart::change_problem( const char* map ) const {
+		const bool for_two = coop_map( map );
+
+		if( !online_host( ) ) {
+			const bool alone = m_client->game_state( ).m_coop_role == coop_role_t::none;
+			return for_two && alone ? "That map is for two: start it from the main menu, where you can pick your partner" : nullptr;
+		}
+
+		if( !for_two )
+			return "That map is for one player: leave the session to play it";
+
+		// it starts for both only when the partner has it too.
+		switch( m_client->coop( ).m_workshop_partner.partner_has( workshop::map_number( map ) ) ) {
+		case coop::partner_map_t::unknown:
+			return "Asking whether your partner has that map: press Play again in a moment";
+		case coop::partner_map_t::missing:
+			return "Your partner doesn't have that map yet: start it from the coop lobby";
+		case coop::partner_map_t::no_client:
+			return "Your partner plays without this client: start that map from the coop lobby";
+		default:
+			return nullptr;
+		}
 	}
 
 	// a map for two starts in split screen; with a partner, the coop lobby starts it.

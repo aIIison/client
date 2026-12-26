@@ -139,8 +139,8 @@ namespace p2sr::tests {
 			// a run's timer is going in Run mode.
 			bool m_run{ };
 
-			// the session started from the Practice screen.
-			bool m_practice{ };
+			// the map is one of the Workshop page's.
+			bool m_workshop{ };
 
 			// what the restart key would do, set before start( ); null: Restart goes by the map alone.
 			const restart::reset_plan_t* m_plan{ };
@@ -207,11 +207,11 @@ namespace p2sr::tests {
 		}
 
 		const char* picker_answer( void* context ) {
-			return static_cast< const log_t* >( context )->m_practice ? "Practice screen" : nullptr;
+			return static_cast< const log_t* >( context )->m_workshop ? "Workshop page" : nullptr;
 		}
 
-		bool back_to_picker_action( void* context ) {
-			return log_action( context, "practice" );
+		bool open_picker_action( void* context ) {
+			return log_action( context, "page" );
 		}
 
 		void clicked_action( void* context ) {
@@ -277,7 +277,7 @@ namespace p2sr::tests {
 				actions.m_run_going        = &run_going_answer;
 				actions.m_session_settings = &session_settings_action;
 				actions.m_picker           = &picker_answer;
-				actions.m_back_to_picker   = &back_to_picker_action;
+				actions.m_open_picker      = &open_picker_action;
 				actions.m_clicked          = &clicked_action;
 				actions.m_panel_showing    = &panel_showing_answer;
 				actions.m_restart_plan     = m_log.m_plan ? &restart_plan_answer : nullptr;
@@ -648,7 +648,7 @@ namespace p2sr::tests {
 		}
 
 		// a switch drops the question Restart asked, and leaves a chamber list that is open as it is, even where Select
-		// chamber goes back to the Practice screen from now on.
+		// chamber opens the Workshop page from now on.
 		bool test_switch_in_open_menu( ) {
 			rig_t rig;
 
@@ -665,7 +665,7 @@ namespace p2sr::tests {
 			// with the list open.
 			screen.activate( pause::entry_t::select_chamber );
 			const std::int32_t picked = screen.picked( );
-			rig.m_log.m_practice      = true;
+			rig.m_log.m_workshop      = true;
 			switch_to( rig, run_mode_t::run, run_plan );
 			const bool listed = screen.picking( ) && screen.picked( ) == picked && !screen.to_picker( );
 
@@ -777,31 +777,29 @@ namespace p2sr::tests {
 			return focused && listed && stepped && refused && back && chapter && loaded;
 		}
 
-		// in a session started from the Practice screen, Select
-		// chamber says so and goes back there in place of the list; without
-		// it, or false, the list as before.
-		bool test_screen_select_practice( ) {
-			// a session started from Practice.
+		// on a workshop map Select chamber opens the Workshop page over the menu, in place of the list.
+		bool test_screen_select_workshop( ) {
 			rig_t rig;
 
 			if( !rig.start( ) )
 				return false;
 
 			pause::PauseScreen& screen = rig.m_screen;
-			rig.m_log.m_practice       = true;
+			rig.m_log.m_workshop       = true;
 			screen.open( );
 			const bool noted = screen.to_picker( ) &&
-			                   text_is( screen.view( ).m_select_note, "Back to the Practice screen" );
+			                   text_is( screen.view( ).m_select_note, "Another map from the Workshop page" );
 			screen.activate( pause::entry_t::select_chamber );
-			const bool back = !screen.showing( ) && !screen.picking( ) && rig.m_log.m_log == "practice;";
+			const bool over_menu = screen.showing( ) && !screen.picking( ) && rig.m_log.m_log == "page;";
 
-			rig.m_log.m_practice = false;
+			rig.m_log.m_workshop = false;
+			screen.close( );
 			screen.open( );
 			screen.activate( pause::entry_t::select_chamber );
-			const bool listed = !screen.to_picker( ) && screen.picking( ) && rig.m_log.m_log == "practice;";
+			const bool listed = !screen.to_picker( ) && screen.picking( ) && rig.m_log.m_log == "page;";
 
 			screen.remove( );
-			return noted && back && listed;
+			return noted && over_menu && listed;
 		}
 
 		// coop: the host's list holds the coop courses only, and the pick
@@ -1449,7 +1447,7 @@ namespace p2sr::tests {
 		    { "pause mode switch in the open menu", &test_switch_in_open_menu },
 		    { "pause select chamber per session", &test_chamber_select },
 		    { "pause select chamber in single player", &test_screen_select_single_player },
-		    { "pause select chamber in a practice session", &test_screen_select_practice },
+		    { "pause select chamber on a workshop map", &test_screen_select_workshop },
 		    { "pause select chamber in coop", &test_screen_select_coop },
 		    { "pause select chamber panel", &test_screen_select_panel },
 		    { "pause select chamber panel keys", &test_screen_select_panel_keys },

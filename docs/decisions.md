@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-26 · maintainer · Select chamber never leaves the map
+**Decision:** the pause menu's Select chamber works everywhere as it does in challenge mode: the next map is picked over
+the paused one. It no longer leaves for the Practice screen or the Workshop page, as it did since 2026-12-10.
+**Means:** [#2002](https://github.com/aIIison/client/issues/2002): in Practice the menu has its own
+chamber list, and a workshop map gets the Workshop page over the pause menu. The pick loads in the same session and mode.
+A map for two needs a coop session: alone it still starts from the main menu, where the partner is picked. The panels at a
+map's end still go back to the Practice screen and the Workshop page.
+
 ### 2026-12-26 · maintainer · A host swap is one loading screen
 **Decision:** once both players press Swap host, the same map loads again in the same mode, with the hosts swapped.
 Neither player sees the steps in between, only the loading screen, and nobody has to press Start.
