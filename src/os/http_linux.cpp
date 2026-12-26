@@ -18,7 +18,6 @@ namespace p2sr::os {
 		using curl_handle_t = void;
 		using curl_list_t   = void;
 		using curl_code_t   = int;
-		using curl_off_t    = std::int64_t;
 
 		constexpr long curl_global_default{ 3 };
 		constexpr int  curlopt_writedata{ 10001 };
@@ -37,18 +36,19 @@ namespace p2sr::os {
 		constexpr int  curlopt_nosignal{ 99 };
 		constexpr int  curlopt_accept_encoding{ 10102 };
 		constexpr int  curlopt_connecttimeout_ms{ 156 };
-		constexpr int  curlopt_xferinfodata{ 10057 };
+		constexpr int  curlopt_progressdata{ 10057 };
 		constexpr int  curlopt_writefunction{ 20011 };
 		constexpr int  curlopt_headerfunction{ 20079 };
-		constexpr int  curlopt_xferinfofunction{ 20219 };
-		constexpr int  curlinfo_response_code{ 0x200000 + 2 };
-		constexpr int  curle_ok{ 0 };
-		constexpr int  curle_operation_timedout{ 28 };
-		constexpr int  curle_aborted_by_callback{ 42 };
+		// The Steam Runtime's libcurl 7.22 predates XFERINFOFUNCTION. Its progress callback also works on newer versions.
+		constexpr int curlopt_progressfunction{ 20056 };
+		constexpr int curlinfo_response_code{ 0x200000 + 2 };
+		constexpr int curle_ok{ 0 };
+		constexpr int curle_operation_timedout{ 28 };
+		constexpr int curle_aborted_by_callback{ 42 };
 
 		using write_fn_t    = std::size_t ( * )( char* data, std::size_t size, std::size_t count, void* context );
-		using xferinfo_fn_t = int ( * )( void* context, curl_off_t download_total, curl_off_t downloaded,
-		                                 curl_off_t upload_total, curl_off_t uploaded );
+		using progress_fn_t = int ( * )( void* context, double download_total, double downloaded,
+		                                 double upload_total, double uploaded );
 
 		struct curl_api_t {
 			curl_code_t ( *m_global_init )( long flags );
@@ -189,7 +189,7 @@ namespace p2sr::os {
 			return length;
 		}
 
-		int on_progress( void* context, curl_off_t download_total, curl_off_t downloaded, curl_off_t, curl_off_t ) {
+		int on_progress( void* context, double download_total, double downloaded, double, double ) {
 			auto*                 transfer = static_cast< transfer_t* >( context );
 			const http_request_t& request  = *transfer->m_request;
 
@@ -258,8 +258,8 @@ namespace p2sr::os {
 			g_curl.m_easy_setopt( handle, curlopt_headerfunction, static_cast< write_fn_t >( on_header ) );
 			g_curl.m_easy_setopt( handle, curlopt_headerdata, &transfer );
 			g_curl.m_easy_setopt( handle, curlopt_noprogress, 0L );
-			g_curl.m_easy_setopt( handle, curlopt_xferinfofunction, static_cast< xferinfo_fn_t >( on_progress ) );
-			g_curl.m_easy_setopt( handle, curlopt_xferinfodata, &transfer );
+			g_curl.m_easy_setopt( handle, curlopt_progressfunction, static_cast< progress_fn_t >( on_progress ) );
+			g_curl.m_easy_setopt( handle, curlopt_progressdata, &transfer );
 
 			if( headers )
 				g_curl.m_easy_setopt( handle, curlopt_httpheader, headers );
