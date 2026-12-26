@@ -1,5 +1,7 @@
 #pragma once
 
+#include "rush.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -65,17 +67,16 @@ namespace p2sr {
 			if( !waits( tick ) )
 				return 0;
 
-			return m_until == later ? 1 : std::clamp( m_until - tick - single_ticks, 1, hurried_ticks );
+			return m_until == later ? 1 : std::clamp( m_until - tick - single_ticks, 1, Rush::frame_ticks );
 		}
 
-		// the game may run faster while a frame of that many ticks can't run past it.
-		bool hurries( std::int32_t tick, std::int32_t frame_ticks ) const noexcept {
-			return waits( tick ) && m_until != later && m_until - tick > frame_ticks;
+		// its frames run more than one tick.
+		bool hurries( std::int32_t tick ) const noexcept {
+			return waits( tick ) && m_until != later && m_until - tick > single_ticks;
 		}
 
 	private:
-		// what a frame runs at Rush's speed at 60 frames a second, and the last ticks that come one at a time.
-		static constexpr std::int32_t hurried_ticks{ 10 };
+		// the last ticks, which come one at a time.
 		static constexpr std::int32_t single_ticks{ 12 };
 
 		// later than any tick.

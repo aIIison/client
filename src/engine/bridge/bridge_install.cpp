@@ -225,7 +225,7 @@ namespace p2sr {
 			add_problem( problem );
 
 		// what the client rushes is silent, a demo's skip too.
-		if( !m_rush.install( ) )
+		if( !m_rush.install( m_interfaces.engine_sound( ) ) )
 			add_problem( "engine bridge: the game's sound mixer isn't known on this build; what the client rushes is "
 			             "heard: the wait for a run's start, the way to a takeover's point and a demo's skips" );
 

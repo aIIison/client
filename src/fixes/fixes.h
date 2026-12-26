@@ -1,6 +1,6 @@
 #pragma once
 
-#include "assets/mixer_mute.h"
+#include "bridge/rush.h"
 #include "console_commands.h"
 #include "events.h"
 #include "feature_table.h"
@@ -120,8 +120,8 @@ namespace p2sr {
 			// the client's frame trace (p2sr_trace), which the shadow cache adds its work to. may be null.
 			FrameMetrics* m_metrics;
 
-			// the bridge's mute of the engine's mixer, for dialogue_mute.
-			MixerMute* m_mixer_mute;
+			// the bridge's: its mute of the engine's mixer is dialogue_mute's too. may be null.
+			Rush* m_rush;
 
 			// says whether a load runs. may be null.
 			LoadHooks* m_load_hooks;

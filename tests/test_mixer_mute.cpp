@@ -5,9 +5,11 @@
 #include "demo_player.h"
 #include "engine/sound.h"
 #include "linux_build.h"
+#include "ticks.h"
 #include "fixes_test_support.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -326,8 +328,10 @@ namespace p2sr::tests {
 				return { &m_timescale, &m_frame, &m_cheats };
 			}
 
+			// at half speed the ticks of a rushed frame take twice their time. the speed itself stays the player's.
 			bool fast( ) const {
-				return m_timescale.m_fValue == Rush::speed && m_cheats.m_nValue == 1;
+				const float ticks = m_frame.m_fValue * m_timescale.m_fValue / default_interval_per_tick;
+				return std::lround( ticks ) == Rush::frame_ticks && m_timescale.m_fValue == 0.5f && m_cheats.m_nValue == 1;
 			}
 
 			bool own( ) const {
@@ -352,7 +356,7 @@ namespace p2sr::tests {
 			if( !speed.fast( ) )
 				return false;
 
-			// the end of the wait goes by at the game's own speed, but the rush isn't over.
+			// the end of the wait goes by as the game's own frames do, but the rush isn't over.
 			rush.wait_for_run( { false, true, false } );
 			if( !speed.own( ) || !rush.goes( rush_t::takeover ) )
 				return false;
@@ -366,7 +370,7 @@ namespace p2sr::tests {
 			return speed.own( );
 		}
 
-		// a start that is held back goes by steps, not at a higher speed, and the last ticks of its wait are silent too. a
+		// a start that is held back goes by its own steps, and the last ticks of its wait are silent too. a
 		// wait that was never rushed is heard.
 		bool test_rush_held_start( ) {
 			speed_t speed;
@@ -410,13 +414,16 @@ namespace p2sr::tests {
 			if( speed.m_frame.m_fValue <= 0.0f || speed.m_frame.m_fValue > 0.001f )
 				return false;
 
-			rush.set( rush_t::takeover, false );
+			// the frame after it hurries again.
 			rush.frame( DemoPlayer{ } );
+			if( !speed.fast( ) )
+				return false;
 
+			rush.set( rush_t::takeover, false );
 			return speed.own( );
 		}
 
-		// a demo's skip needs no speed and ends by itself; a speed set meanwhile stays; removed, all of it ends.
+		// a demo's skip needs no speed and ends by itself; what is set meanwhile stays; removed, all of it ends.
 		bool test_rush_ends( ) {
 			speed_t speed;
 			Rush    rush;
@@ -430,15 +437,15 @@ namespace p2sr::tests {
 			if( !skips || rush.goes( rush_t::demo_skip ) )
 				return false;
 
-			// the player's own speed.
+			// the player's own frame time.
 			rush.set( rush_t::takeover, true );
-			speed.m_timescale.m_fValue = 2.0f;
+			speed.m_frame.m_fValue = 2.0f;
 			rush.set( rush_t::takeover, false );
 
-			if( speed.m_timescale.m_fValue != 2.0f || speed.m_cheats.m_nValue != 0 )
+			if( speed.m_frame.m_fValue != 2.0f || speed.m_cheats.m_nValue != 0 )
 				return false;
 
-			speed.m_timescale.m_fValue = 0.5f;
+			speed.m_frame.m_fValue = 0.0f;
 			rush.wait_for_run( { false, true, true } );
 			rush.remove( );
 

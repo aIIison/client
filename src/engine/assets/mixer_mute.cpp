@@ -16,6 +16,11 @@ namespace p2sr {
 		constexpr float        back_seconds{ 0.3f };
 		constexpr std::int64_t piece_samples{ 1024 };
 
+		// a sound this long is music or ambience, which goes on after a rush.
+		constexpr float long_seconds{ 10.0f };
+
+		constexpr std::size_t max_sound_name{ 512 };
+
 		// where a channel keeps the volumes to lower, and how many they are.
 		struct volume_range_t {
 			float*      m_first;
@@ -158,8 +163,9 @@ namespace p2sr {
 		remove( );
 	}
 
-	bool MixerMute::install( ) {
+	bool MixerMute::install( sdk::IEngineSound* sound ) {
 		remove( );
+		m_sound = sound;
 
 		// the two functions, and the lookup of a group by name.
 		const auto paint = &sdk::PaintChannelList;
@@ -213,11 +219,15 @@ namespace p2sr {
 		if( !installed( ) || rushes == m_rushes )
 			return;
 
+		if( m_sound )
+			( rushes ? m_last_heard : m_last_rushed ) = m_sound->GetGuidForLastSoundEmitted( );
+
 		m_mixer.lock( );
 		m_rushes = rushes;
 
 		if( rushes ) {
 			m_rush_fades = true;
+			m_stopped    = 0;
 			m_back.store( false, std::memory_order_relaxed );
 			m_fade.begin( );
 		}
@@ -231,7 +241,46 @@ namespace p2sr {
 		m_mixer.unlock( );
 	}
 
+	void MixerMute::stop_rushed( ) {
+		struct sound_t {
+			int             m_guid;
+			sdk::CSfxTable* m_sfx;
+		};
+
+		std::array< sound_t, sdk::max_channels > rushed;
+		std::size_t                              count = 0;
+
+		// stopping one changes the list, so they are gathered first.
+		m_mixer.lock( );
+		for( int position = 0; position < *m_mixer.m_active_count && count < rushed.size( ); ++position ) {
+			const sdk::channel_t& channel = m_mixer.m_channels[ m_mixer.m_active_list[ position ] ];
+			if( channel.sfx && channel.guid > m_last_heard && channel.guid <= m_last_rushed )
+				rushed[ count++ ] = { channel.guid, channel.sfx };
+		}
+		m_mixer.unlock( );
+
+		for( std::size_t index = 0; index < count; ++index ) {
+			if( goes_on( *rushed[ index ].m_sfx ) )
+				continue;
+
+			m_sound->StopSoundByGuid( rushed[ index ].m_guid, true );
+			++m_stopped;
+		}
+	}
+
+	bool MixerMute::goes_on( sdk::CSfxTable& sfx ) const {
+		char              buffer[ max_sound_name ];
+		const char* const name = sfx.getname( buffer, static_cast< int >( sizeof( buffer ) ) );
+
+		return sfx.ui_sound( ) || !name || m_sound->IsLoopingSound( name ) ||
+		       m_sound->GetSoundDuration( name ) > long_seconds;
+	}
+
 	bool MixerMute::sound_came_back( ) {
+		// until it is back, as the last ones may only start now.
+		if( m_sound && m_rush_fades && !m_rushes )
+			stop_rushed( );
+
 		if( !m_rush_fades || !m_back.load( std::memory_order_relaxed ) )
 			return false;
 

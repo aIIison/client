@@ -23,12 +23,18 @@ namespace p2sr::sdk {
 		static constexpr int PITCH_NORM{ 100 };
 
 		union {
-			Virtual< void( bool clear_buffer ), 9 > StopAllSounds;
+			Virtual< bool( const char* sample ), 3 >  IsLoopingSound;
+			Virtual< float( const char* sample ), 4 > GetSoundDuration;
+			Virtual< void( bool clear_buffer ), 9 >   StopAllSounds;
 
 			// plays a file under sound/ ("ui/menu_focus.wav") on the local player, not placed in the world, as the
 			// stock menus do. it is never sent to a server or written into a demo, and follows the game's master
 			// volume.
 			Virtual< void( const char* sample, float volume, int pitch, int flags, float sound_time ), 12 > EmitAmbientSound;
+
+			// each sound that starts gets the next number.
+			Virtual< int( ), 14 >                             GetGuidForLastSoundEmitted;
+			Virtual< void( int guid, bool force_sync ), 16 > StopSoundByGuid;
 		};
 	};
 	static_assert( sizeof( IEngineSound ) == 1, "nothing may stand before a Virtual" );
@@ -183,7 +189,8 @@ namespace p2sr::sdk {
 		static constexpr std::size_t volume_count{ 24 };
 		static constexpr std::size_t mixgroup_count{ 8 };
 
-		std::uint8_t m_unknown_00[ 0x8 ];
+		int          guid;  // the number of its sound
+		std::uint8_t m_unknown_04[ 0x4 ];
 		CSfxTable*   sfx;  // null while the channel is free
 		std::uint8_t m_unknown_0c[ 0xc ];
 		float        m_volumes[ volume_count ];  // what the mixer paints with: the targets, then the current ones
@@ -194,6 +201,7 @@ namespace p2sr::sdk {
 		std::uint8_t m_unknown_e4[ 0x68 ];
 	};
 
+	static_assert( offsetof( channel_t, guid ) == 0x0, "channel_t ABI changed" );
 	static_assert( offsetof( channel_t, sfx ) == 0x8, "channel_t ABI changed" );
 	static_assert( offsetof( channel_t, m_volumes ) == 0x18, "channel_t ABI changed" );
 	static_assert( offsetof( channel_t, m_mixgroups ) == 0xbc, "channel_t ABI changed" );

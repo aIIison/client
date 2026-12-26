@@ -622,7 +622,7 @@ namespace p2sr {
 		m_player_model.hide( );
 
 		// a savestate never has the wait's speed.
-		if( !m_start_hold.hurries( current_tick( ), hurried_frame_ticks( ) ) )
+		if( !m_start_hold.hurries( current_tick( ) ) )
 			m_rush.wait_for_run( { m_start_hold.held( ), m_run_start.waits( ), false } );
 
 		// an instant restart: the level ends a few frames before the load, so its demo is closed by then.
