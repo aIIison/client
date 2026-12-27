@@ -318,6 +318,13 @@ foreach ($name in $restarted) {
                 ([int]$matches[1] + [int]$matches[2] - [int]$matches[3]) % 60 -notin 39..42
             })
         if ($cut.Count) { Write-Host "FAIL: the startup film ended early: $($cut -join '; ')"; $failures++ }
+
+        # a restart's says what it changes, a plain start's has nothing to say. the last one may not have come to its line.
+        $texts = @($shown | ForEach-Object { if ($_ -match 'with its text') { 'restart' } else { 'start' } }) -join ', '
+        $right = if ($BackToRuns) { 'start, restart, restart' } else { 'start, restart, start' }
+        if ($shown.Count -lt 2 -or -not $right.StartsWith($texts)) {
+            Write-Host "FAIL: the startup film had its text as in: $texts"; $failures++
+        }
     } elseif (-not $missing.Count -and $bar -ge 13) {
         Write-Host "ok: ${name}: the cover showed, and the boot screen's bar went on from it at $bar%"
     } else {

@@ -2,6 +2,7 @@
 # list every file explicitly; *_windows.cpp / *_linux.cpp are picked per OS.
 list(APPEND P2SR_LIBRARY_SOURCES
   src/ui/render/ui_image.cpp
+  src/ui/render/ui_blur.cpp
   src/ui/render/ui_jpeg.cpp
   src/ui/render/ui_png.cpp
   src/ui/render/ui_images.cpp

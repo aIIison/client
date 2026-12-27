@@ -1,5 +1,6 @@
 #pragma once
 
+#include "caption.h"
 #include "player_windows.h"
 #include "windows_headers.h"
 
@@ -8,6 +9,7 @@
 #include <dxgi1_3.h>
 
 #include <cstdint>
+#include <future>
 #include <string>
 
 // the film's window: right over the game's, or where that will be, and see-through where the film is.
@@ -15,6 +17,8 @@ namespace p2sr::splash {
 	struct window_options_t {
 		std::wstring m_place_file;  // where the game's window was, for the next start
 		DWORD        m_game{ };     // the game's process
+		std::string  m_caption;     // a line of text low on the film, or empty
+		std::string  m_font_file;   // for that
 	};
 
 	class Window {
@@ -38,11 +42,12 @@ namespace p2sr::splash {
 
 		// for the log.
 		struct numbers_t {
-			std::int32_t m_shown{ };     // pictures that were on screen
-			std::int32_t m_skipped{ };   // and ones that never were, as the one after them was due
-			std::int32_t m_left{ };      // the picture it began to leave with
-			double       m_longest{ };   // the longest time between two draws, in ms
-			bool         m_composed{ };  // Windows paced the drawing
+			std::int32_t m_shown{ };      // pictures that were on screen
+			std::int32_t m_skipped{ };    // and ones that never were, as the one after them was due
+			std::int32_t m_left{ };       // the picture it began to leave with
+			double       m_longest{ };    // the longest time between two draws, in ms
+			bool         m_composed{ };   // Windows paced the drawing
+			bool         m_captioned{ };  // there was a text over it
 		};
 
 		const numbers_t& numbers( ) const noexcept {
@@ -57,6 +62,9 @@ namespace p2sr::splash {
 		void  fit( );
 		void  draw( );
 		void  draw_picture( const picture_t& picture, float shown );
+		void  make_caption( IDCompositionVisual* all );
+		void  place_caption( );
+		void  show_caption( float shown );
 		float opacity( double now ) const;
 
 		// -- where it is --
@@ -95,8 +103,14 @@ namespace p2sr::splash {
 		com_ptr< ID3D11RenderTargetView > m_target;
 		com_ptr< IDCompositionDevice >    m_composition;
 		com_ptr< IDCompositionTarget >    m_composition_target;
-		com_ptr< IDCompositionVisual >    m_visual;
+		com_ptr< IDCompositionVisual >    m_visual;        // the film's
 		HANDLE                            m_next_draw{ };  // signalled when the next picture can be drawn
+
+		// the text: a picture of its own above the film, as sharp as the screen is.
+		com_ptr< IDCompositionVisual >      m_caption;
+		com_ptr< IDCompositionEffectGroup > m_caption_look;
+		std::future< image_t >              m_caption_picture;  // as it is drawn
+		float                               m_caption_shown{ };
 
 		// the clock: when the first picture showed, and the last one that did.
 		double       m_start{ };

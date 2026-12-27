@@ -24,6 +24,14 @@ each one still in force, and rewrites or drops the lines of the decisions it rep
 
 ## New entries
 
+### 2026-12-27 · maintainer · A restart's film says what it changes, and the film follows the master volume
+**Decision:** when a restart switches instant savestates, a line of text over the film says that it enables them for
+practice or disables them for runs. It breathes and stays unobtrusive. The film's sound is scaled by the game's master
+volume.
+**Means:** [#2107](https://github.com/aIIison/client/issues/2107). The client draws the text, so the film stays as it is.
+The screen that a restart shows where the film can't play has the same words. The film keeps its own volume in Settings,
+which is now on top of the game's.
+
 ### 2026-12-27 · maintainer · The startup film holds the start up less
 **Decision:** the film's pictures are final. The time it adds to a start is to get shorter without new ones, one step at a
 time: first by showing the first picture sooner.

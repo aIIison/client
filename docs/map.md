@@ -186,6 +186,10 @@ their loading screen as always.
 3. It ends through a portal into the real picture below it. Until then the game under it is silent, takes no input and a
    level in it is paused.
 
+A restart's film has a line of text low on it that says what the restart changes (`src/splash/caption.cpp`). It isn't in
+the film's file: it is drawn for the window's size, and is gone before the logo comes. The film's own volume is on top of
+the game's master volume.
+
 Its two files, `film.mp4` and `sound.flac`, aren't in the repository. Without them, or where it can't play, the boot
 screen and the restart's cover do its work.
 

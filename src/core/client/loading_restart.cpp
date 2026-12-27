@@ -133,7 +133,8 @@ namespace p2sr {
 	}
 
 	const char* LoadingPart::switching_caption( bool instant ) noexcept {
-		return instant ? "Switching to instant savestates\xE2\x80\xA6" : "Switching to runs\xE2\x80\xA6";
+		return instant ? "Enabling instant savestates for practice\xE2\x80\xA6"
+		               : "Disabling instant savestates for runs\xE2\x80\xA6";
 	}
 
 	// -- the way out --
