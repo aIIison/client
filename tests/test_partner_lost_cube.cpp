@@ -29,7 +29,6 @@ namespace p2sr::tests {
 		constexpr std::int32_t cube{ 33 };
 		constexpr std::int32_t next_cube{ 45 };
 		constexpr std::int32_t button{ 9 };
-		constexpr std::int32_t bridge{ 12 };
 
 		// ---- the run ------------------------------------------------------------------
 
