@@ -224,8 +224,14 @@ for ($at = 0; $at -lt $hub.Count; ++$at) {
 }
 
 Test-Reading 'the hub asked for no achievement' ($hub.Count -gt 0 -and $awards.Count -eq 0) "$($awards.Count) lines $($awards | Select-Object -First 3)"
-Test-Reading 'every statistic was refused' ($requests -gt 0 -and $accepted.Count -eq 0) "$requests asked for, saved: $($accepted -join ', ')"
+Test-Reading 'every statistic was refused' ($hub.Count -gt 0 -and $accepted.Count -eq 0) "$requests asked for, saved: $($accepted -join ', ')"
 Test-Reading 'no map was cleared' ($hub.Count -gt 0 -and $zeros.Count -eq 0) ($zeros -join ', ')
+
+# the marks of a level's start aren't even asked for: the client keeps them back, at each of the two starts.
+$marks = @($hub | Where-Object { $_ -match 'UpdatePlayerTitleData: MP\.complete\.\S+ = ' })
+$kept = @($hub | Where-Object { $_ -match "^\[p2sr\] this level's start saves no finished coop maps \((\d+) kept back\)" })
+Test-Reading 'no finished map was sent' ($hub.Count -gt 0 -and $marks.Count -eq 0) "$($marks.Count) lines"
+Test-Reading 'both starts kept their marks back' ($kept.Count -eq 2) ($kept -join '; ')
 
 # courses 2 and 3 give a taunt at their reveal, which is refused like the rest.
 $taunts = @($hub | Where-Object { $_ -match 'EarnTaunt|mp_earn_taunt|MP\.taunt\.\S+ = ' })

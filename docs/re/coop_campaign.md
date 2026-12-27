@@ -301,8 +301,27 @@ session, and only when all 192 bytes are exactly what the game's marking leaves.
 the console says why. Never use `mp_mark_all_maps_*`, `mp_mark_course_complete`, `erase_mp_progress` or the functions below
 for this: they send `write_stats`, some of them zeros.
 
-**The game's own writes.** `StartRun` sends `MP.complete` = 1 for all 48 maps and `mp_coop_start` at every split-screen level
-start, with or without the client. Without a match session they are refused.
+**The game's own writes.** At every split-screen level start, `StartRun` calls `SetAllMapsComplete`. That marks the list, tells
+the clients with an `MPMapCompleted` message for each map, and sends each player `write_stats` commands with `MP.complete` = 1
+for all 48 maps and `mp_coop_start`. Without a match session matchmaking refuses to save them. With one it would save them all:
+a new session has no cheat mark, and it can open in a Solo Co-op level (an invite, the Steam overlay) or be left over from
+before.
+
+So the client keeps those commands back (`UnsavedMarks`, `src/engine/bridge/unsaved_marks.*`), session or not:
+
+- They all go through `IVEngineServer::ClientCommandKeyValues`, slot 135 (engine.dll `0x10140bf0`, engine.so `0x588a80`). The
+  engine owns the command: it puts it into a message whose destructor frees it (`0x101cb640`; `0x27c470`). A command that is kept
+  back is freed the same way, through `IKeyValuesSystem` slot 2. Its values are numbers, without text of their own.
+- Only while `StartRun` runs, and only a `write_stats` whose values are all `MP.complete.*`. One with others too, which
+  the game doesn't send, goes through whole with a line in the console. The console commands, the progress reset and
+  a map that the players really finish go through as before.
+- The list and the messages stay as they are, as the hub needs both. The client's copy (`+0x19b5`, filled from the title data
+  and then only by those messages, client.so `0x877b90`) is what the hub's level screens show (`0xd57840`, `0xd5a2b0`), and
+  `coop_lobby_select_level` goes no further than the first map that isn't in it (`0x8782b0`). Without the messages, a player who
+  hasn't finished coop would find those levels locked in Solo Co-op.
+
+If the slot can't be hooked, everything stays as in the stock game, `p2sr_status` says so, and
+`EngineBridge::marks_unsaved( )` is false.
 
 `p2sr_debug_finished_courses <-1|0-4>` calls the setter (Practice mode alone), and `p2sr_coop_lobby saved` prints the saved
 coop maps and taunts of this player without writing them. `tests/test_finished_courses.cpp` checks the lists with copies of

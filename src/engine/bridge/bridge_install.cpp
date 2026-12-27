@@ -11,6 +11,7 @@
 #include "server/challenge_mode.h"
 #include "server/game_rules.h"
 #include "server/global_state.h"
+#include "vstdlib/key_values_system.h"
 
 // putting the bridge into the running game, on the game thread, and taking it
 // out again. a part that can't be installed adds its line to p2sr_status and
@@ -436,6 +437,11 @@ namespace p2sr {
 		if( !m_StartRun.install< &StartRun >( &sdk::CPortalMPGameRules::StartRun ) )
 			add_problem( "engine bridge: the game's start of a coop run wasn't found; a map's own timers are behind "
 			             "the recorded partner's run" );
+
+		const auto key_values = &sdk::KeyValuesSystem;
+		if( !m_unsaved_marks.install( m_interfaces.engine_server( ), m_modules.m_engine, key_values ? key_values( ) : nullptr ) )
+			add_problem( "engine bridge: the engine's commands to players couldn't be hooked; with a coop lobby open, "
+			             "Solo Co-op can save coop maps as finished" );
 	}
 
 	// every user command a player sends: without it the input HUD sees
@@ -550,6 +556,7 @@ namespace p2sr {
 		m_ProcessUsercmds.remove( );
 		m_command_sources[ 0 ] = m_command_sources[ 1 ] = { };
 		m_StartRun.remove( );
+		m_unsaved_marks.remove( );
 		m_finished_courses.want( FinishedCourses::off );
 		m_rush.remove( );
 		m_PlaceAfterShot.remove( );

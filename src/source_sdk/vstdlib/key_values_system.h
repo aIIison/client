@@ -16,8 +16,8 @@ namespace p2sr::sdk {
 	public:
 		union {
 			// a block for a KeyValues, from their own pool.
-			Virtual< void*( int size ), 1, windows_only >    AllocKeyValuesMemory;
-			Virtual< void( void* memory ), 2, windows_only > FreeKeyValuesMemory;
+			Virtual< void*( int size ), 1 >    AllocKeyValuesMemory;
+			Virtual< void( void* memory ), 2 > FreeKeyValuesMemory;
 
 			// a name's case-insensitive symbol. create adds a name that isn't there yet.
 			Virtual< std::int32_t( const char* name, bool create ), 3 > GetSymbolForString;

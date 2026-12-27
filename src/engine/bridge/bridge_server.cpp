@@ -304,7 +304,12 @@ namespace p2sr {
 
 	// in split screen the game's start marks every map as finished. the hub's script reads that a second later.
 	void EngineBridge::start_run( sdk::CPortalMPGameRules* rules ) {
+		m_unsaved_marks.begin( );
 		m_StartRun.original( rules );
+
+		if( const std::int32_t kept_back = m_unsaved_marks.end( ) )
+			console_print( "[p2sr] this level's start saves no finished coop maps (%d kept back), tick %d\n", kept_back,
+			               current_tick( ) );
 
 		if( !m_finished_courses.on( ) || !FinishedCourses::hub( m_level.map( ) ) )
 			return;
