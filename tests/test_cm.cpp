@@ -717,16 +717,16 @@ namespace p2sr::tests {
 
 			const std::size_t kept = ui_image_count( );
 			GamePictures      pictures;
-			const bool        nothing = text_is( pictures.next( ), "" ) && text_is( pictures.shown( ), "" );
+			const bool        nothing = text_is( pictures.next( ), "" );
 			pictures.start( folder.path( ), 3 );
 			pictures.wait( );
 
 			ChamberBackdrop backdrop;
 			const bool      first = backdrop.start_slideshow( "sp_a1_intro3", 7u, true, &pictures ) &&
-			                   run_time_source( backdrop.shown( ) ) && text_is( backdrop.shown( ), pictures.shown( ) );
+			                   run_time_source( backdrop.shown( ) );
 
 			image_t    image;
-			const bool wide = find_ui_image( pictures.shown( ), image ) && image.m_dxt1 && image.m_shown_width == 7;
+			const bool wide = find_ui_image( backdrop.shown( ), image ) && image.m_dxt1 && image.m_shown_width == 7;
 
 			// each slide is another one, and only the last three are kept.
 			bool        moves = true;
@@ -737,7 +737,7 @@ namespace p2sr::tests {
 				before = backdrop.shown( );
 			}
 
-			const bool few = ui_image_count( ) == kept + 3 && find_ui_image( pictures.shown( ), image );
+			const bool few = ui_image_count( ) == kept + 3 && find_ui_image( backdrop.shown( ), image );
 
 			GamePictures missing;
 			missing.start( folder.file( "nowhere" ), 3 );

@@ -69,30 +69,36 @@ namespace p2sr {
 				clickable_elements( element->GetChild( index ), found, attribute );
 		}
 
-		// an element's centre on screen: the layout's centre moved by the element's transforms (a panel at
-		// translateY(-50%)). Project maps a screen point into the layout, which for a 2D transform is affine,
-		// so three points give the map to invert.
+		// an element's centre on screen. Project maps a point of the screen into the element's layout. a tilted column is
+		// seen in perspective, so the way back is searched: each step takes the map as flat around the last point.
 		Rml::Vector2f screen_centre( Rml::Element* element ) {
+			constexpr int steps{ 4 };
+
 			const Rml::Vector2f centre = element->GetAbsoluteOffset( Rml::BoxArea::Border ) +
 			                             element->GetBox( ).GetSize( Rml::BoxArea::Border ) * 0.5f;
+			Rml::Vector2f point = centre;
 
-			// where the screen's corner, and a step right and down from it, land in the layout.
-			Rml::Vector2f origin{ 0.0f, 0.0f };
-			Rml::Vector2f right{ 1.0f, 0.0f };
-			Rml::Vector2f down{ 0.0f, 1.0f };
-			if( !element->Project( origin ) || !element->Project( right ) || !element->Project( down ) )
-				return centre;
+			for( int step = 0; step < steps; ++step ) {
+				// where the point, and a step right and down from it, land in the layout.
+				Rml::Vector2f here  = point;
+				Rml::Vector2f right = point + Rml::Vector2f{ 1.0f, 0.0f };
+				Rml::Vector2f down  = point + Rml::Vector2f{ 0.0f, 1.0f };
+				if( !element->Project( here ) || !element->Project( right ) || !element->Project( down ) )
+					return centre;
 
-			// how many of those steps reach the layout's centre?
-			const Rml::Vector2f step_x      = right - origin;
-			const Rml::Vector2f step_y      = down - origin;
-			const Rml::Vector2f away        = centre - origin;
-			const float         determinant = step_x.x * step_y.y - step_y.x * step_x.y;
-			if( determinant == 0.0f )
-				return centre;
+				// how many of those steps reach the layout's centre?
+				const Rml::Vector2f step_x      = right - here;
+				const Rml::Vector2f step_y      = down - here;
+				const Rml::Vector2f away        = centre - here;
+				const float         determinant = step_x.x * step_y.y - step_y.x * step_x.y;
+				if( determinant == 0.0f )
+					return centre;
 
-			return { ( away.x * step_y.y - step_y.x * away.y ) / determinant,
-			         ( step_x.x * away.y - away.x * step_x.y ) / determinant };
+				point += { ( away.x * step_y.y - step_y.x * away.y ) / determinant,
+				           ( step_x.x * away.y - away.x * step_x.y ) / determinant };
+			}
+
+			return point;
 		}
 
 		std::string without_spaces( std::string text ) {

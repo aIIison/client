@@ -24,11 +24,6 @@ namespace p2sr {
 		// yet, or when the game has none of them.
 		const char* next( );
 
-		// the last one next gave; empty before the first.
-		const char* shown( ) const noexcept {
-			return m_source;
-		}
-
 		// until the one being read is there, for the tests and the sandbox.
 		void wait( ) {
 			m_worker.flush( );

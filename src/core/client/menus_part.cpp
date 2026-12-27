@@ -308,7 +308,7 @@ namespace p2sr {
 
 	// over the main menu its picture stays. in a map the game shows behind Settings.
 	const char* MenusPart::settings_picture( ) const {
-		return m_client->game_state( ).m_map[ 0 ] ? "" : m_pictures.shown( );
+		return m_client->game_state( ).m_map[ 0 ] ? "" : m_menu.backdrop( ).shown( );
 	}
 
 	bool MenusPart::open_settings( ) {
