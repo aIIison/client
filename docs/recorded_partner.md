@@ -456,7 +456,9 @@ done for P on that entity, so no chamber needs a rule of its own (`outcomes.cpp`
 more than 128 units off (`held_reach`) for 4 ticks (`held_grace`), and on the tick P is teleported itself:
 the object would stay on the other side of the portal, a tick late for a fizzler or a laser there. It isn't moved while the hold has
 it, as a moved object turns with the view instead of with what it touches. Where the recording can't
-say where it was, it goes in front of P's eye, as far off as the run's (`held_in_front`). An object P
+say where it was, it goes in front of P's eye, as far off as the run's (`held_in_front`). It is then turned as the
+run's was in its nearest packet on that side (`angles_at`): Rat Maze's cube comes out of the pair the other way round,
+passes under the laser 18 ticks later and has to send it to the catcher, which opens the exit door. An object P
 hands over stays in its hands until R takes it, and P never takes one out of R's.
 
 **What it drops** is moved along the run's path, from the tick after the last packet in hand to its rest

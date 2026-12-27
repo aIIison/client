@@ -319,6 +319,34 @@ namespace p2sr::recorded_partner {
 		         to.m_position.m_z + eye_height + distance * forward.m_z };
 	}
 
+	namespace {
+		// how the run held it, for one that comes through a portal with the player: its packet before the tick can
+		// still be on the near side, so it is the nearer of the two around it. null with neither at place.
+		const vector_t* angles_at( const partner_held_t& held, std::int32_t tick, const vector_t& place ) noexcept {
+			if( held.m_guessed )
+				return nullptr;
+
+			const auto after = std::upper_bound(
+			    held.m_path.begin( ), held.m_path.end( ), tick,
+			    []( std::int32_t wanted, const demos::demo_moment_t& one ) { return wanted < one.m_tick; } );
+			const vector_t* angles = nullptr;
+			float           nearest{ held_reach };
+
+			for( auto one = after == held.m_path.begin( ) ? after : std::prev( after );
+			     one != held.m_path.end( ) && one <= after; ++one ) {
+				const float away = apart( one->m_position, place );
+
+				if( away > nearest )
+					continue;
+
+				nearest = away;
+				angles  = &one->m_angles;
+			}
+
+			return angles;
+		}
+	}
+
 	// while the run holds an object, the game's own hold carries ours, and it is put back where the run's was
 	// only once it was left behind. moved each tick, the hold would turn it with the player's view: Catapult
 	// Catch's cube came 55 degrees off the run's and reached the fizzler beside it; left alone it stays within 9 units.
@@ -407,7 +435,9 @@ namespace p2sr::recorded_partner {
 
 		held.m_off = 0;
 
-		const vector_t* angles   = known ? &object.m_angles : nullptr;
+		// through a portal it is turned as the run's was, or a reflection cube sends its laser the other way.
+		const vector_t  on_path  = offset_by( expected, aside_at( tick ).m_off, -1.0f );
+		const vector_t* angles   = known ? &object.m_angles : angles_at( held, tick, on_path );
 		const vector_t* velocity = known ? &object.m_velocity : &player.m_velocity;
 
 		if( m_sources.m_move( m_sources.m_context, held.m_ours, &expected, angles, velocity ) )
