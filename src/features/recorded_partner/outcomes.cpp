@@ -119,14 +119,18 @@ namespace p2sr::recorded_partner {
 
 	bool takes_room( const std::vector< demos::gate_t >& gates, std::int32_t runner, const partner_outcome_t& outcome,
 	                 const vector_t& position ) noexcept {
-		return std::any_of( gates.begin( ), gates.end( ), [ & ]( const demos::gate_t& gate ) {
+		for( const demos::gate_t& gate : gates ) {
 			if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != runner )
-				return false;
+				continue;
 
+			// was it up beside the run's as that was shot?
 			const bool stood = gate.m_open < outcome.m_tick && ( gate.m_close < 0 || gate.m_close > outcome.m_tick );
 
-			return stood && serves( gate, position ) && !serves( gate, outcome.m_position );
-		} );
+			if( stood && serves( gate, position ) && !serves( gate, outcome.m_position ) )
+				return true;
+		}
+
+		return false;
 	}
 
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {

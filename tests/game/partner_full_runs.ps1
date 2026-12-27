@@ -69,11 +69,12 @@ param(
 # - look: no finish, and it isn't settled whose fault that is ($unsure below).
 # With -Recover, also together with -Late and -Player, the partner may go back in its run
 # (p2sr_test_partner_recover 1, docs/recorded_partner.md, "Recoveries"). Nobody makes a mistake in these
-# runs, so any going back fails the run. A driven player that died fails it too, with or without -Recover:
-# it goes on from its respawn, and the partner may come back for it. The Went back column counts each kind: after its own fall, for
+# runs, so any going back fails the run. The Went back column counts each kind: after its own fall, for
 # the player's next try, for a lost object, for its own work undone. A death that the partner's own run
 # has isn't one. The run fails too when the log doesn't show that the recovery was on. With -Player a
-# driven player that fell is still "test player: fell", as the partner may go back for them.
+# driven player that fell or died is let off, as the partner may go back for them.
+# A driven player that died and went on from its respawn fails a run of the record, with or without
+# -Recover ("player died").
 # The runs play one server tick a frame as fast as the computer draws
 # (game_test.ps1 -Fast), about five times real time; -RealTime plays them at
 # the game's own speed.
@@ -725,8 +726,9 @@ p2sr_pass
         }
         if ($Recover) { $row.Insert(3, 'Went back', $(if ($recovers) { $wentBack } else { '?' })) }
 
-        # against another run only the driven player's own fall may send it back.
-        if ($one.Id -and $recoverFails.Count -and $row.Result -notlike 'test player: *') {
+        # against another run only the driven player's own fall or death may send it back.
+        $playerDown = $row.Result -like 'test player: *' -or $driveDied.Count -gt 0
+        if ($one.Id -and $recoverFails.Count -and ($recoverFails -contains 'recovery was off' -or -not $playerDown)) {
             $row.Result = "FAIL: $($recoverFails -join ', ') ($($row.Result))"
         }
         if ($one.Id) { $row.Insert(2, 'PlayerRun', "$($one.Id) ($($one.Ticks))") }
