@@ -382,7 +382,7 @@ namespace p2sr::demos {
 		}
 
 		const char* newest = m_index.size( ) > m_index_count ? "The newest " : "";
-		copy_text( m_subtitle, newest + display::count_text( m_index_count, "demo", "demos" ) + display::middle_dot +
+		copy_text( m_subtitle, newest + display::count_text( m_index_count, "demo", "demos" ) + ", " +
 		                           display::count_text( pbs.size( ), "personal best", "personal bests" ) );
 	}
 
@@ -688,6 +688,11 @@ namespace p2sr::demos {
 
 		case ui_key::o:
 			open_folder( );
+			break;
+
+		// the screen.
+		case ui_key::c:
+			m_badge.open_check( );
 			break;
 		case ui_key::escape:
 			if( confirm( ) != confirm_t::none )

@@ -7,11 +7,12 @@
 	<link type="text/rcss" href="../../theme/player_card.rcss"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The coop lobby, bound to the 'coop_lobby' data model from
-		features/coop. It follows the challenge mode browser
-		(docs/mockups/challengemode.png): the course tabs, the chamber
-		table, and a card with both players, the invites and the actions.
+		features/coop. It has the challenge mode browser's frame: the
+		course tabs, the chamber table, and a panel with both players, the
+		invites and the actions.
 		role is 0 without a session, 1 the host, 2 a guest; phase 0 none,
 		1 joining, 2 the lobby, 3 starting, 4 failed. selected is the
 		chamber's index in the map list; mode 0 challenge mode, 1 practice.
@@ -25,37 +26,37 @@
 		confirm_reset: Reset progress was pressed once and asks before it
 		runs, as the demos screen's Delete does. A guest (role 2) plays in
 		the host's mode, so its mode switch is locked and its footer leaves
-		out what only the host does. The card bottom leaves room for
+		out what only the host does. The panel's bottom leaves room for
 		a toast, so one never sits on its buttons.
 	-->
 	<style>
-		.course-name {
-			margin-left: 14dp;
+		.main .list {
+			flex-basis: 640dp;
 		}
 
-		.campaign {
-			gap: 10dp;
-			padding-top: 8dp;
-		}
-
-		.reset {
-			gap: 8dp;
-			margin-top: 18dp;
-			padding-top: 18dp;
-			border-top: 1dp #FFFFFF12;
+		/* what stands in the list's place for a campaign or a workshop map. */
+		.other {
+			box-sizing: border-box;
+			padding: 12dp 0dp 0dp 20dp;
+			gap: 14dp;
 			align-items: flex-start;
+			font-size: 22dp;
+			color: #C3CACF;
 		}
 
-		/* a workshop map: its picture and what is known of it. */
-		.map-head {
-			align-items: flex-start;
-			gap: 20dp;
+		.other .detail-name {
+			color: #FFFFFF;
+			white-space: normal;
+		}
+
+		.browser-tools > .eyebrow {
+			font-size: 23dp;
+			color: #C3CACF;
 		}
 
 		.map-picture {
-			flex-shrink: 0;
-			width: 256dp;
-			height: 144dp;
+			width: 384dp;
+			height: 216dp;
 			overflow: hidden;
 			background-color: #FFFFFF0F;
 		}
@@ -65,12 +66,11 @@
 			height: 100%;
 		}
 
-		.map-text {
-			flex: 1 1 0dp;
-			gap: 6dp;
+		.map-facts {
+			gap: 24dp;
 		}
 
-		.solo {
+		.step {
 			gap: 12dp;
 			margin-top: 14dp;
 			align-items: flex-start;
@@ -86,45 +86,38 @@
 			width: 100%;
 		}
 
-		.problem {
-			color: #FF5A52;
-		}
-
 		.table-row.locked {
 			color: #9AA4AB;
 		}
 
-		/* the browsers' detail panel width (browser.rcss); the
-		   chamber table fills the rest. */
-		.lobby {
-			gap: 12dp;
+		/* the panel's parts keep their height; only the friends list gives
+		   way, and scrolls. a flex item may shrink below its content, so a
+		   list of rows in a short column would squash every row. */
+		.detail.lobby {
 			margin-bottom: 44dp;
 		}
 
-		.lobby.guest {
-			align-self: flex-start;
+		.lobby > * {
+			flex-shrink: 0;
 		}
 
 		.status-line {
+			margin-top: 8dp;
 			font-size: 20dp;
 			color: #C3CACF;
 		}
 
 		.players {
-			display: flex;
-			flex-direction: column;
-			gap: 8dp;
+			margin-top: 14dp;
 		}
 
 		.player {
 			display: flex;
 			flex-direction: row;
 			align-items: center;
-			height: 42dp;
-			padding: 0dp;
-			gap: 12dp;
-			border-top: 1dp #FFFFFF0F;
-			font-size: 20dp;
+			height: 38dp;
+			gap: 16dp;
+			font-size: 23dp;
 			color: #F2F4F5;
 		}
 
@@ -134,35 +127,48 @@
 
 		.player-name {
 			flex: 1 1 0dp;
+			min-width: 0dp;
 			overflow: hidden;
+			text-overflow: ellipsis;
 			white-space: nowrap;
 		}
 
-		/* the card's parts keep their height; only the friends list gives
-		   way, and scrolls. a flex item may shrink below its content, so a
-		   list of rows in a short column would squash every row. */
-		.lobby > * {
-			flex-shrink: 0;
+		.player-state {
+			font-size: 20dp;
+			white-space: nowrap;
+			color: #C3CACF;
+		}
+
+		.player-state.ready {
+			color: #6DBEFF;
 		}
 
 		.section {
-			display: flex;
-			flex-direction: column;
-			gap: 6dp;
-			padding-top: 12dp;
-			border-top: 1dp #FFFFFF12;
+			gap: 8dp;
+			margin-top: 18dp;
+		}
+
+		.section .session-line .kbd {
+			margin-left: 10dp;
+			vertical-align: middle;
 		}
 
 		.lobby > .section.invite {
 			flex: 1 1 0dp;
 			min-height: 150dp;
+			margin-bottom: 14dp;
 		}
 
+		.lobby > .main-action {
+			margin-top: auto;
+		}
+
+		/* its rows' text stands on the panel's edge, and a focused row reaches past it. */
 		.friends {
 			flex: 1 1 0dp;
 			min-height: 0dp;
+			margin: 0dp -14dp;
 			overflow-y: auto;
-			padding-right: 10dp;
 		}
 
 		/* each friend sits at its place (36dp apart), so a star's new order
@@ -178,9 +184,30 @@
 			transition: top background-color border-color 0.2s quadratic-out;
 		}
 
-		.friend-row.focused {
-			border-color: #F2F4F5;
-			background-color: #FFFFFF14;
+		/* one compact line per friend: picture, name, what they're
+		   doing, and the Star and Invite icon buttons at the right. */
+		.friend-row {
+			display: flex;
+			flex-direction: row;
+			flex-shrink: 0;
+			align-items: center;
+			height: 36dp;
+			box-sizing: border-box;
+			padding: 0dp 14dp;
+			gap: 10dp;
+			transition: background-color 0.12s quadratic-out;
+		}
+
+		.section > .friend-row {
+			padding: 0dp;
+		}
+
+		.friend-list .friend-row:hover {
+			background-color: #FFFFFF0A;
+		}
+
+		.friend-list .friend-row.focused {
+			background-color: #F2F4F5;
 		}
 
 		/* a starred friend's star always shows; the others' only on the
@@ -196,35 +223,21 @@
 			opacity: 1;
 		}
 
-		/* one compact line per friend: picture, name, what they're
-		   doing, and the Star and Invite icon buttons at the right. */
-		.friend-row {
-			display: flex;
-			flex-direction: row;
-			flex-shrink: 0;
-			align-items: center;
-			height: 34dp;
-			padding: 0dp 4dp 0dp 6dp;
-			gap: 10dp;
-			border: 1dp #FFFFFF00;
-			transition: background-color 0.12s quadratic-out;
-		}
-
-		.friend-row:hover {
-			background-color: #FFFFFF0A;
+		.friend-row.focused .button.small.icon-button.ghost img {
+			image-color: #0F1316;
 		}
 
 		/* a neutral square until the picture arrives. */
 		.friend-avatar {
-			width: 22dp;
-			height: 22dp;
+			width: 24dp;
+			height: 24dp;
 			flex-shrink: 0;
 			background-color: #FFFFFF3D;
 		}
 
 		.friend-avatar img {
-			width: 22dp;
-			height: 22dp;
+			width: 24dp;
+			height: 24dp;
 		}
 
 		.friend-text {
@@ -240,7 +253,7 @@
 		.friend-name {
 			flex: 0 1 auto;
 			min-width: 0dp;
-			font-size: 20dp;
+			font-size: 22dp;
 			color: #F2F4F5;
 			white-space: nowrap;
 			overflow: hidden;
@@ -261,17 +274,17 @@
 			color: #6DBEFF;
 		}
 
-		.friend-row .button.small {
-			flex-shrink: 0;
-			padding: 0dp 16dp;
-		}
-		.actions {
-			margin-top: auto;
-			gap: 10dp;
+		.friend-row.focused .friend-name {
+			color: #0F1316;
 		}
 
-		.actions .primary {
-			flex: 1 1 0dp;
+		.friend-row.focused .friend-detail {
+			color: #0F1316B3;
+		}
+
+		/* a switch with the key that turns it. */
+		.keyed {
+			gap: 12dp;
 		}
 	</style>
 </head>
@@ -284,115 +297,111 @@
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
 			<div class="button small back" data-event-click="leave()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
-			<div class="screen-heading">
-				<span class="screen-title">Coop lobby</span>
-				<span class="screen-subtitle">{{ campaign ? 'A full game run with a friend' : workshop ? 'A workshop map for two' : 'Challenge mode chambers with a friend' }}</span>
-			</div>
+			<span class="screen-title">Coop lobby</span>
 		</div>
 		<div class="screen-actions">
-			<div class="segmented">
-				<div class="segment" data-class-selected="mode == 0" data-class-disabled="role == 2" data-event-click="mode(0)">{{ workshop ? 'Run' : 'Challenge mode' }}</div>
-				<div class="segment" data-class-selected="mode == 1" data-class-disabled="role == 2" data-event-click="mode(1)">Practice</div>
+			<div class="row keyed">
+				<div class="segmented">
+					<div class="segment" data-class-selected="mode == 0" data-class-disabled="role == 2" data-event-click="mode(0)">{{ workshop ? 'Run' : 'Challenge mode' }}</div>
+					<div class="segment" data-class-selected="mode == 1" data-class-disabled="role == 2" data-event-click="mode(1)">Practice</div>
+				</div>
+				<span class="kbd swap" data-class-hidden="role == 2">Tab</span>
 			</div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>
 
-	<div class="row spread browser-tools screen-body">
-		<span class="eyebrow swap" data-class-hidden="!campaign">Full game</span>
-		<span class="eyebrow swap" data-class-hidden="!workshop">Workshop map</span>
-		<div class="chapters swap" data-class-hidden="campaign || workshop">
-			<span class="eyebrow">Course</span>
-			<div class="chapter" data-for="entry : courses" data-class-selected="entry.index == course" data-class-disabled="!can_pick" data-event-click="course(entry.index)">{{ entry.label }}</div>
-			<span class="body-s text-4 course-name">{{ course_name }}</span>
-		</div>
-	</div>
+	<div class="row grow main screen-body stage">
+		<div class="column list tilt-list">
+			<div class="row browser-tools">
+				<span class="eyebrow swap" data-class-hidden="!campaign">Full game</span>
+				<span class="eyebrow swap" data-class-hidden="!workshop">Workshop map</span>
+				<div class="chapters swap" data-class-hidden="campaign || workshop">
+					<span class="eyebrow">Course</span>
+					<div class="chapter" data-for="entry : courses" data-class-selected="entry.index == course" data-class-disabled="!can_pick" data-event-click="course(entry.index)">{{ entry.label }}</div>
+				</div>
+			</div>
 
-	<div class="row grow main screen-body">
-		<div class="column grow campaign swap" data-class-hidden="!campaign">
-			<span class="card-title">{{ campaign_label }}</span>
-			<span class="body-m text-4">Start loads the run's first map for both of you, out of challenge mode.</span>
-			<div class="column reset">
-				<span class="eyebrow">Coop progress</span>
-				<span class="body-m">{{ reset_status }}</span>
-				<div class="button swap" data-class-hidden="confirm_reset" data-class-disabled="!can_reset" data-event-click="reset()">Reset progress</div>
-				<div class="column confirm swap" data-class-hidden="!confirm_reset">
-					<span class="body-s text">This resets the coop progress of everyone in this game, your partner included: every course and taunt is locked again. It can't be undone.</span>
-					<div class="row" style="gap: 10dp;">
-						<div class="button primary" data-event-click="reset()">Reset for everyone</div>
-						<div class="button" data-event-click="cancel_reset()">Cancel<span class="kbd">Esc</span></div>
+			<div class="column grow swap" data-class-hidden="campaign || workshop">
+				<div class="table-head"><span class="col-name">{{ course_name }}</span></div>
+				<fit-table class="table grow" data-attr-page="course" data-attr-rows="chambers.size">
+					<div class="table-row" data-for="row : chambers" data-class-selected="row.index == selected" data-class-locked="!can_pick" data-event-click="pick(row.index)" data-event-dblclick="primary()">
+						<span class="col-num">{{ row.number }}</span>
+						<span class="col-name">{{ row.name }}</span>
+					</div>
+				</fit-table>
+			</div>
+
+			<div class="column grow other swap" data-class-hidden="!campaign">
+				<span class="detail-name">{{ campaign_label }}</span>
+				<span>Start loads the run's first map for both of you, out of challenge mode.</span>
+				<div class="column step">
+					<span class="session-line">Coop progress</span>
+					<span>{{ reset_status }}</span>
+					<div class="button swap" data-class-hidden="confirm_reset" data-class-disabled="!can_reset" data-event-click="reset()">Reset progress</div>
+					<div class="column confirm swap" data-class-hidden="!confirm_reset">
+						<span class="body-s text">This resets the coop progress of everyone in this game, your partner included: every course and taunt is locked again. It can't be undone.</span>
+						<div class="row" style="gap: 10dp;">
+							<div class="button primary" data-event-click="reset()">Reset for everyone</div>
+							<div class="button" data-event-click="cancel_reset()">Cancel<span class="kbd">Esc</span></div>
+						</div>
 					</div>
 				</div>
 			</div>
-		</div>
-		<div class="column grow campaign swap" data-class-hidden="!workshop">
-			<div class="row map-head">
+
+			<div class="column grow other swap" data-class-hidden="!workshop">
 				<div class="map-picture"><img class="reveal" data-class-hidden="map_picture == ''" data-attr-src="map_picture"/></div>
-				<div class="column map-text">
-					<span class="card-title">{{ map_name }}</span>
-					<span class="body-m text-3 swap" data-class-hidden="map_author == ''">by {{ map_author }}</span>
-					<span class="body-s text-4 swap" data-class-hidden="map_size == ''">{{ map_size }}</span>
+				<span class="detail-name">{{ map_name }}</span>
+				<div class="row map-facts">
+					<span class="swap" data-class-hidden="map_author == ''">by {{ map_author }}</span>
+					<span class="swap" data-class-hidden="map_size == ''">{{ map_size }}</span>
 				</div>
-			</div>
-			<div class="column solo swap" data-class-hidden="in_session">
-				<span class="body-m text-4">Without a partner you can play it in split screen, with you as both robots.</span>
-				<div class="button" data-event-click="solo()">Solo Co-op<span class="kbd">S</span></div>
-			</div>
-			<div class="column solo swap" data-class-hidden="role != 2 || map_here">
-				<span class="body-m text-4">You need this map to join in. It goes to the client's own folder, and you can delete it on the Workshop page.</span>
-				<span class="body-m problem swap" data-class-hidden="map_problem == ''">{{ map_problem }}</span>
-				<div class="button primary swap" data-class-hidden="!map_can_get" data-event-click="get_map()">{{ map_problem == '' ? 'Get the map' : 'Try again' }}<span class="kbd on-accent">Enter</span></div>
-				<div class="column getting swap" data-class-hidden="!map_getting">
-					<div class="meter"><div class="meter-fill" data-style-width="map_percent + '%'"/></div>
-					<div class="button" data-event-click="cancel_get()">Cancel<span class="kbd">C</span></div>
+				<div class="column step swap" data-class-hidden="in_session">
+					<span>Without a partner you can play it in split screen, with you as both robots.</span>
+					<div class="button" data-event-click="solo()">Solo Co-op<span class="kbd">S</span></div>
 				</div>
-			</div>
-			<span class="body-m text-3 swap" data-class-hidden="map_note == '' || role == 2">{{ map_note }}</span>
-		</div>
-		<div class="column grow list swap" data-class-hidden="campaign || workshop">
-			<div class="table-head">
-				<span class="col-num">#</span><span class="col-name">Chamber</span>
-			</div>
-			<fit-table class="table grow" data-attr-page="course" data-attr-rows="chambers.size">
-				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == selected" data-class-locked="!can_pick" data-event-click="pick(row.index)" data-event-dblclick="primary()">
-					<span class="col-num">{{ row.number }}</span>
-					<span class="col-name">{{ row.name }}</span>
+				<div class="column step swap" data-class-hidden="role != 2 || map_here">
+					<span>You need this map to join in. It goes to the client's own folder, and you can delete it on the Workshop page.</span>
+					<span class="note problem swap" data-class-hidden="map_problem == ''">{{ map_problem }}</span>
+					<div class="button primary swap" data-class-hidden="!map_can_get" data-event-click="get_map()">{{ map_problem == '' ? 'Get the map' : 'Try again' }}<span class="kbd on-accent">Enter</span></div>
+					<div class="column getting swap" data-class-hidden="!map_getting">
+						<div class="meter"><div class="meter-fill" data-style-width="map_percent + '%'"/></div>
+						<div class="button" data-event-click="cancel_get()">Cancel<span class="kbd">C</span></div>
+					</div>
 				</div>
-			</fit-table>
+				<span class="note swap" data-class-hidden="map_note == '' || role == 2">{{ map_note }}</span>
+			</div>
 		</div>
 
-		<div class="card detail lobby" data-class-guest="role == 2">
-			<div class="column" style="gap: 4dp;">
-				<span class="eyebrow">{{ role == 1 ? 'You host' : role == 2 ? 'You joined' : 'No lobby yet' }}</span>
-				<span class="card-title lobby-map swap" data-class-hidden="lobby_map == ''">{{ lobby_map }}</span>
-				<span class="status-line">{{ status }}</span>
-			</div>
+		<div class="detail lobby tilt-panel">
+			<span class="detail-name">{{ lobby_map == '' ? 'No lobby yet' : lobby_map }}</span>
+			<span class="status-line">{{ status }}</span>
 
-			<div class="players swap" data-class-hidden="!in_session">
+			<div class="column players swap" data-class-hidden="!in_session">
 				<div class="player">
-					<span class="player-name">You</span>
-					<span class="tag swap" data-class-hidden="!campaign || !you_reset">Progress reset</span>
-					<span class="tag swap" data-class-hidden="!you_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
+					<span class="player-name">{{ role == 1 ? 'You, the host' : 'You' }}</span>
+					<span class="player-state swap" data-class-hidden="!campaign || !you_reset">Progress reset</span>
+					<span class="player-state ready swap" data-class-hidden="!you_ready">Ready</span>
 				</div>
 				<div class="player" data-class-empty="!has_partner">
 					<span class="player-name">{{ has_partner ? partner : 'Waiting for a partner' }}</span>
-					<span class="tag swap" data-class-hidden="!campaign || !has_partner || partner_reset != 1">Progress reset</span>
-					<span class="tag swap" data-class-hidden="!partner_ready"><img src="../../theme/icons/check.tga"/>Ready</span>
-					<span class="tag swap" data-class-hidden="!has_partner || partner_ready">Getting ready</span>
+					<span class="player-state swap" data-class-hidden="!campaign || !has_partner || partner_reset != 1">Progress reset</span>
+					<span class="player-state ready swap" data-class-hidden="!partner_ready">Ready</span>
+					<span class="player-state swap" data-class-hidden="!has_partner || partner_ready">Getting ready</span>
 				</div>
 			</div>
 
-			<div class="section swap" data-class-hidden="invites.size == 0">
-				<span class="eyebrow">Invites</span>
+			<div class="column section swap" data-class-hidden="invites.size == 0">
+				<span class="session-line">Invites</span>
 				<div class="friend-row" data-for="entry : invites">
 					<div class="friend-text"><span class="friend-name">{{ entry.name }}</span></div>
 					<div class="button small" data-event-click="accept(entry.index)">Accept</div>
 				</div>
 			</div>
 
-			<div class="section invite swap" data-class-hidden="!can_invite">
+			<div class="column section invite swap" data-class-hidden="!can_invite">
 				<div class="row spread">
-					<span class="eyebrow">Invite a friend</span>
+					<span class="session-line">Invite a friend<span class="kbd swap" data-class-hidden="friends.size == 0">F</span></span>
 					<div class="row" style="gap: 8dp;">
 						<div class="button small" data-event-click="invite_overlay()">Steam overlay<span class="kbd">I</span></div>
 						<div class="button small swap" data-class-hidden="!steam" data-event-click="refresh()">Refresh<span class="kbd">R</span></div>
@@ -400,28 +409,28 @@
 				</div>
 				<div class="friends swap" data-class-hidden="friends.size == 0">
 					<div class="friend-list" data-style-height="(friends.size * 36) + 'dp'">
-					<div class="friend-row" data-for="entry : friends" data-style-top="(entry.place * 36) + 'dp'" data-class-focused="friend_focus == entry.place">
-						<keep-in-view data-attrif-on="friend_focus == entry.place"/>
-						<div class="friend-avatar"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div>
-						<div class="friend-text">
-							<span class="friend-name">{{ entry.name }}</span>
-							<span class="friend-detail" data-class-in-game="entry.in_game">{{ entry.detail }}</span>
+						<div class="friend-row" data-for="entry : friends" data-style-top="(entry.place * 36) + 'dp'" data-class-focused="friend_focus == entry.place">
+							<keep-in-view data-attrif-on="friend_focus == entry.place"/>
+							<div class="friend-avatar"><img class="reveal" data-class-hidden="entry.avatar == ''" data-attr-src="entry.avatar"/></div>
+							<div class="friend-text">
+								<span class="friend-name">{{ entry.name }}</span>
+								<span class="friend-detail" data-class-in-game="entry.in_game">{{ entry.detail }}</span>
+							</div>
+							<div class="icon-slots">
+								<div class="icon-slot star-slot"><icon-button class="button small icon-button ghost" data-class-on="entry.starred" data-class-is-hover="friend_focus == entry.place" data-event-click="star(entry.index)" data-attr-tip="entry.starred ? 'Unstar (S)' : 'Star (S)'"><img src="../../theme/icons/star.tga"/></icon-button></div>
+								<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/friend.tga"/></icon-button></div>
+							</div>
 						</div>
-						<div class="icon-slots">
-							<div class="icon-slot star-slot"><icon-button class="button small icon-button ghost" data-class-on="entry.starred" data-class-is-hover="friend_focus == entry.place" data-event-click="star(entry.index)" data-attr-tip="entry.starred ? 'Unstar (S)' : 'Star (S)'"><img src="../../theme/icons/star.tga"/></icon-button></div>
-							<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/friend.tga"/></icon-button></div>
-						</div>
-					</div>
 					</div>
 				</div>
-				<div class="empty-state swap" data-class-hidden="friends.size != 0">No friends online. Invite one through the Steam overlay.</div>
+				<span class="note swap" data-class-hidden="friends.size != 0">No friends online. Invite one through the Steam overlay.</span>
 			</div>
 
-			<div class="row actions">
-				<div class="button primary swap" data-class-hidden="role != 0 &amp;&amp; phase != 4" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Create lobby<span class="kbd on-accent">Enter</span></div>
-				<div class="button primary swap" data-class-hidden="role != 1 || phase == 4" data-class-disabled="!can_start" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Start<span class="kbd on-accent">Enter</span></div>
-				<div class="button primary disabled swap" data-class-hidden="role != 2">Waiting for the host</div>
-				<div class="button swap" data-class-hidden="!in_session" data-event-click="leave()">Leave lobby</div>
+			<div class="button primary main-action swap" data-class-hidden="role != 0 &amp;&amp; phase != 4" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Create lobby</div>
+			<div class="button primary main-action swap" data-class-hidden="role != 1 || phase == 4" data-class-disabled="!can_start" data-event-click="primary()"><img src="../../theme/icons/play.tga"/>Start</div>
+			<div class="button primary main-action disabled swap" data-class-hidden="role != 2">Waiting for the host</div>
+			<div class="row actions swap" data-class-hidden="!in_session">
+				<div class="button plain" data-event-click="leave()">Leave lobby</div>
 			</div>
 		</div>
 	</div>
@@ -431,12 +440,9 @@
 			<span class="hint swap" data-class-hidden="!can_pick || friend_focus &gt;= 0"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint swap" data-class-hidden="!can_pick"><span class="kbd">←→</span>Course</span>
 			<span class="hint swap" data-class-hidden="role == 2 || friend_focus &gt;= 0"><span class="kbd">Enter</span>{{ role == 1 &amp;&amp; phase != 4 ? 'Start' : 'Create lobby' }}</span>
-			<span class="hint swap" data-class-hidden="!can_invite || friends.size == 0 || friend_focus &gt;= 0"><span class="kbd">F</span>Friends</span>
 			<span class="hint swap" data-class-hidden="friend_focus &lt; 0"><span class="kbd">↑↓</span>Friend</span>
 			<span class="hint swap" data-class-hidden="friend_focus &lt; 0"><span class="kbd">Enter</span>Invite</span>
 			<span class="hint swap" data-class-hidden="friend_focus &lt; 0"><span class="kbd">S</span>Star</span>
-			<span class="hint swap" data-class-hidden="!can_invite || friend_focus &gt;= 0"><span class="kbd">I</span>Invite</span>
-			<span class="hint swap" data-class-hidden="role == 2"><span class="kbd">Tab</span>Mode</span>
 			<span class="hint"><span class="kbd">Esc</span>{{ friend_focus &gt;= 0 ? 'Chambers' : in_session ? 'Leave lobby' : 'Back' }}</span>
 		</div>
 	</div>

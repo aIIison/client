@@ -252,7 +252,7 @@ namespace p2sr::tests {
 			// Chapter 3 with betsrighter: no run under fullgame:sp_ch3_bets.
 			fullgame::build_menu_view(
 			    store.m_store, { any_category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save }, view );
-			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, "No PB yet" );
+			const bool variant = !view.m_has_pb && text_is( view.m_categories[ 2 ].m_pb, dash );
 
 			// without it: its own run only, under fullgame:sp_ch3.
 			fullgame::build_menu_view(
@@ -260,13 +260,11 @@ namespace p2sr::tests {
 			    { any_category( "sp_ch3" ), false, &fullgame::start_choices[ 0 ], found, save, false, false }, view );
 			char chapter_pb[ 16 ]{ };
 			timer::format_time( 3000, chapter_pb, sizeof( chapter_pb ) );
-			char chapter_row[ 24 ]{ };
-			std::snprintf( chapter_row, sizeof( chapter_row ), "PB %s", chapter_pb );
 			const bool chapter = text_is( view.m_name, "Chapter 3: The Return" ) && view.m_has_pb &&
 			                     text_is( view.m_pb, chapter_pb ) && view.m_has_sum_of_best &&
-			                     text_is( view.m_sum_of_best, chapter_pb ) && text_is( view.m_attempts, "1" ) &&
-			                     text_is( view.m_categories[ 2 ].m_pb, chapter_row ) &&
-			                     text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && variant;
+			                     text_is( view.m_sum_of_best, chapter_pb ) &&
+			                     text_is( view.m_categories[ 2 ].m_pb, chapter_pb ) &&
+			                     text_is( view.m_categories[ 1 ].m_pb, dash ) && variant;
 
 			return chapter;
 		}
@@ -279,7 +277,7 @@ namespace p2sr::tests {
 			fullgame::build_menu_view(
 			    store.m_store, { &fullgame::categories[ 0 ], false, &fullgame::start_choices[ 0 ], found, save },
 			    view );
-			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "Quicksave \xC2\xB7 ", 12 ) == 0;
+			const bool resume = view.m_has_continue && std::strncmp( view.m_continue, "Quicksave, ", 11 ) == 0;
 			const bool labels = text_is( fullgame::save_label( "autosave" ), "Autosave" ) &&
 			                    text_is( fullgame::save_label( "autosavedangerous" ), "Autosave" ) &&
 			                    text_is( fullgame::save_label( "p2sr_containerride" ), "p2sr_containerride" );
@@ -308,19 +306,17 @@ namespace p2sr::tests {
 			timer::format_time( 10000, pb, sizeof( pb ) );
 			char sum[ 16 ]{ };
 			timer::format_time( 9000, sum, sizeof( sum ) );
-			char row_pb[ 24 ]{ };
-			std::snprintf( row_pb, sizeof( row_pb ), "PB %s", pb );
 			const bool sp = view.m_category == 0 && view.m_has_pb && text_is( view.m_pb, pb ) &&
-			                view.m_has_sum_of_best && text_is( view.m_sum_of_best, sum ) && text_is( view.m_attempts, "3" ) &&
-			                text_is( view.m_categories[ 0 ].m_pb, row_pb ) &&
-			                text_is( view.m_categories[ 1 ].m_pb, "No PB yet" ) && !view.m_has_continue &&
+			                view.m_has_sum_of_best && text_is( view.m_sum_of_best, sum ) &&
+			                text_is( view.m_categories[ 0 ].m_pb, pb ) &&
+			                text_is( view.m_categories[ 1 ].m_pb, dash ) && !view.m_has_continue &&
 			                text_is( view.m_continue, "No save yet" );
 
 			// a coop category has no runs.
 			fullgame::build_menu_view(
 			    store.m_store, { any_category( "coop_all" ), true, &fullgame::start_choices[ 0 ], found, save }, view );
 			const bool coop = view.m_category == 3 && !view.m_has_pb && text_is( view.m_pb, dash ) &&
-			                  !view.m_has_sum_of_best && text_is( view.m_sum_of_best, dash ) && text_is( view.m_attempts, "0" );
+			                  !view.m_has_sum_of_best && text_is( view.m_sum_of_best, dash );
 
 			return sp && coop && chapter_three_view( store ) && continue_names_save( store );
 		}
@@ -620,9 +616,9 @@ namespace p2sr::tests {
 			const bool single = text_is( stats.m_attempts, "3" ) && text_is( stats.m_finished, "2 / 3" ) &&
 			                    text_is( stats.m_median, median ) && stats.m_has_best;
 
-			// a chapter's runs are kept under its setups, as the card says.
+			// they follow the selection: this chapter has none.
 			screen.select_category( static_cast< std::int32_t >( any_category( "sp_ch3" ) - fullgame::categories ) );
-			const bool chapter = text_is( stats.m_attempts, screen.view( ).m_attempts );
+			const bool chapter = text_is( stats.m_attempts, "0" );
 
 			screen.key( 81 );  // Escape: the screen
 

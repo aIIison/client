@@ -7,6 +7,7 @@
 	<link type="text/rcss" href="../../theme/player_card.rcss"/>
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/template" href="../challenge_mode/chamber_panel.rml"/>
+	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
 	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<link type="text/template" href="../coop_lobby/invite_card.rml"/>
@@ -37,58 +38,89 @@
 		chamber, with Back) and the Load chamber action differ.
 	-->
 	<style>
-		/* the paused game behind the menu, blurred and darkened. The
-		   backdrop is the game's frame, blurred once when the menu opens
-		   (render_d3d9: capture_backdrop), so it costs one textured quad per
-		   frame. The left fade keeps the menu legible over a bright frame. */
+		/* the paused game behind the menu, blurred. The backdrop is the game's
+		   frame, blurred once when the menu opens (render_d3d9:
+		   capture_backdrop), so it costs one textured quad per frame. */
 		body {
 			background-color: #070A0CA0;
 			decorator: image( /p2sr/backdrop fill );
 		}
 
-		/* over the whole window, even beside an ultrawide's capped screen. */
+		/* over the whole window, even beside an ultrawide's capped screen. The
+		   game stays in view in the middle, and is dark where text stands. */
 		.pause-shade {
 			position: absolute;
 			top: 0dp;
 			right: 0dp;
 			bottom: 0dp;
 			left: 0dp;
-			background-color: #070A0C99;
-			decorator: horizontal-gradient( #070A0CD9 #070A0C00 );
+			background-color: #070A0C8C;
 			z-index: -1;
 		}
 
-		/* the entries are a column as the main menu's, centred on
-		   the screen's height at its left, so the paused game stays in view
-		   beside them. */
+		.pause-shade .backdrop-fade-left {
+			width: 40%;
+			transition: width 0.3s cubic-in-out;
+		}
+
+		.pause-shade .backdrop-fade-left.wide {
+			width: 76%;
+		}
+
+		.main {
+			padding-top: 48dp;
+		}
+
+		.main.picker {
+			padding-top: 0dp;
+		}
+
+		/* where the player is, beside the title. */
+		.place {
+			gap: 20dp;
+			align-items: baseline;
+			font-size: 24dp;
+			color: #C3CACF;
+			white-space: nowrap;
+		}
+
+		.place .screen-title {
+			color: #FFFFFF;
+		}
+
+		.place .ask {
+			color: #F2C94C;
+		}
+
 		.entries {
-			width: 440dp;
-			box-sizing: border-box;
-			padding-top: 24dp;
-			padding-bottom: 24dp;
-			justify-content: center;
-			gap: 2dp;
+			width: 360dp;
 		}
 
-		/* an entry that can't act is dim: its own colours at 40 percent.
-		   It takes the pointer and the focus like the others, so that the
-		   bottom line says why. */
-		.menu-item.greyed {
-			color: #C9CDD366;
-		}
-
-		.menu-item.greyed .menu-icon img {
-			image-color: #9BA1AB66;
-		}
-
-		/* an entry's tag stands where its chevron does, so that the name
-		   keeps its one line beside it. */
 		.entries .menu-item {
 			position: relative;
 		}
 
 		.entries .menu-title {
 			white-space: nowrap;
+		}
+
+		.entries .menu-link {
+			padding: 8dp 0dp;
+			font-size: 24dp;
+		}
+
+		.entries .menu-link.first {
+			margin-top: 6dp;
+		}
+
+		/* an entry that can't act is dim. It takes the pointer and the focus
+		   like the others, so that the bottom line says why. */
+		.menu-item.greyed {
+			color: #C9CDD366;
+		}
+
+		.menu-item.greyed.selected {
+			color: #0F131699;
 		}
 
 		.entries .menu-item .menu-tag {
@@ -98,47 +130,58 @@
 			margin-top: -11dp;
 		}
 
-		.menu-item.greyed .menu-chevron,
-		.menu-item.asks .menu-chevron {
-			opacity: 0;
+		/* a tag on the white bar. */
+		.menu-item.selected .menu-tag {
+			background-color: #0F13161F;
+			color: #0F1316;
 		}
 
-		.picker {
-			min-height: 0dp;
+		.menu-item.selected .menu-tag.ask {
+			background-color: #F2C94C;
 		}
 
-		/* a workshop map's name can be a whole sentence. */
-		.screen-subtitle {
-			overflow: hidden;
-			text-overflow: ellipsis;
+		.menu-link .menu-tag {
+			right: 16dp;
+		}
+
+		/* a switch with the key that turns it. */
+		.keyed {
+			gap: 12dp;
 		}
 
 		.chambers {
 			overflow-y: auto;
 			min-height: 0dp;
 		}
+
+		/* the list and the panel stand close together. */
+		@media (max-aspect-ratio: 3/2) {
+			.pause-shade .backdrop-fade-left.wide {
+				width: 100%;
+			}
+		}
 	</style>
 </head>
 <body template="p2sr-screen" data-model="pause" data-attr-held-key="picking ? 'tab' : ''" data-event-keydown="key(ev.key_identifier, ev.shift_key)" data-event-click="clicked()">
-	<div class="pause-shade"/>
+	<div class="pause-shade"><div class="backdrop-fade-left" data-class-wide="picking"/><div class="backdrop-fade-right"/></div>
 	<div class="row spread screen-header">
 		<div class="row swap" style="gap: 16dp;" data-class-hidden="!picking">
 			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Paused</div>
-			<div class="screen-heading">
-				<span class="screen-title">Select chamber</span>
-				<span class="screen-subtitle">{{ chapter_title }}</span>
-			</div>
+			<span class="screen-title">Select chamber</span>
 		</div>
-		<div class="screen-heading swap" data-class-hidden="picking">
+		<div class="row place swap" data-class-hidden="picking">
 			<span class="screen-title">Paused</span>
-			<span class="screen-subtitle swap" data-class-hidden="confirm_switch">{{ map }} · {{ detail }}</span>
-			<span class="screen-subtitle ask swap" data-class-hidden="!confirm_switch">Leave the run for Practice? Tab or click again to confirm</span>
+			<div class="row place swap" data-class-hidden="confirm_switch"><span class="text">{{ map }}</span><span>{{ detail }}</span></div>
+			<span class="ask swap" data-class-hidden="!confirm_switch">Leave the run for Practice? Tab or click again to confirm</span>
 		</div>
 		<div class="screen-actions reveal" data-class-hidden="beside_panel">
 			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
-			<div class="segmented">
-				<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
-				<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
+			<div class="row keyed">
+				<div class="segmented">
+					<div class="segment" data-class-selected="mode == 0" data-event-click="mode(0)">Run</div>
+					<div class="segment" data-class-selected="mode == 1" data-event-click="mode(1)">Practice</div>
+				</div>
+				<span class="kbd swap" data-class-hidden="picking">Tab</span>
 			</div>
 			<div class="button small swap" data-class-hidden="restart_offer != 1 &amp;&amp; (restart_offer != 2 || mode != 1)" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>{{ restart_offer == 1 ? 'Restart for runs' : 'Restart with instant savestates' }}</div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
@@ -146,100 +189,73 @@
 	</div>
 
 	<!-- the menu -->
-	<div class="column grow entries screen-body swap" data-class-hidden="picking">
-		<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)">
-			<div class="menu-icon"><img src="../../theme/icons/play.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Resume</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
+	<div class="grow main screen-body stage swap" data-class-hidden="picking">
+		<div class="column entries tilt-menu">
+			<div class="menu-item large" data-class-selected="focus == 0" data-event-mouseover="focus(0)" data-event-click="select(0)"><div class="menu-title">Resume</div></div>
+			<div class="menu-item large" data-class-selected="focus == 1" data-class-greyed="!can_restart" data-event-mouseover="focus(1)" data-event-click="select(1)">
+				<div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div>
+				<span class="menu-tag reveal" data-class-hidden="can_restart">Unavailable</span>
+				<span class="menu-tag ask reveal" data-class-hidden="confirm != 1">Press again</span>
+			</div>
+			<div class="menu-item large" data-class-selected="focus == 6" data-class-greyed="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
+				<div class="menu-title">Select chamber</div>
+				<span class="menu-tag reveal" data-class-hidden="can_select">Unavailable</span>
+			</div>
+			<div class="menu-item large swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-greyed="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
+				<div class="menu-title">{{ swap_title }}</div>
+				<span class="menu-tag reveal" data-class-hidden="swap_can_act || swap_waiting">Unavailable</span>
+				<span class="menu-tag reveal" data-class-hidden="!swap_waiting">Waiting</span>
+			</div>
+			<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)"><div class="menu-title">Settings</div></div>
+			<div class="menu-item large" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)"><div class="menu-title">Session settings</div></div>
+			<div class="menu-item large" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)"><div class="menu-title">HUD layout</div></div>
+			<div class="menu-link first" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu<span class="menu-tag ask reveal" data-class-hidden="confirm != 3">Press again</span></div>
+			<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="menu-tag ask reveal" data-class-hidden="confirm != 4">Press again</span></div>
 		</div>
-		<div class="menu-item large" data-class-selected="focus == 1" data-class-greyed="!can_restart" data-class-asks="confirm == 1" data-event-mouseover="focus(1)" data-event-click="select(1)">
-			<div class="menu-icon"><img src="../../theme/icons/restart.tga"/></div>
-			<div class="menu-text"><div class="menu-title">{{ restart_run ? 'Restart run' : 'Restart chamber' }}</div></div>
-			<span class="menu-tag reveal" data-class-hidden="can_restart">Unavailable</span>
-			<span class="menu-tag ask reveal" data-class-hidden="confirm != 1">Press again</span>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-item large" data-class-selected="focus == 6" data-class-greyed="!can_select" data-event-mouseover="focus(6)" data-event-click="select(6)">
-			<div class="menu-icon"><img src="../../theme/icons/chambers.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Select chamber</div></div>
-			<span class="menu-tag reveal" data-class-hidden="can_select">Unavailable</span>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-item large swap" data-class-hidden="!swap_shown" data-class-selected="focus == 7" data-class-greyed="!swap_can_act" data-event-mouseover="focus(7)" data-event-click="select(7)">
-			<div class="menu-icon"><img src="../../theme/icons/swap.tga"/></div>
-			<div class="menu-text"><div class="menu-title">{{ swap_title }}</div></div>
-			<span class="menu-tag reveal" data-class-hidden="swap_can_act || swap_waiting">Unavailable</span>
-			<span class="menu-tag reveal" data-class-hidden="!swap_waiting">Waiting</span>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-item large" data-class-selected="focus == 2" data-event-mouseover="focus(2)" data-event-click="select(2)">
-			<div class="menu-icon"><img src="../../theme/icons/sliders.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Settings</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-item large" data-class-selected="focus == 8" data-event-mouseover="focus(8)" data-event-click="select(8)">
-			<div class="menu-icon"><img src="../../theme/icons/target.tga"/></div>
-			<div class="menu-text"><div class="menu-title">Session settings</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-item large" data-class-selected="focus == 5" data-event-mouseover="focus(5)" data-event-click="select(5)">
-			<div class="menu-icon"><img src="../../theme/icons/layout.tga"/></div>
-			<div class="menu-text"><div class="menu-title">HUD layout</div></div>
-			<img class="menu-chevron" src="../../theme/icons/chevron-right.tga"/>
-		</div>
-		<div class="menu-separator"/>
-		<div class="menu-link" data-class-focused="focus == 3" data-event-mouseover="focus(3)" data-event-click="select(3)">Exit to menu<span class="menu-tag ask reveal" data-class-hidden="confirm != 3">Press again</span></div>
-		<div class="menu-link" data-class-focused="focus == 4" data-event-mouseover="focus(4)" data-event-click="select(4)">Quit to desktop<span class="menu-tag ask reveal" data-class-hidden="confirm != 4">Press again</span></div>
 	</div>
 
 	<!-- Select chamber, in the menu's place -->
-	<div class="column grow picker swap" data-class-hidden="!picking">
-		<div class="row grow main screen-body stage">
-			<div class="column list tilt-list">
-				<div class="row spread browser-tools">
-					<div class="chapters">
-						<span class="eyebrow">{{ chapter &gt;= 9 ? 'Course' : 'Chapter' }}</span>
-						<div class="chapter" data-for="tab : chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
-					</div>
-					<span class="body-s text-4">{{ select_note }}</span>
-				</div>
-				<div class="table-head">
-					<span class="col-name">Chamber</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count col-rank">Rank</span>
-				</div>
-				<fit-table class="table grow chambers" data-attr-page="chapter" data-attr-rows="chambers.size">
-					<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
-						<span class="col-num">{{ row.number }}</span>
-						<span class="col-name">{{ row.name }}</span>
-						<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
-						<span class="col-time quiet" data-class-empty="row.world_record == '—'">{{ row.world_record }}</span>
-						<span class="col-count col-gap quiet" data-class-empty="!row.has_gap">{{ row.gap }}</span>
-						<span class="col-count col-rank"><rank-label data-attr-rank="row.rank" data-attrif-on-white="row.index == picked"/></span>
-					</div>
-				</fit-table>
+	<div class="row grow main picker screen-body stage swap" data-class-hidden="!picking">
+		<div class="column list tilt-list">
+			<div class="chapters browser-tools">
+				<span class="eyebrow">{{ chapter &gt;= 9 ? 'Course' : 'Chapter' }}</span>
+				<div class="chapter" data-for="tab : chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
 			</div>
+			<div class="table-head">
+				<span class="col-name">{{ chapter_title }}</span><span class="col-time">PB</span><span class="col-time">WR</span><span class="col-count col-gap">Gap</span><span class="col-count col-rank">Rank</span>
+			</div>
+			<fit-table class="table grow chambers" data-attr-page="chapter" data-attr-rows="chambers.size">
+				<div class="table-row" data-for="row : chambers" data-class-selected="row.index == picked" data-event-click="pick(row.index)" data-event-dblclick="load()">
+					<span class="col-num">{{ row.number }}</span>
+					<span class="col-name">{{ row.name }}</span>
+					<span class="col-time lead" data-class-empty="!row.has_pb">{{ row.pb }}</span>
+					<span class="col-time quiet" data-class-empty="row.world_record == '—'">{{ row.world_record }}</span>
+					<span class="col-count col-gap quiet" data-class-empty="!row.has_gap">{{ row.gap }}</span>
+					<span class="col-count col-rank"><rank-label data-attr-rank="row.rank" data-attrif-on-white="row.index == picked"/></span>
+				</div>
+			</fit-table>
+		</div>
 
-			<div class="detail tilt-panel swap" data-class-hidden="picked &lt; 0">
-				<template src="p2sr-chamber-panel"/>
-				<div class="button primary main-action" data-event-click="load()"><img src="../../theme/icons/play.tga"/>Load chamber</div>
-			</div>
+		<div class="detail tilt-panel swap" data-class-hidden="picked &lt; 0">
+			<template src="p2sr-chamber-panel"/>
+			<div class="button primary main-action" data-event-click="load()"><img src="../../theme/icons/play.tga"/>Load chamber</div>
 		</div>
 	</div>
 
 	<div class="row spread footer screen-footer">
-		<page-turn class="status text-5" data-attr-page="bottom_line">{{ bottom_line }}</page-turn>
+		<page-turn class="status swap" data-class-hidden="picking" data-attr-page="bottom_line">{{ bottom_line }}</page-turn>
+		<span class="status swap" data-class-hidden="!picking">{{ select_note }}</span>
 		<div class="row grow reveal" data-class-hidden="beside_panel">
 			<div class="hints swap" data-class-hidden="picking">
 				<span class="hint"><span class="kbd">↑↓</span>Navigate</span>
 				<span class="hint"><span class="kbd">Enter</span>Select</span>
-				<span class="hint"><span class="kbd">Esc</span>Resume</span>
-				<span class="hint"><span class="kbd">Tab</span>Switch mode</span>
 				<span class="hint"><span class="kbd">F1</span>Settings</span>
+				<span class="hint"><span class="kbd">Esc</span>Resume</span>
 			</div>
 			<div class="hints swap" data-class-hidden="!picking || panel_focus &gt;= 0">
 				<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 				<span class="hint"><span class="kbd">←→</span>Chapter</span>
 				<span class="hint"><span class="kbd">Enter</span>Load</span>
-				<span class="hint swap" data-class-hidden="!has_board"><span class="kbd">B</span>Board</span>
 				<span class="hint"><span class="kbd">Tab</span>Board and race settings</span>
 				<span class="hint"><span class="kbd">G</span>Ghost</span>
 				<span class="hint"><span class="kbd">R</span>Race PB, WR or golds</span>

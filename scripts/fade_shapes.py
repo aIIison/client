@@ -8,7 +8,7 @@ import pathlib
 from PIL import Image
 
 folder = pathlib.Path('src/ui/theme/fades')
-dark = 0.93  # the alpha where a fade is darkest
+dark = 0.82  # the alpha where a fade is darkest: a picture still shows through it
 
 
 def fade(at, solid):
@@ -28,5 +28,5 @@ def save(name, width, height, alpha_at):
 
 
 folder.mkdir(exist_ok=True)
-save('side.tga', 256, 2, lambda x, y: fade(x / 255, 0.7))
-save('corner.tga', 96, 96, lambda x, y: fade(math.hypot(x, 95 - y) / 95, 0.4))
+save('side.tga', 256, 2, lambda x, y: fade(x / 255, 0.5))
+save('corner.tga', 96, 96, lambda x, y: fade(math.hypot(x, 95 - y) / 95, 0.25))

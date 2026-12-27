@@ -8,16 +8,17 @@
 	<link type="text/template" href="../../theme/run_badge.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The Workshop page, bound to the 'workshop' data model from
 		features/workshop. list is the tab (list_t), players the filter beside
 		it (players_t), and coop marks a map for two; turn counts up when the
 		rows are other ones altogether. The rows go through a row-window:
 		only those in view and a few around them are bound, each at its own
-		place (row.index), 56dp apart. marked is the row the card shows.
+		place (row.index), 56dp apart. marked is the row the panel shows.
 		note is what an empty list says, failed whether Retry shows under it,
 		and missing why Steam's lists aren't there. pictured is off while a
-		picture fades out. The card's facts, description and comments come a
+		picture fades out. The panel's facts, description and comments come a
 		little after the player rests on a map (map_about.h); about_turn counts
 		up when they are another map's. A map's texts are a stranger's: bound
 		as text only, and an address in them is never opened.
@@ -31,7 +32,6 @@
 			display: block;
 			flex: 1 1 0dp;
 			min-height: 0dp;
-			margin-bottom: 12dp;
 			overflow-y: auto;
 		}
 
@@ -63,8 +63,8 @@
 		}
 
 		.map-picture.large {
-			width: 256dp;
-			height: 144dp;
+			width: 230dp;
+			height: 129dp;
 			margin-right: 0dp;
 		}
 
@@ -77,6 +77,7 @@
 		.col-author,
 		.col-state {
 			flex-shrink: 0;
+			margin-left: 16dp;
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
@@ -84,162 +85,115 @@
 
 		.col-coop {
 			flex-shrink: 0;
-			width: 64dp;
-			margin-left: 20dp;
-		}
-
-		.map-coop {
-			align-self: flex-start;
+			width: 46dp;
+			margin-left: 12dp;
 		}
 
 		.col-author {
-			width: 200dp;
-			margin-left: 20dp;
+			width: 150dp;
 		}
 
 		.col-state {
-			width: 100dp;
-			margin-left: 20dp;
+			width: 82dp;
+		}
+
+		.main .col-time {
+			flex-basis: 96dp;
 		}
 
 		.table-row .col-author,
 		.table-row .col-state {
-			font-size: 18dp;
+			font-size: 20dp;
 			color: #C3CACF;
+			transition: color 0.12s quadratic-out;
 		}
 
-		.detail {
-			gap: 22dp;
-			margin-bottom: 20dp;
+		.table-row.selected .col-author,
+		.table-row.selected .col-state {
+			color: #0F1316B3;
 		}
 
-		.map-head {
-			gap: 20dp;
-			align-items: flex-start;
+		.table-row.selected .badge {
+			background-color: #0F131626;
+			color: #0F1316;
 		}
 
-		/* reserve three lines so the author and coop tag stay in place as the selection changes. */
-		.map-title {
-			flex: 1 1 0dp;
-			min-width: 0dp;
-			gap: 6dp;
-		}
-
-		.map-name {
-			height: 78dp;
-			line-height: 26dp;
-			overflow: hidden;
-			word-break: break-word;
-		}
-
-		.map-author {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-
-		/* two rows of three, so that no fact moves from map to map. */
-		.facts {
-			gap: 16dp;
-		}
-
-		.facts .stat {
-			flex: 1 1 0dp;
-			align-items: flex-start;
-		}
-
+		/* 1 or 2 players, at the row's end. */
 		.players {
-			margin-right: auto;
+			margin-left: auto;
 		}
 
-		.offline-line .button {
-			flex-shrink: 0;
+		.browser-tools .players .segment {
+			height: 34dp;
+			line-height: 32dp;
+			padding: 0dp 10dp;
+			font-size: 20dp;
 		}
 
-		.offline-line {
-			flex: 1 1 0dp;
-			align-items: center;
-			justify-content: flex-end;
-			gap: 12dp;
-			margin: 0dp 8dp;
-			font-size: 18dp;
-			color: #C3CACF;
+		.players .kbd {
+			margin-left: 8dp;
 		}
 
 		.map-list .empty-state {
 			align-items: flex-start;
 			gap: 12dp;
+			padding: 12dp 20dp;
 		}
 
-		.download-lines {
-			gap: 8dp;
+		/* a workshop map's name can be a whole sentence: two lines have their place. */
+		.detail-name {
+			height: 84dp;
+			font-size: 38dp;
+			line-height: 42dp;
+			white-space: normal;
+			word-break: break-word;
 		}
 
-		.download-name {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			font-size: 18dp;
+		.author-line {
+			gap: 12dp;
+			margin-top: 8dp;
+			height: 28dp;
+			font-size: 20dp;
 			color: #C3CACF;
 		}
 
-		.download-fill {
-			transition: width 0.2s quadratic-out;
-		}
-
-		.actions {
-			gap: 10dp;
-			flex-wrap: wrap;
-			align-items: center;
-		}
-
-		/* Download, or Delete for a map that is on this PC: they lie on each other, so one fades into the other. */
-		.file-button {
-			position: relative;
-			width: 132dp;
-		}
-
-		.file-button .reveal {
-			position: absolute;
-			left: 0;
-			right: 0;
-		}
-
-		/* as wide with either word. */
-		.subscribe-word {
-			display: inline-block;
-			width: 84dp;
-		}
-
-		/* the vote the player gave. */
-		.button.vote.on img,
-		.button.vote.on:hover img {
-			image-color: #6DBEFF;
-		}
-
-		.button.vote.down.on img,
-		.button.vote.down.on:hover img {
-			image-color: #FFA850;
-		}
-
-		/* what is under the buttons scrolls by itself. the line above it stays while a page turns. */
-		.about-box {
+		.author-line .map-author {
 			flex: 1 1 0dp;
-			min-height: 0dp;
-			border-top: 1dp #FFFFFF12;
+			min-width: 0dp;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 
-		.about {
+		.map-head {
+			gap: 20dp;
+			align-items: stretch;
+			margin-top: 12dp;
+		}
+
+		/* each fact on its own line, so that none moves from map to map. */
+		.facts {
 			flex: 1 1 0dp;
-			min-height: 0dp;
-			padding: 18dp 14dp 0dp 0dp;
-			overflow-y: auto;
+			min-width: 0dp;
+			justify-content: space-between;
+		}
+
+		.facts .stat-line,
+		.facts .stat-line-value {
+			font-size: 18dp;
+			line-height: 20dp;
+		}
+
+		/* what is between the facts and the buttons scrolls by itself. */
+		.detail .detail-body {
+			margin-top: 18dp;
+			margin-bottom: 18dp;
 		}
 
 		.long-text {
 			display: block;
 			white-space: pre-line;
-			line-height: 20dp;
+			line-height: 24dp;
 			word-break: break-word;
 		}
 
@@ -293,14 +247,90 @@
 			flex-shrink: 0;
 		}
 
+		.download-lines {
+			gap: 8dp;
+			margin-bottom: 14dp;
+		}
+
+		.download-name {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			font-size: 18dp;
+			color: #C3CACF;
+		}
+
+		.download-fill {
+			transition: width 0.2s quadratic-out;
+		}
+
+		/* Download, or Delete for a map that is on this PC: they lie on each other, so one fades into the other. */
+		.file-button {
+			position: relative;
+			width: 130dp;
+			text-align: left;
+		}
+
+		.file-button .reveal {
+			position: absolute;
+			left: 0;
+			top: 0;
+		}
+
+		/* as wide with either word. */
+		.subscribe-word {
+			display: inline-block;
+			width: 104dp;
+			text-align: left;
+		}
+
+		.votes {
+			gap: 4dp;
+		}
+
+		/* the vote the player gave. */
+		.votes .button.vote.icon-button.ghost.on img {
+			image-color: #6DBEFF;
+		}
+
+		.votes .button.vote.icon-button.ghost.down.on img {
+			image-color: #FFA850;
+		}
+
+		/* the keys beside it stay where they are, whatever it says. */
+		.list-state {
+			flex: 1 1 0dp;
+			min-width: 0dp;
+		}
+
+		.screen-footer .hints {
+			flex: 0 0 auto;
+		}
+
+		.offline-line {
+			gap: 14dp;
+			font-size: 18dp;
+			color: #C3CACF;
+			white-space: nowrap;
+		}
+
 		@media (max-aspect-ratio: 3/2) {
 			.col-author {
-				width: 120dp;
+				width: 110dp;
 			}
 
 			.map-picture.large {
-				width: 160dp;
-				height: 90dp;
+				width: 200dp;
+				height: 112dp;
+			}
+
+			.browser-tools .segment {
+				padding: 0dp 14dp;
+				font-size: 20dp;
+			}
+
+			.browser-tools .players .segment {
+				padding: 0dp 8dp;
 			}
 		}
 	</style>
@@ -314,41 +344,33 @@
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
 			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Menu</div>
-			<div class="screen-heading">
-				<span class="screen-title">Workshop</span>
-				<span class="screen-subtitle">{{ subtitle }}</span>
-			</div>
+			<span class="screen-title">Workshop</span>
 		</div>
 		<div class="screen-actions">
+			<div class="search-box">
+				<input type="text" find-field="" class="text-field search-field" placeholder="Search" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
+				<img class="search-icon" src="../../theme/icons/search.tga"/>
+				<span class="kbd">Ctrl+F</span>
+			</div>
 			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>
 
-	<div class="row spread browser-tools screen-body">
-		<div class="search-box">
-			<input type="text" find-field="" class="text-field search-field" placeholder="Search maps" data-attr-value="search" data-event-change="search(ev.value)" data-event-focus="searching(1)" data-event-blur="searching(0)"/>
-			<img class="search-icon" src="../../theme/icons/search.tga"/>
-		</div>
-		<div class="segmented players">
-			<div class="segment" data-class-selected="players == 0" data-event-click="players(0)">All maps</div>
-			<div class="segment" data-class-selected="players == 1" data-event-click="players(1)">1 player</div>
-			<div class="segment" data-class-selected="players == 2" data-event-click="players(2)">2 players</div>
-		</div>
-		<div class="row offline-line reveal" data-class-hidden="missing == '' || list != 1">
-			<span>{{ missing }} Only the maps on this PC are here.</span>
-			<div class="button small" data-event-click="retry()">Retry<span class="kbd">R</span></div>
-		</div>
-		<div class="segmented">
-			<div class="segment" data-class-selected="list == 0" data-event-click="list(0)">Subscribed</div>
-			<div class="segment" data-class-selected="list == 1" data-event-click="list(1)">On this PC</div>
-			<div class="segment" data-class-selected="list == 2" data-event-click="list(2)">Popular</div>
-			<div class="segment" data-class-selected="list == 3" data-event-click="list(3)">New</div>
-		</div>
-	</div>
-
-	<div class="row grow main screen-body">
-		<div class="column grow list">
+	<div class="row grow main screen-body stage">
+		<div class="column list tilt-list">
+			<div class="row browser-tools">
+				<div class="segment" data-class-selected="list == 0" data-event-click="list(0)">Subscribed</div>
+				<div class="segment" data-class-selected="list == 1" data-event-click="list(1)">On this PC</div>
+				<div class="segment" data-class-selected="list == 2" data-event-click="list(2)">Popular</div>
+				<div class="segment" data-class-selected="list == 3" data-event-click="list(3)">New</div>
+				<div class="row players">
+					<div class="segment" data-class-selected="players == 0" data-event-click="players(0)">All</div>
+					<div class="segment" data-class-selected="players == 1" data-event-click="players(1)">1 player</div>
+					<div class="segment" data-class-selected="players == 2" data-event-click="players(2)">2 players</div>
+					<span class="kbd">P</span>
+				</div>
+			</div>
 			<div class="table-head">
 				<span class="picture-head"/>
 				<span class="col-name">Map</span>
@@ -363,7 +385,7 @@
 					<div class="table-row" data-for="row : rows" p2sr-layout-boundary="1" data-style-top="(row.index * 56) + 'dp'" data-class-selected="row.index == marked" data-event-click="mark(row.index)" data-event-dblclick="play()">
 						<div class="map-picture"><img class="reveal" data-class-hidden="!row.pictured" data-attr-src="row.picture"/></div>
 						<span class="col-name">{{ row.name }}</span>
-						<span class="col-coop"><span class="tag reveal" data-class-hidden="!row.coop">Coop</span></span>
+						<span class="col-coop"><span class="badge accent reveal" data-class-hidden="!row.coop">Coop</span></span>
 						<span class="col-author">{{ row.author }}</span>
 						<span class="col-state">{{ row.state }}</span>
 						<span class="col-time lead mono" data-class-empty="row.pb == '—'">{{ row.pb }}</span>
@@ -376,28 +398,35 @@
 			</page-turn>
 		</div>
 
-		<div class="card detail swap" data-class-hidden="marked &lt; 0">
+		<div class="detail tilt-panel swap" data-class-hidden="marked &lt; 0">
+			<span class="detail-name">{{ name }}</span>
+			<div class="row author-line">
+				<span class="map-author">{{ author }}</span>
+				<span class="badge accent reveal" data-class-hidden="!coop">Coop</span>
+			</div>
+
 			<div class="row map-head">
 				<div class="map-picture large"><img class="reveal" data-class-hidden="!pictured" data-attr-src="picture"/></div>
-				<div class="column map-title">
-					<span class="card-title map-name">{{ name }}</span>
-					<span class="body-s text-3 map-author">{{ author }}</span>
-					<span class="tag map-coop reveal" data-class-hidden="!coop">Coop</span>
+				<div class="column facts">
+					<div class="stat-line"><span>Personal best</span><span class="stat-line-value" data-class-empty="pb == '—'">{{ pb }}</span></div>
+					<div class="stat-line"><span>Rating</span><page-turn class="stat-line-value" data-attr-page="about_turn" data-class-empty="rating == '—'">{{ rating }}</page-turn></div>
+					<div class="stat-line"><span>Votes</span><page-turn class="stat-line-value" data-attr-page="about_turn" data-class-empty="votes == '—'">{{ votes }}</page-turn></div>
+					<div class="stat-line"><span>Subscribers</span><page-turn class="stat-line-value" data-attr-page="about_turn" data-class-empty="subscribers == '—'">{{ subscribers }}</page-turn></div>
+					<div class="stat-line"><span>Updated</span><page-turn class="stat-line-value" data-attr-page="about_turn" data-class-empty="updated == '—'">{{ updated }}</page-turn></div>
+					<div class="stat-line"><span>Size</span><span class="stat-line-value" data-class-empty="file_size == '—'">{{ file_size }}</span></div>
 				</div>
 			</div>
 
-			<div class="column facts">
-				<div class="row">
-					<div class="stat small"><div class="stat-label">Personal best</div><div class="stat-value" data-class-empty="pb == '—'">{{ pb }}</div></div>
-					<div class="stat small"><div class="stat-label">Size</div><div class="stat-value" data-class-empty="file_size == '—'">{{ file_size }}</div></div>
-					<div class="stat small"><div class="stat-label">Updated</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="updated == '—'">{{ updated }}</page-turn></div>
+			<page-turn class="detail-body" data-attr-page="about_turn">
+				<div class="body-s long-text" data-class-text-3="!described" data-class-waiting="description_waiting">{{ description }}</div>
+				<div class="comments swap" data-class-hidden="!commented">
+					<div class="row comments-head"><span class="title-s">Comments</span><span class="caption text-3">{{ comment_count }}</span></div>
+					<div class="comment" data-for="comment : comments">
+						<div class="row comment-head"><span class="comment-author">{{ comment.author }}</span><span class="caption text-3 comment-written">{{ comment.written }}</span></div>
+						<div class="body-s long-text">{{ comment.text }}</div>
+					</div>
 				</div>
-				<div class="row">
-					<div class="stat small"><div class="stat-label">Rating</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="rating == '—'">{{ rating }}</page-turn></div>
-					<div class="stat small"><div class="stat-label">Votes</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="votes == '—'">{{ votes }}</page-turn></div>
-					<div class="stat small"><div class="stat-label">Subscribers</div><page-turn class="stat-value" data-attr-page="about_turn" data-class-empty="subscribers == '—'">{{ subscribers }}</page-turn></div>
-				</div>
-			</div>
+			</page-turn>
 
 			<div class="column download-lines swap" data-class-hidden="!downloading">
 				<div class="row spread">
@@ -419,43 +448,35 @@
 				</div>
 			</div>
 
-			<div class="row actions swap" data-class-hidden="confirm">
-				<div class="button primary" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play<span class="kbd on-accent">Enter</span></div>
-				<div class="button file-button" data-class-disabled="!here &amp;&amp; (downloading || missing != '')" data-event-click="press_file()"><div class="reveal" data-class-hidden="here">Download<span class="kbd">D</span></div><div class="reveal" data-class-hidden="!here">Delete<span class="kbd">Del</span></div></div>
-				<div class="button" data-class-disabled="missing != '' || !known" data-event-click="subscribe()"><span class="subscribe-word">{{ subscribed ? 'Unsubscribe' : 'Subscribe' }}</span><span class="kbd">S</span></div>
-				<icon-button class="button small icon-button vote" data-class-on="vote == 1" data-class-disabled="missing != '' || !known" data-event-click="vote(1)" tip="Thumbs up"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
-				<icon-button class="button small icon-button vote down" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
-			</div>
-			<span class="body-s text-3 swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
-			<span class="body-s text-3 swap" data-class-hidden="!coop">This map is for two: Play opens the coop lobby, where you invite a partner or play it alone in split screen.</span>
-
-			<div class="column about-box">
-				<page-turn class="about" data-attr-page="about_turn">
-					<div class="body-s long-text" data-class-text-3="!described" data-class-waiting="description_waiting">{{ description }}</div>
-					<div class="comments swap" data-class-hidden="!commented">
-						<div class="row comments-head"><span class="title-s">Comments</span><span class="caption text-3">{{ comment_count }}</span></div>
-						<div class="comment" data-for="comment : comments">
-							<div class="row comment-head"><span class="comment-author">{{ comment.author }}</span><span class="caption text-3 comment-written">{{ comment.written }}</span></div>
-							<div class="body-s long-text">{{ comment.text }}</div>
-						</div>
+			<div class="column swap" data-class-hidden="confirm">
+				<span class="note above-action swap" data-class-hidden="here || missing != ''">Play downloads the map first.</span>
+				<span class="note above-action swap" data-class-hidden="!coop">A map for two: Play opens the coop lobby, to invite a partner or play it alone in split screen.</span>
+				<div class="button primary main-action" data-event-click="play()"><img src="../../theme/icons/play.tga"/>Play</div>
+				<div class="row spread actions">
+					<div class="button plain file-button" data-class-disabled="!here &amp;&amp; (downloading || missing != '')" data-event-click="press_file()"><div class="reveal" data-class-hidden="here"><span class="kbd">D</span>Download</div><div class="reveal" data-class-hidden="!here"><span class="kbd">Del</span>Delete</div></div>
+					<div class="button plain" data-class-disabled="missing != '' || !known" data-event-click="subscribe()"><span class="kbd">S</span><span class="subscribe-word">{{ subscribed ? 'Unsubscribe' : 'Subscribe' }}</span></div>
+					<div class="row votes">
+						<span class="kbd">T</span>
+						<icon-button class="button small icon-button ghost vote" data-class-on="vote == 1" data-class-disabled="missing != '' || !known" data-event-click="vote(1)" tip="Thumbs up (T)"><img src="../../theme/icons/thumb-up.tga"/></icon-button>
+						<icon-button class="button small icon-button ghost vote down" data-class-on="vote == 2" data-class-disabled="missing != '' || !known" data-event-click="vote(2)" tip="Thumbs down (Shift+T)"><img src="../../theme/icons/thumb-down.tga"/></icon-button>
 					</div>
-				</page-turn>
+				</div>
 			</div>
 		</div>
 	</div>
 
 	<div class="row spread footer screen-footer">
+		<div class="row list-state">
+			<span class="status swap" data-class-hidden="missing != '' &amp;&amp; list == 1">{{ subtitle }}</span>
+			<div class="row offline-line swap" data-class-hidden="missing == '' || list != 1">
+				<span>{{ missing }} Only the maps on this PC are here.</span>
+				<div class="button small" data-event-click="retry()">Retry<span class="kbd">R</span></div>
+			</div>
+		</div>
 		<div class="hints">
-			<span class="hint"><span class="kbd">↑↓</span>Select</span>
+			<span class="hint"><span class="kbd">↑↓</span>Map</span>
 			<span class="hint"><span class="kbd">←→</span>List</span>
-			<span class="hint"><span class="kbd">P</span>Players</span>
-			<span class="hint"><span class="kbd">Ctrl+F</span>Search</span>
 			<span class="hint"><span class="kbd">Enter</span>Play</span>
-			<span class="hint"><span class="kbd">D</span>Download, or cancel it</span>
-			<span class="hint"><span class="kbd">S</span>Subscribe</span>
-			<span class="hint"><span class="kbd">Del</span>Delete</span>
-			<span class="hint"><span class="kbd">T</span>Thumbs up</span>
-			<span class="hint"><span class="kbd">Shift+T</span>Thumbs down</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

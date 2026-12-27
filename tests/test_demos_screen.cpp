@@ -798,7 +798,7 @@ namespace p2sr::tests {
 			const bool gone = screen.row_count( ) == 2 &&
 			                  rig.m_log.find( std::string( "delete:" ) + rig.m_demos[ 2 ].m_file ) !=
 			                      std::string::npos &&
-			                  text_is( screen.subtitle( ), "2 demos \xC2\xB7 1 personal best" );
+			                  text_is( screen.subtitle( ), "2 demos, 1 personal best" );
 
 			// the files are gone and the store forgot both rows.
 			const bool forgotten = deleted_pb_and_next( rig );
@@ -973,21 +973,21 @@ namespace p2sr::tests {
 			demos::DemosScreen& screen = rig.m_screen;
 			add_run( rig, true );
 			screen.open( );
-			const bool runs = text_is( screen.subtitle( ), "7 demos \xC2\xB7 3 personal bests" );
+			const bool runs = text_is( screen.subtitle( ), "7 demos, 3 personal bests" );
 
 			// as many as it lists.
 			add_older( rig, demos::max_listed - 7 );
 			rig.reopen_store( );
 			screen.open( );
 			const bool full = screen.row_count( ) == demos::max_listed &&
-			                  text_is( screen.subtitle( ), "512 demos \xC2\xB7 3 personal bests" );
+			                  text_is( screen.subtitle( ), "512 demos, 3 personal bests" );
 
 			// and one that is older than all of them.
 			rig.add( make_demo( "sp_a1_intro4", 600, now - 9000, true ), false );
 			rig.reopen_store( );
 			screen.open( );
 			const bool more = screen.row_count( ) == demos::max_listed &&
-			                  text_is( screen.subtitle( ), "The newest 512 demos \xC2\xB7 3 personal bests" );
+			                  text_is( screen.subtitle( ), "The newest 512 demos, 3 personal bests" );
 
 			return runs && full && more;
 		}
@@ -1008,7 +1008,7 @@ namespace p2sr::tests {
 			rig.reopen_store( );
 			screen.open( );
 			const bool full = screen.row_count( ) == demos::max_listed &&
-			                  text_is( screen.subtitle( ), "The newest 512 demos \xC2\xB7 3 personal bests" );
+			                  text_is( screen.subtitle( ), "The newest 512 demos, 3 personal bests" );
 
 			// by time, the run's three come last before the reset. without them it lists all that are left.
 			screen.sort_by( demos::sort_t::time );
@@ -1017,7 +1017,7 @@ namespace p2sr::tests {
 			screen.request_delete( );
 			screen.request_delete( );
 			const bool all = screen.row_count( ) == demos::max_listed - 1 &&
-			                 text_is( screen.subtitle( ), "511 demos \xC2\xB7 2 personal bests" );
+			                 text_is( screen.subtitle( ), "511 demos, 2 personal bests" );
 
 			return full && all && text_is( screen.demo( screen.selected( ) ).m_file, rig.m_demos[ 2 ].m_file );
 		}

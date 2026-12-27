@@ -131,17 +131,7 @@ namespace p2sr::fullgame {
 			category_row_t row{ };
 			row.m_index = static_cast< std::int32_t >( index );
 			copy_text( row.m_name, categories[ index ].m_name );
-
-			// never finished.
-			if( stats.m_pb_ticks == no_time ) {
-				copy_text( row.m_pb, "No PB yet" );
-				return row;
-			}
-
-			// its PB.
-			char pb[ 16 ]{ };
-			display::format_time( stats.m_pb_ticks, pb, sizeof( pb ) );
-			std::snprintf( row.m_pb, sizeof( row.m_pb ), "PB %s", pb );
+			display::format_time( stats.m_pb_ticks, row.m_pb, sizeof( row.m_pb ) );
 
 			return row;
 		}
@@ -155,7 +145,6 @@ namespace p2sr::fullgame {
 
 			// how its runs went.
 			view.m_has_pb = stats.m_pb_ticks != no_time;
-			display::format_number( stats.m_attempts, view.m_attempts, sizeof( view.m_attempts ) );
 			display::format_time( stats.m_pb_ticks, view.m_pb, sizeof( view.m_pb ) );
 
 			// the golds along the PB's splits, added up.
@@ -213,8 +202,7 @@ namespace p2sr::fullgame {
 
 			char ago[ 32 ]{ };
 			display::format_ago( save.m_age_seconds, ago, sizeof( ago ) );
-			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s \xC2\xB7 %s", save_label( save.m_name ),
-			               ago );
+			std::snprintf( view.m_continue, sizeof( view.m_continue ), "%s, %s", save_label( save.m_name ), ago );
 		}
 	}
 

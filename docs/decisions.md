@@ -35,12 +35,15 @@ show, as before.
 **Decision:** the chamber panel and the finish screen choose between the PB, the WR and the golds with three buttons instead of
 a list. A run picked on the board can still be raced. The switch that records every attempt is no longer on the chamber
 panel. Boards have no video buttons any more, only demo buttons.
-**Means:** issue 2125. Record every attempt stays in Settings under Demos. The boards' video ids aren't read any more.
+**Means:** issue 2125. Record every attempt stays in Settings under Demos, and leaves Session settings too. A board row's
+Compare and demo buttons are always in view, not only while the row is pointed at. The boards' video ids aren't read any
+more.
 
 ### 2026-12-27 · maintainer · The client's new look
 **Decision:** every screen gets one new look: one condensed typeface, an open background with text at its edges, a slight tilt
 on the menus, a white bar for what is selected and one blue for the main action. The HUD and its editor get the same clean-up
-without any tilt. Screens show only what runners need, but nothing a player can do goes away. Board ranks keep the boards'
+without any tilt. Screens show only what runners need, but nothing a player can do goes away. The dark behind text lets the
+picture show through. Board ranks keep the boards'
 colours, and the chamber selection always shows the chamber's board.
 **Means:** issue 2125. The main menu no longer lists recent PBs or the session. It is merged only when the maintainer says so.
 

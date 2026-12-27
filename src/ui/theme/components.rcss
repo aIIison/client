@@ -277,12 +277,11 @@ fit-table.turned {
 }
 
 /* ---------------------------------------------------------------------
-   Menu item: a main menu entry with an icon, title and optional subtitle.
+   Menu item: an entry of a menu or a check list, with an icon where it says a state.
    <div class="menu-item">
      <div class="menu-icon"><img src="icons/timer.tga"/></div>
      <div class="menu-text"><div class="menu-title">..</div></div>
      <span class="menu-tag">Practice only</span>
-     <img class="menu-chevron" src="icons/chevron-right.tga"/>
    </div>
    --------------------------------------------------------------------- */
 .menu-item {
@@ -346,27 +345,12 @@ fit-table.turned {
 	font-weight: 500;
 }
 
-.menu-item.large .menu-chevron {
-	width: 18dp;
-	height: 18dp;
-}
-
 /* a second line is only for check lists such as the pre-run check, whose
    lines explain themselves; menu rows use .menu-tag instead. */
 .menu-subtitle {
 	font-size: 18dp;
 	color: #AEB6BC;
 	transition: color 0.12s quadratic-out;
-}
-
-/* the chevron only shows on the selected item; it fades, so it keeps
-   its place on every item. */
-.menu-chevron {
-	width: 16dp;
-	height: 16dp;
-	image-color: #0F1316;
-	opacity: 0;
-	transition: opacity 0.12s quadratic-out;
 }
 
 .menu-item:hover,
@@ -400,10 +384,6 @@ fit-table.turned {
 
 .menu-item.selected .menu-subtitle {
 	color: #0F1316;
-}
-
-.menu-item.selected .menu-chevron {
-	opacity: 1;
 }
 
 .menu-item.disabled,
@@ -479,12 +459,6 @@ fit-table.turned {
 	right: 15dp;
 	top: 50%;
 	margin-top: -11dp;
-}
-
-.menu-separator {
-	height: 1dp;
-	margin: 8dp 15dp;
-	background-color: #FFFFFF12;
 }
 
 /* ---------------------------------------------------------------------
@@ -854,6 +828,74 @@ rank-label img {
 .button:disabled {
 	opacity: 0.4;
 	pointer-events: none;
+}
+
+/* ---------------------------------------------------------------------
+   Bar action: a word and its key without a box, in a bar or a panel over
+   the game (the HUD editor, the playback bar). Its texts are spans.
+   <div class="bar-action"><span>Hide</span><span class="kbd">H</span></div>
+   .filled is as high as the bar and lights up; there .selected is what is
+   open and .main the bar's one main action.
+   --------------------------------------------------------------------- */
+.bar-action {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 9dp;
+	white-space: nowrap;
+	font-size: 21dp;
+	font-weight: 500;
+	color: #F2F4F5;
+	transition: background-color color 0.12s quadratic-out;
+}
+
+.bar-action:hover {
+	color: #FFFFFF;
+}
+
+.bar-action.filled {
+	height: 56dp;
+	padding: 0dp 13dp 2dp 13dp;
+	box-sizing: border-box;
+}
+
+.bar-action.filled:hover {
+	background-color: #FFFFFF14;
+}
+
+/* by colour: an opacity of its own would stand in for the bar's while that
+   fades (RmlUi hands opacity down, it doesn't multiply). */
+.bar-action.disabled {
+	pointer-events: none;
+	color: #FFFFFF57;
+}
+
+.bar-action.disabled .kbd {
+	border-color: #FFFFFF26;
+	color: #FFFFFF57;
+}
+
+.bar-action.selected {
+	background-color: #F2F4F5;
+	color: #0F1316;
+	font-weight: 600;
+}
+
+.bar-action.selected .kbd {
+	border-color: #0F131640;
+	color: #0F1316;
+}
+
+.bar-action.main {
+	padding: 0dp 20dp 2dp 20dp;
+	background-color: #1C86E0;
+	color: #FFFFFF;
+	font-weight: 600;
+}
+
+.bar-action.main:hover {
+	background-color: #3598EC;
 }
 
 /* ---------------------------------------------------------------------
@@ -1242,18 +1284,20 @@ fold-row {
 
 /* ---------------------------------------------------------------------
    Option rows: a floating panel's settings (the HUD layout editor's
-   element options), in the Settings rows' metrics so a panel reads like a
-   Settings page: a row is at least 44dp, 6dp above and below its
-   content, with a faint line under it; its label is 14dp, 16dp from its
-   control at the right; a group's .eyebrow heading has 20dp over it. A
-   control that doesn't fit beside its label goes under it, at the right.
-   <span class="eyebrow panel-option-heading">Look</span>
+   element options): its label at the left, its control at the right, a
+   group's heading over it. A control that doesn't fit beside its label goes
+   under it, at the right.
+   <span class="panel-option-heading">Look</span>
    <div class="panel-option"><span class="panel-option-label">Background</span><div class="toggle on"><div class="toggle-knob"/></div></div>
    A number is .panel-option-number: a .stepper on each side of a .text-field.number.
    --------------------------------------------------------------------- */
 .panel-option-heading {
 	display: block;
-	margin: 20dp 0dp 4dp 0dp;
+	margin: 10dp 0dp 3dp 0dp;
+	font-size: 21dp;
+	line-height: 30dp;
+	font-weight: 600;
+	color: #F2F4F5;
 }
 
 .panel-option {
@@ -1262,45 +1306,61 @@ fold-row {
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8dp 16dp;
-	min-height: 44dp;
-	padding: 6dp 0dp;
-	box-sizing: border-box;
-	border-bottom: 1dp #FFFFFF0A;
+	gap: 0dp 16dp;
+	min-height: 37dp;
 }
 
 .panel-option-label {
-	font-size: 20dp;
+	font-size: 21dp;
 	font-weight: 500;
-	color: #F2F4F5;
+	color: #C3CACF;
 	white-space: nowrap;
 }
 
 .panel-option > .toggle,
 .panel-option > .segmented,
 .panel-option > .panel-option-number {
-	margin-left: auto;
-}
-
-.panel-option-number {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8dp;
 }
 
-/* room for a value with its unit ("1000 FPS"). */
+/* the signs and the value stand free; the field shows itself when it is
+   used. room for a value with its unit ("1000 FPS"). */
+.panel-option-number .stepper {
+	width: 26dp;
+	height: 30dp;
+	line-height: 27dp;
+	background-color: transparent;
+	color: #C3CACF;
+}
+
 .panel-option-number .text-field.number {
-	width: 80dp;
-	padding: 8dp 6dp;
+	width: 76dp;
+	height: 30dp;
+	padding: 0dp;
+	background-color: transparent;
+	font-size: 21dp;
+	font-weight: 600;
 }
 
-/* a choice's segments are a little narrower than elsewhere, so a three-way
-   choice fits beside its label in a panel; a short one ("1", "2") keeps a
-   square-ish segment. */
+.panel-option-number .stepper:hover,
+.panel-option-number .text-field.number:hover {
+	background-color: #FFFFFF14;
+}
+
+/* a choice's segments are smaller than elsewhere, so a three-way choice
+   fits beside its label in a panel. */
 .panel-option .segment {
-	min-width: 20dp;
-	padding: 0dp 10dp;
+	height: 30dp;
+	line-height: 27dp;
+	padding: 0dp 11dp;
+	font-size: 21dp;
+	color: #C3CACF;
+}
+
+.panel-option .segment.selected {
+	color: #0F1316;
 }
 
 /* ---------------------------------------------------------------------
@@ -1691,24 +1751,35 @@ fold-row {
 	opacity: 0;
 }
 
-/* the HUD's version: a dark chip with a hairline. A status chip adds
-   .run-state and takes the badge's level colours. */
+/* the HUD's version, on the HUD's panel colour. A status chip adds
+   .run-state and takes the badge's level colours; a run that isn't legal
+   fills it. */
 .tag.hud {
-	height: 36dp;
-	line-height: 34dp;
-	padding: 0dp 12dp;
+	height: 30dp;
+	line-height: 28dp;
+	padding: 0dp 11.667dp;
 	background-color: #0D1114BD;
 	color: #F2F4F5;
-	font-size: 18dp;
+	font-size: 17.5dp;
+	font-weight: 500;
 }
 
-.tag.hud.accent {
-	color: #6DBEFF;
+.tag.hud.not-legal {
+	background-color: #FFA850;
+	color: #0F1316;
+	font-weight: 600;
 }
 
 .tag.hud img {
 	width: 14dp;
 	height: 14dp;
+	margin-right: 6.667dp;
+}
+
+.tag.hud .dot {
+	width: 7.5dp;
+	height: 7.5dp;
+	margin-right: 6.667dp;
 }
 
 .dot {
@@ -1752,11 +1823,12 @@ fold-row {
 .hud-panel {
 	display: flex;
 	flex-direction: column;
-	gap: 12dp;
-	padding: 18dp 20dp;
+	padding: 10dp 15dp 11.667dp 15dp;
 	box-sizing: border-box;
 	background-color: #0D1114BD;
 	color: #F2F4F5;
+	font-size: 17.5dp;
+	line-height: 23.333dp;
 }
 
 /* on its way to a wider size (ui/size_motion.h) its text is wider than it: that must not wrap. */
@@ -1770,13 +1842,8 @@ fold-row {
 	align-items: flex-start;
 }
 
-.hud-panel.compact {
-	gap: 10dp;
-	padding: 16dp 20dp;
-}
-
 .hud-panel.tight {
-	padding: 14dp;
+	padding: 7.5dp 13.333dp 8.333dp 13.333dp;
 }
 
 /* a HUD element without its panel (the HUD editor's Background off): the
@@ -1790,28 +1857,43 @@ fold-row {
 }
 
 .hud-bare .hud-panel,
-.hud-bare .tag.hud {
+.hud-bare .tag.hud,
+.hud-bare .key {
 	background-color: #0D111400;
-	border-color: #FFFFFF00;
-	font-effect: shadow( 0dp 1dp #000000B3 );
+	font-effect: glow( 0dp 2dp 0dp 1dp #000000D9 );
+}
+
+.hud-bare .split.current {
+	background-color: #FFFFFF00;
+}
+
+/* without its fill the chip says it in its colour. */
+.hud-bare .tag.hud.not-legal {
+	color: #FFA850;
 }
 
 .hud-title {
 	white-space: nowrap;
-	font-size: 20dp;
-	font-weight: 500;
-	color: #DCE1E4;
+	font-weight: 600;
+	color: #F2F4F5;
 }
 
+/* a large time, its fraction smaller after it (.hud-fraction). */
 .hud-time {
-	font-size: 74dp;
-	line-height: 1;
+	font-size: 61.667dp;
+	line-height: 56.667dp;
 	font-weight: 600;
-	letter-spacing: -1dp;
+	white-space: nowrap;
+}
+
+.hud-fraction {
+	font-size: 0.62em;
+	line-height: 1;
 }
 
 .hud-delta {
-	font-size: 24dp;
+	font-size: 26.667dp;
+	line-height: 1;
 	font-weight: 600;
 }
 
@@ -1820,17 +1902,20 @@ fold-row {
 	background-color: #FFFFFF14;
 }
 
-/* one split: name, time, delta. .current is the split being run. */
+/* one split: name, time, delta. .current is the split being run: its row
+   is filled to the panel's edges, as a gold lights it up. */
 .split {
 	display: flex;
 	flex-direction: row;
-	align-items: baseline;
-	gap: 10dp;
-	font-size: 20dp;
-	/* room around the text for the gold highlight, taken back by the
-	   margin so the row sits where it would without it. */
-	margin: -2dp -6dp;
-	padding: 2dp 6dp;
+	align-items: center;
+	height: 23.333dp;
+	margin: 0dp -15dp;
+	padding: 0dp 15dp;
+	transition: background-color 0.12s quadratic-out;
+}
+
+.split.current {
+	background-color: #FFFFFF21;
 }
 
 .split-name {
@@ -1845,7 +1930,9 @@ fold-row {
 /* time and delta grow for a longer value instead of spilling into the
    next column: min-width is a floor, not a cap. */
 .split-time {
-	min-width: 56dp;
+	min-width: 55dp;
+	padding-left: 8dp;
+	box-sizing: border-box;
 	flex-shrink: 0;
 	text-align: right;
 	white-space: nowrap;
@@ -1853,11 +1940,13 @@ fold-row {
 }
 
 .split-delta {
-	min-width: 52dp;
+	min-width: 55dp;
+	padding-left: 8dp;
+	box-sizing: border-box;
 	flex-shrink: 0;
 	text-align: right;
 	white-space: nowrap;
-	font-weight: 500;
+	font-weight: 600;
 	color: #AEB6BC;
 }
 
@@ -1885,81 +1974,81 @@ fold-row {
    the target, muted so it doesn't read as this attempt's. */
 .split-time.target {
 	color: #9AA4AB;
-	font-weight: 500;
 }
 
-/* a split's name with the coop players' pills on a line under it:
-   the row keeps the solo columns, so the panel keeps its solo
-   width; the name ellipsises on its line and the pills never widen it. */
+/* a split's name and the coop players' pills beside it: the name
+   ellipsises, the pills never do. */
 .split-label {
 	flex: 1 1 0dp;
 	min-width: 0dp;
 	display: flex;
-	flex-direction: column;
-	gap: 3dp;
+	flex-direction: row;
+	align-items: center;
+	gap: 8dp;
 }
 
 .split-label .split-name {
-	flex: 0 0 auto;
+	flex: 0 1 auto;
 }
 
 .split-pills {
 	display: flex;
 	flex-direction: row;
-	gap: 4dp;
-	overflow: hidden;
+	flex-shrink: 0;
+	gap: 3.333dp;
 }
 
-/* one coop player at a split: a compact pill in their robot's
-   colour, blue (Atlas) or .orange (P-body), with no letter; blue always
-   comes first. It holds only their own delta against the same player in
-   the comparison, sign kept, in a light tint of the same colour (.gold for
-   a new best segment). .muted is a player who hasn't reached it yet: a
-   dash, dimmed but still tinted. A dash pill is as wide as a delta's, so
-   nothing moves when the player gets there; colours tween. */
+/* one coop player at a split: a chip in their robot's colour, blue (Atlas)
+   or .orange (P-body), with no letter; blue always comes first. It holds
+   only their own delta against the same player in the comparison, sign kept.
+   A new best segment is gold on dark between two edges of the colour.
+   .muted is a player who hasn't reached it yet: a dash. A dash chip is as
+   wide as a delta's, so nothing moves when the player gets there; colours
+   tween. */
 .player-pill {
 	display: inline-block;
 	flex-shrink: 0;
-	min-width: 44dp;
-	height: 15dp;
-	line-height: 13dp;
-	padding: 0dp 5dp;
+	min-width: 45dp;
+	height: 19dp;
+	line-height: 18dp;
+	padding: 0dp 3dp;
 	box-sizing: border-box;
-	border: 1dp #6DBEFF66;
-	background-color: #FFFFFF33;
-	font-size: 15dp;
+	background-color: #1C86E0;
+	font-size: 16dp;
 	font-weight: 600;
 	text-align: center;
 	white-space: nowrap;
 	color: #FFFFFF;
 	/* opacity too: a .swap pill keeps its fade. */
-	transition: opacity color border-color background-color 0.12s quadratic-out;
+	transition: opacity color background-color 0.12s quadratic-out;
 }
 
 .player-pill.orange {
-	border-color: #FFA85066;
-	background-color: #FFA8502E;
+	background-color: #FFA850;
 	color: #0F1316;
 }
 
 .player-pill .pill-value {
-	transition: color 0.12s quadratic-out;
+	display: block;
+	height: 19dp;
+	padding: 0dp 3dp;
+	transition: color background-color 0.12s quadratic-out;
 }
 
 .player-pill .pill-value.gold {
+	background-color: #0F1316;
 	color: #F2C94C;
 }
 
 .player-pill.muted {
-	border-color: #FFFFFF33;
-	background-color: #FFFFFF14;
-	color: #9AA4AB;
+	background-color: #1C86E059;
+	color: #C3CACF;
 	font-weight: 500;
 }
 
 .player-pill.orange.muted {
-	border-color: #FFA8502E;
-	background-color: #FFA85012;
+	background-color: #FFA85040;
+	color: #C3CACF;
 }
 
 /* a split that just set a gold: the row lights up gold for a moment
@@ -1989,38 +2078,36 @@ fold-row {
 }
 
 .split.current .split-time {
-	color: #AEB6BC;
-	font-weight: 500;
+	color: #9AA4AB;
+	font-weight: 600;
 }
 
 .key {
 	display: block;
-	width: 44dp;
-	height: 44dp;
-	line-height: 42dp;
+	width: 38.333dp;
+	height: 38.333dp;
+	line-height: 37dp;
 	text-align: center;
 	box-sizing: border-box;
-	background-color: #FFFFFF0F;
-	color: #DCE1E4;
-	font-size: 20dp;
+	background-color: #0D1114BD;
+	color: #C3CACF;
+	font-size: 16.667dp;
 	font-weight: 600;
 }
 
 .key.down {
-	border-color: #F2F4F5;
-	background-color: #1C86E0;
+	background-color: #F2F4F5;
 	color: #0F1316;
+	font-effect: none;
 }
 
 .key.short {
-	height: 30dp;
-	line-height: 28dp;
-	font-size: 16dp;
+	height: 28.333dp;
+	line-height: 27dp;
 }
 
 .key.mouse {
-	width: 52dp;
-	font-size: 16dp;
+	width: 48.333dp;
 }
 
 .meter {
@@ -2166,7 +2253,7 @@ fold-row {
 
 .dropdown-button img {
 	position: absolute;
-	right: 12dp;
+	right: 0dp;
 	top: 9dp;
 	width: 16dp;
 	height: 16dp;
@@ -2636,6 +2723,7 @@ fold-row {
    colours fade beside its opacity. last, so that it wins over theirs.
    --------------------------------------------------------------------- */
 .button.swap,
+.bar-action.swap,
 .segment.swap,
 .menu-item.swap,
 .focus-area.swap,
@@ -2645,6 +2733,7 @@ fold-row {
 }
 
 .button.swap.hidden,
+.bar-action.swap.hidden,
 .segment.swap.hidden,
 .menu-item.swap.hidden,
 .focus-area.swap.hidden,

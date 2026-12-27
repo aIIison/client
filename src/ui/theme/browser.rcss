@@ -13,6 +13,23 @@
 	margin-left: 28dp;
 }
 
+/* the lists to pick from, as words: the chosen one starts where the rows do. */
+.browser-tools .segment {
+	height: 36dp;
+	line-height: 33dp;
+	padding: 0dp 20dp;
+	font-size: 23dp;
+}
+
+.browser-tools > .kbd {
+	margin-left: 12dp;
+}
+
+/* C does something else on this screen, so the badge doesn't offer it. */
+.run-badge-at.keyless .kbd {
+	display: none;
+}
+
 /* a search in the header: words until it is used. */
 .search-box {
 	position: relative;
@@ -64,6 +81,19 @@
 .main .detail {
 	flex: 0 0 460dp;
 	max-width: 45%;
+}
+
+/* a setting's key, after its name. */
+.detail .run-label .kbd,
+.detail .labelled-toggle .kbd,
+.detail .session-line .kbd {
+	margin-left: 10dp;
+	vertical-align: middle;
+}
+
+/* a line over the panel's main button. */
+.detail .above-action {
+	margin-bottom: 14dp;
 }
 
 .main .col-time,

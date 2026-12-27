@@ -52,14 +52,13 @@
 	opacity: 1;
 }
 
-/* a light even veil, and the fades inside it. */
+/* the fades: over a picture alone. */
 .backdrop-shade {
 	position: absolute;
 	left: 0dp;
 	top: 0dp;
 	width: 100%;
 	height: 100%;
-	background-color: #070A0C33;
 	opacity: 0;
 	transition: opacity 0.5s cubic-in-out;
 }
@@ -89,6 +88,17 @@
 	right: 0dp;
 	width: 48%;
 	decorator: image( fades/side.tga flip-horizontal fill );
+}
+
+/* a narrow window has less room between the two, so the text reaches further in. */
+@media (max-aspect-ratio: 3/2) {
+	.backdrop-fade-left {
+		width: 76%;
+	}
+
+	.backdrop-fade-right {
+		width: 68%;
+	}
 }
 
 .backdrop-corner-left,

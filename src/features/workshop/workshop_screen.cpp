@@ -695,6 +695,11 @@ namespace p2sr::workshop {
 		case ui_key::r:
 			retry( );
 			break;
+
+		// the screen.
+		case ui_key::c:
+			m_badge.open_check( );
+			break;
 		case ui_key::escape:
 			if( m_confirm )
 				cancel_delete( );

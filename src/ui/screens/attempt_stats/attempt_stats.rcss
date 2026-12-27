@@ -12,6 +12,10 @@
 	gap: 8dp;
 }
 
+.attempt-stats .empty-state {
+	padding: 0dp;
+}
+
 /* one row of numbers, wrapping when a long one doesn't fit. */
 .attempt-stat-row {
 	flex-wrap: wrap;

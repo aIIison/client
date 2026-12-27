@@ -10,13 +10,14 @@
 	<link type="text/template" href="../../theme/number_field.rml"/>
 	<link type="text/rcss" href="../../theme/backdrop.rcss"/>
 	<link type="text/rcss" href="../../theme/browser.rcss"/>
+	<link type="text/rcss" href="../challenge_mode/chamber_panel.rcss"/>
 	<!--
 		The Practice screen, bound to the 'practice' data model from
 		features/practice. chapter is the selected tab (single player
 		chapters, then coop courses); selected is the map's index in the game's
-		map list, which rows and the card share. The selected map's picture
+		map list, which rows and the panel share. The selected map's picture
 		sits behind it all (backdrop). On a coop map with a recorded
-		partner offered (partner), the card shows the start choice
+		partner offered (partner), the panel shows the start choice
 		(with_partner: 0 alone, 1 with the partner), You play and the
 		partner's run: its runners, time and demo (partner_state is
 		recorded_partner::demo_state_t: 2 ready, 3 no demo, 4 failed, when
@@ -30,60 +31,47 @@
 		stand in for the partner's: the two play the same one.
 	-->
 	<style>
+		.main .list {
+			flex-basis: 640dp;
+		}
+
 		.col-file {
-			width: 240dp;
+			flex: 0 0 220dp;
 			text-align: right;
-			flex-shrink: 0;
-			font-size: 18dp;
+			font-size: 20dp;
 			color: #9AA4AB;
+			transition: color 0.12s quadratic-out;
 		}
 
-		/* the shared detail panel's width (browser.rcss). its settings scroll when they don't fit, over its buttons. */
-		.detail {
+		.table-row.selected .col-file {
+			color: #0F1316B3;
+		}
+
+		/* the settings have the room, and scroll when they don't fit. */
+		.detail .detail-body {
 			gap: 0dp;
-			padding: 0dp;
-			align-self: flex-start;
-			max-height: 100%;
+			margin-top: 12dp;
 		}
 
-		.detail-settings {
-			gap: 14dp;
-			padding: 22dp 28dp 14dp 28dp;
-			flex: 0 1 auto;
-			min-height: 0dp;
-			overflow-y: auto;
-		}
-
-		/* at the card's bottom while the card is on its way to its size. */
-		.actions {
-			margin: auto 28dp 0dp 28dp;
-			padding: 12dp 0dp 22dp 0dp;
-			border-top: 1dp #FFFFFF12;
-			gap: 10dp;
+		.detail-body > * {
 			flex-shrink: 0;
 		}
 
-		.actions .primary {
-			flex: 1 1 0dp;
+		.part {
+			margin-top: 20dp;
 		}
 
-		.detail-settings > * {
-			flex-shrink: 0;
+		/* what goes with a setting that is on. */
+		.part .note {
+			margin-bottom: 8dp;
 		}
 
-		.partner {
-			gap: 4dp;
+		.part .stat-line {
+			height: 34dp;
+			align-items: center;
 		}
 
-		.partner .setting {
-			margin: 0dp;
-		}
-
-		.partner-status {
-			gap: 12dp;
-		}
-
-		.partner-value {
+		.runners {
 			min-width: 0dp;
 			overflow: hidden;
 			text-overflow: ellipsis;
@@ -91,24 +79,20 @@
 			color: #F2F4F5;
 		}
 
-		.partner-value.empty {
+		.runners.empty,
+		.demo-state {
 			color: #9AA4AB;
 		}
 
-		.partner .note {
-			margin-top: 4dp;
-		}
-
-		.partner-demo {
-			color: #9AA4AB;
+		.demo-state {
 			transition: color 0.12s quadratic-out;
 		}
 
-		.partner-demo.ready {
+		.demo-state.ready {
 			color: #F2F4F5;
 		}
 
-		.partner-demo.trouble {
+		.demo-state.trouble {
 			color: #FFA850;
 		}
 	</style>
@@ -122,139 +106,130 @@
 	<div class="row spread screen-header">
 		<div class="row" style="gap: 16dp;">
 			<div class="button small back" data-event-click="back()"><img src="../../theme/icons/chevron-left.tga"/>Back</div>
-			<div class="screen-heading">
-				<span class="screen-title">Practice</span>
-				<span class="screen-subtitle">{{ subtitle }}</span>
-			</div>
+			<span class="screen-title">Practice</span>
 		</div>
 		<div class="screen-actions">
 			<div class="button small swap" data-class-hidden="restart_offer != 2" data-event-click="game_restart()"><img src="../../theme/icons/restart.tga"/>Restart with instant savestates</div>
-			<div class="run-badge-at"><template src="p2sr-run-badge"/></div>
+			<div class="run-badge-at keyless"><template src="p2sr-run-badge"/></div>
 			<div class="profile-box" data-model="player" data-event-click="profile()"><template src="p2sr-profile-box"/></div>
 		</div>
 	</div>
 
-	<div class="row browser-tools screen-body">
-		<div class="chapters">
-			<span class="eyebrow">Chapter</span>
-			<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
-			<span class="eyebrow group-label">Coop</span>
-			<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
-		</div>
-	</div>
-
-	<div class="row grow main screen-body">
-		<div class="column grow list">
+	<div class="row grow main screen-body stage">
+		<div class="column list tilt-list">
+			<div class="chapters browser-tools">
+				<span class="eyebrow">Chapter</span>
+				<div class="chapter" data-for="tab : sp_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+				<span class="eyebrow group-label">Coop</span>
+				<div class="chapter" data-for="tab : coop_chapters" data-class-selected="tab.index == chapter" data-event-click="chapter(tab.index)">{{ tab.label }}</div>
+			</div>
 			<div class="table-head">
-				<span class="col-num">#</span><span class="col-name">Chamber</span><span class="col-file">File</span>
+				<span class="col-name">{{ subtitle }}</span><span class="col-file">File</span>
 			</div>
 			<fit-table class="table grow" data-attr-page="chapter" data-attr-rows="rows.size">
 				<div class="table-row" data-for="row : rows" data-class-selected="row.index == selected" data-event-click="pick(row.index)" data-event-dblclick="start()">
 					<span class="col-num">{{ row.number }}</span>
 					<span class="col-name">{{ row.name }}</span>
-					<span class="col-file mono">{{ row.file }}</span>
+					<span class="col-file">{{ row.file }}</span>
 				</div>
 			</fit-table>
 		</div>
 
 		<!-- the picked chamber: its settings and Start -->
-		<div class="card detail glide swap" data-class-hidden="selected &lt; 0">
-			<page-turn class="column detail-settings" data-attr-page="name">
-				<div class="column" style="gap: 4dp;">
-					<span class="eyebrow">{{ where }}</span>
-					<span class="card-title detail-name">{{ name }}</span>
-					<span class="body-s text-4 mono">{{ file }}</span>
+		<div class="detail tilt-panel swap" data-class-hidden="selected &lt; 0">
+			<span class="detail-name">{{ name }}</span>
+			<page-turn class="detail-body" data-attr-page="name">
+				<div class="labelled-toggle" data-event-click="toggle_challenge()">
+					<span>Challenge mode<span class="kbd">C</span></span><div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
 				</div>
-				<span class="note">Noclip, bookmarks and the other practice tools work here. Attempts don't count as runs.</span>
-				<div class="setting" data-event-click="toggle_challenge()">
-					<div class="setting-text"><span class="setting-label">Challenge mode</span><span class="setting-description">The chamber timer and splits</span></div>
-					<div class="toggle" data-class-on="challenge"><div class="toggle-knob"/></div>
+
+				<!-- an instant restart's wait. a takeover's restarts go to its lead-in instead, and coop's to the run's start -->
+				<div class="run-compare swap" data-class-hidden="coop || take_over">
+					<span class="run-label">Seconds to wait after a restart</span>
+					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
 				</div>
 
 				<!-- the recorded partner, for coop chambers -->
-				<div class="column partner swap" data-class-hidden="!partner">
-					<span class="eyebrow">Recorded partner</span>
-					<div class="setting">
-						<div class="setting-text"><span class="setting-label">Start</span><span class="setting-description">Who plays the other robot</span></div>
-						<div class="segmented">
-							<div class="segment" data-class-selected="with_partner == 0" data-event-click="start_with(0)">Alone</div>
-							<div class="segment" data-class-selected="with_partner == 1" data-class-disabled="!partner_usable || !challenge" data-event-click="start_with(1)">With recorded partner</div>
+				<div class="column part swap" data-class-hidden="!partner">
+					<div class="run-compare">
+						<span class="run-label">Partner<span class="kbd">Tab</span></span>
+						<div class="row">
+							<div class="segment" data-class-selected="with_partner == 0" data-event-click="start_with(0)">None</div>
+							<div class="segment" data-class-selected="with_partner == 1" data-class-disabled="!partner_usable || !challenge" data-event-click="start_with(1)">Recorded</div>
 						</div>
 					</div>
-					<div class="column partner swap" data-class-hidden="!challenge">
-						<div class="setting">
-							<div class="setting-text"><span class="setting-label">You play</span><span class="setting-description">The partner plays the other robot</span></div>
-							<div class="segmented">
+					<span class="note swap" data-class-hidden="challenge">A recorded partner needs challenge mode.</span>
+					<div class="column swap" data-class-hidden="!challenge">
+						<div class="run-compare">
+							<span class="run-label">You play<span class="kbd">P</span></span>
+							<div class="row">
 								<div class="segment" data-class-selected="!player_orange" data-event-click="robot(0)">Blue</div>
 								<div class="segment" data-class-selected="player_orange" data-event-click="robot(1)">Orange</div>
 							</div>
 						</div>
-						<div class="setting swap" data-class-hidden="!partner_timing_offered">
-							<div class="setting-text"><span class="setting-label">Partner timing</span><span class="setting-description">Adaptive: it waits for what it needs from you, and you can block it. Exact: its recording, tick for tick.</span></div>
-							<div class="segmented">
-								<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adaptive</div>
-								<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact</div>
+						<div class="column swap" data-class-hidden="!partner_timing_offered">
+							<div class="run-compare">
+								<span class="run-label">Partner timing<span class="kbd">E</span></span>
+								<div class="row">
+									<div class="segment" data-class-selected="!partner_exact" data-event-click="timing(0)">Adaptive</div>
+									<div class="segment" data-class-selected="partner_exact" data-event-click="timing(1)">Exact</div>
+								</div>
 							</div>
+							<span class="note swap" data-class-hidden="partner_exact">It waits for what it needs from you, and you can block it.</span>
+							<span class="note swap" data-class-hidden="!partner_exact">It plays its recording tick for tick.</span>
 						</div>
-						<div class="column partner swap" data-class-hidden="take_over">
-							<div class="stat-line"><span>Run</span><span class="partner-value" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
+						<div class="column swap" data-class-hidden="take_over">
+							<div class="stat-line"><span>Its run</span><span class="runners" data-class-empty="!partner_known">{{ partner_runners }}</span></div>
 							<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!partner_timed">{{ partner_time }}</span></div>
 							<div class="stat-line">
 								<span>Demo</span>
-								<div class="row partner-status">
-									<span class="partner-value partner-demo" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
-									<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()">Retry download</div>
+								<div class="row" style="gap: 12dp;">
+									<span class="demo-state" data-class-ready="partner_state == 2" data-class-trouble="partner_state &gt;= 3">{{ partner_demo }}</span>
+									<div class="button compact swap" data-class-hidden="partner_state != 4" data-event-click="retry()"><span class="kbd">D</span>Retry download</div>
 								</div>
 							</div>
+							<span class="note">Compare on the chamber's board picks another run.</span>
 						</div>
-						<span class="note swap" data-class-hidden="take_over">In Solo Co-op challenge mode, the other robot replays the run. Compare on the chamber's board picks another run.</span>
 					</div>
-					<span class="note swap" data-class-hidden="challenge">A recorded partner needs challenge mode.</span>
 				</div>
 
 				<!-- the takeover: a run plays up to a point, then the player goes on -->
-				<div class="column partner swap" data-class-hidden="!takeover">
-					<span class="eyebrow">Takeover</span>
-					<div class="setting">
-						<div class="setting-text"><span class="setting-label">Start</span><span class="setting-description">The world record plays up to a point, then you go on</span></div>
-						<div class="segmented">
+				<div class="column part swap" data-class-hidden="!takeover">
+					<div class="run-compare">
+						<span class="run-label">Start<span class="kbd">T</span></span>
+						<div class="row">
 							<div class="segment" data-class-selected="!take_over" data-event-click="start_at(0)">From the beginning</div>
 							<div class="segment" data-class-selected="take_over" data-class-disabled="!challenge" data-event-click="start_at(1)">Take over</div>
 						</div>
 					</div>
-					<div class="column partner swap" data-class-hidden="!take_over">
-						<div class="setting">
-							<div class="setting-text"><span class="setting-label">Take over at</span><span class="setting-description">Your point: when you press the Take over key</span></div>
+					<span class="note swap" data-class-hidden="challenge">A takeover needs challenge mode.</span>
+					<div class="column swap" data-class-hidden="!take_over">
+						<span class="note">The world record plays up to a point, then you go on.</span>
+						<div class="run-compare">
+							<span class="run-label">Take over at<span class="kbd">PgUp</span><span class="kbd">PgDn</span></span>
 							<div data-for="row : takeover_points" data-class-disabled="!takeover_ready"><template src="p2sr-dropdown"/></div>
 						</div>
-						<div class="setting">
-							<div class="setting-text"><span class="setting-label">Lead-in</span><span class="setting-description">Seconds before the point</span></div>
+						<div class="run-compare">
+							<span class="run-label">Seconds before it<span class="kbd">L</span></span>
 							<div data-for="row : takeover_lead_ins"><template src="p2sr-number-field"/></div>
 						</div>
-						<div class="stat-line"><span>Runner</span><span class="partner-value" data-class-empty="!takeover_known">{{ takeover_runners }}</span></div>
+						<div class="stat-line"><span>Runner</span><span class="runners" data-class-empty="!takeover_known">{{ takeover_runners }}</span></div>
 						<div class="stat-line"><span>Time</span><span class="stat-line-value" data-class-empty="!takeover_timed">{{ takeover_time }}</span></div>
 						<div class="stat-line">
 							<span>Demo</span>
-							<div class="row partner-status">
-								<span class="partner-value partner-demo" data-class-ready="takeover_ready" data-class-trouble="takeover_state &gt;= 3">{{ takeover_demo }}</span>
-								<div class="button compact swap" data-class-hidden="takeover_state != 4" data-event-click="takeover_retry()">Retry download</div>
+							<div class="row" style="gap: 12dp;">
+								<span class="demo-state" data-class-ready="takeover_ready" data-class-trouble="takeover_state &gt;= 3">{{ takeover_demo }}</span>
+								<div class="button compact swap" data-class-hidden="takeover_state != 4" data-event-click="takeover_retry()"><span class="kbd">D</span>Retry download</div>
 							</div>
 						</div>
 					</div>
-					<span class="note swap" data-class-hidden="challenge">A takeover needs challenge mode.</span>
-				</div>
-
-				<!-- an instant restart's wait. a takeover's restarts go to its lead-in instead, and coop's to the run's start -->
-				<div class="setting swap" data-class-hidden="coop || take_over">
-					<div class="setting-text"><span class="setting-label">Wait after a restart</span><span class="setting-description">Seconds until the door opens</span></div>
-					<div data-for="row : restart_leads"><template src="p2sr-number-field"/></div>
 				</div>
 			</page-turn>
 
-			<!-- the card's buttons -->
+			<span class="note above-action">Attempts in practice don't count as runs.</span>
+			<div class="button primary main-action" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice</div>
 			<div class="row actions">
-				<div class="button" data-event-click="edit_triggers()"><img src="../../theme/icons/trigger.tga"/>Edit triggers</div>
-				<div class="button primary" data-event-click="start()"><img src="../../theme/icons/play.tga"/>Start in practice<span class="kbd on-accent">Enter</span></div>
+				<div class="button plain" data-event-click="edit_triggers()">Edit triggers</div>
 			</div>
 		</div>
 	</div>
@@ -264,14 +239,7 @@
 		<div class="hints">
 			<span class="hint"><span class="kbd">↑↓</span>Chamber</span>
 			<span class="hint"><span class="kbd">←→</span>Chapter</span>
-			<span class="hint"><span class="kbd">C</span>Challenge mode</span>
-			<span class="hint swap" data-class-hidden="partner == 0 || !challenge"><span class="kbd">Tab</span>Partner</span>
-			<span class="hint swap" data-class-hidden="partner == 0 || !challenge"><span class="kbd">P</span>Robot</span>
-			<span class="hint swap" data-class-hidden="partner == 0 || !challenge || !partner_timing_offered"><span class="kbd">E</span>Partner timing</span>
-			<span class="hint swap" data-class-hidden="!takeover || !challenge"><span class="kbd">T</span>Takeover</span>
-			<span class="hint swap" data-class-hidden="!take_over"><span class="kbd">PgUp</span><span class="kbd">PgDn</span>Point</span>
-			<span class="hint swap" data-class-hidden="!take_over"><span class="kbd">L</span>Lead-in</span>
-			<span class="hint swap" data-class-hidden="take_over ? takeover_state != 4 : partner_state != 4"><span class="kbd">D</span>Retry download</span>
+			<span class="hint"><span class="kbd">Enter</span>Start</span>
 			<span class="hint"><span class="kbd">Esc</span>Back</span>
 		</div>
 	</div>

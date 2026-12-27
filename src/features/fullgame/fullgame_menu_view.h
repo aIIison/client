@@ -49,7 +49,7 @@ namespace p2sr::fullgame {
 	struct category_row_t {
 		std::int32_t m_index;  // into categories
 		char         m_name[ 64 ];
-		char         m_pb[ 24 ];  // "PB 1:23:45.67", "No PB yet"
+		char         m_pb[ 16 ];  // "—" without one
 	};
 
 	// one of single player's start choices as the screen shows it.
@@ -101,7 +101,6 @@ namespace p2sr::fullgame {
 		char         m_pb[ 16 ];  // "—" without one
 		bool         m_has_sum_of_best;
 		char         m_sum_of_best[ 16 ];  // "—" without a gold for every split
-		char         m_attempts[ 16 ];
 
 		// the start choice, which shows when the category starts as it says.
 		bool                                          m_start_choice;
@@ -111,7 +110,7 @@ namespace p2sr::fullgame {
 		bool                                          m_has_start_note;
 		char                                          m_start_note[ 640 ];  // which saves this client is missing
 
-		// Continue: "Autosave · 5 min ago", or why it's off.
+		// Continue: "Autosave, 5 min ago", or why it's off.
 		bool m_has_continue;
 		char m_continue[ 96 ];
 	};

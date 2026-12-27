@@ -193,7 +193,6 @@ namespace p2sr::partner_screen {
 
 		// the picked level and its run.
 		char m_subtitle[ 64 ]{ };
-		char m_where[ 48 ]{ };
 		char m_name[ 48 ]{ };
 		char m_goes_on[ 96 ]{ };
 		char m_runners[ 96 ]{ };

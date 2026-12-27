@@ -106,43 +106,31 @@
 	white-space: nowrap;
 }
 
-/* a row's actions (Compare, Watch, Video) are the theme's ghost icon
+/* a row's actions (Compare, Watch) are the theme's ghost icon
    buttons in .icon-slot boxes at its right: one size, one centre line,
-   even gaps, and a run with no demo or video keeps the slot empty so
+   even gaps, always in view, and a run with no demo keeps the slot empty so
    the columns line up. */
 .board-buttons {
 	gap: 4dp;
 }
 
-/* Compare and Video wait for the row to be pointed at: the board stays a
-   list of names and times. */
+/* a note that waits for the row to be pointed at. */
 .board-row .on-row {
 	opacity: 0;
 	transition: opacity 0.12s quadratic-out;
 }
 
 .board-row:hover .on-row,
-.board-row.focused .on-row,
-.board-row.compared .on-row {
+.board-row.focused .on-row {
 	opacity: 1;
-}
-
-/* a coop player's buttons cover the end of their name, which has the whole
-   room until then. */
-.board-player .icon-slots.on-row {
-	position: absolute;
-	top: -5dp;
-	right: 0dp;
-	padding: 5dp 4dp;
-	background-color: #171C20;
 }
 
 /* a coop run: one line, its two players side by side, each with
    a small avatar and their name in their robot's colour (Atlas blue,
    P-body orange; neutral when the board doesn't know the roles), then an
-   .icon-slots row of their own Watch and Video. The run's one Compare
-   stays in the row's .board-buttons, beside its time. A player with no
-   demo or video keeps the slot empty, so the names and buttons line up. */
+   Watch of their own. The run's one Compare stays in the row's
+   .board-buttons, beside its time. A player with no demo keeps the slot
+   empty, so the names and buttons line up. */
 .board-players {
 	display: flex;
 	flex-direction: row;
@@ -160,6 +148,29 @@
 	gap: 10dp;
 	color: #F2F4F5;
 	position: relative;
+}
+
+/* two names and their buttons in the panel's width: closer together. */
+.board-row.coop {
+	gap: 6dp;
+}
+
+.board-row.coop .board-player {
+	gap: 6dp;
+	font-size: 20dp;
+}
+
+.board-row.coop .icon-slot {
+	flex: 0 0 18dp;
+	width: 18dp;
+}
+
+.board-row.coop .board-rank {
+	width: 50dp;
+}
+
+.board-row.coop .list-time {
+	flex-basis: 56dp;
 }
 
 /* a runner's Steam picture: a neutral square, in the player's

@@ -221,7 +221,6 @@ namespace p2sr::tests {
 			const fs::path  demos    = rig.m_root / "demos";
 			Events&         events   = rig.m_events;
 			FakeRecorder&   recorder = rig.m_recorder;
-			g_clock                  = 1700000000;
 
 			if( !rig.m_demos.install(
 			        { &events, nullptr, &recorder, rig.m_user + "/demos", 0, []( ) { return g_clock; } } ) )

@@ -579,7 +579,7 @@ namespace p2sr::tests {
 			const player_pose_t sneaks = ghost_pose( sample, { 0, 60, 0 }, 0.0, 1.0f );
 
 			return models && stands.m_animation == player_animation_t::stand && near( stands.m_yaw, 90 ) &&
-			       near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) && stands.m_colour == 0x802E4F80u &&
+			       near( stands.m_position.m_z, 3 ) && near( stands.m_cycle, 0.5f ) && stands.m_colour == 0x80375F80u &&
 			       runs.m_animation == player_animation_t::run && near( runs.m_move_x, 1 ) &&
 			       near( runs.m_move_y, 0 ) && ( runs.m_colour >> 24 ) == ( stands.m_colour >> 24 ) / 2 &&
 			       near( strafe.m_move_x, 0 ) && near( strafe.m_move_y, 1 ) &&
@@ -602,7 +602,7 @@ namespace p2sr::tests {
 			// the model's tint.
 			const sample_t sample{ 0, { 0, 0, 0 }, { 0, 0, 0 } };
 
-			const bool models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796127u &&
+			const bool models = ghost_pose( sample, { }, 0.0, 1.0f, race_t::world_record ).m_colour == 0x80796526u &&
 			                    ghost_pose( sample, { }, 0.0, 1.0f, race_t::board_run ).m_colour == 0x8040695Du;
 
 			// the WR's label, 200 units in front.

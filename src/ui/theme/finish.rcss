@@ -1,9 +1,10 @@
 /* A finished attempt's panel, over the paused game: the CM finish screen
-   and the panel at a workshop map's end. A .chamber-name with a
-   .result-status under it (.problem when the attempt wasn't saved), a
-   .clock with the final time as a .stat.large and the gap to the PB as a
-   .stat.small on its baseline, and a .finish-foot with the .buttons and
-   a .quiet one beside them. */
+   and the panel at a workshop map's end. An .eyebrow says where it was,
+   with a .chamber-name and a .result-status under it (.problem when the
+   attempt wasn't saved), a .clock has the final time as a .stat.large and
+   the gap to the PB as a .stat.small on its baseline, and a .finish-foot
+   has the blue .main-action and the .plain buttons beside it, each with
+   its key before the word. */
 
 body {
 	background-color: #00000000;
@@ -15,20 +16,32 @@ body {
 	max-width: none;
 	align-items: center;
 	justify-content: center;
-	background-color: #070A0CC8;
+	background-color: #070A0C99;
+}
+
+/* the game behind it is sharp: the panel lets little of it through. */
+.card {
+	background-color: #0B0F12EB;
+}
+
+.eyebrow {
+	font-size: 20dp;
+	font-weight: 500;
+	color: #C3CACF;
 }
 
 .chamber-name {
-	font-size: 40dp;
+	font-size: 46dp;
 	font-weight: 600;
-	margin: 4dp 0dp;
+	line-height: 1.1;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .result-status {
-	font-size: 18dp;
+	margin-top: 6dp;
+	font-size: 20dp;
 	color: #C3CACF;
 	gap: 6dp;
 }
@@ -36,7 +49,7 @@ body {
 .result-status img {
 	width: 14dp;
 	height: 14dp;
-	image-color: #AEB6BC;
+	image-color: #C3CACF;
 }
 
 .result-status.problem {
@@ -49,7 +62,7 @@ body {
 
 .clock {
 	align-items: flex-end;
-	gap: 18dp;
+	gap: 24dp;
 }
 
 .clock .stat-label,
@@ -70,14 +83,21 @@ body {
 	padding-bottom: 4dp;
 }
 
-.finish-foot,
-.buttons {
-	gap: 12dp;
+.finish-foot {
+	gap: 20dp;
 }
 
-/* no fill or border until the mouse is on it. */
-.quiet {
-	background-color: #00000000;
-	border-color: #00000000;
-	color: #C3CACF;
+.buttons {
+	gap: 32dp;
+}
+
+.finish-foot .main-action {
+	height: 56dp;
+	line-height: 53dp;
+	padding: 0dp 28dp;
+	font-size: 28dp;
+}
+
+.finish-foot .main-action .kbd {
+	margin: 0dp 12dp 0dp 0dp;
 }

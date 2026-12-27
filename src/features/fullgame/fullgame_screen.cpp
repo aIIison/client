@@ -140,7 +140,6 @@ namespace p2sr::fullgame {
 		bind.value( "sum_of_best", m_view.m_sum_of_best );
 		bind.value( "has_pb", m_view.m_has_pb );
 		bind.value( "has_sum_of_best", m_view.m_has_sum_of_best );
-		bind.value( "attempts", m_view.m_attempts );
 		bind.value( "category", m_view.m_category );
 		bind.value( "group", m_view.m_group );
 
