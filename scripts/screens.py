@@ -9,10 +9,9 @@ game's own pictures. Needs a build (scripts/build.ps1). Nothing shows on the des
 import argparse
 import concurrent.futures
 import pathlib
-import subprocess
 import sys
 
-from check_jumps import AT_ONCE, SCREENS, copy_ui, find_sandbox
+from check_jumps import AT_ONCE, SCREENS, copy_ui, find_sandbox, run_sandbox
 
 # what check_jumps.py has no switches to press on.
 MORE_SCREENS = """
@@ -29,11 +28,10 @@ def photograph(sandbox, screen, folder, size, game):
     picture = folder / (screen.replace("--", "").replace(" ", "_") + ".png")
     width, height = size.split("x")
 
-    command = [str(sandbox), *screen.split(), "--hidden", "--width", width, "--height", height, "--wait", "1.6"]
-    command += ["--game", game] if game else []
-    command += ["--screenshot", str(picture)]
+    arguments = ["--hidden", "--width", width, "--height", height, "--wait", "1.6", "--screenshot", str(picture)]
+    arguments += ["--game", game] if game else []
 
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    result = run_sandbox(sandbox, *screen.split(), *arguments)
     warnings = [line for line in result.stdout.splitlines() if line.startswith("ui: ")]
 
     return warnings if picture.is_file() else [*warnings, "no picture"]
