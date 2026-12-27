@@ -195,10 +195,10 @@ namespace p2sr::tests {
 				sources.m_changed      = changed;
 				sources.m_drive        = drive;
 
-				sources.m_match_session  = match_session;
+				sources.m_match_session = match_session;
 				sources.m_marks_unsaved = marks_unsaved;
-				sources.m_leave_map      = leave_map;
-				sources.m_notice         = notice;
+				sources.m_leave_map     = leave_map;
+				sources.m_notice        = notice;
 
 				return sources;
 			}
@@ -364,7 +364,7 @@ namespace p2sr::tests {
 				return false;
 
 			// without that a match session could save what a level's start marks.
-			game.m_may_practise   = true;
+			game.m_may_practise  = true;
 			game.m_marks_unsaved = false;
 			if( !session.start( robot_t::blue, from( "mp_coop_doors" ) ) )
 				return false;
