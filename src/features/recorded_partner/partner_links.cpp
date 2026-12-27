@@ -411,6 +411,10 @@ namespace p2sr::recorded_partner {
 				if( gate.m_open < pressed || gate.m_open > pressed + settle_cap || gate.m_close < 0 )
 					continue;
 
+				// one its button closes again is a tie's.
+				if( opens_for( io, mapped.m_sources, gate, outcome.m_name, outcome.m_position ) >= 0 )
+					continue;
+
 				// it isn't timed when the partner closed it too.
 				const bool ended_by_partner = std::any_of(
 				    demo.m_outcomes.begin( ), demo.m_outcomes.end( ), [ & ]( const partner_outcome_t& one ) {
