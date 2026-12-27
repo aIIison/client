@@ -72,7 +72,8 @@ param(
 # runs, so any going back fails the run. The Went back column counts each kind: after its own fall, for
 # the player's next try, for a lost object, for its own work undone. A death that the partner's own run
 # has isn't one. The run fails too when the log doesn't show that the recovery was on. With -Player a
-# driven player that fell or died is let off, as the partner may go back for them.
+# driven player that fell or died may send the partner back for their next try, from then on; it still fails for
+# any other kind, and for one before that.
 # A driven player that died and went on from its respawn fails a run of the record, with or without
 # -Recover ("player died").
 # The runs play one server tick a frame as fast as the computer draws
@@ -425,6 +426,18 @@ function Get-WentBack([string[]]$lines) {
     return $(if ($counts.Count) { $counts -join ', ' } else { '0' })
 }
 
+# how often it went back for the player's next try once the driven player had fallen or died: that is theirs, and any
+# other going back isn't.
+function Get-PlayersTries([string[]]$lines) {
+    $down = $false
+    $count = 0
+    foreach ($line in $lines) {
+        if ($line -match 'test_drive: (its body is released at track tick|player \d stands on its run again)') { $down = $true }
+        if ($down -and $line -match "^\[p2sr\] recorded_partner: goes back for the runner's next try") { $count++ }
+    }
+    return $count
+}
+
 # a time as the finish line writes it (1:02.35 or 6.23) in ticks.
 function ConvertTo-Ticks([string]$time) {
     $parts = $time.Split(':')
@@ -520,6 +533,19 @@ foreach ($case in @(
         ))) {
     $got = Get-WentBack $case[1]
     if ($got -ne $case[0]) { throw "Get-WentBack: '$got' where '$($case[0])' was expected" }
+}
+
+$died = "[p2sr] test_drive: player 1 stands on its run again, at run tick 271"
+$fallen = '[p2sr] test_drive: its body is released at track tick 7 (server tick 8): bridge'
+$again = "${partner}goes back for the runner's next try with its portals at run tick 7, from track tick 9"
+$undone = "${partner}goes back for its own work that is gone, at run tick 7, from track tick 9"
+foreach ($case in @(
+        @(0, @($again, $died)),
+        @(0, @($undone, $died, $undone)),
+        @(1, @($again, $died, $again, $back)),
+        @(2, @($fallen, '[p2sr] test_drive: its body takes its jump up again at track tick 9', $again, $back, $again)))) {
+    $got = Get-PlayersTries $case[1]
+    if ($got -ne $case[0]) { throw "Get-PlayersTries: $got where $($case[0]) was expected" }
 }
 
 $rows = @()
@@ -661,7 +687,9 @@ p2sr_pass
         }
         $recoverFails = @(
             if ($Recover -and -not $recovers) { 'recovery was off' }
-            if ($wentBack -ne '0') { 'went back' }
+            # against another run a try that follows the driven player's own fall or death isn't the partner's fault.
+            $players = if ($one.Id) { Get-PlayersTries $lines } else { 0 }
+            if ($wentBack -ne $(if ($players) { "next try $players" } else { '0' })) { 'went back' }
         )
         $fails += $recoverFails
         $row = [ordered]@{
@@ -726,9 +754,7 @@ p2sr_pass
         }
         if ($Recover) { $row.Insert(3, 'Went back', $(if ($recovers) { $wentBack } else { '?' })) }
 
-        # against another run only the driven player's own fall or death may send it back.
-        $playerDown = $row.Result -like 'test player: *' -or $driveDied.Count -gt 0
-        if ($one.Id -and $recoverFails.Count -and ($recoverFails -contains 'recovery was off' -or -not $playerDown)) {
+        if ($one.Id -and $recoverFails.Count) {
             $row.Result = "FAIL: $($recoverFails -join ', ') ($($row.Result))"
         }
         if ($one.Id) { $row.Insert(2, 'PlayerRun', "$($one.Id) ($($one.Ticks))") }
