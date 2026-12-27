@@ -447,15 +447,16 @@ namespace p2sr::boot {
 		// the startup film covers the start, unless a restart brought one along. without a data folder the client doesn't
 		// start, and nobody would end the film.
 		void start_film( const start_t& start ) {
-			if( start.m_data_folder.empty( ) || os::splash_plays( ) )
+			const bool test_mode = !start.m_options.m_test_script.empty( );
+			if( start.m_data_folder.empty( ) || os::splash_plays( ) || !startup_film::plays( test_mode ) )
 				return;
 
-			// without the file everything is at its default.
+			// without the file the volume is at its default.
 			std::string settings;
 			read_file( start.m_data_folder + "/" + settings_file_name, settings );
 
-			const startup_film::choice_t choice = startup_film::read_choice( settings );
-			if( choice.m_on && os::start_splash( start.m_client_folder, start.m_data_folder, choice.m_volume ) )
+			const std::int32_t volume = startup_film::read_volume( settings );
+			if( os::start_splash( start.m_client_folder, start.m_data_folder, volume ) )
 				write_log( "[p2sr] the startup film plays" );
 		}
 

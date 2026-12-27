@@ -41,6 +41,9 @@ folder and answers the boot step's question with them (#1218). Every run answers
 through `P2SR_INSTANT_ANSWER` (`-InstantAnswer`, `without` unless given), which the boot step reads
 only with `-p2sr_test`, so a hidden run never waits on the dialog.
 
+The startup film plays at every start of a build that has it, but not under `-p2sr_test`. A test about the film sets
+`P2SR_STARTUP_FILM`, as `tests/game/game_restart.ps1` does.
+
 `-ProfileFiles <folder>` copies a folder of the test's own into the game's test profile
 before the game starts. The profile is the game's first search path, so the game reads those files
 as its own without anything written to the install: `tests/game/plugin_block.ps1` gives the engine

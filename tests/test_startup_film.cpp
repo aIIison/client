@@ -1,6 +1,7 @@
 #include "film.h"
 #include "loading/startup_film.h"
 #include "tests.h"
+#include "user_data.h"
 
 #include <cstdint>
 
@@ -149,14 +150,22 @@ namespace p2sr::tests {
 			return steps && again && late;
 		}
 
-		bool test_film_choice( ) {
-			const auto plain = startup_film::read_choice( "" );
-			const auto off   = startup_film::read_choice( "version = 1\n\nstartup_film = off\n" );
-			const auto quiet = startup_film::read_choice( "version = 1\n\nstartup_film_volume = 15\n" );
-			const auto wrong = startup_film::read_choice( "version = 1\n\nstartup_film_volume = 900\n" );
+		bool test_film_volume( ) {
+			return startup_film::read_volume( "" ) == 70 &&
+			       startup_film::read_volume( "version = 1\n\nstartup_film_volume = 15\n" ) == 15 &&
+			       startup_film::read_volume( "version = 1\n\nstartup_film_volume = 900\n" ) == 100;
+		}
 
-			return plain.m_on && plain.m_volume == 70 && !off.m_on && quiet.m_on && quiet.m_volume == 15 &&
-			       wrong.m_volume == 100;
+		// a player always has it, a test run only when it asks.
+		bool test_film_plays( ) {
+			os::set_environment_variable( startup_film::test_variable, "" );
+			const bool unasked = startup_film::plays( false ) && !startup_film::plays( true );
+
+			os::set_environment_variable( startup_film::test_variable, "1" );
+			const bool asked = startup_film::plays( false ) && startup_film::plays( true );
+
+			os::set_environment_variable( startup_film::test_variable, "" );
+			return unasked && asked;
 		}
 
 		constexpr test_t tests[]{
@@ -166,7 +175,8 @@ namespace p2sr::tests {
 		    { "startup film sound", test_film_sound },
 		    { "startup film end", test_film_end },
 		    { "startup film clock", test_film_clock },
-		    { "startup film choice", test_film_choice },
+		    { "startup film volume", test_film_volume },
+		    { "startup film plays", test_film_plays },
 		};
 	}
 

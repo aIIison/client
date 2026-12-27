@@ -145,7 +145,6 @@ namespace p2sr {
 		bool                   m_placing{ };        // the resumed map's players aren't at their spots yet
 
 		// the startup film over this start: when it ends (steady_seconds), 0 until what it covers is ready.
-		setting_id_t  m_film_on{ invalid_setting };
 		setting_id_t  m_film_volume{ invalid_setting };
 		double        m_splash_ends{ };
 		std::uint32_t m_splash_frames{ };   // since the start

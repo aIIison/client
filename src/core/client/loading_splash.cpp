@@ -27,21 +27,14 @@ namespace p2sr {
 	}
 
 	void LoadingPart::install_splash( ) {
-		// its rows are there only where it can play.
+		// its row is there only where it can play.
 		if( !os::splash_installed( Client::core_folder( ) ) )
 			return;
-
-		const startup_film::choice_t defaults;
-
-		m_film_on = find_or_add( m_client->config( ),
-		                         { startup_film::toggle_setting, "client", "Menu", "Startup film",
-		                           "Plays when the game starts and when instant savestates are switched.",
-		                           setting_type_t::toggle, defaults.m_on ? 1.0 : 0.0, 0.0, 1.0, nullptr } );
 
 		m_film_volume = find_or_add( m_client->config( ),
 		                             { startup_film::volume_setting, "client", "Menu", "Startup film volume",
 		                               "In percent. 0 is silent.", setting_type_t::integer,
-		                               static_cast< double >( defaults.m_volume ), 0.0, 100.0, nullptr } );
+		                               static_cast< double >( startup_film::default_volume ), 0.0, 100.0, nullptr } );
 
 		// the boot step or the game before this one started it.
 		if( m_client != &g_client || !os::splash_plays( ) )
@@ -56,13 +49,13 @@ namespace p2sr {
 		}
 	}
 
-	// a restart's film starts in the game that ends. false when it is off or can't play.
+	// a restart's film starts in the game that ends. false when it can't play.
 	bool LoadingPart::start_splash( ) {
-		const Config& config = m_client->config( );
-		if( m_film_on == invalid_setting || !config.toggle( m_film_on ) )
+		if( m_film_volume == invalid_setting || !startup_film::plays( m_client->test_mode( ) ) )
 			return false;
 
-		if( !os::start_splash( Client::core_folder( ), m_client->user_data( ), config.integer( m_film_volume ) ) )
+		const std::int32_t volume = m_client->config( ).integer( m_film_volume );
+		if( !os::start_splash( Client::core_folder( ), m_client->user_data( ), volume ) )
 			return false;
 
 		m_client->run_command( mute_command );
