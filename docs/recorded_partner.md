@@ -498,6 +498,9 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
   for it. With no such place, or for a shot through a portal, P shoots as in the run. So it does when R's
   portal stood there in the run too (P's shot took it down, as on Funnel Maze and Maintenance, or a late R
   is about to move it) or when P needs its own portal there before that trip. Seen in Team Retrieval.
+  - **When P is the late one,** R's pair may be up before P's own shot at that place, which came first in the run (Team
+    Retrieval's blue: its shot at 543, orange's over it at 572, its trip through orange's pair at 758). P spares it all
+    the same: else it stands for a pair that it shot down itself.
 - **Which portal:** the `prop_portal` of P's gun's linkage group with that number (`linked_portal`),
   whether or not it was ever placed. When the game doesn't say, the one within 8 units of where our game
   last placed it. With neither it is missed, and logged.
@@ -849,7 +852,8 @@ elsewhere, never in the way.
   - **The driven player has a body** (`-Drive body`, the default): it takes the next step of its run only
     where our game lets it. `-Drive exact` places it on its run's clock, through whatever is there. It
     knows of the other robot only what its own demo saw, plays its run and nothing else, walks through
-    the partner, and gets no cube that isn't where its run found it. It can die.
+    the partner, and gets no cube that isn't where its run found it. It can die. With a body it spares the
+    partner's portals it still needs as P spares R's ("The run's portals"): a person sees them too.
   - **`-Late <ticks>`** makes it late for everything by as much.
   - **`-Player`** drives it by someone else's slower run. Only the record's route has to work: the runs on
     another one are listed in the script (`$otherRoute`, `$unsure`) and may end as **split**, the partner

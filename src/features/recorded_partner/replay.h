@@ -122,7 +122,7 @@ namespace p2sr::recorded_partner {
 		}
 
 		// a replay that stands in for a person (the test drive) doesn't give
-		// way (as p2-practice's driven players give way only to people).
+		// way with its body (as p2-practice's driven players give way only to people).
 		void set_gives_way( bool gives_way ) noexcept {
 			m_gives_way = gives_way;
 		}

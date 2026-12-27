@@ -31,14 +31,6 @@ namespace p2sr::recorded_partner {
 
 			return ( buttons & button_of( outcome.m_portal ) ) != 0 && !settled( outcome );
 		}
-
-		// a player's (1, 2) portal, up in the run from one tick to another.
-		bool up_during( const demos::gate_t& gate, std::int32_t owner, std::int32_t from, std::int32_t to ) noexcept {
-			if( gate.m_owner != owner || gate.m_open > from )
-				return false;
-
-			return gate.m_close < 0 || gate.m_close >= to;
-		}
 	}
 
 	// -- waiting for the other player --
@@ -188,7 +180,7 @@ namespace p2sr::recorded_partner {
 		const std::uint32_t down = command.m_buttons & shot_buttons;
 		path_t              path{ };
 
-		if( down == 0 || m_exact || !m_gives_way )
+		if( down == 0 || m_exact )
 			return;
 
 		if( !m_sources.m_entity || !path_at( m_demo.m_moments, tick, path ) )
@@ -289,8 +281,8 @@ namespace p2sr::recorded_partner {
 		                static_cast< double >( place.m_z ) );
 	}
 
-	// the last trip of its track after a tick through the pair the player had up then, when one
-	// of that pair is at place; -1 none.
+	// the last trip of its track after a tick through a pair of the player's that is up in our game, when one of
+	// that pair is at place; -1 none. one ahead of it may have it up before the run did.
 	std::int32_t Replay::last_trip( std::int32_t tick, const vector_t& place ) {
 		const std::int32_t runner = 3 - portal_owner( m_demo.m_robot );
 		std::int32_t       last{ -1 };
@@ -306,7 +298,7 @@ namespace p2sr::recorded_partner {
 			const demos::gate_t& entry = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 0 ] ) ];
 			const demos::gate_t& exit  = m_demo.m_gates[ static_cast< std::size_t >( item.m_gates[ 1 ] ) ];
 
-			if( !up_during( entry, runner, tick, item.m_tick ) || !up_during( exit, runner, tick, item.m_tick ) )
+			if( entry.m_owner != runner || exit.m_owner != runner )
 				continue;
 
 			// does our player's pair serve it?
