@@ -170,7 +170,7 @@ namespace p2sr::recorded_partner {
 	void Replay::shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept {
 		std::vector< partner_outcome_t >& list = m_demo.m_outcomes;
 
-		for( std::size_t index = m_next_outcome;
+		for( std::size_t index = m_played.m_next_outcome;
 		     index < list.size( ) && list[ index ].m_tick - outcome_early <= tick + 1; ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 

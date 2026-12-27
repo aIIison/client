@@ -92,19 +92,19 @@ namespace p2sr::recorded_partner {
 		m_ended        = false;
 
 		// the ticks it was followed to.
-		m_last_tick     = -1;
-		m_newest_server = -1;
-		m_view.m_tick   = -1;
+		m_last_tick              = -1;
+		m_played.m_newest_server = -1;
+		m_view.m_tick            = -1;
 		forget_commands( );
 
 		// the run's signals, drops and outcomes.
-		m_signal_tick  = -1;
-		m_next_signal  = 0;
-		m_drop_tick    = -1;
-		m_next_drop    = 0;
-		m_outcome_tick = -1;
-		m_next_outcome = 0;
-		m_heard_tick   = -1;
+		m_played.m_signal_tick  = -1;
+		m_played.m_next_signal  = 0;
+		m_played.m_drop_tick    = -1;
+		m_played.m_next_drop    = 0;
+		m_played.m_outcome_tick = -1;
+		m_played.m_next_outcome = 0;
+		m_heard_tick            = -1;
 		m_relayed.clear( );
 		m_own_portals[ 0 ] = { };
 		m_own_portals[ 1 ] = { };
@@ -142,12 +142,12 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::forget_commands( ) {
-		m_command_tick   = -1;
-		m_given_tick     = -1;
-		m_given_server   = -1;
-		m_shot.m_from    = -1;
-		m_shot.m_fire    = -1;
-		m_shot.m_decided = -1;
+		m_played.m_command_tick = -1;
+		m_played.m_given_tick   = -1;
+		m_played.m_given_server = -1;
+		m_shot.m_from           = -1;
+		m_shot.m_fire           = -1;
+		m_shot.m_decided        = -1;
 	}
 
 	// -- a level starts --
@@ -158,12 +158,12 @@ namespace p2sr::recorded_partner {
 
 		// its commands, shots, view, signals and drops are all still to come.
 		forget_commands( );
-		m_newest_server = -1;
-		m_view.m_tick   = -1;
-		m_signal_tick   = -1;
-		m_next_signal   = 0;
-		m_drop_tick     = -1;
-		m_next_drop     = 0;
+		m_played.m_newest_server = -1;
+		m_view.m_tick            = -1;
+		m_played.m_signal_tick   = -1;
+		m_played.m_next_signal   = 0;
+		m_played.m_drop_tick     = -1;
+		m_played.m_next_drop     = 0;
 
 		// without a hull trace it has no body, so it plays on its own clock.
 		m_exact = m_exact_next;
@@ -273,8 +273,8 @@ namespace p2sr::recorded_partner {
 		// the outcomes, once the last play's are reported.
 		report_outcomes( );
 		reset_outcomes( 0 );
-		m_next_outcome = 0;
-		m_outcome_tick = -1;
+		m_played.m_next_outcome = 0;
+		m_played.m_outcome_tick = -1;
 		m_relayed.clear( );
 		m_own_portals[ 0 ] = { };
 		m_own_portals[ 1 ] = { };
@@ -306,8 +306,8 @@ namespace p2sr::recorded_partner {
 		const std::int32_t moved = server_tick - ticks - m_start_tick;
 
 		if( moved != 0 ) {
-			m_given_tick   = -1;
-			m_given_server = -1;
+			m_played.m_given_tick   = -1;
+			m_played.m_given_server = -1;
 		}
 
 		m_start_tick += moved;
@@ -583,13 +583,13 @@ namespace p2sr::recorded_partner {
 		const std::vector< partner_signal_t >& signals = m_demo.m_signals;
 
 		// back in time (a savestate, a restart) they come again, without those said before it went back.
-		if( tick < m_signal_tick )
-			m_next_signal = first_signal( signals, std::max( tick, m_recovery.m_said_until + 1 ) );
+		if( tick < m_played.m_signal_tick )
+			m_played.m_next_signal = first_signal( signals, std::max( tick, m_recovery.m_said_until + 1 ) );
 
-		m_signal_tick = tick;
+		m_played.m_signal_tick = tick;
 
-		while( m_next_signal < signals.size( ) && signals[ m_next_signal ].m_tick <= tick ) {
-			const partner_signal_t& played = signals[ m_next_signal++ ];
+		while( m_played.m_next_signal < signals.size( ) && signals[ m_played.m_next_signal ].m_tick <= tick ) {
+			const partner_signal_t& played = signals[ m_played.m_next_signal++ ];
 
 			// after a jump ahead the skipped ones don't.
 			if( tick - played.m_tick > signal_late_ticks )
@@ -604,10 +604,10 @@ namespace p2sr::recorded_partner {
 	std::int32_t Replay::player_tick( std::int32_t server_tick ) const noexcept {
 		const std::int32_t server = run_tick( server_tick );
 
-		if( m_command_tick < m_demo.m_run_start || m_command_tick > server )
+		if( m_played.m_command_tick < m_demo.m_run_start || m_played.m_command_tick > server )
 			return server;
 
-		return server - m_command_tick <= max_step ? m_command_tick : server;
+		return server - m_played.m_command_tick <= max_step ? m_played.m_command_tick : server;
 	}
 
 	// -- its view --
@@ -730,7 +730,7 @@ namespace p2sr::recorded_partner {
 		if( commands.empty( ) || m_start_tick < 0 )
 			return false;
 
-		m_newest_server = std::max( m_newest_server, tick );
+		m_played.m_newest_server = std::max( m_played.m_newest_server, tick );
 
 		// off its track it makes itself small (no new overlap in the air, no
 		// bounce on repulsion gel) and looks where it looked.
@@ -755,11 +755,11 @@ namespace p2sr::recorded_partner {
 		if( !recorded )
 			return false;
 
-		m_command_tick = std::max( m_command_tick, track_tick );
+		m_played.m_command_tick = std::max( m_played.m_command_tick, track_tick );
 
-		if( track_tick > m_given_tick ) {
-			m_given_tick   = track_tick;
-			m_given_server = tick;
+		if( track_tick > m_played.m_given_tick ) {
+			m_played.m_given_tick   = track_tick;
+			m_played.m_given_server = tick;
 		}
 
 		// the recorded one, with what it uses and shoots fitted to our game.
@@ -789,7 +789,7 @@ namespace p2sr::recorded_partner {
 		if( track_tick == static_cast< std::int32_t >( std::floor( track_at( tick - 1 ) ) ) )
 			return true;
 
-		return track_tick <= m_given_tick && tick > m_given_server;
+		return track_tick <= m_played.m_given_tick && tick > m_played.m_given_server;
 	}
 
 	// still, with the run's crouch there and its idle view.
@@ -799,10 +799,10 @@ namespace p2sr::recorded_partner {
 		if( !there )
 			return false;
 
-		command           = { };
-		command.m_angles  = idle_view( there->m_command.m_angles );
-		command.m_buttons = there->m_command.m_buttons & sdk::IN_DUCK;
-		m_command_tick    = std::max( m_command_tick, track_tick );
+		command                 = { };
+		command.m_angles        = idle_view( there->m_command.m_angles );
+		command.m_buttons       = there->m_command.m_buttons & sdk::IN_DUCK;
+		m_played.m_command_tick = std::max( m_played.m_command_tick, track_tick );
 
 		return true;
 	}

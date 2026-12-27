@@ -544,25 +544,25 @@ namespace p2sr::recorded_partner {
 
 		// back in time (a savestate, a restart) the drops from there come again,
 		// their objects looked for anew.
-		if( tick < m_drop_tick )
+		if( tick < m_played.m_drop_tick )
 			open_drops( tick );
 
-		m_drop_tick = tick;
+		m_played.m_drop_tick = tick;
 
 		// the ones at rest are done.
-		while( m_next_drop < drops.size( ) && ( drops[ m_next_drop ].m_checked || drops[ m_next_drop ].m_left ) )
-			++m_next_drop;
+		while( m_played.m_next_drop < drops.size( ) && ( drops[ m_played.m_next_drop ].m_checked || drops[ m_played.m_next_drop ].m_left ) )
+			++m_played.m_next_drop;
 
-		for( std::size_t index = m_next_drop; index < drops.size( ) && drops[ index ].m_from <= tick; ++index )
+		for( std::size_t index = m_played.m_next_drop; index < drops.size( ) && drops[ index ].m_from <= tick; ++index )
 			place( drops[ index ], tick );
 	}
 
 	// the drops whose rest isn't checked by a tick are still to come.
 	void Replay::open_drops( std::int32_t tick ) {
 		std::vector< partner_drop_t >& drops = m_demo.m_drops;
-		m_next_drop                          = first_drop( drops, tick );
+		m_played.m_next_drop                 = first_drop( drops, tick );
 
-		for( std::size_t index = m_next_drop; index < drops.size( ); ++index ) {
+		for( std::size_t index = m_played.m_next_drop; index < drops.size( ); ++index ) {
 			drops[ index ].m_ours    = -2;
 			drops[ index ].m_checked = false;
 		}

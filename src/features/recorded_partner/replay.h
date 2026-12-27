@@ -15,6 +15,7 @@
 #include "partner_body.h"
 #include "partner_links.h"
 #include "partner_relations.h"
+#include "played_run.h"
 #include "portal_spots.h"
 #include "presses.h"
 #include "recovery.h"
@@ -878,13 +879,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_last_tick{ -1 };
 		vector_t     m_player_at{ };
 
-		// the commands: the run's tick of the newest one the player was given; the newest run tick whose recorded
-		// one it was given, once, and the server tick that was for; the server tick of the newest asked for.
-		std::int32_t m_command_tick{ -1 };
-		std::int32_t m_given_tick{ -1 };
-		std::int32_t m_given_server{ -1 };
-		std::int32_t m_newest_server{ -1 };
-
+		played_run_t m_played;  // its lists and commands, how far they are
 		drawn_view_t m_view;
 
 		// placements further than jump_reach; the last one was, not yet seen by hold_objects.
@@ -955,15 +950,7 @@ namespace p2sr::recorded_partner {
 		vector_t       m_runner_before{ };   // where they were at the last follow
 		bool           m_runner_before_known{ };
 
-		// -- how far the run's lists are played --
-
-		// each: the next one, and the run's tick they were played to.
-		std::size_t  m_next_signal{ };
-		std::int32_t m_signal_tick{ -1 };
-		std::size_t  m_next_drop{ };
-		std::int32_t m_drop_tick{ -1 };
-		std::size_t  m_next_outcome{ };
-		std::int32_t m_outcome_tick{ -1 };
+		// -- what it did of the run's --
 
 		std::uint32_t               m_placed{ };  // the drops put on the run's path
 		std::vector< press_pair_t > m_pairs;

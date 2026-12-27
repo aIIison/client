@@ -196,8 +196,8 @@ namespace p2sr::recorded_partner {
 		m_game.m_bridges_looked = -1;
 
 		// no command was given on it, and no shot waits.
-		m_last_tick     = -1;
-		m_newest_server = -1;
+		m_last_tick              = -1;
+		m_played.m_newest_server = -1;
 		forget_commands( );
 
 		// what it waited for is asked again.

@@ -75,8 +75,8 @@ namespace p2sr::recorded_partner {
 		                target > whole_tick( ) ? "on" : "back", whole_tick( ), target, server_tick );
 
 		// up to where it plays a second time: the newest command it was given is played already.
-		m_recovery.m_redo_until = std::max( { m_recovery.m_redo_until, whole_tick( ), m_given_tick } );
-		m_recovery.m_said_until = std::max( m_recovery.m_said_until, m_signal_tick );
+		m_recovery.m_redo_until = std::max( { m_recovery.m_redo_until, whole_tick( ), m_played.m_given_tick } );
+		m_recovery.m_said_until = std::max( m_recovery.m_said_until, m_played.m_signal_tick );
 
 		// it stands there, on its track.
 		forget_commands( );
@@ -159,10 +159,10 @@ namespace p2sr::recorded_partner {
 			to_run_place( outcome );
 		}
 
-		// from here on, and not as a savestate's rewind. what was said stays said (m_next_signal).
-		m_next_outcome = std::min( m_next_outcome, first );
-		m_outcome_tick = tick;
-		m_signal_tick  = std::min( m_signal_tick, tick );
+		// from here on, and not as a savestate's rewind. what was said stays said (m_played.m_next_signal).
+		m_played.m_next_outcome = std::min( m_played.m_next_outcome, first );
+		m_played.m_outcome_tick = tick;
+		m_played.m_signal_tick  = std::min( m_played.m_signal_tick, tick );
 	}
 
 	// one more, or one fewer, of what became of it.
@@ -208,8 +208,8 @@ namespace p2sr::recorded_partner {
 			drop.m_checked = false;
 		}
 
-		m_next_drop = first_drop( m_demo.m_drops, tick );
-		m_drop_tick = tick;
+		m_played.m_next_drop = first_drop( m_demo.m_drops, tick );
+		m_played.m_drop_tick = tick;
 	}
 
 	// which of ours each object of the run was: a player may hold one that is looked for anew.
@@ -348,8 +348,8 @@ namespace p2sr::recorded_partner {
 
 		const std::int32_t tick = whole_tick( );
 		m_demo.m_outcomes       = save.m_outcomes;
-		m_next_outcome          = 0;
-		m_outcome_tick          = tick;
+		m_played.m_next_outcome = 0;
+		m_played.m_outcome_tick = tick;
 
 		// its presses, the buttons (none before they were looked up) and its portals.
 		m_pairs = save.m_pairs;
@@ -371,13 +371,13 @@ namespace p2sr::recorded_partner {
 		}
 
 		// its signals from there, without those said before it went back.
-		m_next_signal = first_signal( m_demo.m_signals, std::max( tick, m_recovery.m_said_until ) + 1 );
-		m_signal_tick = tick;
+		m_played.m_next_signal = first_signal( m_demo.m_signals, std::max( tick, m_recovery.m_said_until ) + 1 );
+		m_played.m_signal_tick = tick;
 
 		// its objects are looked for anew, but a carry that was done stays done.
 		remember_objects( );
 		open_drops( tick );
-		m_drop_tick = tick;
+		m_played.m_drop_tick = tick;
 
 		for( std::size_t index = 0; index < m_demo.m_held.size( ); ++index ) {
 			look_anew( m_demo.m_held[ index ] );

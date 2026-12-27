@@ -492,15 +492,15 @@ namespace p2sr::recorded_partner {
 		                server_tick );
 
 		// back on its track there.
-		m_into         = static_cast< double >( up ) - start;
-		m_command_tick = -1;
-		m_asked        = -1.0;
-		m_fell         = body_reason_t::none;
+		m_into                  = static_cast< double >( up ) - start;
+		m_played.m_command_tick = -1;
+		m_asked                 = -1.0;
+		m_fell                  = body_reason_t::none;
 
 		// back a tick or two, but no savestate: what it did stays done.
-		m_outcome_tick = std::min( m_outcome_tick, up );
-		m_signal_tick  = std::min( m_signal_tick, up );
-		m_drop_tick    = std::min( m_drop_tick, up );
+		m_played.m_outcome_tick = std::min( m_played.m_outcome_tick, up );
+		m_played.m_signal_tick  = std::min( m_played.m_signal_tick, up );
+		m_played.m_drop_tick    = std::min( m_played.m_drop_tick, up );
 
 		clear_aside( );
 		set_stand( body_reason_t::none, server_tick );
