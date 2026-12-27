@@ -340,7 +340,7 @@ No, so nothing has to be put back before a lobby opens. It is enough that the ma
   isn't kept for later. `write_awards` (`0x1000e6c0`) asks the same gate.
 - **Who sends `MP.complete`.** The three functions that mark a map, a course or every map (table below), and the erase
   command in the player's `ClientCommand` (`0x103671f7`; `0x9a2dc1`). Each sends its arguments, never the list. Without a
-  console command only two do: `StartRun` for every map, and a level's end for its own.
+  console command only two do: `StartRun` for every map, and a map's script for one (`0x103512b0`, registered for scripts).
 - **Leaving a map.** The server's `LevelShutdown` (`0x1016fd00`; `0x8021f0`) clears the entity list, the world with it.
   Read in the code of the December 2026 files; that `disconnect` gets there is the engine's known behaviour, not traced.
 
