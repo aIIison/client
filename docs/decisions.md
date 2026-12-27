@@ -36,8 +36,8 @@ show, as before.
 a list. A run picked on the board can still be raced. The switch that records every attempt is no longer on the chamber
 panel. Boards have no video buttons any more, only demo buttons.
 **Means:** issue 2125. Record every attempt stays in Settings under Demos, and leaves Session settings too. A board row's
-Compare and demo buttons are always in view, not only while the row is pointed at. The boards' video ids aren't read any
-more.
+Compare and demo buttons are always in view, not only while the row is pointed at. On every board the demo's button comes
+first, then Compare, then the time, with the same gaps. The boards' video ids aren't read any more.
 
 ### 2026-12-27 · maintainer · The client's new look
 **Decision:** every screen gets one new look: one condensed typeface, an open background with text at its edges, a slight tilt
@@ -45,7 +45,9 @@ on the menus, a white bar for what is selected and one blue for the main action.
 without any tilt. Screens show only what runners need, but nothing a player can do goes away. The dark behind text lets the
 picture show through. Board ranks keep the boards'
 colours, and the chamber selection always shows the chamber's board.
-**Means:** issue 2125. The main menu no longer lists recent PBs or the session. It is merged only when the maintainer says so.
+**Means:** issue 2125. The main menu no longer lists recent PBs or the session. The coop lobby's friends have a button that says
+Invite instead of an icon. [design.md](design.md) and the drawings in `mockups/` say what every screen shows. It is merged only
+when the maintainer says so.
 
 ### 2026-12-27 · maintainer · A restart's film says what it changes, and the film follows the master volume
 **Decision:** when a restart switches instant savestates, a line of text over the film says that it enables them for

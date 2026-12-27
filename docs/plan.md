@@ -20,7 +20,7 @@ How to pick up and ship a task is in [AGENTS.md](../AGENTS.md) and [CONTRIBUTING
 - **Instant**: boot straight into our menu. No intro videos, no menu background map.
 - **Both platforms**: Windows and Linux are both first-class. A feature isn't done until it
   works on both.
-- **Professional**: one design system, quiet HUD, no "cheat menu" look. See the [mockups](mockups/).
+- **Professional**: one design system, quiet HUD, no "cheat menu" look. See [design.md](design.md).
 - **Runner-first**: CM chamber browser with PBs and WR gaps, instant restart, attempt history,
   PB ghost, auto demos, autosplits and load removal for fullgame.
 - **Honest**: a clear Run mode vs Practice mode. Run mode locks out anything not legal for runs
@@ -87,14 +87,8 @@ the same power with a much easier workflow.
   only for now; game profiles stay a struct so a mod profile can be added later.
 
 ### Mockups
-| Screen | Preview | Source |
-|---|---|---|
-| Main menu | [main.png](mockups/main.png) | [Main.dc.html](mockups/Main.dc.html) |
-| Challenge Mode browser | [challengemode.png](mockups/challengemode.png) | [ChallengeMode.dc.html](mockups/ChallengeMode.dc.html) |
-| In-run HUD | [hud.png](mockups/hud.png) | [Hud.dc.html](mockups/Hud.dc.html) |
-
-The `.dc.html` files open directly in a browser (`support.js` renders them). All numbers in them
-are sample data.
+The menus are drawn in [menus.html](mockups/menus.html), the HUD and its editor in [hud.html](mockups/hud.html); both open in a
+browser. [design.md](design.md) says what every screen shows. All numbers in the drawings are sample data.
 
 ---
 

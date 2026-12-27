@@ -130,6 +130,12 @@ def find_sandbox():
     sys.exit("no ui_sandbox in build/: run scripts/build.ps1 first")
 
 
+def copy_ui(sandbox):
+    """a build copies the screens only when it links the client again."""
+    for folder in ("screens", "theme"):
+        shutil.copytree(ROOT / "src/ui" / folder, sandbox.parent / "ui" / folder, dirs_exist_ok=True)
+
+
 def check(sandbox, screen, frame_rate):
     """what the check printed for this screen, and whether nothing was wrong."""
     command = [str(sandbox), "--jumps", "--fps", str(frame_rate), *screen.split()]
@@ -149,10 +155,8 @@ def main():
     screens += [f"--hud-editor options --hud-option {element} visible 1" for element in ELEMENTS.split()]
     screens = [screen for screen in screens if screen and wanted in screen]
 
-    # a build copies the screens only when it links the client again.
     sandbox = find_sandbox()
-    for folder in ("screens", "theme"):
-        shutil.copytree(ROOT / "src/ui" / folder, sandbox.parent / "ui" / folder, dirs_exist_ok=True)
+    copy_ui(sandbox)
 
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:

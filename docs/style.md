@@ -478,7 +478,7 @@ The public mod API is the one place we write C, not C++, because mods may use an
 
 ## UI
 Every screen shows the same kind of value the same way, and nothing pops. The components and
-tokens are in `src/ui/theme/README.md`.
+tokens are in `src/ui/theme/README.md`, and what each screen shows and where is in [design.md](design.md).
 
 **Formats.** C++ formats values through `features/display_format.h` (`p2sr::display`), never
 with its own `snprintf`. Feature models fill their bound strings with it; the RML only shows them.
