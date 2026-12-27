@@ -185,7 +185,7 @@
 		}
 
 		/* one compact line per friend: picture, name, what they're
-		   doing, and the Star and Invite icon buttons at the right. */
+		   doing, and the star and Invite at the right. */
 		.friend-row {
 			display: flex;
 			flex-direction: row;
@@ -225,6 +225,18 @@
 
 		.friend-row.focused .button.small.icon-button.ghost img {
 			image-color: #0F1316;
+		}
+
+		/* low enough to leave air between two rows. */
+		.invite-friend {
+			height: 28dp;
+			line-height: 27dp;
+			padding: 0dp 10dp;
+		}
+
+		.friend-row.focused .invite-friend {
+			background-color: #0F13161F;
+			color: #0F1316;
 		}
 
 		/* a neutral square until the picture arrives. */
@@ -418,7 +430,7 @@
 							</div>
 							<div class="icon-slots">
 								<div class="icon-slot star-slot"><icon-button class="button small icon-button ghost" data-class-on="entry.starred" data-class-is-hover="friend_focus == entry.place" data-event-click="star(entry.index)" data-attr-tip="entry.starred ? 'Unstar (S)' : 'Star (S)'"><img src="../../theme/icons/star.tga"/></icon-button></div>
-								<div class="icon-slot"><icon-button class="button small icon-button ghost" data-event-click="invite(entry.index)" tip="Invite"><img src="../../theme/icons/friend.tga"/></icon-button></div>
+								<div class="button small invite-friend" data-event-click="invite(entry.index)">Invite</div>
 							</div>
 						</div>
 					</div>
