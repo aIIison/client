@@ -117,6 +117,18 @@ namespace p2sr::recorded_partner {
 		return in_turn( outcome, portal, tick ) && apart( position, outcome.m_position ) > portal_reach;
 	}
 
+	bool takes_room( const std::vector< demos::gate_t >& gates, std::int32_t runner, const partner_outcome_t& outcome,
+	                 const vector_t& position ) noexcept {
+		return std::any_of( gates.begin( ), gates.end( ), [ & ]( const demos::gate_t& gate ) {
+			if( gate.m_kind != demos::gate_kind_t::portal || gate.m_owner != runner )
+				return false;
+
+			const bool stood = gate.m_open < outcome.m_tick && ( gate.m_close < 0 || gate.m_close > outcome.m_tick );
+
+			return stood && serves( gate, position ) && !serves( gate, outcome.m_position );
+		} );
+	}
+
 	std::int32_t due_tick( const partner_outcome_t& outcome ) noexcept {
 		if( outcome.m_misplaced )
 			return outcome.m_tick;
@@ -608,10 +620,18 @@ namespace p2sr::recorded_partner {
 		     ++index ) {
 			partner_outcome_t& outcome = list[ index ];
 
-			if( !settled( outcome ) && portal_lands( outcome, portal, event.m_position, tick ) ) {
-				land( outcome, event.m_tick, "" );
+			if( settled( outcome ) || !portal_lands( outcome, portal, event.m_position, tick ) )
+				continue;
+
+			if( takes_room( m_demo.m_gates, 3 - portal_owner( m_demo.m_robot ), outcome, event.m_position ) ) {
+				outcome.m_misplaced = true;
+				console_detail( "[p2sr] %s: its shot put %s where the runner's stood beside it; it goes to the run's place\n",
+				                m_name, portal_name( outcome ) );
 				return;
 			}
+
+			land( outcome, event.m_tick, "" );
+			return;
 		}
 
 		// else the one whose shot put it elsewhere.

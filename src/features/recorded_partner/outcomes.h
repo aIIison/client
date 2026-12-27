@@ -168,6 +168,11 @@ namespace p2sr::recorded_partner {
 	bool misplaced( const partner_outcome_t& outcome, std::int32_t portal, const vector_t& position,
 	                std::int32_t tick ) noexcept;
 
+	// our shot's portal at position covers a place where the runner's stood beside it in the run. a late runner's isn't up
+	// yet, so nothing pushed ours aside, and theirs would take it down: it is moved to the run's place, as a misplaced one.
+	bool takes_room( const std::vector< demos::gate_t >& gates, std::int32_t runner, const partner_outcome_t& outcome,
+	                 const vector_t& position ) noexcept;
+
 	// where our game last placed one of the player's own portals since the
 	// level started; not known before its first placement there.
 	struct own_portal_t {

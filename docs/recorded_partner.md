@@ -497,6 +497,9 @@ Every portal of the run lands where the run's did: P's own shot when it comes wi
   own shot of it was made and it isn't there, or went elsewhere (`misplaced`); 6 ticks after the run's
   moment when P made no shot. In time for P's own next step through that portal when that comes sooner (`m_needed`,
   `due_tick`): P never falls for a shot of its own.
+- **It leaves the run's room beside it** (`takes_room`). In the run the game pushed P's portal aside from one of R's that
+  stood there. When R is late theirs isn't up yet, and P's lands a few units over its place: R's own shot would then
+  take P's down. So P's is put at the run's place. Seen on Rat Maze: P's at 543 is pushed 4.5 units from orange's of 454.
 - **It spares a portal of R's it still needs** (`Replay::spare_portals`, #1606). R's portal may stand where P's
   shot lands; the shot would take it down. When P's track still goes through that pair, P aims at the
   nearest place on the same surface that overlaps none of R's portals or its own other one (`place_clear`:
