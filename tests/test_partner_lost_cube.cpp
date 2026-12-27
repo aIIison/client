@@ -765,6 +765,23 @@ namespace p2sr::tests {
 			       expect_went( goes_back( work_run( -1, 950 ), up ), 1, pressed - 2 - 12, "for its timed button" );
 		}
 
+		// its shot went elsewhere and its portal was put at the run's place, where it still stands: nothing is gone.
+		bool test_undone_misplaced( ) {
+			work_rig_t rig( work_run( ) );
+			rig.play( shot - 600 );
+			rig.m_replay.portal( { 0, 0, { 0.0f, 700.0f, 0.0f }, rig.m_now } );
+			rig.play( stuck - shot + 20 );
+			const bool placed = rig.lines_with( "NewLocation" ) == 1;
+			rig.play( cue_after + 60 );
+			const std::int32_t waits      = rig.tries( );
+			rig.m_entities[ 22 ].m_placed = false;
+			rig.play( 60 );
+
+			return expect( placed, "its misplaced portal isn't placed" ) &&
+			       expect_number( waits, 0, "for a portal that was put at its place" ) &&
+			       expect_number( rig.tries( ), 1, "once that one is gone" );
+		}
+
 		// the door opened from it, so a door that opened long after it is another's.
 		bool test_other_door( ) {
 			replay_demo_t demo = work_rig_t::shut_at( work_run( -1, 950 ) );
@@ -1132,6 +1149,7 @@ namespace p2sr::tests {
 		    { "partner lost cube runner brings", test_runner_brings },
 		    { "partner lost cube not there yet", test_not_there_yet },
 		    { "partner undone work", test_undone },
+		    { "partner undone work misplaced", test_undone_misplaced },
 		    { "partner undone work other door", test_other_door },
 		    { "partner undone work tries", test_undone_tries },
 		    { "partner undone work cube", test_undone_cube },

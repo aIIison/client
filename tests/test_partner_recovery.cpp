@@ -280,12 +280,10 @@ namespace p2sr::tests {
 			       expect_ticks( middle, { }, "in the middle of a shot" ) && expect( held == 1, "nor one half shot" );
 		}
 
-		// shot a second time, it lands where the runner's stood beside it in the run, as theirs is gone: it goes to the
-		// run's place, near as it is.
-		bool test_portal_leaves_room( ) {
-			constexpr vector_t over{ 0.0f, 504.5f, 0.0f };
-			replay_demo_t      demo       = shot_run( );
-			gate_t             gate       = named( "orange portal 1", gate_kind_t::portal );
+		// orange's portal 1 stood right beside its own at 621 in the run.
+		replay_demo_t beside_run( ) {
+			replay_demo_t demo            = shot_run( );
+			gate_t        gate            = named( "orange portal 1", gate_kind_t::portal );
 			gate.m_position               = { 0.0f, 565.0f, 0.0f };
 			gate.m_owner                  = 2;
 			gate.m_portal                 = 1;
@@ -294,7 +292,39 @@ namespace p2sr::tests {
 			demo.m_outcomes[ 0 ].m_angles = { };
 			demo.m_gates.push_back( gate );
 
-			back_rig_t rig( demo );
+			return demo;
+		}
+
+		// the runner's portal is at theirs as ours lands at ours: is it put at the run's place?
+		bool moved_beside( const vector_t& theirs, const vector_t& ours ) {
+			back_rig_t rig( beside_run( ) );
+			rig.m_replay.set_recovers( false );
+			rig.m_entities[ 20 ].m_position = theirs;
+			rig.m_replay.start( 1000 );
+			rig.play( 1000, 1020, 0 );
+			rig.m_entities[ 22 ].m_position = ours;
+			rig.m_replay.portal( { 0, 0, ours, 1020 } );
+			rig.play( 1021, 1026, 0 );
+
+			return rig.lines_with( "NewLocation" ) == 1;
+		}
+
+		// it leaves the run's room only for a portal that is still to come, and never goes over one that is up: the
+		// game pushed ours clear of that.
+		bool test_portal_room_taken( ) {
+			const bool late   = moved_beside( { 0.0f, 2000.0f, 0.0f }, { 0.0f, 504.5f, 0.0f } );
+			const bool there  = moved_beside( { 0.0f, 570.0f, 0.0f }, { 0.0f, 505.0f, 0.0f } );
+			const bool in_way = moved_beside( { 0.0f, 449.0f, 0.0f }, { 0.0f, 514.0f, 0.0f } );
+
+			return expect( late, "it takes a late runner's room" ) &&
+			       expect( !there, "it is moved though theirs is up" ) && expect( !in_way, "it goes over one of theirs" );
+		}
+
+		// shot a second time, it lands where the runner's stood beside it in the run, as theirs is gone: it goes to the
+		// run's place, near as it is.
+		bool test_portal_leaves_room( ) {
+			constexpr vector_t over{ 0.0f, 504.5f, 0.0f };
+			back_rig_t         rig( beside_run( ) );
 			rig.m_replay.start( 1000 );
 			rig.play( 1000, 1040, 0 );
 			rig.m_entities[ 22 ].m_placed = false;
@@ -1084,6 +1114,7 @@ namespace p2sr::tests {
 		    { "partner recovery after a fall", test_after_a_fall },
 		    { "partner recovery portal", test_portal_again },
 		    { "partner recovery portal room", test_portal_leaves_room },
+		    { "partner recovery portal room taken", test_portal_room_taken },
 		    { "partner recovery portal three times", test_portal_three_times },
 		    { "partner recovery exchanged portal", test_swapped_portal_again },
 		    { "partner recovery gone portal", test_gone_portal_waits },

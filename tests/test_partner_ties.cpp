@@ -82,6 +82,7 @@ namespace p2sr::tests {
 			over_needed,
 			ducked,
 			ahead,     // the player has their pair up before the run did
+			later,     // a second trip, through one they shoot again, comes after it needs its own there
 			driven,    // the player the test drives, with a body
 			on_clock,  // the same on its run's own clock
 		};
@@ -134,6 +135,20 @@ namespace p2sr::tests {
 				demo.m_items.push_back( trip );
 			}
 
+			if( run == spare_run_t::later ) {
+				gate_t anew     = demo.m_gates[ 0 ];
+				anew.m_open     = 685;
+				anew.m_position = { 896.0f, 440.0f, -264.0f };
+				demo.m_gates.push_back( anew );
+
+				body_item_t trip  = demo.m_items.back( );
+				trip.m_tick       = 690;
+				trip.m_until      = 690;
+				trip.m_gates[ 0 ] = 2;
+				demo.m_items.push_back( trip );
+			}
+
+			const bool        needed = run == spare_run_t::over_needed || run == spare_run_t::later;
 			partner_outcome_t shot{ };
 			shot.m_kind     = outcome_kind_t::portal;
 			shot.m_tick     = 651;
@@ -141,7 +156,7 @@ namespace p2sr::tests {
 			shot.m_portal   = 1;
 			shot.m_position = spare_place;
 			shot.m_angles   = { 0.0f, 180.0f, 0.0f };
-			shot.m_needed   = run == spare_run_t::over_needed ? 680 : -1;
+			shot.m_needed   = needed ? 680 : -1;
 			demo.m_outcomes.push_back( shot );
 
 			if( run == spare_run_t::ducked )
@@ -207,6 +222,10 @@ namespace p2sr::tests {
 			const bool driven = aims_at( spare_shot( { on, true, true, spare_run_t::driven }, ran ),
 			                             { 896.0f, 559.8f, -208.7f } );
 
+			// what it needs theirs for after its own doesn't matter: the first trip does.
+			const bool later = aims_at( spare_shot( { on, true, true, spare_run_t::later }, ran ),
+			                            { 896.0f, 559.8f, -208.7f } );
+
 			const bool as_run = aims_at( spare_shot( { off }, ran ), spare_place ) &&
 			                    aims_at( spare_shot( { on, true, false }, ran ), spare_place );
 
@@ -241,10 +260,10 @@ namespace p2sr::tests {
 				std::printf( "    spares portals: beside %d as the run %d no room %d left alone %d\n", beside, as_run,
 				             no_room, took );
 
-			if( !( ahead && driven ) )
-				std::printf( "    spares portals: of one ahead %d driven %d\n", ahead, driven );
+			if( !( ahead && driven && later ) )
+				std::printf( "    spares portals: of one ahead %d driven %d later %d\n", ahead, driven, later );
 
-			return beside && ahead && driven && as_run && no_room && took && left && over && crouched;
+			return beside && ahead && driven && later && as_run && no_room && took && left && over && crouched;
 		}
 
 		// does the runner going through the partner's pair, its first portal at at,
