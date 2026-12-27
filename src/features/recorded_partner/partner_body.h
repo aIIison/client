@@ -57,6 +57,7 @@ namespace p2sr::recorded_partner {
 		ready,    // the runner isn't in place for what the jump trusts them for, or a tie's act (Rule 5)
 		keep,     // Rule 5: the runner hasn't used what its next act ends
 		sync,     // Rule 5: the runner isn't as far on their flight
+		object,   // what its run picks up next isn't there (lost_object.cpp)
 		aside,    // it walks beside its path, to where the runner's portal is (partner_aside.h)
 		back,     // it fell, and gets back to its run (way_back.h)
 	};

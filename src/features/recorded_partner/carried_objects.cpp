@@ -370,17 +370,25 @@ namespace p2sr::recorded_partner {
 		const vector_t expected = known ? offset_by( object.m_position, aside_at( tick ).m_off )
 		                                : held_in_front( then, point->m_position, now );
 
-		if( !find_held( held, expected, point->m_position, tick ) )
+		if( !find_held( held, expected, point->m_position, tick ) ) {
+			if( had_object( held ) )
+				lose( held, tick );
+
+			return;
+		}
+
+		// never out of the runner's hands, nor from where they put it.
+		if( !m_exact && holds( 1 - m_slot, held.m_ours ) )
 			return;
 
-		// never out of the runner's hands.
-		if( !m_exact && holds( 1 - m_slot, held.m_ours ) )
+		if( recovers( ) && runner_had( held.m_ours ) )
 			return;
 
 		server_entity_t ours{ };
 
 		if( !m_sources.m_entity( m_sources.m_context, held.m_ours, ours ) || !carriable( ours.m_class ) ) {
 			held.m_ours = -1;
+			lose( held, tick );
 			return;
 		}
 
@@ -500,6 +508,10 @@ namespace p2sr::recorded_partner {
 			if( !found.m_name || !equal_without_case( found.m_name, name ) )
 				continue;
 
+			// never the runner's.
+			if( recovers( ) && ( holds( 1 - m_slot, index ) || runner_had( index ) ) )
+				continue;
+
 			const float distance = apart( found.m_position, place );
 
 			if( nearest < 0 || distance < away ) {
@@ -578,9 +590,24 @@ namespace p2sr::recorded_partner {
 		if( drop.m_ours == -2 )
 			find_drop( drop, path.m_position );
 
+		// the runner took it since, and put it down elsewhere.
+		if( recovers( ) && runner_had( drop.m_ours ) ) {
+			drop.m_checked = true;
+			return;
+		}
+
 		server_entity_t ours{ };
 		const bool      there = drop.m_ours >= 0 && m_sources.m_entity( m_sources.m_context, drop.m_ours, ours ) &&
 		                   carriable( ours.m_class );
+
+		if( recovers( ) && drop.m_ours >= 0 && !there ) {
+			drop.m_ours = -1;
+
+			for( const partner_held_t& held : m_demo.m_held ) {
+				if( drop_of( m_demo, held ) == &drop )
+					lose( held, tick );
+			}
+		}
 
 		// time to compare its rest.
 		if( tick >= drop.m_check ) {
@@ -612,7 +639,10 @@ namespace p2sr::recorded_partner {
 	// ours of a dropped object, looked for at its first tick.
 	void Replay::find_drop( partner_drop_t& drop, const vector_t& place ) {
 		server_entity_t ours{ };
-		drop.m_ours = match_entity( drop.m_entity, place, m_sources.m_entity, m_sources.m_context );
+		drop.m_ours = recovers( ) ? known_object( drop.m_entity ) : -1;
+
+		if( !in_no_hands( drop.m_ours ) )
+			drop.m_ours = match_entity( drop.m_entity, place, m_sources.m_entity, m_sources.m_context );
 
 		if( drop.m_ours < 0 || !m_sources.m_entity( m_sources.m_context, drop.m_ours, ours ) ) {
 			console_detail( "[p2sr] %s: nothing of ours near what the run dropped at run tick %d (its entity %d), "

@@ -49,6 +49,7 @@ namespace p2sr::recorded_partner {
 	// what it holds stays here, and so does it until it is gone: it is held from now on, whatever it is in.
 	bool Replay::begin_way( std::int32_t server_tick, const vector_t& at ) {
 		leave_object( );
+		m_recovery.m_alone_since = none;
 		set_stand( body_reason_t::back, server_tick );
 		start_phase( way_phase_t::fades_out, server_tick );
 		show( false );
@@ -120,12 +121,12 @@ namespace p2sr::recorded_partner {
 		m_way.m_at = place_at( m_demo, m_way.m_target );
 
 		if( m_way.m_turned ) {
-			m_way.m_at = m_way.m_left;
-			m_idle_now = m_way.m_left_view;
+			m_way.m_at        = m_way.m_left;
+			m_view.m_idle_now = m_way.m_left_view;
 		}
 		else if( view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), m_way.m_target,
-		                  m_idle_run ) )
-			m_idle_now = m_idle_run;
+		                  m_view.m_idle_run ) )
+			m_view.m_idle_now = m_view.m_idle_run;
 
 		start_phase( way_phase_t::unseen, server_tick );
 		++m_jumps;
@@ -188,10 +189,11 @@ namespace p2sr::recorded_partner {
 			return;
 		}
 
-		m_way.m_missing = still_missing( );
+		const body_reason_t before = m_way.m_redo >= 0 ? m_way.m_missing : m_recovery.m_fall.m_missing;
+		m_way.m_missing            = still_missing( );
 
-		// what it fell for changed on its way: it tries at once, but not twice in a row without a rest.
-		if( m_way.m_missing != m_recovery.m_fall.m_missing && !m_recovery.m_unrested ) {
+		// what it fell or stood for changed on its way: it tries at once, but not twice in a row without a rest.
+		if( m_way.m_missing != before && !m_recovery.m_unrested ) {
 			m_recovery.m_unrested = true;
 			end_rest( server_tick );
 			return;
@@ -254,7 +256,7 @@ namespace p2sr::recorded_partner {
 		else if( m_way.m_ahead )
 			leave_out( m_way.m_target, server_tick );
 		else
-			++tries_at( m_recovery, fell_at( ) );
+			++tries_at( m_recovery, m_way.m_redo >= 0 ? m_way.m_redo_goal : fell_at( ) );
 
 		m_recovery.m_target = m_way.m_target;
 		leave_way( );

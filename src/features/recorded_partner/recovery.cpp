@@ -85,14 +85,14 @@ namespace p2sr::recorded_partner {
 		m_ended              = false;
 		m_recovery.m_off_end = false;
 
-		m_fell         = body_reason_t::none;
-		m_asked        = -1.0;
-		m_floored      = false;
-		m_floorless    = 0;
-		m_stand_tie    = -1;
-		m_placed_known = false;
-		m_idling       = false;
-		m_idle_easing  = 0;
+		m_fell               = body_reason_t::none;
+		m_asked              = -1.0;
+		m_floored            = false;
+		m_floorless          = 0;
+		m_stand_tie          = -1;
+		m_placed_known       = false;
+		m_view.m_idling      = false;
+		m_view.m_idle_easing = 0;
 
 		// a button the run holds there was pressed before it.
 		const demos::demo_usercmd_t* there = demos::usercmd_at( m_demo.m_commands, target );
@@ -103,9 +103,14 @@ namespace p2sr::recorded_partner {
 
 		// and what it did from there on is still to come.
 		reopen_outcomes( target );
+		forget_gone( );
 		reopen_objects( target );
 		ask_again( target );
 		ask_ties_again( target, for_player );
+
+		// what it put down as it left it takes at its pickup again.
+		m_recovery.m_let_go      = -1;
+		m_recovery.m_alone_since = -1;
 
 		// the runner hasn't tried what it makes from there on.
 		m_recovery.m_next.m_since = -1;
@@ -186,6 +191,12 @@ namespace p2sr::recorded_partner {
 			held.m_done = false;
 		}
 
+		// what it lost it takes again.
+		lost_object_t& lost = m_recovery.m_lost;
+
+		if( lost.m_held >= 0 && m_demo.m_held[ static_cast< std::size_t >( lost.m_held ) ].m_from >= tick )
+			lost = { };
+
 		// one it let go of before isn't moved again, also when it still fell then.
 		for( partner_drop_t& drop : m_demo.m_drops ) {
 			drop.m_left = drop.m_from < tick;
@@ -204,10 +215,9 @@ namespace p2sr::recorded_partner {
 	// which of ours each object of the run was: a player may hold one that is looked for anew.
 	void Replay::remember_objects( ) {
 		for( partner_held_t& held : m_demo.m_held ) {
-			const std::int32_t index = our_object( held.m_entity );
+			const std::int32_t index = known_object( held.m_entity );
 
-			// the run's own index: ours isn't known now.
-			if( index != held.m_entity )
+			if( index >= 0 )
 				held.m_had = index;
 		}
 	}
@@ -228,9 +238,9 @@ namespace p2sr::recorded_partner {
 		}
 
 		// how long a door is open, or a part on its way.
-		for( std::size_t index = 0; index < m_change_live.size( ); ++index ) {
+		for( std::size_t index = 0; index < m_game.m_change_live.size( ); ++index ) {
 			if( m_demo.m_gate_changes[ index ].m_tick > tick )
-				m_change_live[ index ].m_moving = false;
+				m_game.m_change_live[ index ].m_moving = false;
 		}
 
 		// its portals that are gone.
@@ -315,20 +325,26 @@ namespace p2sr::recorded_partner {
 		// one that fell lies there anew.
 		m_recovery.m_fall.m_since       = -1;
 		m_recovery.m_fall.m_still_since = -1;
+		m_recovery.m_lost.m_since       = -1;
 
 		// and what the runner does counts from now on.
 		m_recovery.m_next.m_since     = -1;
 		m_recovery.m_next.m_looked    = -1;
 		m_recovery.m_next.m_respawned = false;
 		m_recovery.m_idle_since       = -1;
+		m_recovery.m_alone_since      = -1;
 
 		// is it of this run, taken while it could go back?
 		const bool same_objects = save.m_carried.size( ) == m_demo.m_held.size( ) &&
 		                          save.m_left.size( ) == m_demo.m_drops.size( );
 
 		if( !m_recovers || !same_objects || save.m_pairs.size( ) != m_pairs.size( ) ||
-		    !same_outcomes( save.m_outcomes, m_demo.m_outcomes ) )
+		    !same_outcomes( save.m_outcomes, m_demo.m_outcomes ) ) {
+			// another run's carries aren't this one's.
+			m_recovery.m_lost   = { };
+			m_recovery.m_let_go = -1;
 			return;
+		}
 
 		const std::int32_t tick = whole_tick( );
 		m_demo.m_outcomes       = save.m_outcomes;

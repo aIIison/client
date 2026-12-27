@@ -538,7 +538,8 @@ takes for the board's download, `<data>/demo_cache/board_<id>.dem`.
 ## Recoveries
 
 `Replay::go_back` puts P where the run was at an earlier tick, and P plays on from there while our game goes
-on. It does so by itself after its own fall, and when the player needs another try with something it made (below). Only `p2sr_test_partner_recover` turns this on so far:
+on. It does so by itself after its own fall, when the player needs another try with something it made, when the object it
+carries is lost, and when its own work is gone (below). Only `p2sr_test_partner_recover` turns this on so far:
 `Replay::set_recovers` is off, and off, P plays as if this section didn't exist. An Exact partner never goes back.
 
 - **The track goes back, our game and our timer don't.** On the next server tick P is put at the target, stands
@@ -558,8 +559,10 @@ on. It does so by itself after its own fall, and when the player needs another t
   - a floor button that is still down after the run left it isn't forced up, as it may be the player's, unless the
     game pressed it for P (`PressIn`);
   - an object in P's hands isn't picked up. One that lies where the run's carry took it (within
-    `match_reach`, and nearer to that than to where it was taken), or that the player holds, isn't
-    carried again. Nor is one that lies where a later carry took it, when that was done before P went back.
+    `match_reach`, and nearer to that than to where it was taken) isn't carried again. One that isn't known as that object
+    has to lie in its very place (within 48), and never counts when it is known as another object of the run's: that
+    lies on the button beside it (`laid_near`). Nor is one
+    that the player holds, or put down elsewhere: it is theirs. Nor is one that lies where a later carry took it, when that was done before P went back.
 - **A press counts for the first thing it did.** A second tap for the same lever or cube is left out with the
   first. A batch's newest command is asked for first, so the ticks before it are decided with it, in order.
 - **Up to where it had played it is silent** (`m_said_until`): no ping, taunt or countdown comes twice, and its death
@@ -589,7 +592,8 @@ up again comes first ("The fall").
   still all the way, also in a funnel or a portal loop. Its clock goes back only at the end, so our timer and what is
   pressed meanwhile change nothing. What the player does meanwhile counts for its ties and links (`watch_runner`), but
   not a touch of its body.
-- **What it holds** stays where it fell, unless the run holds it at the target too.
+- **What it holds** stays where it fell, unless the run holds it at the target too. A savestate knows what P put down in
+  the middle of a carry (`m_let_go`): loaded, P takes it up again.
 - **Its tries:** two from the same tick, then two that each begin one more of its own acts further back
   (`tries_in_place`, `most_tries`). After those it **rests** at the first tick, in sight, and tries once more
   when a portal of either player's comes up or moves, when what it misses changes, or after 30 s (`rest_ticks`). When
@@ -622,8 +626,9 @@ that share its landing.
   - P finishes the step it is in. It leaves from a floor, with no act of its own in the next 30 ticks (`act_ahead`), or
     from where it stands: the act it stands before won't come. That says when it leaves, not how long they wait, as a run
     hops all the time.
-  - Not in the middle of a carry, also where it stands: the object would lie at its feet, where neither its second
-    pickup nor its way back finds it. If they need an earlier thing then, only Restart level helps.
+  - A carry it is on it finishes. Where it stands or rests it leaves in the middle of one too: it puts the object down
+    there, which is put in its place for the pickup when P comes to that again ("A lost cube"). When P turns round it takes
+    the object up again. One that the player took meanwhile stays theirs.
 - **A player who is only late never starts it** where a keep holds P: until they touch the thing P stays before the act
   that ends it, so it is there, however long they take and whatever they do.
   - A thing used twice with other ground in between has two keeps. With recovery on, the first touch doesn't end the
@@ -672,6 +677,63 @@ that share its landing.
 - `partner_recover_death.cfg`: Blue dies and hangs in the entry tube. Orange comes back 60 ticks after that, waits for Blue to
   get in place, and makes the pair again.
 
+### A lost cube
+
+`lost_object.cpp`. A cube or ball P carries, or let go of, is gone from our game: dissolved, or its dropper gave another.
+
+- **When it is lost:** it was found in our game before, and is no more while the run still had it for more than 30 ticks
+  (`lost_ticks`), up to the end of its way once dropped. A run ends its cubes in fizzlers too, and that is no loss.
+- **P goes back for it** after 30 server ticks, by the fade, to before its pickup (`redo_carry`). When P carried it there
+  itself, to before the first of those carries (`first_carry`): the next one starts where that one did. Never past P's
+  respawn. The chat says "Trying that again".
+- **The old index is forgotten** (`forget_gone`), as another entity may have it by now. What the map does with an object
+  (its relay) is set up on the next one, once.
+- **It waits for the next one** at the last tick on a floor before it presses for it, or before its flight comes
+  (`m_wait_at`), with a reason of its own, `object`, until one of these is there (`next_object`):
+  - a free one within `match_reach` of where the run took it, whoever brought it;
+  - one that falls as the run's did ("Falls"): P goes on in step with it, and it waits for P on its way down;
+  - the one it had, lying elsewhere: it is put there for P;
+  - for one it catches, a free one of that name.
+- **The first time** it stands there too when the run's object had come to lie there by then and none of ours does, or the
+  player still holds it. One that still moved in the run then, or that the player has put elsewhere, isn't asked for.
+- **One the player brings in the run** (`given_by_runner`, `brought`) is P's: put down within `own_reach` of where the
+  run took it, it is put there for P, and further off P waits for it.
+- **What the player had in hand last is theirs** (`m_runners`), until P takes it from where the run took it, or it is gone.
+  P never moves it, never takes it, and goes on without it as with a carry that is done.
+- **Its tries** are those of a fall: two, then two from an act of its further back, then P rests before the pickup, says "I
+  can't go on from here", and tries once more after 30 s or when a portal comes up or moves. The next object from a
+  dropper is no change: it came each time. They are counted at the pickup, and don't end while the object is lost.
+- When nothing gives another one, P keeps standing for it. The player can bring one.
+
+### Its own work undone
+
+`undone_work.cpp`. P stands for a portal, a door, a floor, a funnel or a cube, and nothing the player has to do explains it.
+
+- **When:** it stood for 10 s (`cue_after`) in a row, without a tie or a link (`m_alone_since`; what it stood at one
+  before, or before it went back, doesn't count). Then every 10 ticks it looks for the last
+  thing it did itself up to here that the run still had at this tick and our game hasn't:
+  - a portal that is gone, or stands elsewhere;
+  - a button that came up, one that the run had let come up by then isn't;
+  - a cube it had put down that lay still there in the run, and doesn't in ours. What the player took is theirs, and what
+    the run's own object did afterwards counts.
+- **A pair of the player's** that is missing, or the player to stand on, is theirs to bring: P waits. For a pair of its own
+  only its portals count.
+- **A button that comes up by itself** runs out in our game while P only waits for a late player. So it counts only when what
+  P stands for (the door, the moving part, the projector) moved within 120 ticks of its press in the run, or shut within
+  120 of its coming up. A door that opened later than that from it and the player's press together, and then stayed open,
+  isn't known as its work: P waits there. What stays as P left it (a portal, a lever, a cube) counts however long before
+  the door it was.
+- **For a dropper with a button** that it pressed itself, P presses it again when no cube comes. Not while the player
+  has any object: the dropper would take that one away.
+- **With none of those** it is the player's part. P waits, and a player who is only late never makes it go back.
+- **Where to:** 12 ticks (`use_lead`) before that act, or before the cube's pickup. Its tries and its rest are those of a
+  fall, counted where it stood. The rest ends at once when what it stood for is there, or something else is missing, but
+  not for a player who walks by.
+
+**Seen in game** (`tests/game/partner_recover_cube.cfg`, hidden, Windows): on Buttons, Orange's cube dissolves in its hands.
+Orange goes back, stands before the dropper with "Waiting for the cube", takes its next cube, and both finish. Not seen in
+game yet: its own work undone, which only the unit tests cover.
+
 ## The session
 
 - **It starts** on the Practice screen (Solo Co-op, practice mode), where **With recorded partner** is a coop
@@ -705,12 +767,12 @@ that share its landing.
   is still the same one. Nothing is said when a wait ends, at a restart or in Exact:
   - why its body stands, from 0.10 s on: "Waiting for your portals", "You're in my way", "Waiting for the
     door", "A bridge is in my way", "I have nothing to stand on", "Waiting for the funnel", and the ties'
-    three. Once it fell, what was missing: "Fell, no portals", "Fell, you were in my way", "Fell, the
+    three. When the object it takes next isn't there: "Waiting for the cube". Once it fell, what was missing: "Fell, no portals", "Fell, you were in my way", "Fell, the
     door was shut", "Fell, a bridge was in my way", "Fell, nothing to stand on" or "Fell, no funnel";
   - after 10 s at a link (`cue_after`), what for: "Waiting for your portals", "for the fizzler", "for
     your bridge", "for your press", "for the cube", "for you to pass", "for the gel";
   - as it goes back for the player: "Coming back for you", once each time;
-  - as it gets up after a fall: "Trying that again", once a try. When it rests: "I can't go on from here. Restart level
+  - as it gets up after a fall, or goes back for its cube or its own work: "Trying that again", once a try. When it rests: "I can't go on from here. Restart level
     gets us both going". What is missing is in the "Fell, ..." line before it.
 
   With the client's chat off (its feature or the HUD), the line is only in the console: the client has no
@@ -736,7 +798,7 @@ that share its landing.
 A player driven along the recording P comes from proves little: it is never late on its own, never
 elsewhere, never in the way.
 
-- **Unit tests** (`tests/test_partner_{body,clock,links,own_fall,player_uses,recovery,relations,sync}.cpp`): each rule on recordings
+- **Unit tests** (`tests/test_partner_{body,clock,links,lost_cube,own_fall,player_uses,recovery,relations,sync}.cpp`): each rule on recordings
   made in the test, with a fake game. With `P2SR_TEST_DEMOS` (a folder of `board_<id>.dem`) and
   `P2SR_TEST_GAME` they also read the record demos; "partner relations record pairs" prints the ties of
   every pair and side, and fails when a link or tie would stand P in the air.

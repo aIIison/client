@@ -398,7 +398,7 @@ namespace p2sr::recorded_partner {
 			std::int64_t         value{ };
 
 			return still_kept( touch ) ||
-			       !read_field( m_sources, m_use_live[ index ].m_index, field_name( gate.m_prop ), value ) ||
+			       !read_field( m_sources, m_game.m_use_live[ index ].m_index, field_name( gate.m_prop ), value ) ||
 			       opens_with( gate, value );
 		}
 		case thing_kind_t::body: {
@@ -468,26 +468,27 @@ namespace p2sr::recorded_partner {
 
 	// -- when it goes back for them --
 
-	// it may leave its run here: it finishes the step it is in, but where it stands it may stand for good, also just
-	// before an act. what it holds would lie at its feet, where neither its run nor its way back finds it.
+	// it may leave its run here: it finishes the step it is in and a carry, but where it stands it may stand for good, also
+	// just before an act. what it holds then lies at its feet: it is put there for the pickup, or taken up as it turns back.
 	bool Replay::can_leave( ) const noexcept {
 		const std::int32_t tick = whole_tick( );
 
-		if( m_ended )
+		if( m_ended || m_way.m_phase == way_phase_t::rests )
 			return true;
 
-		if( m_way.m_phase == way_phase_t::rests )
-			return handle_of( m_slot + 1, touch_field( thing_kind_t::object ) ) < 0;
-
-		const bool carries = std::any_of(
-		    m_demo.m_held.begin( ), m_demo.m_held.end( ),
-		    [ & ]( const partner_held_t& held ) { return held.m_from <= tick && tick <= held.m_to; } );
-
-		if( carries || dead_at( m_demo, tick ) )
+		if( dead_at( m_demo, tick ) )
 			return false;
 
 		if( m_rate <= 0.0 )
 			return on_ground_at( m_demo, tick );
+
+		// one whose object is lost carries nothing.
+		const bool carries = std::any_of(
+		    m_demo.m_held.begin( ), m_demo.m_held.end( ),
+		    [ & ]( const partner_held_t& held ) { return held.m_from <= tick && tick <= held.m_to && held.m_ours != -1; } );
+
+		if( carries )
+			return false;
 
 		const bool acts = std::any_of( m_demo.m_acts.begin( ), m_demo.m_acts.end( ), [ & ]( std::int32_t act ) {
 			return act >= tick && act <= tick + act_ahead;
@@ -606,10 +607,11 @@ namespace p2sr::recorded_partner {
 		m_blocked_link            = -1;
 		m_placed_known            = false;
 
-		if( m_fell == body_reason_t::none )
+		// at rest it has a view already.
+		if( m_fell == body_reason_t::none && m_way.m_phase == way_phase_t::none )
 			hold_view( );
 
-		m_way.m_left_view = m_idle_now;
+		m_way.m_left_view = m_view.m_idle_now;
 
 		return begin_way( server_tick, at );
 	}
@@ -646,7 +648,9 @@ namespace p2sr::recorded_partner {
 
 	// it is there again: one that rested rests on, else its run goes on from where it stood.
 	void Replay::go_on( std::int32_t server_tick ) {
-		if( m_fell != body_reason_t::none ) {
+		take_up_object( m_way.m_left_tick, m_way.m_at, m_way.m_left_view );
+
+		if( m_fell != body_reason_t::none || m_way.m_redo >= 0 ) {
 			m_way.m_turned  = false;
 			m_way.m_to_rest = true;
 			be_there( server_tick );
@@ -702,25 +706,24 @@ namespace p2sr::recorded_partner {
 			return gate.m_kind == demos::gate_kind_t::portal && gate.m_owner == owner &&
 			       gate.m_portal == outcome.m_portal && gate.m_open == outcome.m_tick;
 		}
+	}
 
-		// what the run did still was so at a later tick: its portal stood there, or what it used was down.
-		bool lasted( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept {
-			if( outcome.m_kind == outcome_kind_t::use ) {
-				const std::int32_t up = came_up( demo.m_presses, outcome.m_entity, outcome.m_tick );
+	bool lasted( const replay_demo_t& demo, const partner_outcome_t& outcome, std::int32_t tick ) noexcept {
+		if( outcome.m_kind == outcome_kind_t::use ) {
+			const std::int32_t up = came_up( demo.m_presses, outcome.m_entity, outcome.m_tick );
 
-				return up < 0 || up > tick;
-			}
-
-			if( outcome.m_kind != outcome_kind_t::portal )
-				return false;
-
-			for( const demos::gate_t& gate : demo.m_gates ) {
-				if( placed_by( gate, outcome, portal_owner( demo.m_robot ) ) )
-					return gate.m_close < 0 || gate.m_close > tick;
-			}
-
-			return false;
+			return up < 0 || up > tick;
 		}
+
+		if( outcome.m_kind != outcome_kind_t::portal )
+			return false;
+
+		for( const demos::gate_t& gate : demo.m_gates ) {
+			if( placed_by( gate, outcome, portal_owner( demo.m_robot ) ) )
+				return gate.m_close < 0 || gate.m_close > tick;
+		}
+
+		return false;
 	}
 
 	// the run still had it where it left, and our game hasn't: a shot it made again took its portal from there, or a
@@ -793,7 +796,8 @@ namespace p2sr::recorded_partner {
 		m_placed_known  = false;
 		++m_way_counts.m_set_off;
 
-		if( m_fell == body_reason_t::none )
+		// at rest it has a view already.
+		if( m_fell == body_reason_t::none && m_way.m_phase == way_phase_t::none )
 			hold_view( );
 
 		return begin_way( server_tick, at );
@@ -840,9 +844,13 @@ namespace p2sr::recorded_partner {
 
 		m_player_at = at;
 		look_up_once( );
+		watch_hands( );
 		watch_uses( server_tick );
 		keep_tick( server_tick );
 
-		return go_for_player( server_tick, at ) ? follow_t::none : fail( );
+		if( !go_for_player( server_tick, at ) )
+			return fail( );
+
+		return m_way.m_phase != way_phase_t::none || go_for_work( server_tick, at ) ? follow_t::none : fail( );
 	}
 }

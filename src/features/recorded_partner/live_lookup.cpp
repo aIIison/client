@@ -48,12 +48,12 @@ namespace p2sr::recorded_partner {
 	// -- the ties and links --
 
 	void Replay::look_up( bool keep_rest ) {
-		m_portals[ 0 ][ 0 ] = -2;
-		m_portals[ 0 ][ 1 ] = -2;
-		m_portals[ 1 ][ 0 ] = -2;
-		m_portals[ 1 ][ 1 ] = -2;
-		m_funnel_ridden     = -1;
-		m_funnel_stretch    = -1;
+		m_game.m_portals[ 0 ][ 0 ] = -2;
+		m_game.m_portals[ 0 ][ 1 ] = -2;
+		m_game.m_portals[ 1 ][ 0 ] = -2;
+		m_game.m_portals[ 1 ][ 1 ] = -2;
+		m_game.m_funnel_ridden     = -1;
+		m_game.m_funnel_stretch    = -1;
 
 		// a tie whose touch the game doesn't tell keeps nothing.
 		for( std::size_t index = 0; index < m_demo.m_ties.size( ); ++index ) {
@@ -73,20 +73,20 @@ namespace p2sr::recorded_partner {
 		if( !keep_rest )
 			look_up_buttons( );
 
-		m_lasers.assign( m_demo.m_strikes.size( ), { } );
+		m_game.m_lasers.assign( m_demo.m_strikes.size( ), { } );
 
 		// a gate it holds open for the runner, to tell whether it still is.
 		for( std::size_t index = 0; m_recovers && index < m_demo.m_uses.size( ); ++index ) {
 			const touch_t& touch = m_demo.m_uses[ index ].m_touch;
 
 			if( touch.m_kind == thing_kind_t::gate && touch.m_gates[ 0 ].m_kind != demos::gate_kind_t::mover )
-				find_ours( m_use_live[ index ], touch.m_gates[ 0 ].m_entity, touch.m_gates[ 0 ].m_name, keep_rest );
+				find_ours( m_game.m_use_live[ index ], touch.m_gates[ 0 ].m_entity, touch.m_gates[ 0 ].m_name, keep_rest );
 		}
 
 		// nor is a link that can't be read waited for.
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t&     link = m_demo.m_links[ index ];
-			link_live_t&      live = m_live[ index ];
+			link_live_t&      live = m_game.m_live[ index ];
 			const char* const why  = why_unreadable( link, live.m_entity, keep_rest );
 
 			live.m_unreadable = why != nullptr;
@@ -226,10 +226,10 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::look_up_body( bool keep_rest ) {
-		m_bridges_looked = -1;
-		m_bridges.reserve( max_bridges );
-		m_gate_indices.clear( );
-		m_gate_entities.assign( m_demo.m_gates.size( ), { nullptr, 0 } );
+		m_game.m_bridges_looked = -1;
+		m_game.m_bridges.reserve( max_bridges );
+		m_game.m_gate_indices.clear( );
+		m_game.m_gate_entities.assign( m_demo.m_gates.size( ), { nullptr, 0 } );
 
 		// the projectors.
 		for( const demos::carrier_use_t& use : m_demo.m_carriers ) {
@@ -240,7 +240,7 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			const auto index = static_cast< std::size_t >( projector - m_demo.m_gates.data( ) );
-			find_ours( m_gate_live[ index ], projector->m_entity, projector->m_name, keep_rest );
+			find_ours( m_game.m_gate_live[ index ], projector->m_entity, projector->m_name, keep_rest );
 		}
 
 		// the doors and moving parts on its path, each with its entities.
@@ -252,7 +252,7 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			const demos::gate_change_t& change = state_of( m_demo, item );
-			watched_t&                  ours   = m_change_live[ static_cast< std::size_t >( item.m_state ) ];
+			watched_t&                  ours   = m_game.m_change_live[ static_cast< std::size_t >( item.m_state ) ];
 
 			find_ours( ours, change.m_entity, change.m_name, keep_rest );
 
@@ -267,19 +267,19 @@ namespace p2sr::recorded_partner {
 			const auto           index = static_cast< std::size_t >( item.m_gates[ 0 ] );
 			const demos::gate_t& gate  = m_demo.m_gates[ index ];
 
-			if( m_gate_entities[ index ].m_count > 0 )
+			if( m_game.m_gate_entities[ index ].m_count > 0 )
 				continue;
 
-			first[ index ] = m_gate_indices.size( );
-			add_entities( m_sources, gate, bones, m_gate_indices );
-			m_gate_entities[ index ].m_count = m_gate_indices.size( ) - first[ index ];
+			first[ index ] = m_game.m_gate_indices.size( );
+			add_entities( m_sources, gate, bones, m_game.m_gate_indices );
+			m_game.m_gate_entities[ index ].m_count = m_game.m_gate_indices.size( ) - first[ index ];
 
-			console_detail( "[p2sr] %s: %zu entities of ours are its %s %s\n", m_name, m_gate_entities[ index ].m_count,
+			console_detail( "[p2sr] %s: %zu entities of ours are its %s %s\n", m_name, m_game.m_gate_entities[ index ].m_count,
 			                demos::gate_kind_name( gate.m_kind ), gate.m_name );
 		}
 
 		// the list grows no more: its places can be pointed at.
 		for( std::size_t index = 0; index < first.size( ); ++index )
-			m_gate_entities[ index ].m_indices = m_gate_indices.data( ) + first[ index ];
+			m_game.m_gate_entities[ index ].m_indices = m_game.m_gate_indices.data( ) + first[ index ];
 	}
 }

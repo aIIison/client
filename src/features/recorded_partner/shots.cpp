@@ -111,33 +111,33 @@ namespace p2sr::recorded_partner {
 	void Replay::wait_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick,
 	                        player_command_t& command ) {
 		// the last one was made.
-		if( m_shot_fire >= 0 && tick > m_shot_fire ) {
-			m_shot_from = -1;
-			m_shot_fire = -1;
+		if( m_shot.m_fire >= 0 && tick > m_shot.m_fire ) {
+			m_shot.m_from = -1;
+			m_shot.m_fire = -1;
 		}
 
 		// decided once for each tick: a batch's older commands come again.
-		if( tick > m_shot_decided ) {
-			m_shot_decided = tick;
+		if( tick > m_shot.m_decided ) {
+			m_shot.m_decided = tick;
 			decide_shot( recorded, before, tick, command );
 		}
 
-		if( m_shot_from < 0 )
+		if( m_shot.m_from < 0 )
 			return;
 
 		// made now, or still held back.
-		if( tick == m_shot_fire ) {
-			command.m_buttons |= m_shot.m_buttons;
-			command.m_angles = m_shot.m_angles;
+		if( tick == m_shot.m_fire ) {
+			command.m_buttons |= m_shot.m_command.m_buttons;
+			command.m_angles = m_shot.m_command.m_angles;
 		}
-		else if( tick >= m_shot_from )
+		else if( tick >= m_shot.m_from )
 			command.m_buttons &= ~shot_buttons;
 	}
 
 	void Replay::decide_shot( const demos::usercmd_t& recorded, const demos::usercmd_t* before, std::int32_t tick,
 	                          const player_command_t& command ) {
 		// none waits: is there a new one, and does it have to?
-		if( m_shot_from < 0 ) {
+		if( m_shot.m_from < 0 ) {
 			const std::uint32_t pressed = recorded.m_buttons & shot_buttons & ~( before ? before->m_buttons : 0u );
 			const std::int32_t  until   = shot_until( pressed, tick );
 
@@ -146,9 +146,9 @@ namespace p2sr::recorded_partner {
 				return;
 			}
 
-			m_shot_from      = tick;
-			m_shot           = command;
-			m_shot.m_buttons = pressed;
+			m_shot.m_from              = tick;
+			m_shot.m_command           = command;
+			m_shot.m_command.m_buttons = pressed;
 			console_detail( "[p2sr] %s: the other player is going into its portals at run tick %d, so its shot "
 			                "waits (to %d at most)\n",
 			                m_name, tick, until );
@@ -156,15 +156,15 @@ namespace p2sr::recorded_partner {
 		}
 
 		// one waits: is its time up?
-		const std::int32_t until = shot_until( m_shot.m_buttons, m_shot_from );
+		const std::int32_t until = shot_until( m_shot.m_command.m_buttons, m_shot.m_from );
 		const bool         over  = until < 0 || tick >= until;
 
-		if( m_shot_fire >= 0 || !over )
+		if( m_shot.m_fire >= 0 || !over )
 			return;
 
-		m_shot_fire = tick;
-		shot_made( m_shot.m_buttons, tick );
-		console_detail( "[p2sr] %s: its shot of run tick %d is made at %d\n", m_name, m_shot_from, tick );
+		m_shot.m_fire = tick;
+		shot_made( m_shot.m_command.m_buttons, tick );
+		console_detail( "[p2sr] %s: its shot of run tick %d is made at %d\n", m_name, m_shot.m_from, tick );
 	}
 
 	void Replay::shot_made( std::uint32_t buttons, std::int32_t tick ) noexcept {
@@ -195,7 +195,7 @@ namespace p2sr::recorded_partner {
 			return;
 
 		// which portal is it for? one made later than in the run (wait_shot) is still for that one.
-		const std::int32_t first = tick == m_shot_fire ? m_shot_from : tick;
+		const std::int32_t first = tick == m_shot.m_fire ? m_shot.m_from : tick;
 		const auto         found =
 		    std::find_if( m_demo.m_outcomes.begin( ), m_demo.m_outcomes.end( ),
 		                  [ & ]( const partner_outcome_t& outcome ) { return still_to_land( outcome, down, first ); } );

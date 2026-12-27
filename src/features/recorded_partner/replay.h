@@ -7,8 +7,10 @@
 #include "demo_files/demo_gates.h"
 #include "demo_files/demo_usercmds.h"
 #include "demos/demo_values.h"
+#include "drawn_view.h"
 #include "events.h"
 #include "game_state.h"
+#include "live_game.h"
 #include "outcomes.h"
 #include "partner_body.h"
 #include "partner_links.h"
@@ -22,7 +24,6 @@
 #include "way_back.h"
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -409,6 +410,8 @@ namespace p2sr::recorded_partner {
 		bool lies_still( std::int32_t server_tick, const player_state_t& player ) noexcept;
 		bool set_off( std::int32_t server_tick, const vector_t& at );
 		void leave_object( );
+		void take_up_object( std::int32_t tick, const vector_t& place, const vector_t& view );
+		void take_up_after_load( );
 		void end_tries( std::int32_t tick ) noexcept;
 		bool rest_over( std::int32_t server_tick );
 		bool portal_came( );
@@ -458,6 +461,40 @@ namespace p2sr::recorded_partner {
 		bool     lost( const partner_outcome_t& outcome );
 		follow_t after_end( std::int32_t server_tick, const vector_t& at );
 
+		// -- an object of its that is lost, and what the runner had last (lost_object.cpp) --
+
+		void         watch_hands( );
+		bool         runner_had( std::int32_t index ) const noexcept;
+		bool         theirs( std::int32_t entity ) const;
+		bool         in_no_hands( std::int32_t index ) const;
+		std::int32_t free_near( const vector_t& place, float reach ) const;
+
+		void         lose( const partner_held_t& held, std::int32_t tick );
+		bool         had_object( const partner_held_t& held ) const noexcept;
+		void         forget_gone( );
+		void         forget_object( std::int32_t entity );
+		bool         awaited( const partner_fall_t& fall ) const noexcept;
+		bool         takes_again( const partner_held_t& held ) const noexcept;
+		void         know_next( const partner_fall_t& fall ) noexcept;
+		bool         awaits_object( std::int32_t tick );
+		bool         lies_there( const partner_held_t& held ) const;
+		std::int32_t brought( const partner_held_t& held ) const;
+		bool         known_as( std::int32_t index, std::int32_t entity ) const noexcept;
+		std::int32_t laid_near( const partner_held_t& held, const vector_t& place ) const;
+		std::int32_t next_object( const partner_held_t& held ) const;
+		bool         lost_work( std::int32_t server_tick, redo_t& redo );
+
+		// -- its own work that is gone (undone_work.cpp) --
+
+		std::int32_t  undone_carry( const partner_outcome_t& outcome ) const;
+		bool          stands_alone( ) const noexcept;
+		bool          stood_alone( std::int32_t server_tick ) noexcept;
+		stood_for_t   stands_for( );
+		bool          may_redo( const partner_outcome_t& outcome, const stood_for_t& what );
+		body_reason_t still_undone( );
+		bool          undone_work( std::int32_t server_tick, redo_t& redo );
+		bool          go_for_work( std::int32_t server_tick, const vector_t& at );
+
 		// -- the way there (way_back.cpp) --
 
 		bool begin_way( std::int32_t server_tick, const vector_t& at );
@@ -503,11 +540,10 @@ namespace p2sr::recorded_partner {
 		void remember_objects( );
 
 		// a whole carry of the run: its object is where that, or a later one it did too, took it.
-		bool                  pickup_done( const partner_outcome_t& outcome ) const;
-		const partner_drop_t* drop_of( const partner_held_t& held ) const noexcept;
-		bool                  carry_done( const partner_held_t& held ) const;
-		bool                  rests_after( const partner_held_t& held, const partner_held_t& last ) const;
-		void                  finish_carry( partner_held_t& held );
+		bool pickup_done( const partner_outcome_t& outcome ) const;
+		bool carry_done( const partner_held_t& held ) const;
+		bool rests_after( const partner_held_t& held, const partner_held_t& last ) const;
+		void finish_carry( partner_held_t& held );
 
 		// the run's buttons in our game, and whether one is down; false when that can't be read.
 		void                 look_up_buttons( );
@@ -604,6 +640,8 @@ namespace p2sr::recorded_partner {
 		// ours the outcome is to be done to, false when there is nothing more to do: it already is, or can't be.
 		bool find_delivery( partner_outcome_t& outcome, std::int32_t server_tick, std::int32_t& index,
 		                    server_entity_t& found );
+
+		bool may_take( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at ) const;
 
 		// where ours is picked up: put where the run took it first when it is still on its way.
 		vector_t bring_pickup( const partner_outcome_t& outcome, std::int32_t index, const vector_t& at );
@@ -789,6 +827,7 @@ namespace p2sr::recorded_partner {
 
 		// ours of the run's object of an entity, as the replay found it.
 		std::int32_t our_object( std::int32_t entity ) const noexcept;
+		std::int32_t known_object( std::int32_t entity ) const noexcept;
 
 		// the partner has an object of the run's in its hands for the runner to
 		// take (a keep), and they haven't yet.
@@ -817,6 +856,7 @@ namespace p2sr::recorded_partner {
 
 		replay_sources_t m_sources{ };
 		const char*      m_name{ "replay" };
+		live_game_t      m_game;  // which of its entities are the run's
 
 		// said once per set_sources: what it drops can't be moved, a placement was refused, there is no trace, no fade.
 		bool m_move_failed{ };
@@ -845,10 +885,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t m_given_server{ -1 };
 		std::int32_t m_newest_server{ -1 };
 
-		// the view: the server tick it last moved on from, by how many ticks, and the seconds since.
-		std::int32_t m_view_tick{ -1 };
-		std::int32_t m_view_step{ 1 };
-		float        m_view_since{ };
+		drawn_view_t m_view;
 
 		// placements further than jump_reach; the last one was, not yet seen by hold_objects.
 		std::uint32_t m_jumps{ };
@@ -876,21 +913,14 @@ namespace p2sr::recorded_partner {
 		aside_state_t m_aside;
 		aside_at_t    m_asides[ track_history ]{ };
 
-		// the links: a state for each of m_demo.m_links, what its check found of our game, the one it stands at.
+		// the links: a state for each of m_demo.m_links, and the one it stands at.
 		std::vector< link_state_t > m_states;
-		std::vector< link_live_t >  m_live;
 		std::int32_t                m_blocked_link{ -1 };
-
-		std::vector< watched_t >   m_lasers;  // our laser of each of m_demo.m_strikes
-		std::vector< test_hold_t > m_holds;   // the tests' holds
+		std::vector< test_hold_t >  m_holds;  // the tests' holds
 
 		// the ties: a state for each of m_demo.m_ties, and the one it stands at (stand_tie).
 		std::vector< tie_state_t > m_tie_states;
 		std::int32_t               m_stand_tie{ -1 };
-
-		// the trigger of the funnel the runner was last in, and the stretch it is of.
-		std::int32_t m_funnel_ridden{ -1 };
-		std::int32_t m_funnel_stretch{ -1 };
 
 		std::int32_t m_waited{ };      // server ticks stood since the level's start
 		bool         m_exact{ };       // Exact, this level
@@ -904,8 +934,7 @@ namespace p2sr::recorded_partner {
 		recovery_t                   m_recovery;
 		way_back_t                   m_way;
 		way_counts_t                 m_way_counts;
-		std::vector< button_rest_t > m_buttons;   // one for each button of the outcomes
-		std::vector< watched_t >     m_use_live;  // our gate of each of m_demo.m_uses that is one
+		std::vector< button_rest_t > m_buttons;  // one for each button of the outcomes
 
 		// -- the body (partner_body.h) --
 
@@ -918,26 +947,6 @@ namespace p2sr::recorded_partner {
 		bool         m_floored{ };     // what it stands on has been there since it came onto it
 		std::int32_t m_floorless{ };   // server ticks in a row it has stood on nothing
 
-		// ours of the recorded changes it goes past gates in and of the projectors (by m_gate_changes and
-		// m_gates), and the entities of each door and moving part.
-		std::vector< watched_t >       m_change_live;
-		std::vector< watched_t >       m_gate_live;
-		std::vector< std::int32_t >    m_gate_indices;
-		std::vector< body_entities_t > m_gate_entities;
-
-		// the light bridges, and the server tick they were last looked for; -1 look now.
-		std::vector< std::int32_t > m_bridges;
-		std::int32_t                m_bridges_looked{ -1 };
-
-		// our entities are looked up (look_up); a savestate's load keeps the movers' rests.
-		bool m_looked_up{ };
-		bool m_keep_rest{ };
-
-		// live_portal's, by slot and portal, and the server tick each was last looked for: one shared timer
-		// starved the others.
-		std::int32_t m_portals[ 2 ][ 2 ]{ { -2, -2 }, { -2, -2 } };
-		std::int32_t m_portals_looked[ 2 ][ 2 ]{ { -1, -1 }, { -1, -1 } };
-
 		// -- the other player --
 
 		player_state_t m_watched{ };
@@ -945,12 +954,6 @@ namespace p2sr::recorded_partner {
 		bool           m_own_view{ };        // its player is the one at the screen (set_own_view)
 		vector_t       m_runner_before{ };   // where they were at the last follow
 		bool           m_runner_before_known{ };
-
-		// the idle view: the run's where it stands, the one while standing, and the ticks left easing back.
-		vector_t     m_idle_run{ };
-		vector_t     m_idle_now{ };
-		bool         m_idling{ };
-		std::int32_t m_idle_easing{ };
 
 		// -- how far the run's lists are played --
 
@@ -965,11 +968,6 @@ namespace p2sr::recorded_partner {
 		std::uint32_t               m_placed{ };  // the drops put on the run's path
 		std::vector< press_pair_t > m_pairs;
 
-		// our cubes and balls (fall), and the server tick they were last looked for; -1 look now.
-		std::array< seen_object_t, 32 > m_seen_objects{ };
-		std::size_t                     m_seen_count{ };
-		std::int32_t                    m_seen_looked{ -1 };
-
 		// the outcomes: the run's entities whose relay is set up since the level started, and the server tick and
 		// entity (2 x index + down) last heard from it.
 		std::vector< std::int32_t > m_relayed;
@@ -982,12 +980,7 @@ namespace p2sr::recorded_partner {
 		own_portal_t m_own_portals[ 2 ]{ };  // where our game last placed the player's own, since the level started
 		bool         m_swap_portals{ };
 
-		// a shot waiting for the other player to be through its pair (going_into): the run's tick of its command,
-		// the command, and the run's tick it is fired at (-1 still waiting).
-		std::int32_t     m_shot_from{ -1 };
-		player_command_t m_shot{ };
-		std::int32_t     m_shot_fire{ -1 };
-		std::int32_t     m_shot_decided{ -1 };  // the run's tick last decided for: a batch's older commands come again
+		waiting_shot_t m_shot;
 
 		// -- the demo being read, taken on the game thread --
 

@@ -14,34 +14,26 @@
 // a partner that fell gets up and tries again (docs/recorded_partner.md, "Recoveries"): when it sets off, the tick of
 // its run it goes back to, and how often.
 namespace p2sr::recorded_partner {
-	namespace {
-		// the pair of portals an item goes by; null for none, or one not known.
-		struct needed_pair_t {
-			const demos::gate_t* m_entry;
-			const demos::gate_t* m_exit;
-		};
+	needed_pair_t pair_of( const replay_demo_t& demo, const body_item_t& item ) noexcept {
+		if( item.m_kind == body_item_kind_t::gate )
+			return { };
 
-		needed_pair_t pair_of( const replay_demo_t& demo, const body_item_t& item ) noexcept {
-			if( item.m_kind == body_item_kind_t::gate )
-				return { };
+		// it goes through them, or stands on what is seen through them.
+		if( item.m_gates[ 0 ] >= 0 )
+			return { &entry_of( demo, item ), item.m_gates[ 1 ] >= 0 ? &exit_of( demo, item ) : nullptr };
 
-			// it goes through them, or stands on what is seen through them.
-			if( item.m_gates[ 0 ] >= 0 )
-				return { &entry_of( demo, item ), item.m_gates[ 1 ] >= 0 ? &exit_of( demo, item ) : nullptr };
+		if( item.m_carrier < 0 )
+			return { };
 
-			if( item.m_carrier < 0 )
-				return { };
+		// a bridge or funnel comes out of one of them.
+		const demos::carrier_use_t& use = demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
 
-			// a bridge or funnel comes out of one of them.
-			const demos::carrier_use_t& use = demo.m_carriers[ static_cast< std::size_t >( item.m_carrier ) ];
+		if( use.m_source < 0 )
+			return { };
 
-			if( use.m_source < 0 )
-				return { };
+		const demos::gate_t* out = gate_of( demo.m_gates, demos::gate_kind_t::portal, use.m_source, use.m_tick );
 
-			const demos::gate_t* out = gate_of( demo.m_gates, demos::gate_kind_t::portal, use.m_source, use.m_tick );
-
-			return { out ? paired( demo.m_gates, *out, use.m_tick ) : nullptr, out };
-		}
+		return { out ? paired( demo.m_gates, *out, use.m_tick ) : nullptr, out };
 	}
 
 	// -- a death its run has --
@@ -66,11 +58,11 @@ namespace p2sr::recorded_partner {
 
 			return death;
 		}
+	}
 
-		// it holds the object on this tick, picked up before it.
-		bool carries( const partner_held_t& held, std::int32_t tick ) noexcept {
-			return held.m_from < tick && tick < held.m_to;
-		}
+	// it holds the object on this tick, picked up before it.
+	bool carries( const partner_held_t& held, std::int32_t tick ) noexcept {
+		return held.m_from < tick && tick < held.m_to;
 	}
 
 	bool dead_at( const replay_demo_t& demo, std::int32_t tick ) noexcept {
@@ -154,7 +146,9 @@ namespace p2sr::recorded_partner {
 
 	// what it holds stays here, unless its run holds it at its target too.
 	void Replay::leave_object( ) {
-		if( handle_of( m_slot + 1, touch_field( thing_kind_t::object ) ) < 0 || !m_sources.m_run )
+		const std::int32_t index = handle_of( m_slot + 1, touch_field( thing_kind_t::object ) );
+
+		if( index < 0 || !m_sources.m_run )
 			return;
 
 		for( const partner_held_t& held : m_demo.m_held ) {
@@ -166,8 +160,58 @@ namespace p2sr::recorded_partner {
 		std::string       command;
 		drop.m_kind = outcome_kind_t::drop;
 
-		if( deliver_command( drop, m_slot, nullptr, { }, command ) )
+		if( !deliver_command( drop, m_slot, nullptr, { }, command ) )
+			return;
+
+		m_sources.m_run( m_sources.m_context, command.c_str( ) );
+		m_recovery.m_let_go = index;
+	}
+
+	// back where it left with nothing done, at a tick of its run, it takes up again what it put down there, unless the
+	// runner took it since.
+	void Replay::take_up_object( std::int32_t tick, const vector_t& place, const vector_t& view ) {
+		const std::int32_t index = m_recovery.m_let_go;
+		m_recovery.m_let_go      = -1;
+
+		if( !in_no_hands( index ) || runner_had( index ) || !m_sources.m_move || !m_sources.m_run )
+			return;
+
+		for( partner_held_t& held : m_demo.m_held ) {
+			if( !carries( held, tick ) || held.m_done )
+				continue;
+
+			// in front of its eye.
+			const vector_t    still{ };
+			const vector_t    forward = forward_of( view );
+			const vector_t    eye     = offset_by( place, { 0.0f, 0.0f, eye_height } );
+			const vector_t    at      = offset_by( eye, forward, held_distance );
+			server_entity_t   found{ };
+			partner_outcome_t pickup{ };
+			std::string       command;
+			pickup.m_kind     = outcome_kind_t::pickup;
+			pickup.m_entity   = held.m_entity;
+			pickup.m_position = at;
+
+			if( !read_entity( m_sources, index, found ) ||
+			    !m_sources.m_move( m_sources.m_context, index, &at, nullptr, &still ) ||
+			    !deliver_command( pickup, m_slot, found.m_class, at, command ) )
+				return;
+
+			held.m_ours = index;
 			m_sources.m_run( m_sources.m_context, command.c_str( ) );
+			return;
+		}
+	}
+
+	// a savestate made on its way has the object on the floor, and its run in the middle of the carry.
+	void Replay::take_up_after_load( ) {
+		vector_t view{ };
+
+		if( m_recovery.m_let_go < 0 ||
+		    !view_at( m_demo.m_commands, m_demo.m_moments, std::max( m_demo.m_lag, 0 ), whole_tick( ), view ) )
+			return;
+
+		take_up_object( whole_tick( ), offset_by( place_at( m_demo, whole_tick( ) ), m_aside.m_off ), view );
 	}
 
 	// -- its tries --
@@ -189,9 +233,9 @@ namespace p2sr::recorded_partner {
 		return added.m_tries;
 	}
 
-	// it got past all it fell at: the next fall is another one.
+	// it got past all it fell at: the next fall is another one. not while its object is lost again.
 	void Replay::end_tries( std::int32_t tick ) noexcept {
-		if( redoing( tick - goal_reach ) )
+		if( redoing( tick - goal_reach ) || m_recovery.m_lost.m_held >= 0 )
 			return;
 
 		m_recovery.m_goal_count = 0;
@@ -202,7 +246,13 @@ namespace p2sr::recorded_partner {
 		if( server_tick - m_way.m_since >= rest_ticks || portal_came( ) )
 			return true;
 
-		return still_missing( ) != m_way.m_missing;
+		const body_reason_t missing = still_missing( );
+
+		// at a door they wait for too, a runner who walks by changes nothing.
+		if( m_way.m_redo >= 0 && missing == body_reason_t::runner )
+			return false;
+
+		return missing != m_way.m_missing;
 	}
 
 	namespace {
@@ -228,8 +278,11 @@ namespace p2sr::recorded_partner {
 		return false;
 	}
 
-	// why it still couldn't take the step it fell on.
+	// why it still couldn't take the step it fell on, or stood before.
 	body_reason_t Replay::still_missing( ) {
+		if( m_way.m_redo >= 0 )
+			return still_undone( );
+
 		const std::int32_t  tick   = fell_at( );
 		const body_world_t  world  = body_world( );
 		const body_reason_t reason = step_blocked( m_demo, tick + 1, world );
@@ -243,11 +296,12 @@ namespace p2sr::recorded_partner {
 	// -- where it goes back to --
 
 	// the first tries go where it can last go on from; two more each one act of its own further back, in case that
-	// wants doing again. then it rests at the first place.
+	// wants doing again. then it rests at the first place. for its own work that place is before the act it does again.
 	std::int32_t Replay::try_target( ) {
-		const std::int32_t goal    = fell_at( );
-		const std::int32_t tries   = tries_at( m_recovery, goal );
-		std::int32_t       target  = find_target( goal, goal );
+		const bool         work    = m_way.m_redo >= 0;
+		const std::int32_t goal    = work ? whole_tick( ) : fell_at( );
+		const std::int32_t tries   = tries_at( m_recovery, work ? m_way.m_redo_goal : goal );
+		std::int32_t       target  = find_target( goal, work ? m_way.m_redo : goal );
 		std::int32_t       further = tries < most_tries ? tries + 1 - tries_in_place : 0;
 
 		const std::vector< partner_outcome_t >& list = m_demo.m_outcomes;

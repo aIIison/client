@@ -218,8 +218,8 @@ namespace p2sr::recorded_partner {
 	}
 
 	// the drop that ends a carry; null for none.
-	const partner_drop_t* Replay::drop_of( const partner_held_t& held ) const noexcept {
-		for( const partner_drop_t& drop : m_demo.m_drops ) {
+	const partner_drop_t* drop_of( const replay_demo_t& demo, const partner_held_t& held ) noexcept {
+		for( const partner_drop_t& drop : demo.m_drops ) {
 			if( drop.m_entity == held.m_entity && drop.m_from > held.m_from && drop.m_from <= held.m_to )
 				return &drop;
 		}
@@ -229,7 +229,14 @@ namespace p2sr::recorded_partner {
 
 	// what the run carried is where that took it, or in the player's hands.
 	bool Replay::carry_done( const partner_held_t& held ) const {
-		if( holds_ours( 1 - m_slot, held.m_entity ) || rests_after( held, held ) )
+		if( rests_after( held, held ) )
+			return true;
+
+		// what the runner has, or had last, is theirs, unless they put it where the partner takes it.
+		if( holds_ours( 1 - m_slot, held.m_entity ) )
+			return true;
+
+		if( theirs( held.m_entity ) && free_near( held.m_path.front( ).m_position, match_reach ) < 0 && brought( held ) < 0 )
 			return true;
 
 		// or where a later carry took it, which was done before it went back too?
@@ -237,7 +244,7 @@ namespace p2sr::recorded_partner {
 			if( later.m_entity != held.m_entity || later.m_from <= held.m_from )
 				continue;
 
-			const partner_drop_t* drop = drop_of( later );
+			const partner_drop_t* drop = drop_of( m_demo, later );
 
 			if( drop && redoing( drop->m_from ) && rests_after( held, later ) )
 				return true;
@@ -248,18 +255,17 @@ namespace p2sr::recorded_partner {
 
 	// ours lies where the last of these carries ended, in nobody's hands, and not still where one of them took it.
 	bool Replay::rests_after( const partner_held_t& held, const partner_held_t& last ) const {
-		const partner_drop_t* drop = drop_of( last );
+		const partner_drop_t* drop = drop_of( m_demo, last );
 		path_t                rest{ };
 
 		if( !drop || held.m_path.empty( ) || last.m_path.empty( ) || !path_at( drop->m_path, drop->m_to, rest ) )
 			return false;
 
 		// is one of ours there?
-		const std::int32_t index = match_entity( held.m_entity, rest.m_position, m_sources.m_entity,
-		                                         m_sources.m_context );
+		const std::int32_t index = laid_near( held, rest.m_position );
 		server_entity_t    found{ };
 
-		if( index < 0 || !read_entity( m_sources, index, found ) || holds( 0, index ) || holds( 1, index ) )
+		if( index < 0 || !read_entity( m_sources, index, found ) )
 			return false;
 
 		// it may have been taken only a short way off.
@@ -267,7 +273,7 @@ namespace p2sr::recorded_partner {
 		const float taken = std::min( apart( found.m_position, held.m_path.front( ).m_position ),
 		                              apart( found.m_position, last.m_path.front( ).m_position ) );
 
-		return away <= match_reach && away < taken;
+		return away < taken;
 	}
 
 	// it isn't carried again: neither put in its hands or on its flight, nor on the way it went once dropped.
@@ -275,7 +281,7 @@ namespace p2sr::recorded_partner {
 		held.m_done = true;
 
 		for( partner_drop_t& drop : m_demo.m_drops ) {
-			if( &drop == drop_of( held ) )
+			if( &drop == drop_of( m_demo, held ) )
 				drop.m_left = true;
 		}
 	}

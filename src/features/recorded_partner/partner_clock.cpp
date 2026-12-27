@@ -176,6 +176,8 @@ namespace p2sr::recorded_partner {
 		if( !m_adapts )
 			return;
 
+		watch_hands( );
+
 		// first, as a tie may be about what they have behind them by now.
 		watch_uses( server_tick );
 		watch_ties( server_tick );
@@ -218,6 +220,7 @@ namespace p2sr::recorded_partner {
 		m_recovery.m_next.m_used_to = done_by( m_demo, now );
 		m_recovery.m_left_tick      = -1;
 		m_recovery.m_left_use       = -1;
+		m_recovery.m_alone_since    = -1;
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const link_t& link = m_demo.m_links[ index ];
@@ -244,7 +247,7 @@ namespace p2sr::recorded_partner {
 			const link_t& link  = m_demo.m_links[ index ];
 			link_state_t& state = m_states[ index ];
 
-			if( state.m_free || m_live[ index ].m_unreadable )
+			if( state.m_free || m_game.m_live[ index ].m_unreadable )
 				continue;
 
 			// since when does its check pass? an event already seen isn't asked again.
@@ -281,7 +284,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
 			const std::int32_t block = m_demo.m_links[ index ].m_block;
 
-			if( m_live[ index ].m_unreadable || static_cast< double >( block ) <= now )
+			if( m_game.m_live[ index ].m_unreadable || static_cast< double >( block ) <= now )
 				continue;
 
 			if( next < 0 || block < next )
@@ -295,7 +298,7 @@ namespace p2sr::recorded_partner {
 		std::int32_t loiter = ( std::numeric_limits< std::int32_t >::min )( );
 
 		for( std::size_t index = 0; index < m_demo.m_links.size( ); ++index ) {
-			if( m_demo.m_links[ index ].m_block != next || m_live[ index ].m_unreadable )
+			if( m_demo.m_links[ index ].m_block != next || m_game.m_live[ index ].m_unreadable )
 				continue;
 
 			if( !m_states[ index ].m_free )
@@ -347,7 +350,7 @@ namespace p2sr::recorded_partner {
 		for( std::size_t index = 0; index < links; ++index ) {
 			const std::int32_t block = m_demo.m_links[ index ].m_block;
 
-			if( m_states[ index ].m_free || m_live[ index ].m_unreadable )
+			if( m_states[ index ].m_free || m_game.m_live[ index ].m_unreadable )
 				continue;
 
 			if( static_cast< double >( block ) < track - same_tick || block >= stop )
@@ -604,6 +607,9 @@ namespace p2sr::recorded_partner {
 		if( recovers( ) && dead_at( m_demo, here ) )
 			return { body_choice_t::go, body_reason_t::none };
 
+		if( recovers( ) && awaits_object( here ) )
+			return { body_choice_t::stand, body_reason_t::object };
+
 		// through the player's portals where they are.
 		const std::int32_t asked = m_aside.m_asked;
 		const auto         began = std::chrono::steady_clock::now( );
@@ -647,7 +653,7 @@ namespace p2sr::recorded_partner {
 		if( !m_sources.m_field )
 			return false;
 
-		const std::size_t count = std::min( m_demo.m_strikes.size( ), m_lasers.size( ) );
+		const std::size_t count = std::min( m_demo.m_strikes.size( ), m_game.m_lasers.size( ) );
 
 		for( std::size_t index = 0; index < count; ++index ) {
 			const demos::laser_strike_t& strike = m_demo.m_strikes[ index ];
@@ -666,9 +672,9 @@ namespace p2sr::recorded_partner {
 				continue;
 
 			// our laser.
-			watch( m_lasers[ index ], strike.m_name, m_last_tick );
+			watch( m_game.m_lasers[ index ], strike.m_name, m_last_tick );
 
-			const std::int32_t laser = m_lasers[ index ].m_index;
+			const std::int32_t laser = m_game.m_lasers[ index ].m_index;
 
 			if( laser < 0 )
 				continue;

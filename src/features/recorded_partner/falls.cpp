@@ -204,15 +204,17 @@ namespace p2sr::recorded_partner {
 		// what of ours starts to fall, and on which of the run's ways?
 		look_for_falling( server_tick );
 
-		for( std::size_t at = 0; at < m_seen_count; ++at ) {
+		for( std::size_t at = 0; at < m_game.m_seen_count; ++at ) {
 			server_entity_t found{ };
 			float           down{ };
 
-			if( starts_falling( m_seen_objects[ at ], server_tick, ran, found, down ) )
-				take_way( m_seen_objects[ at ], found, down, server_tick, ran );
+			if( starts_falling( m_game.m_seen_objects[ at ], server_tick, ran, found, down ) )
+				take_way( m_game.m_seen_objects[ at ], found, down, server_tick, ran );
 		}
 
 		// the ones on their way go on.
+		const std::int32_t now = run_tick( server_tick );
+
 		for( partner_fall_t& one : falls ) {
 			if( one.m_ours < 0 )
 				continue;
@@ -220,6 +222,10 @@ namespace p2sr::recorded_partner {
 			path_t path{ };
 			one.m_at += ran;
 			one.m_easing = std::max( one.m_easing - ran, 0 );
+
+			// one the partner takes a second time waits for it, on its way.
+			if( awaited( one ) )
+				one.m_at = std::min( one.m_at, std::max( one.m_path.front( ).m_tick, now ) );
 
 			// the game has it again.
 			if( !falling( one, path ) || !m_sources.m_move( m_sources.m_context, one.m_ours, &path.m_position,
@@ -229,19 +235,19 @@ namespace p2sr::recorded_partner {
 	}
 
 	void Replay::look_for_falling( std::int32_t server_tick ) {
-		if( m_seen_looked >= 0 && server_tick - m_seen_looked < fall_look_ticks )
+		if( m_game.m_seen_looked >= 0 && server_tick - m_game.m_seen_looked < fall_look_ticks )
 			return;
 
-		m_seen_looked = server_tick;
+		m_game.m_seen_looked = server_tick;
 
 		// the ones known before keep what is known of them.
-		const auto before = m_seen_objects;
-		const auto known  = before.begin( ) + static_cast< std::ptrdiff_t >( m_seen_count );
-		m_seen_count      = 0;
+		const auto before   = m_game.m_seen_objects;
+		const auto known    = before.begin( ) + static_cast< std::ptrdiff_t >( m_game.m_seen_count );
+		m_game.m_seen_count = 0;
 
 		server_entity_t found{ };
 
-		for( std::int32_t index = 1; index < max_entity_index && m_seen_count < m_seen_objects.size( ); ++index ) {
+		for( std::int32_t index = 1; index < max_entity_index && m_game.m_seen_count < m_game.m_seen_objects.size( ); ++index ) {
 			if( !m_sources.m_entity( m_sources.m_context, index, found ) || !falls_by_itself( found.m_class ) )
 				continue;
 
@@ -258,7 +264,7 @@ namespace p2sr::recorded_partner {
 				seen.m_since    = server_tick;
 			}
 
-			m_seen_objects[ m_seen_count++ ] = seen;
+			m_game.m_seen_objects[ m_game.m_seen_count++ ] = seen;
 		}
 	}
 
@@ -371,6 +377,7 @@ namespace p2sr::recorded_partner {
 		way->m_off    = { found.m_position.m_x - path.m_position.m_x, found.m_position.m_y - path.m_position.m_y,
 		                  found.m_position.m_z - path.m_position.m_z };
 		way->m_easing = fall_look_ticks;
+		know_next( *way );
 
 		console_detail( "[p2sr] %s: ours of %s (%d) falls at run tick %d as the run's %d did at %d: it goes the "
 		                "same way, to %d\n",

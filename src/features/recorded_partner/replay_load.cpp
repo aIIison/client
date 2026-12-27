@@ -542,15 +542,16 @@ namespace p2sr::recorded_partner {
 		std::swap( m_demo, demo );
 		m_last_command = m_demo.m_commands.empty( ) ? 0 : m_demo.m_commands.back( ).m_tick;
 		press_pairs( m_demo, m_pairs );
+		find_waits( m_demo );
 
 		// a state for each thing it reads of our game.
 		m_states.assign( m_demo.m_links.size( ), { } );
-		m_live.assign( m_demo.m_links.size( ), { } );
+		m_game.m_live.assign( m_demo.m_links.size( ), { } );
 		m_tie_states.assign( m_demo.m_ties.size( ), { } );
-		m_use_live.assign( m_demo.m_uses.size( ), { } );
-		m_change_live.assign( m_demo.m_gate_changes.size( ), { } );
-		m_gate_live.assign( m_demo.m_gates.size( ), { } );
-		m_looked_up = false;
+		m_game.m_use_live.assign( m_demo.m_uses.size( ), { } );
+		m_game.m_change_live.assign( m_demo.m_gate_changes.size( ), { } );
+		m_game.m_gate_live.assign( m_demo.m_gates.size( ), { } );
+		m_game.m_looked_up = false;
 	}
 
 	void Replay::join_loader( ) {

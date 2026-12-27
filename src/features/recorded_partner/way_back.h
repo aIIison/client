@@ -44,10 +44,16 @@ namespace p2sr::recorded_partner {
 		vector_t     m_left{ };
 		vector_t     m_left_view{ };
 
+		// it does an act of its run again (go_for_work): the tick it goes back to for that at the latest, or -1, and the
+		// one its tries are counted at.
+		std::int32_t m_redo{ -1 };
+		std::int32_t m_redo_goal{ -1 };
+		bool         m_lost{ };  // for an object that was lost, not for what it stands at
+
 		// they are done with what it went back for, and it goes on to about where it left (catch_up).
 		bool m_ahead{ };
 
-		// as its rest began: what was missing, and both players' portals.
+		// as its rest began: what was missing, and both players' portals. for its own work also as it set off.
 		body_reason_t m_missing{ };
 		live_pair_t   m_portals[ 2 ]{ };
 	};
