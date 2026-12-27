@@ -300,12 +300,12 @@ namespace p2sr::tests {
 			rig.m_entities[ 22 ].m_placed = false;
 			const std::size_t lines       = rig.m_signals.size( );
 			rig.m_replay.go_back( 610 );
-			rig.play( 1041, 1052, 0 );
+			rig.play( 1041, 1051, 0 );
 
 			rig.m_entities[ 22 ].m_placed   = true;
 			rig.m_entities[ 22 ].m_position = over;
-			rig.m_replay.portal( { 0, 0, over, 1052 } );
-			rig.play( 1053, 1056, 0 );
+			rig.m_replay.portal( { 0, 0, over, 1051 } );
+			rig.play( 1052, 1056, 0 );
 
 			return expect( rig.lines_with( "NewLocation", lines ) == 1, "a second shot takes the runner's room" );
 		}
